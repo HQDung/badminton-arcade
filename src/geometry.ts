@@ -1,0 +1,47 @@
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
+import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
+import type { Scene } from '@babylonjs/core/scene'
+
+export const vector = (x: number, y: number, z: number) => new Vector3(x, y, z)
+export const color = Color3.FromHexString
+
+export function makeGeometry(scene: Scene) {
+  function paint(name: string, hex: string, glow = 0) {
+    const material = new StandardMaterial(name, scene)
+    material.diffuseColor = color(hex)
+    material.emissiveColor = material.diffuseColor.scale(glow)
+    material.specularColor = Color3.Black()
+    return material
+  }
+
+  function box(name: string, x: number, y: number, z: number,
+    width: number, height: number, depth: number, material: StandardMaterial) {
+    const mesh = CreateBox(name, { width, height, depth }, scene)
+    mesh.position.set(x, y, z)
+    mesh.material = material
+    return mesh
+  }
+
+  function ball(name: string, x: number, y: number, z: number,
+    width: number, height: number, depth: number, material: StandardMaterial) {
+    const mesh = CreateSphere(name, { diameterX: width, diameterY: height, diameterZ: depth, segments: 12 }, scene)
+    mesh.position.set(x, y, z)
+    mesh.material = material
+    return mesh
+  }
+
+  function beam(name: string, from: Vector3, to: Vector3, diameter: number, material: StandardMaterial) {
+    const direction = to.subtract(from)
+    const mesh = CreateCylinder(name, { height: direction.length(), diameter, tessellation: 10 }, scene)
+    mesh.position.copyFrom(from.add(to).scale(0.5))
+    mesh.rotationQuaternion = Quaternion.FromUnitVectorsToRef(Vector3.Up(), direction.normalize(), new Quaternion())
+    mesh.material = material
+    return mesh
+  }
+
+  return { paint, box, ball, beam }
+}
