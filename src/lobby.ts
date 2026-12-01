@@ -30,6 +30,7 @@ const recordsZ = 8.7
 const travelMs = 700
 const defaultPitch = 0.48
 const defaultZoom = 6.8
+const signFraming = 1.1
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 const identity = Matrix.Identity()
 const viewport = new Viewport(0, 0, 1, 1)
@@ -226,7 +227,9 @@ export function makeLobby(engine: Engine, onGate: (action?: LobbyAction) => void
       settled = Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
       snap = false
       camera.position.set(x + dx * reach * camReach, camHeight, z + dz * reach * camReach)
-      cameraTarget.set(x - dx * 1.5, 0.85, z - dz * 1.5)
+      // On the forecourt, look slightly higher so the facade sign clears the heading card.
+      const signLift = open ? signFraming * clamp((z - 19.5) / 4, 0, 1) : 0
+      cameraTarget.set(x - dx * 1.5, 0.85 + signLift, z - dz * 1.5)
       scene.fogDensity = lite ? 0 : 0.008 + (open ? 0.022 * clamp((z - 17.5) / 3, 0, 1) : 0)
     }
     camera.setTarget(cameraTarget)
