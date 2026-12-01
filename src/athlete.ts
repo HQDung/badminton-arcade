@@ -8,7 +8,21 @@ import type { makeGeometry } from './geometry'
 import type { Shot } from './game'
 import type { Smash } from './highlight'
 
-type ContactPose = { kind: Smash; cork: Vector3; normal: Vector3; age: number }
+export type ContactPose = { kind: Smash; cork: Vector3; normal: Vector3; age: number }
+export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
+export type LegJoints = { hip: Vector3; knee: Vector3; ankle: Vector3; foot: Vector3; yaw: number }
+// World-space pose solved by the procedural athlete; a skinned model follows it each frame.
+export type RigSource = {
+  pelvis: Vector3
+  torso: Quaternion
+  racketPosition: Vector3
+  racketRotation: Quaternion
+  racketArm: ArmJoints
+  offArm: ArmJoints
+  legs: LegJoints[]
+  contact?: ContactPose
+}
+const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
 export const stepAt = -465
 export const landAfter = 255
@@ -21,6 +35,7 @@ const ease = (value: number) => {
 const part = (value: number, from: number, to: number) => ease((value - from) / (to - from))
 
 export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType<typeof makeGeometry>, root?: TransformNode) {
+  const meshesBefore = scene.meshes.length
   const uniform = paint('matte orange jersey', '#d95132')
   const trim = paint('jersey piping', '#ffca80')
   const panel = paint('jersey side panels', '#8b302b')
@@ -82,7 +97,7 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   const racket = new TransformNode('racket', scene)
   racket.parent = wrist
   racket.rotation.set(-0.39, 0, -0.29)
-  const stringsHeight = 0.375
+  let stringsHeight = 0.375
   beam('grip', vector(0, -0.07, 0), vector(0, 0.106, 0), 0.038, grip).parent = racket
   beam('racket shaft', vector(0, 0.099, 0), vector(0, 0.179, 0), 0.019, frame).parent = racket
   const hoop = CreateTorus('oval racket frame', { diameter: 0.36, thickness: 0.023, tessellation: 24 }, scene)
@@ -125,7 +140,8 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
     box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
     const contactShadow = ball('foot contact shadow', 0, 0.012, 0, 0.23, 0.015, 0.38, shadowMaterial)
-    return { side, thigh, calf, foot, contactShadow }
+    const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
+    return { side, thigh, calf, foot, contactShadow, joints }
   })
   if (root) {
     pelvis.parent = shadow.parent = root
@@ -213,6 +229,36 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     aim(contactLower, solvedElbow, contactWrist.position)
   }
 
+  const source: RigSource = {
+    pelvis: Vector3.Zero(), torso: Quaternion.Identity(), racketPosition: Vector3.Zero(), racketRotation: Quaternion.Identity(),
+    racketArm: makeArm(), offArm: makeArm(), legs: legs.map(({ joints }) => joints),
+  }
+  const offElbowLocal = vector(-0.15, -0.253, -0.065)
+  const offHandLocal = vector(-0.21, -0.237, -0.27)
+  let rigUpdate: ((pose: RigSource) => void) | undefined
+
+  function collect(contact?: ContactPose) {
+    pelvis.computeWorldMatrix(true).getTranslationToRef(source.pelvis)
+    shoulders.computeWorldMatrix(true).decompose(undefined, source.torso)
+    racket.computeWorldMatrix(true).decompose(undefined, source.racketRotation, source.racketPosition)
+    const { racketArm, offArm: offJoints } = source
+    if (usingContactArm) {
+      racketArm.shoulder.copyFrom(shoulder)
+      racketArm.elbow.copyFrom(solvedElbow)
+      racketArm.hand.copyFrom(contactWrist.position)
+    } else {
+      arm.computeWorldMatrix(true).getTranslationToRef(racketArm.shoulder)
+      elbow.computeWorldMatrix(true).getTranslationToRef(racketArm.elbow)
+      wrist.computeWorldMatrix(true).getTranslationToRef(racketArm.hand)
+    }
+    const offMatrix = offArm.computeWorldMatrix(true)
+    offMatrix.getTranslationToRef(offJoints.shoulder)
+    Vector3.TransformCoordinatesToRef(offElbowLocal, offMatrix, offJoints.elbow)
+    Vector3.TransformCoordinatesToRef(offHandLocal, offMatrix, offJoints.hand)
+    source.contact = contact
+    return source
+  }
+
   function pose(beforeContact: number, shot?: Shot, sinceShot = 0, contact?: ContactPose, prepare?: Smash, presented = false) {
     const tapped = shot?.side !== undefined
     const finish = tapped ? part(sinceShot, 8, 135) * (1 - part(sinceShot, 155, 530)) : 0
@@ -251,7 +297,7 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     shadow.scaling.set(1 + lift, 1, 1 + lift)
     shadowMaterial.alpha = 0.46 - lift * 0.9
 
-    for (const { side, thigh, calf, foot, contactShadow } of legs) {
+    for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const isLead = side === 1
       const step = isLead ? lead : trail
       const footLift = (0.075 * Math.sin(Math.PI * step) + lift * (isLead ? 0.75 : 1))
@@ -266,7 +312,13 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
       hip.addToRef(ankle, knee).scaleInPlace(0.5).addInPlaceFromFloats(side * 0.025, -0.015, -0.14 - landing)
       aim(thigh, hip, knee)
       aim(calf, knee, ankle)
+      joints.hip.copyFrom(hip)
+      joints.knee.copyFrom(knee)
+      joints.ankle.copyFrom(ankle)
+      joints.foot.copyFrom(foot.position)
+      joints.yaw = foot.rotation.y
     }
+    rigUpdate?.(collect(contact))
   }
 
   function walk(distance: number, moving: boolean) {
@@ -290,6 +342,15 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     }
   }
 
+  const procedural = scene.meshes.slice(meshesBefore)
+  // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
+  function follow(update: (pose: RigSource) => void, handToFace: number) {
+    stringsHeight = handToFace
+    rigUpdate = update
+    for (const mesh of procedural) if (mesh.material !== shadowMaterial) mesh.isVisible = false
+    pose(-1000)
+  }
+
   pose(-1000)
-  return { pose, walk, baseZ }
+  return { pose, walk, baseZ, follow }
 }
