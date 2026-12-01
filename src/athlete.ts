@@ -344,13 +344,21 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
 
   const procedural = scene.meshes.slice(meshesBefore)
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
+  const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial)
   function follow(update: (pose: RigSource) => void, handToFace: number) {
     stringsHeight = handToFace
     rigUpdate = update
-    for (const mesh of procedural) if (mesh.material !== shadowMaterial) mesh.isVisible = false
+    for (const mesh of hidden) mesh.isVisible = false
+    pose(-1000)
+  }
+
+  function unfollow() {
+    stringsHeight = 0.375
+    rigUpdate = undefined
+    for (const mesh of hidden) mesh.isVisible = true
     pose(-1000)
   }
 
   pose(-1000)
-  return { pose, walk, baseZ, follow }
+  return { pose, walk, baseZ, follow, unfollow }
 }

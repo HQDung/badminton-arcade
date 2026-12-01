@@ -20,6 +20,7 @@ import { cameraBlend, chooseSmash, highlightContactAge, highlightDuration, highl
 import type { Smash } from './highlight'
 import { dropDuration, falling, incoming, isPerfect, judge, missAt, perfectWindow, returnTime, returning, timingWindowFor } from './game'
 import type { Feed, Point, Shot, Side } from './game'
+import { makeGovernor } from './perf'
 import { makeTargetScene } from './targetScene'
 import { isBrokenTarget, isGoldTarget, judgeTarget, targetChoices } from './targets'
 import type { GameMode, TargetOutcome } from './targets'
@@ -52,6 +53,7 @@ export type GameController = {
   setLobbyKey: (code: string, pressed: boolean) => void
   clearLobbyKeys: () => void
   stopLobbyWalk: () => void
+  walkLobbyTo: (mode: GameMode) => void
   swing: (side: Side, timestamp?: number) => void
   setReducedMotion: (value: boolean) => void
   setMuted: (value: boolean) => void
@@ -165,12 +167,15 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   const shorts = paint('shorts', '#223649')
   const shadow = paint('opponent shadow', '#21594f')
   const athlete = makeAthlete(scene, geometry)
-  // The skinned athlete loads lazily; any failure or delay keeps the procedural one.
-  const athleteChoice = new URLSearchParams(location.search).get('athlete')
-  const athleteModel = athleteChoice === 'procedural' ? Promise.resolve() : import('./rigged')
-    .then(({ loadRiggedAthlete, racketReach }) => loadRiggedAthlete(scene, 'casual2')
-      .then((model) => athlete.follow(model.update, racketReach)))
-    .catch((error) => console.warn('Skinned athlete unavailable, using the procedural one.', error))
+  // The skinned athlete is fetched the first time someone walks the lobby, never on the way to the play button.
+  // It only replaces the procedural one outside a round; any failure or delay keeps the procedural athlete.
+  const query = new URLSearchParams(location.search)
+  const athleteChoice = query.get('athlete')
+  let rig: { enable: (on: boolean) => void; update: Parameters<typeof athlete.follow>[0] } | undefined
+  let rigReach = 0
+  let rigRequested = false
+  let rigApplied = false
+  let rigDropped = false
 
   const server = new TransformNode('server', scene)
   const serverShirt = paint('opponent blue jersey', '#658ac0')
@@ -246,6 +251,36 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     callbacks.onDepart(mode)
   }, callbacks.onEnter)
   let inLobby = true
+  const rigSafe = () => inLobby || origin === undefined
+  function applyRig() {
+    if (!rig || !rigSafe()) return
+    if (rigDropped) {
+      if (!rigApplied) return
+      athlete.unfollow()
+      rig.enable(false)
+      rigApplied = false
+    } else if (!rigApplied) {
+      rig.enable(true)
+      athlete.follow(rig.update, rigReach)
+      rigApplied = true
+    }
+  }
+  function requestRig() {
+    if (rigRequested || athleteChoice === 'procedural') return
+    rigRequested = true
+    void import('./rigged')
+      .then(async ({ loadRiggedAthlete, racketReach }) => {
+        const model = await loadRiggedAthlete(scene, 'casual2')
+        rig = model
+        rigReach = racketReach
+        if (!rigSafe()) model.enable(false)
+        // Compile its shaders while the lobby is on screen so the first round does not stall.
+        await scene.whenReadyAsync()
+        if (rigSafe()) applyRig()
+        else model.enable(false)
+      })
+      .catch((error) => console.warn('Skinned athlete unavailable, using the procedural one.', error))
+  }
   const projected = Vector3.Zero()
   const pointVector = Vector3.Zero()
   const identity = Matrix.Identity()
@@ -575,7 +610,25 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
 
   let needsRender = true
   lobby.reset()
-  const ready = Promise.all([athleteModel.then(() => scene.whenReadyAsync()), lobby.ready]).then(() => { lobby.layout() })
+  const ready = Promise.all([scene.whenReadyAsync(), lobby.ready]).then(() => { lobby.layout() })
+
+  // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
+  function setQuality(level: number) {
+    engine.setHardwareScalingLevel(level >= 1 ? 1.45 : 1)
+    lobby.setLite(level >= 2)
+    venue.showCrowd(level < 2)
+    if (level >= 3) {
+      rigDropped = true
+      applyRig()
+    }
+    engine.resize()
+    needsRender = true
+  }
+  const governor = makeGovernor(setQuality)
+  const forced = Number(query.get('quality'))
+  if (forced >= 1 && forced <= 3) {
+    for (let level = 1; level <= forced; level++) setQuality(level)
+  }
   const resize = new ResizeObserver(() => {
     engine.resize()
     frameCourt()
@@ -584,8 +637,9 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   })
   resize.observe(canvas)
   engine.runRenderLoop(() => {
+    const delta = engine.getDeltaTime()
     if (inLobby) {
-      lobby.render(Math.min(engine.getDeltaTime() / 1000, 0.1), performance.now())
+      if (lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
       return
     }
     if (origin !== undefined) {
@@ -603,6 +657,7 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     if (needsRender) {
       needsRender = false
       scene.render()
+      governor.frame(delta)
     }
   })
 
@@ -610,6 +665,7 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     ready,
     start(nextMode) {
       inLobby = false
+      applyRig()
       mode = nextMode
       feeds = rounds[nextMode]
       pendingTarget = undefined
@@ -644,9 +700,12 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     returnToLobby() {
       inLobby = true
       lobby.reset()
+      applyRig()
     },
     setLobbyView(view) {
-      if (inLobby) lobby.setView(view)
+      if (!inLobby) return
+      lobby.setView(view)
+      if (view === 'walk') requestRig()
     },
     chooseCourt(mode) {
       if (inLobby) lobby.select(mode)
@@ -660,6 +719,7 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     setLobbyKey: lobby.setKey,
     clearLobbyKeys: lobby.clearKeys,
     stopLobbyWalk: lobby.stopWalking,
+    walkLobbyTo: lobby.walkTo,
     swing(side, timestamp = performance.now()) {
       finishHighlight()
       if (origin === undefined || highlight) return

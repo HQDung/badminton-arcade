@@ -154,5 +154,9 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
     board.level = active ? 0.55 : 1
   }
 
-  return { updateBoard, crowd, setTargetLighting }
+  function showCrowd(visible: boolean) {
+    for (const { pivot } of groups) pivot.setEnabled(visible)
+  }
+
+  return { updateBoard, crowd, setTargetLighting, showCrowd }
 }

@@ -34,7 +34,7 @@ type Spec = {
 
 const specs: Record<ModelKind, Spec> = {
   casual2: {
-    file: 'casual2.glb', root: 'Body', head: 'Head', freeFoot: true, jersey: [0.94, 1.42], back: -0.055,
+    file: 'casual2.glb.gz', root: 'Body', head: 'Head', freeFoot: true, jersey: [0.94, 1.42], back: -0.055,
     torso: [['Torso', 0.5], ['Chest', 1]],
     arm: { r: ['UpperArm.R', 'LowerArm.R', 'Wrist.R'], l: ['UpperArm.L', 'LowerArm.L', 'Wrist.L'] },
     leg: { r: ['UpperLeg.R', 'LowerLeg.R', 'Foot.R'], l: ['UpperLeg.L', 'LowerLeg.L', 'Foot.L'] },
@@ -192,26 +192,32 @@ export type RiggedAthlete = {
   kind: ModelKind
   update: (pose: RigSource) => void
   faceError: () => number
+  enable: (on: boolean) => void
   dispose: () => void
 }
 
-async function load(scene: Scene, file: string, timeout: number) {
-  const url = `${import.meta.env.BASE_URL}assets/${file}`
-  const loading = LoadAssetContainerAsync(url, scene)
-  const late = loading.then((container) => ({ container, timedOut: false }))
-  const limit = new Promise<{ timedOut: true }>((resolve) => setTimeout(() => resolve({ timedOut: true }), timeout))
-  const result = await Promise.race([late, limit])
-  if ('container' in result) return result.container
-  void loading.then((container) => container.dispose(), () => undefined)
-  throw new Error(`${file} took longer than ${timeout} ms`)
+// Assets ship gzipped so the download is small on any host; a server that already decodes them is handled too.
+async function fetchGlb(file: string, signal: AbortSignal) {
+  const response = await fetch(`${import.meta.env.BASE_URL}assets/${file}`, { signal })
+  if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
-export async function loadRiggedAthlete(scene: Scene, kind: ModelKind, timeout = 4000): Promise<RiggedAthlete> {
+async function load(scene: Scene, file: string, signal: AbortSignal) {
+  return LoadAssetContainerAsync(await fetchGlb(file, signal), scene, { pluginExtension: '.glb' })
+}
+
+export async function loadRiggedAthlete(scene: Scene, kind: ModelKind, timeout = 20000): Promise<RiggedAthlete> {
   const spec = specs[kind]
+  const abort = new AbortController()
+  const timer = setTimeout(() => abort.abort(), timeout)
   const [body, racketAsset] = await Promise.all([
-    load(scene, `athletes/${spec.file}`, timeout),
-    load(scene, 'racket.glb', timeout),
-  ])
+    load(scene, `athletes/${spec.file}`, abort.signal),
+    load(scene, 'racket.glb.gz', abort.signal),
+  ]).finally(() => clearTimeout(timer))
   try {
     body.animationGroups.forEach((group) => group.dispose())
     body.addAllToScene()
@@ -377,6 +383,7 @@ function build(scene: Scene, body: AssetContainer, racketAsset: AssetContainer, 
     kind,
     update,
     faceError: () => faceError,
+    enable: (on) => holder.setEnabled(on),
     dispose: () => { body.dispose(); racketAsset.dispose() },
   }
 }
