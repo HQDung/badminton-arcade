@@ -165,6 +165,12 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   const shorts = paint('shorts', '#223649')
   const shadow = paint('opponent shadow', '#21594f')
   const athlete = makeAthlete(scene, geometry)
+  // The skinned athlete loads lazily; any failure or delay keeps the procedural one.
+  const athleteChoice = new URLSearchParams(location.search).get('athlete')
+  const athleteModel = athleteChoice === 'procedural' ? Promise.resolve() : import('./rigged')
+    .then(({ loadRiggedAthlete, racketReach }) => loadRiggedAthlete(scene, 'casual2')
+      .then((model) => athlete.follow(model.update, racketReach)))
+    .catch((error) => console.warn('Skinned athlete unavailable, using the procedural one.', error))
 
   const server = new TransformNode('server', scene)
   const serverShirt = paint('opponent blue jersey', '#658ac0')
@@ -569,7 +575,7 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
 
   let needsRender = true
   lobby.reset()
-  const ready = Promise.all([scene.whenReadyAsync(), lobby.ready]).then(() => { lobby.layout() })
+  const ready = Promise.all([athleteModel.then(() => scene.whenReadyAsync()), lobby.ready]).then(() => { lobby.layout() })
   const resize = new ResizeObserver(() => {
     engine.resize()
     frameCourt()
