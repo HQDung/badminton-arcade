@@ -328,7 +328,7 @@ export function App() {
               {lobbyView === 'overview' && <p role="status">
                 {departingCourt ? `Đang đến sân ${departingCourt.name}…` : 'Chạm một sân để chơi'}
               </p>}
-              {lobbyView === 'walk' && showWalkGuide && <p role="status">Chạm sàn hoặc dùng WASD / phím mũi tên để đi. Kéo để xoay. Đến gần điểm tương tác và nhấn E hoặc nút trên màn hình.</p>}
+              {lobbyView === 'walk' && showWalkGuide && <p role="status">Bạn đang ở sân trước: chạm sàn hoặc dùng WASD / phím mũi tên để đi qua mái hiên, cửa vào sảnh. Kéo để xoay. Nút «Đi tới Phá bia» tự dẫn đường.</p>}
             </div>
             {lobbyView === 'overview' && courtLabels.map(({ mode, x, y }) => (
               <button key={mode} className="court-label" data-mode={mode} type="button" disabled={Boolean(departing)}
@@ -350,6 +350,10 @@ export function App() {
                 <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
               </div>}
               <div className="view-controls">
+                {walking && nearby !== 'targets' && <button className="view-button" type="button"
+                  onClick={() => controller.current?.walkLobbyTo('targets')}>
+                  Đi tới Phá bia
+                </button>}
                 {walking && <button className="view-button" type="button" onClick={() => controller.current?.resetLobbyCamera()}>
                   Sau lưng
                 </button>}
