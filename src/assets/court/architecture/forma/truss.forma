@@ -1,0 +1,6 @@
+# Cross member follows local X; the same profile runs across the roof and along the court.
+chord = box(1,0.45,0.34) | bevel(vertical,0.012)
+beam = chord
+  | add(chord, at=[(0,-0.275,-0.33),(0,0.275,-0.33),(0,-0.275,0.33),(0,0.275,0.33)])
+  | add(box(1,0.38,0.42))
+  | mat("charcoal steel", color=(0.045,0.068,0.083), metallic=0.10, roughness=0.78)

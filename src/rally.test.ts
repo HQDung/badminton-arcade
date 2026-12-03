@@ -136,7 +136,7 @@ describe('Zinnia vs Kiki', () => {
       let second = match.advance(reply.until)
       if (second.phase === 'point') second = match.advance(second.until)
       expect(second).toMatchObject({ phase: 'incoming', receive: 1, feedNumber: 2 })
-      expect(guidedReceive(second)).toBe(true)
+      expect(guidedReceive(second)).toBe(false)
       expect(second.feed.contact - second.feed.start).toBeGreaterThan(3000)
 
       const at = second.feed.contact + timingWindowFor(second.feed)
@@ -154,6 +154,32 @@ describe('Zinnia vs Kiki', () => {
       match.clearNotice()
       expect(match.state).toMatchObject({ notice: undefined })
     }
+  })
+
+  it.each([false, true])('holds Kiki’s second feed for a confirmed move, even when the first shot ends the point (%s)', (endsFirstPoint) => {
+    const match = makeRallyMatch('kiki', { teachMovement: true })
+    const first = match.state
+    const reply = match.swing(first.feed.contact, endsFirstPoint ? other(first.cover) : first.cover, 0)
+    if (reply.phase !== 'return') throw new Error('Expected an outbound shot')
+    let second = match.advance(reply.until)
+    if (second.phase === 'point') second = match.advance(second.until)
+    expect(second).toMatchObject({ phase: 'incoming', receive: 1, positionLesson: 'move' })
+    const late = second.feed.contact + 10_000
+    expect(match.advance(late, 0)).toBe(second)
+    expect(rallyCue(second, second.feed.contact)).toBe('closed')
+    expect(match.swing(late, 'left', 0)).toBe(second)
+
+    const right = receiveX(1)
+    const confirmed = match.advance(late + 10, right)
+    expect(confirmed).toMatchObject({ positionLesson: 'confirm' })
+    expect(match.advance(confirmed.feed.start - 1, 0)).toMatchObject({ positionLesson: 'move' })
+    const restored = match.advance(confirmed.feed.start, right)
+    expect(restored.feed.start).toBeGreaterThan(confirmed.feed.start)
+    expect(match.advance(restored.feed.start - 1, right)).toBe(restored)
+    const launched = match.advance(restored.feed.start, right)
+    expect(launched).toMatchObject({ positionLesson: undefined })
+    expect(launched.feed.contact - launched.feed.start).toBe(second.feed.contact - second.feed.start)
+    expect(rallyCue(launched, launched.feed.contact)).toBe('precise')
   })
 
   it('does not award the second feed bonus into a covered corner or to Bruno', () => {

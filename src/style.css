@@ -323,3 +323,19 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
   .settings button { min-height: 44px; }
 }
+
+.receive-gesture {
+  color: #ffdc79;
+  font-size: 30px;
+  line-height: 1;
+  opacity: 0;
+  animation: demonstrate-receive 950ms ease-out 1 both;
+}
+.receive-gesture[data-visible="false"] { visibility: hidden; }
+@keyframes demonstrate-receive {
+  0% { transform: translateX(-28px); opacity: 0; }
+  20% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translateX(28px); opacity: 0; }
+}
+.arcade[data-reduced="true"] .receive-gesture { animation: none; }

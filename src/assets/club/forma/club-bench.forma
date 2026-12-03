@@ -1,0 +1,10 @@
+# Two slab feet and a two-slat back. Y points towards the back in Forma.
+foot = box(0.13,0.47,0.42,z0=0)
+seat = box(2.2,0.57,0.10,z0=0.37) | bevel(vertical,0.055)
+upright = box(0.13,0.11,0.48,z0=0.40)
+slat = box(2.2,0.087,0.14)
+bench = seat
+  | add(foot, at=[(-0.85,0,0),(0.85,0,0)])
+  | add(upright, at=[(-0.85,0.218,0),(0.85,0.218,0)])
+  | add(slat, at=[(0,0.225,0.635),(0,0.225,0.805)])
+  | mat("terracotta", color=(0.35,0.17,0.10), metallic=0, roughness=0.88)

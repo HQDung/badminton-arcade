@@ -11,11 +11,13 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
-import { makeCourtyard } from './courtyard'
+import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
+import type { EntryModule } from './entryModuleModels'
+import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { clubStops, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, wallZ, doorHalf, type Rect } from './walkmap'
+import { clubStops, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>) {
@@ -25,8 +27,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const glow = paint('walkway glow', '#ffffff', 1)
   const fillers: Mesh[] = []
   const lamps: Mesh[] = []
-  const backupBenches: Mesh[] = []
   const props = new TransformNode('club decorations', scene)
+  // The parent controls scene visibility without re-enabling fallback meshes that have been replaced.
+  const entryFallback = new TransformNode('entrance module fallback', scene)
+  const entryModules = new Map<EntryModule['name'], EntryModule>()
+  const originalParts = new Map<EntryModule['name'], Mesh[]>()
+  function addModule(name: EntryModule['name'], placement: StaticPlacement) {
+    const module = entryModules.get(name) ?? { name, placements: [], fallback: [] }
+    module.placements.push(placement)
+    entryModules.set(name, module)
+    const originals = originalParts.get(name) ?? []
+    originalParts.set(name, originals)
+    return originals
+  }
 
   function tint(mesh: Mesh, hex: string) {
     const { r, g, b } = Color3.FromHexString(hex)
@@ -47,6 +60,24 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const sand = '#f6d8a3'
   const teal = '#587e78'
   const edge = '#284c53'
+  function profile(x: number, y: number, z: number, width: number, height: number, depth: number, axis: 'x' | 'y' | 'z') {
+    // The model is extruded along local Y. Align it to the original frame or rail span.
+    const placement: StaticPlacement = { position: [x, y, z], scale: [width, height, depth] }
+    if (axis === 'x') {
+      placement.scale = [height, width, depth]
+      placement.roll = Math.PI / 2
+    } else if (axis === 'z') {
+      placement.scale = [height, depth, width]
+      placement.roll = placement.rotation = Math.PI / 2
+    }
+    block(edge, x, y, z, width, height, depth, addModule('profile', placement))
+  }
+
+  function signFrame(x: number, y: number, z: number, width: number, height: number, depth: number) {
+    block(edge, x, y, z, width, height, depth, addModule('sign', {
+      position: [x, y, z], scale: [width / 4.52, height / 1.075, depth / 0.12],
+    }))
+  }
   const copper = '#a66b50'
   const timber = '#b58360'
   const roofHalf = 9.9
@@ -84,18 +115,20 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       glassRight - glassLeft, 5.68, 0.035, glazing))
     for (let i = 0; i <= 4; i++) {
       const x = side * (glassLeft + i * module)
-      block(edge, x, 3.05, wallZ + 0.15, 0.10, 6.1, 0.16)
+      profile(x, 3.05, wallZ + 0.15, 0.10, 6.1, 0.16, 'y')
     }
     for (const y of [0.37, 2.72, 4.52, 6.05]) {
-      block(edge, side * (glassLeft + glassRight) / 2, y, wallZ + 0.15, glassRight - glassLeft, 0.095, 0.16)
+      profile(side * (glassLeft + glassRight) / 2, y, wallZ + 0.15, glassRight - glassLeft, 0.095, 0.16, 'x')
     }
     block(teal, side * (glassLeft + glassRight) / 2, 0.18, wallZ, glassRight - glassLeft, 0.36, 0.28)
     glass.push(box('open glazed door leaf', side * 1.28, 1.30, 18.5, 0.06, 2.6, 1.3, glazing))
+    for (const z of [17.88, 19.12]) profile(side * 1.28, 1.30, z, 0.06, 2.6, 0.06, 'y')
+    for (const y of [0.035, 2.565]) profile(side * 1.28, y, 18.5, 0.06, 0.07, 1.3, 'z')
     block(sand, side * 1.385, 1.35, wallZ + 0.06, 0.13, 2.7, 0.44)
   }
   glass.push(box('entrance transom', 0, 4.4, wallZ + 0.087, doorHalf * 2, 3.3, 0.035, glazing))
-  block(edge, 0, 6.09, wallZ + 0.15, 18.3, 0.21, 0.30)
-  block(edge, 0, 2.71, wallZ + 0.2, 2.92, 0.14, 0.36)
+  profile(0, 6.09, wallZ + 0.15, 18.3, 0.21, 0.30, 'x')
+  profile(0, 2.71, wallZ + 0.2, 2.92, 0.14, 0.36, 'x')
   block('#f0d27a', 0, 2.64, wallZ, 2.44, 0.035, 0.12, lamps)
   // The canopy has its own posts and front-facing sign.
   const entry = centre(roof)
@@ -103,7 +136,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block(teal, entry.x, roofHeight + 0.12, entry.z, entry.hx * 2 + 0.08, 0.08, entry.hz * 2)
   block(timber, 0, roofHeight + 0.04, roof.z1, entry.hx * 2 + 0.13, 0.36, 0.22)
   for (let i = -9; i <= 9; i++) block(timber, i * 0.68, roofHeight - 0.15, entry.z, 0.072, 0.15, entry.hz * 2)
-  block(edge, 0, roofHeight + 0.28, roof.z1 + 0.12, 5.5, 0.70, 0.24)
+  signFrame(0, roofHeight + 0.28, roof.z1 + 0.12, 5.5, 0.70, 0.24)
   const sign = gymSign(scene, geometry, 'CLB Cầu lông Khu phố', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 5.26, 0.54)
   for (const post of scenery.posts) {
     const { x, z, hx } = centre(post)
@@ -127,8 +160,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block(copper, records.x, 0.27, recordsBoard.z, 1.63, 0.55, 0.38)
   block(edge, replay.x, 1.67, replayBoard.z, 2.36, 1.31, 0.19)
   block(timber, replay.x, 0.49, replayBoard.z, 1.95, 0.98, 0.24)
-  const recordsSign = gymSign(scene, geometry, 'Bảng thành tích', '#f5d69c', records.x, 1.21, records.bounds.z1 - 0.15, 1.62, 0.54)
-  const replaySign = gymSign(scene, geometry, 'Xem pha hay', '#b8d6c7', replay.x, 1.72, replay.bounds.z1 - 0.18, 2.15, 0.99)
+  const recordsFace = records.bounds.z1 - 0.15
+  signFrame(records.x, 1.21, recordsFace - 0.040, 1.73, 0.65, 0.074)
+  const recordsSign = gymSign(scene, geometry, 'Bảng thành tích', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
+  const replayFace = replay.bounds.z1 - 0.18
+  signFrame(replay.x, 1.72, replayFace - 0.040, 2.28, 1.19, 0.074)
+  const replaySign = gymSign(scene, geometry, 'Xem pha hay', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
   // The stone spine reaches the court gate. Two wings join a loop around the planted islands.
   const plot = centre(plaza)
@@ -151,8 +188,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   for (const planter of scenery.planters) {
     const { x, z, hx, hz } = centre(planter)
-    block('#bc7b5b', x, 0.21, z, hx * 2, 0.42, hz * 2)
-    block('#efbb8c', x, 0.43, z, hx * 2 + 0.11, 0.10, hz * 2 + 0.11)
+    const width = hx * 2 + 0.11
+    const depth = hz * 2 + 0.11
+    const backup = addModule('planter', { position: [x, 0, z], scale: [width, 1, depth] })
+    block('#bc7b5b', x, 0.21, z, hx * 2, 0.42, hz * 2, backup)
+    block('#efbb8c', x, 0.43, z, width, 0.10, depth, backup)
     block('#746349', x, 0.488, z, hx * 1.69, 0.018, hz * 1.72)
   }
   for (const bed of scenery.flowerBeds) {
@@ -165,7 +205,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (const side of [-1, 1]) {
     const x = side * (plaza.x1 - 0.18)
     block('#c9b48b', x, 0.30, plot.z, 0.35, 0.6, 20)
-    block(edge, x, 1.16, plot.z, 0.115, 0.11, 20)
+    profile(x, 1.16, plot.z, 0.115, 0.11, 20, 'z')
     for (let i = 0; i < 17; i++) block(teal, x, 0.87, 19.95 + i * 1.19, 0.12, 0.56, 0.10)
   }
   for (const aisle of sideAisles) {
@@ -178,25 +218,30 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     block('#b49178', pathX, -0.045, z, width, 0.06, depth)
     block('#d9b098', pathX, -0.018, z, width, 0.032, depth)
     block('#c9b48b', railX, 0.30, z, 0.35, 0.6, depth)
-    block(edge, railX, 1.16, z, 0.115, 0.11, depth)
+    profile(railX, 1.16, z, 0.115, 0.11, depth, 'z')
     for (let postZ = aisle.z0; postZ < plaza.z0; postZ += 1.19) {
       block(teal, railX, 0.87, postZ, 0.12, 0.56, 0.10)
     }
     block('#c9b48b', pathX, 0.3, aisle.z0 - 0.4, width, 0.6, 0.2)
-    block(edge, pathX, 1.16, aisle.z0 - 0.4, width, 0.11, 0.115)
+    profile(pathX, 1.16, aisle.z0 - 0.4, width, 0.11, 0.115, 'x')
     for (let x = 9.7; x < Math.abs(railX); x += 1.19) {
       block(teal, side * x, 0.87, aisle.z0 - 0.4, 0.10, 0.56, 0.12)
     }
   }
   const railZ = plaza.z1 - 0.18
   block('#d5b990', 0, 0.31, railZ, 34, 0.62, 0.35)
-  block(edge, 0, 1.20, railZ, 34, 0.11, 0.11)
+  profile(0, 1.20, railZ, 34, 0.11, 0.11, 'x')
   for (let i = -19; i <= 19; i++) {
     const pier = i % 5 === 0
     block(pier ? '#c7a780' : teal, i * 0.87, pier ? 0.69 : 0.91, railZ,
       pier ? 0.34 : 0.1, pier ? 1.38 : 0.58, pier ? 0.35 : 0.09)
   }
-  const courtyard = makeCourtyard(scene, geometry, block, (mesh, hex) => { fillers.push(tint(mesh, hex)) })
+  const stallParts: Record<StallFallback, Mesh[]> = { juice: [], strings: [], stringMachine: [] }
+  let courtyardParts = fillers
+  const courtyard = makeCourtyard(scene, geometry,
+    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, courtyardParts),
+    (mesh, hex) => { courtyardParts.push(tint(mesh, hex)) },
+    (stall) => { courtyardParts = stall ? stallParts[stall] : fillers })
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -209,7 +254,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     const { x, z, hx, hz } = centre(bench)
     const outside = z > wallZ
     const seat = outside ? '#b77252' : '#526a76'
-    const batch = outside ? backupBenches : fillers
+    const batch = outside ? addModule('bench', {
+      position: [x, 0, z], scale: [hx * 2 / 2.2, 1, hz * 2 / 0.57], rotation: Math.PI,
+    }) : fillers
     block(seat, x, 0.42, z, hx * 2, 0.1, hz * 2, batch)
     for (const y of [0.64, 0.79]) block(seat, x, y, z + hz - 0.04, hx * 2, 0.123, 0.08, batch)
     for (const end of [-1, 1]) block('#192c3a', x + end * (hx - 0.15), 0.18, z, 0.1, 0.36, hz * 2 - 0.08, batch)
@@ -227,8 +274,30 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     mesh.freezeWorldMatrix()
     return mesh
   }
-  const outdoorBenches = merge(backupBenches, solid)
-  const rendered: Mesh[] = [outdoorBenches, merge(fillers, solid), merge(lamps, glow), sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
+  for (const [name, module] of entryModules) {
+    const fallback = merge(originalParts.get(name)!, solid)
+    fallback.name = `${name} entrance fallback`
+    fallback.parent = entryFallback
+    module.fallback.push(fallback)
+  }
+  function stallModule(name: EntryModule['name'], part: StallFallback, stall: Stall, y = 0): EntryModule {
+    const backup = merge(stallParts[part], solid)
+    backup.name = `${part} stall fallback`
+    backup.parent = entryFallback
+    return {
+      name,
+      placements: [{ position: [stalls[stall].x, y, stalls[stall].counterZ] }],
+      fallback: [backup],
+    }
+  }
+  const stallModules = {
+    juice: [stallModule('juiceStand', 'juice', 'juice')],
+    strings: [
+      stallModule('stringCounter', 'strings', 'strings'),
+      stallModule('stringMachine', 'stringMachine', 'strings', 1.03),
+    ],
+  }
+  const rendered: Mesh[] = [merge(fillers, solid), merge(lamps, glow), sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     merge(courtyard.clouds, courtyard.clouds[0].material)]
   const lite: Mesh[] = []
 
@@ -312,7 +381,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sun.intensity = 0.36
   sun.diffuse = Color3.FromHexString('#fff1d2')
   sun.groundColor = Color3.FromHexString('#b5a692')
-  sun.includedOnlyMeshes = rendered
+  sun.includedOnlyMeshes = [...rendered, ...Object.values(stallModules).flatMap((modules) => modules.flatMap((module) => module.fallback))]
 
   function radial(name: string, rgb: string, alpha: number) {
     const texture = new DynamicTexture(name, { width: 64, height: 64 }, scene, true)
@@ -414,13 +483,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   animateVisitors(0, false)
 
-  let hasBenches = false
   let hasBirches = false
   let enabled = false
   let reduced = false
   function apply() {
     for (const mesh of rendered) mesh.setEnabled(enabled)
-    outdoorBenches.setEnabled(enabled && !hasBenches)
+    entryFallback.setEnabled(enabled)
     shapes.round.setEnabled(enabled && !hasBirches)
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
@@ -436,11 +504,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     async loadDecorations() {
       const { loadClubProps } = await import('./clubProps')
       if (scene.isDisposed) return
-      await loadClubProps(scene, props, {
-        trees() { hasBirches = true },
-        benches() { hasBenches = true },
-      })
+      await loadClubProps(scene, props, () => { hasBirches = true })
       if (!scene.isDisposed) apply()
+    },
+    async loadArchitecture(onLoaded: () => void) {
+      const { loadEntryModules } = await import('./entryModuleModels')
+      if (!scene.isDisposed) await loadEntryModules(scene, Array.from(entryModules.values()), onLoaded, props)
+    },
+    async loadStall(stall: Stall, onLoaded: () => void) {
+      const { loadEntryModules } = await import('./entryModuleModels')
+      if (!scene.isDisposed) await loadEntryModules(scene, stallModules[stall], onLoaded, props, sun)
     },
     setEnabled(on: boolean) {
       enabled = on

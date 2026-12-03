@@ -1,0 +1,76 @@
+"""Pack the untextured, single-mesh GLBs exported by Forma for the two stalls."""
+from pathlib import Path
+import json
+import struct
+import sys
+
+
+def pack(source: Path, output: Path):
+    glb = source.read_bytes()
+    size, kind = struct.unpack_from('<II', glb, 12)
+    assert kind == 0x4E4F534A
+    model = json.loads(glb[20:20 + size])
+    binary = glb[28 + size:]
+    assert len(model['meshes']) == 1 and 'textures' not in model
+    primitives = model['meshes'][0]['primitives']
+    accessors, views = model['accessors'], model['bufferViews']
+
+    def read(index, code, component, shape):
+        accessor = accessors[index]
+        view = views[accessor['bufferView']]
+        assert (accessor['componentType'], accessor['type']) == (component, shape)
+        assert 'byteStride' not in view and 'sparse' not in accessor
+        begin = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+        end = begin + accessor['count'] * struct.calcsize(code)
+        return list(struct.iter_unpack(code, binary[begin:end]))
+
+    attributes = primitives[0]['attributes']
+    positions = read(attributes['POSITION'], '<3f', 5126, 'VEC3')
+    normals = read(attributes['NORMAL'], '<3f', 5126, 'VEC3')
+    unique = {}
+    packed_positions, packed_normals, remap = [], [], []
+    for position, normal in zip(positions, normals):
+        # Preserve hard edges and weld only identical position/normal pairs.
+        key = (position, normal)
+        if key not in unique:
+            unique[key] = len(packed_positions)
+            packed_positions.append(position)
+            packed_normals.append(normal)
+        remap.append(unique[key])
+    assert len(packed_positions) < 65536
+
+    model['accessors'], model['bufferViews'] = [], []
+    data = bytearray()
+
+    def write(items, code, component, shape, bounds=None):
+        offset = len(data)
+        for item in items:
+            data.extend(struct.pack(code, *item))
+        views_out = model['bufferViews']
+        new = {'bufferView': len(views_out), 'componentType': component, 'type': shape, 'count': len(items)}
+        if bounds:
+            new.update(bounds)
+        views_out.append({'buffer': 0, 'byteOffset': offset, 'byteLength': len(data) - offset})
+        data.extend(b'\0' * (-len(data) % 4))
+        model['accessors'].append(new)
+        return len(model['accessors']) - 1
+
+    axes = list(zip(*packed_positions))
+    position_id = write(packed_positions, '<3f', 5126, 'VEC3',
+                        {'min': list(map(min, axes)), 'max': list(map(max, axes))})
+    normal_id = write(packed_normals, '<3f', 5126, 'VEC3')
+    for primitive in primitives:
+        assert primitive['attributes'] == attributes and primitive['mode'] == 4
+        indices = [(remap[index],) for index, in read(primitive['indices'], '<I', 5125, 'SCALAR')]
+        primitive['indices'] = write(indices, '<H', 5123, 'SCALAR')
+        primitive['attributes'] = {'POSITION': position_id, 'NORMAL': normal_id}
+    model['buffers'] = [{'byteLength': len(data)}]
+    meta = json.dumps(model, separators=(',', ':')).encode()
+    meta += b' ' * (-len(meta) % 4)
+    header = struct.pack('<4sII', b'glTF', 2, 28 + len(meta) + len(data))
+    output.write_bytes(header + struct.pack('<II', len(meta), kind) + meta +
+                       struct.pack('<II', len(data), 0x004E4942) + data)
+
+
+if __name__ == '__main__':
+    pack(Path(sys.argv[1]), Path(sys.argv[2]))

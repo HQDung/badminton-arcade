@@ -8,9 +8,11 @@ import { gymSign } from './gym'
 import { vector, type makeGeometry } from './geometry'
 import { scenery, stalls } from './walkmap'
 
+export type StallFallback = 'juice' | 'strings' | 'stringMachine'
+
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => Mesh
 
-export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void) {
+export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void, selectFallback: (stall?: StallFallback) => void) {
   const { paint, ball, box, beam } = geometry
   const neutral = paint('courtyard props', '#ffffff')
   const cream = '#fff0d3'
@@ -43,6 +45,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Shaded juice counter, with the ice chest and bottles facing the cross path.
   const juice = stalls.juice
   const jz = juice.counterZ
+  selectFallback('juice')
   block(wood, juice.x, 0.48, jz, 2.26, 0.96, 0.98)
   block(cream, juice.x, 0.99, jz, 2.44, 0.095, 1.07)
   for (let i = -5; i <= 5; i++) block(i % 2 ? '#bf8b5e' : '#d39565', juice.x + i * 0.198,
@@ -59,6 +62,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     round('canvas scallop', x, 2.588, jz + 0.71, 0.318, 0.137, 0.055, hex)
   }
   sign('NƯỚC ÉP', '#ffedb3', juice.x + 0.42, 2.60, jz + 0.76, 1.36, 0.38)
+  selectFallback()
   const citrus = { x: juice.x - 0.65, y: 2.50, z: jz + 0.81 }
   for (const [diameter, offset, hex] of [[0.94, 0, '#dc6f27'], [0.82, 0.038, cream], [0.74, 0.061, '#f9973e']] as const) {
     const slice = CreateCylinder('orange slice sign', { diameter, height: 0.06, arc: 0.5, enclose: true, tessellation: 18 }, scene)
@@ -72,6 +76,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     rod('orange segment', [citrus.x, citrus.y + 0.012, z],
       [citrus.x + 0.359 * Math.cos(angle), citrus.y + 0.359 * Math.sin(angle), z], 0.025, cream)
   }
+  selectFallback('juice')
   block('#5eb0ad', juice.x - 0.63, 1.16, jz - 0.06, 0.71, 0.31, 0.51)
   block('#d1e6de', juice.x - 0.63, 1.329, jz - 0.06, 0.77, 0.055, 0.55)
   block(cream, juice.x - 0.63, 1.24, jz + 0.214, 0.25, 0.036, 0.035)
@@ -86,6 +91,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   block(wood, juice.x + 0.87, 1.074, jz + 0.31, 0.48, 0.09, 0.32)
   for (let i = 0; i < 6; i++) round('oranges', juice.x + 0.73 + i % 3 * 0.145,
     1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.157, 0.151, 0.153, i % 2 ? '#f6a74a' : '#eb8533')
+  selectFallback()
   sign('CAM · ỔI · CHANH', '#f3d099', juice.x, 0.66, jz + 0.531, 1.08, 0.21)
 
   const bikeRack = { x: (scenery.bike.x0 + scenery.bike.x1) / 2, z: (scenery.bike.z0 + scenery.bike.z1) / 2 }
@@ -117,43 +123,53 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const strings = stalls.strings
   const sz = strings.counterZ
   const sx = strings.x
+  selectFallback('strings')
   block('#634f7f', sx, 0.48, sz, 2.19, 0.96, 0.91)
   block('#b6815a', sx, 0.99, sz, 2.28, 0.08, 1)
   for (const x of [-0.73, 0, 0.73]) block('#8977a3', sx + x, 0.57, sz + 0.462, 0.642, 0.56, 0.024)
   block('#634f7f', sx, 2.00, sz - 0.37, 2.22, 1.80, 0.10)
   block('#f7deb6', sx, 2.02, sz - 0.308, 2.04, 1.62, 0.032)
-  block('#edceb3', sx + 0.49, 1.96, sz - 0.283, 0.86, 1.44, 0.018)
+  selectFallback()
   sign('ĐAN VỢT', '#e3cff4', sx - 0.38, 2.53, sz - 0.27, 1.14, 0.42)
   sign('20–28 LBS', '#f7deb6', sx - 0.37, 2.15, sz - 0.274, 1.04, 0.25)
-  const tilt = -0.61
-  const racketHead = { x: sx + 0.59, y: 2.33, z: sz - 0.18 }
-  const sample = (x: number, y: number): [number, number, number] =>
-    [racketHead.x + x * Math.cos(tilt) - y * Math.sin(tilt), racketHead.y + x * Math.sin(tilt) + y * Math.cos(tilt), racketHead.z]
-  ring('display racket', racketHead.x, racketHead.y, racketHead.z, 0.60, 0.73, 0.14, '#5c4775', false, tilt)
-  for (let i = -2; i <= 2; i++) {
-    const length = Math.sqrt(1 - (i * 0.28) ** 2)
-    rod('display racket strings', sample(i * 0.074, -0.33 * length), sample(i * 0.074, 0.33 * length), 0.017, '#8e719e')
-    rod('display racket strings', sample(-0.27 * length, i * 0.092), sample(0.27 * length, i * 0.092), 0.017, '#8e719e')
+  // An upright spool marks the stall at a distance, even before either GLB arrives.
+  const badgeX = sx + 0.57
+  const badgeY = 2.40
+  const badgeZ = sz - 0.123
+  for (const [diameter, depth, z, hex] of [
+    [0.68, 0.06, badgeZ - 0.117, '#634f7f'],
+    [0.54, 0.151, badgeZ - 0.041, '#e5bd61'],
+    [0.68, 0.05, badgeZ + 0.059, '#634f7f'],
+    [0.43, 0.02, badgeZ + 0.09, '#f1d28e'],
+    [0.168, 0.022, badgeZ + 0.109, charcoal],
+    [0.083, 0.023, badgeZ + 0.122, cream],
+  ] as const) {
+    const disk = CreateCylinder('string spool badge', { diameter, height: depth, tessellation: 18 }, scene)
+    disk.position.set(badgeX, badgeY, z)
+    disk.rotation.x = Math.PI / 2
+    decorate(disk, hex)
   }
-  rod('display racket shaft', sample(0, -0.34), sample(0, -0.71), 0.052, '#5c4775')
-  rod('purple display grip', sample(0, -0.62), sample(0, -0.98), 0.123, '#9461c8')
-  for (const y of [-0.71, -0.8, -0.89]) {
-    rod('display grip wrapping', sample(0, y), sample(0, y + 0.016), 0.125, '#d7b1f0')
+  for (const z of [badgeZ - 0.09, badgeZ - 0.044, badgeZ + 0.002]) {
+    ring('wound thread ridge', badgeX, badgeY, z, 0.535, 0.535, 0.023, '#a9854c')
   }
+  rod('loose string on badge', [badgeX + 0.17, badgeY - 0.21, badgeZ + 0.039],
+    [badgeX + 0.28, badgeY - 0.40, badgeZ + 0.041], 0.035, '#a9854c')
   for (const [i, hex] of ['#bbd07e', '#dd8a72', '#d7e5d8'].entries()) {
     const z = sz - 0.24 + i * 0.22
     cylinder('string spool flange', sx - 0.83, 1.075, z, 0.195, 0.195, 0.059, charcoal)
     cylinder('wound strings', sx - 0.83, 1.131, z, 0.143, 0.143, 0.098, hex)
     cylinder('string spool flange', sx - 0.83, 1.19, z, 0.185, 0.185, 0.039, charcoal)
   }
+  const racketX = sx - 0.08
+  const racketZ = sz + 0.12
+  selectFallback('stringMachine')
   block(charcoal, sx + 0.14, 1.09, sz + 0.08, 1.18, 0.15, 0.55)
   block('#629888', sx + 0.14, 1.185, sz + 0.08, 0.98, 0.07, 0.42)
   block(charcoal, sx + 0.65, 1.27, sz + 0.08, 0.29, 0.18, 0.3)
-  const racketX = sx - 0.08
-  const racketZ = sz + 0.12
+  for (const x of [-0.29, 0.29]) block(charcoal, racketX + x, 1.26, racketZ, 0.08, 0.17, 0.16)
+  selectFallback()
   ring('racket on machine', racketX, 1.325, racketZ, 0.51, 0.37, 0.07, clay, true)
   rod('machine racket handle', [racketX + 0.25, 1.325, racketZ], [racketX + 0.57, 1.325, racketZ], 0.043, '#e1a148')
-  for (const x of [-0.29, 0.29]) block(charcoal, racketX + x, 1.26, racketZ, 0.08, 0.17, 0.16)
 
   const demo = new TransformNode('stringing demo', scene)
   const thread = paint('demo string', '#f9df8a', 0.3)

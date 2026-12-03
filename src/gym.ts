@@ -5,10 +5,12 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import type { Scene } from '@babylonjs/core/scene'
+import type { CourtArchitecture } from './courtArchitecture'
 import { color, vector, type makeGeometry } from './geometry'
 
 export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeometry>,
-  { width, back, front, trussWidth = width }: { width: number; back: number; front: number; trussWidth?: number }) {
+  { width, back, front, trussWidth = width }: { width: number; back: number; front: number; trussWidth?: number },
+  courtArchitecture?: CourtArchitecture) {
   const ambient = new HemisphericLight('gym ambient', vector(-0.3, 1, -0.15), scene)
   ambient.intensity = 0.8
   ambient.groundColor = color('#789096')
@@ -50,12 +52,23 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
       box('gym side stripe', side * (rim - 0.14), 2.7, center, 0.025, 0.18, depth, stripe))
     for (const z of [back + 2.4, back + 8.2, back + 14, back + 19.8]) {
       architecture.push(box('gym pillar', side * (rim - 0.22), 3.06, z, 0.34, 6.12, 0.42, steel),
-        box('gym light housing', side * rim * 0.63, 5.9, z, 2.5, 0.13, 0.32, steel),
         box('gym light diffuser', side * rim * 0.63, 5.82, z, 2.34, 0.045, 0.24, lamp))
+      const x = side * rim * 0.63
+      const housing = box('gym light housing', x, 5.9, z, 2.5, 0.13, 0.32, steel)
+      if (courtArchitecture) {
+        courtArchitecture.add('light-housing', { position: [x, 5.9, z], scale: [2.5, 0.13, 0.32] }, [housing])
+      } else {
+        architecture.push(housing)
+      }
     }
   }
   for (const z of [back + 2.4, back + 8.2, back + 14, back + 19.8]) {
-    architecture.push(box('gym roof truss', 0, 8.43, z, trussWidth, 0.23, 0.23, steel))
+    const truss = box('gym roof truss', 0, 8.43, z, trussWidth, 0.23, 0.23, steel)
+    if (courtArchitecture) {
+      courtArchitecture.add('truss', { position: [0, 8.43, z], scale: [trussWidth, 0.23, 0.23] }, [truss])
+    } else {
+      architecture.push(truss)
+    }
   }
   // One draw per shared material for the static shell.
   for (const material of [wall, steel, stripe, lamp]) {

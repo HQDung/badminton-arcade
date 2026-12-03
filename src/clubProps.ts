@@ -2,12 +2,12 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
-import { scenery, wallZ, type Point, type Rect } from './walkmap'
+import { scenery, type Point, type Rect } from './walkmap'
 
 const center = ({ x0, x1, z0, z1 }: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 type Placement = Point & { height: number; lift?: number; turn?: number; baseX?: number }
 
-export async function loadClubProps(scene: Scene, root: TransformNode, replace: { trees: () => void; benches: () => void }) {
+export async function loadClubProps(scene: Scene, root: TransformNode, replaceTrees: () => void) {
   async function placeModel(name: string, url: string, placements: Placement[]) {
     const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
     if (scene.isDisposed) {
@@ -50,11 +50,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, replace: 
     placeModel('birch', new URL('./assets/club/birch.glb', import.meta.url).href,
       scenery.trees.filter(({ kind }) => kind === 'round').map(({ x, z, size }, index) => ({
         x, z, height: size * 3.45, lift: index < 2 ? 0.49 : 0, turn: index * 1.7,
-      }))).then(replace.trees),
-    placeModel('park bench', new URL('./assets/club/park-bench.glb', import.meta.url).href,
-      scenery.benches.map(center).filter(({ z }) => z > wallZ).map((spot) => ({
-        ...spot, height: 1.03,
-      }))).then(replace.benches),
+      }))).then(replaceTrees),
     placeModel('plaza lamp', new URL('./assets/club/plaza-lamp.glb', import.meta.url).href,
       scenery.lamps.map(center).map((spot) => ({
         ...spot, height: 3.2, baseX: 0, turn: spot.x < 0 ? 0 : Math.PI,

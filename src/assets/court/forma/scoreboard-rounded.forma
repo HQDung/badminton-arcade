@@ -1,0 +1,5 @@
+case = box(2.44, 0.09, 0.69)
+  | bevel(vertical, 0.021, segs=2)
+  | bevel(top_rim, 0.009)
+  | bevel(bottom_rim, 0.009)
+  | mat("deep teal powder coat", color=(0.075, 0.18, 0.18), metallic=0.10, roughness=0.76)

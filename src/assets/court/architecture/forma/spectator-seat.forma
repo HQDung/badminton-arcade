@@ -1,0 +1,7 @@
+pan = box(0.33, 0.39, 0.065, z0=0) | bevel(vertical, 0.038)
+back = box(0.32, 0.055, 0.25, z0=0.02) | bevel(vertical, 0.018)
+foot = box(0.19, 0.22, 0.09, z0=-0.07)
+seat = pan
+  | add(foot)
+  | add(back, at=(0,0.157,0))
+  | mat("slate blue", color=(0.085,0.125,0.14), metallic=0.05, roughness=0.84)

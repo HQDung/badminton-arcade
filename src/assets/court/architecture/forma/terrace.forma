@@ -1,0 +1,2 @@
+tread = box(1,1,1,z0=0) | bevel(vertical,0.015)
+  | mat("slate blue", color=(0.085,0.125,0.14), metallic=0.05, roughness=0.84)

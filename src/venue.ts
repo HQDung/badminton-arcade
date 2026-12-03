@@ -3,6 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
+import type { CourtArchitecture } from './courtArchitecture'
 import { gymSign, type makeGym } from './gym'
 import { vector } from './geometry'
 import type { Point } from './game'
@@ -12,7 +13,7 @@ import { opponentNames } from './rally'
 import type { makeGeometry } from './geometry'
 
 export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<typeof makeGeometry>,
-  { steel, bench: seats }: ReturnType<typeof makeGym>) {
+  { steel, bench: seats }: ReturnType<typeof makeGym>, architecture: CourtArchitecture) {
   const existing = new Set(scene.meshes)
   const rails = paint('railings', '#495463')
   const lamp = paint('broadcast lamps', '#e0fbff', 0.85)
@@ -44,11 +45,13 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
     for (let row = 0; row < 4; row++) {
       const z = -9.6 - row * 0.71
       const height = 0.55 + row * 0.62
-      box('rear terrace', center, height / 2, z, 1.94, height, 0.73, row % 2 === 0 ? steel : seats)
+      architecture.add('terrace', { position: [center, 0, z], scale: [1.94, height, 0.73] },
+        [box('rear terrace', center, height / 2, z, 1.94, height, 0.73, row % 2 === 0 ? steel : seats)])
       box('rear aisle strip', center, height + 0.02, z + 0.345, 1.91, 0.023, 0.039, rails)
       for (let seat = 0; seat < 4; seat++) {
         const x = (seat - 1.5) * 0.43 + 0.07 * Math.sin(row * 2 + seat * 3 + block)
         const offset = 0.03 * ((seat + block + row) % 3)
+        architecture.spectatorSeat(center + x, height + offset, z - 0.025)
         if (row === 0 && seat === 1) {
           const top = height + offset
           const jacket = crowdClothes[block % crowdClothes.length]
@@ -80,33 +83,53 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
     for (let row = 0; row < 4; row++) {
       const x = side * (5.15 + row * 0.8)
       const top = 0.58 + row * 0.52
-      box('side terrace', x, top / 2, -1.4, 0.81, top, 14.8, row % 2 === 0 ? steel : seats)
+      architecture.add('terrace', { position: [x, 0, -1.4], scale: [0.81, top, 14.8] },
+        [box('side terrace', x, top / 2, -1.4, 0.81, top, 14.8, row % 2 === 0 ? steel : seats)])
       box('side aisle lights', x - side * 0.37, top + 0.025, -1.4, 0.04, 0.035, 14.8, led)
       if (row === 1 || row === 2) {
         for (let seat = 0; seat < 8; seat++) {
-          addSpectator(faces, shirts, side * row * 0.8, top + (seat % 3) * 0.025,
-            -4.3 + seat * 0.63 + row * 0.17, side < 0 ? 2 : 1)
+          const y = top + (seat % 3) * 0.025
+          const z = -4.3 + seat * 0.63 + row * 0.17
+          architecture.spectatorSeat(x + side * 0.025, y, z - 0.08, -side * Math.PI / 2)
+          addSpectator(faces, shirts, side * row * 0.8, y, z, side < 0 ? 2 : 1)
         }
       }
     }
     addCrowd(pivot, faces, shirts, side < 0 ? 2.4 : 5.6)
     for (const z of [-6, 0, 6]) {
-      box('lighting truss', side * 3.85, 6.2, z, 0.47, 0.22, 1.94, steel)
-      for (const offset of [-0.66, 0, 0.66]) box('court spotlight', side * 3.85, 6.065, z + offset, 0.36, 0.062, 0.48, lamp)
+      const x = side * 3.85
+      architecture.add('truss', { position: [x, 6.2, z], scale: [1.94, 0.22, 0.47], rotation: Math.PI / 2 },
+        [box('lighting truss', x, 6.2, z, 0.47, 0.22, 1.94, steel)])
+      for (const offset of [-0.66, 0, 0.66]) {
+        const lampZ = z + offset
+        box('court spotlight', x, 6.065, lampZ, 0.36, 0.062, 0.48, lamp)
+        architecture.add('light-housing', { position: [x, 6.135, lampZ], scale: [0.42, 0.08, 0.54] },
+          [box('court spotlight housing', x, 6.135, lampZ, 0.42, 0.08, 0.54, steel)])
+      }
     }
     box('perimeter LED', side * 4.49, 0.32, -0.75, 0.052, 0.038, 14.6, led)
-    box('perimeter barrier', side * 4.54, 0.15, -0.75, 0.12, 0.31, 14.6, steel)
+    const x = side * 4.54
+    architecture.add('perimeter-rail', { position: [x, 0.15, -0.75], scale: [0.12, 0.31, 14.6] },
+      [box('perimeter barrier', x, 0.15, -0.75, 0.12, 0.31, 14.6, steel)])
   }
 
+  const chairFallback: Mesh[] = []
   // Referee ladder and raised seat sit outside the doubles sideline.
   for (const z of [-0.54, 0.02]) {
-    beam('umpire frame', vector(3.77, 0.01, z + 0.15), vector(3.57, 1.63, z), 0.048, rails)
-    beam('umpire frame', vector(3.19, 0.01, z - 0.12), vector(3.46, 1.63, z), 0.048, rails)
+    chairFallback.push(
+      beam('umpire frame', vector(3.77, 0.01, z + 0.15), vector(3.57, 1.63, z), 0.048, rails),
+      beam('umpire frame', vector(3.19, 0.01, z - 0.12), vector(3.46, 1.63, z), 0.048, rails),
+    )
   }
-  for (let rung = 1; rung <= 5; rung++) box('umpire rung', 3.77 - 0.038 * rung, rung * 0.26, -0.14, 0.1, 0.035, 0.56, rails)
-  box('umpire seat', 3.52, 1.65, -0.26, 0.46, 0.09, 0.56, concrete)
-  box('umpire back', 3.72, 1.87, -0.26, 0.09, 0.38, 0.56, concrete)
+  for (let rung = 1; rung <= 5; rung++) {
+    chairFallback.push(box('umpire rung', 3.77 - 0.038 * rung, rung * 0.26, -0.14, 0.1, 0.035, 0.56, rails))
+  }
+  chairFallback.push(
+    box('umpire seat', 3.52, 1.65, -0.26, 0.46, 0.09, 0.56, concrete),
+    box('umpire back', 3.72, 1.87, -0.26, 0.09, 0.38, 0.56, concrete),
+  )
 
+  architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
   gymSign(scene, { paint, box, ball, beam }, 'Sân đấu đơn', '#d3f65a', 0, 4.35, -13.82, 4.35, 0.92)
 
   const board = new DynamicTexture('live scoreboard', { width: 512, height: 128 }, scene, true)
@@ -123,7 +146,8 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
   display.position.set(-3.61, 1.38, -2.65)
   display.rotation.y = 0.26
   display.material = boardMaterial
-  box('scoreboard frame', -3.62, 1.38, -2.70, 2.44, 0.69, 0.09, steel).rotation.y = 0.26
+  const boardFallback = box('scoreboard frame', -3.62, 1.38, -2.70, 2.44, 0.69, 0.09, steel)
+  boardFallback.rotation.y = 0.26
   box('scoreboard support', -3.61, 0.53, -2.72, 0.11, 1.06, 0.12, steel)
 
   function updateMatchBoard({ score, opponent, stroke }: RallyState) {
@@ -144,9 +168,11 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
     board.update()
   }
 
+  const replaceable = new Set([boardFallback, ...chairFallback])
+  for (const mesh of replaceable) mesh.freezeWorldMatrix()
   const staticMeshes = new Map<Mesh['material'], Mesh[]>()
   for (const mesh of scene.meshes) {
-    if (!(mesh instanceof Mesh) || mesh.parent || existing.has(mesh)) continue
+    if (!(mesh instanceof Mesh) || mesh.parent || existing.has(mesh) || replaceable.has(mesh) || architecture.containsFallback(mesh)) continue
     const batch = staticMeshes.get(mesh.material) ?? []
     batch.push(mesh)
     staticMeshes.set(mesh.material, batch)
@@ -190,5 +216,5 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
     for (const { pivot } of groups) pivot.setEnabled(visible)
   }
 
-  return { updateMatchBoard, rallyCrowd, showCrowd }
+  return { updateMatchBoard, rallyCrowd, showCrowd, boardFallback, chairFallback }
 }

@@ -1,3 +1,4 @@
+import { makeCourtArchitecture } from './courtArchitecture'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { Engine } from '@babylonjs/core/Engines/engine'
@@ -28,7 +29,7 @@ import { makeOfficials } from './officials'
 import type { RacketPose } from './racketOpponent'
 
 export type TimingCue = 'closed' | 'open' | 'precise'
-export type ReceiverGuide = { inPosition: boolean; firstServe: boolean }
+export type ReceiverGuide = { inPosition: boolean; showCorner?: boolean; positionLesson?: 'move' | 'confirm' }
 
 type Callbacks = {
   onRally: (state: RallyState) => void
@@ -101,7 +102,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const geometry = makeGeometry(scene)
   const { paint, box, ball, beam } = geometry
-  const gym = makeGym(scene, geometry, { width: 18.8, back: -14.2, front: 13 })
+  const architecture = makeCourtArchitecture(geometry)
+  const gym = makeGym(scene, geometry, { width: 18.8, back: -14.2, front: 13 }, architecture)
   const court = paint('court', '#257367', 0.08)
   court.specularColor = color('#163a32')
   court.specularPower = 24
@@ -118,11 +120,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
   for (const z of [-4.34, 4.34]) box('center line', 0, 0.003, z, 0.04, 0.007, 4.7, line)
 
-  const venue = makeVenue(scene, geometry, gym)
-  for (const side of [-1, 1]) {
-    box('net post', side * 3.07, 0.78, 0, 0.075, 1.56, 0.075, metal)
+  const venue = makeVenue(scene, geometry, gym, architecture)
+  const courtModules = architecture.finish()
+  const netPostFallbacks = [-1, 1].map((side) => {
     box('post cap', side * 3.07, 1.57, 0, 0.09, 0.055, 0.09, lime)
-  }
+    return box('net post', side * 3.07, 0.78, 0, 0.075, 1.56, 0.075, metal)
+  })
 
   const netLines: Vector3[][] = []
   for (let i = 0; i <= 54; i++) {
@@ -302,7 +305,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let nextStep = 0.2
   let reducedMotion = false
   let timingCue: TimingCue = 'closed'
-  let guide: ReceiverGuide = { inPosition: false, firstServe: false }
+  let guide: ReceiverGuide = { inPosition: false }
   let heardServe: number | undefined
   let heardAttack: number | undefined
   let strokeContact: ContactPose | undefined
@@ -320,7 +323,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     let swingSeconds = 0.18
     let contactLift = 0
     if (state.phase === 'incoming') {
-      const sinceLaunch = at - state.feed.start
+      const sinceLaunch = state.positionLesson ? -Infinity : at - state.feed.start
       if (state.stroke === 1 && sinceLaunch < 0) {
         const progress = serveWalkProgress(state, at)
         x = state.opponentFrom.x + (x - state.opponentFrom.x) * smooth(progress)
@@ -396,7 +399,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function drawRally(at: number) {
     if (!rallyMatch) return
-    const state = rallyMatch.advance(at)
+    const state = rallyMatch.advance(at, player.position.x)
     const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
     if (state !== shownRally) {
       const previous = shownRally
@@ -421,7 +424,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       }
     }
 
-    if (state.phase === 'incoming' && at >= state.feed.start && heardServe !== state.feed.start) {
+    if (state.phase === 'incoming' && !state.positionLesson && at >= state.feed.start && heardServe !== state.feed.start) {
       heardServe = state.feed.start
       if (at - state.feed.start < 220) audio.swing(0.35, false)
     } else if (state.phase === 'winner' && heardAttack !== state.struckAt) {
@@ -447,15 +450,19 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setTimingWindow(timing)
     const firstServe = state.phase === 'incoming' && openingServe(state) && at < feed.start
     const inPosition = isAtReceiver(state.receive, player.position.x)
-    if (guide.firstServe !== firstServe || guide.inPosition !== inPosition) {
-      guide = { firstServe, inPosition }
-      callbacks.onGuide(guide)
-    }
+    const positionLesson = state.phase === 'incoming' ? state.positionLesson : undefined
     const receiving = state.phase === 'incoming'
     const playing = training?.kind !== 'replay'
-    footprints.setEnabled(!inPosition && receiving && playing && !(guidedReceive(state) && !training))
+    const confirmed = positionLesson === 'confirm'
+    const showCorner = receiving && openCornerLesson(state) && playing && inPosition && !positionLesson &&
+      at >= feed.start && feed.contact - at >= 720
+    if (guide.positionLesson !== positionLesson || guide.inPosition !== inPosition || guide.showCorner !== showCorner) {
+      guide = { positionLesson, inPosition, showCorner }
+      callbacks.onGuide(guide)
+    }
+    footprints.setEnabled(receiving && playing && (confirmed || (!inPosition && (!guidedReceive(state) || Boolean(training)))))
+    footMark.emissiveColor.set(confirmed ? 0.72 : 0.42, confirmed ? 0.63 : 0.32, confirmed ? 0.30 : 0.12)
     footprints.position.x = receiveX(state.receive)
-    const showCorner = receiving && openCornerLesson(state) && playing
     directions.setEnabled(showCorner)
     if (showCorner) {
       for (const [side, arrow] of directionArrows) arrow.setEnabled(side !== state.cover)
@@ -463,7 +470,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
     const settled = landed >= 0
     const holding = firstServe && serveWalkProgress(state, at) === 1
-    const visible = holding || at >= feed.start && (!settled || landed < 80)
+    const visible = !positionLesson && (holding || at >= feed.start && (!settled || landed < 80))
     shuttle.setEnabled(visible)
     shuttleShadow.setEnabled(visible && !holding)
     shuttle.position.set(point.x, point.y, point.z)
@@ -510,7 +517,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function drawTimingRing(state: RallyState, at: number, timing: TimingCue, inPosition: boolean) {
     const untilContact = state.feed.contact - at
-    const visible = state.phase === 'incoming' && inPosition && untilContact < 720 && (untilContact >= 0 || timing !== 'closed')
+    const visible = state.phase === 'incoming' && !state.positionLesson && inPosition && untilContact < 720 && (untilContact >= 0 || timing !== 'closed')
     cue.setEnabled(visible)
     innerCue.setEnabled(visible && timing === 'precise')
     if (!visible) return
@@ -610,7 +617,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   function resetMatch(opponent: Opponent) {
-    rallyMatch = makeRallyMatch(opponent)
+    rallyMatch = makeRallyMatch(opponent, { teachMovement: true })
     shownRally = undefined
     receiverTarget = receiverDistance = 0
     nextStep = 0.2
@@ -628,7 +635,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (!courtClock.accepts(performance.now())) return
     if (training?.kind !== 'practice') {
       const state = rallyMatch?.state
-      if (origin === undefined || !state || (guidedReceive(state) && state.phase !== 'point')) return
+      if (origin === undefined || !state || guidedReceive(state)) return
     }
     updateReceiver(courtNow())
     receiverTarget = clampReceiver(target)
@@ -660,6 +667,28 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   let needsRender = true
+  let courtPropsRequested = false
+  function requestCourtProps() {
+    if (courtPropsRequested) return
+    courtPropsRequested = true
+    if (query.get('scoreboardShell') !== 'original') {
+      void import('./courtProps').then(({ loadCourtProps }) => loadCourtProps(scene, {
+        board: venue.boardFallback,
+        chair: venue.chairFallback,
+        posts: netPostFallbacks,
+      }, query.get('scoreboardShell') === 'clipped', () => { needsRender = true }))
+        .catch((error) => {
+          if (!scene.isDisposed) console.warn('Court props unavailable.', error)
+        })
+    }
+    if (query.get('courtArchitecture') !== 'original') {
+      void import('./courtModuleModels').then(({ loadCourtModules }) =>
+        loadCourtModules(scene, courtModules, () => { needsRender = true }))
+        .catch((error) => {
+          if (!scene.isDisposed) console.warn('Court architecture unavailable.', error)
+        })
+    }
+  }
   const ready = lobby.ready.then(() => {
     if (scene.isDisposed) return
     lobby.reset()
@@ -740,6 +769,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     start(opponent, enter) {
       lobby.stopWalking()
       inLobby = false
+      requestCourtProps()
       training = undefined
       entrance = undefined
       origin = undefined
@@ -827,7 +857,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       updateReceiver(timestamp)
       const previous = rallyMatch.state
       const state = rallyMatch.swing(timestamp - origin, side, player.position.x)
-      if (state !== previous && state.phase === 'return' && previous.phase !== 'return') recoverReceiver()
+      if (state !== previous && state.phase === 'return' && previous.phase !== 'return' && !openCornerLesson(state)) recoverReceiver()
       drawRally(timestamp - origin)
       needsRender = true
     },

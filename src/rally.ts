@@ -44,7 +44,7 @@ type MatchState = {
 }
 type ReturnDepth = 'short' | 'deep' | 'covered' | 'winner'
 export type RallyState = MatchState & (
-  { phase: 'incoming'; notice?: ReceiveNotice; attempt?: MissAttempt } |
+  { phase: 'incoming'; notice?: ReceiveNotice; attempt?: MissAttempt; positionLesson?: 'move' | 'confirm' } |
   { phase: 'return'; shot: Shot; openCorner: boolean; depth: ReturnDepth; until: number; from: Point; to: Point } |
   { phase: 'drop'; shot: Shot; attempt?: MissAttempt; until: number; from: Point; to: Point } |
   { phase: 'winner'; until: number; struckAt: number; from: Point; to: Point } |
@@ -68,7 +68,7 @@ const winnerDuration = 920
 const firstServePreparation = 2250
 const firstServeWalk = 1000
 export const openingServe = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber === 1
-export const guidedReceive = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber <= 2
+export const guidedReceive = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber === 1
 export const openCornerLesson = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber === 2
 
 function shotPath(from: Point, to: Point, t: number, arc: number): Point {
@@ -125,7 +125,7 @@ export function rallyShuttle(state: RallyState, at: number): Point {
 }
 
 export function rallyCue(state: RallyState, at: number): 'closed' | 'open' | 'precise' {
-  if (state.phase !== 'incoming') return 'closed'
+  if (state.phase !== 'incoming' || state.positionLesson) return 'closed'
   const offset = Math.abs(at - state.feed.contact)
   if (offset <= perfectWindow) return 'precise'
   return offset <= timingWindowFor(state.feed) ? 'open' : 'closed'
@@ -158,6 +158,7 @@ function closestAttempt(previous: MissAttempt | undefined, next: MissAttempt, co
 
 export function tapRally(current: IncomingRally | RallyReply, at: number, side: Side, playerX: number): IncomingRally | RallyReply {
   if (current.phase === 'return' || at < current.readyAt || at >= releaseAt(current.feed) + dropDuration) return current
+  if (current.phase === 'incoming' && current.positionLesson) return current
   const { feed, receive } = current
   const outsideLane = !isAtReceiver(receive, playerX)
   const tap = { at, side, playerX }
@@ -183,9 +184,10 @@ export function nextOpponent(state?: RallyState): Opponent | undefined {
   if (state?.phase === 'finished' && state.opponent === 'kiki' && state.score.player === winningScore) return 'bruno'
 }
 
-export function makeRallyMatch(opponent: Opponent = 'kiki') {
+export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = false } = {}) {
   let lastAttack: Side | undefined
   let feedNumber = 0
+  const positionLesson = () => teachMovement && opponent === 'kiki' && feedNumber === 2 ? 'move' as const : undefined
 
   function nextFeed(rally: number, stroke: number, start: number, originX: number) {
     feedNumber++
@@ -207,7 +209,7 @@ export function makeRallyMatch(opponent: Opponent = 'kiki') {
     const launch = reach(cover)
     if (opponent === 'kiki') launch.x = feedNumber === 0 ? rallyContact(0).x : launch.x * 0.78
     return { phase: 'incoming', opponent, score, rally, stroke: 1, cover, opponentFrom, readyAt: at, launch,
-      ...nextFeed(rally, 1, start, launch.x) }
+      ...nextFeed(rally, 1, start, launch.x), positionLesson: positionLesson() }
   }
 
   let incoming = serve({ player: 0, opponent: 0 }, 1, 0, { ...reach('left'), x: 0 })
@@ -229,9 +231,23 @@ export function makeRallyMatch(opponent: Opponent = 'kiki') {
       until: at + 1900, result }
   }
 
-  function advance(at: number) {
+  function advance(at: number, playerX = 0) {
     while (state.phase !== 'finished') {
       if (state.phase === 'incoming') {
+        if (state.positionLesson) {
+          if (!isAtReceiver(state.receive, playerX)) {
+            if (state.positionLesson === 'confirm') state = incoming = { ...state, positionLesson: 'move' }
+            break
+          }
+          if (state.positionLesson === 'move') {
+            const start = at + 420
+            const contact = start + state.feed.contact - state.feed.start
+            state = incoming = { ...state, positionLesson: 'confirm', feed: { ...state.feed, start, contact, end: contact } }
+            break
+          }
+          if (at < state.feed.start) break
+          state = incoming = { ...state, positionLesson: undefined }
+        }
         if (at <= releaseAt(state.feed)) break
         state = missedRally(state)
         continue
@@ -269,7 +285,7 @@ export function makeRallyMatch(opponent: Opponent = 'kiki') {
             const { opponent, score, rally, stroke, shot, to } = state
             state = incoming = { phase: 'incoming', opponent, score, rally, stroke: stroke + 1,
               cover: shot.side!, opponentFrom: to, launch: to, readyAt: end,
-              ...nextFeed(rally, stroke + 1, end, to.x) }
+              ...nextFeed(rally, stroke + 1, end, to.x), positionLesson: positionLesson() }
           }
           break
         }
@@ -286,12 +302,12 @@ export function makeRallyMatch(opponent: Opponent = 'kiki') {
       if (state.phase === 'incoming' && state.notice) state = { ...state, notice: undefined }
     },
     swing(at: number, side: Side, playerX: number) {
-      if (state.phase !== 'incoming' && state.phase !== 'drop') advance(at)
+      if (state.phase !== 'drop' && (state.phase !== 'incoming' || state.positionLesson)) advance(at, playerX)
       if (state.phase === 'incoming' || state.phase === 'drop') {
         state = tapRally(state, at, side, playerX)
         if (state.phase === 'return') lastAttack = side
       }
-      return advance(at)
+      return advance(at, playerX)
     },
   }
 }

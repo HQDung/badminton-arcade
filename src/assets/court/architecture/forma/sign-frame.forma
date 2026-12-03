@@ -1,0 +1,4 @@
+# Solid backing, with the Babylon text plane seated in the shallow recess.
+frame = box(4.52,0.12,1.075) | bevel(vertical,0.04)
+  | cut(box(4.36,0.052,0.925), at=(0,-0.045,0))
+  | mat("charcoal steel", color=(0.045,0.068,0.083), metallic=0.10, roughness=0.78)

@@ -1,0 +1,13 @@
+rail = box(0.052, 0.052, 1.68) | bevel(vertical, 0.012) | rot(0, -7, 0)
+rear = box(0.052, 0.052, 1.68) | bevel(vertical, 0.012) | rot(0, 7, 0)
+rung = box(0.092, 0.56, 0.04) | bevel(vertical, 0.012)
+seat = box(0.46, 0.56, 0.09, at=(0,0,1.65)) | bevel(vertical, 0.027)
+back = box(0.075, 0.52, 0.33, at=(0.195,0,1.83)) | bevel(vertical, 0.018)
+chair = seat
+  | add(back)
+  | add(rail, at=(0.16,-0.25,0.845))
+  | add(rail, at=(0.16,0.25,0.845))
+  | add(rear, at=(-0.19,-0.25,0.845))
+  | add(rear, at=(-0.19,0.25,0.845))
+  | add(rung, at=[(0.23,0,0.26),(0.20,0,0.52),(0.17,0,0.78),(0.14,0,1.04),(0.11,0,1.30)])
+  | mat("deep teal powder coat", color=(0.075, 0.18, 0.18), metallic=0.10, roughness=0.76)

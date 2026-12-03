@@ -10,8 +10,9 @@ import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer,
-  route, singlesGate, startInside, startOutside, walkSpeed, wallZ, type Point } from './walkmap'
+  route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeGym } from './gym'
+import type { EntryModule } from './entryModuleModels'
 const courtWidth = 7.2
 const hallWidth = 18.8
 const hallBack = -10.9
@@ -59,6 +60,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
 
   gymSign(scene, geometry, 'Nhà thi đấu', '#d6e6e3', 0, 3.45, hallBack + 0.16, 3.5, 0.82)
 
+  const gateFallback: Mesh[] = []
   {
     const x = singlesGate.x
     const accent = '#d3f65a'
@@ -91,10 +93,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
     box('net tape', x, 1.55, -0.85, 6.13, 0.043, 0.025, line)
     for (const side of [-1, 1]) {
       box('net post', x + side * 3.07, 0.79, -0.85, 0.084, 1.58, 0.084, trim)
-      box('gate post', x + side * 1.29, 1.12, gateZ, 0.16, 2.24, 0.2, gate)
+      gateFallback.push(box('gate post', x + side * 1.29, 1.12, gateZ, 0.16, 2.24, 0.2, gate))
+      box('gate guide stripe', x + side * 1.29, 1.11, gateZ + 0.103, 0.071, 1.86, 0.012, gate)
       box('gate side rail', x + side * 2.48, 0.29, gateZ, 2.25, 0.58, 0.15, trim)
     }
-    box('gate lintel', x, 2.22, gateZ, 2.75, 0.44, 0.22, gate)
+    gateFallback.push(box('gate lintel', x, 2.22, gateZ, 2.75, 0.44, 0.22, gate))
     box('gate threshold', x, 0.005, gateZ + 0.43, 2.45, 0.019, 0.65, gate)
 
     box('entry lane', x, -0.018, gateZ + 1.15, 2.35, 0.012, 2.3, trim)
@@ -102,6 +105,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
       box('entry lane stripes', x + edge * 1.11, -0.009, gateZ + 1.15, 0.05, 0.012, 2.3, gate)
     }
     gymSign(scene, geometry, 'Sân đấu đơn', accent, x, 2.22, gateZ + 0.113, 2.66, 0.43)
+  }
+
+  const gateBackup = Mesh.MergeMeshes(gateFallback, true)!
+  gateBackup.name = 'singles gate fallback'
+  gateBackup.isPickable = false
+  gateBackup.freezeWorldMatrix()
+  const gateModule: EntryModule = {
+    name: 'gate',
+    placements: [{ position: [singlesGate.x, 0, gateZ] }],
+    fallback: [gateBackup],
   }
 
   const staticBoxes = new Map<Mesh['material'], Mesh[]>()
@@ -143,6 +156,41 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
   type Walker = { setGripColor?: (hex?: string) => void; enable: (on: boolean) => void; walk: (distance: number, moving: boolean) => void }
   let walker: Walker | undefined
   let disposed = false
+  let entranceRequested = false
+  let gateRequested = false
+  const stallsRequested = new Set<Stall>()
+
+  function architectureChanged() {
+    if (!disposed) dirty = true
+  }
+
+  function reportArchitectureError(error: unknown) {
+    if (!disposed) console.warn('Entrance architecture unavailable.', error)
+  }
+
+  function requestVisibleArchitecture() {
+    if (player.position.z > wallZ && !entranceRequested && walkway) {
+      entranceRequested = true
+      void walkway.loadArchitecture(architectureChanged).catch(reportArchitectureError)
+    }
+    if (walkway && player.position.z > wallZ) {
+      for (const stall of ['juice', 'strings'] as const) {
+        const spot = stalls[stall]
+        const dx = player.position.x - spot.x
+        const dz = player.position.z - spot.z
+        // Leave the central path clear of stall downloads for players heading straight to court.
+        if (stallsRequested.has(stall) || Math.abs(dx) > 3 || Math.hypot(dx, dz) > 6.2) continue
+        stallsRequested.add(stall)
+        void walkway.loadStall(stall, architectureChanged).catch(reportArchitectureError)
+      }
+    }
+    if (inHall && !gateRequested) {
+      gateRequested = true
+      void import('./entryModuleModels').then(({ loadEntryModules }) => {
+        if (!scene.isDisposed) return loadEntryModules(scene, [gateModule], architectureChanged)
+      }).catch(reportArchitectureError)
+    }
+  }
   let gripColor: string | undefined
   const query = new URLSearchParams(location.search)
   const compareHuman = import.meta.env.DEV && query.get('lobbyAvatar') === 'human'
@@ -369,6 +417,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
     if (!dirty) return false
     dirty = false
     scene.render()
+    requestVisibleArchitecture()
     return true
   }
 

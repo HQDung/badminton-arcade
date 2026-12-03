@@ -1,0 +1,6 @@
+# Clear width 2.42 m, lintel underside 2.00 m and front preserved for the text plane.
+post = box(0.16,0.2,2.24,z0=0) | bevel(vertical,0.021)
+header = box(2.75,0.22,0.44,at=(0,0,2.22)) | bevel(vertical,0.015)
+gate = header
+  | add(post, at=[(-1.29,0,0),(1.29,0,0)])
+  | mat("charcoal steel", color=(0.045,0.068,0.083), metallic=0.10, roughness=0.78)

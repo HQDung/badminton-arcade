@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { isPerfect } from './game'
-import { brunoStrokeLimit, guidedReceive, nextOpponent, openCornerLesson, opponentNames, oppositeSide, winningScore } from './rally'
+import { brunoStrokeLimit, guidedReceive, nextOpponent, openingServe, opponentNames, oppositeSide, winningScore } from './rally'
 import type { MatchReview, Opponent, RallyState, ShotReplay } from './rally'
 import { acceptOrEquip, finishGripMatch, gripQuestKey, lilacGrip, readGripQuest } from './gripQuest'
 import type { GripQuest } from './gripQuest'
@@ -108,7 +108,7 @@ export function App() {
   const [showWalkGuide, setShowWalkGuide] = useState(false)
   const [paused, setPaused] = useState(false)
   const [timingCue, setTimingCue] = useState<TimingCue>('closed')
-  const [guide, setGuide] = useState<ReceiverGuide>({ inPosition: false, firstServe: false })
+  const [guide, setGuide] = useState<ReceiverGuide>({ inPosition: false })
   const [rally, setRally] = useState<RallyState>()
   const [review, setReview] = useState<MatchReview>()
   const [lastHighlight, setLastHighlight] = useState<MatchReview['highlight']>()
@@ -134,15 +134,18 @@ export function App() {
   const needsMove = incoming && !guide.inPosition && (practicing || !guidedReceive(incoming))
   const receiveHint = receive === undefined ? '' : `Đón cầu ở ${receiveLabels[receive]}`
   const moveHint = `${movement === 'swipe' ? 'Vuốt' : 'Kéo'} ${receive === 0 ? 'về giữa' : `sang ${receive === -1 ? 'trái' : 'phải'}`}`
-  const openCorner = incoming && openCornerLesson(incoming) ? oppositeSide(incoming.cover) : undefined
+  const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
   const cornerHint = openCorner ? `Góc ${openCorner === 'left' ? 'trái' : 'phải'} trống` : ''
   const matchPoint = shownScore?.player === 3 && shownScore.opponent === 3
   const movementCue = needsMove ? `${receiveHint} · ${moveHint}` : ''
   const rallyNotice = rally?.phase === 'incoming' && rally.notice === 'wide' && needsMove
     ? `Sai vị trí · ${movementCue}` : rally && rallyMessage(rally)
-  const playCue = timingWindow ? (cornerHint ? `Đánh góc ${openCorner === 'left' ? 'trái' : 'phải'}!` : 'Chạm!')
-    : rallyNotice || movementCue || cornerHint || (guide.firstServe
-      ? 'Chạm khi vòng sáng' : matchPoint && incoming?.stroke === 1 ? '3–3 · Điểm quyết định' : '')
+  const tutorial = !practicing && incoming?.opponent === 'kiki' && incoming.feedNumber <= 3
+  const showGesture = tutorial && incoming.feedNumber === 2
+  const playCue = timingWindow ? (incoming && openingServe(incoming) ? 'Chạm để đánh' : 'Chạm!')
+    : tutorial ? (guide.positionLesson === 'confirm' ? '' : needsMove ? moveHint : cornerHint)
+      : rallyNotice || movementCue || (matchPoint && incoming?.stroke === 1 ? '3–3 · Điểm quyết định' : '')
+
 
   useEffect(() => {
     let mounted = true
@@ -475,6 +478,7 @@ export function App() {
           {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}`}>
             {playCue}
           </span>}
+          {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true">☝</span>}
         </div>}
         {reviewing && activeReplay && <ShotReview replay={activeReplay} playing={reviewPlaying} paused={paused} run={reviewRun} />}
         {practicing && <div className="shot-review practice-review" role="status">

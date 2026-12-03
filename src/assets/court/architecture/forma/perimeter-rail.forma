@@ -1,0 +1,4 @@
+base = box(0.78, 1, 0.80, z0=-0.5) | bevel(vertical, 0.06)
+cap = box(1, 1, 0.23, z0=0.27) | bevel(vertical, 0.06)
+guard = base | add(cap)
+  | mat("charcoal steel", color=(0.045,0.068,0.083), metallic=0.10, roughness=0.78)
