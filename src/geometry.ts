@@ -27,8 +27,8 @@ export function makeGeometry(scene: Scene) {
   }
 
   function ball(name: string, x: number, y: number, z: number,
-    width: number, height: number, depth: number, material: StandardMaterial) {
-    const mesh = CreateSphere(name, { diameterX: width, diameterY: height, diameterZ: depth, segments: 12 }, scene)
+    width: number, height: number, depth: number, material: StandardMaterial, segments = 12) {
+    const mesh = CreateSphere(name, { diameterX: width, diameterY: height, diameterZ: depth, segments }, scene)
     mesh.position.set(x, y, z)
     mesh.material = material
     return mesh

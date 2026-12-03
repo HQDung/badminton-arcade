@@ -1,66 +1,77 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
-import { Viewport } from '@babylonjs/core/Maths/math.viewport'
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
+import { CreateLines, CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
-import { makeAthlete, landAfter, stepAt } from './athlete'
+import { makeAthlete } from './athlete'
+import type { ContactPose } from './athlete'
 import { makeCourtAudio } from './audio'
+import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
 import { makeGym } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
-import type { CourtLabels, LobbyAction, LobbyView } from './lobby'
-import { makeShuttleMotion } from './shuttle'
-import { cameraBlend, chooseSmash, highlightContactAge, highlightDuration, highlightsPerRound, presentationAge } from './highlight'
-import type { Smash } from './highlight'
-import { dropDuration, falling, incoming, isPerfect, judge, missAt, perfectWindow, returnTime, returning, timingWindowFor } from './game'
-import type { Feed, Point, Shot, Side } from './game'
+import { startInside } from './walkmap'
+import { isPerfect } from './game'
+import type { Side } from './game'
 import { makeGovernor } from './perf'
-import { makeTargetScene } from './targetScene'
-import { isBrokenTarget, isGoldTarget, judgeTarget, targetChoices } from './targets'
-import type { GameMode, TargetOutcome } from './targets'
+import { clampReceiver, cornerX, guidedReceive, isAtReceiver, makeRallyMatch, openCornerLesson, openingServe, oppositeSide, rallyContact, rallyCue, rallyLiftAt, rallyShuttle, receiveSpacing, receiveX, serveWalkProgress } from './rally'
+import type { MatchReview, MissReplay, Opponent, RallyReturn, RallyState, ShotReplay } from './rally'
+import { makeShotPractice, replayDuration, replayFrame } from './shotPractice'
+import type { PracticeResult } from './shotPractice'
+import { makeOfficials } from './officials'
+import type { RacketPose } from './racketOpponent'
 
-export type ShotFeedback = { x: number; y: number; perfect: boolean; streak: number; target?: TargetOutcome }
 export type TimingCue = 'closed' | 'open' | 'precise'
+export type ReceiverGuide = { inPosition: boolean; firstServe: boolean }
 
 type Callbacks = {
-  onFeed: (index: number) => void
-  onShot: (shot: Shot, feedback: ShotFeedback) => void
-  onFinish: (score: number, mode: GameMode) => void
-  onHighlight: (smash?: Smash) => void
+  onRally: (state: RallyState) => void
+  onFinish: (review: MatchReview) => void
+  onReplayEnd: () => void
+  onPracticeEnd: (result: PracticeResult) => void
   onTimingWindow: (cue: TimingCue) => void
-  onGate: (action?: LobbyAction) => void
-  onCourtLabels: (labels: CourtLabels) => void
-  onDepart: (mode: GameMode) => void
-  onEnter: (mode: GameMode) => void
+  onGuide: (guide: ReceiverGuide) => void
+  onHall: (inside: boolean) => void
+  onEntered: () => void
+  onPaused: (paused: boolean) => void
 }
 
 export type GameController = {
   ready: Promise<void>
-  start: (mode: GameMode) => void
-  returnToLobby: () => void
-  setLobbyView: (view: LobbyView) => void
-  chooseCourt: (mode: GameMode) => void
+  prepare: (opponent: Opponent) => Promise<void> | undefined
+  start: (opponent: Opponent, enter: boolean) => void
+  unlockAudio: () => void
+  returnToHall: () => void
+  viewReplay: (replay: ShotReplay) => void
+  practiceMiss: (miss: MissReplay) => void
+  closeTraining: () => void
+  setGripColor: (hex?: string) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
   setLobbyKey: (code: string, pressed: boolean) => void
   clearLobbyKeys: () => void
-  stopLobbyWalk: () => void
-  walkLobbyTo: (mode: GameMode) => void
+  stepReceiver: (direction: -1 | 1) => void
+  dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
   setReducedMotion: (value: boolean) => void
   setMuted: (value: boolean) => void
   dispose: () => void
 }
 
-export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, Feed[]>, callbacks: Callbacks): GameController {
+const entryDuration = 1730
+const entryZ = 7.8
+const finishingFeedbackDuration = 430
+const smooth = (t: number) => t * t * (3 - 2 * t)
+
+export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): GameController {
   if (!Engine.isSupported) throw new Error('WebGL unavailable')
 
   // Keep one render pixel per CSS pixel. The DOM interface still uses the device's native DPR.
@@ -73,48 +84,25 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   scene.clearColor = new Color4(0.047, 0.09, 0.105, 1)
   scene.skipPointerMovePicking = true
 
-  const cameraBase = vector(0, 4.95, 11.35)
-  const camera = new FreeCamera('camera', cameraBase.clone(), scene)
-  const courtFocus = vector(0, 0.38, -1)
-  const shotFocus = Vector3.Zero()
-  const shotCamera = Vector3.Zero()
-  const courtForward = Vector3.Zero()
-  const shotForward = Vector3.Zero()
-  const framing = Vector3.Zero()
-  const angles = [vector(1.4, 0.67, 3.15), vector(3.07, -0.63, 2.04), vector(2.85, 0.22, 2.2)]
-  let cameraOnHighlight = false
-  let courtFov = 0.83
-  let mode: GameMode = 'arcade'
-  let feeds = rounds.arcade
+  const camera = new FreeCamera('camera', vector(0, 2.54, 11.4), scene)
+  const playingCamera = vector(0, 2.72, 11.4)
+  const cameraFocus = Vector3.Zero()
   camera.minZ = 0.1
 
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
-    // Frame the right-hand contact and the full drop path on tall screens.
-    const portrait = Math.min(1, Math.max(0, (0.95 - aspect) / 0.25))
-    if (targetMode()) {
-      cameraBase.set(0.77, 3.45, 9.28)
-      courtFocus.set(0.36, 0.72 - 0.34 * portrait, -0.7)
-      courtFov = Math.max(0.87, 2 * Math.atan(0.295 / aspect))
-    } else {
-      cameraBase.set(0.33 * portrait, 4.95, 11.35)
-      courtFocus.set(cameraBase.x, 0.38 - 0.96 * portrait, -1)
-      courtFov = Math.max(0.83 + 0.21 * portrait, 2 * Math.atan(Math.tan(0.255) / aspect))
-    }
-    camera.position.copyFrom(cameraBase)
-    camera.setTarget(courtFocus)
-    courtFocus.subtractToRef(cameraBase, courtForward).normalize()
-    camera.fov = courtFov
+    const portrait = Math.max(0, Math.min(1, (0.92 - aspect) / 0.42))
+    camera.fov = Math.max(0.79, 2 * Math.atan((0.365 - 0.057 * portrait) / aspect))
+    camera.position.copyFrom(playingCamera)
+    camera.position.z += 2.95 * portrait
+    cameraFocus.set(0, 1.42 - 0.20 * portrait, 0)
+    camera.setTarget(cameraFocus)
   }
-
-  frameCourt()
 
   const geometry = makeGeometry(scene)
   const { paint, box, ball, beam } = geometry
   const gym = makeGym(scene, geometry, { width: 18.8, back: -14.2, front: 13 })
   const court = paint('court', '#257367', 0.08)
-  const arcadeSurface = court.diffuseColor.clone()
-  const targetSurface = color('#246579')
   court.specularColor = color('#163a32')
   court.specularPower = 24
   const apron = paint('lit court apron', '#28585b')
@@ -146,36 +134,19 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     netLines.push([vector(-3.05, y, 0), vector(3.05, y, 0)])
   }
   const net = CreateLineSystem('net', { lines: netLines }, scene)
-  const netLitColor = color('#b1cac4')
-  const netMutedColor = color('#486d68')
-  net.color.copyFrom(netLitColor)
+  net.color = color('#b1cac4')
   net.alpha = 0.55
-  const netTape = box('net tape', 0, 1.55, 0, 6.12, 0.043, 0.023, line)
-  const mutedTape = paint('muted net tape', '#547672')
-
-  const marks = ([-2.25, 2.25]).map((x) => {
-    const mark = CreateTorus('target', { diameter: 1.0, thickness: 0.035, tessellation: 32 }, scene)
-    mark.material = lime
-    mark.position.set(x, 0.026, -5.45)
-    return mark
-  })
-
-  const targetPlates = { left: makeTargetScene(scene, geometry), right: makeTargetScene(scene, geometry) }
+  box('net tape', 0, 1.55, 0, 6.12, 0.043, 0.023, line)
 
   const skin = paint('skin', '#c88862')
   const hair = paint('hair', '#221f2b')
   const shorts = paint('shorts', '#223649')
   const shadow = paint('opponent shadow', '#21594f')
-  const athlete = makeAthlete(scene, geometry)
-  // The skinned athlete is fetched the first time someone walks the lobby, never on the way to the play button.
-  // It only replaces the procedural one outside a round; any failure or delay keeps the procedural athlete.
+  const player = new TransformNode('receiver', scene)
+  const athlete = makeAthlete(scene, geometry, player)
+  const entryLight = new SpotLight('entrance spotlight', vector(0, 5.8, entryZ), vector(0, -1, 0), 0.55, 7, scene)
+  entryLight.intensity = 0
   const query = new URLSearchParams(location.search)
-  const athleteChoice = query.get('athlete')
-  let rig: { enable: (on: boolean) => void; update: Parameters<typeof athlete.follow>[0] } | undefined
-  let rigReach = 0
-  let rigRequested = false
-  let rigApplied = false
-  let rigDropped = false
 
   const server = new TransformNode('server', scene)
   const serverShirt = paint('opponent blue jersey', '#658ac0')
@@ -203,39 +174,56 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   serverRacket.material = metal
   serverRacket.position.set(0.31, 0.361, 0.17)
   serverRacket.rotation.x = Math.PI / 2
-  server.position.set(feeds[0].originX - 0.49, 0, -5.85)
 
   const cue = CreateTorus('contact ring', { diameter: 0.73, thickness: 0.035, tessellation: 32 }, scene)
   const cueMaterial = paint('contact timing', '#d3f65a', 0.6)
   cue.material = cueMaterial
   cue.rotation.x = Math.PI / 2
-  const contactPoint = incoming(feeds[0], feeds[0].contact)
-  cue.position.set(contactPoint.x, contactPoint.y, contactPoint.z)
   const innerCue = CreateTorus('contact pulse', { diameter: 0.48, thickness: 0.021, tessellation: 24 }, scene)
   const innerCueMaterial = paint('contact pulse', '#eff9b4', 1)
+  const precisionRing = color('#ffdc79')
+  const normalRing = color('#d3f65a')
+  const waitingRing = color('#a6b9af')
   innerCue.material = innerCueMaterial
   innerCue.rotation.copyFrom(cue.rotation)
   innerCue.position.copyFrom(cue.position)
+  const footprints = new TransformNode('receive footprints', scene)
+  const footMark = paint('receive footprint guide', '#ffdc79', 0.68)
+  for (const side of [-1, 1]) {
+    const z = athlete.baseZ + side * 0.11
+    ball('receive toe', side * 0.17, 0.022, z - 0.10, 0.155, 0.023, 0.22, footMark).parent = footprints
+    ball('receive heel', side * 0.17, 0.022, z + 0.042, 0.112, 0.023, 0.105, footMark).parent = footprints
+  }
+  const directions = new TransformNode('shot directions', scene)
+  const directionArrows = new Map<Side, TransformNode>()
+  const directionMark = paint('shot direction guide', '#c6ef9b', 0.42)
+  for (const side of [-1, 1]) {
+    const tip = vector(side * 2.14, 0.024, -4.78)
+    const arrow = new TransformNode('open corner guide', scene)
+    arrow.parent = directions
+    for (const tail of [vector(side * 1.38, 0.024, -3.58), vector(side * 1.68, 0.024, -4.56),
+      vector(side * 2.14, 0.024, -4.27)]) {
+      beam('shot direction', tail, tip, 0.066, directionMark).parent = arrow
+    }
+    directionArrows.set(side === -1 ? 'left' : 'right', arrow)
+  }
 
   const shuttle = new TransformNode('shuttle', scene)
-  const shuttleMotion = makeShuttleMotion()
-  shuttle.rotationQuaternion = shuttleMotion.orientation
-  const feathers = paint('feathers', '#f2fed9', 0.35)
-  const whiteFeathers = paint('bright feathers', '#fbfdff', 0.39)
-  const whiteCork = paint('glossy white cork', '#edf4ff', 0.39)
-  whiteCork.specularColor = color('#ffffff')
-  whiteCork.specularPower = 25
-  const cork = ball('cork', 0, -0.065, 0, 0.15, 0.15, 0.15, lime)
+  const shuttleOrientation = Quaternion.Identity()
+  shuttle.rotationQuaternion = shuttleOrientation
+  shuttle.scaling.setAll(1.25)
+  const feathers = paint('feathers', '#f4ffe6', 0.62)
+  const cork = ball('cork', 0, 0, 0, 0.15, 0.15, 0.15, lime)
   cork.parent = shuttle
   const skirt = CreateCylinder('feather skirt', { height: 0.19, diameterTop: 0.25, diameterBottom: 0.1, tessellation: 9 }, scene)
-  skirt.position.y = 0.056
+  skirt.position.y = 0.121
   skirt.material = feathers
   skirt.parent = shuttle
 
   const trackingShadow = paint('shuttle floor shadow', '#0b2327', 0.75)
   trackingShadow.alpha = 0.65
   trackingShadow.disableLighting = true
-  const shuttleShadow = ball('shuttle shadow', 0, 0.014, 0, 0.34, 0.011, 0.26, trackingShadow)
+  const shuttleShadow = ball('shuttle shadow', 0, 0.014, 0, 0.42, 0.011, 0.33, trackingShadow)
   const landing = CreateTorus('landing mark', { diameter: 0.48, thickness: 0.047, tessellation: 24 }, scene)
   const landingMaterial = paint('landing marker', '#caef9c', 0.55)
   landing.material = landingMaterial
@@ -244,128 +232,81 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   flash.material = flashMaterial
   flash.rotation.x = Math.PI / 2
 
-  const effects = [shuttle, shuttleShadow, cue, innerCue, landing, flash]
+  const tracePoints = Array.from({ length: 15 }, () => Vector3.Zero())
+  const trace = CreateLines('fourth-shot trail', { points: tracePoints, updatable: true }, scene)
+  trace.color = color('#f7df81')
+  trace.setEnabled(false)
+  const effects = [shuttle, shuttleShadow, cue, innerCue, landing, flash, trace, footprints, directions]
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onGate, callbacks.onCourtLabels, (mode) => {
-    audio.unlock()
-    callbacks.onDepart(mode)
-  }, callbacks.onEnter)
+  const lobby = makeLobby(engine, callbacks.onHall)
   let inLobby = true
-  const rigSafe = () => inLobby || origin === undefined
-  function applyRig() {
-    if (!rig || !rigSafe()) return
-    if (rigDropped) {
-      if (!rigApplied) return
-      athlete.unfollow()
-      rig.enable(false)
-      rigApplied = false
-    } else if (!rigApplied) {
-      rig.enable(true)
-      athlete.follow(rig.update, rigReach)
-      rigApplied = true
-    }
+  let lobbyReady = false
+  let courtAvatar: Awaited<ReturnType<typeof import('./zinnia')['loadZinnia']>> | undefined
+  const avatarReady = query.get('athlete') === 'procedural' ? Promise.resolve() : import('./zinnia')
+    .then(async ({ loadZinnia }) => {
+      courtAvatar = await loadZinnia(scene, geometry)
+      athlete.follow(courtAvatar.update, { keepRacket: true })
+    })
+    .catch((error) => {
+      if (!scene.isDisposed) console.warn('Court avatar unavailable.', error)
+    })
+  const officials = makeOfficials(scene, geometry)
+  officials.setEnabled(false)
+  type Rival = { root: TransformNode; pose?: RacketPose }
+  const rivals: Partial<Record<Opponent, Rival>> = {}
+  const pendingRivals: Partial<Record<Opponent, Promise<void>>> = {}
+  const models = {
+    kiki: () => import('./kiki').then(({ loadKiki }) => loadKiki),
+    bruno: () => import('./bruno').then(({ loadBruno }) => loadBruno),
   }
-  function requestRig() {
-    if (rigRequested || athleteChoice === 'procedural') return
-    rigRequested = true
-    void import('./rigged')
-      .then(async ({ loadRiggedAthlete, racketReach }) => {
-        const model = await loadRiggedAthlete(scene, 'casual2')
-        rig = model
-        rigReach = racketReach
-        if (!rigSafe()) model.enable(false)
-        // Compile its shaders while the lobby is on screen so the first round does not stall.
-        await scene.whenReadyAsync()
-        if (rigSafe()) applyRig()
-        else model.enable(false)
+  let currentRival: Rival | undefined
+  let poseUmpire: Awaited<ReturnType<typeof import('./orson')['loadOrson']>> | undefined
+  let pendingUmpire: Promise<void> | undefined
+  let quality = 0
+
+  function prepare(nextOpponent: Opponent) {
+    if (rivals[nextOpponent]) return
+    return pendingRivals[nextOpponent] ??= (async () => {
+      pendingUmpire ??= import('./orson').then(async ({ loadOrson }) => {
+        poseUmpire = await loadOrson(scene, geometry, officials.umpire)
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn('Orson unavailable.', error)
       })
-      .catch((error) => console.warn('Skinned athlete unavailable, using the procedural one.', error))
+      const root = new TransformNode(`${nextOpponent} stage`, scene)
+      ball('opponent shadow', 0, 0.009, 0, 0.92, 0.018, 0.56, shadow).parent = root
+      root.setEnabled(false)
+      let pose: RacketPose | undefined
+      await Promise.all([avatarReady, pendingUmpire, models[nextOpponent]().then(async (mount) => {
+        pose = await mount(scene, geometry, root)
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn(`${nextOpponent} unavailable.`, error)
+      })])
+      if (scene.isDisposed) return
+      await scene.whenReadyAsync()
+      rivals[nextOpponent] = { root, pose }
+    })()
   }
-  const projected = Vector3.Zero()
-  const pointVector = Vector3.Zero()
-  const identity = Matrix.Identity()
-  const viewport = new Viewport(0, 0, 1, 1)
-  let pendingTarget: { shot: Shot; outcome: TargetOutcome } | undefined
+
+  let rallyMatch: ReturnType<typeof makeRallyMatch> | undefined
+  let shownRally: RallyState | undefined
+  let training: { kind: 'replay'; replay: ShotReplay; origin: number } |
+    { kind: 'practice'; session: ReturnType<typeof makeShotPractice>; origin: number } | undefined
+  const flightDirection = Vector3.Zero()
   let origin: number | undefined
-  let index = 0
-  let result: Shot | undefined
-  let score = 0
-  let streak = 0
-  let perfect = false
-  let reactionAt = -Infinity
-  let reactionIntensity = 0
-  let playedStep = false
-  let playedRecovery = false
-  let playedLanding = false
+  const courtClock = makeCourtClock()
+  const courtNow = () => courtClock.at(performance.now())
+  let entrance: { started: number; lastStep: number; applause: boolean } | undefined
+  let receiverTarget = 0
+  let receiverDistance = 0
+  let receiverUpdatedAt = 0
+  let nextStep = 0.2
   let reducedMotion = false
-  let smash: Smash = chooseSmash(feeds[0])
-  let highlightsShown = 0
-  let previousAngle = -1
   let timingCue: TimingCue = 'closed'
-  let lessonContact: { cork: Vector3; normal: Vector3 } | undefined
-  let presentedShot = false
-  let highlight: {
-    started: number
-    shotAt: number
-    reduced: boolean
-    angle: number
-    cork: Vector3
-    normal: Vector3
-  } | undefined
-  let highlightTimer: number | undefined
+  let guide: ReceiverGuide = { inPosition: false, firstServe: false }
+  let heardServe: number | undefined
+  let heardAttack: number | undefined
+  let strokeContact: ContactPose | undefined
   const corkAxis = vector(0, -1, 0)
-
-  function resetCamera() {
-    camera.position.copyFrom(cameraBase)
-    if (!cameraOnHighlight) return
-    camera.setTarget(courtFocus)
-    camera.fov = courtFov
-    cameraOnHighlight = false
-  }
-
-  function finishHighlight() {
-    if (!highlight) return
-    if (performance.now() - highlight.started < highlightDuration) return
-
-    window.clearTimeout(highlightTimer)
-    highlightTimer = undefined
-    origin = highlight.started + highlightDuration - presentationAge(highlightDuration, highlight.reduced) -
-      highlight.shotAt
-    highlight = undefined
-    resetCamera()
-    callbacks.onHighlight()
-  }
-
-  function checkHighlightDeadline() {
-    finishHighlight()
-    if (highlight) {
-      const remaining = highlightDuration - (performance.now() - highlight.started)
-      highlightTimer = window.setTimeout(checkHighlightDeadline, Math.max(0, Math.ceil(remaining)))
-    }
-  }
-
-  function frameHighlight(elapsed: number) {
-    if (!highlight || reducedMotion || highlight.reduced) {
-      resetCamera()
-      return
-    }
-    const blend = cameraBlend(elapsed)
-    if (blend <= 0) {
-      resetCamera()
-      return
-    }
-    const { cork, angle } = highlight
-    cork.addToRef(angles[angle], shotCamera)
-    const lowAngle = angle === 1
-    shotFocus.set(cork.x - (lowAngle ? 0.42 : 0.4), cork.y - 0.46, cork.z - (lowAngle ? 0.16 : 0.32))
-    Vector3.LerpToRef(cameraBase, shotCamera, blend, camera.position)
-    // Blend directions so the distant court target cannot pull the close-up off the player.
-    shotFocus.subtractToRef(shotCamera, shotForward).normalize()
-    Vector3.SlerpToRef(courtForward, shotForward, blend, framing)
-    camera.setTarget(framing.addInPlace(camera.position))
-    camera.fov = courtFov + (lowAngle ? 0.12 : 0.1) * blend
-    cameraOnHighlight = true
-  }
 
   function setTimingWindow(cue: TimingCue) {
     if (timingCue === cue) return
@@ -373,254 +314,368 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     callbacks.onTimingWindow(cue)
   }
 
-  function targetMode() {
-    return mode === 'targets'
-  }
-
-  function goldTarget() {
-    return targetMode() && isGoldTarget(index)
-  }
-
-  function updateBoard() {
-    venue.updateBoard(score, index + 1, feeds.length, targetMode())
-  }
-
-  function showFeed(feed: Feed) {
-    setTimingWindow('closed')
-    lessonContact = undefined
-    smash = chooseSmash(feed)
-    presentedShot = false
-    Object.assign(contactPoint, incoming(feed, feed.contact))
-    cue.position.set(contactPoint.x, contactPoint.y, contactPoint.z)
-    innerCue.position.copyFrom(cue.position)
-    server.position.x = feed.originX - 0.49
-    marks[0].setEnabled(!targetMode() && feed.target === 'left')
-    marks[1].setEnabled(!targetMode() && feed.target === 'right')
-    targetPlates.left.hide()
-    targetPlates.right.hide()
-    if (targetMode()) {
-      for (const { side, kind } of targetChoices(feed, index)) {
-        targetPlates[side].show(side, kind, feed.lessonWindow !== undefined)
+  function drawOpponent(state: RallyState, at: number) {
+    let { x, y, z } = state.launch
+    let stride: number | undefined
+    let swingSeconds = 0.18
+    let contactLift = 0
+    if (state.phase === 'incoming') {
+      const sinceLaunch = at - state.feed.start
+      if (state.stroke === 1 && sinceLaunch < 0) {
+        const progress = serveWalkProgress(state, at)
+        x = state.opponentFrom.x + (x - state.opponentFrom.x) * smooth(progress)
+        z = state.opponentFrom.z + (z - state.opponentFrom.z) * smooth(progress)
+        if (progress > 0 && progress < 1 && Math.hypot(x - state.launch.x, z - state.launch.z) > 0.06) stride = progress
       }
-    }
-    cueMaterial.diffuseColor = color(goldTarget() ? '#ffd66e' : '#d3f65a')
-    cueMaterial.emissiveColor = cueMaterial.diffuseColor.scale(0.6)
-    updateBoard()
-    playedStep = false
-    playedRecovery = false
-    playedLanding = false
-  }
-
-  function project(point: Point) {
-    pointVector.set(point.x, point.y, point.z)
-    Vector3.ProjectToRef(pointVector, identity, scene.getTransformMatrix(), viewport, projected)
-    return {
-      x: Math.min(0.79, Math.max(0.21, projected.x)),
-      y: Math.min(0.83, Math.max(0.27, projected.y)),
-    }
-  }
-
-  function resolveTarget(at: number) {
-    if (!pendingTarget) return
-    const { shot, outcome } = pendingTarget
-    const feed = feeds[index]
-    const impactAt = shot.timing === 'hit' ? shot.at + returnTime(feed, shot) : shot.at
-    if (at < impactAt) return
-    pendingTarget = undefined
-    const broken = isBrokenTarget(outcome)
-    const side = shot.timing === 'hit' ? shot.side ?? feed.target : feed.target
-    if (outcome !== 'wrong') targetPlates[side].impact(outcome, impactAt)
-    if (broken) {
-      score++
-      updateBoard()
-    }
-    if ((broken || outcome === 'graze') && at - impactAt < 220) {
-      audio.targetImpact(broken ? 'broken' : 'graze', goldTarget() || outcome === 'bonus')
-      if (goldTarget() && outcome === 'broken') {
-        reactionAt = impactAt
-        reactionIntensity = 1
+      if (sinceLaunch >= -470) {
+        swingSeconds = sinceLaunch < 0 ? 0.18 + 0.37 * (1 + sinceLaunch / 470) : 0.55
+        if (sinceLaunch >= 0) {
+          swingSeconds = sinceLaunch < 180 ? 0.55 + 0.22 * sinceLaunch / 180
+            : 0.77 - 0.59 * Math.min(1, (sinceLaunch - 180) / 200)
+        }
       }
+      contactLift = smooth(Math.max(0, 1 - Math.abs(sinceLaunch) / 265))
+      if (openingServe(state) && sinceLaunch > 260) {
+        const shift = smooth(Math.min(1, (sinceLaunch - 260) / 620))
+        x += (cornerX(state.cover) * 0.78 - x) * shift
+        if (shift < 1) stride = shift
+      }
+    } else if (state.phase === 'return' && !state.openCorner) {
+      const progress = Math.max(0, Math.min(1, (at - state.shot.at) / ((state.until - state.shot.at) * 0.78)))
+      x += (state.to.x - x) * smooth(progress)
+      y = state.to.y
+      z += (state.to.z - z) * smooth(progress)
+      if (progress > 0 && progress < 1 && Math.hypot(state.to.x - state.launch.x, state.to.z - state.launch.z) > 0.1) stride = progress
+      swingSeconds = 0.18 + 0.37 * Math.max(0, 1 - (state.until - at) / 320)
+      contactLift = smooth(Math.max(0, 1 - (state.until - at) / 245))
+    } else if (state.phase === 'winner') {
+      x = state.from.x
+      y = state.from.y
+      z = state.from.z
+      const age = at - state.struckAt
+      swingSeconds = age < 160 ? 0.55 + 0.22 * age / 160 : 0.77 - 0.59 * Math.min(1, (age - 160) / 240)
+      contactLift = smooth(Math.max(0, 1 - age / 340))
+    } else if (state.phase === 'point' || state.phase === 'finished') {
+      x = state.opponentFrom.x
+      z = state.opponentFrom.z
     }
-    const point = shot.timing === 'hit' ? returning(feed, shot, impactAt) : contactPoint
-    callbacks.onShot(shot, { ...project(point), perfect, streak, target: outcome })
-  }
-
-  function setResult(shot: Shot) {
-    result = shot
-    setTimingWindow('closed')
-    const feed = feeds[index]
-    perfect = isPerfect(feed, shot)
-    streak = shot.timing === 'hit' ? streak + 1 : 0
-    const outcome = targetMode() ? judgeTarget(feed, shot, index) : undefined
-    if (outcome) {
-      pendingTarget = { shot, outcome }
+    const tellAge = state.phase === 'incoming' ? at - state.feed.start : Infinity
+    const look = tellAge >= -670 && tellAge <= 220 ? Math.sin(Math.PI * (tellAge + 670) / 890) : 0
+    const aim = Math.atan2(receiveX(state.receive) - x, 10) * (1 + look * 1.7)
+    if (currentRival?.pose) {
+      const { apply, contactOffset } = currentRival.pose
+      if (state.opponent === 'kiki') {
+        const cos = Math.cos(aim), sin = Math.sin(aim)
+        currentRival.root.position.set(x - (contactOffset.x * cos + contactOffset.z * sin), 0,
+          z - (contactOffset.z * cos - contactOffset.x * sin))
+        apply(stride, swingSeconds, aim, look * state.receive * 0.18 * (1 - contactLift),
+          (y - contactOffset.y) * contactLift)
+      } else {
+        currentRival.root.position.set(x, 0, z - 0.82)
+        apply(stride, swingSeconds, aim, look * state.receive * 0.18)
+      }
     } else {
-      score += shot.points
-      updateBoard()
-    }
-    const point = shot.timing === 'hit' ? incoming(feed, shot.at) : contactPoint
-    if (shot.timing === 'hit' && feed.lessonWindow !== undefined) {
-      shuttleMotion.update(feed, shot.at)
-      const normal = corkAxis.applyRotationQuaternion(shuttleMotion.orientation)
-      lessonContact = { cork: vector(point.x, point.y, point.z).addInPlace(normal.scale(0.14 * shuttle.scaling.x)), normal }
-    }
-    const decisive = outcome ? goldTarget() && outcome === 'broken' : perfect
-    if (decisive && highlightsShown < highlightsPerRound) {
-      shuttleMotion.update(feed, shot.at)
-      const normal = corkAxis.applyRotationQuaternion(shuttleMotion.orientation)
-      const cork = vector(point.x, point.y, point.z).addInPlace(normal.scale(0.14))
-      const preferredAngle = smash === 'standing' ? 0 : smash === 'jump' ? 1 : 2
-      const angle = preferredAngle === previousAngle ? (preferredAngle + 1) % angles.length : preferredAngle
-      previousAngle = angle
-      presentedShot = true
-      highlight = { started: performance.now(), shotAt: shot.at, reduced: reducedMotion, angle, cork, normal }
-      highlightsShown++
-      callbacks.onHighlight(smash)
-      checkHighlightDeadline()
-    }
-    if (shot.side) {
-      const strength = shot.timing === 'hit' ? 1 - 0.58 * Math.abs(shot.at - feed.contact) / timingWindowFor(feed) : 0
-      audio.swing(strength, perfect, streak, Boolean(highlight), !targetMode())
-    }
-    if (shot.timing === 'hit') {
-      if (!targetMode()) {
-        reactionAt = shot.at
-        reactionIntensity = perfect ? 1 : Math.min(0.8, 0.14 * streak)
-      }
-      if (lessonContact) flash.position.copyFrom(lessonContact.cork)
-      else flash.position.set(point.x, point.y, point.z)
-    }
-    if (outcome) resolveTarget(shot.at)
-    else callbacks.onShot(shot, { ...project(point), perfect, streak })
-  }
-
-  function advance(at: number, automaticMiss: boolean) {
-    while (at >= feeds[index].end) {
-      if (!result) setResult({ timing: 'miss', points: 0, at: missAt(feeds[index]) })
-      resolveTarget(at)
-      if (index === feeds.length - 1) {
-        origin = undefined
-        effects.forEach((effect) => effect.setEnabled(false))
-        marks.forEach((mark) => mark.setEnabled(false))
-        targetPlates.left.hide()
-        targetPlates.right.hide()
-        athlete.pose(-1000)
-        resetCamera()
-        callbacks.onFinish(score, mode)
-        return
-      }
-      index++
-      result = undefined
-      perfect = false
-      showFeed(feeds[index])
-      callbacks.onFeed(index)
-    }
-
-    const feed = feeds[index]
-    if (automaticMiss && !result && at >= missAt(feed)) {
-      setResult({ timing: 'miss', points: 0, at: missAt(feed) })
+      server.position.set(x - 0.49, 0, z - 0.4)
+      server.rotation.y = aim
+      serveArm.rotation.set(swingSeconds, -0.21 * swingSeconds, -0.8 * swingSeconds + look * state.receive * 0.38)
     }
   }
 
-  function draw(at: number, wallTime?: number) {
-    const feed = feeds[index]
-    const lesson = feed.lessonWindow !== undefined
-    if (targetMode()) {
-      resolveTarget(at)
-      targetPlates.left.draw(at, reducedMotion)
-      targetPlates.right.draw(at, reducedMotion)
+  function setStrokeContact(state: RallyReturn) {
+    const toward = rallyShuttle(state, state.shot.at + 45)
+    const normal = vector(toward.x - state.from.x, (toward.y - state.from.y) * 0.45,
+      toward.z - state.from.z).normalize()
+    strokeContact = { cork: vector(state.from.x - player.position.x, state.from.y, state.from.z), normal, age: 0 }
+    flash.position.set(state.from.x, state.from.y, state.from.z)
+  }
+
+  function animateRallySwing(state: RallyReturn) {
+    setStrokeContact(state)
+    audio.swing(state.openCorner ? 1 : 0.56, isPerfect(state.feed, state.shot))
+  }
+
+  function drawRally(at: number) {
+    if (!rallyMatch) return
+    const state = rallyMatch.advance(at)
+    const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
+    if (state !== shownRally) {
+      const previous = shownRally
+      shownRally = state
+      if (state.phase === 'incoming' && guidedReceive(state)) receiverTarget = receiveX(state.receive)
+      callbacks.onRally(state)
+      if (state.score !== previous?.score || state.stroke !== previous?.stroke) {
+        venue.updateMatchBoard(state)
+      }
+      const tied = state.score.player === 3 && state.score.opponent === 3
+      if (pointResult) {
+        const age = at - pointResult.at
+        if (pointResult.applause && !tied && age < 170) audio.applause()
+        if (pointResult.finishingShot && age < finishingFeedbackDuration) audio.finishingStrike()
+      }
+      strokeContact = undefined
+      if (state.phase === 'return') {
+        animateRallySwing(state)
+        if (state.stroke === rallyLiftAt) audio.rallyLift()
+      } else if (state.phase === 'drop' && state.shot.side && previous?.phase !== 'drop') {
+        audio.swing(0, false)
+      }
     }
-    const fromContact = at - feed.contact
-    const fromShot = result ? at - result.at : 0
-    const hit = result?.timing === 'hit' ? result : undefined
-    const point = hit ? returning(feed, hit, at) : falling(feed, at)
-    const window = timingWindowFor(feed)
-    const landed = hit ? fromShot - returnTime(feed, hit) : fromContact - window - dropDuration
-    shuttle.position.set(point.x, point.y, point.z)
-    skirt.rotation.y = shuttleMotion.update(feed, at, hit)
-    const visible = landed < (lesson && hit ? 0 : 65)
+
+    if (state.phase === 'incoming' && at >= state.feed.start && heardServe !== state.feed.start) {
+      heardServe = state.feed.start
+      if (at - state.feed.start < 220) audio.swing(0.35, false)
+    } else if (state.phase === 'winner' && heardAttack !== state.struckAt) {
+      heardAttack = state.struckAt
+      if (at - state.struckAt < 220) audio.swing(0.8, true)
+    }
+
+    const timing = isAtReceiver(state.receive, player.position.x) ? rallyCue(state, at) : 'closed'
+    drawRallyFrame(state, at, timing)
+    if (state.phase === 'finished' && at - state.result.at >= 720) {
+      origin = undefined
+      callbacks.onFinish(rallyMatch.review)
+    }
+  }
+
+  function drawRallyFrame(state: RallyState, at: number, timing = rallyCue(state, at)) {
+    const { feed } = state
+    const point = rallyShuttle(state, at)
+    const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
+    const groundAt = state.phase === 'drop' || (state.phase === 'return' && state.openCorner) ? state.until : Infinity
+    const landed = at - (pointResult?.at ?? groundAt)
+    drawTrace(pointResult?.finishingShot, landed)
+    setTimingWindow(timing)
+    const firstServe = state.phase === 'incoming' && openingServe(state) && at < feed.start
+    const inPosition = isAtReceiver(state.receive, player.position.x)
+    if (guide.firstServe !== firstServe || guide.inPosition !== inPosition) {
+      guide = { firstServe, inPosition }
+      callbacks.onGuide(guide)
+    }
+    const receiving = state.phase === 'incoming'
+    const playing = training?.kind !== 'replay'
+    footprints.setEnabled(!inPosition && receiving && playing && !(guidedReceive(state) && !training))
+    footprints.position.x = receiveX(state.receive)
+    const showCorner = receiving && openCornerLesson(state) && playing
+    directions.setEnabled(showCorner)
+    if (showCorner) {
+      for (const [side, arrow] of directionArrows) arrow.setEnabled(side !== state.cover)
+    }
+
+    const settled = landed >= 0
+    const holding = firstServe && serveWalkProgress(state, at) === 1
+    const visible = holding || at >= feed.start && (!settled || landed < 80)
     shuttle.setEnabled(visible)
-    shuttleShadow.setEnabled(visible)
-    shuttleShadow.position.x = point.x
-    shuttleShadow.position.z = point.z
+    shuttleShadow.setEnabled(visible && !holding)
+    shuttle.position.set(point.x, point.y, point.z)
+    shuttleShadow.position.set(point.x, 0.014, point.z)
     shuttleShadow.scaling.set(1 + point.y * 0.18, 1, 1 + point.y * 0.18)
-    trackingShadow.alpha = 0.58 - Math.min(point.y * 0.082, 0.26)
-
-    landing.setEnabled(!(lesson && hit) && landed >= 0 && landed < 420)
+    trackingShadow.alpha = 0.73 - Math.min(point.y * 0.075, 0.23)
+    if (holding) shuttleOrientation.set(0, 0, 0, 1)
+    else if (visible && !settled) {
+      const before = rallyShuttle(state, at - 15)
+      const after = rallyShuttle(state, at + 15)
+      flightDirection.set(after.x - before.x, after.y - before.y, after.z - before.z)
+      if (flightDirection.lengthSquared() > 0) {
+        Quaternion.FromUnitVectorsToRef(corkAxis, flightDirection.normalize(), shuttleOrientation)
+      }
+      skirt.rotation.y = at * 0.017
+    }
+    landing.setEnabled(settled && landed < 420)
     landing.position.set(point.x, 0.031, point.z)
     landing.scaling.setAll(1 + Math.max(0, landed) / 370)
     landingMaterial.alpha = Math.max(0, 1 - landed / 420)
 
-    const active = Math.abs(fromContact) <= (goldTarget() ? perfectWindow : window)
-    const precise = index === 2 && lesson && Math.abs(fromContact) <= perfectWindow
-    setTimingWindow(!active || result ? 'closed' : precise ? 'precise' : 'open')
-    const approach = Math.min(1, Math.max(0, (fromContact + 620) / (620 - window)))
-    const failed = lesson && result && !hit && fromShot < 330
-    cue.setEnabled((!result && fromContact <= window) || Boolean(failed))
-    innerCue.setEnabled(!result && fromContact >= -620 && fromContact <= window)
-    cueMaterial.alpha = failed ? 0.52 : active ? 1 : 0.19 + 0.23 * approach
-    cue.scaling.setAll(active && !reducedMotion ? 1.1 : 1)
-    innerCueMaterial.alpha = active ? 0.88 : 0.3 + 0.14 * approach
-    innerCue.scaling.setAll(active || reducedMotion ? 1.04 : 2.6 - 1.56 * approach)
-
-    if (!playedStep && fromContact >= stepAt) {
-      playedStep = true
-      if (!result && fromContact < stepAt + 90) audio.step()
-    }
-    if (!playedRecovery && fromContact >= -240) {
-      playedRecovery = true
-      if (!result && fromContact < -150) audio.step()
-    }
-    const touchdown = lesson ? Infinity : presentedShot ? (smash === 'jump' ? 164 : Infinity) : landAfter
-    if (hit && !playedLanding && fromShot >= touchdown) {
-      playedLanding = true
-      if (fromShot < touchdown + 90) audio.step(true)
-    }
-    const contact = highlight ?? lessonContact
-    const contactPose = contact && fromShot < highlightContactAge ? {
-      kind: lesson ? 'standing' as const : smash, cork: contact.cork, normal: contact.normal, age: fromShot,
-    } : undefined
-    athlete.pose(fromContact, result, fromShot, contactPose, !lesson && highlightsShown < highlightsPerRound ? smash : undefined,
-      presentedShot || Boolean(lessonContact))
-    const feedAge = at - feed.start
-    const serve = Math.sin(Math.PI * Math.min(1, feedAge / 320))
-    server.rotation.y = 0.18 * serve
-    serveArm.rotation.set(0.53 * serve, -0.21 * serve, -0.8 * serve)
-    const flashDuration = lesson ? 125 : perfect ? 320 : 180
-    flash.setEnabled(Boolean(hit) && fromShot < flashDuration && !(lesson && reducedMotion))
-    const ripple = fromShot / flashDuration
-    flash.scaling.setAll(1 + ripple * (perfect ? 2.2 : 1.2))
-    flashMaterial.alpha = Math.min(1, Math.max(0, (1 - ripple) * (perfect ? 0.95 : 0.66)))
-
-    const cheerAge = at - reactionAt
-    const reaction = Math.min(1, cheerAge / 230) * Math.max(0, 1 - cheerAge / 1250)
-    venue.crowd(at, Math.max(0, reaction) * reactionIntensity)
-    if (highlight && wallTime !== undefined) {
-      frameHighlight(wallTime - highlight.started)
-      return
-    }
-    const shake = perfect && !reducedMotion && !lesson ? Math.max(0, 1 - fromShot / 170) * 0.033 : 0
-    camera.position.set(cameraBase.x + Math.sin(fromShot * 0.115) * shake,
-      cameraBase.y + Math.sin(fromShot * 0.086) * shake * 0.53, cameraBase.z)
+    const shot = state.phase === 'return' || state.phase === 'drop' ? state.shot : undefined
+    const age = shot ? at - shot.at : 0
+    if (strokeContact) strokeContact.age = age
+    const running = playing && Math.abs(player.position.x - receiverTarget) > 0.012 && (!shot || age > 165)
+    courtAvatar?.walk(receiverDistance, running)
+    if (running) athlete.walk(receiverDistance, true, Math.sign(receiverTarget - player.position.x))
+    else athlete.pose(state.phase === 'incoming' ? at - feed.contact : -1000, shot, age,
+      strokeContact, 'standing', feed, firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : 0)
+    drawTimingRing(state, at, timing, inPosition)
+    flash.setEnabled(state.phase === 'return' && age < 155 && !reducedMotion)
+    flash.scaling.setAll(1 + age / 155)
+    flashMaterial.alpha = Math.max(0, 1 - age / 155)
+    drawOpponent(state, at)
+    const simplified = reducedMotion || quality >= 1
+    const tied = state.score.player === 3 && state.score.opponent === 3
+    const applause = pointResult?.applause && !tied ? landed : -1
+    venue.rallyCrowd(at, point, applause, simplified, tied && at < state.feed.start)
+    officials.pose(point, at, pointResult, simplified)
+    const signal = landed < 0 || landed >= 1450 ? 0
+      : simplified ? 1 : Math.min(1, landed / 105, (1450 - landed) / 280)
+    poseUmpire?.(pointResult?.scorer, signal)
   }
 
-  marks.forEach((mark) => mark.setEnabled(false))
-  effects.forEach((effect) => effect.setEnabled(false))
-  venue.updateBoard(0, 1, feeds.length)
+  function drawTimingRing(state: RallyState, at: number, timing: TimingCue, inPosition: boolean) {
+    const untilContact = state.feed.contact - at
+    const visible = state.phase === 'incoming' && inPosition && untilContact < 720 && (untilContact >= 0 || timing !== 'closed')
+    cue.setEnabled(visible)
+    innerCue.setEnabled(visible && timing === 'precise')
+    if (!visible) return
+    athlete.racketHead(cue.position)
+    cue.position.x += 0.11
+    cue.position.z += 0.07
+    innerCue.position.copyFrom(cue.position)
+    const progress = Math.max(0, untilContact / 720)
+    cue.scaling.setAll(0.38 + progress * 0.97)
+    cueMaterial.diffuseColor.copyFrom(timing === 'precise' ? precisionRing : timing === 'open' ? normalRing : waitingRing)
+    cueMaterial.diffuseColor.scaleToRef(timing === 'closed' ? 0.18 : 0.75, cueMaterial.emissiveColor)
+    cueMaterial.alpha = timing === 'closed' ? 0.72 : 0.98
+    innerCue.scaling.setAll(0.45)
+  }
+
+  function drawTraining(now: number) {
+    if (!training) return
+    const elapsed = now - training.origin
+    if (training.kind === 'replay') {
+      const { replay } = training
+      const { at, state } = replayFrame(replay, elapsed)
+      if (state.phase === 'return' && !strokeContact) setStrokeContact(state)
+      drawRallyFrame(state, at, rallyCue(replay.incoming, at))
+      if (elapsed >= replayDuration(replay)) {
+        training = undefined
+        callbacks.onReplayEnd()
+      }
+    } else {
+      const { session } = training
+      const at = session.start + elapsed
+      updateReceiver(now)
+      const state = session.advance(at)
+      drawRallyFrame(state, at, isAtReceiver(state.receive, player.position.x) ? rallyCue(state, at) : 'closed')
+      if (session.result) {
+        training = undefined
+        callbacks.onPracticeEnd(session.result)
+      }
+    }
+  }
+
+  function drawTrace(shot: RallyReturn | undefined, age: number) {
+    trace.setEnabled(Boolean(shot && age >= 0 && age < finishingFeedbackDuration && !reducedMotion))
+    if (!trace.isEnabled() || !shot) return
+    const head = Math.min(1, age / 260)
+    const tail = Math.max(0, head - 0.33)
+    for (const [index, vertex] of tracePoints.entries()) {
+      const progress = tail + (head - tail) * index / (tracePoints.length - 1)
+      const point = rallyShuttle(shot, shot.shot.at + (shot.until - shot.shot.at) * progress)
+      vertex.set(point.x, point.y, point.z)
+    }
+    trace.alpha = Math.min(0.82, (finishingFeedbackDuration - age) / 130)
+    CreateLines('fourth-shot trail', { points: tracePoints, instance: trace }, scene)
+  }
+
+  function drawEntrance(now: number) {
+    const age = entrance ? now - entrance.started : 0
+    const progress = entrance ? Math.min(1, age / entryDuration) : 0
+    const distance = (entryZ - athlete.baseZ) * progress
+    player.position.set(0, 0, -distance + entryZ - athlete.baseZ)
+    const moving = Boolean(entrance) && progress < 1
+    courtAvatar?.walk(distance, moving)
+    if (moving) athlete.walk(distance, true)
+    else athlete.pose(-1000)
+    frameCourt()
+    const state = rallyMatch?.state
+    if (!state) return
+    const crossingAge = age - entryDuration * (entryZ - 6.68) / (entryZ - athlete.baseZ)
+    entryLight.position.z = player.position.z + athlete.baseZ
+    entryLight.intensity = entrance && crossingAge >= 0 && crossingAge < 1000
+      ? Math.min(1, crossingAge / 90, (1000 - crossingAge) / 250) * 1.9 : 0
+    if (entrance && distance - entrance.lastStep >= 0.44) {
+      audio.step()
+      entrance.lastStep = distance
+    }
+    if (entrance && !entrance.applause && crossingAge >= 0) {
+      entrance.applause = true
+      audio.applause(1)
+    }
+    venue.rallyCrowd(age, { x: 0, y: 1.2, z: entryLight.position.z },
+      entrance && crossingAge >= 0 ? crossingAge : -1, reducedMotion || quality >= 1)
+    drawOpponent(state, entrance ? -400 + progress * 400 : -400)
+    if (progress === 1) {
+      entryLight.intensity = 0
+      entrance = undefined
+      origin = now
+      receiverUpdatedAt = now
+      drawRally(0)
+      callbacks.onEntered()
+    }
+  }
+
+  function selectRival(opponent: Opponent) {
+    currentRival?.root.setEnabled(false)
+    currentRival = rivals[opponent]
+    currentRival?.root.setEnabled(Boolean(currentRival.pose))
+    server.setEnabled(!currentRival?.pose)
+  }
+
+  function resetMatch(opponent: Opponent) {
+    rallyMatch = makeRallyMatch(opponent)
+    shownRally = undefined
+    receiverTarget = receiverDistance = 0
+    nextStep = 0.2
+    player.position.setAll(0)
+    strokeContact = undefined
+    heardServe = heardAttack = undefined
+    selectRival(opponent)
+    officials.setEnabled(true)
+    effects.forEach((effect) => effect.setEnabled(false))
+    venue.updateMatchBoard(rallyMatch.state)
+    setTimingWindow('closed')
+  }
+
+  function moveReceiver(target: number) {
+    if (!courtClock.accepts(performance.now())) return
+    if (training?.kind !== 'practice') {
+      const state = rallyMatch?.state
+      if (origin === undefined || !state || (guidedReceive(state) && state.phase !== 'point')) return
+    }
+    updateReceiver(courtNow())
+    receiverTarget = clampReceiver(target)
+    rallyMatch?.clearNotice()
+  }
+
+  function updateReceiver(now: number) {
+    const clock = training?.kind === 'practice' ? training : undefined
+    const start = clock ? clock.origin - clock.session.start : origin
+    if (start === undefined || now <= receiverUpdatedAt) return
+    const state = clock?.session.state ?? rallyMatch?.state
+    const lockedUntil = (state?.phase === 'return' || state?.phase === 'drop') && state.shot.side
+      ? start + state.shot.at + 165 : 0
+    const delta = Math.max(0, now - Math.max(receiverUpdatedAt, lockedUntil))
+    receiverUpdatedAt = now
+    const shift = receiverTarget - player.position.x
+    const travel = Math.min(Math.abs(shift), delta * 0.0066)
+    player.position.x += Math.sign(shift) * travel
+    receiverDistance += travel
+    if (receiverDistance >= nextStep) {
+      nextStep = receiverDistance + 0.56
+      audio.step()
+    }
+  }
+
+  function recoverReceiver() {
+    const x = player.position.x
+    receiverTarget = Math.sign(x) * Math.max(0, Math.abs(x) - 0.48)
+  }
 
   let needsRender = true
-  lobby.reset()
-  const ready = Promise.all([scene.whenReadyAsync(), lobby.ready]).then(() => { lobby.layout() })
+  const ready = lobby.ready.then(() => {
+    if (scene.isDisposed) return
+    lobby.reset()
+    lobbyReady = true
+  })
+  // Prefetch the first opponent while the player walks to the hall.
+  void prepare('kiki')?.catch((error) => {
+    if (!scene.isDisposed) console.warn('Kiki preparation unavailable.', error)
+  })
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
+    quality = level
     engine.setHardwareScalingLevel(level >= 1 ? 1.45 : 1)
-    lobby.setLite(level >= 2)
+    lobby.setLite(reducedMotion || level >= 2)
     venue.showCrowd(level < 2)
-    if (level >= 3) {
-      rigDropped = true
-      applyRig()
-    }
     engine.resize()
     needsRender = true
   }
@@ -632,26 +687,36 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
   const resize = new ResizeObserver(() => {
     engine.resize()
     frameCourt()
-    if (inLobby) lobby.layout()
+    if (lobbyReady && inLobby) lobby.frame()
     needsRender = true
   })
   resize.observe(canvas)
+  function syncVisibility() {
+    const hidden = document.hidden
+    courtClock.setHidden(hidden, performance.now())
+    if (!hidden) needsRender = true
+    callbacks.onPaused(hidden)
+  }
+  document.addEventListener('visibilitychange', syncVisibility)
+  syncVisibility()
+
   engine.runRenderLoop(() => {
+    if (document.hidden) return
     const delta = engine.getDeltaTime()
     if (inLobby) {
-      if (lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
+      if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
       return
     }
-    if (origin !== undefined) {
-      finishHighlight()
-      const now = performance.now()
-      if (highlight) {
-        draw(highlight.shotAt + presentationAge(now - highlight.started, highlight.reduced), now)
-      } else {
-        const at = now - origin
-        advance(at, true)
-        if (origin !== undefined) draw(at)
-      }
+    if (entrance) {
+      drawEntrance(courtNow())
+      needsRender = true
+    } else if (training) {
+      drawTraining(courtNow())
+      needsRender = true
+    } else if (origin !== undefined) {
+      const now = courtNow()
+      updateReceiver(now)
+      drawRally(now - origin)
       needsRender = true
     }
     if (needsRender) {
@@ -663,52 +728,69 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
 
   return {
     ready,
-    start(nextMode) {
-      inLobby = false
-      applyRig()
-      mode = nextMode
-      feeds = rounds[nextMode]
-      pendingTarget = undefined
-      audio.unlock()
-      index = 0
-      score = 0
-      streak = 0
-      perfect = false
-      reactionAt = -Infinity
-      result = undefined
-      window.clearTimeout(highlightTimer)
-      highlightTimer = undefined
-      highlight = undefined
-      highlightsShown = 0
-      previousAngle = -1
-      cameraOnHighlight = false
-      frameCourt()
-      const targets = targetMode()
-      court.diffuseColor.copyFrom(targets ? targetSurface : arcadeSurface)
-      court.emissiveColor.copyFrom(court.diffuseColor).scaleInPlace(0.08)
-      venue.setTargetLighting(targets)
-      net.alpha = targets ? 0.23 : 0.55
-      net.color.copyFrom(targets ? netMutedColor : netLitColor)
-      netTape.material = targets ? mutedTape : line
-      cork.material = targets ? whiteCork : lime
-      skirt.material = targets ? whiteFeathers : feathers
-      shuttle.scaling.setAll(targets ? 1.13 : 1)
-      showFeed(feeds[0])
-      origin = performance.now()
-      draw(0)
-    },
-    returnToLobby() {
+    prepare,
+    unlockAudio: audio.unlock,
+    returnToHall() {
       inLobby = true
-      lobby.reset()
-      applyRig()
+      training = undefined
+      origin = undefined
+      entrance = undefined
+      lobby.reset(startInside)
     },
-    setLobbyView(view) {
-      if (!inLobby) return
-      lobby.setView(view)
-      if (view === 'walk') requestRig()
+    start(opponent, enter) {
+      lobby.stopWalking()
+      inLobby = false
+      training = undefined
+      entrance = undefined
+      origin = undefined
+      resetMatch(opponent)
+      const now = courtNow()
+      if (enter) {
+        entrance = { started: now, lastStep: 0, applause: false }
+        drawEntrance(now)
+      } else {
+        frameCourt()
+        origin = now
+        receiverUpdatedAt = now
+        drawRally(0)
+      }
+      needsRender = true
     },
-    chooseCourt(mode) {
-      if (inLobby) lobby.select(mode)
+    viewReplay(replay) {
+      inLobby = false
+      lobby.stopWalking()
+      selectRival(replay.incoming.opponent)
+      frameCourt()
+      player.position.x = 'drop' in replay ? replay.drop.attempt?.playerX ?? receiveX(replay.incoming.receive) : receiveX(replay.incoming.receive)
+      strokeContact = undefined
+      training = { kind: 'replay', replay, origin: courtNow() }
+    },
+    practiceMiss(replay) {
+      frameCourt()
+      selectRival(replay.incoming.opponent)
+      const lane = receiveX(replay.incoming.receive)
+      receiverTarget = player.position.x = replay.drop.attempt?.reason === 'position' ? replay.drop.attempt.playerX : lane
+      receiverDistance = 0
+      nextStep = 0.2
+      strokeContact = undefined
+      audio.unlock()
+      receiverUpdatedAt = courtNow()
+      training = { kind: 'practice', session: makeShotPractice(replay), origin: receiverUpdatedAt }
+    },
+    closeTraining() {
+      training = undefined
+      const state = rallyMatch?.state
+      if (state?.phase === 'finished') {
+        selectRival(state.opponent)
+        player.position.x = receiverTarget
+        drawRallyFrame(state, state.result.at + 1300)
+        needsRender = true
+      }
+    },
+    setGripColor(hex) {
+      athlete.setGripColor(hex)
+      lobby.setGripColor(hex)
+      needsRender = true
     },
     tapLobby(x, y) {
       if (inLobby) lobby.tap(x, y)
@@ -718,26 +800,48 @@ export function mountCourt(canvas: HTMLCanvasElement, rounds: Record<GameMode, F
     resetLobbyCamera: lobby.resetCamera,
     setLobbyKey: lobby.setKey,
     clearLobbyKeys: lobby.clearKeys,
-    stopLobbyWalk: lobby.stopWalking,
-    walkLobbyTo: lobby.walkTo,
+    stepReceiver(direction) {
+      moveReceiver((Math.round(receiverTarget / receiveSpacing) + direction) * receiveSpacing)
+    },
+    dragReceiver(fraction) {
+      moveReceiver(receiverTarget + fraction * receiveSpacing * 4)
+    },
     swing(side, timestamp = performance.now()) {
-      finishHighlight()
-      if (origin === undefined || highlight) return
-      const at = timestamp - origin
-      if (at < feeds[index].start) return
-      advance(at, false)
-      if (origin !== undefined && !result) setResult(judge(feeds[index], at, side))
+      if (!courtClock.accepts(timestamp)) return
+      timestamp = courtClock.at(timestamp)
+      if (training) {
+        if (training.kind === 'practice') {
+          const { session } = training
+          const at = session.start + timestamp - training.origin
+          updateReceiver(timestamp)
+          const previous = session.state
+          const state = session.swing(at, side, player.position.x)
+          if (state !== previous && state.phase === 'return') animateRallySwing(state)
+          if (state !== previous && state.phase === 'drop' && state.shot.side) audio.swing(0, false)
+          drawTraining(courtNow())
+          needsRender = true
+        }
+        return
+      }
+      if (origin === undefined || !rallyMatch) return
+      updateReceiver(timestamp)
+      const previous = rallyMatch.state
+      const state = rallyMatch.swing(timestamp - origin, side, player.position.x)
+      if (state !== previous && state.phase === 'return' && previous.phase !== 'return') recoverReceiver()
+      drawRally(timestamp - origin)
+      needsRender = true
     },
     setReducedMotion(value) {
       reducedMotion = value
-      if (value) resetCamera()
+      lobby.setLite(value || quality >= 2)
+      if (value) trace.setEnabled(false)
     },
     setMuted(value) {
       audio.setMuted(value)
       if (!value && origin !== undefined) audio.unlock()
     },
     dispose() {
-      window.clearTimeout(highlightTimer)
+      document.removeEventListener('visibilitychange', syncVisibility)
       resize.disconnect()
       lobby.dispose()
       audio.dispose()

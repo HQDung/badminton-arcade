@@ -1,0 +1,92 @@
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Scene } from '@babylonjs/core/scene'
+import { describe, expect, it } from 'vitest'
+import { makeAthlete } from './athlete'
+import { incoming, judge, makeFeeds, returning, timingWindowFor } from './game'
+import { makeGeometry, vector } from './geometry'
+import { makeShuttleMotion } from './shuttle'
+import { gripFromWrist, recoverBy, strokePhases } from './stroke'
+import { makeTargetFeeds } from './targets'
+
+describe('court stroke', () => {
+  it('starts jump motion only after a hit and returns to ready', () => {
+    for (const tapAt of [-170, 0, 140, 170]) {
+      expect(strokePhases(tapAt, 170, 0, undefined, 'jump').jump).toBe(0)
+      expect(strokePhases(tapAt + recoverBy, 170, recoverBy, 'hit', 'jump'))
+        .toMatchObject({ recover: 1, swing: 1, jump: 0 })
+    }
+    expect(strokePhases(0, 170, 0, 'hit', 'jump').jump).toBeGreaterThan(0)
+  })
+
+  it('keeps the player planted until a hit, including early and missed shots', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const player = makeAthlete(scene, makeGeometry(scene))
+      const feet = scene.transformNodes.filter((node) => node.name === 'shoe pivot')
+      expect(feet).toHaveLength(2)
+      const nodes = [scene.getTransformNodeByName('pelvis')!, ...feet]
+      const positions = () => nodes.map((node) => node.position.asArray())
+      const initialPositions = positions()
+      const feed = makeFeeds(428)[0]
+      for (const age of [-900, -650, -340, -170, 0, 170, 480]) {
+        player.pose(age, undefined, 0, undefined, 'jump', feed)
+        expect(positions()).toEqual(initialPositions)
+      }
+      for (const offset of [-300, 300, 480]) {
+        const shot = judge(feed, feed.contact + offset, 'right')
+        player.pose(offset + 80, shot, 80, undefined, 'jump', feed)
+        expect(positions()).toEqual(initialPositions)
+      }
+      player.pose(0, judge(feed, feed.contact, 'right'), 0, undefined, 'jump', feed)
+      expect(positions()).not.toEqual(initialPositions)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('keeps the racket fixed in the hand and reaches the cork at valid timings', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const player = makeAthlete(scene, makeGeometry(scene))
+      const hand = scene.getTransformNodeByName('racket wrist')!
+      const racket = scene.getTransformNodeByName('racket')!
+      const strings = scene.getMeshByName('racket strings')!
+      player.follow(() => {}, { keepRacket: true })
+      expect(strings.isVisible).toBe(true)
+      expect(scene.getMeshByName('gripping hand')?.isVisible).toBe(false)
+      const motion = makeShuttleMotion()
+      const arcade = makeFeeds(428)
+      let maxError = 0
+      for (const [feeds, scale] of [[arcade, 1], [makeTargetFeeds(arcade), 1.13]] as const) {
+        for (const feed of feeds) {
+          const window = timingWindowFor(feed)
+          for (const offset of [-window, 0, window]) {
+            for (const side of ['left', 'right'] as const) {
+              const at = feed.contact + offset
+              const shot = judge(feed, at, side)
+              const point = incoming(feed, at)
+              motion.update(feed, at)
+              const nose = vector(0, -1, 0).applyRotationQuaternion(motion.orientation)
+              const cork = vector(point.x, point.y, point.z).addInPlace(nose.scaleInPlace(0.14 * scale))
+              const next = returning(feed, shot, at + 40)
+              const normal = vector(next.x - point.x, (next.y - point.y) * 0.45, next.z - point.z).normalize()
+              player.pose(offset, shot, 0, { cork, normal, age: 0 }, 'standing', feed)
+              maxError = Math.max(maxError, Vector3.Distance(strings.computeWorldMatrix(true).getTranslation(), cork))
+              player.pose(offset + 125, shot, 125, { cork, normal, age: 125 }, 'standing', feed)
+              expect(racket.parent).toBe(hand)
+              expect(racket.position.asArray()).toEqual([...gripFromWrist])
+            }
+          }
+        }
+      }
+      expect(maxError).toBeLessThan(0.05)
+    } finally {
+      engine.dispose()
+    }
+  })
+})

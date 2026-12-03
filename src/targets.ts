@@ -1,7 +1,6 @@
 import { hitWindow, isPerfect } from './game'
 import type { Feed, Shot, Side } from './game'
 
-export type GameMode = 'arcade' | 'targets'
 export type TargetOutcome = 'broken' | 'bonus' | 'wrong' | 'graze' | 'early' | 'late' | 'miss'
 export type TargetKind = 'regular' | 'gold' | 'bonus'
 type TargetChoice = { side: Side; kind: TargetKind }
@@ -23,11 +22,6 @@ export function makeTargetFeeds(feeds: Feed[]): Feed[] {
     return result
   })
 }
-
-export const courts = [
-  { mode: 'arcade', name: 'Đập cầu', x: -4.25, surface: '#257367', accent: '#d3f65a' },
-  { mode: 'targets', name: 'Phá bia', x: 4.25, surface: '#246579', accent: '#7af2dc' },
-] as const
 
 export const targetLabel: Record<TargetOutcome, string> = {
   broken: 'Vỡ bia',

@@ -1,14 +1,16 @@
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { color, vector } from './geometry'
 import type { makeGeometry } from './geometry'
-import type { Shot } from './game'
+import { hitWindow, incoming, timingWindowFor } from './game'
+import type { Feed, Point, Shot } from './game'
 import type { Smash } from './highlight'
+import { baseZ, faceFromGrip, gripFromWrist, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
 
-export type ContactPose = { kind: Smash; cork: Vector3; normal: Vector3; age: number }
+export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
 export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
 export type LegJoints = { hip: Vector3; knee: Vector3; ankle: Vector3; foot: Vector3; yaw: number }
 // World-space pose solved by the procedural athlete; a skinned model follows it each frame.
@@ -21,18 +23,9 @@ export type RigSource = {
   offArm: ArmJoints
   legs: LegJoints[]
   contact?: ContactPose
+  strikeWrist?: Vector3
 }
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
-
-export const stepAt = -465
-export const landAfter = 255
-const baseZ = 4.84
-
-const ease = (value: number) => {
-  const t = Math.min(1, Math.max(0, value))
-  return t * t * (3 - 2 * t)
-}
-const part = (value: number, from: number, to: number) => ease((value - from) / (to - from))
 
 export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType<typeof makeGeometry>, root?: TransformNode) {
   const meshesBefore = scene.meshes.length
@@ -80,55 +73,45 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   beam('off elbow', vector(-0.105, -0.16, -0.018), vector(-0.15, -0.253, -0.065), 0.105, skin).parent = offArm
   beam('off forearm', vector(-0.15, -0.253, -0.065), vector(-0.21, -0.237, -0.27), 0.092, skin).parent = offArm
 
-  const arm = new TransformNode('racket arm', scene)
+  const arm = new TransformNode('racket shoulder', scene)
   arm.parent = shoulders
   arm.position.set(0.22, 0.41, 0)
-  beam('racket sleeve', vector(0, 0, 0), vector(0.16, -0.057, 0), 0.169, uniform).parent = arm
-  beam('upper arm', vector(0.14, -0.052, 0), vector(0.259, -0.082, -0.065), 0.11, skin).parent = arm
-  const elbow = new TransformNode('racket elbow', scene)
-  elbow.parent = arm
-  elbow.position.set(0.259, -0.082, -0.065)
-  beam('forearm', vector(0, 0, 0), vector(0.11, 0.18, -0.095), 0.09, skin).parent = elbow
-  ball('racket hand', 0.11, 0.19, -0.098, 0.09, 0.113, 0.092, skin).parent = elbow
-
+  const sleeve = beam('racket sleeve', Vector3.Zero(), Vector3.Up(), 0.158, uniform)
+  const upper = beam('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
+  const lower = beam('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
   const wrist = new TransformNode('racket wrist', scene)
-  wrist.parent = elbow
-  wrist.position.set(0.11, 0.19, -0.098)
+  if (root) {
+    for (const node of [sleeve, upper, lower, wrist]) node.parent = root
+  }
+
   const racket = new TransformNode('racket', scene)
   racket.parent = wrist
-  racket.rotation.set(-0.39, 0, -0.29)
-  let stringsHeight = 0.375
-  beam('grip', vector(0, -0.07, 0), vector(0, 0.106, 0), 0.038, grip).parent = racket
-  beam('racket shaft', vector(0, 0.099, 0), vector(0, 0.179, 0), 0.019, frame).parent = racket
-  const hoop = CreateTorus('oval racket frame', { diameter: 0.36, thickness: 0.023, tessellation: 24 }, scene)
-  hoop.position.y = stringsHeight
+  racket.position.set(...gripFromWrist)
+  const poseRotation = wrist.rotationQuaternion = Quaternion.Identity()
+  ball('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
+  ball('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
+    0.036, 0.064, 0.035, skin).parent = wrist
+  beam('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip).parent = racket
+  beam('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.009, frame).parent = racket
+  const hoop = CreateTorus('oval racket frame', { diameter: 0.199, thickness: 0.01, tessellation: 32 }, scene)
+  hoop.position.set(...faceFromGrip)
   hoop.rotation.x = Math.PI / 2
-  hoop.scaling.z = 1.16
+  hoop.scaling.z = 1.2
   hoop.material = frame
   hoop.parent = racket
   const strings: Vector3[][] = []
-  for (let i = -3; i <= 3; i++) {
-    const u = i * 0.043
-    const extent = Math.sqrt(1 - (u / 0.174) ** 2)
-    strings.push([vector(u, -0.197 * extent, 0), vector(u, 0.197 * extent, 0)])
-    strings.push([vector(-0.174 * extent, u * 1.15, 0), vector(0.174 * extent, u * 1.15, 0)])
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 0.016
+    const y = i * 0.019
+    const vertical = 0.117 * Math.sqrt(1 - (x / 0.098) ** 2)
+    const horizontal = 0.098 * Math.sqrt(1 - (y / 0.117) ** 2)
+    strings.push([vector(x, -vertical, 0), vector(x, vertical, 0)])
+    strings.push([vector(-horizontal, y, 0), vector(horizontal, y, 0)])
   }
   const stringBed = CreateLineSystem('racket strings', { lines: strings }, scene)
   stringBed.color = color('#c7dadd')
   stringBed.position.copyFrom(hoop.position)
   stringBed.parent = racket
-  const regularRacketRotation = Quaternion.FromEulerVector(racket.rotation)
-  racket.rotationQuaternion = regularRacketRotation.clone()
-  const contactArm = new TransformNode('contact arm', scene)
-  const contactSleeve = beam('contact sleeve', Vector3.Zero(), Vector3.Up(), 0.169, uniform)
-  const contactUpper = beam('contact upper arm', Vector3.Zero(), Vector3.Up(), 0.107, skin)
-  const contactLower = beam('contact forearm', Vector3.Zero(), Vector3.Up(), 0.09, skin)
-  const contactWrist = new TransformNode('contact wrist', scene)
-  const contactHand = ball('contact hand', 0, 0, 0, 0.093, 0.115, 0.095, skin)
-  const wristTape = ball('grip wrist tape', 0, -0.052, 0, 0.086, 0.039, 0.087, trim)
-  for (const node of [contactSleeve, contactUpper, contactLower, contactWrist]) node.parent = contactArm
-  contactHand.parent = wristTape.parent = contactWrist
-  contactArm.setEnabled(false)
 
   const legs = [-1, 1].map((side) => {
     const thigh = beam('shorts leg', Vector3.Zero(), Vector3.Up(), 0.194, shorts)
@@ -164,69 +147,87 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   }
 
   const shoulder = Vector3.Zero()
-  const regularElbow = Vector3.Zero()
-  const regularHand = Vector3.Zero()
+  const rootInverse = Matrix.Identity()
+
+  function locateShoulder() {
+    arm.computeWorldMatrix(true).getTranslationToRef(shoulder)
+    if (root) {
+      root.computeWorldMatrix(true).invertToRef(rootInverse)
+      Vector3.TransformCoordinatesToRef(shoulder, rootInverse, shoulder)
+    }
+  }
   const solvedElbow = Vector3.Zero()
-  const solvedHand = Vector3.Zero()
+  const wristGoal = Vector3.Zero()
+  const impactWrist = Vector3.Zero()
   const gripAxis = Vector3.Zero()
   const faceNormal = Vector3.Zero()
   const reach = Vector3.Zero()
   const bend = Vector3.Zero()
   const sleeveEnd = Vector3.Zero()
-  const regularWristRotation = Quaternion.Identity()
-  const worldRacketRotation = Quaternion.Identity()
-  const contactRotation = Quaternion.Identity()
-  const identityRotation = Quaternion.Identity()
-  let usingContactArm = false
+  const readyRotation = Quaternion.Identity()
+  const hitRotation = Quaternion.Identity()
+  const finishRotation = Quaternion.Identity()
+  const shaft = Vector3.Zero()
+  const readyWrist = Vector3.Zero()
+  const finishedWrist = Vector3.Zero()
+  const wristToFace = vector(gripFromWrist[0], gripFromWrist[1] + faceFromGrip[1], gripFromWrist[2] + faceFromGrip[2])
 
-  function poseRacket(contact: ContactPose | undefined, side: number) {
-    if (Boolean(contact) !== usingContactArm) {
-      usingContactArm = Boolean(contact)
-      arm.setEnabled(!usingContactArm)
-      contactArm.setEnabled(usingContactArm)
-      racket.parent = usingContactArm ? contactWrist : wrist
-      racket.rotationQuaternion!.copyFrom(usingContactArm ? identityRotation : regularRacketRotation)
-    }
-    if (!contact) return
+  function orient(rotation: Quaternion, x: number, y: number, z: number, yaw: number) {
+    shaft.set(x, y, z)
+    faceNormal.set(Math.sin(yaw), 0.12, -Math.cos(yaw)).normalize()
+    shaft.subtractInPlace(faceNormal.scaleToRef(Vector3.Dot(shaft, faceNormal), bend)).normalize()
+    Quaternion.FromLookDirectionLHToRef(faceNormal, shaft, rotation)
+  }
 
-    const followThrough = part(contact.age, 0, 100)
-    const recovery = part(contact.age, 85, 245)
-    const cross = contact.kind === 'cross'
-    gripAxis.set(0.49 - side * followThrough * (cross ? 0.75 : 0.46), 0.87 - followThrough * 0.76,
-      -0.19 - followThrough * 0.63).normalize()
-    faceNormal.copyFrom(contact.normal)
-    faceNormal.z -= followThrough * 0.12
-    faceNormal.normalize()
-    gripAxis.subtractInPlace(faceNormal.scaleToRef(Vector3.Dot(gripAxis, faceNormal), reach)).normalize()
-    Quaternion.FromLookDirectionLHToRef(faceNormal, gripAxis, contactRotation)
-    solvedHand.copyFrom(contact.cork).addInPlaceFromFloats(-side * followThrough * 0.18, -followThrough * 0.29, -followThrough * 0.32)
-    solvedHand.subtractInPlace(gripAxis.scaleToRef(stringsHeight, reach))
-
-    arm.computeWorldMatrix(true).getTranslationToRef(shoulder)
-    elbow.computeWorldMatrix(true).getTranslationToRef(regularElbow)
-    wrist.computeWorldMatrix(true).decompose(undefined, regularWristRotation, regularHand)
-    regularWristRotation.multiplyToRef(regularRacketRotation, worldRacketRotation)
-    Quaternion.SlerpToRef(contactRotation, worldRacketRotation, recovery,
-      contactWrist.rotationQuaternion ??= Quaternion.Identity())
-
-    solvedHand.subtractToRef(shoulder, reach)
-    const upperArm = 0.285
-    const forearm = 0.252
-    const distance = Math.max(0.05, Math.min(0.53, reach.length()))
+  function placeArm() {
+    const upperLength = 0.264
+    const lowerLength = 0.255
+    wristGoal.subtractToRef(shoulder, reach)
+    const length = Math.max(0.08, Math.min(upperLength + lowerLength - 0.008, reach.length()))
     reach.normalize()
-    solvedHand.copyFrom(shoulder).addInPlace(reach.scaleToRef(distance, solvedElbow))
-    bend.set(0.88, -0.36, 0.26)
+    wrist.position.copyFrom(shoulder).addInPlace(reach.scaleToRef(length, solvedElbow))
+    bend.set(0.82, -0.57, 0.14)
     bend.subtractInPlace(reach.scaleToRef(Vector3.Dot(bend, reach), solvedElbow)).normalize()
-    // Elbow outside the torso, with a small amount of flex left at full reach.
-    const alongArm = (upperArm ** 2 - forearm ** 2 + distance ** 2) / (2 * distance)
-    const height = Math.sqrt(upperArm ** 2 - alongArm ** 2)
-    solvedElbow.copyFrom(shoulder).addInPlace(reach.scaleInPlace(alongArm)).addInPlace(bend.scaleInPlace(height))
-    Vector3.LerpToRef(solvedElbow, regularElbow, recovery, solvedElbow)
-    Vector3.LerpToRef(solvedHand, regularHand, recovery, contactWrist.position)
-    Vector3.LerpToRef(shoulder, solvedElbow, 0.55, sleeveEnd)
-    aim(contactSleeve, shoulder, sleeveEnd)
-    aim(contactUpper, sleeveEnd, solvedElbow)
-    aim(contactLower, solvedElbow, contactWrist.position)
+    const along = (upperLength ** 2 - lowerLength ** 2 + length ** 2) / (2 * length)
+    const height = Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2))
+    solvedElbow.copyFrom(shoulder).addInPlace(reach.scaleInPlace(along)).addInPlace(bend.scaleInPlace(height))
+    Vector3.LerpToRef(shoulder, solvedElbow, 0.58, sleeveEnd)
+    aim(sleeve, shoulder, sleeveEnd)
+    aim(upper, sleeveEnd, solvedElbow)
+    aim(lower, solvedElbow, wrist.position)
+  }
+
+  function aimAtCork(cork: Point, normal: Vector3) {
+    gripAxis.set(cork.x - shoulder.x, Math.max(0.23, cork.y - shoulder.y), cork.z - shoulder.z)
+    gripAxis.subtractInPlace(normal.scaleToRef(Vector3.Dot(gripAxis, normal), bend)).normalize()
+    Quaternion.FromLookDirectionLHToRef(normal, gripAxis, hitRotation)
+    wristToFace.rotateByQuaternionToRef(hitRotation, reach)
+    impactWrist.set(cork.x - reach.x, cork.y - reach.y, cork.z - reach.z)
+  }
+
+  function poseRacket(swing: number, recover: number, direction: number, striking: boolean, contact?: ContactPose) {
+    locateShoulder()
+    readyWrist.copyFrom(shoulder).addInPlaceFromFloats(0.10, -0.18, -0.25)
+    finishedWrist.copyFrom(shoulder).addInPlaceFromFloats(direction < 0 ? -0.30 : -0.14, -0.25, -0.23)
+    orient(readyRotation, 0.33, 0.92, 0.20, -0.32)
+    orient(finishRotation, -0.62, -0.68, -0.23, direction * 0.7)
+    wristGoal.copyFrom(readyWrist)
+    poseRotation.copyFrom(readyRotation)
+
+    if (striking) {
+      if (contact) {
+        aimAtCork(contact.cork, contact.normal)
+      } else {
+        orient(hitRotation, 0.55, 0.83, -0.14, direction * 0.2)
+        impactWrist.copyFrom(shoulder).addInPlaceFromFloats(0.19, 0.25, -0.15)
+      }
+      Vector3.LerpToRef(impactWrist, finishedWrist, swing, wristGoal)
+      Quaternion.SlerpToRef(hitRotation, finishRotation, swing, poseRotation)
+    }
+
+    Vector3.LerpToRef(wristGoal, readyWrist, recover, wristGoal)
+    Quaternion.SlerpToRef(poseRotation, readyRotation, recover, poseRotation)
+    placeArm()
   }
 
   const source: RigSource = {
@@ -242,15 +243,10 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     shoulders.computeWorldMatrix(true).decompose(undefined, source.torso)
     racket.computeWorldMatrix(true).decompose(undefined, source.racketRotation, source.racketPosition)
     const { racketArm, offArm: offJoints } = source
-    if (usingContactArm) {
-      racketArm.shoulder.copyFrom(shoulder)
-      racketArm.elbow.copyFrom(solvedElbow)
-      racketArm.hand.copyFrom(contactWrist.position)
-    } else {
-      arm.computeWorldMatrix(true).getTranslationToRef(racketArm.shoulder)
-      elbow.computeWorldMatrix(true).getTranslationToRef(racketArm.elbow)
-      wrist.computeWorldMatrix(true).getTranslationToRef(racketArm.hand)
-    }
+    racketArm.shoulder.copyFrom(shoulder)
+    racketArm.elbow.copyFrom(solvedElbow)
+    racketArm.hand.copyFrom(wrist.position)
+    source.strikeWrist = contact && contact.age < 132 ? wristGoal : undefined
     const offMatrix = offArm.computeWorldMatrix(true)
     offMatrix.getTranslationToRef(offJoints.shoulder)
     Vector3.TransformCoordinatesToRef(offElbowLocal, offMatrix, offJoints.elbow)
@@ -259,39 +255,54 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     return source
   }
 
-  function pose(beforeContact: number, shot?: Shot, sinceShot = 0, contact?: ContactPose, prepare?: Smash, presented = false) {
-    const tapped = shot?.side !== undefined
-    const finish = tapped ? part(sinceShot, 8, 135) * (1 - part(sinceShot, 155, 530)) : 0
-    const recovery = shot ? part(sinceShot, 160, 620) : 0
-    const load = part(beforeContact, -580, -90) * (1 - recovery) * (1 - finish)
-    const footRecovery = presented ? part(sinceShot, 320, 620) : recovery
-    const lead = part(beforeContact, -660, stepAt) * (1 - footRecovery)
-    const trail = part(beforeContact, -450, -240) * (1 - footRecovery)
-    const highlightWeight = contact ? 1 - part(contact.age, 85, 245) : 0
-    const lift = contact
-      ? contact.kind === 'jump' ? 0.135 * (1 - part(contact.age, 26, 164)) : 0
-      : shot?.timing === 'hit' && !presented
-        ? 0.105 * part(sinceShot, 0, 92) * (1 - part(sinceShot, 92, landAfter))
-        : prepare === 'jump' && !shot
-          ? 0.135 * part(beforeContact, -150, -45) * (1 - part(beforeContact, 45, 170))
-          : 0
-    const landing = contact?.kind === 'jump'
-      ? 0.063 * part(contact.age, 127, 164) * (1 - part(contact.age, 164, 245))
-      : shot?.timing === 'hit' && !presented
-        ? 0.067 * part(sinceShot, 196, landAfter) * (1 - part(sinceShot, landAfter, 450))
-        : 0
-    const reachX = contact ? (contact.cork.x - 0.72) * highlightWeight : 0
-    const reachZ = contact ? (contact.cork.z - 4.61) * highlightWeight : 0
+  function trackShuttle(feed: Feed, age: number, window: number) {
+    return incoming(feed, feed.contact + Math.max(-window, Math.min(age, window)))
+  }
 
-    pelvis.position.set(-0.11 + 0.12 * lead - 0.11 * finish + reachX,
-      0.945 - 0.035 * load + lift - landing, baseZ + 0.14 - 0.16 * lead + reachZ)
-    const direction = shot?.side === 'right' ? -1 : 1
-    shoulders.rotation.set(-0.09 + finish * 0.34, -0.27 * load + finish * 0.65 * direction, -0.065 * load - finish * 0.17)
-    offArm.rotation.set(0.15 * load - 0.42 * finish, 0, -0.42 * load + 0.24 * finish)
-    arm.rotation.set(0.21 * load - 1.24 * finish, -0.29 * load + direction * 0.61 * finish, 0.35 * load + 0.64 * finish)
-    elbow.rotation.x = 0.23 * load - 0.37 * finish
-    wrist.rotation.z = -0.23 * load + finish * 0.55
-    poseRacket(contact, direction)
+  function plantFoot(feed: Feed, age: number, window: number, lead: boolean, out: Vector3) {
+    // Sample the same approach path at each footfall. The foot holds its target until the next step.
+    const stride = 200
+    const cycle = age + window + 640 + (lead ? 0 : stride * 0.5)
+    const elapsed = ((cycle % stride) + stride) % stride
+    const start = age - elapsed
+    const from = trackShuttle(feed, start, window)
+    const to = trackShuttle(feed, start + stride, window)
+    const fromWeight = travelWeight(start, window)
+    const toWeight = travelWeight(start + stride, window)
+    const slide = phaseBetween(elapsed, 0, stride * 0.58)
+    out.set((from.x - 0.58) * fromWeight, 0, (from.z + 0.28 - baseZ) * fromWeight)
+    const dx = (to.x - 0.58) * toWeight - out.x
+    const dz = (to.z + 0.28 - baseZ) * toWeight - out.z
+    out.addInPlaceFromFloats(dx * slide, Math.min(0.08, Math.hypot(dx, dz) * 0.16) * Math.sin(Math.PI * slide), dz * slide)
+  }
+
+  const footfall = Vector3.Zero()
+
+  function pose(beforeContact: number, shot?: Shot, sinceShot = 0, contact?: ContactPose,
+    prepare?: Smash, feed?: Feed, ready = 0) {
+    const striking = shot !== undefined && shot.timing !== 'miss'
+    const window = feed ? timingWindowFor(feed) : hitWindow
+    const hit = shot?.timing === 'hit'
+    const { impactTime, load, recover, swing, jump, jumpAtStrike } = strokePhases(beforeContact, window, sinceShot,
+      shot?.timing, prepare)
+    const turn = 1 - recover
+    const direction = shot?.side === 'left' ? -1 : 1
+    const tracking = hit && feed && !root ? trackShuttle(feed, impactTime, window) : contact?.cork
+    const offsetX = tracking ? tracking.x - 0.58 : 0
+    const offsetZ = tracking ? tracking.z + 0.28 - baseZ : 0
+    const shiftX = (offsetX - (hit ? 0.10 * swing : 0)) * turn
+    const shiftZ = (offsetZ - (hit ? 0.12 * swing : 0)) * turn
+    const lift = jump * 0.13
+    const landing = shot
+      ? 0.08 * jumpAtStrike * phaseBetween(sinceShot, jumpLandAt - 40, jumpLandAt) * (1 - phaseBetween(sinceShot, jumpLandAt, 310))
+      : 0
+
+    pelvis.position.set(-0.035 + shiftX, readyHipHeight - 0.11 * ready - 0.043 * load * turn + lift - landing,
+      baseZ + shiftZ)
+    shoulders.rotation.set(-0.075 + 0.29 * swing * turn, (-0.42 * load + 0.94 * swing) * turn,
+      (0.06 * load - 0.19 * swing) * turn)
+    offArm.rotation.set((-0.78 * load + 0.95 * swing) * turn, 0.22 * load * turn, (-0.44 * load + 0.58 * swing) * turn)
+    poseRacket(swing, recover, direction, striking, contact)
     shadow.position.x = pelvis.position.x + 0.07
     shadow.position.z = pelvis.position.z + 0.05
     shadow.scaling.set(1 + lift, 1, 1 + lift)
@@ -299,11 +310,17 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
 
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const isLead = side === 1
-      const step = isLead ? lead : trail
-      const footLift = (0.075 * Math.sin(Math.PI * step) + lift * (isLead ? 0.75 : 1))
-      foot.position.set(side * 0.277 - 0.12 + step * (isLead ? 0.19 : 0.095), footLift,
-        baseZ + (isLead ? -0.07 : 0.31) - step * (isLead ? 0.24 : 0.18))
-      foot.rotation.y = side * -0.18
+      if (hit && feed && !root) plantFoot(feed, impactTime, window, isLead, footfall)
+      else footfall.setAll(0)
+      const resetStep = hit ? phaseBetween(recover, isLead ? 0.2 : 0, isLead ? 1 : 0.8) : 0
+      const advanceStep = hit && isLead ? swing : 0
+      const footLift = footfall.y * (1 - recover) + 0.058 * Math.sin(Math.PI * resetStep) + lift
+        + 0.042 * Math.sin(Math.PI * advanceStep) * (1 - jump) * turn
+      foot.position.set(side * (0.23 + 0.04 * load * turn) - 0.035 + footfall.x * (1 - resetStep),
+        footLift, baseZ + (isLead ? 0.16 : -0.08) + footfall.z * (1 - resetStep)
+        + (hit ? (isLead ? 0.12 * load - 0.36 * swing : 0.075 * swing) * turn : 0))
+      foot.rotation.y = side * -0.14
+      if (hit) foot.rotation.y += (-0.25 * load + 0.42 * swing) * turn
       contactShadow.position.x = foot.position.x
       contactShadow.position.z = foot.position.z - 0.055
       contactShadow.scaling.setAll(1 - footLift * 1.4)
@@ -321,17 +338,23 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     rigUpdate?.(collect(contact))
   }
 
-  function walk(distance: number, moving: boolean) {
+  function walk(distance: number, moving: boolean, lateral = 0) {
     const stride = distance * 5.6
     const bounce = moving ? 0.055 * Math.abs(Math.sin(stride)) : 0
     pelvis.position.set(0, 0.925 + bounce, baseZ)
     shadow.position.set(0, 0.012, baseZ)
+    shoulders.rotation.set(0, lateral * -0.45, lateral * -0.14)
     const swing = moving ? Math.cos(stride) : 0
     offArm.rotation.x = swing * 0.5
-    arm.rotation.x = -swing * 0.35
-    for (const { side, thigh, calf, foot, contactShadow } of legs) {
+    locateShoulder()
+    wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.15, -0.34, swing * 0.13 - 0.05)
+    orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
+    placeArm()
+    for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : 0
-      foot.position.set(side * 0.15, footLift, baseZ + side * swing * 0.28)
+      const strideOffset = side * swing * 0.26
+      foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
+        baseZ + strideOffset * (lateral ? 0.4 : 1))
       contactShadow.position.set(foot.position.x, 0.012, foot.position.z - 0.055)
       contactShadow.scaling.setAll(1 - footLift * 2)
       hip.copyFrom(pelvis.position).addInPlaceFromFloats(side * 0.135, 0.016, 0)
@@ -339,26 +362,38 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
       hip.addToRef(ankle, knee).scaleInPlace(0.5).addInPlaceFromFloats(0, -0.015, -0.14)
       aim(thigh, hip, knee)
       aim(calf, knee, ankle)
+      joints.hip.copyFrom(hip)
+      joints.knee.copyFrom(knee)
+      joints.ankle.copyFrom(ankle)
+      joints.foot.copyFrom(foot.position)
+      joints.yaw = foot.rotation.y
     }
+    rigUpdate?.(collect())
   }
 
   const procedural = scene.meshes.slice(meshesBefore)
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
   const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial)
-  function follow(update: (pose: RigSource) => void, handToFace: number) {
-    stringsHeight = handToFace
+  function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
     rigUpdate = update
-    for (const mesh of hidden) mesh.isVisible = false
+    for (const mesh of hidden) mesh.isVisible = keepRacket && mesh.isDescendantOf(racket)
     pose(-1000)
   }
 
   function unfollow() {
-    stringsHeight = 0.375
     rigUpdate = undefined
     for (const mesh of hidden) mesh.isVisible = true
     pose(-1000)
   }
 
   pose(-1000)
-  return { pose, walk, baseZ, follow, unfollow }
+  function setGripColor(hex = '#475050') {
+    grip.diffuseColor.copyFrom(color(hex))
+    grip.diffuseColor.scaleToRef(0.18, grip.emissiveColor)
+  }
+  function racketHead(out: Vector3) {
+    hoop.computeWorldMatrix(true).getTranslationToRef(out)
+  }
+
+  return { pose, walk, baseZ, follow, unfollow, setGripColor, racketHead }
 }

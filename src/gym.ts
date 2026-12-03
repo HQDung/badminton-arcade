@@ -8,7 +8,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { color, vector, type makeGeometry } from './geometry'
 
 export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeometry>,
-  { width, back, front }: { width: number; back: number; front: number }) {
+  { width, back, front, trussWidth = width }: { width: number; back: number; front: number; trussWidth?: number }) {
   const ambient = new HemisphericLight('gym ambient', vector(-0.3, 1, -0.15), scene)
   ambient.intensity = 0.8
   ambient.groundColor = color('#789096')
@@ -55,7 +55,7 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
     }
   }
   for (const z of [back + 2.4, back + 8.2, back + 14, back + 19.8]) {
-    architecture.push(box('gym roof truss', 0, 8.43, z, width, 0.23, 0.23, steel))
+    architecture.push(box('gym roof truss', 0, 8.43, z, trussWidth, 0.23, 0.23, steel))
   }
   // One draw per shared material for the static shell.
   for (const material of [wall, steel, stripe, lamp]) {

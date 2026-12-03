@@ -15,6 +15,7 @@ import '@babylonjs/loaders/glTF/glTFFileLoader'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 import type { ArmJoints, RigSource } from './athlete'
+import { gripFromWrist, readyHipHeight } from './stroke'
 
 export type ModelKind = 'casual2'
 
@@ -41,11 +42,6 @@ const specs: Record<ModelKind, Spec> = {
   },
 }
 
-const standHeight = 0.945
-const wristToGrip = 0.07
-// Real racket is 0.452 m from grip to face; scaled up so the head reads in portrait view.
-const racketScale = 1.35
-const handToFace = 0.452 * racketScale
 const turn = Quaternion.FromEulerAngles(0, Math.PI, 0)
 
 type Bone = { node: TransformNode; rest: Quaternion; position: Vector3; direction: Vector3; length: number }
@@ -191,6 +187,7 @@ function jerseyNumber(scene: Scene, bone: TransformNode, rest: Quaternion, holde
 export type RiggedAthlete = {
   kind: ModelKind
   update: (pose: RigSource) => void
+  attachWalker: (player: TransformNode, outfit: (anchor: TransformNode) => void) => void
   faceError: () => number
   enable: (on: boolean) => void
   dispose: () => void
@@ -214,15 +211,24 @@ export async function loadRiggedAthlete(scene: Scene, kind: ModelKind, timeout =
   const spec = specs[kind]
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), timeout)
-  const [body, racketAsset] = await Promise.all([
+  const [bodyResult, racketResult] = await Promise.allSettled([
     load(scene, `athletes/${spec.file}`, abort.signal),
     load(scene, 'racket.glb.gz', abort.signal),
   ]).finally(() => clearTimeout(timer))
+  if (bodyResult.status === 'rejected' || racketResult.status === 'rejected' || scene.isDisposed) {
+    if (bodyResult.status === 'fulfilled') bodyResult.value.dispose()
+    if (racketResult.status === 'fulfilled') racketResult.value.dispose()
+    if (bodyResult.status === 'rejected') throw bodyResult.reason
+    if (racketResult.status === 'rejected') throw racketResult.reason
+    throw new Error('Scene closed')
+  }
+  const body = bodyResult.value
+  const racketAsset = racketResult.value
+  const holder = new TransformNode('rigged athlete', scene)
   try {
     body.animationGroups.forEach((group) => group.dispose())
     body.addAllToScene()
     racketAsset.addAllToScene()
-    const holder = new TransformNode('rigged athlete', scene)
     for (const node of body.rootNodes) node.parent = holder
     holder.rotationQuaternion = turn.clone()
     body.meshes.forEach((mesh) => toStandard(scene, mesh))
@@ -231,6 +237,7 @@ export async function loadRiggedAthlete(scene: Scene, kind: ModelKind, timeout =
   } catch (error) {
     body.dispose()
     racketAsset.dispose()
+    holder.dispose()
     throw error
   }
 }
@@ -270,33 +277,74 @@ function build(scene: Scene, body: AssetContainer, racketAsset: AssetContainer, 
   racketAsset.rootNodes.forEach((node) => { node.parent = racket })
   racket.parent = arms.r.hand.node
   racket.rotationQuaternion = new Quaternion()
-  racket.scaling.setAll(racketScale)
+
   const faceNode = racketAsset.transformNodes.find((node) => node.name === 'face')
     ?? racketAsset.meshes.find((node) => node.name === 'face')
-  if (spec.back !== undefined) jerseyNumber(scene, torso[torso.length - 1].bone.node, torso[torso.length - 1].bone.rest, holder, spec.jersey, spec.back)
+  const chest = torso[torso.length - 1].bone
+  const number = spec.back === undefined ? undefined : jerseyNumber(scene, chest.node, chest.rest, holder, spec.jersey, spec.back)
+  let walker: TransformNode | undefined
+
+  function attachWalker(player: TransformNode, outfit: (anchor: TransformNode) => void) {
+    const anchor = new TransformNode('club sling anchor', scene)
+    refresh(chest.node)
+    anchor.setParent(chest.node)
+    outfit(anchor)
+    racket.setEnabled(false)
+    walker = player
+    holder.parent = player
+  }
 
   const target = Vector3.Zero()
   const hipWorld = Vector3.Zero()
   const shoulder = Vector3.Zero()
   const elbow = Vector3.Zero()
   const wrist = Vector3.Zero()
-  const grip = Vector3.Zero()
-  const handDirection = Vector3.Zero()
   const pole = Vector3.Zero()
   const swing = new Quaternion()
   const partial = new Quaternion()
   const yaw = new Quaternion()
-  const inverse = new Matrix()
-  const rotationMatrix = new Matrix()
   const identity = Quaternion.Identity()
   const reach = Vector3.Zero()
+  const grip = new Vector3(...gripFromWrist)
+  const gripToFingers = new Vector3(0.80, 0.58, -0.12).normalize()
+  const fingers = byName(body, 'Middle1.R')
+  const thumb = byName(body, 'Thumb2.R')
+  refresh(fingers)
+  refresh(thumb)
+  const hand = arms.r.hand
+  const fingerAxis = fingers.getAbsolutePosition().subtract(hand.position).normalize()
+  const thumbAxis = thumb.getAbsolutePosition().subtract(fingers.getAbsolutePosition())
+  thumbAxis.subtractInPlace(fingerAxis.scale(Vector3.Dot(thumbAxis, fingerAxis))).normalize()
+  const palmNormal = Vector3.Cross(fingerAxis, thumbAxis).normalize()
+  const bindBasis = Quaternion.FromLookDirectionLH(palmNormal, fingerAxis).invert()
+  const thumbUp = Vector3.Up()
+  thumbUp.subtractInPlace(gripToFingers.scale(Vector3.Dot(thumbUp, gripToFingers))).normalize()
+  const gripBasis = Quaternion.FromLookDirectionLH(Vector3.Cross(gripToFingers, thumbUp).normalize(), gripToFingers)
+  const gripToHand = gripBasis.multiply(bindBasis).multiply(hand.rest)
+  const handToGrip = gripToHand.clone().invert()
+  grip.rotateByQuaternionToRef(handToGrip, racket.position)
+  racket.rotationQuaternion.copyFrom(handToGrip)
+
+  const fingerRotations = []
+  for (const name of ['Index', 'Middle', 'Ring', 'Pinky']) {
+    for (const [joint, angle] of [[1, 0.85], [2, 1.25], [3, 0.95]] as const) {
+      const finger = byName(body, `${name}${joint}.R`)
+      const next = byName(body, `${name}${joint + 1}.R`)
+      refresh(next)
+      const axis = next.getAbsolutePosition().subtract(finger.getAbsolutePosition()).normalize()
+      const hinge = Vector3.Cross(axis, palmNormal).normalize()
+      const localHinge = hinge.applyRotationQuaternion(worldRotation(finger, Quaternion.Identity()).invert())
+      fingerRotations.push({ finger, rotation: Quaternion.RotationAxis(localHinge, angle) })
+    }
+  }
+  for (const { finger, rotation } of fingerRotations) finger.rotationQuaternion?.multiplyInPlace(rotation)
   const faceWorld = Vector3.Zero()
   let faceError = Infinity
 
   function placeArm(bone: ReturnType<typeof makeArm>, joints: ArmJoints, handAim?: Vector3) {
     refresh(bone.upper.node)
     shoulder.copyFrom(bone.upper.node.getAbsolutePosition())
-    const hand = handAim ? wrist : joints.hand
+    const hand = handAim ?? joints.hand
     pole.copyFrom(joints.elbow).subtractInPlace(joints.shoulder)
     reach.copyFrom(joints.hand).subtractInPlace(joints.shoulder)
     pole.subtractInPlace(reach.scaleInPlace(Vector3.Dot(pole, reach) / Math.max(1e-6, reach.lengthSquared())))
@@ -308,7 +356,7 @@ function build(scene: Scene, body: AssetContainer, racketAsset: AssetContainer, 
 
   function update(pose: RigSource) {
     // Pelvis follows the procedural solve, at the model's own standing height.
-    hipWorld.set(pose.pelvis.x, stance + (pose.pelvis.y - standHeight), pose.pelvis.z)
+    hipWorld.set(pose.pelvis.x, stance + (pose.pelvis.y - readyHipHeight), pose.pelvis.z)
     setWorldPosition(root.node, hipWorld.subtractToRef(rootToHip, scratch.c))
     // Spine twist and lean from the procedural shoulders; the head keeps looking forward.
     for (const { bone, weight } of torso) {
@@ -320,39 +368,28 @@ function build(scene: Scene, body: AssetContainer, racketAsset: AssetContainer, 
     partial.multiplyToRef(head.rest, swing)
     setWorldRotation(head.node, swing)
 
-    // Racket arm: grip centre from the procedural racket, wrist a hand's length below it.
-    Matrix.FromQuaternionToRef(pose.racketRotation, rotationMatrix)
-    Vector3.TransformNormalFromFloatsToRef(0, 1, 0, rotationMatrix, handDirection)
-    wrist.copyFrom(pose.racketPosition).subtractInPlace(scratch.d.copyFrom(handDirection).scaleInPlace(wristToGrip))
-    refresh(arms.r.upper.node)
-    // Lean toward the contact point when the model's arm is shorter than the procedural one.
-    shoulder.copyFrom(arms.r.upper.node.getAbsolutePosition())
-    const arm = arms.r.upper.length + arms.r.lower.length
-    reach.copyFrom(wrist).subtractInPlace(shoulder)
-    const excess = reach.length() - arm * 0.97
-    if (excess > 0) {
-      reach.normalize().scaleInPlace(excess)
-      hipWorld.subtractToRef(rootToHip, scratch.c).addInPlace(reach)
-      setWorldPosition(root.node, scratch.c)
-      for (const { bone, weight } of torso) {
-        Quaternion.SlerpToRef(identity, pose.torso, weight, partial)
-        partial.multiplyToRef(bone.rest, swing)
-        setWorldRotation(bone.node, swing)
-      }
+    if (walker) {
+      const end = placeArm(arms.r, pose.racketArm)
+      aim(arms.r.hand, scratch.d.copyFrom(end).subtractInPlace(elbow).normalize())
+    } else {
+      wrist.copyFrom(pose.strikeWrist ?? pose.racketArm.hand)
+      // The procedural and skinned shoulders differ slightly. Transfer excess reach through the trunk.
       refresh(arms.r.upper.node)
+      shoulder.copyFrom(arms.r.upper.node.getAbsolutePosition())
+      const armLength = arms.r.upper.length + arms.r.lower.length
+      wrist.subtractToRef(shoulder, reach)
+      const excess = Math.min(0.13, reach.length() - armLength * 0.98)
+      if (excess > 0) {
+        hipWorld.subtractToRef(rootToHip, scratch.c).addInPlace(reach.normalize().scaleInPlace(excess))
+        setWorldPosition(root.node, scratch.c)
+      }
+      placeArm(arms.r, pose.racketArm, wrist)
+      pose.racketRotation.multiplyToRef(gripToHand, swing)
+      setWorldRotation(arms.r.hand.node, swing)
     }
-    const end = placeArm(arms.r, pose.racketArm, wrist)
-    aim(arms.r.hand, scratch.d.copyFrom(handDirection))
-    // The racket is a child of the hand bone; its local transform keeps the procedural orientation.
-    refresh(arms.r.hand.node)
-    arms.r.hand.node.getWorldMatrix().invertToRef(inverse)
-    grip.copyFrom(end).addInPlace(scratch.d.copyFrom(handDirection).scaleInPlace(wristToGrip))
-    Vector3.TransformCoordinatesToRef(grip, inverse, racket.position)
-    worldRotation(arms.r.hand.node, scratch.parent)
-    Quaternion.InverseToRef(scratch.parent, scratch.inverse)
-    scratch.inverse.multiplyToRef(pose.racketRotation, racket.rotationQuaternion!)
 
-    placeArm(arms.l, pose.offArm)
+    const left = placeArm(arms.l, pose.offArm)
+    if (walker) aim(arms.l.hand, scratch.d.copyFrom(left).subtractInPlace(elbow).normalize())
 
     legs.forEach((leg, index) => {
       const joints = pose.legs[index]
@@ -365,7 +402,8 @@ function build(scene: Scene, body: AssetContainer, racketAsset: AssetContainer, 
       aim(leg.calf, scratch.c.copyFrom(target).subtractInPlace(elbow).normalize())
       Quaternion.FromEulerAnglesToRef(0, joints.yaw, 0, yaw)
       if (spec.freeFoot) {
-        Vector3.TransformCoordinatesToRef(leg.offset, Matrix.RotationYawPitchRoll(joints.yaw, 0, 0), scratch.c)
+        if (walker) scratch.c.set(0, leg.offset.y, 0)
+        else Vector3.TransformCoordinatesToRef(leg.offset, Matrix.RotationYawPitchRoll(joints.yaw, 0, 0), scratch.c)
         setWorldPosition(leg.foot.node, scratch.c.addInPlace(target))
       }
       yaw.multiplyToRef(leg.foot.rest, swing)
@@ -381,11 +419,19 @@ function build(scene: Scene, body: AssetContainer, racketAsset: AssetContainer, 
 
   return {
     kind,
-    update,
+    update(pose) {
+      // The two-bone solver uses model-stage coordinates. Apply the actor transform after solving.
+      if (!walker) return update(pose)
+      holder.parent = null
+      try {
+        update(pose)
+      } finally {
+        holder.parent = walker
+      }
+    },
+    attachWalker,
     faceError: () => faceError,
     enable: (on) => holder.setEnabled(on),
-    dispose: () => { body.dispose(); racketAsset.dispose() },
+    dispose: () => { number?.dispose(); body.dispose(); racketAsset.dispose(); holder.dispose() },
   }
 }
-
-export const racketReach = handToFace

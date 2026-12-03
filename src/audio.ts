@@ -85,40 +85,37 @@ export function makeCourtAudio() {
       muted = value
       if (context) master.gain.setTargetAtTime(value ? 0 : 0.55, context.currentTime, 0.025)
     },
-    step(landing = false) {
+    step() {
       if (!context) return
       const at = context.currentTime
-      layer('noise', at, landing ? 0.12 : 0.08, 2100, 720, landing ? 0.14 : 0.065)
-      layer('tone', at, 0.085, 128, 55, landing ? 0.15 : 0.075)
+      layer('noise', at, 0.08, 2100, 720, 0.065)
+      layer('tone', at, 0.085, 128, 55, 0.075)
     },
-    swing(strength: number, perfect: boolean, streak: number, highlighted: boolean, cheerOnSwing = true) {
+    swing(strength: number, perfect: boolean) {
       if (!context) return
       const at = context.currentTime
       layer('noise', at, 0.13, 550, 1250, 0.07)
       if (strength > 0) {
         layer('noise', at, 0.09, 4100, 1700, (0.14 + 0.15 * strength) * (perfect ? 1.2 : 1), 0.003)
-        if (highlighted) layer('noise', at, 0.043, 6300, 2900, 0.13, 0.001)
         layer('tone', at, 0.11, perfect ? 260 : 390, 112, 0.16 * strength, 0.004)
       }
-      if (cheerOnSwing && (perfect || (streak >= 2 && streak % 2 === 0))) {
-        crowd(at + (highlighted ? 0.19 : 0.09), perfect ? 0.18 : 0.11)
+    },
+    applause(beats = 8) {
+      if (!context || muted) return
+      const at = context.currentTime
+      for (let clap = 0; clap < beats; clap++) {
+        layer('noise', at + 0.06 + clap * 0.063 + (clap % 3) * 0.016,
+          0.065, 1900 + (clap % 4) * 220, 940, 0.049 - clap * 0.004, 0.003)
       }
     },
-    targetImpact(kind: 'graze' | 'broken', gold: boolean) {
-      if (!context) return
+    rallyLift() {
+      if (context && !muted) crowd(context.currentTime, 0.062)
+    },
+    finishingStrike() {
+      if (!context || muted) return
       const at = context.currentTime
-      if (kind === 'graze') {
-        layer('noise', at, 0.09, 3200, 1150, 0.13, 0.003)
-        layer('tone', at + 0.01, 0.14, 1240, 710, 0.095, 0.004)
-        return
-      }
-      layer('noise', at, 0.17, 4900, 1230, 0.245, 0.002)
-      layer('tone', at, 0.13, 480, 135, 0.13, 0.004)
-      layer('noise', at + 0.025, 0.16, 2500, 970, 0.12, 0.003)
-      if (gold) {
-        layer('tone', at + 0.055, 0.23, 880, 720, 0.09)
-        crowd(at + 0.13, 0.23)
-      }
+      layer('noise', at, 0.087, 5800, 1800, 0.19, 0.002)
+      layer('tone', at, 0.095, 330, 123, 0.13, 0.003)
     },
     dispose() {
       if (context) void context.close().catch(() => {})

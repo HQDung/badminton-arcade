@@ -4,8 +4,11 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { gymSign, type makeGym } from './gym'
-import { courts } from './targets'
 import { vector } from './geometry'
+import type { Point } from './game'
+import { brunoStrokeLimit } from './rally'
+import type { RallyState } from './rally'
+import { opponentNames } from './rally'
 import type { makeGeometry } from './geometry'
 
 export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<typeof makeGeometry>,
@@ -18,6 +21,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
   const crowdClothes = ['#526984', '#714e59', '#54726f', '#87806d'].map((hex, i) => paint(`crowd shirts ${i}`, hex))
   const crowdFaces = paint('crowd faces', '#716057')
 
+  const fans: { x: number; head: Mesh; arms: TransformNode[] }[] = []
   const groups: { pivot: TransformNode; seed: number }[] = []
   function addCrowd(pivot: TransformNode, faces: Mesh[], shirts: Mesh[], seed: number) {
     for (const meshes of [faces, shirts]) {
@@ -28,8 +32,8 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
   }
 
   function addSpectator(faces: Mesh[], shirts: Mesh[], x: number, top: number, z: number, block: number) {
-    shirts.push(ball('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdClothes[block]))
-    faces.push(ball('spectator head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces))
+    shirts.push(ball('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdClothes[block], 3))
+    faces.push(ball('spectator head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces, 3))
   }
   for (let block = 0; block < 6; block++) {
     const center = (block - 2.5) * 2.05
@@ -45,7 +49,24 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
       for (let seat = 0; seat < 4; seat++) {
         const x = (seat - 1.5) * 0.43 + 0.07 * Math.sin(row * 2 + seat * 3 + block)
         const offset = 0.03 * ((seat + block + row) % 3)
-        addSpectator(faces, shirts, x, height + offset, z, block % crowdClothes.length)
+        if (row === 0 && seat === 1) {
+          const top = height + offset
+          const jacket = crowdClothes[block % crowdClothes.length]
+          shirts.push(ball('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, jacket))
+          const head = ball('front row head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces)
+          head.parent = pivot
+          const arms = [-1, 1].map((side) => {
+            const arm = new TransformNode('front row hands', scene)
+            arm.parent = pivot
+            arm.position.set(x + side * 0.132, top + 0.33, z - 0.055)
+            beam('front row sleeve', vector(0, 0, 0), vector(0, -0.11, 0.09), 0.06, jacket).parent = arm
+            ball('front row hand', 0, -0.105, 0.096, 0.052, 0.055, 0.052, crowdFaces).parent = arm
+            return arm
+          })
+          fans.push({ x: center + x, head, arms })
+        } else {
+          addSpectator(faces, shirts, x, height + offset, z, block % crowdClothes.length)
+        }
       }
     }
     addCrowd(pivot, faces, shirts, block * 1.63)
@@ -86,37 +107,40 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
   box('umpire seat', 3.52, 1.65, -0.26, 0.46, 0.09, 0.56, concrete)
   box('umpire back', 3.72, 1.87, -0.26, 0.09, 0.38, 0.56, concrete)
 
-  const signs = courts.map((court) => gymSign(scene, { paint, box, ball, beam }, court.name, court.accent,
-    0, 4.35, -13.82, 4.35, 0.92))
-  signs[1].setEnabled(false)
+  gymSign(scene, { paint, box, ball, beam }, 'Sân đấu đơn', '#d3f65a', 0, 4.35, -13.82, 4.35, 0.92)
 
   const board = new DynamicTexture('live scoreboard', { width: 512, height: 128 }, scene, true)
   const boardContext = board.getContext()
-  function display(name: string, texture: DynamicTexture, y: number, z: number, width: number, height: number) {
-    const material = paint(name, '#ffffff')
-    material.disableLighting = true
-    material.emissiveTexture = texture
-    material.backFaceCulling = false
-    const surface = CreatePlane(name, { width, height }, scene)
-    surface.position.set(0, y, z)
-    surface.material = material
-  }
-  box('scoreboard enclosure', 0, 3.38, -13.55, 3.88, 0.91, 0.25, steel)
-  display('scoreboard display', board, 3.38, -13.4, 3.73, 0.78)
+  // Preparation waits for the scene before the first match can write its score.
+  boardContext.fillStyle = '#101e2b'
+  boardContext.fillRect(0, 0, 512, 128)
+  board.update()
+  const boardMaterial = paint('scoreboard display', '#ffffff')
+  boardMaterial.disableLighting = true
+  boardMaterial.emissiveTexture = board
+  boardMaterial.backFaceCulling = false
+  const display = CreatePlane('scoreboard display', { width: 2.35, height: 0.59 }, scene)
+  display.position.set(-3.61, 1.38, -2.65)
+  display.rotation.y = 0.26
+  display.material = boardMaterial
+  box('scoreboard frame', -3.62, 1.38, -2.70, 2.44, 0.69, 0.09, steel).rotation.y = 0.26
+  box('scoreboard support', -3.61, 0.53, -2.72, 0.11, 1.06, 0.12, steel)
 
-  function updateBoard(score: number, feed: number, count: number, targetMode = false) {
-    boardContext.fillStyle = '#101e2b'
+  function updateMatchBoard({ score, opponent, stroke }: RallyState) {
+    const tied = score.player === 3 && score.opponent === 3
+    boardContext.fillStyle = tied ? '#553718' : '#101e2b'
     boardContext.fillRect(0, 0, 512, 128)
     boardContext.fillStyle = '#aac3c5'
     boardContext.font = '800 25px system-ui'
-    boardContext.fillText(targetMode ? 'BIA VỠ' : 'ĐIỂM', 28, 32)
-    boardContext.fillText('QUẢ', 330, 32)
-    boardContext.fillStyle = '#d7f76c'
+    boardContext.fillText('ZINNIA', 28, 32)
+    boardContext.fillText(opponentNames[opponent].toUpperCase(), 214, 32)
+    boardContext.fillText('CÚ', 375, 32)
+    boardContext.fillStyle = tied ? '#ffdc79' : '#d7f76c'
     boardContext.font = '900 56px monospace'
-    boardContext.fillText(targetMode ? `${score}/${count}` : String(score).padStart(3, '0'), 28, 100)
-    boardContext.fillStyle = '#f2f5e8'
-    boardContext.font = '800 40px monospace'
-    boardContext.fillText(`${String(feed).padStart(2, '0')}/${count}`, 330, 94)
+    boardContext.fillText(String(score.player), 28, 100)
+    boardContext.fillText(String(score.opponent), 214, 100)
+    boardContext.font = '800 37px monospace'
+    boardContext.fillText(opponent === 'bruno' ? `${stroke}/${brunoStrokeLimit}` : String(stroke), 375, 94)
     board.update()
   }
 
@@ -140,23 +164,31 @@ export function makeVenue(scene: Scene, { paint, box, ball, beam }: ReturnType<t
     }
   }
 
-  const venueColors = [steel, seats, rails, lamp, led, concrete, crowdFaces, ...crowdClothes]
-    .map((material) => ({ material, diffuse: material.diffuseColor.clone(), emissive: material.emissiveColor.clone() }))
-
-  function setTargetLighting(active: boolean) {
-    signs[0].setEnabled(!active)
-    signs[1].setEnabled(active)
-    const level = active ? 0.48 : 1
-    for (const { material, diffuse, emissive } of venueColors) {
-      diffuse.scaleToRef(level, material.diffuseColor)
-      emissive.scaleToRef(level, material.emissiveColor)
+  let crowdMoving = false
+  function rallyCrowd(at: number, point: Point, applauseAge: number, simplified: boolean, hush = false) {
+    if (simplified && !crowdMoving) return
+    crowdMoving = !simplified
+    const clap = simplified || hush || applauseAge < 0 ? 0 :
+      Math.max(0, 1 - applauseAge / 980) * (0.38 + 0.62 * Math.abs(Math.sin(applauseAge / 74)))
+    if (simplified) {
+      for (const { pivot } of groups) {
+        pivot.position.y = 0
+        pivot.rotation.z = 0
+      }
+    } else {
+      crowd(hush ? 0 : at, clap * 0.36)
     }
-    board.level = active ? 0.55 : 1
+    for (const { x, head, arms } of fans) {
+      head.rotation.y = simplified ? 0 : Math.max(-0.48, Math.min(0.48, (point.x - x) * 0.095))
+      head.rotation.x = simplified ? 0 : -Math.min(0.18, point.y * 0.05)
+      arms[0].rotation.set(-clap * 1.28, 0, clap * 0.8)
+      arms[1].rotation.set(-clap * 1.28, 0, -clap * 0.8)
+    }
   }
 
   function showCrowd(visible: boolean) {
     for (const { pivot } of groups) pivot.setEnabled(visible)
   }
 
-  return { updateBoard, crowd, setTargetLighting, showCrowd }
+  return { updateMatchBoard, rallyCrowd, showCrowd }
 }

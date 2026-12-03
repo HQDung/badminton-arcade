@@ -5,48 +5,79 @@ export type Point = { x: number; z: number }
 const around = (x: number, z: number, hx: number, hz: number): Rect => ({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz })
 
 export const playerRadius = 0.3
+export const walkSpeed = 2.85
 export const cameraMargin = 0.25
 export const gateZ = 6.7
-export const recordsZ = 8.7
+export const singlesGate = { x: 0, z: gateZ + 0.48 }
 export const wallZ = 19.3
 export const doorHalf = 1.3
 export const startInside: Point = { x: 0, z: 10.3 }
-export const startOutside: Point = { x: 0, z: 29.5 }
-export const roofHeight = 3.4
+export const startOutside: Point = { x: 0, z: 32 }
+export const roofHeight = 3.65
+export const plaza = { x0: -17, x1: 17, z0: 19.5, z1: 39.5 }
+export const roof: Rect = { x0: -6.6, x1: 6.6, z0: plaza.z0, z1: 24.65 }
+export const shelter: Rect = { x0: 7.45, x1: 12.7, z0: 21.1, z1: 24.75 }
 
 // Player centres must stay inside the union of these rectangles: the foyer, the door passage and the forecourt.
 const foyer: Rect = { x0: -8.2, x1: 8.2, z0: gateZ + 0.45, z1: 18.7 }
 const passage: Rect = { x0: -1, x1: 1, z0: 18.6, z1: 19.95 }
-const forecourt: Rect = { x0: -11, x1: 11, z0: 19.85, z1: 31.5 }
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt] }
+const forecourt: Rect = { x0: plaza.x0 + 0.65, x1: plaza.x1 - 0.65, z0: 19.85, z1: plaza.z1 - 0.65 }
+export const sideAisles: Rect[] = [
+  { x0: forecourt.x0, x1: -10.35, z0: 9, z1: 21.45 },
+  { x0: 10.35, x1: forecourt.x1, z0: 9, z1: 21.45 },
+]
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles] }
+
+export const stalls = {
+  juice: { x: -3.68, z: 23.62, counterZ: 22.33, bounds: around(-3.68, 22.33, 1.25, 0.61) },
+  strings: { x: 3.33, z: 23.1, counterZ: 21.82, bounds: around(3.33, 21.82, 1.15, 0.57) },
+} satisfies Record<string, Point & { counterZ: number; bounds: Rect }>
+export type Stall = keyof typeof stalls
+export const clubStops = {
+  records: { x: -7.75, z: 23.65, bounds: around(-7.75, 22.6, 0.87, 0.28) },
+  replay: { x: 10.08, z: 24.25, bounds: around(10.08, 22.05, 1.18, 0.3) },
+}
+export type ClubStop = keyof typeof clubStops
+export type CourtyardStop = Stall | ClubStop
+export const courtyardStops = { ...stalls, ...clubStops }
+export const courtyardStopIds = Object.keys(courtyardStops) as CourtyardStop[]
+const lampSpots = [{ x: -5.65, z: 29.1 }, { x: 5.65, z: 29.1 }, { x: -12.8, z: 34 }, { x: 12.8, z: 34 }]
 
 export const scenery = {
   columns: [around(-3.2, 13.6, 0.26, 0.26), around(3.2, 13.6, 0.26, 0.26)],
-  benches: [around(-5.8, 12.4, 1.1, 0.3), around(5.8, 12.4, 1.1, 0.3), around(-6.6, 27.4, 0.9, 0.26), around(6.6, 27.4, 0.9, 0.26)],
+  benches: [around(-5.8, 12.4, 1.1, 0.3), around(5.8, 12.4, 1.1, 0.3), around(-7.85, 28.1, 1.1, 0.29), around(7.85, 28.1, 1.1, 0.29), around(10.08, 23.05, 1.1, 0.29)],
   chairs: [-1, 1].flatMap((side) => [15.6, 16.8].map((z) => around(side * 7.4, z, 0.25, 0.25))),
   leaves: [around(-1.28, 18.5, 0.06, 0.65), around(1.28, 18.5, 0.06, 0.65)],
-  posts: [around(-4.9, 23.5, 0.2, 0.2), around(4.9, 23.5, 0.2, 0.2)],
-  lamps: [around(-2.7, 26, 0.12, 0.12), around(2.7, 26, 0.12, 0.12)],
-  kiosk: around(0, recordsZ - 0.56, 1, 0.2),
+  posts: [-1, 1].map((side) => around(side * 6.18, 24.22, 0.23, 0.23)),
+  shelterPosts: [shelter.x0 + 0.2, shelter.x1 - 0.2].flatMap((x) =>
+    [shelter.z0 + 0.2, shelter.z1 - 0.2].map((z) => around(x, z, 0.12, 0.12))),
+  lamps: lampSpots.map(({ x, z }) => around(x, z, 0.18, 0.18)),
+  planters: [around(-6.48, 25.25, 0.87, 1.14), around(8.7, 27.0, 1.12, 0.66)],
+  flowerBeds: [around(-3.65, 31.25, 1.13, 1.34), around(3.61, 31, 1.09, 1.37),
+    around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
+  bike: around(-12.0, 25.65, 1.02, 0.69),
   trees: [
-    { kind: 'round', x: -8.6, z: 22.4, size: 1.1 }, { kind: 'round', x: 8.9, z: 24.2, size: 1 },
+    { kind: 'round', x: -6.48, z: 25.25, size: 1.18 }, { kind: 'round', x: 8.7, z: 27.0, size: 1.02 },
     { kind: 'round', x: -7.1, z: 30.2, size: 0.9 }, { kind: 'round', x: 7.4, z: 29.4, size: 1.15 },
-    { kind: 'conifer', x: -10.1, z: 26.4, size: 1 }, { kind: 'conifer', x: 10.2, z: 27.9, size: 1.1 },
-    { kind: 'conifer', x: -9.6, z: 20.9, size: 0.85 },
-    { kind: 'slender', x: -3.9, z: 30.9, size: 1 }, { kind: 'slender', x: 3.8, z: 30.6, size: 1.1 },
-    { kind: 'slender', x: 10.3, z: 21.6, size: 0.9 },
+    { kind: 'conifer', x: -13.7, z: 25.15, size: 1 }, { kind: 'conifer', x: 10.2, z: 27.9, size: 1.1 },
+    { kind: 'conifer', x: -14.1, z: 23.9, size: 0.9 },
+    { kind: 'slender', x: -15.1, z: 31.7, size: 1.29 }, { kind: 'slender', x: 15.2, z: 33.5, size: 1.35 },
+    { kind: 'slender', x: 15.25, z: 25.9, size: 1.17 },
     { kind: 'conifer', x: -9.5, z: 39.4, size: 2.6 }, { kind: 'conifer', x: -3, z: 40.6, size: 3 },
     { kind: 'conifer', x: 4.2, z: 39.8, size: 2.8 }, { kind: 'conifer', x: 10.4, z: 40.9, size: 2.5 },
-    { kind: 'round', x: -13.5, z: 34, size: 2.6 }, { kind: 'round', x: 13.8, z: 33, size: 2.4 },
+    { kind: 'round', x: -16.5, z: 41, size: 2.6 }, { kind: 'round', x: 16.8, z: 41, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
 }
 // Tree trunks in the forecourt (the background ring behind the wall is decoration only).
 const trunks = scenery.trees.slice(0, 10).map(({ x, z }) => around(x, z, 0.22, 0.22))
 
+const structuralPosts = [...scenery.columns, ...scenery.posts, ...scenery.shelterPosts]
+
 export const solids = {
-  closed: [scenery.kiosk],
-  open: [scenery.kiosk, ...scenery.columns, ...scenery.benches, ...scenery.chairs, ...scenery.leaves,
-    ...scenery.posts, ...scenery.lamps, ...trunks],
+  closed: [],
+  open: [...structuralPosts, ...scenery.benches, ...scenery.chairs, ...scenery.leaves,
+    ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
+    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks],
 }
 
 // Camera blockers, 2D footprints. The hall's side walls are always there; the facade gets a door once the walkway exists.
@@ -55,12 +86,16 @@ export const blockers = {
   closed: [...hallSides, { x0: -9.53, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 }],
   open: [...hallSides,
     { x0: -9.53, x1: -doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }, { x0: doorHalf, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 },
-    { x0: -13.4, x1: -13, z0: 19.5, z1: 37.4 }, { x0: 13, x1: 13.4, z0: 19.5, z1: 37.4 },
-    { x0: -13.4, x1: 13.4, z0: 37, z1: 37.4 }],
+    ...[-1, 1].map((side) => around(side * 16.82, 29.5, 0.18, 10)),
+    ...sideAisles.flatMap((r) => [
+      { x0: r.x0 < 0 ? r.x0 - 0.65 : r.x1, x1: r.x0 < 0 ? r.x0 : r.x1 + 0.65, z0: r.z0, z1: plaza.z0 },
+      { x0: r.x0, x1: r.x1, z0: r.z0 - 0.55, z1: r.z0 - 0.3 },
+    ]),
+    around(0, plaza.z1 - 0.18, 17, 0.18),
+    ...structuralPosts, ...Object.values(courtyardStops).map(({ bounds }) => bounds)],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
 export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }
-export const roof: Rect = { x0: -5.2, x1: 5.2, z0: 19.5, z1: 23.8 }
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 
@@ -102,44 +137,166 @@ export function constrain(point: Point, open: boolean) {
   return point
 }
 
-// Waypoints from one position to another; crossing the facade always goes through the door.
-export function route(from: Point, to: Point, open: boolean): Point[] {
-  if (!open || from.z > wallZ === to.z > wallZ) return [to]
-  return to.z > wallZ
-    ? [{ x: 0, z: 18.3 }, { x: 0, z: 20.3 }, to]
-    : [{ x: 0, z: 20.3 }, { x: 0, z: 18.3 }, to]
+const courtyardEntry = { x: 0, z: 19.9 }
+const foyerEntry = { x: 0, z: 18.65 }
+
+// Shortest visible path around the expanded obstacle corners within either walkable rectangle.
+function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
+  const padding = playerRadius + 0.035
+  const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1)
+  const clear = (a: Point, b: Point) => obstacles.every((obstacle) =>
+    !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
+  if (clear(from, to)) return [to]
+
+  const nodes = [from, to]
+  for (const b of obstacles) {
+    for (const x of [b.x0 - padding, b.x1 + padding]) {
+      for (const z of [b.z0 - padding, b.z1 + padding]) {
+        if (x < rect.x0 || x > rect.x1 || z < rect.z0 || z > rect.z1) continue
+        const point = constrain({ x, z }, true)
+        if (point.x === x && point.z === z) nodes.push(point)
+      }
+    }
+  }
+  const distances = nodes.map(() => Infinity)
+  distances[0] = 0
+  const previous = nodes.map(() => 0)
+  const visited = new Set<number>()
+  while (visited.size < nodes.length) {
+    let current = -1
+    let best = Infinity
+    distances.forEach((distance, i) => {
+      if (distance < best && !visited.has(i)) {
+        current = i
+        best = distance
+      }
+    })
+    if (current < 0) return []
+    if (current === 1) break
+    visited.add(current)
+    nodes.forEach((node, i) => {
+      if (visited.has(i)) return
+      const a = nodes[current]
+      const distance = best + Math.hypot(node.x - a.x, node.z - a.z)
+      if (distance >= distances[i] || !clear(a, node)) return
+      distances[i] = distance
+      previous[i] = current
+    })
+  }
+  const path = [to]
+  for (let index = previous[1]; index !== 0; index = previous[index]) path.unshift(nodes[index])
+  return path
 }
 
-// Largest fraction (0..1) of the segment that keeps the camera clear of walls; a start inside a blocker is ignored.
+export function route(from: Point, to: Point, open: boolean): Point[] {
+  if (!open) return [to]
+  const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
+  const startSide = sideAisle(from)
+  const endSide = sideAisle(to)
+  if (startSide || endSide) {
+    if (startSide && startSide === endSide) return avoidSolids(from, to, startSide)
+    const entry = (r: Rect) => ({ x: (r.x0 + r.x1) / 2, z: 21.05 })
+    const sideExit = startSide ? entry(startSide) : from
+    const sideEntry = endSide ? entry(endSide) : to
+    const through = route(sideExit, sideEntry, open)
+    if (!through.length) return []
+    return [...(startSide ? [sideExit] : []), ...through, ...(endSide ? [to] : [])]
+  }
+  const area = (point: Point) => point.z <= foyer.z1 ? foyer : point.z >= forecourt.z0 ? forecourt : passage
+  const start = area(from)
+  const end = area(to)
+  if (start === end) return start === passage ? [to] : avoidSolids(from, to, start)
+
+  const portal = (area: Rect) => area === foyer ? foyerEntry : courtyardEntry
+  const departure = start === passage ? [] : avoidSolids(from, portal(start), start)
+  const arrival = end === passage ? [to] : avoidSolids(portal(end), to, end)
+  if ((start !== passage && !departure.length) || !arrival.length) return []
+  return end === passage ? [...departure, ...arrival] : [...departure, portal(end), ...arrival]
+}
+
+export function routeToStall(from: Point, stall: Stall) {
+  return route(from, stalls[stall], true)
+}
+
+export function nearbyStop(point: Point) {
+  return courtyardStopIds.find((id) => {
+    const { x, z, bounds } = courtyardStops[id]
+    return point.z >= bounds.z1 && Math.hypot(point.x - x, point.z - z) <= 1.22
+  })
+}
+
+export function nearbyStall(point: Point) {
+  const stop = nearbyStop(point)
+  return stop === 'juice' || stop === 'strings' ? stop : undefined
+}
+
+export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean) {
+  let remaining = Math.min(seconds, 1)
+  let distance = 0
+  let heading: number | undefined
+  // Catch up on slow frames using collision steps no larger than the original 100 ms step.
+  while (remaining > 0.000001 && walk.waypoints.length > 0) {
+    const target = walk.waypoints[0]
+    const dx = target.x - at.x
+    const dz = target.z - at.z
+    const left = Math.hypot(dx, dz)
+    if (left <= 0.001) {
+      walk.waypoints.shift()
+      continue
+    }
+    const duration = Math.min(remaining, 0.1, left / walkSpeed)
+    const step = duration * walkSpeed
+    const next = constrain({ x: at.x + dx / left * step, z: at.z + dz / left * step }, open)
+    const traveled = Math.hypot(next.x - at.x, next.z - at.z)
+    at.x = next.x
+    at.z = next.z
+    distance += traveled
+    heading = Math.atan2(-dx, -dz)
+    remaining -= duration
+    if (Math.hypot(target.x - at.x, target.z - at.z) <= 0.001) walk.waypoints.shift()
+    walk.blockedFor = traveled < step * 0.25 ? walk.blockedFor + duration : 0
+    if (walk.blockedFor >= 0.4) walk.waypoints.length = 0
+  }
+  return { distance, heading }
+}
+
+function segmentHits(from: Point, delta: Point, rect: Rect, margin: number) {
+  let enter = 0
+  let exit = 1
+  for (const [origin, step, low, high] of [[from.x, delta.x, rect.x0, rect.x1], [from.z, delta.z, rect.z0, rect.z1]]) {
+    const lo = low - margin
+    const hi = high + margin
+    if (Math.abs(step) < 1e-9) {
+      if (origin < lo || origin > hi) return undefined
+    } else {
+      const a = (lo - origin) / step
+      const b = (hi - origin) / step
+      enter = Math.max(enter, Math.min(a, b))
+      exit = Math.min(exit, Math.max(a, b))
+    }
+  }
+  return enter < exit ? enter : undefined
+}
+
+// The player radius leaves a gap outside the camera margin at shared posts.
+// Largest fraction of the segment that keeps the camera clear of obstacles.
 export function clipCamera(from: Point, delta: Point, open: boolean, sealed = false) {
   let best = 1
   const list = blockers[open ? 'open' : 'closed']
   for (const rect of sealed ? [...list, doorPane] : list) {
-    let enter = 0
-    let exit = 1
-    let missed = false
-    for (const [origin, step, low, high] of [[from.x, delta.x, rect.x0, rect.x1], [from.z, delta.z, rect.z0, rect.z1]]) {
-      const lo = low - cameraMargin
-      const hi = high + cameraMargin
-      if (Math.abs(step) < 1e-9) {
-        if (origin < lo || origin > hi) missed = true
-      } else {
-        const a = (lo - origin) / step
-        const b = (hi - origin) / step
-        enter = Math.max(enter, Math.min(a, b))
-        exit = Math.min(exit, Math.max(a, b))
-      }
-    }
-    if (!missed && enter < exit && enter > 0) best = Math.min(best, enter)
+    const enter = segmentHits(from, delta, rect, cameraMargin)
+    if (enter !== undefined && enter > 0) best = Math.min(best, enter)
   }
   return best < 1 ? Math.max(0, best - 0.002) : 1
 }
 
 // Player is still in the foyer, not yet in the doorway.
-export const insideFoyer = (z: number) => z < wallZ - 0.4
+export const insideFoyer = (x: number, z: number) => x >= foyer.x0 && x <= foyer.x1 && z < wallZ - 0.4
 
 // Highest camera height at a spot: under the canopy the camera must not climb over its roof.
 export function cameraCeiling(x: number, z: number, open: boolean) {
-  const inside = open && x > roof.x0 - 0.4 && x < roof.x1 + 0.4 && z > roof.z0 - 0.4 && z < roof.z1 + 0.4
-  return inside ? roofHeight - 0.35 : Infinity
+  if (!open) return Infinity
+  const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
+  if (under(shelter)) return 2.55
+  return under(roof) ? roofHeight - 0.4 : Infinity
 }

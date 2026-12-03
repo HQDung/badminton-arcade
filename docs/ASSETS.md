@@ -1,12 +1,15 @@
 # Nguồn asset ngoài
 
-Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn ghi lại để truy vết). Ngày xác minh là ngày đọc file giấy phép đi kèm bản tải về.
+Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn ghi lại để truy vết). Ngày xác minh là ngày đối chiếu giấy phép đi kèm bản tải về hoặc trang nguồn.
 
 | Tên | URL | Giấy phép | Xác minh | Dùng ở đâu |
 |---|---|---|---|---|
-| Quaternius – Ultimate Modular Men (`Casual_2.gltf`) | https://quaternius.com/packs/ultimatemodularcharacters.html | CC0 1.0 (`men-License.txt` trong gói) | 2026-12-01 | `public/assets/athletes/casual2.glb.gz` – VĐV áo cam |
+| Quaternius – Ultimate Modular Men (`Casual_2.gltf`) | https://quaternius.com/packs/ultimatemodularcharacters.html | CC0 1.0 (`men-License.txt` trong gói) | 2026-12-01 | `public/assets/athletes/casual2.glb.gz` – mẫu so sánh ở sân trước |
 | Quaternius – Universal Base Characters (Standard, `Superhero_Male_FullBody`) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (`License_Standard.txt` trong gói) | 2026-12-01 | Chỉ thử nghiệm, không đưa vào repo (xem bên dưới) |
+| ambientCG – Wood Floor 051 | https://ambientcg.com/view?id=WoodFloor051 | CC0 1.0 (trang nguồn) | 2026-12-01 | `src/assets/WoodFloor051.jpg` – sàn gỗ trong nhà |
 | Grab3D – Badminton Racket | https://grab3d.com/models/sports/badminton-racket/ | CC0 1.0 Universal (`LICENSE.txt` trong gói OBJ) | 2026-12-01 | `public/assets/racket.glb.gz` – vợt |
+| Quaternius – Ultimate Nature Pack (`BirchTree_1.fbx`) | https://quaternius.com/packs/ultimatenature.html | CC0 1.0 (trang nguồn) | 2026-12-01 | `src/assets/club/birch.glb` – cây bạch dương sân ngoài |
+| GamePip – Low Poly Street & City Props Pack (`P02_BenchPark`, `P03_LampModern`, `P26_BikeRack`) | https://gamepip.itch.io/low-poly-street-city-props-pack-30-assets-free-cc0 | CC0 1.0 Universal (`LICENSE.txt` trong ZIP của tác giả) | 2026-12-01 | `src/assets/club/` – ghế, đèn và giá xe |
 
 ## Ghi chú
 
@@ -18,10 +21,34 @@ Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn
 
 - Casual_2: bỏ animation, đổi màu LightBrown → `#d95132` (áo), Skin → `#b77957`, bỏ UV/vertex color, quantize. 353 KB (117 KB gzip).
 - Vợt: giữ khung, lưới, cán; bỏ cầu đi kèm; texture 256 px JPEG; quantize; thêm node `face` ở tâm mặt lưới (0.452 m từ tay cầm). 115 KB (65 KB gzip), ≤150 KB. Chạy lên cảnh với tỉ lệ ×1.35 để đầu vợt đọc được ở khung dọc.
-- Số áo "7" vẽ bằng canvas lúc chạy, không phải asset.
+- Số áo "7" vẽ bằng canvas lúc chạy. Vịt, túi chéo, cán vợt cất trong túi, sân trước, bóng lá và các quầy được dựng bằng hình học Babylon và canvas trong repo. Các quầy, xe đạp và các khối kiến trúc dùng hình học trong repo.
+
+## Đồ trang trí CLB
+
+- Bản FBX tên trùng danh mục tải chính thức của Quaternius. Drive gốc báo hết hạn mức, nên dùng [file FBX trong thư mục sources của bản chuyển Godot](https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature/tree/main/ultimate-stylized-nature/sources/FBX). Chuyển bằng Assimp, giảm lưới bằng gltfpack, đổi trục đứng và màu lá/vỏ. Chỉ lấy FBX, dùng màu do dự án đặt.
+- Ba model GamePip lấy trực tiếp từ ZIP của tác giả. Thu atlas mỗi model còn 16×8 và đổi màu sang gỗ ấm, xanh xám và vàng đèn. Giữ nguyên hình học.
+- Bốn GLB khoảng 67 KB, chỉ được yêu cầu sau khi cảnh đi dạo đã sẵn sàng. Ghế và cây dựng trong repo hiện trước khi có model thay thế.
+
+## So sánh nhân vật sân trước
+
+- Chạy `npm run dev -- --host 127.0.0.1 --port 4177`. Chọn **Đi dạo** trên cả hai URL. Vịt mặc định ở `/?lobbyClose=1`, mẫu Casual_2 ở `/?lobbyAvatar=human&lobbyClose=1`. Hai tham số so sánh chỉ hoạt động ở chế độ dev. Dùng cùng kích thước cửa sổ, kéo sang bên để kiểm tra quai túi và chân, đi cùng một đường để kiểm dáng bước.
+- Luồng chính chọn vịt: đầu, chân cam và túi đọc được ở khung dọc. Vịt dùng hình học trong repo và dáng đi đơn giản, Mẫu người tái sử dụng rig của VĐV trong trận. Khi xoay ngang, bàn chân mẫu người vẫn xoay lệch và gối gập sâu hơn dáng VĐV đứng thẳng.
 
 ## Đóng gói và byte (đã đo)
 
-- Hai file lưu dạng `.glb.gz` (gzip -9); `rigged.ts` giải nén bằng `DecompressionStream` nên host tĩnh nào cũng nhận đúng số byte này. Chỉ tải khi chọn «Đi dạo», không nằm trong đường tải nút chơi.
-- Trên đường truyền (Chrome CDP, vite preview): casual2 117,937 B (gốc 353,056 B); vợt 65,573 B (gốc 114,948 B); chunk `rigged` JS 47,151 B gzip.
+- Hai file lưu dạng `.glb.gz` (gzip -9). `rigged.ts` dùng `DecompressionStream` để giải nén. Chế độ so sánh ở sảnh dùng hai mẫu 3D này.
+- Kích thước file nén và thân phản hồi HTTP từ Vite preview, không tính header: casual2 117,636 B; vợt 65,274 B. Sau giải nén, hai file GLB lần lượt là 353,056 B và 114,948 B.
+- Số đo riêng của chunk `rigged` JS ở bản build trước: 47,151 B gzip.
 - Thử cắt tóc/mắt Casual_2 (gzip -9): đủ 119,606 B → bỏ mắt 118,868 B → bỏ tóc 104,162 B → bỏ cả hai 103,355 B. Bỏ tóc chỉ tiết kiệm ~15 KB gzip (66 KB thô) và làm đầu trọc; không đáng kể nên **giữ nguyên, không cắt**.
+
+### Zinnia, Kiki, Bruno và Orson
+
+Bốn nhân vật do ChibiPup / Plumberry Plains tạo, từ [Plumberry Plains Vol. 2](https://chibipup.itch.io/plumberry-plains-vol-2-even-more-free-animal-friends-for-your-village).
+`TERMS.md` đi kèm ZIP cho phép nhúng nhân vật trong bản game đóng gói. Điều khoản cấm chia sẻ asset nguồn, gồm cả bản đã chỉnh sửa.
+
+Tải ZIP từ tác giả, rồi chạy `python3 scripts/prepare-zinnia.py /path/to/plumberry-plains-vol-2.zip` (cần Pillow) trước khi chạy Vite. Giữ ZIP và các module sinh ra ở máy local. Vite nhúng chúng vào từng phần JavaScript của game.
+
+- Zinnia dùng `idle` / `walk` và được nạp ở biên sân. Kiki dùng `walk` / `stick_swing` và được nạp cùng cảnh biên sân. Texture tối đa 512 px.
+- Bruno dùng `walk` / `stick_swing` và được nạp khi chọn **Đối thủ tiếp theo**. Kiki và Bruno đều cầm vợt qua `socket_hand_r`.
+- Orson dùng dáng `sit` và ra hiệu bằng cánh phía camera. Orson nạp cùng cảnh biên sân, còn hai trọng tài biên dựng bằng hình học Babylon. Texture Bruno và Orson tối đa 256 px.
+- Khi thiếu module sinh ra, Zinnia và đối thủ dùng nhân vật dựng bằng Babylon. Ghế cao vẫn còn và hai trọng tài biên vẫn hoạt động.

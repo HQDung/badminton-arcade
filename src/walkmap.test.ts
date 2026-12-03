@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { clipCamera, constrain, route, scenery, solids, startInside, startOutside, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, clubStops, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
 
 // Same stepping the lobby does: head to a waypoint, constrain every step.
-function walk(from: Point, goal: Point, open: boolean) {
+function walk(from: Point, goal: Point, open: boolean, path = route(from, goal, open)) {
   const at = { ...from }
-  const path = route(at, goal, open)
   let steps = 0
   for (const target of path) {
     while (Math.hypot(target.x - at.x, target.z - at.z) > 0.05 && steps++ < 4000) {
@@ -23,14 +22,108 @@ function walk(from: Point, goal: Point, open: boolean) {
 }
 
 describe('walkmap', () => {
-  it('walks from the forecourt through the door to the Phá bia gate', () => {
-    const end = walk(startOutside, { x: 4.25, z: 7.18 }, true)
-    expect(Math.hypot(end.x - 4.25, end.z - 7.18)).toBeLessThan(0.1)
+  it.each([-1, 1])('rounds the trees and benches, reaches side %s, and can return through the main door', (side) => {
+    const wing = { x: side * 13.5, z: 14 }
+    const detour = walk(startOutside, { x: side * 12.7, z: 30 }, true)
+    const besideHall = walk(detour, wing, true)
+    expect(besideHall).toMatchObject({ x: expect.closeTo(wing.x, 1), z: expect.closeTo(wing.z, 1) })
+    expect(insideFoyer(besideHall.x, besideHall.z)).toBe(false)
+    const hall = walk(besideHall, startInside, true)
+    expect(hall).toMatchObject({ x: expect.closeTo(startInside.x, 1), z: expect.closeTo(startInside.z, 1) })
+    expect(insideFoyer(hall.x, hall.z)).toBe(true)
+    expect(walk(hall, startOutside, true).z).toBeCloseTo(startOutside.z, 1)
+  })
+
+  it('walks from the forecourt through the door to the singles gate', () => {
+    const end = walk(startOutside, singlesGate, true)
+    expect(Math.hypot(end.x - singlesGate.x, end.z - singlesGate.z)).toBeLessThan(0.1)
   })
 
   it('walks back out through the door from the foyer', () => {
-    const end = walk({ x: -4.25, z: 7.18 }, startOutside, true)
+    const end = walk(singlesGate, startOutside, true)
     expect(Math.hypot(end.x - startOutside.x, end.z - startOutside.z)).toBeLessThan(0.1)
+  })
+
+  it('loops through both counters and can take the singles court shortcut from the stringing counter', () => {
+    const juice = walk(startOutside, stalls.juice, true, routeToStall(startOutside, 'juice'))
+    expect(juice).toMatchObject({ x: expect.closeTo(stalls.juice.x, 1), z: expect.closeTo(stalls.juice.z, 1) })
+    const strings = walk(juice, stalls.strings, true, routeToStall(juice, 'strings'))
+    expect(strings).toMatchObject({ x: expect.closeTo(stalls.strings.x, 1), z: expect.closeTo(stalls.strings.z, 1) })
+    const gate = walk(strings, singlesGate, true)
+    expect(gate).toMatchObject({ x: expect.closeTo(singlesGate.x, 1), z: expect.closeTo(singlesGate.z, 1) })
+  })
+
+  it('reaches the same interaction range at 1 Hz and 60 Hz, including from the other counter', () => {
+    for (const [from, stall] of [[startOutside, 'strings'], [stalls.juice, 'strings'], [stalls.strings, 'juice']] as const) {
+      const arrivals = [1 / 60, 1].map((frame) => {
+        const at = { ...from }
+        const walk = { waypoints: routeToStall(at, stall), blockedFor: 0 }
+        for (let elapsed = 0; elapsed < 5 && walk.waypoints.length > 0; elapsed += frame) {
+          advanceWalkRoute(at, walk, frame, true)
+          expect(insideSolid(at, true)).toBe(false)
+        }
+        expect(walk.waypoints).toHaveLength(0)
+        expect(nearbyStall(at)).toBe(stall)
+        return at
+      })
+      expect(arrivals[0].x).toBeCloseTo(arrivals[1].x, 3)
+      expect(arrivals[0].z).toBeCloseTo(arrivals[1].z, 3)
+    }
+  })
+
+  it('reaches both wings and the court without getting stuck on forecourt furniture', () => {
+    const destinations = [clubStops.records, { x: -12.7, z: 35.8 }, { x: 12.7, z: 35.8 }, clubStops.replay, singlesGate]
+    const at = { ...startOutside }
+    for (const to of destinations) {
+      const trip = { waypoints: route(at, to, true), blockedFor: 0 }
+      expect(trip.waypoints.length).toBeGreaterThan(0)
+      for (let frame = 0; frame < 40 && trip.waypoints.length; frame++) {
+        advanceWalkRoute(at, trip, 0.5, true)
+        expect(insideSolid(at, true)).toBe(false)
+      }
+      expect(at.x).toBeCloseTo(to.x, 2)
+      expect(at.z).toBeCloseTo(to.z, 2)
+      if (to === clubStops.records) expect(nearbyStop(at)).toBe('records')
+      if (to === clubStops.replay) expect(nearbyStop(at)).toBe('replay')
+    }
+  })
+
+  it('keeps the entrance path clear and routes around the flower beds and bicycle rack', () => {
+    for (const x of [-1.35, 0, 1.35]) {
+      expect(walk({ x, z: startOutside.z }, { x, z: 25 }, true)).toMatchObject({
+        x: expect.closeTo(x, 1),
+        z: expect.closeTo(25, 1),
+      })
+    }
+    for (const rect of [...scenery.flowerBeds, scenery.bike]) {
+      const x = (rect.x0 + rect.x1) / 2
+      const from = { x, z: rect.z1 + 1 }
+      const to = { x, z: rect.z0 - 1 }
+      expect(walk(from, to, true)).toMatchObject({ x: expect.closeTo(x, 1), z: expect.closeTo(to.z, 1) })
+    }
+  })
+
+  it('takes a new destination while the player is between the doors', () => {
+    const doorway = { x: 0.73, z: 19.45 }
+    const wing = { x: 12, z: 22 }
+    expect(walk(doorway, wing, true)).toMatchObject({ x: expect.closeTo(wing.x, 1), z: expect.closeTo(wing.z, 1) })
+    expect(walk(wing, doorway, true)).toMatchObject({ x: expect.closeTo(doorway.x, 1), z: expect.closeTo(doorway.z, 1) })
+  })
+
+  it('matches camera limits to the canopy, pavilion and outer rail', () => {
+    expect(cameraCeiling(0, 22, true)).toBeLessThan(3.6)
+    expect(cameraCeiling(clubStops.replay.x, shelter.z1 - 0.2, true)).toBeLessThan(3)
+    expect(cameraCeiling(0, startOutside.z, true)).toBe(Infinity)
+    expect(clipCamera({ x: 0, z: plaza.z1 - 1 }, { x: 0, z: 4 }, true)).toBeLessThan(0.2)
+  })
+
+  it('stops at a blocked target without crossing the counter after a long frame', () => {
+    const at = { ...stalls.strings }
+    const walk = { waypoints: [{ x: at.x, z: stalls.strings.counterZ }], blockedFor: 0 }
+    advanceWalkRoute(at, walk, 5, true)
+    expect(walk.waypoints).toHaveLength(0)
+    expect(insideSolid(at, true)).toBe(false)
+    expect(nearbyStall(at)).toBe('strings')
   })
 
   it('cannot cross the facade away from the door', () => {
@@ -55,11 +148,35 @@ describe('walkmap', () => {
     }
   })
 
+  it.each([
+    ['cột sảnh', scenery.columns[1]],
+    ['cột mái đón', scenery.posts[1]],
+    ['cột mái bên hông', scenery.shelterPosts[0]],
+  ] as const)('stops before %s and can move away when the player is next to it', (_, post) => {
+    const center = { x: (post.x0 + post.x1) / 2, z: (post.z0 + post.z1) / 2 }
+    const from = { x: center.x, z: center.z - 1.42 }
+    const delta = { x: 0, z: 1.42 }
+    expect(constrain({ ...from }, true)).toEqual(from)
+    const reach = clipCamera(from, delta, true)
+    expect(reach).toBeGreaterThan(0)
+    expect(from.z + reach * delta.z).toBeLessThan(post.z0)
+    expect(clipCamera(from, delta, false)).toBe(1)
+
+    const beside = { x: center.x, z: post.z0 - 0.3 }
+    expect(constrain({ ...beside }, true)).toEqual(beside)
+    const inward = clipCamera(beside, { x: 0, z: 1 }, true)
+    expect(inward).toBeGreaterThan(0)
+    expect(inward).toBeLessThan(0.1)
+    expect(clipCamera(beside, { x: 0, z: -1 }, true)).toBe(1)
+    expect(clipCamera(beside, { x: 1, z: 0 }, true)).toBe(1)
+  })
+
   it('pulls the camera in against walls and leaves open space alone', () => {
     expect(clipCamera({ x: 8.5, z: 12 }, { x: 4, z: 0 }, true)).toBeLessThan(0.2)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 5 }, true)).toBe(1)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, false)).toBeCloseTo(0.766, 2)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true)).toBe(1)
+    expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true, true)).toBeCloseTo(0.766, 2)
     expect(clipCamera({ x: 5, z: 12 }, { x: 0, z: 9 }, true)).toBeCloseTo(0.766, 2)
   })
 })

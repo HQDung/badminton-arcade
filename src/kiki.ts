@@ -1,0 +1,12 @@
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { Scene } from '@babylonjs/core/scene'
+import type { makeGeometry } from './geometry'
+import { embeddedCharacter } from './plumberry'
+import { makeRacketOpponent } from './racketOpponent'
+
+const modules = import.meta.glob<string>('./kiki.generated.ts', { eager: true, import: 'default' })
+const loadBody = embeddedCharacter(modules['./kiki.generated.ts'])
+
+export async function loadKiki(scene: Scene, geometry: ReturnType<typeof makeGeometry>, parent: TransformNode) {
+  return makeRacketOpponent(await loadBody(scene), scene, geometry, parent, 'Kiki', 2.55)
+}
