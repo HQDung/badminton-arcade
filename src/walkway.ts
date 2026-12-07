@@ -1,19 +1,18 @@
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { Matrix } from '@babylonjs/core/Maths/math.vector'
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
-import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
-import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
+import { butterflyOffset, lanternGlowLevel, visitorStateAt, type VisitorPath } from './outdoor'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
@@ -22,7 +21,7 @@ import { clubStops, plaza, roof, roofHeight, scenery, shelter, sideAisles, stall
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>) {
   RegisterThinInstanceMesh()
-  const { ball, box, paint } = geometry
+  const { box, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
   const glow = paint('walkway glow', '#ffffff', 1)
   const fillers: Mesh[] = []
@@ -267,6 +266,55 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     block('#6aa6b0', x, 0.43, z, 0.5, 0.07, 0.5)
   }
 
+  // Outdoor mini voxel badminton practice wall (flush at rear fence x=12.4, z=38.92; zero walkmap obstruction).
+  const wallX = 12.4
+  const wallBackZ = 38.92
+  block('#2d7d63', wallX, 1.45, wallBackZ, 3.2, 2.9, 0.24)
+  block('#1f4d43', wallX, 2.96, wallBackZ, 3.36, 0.16, 0.30)
+  for (const side of [-1, 1]) block('#1f4d43', wallX + side * 1.64, 1.45, wallBackZ, 0.16, 2.9, 0.30)
+  // Net-height white service stripe + target square on the practice wall + mini painted court pad.
+  block('#f4f9ef', wallX, 1.55, wallBackZ - 0.13, 3.06, 0.055, 0.025)
+  block('#ffe27a', wallX, 2.08, wallBackZ - 0.13, 0.72, 0.05, 0.025)
+  block('#ffe27a', wallX, 1.72, wallBackZ - 0.13, 0.72, 0.05, 0.025)
+  for (const side of [-1, 1]) block('#ffe27a', wallX + side * 0.34, 1.90, wallBackZ - 0.13, 0.05, 0.40, 0.025)
+  block('#4ea88a', wallX, -0.005, wallBackZ - 1.35, 3.1, 0.024, 2.3)
+  block('#f4f9ef', wallX, 0.009, wallBackZ - 2.48, 3.1, 0.012, 0.04)
+
+  // Blocky Minecraft walkway lanterns mounted on existing lamp spots + entrance canopy sides.
+  const lanternMaterial = paint('walkway lantern cores', '#ffd884', 0.22)
+  lanternMaterial.disableLighting = true
+  const lanternCores: Mesh[] = []
+  const lanternSpots = [
+    ...scenery.lamps.map((rect) => {
+      const { x, z } = centre(rect)
+      return { x, z, y: 2.55, post: true }
+    }),
+    { x: -2.45, z: 24.4, y: 3.18, post: false },
+    { x: 2.45, z: 24.4, y: 3.18, post: false },
+  ]
+  for (const spot of lanternSpots) {
+    if (spot.post) {
+      block('#3d322c', spot.x, 1.32, spot.z, 0.18, 2.64, 0.18)
+      block('#56453c', spot.x, 2.66, spot.z, 0.42, 0.12, 0.42)
+    }
+    block('#27373d', spot.x, spot.y + 0.18, spot.z, 0.34, 0.08, 0.34)
+    block('#27373d', spot.x, spot.y - 0.18, spot.z, 0.34, 0.08, 0.34)
+    lanternCores.push(box('walkway lantern core', spot.x, spot.y, spot.z, 0.24, 0.28, 0.24, lanternMaterial))
+  }
+  const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
+  lanternMesh.name = 'walkway lantern cores'
+  lanternMesh.material = lanternMaterial
+  lanternMesh.isPickable = false
+  lanternMesh.freezeWorldMatrix()
+  const dayLanternColor = Color3.FromHexString('#d9c29c')
+  const nightLanternColor = Color3.FromHexString('#ffcb59')
+  function setLanternGlow(nightFactor: number) {
+    const glowAmount = lanternGlowLevel(nightFactor)
+    Color3.LerpToRef(dayLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
+    lanternMaterial.emissiveColor.scaleInPlace(0.35 + glowAmount * 1.15)
+  }
+  setLanternGlow(0)
+
   const merge = (parts: Mesh[], material: Mesh['material']) => {
     const mesh = Mesh.MergeMeshes(parts, true)!
     mesh.material = material
@@ -297,11 +345,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       stallModule('stringMachine', 'stringMachine', 'strings', 1.03),
     ],
   }
-  const rendered: Mesh[] = [merge(fillers, solid), merge(lamps, glow), sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
+  const rendered: Mesh[] = [merge(fillers, solid), merge(lamps, glow), lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     merge(courtyard.clouds, courtyard.clouds[0].material)]
   const lite: Mesh[] = []
 
-  // Three tree shapes, each one mesh drawn once for all its instances.
+  // Three stepped Minecraft voxel tree shapes, each one mesh drawn once for all its instances.
   function shape(name: string, parts: [Mesh, string][]) {
     for (const [mesh, hex] of parts) tint(mesh, hex)
     const mesh = Mesh.MergeMeshes(parts.map(([part]) => part), true)!
@@ -310,31 +358,28 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     mesh.isPickable = false
     return mesh
   }
-  const sphere = (w: number, h: number, y: number) => {
-    const mesh = CreateSphere('crown', { diameterX: w, diameterY: h, diameterZ: w, segments: 8 }, scene)
-    mesh.position.y = y
-    return mesh
-  }
-  const crown = (x: number, y: number, z: number, w: number, h: number) => {
-    const mesh = sphere(w, h, y)
-    mesh.position.set(x, y, z)
-    return mesh
-  }
-  const cone = (bottom: number, top: number, h: number, y: number, name = 'cone') => {
-    const mesh = CreateCylinder(name, { diameterBottom: bottom, diameterTop: top, height: h, tessellation: 8 }, scene)
-    mesh.position.y = y
-    return mesh
-  }
+  const vBox = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+    box('voxel foliage', x, y, z, w, h, d, solid)
   const shapes = {
-    round: shape('round tree', [[cone(0.35, 0.2, 2.6, 1.3), '#845a41'],
-      [crown(0.02, 2.43, 0, 2.55, 1.83), '#6d9d58'],
-      [crown(-0.7, 2.52, 0.2, 1.64, 1.27), '#61965a'],
-      [crown(0.62, 2.72, 0.19, 1.71, 1.38), '#759e58'],
-      [crown(-0.39, 3.02, -0.12, 1.84, 1.34), '#86ac5e'],
-      [crown(0.5, 3.16, -0.27, 1.57, 1.2), '#90b464']]),
-    conifer: shape('conifer', [[cone(0.24, 0.2, 0.8, 0.4), '#5c4130'], [cone(2, 0.2, 1.6, 1.6), '#2f6b4a'],
-      [cone(1.5, 0.1, 1.4, 2.5), '#2f7a55'], [cone(1, 0, 1.3, 3.3), '#38875c']]),
-    slender: shape('slender tree', [[cone(0.26, 0.2, 0.6, 0.3), '#5c4130'], [sphere(1.1, 4.4, 2.7), '#3b7a4a']]),
+    round: shape('round tree', [
+      [vBox(0, 1.25, 0, 0.34, 2.5, 0.34), '#845a41'],
+      [vBox(0, 2.35, 0, 2.25, 0.85, 2.25), '#61965a'],
+      [vBox(-0.15, 2.95, 0.1, 1.75, 0.72, 1.75), '#759e58'],
+      [vBox(0.12, 3.48, -0.08, 1.08, 0.55, 1.08), '#8eb262'],
+    ]),
+    conifer: shape('conifer', [
+      [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#5c4130'],
+      [vBox(0, 1.35, 0, 1.85, 0.88, 1.85), '#2f6b4a'],
+      [vBox(0, 2.18, 0, 1.38, 0.82, 1.38), '#2f7a55'],
+      [vBox(0, 2.92, 0, 0.90, 0.72, 0.90), '#38875c'],
+      [vBox(0, 3.52, 0, 0.44, 0.52, 0.44), '#449868'],
+    ]),
+    slender: shape('slender tree', [
+      [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#5c4130'],
+      [vBox(0, 1.85, 0, 1.08, 2.1, 1.08), '#3b7a4a'],
+      [vBox(0, 3.45, 0, 0.82, 1.25, 0.82), '#498c56'],
+      [vBox(0, 4.35, 0, 0.52, 0.65, 0.52), '#599d63'],
+    ]),
   }
   const place = (mesh: Mesh, items: { x: number; y?: number; z: number; scale: number[]; turn?: number }[], ground = false) => {
     const data = new Float32Array(items.length * 16)
@@ -354,7 +399,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     rendered.push(place(shapes[kind], trees))
   }
   const flowerPart = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-    ball('garden plant', x, y, z, w, h, d, solid, 1)
+    box('garden plant', x, y, z, w, h, d, solid)
   const blooms = ['#fff1bd', '#f6a089', '#c6a4e6']
   for (const [color, hex] of blooms.entries()) {
     const flowers = shape('flower clump', [
@@ -452,33 +497,64 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     { x: -5.85, z: 31.15, scale: [2.2, 1, 1.7] },
   ], true))
 
-  const visitors = [
-    { x: -5.55, z: 26.6, dx: 0.99, dz: -2.92, pause: 1.65, scale: 0.72, pace: 0.93, colors: ['#e1b677', '#f6dcad'] },
-    { x: 4.6, z: 26.0, dx: 4.0, dz: 0, scale: 0.87, pace: 0.81, colors: ['#89a994', '#c6d9ae'] },
-    { x: -12.0, z: 28.0, dx: 0, dz: 4.2, scale: 0.95, pace: 0.89, colors: ['#bb8167', '#ffccb1'] },
-  ].map(({ colors, ...path }) => {
+  // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
+  const butterflyMesh = shape('walkway voxel butterflies', [
+    [vBox(0, 0, 0, 0.04, 0.03, 0.11), '#2a2a30'],
+    [vBox(-0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a'],
+    [vBox(0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a'],
+  ])
+  const butterflyAnchors = scenery.flowerBeds.flatMap((bed, idx) => {
+    const { x, z } = centre(bed)
+    return idx < 2 ? [{ x, z, seed: idx * 2 }, { x: x + 0.35, z: z - 0.3, seed: idx * 2 + 1 }] : [{ x, z, seed: idx + 3 }]
+  })
+  const butterflyMatrices = new Float32Array(butterflyAnchors.length * 16)
+  const butterflyColors = new Float32Array(butterflyAnchors.length * 4)
+  const butterflyPalette = ['#ffe47a', '#9ee8ff', '#ffb3d9', '#d3f65a']
+  butterflyAnchors.forEach((_, i) => {
+    const c = Color3.FromHexString(butterflyPalette[i % butterflyPalette.length])
+    butterflyColors.set([c.r, c.g, c.b, 1], i * 4)
+  })
+  butterflyMesh.thinInstanceSetBuffer('color', butterflyColors, 4, true)
+  const bfMat = Matrix.Identity()
+  const bfScale = Vector3.One()
+  const bfQuat = Quaternion.Identity()
+  const bfPos = Vector3.Zero()
+  function updateButterflies(now: number) {
+    for (let i = 0; i < butterflyAnchors.length; i++) {
+      const anchor = butterflyAnchors[i]
+      const { dx, dy, dz, yaw, flap } = butterflyOffset(anchor.seed, now)
+      Quaternion.FromEulerAnglesToRef(flap * 0.25, yaw, flap * 0.35, bfQuat)
+      Matrix.ComposeToRef(bfScale, bfQuat, bfPos.set(anchor.x + dx, 0.24 + dy, anchor.z + dz), bfMat)
+      bfMat.copyToArray(butterflyMatrices, i * 16)
+    }
+    butterflyMesh.thinInstanceSetBuffer('matrix', butterflyMatrices, 16, false)
+  }
+  updateButterflies(0)
+  lite.push(butterflyMesh)
+
+  // Club voxel duck visitors: two stop in front of the Juice & Stringing stalls and bob rhythmically.
+  const visitors: (VisitorPath & { scale: number; colors: readonly [string, string] })[] = [
+    { x: -5.3, z: 26.8, dx: stalls.juice.x + 5.3, dz: stalls.juice.z - 26.8, pause: 2.6, faceHeading: 0, scale: 0.74, pace: 0.9, colors: ['#e1b677', '#f6dcad'] },
+    { x: 5.8, z: 26.2, dx: stalls.strings.x - 5.8, dz: stalls.strings.z - 26.2, pause: 2.8, faceHeading: 0, scale: 0.86, pace: 0.82, colors: ['#89a994', '#c6d9ae'] },
+    { x: -12.0, z: 28.0, dx: 0, dz: 4.2, pause: 1.2, scale: 0.94, pace: 0.89, colors: ['#bb8167', '#ffccb1'] },
+  ]
+  const visitorNodes = visitors.map(({ colors, scale, ...path }) => {
     const root = new TransformNode('club visitor', scene)
-    root.scaling.setAll(path.scale)
+    root.scaling.setAll(scale)
     const duck = makeDuck(scene, geometry, root, [colors[0], colors[1]])
-    return { root, duck, ...path }
+    return { root, duck, path }
   })
   let lastVisitorFrame = 0
   function animateVisitors(now: number, moving = true) {
     if (moving && now - lastVisitorFrame < 50) return false
     lastVisitorFrame = now
-    visitors.forEach(({ root, duck, x, z, dx, dz, pace, pause = 0 }, index) => {
-      const stride = now * pace / 1000 + 2 * index
-      const length = Math.hypot(dx, dz)
-      const returnAt = length + pause * pace
-      const phase = stride % (length + returnAt)
-      const returning = phase >= returnAt
-      const waiting = phase >= length && !returning
-      const portion = moving ? Math.min(1, (returning ? length + returnAt - phase : phase) / length) : 0.45
-      const heading = Math.atan2(-dx, -dz)
-      root.rotation.y = heading + (moving && returning ? Math.PI : 0)
-      root.position.set(x + portion * dx, 0, z + portion * dz)
-      duck.walk(stride, moving && !waiting)
+    visitorNodes.forEach(({ root, duck, path }, index) => {
+      const pose = visitorStateAt(now, path, index, moving)
+      root.rotation.y = pose.heading
+      root.position.set(pose.x, 0, pose.z)
+      duck.walk(pose.stride, pose.moving, pose.bounceY)
     })
+    if (moving) updateButterflies(now)
     return true
   }
   animateVisitors(0, false)
@@ -493,7 +569,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     sun.setEnabled(enabled)
-    for (const { root } of visitors) root.setEnabled(enabled)
+    for (const { root } of visitorNodes) root.setEnabled(enabled)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
   }
@@ -501,6 +577,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   return {
     stringAt: courtyard.stringAt,
     animateVisitors,
+    setLanternGlow,
     async loadDecorations() {
       const { loadClubProps } = await import('./clubProps')
       if (scene.isDisposed) return

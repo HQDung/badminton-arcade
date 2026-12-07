@@ -9,7 +9,8 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { CourtArchitecture } from './courtArchitecture'
-import { streakSignTier } from './feel'
+import { isPressureRimActive, streakSignTier } from './feel'
+import { sailboatX } from './outdoor'
 import { gymSign, type makeGym } from './gym'
 import { color, vector } from './geometry'
 import type { Point } from './game'
@@ -457,11 +458,35 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     ctx.fillText(label, (512 - Math.min(470, ctx.measureText(label).width)) / 2, 66, 470)
     streakTexture.update()
   }
+  // Glowing blocky court perimeter rim activated at streak >= 10 (1 static merged mesh).
+  const rimMaterial = paint('court pressure rim', '#ff9a2e', 1)
+  rimMaterial.disableLighting = true
+  rimMaterial.emissiveColor = color('#ff9a2e')
+  const courtPressureRim = Mesh.MergeMeshes([
+    box('rim left', -3.14, 0.018, 0, 0.09, 0.022, 13.62, rimMaterial),
+    box('rim right', 3.14, 0.018, 0, 0.09, 0.022, 13.62, rimMaterial),
+    box('rim far', 0, 0.018, -6.78, 6.37, 0.022, 0.09, rimMaterial),
+    box('rim near', 0, 0.018, 6.78, 6.37, 0.022, 0.09, rimMaterial),
+  ], true, true)
+  if (courtPressureRim) {
+    courtPressureRim.name = 'court pressure rim'
+    courtPressureRim.isPickable = false
+    courtPressureRim.setEnabled(false)
+    courtPressureRim.freezeWorldMatrix()
+  }
+
   function setStreakLights(streak: number, at: number, reducedMotion: boolean) {
     const tier = streakSignTier(streak)
     const active = tier > 0
+    const rimActive = isPressureRimActive(streak)
     streakSign.setEnabled(active)
     streakColumns?.setEnabled(active)
+    courtPressureRim?.setEnabled(rimActive)
+    if (rimActive) {
+      const rimPulse = reducedMotion ? 0.92 : 0.65 + 0.35 * Math.sin(at * 0.014)
+      tier2Color.scaleToRef(rimPulse, rimMaterial.emissiveColor)
+      rimMaterial.alpha = reducedMotion ? 0.85 : 0.68 + 0.27 * rimPulse
+    }
     if (tier === 0) {
       lastStreakTier = 0
       return
@@ -476,10 +501,48 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     streakSignMaterial.alpha = reducedMotion ? 1 : 0.85 + 0.15 * pulse
   }
 
+  // 2 blocky Minecraft sailboats drifting slowly on the horizon ocean — 1 draw call via thinInstances.
+  const boatParts = [
+    tintMesh(box('boat hull', 0, 0.35, 0, 3.6, 0.72, 1.35, worldMaterial), '#b56e45'),
+    tintMesh(box('boat deck', 0, 0.76, 0, 3.2, 0.14, 1.15, worldMaterial), '#e5c89e'),
+    tintMesh(box('boat mast', -0.1, 2.35, 0, 0.22, 3.2, 0.22, worldMaterial), '#5c4130'),
+    tintMesh(box('boat sail', 0.45, 2.55, 0, 1.85, 2.25, 0.14, worldMaterial), '#fff9eb'),
+    tintMesh(box('boat pennant', -0.45, 3.82, 0, 0.75, 0.32, 0.12, worldMaterial), '#e3645b'),
+  ]
+  const sailboatsMesh = Mesh.MergeMeshes(boatParts, true, true)
+  const boatConfigs = [
+    { baseX: -18, z: -59, speed: 0.42, scale: 1.05 },
+    { baseX: 24, z: -74, speed: -0.32, scale: 1.25 },
+  ]
+  const boatMatrices = new Float32Array(boatConfigs.length * 16)
+  const boatMat = Matrix.Identity()
+  const boatScale = Vector3.One()
+  const boatRot = Quaternion.Identity()
+  const boatPos = Vector3.Zero()
+  function updateSailboats(at: number) {
+    if (!sailboatsMesh) return
+    for (let i = 0; i < boatConfigs.length; i++) {
+      const cfg = boatConfigs[i]
+      const x = sailboatX(cfg.baseX, cfg.speed, at, 44)
+      Quaternion.FromEulerAnglesToRef(0, cfg.speed < 0 ? Math.PI : 0, Math.sin(at * 0.0014 + i) * 0.04, boatRot)
+      Matrix.ComposeToRef(boatScale.setAll(cfg.scale), boatRot, boatPos.set(x, -0.52, cfg.z), boatMat)
+      boatMat.copyToArray(boatMatrices, i * 16)
+    }
+    sailboatsMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
+  }
+  if (sailboatsMesh) {
+    sailboatsMesh.name = 'stadium voxel sailboats'
+    sailboatsMesh.isPickable = false
+    sailboatsMesh.alwaysSelectAsActiveMesh = true
+    updateSailboats(0)
+  }
+
   const replaceable = new Set([
     ...phones,
     streakSign,
     ...(streakColumns ? [streakColumns] : []),
+    ...(courtPressureRim ? [courtPressureRim] : []),
+    ...(sailboatsMesh ? [sailboatsMesh] : []),
     ...(worldMesh ? [worldMesh] : []),
     ...(cloudsMesh ? [cloudsMesh] : []),
     ...(starsMesh ? [starsMesh] : []),
@@ -547,6 +610,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
 
   let crowdMoving = false
   function rallyCrowd(at: number, point: Point, applauseAge: number, simplified: boolean, hush = false, fireCheerAge = -1) {
+    if (!simplified) updateSailboats(at)
     if (simplified && !crowdMoving) return
     crowdMoving = !simplified
     const clap = simplified || hush || applauseAge < 0 ? 0 :

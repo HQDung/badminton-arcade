@@ -113,10 +113,14 @@ export function makeFoxTail(scene: Scene, { box, paint }: Geometry, pelvis: Tran
 export function makeBlockRival(scene: Scene, geometry: Geometry, parent: TransformNode, kind: Opponent) {
   const { box, paint } = geometry
   const bear = kind === 'bruno'
-  const kit = paint(`${kind} square jersey`, bear ? '#84638c' : '#427c8c')
-  const trim = paint(`${kind} kit accent`, bear ? '#e4b061' : '#dae6ae')
-  const pants = paint(`${kind} block shorts`, '#293846')
-  const fur = paint(`${kind} limb fur`, heads[kind].color)
+  const kit = paint(`${kind} square jersey`, bear ? '#84638c' : '#427c8c', 0.08)
+  const trim = paint(`${kind} kit accent`, bear ? '#e4b061' : '#dae6ae', 0.12)
+  const pants = paint(`${kind} block shorts`, '#293846', 0.07)
+  const fur = paint(`${kind} limb fur`, heads[kind].color, 0.07)
+  for (const mat of [kit, trim, pants, fur]) {
+    mat.specularColor = mat.diffuseColor.scale(0.32)
+    mat.specularPower = 36
+  }
   const root = new TransformNode(`block ${kind} pose`, scene)
   root.parent = parent
   const width = bear ? 0.52 : 0.36

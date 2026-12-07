@@ -122,4 +122,37 @@ describe('court stroke', () => {
       engine.dispose()
     }
   })
+
+  it('keeps rigid Minecraft arm segment lengths fixed (never stretched) across all 3 lanes and Clutch Save lunge', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const receiver = new TransformNode('receiver', scene)
+      const player = makeAthlete(scene, makeGeometry(scene), receiver, true)
+      const upper = scene.getMeshByName('upper arm')!
+      const lower = scene.getMeshByName('forearm')!
+      const feed = makeFeeds(428)[0]
+      const normal = vector(0.2, 0.05, -1).normalize()
+
+      player.pose(-1000)
+      const restUpperLen = upper.scaling.y
+      const restLowerLen = lower.scaling.y
+
+      for (const zone of [-1, 0, 1] as const) {
+        const playerX = receiveX(zone)
+        receiver.position.set(playerX, 0, 0)
+        const { x, y, z } = rallyContact(zone)
+        const shot = judge(feed, feed.contact, 'right')
+        // Standard hit & wide Clutch Save lunge
+        for (const lunge of [0, -0.85, 0.85]) {
+          player.pose(0, shot, 40, { cork: vector(x - playerX, y, z), normal, age: 40 }, 'standing', feed, 0, false, zone, false, lunge)
+          expect(upper.scaling.y).toBeCloseTo(restUpperLen, 2)
+          expect(lower.scaling.y).toBeCloseTo(restLowerLen, 2)
+        }
+      }
+    } finally {
+      engine.dispose()
+    }
+  })
 })

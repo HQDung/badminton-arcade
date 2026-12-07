@@ -37,7 +37,8 @@ export async function loadZinnia(scene: Scene, geometry: ReturnType<typeof makeG
     })
     const armParent = arm.parent as TransformNode
     const armRest = arm.rotationQuaternion!.clone()
-    const scaledHand = Vector3.Zero()
+    const restHand = hand.position.clone()
+    const restLen = Math.max(0.001, restHand.length())
     const restAxis = Vector3.Zero()
     const inverse = Matrix.Identity()
     const reach = Vector3.Zero()
@@ -57,22 +58,22 @@ export async function loadZinnia(scene: Scene, geometry: ReturnType<typeof makeG
     bag.setParent(back)
     const fallbackBag = new TransformNode('Zinnia sling Babylon', scene)
     fallbackBag.parent = bag
-    const { ball, beam, paint } = geometry
+    const { box, blockBeam, paint } = geometry
     const canvas = paint('sling canvas', '#203d48')
     const pocket = paint('sling pocket', '#426a71')
     const trim = paint('sling trim', '#ffcc7b')
     const handle = paint('sling racket grip', '#cc723e')
-    ball('sling bag', 0.10, -0.025, 0.13, 0.43, 0.51, 0.29, canvas).parent = fallbackBag
-    ball('sling pocket', 0.1, -0.08, 0.25, 0.32, 0.31, 0.12, pocket).parent = fallbackBag
-    beam('sling zipper', vector(-0.035, 0.015, 0.268), vector(0.22, 0.015, 0.276), 0.022, trim).parent = fallbackBag
+    box('sling bag', 0.10, -0.025, 0.13, 0.42, 0.49, 0.28, canvas).parent = fallbackBag
+    box('sling pocket', 0.1, -0.08, 0.26, 0.31, 0.30, 0.11, pocket).parent = fallbackBag
+    blockBeam('sling zipper', vector(-0.035, 0.015, 0.275), vector(0.22, 0.015, 0.283), 0.024, trim).parent = fallbackBag
     const shaft = vector(0.135, 0.15, 0.20)
     const collar = vector(0.42, 0.52, 0.42)
     const tip = vector(0.67, 0.80, 0.56)
     const storedRacket = new TransformNode('stored racket', scene)
     storedRacket.parent = fallbackBag
-    beam('stored shaft', shaft, collar, 0.041, trim).parent = storedRacket
-    beam('stored grip', collar, tip, 0.09, handle).parent = storedRacket
-    ball('stored racket butt cap', tip.x, tip.y, tip.z, 0.105, 0.078, 0.098, trim).parent = storedRacket
+    blockBeam('stored shaft', shaft, collar, 0.042, trim).parent = storedRacket
+    blockBeam('stored grip', collar, tip, 0.09, handle).parent = storedRacket
+    box('stored racket butt cap', tip.x, tip.y, tip.z, 0.105, 0.08, 0.098, trim).parent = storedRacket
     storedRacket.setEnabled(Boolean(player))
     stage.parent = player ?? null
 
@@ -118,12 +119,21 @@ export async function loadZinnia(scene: Scene, geometry: ReturnType<typeof makeG
       reach.subtractInPlace(arm.position)
       const length = reach.length()
       if (length < 0.001) return
-      const lateral = hand.position.x ** 2 + hand.position.z ** 2
-      arm.scaling.y = Math.sqrt(Math.max(0, length ** 2 - lateral)) / hand.position.y
-      hand.position.multiplyToRef(arm.scaling, scaledHand)
-      scaledHand.rotateByQuaternionToRef(armRest, restAxis).normalize()
-      Quaternion.FromUnitVectorsToRef(restAxis, reach.scaleInPlace(1 / length), turnArm)
+      // Rigid Minecraft block arm: never stretch arm.scaling.y; rotate shoulder cleanly and lean torso if needed.
+      arm.scaling.set(1, 1, 1)
+      restHand.rotateByQuaternionToRef(armRest, restAxis).normalize()
+      Quaternion.FromUnitVectorsToRef(restAxis, reach.scale(1 / length), turnArm)
       turnArm.multiplyToRef(armRest, arm.rotationQuaternion!)
+      if (length > restLen) {
+        const shortfall = Math.min(0.24, (length - restLen) * 1.9)
+        const dirX = courtPose.racketPosition.x - stage.position.x
+        const dirZ = courtPose.racketPosition.z - stage.position.z
+        const horiz = Math.hypot(dirX, dirZ)
+        if (horiz > 0.001) {
+          stage.position.x += (dirX / horiz) * shortfall
+          stage.position.z += (dirZ / horiz) * shortfall
+        }
+      }
     })
     idle.start(true)
     return {

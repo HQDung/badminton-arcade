@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { hitWindow, isPerfect, judge, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Side } from './game'
-import { autoDepthTarget, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, inRacketReach, lineCallAt, makeRallyMatch, missReason,
+import { autoDepthTarget, clutchZoneRatio, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, inRacketReach, isClutchTiming, lineCallAt, makeRallyMatch, missReason,
   perfectWindowFloor, predictionFloorPoint, pressureStreakStart, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
   receiveDepth, receiverDepths, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, streakTimingWindows, swingRecoveryMs } from './rally'
 
@@ -374,5 +374,54 @@ describe('Flappy Bird + Mario Tennis — Fire Smash & Áp lực chuỗi 10+', ()
 
     expect(drivesBefore10).toBe(0)
     expect(drivesAt10Plus).toBeGreaterThanOrEqual(3)
+  })
+
+  it('triggers Clutch Save at the outer edge of the timing window, returns a slow high lob, resets perfectCharge, and scales with streak 10+ windows', () => {
+    const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
+    // Hit 1: Perfect -> builds perfectCharge to 1
+    let cur = match.state
+    let ret = match.swing(cur.feed.contact, cur.cover, receiveX(cur.receive))
+    if (ret.phase !== 'return') throw new Error('Expected return 1')
+    expect(ret.clutchSave).toBe(false)
+    expect(ret.perfectCharge).toBe(1)
+    match.advance(ret.until, 0)
+
+    // Hit 2: Outer edge of timing window (90% of window) -> Clutch Save!
+    cur = match.state
+    const win2 = timingWindowFor(cur.feed)
+    const clutchAt = cur.feed.contact + Math.round(win2 * 0.90)
+    expect(isClutchTiming(cur.feed, clutchAt)).toBe(true)
+    expect(isClutchTiming(cur.feed, cur.feed.contact)).toBe(false)
+    expect(isClutchTiming(cur.feed, cur.feed.contact + win2 + 5)).toBe(false)
+
+    ret = match.swing(clutchAt, other(cur.cover), receiveX(cur.receive))
+    if (ret.phase !== 'return') throw new Error('Expected clutch save return')
+    expect(ret.clutchSave).toBe(true)
+    expect(ret.streak).toBe(2)
+    expect(ret.perfectCharge).toBe(0)
+    expect(ret.lastPointsDelta).toBe(1)
+    expect(ret.until - ret.shot.at).toBe(Math.round(1180 * rallySpeedScale(2)))
+    // High lob arc check at mid-flight
+    const mid = rallyShuttle(ret, (ret.shot.at + ret.until) / 2)
+    expect(mid.y).toBeGreaterThan(2.9)
+
+    // Advance to streak 10+ and verify Clutch Save honors narrowed timing windows
+    match.advance(ret.until, 0)
+    for (let i = 0; i < 9; i++) {
+      cur = match.state
+      const r = match.swing(cur.feed.contact + 50, cur.cover, receiveX(cur.receive))
+      if (r.phase !== 'return') throw new Error(`Expected return at ${i}`)
+      match.advance(r.until, 0)
+    }
+    cur = match.state
+    expect(cur.streak).toBeGreaterThanOrEqual(10)
+    const narrowedWin = timingWindowFor(cur.feed)
+    expect(narrowedWin).toBeLessThan(hitWindow)
+    const narrowedClutchAt = cur.feed.contact - Math.round(narrowedWin * (clutchZoneRatio + 0.1))
+    expect(isClutchTiming(cur.feed, narrowedClutchAt)).toBe(true)
+    const clutch10 = match.swing(narrowedClutchAt, cur.cover, receiveX(cur.receive))
+    if (clutch10.phase !== 'return') throw new Error('Expected clutch save at streak 10+')
+    expect(clutch10.clutchSave).toBe(true)
+    expect(clutch10.streak).toBe(cur.streak + 1)
   })
 })

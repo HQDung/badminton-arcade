@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   canTapRetry,
+  isPressureRimActive,
   nearMissFreezeMs,
   nearMissFreezeRemaining,
   opponentTelegraph,
   retryLockMs,
+  shouldTriggerRecordFireworks,
   streakLightTier1,
   streakLightTier2,
   streakSignTier,
@@ -56,5 +58,21 @@ describe('Đợt 1 — Cảm giác Flappy Bird & Đèn mốc chuỗi Minecraft',
     expect(streakSignTier(streakLightTier2 - 1)).toBe(1)
     expect(streakSignTier(streakLightTier2)).toBe(2)
     expect(streakSignTier(25)).toBe(2)
+  })
+
+  it('activates court pressure rim at streak >= 10 and triggers 4-corner fireworks once when breaking personal best streak', () => {
+    expect(isPressureRimActive(0)).toBe(false)
+    expect(isPressureRimActive(9)).toBe(false)
+    expect(isPressureRimActive(10)).toBe(true)
+    expect(isPressureRimActive(15)).toBe(true)
+
+    // Never triggers when no prior record exists (first run)
+    expect(shouldTriggerRecordFireworks(5, 0, false)).toBe(false)
+    // Never triggers until strictly exceeding previous best
+    expect(shouldTriggerRecordFireworks(8, 8, false)).toBe(false)
+    // Triggers once at the exact breakthrough hit
+    expect(shouldTriggerRecordFireworks(9, 8, false)).toBe(true)
+    // Does not spam after already celebrated in the same run
+    expect(shouldTriggerRecordFireworks(10, 8, true)).toBe(false)
   })
 })

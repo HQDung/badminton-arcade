@@ -210,7 +210,20 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: #fff3b0;
   box-shadow: 0 0 10px #ff7b2480;
 }
+.clutch-badge {
+  padding: 5px 12px;
+  border: 1.5px solid #4ff2ff;
+  border-radius: 999px;
+  background: #0d2b38f2;
+  color: #b8fbff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 10px #4ff2ff4d;
+  animation: streak-pop 240ms cubic-bezier(0.22, 1.32, 0.36, 1) 1;
+}
 .arcade[data-reduced="true"] .fire-badge,
+.arcade[data-reduced="true"] .clutch-badge,
 .arcade[data-reduced="true"] .bonus-badge,
 .arcade[data-reduced="true"] .streak-badge { animation: none; }
 

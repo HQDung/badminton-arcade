@@ -21,6 +21,8 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
     const nightGround = color('#2d4a5e')
     const daySun = color('#ffe2b3')
     const nightSun = color('#fff6e8')
+    const dayRim = color('#d8eeff')
+    const nightRim = color('#9fd2ff')
 
     const ambient = new HemisphericLight('stadium sky ambient', vector(0.18, 1, 0.25), scene)
     ambient.intensity = 0.88
@@ -29,6 +31,10 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
     const sun = new DirectionalLight('stadium daylight sun', vector(-0.46, -0.82, -0.34), scene)
     sun.intensity = 1.10
     sun.diffuse = daySun.clone()
+    // Back/rim key light separating voxel character faces & edges from the green court in both afternoon and night.
+    const rim = new DirectionalLight('stadium character rim', vector(0.42, -0.38, 0.82), scene)
+    rim.intensity = 0.38
+    rim.diffuse = dayRim.clone()
     const courtFill = new PointLight('stadium night court light', vector(0, 9.2, 0.4), scene)
     courtFill.diffuse = color('#fff6e0')
     courtFill.range = 24
@@ -41,6 +47,8 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
       Color3.LerpToRef(dayGround, nightGround, t, ambient.groundColor)
       sun.intensity = 1.10 - t * 0.24
       Color3.LerpToRef(daySun, nightSun, t, sun.diffuse)
+      rim.intensity = 0.38 + t * 0.28
+      Color3.LerpToRef(dayRim, nightRim, t, rim.diffuse)
       courtFill.intensity = t * 0.72
     }
 

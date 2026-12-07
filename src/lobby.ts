@@ -1,14 +1,17 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { Engine } from '@babylonjs/core/Engines/engine'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
-import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
+import { formatGateRecord, juiceSipProgress } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
   route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeGym } from './gym'
@@ -25,7 +28,8 @@ const signFraming = 1.55
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 const identity = Matrix.Identity()
 
-export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void) {
+export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
+  onJuiceCounter?: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -38,7 +42,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   camera.minZ = 0.1
   camera.maxZ = 52
   const geometry = makeGeometry(scene)
-  const { box, paint, ball } = geometry
+  const { box, paint } = geometry
   const { steel: trim, stripe, bench, shadow, ceiling } = makeGym(scene, geometry,
     { width: hallWidth, back: hallBack, front: visibleFloorEnd, trussWidth: 12.4 })
   const aisle = paint('hall aisle markings', '#658089', 0.12)
@@ -107,6 +111,67 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     gymSign(scene, geometry, 'Sân đấu đơn', accent, x, 2.22, gateZ + 0.113, 2.66, 0.43)
   }
 
+  // Blinking blocky runway guide lights leading to the Singles Court gate (2 merged static meshes).
+  const runwayMatA = paint('gate runway lights A', '#d3f65a', 1)
+  runwayMatA.disableLighting = true
+  const runwayMatB = paint('gate runway lights B', '#9ee8ff', 1)
+  runwayMatB.disableLighting = true
+  const runwayPartsA: Mesh[] = []
+  const runwayPartsB: Mesh[] = []
+  for (let i = 0; i < 6; i++) {
+    const lz = gateZ + 0.42 + i * 0.36
+    const mat = i % 2 === 0 ? runwayMatA : runwayMatB
+    const target = i % 2 === 0 ? runwayPartsA : runwayPartsB
+    for (const side of [-1, 1]) {
+      target.push(box('gate runway block', singlesGate.x + side * 1.11, 0.028, lz, 0.12, 0.044, 0.16, mat))
+    }
+  }
+  const runwayA = Mesh.MergeMeshes(runwayPartsA, true, true)!
+  runwayA.name = 'gate runway lights A'
+  runwayA.material = runwayMatA
+  runwayA.isPickable = false
+  runwayA.freezeWorldMatrix()
+  const runwayB = Mesh.MergeMeshes(runwayPartsB, true, true)!
+  runwayB.name = 'gate runway lights B'
+  runwayB.material = runwayMatB
+  runwayB.isPickable = false
+  runwayB.freezeWorldMatrix()
+  const runwayLime = color('#d3f65a')
+  const runwayGold = color('#ffdc79')
+
+  // Floating 3D blocky Best Streak board mounted on top of the Singles Court gate lintel.
+  const recordTexture = new DynamicTexture('gate best streak texture', { width: 512, height: 84 }, scene, true)
+  let shownBestStreak = -1
+  function drawGateRecord(bestStreak: number) {
+    const clean = Math.max(0, Math.floor(bestStreak))
+    if (clean === shownBestStreak) return
+    shownBestStreak = clean
+    const ctx = recordTexture.getContext()
+    ctx.fillStyle = '#12242a'
+    ctx.fillRect(0, 0, 512, 84)
+    ctx.strokeStyle = clean > 0 ? '#ffdc79' : '#658089'
+    ctx.lineWidth = 6
+    ctx.strokeRect(3, 3, 506, 78)
+    ctx.fillStyle = clean > 0 ? '#ffef9e' : '#cfe0da'
+    ctx.font = '900 40px system-ui'
+    const label = formatGateRecord(clean)
+    ctx.fillText(label, (512 - Math.min(476, ctx.measureText(label).width)) / 2, 56, 476)
+    recordTexture.update()
+  }
+  // Call update immediately so scene.whenReadyAsync() resolves without hanging.
+  drawGateRecord(0)
+  const recordMat = paint('gate best streak board', '#ffffff')
+  recordMat.disableLighting = true
+  recordMat.emissiveTexture = recordTexture
+  recordMat.backFaceCulling = false
+  const recordBacking = box('gate best streak frame', singlesGate.x, 2.74, gateZ + 0.08, 2.48, 0.44, 0.12, trim)
+  recordBacking.freezeWorldMatrix()
+  const recordBoard = CreatePlane('gate best streak board', { width: 2.34, height: 0.36 }, scene)
+  recordBoard.position.set(singlesGate.x, 2.74, gateZ + 0.145)
+  recordBoard.material = recordMat
+  recordBoard.isPickable = false
+  recordBoard.freezeWorldMatrix()
+
   const gateBackup = Mesh.MergeMeshes(gateFallback, true)!
   gateBackup.name = 'singles gate fallback'
   gateBackup.isPickable = false
@@ -132,19 +197,56 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const player = new TransformNode('lobby player', scene)
   const model = new TransformNode('lobby player model', scene)
   model.parent = player
-  const athlete = makeAthlete(scene, geometry, model)
+  const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
 
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
   walkingShadow.disableDepthWrite = true
-  const playerShadow = ball('lobby player shadow', 0, 0, 0, 0.92, 0.011, 0.64, walkingShadow)
+  const playerShadow = box('lobby player shadow', 0, 0, 0, 0.88, 0.012, 0.62, walkingShadow)
   playerShadow.parent = player
-  const marker = CreateTorus('walk destination', { diameter: 0.55, thickness: 0.04 }, scene)
-  marker.material = paint('walk destination', '#d3f65a', 0.55)
+  // Voxel square walk-destination ring (4 merged edges, 1 draw call).
+  const markerMat = paint('walk destination', '#d3f65a', 0.55)
+  const marker = Mesh.MergeMeshes([
+    box('marker n', 0, 0, -0.26, 0.58, 0.036, 0.06, markerMat),
+    box('marker s', 0, 0, 0.26, 0.58, 0.036, 0.06, markerMat),
+    box('marker w', -0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
+    box('marker e', 0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
+  ], true, true)!
+  marker.name = 'walk destination'
+  marker.material = markerMat
+  marker.isPickable = false
+
+  // Voxel orange juice cup + 12 thinInstance orange bubbles for the Juice Stand sip interaction.
+  const juiceCup = new TransformNode('voxel orange juice cup', scene)
+  juiceCup.parent = player
+  const cupGlass = paint('voxel juice cup body', '#ff9b2e', 0.35)
+  const cupRim = paint('voxel juice cup rim', '#fff5dc', 0.2)
+  const cupStraw = paint('voxel juice straw', '#c9fa56', 0.3)
+  box('cup liquid', 0, 0, 0, 0.16, 0.20, 0.16, cupGlass).parent = juiceCup
+  box('cup lid', 0, 0.11, 0, 0.18, 0.035, 0.18, cupRim).parent = juiceCup
+  box('cup straw', 0.03, 0.18, 0, 0.03, 0.14, 0.03, cupStraw).parent = juiceCup
+  juiceCup.setEnabled(false)
+
+  const bubbleMat = paint('voxel juice bubbles', '#ffae38', 1)
+  bubbleMat.disableLighting = true
+  bubbleMat.emissiveColor = color('#ffb84d')
+  const bubbleCount = 12
+  const juiceBubbles = box('voxel juice bubbles', 0, -10, 0, 1, 1, 1, bubbleMat)
+  juiceBubbles.isPickable = false
+  juiceBubbles.alwaysSelectAsActiveMesh = true
+  juiceBubbles.setEnabled(false)
+  const bubbleMatrices = new Float32Array(bubbleCount * 16)
+  const bubbleMatTmp = Matrix.Identity()
+  const bubbleScale = Vector3.One()
+  const bubbleQuat = Quaternion.Identity()
+  const bubblePos = Vector3.Zero()
+  let sipStartedAt: number | undefined
+
   const cameraTarget = Vector3.Zero()
   let inHall = false
   let atStringCounter = false
+  let atJuiceCounter = false
   const keys = new Set<string>()
   let walkUpdatedAt = 0
   let distance = 0
@@ -230,6 +332,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   let open = false
   let lite = false
+  let nightLevel = 0
   const walk = { waypoints: [] as Point[], blockedFor: 0 }
   let frameDt = 0
   let snap = true
@@ -241,6 +344,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (disposed) return
     const built = buildWalkway(scene, geometry)
     built.setLite(lite)
+    built.setLanternGlow(nightLevel)
     built.setEnabled(true)
     walkway = built
     await scene.whenReadyAsync()
@@ -299,6 +403,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearCounter !== atStringCounter) {
       atStringCounter = nearCounter
       onStringCounter(nearCounter)
+    }
+    const nearJuice = !inside && nearbyStall(player.position) === 'juice'
+    if (nearJuice !== atJuiceCounter) {
+      atJuiceCounter = nearJuice
+      onJuiceCounter?.(nearJuice)
     }
   }
 
@@ -421,6 +530,48 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, false)
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    // Animate blinking runway lights toward the Singles Court gate when inside the hall.
+    if (inHall) {
+      const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
+      const pulseB = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006 + Math.PI))
+      runwayLime.scaleToRef(pulseA, runwayMatA.emissiveColor)
+      runwayGold.scaleToRef(pulseB, runwayMatB.emissiveColor)
+      if (!lite) dirty = true
+    }
+    // Non-blocking voxel orange juice sip animation + orange voxel bubble burst.
+    if (sipStartedAt !== undefined) {
+      const sip = juiceSipProgress(sipStartedAt, now)
+      if (!sip.active) {
+        sipStartedAt = undefined
+        juiceCup.setEnabled(false)
+        juiceBubbles.setEnabled(false)
+        dirty = true
+      } else {
+        juiceCup.setEnabled(true)
+        juiceCup.position.set(0.24 - sip.cupLift * 0.14, 0.95 + sip.cupLift * 0.44, -0.26 - sip.cupLift * 0.06)
+        juiceCup.rotation.x = sip.cupLift * 0.48
+        if (!lite) {
+          for (let i = 0; i < bubbleCount; i++) {
+            const angle = (i / bubbleCount) * Math.PI * 2 + sip.progress * 2.2
+            const r = 0.22 + sip.progress * (0.35 + (i % 3) * 0.12)
+            const y = 1.25 + sip.progress * (0.75 + (i % 4) * 0.16)
+            const s = (1 - sip.progress) * (0.055 + (i % 3) * 0.018)
+            Matrix.ComposeToRef(
+              bubbleScale.setAll(Math.max(0.001, s)),
+              bubbleQuat,
+              bubblePos.set(player.position.x + Math.cos(angle) * r, y, player.position.z + Math.sin(angle) * r),
+              bubbleMatTmp,
+            )
+            bubbleMatTmp.copyToArray(bubbleMatrices, i * 16)
+          }
+          juiceBubbles.thinInstanceSetBuffer('matrix', bubbleMatrices, 16, false)
+          juiceBubbles.setEnabled(true)
+        } else {
+          juiceBubbles.setEnabled(false)
+        }
+        dirty = true
+      }
+    }
     if (!dirty) return false
     dirty = false
     scene.render()
@@ -455,6 +606,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function setAtmosphere(night: number) {
+    nightLevel = Math.max(0, Math.min(1, night))
+    walkway?.setLanternGlow(nightLevel)
+    dirty = true
+  }
+
+  function setBestStreak(value: number) {
+    drawGateRecord(value)
+    dirty = true
+  }
+
+  function sipJuice() {
+    sipStartedAt = performance.now()
+    dirty = true
+  }
+
   function dispose() {
     disposed = true
   }
@@ -471,5 +638,5 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
   return { ready, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, clearKeys, stopWalking, setLite, setGripColor, dispose }
+    zoomCamera, resetCamera, setKey, clearKeys, stopWalking, setLite, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
 }

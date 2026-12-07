@@ -9,6 +9,13 @@ export const fireSmashChargeMax = 3
 export const pressureStreakStart = 10
 export const goodWindowFloor = 100
 export const perfectWindowFloor = 28
+export const clutchZoneRatio = 0.82
+
+export function isClutchTiming(feed: Feed, at: number) {
+  const window = timingWindowFor(feed)
+  const offset = Math.abs(at - feed.contact)
+  return offset >= window * clutchZoneRatio && offset <= window
+}
 
 export function rallySpeedScale(stroke: number) {
   return Math.max(rallySpeedFloor, rallySpeedDecay ** Math.max(0, stroke - 1))
@@ -100,7 +107,7 @@ type MatchState = {
 type ReturnDepth = 'short' | 'deep' | 'winner'
 export type RallyState = MatchState & (
   { phase: 'incoming'; notice?: ReceiveNotice; attempt?: MissAttempt; positionLesson?: 'move' | 'confirm' } |
-  { phase: 'return'; shot: Shot; receiverX: number; receiverDepth: number; openCorner: boolean; fireSmash: boolean; depth: ReturnDepth; until: number; from: Point; to: Point } |
+  { phase: 'return'; shot: Shot; receiverX: number; receiverDepth: number; openCorner: boolean; fireSmash: boolean; clutchSave: boolean; depth: ReturnDepth; until: number; from: Point; to: Point } |
   { phase: 'drop'; shot: Shot; attempt?: MissAttempt; until: number; from: Point; to: Point } |
   { phase: 'winner'; until: number; struckAt: number; from: Point; to: Point } |
   { phase: 'point' | 'finished'; until: number; result: RallyResult }
@@ -226,7 +233,7 @@ export function rallyShuttle(state: RallyState, at: number): Point {
     case 'incoming': return incomingPoint(state, at)
     case 'return': {
       const age = (at - state.shot.at) / (state.until - state.shot.at)
-      const arc = state.openCorner ? 2.6 : state.depth === 'deep' ? 4.8 : 2.1
+      const arc = state.clutchSave ? 5.8 : state.openCorner ? 2.6 : state.depth === 'deep' ? 4.8 : 2.1
       return shotPath(state.from, state.to, age, arc)
     }
     case 'drop': {
@@ -258,16 +265,17 @@ function returnShot(current: IncomingRally, shot: Shot, side: Side, receiverX: n
   const effectiveShot = stretched ? { ...shot, points: Math.max(40, shot.points - 28) } : shot
   const precision = effectiveShot.points - (side === feed.target ? 20 : 0)
   const perfect = !stretched && isPerfect(feed, effectiveShot)
-  const openCorner = perfect && side !== cover
+  const clutchSave = !perfect && isClutchTiming(feed, shot.at)
+  const openCorner = !clutchSave && perfect && side !== cover
   const nextCharge = perfect ? current.perfectCharge + 1 : 0
-  const fireSmash = nextCharge >= fireSmashChargeMax
+  const fireSmash = !clutchSave && nextCharge >= fireSmashChargeMax
   const perfectCharge = fireSmash ? 0 : nextCharge
   const baseDelta: 1 | 2 = openCorner ? 2 : 1
   const pointsDelta: 1 | 2 | 4 = fireSmash ? (baseDelta === 2 ? 4 : 2) : baseDelta
-  const depth: ReturnDepth = stretched ? 'short' : (openCorner || fireSmash) ? 'deep' : precision < 69 ? 'short' : 'deep'
+  const depth: ReturnDepth = clutchSave ? 'deep' : stretched ? 'short' : (openCorner || fireSmash) ? 'deep' : precision < 69 ? 'short' : 'deep'
   const targets = {
     short: [1.98, -2.58, 860] as const,
-    deep: [1.43, -6.36, fireSmash ? 740 : openCorner ? 840 : 1040] as const,
+    deep: [1.43, -6.36, clutchSave ? 1180 : fireSmash ? 740 : openCorner ? 840 : 1040] as const,
   }
   const [y, z, baseDuration] = targets[depth]
   const duration = Math.round(baseDuration * rallySpeedScale(current.stroke))
@@ -290,6 +298,7 @@ function returnShot(current: IncomingRally, shot: Shot, side: Side, receiverX: n
     receiverDepth,
     openCorner,
     fireSmash,
+    clutchSave,
     depth,
     until: shot.at + duration,
     from: incomingPoint(current, shot.at),

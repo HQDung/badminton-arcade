@@ -20,6 +20,14 @@ export function streakSignTier(streak: number): 0 | 1 | 2 {
   return 0
 }
 
+export function isPressureRimActive(streak: number) {
+  return streak >= streakLightTier2
+}
+
+export function shouldTriggerRecordFireworks(streak: number, previousBestStreak: number, alreadyCelebrated: boolean) {
+  return !alreadyCelebrated && previousBestStreak > 0 && streak > previousBestStreak
+}
+
 export type OpponentTelegraph = {
   kind: 'drive' | 'lift' | 'standard'
   crouch: number

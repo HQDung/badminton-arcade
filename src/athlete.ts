@@ -34,11 +34,17 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const form = blockFox ? box : ball
   const limb = blockFox ? blockBeam : beam
   const meshesBefore = scene.meshes.length
-  const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132')
-  const trim = paint('jersey piping', '#ffca80')
-  const panel = paint('jersey side panels', blockFox ? '#315650' : '#8b302b')
-  const shorts = paint('woven dark shorts', '#182538')
-  const skin = paint('skin', blockFox ? '#aa582f' : '#b77957')
+  const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132', blockFox ? 0.08 : 0)
+  const trim = paint('jersey piping', '#ffca80', 0.14)
+  const panel = paint('jersey side panels', blockFox ? '#315650' : '#8b302b', blockFox ? 0.07 : 0)
+  const shorts = paint('woven dark shorts', '#182538', blockFox ? 0.07 : 0)
+  const skin = paint('skin', blockFox ? '#aa582f' : '#b77957', blockFox ? 0.08 : 0)
+  if (blockFox) {
+    for (const mat of [uniform, panel, shorts, skin]) {
+      mat.specularColor = mat.diffuseColor.scale(0.30)
+      mat.specularPower = 36
+    }
+  }
   const hair = paint('hair', '#1b1822')
   const shoe = paint('shoe uppers', '#f2eadb')
   const sole = paint('gum rubber outsoles', '#ad7554')
@@ -294,7 +300,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const footfall = Vector3.Zero()
 
   function pose(beforeContact: number, shot?: Shot, sinceShot = 0, contact?: ContactPose,
-    prepare?: Smash, feed?: Feed, ready = 0, whiff = false, balance = 0, slumped = false) {
+    prepare?: Smash, feed?: Feed, ready = 0, whiff = false, balance = 0, slumped = false, lunge = 0) {
     const striking = whiff || (shot !== undefined && shot.timing !== 'miss')
     const window = feed ? timingWindowFor(feed) : hitWindow
     const hit = shot?.timing === 'hit'
@@ -315,12 +321,16 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       : 0
 
     const slumpDrop = slumped ? 0.055 : 0
-    pelvis.position.set(-0.035 + shiftX, readyHipHeight - hipDrop - 0.11 * ready - 0.043 * load * turn + lift - landing - slumpDrop,
+    const lungeMag = Math.abs(lunge)
+    pelvis.position.set(-0.035 + shiftX + lunge * 0.26,
+      readyHipHeight - hipDrop - 0.11 * ready - 0.043 * load * turn + lift - landing - slumpDrop - lungeMag * 0.15,
       baseZ + shiftZ)
-    shoulders.rotation.set(-0.075 + 0.29 * swing * turn + (slumped ? 0.24 : 0), (-0.42 * load + 0.94 * swing) * turn,
-      (0.06 * load - 0.19 * swing) * turn - balance * 0.12)
-    offArm.rotation.set((-0.78 * load + 0.95 * swing) * turn - Math.abs(balance) * 0.28, 0.22 * load * turn,
-      (-0.44 * load + 0.58 * swing) * turn - Math.abs(balance) * 0.55)
+    shoulders.rotation.set(-0.075 + 0.29 * swing * turn + (slumped ? 0.24 : 0) + lungeMag * 0.14,
+      (-0.42 * load + 0.94 * swing) * turn,
+      (0.06 * load - 0.19 * swing) * turn - balance * 0.12 - lunge * 0.34)
+    offArm.rotation.set((-0.78 * load + 0.95 * swing) * turn - Math.abs(balance) * 0.28 - lungeMag * 0.4,
+      0.22 * load * turn,
+      (-0.44 * load + 0.58 * swing) * turn - Math.abs(balance) * 0.55 - lungeMag * 0.45)
     poseRacket(swing, recover, direction, striking, contact)
     if (foxTail) foxTail.rotation.y = 0.11 + (0.32 * load - 0.47 * swing) * turn
     shadow.position.x = pelvis.position.x + 0.07
@@ -336,7 +346,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       const advanceStep = hit && isLead ? swing : 0
       const footLift = footfall.y * (1 - recover) + 0.058 * Math.sin(Math.PI * resetStep) + lift
         + 0.042 * Math.sin(Math.PI * advanceStep) * (1 - jump) * turn
-      foot.position.set(side * (0.23 + 0.04 * load * turn) - 0.035 + footfall.x * (1 - resetStep),
+      foot.position.set(side * (0.23 + 0.04 * load * turn + lungeMag * 0.18) - 0.035 + lunge * 0.16 + footfall.x * (1 - resetStep),
         footLift, baseZ + (isLead ? 0.16 : -0.08) + footfall.z * (1 - resetStep)
         + (hit ? (isLead ? 0.12 * load - 0.36 * swing : 0.075 * swing) * turn : 0))
       foot.rotation.y = side * -0.14

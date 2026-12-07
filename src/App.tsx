@@ -59,6 +59,7 @@ function rallyMessage(state: RallyState) {
       return ''
     case 'return':
       if (state.fireSmash) return `🔥 FIRE SMASH! +${state.lastPointsDelta ?? 2}`
+      if (state.clutchSave) return '⚡ Cứu cầu sát nút!'
       if (state.openCorner) return '+2 Perfect · Góc trống!'
       if (state.depth === 'short') return 'Trả ngắn · Kiki ép sân!'
       return ''
@@ -98,6 +99,7 @@ export function App() {
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
   const [atStringCounter, setAtStringCounter] = useState(false)
+  const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [showWalkGuide, setShowWalkGuide] = useState(false)
   const [swingMiss, setSwingMiss] = useState<MissAttempt['reason']>()
   const [timingCue, setTimingCue] = useState<TimingCue>('closed')
@@ -138,7 +140,8 @@ export function App() {
   const tutorial = !practicing && incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
   const showGesture = tutorial && incoming.feedNumber === 2
   const showFireSmash = phase === 'playing' && rally?.phase === 'return' && rally.fireSmash
-  const showPerfectBonus = phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && rally.lastPointsDelta === 2
+  const showClutchSave = phase === 'playing' && rally?.phase === 'return' && rally.clutchSave
+  const showPerfectBonus = phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && rally.lastPointsDelta === 2
   const perfectCharge = phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
   const playCue = swingMiss ? reasonLabel(swingMiss)
     : timingWindow ? (incoming && openingServe(incoming) ? 'CHẠM ĐỂ ĐÁNH!' : 'CHẠM!')
@@ -159,6 +162,7 @@ export function App() {
         onSwingMiss: setSwingMiss,
         onHall: setInHall,
         onStringCounter: setAtStringCounter,
+        onJuiceCounter: setAtJuiceCounter,
         onEntered: () => setPhase('playing'),
         onPaused: () => {
           courtGesture.current = null
@@ -173,6 +177,7 @@ export function App() {
           const nextStreak = keepBestNumber(bestStreakKey, bestStreakRef.current, result.bestStreak)
           bestStreakRef.current = nextStreak.best
           setBestStreak(nextStreak.best)
+          controller.current?.setBestStreak(nextStreak.best)
           updateQuest(finishGripMatch(questRef.current, result.corners))
           finishedAtRef.current = performance.now()
           setPhase('finished')
@@ -182,6 +187,7 @@ export function App() {
       controller.current = game
       game.setMuted(settings.current.mute)
       game.setReducedMotion(settings.current.reduce)
+      game.setBestStreak(bestStreakRef.current)
       await game.ready
       if (mounted) {
         if (questRef.current.status === 'equipped') game.setGripColor(lilacGrip)
@@ -448,8 +454,9 @@ export function App() {
       <section className="arena" aria-label={walking ? 'Nhà thi đấu 3D' : 'Sân cầu lông 3D'}>
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
-        {phase === 'playing' && (showFireSmash || showPerfectBonus || perfectCharge > 0 || (rally?.streak ?? 0) >= 2) && <div className="arena-header">
+        {phase === 'playing' && (showFireSmash || showClutchSave || showPerfectBonus || perfectCharge > 0 || (rally?.streak ?? 0) >= 2) && <div className="arena-header">
           {showFireSmash && <span key={`fire-${rally!.points}`} className="fire-badge" aria-live="polite">🔥 FIRE SMASH! +{rally!.lastPointsDelta}</span>}
+          {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Cứu cầu sát nút!</span>}
           {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">+2 Perfect!</span>}
           {!showFireSmash && perfectCharge > 0 && <span className="charge-badge" data-ready={perfectCharge === 2} aria-label={`Tích lửa ${perfectCharge} trên 3`}>
             🔥 {perfectCharge}/3
@@ -475,6 +482,12 @@ export function App() {
                     ? acceptOrEquip(quest) : switchUnlockedGrip(quest))}>
                     {quest.status === 'available' ? 'Nhận thử thách hai góc' : quest.status === 'ready' ? 'Gắn cán tím' : 'Dùng cán gốc'}
                   </button>)}
+              {atJuiceCounter && <button type="button" className="primary" onClick={() => {
+                controller.current?.unlockAudio()
+                controller.current?.sipJuice()
+              }}>
+                Uống nước cam
+              </button>}
               <div className="view-controls">
                 <button className="view-button" type="button" onClick={() => controller.current?.resetLobbyCamera()}>Sau lưng</button>
                 {inHall && <button ref={enterButton} className="primary" type="button" onClick={() => start('kiki', true)}>Vào sân</button>}

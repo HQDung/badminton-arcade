@@ -11,7 +11,7 @@ type Geometry = ReturnType<typeof makeGeometry>
 // The back face is +Z in both avatars. This closed strap lies over the shoulder
 // and meets the bag at both ends. Coordinates belong to the moving upper body.
 export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNode, duck: boolean) {
-  const { ball, beam, box, paint } = geometry
+  const { blockBeam, box, paint } = geometry
   const fabric = paint('sling canvas', '#263b46')
   const band = paint('sling webbing', '#45636b')
   const trim = paint('sling zipper', '#f3ba67')
@@ -19,7 +19,7 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
   if (!duck) {
     const badge = paint('jersey club badge', '#ffe2a1')
     box('jersey badge', 0.095, 1.307, -0.146, 0.079, 0.057, 0.016, badge).parent = anchor
-    beam('jersey badge mark', vector(0.075, 1.294, -0.156), vector(0.106, 1.324, -0.156), 0.012, fabric).parent = anchor
+    blockBeam('jersey badge mark', vector(0.075, 1.294, -0.156), vector(0.106, 1.324, -0.156), 0.012, fabric).parent = anchor
   }
   const bagX = duck ? 0.27 : 0.13
   const bagY = duck ? 0.79 : 1.02
@@ -28,10 +28,10 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
   const shoulderX = -0.14
   const front = -0.15
   const back = 0.08
-  ball('sling bag', bagX, bagY, bagZ, duck ? 0.41 : 0.31, 0.39, 0.19, fabric).parent = anchor
-  ball('sling front pocket', bagX + 0.014, bagY - 0.046, bagZ + 0.065, duck ? 0.33 : 0.26, 0.25, 0.095, band).parent = anchor
-  beam('zipper pull', vector(bagX + 0.09, bagY + 0.086, bagZ + 0.093),
-    vector(bagX + 0.045, bagY + 0.021, bagZ + 0.121), 0.026, trim).parent = anchor
+  box('sling bag', bagX, bagY, bagZ, duck ? 0.40 : 0.31, 0.38, 0.19, fabric).parent = anchor
+  box('sling front pocket', bagX + 0.014, bagY - 0.046, bagZ + 0.075, duck ? 0.32 : 0.25, 0.24, 0.09, band).parent = anchor
+  blockBeam('zipper pull', vector(bagX + 0.09, bagY + 0.086, bagZ + 0.098),
+    vector(bagX + 0.045, bagY + 0.021, bagZ + 0.125), 0.026, trim).parent = anchor
   const path = duck ? [
     vector(bagX, bagY + 0.135, bagZ + 0.067),
     vector(0.175, 0.972, 0.452),
@@ -59,15 +59,15 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
     vector(bagX + 0.12, bagY - 0.07, bagZ * 0.32),
     vector(bagX, bagY - 0.044, bagZ),
   ]
-  const strap = CreateTube('continuous sling strap', { path: Curve3.CreateCatmullRomSpline(path, 3).getPoints(), radius: duck ? 0.025 : 0.022, tessellation: 8 }, scene)
+  const strap = CreateTube('continuous sling strap', { path: Curve3.CreateCatmullRomSpline(path, 3).getPoints(), radius: duck ? 0.025 : 0.022, tessellation: 4 }, scene)
   strap.material = band
   strap.parent = anchor
   const start = vector(bagX - 0.08, bagY + 0.09, bagZ + 0.006)
   const collar = vector(bagX + 0.1, shoulderY + 0.034, bagZ)
   const tip = vector(bagX + 0.15, shoulderY + 0.153, bagZ + 0.015)
-  beam('stored racket shaft', start, collar, 0.023, fabric).parent = anchor
-  beam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
-  ball('racket butt cap', tip.x, tip.y, tip.z, 0.066, 0.034, 0.059, trim).parent = anchor
+  blockBeam('stored racket shaft', start, collar, 0.024, fabric).parent = anchor
+  blockBeam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
+  box('racket butt cap', tip.x, tip.y, tip.z, 0.066, 0.036, 0.062, trim).parent = anchor
 }
 
 const stride = 1.06
@@ -81,7 +81,7 @@ function footStep(phase: number, lift: number) {
 }
 
 export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode, visitorColors?: readonly [string, string]) {
-  const { ball, paint, beam } = geometry
+  const { box, paint, blockBeam } = geometry
   const root = new TransformNode('duck avatar', scene)
   root.parent = player
   const body = new TransformNode('duck body pivot', scene)
@@ -91,46 +91,47 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
   shell.position.y = -body.position.y
   shell.parent = body
 
-  const feathers = paint('duck feathers', visitorColors?.[0] ?? '#fac455')
-  const cream = paint('duck breast', visitorColors?.[1] ?? '#ffe2a1')
-  const orange = paint('duck bill and feet', '#e97a36')
+  const feathers = paint('duck feathers', visitorColors?.[0] ?? '#fac455', 0.06)
+  const cream = paint('duck breast', visitorColors?.[1] ?? '#ffe2a1', 0.06)
+  const orange = paint('duck bill and feet', '#e97a36', 0.06)
   const amber = paint('bill seam', '#ae4d2c')
   const eye = paint('duck eyes', '#2d252e')
   const spark = paint('eye glint', '#fff4d6', 0.35)
-  ball('duck body', 0, 0.77, 0.047, 0.96, 0.8, 0.96, feathers).parent = shell
-  ball('duck chest', 0, 0.77, -0.262, 0.67, 0.62, 0.41, cream).parent = shell
-  const tail = ball('duck tail', 0, 0.87, 0.416, 0.435, 0.215, 0.427, feathers)
-  tail.rotation.x = -0.35
+  // 100% Minecraft Voxel Duck: blocky body, chest, tail, head, bill, wings, eyes, ankles, and feet.
+  box('duck body', 0, 0.77, 0.047, 0.84, 0.72, 0.86, feathers).parent = shell
+  box('duck chest', 0, 0.75, -0.29, 0.62, 0.56, 0.34, cream).parent = shell
+  const tail = box('duck tail', 0, 0.88, 0.48, 0.38, 0.22, 0.34, feathers)
+  tail.rotation.x = -0.32
   tail.parent = shell
-  ball('duck head', 0, 1.29, -0.21, 0.7, 0.672, 0.65, feathers).parent = shell
-  ball('lower bill', 0, 1.13, -0.531, 0.33, 0.086, 0.29, amber).parent = shell
-  ball('upper bill', 0, 1.173, -0.556, 0.356, 0.107, 0.3, orange).parent = shell
+  box('duck head', 0, 1.31, -0.20, 0.62, 0.60, 0.58, feathers).parent = shell
+  box('lower bill', 0, 1.13, -0.54, 0.30, 0.08, 0.26, amber).parent = shell
+  box('upper bill', 0, 1.18, -0.57, 0.34, 0.10, 0.28, orange).parent = shell
   for (const side of [-1, 1]) {
-    const wing = ball('duck wing', side * 0.387, 0.819, 0.052, 0.24, 0.41, 0.59, cream)
-    wing.rotation.z = side * 0.19
-    wing.rotation.x = -0.14
+    const wing = box('duck wing', side * 0.44, 0.81, 0.05, 0.16, 0.38, 0.54, cream)
+    wing.rotation.z = side * 0.14
+    wing.rotation.x = -0.10
     wing.parent = shell
-    ball('duck eye', side * 0.249, 1.348, -0.421, 0.088, 0.118, 0.075, eye).parent = shell
-    ball('duck eye glint', side * 0.273, 1.374, -0.448, 0.025, 0.032, 0.025, spark).parent = shell
+    box('duck eye', side * 0.23, 1.36, -0.495, 0.082, 0.105, 0.036, eye).parent = shell
+    box('duck eye glint', side * 0.25, 1.385, -0.515, 0.026, 0.032, 0.022, spark).parent = shell
   }
   if (!visitorColors) makeSling(scene, geometry, shell, true)
   const feet = [-1, 1].map((side) => {
     const foot = new TransformNode('duck foot pivot', scene)
     foot.parent = root
-    foot.rotation.y = side * -0.18
-    beam('duck ankle', vector(0, 0.09, 0.045), vector(0, 0.565, 0.055), 0.089, orange).parent = foot
-    ball('webbed foot', 0, 0.082, -0.057, 0.246, 0.164, 0.37, orange).parent = foot
+    foot.rotation.y = side * -0.15
+    blockBeam('duck ankle', vector(0, 0.09, 0.045), vector(0, 0.52, 0.055), 0.092, orange).parent = foot
+    box('webbed foot', 0, 0.065, -0.055, 0.24, 0.13, 0.35, orange).parent = foot
     return foot
   })
 
-  function walk(distance: number, moving: boolean) {
+  function walk(distance: number, moving: boolean, bounceY = 0) {
     const phase = unitPhase(distance)
     const sway = moving ? Math.sin(phase * Math.PI * 2) : 0
     body.rotation.z = sway * 0.085
     body.rotation.y = sway * 0.04
-    body.position.y = 0.73 + (moving ? 0.023 * Math.abs(sway) : 0)
+    body.position.y = 0.73 + (moving ? 0.023 * Math.abs(sway) : bounceY)
     feet.forEach((foot, index) => {
-      const step = moving ? footStep((phase + index * 0.5) % 1, 0.11) : { y: 0, z: 0 }
+      const step = moving ? footStep((phase + index * 0.5) % 1, 0.11) : { y: bounceY * 0.35, z: 0 }
       foot.position.set(index ? 0.19 : -0.19, step.y, step.z)
     })
   }

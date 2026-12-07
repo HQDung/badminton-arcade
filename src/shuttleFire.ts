@@ -5,6 +5,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
 import { isPerfect } from './game'
+import { trailPaletteForGrip, type TrailPalette } from './gripQuest'
 import { rallyShuttle } from './rally'
 import type { RallyState } from './rally'
 
@@ -65,11 +66,20 @@ export function makeShuttleFire(scene: Scene, cameraPosition: Vector3) {
   const tangent = Vector3.Zero()
   const sight = Vector3.Zero()
   const across = Vector3.Zero()
+  let customTrail: TrailPalette | undefined
+
+  function setTrailColor(hex?: string) {
+    customTrail = trailPaletteForGrip(hex)
+  }
 
   function draw(state: RallyState, at: number, visible: boolean) {
     mesh.setEnabled(false)
     if (!visible || state.phase !== 'return' || state.shot.timing !== 'hit') return
-    const style = state.fireSmash ? fireSmash : isPerfect(state.feed, state.shot) ? precise : regular
+    const baseStyle = state.fireSmash ? fireSmash : isPerfect(state.feed, state.shot) ? precise : regular
+    // Preserve unmistakable crimson-gold Fire Smash flame; tint regular & Perfect trails to equipped grip color.
+    const style = !state.fireSmash && customTrail
+      ? { ...baseStyle, rim: customTrail.rim, core: customTrail.core }
+      : baseStyle
     const contact = state.shot.at
     const age = at - contact
     if (age <= 0 || age >= style.life || at >= state.until) return
@@ -114,5 +124,5 @@ export function makeShuttleFire(scene: Scene, cameraPosition: Vector3) {
     mesh.setEnabled(true)
   }
 
-  return { mesh, draw }
+  return { mesh, draw, setTrailColor }
 }

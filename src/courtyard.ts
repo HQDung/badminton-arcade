@@ -1,4 +1,3 @@
-import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -14,7 +13,7 @@ export type StallFallback = 'juice' | 'strings' | 'stringMachine'
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => Mesh
 
 export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void, selectFallback: (stall?: StallFallback) => void) {
-  const { paint, ball, box, beam } = geometry
+  const { paint, box, blockBeam } = geometry
   const neutral = paint('courtyard props', '#ffffff')
   const cream = '#fff0d3'
   const wood = '#ac704f'
@@ -22,24 +21,19 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const charcoal = '#334d54'
   const clay = '#cb604b'
   const signs: Mesh[] = []
+  // Chamfered 8-sided voxel ring (wheels, racket frame).
   const ring = (name: string, x: number, y: number, z: number, w: number, h: number, thickness: number,
     hex: string, horizontal = false, tilt = 0) => {
-    const mesh = CreateTorus(name, { diameter: 1, thickness, tessellation: 16 }, scene)
+    const mesh = CreateTorus(name, { diameter: 1, thickness, tessellation: 8 }, scene)
     mesh.scaling.set(w, 1, h)
     if (!horizontal) mesh.rotationQuaternion = Quaternion.RotationAxis(vector(0, 0, 1), tilt)
       .multiply(Quaternion.RotationAxis(vector(1, 0, 0), Math.PI / 2))
+    else mesh.rotation.y = Math.PI / 8
     mesh.position.set(x, y, z)
     decorate(mesh, hex)
   }
   const rod = (name: string, a: [number, number, number], b: [number, number, number], width: number, hex: string) =>
-    decorate(beam(name, vector(...a), vector(...b), width, neutral), hex)
-  const cylinder = (name: string, x: number, y: number, z: number, bottom: number, top: number, height: number, hex: string) => {
-    const mesh = CreateCylinder(name, { diameterBottom: bottom, diameterTop: top, height, tessellation: 10 }, scene)
-    mesh.position.set(x, y, z)
-    decorate(mesh, hex)
-  }
-  const round = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, hex: string) =>
-    decorate(ball(name, x, y, z, w, h, d, neutral), hex)
+    decorate(blockBeam(name, vector(...a), vector(...b), width, neutral), hex)
   const sign = (text: string, accent: string, x: number, y: number, z: number, w: number, h: number) =>
     signs.push(gymSign(scene, geometry, text, accent, x, y, z, w, h))
 
@@ -62,24 +56,30 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     const hex = i % 2 ? cream : clay
     block(hex, x, 2.94, jz, 0.319, 0.06, 1.45).rotation.x = 0.28
     block(hex, x, 2.68, jz + 0.71, 0.319, 0.19, 0.05)
-    round('canvas scallop', x, 2.588, jz + 0.71, 0.318, 0.137, 0.055, hex)
+    block(hex, x, 2.575, jz + 0.71, 0.26, 0.09, 0.055)
   }
   const [headerX, headerY, headerZ] = juiceAnchors.header
   sign('NƯỚC ÉP', '#ffedb3', juice.x + headerX, headerY, jz + headerZ, 1.36, 0.38)
   selectFallback()
+  // Stepped voxel half-orange slice sign (Minecraft pixel arch).
   const [sliceX, sliceY, sliceZ] = juiceAnchors.orangeSlice
   const citrus = { x: juice.x + sliceX, y: sliceY, z: jz + sliceZ }
-  for (const [diameter, offset, hex] of [[0.94, 0, '#dc6f27'], [0.82, 0.038, cream], [0.74, 0.061, '#f9973e']] as const) {
-    const slice = CreateCylinder('orange slice sign', { diameter, height: 0.06, arc: 0.5, enclose: true, tessellation: 18 }, scene)
-    slice.rotation.x = Math.PI / 2
-    slice.position.set(citrus.x, citrus.y, citrus.z + offset)
-    decorate(slice, hex)
+  const orangeRows: readonly [number, number, number, number][] = [
+    [0.06, 0.94, 0.82, 0.72],
+    [0.18, 0.88, 0.76, 0.64],
+    [0.30, 0.74, 0.62, 0.50],
+    [0.41, 0.50, 0.36, 0.24],
+  ]
+  for (const [dy, rindW, pithW, pulpW] of orangeRows) {
+    block('#dc6f27', citrus.x, citrus.y + dy, citrus.z, rindW, 0.12, 0.065)
+    block(cream, citrus.x, citrus.y + dy, citrus.z + 0.036, pithW, 0.11, 0.04)
+    block('#f9973e', citrus.x, citrus.y + dy, citrus.z + 0.06, pulpW, 0.10, 0.032)
   }
   for (let i = 1; i < 5; i++) {
     const angle = i * Math.PI / 5
-    const z = citrus.z + 0.095
-    rod('orange segment', [citrus.x, citrus.y + 0.012, z],
-      [citrus.x + 0.359 * Math.cos(angle), citrus.y + 0.359 * Math.sin(angle), z], 0.025, cream)
+    const z = citrus.z + 0.088
+    rod('orange segment', [citrus.x, citrus.y + 0.02, z],
+      [citrus.x + 0.34 * Math.cos(angle), citrus.y + 0.34 * Math.sin(angle), z], 0.024, cream)
   }
   selectFallback('juice')
   block('#5eb0ad', juice.x - 0.63, 1.16, jz - 0.06, 0.71, 0.31, 0.51)
@@ -88,14 +88,14 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const [i, hex] of ['#edaa42', '#d3714e', '#96b764', '#f5bb54'].entries()) {
     const x = juice.x + 0.05 + i * 0.225
     const z = jz + (i % 2 ? 0.22 : 0.15)
-    cylinder('juice bottle', x, 1.207, z, 0.148, 0.129, 0.29, hex)
-    cylinder('bottle label', x, 1.195, z, 0.15, 0.15, 0.098, '#fff0cb')
-    cylinder('bottle neck', x, 1.37, z, 0.087, 0.072, 0.069, hex)
-    cylinder('bottle cap', x, 1.415, z, 0.08, 0.08, 0.027, trim)
+    block(hex, x, 1.207, z, 0.135, 0.28, 0.135)
+    block('#fff0cb', x, 1.195, z, 0.145, 0.095, 0.145)
+    block(hex, x, 1.37, z, 0.078, 0.068, 0.078)
+    block(trim, x, 1.415, z, 0.084, 0.028, 0.084)
   }
   block(wood, juice.x + 0.87, 1.074, jz + 0.31, 0.48, 0.09, 0.32)
-  for (let i = 0; i < 6; i++) round('oranges', juice.x + 0.73 + i % 3 * 0.145,
-    1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.157, 0.151, 0.153, i % 2 ? '#f6a74a' : '#eb8533')
+  for (let i = 0; i < 6; i++) block(i % 2 ? '#f6a74a' : '#eb8533', juice.x + 0.73 + i % 3 * 0.145,
+    1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.14, 0.14, 0.14)
   selectFallback()
   const [menuX, menuY, menuZ] = juiceAnchors.menu
   sign('CAM · ỔI · CHANH', '#f3d099', juice.x + menuX, menuY, jz + menuZ, 1.08, 0.21)
@@ -120,7 +120,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
       rod('bicycle frame', [bike.x + x0, y0, bike.z], [bike.x + x1, y1, bike.z], 0.046, frame)
     }
     rod('seat tube', [bike.x - 0.19, 0.74, bike.z], [bike.x - 0.23, 0.857, bike.z], 0.025, charcoal)
-    round('bike saddle', bike.x - 0.25, 0.88, bike.z, 0.23, 0.05, 0.146, charcoal)
+    block(charcoal, bike.x - 0.25, 0.88, bike.z, 0.22, 0.055, 0.14)
     rod('steerer', [bike.x + 0.33, 0.72, bike.z], [bike.x + 0.28, 0.98, bike.z], 0.029, charcoal)
     rod('handlebar', [bike.x + 0.28, 0.98, bike.z - 0.145], [bike.x + 0.28, 0.98, bike.z + 0.145], 0.04, charcoal)
   }
@@ -138,33 +138,31 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   selectFallback()
   sign('ĐAN VỢT', '#e3cff4', sx - 0.38, 2.53, sz - 0.27, 1.14, 0.42)
   sign('20–28 LBS', '#f7deb6', sx - 0.37, 2.15, sz - 0.274, 1.04, 0.25)
-  // An upright spool marks the stall at a distance, even before either GLB arrives.
+  // Stepped voxel string spool badge & counter spools.
   const badgeX = sx + 0.57
   const badgeY = 2.40
   const badgeZ = sz - 0.123
-  for (const [diameter, depth, z, hex] of [
-    [0.68, 0.06, badgeZ - 0.117, '#634f7f'],
-    [0.54, 0.151, badgeZ - 0.041, '#e5bd61'],
-    [0.68, 0.05, badgeZ + 0.059, '#634f7f'],
-    [0.43, 0.02, badgeZ + 0.09, '#f1d28e'],
-    [0.168, 0.022, badgeZ + 0.109, charcoal],
-    [0.083, 0.023, badgeZ + 0.122, cream],
+  for (const [w, depth, z, hex] of [
+    [0.64, 0.06, badgeZ - 0.117, '#634f7f'],
+    [0.50, 0.15, badgeZ - 0.041, '#e5bd61'],
+    [0.64, 0.05, badgeZ + 0.059, '#634f7f'],
+    [0.42, 0.024, badgeZ + 0.09, '#f1d28e'],
+    [0.17, 0.024, badgeZ + 0.11, charcoal],
+    [0.085, 0.024, badgeZ + 0.124, cream],
   ] as const) {
-    const disk = CreateCylinder('string spool badge', { diameter, height: depth, tessellation: 18 }, scene)
-    disk.position.set(badgeX, badgeY, z)
-    disk.rotation.x = Math.PI / 2
-    decorate(disk, hex)
+    block(hex, badgeX, badgeY, z, w, w * 0.76, depth)
+    block(hex, badgeX, badgeY, z, w * 0.76, w, depth)
   }
-  for (const z of [badgeZ - 0.09, badgeZ - 0.044, badgeZ + 0.002]) {
-    ring('wound thread ridge', badgeX, badgeY, z, 0.535, 0.535, 0.023, '#a9854c')
+  for (const z of [badgeZ - 0.085, badgeZ - 0.041, badgeZ + 0.003]) {
+    block('#a9854c', badgeX, badgeY, z, 0.52, 0.40, 0.02)
   }
   rod('loose string on badge', [badgeX + 0.17, badgeY - 0.21, badgeZ + 0.039],
     [badgeX + 0.28, badgeY - 0.40, badgeZ + 0.041], 0.035, '#a9854c')
   for (const [i, hex] of ['#bbd07e', '#dd8a72', '#d7e5d8'].entries()) {
     const z = sz - 0.24 + i * 0.22
-    cylinder('string spool flange', sx - 0.83, 1.075, z, 0.195, 0.195, 0.059, charcoal)
-    cylinder('wound strings', sx - 0.83, 1.131, z, 0.143, 0.143, 0.098, hex)
-    cylinder('string spool flange', sx - 0.83, 1.19, z, 0.185, 0.185, 0.039, charcoal)
+    block(charcoal, sx - 0.83, 1.075, z, 0.19, 0.055, 0.19)
+    block(hex, sx - 0.83, 1.131, z, 0.14, 0.098, 0.14)
+    block(charcoal, sx - 0.83, 1.19, z, 0.18, 0.038, 0.18)
   }
   const racketX = sx - 0.08
   const racketZ = sz + 0.12
@@ -184,7 +182,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     const span = Math.sqrt(1 - (v / 0.183) ** 2)
     const a = i < 5 ? vector(racketX - 0.23 * span, 1.329, racketZ + v) : vector(racketX + v, 1.334, racketZ - 0.169 * span)
     const b = i < 5 ? vector(racketX + 0.23 * span, 1.329, racketZ + v) : vector(racketX + v, 1.334, racketZ + 0.169 * span)
-    const line = beam('weaving string', a, b, 0.008, thread)
+    const line = blockBeam('weaving string', a, b, 0.009, thread)
     line.parent = demo
     return line
   })
@@ -192,8 +190,8 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   crank.parent = demo
   crank.position.set(sx + 0.75, 1.28, sz + 0.25)
   const metal = paint('tensioner lever', '#43555a')
-  beam('crank lever', vector(0, 0, 0), vector(0.135, 0, 0), 0.024, metal).parent = crank
-  ball('crank handle', 0.135, 0, 0.018, 0.044, 0.044, 0.079, metal).parent = crank
+  blockBeam('crank lever', vector(0, 0, 0), vector(0.135, 0, 0), 0.026, metal).parent = crank
+  box('crank handle', 0.135, 0, 0.022, 0.048, 0.048, 0.082, metal).parent = crank
   const jaw = box('sliding tensioner jaw', racketX, 1.385, racketZ - 0.19, 0.105, 0.096, 0.082, metal)
   jaw.parent = demo
   function stringAt(progress: number) {
@@ -214,15 +212,15 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
       5.95, 0.14, 2.84).rotation.x = side * 0.29
     for (const windowX of [-1.42, 1.22]) block('#54747a', x + windowX, height - 0.58, z - 2.417, 0.76, 0.72, 0.035)
   }
+  // Stepped Minecraft voxel clouds matching stadium sky clouds.
   const cloud = paint('soft white cloud', '#fff9e7', 0.7)
   cloud.disableLighting = true
   cloud.emissiveColor.copyFromFloats(0.95, 0.97, 0.98)
   const clouds: Mesh[] = []
   for (const [x, y, z, size] of [[-6.1, 11.6, 16.8, 0.9], [5.3, 13.0, 16.1, 1.14], [-13, 10.8, 39, 1.4],
     [9, 12, 43, 1.5], [-17, 10.2, 20, 1.1], [18, 12.8, 23, 1.6]]) {
-    for (const [dx, dy, w, h] of [[-1.5, 0, 2.4, 0.61], [-0.48, 0.32, 2.4, 1.04], [0.69, 0.19, 2.85, 0.89], [1.9, 0, 1.7, 0.60]]) {
-      clouds.push(ball('cloud', x + dx * size, y + dy * size, z, w * size, h * size, 1.64 * size, cloud))
-    }
+    clouds.push(box('voxel cloud base', x, y, z, 4.6 * size, 0.68 * size, 2.2 * size, cloud))
+    clouds.push(box('voxel cloud top', x - 0.45 * size, y + 0.56 * size, z - 0.12 * size, 2.8 * size, 0.52 * size, 1.7 * size, cloud))
   }
   return { signs, clouds, demo, stringAt }
 }

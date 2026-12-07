@@ -21,7 +21,7 @@ type Particle = {
   b: number
 }
 
-const capacity = 36
+const capacity = 84
 const zeroScale = Vector3.Zero()
 const unitQuat = Quaternion.Identity()
 
@@ -112,6 +112,27 @@ export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typ
     }
   }
 
+  function emitCornerFireworks() {
+    const corners: [number, number][] = [[-3.3, -6.9], [3.3, -6.9], [-3.3, 6.9], [3.3, 6.9]]
+    const palette = ['#ffef5c', '#ff5a36', '#4ff2ff', '#d3f65a', '#ff7ae5']
+    for (const [cx, cz] of corners) {
+      for (let i = 0; i < 12; i++) {
+        const angle = (i / 12) * Math.PI * 2 + (rand() - 0.5) * 0.4
+        const radial = 0.7 + rand() * 1.6
+        spawn(
+          cx, 0.35 + rand() * 0.4, cz,
+          Math.cos(angle) * radial,
+          4.2 + rand() * 2.6,
+          Math.sin(angle) * radial,
+          5.2,
+          0.11 + rand() * 0.06,
+          0.75 + rand() * 0.35,
+          palette[(i + Math.round(Math.abs(cx + cz))) % palette.length],
+        )
+      }
+    }
+  }
+
   function clear() {
     for (const p of pool) p.active = false
     activeCount = 0
@@ -166,5 +187,5 @@ export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typ
     mesh.setEnabled(true)
   }
 
-  return { mesh, emitFootDust, emitImpactSparks, update, clear }
+  return { mesh, emitFootDust, emitImpactSparks, emitCornerFireworks, update, clear }
 }

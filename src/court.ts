@@ -1,6 +1,6 @@
 import { makeCourtArchitecture } from './courtArchitecture'
 import { nightTargetForStreak, stepNightFactor } from './atmosphere'
-import { nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph } from './feel'
+import { nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, shouldTriggerRecordFireworks } from './feel'
 import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
@@ -49,6 +49,7 @@ type Callbacks = {
   onGuide: (guide: ReceiverGuide) => void
   onHall: (inside: boolean) => void
   onStringCounter: (near: boolean) => void
+  onJuiceCounter: (near: boolean) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -62,6 +63,8 @@ export type GameController = {
   practiceMiss: (miss: MissReplay) => void
   closeTraining: () => void
   setGripColor: (hex?: string) => void
+  setBestStreak: (value: number) => void
+  sipJuice: () => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
@@ -302,7 +305,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const effects = [shuttle, shuttleShadow, cue, innerCue, landing, flash, sparks, prediction, predictionTarget, fire.mesh, voxelParticles.mesh, targets]
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter)
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter)
   let inLobby = false
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
@@ -366,6 +369,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     Color4.LerpToRef(afternoonSky, nightSky, clamped, scene.clearColor)
     gym.setAtmosphere?.(clamped)
     venue.setAtmosphere(clamped)
+    lobby.setAtmosphere(clamped)
     architecture.setFloodlightGlow(clamped)
     floodlightNightFn?.(scene, clamped)
   }
@@ -386,6 +390,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let strokeContact: ContactPose | undefined
   let fireCheerAt = -Infinity
   let nearMissFreeze: { startedAt: number; frozenAt: number } | undefined
+  let previousBestStreak = 0
+  let recordCelebrated = false
   const corkAxis = Vector3.FromArray(shuttleCorkAxis)
 
   function setTimingWindow(cue: TimingCue) {
@@ -475,7 +481,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   function animateRallySwing(state: RallyReturn) {
     setStrokeContact(state)
     const perfect = isPerfect(state.feed, state.shot)
-    audio.swing(state.fireSmash || state.openCorner ? 1 : 0.56, perfect)
+    audio.swing(state.fireSmash || state.openCorner ? 1 : state.clutchSave ? 0.78 : 0.56, perfect)
+    if (state.clutchSave) {
+      audio.step()
+      if (!reducedMotion) {
+        const dir = state.shot.side === 'left' ? -1 : 1
+        voxelParticles.emitFootDust(player.position.x, player.position.z + athlete.baseZ, dir)
+      }
+    }
     if (perfect || state.fireSmash) {
       voxelParticles.emitImpactSparks(state.from.x, state.from.y, state.from.z, state.fireSmash)
     }
@@ -483,6 +496,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fireCheerAt = state.shot.at
       audio.finishingStrike()
       audio.rallyLift()
+    }
+    if (shouldTriggerRecordFireworks(state.streak, previousBestStreak, recordCelebrated)) {
+      recordCelebrated = true
+      if (!reducedMotion) voxelParticles.emitCornerFireworks()
+      audio.applause(6)
     }
   }
 
@@ -595,10 +613,13 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const isMissMood = state.phase === 'drop' || state.phase === 'finished' || whiffing
     const isFireMood = (state.phase === 'return' && state.fireSmash) || (at - fireCheerAt >= 0 && at - fireCheerAt < 1100)
     const balance = state.phase === 'incoming' ? Math.max(-1, Math.min(1, (point.x - player.position.x) * 0.55)) : 0
+    const clutchLunge = state.phase === 'return' && state.clutchSave && age >= 0 && age < 380
+      ? (state.receive !== 0 ? state.receive : state.shot.side === 'left' ? -1 : 1) * Math.sin(Math.PI * Math.min(1, age / 380))
+      : 0
     if (running) athlete.walk(receiverDistance, true, Math.abs(x) > Math.abs(z) ? Math.sign(x) : 0)
     else athlete.pose(state.phase === 'incoming' ? at - feed.contact : -1000, whiffing ? whiff : returned,
       whiffing ? whiffAge : age, whiffing ? undefined : strokeContact, 'standing', feed,
-      firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : 0, whiffing, balance, isMissMood)
+      firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : 0, whiffing, balance, isMissMood, clutchLunge)
     const lookX = (point.x - player.position.x) * 0.12
     const lookY = -(point.y - 1.55) * 0.14
     athlete.setExpression(isMissMood ? 'miss' : isFireMood ? 'fire' : 'normal', lookX, lookY, at, reducedMotion)
@@ -802,6 +823,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     heardServe = heardAttack = undefined
     fireCheerAt = -Infinity
     nearMissFreeze = undefined
+    recordCelebrated = false
     voxelParticles.clear()
     selectRival(opponent)
     effects.forEach((effect) => effect.setEnabled(false))
@@ -1073,7 +1095,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setGripColor(hex) {
       athlete.setGripColor(hex)
       lobby.setGripColor(hex)
+      fire.setTrailColor(hex)
       needsRender = true
+    },
+    setBestStreak(value) {
+      previousBestStreak = Math.max(0, value)
+      lobby.setBestStreak(previousBestStreak)
+    },
+    sipJuice() {
+      lobby.sipJuice()
     },
     tapLobby(x, y) {
       if (inLobby) lobby.tap(x, y)
