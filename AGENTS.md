@@ -1,0 +1,83 @@
+# AGENTS.md — Shared Context for Badminton Arcade
+
+This file gives any contributor's AI coding agent the exact shared context, architecture rules, and quality gates used on **Badminton Arcade**.
+
+## 1. Project Identity & Direction
+
+- **Project:** Badminton Arcade (`https://github.com/HQDung/badminton-arcade`, deployed on `gh-pages` at `https://hqdung.github.io/badminton-arcade/`).
+- **Language:**
+  - Communicate concisely with the owner/contributors in **Vietnamese** (unless they prompt in another language).
+  - All **in-game UI copy** (`src/App.tsx`, `src/ShotReview.tsx`, `index.html` `lang="vi"`) is in **Vietnamese**.
+  - Code identifiers, file names, and technical comments are in English.
+- **Product Vision & Inspiration:**
+  - Inspired by *Chợ MacLife*: a living 3D club space with interactive stations and shortcuts into activities.
+  - **Mobile-first, one-handed 3D badminton arcade** ("mở link là vào"): opens directly onto the singles match court vs **Kiki**, while letting players walk out to the 3D indoor foyer, courtyard, stalls (String Counter quest, Juice Stand), and coastal lookout via **Về nhà thi đấu**.
+  - Currently a **static client-only web app** (no backend, no multiplayer). Persistence uses `localStorage` keys prefixed with `badminton-arcade.*`. Do not introduce backend services or multiplayer unless explicitly asked.
+
+## 2. Tech Stack
+
+- **TypeScript `^6.0.3`** (`strict: true`, `ES2022`, `moduleResolution: Bundler`)
+- **Babylon.js `^9.38.0`** (`@babylonjs/core`, `@babylonjs/loaders`) — WebGL renderer with tree-shaken submodule imports
+- **React `^19.3.1` + React DOM `^19.3.1`** — HUD, touch/pointer controls, overlays, accessibility
+- **Vite `^8.4.0`** — dev server and production bundler
+- **Vitest `^5.1.2`** — unit tests, AST hot-path checks, and Babylon `NullEngine` rig/stroke tests
+- **3D Pipeline:** Forma (`forma-3d@0.4.2`) for `.forma` → `.glb` props/architecture; optional Python 3 + Pillow (`scripts/prepare-zinnia.py`) for licensed character packing
+
+## 3. Architecture & Non-Negotiable Code Rules
+
+### A. Strict Layer Separation (Pure Logic vs. 3D Renderer vs. React UI)
+1. **Pure Gameplay & Math (`src/*.ts`, no Babylon/DOM imports):**
+   - Modules like `game.ts`, `rally.ts`, `feel.ts`, `stroke.ts`, `courtGesture.ts`, `courtClock.ts`, `joystick.ts`, `walkmap.ts`, `outdoor.ts`, `gripQuest.ts`, `perf.ts` hold deterministic, seeded (`rallySeed = 73129`), monotonic-clock rules and math.
+   - Keep pure rules decoupled from `Scene`, `Mesh`, and `window`/`document` so Vitest tests run fast and deterministically.
+2. **3D Babylon Layer (`court.ts`, `lobby.ts`, `gym.ts`, `venue.ts`, `courtyard.ts`, `walkway.ts`, `sunsetSky.ts`, `courtArchitecture.ts`, `athlete.ts`, `rigged.ts`, `shuttle.ts`, `shuttleFire.ts`, etc.):**
+   - Always use **tree-shaken ES imports** (`@babylonjs/core/Maths/math.vector`, etc.), never import from the `@babylonjs/core` root barrel.
+   - Scene uses right-handed coordinates (`scene.useRightHandedSystem = true`).
+   - `Engine` intentionally uses `adaptToDeviceRatio: false` (1 render pixel per CSS pixel; DOM UI uses native DPR).
+   - Automatic performance governor (`src/perf.ts`) steps quality down (levels `1..3`) when smoothed frame time stays above `33 ms` for `60` frames, and never steps back up in-session.
+3. **React UI Layer (`App.tsx`, `ShotReview.tsx`):**
+   - Keeps per-frame state inside Babylon (`court.ts`) and updates React via callbacks/events (`onRally`, `onTimingWindow`, `onGuide`, `onFinish`, etc.).
+
+### B. Zero-Allocation Hot-Path Rule (`*.hot.ts`) — Enforced by CI/Tests
+Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
+- Code executed per-frame inside `engine.runRenderLoop` must live in `*.hot.ts` (currently `src/voxelParticles.hot.ts`, `src/atmosphere.hot.ts`).
+- **Inside functions in `*.hot.ts`, ALL allocations are banned** and enforced by AST inspection in `src/hot.test.ts`:
+  - Banned inside functions: `new`, `{ ... }` object literals, `[ ... ]` array literals, `() =>` arrow functions, function expressions/declarations, classes, template strings (`` `...${...}` ``), and spread (`...`).
+- Pre-allocate scratch vectors, matrices, colors, and typed arrays at **module scope**, then mutate in-place (`set`, `setAll`, `copyFromFloats`, etc.).
+- Event-driven allocations (spawning bursts, starting effects) belong in non-hot `.ts` files that pass primitives into `.hot.ts`.
+
+### C. Character Rigs, Court Symmetry & Fallbacks
+- Singles court geometry & lanes are mirror-symmetric (`receiveSpacing = 2.02`, `contactSpacing = 2.25`, `baseline = 6.68`, `singlesSideline = 2.58` in `src/rally.ts`).
+- Rigid block character arms (Zinnia, Kiki, Bruno, procedural athletes): **never stretch `arm.scaling.y`**; rotate the shoulder cleanly and lean torso if needed (verified by `src/stroke.test.ts`).
+- Every lazily loaded 3D asset (`.glb`, `.glb.gz`, Forma stall/architecture modules, Plumberry characters) **must keep a procedural Babylon fallback** so the game still works if an asset is missing or slow to load.
+
+## 4. 3D Assets & Licensing Boundaries
+
+- **Never commit Plumberry Plains Vol. 2 source files or generated modules:**  
+  `src/zinnia.generated.ts`, `src/kiki.generated.ts`, `src/bruno.generated.ts`, and `src/orson.generated.ts` are intentionally `.gitignore`d per `TERMS.md` (see `docs/ASSETS.md`).
+  - `import.meta.glob` in `zinnia.ts`, `kiki.ts`, `bruno.ts`, `orson.ts` loads them if present locally and falls back cleanly when absent.
+- **Forma `.forma` sources** live under `src/assets/**/forma/`. When editing Forma sources, regenerate and verify with:
+  ```bash
+  python3 scripts/export-forma-models.py src/assets
+  node scripts/verify-forma-models.mjs
+  ```
+- Only add external assets with compatible licenses (CC0 or embed-permitted) and document source, license, verification date, and byte sizes in `docs/ASSETS.md`.
+
+## 5. Verification & Working Conventions
+
+### Mandatory Checks Before Pushing / Opening a PR
+Run all of these and report exact observed outcomes:
+```bash
+npm test          # Vitest: pure rules, walkmap, hot.test.ts AST check, stroke.test.ts NullEngine
+npm run build     # tsc --noEmit && vite build
+git diff --check  # whitespace / conflict-marker check
+```
+If `.forma` assets or `.json` model specs changed, also run:
+```bash
+node scripts/verify-forma-models.mjs
+```
+
+### QA & Performance Rules
+- **Mobile-first visual target:** `390 × 844` portrait (DPR 2) is the primary viewport; desktop is secondary.
+- **Performance claims:** An allocation site or static check alone is not proof of frame hitching; when making design changes for performance, measure real-device/browser p95 frame time before and after.
+- **Truthfulness:** Distinguish clearly between proposals, approved decisions, and verified results. Never report tests, builds, or visual checks as passing unless you ran them after your final edit and observed the exact result.
+- **Git & Checkout Hygiene:** Work directly in the repo checkout (avoid leaving stray worktrees, temp scripts, or untracked artifacts). Use conventional commit prefixes (`feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `docs:`). Do not deploy/push to `gh-pages` unless explicitly requested.
