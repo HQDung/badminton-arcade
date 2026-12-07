@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nightFullStreak, nightStartStreak, nightTargetForStreak, nightTransitionMs, stepNightFactor } from './atmosphere'
+import { nightFullStreak, nightStartStreak, nightTargetForStreak, nightTransitionMs, stepNightFactor } from './atmosphere.hot'
 import { pressureStreakStart } from './rally'
 
 describe('Phương án 3 — Chuyển cảnh Chiều → Hoàng hôn → Đêm Đầy Sao theo độ khó', () => {
