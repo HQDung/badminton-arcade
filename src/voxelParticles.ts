@@ -1,29 +1,9 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import type { makeGeometry } from './geometry'
-
-type Particle = {
-  active: boolean
-  age: number
-  life: number
-  x: number
-  y: number
-  z: number
-  vx: number
-  vy: number
-  vz: number
-  gravity: number
-  size: number
-  r: number
-  g: number
-  b: number
-}
-
-const capacity = 84
-const zeroScale = Vector3.Zero()
-const unitQuat = Quaternion.Identity()
+import { capacity, stepParticles } from './voxelParticles.hot'
+import type { HotParticle } from './voxelParticles.hot'
 
 export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>) {
   const material = paint('voxel particles', '#ffffff')
@@ -36,13 +16,10 @@ export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typ
 
   const matrices = new Float32Array(capacity * 16)
   const colors = new Float32Array(capacity * 4)
-  const pool: Particle[] = Array.from({ length: capacity }, () => ({
+  const pool: HotParticle[] = Array.from({ length: capacity }, () => ({
     active: false, age: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, gravity: 0, size: 0.05, r: 1, g: 1, b: 1,
   }))
 
-  const matrix = Matrix.Identity()
-  const pos = Vector3.Zero()
-  const scale = Vector3.One()
   let cursor = 0
   let activeCount = 0
   let seed = 1337
@@ -148,37 +125,8 @@ export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typ
       mesh.setEnabled(false)
       return
     }
-    const dt = Math.min(0.05, Math.max(0, deltaMs / 1000))
-    let alive = 0
-    for (let i = 0; i < capacity; i++) {
-      const p = pool[i]
-      if (!p.active) {
-        Matrix.ComposeToRef(zeroScale, unitQuat, pos.set(0, -10, 0), matrix)
-        matrix.copyToArray(matrices, i * 16)
-        colors.set([0, 0, 0, 0], i * 4)
-        continue
-      }
-      p.age += dt
-      if (p.age >= p.life) {
-        p.active = false
-        Matrix.ComposeToRef(zeroScale, unitQuat, pos.set(0, -10, 0), matrix)
-        matrix.copyToArray(matrices, i * 16)
-        colors.set([0, 0, 0, 0], i * 4)
-        continue
-      }
-      alive++
-      p.vy -= p.gravity * dt
-      p.x += p.vx * dt
-      p.y = Math.max(0.03, p.y + p.vy * dt)
-      p.z += p.vz * dt
-      const t = 1 - p.age / p.life
-      const s = p.size * (0.35 + 0.65 * t)
-      Matrix.ComposeToRef(scale.setAll(s), unitQuat, pos.set(p.x, p.y, p.z), matrix)
-      matrix.copyToArray(matrices, i * 16)
-      colors.set([p.r, p.g, p.b, 1], i * 4)
-    }
-    activeCount = alive
-    if (alive === 0) {
+    activeCount = stepParticles(pool, matrices, colors, deltaMs)
+    if (activeCount === 0) {
       mesh.setEnabled(false)
       return
     }

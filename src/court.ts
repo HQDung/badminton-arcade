@@ -1,5 +1,5 @@
 import { makeCourtArchitecture } from './courtArchitecture'
-import { nightTargetForStreak, stepNightFactor } from './atmosphere'
+import { nightTargetForStreak, stepNightFactor } from './atmosphere.hot'
 import { nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, shouldTriggerRecordFireworks } from './feel'
 import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
