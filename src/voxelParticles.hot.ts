@@ -19,16 +19,14 @@ export type HotParticle = {
 
 export const capacity = 84
 
-const hiddenScale = Vector3.Zero()
 const hiddenQuat = Quaternion.Identity()
-const hiddenAt = Vector3.Zero()
+const hiddenMatrix = Matrix.Compose(Vector3.Zero(), Quaternion.Identity(), new Vector3(0, -10, 0))
 const scale = Vector3.One()
 const at = Vector3.Zero()
 const matrix = Matrix.Identity()
 
 function park(matrices: Float32Array, colors: Float32Array, index: number) {
-  Matrix.ComposeToRef(hiddenScale, hiddenQuat, hiddenAt.set(0, -10, 0), matrix)
-  matrix.copyToArray(matrices, index * 16)
+  hiddenMatrix.copyToArray(matrices, index * 16)
   colors[index * 4] = 0
   colors[index * 4 + 1] = 0
   colors[index * 4 + 2] = 0

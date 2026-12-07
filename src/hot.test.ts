@@ -10,6 +10,8 @@ const allocations = new Map<ts.SyntaxKind, string>([
   [ts.SyntaxKind.ArrowFunction, 'closure'],
   [ts.SyntaxKind.FunctionExpression, 'closure'],
   [ts.SyntaxKind.ClassExpression, 'class'],
+  [ts.SyntaxKind.FunctionDeclaration, 'nested function'],
+  [ts.SyntaxKind.ClassDeclaration, 'nested class'],
   [ts.SyntaxKind.TemplateExpression, 'template string'],
   [ts.SyntaxKind.SpreadElement, 'spread copy'],
 ])
@@ -39,5 +41,43 @@ describe('frame-path modules', () => {
   it('allocates nothing inside a .hot.ts function, so the frame loop makes no garbage', () => {
     const offences = Object.entries(hotModules).flatMap(([name, text]) => allocationOffences(name, String(text)))
     expect(offences).toEqual([])
+  })
+
+  it('flags every banned allocation inside functions and allows module-scope setup', () => {
+    const snippet = [
+      'const arr = [1, 2]',
+      'const obj = { a: 1 }',
+      'const fn = () => 1',
+      'export function ok() { return 1 }',
+      'function hot() {',
+      '  const e = new Error()',
+      '  const o = { a: 1 }',
+      '  const a = [1]',
+      '  const arrow = () => 1',
+      '  const expr = function () { return 1 }',
+      '  function nested() { return 1 }',
+      '  const anon = class {}',
+      '  class Nested {}',
+      '  const tpl = `a${1}`',
+      '  const spread = Math.max(...arr)',
+      '  void spread',
+      '}',
+    ].join('\n')
+    const offences = allocationOffences('synthetic.hot.ts', snippet)
+    const reasons = offences.map((offence) => offence.replace(/^synthetic\.hot\.ts:\d+ /, ''))
+    expect(reasons).toEqual([
+      'new',
+      'object literal',
+      'array literal',
+      'closure',
+      'closure',
+      'nested function',
+      'class',
+      'nested class',
+      'template string',
+      'spread copy',
+    ])
+    expect(offences.every((offence) => offence.startsWith('synthetic.hot.ts:'))).toBe(true)
+    expect(offences.some((offence) => /:[1-4]\b/.test(offence))).toBe(false)
   })
 })
