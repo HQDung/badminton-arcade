@@ -1,0 +1,60 @@
+# Coastal voxel flowerbed. Front is -Y in Forma (+Z in glTF), Z up (z0=0).
+# Low multi-tone stone brick border (1.80 x 0.84 m)
+wall_f = box(1.80,0.14,0.28,at=(0,-0.35,0.14))
+wall_b = box(1.80,0.14,0.28,at=(0,0.35,0.14))
+wall_l = box(0.14,0.56,0.28,at=(-0.83,0,0.14))
+wall_r = box(0.14,0.56,0.28,at=(0.83,0,0.14))
+bricks_m = wall_f | add(wall_b) | add(wall_l) | add(wall_r)
+  | mat("stone mid",color=(0.54,0.47,0.38),metallic=0,roughness=0.92)
+
+bricks_l = box(0.34,0.16,0.14,at=(-0.60,-0.35,0.23))
+  | add(box(0.30,0.16,0.14,at=(0.25,-0.35,0.23)))
+  | add(box(0.32,0.16,0.14,at=(-0.20,0.35,0.23)))
+  | add(box(0.28,0.16,0.14,at=(0.65,0.35,0.23)))
+  | add(box(0.16,0.24,0.14,at=(-0.83,0.10,0.23)))
+  | mat("stone light",color=(0.70,0.62,0.50),metallic=0,roughness=0.90)
+
+bricks_d = box(0.28,0.16,0.14,at=(-0.18,-0.35,0.09))
+  | add(box(0.32,0.16,0.14,at=(0.62,-0.35,0.09)))
+  | add(box(0.30,0.16,0.14,at=(-0.60,0.35,0.09)))
+  | add(box(0.16,0.26,0.14,at=(0.83,-0.10,0.09)))
+  | mat("stone dark",color=(0.38,0.33,0.28),metallic=0,roughness=0.92)
+
+soil = box(1.54,0.58,0.22,z0=0)
+  | mat("wood dark",color=(0.20,0.10,0.05),metallic=0,roughness=0.86)
+
+# Lush voxel foliage clusters
+bush_moss = box(0.42,0.36,0.22,at=(-0.48,0.02,0.31))
+  | add(box(0.44,0.38,0.22,at=(0.06,-0.02,0.31)))
+  | add(box(0.40,0.34,0.22,at=(0.52,0.03,0.31)))
+  | mat("leaf moss",color=(0.11,0.27,0.09),metallic=0,roughness=0.90)
+
+bush_green = box(0.34,0.30,0.18,at=(-0.54,-0.04,0.42))
+  | add(box(0.36,0.30,0.20,at=(-0.06,0.05,0.43)))
+  | add(box(0.34,0.28,0.18,at=(0.44,-0.04,0.42)))
+  | mat("leaf green",color=(0.20,0.44,0.13),metallic=0,roughness=0.88)
+
+bush_lime = box(0.22,0.20,0.12,at=(-0.36,0.08,0.48))
+  | add(box(0.22,0.20,0.12,at=(0.22,-0.08,0.48)))
+  | add(box(0.20,0.18,0.12,at=(0.58,0.08,0.47)))
+  | mat("leaf lime",color=(0.40,0.62,0.16),metallic=0,roughness=0.86)
+
+# Colorful voxel flowers (pink, orange, yellow)
+fl_p = box(0.14,0.14,0.12,at=(-0.58,-0.08,0.54))
+  | add(box(0.12,0.12,0.10,at=(-0.38,0.10,0.57)))
+  | add(box(0.14,0.14,0.12,at=(0.10,0.08,0.56)))
+  | add(box(0.12,0.12,0.10,at=(0.52,-0.08,0.54)))
+  | mat("flower pink",color=(0.88,0.34,0.52),metallic=0,roughness=0.82)
+
+fl_o = box(0.12,0.12,0.10,at=(-0.18,-0.10,0.54))
+  | add(box(0.14,0.14,0.12,at=(0.36,0.06,0.55)))
+  | mat("flower orange",color=(0.92,0.44,0.14),metallic=0,roughness=0.82)
+
+fl_y = box(0.12,0.12,0.10,at=(-0.48,0.04,0.58))
+  | add(box(0.12,0.12,0.10,at=(-0.02,-0.04,0.57)))
+  | add(box(0.12,0.12,0.10,at=(0.60,0.06,0.56)))
+  | mat("flower yellow",color=(0.96,0.78,0.18),metallic=0,roughness=0.82)
+
+flowerbed = bricks_m | add(bricks_l) | add(bricks_d) | add(soil)
+  | add(bush_moss) | add(bush_green) | add(bush_lime)
+  | add(fl_p) | add(fl_o) | add(fl_y)

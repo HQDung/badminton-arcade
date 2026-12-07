@@ -11,6 +11,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { CourtArchitecture } from './courtArchitecture'
 import { isPressureRimActive, streakSignTier } from './feel'
 import { sailboatX } from './outdoor'
+import { makeSunsetSkyDome } from './sunsetSky'
 import { gymSign, type makeGym } from './gym'
 import { color, vector } from './geometry'
 import type { Point } from './game'
@@ -291,13 +292,24 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   for (let x = -22; x <= 22; x += 4.4) {
     worldBlock('#f3d26e', x, -0.145, -30.5, 2.0, 0.02, 0.28)
   }
-  // Coastal blocky seawall & expansive sunlit ocean water out to the horizon.
+  // Coastal blocky seawall, white sea foam, deep sunset ocean & layered coastal mountains on the horizon.
   worldBlock('#dad8ce', 0, -0.35, -46.2, 106, 0.42, 0.8)
   for (const side of [-1, 1]) {
     worldBlock('#dad8ce', side * 52.2, -0.35, -10, 0.8, 0.42, 73.2)
   }
-  worldBlock('#4da2e0', 0, -0.54, -52, 128, 0.06, 12)
-  worldBlock('#2f87d4', 0, -0.60, -68, 340, 0.10, 240)
+  worldBlock('#dff4f8', 0, -0.49, -46.9, 108, 0.05, 0.85)
+  worldBlock('#b6e1eb', 0, -0.52, -47.7, 106, 0.04, 0.7)
+  worldBlock('#24688a', 0, -0.54, -52, 128, 0.06, 12)
+  worldBlock('#1b5274', 0, -0.60, -68, 340, 0.10, 240)
+  // Asymmetric coastal mountain silhouettes across the distant court ocean horizon (0 extra draw calls).
+  for (const [mx, mz, bw, ph, lean] of [
+    [-46, -92, 34, 17, 1], [-18, -98, 40, 21, -1], [24, -102, 36, 18, 1], [54, -88, 32, 15, -1],
+  ] as const) {
+    worldBlock('#2e543a', mx, 1.2, mz, bw * 1.05, 3.0, bw * 0.8)
+    worldBlock('#3f4b73', mx - lean * bw * 0.08, ph * 0.38 - 0.5, mz, bw * 0.72, ph * 0.42, bw * 0.62)
+    worldBlock('#cf7f7a', mx + lean * bw * 0.16, ph * 0.56 - 0.5, mz + 0.8, bw * 0.44, ph * 0.34, bw * 0.45)
+    worldBlock('#e39a7b', mx + lean * bw * 0.05, ph * 0.85 - 0.5, mz, bw * 0.22, ph * 0.18, bw * 0.22)
+  }
   const worldMesh = Mesh.MergeMeshes(worldParts, true, true)
   if (worldMesh) {
     worldMesh.name = 'stadium landscape'
@@ -305,10 +317,37 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     worldMesh.freezeWorldMatrix()
   }
 
-  // High blocky Minecraft clouds well above the stadium rim and shuttle trajectory — 1 draw call.
+  // Seamless spherical sunset sky dome synchronized with plaza + smooth transition to starry night.
+  const skyDome = makeSunsetSkyDome(scene, 145, 0, -10)
+
+  // Glowing sunset voxel sun + golden shimmer path on the court horizon ocean (1 draw call, fades into night).
+  const courtSunMat = paint('stadium sunset sun', '#ffffff', 1)
+  courtSunMat.disableLighting = true
+  courtSunMat.fogEnabled = false
+  const courtSunParts: Mesh[] = [
+    tintMesh(box('court sun core', 12, 11.5, -112, 11, 11, 2, courtSunMat), '#fff9cc'),
+    tintMesh(box('court sun inner', 12, 11.5, -113.5, 16, 16, 1.4, courtSunMat), '#ffd066'),
+    tintMesh(box('court sun outer', 12, 11.5, -115, 22, 22, 1.0, courtSunMat), '#ff8f45'),
+  ]
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11
+    courtSunParts.push(tintMesh(
+      box('court ocean shimmer', 12 - t * 3 + Math.sin(i * 2.1) * 1.4, -0.50, -102 + t * 52, 4.5 + t * 7.2, 0.04, 1.8, courtSunMat),
+      i % 2 === 0 ? '#ffe484' : '#ffa74a',
+    ))
+  }
+  const courtSunMesh = Mesh.MergeMeshes(courtSunParts, true, true)
+  if (courtSunMesh) {
+    courtSunMesh.name = 'stadium sunset sun'
+    courtSunMesh.isPickable = false
+    courtSunMesh.freezeWorldMatrix()
+  }
+
+  // Asymmetric 3-tone sunset voxel clouds well above the stadium rim and shuttle trajectory — 1 draw call.
   const cloudMaterial = paint('stadium voxel clouds', '#ffffff')
   cloudMaterial.disableLighting = true
   cloudMaterial.emissiveColor.copyFromFloats(1, 1, 1)
+  cloudMaterial.fogEnabled = false
   const cloudParts: Mesh[] = []
   function cloudBlock(hex: string, x: number, y: number, z: number, w: number, h: number, d: number) {
     const mesh = box('voxel cloud', x, y, z, w, h, d, cloudMaterial)
@@ -327,9 +366,9 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     [32, 17.5, -50, 0.85],
     [-34, 17.2, -48, 0.9],
   ]) {
-    cloudBlock('#f9fdff', cx, cy + 0.45, cz, 8.6 * scaleX, 0.95, 3.6)
-    cloudBlock('#f9fdff', cx - 1.1 * scaleX, cy + 1.25, cz - 0.3, 5.2 * scaleX, 0.75, 2.8)
-    cloudBlock('#dfeef8', cx, cy - 0.12, cz, 8.6 * scaleX, 0.24, 3.6)
+    cloudBlock('#a95978', cx, cy - 0.14, cz, 8.8 * scaleX, 0.42, 3.6)
+    cloudBlock('#ff9f5a', cx - 0.5 * scaleX, cy + 0.42, cz, 7.6 * scaleX, 0.78, 3.2)
+    cloudBlock('#ffd89b', cx - 1.2 * scaleX, cy + 1.12, cz - 0.25, 4.8 * scaleX, 0.62, 2.5)
   }
   const cloudsMesh = Mesh.MergeMeshes(cloudParts, true, true)
   if (cloudsMesh) {
@@ -342,6 +381,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   const starMaterial = paint('stadium voxel stars', '#ffffff')
   starMaterial.disableLighting = true
   starMaterial.emissiveColor.copyFromFloats(1, 1, 1)
+  starMaterial.fogEnabled = false
   starMaterial.alpha = 0
   const starParts: Mesh[] = []
   const starPalette = ['#ffffff', '#dceeff', '#c4e0ff', '#fff3c4']
@@ -519,7 +559,29 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   const boatScale = Vector3.One()
   const boatRot = Quaternion.Identity()
   const boatPos = Vector3.Zero()
+  let glbHorizonBoats: TransformNode[] = []
+  void import('./clubProps').then(({ loadSunsetSailboats }) => {
+    if (scene.isDisposed) return
+    return loadSunsetSailboats(scene, boatConfigs.length).then((boats) => {
+      if (scene.isDisposed || boats.length !== boatConfigs.length) return
+      glbHorizonBoats = boats
+      sailboatsMesh?.setEnabled(false)
+      updateSailboats(performance.now())
+    })
+  }).catch(() => {})
+
   function updateSailboats(at: number) {
+    if (glbHorizonBoats.length === boatConfigs.length) {
+      for (let i = 0; i < boatConfigs.length; i++) {
+        const cfg = boatConfigs[i]
+        const x = sailboatX(cfg.baseX, cfg.speed, at, 44)
+        const boat = glbHorizonBoats[i]
+        boat.position.set(x, -0.52 + Math.sin(at * 0.0018 + i) * 0.08, cfg.z)
+        boat.rotation.set(Math.sin(at * 0.0014 + i) * 0.04, cfg.speed > 0 ? Math.PI / 2 : -Math.PI / 2, 0)
+        boat.scaling.setAll(cfg.scale)
+      }
+      return
+    }
     if (!sailboatsMesh) return
     for (let i = 0; i < boatConfigs.length; i++) {
       const cfg = boatConfigs[i]
@@ -539,7 +601,9 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
 
   const replaceable = new Set([
     ...phones,
+    skyDome.mesh,
     streakSign,
+    ...(courtSunMesh ? [courtSunMesh] : []),
     ...(streakColumns ? [streakColumns] : []),
     ...(courtPressureRim ? [courtPressureRim] : []),
     ...(sailboatsMesh ? [sailboatsMesh] : []),
@@ -638,7 +702,12 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   const nightWorldTint = color('#5f738f')
   function setAtmosphere(night: number) {
     const t = Math.max(0, Math.min(1, night))
+    skyDome.setNight(t)
     Color3.LerpToRef(dayWorldTint, nightWorldTint, t, worldMaterial.diffuseColor)
+    if (courtSunMesh) {
+      courtSunMat.alpha = Math.max(0, 1 - t * 1.45)
+      courtSunMesh.setEnabled(t < 0.72)
+    }
     if (cloudsMesh) {
       cloudMaterial.alpha = Math.max(0, 1 - t * 1.35)
       cloudsMesh.setEnabled(t < 0.75)

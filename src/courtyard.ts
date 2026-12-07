@@ -203,24 +203,62 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   stringAt(0)
 
-  // Low roofline behind the boundary. Clouds are stationary light geometry.
-  for (const [i, x] of [-12, -6, 2.4, 9.4, 15.4].entries()) {
-    const z = 40.2 + (i % 2) * 1.7
-    const height = 2.4 + (i % 3) * 0.44
-    block(i % 2 ? '#e2c1a0' : '#e9d5b5', x, height / 2, z, 5.6, height, 4.8)
-    for (const side of [-1, 1]) block(i % 2 ? '#ac6659' : '#797b69', x, height + 0.4, z + side * 1.23,
-      5.95, 0.14, 2.84).rotation.x = side * 0.29
-    for (const windowX of [-1.42, 1.22]) block('#54747a', x + windowX, height - 0.58, z - 2.417, 0.76, 0.72, 0.035)
+  // Hillside coastal village (stepped terracotta tile roofs, warm cream walls, glowing sunset windows).
+  const villageWindows: Mesh[] = []
+  const winMat = paint('village warm windows', '#ffd166', 1)
+  winMat.disableLighting = true
+  winMat.emissiveColor.copyFromFloats(1.0, 0.82, 0.40)
+
+  const houses: readonly [number, number, number, number, number, number][] = [
+    [-19.5, 1.4, 34.5, 5.2, 3.2, 4.6],
+    [-16.2, 0.6, 38.6, 5.4, 3.0, 4.8],
+    [-11.8, 0.0, 40.4, 5.6, 2.7, 4.8],
+    [-6.0, 0.0, 41.8, 5.6, 3.1, 4.8],
+    [2.4, 0.0, 40.2, 5.6, 2.6, 4.8],
+    [9.4, 0.0, 41.9, 5.6, 3.0, 4.8],
+    [15.4, 0.0, 40.3, 5.4, 2.8, 4.8],
+  ]
+  for (const [i, [hx, hy, hz, hw, hh, hd]] of houses.entries()) {
+    // Terraced stone foundation for hillside houses
+    if (hy > 0) block('#8f7566', hx, hy / 2, hz, hw + 0.6, hy, hd + 0.6)
+    block(i % 2 ? '#e6c8a2' : '#efd8b6', hx, hy + hh / 2, hz, hw, hh, hd)
+    // Stepped voxel terracotta tile roof (3 tiers)
+    const roofHex = i % 2 ? '#b85c48' : '#9c4e43'
+    block(roofHex, hx, hy + hh + 0.22, hz, hw + 0.48, 0.44, hd + 0.48)
+    block(roofHex, hx, hy + hh + 0.64, hz, hw - 0.55, 0.40, hd - 0.65)
+    block('#c96b52', hx, hy + hh + 0.98, hz, hw - 1.65, 0.28, hd - 1.75)
+    // Glowing golden windows facing the plaza
+    for (const wx of [-1.45, 0, 1.38]) {
+      block('#5c3d32', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.02, 0.86, 0.82, 0.06)
+      villageWindows.push(box('village window glow', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.055, 0.68, 0.64, 0.03, winMat))
+    }
   }
-  // Stepped Minecraft voxel clouds matching stadium sky clouds.
-  const cloud = paint('soft white cloud', '#fff9e7', 0.7)
-  cloud.disableLighting = true
-  cloud.emissiveColor.copyFromFloats(0.95, 0.97, 0.98)
-  const clouds: Mesh[] = []
-  for (const [x, y, z, size] of [[-6.1, 11.6, 16.8, 0.9], [5.3, 13.0, 16.1, 1.14], [-13, 10.8, 39, 1.4],
-    [9, 12, 43, 1.5], [-17, 10.2, 20, 1.1], [18, 12.8, 23, 1.6], [42, 16.5, 28, 2.1], [-44, 15.8, 24, 2.0], [16, 18.2, -32, 2.2]]) {
-    clouds.push(box('voxel cloud base', x, y, z, 4.6 * size, 0.68 * size, 2.2 * size, cloud))
-    clouds.push(box('voxel cloud top', x - 0.45 * size, y + 0.56 * size, z - 0.12 * size, 2.8 * size, 0.52 * size, 1.7 * size, cloud))
+
+  // Asymmetric 3-tone sunset voxel clouds (purple-pink underside, vivid orange rim, peach-gold crown).
+  const makeCloudMat = (name: string, hex: string, r: number, g: number, b: number) => {
+    const m = paint(name, hex, 1)
+    m.disableLighting = true
+    m.emissiveColor.copyFromFloats(r, g, b)
+    m.fogEnabled = false
+    return m
   }
-  return { signs, clouds, demo, stringAt }
+  const cloudUnderside = makeCloudMat('sunset cloud underside', '#a95978', 0.66, 0.35, 0.47)
+  const cloudRim = makeCloudMat('sunset cloud rim', '#ff9f5a', 1.0, 0.62, 0.35)
+  const cloudCrown = makeCloudMat('sunset cloud crown', '#ffd89b', 1.0, 0.85, 0.61)
+  const cloudBottoms: Mesh[] = []
+  const cloudRims: Mesh[] = []
+  const cloudTops: Mesh[] = []
+  for (const [x, y, z, size] of [
+    [-7.5, 12.2, 16.5, 0.95], [6.2, 13.4, 15.8, 1.15], [-15, 11.4, 38, 1.4],
+    [11, 12.6, 42, 1.55], [-21, 11.2, 20, 1.2], [20, 13.4, 22, 1.65],
+    [44, 17.5, 26, 2.2], [-46, 16.5, 22, 2.0], [18, 19.5, -34, 2.3],
+    [52, 18.2, -48, 2.5], [-36, 17.0, -44, 2.2], [2, 22.0, -58, 2.4],
+  ]) {
+    cloudBottoms.push(box('voxel cloud base', x, y, z, 5.2 * size, 0.56 * size, 2.5 * size, cloudUnderside))
+    cloudBottoms.push(box('voxel cloud tail', x + 2.1 * size, y + 0.12 * size, z + 0.4 * size, 2.4 * size, 0.42 * size, 1.6 * size, cloudUnderside))
+    cloudRims.push(box('voxel cloud mid', x - 0.3 * size, y + 0.44 * size, z - 0.1 * size, 4.1 * size, 0.50 * size, 2.1 * size, cloudRim))
+    cloudRims.push(box('voxel cloud spur', x - 1.9 * size, y + 0.36 * size, z + 0.28 * size, 1.9 * size, 0.38 * size, 1.4 * size, cloudRim))
+    cloudTops.push(box('voxel cloud crown', x - 0.55 * size, y + 0.88 * size, z - 0.16 * size, 2.6 * size, 0.42 * size, 1.5 * size, cloudCrown))
+  }
+  return { signs, cloudBottoms, cloudRims, cloudTops, villageWindows, demo, stringAt }
 }

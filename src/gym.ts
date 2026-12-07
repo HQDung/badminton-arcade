@@ -14,22 +14,22 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
   { width, back, front, trussWidth = width }: { width: number; back: number; front: number; trussWidth?: number },
   courtArchitecture?: CourtArchitecture) {
   if (courtArchitecture) {
-    // Open-air Minecraft stadium lighting transitioning smoothly from golden afternoon (0) to starry night (1).
-    const dayAmbient = color('#fff4e4')
+    // Open-air Minecraft stadium lighting transitioning smoothly from golden coastal sunset (0) to starry night (1).
+    const dayAmbient = color('#f7c7be')
     const nightAmbient = color('#94b2e6')
-    const dayGround = color('#8ab08e')
+    const dayGround = color('#705264')
     const nightGround = color('#2d4a5e')
-    const daySun = color('#ffe2b3')
+    const daySun = color('#ffb263')
     const nightSun = color('#fff6e8')
-    const dayRim = color('#d8eeff')
+    const dayRim = color('#ffd9a8')
     const nightRim = color('#9fd2ff')
 
     const ambient = new HemisphericLight('stadium sky ambient', vector(0.18, 1, 0.25), scene)
-    ambient.intensity = 0.88
+    ambient.intensity = 0.86
     ambient.diffuse = dayAmbient.clone()
     ambient.groundColor = dayGround.clone()
-    const sun = new DirectionalLight('stadium daylight sun', vector(-0.46, -0.82, -0.34), scene)
-    sun.intensity = 1.10
+    const sun = new DirectionalLight('stadium daylight sun', vector(-0.55, -0.42, 0.72), scene)
+    sun.intensity = 1.14
     sun.diffuse = daySun.clone()
     // Back/rim key light separating voxel character faces & edges from the green court in both afternoon and night.
     const rim = new DirectionalLight('stadium character rim', vector(0.42, -0.38, 0.82), scene)

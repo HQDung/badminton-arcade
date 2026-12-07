@@ -1,0 +1,64 @@
+# Coastal voxel sunset sailboat. Bow faces -Y in Forma (+Z in glTF), Z up (z0=0).
+# Stepped voxel hull (keel -> mid hull -> gunwale -> deck)
+keel = box(0.68,2.60,0.22,at=(0,0.10,0.11))
+  | add(box(0.44,0.60,0.22,at=(0,-1.40,0.11)))
+  | add(box(0.24,0.40,0.22,at=(0,-1.80,0.11)))
+  | add(box(0.52,0.40,0.22,at=(0,1.50,0.11)))
+
+hull_mid = box(1.24,2.40,0.26,at=(0,0.15,0.35))
+  | add(box(0.96,0.50,0.26,at=(0,-1.25,0.35)))
+  | add(box(0.64,0.40,0.26,at=(0,-1.65,0.35)))
+  | add(box(0.32,0.35,0.26,at=(0,-1.95,0.35)))
+  | add(box(1.00,0.45,0.26,at=(0,1.50,0.35)))
+  | mat("wood warm",color=(0.42,0.21,0.09),metallic=0,roughness=0.84)
+
+gunwale_sides = box(0.14,2.40,0.16,at=(-0.60,0.15,0.56))
+  | add(box(0.14,2.40,0.16,at=(0.60,0.15,0.56)))
+  | add(box(1.06,0.16,0.16,at=(0,1.65,0.56)))
+  | add(box(0.36,0.36,0.16,at=(-0.38,-1.25,0.56)))
+  | add(box(0.36,0.36,0.16,at=(0.38,-1.25,0.56)))
+  | add(box(0.32,0.36,0.16,at=(0,-1.85,0.56)))
+bowsprit = box(0.10,0.65,0.10,at=(0,-2.18,0.60))
+mast = box(0.14,0.14,3.62,at=(0,-0.05,2.23))
+boom = box(0.10,1.65,0.10,at=(0,0.80,1.06))
+hull_dark = keel | add(gunwale_sides) | add(bowsprit) | add(mast) | add(boom)
+  | mat("wood dark",color=(0.20,0.10,0.05),metallic=0,roughness=0.86)
+
+deck = box(1.06,2.30,0.08,at=(0,0.15,0.50))
+  | add(box(0.66,0.55,0.14,at=(0,1.15,0.55)))
+  | mat("wood light",color=(0.62,0.36,0.16),metallic=0,roughness=0.82)
+
+# Main sail (behind mast, stepped triangular profile with subtle wind billow in +X)
+ms1 = box(0.10,1.42,0.38,at=(0.08,0.78,1.32))
+ms2 = box(0.10,1.20,0.38,at=(0.12,0.67,1.70))
+ms3 = box(0.10,0.98,0.38,at=(0.12,0.56,2.08))
+ms4 = box(0.10,0.76,0.38,at=(0.10,0.45,2.46))
+ms5 = box(0.10,0.54,0.38,at=(0.06,0.34,2.84))
+ms6 = box(0.10,0.32,0.38,at=(0.04,0.23,3.22))
+ms7 = box(0.10,0.16,0.32,at=(0.02,0.15,3.57))
+
+# Jib / fore sail (in front of mast, tapering to bowsprit)
+js1 = box(0.10,1.36,0.34,at=(0.06,-0.92,1.08))
+js2 = box(0.10,1.12,0.34,at=(0.10,-0.80,1.42))
+js3 = box(0.10,0.88,0.34,at=(0.10,-0.68,1.76))
+js4 = box(0.10,0.64,0.34,at=(0.08,-0.56,2.10))
+js5 = box(0.10,0.42,0.34,at=(0.05,-0.45,2.44))
+js6 = box(0.10,0.22,0.32,at=(0.03,-0.35,2.77))
+
+sails_cream = ms2 | add(ms3) | add(ms4) | add(ms5) | add(ms6) | add(ms7)
+  | add(js2) | add(js3) | add(js4) | add(js5) | add(js6)
+  | mat("sail cream",color=(0.94,0.89,0.78),metallic=0,roughness=0.88)
+
+# Soft cool shadow accents on lower/inner sail blocks
+sails_shadow = ms1 | add(js1)
+  | add(box(0.10,0.30,0.38,at=(0.04,0.22,1.70)))
+  | add(box(0.10,0.24,0.38,at=(0.04,0.19,2.08)))
+  | add(box(0.10,0.28,0.34,at=(0.02,-0.34,1.42)))
+  | mat("sail shadow",color=(0.68,0.74,0.84),metallic=0,roughness=0.88)
+
+# Top coral pennant flag
+flag = box(0.06,0.36,0.14,at=(0,0.20,3.92))
+  | add(box(0.06,0.18,0.08,at=(0,0.45,3.92)))
+  | mat("accent coral",color=(0.76,0.22,0.14),metallic=0,roughness=0.82)
+
+sailboat = hull_dark | add(hull_mid) | add(deck) | add(sails_cream) | add(sails_shadow) | add(flag)

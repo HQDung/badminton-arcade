@@ -5,7 +5,7 @@ import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { Engine } from '@babylonjs/core/Engines/engine'
-import { Color4 } from '@babylonjs/core/Maths/math.color'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
@@ -65,6 +65,7 @@ export type GameController = {
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
   setLobbyKey: (code: string, pressed: boolean) => void
+  setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
@@ -89,9 +90,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
-  const afternoonSky = new Color4(0.43, 0.66, 0.86, 1)
+  const afternoonSky = new Color4(0.92, 0.50, 0.36, 1)
   const nightSky = new Color4(0.047, 0.094, 0.200, 1)
+  const sunsetFog = Color3.FromHexString('#e88565')
+  const nightFog = Color3.FromHexString('#12203d')
   scene.clearColor = afternoonSky.clone()
+  scene.fogMode = Scene.FOGMODE_EXP2
+  scene.fogColor = sunsetFog.clone()
+  scene.fogDensity = 0.0032
   scene.skipPointerMovePicking = true
 
   const camera = new FreeCamera('camera', vector(0, 5.0, 12.8), scene)
@@ -383,6 +389,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
     Color4.LerpToRef(afternoonSky, nightSky, clamped, scene.clearColor)
+    Color3.LerpToRef(sunsetFog, nightFog, clamped, scene.fogColor)
     gym.setAtmosphere?.(clamped)
     venue.setAtmosphere(clamped)
     lobby.setAtmosphere(clamped)
@@ -1086,6 +1093,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     zoomLobby: lobby.zoomCamera,
     resetLobbyCamera: lobby.resetCamera,
     setLobbyKey: lobby.setKey,
+    setLobbyMove(x, y, skipIntro) {
+      if (inLobby) lobby.setMove(x, y, skipIntro)
+    },
     clearLobbyKeys: lobby.clearKeys,
     stepReceiver(direction) {
       moveReceiver((Math.round(receiverTarget / receiveSpacing) + direction) * receiveSpacing)

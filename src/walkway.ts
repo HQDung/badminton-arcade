@@ -2,9 +2,11 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
@@ -13,6 +15,7 @@ import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { birdOffset, butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
+import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeSunsetSkyDome } from './sunsetSky'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
@@ -176,24 +179,36 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   signFrame(replay.x, 1.72, replayFace - 0.040, 2.28, 1.19, 0.074)
   const replaySign = gymSign(scene, geometry, 'Xem pha hay', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
-  // The stone spine reaches the court gate. Two wings join a loop around the planted islands.
+  // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
+  const paverTex = makePlazaPaverTexture(scene, 10, 6)
+  const paverMat = paint('sunset plaza pavers', '#ffffff')
+  paverMat.diffuseTexture = paverTex
+  paverMat.specularColor = Color3.Black()
+
+  // The stone spine reaches the court gate. Plaza pavers use the crisp 128x128 pixel-art atlas.
   const plot = centre(plaza)
-  block('#8ba76a', plot.x, -0.141, plot.z, plot.hx * 2, 0.2, plot.hz * 2)
-  block('#e3c6a1', 0, -0.018, 14.52, 2.08, 0.032, 10.21)
-  block('#d1b18d', 0, -0.015, 8.47, 2.08, 0.032, 1.9)
-  for (const x of [-0.95, 0.95]) block('#dbb076', x, 0.001, 15.15, 0.035, 0.014, 8.95)
-  block('#b49178', 0, -0.045, 29.5, 29.6, 0.06, 20)
-  const pavers = ['#d3ad91', '#dbb698', '#e2bda0', '#d4b097', '#d9b098']
-  const stone = ['#efd8b9', '#e8cfae', '#ebd0aa']
-  for (let j = 0; j < 25; j++) {
-    const z = plaza.z0 + (j + 0.5) * 0.8
-    for (let i = -18; i <= 18; i++) {
-      const spine = Math.abs(i) <= 2
-      const wing = Math.abs(i) >= 14 || j < 7 || (j >= 15 && j <= 20)
-      const index = (i * i + j * 37 + j * i) % pavers.length
-      const hex = spine ? stone[j % 3] : wing ? pavers[index] : ['#a1ab75', '#a4ad79', '#a8b07d'][j % 3]
-      block(hex, i * 0.80, -0.018, z, 0.78, 0.033, 0.78)
-    }
+  block('#5c7840', plot.x, -0.141, plot.z, plot.hx * 2, 0.2, plot.hz * 2)
+  block('#e3c19a', 0, -0.018, 14.52, 2.08, 0.032, 10.21)
+  block('#d1ab85', 0, -0.015, 8.47, 2.08, 0.032, 1.9)
+  for (const x of [-0.95, 0.95]) block('#e4b371', x, 0.001, 15.15, 0.035, 0.014, 8.95)
+  block('#9e7258', 0, -0.045, 29.5, 33.6, 0.06, 20)
+  const plazaFloor = CreateGround('sunset plaza pavers', { width: 33.4, height: 19.6 }, scene)
+  plazaFloor.position.set(0, -0.001, 29.5)
+  plazaFloor.material = paverMat
+  plazaFloor.isPickable = false
+  plazaFloor.freezeWorldMatrix()
+  // Warm sunlit stone spine accents & planted grass island pads (merged into fillers = 0 extra draw calls).
+  block('#cf9c74', 0, 0.002, 29.5, 3.6, 0.016, 19.4)
+  for (const sx of [-6.4, 6.4]) {
+    block('#4d6e38', sx, 0.003, 28.4, 7.2, 0.018, 5.4)
+    block('#688c46', sx, 0.014, 28.4, 6.6, 0.012, 4.8)
+  }
+  // 3-tone stepped voxel hedges framing the flower beds & coastal rail edges.
+  for (const bed of scenery.flowerBeds) {
+    const { x, z, hx, hz } = centre(bed)
+    block('#2d522a', x, 0.24, z - hz + 0.14, hx * 1.9, 0.16, 0.26)
+    block('#4c7a38', x, 0.35, z - hz + 0.14, hx * 1.8, 0.12, 0.22)
+    block('#78a349', x, 0.43, z - hz + 0.14, hx * 1.65, 0.07, 0.16)
   }
   for (const planter of scenery.planters) {
     const { x, z, hx, hz } = centre(planter)
@@ -247,27 +262,92 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block('#e5ddcb', 21.32, 1.26, 31.0, 0.52, 0.16, 0.18)
   block('#5eb0ad', 21.58, 1.26, 31.0, 0.06, 0.14, 0.14)
 
-  // Coastal peninsula seawall, expansive sunlit ocean around both flanks, and stepped voxel mountain ranges (0 extra draw calls).
-  block('#dad8ce', 0, -0.42, 18.0, 36.2, 0.56, 62.0)
-  block('#67b46a', -20.5, -0.34, 16.0, 5.2, 0.36, 56.0)
-  block('#67b46a', 20.5, -0.34, 8.0, 5.2, 0.36, 38.0)
-  // Expansive ocean surrounding the peninsula on left, right, and north horizon.
-  block('#3d95d9', -66, -0.78, 14, 92, 0.12, 175)
-  block('#3d95d9', 68, -0.78, 14, 96, 0.12, 175)
-  block('#2e82cb', 0, -0.82, -56, 230, 0.12, 95)
-  block('#56aee8', 25, -0.70, 31, 9, 0.08, 32)
-  block('#56aee8', -24, -0.70, 28, 9, 0.08, 34)
-  // Stepped Minecraft voxel mountain silhouettes on the distant ocean horizon (right, left, and far north).
-  const mountainPeaks: readonly [number, number, number, number][] = [
-    [64, 18, 28, 14], [72, 36, 32, 18], [58, -10, 26, 12],
-    [-64, 24, 30, 15], [-70, 4, 28, 13], [-58, -18, 24, 11],
-    [-22, -78, 34, 16], [18, -82, 38, 19],
+  // Sunset Resort coastal peninsula seawall, animated pixel-ripple ocean with white foam,
+  // multi-layer glowing voxel sun + animated shimmer path, and asymmetric multi-layer mountains.
+  block('#d6c6b2', 0, -0.42, 18.0, 36.2, 0.56, 62.0)
+  block('#4f7842', -20.5, -0.34, 16.0, 5.2, 0.36, 56.0)
+  block('#4f7842', 20.5, -0.34, 8.0, 5.2, 0.36, 38.0)
+
+  // Animated pixel-art deep sunset ocean surface (1 draw call).
+  const oceanRipples = makeOceanRippleTexture(scene, 34, 30)
+  const oceanMat = paint('sunset ocean surface', '#ffffff')
+  oceanMat.diffuseTexture = oceanRipples.texture
+  oceanMat.specularColor = Color3.Black()
+  const oceanMesh = CreateGround('sunset ocean surface', { width: 320, height: 280 }, scene)
+  oceanMesh.position.set(0, -0.74, -12)
+  oceanMesh.material = oceanMat
+  oceanMesh.isPickable = false
+  oceanMesh.freezeWorldMatrix()
+
+  // Crisp stepped white voxel sea foam hugging the seawall perimeter & balcony pilings.
+  block('#dff4f8', 18.45, -0.65, 18.0, 0.72, 0.05, 62.8)
+  block('#b6e1eb', 19.12, -0.68, 18.0, 0.58, 0.04, 62.2)
+  block('#dff4f8', -18.45, -0.65, 18.0, 0.72, 0.05, 62.8)
+  block('#b6e1eb', -19.12, -0.68, 18.0, 0.58, 0.04, 62.2)
+  block('#dff4f8', 0, -0.65, -13.35, 37.6, 0.05, 0.72)
+  block('#dff4f8', 21.85, -0.64, 31.0, 0.55, 0.05, 7.9)
+
+  // Glowing square voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
+  const sunGlowMat = paint('sunset voxel sun', '#ffffff', 1)
+  sunGlowMat.disableLighting = true
+  sunGlowMat.fogEnabled = false
+  const sunParts: Mesh[] = [
+    tint(box('sun core', 46, 11.4, -76, 10.5, 10.5, 2.0, sunGlowMat), '#fff9cc'),
+    tint(box('sun inner halo', 46, 11.4, -77.4, 15.2, 15.2, 1.4, sunGlowMat), '#ffd066'),
+    tint(box('sun outer halo', 46, 11.4, -78.8, 21.5, 21.5, 1.0, sunGlowMat), '#ff8f45'),
   ]
-  for (const [mx, mz, baseW, peakH] of mountainPeaks) {
-    block('#56857a', mx, peakH * 0.18 - 0.8, mz, baseW, peakH * 0.36, baseW * 0.85)
-    block('#66948a', mx, peakH * 0.50 - 0.8, mz, baseW * 0.68, peakH * 0.32, baseW * 0.60)
-    block('#7ba39d', mx, peakH * 0.78 - 0.8, mz, baseW * 0.38, peakH * 0.24, baseW * 0.36)
-    block('#eef6f8', mx, peakH * 0.94 - 0.8, mz, baseW * 0.18, peakH * 0.12, baseW * 0.18)
+  const sunMesh = Mesh.MergeMeshes(sunParts, true, true)!
+  sunMesh.name = 'sunset voxel sun'
+  sunMesh.material = sunGlowMat
+  sunMesh.isPickable = false
+  sunMesh.freezeWorldMatrix()
+
+  // Widening animated golden-orange sun shimmer path across the ocean toward the peninsula (1 draw call).
+  const shimmerMat = paint('sunset ocean shimmer', '#ffd46b', 1)
+  shimmerMat.disableLighting = true
+  shimmerMat.emissiveColor = Color3.FromHexString('#ffc95c')
+  const shimmerParts: Mesh[] = []
+  for (let i = 0; i < 18; i++) {
+    const t = i / 17
+    const sz = -68 + t * 98
+    const sx = 45 - t * 19 + Math.sin(i * 2.1) * 1.9
+    // Widens as it approaches the shore like sunlight dancing on waves
+    const sw = 4.2 + t * 7.8 + (i % 3) * 1.4
+    shimmerParts.push(tint(
+      box('ocean shimmer bar', sx, -0.66, sz, sw, 0.04, 1.6 + (i % 3) * 0.5, shimmerMat),
+      i % 2 === 0 ? '#ffe484' : '#ffa74a',
+    ))
+  }
+  const shimmerMesh = Mesh.MergeMeshes(shimmerParts, true, true)!
+  shimmerMesh.name = 'sunset ocean shimmer'
+  shimmerMesh.material = shimmerMat
+  shimmerMesh.isPickable = false
+  shimmerMesh.freezeWorldMatrix()
+
+  // Multi-layer asymmetric stepped coastal voxel mountain ranges (distant hazy mauve + mid-ground shaded/sunlit + green foothills).
+  const distantRidges: readonly [number, number, number, number][] = [
+    [-48, -96, 56, 22], [8, -104, 62, 25], [88, -74, 48, 20], [-88, -42, 46, 19], [96, 14, 52, 22],
+  ]
+  for (const [rx, rz, rw, rh] of distantRidges) {
+    block('#8c5f87', rx, rh * 0.25 - 0.8, rz, rw, rh * 0.50, rw * 0.55)
+    block('#a86e8a', rx - rw * 0.12, rh * 0.62 - 0.8, rz, rw * 0.56, rh * 0.36, rw * 0.42)
+    block('#c47d86', rx + rw * 0.14, rh * 0.54 - 0.8, rz, rw * 0.38, rh * 0.28, rw * 0.35)
+  }
+  const mountainPeaks: readonly [number, number, number, number, number][] = [
+    [66, 20, 28, 16, 1], [74, 40, 32, 20, -1], [62, -14, 28, 15, 1],
+    [-64, 24, 30, 17, -1], [-72, 2, 28, 15, 1], [-60, -24, 26, 13, -1],
+    [-26, -78, 34, 19, 1], [14, -84, 38, 22, -1], [72, -52, 30, 16, 1],
+  ]
+  for (const [mx, mz, baseW, peakH, lean] of mountainPeaks) {
+    // Dark green stepped coastal foothills
+    block('#2e543a', mx, 1.4, mz, baseW * 1.08, 3.2, baseW * 0.92)
+    block('#3e6b44', mx + lean * baseW * 0.12, 3.2, mz, baseW * 0.78, 2.2, baseW * 0.72)
+    // Cool indigo-violet shaded mountain body
+    block('#3f4b73', mx - lean * baseW * 0.08, peakH * 0.38 - 0.5, mz, baseW * 0.76, peakH * 0.42, baseW * 0.68)
+    block('#525882', mx - lean * baseW * 0.14, peakH * 0.66 - 0.5, mz, baseW * 0.46, peakH * 0.32, baseW * 0.44)
+    // Warm coral-orange sunlit flank & asymmetric summit shoulder
+    block('#cf7f7a', mx + lean * baseW * 0.18, peakH * 0.52 - 0.5, mz - 0.6, baseW * 0.44, peakH * 0.36, baseW * 0.48)
+    block('#e39a7b', mx + lean * baseW * 0.06, peakH * 0.86 - 0.5, mz, baseW * 0.24, peakH * 0.20, baseW * 0.24)
   }
   for (const aisle of sideAisles) {
     const side = Math.sign(aisle.x0)
@@ -342,8 +422,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block('#4ea88a', wallX, -0.005, wallBackZ - 1.35, 3.1, 0.024, 2.3)
   block('#f4f9ef', wallX, 0.009, wallBackZ - 2.48, 3.1, 0.012, 0.04)
 
-  // Blocky Minecraft walkway lanterns mounted on existing lamp spots + entrance canopy sides.
-  const lanternMaterial = paint('walkway lantern cores', '#ffd884', 0.22)
+  // Blocky Minecraft sunset lanterns mounted along lamp posts, entrance archway, seawall rail & balcony corners.
+  const lanternMaterial = paint('walkway lantern cores', '#ffd884', 0.9)
   lanternMaterial.disableLighting = true
   const lanternCores: Mesh[] = []
   const lanternSpots = [
@@ -353,6 +433,17 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }),
     { x: -2.45, z: 24.4, y: 3.18, post: false },
     { x: 2.45, z: 24.4, y: 3.18, post: false },
+    // Entrance doorway gate lanterns
+    { x: -1.48, z: 19.65, y: 2.48, post: false },
+    { x: 1.48, z: 19.65, y: 2.48, post: false },
+    // Seawall front rail piers
+    { x: -13.05, z: railZ, y: 1.56, post: false },
+    { x: -4.35, z: railZ, y: 1.56, post: false },
+    { x: 4.35, z: railZ, y: 1.56, post: false },
+    { x: 13.05, z: railZ, y: 1.56, post: false },
+    // Coastal lookout balcony rail corners
+    { x: 21.82, z: 27.6, y: 1.52, post: false },
+    { x: 21.82, z: 34.4, y: 1.52, post: false },
   ]
   for (const spot of lanternSpots) {
     if (spot.post) {
@@ -368,12 +459,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   lanternMesh.material = lanternMaterial
   lanternMesh.isPickable = false
   lanternMesh.freezeWorldMatrix()
-  const dayLanternColor = Color3.FromHexString('#d9c29c')
-  const nightLanternColor = Color3.FromHexString('#ffcb59')
+  const sunsetLanternColor = Color3.FromHexString('#ffbe4f')
+  const nightLanternColor = Color3.FromHexString('#ffe07a')
+  let glbLanternMeshes: AbstractMesh[] = []
+
+  // Seamless spherical sunset sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
+  const skyDome = makeSunsetSkyDome(scene, 175, 0, 12)
+
   function setLanternGlow(nightFactor: number) {
     const glowAmount = lanternGlowLevel(nightFactor)
-    Color3.LerpToRef(dayLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
-    lanternMaterial.emissiveColor.scaleInPlace(0.35 + glowAmount * 1.15)
+    Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
+    lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
+    skyDome.setNight(nightFactor)
+    if (glbLanternMeshes.length) boostLanternMaterials(glbLanternMeshes, nightFactor)
   }
   setLanternGlow(0)
 
@@ -407,8 +505,15 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       stallModule('stringMachine', 'stringMachine', 'strings', 1.03),
     ],
   }
-  const rendered: Mesh[] = [merge(fillers, solid), merge(lamps, glow), lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
-    merge(courtyard.clouds, courtyard.clouds[0].material)]
+  const rendered: Mesh[] = [
+    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, shimmerMesh,
+    merge(fillers, solid), merge(lamps, glow),
+    merge(courtyard.villageWindows, courtyard.villageWindows[0].material),
+    lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
+    merge(courtyard.cloudBottoms, courtyard.cloudBottoms[0].material),
+    merge(courtyard.cloudRims, courtyard.cloudRims[0].material),
+    merge(courtyard.cloudTops, courtyard.cloudTops[0].material),
+  ]
   const lite: Mesh[] = []
 
   // Three stepped Minecraft voxel tree shapes, each one mesh drawn once for all its instances.
@@ -424,23 +529,26 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     box('voxel foliage', x, y, z, w, h, d, solid)
   const shapes = {
     round: shape('round tree', [
-      [vBox(0, 1.25, 0, 0.34, 2.5, 0.34), '#845a41'],
-      [vBox(0, 2.35, 0, 2.25, 0.85, 2.25), '#61965a'],
-      [vBox(-0.15, 2.95, 0.1, 1.75, 0.72, 1.75), '#759e58'],
-      [vBox(0.12, 3.48, -0.08, 1.08, 0.55, 1.08), '#8eb262'],
+      [vBox(0, 1.25, 0, 0.36, 2.5, 0.36), '#6b4531'],
+      [vBox(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
+      [vBox(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
+      [vBox(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
+      [vBox(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
     ]),
     conifer: shape('conifer', [
-      [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#5c4130'],
-      [vBox(0, 1.35, 0, 1.85, 0.88, 1.85), '#2f6b4a'],
-      [vBox(0, 2.18, 0, 1.38, 0.82, 1.38), '#2f7a55'],
-      [vBox(0, 2.92, 0, 0.90, 0.72, 0.90), '#38875c'],
-      [vBox(0, 3.52, 0, 0.44, 0.52, 0.44), '#449868'],
+      [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#4f3526'],
+      [vBox(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
+      [vBox(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
+      [vBox(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
+      [vBox(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
+      [vBox(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
     ]),
     slender: shape('slender tree', [
-      [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#5c4130'],
-      [vBox(0, 1.85, 0, 1.08, 2.1, 1.08), '#3b7a4a'],
-      [vBox(0, 3.45, 0, 0.82, 1.25, 0.82), '#498c56'],
-      [vBox(0, 4.35, 0, 0.52, 0.65, 0.52), '#599d63'],
+      [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#4f3526'],
+      [vBox(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
+      [vBox(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
+      [vBox(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
+      [vBox(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
     ]),
   }
   const place = (mesh: Mesh, items: { x: number; y?: number; z: number; scale: number[]; turn?: number }[], ground = false) => {
@@ -463,6 +571,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const flowerPart = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     box('garden plant', x, y, z, w, h, d, solid)
   const blooms = ['#fff1bd', '#f6a089', '#c6a4e6']
+  const flowerMeshes: Mesh[] = []
   for (const [color, hex] of blooms.entries()) {
     const flowers = shape('flower clump', [
       [flowerPart(0, 0.035, 0, 0.51, 0.13, 0.36), '#657f45'],
@@ -481,14 +590,22 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         turn: i * 1.7,
       })).filter((_, i) => (i + index) % blooms.length === color)
     })
-    rendered.push(place(flowers, clumps))
+    const placed = place(flowers, clumps)
+    flowerMeshes.push(placed)
+    rendered.push(placed)
   }
 
-  const sun = new HemisphericLight('courtyard sun bounce', vector(0.2, 0.55, 1), scene)
-  sun.intensity = 0.36
-  sun.diffuse = Color3.FromHexString('#fff1d2')
-  sun.groundColor = Color3.FromHexString('#b5a692')
-  sun.includedOnlyMeshes = [...rendered, ...Object.values(stallModules).flatMap((modules) => modules.flatMap((module) => module.fallback))]
+  // Warm-cool sunset HemisphericLight + low-angle golden-orange DirectionalLight from the horizon sun.
+  const sun = new HemisphericLight('courtyard sun bounce', vector(0.25, 0.85, -0.45), scene)
+  sun.intensity = 0.62
+  sun.diffuse = Color3.FromHexString('#f5b6b0')
+  sun.groundColor = Color3.FromHexString('#6b4c66')
+  const sunsetKey = new DirectionalLight('courtyard sunset key', vector(-0.55, -0.34, 0.76), scene)
+  sunsetKey.intensity = 0.72
+  sunsetKey.diffuse = Color3.FromHexString('#ffb263')
+  const outdoorLit = [...rendered, ...Object.values(stallModules).flatMap((modules) => modules.flatMap((module) => module.fallback))]
+  sun.includedOnlyMeshes = outdoorLit
+  sunsetKey.includedOnlyMeshes = outdoorLit
 
   function radial(name: string, rgb: string, alpha: number) {
     const texture = new DynamicTexture(name, { width: 64, height: 64 }, scene, true)
@@ -558,6 +675,13 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     { x: 8.55, z: 26.6, scale: [2.7, 1, 2.2], turn: -0.29 },
     { x: -5.85, z: 31.15, scale: [2.2, 1, 1.7] },
   ], true))
+  // Warm honey-gold additive glow pools cast onto the cobblestone plaza around lanterns & the badminton gate (1 draw call).
+  const lanternGlowSpots = [
+    ...lanternSpots.map(({ x, z }) => ({ x, z, y: 0.018, scale: [1.7, 1, 1.7] })),
+    { x: -1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
+    { x: 1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
+  ]
+  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,190,72', 0.24), true), lanternGlowSpots))
 
   // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
   const butterflyMesh = shape('walkway voxel butterflies', [
@@ -594,13 +718,26 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   updateButterflies(0)
   lite.push(butterflyMesh)
 
-  // 3 voxel sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
+  // 3 detailed stepped voxel sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
   const sailboatMesh = shape('walkway voxel sailboats', [
-    [vBox(0, 0.32, 0, 3.2, 0.64, 1.25), '#b56e45'],
-    [vBox(0, 0.68, 0, 2.8, 0.14, 1.05), '#e8cca0'],
-    [vBox(-0.1, 2.1, 0, 0.20, 2.8, 0.20), '#5c4130'],
-    [vBox(0.42, 2.25, 0, 1.75, 2.05, 0.14), '#fffaf0'],
-    [vBox(-0.42, 3.4, 0, 0.68, 0.28, 0.12), '#e3645b'],
+    // Stepped hull (keel, body, bow prow, cream gunwale)
+    [vBox(0, 0.16, 0, 2.6, 0.32, 0.96), '#5e3322'],
+    [vBox(0, 0.44, 0, 3.3, 0.36, 1.28), '#a35836'],
+    [vBox(1.82, 0.52, 0, 0.55, 0.28, 0.76), '#a35836'],
+    [vBox(0, 0.68, 0, 3.1, 0.12, 1.14), '#f0cfa0'],
+    // Mast + boom + tiny stern lantern
+    [vBox(-0.1, 2.25, 0, 0.18, 3.1, 0.18), '#4a2f22'],
+    [vBox(0.55, 1.15, 0, 1.55, 0.12, 0.12), '#6b4430'],
+    [vBox(-1.35, 0.92, 0, 0.18, 0.22, 0.18), '#ffca5c'],
+    // Multi-stepped voxel mainsail
+    [vBox(0.52, 1.48, 0, 1.45, 0.56, 0.14), '#fff5e1'],
+    [vBox(0.36, 2.04, 0, 1.12, 0.56, 0.14), '#ffe9c4'],
+    [vBox(0.22, 2.58, 0, 0.78, 0.54, 0.14), '#ffdcb0'],
+    [vBox(0.10, 3.06, 0, 0.44, 0.44, 0.14), '#fff5e1'],
+    // Front jib sail + pennant
+    [vBox(-0.56, 1.72, 0, 0.74, 1.12, 0.12), '#fff0d4'],
+    [vBox(-0.36, 2.48, 0, 0.38, 0.56, 0.12), '#ffe6bf'],
+    [vBox(-0.42, 3.68, 0, 0.62, 0.24, 0.10), '#e0584d'],
   ])
   const boatRoutes = [
     { x: 34, baseZ: 24, speed: 0.45, scale: 1.05 },
@@ -612,7 +749,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const boatScale = Vector3.One()
   const boatQuat = Quaternion.Identity()
   const boatPos = Vector3.Zero()
+  let glbBoats: TransformNode[] = []
   function updateCoastalBoats(now: number) {
+    if (glbBoats.length === boatRoutes.length) {
+      for (let i = 0; i < boatRoutes.length; i++) {
+        const b = boatRoutes[i]
+        const z = sailboatX(b.baseZ - 20, b.speed, now, 34) + 20
+        const boat = glbBoats[i]
+        boat.position.set(b.x, -0.72 + Math.sin(now * 0.002 + i * 1.3) * 0.08, z)
+        boat.rotation.set(Math.sin(now * 0.0016 + i) * 0.04, b.speed > 0 ? 0 : Math.PI, Math.cos(now * 0.0013 + i) * 0.03)
+        boat.scaling.setAll(b.scale)
+      }
+      return
+    }
     for (let i = 0; i < boatRoutes.length; i++) {
       const b = boatRoutes[i]
       const z = sailboatX(b.baseZ - 20, b.speed, now, 34) + 20
@@ -669,6 +818,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       duck.walk(pose.stride, pose.moving, pose.bounceY)
     })
     if (moving) {
+      oceanRipples.update(now)
+      const sparkle = 0.82 + 0.22 * Math.sin(now * 0.0032)
+      shimmerMat.emissiveColor.set(1.0 * sparkle, 0.78 * sparkle, 0.36 * sparkle)
       updateButterflies(now)
       updateCoastalBoats(now)
       updateBirds(now)
@@ -677,16 +829,21 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   animateVisitors(0, false)
 
-  let hasBirches = false
+  let hasCoastalTrees = false
+  let hasVoxelFlowers = false
+  let hasGlbBoats = false
   let enabled = false
   let reduced = false
   function apply() {
     for (const mesh of rendered) mesh.setEnabled(enabled)
     entryFallback.setEnabled(enabled)
-    shapes.round.setEnabled(enabled && !hasBirches)
+    shapes.round.setEnabled(enabled && !hasCoastalTrees)
+    for (const flower of flowerMeshes) flower.setEnabled(enabled && !hasVoxelFlowers)
+    sailboatMesh.setEnabled(enabled && !hasGlbBoats)
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     sun.setEnabled(enabled)
+    sunsetKey.setEnabled(enabled)
     for (const { root } of visitorNodes) root.setEnabled(enabled)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
@@ -697,10 +854,30 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     animateVisitors,
     setLanternGlow,
     async loadDecorations() {
-      const { loadClubProps } = await import('./clubProps')
+      const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
-      await loadClubProps(scene, props, () => { hasBirches = true })
-      if (!scene.isDisposed) apply()
+      await Promise.allSettled([
+        loadClubProps(scene, props, {
+          replaceTrees: () => { hasCoastalTrees = true },
+          replaceFlowerBeds: () => { hasVoxelFlowers = true },
+          onLanternMeshes: (meshes) => {
+            glbLanternMeshes = meshes
+            boostLanternMaterials(meshes, 0)
+          },
+        }),
+        loadSunsetSailboats(scene, boatRoutes.length, props).then((boats) => {
+          if (scene.isDisposed || boats.length !== boatRoutes.length) return
+          glbBoats = boats
+          hasGlbBoats = true
+          updateCoastalBoats(performance.now())
+        }),
+      ])
+      if (!scene.isDisposed) {
+        const loaded = props.getChildMeshes()
+        sun.includedOnlyMeshes = [...outdoorLit, ...loaded]
+        sunsetKey.includedOnlyMeshes = [...outdoorLit, ...loaded]
+        apply()
+      }
     },
     async loadArchitecture(onLoaded: () => void) {
       const { loadEntryModules } = await import('./entryModuleModels')

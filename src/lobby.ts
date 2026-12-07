@@ -11,6 +11,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
+import { joystickWorldMove } from './joystick'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
   route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
@@ -23,7 +24,11 @@ const visibleFloorEnd = 19.5
 const defaultPitch = 0.48
 const defaultZoom = 6.8
 const indoorSky = new Color4(0.05, 0.105, 0.13, 1)
-const outdoorSky = new Color4(0.46, 0.75, 0.94, 1)
+const outdoorSky = new Color4(0.92, 0.50, 0.36, 1)
+const outdoorNightSky = new Color4(0.047, 0.094, 0.200, 1)
+const indoorFogColor = new Color3(0.05, 0.105, 0.13)
+const sunsetFogColor = Color3.FromHexString('#e88a68')
+const nightFogColor = Color3.FromHexString('#142242')
 const signFraming = 1.55
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 const identity = Matrix.Identity()
@@ -261,6 +266,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atStringCounter = false
   let atJuiceCounter = false
   const keys = new Set<string>()
+  let moveX = 0
+  let moveY = 0
   let walkUpdatedAt = 0
   let distance = 0
   let heading = 0
@@ -393,7 +400,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
     const outside = intro.active || z > wallZ || Math.abs(x) >= hallWidth / 2
-    scene.clearColor = outside ? outdoorSky : indoorSky
+    if (outside) {
+      Color4.LerpToRef(outdoorSky, outdoorNightSky, nightLevel, scene.clearColor)
+      Color3.LerpToRef(sunsetFogColor, nightFogColor, nightLevel, scene.fogColor)
+    } else {
+      scene.clearColor.copyFrom(indoorSky)
+      scene.fogColor.copyFrom(indoorFogColor)
+    }
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
     camera.fov = Math.max(0.89, 2 * Math.atan(0.57 / aspect))
@@ -426,7 +439,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.position.set(followX, followY, followZ)
       cameraTarget.set(targetX, targetY, targetZ)
     }
-    scene.fogDensity = lite || outside ? 0 : 0.008
+    scene.fogDensity = lite ? 0 : outside ? 0.0042 : 0.008
     camera.setTarget(cameraTarget)
     dirty = true
   }
@@ -539,6 +552,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
 
+  function setMove(x: number, y: number, skip = false) {
+    if (skip || x !== 0 || y !== 0) skipIntro()
+    moveX = x
+    moveY = y
+    if (x !== 0 || y !== 0) {
+      walk.waypoints.length = 0
+      marker.setEnabled(false)
+    }
+    dirty = true
+  }
+
   function render(elapsed: number, now: number) {
     frameDt = Math.min(elapsed, 0.1)
     const horizontal = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
@@ -546,21 +570,28 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) -
       Number(keys.has('KeyS') || keys.has('ArrowDown'))
     const keyboard = horizontal !== 0 || forward !== 0
-    if (keyboard || walk.waypoints.length > 0) {
+    const stick = !keyboard && (moveX !== 0 || moveY !== 0)
+    const direct = keyboard || stick
+    if (direct || walk.waypoints.length > 0) {
       let traveled: number
-      if (keyboard) {
+      if (direct) {
         walk.waypoints.length = 0
-        const sin = Math.sin(cameraHeading)
-        const cos = Math.cos(cameraHeading)
-        const dx = horizontal * cos - forward * sin
-        const dz = -horizontal * sin - forward * cos
-        const left = Math.hypot(dx, dz)
-        const step = frameDt * walkSpeed
+        const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
+        const step = frameDt * walkSpeed * move.speed
         const { x, z } = player.position
-        const next = constrain({ x: x + dx / left * step, z: z + dz / left * step }, open)
+        let next = constrain({ x: x + move.dx * step, z: z + move.dz * step }, open)
+        if (step > 0.0001 && Math.hypot(next.x - x, next.z - z) < step * 0.15) {
+          const slideX = constrain({ x: x + move.dx * step, z }, open)
+          const slideZ = constrain({ x, z: z + move.dz * step }, open)
+          const dxDist = Math.hypot(slideX.x - x, slideX.z - z)
+          const dzDist = Math.hypot(slideZ.x - x, slideZ.z - z)
+          if (Math.max(dxDist, dzDist) > Math.hypot(next.x - x, next.z - z)) {
+            next = dxDist >= dzDist ? slideX : slideZ
+          }
+        }
         player.position.x = next.x
         player.position.z = next.z
-        heading = Math.atan2(-dx, -dz)
+        heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
         const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open)
@@ -573,7 +604,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (!moving) marker.setEnabled(false)
       const turn = Math.atan2(Math.sin(heading - player.rotation.y), Math.cos(heading - player.rotation.y))
       player.rotation.y += clamp(turn, -frameDt * 11, frameDt * 11)
-      walkPose(distance, traveled > 0.001 && (keyboard || moving))
+      walkPose(distance, traveled > 0.001 && (direct || moving))
       detectLocation()
       frame()
     } else if (!settled) {
@@ -632,13 +663,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function clearKeys() {
-    if (keys.size === 0) return
+    if (keys.size === 0 && moveX === 0 && moveY === 0) return
     keys.clear()
+    moveX = 0
+    moveY = 0
     dirty = true
   }
 
   function stopWalking() {
     keys.clear()
+    moveX = 0
+    moveY = 0
     walk.waypoints.length = 0
     marker.setEnabled(false)
     dirty = true
@@ -692,5 +727,5 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
   return { ready, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, clearKeys, stopWalking, setLite, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
 }

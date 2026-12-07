@@ -1,0 +1,116 @@
+# Coastal voxel badminton gate with stone bases, timber lintel, 3D shuttlecock + rackets relief,
+# hanging teal banners, climbing vines, and twin hanging lanterns.
+# Front is -Y in Forma (+Z in glTF), Z up (z0=0). Clear opening ~2.36 m wide x 2.54 m high.
+
+# 1. Stone brick bases (x = +-1.35, z = 0..0.72)
+base_block = box(0.68,0.68,0.24,z0=0)
+  | add(box(0.62,0.62,0.24,z0=0.24))
+  | add(box(0.58,0.58,0.24,z0=0.48))
+stone_m = base_block | move(-1.35,0,0) | add(base_block,at=(1.35,0,0))
+  | mat("stone mid",color=(0.54,0.47,0.38),metallic=0,roughness=0.92)
+
+sb_l = box(0.32,0.34,0.22,at=(-0.16,-0.19,0.12))
+  | add(box(0.30,0.32,0.22,at=(0.17,0.17,0.36)))
+  | add(box(0.28,0.30,0.22,at=(-0.16,0.15,0.60)))
+stone_l = sb_l | move(-1.35,0,0) | add(sb_l,at=(1.35,0,0))
+  | mat("stone light",color=(0.70,0.62,0.50),metallic=0,roughness=0.90)
+
+sb_d = box(0.30,0.32,0.22,at=(0.18,-0.18,0.12))
+  | add(box(0.28,0.30,0.22,at=(-0.16,-0.16,0.36)))
+  | add(box(0.28,0.30,0.22,at=(0.15,-0.16,0.60)))
+stone_d = sb_d | move(-1.35,0,0) | add(sb_d,at=(1.35,0,0))
+  | mat("stone dark",color=(0.38,0.33,0.28),metallic=0,roughness=0.92)
+
+# 2. Thick timber posts, crossbeams & signboard
+post_w = box(0.34,0.34,2.66,z0=0.72)
+sign_panel = box(2.40,0.20,0.64,at=(0,0,2.88))
+wood_w = post_w | move(-1.35,0,0) | add(post_w,at=(1.35,0,0)) | add(sign_panel)
+  | mat("wood warm",color=(0.42,0.21,0.09),metallic=0,roughness=0.84)
+
+post_cap = box(0.42,0.42,0.14,z0=3.34)
+top_beam = box(3.86,0.28,0.14,at=(0,0,3.26))
+bot_beam = box(3.70,0.26,0.12,at=(0,0,2.54))
+bracket = box(0.46,0.16,0.14,at=(0,0,2.98))
+wood_d = post_cap | move(-1.35,0,0) | add(post_cap,at=(1.35,0,0))
+  | add(top_beam) | add(bot_beam)
+  | add(bracket,at=[(-1.72,0,0),(1.72,0,0)])
+  | mat("wood dark",color=(0.20,0.10,0.05),metallic=0,roughness=0.86)
+
+# 3. 3D Voxel Relief on signboard front (-Y): Center shuttlecock + Left/Right rackets
+# Center shuttlecock (stepped feather skirt, black collar, cork base)
+sh_cork = box(0.14,0.10,0.12,at=(-0.08,-0.15,2.74))
+  | mat("wood light",color=(0.62,0.36,0.16),metallic=0,roughness=0.82)
+sh_band = box(0.20,0.10,0.08,at=(-0.02,-0.15,2.83))
+  | mat("lantern_frame",color=(0.14,0.11,0.10),metallic=0.15,roughness=0.75)
+sh_f1 = box(0.24,0.10,0.12,at=(0.04,-0.15,2.91))
+sh_f2 = box(0.32,0.10,0.14,at=(0.10,-0.15,3.02))
+sh_f3 = box(0.38,0.10,0.12,at=(0.16,-0.15,3.12))
+shuttle_w = sh_f1 | add(sh_f2) | add(sh_f3)
+  | mat("shuttle white",color=(0.92,0.90,0.86),metallic=0,roughness=0.80)
+
+# Left racket (coral-red frame) & Right racket (teal frame)
+r_top = box(0.28,0.08,0.06,at=(0,-0.14,3.10))
+r_bot = box(0.24,0.08,0.06,at=(0,-0.14,2.78))
+r_l = box(0.06,0.08,0.28,at=(-0.15,-0.14,2.94))
+r_r = box(0.06,0.08,0.28,at=(0.15,-0.14,2.94))
+r_handle = box(0.06,0.08,0.18,at=(0,-0.14,2.67))
+racket_shape = r_top | add(r_bot) | add(r_l) | add(r_r) | add(r_handle)
+
+racket_left = racket_shape | move(-0.68,0,0)
+  | mat("accent coral",color=(0.76,0.22,0.14),metallic=0,roughness=0.82)
+
+# String grid inside both rackets
+s_v = box(0.03,0.04,0.26,at=(0,-0.13,2.94))
+s_h = box(0.24,0.04,0.03,at=(0,-0.13,2.94))
+strings_one = s_v | move(-0.06,0,0) | add(s_v,at=(0.06,0,0))
+  | add(s_h,at=(0,0,-0.06)) | add(s_h,at=(0,0,0.06))
+racket_strings = strings_one | move(-0.68,0,0) | add(strings_one,at=(0.68,0,0))
+  | mat("sail cream",color=(0.94,0.89,0.78),metallic=0,roughness=0.88)
+
+# 4. Hanging teal banners + right racket frame (shared banner teal)
+banner_body = box(0.36,0.05,0.44,at=(0,-0.08,2.28))
+  | add(box(0.14,0.05,0.12,at=(-0.11,-0.08,2.00)))
+  | add(box(0.14,0.05,0.12,at=(0.11,-0.08,2.00)))
+banners_teal = banner_body | move(-0.92,0,0) | add(banner_body,at=(0.92,0,0))
+  | add(racket_shape,at=(0.68,0,0))
+  | mat("banner teal",color=(0.08,0.44,0.42),metallic=0,roughness=0.84)
+
+banner_crest = box(0.12,0.06,0.12,at=(-0.92,-0.09,2.28))
+  | add(box(0.12,0.06,0.12,at=(0.92,-0.09,2.28)))
+  | mat("flower yellow",color=(0.96,0.78,0.18),metallic=0,roughness=0.82)
+
+# 5. Climbing vines on posts
+vines_g = box(0.14,0.14,0.34,at=(-1.18,-0.14,1.10))
+  | add(box(0.16,0.14,0.32,at=(-1.24,-0.16,1.62)))
+  | add(box(0.14,0.14,0.30,at=(-1.30,-0.16,2.14)))
+  | add(box(0.14,0.14,0.34,at=(1.18,-0.14,1.34)))
+  | add(box(0.16,0.14,0.32,at=(1.26,-0.16,1.92)))
+  | mat("leaf green",color=(0.20,0.44,0.13),metallic=0,roughness=0.88)
+
+vines_l = box(0.12,0.12,0.16,at=(-1.16,-0.16,1.42))
+  | add(box(0.12,0.12,0.16,at=(1.20,-0.16,1.70)))
+  | mat("leaf lime",color=(0.40,0.62,0.16),metallic=0,roughness=0.86)
+
+# 6. Twin hanging lanterns on outer brackets (x = +-1.80)
+gl_chain = box(0.06,0.06,0.30,at=(0,0,0.30))
+gl_cap = box(0.36,0.36,0.07,at=(0,0,0.14))
+gl_bot = box(0.32,0.32,0.06,at=(0,0,-0.16))
+gl_post = box(0.05,0.05,0.26,at=(0,0,-0.01))
+gl_frame_u = gl_chain | add(gl_cap) | add(gl_bot)
+  | add(gl_post,at=[(-0.13,-0.13,0),(0.13,-0.13,0),(-0.13,0.13,0),(0.13,0.13,0)])
+gl_core_u = box(0.24,0.24,0.22,at=(0,0,-0.01))
+
+gate_l_frames = gl_frame_u | move(-1.80,0,2.50) | add(gl_frame_u,at=(1.80,0,2.50))
+  | add(sh_band)
+  | mat("lantern_frame",color=(0.14,0.11,0.10),metallic=0.15,roughness=0.75)
+
+gate_l_cores = gl_core_u | move(-1.80,0,2.50) | add(gl_core_u,at=(1.80,0,2.50))
+  | mat("lantern_core",color=(1.00,0.72,0.18),metallic=0,roughness=0.30)
+
+gate = stone_m | add(stone_l) | add(stone_d)
+  | add(wood_w) | add(wood_d)
+  | add(sh_cork) | add(shuttle_w)
+  | add(racket_left) | add(racket_strings)
+  | add(banners_teal) | add(banner_crest)
+  | add(vines_g) | add(vines_l)
+  | add(gate_l_frames) | add(gate_l_cores)

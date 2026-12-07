@@ -7,6 +7,7 @@ import type { GripQuest } from './gripQuest'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
+import { computeJoystick, isJoystickZone } from './joystick'
 import { canTapRetry } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 
@@ -79,8 +80,10 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
-  const gesture = useRef<{ id: number; x: number; y: number; lastX: number; lastY: number; dragged: boolean } | null>(null)
+  const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number } | null>(null)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
+  const [joystickVisual, setJoystickVisual] = useState<{ originX: number; originY: number; knobX: number; knobY: number } | null>(null)
   const enterButton = useRef<HTMLButtonElement>(null)
   const leftButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
@@ -162,7 +165,10 @@ export function App() {
         onEntered: () => setPhase('playing'),
         onPaused: () => {
           courtGesture.current = null
-          gesture.current = null
+          joystickPointer.current = null
+          orbitPointer.current = null
+          setJoystickVisual(null)
+          controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
           setReview(result)
@@ -236,7 +242,9 @@ export function App() {
     }
     function clear() {
       controller.current?.clearLobbyKeys()
-      gesture.current = null
+      joystickPointer.current = null
+      orbitPointer.current = null
+      setJoystickVisual(null)
     }
     function wheel(event: WheelEvent) {
       if (event.ctrlKey) return
@@ -319,34 +327,50 @@ export function App() {
   }
 
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || !event.isPrimary || event.button !== 0) return
+    if (!walking || event.button !== 0) return
     event.preventDefault()
     const { pointerId: id, clientX: x, clientY: y } = event
-    gesture.current = { id, x, y, lastX: x, lastY: y, dragged: false }
-    try { event.currentTarget.setPointerCapture(id) } catch { /* synthetic QA pointers may not be active in browser */ }
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (isJoystickZone(x, y, rect) && !joystickPointer.current) {
+      joystickPointer.current = { id, originX: x, originY: y }
+      setJoystickVisual({ originX: x - rect.left, originY: y - rect.top, knobX: 0, knobY: 0 })
+      controller.current?.setLobbyMove(0, 0, true)
+      try { event.currentTarget.setPointerCapture(id) } catch { /* synthetic QA pointers may not be active in browser */ }
+    } else if (!orbitPointer.current) {
+      orbitPointer.current = { id, lastX: x, lastY: y }
+      try { event.currentTarget.setPointerCapture(id) } catch { /* synthetic QA pointers may not be active in browser */ }
+    }
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    const active = gesture.current
-    if (!active || active.id !== event.pointerId) return
-    if (!active.dragged && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 8) return
-    active.dragged = true
-    controller.current?.rotateLobby(event.clientX - active.lastX, event.clientY - active.lastY)
-    active.lastX = event.clientX
-    active.lastY = event.clientY
+    const stick = joystickPointer.current
+    if (stick && stick.id === event.pointerId) {
+      const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
+      setJoystickVisual((prev) => prev ? { ...prev, knobX: sample.knobX, knobY: sample.knobY } : null)
+      controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
+      return
+    }
+    const orbit = orbitPointer.current
+    if (orbit && orbit.id === event.pointerId) {
+      controller.current?.rotateLobby(event.clientX - orbit.lastX, event.clientY - orbit.lastY)
+      orbit.lastX = event.clientX
+      orbit.lastY = event.clientY
+    }
   }
 
   function endLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    const active = gesture.current
-    if (!active || active.id !== event.pointerId) return
-    gesture.current = null
-    if (active.dragged || Math.hypot(event.clientX - active.x, event.clientY - active.y) >= 8) return
-    const bounds = event.currentTarget.getBoundingClientRect()
-    controller.current?.tapLobby((event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height)
+    if (joystickPointer.current?.id === event.pointerId) {
+      joystickPointer.current = null
+      setJoystickVisual(null)
+      controller.current?.setLobbyMove(0, 0)
+    }
+    if (orbitPointer.current?.id === event.pointerId) {
+      orbitPointer.current = null
+    }
   }
 
   function cancelLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (gesture.current?.id === event.pointerId) gesture.current = null
+    endLobbyGesture(event)
   }
 
   function beginCourtGesture(event: PointerEvent<HTMLDivElement>) {
@@ -444,9 +468,21 @@ export function App() {
         </div>}
         {walking && (
           <div className="lobby">
+            {joystickVisual && (
+              <div
+                className="virtual-joystick"
+                aria-hidden="true"
+                style={{ left: `${joystickVisual.originX}px`, top: `${joystickVisual.originY}px` }}
+              >
+                <span
+                  className="virtual-joystick-knob"
+                  style={{ transform: `translate(${joystickVisual.knobX}px, ${joystickVisual.knobY}px)` }}
+                />
+              </div>
+            )}
             <div className="lobby-heading">
               <h2>CLB Cầu lông Khu phố</h2>
-              {showWalkGuide && !inHall && <p role="status">Chạm cửa để vào. Chạm lối đi để dạo, kéo để xoay.</p>}
+              {showWalkGuide && !inHall && <p role="status">Kéo nửa dưới/trái để đi 360°, kéo góc trên phải để xoay camera.</p>}
             </div>
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
