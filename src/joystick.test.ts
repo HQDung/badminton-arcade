@@ -3,11 +3,10 @@ import {
   JOYSTICK_DEADZONE,
   JOYSTICK_MAX_RADIUS,
   computeJoystick,
-  isJoystickZone,
   joystickWorldMove,
 } from './joystick'
 
-describe('Floating Virtual Joystick (360° mobile-first)', () => {
+describe('Fixed Virtual Joystick (360° mobile-first)', () => {
   it('suppresses tiny jitter inside the deadzone and ramps smoothly past it', () => {
     const inside = computeJoystick(100, 500, 104, 503)
     expect(inside.vector.active).toBe(false)
@@ -59,17 +58,5 @@ describe('Floating Virtual Joystick (360° mobile-first)', () => {
     expect(rotated.dx).toBeCloseTo(-1, 5)
     expect(rotated.dz).toBeCloseTo(0, 5)
     expect(rotated.heading).toBeCloseTo(Math.PI / 2, 5)
-  })
-
-  it('separates joystick touch zone (lower half / left side) from camera orbit zone (upper right)', () => {
-    const mobile = { left: 0, top: 0, width: 375, height: 700 }
-    // Lower-left & lower-right thumbs -> joystick
-    expect(isJoystickZone(80, 520, mobile)).toBe(true)
-    expect(isJoystickZone(300, 560, mobile)).toBe(true)
-    // Mid-left -> joystick
-    expect(isJoystickZone(90, 220, mobile)).toBe(true)
-    // Upper-right -> camera orbit (not joystick)
-    expect(isJoystickZone(260, 180, mobile)).toBe(false)
-    expect(isJoystickZone(340, 310, mobile)).toBe(false)
   })
 })

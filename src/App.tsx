@@ -7,14 +7,13 @@ import type { GripQuest } from './gripQuest'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
-import { computeJoystick, isJoystickZone } from './joystick'
+import { computeJoystick } from './joystick'
 import { canTapRetry } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 
 const movementKey = 'badminton-arcade.movement'
 const bestScoreKey = 'badminton-arcade.best-score'
 const bestStreakKey = 'badminton-arcade.best-streak'
-const walkGuideKey = 'badminton-arcade.walk-guide'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
 
@@ -83,12 +82,11 @@ export function App() {
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
   const orbitPointer = useRef<{ id: number; lastX: number; lastY: number } | null>(null)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
-  const [joystickVisual, setJoystickVisual] = useState<{ originX: number; originY: number; knobX: number; knobY: number } | null>(null)
+  const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
   const enterButton = useRef<HTMLButtonElement>(null)
   const leftButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
   const finishedAtRef = useRef(0)
-  const sawWalkGuide = useRef(readSetting(walkGuideKey) === 'true')
   const settings = useRef({
     mute: readSetting('badminton-arcade.mute') === 'true',
     reduce: readSetting('badminton-arcade.reduce-motion') === 'true' || matchMedia(motionQuery).matches,
@@ -101,7 +99,6 @@ export function App() {
   const [inHall, setInHall] = useState(false)
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
-  const [showWalkGuide, setShowWalkGuide] = useState(false)
   const [swingMiss, setSwingMiss] = useState<MissAttempt['reason']>()
   const [timingCue, setTimingCue] = useState<TimingCue>('closed')
   const [guide, setGuide] = useState<ReceiverGuide>({ inPosition: false })
@@ -167,7 +164,7 @@ export function App() {
           courtGesture.current = null
           joystickPointer.current = null
           orbitPointer.current = null
-          setJoystickVisual(null)
+          setJoystickKnob({ x: 0, y: 0, active: false })
           controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
@@ -244,7 +241,7 @@ export function App() {
       controller.current?.clearLobbyKeys()
       joystickPointer.current = null
       orbitPointer.current = null
-      setJoystickVisual(null)
+      setJoystickKnob({ x: 0, y: 0, active: false })
     }
     function wheel(event: WheelEvent) {
       if (event.ctrlKey) return
@@ -317,39 +314,47 @@ export function App() {
   }
 
   function returnToHall() {
-    setShowWalkGuide(!sawWalkGuide.current)
-    if (!sawWalkGuide.current) {
-      sawWalkGuide.current = true
-      saveSetting(walkGuideKey, 'true')
-    }
     controller.current?.returnToHall()
     setPhase('walking')
   }
 
-  function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || event.button !== 0) return
+  function beginJoystick(event: PointerEvent<HTMLDivElement>) {
+    if (!walking || event.button !== 0 || joystickPointer.current) return
     event.preventDefault()
-    const { pointerId: id, clientX: x, clientY: y } = event
+    event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
-    if (isJoystickZone(x, y, rect) && !joystickPointer.current) {
-      joystickPointer.current = { id, originX: x, originY: y }
-      setJoystickVisual({ originX: x - rect.left, originY: y - rect.top, knobX: 0, knobY: 0 })
-      controller.current?.setLobbyMove(0, 0, true)
-      try { event.currentTarget.setPointerCapture(id) } catch { /* synthetic QA pointers may not be active in browser */ }
-    } else if (!orbitPointer.current) {
-      orbitPointer.current = { id, lastX: x, lastY: y }
-      try { event.currentTarget.setPointerCapture(id) } catch { /* synthetic QA pointers may not be active in browser */ }
-    }
+    const originX = rect.left + rect.width / 2
+    const originY = rect.top + rect.height / 2
+    joystickPointer.current = { id: event.pointerId, originX, originY }
+    const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
+    setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
+    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
+  }
+
+  function moveJoystick(event: PointerEvent<HTMLDivElement>) {
+    const stick = joystickPointer.current
+    if (!stick || stick.id !== event.pointerId) return
+    const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
+    setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
+    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
+  }
+
+  function endJoystick(event: PointerEvent<HTMLDivElement>) {
+    if (joystickPointer.current?.id !== event.pointerId) return
+    joystickPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.setLobbyMove(0, 0)
+  }
+
+  function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    if (!walking || event.button !== 0 || orbitPointer.current) return
+    event.preventDefault()
+    orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY }
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    const stick = joystickPointer.current
-    if (stick && stick.id === event.pointerId) {
-      const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
-      setJoystickVisual((prev) => prev ? { ...prev, knobX: sample.knobX, knobY: sample.knobY } : null)
-      controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
-      return
-    }
     const orbit = orbitPointer.current
     if (orbit && orbit.id === event.pointerId) {
       controller.current?.rotateLobby(event.clientX - orbit.lastX, event.clientY - orbit.lastY)
@@ -359,11 +364,6 @@ export function App() {
   }
 
   function endLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (joystickPointer.current?.id === event.pointerId) {
-      joystickPointer.current = null
-      setJoystickVisual(null)
-      controller.current?.setLobbyMove(0, 0)
-    }
     if (orbitPointer.current?.id === event.pointerId) {
       orbitPointer.current = null
     }
@@ -468,21 +468,20 @@ export function App() {
         </div>}
         {walking && (
           <div className="lobby">
-            {joystickVisual && (
-              <div
-                className="virtual-joystick"
-                aria-hidden="true"
-                style={{ left: `${joystickVisual.originX}px`, top: `${joystickVisual.originY}px` }}
-              >
-                <span
-                  className="virtual-joystick-knob"
-                  style={{ transform: `translate(${joystickVisual.knobX}px, ${joystickVisual.knobY}px)` }}
-                />
-              </div>
-            )}
-            <div className="lobby-heading">
-              <h2>CLB Cầu lông Khu phố</h2>
-              {showWalkGuide && !inHall && <p role="status">Kéo nửa dưới/trái để đi 360°, kéo góc trên phải để xoay camera.</p>}
+            <div
+              className="virtual-joystick"
+              data-active={joystickKnob.active}
+              aria-hidden="true"
+              onPointerDown={beginJoystick}
+              onPointerMove={moveJoystick}
+              onPointerUp={endJoystick}
+              onPointerCancel={endJoystick}
+              onLostPointerCapture={endJoystick}
+            >
+              <span
+                className="virtual-joystick-knob"
+                style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
+              />
             </div>
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>

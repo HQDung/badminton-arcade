@@ -38,7 +38,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arcade[data-lobby="true"] { width: min(100%, 1200px); }
 .arcade[data-lobby="true"] canvas { touch-action: none; }
 .view-controls, .lobby-zoom { display: flex; gap: 7px; }
-.lobby-zoom { position: absolute; right: 12px; top: 112px; }
+.view-controls { flex-wrap: wrap; }
+.lobby-zoom { position: absolute; right: 12px; top: 12px; }
 .lobby-zoom .view-button { width: 44px; padding: 0; font-size: 21px; }
 @media (min-width: 720px) and (pointer: fine) { .lobby-zoom { display: none; } }
 
@@ -96,18 +97,25 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .lobby button { pointer-events: auto; }
 .virtual-joystick {
   position: absolute;
+  right: 14px;
+  bottom: 14px;
   width: 108px;
   height: 108px;
-  margin-left: -54px;
-  margin-top: -54px;
   border-radius: 999px;
   border: 2px solid #ffdc7999;
-  background: radial-gradient(circle, #14262b4d 0%, #14262b99 100%);
+  background: radial-gradient(circle, #14262b66 0%, #14262bb3 100%);
   box-shadow: 0 4px 18px #07131766, inset 0 0 12px #ffdc792e;
   display: grid;
   place-items: center;
-  pointer-events: none;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0.82;
+  transition: opacity 120ms ease, border-color 120ms ease;
   z-index: 2;
+}
+.virtual-joystick[data-active="true"] {
+  opacity: 1;
+  border-color: #ffdc79e6;
 }
 .virtual-joystick-knob {
   width: 44px;
@@ -116,25 +124,14 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border: 2px solid #fff3c4e6;
   background: radial-gradient(circle at 35% 32%, #ffe89e, #f59c42 75%, #c96828);
   box-shadow: 0 3px 10px #07131788;
+  pointer-events: none;
   will-change: transform;
 }
-.lobby-heading {
-  position: absolute;
-  inset: 12px 12px auto;
-  width: fit-content;
-  max-width: calc(100% - 24px);
-  padding: 8px 11px;
-  border: 1px solid #5f7975;
-  border-radius: 10px;
-  background: #102023ee;
-}
-.lobby-heading h2 { margin: 0; font-size: 17px; line-height: 1.2; }
-.lobby-heading p { margin: 4px 0 0; color: #d0ded7; font-size: 12px; line-height: 1.4; }
 .lobby-controls {
   position: absolute;
-  inset: auto 12px 12px;
+  inset: auto 136px 14px 12px;
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 7px;
 }
 .view-button {

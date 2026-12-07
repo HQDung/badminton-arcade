@@ -1,14 +1,7 @@
-// Pure logic for the floating 360° virtual thumbstick used in the lobby / walkway.
+// Pure logic for the fixed 360° virtual thumbstick used in the lobby / walkway.
 
 export const JOYSTICK_MAX_RADIUS = 48
 export const JOYSTICK_DEADZONE = 0.14
-
-export type JoystickZoneRect = {
-  left: number
-  top: number
-  width: number
-  height: number
-}
 
 export type JoystickVector = {
   x: number
@@ -28,15 +21,6 @@ export type WorldMove = {
   dz: number
   speed: number
   heading: number
-}
-
-// Lower half (for both left- and right-handed one-hand play) or left side triggers the floating joystick;
-// upper-right region stays dedicated to camera orbit drag without conflict.
-export function isJoystickZone(clientX: number, clientY: number, rect: JoystickZoneRect): boolean {
-  if (rect.width <= 0 || rect.height <= 0) return false
-  const nx = (clientX - rect.left) / rect.width
-  const ny = (clientY - rect.top) / rect.height
-  return ny >= 0.5 || nx < 0.45
 }
 
 // Computes clamped knob offset (px) and normalized 360° movement vector with smooth deadzone remapping.
