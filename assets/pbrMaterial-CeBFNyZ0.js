@@ -1,0 +1,1 @@
+import{n as e}from"./pbrMaterial.pure-CvV9R-rY.js";e();
