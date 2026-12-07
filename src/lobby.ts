@@ -11,7 +11,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
-import { formatGateRecord, juiceSipProgress } from './outdoor'
+import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
   route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeGym } from './gym'
@@ -40,7 +40,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   scene.skipPointerMovePicking = true
   const camera = new FreeCamera('lobby camera', vector(0, 21, 0), scene)
   camera.minZ = 0.1
-  camera.maxZ = 52
+  camera.maxZ = 220
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
   const { steel: trim, stripe, bench, shadow, ceiling } = makeGym(scene, geometry,
@@ -199,6 +199,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   model.parent = player
   const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
+  // Attach voxel sling bag + stored racket on Zinnia's back (synced with equipped grip color).
+  const backShoulders = scene.getTransformNodeByName('shoulder rotation')
+  const storedGripMat = paint('lobby stored racket grip', '#475050')
+  if (backShoulders) {
+    const slingCanvas = paint('lobby sling canvas', '#263b46')
+    const slingPocket = paint('lobby sling pocket', '#45636b')
+    const slingTrim = paint('lobby sling trim', '#ffcc7b')
+    box('lobby sling bag', 0.08, 0.24, 0.22, 0.30, 0.36, 0.16, slingCanvas).parent = backShoulders
+    box('lobby sling pocket', 0.09, 0.20, 0.30, 0.22, 0.22, 0.08, slingPocket).parent = backShoulders
+    geometry.blockBeam('lobby stored shaft', vector(0.02, 0.32, 0.23), vector(0.18, 0.56, 0.24), 0.022, slingTrim).parent = backShoulders
+    geometry.blockBeam('lobby stored grip', vector(0.18, 0.56, 0.24), vector(0.24, 0.68, 0.25), 0.048, storedGripMat).parent = backShoulders
+    box('lobby stored cap', 0.24, 0.68, 0.25, 0.06, 0.036, 0.056, slingTrim).parent = backShoulders
+  }
 
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
@@ -311,10 +324,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walker?.enable(true)
   }
 
-  async function makeWalker(): Promise<Walker> {
+  async function makeWalker(): Promise<Walker | undefined> {
     if (!compareHuman && !compareDuck) {
-      const { loadZinnia } = await import('./zinnia')
-      return loadZinnia(scene, geometry, player, () => { dirty = true })
+      // Unified Minecraft Voxel Zinnia (identical to court): load the Forma voxel fox head onto athlete.
+      void import('./blockPersonModels').then(({ loadBlockPerson }) => {
+        for (const mount of athlete.blockMounts) {
+          if (!scene.isDisposed) void loadBlockPerson(scene, mount, () => { dirty = true })
+        }
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn('Block Zinnia head unavailable in lobby.', error)
+      })
+      return undefined
     }
     const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
     if (compareDuck) {
@@ -333,6 +353,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let open = false
   let lite = false
   let nightLevel = 0
+  let introStartedAt: number | undefined
+  let introSkipped = false
   const walk = { waypoints: [] as Point[], blockedFor: 0 }
   let frameDt = 0
   let snap = true
@@ -366,10 +388,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     snap = true
   }
 
-  function frame() {
+  function frame(now = performance.now()) {
     const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
-    const outside = z > wallZ || Math.abs(x) >= hallWidth / 2
+    const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
+    const outside = intro.active || z > wallZ || Math.abs(x) >= hallWidth / 2
     scene.clearColor = outside ? outdoorSky : indoorSky
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
@@ -383,11 +406,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
     const height = Math.min(1.25 + zoom * Math.sin(pitch), ceilingAtCamera)
     camHeight = snap ? height : Math.min(ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
-    settled = Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
+    settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
-    camera.position.set(x + dx * reach * camReach, camHeight, z + dz * reach * camReach)
+    const followX = x + dx * reach * camReach
+    const followY = camHeight
+    const followZ = z + dz * reach * camReach
     const signLift = outside && !closeView ? signFraming * clamp((z - 19.5) / 4, 0, 1) : 0
-    cameraTarget.set(x - dx * 1.5, 0.85 + signLift, z - dz * 1.5)
+    const targetX = x - dx * 1.5
+    const targetY = 0.85 + signLift
+    const targetZ = z - dz * 1.5
+    if (intro.active) {
+      const k = intro.eased
+      const startX = x + 26
+      const startY = 20.5
+      const startZ = z + 22
+      camera.position.set(startX + (followX - startX) * k, startY + (followY - startY) * k, startZ + (followZ - startZ) * k)
+      cameraTarget.set(4 + (targetX - 4) * k, 3.0 + (targetY - 3.0) * k, 22 + (targetZ - 22) * k)
+    } else {
+      camera.position.set(followX, followY, followZ)
+      cameraTarget.set(targetX, targetY, targetZ)
+    }
     scene.fogDensity = lite || outside ? 0 : 0.008
     camera.setTarget(cameraTarget)
     dirty = true
@@ -416,6 +454,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     stopWalking()
     pitch = defaultPitch
     zoom = walkZoom
+    introStartedAt = performance.now()
+    introSkipped = lite
     placePlayer(spot)
     walkPose(0, false)
     detectLocation()
@@ -431,7 +471,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function skipIntro() {
+    if (introStartedAt !== undefined && !introSkipped) {
+      introSkipped = true
+      frame()
+    }
+  }
+
   function tap(x: number, y: number) {
+    skipIntro()
     const viewMatrix = camera.getViewMatrix()
     const projection = camera.getProjectionMatrix()
     const near = Vector3.Unproject(vector(x, y, 0), 1, 1, identity, viewMatrix, projection)
@@ -462,17 +510,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function rotate(dx: number, dy: number) {
+    skipIntro()
     cameraHeading -= dx * 0.008
     pitch = clamp(pitch + dy * 0.006, 0.32, 0.87)
     frame()
   }
 
   function zoomCamera(delta: number) {
+    skipIntro()
     zoom = clamp(zoom * Math.exp(delta * 0.0015), closeView ? 2.15 : 4.2, 9.2)
     frame()
   }
 
   function resetCamera() {
+    skipIntro()
     cameraHeading = heading
     pitch = defaultPitch
     zoom = walkZoom
@@ -483,6 +534,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!pressed) {
       if (keys.delete(code)) dirty = true
     } else {
+      skipIntro()
       keys.add(code)
     }
   }
@@ -525,7 +577,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       detectLocation()
       frame()
     } else if (!settled) {
-      frame()
+      frame(now)
     } else if (dirty) {
       walkPose(distance, false)
     }
@@ -602,6 +654,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setGripColor(hex?: string) {
     gripColor = hex
     athlete.setGripColor(hex)
+    storedGripMat.diffuseColor.copyFrom(color(hex ?? '#475050'))
+    storedGripMat.diffuseColor.scaleToRef(0.18, storedGripMat.emissiveColor)
     walker?.setGripColor?.(hex)
     dirty = true
   }
@@ -629,7 +683,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const ready = makeWalker().then((loaded) => {
     if (disposed) return
     walker = loaded
-    walker.setGripColor?.(gripColor)
+    walker?.setGripColor?.(gripColor)
     showWalker()
     walkPose(distance, walk.waypoints.length > 0)
     dirty = true

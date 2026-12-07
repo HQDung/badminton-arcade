@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { lilacGrip, trailPaletteForGrip } from './gripQuest'
-import { butterflyOffset, formatGateRecord, juiceSipDurationMs, juiceSipProgress, lanternGlowLevel, sailboatX, visitorStateAt } from './outdoor'
+import { birdOffset, butterflyOffset, formatGateRecord, juiceSipDurationMs, juiceSipProgress, lanternGlowLevel, lobbyIntroDurationMs, lobbyIntroState, sailboatX, visitorStateAt } from './outdoor'
 import { route, stalls, startOutside } from './walkmap'
 
 describe('Khu vực ngoài sân (Hướng 1 + Hướng 2) — Hành vi & Không khí', () => {
@@ -83,5 +83,29 @@ describe('Khu vực ngoài sân (Hướng 1 + Hướng 2) — Hành vi & Không 
     const done = juiceSipProgress(1000, 1000 + juiceSipDurationMs)
     expect(done.active).toBe(false)
     expect(done.cupLift).toBe(0)
+  })
+
+  it('drives the ~1.15 s panoramic peninsula intro camera with instant skip and reduced-motion bypass, plus circling seabirds', () => {
+    expect(lobbyIntroDurationMs).toBeGreaterThanOrEqual(1000)
+    expect(lobbyIntroDurationMs).toBeLessThanOrEqual(1200)
+    const start = lobbyIntroState(2000, 2000, false, false)
+    expect(start.active).toBe(true)
+    expect(start.eased).toBe(0)
+    const mid = lobbyIntroState(2000, 2000 + lobbyIntroDurationMs / 2, false, false)
+    expect(mid.active).toBe(true)
+    expect(mid.eased).toBeGreaterThan(0.5)
+    expect(mid.eased).toBeLessThan(1)
+    const end = lobbyIntroState(2000, 2000 + lobbyIntroDurationMs, false, false)
+    expect(end.active).toBe(false)
+    expect(end.eased).toBe(1)
+    // Instant skip on tap/drag or reduced motion
+    expect(lobbyIntroState(2000, 2100, true, false)).toEqual({ active: false, progress: 1, eased: 1 })
+    expect(lobbyIntroState(2000, 2100, false, true)).toEqual({ active: false, progress: 1, eased: 1 })
+
+    const b0 = birdOffset(0, 0)
+    const b1 = birdOffset(0, 1000)
+    expect(Number.isFinite(b0.x)).toBe(true)
+    expect(b0.y).toBeGreaterThan(10)
+    expect(b1.x).not.toBe(b0.x)
   })
 })

@@ -12,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
-import { butterflyOffset, lanternGlowLevel, visitorStateAt, type VisitorPath } from './outdoor'
+import { birdOffset, butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
@@ -99,10 +99,20 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     if (i % 2 === 0) block('#b78866', x, (y + 6.06) / 2, wallZ + 0.105, 0.025, y - 6.14, 0.025)
   }
   for (const side of [-1, 1]) {
-    block(wall, side * 9.37, 6.07, 4.3, 0.26, 1.45, 30.4)
+    // Minecraft arched-column stadium exterior + open parapet + rim-mounted floodlight towers.
+    block('#dadad4', side * 9.37, 6.07, 4.3, 0.30, 1.45, 30.4)
+    block('#e5ddcb', side * 9.52, 7.25, 4.3, 0.42, 0.36, 30.8)
+    block('#eac786', side * 9.65, 7.52, 4.3, 0.24, 0.16, 30.8)
     for (let z = -8.5; z <= 17.8; z += 3.75) {
-      block(edge, side * 9.55, 3.32, z, 0.38, 6.64, 0.34)
-      block(timber, side * 9.75, 3.62, z, 0.13, 6.04, 0.20)
+      block('#e5ddcb', side * 9.58, 3.65, z, 0.48, 7.3, 0.44)
+      block('#dadad4', side * 9.72, 6.18, z + 1.875, 0.34, 0.65, 3.35)
+      block('#dd7c65', side * 9.75, 4.55, z, 0.14, 0.36, 0.34)
+    }
+    // Rim-mounted Minecraft stadium floodlight towers along both exterior flanks (matching interior court).
+    for (const fz of [-5.5, 4.5, 14.5]) {
+      block('#284c53', side * 9.58, 8.65, fz, 0.28, 2.2, 0.28)
+      block('#e5ddcb', side * 9.58, 9.85, fz, 0.34, 0.52, 2.1)
+      block('#ffe8a6', side * 9.76, 9.85, fz, 0.08, 0.32, 1.86, lamps)
     }
     block(plaster, side * 8.55, 3.02, wallZ, 1.66, 6.04, 0.28)
     block(edge, side * 9.40, 3.36, wallZ + 0.11, 0.32, 6.72, 0.43)
@@ -200,12 +210,64 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     block('#e2ad83', x, 0.17, z, hx * 2, 0.08, hz * 2)
     block('#65754c', x, 0.213, z, hx * 2 - 0.19, 0.012, hz * 2 - 0.19)
   }
-  // Open railings keep the site edge legible from the camera.
-  for (const side of [-1, 1]) {
-    const x = side * (plaza.x1 - 0.18)
-    block('#c9b48b', x, 0.30, plot.z, 0.35, 0.6, 20)
-    profile(x, 1.16, plot.z, 0.115, 0.11, 20, 'z')
-    for (let i = 0; i < 17; i++) block(teal, x, 0.87, 19.95 + i * 1.19, 0.12, 0.56, 0.10)
+  // Open railings keep the site edge legible from the camera; right railing opens onto the coastal lookout balcony.
+  const leftRailX = -(plaza.x1 - 0.18)
+  block('#c9b48b', leftRailX, 0.30, plot.z, 0.35, 0.6, 20)
+  profile(leftRailX, 1.16, plot.z, 0.115, 0.11, 20, 'z')
+  for (let i = 0; i < 17; i++) block(teal, leftRailX, 0.87, 19.95 + i * 1.19, 0.12, 0.56, 0.10)
+
+  const rightRailX = plaza.x1 - 0.18
+  // Right railing split around balcony opening (z: 27.4..34.6).
+  block('#c9b48b', rightRailX, 0.30, 23.45, 0.35, 0.6, 7.9)
+  profile(rightRailX, 1.16, 23.45, 0.115, 0.11, 7.9, 'z')
+  for (let z = 19.95; z <= 27.1; z += 1.19) block(teal, rightRailX, 0.87, z, 0.12, 0.56, 0.10)
+  block('#c9b48b', rightRailX, 0.30, 37.05, 0.35, 0.6, 4.9)
+  profile(rightRailX, 1.16, 37.05, 0.115, 0.11, 4.9, 'z')
+  for (let z = 34.8; z <= 39.2; z += 1.19) block(teal, rightRailX, 0.87, z, 0.12, 0.56, 0.10)
+
+  // Coastal lookout balcony extending out over the ocean on the right side (x: 16.8..21.8, z: 27.4..34.6).
+  block('#c49368', 19.3, -0.025, 31.0, 5.2, 0.14, 7.4)
+  for (let i = 0; i < 6; i++) {
+    block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + i * 0.84, 0.05, 31.0, 0.78, 0.024, 7.2)
+  }
+  for (const pz of [27.6, 31.0, 34.4]) {
+    block('#8c6b51', 21.65, -0.58, pz, 0.36, 1.1, 0.36)
+  }
+  // Outer balcony railings (east edge x=21.82 + north/south edges z=27.3 / 34.7).
+  block('#c9b48b', 21.82, 0.32, 31.0, 0.30, 0.64, 7.4)
+  profile(21.82, 1.16, 31.0, 0.11, 0.11, 7.4, 'z')
+  for (let z = 27.6; z <= 34.5; z += 1.12) block(teal, 21.82, 0.87, z, 0.11, 0.56, 0.10)
+  for (const bz of [27.3, 34.7]) {
+    block('#c9b48b', 19.3, 0.32, bz, 5.2, 0.64, 0.30)
+    profile(19.3, 1.16, bz, 5.2, 0.11, 0.11, 'x')
+    for (let x = 17.4; x <= 21.3; x += 1.2) block(teal, x, 0.87, bz, 0.10, 0.56, 0.11)
+  }
+  // Cute voxel lookout telescope mounted on the balcony edge facing the ocean & mountains.
+  block('#284c53', 21.25, 0.62, 31.0, 0.14, 1.24, 0.14)
+  block('#e5ddcb', 21.32, 1.26, 31.0, 0.52, 0.16, 0.18)
+  block('#5eb0ad', 21.58, 1.26, 31.0, 0.06, 0.14, 0.14)
+
+  // Coastal peninsula seawall, expansive sunlit ocean around both flanks, and stepped voxel mountain ranges (0 extra draw calls).
+  block('#dad8ce', 0, -0.42, 18.0, 36.2, 0.56, 62.0)
+  block('#67b46a', -20.5, -0.34, 16.0, 5.2, 0.36, 56.0)
+  block('#67b46a', 20.5, -0.34, 8.0, 5.2, 0.36, 38.0)
+  // Expansive ocean surrounding the peninsula on left, right, and north horizon.
+  block('#3d95d9', -66, -0.78, 14, 92, 0.12, 175)
+  block('#3d95d9', 68, -0.78, 14, 96, 0.12, 175)
+  block('#2e82cb', 0, -0.82, -56, 230, 0.12, 95)
+  block('#56aee8', 25, -0.70, 31, 9, 0.08, 32)
+  block('#56aee8', -24, -0.70, 28, 9, 0.08, 34)
+  // Stepped Minecraft voxel mountain silhouettes on the distant ocean horizon (right, left, and far north).
+  const mountainPeaks: readonly [number, number, number, number][] = [
+    [64, 18, 28, 14], [72, 36, 32, 18], [58, -10, 26, 12],
+    [-64, 24, 30, 15], [-70, 4, 28, 13], [-58, -18, 24, 11],
+    [-22, -78, 34, 16], [18, -82, 38, 19],
+  ]
+  for (const [mx, mz, baseW, peakH] of mountainPeaks) {
+    block('#56857a', mx, peakH * 0.18 - 0.8, mz, baseW, peakH * 0.36, baseW * 0.85)
+    block('#66948a', mx, peakH * 0.50 - 0.8, mz, baseW * 0.68, peakH * 0.32, baseW * 0.60)
+    block('#7ba39d', mx, peakH * 0.78 - 0.8, mz, baseW * 0.38, peakH * 0.24, baseW * 0.36)
+    block('#eef6f8', mx, peakH * 0.94 - 0.8, mz, baseW * 0.18, peakH * 0.12, baseW * 0.18)
   }
   for (const aisle of sideAisles) {
     const side = Math.sign(aisle.x0)
@@ -532,6 +594,58 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   updateButterflies(0)
   lite.push(butterflyMesh)
 
+  // 3 voxel sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
+  const sailboatMesh = shape('walkway voxel sailboats', [
+    [vBox(0, 0.32, 0, 3.2, 0.64, 1.25), '#b56e45'],
+    [vBox(0, 0.68, 0, 2.8, 0.14, 1.05), '#e8cca0'],
+    [vBox(-0.1, 2.1, 0, 0.20, 2.8, 0.20), '#5c4130'],
+    [vBox(0.42, 2.25, 0, 1.75, 2.05, 0.14), '#fffaf0'],
+    [vBox(-0.42, 3.4, 0, 0.68, 0.28, 0.12), '#e3645b'],
+  ])
+  const boatRoutes = [
+    { x: 34, baseZ: 24, speed: 0.45, scale: 1.05 },
+    { x: 46, baseZ: 36, speed: -0.36, scale: 1.25 },
+    { x: -34, baseZ: 22, speed: 0.38, scale: 1.1 },
+  ]
+  const boatMatrices = new Float32Array(boatRoutes.length * 16)
+  const boatMat = Matrix.Identity()
+  const boatScale = Vector3.One()
+  const boatQuat = Quaternion.Identity()
+  const boatPos = Vector3.Zero()
+  function updateCoastalBoats(now: number) {
+    for (let i = 0; i < boatRoutes.length; i++) {
+      const b = boatRoutes[i]
+      const z = sailboatX(b.baseZ - 20, b.speed, now, 34) + 20
+      Quaternion.FromEulerAnglesToRef(Math.sin(now * 0.0016 + i) * 0.04, b.speed > 0 ? Math.PI / 2 : -Math.PI / 2, 0, boatQuat)
+      Matrix.ComposeToRef(boatScale.setAll(b.scale), boatQuat, boatPos.set(b.x, -0.72, z), boatMat)
+      boatMat.copyToArray(boatMatrices, i * 16)
+    }
+    sailboatMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
+  }
+  updateCoastalBoats(0)
+  rendered.push(sailboatMesh)
+
+  // 5 voxel seabirds circling gently above the stadium roof & coastline — 1 draw call via thinInstances.
+  const birdMesh = shape('walkway voxel birds', [
+    [vBox(0, 0, 0, 0.16, 0.12, 0.38), '#f7fafc'],
+    [vBox(-0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5'],
+    [vBox(0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5'],
+    [vBox(0, 0, -0.22, 0.08, 0.06, 0.10), '#f2a649'],
+  ])
+  const birdCount = 5
+  const birdMatrices = new Float32Array(birdCount * 16)
+  function updateBirds(now: number) {
+    for (let i = 0; i < birdCount; i++) {
+      const { x, y, z, yaw, flap } = birdOffset(i, now)
+      Quaternion.FromEulerAnglesToRef(flap * 0.18, yaw, flap * 0.35, boatQuat)
+      Matrix.ComposeToRef(boatScale.setAll(1), boatQuat, boatPos.set(x, y, z), boatMat)
+      boatMat.copyToArray(birdMatrices, i * 16)
+    }
+    birdMesh.thinInstanceSetBuffer('matrix', birdMatrices, 16, false)
+  }
+  updateBirds(0)
+  lite.push(birdMesh)
+
   // Club voxel duck visitors: two stop in front of the Juice & Stringing stalls and bob rhythmically.
   const visitors: (VisitorPath & { scale: number; colors: readonly [string, string] })[] = [
     { x: -5.3, z: 26.8, dx: stalls.juice.x + 5.3, dz: stalls.juice.z - 26.8, pause: 2.6, faceHeading: 0, scale: 0.74, pace: 0.9, colors: ['#e1b677', '#f6dcad'] },
@@ -554,7 +668,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       root.position.set(pose.x, 0, pose.z)
       duck.walk(pose.stride, pose.moving, pose.bounceY)
     })
-    if (moving) updateButterflies(now)
+    if (moving) {
+      updateButterflies(now)
+      updateCoastalBoats(now)
+      updateBirds(now)
+    }
     return true
   }
   animateVisitors(0, false)

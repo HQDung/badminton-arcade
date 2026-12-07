@@ -87,3 +87,31 @@ export function juiceSipProgress(startedAt: number | undefined, nowMs: number) {
       : (1 - progress) / 0.28
   return { active: true, progress, cupLift }
 }
+
+export const lobbyIntroDurationMs = 1150
+
+export function lobbyIntroState(startedAt: number | undefined, nowMs: number, skipped: boolean, reducedMotion: boolean) {
+  if (startedAt === undefined || skipped || reducedMotion) {
+    return { active: false, progress: 1, eased: 1 }
+  }
+  const elapsed = Math.max(0, nowMs - startedAt)
+  if (elapsed >= lobbyIntroDurationMs) {
+    return { active: false, progress: 1, eased: 1 }
+  }
+  const progress = elapsed / lobbyIntroDurationMs
+  const inv = 1 - progress
+  const eased = 1 - inv * inv * inv
+  return { active: true, progress, eased }
+}
+
+export function birdOffset(seed: number, nowMs: number) {
+  const angle = nowMs * 0.00042 + seed * 1.25
+  const rx = 18 + (seed % 3) * 5
+  const rz = 14 + (seed % 2) * 6
+  const x = Math.cos(angle) * rx
+  const z = 14 + Math.sin(angle) * rz
+  const y = 13.5 + (seed % 3) * 1.6 + Math.sin(nowMs * 0.002 + seed) * 0.6
+  const yaw = Math.atan2(-Math.sin(angle) * rx, Math.cos(angle) * rz)
+  const flap = Math.sin(nowMs * 0.015 + seed * 2.1) * 0.45
+  return { x, y, z, yaw, flap }
+}

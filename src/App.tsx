@@ -4,8 +4,7 @@ import { guidedReceive, missReason, openingServe, oppositeSide } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
 import { acceptOrEquip, finishGripMatch, gripQuestKey, lilacGrip, readGripQuest, switchUnlockedGrip } from './gripQuest'
 import type { GripQuest } from './gripQuest'
-import { MissFeedback, PracticeFeedback, missTip, practiceLabel, reasonLabel } from './ShotReview'
-import type { PracticeResult } from './shotPractice'
+import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
 import { canTapRetry } from './feel'
@@ -85,7 +84,6 @@ export function App() {
   const enterButton = useRef<HTMLButtonElement>(null)
   const leftButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
-  const rematchButton = useRef<HTMLButtonElement>(null)
   const finishedAtRef = useRef(0)
   const sawWalkGuide = useRef(readSetting(walkGuideKey) === 'true')
   const settings = useRef({
@@ -95,7 +93,7 @@ export function App() {
   const [muted, setMuted] = useState(settings.current.mute)
   const [reduced, setReduced] = useState(settings.current.reduce)
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
-  const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'practice' | 'failed'>('loading')
+  const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
   const [atStringCounter, setAtStringCounter] = useState(false)
@@ -111,21 +109,19 @@ export function App() {
   const [newScoreRecord, setNewScoreRecord] = useState(false)
   const [bestStreak, setBestStreak] = useState(() => readBestNumber(bestStreakKey))
   const bestStreakRef = useRef(bestStreak)
-  const [practice, setPractice] = useState<PracticeResult>()
   const [quest, setQuest] = useState(() => readGripQuest(readSetting(gripQuestKey)))
   const questRef = useRef(quest)
   const shownPoints = rally?.points ?? 0
   const shownStreak = rally?.streak ?? 0
   const shownBest = Math.max(bestScore, shownPoints)
   const liveNewRecord = bestScore > 0 && shownPoints > bestScore
-  const practicing = phase === 'practice'
-  const canSwing = phase === 'playing' || (practicing && !practice)
+  const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const missed = review?.miss
-  const incoming = practicing ? missed?.incoming : rally?.phase === 'incoming' ? rally : undefined
+  const incoming = rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
-  const needsMove = incoming && !guide.inPosition && (practicing || !guidedReceive(incoming))
+  const needsMove = incoming && !guide.inPosition && !guidedReceive(incoming)
   const moveVerb = movement === 'swipe' ? 'VUỐT' : 'KÉO'
   const laneHint = receive === 0 ? 'VỀ GIỮA'
     : receive === -1 ? `⬅ ${moveVerb} TRÁI`
@@ -137,7 +133,7 @@ export function App() {
   const cornerHint = openCorner ? `Góc ${openCorner === 'left' ? 'trái' : 'phải'} trống` : ''
   const movementCue = needsMove ? moveHint : ''
   const rallyNotice = rally && rallyMessage(rally)
-  const tutorial = !practicing && incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
+  const tutorial = incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
   const showGesture = tutorial && incoming.feedNumber === 2
   const showFireSmash = phase === 'playing' && rally?.phase === 'return' && rally.fireSmash
   const showClutchSave = phase === 'playing' && rally?.phase === 'return' && rally.clutchSave
@@ -182,7 +178,6 @@ export function App() {
           finishedAtRef.current = performance.now()
           setPhase('finished')
         },
-        onPracticeEnd: setPractice,
       })
       controller.current = game
       game.setMuted(settings.current.mute)
@@ -220,13 +215,9 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (phase === 'playing' || phase === 'practice') leftButton.current?.focus({ preventScroll: true })
+    if (phase === 'playing') leftButton.current?.focus({ preventScroll: true })
     if (phase === 'finished') resultButton.current?.focus({ preventScroll: true })
   }, [phase])
-
-  useEffect(() => {
-    if (practicing && practice) rematchButton.current?.focus({ preventScroll: true })
-  }, [practicing, practice])
 
   useEffect(() => {
     if (!walking) return
@@ -304,7 +295,6 @@ export function App() {
     setReview(undefined)
     setNewScoreRecord(false)
     setSwingMiss(undefined)
-    setPractice(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
     game.start(rival, enter)
@@ -316,19 +306,6 @@ export function App() {
     saveSetting(gripQuestKey, JSON.stringify(next))
     setQuest(next)
     controller.current?.setGripColor(next.status === 'equipped' ? lilacGrip : undefined)
-  }
-
-  function practiceMiss() {
-    if (!review?.miss) return
-    setPractice(undefined)
-    setTimingCue('closed')
-    setPhase('practice')
-    controller.current?.practiceMiss(review.miss)
-  }
-
-  function closeTraining() {
-    controller.current?.closeTraining()
-    setPhase('finished')
   }
 
   function returnToHall() {
@@ -444,7 +421,7 @@ export function App() {
           <span className="brand-icon" aria-hidden="true"><i /><i /><i /></span>
           <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
         </div>
-        {(phase === 'playing' || phase === 'finished' || practicing) && <div className="score" data-match-point={liveNewRecord}>
+        {(phase === 'playing' || phase === 'finished') && <div className="score" data-match-point={liveNewRecord}>
           <div className="score-col"><span>ĐIỂM</span><output aria-label="Điểm hiện tại" aria-live="polite">{shownPoints}</output></div>
           <div className="score-col"><span>KỶ LỤC</span><b className="score-best">{shownBest}</b></div>
           <div className="score-col"><span>CHUỖI</span><b className="score-streak">×{shownStreak}</b></div>
@@ -502,13 +479,6 @@ export function App() {
           </span>}
           {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true">☝</span>}
         </div>}
-        {practicing && <div className="shot-review practice-review" role="status">
-          <h2>{missed ? practiceLabel(missed) : 'Luyện cú đánh'}</h2>
-          {practice && missed ? <PracticeFeedback result={practice} />
-            : <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}`}>
-              {swingMiss ? reasonLabel(swingMiss) : movementCue || (timingWindow ? 'Chạm!' : 'Chạm khi vòng sáng')}
-            </span>}
-        </div>}
         {canSwing && <p id="receive-controls" className="visually-hidden">
           Vuốt trái hoặc phải hoặc dùng phím mũi tên trái, phải để đổi làn. Chạm trái hoặc phải để đánh vào góc đó.
         </p>}
@@ -527,16 +497,6 @@ export function App() {
             </button>
           ))}
         </div>}
-        {practicing && practice && <div className="training-actions">
-          <button className="primary" ref={rematchButton}
-            type="button" onClick={() => start('kiki', false)}>Chơi lại ngay</button>
-          <div>
-            <button className="view-button" type="button" onClick={closeTraining}>Về kết quả</button>
-            <button className="view-button" type="button" onClick={practiceMiss}>Luyện thêm</button>
-          </div>
-        </div>}
-        {practicing && !practice && <button className="view-button training-exit" type="button"
-          onClick={closeTraining}>Về kết quả</button>}
         {(phase === 'loading' || phase === 'preparing' || phase === 'failed' || phase === 'finished') && (
           <div className="overlay" onPointerUp={(event) => {
             if (phase !== 'finished') return
@@ -572,7 +532,6 @@ export function App() {
                   <div className="result-actions">
                     <button className="primary" ref={resultButton}
                       onClick={() => start('kiki', false)}>Chơi lại ngay</button>
-                    {missed && <button className="mode-back" onClick={practiceMiss}>{practiceLabel(missed)}</button>}
                     {quest.status === 'ready' && <button className="mode-back" onClick={() => updateQuest(acceptOrEquip(quest))}>Gắn cán tím</button>}
                     <button className="mode-back" onClick={returnToHall}>Về nhà thi đấu</button>
                   </div>

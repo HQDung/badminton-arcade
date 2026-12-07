@@ -30,9 +30,7 @@ import { isPerfect, timingWindowFor } from './game'
 import type { Side } from './game'
 import { makeGovernor } from './perf'
 import { autoDepthTarget, clampReceiver, cornerX, guidedReceive, incomingContact, inRacketReach, isAtReceiver, makeRallyMatch, openCornerLesson, openingServe, opponentRecovery, predictionFloorPoint, rallyCue, rallyLiftAt, rallyShuttle, releaseAt, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, swingRecoveryMs } from './rally'
-import type { MatchReview, MissAttempt, MissReplay, Opponent, RallyReturn, RallyState, Swing } from './rally'
-import { makeShotPractice } from './shotPractice'
-import type { PracticeResult } from './shotPractice'
+import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing } from './rally'
 import type { RacketPose } from './racketOpponent'
 import { makeShuttleFire } from './shuttleFire'
 import { anchors as shuttleAnchors, corkAxis as shuttleCorkAxis, sceneScale as shuttleScale } from './assets/court/shuttle.json'
@@ -43,7 +41,6 @@ export type ReceiverGuide = { inPosition: boolean; adjustX?: boolean; showCorner
 type Callbacks = {
   onRally: (state: RallyState) => void
   onFinish: (review: MatchReview) => void
-  onPracticeEnd: (result: PracticeResult) => void
   onTimingWindow: (cue: TimingCue) => void
   onSwingMiss: (reason?: MissAttempt['reason']) => void
   onGuide: (guide: ReceiverGuide) => void
@@ -60,8 +57,6 @@ export type GameController = {
   start: (opponent: Opponent, enter: boolean) => void
   unlockAudio: () => void
   returnToHall: () => void
-  practiceMiss: (miss: MissReplay) => void
-  closeTraining: () => void
   setGripColor: (hex?: string) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
@@ -303,6 +298,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const voxelParticles = makeVoxelParticles(scene, geometry)
   prediction.setEnabled(false)
   const effects = [shuttle, shuttleShadow, cue, innerCue, landing, flash, sparks, prediction, predictionTarget, fire.mesh, voxelParticles.mesh, targets]
+  effects.forEach((effect) => effect.setEnabled(false))
+  frameCourt()
 
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter)
@@ -310,32 +307,55 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
   const rivals: Partial<Record<Opponent, Rival>> = {}
-  const mountedPeople = new Set<BlockMount>()
+  const mountedPeople = new Map<BlockMount, Promise<void>>()
   let currentRival: Rival
   let quality = 0
 
   function requestPerson(mount: BlockMount) {
-    if (mountedPeople.has(mount)) return
-    mountedPeople.add(mount)
-    void import('./blockPersonModels').then(({ loadBlockPerson }) => {
-      if (!scene.isDisposed) return loadBlockPerson(scene, mount, () => { needsRender = true })
-    }).catch((error) => {
-      if (!scene.isDisposed) console.warn(`Block ${mount.name} unavailable.`, error)
-    })
+    let pending = mountedPeople.get(mount)
+    if (!pending) {
+      pending = import('./blockPersonModels').then(({ loadBlockPerson }) => {
+        if (!scene.isDisposed) return loadBlockPerson(scene, mount, () => { needsRender = true })
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn(`Block ${mount.name} unavailable.`, error)
+      })
+      mountedPeople.set(mount, pending)
+    }
+    return pending
   }
 
-  function prepare(opponent: Opponent): undefined {
-    if (rivals[opponent]) return
+  function ensureRival(opponent: Opponent) {
+    if (rivals[opponent]) return rivals[opponent]!
     const root = new TransformNode(`${opponent} stage`, scene)
     box('opponent shadow', 0, 0.009, 0, 0.88, 0.016, 0.54, shadow).parent = root
     const { head, ...pose } = makeBlockRival(scene, geometry, root, opponent)
     root.setEnabled(false)
-    rivals[opponent] = { root, pose, head }
+    return (rivals[opponent] = { root, pose, head })
+  }
+
+  const preparedRivals = new Map<Opponent, Promise<void>>()
+  const readyRivals = new Set<Opponent>()
+  function prepare(opponent: Opponent): Promise<void> | undefined {
+    const rival = ensureRival(opponent)
+    if (courtPropsSettled && readyRivals.has(opponent)) return
+    let pending = preparedRivals.get(opponent)
+    if (!pending) {
+      pending = Promise.all([
+        requestCourtProps(),
+        requestPerson(rival.head),
+      ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
+        if (!scene.isDisposed) {
+          readyRivals.add(opponent)
+          needsRender = true
+        }
+      })
+      preparedRivals.set(opponent, pending)
+    }
+    return pending
   }
 
   let rallyMatch: ReturnType<typeof makeRallyMatch> | undefined
   let shownRally: RallyState | undefined
-  let training: { kind: 'practice'; session: ReturnType<typeof makeShotPractice>; origin: number } | undefined
   const flightDirection = Vector3.Zero()
   let origin: number | undefined
   const courtClock = makeCourtClock()
@@ -343,10 +363,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let entrance: { started: number; lastStep: number; applause: boolean } | undefined
   let receiverTarget = 0
   function depthTarget(now: number) {
-    if (training?.kind === 'practice') {
-      const { session } = training
-      return autoDepthTarget(session.state, session.start + now - training.origin, true)
-    }
     if (origin !== undefined && rallyMatch) {
       return autoDepthTarget(rallyMatch.state, now - origin)
     }
@@ -608,7 +624,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (showingMiss && (!lastSwing?.miss || whiffAge >= 670 || timing !== 'closed')) clearSwingMiss()
     if (strokeContact) strokeContact.age = age
     const x = receiverTarget - player.position.x
-    const z = autoDepthTarget(state, at, training?.kind === 'practice') - player.position.z
+    const z = autoDepthTarget(state, at) - player.position.z
     const running = Math.hypot(x, z) > 0.012 && !whiffing && (!returned || age > 165)
     const isMissMood = state.phase === 'drop' || state.phase === 'finished' || whiffing
     const isFireMood = (state.phase === 'return' && state.fireSmash) || (at - fireCheerAt >= 0 && at - fireCheerAt < 1100)
@@ -669,20 +685,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       cueMaterial.alpha = inWindow ? 0.94 : 0.72
     }
     innerCue.scaling.setAll(0.45)
-  }
-
-  function drawTraining(now: number) {
-    if (!training) return
-    const elapsed = now - training.origin
-    const { session } = training
-    const at = session.start + elapsed
-    updateReceiver(now)
-    const state = session.advance(at)
-    drawRallyFrame(state, at, rallyCue(state, at, player.position.x, player.position.z), session.lastSwing)
-    if (session.result) {
-      training = undefined
-      callbacks.onPracticeEnd(session.result)
-    }
   }
 
   function drawPrediction(state: RallyState, at: number, visible: boolean) {
@@ -806,10 +808,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function selectRival(opponent: Opponent) {
     currentRival?.root.setEnabled(false)
-    prepare(opponent)
-    currentRival = rivals[opponent]!
+    currentRival = ensureRival(opponent)
     currentRival.root.setEnabled(true)
-    requestPerson(currentRival.head)
+    void requestPerson(currentRival.head)
   }
 
   function resetMatch(opponent: Opponent, enter = false) {
@@ -837,10 +838,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function moveReceiver(target: number) {
     if (!courtClock.accepts(performance.now())) return
-    if (training?.kind !== 'practice') {
-      const state = rallyMatch?.state
-      if (origin === undefined || !state || guidedReceive(state)) return
-    }
+    const state = rallyMatch?.state
+    if (origin === undefined || !state || guidedReceive(state)) return
     updateReceiver(courtNow())
     const nextTarget = clampReceiver(target)
     if (Math.abs(nextTarget - receiverTarget) >= 0.45 && !reducedMotion) {
@@ -851,10 +850,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   function updateReceiver(now: number) {
-    const clock = training?.kind === 'practice' ? training : undefined
-    const start = clock ? clock.origin - clock.session.start : origin
+    const start = origin
     if (start === undefined || now <= receiverUpdatedAt) return
-    const swing = clock?.session.lastSwing ?? (!clock ? rallyMatch?.lastSwing : undefined)
+    const swing = rallyMatch?.lastSwing
     const lockedUntil = swing ? start + swing.shot.at + (swing.miss ? 112 : 165) : 0
     const delta = Math.max(0, now - Math.max(receiverUpdatedAt, lockedUntil))
     const before = receiverUpdatedAt
@@ -924,38 +922,45 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   let needsRender = true
-  let courtPropsRequested = false
+  let courtPropsPromise: Promise<void> | undefined
+  let courtPropsSettled = false
   function requestCourtProps() {
-    if (courtPropsRequested) return
-    courtPropsRequested = true
-    for (const mount of athlete.blockMounts) requestPerson(mount)
-    void import('./shuttleModel').then(({ loadShuttleModel }) => {
-      if (!scene.isDisposed) return loadShuttleModel(scene, shuttleSpin, [cork, skirt], () => { needsRender = true })
-    }).catch((error) => {
-      if (!scene.isDisposed) console.warn('Forma shuttle unavailable.', error)
-    })
-    void import('./racketModel').then(({ loadCourtRacket }) => {
-      if (!scene.isDisposed) return loadCourtRacket(scene, athlete, () => { needsRender = true })
-    }).catch((error) => {
-      if (!scene.isDisposed) console.warn('Forma racket unavailable.', error)
-    })
-    void import('./courtProps').then(({ loadCourtProps }) => loadCourtProps(scene, {
-      posts: netPostFallbacks,
-    }, () => { needsRender = true }))
-      .catch((error) => {
-        if (!scene.isDisposed) console.warn('Court props unavailable.', error)
-      })
-    if (query.get('courtArchitecture') !== 'original') {
-      void import('./courtModuleModels').then(({ loadCourtModules, applyFloodlightNight }) => {
-        floodlightNightFn = applyFloodlightNight
-        return loadCourtModules(scene, courtModules, () => {
-          applyAtmosphere(nightFactor, true)
-          needsRender = true
-        })
+    if (courtPropsPromise) return courtPropsPromise
+    const tasks: Promise<unknown>[] = [
+      ...athlete.blockMounts.map(requestPerson),
+      import('./shuttleModel').then(({ loadShuttleModel }) => {
+        if (!scene.isDisposed) return loadShuttleModel(scene, shuttleSpin, [cork, skirt], () => { needsRender = true })
       }).catch((error) => {
-        if (!scene.isDisposed) console.warn('Court architecture unavailable.', error)
-      })
+        if (!scene.isDisposed) console.warn('Forma shuttle unavailable.', error)
+      }),
+      import('./racketModel').then(({ loadCourtRacket }) => {
+        if (!scene.isDisposed) return loadCourtRacket(scene, athlete, () => { needsRender = true })
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn('Forma racket unavailable.', error)
+      }),
+      import('./courtProps').then(({ loadCourtProps }) => loadCourtProps(scene, {
+        posts: netPostFallbacks,
+      }, () => { needsRender = true })).catch((error) => {
+        if (!scene.isDisposed) console.warn('Court props unavailable.', error)
+      }),
+    ]
+    if (query.get('courtArchitecture') !== 'original') {
+      tasks.push(
+        import('./courtModuleModels').then(({ loadCourtModules, applyFloodlightNight }) => {
+          floodlightNightFn = applyFloodlightNight
+          return loadCourtModules(scene, courtModules, () => {
+            applyAtmosphere(nightFactor, true)
+            needsRender = true
+          })
+        }).catch((error) => {
+          if (!scene.isDisposed) console.warn('Court architecture unavailable.', error)
+        }),
+      )
     }
+    courtPropsPromise = Promise.all(tasks).then(() => {
+      courtPropsSettled = true
+    })
+    return courtPropsPromise
   }
   void lobby.ready.then(() => {
     if (scene.isDisposed) return
@@ -963,6 +968,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (inLobby) lobby.frame()
   }).catch(() => {})
   const ready = scene.whenReadyAsync()
+  void prepare('kiki')?.catch(() => {})
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
@@ -1004,9 +1010,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (entrance) {
       drawEntrance(courtNow())
       needsRender = true
-    } else if (training) {
-      drawTraining(courtNow())
-      needsRender = true
     } else if (origin !== undefined) {
       const now = courtNow()
       if (nearMissFreeze) {
@@ -1040,7 +1043,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     unlockAudio: audio.unlock,
     returnToHall() {
       inLobby = true
-      training = undefined
       origin = undefined
       entrance = undefined
       lobby.reset(startInside)
@@ -1048,8 +1050,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     start(opponent, enter) {
       lobby.stopWalking()
       inLobby = false
-      requestCourtProps()
-      training = undefined
+      void requestCourtProps()
       entrance = undefined
       origin = undefined
       resetMatch(opponent, enter)
@@ -1064,33 +1065,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         drawRally(0)
       }
       needsRender = true
-    },
-    practiceMiss(replay) {
-      frameCourt()
-      selectRival(replay.incoming.opponent)
-      const lane = receiveX(replay.incoming.receive)
-      receiverTarget = player.position.x = replay.drop.attempt?.reason === 'position' ? replay.drop.attempt.playerX : lane
-      player.position.z = 0
-      clearSwingMiss()
-      strokeContact = undefined
-      receiverDistance = 0
-      nextStep = 0.2
-      strokeContact = undefined
-      audio.unlock()
-      resetReceiverClock(courtNow())
-      training = { kind: 'practice', session: makeShotPractice(replay), origin: receiverUpdatedAt }
-    },
-    closeTraining() {
-      training = undefined
-      const state = rallyMatch?.state
-      if (state?.phase === 'finished') {
-        selectRival(state.opponent)
-        player.position.x = receiverTarget
-        player.position.z = 0
-        clearSwingMiss()
-        drawRallyFrame(state, state.result.at + 1300)
-        needsRender = true
-      }
     },
     setGripColor(hex) {
       athlete.setGripColor(hex)
@@ -1122,25 +1096,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     swing(side, timestamp = performance.now()) {
       if (!courtClock.accepts(timestamp)) return
       timestamp = courtClock.at(timestamp)
-      if (training) {
-        if (training.kind === 'practice') {
-          const { session } = training
-          const at = session.start + timestamp - training.origin
-          updateReceiver(timestamp)
-          const previous = session.state
-          const previousSwing = session.lastSwing
-          const receiver = receiverAt(timestamp)
-          const state = session.swing(at, side, receiver.x, receiver.z)
-          swingFeedback(session.lastSwing, previousSwing)
-          if (state !== previous && state.phase === 'return') {
-            alignToStroke(state, timestamp)
-            animateRallySwing(state)
-          }
-          drawTraining(courtNow())
-          needsRender = true
-        }
-        return
-      }
       if (origin === undefined || !rallyMatch) return
       updateReceiver(timestamp)
       const previous = rallyMatch.state

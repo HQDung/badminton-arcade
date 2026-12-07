@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceWalkRoute, cameraCeiling, clipCamera, clubStops, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -32,6 +32,16 @@ describe('walkmap', () => {
     expect(hall).toMatchObject({ x: expect.closeTo(startInside.x, 1), z: expect.closeTo(startInside.z, 1) })
     expect(insideFoyer(hall.x, hall.z)).toBe(true)
     expect(walk(hall, startOutside, true).z).toBeCloseTo(startOutside.z, 1)
+  })
+
+  it('walks smoothly out onto the coastal lookout balcony and returns to the hall without getting stuck', () => {
+    const out = walk(startOutside, coastalLookout, true)
+    expect(out.x).toBeGreaterThanOrEqual(coastalBalcony.x0)
+    expect(out.x).toBeLessThanOrEqual(coastalBalcony.x1)
+    expect(out.x).toBeCloseTo(coastalLookout.x, 1)
+    expect(out.z).toBeCloseTo(coastalLookout.z, 1)
+    const back = walk(out, startInside, true)
+    expect(back).toMatchObject({ x: expect.closeTo(startInside.x, 1), z: expect.closeTo(startInside.z, 1) })
   })
 
   it('walks from the forecourt through the door to the singles gate', () => {

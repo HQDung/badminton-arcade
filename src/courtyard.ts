@@ -218,7 +218,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   cloud.emissiveColor.copyFromFloats(0.95, 0.97, 0.98)
   const clouds: Mesh[] = []
   for (const [x, y, z, size] of [[-6.1, 11.6, 16.8, 0.9], [5.3, 13.0, 16.1, 1.14], [-13, 10.8, 39, 1.4],
-    [9, 12, 43, 1.5], [-17, 10.2, 20, 1.1], [18, 12.8, 23, 1.6]]) {
+    [9, 12, 43, 1.5], [-17, 10.2, 20, 1.1], [18, 12.8, 23, 1.6], [42, 16.5, 28, 2.1], [-44, 15.8, 24, 2.0], [16, 18.2, -32, 2.2]]) {
     clouds.push(box('voxel cloud base', x, y, z, 4.6 * size, 0.68 * size, 2.2 * size, cloud))
     clouds.push(box('voxel cloud top', x - 0.45 * size, y + 0.56 * size, z - 0.12 * size, 2.8 * size, 0.52 * size, 1.7 * size, cloud))
   }

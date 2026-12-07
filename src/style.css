@@ -419,8 +419,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: #e5f5e9;
   font-weight: 750;
 }
-.shot-review,
-.training-actions {
+.shot-review {
   position: absolute;
   z-index: 4;
   left: 10px;
@@ -431,8 +430,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border: 1px solid #617771;
   border-radius: 12px;
   background: #132526f5;
+  top: 10px;
+  pointer-events: none;
 }
-.shot-review { top: 10px; pointer-events: none; }
 .shot-review h2 { font-size: 16px; margin: 0 0 11px; }
 .shot-review h2 span { font-size: 11px; color: var(--muted); margin-inline-start: 4px; }
 .shot-review p { margin: 4px 0 0; font-size: 13px; font-weight: 750; }
@@ -448,12 +448,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .replay-track .replay-head { left: 100%; top: 1px; width: 4px; height: 4px; background: white; }
 .replay-head.replay-moving { animation: review-playhead linear forwards; }
 @keyframes review-playhead { from { left: 0; } to { left: 100%; } }
-.practice-review strong { display: block; color: var(--lime); }
-.practice-review > span { font-size: 13px; padding: 5px 10px; }
-.training-actions { bottom: 10px; }
-.training-actions div { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
-.training-actions .view-button { flex: 1 1 auto; padding-inline: 8px; font-size: 12px; }
-.training-exit { position: absolute; z-index: 4; top: 91px; right: 10px; font-size: 12px; }
 
 @media (orientation: landscape) and (max-height: 500px) {
   .arcade {

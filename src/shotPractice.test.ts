@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { makeRallyMatch, missReason, rallyShuttle, receiveDepth, receiveX } from './rally'
-import { makeShotPractice, replayDuration, replayFrame, replayStart } from './shotPractice'
+import { makeRallyMatch, rallyShuttle, receiveDepth, receiveX } from './rally'
+import { replayDuration, replayFrame, replayStart } from './shotPractice'
 import { acceptOrEquip, finishGripMatch, readGripQuest, switchUnlockedGrip } from './gripQuest'
 
 const reload = <T>(value: T) => readGripQuest(JSON.stringify(value))
@@ -58,48 +58,6 @@ describe('Xem cú hụt và luyện một quả', () => {
     if (drop.phase !== 'drop') throw new Error('Expected a missed shot')
     late.advance(drop.until)
     expect(late.review.miss?.drop.shot).toMatchObject({ timing: 'late', at: feed.contact + 570, side: 'right' })
-  })
-
-  it('awards practice at the end of the shot and keeps the match score and corners immutable', () => {
-    const match = makeRallyMatch()
-    const { feed, cover } = match.state
-    match.swing(feed.contact - 300, 'left', receiveX(match.state.receive), receiveDepth(match.state))
-    const finished = match.advance(100_000)
-    const review = match.review
-    const practice = makeShotPractice(review.miss!)
-    const x = receiveX(review.miss!.incoming.receive)
-    const openSide = cover === 'left' ? 'right' : 'left'
-    const result = practice.swing(feed.contact, openSide, x)
-    if (result.phase !== 'return') throw new Error('Expected an outbound shot')
-    expect(result.openCorner).toBe(true)
-    practice.advance(result.until - 1)
-    expect(practice.result).toBeUndefined()
-    practice.advance(result.until)
-    expect(practice.result).toEqual({ points: 100, timing: 'hit', offset: 0, openCorner: true })
-    practice.swing(result.until + 10, 'right', x)
-    expect(match.state).toBe(finished)
-    expect(match.review).toEqual(review)
-    expect(match.review.corners).toEqual([])
-  })
-
-  it('replays an on-time tap in the wrong lane and lets practice correct the position', () => {
-    const match = makeRallyMatch()
-    const { feed, receive } = match.state
-    const wrongLane = receiveX(1)
-    match.swing(feed.contact, 'left', wrongLane)
-    match.advance(100_000)
-    const replay = match.review.miss!
-    expect(missReason(replay.drop)).toBe('position')
-    expect(replayFrame(replay, (feed.contact - replayStart(replay)) * 2).state).toBe(replay.drop)
-    const practice = makeShotPractice(replay)
-    practice.swing(feed.contact, 'left', wrongLane)
-    practice.advance(replay.drop.until)
-    expect(practice.result).toMatchObject({ offset: 0, reason: 'position' })
-    const retry = makeShotPractice(replay)
-    const shot = retry.swing(feed.contact, 'left', receiveX(receive), 0)
-    if (shot.phase !== 'return') throw new Error('Expected an outbound shot')
-    retry.advance(shot.until)
-    expect(retry.result).toMatchObject({ points: 100 })
   })
 })
 

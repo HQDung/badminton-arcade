@@ -28,7 +28,10 @@ export const sideAisles: Rect[] = [
   { x0: forecourt.x0, x1: -10.35, z0: 9, z1: 21.45 },
   { x0: 10.35, x1: forecourt.x1, z0: 9, z1: 21.45 },
 ]
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles] }
+// Coastal lookout balcony extending out on the right side of the plaza toward the ocean & sailboats.
+export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35, z0: 27.6, z1: 34.4 }
+export const coastalLookout: Point = { x: 19.6, z: 31.0 }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -92,7 +95,13 @@ export const blockers = {
   closed: [...hallSides, { x0: -9.53, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 }],
   open: [...hallSides,
     { x0: -9.53, x1: -doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }, { x0: doorHalf, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 },
-    ...[-1, 1].map((side) => around(side * 16.82, 29.5, 0.18, 10)),
+    around(-16.82, 29.5, 0.18, 10),
+    // Right fence splits around the coastal lookout balcony opening (z: 27.4..34.6).
+    { x0: 16.64, x1: 17.0, z0: 19.5, z1: 27.4 },
+    { x0: 16.64, x1: 17.0, z0: 34.6, z1: 39.5 },
+    { x0: 21.64, x1: 22.0, z0: 27.2, z1: 34.8 },
+    { x0: 16.64, x1: 22.0, z0: 27.1, z1: 27.45 },
+    { x0: 16.64, x1: 22.0, z0: 34.55, z1: 34.9 },
     ...sideAisles.flatMap((r) => [
       { x0: r.x0 < 0 ? r.x0 - 0.65 : r.x1, x1: r.x0 < 0 ? r.x0 : r.x1 + 0.65, z0: r.z0, z1: plaza.z0 },
       { x0: r.x0, x1: r.x1, z0: r.z0 - 0.55, z1: r.z0 - 0.3 },
@@ -196,6 +205,18 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  const onBalcony = (point: Point) => point.x > forecourt.x1 && point.z >= coastalBalcony.z0 && point.z <= coastalBalcony.z1
+  const startBalcony = onBalcony(from)
+  const endBalcony = onBalcony(to)
+  if (startBalcony || endBalcony) {
+    if (startBalcony && endBalcony) return [to]
+    const portal: Point = { x: forecourt.x1 - 0.35, z: clamp(endBalcony ? to.z : from.z, coastalBalcony.z0 + 0.5, coastalBalcony.z1 - 0.5) }
+    const innerStart = startBalcony ? portal : from
+    const innerEnd = endBalcony ? portal : to
+    const through = route(innerStart, innerEnd, open)
+    if (!through.length) return []
+    return [...(startBalcony ? [portal] : []), ...through, ...(endBalcony ? [to] : [])]
+  }
   const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
   const startSide = sideAisle(from)
   const endSide = sideAisle(to)

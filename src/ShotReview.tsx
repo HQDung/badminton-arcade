@@ -1,7 +1,6 @@
 import { missReason } from './rally'
 import type { MissReplay, MissReason, ReceiveZone, ShotReplay } from './rally'
 import { playbackRate, replayDuration, replayStart } from './shotPractice'
-import type { PracticeResult } from './shotPractice'
 
 function offsetLabel(offset?: number) {
   if (offset === undefined) return 'Chưa chạm'
@@ -26,15 +25,6 @@ export function missTip(reason: MissReason) {
   if (reason === 'late') return 'Chạm sớm hơn, khi vòng vừa sáng.'
   return 'Chạm góc muốn đánh khi vòng sáng.'
 }
-
-const practiceLabels = {
-  position: 'Luyện đón cầu',
-  early: 'Luyện chạm muộn hơn',
-  late: 'Luyện chạm sớm hơn',
-  untouched: 'Luyện đỡ quả này',
-} satisfies Record<MissReason, string>
-
-export const practiceLabel = (replay: MissReplay) => practiceLabels[missReason(replay.drop)]
 
 export function MissFeedback({ replay }: { replay: MissReplay }) {
   const reason = missReason(replay.drop)
@@ -66,12 +56,4 @@ export function ShotReview({ replay, playing, paused, run }: { replay: ShotRepla
     </dl>
     {actual !== undefined && <p>{offsetLabel(offset)}</p>}
   </div>
-}
-
-export function PracticeFeedback({ result }: { result: PracticeResult }) {
-  return <>
-    <strong>Điểm luyện {result.points}/100</strong>
-    <span>{result.reason ? `${reasonLabel(result.reason)} · ${missTip(result.reason)}`
-      : `${offsetLabel(result.offset)}${result.openCorner ? ' · Trúng góc trống' : ''}`}</span>
-  </>
 }
