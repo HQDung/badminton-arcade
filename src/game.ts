@@ -9,6 +9,7 @@ export type Feed = {
   arc: number
   target: Side
   lessonWindow?: number
+  perfectWindow?: number
 }
 export type Shot = { timing: Timing; points: number; at: number; side?: Side }
 
@@ -45,6 +46,7 @@ export function makeFeeds(seed: number): Feed[] {
 
 export const missAt = (feed: Feed) => feed.contact + missWindow
 export const timingWindowFor = (feed: Feed) => feed.lessonWindow ?? hitWindow
+export const perfectWindowFor = (feed: Feed) => feed.perfectWindow ?? perfectWindow
 
 export function returnTime(feed: Feed, shot: Shot) {
   if (feed.lessonWindow === undefined) return returnDuration
@@ -100,7 +102,7 @@ export function returning(feed: Feed, shot: Shot, at: number): Point {
 }
 
 export function isPerfect(feed: Feed, shot: Shot): boolean {
-  return shot.timing === 'hit' && Math.abs(shot.at - feed.contact) <= perfectWindow
+  return shot.timing === 'hit' && Math.abs(shot.at - feed.contact) <= perfectWindowFor(feed)
 }
 
 export function summarize(feeds: Feed[], shots: Shot[]) {

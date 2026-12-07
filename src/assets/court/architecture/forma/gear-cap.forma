@@ -1,0 +1,2 @@
+cap = box(0.09,0.09,0.055) | bevel(vertical, 0.006)
+  | mat("equipment jade cap", color=(0.49,0.76,0.19), metallic=0, roughness=0.9)

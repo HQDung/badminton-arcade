@@ -11,17 +11,17 @@ function offsetLabel(offset?: number) {
 
 export const receiveLabels = { [-1]: 'bên trái', 0: 'giữa sân', 1: 'bên phải' }
 
-function reasonLabel(reason: MissReason) {
+export function reasonLabel(reason: MissReason) {
   switch (reason) {
-    case 'position': return 'Sai vị trí'
-    case 'early': return 'Đánh sớm'
-    case 'late': return 'Đánh muộn'
+    case 'position': return 'Chưa kịp sang làn'
+    case 'early': return 'Chạm sớm'
+    case 'late': return 'Chạm muộn'
     case 'untouched': return 'Chưa chạm'
   }
 }
 
-function missTip(reason: MissReason, receive: ReceiveZone) {
-  if (reason === 'position') return receive === 0 ? 'Về giữa để đón cầu.' : `Sang ${receiveLabels[receive]} để đón cầu.`
+export function missTip(reason: MissReason) {
+  if (reason === 'position') return 'Vuốt trái hoặc phải để vào đúng làn đón cầu.'
   if (reason === 'early') return 'Chờ vòng cạnh vợt sáng.'
   if (reason === 'late') return 'Chạm sớm hơn, khi vòng vừa sáng.'
   return 'Chạm góc muốn đánh khi vòng sáng.'
@@ -38,7 +38,7 @@ export const practiceLabel = (replay: MissReplay) => practiceLabels[missReason(r
 
 export function MissFeedback({ replay }: { replay: MissReplay }) {
   const reason = missReason(replay.drop)
-  return <><strong>{reasonLabel(reason)}</strong> · {missTip(reason, replay.incoming.receive)}</>
+  return <><strong>{reasonLabel(reason)}</strong> · {missTip(reason)}</>
 }
 
 export function ShotReview({ replay, playing, paused, run }: { replay: ShotReplay; playing: boolean; paused: boolean; run: number }) {
@@ -68,10 +68,10 @@ export function ShotReview({ replay, playing, paused, run }: { replay: ShotRepla
   </div>
 }
 
-export function PracticeFeedback({ result, receive }: { result: PracticeResult; receive: ReceiveZone }) {
+export function PracticeFeedback({ result }: { result: PracticeResult }) {
   return <>
     <strong>Điểm luyện {result.points}/100</strong>
-    <span>{result.reason ? `${reasonLabel(result.reason)} · ${missTip(result.reason, receive)}`
+    <span>{result.reason ? `${reasonLabel(result.reason)} · ${missTip(result.reason)}`
       : `${offsetLabel(result.offset)}${result.openCorner ? ' · Trúng góc trống' : ''}`}</span>
   </>
 }

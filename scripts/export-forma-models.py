@@ -1,0 +1,34 @@
+"""Export and pack the documented Forma models, keeping the asset subdirectories."""
+from pathlib import Path
+from shutil import copyfile
+from subprocess import run
+import sys
+from tempfile import TemporaryDirectory
+
+REPO = Path(__file__).resolve().parents[1]
+MODELS = [("court", "umpire-chair"), ("club", "juice-stand"), ("court", "shuttle"), ("court", "zinnia-racket"), ("club", "zinnia-sling")]
+
+
+def export(output: Path):
+    with TemporaryDirectory() as work:
+        work = Path(work)
+        for area, name in MODELS:
+            source = REPO / "src" / "assets" / area / "forma" / f"{name}.forma"
+            raw = work / f"{name}.raw.glb"
+            packed = work / f"{name}.glb"
+            run(["npx", "--yes", "forma-3d@0.4.2", "eval", "--strict", "--out", str(raw), str(source)],
+                cwd=REPO, check=True)
+            spec = source.parent.parent / f"{name}.json"
+            run([sys.executable, str(REPO / "scripts" / "pack-forma-stall.py"), str(raw), str(packed), str(spec)],
+                check=True)
+
+        for area, name in MODELS:
+            destination = output / area / f"{name}.glb"
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(work / f"{name}.glb", destination)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python3 scripts/export-forma-models.py <output-assets-directory>")
+    export(Path(sys.argv[1]))

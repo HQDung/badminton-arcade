@@ -1,4 +1,6 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
+import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
+
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 
@@ -28,8 +30,12 @@ export const sideAisles: Rect[] = [
 ]
 export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles] }
 
+const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
-  juice: { x: -3.68, z: 23.62, counterZ: 22.33, bounds: around(-3.68, 22.33, 1.25, 0.61) },
+  juice: {
+    x: juiceX, z: juiceWalking.approachZ, counterZ: juiceZ,
+    bounds: around(juiceX, juiceZ, juiceWalking.obstacleHalfWidth, juiceWalking.obstacleHalfDepth),
+  },
   strings: { x: 3.33, z: 23.1, counterZ: 21.82, bounds: around(3.33, 21.82, 1.15, 0.57) },
 } satisfies Record<string, Point & { counterZ: number; bounds: Rect }>
 export type Stall = keyof typeof stalls

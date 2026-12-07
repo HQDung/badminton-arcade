@@ -1,0 +1,24 @@
+{
+  "units": "m",
+  "formaToGlb": ["+X", "+Z", "-Y"],
+  "localOrigin": [0, 0, 0],
+  "bounds": { "min": [-1.278, 0, -0.70930105], "max": [1.278, 3.15465, 0.743] },
+  "sceneOrigin": [-3.68, 0, 22.33],
+  "triangles": 3846,
+  "materials": [
+    { "name": "stall warm timber", "color": [0.35, 0.15, 0.067], "metallic": 0, "roughness": 0.86 },
+    { "name": "stall teal enamel", "color": [0.035, 0.23, 0.22], "metallic": 0, "roughness": 0.72 },
+    { "name": "stall vanilla canvas", "color": [0.91, 0.71, 0.44], "metallic": 0, "roughness": 0.91 },
+    { "name": "stall coral paint", "color": [0.62, 0.14, 0.077], "metallic": 0, "roughness": 0.86 },
+    { "name": "stall orange peel", "color": [0.93, 0.36, 0.036], "metallic": 0, "roughness": 0.68 },
+    { "name": "stall leaf green", "color": [0.21, 0.35, 0.09], "metallic": 0, "roughness": 0.82 }
+  ],
+  "anchors": {
+    "counterTop": [0, 1.039, 0],
+    "fallbackCounterTop": [0, 1.0375, 0],
+    "header": [0.42, 2.60, 0.76],
+    "orangeSlice": [-0.65, 2.50, 0.81],
+    "menu": [0, 0.66, 0.531]
+  },
+  "walking": { "approachZ": 23.62, "obstacleHalfWidth": 1.25, "obstacleHalfDepth": 0.61 }
+}

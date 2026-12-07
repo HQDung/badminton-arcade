@@ -43,5 +43,13 @@ export function makeGeometry(scene: Scene) {
     return mesh
   }
 
-  return { paint, box, ball, beam }
+  function blockBeam(name: string, from: Vector3, to: Vector3, width: number, material: StandardMaterial) {
+    const direction = to.subtract(from)
+    const center = from.add(to).scaleInPlace(0.5)
+    const mesh = box(name, center.x, center.y, center.z, width, direction.length(), width, material)
+    mesh.rotationQuaternion = Quaternion.FromUnitVectorsToRef(Vector3.Up(), direction.normalize(), new Quaternion())
+    return mesh
+  }
+
+  return { paint, box, ball, beam, blockBeam }
 }

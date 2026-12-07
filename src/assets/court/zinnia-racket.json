@@ -1,0 +1,126 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.114,
+      -0.099,
+      -0.019
+    ],
+    "max": [
+      0.114,
+      0.574,
+      0.019
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "sceneScale": 1,
+  "triangles": 1096,
+  "materials": [
+    {
+      "name": "racket sea glass",
+      "color": [
+        0.05,
+        0.48,
+        0.43
+      ],
+      "metallic": 0.06,
+      "roughness": 0.67
+    },
+    {
+      "name": "racket graphite",
+      "color": [
+        0.055,
+        0.09,
+        0.115
+      ],
+      "metallic": 0.04,
+      "roughness": 0.72
+    },
+    {
+      "name": "racket ivory strings",
+      "color": [
+        0.84,
+        0.78,
+        0.64
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "racket plum grip",
+      "color": [
+        0.3,
+        0.18,
+        0.38
+      ],
+      "metallic": 0,
+      "roughness": 0.83
+    },
+    {
+      "name": "racket sun trim",
+      "color": [
+        0.9,
+        0.46,
+        0.13
+      ],
+      "metallic": 0,
+      "roughness": 0.69
+    },
+    {
+      "name": "racket shoulder trim",
+      "color": [
+        0.97,
+        0.73,
+        0.4
+      ],
+      "metallic": 0.02,
+      "roughness": 0.66
+    }
+  ],
+  "anchors": {
+    "grip": [
+      0,
+      0,
+      0
+    ],
+    "face": [
+      0,
+      0.452,
+      0.0065
+    ],
+    "centreStringSurface": [
+      0,
+      0.452,
+      0.0061
+    ]
+  },
+  "nodeAnchors": [
+    "face"
+  ],
+  "surfaceProbes": [
+    {
+      "anchor": "centreStringSurface",
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "distance": 0.05,
+      "material": "racket ivory strings"
+    }
+  ]
+}

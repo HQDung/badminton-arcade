@@ -1,0 +1,2 @@
+panel = box(1,1,1)
+  | mat("hall slate panels", color=(0.058,0.095,0.124), metallic=0, roughness=0.96)

@@ -1,305 +1,378 @@
 import { describe, expect, it } from 'vitest'
-import { isPerfect, perfectWindow, timingWindowFor } from './game'
+import { hitWindow, isPerfect, judge, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Side } from './game'
-import { brunoStrokeLimit, guidedReceive, lineCallAt, makeRallyMatch, missReason, nextOpponent, rallyContact, rallyCue, rallyLiftAt,
-  rallyShuttle, receiveX, serveWalkProgress, winningScore } from './rally'
+import { autoDepthTarget, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, inRacketReach, lineCallAt, makeRallyMatch, missReason,
+  perfectWindowFloor, predictionFloorPoint, pressureStreakStart, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
+  receiveDepth, receiverDepths, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, streakTimingWindows, swingRecoveryMs } from './rally'
 
 const other = (side: Side): Side => side === 'left' ? 'right' : 'left'
 
-describe('Zinnia vs Kiki', () => {
-  it('returns both a precise shot into coverage and a regular shot into the open corner', () => {
-    for (const precise of [true, false]) {
-      const match = makeRallyMatch()
-      const { cover, feed } = match.state
-      const result = match.swing(feed.contact + (precise ? 0 : perfectWindow + 1), precise ? cover : other(cover), receiveX(match.state.receive))
-      if (result.phase !== 'return') throw new Error('Expected an outbound shot')
-      expect(isPerfect(feed, result.shot)).toBe(precise)
-      expect(result.openCorner).toBe(false)
-      const next = match.advance(result.until)
-      expect(next).toMatchObject({ phase: 'incoming', stroke: 2, score: { player: 0, opponent: 0 } })
-      expect(rallyShuttle(next, result.until)).toEqual(result.to)
-    }
-  })
+describe('Phần A — Đối xứng hoàn toàn 3 làn cầu', () => {
+  it('centers lane 0 at x=0 and mirrors Left (-1) and Right (+1) within singles sidelines (±2.58 m)', () => {
+    expect(rallyContact(0).x).toBe(0)
+    expect(receiveX(0)).toBe(0)
+    expect(rallyContact(-1).x).toBe(-contactSpacing)
+    expect(rallyContact(1).x).toBe(contactSpacing)
+    expect(Math.abs(rallyContact(-1).x)).toBeGreaterThanOrEqual(2.18)
+    expect(Math.abs(rallyContact(-1).x)).toBeLessThanOrEqual(2.25)
+    expect(receiveX(-1)).toBe(-receiveSpacing)
+    expect(receiveX(1)).toBe(receiveSpacing)
 
-  it('continues past four deep returns and lets Kiki attack a short one at any stroke', () => {
+    // Verify predictionFloorPoint bounds for Center (|floorX| <= 0.12) and Left/Right (2.25 <= |floorX| <= 2.42)
     const match = makeRallyMatch()
-    for (let stroke = 1; stroke <= 4; stroke++) {
-      const { cover, feed, receive } = match.state
-      const result = match.swing(feed.contact, cover, receiveX(receive))
-      if (result.phase !== 'return') throw new Error('Expected a defended shot')
-      expect(result.depth).toBe('deep')
-      expect(result.to.z).toBe(-6.36)
-      const next = match.advance(result.until)
-      expect(next).toMatchObject({ phase: 'incoming', stroke: stroke + 1, launch: result.to })
-      expect(next.score).toEqual({ player: 0, opponent: 0 })
+    const floorsByZone: Record<-1 | 0 | 1, number[]> = { [-1]: [], 0: [], 1: [] }
+    for (let stroke = 1; stroke <= 12; stroke++) {
+      const cur = match.state
+      const floor = predictionFloorPoint(cur)
+      floorsByZone[cur.receive].push(floor.x)
+      if (cur.receive === 0) {
+        expect(Math.abs(floor.x)).toBeLessThanOrEqual(0.12)
+      } else {
+        expect(Math.sign(floor.x)).toBe(cur.receive)
+        expect(Math.abs(floor.x)).toBeGreaterThanOrEqual(2.25)
+        expect(Math.abs(floor.x)).toBeLessThanOrEqual(2.42)
+      }
+      const reply = match.swing(cur.feed.contact, cur.cover, receiveX(cur.receive))
+      if (reply.phase !== 'return') throw new Error(`Expected return on stroke ${stroke}`)
+      match.advance(reply.until, receiveX(cur.receive))
     }
-    const { cover, feed, receive } = match.state
-    const short = match.swing(feed.contact - Math.round(timingWindowFor(feed) * 0.8), cover, receiveX(receive))
-    if (short.phase !== 'return') throw new Error('Expected a short shot')
-    expect(short.depth).toBe('short')
-    expect(short.to.z).toBeGreaterThan(short.launch.z)
-    const strike = match.advance(short.until)
-    if (strike.phase !== 'winner') throw new Error('Expected Kiki to smash')
-    expect(strike.from).toEqual(short.to)
-    const netAt = strike.struckAt + (strike.until - strike.struckAt) * (-strike.from.z / (strike.to.z - strike.from.z))
-    expect(rallyShuttle(strike, netAt).y).toBeGreaterThan(1.55)
-    expect(match.advance(strike.until - 1).score.opponent).toBe(0)
-    expect(match.advance(strike.until).score.opponent).toBe(1)
-    expect(match.advance(strike.until + 1).score.opponent).toBe(1)
+    expect(floorsByZone[-1].length).toBeGreaterThanOrEqual(2)
+    expect(floorsByZone[0].length).toBeGreaterThanOrEqual(2)
+    expect(floorsByZone[1].length).toBeGreaterThanOrEqual(2)
   })
 
-  it('keeps the fourth defended shot limit for Bruno', () => {
-    const match = makeRallyMatch('bruno')
-    for (let stroke = 1; stroke <= brunoStrokeLimit; stroke++) {
-      const { cover, feed } = match.state
-      const result = match.swing(feed.contact, cover, receiveX(match.state.receive))
-      if (result.phase !== 'return') throw new Error('Expected a defended shot')
-      const next = match.advance(result.until)
-      expect(next.score).toEqual({ player: 0, opponent: 0 })
-      expect(next.phase).toBe(stroke === brunoStrokeLimit ? 'winner' : 'incoming')
-    }
-    const winner = match.state
-    if (winner.phase !== 'winner') throw new Error('Expected Kiki to play a winner')
-    expect(match.swing(winner.until - 1, 'right', 0)).toBe(winner)
-    const point = match.advance(winner.until)
-    expect(point).toMatchObject({ phase: 'point', stroke: 4, score: { player: 0, opponent: 1 }, result: { finishingShot: undefined } })
-    expect(match.advance(winner.until + 1)).toBe(point)
-  })
-
-  it('lets Zinnia win the point on the fourth shot into an open corner', () => {
+  it('uses symmetric reach windows across all 3 lanes and never penalizes Z-depth mismatch', () => {
     const match = makeRallyMatch()
-    for (let stroke = 1; stroke <= rallyLiftAt; stroke++) {
-      const { cover, feed } = match.state
-      const result = match.swing(feed.contact, cover, receiveX(match.state.receive))
-      if (result.phase !== 'return') throw new Error('Expected a defended shot')
-      match.advance(result.until)
+    const seenDepths = new Set<number>()
+    for (let stroke = 1; stroke <= 8; stroke++) {
+      const incoming = match.state
+      const depth = receiveDepth(incoming)
+      seenDepths.add(depth)
+      if (incoming.feed.start > incoming.readyAt) {
+        expect(autoDepthTarget(incoming, incoming.feed.start - 1)).toBe(0)
+      }
+      expect(autoDepthTarget(incoming, incoming.feed.start)).toBe(depth)
+      expect(autoDepthTarget(incoming, incoming.readyAt, true)).toBe(depth)
+
+      const laneX = receiveX(incoming.receive)
+      expect(receiverPosition(incoming, laneX, -depth)).toBe(true)
+      expect(inRacketReach(incoming, incoming.feed.contact, laneX, -depth)).toBe(true)
+      const wrongLane = receiveX(incoming.receive === 0 ? 1 : 0)
+      expect(inRacketReach(incoming, incoming.feed.contact, wrongLane, depth)).toBe(false)
+
+      const reply = match.swing(incoming.feed.contact, incoming.cover, laneX, -depth)
+      if (reply.phase !== 'return') throw new Error('Expected a valid return regardless of Z-depth')
+      expect(autoDepthTarget(reply, reply.shot.at + 100)).toBe(0)
+      match.advance(reply.until, laneX)
     }
-    const { cover, feed } = match.state
-    const result = match.swing(feed.contact, other(cover), receiveX(match.state.receive))
-    if (result.phase !== 'return') throw new Error('Expected an outbound shot')
-    expect(match.advance(result.until)).toMatchObject({ phase: 'point', stroke: 4,
-      score: { player: 1, opponent: 0 }, result: { finishingShot: result } })
+    expect(seenDepths.has(receiverDepths[0])).toBe(true)
+    expect(seenDepths.has(receiverDepths[1])).toBe(true)
+    expect(seenDepths.has(receiverDepths[2])).toBe(true)
   })
 
-  it('scores a precise open corner at floor contact, including the match point exactly once', () => {
-    const match = makeRallyMatch()
-    for (let score = 1; score <= winningScore; score++) {
-      const { cover, feed } = match.state
-      const result = match.swing(feed.contact, other(cover), receiveX(match.state.receive))
-      if (result.phase !== 'return') throw new Error('Expected an outbound shot')
-      expect(result.openCorner).toBe(true)
-      expect(result.to.y).toBe(0.075)
-      expect(match.advance(result.until - 1).score.player).toBe(score - 1)
-      const point = match.advance(result.until)
-      expect(point).toMatchObject({ score: { player: score, opponent: 0 } })
-      expect(match.advance(result.until)).toBe(point)
-      if (point.phase !== 'point' && point.phase !== 'finished') throw new Error('Expected a point')
-      match.advance(point.until)
-    }
-    expect(match.state.phase).toBe('finished')
-    expect(nextOpponent(match.state)).toBe('bruno')
-    expect(match.swing(300_000, 'right', 0)).toBe(match.state)
-    expect(match.state.score).toEqual({ player: winningScore, opponent: 0 })
-  })
-
-  it('closes the timing cue outside its window and gives Kiki one point for each failed timing', () => {
-    for (const timing of ['early', 'late', 'miss']) {
-      const match = makeRallyMatch()
-      const initial = match.state
-      const { feed } = initial
-      const window = timingWindowFor(feed)
-      expect(rallyCue(initial, feed.contact - window - 1)).toBe('closed')
-      expect(rallyCue(initial, feed.contact - window)).toBe('open')
-      expect(rallyCue(initial, feed.contact)).toBe('precise')
-      expect(rallyCue(initial, feed.contact + window + 1)).toBe('closed')
-      match.advance(feed.contact + (timing === 'early' ? -window - 1 : window + 1))
-      const drop = timing === 'miss' ? match.state : match.swing(feed.contact + (timing === 'early' ? -window - 1 : window + 1), 'left', receiveX(match.state.receive))
-      if (drop.phase !== 'drop') throw new Error('Expected a dropped shuttle')
-      expect(drop.shot.timing).toBe(timing)
-      expect(match.advance(drop.until - 1).score.opponent).toBe(0)
-      expect(match.advance(drop.until).score.opponent).toBe(1)
-    }
-  })
-
-  it('opens with a straight center feed and gives the second feed a regular-timing winner', () => {
-    for (const endsFirstPoint of [false, true]) {
-      const match = makeRallyMatch()
-      const first = match.state
-      expect(first.receive).toBe(0)
-      expect(guidedReceive(first)).toBe(true)
-      expect(first.launch.x).toBe(rallyContact(0).x)
-      expect(match.swing(first.feed.start + 100, 'left', 0)).toMatchObject({
-        phase: 'incoming', notice: 'short', score: { player: 0, opponent: 0 },
-      })
-      const reply = match.swing(first.feed.contact, endsFirstPoint ? other(first.cover) : first.cover, 0)
-      if (reply.phase !== 'return') throw new Error('Expected an outbound shot')
-      let second = match.advance(reply.until)
-      if (second.phase === 'point') second = match.advance(second.until)
-      expect(second).toMatchObject({ phase: 'incoming', receive: 1, feedNumber: 2 })
-      expect(guidedReceive(second)).toBe(false)
-      expect(second.feed.contact - second.feed.start).toBeGreaterThan(3000)
-
-      const at = second.feed.contact + timingWindowFor(second.feed)
-      const winner = match.swing(at, other(second.cover), receiveX(second.receive))
-      if (winner.phase !== 'return') throw new Error('Expected a lesson winner')
-      expect(isPerfect(second.feed, winner.shot)).toBe(false)
-      expect(winner.openCorner).toBe(true)
-      const point = match.advance(winner.until)
-      if (point.phase !== 'point') throw new Error('Expected a point')
-      expect(point.score.player).toBe(endsFirstPoint ? 2 : 1)
-      const third = match.advance(point.until)
-      expect(third).toMatchObject({ phase: 'incoming', receive: 0, feedNumber: 3 })
-      expect(guidedReceive(third)).toBe(false)
-      expect(match.swing(third.feed.contact, 'left', receiveX(second.receive))).toMatchObject({ notice: 'wide' })
-      match.clearNotice()
-      expect(match.state).toMatchObject({ notice: undefined })
-    }
-  })
-
-  it.each([false, true])('holds Kiki’s second feed for a confirmed move, even when the first shot ends the point (%s)', (endsFirstPoint) => {
-    const match = makeRallyMatch('kiki', { teachMovement: true })
-    const first = match.state
-    const reply = match.swing(first.feed.contact, endsFirstPoint ? other(first.cover) : first.cover, 0)
-    if (reply.phase !== 'return') throw new Error('Expected an outbound shot')
-    let second = match.advance(reply.until)
-    if (second.phase === 'point') second = match.advance(second.until)
-    expect(second).toMatchObject({ phase: 'incoming', receive: 1, positionLesson: 'move' })
-    const late = second.feed.contact + 10_000
-    expect(match.advance(late, 0)).toBe(second)
-    expect(rallyCue(second, second.feed.contact)).toBe('closed')
-    expect(match.swing(late, 'left', 0)).toBe(second)
-
-    const right = receiveX(1)
-    const confirmed = match.advance(late + 10, right)
-    expect(confirmed).toMatchObject({ positionLesson: 'confirm' })
-    expect(match.advance(confirmed.feed.start - 1, 0)).toMatchObject({ positionLesson: 'move' })
-    const restored = match.advance(confirmed.feed.start, right)
-    expect(restored.feed.start).toBeGreaterThan(confirmed.feed.start)
-    expect(match.advance(restored.feed.start - 1, right)).toBe(restored)
-    const launched = match.advance(restored.feed.start, right)
-    expect(launched).toMatchObject({ positionLesson: undefined })
-    expect(launched.feed.contact - launched.feed.start).toBe(second.feed.contact - second.feed.start)
-    expect(rallyCue(launched, launched.feed.contact)).toBe('precise')
-  })
-
-  it('does not award the second feed bonus into a covered corner or to Bruno', () => {
-    for (const rival of ['kiki', 'bruno'] as const) {
-      const match = makeRallyMatch(rival)
-      const first = match.state
-      const reply = match.swing(first.feed.contact, first.cover, receiveX(first.receive))
-      if (reply.phase !== 'return') throw new Error('Expected a defended shot')
-      const second = match.advance(reply.until)
-      const at = second.feed.contact + perfectWindow + 1
-      const shot = match.swing(at, rival === 'kiki' ? second.cover : other(second.cover), receiveX(second.receive))
-      expect(shot).toMatchObject({ phase: 'return', openCorner: false })
-    }
-  })
-
-  it('reaches the deciding point at 3–3 and resets the stroke count', () => {
-    const match = makeRallyMatch()
-    for (let pair = 1; pair <= 3; pair++) {
-      const state = match.state
-      const shot = match.swing(state.feed.contact, other(state.cover), receiveX(state.receive))
-      if (shot.phase !== 'return') throw new Error('Expected a winning shot')
-      const won = match.advance(shot.until)
-      if (won.phase !== 'point') throw new Error('Expected a point')
-      const next = match.advance(won.until)
-      const lost = match.advance(next.feed.contact + timingWindowFor(next.feed) + 465)
-      if (lost.phase !== 'point') throw new Error('Expected a point')
-      expect(lost.score).toEqual({ player: pair, opponent: pair })
-      expect(match.advance(lost.until)).toMatchObject({ phase: 'incoming', stroke: 1 })
-    }
-    const { cover, feed, receive } = match.state
-    const shot = match.swing(feed.contact, other(cover), receiveX(receive))
-    if (shot.phase !== 'return') throw new Error('Expected a winning shot')
-    const finish = match.advance(shot.until)
-    expect(finish).toMatchObject({ phase: 'finished', score: { player: 4, opponent: 3 } })
-    expect(match.advance(shot.until + 60_000)).toBe(finish)
-  })
-
-  it('restarts with preparation and the same time to make the first contact', () => {
-    const match = makeRallyMatch()
-    const initial = match.state
-    const { feed } = initial
-    expect(feed.start).toBe(2250)
-    expect(feed.contact - feed.start).toBe(2800)
-    expect(feed.contact).toBe(5050)
-    expect(serveWalkProgress(initial, 500)).toBe(0.5)
-    expect(rallyShuttle(initial, feed.start - 440).x).not.toBe(initial.launch.x)
-    expect(rallyShuttle(initial, feed.start)).toEqual(initial.launch)
-    expect(makeRallyMatch().state).toEqual(initial)
-  })
-
-  it('records a wrong-position tap at the correct time even after an untouched point', () => {
+  it('salvages slightly off-lane horizontal reach symmetrically on left and right while rejecting wrong lanes', () => {
     const match = makeRallyMatch()
     const first = match.state
-    const dropped = match.advance(first.feed.contact + timingWindowFor(first.feed) + 465)
-    expect(missReason(match.review.miss!.drop)).toBe('untouched')
-    if (dropped.phase !== 'point') throw new Error('Expected a point')
-    const next = match.advance(dropped.until)
-    const at = next.feed.contact
-    match.swing(at, 'right', 0)
-    match.advance(at + timingWindowFor(next.feed) + 465)
-    expect(match.review.miss?.drop.attempt).toEqual({ at, side: 'right', playerX: 0, reason: 'position' })
+    for (const sign of [-1, 1] as const) {
+      const stretchedX = sign * 1.05
+      expect(inRacketReach(first, first.feed.contact, stretchedX, 0)).toBe(true)
+      expect(rallyCue(first, first.feed.contact, stretchedX, 0)).toBe('open')
+    }
+    expect(inRacketReach(first, first.feed.contact, receiveX(-1), 0)).toBe(false)
+    expect(inRacketReach(first, first.feed.contact, receiveX(1), 0)).toBe(false)
+    const salvaged = match.swing(first.feed.contact, other(first.cover), 1.05, 0)
+    if (salvaged.phase !== 'return') throw new Error('Expected stretched salvage return')
+    expect(salvaged.depth).toBe('short')
+    expect(salvaged.openCorner).toBe(false)
+    expect(salvaged.points).toBe(1)
   })
 })
 
-describe('Mốc 2', () => {
-  it('only unlocks Bruno after a Kiki win', () => {
-    const kiki = makeRallyMatch()
-    expect(nextOpponent(kiki.state)).toBeUndefined()
-    expect(nextOpponent(kiki.advance(60_000))).toBeUndefined()
-    const bruno = makeRallyMatch('bruno')
-    for (let score = 0; score < winningScore; score++) {
-      const { cover, feed } = bruno.state
-      const shot = bruno.swing(feed.contact, other(cover), receiveX(bruno.state.receive))
-      if (shot.phase !== 'return') throw new Error('Expected a winning shot')
-      const point = bruno.advance(shot.until)
-      if (point.phase !== 'point' && point.phase !== 'finished') throw new Error('Expected a point')
-      bruno.advance(point.until)
-    }
-    expect(bruno.state).toMatchObject({ phase: 'finished', score: { player: 4 } })
-    expect(nextOpponent(bruno.state)).toBeUndefined()
-  })
-
-  it('has Bruno track the last attack across points and retries the same opening', () => {
-    const bruno = makeRallyMatch('bruno')
-    const kiki = makeRallyMatch()
-    const initial = bruno.state
-    expect(bruno.state.feed.contact).toBe(kiki.state.feed.contact)
-    const nextCover = other(initial.cover)
-    for (const match of [bruno, kiki]) {
-      const shot = match.swing(initial.feed.contact, nextCover, receiveX(match.state.receive))
-      if (shot.phase !== 'return') throw new Error('Expected a winning shot')
-      const point = match.advance(shot.until)
-      if (point.phase !== 'point') throw new Error('Expected a point')
-      const next = match.advance(point.until)
-      expect(timingWindowFor(next.feed)).toBe(225)
-    }
-    expect(kiki.state.receive).toBe(1)
-    expect(bruno.state.receive).toBe(1)
-    expect(guidedReceive(initial)).toBe(false)
-    expect(bruno.state.cover).toBe(nextCover)
-    expect(rallyCue(bruno.state, bruno.state.feed.start)).toBe('closed')
-    const returned = bruno.swing(bruno.state.feed.contact, nextCover, receiveX(bruno.state.receive))
-    expect(returned).toMatchObject({ phase: 'return', openCorner: false })
-    expect(makeRallyMatch('bruno').state).toEqual(initial)
-  })
-
-  it('describes one landing for the score, line judges and applause', () => {
+describe('Phần B — Phương án A: Săn Điểm Sinh Tử Vô Tận (1 đối thủ Kiki)', () => {
+  it('awards +1 for regular/covered hits, +2 for Perfect open-corner hits, and never caps at 4 points', () => {
     const match = makeRallyMatch()
-    const { feed, cover } = match.state
-    const shot = match.swing(feed.contact, other(cover), receiveX(match.state.receive))
-    if (shot.phase !== 'return') throw new Error('Expected a winning shot')
-    expect(match.advance(shot.until - 1)).toBe(shot)
-    const point = match.advance(shot.until)
-    expect(point).toMatchObject({ phase: 'point', score: { player: 1, opponent: 0 },
-      result: { scorer: 'player', at: shot.until, position: shot.to, lineCall: { end: 'far', inside: true }, applause: true } })
-    expect(match.advance(shot.until)).toBe(point)
-    const missed = makeRallyMatch().advance(feed.contact + 800)
-    expect(missed).toMatchObject({ phase: 'point', score: { player: 0, opponent: 1 },
-      result: { scorer: 'opponent', lineCall: { end: 'near', inside: true }, applause: false } })
+    // Hit 1: regular timing into open corner -> +1
+    const s1 = match.state
+    const r1 = match.swing(s1.feed.contact + perfectWindow + 12, other(s1.cover), receiveX(s1.receive))
+    if (r1.phase !== 'return') throw new Error('Expected return 1')
+    expect(isPerfect(s1.feed, r1.shot)).toBe(false)
+    expect(r1.points).toBe(1)
+    expect(r1.lastPointsDelta).toBe(1)
+    expect(r1.streak).toBe(1)
+    expect(r1.perfectCount).toBe(0)
+    match.advance(r1.until, receiveX(s1.receive))
+
+    // Hit 2: Perfect into covered corner -> +1 (perfectCount increments, not open corner)
+    const s2 = match.state
+    const r2 = match.swing(s2.feed.contact, s2.cover, receiveX(s2.receive))
+    if (r2.phase !== 'return') throw new Error('Expected return 2')
+    expect(r2.points).toBe(2)
+    expect(r2.lastPointsDelta).toBe(1)
+    expect(r2.perfectCount).toBe(1)
+    match.advance(r2.until, receiveX(s2.receive))
+
+    // Hits 3..7: Perfect into open corner -> +2 each (+4 on every 3rd consecutive Perfect Fire Smash!), climbing cleanly past 4 points without ending!
+    for (let i = 0; i < 5; i++) {
+      const cur = match.state
+      const expectedBefore = cur.points
+      const rep = match.swing(cur.feed.contact, other(cur.cover), receiveX(cur.receive))
+      if (rep.phase !== 'return') throw new Error(`Expected endless return at i=${i}`)
+      expect(rep.openCorner).toBe(true)
+      const expectedDelta = rep.fireSmash ? 4 : 2
+      expect(rep.lastPointsDelta).toBe(expectedDelta)
+      expect(rep.points).toBe(expectedBefore + expectedDelta)
+      const next = match.advance(rep.until, receiveX(cur.receive))
+      expect(next.phase).toBe('incoming')
+      expect(next.opponent).toBe('kiki')
+    }
+    expect(match.state.points).toBe(16)
+    expect(match.state.streak).toBe(7)
+    expect(match.state.perfectCount).toBe(6)
+    expect(match.state.phase).toBe('incoming')
+  })
+
+  it('keeps Kiki retrieving even after weak/short returns and escalates difficulty with pressure instead of ending the point', () => {
+    const match = makeRallyMatch()
+    for (let stroke = 1; stroke <= 6; stroke++) {
+      const cur = match.state
+      const earlyOffset = Math.round(timingWindowFor(cur.feed) * 0.8)
+      const shortReply = match.swing(cur.feed.contact - earlyOffset, cur.cover, receiveX(cur.receive))
+      if (shortReply.phase !== 'return') throw new Error(`Expected short return on stroke ${stroke}`)
+      expect(shortReply.depth).toBe('short')
+      const next = match.advance(shortReply.until, receiveX(cur.receive))
+      // Kiki ALWAYS retrieves in endless mode (never 'winner' or 'point')
+      expect(next.phase).toBe('incoming')
+      expect(next.stroke).toBe(stroke + 1)
+    }
+  })
+
+  it('progressively accelerates flights via rallySpeedScale, clamps at safety floor, and mixes short/lift/cross from feed 4+', () => {
+    expect(rallySpeedScale(1)).toBe(1)
+    expect(rallySpeedScale(2)).toBeCloseTo(rallySpeedDecay, 5)
+    expect(rallySpeedScale(10)).toBe(rallySpeedFloor)
+    expect(rallySpeedScale(30)).toBe(rallySpeedFloor)
+
+    const match = makeRallyMatch()
+    const returnDurations: number[] = []
+    const replies = new Set<string>()
+    for (let stroke = 1; stroke <= 12; stroke++) {
+      const cur = match.state
+      if (cur.reply) replies.add(cur.reply)
+      const rep = match.swing(cur.feed.contact + 65, cur.cover, receiveX(cur.receive))
+      if (rep.phase !== 'return') throw new Error(`Expected return on stroke ${stroke}`)
+      returnDurations.push(rep.until - rep.shot.at)
+      match.advance(rep.until, receiveX(cur.receive))
+    }
+    expect(returnDurations[1]).toBeLessThan(returnDurations[0])
+    expect(returnDurations[5]).toBeLessThan(returnDurations[1])
+    expect(returnDurations[10]).toBe(Math.round(1040 * rallySpeedFloor))
+    expect(returnDurations[11]).toBe(Math.round(1040 * rallySpeedFloor))
+    expect(replies.has('short')).toBe(true)
+    expect(replies.has('lift')).toBe(true)
+    expect(replies.has('cross')).toBe(true)
+  })
+
+  it('ends the run immediately on the first miss (sudden death) with exact miss reason', () => {
+    for (const reason of ['early', 'late', 'position', 'untouched'] as const) {
+      const match = makeRallyMatch()
+      const first = match.state
+      const { feed } = first
+      const win = timingWindowFor(feed)
+      if (reason === 'early') {
+        match.swing(feed.contact - win - 30, 'left', receiveX(first.receive))
+      } else if (reason === 'late') {
+        match.advance(feed.contact + win + 20)
+        match.swing(feed.contact + win + 40, 'right', receiveX(first.receive))
+      } else if (reason === 'position') {
+        match.swing(feed.contact, 'left', receiveX(1))
+      }
+      const end = match.advance(feed.contact + win + 600)
+      expect(end.phase).toBe('finished')
+      expect(end.lastBreakReason).toBe(reason)
+      expect(match.review.lastBreakReason).toBe(reason)
+      expect(missReason(match.review.miss!.drop)).toBe(reason)
+      expect(match.swing(300_000, 'right', 0)).toBe(end)
+    }
+  })
+
+  it('keeps timing recovery after early whiff (285 ms) and supports instant replay without positionLesson', () => {
+    const match = makeRallyMatch('kiki', { teachMovement: true, instant: false })
+    const initial = match.state
+    expect(initial.feed.start).toBe(1520)
+    expect(guidedReceive(initial)).toBe(true)
+    expect(serveWalkProgress(initial, 430)).toBe(0.5)
+
+    // Early whiff followed by rescue after exactly 285 ms
+    const early = initial.feed.contact - swingRecoveryMs
+    const whiff = match.swing(early, 'left', 0)
+    expect(whiff.phase).toBe('incoming')
+    expect(match.lastSwing).toMatchObject({ miss: 'early' })
+    expect(match.swing(initial.feed.contact - 1, 'right', 0)).toBe(whiff)
+    const rescued = match.swing(initial.feed.contact, initial.cover, 0)
+    expect(rescued.phase).toBe('return')
+    if (rescued.phase !== 'return') throw new Error('Expected rescue return')
+    const second = match.advance(rescued.until, 0)
+    expect(second).toMatchObject({ phase: 'incoming', receive: 1, positionLesson: 'move' })
+
+    // Instant replay ("Chơi lại ngay"): shorter serve prep & skips positionLesson on feed 2
+    const replay = makeRallyMatch('kiki', { teachMovement: false, instant: true })
+    expect(replay.state.feed.start).toBe(520)
+    const r1 = replay.swing(replay.state.feed.contact, replay.state.cover, 0)
+    if (r1.phase !== 'return') throw new Error('Expected instant replay return 1')
+    const r2State = replay.advance(r1.until, 0)
+    expect(r2State).toMatchObject({ phase: 'incoming', receive: 1, positionLesson: undefined })
     expect(lineCallAt({ x: 0, y: 0, z: 6.8 })).toEqual({ end: 'near', inside: false })
     expect(lineCallAt({ x: 0, y: 0, z: 5 })).toBeUndefined()
+  })
+
+  it('returns center split-step target (0) after every valid return from Left, Center, or Right', () => {
+    expect(splitStepTarget()).toBe(0)
+    const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
+    // Feed 1 (Center) -> Feed 2 (Right) -> Feed 3 (Left)
+    for (const expectedLane of [0, 1, -1] as const) {
+      const incoming = match.state
+      expect(incoming.receive).toBe(expectedLane)
+      const hitX = receiveX(expectedLane)
+      const returned = match.swing(incoming.feed.contact, incoming.cover, hitX)
+      expect(returned.phase).toBe('return')
+      if (returned.phase !== 'return') throw new Error('Expected return')
+      // After every valid return, Auto Split-Step targets center (0.00 m)
+      expect(splitStepTarget()).toBe(0)
+      match.advance(returned.until, splitStepTarget())
+    }
+  })
+
+  it('delivers ~20% faster opening pace on feeds 1–3 and transitions smoothly into feed 4+', () => {
+    const match = makeRallyMatch('kiki', { teachMovement: false, instant: false })
+    expect(match.state.feed.start).toBeGreaterThanOrEqual(1450)
+    expect(match.state.feed.start).toBeLessThanOrEqual(1600)
+
+    const durations: number[] = []
+    for (let i = 1; i <= 4; i++) {
+      const cur = match.state
+      durations.push(cur.feed.contact - cur.feed.start)
+      const ret = match.swing(cur.feed.contact + 65, cur.cover, receiveX(cur.receive))
+      if (ret.phase !== 'return') throw new Error(`Expected return on feed ${i}`)
+      match.advance(ret.until, 0)
+    }
+    // Feed 1: 2050–2100 ms; Feed 2: ~2050–2090 ms; Feed 3: ~1690–1730 ms; Feed 4 (short): faster than feed 3
+    expect(durations[0]).toBeGreaterThanOrEqual(2050)
+    expect(durations[0]).toBeLessThanOrEqual(2100)
+    expect(durations[1]).toBeGreaterThanOrEqual(2040)
+    expect(durations[1]).toBeLessThanOrEqual(2100)
+    expect(durations[2]).toBeGreaterThanOrEqual(1690)
+    expect(durations[2]).toBeLessThanOrEqual(1740)
+    expect(durations[3]).toBeLessThan(durations[2])
+  })
+})
+
+describe('Flappy Bird + Mario Tennis — Fire Smash & Áp lực chuỗi 10+', () => {
+  it('triggers Fire Smash on 3 consecutive Perfect hits, multiplies score, forces slow high lob, and resets charge on non-Perfect', () => {
+    const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
+    expect(fireSmashChargeMax).toBe(3)
+    expect(match.state.perfectCharge).toBe(0)
+
+    // Hit 1: Perfect (same-side cover -> +1, charge 0 -> 1)
+    let cur = match.state
+    let ret = match.swing(cur.feed.contact, cur.cover, receiveX(cur.receive))
+    if (ret.phase !== 'return') throw new Error('Expected return 1')
+    expect(ret.fireSmash).toBe(false)
+    expect(ret.perfectCharge).toBe(1)
+    match.advance(ret.until, 0)
+
+    // Hit 2: Good (non-Perfect, +80ms offset) -> resets charge back to 0!
+    cur = match.state
+    ret = match.swing(cur.feed.contact + 80, cur.cover, receiveX(cur.receive))
+    if (ret.phase !== 'return') throw new Error('Expected return 2')
+    expect(ret.fireSmash).toBe(false)
+    expect(ret.perfectCharge).toBe(0)
+    match.advance(ret.until, 0)
+
+    // Hits 3, 4, 5: 3 consecutive Perfect hits -> 3rd triggers Fire Smash (+4 open corner)
+    for (let step = 1; step <= 3; step++) {
+      cur = match.state
+      const openSide = other(cur.cover)
+      ret = match.swing(cur.feed.contact, openSide, receiveX(cur.receive))
+      if (ret.phase !== 'return') throw new Error(`Expected return on perfect ${step}`)
+      if (step < 3) {
+        expect(ret.fireSmash).toBe(false)
+        expect(ret.perfectCharge).toBe(step)
+        expect(ret.lastPointsDelta).toBe(2)
+      } else {
+        expect(ret.fireSmash).toBe(true)
+        expect(ret.perfectCharge).toBe(0)
+        expect(ret.lastPointsDelta).toBe(4)
+      }
+      const next = match.advance(ret.until, 0)
+      if (step === 3) {
+        // Forced breather lob after Fire Smash
+        expect(next.phase).toBe('incoming')
+        expect(next.reply).toBe('lift')
+        expect(next.feed.arc).toBeGreaterThanOrEqual(6.5)
+        const breatherDuration = next.feed.contact - next.feed.start
+        expect(breatherDuration).toBeGreaterThan(1500)
+      }
+    }
+  })
+
+  it('narrows Good/Perfect timing windows progressively from streak >= 10 with safe floors', () => {
+    expect(streakTimingWindows(0)).toEqual({ goodWindow: hitWindow, perfectWindow })
+    expect(streakTimingWindows(pressureStreakStart - 1)).toEqual({ goodWindow: hitWindow, perfectWindow })
+
+    const at10 = streakTimingWindows(10)
+    const at14 = streakTimingWindows(14)
+    const at30 = streakTimingWindows(30)
+    expect(at10.goodWindow).toBeLessThan(hitWindow)
+    expect(at10.perfectWindow).toBeLessThan(perfectWindow)
+    expect(at14.goodWindow).toBeLessThan(at10.goodWindow)
+    expect(at14.perfectWindow).toBeLessThan(at10.perfectWindow)
+    expect(at30.goodWindow).toBe(goodWindowFloor)
+    expect(at30.perfectWindow).toBe(perfectWindowFloor)
+
+    // Verify match feeds actually narrow windows at streak >= 10 and judge/isPerfect honor them
+    const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
+    for (let i = 0; i < 15; i++) {
+      const cur = match.state
+      if (cur.streak >= 10) {
+        const expected = streakTimingWindows(cur.streak)
+        expect(timingWindowFor(cur.feed)).toBe(expected.goodWindow)
+        expect(perfectWindowFor(cur.feed)).toBe(expected.perfectWindow)
+        // An offset just outside narrowed perfectWindow is NOT perfect even though <= 45ms
+        const borderline = judge(cur.feed, cur.feed.contact + expected.perfectWindow + 2, cur.cover)
+        expect(borderline.timing).toBe('hit')
+        expect(isPerfect(cur.feed, borderline)).toBe(false)
+      }
+      // Hit with non-perfect offset (+70ms) so Fire Smash breather doesn't alter sequence
+      const ret = match.swing(cur.feed.contact + 70, cur.cover, receiveX(cur.receive))
+      if (ret.phase !== 'return') throw new Error(`Expected return at stroke ${i + 1}`)
+      match.advance(ret.until, 0)
+    }
+  })
+
+  it('unlocks flat low Drive shuttle variant only from streak >= 10 while keeping safe flight floor >= 820 ms', () => {
+    const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
+    let drivesBefore10 = 0
+    let drivesAt10Plus = 0
+
+    for (let i = 0; i < 18; i++) {
+      const cur = match.state
+      const duration = cur.feed.contact - cur.feed.start
+      expect(duration).toBeGreaterThanOrEqual(820)
+      if (cur.reply === 'drive') {
+        if (cur.streak < pressureStreakStart) drivesBefore10++
+        else {
+          drivesAt10Plus++
+          expect(cur.feed.arc).toBeLessThanOrEqual(1.5)
+          expect(receiveDepth(cur)).toBe(0)
+        }
+      }
+      // Hit non-perfect (+70ms) to cleanly test streak 10+ drive unlocks without breather override
+      const ret = match.swing(cur.feed.contact + 70, cur.cover, receiveX(cur.receive))
+      if (ret.phase !== 'return') throw new Error(`Expected return at stroke ${i + 1}`)
+      match.advance(ret.until, 0)
+    }
+
+    expect(drivesBefore10).toBe(0)
+    expect(drivesAt10Plus).toBeGreaterThanOrEqual(3)
   })
 })

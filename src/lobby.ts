@@ -9,7 +9,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer,
+import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
   route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeGym } from './gym'
 import type { EntryModule } from './entryModuleModels'
@@ -25,7 +25,7 @@ const signFraming = 1.55
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 const identity = Matrix.Identity()
 
-export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
+export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -144,6 +144,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
   marker.material = paint('walk destination', '#d3f65a', 0.55)
   const cameraTarget = Vector3.Zero()
   let inHall = false
+  let atStringCounter = false
   const keys = new Set<string>()
   let walkUpdatedAt = 0
   let distance = 0
@@ -211,7 +212,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
   async function makeWalker(): Promise<Walker> {
     if (!compareHuman && !compareDuck) {
       const { loadZinnia } = await import('./zinnia')
-      return loadZinnia(scene, geometry, player)
+      return loadZinnia(scene, geometry, player, () => { dirty = true })
     }
     const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
     if (compareDuck) {
@@ -288,11 +289,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
     dirty = true
   }
 
-  function detectHall() {
+  function detectLocation() {
     const inside = insideFoyer(player.position.x, player.position.z)
-    if (inside === inHall) return
-    inHall = inside
-    onHall(inside)
+    if (inside !== inHall) {
+      inHall = inside
+      onHall(inside)
+    }
+    const nearCounter = !inside && nearbyStall(player.position) === 'strings'
+    if (nearCounter !== atStringCounter) {
+      atStringCounter = nearCounter
+      onStringCounter(nearCounter)
+    }
   }
 
   function reset(spot = startOutside) {
@@ -302,7 +309,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
     zoom = walkZoom
     placePlayer(spot)
     walkPose(0, false)
-    detectHall()
+    detectLocation()
     frame()
   }
 
@@ -406,7 +413,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void) {
       const turn = Math.atan2(Math.sin(heading - player.rotation.y), Math.cos(heading - player.rotation.y))
       player.rotation.y += clamp(turn, -frameDt * 11, frameDt * 11)
       walkPose(distance, traveled > 0.001 && (keyboard || moving))
-      detectHall()
+      detectLocation()
       frame()
     } else if (!settled) {
       frame()

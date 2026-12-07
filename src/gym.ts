@@ -1,5 +1,7 @@
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -11,6 +13,47 @@ import { color, vector, type makeGeometry } from './geometry'
 export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeometry>,
   { width, back, front, trussWidth = width }: { width: number; back: number; front: number; trussWidth?: number },
   courtArchitecture?: CourtArchitecture) {
+  if (courtArchitecture) {
+    // Open-air Minecraft stadium lighting transitioning smoothly from golden afternoon (0) to starry night (1).
+    const dayAmbient = color('#fff4e4')
+    const nightAmbient = color('#94b2e6')
+    const dayGround = color('#8ab08e')
+    const nightGround = color('#2d4a5e')
+    const daySun = color('#ffe2b3')
+    const nightSun = color('#fff6e8')
+
+    const ambient = new HemisphericLight('stadium sky ambient', vector(0.18, 1, 0.25), scene)
+    ambient.intensity = 0.88
+    ambient.diffuse = dayAmbient.clone()
+    ambient.groundColor = dayGround.clone()
+    const sun = new DirectionalLight('stadium daylight sun', vector(-0.46, -0.82, -0.34), scene)
+    sun.intensity = 1.10
+    sun.diffuse = daySun.clone()
+    const courtFill = new PointLight('stadium night court light', vector(0, 9.2, 0.4), scene)
+    courtFill.diffuse = color('#fff6e0')
+    courtFill.range = 24
+    courtFill.intensity = 0
+
+    function setAtmosphere(night: number) {
+      const t = Math.max(0, Math.min(1, night))
+      ambient.intensity = 0.88 - t * 0.33
+      Color3.LerpToRef(dayAmbient, nightAmbient, t, ambient.diffuse)
+      Color3.LerpToRef(dayGround, nightGround, t, ambient.groundColor)
+      sun.intensity = 1.10 - t * 0.24
+      Color3.LerpToRef(daySun, nightSun, t, sun.diffuse)
+      courtFill.intensity = t * 0.72
+    }
+
+    const steel = paint('stadium steel trim', '#dadad4')
+    const stripe = paint('stadium sand trim', '#eac786', 0.08)
+    const bench = paint('stadium seat accent', '#dd7c65', 0.04)
+    const shadow = paint('stadium contact shadow', '#3e6f63', 0.04)
+    const ceiling = new Mesh('open stadium sky', scene)
+    ceiling.setEnabled(false)
+    ceiling.freezeWorldMatrix()
+    return { steel, stripe, bench, shadow, ceiling, roof: 10.25, setAtmosphere }
+  }
+
   const ambient = new HemisphericLight('gym ambient', vector(-0.3, 1, -0.15), scene)
   ambient.intensity = 0.8
   ambient.groundColor = color('#789096')
@@ -40,42 +83,39 @@ export function makeGym(scene: Scene, { paint, box }: ReturnType<typeof makeGeom
   floor.diffuseColor = color('#717481')
   box('gym slab', 0, -0.12, center, width, 0.2, depth, floor)
 
-  const ceiling = box('gym ceiling', 0, 8.65, center, width, 0.15, depth, wall)
+  const roof = 8.65
+  const ceiling = box('gym ceiling', 0, roof, center, width, 0.15, depth, wall)
   ceiling.freezeWorldMatrix()
-  const architecture = [
-    box('gym rear wall', 0, 3.15, back, width, 6.3, 0.28, wall),
-    box('gym rear stripe', 0, 2.7, back + 0.15, width, 0.18, 0.025, stripe),
-    box('gym roof edge', 0, 6.26, back + 0.8, width, 0.19, 1.8, steel),
-  ]
+  const architecture: Mesh[] = []
+  function shellPiece(name: string, position: [number, number, number],
+    scale: [number, number, number], fallback: typeof wall) {
+    architecture.push(box(name, ...position, ...scale, fallback))
+  }
+  const wallHeight = 6.3
+  shellPiece('gym rear wall', [0, wallHeight / 2, back], [width, wallHeight, 0.28], wall)
+  shellPiece('gym rear stripe', [0, 2.7, back + 0.15], [width, 0.18, 0.025], stripe)
+  shellPiece('gym roof edge', [0, wallHeight - 0.04, back + 0.8], [width, 0.19, 1.8], steel)
+
   for (const side of [-1, 1]) {
-    architecture.push(box('gym side wall', side * rim, 2.7, center, 0.26, 5.4, depth, wall),
-      box('gym side stripe', side * (rim - 0.14), 2.7, center, 0.025, 0.18, depth, stripe))
+    shellPiece('gym side wall', [side * rim, 2.7, center], [0.26, 5.4, depth], wall)
+    shellPiece('gym side stripe', [side * (rim - 0.14), 2.7, center], [0.025, 0.18, depth], stripe)
     for (const z of [back + 2.4, back + 8.2, back + 14, back + 19.8]) {
-      architecture.push(box('gym pillar', side * (rim - 0.22), 3.06, z, 0.34, 6.12, 0.42, steel),
-        box('gym light diffuser', side * rim * 0.63, 5.82, z, 2.34, 0.045, 0.24, lamp))
-      const x = side * rim * 0.63
-      const housing = box('gym light housing', x, 5.9, z, 2.5, 0.13, 0.32, steel)
-      if (courtArchitecture) {
-        courtArchitecture.add('light-housing', { position: [x, 5.9, z], scale: [2.5, 0.13, 0.32] }, [housing])
-      } else {
-        architecture.push(housing)
-      }
+      const x = side * (rim - 0.22)
+      shellPiece('gym pillar', [x, 6.12 / 2, z], [0.34, 6.12, 0.42], steel)
+      const lightX = side * rim * 0.63
+      architecture.push(box('gym light diffuser', lightX, 5.82, z, 2.34, 0.045, 0.24, lamp))
+      architecture.push(box('gym light housing', lightX, 5.9, z, 2.5, 0.13, 0.32, steel))
     }
   }
   for (const z of [back + 2.4, back + 8.2, back + 14, back + 19.8]) {
-    const truss = box('gym roof truss', 0, 8.43, z, trussWidth, 0.23, 0.23, steel)
-    if (courtArchitecture) {
-      courtArchitecture.add('truss', { position: [0, 8.43, z], scale: [trussWidth, 0.23, 0.23] }, [truss])
-    } else {
-      architecture.push(truss)
-    }
+    architecture.push(box('gym roof truss', 0, roof - 0.22, z, trussWidth, 0.23, 0.23, steel))
   }
   // One draw per shared material for the static shell.
   for (const material of [wall, steel, stripe, lamp]) {
     const meshes = architecture.filter((mesh) => mesh.material === material)
-    Mesh.MergeMeshes(meshes, true)?.freezeWorldMatrix()
+    if (meshes.length) Mesh.MergeMeshes(meshes, true)?.freezeWorldMatrix()
   }
-  return { steel, stripe, bench, shadow, ceiling }
+  return { steel, stripe, bench, shadow, ceiling, roof }
 }
 
 export function gymSign(scene: Scene, geometry: ReturnType<typeof makeGeometry>, name: string, accent: string,

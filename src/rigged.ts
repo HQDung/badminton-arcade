@@ -8,12 +8,9 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/glTFFileLoader'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
-import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
+import { loadGlb } from './loadGlb'
 import type { ArmJoints, RigSource } from './athlete'
 import { gripFromWrist, readyHipHeight } from './stroke'
 
@@ -193,18 +190,8 @@ export type RiggedAthlete = {
   dispose: () => void
 }
 
-// Assets ship gzipped so the download is small on any host; a server that already decodes them is handled too.
-async function fetchGlb(file: string, signal: AbortSignal) {
-  const response = await fetch(`${import.meta.env.BASE_URL}assets/${file}`, { signal })
-  if (!response.ok) throw new Error(`${file}: HTTP ${response.status}`)
-  const bytes = new Uint8Array(await response.arrayBuffer())
-  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
-}
-
-async function load(scene: Scene, file: string, signal: AbortSignal) {
-  return LoadAssetContainerAsync(await fetchGlb(file, signal), scene, { pluginExtension: '.glb' })
+function load(scene: Scene, file: string, signal: AbortSignal) {
+  return loadGlb(scene, `${import.meta.env.BASE_URL}assets/${file}`, signal)
 }
 
 export async function loadRiggedAthlete(scene: Scene, kind: ModelKind, timeout = 20000): Promise<RiggedAthlete> {

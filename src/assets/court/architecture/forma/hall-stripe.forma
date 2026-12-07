@@ -1,0 +1,2 @@
+binding = box(1,1,1)
+  | mat("hall desaturated jade", color=(0.094,0.167,0.172), metallic=0, roughness=0.95)

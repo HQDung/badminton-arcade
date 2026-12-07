@@ -12,6 +12,28 @@ export type RacketPose = {
   contactOffset: Vector3
 }
 
+export function mountOpponentRacket(scene: Scene, geometry: ReturnType<typeof makeGeometry>, hand: TransformNode) {
+  const frame = geometry.paint('opponent racket', '#2c3d62')
+  const strings = geometry.paint('opponent racket strings', '#b2d8d7')
+  geometry.blockBeam('opponent racket shaft', vector(0, -0.035, 0), vector(0, 0.225, 0), 0.018, frame).parent = hand
+  // Chamfered 8-sided voxel octagon hoop matching Minecraft block language.
+  const hoop = CreateTorus('opponent racket hoop', { diameter: 0.132, thickness: 0.01, tessellation: 8 }, scene)
+  hoop.parent = hand
+  hoop.position.y = 0.285
+  hoop.rotation.x = Math.PI / 2
+  hoop.rotation.y = Math.PI / 8
+  hoop.scaling.y = 1.22
+  hoop.material = frame
+  for (const offset of [-0.026, 0, 0.026]) {
+    geometry.beam('opponent horizontal string', vector(-0.058, 0.285 + offset, 0),
+      vector(0.058, 0.285 + offset, 0), 0.0025, strings).parent = hand
+    geometry.beam('opponent vertical string', vector(offset, 0.225, 0),
+      vector(offset, 0.345, 0), 0.0025, strings).parent = hand
+  }
+
+  return hoop
+}
+
 export function makeRacketOpponent(body: AssetContainer, scene: Scene, geometry: ReturnType<typeof makeGeometry>,
   parent: TransformNode, name: string, scale: number, x = 0, z = 0): RacketPose {
   const hand = body.transformNodes.find(({ name }) => name === 'socket_hand_r')
@@ -28,21 +50,7 @@ export function makeRacketOpponent(body: AssetContainer, scene: Scene, geometry:
   stage.scaling.setAll(scale)
   body.rootNodes.forEach((root) => { root.parent = stage })
 
-  const frame = geometry.paint('opponent racket', '#2c3d62')
-  const strings = geometry.paint('opponent racket strings', '#b2d8d7')
-  geometry.beam('opponent racket shaft', vector(0, -0.035, 0), vector(0, 0.225, 0), 0.018, frame).parent = hand
-  const hoop = CreateTorus('opponent racket hoop', { diameter: 0.132, thickness: 0.009, tessellation: 24 }, scene)
-  hoop.parent = hand
-  hoop.position.y = 0.285
-  hoop.rotation.x = Math.PI / 2
-  hoop.scaling.y = 1.22
-  hoop.material = frame
-  for (const offset of [-0.026, 0, 0.026]) {
-    geometry.beam('opponent horizontal string', vector(-0.058, 0.285 + offset, 0),
-      vector(0.058, 0.285 + offset, 0), 0.0025, strings).parent = hand
-    geometry.beam('opponent vertical string', vector(offset, 0.225, 0),
-      vector(offset, 0.345, 0), 0.0025, strings).parent = hand
-  }
+  const hoop = mountOpponentRacket(scene, geometry, hand)
 
   let playing: typeof walk | undefined
   const apply: RacketPose['apply'] = (stride, swingSeconds, aim, lean, lift = 0) => {

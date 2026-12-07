@@ -1,10 +1,12 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { makeAthlete } from './athlete'
 import { incoming, judge, makeFeeds, returning, timingWindowFor } from './game'
 import { makeGeometry, vector } from './geometry'
+import { rallyContact, receiveX } from './rally'
 import { makeShuttleMotion } from './shuttle'
 import { gripFromWrist, recoverBy, strokePhases } from './stroke'
 import { makeTargetFeeds } from './targets'
@@ -42,6 +44,37 @@ describe('court stroke', () => {
       }
       player.pose(0, judge(feed, feed.contact, 'right'), 0, undefined, 'jump', feed)
       expect(positions()).not.toEqual(initialPositions)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('connects the oversized match racket to the cork across all three symmetric lanes (< 0.05 m)', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const receiver = new TransformNode('receiver', scene)
+      const player = makeAthlete(scene, makeGeometry(scene), receiver, true)
+      const strings = scene.getMeshByName('racket strings')!
+      const feed = makeFeeds(428)[0]
+      const face = Vector3.Zero()
+      const normal = vector(0.24, 0.05, -1).normalize()
+      for (const zone of [-1, 0, 1] as const) {
+        const playerX = receiveX(zone)
+        receiver.position.set(playerX, 0, 0)
+        const { x, y, z } = rallyContact(zone)
+        const localCork = vector(x - playerX, y, z)
+        const worldCork = vector(x, y, z)
+        for (const side of ['left', 'right'] as const) {
+          const shot = judge(feed, feed.contact, side)
+          player.pose(0, shot, 0, { cork: localCork, normal, age: 0 })
+          player.racketHead(face)
+          expect(Vector3.Distance(face, worldCork)).toBeLessThan(0.05)
+          const stringsWorld = strings.computeWorldMatrix(true).getTranslation()
+          expect(Vector3.Distance(stringsWorld, worldCork)).toBeLessThan(0.05)
+        }
+      }
     } finally {
       engine.dispose()
     }

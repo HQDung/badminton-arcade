@@ -1,16 +1,19 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { makeGeometry } from './geometry'
 import type { StaticPlacement } from './staticPlacement'
 
-export const courtModuleNames = ['spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame'] as const
+export const courtModuleNames = ['court-platform', 'hall-floor', 'hall-wall', 'hall-frame', 'hall-stripe', 'gear-trim', 'gear-cap', 'spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame', 'stadium-facade', 'stadium-floodlight'] as const
 export type CourtModuleName = typeof courtModuleNames[number]
 
 export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeometry>) {
   const placementLists = new Map<CourtModuleName, StaticPlacement[]>()
   const registeredFallback = new Set<Mesh>()
   const fallbackLists = new Map<CourtModuleName, Mesh[]>()
-  const steel = paint('court architecture steel', '#243442')
-  const seat = paint('court architecture seat', '#394d5a')
+  const steel = paint('court architecture frame', '#e5ddcb')
+  const stone = paint('court architecture stone', '#dadad4')
+  const warmLight = paint('court architecture floodlight', '#f9ba81', 0.85)
+  const seat = paint('court architecture seat', '#dd7c65')
 
   function add(name: CourtModuleName, placement: StaticPlacement, fallback: Mesh[]) {
     const placements = placementLists.get(name) ?? []
@@ -20,6 +23,14 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     meshes.push(...fallback)
     for (const mesh of fallback) registeredFallback.add(mesh)
     fallbackLists.set(name, meshes)
+  }
+
+  function platform() {
+    add('court-platform', { position: [0, 0, 0] }, [
+      box('court deck', 0, -0.047, 0, 8.88, 0.064, 18.3, paint('court deck', '#e5ddcb')),
+      box('court surround', 0, -0.033, 0, 8.6, 0.045, 16.35, paint('court surround', '#a2ddc7')),
+      box('court', 0, -0.025, 0, 6.1, 0.05, 13.4, paint('court playing surface', '#61b897')),
+    ])
   }
 
   function spectatorSeat(x: number, y: number, z: number, rotation = 0) {
@@ -34,7 +45,23 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
   }
 
   function signFrame(x: number, y: number, z: number, width: number, height: number) {
-    add('sign-frame', { position: [x, y, z] }, [box('court sign backing', x, y, z, width, height, 0.075, steel)])
+    add('sign-frame', { position: [x, y, z] }, [box('court sign backing', x, y, z, width, height, 0.12, steel)])
+  }
+
+  function stadiumFacade(x: number, y: number, z: number, rotation = 0) {
+    const wall = box('stadium facade wall', x, y, z, 2.57, 3.8, 0.55, stone)
+    const cap = box('stadium facade parapet', x, y + 1.77, z, 2.57, 0.30, 0.61, steel)
+    wall.rotation.y = cap.rotation.y = rotation
+    add('stadium-facade', { position: [x, y, z], rotation }, [wall, cap])
+  }
+
+  function stadiumFloodlight(x: number, y: number, z: number, rotation = 0) {
+    const head = box('stadium floodlight head', x, y + 2.26, z, 2.6, 0.48, 0.3, steel)
+    const panel = box('stadium floodlight panel',
+      x + Math.sin(rotation) * 0.17, y + 2.26, z + Math.cos(rotation) * 0.17,
+      2.34, 0.28, 0.04, warmLight)
+    head.rotation.y = panel.rotation.y = rotation
+    add('stadium-floodlight', { position: [x, y, z], rotation }, [head, panel])
   }
 
   function containsFallback(mesh: Mesh) {
@@ -60,7 +87,17 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     })
   }
 
-  return { add, spectatorSeat, signFrame, containsFallback, finish }
+  const dayLight = Color3.FromHexString('#f9ba81')
+  const nightLight = Color3.FromHexString('#fff8de')
+  const dayGlow = Color3.FromHexString('#f9ba81').scale(0.65)
+  const nightGlow = Color3.FromHexString('#fff2b8').scale(1.55)
+  function setFloodlightGlow(night: number) {
+    const t = Math.max(0, Math.min(1, night))
+    Color3.LerpToRef(dayLight, nightLight, t, warmLight.diffuseColor)
+    Color3.LerpToRef(dayGlow, nightGlow, t, warmLight.emissiveColor)
+  }
+
+  return { add, platform, spectatorSeat, signFrame, stadiumFacade, stadiumFloodlight, setFloodlightGlow, containsFallback, finish }
 }
 
 export type CourtArchitecture = ReturnType<typeof makeCourtArchitecture>

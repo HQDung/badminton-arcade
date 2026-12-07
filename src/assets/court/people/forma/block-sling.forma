@@ -1,0 +1,9 @@
+# Case opens towards -Y in Forma (+Z in game) at the shoulder socket.
+body = box(0.252,0.126,0.420,at=(0,-0.045,-0.010)) | bevel(vertical,0.021)
+  | mat("sling forest canvas",color=(0.088,0.226,0.189),metallic=0,roughness=0.92)
+pocket = box(0.196,0.033,0.183,at=(0,-0.111,-0.096)) | bevel(vertical,0.011)
+  | mat("sling dark pocket",color=(0.042,0.089,0.083),metallic=0,roughness=0.97)
+buckle = box(0.048,0.028,0.047,at=(0.094,-0.109,0.104))
+  | add(box(0.142,0.016,0.014),at=(0,-0.129,-0.019))
+  | mat("sling cream hardware",color=(0.72,0.545,0.32),metallic=0,roughness=0.93)
+sling = body | add(pocket) | add(buckle)

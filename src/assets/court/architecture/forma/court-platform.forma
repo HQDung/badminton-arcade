@@ -1,0 +1,13 @@
+# Metres; Z up. Playing surface spans x=-3.05..3.05, y=-6.70..6.70, top z=0.
+deck = box(8.88,18.30,0.064,z0=-0.079) | bevel(vertical,0.065)
+  | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+apron = box(8.60,16.35,0.045,z0=-0.0555)
+  | mat("court surround",color=(0.36,0.72,0.57),metallic=0,roughness=0.9)
+# Exact gameplay plane with bright, clean court color.
+surface = box(6.10,13.40,0.05,z0=-0.05) | mat("court green",color=(0.12,0.48,0.31),metallic=0,roughness=0.9)
+# Alternating surface tint; sits cleanly above surface (z=0) and below court.ts white markings (y=0.003..0.0065).
+bands = box(6.10,1.675,0.001,z0=0.0005,at=(0,-4.1875,0)) | mat("court green light",color=(0.17,0.55,0.36),metallic=0,roughness=0.9)
+bands = bands | add(box(6.10,1.675,0.001,z0=0.0005,at=(0,-0.8375,0)))
+bands = bands | add(box(6.10,1.675,0.001,z0=0.0005,at=(0,2.5125,0)))
+bands = bands | add(box(6.10,1.675,0.001,z0=0.0005,at=(0,5.8625,0)))
+platform = deck | add(apron) | add(surface) | add(bands)

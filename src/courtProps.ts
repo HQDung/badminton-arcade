@@ -3,15 +3,16 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
-import roundedBoard from './assets/court/scoreboard-rounded.glb?url&no-inline'
-import clippedBoard from './assets/court/scoreboard-clipped.glb?url&no-inline'
-import chairModel from './assets/court/umpire-chair.glb?url&no-inline'
-import postModel from './assets/court/net-post.glb?url&no-inline'
+import postModel from './assets/court/architecture/gear-post.glb?url&no-inline'
 
 type Placement = { x: number; y: number; z: number; rotation?: number }
 
-export async function loadCourtProps(scene: Scene, fallback: { board: Mesh; chair: Mesh[]; posts: Mesh[] },
-  clipped: boolean, onLoaded: () => void) {
+type CourtPropFallbacks = {
+  posts: Mesh[][]
+}
+
+export async function loadCourtProps(scene: Scene, fallback: CourtPropFallbacks, onLoaded: () => void) {
+  if (scene.isDisposed) return
   async function replace(name: string, url: string, placements: Placement[], originals: Mesh[]) {
     const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
     if (scene.isDisposed) {
@@ -47,15 +48,10 @@ export async function loadCourtProps(scene: Scene, fallback: { board: Mesh; chai
     scene.onDisposeObservable.addOnce(() => asset.dispose())
   }
 
-  const { position, rotation } = fallback.board
-  const results = await Promise.allSettled([
-    replace('Forma scoreboard shell', clipped ? clippedBoard : roundedBoard,
-      [{ x: position.x, y: position.y, z: position.z, rotation: rotation.y }], [fallback.board]),
-    replace('Forma umpire chair', chairModel, [{ x: 3.52, y: 0, z: -0.26 }], fallback.chair),
-    replace('Forma net posts', postModel, fallback.posts.map(({ position }) =>
-      ({ x: position.x, y: 0, z: position.z })), fallback.posts),
-  ])
-  for (const result of results) {
-    if (result.status === 'rejected' && !scene.isDisposed) console.warn('Court prop unavailable.', result.reason)
+  try {
+    await replace('Forma net posts', postModel, fallback.posts.map(([shaft]) =>
+      ({ x: shaft.position.x, y: 0, z: shaft.position.z })), fallback.posts.flat())
+  } catch (error) {
+    if (!scene.isDisposed) console.warn('Court prop unavailable.', error)
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeRallyMatch, missReason, rallyLiftAt, rallyShuttle, receiveX } from './rally'
+import { makeRallyMatch, missReason, rallyShuttle, receiveDepth, receiveX } from './rally'
 import { makeShotPractice, replayDuration, replayFrame, replayStart } from './shotPractice'
 import { acceptOrEquip, finishGripMatch, readGripQuest, switchUnlockedGrip } from './gripQuest'
 
@@ -7,10 +7,11 @@ const reload = <T>(value: T) => readGripQuest(JSON.stringify(value))
 
 describe('Xem cú hụt và luyện một quả', () => {
   it('plays the same trajectory, cover and timestamps at half speed', () => {
-    const match = makeRallyMatch('bruno')
+    const match = makeRallyMatch()
     const incoming = match.state
     const at = incoming.feed.contact - 300
-    const drop = match.swing(at, 'left', receiveX(match.state.receive))
+    expect(match.swing(at, 'left', receiveX(incoming.receive), receiveDepth(incoming)).phase).toBe('incoming')
+    const drop = match.advance(incoming.feed.contact + 300)
     if (drop.phase !== 'drop') throw new Error('Expected a missed shot')
     expect(match.review.miss).toBeUndefined()
     match.advance(drop.until)
@@ -26,30 +27,24 @@ describe('Xem cú hụt và luyện một quả', () => {
     expect(replayFrame(replay, replayDuration(replay) + 100).at).toBe(drop.until)
   })
 
-  it('captures a scored winner and prefers a later point with a longer rally', () => {
+  it('captures a Perfect open-corner highlight and prefers a later stroke in the endless rally', () => {
     const match = makeRallyMatch()
-    function winOn(strokes: number) {
-      for (let stroke = 1; stroke <= strokes; stroke++) {
-        const { feed, cover, receive } = match.state
-        const side = stroke < strokes ? cover : cover === 'left' ? 'right' : 'left'
-        const shot = match.swing(feed.contact, side, receiveX(receive))
-        if (shot.phase !== 'return') throw new Error('Expected an outbound shot')
-        if (stroke === strokes) expect(match.review.highlight?.winner).not.toBe(shot)
-        const next = match.advance(shot.until)
-        if (next.phase === 'point') match.advance(next.until)
-      }
+    for (let stroke = 1; stroke <= 4; stroke++) {
+      const { feed, cover, receive } = match.state
+      const side = cover === 'left' ? 'right' : 'left'
+      const shot = match.swing(feed.contact, side, receiveX(receive))
+      if (shot.phase !== 'return') throw new Error('Expected an outbound shot')
+      expect(shot.openCorner).toBe(true)
+      const next = match.advance(shot.until)
+      expect(next.phase).toBe('incoming')
     }
-
-    winOn(1)
-    expect(match.review.highlight?.winner.stroke).toBe(1)
-    winOn(rallyLiftAt + 1)
     const replay = match.review.highlight!
-    expect(replay.winner.stroke).toBe(rallyLiftAt + 1)
+    expect(replay.winner.stroke).toBe(4)
     expect(replayFrame(replay, 0).state).toBe(replay.incoming)
     const frame = replayFrame(replay, replayDuration(replay))
     expect(frame.state).toBe(replay.winner)
     expect(rallyShuttle(frame.state, frame.at)).toMatchObject({ ...replay.winner.to, y: expect.closeTo(replay.winner.to.y) })
-    expect(match.review.score).toEqual({ player: 2, opponent: 0 })
+    expect(match.review.points).toBe(10)
   })
 
   it('distinguishes an untouched shuttle from a real late tap before landing', () => {
@@ -59,7 +54,7 @@ describe('Xem cú hụt và luyện một quả', () => {
     const late = makeRallyMatch()
     const { feed } = late.state
     late.advance(feed.contact + 500)
-    const drop = late.swing(feed.contact + 570, 'right', receiveX(late.state.receive))
+    const drop = late.swing(feed.contact + 570, 'right', receiveX(late.state.receive), receiveDepth(late.state))
     if (drop.phase !== 'drop') throw new Error('Expected a missed shot')
     late.advance(drop.until)
     expect(late.review.miss?.drop.shot).toMatchObject({ timing: 'late', at: feed.contact + 570, side: 'right' })
@@ -67,13 +62,14 @@ describe('Xem cú hụt và luyện một quả', () => {
 
   it('awards practice at the end of the shot and keeps the match score and corners immutable', () => {
     const match = makeRallyMatch()
-    const { feed } = match.state
-    match.swing(feed.contact - 300, 'left', receiveX(match.state.receive))
+    const { feed, cover } = match.state
+    match.swing(feed.contact - 300, 'left', receiveX(match.state.receive), receiveDepth(match.state))
     const finished = match.advance(100_000)
     const review = match.review
     const practice = makeShotPractice(review.miss!)
     const x = receiveX(review.miss!.incoming.receive)
-    const result = practice.swing(feed.contact, 'left', x)
+    const openSide = cover === 'left' ? 'right' : 'left'
+    const result = practice.swing(feed.contact, openSide, x)
     if (result.phase !== 'return') throw new Error('Expected an outbound shot')
     expect(result.openCorner).toBe(true)
     practice.advance(result.until - 1)
@@ -100,27 +96,25 @@ describe('Xem cú hụt và luyện một quả', () => {
     practice.advance(replay.drop.until)
     expect(practice.result).toMatchObject({ offset: 0, reason: 'position' })
     const retry = makeShotPractice(replay)
-    const shot = retry.swing(feed.contact, 'left', receiveX(receive))
-    expect(shot.phase).toBe('return')
-    retry.advance(replay.drop.until)
-    expect(retry.result).toMatchObject({ points: 100, openCorner: true })
+    const shot = retry.swing(feed.contact, 'left', receiveX(receive), 0)
+    if (shot.phase !== 'return') throw new Error('Expected an outbound shot')
+    retry.advance(shot.until)
+    expect(retry.result).toMatchObject({ points: 100 })
   })
 })
 
 describe('Nhiệm vụ hai góc', () => {
-  it('counts each successful corner at floor contact and clears the record in each new match', () => {
+  it('counts each Perfect open corner during the endless rally and clears the record in each new run', () => {
     const match = makeRallyMatch()
-    for (const side of ['left', 'right', 'right'] as const) {
-      const { feed } = match.state
-      const shot = match.swing(feed.contact, side, receiveX(match.state.receive))
+    for (let stroke = 1; stroke <= 4; stroke++) {
+      const { feed, cover, receive } = match.state
+      const side = cover === 'left' ? 'right' : 'left'
+      const shot = match.swing(feed.contact, side, receiveX(receive))
       if (shot.phase !== 'return') throw new Error('Expected an outbound shot')
       expect(shot.openCorner).toBe(true)
-      if (match.state.feedNumber === 2) expect(match.review.corners).toEqual(['left'])
-      const point = match.advance(shot.until)
-      if (point.phase !== 'point') throw new Error('Expected a point')
-      match.advance(point.until)
+      match.advance(shot.until)
     }
-    expect(match.review.corners).toEqual(['left', 'right'])
+    expect(match.review.corners).toEqual(expect.arrayContaining(['left', 'right']))
     expect(makeRallyMatch().review.corners).toEqual([])
   })
 

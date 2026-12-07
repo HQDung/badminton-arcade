@@ -1,0 +1,2 @@
+frame = box(1,1,1)
+  | mat("hall graphite structure", color=(0.035,0.057,0.079), metallic=0, roughness=0.92)

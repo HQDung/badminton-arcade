@@ -1,0 +1,11 @@
+pan = box(0.42, 0.40, 0.068, at=(0,0,0.42)) | bevel(vertical, 0.026)
+front = box(0.041, 0.044, 0.42, z0=0) | bevel(vertical, 0.006)
+rear = box(0.044, 0.047, 0.853, z0=0) | bevel(vertical, 0.006)
+back = box(0.39, 0.060, 0.171, at=(0,0.18,0.7895)) | bevel(vertical, 0.019)
+brace = box(0.034, 0.33, 0.035) | bevel(vertical, 0.005)
+chair = pan
+  | add(front, at=[(-0.166,-0.151,0),(0.166,-0.151,0)])
+  | add(rear, at=[(-0.166,0.174,0),(0.166,0.174,0)])
+  | add(back)
+  | add(brace, at=[(-0.166,0.01,0.21),(0.166,0.01,0.21)])
+  | mat("line chair blue teal", color=(0.07,0.13,0.15), metallic=0.08, roughness=0.8)

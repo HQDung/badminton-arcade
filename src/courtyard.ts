@@ -7,6 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { gymSign } from './gym'
 import { vector, type makeGeometry } from './geometry'
 import { scenery, stalls } from './walkmap'
+import { anchors as juiceAnchors } from './assets/club/juice-stand.json'
 
 export type StallFallback = 'juice' | 'strings' | 'stringMachine'
 
@@ -47,7 +48,9 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const jz = juice.counterZ
   selectFallback('juice')
   block(wood, juice.x, 0.48, jz, 2.26, 0.96, 0.98)
-  block(cream, juice.x, 0.99, jz, 2.44, 0.095, 1.07)
+  const [topX, topY, topZ] = juiceAnchors.fallbackCounterTop
+  const counterThickness = 0.095
+  block(cream, juice.x + topX, topY - counterThickness / 2, jz + topZ, 2.44, counterThickness, 1.07)
   for (let i = -5; i <= 5; i++) block(i % 2 ? '#bf8b5e' : '#d39565', juice.x + i * 0.198,
     0.54, jz + 0.501, 0.185, 0.73, 0.04)
   for (const offset of [-1.12, 1.12]) {
@@ -61,9 +64,11 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     block(hex, x, 2.68, jz + 0.71, 0.319, 0.19, 0.05)
     round('canvas scallop', x, 2.588, jz + 0.71, 0.318, 0.137, 0.055, hex)
   }
-  sign('NƯỚC ÉP', '#ffedb3', juice.x + 0.42, 2.60, jz + 0.76, 1.36, 0.38)
+  const [headerX, headerY, headerZ] = juiceAnchors.header
+  sign('NƯỚC ÉP', '#ffedb3', juice.x + headerX, headerY, jz + headerZ, 1.36, 0.38)
   selectFallback()
-  const citrus = { x: juice.x - 0.65, y: 2.50, z: jz + 0.81 }
+  const [sliceX, sliceY, sliceZ] = juiceAnchors.orangeSlice
+  const citrus = { x: juice.x + sliceX, y: sliceY, z: jz + sliceZ }
   for (const [diameter, offset, hex] of [[0.94, 0, '#dc6f27'], [0.82, 0.038, cream], [0.74, 0.061, '#f9973e']] as const) {
     const slice = CreateCylinder('orange slice sign', { diameter, height: 0.06, arc: 0.5, enclose: true, tessellation: 18 }, scene)
     slice.rotation.x = Math.PI / 2
@@ -92,7 +97,8 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (let i = 0; i < 6; i++) round('oranges', juice.x + 0.73 + i % 3 * 0.145,
     1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.157, 0.151, 0.153, i % 2 ? '#f6a74a' : '#eb8533')
   selectFallback()
-  sign('CAM · ỔI · CHANH', '#f3d099', juice.x, 0.66, jz + 0.531, 1.08, 0.21)
+  const [menuX, menuY, menuZ] = juiceAnchors.menu
+  sign('CAM · ỔI · CHANH', '#f3d099', juice.x + menuX, menuY, jz + menuZ, 1.08, 0.21)
 
   const bikeRack = { x: (scenery.bike.x0 + scenery.bike.x1) / 2, z: (scenery.bike.z0 + scenery.bike.z1) / 2 }
   const framePoints: [number, number][] = [[-0.52, 0.306], [0, 0.34], [-0.19, 0.75], [-0.52, 0.306], [0.33, 0.72], [0, 0.34], [0.33, 0.72], [0.52, 0.306]]

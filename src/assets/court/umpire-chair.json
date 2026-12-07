@@ -1,0 +1,15 @@
+{
+  "units": "m",
+  "formaToGlb": ["+X", "+Z", "-Y"],
+  "localOrigin": [0, 0, 0],
+  "bounds": { "min": [-0.31817645, 0.00809263, -0.28], "max": [0.28817645, 1.995, 0.28] },
+  "sceneOrigin": [3.52, 0, -0.26],
+  "triangles": 698,
+  "materials": [
+    { "name": "deep teal powder coat", "color": [0.075, 0.18, 0.18], "metallic": 0.10, "roughness": 0.76 }
+  ],
+  "anchors": {
+    "seatTop": [0, 1.695, 0],
+    "orsonRig": [0, 1.42, 0]
+  }
+}

@@ -98,6 +98,7 @@ export function makeCourtAudio() {
       if (strength > 0) {
         layer('noise', at, 0.09, 4100, 1700, (0.14 + 0.15 * strength) * (perfect ? 1.2 : 1), 0.003)
         layer('tone', at, 0.11, perfect ? 260 : 390, 112, 0.16 * strength, 0.004)
+        if (perfect) layer('tone', at, 0.035, 2150, 1050, 0.09, 0.002)
       }
     },
     applause(beats = 8) {

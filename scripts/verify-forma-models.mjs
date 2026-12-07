@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine.js'
+import { Ray } from '@babylonjs/core/Culling/ray.js'
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader.js'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js'
+import { Scene } from '@babylonjs/core/scene.js'
+import '@babylonjs/loaders/glTF/2.0/glTFLoader.js'
+
+const repoAssets = fileURLToPath(new URL('../src/assets/', import.meta.url))
+const assets = process.argv[2] ?? repoAssets
+const reference = process.argv[3]
+const previousModels = ['court/umpire-chair', 'club/juice-stand']
+const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling']
+const engine = new NullEngine()
+
+function near(actual, expected, label, tolerance = 0.00001) {
+  assert.equal(actual.length, expected.length, label)
+  actual.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) <= tolerance,
+    `${label}[${i}]: ${value} != ${expected[i]}`))
+}
+
+async function inspect(path, spec, name) {
+  const scene = new Scene(engine)
+  scene.useRightHandedSystem = true
+  try {
+    const bytes = await readFile(path)
+    const asset = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: '.glb' })
+    asset.addAllToScene()
+    assert.equal(asset.textures.length, 0)
+    const origin = Vector3.FromArray(spec.sceneOrigin)
+    const anchor = new TransformNode('model origin', scene)
+    anchor.position.copyFrom(origin)
+    for (const root of asset.rootNodes) root.parent = anchor
+
+    const meshes = asset.meshes.filter(mesh => mesh.getTotalVertices())
+    const minimum = new Vector3(Infinity, Infinity, Infinity)
+    const maximum = new Vector3(-Infinity, -Infinity, -Infinity)
+    const geometry = new Map()
+    let triangles = 0
+    for (const mesh of meshes) {
+      const material = mesh.material
+      assert.ok(material)
+      const specMaterial = spec.materials.find(({ name }) => name === material.name)
+      assert.ok(specMaterial, `Unexpected material: ${material.name}`)
+      near(material.albedoColor.asArray(), specMaterial.color, material.name)
+      near([material.metallic, material.roughness, material.alpha],
+        [specMaterial.metallic, specMaterial.roughness, 1], material.name)
+
+      const indices = mesh.getIndices()
+      const positions = mesh.getVerticesData('position')
+      const normals = mesh.getVerticesData('normal')
+      assert.equal(positions.length, normals.length)
+      assert.ok(positions.every(Number.isFinite))
+      assert.equal(indices.length % 3, 0)
+      triangles += indices.length / 3
+      for (let i = 0; i < normals.length; i += 3) {
+        near([Math.hypot(normals[i], normals[i + 1], normals[i + 2])], [1], 'normal length')
+      }
+      mesh.computeWorldMatrix(true)
+      const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox
+      minimum.minimizeInPlace(minimumWorld)
+      maximum.maximizeInPlace(maximumWorld)
+      const corners = geometry.get(material.name) ?? []
+      for (const index of indices) {
+        assert.ok(index * 3 + 2 < positions.length)
+        for (const values of [positions, normals]) {
+          for (let axis = 0; axis < 3; axis++) corners.push(values[index * 3 + axis] || 0)
+        }
+      }
+      geometry.set(material.name, corners)
+    }
+    assert.equal(triangles, spec.triangles)
+    assert.equal(geometry.size, spec.materials.length)
+    near(minimum.subtract(origin).asArray(), spec.bounds.min, 'minimum')
+    near(maximum.subtract(origin).asArray(), spec.bounds.max, 'maximum')
+
+    const probes = spec.surfaceProbes ?? [{
+      anchor: spec.anchors.seatTop ? 'seatTop' : 'counterTop',
+      direction: [0, -1, 0], distance: 0.06,
+    }]
+    for (const { anchor, direction, distance, material } of probes) {
+      const surface = Vector3.FromArray(spec.anchors[anchor]).add(origin)
+      const cast = Vector3.FromArray(direction)
+      const ray = new Ray(surface.subtract(cast.scale(distance)), cast, distance + 0.04)
+      const hit = scene.pickWithRay(ray, mesh => meshes.includes(mesh))
+      assert.ok(hit.hit, `Missing surface for ${name}/${anchor}`)
+      near(hit.pickedPoint.asArray(), surface.asArray(), anchor)
+      assert.ok(Vector3.Dot(hit.getNormal(true), cast) <= -0.9, `${anchor} must face the ray`)
+      if (material) assert.equal(hit.pickedMesh.material.name, material)
+    }
+
+    for (const name of spec.nodeAnchors ?? []) {
+      const node = asset.transformNodes.find(item => item.name === name)
+      assert.ok(node, `Missing ${name} node`)
+      node.computeWorldMatrix(true)
+      near(node.getAbsolutePosition().asArray(), spec.anchors[name].map((value, i) => value + spec.sceneOrigin[i]), name)
+    }
+    const axes = anchor.getWorldMatrix()
+    const points = Object.fromEntries(Object.entries(spec.anchors).map(([key, point]) => {
+      const world = Vector3.TransformCoordinates(Vector3.FromArray(point), axes)
+      near(world.asArray(), point.map((value, i) => value + spec.sceneOrigin[i]), key)
+      return [key, world.asArray().map(value => Number(value.toFixed(5)))]
+    }))
+    return { geometry, bytes: bytes.length, triangles, points }
+  } finally {
+    scene.dispose()
+  }
+}
+
+try {
+  for (const name of models) {
+    const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
+    const result = await inspect(join(assets, name + '.glb'), spec, name)
+    if (reference && previousModels.includes(name)) {
+      const old = await inspect(join(reference, name + '.glb'), spec, name)
+      assert.deepEqual(result.geometry, old.geometry, `${name} triangle positions/normals by material`)
+    }
+    console.log(name, result.bytes, 'bytes;', result.triangles, 'triangles;', result.points)
+  }
+} finally {
+  engine.dispose()
+}

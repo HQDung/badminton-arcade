@@ -1,0 +1,11 @@
+# One 2.57 m wide x 0.55 m deep x 3.8 m high repeat. Origin at module center.
+# Stepped voxel arch: 1.25 m opening, stepped shoulders, lintel, piers and clean parapet cap.
+wall = box(2.57,0.55,3.8,z0=-1.9) | cut(box(1.25,0.72,2.32,z0=-1.9)) | mat("stadium stone",color=(0.70,0.70,0.66),metallic=0,roughness=0.9)
+# Use explicit corner blocks to form a stepped arch around the opening (proud of wall depth 0.55 to avoid z-fighting).
+pierL = box(0.66,0.60,2.10,z0=-1.9,at=(-0.955,0,0)) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+pierR = box(0.66,0.60,2.10,z0=-1.9,at=(0.955,0,0)) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+arch1 = box(0.45,0.60,0.36,z0=0.20,at=(-0.40,0,0)) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+arch2 = box(0.45,0.60,0.36,z0=0.20,at=(0.40,0,0)) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+arch3 = box(0.40,0.60,0.36,z0=0.56) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+parapet = box(2.57,0.61,0.30,z0=1.62) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+facade = wall | add(pierL) | add(pierR) | add(arch1) | add(arch2) | add(arch3) | add(parapet)

@@ -1,0 +1,59 @@
+import type { RallyState } from './rally'
+
+export const nearMissFreezeMs = 150
+export const retryLockMs = 300
+export const streakLightTier1 = 5
+export const streakLightTier2 = 10
+
+export function nearMissFreezeRemaining(startedAt: number, now: number, reducedMotion: boolean) {
+  if (reducedMotion || now < startedAt) return 0
+  return Math.max(0, nearMissFreezeMs - (now - startedAt))
+}
+
+export function canTapRetry(finishedAt: number, now: number) {
+  return now - finishedAt >= retryLockMs
+}
+
+export function streakSignTier(streak: number): 0 | 1 | 2 {
+  if (streak >= streakLightTier2) return 2
+  if (streak >= streakLightTier1) return 1
+  return 0
+}
+
+export type OpponentTelegraph = {
+  kind: 'drive' | 'lift' | 'standard'
+  crouch: number
+  lean: number
+  swingOffset: number
+  windupLift: number
+}
+
+export function opponentTelegraph(reply: RallyState['reply'], sinceLaunch: number): OpponentTelegraph {
+  if (sinceLaunch < -560 || sinceLaunch > 90) {
+    return { kind: 'standard', crouch: 0, lean: 0, swingOffset: 0, windupLift: 0 }
+  }
+  const intensity = sinceLaunch <= 0
+    ? Math.sin(Math.PI * Math.max(0, (sinceLaunch + 560) / 560))
+    : Math.max(0, 1 - sinceLaunch / 90)
+  if (reply === 'drive') {
+    // Low compact crouch + aggressive forward lean + sharp flat snap
+    return {
+      kind: 'drive',
+      crouch: -0.14 * intensity,
+      lean: 0.24 * intensity,
+      swingOffset: -0.18 * intensity,
+      windupLift: -0.08 * intensity,
+    }
+  }
+  if (reply === 'lift') {
+    // Deep coil then upward scoop + back-leaning high swing
+    return {
+      kind: 'lift',
+      crouch: -0.05 * intensity,
+      lean: -0.18 * intensity,
+      swingOffset: 0.22 * intensity,
+      windupLift: 0.16 * intensity,
+    }
+  }
+  return { kind: 'standard', crouch: 0, lean: 0, swingOffset: 0, windupLift: 0 }
+}

@@ -1,11 +1,11 @@
-"""Pack the untextured, single-mesh GLBs exported by Forma for the two stalls."""
+"""Pack untextured, single-mesh GLBs exported by Forma."""
 from pathlib import Path
 import json
 import struct
 import sys
 
 
-def pack(source: Path, output: Path):
+def pack(source: Path, output: Path, spec=None):
     glb = source.read_bytes()
     size, kind = struct.unpack_from('<II', glb, 12)
     assert kind == 0x4E4F534A
@@ -65,6 +65,10 @@ def pack(source: Path, output: Path):
         primitive['indices'] = write(indices, '<H', 5123, 'SCALAR')
         primitive['attributes'] = {'POSITION': position_id, 'NORMAL': normal_id}
     model['buffers'] = [{'byteLength': len(data)}]
+    if spec:
+        for name in spec.get('nodeAnchors', []):
+            model['scenes'][model.get('scene', 0)]['nodes'].append(len(model['nodes']))
+            model['nodes'].append({'name': name, 'translation': spec['anchors'][name]})
     meta = json.dumps(model, separators=(',', ':')).encode()
     meta += b' ' * (-len(meta) % 4)
     header = struct.pack('<4sII', b'glTF', 2, 28 + len(meta) + len(data))
@@ -73,4 +77,5 @@ def pack(source: Path, output: Path):
 
 
 if __name__ == '__main__':
-    pack(Path(sys.argv[1]), Path(sys.argv[2]))
+    spec = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else None
+    pack(Path(sys.argv[1]), Path(sys.argv[2]), spec)

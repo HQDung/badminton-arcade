@@ -1,0 +1,24 @@
+{
+  "units": "m",
+  "formaToGlb": ["+X", "+Z", "-Y"],
+  "localOrigin": [0, 0, 0],
+  "bounds": { "min": [-0.125, -0.075, -0.125], "max": [0.125, 0.216, 0.125] },
+  "sceneOrigin": [0, 0, 0],
+  "sceneScale": 1.6,
+  "triangles": 406,
+  "materials": [
+    { "name": "lime cork", "color": [0.57, 0.83, 0.085], "metallic": 0, "roughness": 0.83, "gameGlow": 0.23 },
+    { "name": "ivory feathers", "color": [0.86, 0.93, 0.70], "metallic": 0, "roughness": 0.90, "gameGlow": 0.40 }
+  ],
+  "anchors": {
+    "contactCenter": [0, 0, 0],
+    "corkTip": [0, -0.075, 0],
+    "corkThroughSkirt": [0, 0.048, 0],
+    "skirtMouthCenter": [0, 0.216, 0]
+  },
+  "corkAxis": [0, -1, 0],
+  "surfaceProbes": [
+    { "anchor": "corkTip", "direction": [0, 1, 0], "distance": 0.10, "material": "lime cork" },
+    { "anchor": "corkThroughSkirt", "direction": [0, -1, 0], "distance": 0.24, "material": "lime cork" }
+  ]
+}

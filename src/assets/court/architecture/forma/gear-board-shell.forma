@@ -1,0 +1,4 @@
+# The dynamic scoreboard stays in front of the recessed center.
+housing = box(2.44,0.09,0.69) | bevel(vertical,0.022)
+  | cut(box(2.365,0.046,0.605),at=(0,-0.035,0))
+  | mat("scoreboard slate casing", color=(0.033,0.069,0.094), metallic=0.08, roughness=0.9)

@@ -1,0 +1,136 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "sceneScale": 1,
+  "materials": [
+    {
+      "name": "sling sea glass",
+      "color": [
+        0.05,
+        0.48,
+        0.43
+      ],
+      "metallic": 0.06,
+      "roughness": 0.67
+    },
+    {
+      "name": "sling graphite",
+      "color": [
+        0.055,
+        0.09,
+        0.115
+      ],
+      "metallic": 0.04,
+      "roughness": 0.72
+    },
+    {
+      "name": "sling webbing",
+      "color": [
+        0.105,
+        0.25,
+        0.26
+      ],
+      "metallic": 0,
+      "roughness": 0.92
+    },
+    {
+      "name": "sling cream zipper",
+      "color": [
+        0.84,
+        0.78,
+        0.64
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "sling graphite shaft",
+      "color": [
+        0.055,
+        0.09,
+        0.115
+      ],
+      "metallic": 0.04,
+      "roughness": 0.72
+    },
+    {
+      "name": "sling plum grip",
+      "color": [
+        0.3,
+        0.18,
+        0.38
+      ],
+      "metallic": 0,
+      "roughness": 0.83
+    },
+    {
+      "name": "sling sun trim",
+      "color": [
+        0.9,
+        0.46,
+        0.13
+      ],
+      "metallic": 0,
+      "roughness": 0.69
+    }
+  ],
+  "anchors": {
+    "socket": [
+      0,
+      0,
+      0
+    ],
+    "zipperPull": [
+      0.105,
+      0.084,
+      0.243
+    ],
+    "gripTip": [
+      0.429,
+      0.513,
+      0.19
+    ]
+  },
+  "nodeAnchors": [
+    "gripTip"
+  ],
+  "surfaceProbes": [
+    {
+      "anchor": "zipperPull",
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "distance": 0.05,
+      "material": "sling cream zipper"
+    }
+  ],
+  "bounds": {
+    "min": [
+      -0.3,
+      -0.316,
+      -0.642
+    ],
+    "max": [
+      0.4521274,
+      0.5284607,
+      0.243
+    ]
+  },
+  "triangles": 716
+}

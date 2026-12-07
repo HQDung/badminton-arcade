@@ -3,10 +3,12 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
+import { makeBlockHead, makeFoxTail } from './blockPeople'
 import { color, vector } from './geometry'
 import type { makeGeometry } from './geometry'
 import { hitWindow, incoming, timingWindowFor } from './game'
 import type { Feed, Point, Shot } from './game'
+import { swingRecoveryMs } from './rally'
 import type { Smash } from './highlight'
 import { baseZ, faceFromGrip, gripFromWrist, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
 
@@ -27,13 +29,16 @@ export type RigSource = {
 }
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
-export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType<typeof makeGeometry>, root?: TransformNode) {
+export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root?: TransformNode, blockFox = false) {
+  const { ball, beam, blockBeam, box, paint } = geometry
+  const form = blockFox ? box : ball
+  const limb = blockFox ? blockBeam : beam
   const meshesBefore = scene.meshes.length
-  const uniform = paint('matte orange jersey', '#d95132')
+  const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132')
   const trim = paint('jersey piping', '#ffca80')
-  const panel = paint('jersey side panels', '#8b302b')
+  const panel = paint('jersey side panels', blockFox ? '#315650' : '#8b302b')
   const shorts = paint('woven dark shorts', '#182538')
-  const skin = paint('skin', '#b77957')
+  const skin = paint('skin', blockFox ? '#aa582f' : '#b77957')
   const hair = paint('hair', '#1b1822')
   const shoe = paint('shoe uppers', '#f2eadb')
   const sole = paint('gum rubber outsoles', '#ad7554')
@@ -46,39 +51,44 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   shadowMaterial.emissiveColor = shadowMaterial.diffuseColor
   shadowMaterial.alpha = 0.44
 
-  const shadow = ball('body shadow', 0, 0.012, baseZ, 1.13, 0.017, 0.81, shadowMaterial)
+  const shadow = form('body shadow', 0, 0.012, baseZ, blockFox ? 1.06 : 1.13, 0.017, blockFox ? 0.78 : 0.81, shadowMaterial)
   const pelvis = new TransformNode('pelvis', scene)
-  ball('waist', 0, 0.03, 0, 0.44, 0.24, 0.3, shorts).parent = pelvis
+  form('waist', 0, 0.03, 0, 0.44, 0.24, 0.3, shorts).parent = pelvis
 
   const shoulders = new TransformNode('shoulder rotation', scene)
   shoulders.parent = pelvis
   shoulders.position.y = 0.06
-  ball('waist of jersey', 0, 0.14, 0, 0.43, 0.36, 0.29, uniform).parent = shoulders
-  ball('jersey chest', 0, 0.34, 0, 0.55, 0.39, 0.32, uniform).parent = shoulders
-  ball('collar', 0, 0.5, -0.01, 0.23, 0.075, 0.21, panel).parent = shoulders
+  form('waist of jersey', 0, 0.14, 0, 0.43, 0.36, 0.29, uniform).parent = shoulders
+  form('jersey chest', 0, 0.34, 0, 0.55, 0.39, 0.32, uniform).parent = shoulders
+  form('collar', 0, 0.5, -0.01, 0.23, 0.075, 0.21, panel).parent = shoulders
   box('jersey back stripe', 0, 0.358, 0.158, 0.23, 0.025, 0.014, trim).parent = shoulders
   box('jersey back stripe', 0, 0.321, 0.157, 0.15, 0.013, 0.016, trim).parent = shoulders
   for (const side of [-1, 1]) {
-    ball('jersey side panel', side * 0.167, 0.18, 0.038, 0.1, 0.27, 0.25, panel).parent = shoulders
+    form('jersey side panel', side * 0.167, 0.18, 0.038, 0.1, 0.27, 0.25, panel).parent = shoulders
   }
-  ball('neck', 0, 0.557, -0.016, 0.14, 0.14, 0.15, skin).parent = shoulders
-  ball('head', 0, 0.697, -0.034, 0.239, 0.3, 0.243, skin).parent = shoulders
-  ball('hair', 0, 0.751, 0.003, 0.251, 0.225, 0.24, hair).parent = shoulders
-  ball('hair at nape', 0, 0.683, 0.069, 0.19, 0.13, 0.094, hair).parent = shoulders
+  form('neck', 0, 0.557, -0.016, 0.14, 0.14, 0.15, skin).parent = shoulders
+  const foxHead = blockFox ? makeBlockHead(scene, geometry, 'zinnia', shoulders, 0, 0.731, -0.038) : undefined
+  const foxTail = blockFox ? makeFoxTail(scene, geometry, pelvis) : undefined
+  const hipDrop = blockFox ? 0.15 : 0
+  if (!blockFox) {
+    ball('head', 0, 0.697, -0.034, 0.239, 0.3, 0.243, skin).parent = shoulders
+    ball('hair', 0, 0.751, 0.003, 0.251, 0.225, 0.24, hair).parent = shoulders
+    ball('hair at nape', 0, 0.683, 0.069, 0.19, 0.13, 0.094, hair).parent = shoulders
+  }
 
   const offArm = new TransformNode('balance arm', scene)
   offArm.parent = shoulders
   offArm.position.set(-0.22, 0.407, 0)
-  beam('off sleeve', vector(0, 0, 0), vector(-0.11, -0.18, -0.02), 0.165, uniform).parent = offArm
-  beam('off elbow', vector(-0.105, -0.16, -0.018), vector(-0.15, -0.253, -0.065), 0.105, skin).parent = offArm
-  beam('off forearm', vector(-0.15, -0.253, -0.065), vector(-0.21, -0.237, -0.27), 0.092, skin).parent = offArm
+  limb('off sleeve', vector(0, 0, 0), vector(-0.11, -0.18, -0.02), 0.165, uniform).parent = offArm
+  limb('off elbow', vector(-0.105, -0.16, -0.018), vector(-0.15, -0.253, -0.065), 0.105, skin).parent = offArm
+  limb('off forearm', vector(-0.15, -0.253, -0.065), vector(-0.21, -0.237, -0.27), 0.092, skin).parent = offArm
 
   const arm = new TransformNode('racket shoulder', scene)
   arm.parent = shoulders
   arm.position.set(0.22, 0.41, 0)
-  const sleeve = beam('racket sleeve', Vector3.Zero(), Vector3.Up(), 0.158, uniform)
-  const upper = beam('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
-  const lower = beam('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
+  const sleeve = limb('racket sleeve', Vector3.Zero(), Vector3.Up(), 0.158, uniform)
+  const upper = limb('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
+  const lower = limb('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
   const wrist = new TransformNode('racket wrist', scene)
   if (root) {
     for (const node of [sleeve, upper, lower, wrist]) node.parent = root
@@ -87,18 +97,23 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   const racket = new TransformNode('racket', scene)
   racket.parent = wrist
   racket.position.set(...gripFromWrist)
+  const racketMount = new TransformNode('racket artwork', scene)
+  racketMount.parent = racket
+  if (blockFox) racketMount.scaling.set(1.48, 1.3, 1)
   const poseRotation = wrist.rotationQuaternion = Quaternion.Identity()
-  ball('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
-  ball('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
+  form('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
+  form('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
     0.036, 0.064, 0.035, skin).parent = wrist
-  beam('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip).parent = racket
-  beam('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.009, frame).parent = racket
-  const hoop = CreateTorus('oval racket frame', { diameter: 0.199, thickness: 0.01, tessellation: 32 }, scene)
+  const gripMesh = limb('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip)
+  gripMesh.parent = racketMount
+  limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = racketMount
+  const hoop = CreateTorus('oval racket frame', { diameter: 0.199, thickness: blockFox ? 0.012 : 0.01, tessellation: blockFox ? 8 : 32 }, scene)
   hoop.position.set(...faceFromGrip)
   hoop.rotation.x = Math.PI / 2
+  if (blockFox) hoop.rotation.y = Math.PI / 8
   hoop.scaling.z = 1.2
   hoop.material = frame
-  hoop.parent = racket
+  hoop.parent = racketMount
   const strings: Vector3[][] = []
   for (let i = -5; i <= 5; i++) {
     const x = i * 0.016
@@ -111,18 +126,18 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   const stringBed = CreateLineSystem('racket strings', { lines: strings }, scene)
   stringBed.color = color('#c7dadd')
   stringBed.position.copyFrom(hoop.position)
-  stringBed.parent = racket
+  stringBed.parent = racketMount
 
   const legs = [-1, 1].map((side) => {
-    const thigh = beam('shorts leg', Vector3.Zero(), Vector3.Up(), 0.194, shorts)
-    const calf = beam('calf', Vector3.Zero(), Vector3.Up(), 0.114, skin)
+    const thigh = limb('shorts leg', Vector3.Zero(), Vector3.Up(), 0.194, shorts)
+    const calf = limb('calf', Vector3.Zero(), Vector3.Up(), 0.114, skin)
     const foot = new TransformNode('shoe pivot', scene)
-    ball('shoe sole', 0, 0.031, -0.062, 0.176, 0.062, 0.327, sole).parent = foot
-    ball('shoe upper', 0, 0.074, -0.067, 0.168, 0.107, 0.294, shoe).parent = foot
-    ball('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
+    form('shoe sole', 0, 0.031, -0.062, 0.176, 0.062, 0.327, sole).parent = foot
+    form('shoe upper', 0, 0.074, -0.067, 0.168, 0.107, 0.294, shoe).parent = foot
+    form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
     box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
     box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
-    const contactShadow = ball('foot contact shadow', 0, 0.012, 0, 0.23, 0.015, 0.38, shadowMaterial)
+    const contactShadow = form('foot contact shadow', 0, 0.012, 0, 0.22, 0.015, 0.36, shadowMaterial)
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
     return { side, thigh, calf, foot, contactShadow, joints }
   })
@@ -170,7 +185,7 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   const shaft = Vector3.Zero()
   const readyWrist = Vector3.Zero()
   const finishedWrist = Vector3.Zero()
-  const wristToFace = vector(gripFromWrist[0], gripFromWrist[1] + faceFromGrip[1], gripFromWrist[2] + faceFromGrip[2])
+  const wristToFace = Vector3.FromArray(faceFromGrip).multiplyInPlace(racketMount.scaling).addInPlaceFromFloats(...gripFromWrist)
 
   function orient(rotation: Quaternion, x: number, y: number, z: number, yaw: number) {
     shaft.set(x, y, z)
@@ -209,7 +224,7 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
     locateShoulder()
     readyWrist.copyFrom(shoulder).addInPlaceFromFloats(0.10, -0.18, -0.25)
     finishedWrist.copyFrom(shoulder).addInPlaceFromFloats(direction < 0 ? -0.30 : -0.14, -0.25, -0.23)
-    orient(readyRotation, 0.33, 0.92, 0.20, -0.32)
+    orient(readyRotation, 0.49, 0.86, 0.15, -0.17)
     orient(finishRotation, -0.62, -0.68, -0.23, direction * 0.7)
     wristGoal.copyFrom(readyWrist)
     poseRotation.copyFrom(readyRotation)
@@ -279,16 +294,18 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   const footfall = Vector3.Zero()
 
   function pose(beforeContact: number, shot?: Shot, sinceShot = 0, contact?: ContactPose,
-    prepare?: Smash, feed?: Feed, ready = 0) {
-    const striking = shot !== undefined && shot.timing !== 'miss'
+    prepare?: Smash, feed?: Feed, ready = 0, whiff = false, balance = 0, slumped = false) {
+    const striking = whiff || (shot !== undefined && shot.timing !== 'miss')
     const window = feed ? timingWindowFor(feed) : hitWindow
     const hit = shot?.timing === 'hit'
-    const { impactTime, load, recover, swing, jump, jumpAtStrike } = strokePhases(beforeContact, window, sinceShot,
+    const { impactTime, load, recover: strokeRecover, swing: strokeSwing, jump, jumpAtStrike } = strokePhases(beforeContact, window, sinceShot,
       shot?.timing, prepare)
+    const swing = whiff ? phaseBetween(sinceShot, -26, 108) : strokeSwing
+    const recover = whiff ? phaseBetween(sinceShot, 86, swingRecoveryMs) : strokeRecover
     const turn = 1 - recover
     const direction = shot?.side === 'left' ? -1 : 1
     const tracking = hit && feed && !root ? trackShuttle(feed, impactTime, window) : contact?.cork
-    const offsetX = tracking ? tracking.x - 0.58 : 0
+    const offsetX = tracking ? (root ? tracking.x * 0.35 : tracking.x - 0.58) : 0
     const offsetZ = tracking ? tracking.z + 0.28 - baseZ : 0
     const shiftX = (offsetX - (hit ? 0.10 * swing : 0)) * turn
     const shiftZ = (offsetZ - (hit ? 0.12 * swing : 0)) * turn
@@ -297,12 +314,15 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
       ? 0.08 * jumpAtStrike * phaseBetween(sinceShot, jumpLandAt - 40, jumpLandAt) * (1 - phaseBetween(sinceShot, jumpLandAt, 310))
       : 0
 
-    pelvis.position.set(-0.035 + shiftX, readyHipHeight - 0.11 * ready - 0.043 * load * turn + lift - landing,
+    const slumpDrop = slumped ? 0.055 : 0
+    pelvis.position.set(-0.035 + shiftX, readyHipHeight - hipDrop - 0.11 * ready - 0.043 * load * turn + lift - landing - slumpDrop,
       baseZ + shiftZ)
-    shoulders.rotation.set(-0.075 + 0.29 * swing * turn, (-0.42 * load + 0.94 * swing) * turn,
-      (0.06 * load - 0.19 * swing) * turn)
-    offArm.rotation.set((-0.78 * load + 0.95 * swing) * turn, 0.22 * load * turn, (-0.44 * load + 0.58 * swing) * turn)
+    shoulders.rotation.set(-0.075 + 0.29 * swing * turn + (slumped ? 0.24 : 0), (-0.42 * load + 0.94 * swing) * turn,
+      (0.06 * load - 0.19 * swing) * turn - balance * 0.12)
+    offArm.rotation.set((-0.78 * load + 0.95 * swing) * turn - Math.abs(balance) * 0.28, 0.22 * load * turn,
+      (-0.44 * load + 0.58 * swing) * turn - Math.abs(balance) * 0.55)
     poseRacket(swing, recover, direction, striking, contact)
+    if (foxTail) foxTail.rotation.y = 0.11 + (0.32 * load - 0.47 * swing) * turn
     shadow.position.x = pelvis.position.x + 0.07
     shadow.position.z = pelvis.position.z + 0.05
     shadow.scaling.set(1 + lift, 1, 1 + lift)
@@ -341,10 +361,11 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   function walk(distance: number, moving: boolean, lateral = 0) {
     const stride = distance * 5.6
     const bounce = moving ? 0.055 * Math.abs(Math.sin(stride)) : 0
-    pelvis.position.set(0, 0.925 + bounce, baseZ)
+    pelvis.position.set(0, 0.925 - hipDrop + bounce, baseZ)
     shadow.position.set(0, 0.012, baseZ)
     shoulders.rotation.set(0, lateral * -0.45, lateral * -0.14)
     const swing = moving ? Math.cos(stride) : 0
+    if (foxTail) foxTail.rotation.y = 0.11 + swing * 0.18
     offArm.rotation.x = swing * 0.5
     locateShoulder()
     wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.15, -0.34, swing * 0.13 - 0.05)
@@ -387,13 +408,51 @@ export function makeAthlete(scene: Scene, { ball, beam, box, paint }: ReturnType
   }
 
   pose(-1000)
-  function setGripColor(hex = '#475050') {
-    grip.diffuseColor.copyFrom(color(hex))
+  const racketFallback = [gripMesh, ...racket.getChildMeshes(true).filter(mesh => mesh !== gripMesh)]
+  let gripColor: string | undefined
+  let recolorRacket: ((hex?: string) => void) | undefined
+  let usingLegacyRacket = false
+  function setGripColor(hex?: string) {
+    gripColor = hex
+    grip.diffuseColor.copyFrom(color(hex ?? '#475050'))
     grip.diffuseColor.scaleToRef(0.18, grip.emissiveColor)
+    if (usingLegacyRacket) gripMesh.setEnabled(hex !== undefined)
+    recolorRacket?.(hex)
+  }
+  function replaceRacket(recolor?: (hex?: string) => void) {
+    recolorRacket = recolor
+    usingLegacyRacket = !recolor
+    for (const mesh of racketFallback) mesh.setEnabled(false)
+    setGripColor(gripColor)
   }
   function racketHead(out: Vector3) {
     hoop.computeWorldMatrix(true).getTranslationToRef(out)
   }
 
-  return { pose, walk, baseZ, follow, unfollow, setGripColor, racketHead }
+  let lastMood: 'normal' | 'miss' | 'fire' = 'normal'
+  function setExpression(mood: 'normal' | 'miss' | 'fire', lookX = 0, lookY = 0, at = 0, reducedMotion = false) {
+    if (foxHead) {
+      if (mood !== lastMood) {
+        lastMood = mood
+        foxHead.setMood?.(mood)
+      }
+      const clampedX = Math.max(-0.34, Math.min(0.34, lookX))
+      const clampedY = Math.max(-0.34, Math.min(0.18, lookY))
+      foxHead.socket.rotation.set(mood === 'miss' ? 0.28 : clampedY, clampedX, mood === 'miss' ? 0.08 : 0)
+    }
+    if (foxTail) {
+      if (mood === 'fire') {
+        foxTail.rotation.x = -0.16
+        foxTail.rotation.y = reducedMotion ? 0.25 : Math.sin(at * 0.042) * 0.55
+      } else if (mood === 'miss') {
+        foxTail.rotation.x = -0.82
+        foxTail.rotation.y = 0.04
+      } else {
+        foxTail.rotation.x = -0.48
+      }
+    }
+  }
+
+  const blockMounts = foxHead ? [foxHead] : []
+  return { pose, walk, setExpression, blockMounts, baseZ, follow, unfollow, setGripColor, racketHead, racketMount, replaceRacket }
 }

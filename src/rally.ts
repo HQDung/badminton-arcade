@@ -1,16 +1,53 @@
-import { dropDuration, isPerfect, judge, makeFeeds, perfectWindow, timingWindowFor } from './game'
+import { dropDuration, hitWindow, isPerfect, judge, makeFeeds, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Feed, Point, Shot, Side } from './game'
 
-export const winningScore = 4
 export const rallyLiftAt = 3
-export const brunoStrokeLimit = 4
+export const rallySeed = 73129
+export const rallySpeedDecay = 0.93
+export const rallySpeedFloor = 0.53
+export const fireSmashChargeMax = 3
+export const pressureStreakStart = 10
+export const goodWindowFloor = 100
+export const perfectWindowFloor = 28
+
+export function rallySpeedScale(stroke: number) {
+  return Math.max(rallySpeedFloor, rallySpeedDecay ** Math.max(0, stroke - 1))
+}
+
+export function streakTimingWindows(streak: number) {
+  if (streak < pressureStreakStart) {
+    return { goodWindow: hitWindow, perfectWindow }
+  }
+  const tier = streak - (pressureStreakStart - 1)
+  return {
+    goodWindow: Math.max(goodWindowFloor, hitWindow - tier * 7),
+    perfectWindow: Math.max(perfectWindowFloor, perfectWindow - tier * 2),
+  }
+}
+
 export type ReceiveZone = -1 | 0 | 1
 export type ReceiveNotice = 'short' | 'wide'
-type MissAttempt = { at: number; side: Side; playerX: number; reason: 'position' | 'early' | 'late' }
+export type MissAttempt = { at: number; side: Side; playerX: number; playerDepth: number; reason: 'position' | 'early' | 'late' }
+export type Swing = { shot: Shot; miss?: MissAttempt['reason'] }
+export const swingRecoveryMs = 285
+export const receiverDepths = [-1.58, 0, 1.34] as const
+
+export function makeSwingGate() {
+  let current: Swing | undefined
+  return {
+    get current() { return current },
+    ready(at: number) { return !current || at >= current.shot.at + swingRecoveryMs },
+    record(swing: Swing) { current = swing },
+  }
+}
+
 export type MissReason = MissAttempt['reason'] | 'untouched'
-export const receiveSpacing = 1.72
+// Exact mirror-symmetric 3 lanes inside singles sidelines (±2.58 m):
+// Zinnia stands at -2.02 / 0.00 / +2.02 m; shuttle contact is at -2.25 / 0.00 / +2.25 m.
+export const receiveSpacing = 2.02
+export const contactSpacing = 2.25
 export const receiveX = (zone: ReceiveZone) => zone * receiveSpacing
-export const isAtReceiver = (zone: ReceiveZone, x: number) => Math.abs(x - receiveX(zone)) <= 0.88
+export const isAtReceiver = (zone: ReceiveZone, x: number) => Math.abs(x - receiveX(zone)) <= 0.92
 export const clampReceiver = (x: number) => Math.max(-receiveSpacing, Math.min(receiveSpacing, x))
 export const cornerX = (side: Side) => side === 'left' ? -2.25 : 2.25
 export const opponentZ = -5.45
@@ -38,14 +75,32 @@ export function lineCallAt(point: Point): RallyResult['lineCall'] {
 }
 
 type Score = { player: number; opponent: number }
+type ReplyPattern = 'lift' | 'cross' | 'short' | 'drive'
 type MatchState = {
-  opponent: Opponent; score: Score; rally: number; stroke: number; cover: Side; opponentFrom: Point
-  feed: Feed; feedNumber: number; receive: ReceiveZone; readyAt: number; launch: Point
+  opponent: Opponent
+  score: Score
+  points: number
+  lastPointsDelta?: 1 | 2 | 4
+  perfectCount: number
+  perfectCharge: number
+  rally: number
+  stroke: number
+  streak: number
+  bestStreak: number
+  lastBreakReason?: MissReason
+  cover: Side
+  opponentFrom: Point
+  feed: Feed
+  feedNumber: number
+  receive: ReceiveZone
+  readyAt: number
+  launch: Point
+  reply?: ReplyPattern
 }
-type ReturnDepth = 'short' | 'deep' | 'covered' | 'winner'
+type ReturnDepth = 'short' | 'deep' | 'winner'
 export type RallyState = MatchState & (
   { phase: 'incoming'; notice?: ReceiveNotice; attempt?: MissAttempt; positionLesson?: 'move' | 'confirm' } |
-  { phase: 'return'; shot: Shot; openCorner: boolean; depth: ReturnDepth; until: number; from: Point; to: Point } |
+  { phase: 'return'; shot: Shot; receiverX: number; receiverDepth: number; openCorner: boolean; fireSmash: boolean; depth: ReturnDepth; until: number; from: Point; to: Point } |
   { phase: 'drop'; shot: Shot; attempt?: MissAttempt; until: number; from: Point; to: Point } |
   { phase: 'winner'; until: number; struckAt: number; from: Point; to: Point } |
   { phase: 'point' | 'finished'; until: number; result: RallyResult }
@@ -58,18 +113,77 @@ export type RallyReply = RallyReturn | RallyDrop
 export type MissReplay = { incoming: IncomingRally; drop: RallyDrop }
 export type HighlightReplay = { incoming: IncomingRally; winner: RallyReturn }
 export type ShotReplay = MissReplay | HighlightReplay
-export type MatchReview = { miss?: MissReplay; highlight?: HighlightReplay; corners: readonly Side[]; score: Score; opponent: Opponent }
+export type MatchReview = {
+  miss?: MissReplay
+  highlight?: HighlightReplay
+  corners: readonly Side[]
+  score: Score
+  points: number
+  returns: number
+  perfectCount: number
+  opponent: Opponent
+  bestStreak: number
+  lastBreakReason?: MissReason
+}
 
-const patterns = makeFeeds(73129)
+const patterns = makeFeeds(rallySeed)
 const ground = 0.075
-export const rallyContact = (zone: ReceiveZone): Point => ({ x: receiveX(zone) + 0.62, y: 1.95, z: 4.55 })
+
+export function receiveDepth(state: MatchState) {
+  if (state.reply === 'short') return receiverDepths[0]
+  if (state.reply === 'lift') return receiverDepths[2]
+  if (state.feedNumber <= 3 || state.reply === 'cross' || state.reply === 'drive') return 0
+  const depthPattern = [receiverDepths[0], receiverDepths[2], 0]
+  return depthPattern[(state.feedNumber - 4) % depthPattern.length]
+}
+
+export const rallyContact = (zone: ReceiveZone, depth = 0): Point => ({
+  x: zone * contactSpacing, y: depth < 0 ? 1.77 : 1.95, z: 4.55 + depth,
+})
+export const incomingContact = (state: MatchState) => rallyContact(state.receive, receiveDepth(state))
+
+export function predictionFloorPoint(state: MatchState) {
+  const origin = state.launch
+  const contact = incomingContact(state)
+  const depth = receiveDepth(state)
+  const dx = contact.x - origin.x
+  const dz = contact.z - origin.z
+  const extraZ = depth < 0 ? 0.48 : depth > 0 ? 0.42 : 0.50
+  const endZLimit = dz > 0.001 ? 1 + Math.min(extraZ, 6.42 - contact.z) / dz : 1.04
+  const endXLimit = Math.abs(dx) > 0.001 ? ((dx > 0 ? 2.42 : -2.42) - origin.x) / dx : 999
+  const xiEnd = Math.max(1.035, Math.min(endZLimit, endXLimit))
+  return {
+    xiEnd,
+    x: origin.x + dx * xiEnd,
+    y: 0.026,
+    z: origin.z + dz * xiEnd,
+  }
+}
+
+export function autoDepthTarget(state: RallyState, at: number, practice = false) {
+  if (state.phase === 'incoming') {
+    if (state.positionLesson) return 0
+    return practice || at >= state.feed.start ? receiveDepth(state) : 0
+  }
+  if (state.phase === 'drop') return receiveDepth(state)
+  return 0
+}
+
+export function splitStepTarget() {
+  return 0
+}
+
+export function receiverPosition(state: MatchState, playerX: number, _playerDepth = 0) {
+  return isAtReceiver(state.receive, playerX)
+}
+
 const reach = (side: Side): Point => ({ x: cornerX(side), y: 1.33, z: opponentZ })
-const winnerDuration = 920
-const firstServePreparation = 2250
-const firstServeWalk = 1000
-export const openingServe = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber === 1
-export const guidedReceive = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber === 1
-export const openCornerLesson = (state: MatchState) => state.opponent === 'kiki' && state.feedNumber === 2
+const firstServePreparation = 1520
+const instantServePreparation = 520
+const firstServeWalk = 860
+export const openingServe = (state: MatchState) => state.feedNumber === 1
+export const guidedReceive = (state: MatchState) => state.feedNumber === 1
+export const openCornerLesson = (_state: MatchState) => false
 
 function shotPath(from: Point, to: Point, t: number, arc: number): Point {
   const progress = Math.min(1, Math.max(0, t))
@@ -80,16 +194,25 @@ function shotPath(from: Point, to: Point, t: number, arc: number): Point {
   }
 }
 
+export function opponentRecovery(state: MatchState, progress = 1): Point {
+  const { launch } = state
+  if (state.reply !== 'lift') return launch
+  return { ...launch, x: launch.x * (1 - progress * 0.36),
+    z: launch.z + (Math.max(launch.z, opponentZ) - launch.z) * progress }
+}
+
 export function serveWalkProgress(state: MatchState, at: number) {
-  return Math.max(0, Math.min(1, (at - state.readyAt) / (openingServe(state) ? firstServeWalk : 650)))
+  const prep = Math.max(1, state.feed.start - state.readyAt)
+  const walk = openingServe(state) ? Math.min(firstServeWalk, prep) : 650
+  return Math.max(0, Math.min(1, (at - state.readyAt) / walk))
 }
 
 function incomingPoint(state: MatchState, at: number) {
-  const { feed, receive, launch: origin } = state
-  const contact = rallyContact(receive)
+  const { feed, launch: origin } = state
+  const contact = incomingContact(state)
   const progress = (at - feed.start) / (feed.contact - feed.start)
   if (progress < 0 && openingServe(state)) {
-    const held = { x: origin.x - 0.46, y: origin.y - 0.10, z: origin.z - 0.02 }
+    const held = { x: origin.x - 0.36, y: origin.y - 0.10, z: origin.z - 0.02 }
     return shotPath(held, origin, (at - feed.start + 440) / 440, 0.25)
   }
   if (progress <= 1) return shotPath(origin, contact, progress, feed.arc)
@@ -103,13 +226,8 @@ export function rallyShuttle(state: RallyState, at: number): Point {
     case 'incoming': return incomingPoint(state, at)
     case 'return': {
       const age = (at - state.shot.at) / (state.until - state.shot.at)
-      const arc = state.depth === 'deep' ? 5.2 : state.depth === 'short' ? 2.1 : state.openCorner ? 0 : 3.1
-      const point = shotPath(state.from, state.to, age, arc)
-      if (state.openCorner) {
-        const progress = Math.min(1, Math.max(0, age))
-        point.y = state.from.y + (state.to.y - state.from.y) * progress ** 3
-      }
-      return point
+      const arc = state.openCorner ? 2.6 : state.depth === 'deep' ? 4.8 : 2.1
+      return shotPath(state.from, state.to, age, arc)
     }
     case 'drop': {
       const release = state.until - dropDuration
@@ -119,28 +237,64 @@ export function rallyShuttle(state: RallyState, at: number): Point {
         y: state.from.y + (state.to.y - state.from.y) * age ** 2,
         z: state.from.z + (state.to.z - state.from.z) * age }
     }
-    case 'winner': return shotPath(state.from, state.to, (at - state.struckAt) / winnerDuration, state.opponent === 'kiki' ? 1.55 : 5.1)
+    case 'winner': return shotPath(state.from, state.to, (at - state.struckAt) / 920, 1.55)
     default: return state.result.position
   }
 }
 
-export function rallyCue(state: RallyState, at: number): 'closed' | 'open' | 'precise' {
+export function rallyCue(state: RallyState, at: number, playerX?: number, playerDepth = 0): 'closed' | 'open' | 'precise' {
   if (state.phase !== 'incoming' || state.positionLesson) return 'closed'
   const offset = Math.abs(at - state.feed.contact)
-  if (offset <= perfectWindow) return 'precise'
-  return offset <= timingWindowFor(state.feed) ? 'open' : 'closed'
+  if (offset > timingWindowFor(state.feed)) return 'closed'
+  if (playerX !== undefined) {
+    if (!inRacketReach(state, at, playerX, playerDepth)) return 'closed'
+    if (!inCoreReach(state, at, playerX, playerDepth)) return 'open'
+  }
+  return offset <= perfectWindowFor(state.feed) ? 'precise' : 'open'
 }
 
-function returnShot(current: IncomingRally, shot: Shot, side: Side): RallyReturn {
+function returnShot(current: IncomingRally, shot: Shot, side: Side, receiverX: number, receiverDepth: number, stretched = false): RallyReturn {
   const { feed, cover } = current
-  const openCorner = side !== cover && (openCornerLesson(current) || isPerfect(feed, shot))
-  const precision = shot.points - (side === feed.target ? 20 : 0)
-  const depth = openCorner ? 'winner' : current.opponent === 'bruno' ? 'covered' : precision < 76 ? 'short' : 'deep'
-  const targets = { winner: [ground, -6.38, 545], covered: [1.33, opponentZ, 1020],
-    short: [1.98, -2.58, 870], deep: [1.43, -6.36, 1080] }
-  const [y, z, duration] = targets[depth]
-  return { ...current, phase: 'return', shot, openCorner, depth, until: shot.at + duration,
-    from: incomingPoint(current, shot.at), to: { x: cornerX(side), y, z } }
+  const effectiveShot = stretched ? { ...shot, points: Math.max(40, shot.points - 28) } : shot
+  const precision = effectiveShot.points - (side === feed.target ? 20 : 0)
+  const perfect = !stretched && isPerfect(feed, effectiveShot)
+  const openCorner = perfect && side !== cover
+  const nextCharge = perfect ? current.perfectCharge + 1 : 0
+  const fireSmash = nextCharge >= fireSmashChargeMax
+  const perfectCharge = fireSmash ? 0 : nextCharge
+  const baseDelta: 1 | 2 = openCorner ? 2 : 1
+  const pointsDelta: 1 | 2 | 4 = fireSmash ? (baseDelta === 2 ? 4 : 2) : baseDelta
+  const depth: ReturnDepth = stretched ? 'short' : (openCorner || fireSmash) ? 'deep' : precision < 69 ? 'short' : 'deep'
+  const targets = {
+    short: [1.98, -2.58, 860] as const,
+    deep: [1.43, -6.36, fireSmash ? 740 : openCorner ? 840 : 1040] as const,
+  }
+  const [y, z, baseDuration] = targets[depth]
+  const duration = Math.round(baseDuration * rallySpeedScale(current.stroke))
+  const points = current.points + pointsDelta
+  const streak = current.streak + 1
+  const bestStreak = Math.max(current.bestStreak, streak)
+  const perfectCount = current.perfectCount + (perfect ? 1 : 0)
+  return {
+    ...current,
+    phase: 'return',
+    points,
+    lastPointsDelta: pointsDelta,
+    perfectCount,
+    perfectCharge,
+    score: { player: points, opponent: 0 },
+    streak,
+    bestStreak,
+    shot: effectiveShot,
+    receiverX,
+    receiverDepth,
+    openCorner,
+    fireSmash,
+    depth,
+    until: shot.at + duration,
+    from: incomingPoint(current, shot.at),
+    to: { x: cornerX(side), y, z },
+  }
 }
 
 export const releaseAt = (feed: Feed) => feed.contact + timingWindowFor(feed)
@@ -148,87 +302,185 @@ export const missReason = (drop: RallyDrop): MissReason => drop.attempt?.reason 
 
 export function missedRally(current: IncomingRally): RallyDrop {
   const release = releaseAt(current.feed)
-  return { ...current, phase: 'drop', shot: { timing: 'miss', points: 0, at: release }, until: release + dropDuration,
-    from: incomingPoint(current, release), to: { x: rallyContact(current.receive).x, y: ground, z: 6.45 } }
+  const contact = incomingContact(current)
+  const depth = receiveDepth(current)
+  const shot: Shot = current.attempt ? missedShot(current.attempt) : { timing: 'miss', points: 0, at: release }
+  return { ...current, phase: 'drop', shot, until: release + dropDuration,
+    from: incomingPoint(current, release), to: { x: contact.x, y: ground, z: depth < 0 ? 4.16 : depth > 0 ? 6.59 : 6.45 } }
 }
 
 function closestAttempt(previous: MissAttempt | undefined, next: MissAttempt, contact: number) {
   return !previous || Math.abs(next.at - contact) <= Math.abs(previous.at - contact) ? next : previous
 }
 
-export function tapRally(current: IncomingRally | RallyReply, at: number, side: Side, playerX: number): IncomingRally | RallyReply {
-  if (current.phase === 'return' || at < current.readyAt || at >= releaseAt(current.feed) + dropDuration) return current
-  if (current.phase === 'incoming' && current.positionLesson) return current
-  const { feed, receive } = current
-  const outsideLane = !isAtReceiver(receive, playerX)
-  const tap = { at, side, playerX }
-  if (current.phase === 'incoming' && at <= releaseAt(feed)) {
-    const tooFar = at < feed.start || incomingPoint(current, at).z < rallyContact(receive).z - 1.85
-    if (tooFar || outsideLane) {
-      const attempt = closestAttempt(current.attempt, { ...tap, reason: tooFar ? 'early' : 'position' }, feed.contact)
-      return { ...current, notice: tooFar ? 'short' : 'wide', attempt }
-    }
-    const shot = judge(feed, at, side)
-    if (shot.timing === 'hit') return returnShot(current, shot, side)
-    return { ...missedRally(current), shot, attempt: { ...tap, reason: 'early' } }
+function missedShot(tap: MissAttempt): Shot {
+  return { timing: tap.reason === 'position' ? 'miss' : tap.reason, points: 0, at: tap.at, side: tap.side }
+}
+
+function inCoreReach(state: MatchState, at: number, playerX: number, _playerDepth = 0) {
+  const shuttle = incomingPoint(state, at)
+  return Math.abs(shuttle.x - playerX) <= 0.95 &&
+    shuttle.y >= 1.18 && shuttle.y <= 2.95
+}
+
+export function inRacketReach(state: MatchState, at: number, playerX: number, playerDepth = 0) {
+  if (inCoreReach(state, at, playerX, playerDepth)) return true
+  if (Math.abs(playerX - receiveX(state.receive)) > 1.25) return false
+  const shuttle = incomingPoint(state, at)
+  return Math.abs(shuttle.x - playerX) <= 1.25 &&
+    shuttle.y >= 1.05 && shuttle.y <= 3.15
+}
+
+export function resolveSwing(state: RallyState, at: number, side: Side, playerX: number, playerDepth: number):
+  { state: IncomingRally | RallyReply | (RallyState & { phase: 'winner' }); swing: Swing } | undefined {
+  if (at < state.readyAt) return
+  const { feed } = state
+  if (state.phase === 'return' || state.phase === 'winner') {
+    const miss = state.phase === 'return' ? 'early' : 'position'
+    return { state, swing: { shot: { timing: 'miss', points: 0, at, side }, miss } }
   }
-  const drop = current.phase === 'drop' ? current : missedRally(current)
-  if (drop.shot.timing !== 'miss' || at < releaseAt(feed)) return drop
-  const lateTap: MissAttempt = { ...tap, reason: outsideLane ? 'position' : 'late' }
-  const attempt = closestAttempt(drop.attempt, lateTap, feed.contact)
-  return { ...drop, attempt,
-    shot: attempt === lateTap && !outsideLane ? { timing: 'late', points: 0, at, side } : drop.shot }
+  if (state.phase !== 'incoming' && state.phase !== 'drop') return
+  if (at >= releaseAt(feed) + dropDuration && !(state.phase === 'incoming' && state.positionLesson)) return
+  const shot = judge(feed, at, side)
+  const positionLesson = state.phase === 'incoming' && state.positionLesson
+  const coreHit = shot.timing === 'hit' && !positionLesson && inCoreReach(state, at, playerX, playerDepth)
+  const stretchedHit = shot.timing === 'hit' && !positionLesson && !coreHit && inRacketReach(state, at, playerX, playerDepth)
+  const reason: MissAttempt['reason'] | undefined = positionLesson ? (isAtReceiver(state.receive, playerX) ? 'early' : 'position')
+    : shot.timing === 'early' ? 'early'
+    : shot.timing !== 'hit' ? 'late'
+    : coreHit || stretchedHit ? undefined : 'position'
+  if (!reason) {
+    const incoming: IncomingRally = state.phase === 'incoming' ? state : { ...state, phase: 'incoming' }
+    const reply = returnShot(incoming, shot, side, playerX, playerDepth, stretchedHit)
+    return { state: reply, swing: { shot: reply.shot } }
+  }
+
+  const tap = { at, side, playerX, playerDepth, reason } satisfies MissAttempt
+  const swing = { shot: missedShot(tap), miss: reason }
+  if (state.phase === 'incoming' && (at <= releaseAt(feed) || positionLesson)) {
+    return { state: { ...state, notice: reason === 'position' ? 'wide' : 'short',
+      attempt: positionLesson ? state.attempt : closestAttempt(state.attempt, tap, feed.contact) }, swing }
+  }
+
+  const drop = state.phase === 'drop' ? state : missedRally(state)
+  const attempt = closestAttempt(drop.attempt, tap, feed.contact)
+  return { state: { ...drop, attempt, shot: missedShot(attempt) }, swing }
 }
 
-export function nextOpponent(state?: RallyState): Opponent | undefined {
-  if (state?.phase === 'finished' && state.opponent === 'kiki' && state.score.player === winningScore) return 'bruno'
-}
+// Deterministic seeded escalation across all 3 lanes & 3 depths (lift / short / cross / drive at 10+).
+const laneCycle: readonly ReceiveZone[] = [0, 1, -1, 0, -1, 1, 0, 1, -1]
+const replyCycle: readonly ReplyPattern[] = ['short', 'lift', 'cross', 'lift', 'short', 'cross']
+const highPressureCycle: readonly ReplyPattern[] = ['drive', 'cross', 'drive', 'short', 'drive', 'lift']
 
-export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = false } = {}) {
-  let lastAttack: Side | undefined
+export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = false, instant = false } = {}) {
+  const opponent: Opponent = 'kiki'
+  const swings = makeSwingGate()
   let feedNumber = 0
-  const positionLesson = () => teachMovement && opponent === 'kiki' && feedNumber === 2 ? 'move' as const : undefined
+  const positionLesson = () => teachMovement && !instant && feedNumber === 2 ? 'move' as const : undefined
 
-  function nextFeed(rally: number, stroke: number, start: number, originX: number) {
+  function nextFeed(stroke: number, start: number, originX: number, points: number, streak: number, pressure = false, breather = false) {
     feedNumber++
-    const pattern = patterns[rally - 1]
-    const patternZone = ([-1, 0, 1, 0, 1, -1] as const)[(rally * 2 + stroke - 3) % 6]
-    const receive: ReceiveZone = feedNumber === 1 ? (opponent === 'kiki' ? 0 : -1)
-      : feedNumber === 2 ? 1 : feedNumber === 3 && opponent === 'kiki' ? 0 : patternZone
-    const duration = feedNumber === 1 ? (opponent === 'kiki' ? 2800 : 3850) : feedNumber === 2 ? 3450 : stroke === 1 ? 2520 : 1740
+    const pattern = patterns[(feedNumber - 1) % patterns.length]
+    const receive: ReceiveZone = feedNumber === 1 ? 0
+      : feedNumber === 2 ? 1
+      : feedNumber === 3 ? -1
+      : laneCycle[(feedNumber * 2 + 1) % laneCycle.length]
+
+    let reply: ReplyPattern | undefined
+    if (breather) {
+      // Fire Smash forces Kiki into a slow high recovery lob for a 1-shot breather.
+      reply = 'lift'
+    } else if (feedNumber >= 4) {
+      if (streak >= pressureStreakStart) {
+        reply = pressure
+          ? (feedNumber % 2 === 0 ? 'drive' : 'cross')
+          : highPressureCycle[(feedNumber - 4) % highPressureCycle.length]
+      } else if (pressure) {
+        reply = feedNumber % 2 === 0 ? 'short' : 'cross'
+      } else if (points >= 12) {
+        reply = (['cross', 'short', 'lift'] as const)[(feedNumber - 4) % 3]
+      } else if (points >= 5) {
+        reply = replyCycle[(feedNumber - 4) % replyCycle.length]
+      } else {
+        reply = (['short', 'lift', 'cross'] as const)[(feedNumber - 4) % 3]
+      }
+    }
+
+    const baseDuration = feedNumber === 1 ? 2080
+      : feedNumber === 2 ? 2220
+      : feedNumber === 3 ? 1980
+      : breather ? 2480
+      : reply === 'drive' ? 1640
+      : reply === 'lift' ? 2280
+      : reply === 'short' ? 1860
+      : 1780
+    const pressureFactor = breather ? 1.15 : pressure ? 0.88 : points >= 12 ? 0.94 : 1
+    const duration = Math.max(820, Math.round(baseDuration * rallySpeedScale(stroke) * pressureFactor))
     const contact = start + duration
-    const feed: Feed = { ...pattern, start, contact, end: contact, originX, arc: pattern.arc + 1.2,
-      lessonWindow: feedNumber === 1 ? 255 : feedNumber === 2 ? 225 : undefined }
-    return { feed, feedNumber, receive }
-  }
-  function serve(score: Score, rally: number, at: number, opponentFrom: Point): IncomingRally {
-    const pattern = patterns[rally - 1]
-    const cover = opponent === 'bruno' ? lastAttack ?? pattern.target
-      : feedNumber === 1 ? oppositeSide(patterns[0].target) : pattern.target
-    const start = at + (rally === 1 ? (opponent === 'kiki' ? firstServePreparation : 1200) : 1120)
-    const launch = reach(cover)
-    if (opponent === 'kiki') launch.x = feedNumber === 0 ? rallyContact(0).x : launch.x * 0.78
-    return { phase: 'incoming', opponent, score, rally, stroke: 1, cover, opponentFrom, readyAt: at, launch,
-      ...nextFeed(rally, 1, start, launch.x), positionLesson: positionLesson() }
+    const narrowed = feedNumber >= 4 && streak >= pressureStreakStart ? streakTimingWindows(streak) : undefined
+    const lessonWindow = feedNumber === 1 ? 255
+      : feedNumber === 2 ? 225
+      : feedNumber === 3 ? 205
+      : narrowed?.goodWindow
+    const feedPerfectWindow = narrowed?.perfectWindow
+    const arc = breather ? 6.6
+      : reply === 'drive' ? 1.35
+      : reply === 'lift' ? 6.4
+      : reply === 'short' ? 2.6
+      : reply === 'cross' ? 3.2
+      : pattern.arc + 1.2
+    const feed: Feed = { ...pattern, start, contact, end: contact, originX, arc, lessonWindow, perfectWindow: feedPerfectWindow }
+    return { feed, feedNumber, receive, reply }
   }
 
-  let incoming = serve({ player: 0, opponent: 0 }, 1, 0, { ...reach('left'), x: 0 })
+  function opening(): IncomingRally {
+    const pattern = patterns[0]
+    const cover = pattern.target
+    const start = instant ? instantServePreparation : firstServePreparation
+    const launch = { ...reach(cover), x: rallyContact(0).x }
+    return {
+      phase: 'incoming',
+      opponent,
+      score: { player: 0, opponent: 0 },
+      points: 0,
+      perfectCount: 0,
+      perfectCharge: 0,
+      rally: 1,
+      stroke: 1,
+      streak: 0,
+      bestStreak: 0,
+      cover,
+      opponentFrom: { ...reach('left'), x: 0 },
+      readyAt: 0,
+      launch,
+      ...nextFeed(1, start, launch.x, 0, 0),
+      positionLesson: positionLesson(),
+    }
+  }
+
+  let incoming = opening()
   let state: RallyState = incoming
   let miss: MissReplay | undefined
   let highlight: HighlightReplay | undefined
   const corners = new Set<Side>()
 
-  function award(current: RallyState, scorer: keyof Score, at: number, point: Point): RallyState {
-    const score = { ...current.score, [scorer]: current.score[scorer] + 1 }
+  function finishRun(current: RallyState, at: number, point: Point, reason: MissReason): RallyState {
     const lineCall = lineCallAt(point)
-    const closeCorner = scorer === 'player' && lineCall?.inside && singlesSideline - Math.abs(point.x) <= 0.42
-    const result: RallyResult = { scorer, at, position: point, lineCall,
-      applause: current.stroke >= 3 || Boolean(closeCorner),
-      finishingShot: scorer === 'player' && current.phase === 'return' && current.stroke > rallyLiftAt
-        ? current : undefined }
-    return { ...current, score, opponentFrom: current.phase === 'winner' ? current.from : current.launch,
-      phase: score[scorer] === winningScore ? 'finished' : 'point',
-      until: at + 1900, result }
+    const result: RallyResult = {
+      scorer: 'opponent',
+      at,
+      position: point,
+      lineCall,
+      applause: current.points >= 5,
+    }
+    return {
+      ...current,
+      lastBreakReason: reason,
+      opponentFrom: opponentRecovery(current),
+      phase: 'finished',
+      until: at + 1900,
+      result,
+    }
   }
 
   function advance(at: number, playerX = 0) {
@@ -242,11 +494,11 @@ export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = fa
           if (state.positionLesson === 'move') {
             const start = at + 420
             const contact = start + state.feed.contact - state.feed.start
-            state = incoming = { ...state, positionLesson: 'confirm', feed: { ...state.feed, start, contact, end: contact } }
+            state = incoming = { ...state, positionLesson: 'confirm', notice: undefined, feed: { ...state.feed, start, contact, end: contact } }
             break
           }
           if (at < state.feed.start) break
-          state = incoming = { ...state, positionLesson: undefined }
+          state = incoming = { ...state, positionLesson: undefined, notice: undefined }
         }
         if (at <= releaseAt(state.feed)) break
         state = missedRally(state)
@@ -255,19 +507,14 @@ export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = fa
       if (at < state.until) break
       const end = state.until
       switch (state.phase) {
-        case 'drop':
-          if (!miss || (!miss.drop.attempt && state.attempt)) {
-            miss = { incoming, drop: state }
-          }
-          state = award(state, 'opponent', end, state.to)
+        case 'drop': {
+          const reason = missReason(state)
+          miss = { incoming, drop: state }
+          state = finishRun(state, end, state.to, reason)
           break
-        case 'winner':
-          state = award(state, 'opponent', end, state.to)
-          break
-        case 'point':
-          state = incoming = serve(state.score, state.rally + 1, end, state.opponentFrom)
-          break
+        }
         case 'return': {
+          // Record highlight & two-corner quest progress on open-corner / Perfect hits without stopping the endless rally.
           if (state.openCorner) {
             const best = highlight?.winner
             if (!best || state.stroke > best.stroke ||
@@ -275,20 +522,40 @@ export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = fa
               highlight = { incoming, winner: state }
             }
             corners.add(state.shot.side!)
-            state = award(state, 'player', end, state.to)
-          } else if (state.depth === 'short' || (opponent === 'bruno' && state.stroke === brunoStrokeLimit)) {
-            const openSide = state.receive === -1 || (state.receive === 0 && state.shot.side === 'left') ? 'right' : 'left'
-            state = { ...state, phase: 'winner', cover: state.shot.side!, from: state.to,
-              to: { x: opponent === 'kiki' ? cornerX(openSide) : -2.12, y: ground, z: 5.75 },
-              struckAt: end, until: end + winnerDuration }
-          } else {
-            const { opponent, score, rally, stroke, shot, to } = state
-            state = incoming = { phase: 'incoming', opponent, score, rally, stroke: stroke + 1,
-              cover: shot.side!, opponentFrom: to, launch: to, readyAt: end,
-              ...nextFeed(rally, stroke + 1, end, to.x), positionLesson: positionLesson() }
+          }
+          const { score, points, lastPointsDelta, perfectCount, perfectCharge, rally, stroke, streak, bestStreak, lastBreakReason, shot, to, fireSmash } = state
+          const nextStroke = stroke + 1
+          const pressure = !fireSmash && state.depth === 'short' && state.feedNumber >= 3
+          const next = nextFeed(nextStroke, end, to.x, points, streak, pressure, fireSmash)
+          // For cross-court or flat drive pressure at feed >= 4, steer away from player's current lane cleanly.
+          const receive: ReceiveZone = (next.reply === 'cross' || next.reply === 'drive') && next.feedNumber >= 4
+            ? (playerX > 0.6 ? -1 : playerX < -0.6 ? 1 : next.receive)
+            : next.receive
+          state = incoming = {
+            ...next,
+            receive,
+            phase: 'incoming',
+            opponent,
+            score,
+            points,
+            lastPointsDelta,
+            perfectCount,
+            perfectCharge,
+            rally,
+            stroke: nextStroke,
+            streak,
+            bestStreak,
+            lastBreakReason,
+            cover: shot.side!,
+            opponentFrom: to,
+            launch: to,
+            readyAt: end,
+            positionLesson: positionLesson(),
           }
           break
         }
+        default:
+          return state
       }
     }
     return state
@@ -296,16 +563,32 @@ export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = fa
 
   return {
     get state() { return state },
-    get review(): MatchReview { return { miss, highlight, corners: [...corners], score: { ...state.score }, opponent } },
+    get lastSwing() { return swings.current },
+    get review(): MatchReview {
+      return {
+        miss,
+        highlight,
+        corners: [...corners],
+        score: { ...state.score },
+        points: state.points,
+        returns: state.streak,
+        perfectCount: state.perfectCount,
+        opponent,
+        bestStreak: state.bestStreak,
+        lastBreakReason: state.lastBreakReason,
+      }
+    },
     advance,
     clearNotice() {
       if (state.phase === 'incoming' && state.notice) state = { ...state, notice: undefined }
     },
-    swing(at: number, side: Side, playerX: number) {
+    swing(at: number, side: Side, playerX: number, playerDepth = 0) {
+      if (!swings.ready(at)) return state
       if (state.phase !== 'drop' && (state.phase !== 'incoming' || state.positionLesson)) advance(at, playerX)
-      if (state.phase === 'incoming' || state.phase === 'drop') {
-        state = tapRally(state, at, side, playerX)
-        if (state.phase === 'return') lastAttack = side
+      const result = resolveSwing(state, at, side, playerX, playerDepth)
+      if (result) {
+        state = result.state
+        swings.record(result.swing)
       }
       return advance(at, playerX)
     },

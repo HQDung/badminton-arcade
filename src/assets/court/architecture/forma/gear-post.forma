@@ -1,0 +1,6 @@
+# World y=0 at the foot; the shaft reaches y=1.56 m.
+foot = box(0.28,0.28,0.05,z0=0) | bevel(vertical,0.025)
+collar = box(0.127,0.127,0.063,z0=0.036)
+shaft = box(0.077,0.077,1.48,z0=0.08)
+post = foot | add(collar) | add(shaft)
+  | mat("square powder coat", color=(0.052,0.146,0.148), metallic=0.08, roughness=0.87)

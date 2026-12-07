@@ -5,6 +5,7 @@ import { vector } from './geometry'
 import type { makeGeometry } from './geometry'
 import { characterMeshes, embeddedCharacter } from './plumberry'
 import type { RallyResult } from './rally'
+import { anchors } from './assets/court/umpire-chair.json'
 
 const modules = import.meta.glob<string>('./orson.generated.ts', { eager: true, import: 'default' })
 const loadBody = embeddedCharacter(modules['./orson.generated.ts'])
@@ -24,7 +25,8 @@ export async function loadOrson(scene: Scene, geometry: ReturnType<typeof makeGe
   stage.parent = parent
   stage.rotation.y = -Math.PI * 0.40
   stage.scaling.setAll(1.46)
-  stage.position.y = 1.42
+  const [rigX, rigY, rigZ] = anchors.orsonRig
+  stage.position.set(rigX, rigY, rigZ)
   body.rootNodes.forEach((root) => { root.parent = stage })
   sit.start(false)
   sit.goToFrame(sit.from + (sit.to - sit.from) * 0.49)

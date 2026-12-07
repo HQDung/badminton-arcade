@@ -1,4 +1,4 @@
-base = box(0.78, 1, 0.80, z0=-0.5) | bevel(vertical, 0.06)
-cap = box(1, 1, 0.23, z0=0.27) | bevel(vertical, 0.06)
-guard = base | add(cap)
-  | mat("charcoal steel", color=(0.045,0.068,0.083), metallic=0.10, roughness=0.78)
+# Normalized 1 x 1 x 1 envelope; z in [-0.5,+0.5]. Cream block barrier and warm cap.
+base = box(0.79,1,0.84,z0=-0.5) | bevel(vertical,0.025) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+cap = box(1,1,0.20,z0=0.30) | bevel(vertical,0.023) | mat("stadium sand",color=(0.82,0.57,0.24),metallic=0,roughness=0.76)
+rail = base | add(cap)

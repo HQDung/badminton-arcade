@@ -1,2 +1,5 @@
-tread = box(1,1,1,z0=0) | bevel(vertical,0.015)
-  | mat("slate blue", color=(0.085,0.125,0.14), metallic=0.05, roughness=0.84)
+# Normalized 1 x 1 x 1; bottom z=0, top z=1. Upper tread projects to the full footprint.
+tread = loft([(0,[(-0.49,-0.49),(0.49,-0.49),(0.49,0.49),(-0.49,0.49)]),(0.13,[(-0.46,-0.46),(0.46,-0.46),(0.46,0.46),(-0.46,0.46)]),(0.88,[(-0.46,-0.46),(0.46,-0.46),(0.46,0.46),(-0.46,0.46)]),(0.94,[(-0.50,-0.50),(0.50,-0.50),(0.50,0.50),(-0.50,0.50)]),(1,[(-0.50,-0.50),(0.50,-0.50),(0.50,0.50),(-0.50,0.50)])])
+  | mat("stadium stone",color=(0.70,0.70,0.66),metallic=0,roughness=0.9)
+nosing = box(1,0.07,0.06,z0=0.88,at=(0,-0.44,0)) | mat("stadium ivory",color=(0.78,0.72,0.60),metallic=0,roughness=0.88)
+terrace = tread | add(nosing)

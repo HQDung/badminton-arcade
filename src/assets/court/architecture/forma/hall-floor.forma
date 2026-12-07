@@ -1,0 +1,11 @@
+# Flat lengthwise wood bands. Their metre placement is set by the hall's slab dimensions.
+woodlight = box(1,0.16667,1,at=(0,-0.416665,0))
+  | add(box(1,0.16667,1,at=(0,0.083325,0)))
+  | mat("hall warm wood", color=(0.196,0.13,0.09), metallic=0, roughness=0.95)
+woodmid = box(1,0.16666,1,at=(0,-0.249999,0))
+  | add(box(1,0.16666,1,at=(0,0.24999,0)))
+  | mat("hall medium wood", color=(0.16,0.105,0.071), metallic=0, roughness=0.95)
+wooddark = box(1,0.16666,1,at=(0,-0.083335,0))
+  | add(box(1,0.16668,1,at=(0,0.41666,0)))
+  | mat("hall smoked wood", color=(0.129,0.086,0.058), metallic=0, roughness=0.95)
+floor = woodlight | add(woodmid) | add(wooddark) | rot(0,0,90)

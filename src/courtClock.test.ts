@@ -20,7 +20,7 @@ describe('Court clock', () => {
     expect(match.state.score).toEqual({ player: 0, opponent: 0 })
     expect(clock.accepts(resumedAt + 100)).toBe(true)
     expect(match.swing(clock.at(resumedAt + 100) - origin, oppositeSide(serve.cover), 0)).toMatchObject({
-      phase: 'return', openCorner: true,
+      phase: 'return', depth: 'deep', openCorner: true, points: 2, streak: 1,
     })
   })
 
