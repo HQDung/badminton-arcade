@@ -86,7 +86,7 @@ Save everything under `/tmp/verify-badminton-arcade-evidence/<RUN_ID>/`. A featu
 - Every claim pairs the action with the resulting state (e.g. "pressed `Đánh góc trái` → score output changed 0 → 1").
 - Evidence includes an ARIA snapshot plus screenshots with the `BADMINTON ARCADE` masthead visible. For 3D/animation/particle changes, capture a multi-frame sequence (at least 2–3 screenshots across distinct states: live rally mid-flight, post-swing movement, post-match overlay) — a single static frame proves nothing about motion.
 - Frame-time sample (`perf.json`: `frames`, `p50Ms`, `p95Ms`, `maxMs`) recorded for hot-path/3D changes.
-- `localStorage` side effects checked explicitly where the feature persists (`badminton-arcade.movement`, `badminton-arcade.mute`, `badminton-arcade.reduce-motion`, `badminton-arcade.grip-quest`, `badminton-arcade.walk-guide`, `badminton-arcade.best-score`, `badminton-arcade.best-streak`).
+- `localStorage` side effects checked explicitly where the feature persists (`badminton-arcade.movement`, `badminton-arcade.mute`, `badminton-arcade.reduce-motion`, `badminton-arcade.grip-quest`, `badminton-arcade.best-score`, `badminton-arcade.best-streak`).
 - `gl.getError() === 0`, zero console errors, zero `pageerror`/unhandled rejections, and zero failed asset requests (`status >= 400`) at the end of the run.
 - Bundle size summary from `verify-server.sh doctor` recorded in the notes.
 - Desktop Chromium runs do NOT cover iOS Safari/WebKit quirks (touch-action, audio unlock, WebGL2 limits, background throttling). When a change touches input, audio, or GL code, flag the Safari-specific risk as unverified in the report — never claim coverage you did not run.
