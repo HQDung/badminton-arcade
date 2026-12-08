@@ -4,6 +4,7 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -17,7 +18,7 @@ import { color, vector } from './geometry'
 import type { Point } from './game'
 import type { makeGeometry } from './geometry'
 
-export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: ReturnType<typeof makeGeometry>,
+export function makeVenue(scene: Scene, { paint, box, boxData, meshFromData, ball, blockBeam, beam }: ReturnType<typeof makeGeometry>,
   _gym: ReturnType<typeof makeGym>, architecture: CourtArchitecture) {
   const existing = new Set(scene.meshes)
   const tread = paint('terrace risers', '#dadad4')
@@ -81,20 +82,15 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
 
   const fans: { x: number; head: Mesh; arms: TransformNode[] }[] = []
   const groups: { pivot: TransformNode; seed: number }[] = []
-  function addCrowd(pivot: TransformNode, faces: Mesh[], shirts: Mesh[], seed: number) {
-    for (const meshes of [faces, shirts]) {
-      const merged = Mesh.MergeMeshes(meshes, true)
-      if (merged) merged.parent = pivot
-    }
+  function addCrowd(pivot: TransformNode, faces: VertexData[], shirts: VertexData[], seed: number) {
+    if (faces.length) meshFromData('spectator heads', faces, crowdFaces).parent = pivot
+    if (shirts.length) meshFromData('spectator jackets', shirts, crowdShirtMaterial).parent = pivot
     groups.push({ pivot, seed })
   }
 
-  function addSpectator(faces: Mesh[], shirts: Mesh[], x: number, top: number, z: number, colorIndex: number) {
-    shirts.push(tintMesh(
-      box('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial),
-      crowdPalette[colorIndex % crowdPalette.length],
-    ))
-    faces.push(box('spectator head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces))
+  function addSpectator(faces: VertexData[], shirts: VertexData[], x: number, top: number, z: number, colorIndex: number) {
+    shirts.push(boxData(x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, 0, crowdPalette[colorIndex % crowdPalette.length]))
+    faces.push(boxData(x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16))
   }
 
   // Rear lower & upper stepped bowls (7 blocks across, pitch 2.57 m) + top arched facade.
@@ -102,8 +98,8 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     const center = (block - 3) * 2.57
     const pivot = new TransformNode('spectator block', scene)
     pivot.position.x = center
-    const faces: Mesh[] = []
-    const shirts: Mesh[] = []
+    const faces: VertexData[] = []
+    const shirts: VertexData[] = []
     for (let row = 0; row < 4; row++) {
       const z = -9.55 - row * 0.72
       const height = 0.55 + row * 0.58
@@ -117,10 +113,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
         if (row === 0 && seat === 1) {
           const top = height + offset
           const jacket = crowdClothes[shirtIndex]
-          shirts.push(tintMesh(
-            box('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial),
-            crowdPalette[shirtIndex],
-          ))
+          shirts.push(boxData(x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, 0, crowdPalette[shirtIndex]))
           const head = box('front row head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces)
           head.parent = pivot
           const arms = [-1, 1].map((side) => {
@@ -158,8 +151,8 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   for (const side of [-1, 1]) {
     const pivot = new TransformNode('side spectator block', scene)
     pivot.position.x = side * 5.25
-    const faces: Mesh[] = []
-    const shirts: Mesh[] = []
+    const faces: VertexData[] = []
+    const shirts: VertexData[] = []
     const rotation = -side * Math.PI / 2
     const cornerYaw = -side * Math.PI / 4
 
@@ -248,15 +241,9 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
 
   // Exterior Minecraft landscape (concourse floor, meadow grass, blocky roads, seawall, ocean) — 1 draw call.
   const worldMaterial = paint('stadium world blocks', '#ffffff', 0.04)
-  const worldParts: Mesh[] = []
+  const worldParts: VertexData[] = []
   function worldBlock(hex: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
-    const mesh = box('world block', x, y, z, w, h, d, worldMaterial)
-    if (yaw) mesh.rotation.y = yaw
-    const { r, g, b } = Color3.FromHexString(hex)
-    const colors = new Float32Array(mesh.getTotalVertices() * 4)
-    for (let i = 0; i < colors.length; i += 4) colors.set([r, g, b, 1], i)
-    mesh.setVerticesData(VertexBuffer.ColorKind, colors)
-    worldParts.push(mesh)
+    worldParts.push(boxData(x, y, z, w, h, d, yaw, hex))
   }
   // Light stone stadium base floor extending cleanly beyond near camera frustum (z = +16).
   worldBlock('#dbd9d0', 0, -0.14, -2.2, 26.8, 0.12, 36.4)
@@ -310,12 +297,9 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     worldBlock('#cf7f7a', mx + lean * bw * 0.16, ph * 0.56 - 0.5, mz + 0.8, bw * 0.44, ph * 0.34, bw * 0.45)
     worldBlock('#e39a7b', mx + lean * bw * 0.05, ph * 0.85 - 0.5, mz, bw * 0.22, ph * 0.18, bw * 0.22)
   }
-  const worldMesh = Mesh.MergeMeshes(worldParts, true, true)
-  if (worldMesh) {
-    worldMesh.name = 'stadium landscape'
-    worldMesh.isPickable = false
-    worldMesh.freezeWorldMatrix()
-  }
+  const worldMesh = meshFromData('stadium landscape', worldParts, worldMaterial)
+  worldMesh.isPickable = false
+  worldMesh.freezeWorldMatrix()
 
   // Seamless spherical sunset sky dome synchronized with plaza + smooth transition to starry night.
   const skyDome = makeSunsetSkyDome(scene, 145, 0, -10)
@@ -454,7 +438,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Sân đấu đơn', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  gymSign(scene, { paint, box, boxData, meshFromData, ball, beam, blockBeam }, 'Sân đấu đơn', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
 
   // Camera-facing Minecraft Streak LED sign + 2 flanking blocky light columns (STREAK 5+ / 10+).
   const streakTexture = new DynamicTexture('streak led texture', { width: 512, height: 96 }, scene, true)

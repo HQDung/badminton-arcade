@@ -1,15 +1,18 @@
+import type { Material } from '@babylonjs/core/Materials/material'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { makeGeometry } from './geometry'
 import type { StaticPlacement } from './staticPlacement'
 
 export const courtModuleNames = ['court-platform', 'hall-floor', 'hall-wall', 'hall-frame', 'hall-stripe', 'gear-trim', 'gear-cap', 'spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame', 'stadium-facade', 'stadium-floodlight'] as const
 export type CourtModuleName = typeof courtModuleNames[number]
 
-export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeometry>) {
+export function makeCourtArchitecture({ box, boxData, meshFromData, paint }: ReturnType<typeof makeGeometry>) {
   const placementLists = new Map<CourtModuleName, StaticPlacement[]>()
   const registeredFallback = new Set<Mesh>()
   const fallbackLists = new Map<CourtModuleName, Mesh[]>()
+  const fallbackDataLists = new Map<CourtModuleName, Map<Material, VertexData[]>>()
   const steel = paint('court architecture frame', '#e5ddcb')
   const stone = paint('court architecture stone', '#dadad4')
   const warmLight = paint('court architecture floodlight', '#f9ba81', 0.85)
@@ -25,6 +28,17 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     fallbackLists.set(name, meshes)
   }
 
+  function addData(name: CourtModuleName, placement: StaticPlacement, material: Material, parts: VertexData[]) {
+    const placements = placementLists.get(name) ?? []
+    placements.push(placement)
+    placementLists.set(name, placements)
+    const byMaterial = fallbackDataLists.get(name) ?? new Map<Material, VertexData[]>()
+    const data = byMaterial.get(material) ?? []
+    data.push(...parts)
+    byMaterial.set(material, data)
+    fallbackDataLists.set(name, byMaterial)
+  }
+
   function platform() {
     add('court-platform', { position: [0, 0, 0] }, [
       box('court deck', 0, -0.047, 0, 8.88, 0.064, 18.3, paint('court deck', '#e5ddcb')),
@@ -35,13 +49,12 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
 
   function spectatorSeat(x: number, y: number, z: number, rotation = 0) {
     const backOffset = -0.157
-    const back = box('spectator seat back',
+    const back = boxData(
       x + Math.sin(rotation) * backOffset, y + 0.145, z + Math.cos(rotation) * backOffset,
-      0.32, 0.25, 0.055, seat)
-    const pan = box('spectator seat pan', x, y + 0.0325, z, 0.33, 0.065, 0.39, seat)
-    back.rotation.y = pan.rotation.y = rotation
-    add('spectator-seat', { position: [x, y, z], rotation },
-      [pan, back, box('spectator seat foot', x, y - 0.026, z, 0.19, 0.09, 0.19, seat)])
+      0.32, 0.25, 0.055, rotation)
+    const pan = boxData(x, y + 0.0325, z, 0.33, 0.065, 0.39, rotation)
+    const foot = boxData(x, y - 0.026, z, 0.19, 0.09, 0.19)
+    addData('spectator-seat', { position: [x, y, z], rotation }, seat, [pan, back, foot])
   }
 
   function signFrame(x: number, y: number, z: number, width: number, height: number) {
@@ -83,6 +96,12 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
         mesh.freezeWorldMatrix()
         return mesh
       })
+      for (const [material, parts] of fallbackDataLists.get(name) ?? []) {
+        const mesh = meshFromData(`${name} fallback`, parts, material)
+        mesh.isPickable = false
+        mesh.freezeWorldMatrix()
+        fallback.push(mesh)
+      }
       return { name, placements: placementLists.get(name) ?? [], fallback }
     })
   }
@@ -97,7 +116,7 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     Color3.LerpToRef(dayGlow, nightGlow, t, warmLight.emissiveColor)
   }
 
-  return { add, platform, spectatorSeat, signFrame, stadiumFacade, stadiumFloodlight, setFloodlightGlow, containsFallback, finish }
+  return { add, addData, platform, spectatorSeat, signFrame, stadiumFacade, stadiumFloodlight, setFloodlightGlow, containsFallback, finish }
 }
 
 export type CourtArchitecture = ReturnType<typeof makeCourtArchitecture>
