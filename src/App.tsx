@@ -540,6 +540,18 @@ export function App() {
                   <li>17:30 — Cả viện ra sân ngắm hoàng hôn</li>
                 </ul>
                 <button type="button" className="primary" onClick={() => setNursingOpen(false)}>Chào các cụ, hẹn gặp lại</button>
+                <button type="button" className="primary" onClick={() => {
+                  controller.current?.unlockAudio()
+                  setNursingOpen(false)
+                  setRaceCard(true)
+                  if (raceRunning) return
+                  setRaceResult(null)
+                  setRaceRunning(true)
+                  controller.current?.startWheelchairRace().then((result) => {
+                    setRaceRunning(false)
+                    setRaceResult(result)
+                  }).catch(() => setRaceRunning(false))
+                }}>Đua xe lăn cùng các cụ</button>
               </div>
             )}
             {raceCard && (

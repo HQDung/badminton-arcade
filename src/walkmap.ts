@@ -54,13 +54,82 @@ export const cityBuildings = [
   { id: 'apartments', x0: -62.0, x1: -54.2, z0: 33.1, z1: 41.0, height: 12.4 },
   { id: 'cafe', x0: -46.2, x1: -39.2, z0: 33.1, z1: 39.8, height: 4.4 },
 ] as const
+// A back lane behind the shops turns the district into a loop instead of a single corridor.
+export const cityBackLane: Rect = { x0: -62.9, x1: -37.2, z0: 10.4, z1: 16.2 }
+export const cityEastLane: Rect = { x0: -37.6, x1: -36.5, z0: 10.4, z1: 25.6 }
+
+// --- Enterable buildings ---
+// Each shop and the nursing home is a hollow shell: walls with a door gap, and a walkable interior.
+export const wallThickness = 0.3
+export type CityDoor = { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }
+export type CityEnterable = {
+  id: 'grocery' | 'pho' | 'cafe' | 'nursing'
+  outer: Rect
+  interior: Rect
+  doorway: Rect
+  walls: Rect[]
+  door: CityDoor
+}
+
+const inset = (rect: Rect, by: number): Rect => ({ x0: rect.x0 + by, x1: rect.x1 - by, z0: rect.z0 + by, z1: rect.z1 - by })
+const rectOf = (rect: { x0: number; x1: number; z0: number; z1: number }): Rect => ({ x0: rect.x0, x1: rect.x1, z0: rect.z0, z1: rect.z1 })
+
+function wallsWithDoor(outer: Rect, door: CityDoor, thickness = wallThickness): Rect[] {
+  const half = door.width / 2
+  const walls: Rect[] = []
+  for (const [x0, x1] of [[outer.x0, outer.x0 + thickness], [outer.x1 - thickness, outer.x1]] as const) {
+    const side = x0 === outer.x0 ? 'west' : 'east'
+    if (door.side === side) {
+      walls.push({ x0, x1, z0: outer.z0, z1: door.at - half }, { x0, x1, z0: door.at + half, z1: outer.z1 })
+    } else {
+      walls.push({ x0, x1, z0: outer.z0, z1: outer.z1 })
+    }
+  }
+  for (const [z0, z1] of [[outer.z0, outer.z0 + thickness], [outer.z1 - thickness, outer.z1]] as const) {
+    const side = z0 === outer.z0 ? 'south' : 'north'
+    if (door.side === side) {
+      walls.push({ x0: outer.x0 + thickness, x1: door.at - half, z0, z1 }, { x0: door.at + half, x1: outer.x1 - thickness, z0, z1 })
+    } else {
+      walls.push({ x0: outer.x0 + thickness, x1: outer.x1 - thickness, z0, z1 })
+    }
+  }
+  return walls
+}
+
+function enterable(id: CityEnterable['id'], outer: Rect, door: CityDoor): CityEnterable {
+  const half = door.width / 2
+  const doorway: Rect =
+    door.side === 'north' ? { x0: door.at - half, x1: door.at + half, z0: outer.z1 - wallThickness - 0.01, z1: outer.z1 + 0.05 } :
+    door.side === 'south' ? { x0: door.at - half, x1: door.at + half, z0: outer.z0 - 0.05, z1: outer.z0 + wallThickness + 0.01 } :
+    door.side === 'east' ? { x0: outer.x1 - wallThickness - 0.01, x1: outer.x1 + 0.05, z0: door.at - half, z1: door.at + half } :
+    { x0: outer.x0 - 0.05, x1: outer.x0 + wallThickness + 0.01, z0: door.at - half, z1: door.at + half }
+  return { id, outer, interior: inset(outer, wallThickness), doorway, walls: wallsWithDoor(outer, door), door }
+}
+
+export const cityEnterables: CityEnterable[] = [
+  enterable('grocery', rectOf(cityBuildings[0]), { side: 'north', at: -48.8, width: 1.9 }),
+  enterable('pho', rectOf(cityBuildings[1]), { side: 'north', at: -41.5, width: 1.9 }),
+  enterable('cafe', rectOf(cityBuildings[3]), { side: 'south', at: -42.7, width: 1.9 }),
+  enterable('nursing', rectOf(nursingHome), { side: 'east', at: nursingHome.doorZ, width: nursingHome.doorHalf * 2 - 0.2 }),
+]
+// The apartment block stays sealed; every other building is walls plus an open interior.
+export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls), rectOf(cityBuildings[2])]
+// Counters and the reception desk inside the enterable buildings.
+export const cityInteriorSolids: Rect[] = [
+  around(-50.6, 20.8, 1.2, 0.36),
+  around(-43.5, 20.8, 1.5, 0.36),
+  around(-44.8, 37.7, 1.4, 0.36),
+  around(-69.7, 28.9, 0.5, 2.1),
+]
 // The oval loop the residents race their wheelchairs around. Painted on the lawn, so it stays walkable.
 export const raceTrack = {
   x: -58.2, z: 17.6, hx: 3.25, hz: 3.0, lane: 1.1,
   line: 20.6, stop: { x: -58.2, z: 21.15 },
 }
 export const cityGardenHedges: Rect[] = [
-  around(-58.25, 12.9, 4.65, 0.14), around(-53.7, 17.5, 0.14, 4.6), around(-62.8, 17.5, 0.14, 4.6),
+  // South hedge, split around the gate to the back lane.
+  around(-61.1, 12.9, 1.8, 0.14), around(-55.35, 12.9, 1.75, 0.14),
+  around(-53.7, 17.5, 0.14, 4.6), around(-62.8, 17.5, 0.14, 4.6),
   // North hedge, split either side of the gate into the square.
   around(-61.15, 22.1, 1.75, 0.16), around(-55.35, 22.1, 1.75, 0.16),
 ]
@@ -70,9 +139,9 @@ export const cityProps = {
     { x: -62.0, z: 23.2 }, { x: -54.5, z: 23.2 }, { x: -62.0, z: 32.4 }, { x: -54.5, z: 32.4 },
   ],
   benches: [
-    around(-46.5, 25.5, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
+    around(-46.5, 26.3, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
     around(-61.2, 25.3, 0.9, 0.3), around(-56.1, 26.3, 0.9, 0.3),
-    around(-58.2, 13.45, 0.9, 0.26),
+    around(-61.0, 13.45, 0.9, 0.26),
   ],
   planters: [
     around(-43.1, 25.55, 0.8, 0.42), around(-52.6, 26.3, 0.42, 0.8),
@@ -96,7 +165,7 @@ export const cityProps = {
     around(-56.4, 32.25, 0.12, 0.12), around(-54.8, 32.25, 0.12, 0.12)],
   // Start gantry over the north straight, and the finish-line scoreboard on the south hedge.
   raceArch: [around(-62.28, 20.6, 0.2, 0.2), around(-54.12, 20.6, 0.2, 0.2)],
-  scoreboard: around(-58.2, 12.85, 1.35, 0.12),
+  scoreboard: around(-55.0, 12.85, 1.35, 0.12),
 }
 export const cityStops = {
   nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0) },
@@ -105,7 +174,9 @@ export const cityStops = {
 export type CityStop = keyof typeof cityStops
 export const regions = {
   closed: [foyer],
-  open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony, cityBridge, cityLanding, cityStreet, citySquare, cityGarden],
+  open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony, cityBridge, cityLanding, cityStreet, citySquare, cityGarden,
+    cityBackLane, cityEastLane,
+    ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)],
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -114,7 +185,7 @@ export const cityBuildingFootprints: Rect[] = [
   ...cityBuildings.map(({ x0, x1, z0, z1 }) => ({ x0, x1, z0, z1 })),
 ]
 export const citySolids: Rect[] = [
-  ...cityBuildingFootprints, ...cityGardenHedges,
+  ...cityWalls, ...cityInteriorSolids, ...cityGardenHedges,
   ...cityProps.lamps.map(({ x, z }) => around(x, z, 0.18, 0.18)),
   ...cityProps.benches, ...cityProps.planters,
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),

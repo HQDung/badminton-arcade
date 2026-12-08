@@ -9,8 +9,8 @@ import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
 import type { makeGeometry } from './geometry'
 import {
-  cityBridge, cityBuildings, cityGarden, cityGate, cityLand, cityLanding, cityProps, citySquare,
-  cityStreet, nursingHome, raceTrack,
+  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
+  cityLand, cityLanding, cityProps, citySquare, cityStreet, nursingHome, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -67,6 +67,25 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   for (let i = -4; i <= 4; i++) block('#e9e2d2', -38.4, 0.032, roadZ + i * 0.62, 1.5, 0.018, 0.34)
 
+  // Back lane behind the shops and the east lane that closes the loop to the bridge landing.
+  for (const lane of [cityBackLane, cityEastLane]) {
+    const laneX = (lane.x0 + lane.x1) / 2
+    const laneZ = (lane.z0 + lane.z1) / 2
+    block('#cbbfa6', laneX, 0.008, laneZ, lane.x1 - lane.x0, 0.016, lane.z1 - lane.z0)
+    block('#bdb098', laneX, 0.012, laneZ, lane.x1 - lane.x0 - 0.2, 0.008, lane.z1 - lane.z0 - 0.2)
+  }
+  // Laundry lines and crates give the back lane a lived-in feel.
+  for (const [x, z] of [[-60.2, 16.0], [-50.4, 10.6], [-40.2, 15.8]] as const) {
+    block(timber, x, 1.5, z, 0.12, 3.0, 0.12)
+    block(timber, x + 2.2, 1.5, z, 0.12, 3.0, 0.12)
+    block('#d8d2c4', x + 1.1, 2.86, z, 2.3, 0.05, 0.05)
+    for (let cloth = 0; cloth < 4; cloth++) {
+      block(['#e8d27a', '#cfe2f3', '#f2a7c3', '#d9efb0'][cloth], x + 0.4 + cloth * 0.5, 2.45, z, 0.34, 0.72, 0.04)
+    }
+    block('#b06a4a', x + 1.5, 0.22, z + 0.35, 0.55, 0.44, 0.55)
+    block('#8a5a3b', x + 1.5, 0.48, z + 0.35, 0.6, 0.1, 0.6)
+  }
+
   // Footbridge over the water, with plank decking, pilings and open railings.
   const bridgeZ = (cityBridge.z0 + cityBridge.z1) / 2
   const bridgeWidth = cityBridge.z1 - cityBridge.z0
@@ -117,8 +136,29 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const north = building.z1 < 30 // facade looks toward +z (the street)
     const faceZ = north ? building.z1 + 0.02 : building.z0 - 0.02
     const front = north ? 1 : -1
-    block(style.body, cx, building.height / 2, cz, width, building.height, depth)
-    block(style.trim, cx, 0.32, cz, width + 0.08, 0.64, depth + 0.08)
+    const shell = cityEnterables.find((entry) => entry.id === building.id)
+    if (shell) {
+      // Hollow shop: floor, walls around a door gap, and a ceiling under the roof.
+      block('#d8c8a8', cx, 0.04, cz, width - 0.2, 0.08, depth - 0.2)
+      block(style.body, cx, building.height - 0.14, cz, width, 0.28, depth)
+      for (const wall of shell.walls) {
+        block(style.body, (wall.x0 + wall.x1) / 2, building.height / 2, (wall.z0 + wall.z1) / 2,
+          wall.x1 - wall.x0, building.height, wall.z1 - wall.z0)
+        block(style.trim, (wall.x0 + wall.x1) / 2, 0.32, (wall.z0 + wall.z1) / 2,
+          wall.x1 - wall.x0 + 0.02, 0.64, wall.z1 - wall.z0 + 0.02)
+      }
+      // Lintel above the open door and a welcome mat inside it.
+      const door = shell.door
+      const doorX = door.side === 'east' || door.side === 'west' ? cx : door.at
+      const doorZ = door.side === 'east' || door.side === 'west' ? door.at : cz
+      block(style.trim, doorX, 2.72, doorZ, door.side === 'east' || door.side === 'west' ? wallThickness : door.width, 0.36,
+        door.side === 'east' || door.side === 'west' ? door.width : wallThickness)
+      block('#8a6b4f', doorX, 0.06, doorZ, door.side === 'east' || door.side === 'west' ? 0.8 : door.width - 0.3, 0.02,
+        door.side === 'east' || door.side === 'west' ? door.width - 0.3 : 0.8)
+    } else {
+      block(style.body, cx, building.height / 2, cz, width, building.height, depth)
+      block(style.trim, cx, 0.32, cz, width + 0.08, 0.64, depth + 0.08)
+    }
     block('#6d675e', cx, building.height + 0.09, cz, width + 0.42, 0.18, depth + 0.42)
     block(style.trim, cx, building.height - 0.5, cz, width + 0.06, 0.14, depth + 0.06)
     // The apartment block gets three rows of lit windows; shops keep their shopfront glass.
@@ -134,9 +174,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         }
       }
     }
-    // Shopfront: recessed door, canopy and hanging sign.
-    block('#33403f', cx, 1.22, faceZ + front * 0.05, 1.5, 2.44, 0.08)
-    block('#8a6b4f', cx, 1.22, faceZ + front * 0.09, 1.24, 2.2, 0.05)
+    // Shopfront: an open doorway for enterable shops, canopy and hanging sign.
+    if (shell) {
+      const half = shell.door.width / 2
+      for (const side of [-1, 1]) {
+        block('#33403f', cx + side * (half + 0.12), 1.22, faceZ + front * 0.05, 0.24, 2.44, 0.1)
+      }
+      block('#33403f', cx, 2.5, faceZ + front * 0.05, shell.door.width + 0.48, 0.2, 0.1)
+    } else {
+      block('#33403f', cx, 1.22, faceZ + front * 0.05, 1.5, 2.44, 0.08)
+      block('#8a6b4f', cx, 1.22, faceZ + front * 0.09, 1.24, 2.2, 0.05)
+    }
     block(style.trim, cx, 2.62, faceZ + front * 0.42, width * 0.86, 0.1, 0.95)
     for (let stripe = 0; stripe < Math.floor(width * 0.86 / 0.62); stripe++) {
       if (stripe % 2) block('#f2e6cf', building.x0 + width * 0.07 + stripe * 0.62 + 0.3, 2.7, faceZ + front * 0.42, 0.6, 0.05, 0.92)
@@ -152,6 +200,154 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block('#b05a45', cx - width * 0.3, building.height + 1.06, cz, 0.95, 0.12, 0.95)
     }
   }
+
+  // --- Interiors: the shops and the nursing-home lobby, with people living in them ---
+  const interiorOf = (id: (typeof cityEnterables)[number]['id']) => cityEnterables.find((entry) => entry.id === id)!.interior
+  const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
+  const walkers: { root: TransformNode; x: number; z0: number; z1: number; speed: number; phase: number }[] = []
+  function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
+    const root = new TransformNode('city resident', scene)
+    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
+      const mesh = geometry.box('resident part', px, py, pz, w, h, d, residentMat(hex))
+      mesh.parent = root
+      return mesh
+    }
+    part(pants, -0.14, 0.38, 0, 0.22, 0.76, 0.28)
+    part(pants, 0.14, 0.38, 0, 0.22, 0.76, 0.28)
+    part('#3c4148', -0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
+    part('#3c4148', 0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
+    part(shirt, 0, 1.02, 0, 0.56, 0.56, 0.32)
+    part(skinTone, -0.35, 0.96, 0, 0.16, 0.5, 0.18)
+    part(skinTone, 0.35, 0.96, 0, 0.16, 0.5, 0.18)
+    part(skinTone, 0, 1.48, 0, 0.4, 0.4, 0.36)
+    part(hairTone, 0, 1.68, -0.02, 0.42, 0.12, 0.38)
+    root.position.set(x, 0, z)
+    root.rotation.y = yaw
+    extra.push(...root.getChildMeshes() as Mesh[])
+    return root
+  }
+  function walker(x: number, z0: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
+    const root = person(x, z0, shirt, pants)
+    walkers.push({ root, x, z0, z1, speed, phase })
+  }
+  const lamp = (x: number, z: number, y = 3.4) => block(lit, x, y, z, 0.34, 0.16, 0.34, windows)
+
+  // Tạp hoá: shelves of goods, crates and a shopkeeper behind the counter.
+  {
+    const room = interiorOf('grocery')
+    for (let shelf = 0; shelf < 3; shelf++) {
+      const y = 0.62 + shelf * 0.66
+      for (const side of [0, 1]) {
+        const z = side ? room.z0 + 0.28 : room.z1 - 0.28
+        block(timber, room.x0 + 1.7, y, z, 2.6, 0.1, 0.4)
+        for (let item = 0; item < 7; item++) {
+          block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4],
+            room.x0 + 0.55 + item * 0.38, y + 0.22, z, 0.26, 0.32, 0.24)
+        }
+      }
+    }
+    for (let crate = 0; crate < 4; crate++) {
+      block('#a9704a', room.x0 + 0.45, 0.22 + (crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7,
+        0.62, 0.4, 0.62)
+      block('#cfe2f3', room.x0 + 0.45, 0.44 + (crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7,
+        0.5, 0.1, 0.5)
+    }
+    person(-50.6, 19.9, '#a8c9a0', '#3c4148', Math.PI)
+    block('#8a5a3b', -50.6, 0.52, 20.8, 2.4, 1.04, 0.6)
+    block(timber, -50.6, 1.06, 20.8, 2.5, 0.1, 0.7)
+    block('#f2e6cf', -50.2, 1.14, 20.8, 0.5, 0.08, 0.4)
+    block('#3c4148', -51.0, 1.2, 20.8, 0.3, 0.22, 0.3)
+    lamp(-48.8, 20.2)
+    lamp(-50.6, 23.2)
+    walker(-47.2, 18.2, 23.2, '#e8d27a', '#4b5f7d', 0.5, 1.2)
+  }
+
+  // Quán phở: tables, stools, a steaming pot and the cook.
+  {
+    const room = interiorOf('pho')
+    for (const [x, z] of [[-43.6, 19.5], [-39.7, 19.5], [-43.6, 23.0]] as const) {
+      block('#a9704a', x, 0.62, z, 1.0, 0.1, 0.8)
+      block('#8a5a3b', x, 0.31, z, 0.18, 0.62, 0.18)
+      for (const side of [-1, 1]) {
+        block('#5d4029', x + side * 0.72, 0.28, z, 0.3, 0.56, 0.3)
+        block('#5d4029', x, 0.28, z + side * 0.58, 0.3, 0.56, 0.3)
+      }
+      block('#f2e6cf', x, 0.72, z, 0.7, 0.04, 0.52)
+      block('#e8e2d2', x - 0.2, 0.78, z, 0.16, 0.12, 0.16)
+    }
+    block('#8a5a3b', -43.5, 1.02, 20.8, 2.8, 0.1, 0.6)
+    block('#6d675e', -43.5, 0.5, 20.8, 2.6, 1.0, 0.5)
+    block('#9aa3a0', -42.6, 1.3, 20.8, 0.7, 0.46, 0.7)
+    block('#e8e2d2', -42.6, 1.58, 20.8, 0.72, 0.1, 0.72)
+    block('#f4efe3', -42.6, 1.85, 20.8, 0.2, 0.5, 0.2, windows)
+    person(-43.5, 19.9, '#d9a27c', '#f2e6cf', Math.PI)
+    lamp(-41.5, 20.4)
+    lamp(-43.4, 22.6)
+    walker(-39.9, 18.6, 22.6, '#cfe2f3', '#3c4148', 0.42, 2.4)
+  }
+
+  // Cà phê Sóng: a counter, espresso machine and window tables.
+  {
+    const room = interiorOf('cafe')
+    block(timber, -44.8, 1.02, 37.7, 2.8, 0.1, 0.6)
+    block('#6d675e', -44.8, 0.5, 37.7, 2.6, 1.0, 0.5)
+    block('#9aa3a0', -45.3, 1.28, 37.7, 0.8, 0.42, 0.5)
+    block('#3c4148', -43.7, 1.24, 37.7, 0.5, 0.32, 0.4)
+    for (const [x, z] of [[-44.6, 35.0], [-40.6, 35.0], [-44.6, 38.4]] as const) {
+      block('#a9704a', x, 0.66, z, 0.8, 0.1, 0.8)
+      block('#8a5a3b', x, 0.33, z, 0.16, 0.66, 0.16)
+      for (const side of [-1, 1]) block('#5d4029', x + side * 0.5, 0.5, z, 0.32, 0.1, 0.32)
+    }
+    person(-44.8, 38.6, '#e6c08b', '#4b5f7d', Math.PI)
+    lamp(-42.7, 35.4)
+    lamp(-41.4, 38.6)
+    walker(-45.4, 34.2, 38.6, '#f2a7c3', '#3c4148', 0.4, 0.4)
+  }
+
+  // Viện dưỡng lão: a lobby with reception, waiting benches, plants and residents.
+  {
+    const room = interiorOf('nursing')
+    block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
+    block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
+    block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
+    block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
+    for (const z of [24.2, 31.2, 26.2]) {
+      block('#a9704a', -65.2, 0.46, z, 2.0, 0.12, 0.6)
+      block('#a9704a', -65.2, 0.78, z + 0.27, 2.0, 0.44, 0.1)
+      for (const side of [-1, 1]) block('#5d4029', -65.2 + side * 0.8, 0.22, z, 0.14, 0.44, 0.5)
+    }
+    for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.5]] as const) {
+      block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
+      block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
+      block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
+    }
+    // Residents sitting, chatting and doing the rounds.
+    person(-66.6, 24.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
+    person(-66.7, 31.2, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
+    person(-64.6, 26.4, '#d97b5a', '#4b5f7d', 0, '#e8b98f', '#8a5a3b')
+    person(-70.2, 28.9, '#e8e2d2', '#2f6f6c', Math.PI / 2)
+    walker(-68.0, 22.4, 31.8, '#cbe86b', '#3c4148', 0.34, 0.0)
+    walker(-65.6, 31.4, 23.0, '#cfe2f3', '#5a4a63', 0.28, 1.7)
+    block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
+    for (let paper = 0; paper < 3; paper++) {
+      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
+    }
+    lamp(-68.2, 25.2)
+    lamp(-68.2, 30.6)
+    lamp(-65.0, 28.0, 3.5)
+  }
+
+  // Residents stroll back and forth inside the buildings.
+  const walkerObserver = scene.onBeforeRenderObservable.add(() => {
+    if (!walkers.length) return
+    const t = performance.now() / 1000
+    for (const w of walkers) {
+      const swing = Math.sin(t * w.speed + w.phase)
+      w.root.position.z = (w.z0 + w.z1) / 2 + swing * (w.z1 - w.z0) / 2
+      w.root.rotation.y = Math.cos(t * w.speed + w.phase) >= 0 ? 0 : Math.PI
+    }
+  })
+  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(walkerObserver))
 
   // --- The square: paving, gateway, fountain, notice board and pergola ---
   const squareX = (citySquare.x0 + citySquare.x1) / 2
@@ -244,10 +440,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const homeX = (home.x0 + home.x1) / 2
   const homeZ = (home.z0 + home.z1) / 2
   const floorH = 3.15
+  const lobbyH = 3.4
   const roofY = home.floors * floorH + 1.1
-  block(plaster, homeX, roofY / 2, homeZ, homeW, roofY, homeD)
-  // Stone plinth, floor bands and a teal cornice.
-  block('#e7d3ae', homeX, 0.62, homeZ, homeW + 0.14, 1.24, homeD + 0.14)
+  const nursingShell = cityEnterables.find((entry) => entry.id === 'nursing')!
+  // Ground-floor lobby is hollow and enterable; the upper floors stay a solid mass.
+  block('#d8c8a8', homeX, 0.04, homeZ, homeW - 0.2, 0.08, homeD - 0.2)
+  for (const wall of nursingShell.walls) {
+    block(plaster, (wall.x0 + wall.x1) / 2, lobbyH / 2, (wall.z0 + wall.z1) / 2,
+      wall.x1 - wall.x0, lobbyH, wall.z1 - wall.z0)
+    block('#e7d3ae', (wall.x0 + wall.x1) / 2, 0.31, (wall.z0 + wall.z1) / 2,
+      wall.x1 - wall.x0 + 0.06, 0.62, wall.z1 - wall.z0 + 0.06)
+  }
+  block(plaster, homeX, (roofY + lobbyH) / 2, homeZ, homeW, roofY - lobbyH, homeD)
+  block(plaster, homeX, lobbyH + 0.1, homeZ, homeW, 0.2, homeD)
+  // Floor bands and a teal cornice.
   block(ochre, homeX, 1.26, homeZ, homeW + 0.22, 0.16, homeD + 0.22)
   for (let floor = 1; floor < home.floors; floor++) {
     block('#e2cba4', homeX, floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
@@ -291,11 +497,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
   }
-  // Entrance: porch, steps, glazed doors, canopy and the name board.
-  block('#3a4744', faceX + 0.04, 1.35, doorZ, 0.1, 2.7, home.doorHalf * 2)
-  block('#6f9a8e', faceX + 0.09, 1.35, doorZ, 0.06, 2.36, home.doorHalf * 2 - 0.24)
-  block('#8a6b4f', faceX + 0.11, 1.3, doorZ - 0.62, 0.04, 2.2, 0.05)
-  block('#caa06a', faceX + 0.18, 1.35, doorZ - 0.68, 0.04, 0.18, 0.18)
+  // Entrance: porch, steps, an open doorway, canopy and the name board.
+  for (const side of [-1, 1]) {
+    block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
+  }
+  block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
+  block('#8a6b4f', faceX + 0.06, 1.3, doorZ, 0.04, 2.2, home.doorHalf * 2 - 0.3)
+  block('#caa06a', faceX + 0.12, 1.35, doorZ - 0.52, 0.04, 0.18, 0.18)
   for (const side of [-1, 1]) {
     block(plasterWarm, faceX + 0.72, 1.5, doorZ + side * (home.doorHalf + 0.55), 1.44, 3.0, 0.34)
     block(teal, faceX + 1.5, 3.12, doorZ + side * (home.doorHalf + 0.55), 0.16, 0.22, 0.42)
@@ -335,12 +543,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   block('#6d9552', gardenX, 0.004, gardenZ, gardenW, 0.008, gardenD)
   block('#7fa862', gardenX, 0.008, gardenZ, gardenW - 0.3, 0.006, gardenD - 0.3)
 
-  // Clipped hedges around the garden, with a gated opening toward the square.
-  for (const hedge of [
-    [-58.25, 12.9, 4.65, 0.14], [-53.7, 17.5, 0.14, 4.6], [-62.8, 17.5, 0.14, 4.6],
-    [-61.15, 22.1, 1.75, 0.16], [-55.35, 22.1, 1.75, 0.16],
-  ] as const) {
-    const [x, z, hx, hz] = hedge
+  // Clipped hedges around the garden, with gated openings toward the square and the back lane.
+  for (const hedge of cityGardenHedges) {
+    const x = (hedge.x0 + hedge.x1) / 2
+    const z = (hedge.z0 + hedge.z1) / 2
+    const hx = (hedge.x1 - hedge.x0) / 2
+    const hz = (hedge.z1 - hedge.z0) / 2
     block(leafDark, x, 0.35, z, hx * 2, 0.48, hz * 2)
     block(leafMid, x, 0.66, z, hx * 2 - 0.1, 0.3, hz * 2 - 0.1)
     block(leafLight, x, 0.86, z, hx * 2 - 0.28, 0.14, hz * 2 - 0.28)
