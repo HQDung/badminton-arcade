@@ -30,6 +30,7 @@ export class BlockMaterialPlugin extends MaterialPluginBase {
         { name: 'blockTime', size: 1, type: 'float' },
         { name: 'blockWave', size: 1, type: 'float' },
       ],
+      vertex: 'uniform float blockTime;\nuniform float blockWave;',
       fragment: 'uniform sampler2D blockAtlas;',
     }
   }
