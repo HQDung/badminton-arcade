@@ -18,13 +18,14 @@ export function makeSunsetSkyDome(scene: Scene, radius = 175, centerY = 0, cente
   grad.addColorStop(0.00, '#183854')
   grad.addColorStop(0.43, '#2d5776')
   // Horizon -> Zenith: honey gold -> vivid orange -> coral rose -> mauve -> twilight violet-blue
-  grad.addColorStop(0.485, '#ffbe62')
-  grad.addColorStop(0.512, '#ffd972')
-  grad.addColorStop(0.56, '#f5864c')
-  grad.addColorStop(0.63, '#dc646e')
-  grad.addColorStop(0.74, '#8a5482')
-  grad.addColorStop(0.86, '#6d4b80')
-  grad.addColorStop(1.00, '#4f4278')
+  grad.addColorStop(0.485, '#ffcf72')
+  grad.addColorStop(0.505, '#ffe08a')
+  grad.addColorStop(0.54, '#ffa458')
+  grad.addColorStop(0.60, '#f2706a')
+  grad.addColorStop(0.68, '#d0607e')
+  grad.addColorStop(0.78, '#9a5a8c')
+  grad.addColorStop(0.90, '#6e4c86')
+  grad.addColorStop(1.00, '#4c4280')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 16, 512)
   tex.wrapU = Texture.CLAMP_ADDRESSMODE
@@ -123,22 +124,22 @@ export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
   const size = 64
   const tex = new DynamicTexture('sunset ocean ripples', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
   const ctx = tex.getContext()
-  ctx.fillStyle = '#1e587a'
+  ctx.fillStyle = '#163d5c'
   ctx.fillRect(0, 0, size, size)
   // Subtle horizontal voxel wave bands
   for (let i = 0; i < 42; i++) {
     const x = (i * 19 + 5) % size
     const y = (i * 11 + 3) % size
     const w = 6 + (i % 4) * 3
-    ctx.fillStyle = i % 3 === 0 ? '#2b7194' : i % 3 === 1 ? '#174866' : '#3580a3'
+    ctx.fillStyle = i % 3 === 0 ? '#22597d' : i % 3 === 1 ? '#112f4a' : '#2d6c92'
     ctx.fillRect(x, y, w, 2)
     if (x + w > size) ctx.fillRect(0, y, x + w - size, 2)
   }
   // Tiny warm sunset glints scattered on wave crests
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 22; i++) {
     const x = (i * 23 + 9) % (size - 4)
     const y = (i * 17 + 7) % (size - 2)
-    ctx.fillStyle = '#d98f66'
+    ctx.fillStyle = i % 2 === 0 ? '#ffb36b' : '#ffd88a'
     ctx.fillRect(x, y, 3, 1)
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE

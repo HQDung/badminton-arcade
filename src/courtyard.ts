@@ -262,12 +262,19 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     [-52, 18.2, 84, 2.5], [36, 17.0, 80, 2.2], [-2, 22.0, 94, 2.4],
     [-28, 15.5, 64, 2.0], [14, 16.5, 60, 1.8], [-62, 24.0, 104, 3.0],
     [40, 26.0, 110, 2.8], [0, 30.0, 122, 3.2],
+    [-38, 17.5, 72, 1.4], [58, 19.0, 88, 1.6], [-8, 15.0, 68, 1.2],
+    [24, 21.0, 96, 2.0], [-58, 22.5, 96, 2.2], [66, 15.5, 74, 1.5],
+    [8, 26.0, 116, 2.4], [-24, 24.0, 108, 2.6],
   ]) {
     cloudBottoms.push(box('voxel cloud base', x, y, z, 5.2 * size, 0.56 * size, 2.5 * size, cloudUnderside))
     cloudBottoms.push(box('voxel cloud tail', x + 2.1 * size, y + 0.12 * size, z + 0.4 * size, 2.4 * size, 0.42 * size, 1.6 * size, cloudUnderside))
     cloudRims.push(box('voxel cloud mid', x - 0.3 * size, y + 0.44 * size, z - 0.1 * size, 4.1 * size, 0.50 * size, 2.1 * size, cloudRim))
     cloudRims.push(box('voxel cloud spur', x - 1.9 * size, y + 0.36 * size, z + 0.28 * size, 1.9 * size, 0.38 * size, 1.4 * size, cloudRim))
     cloudTops.push(box('voxel cloud crown', x - 0.55 * size, y + 0.88 * size, z - 0.16 * size, 2.6 * size, 0.42 * size, 1.5 * size, cloudCrown))
+  }
+  // Long thin sunset horizon streaks low over the ocean.
+  for (const [x, y, z, size] of [[-50, 13.5, 108, 1], [-14, 15.0, 118, 1.2], [24, 14.0, 112, 0.9], [50, 16.5, 128, 1.1]]) {
+    cloudRims.push(box('voxel horizon streak', x, y, z, 26 * size, 0.6 * size, 3 * size, cloudRim))
   }
   return { signs, cloudBottoms, cloudRims, cloudTops, villageWindows, demo, stringAt }
 }

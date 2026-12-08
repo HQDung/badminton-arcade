@@ -359,6 +359,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   let open = false
   let lite = false
+  let bloom = false
   let nightLevel = 0
   let introStartedAt: number | undefined
   let introSkipped = false
@@ -373,6 +374,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (disposed) return
     const built = buildWalkway(scene, geometry)
     built.setLite(lite)
+    built.setBloom(bloom)
     built.setLanternGlow(nightLevel)
     built.setEnabled(true)
     walkway = built
@@ -679,6 +681,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function setBloom(on: boolean) {
+    bloom = on
+    walkway?.setBloom(on)
+    frame()
+    dirty = true
+  }
+
   function setLite(on: boolean) {
     lite = on
     walkway?.setLite(on)
@@ -727,5 +736,5 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
   return { ready, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setBloom, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
 }

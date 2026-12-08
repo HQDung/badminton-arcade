@@ -14,6 +14,7 @@ export type ClubPropCallbacks = {
   replaceFlowerBeds?: () => void
   replaceLanterns?: () => void
   onLanternMeshes?: (meshes: AbstractMesh[]) => void
+  onGate?: () => void
 }
 
 export async function loadClubProps(scene: Scene, root: TransformNode, callbacks: ClubPropCallbacks) {
@@ -74,10 +75,14 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
   ]
   const lanternSpots: Placement[] = [
     // Coastal seawall front piers
+    { x: -17.4, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     { x: -13.05, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
+    { x: -8.7, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     { x: -4.35, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     { x: 4.35, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
+    { x: 8.7, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     { x: 13.05, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
+    { x: 17.4, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     // Coastal lookout balcony corners
     { x: 21.55, z: 27.6, height: 1.42, lift: 0.30, turn: -Math.PI / 2 },
     { x: 21.55, z: 34.4, height: 1.42, lift: 0.30, turn: -Math.PI / 2 },
@@ -101,7 +106,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     placeModel('badminton gate', new URL('./assets/club/badminton-gate.glb', import.meta.url).href, [
       // Prominent wooden badminton archway on the open central stone spine (inner clearance ~2.36m x 2.54m).
       { x: 0, z: 26.6, height: 3.48, lift: 0, turn: 0 },
-    ], true),
+    ], true).then(() => callbacks.onGate?.()),
     placeModel('voxel flowerbed', new URL('./assets/club/voxel-flowerbed.glb', import.meta.url).href, flowerBedSpots)
       .then(() => callbacks.replaceFlowerBeds?.()),
     placeModel('bike rack', new URL('./assets/club/bike-rack.glb', import.meta.url).href, [

@@ -3,6 +3,9 @@ export const slowMs = 33
 export const windowFrames = 60
 export const maxLevel = 3
 
+// Bloom (GlowLayer) only makes sense at full quality; the first governor step turns it off.
+export function bloomAllowed(level: number) { return level < 1 }
+
 export function makeGovernor(onLevel: (level: number) => void) {
   const alpha = 2 / (windowFrames + 1)
   let ema = 0

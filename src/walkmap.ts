@@ -90,6 +90,8 @@ export const terrace = {
   carts: [around(8.4, 35.2, 1.2, 0.6), around(-9.0, 35.6, 1.2, 0.6)],
   sign: around(6.25, 32.85, 0.32, 0.22),
   rackets: around(2.4, 33.2, 0.55, 0.12),
+  stools: [around(7.8, 34.0, 0.22, 0.22), around(9.0, 34.0, 0.22, 0.22), around(-9.6, 34.4, 0.22, 0.22), around(-8.4, 34.4, 0.22, 0.22)],
+  juiceSign: around(-7.4, 34.3, 0.2, 0.2),
 }
 
 export const solids = {
@@ -97,6 +99,7 @@ export const solids = {
   open: [...structuralPosts, ...scenery.benches, ...scenery.chairs, ...scenery.leaves,
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
     terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
+    ...terrace.stools, terrace.juiceSign,
     ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks],
 }
 

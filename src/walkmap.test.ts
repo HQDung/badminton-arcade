@@ -193,7 +193,7 @@ describe('walkmap', () => {
 
 describe('seaside terrace court', () => {
   it('registers every terrace solid rect in solids.open', () => {
-    for (const rect of [terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets]) {
+    for (const rect of [terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets, ...terrace.stools, terrace.juiceSign]) {
       expect(solids.open).toContain(rect)
     }
   })
@@ -207,6 +207,14 @@ describe('seaside terrace court', () => {
 
   it('routes onto the court east side and arrives within 0.1 of the target', () => {
     const target = { x: 3, z: 36.3 }
+    const path = route(startOutside, target, true)
+    expect(path.length).toBeGreaterThan(0)
+    const end = walk(startOutside, target, true, path)
+    expect(Math.hypot(end.x - target.x, end.z - target.z)).toBeLessThanOrEqual(0.1)
+  })
+
+  it('routes to the counter front of the red cart and arrives within 0.1', () => {
+    const target = { x: 8.4, z: 33.4 }
     const path = route(startOutside, target, true)
     expect(path.length).toBeGreaterThan(0)
     const end = walk(startOutside, target, true, path)
