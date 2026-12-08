@@ -1,7 +1,7 @@
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import type { Light } from '@babylonjs/core/Lights/light'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import type { StaticPlacement } from './staticPlacement'
@@ -14,7 +14,7 @@ type StaticModule = {
 }
 
 export async function loadStaticModules(scene: Scene, modules: StaticModule[], onLoaded: () => void,
-  parent?: TransformNode, bounce?: HemisphericLight) {
+  parent?: TransformNode, lights?: Light[]) {
   const staging = new TransformNode('Forma module placement', scene)
   staging.setEnabled(false)
   const results = await Promise.allSettled(modules.map(async (module) => {
@@ -84,8 +84,8 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
       batch.freezeWorldMatrix()
       batches.push(batch)
     }
-    // Configure the exterior bounce before compilation so the first visible frame uses the same lights.
-    if (bounce) bounce.includedOnlyMeshes.push(...batches)
+    // Configure exterior lights before compilation so the first visible frame uses the same lighting.
+    if (lights) for (const light of lights) light.includedOnlyMeshes.push(...batches)
     await Promise.all(batches.map((batch) => batch.material!.forceCompilationAsync(batch)))
     if (scene.isDisposed) return
     for (const { fallback } of loaded) {
@@ -94,7 +94,9 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
     for (const batch of batches) batch.setEnabled(true)
     onLoaded()
   } catch (error) {
-    if (bounce) bounce.includedOnlyMeshes = bounce.includedOnlyMeshes.filter((mesh) => !batches.includes(mesh as Mesh))
+    if (lights) {
+      for (const light of lights) light.includedOnlyMeshes = light.includedOnlyMeshes.filter((mesh) => !batches.includes(mesh as Mesh))
+    }
     for (const batch of batches) batch.dispose()
     throw error
   } finally {
