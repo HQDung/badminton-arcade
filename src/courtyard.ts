@@ -1,3 +1,4 @@
+import type { BlockPattern } from './blockStyle'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -10,7 +11,7 @@ import { anchors as juiceAnchors } from './assets/club/juice-stand.json'
 
 export type StallFallback = 'juice' | 'strings' | 'stringMachine'
 
-type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => Mesh
+type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
 export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void, selectFallback: (stall?: StallFallback) => void) {
   const { paint, box, blockBeam } = geometry
@@ -211,11 +212,11 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Terraced headland across the water on the +x side: stone sides, grass-green terrace tops.
   block('#8f7566', 21, -0.27, 53, 18, 0.94, 14)
-  block('#4f7842', 21, 0.14, 53, 18, 0.12, 14)
+  block('#4f7842', 21, 0.14, 53, 18, 0.12, 14, undefined, 'grass')
   block('#8f7566', 23.5, 0.8, 54.5, 13, 1.2, 11)
-  block('#5c7840', 23.5, 1.34, 54.5, 13, 0.12, 11)
+  block('#5c7840', 23.5, 1.34, 54.5, 13, 0.12, 11, undefined, 'grass')
   block('#8f7566', 26, 2.0, 56, 8, 1.2, 8)
-  block('#4f7842', 26, 2.54, 56, 8, 0.12, 8)
+  block('#4f7842', 26, 2.54, 56, 8, 0.12, 8, undefined, 'grass')
 
   const houses: readonly [number, number, number, number, number, number][] = [
     [14.8, 0.2, 52.5, 5.2, 3.2, 4.6],

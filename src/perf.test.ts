@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { bloomAllowed, makeGovernor } from './perf'
+import { makeGovernor, shaderFx } from './perf'
 
-describe('bloomAllowed', () => {
-  it('allows bloom only at full quality', () => {
-    expect(bloomAllowed(0)).toBe(true)
-    expect(bloomAllowed(1)).toBe(false)
-    expect(bloomAllowed(2)).toBe(false)
-    expect(bloomAllowed(3)).toBe(false)
+describe('shaderFx', () => {
+  it('enables everything at level 0', () => {
+    expect(shaderFx(0)).toEqual({ bloom: true, godRays: true, reflections: true, shadows: true, waving: true })
+  })
+
+  it('drops bloom, god rays and reflections at level 1', () => {
+    expect(shaderFx(1)).toEqual({ bloom: false, godRays: false, reflections: false, shadows: true, waving: true })
+  })
+
+  it('drops shadows and waving at level 2', () => {
+    expect(shaderFx(2)).toEqual({ bloom: false, godRays: false, reflections: false, shadows: false, waving: false })
+  })
+
+  it('keeps everything off at level 3', () => {
+    expect(shaderFx(3)).toEqual({ bloom: false, godRays: false, reflections: false, shadows: false, waving: false })
   })
 })
 

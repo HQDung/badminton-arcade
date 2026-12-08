@@ -1,0 +1,97 @@
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase'
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer'
+import type { Material } from '@babylonjs/core/Materials/material'
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture'
+import type { Scene } from '@babylonjs/core/scene'
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
+import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine'
+import type { SubMesh } from '@babylonjs/core/Meshes/subMesh'
+import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines'
+import { fxUniforms } from './shaderFx.hot'
+
+// Minecraft-style full-block texturing for the vertex-coloured walkway blocks.
+// Pattern id rides in UV2.u per vertex; fragment box-projects world position onto the atlas.
+export class BlockMaterialPlugin extends MaterialPluginBase {
+  private readonly atlas: BaseTexture
+
+  constructor(material: Material, atlas: BaseTexture) {
+    super(material, 'BlockFx', 200)
+    this.atlas = atlas
+    this._enable(true)
+  }
+
+  getClassName() {
+    return 'BlockMaterialPlugin'
+  }
+
+  getUniforms() {
+    return {
+      ubo: [
+        { name: 'blockTime', size: 1, type: 'float' },
+        { name: 'blockWave', size: 1, type: 'float' },
+      ],
+      vertex: 'uniform float blockTime;\nuniform float blockWave;',
+      fragment: 'uniform sampler2D blockAtlas;',
+    }
+  }
+
+  getAttributes(attributes: string[]) {
+    if (!attributes.includes('uv2')) attributes.push('uv2')
+  }
+
+  getSamplers(samplers: string[]) {
+    samplers.push('blockAtlas')
+  }
+
+  bindForSubMesh(uniformBuffer: UniformBuffer, _scene: Scene, _engine: AbstractEngine, _subMesh: SubMesh) {
+    uniformBuffer.updateFloat('blockTime', fxUniforms.time)
+    uniformBuffer.updateFloat('blockWave', fxUniforms.wave)
+    uniformBuffer.setTexture('blockAtlas', this.atlas)
+  }
+
+  getCustomCode(shaderType: string): { [pointName: string]: string } {
+    if (shaderType === 'vertex') {
+      return {
+        CUSTOM_VERTEX_DEFINITIONS: `
+#ifndef UV2
+attribute vec2 uv2;
+#endif
+varying float vBlockPattern;`,
+        CUSTOM_VERTEX_UPDATE_WORLDPOS: `
+vBlockPattern = uv2.x;
+if (blockWave > 0.5 && uv2.x > 3.5 && uv2.x < 4.5) {
+  float leafPhase = worldPos.x * 0.8 + worldPos.z * 0.6;
+  worldPos.x += 0.035 * sin(blockTime * 1.7 + leafPhase) + 0.012 * sin(blockTime * 3.1 + leafPhase * 1.7);
+  worldPos.z += 0.028 * cos(blockTime * 1.5 + leafPhase * 1.3);
+}`,
+      }
+    }
+    return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+varying float vBlockPattern;`,
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
+{
+  vec3 blockN = abs(normalize(vNormalW));
+  vec2 blockPlane;
+  if (blockN.y >= blockN.x && blockN.y >= blockN.z) blockPlane = vPositionW.xz;
+  else if (blockN.x >= blockN.z) blockPlane = vPositionW.zy;
+  else blockPlane = vPositionW.xy;
+  vec2 blockTile = fract(blockPlane * 2.0);
+  vec2 blockAtlasUV = vec2((vBlockPattern + blockTile.x) / 8.0, blockTile.y);
+  float blockTex = texture2D(blockAtlas, blockAtlasUV).r;
+  float blockDist = length(vEyePosition.xyz - vPositionW);
+  float blockFade = smoothstep(30.0, 60.0, blockDist);
+  blockTex = mix(blockTex, 1.0, blockFade);
+  baseColor.rgb *= 0.72 + 0.56 * blockTex;
+}`,
+    }
+  }
+
+  prepareDefinesBeforeAttributes(_defines: MaterialDefines, _scene: Scene, _mesh: AbstractMesh) {
+    // Pattern ids live in UV2; nothing to toggle — the wave is uniform-driven.
+  }
+}
+
+export function attachBlockMaterial(material: Material, atlas: BaseTexture) {
+  return new BlockMaterialPlugin(material, atlas)
+}
