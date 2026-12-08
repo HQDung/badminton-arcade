@@ -1,4 +1,4 @@
-import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import type { Light } from '@babylonjs/core/Lights/light'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
@@ -21,6 +21,6 @@ export type EntryModule = {
   fallback: Mesh[]
 }
 
-export function loadEntryModules(scene: Scene, modules: EntryModule[], onLoaded: () => void, parent?: TransformNode, bounce?: HemisphericLight) {
-  return loadStaticModules(scene, modules.map((module) => ({ ...module, url: urls[module.name] })), onLoaded, parent, bounce)
+export function loadEntryModules(scene: Scene, modules: EntryModule[], onLoaded: () => void, parent?: TransformNode, lights?: Light[]) {
+  return loadStaticModules(scene, modules.map((module) => ({ ...module, url: urls[module.name] })), onLoaded, parent, lights)
 }

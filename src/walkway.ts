@@ -24,6 +24,7 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
 import { ColorCurves } from '@babylonjs/core/Materials/colorCurves'
+import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imageProcessingConfiguration'
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
 import { VolumetricLightScatteringPostProcess } from '@babylonjs/core/PostProcesses/volumetricLightScatteringPostProcess'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
@@ -871,13 +872,13 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // Warm-cool sunset HemisphericLight + low-angle golden-orange DirectionalLight from the horizon sun.
   const sun = new HemisphericLight('courtyard sun bounce', vector(0.25, 0.85, -0.45), scene)
-  sun.intensity = 1.05
-  sun.diffuse = Color3.FromHexString('#ffc6a0')
-  sun.groundColor = Color3.FromHexString('#7a4e5e')
+  sun.intensity = 0.6
+  sun.diffuse = Color3.FromHexString('#c7bdf0')
+  sun.groundColor = Color3.FromHexString('#5a3a34')
   // Key light comes from the sea-side sun so shadows stretch back toward the camera.
   const sunsetKey = new DirectionalLight('courtyard sunset key', vector(0.42, -0.36, -0.83), scene)
-  sunsetKey.intensity = 1.5
-  sunsetKey.diffuse = Color3.FromHexString('#ffa95a')
+  sunsetKey.intensity = 2.4
+  sunsetKey.diffuse = Color3.FromHexString('#ffb064')
   const outdoorLit = [...rendered, ...Object.values(stallModules).flatMap((modules) => modules.flatMap((module) => module.fallback))]
   sun.includedOnlyMeshes = outdoorLit
   sunsetKey.includedOnlyMeshes = outdoorLit
@@ -957,11 +958,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   lite.push(leafShadowMesh)
   // Warm honey-gold additive glow pools cast onto the cobblestone plaza around lanterns & the badminton gate (1 draw call).
   const lanternGlowSpots = [
-    ...lanternSpots.map(({ x, z }) => ({ x, z, y: 0.018, scale: [2.1, 1, 2.1] })),
+    ...lanternSpots.map(({ x, z }) => ({ x, z, y: 0.018, scale: [2.8, 1, 2.8] })),
     { x: -1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
     { x: 1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
   ]
-  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,190,72', 0.32), true), lanternGlowSpots))
+  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,170,60', 0.5), true), lanternGlowSpots))
 
   // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
   const butterflyMesh = shape('walkway voxel butterflies', [
@@ -1117,7 +1118,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const shadowGen = new ShadowGenerator(1024, sunsetKey)
   shadowGen.filter = ShadowGenerator.FILTER_PCF
   shadowGen.filteringQuality = ShadowGenerator.QUALITY_MEDIUM
-  shadowGen.setDarkness(0.35)
+  shadowGen.setDarkness(0.3)
   shadowGen.bias = 0.0018
   shadowGen.normalBias = 0.02
   sunsetKey.autoUpdateExtends = false
@@ -1177,9 +1178,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   gradeCurves.highlightsSaturation = 12
   gradeCurves.shadowsHue = 280
   gradeCurves.shadowsSaturation = 22
+  scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES
   scene.imageProcessingConfiguration.colorCurvesEnabled = true
   scene.imageProcessingConfiguration.colorCurves = gradeCurves
-  scene.imageProcessingConfiguration.exposure = 1.05
 
   let hasCoastalTrees = false
   let hasVoxelFlowers = false
@@ -1189,7 +1190,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const fxState = { bloom: false, godRays: false, reflections: false, shadows: false, waving: false }
   let hasGate = false
   let outsideNow = true
+  const OUTDOOR_EXPOSURE = 1.4
   function apply() {
+    const outdoorGrade = enabled && outsideNow
+    scene.imageProcessingConfiguration.toneMappingEnabled = outdoorGrade
+    scene.imageProcessingConfiguration.exposure = outdoorGrade ? OUTDOOR_EXPOSURE : 1.05
     const motion = fxState.waving && !reduced
     fxUniforms.wave = motion ? 1 : 0
     glowLayer.isEnabled = fxState.bloom && enabled && !reduced
@@ -1224,6 +1229,18 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     blobShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
     leafShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
   }
+  function relight() {
+    const loaded = props.getChildMeshes()
+    const lit = [...outdoorLit, ...loaded]
+    sun.includedOnlyMeshes = lit
+    sunsetKey.includedOnlyMeshes = lit
+    for (const light of hallLights) light.excludedMeshes = lit
+    const renderList = shadowGen.getShadowMap()?.renderList
+    for (const mesh of loaded) {
+      mesh.receiveShadows = true
+      if (renderList && !renderList.includes(mesh)) shadowGen.addShadowCaster(mesh, false)
+    }
+  }
   apply()
   return {
     stringAt: courtyard.stringAt,
@@ -1255,22 +1272,24 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         }),
       ])
       if (!scene.isDisposed) {
-        const loaded = props.getChildMeshes()
-        sun.includedOnlyMeshes = [...outdoorLit, ...loaded]
-        sunsetKey.includedOnlyMeshes = [...outdoorLit, ...loaded]
-        for (const light of hallLights) light.excludedMeshes = [...outdoorLit, ...loaded]
-        for (const mesh of loaded) shadowGen.addShadowCaster(mesh, false)
+        relight()
         for (const boat of glbBoats) oceanMirror.renderList?.push(...boat.getChildMeshes())
         apply()
       }
     },
     async loadArchitecture(onLoaded: () => void) {
       const { loadEntryModules } = await import('./entryModuleModels')
-      if (!scene.isDisposed) await loadEntryModules(scene, Array.from(entryModules.values()), onLoaded, props)
+      if (!scene.isDisposed) {
+        await loadEntryModules(scene, Array.from(entryModules.values()), onLoaded, props, [sun, sunsetKey])
+        if (!scene.isDisposed) relight()
+      }
     },
     async loadStall(stall: Stall, onLoaded: () => void) {
       const { loadEntryModules } = await import('./entryModuleModels')
-      if (!scene.isDisposed) await loadEntryModules(scene, stallModules[stall], onLoaded, props, sun)
+      if (!scene.isDisposed) {
+        await loadEntryModules(scene, stallModules[stall], onLoaded, props, [sun, sunsetKey])
+        if (!scene.isDisposed) relight()
+      }
     },
     setEnabled(on: boolean) {
       enabled = on
