@@ -325,7 +325,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach)
-  let inLobby = false
+  let inLobby = true
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
   const rivals: Partial<Record<Opponent, Rival>> = {}
