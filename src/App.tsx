@@ -189,7 +189,7 @@ export function App() {
       await game.ready
       if (mounted) {
         if (questRef.current.status === 'equipped') game.setGripColor(lilacGrip)
-        await start('kiki', false)
+        await start('kiki', false, false)
       }
     }).catch(() => {
       if (!mounted) return
@@ -279,10 +279,10 @@ export function App() {
     return () => window.removeEventListener('keydown', move)
   }, [phase, movement, canSwing])
 
-  async function start(rival: Opponent = 'kiki', enter = false) {
+  async function start(rival: Opponent = 'kiki', enter = false, unlockAudio = true) {
     const game = controller.current
     if (!game || preparing.current) return
-    game.unlockAudio()
+    if (unlockAudio) game.unlockAudio()
     const pending = game.prepare(rival)
     if (pending) {
       preparing.current = true

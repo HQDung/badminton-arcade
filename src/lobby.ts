@@ -372,7 +372,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let camHeight = 0
   let settled = true
 
-  const walkwayReady = import('./walkway').then(async ({ buildWalkway }) => {
+  let warm!: () => void
+  const warmed = new Promise<void>((resolve) => { warm = resolve })
+  const walkwayReady = warmed.then(() => import('./walkway')).then(async ({ buildWalkway }) => {
     if (disposed) return
     const built = buildWalkway(scene, geometry)
     built.setLite(lite)
@@ -743,6 +745,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { ready, reset, frame, tap, render, rotate,
+  return { ready, warm, reset, frame, tap, render, rotate,
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
 }
