@@ -7,6 +7,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Light } from '@babylonjs/core/Lights/light'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import '@babylonjs/core/Materials/PBR/pbrMaterial.pure.js'
+import '@babylonjs/loaders/glTF/2.0/pbrMaterialLoadingAdapter.js'
 import type { StaticPlacement } from './staticPlacement'
 
 type StaticModule = {
