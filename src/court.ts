@@ -568,6 +568,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     drawRallyFrame(state, at, rallyCue(state, at, player.position.x, player.position.z), rallyMatch.lastSwing)
     if (state.phase === 'finished' && at - state.result.at >= 380) {
       origin = undefined
+      lobby.warm()
       callbacks.onFinish(rallyMatch.review)
     }
   }
@@ -966,10 +967,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       )
     }
     courtPropsPromise = Promise.all(tasks).then(() => {
-      if (!scene.isDisposed) {
-        lobby.warm()
-        venue.loadSailboats()
-      }
+      if (!scene.isDisposed) venue.loadSailboats()
     })
     return courtPropsPromise
   }
