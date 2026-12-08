@@ -1,0 +1,1 @@
+export{r as volumetricLightScatteringPixelShaderWGSL}from"./walkway-bWuY0tqU.js";
