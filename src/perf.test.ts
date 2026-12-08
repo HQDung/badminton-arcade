@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { makeGovernor } from './perf'
+import { bloomAllowed, makeGovernor } from './perf'
+
+describe('bloomAllowed', () => {
+  it('allows bloom only at full quality', () => {
+    expect(bloomAllowed(0)).toBe(true)
+    expect(bloomAllowed(1)).toBe(false)
+    expect(bloomAllowed(2)).toBe(false)
+    expect(bloomAllowed(3)).toBe(false)
+  })
+})
 
 describe('governor', () => {
   it('steps down once the EMA stays above 33 ms for 60 frames, then waits for a fresh window', () => {

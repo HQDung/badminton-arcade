@@ -72,9 +72,7 @@ export const scenery = {
     { kind: 'conifer', x: -14.1, z: 23.9, size: 0.9 },
     { kind: 'slender', x: -15.1, z: 31.7, size: 1.29 }, { kind: 'slender', x: 15.2, z: 33.5, size: 1.35 },
     { kind: 'slender', x: 15.25, z: 25.9, size: 1.17 },
-    { kind: 'conifer', x: -9.5, z: 39.4, size: 2.6 }, { kind: 'conifer', x: -3, z: 40.6, size: 3 },
-    { kind: 'conifer', x: 4.2, z: 39.8, size: 2.8 }, { kind: 'conifer', x: 10.4, z: 40.9, size: 2.5 },
-    { kind: 'round', x: -16.5, z: 41, size: 2.6 }, { kind: 'round', x: 16.8, z: 41, size: 2.4 },
+    { kind: 'round', x: -16.5, z: 40.4, size: 2.6 }, { kind: 'round', x: 16.8, z: 40.4, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
 }
 // Tree trunks in the forecourt (the background ring behind the wall is decoration only).
@@ -82,10 +80,26 @@ const trunks = scenery.trees.slice(0, 10).map(({ x, z }) => around(x, z, 0.22, 0
 
 const structuralPosts = [...scenery.columns, ...scenery.posts, ...scenery.shelterPosts]
 
+// Seaside terrace badminton court on the plaza's ocean side: the painted surface is walkable,
+// everything else (net, hedges, lanterns, carts, sign, racket stand) is solid.
+export const terrace = {
+  court: around(0, 36.3, 5.09, 2.32),
+  net: around(0, 36.3, 0.08, 2.45),
+  hedges: [around(-3.65, 33.55, 1.75, 0.18), around(3.65, 33.55, 1.75, 0.18)],
+  lanterns: [around(-5.75, 33.55, 0.26, 0.26), around(5.75, 33.55, 0.26, 0.26)],
+  carts: [around(8.4, 35.2, 1.2, 0.6), around(-9.0, 35.6, 1.2, 0.6)],
+  sign: around(6.25, 32.85, 0.32, 0.22),
+  rackets: around(2.4, 33.2, 0.55, 0.12),
+  stools: [around(7.8, 34.0, 0.22, 0.22), around(9.0, 34.0, 0.22, 0.22), around(-9.6, 34.4, 0.22, 0.22), around(-8.4, 34.4, 0.22, 0.22)],
+  juiceSign: around(-7.4, 34.3, 0.2, 0.2),
+}
+
 export const solids = {
   closed: [],
   open: [...structuralPosts, ...scenery.benches, ...scenery.chairs, ...scenery.leaves,
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
+    terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
+    ...terrace.stools, terrace.juiceSign,
     ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks],
 }
 

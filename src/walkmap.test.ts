@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceWalkRoute, cameraCeiling, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -188,5 +188,42 @@ describe('walkmap', () => {
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true)).toBe(1)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true, true)).toBeCloseTo(0.766, 2)
     expect(clipCamera({ x: 5, z: 12 }, { x: 0, z: 9 }, true)).toBeCloseTo(0.766, 2)
+  })
+})
+
+describe('seaside terrace court', () => {
+  it('registers every terrace solid rect in solids.open', () => {
+    for (const rect of [terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets, ...terrace.stools, terrace.juiceSign]) {
+      expect(solids.open).toContain(rect)
+    }
+  })
+
+  it('blocks walking straight through the net', () => {
+    const at = { x: -3, z: 36.3 }
+    const route2 = { waypoints: [{ x: 3, z: 36.3 }], blockedFor: 0 }
+    for (let i = 0; i < 100; i++) advanceWalkRoute(at, route2, 0.1, true)
+    expect(at.x).toBeLessThan(0)
+  })
+
+  it('routes onto the court east side and arrives within 0.1 of the target', () => {
+    const target = { x: 3, z: 36.3 }
+    const path = route(startOutside, target, true)
+    expect(path.length).toBeGreaterThan(0)
+    const end = walk(startOutside, target, true, path)
+    expect(Math.hypot(end.x - target.x, end.z - target.z)).toBeLessThanOrEqual(0.1)
+  })
+
+  it('routes to the counter front of the red cart and arrives within 0.1', () => {
+    const target = { x: 8.4, z: 33.4 }
+    const path = route(startOutside, target, true)
+    expect(path.length).toBeGreaterThan(0)
+    const end = walk(startOutside, target, true, path)
+    expect(Math.hypot(end.x - target.x, end.z - target.z)).toBeLessThanOrEqual(0.1)
+  })
+
+  it('keeps the spine gap between the hedges open', () => {
+    const point = constrain({ x: 0, z: 33.55 }, true)
+    expect(point.x).toBe(0)
+    expect(point.z).toBe(33.55)
   })
 })
