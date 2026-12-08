@@ -16,35 +16,184 @@ type StaticModule = {
   fallback: Mesh[]
 }
 
-export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacement[]): Map<string, { material: Material; data: VertexData }> {
-  const extracted = sources.filter((source) => source.material && source.getTotalVertices() > 0).map((source) => ({
-    source,
-    world: source.computeWorldMatrix(true),
-    data: VertexData.ExtractFromMesh(source, true, true),
-  }))
-  const byMaterial = new Map<string, { material: Material; parts: VertexData[] }>()
-  for (const { position, scale, rotation = 0, roll = 0 } of placements) {
-    const placementMatrix = Matrix.Compose(
-      scale ? new Vector3(...scale) : Vector3.One(),
-      Quaternion.RotationYawPitchRoll(rotation, 0, roll),
-      new Vector3(...position),
-    )
-    for (const { source, world, data } of extracted) {
-      const material = source.material!
-      const transformed = data.clone()
-      transformed.transform(world.multiply(placementMatrix))
-      const batch = byMaterial.get(material.name) ?? { material, parts: [] }
-      batch.parts.push(transformed)
-      byMaterial.set(material.name, batch)
+type StaticBatch = {
+  sources: Mesh[]
+  placements: StaticPlacement[]
+}
+
+type ExtractedSource = {
+  world: Matrix
+  data: VertexData
+  vertices: number
+  indices: number
+}
+
+type MaterialBatch = {
+  material: Material
+  totalVertices: number
+  totalIndices: number
+  attributes?: {
+    positions: boolean
+    normals: boolean
+    uvs: boolean
+    colors: boolean
+  }
+  positions?: Float32Array
+  normals?: Float32Array
+  uvs?: Float32Array
+  colors?: Float32Array
+  indices?: Uint32Array
+  positionOffset: number
+  normalOffset: number
+  uvOffset: number
+  colorOffset: number
+  vertexOffset: number
+  indexOffset: number
+}
+
+const bakeVector = Vector3.Zero()
+const attributeError = 'Cannot merge vertex data that do not have the same set of attributes'
+
+function copyAttribute(target: Float32Array, source: ArrayLike<number>, offset: number) {
+  for (let index = 0; index < source.length; index++) target[offset + index] = source[index]
+}
+
+function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Material; data: VertexData }> {
+  const extracted = new Map<Mesh, ExtractedSource>()
+  const extract = (source: Mesh) => {
+    let item = extracted.get(source)
+    if (!item) {
+      const data = VertexData.ExtractFromMesh(source, false, false)
+      item = {
+        world: source.computeWorldMatrix(true),
+        data,
+        vertices: data.positions ? data.positions.length / 3 : 0,
+        indices: data.indices?.length ?? 0,
+      }
+      extracted.set(source, item)
+    }
+    return item
+  }
+  const placementMatrices = batches.map((batch) => batch.placements.map(({ position, scale, rotation = 0, roll = 0 }) => Matrix.Compose(
+    scale ? new Vector3(...scale) : Vector3.One(),
+    Quaternion.RotationYawPitchRoll(rotation, 0, roll),
+    new Vector3(...position),
+  )))
+  const byMaterial = new Map<string, MaterialBatch>()
+
+  for (const [batchIndex, batch] of batches.entries()) {
+    for (const source of batch.sources) {
+      if (!source.material || source.getTotalVertices() === 0) continue
+      const item = extract(source)
+      const material = source.material
+      const attributes = {
+        positions: !!item.data.positions,
+        normals: !!item.data.normals,
+        uvs: !!item.data.uvs,
+        colors: !!item.data.colors,
+      }
+      let group = byMaterial.get(material.name)
+      if (!group) {
+        group = {
+          material,
+          totalVertices: 0,
+          totalIndices: 0,
+          attributes,
+          positionOffset: 0,
+          normalOffset: 0,
+          uvOffset: 0,
+          colorOffset: 0,
+          vertexOffset: 0,
+          indexOffset: 0,
+        }
+        byMaterial.set(material.name, group)
+      } else if (!group.attributes
+        || group.attributes.positions !== attributes.positions
+        || group.attributes.normals !== attributes.normals
+        || group.attributes.uvs !== attributes.uvs
+        || group.attributes.colors !== attributes.colors) {
+        throw new Error(attributeError)
+      }
+      const copies = placementMatrices[batchIndex].length
+      group.totalVertices += item.vertices * copies
+      group.totalIndices += item.indices * copies
     }
   }
+
+  for (const group of byMaterial.values()) {
+    if (!group.attributes?.positions) throw new Error(attributeError)
+    group.positions = new Float32Array(group.totalVertices * 3)
+    if (group.attributes.normals) group.normals = new Float32Array(group.totalVertices * 3)
+    if (group.attributes.uvs) group.uvs = new Float32Array(group.totalVertices * 2)
+    if (group.attributes.colors) group.colors = new Float32Array(group.totalVertices * 4)
+    group.indices = new Uint32Array(group.totalIndices)
+  }
+
+  for (const [batchIndex, batch] of batches.entries()) {
+    for (const placementMatrix of placementMatrices[batchIndex]) {
+      for (const source of batch.sources) {
+        if (!source.material || source.getTotalVertices() === 0) continue
+        const item = extract(source)
+        const group = byMaterial.get(source.material.name)!
+        const matrix = item.world.multiply(placementMatrix)
+        const sourcePositions = item.data.positions!
+        for (let index = 0; index < sourcePositions.length; index += 3) {
+          Vector3.TransformCoordinatesFromFloatsToRef(sourcePositions[index], sourcePositions[index + 1], sourcePositions[index + 2], matrix, bakeVector)
+          group.positions![group.positionOffset + index] = bakeVector.x
+          group.positions![group.positionOffset + index + 1] = bakeVector.y
+          group.positions![group.positionOffset + index + 2] = bakeVector.z
+        }
+        group.positionOffset += sourcePositions.length
+        if (group.normals && item.data.normals) {
+          const sourceNormals = item.data.normals
+          for (let index = 0; index < sourceNormals.length; index += 3) {
+            Vector3.TransformNormalFromFloatsToRef(sourceNormals[index], sourceNormals[index + 1], sourceNormals[index + 2], matrix, bakeVector)
+            group.normals[group.normalOffset + index] = bakeVector.x
+            group.normals[group.normalOffset + index + 1] = bakeVector.y
+            group.normals[group.normalOffset + index + 2] = bakeVector.z
+          }
+          group.normalOffset += sourceNormals.length
+        }
+        if (group.uvs && item.data.uvs) {
+          copyAttribute(group.uvs, item.data.uvs, group.uvOffset)
+          group.uvOffset += item.data.uvs.length
+        }
+        if (group.colors && item.data.colors) {
+          copyAttribute(group.colors, item.data.colors, group.colorOffset)
+          group.colorOffset += item.data.colors.length
+        }
+        if (item.data.indices) {
+          const flip = matrix.determinant() < 0
+          for (let index = 0; index < item.data.indices.length; index += 3) {
+            const first = item.data.indices[index] + group.vertexOffset
+            const second = item.data.indices[index + 1] + group.vertexOffset
+            const third = item.data.indices[index + 2] + group.vertexOffset
+            group.indices![group.indexOffset + index] = first
+            group.indices![group.indexOffset + index + 1] = flip ? third : second
+            group.indices![group.indexOffset + index + 2] = flip ? second : third
+          }
+          group.indexOffset += item.data.indices.length
+        }
+        group.vertexOffset += item.vertices
+      }
+    }
+  }
+
   const result = new Map<string, { material: Material; data: VertexData }>()
-  for (const [name, { material, parts }] of byMaterial) {
-    const [first, ...rest] = parts
-    first.merge(rest, true)
-    result.set(name, { material, data: first })
+  for (const [name, group] of byMaterial) {
+    const data = new VertexData()
+    data.positions = group.positions ?? null
+    data.normals = group.normals ?? null
+    data.uvs = group.uvs ?? null
+    data.colors = group.colors ?? null
+    data.indices = group.indices ?? null
+    result.set(name, { material: group.material, data })
   }
   return result
+}
+
+export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacement[]): Map<string, { material: Material; data: VertexData }> {
+  return bakeStaticBatches([{ sources, placements }])
 }
 
 export async function loadStaticModules(scene: Scene, modules: StaticModule[], onLoaded: () => void,
@@ -63,11 +212,9 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
           if (mesh instanceof Mesh && mesh.material && mesh.getTotalVertices()) sources.push(mesh)
         }
       }
-      if (sources.length === 0) throw new Error('No renderable geometry')
-      const baked = bakeStaticPlacements(sources, module.placements)
-      if (baked.size === 0) throw new Error('No renderable geometry')
+      if (sources.length === 0 || module.placements.length === 0) throw new Error('No renderable geometry')
       scene.onDisposeObservable.addOnce(() => asset.dispose())
-      return { module, baked }
+      return { module, sources, placements: module.placements }
     } catch (error) {
       asset.dispose()
       throw error
@@ -77,7 +224,7 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
   if (scene.isDisposed) return
 
   const loaded = []
-  const byMaterial = new Map<string, { material: Material; parts: VertexData[] }>()
+  const batchesToBake: StaticBatch[] = []
   for (const [index, result] of results.entries()) {
     if (result.status === 'rejected') {
       console.warn(`Forma module ${modules[index].name} unavailable.`, result.reason)
@@ -85,21 +232,16 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
     }
     if (!result.value) continue
     loaded.push(result.value.module)
-    for (const [name, { material, data }] of result.value.baked) {
-      // Forma uses matching PBR settings for each shared material name across these files.
-      const batch = byMaterial.get(name) ?? { material, parts: [] }
-      batch.parts.push(data)
-      byMaterial.set(name, batch)
-    }
+    batchesToBake.push({ sources: result.value.sources, placements: result.value.placements })
   }
 
+  // Forma uses matching PBR settings for each shared material name across these files.
+  const baked = bakeStaticBatches(batchesToBake)
   const batches: Mesh[] = []
   try {
-    for (const [name, { material, parts }] of byMaterial) {
+    for (const [name, { material, data }] of baked) {
       const batch = new Mesh(`Forma static: ${name}`, scene)
-      const [first, ...rest] = parts
-      first.merge(rest, true)
-      first.applyToMesh(batch)
+      data.applyToMesh(batch)
       batch.material = material
       batch.parent = parent ?? null
       batch.isPickable = false
