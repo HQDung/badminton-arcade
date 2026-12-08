@@ -13,7 +13,7 @@ A build + vitest + one screenshot loop has five blindspots this skill exists to 
 
 ```bash
 npm run build   # skip only if dist/ is already built from this exact tree
-RUN_ID=<id> PORT=<port> .cursor/skills/verify-badminton-arcade/scripts/verify-server.sh start
+RUN_ID=<id> PORT=<port> .agents/skills/verify-badminton-arcade/scripts/verify-server.sh start
 ```
 
 The script prints `URL=`, `PID=`, `STATE_DIR=`, `EVIDENCE_DIR=`. Ready means both:
@@ -24,7 +24,7 @@ The script prints `URL=`, `PID=`, `STATE_DIR=`, `EVIDENCE_DIR=`. Ready means bot
 ## Doctor
 
 ```bash
-RUN_ID=<id> PORT=<port> .cursor/skills/verify-badminton-arcade/scripts/verify-server.sh doctor
+RUN_ID=<id> PORT=<port> .agents/skills/verify-badminton-arcade/scripts/verify-server.sh doctor
 ```
 
 Must print `OK: url=... pid=... sha=... evidence=...` followed by a `bundle:` readout of `dist/assets/*.js` sizes (largest chunk in kB, total JS) — record it in the evidence notes so PRs track bundle deltas. Then browser-level health:
@@ -94,7 +94,7 @@ Save everything under `/tmp/verify-badminton-arcade-evidence/<RUN_ID>/`. A featu
 ## Cleanup
 
 ```bash
-RUN_ID=<id> PORT=<port> .cursor/skills/verify-badminton-arcade/scripts/verify-server.sh stop
+RUN_ID=<id> PORT=<port> .agents/skills/verify-badminton-arcade/scripts/verify-server.sh stop
 ```
 
 Close the browser tabs you opened. Never kill by process name (`pkill`, `killall`) — only the recorded PID. Evidence survives cleanup: `stop` never removes `EVIDENCE_DIR`.
