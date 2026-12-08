@@ -352,6 +352,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
         if (!scene.isDisposed) {
           readyRivals.add(opponent)
+          lobby.warm()
+          venue.loadSailboats()
           needsRender = true
         }
       })
@@ -1051,6 +1053,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prepare,
     unlockAudio: audio.unlock,
     returnToHall() {
+      lobby.warm()
       inLobby = true
       origin = undefined
       entrance = undefined

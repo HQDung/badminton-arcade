@@ -560,15 +560,20 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   const boatRot = Quaternion.Identity()
   const boatPos = Vector3.Zero()
   let glbHorizonBoats: TransformNode[] = []
-  void import('./clubProps').then(({ loadSunsetSailboats }) => {
-    if (scene.isDisposed) return
-    return loadSunsetSailboats(scene, boatConfigs.length).then((boats) => {
-      if (scene.isDisposed || boats.length !== boatConfigs.length) return
-      glbHorizonBoats = boats
-      sailboatsMesh?.setEnabled(false)
-      updateSailboats(performance.now())
-    })
-  }).catch(() => {})
+  let sailboatsRequested = false
+  function loadSailboats() {
+    if (sailboatsRequested) return
+    sailboatsRequested = true
+    void import('./clubProps').then(({ loadSunsetSailboats }) => {
+      if (scene.isDisposed) return
+      return loadSunsetSailboats(scene, boatConfigs.length).then((boats) => {
+        if (scene.isDisposed || boats.length !== boatConfigs.length) return
+        glbHorizonBoats = boats
+        sailboatsMesh?.setEnabled(false)
+        updateSailboats(performance.now())
+      })
+    }).catch(() => {})
+  }
 
   function updateSailboats(at: number) {
     if (glbHorizonBoats.length === boatConfigs.length) {
@@ -730,5 +735,5 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     for (const { pivot } of groups) pivot.setEnabled(visible)
   }
 
-  return { rallyCrowd, showCrowd, phoneFlashes, setAtmosphere, setStreakLights }
+  return { rallyCrowd, showCrowd, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
 }
