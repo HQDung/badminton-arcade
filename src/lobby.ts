@@ -1,4 +1,5 @@
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
@@ -359,7 +360,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   let open = false
   let lite = false
-  let bloom = false
+  let effects: ShaderFx = { bloom: false, godRays: false, reflections: false, shadows: false, waving: false }
+  let lastOutside = true
   let nightLevel = 0
   let introStartedAt: number | undefined
   let introSkipped = false
@@ -374,7 +376,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (disposed) return
     const built = buildWalkway(scene, geometry)
     built.setLite(lite)
-    built.setBloom(bloom)
+    built.setEffects(effects)
+    built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
     built.setEnabled(true)
     walkway = built
@@ -402,6 +405,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
     const outside = intro.active || z > wallZ || Math.abs(x) >= hallWidth / 2
+    if (outside !== lastOutside) {
+      lastOutside = outside
+      walkway?.setOutside(outside)
+    }
     if (outside) {
       Color4.LerpToRef(outdoorSky, outdoorNightSky, nightLevel, scene.clearColor)
       Color3.LerpToRef(sunsetFogColor, nightFogColor, nightLevel, scene.fogColor)
@@ -657,6 +664,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         dirty = true
       }
     }
+    if (effects.waving && !lite && player.position.z > wallZ) dirty = true
     if (!dirty) return false
     dirty = false
     scene.render()
@@ -681,9 +689,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
-  function setBloom(on: boolean) {
-    bloom = on
-    walkway?.setBloom(on)
+  function setEffects(fx: ShaderFx) {
+    effects = fx
+    walkway?.setEffects(fx)
     frame()
     dirty = true
   }
@@ -736,5 +744,5 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
   return { ready, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setBloom, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
 }

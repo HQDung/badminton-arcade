@@ -28,7 +28,7 @@ import { makeLobby } from './lobby'
 import { startInside } from './walkmap'
 import { isPerfect, timingWindowFor } from './game'
 import type { Side } from './game'
-import { bloomAllowed, makeGovernor } from './perf'
+import { makeGovernor, shaderFx } from './perf'
 import { autoDepthTarget, clampReceiver, cornerX, guidedReceive, incomingContact, inRacketReach, isAtReceiver, makeRallyMatch, openCornerLesson, openingServe, opponentRecovery, predictionFloorPoint, rallyCue, rallyLiftAt, rallyShuttle, releaseAt, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, swingRecoveryMs } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing } from './rally'
 import type { RacketPose } from './racketOpponent'
@@ -982,13 +982,13 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     quality = level
     engine.setHardwareScalingLevel(level >= 1 ? 1.45 : 1)
     lobby.setLite(reducedMotion || level >= 2)
-    lobby.setBloom(bloomAllowed(level))
+    lobby.setEffects(shaderFx(level))
     venue.showCrowd(level < 2)
     engine.resize()
     needsRender = true
   }
   const governor = makeGovernor(setQuality)
-  lobby.setBloom(true)
+  lobby.setEffects(shaderFx(0))
   const forced = Number(query.get('quality'))
   if (forced >= 1 && forced <= 3) {
     for (let level = 1; level <= forced; level++) setQuality(level)
