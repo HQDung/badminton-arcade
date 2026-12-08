@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceWalkRoute, cameraCeiling, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -188,6 +188,47 @@ describe('walkmap', () => {
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true)).toBe(1)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true, true)).toBeCloseTo(0.766, 2)
     expect(clipCamera({ x: 5, z: 12 }, { x: 0, z: 9 }, true)).toBeCloseTo(0.766, 2)
+  })
+})
+
+describe('khu phố Bình Minh', () => {
+  const nursing = { x: cityStops.nursing.x, z: cityStops.nursing.z }
+
+  it('crosses the footbridge, walks the street and reaches the nursing-home door', () => {
+    const at = walk(startOutside, nursing, true)
+    expect(Math.hypot(at.x - nursing.x, at.z - nursing.z)).toBeLessThanOrEqual(0.1)
+    expect(nearbyCityStop(at)).toBe('nursing')
+  })
+
+  it('walks back from the nursing home to the club forecourt', () => {
+    const back = walk(nursing, startOutside, true)
+    expect(back).toMatchObject({ x: expect.closeTo(startOutside.x, 1), z: expect.closeTo(startOutside.z, 1) })
+  })
+
+  it('keeps the garden gate and the street corridor walkable', () => {
+    const garden = walk({ x: -55.5, z: 29 }, { x: -46, z: 29 }, true)
+    expect(garden.x).toBeCloseTo(-46, 1)
+    expect(garden.z).toBeCloseTo(29, 1)
+  })
+
+  it('cannot walk into the nursing home, shops or apartment block', () => {
+    for (const rect of cityBuildingFootprints) {
+      const point = constrain({ x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }, true)
+      if (insideSolid(point, true)) console.log('SOLID', rect, point)
+      expect(insideSolid(point, true)).toBe(false)
+    }
+  })
+
+  it('registers city buildings as camera blockers and street furniture as solids', () => {
+    for (const rect of cityBuildingFootprints) expect(blockers.open).toContain(rect)
+    for (const rect of citySolids) expect(solids.open).toContain(rect)
+  })
+
+  it('only lets the player cross the left rail through the city gate', () => {
+    const gate = constrain({ x: -17.5, z: 29.2 }, true)
+    expect(gate.x).toBeLessThan(-16.4)
+    const rail = constrain({ x: -17.5, z: 24 }, true)
+    expect(rail.x).toBeGreaterThan(-16.4)
   })
 })
 

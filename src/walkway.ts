@@ -15,6 +15,7 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
+import { makeCity } from './city'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { birdOffset, butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
@@ -32,7 +33,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { clubStops, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>) {
@@ -248,9 +249,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   // Open railings keep the site edge legible from the camera; right railing opens onto the coastal lookout balcony.
   const leftRailX = -(plaza.x1 - 0.18)
-  block('#c9b48b', leftRailX, 0.30, plot.z, 0.35, 0.6, 20)
-  profile(leftRailX, 1.16, plot.z, 0.115, 0.11, 20, 'z')
-  for (let i = 0; i < 17; i++) block(teal, leftRailX, 0.87, 19.95 + i * 1.19, 0.12, 0.56, 0.10)
+  // Left railing splits around the city gate opening (z: 27.3..31.1) and its "KHU PHỐ" arch.
+  for (const [z0, z1] of [[19.5, cityGate.z0], [cityGate.z1, 39.5]] as const) {
+    const mid = (z0 + z1) / 2
+    const length = z1 - z0
+    block('#c9b48b', leftRailX, 0.30, mid, 0.35, 0.6, length)
+    profile(leftRailX, 1.16, mid, 0.115, 0.11, length, 'z')
+    for (let z = z0 + 0.5; z <= z1 - 0.4; z += 1.19) block(teal, leftRailX, 0.87, z, 0.12, 0.56, 0.10)
+  }
 
   const rightRailX = plaza.x1 - 0.18
   // Right railing split around balcony opening (z: 27.4..34.6).
@@ -440,6 +446,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, courtyardParts),
     (mesh, hex) => { courtyardParts.push(tint(mesh, hex)) },
     (stall) => { courtyardParts = stall ? stallParts[stall] : fillers })
+
+  // Khu phố Bình Minh: the city district across the footbridge, led by the nursing home.
+  const city = makeCity(scene, geometry,
+    (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat))
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -734,10 +744,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const lampsMerged = merge(lamps, glow)
   const fillersMerged = merge(fillers, solid)
   const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.villageWindows[0].material)
+  const cityWindowsMerged = merge(city.windows, glow)
   const rendered: Mesh[] = [
     skyDome.mesh, plazaFloor, oceanMesh, sunMesh, shimmerMesh, shimmerCoreMesh, backdropMesh, terraceNet,
     fillersMerged, lampsMerged, gateSignMesh,
-    villageWindowsMerged,
+    villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     merge(courtyard.cloudBottoms, courtyard.cloudBottoms[0].material),
     merge(courtyard.cloudRims, courtyard.cloudRims[0].material),
@@ -753,7 +764,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // Selective sunset bloom: only lanterns, the voxel sun, the shimmer path, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
   glowLayer.intensity = 0.55
-  for (const mesh of [lanternMesh, sunMesh, shimmerMesh, shimmerCoreMesh, villageWindowsMerged]) {
+  for (const mesh of [lanternMesh, sunMesh, shimmerMesh, shimmerCoreMesh, villageWindowsMerged, cityWindowsMerged]) {
     glowLayer.addIncludedOnlyMesh(mesh)
   }
   // Per-mesh bloom strength: the sun and shimmer must not blow out into white discs.
@@ -763,6 +774,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     [shimmerCoreMesh, 0.8],
     [lanternMesh, 1.0],
     [villageWindowsMerged, 0.8],
+    [cityWindowsMerged, 0.75],
   ])
   const glowWhite = Color3.White()
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
@@ -1217,6 +1229,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     stringAt: courtyard.stringAt,
     animateVisitors,
     setLanternGlow,
+    startRace: city.startRace,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

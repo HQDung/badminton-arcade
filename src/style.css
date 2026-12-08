@@ -150,6 +150,26 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: #f4f9e9;
   font-size: 13px;
 }
+.nursing-card {
+  position: absolute;
+  z-index: 4;
+  left: 12px;
+  bottom: 96px;
+  width: min(360px, calc(100% - 24px));
+  border: 1px solid #59766a;
+  border-radius: 16px;
+  background: #132526f5;
+  padding: 15px;
+  color: #f4f9e9;
+}
+.nursing-card h2 { margin: 0 0 8px; font-size: clamp(20px, 5.5vw, 26px); line-height: 1.1; letter-spacing: -0.03em; }
+.nursing-card p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: #c7d7cf; }
+.nursing-card .nursing-kicker { margin-bottom: 4px; color: var(--lime); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+.nursing-card ul { margin: 0 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #dfeadf; }
+.nursing-card .primary { width: auto; }
+.race-card { border-color: #7f9b56; background: #17261df5; }
+.race-card .nursing-kicker { color: #e8d27a; }
+.race-card strong { color: var(--lime); }
 .arena-header {
   position: absolute;
   z-index: 3;

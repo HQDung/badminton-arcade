@@ -31,7 +31,6 @@ export class BlockMaterialPlugin extends MaterialPluginBase {
         { name: 'blockWave', size: 1, type: 'float' },
       ],
       vertex: 'uniform float blockTime;\nuniform float blockWave;',
-      fragment: 'uniform sampler2D blockAtlas;',
     }
   }
 
@@ -67,7 +66,11 @@ if (blockWave > 0.5 && uv2.x > 3.5 && uv2.x < 4.5) {
       }
     }
     return {
+      // Declared with the custom code, not in getUniforms().fragment: that declaration
+      // never reached the compiled StandardMaterial shader and the effect failed with
+      // "'blockAtlas' : undeclared identifier", leaving the material never ready.
       CUSTOM_FRAGMENT_DEFINITIONS: `
+uniform sampler2D blockAtlas;
 varying float vBlockPattern;`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 {

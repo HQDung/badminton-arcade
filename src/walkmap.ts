@@ -31,7 +31,104 @@ export const sideAisles: Rect[] = [
 // Coastal lookout balcony extending out on the right side of the plaza toward the ocean & sailboats.
 export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35, z0: 27.6, z1: 34.4 }
 export const coastalLookout: Point = { x: 19.6, z: 31.0 }
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony] }
+
+// --- Khu phố Bình Minh: the city district across the footbridge on the landward (west) side. ---
+// The gate is a gap in the plaza's left rail: the player leaves the club under the "KHU PHỐ" arch.
+export const cityGate = { x: -(plaza.x1 - 0.18), z0: 27.3, z1: 31.1 }
+export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 27.7, z1: 30.7 }
+export const cityLanding: Rect = { x0: -40.4, x1: -36.6, z0: 25.2, z1: 33.4 }
+export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
+// The nursing home closes the street; a paved square runs the full width of its facade.
+export const citySquare: Rect = { x0: -62.9, x1: -53.9, z0: 22.2, z1: 33.1 }
+// A walled garden south of the square holds the residents' wheelchair racing loop.
+export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
+export const cityLand: Rect = { x0: -74.6, x1: -36.4, z0: 9.6, z1: 44.2 }
+// Four storeys, a wide east facade toward the square, and its own garden gate.
+export const nursingHome = {
+  x0: -71.4, x1: -62.9, z0: 21.0, z1: 33.4,
+  doorZ: 28.9, doorHalf: 1.3, floors: 4,
+}
+export const cityBuildings = [
+  { id: 'grocery', x0: -52.4, x1: -45.2, z0: 16.4, z1: 24.9, height: 4.9 },
+  { id: 'pho', x0: -44.6, x1: -38.4, z0: 16.4, z1: 24.9, height: 5.5 },
+  { id: 'apartments', x0: -62.0, x1: -54.2, z0: 33.1, z1: 41.0, height: 12.4 },
+  { id: 'cafe', x0: -46.2, x1: -39.2, z0: 33.1, z1: 39.8, height: 4.4 },
+] as const
+// The oval loop the residents race their wheelchairs around. Painted on the lawn, so it stays walkable.
+export const raceTrack = {
+  x: -58.2, z: 17.6, hx: 3.25, hz: 3.0, lane: 1.1,
+  line: 20.6, stop: { x: -58.2, z: 21.15 },
+}
+export const cityGardenHedges: Rect[] = [
+  around(-58.25, 12.9, 4.65, 0.14), around(-53.7, 17.5, 0.14, 4.6), around(-62.8, 17.5, 0.14, 4.6),
+  // North hedge, split either side of the gate into the square.
+  around(-61.15, 22.1, 1.75, 0.16), around(-55.35, 22.1, 1.75, 0.16),
+]
+export const cityProps = {
+  lamps: [
+    { x: -40.1, z: 25.7 }, { x: -40.1, z: 32.3 }, { x: -49.0, z: 25.7 }, { x: -49.0, z: 32.3 },
+    { x: -62.0, z: 23.2 }, { x: -54.5, z: 23.2 }, { x: -62.0, z: 32.4 }, { x: -54.5, z: 32.4 },
+  ],
+  benches: [
+    around(-46.5, 25.5, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
+    around(-61.2, 25.3, 0.9, 0.3), around(-56.1, 26.3, 0.9, 0.3),
+    around(-58.2, 13.45, 0.9, 0.26),
+  ],
+  planters: [
+    around(-43.1, 25.55, 0.8, 0.42), around(-52.6, 26.3, 0.42, 0.8),
+    around(-62.2, 30.6, 0.5, 0.5), around(-54.4, 29.9, 0.5, 0.5),
+    around(-62.4, 13.45, 0.28, 0.28), around(-54.1, 13.45, 0.28, 0.28),
+  ],
+  trees: [
+    { x: -50.9, z: 31.5, size: 1.05 }, { x: -42.4, z: 32.2, size: 0.95 }, { x: -41.9, z: 26.1, size: 1.1 },
+    { x: -61.6, z: 31.9, size: 0.9 }, { x: -60.4, z: 14.0, size: 0.8 },
+  ],
+  busStop: around(-39.3, 32.1, 1.35, 0.5),
+  scooter: around(-44.6, 32.15, 0.42, 0.85),
+  hydrant: around(-40.7, 25.5, 0.18, 0.18),
+  flag: around(-61.6, 23.3, 0.16, 0.16),
+  fountain: around(-58.6, 26.4, 1.55, 1.55),
+  noticeBoard: around(-60.7, 32.55, 1.15, 0.22),
+  // Gateway from the street into the nursing-home square and its little garden.
+  squareGate: [around(-53.95, 25.1, 0.2, 0.2), around(-53.95, 32.85, 0.2, 0.2)],
+  // Shade pergola in the square's north-east corner, with a bench under it.
+  pergola: [around(-56.4, 30.7, 0.12, 0.12), around(-54.8, 30.7, 0.12, 0.12),
+    around(-56.4, 32.25, 0.12, 0.12), around(-54.8, 32.25, 0.12, 0.12)],
+  // Start gantry over the north straight, and the finish-line scoreboard on the south hedge.
+  raceArch: [around(-62.28, 20.6, 0.2, 0.2), around(-54.12, 20.6, 0.2, 0.2)],
+  scoreboard: around(-58.2, 12.85, 1.35, 0.12),
+}
+export const cityStops = {
+  nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0) },
+  race: { x: raceTrack.stop.x, z: raceTrack.stop.z, bounds: around(raceTrack.stop.x, raceTrack.stop.z, 1.4, 0.5) },
+}
+export type CityStop = keyof typeof cityStops
+export const regions = {
+  closed: [foyer],
+  open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony, cityBridge, cityLanding, cityStreet, citySquare, cityGarden],
+}
+
+// Building footprints and street furniture the player can bump into in the city.
+export const cityBuildingFootprints: Rect[] = [
+  { x0: nursingHome.x0, x1: nursingHome.x1, z0: nursingHome.z0, z1: nursingHome.z1 },
+  ...cityBuildings.map(({ x0, x1, z0, z1 }) => ({ x0, x1, z0, z1 })),
+]
+export const citySolids: Rect[] = [
+  ...cityBuildingFootprints, ...cityGardenHedges,
+  ...cityProps.lamps.map(({ x, z }) => around(x, z, 0.18, 0.18)),
+  ...cityProps.benches, ...cityProps.planters,
+  ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
+  cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
+  cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
+  ...cityProps.raceArch, cityProps.scoreboard,
+]
+
+export function nearbyCityStop(point: Point): CityStop | undefined {
+  const { nursing, race } = cityStops
+  if (point.x >= nursingHome.x1 - 0.6 && Math.hypot(point.x - nursing.x, point.z - nursing.z) <= 1.7) return 'nursing'
+  if (Math.hypot(point.x - race.x, point.z - race.z) <= 1.6) return 'race'
+  return undefined
+}
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -70,7 +167,7 @@ export const scenery = {
     { kind: 'round', x: -7.1, z: 30.2, size: 0.9 }, { kind: 'round', x: 7.4, z: 29.4, size: 1.15 },
     { kind: 'conifer', x: -13.7, z: 25.15, size: 1 }, { kind: 'conifer', x: 10.2, z: 27.9, size: 1.1 },
     { kind: 'conifer', x: -14.1, z: 23.9, size: 0.9 },
-    { kind: 'slender', x: -15.1, z: 31.7, size: 1.29 }, { kind: 'slender', x: 15.2, z: 33.5, size: 1.35 },
+    { kind: 'slender', x: -15.1, z: 34.6, size: 1.29 }, { kind: 'slender', x: 15.2, z: 33.5, size: 1.35 },
     { kind: 'slender', x: 15.25, z: 25.9, size: 1.17 },
     { kind: 'round', x: -16.5, z: 40.4, size: 2.6 }, { kind: 'round', x: 16.8, z: 40.4, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
@@ -100,7 +197,8 @@ export const solids = {
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
     terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
     ...terrace.stools, terrace.juiceSign,
-    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks],
+    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks,
+    ...citySolids],
 }
 
 // Camera blockers, 2D footprints. The hall's side walls are always there; the facade gets a door once the walkway exists.
@@ -109,7 +207,8 @@ export const blockers = {
   closed: [...hallSides, { x0: -9.53, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 }],
   open: [...hallSides,
     { x0: -9.53, x1: -doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }, { x0: doorHalf, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 },
-    around(-16.82, 29.5, 0.18, 10),
+    // Left fence splits around the city gate opening (z: 27.3..31.1).
+    around(-16.82, 23.4, 0.18, 3.9), around(-16.82, 35.3, 0.18, 4.2),
     // Right fence splits around the coastal lookout balcony opening (z: 27.4..34.6).
     { x0: 16.64, x1: 17.0, z0: 19.5, z1: 27.4 },
     { x0: 16.64, x1: 17.0, z0: 34.6, z1: 39.5 },
@@ -121,7 +220,8 @@ export const blockers = {
       { x0: r.x0, x1: r.x1, z0: r.z0 - 0.55, z1: r.z0 - 0.3 },
     ]),
     around(0, plaza.z1 - 0.18, 17, 0.18),
-    ...structuralPosts, ...Object.values(courtyardStops).map(({ bounds }) => bounds)],
+    ...structuralPosts, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
+    ...cityBuildingFootprints],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
 export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }
@@ -168,11 +268,34 @@ export function constrain(point: Point, open: boolean) {
 
 const courtyardEntry = { x: 0, z: 19.9 }
 const foyerEntry = { x: 0, z: 18.65 }
+// Two points either side of the bridge gate: club at x > -18, city at x < -18.
+const cityPortalOut: Point = { x: -16.3, z: 29.2 }
+const cityPortalIn: Point = { x: -18.6, z: 29.2 }
+const cityStreetMouth: Point = { x: -38.4, z: 29.0 }
+
+// Within the district the street, square and garden form one route, so the bridge gets a straight run
+// and the shops, fountain and hedges are avoided as ordinary solids.
+function cityRoute(from: Point, to: Point): Point[] {
+  const onBridge = (point: Point) => point.x > cityStreet.x1
+  const startBridge = onBridge(from)
+  const endBridge = onBridge(to)
+  if (startBridge && endBridge) return [to]
+  if (startBridge) {
+    const street = avoidSolids(cityStreetMouth, to, cityLand)
+    return street.length ? [cityStreetMouth, ...street] : []
+  }
+  if (endBridge) {
+    const street = avoidSolids(from, cityStreetMouth, cityLand)
+    return street.length ? [...street, to] : []
+  }
+  return avoidSolids(from, to, cityLand)
+}
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
 function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
   const padding = playerRadius + 0.035
-  const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1)
+  const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
+    && b.x1 + padding >= rect.x0 && b.x0 - padding <= rect.x1)
   const clear = (a: Point, b: Point) => obstacles.every((obstacle) =>
     !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
   if (clear(from, to)) return [to]
@@ -219,6 +342,21 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  // The city is across the footbridge: every trip between club and city passes the gate portal.
+  const inCity = (point: Point) => point.x < -18
+  const startCity = inCity(from)
+  const endCity = inCity(to)
+  if (startCity || endCity) {
+    if (startCity && endCity) return cityRoute(from, to)
+    if (startCity) {
+      const leg = cityRoute(from, cityPortalIn)
+      if (!leg.length) return []
+      return [...leg, ...route(cityPortalOut, to, open)]
+    }
+    const leg = route(from, cityPortalOut, open)
+    if (!leg.length) return []
+    return [...leg, cityPortalIn, ...cityRoute(cityPortalIn, to)]
+  }
   const onBalcony = (point: Point) => point.x > forecourt.x1 && point.z >= coastalBalcony.z0 && point.z <= coastalBalcony.z1
   const startBalcony = onBalcony(from)
   const endBalcony = onBalcony(to)

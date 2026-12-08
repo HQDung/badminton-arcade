@@ -14,8 +14,8 @@ import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
-  route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
+  nearbyStall, route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeGym } from './gym'
 import type { EntryModule } from './entryModuleModels'
 const courtWidth = 7.2
@@ -35,7 +35,8 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
-  onJuiceCounter?: (near: boolean) => void) {
+  onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
+  onWheelchairRace?: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -266,6 +267,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let inHall = false
   let atStringCounter = false
   let atJuiceCounter = false
+  let atNursingHome = false
+  let atWheelchairRace = false
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -468,6 +471,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearJuice !== atJuiceCounter) {
       atJuiceCounter = nearJuice
       onJuiceCounter?.(nearJuice)
+    }
+    const nearNursing = !inside && nearbyCityStop(player.position) === 'nursing'
+    if (nearNursing !== atNursingHome) {
+      atNursingHome = nearNursing
+      onNursingHome?.(nearNursing)
+    }
+    const nearRace = !inside && nearbyCityStop(player.position) === 'race'
+    if (nearRace !== atWheelchairRace) {
+      atWheelchairRace = nearRace
+      onWheelchairRace?.(nearRace)
     }
   }
 
@@ -744,5 +757,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
   return { ready, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice,
+    async startWheelchairRace() {
+      await walkwayReady
+      return walkway?.startRace() ?? { seconds: 0, place: 1, total: 3 }
+    }, dispose }
 }

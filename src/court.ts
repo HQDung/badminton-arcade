@@ -47,6 +47,8 @@ type Callbacks = {
   onHall: (inside: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
+  onNursingHome: (near: boolean) => void
+  onWheelchairRace: (near: boolean) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -64,6 +66,7 @@ export type GameController = {
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
+  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number }>
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -308,7 +311,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   frameCourt()
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter)
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
+    callbacks.onNursingHome, callbacks.onWheelchairRace)
   let inLobby = false
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
@@ -1094,6 +1098,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     rotateLobby: lobby.rotate,
     zoomLobby: lobby.zoomCamera,
     resetLobbyCamera: lobby.resetCamera,
+    startWheelchairRace: lobby.startWheelchairRace,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
       if (inLobby) lobby.setMove(x, y, skipIntro)

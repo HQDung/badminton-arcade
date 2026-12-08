@@ -1,0 +1,624 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { Scene } from '@babylonjs/core/scene'
+import type { BlockPattern } from './blockStyle'
+import { gymSign } from './gym'
+import { makePlazaPaverTexture } from './sunsetSky'
+import type { makeGeometry } from './geometry'
+import {
+  cityBridge, cityBuildings, cityGarden, cityGate, cityLand, cityLanding, cityProps, citySquare,
+  cityStreet, nursingHome, raceTrack,
+} from './walkmap'
+
+type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
+
+export type RaceResult = { seconds: number; place: number; total: number }
+
+// Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
+const plaster = '#efe0c0'
+const plasterWarm = '#f3d9a4'
+const ochre = '#c98a55'
+const teal = '#2f6f6c'
+const timber = '#8a5a3b'
+const stone = '#b9ad9d'
+const charcoal = '#3c4148'
+const terracotta = '#b8503f'
+const leafDark = '#2f5a34'
+const leafMid = '#4b7f45'
+const leafLight = '#6f9c4b'
+const water = '#79c1cd'
+
+export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block) {
+  const { paint } = geometry
+  const signs: Mesh[] = []
+  const windows: Mesh[] = []
+  const extra: Mesh[] = []
+  const lit = '#ffe3a8'
+
+  // Pavement plate for the district, with a stone quay edge dropping into the sea.
+  const landWidth = cityLand.x1 - cityLand.x0
+  const landDepth = cityLand.z1 - cityLand.z0
+  const landX = (cityLand.x0 + cityLand.x1) / 2
+  const landZ = (cityLand.z0 + cityLand.z1) / 2
+  const groundMat = paint('city pavement', '#ffffff')
+  groundMat.diffuseTexture = makePlazaPaverTexture(scene, 15, 17)
+  groundMat.specularColor = Color3.Black()
+  const ground = CreateGround('city pavement', { width: landWidth, height: landDepth }, scene)
+  ground.position.set(landX, 0.001, landZ)
+  ground.material = groundMat
+  ground.isPickable = false
+  ground.freezeWorldMatrix()
+  block(stone, landX, -0.34, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
+  block('#8f8375', landX, -0.7, landZ, landWidth + 0.5, 0.06, landDepth + 0.5)
+
+  // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.
+  const roadX = (cityStreet.x0 + cityStreet.x1) / 2
+  const streetWidth = cityStreet.x1 - cityStreet.x0
+  const roadZ = (cityStreet.z0 + cityStreet.z1) / 2
+  const roadDepth = cityStreet.z1 - cityStreet.z0
+  block(charcoal, roadX, 0.006, roadZ, streetWidth, 0.02, roadDepth - 2.6)
+  block('#5b5952', roadX, 0.018, roadZ, streetWidth - 0.3, 0.012, roadDepth - 3.2)
+  for (const side of [-1, 1]) block('#d9cdb8', roadX, 0.03, roadZ + side * 1.55, streetWidth - 0.3, 0.02, 0.09)
+  for (let x = cityStreet.x0 + 2; x < cityStreet.x1 - 2; x += 2.6) {
+    block('#e6c46d', x, 0.03, roadZ, 1.35, 0.02, 0.09)
+  }
+  for (let i = -4; i <= 4; i++) block('#e9e2d2', -38.4, 0.032, roadZ + i * 0.62, 1.5, 0.018, 0.34)
+
+  // Footbridge over the water, with plank decking, pilings and open railings.
+  const bridgeZ = (cityBridge.z0 + cityBridge.z1) / 2
+  const bridgeWidth = cityBridge.z1 - cityBridge.z0
+  block(timber, (cityBridge.x0 + cityBridge.x1) / 2, -0.06, bridgeZ, cityBridge.x1 - cityBridge.x0 + 0.4, 0.2, bridgeWidth + 0.3)
+  for (let x = cityBridge.x0 + 0.4; x < cityBridge.x1; x += 0.92) {
+    block('#a9704a', x, 0.05, bridgeZ, 0.78, 0.035, bridgeWidth - 0.2)
+  }
+  for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
+    block('#c9b48b', (cityBridge.x0 + cityBridge.x1) / 2, 1.02, z, cityBridge.x1 - cityBridge.x0, 0.1, 0.11)
+    block('#8c6b51', (cityBridge.x0 + cityBridge.x1) / 2, 0.5, z, cityBridge.x1 - cityBridge.x0, 0.09, 0.09)
+    for (let x = cityBridge.x0 + 0.5; x <= cityBridge.x1 - 0.3; x += 1.35) {
+      block(teal, x, 0.55, z, 0.1, 1.0, 0.1)
+    }
+  }
+  for (let x = cityBridge.x0 + 1.6; x < cityBridge.x1; x += 4.2) {
+    for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
+      block('#6f5a48', x, -0.52, z, 0.3, 1.25, 0.3)
+    }
+  }
+  // Warm bridge lamps on alternating sides, outside the walking width.
+  for (const [x, z] of [[-20.4, cityBridge.z0 - 0.12], [-26.8, cityBridge.z1 + 0.12], [-33.2, cityBridge.z0 - 0.12]] as const) {
+    block(teal, x, 1.55, z, 0.12, 1.15, 0.12)
+    block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
+  }
+
+  // City gate arch in the club's left rail: two stone piers and a "KHU PHỐ" lintel sign.
+  for (const z of [-1, 1]) {
+    block(stone, cityGate.x, 1.28, cityGate.z0 + (z > 0 ? 3.8 : 0), 0.34, 1.2, 0.4)
+    block(ochre, cityGate.x, 2.35, cityGate.z0 + (z > 0 ? 3.8 : 0), 0.28, 1.0, 0.34)
+  }
+  block(teal, cityGate.x, 3.1, (cityGate.z0 + cityGate.z1) / 2, 0.3, 0.34, cityGate.z1 - cityGate.z0 + 0.9)
+  signs.push(gymSign(scene, geometry, 'KHU PHỐ BÌNH MINH', '#d7ef9e',
+    cityGate.x + 0.18, 3.12, (cityGate.z0 + cityGate.z1) / 2, 3.4, 0.62, Math.PI / 2))
+
+  // --- Shops along the street ---
+  const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {
+    grocery: { body: '#a8c9a0', trim: teal, sign: 'TẠP HOÁ', accent: '#d9efb0' },
+    pho: { body: '#d9a27c', trim: '#7c3f2c', sign: 'QUÁN PHỞ CÔ BA', accent: '#ffe1b3' },
+    apartments: { body: '#9db3cf', trim: '#4b5f7d', sign: 'CHUNG CƯ SÔNG XANH', accent: '#dfeaff' },
+    cafe: { body: '#e6c08b', trim: timber, sign: 'CÀ PHÊ SÓNG', accent: '#ffe9c2' },
+  }
+  for (const building of cityBuildings) {
+    const style = palette[building.id]
+    const width = building.x1 - building.x0
+    const depth = building.z1 - building.z0
+    const cx = (building.x0 + building.x1) / 2
+    const cz = (building.z0 + building.z1) / 2
+    const north = building.z1 < 30 // facade looks toward +z (the street)
+    const faceZ = north ? building.z1 + 0.02 : building.z0 - 0.02
+    const front = north ? 1 : -1
+    block(style.body, cx, building.height / 2, cz, width, building.height, depth)
+    block(style.trim, cx, 0.32, cz, width + 0.08, 0.64, depth + 0.08)
+    block('#6d675e', cx, building.height + 0.09, cz, width + 0.42, 0.18, depth + 0.42)
+    block(style.trim, cx, building.height - 0.5, cz, width + 0.06, 0.14, depth + 0.06)
+    // The apartment block gets three rows of lit windows; shops keep their shopfront glass.
+    if (building.id === 'apartments') {
+      for (let row = 0; row < 3; row++) {
+        const y = 2.8 + row * 3.4
+        const columns = Math.max(3, Math.floor(width / 2.6))
+        for (let column = 0; column < columns; column++) {
+          const x = building.x0 + (column + 0.5) * (width / columns)
+          block('#2f3a44', x, y, faceZ + front * 0.03, 1.06, 1.42, 0.06)
+          block(lit, x, y, faceZ + front * 0.07, 0.86, 1.2, 0.05, windows)
+          block(style.trim, x, y + 0.75, faceZ + front * 0.1, 1.16, 0.1, 0.1)
+        }
+      }
+    }
+    // Shopfront: recessed door, canopy and hanging sign.
+    block('#33403f', cx, 1.22, faceZ + front * 0.05, 1.5, 2.44, 0.08)
+    block('#8a6b4f', cx, 1.22, faceZ + front * 0.09, 1.24, 2.2, 0.05)
+    block(style.trim, cx, 2.62, faceZ + front * 0.42, width * 0.86, 0.1, 0.95)
+    for (let stripe = 0; stripe < Math.floor(width * 0.86 / 0.62); stripe++) {
+      if (stripe % 2) block('#f2e6cf', building.x0 + width * 0.07 + stripe * 0.62 + 0.3, 2.7, faceZ + front * 0.42, 0.6, 0.05, 0.92)
+    }
+    signs.push(gymSign(scene, geometry, style.sign, style.accent, cx, 3.34, faceZ + front * 0.33, width * 0.72, 0.66, north ? 0 : Math.PI))
+    // Rooftop water tank / plant for a lived-in skyline.
+    if (building.id === 'apartments') {
+      block('#8d9aa8', cx + 2.6, building.height + 1.15, cz, 1.8, 1.9, 1.8)
+      block('#5f6c79', cx + 2.6, building.height + 2.15, cz, 1.95, 0.16, 1.95)
+      block('#8d9aa8', cx - 3.4, building.height + 0.85, cz, 1.1, 1.3, 1.1)
+    } else {
+      block('#9a8b76', cx - width * 0.3, building.height + 0.55, cz, 0.85, 0.9, 0.85)
+      block('#b05a45', cx - width * 0.3, building.height + 1.06, cz, 0.95, 0.12, 0.95)
+    }
+  }
+
+  // --- The square: paving, gateway, fountain, notice board and pergola ---
+  const squareX = (citySquare.x0 + citySquare.x1) / 2
+  const squareZ = (citySquare.z0 + citySquare.z1) / 2
+  const squareW = citySquare.x1 - citySquare.x0
+  const squareD = citySquare.z1 - citySquare.z0
+  block('#dbcdb3', squareX, 0.004, squareZ, squareW, 0.008, squareD)
+  block('#cdbfa4', squareX, 0.007, squareZ, squareW - 0.35, 0.004, squareD - 0.35)
+  for (let z = citySquare.z0 + 0.7; z < citySquare.z1 - 0.2; z += 1.25) {
+    block('#e4d8c2', squareX, 0.011, z, squareW - 0.5, 0.004, 0.07)
+  }
+  for (let x = citySquare.x0 + 0.7; x < citySquare.x1 - 0.2; x += 1.25) {
+    block('#e4d8c2', x, 0.011, squareZ, 0.07, 0.004, squareD - 0.5)
+  }
+
+  // Gateway from the street: two stone piers and a lintel facing the shops.
+  for (const z of [cityProps.squareGate[0].z0 + 0.2, cityProps.squareGate[1].z0 + 0.2]) {
+    block(stone, -53.95, 0.75, z, 0.34, 1.5, 0.34)
+    block(ochre, -53.95, 1.72, z, 0.28, 0.5, 0.28)
+    block(teal, -53.95, 2.0, z, 0.3, 0.12, 0.3)
+  }
+  block(teal, -53.95, 2.55, squareZ - 0.05, 0.26, 0.2, 7.85)
+  signs.push(gymSign(scene, geometry, 'KHU DƯỠNG LÃO BÌNH MINH', '#ffe6b8',
+    -53.78, 2.55, squareZ - 0.05, 6.2, 0.66, Math.PI / 2))
+
+  // Fountain: a chunky stone basin with a tiered centre and a slim water jet.
+  {
+    const fx = -58.6
+    const fz = 26.4
+    const basin = '#c6b79f'
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      block(basin, fx + Math.cos(a) * 1.34, 0.26, fz + Math.sin(a) * 1.34, 0.52, 0.52, 0.52)
+    }
+    block('#aeb39f', fx, 0.3, fz, 2.25, 0.05, 2.25)
+    block(water, fx, 0.34, fz, 2.1, 0.03, 2.1)
+    block('#a99a80', fx, 0.66, fz, 0.72, 1.0, 0.72)
+    block('#d5c8b0', fx, 1.2, fz, 1.35, 0.16, 1.35)
+    block(water, fx, 1.3, fz, 1.15, 0.03, 1.15)
+    block('#bfe9ef', fx, 1.62, fz, 0.16, 0.55, 0.16, windows)
+    block('#a9dfe8', fx, 1.98, fz, 0.26, 0.16, 0.26, windows)
+    for (const [dx, dz] of [[-0.55, 0.4], [0.6, 0.35], [0.15, -0.62]] as const) {
+      block('#a9dfe8', fx + dx, 1.52, fz + dz, 0.12, 0.3, 0.12, windows)
+    }
+  }
+
+  // Notice board with the weekly programme and a small roof.
+  {
+    const b = cityProps.noticeBoard
+    const x = (b.x0 + b.x1) / 2
+    const z = (b.z0 + b.z1) / 2
+    block('#6b4b32', x, 0.55, z, 0.14, 1.1, 0.14)
+    block('#6b4b32', x, 0.55, z, 0.14, 1.1, 0.14)
+    block('#8a5a3b', x, 1.3, z, b.x1 - b.x0, 0.96, 0.08)
+    block('#f2e6cf', x, 1.3, z - 0.06, b.x1 - b.x0 - 0.12, 0.8, 0.03)
+    for (let paper = 0; paper < 3; paper++) {
+      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], x - 0.66 + paper * 0.66, 1.44, z - 0.085, 0.5, 0.36, 0.02)
+    }
+    block(teal, x, 1.86, z, b.x1 - b.x0 + 0.14, 0.1, 0.24)
+  }
+
+  // Pergola with climbing vines and a bench beneath it.
+  {
+    const posts = cityProps.pergola
+    for (const post of posts) {
+      const x = (post.x0 + post.x1) / 2
+      const z = (post.z0 + post.z1) / 2
+      block(timber, x, 1.2, z, 0.16, 2.4, 0.16)
+    }
+    const midX = (posts[0].x0 + posts[3].x0) / 2
+    const midZ = (posts[0].z1 + posts[3].z1) / 2
+    for (let i = 0; i < 6; i++) {
+      block(timber, midX, 2.46, posts[0].z1 + 0.1 + i * 0.3, 1.9, 0.08, 0.16)
+    }
+    block(leafDark, midX, 2.56, midZ, 1.9, 0.12, 1.7)
+    block(leafMid, midX, 2.64, midZ, 1.6, 0.12, 1.4)
+    block('#a9704a', midX, 0.46, midZ, 1.35, 0.11, 0.42)
+    for (const side of [-1, 1]) block('#5d4029', midX + side * 0.55, 0.22, midZ, 0.12, 0.44, 0.38)
+  }
+
+  // Flagpole with a small pennant.
+  block('#ded6c6', cityProps.flag.x0 + 0.16, 2.05, cityProps.flag.z0 + 0.16, 0.09, 4.1, 0.09)
+  block('#d34b3f', cityProps.flag.x0 + 0.5, 3.72, cityProps.flag.z0 + 0.16, 0.72, 0.42, 0.05)
+  block('#e8b23f', cityProps.flag.x0 + 0.5, 3.3, cityProps.flag.z0 + 0.16, 0.48, 0.4, 0.05)
+
+  // --- Viện dưỡng lão Bình Minh: the landmark at the end of the street ---
+  const home = nursingHome
+  const homeW = home.x1 - home.x0
+  const homeD = home.z1 - home.z0
+  const homeX = (home.x0 + home.x1) / 2
+  const homeZ = (home.z0 + home.z1) / 2
+  const floorH = 3.15
+  const roofY = home.floors * floorH + 1.1
+  block(plaster, homeX, roofY / 2, homeZ, homeW, roofY, homeD)
+  // Stone plinth, floor bands and a teal cornice.
+  block('#e7d3ae', homeX, 0.62, homeZ, homeW + 0.14, 1.24, homeD + 0.14)
+  block(ochre, homeX, 1.26, homeZ, homeW + 0.22, 0.16, homeD + 0.22)
+  for (let floor = 1; floor < home.floors; floor++) {
+    block('#e2cba4', homeX, floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
+  }
+  block(teal, homeX, roofY + 0.08, homeZ, homeW + 0.38, 0.2, homeD + 0.38)
+  // Stepped terracotta roof with a ridge and two vents.
+  for (let step = 0; step < 4; step++) {
+    const shrink = step * 0.9
+    block(step % 2 ? '#a8463a' : terracotta, homeX, roofY + 0.32 + step * 0.42,
+      homeZ, homeW + 0.3 - shrink, 0.44, homeD + 0.3 - shrink)
+  }
+  block('#8f3b31', homeX, roofY + 1.98, homeZ, 0.5, 0.34, 0.5)
+  block('#8d9aa8', homeX + 1.3, roofY + 2.45, homeZ - 2.1, 0.8, 1.0, 0.8)
+  block('#5f6c79', homeX + 1.3, roofY + 2.98, homeZ - 2.1, 0.9, 0.12, 0.9)
+  // Rooftop terrace rail and planters on the east edge.
+  block('#7f8f89', home.x1 - 0.32, roofY + 0.62, homeZ, 0.1, 0.72, homeD - 0.8)
+  for (const z of [home.z0 + 1.5, homeZ - 1.4, homeZ + 1.8, home.z1 - 1.5]) {
+    block('#b06a4a', home.x1 - 0.85, roofY + 0.62, z, 0.7, 0.34, 0.7)
+    block(leafMid, home.x1 - 0.85, roofY + 0.88, z, 0.5, 0.24, 0.5)
+  }
+
+  const doorZ = home.doorZ
+  const faceX = home.x1
+  // Windows and balconies on the east facade facing the square.
+  for (let floor = 0; floor < home.floors; floor++) {
+    const y = floor === 0 ? 1.9 : floor * floorH + 1.9
+    const columns = 5
+    for (let column = 0; column < columns; column++) {
+      const z = home.z0 + 1.55 + column * ((homeD - 3.1) / (columns - 1))
+      if (floor === 0 && Math.abs(z - doorZ) < home.doorHalf + 1.25) continue
+      block('#2f3a44', faceX + 0.02, y, z, 0.06, 1.42, 1.02)
+      block(lit, faceX + 0.07, y, z, 0.05, 1.2, 0.82, windows)
+      block(ochre, faceX + 0.1, y + 0.79, z, 0.11, 0.12, 1.12)
+      block(ochre, faceX + 0.11, y - 0.79, z, 0.14, 0.12, 1.12)
+    }
+    if (floor > 0) {
+      block('#cdbfa8', faceX + 0.46, y - 1.16, homeZ, 0.92, 0.14, homeD - 1.4)
+      block(teal, faceX + 0.9, y - 0.68, homeZ, 0.08, 0.1, homeD - 1.4)
+      for (let z = home.z0 + 1.0; z <= home.z1 - 1.0; z += 1.1) {
+        block(teal, faceX + 0.9, y - 0.9, z, 0.06, 0.3, 0.06)
+      }
+    }
+  }
+  // Entrance: porch, steps, glazed doors, canopy and the name board.
+  block('#3a4744', faceX + 0.04, 1.35, doorZ, 0.1, 2.7, home.doorHalf * 2)
+  block('#6f9a8e', faceX + 0.09, 1.35, doorZ, 0.06, 2.36, home.doorHalf * 2 - 0.24)
+  block('#8a6b4f', faceX + 0.11, 1.3, doorZ - 0.62, 0.04, 2.2, 0.05)
+  block('#caa06a', faceX + 0.18, 1.35, doorZ - 0.68, 0.04, 0.18, 0.18)
+  for (const side of [-1, 1]) {
+    block(plasterWarm, faceX + 0.72, 1.5, doorZ + side * (home.doorHalf + 0.55), 1.44, 3.0, 0.34)
+    block(teal, faceX + 1.5, 3.12, doorZ + side * (home.doorHalf + 0.55), 0.16, 0.22, 0.42)
+  }
+  block(plasterWarm, faceX + 0.72, 3.22, doorZ, 1.5, 0.24, home.doorHalf * 2 + 1.7)
+  block(teal, faceX + 1.44, 3.34, doorZ, 0.16, 0.2, home.doorHalf * 2 + 1.8)
+  block(stone, faceX + 0.34, 0.09, doorZ, 0.7, 0.18, home.doorHalf * 2 + 1.3)
+  block(stone, faceX + 0.62, 0.19, doorZ, 0.5, 0.16, home.doorHalf * 2 + 0.9)
+  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 0.2, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
+  signs.push(gymSign(scene, geometry, 'BÌNH MINH', '#cfe9c7', faceX + 0.2, 2.9, doorZ, 1.7, 0.34, Math.PI / 2))
+
+  // Wheelchair ramp on the north side of the entrance, with a teal handrail.
+  for (let step = 0; step < 7; step++) {
+    const z = doorZ + home.doorHalf + 1.1 + step * 0.34
+    const y = Math.max(0.06, 0.48 - step * 0.06)
+    block('#cfc3b0', faceX + 0.6, y, z, 1.0, 0.12, 0.36)
+  }
+  for (const side of [0.25, 0.95]) {
+    block(teal, faceX + 0.6 + side, 0.9, doorZ + home.doorHalf + 2.1, 0.05, 0.06, 2.5)
+    for (let post = 0; post < 4; post++) {
+      block(teal, faceX + 0.6 + side, 0.6, doorZ + home.doorHalf + 1.2 + post * 0.7, 0.05, 0.6, 0.05)
+    }
+  }
+  // Potted plants flanking the door.
+  for (const side of [-1, 1]) {
+    const z = doorZ + side * (home.doorHalf + 1.35)
+    block('#b06a4a', faceX + 0.95, 0.3, z, 0.46, 0.6, 0.46)
+    block(leafDark, faceX + 0.95, 0.74, z, 0.7, 0.5, 0.7)
+    block(leafLight, faceX + 0.95, 1.0, z, 0.44, 0.34, 0.44)
+  }
+
+  // --- The garden: lawn, clipped hedge border, flowers and the wheelchair racing loop ---
+  const gardenX = (cityGarden.x0 + cityGarden.x1) / 2
+  const gardenZ = (cityGarden.z0 + cityGarden.z1) / 2
+  const gardenW = cityGarden.x1 - cityGarden.x0
+  const gardenD = cityGarden.z1 - cityGarden.z0
+  block('#6d9552', gardenX, 0.004, gardenZ, gardenW, 0.008, gardenD)
+  block('#7fa862', gardenX, 0.008, gardenZ, gardenW - 0.3, 0.006, gardenD - 0.3)
+
+  // Clipped hedges around the garden, with a gated opening toward the square.
+  for (const hedge of [
+    [-58.25, 12.9, 4.65, 0.14], [-53.7, 17.5, 0.14, 4.6], [-62.8, 17.5, 0.14, 4.6],
+    [-61.15, 22.1, 1.75, 0.16], [-55.35, 22.1, 1.75, 0.16],
+  ] as const) {
+    const [x, z, hx, hz] = hedge
+    block(leafDark, x, 0.35, z, hx * 2, 0.48, hz * 2)
+    block(leafMid, x, 0.66, z, hx * 2 - 0.1, 0.3, hz * 2 - 0.1)
+    block(leafLight, x, 0.86, z, hx * 2 - 0.28, 0.14, hz * 2 - 0.28)
+  }
+  // Stone posts frame the garden gate, with a little sign and bunting.
+  for (const x of [-59.45, -56.95]) {
+    block(stone, x, 1.0, 22.05, 0.22, 2.0, 0.22)
+    block(ochre, x, 2.06, 22.05, 0.26, 0.16, 0.26)
+  }
+  signs.push(gymSign(scene, geometry, 'VƯỜN XE LĂN', '#d7ef9e', -58.2, 2.35, 22.06, 1.9, 0.38, 0))
+  for (let flag = 0; flag < 7; flag++) {
+    block(flag % 2 ? '#e8b23f' : '#d34b3f', -59.2 + flag * 0.34, 2.0 - Math.sin((flag / 6) * Math.PI) * 0.22, 22.03, 0.26, 0.2, 0.03)
+  }
+
+  // Painted clay loop: four straights plus corner squares, lane lines and a chequered start.
+  const track = raceTrack
+  const trackSurface = '#b27355'
+  const laneLine = '#f3e6cf'
+  block(trackSurface, track.x, 0.018, track.z + track.hz, track.hx * 2 + track.lane, 0.02, track.lane)
+  block(trackSurface, track.x, 0.018, track.z - track.hz, track.hx * 2 + track.lane, 0.02, track.lane)
+  block(trackSurface, track.x + track.hx, 0.018, track.z, track.lane, 0.02, track.hz * 2 + track.lane)
+  block(trackSurface, track.x - track.hx, 0.018, track.z, track.lane, 0.02, track.hz * 2 + track.lane)
+  const outerX = track.hx + track.lane / 2
+  const innerX = track.hx - track.lane / 2
+  const outerZ = track.hz + track.lane / 2
+  const innerZ = track.hz - track.lane / 2
+  for (const side of [-1, 1]) {
+    block(laneLine, track.x, 0.03, track.z + side * outerZ, outerX * 2, 0.012, 0.06)
+    block(laneLine, track.x, 0.03, track.z + side * innerZ, innerX * 2, 0.012, 0.06)
+    block(laneLine, track.x + side * outerX, 0.03, track.z, 0.06, 0.012, outerZ * 2)
+    block(laneLine, track.x + side * innerX, 0.03, track.z, 0.06, 0.012, innerZ * 2)
+  }
+  // Dashed centre line around the loop.
+  for (let i = -6; i <= 6; i++) {
+    if (i % 2 === 0) block(laneLine, track.x + i * 0.5, 0.03, track.z + track.hz, 0.24, 0.012, 0.05)
+    if (i % 2 === 0) block(laneLine, track.x + i * 0.5, 0.03, track.z - track.hz, 0.24, 0.012, 0.05)
+  }
+  for (let i = -5; i <= 5; i++) {
+    if (i % 2 === 0) block(laneLine, track.x + track.hx, 0.03, track.z + i * 0.5, 0.05, 0.012, 0.24)
+    if (i % 2 === 0) block(laneLine, track.x - track.hx, 0.03, track.z + i * 0.5, 0.05, 0.012, 0.24)
+  }
+  // Chequered start / finish band across the north straight.
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 3; col++) {
+      block((row + col) % 2 ? '#2d3438' : '#f4efe3',
+        track.x - 0.34 + col * 0.34, 0.034, track.z + track.hz - track.lane / 2 + 0.14 + row * 0.28, 0.34, 0.012, 0.27)
+    }
+  }
+  // Flower clumps along the lawn edges, clear of the racing lane.
+  for (const [x, z, tint] of [
+    [-62.5, 13.6, '#f2957f'], [-62.5, 20.9, '#ffe08a'], [-54.1, 13.5, '#f2a7c3'], [-54.1, 21.5, '#d9efb0'],
+    [-60.2, 13.35, '#ffe08a'], [-56.0, 13.35, '#f2957f'], [-60.9, 21.7, '#f2a7c3'], [-55.4, 21.7, '#ffe08a'],
+  ] as const) {
+    block('#8a5a3b', x, 0.1, z, 0.22, 0.2, 0.22)
+    block(leafMid, x, 0.3, z, 0.34, 0.24, 0.34)
+    block(tint, x, 0.46, z, 0.22, 0.18, 0.22)
+  }
+
+  // Start gantry and the finish scoreboard.
+  {
+    const [left, right] = cityProps.raceArch
+    for (const post of [left, right]) {
+      const x = (post.x0 + post.x1) / 2
+      const z = (post.z0 + post.z1) / 2
+      block(teal, x, 1.55, z, 0.18, 3.1, 0.18)
+      block('#e8e2d2', x, 3.14, z, 0.34, 0.16, 0.34)
+    }
+    block(teal, track.x, 3.15, track.z + track.hz, 8.34, 0.2, 0.2)
+    block('#e8b23f', track.x, 3.4, track.z + track.hz, 8.3, 0.08, 0.12)
+    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#ffe6b8', track.x, 3.34, track.z + track.hz + 0.13, 5.6, 0.62, 0))
+  }
+  {
+    const board = cityProps.scoreboard
+    const x = (board.x0 + board.x1) / 2
+    const z = (board.z0 + board.z1) / 2
+    block('#6b4b32', x, 0.7, z, board.x1 - board.x0, 1.4, 0.12)
+    block('#f2e6cf', x, 0.92, z + 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
+    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z + 0.09, 2.3, 0.34, 0))
+  }
+
+  // --- Two residents already waiting for the race ---
+  function staticWheelchair(x: number, z: number, jersey: string, yaw: number) {
+    const root = new TransformNode('resident wheelchair', scene)
+    const mat = (hex: string) => paint(`resident ${hex}`, hex)
+    const at = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
+      const mesh = geometry.box('resident part', px, py, pz, w, h, d, mat(hex))
+      mesh.parent = root
+      return mesh
+    }
+    at(charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
+    at(charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
+    at('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    at('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    at('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
+    at('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
+    at('#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
+    at(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26)
+    at('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
+    at('#eceae2', 0, 1.16, 0.1, 0.3, 0.12, 0.28)
+    at('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    at('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    root.position.set(x, 0, z)
+    root.rotation.y = yaw
+    extra.push(...root.getChildMeshes() as Mesh[])
+    return root
+  }
+  staticWheelchair(-62.42, 16.2, '#d97b5a', Math.PI / 2)
+  staticWheelchair(-62.42, 19.1, '#5f8fc4', Math.PI / 2)
+  staticWheelchair(-54.05, 17.4, '#b76f8a', -Math.PI / 2)
+
+  // A resident out for some sun in the square, waving.
+  {
+    const x = -60.0
+    const z = 24.6
+    block('#5a4a63', x, 0.34, z, 0.5, 0.68, 0.34)
+    block('#b76f8a', x, 0.92, z, 0.58, 0.62, 0.4)
+    block('#f0c8a0', x, 1.12, z, 0.16, 0.5, 0.16)
+    block('#f0c8a0', x, 1.44, z, 0.4, 0.42, 0.38)
+    block('#dcdcdc', x, 1.66, z, 0.44, 0.2, 0.42)
+    block('#dcdcdc', x - 0.05, 1.55, z - 0.24, 0.3, 0.3, 0.24)
+    block('#f0c8a0', x + 0.42, 1.12, z - 0.06, 0.16, 0.62, 0.16).rotation.z = -0.85
+    block('#f0c8a0', x - 0.4, 0.95, z, 0.16, 0.5, 0.16)
+    block('#7c5a3c', x - 0.46, 0.5, z + 0.06, 0.06, 1.0, 0.06)
+    block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
+  }
+
+  // --- Street furniture ---
+  for (const { x, z } of cityProps.lamps) {
+    block(teal, x, 1.55, z, 0.14, 3.1, 0.14)
+    block(teal, x, 3.06, z, 0.14, 0.14, 0.9)
+    block(lit, x, 2.98, z + 0.44, 0.3, 0.3, 0.3, windows)
+    block('#8c6b51', x, 0.05, z, 0.36, 0.1, 0.36)
+  }
+  for (const bench of cityProps.benches) {
+    const x = (bench.x0 + bench.x1) / 2
+    const z = (bench.z0 + bench.z1) / 2
+    const hx = (bench.x1 - bench.x0) / 2
+    block('#a9704a', x, 0.42, z, hx * 2, 0.13, 0.62)
+    block('#a9704a', x, 0.78, z + 0.26, hx * 2, 0.44, 0.1)
+    for (const side of [-1, 1]) block('#5d4029', x + side * (hx - 0.16), 0.2, z, 0.14, 0.4, 0.5)
+  }
+  for (const planter of cityProps.planters) {
+    const x = (planter.x0 + planter.x1) / 2
+    const z = (planter.z0 + planter.z1) / 2
+    block('#b06a4a', x, 0.24, z, planter.x1 - planter.x0, 0.48, planter.z1 - planter.z0)
+    block(leafDark, x, 0.56, z, (planter.x1 - planter.x0) * 0.8, 0.28, (planter.z1 - planter.z0) * 0.8)
+    block(leafLight, x, 0.74, z, (planter.x1 - planter.x0) * 0.55, 0.2, (planter.z1 - planter.z0) * 0.55)
+  }
+  // Bus shelter with a bench and a route board.
+  {
+    const b = cityProps.busStop
+    const x = (b.x0 + b.x1) / 2
+    const z = (b.z0 + b.z1) / 2
+    block(teal, x, 1.32, b.z1, 2.5, 0.14, 0.16)
+    for (const side of [-1, 1]) block(teal, x + side * 1.2, 0.75, b.z1, 0.12, 1.5, 0.12)
+    block('#dfe8e4', x, 1.02, b.z0 + 0.1, 2.3, 1.1, 0.05)
+    block('#a9704a', x, 0.46, b.z0 + 0.5, 1.9, 0.1, 0.42)
+  }
+  // Parked scooter by the shops.
+  {
+    const s = cityProps.scooter
+    const x = (s.x0 + s.x1) / 2
+    const z = (s.z0 + s.z1) / 2
+    for (const side of [-1, 1]) {
+      block('#2b2f33', x + side * 0.66, 0.28, z, 0.2, 0.56, 0.56)
+      block('#8e9499', x + side * 0.66, 0.28, z, 0.1, 0.34, 0.34)
+    }
+    block('#5c9a92', x, 0.5, z, 1.3, 0.34, 0.42)
+    block('#40484c', x, 0.72, z, 0.7, 0.12, 0.44)
+    block('#40484c', x - 0.62, 0.95, z, 0.1, 0.8, 0.1)
+    block('#40484c', x - 0.62, 1.36, z - 0.26, 0.1, 0.1, 0.52)
+  }
+  block('#c6533f', cityProps.hydrant.x0 + 0.18, 0.28, cityProps.hydrant.z0 + 0.18, 0.26, 0.56, 0.26)
+  block('#e07a5f', cityProps.hydrant.x0 + 0.18, 0.6, cityProps.hydrant.z0 + 0.18, 0.34, 0.14, 0.34)
+
+  // Voxel trees along the kerb and in the square, each a trunk plus three leaf tiers.
+  for (const tree of cityProps.trees) {
+    const s = tree.size
+    block('#6b4531', tree.x, 1.1 * s, tree.z, 0.3 * s, 2.2 * s, 0.3 * s, undefined, 'log')
+    block(leafDark, tree.x, 2.35 * s, tree.z, 2.0 * s, 0.6 * s, 2.0 * s)
+    block(leafMid, tree.x, 2.92 * s, tree.z, 1.65 * s, 0.66 * s, 1.65 * s)
+    block(leafLight, tree.x, 3.45 * s, tree.z, 1.0 * s, 0.5 * s, 1.0 * s)
+  }
+
+  // --- Dynamic racers: the player and two residents do two laps of the garden loop ---
+  const trackColor = (hex: string) => paint(`racer ${hex}`, hex)
+  const materials = new Map<string, StandardMaterial>()
+  const racerMat = (hex: string) => {
+    let material = materials.get(hex)
+    if (!material) {
+      material = trackColor(hex)
+      materials.set(hex, material)
+    }
+    return material
+  }
+  function makeRacer(jersey: string, number: string) {
+    const root = new TransformNode(`wheelchair racer ${number}`, scene)
+    const part = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
+      const mesh = geometry.box('racer part', x, y, z, w, h, d, racerMat(hex))
+      mesh.parent = root
+      return mesh
+    }
+    part(charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
+    part(charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
+    part('#d8d2c4', -0.36, 0.33, -0.02, 0.13, 0.16, 0.16)
+    part('#d8d2c4', 0.36, 0.33, -0.02, 0.13, 0.16, 0.16)
+    part('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    part('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    part('#6d6a63', 0, 0.32, 0.26, 0.42, 0.06, 0.5)
+    part('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
+    part('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
+    part('#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
+    part(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26)
+    part('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
+    part(number === '1' ? '#cbe86b' : '#eeeae0', 0, 1.17, 0.1, 0.3, 0.14, 0.28)
+    part('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    part('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    part('#f4efe3', 0, 0.82, -0.31, 0.26, 0.24, 0.03)
+    extra.push(...root.getChildMeshes() as Mesh[])
+    return root
+  }
+  const racers = [makeRacer('#cbe86b', '1'), makeRacer('#d97b5a', '2'), makeRacer('#5f8fc4', '3')]
+  const laneOffsets = [-0.3, 0.02, 0.32]
+  const startAngle = Math.PI / 2
+  const laps = 2
+  const raceStart = { at: 0 }
+  let finishTimes = [9.4, 9.5, 9.6]
+  let racing = false
+  let settle: ((result: RaceResult) => void) | undefined
+  let racePromise: Promise<RaceResult> | undefined
+
+  function poseRacer(index: number, elapsed: number) {
+    const root = racers[index]
+    const lane = track.hx + laneOffsets[index]
+    const laneZ = track.hz + laneOffsets[index]
+    const finish = finishTimes[index]
+    const travelled = Math.min(1, elapsed / finish)
+    const angle = startAngle - travelled * laps * Math.PI * 2
+    let x = track.x + lane * Math.cos(angle)
+    let z = track.z + laneZ * Math.sin(angle)
+    if (elapsed >= finish) x += [0, 0.85, 1.7][index]
+    root.position.set(x, 0, z)
+    const dx = lane * Math.sin(angle)
+    const dz = -laneZ * Math.cos(angle)
+    root.rotation.y = Math.atan2(dx, dz)
+  }
+  racers.forEach((_, index) => poseRacer(index, 0))
+
+  const observer = scene.onBeforeRenderObservable.add(() => {
+    if (!racing) return
+    const elapsed = (performance.now() - raceStart.at) / 1000
+    for (let index = 0; index < racers.length; index++) poseRacer(index, elapsed)
+    if (elapsed < Math.max(...finishTimes)) return
+    racing = false
+    const order = [0, 1, 2].sort((a, b) => finishTimes[a] - finishTimes[b])
+    const result: RaceResult = { seconds: Math.round(finishTimes[0] * 10) / 10, place: order.indexOf(0) + 1, total: 3 }
+    const done = settle
+    settle = undefined
+    racePromise = undefined
+    done?.(result)
+  })
+  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer))
+
+  function startRace(): Promise<RaceResult> {
+    if (racePromise) return racePromise
+    const base = 9.4
+    const speeds = [
+      1 + (Math.random() - 0.5) * 0.015,
+      0.99 + (Math.random() - 0.5) * 0.02,
+      0.974 + (Math.random() - 0.5) * 0.02,
+    ]
+    finishTimes = speeds.map((speed) => base / Math.max(0.9, speed))
+    raceStart.at = performance.now()
+    racers.forEach((_, index) => poseRacer(index, 0))
+    racing = true
+    racePromise = new Promise<RaceResult>((resolve) => { settle = resolve })
+    return racePromise
+  }
+
+  return { ground, windows, signs, extra, landing: cityLanding, startRace }
+}

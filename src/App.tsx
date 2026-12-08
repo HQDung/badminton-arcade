@@ -99,6 +99,12 @@ export function App() {
   const [inHall, setInHall] = useState(false)
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
+  const [atNursingHome, setAtNursingHome] = useState(false)
+  const [nursingOpen, setNursingOpen] = useState(false)
+  const [atWheelchairRace, setAtWheelchairRace] = useState(false)
+  const [raceCard, setRaceCard] = useState(false)
+  const [raceRunning, setRaceRunning] = useState(false)
+  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number } | null>(null)
   const [swingMiss, setSwingMiss] = useState<MissAttempt['reason']>()
   const [timingCue, setTimingCue] = useState<TimingCue>('closed')
   const [guide, setGuide] = useState<ReceiverGuide>({ inPosition: false })
@@ -159,6 +165,8 @@ export function App() {
         onHall: setInHall,
         onStringCounter: setAtStringCounter,
         onJuiceCounter: setAtJuiceCounter,
+        onNursingHome: setAtNursingHome,
+        onWheelchairRace: setAtWheelchairRace,
         onEntered: () => setPhase('playing'),
         onPaused: () => {
           courtGesture.current = null
@@ -500,11 +508,61 @@ export function App() {
               }}>
                 Uống nước cam
               </button>}
+              {atNursingHome && <button type="button" className="primary" onClick={() => setNursingOpen(true)}>
+                Thăm viện dưỡng lão
+              </button>}
+              {atWheelchairRace && <button type="button" className="primary" onClick={() => {
+                controller.current?.unlockAudio()
+                setRaceCard(true)
+                if (raceRunning) return
+                setRaceResult(null)
+                setRaceRunning(true)
+                controller.current?.startWheelchairRace().then((result) => {
+                  setRaceRunning(false)
+                  setRaceResult(result)
+                }).catch(() => setRaceRunning(false))
+              }}>
+                Đua xe lăn cùng các cụ
+              </button>}
               <div className="view-controls">
                 <button className="view-button" type="button" onClick={() => controller.current?.resetLobbyCamera()}>Sau lưng</button>
                 {inHall && <button ref={enterButton} className="primary" type="button" onClick={() => start('kiki', true)}>Vào sân</button>}
               </div>
             </div>
+            {atNursingHome && nursingOpen && (
+              <div className="nursing-card" role="dialog" aria-label="Viện dưỡng lão Bình Minh">
+                <p className="nursing-kicker">Khu phố Bình Minh</p>
+                <h2>Viện dưỡng lão Bình Minh</h2>
+                <p>34 cụ đang an cư nơi cuối phố. Sân vườn có ghế đá, giàn hoa và một cụ đang ngồi hóng nắng, vẫy tay chào bạn.</p>
+                <ul>
+                  <li>6:00 — Lớp dưỡng sinh ngoài vườn</li>
+                  <li>15:00 — Tiệc trà, nghe nhạc xưa</li>
+                  <li>17:30 — Cả viện ra sân ngắm hoàng hôn</li>
+                </ul>
+                <button type="button" className="primary" onClick={() => setNursingOpen(false)}>Chào các cụ, hẹn gặp lại</button>
+              </div>
+            )}
+            {raceCard && (
+              <div className="nursing-card race-card" role="dialog" aria-label="Đường đua xe lăn Bình Minh">
+                <p className="nursing-kicker">Vườn thiền · Khu phố Bình Minh</p>
+                <h2>Đường đua xe lăn</h2>
+                {raceRunning ? (
+                  <p>Ba tay đua đã vào vạch xuất phát. Bạn cùng hai cụ đang bon bon quanh vườn — cổ vũ thật to nhé!</p>
+                ) : raceResult ? (
+                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                ) : (
+                  <p>Vòng đua hai vòng quanh vườn, mỗi làn rộng 1,1 m. Ai về đích trước sẽ được phần chè sen của bếp viện.</p>
+                )}
+                <ul>
+                  <li>Đường đua đất nện, có vạch xuất phát kẻ ô</li>
+                  <li>Hai cụ đã ngồi sẵn ở làn trong cổ vũ</li>
+                  <li>Đích đến ngay dưới cổng vườn</li>
+                </ul>
+                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
+                  {raceRunning ? 'Cổ vũ thôi' : 'Cảm ơn các cụ'}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {phase === 'playing' && <div className="lesson-cue" role="status">
