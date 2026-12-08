@@ -30,7 +30,6 @@ export class BlockMaterialPlugin extends MaterialPluginBase {
         { name: 'blockTime', size: 1, type: 'float' },
         { name: 'blockWave', size: 1, type: 'float' },
       ],
-      vertex: 'uniform float blockTime;\nuniform float blockWave;',
       fragment: 'uniform sampler2D blockAtlas;',
     }
   }
@@ -56,9 +55,11 @@ export class BlockMaterialPlugin extends MaterialPluginBase {
 #ifndef UV2
 attribute vec2 uv2;
 #endif
-varying float vBlockPattern;`,
+varying float vBlockPattern;
+varying vec3 vBlockWorldPos;`,
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
 vBlockPattern = uv2.x;
+vBlockWorldPos = worldPos.xyz;
 if (blockWave > 0.5 && uv2.x > 3.5 && uv2.x < 4.5) {
   float leafPhase = worldPos.x * 0.8 + worldPos.z * 0.6;
   worldPos.x += 0.035 * sin(blockTime * 1.7 + leafPhase) + 0.012 * sin(blockTime * 3.1 + leafPhase * 1.7);
@@ -68,18 +69,19 @@ if (blockWave > 0.5 && uv2.x > 3.5 && uv2.x < 4.5) {
     }
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: `
-varying float vBlockPattern;`,
+varying float vBlockPattern;
+varying vec3 vBlockWorldPos;`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
 {
   vec3 blockN = abs(normalize(vNormalW));
   vec2 blockPlane;
-  if (blockN.y >= blockN.x && blockN.y >= blockN.z) blockPlane = vPositionW.xz;
-  else if (blockN.x >= blockN.z) blockPlane = vPositionW.zy;
-  else blockPlane = vPositionW.xy;
+  if (blockN.y >= blockN.x && blockN.y >= blockN.z) blockPlane = vBlockWorldPos.xz;
+  else if (blockN.x >= blockN.z) blockPlane = vBlockWorldPos.zy;
+  else blockPlane = vBlockWorldPos.xy;
   vec2 blockTile = fract(blockPlane * 2.0);
   vec2 blockAtlasUV = vec2((vBlockPattern + blockTile.x) / 8.0, blockTile.y);
   float blockTex = texture2D(blockAtlas, blockAtlasUV).r;
-  float blockDist = length(vEyePosition.xyz - vPositionW);
+  float blockDist = length(vEyePosition.xyz - vBlockWorldPos);
   float blockFade = smoothstep(30.0, 60.0, blockDist);
   blockTex = mix(blockTex, 1.0, blockFade);
   baseColor.rgb *= 0.72 + 0.56 * blockTex;
