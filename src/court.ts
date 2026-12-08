@@ -25,7 +25,7 @@ import { color, makeGeometry, vector } from './geometry'
 import { makeGym } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
-import { startInside } from './walkmap'
+import { startInside, startOutside } from './walkmap'
 import { isPerfect, timingWindowFor } from './game'
 import type { Side } from './game'
 import { makeGovernor, shaderFx } from './perf'
@@ -34,9 +34,21 @@ import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing
 import type { RacketPose } from './racketOpponent'
 import { makeShuttleFire } from './shuttleFire'
 import { anchors as shuttleAnchors, corkAxis as shuttleCorkAxis, sceneScale as shuttleScale } from './assets/court/shuttle.json'
+import type { NextShot, PlayerRole, ServerMessage } from './multiplayer/protocol'
+import { PVP_FAR_Z, PVP_NEAR_Z, pvpShuttlePoint, pvpTimingCue, viewCornerX } from './multiplayer/pvpScene'
 
 export type TimingCue = 'closed' | 'open' | 'precise'
 export type ReceiverGuide = { inPosition: boolean; adjustX?: boolean; showCorner?: boolean; positionLesson?: 'move' | 'confirm' }
+
+export type PvpCourtView = {
+  localRole: PlayerRole
+  opponentPresent: boolean
+  currentShot: NextShot | null
+  lastResult: Extract<ServerMessage, { type: 'shot_result' }> | null
+  ended: boolean
+  streak: number
+  getServerNow: () => number
+}
 
 type Callbacks = {
   onRally: (state: RallyState) => void
@@ -47,6 +59,7 @@ type Callbacks = {
   onHall: (inside: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
+  onGateApproach: (near: boolean) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -55,8 +68,11 @@ export type GameController = {
   ready: Promise<void>
   prepare: (opponent: Opponent) => Promise<void> | undefined
   start: (opponent: Opponent, enter: boolean) => void
+  startPvp: (view: PvpCourtView) => void
+  updatePvp: (view: PvpCourtView) => void
+  stopPvp: () => void
   unlockAudio: () => void
-  returnToHall: () => void
+  returnToHall: (spot?: 'inside' | 'outside') => void
   setGripColor: (hex?: string) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
@@ -308,7 +324,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   frameCourt()
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter)
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach)
   let inLobby = false
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
@@ -366,6 +382,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let shownRally: RallyState | undefined
   const flightDirection = Vector3.Zero()
   let origin: number | undefined
+  let pvpView: PvpCourtView | undefined
+  let lastPvpShotId = 0
   const courtClock = makeCourtClock()
   const courtNow = () => courtClock.at(performance.now())
   let entrance: { started: number; lastStep: number; applause: boolean } | undefined
@@ -971,12 +989,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     })
     return courtPropsPromise
   }
-  void lobby.ready.then(() => {
+  const lobbyReadyPromise = lobby.ready.then(() => {
     if (scene.isDisposed) return
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch(() => {})
-  const ready = scene.whenReadyAsync()
+  const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
   void prepare('kiki')?.catch(() => {})
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
@@ -1011,6 +1029,84 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
 
+  function drawPvpFrame(view: PvpCourtView) {
+    const serverNow = view.getServerNow()
+    const shot = view.currentShot
+    targets.setEnabled(false)
+    prediction.setEnabled(false)
+    predictionTarget.setEnabled(false)
+    landing.setEnabled(false)
+    flash.setEnabled(false)
+    sparks.setEnabled(false)
+    fire.mesh.setEnabled(false)
+
+    const rival = ensureRival('kiki')
+    rival.root.setEnabled(view.opponentPresent)
+
+    if (!shot || serverNow < shot.launchedAt) {
+      shuttle.setEnabled(false)
+      shuttleShadow.setEnabled(false)
+      cue.setEnabled(false)
+      innerCue.setEnabled(false)
+      player.position.x += (0 - player.position.x) * 0.14
+      player.position.z += (0 - player.position.z) * 0.14
+      rival.root.position.x += (0 - rival.root.position.x) * 0.14
+      rival.root.position.z += (PVP_FAR_Z - rival.root.position.z) * 0.14
+      athlete.pose(-1000)
+      athlete.setExpression('normal', 0, 0, serverNow, reducedMotion)
+      setTimingWindow('closed')
+      return
+    }
+
+    const point = pvpShuttlePoint(shot, view.localRole, serverNow)
+    shuttle.setEnabled(true)
+    shuttleShadow.setEnabled(true)
+    shuttle.position.set(point.x, point.y, point.z)
+    shuttleShadow.position.set(point.x, 0.014, point.z)
+    shuttleShadow.scaling.set(1 + point.y * 0.18, 1, 1 + point.y * 0.18)
+
+    const before = pvpShuttlePoint(shot, view.localRole, serverNow - 15)
+    const after = pvpShuttlePoint(shot, view.localRole, serverNow + 15)
+    flightDirection.set(after.x - before.x, after.y - before.y, after.z - before.z)
+    if (flightDirection.lengthSquared() > 0) {
+      Quaternion.FromUnitVectorsToRef(corkAxis, flightDirection.normalize(), shuttleOrientation)
+    }
+    shuttleSpin.rotation.y = reducedMotion ? 0 : serverNow * 0.017
+
+    const myTurn = shot.targetPlayer === view.localRole
+    const targetX = viewCornerX(shot.side, view.localRole)
+    const desiredPlayerX = myTurn ? targetX * 0.85 : 0
+    player.position.x += (desiredPlayerX - player.position.x) * 0.14
+    player.position.z += (0 - player.position.z) * 0.14
+
+    const desiredOppX = myTurn ? 0 : targetX * 0.85
+    rival.root.position.x += (desiredOppX - rival.root.position.x) * 0.14
+    rival.root.position.z += (PVP_FAR_Z - rival.root.position.z) * 0.14
+
+    const timing = view.ended ? 'closed' : pvpTimingCue(shot, view.localRole, serverNow)
+    setTimingWindow(timing)
+
+    const untilContact = shot.contactAt - serverNow
+    const showRing = myTurn && !view.ended && untilContact < 720 && (untilContact >= 0 || timing !== 'closed')
+    cue.setEnabled(showRing)
+    innerCue.setEnabled(showRing && timing === 'precise')
+    if (showRing) {
+      cue.position.set(targetX, 1.55, PVP_NEAR_Z)
+      innerCue.position.copyFrom(cue.position)
+      const progress = Math.max(0, untilContact / 720)
+      cue.scaling.setAll(reducedMotion ? 0.65 : 0.38 + progress * 0.97)
+      cueMaterial.diffuseColor.copyFrom(timing === 'precise' ? precisionRing : timing === 'open' ? normalRing : waitingRing)
+      cueMaterial.diffuseColor.scaleToRef(timing === 'closed' ? 0.18 : 0.75, cueMaterial.emissiveColor)
+      cueMaterial.alpha = timing === 'closed' ? 0.72 : 0.98
+      innerCue.scaling.setAll(0.45)
+    }
+
+    const lookX = (point.x - player.position.x) * 0.12
+    const lookY = -(point.y - 1.55) * 0.14
+    athlete.setExpression(view.ended ? 'miss' : 'normal', lookX, lookY, serverNow, reducedMotion)
+    venue.setStreakLights(view.streak, serverNow, reducedMotion)
+  }
+
   engine.runRenderLoop(() => {
     if (document.hidden) return
     const delta = engine.getDeltaTime()
@@ -1020,6 +1116,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     if (entrance) {
       drawEntrance(courtNow())
+      needsRender = true
+    } else if (pvpView) {
+      drawPvpFrame(pvpView)
+      voxelParticles.update(delta, reducedMotion)
       needsRender = true
     } else if (origin !== undefined) {
       const now = courtNow()
@@ -1052,16 +1152,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     ready,
     prepare,
     unlockAudio: audio.unlock,
-    returnToHall() {
+    returnToHall(spot = 'inside') {
       lobby.warm()
       inLobby = true
       origin = undefined
+      pvpView = undefined
       entrance = undefined
-      lobby.reset(startInside)
+      lobby.reset(spot === 'outside' ? startOutside : startInside)
     },
     start(opponent, enter) {
       lobby.stopWalking()
       inLobby = false
+      pvpView = undefined
       void requestCourtProps()
       entrance = undefined
       origin = undefined
@@ -1076,6 +1178,39 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         resetReceiverClock(now)
         drawRally(0)
       }
+      needsRender = true
+    },
+    startPvp(view) {
+      lobby.stopWalking()
+      inLobby = false
+      entrance = undefined
+      origin = undefined
+      pvpView = view
+      lastPvpShotId = view.lastResult?.shotId ?? 0
+      void requestCourtProps()
+      selectRival('kiki')
+      if (currentRival) {
+        currentRival.root.setEnabled(view.opponentPresent)
+        currentRival.root.position.set(0, 0, PVP_FAR_Z)
+      }
+      player.position.set(0, 0, 0)
+      athlete.pose(-1000)
+      frameCourt()
+      drawPvpFrame(view)
+      needsRender = true
+    },
+    updatePvp(view) {
+      pvpView = view
+      if (view.lastResult && view.lastResult.shotId !== lastPvpShotId) {
+        lastPvpShotId = view.lastResult.shotId
+        const good = view.lastResult.quality === 'perfect' || view.lastResult.quality === 'good'
+        audio.swing(view.lastResult.quality === 'perfect' ? 1 : good ? 0.65 : 0.25, view.lastResult.quality === 'perfect')
+      }
+      needsRender = true
+    },
+    stopPvp() {
+      pvpView = undefined
+      setTimingWindow('closed')
       needsRender = true
     },
     setGripColor(hex) {

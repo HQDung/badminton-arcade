@@ -1,0 +1,108 @@
+import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
+
+type CfWebSocket = WebSocket & {
+  accept(): void
+}
+
+type CfWebSocketPair = {
+  0: CfWebSocket
+  1: CfWebSocket
+}
+
+type DurableObjectStub = {
+  fetch(request: Request): Promise<Response>
+}
+
+type DurableObjectNamespace = {
+  idFromName(name: string): unknown
+  get(id: unknown): DurableObjectStub
+}
+
+type AssetFetcher = {
+  fetch(request: Request): Promise<Response>
+}
+
+export type WorkerEnv = {
+  ASSETS: AssetFetcher
+  PVP_LOBBY: DurableObjectNamespace
+}
+
+declare const WebSocketPair: {
+  new (): CfWebSocketPair
+}
+
+function wrapCfSocket(ws: CfWebSocket): PvpSocket {
+  return {
+    isOpen: () => ws.readyState === 1,
+    send: (data: string) => ws.send(data),
+    close: (code?: number, reason?: string) => ws.close(code, reason),
+  }
+}
+
+export class PvpLobbyDO {
+  private readonly engine = new PvpRoomEngine()
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return Response.json({
+        ok: true,
+        rooms: this.engine.getRoomCount(),
+        uptimeMs: this.engine.getUptimeMs(),
+      })
+    }
+
+    const upgrade = request.headers.get('Upgrade')
+    if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
+      return new Response('Expected WebSocket upgrade', { status: 426 })
+    }
+
+    const pair = new WebSocketPair()
+    const client = pair[0]
+    const server = pair[1]
+    server.accept()
+
+    const wrapped = wrapCfSocket(server)
+
+    server.addEventListener('message', (event) => {
+      const text = typeof event.data === 'string' ? event.data : String(event.data)
+      this.engine.handleRawMessage(wrapped, text)
+    })
+
+    server.addEventListener('close', () => {
+      this.engine.handleClose(wrapped)
+    })
+
+    server.addEventListener('error', () => {
+      this.engine.handleClose(wrapped)
+    })
+
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+    } as ResponseInit & { webSocket: CfWebSocket })
+  }
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+    const url = new URL(request.url)
+
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return Response.json({ ok: true })
+    }
+
+    if (url.pathname === '/ws') {
+      const upgrade = request.headers.get('Upgrade')
+      if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
+        return new Response('Expected WebSocket upgrade', { status: 426 })
+      }
+      const id = env.PVP_LOBBY.idFromName('global')
+      const stub = env.PVP_LOBBY.get(id)
+      return stub.fetch(request)
+    }
+
+    return env.ASSETS.fetch(request)
+  },
+}

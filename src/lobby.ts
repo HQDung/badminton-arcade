@@ -13,6 +13,7 @@ import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
+import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
   route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
@@ -35,7 +36,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
-  onJuiceCounter?: (near: boolean) => void) {
+  onJuiceCounter?: (near: boolean) => void, onGateApproach?: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -266,6 +267,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let inHall = false
   let atStringCounter = false
   let atJuiceCounter = false
+  let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -470,6 +472,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearJuice !== atJuiceCounter) {
       atJuiceCounter = nearJuice
       onJuiceCounter?.(nearJuice)
+    }
+    const nearGate = inside && nearSinglesGate(player.position)
+    if (nearGate !== atSinglesGate) {
+      atSinglesGate = nearGate
+      onGateApproach?.(nearGate)
     }
   }
 

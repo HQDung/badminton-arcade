@@ -509,4 +509,100 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   78% { opacity: 1; }
   100% { transform: translateX(28px); opacity: 0; }
 }
+
+.court-mode-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.court-mode-panel p { margin-bottom: 4px; }
+.mode-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mode-actions .mode-back { margin: 0; }
+.mode-secondary {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #6b8d80;
+  border-radius: 12px;
+  background: #1b3839;
+  color: #f3f9ee;
+  font: 760 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.mode-secondary:hover { background: #234748; }
+.pvp-section { display: flex; flex-direction: column; gap: 8px; }
+.pvp-join-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.pvp-join-form .mode-secondary { width: auto; padding: 0 14px; }
+.room-code-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 1px solid #59766a;
+  border-radius: 12px;
+  background: #0d1c1d;
+  color: #f3f9ee;
+  font: 700 15px/1 ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.room-code-input::placeholder { color: #7e9a90; letter-spacing: normal; text-transform: none; }
+.pvp-status {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid #49665c;
+  background: #0e1f20;
+  color: #ffdc79;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.pvp-room-box {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+.pvp-room-label {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #9bb8ac;
+}
+.pvp-room-code {
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid #6b9182;
+  background: #0c191a;
+  color: #d9ff66;
+  font: 800 32px/1 ui-monospace, monospace;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+}
+.pvp-hud .score-col b {
+  font-size: 14px;
+}
+.pvp-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 6;
+}
+.pvp-countdown-value {
+  font-size: clamp(3.5rem, 14vw, 6.5rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fffef7;
+  text-shadow: 0 6px 24px rgba(10, 22, 34, 0.72), 0 0 28px rgba(255, 209, 102, 0.55);
+}
 .arcade[data-reduced="true"] .receive-gesture { animation: none; }
