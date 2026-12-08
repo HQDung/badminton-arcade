@@ -9,6 +9,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
@@ -19,7 +20,7 @@ import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, m
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { clubStops, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { clubStops, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>) {
@@ -264,8 +265,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // Sunset Resort coastal peninsula seawall, animated pixel-ripple ocean with white foam,
   // multi-layer glowing voxel sun + animated shimmer path, and asymmetric multi-layer mountains.
-  block('#d6c6b2', 0, -0.42, 18.0, 36.2, 0.56, 62.0)
-  block('#4f7842', -20.5, -0.34, 16.0, 5.2, 0.36, 56.0)
+  block('#d6c6b2', 0, -0.42, 14.0, 36.2, 0.56, 54.0)
+  block('#4f7842', -20.5, -0.34, 14.5, 5.2, 0.36, 53.0)
   block('#4f7842', 20.5, -0.34, 8.0, 5.2, 0.36, 38.0)
 
   // Animated pixel-art deep sunset ocean surface (1 draw call).
@@ -273,18 +274,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const oceanMat = paint('sunset ocean surface', '#ffffff')
   oceanMat.diffuseTexture = oceanRipples.texture
   oceanMat.specularColor = Color3.Black()
-  const oceanMesh = CreateGround('sunset ocean surface', { width: 320, height: 280 }, scene)
-  oceanMesh.position.set(0, -0.74, -12)
+  const oceanMesh = CreateGround('sunset ocean surface', { width: 340, height: 300 }, scene)
+  oceanMesh.position.set(0, -0.74, 18)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
 
   // Crisp stepped white voxel sea foam hugging the seawall perimeter & balcony pilings.
-  block('#dff4f8', 18.45, -0.65, 18.0, 0.72, 0.05, 62.8)
-  block('#b6e1eb', 19.12, -0.68, 18.0, 0.58, 0.04, 62.2)
-  block('#dff4f8', -18.45, -0.65, 18.0, 0.72, 0.05, 62.8)
-  block('#b6e1eb', -19.12, -0.68, 18.0, 0.58, 0.04, 62.2)
+  block('#dff4f8', 18.45, -0.65, 14.3, 0.72, 0.05, 55.2)
+  block('#b6e1eb', 19.12, -0.68, 14.3, 0.58, 0.04, 54.6)
+  block('#dff4f8', -18.45, -0.65, 14.3, 0.72, 0.05, 55.2)
+  block('#b6e1eb', -19.12, -0.68, 14.3, 0.58, 0.04, 54.6)
   block('#dff4f8', 0, -0.65, -13.35, 37.6, 0.05, 0.72)
+  block('#dff4f8', 0, -0.65, 41.3, 37.6, 0.05, 0.72)
   block('#dff4f8', 21.85, -0.64, 31.0, 0.55, 0.05, 7.9)
 
   // Glowing square voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
@@ -292,9 +294,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunGlowMat.disableLighting = true
   sunGlowMat.fogEnabled = false
   const sunParts: Mesh[] = [
-    tint(box('sun core', 46, 11.4, -76, 10.5, 10.5, 2.0, sunGlowMat), '#fff9cc'),
-    tint(box('sun inner halo', 46, 11.4, -77.4, 15.2, 15.2, 1.4, sunGlowMat), '#ffd066'),
-    tint(box('sun outer halo', 46, 11.4, -78.8, 21.5, 21.5, 1.0, sunGlowMat), '#ff8f45'),
+    tint(box('sun core', -40, 11.4, 112, 10.5, 10.5, 2.0, sunGlowMat), '#fff9cc'),
+    tint(box('sun inner halo', -40, 11.4, 113.4, 15.2, 15.2, 1.4, sunGlowMat), '#ffd066'),
+    tint(box('sun outer halo', -40, 11.4, 114.8, 21.5, 21.5, 1.0, sunGlowMat), '#ff8f45'),
   ]
   const sunMesh = Mesh.MergeMeshes(sunParts, true, true)!
   sunMesh.name = 'sunset voxel sun'
@@ -309,8 +311,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const shimmerParts: Mesh[] = []
   for (let i = 0; i < 18; i++) {
     const t = i / 17
-    const sz = -68 + t * 98
-    const sx = 45 - t * 19 + Math.sin(i * 2.1) * 1.9
+    const sz = 106 - t * 58
+    const sx = -40 + t * 32 + Math.sin(i * 2.1) * 1.9
     // Widens as it approaches the shore like sunlight dancing on waves
     const sw = 4.2 + t * 7.8 + (i % 3) * 1.4
     shimmerParts.push(tint(
@@ -325,13 +327,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   shimmerMesh.freezeWorldMatrix()
 
   // Multi-layer asymmetric stepped coastal voxel mountain ranges (distant hazy mauve + mid-ground shaded/sunlit + green foothills).
+  const backdropParts: Mesh[] = []
   const distantRidges: readonly [number, number, number, number][] = [
     [-48, -96, 56, 22], [8, -104, 62, 25], [88, -74, 48, 20], [-88, -42, 46, 19], [96, 14, 52, 22],
   ]
   for (const [rx, rz, rw, rh] of distantRidges) {
-    block('#8c5f87', rx, rh * 0.25 - 0.8, rz, rw, rh * 0.50, rw * 0.55)
-    block('#a86e8a', rx - rw * 0.12, rh * 0.62 - 0.8, rz, rw * 0.56, rh * 0.36, rw * 0.42)
-    block('#c47d86', rx + rw * 0.14, rh * 0.54 - 0.8, rz, rw * 0.38, rh * 0.28, rw * 0.35)
+    block('#8c5f87', rx, rh * 0.25 - 0.8, rz, rw, rh * 0.50, rw * 0.55, backdropParts)
+    block('#a86e8a', rx - rw * 0.12, rh * 0.62 - 0.8, rz, rw * 0.56, rh * 0.36, rw * 0.42, backdropParts)
+    block('#c47d86', rx + rw * 0.14, rh * 0.54 - 0.8, rz, rw * 0.38, rh * 0.28, rw * 0.35, backdropParts)
   }
   const mountainPeaks: readonly [number, number, number, number, number][] = [
     [66, 20, 28, 16, 1], [74, 40, 32, 20, -1], [62, -14, 28, 15, 1],
@@ -340,15 +343,23 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   ]
   for (const [mx, mz, baseW, peakH, lean] of mountainPeaks) {
     // Dark green stepped coastal foothills
-    block('#2e543a', mx, 1.4, mz, baseW * 1.08, 3.2, baseW * 0.92)
-    block('#3e6b44', mx + lean * baseW * 0.12, 3.2, mz, baseW * 0.78, 2.2, baseW * 0.72)
+    block('#2e543a', mx, 1.4, mz, baseW * 1.08, 3.2, baseW * 0.92, backdropParts)
+    block('#3e6b44', mx + lean * baseW * 0.12, 3.2, mz, baseW * 0.78, 2.2, baseW * 0.72, backdropParts)
     // Cool indigo-violet shaded mountain body
-    block('#3f4b73', mx - lean * baseW * 0.08, peakH * 0.38 - 0.5, mz, baseW * 0.76, peakH * 0.42, baseW * 0.68)
-    block('#525882', mx - lean * baseW * 0.14, peakH * 0.66 - 0.5, mz, baseW * 0.46, peakH * 0.32, baseW * 0.44)
+    block('#3f4b73', mx - lean * baseW * 0.08, peakH * 0.38 - 0.5, mz, baseW * 0.76, peakH * 0.42, baseW * 0.68, backdropParts)
+    block('#525882', mx - lean * baseW * 0.14, peakH * 0.66 - 0.5, mz, baseW * 0.46, peakH * 0.32, baseW * 0.44, backdropParts)
     // Warm coral-orange sunlit flank & asymmetric summit shoulder
-    block('#cf7f7a', mx + lean * baseW * 0.18, peakH * 0.52 - 0.5, mz - 0.6, baseW * 0.44, peakH * 0.36, baseW * 0.48)
-    block('#e39a7b', mx + lean * baseW * 0.06, peakH * 0.86 - 0.5, mz, baseW * 0.24, peakH * 0.20, baseW * 0.24)
+    block('#cf7f7a', mx + lean * baseW * 0.18, peakH * 0.52 - 0.5, mz - 0.6, baseW * 0.44, peakH * 0.36, baseW * 0.48, backdropParts)
+    block('#e39a7b', mx + lean * baseW * 0.06, peakH * 0.86 - 0.5, mz, baseW * 0.24, peakH * 0.20, baseW * 0.24, backdropParts)
   }
+  const backdropMesh = Mesh.MergeMeshes(backdropParts, true)!
+  backdropMesh.name = 'sea side mountain backdrop'
+  backdropMesh.material = solid
+  backdropMesh.isPickable = false
+  backdropMesh.rotation.y = Math.PI
+  backdropMesh.position.z = 36
+  backdropMesh.freezeWorldMatrix()
+
   for (const aisle of sideAisles) {
     const side = Math.sign(aisle.x0)
     const railX = side * (plaza.x1 - 0.18)
@@ -422,6 +433,98 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block('#4ea88a', wallX, -0.005, wallBackZ - 1.35, 3.1, 0.024, 2.3)
   block('#f4f9ef', wallX, 0.009, wallBackZ - 2.48, 3.1, 0.012, 0.04)
 
+  // Seaside terrace badminton court on the plaza's ocean side: painted surface (walkable),
+  // line-mesh net, stepped hedges, cube lanterns, racket stand, chalkboard and striped-awning carts.
+  block('#2f7a58', 0, 0.004, 36.3, 10.8, 0.008, 5.2)
+  block('#3f9a6b', 0, 0.008, 36.3, 10.18, 0.008, 4.64)
+  for (const dz of [-2.32, 2.32, -1.97, 1.97]) block('#eef6ea', 0, 0.014, 36.3 + dz, 10.18, 0.008, 0.04)
+  for (const dx of [-5.09, 5.09, -4.51, 4.51, -1.5, 1.5]) block('#eef6ea', dx, 0.014, 36.3, 0.04, 0.008, 4.64)
+  for (const side of [-1, 1]) block('#eef6ea', side * 3.295, 0.014, 36.3, 3.59, 0.008, 0.04)
+
+  // Net along z at x=0: teal posts, white tape, line-system mesh.
+  for (const side of [-1, 1]) block('#1f6f6a', 0, 0.78, 36.3 + side * 2.45, 0.09, 1.56, 0.09)
+  block('#f2f4ee', 0, 1.53, 36.3, 0.05, 0.05, 4.9)
+  const terraceNetLines: Vector3[][] = []
+  for (let i = 0; i <= 24; i++) {
+    const z = 33.86 + i * (4.88 / 24)
+    terraceNetLines.push([vector(0, 0.78, z), vector(0, 1.52, z)])
+  }
+  for (let i = 0; i < 6; i++) {
+    const y = 0.78 + i * (0.74 / 5)
+    terraceNetLines.push([vector(0, y, 33.86), vector(0, y, 38.74)])
+  }
+  const terraceNet = CreateLineSystem('terrace net', { lines: terraceNetLines }, scene)
+  terraceNet.color = Color3.FromHexString('#f2f4ee')
+  terraceNet.alpha = 0.6
+
+  // 3-tone stepped hedges framing the court's plaza side (gap over the stone spine).
+  for (const hedge of terrace.hedges) {
+    const { x, z, hx, hz } = centre(hedge)
+    block('#2d522a', x, 0.20, z, hx * 2, 0.28, hz * 2)
+    block('#4c7a38', x, 0.38, z, hx * 1.9, 0.14, hz * 1.8)
+    block('#78a349', x, 0.50, z, hx * 1.7, 0.10, hz * 1.5)
+  }
+
+  const beamBlock = (hex: string, from: Vector3, to: Vector3, width: number) => {
+    const mesh = tint(geometry.blockBeam('terrace beam', from, to, width, solid), hex)
+    fillers.push(mesh)
+    return mesh
+  }
+
+  // Cube stone lanterns flanking the hedges (cores + glow pools come from lanternSpots).
+  const terraceLanternSpots: { x: number; z: number; y: number; post: boolean }[] = []
+  for (const rect of terrace.lanterns) {
+    const { x, z } = centre(rect)
+    block('#cdbb9c', x, 0.35, z, 0.5, 0.7, 0.5)
+    terraceLanternSpots.push({ x, z, y: 0.98, post: false })
+  }
+
+  // Three voxel rackets leaning back ~15° against the hedge.
+  const racketFrames = ['#d9483b', '#2f9c95', '#2b3f6b']
+  racketFrames.forEach((hex, i) => {
+    const rx = 2.4 + (i - 1) * 0.45
+    const lean = Math.tan(Math.PI / 12)
+    beamBlock('#f4e7c8', vector(rx, 0.02, 32.98), vector(rx, 0.52, 32.98 + lean * 0.5), 0.05)
+    beamBlock(hex, vector(rx, 0.52, 32.98 + lean * 0.5), vector(rx, 0.78, 32.98 + lean * 0.76), 0.035)
+    const headZ = 32.98 + lean * 0.9
+    const frame = block(hex, rx, 0.94, headZ, 0.28, 0.38, 0.045)
+    frame.rotation.x = -Math.PI / 12
+    const strings = block('#f4e7c8', rx, 0.94, headZ, 0.18, 0.28, 0.052)
+    strings.rotation.x = -Math.PI / 12
+  })
+
+  // Chalkboard A-frame with a white voxel shuttlecock icon, facing the plaza (-z).
+  beamBlock('#6b4a32', vector(6.03, 0, 32.72), vector(6.03, 0.62, 32.94), 0.05)
+  beamBlock('#6b4a32', vector(6.47, 0, 32.72), vector(6.47, 0.62, 32.94), 0.05)
+  const board = block('#24453a', 6.25, 0.44, 32.87, 0.56, 0.52, 0.04)
+  board.rotation.x = -0.18
+  const cork = block('#f6efe2', 6.25, 0.33, 32.82, 0.07, 0.07, 0.03)
+  cork.rotation.x = -0.18
+  const skirtA = block('#f6efe2', 6.25, 0.42, 32.83, 0.13, 0.05, 0.02)
+  skirtA.rotation.x = -0.18
+  const skirtB = block('#f6efe2', 6.25, 0.50, 32.84, 0.19, 0.05, 0.02)
+  skirtB.rotation.x = -0.18
+
+  // Striped-awning carts: wooden counter, 4 posts, 6-stripe sloped awning + scalloped valance, produce boxes.
+  for (const [cx, cz, canopy] of [[8.4, 35.2, '#d9483b'], [-9.0, 35.6, '#2f9c95']] as const) {
+    block('#9a6440', cx, 0.5, cz, 2.0, 1.0, 1.0)
+    block('#b77a4c', cx, 1.04, cz, 2.4, 0.08, 1.2)
+    for (const px of [-1.05, 1.05]) {
+      for (const pz of [-0.5, 0.5]) block('#6b4a32', cx + px, 1.15, cz + pz, 0.08, 2.3, 0.08)
+    }
+    const slope = Math.atan2(0.3, 1.5)
+    for (let i = 0; i < 6; i++) {
+      const stripe = block(i % 2 ? '#f6efe2' : canopy, cx - 1.3 + 0.2167 + i * 0.4333, 2.25, cz - 0.1, 0.44, 0.04, 1.55)
+      stripe.rotation.x = slope
+      block(i % 2 ? canopy : '#f6efe2', cx - 1.3 + 0.2167 + i * 0.4333, 2.02, cz - 0.85, 0.36, 0.18, 0.04)
+    }
+    const produce = ['#f28c38', '#d9483b', '#8bc34a', '#ffd166']
+    produce.forEach((hex, i) => {
+      block(hex, cx - 0.72 + i * 0.42, 1.16, cz - 0.22 + (i % 2) * 0.34, 0.16, 0.16, 0.16)
+    })
+    block('#f6efe2', cx + 0.62, 1.18, cz + 0.2, 0.12, 0.2, 0.12)
+  }
+
   // Blocky Minecraft sunset lanterns mounted along lamp posts, entrance archway, seawall rail & balcony corners.
   const lanternMaterial = paint('walkway lantern cores', '#ffd884', 0.9)
   lanternMaterial.disableLighting = true
@@ -444,6 +547,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     // Coastal lookout balcony rail corners
     { x: 21.82, z: 27.6, y: 1.52, post: false },
     { x: 21.82, z: 34.4, y: 1.52, post: false },
+    ...terraceLanternSpots,
   ]
   for (const spot of lanternSpots) {
     if (spot.post) {
@@ -506,7 +610,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     ],
   }
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, shimmerMesh,
+    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, shimmerMesh, backdropMesh, terraceNet,
     merge(fillers, solid), merge(lamps, glow),
     merge(courtyard.villageWindows, courtyard.villageWindows[0].material),
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
@@ -740,9 +844,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     [vBox(-0.42, 3.68, 0, 0.62, 0.24, 0.10), '#e0584d'],
   ])
   const boatRoutes = [
-    { x: 34, baseZ: 24, speed: 0.45, scale: 1.05 },
-    { x: 46, baseZ: 36, speed: -0.36, scale: 1.25 },
-    { x: -34, baseZ: 22, speed: 0.38, scale: 1.1 },
+    { z: 66, baseX: -20, speed: 0.45, scale: 1.25 },
+    { z: 78, baseX: 10, speed: -0.36, scale: 1.4 },
+    { z: 64, baseX: -34, speed: 0.38, scale: 1.1 },
   ]
   const boatMatrices = new Float32Array(boatRoutes.length * 16)
   const boatMat = Matrix.Identity()
@@ -754,19 +858,19 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     if (glbBoats.length === boatRoutes.length) {
       for (let i = 0; i < boatRoutes.length; i++) {
         const b = boatRoutes[i]
-        const z = sailboatX(b.baseZ - 20, b.speed, now, 34) + 20
+        const x = sailboatX(b.baseX, b.speed, now, 40)
         const boat = glbBoats[i]
-        boat.position.set(b.x, -0.72 + Math.sin(now * 0.002 + i * 1.3) * 0.08, z)
-        boat.rotation.set(Math.sin(now * 0.0016 + i) * 0.04, b.speed > 0 ? 0 : Math.PI, Math.cos(now * 0.0013 + i) * 0.03)
+        boat.position.set(x, -0.72 + Math.sin(now * 0.002 + i * 1.3) * 0.08, b.z)
+        boat.rotation.set(Math.sin(now * 0.0016 + i) * 0.04, b.speed > 0 ? Math.PI / 2 : -Math.PI / 2, Math.cos(now * 0.0013 + i) * 0.03)
         boat.scaling.setAll(b.scale)
       }
       return
     }
     for (let i = 0; i < boatRoutes.length; i++) {
       const b = boatRoutes[i]
-      const z = sailboatX(b.baseZ - 20, b.speed, now, 34) + 20
-      Quaternion.FromEulerAnglesToRef(Math.sin(now * 0.0016 + i) * 0.04, b.speed > 0 ? Math.PI / 2 : -Math.PI / 2, 0, boatQuat)
-      Matrix.ComposeToRef(boatScale.setAll(b.scale), boatQuat, boatPos.set(b.x, -0.72, z), boatMat)
+      const x = sailboatX(b.baseX, b.speed, now, 40)
+      Quaternion.FromEulerAnglesToRef(Math.sin(now * 0.0016 + i) * 0.04, b.speed > 0 ? 0 : Math.PI, 0, boatQuat)
+      Matrix.ComposeToRef(boatScale.setAll(b.scale), boatQuat, boatPos.set(x, -0.72, b.z), boatMat)
       boatMat.copyToArray(boatMatrices, i * 16)
     }
     sailboatMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
