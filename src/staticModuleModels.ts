@@ -16,13 +16,17 @@ type StaticModule = {
   fallback: Mesh[]
 }
 
-export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacement[]): Map<string, { material: Material; data: VertexData }> {
+const batchKey = (material: string, sideOrientation: number) => `${material}\0${sideOrientation}`
+
+type Baked = { material: Material; data: VertexData; sideOrientation: number }
+
+export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacement[]): Map<string, Baked> {
   const extracted = sources.filter((source) => source.material && source.getTotalVertices() > 0).map((source) => ({
     source,
     world: source.computeWorldMatrix(true),
     data: VertexData.ExtractFromMesh(source, true, true),
   }))
-  const byMaterial = new Map<string, { material: Material; parts: VertexData[] }>()
+  const byMaterial = new Map<string, { material: Material; sideOrientation: number; parts: VertexData[] }>()
   for (const { position, scale, rotation = 0, roll = 0 } of placements) {
     const placementMatrix = Matrix.Compose(
       scale ? new Vector3(...scale) : Vector3.One(),
@@ -33,16 +37,18 @@ export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacemen
       const material = source.material!
       const transformed = data.clone()
       transformed.transform(world.multiply(placementMatrix))
-      const batch = byMaterial.get(material.name) ?? { material, parts: [] }
+      const key = batchKey(material.name, source.sideOrientation)
+      const batch = byMaterial.get(key) ?? { material, sideOrientation: source.sideOrientation, parts: [] }
       batch.parts.push(transformed)
-      byMaterial.set(material.name, batch)
+      byMaterial.set(key, batch)
     }
   }
-  const result = new Map<string, { material: Material; data: VertexData }>()
-  for (const [name, { material, parts }] of byMaterial) {
+  const result = new Map<string, Baked>()
+  for (const { material, sideOrientation, parts } of byMaterial.values()) {
     const [first, ...rest] = parts
     first.merge(rest, true)
-    result.set(name, { material, data: first })
+    const name = result.has(material.name) ? batchKey(material.name, sideOrientation) : material.name
+    result.set(name, { material, data: first, sideOrientation })
   }
   return result
 }
@@ -77,7 +83,7 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
   if (scene.isDisposed) return
 
   const loaded = []
-  const byMaterial = new Map<string, { material: Material; parts: VertexData[] }>()
+  const byMaterial = new Map<string, { material: Material; sideOrientation: number; parts: VertexData[] }>()
   for (const [index, result] of results.entries()) {
     if (result.status === 'rejected') {
       console.warn(`Forma module ${modules[index].name} unavailable.`, result.reason)
@@ -85,22 +91,27 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
     }
     if (!result.value) continue
     loaded.push(result.value.module)
-    for (const [name, { material, data }] of result.value.baked) {
+    for (const { material, data, sideOrientation } of result.value.baked.values()) {
       // Forma uses matching PBR settings for each shared material name across these files.
-      const batch = byMaterial.get(name) ?? { material, parts: [] }
+      const key = batchKey(material.name, sideOrientation)
+      const batch = byMaterial.get(key) ?? { material, sideOrientation, parts: [] }
       batch.parts.push(data)
-      byMaterial.set(name, batch)
+      byMaterial.set(key, batch)
     }
   }
 
   const batches: Mesh[] = []
+  const names = new Set<string>()
   try {
-    for (const [name, { material, parts }] of byMaterial) {
+    for (const { material, sideOrientation, parts } of byMaterial.values()) {
+      const name = names.has(material.name) ? batchKey(material.name, sideOrientation) : material.name
+      names.add(name)
       const batch = new Mesh(`Forma static: ${name}`, scene)
       const [first, ...rest] = parts
       first.merge(rest, true)
       first.applyToMesh(batch)
       batch.material = material
+      batch.sideOrientation = sideOrientation
       batch.parent = parent ?? null
       batch.isPickable = false
       batch.setEnabled(false)
