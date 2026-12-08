@@ -1,0 +1,8 @@
+import '@babylonjs/core/Shaders/default.vertex.js'
+import '@babylonjs/core/Shaders/default.fragment.js'
+import '@babylonjs/core/Shaders/color.vertex.js'
+import '@babylonjs/core/Shaders/color.fragment.js'
+import '@babylonjs/core/Shaders/pbr.vertex.js'
+import '@babylonjs/core/Shaders/pbr.fragment.js'
+import '@babylonjs/core/Shaders/rgbdDecode.fragment.js'
+import '@babylonjs/core/Shaders/postprocess.vertex.js'
