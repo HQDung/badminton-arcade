@@ -42,21 +42,23 @@ export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
 export const citySquare: Rect = { x0: -62.9, x1: -53.9, z0: 22.2, z1: 33.1 }
 // A walled garden south of the square holds the residents' wheelchair racing loop.
 export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
-export const cityLand: Rect = { x0: -74.6, x1: -36.4, z0: 9.6, z1: 44.2 }
+export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: 6.0, z1: 46.0 }
+// A park behind the nursing home, reached from the square.
+export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
 export const nursingHome = {
-  x0: -71.4, x1: -62.9, z0: 21.0, z1: 33.4,
+  x0: -82.0, x1: -62.9, z0: 21.0, z1: 33.4,
   doorZ: 28.9, doorHalf: 1.3, floors: 4,
 }
 export const cityBuildings = [
-  { id: 'grocery', x0: -52.4, x1: -45.2, z0: 16.4, z1: 24.9, height: 4.9 },
-  { id: 'pho', x0: -44.6, x1: -38.4, z0: 16.4, z1: 24.9, height: 5.5 },
-  { id: 'apartments', x0: -62.0, x1: -54.2, z0: 33.1, z1: 41.0, height: 12.4 },
-  { id: 'cafe', x0: -46.2, x1: -39.2, z0: 33.1, z1: 39.8, height: 4.4 },
+  { id: 'grocery', x0: -52.4, x1: -45.2, z0: 13.0, z1: 24.9, height: 4.9 },
+  { id: 'pho', x0: -44.6, x1: -38.4, z0: 13.0, z1: 24.9, height: 5.5 },
+  { id: 'apartments', x0: -62.0, x1: -54.2, z0: 33.1, z1: 43.0, height: 12.4 },
+  { id: 'cafe', x0: -46.2, x1: -39.2, z0: 33.1, z1: 42.0, height: 4.4 },
 ] as const
 // A back lane behind the shops turns the district into a loop instead of a single corridor.
-export const cityBackLane: Rect = { x0: -62.9, x1: -37.2, z0: 10.4, z1: 16.2 }
-export const cityEastLane: Rect = { x0: -37.6, x1: -36.5, z0: 10.4, z1: 25.6 }
+export const cityBackLane: Rect = { x0: -70.0, x1: -37.2, z0: 9.6, z1: 12.8 }
+export const cityEastLane: Rect = { x0: -37.6, x1: -36.5, z0: 6.0, z1: 25.6 }
 
 // --- Enterable buildings ---
 // Each shop and the nursing home is a hollow shell: walls with a door gap, and a walkable interior.
@@ -142,6 +144,7 @@ export const cityProps = {
     around(-46.5, 26.3, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
     around(-61.2, 25.3, 0.9, 0.3), around(-56.1, 26.3, 0.9, 0.3),
     around(-61.0, 13.45, 0.9, 0.26),
+    around(-72.5, 36.0, 1.0, 0.28), around(-61.5, 42.5, 1.0, 0.28),
   ],
   planters: [
     around(-43.1, 25.55, 0.8, 0.42), around(-52.6, 26.3, 0.42, 0.8),
@@ -151,6 +154,7 @@ export const cityProps = {
   trees: [
     { x: -50.9, z: 31.5, size: 1.05 }, { x: -42.4, z: 32.2, size: 0.95 }, { x: -41.9, z: 26.1, size: 1.1 },
     { x: -61.6, z: 31.9, size: 0.9 }, { x: -60.4, z: 14.0, size: 0.8 },
+    { x: -77.5, z: 39.5, size: 1.15 }, { x: -66.5, z: 42.0, size: 0.95 }, { x: -58.5, z: 38.5, size: 0.9 },
   ],
   busStop: around(-39.3, 32.1, 1.35, 0.5),
   scooter: around(-44.6, 32.15, 0.42, 0.85),
@@ -175,7 +179,7 @@ export type CityStop = keyof typeof cityStops
 export const regions = {
   closed: [foyer],
   open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony, cityBridge, cityLanding, cityStreet, citySquare, cityGarden,
-    cityBackLane, cityEastLane,
+    cityBackLane, cityEastLane, cityNorthYard,
     ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)],
 }
 

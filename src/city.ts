@@ -10,7 +10,7 @@ import { makePlazaPaverTexture } from './sunsetSky'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
-  cityLand, cityLanding, cityProps, citySquare, cityStreet, nursingHome, raceTrack, wallThickness,
+  cityLand, cityLanding, cityNorthYard, cityProps, citySquare, cityStreet, nursingHome, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -75,7 +75,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#bdb098', laneX, 0.012, laneZ, lane.x1 - lane.x0 - 0.2, 0.008, lane.z1 - lane.z0 - 0.2)
   }
   // Laundry lines and crates give the back lane a lived-in feel.
-  for (const [x, z] of [[-60.2, 16.0], [-50.4, 10.6], [-40.2, 15.8]] as const) {
+  for (const [x, z] of [[-60.2, 11.5], [-50.4, 10.2], [-40.2, 11.2]] as const) {
     block(timber, x, 1.5, z, 0.12, 3.0, 0.12)
     block(timber, x + 2.2, 1.5, z, 0.12, 3.0, 0.12)
     block('#d8d2c4', x + 1.1, 2.86, z, 2.3, 0.05, 0.05)
@@ -238,11 +238,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let shelf = 0; shelf < 3; shelf++) {
       const y = 0.62 + shelf * 0.66
       for (const side of [0, 1]) {
-        const z = side ? room.z0 + 0.28 : room.z1 - 0.28
-        block(timber, room.x0 + 1.7, y, z, 2.6, 0.1, 0.4)
-        for (let item = 0; item < 7; item++) {
+        const z = room.z0 + 1.1 + side * 1.6
+        block(timber, room.x0 + 1.8, y, z, 3.0, 0.1, 0.4)
+        for (let item = 0; item < 8; item++) {
           block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4],
-            room.x0 + 0.55 + item * 0.38, y + 0.22, z, 0.26, 0.32, 0.24)
+            room.x0 + 0.5 + item * 0.38, y + 0.22, z, 0.26, 0.32, 0.24)
         }
       }
     }
@@ -321,7 +321,28 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
       block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
     }
+    // Dining and reading corners fill the wider west half of the lobby.
+    for (const [x, z] of [[-77.5, 24.0], [-77.5, 27.5], [-77.5, 31.0], [-73.5, 24.0], [-73.5, 31.0]] as const) {
+      block('#a9704a', x, 0.62, z, 1.2, 0.1, 0.9)
+      block('#8a5a3b', x, 0.3, z, 0.16, 0.6, 0.16)
+      for (const side of [-1, 1]) {
+        block('#5d4029', x + side * 0.8, 0.28, z, 0.3, 0.56, 0.3)
+        block('#5d4029', x, 0.28, z + side * 0.65, 0.3, 0.56, 0.3)
+      }
+      block('#f2e6cf', x, 0.7, z, 0.7, 0.04, 0.5)
+    }
+    // Bookshelf along the west wall.
+    block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
+    for (let shelf = 0; shelf < 4; shelf++) {
+      block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
+      for (let book = 0; book < 8; book++) {
+        block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][book % 4],
+          -81.44, 0.55 + shelf * 0.5, 26.5 + book * 0.4, 0.14, 0.3, 0.18)
+      }
+    }
     // Residents sitting, chatting and doing the rounds.
+    person(-77.0, 25.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
+    person(-74.2, 30.0, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
     person(-66.6, 24.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
     person(-66.7, 31.2, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
     person(-64.6, 26.4, '#d97b5a', '#4b5f7d', 0, '#e8b98f', '#8a5a3b')
@@ -675,6 +696,41 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
   }
 
+  // --- North park behind the nursing home ---
+  {
+    const yardX = (cityNorthYard.x0 + cityNorthYard.x1) / 2
+    const yardZ = (cityNorthYard.z0 + cityNorthYard.z1) / 2
+    const yardW = cityNorthYard.x1 - cityNorthYard.x0
+    const yardD = cityNorthYard.z1 - cityNorthYard.z0
+    block('#7fa862', yardX, 0.006, yardZ, yardW, 0.012, yardD)
+    block('#8fb872', yardX, 0.01, yardZ, yardW - 0.4, 0.008, yardD - 0.4)
+    // Paved path from the square into the park.
+    block('#d9c9a8', -58.4, 0.014, yardZ, 2.4, 0.01, yardD)
+    block('#cbb894', -58.4, 0.018, yardZ, 1.8, 0.006, yardD - 0.2)
+    // A low pond with a stone rim in the north-west corner.
+    block('#8f8375', -74.5, 0.12, 40.5, 5.2, 0.24, 3.6)
+    block(water, -74.5, 0.2, 40.5, 4.8, 0.06, 3.2)
+    block('#bfe9ef', -74.5, 0.24, 40.5, 4.4, 0.02, 2.8)
+    for (const [x, z] of [[-76.6, 39.1], [-72.4, 39.1], [-76.6, 41.9], [-72.4, 41.9]] as const) {
+      block('#a99a80', x, 0.2, z, 0.5, 0.4, 0.5)
+    }
+    // Flower beds along the path.
+    for (let bed = 0; bed < 10; bed++) {
+      const x = -60.3 + (bed % 2) * 4.6
+      const z = 34.4 + Math.floor(bed / 2) * 2.6
+      block('#8a5a3b', x, 0.08, z, 0.5, 0.16, 0.5)
+      block(leafMid, x, 0.22, z, 0.72, 0.2, 0.72)
+      block(['#f2957f', '#ffe08a', '#f2a7c3', '#d9efb0'][bed % 4], x, 0.36, z, 0.46, 0.16, 0.46)
+    }
+    // A small timber pavilion at the far end.
+    for (const [x, z] of [[-57.6, 43.8], [-55.2, 43.8], [-57.6, 41.4], [-55.2, 41.4]] as const) {
+      block(timber, x, 1.2, z, 0.16, 2.4, 0.16)
+    }
+    block(terracotta, -56.4, 2.5, 42.6, 3.0, 0.24, 3.0)
+    block('#8f3b31', -56.4, 2.68, 42.6, 3.4, 0.16, 3.4)
+    block('#a9704a', -56.4, 0.44, 42.6, 1.6, 0.12, 0.5)
+  }
+
   // --- Street furniture ---
   for (const { x, z } of cityProps.lamps) {
     block(teal, x, 1.55, z, 0.14, 3.1, 0.14)
@@ -775,10 +831,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const startAngle = Math.PI / 2
   const laps = 2
   const raceStart = { at: 0 }
-  let finishTimes = [9.4, 9.5, 9.6]
+  let finishTimes = [9.8, 9.0, 9.2]
   let racing = false
   let settle: ((result: RaceResult) => void) | undefined
   let racePromise: Promise<RaceResult> | undefined
+
+  // Each tap on "Đạp!" shaves time off the player's two laps.
+  function boostRace() {
+    if (!racing) return
+    finishTimes[0] = Math.max(6.0, finishTimes[0] - 0.22)
+  }
 
   function poseRacer(index: number, elapsed: number) {
     const root = racers[index]
@@ -814,13 +876,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   function startRace(): Promise<RaceResult> {
     if (racePromise) return racePromise
-    const base = 9.4
-    const speeds = [
-      1 + (Math.random() - 0.5) * 0.015,
-      0.99 + (Math.random() - 0.5) * 0.02,
-      0.974 + (Math.random() - 0.5) * 0.02,
-    ]
-    finishTimes = speeds.map((speed) => base / Math.max(0.9, speed))
+    // The residents are quick; the player starts behind and catches up by pedalling.
+    finishTimes = [9.8, 8.9 + Math.random() * 0.5, 9.1 + Math.random() * 0.6]
     raceStart.at = performance.now()
     racers.forEach((_, index) => poseRacer(index, 0))
     racing = true
@@ -828,5 +885,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace }
 }

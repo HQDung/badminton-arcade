@@ -67,6 +67,7 @@ export type GameController = {
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
   startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number }>
+  boostWheelchairRace: () => void
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -1099,6 +1100,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     zoomLobby: lobby.zoomCamera,
     resetLobbyCamera: lobby.resetCamera,
     startWheelchairRace: lobby.startWheelchairRace,
+    boostWheelchairRace: lobby.boostWheelchairRace,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
       if (inLobby) lobby.setMove(x, y, skipIntro)

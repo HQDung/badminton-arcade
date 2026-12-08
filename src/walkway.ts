@@ -1247,6 +1247,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     animateVisitors,
     setLanternGlow,
     startRace: city.startRace,
+    boostRace: city.boostRace,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

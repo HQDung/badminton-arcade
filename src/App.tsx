@@ -570,6 +570,9 @@ export function App() {
                   <li>Hai cụ đã ngồi sẵn ở làn trong cổ vũ</li>
                   <li>Đích đến ngay dưới cổng vườn</li>
                 </ul>
+                {raceRunning && <button type="button" className="primary" onClick={() => controller.current?.boostWheelchairRace()}>
+                  Đạp mạnh!
+                </button>}
                 <button type="button" className="primary" onClick={() => setRaceCard(false)}>
                   {raceRunning ? 'Cổ vũ thôi' : 'Cảm ơn các cụ'}
                 </button>

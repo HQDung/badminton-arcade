@@ -15,7 +15,7 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
-  nearbyStall, route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+  nearbyStall, raceTrack, route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeGym } from './gym'
 import type { EntryModule } from './entryModuleModels'
 const courtWidth = 7.2
@@ -269,6 +269,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atJuiceCounter = false
   let atNursingHome = false
   let atWheelchairRace = false
+  let raceActive = false
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -451,6 +452,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.position.set(followX, followY, followZ)
       cameraTarget.set(targetX, targetY, targetZ)
     }
+    // During a wheelchair race the camera leaves the player and circles the garden track.
+    if (raceActive) {
+      const angle = now * 0.00016
+      camera.position.set(raceTrack.x + Math.cos(angle) * 9.5, 5.4, raceTrack.z + Math.sin(angle) * 9.5)
+      cameraTarget.set(raceTrack.x, 0.75, raceTrack.z)
+    }
     scene.fogDensity = lite ? 0 : outside ? 0.0042 : 0.008
     camera.setTarget(cameraTarget)
     dirty = true
@@ -594,7 +601,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     const direct = keyboard || stick
-    if (direct || walk.waypoints.length > 0) {
+    if (!raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
       if (direct) {
         walk.waypoints.length = 0
@@ -629,7 +636,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, traveled > 0.001 && (direct || moving))
       detectLocation()
       frame()
-    } else if (!settled) {
+    } else if (!settled || raceActive) {
       frame(now)
     } else if (dirty) {
       walkPose(distance, false)
@@ -760,6 +767,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice,
     async startWheelchairRace() {
       await walkwayReady
-      return walkway?.startRace() ?? { seconds: 0, place: 1, total: 3 }
+      if (!walkway) return { seconds: 0, place: 1, total: 3 }
+      raceActive = true
+      try {
+        return await walkway.startRace()
+      } finally {
+        raceActive = false
+        dirty = true
+      }
+    },
+    boostWheelchairRace() {
+      walkway?.boostRace()
     }, dispose }
 }
