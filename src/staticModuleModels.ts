@@ -32,6 +32,7 @@ type ExtractedSource = {
 
 type MaterialBatch = {
   material: Material
+  sideOrientation: number
   totalVertices: number
   totalIndices: number
   attributes?: {
@@ -60,7 +61,7 @@ function copyAttribute(target: Float32Array, source: ArrayLike<number>, offset: 
   for (let index = 0; index < source.length; index++) target[offset + index] = source[index]
 }
 
-function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Material; data: VertexData }> {
+function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Material; data: VertexData; sideOrientation: number }> {
   const extracted = new Map<Mesh, ExtractedSource>()
   const extract = (source: Mesh) => {
     let item = extracted.get(source)
@@ -94,10 +95,12 @@ function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Mate
         uvs: !!item.data.uvs,
         colors: !!item.data.colors,
       }
-      let group = byMaterial.get(material.name)
+      const groupKey = `${material.name}\0${source.sideOrientation}`
+      let group = byMaterial.get(groupKey)
       if (!group) {
         group = {
           material,
+          sideOrientation: source.sideOrientation,
           totalVertices: 0,
           totalIndices: 0,
           attributes,
@@ -108,7 +111,7 @@ function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Mate
           vertexOffset: 0,
           indexOffset: 0,
         }
-        byMaterial.set(material.name, group)
+        byMaterial.set(groupKey, group)
       } else if (!group.attributes
         || group.attributes.positions !== attributes.positions
         || group.attributes.normals !== attributes.normals
@@ -136,7 +139,7 @@ function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Mate
       for (const source of batch.sources) {
         if (!source.material || source.getTotalVertices() === 0) continue
         const item = extract(source)
-        const group = byMaterial.get(source.material.name)!
+        const group = byMaterial.get(`${source.material.name}\0${source.sideOrientation}`)!
         const matrix = item.world.multiply(placementMatrix)
         const sourcePositions = item.data.positions!
         for (let index = 0; index < sourcePositions.length; index += 3) {
@@ -181,20 +184,22 @@ function bakeStaticBatches(batches: StaticBatch[]): Map<string, { material: Mate
     }
   }
 
-  const result = new Map<string, { material: Material; data: VertexData }>()
-  for (const [name, group] of byMaterial) {
+  const result = new Map<string, { material: Material; data: VertexData; sideOrientation: number }>()
+  for (const group of byMaterial.values()) {
+    let name = group.material.name
+    if (result.has(name)) name = `${name}\0${group.sideOrientation}`
     const data = new VertexData()
     data.positions = group.positions ?? null
     data.normals = group.normals ?? null
     data.uvs = group.uvs ?? null
     data.colors = group.colors ?? null
     data.indices = group.indices ?? null
-    result.set(name, { material: group.material, data })
+    result.set(name, { material: group.material, data, sideOrientation: group.sideOrientation })
   }
   return result
 }
 
-export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacement[]): Map<string, { material: Material; data: VertexData }> {
+export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacement[]): Map<string, { material: Material; data: VertexData; sideOrientation: number }> {
   return bakeStaticBatches([{ sources, placements }])
 }
 
@@ -241,10 +246,11 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
   const baked = bakeStaticBatches(batchesToBake)
   const batches: Mesh[] = []
   try {
-    for (const [name, { material, data }] of baked) {
+    for (const [name, { material, data, sideOrientation }] of baked) {
       const batch = new Mesh(`Forma static: ${name}`, scene)
       data.applyToMesh(batch)
       batch.material = material
+      batch.sideOrientation = sideOrientation
       batch.parent = parent ?? null
       batch.isPickable = false
       batch.setEnabled(false)

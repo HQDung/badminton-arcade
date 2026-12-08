@@ -19,6 +19,7 @@ function compareMeshData(actual: Mesh, expected: Mesh) {
     arraysClose(actual.getVerticesData(kind), expected.getVerticesData(kind))
   }
   expect(Array.from(actual.getIndices() ?? [])).toEqual(Array.from(expected.getIndices() ?? []))
+  expect(actual.sideOrientation).toBe(expected.sideOrientation)
 }
 
 describe('boxData and meshFromData', () => {
