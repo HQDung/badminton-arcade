@@ -50,12 +50,17 @@ export type ClubStop = keyof typeof clubStops
 export type CourtyardStop = Stall | ClubStop
 export const courtyardStops = { ...stalls, ...clubStops }
 export const courtyardStopIds = Object.keys(courtyardStops) as CourtyardStop[]
+// Wooden stools beside the juice stand and the shuttlecock A-frame sign by the string counter.
+const stallProps = [
+  around(juiceX + 2.1, juiceZ + 0.5, 0.2, 0.2), around(juiceX + 3.15, juiceZ + 0.5, 0.2, 0.2),
+  around(3.33 - 2.15, 22.68, 0.34, 0.13),
+]
 const lampSpots = [{ x: -5.65, z: 29.1 }, { x: 5.65, z: 29.1 }, { x: -12.8, z: 34 }, { x: 12.8, z: 34 }]
 
 export const scenery = {
   columns: [around(-3.2, 13.6, 0.26, 0.26), around(3.2, 13.6, 0.26, 0.26)],
   benches: [around(-5.8, 12.4, 1.1, 0.3), around(5.8, 12.4, 1.1, 0.3), around(-7.85, 28.1, 1.1, 0.29), around(7.85, 28.1, 1.1, 0.29), around(10.08, 23.05, 1.1, 0.29)],
-  chairs: [-1, 1].flatMap((side) => [15.6, 16.8].map((z) => around(side * 7.4, z, 0.25, 0.25))),
+  chairs: [...[-1, 1].flatMap((side) => [15.6, 16.8].map((z) => around(side * 7.4, z, 0.25, 0.25))), ...stallProps],
   leaves: [around(-1.28, 18.5, 0.06, 0.65), around(1.28, 18.5, 0.06, 0.65)],
   posts: [-1, 1].map((side) => around(side * 6.18, 24.22, 0.23, 0.23)),
   shelterPosts: [shelter.x0 + 0.2, shelter.x1 - 0.2].flatMap((x) =>

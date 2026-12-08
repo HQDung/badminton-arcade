@@ -37,6 +37,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const sign = (text: string, accent: string, x: number, y: number, z: number, w: number, h: number) =>
     signs.push(gymSign(scene, geometry, text, accent, x, y, z, w, h))
 
+  const villageWindows: Mesh[] = []
   // Shaded juice counter, with the ice chest and bottles facing the cross path.
   const juice = stalls.juice
   const jz = juice.counterZ
@@ -53,7 +54,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   for (let i = 0; i < 8; i++) {
     const x = juice.x + (i - 3.5) * 0.32
-    const hex = i % 2 ? cream : clay
+    const hex = i % 2 ? '#f7f3e6' : '#2c9a94'
     block(hex, x, 2.94, jz, 0.319, 0.06, 1.45).rotation.x = 0.28
     block(hex, x, 2.68, jz + 0.71, 0.319, 0.19, 0.05)
     block(hex, x, 2.575, jz + 0.71, 0.26, 0.09, 0.055)
@@ -97,6 +98,15 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (let i = 0; i < 6; i++) block(i % 2 ? '#f6a74a' : '#eb8533', juice.x + 0.73 + i % 3 * 0.145,
     1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.14, 0.14, 0.14)
   selectFallback()
+  // Wooden stools in front of the juice counter (collision rects live in walkmap `stallProps`).
+  for (const [dx, dz] of [[2.1, 0.5], [3.15, 0.5]]) {
+    const x = juice.x + dx
+    const z = jz + dz
+    block('#b9794a', x, 0.58, z, 0.4, 0.07, 0.4)
+    block('#f1d9a7', x, 0.625, z, 0.3, 0.025, 0.3)
+    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) block('#8c5634', x + lx * 0.15, 0.27, z + lz * 0.15, 0.06, 0.54, 0.06)
+    block('#8c5634', x, 0.2, z, 0.3, 0.04, 0.04)
+  }
   const [menuX, menuY, menuZ] = juiceAnchors.menu
   sign('CAM · ỔI · CHANH', '#f3d099', juice.x + menuX, menuY, jz + menuZ, 1.08, 0.21)
 
@@ -166,6 +176,29 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   const racketX = sx - 0.08
   const racketZ = sz + 0.12
+  // Red-and-white striped awning, warm hanging lanterns and a shuttlecock A-frame sign.
+  const glowMat = paint('stall lantern glow', '#ffd166', 1)
+  glowMat.disableLighting = true
+  glowMat.emissiveColor.copyFromFloats(1, 0.8, 0.38)
+  for (let i = 0; i < 8; i++) {
+    const x = sx + (i - 3.5) * 0.3
+    const hex = i % 2 ? '#f7f3e6' : '#c8473d'
+    block(hex, x, 1.9, sz - 0.02, 0.3, 0.06, 0.62).rotation.x = 0.3
+    block(hex, x, 1.72, sz + 0.3, 0.3, 0.18, 0.05)
+  }
+  for (const side of [-1, 1]) {
+    const x = sx + side * 1.0
+    block('#8c5634', x, 1.58, sz + 0.3, 0.025, 0.2, 0.025)
+    block('#4a3326', x, 1.46, sz + 0.3, 0.16, 0.03, 0.16)
+    villageWindows.push(box('stall lantern glow', x, 1.36, sz + 0.3, 0.13, 0.18, 0.13, glowMat))
+    block('#4a3326', x, 1.25, sz + 0.3, 0.16, 0.03, 0.16)
+  }
+  const frameX = sx - 2.15
+  const frameZ = 22.68
+  for (const [dz, tilt] of [[0.07, -0.16], [-0.07, 0.16]]) block('#8c5634', frameX, 0.46, frameZ + dz, 0.62, 0.9, 0.05).rotation.x = tilt
+  block('#f5ead0', frameX, 0.5, frameZ + 0.12, 0.5, 0.7, 0.02).rotation.x = -0.16
+  block('#e3b07a', frameX, 0.3, frameZ + 0.14, 0.1, 0.08, 0.03)
+  for (const [w, y] of [[0.14, 0.4], [0.2, 0.5], [0.26, 0.6]]) block('#ffffff', frameX, y, frameZ + 0.135, w, 0.1, 0.03)
   selectFallback('stringMachine')
   block(charcoal, sx + 0.14, 1.09, sz + 0.08, 1.18, 0.15, 0.55)
   block('#629888', sx + 0.14, 1.185, sz + 0.08, 0.98, 0.07, 0.42)
@@ -204,7 +237,6 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   stringAt(0)
 
   // Hillside coastal village (stepped terracotta tile roofs, warm cream walls, glowing sunset windows).
-  const villageWindows: Mesh[] = []
   const winMat = paint('village warm windows', '#ffd166', 1)
   winMat.disableLighting = true
   winMat.emissiveColor.copyFromFloats(1.0, 0.82, 0.40)

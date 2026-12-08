@@ -3,7 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { makeGeometry } from './geometry'
 import type { StaticPlacement } from './staticPlacement'
 
-export const courtModuleNames = ['court-platform', 'hall-floor', 'hall-wall', 'hall-frame', 'hall-stripe', 'gear-trim', 'gear-cap', 'spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame', 'stadium-facade', 'stadium-floodlight'] as const
+export const courtModuleNames = ['court-platform', 'hall-floor', 'hall-wall', 'hall-frame', 'hall-stripe', 'gear-trim', 'gear-cap', 'spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame'] as const
 export type CourtModuleName = typeof courtModuleNames[number]
 
 export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeometry>) {
@@ -11,7 +11,6 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
   const registeredFallback = new Set<Mesh>()
   const fallbackLists = new Map<CourtModuleName, Mesh[]>()
   const steel = paint('court architecture frame', '#e5ddcb')
-  const stone = paint('court architecture stone', '#dadad4')
   const warmLight = paint('court architecture floodlight', '#f9ba81', 0.85)
   const seat = paint('court architecture seat', '#dd7c65')
 
@@ -48,22 +47,6 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     add('sign-frame', { position: [x, y, z] }, [box('court sign backing', x, y, z, width, height, 0.12, steel)])
   }
 
-  function stadiumFacade(x: number, y: number, z: number, rotation = 0) {
-    const wall = box('stadium facade wall', x, y, z, 2.57, 3.8, 0.55, stone)
-    const cap = box('stadium facade parapet', x, y + 1.77, z, 2.57, 0.30, 0.61, steel)
-    wall.rotation.y = cap.rotation.y = rotation
-    add('stadium-facade', { position: [x, y, z], rotation }, [wall, cap])
-  }
-
-  function stadiumFloodlight(x: number, y: number, z: number, rotation = 0) {
-    const head = box('stadium floodlight head', x, y + 2.26, z, 2.6, 0.48, 0.3, steel)
-    const panel = box('stadium floodlight panel',
-      x + Math.sin(rotation) * 0.17, y + 2.26, z + Math.cos(rotation) * 0.17,
-      2.34, 0.28, 0.04, warmLight)
-    head.rotation.y = panel.rotation.y = rotation
-    add('stadium-floodlight', { position: [x, y, z], rotation }, [head, panel])
-  }
-
   function containsFallback(mesh: Mesh) {
     return registeredFallback.has(mesh)
   }
@@ -97,7 +80,7 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     Color3.LerpToRef(dayGlow, nightGlow, t, warmLight.emissiveColor)
   }
 
-  return { add, platform, spectatorSeat, signFrame, stadiumFacade, stadiumFloodlight, setFloodlightGlow, containsFallback, finish }
+  return { add, platform, spectatorSeat, signFrame, setFloodlightGlow, containsFallback, finish }
 }
 
 export type CourtArchitecture = ReturnType<typeof makeCourtArchitecture>
