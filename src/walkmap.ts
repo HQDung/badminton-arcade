@@ -171,8 +171,8 @@ export const cityProps = {
   scoreboard: around(-55.0, 12.85, 1.35, 0.12),
 }
 export const cityStops = {
-  nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0) },
-  race: { x: raceTrack.stop.x, z: raceTrack.stop.z, bounds: around(raceTrack.stop.x, raceTrack.stop.z, 1.4, 0.5) },
+  nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0), label: 'Viện dưỡng lão', pill: 'Thăm các cụ', tagline: 'Thăm viện' },
+  race: { x: raceTrack.stop.x, z: raceTrack.stop.z, bounds: around(raceTrack.stop.x, raceTrack.stop.z, 1.4, 0.5), label: 'Đường đua', pill: 'Đua xe lăn', tagline: 'Đua cùng các cụ' },
 }
 export type CityStop = keyof typeof cityStops
 
