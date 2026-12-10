@@ -3,19 +3,19 @@ import { makeGovernor, shaderFx } from './perf'
 
 describe('shaderFx', () => {
   it('enables everything at level 0', () => {
-    expect(shaderFx(0)).toEqual({ bloom: true, godRays: true, reflections: true, shadows: true, waving: true })
+    expect(shaderFx(0)).toEqual({ bloom: true, reflections: true, shadows: true, waving: true })
   })
 
   it('drops bloom, god rays and reflections at level 1', () => {
-    expect(shaderFx(1)).toEqual({ bloom: false, godRays: false, reflections: false, shadows: true, waving: true })
+    expect(shaderFx(1)).toEqual({ bloom: false, reflections: false, shadows: true, waving: true })
   })
 
   it('drops shadows and waving at level 2', () => {
-    expect(shaderFx(2)).toEqual({ bloom: false, godRays: false, reflections: false, shadows: false, waving: false })
+    expect(shaderFx(2)).toEqual({ bloom: false, reflections: false, shadows: false, waving: false })
   })
 
   it('keeps everything off at level 3', () => {
-    expect(shaderFx(3)).toEqual({ bloom: false, godRays: false, reflections: false, shadows: false, waving: false })
+    expect(shaderFx(3)).toEqual({ bloom: false, reflections: false, shadows: false, waving: false })
   })
 })
 

@@ -1,11 +1,14 @@
-import { makeCourtArchitecture } from './courtArchitecture'
+import { makeMooredShip, shipWaterline } from './mooredShip'
+import { rockMooredShip } from './mooredShip.hot'
+import { makeOceanRippleTexture } from './sunsetSky'
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { nightTargetForStreak, stepNightFactor } from './atmosphere.hot'
 import { nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, shouldTriggerRecordFireworks } from './feel'
 import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { Engine } from '@babylonjs/core/Engines/engine'
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
@@ -22,10 +25,10 @@ import type { ContactPose } from './athlete'
 import { makeCourtAudio } from './audio'
 import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
-import { makeGym } from './gym'
+import { makeStadiumLighting } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
-import { startInside, startOutside } from './walkmap'
+import { shipEntry, startInside, startOutside } from './walkmap'
 import { isPerfect, timingWindowFor } from './game'
 import type { Side } from './game'
 import { makeGovernor, shaderFx } from './perf'
@@ -57,6 +60,7 @@ type Callbacks = {
   onSwingMiss: (reason?: MissAttempt['reason']) => void
   onGuide: (guide: ReceiverGuide) => void
   onHall: (inside: boolean) => void
+  onDeck: (on: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
   onGateApproach: (near: boolean) => void
@@ -76,6 +80,8 @@ export type GameController = {
   setGripColor: (hex?: string) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
+  walkToShip: () => void
+  selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
@@ -106,68 +112,54 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
-  const afternoonSky = new Color4(0.92, 0.50, 0.36, 1)
-  const nightSky = new Color4(0.047, 0.094, 0.200, 1)
-  const sunsetFog = Color3.FromHexString('#e88565')
-  const nightFog = Color3.FromHexString('#12203d')
-  scene.clearColor = afternoonSky.clone()
-  scene.fogMode = Scene.FOGMODE_EXP2
-  scene.fogColor = sunsetFog.clone()
-  scene.fogDensity = 0.0032
+  const lighting = makeStadiumLighting(scene)
   scene.skipPointerMovePicking = true
 
   const camera = new FreeCamera('camera', vector(0, 5.0, 12.8), scene)
   camera.minZ = 0.1
-  camera.setTarget(vector(0, 1.15, 0.2))
+  const courtLookAt = vector(0, 1.15, 0.2)
+  camera.setTarget(courtLookAt)
   const query = new URLSearchParams(location.search)
 
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
     // Keep a fixed horizontal view of the singles court as the canvas changes aspect ratio.
-    camera.fov = Math.max(0.79, 2 * Math.atan(0.435 / aspect))
+    camera.fov = Math.max(0.79, 2 * Math.atan((shipCourt ? 0.66 : 0.435) / aspect))
   }
 
   const geometry = makeGeometry(scene)
   const { paint, box, ball, beam } = geometry
   const architecture = makeCourtArchitecture(geometry)
-  const gym = makeGym(scene, geometry, { width: 26, back: -18.8, front: 13 }, architecture)
-  const line = paint('chalk', '#f7fff9', 0.2)
-  const metal = paint('metal', '#172c36')
-  const lime = paint('lime', '#c9fa56', 0.27)
-
-  architecture.platform()
-  for (const x of [-3.03, -2.58, 2.58, 3.03]) box('sideline', x, 0.003, 0, 0.04, 0.007, 13.4, line)
-  for (const z of [-6.68, -5.94, -1.98, 1.98, 5.94, 6.68]) {
-    box('baseline', 0, 0.003, z, 6.09, 0.007, 0.04, line)
-  }
-  for (const z of [-4.34, 4.34]) box('center line', 0, 0.003, z, 0.04, 0.007, 4.7, line)
-
-  const venue = makeVenue(scene, geometry, gym, architecture)
-  const netPostFallbacks = [-1, 1].map((side) => {
-    const x = side * 3.07
-    architecture.add('gear-cap', { position: [x, 1.57, 0] },
-      [box('post cap', x, 1.57, 0, 0.09, 0.055, 0.09, lime)])
-    return [
-      box('net post', x, 0.78, 0, 0.075, 1.56, 0.075, metal),
-      box('net post foot', x, 0.032, 0, 0.28, 0.064, 0.28, metal),
-    ]
-  })
-
+  const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
+  const venue = makeVenue(scene, geometry, architecture)
   const courtModules = architecture.finish()
+  const sharedModules = courtModules.filter(({ name }) => name === 'court-platform' || name === 'gear-cap')
+  const stadiumModules = courtModules.filter((module) => !sharedModules.includes(module))
+  for (const { fallback } of stadiumModules) for (const mesh of fallback) mesh.parent = venue.stadium
 
-  const netLines: Vector3[][] = []
-  for (let i = 0; i <= 54; i++) {
-    const x = (i / 54 - 0.5) * 6.09
-    netLines.push([vector(x, 0.79, 0), vector(x, 1.54, 0)])
+  const mooring = new TransformNode('court at sea', scene)
+  const ship = makeMooredShip(scene, geometry, () => { needsRender = true })
+  ship.parent = mooring
+  ship.position.y = -0.13
+  const sea = CreateGround('mooring water', { width: 340, height: 340 }, scene)
+  const seaMaterial = paint('mooring water', '#ffffff')
+  seaMaterial.diffuseTexture = makeOceanRippleTexture(scene, 34, 34).texture
+  sea.material = seaMaterial
+  sea.position.y = ship.position.y + shipWaterline
+  sea.parent = mooring
+  sea.isPickable = false
+  mooring.setEnabled(false)
+  let shipCourt = false
+
+  function selectShipCourt(selected: boolean) {
+    shipCourt = selected
+    // Put the camera inside the aft mast and sail to keep the full rally in view.
+    camera.position.set(0, selected ? 5.35 : 5, selected ? 9.3 : 12.8)
+    camera.setTarget(courtLookAt)
+    frameCourt()
+    venue.setMooredCourt(selected)
+    mooring.setEnabled(selected)
   }
-  for (let i = 0; i <= 7; i++) {
-    const y = 0.79 + i * 0.106
-    netLines.push([vector(-3.05, y, 0), vector(3.05, y, 0)])
-  }
-  const net = CreateLineSystem('net', { lines: netLines }, scene)
-  net.color = color('#254248')
-  net.alpha = 0.58
-  box('net tape', 0, 1.55, 0, 6.12, 0.043, 0.023, line)
 
   const shadow = paint('opponent shadow', '#21594f')
   const player = new TransformNode('receiver', scene)
@@ -324,7 +316,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   frameCourt()
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach)
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach, callbacks.onDeck)
   let inLobby = true
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
@@ -408,9 +400,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const clamped = Math.max(0, Math.min(1, level))
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
-    Color4.LerpToRef(afternoonSky, nightSky, clamped, scene.clearColor)
-    Color3.LerpToRef(sunsetFog, nightFog, clamped, scene.fogColor)
-    gym.setAtmosphere?.(clamped)
+    lighting.setAtmosphere(clamped)
     venue.setAtmosphere(clamped)
     lobby.setAtmosphere(clamped)
     architecture.setFloodlightGlow(clamped)
@@ -858,9 +848,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     venue.setStreakLights(0, 0, reducedMotion)
     athlete.setExpression('normal', 0, 0, 0, reducedMotion)
     setTimingWindow('closed')
-    nightFactor = 0
     atmosphereUpdatedAt = courtNow()
-    applyAtmosphere(0, true)
   }
 
   function moveReceiver(target: number) {
@@ -975,10 +963,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       tasks.push(
         import('./courtModuleModels').then(({ loadCourtModules, applyFloodlightNight }) => {
           floodlightNightFn = applyFloodlightNight
-          return loadCourtModules(scene, courtModules, () => {
+          const refresh = () => {
             applyAtmosphere(nightFactor, true)
             needsRender = true
-          })
+          }
+          return Promise.all([
+            loadCourtModules(scene, sharedModules, refresh),
+            loadCourtModules(scene, stadiumModules, refresh, venue.stadium),
+          ])
         }).catch((error) => {
           if (!scene.isDisposed) console.warn('Court architecture unavailable.', error)
         }),
@@ -1004,6 +996,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
     venue.showCrowd(level < 2)
+    venue.setFloodlightEffects(shaderFx(level).bloom)
+    applyAtmosphere(nightFactor, true)
     engine.resize()
     needsRender = true
   }
@@ -1141,6 +1135,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       voxelParticles.update(delta, reducedMotion)
       needsRender = true
     }
+    if (shipCourt && (needsRender || !reducedMotion)) {
+      rockMooredShip(ship.rotation, performance.now(), reducedMotion)
+      needsRender = true
+    }
     if (needsRender) {
       needsRender = false
       scene.render()
@@ -1151,6 +1149,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   return {
     ready,
     prepare,
+    selectShipCourt,
+    walkToShip: lobby.walkToShip,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       lobby.warm()
@@ -1158,7 +1158,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       origin = undefined
       pvpView = undefined
       entrance = undefined
-      lobby.reset(spot === 'outside' ? startOutside : startInside)
+      lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
+      selectShipCourt(false)
     },
     start(opponent, enter) {
       lobby.stopWalking()
@@ -1262,6 +1263,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     setReducedMotion(value) {
       reducedMotion = value
+      lobby.setShipMotion(value)
       lobby.setLite(value || quality >= 2)
       if (value) {
         venue.phoneFlashes(0, false)

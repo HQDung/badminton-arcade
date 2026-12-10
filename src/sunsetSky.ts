@@ -1,3 +1,4 @@
+import { color, type makeGeometry } from './geometry'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
@@ -7,6 +8,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
+
+export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
 
 // Seamless spherical Sunset Resort sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
 export function makeSunsetSkyDome(scene: Scene, radius = 175, centerY = 0, centerZ = 0) {
@@ -58,6 +61,34 @@ export function makeSunsetSkyDome(scene: Scene, radius = 175, centerY = 0, cente
   }
 
   return { mesh, material: mat, setNight }
+}
+
+// The same star field surrounds both cameras, including the zenith.
+export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>) {
+  const dome = makeSunsetSkyDome(scene)
+  const material = paint('stadium night stars', '#ffffff')
+  material.disableLighting = true
+  material.emissiveColor = color('#e1eaff')
+  material.fogEnabled = false
+  const parts: Mesh[] = []
+  for (let i = 0; i < 180; i++) {
+    const azimuth = i * 2.399963
+    const y = 0.14 + i * 0.84 / 179
+    const reach = 100 * Math.sqrt(1 - y * y)
+    const size = i % 7 === 0 ? 0.45 : i % 3 === 0 ? 0.31 : 0.20
+    parts.push(box('voxel star', Math.cos(azimuth) * reach, y * 100, Math.sin(azimuth) * reach, size, size, size, material))
+  }
+  const stars = Mesh.MergeMeshes(parts, true, true)!
+  stars.name = 'stadium night stars'
+  stars.isPickable = false
+  stars.freezeWorldMatrix()
+  function setNight(night: number, enabled = true) {
+    dome.setNight(night)
+    material.alpha = Math.max(0, Math.min(1, (night - 0.12) / 0.65))
+    stars.setEnabled(enabled && material.alpha > 0.01)
+  }
+  setNight(0)
+  return { mesh: dome.mesh, stars, setNight }
 }
 
 // Crisp 128x128 pixel-art sunset cobblestone/brick paving texture (NEAREST_SAMPLINGMODE).
@@ -135,11 +166,11 @@ export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
     ctx.fillRect(x, y, w, 2)
     if (x + w > size) ctx.fillRect(0, y, x + w - size, 2)
   }
-  // Tiny warm sunset glints scattered on wave crests
+  // Bright crests that catch the sun glint in the water material
   for (let i = 0; i < 22; i++) {
     const x = (i * 23 + 9) % (size - 4)
     const y = (i * 17 + 7) % (size - 2)
-    ctx.fillStyle = i % 2 === 0 ? '#ffb36b' : '#ffd88a'
+    ctx.fillStyle = i % 2 === 0 ? '#426783' : '#557996'
     ctx.fillRect(x, y, 3, 1)
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE

@@ -3,13 +3,12 @@ export const slowMs = 33
 export const windowFrames = 60
 export const maxLevel = 3
 
-// Heavy shader effects step down with the quality governor: bloom/rays/reflections drop at level 1,
+// Heavy shader effects step down with the quality governor: bloom/reflections drop at level 1,
 // shadows and leaf-waving at level 2. Everything is off by level 3 except the static scene.
-export type ShaderFx = { bloom: boolean; godRays: boolean; reflections: boolean; shadows: boolean; waving: boolean }
+export type ShaderFx = { bloom: boolean; reflections: boolean; shadows: boolean; waving: boolean }
 export function shaderFx(level: number): ShaderFx {
   return {
     bloom: level < 1,
-    godRays: level < 1,
     reflections: level < 1,
     shadows: level < 2,
     waving: level < 2,

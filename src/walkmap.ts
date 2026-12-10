@@ -1,4 +1,5 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
+import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -9,29 +10,58 @@ const around = (x: number, z: number, hx: number, hz: number): Rect => ({ x0: x 
 export const playerRadius = 0.3
 export const walkSpeed = 2.85
 export const cameraMargin = 0.25
-export const gateZ = 6.7
+export const gateZ = 7.04
 export const singlesGate = { x: 0, z: gateZ + 0.48 }
-export const wallZ = 19.3
-export const doorHalf = 1.3
+export const wallZ = stadiumFront
+export const doorHalf = stadiumDoorHalf
 export const startInside: Point = { x: 0, z: 10.3 }
 export const startOutside: Point = { x: 0, z: 32 }
 export const roofHeight = 3.65
-export const plaza = { x0: -17, x1: 17, z0: 19.5, z1: 39.5 }
-export const roof: Rect = { x0: -6.6, x1: 6.6, z0: plaza.z0, z1: 24.65 }
-export const shelter: Rect = { x0: 7.45, x1: 12.7, z0: 21.1, z1: 24.75 }
+export const plaza = { x0: -19, x1: 19, z0: 19.5, z1: 39.5 }
+export const roof: Rect = { x0: -2.15, x1: 2.15, z0: wallZ, z1: 22.8 }
+export const shelter: Rect = { x0: 8.35, x1: 11.7, z0: 22.65, z1: 24.45 }
 
-// Player centres must stay inside the union of these rectangles: the foyer, the door passage and the forecourt.
+// The front corners reach the chamfered walls; the long aisles stay outside the straight sides.
 const foyer: Rect = { x0: -8.2, x1: 8.2, z0: gateZ + 0.45, z1: 18.7 }
 const passage: Rect = { x0: -1, x1: 1, z0: 18.6, z1: 19.95 }
-const forecourt: Rect = { x0: plaza.x0 + 0.65, x1: plaza.x1 - 0.65, z0: 19.85, z1: plaza.z1 - 0.65 }
+const forecourt: Rect = { x0: plaza.x0 + 0.65, x1: plaza.x1 - 0.65, z0: wallZ + stadiumWallHalfDepth + playerRadius, z1: plaza.z1 - 0.65 }
+const sideClearance = stadiumHalfWidth + stadiumWallHalfDepth + playerRadius + 0.05
+export const aisleEndZ = stadiumBack - 0.75
 export const sideAisles: Rect[] = [
-  { x0: forecourt.x0, x1: -10.35, z0: 9, z1: 21.45 },
-  { x0: 10.35, x1: forecourt.x1, z0: 9, z1: 21.45 },
+  { x0: forecourt.x0, x1: -sideClearance, z0: aisleEndZ + 0.5, z1: 21.45 },
+  { x0: sideClearance, x1: forecourt.x1, z0: aisleEndZ + 0.5, z1: 21.45 },
 ]
-// Coastal lookout balcony extending out on the right side of the plaza toward the ocean & sailboats.
-export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35, z0: 27.6, z1: 34.4 }
-export const coastalLookout: Point = { x: 19.6, z: 31.0 }
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, coastalBalcony] }
+const corners: Rect[] = [
+  { x0: -sideClearance, x1: -5, z0: stadiumShoulderZ, z1: 21.45 },
+  { x0: 5, x1: sideClearance, z0: stadiumShoulderZ, z1: 21.45 },
+]
+const cornerLimit = (x: number) => Math.max(stadiumShoulderZ,
+  stadiumFoyerLimit(x, -(stadiumWallHalfDepth + playerRadius + 0.05)))
+export const balconyOffset = plaza.x1 - 17
+export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35 + balconyOffset, z0: 27.6, z1: 34.4 }
+export const coastalLookout: Point = { x: 19.6 + balconyOffset, z: 31.0 }
+export const shipMooring = { x: 32.6, z: 31 }
+export const shipGangway: Rect = { x0: 22.9, x1: 27.9, z0: 29.8, z1: 32.2 }
+export const shipEntry: Point = { x: shipMooring.x, z: shipMooring.z + 3.4 }
+export const shipNet = around(shipMooring.x, shipMooring.z, 3.11, 0.1)
+export const shipDeck: Rect = { x0: 27.7, x1: 37.5, z0: 22, z1: 40 }
+export const onShipDeck = ({ x, z }: Point) => x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1
+export const shipDeckY = 0.74
+export const gangwayStartX = coastalBalcony.x1
+export const gangwayEndX = shipMooring.x - 5.4
+export const dockSurfaceY = 0.062
+export const gangwaySlope = (shipDeckY - dockSurfaceY) / (gangwayEndX - gangwayStartX)
+
+export function walkSurfaceY(x: number, z: number) {
+  if (x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1) return shipDeckY
+  if (x >= shipGangway.x0 && x <= shipGangway.x1 && z >= shipGangway.z0 && z <= shipGangway.z1) {
+    return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
+  }
+  if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
+  return 0
+}
+
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -50,33 +80,34 @@ export type ClubStop = keyof typeof clubStops
 export type CourtyardStop = Stall | ClubStop
 export const courtyardStops = { ...stalls, ...clubStops }
 export const courtyardStopIds = Object.keys(courtyardStops) as CourtyardStop[]
-const lampSpots = [{ x: -5.65, z: 29.1 }, { x: 5.65, z: 29.1 }, { x: -12.8, z: 34 }, { x: 12.8, z: 34 }]
+const lampSpots = [{ x: -5.65, z: 29.1 }, { x: 5.65, z: 29.1 }, { x: -14.8, z: 34 }, { x: 14.8, z: 34 }]
 
 export const scenery = {
   columns: [around(-3.2, 13.6, 0.26, 0.26), around(3.2, 13.6, 0.26, 0.26)],
   benches: [around(-5.8, 12.4, 1.1, 0.3), around(5.8, 12.4, 1.1, 0.3), around(-7.85, 28.1, 1.1, 0.29), around(7.85, 28.1, 1.1, 0.29), around(10.08, 23.05, 1.1, 0.29)],
-  chairs: [-1, 1].flatMap((side) => [15.6, 16.8].map((z) => around(side * 7.4, z, 0.25, 0.25))),
+  chairs: [-1, 1].flatMap((side) => [15.5, 16.5].map((z) => around(side * 6.9, z, 0.25, 0.25))),
   leaves: [around(-1.28, 18.5, 0.06, 0.65), around(1.28, 18.5, 0.06, 0.65)],
-  posts: [-1, 1].map((side) => around(side * 6.18, 24.22, 0.23, 0.23)),
+  posts: [-1, 1].map((side) => around(side * (roof.x1 - 0.35), roof.z1 - 0.23, 0.16, 0.16)),
   shelterPosts: [shelter.x0 + 0.2, shelter.x1 - 0.2].flatMap((x) =>
     [shelter.z0 + 0.2, shelter.z1 - 0.2].map((z) => around(x, z, 0.12, 0.12))),
   lamps: lampSpots.map(({ x, z }) => around(x, z, 0.18, 0.18)),
-  planters: [around(-6.48, 25.25, 0.87, 1.14), around(8.7, 27.0, 1.12, 0.66)],
+  planters: [around(-8.85, 25.25, 0.87, 1.14), around(8.7, 27.0, 1.12, 0.66)],
   flowerBeds: [around(-3.65, 31.25, 1.13, 1.34), around(3.61, 31, 1.09, 1.37),
     around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
-  bike: around(-12.0, 25.65, 1.02, 0.69),
+  bike: around(-14.6, 25.65, 1.02, 0.69),
   trees: [
-    { kind: 'round', x: -6.48, z: 25.25, size: 1.18 }, { kind: 'round', x: 8.7, z: 27.0, size: 1.02 },
-    { kind: 'round', x: -7.1, z: 30.2, size: 0.9 }, { kind: 'round', x: 7.4, z: 29.4, size: 1.15 },
-    { kind: 'conifer', x: -13.7, z: 25.15, size: 1 }, { kind: 'conifer', x: 10.2, z: 27.9, size: 1.1 },
-    { kind: 'conifer', x: -14.1, z: 23.9, size: 0.9 },
-    { kind: 'slender', x: -15.1, z: 31.7, size: 1.29 }, { kind: 'slender', x: 15.2, z: 33.5, size: 1.35 },
-    { kind: 'slender', x: 15.25, z: 25.9, size: 1.17 },
+    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 }, { kind: 'round', x: 8.7, z: 27.0, size: 1.02 },
+    { kind: 'round', x: -11.1, z: 31.8, size: 0.9 },
+    { kind: 'conifer', x: -16.7, z: 28.1, size: 1 }, { kind: 'conifer', x: 13.3, z: 24.8, size: 1.1 },
+    { kind: 'conifer', x: -16.2, z: 23.1, size: 0.9 },
+    { kind: 'slender', x: -17.1, z: 32.3, size: 1.29 },
+    { kind: 'slender', x: 17.0, z: 25.9, size: 1.17 },
+    // Keep the two decorative background trees last.
     { kind: 'round', x: -16.5, z: 40.4, size: 2.6 }, { kind: 'round', x: 16.8, z: 40.4, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
 }
 // Tree trunks in the forecourt (the background ring behind the wall is decoration only).
-const trunks = scenery.trees.slice(0, 10).map(({ x, z }) => around(x, z, 0.22, 0.22))
+const trunks = scenery.trees.slice(0, -2).map(({ x, z }) => around(x, z, 0.22, 0.22))
 
 const structuralPosts = [...scenery.columns, ...scenery.posts, ...scenery.shelterPosts]
 
@@ -100,28 +131,34 @@ export const solids = {
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
     terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
     ...terrace.stools, terrace.juiceSign,
-    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks],
+    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks, shipNet],
 }
 
-// Camera blockers, 2D footprints. The hall's side walls are always there; the facade gets a door once the walkway exists.
-const hallSides: Rect[] = [{ x0: -9.53, x1: -9.27, z0: -11, z1: 19.5 }, { x0: 9.27, x1: 9.53, z0: -11, z1: 19.5 }]
+// The arena walls are clipped in their local coordinates, including both pairs of chamfers.
+// Keep the follow camera in front of nearby crowns while the walker can pass under them.
+const crownHalf = { round: 1.10, conifer: 0.90, slender: 0.62 }
+const cameraTrees = scenery.trees.slice(0, -2).map(({ kind, size, x, z }) =>
+  around(x, z, crownHalf[kind] * size, crownHalf[kind] * size))
+const wallBlockers = stadiumWalls.map(({ x, z, yaw, length }) => ({
+  x, z, sin: Math.sin(yaw), cos: Math.cos(yaw),
+  bounds: around(0, 0, length / 2 + 0.06, stadiumWallHalfDepth),
+}))
 export const blockers = {
-  closed: [...hallSides, { x0: -9.53, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 }],
-  open: [...hallSides,
-    { x0: -9.53, x1: -doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }, { x0: doorHalf, x1: 9.53, z0: wallZ - 0.15, z1: wallZ + 0.15 },
-    around(-16.82, 29.5, 0.18, 10),
-    // Right fence splits around the coastal lookout balcony opening (z: 27.4..34.6).
-    { x0: 16.64, x1: 17.0, z0: 19.5, z1: 27.4 },
-    { x0: 16.64, x1: 17.0, z0: 34.6, z1: 39.5 },
-    { x0: 21.64, x1: 22.0, z0: 27.2, z1: 34.8 },
-    { x0: 16.64, x1: 22.0, z0: 27.1, z1: 27.45 },
-    { x0: 16.64, x1: 22.0, z0: 34.55, z1: 34.9 },
-    ...sideAisles.flatMap((r) => [
-      { x0: r.x0 < 0 ? r.x0 - 0.65 : r.x1, x1: r.x0 < 0 ? r.x0 : r.x1 + 0.65, z0: r.z0, z1: plaza.z0 },
-      { x0: r.x0, x1: r.x1, z0: r.z0 - 0.55, z1: r.z0 - 0.3 },
-    ]),
-    around(0, plaza.z1 - 0.18, 17, 0.18),
-    ...structuralPosts, ...Object.values(courtyardStops).map(({ bounds }) => bounds)],
+  closed: [around(0, wallZ, doorHalf, stadiumWallHalfDepth)],
+  open: [
+    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: plaza.z1 },
+    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: 27.4 },
+    { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
+    { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
+    { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 32.55, z1: 34.8 },
+    { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 27.1, z1: 27.45 },
+    { x0: plaza.x1 - 0.36, x1: 22 + balconyOffset, z0: 34.55, z1: 34.9 },
+    { x0: plaza.x0, x1: -stadiumHalfWidth, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
+    { x0: stadiumHalfWidth, x1: plaza.x1, z0: aisleEndZ - 0.1, z1: aisleEndZ + 0.1 },
+    { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
+    { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
+    around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
+    ...structuralPosts, ...cameraTrees, ...Object.values(courtyardStops).map(({ bounds }) => bounds)],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
 export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }
@@ -129,17 +166,23 @@ export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 
 function toRegion(point: Point, list: Rect[]) {
-  let best = list[0]
+  let bestX = point.x
+  let bestZ = point.z
   let distance = Infinity
   for (const rect of list) {
-    const d = (clamp(point.x, rect.x0, rect.x1) - point.x) ** 2 + (clamp(point.z, rect.z0, rect.z1) - point.z) ** 2
+    const x = clamp(point.x, rect.x0, rect.x1)
+    let z = clamp(point.z, rect.z0, rect.z1)
+    if (rect === foyer) z = Math.min(z, stadiumFoyerLimit(x, stadiumWallHalfDepth + playerRadius))
+    if (corners.includes(rect)) z = Math.max(z, cornerLimit(x))
+    const d = (x - point.x) ** 2 + (z - point.z) ** 2
     if (d < distance) {
       distance = d
-      best = rect
+      bestX = x
+      bestZ = z
     }
   }
-  point.x = clamp(point.x, best.x0, best.x1)
-  point.z = clamp(point.z, best.z0, best.z1)
+  point.x = bestX
+  point.z = bestZ
 }
 
 function pushOut(point: Point, rect: Rect) {
@@ -166,7 +209,7 @@ export function constrain(point: Point, open: boolean) {
   return point
 }
 
-const courtyardEntry = { x: 0, z: 19.9 }
+const courtyardEntry = { x: 0, z: forecourt.z0 + 0.03 }
 const foyerEntry = { x: 0, z: 18.65 }
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
@@ -219,6 +262,23 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  const onBoardingSide = (point: Point) => point.x > coastalBalcony.x1
+  const leavesDock = onBoardingSide(to)
+  const reachesDock = onBoardingSide(from)
+  if (leavesDock || reachesDock) {
+    const fromDeck = onShipDeck(from)
+    const toDeck = onShipDeck(to)
+    if (fromDeck && toDeck) return avoidSolids(from, to, shipDeck)
+    if (leavesDock && reachesDock && !fromDeck && !toDeck) return [to]
+    const pier: Point = { x: coastalBalcony.x1, z: shipMooring.z }
+    const boarding: Point = { x: shipDeck.x0, z: shipMooring.z }
+    const offShip = fromDeck ? avoidSolids(from, boarding, shipDeck) : [boarding]
+    const ontoShip = toDeck ? avoidSolids(boarding, to, shipDeck) : [to]
+    if (leavesDock && reachesDock) return [...offShip, ...ontoShip]
+    const shore = route(reachesDock ? pier : from, leavesDock ? pier : to, open)
+    if (!shore.length) return []
+    return leavesDock ? [...shore, boarding, ...ontoShip] : [...offShip, pier, ...shore]
+  }
   const onBalcony = (point: Point) => point.x > forecourt.x1 && point.z >= coastalBalcony.z0 && point.z <= coastalBalcony.z1
   const startBalcony = onBalcony(from)
   const endBalcony = onBalcony(to)
@@ -234,6 +294,28 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
   const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
   const startSide = sideAisle(from)
   const endSide = sideAisle(to)
+  const inCorner = (point: Point) => point.z < forecourt.z0 && corners.some((r) =>
+    point.x >= r.x0 && point.x <= r.x1 && point.z >= cornerLimit(point.x)
+      && Math.abs(point.x) < sideClearance)
+  const startCorner = inCorner(from)
+  const endCorner = inCorner(to)
+  if (startCorner || endCorner) {
+    if (startCorner && endSide && Math.sign(from.x) === Math.sign(to.x)) {
+      const join = { x: Math.sign(from.x) * sideClearance, z: from.z }
+      const through = avoidSolids(join, to, endSide)
+      return through.length ? [join, ...through] : []
+    }
+    if (endCorner && startSide && Math.sign(from.x) === Math.sign(to.x)) {
+      const join = { x: Math.sign(to.x) * sideClearance, z: to.z }
+      const through = avoidSolids(from, join, startSide)
+      return through.length ? [...through, to] : []
+    }
+    const exit = startCorner ? { x: from.x, z: 20.05 } : from
+    const entry = endCorner ? { x: to.x, z: 20.05 } : to
+    const through = route(exit, entry, open)
+    if (!through.length) return []
+    return [...(startCorner ? [exit] : []), ...through, ...(endCorner ? [to] : [])]
+  }
   if (startSide || endSide) {
     if (startSide && startSide === endSide) return avoidSolids(from, to, startSide)
     const entry = (r: Rect) => ({ x: (r.x0 + r.x1) / 2, z: 21.05 })
@@ -324,6 +406,15 @@ function segmentHits(from: Point, delta: Point, rect: Rect, margin: number) {
 export function clipCamera(from: Point, delta: Point, open: boolean, sealed = false) {
   let best = 1
   const list = blockers[open ? 'open' : 'closed']
+  for (const { x, z, sin, cos, bounds } of wallBlockers) {
+    const startX = from.x - x
+    const startZ = from.z - z
+    const enter = segmentHits(
+      { x: cos * startX - sin * startZ, z: sin * startX + cos * startZ },
+      { x: cos * delta.x - sin * delta.z, z: sin * delta.x + cos * delta.z }, bounds, cameraMargin,
+    )
+    if (enter !== undefined && enter > 0) best = Math.min(best, enter)
+  }
   for (const rect of sealed ? [...list, doorPane] : list) {
     const enter = segmentHits(from, delta, rect, cameraMargin)
     if (enter !== undefined && enter > 0) best = Math.min(best, enter)
@@ -332,7 +423,8 @@ export function clipCamera(from: Point, delta: Point, open: boolean, sealed = fa
 }
 
 // Player is still in the foyer, not yet in the doorway.
-export const insideFoyer = (x: number, z: number) => x >= foyer.x0 && x <= foyer.x1 && z < wallZ - 0.4
+export const insideFoyer = (x: number, z: number) =>
+  x >= foyer.x0 && x <= foyer.x1 && z >= foyer.z0 && z <= stadiumFoyerLimit(x, 0.4)
 
 // Highest camera height at a spot: under the canopy the camera must not climb over its roof.
 export function cameraCeiling(x: number, z: number, open: boolean) {

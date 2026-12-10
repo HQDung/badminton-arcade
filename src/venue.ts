@@ -1,46 +1,31 @@
+import { shadeCloud } from './cloudShape'
+import { makeMountainBackdrop } from './mountainRange'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { CourtArchitecture } from './courtArchitecture'
 import { isPressureRimActive, streakSignTier } from './feel'
 import { sailboatX } from './outdoor'
-import { makeSunsetSkyDome } from './sunsetSky'
-import { gymSign, type makeGym } from './gym'
+import { makeStadiumSky, sunsetPosition } from './sunsetSky'
+import { gymSign } from './gym'
+import { makeFloodlightBeams, makeStadiumBowl, tintMesh } from './stadiumBowl'
 import { color, vector } from './geometry'
 import type { Point } from './game'
 import type { makeGeometry } from './geometry'
 
-export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: ReturnType<typeof makeGeometry>,
-  _gym: ReturnType<typeof makeGym>, architecture: CourtArchitecture) {
+export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
+  const { paint, box, ball, blockBeam, beam } = geometry
+  const originalRoots = new Set(scene.rootNodes)
+  const stadium = new TransformNode('stadium scenery', scene)
+  const { fans, groups, galleryAudience } = makeStadiumBowl(scene, geometry, architecture, true)
+  const setFloodlightBeams = makeFloodlightBeams(scene, geometry)
   const existing = new Set(scene.meshes)
-  const tread = paint('terrace risers', '#dadad4')
-  const balcony = paint('arena balcony fascia', '#e5ddcb', 0.04)
-  const railCap = paint('arena balcony cap', '#eac786', 0.08)
-  const aisle = paint('arena stair concrete', '#d8d7cf', 0.04)
-  const aisleEdge = paint('arena stair nosing', '#efe9d8', 0.08)
-  const upperSeats = [paint('arena coral seating', '#dd7c65', 0.08), paint('arena terracotta seating', '#c96852', 0.08)]
-  const portalStone = paint('stadium portal recess', '#b7b6ae')
-  const outerShell = paint('stadium lower wall', '#dadad4')
-  const crowdPalette = ['#3f8fd2', '#f0b840', '#50b06e', '#e3647b', '#f2efe4', '#8d7ae0']
-  const crowdShirtMaterial = paint('crowd shirts', '#ffffff', 0.05)
-  const crowdClothes = crowdPalette.map((hex, i) => paint(`crowd sleeve ${i}`, hex, 0.05))
-  const crowdFaces = paint('crowd faces', '#dfb28c')
-
-  function tintMesh(mesh: Mesh, hex: string) {
-    const { r, g, b } = Color3.FromHexString(hex)
-    const colors = new Float32Array(mesh.getTotalVertices() * 4)
-    for (let i = 0; i < colors.length; i += 4) colors.set([r, g, b, 1], i)
-    mesh.setVerticesData(VertexBuffer.ColorKind, colors)
-    return mesh
-  }
-  const galleryAudience: { x: number; y: number; z: number; yaw: number; variant: number }[] = []
   const phoneMaterial = paint('audience phone light', '#fff8d9', 1)
   phoneMaterial.disableLighting = true
   const phones = [-7.71, -5.14, 5.14, 7.71].map((x, i) => {
@@ -50,201 +35,6 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     flash.setEnabled(false)
     return flash
   })
-
-  function terrace(name: string, x: number, z: number, width: number, top: number, depth: number, rotation = 0) {
-    const mesh = box(name, x, top / 2, z, width, top, depth, tread)
-    mesh.rotation.y = rotation
-    architecture.add('terrace', { position: [x, 0, z], scale: [width, top, depth], rotation }, [mesh])
-  }
-
-  function galleryRow(x: number, z: number, top: number, width: number, rotation: number, material: typeof tread) {
-    terrace('upper terrace', x, z, width, top, 0.76, rotation)
-    const back = box('upper gallery seat backs', x - Math.sin(rotation) * 0.25, top + 0.14,
-      z - Math.cos(rotation) * 0.25, width - 0.12, 0.23, 0.075, material)
-    const pan = box('upper gallery seat pans', x, top + 0.04, z, width - 0.12, 0.08, 0.47, material)
-    back.rotation.y = pan.rotation.y = rotation
-    const seats = Math.floor(width / 0.41)
-    for (let seat = 0; seat < seats; seat++) {
-      const variant = ((Math.round(Math.abs(x * 73 + z * 37)) + seat * 17) * 29) % 19
-      if (variant < 7) continue
-      const along = (seat - (seats - 1) / 2) * 0.41
-      galleryAudience.push({ x: x + Math.cos(rotation) * along, y: top, z: z - Math.sin(rotation) * along, yaw: rotation, variant })
-    }
-  }
-
-  function stair(x: number, z: number, top: number, rotation = 0) {
-    const step = box('gallery stair tread', x, top / 2, z, 0.4, top, 0.73, aisle)
-    const edge = box('gallery stair edge', x + Math.sin(rotation) * 0.32, top + 0.015,
-      z + Math.cos(rotation) * 0.32, 0.4, 0.03, 0.045, aisleEdge)
-    step.rotation.y = edge.rotation.y = rotation
-  }
-
-  const fans: { x: number; head: Mesh; arms: TransformNode[] }[] = []
-  const groups: { pivot: TransformNode; seed: number }[] = []
-  function addCrowd(pivot: TransformNode, faces: Mesh[], shirts: Mesh[], seed: number) {
-    for (const meshes of [faces, shirts]) {
-      const merged = Mesh.MergeMeshes(meshes, true)
-      if (merged) merged.parent = pivot
-    }
-    groups.push({ pivot, seed })
-  }
-
-  function addSpectator(faces: Mesh[], shirts: Mesh[], x: number, top: number, z: number, colorIndex: number) {
-    shirts.push(tintMesh(
-      box('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial),
-      crowdPalette[colorIndex % crowdPalette.length],
-    ))
-    faces.push(box('spectator head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces))
-  }
-
-  // Rear lower & upper stepped bowls (7 blocks across, pitch 2.57 m) + top arched facade.
-  for (let block = 0; block < 7; block++) {
-    const center = (block - 3) * 2.57
-    const pivot = new TransformNode('spectator block', scene)
-    pivot.position.x = center
-    const faces: Mesh[] = []
-    const shirts: Mesh[] = []
-    for (let row = 0; row < 4; row++) {
-      const z = -9.55 - row * 0.72
-      const height = 0.55 + row * 0.58
-      terrace('rear terrace', center, z, 2.18, height, 0.74)
-      if (block < 6) stair(center + 1.285, z, height)
-      for (let seat = 0; seat < 5; seat++) {
-        const x = (seat - 2) * 0.41 + 0.04 * Math.sin(row * 2 + seat * 3 + block)
-        const offset = 0.03 * ((seat + block + row) % 3)
-        architecture.spectatorSeat(center + x, height + offset, z - 0.025)
-        const shirtIndex = (block * 5 + seat * 3 + row * 2) % crowdPalette.length
-        if (row === 0 && seat === 1) {
-          const top = height + offset
-          const jacket = crowdClothes[shirtIndex]
-          shirts.push(tintMesh(
-            box('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial),
-            crowdPalette[shirtIndex],
-          ))
-          const head = box('front row head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces)
-          head.parent = pivot
-          const arms = [-1, 1].map((side) => {
-            const arm = new TransformNode('front row hands', scene)
-            arm.parent = pivot
-            arm.position.set(x + side * 0.132, top + 0.33, z - 0.055)
-            blockBeam('front row sleeve', vector(0, 0, 0), vector(0, -0.11, 0.09), 0.06, jacket).parent = arm
-            box('front row hand', 0, -0.105, 0.096, 0.052, 0.055, 0.052, crowdFaces).parent = arm
-            return arm
-          })
-          fans.push({ x: center + x, head, arms })
-        } else {
-          addSpectator(faces, shirts, x, height + offset, z, shirtIndex)
-        }
-      }
-    }
-    addCrowd(pivot, faces, shirts, block * 1.63)
-    for (let row = 0; row < 5; row++) {
-      const z = -14.35 - row * 0.77
-      const top = 3.53 + row * 0.56
-      galleryRow(center, z, top, 2.18, 0, upperSeats[row % 2])
-      if (block < 6) stair(center + 1.285, z, top)
-    }
-    box('upper stair portal', center, 2.84, -13.94, 0.74, 0.88, 0.08, portalStone)
-    architecture.stadiumFacade(center, 6.15, -18.35, 0)
-  }
-  box('rear concourse fascia', 0, 3.43, -13.85, 17.6, 0.38, 0.30, balcony)
-  box('rear balcony rail', 0, 3.70, -13.71, 17.6, 0.11, 0.14, railCap)
-  box('rear outer plinth', 0, 2.12, -18.35, 18.0, 4.25, 0.54, outerShell)
-  architecture.add('perimeter-rail', { position: [0, 0.17, -8.45], scale: [0.16, 0.34, 9.24], rotation: Math.PI / 2 },
-    [box('rear perimeter barrier', 0, 0.17, -8.45, 9.24, 0.34, 0.16, balcony)])
-
-  // Side lower & upper bowls + 45°-chamfered stadium corners + arched exterior facade.
-  const diagStep = 2.57 * Math.SQRT1_2
-  for (const side of [-1, 1]) {
-    const pivot = new TransformNode('side spectator block', scene)
-    pivot.position.x = side * 5.25
-    const faces: Mesh[] = []
-    const shirts: Mesh[] = []
-    const rotation = -side * Math.PI / 2
-    const cornerYaw = -side * Math.PI / 4
-
-    for (let row = 0; row < 4; row++) {
-      const x = side * (5.25 + row * 0.82)
-      const top = 0.56 + row * 0.54
-      terrace('side terrace', x, -1.2, 0.82, top, 15.2)
-      if (row === 1 || row === 2) {
-        for (let seat = 0; seat < 8; seat++) {
-          const y = top + (seat % 3) * 0.025
-          const z = -4.3 + seat * 0.63 + row * 0.17
-          architecture.spectatorSeat(x + side * 0.025, y, z - 0.08, rotation)
-          addSpectator(faces, shirts, side * row * 0.82, y, z, seat * 3 + row * 2 + (side < 0 ? 1 : 4))
-        }
-      }
-      // 45°-chamfered lower corner steps bridging rear and side stands.
-      const cx = side * (9.55 + row * 0.52)
-      const cz = -9.35 - row * 0.52
-      terrace('lower corner terrace', cx, cz, 2.65, 0.55 + row * 0.56, 0.74, cornerYaw)
-      if (row === 1 || row === 2) {
-        for (let seat = -2; seat <= 2; seat++) {
-          const along = seat * 0.44
-          architecture.spectatorSeat(
-            cx + Math.cos(cornerYaw) * along,
-            0.55 + row * 0.56,
-            cz - Math.sin(cornerYaw) * along,
-            cornerYaw,
-          )
-        }
-      }
-    }
-    addCrowd(pivot, faces, shirts, side < 0 ? 2.4 : 5.6)
-
-    for (let row = 0; row < 5; row++) {
-      const x = side * (9.2 + row * 0.77)
-      const top = 3.53 + row * 0.56
-      for (const z of [-6.1, -1.1, 3.9]) {
-        galleryRow(x, z, top, 4.52, rotation, upperSeats[row % 2])
-        if (z < 3.9) stair(x, z + 2.5, top, rotation)
-      }
-      galleryRow(side * (10.05 + row * 0.55), -11.45 - row * 0.55, top, 3.7, cornerYaw, upperSeats[row % 2])
-    }
-    box('side concourse fascia', side * 8.72, 3.43, -1.1, 0.30, 0.38, 14.52, balcony)
-    box('side balcony rail', side * 8.58, 3.70, -1.1, 0.14, 0.11, 14.52, railCap)
-    const cornerFascia = box('corner concourse fascia', side * 9.75, 3.43, -10.95, 3.9, 0.38, 0.30, balcony)
-    const cornerRail = box('corner balcony rail', side * 9.65, 3.70, -10.85, 3.9, 0.11, 0.14, railCap)
-    cornerFascia.rotation.y = cornerRail.rotation.y = cornerYaw
-
-    const railX = side * 4.54
-    architecture.add('perimeter-rail', { position: [railX, 0.17, -0.75], scale: [0.16, 0.34, 14.8] },
-      [box('perimeter barrier', railX, 0.17, -0.75, 0.16, 0.34, 14.8, balcony)])
-
-    // 45° chamfered exterior facade (2 bays) + side exterior facade (8 bays) + lower stone plinth.
-    for (let bay = 0; bay < 2; bay++) {
-      const step = (bay + 0.5) * diagStep
-      const fx = side * (8.995 + step)
-      const fz = -18.35 + step
-      architecture.stadiumFacade(fx, 6.15, fz, cornerYaw)
-    }
-    const cornerPlinth = box('corner outer plinth', side * 10.81, 2.12, -16.53, 5.2, 4.25, 0.54, outerShell)
-    cornerPlinth.rotation.y = cornerYaw
-
-    for (let bay = 0; bay < 8; bay++) {
-      const fz = -14.715 + (bay + 0.5) * 2.57
-      architecture.stadiumFacade(side * 12.66, 6.15, fz, rotation)
-    }
-    box('side outer plinth', side * 12.66, 2.12, -4.43, 0.54, 4.25, 20.6, outerShell)
-  }
-
-  // Rim-mounted open-air stadium floodlight boards facing inward (9 fixtures).
-  const floodlightAnchors: [number, number, number, number][] = [
-    [-5.14, 8.05, -18.35, 0],
-    [0, 8.05, -18.35, 0],
-    [5.14, 8.05, -18.35, 0],
-  ]
-  for (const side of [-1, 1]) {
-    floodlightAnchors.push(
-      [side * 10.81, 8.05, -16.53, -side * Math.PI / 4],
-      [side * 12.66, 8.05, -8.29, -side * Math.PI / 2],
-      [side * 12.66, 8.05, -0.58, -side * Math.PI / 2],
-    )
-  }
-  for (const [fx, fy, fz, rot] of floodlightAnchors) {
-    architecture.stadiumFloodlight(fx, fy, fz, rot)
-  }
 
   // Exterior Minecraft landscape (concourse floor, meadow grass, blocky roads, seawall, ocean) — 1 draw call.
   const worldMaterial = paint('stadium world blocks', '#ffffff', 0.04)
@@ -258,8 +48,6 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     mesh.setVerticesData(VertexBuffer.ColorKind, colors)
     worldParts.push(mesh)
   }
-  // Light stone stadium base floor extending cleanly beyond near camera frustum (z = +16).
-  worldBlock('#dbd9d0', 0, -0.14, -2.2, 26.8, 0.12, 36.4)
   // Blocky Minecraft paver accents along the foreground concourse apron behind the court deck.
   for (let i = -4; i <= 4; i++) {
     worldBlock(i % 2 === 0 ? '#e3ded0' : '#d5d2c7', i * 1.45, -0.075, 10.15, 1.4, 0.02, 1.8)
@@ -301,15 +89,13 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   worldBlock('#b6e1eb', 0, -0.52, -47.7, 106, 0.04, 0.7)
   worldBlock('#24688a', 0, -0.54, -52, 128, 0.06, 12)
   worldBlock('#1b5274', 0, -0.60, -68, 340, 0.10, 240)
-  // Asymmetric coastal mountain silhouettes across the distant court ocean horizon (0 extra draw calls).
-  for (const [mx, mz, bw, ph, lean] of [
-    [-46, -92, 34, 17, 1], [-18, -98, 40, 21, -1], [24, -102, 36, 18, 1], [54, -88, 32, 15, -1],
-  ] as const) {
-    worldBlock('#2e543a', mx, 1.2, mz, bw * 1.05, 3.0, bw * 0.8)
-    worldBlock('#3f4b73', mx - lean * bw * 0.08, ph * 0.38 - 0.5, mz, bw * 0.72, ph * 0.42, bw * 0.62)
-    worldBlock('#cf7f7a', mx + lean * bw * 0.16, ph * 0.56 - 0.5, mz + 0.8, bw * 0.44, ph * 0.34, bw * 0.45)
-    worldBlock('#e39a7b', mx + lean * bw * 0.05, ph * 0.85 - 0.5, mz, bw * 0.22, ph * 0.18, bw * 0.22)
-  }
+  // Frame the court with the same headlands, leaving a gap behind the net and the sunset.
+  const mountains = makeMountainBackdrop(scene, worldMaterial, 'court mountain backdrop', [
+    { x: -53, z: -108, width: 85, depth: 53, height: 46, turn: -0.12, haze: 0.58 },
+    { x: 53, z: -115, width: 94, depth: 55, height: 45, turn: 0.24, haze: 0.64 },
+    { x: -46, z: -78, width: 68, depth: 42, height: 34, turn: 0.24 },
+    { x: 54, z: -83, width: 74, depth: 45, height: 36, turn: -0.42 },
+  ])
   const worldMesh = Mesh.MergeMeshes(worldParts, true, true)
   if (worldMesh) {
     worldMesh.name = 'stadium landscape'
@@ -318,24 +104,18 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   }
 
   // Seamless spherical sunset sky dome synchronized with plaza + smooth transition to starry night.
-  const skyDome = makeSunsetSkyDome(scene, 145, 0, -10)
+  const skyDome = makeStadiumSky(scene, geometry)
 
-  // Glowing sunset voxel sun + golden shimmer path on the court horizon ocean (1 draw call, fades into night).
+  // Glowing sunset above the court horizon (one draw call, fades into night).
   const courtSunMat = paint('stadium sunset sun', '#ffffff', 1)
   courtSunMat.disableLighting = true
   courtSunMat.fogEnabled = false
+  const { x: sunX, y: sunY, z: sunZ } = sunsetPosition
   const courtSunParts: Mesh[] = [
-    tintMesh(box('court sun core', 12, 11.5, -112, 11, 11, 2, courtSunMat), '#fff9cc'),
-    tintMesh(box('court sun inner', 12, 11.5, -113.5, 16, 16, 1.4, courtSunMat), '#ffd066'),
-    tintMesh(box('court sun outer', 12, 11.5, -115, 22, 22, 1.0, courtSunMat), '#ff8f45'),
+    tintMesh(box('court sun core', sunX, sunY, sunZ, 11, 11, 2, courtSunMat), '#fff9cc'),
+    tintMesh(box('court sun inner', sunX, sunY, sunZ - 1.5, 16, 16, 1.4, courtSunMat), '#ffd066'),
+    tintMesh(box('court sun outer', sunX, sunY, sunZ - 3, 22, 22, 1.0, courtSunMat), '#ff8f45'),
   ]
-  for (let i = 0; i < 12; i++) {
-    const t = i / 11
-    courtSunParts.push(tintMesh(
-      box('court ocean shimmer', 12 - t * 3 + Math.sin(i * 2.1) * 1.4, -0.50, -102 + t * 52, 4.5 + t * 7.2, 0.04, 1.8, courtSunMat),
-      i % 2 === 0 ? '#ffe484' : '#ffa74a',
-    ))
-  }
   const courtSunMesh = Mesh.MergeMeshes(courtSunParts, true, true)
   if (courtSunMesh) {
     courtSunMesh.name = 'stadium sunset sun'
@@ -349,108 +129,24 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   cloudMaterial.emissiveColor.copyFromFloats(1, 1, 1)
   cloudMaterial.fogEnabled = false
   const cloudParts: Mesh[] = []
-  function cloudBlock(hex: string, x: number, y: number, z: number, w: number, h: number, d: number) {
-    const mesh = box('voxel cloud', x, y, z, w, h, d, cloudMaterial)
-    const { r, g, b } = Color3.FromHexString(hex)
-    const colors = new Float32Array(mesh.getTotalVertices() * 4)
-    for (let i = 0; i < colors.length; i += 4) colors.set([r, g, b, 1], i)
-    mesh.setVerticesData(VertexBuffer.ColorKind, colors)
-    cloudParts.push(mesh)
-  }
   for (const [cx, cy, cz, scaleX] of [
-    [-21, 18.8, -54, 1.05],
-    [-4.5, 21.4, -64, 0.95],
-    [16, 19.2, -56, 1.1],
-    [-12, 26.8, -62, 0.88],
-    [11, 28.4, -66, 0.82],
-    [32, 17.5, -50, 0.85],
-    [-34, 17.2, -48, 0.9],
+    [-36, 27, -76, 0.92], [24, 28.5, -84, 0.98],
+    [-46, 25, -102, 0.72], [42, 26.5, -108, 0.76],
   ]) {
-    cloudBlock('#a95978', cx, cy - 0.14, cz, 8.8 * scaleX, 0.42, 3.6)
-    cloudBlock('#ff9f5a', cx - 0.5 * scaleX, cy + 0.42, cz, 7.6 * scaleX, 0.78, 3.2)
-    cloudBlock('#ffd89b', cx - 1.2 * scaleX, cy + 1.12, cz - 0.25, 4.8 * scaleX, 0.62, 2.5)
+    for (const [dx, dy, dz, w, h, d] of [
+      [-0.64, 0.22, 0, 7.5, 1.48, 3.6],
+      [2.45, 0.12, -0.22, 3.9, 1.02, 2.85],
+      [-1.22, 0.81, -0.25, 5.4, 1.24, 2.75],
+    ]) {
+      const puff = ball('stadium cloud lobe', cx + dx * scaleX, cy + dy, cz + dz, w * scaleX, h, d, cloudMaterial, 8)
+      cloudParts.push(shadeCloud(puff, cy - 0.64, cy + 0.28, cy + 1.2))
+    }
   }
   const cloudsMesh = Mesh.MergeMeshes(cloudParts, true, true)
   if (cloudsMesh) {
     cloudsMesh.name = 'stadium clouds'
     cloudsMesh.isPickable = false
     cloudsMesh.freezeWorldMatrix()
-  }
-
-  // Blocky Minecraft voxel stars across the upper sky dome in front of camera — 1 draw call (night only).
-  const starMaterial = paint('stadium voxel stars', '#ffffff')
-  starMaterial.disableLighting = true
-  starMaterial.emissiveColor.copyFromFloats(1, 1, 1)
-  starMaterial.fogEnabled = false
-  starMaterial.alpha = 0
-  const starParts: Mesh[] = []
-  const starPalette = ['#ffffff', '#dceeff', '#c4e0ff', '#fff3c4']
-  for (let i = 0; i < 72; i++) {
-    const h1 = Math.sin(i * 127.1 + 311.7) * 43758.5453
-    const h2 = Math.sin(i * 269.5 + 183.3) * 43758.5453
-    const h3 = Math.sin(i * 419.2 + 73.1) * 43758.5453
-    const u = h1 - Math.floor(h1)
-    const v = h2 - Math.floor(h2)
-    const w = h3 - Math.floor(h3)
-    const sx = (u - 0.5) * 86
-    const sy = 15.2 + v * 20.5
-    const sz = -68 + w * 32
-    const size = i % 7 === 0 ? 0.48 : i % 3 === 0 ? 0.34 : 0.24
-    const star = box('voxel star', sx, sy, sz, size, size, size, starMaterial)
-    tintMesh(star, starPalette[i % starPalette.length])
-    starParts.push(star)
-  }
-  const starsMesh = Mesh.MergeMeshes(starParts, true, true)
-  if (starsMesh) {
-    starsMesh.name = 'stadium night stars'
-    starsMesh.isPickable = false
-    starsMesh.setEnabled(false)
-    starsMesh.freezeWorldMatrix()
-  }
-
-  // Soft translucent floodlight beams angled down from all 9 stadium lamps — 1 draw call (night only).
-  const beamMaterial = paint('stadium floodlight beams', '#fff4cf')
-  beamMaterial.disableLighting = true
-  beamMaterial.emissiveColor = color('#fff4cf')
-  beamMaterial.backFaceCulling = false
-  beamMaterial.disableDepthWrite = true
-  beamMaterial.alpha = 0
-  const beamParts: Mesh[] = []
-  const beamUp = Vector3.Up()
-  for (const [fx, fy, fz, rot] of floodlightAnchors) {
-    const start = vector(fx + Math.sin(rot) * 0.22, fy + 2.22, fz + Math.cos(rot) * 0.22)
-    const target = vector(fx * 0.22, 0.35, fz * 0.22)
-    const delta = target.subtract(start)
-    const fullLen = delta.length()
-    const beamLen = Math.min(11.8, fullLen * 0.62)
-    const dir = delta.scale(1 / fullLen)
-    const cone = CreateCylinder('floodlight beam', {
-      height: beamLen,
-      diameterTop: 1.5,
-      diameterBottom: 4.8,
-      tessellation: 6,
-      enclose: false,
-    }, scene)
-    cone.material = beamMaterial
-    // Fade alpha from top (lamp) to 0 at bottom so cones never leave a hard edge over the court.
-    const pos = cone.getVerticesData(VertexBuffer.PositionKind)!
-    const vCols = new Float32Array((pos.length / 3) * 4)
-    for (let i = 0; i < pos.length / 3; i++) {
-      const yLocal = pos[i * 3 + 1]
-      const t = Math.max(0, Math.min(1, (yLocal + beamLen / 2) / beamLen))
-      vCols.set([1, 0.96, 0.82, t * t], i * 4)
-    }
-    cone.setVerticesData(VertexBuffer.ColorKind, vCols)
-    cone.position.copyFrom(start.add(dir.scale(beamLen / 2)))
-    cone.rotationQuaternion = Quaternion.FromUnitVectorsToRef(beamUp, dir.scale(-1), new Quaternion())
-    beamParts.push(cone)
-  }
-  const beamsMesh = Mesh.MergeMeshes(beamParts, true, true)
-  if (beamsMesh) {
-    beamsMesh.name = 'stadium floodlight beams'
-    beamsMesh.isPickable = false
-    beamsMesh.setEnabled(false)
-    beamsMesh.freezeWorldMatrix()
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
@@ -569,6 +265,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
       return loadSunsetSailboats(scene, boatConfigs.length).then((boats) => {
         if (scene.isDisposed || boats.length !== boatConfigs.length) return
         glbHorizonBoats = boats
+        for (const boat of boats) boat.parent = stadium
         sailboatsMesh?.setEnabled(false)
         updateSailboats(performance.now())
       })
@@ -607,6 +304,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   const replaceable = new Set([
     ...phones,
     skyDome.mesh,
+    mountains,
     streakSign,
     ...(courtSunMesh ? [courtSunMesh] : []),
     ...(streakColumns ? [streakColumns] : []),
@@ -614,8 +312,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     ...(sailboatsMesh ? [sailboatsMesh] : []),
     ...(worldMesh ? [worldMesh] : []),
     ...(cloudsMesh ? [cloudsMesh] : []),
-    ...(starsMesh ? [starsMesh] : []),
-    ...(beamsMesh ? [beamsMesh] : []),
+    skyDome.stars,
   ])
   for (const mesh of replaceable) mesh.freezeWorldMatrix()
   const staticMeshes = new Map<Mesh['material'], Mesh[]>()
@@ -657,6 +354,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
   galleryCrowd.thinInstanceSetBuffer('color', tints, 4)
   galleryCrowd.freezeWorldMatrix()
 
+  let floodlightEffects = true
   let litPhone = -1
   function phoneFlashes(at: number, visible: boolean) {
     const cycle = Math.floor(at / 4760)
@@ -717,16 +415,7 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
       cloudMaterial.alpha = Math.max(0, 1 - t * 1.35)
       cloudsMesh.setEnabled(t < 0.75)
     }
-    if (starsMesh) {
-      const starAlpha = Math.max(0, Math.min(1, (t - 0.12) / 0.65))
-      starMaterial.alpha = starAlpha
-      starsMesh.setEnabled(starAlpha > 0.01)
-    }
-    if (beamsMesh) {
-      const beamAlpha = Math.max(0, (t - 0.08) / 0.92) * 0.12
-      beamMaterial.alpha = beamAlpha
-      beamsMesh.setEnabled(beamAlpha > 0.004)
-    }
+    setFloodlightBeams(t, floodlightEffects)
     const flashScale = 1 + t * 0.45
     for (const flash of phones) flash.scaling.setAll(flashScale)
   }
@@ -735,5 +424,17 @@ export function makeVenue(scene: Scene, { paint, box, ball, blockBeam, beam }: R
     for (const { pivot } of groups) pivot.setEnabled(visible)
   }
 
-  return { rallyCrowd, showCrowd, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
+  const shared = new Set([skyDome.mesh, skyDome.stars, mountains, courtSunMesh, cloudsMesh, courtPressureRim])
+  for (const node of [...scene.rootNodes]) {
+    if (node !== stadium && !originalRoots.has(node) && !shared.has(node as Mesh)) node.parent = stadium
+  }
+  function setMooredCourt(active: boolean) {
+    stadium.setEnabled(!active)
+    if (courtSunMesh) {
+      courtSunMesh.unfreezeWorldMatrix()
+      courtSunMesh.position.set(active ? -22 : 0, active ? 12 : 0, 0)
+      courtSunMesh.freezeWorldMatrix()
+    }
+  }
+  return { stadium, setMooredCourt, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
 }

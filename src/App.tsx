@@ -125,7 +125,7 @@ export function App() {
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number } | null>(null)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
   const enterButton = useRef<HTMLButtonElement>(null)
@@ -142,6 +142,7 @@ export function App() {
   const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
+  const [onDeck, setOnDeck] = useState(false)
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
@@ -159,12 +160,12 @@ export function App() {
   const [newScoreRecord, setNewScoreRecord] = useState(false)
   const [bestStreak, setBestStreak] = useState(() => readBestNumber(bestStreakKey))
   const bestStreakRef = useRef(bestStreak)
+  const [newStreakRecord, setNewStreakRecord] = useState(false)
   const [quest, setQuest] = useState(() => readGripQuest(readSetting(gripQuestKey)))
   const questRef = useRef(quest)
   const shownPoints = rally?.points ?? 0
   const shownStreak = rally?.streak ?? 0
-  const shownBest = Math.max(bestScore, shownPoints)
-  const liveNewRecord = bestScore > 0 && shownPoints > bestScore
+  const shownBestStreak = Math.max(bestStreak, rally?.bestStreak ?? 0)
   const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
@@ -183,12 +184,13 @@ export function App() {
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
   const cornerHint = openCorner ? `Góc ${openCorner === 'left' ? 'trái' : 'phải'} trống` : ''
   const movementCue = needsMove ? moveHint : ''
-  const rallyNotice = rally && rallyMessage(rally)
+  const rallyNotice = rally && (pvp.active || rally.phase !== 'return' || !rally.openCorner) ? rallyMessage(rally) : ''
   const tutorial = incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
   const showGesture = tutorial && incoming.feedNumber === 2
   const showFireSmash = phase === 'playing' && rally?.phase === 'return' && rally.fireSmash
   const showClutchSave = phase === 'playing' && rally?.phase === 'return' && rally.clutchSave
-  const showPerfectBonus = phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && rally.lastPointsDelta === 2
+  const showPerfectBonus = phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && (pvp.active ? rally.lastPointsDelta === 2 : rally.perfectCharge > 0)
+  const showArenaStreak = pvp.active && shownStreak >= 2
   const perfectCharge = phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
   const playCue = swingMiss ? reasonLabel(swingMiss)
     : timingWindow ? (incoming && openingServe(incoming) ? 'CHẠM ĐỂ ĐÁNH!' : 'CHẠM!')
@@ -208,6 +210,7 @@ export function App() {
         onGuide: setGuide,
         onSwingMiss: setSwingMiss,
         onHall: setInHall,
+        onDeck: setOnDeck,
         onStringCounter: setAtStringCounter,
         onJuiceCounter: setAtJuiceCounter,
         onGateApproach: (near) => {
@@ -236,6 +239,7 @@ export function App() {
           const nextStreak = keepBestNumber(bestStreakKey, bestStreakRef.current, result.bestStreak)
           bestStreakRef.current = nextStreak.best
           setBestStreak(nextStreak.best)
+          setNewStreakRecord(nextStreak.isNew)
           controller.current?.setBestStreak(nextStreak.best)
           updateQuest(finishGripMatch(questRef.current, result.corners))
           finishedAtRef.current = performance.now()
@@ -362,6 +366,7 @@ export function App() {
     }
     setReview(undefined)
     setNewScoreRecord(false)
+    setNewStreakRecord(false)
     setSwingMiss(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
@@ -553,6 +558,7 @@ export function App() {
   }
 
   function openCourtMenu() {
+    controller.current?.selectShipCourt(onDeck)
     joystickPointer.current = null
     orbitPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
@@ -677,27 +683,34 @@ export function App() {
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     if (!walking || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
-    orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY }
+    orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0 }
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     const orbit = orbitPointer.current
-    if (orbit && orbit.id === event.pointerId) {
-      controller.current?.rotateLobby(event.clientX - orbit.lastX, event.clientY - orbit.lastY)
-      orbit.lastX = event.clientX
-      orbit.lastY = event.clientY
-    }
+    if (!orbit || orbit.id !== event.pointerId) return
+    const dx = event.clientX - orbit.lastX
+    const dy = event.clientY - orbit.lastY
+    orbit.travel += Math.hypot(dx, dy)
+    if (orbit.travel > 6) controller.current?.rotateLobby(dx, dy)
+    orbit.lastX = event.clientX
+    orbit.lastY = event.clientY
   }
 
   function endLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (orbitPointer.current?.id === event.pointerId) {
-      orbitPointer.current = null
-    }
+    const orbit = orbitPointer.current
+    if (!orbit || orbit.id !== event.pointerId) return
+    orbitPointer.current = null
+    if (menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = (event.clientX - rect.left) / rect.width
+    const y = (event.clientY - rect.top) / rect.height
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) controller.current?.tapLobby(x, y)
   }
 
   function cancelLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    endLobbyGesture(event)
+    if (orbitPointer.current?.id === event.pointerId) orbitPointer.current = null
   }
 
   function beginCourtGesture(event: PointerEvent<HTMLDivElement>) {
@@ -780,10 +793,10 @@ export function App() {
             <div className="score-col"><span>CHUỖI</span><b className="score-streak">×{pvp.streak}</b></div>
           </div>
         ) : (
-          <div className="score" data-match-point={liveNewRecord}>
-            <div className="score-col"><span>ĐIỂM</span><output aria-label="Điểm hiện tại" aria-live="polite">{shownPoints}</output></div>
-            <div className="score-col"><span>KỶ LỤC</span><b className="score-best">{shownBest}</b></div>
-            <div className="score-col"><span>CHUỖI</span><b className="score-streak">×{shownStreak}</b></div>
+          <div className="score solo-score">
+            <div className="score-col"><span>CHUỖI</span><output aria-label="Chuỗi hiện tại">×{shownStreak}</output></div>
+            <div className="score-col"><span>KỶ LỤC CHUỖI</span><b className="score-best">×{shownBestStreak}</b></div>
+            <div className="score-col"><span>ĐIỂM</span><b className="solo-points">{shownPoints}</b></div>
           </div>
         ))}
       </header>
@@ -796,15 +809,15 @@ export function App() {
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
           </div>
         )}
-        {phase === 'playing' && (showFireSmash || showClutchSave || showPerfectBonus || perfectCharge > 0 || (rally?.streak ?? 0) >= 2) && <div className="arena-header">
+        {phase === 'playing' && (showFireSmash || showClutchSave || showPerfectBonus || perfectCharge > 0 || showArenaStreak) && <div className="arena-header">
           {showFireSmash && <span key={`fire-${rally!.points}`} className="fire-badge" aria-live="polite">🔥 FIRE SMASH! +{rally!.lastPointsDelta}</span>}
           {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Cứu cầu sát nút!</span>}
-          {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">+2 Perfect!</span>}
+          {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">{rally!.lastPointsDelta === 2 ? '+2 Perfect!' : 'Perfect!'}</span>}
           {!showFireSmash && perfectCharge > 0 && <span className="charge-badge" data-ready={perfectCharge === 2} aria-label={`Tích lửa ${perfectCharge} trên 3`}>
             🔥 {perfectCharge}/3
           </span>}
-          {(rally?.streak ?? 0) >= 2 && <span key={rally!.streak} className="streak-badge" aria-live="polite">
-            Chuỗi <b>×{rally!.streak}</b>
+          {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
+            Chuỗi <b>×{shownStreak}</b>
           </span>}
         </div>}
         {walking && (
@@ -843,7 +856,8 @@ export function App() {
               </button>}
               <div className="view-controls">
                 <button className="view-button" type="button" onClick={() => controller.current?.resetLobbyCamera()}>Sau lưng</button>
-                {inHall && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>Vào sân</button>}
+                {!inHall && !onDeck && <button className="view-button" type="button" onClick={() => controller.current?.walkToShip()}>Đến bến tàu</button>}
+                {(inHall || onDeck) && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Vào sân trên tàu' : 'Vào sân'}</button>}
               </div>
             </div>
           </div>
@@ -858,7 +872,7 @@ export function App() {
                   <div className="mode-actions">
                     <button className="primary" type="button" onClick={() => {
                       closeCourtMenu()
-                      void start('kiki', true)
+                      void start('kiki', !onDeck)
                     }}>
                       Đấu với AI
                     </button>
@@ -1001,18 +1015,15 @@ export function App() {
               ) : phase === 'finished' && rally ? (
                 <>
                   <div className="result-summary">
-                    <h2>{newScoreRecord ? 'Kỷ lục mới!' : 'Hết lượt!'}</h2>
-                    <p className="total">{review?.points ?? rally.points} <span>điểm</span></p>
-                    {review && <div className="streak-summary">
-                      <span>
-                        Kỷ lục tốt nhất <b>{bestScore}</b>
-                        {newScoreRecord && <em className="streak-new">Kỷ lục mới!</em>}
-                      </span>
-                      <span>
-                        Chuỗi · Perfect
-                        <b>{review.returns} · {review.perfectCount}</b>
-                        <small>Kỷ lục chuỗi ×{bestStreak}</small>
-                      </span>
+                    <h2>{newStreakRecord ? 'Kỷ lục chuỗi mới!' : 'Hết lượt!'}</h2>
+                    <div className="solo-result-streak">
+                      <p className="total">×{review?.bestStreak ?? rally.bestStreak} <span>chuỗi lượt này</span></p>
+                      <p className="record">Kỷ lục chuỗi <b>×{bestStreak}</b></p>
+                    </div>
+                    {review && <div className="round-stats solo-result-stats">
+                      <span>Perfect <b>{review.perfectCount}</b></span>
+                      <span>Điểm <b>{review.points}</b></span>
+                      <span>{newScoreRecord ? 'Kỷ lục điểm mới' : 'Kỷ lục điểm'} <b>{bestScore}</b></span>
                     </div>}
                     {breakReason && <p className="miss-reason">
                       Trượt cầu: {missed && missReason(missed.drop) === breakReason
@@ -1027,7 +1038,7 @@ export function App() {
                     <button className="primary" ref={resultButton}
                       onClick={() => start('kiki', false)}>Chơi lại ngay</button>
                     {quest.status === 'ready' && <button className="mode-back" onClick={() => updateQuest(acceptOrEquip(quest))}>Gắn cán tím</button>}
-                    <button className="mode-back" onClick={returnToHall}>Về nhà thi đấu</button>
+                    <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Về boong tàu' : 'Về nhà thi đấu'}</button>
                   </div>
                   <p className="tap-retry-hint">Chạm bất kỳ đâu để chơi lại ngay</p>
                 </>

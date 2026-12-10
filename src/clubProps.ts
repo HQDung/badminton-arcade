@@ -4,7 +4,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import { boostLanternMaterials } from './sunsetSky'
-import { plaza, scenery, type Point, type Rect } from './walkmap'
+import { balconyOffset, plaza, scenery, type Point, type Rect } from './walkmap'
 
 const center = ({ x0, x1, z0, z1 }: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
 type Placement = Point & { height: number; lift?: number; turn?: number; baseX?: number }
@@ -84,8 +84,8 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     { x: 13.05, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     { x: 17.4, z: railZ, height: 1.46, lift: 0.32, turn: 0 },
     // Coastal lookout balcony corners
-    { x: 21.55, z: 27.6, height: 1.42, lift: 0.30, turn: -Math.PI / 2 },
-    { x: 21.55, z: 34.4, height: 1.42, lift: 0.30, turn: -Math.PI / 2 },
+    { x: 21.55 + balconyOffset, z: 27.6, height: 1.42, lift: 0.30, turn: -Math.PI / 2 },
+    { x: 21.55 + balconyOffset, z: 34.4, height: 1.42, lift: 0.30, turn: -Math.PI / 2 },
     // Plaza walkway corner stone lanterns
     ...scenery.lamps.map(center).map((spot) => ({
       ...spot, height: 1.56, lift: 0, turn: spot.x < 0 ? 0.25 : -0.25,

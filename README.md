@@ -1,13 +1,13 @@
 # Badminton Arcade
 
-Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt — mở link là vào thẳng sân đấu, kết hợp không gian CLB 3D có thể đi dạo (lấy cảm hứng từ *Chợ MacLife*).
+Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt — mở link là vào khu sân ngoài trời, kết hợp không gian CLB 3D có thể đi dạo (lấy cảm hứng từ *Chợ MacLife*).
 
-- **Bản chơi thử (GitHub Pages):** https://hqdung.github.io/badminton-arcade/
+- **Bản chơi thử (Cloudflare):** https://badminton-arcade.badminton-arcade.workers.dev/
 - **Repository:** https://github.com/HQDung/badminton-arcade
 
 ## Tính năng chính
 
-- **Vào trận tức thì:** Mở trang là vào ngay sân đấu đơn gặp **Kiki** (giao diện tiếng Việt, tối ưu khung dọc di động).
+- **Vào sân:** Đi từ quảng trường ngoài trời qua cổng sân, chọn đấu với **Kiki** hoặc đấu **1vs1** qua phòng online.
 - **Điều khiển một tay:**
   - Chế độ **Vuốt** (mặc định) hoặc **Kéo** tự do (chuyển đổi ở thanh cài đặt dưới màn hình) để di chuyển qua 3 làn sân (`trái / giữa / phải`), hoặc dùng phím mũi tên `←` / `→` trên desktop.
   - Chạm nửa trái / phải màn hình đúng nhịp để trả cầu vào góc tương ứng.
@@ -43,7 +43,7 @@ npm install
 npm run dev
 ```
 
-Mở URL Vite hiển thị (mặc định `http://localhost:5173/`). **Không cần file `.env`, không cần backend, và không bắt buộc tải thêm asset ngoài.**
+Mở URL Vite hiển thị (mặc định `http://localhost:5173/`). Chơi đơn không cần backend hoặc file `.env`. Để thử 1vs1 trên localhost, chạy thêm `npm run server` trong terminal khác (WebSocket mặc định `ws://localhost:8787`). Không bắt buộc tải thêm asset ngoài.
 
 > **Lưu ý về 4 file `src/*.generated.ts` (Zinnia, Kiki, Bruno, Orson):**  
 > Các file `src/zinnia.generated.ts`, `src/kiki.generated.ts`, `src/bruno.generated.ts`, `src/orson.generated.ts` được `.gitignore` để tuân thủ điều khoản bản quyền của gói *Plumberry Plains Vol. 2*. Khi clone repo sạch chưa có 4 file này, game vẫn build và chạy bình thường nhờ cơ chế fallback dựng nhân vật bằng hình học Babylon.js (xem `docs/ASSETS.md`).
@@ -53,6 +53,7 @@ Mở URL Vite hiển thị (mặc định `http://localhost:5173/`). **Không c�
 | Lệnh | Mô tả |
 |---|---|
 | `npm run dev` | Chạy Vite dev server |
+| `npm run server` | Chạy WebSocket server cho 1vs1 local (mặc định cổng 8787) |
 | `npm test` | Chạy toàn bộ test suite (`vitest run`) |
 | `npm run build` | Kiểm tra type (`tsc --noEmit`) và build production vào `dist/` |
 | `npm run preview` | Xem thử bản build production ở local |
@@ -101,13 +102,9 @@ badminton-arcade/
     └── *.test.ts                            # Bộ kiểm thử Vitest (gồm hot.test.ts & stroke.test.ts)
 ```
 
-## Deploy (GitHub Pages)
+## Deploy
 
-Bản public hiện tại được deploy tĩnh từ nhánh `gh-pages` tại `https://hqdung.github.io/badminton-arcade/` (build với `--base=/badminton-arcade/`):
-
-```bash
-npm run build -- --base=/badminton-arcade/
-```
+Cấu hình Cloudflare Worker trong `wrangler.jsonc` phục vụ bản build `dist/` và WebSocket 1vs1 qua Durable Object. Chỉ deploy khi được yêu cầu hoặc cho phép rõ ràng. GitHub Pages chỉ phục vụ nội dung tĩnh và cần một WebSocket backend riêng để hỗ trợ 1vs1.
 
 ## Tài liệu liên quan
 

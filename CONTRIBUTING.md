@@ -12,7 +12,7 @@ npm test
 npm run dev
 ```
 
-- Game mở trực tiếp vào trận đấu cầu lông 3D trên trình duyệt, không cần biến môi trường hay backend.
+- Game mở tại quảng trường ngoài trời; chơi đơn không cần backend. Để thử 1vs1 trên localhost, chạy thêm `npm run server` (mặc định `ws://localhost:8787`).
 - Các file `src/{zinnia,kiki,bruno,orson}.generated.ts` nằm trong `.gitignore` vì lý do bản quyền của gói *Plumberry Plains Vol. 2*. Nếu chưa chạy `scripts/prepare-zinnia.py`, game tự động dùng nhân vật hình học Babylon.js thay thế và vẫn chạy, build, test đầy đủ.
 - Nếu sử dụng AI coding agent (Codex, Claude Code, Antigravity, Cursor, OpenBot...), agent cần đọc [AGENTS.md](./AGENTS.md) ngay từ đầu để đồng bộ context dự án.
 

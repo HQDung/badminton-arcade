@@ -1,6 +1,9 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
+import type { Scene } from '@babylonjs/core/scene'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import type { makeGeometry } from './geometry'
+import { color, vector, type makeGeometry } from './geometry'
+import { baseline, singlesSideline } from './rally'
 import type { StaticPlacement } from './staticPlacement'
 
 export const courtModuleNames = ['court-platform', 'hall-floor', 'hall-wall', 'hall-frame', 'hall-stripe', 'gear-trim', 'gear-cap', 'spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame', 'stadium-facade', 'stadium-floodlight'] as const
@@ -48,11 +51,24 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     add('sign-frame', { position: [x, y, z] }, [box('court sign backing', x, y, z, width, height, 0.12, steel)])
   }
 
-  function stadiumFacade(x: number, y: number, z: number, rotation = 0) {
-    const wall = box('stadium facade wall', x, y, z, 2.57, 3.8, 0.55, stone)
-    const cap = box('stadium facade parapet', x, y + 1.77, z, 2.57, 0.30, 0.61, steel)
-    wall.rotation.y = cap.rotation.y = rotation
-    add('stadium-facade', { position: [x, y, z], rotation }, [wall, cap])
+  function stadiumFacade(x: number, y: number, z: number, rotation: number, width: number, heightScale = 1) {
+    const scale = width / 2.57
+    const parts: Mesh[] = []
+    function voxel(name: string, offset: number, bottom: number, span: number, height: number, depth: number, material: typeof stone) {
+      const along = offset * scale
+      const mesh = box(name, x + Math.cos(rotation) * along, y + (bottom + height / 2) * heightScale,
+        z - Math.sin(rotation) * along, span * scale, height * heightScale, depth, material)
+      mesh.rotation.y = rotation
+      parts.push(mesh)
+    }
+    for (const side of [-1, 1]) {
+      voxel('stadium arch pier', side * 0.955, -1.90, 0.66, 2.10, 0.60, steel)
+      voxel('stadium arch shoulder', side * 0.755, 0.20, 1.06, 0.36, 0.60, steel)
+      voxel('stadium arch step', side * 0.8425, 0.56, 0.885, 0.36, 0.55, stone)
+    }
+    voxel('stadium arch lintel', 0, 0.92, 2.57, 0.72, 0.55, stone)
+    voxel('stadium facade parapet', 0, 1.64, 2.57, 0.28, 0.61, steel)
+    add('stadium-facade', { position: [x, y, z], rotation, scale: [scale, heightScale, 1] }, parts)
   }
 
   function stadiumFloodlight(x: number, y: number, z: number, rotation = 0) {
@@ -60,8 +76,9 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
     const panel = box('stadium floodlight panel',
       x + Math.sin(rotation) * 0.17, y + 2.26, z + Math.cos(rotation) * 0.17,
       2.34, 0.28, 0.04, warmLight)
+    const mast = box('stadium floodlight mast', x, y + 1.03, z, 0.23, 2.06, 0.23, steel)
     head.rotation.y = panel.rotation.y = rotation
-    add('stadium-floodlight', { position: [x, y, z], rotation }, [head, panel])
+    add('stadium-floodlight', { position: [x, y, z], rotation }, [mast, head, panel])
   }
 
   function containsFallback(mesh: Mesh) {
@@ -102,3 +119,36 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
 
 export type CourtArchitecture = ReturnType<typeof makeCourtArchitecture>
 export type CourtModule = ReturnType<CourtArchitecture['finish']>[number]
+
+export function makeCourtSurface(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
+  const line = paint('chalk', '#f7fff9', 0.2)
+  const metal = paint('metal', '#172c36')
+  const lime = paint('net post cap', '#c9fa56', 0.27)
+  architecture.platform()
+  for (const x of [-3.03, -singlesSideline, singlesSideline, 3.03]) box('sideline', x, 0.003, 0, 0.04, 0.007, 13.4, line)
+  for (const z of [-baseline, -5.94, -1.98, 1.98, 5.94, baseline]) box('baseline', 0, 0.003, z, 6.09, 0.007, 0.04, line)
+  for (const z of [-4.34, 4.34]) box('center line', 0, 0.003, z, 0.04, 0.007, 4.7, line)
+
+  const netLines = []
+  for (let i = 0; i <= 54; i++) {
+    const x = (i / 54 - 0.5) * 6.09
+    netLines.push([vector(x, 0.79, 0), vector(x, 1.54, 0)])
+  }
+  for (let i = 0; i <= 7; i++) {
+    const y = 0.79 + i * 0.106
+    netLines.push([vector(-3.05, y, 0), vector(3.05, y, 0)])
+  }
+  const net = CreateLineSystem('net', { lines: netLines }, scene)
+  net.color = color('#254248')
+  net.alpha = 0.58
+  box('net tape', 0, 1.55, 0, 6.12, 0.043, 0.023, line)
+
+  return [-3.07, 3.07].map((x) => {
+    architecture.add('gear-cap', { position: [x, 1.57, 0] },
+      [box('post cap', x, 1.57, 0, 0.09, 0.055, 0.09, lime)])
+    return [
+      box('net post', x, 0.78, 0, 0.075, 1.56, 0.075, metal),
+      box('net post foot', x, 0.032, 0, 0.28, 0.064, 0.28, metal),
+    ]
+  })
+}

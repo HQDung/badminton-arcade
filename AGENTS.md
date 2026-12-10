@@ -4,15 +4,15 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 
 ## 1. Project Identity & Direction
 
-- **Project:** Badminton Arcade (`https://github.com/HQDung/badminton-arcade`, deployed on `gh-pages` at `https://hqdung.github.io/badminton-arcade/`).
+- **Project:** Badminton Arcade (`https://github.com/HQDung/badminton-arcade`, Cloudflare deployment: `https://badminton-arcade.badminton-arcade.workers.dev/`).
 - **Language:**
   - Communicate concisely with the owner/contributors in **Vietnamese** (unless they prompt in another language).
   - All **in-game UI copy** (`src/App.tsx`, `src/ShotReview.tsx`, `index.html` `lang="vi"`) is in **Vietnamese**.
   - Code identifiers, file names, and technical comments are in English.
 - **Product Vision & Inspiration:**
   - Inspired by *Chợ MacLife*: a living 3D club space with interactive stations and shortcuts into activities.
-  - **Mobile-first, one-handed 3D badminton arcade** ("mở link là vào"): opens directly onto the singles match court vs **Kiki**, while letting players walk out to the 3D indoor foyer, courtyard, stalls (String Counter quest, Juice Stand), and coastal lookout via **Về nhà thi đấu**.
-  - Currently a **static client-only web app** (no backend, no multiplayer). Persistence uses `localStorage` keys prefixed with `badminton-arcade.*`. Do not introduce backend services or multiplayer unless explicitly asked.
+  - **Mobile-first, one-handed 3D badminton arcade** ("mở link là vào"): opens in the outdoor plaza, with a walkable 3D club and a court menu for singles vs **Kiki** or online 1vs1.
+  - The client supports solo play and online 1vs1. Solo preferences and progress use `localStorage` keys prefixed with `badminton-arcade.*`. Multiplayer uses a WebSocket room server (`server/`) and a Cloudflare Worker with a Durable Object (`worker/`, `wrangler.jsonc`). Do not expand scope beyond the assigned task.
 
 ## 2. Tech Stack
 
@@ -20,6 +20,7 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 - **Babylon.js `^9.38.0`** (`@babylonjs/core`, `@babylonjs/loaders`) — WebGL renderer with tree-shaken submodule imports
 - **React `^19.3.1` + React DOM `^19.3.1`** — HUD, touch/pointer controls, overlays, accessibility
 - **Vite `^8.4.0`** — dev server and production bundler
+- **Multiplayer:** Node.js `ws` server for local play; Cloudflare Worker and Durable Object for hosted rooms.
 - **Vitest `^5.1.2`** — unit tests, AST hot-path checks, and Babylon `NullEngine` rig/stroke tests
 - **3D Pipeline:** Forma (`forma-3d@0.4.2`) for `.forma` → `.glb` props/architecture; optional Python 3 + Pillow (`scripts/prepare-zinnia.py`) for licensed character packing
 
@@ -80,4 +81,4 @@ node scripts/verify-forma-models.mjs
 - **Mobile-first visual target:** `390 × 844` portrait (DPR 2) is the primary viewport; desktop is secondary.
 - **Performance claims:** An allocation site or static check alone is not proof of frame hitching; when making design changes for performance, measure real-device/browser p95 frame time before and after.
 - **Truthfulness:** Distinguish clearly between proposals, approved decisions, and verified results. Never report tests, builds, or visual checks as passing unless you ran them after your final edit and observed the exact result.
-- **Git & Checkout Hygiene:** Work directly in the repo checkout (avoid leaving stray worktrees, temp scripts, or untracked artifacts). Use conventional commit prefixes (`feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `docs:`). Do not deploy/push to `gh-pages` unless explicitly requested.
+- **Git & Checkout Hygiene:** Work directly in the repo checkout (avoid leaving stray worktrees, temp scripts, or untracked artifacts). Use conventional commit prefixes (`feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `docs:`). Do not deploy or push unless explicitly authorized.
