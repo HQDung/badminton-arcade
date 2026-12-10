@@ -925,7 +925,8 @@ export function App() {
               onCafe={(item: ShopItem) => { handleSpend(item.price); grantStamp('eat') }}
               onAdvance={advanceCity}
               onStamp={grantStamp}
-              onWish={() => handleSpend(1)} />
+              onWish={() => handleSpend(1)}
+              onFish={(xu: number) => { const paid = earn(wallet, xu); setWallet(paid); saveSetting(xuStorageKey, String(paid.xu)) }} />
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>

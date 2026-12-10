@@ -23,6 +23,11 @@ import {
   questChipText,
   randomWish,
   wishLines,
+  fishTap,
+  fishZone,
+  fishTable,
+  fishRingProgress,
+  shoeGag,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -91,6 +96,32 @@ describe('people and flavour', () => {
     expect(questChipText(newQuest('2026-12-10'))).toContain('tạp hoá')
     const done = { step: 5, done: true, day: '2026-12-10' }
     expect(questChipText(done)).toContain('Đã xong')
+  })
+})
+
+describe('fishing', () => {
+  it('only catches inside the green window', () => {
+    expect(fishTap(fishZone.start - 0.01, false, 1)).toBeNull()
+    expect(fishTap(fishZone.end + 0.01, false, 1)).toBeNull()
+    expect(fishTap((fishZone.start + fishZone.end) / 2, false, 1)).not.toBeNull()
+  })
+
+  it('gives the shoe on the first ever catch', () => {
+    expect(fishTap(0.65, true, 0)).toBe(shoeGag)
+    expect(fishTap(0.65, false, 0)).toBe(fishTable[0])
+  })
+
+  it('pays between 2 and 5 Xu', () => {
+    for (const fish of [...fishTable, shoeGag]) {
+      expect(fish.xu).toBeGreaterThanOrEqual(2)
+      expect(fish.xu).toBeLessThanOrEqual(5)
+    }
+  })
+
+  it('clamps ring progress', () => {
+    expect(fishRingProgress(-10)).toBe(0)
+    expect(fishRingProgress(800, 1600)).toBe(0.5)
+    expect(fishRingProgress(99999, 1600)).toBe(1)
   })
 })
 

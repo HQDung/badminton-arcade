@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { cityStops, type CityStop } from './walkmap'
 import {
-  anhTiGreetings, cafeMenu, groceryItems, npcLine, npcRoster, phoMenu, questChipText, questSteps,
-  randomWish, stampCount, stampLabels, stampOrder,
+  anhTiGreetings, cafeMenu, fishRingProgress, fishTap, groceryItems, npcLine, npcRoster, phoMenu,
+  questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
   type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampId, type Wallet,
 } from './cityGame'
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square']
+const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che'])
 
 type CityUiProps = {
@@ -23,9 +23,10 @@ type CityUiProps = {
   onAdvance: (step: QuestStepId) => void
   onStamp: (id: StampId) => void
   onWish: () => void
+  onFish: (xu: number) => void
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish }: CityUiProps) {
+export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish, onFish }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -40,6 +41,12 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const [toast, setToast] = useState<string | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
+  const [fishing, setFishing] = useState(false)
+  const [fishProgress, setFishProgress] = useState(0)
+  const [fishResult, setFishResult] = useState<string | null>(null)
+  const [fishRound, setFishRound] = useState(0)
+  const [shoeCaught, setShoeCaught] = useState(false)
+  const [busLine, setBusLine] = useState<string | null>(null)
 
   useEffect(() => {
     if (!stop || npcStops.has(stop)) { setBanner(false); return }
@@ -64,6 +71,14 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     const id = window.setTimeout(() => setToast(null), 2200)
     return () => window.clearTimeout(id)
   }, [toast])
+
+  // Fishing: the marker sweeps once per round; tapping inside the green zone catches.
+  useEffect(() => {
+    if (!fishing) return
+    const startedAt = performance.now()
+    const id = window.setInterval(() => setFishProgress(fishRingProgress(performance.now() - startedAt)), 50)
+    return () => window.clearInterval(id)
+  }, [fishing, fishRound])
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = { 'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che' }
   // The quest chip and passport button must stay reachable while just walking.
@@ -108,9 +123,26 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
       window.setTimeout(() => setKite(false), 3200)
     } else if (stop === 'square') {
       setBoardOpen(true)
+    } else if (stop === 'river') {
+      setFishResult(null); setFishProgress(0); setFishing(true)
+    } else if (stop === 'bus') {
+      setBusLine('Chờ xe...')
+      window.setTimeout(() => setBusLine('Xe buýt chạy ngang... rồi dừng. Lên thôi!'), 3000)
     } else {
       setOpenSheet(true)
     }
+  }
+
+  function castLine() {
+    const fish = fishTap(fishProgress, !shoeCaught, Date.now())
+    if (!fish) {
+      setFishResult('Splash! Trượt rồi.')
+    } else {
+      setFishResult(`${fish.name}: ${fish.line} +${fish.xu} Xu`)
+      if (fish.id === 'shoe') setShoeCaught(true)
+      onFish(fish.xu)
+    }
+    setFishRound((round) => round + 1)
   }
 
   function wish() {
@@ -129,6 +161,20 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
       {awake && <div className="city-awake-pill" role="status">Tỉnh táo</div>}
       {toast && <div className="city-toast" role="status">{toast}</div>}
       {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
+      {busLine && <div className="city-bus-line" role="status">{busLine}</div>}
+      {fishing && (
+        <div className="city-fish-overlay" role="dialog" aria-label="Câu cá">
+          <div className="city-fish-track" aria-hidden="true">
+            <span className="city-fish-zone" />
+            <span className="city-fish-marker" style={{ left: `${Math.round(fishProgress * 100)}%` }} />
+          </div>
+          <p className="city-npc-line">{fishResult ?? 'Bấm khi vòng vào vùng xanh'}</p>
+          <div className="city-dialogue-actions">
+            <button className="city-action-pill" type="button" onClick={castLine}>Câu!</button>
+            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setFishing(false)}>✕</button>
+          </div>
+        </div>
+      )}
 
       {isShop || isActivity ? (
         !openSheet && !boardOpen && (

@@ -117,6 +117,32 @@ export function npcLine(npc: Npc, turn: number): string {
   return npc.lines[Math.abs(Math.floor(turn)) % 2]
 }
 
+// --- Fishing -------------------------------------------------------------
+export type FishCatch = { id: string; name: string; line: string; xu: number }
+
+export const fishTable: readonly FishCatch[] = [
+  { id: 'ca-loc', name: 'Cá lóc', line: 'Cá lóc to quá, nồi nào chứa!', xu: 5 },
+  { id: 'ca-ro', name: 'Cá rô', line: 'Rô đồng chiên giòn hết sảy.', xu: 3 },
+  { id: 'ca-chep', name: 'Cá chép', line: 'Chép vàng, may mắn cả năm.', xu: 4 },
+  { id: 'tep', name: 'Tép', line: 'Tép nhỏ mà có võ.', xu: 2 },
+]
+
+export const shoeGag: FishCatch = { id: 'shoe', name: 'Chiếc giày', line: 'Ơ... giày của ai thế này?', xu: 2 }
+
+// Contracting timing ring: the green window sits between 55% and 80% of the sweep.
+export const fishZone = { start: 0.55, end: 0.8 }
+
+export function fishRingProgress(elapsedMs: number, durationMs = 1600): number {
+  return Math.max(0, Math.min(1, elapsedMs / durationMs))
+}
+
+// Returns the catch, or null when the tap falls outside the green window.
+export function fishTap(progress: number, firstCatch: boolean, seed = 0): FishCatch | null {
+  if (progress < fishZone.start || progress > fishZone.end) return null
+  if (firstCatch) return shoeGag
+  return fishTable[Math.abs(Math.floor(seed)) % fishTable.length]
+}
+
 export const wishLines = [
   'Ước gì mai trời lại đẹp như hôm nay.',
   'Ước gì cô Ba bớt nói một chút... thôi, cứ nói.',
