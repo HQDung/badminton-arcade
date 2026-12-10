@@ -12,7 +12,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityProps, citySquare, cityStreet, cityWestLand,
-  nursingHome, raceTrack, wallThickness,
+  foodStalls, marketStalls, nursingHome, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -83,6 +83,46 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     signs.push(gymSign(scene, geometry, name, accent, x, 2.6, z, 2.6, 0.6))
     block('#8d9aa8', x - 1.2, 1.05, z, 0.16, 2.1, 0.16)
     block('#8d9aa8', x + 1.2, 1.05, z, 0.16, 2.1, 0.16)
+  }
+
+  // P3a wave 1 visuals: market and food stalls, vendors and string lights.
+  {
+    for (const [index, rect] of marketStalls.entries()) {
+      const cx = (rect.x0 + rect.x1) / 2
+      const cz = (rect.z0 + rect.z1) / 2
+      for (const dx of [-1.1, 1.1]) block('#8a5a3b', cx + dx, 0.7, cz, 0.14, 1.4, 0.14)
+      block('#a9704a', cx, 0.9, cz, 2.2, 0.12, 1.6)
+      block(index % 2 ? '#e46f6f' : '#7ad0ff', cx, 1.7, cz, 2.4, 0.14, 1.9)
+      for (let crate = 0; crate < 2; crate++) block('#c98a4b', cx - 0.6 + crate * 1.2, 0.3, cz + 0.7, 0.5, 0.5, 0.5)
+      for (let pile = 0; pile < 5; pile++) {
+        block(['#ff9a3c', '#d34b3f', '#ffe08a', '#9fd06b', '#f2a7c3'][pile], cx - 0.6 + pile * 0.3, 1.02, cz - 0.2, 0.18, 0.18, 0.18)
+      }
+    }
+    person(-95, 33.2, '#a8c9a0', '#3c4148', 0)
+    for (const [index, rect] of foodStalls.entries()) {
+      const cx = (rect.x0 + rect.x1) / 2
+      const cz = (rect.z0 + rect.z1) / 2
+      block('#8a5a3b', cx, 0.65, cz, 2.0, 0.1, 2.2)
+      block('#6d675e', cx, 0.35, cz, 1.8, 0.6, 2.0)
+      block('#e8b23f', cx, 1.5, cz, 2.2, 0.12, 2.4)
+      if (index === 0) for (let roll = 0; roll < 4; roll++) block('#f2e6cf', cx - 0.5 + roll * 0.34, 0.85, cz - 0.4, 0.26, 0.18, 0.5)
+      if (index === 1) for (const pot of [-0.5, 0, 0.5]) block('#9aa3a0', cx + pot, 0.85, cz, 0.34, 0.3, 0.34)
+      if (index === 2) {
+        block('#6d6a63', cx + 0.5, 0.8, cz, 0.4, 0.5, 0.4)
+        block('#d3f65a', cx + 0.5, 1.1, cz, 0.2, 0.2, 0.2)
+      }
+      for (const stool of [-0.7, 0.7]) block('#5d4029', cx + stool, 0.22, cz - 1.4, 0.3, 0.44, 0.3)
+    }
+    person(-57.5, 52.0, '#e6c08b', '#4b5f7d', Math.PI / 2)
+    // String lights sagging over the food street.
+    for (let z = 47; z <= 61; z += 4.5) {
+      for (const side of [-1, 1]) block('#6d6a63', -60 + side * 3.6, 2.2, z, 0.16, 4.4, 0.16)
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8
+        const sag = Math.sin(t * Math.PI) * 0.5
+        block('#ffe3a8', -60 - 3.6 + t * 7.2, 4.3 - sag, z, 0.14, 0.14, 0.14)
+      }
+    }
   }
 
   // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.

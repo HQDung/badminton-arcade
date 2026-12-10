@@ -47,6 +47,14 @@ export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
 export const cityRouteLand: Rect = { x0: -170.0, x1: -36.4, z0: -10.0, z1: 78.0 }
+// Market stalls on the west street and food stalls on the north avenue (shared by
+// city.ts geometry and citySolids so the visuals and blockers cannot drift).
+export const marketStalls: Rect[] = [
+  around(-95, 34, 1.4, 1.0), around(-99, 34, 1.4, 1.0), around(-103, 34, 1.4, 1.0), around(-107, 34, 1.4, 1.0),
+]
+export const foodStalls: Rect[] = [
+  around(-56, 49, 1.0, 1.4), around(-56, 53, 1.0, 1.4), around(-56, 57, 1.0, 1.4),
+]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
@@ -229,7 +237,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
-  ...cityProps.raceArch, cityProps.scoreboard, ...gpSolids,
+  ...cityProps.raceArch, cityProps.scoreboard, ...gpSolids, ...marketStalls, ...foodStalls,
 ]
 
 export function nearbyCityStop(point: Point): CityStop | undefined {
