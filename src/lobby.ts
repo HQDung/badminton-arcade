@@ -416,14 +416,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
-    // During a wheelchair race the camera leaves the player and circles the garden track.
+    // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
-      const angle = now * 0.00016
-      camera.position.set(raceTrack.x + Math.cos(angle) * 9.5, 5.4, raceTrack.z + Math.sin(angle) * 9.5)
-      const lookX = raceTrack.x - camera.position.x
-      const lookY = 0.75 - camera.position.y
-      const lookZ = raceTrack.z - camera.position.z
-      camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
+      const pose = walkway?.racerPose()
+      if (pose) {
+        const fx = Math.sin(pose.yaw)
+        const fz = Math.cos(pose.yaw)
+        camera.position.set(pose.x - fx * 7, pose.y + 3.2, pose.z - fz * 7)
+        const lookX = pose.x + fx * 4 - camera.position.x
+        const lookY = pose.y + 1 - camera.position.y
+        const lookZ = pose.z + fz * 4 - camera.position.z
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
+      }
     }
     dirty = true
   }
@@ -566,6 +570,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   }
 
+  function syncRaceKeys() {
+    if (!raceActive) {
+      walkway?.setSteer(0)
+      walkway?.setBoost(false)
+      return
+    }
+    const steer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    walkway?.setSteer(steer)
+    walkway?.setBoost(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
+  }
+
   function setKey(code: string, pressed: boolean) {
     if (!pressed) {
       if (keys.delete(code)) dirty = true
@@ -573,6 +589,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       skipIntro()
       keys.add(code)
     }
+    syncRaceKeys()
   }
 
   function setMove(x: number, y: number, skip = false) {
@@ -697,6 +714,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     moveX = 0
     moveY = 0
     dirty = true
+    syncRaceKeys()
   }
 
   function stopWalking() {
@@ -790,5 +808,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     boostWheelchairRace() {
       walkway?.boostRace()
+    },
+    setRaceSteer(value: number) {
+      walkway?.setSteer(value)
+    },
+    setRaceBoost(down: boolean) {
+      walkway?.setBoost(down)
     }, dispose }
 }

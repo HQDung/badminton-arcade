@@ -1029,20 +1029,38 @@ export function App() {
                 <p className="nursing-kicker">Vườn thiền · Khu phố Bình Minh</p>
                 <h2>Đường đua xe lăn</h2>
                 {raceRunning ? (
-                  <p>Ba tay đua đã vào vạch xuất phát. Bạn cùng hai cụ đang bon bon quanh vườn — cổ vũ thật to nhé!</p>
+                  <p>Ba tay đua đang lao qua đường đua xuyên thành phố. Dùng ◀ ▶ để lái, giữ Đạp mạnh! để tăng tốc!</p>
                 ) : raceResult ? (
-                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
                 ) : (
-                  <p>Vòng đua hai vòng quanh vườn, mỗi làn rộng 1,1 m. Ai về đích trước sẽ được phần chè sen của bếp viện.</p>
+                  <p>Grand Prix Bình Minh: hai vòng xuyên thành phố, qua cầu trên cao và khúc cua gấp phía tây. Ai về đích trước sẽ được phần chè sen của bếp viện.</p>
                 )}
                 <ul>
-                  <li>Đường đua đất nện, có vạch xuất phát kẻ ô</li>
-                  <li>Hai cụ đã ngồi sẵn ở làn trong cổ vũ</li>
-                  <li>Đích đến ngay dưới cổng vườn</li>
+                  <li>Đường đua có cổng xuất phát kẻ ô và cầu trên cao</li>
+                  <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
+                  <li>Hai vòng, đích đến ngay dưới cổng vườn</li>
                 </ul>
-                {raceRunning && <button type="button" className="primary" onClick={() => controller.current?.boostWheelchairRace()}>
-                  Đạp mạnh!
-                </button>}
+                {raceRunning && (
+                  <div className="race-pads">
+                    <button type="button" className="race-pad" aria-label="Lái sang trái"
+                      onPointerDown={() => controller.current?.setRaceSteer(-1)}
+                      onPointerUp={() => controller.current?.setRaceSteer(0)}
+                      onPointerLeave={() => controller.current?.setRaceSteer(0)}
+                      onPointerCancel={() => controller.current?.setRaceSteer(0)}>◀</button>
+                    <button type="button" className="primary" aria-label="Giữ để tăng tốc"
+                      onPointerDown={() => controller.current?.setRaceBoost(true)}
+                      onPointerUp={() => controller.current?.setRaceBoost(false)}
+                      onPointerLeave={() => controller.current?.setRaceBoost(false)}
+                      onPointerCancel={() => controller.current?.setRaceBoost(false)}>
+                      Đạp mạnh!
+                    </button>
+                    <button type="button" className="race-pad" aria-label="Lái sang phải"
+                      onPointerDown={() => controller.current?.setRaceSteer(1)}
+                      onPointerUp={() => controller.current?.setRaceSteer(0)}
+                      onPointerLeave={() => controller.current?.setRaceSteer(0)}
+                      onPointerCancel={() => controller.current?.setRaceSteer(0)}>▶</button>
+                  </div>
+                )}
                 <button type="button" className="primary" onClick={() => setRaceCard(false)}>
                   {raceRunning ? 'Cổ vũ thôi' : 'Cảm ơn các cụ'}
                 </button>

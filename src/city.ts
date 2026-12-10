@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { pointAt, sectorCheckpoints, trackLength } from './grandPrix'
+import { pointAt, sectorCheckpoints, slopeFactor, trackLength } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -913,46 +913,101 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return root
   }
   const racers = [makeRacer('#cbe86b', '1'), makeRacer('#d97b5a', '2'), makeRacer('#5f8fc4', '3')]
-  const laneOffsets = [-0.3, 0.02, 0.32]
-  const startAngle = Math.PI / 2
+  // GP3a core driving: every racer advances along the Grand Prix path by arc
+  // distance; the player additionally steers laterally. NPCs hold fixed lanes.
   const laps = 2
-  const raceStart = { at: 0 }
-  let finishTimes = [9.8, 9.0, 9.2]
+  const gpLength = trackLength()
+  const raceDistance = laps * gpLength
+  const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0 }))
+  const npcSpeeds = [0, 11.2, 11.8]
+  const playerPose = { x: 0, y: 0, z: 0, yaw: 0 }
+  let steerInput = 0
+  let boostHeld = false
+  let boostUntil = 0
   let racing = false
+  let raceStartAt = 0
+  let lastFrameAt = 0
+  let crossedOrder: number[] = []
   let settle: ((result: RaceResult) => void) | undefined
   let racePromise: Promise<RaceResult> | undefined
 
-  // Each tap on "Đạp!" shaves time off the player's two laps.
-  function boostRace() {
-    if (!racing) return
-    finishTimes[0] = Math.max(6.0, finishTimes[0] - 0.22)
+  function poseDrive(index: number) {
+    const sample = pointAt(drive[index].total)
+    const lat = drive[index].lat
+    const x = sample.x + Math.cos(sample.yaw) * lat
+    const z = sample.z - Math.sin(sample.yaw) * lat
+    racers[index].position.set(x, sample.y + 0.09, z)
+    racers[index].rotation.y = sample.yaw
+    if (index === 0) {
+      playerPose.x = x
+      playerPose.y = sample.y + 0.09
+      playerPose.z = z
+      playerPose.yaw = sample.yaw
+    }
   }
 
-  function poseRacer(index: number, elapsed: number) {
-    const root = racers[index]
-    const lane = track.hx + laneOffsets[index]
-    const laneZ = track.hz + laneOffsets[index]
-    const finish = finishTimes[index]
-    const travelled = Math.min(1, elapsed / finish)
-    const angle = startAngle - travelled * laps * Math.PI * 2
-    let x = track.x + lane * Math.cos(angle)
-    let z = track.z + laneZ * Math.sin(angle)
-    if (elapsed >= finish) x += [0, 0.85, 1.7][index]
-    root.position.set(x, 0, z)
-    const dx = lane * Math.sin(angle)
-    const dz = -laneZ * Math.cos(angle)
-    root.rotation.y = Math.atan2(dx, dz)
+  // Compatibility tap: a short boost burst (the old "Đạp!" button behaviour).
+  function boostRace() {
+    boostUntil = performance.now() + 600
   }
-  racers.forEach((_, index) => poseRacer(index, 0))
+  function setSteer(value: number) {
+    steerInput = Math.max(-1, Math.min(1, value))
+  }
+  function setBoost(down: boolean) {
+    boostHeld = down
+  }
+  function racerPose() {
+    return playerPose
+  }
+
+  function stepDrive(dt: number) {
+    const now = performance.now()
+    for (let index = 0; index < racers.length; index++) {
+      const d = drive[index]
+      const slope = slopeFactor(pointAt(d.total + 3).y - pointAt(d.total).y)
+      let target: number
+      if (index === 0) {
+        const boost = boostHeld || now < boostUntil
+        target = 12 * slope * (boost ? 1.5 : 1)
+        d.lat = Math.max(-1.25, Math.min(1.25, d.lat + steerInput * 2.2 * dt))
+        if ((d.lat <= -1.25 && steerInput < 0) || (d.lat >= 1.25 && steerInput > 0)) target *= 0.85
+      } else {
+        target = npcSpeeds[index] * slope
+        d.lat = index === 1 ? -0.85 : 0.85
+      }
+      d.speed += (target - d.speed) * Math.min(1, dt * 3)
+      d.total += d.speed * dt
+      poseDrive(index)
+      if (d.total >= raceDistance && !crossedOrder.includes(index)) crossedOrder.push(index)
+    }
+  }
+
+  function resetGrid() {
+    const stagger = [-6, -2, -4]
+    drive.forEach((d, i) => {
+      d.total = stagger[i]
+      d.lat = i === 0 ? 0 : (i === 1 ? -0.85 : 0.85)
+      d.speed = 0
+    })
+    crossedOrder = []
+    steerInput = 0
+    boostHeld = false
+    boostUntil = 0
+    for (let i = 0; i < racers.length; i++) poseDrive(i)
+  }
+  resetGrid()
 
   const observer = scene.onBeforeRenderObservable.add(() => {
     if (!racing) return
-    const elapsed = (performance.now() - raceStart.at) / 1000
-    for (let index = 0; index < racers.length; index++) poseRacer(index, elapsed)
-    if (elapsed < Math.max(...finishTimes)) return
+    const now = performance.now()
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
+    lastFrameAt = now
+    stepDrive(dt)
+    if (drive[0].total < raceDistance) return
     racing = false
-    const order = [0, 1, 2].sort((a, b) => finishTimes[a] - finishTimes[b])
-    const result: RaceResult = { seconds: Math.round(finishTimes[0] * 10) / 10, place: order.indexOf(0) + 1, total: 3 }
+    const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
+    const order = [...crossedOrder, ...rest]
+    const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3 }
     const done = settle
     settle = undefined
     racePromise = undefined
@@ -962,14 +1017,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   function startRace(): Promise<RaceResult> {
     if (racePromise) return racePromise
-    // The residents are quick; the player starts behind and catches up by pedalling.
-    finishTimes = [9.8, 8.9 + Math.random() * 0.5, 9.1 + Math.random() * 0.6]
-    raceStart.at = performance.now()
-    racers.forEach((_, index) => poseRacer(index, 0))
+    // The player starts behind the residents and catches up by steering/boosting.
+    resetGrid()
+    raceStartAt = performance.now()
+    lastFrameAt = raceStartAt
     racing = true
     racePromise = new Promise<RaceResult>((resolve) => { settle = resolve })
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace, setSteer, setBoost, racerPose, grandPrix: gpStats }
 }
