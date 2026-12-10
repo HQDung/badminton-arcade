@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
+import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -22,16 +23,34 @@ function walk(from: Point, goal: Point, open: boolean, path = route(from, goal, 
 }
 
 describe('walkmap', () => {
-  it.each([-1, 1])('rounds the trees and benches, reaches side %s, and can return through the main door', (side) => {
-    const wing = { x: side * 13.5, z: 14 }
-    const detour = walk(startOutside, { x: side * 12.7, z: 30 }, true)
-    const besideHall = walk(detour, wing, true)
-    expect(besideHall).toMatchObject({ x: expect.closeTo(wing.x, 1), z: expect.closeTo(wing.z, 1) })
-    expect(insideFoyer(besideHall.x, besideHall.z)).toBe(false)
-    const hall = walk(besideHall, startInside, true)
-    expect(hall).toMatchObject({ x: expect.closeTo(startInside.x, 1), z: expect.closeTo(startInside.z, 1) })
-    expect(insideFoyer(hall.x, hall.z)).toBe(true)
-    expect(walk(hall, startOutside, true).z).toBeCloseTo(startOutside.z, 1)
+  it.each([-1, 1])('walks across corner %s, reaches the rear rail and returns to the foyer', (side) => {
+    const aisle = sideAisles[side < 0 ? 0 : 1]
+    const inner = side < 0 ? -aisle.x1 : aisle.x0
+    const corner = { x: side * 10.25, z: 17.8 }
+    const outerCorner = { x: side * 12, z: 15.2 }
+    const rear = { x: side * 16.0, z: stadiumBack - 0.1 }
+    const at = { ...startOutside }
+    for (const to of [corner, outerCorner, rear, corner, startInside, startOutside]) {
+      const trip = { waypoints: route(at, to, true), blockedFor: 0 }
+      for (let frame = 0; frame < 140 && trip.waypoints.length; frame++) {
+        advanceWalkRoute(at, trip, 0.25, true)
+        expect(insideSolid(at, true)).toBe(false)
+      }
+      expect(at.x).toBeCloseTo(to.x, 2)
+      expect(at.z).toBeCloseTo(to.z, 2)
+    }
+    // Joystick steps can move directly across the shoulder/aisle join.
+    for (let x = 12; x <= 15; x += 0.1) {
+      expect(constrain({ x: side * x, z: 15.2 }, true)).toEqual({ x: side * x, z: 15.2 })
+    }
+    expect(constrain({ x: side * (inner - 0.2), z: 10 }, true).x).toBeCloseTo(side * inner)
+    expect(constrain({ x: rear.x, z: aisle.z0 - 1 }, true).z).toBe(aisle.z0)
+    expect(constrain({ x: side * (plaza.x1 + 1), z: rear.z }, true).x).toBe(side * (plaza.x1 - 0.65))
+    expect(insideFoyer(corner.x, corner.z)).toBe(false)
+    expect(clipCamera(outerCorner, { x: 0, z: -4 }, true)).toBeLessThan(0.5)
+    expect(clipCamera({ x: side * (stadiumHalfWidth + 0.9), z: 10 }, { x: -side * 4, z: 0 }, true)).toBeLessThan(0.1)
+    expect(clipCamera(rear, { x: 0, z: -4 }, true)).toBeLessThan(0.2)
+    expect(clipCamera(rear, { x: side * 5, z: 0 }, true)).toBeLessThan(0.6)
   })
 
   it('walks smoothly out onto the coastal lookout balcony and returns to the hall without getting stuck', () => {
@@ -42,6 +61,27 @@ describe('walkmap', () => {
     expect(out.z).toBeCloseTo(coastalLookout.z, 1)
     const back = walk(out, startInside, true)
     expect(back).toMatchObject({ x: expect.closeTo(startInside.x, 1), z: expect.closeTo(startInside.z, 1) })
+  })
+
+  it('joins the dock and deck with a continuous rising gangway', () => {
+    const { z } = shipEntry
+    const mid = (gangwayStartX + gangwayEndX) / 2
+    expect(walkSurfaceY(gangwayStartX - 0.01, z - 3.4)).toBe(dockSurfaceY)
+    expect(walkSurfaceY(mid, z - 3.4)).toBeCloseTo((dockSurfaceY + shipDeckY) / 2)
+    expect(walkSurfaceY(gangwayEndX, z - 3.4)).toBeCloseTo(shipDeckY)
+    expect(walkSurfaceY(shipEntry.x, z)).toBe(shipDeckY)
+  })
+
+  it('boards across the dock gangway, avoids the deck net and can return to the court hall', () => {
+    const trip = route(startOutside, shipEntry, true)
+    const dock = trip.find((point) => point.x === coastalBalcony.x1)
+    expect(dock?.z).toBeGreaterThan(shipGangway.z0)
+    expect(dock?.z).toBeLessThan(shipGangway.z1)
+    const arrived = walk(startOutside, shipEntry, true, trip)
+    expect(onShipDeck(arrived)).toBe(true)
+    expect(arrived).toMatchObject({ x: expect.closeTo(shipEntry.x, 1), z: expect.closeTo(shipEntry.z, 1) })
+    expect(walk(arrived, startInside, true)).toMatchObject({ x: expect.closeTo(startInside.x, 1), z: expect.closeTo(startInside.z, 1) })
+    expect(constrain({ x: shipDeck.x1 + 2, z: shipEntry.z }, true).x).toBe(shipDeck.x1)
   })
 
   it('walks from the forecourt through the door to the singles gate', () => {
@@ -178,16 +218,41 @@ describe('walkmap', () => {
     expect(inward).toBeGreaterThan(0)
     expect(inward).toBeLessThan(0.1)
     expect(clipCamera(beside, { x: 0, z: -1 }, true)).toBe(1)
-    expect(clipCamera(beside, { x: 1, z: 0 }, true)).toBe(1)
+    expect(clipCamera(beside, { x: 0.1, z: 0 }, true)).toBe(1)
+  })
+
+  it('keeps the camera out of crowns without blocking the walking path beneath them', () => {
+    const from = { x: 15.2, z: 26 }
+    const towardTree = { x: 3.8, z: 0 }
+    expect(clipCamera(from, towardTree, true)).toBeLessThan(0.33)
+    expect(constrain({ x: 16.4, z: 26 }, true)).toEqual({ x: 16.4, z: 26 })
   })
 
   it('pulls the camera in against walls and leaves open space alone', () => {
-    expect(clipCamera({ x: 8.5, z: 12 }, { x: 4, z: 0 }, true)).toBeLessThan(0.2)
+    expect(clipCamera({ x: 8, z: 12 }, { x: 6, z: 0 }, true)).toBeCloseTo(0.683, 2)
+    for (const side of [-1, 1]) {
+      expect(clipCamera({ x: side * 14, z: 21 }, { x: -side * 5, z: -4 }, true)).toBe(1)
+      expect(clipCamera({ x: side * 14, z: 21 }, { x: -side * 5, z: -5 }, true)).toBeCloseTo(0.91, 2)
+    }
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 5 }, true)).toBe(1)
-    expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, false)).toBeCloseTo(0.766, 2)
+    expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, false)).toBeCloseTo(0.749, 2)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true)).toBe(1)
     expect(clipCamera({ x: 0, z: 12 }, { x: 0, z: 9 }, true, true)).toBeCloseTo(0.766, 2)
-    expect(clipCamera({ x: 5, z: 12 }, { x: 0, z: 9 }, true)).toBeCloseTo(0.766, 2)
+    expect(clipCamera({ x: 5, z: 12 }, { x: 0, z: 9 }, true)).toBeCloseTo(0.67, 2)
+  })
+
+  it.each([-1, 1])('keeps the foyer walk inside the receding arcade on side %s', (side) => {
+    const nearPortal = constrain({ x: side * 2, z: 18.7 }, false)
+    const innerBay = constrain({ x: side * 5, z: 18.7 }, false)
+    const shoulder = constrain({ x: side * 8.2, z: 18.7 }, false)
+    expect(nearPortal.z).toBeGreaterThan(innerBay.z + 0.5)
+    expect(innerBay.z).toBeGreaterThan(shoulder.z + 1.5)
+    expect(insideFoyer(shoulder.x, shoulder.z)).toBe(true)
+    for (const point of [innerBay, shoulder]) {
+      const step = constrain({ x: point.x, z: point.z + 0.28 }, true)
+      expect(step.z).toBeCloseTo(point.z, 5)
+    }
+    expect(walk(shoulder, startOutside, true)).toMatchObject({ x: expect.closeTo(0, 1), z: expect.closeTo(32, 1) })
   })
 })
 
@@ -274,10 +339,10 @@ describe('khu phố Bình Minh', () => {
   })
 
   it('only lets the player cross the left rail through the city gate', () => {
-    const gate = constrain({ x: -17.5, z: 29.2 }, true)
-    expect(gate.x).toBeLessThan(-16.4)
-    const rail = constrain({ x: -17.5, z: 24 }, true)
-    expect(rail.x).toBeGreaterThan(-16.4)
+    const gate = constrain({ x: -21, z: 29.2 }, true)
+    expect(gate.x).toBeLessThan(-18.5)
+    const rail = constrain({ x: -21, z: 24 }, true)
+    expect(rail.x).toBeGreaterThan(-18.5)
   })
 })
 

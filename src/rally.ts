@@ -72,8 +72,8 @@ export type RallyResult = {
   finishingShot?: RallyReturn
 }
 
-const baseline = 6.68
-const singlesSideline = 2.58
+export const baseline = 6.68
+export const singlesSideline = 2.58
 
 export function lineCallAt(point: Point): RallyResult['lineCall'] {
   if (Math.abs(Math.abs(point.z) - baseline) > 0.46) return

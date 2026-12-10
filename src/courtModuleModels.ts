@@ -1,5 +1,8 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Material } from '@babylonjs/core/Materials/material'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadStaticModules } from './staticModuleModels'
 import type { CourtModule, CourtModuleName } from './courtArchitecture'
@@ -56,10 +59,15 @@ export function applyFloodlightNight(scene: Scene, night: number) {
   }
 }
 
-export function loadCourtModules(scene: Scene, modules: CourtModule[], onLoaded: () => void) {
+export function loadCourtModules(scene: Scene, modules: CourtModule[], onLoaded: () => void, parent?: TransformNode) {
   const active = modules.filter((module) => module.placements.length > 0)
   return loadStaticModules(scene, active.map((module) => ({ ...module, url: urls[module.name] })), () => {
+    // The GLB playing surface keeps its counter-clockwise winding when baked into new meshes.
+    for (const name of ['court green', 'court green light', 'court surround']) {
+      const surface = scene.getMeshByName(`Forma static: ${name}`)
+      if (surface instanceof Mesh) surface.sideOrientation = Material.CounterClockWiseSideOrientation
+    }
     applyFloodlightNight(scene, 0)
     onLoaded()
-  })
+  }, parent)
 }

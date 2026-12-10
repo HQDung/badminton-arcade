@@ -1,11 +1,14 @@
-import { makeCourtArchitecture } from './courtArchitecture'
+import { makeMooredShip, shipWaterline } from './mooredShip'
+import { rockMooredShip } from './mooredShip.hot'
+import { makeOceanRippleTexture } from './sunsetSky'
+import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { nightTargetForStreak, stepNightFactor } from './atmosphere.hot'
 import { nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, shouldTriggerRecordFireworks } from './feel'
 import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
 import { Engine } from '@babylonjs/core/Engines/engine'
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
@@ -22,10 +25,10 @@ import type { ContactPose } from './athlete'
 import { makeCourtAudio } from './audio'
 import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
-import { makeGym } from './gym'
+import { makeStadiumLighting } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
-import { startInside } from './walkmap'
+import { shipEntry, startInside, startOutside } from './walkmap'
 import { isPerfect, timingWindowFor } from './game'
 import type { Side } from './game'
 import { makeGovernor, shaderFx } from './perf'
@@ -34,9 +37,21 @@ import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing
 import type { RacketPose } from './racketOpponent'
 import { makeShuttleFire } from './shuttleFire'
 import { anchors as shuttleAnchors, corkAxis as shuttleCorkAxis, sceneScale as shuttleScale } from './assets/court/shuttle.json'
+import type { NextShot, PlayerRole, ServerMessage } from './multiplayer/protocol'
+import { PVP_FAR_Z, PVP_NEAR_Z, pvpShuttlePoint, pvpTimingCue, viewCornerX } from './multiplayer/pvpScene'
 
 export type TimingCue = 'closed' | 'open' | 'precise'
 export type ReceiverGuide = { inPosition: boolean; adjustX?: boolean; showCorner?: boolean; positionLesson?: 'move' | 'confirm' }
+
+export type PvpCourtView = {
+  localRole: PlayerRole
+  opponentPresent: boolean
+  currentShot: NextShot | null
+  lastResult: Extract<ServerMessage, { type: 'shot_result' }> | null
+  ended: boolean
+  streak: number
+  getServerNow: () => number
+}
 
 type Callbacks = {
   onRally: (state: RallyState) => void
@@ -45,10 +60,12 @@ type Callbacks = {
   onSwingMiss: (reason?: MissAttempt['reason']) => void
   onGuide: (guide: ReceiverGuide) => void
   onHall: (inside: boolean) => void
+  onDeck: (on: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
   onNursingHome: (near: boolean) => void
   onWheelchairRace: (near: boolean) => void
+  onGateApproach: (near: boolean) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -57,11 +74,16 @@ export type GameController = {
   ready: Promise<void>
   prepare: (opponent: Opponent) => Promise<void> | undefined
   start: (opponent: Opponent, enter: boolean) => void
+  startPvp: (view: PvpCourtView) => void
+  updatePvp: (view: PvpCourtView) => void
+  stopPvp: () => void
   unlockAudio: () => void
-  returnToHall: () => void
+  returnToHall: (spot?: 'inside' | 'outside') => void
   setGripColor: (hex?: string) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
+  walkToShip: () => void
+  selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
@@ -94,68 +116,54 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
-  const afternoonSky = new Color4(0.92, 0.50, 0.36, 1)
-  const nightSky = new Color4(0.047, 0.094, 0.200, 1)
-  const sunsetFog = Color3.FromHexString('#e88565')
-  const nightFog = Color3.FromHexString('#12203d')
-  scene.clearColor = afternoonSky.clone()
-  scene.fogMode = Scene.FOGMODE_EXP2
-  scene.fogColor = sunsetFog.clone()
-  scene.fogDensity = 0.0032
+  const lighting = makeStadiumLighting(scene)
   scene.skipPointerMovePicking = true
 
   const camera = new FreeCamera('camera', vector(0, 5.0, 12.8), scene)
   camera.minZ = 0.1
-  camera.setTarget(vector(0, 1.15, 0.2))
+  const courtLookAt = vector(0, 1.15, 0.2)
+  camera.setTarget(courtLookAt)
   const query = new URLSearchParams(location.search)
 
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
     // Keep a fixed horizontal view of the singles court as the canvas changes aspect ratio.
-    camera.fov = Math.max(0.79, 2 * Math.atan(0.435 / aspect))
+    camera.fov = Math.max(0.79, 2 * Math.atan((shipCourt ? 0.66 : 0.435) / aspect))
   }
 
   const geometry = makeGeometry(scene)
   const { paint, box, ball, beam } = geometry
   const architecture = makeCourtArchitecture(geometry)
-  const gym = makeGym(scene, geometry, { width: 26, back: -18.8, front: 13 }, architecture)
-  const line = paint('chalk', '#f7fff9', 0.2)
-  const metal = paint('metal', '#172c36')
-  const lime = paint('lime', '#c9fa56', 0.27)
-
-  architecture.platform()
-  for (const x of [-3.03, -2.58, 2.58, 3.03]) box('sideline', x, 0.003, 0, 0.04, 0.007, 13.4, line)
-  for (const z of [-6.68, -5.94, -1.98, 1.98, 5.94, 6.68]) {
-    box('baseline', 0, 0.003, z, 6.09, 0.007, 0.04, line)
-  }
-  for (const z of [-4.34, 4.34]) box('center line', 0, 0.003, z, 0.04, 0.007, 4.7, line)
-
-  const venue = makeVenue(scene, geometry, gym, architecture)
-  const netPostFallbacks = [-1, 1].map((side) => {
-    const x = side * 3.07
-    architecture.add('gear-cap', { position: [x, 1.57, 0] },
-      [box('post cap', x, 1.57, 0, 0.09, 0.055, 0.09, lime)])
-    return [
-      box('net post', x, 0.78, 0, 0.075, 1.56, 0.075, metal),
-      box('net post foot', x, 0.032, 0, 0.28, 0.064, 0.28, metal),
-    ]
-  })
-
+  const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
+  const venue = makeVenue(scene, geometry, architecture)
   const courtModules = architecture.finish()
+  const sharedModules = courtModules.filter(({ name }) => name === 'court-platform' || name === 'gear-cap')
+  const stadiumModules = courtModules.filter((module) => !sharedModules.includes(module))
+  for (const { fallback } of stadiumModules) for (const mesh of fallback) mesh.parent = venue.stadium
 
-  const netLines: Vector3[][] = []
-  for (let i = 0; i <= 54; i++) {
-    const x = (i / 54 - 0.5) * 6.09
-    netLines.push([vector(x, 0.79, 0), vector(x, 1.54, 0)])
+  const mooring = new TransformNode('court at sea', scene)
+  const ship = makeMooredShip(scene, geometry, () => { needsRender = true })
+  ship.parent = mooring
+  ship.position.y = -0.13
+  const sea = CreateGround('mooring water', { width: 340, height: 340 }, scene)
+  const seaMaterial = paint('mooring water', '#ffffff')
+  seaMaterial.diffuseTexture = makeOceanRippleTexture(scene, 34, 34).texture
+  sea.material = seaMaterial
+  sea.position.y = ship.position.y + shipWaterline
+  sea.parent = mooring
+  sea.isPickable = false
+  mooring.setEnabled(false)
+  let shipCourt = false
+
+  function selectShipCourt(selected: boolean) {
+    shipCourt = selected
+    // Put the camera inside the aft mast and sail to keep the full rally in view.
+    camera.position.set(0, selected ? 5.35 : 5, selected ? 9.3 : 12.8)
+    camera.setTarget(courtLookAt)
+    frameCourt()
+    venue.setMooredCourt(selected)
+    mooring.setEnabled(selected)
   }
-  for (let i = 0; i <= 7; i++) {
-    const y = 0.79 + i * 0.106
-    netLines.push([vector(-3.05, y, 0), vector(3.05, y, 0)])
-  }
-  const net = CreateLineSystem('net', { lines: netLines }, scene)
-  net.color = color('#254248')
-  net.alpha = 0.58
-  box('net tape', 0, 1.55, 0, 6.12, 0.043, 0.023, line)
 
   const shadow = paint('opponent shadow', '#21594f')
   const player = new TransformNode('receiver', scene)
@@ -313,8 +321,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
-    callbacks.onNursingHome, callbacks.onWheelchairRace)
-  let inLobby = false
+    callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck)
+  let inLobby = true
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -357,6 +365,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
         if (!scene.isDisposed) {
           readyRivals.add(opponent)
+          lobby.warm()
+          venue.loadSailboats()
           needsRender = true
         }
       })
@@ -369,6 +379,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let shownRally: RallyState | undefined
   const flightDirection = Vector3.Zero()
   let origin: number | undefined
+  let pvpView: PvpCourtView | undefined
+  let lastPvpShotId = 0
   const courtClock = makeCourtClock()
   const courtNow = () => courtClock.at(performance.now())
   let entrance: { started: number; lastStep: number; applause: boolean } | undefined
@@ -393,9 +405,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const clamped = Math.max(0, Math.min(1, level))
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
-    Color4.LerpToRef(afternoonSky, nightSky, clamped, scene.clearColor)
-    Color3.LerpToRef(sunsetFog, nightFog, clamped, scene.fogColor)
-    gym.setAtmosphere?.(clamped)
+    lighting.setAtmosphere(clamped)
     venue.setAtmosphere(clamped)
     lobby.setAtmosphere(clamped)
     architecture.setFloodlightGlow(clamped)
@@ -843,9 +853,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     venue.setStreakLights(0, 0, reducedMotion)
     athlete.setExpression('normal', 0, 0, 0, reducedMotion)
     setTimingWindow('closed')
-    nightFactor = 0
     atmosphereUpdatedAt = courtNow()
-    applyAtmosphere(0, true)
   }
 
   function moveReceiver(target: number) {
@@ -960,10 +968,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       tasks.push(
         import('./courtModuleModels').then(({ loadCourtModules, applyFloodlightNight }) => {
           floodlightNightFn = applyFloodlightNight
-          return loadCourtModules(scene, courtModules, () => {
+          const refresh = () => {
             applyAtmosphere(nightFactor, true)
             needsRender = true
-          })
+          }
+          return Promise.all([
+            loadCourtModules(scene, sharedModules, refresh),
+            loadCourtModules(scene, stadiumModules, refresh, venue.stadium),
+          ])
         }).catch((error) => {
           if (!scene.isDisposed) console.warn('Court architecture unavailable.', error)
         }),
@@ -974,12 +986,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     })
     return courtPropsPromise
   }
-  void lobby.ready.then(() => {
+  const lobbyReadyPromise = lobby.ready.then(() => {
     if (scene.isDisposed) return
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch(() => {})
-  const ready = scene.whenReadyAsync()
+  const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
   void prepare('kiki')?.catch(() => {})
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
@@ -989,6 +1001,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
     venue.showCrowd(level < 2)
+    venue.setFloodlightEffects(shaderFx(level).bloom)
+    applyAtmosphere(nightFactor, true)
     engine.resize()
     needsRender = true
   }
@@ -1014,6 +1028,84 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
 
+  function drawPvpFrame(view: PvpCourtView) {
+    const serverNow = view.getServerNow()
+    const shot = view.currentShot
+    targets.setEnabled(false)
+    prediction.setEnabled(false)
+    predictionTarget.setEnabled(false)
+    landing.setEnabled(false)
+    flash.setEnabled(false)
+    sparks.setEnabled(false)
+    fire.mesh.setEnabled(false)
+
+    const rival = ensureRival('kiki')
+    rival.root.setEnabled(view.opponentPresent)
+
+    if (!shot || serverNow < shot.launchedAt) {
+      shuttle.setEnabled(false)
+      shuttleShadow.setEnabled(false)
+      cue.setEnabled(false)
+      innerCue.setEnabled(false)
+      player.position.x += (0 - player.position.x) * 0.14
+      player.position.z += (0 - player.position.z) * 0.14
+      rival.root.position.x += (0 - rival.root.position.x) * 0.14
+      rival.root.position.z += (PVP_FAR_Z - rival.root.position.z) * 0.14
+      athlete.pose(-1000)
+      athlete.setExpression('normal', 0, 0, serverNow, reducedMotion)
+      setTimingWindow('closed')
+      return
+    }
+
+    const point = pvpShuttlePoint(shot, view.localRole, serverNow)
+    shuttle.setEnabled(true)
+    shuttleShadow.setEnabled(true)
+    shuttle.position.set(point.x, point.y, point.z)
+    shuttleShadow.position.set(point.x, 0.014, point.z)
+    shuttleShadow.scaling.set(1 + point.y * 0.18, 1, 1 + point.y * 0.18)
+
+    const before = pvpShuttlePoint(shot, view.localRole, serverNow - 15)
+    const after = pvpShuttlePoint(shot, view.localRole, serverNow + 15)
+    flightDirection.set(after.x - before.x, after.y - before.y, after.z - before.z)
+    if (flightDirection.lengthSquared() > 0) {
+      Quaternion.FromUnitVectorsToRef(corkAxis, flightDirection.normalize(), shuttleOrientation)
+    }
+    shuttleSpin.rotation.y = reducedMotion ? 0 : serverNow * 0.017
+
+    const myTurn = shot.targetPlayer === view.localRole
+    const targetX = viewCornerX(shot.side, view.localRole)
+    const desiredPlayerX = myTurn ? targetX * 0.85 : 0
+    player.position.x += (desiredPlayerX - player.position.x) * 0.14
+    player.position.z += (0 - player.position.z) * 0.14
+
+    const desiredOppX = myTurn ? 0 : targetX * 0.85
+    rival.root.position.x += (desiredOppX - rival.root.position.x) * 0.14
+    rival.root.position.z += (PVP_FAR_Z - rival.root.position.z) * 0.14
+
+    const timing = view.ended ? 'closed' : pvpTimingCue(shot, view.localRole, serverNow)
+    setTimingWindow(timing)
+
+    const untilContact = shot.contactAt - serverNow
+    const showRing = myTurn && !view.ended && untilContact < 720 && (untilContact >= 0 || timing !== 'closed')
+    cue.setEnabled(showRing)
+    innerCue.setEnabled(showRing && timing === 'precise')
+    if (showRing) {
+      cue.position.set(targetX, 1.55, PVP_NEAR_Z)
+      innerCue.position.copyFrom(cue.position)
+      const progress = Math.max(0, untilContact / 720)
+      cue.scaling.setAll(reducedMotion ? 0.65 : 0.38 + progress * 0.97)
+      cueMaterial.diffuseColor.copyFrom(timing === 'precise' ? precisionRing : timing === 'open' ? normalRing : waitingRing)
+      cueMaterial.diffuseColor.scaleToRef(timing === 'closed' ? 0.18 : 0.75, cueMaterial.emissiveColor)
+      cueMaterial.alpha = timing === 'closed' ? 0.72 : 0.98
+      innerCue.scaling.setAll(0.45)
+    }
+
+    const lookX = (point.x - player.position.x) * 0.12
+    const lookY = -(point.y - 1.55) * 0.14
+    athlete.setExpression(view.ended ? 'miss' : 'normal', lookX, lookY, serverNow, reducedMotion)
+    venue.setStreakLights(view.streak, serverNow, reducedMotion)
+  }
+
   engine.runRenderLoop(() => {
     if (document.hidden) return
     const delta = engine.getDeltaTime()
@@ -1023,6 +1115,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     if (entrance) {
       drawEntrance(courtNow())
+      needsRender = true
+    } else if (pvpView) {
+      drawPvpFrame(pvpView)
+      voxelParticles.update(delta, reducedMotion)
       needsRender = true
     } else if (origin !== undefined) {
       const now = courtNow()
@@ -1044,6 +1140,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       voxelParticles.update(delta, reducedMotion)
       needsRender = true
     }
+    if (shipCourt && (needsRender || !reducedMotion)) {
+      rockMooredShip(ship.rotation, performance.now(), reducedMotion)
+      needsRender = true
+    }
     if (needsRender) {
       needsRender = false
       scene.render()
@@ -1054,16 +1154,22 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   return {
     ready,
     prepare,
+    selectShipCourt,
+    walkToShip: lobby.walkToShip,
     unlockAudio: audio.unlock,
-    returnToHall() {
+    returnToHall(spot = 'inside') {
+      lobby.warm()
       inLobby = true
       origin = undefined
+      pvpView = undefined
       entrance = undefined
-      lobby.reset(startInside)
+      lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
+      selectShipCourt(false)
     },
     start(opponent, enter) {
       lobby.stopWalking()
       inLobby = false
+      pvpView = undefined
       void requestCourtProps()
       entrance = undefined
       origin = undefined
@@ -1078,6 +1184,39 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         resetReceiverClock(now)
         drawRally(0)
       }
+      needsRender = true
+    },
+    startPvp(view) {
+      lobby.stopWalking()
+      inLobby = false
+      entrance = undefined
+      origin = undefined
+      pvpView = view
+      lastPvpShotId = view.lastResult?.shotId ?? 0
+      void requestCourtProps()
+      selectRival('kiki')
+      if (currentRival) {
+        currentRival.root.setEnabled(view.opponentPresent)
+        currentRival.root.position.set(0, 0, PVP_FAR_Z)
+      }
+      player.position.set(0, 0, 0)
+      athlete.pose(-1000)
+      frameCourt()
+      drawPvpFrame(view)
+      needsRender = true
+    },
+    updatePvp(view) {
+      pvpView = view
+      if (view.lastResult && view.lastResult.shotId !== lastPvpShotId) {
+        lastPvpShotId = view.lastResult.shotId
+        const good = view.lastResult.quality === 'perfect' || view.lastResult.quality === 'good'
+        audio.swing(view.lastResult.quality === 'perfect' ? 1 : good ? 0.65 : 0.25, view.lastResult.quality === 'perfect')
+      }
+      needsRender = true
+    },
+    stopPvp() {
+      pvpView = undefined
+      setTimingWindow('closed')
       needsRender = true
     },
     setGripColor(hex) {
@@ -1131,6 +1270,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     setReducedMotion(value) {
       reducedMotion = value
+      lobby.setShipMotion(value)
       lobby.setLite(value || quality >= 2)
       if (value) {
         venue.phoneFlashes(0, false)

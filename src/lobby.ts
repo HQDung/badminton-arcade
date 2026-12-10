@@ -1,109 +1,63 @@
+import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
+import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
-  nearbyStall, raceTrack, route, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
-import { gymSign, makeGym } from './gym'
+  nearbyStall, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+import { gymSign, makeStadiumLighting } from './gym'
+import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
+import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
+import { clipShipRig, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
-const courtWidth = 7.2
-const hallWidth = 18.8
-const hallBack = -10.9
-const visibleFloorEnd = 19.5
-const defaultPitch = 0.48
+
+const orbitPitch = 0.48
 const defaultZoom = 6.8
-const indoorSky = new Color4(0.05, 0.105, 0.13, 1)
-const outdoorSky = new Color4(0.92, 0.50, 0.36, 1)
-const outdoorNightSky = new Color4(0.047, 0.094, 0.200, 1)
-const indoorFogColor = new Color3(0.05, 0.105, 0.13)
-const sunsetFogColor = Color3.FromHexString('#e88a68')
-const nightFogColor = Color3.FromHexString('#142242')
 const signFraming = 1.55
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
 const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
-  onWheelchairRace?: (near: boolean) => void) {
+  onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
-  scene.clearColor = indoorSky
-  scene.fogMode = Scene.FOGMODE_EXP2
-  scene.fogColor = new Color3(0.05, 0.105, 0.13)
-  scene.fogDensity = 0
+  const lighting = makeStadiumLighting(scene)
   scene.skipPointerMovePicking = true
   const camera = new FreeCamera('lobby camera', vector(0, 21, 0), scene)
   camera.minZ = 0.1
   camera.maxZ = 220
+  // Yaw controls camera roll at the poles through its up vector, even when looking straight up.
+  camera.updateUpVectorFromRotation = true
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
-  const { steel: trim, stripe, bench, shadow, ceiling } = makeGym(scene, geometry,
-    { width: hallWidth, back: hallBack, front: visibleFloorEnd, trussWidth: 12.4 })
-  const aisle = paint('hall aisle markings', '#658089', 0.12)
-  const line = paint('court lines', '#d3e5d7', 0.18)
-  const netColor = '#b1cac4'
-  for (const side of [-1, 1]) {
-    for (const x of [side * 2.1, side * 8.45]) {
-      box('edge of concourse', x, -0.018, 11.5, 0.045, 0.012, 10, aisle)
-    }
-    box('bench contact shadow', side * 8.55, -0.026, 1.9, 1.1, 0.01, 6.7, shadow)
-    for (const z of [-0.3, 1.9, 4.1]) {
-      box('spectator bench', side * 8.55, 0.39, z, 0.58, 0.13, 1.96, bench)
-      box('spectator bench back', side * 8.8, 0.65, z, 0.1, 0.45, 1.96, bench)
-      for (const offset of [-0.72, 0.72]) {
-        box('bench support', side * 8.55, 0.18, z + offset, 0.45, 0.36, 0.1, trim)
-      }
-    }
-  }
-
-  gymSign(scene, geometry, 'Nhà thi đấu', '#d6e6e3', 0, 3.45, hallBack + 0.16, 3.5, 0.82)
+  const architecture = makeCourtArchitecture(geometry)
+  const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
+  makeStadiumBowl(scene, geometry, architecture, false)
+  architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
+  gymSign(scene, geometry, 'Sân đấu đơn', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  const modules = architecture.finish()
+  const setFloodlightBeams = makeFloodlightBeams(scene, geometry)
+  const trim = paint('foyer trim', '#e5ddcb')
 
   const gateFallback: Mesh[] = []
   {
     const x = singlesGate.x
     const accent = '#d3f65a'
-    const court = paint('singles floor', '#257367', 0.13)
     const gate = paint('singles gate', accent, 0.36)
-    box('singles court apron', x, -0.025, -0.85, courtWidth, 0.05, 14.8, trim)
-    box('singles court', x, -0.015, -0.85, 6.1, 0.049, 13.4, court)
-    for (const offset of [-3.03, -2.57, 2.57, 3.03]) {
-      box('sideline', x + offset, 0.017, -0.85, 0.036, 0.014, 13.4, line)
-    }
-    for (const offset of [-6.67, -5.92, -1.98, 1.98, 5.92, 6.67]) {
-      box('service line', x, 0.017, -0.85 + offset, 6.09, 0.014, 0.036, line)
-    }
-    for (const offset of [-4.33, 4.33]) {
-      box('center line', x, 0.017, -0.85 + offset, 0.036, 0.014, 4.7, line)
-    }
-
-    const netLines: Vector3[][] = []
-    for (let i = -15; i <= 15; i++) {
-      const u = x + i * 0.204
-      netLines.push([vector(u, 0.78, -0.85), vector(u, 1.54, -0.85)])
-    }
-    for (let i = 0; i < 7; i++) {
-      const y = 0.78 + i * 0.127
-      netLines.push([vector(x - 3.06, y, -0.85), vector(x + 3.06, y, -0.85)])
-    }
-    const net = CreateLineSystem('net', { lines: netLines }, scene)
-    net.color = color(netColor)
-    net.alpha = 0.55
-    box('net tape', x, 1.55, -0.85, 6.13, 0.043, 0.025, line)
     for (const side of [-1, 1]) {
-      box('net post', x + side * 3.07, 0.79, -0.85, 0.084, 1.58, 0.084, trim)
       gateFallback.push(box('gate post', x + side * 1.29, 1.12, gateZ, 0.16, 2.24, 0.2, gate))
       box('gate guide stripe', x + side * 1.29, 1.11, gateZ + 0.103, 0.071, 1.86, 0.012, gate)
       box('gate side rail', x + side * 2.48, 0.29, gateZ, 2.25, 0.58, 0.15, trim)
@@ -263,13 +217,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const bubblePos = Vector3.Zero()
   let sipStartedAt: number | undefined
 
-  const cameraTarget = Vector3.Zero()
   let inHall = false
+  let onDeckNow = false
+  let reduceShipMotion = false
   let atStringCounter = false
   let atJuiceCounter = false
   let atNursingHome = false
   let atWheelchairRace = false
   let raceActive = false
+  let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -277,7 +233,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let distance = 0
   let heading = 0
   let cameraHeading = 0
-  let pitch = defaultPitch
+  let look = 0
   let zoom = defaultZoom
   let dirty = true
   let walkway: ReturnType<typeof import('./walkway').buildWalkway> | undefined
@@ -364,9 +320,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   let open = false
   let lite = false
-  let effects: ShaderFx = { bloom: false, godRays: false, reflections: false, shadows: false, waving: false }
-  let lastOutside = true
+  let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let nightLevel = 0
+  let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
   const walk = { waypoints: [] as Point[], blockedFor: 0 }
@@ -376,9 +332,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let camHeight = 0
   let settled = true
 
-  const walkwayReady = import('./walkway').then(async ({ buildWalkway }) => {
+  let warm!: () => void
+  const warmed = new Promise<void>((resolve) => { warm = resolve })
+  const walkwayReady = warmed.then(() => import('./walkway')).then(async ({ buildWalkway }) => {
     if (disposed) return
-    const built = buildWalkway(scene, geometry)
+    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged)
     built.setLite(lite)
     built.setEffects(effects)
     built.addShadowCaster(player)
@@ -388,8 +346,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     await scene.whenReadyAsync()
     if (disposed) return
     open = true
-    ceiling.setEnabled(false)
     frame()
+    void import('./courtProps').then(({ loadCourtProps }) =>
+      loadCourtProps(scene, { posts: netPostFallbacks }, architectureChanged)).catch(reportArchitectureError)
+    if (query.get('courtArchitecture') !== 'original') {
+      void import('./courtModuleModels').then((models) => {
+        if (disposed) return
+        applyFloodlightNight = models.applyFloodlightNight
+        return models.loadCourtModules(scene, modules, () => setAtmosphere(nightLevel))
+      }).catch(reportArchitectureError)
+    }
     void built.loadDecorations().then(() => {
       if (!disposed) dirty = true
     }).catch((error) => {
@@ -398,7 +364,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   })
 
   function placePlayer(spot: Point) {
-    player.position.set(spot.x, 0, spot.z)
+    player.position.set(spot.x, walkSurfaceY(spot.x, spot.z), spot.z)
     player.rotation.y = heading = cameraHeading = 0
     distance = 0
     snap = true
@@ -408,58 +374,55 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
-    const outside = intro.active || z > wallZ || Math.abs(x) >= hallWidth / 2
-    if (outside !== lastOutside) {
-      lastOutside = outside
-      walkway?.setOutside(outside)
-    }
-    if (outside) {
-      Color4.LerpToRef(outdoorSky, outdoorNightSky, nightLevel, scene.clearColor)
-      Color3.LerpToRef(sunsetFogColor, nightFogColor, nightLevel, scene.fogColor)
-    } else {
-      scene.clearColor.copyFrom(indoorSky)
-      scene.fogColor.copyFrom(indoorFogColor)
-    }
+    const outside = !insideFoyer(x, z)
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
-    camera.fov = Math.max(0.89, 2 * Math.atan(0.57 / aspect))
-    const reach = zoom * Math.cos(pitch)
+    const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
+    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming) / aspect))
+    const reach = zoom * Math.cos(orbitPitch)
     // Walls pull the camera in at once; it eases back out when the way clears.
     const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
     const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
     const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const height = Math.min(1.25 + zoom * Math.sin(pitch), ceilingAtCamera)
+    const height = Math.min(player.position.y + 1.25 + zoom * Math.sin(orbitPitch), ceilingAtCamera)
     camHeight = snap ? height : Math.min(ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
-    const followX = x + dx * reach * camReach
-    const followY = camHeight
-    const followZ = z + dz * reach * camReach
+    const offsetX = dx * reach * camReach
+    const offsetZ = dz * reach * camReach
+    const shoulderY = player.position.y + 1.25
+    const shipClip = clipShipRig(x, shoulderY - shipDeckY, z, offsetX, camHeight - shoulderY, offsetZ)
+    const followX = x + offsetX * shipClip
+    const followY = shoulderY + (camHeight - shoulderY) * shipClip
+    const followZ = z + offsetZ * shipClip
     const signLift = outside && !closeView ? signFraming * clamp((z - 19.5) / 4, 0, 1) : 0
-    const targetX = x - dx * 1.5
-    const targetY = 0.85 + signLift
-    const targetZ = z - dz * 1.5
+    const targetY = player.position.y + 0.85 + signLift
     if (intro.active) {
       const k = intro.eased
       const startX = x + 26
       const startY = 20.5
       const startZ = z + 22
       camera.position.set(startX + (followX - startX) * k, startY + (followY - startY) * k, startZ + (followZ - startZ) * k)
-      cameraTarget.set(4 + (targetX - 4) * k, 3.0 + (targetY - 3.0) * k, 22 + (targetZ - 22) * k)
+      const viewX = 4 + (x - dx * 1.5 - 4) * k - camera.position.x
+      const viewY = 3 + (targetY - 3) * k - camera.position.y
+      const viewZ = 22 + (z - dz * 1.5 - 22) * k - camera.position.z
+      camera.rotation.set(Math.atan2(viewY, Math.hypot(viewX, viewZ)), Math.atan2(-viewX, -viewZ), 0)
     } else {
       camera.position.set(followX, followY, followZ)
-      cameraTarget.set(targetX, targetY, targetZ)
+      const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5)
+      camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
     // During a wheelchair race the camera leaves the player and circles the garden track.
     if (raceActive) {
       const angle = now * 0.00016
       camera.position.set(raceTrack.x + Math.cos(angle) * 9.5, 5.4, raceTrack.z + Math.sin(angle) * 9.5)
-      cameraTarget.set(raceTrack.x, 0.75, raceTrack.z)
+      const lookX = raceTrack.x - camera.position.x
+      const lookY = 0.75 - camera.position.y
+      const lookZ = raceTrack.z - camera.position.z
+      camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
     }
-    scene.fogDensity = lite ? 0 : outside ? 0.0042 : 0.008
-    camera.setTarget(cameraTarget)
     dirty = true
   }
 
@@ -468,6 +431,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (inside !== inHall) {
       inHall = inside
       onHall(inside)
+    }
+    const onDeckNext = onShipDeck(player.position)
+    if (onDeckNext !== onDeckNow) {
+      onDeckNow = onDeckNext
+      onDeck?.(onDeckNext)
     }
     const nearCounter = !inside && nearbyStall(player.position) === 'strings'
     if (nearCounter !== atStringCounter) {
@@ -489,12 +457,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       atWheelchairRace = nearRace
       onWheelchairRace?.(nearRace)
     }
+    const nearGate = inside && nearSinglesGate(player.position)
+    if (nearGate !== atSinglesGate) {
+      atSinglesGate = nearGate
+      onGateApproach?.(nearGate)
+    }
   }
 
   function reset(spot = startOutside) {
     showWalker()
     stopWalking()
-    pitch = defaultPitch
+    look = 0
     zoom = walkZoom
     introStartedAt = performance.now()
     introSkipped = lite
@@ -508,7 +481,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
-    marker.position.set(x, 0.03, z)
+    marker.position.set(x, walkSurfaceY(x, z) + 0.03, z)
     marker.setEnabled(waypoints.length > 0)
     dirty = true
   }
@@ -546,15 +519,29 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return
       }
     }
-    const point = near.addInPlace(ray.scaleInPlace(-near.y / ray.y))
+    let hit = -near.y / ray.y
+    if (open) {
+      const deckHit = (shipDeckY - near.y) / ray.y
+      const deckX = near.x + ray.x * deckHit
+      const deckZ = near.z + ray.z * deckHit
+      if (deckHit >= 0 && (onShipDeck({ x: deckX, z: deckZ }) ||
+        (deckX >= gangwayEndX && deckX <= shipGangway.x1 && deckZ >= shipGangway.z0 && deckZ <= shipGangway.z1))) hit = deckHit
+
+      const rampHit = (dockSurfaceY + gangwaySlope * (near.x - gangwayStartX) - near.y) / (ray.y - gangwaySlope * ray.x)
+      const rampX = near.x + ray.x * rampHit
+      const rampZ = near.z + ray.z * rampHit
+      if (rampHit >= 0 && rampHit < hit && rampX >= gangwayStartX && rampX <= gangwayEndX &&
+        rampZ >= shipGangway.z0 && rampZ <= shipGangway.z1) hit = rampHit
+    }
+    const point = near.addInPlace(ray.scaleInPlace(hit))
     const target = constrain({ x: point.x, z: point.z }, open)
     move(target.x, target.z)
   }
 
   function rotate(dx: number, dy: number) {
     skipIntro()
-    cameraHeading -= dx * 0.008
-    pitch = clamp(pitch + dy * 0.006, 0.32, 0.87)
+    cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
+    look = clamp(look - dy * 0.004, -1, 1)
     frame()
   }
 
@@ -567,7 +554,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function resetCamera() {
     skipIntro()
     cameraHeading = heading
-    pitch = defaultPitch
+    look = 0
     zoom = walkZoom
     frame()
   }
@@ -627,6 +614,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
+      player.position.y = walkSurfaceY(player.position.x, player.position.z)
       walkUpdatedAt = now
       distance += traveled
       const moving = walk.waypoints.length > 0
@@ -685,6 +673,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     if (effects.waving && !lite && player.position.z > wallZ) dirty = true
+    if (walkway && (dirty || (onDeckNow && !reduceShipMotion))) {
+      rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
+      if (onDeckNow && !reduceShipMotion) dirty = true
+    }
     if (!dirty) return false
     dirty = false
     scene.render()
@@ -712,13 +704,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setEffects(fx: ShaderFx) {
     effects = fx
     walkway?.setEffects(fx)
+    setFloodlightBeams(nightLevel, fx.bloom && !lite)
     frame()
     dirty = true
+  }
+
+  function walkToShip() {
+    if (open) move(shipEntry.x, shipEntry.z)
   }
 
   function setLite(on: boolean) {
     lite = on
     walkway?.setLite(on)
+    setFloodlightBeams(nightLevel, effects.bloom && !lite)
     frame()
     dirty = true
   }
@@ -734,6 +732,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function setAtmosphere(night: number) {
     nightLevel = Math.max(0, Math.min(1, night))
+    lighting.setAtmosphere(nightLevel)
+    architecture.setFloodlightGlow(nightLevel)
+    applyFloodlightNight?.(scene, nightLevel)
+    setFloodlightBeams(nightLevel, effects.bloom && !lite)
     walkway?.setLanternGlow(nightLevel)
     dirty = true
   }
@@ -763,7 +765,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { ready, reset, frame, tap, render, rotate,
+  return { walkToShip, setShipMotion(value: boolean) {
+    reduceShipMotion = value
+    dirty = true
+  }, ready, warm, reset, frame, tap, render, rotate,
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice,
     async startWheelchairRace() {
       await walkwayReady

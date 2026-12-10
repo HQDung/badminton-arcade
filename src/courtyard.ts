@@ -1,4 +1,5 @@
 import type { BlockPattern } from './blockStyle'
+import { shadeCloud } from './cloudShape'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { Quaternion } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -14,7 +15,7 @@ export type StallFallback = 'juice' | 'strings' | 'stringMachine'
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
 export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void, selectFallback: (stall?: StallFallback) => void) {
-  const { paint, box, blockBeam } = geometry
+  const { paint, box, ball, blockBeam } = geometry
   const neutral = paint('courtyard props', '#ffffff')
   const cream = '#fff0d3'
   const wood = '#ac704f'
@@ -211,7 +212,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   winMat.emissiveColor.copyFromFloats(1.0, 0.82, 0.40)
 
   // Terraced headland across the water on the +x side: stone sides, grass-green terrace tops.
-  block('#8f7566', 21, -0.27, 53, 18, 0.94, 14)
+  block('#8f7566', 21, -1.04, 53, 18, 2.48, 14)
   block('#4f7842', 21, 0.14, 53, 18, 0.12, 14, undefined, 'grass')
   block('#8f7566', 23.5, 0.8, 54.5, 13, 1.2, 11)
   block('#5c7840', 23.5, 1.34, 54.5, 13, 0.12, 11, undefined, 'grass')
@@ -242,40 +243,44 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
 
-  // Asymmetric 3-tone sunset voxel clouds (purple-pink underside, vivid orange rim, peach-gold crown).
-  const makeCloudMat = (name: string, hex: string, r: number, g: number, b: number) => {
-    const m = paint(name, hex, 1)
-    m.disableLighting = true
-    m.emissiveColor.copyFromFloats(r, g, b)
-    m.fogEnabled = false
-    return m
-  }
-  const cloudUnderside = makeCloudMat('sunset cloud underside', '#a95978', 0.66, 0.35, 0.47)
-  const cloudRim = makeCloudMat('sunset cloud rim', '#ff9f5a', 1.0, 0.62, 0.35)
-  const cloudCrown = makeCloudMat('sunset cloud crown', '#ffd89b', 1.0, 0.85, 0.61)
-  const cloudBottoms: Mesh[] = []
-  const cloudRims: Mesh[] = []
-  const cloudTops: Mesh[] = []
+  const cloudMaterial = paint('courtyard clouds', '#ffffff', 1)
+  cloudMaterial.disableLighting = true
+  cloudMaterial.fogEnabled = false
+  const sunsetClouds: Mesh[] = []
+  const horizonClouds: Mesh[] = []
   for (const [x, y, z, size] of [
-    [-7.5, 12.2, 16.5, 0.95], [6.2, 13.4, 15.8, 1.15], [-15, 11.4, 38, 1.4],
-    [11, 12.6, 42, 1.55], [-21, 11.2, 20, 1.2], [20, 13.4, 22, 1.65],
-    [44, 17.5, 26, 2.2], [-46, 16.5, 22, 2.0], [-18, 19.5, 70, 2.3],
-    [-52, 18.2, 84, 2.5], [36, 17.0, 80, 2.2], [-2, 22.0, 94, 2.4],
-    [-28, 15.5, 64, 2.0], [14, 16.5, 60, 1.8], [-62, 24.0, 104, 3.0],
-    [40, 26.0, 110, 2.8], [0, 30.0, 122, 3.2],
-    [-38, 17.5, 72, 1.4], [58, 19.0, 88, 1.6], [-8, 15.0, 68, 1.2],
-    [24, 21.0, 96, 2.0], [-58, 22.5, 96, 2.2], [66, 15.5, 74, 1.5],
-    [8, 26.0, 116, 2.4], [-24, 24.0, 108, 2.6],
+    [-10.8, 16.8, 8.5, 1.05], [12.6, 19.7, 6.8, 1.2],
+    [-24, 19, 49, 1.4], [20, 22, 55, 1.5], [-41, 23, 70, 1.8],
+    [40, 25, 75, 1.75], [-63, 26, 101, 2.3], [65, 29, 112, 2.3],
+    [-23, 31, 116, 1.65], [25, 35, 122, 1.9], [-52, 32, 94, 1.8],
+    [15, 39, 105, 1.8], [0, 35, 80, 1.4],
   ]) {
-    cloudBottoms.push(box('voxel cloud base', x, y, z, 5.2 * size, 0.56 * size, 2.5 * size, cloudUnderside))
-    cloudBottoms.push(box('voxel cloud tail', x + 2.1 * size, y + 0.12 * size, z + 0.4 * size, 2.4 * size, 0.42 * size, 1.6 * size, cloudUnderside))
-    cloudRims.push(box('voxel cloud mid', x - 0.3 * size, y + 0.44 * size, z - 0.1 * size, 4.1 * size, 0.50 * size, 2.1 * size, cloudRim))
-    cloudRims.push(box('voxel cloud spur', x - 1.9 * size, y + 0.36 * size, z + 0.28 * size, 1.9 * size, 0.38 * size, 1.4 * size, cloudRim))
-    cloudTops.push(box('voxel cloud crown', x - 0.55 * size, y + 0.88 * size, z - 0.16 * size, 2.6 * size, 0.42 * size, 1.5 * size, cloudCrown))
+    for (const [dx, dy, dz, w, h, d] of [
+      [-0.35, 0.22, 0, 4.7, 1.34, 2.5],
+      [1.8, 0.12, 0.26, 2.9, 0.94, 1.85],
+      [-1.8, 0.34, 0.21, 2.05, 0.96, 1.7],
+      [-0.55, 0.73, -0.16, 2.9, 0.72, 1.7],
+    ]) {
+      const puff = ball('sunset cloud lobe', x + dx * size, y + dy * size, z + dz * size,
+        w * size, h * size, d * size, cloudMaterial, 8)
+      sunsetClouds.push(shadeCloud(puff, y - 0.55 * size, y + 0.24 * size, y + 0.96 * size))
+    }
   }
-  // Long thin sunset horizon streaks low over the ocean.
-  for (const [x, y, z, size] of [[-50, 13.5, 108, 1], [-14, 15.0, 118, 1.2], [24, 14.0, 112, 0.9], [50, 16.5, 128, 1.1]]) {
-    cloudRims.push(box('voxel horizon streak', x, y, z, 26 * size, 0.6 * size, 3 * size, cloudRim))
+  const summitCloud: Mesh[] = []
+  const cloudX = -47, cloudY = 35.5, cloudZ = -67
+  for (const [dx, dy, dz, sx, sy, sz] of [
+    [-1.65, 0.18, 0, 1.65, 0.9, 1.65], [-0.55, 0.55, 0, 2.25, 1.77, 1.95],
+    [0.75, 0.42, -0.05, 2, 1.45, 1.8], [1.75, 0.2, 0, 1.45, 0.95, 1.5],
+  ]) {
+    const puff = ball('summit cloud lobe', cloudX + dx, cloudY + dy, cloudZ + dz, sx, sy, sz, cloudMaterial, 8)
+    summitCloud.push(shadeCloud(puff, cloudY - 0.38, cloudY + 0.18, cloudY + 0.76))
   }
-  return { signs, cloudBottoms, cloudRims, cloudTops, villageWindows, demo, stringAt }
+  // Overlap shallow lobes along the horizon, with a warmer shadow at the lower edge.
+  for (const [x, y, z, size] of [[-51, 13.5, 108, 0.65], [44, 15, 128, 0.72]]) {
+    for (const [dx, dy, w, h] of [[-4, 0.05, 18, 0.95], [5.5, -0.06, 15, 0.69]]) {
+      const puff = ball('horizon cloud lobe', x + dx * size, y + dy * size, z, w * size, h * size, 3 * size, cloudMaterial, 8)
+      horizonClouds.push(shadeCloud(puff, y - 0.66 * size, y + 0.02 * size, y + 0.75 * size))
+    }
+  }
+  return { signs, sunsetClouds, horizonClouds, summitCloud, villageWindows, demo, stringAt }
 }
