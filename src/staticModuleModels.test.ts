@@ -1,4 +1,6 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Material } from '@babylonjs/core/Materials/material'
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -39,6 +41,7 @@ describe('bakeStaticPlacements', () => {
 
       const loose = CreateBox('loose source', { size: 0.7 }, scene)
       loose.material = materialB
+      loose.sideOrientation = Material.CounterClockWiseSideOrientation
       loose.position.set(-0.4, 1.1, 0.6)
       loose.rotation.set(0.4, -0.2, 0.3)
 
@@ -78,9 +81,51 @@ describe('bakeStaticPlacements', () => {
         arraysClose(bakedData.normals, referenceData.normals)
         expect(Array.from(bakedData.indices ?? [])).toEqual(Array.from(referenceData.indices ?? []))
         expect(baked.get(materialName)!.material.name).toBe(materialName)
+        expect(baked.get(materialName)!.sideOrientation).toBe(reference.sideOrientation)
       }
     } finally {
       engine.dispose()
     }
   })
+
+  it('matches real court platform geometry and side orientation', async () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const { readFileSync } = await import('node:fs')
+      const bytes = readFileSync('src/assets/court/architecture/court-platform.glb')
+      const asset = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: '.glb' })
+      const sources = asset.rootNodes.flatMap((node) => node.getChildMeshes())
+        .filter((mesh): mesh is Mesh => mesh instanceof Mesh && !!mesh.material && mesh.getTotalVertices() > 0)
+      const placements: StaticPlacement[] = [{ position: [3, 0.5, 2], scale: [1.2, 1, 0.8], rotation: 0.4, roll: -0.1 }]
+      const baked = bakeStaticPlacements(sources, placements)
+
+      const clones: Mesh[] = []
+      for (const { position, scale, rotation = 0, roll = 0 } of placements) {
+        const anchor = new TransformNode('glb reference placement', scene)
+        anchor.position.set(...position)
+        if (scale) anchor.scaling.set(...scale)
+        anchor.rotation.set(0, rotation, roll)
+        const instance = asset.instantiateModelsToScene(undefined, false, { doNotInstantiate: true })
+        for (const root of instance.rootNodes) root.parent = anchor
+        clones.push(...instance.rootNodes.flatMap((node) => node.getChildMeshes())
+          .filter((mesh): mesh is Mesh => mesh instanceof Mesh && !!mesh.material && mesh.getTotalVertices() > 0))
+      }
+      const names = [...new Set(clones.map((mesh) => mesh.material!.name))]
+      expect([...baked.keys()].sort()).toEqual(names.sort())
+      for (const name of names) {
+        const reference = Mesh.MergeMeshes(clones.filter((mesh) => mesh.material!.name === name), false, true)!
+        const actual = baked.get(name)!
+        arraysClose(actual.data.positions, reference.getVerticesData(VertexBuffer.PositionKind))
+        expect(Array.from(actual.data.indices ?? [])).toEqual(Array.from(reference.getIndices() ?? []))
+        expect(actual.sideOrientation).toBe(reference.sideOrientation)
+        expect(reference.sideOrientation).toBe(Material.CounterClockWiseSideOrientation)
+      }
+      asset.dispose()
+    } finally {
+      engine.dispose()
+    }
+  })
+
 })
