@@ -11,6 +11,9 @@ import { computeJoystick } from './joystick'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { canTapRetry } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
+import { CityUi } from './cityUi'
+import { buyItem, createWallet, spend, type Owned, type PhoChoice, type ShopItem, type Wallet, xuStorageKey } from './cityGame'
+import type { CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -146,6 +149,19 @@ export function App() {
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
+  const [cityStop, setCityStop] = useState<CityStop | null>(null)
+  const [wallet, setWallet] = useState<Wallet>(() => {
+    const saved = readSetting(xuStorageKey)
+    return createWallet(saved === null ? undefined : Number(saved))
+  })
+  const [owned, setOwned] = useState<Owned>(() => {
+    try {
+      const raw = readSetting('badminton-arcade.owned')
+      return raw ? JSON.parse(raw) as Owned : {}
+    } catch {
+      return {}
+    }
+  })
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
@@ -221,6 +237,7 @@ export function App() {
         onJuiceCounter: setAtJuiceCounter,
         onNursingHome: setAtNursingHome,
         onWheelchairRace: setAtWheelchairRace,
+        onCityStop: setCityStop,
         onGateApproach: (near) => {
           if (!near) return
           joystickPointer.current = null
@@ -387,6 +404,22 @@ export function App() {
     saveSetting(gripQuestKey, JSON.stringify(next))
     setQuest(next)
     controller.current?.setGripColor(next.status === 'equipped' ? lilacGrip : undefined)
+  }
+
+  function handleBuyItem(item: ShopItem) {
+    const result = buyItem(wallet, owned, item)
+    if (!result.ok) return
+    setWallet(result.wallet)
+    setOwned(result.owned)
+    saveSetting(xuStorageKey, String(result.wallet.xu))
+    saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
+  }
+
+  function handleSpend(price: number) {
+    const paid = spend(wallet, price)
+    if (!paid.ok) return
+    setWallet(paid.wallet)
+    saveSetting(xuStorageKey, String(paid.wallet.xu))
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -845,6 +878,9 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>
+            <CityUi stop={cityStop} wallet={wallet} owned={owned} onBuy={handleBuyItem}
+              onPho={(choice: PhoChoice, price: number) => handleSpend(price)}
+              onCafe={(item: ShopItem) => handleSpend(item.price)} />
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>

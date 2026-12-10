@@ -66,6 +66,7 @@ type Callbacks = {
   onNursingHome: (near: boolean) => void
   onWheelchairRace: (near: boolean) => void
   onGateApproach: (near: boolean) => void
+  onCityStop?: (stop: import('./walkmap').CityStop | null) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -321,7 +322,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
-    callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck)
+    callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop)
   let inLobby = true
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }

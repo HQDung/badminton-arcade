@@ -25,6 +25,41 @@ export function spend(wallet: Wallet, price: number): { wallet: Wallet; ok: bool
   return { wallet: { xu: wallet.xu - cost }, ok: true }
 }
 
+// --- Shops ---------------------------------------------------------------
+export type ShopItem = { id: string; name: string; price: number }
+export type Owned = Record<string, number>
+
+export const groceryItems: readonly ShopItem[] = [
+  { id: 'nuoc-cam', name: 'Nước cam', price: 5 },
+  { id: 'banh-mi', name: 'Bánh mì', price: 8 },
+  { id: 'grip', name: 'Grip cầu lông', price: 15 },
+  { id: 'keo-ba', name: 'Kẹo cho bà', price: 6 },
+]
+
+export function buyItem(wallet: Wallet, owned: Owned, item: ShopItem): { wallet: Wallet; owned: Owned; ok: boolean } {
+  const paid = spend(wallet, item.price)
+  if (!paid.ok) return { wallet, owned, ok: false }
+  return { wallet: paid.wallet, owned: { ...owned, [item.id]: (owned[item.id] ?? 0) + 1 }, ok: true }
+}
+
+export const anhTiGreetings = [
+  'Lại là bạn! Hôm nay mua gì?',
+  'Xu Bình Minh tiêu không hết thì để dành nhé.',
+  'Cô Ba mới nấu phở, thơm lắm đó.',
+]
+
+export type PhoChoice = 'bo' | 'ga' | 'dac-biet'
+export const phoMenu: readonly { id: PhoChoice; name: string; price: number; gossip: string }[] = [
+  { id: 'bo', name: 'Phở bò', price: 12, gossip: 'Cô Ba: bò hôm nay tươi lắm nghe.' },
+  { id: 'ga', name: 'Phở gà', price: 10, gossip: 'Cô Ba: gà thả vườn đó nha.' },
+  { id: 'dac-biet', name: 'Phở đặc biệt', price: 15, gossip: 'Cô Ba: ăn đặc biệt là chắc bụng.' },
+]
+
+export const cafeMenu: readonly ShopItem[] = [
+  { id: 'nuoc', name: 'Nước suối', price: 5 },
+  { id: 'ca-phe-sua', name: 'Cà phê sữa', price: 9 },
+]
+
 // --- Quest chain ---------------------------------------------------------
 export type QuestStepId = 'bread' | 'deliver' | 'flower' | 'race' | 'kite'
 

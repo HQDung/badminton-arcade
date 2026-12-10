@@ -587,3 +587,102 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   text-shadow: 0 6px 24px rgba(10, 22, 34, 0.72), 0 0 28px rgba(255, 209, 102, 0.55);
 }
 .arcade[data-reduced="true"] .receive-gesture { animation: none; }
+
+/* --- Binh Minh city UI (additive; the later UX merge is a rendering swap) --- */
+.city-place-banner {
+  position: absolute;
+  z-index: 6;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 7px 14px;
+  border-radius: 12px;
+  border: 1px solid #d3f65a55;
+  background: #102023e6;
+  color: #f4f9e9;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+.city-place-banner[data-visible="true"] { opacity: 1; transform: translateX(-50%) translateY(0); }
+.city-place-banner strong { font-size: 14px; font-weight: 850; letter-spacing: -0.01em; }
+.city-place-banner span { font-size: 11px; color: var(--muted); }
+.city-action-pill {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  min-height: 48px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--lime);
+  color: #182512;
+  font-weight: 850;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px #0006;
+}
+.city-awake-pill {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffdc79;
+  background: #102023e6;
+  color: #ffdc79;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.city-sheet-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  background: #0a1416a6;
+}
+.city-shop-sheet {
+  width: min(100%, 420px);
+  max-height: 78%;
+  overflow-y: auto;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  border: 1px solid #ffffff1f;
+  border-bottom: 0;
+  background: #132526f5;
+  color: #f4f9e9;
+}
+.city-sheet-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.city-sheet-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.03em; flex: 1; }
+.city-xu { font: 800 13px/1 ui-monospace, monospace; color: var(--lime); }
+.city-sheet-close {
+  width: 44px; height: 44px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 999px; border: 1px solid #ffffff26;
+  background: transparent; color: #f4f9e9; font-size: 16px;
+}
+.city-product-list { display: grid; gap: 8px; }
+.city-product {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 56px; padding: 0 14px;
+  border-radius: 12px; border: 1px solid #ffffff1f;
+  background: #0e1f20; color: #eef7ee; text-align: left;
+}
+.city-product:disabled { opacity: 0.6; }
+.city-product-name { flex: 1; font-weight: 750; }
+.city-product-owned { font: 800 12px/1 ui-monospace, monospace; color: var(--muted); }
+.city-product-price { font: 800 13px/1 ui-monospace, monospace; color: var(--lime); }
+.city-product-price[data-short="true"] { color: #ff9a8f; }
+.city-npc-line { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: #cfe0d6; }
+.city-bowl { display: grid; justify-items: center; gap: 8px; padding: 10px 0; text-align: center; }
+.city-bowl-art { font-size: 44px; line-height: 1; }
+.city-bowl strong { font-size: 16px; }
+.city-bowl .city-action-pill { position: static; transform: none; box-shadow: none; }

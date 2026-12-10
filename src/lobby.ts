@@ -15,7 +15,7 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
-  nearbyStall, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+  nearbyStall, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
@@ -30,7 +30,8 @@ const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
-  onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void) {
+  onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
+  onCityStop?: (stop: CityStop | null) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -223,6 +224,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atStringCounter = false
   let atJuiceCounter = false
   let atNursingHome = false
+  let atCityStop: CityStop | undefined
   let atWheelchairRace = false
   let raceActive = false
   let atSinglesGate = false
@@ -456,6 +458,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearRace !== atWheelchairRace) {
       atWheelchairRace = nearRace
       onWheelchairRace?.(nearRace)
+    }
+    const nearCity = inside ? undefined : nearbyCityStop(player.position)
+    if (nearCity !== atCityStop) {
+      atCityStop = nearCity
+      onCityStop?.(nearCity ?? null)
     }
     const nearGate = inside && nearSinglesGate(player.position)
     if (nearGate !== atSinglesGate) {
