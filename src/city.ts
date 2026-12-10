@@ -204,7 +204,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // --- Interiors: the shops and the nursing-home lobby, with people living in them ---
   const interiorOf = (id: (typeof cityEnterables)[number]['id']) => cityEnterables.find((entry) => entry.id === id)!.interior
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
-  const walkers: { root: TransformNode; x: number; z0: number; z1: number; speed: number; phase: number }[] = []
+  const walkers: { root: TransformNode; x0: number; x1: number; z0: number; z1: number; speed: number; phase: number }[] = []
   function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
     const root = new TransformNode('city resident', scene)
     const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
@@ -228,7 +228,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   function walker(x: number, z0: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
     const root = person(x, z0, shirt, pants)
-    walkers.push({ root, x, z0, z1, speed, phase })
+    walkers.push({ root, x0: x, x1: x, z0, z1, speed, phase })
+  }
+  // Waypoint walker for a straight segment (used by the street cart and the park kid).
+  function pathWalker(x0: number, z0: number, x1: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
+    const root = person(x0, z0, shirt, pants)
+    walkers.push({ root, x0, x1, z0, z1, speed, phase })
+    return root
   }
   const lamp = (x: number, z: number, y = 3.4) => block(lit, x, y, z, 0.34, 0.16, 0.34, windows)
 
@@ -358,14 +364,33 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     lamp(-65.0, 28.0, 3.5)
   }
 
+  // Chị bán chè pushes her cart along the street; Bin loops around the north park.
+  {
+    const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
+    const cartWood = residentMat('#c98a4b')
+    const canopy = residentMat('#e46f6f')
+    for (const mesh of [
+      geometry.box('che cart', 0, 0.5, 0.7, 0.9, 0.7, 1.3, cartWood),
+      geometry.box('che canopy', 0, 1.2, 0.7, 1.05, 0.1, 1.45, canopy),
+      geometry.box('che pot', 0, 0.95, 0.55, 0.5, 0.35, 0.5, residentMat('#d9d2c2')),
+    ]) {
+      mesh.parent = che
+      extra.push(mesh)
+    }
+  }
+  pathWalker(-68, 41, -64, 37, '#8fd0c0', '#3c4148', 0.8, 1.7)
+
   // Residents stroll back and forth inside the buildings.
   const walkerObserver = scene.onBeforeRenderObservable.add(() => {
     if (!walkers.length) return
     const t = performance.now() / 1000
     for (const w of walkers) {
       const swing = Math.sin(t * w.speed + w.phase)
-      w.root.position.z = (w.z0 + w.z1) / 2 + swing * (w.z1 - w.z0) / 2
-      w.root.rotation.y = Math.cos(t * w.speed + w.phase) >= 0 ? 0 : Math.PI
+      const k = (swing + 1) / 2
+      w.root.position.x = w.x0 + (w.x1 - w.x0) * k
+      w.root.position.z = w.z0 + (w.z1 - w.z0) * k
+      const dir = Math.cos(t * w.speed + w.phase) >= 0 ? 1 : -1
+      w.root.rotation.y = Math.atan2((w.x1 - w.x0) * dir, (w.z1 - w.z0) * dir)
     }
   })
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(walkerObserver))
