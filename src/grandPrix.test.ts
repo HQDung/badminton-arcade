@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { grandPrixPath, pointAt, racePrize, sectorAt, sectorCheckpoints, slopeFactor, trackLength, type TrackPoint } from './grandPrix'
+import {
+  formatBestTime, grandPrixPath, parseBestTime, pointAt, racePrize, raceReward, sectorAt,
+  sectorCheckpoints, serializeBestTime, slopeFactor, trackLength, type TrackPoint,
+} from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
   { x: 0, z: 0, y: 0 },
@@ -73,5 +76,27 @@ describe('grand prix track', () => {
     expect(racePrize(2)).toBe(15)
     expect(racePrize(3)).toBe(5)
     expect(racePrize(9)).toBe(2)
+  })
+
+  it('adds collected coins to the prize', () => {
+    expect(raceReward(1, 0)).toBe(30)
+    expect(raceReward(1, 7)).toBe(37)
+    expect(raceReward(9, -2)).toBe(2)
+  })
+
+  it('round-trips the best time and rejects junk', () => {
+    const best = { lap: 61.2, total: 123.4 }
+    const parsed = parseBestTime(serializeBestTime(best))
+    expect(parsed?.lap).toBeCloseTo(61.2, 5)
+    expect(parsed?.total).toBeCloseTo(123.4, 5)
+    expect(parseBestTime(null)).toBeNull()
+    expect(parseBestTime('nope')).toBeNull()
+    expect(parseBestTime('{"lap":"x"}')).toBeNull()
+    expect(parseBestTime('{"lap":-5,"total":10}')).toEqual({ lap: 0, total: 10 })
+  })
+
+  it('formats a best time for the entry card', () => {
+    expect(formatBestTime(null)).toBe('')
+    expect(formatBestTime({ lap: 61.2, total: 123.4 })).toContain('Vòng 1:01.2')
   })
 })

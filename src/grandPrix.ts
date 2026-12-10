@@ -88,3 +88,36 @@ export function racePrize(place: number): number {
   if (place === 3) return 5
   return 2
 }
+
+// Total payout: placement prize plus the coins picked up during the race.
+export function raceReward(place: number, coins: number): number {
+  return racePrize(place) + Math.max(0, Math.floor(coins))
+}
+
+export type GrandPrixBest = { lap: number; total: number }
+
+const bestKey = 'badminton-arcade.gp-best'
+
+export function parseBestTime(raw: string | null | undefined): GrandPrixBest | null {
+  if (!raw) return null
+  try {
+    const value = JSON.parse(raw) as Partial<GrandPrixBest>
+    if (typeof value.lap !== 'number' || typeof value.total !== 'number') return null
+    if (!Number.isFinite(value.lap) || !Number.isFinite(value.total)) return null
+    return { lap: Math.max(0, value.lap), total: Math.max(0, value.total) }
+  } catch {
+    return null
+  }
+}
+
+export function serializeBestTime(best: GrandPrixBest): string {
+  return JSON.stringify({ lap: Math.max(0, best.lap), total: Math.max(0, best.total) })
+}
+
+export function formatBestTime(best: GrandPrixBest | null): string {
+  if (!best) return ''
+  const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`
+  return `Vòng ${mmss(best.lap)} · Tổng ${mmss(best.total)}`
+}
+
+export const grandPrixBestKey = bestKey
