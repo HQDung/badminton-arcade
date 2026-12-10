@@ -9,6 +9,7 @@ import {
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe']
 const activityStops: readonly CityStop[] = ['garden', 'park', 'square']
+const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che'])
 
 type CityUiProps = {
   stop: CityStop | null
@@ -41,7 +42,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const [wishText, setWishText] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!stop) { setBanner(false); return }
+    if (!stop || npcStops.has(stop)) { setBanner(false); return }
     setBanner(true)
     const id = window.setTimeout(() => setBanner(false), 2000)
     return () => window.clearTimeout(id)
@@ -64,8 +65,36 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     return () => window.clearTimeout(id)
   }, [toast])
 
-  if (!stop) return null
+  const npcStopMap: Partial<Record<CityStop, NpcId>> = { 'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che' }
+  // The quest chip and passport button must stay reachable while just walking.
+  const passportUi = (
+    <>
+      {!quest.done && <div className="city-quest-chip" role="status">{questChipText(quest)}</div>}
+      <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
+        📖 {stampCount(passport)}/8
+      </button>
+      {passportOpen && (
+        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Sổ Bình Minh">
+          <div id="city-passport-sheet" className="city-shop-sheet">
+            <header className="city-sheet-head">
+              <h2>Sổ Bình Minh</h2>
+              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setPassportOpen(false)}>✕</button>
+            </header>
+            <div className="city-passport-grid">
+              {stampOrder.map((id) => {
+                const on = passport.stamps.includes(id)
+                return <div key={id} className="city-stamp" data-on={on}>{on ? '✓' : '○'}<span>{stampLabels[id]}</span></div>
+              })}
+            </div>
+            <p className="city-npc-line">{stampCount(passport)}/8 tem · sưu tầm đủ nhé.</p>
+          </div>
+        </div>
+      )}
+    </>
+  )
+  if (!stop) return passportUi
   const info = cityStops[stop]
+  const npcId = npcStopMap[stop]
   const isShop = shopStops.includes(stop)
   const isActivity = activityStops.includes(stop)
   const close = () => setOpenSheet(false)
@@ -96,10 +125,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
         <span>{info.tagline}</span>
       </div>
 
-      {!quest.done && <div className="city-quest-chip" role="status">{questChipText(quest)}</div>}
-      <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
-        📖 {stampCount(passport)}/8
-      </button>
+      {passportUi}
       {awake && <div className="city-awake-pill" role="status">Tỉnh táo</div>}
       {toast && <div className="city-toast" role="status">{toast}</div>}
       {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
@@ -109,6 +135,11 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
           <button id="city-action-pill" className="city-action-pill" type="button" onClick={openStop}>{info.pill}</button>
         )
       ) : null}
+
+      {npcId && !talkTo && (
+        <button id="city-action-pill" className="city-action-pill" type="button"
+          onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
+      )}
 
       {isShop && openSheet && (
         <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label={info.label}>
@@ -209,24 +240,6 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
             </ol>
             <button className="city-action-pill" type="button" onClick={wish}>Ước nguyện (1 Xu)</button>
             {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
-          </div>
-        </div>
-      )}
-
-      {passportOpen && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Sổ Bình Minh">
-          <div id="city-passport-sheet" className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>Sổ Bình Minh</h2>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setPassportOpen(false)}>✕</button>
-            </header>
-            <div className="city-passport-grid">
-              {stampOrder.map((id) => {
-                const on = passport.stamps.includes(id)
-                return <div key={id} className="city-stamp" data-on={on}>{on ? '✓' : '○'}<span>{stampLabels[id]}</span></div>
-              })}
-            </div>
-            <p className="city-npc-line">{stampCount(passport)}/8 tem · sưu tầm đủ nhé.</p>
           </div>
         </div>
       )}
