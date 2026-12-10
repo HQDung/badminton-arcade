@@ -12,7 +12,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityProps, citySquare, cityStreet, cityWestLand,
-  foodStalls, marketStalls, nursingHome, raceTrack, wallThickness,
+  foodStalls, marketStalls, nursingHome, parkLake, pierDeck, pierRails, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -123,6 +123,45 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         block('#ffe3a8', -60 - 3.6 + t * 7.2, 4.3 - sag, z, 0.14, 0.14, 0.14)
       }
     }
+  }
+
+  // P3b: park lake with ducks and picnic, plus the small pier and its boat.
+  {
+    const lakeX = (parkLake.x0 + parkLake.x1) / 2
+    const lakeZ = (parkLake.z0 + parkLake.z1) / 2
+    const lakeW = parkLake.x1 - parkLake.x0
+    const lakeD = parkLake.z1 - parkLake.z0
+    block('#3f7f8a', lakeX, 0.02, lakeZ, lakeW, 0.03, lakeD)
+    for (const [dx, dz, w, d] of [[0, -1, lakeW + 0.6, 0.3], [0, 1, lakeW + 0.6, 0.3], [-1, 0, 0.3, lakeD + 0.6], [1, 0, 0.3, lakeD + 0.6]] as const) {
+      block('#b9b0a0', lakeX + dx * (lakeW / 2), 0.06, lakeZ + dz * (lakeD / 2), w, 0.12, d)
+    }
+    for (const [dx, dz] of [[-4, 2], [5, -3]] as const) {
+      block('#f4efe3', lakeX + dx, 0.12, lakeZ + dz, 0.4, 0.22, 0.5)
+      block('#e8b23f', lakeX + dx, 0.18, lakeZ + dz - 0.28, 0.16, 0.16, 0.16)
+      block('#f4efe3', lakeX + dx, 0.28, lakeZ + dz - 0.2, 0.14, 0.18, 0.14)
+    }
+    for (const [bx, bz] of [[-99, 54], [-121, 62]] as const) {
+      block('#8a5a3b', bx, 0.28, bz, 1.6, 0.12, 0.4)
+      block('#8a5a3b', bx, 0.5, bz - 0.16, 1.6, 0.3, 0.1)
+      for (const seat of [-0.6, 0.6]) block('#5d4029', bx + seat, 0.14, bz, 0.12, 0.28, 0.36)
+    }
+    block('#d34b3f', -110, 0.02, 58, 2.0, 0.02, 1.6)
+    block('#a9704a', -109.2, 0.18, 58.5, 0.5, 0.28, 0.4)
+    const px = (pierDeck.x0 + pierDeck.x1) / 2
+    const pz = (pierDeck.z0 + pierDeck.z1) / 2
+    block('#b78351', px, 0.04, pz, pierDeck.x1 - pierDeck.x0, 0.08, pierDeck.z1 - pierDeck.z0)
+    for (let x = pierDeck.x0; x <= pierDeck.x1; x += 1.6) {
+      for (const z of [pierDeck.z0 + 0.3, pierDeck.z1 - 0.3]) block('#5d4029', x, -0.4, z, 0.2, 0.9, 0.2)
+    }
+    for (const rail of pierRails) {
+      block('#8a5a3b', (rail.x0 + rail.x1) / 2, 0.5, (rail.z0 + rail.z1) / 2, rail.x1 - rail.x0, 0.08, 0.12)
+    }
+    block('#8a5a3b', -175, 0.05, 45.5, 4.0, 0.4, 1.6)
+    block('#d3a166', -175, 0.3, 45.5, 4.2, 0.16, 1.8)
+    block('#6d6a63', -175, 1.0, 45.5, 0.14, 1.6, 0.14)
+    block('#fff8e8', -174.4, 1.1, 45.5, 1.0, 1.0, 0.06)
+    block('#8a5a3b', -176, 0.3, 39.0, 1.4, 0.12, 0.4)
+    signs.push(gymSign(scene, geometry, 'BẾN TÀU NHỎ', '#7ee08a', -172, 2.2, 41, 2.4, 0.6, Math.PI / 2))
   }
 
   // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.

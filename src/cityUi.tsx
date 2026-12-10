@@ -9,7 +9,7 @@ import {
 } from './cityGame'
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus']
+const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus', 'ho-ca', 'ben-tau']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che'])
 
 type CityUiProps = {
@@ -53,6 +53,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const [shoeCaught, setShoeCaught] = useState(false)
   const [busLine, setBusLine] = useState<string | null>(null)
   const [entry, setEntry] = useState(false)
+  const [fishPlace, setFishPlace] = useState('Bờ sông')
   const [fishSessionXu, setFishSessionXu] = useState(0)
   const [fishDone, setFishDone] = useState<number | null>(null)
 
@@ -182,7 +183,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
       window.setTimeout(() => setKite(false), 3200)
     } else if (stop === 'square') {
       setBoardOpen(true)
-    } else if (stop === 'river') {
+    } else if (stop === 'river' || stop === 'ho-ca' || stop === 'ben-tau') {
       setEntry(true)
     } else if (stop === 'bus') {
       setBusLine('Chờ xe...')
@@ -222,7 +223,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
       {toast && <div className="city-toast" role="status">{toast}</div>}
       {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {busLine && <div className="city-bus-line" role="status">{busLine}</div>}
-      {fishing && <div className="city-session-title" data-game="fishing">Bờ sông</div>}
+      {fishing && <div className="city-session-title" data-game="fishing">{fishPlace}</div>}
       {fishing && (
         <div className="city-fish-overlay" role="dialog" aria-label="Câu cá">
           <div className="city-fish-track" aria-hidden="true">
@@ -387,6 +388,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
             <p className="city-npc-line">Thưởng: 2-5 Xu mỗi con cá.</p>
             <div className="city-dialogue-actions">
               <button className="city-action-pill" type="button" onClick={() => {
+                setFishPlace(info.label)
                 setEntry(false); setFishResult(null); setFishProgress(0); setFishSessionXu(0); setFishDone(null); setFishing(true)
               }}>Chơi</button>
               <button className="city-talk" type="button" onClick={() => setEntry(false)}>Để sau</button>

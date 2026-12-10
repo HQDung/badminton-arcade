@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cityNorthLand, cityRouteLand, cityWestLand, regions, route } from './walkmap'
+import { cityNorthLand, cityRouteLand, citySolids, cityWestLand, parkLake, pierDeck, regions, route } from './walkmap'
 
 describe('city expansion shell', () => {
   it('opens the new west and north land as walkable', () => {
@@ -19,5 +19,15 @@ describe('city expansion shell', () => {
   it('routes from the gate area to the far west and to the north', () => {
     expect(route({ x: -20, z: 29 }, { x: -160, z: 40 }, true).length).toBeGreaterThan(0)
     expect(route({ x: -20, z: 29 }, { x: -70, z: 70 }, true).length).toBeGreaterThan(0)
+  })
+
+  it('makes the park lake solid and the pier walkable', () => {
+    expect(citySolids).toContain(parkLake)
+    expect(regions.open).toContain(pierDeck)
+  })
+
+  it('routes to the lake edge and the pier end', () => {
+    expect(route({ x: -20, z: 29 }, { x: -99, z: 60 }, true).length).toBeGreaterThan(0)
+    expect(route({ x: -20, z: 29 }, { x: -176, z: 41 }, true).length).toBeGreaterThan(0)
   })
 })

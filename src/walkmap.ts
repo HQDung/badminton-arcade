@@ -46,7 +46,14 @@ export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
-export const cityRouteLand: Rect = { x0: -170.0, x1: -36.4, z0: -10.0, z1: 78.0 }
+export const cityRouteLand: Rect = { x0: -182.0, x1: -36.4, z0: -10.0, z1: 78.0 }
+// Park lake (non-walkable water) and the small pier deck (walkable, extends west over water).
+export const parkLake: Rect = { x0: -120.0, x1: -100.0, z0: 52.0, z1: 68.0 }
+export const pierDeck: Rect = { x0: -178.0, x1: -170.0, z0: 38.0, z1: 44.0 }
+export const pierRails: Rect[] = [
+  { x0: -178.0, x1: -170.0, z0: 37.6, z1: 38.0 },
+  { x0: -178.0, x1: -170.0, z0: 44.0, z1: 44.4 },
+]
 // Market stalls on the west street and food stalls on the north avenue (shared by
 // city.ts geometry and citySolids so the visuals and blockers cannot drift).
 export const marketStalls: Rect[] = [
@@ -200,6 +207,8 @@ export const cityStops = {
   bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8), label: 'Bến xe buýt', pill: 'Đợi xe', tagline: 'Xe buýt Bình Minh' },
   cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0), label: 'Chợ Bình Minh', pill: 'Mua đồ', tagline: 'Chợ đầu phố' },
   'am-thuc': { x: -60.0, z: 55.0, bounds: around(-60.0, 55.0, 3.0, 8.0), label: 'Phố ẩm thực', pill: 'Mua ăn', tagline: 'Đồ ăn nóng' },
+  'ho-ca': { x: -100.0, z: 60.0, bounds: around(-100.0, 60.0, 3.0, 2.0), label: 'Hồ công viên', pill: 'Câu cá', tagline: 'Câu cá ở hồ' },
+  'ben-tau': { x: -176.0, z: 41.0, bounds: around(-176.0, 41.0, 2.5, 2.0), label: 'Bến tàu nhỏ', pill: 'Câu cá', tagline: 'Câu cá ở bến' },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -208,7 +217,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   nursing: 'home', race: 'sport', grocery: 'shop', pho: 'food', cafe: 'food',
   square: 'play', garden: 'nature', park: 'nature',
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
-  river: 'nature', bus: 'home', cho: 'shop', 'am-thuc': 'food',
+  river: 'nature', bus: 'home', cho: 'shop', 'am-thuc': 'food', 'ho-ca': 'nature', 'ben-tau': 'nature',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -238,6 +247,7 @@ export const citySolids: Rect[] = [
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   ...cityProps.raceArch, cityProps.scoreboard, ...gpSolids, ...marketStalls, ...foodStalls,
+  parkLake, ...pierRails,
 ]
 
 export function nearbyCityStop(point: Point): CityStop | undefined {
@@ -280,7 +290,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityWestLand, cityNorthLand, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityWestLand, cityNorthLand, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
