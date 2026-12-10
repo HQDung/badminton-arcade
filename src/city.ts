@@ -439,6 +439,27 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       coinMeshes.push(geometry.box('gp coin', p.x, p.y + 0.3, p.z, 0.24, 0.24, 0.24, coinMat))
       gpStats.coins.push(s)
     }
+    // Corner flags at the hairpin and bunting at the two sky-bridge entries.
+    let hairpinS = 0
+    let minX = Infinity
+    let skyIn = -1
+    let skyOut = -1
+    for (let s = 0; s < length; s += 1) {
+      const p = pointAt(s)
+      if (p.x < minX) { minX = p.x; hairpinS = s }
+      if (p.y >= 2) { if (skyIn < 0) skyIn = s; skyOut = s }
+    }
+    const hairpin = pointAt(hairpinS)
+    for (const side of [-1.6, 1.6]) {
+      block('#ff6f8f', hairpin.x + side, hairpin.y + 1.2, hairpin.z, 0.12, 2.4, 0.12)
+      block('#ffdc79', hairpin.x + side, hairpin.y + 2.4, hairpin.z, 0.3, 0.2, 0.3)
+    }
+    for (const s of [skyIn, skyOut]) {
+      if (s < 0) continue
+      const p = pointAt(s)
+      for (const side of [-1.6, 1.6]) block('#7ad0ff', p.x + side, p.y + 1.2, p.z, 0.12, 2.4, 0.12)
+      block('#ffdc79', p.x, p.y + 2.4, p.z, 3.4, 0.14, 0.14)
+    }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts, pillarParts })
   }
@@ -672,40 +693,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(flag % 2 ? '#e8b23f' : '#d34b3f', -59.2 + flag * 0.34, 2.0 - Math.sin((flag / 6) * Math.PI) * 0.22, 22.03, 0.26, 0.2, 0.03)
   }
 
-  // Painted clay loop: four straights plus corner squares, lane lines and a chequered start.
+  // GP paddock: the old painted loop is gone, replaced by a prize board at the start straight.
+  signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', -58.2, 2.1, 23.2, 2.4, 0.6, 0))
   const track = raceTrack
-  const trackSurface = '#b27355'
-  const laneLine = '#f3e6cf'
-  block(trackSurface, track.x, 0.018, track.z + track.hz, track.hx * 2 + track.lane, 0.02, track.lane)
-  block(trackSurface, track.x, 0.018, track.z - track.hz, track.hx * 2 + track.lane, 0.02, track.lane)
-  block(trackSurface, track.x + track.hx, 0.018, track.z, track.lane, 0.02, track.hz * 2 + track.lane)
-  block(trackSurface, track.x - track.hx, 0.018, track.z, track.lane, 0.02, track.hz * 2 + track.lane)
-  const outerX = track.hx + track.lane / 2
-  const innerX = track.hx - track.lane / 2
-  const outerZ = track.hz + track.lane / 2
-  const innerZ = track.hz - track.lane / 2
-  for (const side of [-1, 1]) {
-    block(laneLine, track.x, 0.03, track.z + side * outerZ, outerX * 2, 0.012, 0.06)
-    block(laneLine, track.x, 0.03, track.z + side * innerZ, innerX * 2, 0.012, 0.06)
-    block(laneLine, track.x + side * outerX, 0.03, track.z, 0.06, 0.012, outerZ * 2)
-    block(laneLine, track.x + side * innerX, 0.03, track.z, 0.06, 0.012, innerZ * 2)
-  }
-  // Dashed centre line around the loop.
-  for (let i = -6; i <= 6; i++) {
-    if (i % 2 === 0) block(laneLine, track.x + i * 0.5, 0.03, track.z + track.hz, 0.24, 0.012, 0.05)
-    if (i % 2 === 0) block(laneLine, track.x + i * 0.5, 0.03, track.z - track.hz, 0.24, 0.012, 0.05)
-  }
-  for (let i = -5; i <= 5; i++) {
-    if (i % 2 === 0) block(laneLine, track.x + track.hx, 0.03, track.z + i * 0.5, 0.05, 0.012, 0.24)
-    if (i % 2 === 0) block(laneLine, track.x - track.hx, 0.03, track.z + i * 0.5, 0.05, 0.012, 0.24)
-  }
-  // Chequered start / finish band across the north straight.
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 3; col++) {
-      block((row + col) % 2 ? '#2d3438' : '#f4efe3',
-        track.x - 0.34 + col * 0.34, 0.034, track.z + track.hz - track.lane / 2 + 0.14 + row * 0.28, 0.34, 0.012, 0.27)
-    }
-  }
   // Flower clumps along the lawn edges, clear of the racing lane.
   for (const [x, z, tint] of [
     [-62.5, 13.6, '#f2957f'], [-62.5, 20.9, '#ffe08a'], [-54.1, 13.5, '#f2a7c3'], [-54.1, 21.5, '#d9efb0'],
