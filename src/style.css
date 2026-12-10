@@ -686,3 +686,111 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-bowl-art { font-size: 44px; line-height: 1; }
 .city-bowl strong { font-size: 16px; }
 .city-bowl .city-action-pill { position: static; transform: none; box-shadow: none; }
+.city-quest-chip {
+  position: absolute;
+  z-index: 5;
+  top: 104px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 140px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid #ffdc7955;
+  background: #102023e6;
+  color: #ffdc79;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.city-passport-button {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: 12px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff2e;
+  background: #132526c9;
+  color: #f4f9e9;
+  font-size: 11px;
+  font-weight: 800;
+}
+.city-toast {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: 190px;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: #102023ee;
+  border: 1px solid #d3f65a66;
+  color: var(--lime);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.city-kite {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 40%;
+  font-size: 42px;
+  animation: city-kite-rise 3.2s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes city-kite-rise {
+  0% { transform: translate(-50%, 20px) rotate(-6deg); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(-50%, -140px) rotate(6deg); opacity: 1; }
+}
+.arcade[data-reduced="true"] .city-kite { animation: none; }
+.city-talk {
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid #6b8d80;
+  background: #1b3839;
+  color: #f3f9ee;
+  font-weight: 750;
+}
+.city-quest-list { margin: 0 0 12px; padding-left: 18px; display: grid; gap: 7px; font-size: 13px; }
+.city-quest-list li[data-state="done"] { color: #9fd0a8; }
+.city-quest-list li[data-state="active"] { color: var(--lime); font-weight: 800; }
+.city-quest-list li[data-state="todo"] { color: var(--muted); }
+.city-passport-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+.city-stamp {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 4px;
+  border-radius: 12px;
+  border: 1px dashed #ffffff33;
+  color: #6f8580;
+  font-size: 18px;
+  font-weight: 900;
+}
+.city-stamp[data-on="true"] { border-style: solid; border-color: var(--lime); color: var(--lime); background: #d3f65a14; }
+.city-stamp span { font-size: 9px; font-weight: 700; letter-spacing: 0.02em; }
+.city-dialogue {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(100% - 24px, 400px);
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #59766a;
+  background: #132526f5;
+  color: #f4f9e9;
+}
+.city-dialogue strong { font-size: 14px; }
+.city-dialogue p { margin: 6px 0 10px; font-size: 14px; line-height: 1.45; color: #d9e8dd; }
+.city-dialogue-actions { display: flex; align-items: center; gap: 8px; }
+.city-dialogue-actions .city-action-pill { position: static; transform: none; box-shadow: none; }

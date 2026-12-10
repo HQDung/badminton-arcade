@@ -18,6 +18,11 @@ import {
   stampCount,
   stampOrder,
   startsWithXu,
+  npcLine,
+  npcRoster,
+  questChipText,
+  randomWish,
+  wishLines,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -67,6 +72,25 @@ describe('quest chain', () => {
     const quest = { step: 3, done: false, day: '2026-12-09' }
     expect(resetQuestIfNewDay(quest, '2026-12-09')).toBe(quest)
     expect(resetQuestIfNewDay(quest, '2026-12-10').step).toBe(0)
+  })
+})
+
+describe('people and flavour', () => {
+  it('rotates two lines per NPC', () => {
+    const npc = npcRoster[0]
+    expect(npcLine(npc, 0)).toBe(npc.lines[0])
+    expect(npcLine(npc, 1)).toBe(npc.lines[1])
+    expect(npcLine(npc, 2)).toBe(npc.lines[0])
+  })
+
+  it('keeps wishes inside the pool', () => {
+    for (const seed of [-3, 0, 7, 100]) expect(wishLines).toContain(randomWish(seed))
+  })
+
+  it('shows the current quest step as a chip', () => {
+    expect(questChipText(newQuest('2026-12-10'))).toContain('tạp hoá')
+    const done = { step: 5, done: true, day: '2026-12-10' }
+    expect(questChipText(done)).toContain('Đã xong')
   })
 })
 

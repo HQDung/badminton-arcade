@@ -97,6 +97,43 @@ export function resetQuestIfNewDay(state: QuestState, day: string): QuestState {
   return state.day === day ? state : newQuest(day)
 }
 
+// --- People --------------------------------------------------------------
+export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che'
+
+export type Npc = { id: NpcId; name: string; place: string; lines: readonly [string, string] }
+
+export const npcRoster: readonly Npc[] = [
+  { id: 'anh-ti', name: 'Anh Tí', place: 'Tạp hoá', lines: ['Mua gì cũng được, miễn có Xu.', 'Bánh mì mới ra lò đó nha.'] },
+  { id: 'co-ba', name: 'Cô Ba', place: 'Quán phở', lines: ['Phở nóng hổi, ăn liền đi.', 'Hôm nay ai cũng khen nước dùng.'] },
+  { id: 'may', name: 'Mây', place: 'Cà phê Sóng', lines: ['Ngồi đây ngắm phố cho vui.', 'Cà phê sữa đá đúng gu chưa?'] },
+  { id: 'ba-sau', name: 'Bà Sáu', place: 'Viện dưỡng lão', lines: ['Bánh mì thơm quá, cảm ơn cháu.', 'Ngày xưa bà cũng đánh cầu giỏi.'] },
+  { id: 'cu-hung', name: 'Cụ Hùng', place: 'Viện dưỡng lão', lines: ['Ngồi đây hóng nắng là đủ vui.', 'Cháu có nghe chuyện ông Tư chưa?'] },
+  { id: 'ong-tu', name: 'Ông Tư', place: 'Công viên', lines: ['Chiếu tướng! ... À, cháu né được.', 'Đánh cờ với ông một ván nhé?'] },
+  { id: 'bin', name: 'Bin', place: 'Công viên', lines: ['Đá quả bóng giúp em với!', 'Em chạy nhanh nhất xóm đó.'] },
+  { id: 'chi-che', name: 'Chị bán chè', place: 'Phố', lines: ['Chè sen mát lắm, ghé ăn nhé.', 'Xe chị đi chậm thôi, theo kịp mà.'] },
+]
+
+export function npcLine(npc: Npc, turn: number): string {
+  return npc.lines[Math.abs(Math.floor(turn)) % 2]
+}
+
+export const wishLines = [
+  'Ước gì mai trời lại đẹp như hôm nay.',
+  'Ước gì cô Ba bớt nói một chút... thôi, cứ nói.',
+  'Ước gì mèo Sóng chịu ngồi yên.',
+  'Ước gì Xu trong túi tự sinh ra.',
+]
+
+export function randomWish(seed: number): string {
+  return wishLines[Math.abs(Math.floor(seed)) % wishLines.length]
+}
+
+export function questChipText(state: QuestState): string {
+  if (state.done) return '🎯 Đã xong Một ngày ở Bình Minh'
+  const step = questSteps[state.step]
+  return step ? `🎯 ${step.title}` : '🎯 Một ngày ở Bình Minh'
+}
+
 // --- Stamp passport ------------------------------------------------------
 export type StampId = 'shop' | 'eat' | 'visit' | 'race' | 'flower' | 'park' | 'fish' | 'wish'
 

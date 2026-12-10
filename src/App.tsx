@@ -12,7 +12,11 @@ import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { canTapRetry } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
-import { buyItem, createWallet, spend, type Owned, type PhoChoice, type ShopItem, type Wallet, xuStorageKey } from './cityGame'
+import {
+  advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, localDay, newQuest,
+  questRewardXu, resetQuestIfNewDay, spend,
+  type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
+} from './cityGame'
 import type { CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -160,6 +164,22 @@ export function App() {
       return raw ? JSON.parse(raw) as Owned : {}
     } catch {
       return {}
+    }
+  })
+  const [cityQuest, setCityQuest] = useState<QuestState>(() => {
+    try {
+      const raw = readSetting('badminton-arcade.quest')
+      return raw ? resetQuestIfNewDay(JSON.parse(raw) as QuestState, localDay()) : newQuest(localDay())
+    } catch {
+      return newQuest(localDay())
+    }
+  })
+  const [passport, setPassport] = useState<Passport>(() => {
+    try {
+      const raw = readSetting('badminton-arcade.passport')
+      return raw ? createPassport(JSON.parse(raw) as StampId[]) : createPassport()
+    } catch {
+      return createPassport()
     }
   })
   const [nursingOpen, setNursingOpen] = useState(false)
@@ -413,6 +433,8 @@ export function App() {
     setOwned(result.owned)
     saveSetting(xuStorageKey, String(result.wallet.xu))
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
+    if (item.id === 'banh-mi') advanceCity('bread')
+    grantStamp('shop')
   }
 
   function handleSpend(price: number) {
@@ -420,6 +442,25 @@ export function App() {
     if (!paid.ok) return
     setWallet(paid.wallet)
     saveSetting(xuStorageKey, String(paid.wallet.xu))
+  }
+
+  function grantStamp(id: StampId) {
+    const next = collectStamp(passport, id)
+    if (next === passport) return
+    setPassport(next)
+    saveSetting('badminton-arcade.passport', JSON.stringify(next.stamps))
+  }
+
+  function advanceCity(step: QuestStepId) {
+    const next = advanceQuest(cityQuest, step)
+    if (next === cityQuest) return
+    setCityQuest(next)
+    saveSetting('badminton-arcade.quest', JSON.stringify(next))
+    if (next.done) {
+      const paid = earn(wallet, questRewardXu)
+      setWallet(paid)
+      saveSetting(xuStorageKey, String(paid.xu))
+    }
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -878,9 +919,13 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>
-            <CityUi stop={cityStop} wallet={wallet} owned={owned} onBuy={handleBuyItem}
-              onPho={(choice: PhoChoice, price: number) => handleSpend(price)}
-              onCafe={(item: ShopItem) => handleSpend(item.price)} />
+            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport}
+              onBuy={handleBuyItem}
+              onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
+              onCafe={(item: ShopItem) => { handleSpend(item.price); grantStamp('eat') }}
+              onAdvance={advanceCity}
+              onStamp={grantStamp}
+              onWish={() => handleSpend(1)} />
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
@@ -898,11 +943,17 @@ export function App() {
               }}>
                 Uống nước cam
               </button>}
-              {atNursingHome && <button type="button" className="primary" onClick={() => setNursingOpen(true)}>
+              {atNursingHome && <button type="button" className="primary" onClick={() => {
+                setNursingOpen(true)
+                advanceCity('deliver')
+                grantStamp('visit')
+              }}>
                 Thăm viện dưỡng lão
               </button>}
               {atWheelchairRace && <button type="button" className="primary" onClick={() => {
                 controller.current?.unlockAudio()
+                advanceCity('race')
+                grantStamp('race')
                 setRaceCard(true)
                 if (raceRunning) return
                 setRaceResult(null)

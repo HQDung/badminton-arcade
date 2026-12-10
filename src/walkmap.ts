@@ -176,6 +176,9 @@ export const cityStops = {
   grocery: { x: -48.8, z: 25.4, bounds: around(-48.8, 25.7, 1.1, 0.8), label: 'Tạp hoá', pill: 'Mua đồ', tagline: 'Mua sắm' },
   pho: { x: -41.5, z: 25.4, bounds: around(-41.5, 25.7, 1.1, 0.8), label: 'Quán phở Cô Ba', pill: 'Gọi phở', tagline: 'Ăn phở' },
   cafe: { x: -42.7, z: 32.6, bounds: around(-42.7, 32.4, 1.1, 0.8), label: 'Cà phê Sóng', pill: 'Gọi nước', tagline: 'Uống cà phê' },
+  square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0), label: 'Quảng trường', pill: 'Bảng tin', tagline: 'Một ngày ở Bình Minh' },
+  garden: { x: -60.5, z: 13.6, bounds: around(-60.5, 13.6, 1.5, 0.8), label: 'Vườn Bình Minh', pill: 'Hái hoa', tagline: 'Hái một bông' },
+  park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0), label: 'Công viên', pill: 'Thả diều', tagline: 'Chơi ở công viên' },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -198,7 +201,7 @@ export function nearbyCityStop(point: Point): CityStop | undefined {
   const { nursing, race } = cityStops
   if (point.x >= nursingHome.x1 - 0.6 && Math.hypot(point.x - nursing.x, point.z - nursing.z) <= 1.7) return 'nursing'
   if (Math.hypot(point.x - race.x, point.z - race.z) <= 1.6) return 'race'
-  for (const id of ['grocery', 'pho', 'cafe'] as const) {
+  for (const id of ['grocery', 'pho', 'cafe', 'square', 'garden', 'park'] as const) {
     const { bounds } = cityStops[id]
     if (point.x >= bounds.x0 && point.x <= bounds.x1 && point.z >= bounds.z0 && point.z <= bounds.z1) return id
   }
