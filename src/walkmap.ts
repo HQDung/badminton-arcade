@@ -41,7 +41,7 @@ export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
 export const citySquare: Rect = { x0: -62.9, x1: -53.9, z0: 22.2, z1: 33.1 }
 // A walled garden south of the square holds the residents' wheelchair racing loop.
 export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
-export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: 6.0, z1: 46.0 }
+export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
