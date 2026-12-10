@@ -1156,6 +1156,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     setSteer: city.setSteer,
     setBoost: city.setBoost,
     racerPose: city.racerPose,
+    setCoinListener: city.setCoinListener,
+    raceHud: city.raceHud,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

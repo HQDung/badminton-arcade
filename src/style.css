@@ -171,6 +171,12 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
 .race-pad { width: 60px; height: 60px; border-radius: 16px; border: 1px solid #ffffff33; background: #ffffff1f; color: #fff; font-size: 22px; touch-action: none; }
 .race-pad:active { background: #ffffff3d; }
+.race-hud { display: grid; gap: 4px; margin: 6px 0 2px; font-size: 13px; color: #e8f2e2; }
+.race-hud-title { color: var(--lime); font-weight: 700; }
+.race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
+.race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
+.race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
+.race-result-meta { font-size: 13px; color: #d9ecd2; }
 .arena-header {
   position: absolute;
   z-index: 3;

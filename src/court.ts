@@ -89,10 +89,12 @@ export type GameController = {
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
-  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number }>
+  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number }>
   boostWheelchairRace: () => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
+  setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[] } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -1245,6 +1247,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     boostWheelchairRace: lobby.boostWheelchairRace,
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,
+    setRaceCoinListener: lobby.setRaceCoinListener,
+    raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
       if (inLobby) lobby.setMove(x, y, skipIntro)

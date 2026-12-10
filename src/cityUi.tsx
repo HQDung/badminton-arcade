@@ -24,9 +24,10 @@ type CityUiProps = {
   onStamp: (id: StampId) => void
   onWish: () => void
   onFish: (xu: number) => void
+  hideChrome?: boolean
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish, onFish }: CityUiProps) {
+export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish, onFish, hideChrome }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -87,10 +88,12 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   // The quest chip and passport button must stay reachable while just walking.
   const passportUi = (
     <>
-      {!quest.done && <div className="city-quest-chip" role="status">{questChipText(quest)}</div>}
-      <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
-        📖 {stampCount(passport)}/8
-      </button>
+      {!hideChrome && !quest.done && <div className="city-quest-chip" role="status">{questChipText(quest)}</div>}
+      {!hideChrome && (
+        <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
+          📖 {stampCount(passport)}/8
+        </button>
+      )}
       {passportOpen && (
         <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Sổ Bình Minh">
           <div id="city-passport-sheet" className="city-shop-sheet">

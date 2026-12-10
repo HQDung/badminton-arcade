@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { pointAt, sectorCheckpoints, slopeFactor, trackLength } from './grandPrix'
+import { pointAt, sectorAt, sectorCheckpoints, slopeFactor, trackLength } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -16,7 +16,7 @@ import {
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
-export type RaceResult = { seconds: number; place: number; total: number }
+export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number }
 
 // Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
 const plaster = '#efe0c0'
@@ -383,6 +383,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // --- Binh Minh Grand Prix: ribbon, rails, pillars, gantry and sector signs ---
   const gpStats = { slabs: 0, railParts: 0, pillarParts: 0, coins: [] as number[] }
+  const coinMeshes: Mesh[] = []
   {
     const length = trackLength()
     const step = 2
@@ -429,12 +430,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block('#d3f65a', p.x, p.y + 2.6, p.z, 3.5, 0.3, 0.4)
       gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6)
     }
-    // Coin pickups along the racing line; the arc positions let GP3 collect them.
+    // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
+    const coinMat = paint('gp coin', '#ffd34d')
     for (let i = 0; i < coinCount; i++) {
       const s = (length * i) / coinCount
       const p = pointAt(s)
-      block('#ffd34d', p.x, p.y + 0.3, p.z, 0.24, 0.24, 0.24)
+      coinMeshes.push(geometry.box('gp coin', p.x, p.y + 0.3, p.z, 0.24, 0.24, 0.24, coinMat))
       gpStats.coins.push(s)
     }
     // Expose the primitive count for the phase report.
@@ -928,6 +930,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let raceStartAt = 0
   let lastFrameAt = 0
   let crossedOrder: number[] = []
+  let coinListener: ((n: number) => void) | undefined
+  const collectedCoins = gpStats.coins.map(() => false)
+  let coinsCollected = 0
+  let playerLap = 0
+  let lapStartAt = 0
+  const lapTimes: number[] = []
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0] }
+  function setCoinListener(fn: ((n: number) => void) | undefined) {
+    coinListener = fn
+  }
+  function raceHud() {
+    return hudState
+  }
+  function resetCoins() {
+    collectedCoins.fill(false)
+    coinsCollected = 0
+    coinMeshes.forEach((m) => m.setEnabled(true))
+  }
   let settle: ((result: RaceResult) => void) | undefined
   let racePromise: Promise<RaceResult> | undefined
 
@@ -979,7 +999,31 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       d.total += d.speed * dt
       poseDrive(index)
       if (d.total >= raceDistance && !crossedOrder.includes(index)) crossedOrder.push(index)
+      if (index === 0) {
+        const lapNow = Math.floor(Math.max(0, d.total) / gpLength)
+        if (lapNow > playerLap) {
+          lapTimes.push((now - lapStartAt) / 1000)
+          lapStartAt = now
+          playerLap = lapNow
+          resetCoins()
+        }
+        const wrapped = ((d.total % gpLength) + gpLength) % gpLength
+        for (let c = 0; c < gpStats.coins.length; c++) {
+          if (collectedCoins[c]) continue
+          const dist = Math.abs(wrapped - gpStats.coins[c])
+          if (Math.min(dist, gpLength - dist) < 1.5 && Math.abs(d.lat) < 0.8) {
+            collectedCoins[c] = true
+            coinsCollected++
+            coinMeshes[c]?.setEnabled(false)
+            coinListener?.(1)
+          }
+        }
+      }
     }
+    hudState.lap = Math.min(laps, Math.floor(Math.max(0, drive[0].total) / gpLength) + 1)
+    hudState.place = 1 + drive.filter((d, i) => i !== 0 && d.total > drive[0].total).length
+    hudState.sector = sectorAt(drive[0].total)
+    drive.forEach((d, i) => { hudState.progress[i] = Math.max(0, Math.min(1, d.total / raceDistance)) })
   }
 
   function resetGrid() {
@@ -990,6 +1034,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       d.speed = 0
     })
     crossedOrder = []
+    lapTimes.length = 0
+    playerLap = 0
+    lapStartAt = performance.now()
+    resetCoins()
     steerInput = 0
     boostHeld = false
     boostUntil = 0
@@ -1007,7 +1055,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     racing = false
     const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
     const order = [...crossedOrder, ...rest]
-    const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3 }
+    lapTimes.push((now - lapStartAt) / 1000)
+    const bestLap = Math.round(Math.min(...lapTimes) * 10) / 10
+    const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
     const done = settle
     settle = undefined
     racePromise = undefined
@@ -1026,5 +1076,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace, setSteer, setBoost, racerPose, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace, setSteer, setBoost, racerPose, setCoinListener, raceHud, grandPrix: gpStats }
 }

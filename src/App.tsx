@@ -17,6 +17,7 @@ import {
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
+import { formatBestTime, grandPrixBestKey, parseBestTime, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
 import type { CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -189,7 +190,9 @@ export function App() {
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
-  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number } | null>(null)
+  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number } | null>(null)
+  const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
+  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[] } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -456,6 +459,51 @@ export function App() {
     setWallet(paid.wallet)
     saveSetting(xuStorageKey, String(paid.wallet.xu))
   }
+
+  // Earns through the prevXu mirror so rapid race-coin pickups never go stale.
+  function earnXu(amount: number) {
+    if (amount <= 0) return
+    const next = earn({ xu: prevXu.current }, amount)
+    prevXu.current = next.xu
+    setWallet(next)
+    saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function startGrandPrix() {
+    if (raceRunning) return
+    controller.current?.unlockAudio()
+    advanceCity('race')
+    grantStamp('race')
+    controller.current?.setRaceCoinListener(earnXu)
+    setRaceCard(true)
+    setRaceResult(null)
+    setRaceHud(null)
+    setRaceRunning(true)
+    controller.current?.startWheelchairRace().then((result) => {
+      setRaceRunning(false)
+      setRaceResult(result)
+      const prize = raceReward(result.place, result.coins ?? 0)
+      if (prize > 0) earnXu(prize)
+      const candLap = result.bestLap ?? result.seconds
+      const cur = parseBestTime(readSetting(grandPrixBestKey))
+      const nextBest = cur
+        ? { lap: Math.min(cur.lap, candLap), total: Math.min(cur.total, result.seconds) }
+        : { lap: candLap, total: result.seconds }
+      if (!cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total) {
+        saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
+        setGpBest(nextBest)
+      }
+    }).catch(() => setRaceRunning(false))
+  }
+
+  useEffect(() => {
+    if (!raceRunning) return
+    const id = window.setInterval(() => {
+      const h = controller.current?.raceHud()
+      if (h) setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress] })
+    }, 120)
+    return () => window.clearInterval(id)
+  }, [raceRunning])
 
   function grantStamp(id: StampId) {
     const next = collectStamp(passport, id)
@@ -946,7 +994,7 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>
-            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport}
+            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
               onCafe={(item: ShopItem) => { handleSpend(item.price); grantStamp('eat') }}
@@ -980,16 +1028,7 @@ export function App() {
               </button>}
               {atWheelchairRace && <button type="button" className="primary" onClick={() => {
                 controller.current?.unlockAudio()
-                advanceCity('race')
-                grantStamp('race')
                 setRaceCard(true)
-                if (raceRunning) return
-                setRaceResult(null)
-                setRaceRunning(true)
-                controller.current?.startWheelchairRace().then((result) => {
-                  setRaceRunning(false)
-                  setRaceResult(result)
-                }).catch(() => setRaceRunning(false))
               }}>
                 Đua xe lăn cùng các cụ
               </button>}
@@ -1014,13 +1053,6 @@ export function App() {
                   controller.current?.unlockAudio()
                   setNursingOpen(false)
                   setRaceCard(true)
-                  if (raceRunning) return
-                  setRaceResult(null)
-                  setRaceRunning(true)
-                  controller.current?.startWheelchairRace().then((result) => {
-                    setRaceRunning(false)
-                    setRaceResult(result)
-                  }).catch(() => setRaceRunning(false))
                 }}>Đua xe lăn cùng các cụ</button>
               </div>
             )}
@@ -1033,13 +1065,34 @@ export function App() {
                 ) : raceResult ? (
                   <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
                 ) : (
-                  <p>Grand Prix Bình Minh: hai vòng xuyên thành phố, qua cầu trên cao và khúc cua gấp phía tây. Ai về đích trước sẽ được phần chè sen của bếp viện.</p>
+                  <p>Grand Prix Bình Minh: hai vòng xuyên thành phố, qua cầu trên cao và khúc cua gấp phía tây. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
                 )}
                 <ul>
                   <li>Đường đua có cổng xuất phát kẻ ô và cầu trên cao</li>
                   <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
                   <li>Hai vòng, đích đến ngay dưới cổng vườn</li>
                 </ul>
+                {raceResult && (
+                  <p className="race-result-meta">
+                    Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
+                    Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
+                    {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
+                  </p>
+                )}
+                {!raceRunning && !raceResult && gpBest && (
+                  <p className="race-result-meta">Kỷ lục của bạn: {formatBestTime(gpBest)}</p>
+                )}
+                {raceRunning && raceHud && (
+                  <div className="race-hud" role="status">
+                    <span className="race-hud-title">🏁 Grand Prix Bình Minh</span>
+                    <span>Vòng {raceHud.lap}/2 · Hạng {raceHud.place}/3 · Chặng {raceHud.sector + 1}/4</span>
+                    <div className="race-progress">
+                      {raceHud.progress.map((p, i) => (
+                        <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {raceRunning && (
                   <div className="race-pads">
                     <button type="button" className="race-pad" aria-label="Lái sang trái"
@@ -1060,6 +1113,12 @@ export function App() {
                       onPointerLeave={() => controller.current?.setRaceSteer(0)}
                       onPointerCancel={() => controller.current?.setRaceSteer(0)}>▶</button>
                   </div>
+                )}
+                {!raceRunning && !raceResult && (
+                  <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
+                )}
+                {!raceRunning && raceResult && (
+                  <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
                 )}
                 <button type="button" className="primary" onClick={() => setRaceCard(false)}>
                   {raceRunning ? 'Cổ vũ thôi' : 'Cảm ơn các cụ'}

@@ -814,5 +814,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setRaceBoost(down: boolean) {
       walkway?.setBoost(down)
+    },
+    setRaceCoinListener(fn: ((n: number) => void) | undefined) {
+      walkway?.setCoinListener(fn)
+    },
+    raceHud() {
+      return walkway?.raceHud() ?? null
     }, dispose }
 }
