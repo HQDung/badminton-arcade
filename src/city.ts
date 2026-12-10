@@ -382,7 +382,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   pathWalker(-68, 41, -64, 37, '#8fd0c0', '#3c4148', 0.8, 1.7)
 
   // --- Binh Minh Grand Prix: ribbon, rails, pillars, gantry and sector signs ---
-  const gpStats = { slabs: 0, railParts: 0, pillarParts: 0 }
+  const gpStats = { slabs: 0, railParts: 0, pillarParts: 0, coins: [] as number[] }
   {
     const length = trackLength()
     const step = 2
@@ -425,7 +425,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let i = 0; i < 8; i++) block(i % 2 ? '#f4efe3' : '#13252a', start.x - 1.4 + i * 0.4, 0.12, start.z, 0.4, 0.06, 1.2)
     for (const { sector, at } of sectorCheckpoints()) {
       const p = pointAt(at)
+      for (const side of [-1.6, 1.6]) block('#8d9aa8', p.x + side, p.y + 1.3, p.z, 0.3, 2.6, 0.3)
+      block('#d3f65a', p.x, p.y + 2.6, p.z, 3.5, 0.3, 0.4)
       gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6)
+    }
+    // Coin pickups along the racing line; the arc positions let GP3 collect them.
+    const coinCount = 50
+    for (let i = 0; i < coinCount; i++) {
+      const s = (length * i) / coinCount
+      const p = pointAt(s)
+      block('#ffd34d', p.x, p.y + 0.3, p.z, 0.24, 0.24, 0.24)
+      gpStats.coins.push(s)
     }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts, pillarParts })
