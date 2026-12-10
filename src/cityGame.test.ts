@@ -32,6 +32,8 @@ import {
   groupStopsForMap,
   marketItems,
   foodItems,
+  smashTap,
+  harvestAllowed,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -132,6 +134,19 @@ describe('fishing', () => {
     expect(fishRingProgress(-10)).toBe(0)
     expect(fishRingProgress(800, 1600)).toBe(0.5)
     expect(fishRingProgress(99999, 1600)).toBe(1)
+  })
+})
+
+describe('sports and harvest', () => {
+  it('smashes only inside the timing zone', () => {
+    expect(smashTap(0.2).hit).toBe(false)
+    expect(smashTap(0.65).hit).toBe(true)
+    expect(smashTap(0.65, 1).line).not.toBe(smashTap(0.9).line)
+  })
+
+  it('rate-limits harvesting', () => {
+    expect(harvestAllowed(1000, 2000)).toBe(false)
+    expect(harvestAllowed(1000, 6000)).toBe(true)
   })
 })
 

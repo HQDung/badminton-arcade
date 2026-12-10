@@ -120,7 +120,7 @@ export function resetQuestIfNewDay(state: QuestState, day: string): QuestState {
 }
 
 // --- People --------------------------------------------------------------
-export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che'
+export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper'
 
 export type Npc = { id: NpcId; name: string; place: string; lines: readonly [string, string] }
 
@@ -133,7 +133,26 @@ export const npcRoster: readonly Npc[] = [
   { id: 'ong-tu', name: 'Ông Tư', place: 'Công viên', lines: ['Chiếu tướng! ... À, cháu né được.', 'Đánh cờ với ông một ván nhé?'] },
   { id: 'bin', name: 'Bin', place: 'Công viên', lines: ['Đá quả bóng giúp em với!', 'Em chạy nhanh nhất xóm đó.'] },
   { id: 'chi-che', name: 'Chị bán chè', place: 'Phố', lines: ['Chè sen mát lắm, ghé ăn nhé.', 'Xe chị đi chậm thôi, theo kịp mà.'] },
+  { id: 'keeper', name: 'Anh Tuấn', place: 'Khu thể thao', lines: ['Đập cầu đúng lúc là bay xa lắm.', 'Rảnh thì đấu ping-pong với anh.'] },
 ]
+
+// Smash practice reuses the fishing timing window.
+export const smashLines = ['Đập cầu ngon!', 'Cú đập uy lực!', 'Đúng điểm rơi!']
+
+export function smashTap(progress: number, seed = 0): { hit: boolean; line: string } {
+  const inZone = progress >= fishZone.start && progress <= fishZone.end
+  return inZone
+    ? { hit: true, line: smashLines[Math.abs(Math.floor(seed)) % smashLines.length] }
+    : { hit: false, line: 'Hụt rồi, thử lại!' }
+}
+
+// Allotment harvest reward with a cooldown so it cannot be spam-farmed.
+export const vegetableReward = 3
+export const harvestCooldownMs = 5_000
+
+export function harvestAllowed(lastAt: number, now: number, cooldownMs = harvestCooldownMs): boolean {
+  return now - lastAt >= cooldownMs
+}
 
 export function npcLine(npc: Npc, turn: number): string {
   return npc.lines[Math.abs(Math.floor(turn)) % 2]

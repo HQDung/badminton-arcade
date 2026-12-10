@@ -2,14 +2,14 @@ import { useEffect, useState } from 'react'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
   anhTiGreetings, cafeMenu, fishRingProgress, fishTap, foodGreetings, foodItems, groceryItems, groupStopsForMap,
-  marketGreetings, marketItems, npcLine, npcRoster, phoMenu,
+  harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, vegetableReward,
   questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
   type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampId, type Wallet,
 } from './cityGame'
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus', 'ho-ca', 'ben-tau']
+const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus', 'ho-ca', 'ben-tau', 'the-thao', 'vuon-rau']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che'])
 
 type CityUiProps = {
@@ -54,6 +54,11 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const [busLine, setBusLine] = useState<string | null>(null)
   const [entry, setEntry] = useState(false)
   const [fishPlace, setFishPlace] = useState('Bờ sông')
+  const [smash, setSmash] = useState(false)
+  const [smashProgress, setSmashProgress] = useState(0)
+  const [smashLine, setSmashLine] = useState<string | null>(null)
+  const [smashRound, setSmashRound] = useState(0)
+  const [lastHarvest, setLastHarvest] = useState(0)
   const [fishSessionXu, setFishSessionXu] = useState(0)
   const [fishDone, setFishDone] = useState<number | null>(null)
 
@@ -88,6 +93,13 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     const id = window.setInterval(() => setFishProgress(fishRingProgress(performance.now() - startedAt)), 50)
     return () => window.clearInterval(id)
   }, [fishing, fishRound])
+
+  useEffect(() => {
+    if (!smash) return
+    const startedAt = performance.now()
+    const id = window.setInterval(() => setSmashProgress(fishRingProgress(performance.now() - startedAt)), 50)
+    return () => window.clearInterval(id)
+  }, [smash, smashRound])
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = { 'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che' }
   // The quest chip and passport button must stay reachable while just walking.
@@ -188,9 +200,23 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     } else if (stop === 'bus') {
       setBusLine('Chờ xe...')
       window.setTimeout(() => setBusLine('Xe buýt chạy ngang... rồi dừng. Lên thôi!'), 3000)
+    } else if (stop === 'the-thao') {
+      setSmashLine(null); setSmashProgress(0); setSmash(true)
+    } else if (stop === 'vuon-rau') {
+      if (!harvestAllowed(lastHarvest, Date.now())) { setToast('Chờ chút nhé'); return }
+      setLastHarvest(Date.now())
+      onFish(vegetableReward)
+      setToast(`Hái được rau +${vegetableReward} Xu`)
     } else {
       setOpenSheet(true)
     }
+  }
+
+  function smashNow() {
+    const result = smashTap(smashProgress, Date.now())
+    setSmashLine(result.line)
+    if (result.hit) onFish(2)
+    setSmashRound((round) => round + 1)
   }
 
   function castLine() {
@@ -218,12 +244,13 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
         <span>{info.tagline}</span>
       </div>
 
-      {!fishing && passportUi}
+      {!fishing && !smash && passportUi}
       {awake && <div className="city-awake-pill" role="status">Tỉnh táo</div>}
       {toast && <div className="city-toast" role="status">{toast}</div>}
       {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {busLine && <div className="city-bus-line" role="status">{busLine}</div>}
       {fishing && <div className="city-session-title" data-game="fishing">{fishPlace}</div>}
+      {smash && <div className="city-session-title" data-game="sport">Khu thể thao</div>}
       {fishing && (
         <div className="city-fish-overlay" role="dialog" aria-label="Câu cá">
           <div className="city-fish-track" aria-hidden="true">
@@ -371,6 +398,21 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
             </ol>
             <button className="city-action-pill" type="button" onClick={wish}>Ước nguyện (1 Xu)</button>
             {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
+          </div>
+        </div>
+      )}
+
+      {smash && (
+        <div className="city-fish-overlay" role="dialog" aria-label="Tập đập cầu">
+          <div className="city-fish-track" aria-hidden="true">
+            <span className="city-fish-zone" />
+            <span className="city-fish-marker" style={{ left: `${Math.round(smashProgress * 100)}%` }} />
+          </div>
+          <p className="city-npc-line">{smashLine ?? 'Bấm khi vòng vào vùng xanh'}</p>
+          <div className="city-dialogue-actions">
+            <button className="city-action-pill" type="button" onClick={smashNow}>Đập!</button>
+            <button className="city-talk" type="button" onClick={() => { setTalkTo('keeper'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
+            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setSmash(false)}>✕</button>
           </div>
         </div>
       )}

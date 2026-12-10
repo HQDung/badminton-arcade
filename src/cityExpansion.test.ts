@@ -18,7 +18,7 @@ describe('city expansion shell', () => {
 
   it('routes from the gate area to the far west and to the north', () => {
     expect(route({ x: -20, z: 29 }, { x: -160, z: 40 }, true).length).toBeGreaterThan(0)
-    expect(route({ x: -20, z: 29 }, { x: -70, z: 70 }, true).length).toBeGreaterThan(0)
+    expect(route({ x: -20, z: 29 }, { x: -70, z: 66 }, true).length).toBeGreaterThan(0)
   })
 
   it('makes the park lake solid and the pier walkable', () => {

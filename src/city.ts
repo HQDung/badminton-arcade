@@ -12,7 +12,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityProps, citySquare, cityStreet, cityWestLand,
-  foodStalls, marketStalls, nursingHome, parkLake, pierDeck, pierRails, raceTrack, wallThickness,
+  allotmentPlots, foodStalls, marketStalls, nursingHome, parkLake, pierDeck, pierRails, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -162,6 +162,31 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#fff8e8', -174.4, 1.1, 45.5, 1.0, 1.0, 0.06)
     block('#8a5a3b', -176, 0.3, 39.0, 1.4, 0.12, 0.4)
     signs.push(gymSign(scene, geometry, 'BẾN TÀU NHỎ', '#7ee08a', -172, 2.2, 41, 2.4, 0.6, Math.PI / 2))
+  }
+
+  // P4a: sports corner (half-court, ping-pong, keeper) and allotment gardens.
+  {
+    block('#5f8f6a', -140, 0.02, 55, 8, 0.02, 8)
+    for (const z of [51.5, 58.5]) block('#f4efe3', -140, 0.03, z, 8, 0.012, 0.08)
+    for (const x of [-143.8, -136.2]) block('#f4efe3', x, 0.03, 55, 0.08, 0.012, 7)
+    block('#f4efe3', -140, 0.03, 55, 0.08, 0.012, 7)
+    for (const side of [-1, 1]) block('#6d6a63', -140 + side * 4, 1.1, 55, 0.14, 2.2, 0.14)
+    block('#e8e2d2', -140, 1.3, 55, 8, 0.9, 0.04)
+    block('#8a5a3b', -140, 0.35, 50, 2.0, 0.14, 0.4)
+    block('#3f6b8a', -132, 0.7, 55, 2.6, 0.1, 1.5)
+    block('#e8e2d2', -132, 0.76, 55, 2.6, 0.02, 0.05)
+    for (const dx of [-1.1, 1.1]) for (const dz of [-0.6, 0.6]) block('#5d4029', -132 + dx, 0.35, 55 + dz, 0.1, 0.7, 0.1)
+    block('#d34b3f', -133.4, 0.82, 55.5, 0.3, 0.05, 0.4)
+    block('#d34b3f', -130.6, 0.82, 54.5, 0.3, 0.05, 0.4)
+    person(-137, 52.5, '#a8c9a0', '#3c4148', 0)
+    for (const plot of allotmentPlots) {
+      const cx = (plot.x0 + plot.x1) / 2
+      const cz = (plot.z0 + plot.z1) / 2
+      block('#6b4b32', cx, 0.08, cz, plot.x1 - plot.x0, 0.16, plot.z1 - plot.z0)
+      for (let i = -2; i <= 2; i++) block('#7ee08a', cx + i * 0.9, 0.2, cz, 0.2, 0.18, 0.2)
+    }
+    block('#8d9aa8', -66, 0.2, 68, 0.4, 0.4, 0.4)
+    block('#7ad0ff', -66, 0.45, 68, 0.3, 0.1, 0.1)
   }
 
   // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.
