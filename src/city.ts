@@ -7,6 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
+import { pointAt, sectorCheckpoints, trackLength } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -379,6 +380,56 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
   pathWalker(-68, 41, -64, 37, '#8fd0c0', '#3c4148', 0.8, 1.7)
+
+  // --- Binh Minh Grand Prix: ribbon, rails, pillars, gantry and sector signs ---
+  const gpStats = { slabs: 0, railParts: 0, pillarParts: 0 }
+  {
+    const length = trackLength()
+    const step = 2
+    let slabs = 0
+    let railParts = 0
+    let pillarParts = 0
+    for (let s = 0; s < length; s += step) {
+      const a = pointAt(s)
+      const b = pointAt(s + step)
+      const elevated = a.y > 1
+      const mx = (a.x + b.x) / 2
+      const mz = (a.z + b.z) / 2
+      const my = (a.y + b.y) / 2
+      const spanX = Math.abs(b.x - a.x) + 3
+      const spanZ = Math.abs(b.z - a.z) + 3
+      block(elevated ? '#5f6b6d' : '#c9c1b0', mx, my, mz, spanX, 0.18, spanZ)
+      slabs++
+      if (elevated) {
+        if (spanX >= spanZ) {
+          block('#d3f65a', mx, my + 0.34, mz - 1.5, spanX, 0.5, 0.14)
+          block('#d3f65a', mx, my + 0.34, mz + 1.5, spanX, 0.5, 0.14)
+        } else {
+          block('#d3f65a', mx - 1.5, my + 0.34, mz, 0.14, 0.5, spanZ)
+          block('#d3f65a', mx + 1.5, my + 0.34, mz, 0.14, 0.5, spanZ)
+        }
+        railParts += 2
+      }
+    }
+    for (let s = 0; s < length; s += 6) {
+      const p = pointAt(s)
+      if (p.y > 0.4) {
+        block('#8d9aa8', p.x, p.y / 2, p.z, 0.5, p.y, 0.5)
+        pillarParts++
+      }
+    }
+    // Start gantry over the (-58, 20) straight with a chequered line.
+    const start = pointAt(0)
+    for (const side of [-2.1, 2.1]) block('#8d9aa8', start.x + side, 2.4, start.z, 0.4, 4.8, 0.4)
+    block('#d3f65a', start.x, 4.6, start.z, 4.6, 0.4, 0.5)
+    for (let i = 0; i < 8; i++) block(i % 2 ? '#f4efe3' : '#13252a', start.x - 1.4 + i * 0.4, 0.12, start.z, 0.4, 0.06, 1.2)
+    for (const { sector, at } of sectorCheckpoints()) {
+      const p = pointAt(at)
+      gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6)
+    }
+    // Expose the primitive count for the phase report.
+    Object.assign(gpStats, { slabs, railParts, pillarParts })
+  }
 
   // Residents stroll back and forth inside the buildings.
   const walkerObserver = scene.onBeforeRenderObservable.add(() => {
@@ -910,5 +961,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace, grandPrix: gpStats }
 }
