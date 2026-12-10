@@ -190,6 +190,8 @@ export const cityStops = {
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9), label: 'Chị bán chè', pill: 'Nói chuyện', tagline: '' },
   river: { x: -20.0, z: 29.0, bounds: around(-20.0, 29.0, 1.0, 0.8), label: 'Bờ sông', pill: 'Câu cá', tagline: 'Câu cá thư giãn' },
   bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8), label: 'Bến xe buýt', pill: 'Đợi xe', tagline: 'Xe buýt Bình Minh' },
+  cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0), label: 'Chợ Bình Minh', pill: 'Mua đồ', tagline: 'Chợ đầu phố' },
+  'am-thuc': { x: -60.0, z: 55.0, bounds: around(-60.0, 55.0, 3.0, 8.0), label: 'Phố ẩm thực', pill: 'Mua ăn', tagline: 'Đồ ăn nóng' },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -198,7 +200,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   nursing: 'home', race: 'sport', grocery: 'shop', pho: 'food', cafe: 'food',
   square: 'play', garden: 'nature', park: 'nature',
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
-  river: 'nature', bus: 'home',
+  river: 'nature', bus: 'home', cho: 'shop', 'am-thuc': 'food',
 }
 
 // Building footprints and street furniture the player can bump into in the city.

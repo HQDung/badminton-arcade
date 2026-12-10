@@ -30,6 +30,8 @@ import {
   shoeGag,
   walletDelta,
   groupStopsForMap,
+  marketItems,
+  foodItems,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -130,6 +132,17 @@ describe('fishing', () => {
     expect(fishRingProgress(-10)).toBe(0)
     expect(fishRingProgress(800, 1600)).toBe(0.5)
     expect(fishRingProgress(99999, 1600)).toBe(1)
+  })
+})
+
+describe('market and food items', () => {
+  it('keeps prices in range and ids unique across both lists', () => {
+    const all = [...marketItems, ...foodItems]
+    for (const item of all) {
+      expect(item.price).toBeGreaterThanOrEqual(5)
+      expect(item.price).toBeLessThanOrEqual(12)
+    }
+    expect(new Set(all.map((item) => item.id)).size).toBe(all.length)
   })
 })
 

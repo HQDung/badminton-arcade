@@ -13,7 +13,7 @@ import { canTapRetry } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
 import {
-  advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, localDay, newQuest,
+  advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, foodItemIds, localDay, newQuest,
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
@@ -450,7 +450,7 @@ export function App() {
     saveSetting(xuStorageKey, String(result.wallet.xu))
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
     if (item.id === 'banh-mi') advanceCity('bread')
-    grantStamp('shop')
+    grantStamp(foodItemIds.includes(item.id) ? 'eat' : 'shop')
   }
 
   function handleSpend(price: number) {

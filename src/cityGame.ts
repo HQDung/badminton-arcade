@@ -60,6 +60,23 @@ export const phoMenu: readonly { id: PhoChoice; name: string; price: number; gos
   { id: 'dac-biet', name: 'Phở đặc biệt', price: 15, gossip: 'Cô Ba: ăn đặc biệt là chắc bụng.' },
 ]
 
+export const marketItems: readonly ShopItem[] = [
+  { id: 'cam-sanh', name: 'Cam sành', price: 5 },
+  { id: 'xoai', name: 'Xoài', price: 8 },
+  { id: 'hoa-cuc', name: 'Hoa cúc', price: 6 },
+  { id: 'keo-dua', name: 'Kẹo dừa', price: 12 },
+]
+
+export const foodItems: readonly ShopItem[] = [
+  { id: 'banh-mi-stall', name: 'Bánh mì', price: 10 },
+  { id: 'che', name: 'Chè', price: 8 },
+  { id: 'nuoc-mia', name: 'Nước mía', price: 6 },
+]
+
+export const marketGreetings = ['Chợ sớm đông vui ghê!', 'Cam sành mới hái đó nha.']
+export const foodGreetings = ['Ăn gì chưa cháu?', 'Nước mía mát lắm, uống đi.']
+export const foodItemIds: readonly string[] = foodItems.map((item) => item.id)
+
 export const cafeMenu: readonly ShopItem[] = [
   { id: 'nuoc', name: 'Nước suối', price: 5 },
   { id: 'ca-phe-sua', name: 'Cà phê sữa', price: 9 },

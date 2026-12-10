@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  anhTiGreetings, cafeMenu, fishRingProgress, fishTap, groceryItems, groupStopsForMap, npcLine, npcRoster, phoMenu,
+  anhTiGreetings, cafeMenu, fishRingProgress, fishTap, foodGreetings, foodItems, groceryItems, groupStopsForMap,
+  marketGreetings, marketItems, npcLine, npcRoster, phoMenu,
   questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
   type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampId, type Wallet,
 } from './cityGame'
 
-const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe']
+const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe', 'cho', 'am-thuc']
 const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che'])
 
@@ -156,6 +157,22 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const isActivity = activityStops.includes(stop)
   const close = () => setOpenSheet(false)
   const npc = talkTo ? npcRoster.find((entry) => entry.id === talkTo) : undefined
+
+  const productList = (items: readonly ShopItem[]) => (
+    <div className="city-product-list">
+      {items.map((item) => {
+        const afford = wallet.xu >= item.price
+        return (
+          <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
+            onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
+            <span className="city-product-name">{item.name}</span>
+            <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
+            <span className="city-product-price" data-short={!afford}>{afford ? `${item.price} Xu` : 'Thiếu Xu'}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 
   function openStop() {
     if (stop === 'garden') {
@@ -317,6 +334,20 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
                 </button>
                 <p className="city-npc-line">Mây: ngồi chơi, mèo Sóng lon ton theo bạn đó.</p>
                 <button className="city-talk" type="button" onClick={() => { setTalkTo('may'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
+              </>
+            )}
+
+            {stop === 'cho' && (
+              <>
+                {productList(marketItems)}
+                <p className="city-npc-line">{marketGreetings[greet % marketGreetings.length]}</p>
+              </>
+            )}
+
+            {stop === 'am-thuc' && (
+              <>
+                {productList(foodItems)}
+                <p className="city-npc-line">{foodGreetings[greet % foodGreetings.length]}</p>
               </>
             )}
           </div>
