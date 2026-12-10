@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cityStops, type CityStop } from './walkmap'
+import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
   anhTiGreetings, cafeMenu, fishRingProgress, fishTap, groceryItems, npcLine, npcRoster, phoMenu,
   questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
@@ -110,6 +110,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   if (!stop) return passportUi
   const info = cityStops[stop]
   const npcId = npcStopMap[stop]
+  const zone = cityZones[stop]
   const isShop = shopStops.includes(stop)
   const isActivity = activityStops.includes(stop)
   const close = () => setOpenSheet(false)
@@ -153,7 +154,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   return (
     <>
       <div id="city-place-banner" className="city-place-banner" data-visible={banner} aria-hidden={!banner}>
-        <strong>{info.label}</strong>
+        <strong><span className="city-zone-dot" data-zone={zone} aria-hidden="true" />{info.label}</strong>
         <span>{info.tagline}</span>
       </div>
 
@@ -178,13 +179,21 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
 
       {isShop || isActivity ? (
         !openSheet && !boardOpen && (
-          <button id="city-action-pill" className="city-action-pill" type="button" onClick={openStop}>{info.pill}</button>
+          <button id="city-action-pill" className="city-action-bar" data-zone={zone} type="button" onClick={openStop}>
+            <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
+            <span className="city-action-verb">{info.pill}</span>
+            <span className="city-action-place">{info.label}</span>
+          </button>
         )
       ) : null}
 
       {npcId && !talkTo && (
-        <button id="city-action-pill" className="city-action-pill" type="button"
-          onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
+        <button id="city-action-pill" className="city-action-bar" data-zone={zone} type="button"
+          onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
+          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
+          <span className="city-action-verb">Nói chuyện</span>
+          <span className="city-action-place">{info.label}</span>
+        </button>
       )}
 
       {isShop && openSheet && (
