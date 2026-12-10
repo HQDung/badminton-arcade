@@ -3,8 +3,9 @@ import type { NextShot, PlayerRole, Side } from './protocol.ts'
 export type PvpPoint = { x: number; y: number; z: number }
 
 export const PVP_NEAR_Z = 4.45
-export const PVP_FAR_Z = -5.45
+export const PVP_FAR_Z = -PVP_NEAR_Z
 export const PVP_CORNER_X = 2.25
+export const PVP_CONTACT_Y = 1.55
 
 /**
  * Maps a server-canonical side ('left' | 'right') into the local viewer's
@@ -24,21 +25,25 @@ export function pvpShuttlePoint(shot: NextShot, localRole: PlayerRole, serverNow
   const duration = Math.max(1, shot.contactAt - shot.launchedAt)
   const rawT = (serverNow - shot.launchedAt) / duration
   const t = Math.max(0, Math.min(1.15, rawT))
-  const incomingToMe = shot.targetPlayer === localRole
-
-  const fromZ = incomingToMe ? PVP_FAR_Z : PVP_NEAR_Z
-  const toZ = incomingToMe ? PVP_NEAR_Z : PVP_FAR_Z
-  const targetX = viewCornerX(shot.side, localRole)
-  const fromX = 0
-
-  const z = fromZ + (toZ - fromZ) * Math.min(1, t)
-  const x = fromX + (targetX - fromX) * Math.min(1, t)
-  const clampedT = Math.min(1, t)
-  const arcHeight = 2.65
+  const incomingToHost = shot.targetPlayer === 'host'
+  const toZ = incomingToHost ? PVP_NEAR_Z : PVP_FAR_Z
+  const fromZ = shot.from?.z ?? (incomingToHost ? PVP_FAR_Z : PVP_NEAR_Z)
+  const fromX = shot.from?.x ?? 0
+  const fromY = shot.from?.y ?? PVP_CONTACT_Y
+  const targetX = viewCornerX(shot.side, 'host')
+  const progress = Math.min(1, t)
+  let z = fromZ + (toZ - fromZ) * progress
+  let x = fromX + (targetX - fromX) * progress
+  // Preserve net clearance when a late return begins below the usual contact height.
+  const arc = 2.65 + 2 * Math.max(0, PVP_CONTACT_Y - fromY)
   const y = t <= 1
-    ? Math.max(0.25, 1.55 + arcHeight * clampedT * (1 - clampedT))
-    : Math.max(0.1, 1.55 - (t - 1) * 8)
+    ? fromY + (PVP_CONTACT_Y - fromY) * t + arc * t * (1 - t)
+    : Math.max(0.1, PVP_CONTACT_Y - (t - 1) * 8)
 
+  if (localRole === 'guest') {
+    x = -x
+    z = -z
+  }
   return { x, y, z }
 }
 
@@ -50,8 +55,8 @@ export function pvpTimingCue(
   if (!shot || shot.targetPlayer !== localRole) return 'closed'
   if (serverNow < shot.launchedAt) return 'closed'
   const offset = Math.abs(serverNow - shot.contactAt)
-  if (offset <= 80) return 'precise'
-  if (offset <= 270) return 'open'
+  if (offset <= (shot.perfectWindowMs ?? 80)) return 'precise'
+  if (offset <= shot.deadlineAt - shot.contactAt) return 'open'
   return 'closed'
 }
 

@@ -3,10 +3,14 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer'
 import { sunsetPosition } from './sunsetSky'
 
+export type ShoreBounds = readonly [x: number, z: number, halfWidth: number, halfDepth: number]
+
 export class OceanSunGlint extends MaterialPluginBase {
   strength = 1
+  time = 0
 
-  constructor(material: StandardMaterial) {
+  constructor(material: StandardMaterial, private readonly shore: readonly [ShoreBounds, ShoreBounds, ShoreBounds],
+    private readonly dockX: number) {
     super(material, 'OceanSunGlint', 200)
     this._enable(true)
   }
@@ -15,32 +19,94 @@ export class OceanSunGlint extends MaterialPluginBase {
     return {
       ubo: [
         { name: 'oceanSunPosition', size: 3, type: 'vec3' },
-        { name: 'oceanSunStrength', size: 1, type: 'float' },
+        { name: 'oceanConditions', size: 3, type: 'vec3' },
+        { name: 'oceanIsland', size: 4, type: 'vec4' },
+        { name: 'oceanWestBank', size: 4, type: 'vec4' },
+        { name: 'oceanEastBank', size: 4, type: 'vec4' },
       ],
-      fragment: 'uniform vec3 oceanSunPosition;\nuniform float oceanSunStrength;',
+      fragment: `
+uniform vec3 oceanSunPosition;
+uniform vec3 oceanConditions;
+uniform vec4 oceanIsland;
+uniform vec4 oceanWestBank;
+uniform vec4 oceanEastBank;`,
     }
   }
 
   bindForSubMesh(uniforms: UniformBuffer) {
     uniforms.updateFloat3('oceanSunPosition', sunsetPosition.x, sunsetPosition.y, sunsetPosition.z)
-    uniforms.updateFloat('oceanSunStrength', this.strength)
+    uniforms.updateFloat3('oceanConditions', this.strength, this.time, this.dockX)
+    const island = this.shore[0]
+    const west = this.shore[1]
+    const east = this.shore[2]
+    uniforms.updateFloat4('oceanIsland', island[0], island[1], island[2], island[3])
+    uniforms.updateFloat4('oceanWestBank', west[0], west[1], west[2], west[3])
+    uniforms.updateFloat4('oceanEastBank', east[0], east[1], east[2], east[3])
   }
 
   getCustomCode(shaderType: string) {
     if (shaderType !== 'fragment') return null
     return {
+      CUSTOM_FRAGMENT_DEFINITIONS: `
+float oceanEdgeDistance(vec2 point, vec4 bounds) {
+  vec2 edge = abs(point - bounds.xy) - bounds.zw;
+  return max(edge.x, edge.y);
+}`,
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
+  vec2 oceanXZ = vPositionW.xz;
+  vec2 oceanPixel = floor(oceanXZ * 5.0) * 0.2;
+  float oceanFootprint = max(length(dFdx(oceanXZ)), length(dFdy(oceanXZ)));
+  float oceanNear = 1.0 - smoothstep(20.0, 105.0, distance(vEyePosition.xyz, vPositionW));
+  float oceanDetail = oceanNear * (1.0 - smoothstep(0.14, 0.60, oceanFootprint));
+  float oceanTime = oceanConditions.y;
+  float oceanCross = sin(dot(oceanPixel, vec2(-1.9, 2.8)) - oceanTime * 1.6);
+  float oceanRoll = sin(dot(oceanPixel, vec2(1.1, 4.3)) + oceanTime * 2.1 + 0.65 * oceanCross);
+  float oceanCrest = smoothstep(0.68, 0.96, oceanRoll) * (0.5 + 0.5 * oceanCross);
+  float oceanChop = smoothstep(0.65, 0.98, oceanCross) * (0.55 - 0.45 * oceanRoll);
+  baseColor.rgb = mix(vec3(0.09, 0.24, 0.36), baseColor.rgb, 0.62 * oceanDetail);
+  // Keep broad color bands after the stepped crests are too small to resolve.
+  float oceanSwell = sin(dot(oceanXZ, vec2(0.31, 0.52)) + oceanTime * 0.7);
+  float oceanSwellDetail = oceanNear * (1.0 - smoothstep(0.60, 1.80, oceanFootprint));
+  baseColor.rgb += vec3(0.012, 0.028, 0.042) * oceanSwell * oceanSwellDetail * (1.0 - oceanDetail);
+  baseColor.rgb += vec3(0.12, 0.26, 0.34) * (0.82 * oceanCrest + 0.52 * oceanChop) * oceanDetail;
+  normalW = normalize(mix(vec3(0.0, 1.0, 0.0), normalW, oceanDetail));`,
       CUSTOM_FRAGMENT_BEFORE_FOG: `
 {
-  // Compare the view ray to the reflection of the same sun used in the sky.
-  vec3 sunRay = reflect(normalize(vPositionW - oceanSunPosition), vec3(0.0, 1.0, 0.0));
+  // The sky sun and both wave directions drive the glint, even without the mirror.
+  vec3 waveNormal = normalize(vec3(0.027 * oceanCross * oceanDetail, 1.0, 0.033 * oceanRoll * oceanDetail));
+  vec3 sunRay = reflect(normalize(vPositionW - oceanSunPosition), waveNormal);
   vec3 across = normalize(vec3(sunRay.z, 0.0, -sunRay.x));
   float width = abs(dot(viewDirectionW, across));
   float height = abs(viewDirectionW.y - sunRay.y);
-  float glint = (1.0 - smoothstep(0.025, 0.105, width)) * (1.0 - smoothstep(0.015, 0.16, height));
-  glint *= smoothstep(0.96, 0.985, dot(sunRay, viewDirectionW));
-  // Pick up the moving crests from the existing pixel-art water texture.
-  float crest = smoothstep(0.11, 0.31, baseColor.r);
-  color.rgb += vec3(1.0, 0.59, 0.25) * glint * (0.12 + 0.7 * crest) * oceanSunStrength;
+  float glint = (1.0 - smoothstep(0.025, 0.14, width)) * (1.0 - smoothstep(0.03, 0.21, height));
+  glint *= smoothstep(0.955, 0.99, dot(sunRay, viewDirectionW));
+  color.rgb += vec3(1.0, 0.59, 0.25) * glint * (0.30 + oceanDetail * (0.83 * oceanCrest + 0.35 * oceanChop)) * oceanConditions.x;
+
+  float shore = min(oceanEdgeDistance(oceanXZ, oceanIsland),
+    min(oceanEdgeDistance(oceanXZ, oceanWestBank), oceanEdgeDistance(oceanXZ, oceanEastBank)));
+  vec3 foamColor = mix(vec3(0.29, 0.43, 0.56), vec3(0.83, 0.94, 0.96), oceanConditions.x);
+  if (shore >= 0.0 && shore < 4.5) {
+    // One crest travels inward, then the wash widens at impact and fades at the wall.
+    // Sixteen cycles fit the existing oceanTime wrap without a phase jump.
+    float phase = fract(oceanTime * (0.8 / 3.14159265));
+    float crestDistance = 3.8 - 5.3 * phase;
+    float crestWidth = 0.26 + 0.08 * oceanCross;
+    float crest = (1.0 - smoothstep(0.10, crestWidth, abs(shore - crestDistance)))
+      * smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.64, 0.80, phase));
+    float wash = smoothstep(0.61, 0.75, phase) * (1.0 - smoothstep(0.77, 0.99, phase));
+    float foamWidth = max(0.26, mix(0.20, 1.60, wash) + 0.10 * oceanRoll);
+    float foam = wash * (1.0 - smoothstep(0.25, foamWidth, shore));
+    float surfDetail = oceanNear * (1.0 - smoothstep(0.20, 0.70, oceanFootprint));
+    color.rgb = mix(color.rgb, foamColor, (0.68 * crest + 0.85 * foam) * surfDetail);
+  }
+
+  float postZ = 31.0 + 3.4 * clamp(floor((oceanPixel.y - 31.0) / 3.4 + 0.5), -1.0, 1.0);
+  float postEdge = max(abs(oceanPixel.x - oceanConditions.z), abs(oceanPixel.y - postZ)) - 0.18;
+  if (postEdge >= 0.0 && postEdge < 1.0) {
+    float wash = 0.20 * oceanRoll + 0.13 * oceanCross;
+    float foam = (1.0 - smoothstep(0.31, 0.61, postEdge - wash)) * (0.54 + 0.38 * oceanChop);
+    color.rgb = mix(color.rgb, foamColor, foam * oceanDetail);
+  }
 }`,
     }
   }

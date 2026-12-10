@@ -1,4 +1,4 @@
-import { parseServerMessage, type ClientMessage, type ServerMessage, type Side } from './protocol.ts'
+import { parseServerMessage, type PvpVenue, type ClientMessage, type ServerMessage, type Side } from './protocol.ts'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected'
 
@@ -178,8 +178,8 @@ export class PvpClient {
     return true
   }
 
-  createRoom(reconnectToken?: string): boolean {
-    return this.send({ type: 'create_room', reconnectToken })
+  createRoom(reconnectToken?: string, venue?: PvpVenue): boolean {
+    return this.send({ type: 'create_room', reconnectToken, venue })
   }
 
   joinRoom(roomCode: string, reconnectToken?: string): boolean {

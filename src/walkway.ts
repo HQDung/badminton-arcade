@@ -1,6 +1,6 @@
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
-import { OceanSunGlint } from './oceanSunGlint'
+import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Constants } from '@babylonjs/core/Engines/constants'
@@ -293,9 +293,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const seawallTop = -0.14
   block('#d6c6b2', 0, (foundationY + seawallTop) / 2, islandCentre,
     2 * (plaza.x1 + 1.1), seawallTop - foundationY, islandLength)
-  for (const [side, z, depth] of [[-1, 14.5, 53], [1, 8, 38]]) {
-    block('#8f7566', side * (plaza.x1 + 3.5), (foundationY - 0.52) / 2, z, 5.2, -0.52 - foundationY, depth)
-    block('#4f7842', side * (plaza.x1 + 3.5), -0.34, z, 5.2, 0.36, depth)
+  const westBank: ShoreBounds = [-(plaza.x1 + 3.5), 14.5, 2.6, 26.5]
+  const eastBank: ShoreBounds = [plaza.x1 + 3.5, 8, 2.6, 19]
+  for (const [x, z, halfWidth, halfDepth] of [westBank, eastBank]) {
+    block('#8f7566', x, (foundationY - 0.52) / 2, z, halfWidth * 2, -0.52 - foundationY, halfDepth * 2)
+    block('#4f7842', x, -0.34, z, halfWidth * 2, 0.36, halfDepth * 2)
   }
 
   // Animated pixel-art deep sunset ocean surface (1 draw call).
@@ -329,25 +331,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   deckNet.color = Color3.FromHexString('#244c46')
   deckNet.alpha = 0.68
 
-  const oceanRipples = makeOceanRippleTexture(scene, 34, 30)
   const oceanMat = paint('sunset ocean surface', '#ffffff')
-  oceanMat.diffuseTexture = oceanRipples.texture
+  oceanMat.diffuseTexture = makeOceanRippleTexture(scene, 34, 30).texture
   oceanMat.specularColor = Color3.Black()
   const oceanMesh = CreateGround('sunset ocean surface', { width: 340, height: 300 }, scene)
-  const oceanSunGlint = new OceanSunGlint(oceanMat)
+  const oceanSunGlint = new OceanSunGlint(oceanMat,
+    [[0, islandCentre, plaza.x1 + 1.1, islandLength / 2], westBank, eastBank], 21.65 + balconyOffset)
   oceanMesh.position.set(0, seaY, 18)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
-
-  // Crisp stepped white voxel sea foam hugging the seawall perimeter & balcony pilings.
-  for (const side of [-1, 1]) {
-    block('#dff4f8', side * (plaza.x1 + 1.45), seaY + 0.09, islandCentre, 0.72, 0.05, islandLength)
-    block('#b6e1eb', side * (plaza.x1 + 2.12), seaY + 0.06, islandCentre, 0.58, 0.04, islandLength)
-  }
-  block('#dff4f8', 0, seaY + 0.09, islandBack - 0.35, 2 * (plaza.x1 + 1.8), 0.05, 0.72)
-  block('#dff4f8', 0, seaY + 0.09, islandFront + 0.3, 2 * (plaza.x1 + 1.8), 0.05, 0.72)
-  block('#dff4f8', 21.85 + balconyOffset, seaY + 0.10, 31.0, 0.55, 0.05, 7.9)
 
   // Glowing square voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
   const sunGlowMat = paint('sunset voxel sun', '#ffffff', 1)
@@ -1026,7 +1019,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   })
   let lastVisitorFrame = 0
   function animateVisitors(now: number, moving = true) {
-    stepShaderFx(now, moving && !reduced && fxState.waving)
+    stepShaderFx(now, moving && !reduced && fxState.waving, oceanSunGlint)
     if (moving && now - lastVisitorFrame < 50) return false
     lastVisitorFrame = now
     visitorNodes.forEach(({ root, duck, path }, index) => {
@@ -1036,7 +1029,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       duck.walk(pose.stride, pose.moving, pose.bounceY)
     })
     if (moving) {
-      oceanRipples.update(now)
       updateButterflies(now)
       updateCoastalBoats(now)
       updateBirds(now)
@@ -1105,6 +1097,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   function apply() {
     const motion = fxState.waving && !reduced
     fxUniforms.wave = motion ? 1 : 0
+    if (!motion) oceanSunGlint.time = 0
     glowLayer.isEnabled = fxState.bloom && enabled && !reduced
     const shadowsOn = fxState.shadows && enabled
     if (sunsetKey.shadowEnabled !== shadowsOn) {

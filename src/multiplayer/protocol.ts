@@ -1,3 +1,4 @@
+export type PvpVenue = 'ship' | 'stadium'
 export type PlayerRole = 'host' | 'guest'
 export type Side = 'left' | 'right'
 export type RoomPhase = 'waiting' | 'ready' | 'playing' | 'finished'
@@ -10,7 +11,9 @@ export const ROOM_CODE_LENGTH = 4
 export type NextShot = {
   shotId: number
   targetPlayer: PlayerRole
-  side: Side
+  side: Side // Host court coordinates
+  from?: { x: number; y: number; z: number } // Host court coordinates
+  perfectWindowMs?: number // Effective server window, including network compensation
   launchedAt: number
   contactAt: number
   deadlineAt: number
@@ -24,7 +27,7 @@ export type RoomPlayerInfo = {
 }
 
 export type ClientMessage =
-  | { type: 'create_room'; reconnectToken?: string }
+  | { type: 'create_room'; venue?: PvpVenue; reconnectToken?: string }
   | { type: 'join_room'; roomCode: string; reconnectToken?: string }
   | { type: 'ready'; ready?: boolean }
   | { type: 'swing'; shotId: number; side: Side; clientAt: number }
@@ -35,8 +38,8 @@ export type ClientMessage =
 export type ServerMessage =
   | { type: 'room_created'; roomCode: string; role: 'host'; reconnectToken: string }
   | { type: 'room_joined'; roomCode: string; role: PlayerRole; reconnectToken: string }
-  | { type: 'room_state'; roomCode: string; state: RoomPhase; players: RoomPlayerInfo[]; streak: number; currentShot: NextShot | null }
-  | { type: 'match_start'; roomCode: string; seed: number; serverStartAt: number; firstTurn: PlayerRole; firstShot: NextShot }
+  | { type: 'room_state'; venue?: PvpVenue; roomCode: string; state: RoomPhase; players: RoomPlayerInfo[]; streak: number; currentShot: NextShot | null }
+  | { type: 'match_start'; venue?: PvpVenue; roomCode: string; seed: number; serverStartAt: number; firstTurn: PlayerRole; firstShot: NextShot }
   | { type: 'shot_result'; shotId: number; hitter: PlayerRole; side: Side; quality: ShotQuality; nextShot: NextShot | null; streak: number }
   | { type: 'match_end'; winner: PlayerRole; reason: MatchEndReason; streak: number }
   | { type: 'pong'; clientAt: number; serverAt: number }
@@ -60,6 +63,10 @@ function isNonNegativeInt(value: unknown): value is number {
 
 function isSide(value: unknown): value is Side {
   return value === 'left' || value === 'right'
+}
+
+function isOptionalVenue(value: unknown): value is PvpVenue | undefined {
+  return value === undefined || value === 'ship' || value === 'stadium'
 }
 
 function isRole(value: unknown): value is PlayerRole {
@@ -114,6 +121,9 @@ function isNextShot(value: unknown): value is NextShot {
     isNonNegativeInt(value.shotId) &&
     isRole(value.targetPlayer) &&
     isSide(value.side) &&
+    (value.from === undefined || (isRecord(value.from) &&
+      isFiniteNumber(value.from.x) && isFiniteNumber(value.from.y) && isFiniteNumber(value.from.z))) &&
+    (value.perfectWindowMs === undefined || isNonNegativeInt(value.perfectWindowMs)) &&
     isFiniteNumber(value.launchedAt) &&
     isFiniteNumber(value.contactAt) &&
     isFiniteNumber(value.deadlineAt)
@@ -137,10 +147,11 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
 
   switch (msg.type) {
     case 'create_room':
+      if (!isOptionalVenue(msg.venue)) return { ok: false, error: 'Sân đấu không hợp lệ' }
       if (!isOptionalToken(msg.reconnectToken)) {
         return { ok: false, error: 'reconnectToken không hợp lệ' }
       }
-      return { ok: true, value: { type: 'create_room', reconnectToken: msg.reconnectToken } }
+      return { ok: true, value: { type: 'create_room', ...(msg.venue === undefined ? {} : { venue: msg.venue }), reconnectToken: msg.reconnectToken } }
 
     case 'join_room': {
       if (typeof msg.roomCode !== 'string') {
@@ -205,6 +216,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
 
     case 'room_state':
       if (
+        !isOptionalVenue(msg.venue) ||
         typeof msg.roomCode !== 'string' ||
         !isRoomPhase(msg.state) ||
         !Array.isArray(msg.players) ||
@@ -218,6 +230,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
         ok: true,
         value: {
           type: 'room_state',
+          ...(msg.venue === undefined ? {} : { venue: msg.venue }),
           roomCode: msg.roomCode,
           state: msg.state,
           players: msg.players,
@@ -228,6 +241,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
 
     case 'match_start':
       if (
+        !isOptionalVenue(msg.venue) ||
         typeof msg.roomCode !== 'string' ||
         !isNonNegativeInt(msg.seed) ||
         !isFiniteNumber(msg.serverStartAt) ||
@@ -240,6 +254,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
         ok: true,
         value: {
           type: 'match_start',
+          ...(msg.venue === undefined ? {} : { venue: msg.venue }),
           roomCode: msg.roomCode,
           seed: msg.seed,
           serverStartAt: msg.serverStartAt,

@@ -20,6 +20,7 @@ import {
   type NextShot,
   type PlayerRole,
   type RoomPhase,
+  type PvpVenue,
   type RoomPlayerInfo,
   type ServerMessage,
 } from './multiplayer/protocol'
@@ -29,6 +30,7 @@ type PvpState = {
   roomCode: string
   role: PlayerRole | null
   reconnectToken: string
+  venue: PvpVenue
   roomState: RoomPhase
   players: RoomPlayerInfo[]
   streak: number
@@ -45,6 +47,7 @@ const initialPvpState: PvpState = {
   roomCode: '',
   role: null,
   reconnectToken: '',
+  venue: 'stadium',
   roomState: 'waiting',
   players: [],
   streak: 0,
@@ -164,14 +167,14 @@ export function App() {
   const [quest, setQuest] = useState(() => readGripQuest(readSetting(gripQuestKey)))
   const questRef = useRef(quest)
   const shownPoints = rally?.points ?? 0
-  const shownStreak = rally?.streak ?? 0
+  const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
   const shownBestStreak = Math.max(bestStreak, rally?.bestStreak ?? 0)
   const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const menuOpen = walking && courtMenu.step !== 'closed'
   const missed = review?.miss
-  const incoming = rally?.phase === 'incoming' ? rally : undefined
+  const incoming = !pvp.active && rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
   const needsMove = incoming && !guide.inPosition && !guidedReceive(incoming)
   const moveVerb = movement === 'swipe' ? 'VUỐT' : 'KÉO'
@@ -184,19 +187,24 @@ export function App() {
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
   const cornerHint = openCorner ? `Góc ${openCorner === 'left' ? 'trái' : 'phải'} trống` : ''
   const movementCue = needsMove ? moveHint : ''
-  const rallyNotice = rally && (pvp.active || rally.phase !== 'return' || !rally.openCorner) ? rallyMessage(rally) : ''
+  const rallyNotice = !pvp.active && rally && (rally.phase !== 'return' || !rally.openCorner) ? rallyMessage(rally) : ''
   const tutorial = incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
   const showGesture = tutorial && incoming.feedNumber === 2
-  const showFireSmash = phase === 'playing' && rally?.phase === 'return' && rally.fireSmash
-  const showClutchSave = phase === 'playing' && rally?.phase === 'return' && rally.clutchSave
-  const showPerfectBonus = phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && (pvp.active ? rally.lastPointsDelta === 2 : rally.perfectCharge > 0)
+  const showFireSmash = !pvp.active && phase === 'playing' && rally?.phase === 'return' && rally.fireSmash
+  const showClutchSave = !pvp.active && phase === 'playing' && rally?.phase === 'return' && rally.clutchSave
+  const showPerfectBonus = !pvp.active && phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && rally.perfectCharge > 0
   const showArenaStreak = pvp.active && shownStreak >= 2
-  const perfectCharge = phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
-  const playCue = swingMiss ? reasonLabel(swingMiss)
+  const perfectCharge = !pvp.active && phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
+  const pvpResult = pvp.lastResult
+  const pvpFeedback = pvpResult?.hitter === pvp.role && pvpResult?.nextShot
+    ? pvpResult.quality === 'perfect' ? 'Đánh chuẩn!' : 'Đánh trúng!'
+    : ''
+  const playCue = pvp.active ? timingWindow ? 'CHẠM!' : pvpFeedback
+    : swingMiss ? reasonLabel(swingMiss)
     : timingWindow ? (incoming && openingServe(incoming) ? 'CHẠM ĐỂ ĐÁNH!' : 'CHẠM!')
       : guide.positionLesson === 'confirm' ? 'ĐÃ VÀO LÀN ✓'
         : (tutorial && cornerHint) || movementCue || rallyNotice || ''
-  const cueDir = !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !(tutorial && cornerHint) ? moveDir : undefined
+  const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !(tutorial && cornerHint) ? moveDir : undefined
 
 
   useEffect(() => {
@@ -333,7 +341,7 @@ export function App() {
 
   useEffect(() => {
     courtGesture.current = null
-    if (!canSwing) return
+    if (!canSwing || pvp.active) return
     function move(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight')) return
@@ -344,7 +352,7 @@ export function App() {
     }
     window.addEventListener('keydown', move)
     return () => window.removeEventListener('keydown', move)
-  }, [phase, movement, canSwing])
+  }, [phase, movement, canSwing, pvp.active])
 
   async function start(rival: Opponent = 'kiki', enter = false, unlockAudio = true) {
     const game = controller.current
@@ -418,8 +426,10 @@ export function App() {
       streak: next.streak,
       getServerNow: () => client.getServerNow(),
     }
-    if (startNew) controller.current?.startPvp(view)
-    else controller.current?.updatePvp(view)
+    if (startNew) {
+      controller.current?.selectShipCourt(next.venue === 'ship')
+      controller.current?.startPvp(view)
+    } else controller.current?.updatePvp(view)
   }
 
   function ensurePvpClient(): PvpClient {
@@ -442,6 +452,7 @@ export function App() {
             active: true,
             roomCode: msg.roomCode,
             role: msg.role,
+            venue: prev.roomCode === msg.roomCode ? prev.venue : 'stadium',
             reconnectToken: msg.reconnectToken,
             roomState: 'waiting',
             serverStartAt: null,
@@ -462,6 +473,7 @@ export function App() {
             active: true,
             roomCode: msg.roomCode,
             role: msg.role,
+            venue: prev.roomCode === msg.roomCode ? prev.venue : 'stadium',
             reconnectToken: msg.reconnectToken,
             serverStartAt: null,
             currentShot: null,
@@ -479,14 +491,19 @@ export function App() {
           const next: PvpState = {
             ...prev,
             roomCode: msg.roomCode,
+            venue: msg.venue ?? prev.venue,
             roomState: msg.state,
             players: msg.players,
             streak: msg.streak,
             currentShot: msg.currentShot,
           }
-          if (next.active) syncPvpCourt(next, false)
+          if (next.active) syncPvpCourt(next, next.venue !== prev.venue)
           return next
         })
+        if (msg.state === 'playing') {
+          setCourtMenu((prev) => ({ ...prev, step: 'closed' }))
+          setPhase('playing')
+        }
         return
       }
       if (msg.type === 'match_start') {
@@ -499,6 +516,7 @@ export function App() {
             ...prev,
             active: true,
             roomCode: msg.roomCode,
+            venue: msg.venue ?? prev.venue,
             roomState: 'playing',
             streak: 0,
             serverStartAt: msg.serverStartAt,
@@ -553,6 +571,7 @@ export function App() {
       controller.current?.stopPvp()
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
+    controller.current?.selectShipCourt(onDeck)
     controller.current?.returnToHall('inside')
     setPhase('walking')
   }
@@ -584,7 +603,7 @@ export function App() {
     try {
       const client = ensurePvpClient()
       await client.connect()
-      client.createRoom()
+      client.createRoom(undefined, onDeck ? 'ship' : 'stadium')
     } catch {
       setCourtMenu((prev) => ({
         ...prev,
@@ -644,7 +663,10 @@ export function App() {
     if (pvpRef.current.active) {
       const shot = pvpRef.current.currentShot
       if (shot && shot.targetPlayer === pvpRef.current.role) {
-        pvpClientRef.current?.sendSwing(shot.shotId, side)
+        const client = pvpClientRef.current
+        if (client && client.getServerNow() >= shot.launchedAt && client.sendSwing(shot.shotId, side)) {
+          controller.current?.previewPvpSwing(shot.shotId, side)
+        }
       }
       return
     }
@@ -727,7 +749,7 @@ export function App() {
     const dx = event.clientX - active.x
     const dy = event.clientY - active.y
     active.maxTravel = Math.max(active.maxTravel, Math.hypot(dx, dy))
-    if (movement === 'drag' && (active.draggedX || canDragCourtX(dx, dy, active.maxTravel))) {
+    if (!pvpRef.current.active && movement === 'drag' && (active.draggedX || canDragCourtX(dx, dy, active.maxTravel))) {
       active.draggedX = true
       const distance = (event.clientX - active.lastX) / event.currentTarget.clientWidth
       controller.current?.dragReceiver(distance)
@@ -744,7 +766,7 @@ export function App() {
     const dy = event.clientY - active.y
     const outcome = resolveCourtGesture(dx, dy, active.maxTravel)
     if (outcome.kind === 'swipe') {
-      if (movement === 'swipe' && outcome.x) controller.current?.stepReceiver(outcome.x)
+      if (!pvpRef.current.active && movement === 'swipe' && outcome.x) controller.current?.stepReceiver(outcome.x)
       return
     }
     if (outcome.kind === 'cancel' || active.draggedX) return
@@ -970,7 +992,8 @@ export function App() {
           {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true">☝</span>}
         </div>}
         {canSwing && <p id="receive-controls" className="visually-hidden">
-          Vuốt trái hoặc phải hoặc dùng phím mũi tên trái, phải để đổi làn. Chạm trái hoặc phải để đánh vào góc đó.
+          {pvp.active ? 'Tự động vào làn. Chạm trái hoặc phải để chọn góc đánh khi vòng sáng.'
+            : 'Vuốt trái hoặc phải hoặc dùng phím mũi tên trái, phải để đổi làn. Chạm trái hoặc phải để đánh vào góc đó.'}
         </p>}
         {canSwing && <div className="tap-zones" onPointerDown={beginCourtGesture} onPointerMove={moveCourtGesture}
           onPointerUp={endCourtGesture} onPointerCancel={cancelCourtGesture} onLostPointerCapture={cancelCourtGesture}>
@@ -1002,7 +1025,10 @@ export function App() {
                     <p className="miss-reason">
                       {pvp.matchEnd.reason === 'disconnect'
                         ? (pvp.matchEnd.winner === pvp.role ? 'Đối thủ đã rời phòng hoặc mất kết nối.' : 'Bạn đã mất kết nối.')
-                        : (pvp.matchEnd.winner === pvp.role ? 'Đối thủ đánh hụt cầu!' : 'Bạn đánh hụt cầu!')}
+                        : `${pvp.matchEnd.winner === pvp.role ? 'Đối thủ' : 'Bạn'} ${
+                          pvp.lastResult?.quality === 'early' ? 'đánh quá sớm.'
+                            : pvp.lastResult?.quality === 'late' ? 'đánh quá muộn.' : 'bỏ lượt đón cầu.'
+                        }`}
                     </p>
                   </div>
                   <div className="result-actions">

@@ -30,7 +30,8 @@ import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
 import { shipEntry, startInside, startOutside } from './walkmap'
 import { isPerfect, timingWindowFor } from './game'
-import type { Side } from './game'
+import type { Shot, Side } from './game'
+import { recoverBy } from './stroke'
 import { makeGovernor, shaderFx } from './perf'
 import { autoDepthTarget, clampReceiver, cornerX, guidedReceive, incomingContact, inRacketReach, isAtReceiver, makeRallyMatch, openCornerLesson, openingServe, opponentRecovery, predictionFloorPoint, rallyCue, rallyLiftAt, rallyShuttle, releaseAt, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, swingRecoveryMs } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing } from './rally'
@@ -38,10 +39,12 @@ import type { RacketPose } from './racketOpponent'
 import { makeShuttleFire } from './shuttleFire'
 import { anchors as shuttleAnchors, corkAxis as shuttleCorkAxis, sceneScale as shuttleScale } from './assets/court/shuttle.json'
 import type { NextShot, PlayerRole, ServerMessage } from './multiplayer/protocol'
-import { PVP_FAR_Z, PVP_NEAR_Z, pvpShuttlePoint, pvpTimingCue, viewCornerX } from './multiplayer/pvpScene'
+import { PVP_CONTACT_Y, PVP_NEAR_Z, pvpShuttlePoint, pvpTimingCue, viewCornerX } from './multiplayer/pvpScene'
 
 export type TimingCue = 'closed' | 'open' | 'precise'
 export type ReceiverGuide = { inPosition: boolean; adjustX?: boolean; showCorner?: boolean; positionLesson?: 'move' | 'confirm' }
+
+const pvpRivalZ = -5.45
 
 export type PvpCourtView = {
   localRole: PlayerRole
@@ -74,6 +77,7 @@ export type GameController = {
   start: (opponent: Opponent, enter: boolean) => void
   startPvp: (view: PvpCourtView) => void
   updatePvp: (view: PvpCourtView) => void
+  previewPvpSwing: (shotId: number, side: Side) => void
   stopPvp: () => void
   unlockAudio: () => void
   returnToHall: (spot?: 'inside' | 'outside') => void
@@ -376,6 +380,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let origin: number | undefined
   let pvpView: PvpCourtView | undefined
   let lastPvpShotId = 0
+  let pvpSwing: Shot | undefined
+  let pvpPreview: { shotId: number; swing: Shot } | undefined
+  let pvpFeedbackAge = Infinity
+  let pvpStepDistance = 0
+  const pvpContact: ContactPose = { cork: Vector3.Zero(), normal: Vector3.Zero(), age: 0 }
+  const pvpImpact = Vector3.Zero()
   const courtClock = makeCourtClock()
   const courtNow = () => courtClock.at(performance.now())
   let entrance: { started: number; lastStep: number; applause: boolean } | undefined
@@ -1027,31 +1037,33 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
 
-  function drawPvpFrame(view: PvpCourtView) {
+  function drawPvpFrame(view: PvpCourtView, delta = 0) {
+    const blend = 1 - Math.exp(-Math.min(delta, 50) / 95)
     const serverNow = view.getServerNow()
     const shot = view.currentShot
     targets.setEnabled(false)
     prediction.setEnabled(false)
-    predictionTarget.setEnabled(false)
-    landing.setEnabled(false)
-    flash.setEnabled(false)
-    sparks.setEnabled(false)
     fire.mesh.setEnabled(false)
 
     const rival = ensureRival('kiki')
     rival.root.setEnabled(view.opponentPresent)
 
     if (!shot || serverNow < shot.launchedAt) {
+      predictionTarget.setEnabled(false)
+      landing.setEnabled(false)
+      flash.setEnabled(false)
+      sparks.setEnabled(false)
       shuttle.setEnabled(false)
       shuttleShadow.setEnabled(false)
       cue.setEnabled(false)
       innerCue.setEnabled(false)
-      player.position.x += (0 - player.position.x) * 0.14
-      player.position.z += (0 - player.position.z) * 0.14
-      rival.root.position.x += (0 - rival.root.position.x) * 0.14
-      rival.root.position.z += (PVP_FAR_Z - rival.root.position.z) * 0.14
+      player.position.x += (0 - player.position.x) * blend
+      player.position.z += (0 - player.position.z) * blend
+      rival.root.position.x += (0 - rival.root.position.x) * blend
+      rival.root.position.z += (pvpRivalZ - rival.root.position.z) * blend
       athlete.pose(-1000)
-      athlete.setExpression('normal', 0, 0, serverNow, reducedMotion)
+      const missed = view.ended && view.lastResult?.hitter === view.localRole && !view.lastResult.nextShot
+      athlete.setExpression(missed ? 'miss' : 'normal', 0, 0, serverNow, reducedMotion)
       setTimingWindow('closed')
       return
     }
@@ -1071,25 +1083,50 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     shuttleSpin.rotation.y = reducedMotion ? 0 : serverNow * 0.017
 
-    const myTurn = shot.targetPlayer === view.localRole
-    const targetX = viewCornerX(shot.side, view.localRole)
-    const desiredPlayerX = myTurn ? targetX * 0.85 : 0
-    player.position.x += (desiredPlayerX - player.position.x) * 0.14
-    player.position.z += (0 - player.position.z) * 0.14
+    const feedbackAge = pvpFeedbackAge
+    pvpFeedbackAge += Math.min(delta, 75)
+    const showImpact = !reducedMotion && feedbackAge >= 0 && feedbackAge < 180
+    flash.setEnabled(showImpact)
+    sparks.setEnabled(showImpact && view.lastResult?.quality === 'perfect')
+    if (showImpact) {
+      const progress = feedbackAge / 180
+      flash.scaling.setAll(0.8 + progress)
+      flashMaterial.alpha = 0.88 * (1 - progress)
+      sparks.scaling.setAll(0.86 + progress)
+      sparks.alpha = 1 - progress
+    }
 
-    const desiredOppX = myTurn ? 0 : targetX * 0.85
-    rival.root.position.x += (desiredOppX - rival.root.position.x) * 0.14
-    rival.root.position.z += (PVP_FAR_Z - rival.root.position.z) * 0.14
+    const myTurn = shot.targetPlayer === view.localRole
+    const swingAge = serverNow - shot.launchedAt
+    const followsHit = view.lastResult?.nextShot?.launchedAt === shot.launchedAt &&
+      view.lastResult.nextShot.shotId === shot.shotId
+    const swinging = followsHit && swingAge < swingRecoveryMs
+    const targetX = viewCornerX(shot.side, view.localRole)
+    const desiredPlayerX = (myTurn ? targetX : swinging ? pvpImpact.x : 0) * 0.85
+    const moveX = (desiredPlayerX - player.position.x) * blend
+    player.position.x += moveX
+    pvpStepDistance += Math.abs(moveX)
+    player.position.z += (0 - player.position.z) * blend
+
+    const desiredOppX = (myTurn ? swinging ? pvpImpact.x : 0 : targetX) * 0.85
+    rival.root.position.x += (desiredOppX - rival.root.position.x) * blend
+    rival.root.position.z += (pvpRivalZ - rival.root.position.z) * blend
 
     const timing = view.ended ? 'closed' : pvpTimingCue(shot, view.localRole, serverNow)
     setTimingWindow(timing)
 
     const untilContact = shot.contactAt - serverNow
     const showRing = myTurn && !view.ended && untilContact < 720 && (untilContact >= 0 || timing !== 'closed')
+    predictionTarget.setEnabled(myTurn && !view.ended)
+    predictionTarget.position.set(targetX, 0, PVP_NEAR_Z)
+    landing.setEnabled(!myTurn && !view.ended)
+    landing.position.set(targetX, 0.031, -PVP_NEAR_Z)
+    landing.scaling.setAll(1)
+    landingMaterial.alpha = 0.7
     cue.setEnabled(showRing)
     innerCue.setEnabled(showRing && timing === 'precise')
     if (showRing) {
-      cue.position.set(targetX, 1.55, PVP_NEAR_Z)
+      cue.position.set(targetX, PVP_CONTACT_Y, PVP_NEAR_Z)
       innerCue.position.copyFrom(cue.position)
       const progress = Math.max(0, untilContact / 720)
       cue.scaling.setAll(reducedMotion ? 0.65 : 0.38 + progress * 0.97)
@@ -1099,9 +1136,26 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       innerCue.scaling.setAll(0.45)
     }
 
+    const preview = pvpPreview?.shotId === shot.shotId ? pvpPreview.swing : undefined
+    const poseAge = pvpSwing ? serverNow - pvpSwing.at : Infinity
+    if (preview && serverNow - preview.at < recoverBy) {
+      athlete.pose(-1000, preview, serverNow - preview.at, undefined, undefined, undefined, 0, true)
+    } else if (!myTurn && followsHit && poseAge < recoverBy && pvpSwing) {
+      pvpContact.cork.copyFrom(pvpImpact).subtractInPlace(player.position)
+      pvpContact.age = poseAge
+      athlete.pose(poseAge, pvpSwing, poseAge, pvpContact)
+    } else if (!reducedMotion && Math.abs(desiredPlayerX - player.position.x) > 0.10 && !showRing) {
+      athlete.walk(pvpStepDistance, true, Math.sign(moveX))
+    } else {
+      athlete.pose(myTurn ? serverNow - shot.contactAt : -1000)
+    }
+    const rivalSwing = myTurn && swinging
+      ? swingAge < 160 ? 0.55 + 0.22 * swingAge / 160 : 0.77 - 0.59 * (swingAge - 160) / (swingRecoveryMs - 160)
+      : 0.18
+    rival.pose.apply(undefined, rivalSwing, 0, 0)
     const lookX = (point.x - player.position.x) * 0.12
-    const lookY = -(point.y - 1.55) * 0.14
-    athlete.setExpression(view.ended ? 'miss' : 'normal', lookX, lookY, serverNow, reducedMotion)
+    const lookY = -(point.y - PVP_CONTACT_Y) * 0.14
+    athlete.setExpression('normal', lookX, lookY, serverNow, reducedMotion)
     venue.setStreakLights(view.streak, serverNow, reducedMotion)
   }
 
@@ -1116,7 +1170,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       drawEntrance(courtNow())
       needsRender = true
     } else if (pvpView) {
-      drawPvpFrame(pvpView)
+      drawPvpFrame(pvpView, delta)
       voxelParticles.update(delta, reducedMotion)
       needsRender = true
     } else if (origin !== undefined) {
@@ -1192,11 +1246,16 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       origin = undefined
       pvpView = view
       lastPvpShotId = view.lastResult?.shotId ?? 0
+      pvpPreview = undefined
+      pvpFeedbackAge = Infinity
+      pvpStepDistance = 0
+      voxelParticles.clear()
+      pvpSwing = undefined
       void requestCourtProps()
       selectRival('kiki')
       if (currentRival) {
         currentRival.root.setEnabled(view.opponentPresent)
-        currentRival.root.position.set(0, 0, PVP_FAR_Z)
+        currentRival.root.position.set(0, 0, pvpRivalZ)
       }
       player.position.set(0, 0, 0)
       athlete.pose(-1000)
@@ -1204,12 +1263,36 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       drawPvpFrame(view)
       needsRender = true
     },
+    previewPvpSwing(shotId, side) {
+      if (!pvpView || pvpView.currentShot?.shotId !== shotId || pvpPreview?.shotId === shotId) return
+      pvpPreview = { shotId, swing: { timing: 'miss', points: 0, at: pvpView.getServerNow(), side } }
+      needsRender = true
+    },
     updatePvp(view) {
       pvpView = view
-      if (view.lastResult && view.lastResult.shotId !== lastPvpShotId) {
-        lastPvpShotId = view.lastResult.shotId
-        const good = view.lastResult.quality === 'perfect' || view.lastResult.quality === 'good'
-        audio.swing(view.lastResult.quality === 'perfect' ? 1 : good ? 0.65 : 0.25, view.lastResult.quality === 'perfect')
+      const result = view.lastResult
+      if (result && result.shotId !== lastPvpShotId) {
+        lastPvpShotId = result.shotId
+        const preview = pvpPreview?.shotId === result.shotId ? pvpPreview.swing : undefined
+        pvpPreview = undefined
+        const next = result.nextShot
+        pvpSwing = undefined
+        if (next) {
+          const impact = pvpShuttlePoint(next, view.localRole, next.launchedAt)
+          const toward = pvpShuttlePoint(next, view.localRole, next.launchedAt + 45)
+          pvpImpact.set(impact.x, impact.y, impact.z)
+          pvpContact.normal.set(toward.x - impact.x, (toward.y - impact.y) * 0.45, toward.z - impact.z).normalize()
+          if (result.hitter === view.localRole) {
+            pvpSwing = { timing: 'hit', points: 0, at: preview?.at ?? next.launchedAt, side: result.side }
+          }
+        }
+        if (next) {
+          const perfect = result.quality === 'perfect'
+          pvpFeedbackAge = 0
+          flash.position.copyFrom(pvpImpact)
+          sparks.position.copyFrom(pvpImpact)
+          audio.swing(perfect ? 1 : 0.65, perfect)
+        }
       }
       needsRender = true
     },

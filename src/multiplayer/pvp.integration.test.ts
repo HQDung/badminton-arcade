@@ -3,6 +3,7 @@ import { WebSocket as NodeWebSocket } from 'ws'
 import { createPvpServer, type PvpServerHandle } from '../../server/roomManager.ts'
 import { PvpClient, type WebSocketConstructor } from './client.ts'
 import { isValidRoomCode4, type ServerMessage } from './protocol.ts'
+import { pvpShuttlePoint, pvpTimingCue } from './pvpScene.ts'
 
 const WsImpl = NodeWebSocket as unknown as WebSocketConstructor
 
@@ -88,14 +89,14 @@ describe('1vs1 WebSocket server + client integration', () => {
     expect(metrics.rttMs).not.toBeNull()
   })
 
-  it('plays a full rally, ends on miss, and supports rematch', async () => {
+  it.each(['ship', 'stadium'] as const)('plays and rematches on the host’s %s court', async (venue) => {
     const { server, makeClient } = await setup()
     const host = await makeClient()
     const guest = await makeClient()
     const intruder = await makeClient()
 
     const createdPromise = waitForMessage(host, 'room_created')
-    host.createRoom()
+    host.createRoom(undefined, venue)
     const created = await createdPromise
     expect(isValidRoomCode4(created.roomCode)).toBe(true)
     expect(created.role).toBe('host')
@@ -120,6 +121,7 @@ describe('1vs1 WebSocket server + client integration', () => {
     const [hostStart, guestStart] = await Promise.all([hostStartPromise, guestStartPromise])
     expect(hostStart.firstTurn).toBe('host')
     expect(guestStart.seed).toBe(hostStart.seed)
+    expect([hostStart.venue, guestStart.venue]).toEqual([venue, venue])
 
     // Host hits shot 1 on time
     await sleep(Math.max(0, hostStart.firstShot.contactAt - Date.now()))
@@ -142,9 +144,11 @@ describe('1vs1 WebSocket server + client integration', () => {
     expect(shot2Result.nextShot?.targetPlayer).toBe('host')
 
     // Host lets shot 3 time out -> guest wins
+    const timeoutResult = waitForMessage(host, 'shot_result', (msg) => msg.shotId === 3)
     const hostEndPromise = waitForMessage(host, 'match_end')
     const guestEndPromise = waitForMessage(guest, 'match_end')
     const [hostEnd, guestEnd] = await Promise.all([hostEndPromise, guestEndPromise])
+    expect((await timeoutResult).quality).toBe('miss')
     expect(hostEnd.winner).toBe('guest')
     expect(hostEnd.reason).toBe('miss')
     expect(hostEnd.streak).toBe(2)
@@ -157,6 +161,7 @@ describe('1vs1 WebSocket server + client integration', () => {
     const rematchStart = await rematchStartPromise
     expect(rematchStart.firstTurn).toBe('guest')
     expect(rematchStart.firstShot.shotId).toBe(1)
+    expect(rematchStart.venue).toBe(venue)
   })
 
   it('handles reconnect within grace period and awards win on disconnect timeout', async () => {
@@ -165,7 +170,7 @@ describe('1vs1 WebSocket server + client integration', () => {
     const guest = await makeClient()
 
     const createdPromise = waitForMessage(host, 'room_created')
-    host.createRoom()
+    host.createRoom(undefined, 'ship')
     const created = await createdPromise
 
     const joinedPromise = waitForMessage(guest, 'room_joined')
@@ -177,9 +182,11 @@ describe('1vs1 WebSocket server + client integration', () => {
     await sleep(50)
     const guestReconnected = await makeClient()
     const rejoinedPromise = waitForMessage(guestReconnected, 'room_joined')
+    const reconnectedState = waitForMessage(guestReconnected, 'room_state')
     guestReconnected.joinRoom(created.roomCode, joined.reconnectToken)
     const rejoined = await rejoinedPromise
     expect(rejoined.role).toBe('guest')
+    expect((await reconnectedState).venue).toBe('ship')
 
     // Start match, then guest disconnects and does not return -> host wins by disconnect
     const startPromise = waitForMessage(host, 'match_start')
@@ -199,7 +206,7 @@ describe('1vs1 WebSocket server + client integration', () => {
     expect(server.getRoomCount()).toBe(0)
   })
 
-  it('enforces 5s countdown without early miss and accelerates flight time with streak like AI', async () => {
+  it('preserves countdown, mirrored direction, contact continuity and pressure timing', async () => {
     let fakeNow = 100_000
     const { makeClient } = await setup({
       countdownMs: 5000,
@@ -239,24 +246,67 @@ describe('1vs1 WebSocket server + client integration', () => {
     await sleep(40)
     expect(endedDuringCountdown).toBe(false)
 
-    // Hit shot 1 on time -> shot 2 flight = round(1500 * 0.93^1) = 1395ms
-    fakeNow = start.firstShot.contactAt
-    const shot1P = waitForMessage(host, 'shot_result', (m) => m.shotId === 1)
-    host.sendSwing(1, 'right')
-    const shot1 = await shot1P
-    expect(shot1.quality).toBe('perfect')
-    expect(shot1.nextShot).not.toBeNull()
-    const flight2 = shot1.nextShot!.contactAt - shot1.nextShot!.launchedAt
-    expect(flight2).toBe(Math.round(1500 * 0.93))
+    let incoming = start.firstShot
+    const returns = [
+      ['host', 'right', -130], ['guest', 'left', 0],
+      ['host', 'left', 130], ['guest', 'right', -130],
+    ] as const
+    for (let volley = 0; volley < 10; volley++) {
+      const [role, side, offset] = returns[volley % returns.length]
+      const hitter = role === 'host' ? host : guest
+      const otherRole = role === 'host' ? 'guest' : 'host'
+      const other = role === 'host' ? guest : host
+      expect(incoming.targetPlayer).toBe(role)
+      fakeNow = incoming.contactAt + offset
+      const fromHitter = waitForMessage(hitter, 'shot_result', (msg) => msg.shotId === incoming.shotId)
+      const fromOther = waitForMessage(other, 'shot_result', (msg) => msg.shotId === incoming.shotId)
+      hitter.sendSwing(incoming.shotId, side)
+      const [result, mirror] = await Promise.all([fromHitter, fromOther])
+      expect(mirror).toEqual(result)
+      expect(result).toMatchObject({ hitter: role, side, quality: offset === 0 ? 'perfect' : 'good', streak: volley + 1 })
+      const outgoing = result.nextShot!
+      expect(outgoing).toMatchObject({ targetPlayer: otherRole, launchedAt: fakeNow })
+      expect(outgoing.contactAt - outgoing.launchedAt).toBe(Math.max(795, Math.round(1500 * 0.93 ** (volley + 1))))
+      const hostEnd = pvpShuttlePoint(outgoing, 'host', outgoing.contactAt)
+      const from = outgoing.from!
+      const netAt = fakeNow + (outgoing.contactAt - fakeNow) * (-from.z / (hostEnd.z - from.z))
+      const hostNet = pvpShuttlePoint(outgoing, 'host', netAt)
+      const guestNet = pvpShuttlePoint(outgoing, 'guest', netAt)
+      expect(hostNet.y).toBeGreaterThan(1.65)
+      expect(hostNet.z).toBeCloseTo(0)
+      expect(guestNet.z).toBeCloseTo(0)
+      expect(guestNet.x).toBeCloseTo(-hostNet.x)
+      expect(guestNet.y).toBeCloseTo(hostNet.y)
+      const sign = side === 'left' ? -1 : 1
+      expect(pvpShuttlePoint(outgoing, role, outgoing.contactAt).x).toBeCloseTo(sign * 2.25)
+      expect(pvpShuttlePoint(outgoing, otherRole, outgoing.contactAt).x).toBeCloseTo(-sign * 2.25)
+      for (const viewer of ['host', 'guest'] as const) {
+        expect(pvpShuttlePoint(outgoing, viewer, fakeNow)).toEqual(pvpShuttlePoint(incoming, viewer, fakeNow))
+      }
+      incoming = outgoing
+    }
 
-    // Hit shot 2 on time -> shot 3 flight = round(1500 * 0.93^2) = 1297ms (faster than shot 2)
-    fakeNow = shot1.nextShot!.contactAt
-    const shot2P = waitForMessage(host, 'shot_result', (m) => m.shotId === 2)
-    guest.sendSwing(2, 'left')
-    const shot2 = await shot2P
-    expect(shot2.quality).toBe('perfect')
-    const flight3 = shot2.nextShot!.contactAt - shot2.nextShot!.launchedAt
-    expect(flight3).toBe(Math.round(1500 * 0.93 * 0.93))
-    expect(flight3).toBeLessThan(flight2)
+    // At streak 10 both windows narrow, including the compensation used to judge input.
+    expect(incoming.perfectWindowMs).toBe(78)
+    expect(incoming.deadlineAt - incoming.contactAt).toBe(263)
+    for (const sign of [-1, 1]) {
+      expect(pvpTimingCue(incoming, 'host', incoming.contactAt + sign * 78)).toBe('precise')
+      expect(pvpTimingCue(incoming, 'host', incoming.contactAt + sign * 79)).toBe('open')
+      expect(pvpTimingCue(incoming, 'host', incoming.contactAt + sign * 263)).toBe('open')
+      expect(pvpTimingCue(incoming, 'host', incoming.contactAt + sign * 264)).toBe('closed')
+    }
+
+    // The last good millisecond still scores. A press 60 ms past the next
+    // deadline loses the point as late, within the reporting grace period.
+    fakeNow = incoming.deadlineAt
+    const lastGood = waitForMessage(host, 'shot_result')
+    host.sendSwing(incoming.shotId, 'right')
+    const good = await lastGood
+    expect(good.quality).toBe('good')
+    const lateShot = good.nextShot!
+    fakeNow = lateShot.deadlineAt + 60
+    const late = waitForMessage(guest, 'shot_result', (msg) => msg.shotId === lateShot.shotId)
+    guest.sendSwing(lateShot.shotId, 'left')
+    expect(await late).toMatchObject({ quality: 'late', hitter: 'guest', nextShot: null, streak: 11 })
   })
 })

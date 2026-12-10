@@ -1,3 +1,4 @@
+import { pvpShuttlePoint, viewSide } from '../src/multiplayer/pvpScene.ts'
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -7,6 +8,7 @@ import {
   type NextShot,
   type PlayerRole,
   type RoomPhase,
+  type PvpVenue,
   type RoomPlayerInfo,
   type ServerMessage,
   type ShotQuality,
@@ -41,6 +43,7 @@ type PlayerSlot = {
 
 type Room = {
   code: string
+  readonly venue: PvpVenue
   state: RoomPhase
   players: Record<PlayerRole, PlayerSlot | null>
   streak: number
@@ -53,6 +56,9 @@ type RateLimitState = {
   windowStart: number
   count: number
 }
+
+// After the hit window, classify a late press before treating silence as a miss.
+const LATE_INPUT_GRACE_MS = 120
 
 const DEFAULT_HIT_WINDOW_MS = 170
 const DEFAULT_PERFECT_WINDOW_MS = 45
@@ -227,6 +233,7 @@ export class PvpRoomEngine {
   private broadcastRoomState(room: Room): void {
     this.broadcast(room, {
       type: 'room_state',
+      venue: room.venue,
       roomCode: room.code,
       state: room.state,
       players: this.roomPlayersList(room),
@@ -280,20 +287,22 @@ export class PvpRoomEngine {
 
   private scheduleShotDeadline(room: Room, shot: NextShot): void {
     this.clearShotTimer(room)
-    const delayMs = Math.max(10, shot.deadlineAt - this.now() + 5)
-    room.shotTimer = setTimeout(() => {
-      if (room.state !== 'playing' || room.currentShot?.shotId !== shot.shotId) return
-      this.broadcast(room, {
-        type: 'shot_result',
-        shotId: shot.shotId,
-        hitter: shot.targetPlayer,
-        side: shot.side,
-        quality: 'miss',
-        nextShot: null,
-        streak: room.streak,
-      })
-      this.endMatch(room, oppositeRole(shot.targetPlayer), 'miss')
-    }, delayMs)
+    const delayMs = Math.max(1, shot.deadlineAt + LATE_INPUT_GRACE_MS - this.now())
+    room.shotTimer = setTimeout(() => this.expireShot(room, shot), delayMs)
+  }
+
+  private expireShot(room: Room, shot: NextShot): void {
+    if (room.state !== 'playing' || room.currentShot?.shotId !== shot.shotId) return
+    this.broadcast(room, {
+      type: 'shot_result',
+      shotId: shot.shotId,
+      hitter: shot.targetPlayer,
+      side: viewSide(shot.side, shot.targetPlayer),
+      quality: 'miss',
+      nextShot: null,
+      streak: room.streak,
+    })
+    this.endMatch(room, oppositeRole(shot.targetPlayer), 'miss')
   }
 
   private startMatch(room: Room): void {
@@ -313,12 +322,13 @@ export class PvpRoomEngine {
       room.players.guest.rematch = false
     }
 
-    const { goodWindow } = streakWindows(0)
+    const { goodWindow, perfectWindow } = streakWindows(0)
     const contactAt = serverStartAt + this.firstShotFlightMs
     const firstShot: NextShot = {
       shotId: 1,
       targetPlayer: firstTurn,
       side: seed % 2 === 0 ? 'left' : 'right',
+      perfectWindowMs: perfectWindow + this.perfectCompensationMs,
       launchedAt: serverStartAt,
       contactAt,
       deadlineAt: contactAt + goodWindow + this.networkCompensationMs,
@@ -328,6 +338,7 @@ export class PvpRoomEngine {
 
     this.broadcast(room, {
       type: 'match_start',
+      venue: room.venue,
       roomCode: room.code,
       seed,
       serverStartAt,
@@ -393,6 +404,7 @@ export class PvpRoomEngine {
         }
         const room: Room = {
           code,
+          venue: msg.venue ?? 'stadium',
           state: 'waiting',
           players: { host: hostSlot, guest: null },
           streak: 0,
@@ -510,6 +522,10 @@ export class PvpRoomEngine {
         if (serverNow < shot.launchedAt) {
           return
         }
+        if (serverNow >= shot.deadlineAt + LATE_INPUT_GRACE_MS) {
+          this.expireShot(room, shot)
+          return
+        }
         const offset = serverNow - shot.contactAt
         const { goodWindow, perfectWindow } = streakWindows(room.streak)
         const absOffset = Math.abs(offset)
@@ -536,7 +552,9 @@ export class PvpRoomEngine {
           const nextShot: NextShot = {
             shotId: shot.shotId + 1,
             targetPlayer: oppositeRole(membership.role),
-            side: msg.side,
+            side: viewSide(msg.side, membership.role),
+            from: pvpShuttlePoint(shot, 'host', serverNow),
+            perfectWindowMs: nextWindows.perfectWindow + this.perfectCompensationMs,
             launchedAt: serverNow,
             contactAt,
             deadlineAt: contactAt + nextWindows.goodWindow + this.networkCompensationMs,
