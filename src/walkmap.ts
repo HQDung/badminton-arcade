@@ -43,6 +43,10 @@ export const citySquare: Rect = { x0: -62.9, x1: -53.9, z0: 22.2, z1: 33.1 }
 // A walled garden south of the square holds the residents' wheelchair racing loop.
 export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
 export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
+// Expansion shell (P2a): additive land west and north of the original district.
+export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
+export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
+export const cityRouteLand: Rect = { x0: -170.0, x1: -36.4, z0: -10.0, z1: 78.0 }
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
@@ -266,7 +270,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityWestLand, cityNorthLand, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -432,14 +436,14 @@ function cityRoute(from: Point, to: Point): Point[] {
   const endBridge = onBridge(to)
   if (startBridge && endBridge) return [to]
   if (startBridge) {
-    const street = avoidSolids(cityStreetMouth, to, cityLand)
+    const street = avoidSolids(cityStreetMouth, to, cityRouteLand)
     return street.length ? [cityStreetMouth, ...street] : []
   }
   if (endBridge) {
-    const street = avoidSolids(from, cityStreetMouth, cityLand)
+    const street = avoidSolids(from, cityStreetMouth, cityRouteLand)
     return street.length ? [...street, to] : []
   }
-  return avoidSolids(from, to, cityLand)
+  return avoidSolids(from, to, cityRouteLand)
 }
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.

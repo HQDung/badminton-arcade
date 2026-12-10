@@ -11,7 +11,8 @@ import { pointAt, sectorAt, sectorCheckpoints, slopeFactor, trackLength } from '
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
-  cityLand, cityLanding, cityNorthYard, cityProps, citySquare, cityStreet, nursingHome, raceTrack, wallThickness,
+  cityLand, cityLanding, cityNorthLand, cityNorthYard, cityProps, citySquare, cityStreet, cityWestLand,
+  nursingHome, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -54,6 +55,35 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   ground.freezeWorldMatrix()
   block(stone, landX, -0.34, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
   block('#8f8375', landX, -0.7, landZ, landWidth + 0.5, 0.06, landDepth + 0.5)
+
+  // Expansion shell (P2a): pavement plates for the new west and north land.
+  for (const rect of [cityWestLand, cityNorthLand]) {
+    const width = rect.x1 - rect.x0
+    const depth = rect.z1 - rect.z0
+    const cx = (rect.x0 + rect.x1) / 2
+    const cz = (rect.z0 + rect.z1) / 2
+    const plate = CreateGround('city expansion pavement', { width, height: depth }, scene)
+    plate.position.set(cx, 0.001, cz)
+    plate.material = groundMat
+    plate.isPickable = false
+    plate.freezeWorldMatrix()
+    block(stone, cx, -0.34, cz, width + 0.5, 0.68, depth + 0.5)
+  }
+
+  // Roads on the new land: main street runs west, one north avenue, a back lane loop.
+  block('#4c5657', -113, 0.012, 29, 114, 0.02, 6.5)
+  block('#4c5657', -60, 0.012, 55, 6.5, 0.02, 30)
+  block('#4c5657', -113, 0.012, 47, 114, 0.02, 4.5)
+  for (const [x, z, name, accent] of [
+    [-101, 44, 'CHỢ', '#ffd479'],
+    [-101, 26, 'PHỐ ẨM THỰC', '#ff9a3c'],
+    [-59, 52, 'HỒ CÔNG VIÊN', '#7ad0ff'],
+    [-145, 29, 'BẾN TÀU', '#7ee08a'],
+  ] as const) {
+    signs.push(gymSign(scene, geometry, name, accent, x, 2.6, z, 2.6, 0.6))
+    block('#8d9aa8', x - 1.2, 1.05, z, 0.16, 2.1, 0.16)
+    block('#8d9aa8', x + 1.2, 1.05, z, 0.16, 2.1, 0.16)
+  }
 
   // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.
   const roadX = (cityStreet.x0 + cityStreet.x1) / 2
