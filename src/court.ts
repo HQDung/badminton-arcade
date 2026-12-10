@@ -84,6 +84,7 @@ export type GameController = {
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: () => void
+  walkToCity: (x: number, z: number) => boolean
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
@@ -1161,6 +1162,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prepare,
     selectShipCourt,
     walkToShip: lobby.walkToShip,
+    walkToCity: lobby.walkToCity,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       lobby.warm()

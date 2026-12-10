@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  anhTiGreetings, cafeMenu, fishRingProgress, fishTap, groceryItems, npcLine, npcRoster, phoMenu,
+  anhTiGreetings, cafeMenu, fishRingProgress, fishTap, groceryItems, groupStopsForMap, npcLine, npcRoster, phoMenu,
   questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
   type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampId, type Wallet,
@@ -24,10 +24,11 @@ type CityUiProps = {
   onStamp: (id: StampId) => void
   onWish: () => void
   onFish: (xu: number) => void
+  onNavigate: (stop: CityStop) => boolean
   hideChrome?: boolean
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish, onFish, hideChrome }: CityUiProps) {
+export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -39,6 +40,8 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const [talkTurn, setTalkTurn] = useState(0)
   const [boardOpen, setBoardOpen] = useState(false)
   const [passportOpen, setPassportOpen] = useState(false)
+  const [mapOpen, setMapOpen] = useState(false)
+  const [mapError, setMapError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
@@ -90,9 +93,41 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     <>
       {!hideChrome && !quest.done && <div className="city-quest-chip" role="status">{questChipText(quest)}</div>}
       {!hideChrome && (
-        <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
-          📖 {stampCount(passport)}/8
-        </button>
+        <>
+          <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
+            📖 {stampCount(passport)}/8
+          </button>
+          <button className="city-map-button" type="button" onClick={() => { setMapError(null); setMapOpen(true) }} aria-label="Mở bản đồ Bình Minh">
+            🗺️
+          </button>
+        </>
+      )}
+      {mapOpen && (
+        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Bản đồ Bình Minh">
+          <div id="city-map-sheet" className="city-shop-sheet">
+            <header className="city-sheet-head">
+              <h2>Bản đồ Bình Minh</h2>
+              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setMapOpen(false)}>✕</button>
+            </header>
+            {groupStopsForMap(cityStops, cityZones).map((group) => (
+              <section key={group.zone} className="city-map-group">
+                <h3><span className="city-zone-dot" data-zone={group.zone} aria-hidden="true" />{group.label}</h3>
+                {group.stops.map(({ id, stop: place }) => (
+                  <button key={id} className="city-map-row" type="button" onClick={() => {
+                    const ok = onNavigate(id as CityStop)
+                    if (ok) setMapOpen(false)
+                    else setMapError('Chưa có đường tới đó')
+                  }}>
+                    <span className="city-map-name">{place.label}</span>
+                    <span className="city-map-tag">{place.tagline}</span>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </section>
+            ))}
+            {mapError && <p className="city-npc-line" role="status">{mapError}</p>}
+          </div>
+        </div>
       )}
       {passportOpen && (
         <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Sổ Bình Minh">

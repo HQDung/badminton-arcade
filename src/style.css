@@ -929,3 +929,43 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .city-session-title[data-game="race"] { background: #4fd6c0; }
 .city-session-title[data-game="fishing"] { background: #7ad0ff; }
+.city-map-button {
+  position: absolute;
+  z-index: 6;
+  top: 64px;
+  right: 96px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff2e;
+  background: #132526c9;
+  color: #f4f9e9;
+  font-size: 14px;
+}
+.city-map-group { margin-bottom: 10px; }
+.city-map-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.city-map-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  border: 1px solid #ffffff1f;
+  background: #0e1f20;
+  color: #eef7ee;
+  text-align: left;
+}
+.city-map-name { font-weight: 750; }
+.city-map-tag { flex: 1; font-size: 11px; color: var(--muted); }

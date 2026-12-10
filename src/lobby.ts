@@ -790,7 +790,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip, setShipMotion(value: boolean) {
+  return { walkToShip,
+    // Auto-walk to a map place; false when no route exists.
+    walkToCity(x: number, z: number) {
+      move(x, z)
+      return walk.waypoints.length > 0
+    },
+    setShipMotion(value: boolean) {
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,

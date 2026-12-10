@@ -165,6 +165,32 @@ export function questChipText(state: QuestState): string {
   return step ? `🎯 ${step.title}` : '🎯 Một ngày ở Bình Minh'
 }
 
+// --- Map sheet -----------------------------------------------------------
+export type MapZone = 'shop' | 'food' | 'play' | 'nature' | 'sport' | 'home'
+export const mapZoneOrder: readonly MapZone[] = ['shop', 'food', 'play', 'nature', 'sport', 'home']
+export const mapZoneLabels: Record<MapZone, string> = {
+  shop: 'Mua sắm', food: 'Ăn uống', play: 'Vui chơi', nature: 'Thiên nhiên', sport: 'Thể thao', home: 'Khu dân cư',
+}
+export const npcStopIds: readonly string[] = ['ba-sau', 'ong-tu', 'bin', 'chi-che']
+
+export type MapStopInput = { label: string; tagline: string }
+export type MapGroup<T> = { zone: MapZone; label: string; stops: { id: string; stop: T }[] }
+
+// Groups places by zone in a stable order, omitting empty groups and NPC stops.
+export function groupStopsForMap<T extends MapStopInput>(
+  stops: Record<string, T>,
+  zones: Record<string, string>,
+): MapGroup<T>[] {
+  const groups: MapGroup<T>[] = []
+  for (const zone of mapZoneOrder) {
+    const entries = Object.entries(stops)
+      .filter(([id]) => !npcStopIds.includes(id) && zones[id] === zone)
+      .map(([id, stop]) => ({ id, stop }))
+    if (entries.length) groups.push({ zone, label: mapZoneLabels[zone], stops: entries })
+  }
+  return groups
+}
+
 // --- Stamp passport ------------------------------------------------------
 export type StampId = 'shop' | 'eat' | 'visit' | 'race' | 'flower' | 'park' | 'fish' | 'wish'
 

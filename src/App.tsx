@@ -18,7 +18,7 @@ import {
   type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatBestTime, grandPrixBestKey, parseBestTime, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
-import type { CityStop } from './walkmap'
+import { cityStops, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -1001,6 +1001,7 @@ export function App() {
               onAdvance={advanceCity}
               onStamp={grantStamp}
               onWish={() => handleSpend(1)}
+              onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
               onFish={(xu: number) => { const paid = earn(wallet, xu); setWallet(paid); saveSetting(xuStorageKey, String(paid.xu)) }} />
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
