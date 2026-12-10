@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { grandPrixPath, pointAt, racePrize, sectorAt, sectorCheckpoints, trackLength, type TrackPoint } from './grandPrix'
+
+const fixture: readonly TrackPoint[] = [
+  { x: 0, z: 0, y: 0 },
+  { x: 0, z: 10, y: 0 },
+  { x: -10, z: 10, y: 0 },
+  { x: -10, z: 0, y: 0 },
+]
+
+describe('grand prix track', () => {
+  it('is a long closed loop between 400 and 900 metres', () => {
+    const length = trackLength()
+    expect(length).toBeGreaterThanOrEqual(400)
+    expect(length).toBeLessThanOrEqual(900)
+  })
+
+  it('wraps and never clamps at the loop ends', () => {
+    const length = trackLength()
+    const a = pointAt(12)
+    const b = pointAt(12 + length)
+    const c = pointAt(12 - length)
+    expect(b.x).toBeCloseTo(a.x, 6)
+    expect(b.z).toBeCloseTo(a.z, 6)
+    expect(c.z).toBeCloseTo(a.z, 6)
+    expect(pointAt(0).x).toBeCloseTo(grandPrixPath[0].x, 6)
+  })
+
+  it('interpolates elevation between waypoints', () => {
+    const climb: readonly TrackPoint[] = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 10, y: 6 }, { x: 0, z: 20, y: 0 }]
+    const mid = pointAt(5, climb)
+    expect(mid.y).toBeGreaterThan(0)
+    expect(mid.y).toBeLessThan(6)
+    const summit = pointAt(Math.hypot(6, 10), climb)
+    expect(summit.y).toBeCloseTo(6, 5)
+  })
+
+  it('turns the yaw through the hairpin', () => {
+    // Halfway along the second leg the car heads in -x, so yaw is -pi/2.
+    const sample = pointAt(15, fixture)
+    expect(sample.yaw).toBeCloseTo(-Math.PI / 2, 5)
+    // First leg heads +z, so yaw is 0.
+    expect(pointAt(3, fixture).yaw).toBeCloseTo(0, 5)
+  })
+
+  it('places four sector checkpoints evenly', () => {
+    const length = trackLength()
+    const checkpoints = sectorCheckpoints()
+    expect(checkpoints.map((c) => c.sector)).toEqual([0, 1, 2, 3])
+    expect(checkpoints[1].at).toBeCloseTo(length / 4, 6)
+    expect(checkpoints[3].at).toBeCloseTo((length * 3) / 4, 6)
+  })
+
+  it('maps arc distance to sectors', () => {
+    const length = trackLength()
+    expect(sectorAt(0)).toBe(0)
+    expect(sectorAt(length * 0.3)).toBe(1)
+    expect(sectorAt(length * 0.6)).toBe(2)
+    expect(sectorAt(length * 0.9)).toBe(3)
+    expect(sectorAt(length * 1.1)).toBe(0)
+  })
+
+  it('pays by place', () => {
+    expect(racePrize(1)).toBe(30)
+    expect(racePrize(2)).toBe(15)
+    expect(racePrize(3)).toBe(5)
+    expect(racePrize(9)).toBe(2)
+  })
+})
