@@ -14,7 +14,7 @@ import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
 import {
   advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, localDay, newQuest,
-  questRewardXu, resetQuestIfNewDay, spend,
+  questRewardXu, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import type { CityStop } from './walkmap'
@@ -174,6 +174,9 @@ export function App() {
       return newQuest(localDay())
     }
   })
+  const prevXu = useRef(wallet.xu)
+  const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
+  const [walletOpen, setWalletOpen] = useState(false)
   const [passport, setPassport] = useState<Passport>(() => {
     try {
       const raw = readSetting('badminton-arcade.passport')
@@ -425,6 +428,16 @@ export function App() {
     setQuest(next)
     controller.current?.setGripColor(next.status === 'equipped' ? lilacGrip : undefined)
   }
+
+  // Coin HUD: float the signed change and pulse the pill whenever the wallet moves.
+  useEffect(() => {
+    const delta = walletDelta({ xu: prevXu.current }, wallet)
+    prevXu.current = wallet.xu
+    if (!delta) return
+    setCoinDelta({ value: delta, id: Date.now() })
+    const id = window.setTimeout(() => setCoinDelta(null), 900)
+    return () => window.clearTimeout(id)
+  }, [wallet])
 
   function handleBuyItem(item: ShopItem) {
     const result = buyItem(wallet, owned, item)
@@ -886,6 +899,20 @@ export function App() {
       <section className="arena" aria-label={walking ? 'Nhà thi đấu 3D' : 'Sân cầu lông 3D'}>
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
+        {walking && (
+          <div className="coin-hud">
+            <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={`Ví ${wallet.xu} Xu`}>
+              <span aria-hidden="true">🪙</span>
+              <b>{wallet.xu}</b>
+              {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+            </button>
+            {coinDelta && (
+              <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
+              </span>
+            )}
+          </div>
+        )}
         {phase === 'playing' && pvp.active && pvpCountdown && (
           <div className="pvp-countdown" role="status" aria-live="assertive">
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
@@ -1222,6 +1249,23 @@ export function App() {
           Hoạt cảnh <b>{reduced ? 'Tắt' : 'Bật'}</b>
         </button>
       </footer>
+
+      {walletOpen && (
+        <div className="overlay sheet-overlay" role="dialog" aria-modal="true" aria-label="Ví Bình Minh">
+          <div className="panel sheet">
+            <div className="sheet-head">
+              <h2>Ví Bình Minh</h2>
+              <button className="sheet-close" type="button" aria-label="Đóng" onClick={() => setWalletOpen(false)}>✕</button>
+            </div>
+            <p className="wallet-balance">🪙 <b>{wallet.xu}</b> Xu</p>
+            <ul className="wallet-earn">
+              <li>Đua xe lăn, câu cá và thả diều có thưởng Xu.</li>
+              <li>Hoàn thành “Một ngày ở Bình Minh” được 50 Xu.</li>
+              <li>Tiêu Xu ở tạp hoá, quán phở và cà phê.</li>
+            </ul>
+          </div>
+        </div>
+      )}
     </main>
   )
 }

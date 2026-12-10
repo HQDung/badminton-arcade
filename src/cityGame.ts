@@ -15,6 +15,11 @@ export function earn(wallet: Wallet, amount: number): Wallet {
   return { xu: wallet.xu + Math.max(0, Math.floor(amount)) }
 }
 
+// Signed change between two wallet snapshots, for the coin HUD floater.
+export function walletDelta(previous: Wallet, next: Wallet): number {
+  return next.xu - previous.xu
+}
+
 export function canAfford(wallet: Wallet, price: number): boolean {
   return wallet.xu >= Math.max(0, price)
 }

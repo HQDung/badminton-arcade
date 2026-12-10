@@ -28,6 +28,7 @@ import {
   fishTable,
   fishRingProgress,
   shoeGag,
+  walletDelta,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -42,6 +43,12 @@ describe('Xu wallet', () => {
     const paid = spend(wallet, 12)
     expect(paid.ok).toBe(true)
     expect(paid.wallet.xu).toBe(3)
+  })
+
+  it('reports the signed delta between two wallets', () => {
+    expect(walletDelta(createWallet(10), createWallet(15))).toBe(5)
+    expect(walletDelta(createWallet(10), createWallet(4))).toBe(-6)
+    expect(walletDelta(createWallet(7), createWallet(7))).toBe(0)
   })
 
   it('refuses to overspend', () => {

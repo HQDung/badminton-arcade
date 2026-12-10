@@ -708,7 +708,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-passport-button {
   position: absolute;
   z-index: 6;
-  top: 12px;
+  top: 64px;
   right: 12px;
   min-height: 36px;
   padding: 0 10px;
@@ -836,3 +836,40 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-fish-zone { position: absolute; top: 0; bottom: 0; left: 55%; width: 25%; background: #d3f65a66; border-inline: 1px solid var(--lime); }
 .city-fish-marker { position: absolute; top: -3px; bottom: -3px; width: 4px; border-radius: 3px; background: #ffdc79; transform: translateX(-50%); }
 .city-fish-overlay .city-npc-line { margin: 0; text-align: center; }
+
+/* --- Persistent coin HUD --- */
+.arena .overlay { z-index: 10; }
+.coin-hud { position: absolute; z-index: 6; top: 12px; right: 12px; display: flex; align-items: center; }
+.wallet-pill {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid #ffdc7944;
+  background: #132526c9;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #f4f9e9;
+  font-weight: 850;
+}
+.wallet-pill b { color: #ffdc79; font: 850 14px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.wallet-floater {
+  position: absolute;
+  right: 6px;
+  top: 44px;
+  font-weight: 900;
+  font-size: 13px;
+  animation: coin-float 900ms ease-out forwards;
+}
+.wallet-floater[data-sign="up"] { color: var(--lime); }
+.wallet-floater[data-sign="down"] { color: #ff9a8f; }
+@keyframes coin-float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-18px); } }
+.wallet-pulse { position: absolute; inset: -4px; border-radius: 999px; border: 2px solid var(--lime); animation: coin-pulse 500ms ease-out forwards; pointer-events: none; }
+@keyframes coin-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+.wallet-balance { margin: 0 0 12px; font-size: 15px; }
+.wallet-balance b { font: 900 28px/1 ui-monospace, monospace; color: var(--lime); }
+.wallet-earn { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; line-height: 1.45; color: #cfe0d6; }
+.arcade[data-reduced="true"] .wallet-floater, .arcade[data-reduced="true"] .wallet-pulse { animation: none; }
