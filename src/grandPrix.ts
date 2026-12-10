@@ -76,6 +76,12 @@ export function sectorAt(s: number, points: readonly TrackPoint[] = grandPrixPat
   return Math.min(sectors - 1, Math.floor((wrapped / length) * sectors))
 }
 
+// Speed multiplier from a height change over one step: downhill is faster,
+// uphill slower, flat unchanged. Clamped so the car never stops or flies.
+export function slopeFactor(deltaY: number, perMetre = 0.12): number {
+  return Math.max(0.6, Math.min(1.5, 1 - deltaY * perMetre))
+}
+
 export function racePrize(place: number): number {
   if (place === 1) return 30
   if (place === 2) return 15

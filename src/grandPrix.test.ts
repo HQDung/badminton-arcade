@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { grandPrixPath, pointAt, racePrize, sectorAt, sectorCheckpoints, trackLength, type TrackPoint } from './grandPrix'
+import { grandPrixPath, pointAt, racePrize, sectorAt, sectorCheckpoints, slopeFactor, trackLength, type TrackPoint } from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
   { x: 0, z: 0, y: 0 },
@@ -58,6 +58,14 @@ describe('grand prix track', () => {
     expect(sectorAt(length * 0.6)).toBe(2)
     expect(sectorAt(length * 0.9)).toBe(3)
     expect(sectorAt(length * 1.1)).toBe(0)
+  })
+
+  it('speeds up downhill and slows uphill', () => {
+    expect(slopeFactor(0)).toBe(1)
+    expect(slopeFactor(-1)).toBeGreaterThan(1)
+    expect(slopeFactor(1)).toBeLessThan(1)
+    expect(slopeFactor(-100)).toBe(1.5)
+    expect(slopeFactor(100)).toBe(0.6)
   })
 
   it('pays by place', () => {
