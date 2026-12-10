@@ -34,6 +34,8 @@ import {
   foodItems,
   smashTap,
   harvestAllowed,
+  beatTap,
+  beatFinished,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -147,6 +149,14 @@ describe('sports and harvest', () => {
   it('rate-limits harvesting', () => {
     expect(harvestAllowed(1000, 2000)).toBe(false)
     expect(harvestAllowed(1000, 6000)).toBe(true)
+  })
+
+  it('scores stage beats and caps the reward at 8 Xu', () => {
+    expect(beatTap(0.1, 0).hit).toBe(false)
+    expect(beatTap(0.65, 0)).toMatchObject({ hit: true, reward: 1 })
+    expect(beatTap(0.65, 8).reward).toBe(0)
+    expect(beatFinished(6)).toEqual({ total: 6, text: '6/8 nhịp' })
+    expect(beatFinished(12).total).toBe(8)
   })
 })
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
   anhTiGreetings, cafeMenu, fishRingProgress, fishTap, foodGreetings, foodItems, groceryItems, groupStopsForMap,
-  harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, vegetableReward,
+  beatTap, harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, stageBeats, vegetableReward,
   questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
   type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampId, type Wallet,
@@ -10,7 +10,7 @@ import {
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe', 'cho', 'am-thuc']
 const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus', 'ho-ca', 'ben-tau', 'the-thao', 'vuon-rau']
-const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che'])
+const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay'])
 
 type CityUiProps = {
   stop: CityStop | null
@@ -59,6 +59,13 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const [smashLine, setSmashLine] = useState<string | null>(null)
   const [smashRound, setSmashRound] = useState(0)
   const [lastHarvest, setLastHarvest] = useState(0)
+  const [stage, setStage] = useState(false)
+  const [stageProgress, setStageProgress] = useState(0)
+  const [stageHits, setStageHits] = useState(0)
+  const [stageEarned, setStageEarned] = useState(0)
+  const [stageBeatsDone, setStageBeatsDone] = useState(0)
+  const [stageLine, setStageLine] = useState<string | null>(null)
+  const [stageRound, setStageRound] = useState(0)
   const [fishSessionXu, setFishSessionXu] = useState(0)
   const [fishDone, setFishDone] = useState<number | null>(null)
 
@@ -101,7 +108,16 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     return () => window.clearInterval(id)
   }, [smash, smashRound])
 
-  const npcStopMap: Partial<Record<CityStop, NpcId>> = { 'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che' }
+  useEffect(() => {
+    if (!stage) return
+    const startedAt = performance.now()
+    const id = window.setInterval(() => setStageProgress(fishRingProgress(performance.now() - startedAt)), 50)
+    return () => window.clearInterval(id)
+  }, [stage, stageRound])
+
+  const npcStopMap: Partial<Record<CityStop, NpcId>> = {
+    'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
+  }
   // The quest chip and passport button must stay reachable while just walking.
   const passportUi = (
     <>
@@ -200,6 +216,8 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     } else if (stop === 'bus') {
       setBusLine('Chờ xe...')
       window.setTimeout(() => setBusLine('Xe buýt chạy ngang... rồi dừng. Lên thôi!'), 3000)
+    } else if (stop === 'san-khau') {
+      setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
     } else if (stop === 'the-thao') {
       setSmashLine(null); setSmashProgress(0); setSmash(true)
     } else if (stop === 'vuon-rau') {
@@ -217,6 +235,23 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
     setSmashLine(result.line)
     if (result.hit) onFish(2)
     setSmashRound((round) => round + 1)
+  }
+
+  function stageNow() {
+    const result = beatTap(stageProgress, stageHits, Date.now())
+    const hits = stageHits + (result.hit ? 1 : 0)
+    const earned = stageEarned + result.reward
+    setStageLine(result.line)
+    setStageHits(hits)
+    setStageEarned(earned)
+    if (result.reward) onFish(result.reward)
+    const beats = stageBeatsDone + 1
+    setStageBeatsDone(beats)
+    setStageRound((round) => round + 1)
+    if (beats >= stageBeats) {
+      setStage(false)
+      setToast(`Sân khấu: ${hits}/${stageBeats} nhịp · +${earned} Xu`)
+    }
   }
 
   function castLine() {
@@ -244,13 +279,14 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
         <span>{info.tagline}</span>
       </div>
 
-      {!fishing && !smash && passportUi}
+      {!fishing && !smash && !stage && passportUi}
       {awake && <div className="city-awake-pill" role="status">Tỉnh táo</div>}
       {toast && <div className="city-toast" role="status">{toast}</div>}
       {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {busLine && <div className="city-bus-line" role="status">{busLine}</div>}
       {fishing && <div className="city-session-title" data-game="fishing">{fishPlace}</div>}
       {smash && <div className="city-session-title" data-game="sport">Khu thể thao</div>}
+      {stage && <div className="city-session-title" data-game="stage">Sân khấu Bình Minh</div>}
       {fishing && (
         <div className="city-fish-overlay" role="dialog" aria-label="Câu cá">
           <div className="city-fish-track" aria-hidden="true">
@@ -413,6 +449,20 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
             <button className="city-action-pill" type="button" onClick={smashNow}>Đập!</button>
             <button className="city-talk" type="button" onClick={() => { setTalkTo('keeper'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
             <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setSmash(false)}>✕</button>
+          </div>
+        </div>
+      )}
+
+      {stage && (
+        <div className="city-fish-overlay" role="dialog" aria-label="Sân khấu Bình Minh">
+          <div className="city-fish-track" aria-hidden="true">
+            <span className="city-fish-zone" />
+            <span className="city-fish-marker" style={{ left: `${Math.round(stageProgress * 100)}%` }} />
+          </div>
+          <p className="city-npc-line">{stageLine ?? `Nhịp ${stageBeatsDone + 1}/${stageBeats} · bấm đúng vùng xanh`}</p>
+          <div className="city-dialogue-actions">
+            <button className="city-action-pill" type="button" onClick={stageNow}>Theo nhịp</button>
+            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setStage(false)}>✕</button>
           </div>
         </div>
       )}

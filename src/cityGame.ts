@@ -120,7 +120,7 @@ export function resetQuestIfNewDay(state: QuestState, day: string): QuestState {
 }
 
 // --- People --------------------------------------------------------------
-export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper'
+export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper' | 'co-lan' | 'chu-bay'
 
 export type Npc = { id: NpcId; name: string; place: string; lines: readonly [string, string] }
 
@@ -134,6 +134,8 @@ export const npcRoster: readonly Npc[] = [
   { id: 'bin', name: 'Bin', place: 'Công viên', lines: ['Đá quả bóng giúp em với!', 'Em chạy nhanh nhất xóm đó.'] },
   { id: 'chi-che', name: 'Chị bán chè', place: 'Phố', lines: ['Chè sen mát lắm, ghé ăn nhé.', 'Xe chị đi chậm thôi, theo kịp mà.'] },
   { id: 'keeper', name: 'Anh Tuấn', place: 'Khu thể thao', lines: ['Đập cầu đúng lúc là bay xa lắm.', 'Rảnh thì đấu ping-pong với anh.'] },
+  { id: 'co-lan', name: 'Cô Lan', place: 'Khu dân cư', lines: ['Xóm này chiều nào cũng rộn ràng.', 'Ghé nhà cô uống trà nhé.'] },
+  { id: 'chu-bay', name: 'Chú Bảy', place: 'Khu dân cư', lines: ['Chú mới sửa lại mái nhà.', 'Con mèo nhà chú lại trốn mất rồi.'] },
 ]
 
 // Smash practice reuses the fishing timing window.
@@ -144,6 +146,25 @@ export function smashTap(progress: number, seed = 0): { hit: boolean; line: stri
   return inZone
     ? { hit: true, line: smashLines[Math.abs(Math.floor(seed)) % smashLines.length] }
     : { hit: false, line: 'Hụt rồi, thử lại!' }
+}
+
+// Event-stage rhythm: 8 beats, at most 8 Xu.
+export const stageBeats = 8
+export const stageMaxReward = 8
+export const crowdLines = ['Khán giả vỗ tay!', 'Hay quá!', 'Tiếp đi!']
+
+export function beatTap(progress: number, hits: number, seed = 0): { hit: boolean; line: string; reward: number } {
+  const inZone = progress >= fishZone.start && progress <= fishZone.end
+  if (!inZone) return { hit: false, line: 'Lệch nhịp rồi!', reward: 0 }
+  return {
+    hit: true,
+    line: crowdLines[Math.abs(Math.floor(seed)) % crowdLines.length],
+    reward: hits < stageMaxReward ? 1 : 0,
+  }
+}
+
+export function beatFinished(hits: number): { total: number; text: string } {
+  return { total: Math.min(hits, stageMaxReward), text: `${hits}/${stageBeats} nhịp` }
 }
 
 // Allotment harvest reward with a cooldown so it cannot be spam-farmed.

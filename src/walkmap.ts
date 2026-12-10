@@ -67,6 +67,8 @@ export const allotmentPlots: Rect[] = [
   around(-78, 70, 3, 0.7), around(-78, 72.5, 3, 0.7), around(-78, 75, 3, 0.7),
   around(-70, 70, 3, 0.7), around(-70, 72.5, 3, 0.7), around(-70, 75, 3, 0.7),
 ]
+// Residential lane house fronts.
+export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
@@ -216,6 +218,10 @@ export const cityStops = {
   'ben-tau': { x: -176.0, z: 41.0, bounds: around(-176.0, 41.0, 2.5, 2.0), label: 'Bến tàu nhỏ', pill: 'Câu cá', tagline: 'Câu cá ở bến' },
   'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0), label: 'Khu thể thao', pill: 'Tập đập cầu', tagline: 'Sân tập ngoài trời' },
   'vuon-rau': { x: -74.0, z: 72.0, bounds: around(-74.0, 72.0, 1.5, 2.0), label: 'Vườn rau', pill: 'Hái rau', tagline: 'Vườn sau viện' },
+  'khu-dan-cu': { x: -144.0, z: 28.0, bounds: around(-144.0, 28.0, 3.0, 6.0), label: 'Khu dân cư', pill: 'Dạo phố', tagline: 'Nhà dân Bình Minh' },
+  'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0), label: 'Sân khấu', pill: 'Lên sân khấu', tagline: 'Nhạc và khiêu vũ' },
+  'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9), label: 'Cô Lan', pill: 'Nói chuyện', tagline: '' },
+  'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9), label: 'Chú Bảy', pill: 'Nói chuyện', tagline: '' },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -225,7 +231,8 @@ export const cityZones: Record<CityStop, CityZone> = {
   square: 'play', garden: 'nature', park: 'nature',
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
   river: 'nature', bus: 'home', cho: 'shop', 'am-thuc': 'food', 'ho-ca': 'nature', 'ben-tau': 'nature',
-  'the-thao': 'sport', 'vuon-rau': 'nature',
+  'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
+  'co-lan': 'home', 'chu-bay': 'home',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -255,7 +262,7 @@ export const citySolids: Rect[] = [
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   ...cityProps.raceArch, cityProps.scoreboard, ...gpSolids, ...marketStalls, ...foodStalls,
-  parkLake, ...pierRails, ...allotmentPlots,
+  parkLake, ...pierRails, ...allotmentPlots, ...houseSolids,
 ]
 
 export function nearbyCityStop(point: Point): CityStop | undefined {

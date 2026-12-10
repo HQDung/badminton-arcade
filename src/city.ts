@@ -12,7 +12,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, foodStalls, marketStalls, nursingHome, parkLake, pierDeck, pierRails, raceTrack, wallThickness,
+  allotmentPlots, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, raceTrack, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -187,6 +187,35 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     block('#8d9aa8', -66, 0.2, 68, 0.4, 0.4, 0.4)
     block('#7ad0ff', -66, 0.45, 68, 0.3, 0.1, 0.1)
+  }
+
+  // P4b: residential lane houses and the event stage by the lake.
+  {
+    const plaster = ['#e8d9b8', '#d9c3a0', '#cfd9c2']
+    for (const [index, rect] of houseSolids.entries()) {
+      const cx = (rect.x0 + rect.x1) / 2
+      const cz = (rect.z0 + rect.z1) / 2
+      block(plaster[index % plaster.length], cx, 1.5, cz, 5, 3.0, 4.5)
+      block('#b05a45', cx, 3.15, cz, 5.4, 0.3, 4.9)
+      block('#5d3829', cx + 1.8, 3.6, cz - 1.2, 0.5, 1.2, 0.5)
+      block('#6b4b32', cx, 0.8, cz + 2.30, 1.0, 1.6, 0.1)
+      block('#9ec6e0', cx - 1.5, 1.9, cz + 2.30, 0.9, 0.9, 0.08)
+      block('#8d9aa8', cx + 2.6, 0.3, cz + 2.6, 0.18, 0.6, 0.18)
+      block('#d34b3f', cx + 2.6, 0.7, cz + 2.6, 0.22, 0.22, 0.22)
+    }
+    person(-147, 24.8, '#d9a27c', '#4b5f7d', 0)
+    person(-147, 31.8, '#e6c08b', '#3c4148', 0)
+    block('#6b4b32', -90, 0.25, 60, 8, 0.5, 4)
+    block('#5d4029', -90, 0.6, 61.8, 8, 0.2, 0.4)
+    block('#a9704a', -90, 1.4, 62.2, 8, 2.4, 0.3)
+    signs.push(gymSign(scene, geometry, 'SÂN KHẤU BÌNH MINH', '#ffdc79', -90, 2.9, 62.1, 4.2, 0.7))
+    for (const side of [-1, 1]) {
+      block('#3c4148', -90 + side * 4.4, 1.0, 60.5, 0.8, 2.0, 0.8)
+      block('#6d6a63', -90 + side * 4.4, 2.0, 60.5, 0.5, 0.4, 0.5)
+    }
+    for (const z of [57.2, 56.0]) block('#8a5a3b', -90, 0.3, z, 5, 0.12, 0.4)
+    person(-91.5, 60.2, '#e8a7b8', '#3c4148', Math.PI)
+    person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
   }
 
   // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.
