@@ -52,3 +52,9 @@ Tải ZIP từ tác giả, rồi chạy `python3 scripts/prepare-zinnia.py /path
 - Bruno dùng `walk` / `stick_swing` và được nạp khi chọn **Đối thủ tiếp theo**. Kiki và Bruno đều cầm vợt qua `socket_hand_r`.
 - Orson dùng dáng `sit` và ra hiệu bằng cánh phía camera. Orson nạp cùng cảnh biên sân, còn hai trọng tài biên dựng bằng hình học Babylon. Texture Bruno và Orson tối đa 256 px.
 - Khi thiếu module sinh ra, Zinnia và đối thủ dùng nhân vật dựng bằng Babylon. Ghế cao vẫn còn và hai trọng tài biên vẫn hoạt động.
+
+### Tũn
+
+- Nhân vật gốc của Badminton Arcade. Arcade Design thiết kế, Arcade 3D Artist dựng và bàn giao ngày 2026-12-10. Asset thuộc dự án, không sử dụng nguồn hoặc giấy phép Plumberry.
+- `src/assets/court/people/tun.glb` (8.724 B, 588 tam giác tính cả ba nét mặt, 9 vật liệu) nạp khi vào sảnh hoặc trận. Tái tạo bằng `python3 scripts/build-tun.py`.
+- `src/assets/court/people/forma/tun.forma` là hình tĩnh của nét mặt thường. GLB chứa khớp tay chân, `socket_hand_r` cho vợt và ba nét mặt dưới node `head`.

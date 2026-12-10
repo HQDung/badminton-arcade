@@ -942,7 +942,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   function requestCourtProps() {
     if (courtPropsPromise) return courtPropsPromise
     const tasks: Promise<unknown>[] = [
-      ...athlete.blockMounts.map(requestPerson),
+      import('./tunModel').then(({ loadTun }) => {
+        if (!scene.isDisposed) return loadTun(scene, athlete, () => { needsRender = true })
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn('Tũn unavailable in court.', error)
+      }),
       import('./shuttleModel').then(({ loadShuttleModel }) => {
         if (!scene.isDisposed) return loadShuttleModel(scene, shuttleSpin, [cork, skirt], () => { needsRender = true })
       }).catch((error) => {

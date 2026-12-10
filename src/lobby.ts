@@ -290,13 +290,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   async function makeWalker(): Promise<Walker | undefined> {
     if (!compareHuman && !compareDuck) {
-      // Unified Minecraft Voxel Zinnia (identical to court): load the Forma voxel fox head onto athlete.
-      void import('./blockPersonModels').then(({ loadBlockPerson }) => {
-        for (const mount of athlete.blockMounts) {
-          if (!scene.isDisposed) void loadBlockPerson(scene, mount, () => { dirty = true })
-        }
+      void import('./tunModel').then(({ loadTun }) => {
+        if (!scene.isDisposed) return loadTun(scene, athlete, () => {
+          walkPose(distance, false)
+          for (const mesh of backShoulders?.getChildMeshes(true) ?? []) {
+            if (mesh.name.startsWith('lobby sling') || mesh.name.startsWith('lobby stored')) mesh.setEnabled(false)
+          }
+          dirty = true
+        })
       }).catch((error) => {
-        if (!scene.isDisposed) console.warn('Block Zinnia head unavailable in lobby.', error)
+        if (!scene.isDisposed) console.warn('Tũn unavailable in lobby.', error)
       })
       return undefined
     }
