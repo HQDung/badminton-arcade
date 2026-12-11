@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { hitWindow, isPerfect, judge, makeFeeds, missAt, perfectWindow, perfectWindowFor, summarize, timingWindowFor } from './game'
 import type { Feed, Side } from './game'
 import { judgeTarget, makeTargetFeeds, targetChoices, targetMedal } from './targets'
-import { clutchZoneRatio, contactSpacing, fireSmashExtraFlightMs, fireSmashHoldMs, goodWindowFloor, isClutchTiming,
+import { clutchZoneRatio, contactSpacing, fireSmashExtraFlightMs, fireSmashHoldMs, goodWindowFloor, isClutchTiming, livesMax,
   makeRallyMatch, missReason, perfectWindowFloor, predictionFloorPoint, pressureStreakStart, rallyContact, rallyShuttle,
-  rallySpeedFloor, rallySpeedScale, receiveDepth, receiveSpacing, receiveX, returnArc, returnLaunchAt, returnProgress,
+  rallySpeedFloor, rallySpeedScale, receiveDepth, receiveSpacing, receiveX, releaseAt, returnArc, returnLaunchAt, returnProgress,
   streakTimingWindows, swingRecoveryMs } from './rally'
 import { makeCourtClock } from './courtClock'
 import { canDragCourtX, courtSwipeAxes, courtSwipeDirection, courtTapSlop, resolveCourtGesture } from './courtGesture'
@@ -171,7 +171,10 @@ describe('implicit invariants — rally state machine (src/rally.ts)', () => {
       if (ret.openCorner) expect(ret.shot.side).not.toBe(before.cover)
       if (ret.fireSmash) expect(shotPerfect).toBe(true)
       if (ret.clutchSave) expect(ret.depth).toBe('deep')
-      if (ret.lastPointsDelta === 4) expect(ret.fireSmash && ret.openCorner).toBe(true)
+      const multiplier = before.streak >= 10 ? 3 : before.streak >= 5 ? 2 : 1
+      const cornerBonus = ret.openCorner ? 2 : 1
+      const fireBonus = ret.fireSmash ? 2 : 1
+      expect(ret.lastPointsDelta).toBe(cornerBonus * fireBonus * multiplier)
       expect(['short', 'deep']).toContain(ret.depth)
       match.advance(ret.until, lane)
     }
@@ -203,7 +206,14 @@ describe('implicit invariants — rally state machine (src/rally.ts)', () => {
     const missed = match.swing(serve.feed.contact - window - 30, 'left', receiveX(serve.receive))
     expect(match.lastSwing).toMatchObject({ miss: 'early' })
     expect(missed.phase).toBe('incoming')
-    const finished = match.advance(missed.feed.contact + window + 600)
+    let finished = missed
+    for (let lives = livesMax; lives > 0; lives--) {
+      const drop = match.advance(releaseAt(finished.feed) + 1)
+      if (drop.phase !== 'drop') throw new Error('expected a missed feed')
+      expect(drop.lives).toBe(lives - 1)
+      finished = match.advance(drop.until)
+      expect(finished.phase).toBe(lives === 1 ? 'finished' : 'incoming')
+    }
     expect(finished.phase).toBe('finished')
     expect(match.advance(1_000_000)).toBe(finished)
     expect(match.advance(0)).toBe(finished)
@@ -249,47 +259,51 @@ describe('implicit invariants — rally state machine (src/rally.ts)', () => {
   })
 
   it('stamps the exact miss reason, reports untouched when never swinging, and carries it into review (R14)', () => {
-    for (const reason of ['early', 'late', 'position'] as const) {
+    for (const reason of ['early', 'late', 'position', 'untouched'] as const) {
       const match = makeRallyMatch()
-      const first = match.state
-      const window = timingWindowFor(first.feed)
-      if (reason === 'early') match.swing(first.feed.contact - window - 20, 'left', receiveX(first.receive))
-      if (reason === 'late') {
-        match.advance(first.feed.contact + window + 5)
-        match.swing(first.feed.contact + window + 25, 'left', receiveX(first.receive))
+      for (let lives = livesMax; lives > 0; lives--) {
+        const { feed, receive } = match.state
+        const lane = receiveX(receive)
+        const window = timingWindowFor(feed)
+        const release = releaseAt(feed)
+        if (reason === 'early') match.swing(feed.contact - window - 20, 'left', lane)
+        if (reason === 'late') {
+          match.advance(release + 5, lane)
+          match.swing(release + 25, 'left', lane)
+        }
+        if (reason === 'position') {
+          match.swing(feed.contact, 'left', receiveX(receive === 0 ? 1 : 0))
+        }
+        const drop = match.advance(release + 50, lane)
+        if (drop.phase !== 'drop') throw new Error('expected a missed feed')
+        const end = match.advance(drop.until, lane)
+        expect(end.phase).toBe(lives === 1 ? 'finished' : 'incoming')
+        expect(end.lastBreakReason).toBe(reason)
+        expect(match.review.lastBreakReason).toBe(reason)
+        expect(match.review.miss?.drop.attempt?.reason).toBe(reason === 'untouched' ? undefined : reason)
+        expect(missReason(match.review.miss!.drop)).toBe(reason)
       }
-      if (reason === 'position') match.swing(first.feed.contact, 'left', receiveX(1))
-      const end = match.advance(first.feed.contact + window + 600)
-      expect(end.phase).toBe('finished')
-      expect(end.lastBreakReason).toBe(reason)
-      expect(match.review.lastBreakReason).toBe(reason)
-      expect(match.review.miss?.drop.attempt?.reason).toBe(reason)
-      expect(missReason(match.review.miss!.drop)).toBe(reason)
     }
-
-    const untouched = makeRallyMatch()
-    const feed = untouched.state.feed
-    const end = untouched.advance(feed.contact + timingWindowFor(feed) + 600)
-    expect(end.phase).toBe('finished')
-    expect(end.lastBreakReason).toBe('untouched')
-    expect(untouched.review.miss?.drop.attempt).toBeUndefined()
-    expect(missReason(untouched.review.miss!.drop)).toBe('untouched')
   })
 
-  it('narrows windows from streak 10 to floors 100/28 and clamps speed to 0.53 from stroke 10 (R10–R12)', () => {
+  it('narrows windows from streak 10 toward floors 100/28 and clamps speed to 0.53 from stroke 10 (R10–R12)', () => {
     expect(streakTimingWindows(0)).toEqual({ goodWindow: hitWindow, perfectWindow })
     expect(streakTimingWindows(pressureStreakStart - 1)).toEqual({ goodWindow: hitWindow, perfectWindow })
-    expect(streakTimingWindows(pressureStreakStart)).toEqual({ goodWindow: hitWindow - 7, perfectWindow: perfectWindow - 2 })
-    let previous = hitWindow
+    let previous = { goodWindow: hitWindow, perfectWindow }
     for (let streak = pressureStreakStart; streak <= 60; streak++) {
       const narrow = streakTimingWindows(streak)
-      expect(narrow.goodWindow).toBeLessThanOrEqual(previous)
+      expect(narrow.goodWindow).toBeLessThan(previous.goodWindow)
+      expect(narrow.perfectWindow).toBeLessThan(previous.perfectWindow)
       expect(narrow.goodWindow).toBeGreaterThanOrEqual(goodWindowFloor)
       expect(narrow.perfectWindow).toBeGreaterThanOrEqual(perfectWindowFloor)
       expect(narrow.perfectWindow).toBeLessThan(narrow.goodWindow)
-      previous = narrow.goodWindow
+      previous = narrow
     }
-    expect(streakTimingWindows(60)).toEqual({ goodWindow: goodWindowFloor, perfectWindow: perfectWindowFloor })
+    const late = streakTimingWindows(10_000)
+    expect(late.goodWindow).toBeGreaterThan(goodWindowFloor)
+    expect(late.goodWindow).toBeLessThan(goodWindowFloor + 0.1)
+    expect(late.perfectWindow).toBeGreaterThan(perfectWindowFloor)
+    expect(late.perfectWindow).toBeLessThan(perfectWindowFloor + 0.1)
 
     expect(rallySpeedScale(0)).toBe(1)
     expect(rallySpeedScale(1)).toBe(1)
