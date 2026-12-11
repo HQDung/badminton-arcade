@@ -35,6 +35,9 @@ const water = '#79c1cd'
 
 export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block) {
   const { paint } = geometry
+  // Declared before the first person() call below: the interiors block that defines it
+  // runs later, and a const there hit the temporal dead zone.
+  const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
@@ -367,7 +370,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // --- Interiors: the shops and the nursing-home lobby, with people living in them ---
   const interiorOf = (id: (typeof cityEnterables)[number]['id']) => cityEnterables.find((entry) => entry.id === id)!.interior
-  const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
   const walkers: { root: TransformNode; x0: number; x1: number; z0: number; z1: number; speed: number; phase: number }[] = []
   function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
     const root = new TransformNode('city resident', scene)
