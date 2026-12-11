@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  driftLat, finishEta, formatBestTime, grandPrixPath, offStreet, parseBestTime, pointAt, racePrize, raceReward, sectorAt,
+  driftLat, finishEta, formatBestTime, grandPrixPath, offStreet, parseBestTime, pitchAt, pointAt, racePrize, raceReward, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -190,6 +190,42 @@ describe('grand prix track', () => {
     expect(parseBestTime('nope')).toBeNull()
     expect(parseBestTime('{"lap":"x"}')).toBeNull()
     expect(parseBestTime('{"lap":-5,"total":10}')).toEqual({ lap: 0, total: 10 })
+  })
+
+  it('starts on the ground and climbs into a roller-coaster sky loop', () => {
+    expect(grandPrixPath[0].y).toBe(0)
+    const length = trackLength()
+    const ys: number[] = []
+    for (let s = 0; s < length; s += 2) ys.push(pointAt(s).y)
+    expect(Math.max(...ys)).toBeGreaterThanOrEqual(18)
+    // Gradual climb: well into the sky by the first quarter of the lap.
+    expect(pointAt(length * 0.25).y).toBeGreaterThanOrEqual(10)
+    // No wall: every 2 m sample changes height gently.
+    for (let i = 1; i < ys.length; i++) expect(Math.abs(ys[i] - ys[i - 1])).toBeLessThanOrEqual(0.8)
+    // Up and down like a roller coaster: hysteresis extrema in the sky. Count
+    // a peak/valley only after the deck has moved 3 m against it.
+    let reversals = 0
+    let mode: 'up' | 'down' = 'up'
+    let best = ys[0]
+    for (const y of ys.slice(1)) {
+      if (mode === 'up') {
+        best = Math.max(best, y)
+        if (y < best - 3 && best > 6) { reversals += 1; mode = 'down'; best = y }
+      } else {
+        best = Math.min(best, y)
+        if (y > best + 3 && best > 6) { reversals += 1; mode = 'up'; best = y }
+      }
+    }
+    expect(reversals).toBeGreaterThanOrEqual(4)
+    // The deck comes back down to the start line at the end of the lap.
+    expect(pointAt(length - 3).y).toBeLessThan(2)
+  })
+
+  it('reports deck pitch on climbs and descents', () => {
+    const climb: readonly TrackPoint[] = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 20, y: 6 }, { x: 0, z: 40, y: 0 }]
+    expect(pitchAt(5, fixture)).toBeCloseTo(0, 5)
+    expect(pitchAt(8, climb)).toBeGreaterThan(0.2)
+    expect(pitchAt(32, climb)).toBeLessThan(-0.2)
   })
 
   it('formats a best time for the entry card', () => {

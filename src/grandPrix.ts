@@ -4,28 +4,47 @@
 export type TrackPoint = { x: number; y: number; z: number }
 export type TrackSample = TrackPoint & { yaw: number }
 
-// A long loop across the city: garden/square start straight, sky bridges on the
-// west and north, a hairpin at the far west, downhill south avenue and a
-// food-street straight back. y is the deck height in metres.
+// The single Binh Minh Grand Prix loop. It starts on the ground at the garden
+// start line (heading north through the garden gate), climbs steadily into the
+// sky, then rolls up and down like a roller coaster over the lake, the sports
+// ground and the west hairpin before descending back to the start. The plan
+// view threads only open corridors (garden gates, the shop street, the east
+// lane, the north and south open land): every centreline sample stays at
+// least ~2.8 m from a building footprint and clear of trees, stalls and
+// hedges, and no pillar lands on a building, stall, hedge or the stage.
+// y is the deck height in metres.
 export const grandPrixPath: readonly TrackPoint[] = [
-  { x: -58, z: 20, y: 0 },
-  { x: -45, z: 30, y: 0 },
-  { x: -38, z: 45, y: 0 },
-  { x: -60, z: 60, y: 0 },
-  { x: -100, z: 66, y: 1 },
-  { x: -140, z: 62, y: 3 },
-  { x: -166, z: 50, y: 5 },
-  { x: -168, z: 20, y: 6 },
-  { x: -160, z: -2, y: 5 },
-  { x: -120, z: -8, y: 3 },
-  { x: -80, z: -6, y: 1 },
-  { x: -50, z: 4, y: 0 },
-  { x: -40, z: 20, y: 0 },
-  { x: -44, z: 40, y: 0 },
-  { x: -56, z: 56, y: 1 },
-  { x: -80, z: 58, y: 3 },
-  { x: -100, z: 40, y: 4 },
-  { x: -70, z: 26, y: 2 },
+  { x: -58.2, z: 17, y: 0 },
+  { x: -58.25, z: 22.6, y: 1.9 },
+  { x: -53, z: 28.5, y: 2.6 },
+  { x: -44, z: 29.5, y: 3.8 },
+  { x: -36.5, z: 29.5, y: 4.8 },
+  { x: -35.5, z: 42, y: 7 },
+  { x: -35.5, z: 52, y: 9.2 },
+  { x: -34, z: 64, y: 12 },
+  { x: -44, z: 70, y: 15 },
+  { x: -58, z: 66, y: 12.5 },
+  { x: -72, z: 68, y: 16 },
+  { x: -85, z: 63, y: 12.5 },
+  { x: -99, z: 66, y: 14 },
+  { x: -110, z: 72, y: 17 },
+  { x: -126, z: 60, y: 14 },
+  { x: -140, z: 74, y: 19 },
+  { x: -156, z: 62, y: 15 },
+  { x: -166, z: 54, y: 18 },
+  { x: -168, z: 44, y: 19 },
+  { x: -168, z: 32, y: 16.5 },
+  { x: -163, z: 18, y: 12.5 },
+  { x: -152, z: 4, y: 10 },
+  { x: -144, z: -9, y: 12 },
+  { x: -128, z: -9, y: 8 },
+  { x: -116, z: -3, y: 11 },
+  { x: -104, z: -8, y: 7.5 },
+  { x: -92, z: -5, y: 6 },
+  { x: -80, z: -1, y: 4 },
+  { x: -70, z: 4, y: 5 },
+  { x: -66, z: -3, y: 5 },
+  { x: -58.2, z: 10.2, y: 2.2 },
 ]
 
 export function segmentLength(a: TrackPoint, b: TrackPoint): number {
@@ -58,6 +77,16 @@ export function pointAt(s: number, points: readonly TrackPoint[] = grandPrixPath
   }
   const first = points[0]
   return { x: first.x, y: first.y, z: first.z, yaw: 0 }
+}
+
+// Deck pitch at arc distance s (radians, positive nose-up on a climb), sampled
+// a few metres either side so a waypoint kink cannot snap the chair.
+export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath, span = 3): number {
+  const behind = pointAt(s - span, points)
+  const ahead = pointAt(s + span, points)
+  const rise = ahead.y - behind.y
+  const run = Math.hypot(ahead.x - behind.x, ahead.z - behind.z)
+  return run > 0 ? Math.atan2(rise, run) : 0
 }
 
 export type SectorCheckpoint = { sector: number; at: number }

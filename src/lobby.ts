@@ -425,8 +425,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const fz = Math.cos(pose.yaw)
         const back = 7
         // Never park the chase camera inside a tree, stall, house or wall: pull it
-        // in along the line to the chair (snap in, ease back out).
-        const clip = clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
+        // in along the line to the chair (snap in, ease back out). Once the deck
+        // has climbed into the sky the camera rides above every rooftop and
+        // canopy, so the ground-level clipping would only squeeze the view.
+        const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.6, back * clip - 0.3)
         raceCamDist = target < raceCamDist ? target : raceCamDist + (target - raceCamDist) * (1 - Math.exp(-frameDt * 5))
         const dist = raceCamDist

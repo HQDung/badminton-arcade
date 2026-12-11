@@ -1,4 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -7,7 +8,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { driftLat, finishEta, offStreet, pointAt, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength, turnDelta } from './grandPrix'
+import { driftLat, finishEta, offStreet, pitchAt, pointAt, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength, turnDelta } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -242,7 +243,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#bdb098', laneX, 0.012, laneZ, lane.x1 - lane.x0 - 0.2, 0.008, lane.z1 - lane.z0 - 0.2)
   }
   // Laundry lines and crates give the back lane a lived-in feel.
-  for (const [x, z] of [[-60.2, 11.5], [-50.4, 10.2], [-40.2, 11.2]] as const) {
+  for (const [x, z] of [[-63.5, 10.8], [-50.4, 10.2], [-40.2, 11.2]] as const) {
     block(timber, x, 1.5, z, 0.12, 3.0, 0.12)
     block(timber, x + 2.2, 1.5, z, 0.12, 3.0, 0.12)
     block('#d8d2c4', x + 1.1, 2.86, z, 2.3, 0.05, 0.05)
@@ -555,6 +556,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     let slabs = 0
     let railParts = 0
     let pillarParts = 0
+    // Each slab is a true 3 m ribbon segment pitched along the deck, so the
+    // road never bulges sideways into a building, tree or hedge on diagonals.
+    const deckQuat = (yaw: number, pitch: number) =>
+      Quaternion.RotationAxis(Vector3.Up(), yaw).multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
     for (let s = 0; s < length; s += step) {
       const a = pointAt(s)
       const b = pointAt(s + step)
@@ -562,17 +567,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const mx = (a.x + b.x) / 2
       const mz = (a.z + b.z) / 2
       const my = (a.y + b.y) / 2
-      const spanX = Math.abs(b.x - a.x) + 3
-      const spanZ = Math.abs(b.z - a.z) + 3
-      block(elevated ? '#5f6b6d' : '#c9c1b0', mx, my, mz, spanX, 0.18, spanZ)
+      const segLen = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.6
+      const quat = deckQuat(a.yaw, pitchAt(s + step / 2))
+      const slab = block(elevated ? '#5f6b6d' : '#c9c1b0', mx, my, mz, 3, 0.18, segLen)
+      slab.rotationQuaternion = quat
       slabs++
       if (elevated) {
-        if (spanX >= spanZ) {
-          block('#d3f65a', mx, my + 0.34, mz - 1.5, spanX, 0.5, 0.14)
-          block('#d3f65a', mx, my + 0.34, mz + 1.5, spanX, 0.5, 0.14)
-        } else {
-          block('#d3f65a', mx - 1.5, my + 0.34, mz, 0.14, 0.5, spanZ)
-          block('#d3f65a', mx + 1.5, my + 0.34, mz, 0.14, 0.5, spanZ)
+        for (const side of [-1.5, 1.5]) {
+          const rail = block('#d3f65a', mx + Math.cos(a.yaw) * side, my + 0.34, mz - Math.sin(a.yaw) * side, 0.14, 0.5, segLen)
+          rail.rotationQuaternion = quat
         }
         railParts += 2
       }
@@ -584,16 +587,25 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         pillarParts++
       }
     }
-    // Start gantry over the (-58, 20) straight with a chequered line.
+    // Start gantry over the start line with a chequered line, square to the
+    // direction of travel so racers pass between its posts.
     const start = pointAt(0)
-    for (const side of [-2.1, 2.1]) block('#8d9aa8', start.x + side, 2.4, start.z, 0.4, 4.8, 0.4)
-    block('#d3f65a', start.x, 4.6, start.z, 4.6, 0.4, 0.5)
-    for (let i = 0; i < 8; i++) block(i % 2 ? '#f4efe3' : '#13252a', start.x - 1.4 + i * 0.4, 0.12, start.z, 0.4, 0.06, 1.2)
+    const startPerp = { x: Math.cos(start.yaw), z: -Math.sin(start.yaw) }
+    for (const side of [-2.1, 2.1]) block('#8d9aa8', start.x + startPerp.x * side, start.y + 2.4, start.z + startPerp.z * side, 0.4, 4.8, 0.4)
+    const gantryBar = block('#d3f65a', start.x, start.y + 4.6, start.z, 4.6, 0.4, 0.5)
+    gantryBar.rotationQuaternion = deckQuat(start.yaw, 0)
+    for (let i = 0; i < 8; i++) {
+      const off = -1.4 + i * 0.4
+      const cell = block(i % 2 ? '#f4efe3' : '#13252a', start.x + startPerp.x * off, start.y + 0.12, start.z + startPerp.z * off, 0.4, 0.06, 2.4)
+      cell.rotationQuaternion = deckQuat(start.yaw, 0)
+    }
     for (const { sector, at } of sectorCheckpoints()) {
       const p = pointAt(at)
-      for (const side of [-1.6, 1.6]) block('#8d9aa8', p.x + side, p.y + 1.3, p.z, 0.3, 2.6, 0.3)
-      block('#d3f65a', p.x, p.y + 2.6, p.z, 3.5, 0.3, 0.4)
-      gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6)
+      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
+      for (const side of [-1.6, 1.6]) block('#8d9aa8', p.x + perp.x * side, p.y + 1.3, p.z + perp.z * side, 0.3, 2.6, 0.3)
+      const bar = block('#d3f65a', p.x, p.y + 2.6, p.z, 3.5, 0.3, 0.4)
+      bar.rotationQuaternion = deckQuat(p.yaw, 0)
+      gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6, p.yaw + Math.PI)
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
@@ -615,15 +627,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (p.y >= 2) { if (skyIn < 0) skyIn = s; skyOut = s }
     }
     const hairpin = pointAt(hairpinS)
+    const hairpinPerp = { x: Math.cos(hairpin.yaw), z: -Math.sin(hairpin.yaw) }
     for (const side of [-1.6, 1.6]) {
-      block('#ff6f8f', hairpin.x + side, hairpin.y + 1.2, hairpin.z, 0.12, 2.4, 0.12)
-      block('#ffdc79', hairpin.x + side, hairpin.y + 2.4, hairpin.z, 0.3, 0.2, 0.3)
+      block('#ff6f8f', hairpin.x + hairpinPerp.x * side, hairpin.y + 1.2, hairpin.z + hairpinPerp.z * side, 0.12, 2.4, 0.12)
+      block('#ffdc79', hairpin.x + hairpinPerp.x * side, hairpin.y + 2.4, hairpin.z + hairpinPerp.z * side, 0.3, 0.2, 0.3)
     }
     for (const s of [skyIn, skyOut]) {
       if (s < 0) continue
       const p = pointAt(s)
-      for (const side of [-1.6, 1.6]) block('#7ad0ff', p.x + side, p.y + 1.2, p.z, 0.12, 2.4, 0.12)
-      block('#ffdc79', p.x, p.y + 2.4, p.z, 3.4, 0.14, 0.14)
+      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
+      for (const side of [-1.6, 1.6]) block('#7ad0ff', p.x + perp.x * side, p.y + 1.2, p.z + perp.z * side, 0.12, 2.4, 0.12)
+      const skyBar = block('#ffdc79', p.x, p.y + 2.4, p.z, 3.4, 0.14, 0.14)
+      skyBar.rotationQuaternion = deckQuat(p.yaw, 0)
     }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts, pillarParts })
@@ -849,14 +864,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(leafMid, x, 0.66, z, hx * 2 - 0.1, 0.3, hz * 2 - 0.1)
     block(leafLight, x, 0.86, z, hx * 2 - 0.28, 0.14, hz * 2 - 0.28)
   }
-  // Stone posts frame the garden gate, with a little sign and bunting.
-  for (const x of [-59.45, -56.95]) {
+  // Stone posts frame the garden gate, wide enough for the racing ribbon to
+  // pass between them, with a little sign and bunting above the deck.
+  for (const x of [-60.5, -55.9]) {
     block(stone, x, 1.0, 22.05, 0.22, 2.0, 0.22)
     block(ochre, x, 2.06, 22.05, 0.26, 0.16, 0.26)
   }
-  signs.push(gymSign(scene, geometry, 'VƯỜN XE LĂN', '#d7ef9e', -58.2, 2.35, 22.06, 1.9, 0.38, 0))
+  signs.push(gymSign(scene, geometry, 'VƯỜN XE LĂN', '#d7ef9e', -58.2, 2.45, 22.06, 1.9, 0.38, 0))
   for (let flag = 0; flag < 7; flag++) {
-    block(flag % 2 ? '#e8b23f' : '#d34b3f', -59.2 + flag * 0.34, 2.0 - Math.sin((flag / 6) * Math.PI) * 0.22, 22.03, 0.26, 0.2, 0.03)
+    block(flag % 2 ? '#e8b23f' : '#d34b3f', -59.2 + flag * 0.34, 2.35 - Math.sin((flag / 6) * Math.PI) * 0.22, 22.03, 0.26, 0.2, 0.03)
   }
 
   // GP paddock: the old painted loop is gone, replaced by a prize board at the start straight.
@@ -1114,7 +1130,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const x = sample.x + Math.cos(sample.yaw) * lat
     const z = sample.z - Math.sin(sample.yaw) * lat
     racers[index].position.set(x, sample.y + 0.09, z)
-    racers[index].rotation.y = sample.yaw
+    // Yaw with the deck pitch so the chair noses up climbs and dives down drops.
+    racers[index].rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), sample.yaw)
+      .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(drive[index].total)))
     if (index === 0) {
       playerPose.x = x
       playerPose.y = sample.y + 0.09
