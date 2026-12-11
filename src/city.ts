@@ -8,7 +8,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { driftLat, finishEta, offStreet, pitchAt, pointAt, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength, turnDelta } from './grandPrix'
+import { approachYaw, driftLat, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength, turnDelta } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -18,7 +18,7 @@ import {
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
-export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean; bots?: { racer: number; seconds: number }[] }
+export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number }
 
 // Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
 const plaster = '#efe0c0'
@@ -547,15 +547,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   pathWalker(-68, 41, -64, 37, '#8fd0c0', '#3c4148', 0.8, 1.7)
 
-  // --- Binh Minh Grand Prix: ribbon, rails, pillars, gantry and sector signs ---
-  const gpStats = { slabs: 0, railParts: 0, pillarParts: 0, coins: [] as number[] }
+  // --- Binh Minh Grand Prix: floating ribbon, rails, girders, gantry and sector signs ---
+  const gpStats = { slabs: 0, railParts: 0, coins: [] as number[] }
   const coinMeshes: Mesh[] = []
   {
     const length = trackLength()
     const step = 2
     let slabs = 0
     let railParts = 0
-    let pillarParts = 0
     // Each slab is a true 3 m ribbon segment pitched along the deck, so the
     // road never bulges sideways into a building, tree or hedge on diagonals.
     const deckQuat = (yaw: number, pitch: number) =>
@@ -572,6 +571,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const slab = block(elevated ? '#5f6b6d' : '#c9c1b0', mx, my, mz, 3, 0.18, segLen)
       slab.rotationQuaternion = quat
       slabs++
+      // Deep edge girders under the deck make the ribbon self-supporting:
+      // the sky track floats with no ground pillars at all, so nothing
+      // stands in the streets, squares or gates below.
+      if (a.y > 2.5) {
+        for (const side of [-1.32, 1.32]) {
+          const girder = block('#4b5f6d', mx + Math.cos(a.yaw) * side, my - 0.5, mz - Math.sin(a.yaw) * side, 0.3, 0.65, segLen)
+          girder.rotationQuaternion = quat
+        }
+        railParts += 2
+      }
       if (elevated) {
         for (const side of [-1.5, 1.5]) {
           const rail = block('#d3f65a', mx + Math.cos(a.yaw) * side, my + 0.34, mz - Math.sin(a.yaw) * side, 0.14, 0.5, segLen)
@@ -580,13 +589,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         railParts += 2
       }
     }
-    for (let s = 0; s < length; s += 6) {
-      const p = pointAt(s)
-      if (p.y > 0.4) {
-        block('#8d9aa8', p.x, p.y / 2, p.z, 0.5, p.y, 0.5)
-        pillarParts++
-      }
-    }
+    // No ground pillars anywhere: the girder ribbon floats over streets,
+    // squares, the lake and the sea, leaving every walkway below clear.
     // Start gantry over the start line with a chequered line, square to the
     // direction of travel so racers pass between its posts.
     const start = pointAt(0)
@@ -606,6 +610,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const bar = block('#d3f65a', p.x, p.y + 2.6, p.z, 3.5, 0.3, 0.4)
       bar.rotationQuaternion = deckQuat(p.yaw, 0)
       gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6, p.yaw + Math.PI)
+    }
+    // Boulders on the line: hit one and the chair stops until steered around.
+    for (const rock of rockObstacles()) {
+      const p = pointAt(rock.s)
+      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
+      const rx = p.x + perp.x * rock.lat
+      const rz = p.z + perp.z * rock.lat
+      const quat = deckQuat(p.yaw, pitchAt(rock.s))
+      const base = block('#8a8378', rx, p.y + 0.44, rz, 1.15, 0.7, 0.95)
+      base.rotationQuaternion = quat
+      const top = block('#9a9284', rx + perp.x * 0.12, p.y + 0.88, rz + perp.z * 0.12, 0.7, 0.45, 0.6)
+      top.rotationQuaternion = quat
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
@@ -641,7 +657,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       skyBar.rotationQuaternion = deckQuat(p.yaw, 0)
     }
     // Expose the primitive count for the phase report.
-    Object.assign(gpStats, { slabs, railParts, pillarParts })
+    Object.assign(gpStats, { slabs, railParts })
   }
 
   // Residents stroll back and forth inside the buildings.
@@ -1092,14 +1108,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const laps = 2
   const gpLength = trackLength()
   const raceDistance = laps * gpLength
-  const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0 }))
-  const npcSpeeds = [0, 11.2, 11.8]
+  const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0, stuck: false, visYaw: 0, yawTrack: 0 }))
+  const npcSpeeds = [0, 8.3, 8.7]
+  const gpRocks = rockObstacles()
   const playerPose = { x: 0, y: 0, z: 0, yaw: 0 }
   let steerInput = 0
   let boostHeld = false
   let boostUntil = 0
   let racing = false
-  let crashed = false
   let raceStartAt = 0
   let lastFrameAt = 0
   let crossedOrder: number[] = []
@@ -1109,7 +1125,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -1130,14 +1146,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const x = sample.x + Math.cos(sample.yaw) * lat
     const z = sample.z - Math.sin(sample.yaw) * lat
     racers[index].position.set(x, sample.y + 0.09, z)
-    // Yaw with the deck pitch so the chair noses up climbs and dives down drops.
-    racers[index].rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), sample.yaw)
+    // The player's chair yaws into the steer (nose follows the turn) on top
+    // of the track heading; yaw with the deck pitch so it noses up climbs
+    // and dives down drops. The chase camera follows the same heading.
+    const yaw = drive[index].yawTrack + (index === 0 ? drive[index].visYaw : 0)
+    racers[index].rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), yaw)
       .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(drive[index].total)))
     if (index === 0) {
       playerPose.x = x
       playerPose.y = sample.y + 0.09
       playerPose.z = z
-      playerPose.yaw = sample.yaw
+      playerPose.yaw = yaw
     }
   }
 
@@ -1157,26 +1176,58 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   function stepDrive(dt: number) {
     const now = performance.now()
+    let playerRockHit = false
     for (let index = 0; index < racers.length; index++) {
       const d = drive[index]
       const slope = slopeFactor(pointAt(d.total + 3).y - pointAt(d.total).y)
       let target: number
+      let rockHit = false
       if (index === 0) {
         const boost = boostHeld || now < boostUntil
-        target = 12 * slope * (boost ? 1.5 : 1)
+        // Touching the edge line sticks the chair there until the player
+        // steers back well inside; clipping a boulder stops it the same
+        // way until the player steers around it. Neither ends the race.
+        d.stuck = nextEdgeStuck(d.lat, steerInput, d.stuck)
+        d.visYaw += (steerInput * 0.38 - d.visYaw) * Math.min(1, dt * 10)
+        const wrappedNow = ((d.total % gpLength) + gpLength) % gpLength
+        rockHit = rockBlocks(wrappedNow, d.lat, gpRocks, gpLength)
+        playerRockHit = rockHit
+        target = d.stuck || rockHit ? 0 : 9 * slope * (boost ? 1.35 : 1)
       } else {
-        target = npcSpeeds[index] * slope
-        d.lat = index === 1 ? -0.85 : 0.85
+        // Bots drive themselves with a wandering pace and lane: smooth
+        // layered sines (phased from their grid slots) so no two laps and
+        // no two bots repeat exactly, without any sudden jumps.
+        const elapsed = now - raceStartAt
+        const phase = index === 1 ? Math.PI + 1.1 : 1.1
+        const wander = 1 + 0.13 * Math.sin(elapsed / 1900 + phase * 1.3) + 0.06 * Math.sin(elapsed / 470 + phase * 2.7)
+        target = npcSpeeds[index] * slope * Math.max(0.78, wander)
+        d.lat = 0.95 * Math.sin(elapsed / 2600 + phase)
+        // Bots steer around boulders ahead instead of driving through them.
+        const wrappedB = ((d.total % gpLength) + gpLength) % gpLength
+        for (const rock of gpRocks) {
+          const ds = (((wrappedB - rock.s) % gpLength) + gpLength * 1.5) % gpLength - gpLength / 2
+          if (ds > 0 && ds < 7 && Math.abs(d.lat - rock.lat) < 1.15) {
+            const away = Math.max(-1.2, Math.min(1.2, rock.lat + (d.lat >= rock.lat ? 1.18 : -1.18)))
+            d.lat += (away - d.lat) * Math.min(1, dt * 3)
+          }
+        }
       }
       d.speed += (target - d.speed) * Math.min(1, dt * 3)
+      if (index === 0 && (d.stuck || rockHit)) d.speed = 0
       const beforeYaw = pointAt(d.total).yaw
       d.total += d.speed * dt
+      d.yawTrack = approachYaw(d.yawTrack, pointAt(d.total).yaw, dt, 5)
       if (index === 0) {
         // The chair only holds a straight line on its own: every bend pushes it
         // toward the outside, so the player must steer back into the lane.
-        // Past the street edge the race is over.
-        const nextLat = driftLat(d.lat, turnDelta(beforeYaw, pointAt(d.total).yaw), steerInput, dt, d.speed)
-        if (offStreet(nextLat)) crashed = true
+        // At the street edge the chair stops dead (see nextEdgeStuck above)
+        // instead of ending the race or creeping along the line: steer the
+        // other way to pull back to the middle and keep racing.
+        // Wedged against a boulder: shuffle sideways under steer alone
+        // until clear of it, then the normal drift takes over again.
+        const nextLat = rockHit
+          ? d.lat + steerInput * 1.8 * dt
+          : driftLat(d.lat, turnDelta(beforeYaw, pointAt(d.total).yaw), steerInput, dt, d.speed)
         d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
       }
       poseDrive(index)
@@ -1207,6 +1258,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     hudState.sector = sectorAt(drive[0].total)
     drive.forEach((d, i) => { hudState.progress[i] = Math.max(0, Math.min(1, d.total / raceDistance)) })
     hudState.edge = Math.abs(drive[0].lat) > streetHalfWidth - 0.45
+    hudState.rock = playerRockHit
   }
 
   function resetGrid() {
@@ -1215,9 +1267,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       d.total = stagger[i]
       d.lat = i === 0 ? 0 : (i === 1 ? -0.85 : 0.85)
       d.speed = 0
+      d.stuck = false
+      d.visYaw = 0
+      d.yawTrack = pointAt(d.total).yaw
     })
     crossedOrder = []
-    crashed = false
     lapTimes.length = 0
     playerLap = 0
     lapStartAt = performance.now()
@@ -1229,24 +1283,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   resetGrid()
 
-  function finishRace(now: number, offTrack: boolean) {
+  function finishRace(now: number) {
     racing = false
-    let result: RaceResult
-    if (offTrack) {
-      // Off the street: last place, no lap record, placement prize skipped in
-      // the UI. The bots' finish order is projected so the player can still see it.
-      const seconds = Math.round(((now - raceStartAt) / 1000) * 10) / 10
-      const bots = [1, 2]
-        .map((i) => ({ racer: i + 1, seconds: Math.round((seconds + finishEta(drive[i].total, drive[i].speed, raceDistance, npcSpeeds[i])) * 10) / 10 }))
-        .sort((a, b) => a.seconds - b.seconds)
-      result = { seconds, place: 3, total: 3, coins: coinsCollected, offTrack: true, bots }
-    } else {
-      const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
-      const order = [...crossedOrder, ...rest]
-      lapTimes.push((now - lapStartAt) / 1000)
-      const bestLap = Math.round(Math.min(...lapTimes) * 10) / 10
-      result = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
-    }
+    const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
+    const order = [...crossedOrder, ...rest]
+    lapTimes.push((now - lapStartAt) / 1000)
+    const bestLap = Math.round(Math.min(...lapTimes) * 10) / 10
+    const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
     const done = settle
     settle = undefined
     racePromise = undefined
@@ -1259,9 +1302,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
     lastFrameAt = now
     stepDrive(dt)
-    if (crashed) { finishRace(now, true); return }
     if (drive[0].total < raceDistance) return
-    finishRace(now, false)
+    finishRace(now)
   })
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer))
 

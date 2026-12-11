@@ -90,12 +90,12 @@ export type GameController = {
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
-  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean }>
+  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number }>
   boostWheelchairRace: () => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean } | null
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -996,7 +996,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (scene.isDisposed) return
     lobbyReady = true
     if (inLobby) lobby.frame()
-  }).catch(() => {})
+  }).catch((error) => { console.error('lobby ready failed', error) })
   const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
   void prepare('kiki')?.catch(() => {})
 

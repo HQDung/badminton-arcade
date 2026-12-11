@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  driftLat, finishEta, formatBestTime, grandPrixPath, offStreet, parseBestTime, pitchAt, pointAt, racePrize, raceReward, sectorAt,
+  approachYaw, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, raceReward, rockBlocks, rockObstacles, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -26,7 +26,10 @@ describe('grand prix track', () => {
     expect(b.x).toBeCloseTo(a.x, 6)
     expect(b.z).toBeCloseTo(a.z, 6)
     expect(c.z).toBeCloseTo(a.z, 6)
-    expect(pointAt(0).x).toBeCloseTo(grandPrixPath[0].x, 6)
+    // The driven line is corner-cut smoothed, so its start sits just inside
+    // the raw start vertex rather than exactly on it.
+    expect(Math.hypot(pointAt(0).x - grandPrixPath[0].x, pointAt(0).z - grandPrixPath[0].z)).toBeLessThan(3.5)
+    expect(pointAt(0).y).toBeLessThan(0.5)
   })
 
   it('interpolates elevation between waypoints', () => {
@@ -44,6 +47,23 @@ describe('grand prix track', () => {
     expect(sample.yaw).toBeCloseTo(-Math.PI / 2, 5)
     // First leg heads +z, so yaw is 0.
     expect(pointAt(3, fixture).yaw).toBeCloseTo(0, 5)
+  })
+
+  it('rounds the shipped loop corners so no step snaps the heading', () => {
+    // The raw waypoints have sharp vertices; the driven line cuts them into
+    // wide arcs, so heading changes spread over many samples instead of
+    // jumping a whole corner in one step.
+    const length = trackLength()
+    let prev = pointAt(0).yaw
+    let worst = 0
+    for (let s = 2; s < length; s += 2) {
+      const yaw = pointAt(s).yaw
+      worst = Math.max(worst, Math.abs(turnDelta(prev, yaw)))
+      prev = yaw
+    }
+    // Worst remaining step is the tight start/finish bend itself; the raw
+    // vertex snap there was ~1.5 rad. Chair heading is eased on top of this.
+    expect(worst).toBeLessThan(0.75)
   })
 
   it('places four sector checkpoints evenly', () => {
@@ -116,6 +136,65 @@ describe('grand prix track', () => {
     expect(driftLat(0.2, -Math.PI / 2, -1, 0.5, 0)).toBeCloseTo(0.2, 6)
   })
 
+  it('sticks the chair on the edge line until the player steers back well inside', () => {
+    expect(nextEdgeStuck(0, 0, false)).toBe(false)
+    expect(nextEdgeStuck(1.4, 1, false)).toBe(false)
+    // Touching the line sticks it, whatever the steer at that moment.
+    expect(nextEdgeStuck(streetHalfWidth, 0, false)).toBe(true)
+    expect(nextEdgeStuck(streetHalfWidth, 1, false)).toBe(true)
+    expect(nextEdgeStuck(-streetHalfWidth, -1, false)).toBe(true)
+    // While stuck, only steering back in past the inner band releases it:
+    // no steer, steering outward, or still near the edge all stay stuck.
+    expect(nextEdgeStuck(1.2, -1, true)).toBe(true)
+    expect(nextEdgeStuck(0.5, 0, true)).toBe(true)
+    expect(nextEdgeStuck(0.5, 1, true)).toBe(true)
+    expect(nextEdgeStuck(0.5, -1, true)).toBe(false)
+    expect(nextEdgeStuck(-0.5, 1, true)).toBe(false)
+  })
+
+  it('lets a stopped chair on the edge steer back in', () => {
+    // Speed is zero (stopped on the line) but an inward steer still pulls
+    // the lateral offset back inside, ready to pull away again.
+    expect(driftLat(streetHalfWidth, 0, -1, 0.5, 0)).toBeLessThan(streetHalfWidth)
+    expect(driftLat(-streetHalfWidth, 0, 1, 0.5, 0)).toBeGreaterThan(-streetHalfWidth)
+    expect(driftLat(1.2, 0, -1, 0.5, 0)).toBeLessThan(1.2)
+    // Steering outward on the line does not move a stopped chair.
+    expect(driftLat(streetHalfWidth, 0, 1, 0.5, 0)).toBeCloseTo(streetHalfWidth, 6)
+  })
+
+  it('scatters boulders along the lap and stops the chair that hits one', () => {
+    const rocks = rockObstacles()
+    const length = trackLength()
+    expect(rocks.length).toBeGreaterThanOrEqual(8)
+    for (const [i, rock] of rocks.entries()) {
+      expect(rock.s).toBeGreaterThan(length * 0.03)
+      expect(rock.s).toBeLessThan(length * 0.97)
+      expect(Math.abs(rock.lat)).toBeLessThanOrEqual(0.9)
+      if (i > 0) expect(rock.s).toBeGreaterThan(rocks[i - 1].s)
+    }
+    expect(rocks.some((r) => r.lat === 0)).toBe(true)
+    // Dead ahead of a rock at its distance: blocked. Beside it: clear.
+    const first = rocks[0]
+    expect(rockBlocks(first.s, first.lat, rocks, length)).toBe(true)
+    expect(rockBlocks(first.s, first.lat + 1.2, rocks, length)).toBe(false)
+    // Well before or past it longitudinally: clear.
+    expect(rockBlocks(first.s - 5, first.lat, rocks, length)).toBe(false)
+    expect(rockBlocks(first.s + 5, first.lat, rocks, length)).toBe(false)
+    // Wrap-aware at the lap seam.
+    expect(rockBlocks(0.5, 0, [{ s: length - 0.5, lat: 0 }], length)).toBe(true)
+  })
+
+  it('eases the chase heading toward the track heading without snapping', () => {
+    expect(approachYaw(0, 1, 0)).toBe(0)
+    // One frame moves only part of the way, and it converges.
+    const stepped = approachYaw(0, 1, 1 / 60)
+    expect(stepped).toBeGreaterThan(0)
+    expect(stepped).toBeLessThan(0.2)
+    expect(approachYaw(stepped, 1, 2)).toBeCloseTo(1, 3)
+    // The shortest way round, not the long way across the wrap.
+    expect(approachYaw(Math.PI - 0.1, -Math.PI + 0.1, 1 / 60)).toBeGreaterThan(Math.PI - 0.1)
+  })
+
   it('does not end the race at the first corner or when steering from the start', () => {
     const dt = 1 / 60
     // Holding a direction from the start line must not throw the chair off
@@ -152,7 +231,7 @@ describe('grand prix track', () => {
     expect(finishEta(0, 11.2, 100, 8)).toBeGreaterThan(eta)
   })
 
-  it('leaves the street when nobody steers', () => {
+  it('drifts past the edge when nobody steers (the game sticks at the edge instead of ending)', () => {
     let lat = 0
     let s = 0
     let crashed = false
@@ -200,8 +279,9 @@ describe('grand prix track', () => {
     expect(Math.max(...ys)).toBeGreaterThanOrEqual(18)
     // Gradual climb: well into the sky by the first quarter of the lap.
     expect(pointAt(length * 0.25).y).toBeGreaterThanOrEqual(10)
-    // No wall: every 2 m sample changes height gently.
-    for (let i = 1; i < ys.length; i++) expect(Math.abs(ys[i] - ys[i - 1])).toBeLessThanOrEqual(0.8)
+    // No wall: every 2 m sample changes height gently (the short launch
+    // ramp out of the garden is the steepest pitch on the lap).
+    for (let i = 1; i < ys.length; i++) expect(Math.abs(ys[i] - ys[i - 1])).toBeLessThanOrEqual(1)
     // Up and down like a roller coaster: hysteresis extrema in the sky. Count
     // a peak/valley only after the deck has moved 3 m against it.
     let reversals = 0

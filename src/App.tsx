@@ -190,9 +190,9 @@ export function App() {
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
-  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean; bots?: { racer: number; seconds: number }[] } | null>(null)
+  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number } | null>(null)
   const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
-  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean } | null>(null)
+  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -482,8 +482,6 @@ export function App() {
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
       setRaceResult(result)
-      // Off the street: no placement prize and no best-time record.
-      if (result.offTrack) return
       const prize = raceReward(result.place, result.coins ?? 0)
       if (prize > 0) earnXu(prize)
       const candLap = result.bestLap ?? result.seconds
@@ -502,7 +500,7 @@ export function App() {
     if (!raceRunning) return
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
-      if (h) setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge })
+      if (h) setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock })
     }, 120)
     return () => window.clearInterval(id)
   }, [raceRunning])
@@ -1066,38 +1064,22 @@ export function App() {
                 {raceRunning ? (
                   <p>Ba tay đua đang lao qua đường đua leo dần lên trời rồi lên xuống như tàu lượn. Dùng ◀ ▶ để lái, giữ Đạp mạnh! để tăng tốc!</p>
                 ) : raceResult ? (
-                  raceResult.offTrack ? (
-                    <>
-                      <p>Bạn đã <strong>lái ra ngoài đường đua</strong> sau {raceResult.seconds.toFixed(1)} giây nên bị loại khỏi Grand Prix. Bạn chỉ còn xem được kết quả của các tay đua máy:</p>
-                      <ol className="city-quest-list">
-                        {(raceResult.bots ?? []).map((bot, rank) => (
-                          <li key={bot.racer} data-state={rank === 0 ? 'done' : 'todo'}>Hạng {rank + 1}: tay đua #{bot.racer} · {bot.seconds.toFixed(1)} giây</li>
-                        ))}
-                      </ol>
-                    </>
-                  ) : (
-                    <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
-                  )
+                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
                 ) : (
                   <p>Grand Prix Bình Minh: một đường đua duy nhất từ vạch xuất phát trong vườn leo dần lên không trung, lên xuống như tàu lượn trên hồ, khu thể thao và khúc cua gấp phía tây. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
                 )}
                 <ul>
                   <li>Đường đua có cổng xuất phát kẻ ô, leo lên trời rồi lượn lên xuống như tàu lượn</li>
                   <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
-                  <li>Xe tự chạy thẳng: phải lái vào cua để bám đường, ra ngoài mép là bị loại ngay</li>
+                  <li>Xe tự chạy thẳng: phải lái vào cua để bám đường; chạm mép thì xe dừng bám ở mép, bấm ngược hướng để lái vào giữa chạy tiếp</li>
+                  <li>Đá nằm trên đường: đụng vào xe dừng lại, lái vòng qua rồi chạy tiếp</li>
                   <li>Hai vòng, đích đến ngay dưới cổng vườn</li>
                 </ul>
                 {raceResult && (
                   <p className="race-result-meta">
-                    {raceResult.offTrack ? (
-                      <>Nhặt {raceResult.coins ?? 0} xu · Không có thưởng hạng khi ra ngoài đường đua</>
-                    ) : (
-                      <>
-                        Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
-                        Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
-                        {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
-                      </>
-                    )}
+                    Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
+                    Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
+                    {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
                   </p>
                 )}
                 {!raceRunning && !raceResult && gpBest && (
@@ -1106,7 +1088,7 @@ export function App() {
                 {raceRunning && raceHud && (
                   <div className="race-hud" role="status">
                     <span className="race-hud-title">🏁 Grand Prix Bình Minh</span>
-                    <span>Vòng {raceHud.lap}/2 · Hạng {raceHud.place}/3 · Chặng {raceHud.sector + 1}/4{raceHud.edge ? ' · ⚠ Gần mép đường!' : ''}</span>
+                    <span>Vòng {raceHud.lap}/2 · Hạng {raceHud.place}/3 · Chặng {raceHud.sector + 1}/4{raceHud.rock ? ' · 🪨 Đụng đá! Lái vòng qua' : raceHud.edge ? ' · ⚠ Chạm mép! Bấm ngược hướng vào giữa' : ''}</span>
                     <div className="race-progress">
                       {raceHud.progress.map((p, i) => (
                         <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />

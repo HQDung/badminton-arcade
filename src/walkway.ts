@@ -332,13 +332,15 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   deckNet.color = Color3.FromHexString('#244c46')
   deckNet.alpha = 0.68
 
-  const oceanRipples = makeOceanRippleTexture(scene, 34, 30)
+  const oceanRipples = makeOceanRippleTexture(scene, 56, 34)
   const oceanMat = paint('sunset ocean surface', '#ffffff')
   oceanMat.diffuseTexture = oceanRipples.texture
   oceanMat.specularColor = Color3.Black()
-  const oceanMesh = CreateGround('sunset ocean surface', { width: 340, height: 300 }, scene)
+  // Wide enough that the sky track's west hairpin and north sea leg never
+  // look past the edge of the water into empty clear colour.
+  const oceanMesh = CreateGround('sunset ocean surface', { width: 560, height: 340 }, scene)
   const oceanSunGlint = new OceanSunGlint(oceanMat)
-  oceanMesh.position.set(0, seaY, 18)
+  oceanMesh.position.set(-80, seaY, 30)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
@@ -673,7 +675,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   setLanternGlow(0)
 
   const merge = (parts: Mesh[], material: Mesh['material']) => {
-    const mesh = Mesh.MergeMeshes(parts, true)!
+    // 32-bit indices: the merged filler batch passes 65536 vertices, where
+    // the default 16-bit merge fails and returns null.
+    const mesh = Mesh.MergeMeshes(parts, true, true)!
     mesh.material = material
     mesh.isPickable = false
     mesh.freezeWorldMatrix()

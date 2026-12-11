@@ -19,6 +19,7 @@ import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
+import { approachYaw } from './grandPrix'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
@@ -227,7 +228,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atCityStop: CityStop | undefined
   let atWheelchairRace = false
   let raceActive = false
+  let padSteer = 0
   let raceCamDist = 7
+  let raceCamYaw = 0
+  let raceCamInit = false
   let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
@@ -421,8 +425,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (raceActive) {
       const pose = walkway?.racerPose()
       if (pose) {
-        const fx = Math.sin(pose.yaw)
-        const fz = Math.cos(pose.yaw)
+        // Ease the chase heading through corners instead of snapping to the
+        // polyline yaw, so the view sweeps instead of jerking.
+        if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamInit = true }
+        else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt)
+        const fx = Math.sin(raceCamYaw)
+        const fz = Math.cos(raceCamYaw)
         const back = 7
         // Never park the chase camera inside a tree, stall, house or wall: pull it
         // in along the line to the chair (snap in, ease back out). Once the deck
@@ -586,9 +594,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.setBoost(false)
       return
     }
-    const steer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+    // Keyboard wins while held; the on-screen pads fill in otherwise. This
+    // runs on every key change AND every rendered frame during a race, so a
+    // dropped keyup/keydown can never leave the chair steering itself.
+    const keySteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
-    walkway?.setSteer(steer)
+    walkway?.setSteer(keySteer || padSteer)
     walkway?.setBoost(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
   }
 
@@ -659,6 +670,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       detectLocation()
       frame()
     } else if (!settled || raceActive) {
+      if (raceActive) syncRaceKeys()
       frame(now)
     } else if (dirty) {
       walkPose(distance, false)
@@ -819,6 +831,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return await walkway.startRace()
       } finally {
         raceActive = false
+        padSteer = 0
+        raceCamInit = false
         dirty = true
       }
     },
@@ -826,7 +840,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.boostRace()
     },
     setRaceSteer(value: number) {
-      walkway?.setSteer(value)
+      padSteer = Math.max(-1, Math.min(1, value))
+      syncRaceKeys()
     },
     setRaceBoost(down: boolean) {
       walkway?.setBoost(down)

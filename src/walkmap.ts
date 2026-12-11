@@ -1,7 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { pointAt, trackLength } from './grandPrix'
+import { pointAt } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
@@ -179,7 +179,7 @@ export const cityProps = {
   ],
   trees: [
     { x: -50.9, z: 31.5, size: 1.05 }, { x: -42.4, z: 32.2, size: 0.95 }, { x: -41.9, z: 26.1, size: 1.1 },
-    { x: -61.6, z: 31.9, size: 0.9 }, { x: -60.4, z: 14.0, size: 0.8 },
+    { x: -61.6, z: 31.9, size: 0.9 }, { x: -61.5, z: 11.5, size: 0.8 },
     { x: -77.5, z: 39.5, size: 1.15 }, { x: -66.5, z: 42.0, size: 0.95 }, { x: -58.5, z: 38.5, size: 0.9 },
   ],
   busStop: around(-39.3, 32.1, 1.35, 0.5),
@@ -245,19 +245,14 @@ export const cityBuildingFootprints: Rect[] = [
   { x0: nursingHome.x0, x1: nursingHome.x1, z0: nursingHome.z0, z1: nursingHome.z1 },
   ...cityBuildings.map(({ x0, x1, z0, z1 }) => ({ x0, x1, z0, z1 })),
 ]
-// Only ground-standing GP pillars and the start gantry posts block walkers;
-// pedestrians still pass under the elevated ribbon.
-const gpSolids: Rect[] = (() => {
-  const rects: Rect[] = []
-  const length = trackLength()
-  for (let s = 0; s < length; s += 6) {
-    const point = pointAt(s)
-    if (point.y > 0.4) rects.push(around(point.x, point.z, 0.25, 0.25))
-  }
+// --- Grand Prix gantry solids ----------------------------------------------
+// The ribbon floats with no ground supports at all (deep girders under the
+// deck carry it), so nothing stands in a street, square, lane or gate below.
+// Only the two start-gantry posts block walkers.
+const gpSolids: Rect[] = [-2.1, 2.1].map((side) => {
   const start = pointAt(0)
-  for (const side of [-2.1, 2.1]) rects.push(around(start.x + side, start.z, 0.2, 0.2))
-  return rects
-})()
+  return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
+})
 
 export const citySolids: Rect[] = [
   ...cityWalls, ...cityInteriorSolids, ...cityGardenHedges,

@@ -4,31 +4,33 @@
 export type TrackPoint = { x: number; y: number; z: number }
 export type TrackSample = TrackPoint & { yaw: number }
 
-// The single Binh Minh Grand Prix loop. It starts on the ground at the garden
-// start line (heading north through the garden gate), climbs steadily into the
-// sky, then rolls up and down like a roller coaster over the lake, the sports
-// ground and the west hairpin before descending back to the start. The plan
-// view threads only open corridors (garden gates, the shop street, the east
-// lane, the north and south open land): every centreline sample stays at
-// least ~2.8 m from a building footprint and clear of trees, stalls and
-// hedges, and no pillar lands on a building, stall, hedge or the stage.
+// The single Binh Minh Grand Prix loop. Start and finish share a dedicated
+// yard in the west end of the wheelchair garden: the racers launch from the
+// ground line heading east, seaward first, climb over the shop street, run
+// north along the sea past the quay, then continue west over the sea north
+// of the city (the backdrop peaks there stay below 11 m, well under the
+// deck) before rolling over the lake, the sports ground and the west
+// hairpin and descending back to the line from the south-west, so the
+// finishing straight runs in the same eastward direction as the start. The
+// plan view threads only open corridors (garden gates, the shop street, the
+// sea edge and the north/south open land): every centreline sample stays at
+// least ~2.8 m from a building footprint and clear of trees, stalls, hedges
+// and mountain slopes, and there are no ground pillars anywhere for walkers
+// to bump into. Over the city the deck rides at 12-20 m so the floating
+// ribbon never blocks the walking view.
 // y is the deck height in metres.
 export const grandPrixPath: readonly TrackPoint[] = [
-  { x: -58.2, z: 17, y: 0 },
-  { x: -58.25, z: 22.6, y: 1.9 },
-  { x: -53, z: 28.5, y: 2.6 },
-  { x: -44, z: 29.5, y: 3.8 },
-  { x: -36.5, z: 29.5, y: 4.8 },
-  { x: -35.5, z: 42, y: 7 },
-  { x: -35.5, z: 52, y: 9.2 },
-  { x: -34, z: 64, y: 12 },
-  { x: -44, z: 70, y: 15 },
-  { x: -58, z: 66, y: 12.5 },
-  { x: -72, z: 68, y: 16 },
-  { x: -85, z: 63, y: 12.5 },
-  { x: -99, z: 66, y: 14 },
-  { x: -110, z: 72, y: 17 },
-  { x: -126, z: 60, y: 14 },
+  { x: -58, z: 16.5, y: 0 },
+  { x: -57, z: 23, y: 3 },
+  { x: -52.5, z: 28.8, y: 4.8 },
+  { x: -44, z: 29.5, y: 6.2 },
+  { x: -36.5, z: 29.5, y: 6.6 },
+  { x: -32.5, z: 40, y: 9 },
+  { x: -32.5, z: 54, y: 11.5 },
+  { x: -24, z: 90, y: 16 },
+  { x: -58, z: 96, y: 20 },
+  { x: -90, z: 86, y: 16 },
+  { x: -128, z: 84, y: 20 },
   { x: -140, z: 74, y: 19 },
   { x: -156, z: 62, y: 15 },
   { x: -166, z: 54, y: 18 },
@@ -42,24 +44,82 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -104, z: -8, y: 7.5 },
   { x: -92, z: -5, y: 6 },
   { x: -80, z: -1, y: 4 },
-  { x: -70, z: 4, y: 5 },
-  { x: -66, z: -3, y: 5 },
-  { x: -58.2, z: 10.2, y: 2.2 },
+  { x: -71, z: 6, y: 4.5 },
+  { x: -64, z: 15, y: 2.2 },
 ]
 
 export function segmentLength(a: TrackPoint, b: TrackPoint): number {
   return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
 }
 
+// The shipped loop is driven and drawn through a corner-cut (Chaikin)
+// smoothing of the waypoints, so hairpins become wide-radius arcs the
+// chair can carve like a racing line instead of snapping heading at each
+// vertex. Custom point sets in tests keep the raw polyline behaviour.
+function chaikin(points: readonly TrackPoint[], iterations = 4): TrackPoint[] {
+  // Smooth the plan view only; heights are then re-sampled from the raw
+  // loop by arc-length fraction so roller peaks/valleys and the ground
+  // start line keep their designed profile instead of being flattened.
+  let pts: TrackPoint[] = points.map((p) => ({ ...p }))
+  for (let iter = 0; iter < iterations; iter++) {
+    const out: TrackPoint[] = []
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i]
+      const b = pts[(i + 1) % pts.length]
+      out.push(
+        { x: a.x * 0.75 + b.x * 0.25, y: a.y, z: a.z * 0.75 + b.z * 0.25 },
+        { x: a.x * 0.25 + b.x * 0.75, y: a.y, z: a.z * 0.25 + b.z * 0.75 },
+      )
+    }
+    pts = out
+  }
+  const planar = (a: TrackPoint, b: TrackPoint) => Math.hypot(b.x - a.x, b.z - a.z)
+  const rawCum: number[] = [0]
+  for (let i = 0; i < points.length; i++) rawCum.push(rawCum[i] + planar(points[i], points[(i + 1) % points.length]))
+  const rawTotal = rawCum[rawCum.length - 1]
+  let smoothTotal = 0
+  const cum: number[] = [0]
+  for (let i = 0; i < pts.length; i++) {
+    smoothTotal += planar(pts[i], pts[(i + 1) % pts.length])
+    cum.push(smoothTotal)
+  }
+  return pts.map((p, i) => {
+    const target = (cum[i] / smoothTotal) * rawTotal
+    let seg = 0
+    while (seg < points.length - 1 && rawCum[seg + 1] < target) seg++
+    const a = points[seg]
+    const b = points[(seg + 1) % points.length]
+    const segLen = rawCum[seg + 1] - rawCum[seg]
+    const t = segLen > 0 ? Math.max(0, Math.min(1, (target - rawCum[seg]) / segLen)) : 0
+    return { ...p, y: a.y + (b.y - a.y) * t }
+  })
+}
+
+const smoothedCache = new WeakMap<readonly TrackPoint[], TrackPoint[]>()
+function smoothedPoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
+  let pts = smoothedCache.get(points)
+  if (!pts) {
+    pts = chaikin(points)
+    smoothedCache.set(points, pts)
+  }
+  return pts
+}
+
+function effectivePoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
+  return points === grandPrixPath ? smoothedPoints(points) : points
+}
+
 export function trackLength(points: readonly TrackPoint[] = grandPrixPath): number {
+  const pts = effectivePoints(points)
   let total = 0
-  for (let i = 0; i < points.length; i++) total += segmentLength(points[i], points[(i + 1) % points.length])
+  for (let i = 0; i < pts.length; i++) total += segmentLength(pts[i], pts[(i + 1) % pts.length])
   return total
 }
 
 // Position at arc distance s, wrapping around the closed loop.
-export function pointAt(s: number, points: readonly TrackPoint[] = grandPrixPath): TrackSample {
-  const length = trackLength(points)
+export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath): TrackSample {
+  const points = effectivePoints(incoming)
+  const length = trackLength(incoming)
   const wrapped = length > 0 ? ((s % length) + length) % length : 0
   let walked = 0
   for (let i = 0; i < points.length; i++) {
@@ -124,10 +184,14 @@ export function turnDelta(fromYaw: number, toYaw: number): number {
 // metres pushed per radian of corner: keep it small (0.18) so a corner needs a
 // short counter-steer, not a perfect one. With 0.55 a hairpin threw the chair
 // 0.8 m aside in one frame and an untouched race ended after ~3 s.
-// Both effects scale with speed: a chair that is still cannot slide sideways,
-// so holding a direction at the start line no longer ends the race at once.
-export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 2.2): number {
-  const pace = Math.max(0, Math.min(1, speed / 12))
+// Both effects scale with speed: a moving chair that is still cannot slide
+// sideways, so holding a direction at the start line no longer ends the
+// race at once. One exception: a chair stopped on the edge (see
+// edgeTargetFactor) still answers an inward steer, so the player can always
+// pull back in and restart.
+export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 3): number {
+  const escaping = Math.abs(lat) > streetHalfWidth - 0.6 && steer !== 0 && Math.sign(steer) === -Math.sign(lat)
+  const pace = escaping ? Math.max(0.4, Math.min(1, speed / 12)) : Math.max(0, Math.min(1, speed / 12))
   return lat - turn * kick * pace + steer * steerRate * dt * pace
 }
 
@@ -152,6 +216,45 @@ export const streetHalfWidth = 1.5
 
 export function offStreet(lat: number, halfWidth = streetHalfWidth): boolean {
   return Math.abs(lat) > halfWidth
+}
+
+// Stuck-on-the-edge state: touching the edge line sticks the chair there
+// (the driver controls the speed, forced to zero while stuck) until the
+// player steers back well inside the street. Nothing auto-steers the chair
+// back in, and hitting the edge never ends the race.
+export function nextEdgeStuck(lat: number, steer: number, stuck: boolean, halfWidth = streetHalfWidth): boolean {
+  if (!stuck) return Math.abs(lat) >= halfWidth - 1e-6
+  return Math.abs(lat) > halfWidth - 0.6 || steer === 0 || Math.sign(steer) === Math.sign(lat)
+}
+
+// Frame-rate independent easing of a heading toward its target along the
+// shortest turn, for smoothing the chase camera through track corners.
+export function approachYaw(current: number, target: number, dt: number, rate = 4.5): number {
+  if (dt <= 0) return current
+  return current + turnDelta(current, target) * (1 - Math.exp(-dt * rate))
+}
+
+// Boulders sitting on the racing line: hitting one stops the chair dead
+// until the player steers around it. Offsets alternate sides (with the odd
+// centred rock) so every lap demands a few overtakes. Positions are lap
+// fractions so they stay spread out if the loop is ever edited.
+export type RockObstacle = { s: number; lat: number }
+
+export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): RockObstacle[] {
+  const length = trackLength(points)
+  const lats = [-0.8, 0.85, -0.85, 0, 0.8, -0.8, 0.85, 0, -0.85, 0.8, -0.85]
+  return lats.map((lat, i) => ({ s: length * (0.07 + 0.08 * i), lat }))
+}
+
+// Is a racer at wrapped lap distance `wrappedS` and lateral offset `lat`
+// inside a rock's footprint? Longitudinal window is the rock depth plus
+// the chair length; lateral window is rock half-width plus chair half.
+export function rockBlocks(wrappedS: number, lat: number, rocks: readonly RockObstacle[], lapLength: number): boolean {
+  for (const rock of rocks) {
+    const ds = (((wrappedS - rock.s) % lapLength) + lapLength * 1.5) % lapLength - lapLength / 2
+    if (Math.abs(ds) < 1.05 && Math.abs(lat - rock.lat) < 0.95) return true
+  }
+  return false
 }
 
 export function racePrize(place: number): number {
