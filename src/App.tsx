@@ -175,7 +175,6 @@ export function App() {
   const gripRef = useRef(grip)
   const shownPoints = rally?.points ?? 0
   const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
-  const shownBestStreak = Math.max(bestStreak, rally?.bestStreak ?? 0)
   const shownLives = rally?.lives ?? livesMax
   const shownTier = streakSignTier(shownStreak)
   const shownTierLabel = streakTierLabel(shownStreak)
@@ -821,6 +820,8 @@ export function App() {
 
   return (
     <main className="arcade" data-reduced={reduced} data-lobby={walking}>
+      <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
+        ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
       <header className="masthead">
         <div className="brand">
           <span className="brand-icon" aria-hidden="true"><i /><i /><i /></span>
@@ -835,10 +836,15 @@ export function App() {
           </div>
         ) : (
           <div className="score solo-score">
-            <div className="score-col"><span>STREAK</span><output aria-label="Current streak">×{shownStreak}</output></div>
-            <div className="score-col"><span>BEST STREAK</span><b className="score-best">×{shownBestStreak}</b></div>
-            <div className="score-col"><span>{shownMultiplier > 1 ? `POINTS ×${shownMultiplier}` : 'POINTS'}</span><b className="solo-points">{shownPoints}</b></div>
-            {pointPop > 0 && <span key={`pop-${rally!.points}`} className="point-pop" aria-hidden="true">+{pointPop}</span>}
+            <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
+              <b className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
+              {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
+              {pointPop > 0 && <span key={`pop-${rally!.points}`} className="point-pop" aria-hidden="true">+{pointPop}</span>}
+            </div></div>
+            <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
+            <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
+              <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
+            </b></div>
           </div>
         ))}
       </header>
@@ -854,9 +860,6 @@ export function App() {
         {phase === 'playing' && <div className="arena-header">
           {!pvp.active ? (
             <div className="arena-status">
-              <span className="life-badge" data-low={shownLives <= 1} aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
-                <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
-              </span>
               <span className="tier-badge" data-tier={shownTier} aria-label={`Difficulty tier ${shownTierLabel}`}
                 title={shownTier === 2 ? 'Tighter timing window at ×10 streak' : shownTier === 1 ? 'Points doubled from ×5 streak' : 'Reach ×5 to double points'}>
                 {shownTierLabel}
@@ -1079,41 +1082,38 @@ export function App() {
                 </>
               ) : phase === 'finished' && rally ? (
                 <>
-                  <div className="result-summary">
-                    <h2>{newStreakRecord ? 'New streak record!' : 'Run over!'}</h2>
-                    <p className="result-rival">vs {opponentNames[review?.opponent ?? 'kiki']}</p>
-                    <div className="solo-result-streak">
-                      <p className="total">×{review?.bestStreak ?? rally.bestStreak} <span>best streak this run</span></p>
-                      <p className="record">Best streak <b>×{bestStreak}</b></p>
-                    </div>
-                    {newBruno && <p className="bruno-unlock" role="status">BRUNO UNLOCKED · pick him in the court menu</p>}
+                  <div className="result-summary solo-result-summary">
+                    <h2>{newScoreRecord ? 'New high score!' : 'Run over!'}</h2>
+                    <p className="total">{review?.points ?? rally.points} <span>points</span></p>
+                    <p className="record">High score <b>{bestScore}</b> {newScoreRecord && <span className="solo-record-badge">New</span>}</p>
+                    {newStreakRecord && <p className="solo-streak-record">New streak record!</p>}
+                  </div>
+                  <div className="solo-result-details">
                     {review && <div className="round-stats solo-result-stats">
-                      <span>Perfect <b>{review.perfectCount}</b></span>
-                      <span>Points <b>{review.points}</b></span>
-                      <span>{newScoreRecord ? 'New high score' : 'High score'} <b>{bestScore}</b></span>
+                      <span>Best streak <b>×{review.bestStreak}</b></span>
                       <span>Returns <b>{review.returns}</b></span>
-                      <span>Lives <b>{review.lives}/{livesMax}</b></span>
+                      <span>Perfect <b>{review.perfectCount}</b></span>
                     </div>}
                     {review && <ul className="run-goals" aria-label="Run goals">
                       {runGoals(review).map((goal) => (
-                        <li key={goal.id} data-done={goal.done}>
-                          <span>{goal.done ? '✓' : '○'} {goal.label}</span>
-                          <b>{goal.progress}/{goal.target}</b>
+                        <li key={goal.id} data-done={goal.done} title={`${goal.label}: ${goal.progress}/${goal.target}`}
+                          aria-label={`${goal.label}: ${goal.done ? 'completed' : 'in progress'}, ${goal.progress} of ${goal.target}`}>
+                          {goal.done ? '✓' : '○'} {goal.label}
                         </li>
                       ))}
                     </ul>}
+                    {newBruno && <p className="bruno-unlock">BRUNO UNLOCKED · pick him in the court menu</p>}
                     {breakReason && <p className="miss-reason">
                       Miss: {missed && missReason(missed.drop) === breakReason
                         ? <MissFeedback replay={missed} />
                         : <><strong>{reasonLabel(breakReason)}</strong> · {missTip(breakReason)}</>}
                     </p>}
+                    <div className="result-actions">
+                      <button className="primary" ref={resultButton}
+                        onClick={() => start(rivalRef.current, false)}>Play Again</button>
+                      <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Back to Deck' : 'Back to Club'}</button>
+                    </div>
                   </div>
-                  <div className="result-actions">
-                    <button className="primary" ref={resultButton}
-                      onClick={() => start(rivalRef.current, false)}>Play Again</button>
-                    <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Back to Deck' : 'Back to Club'}</button>
-                  </div>
-                  <p className="tap-retry-hint">Tap anywhere to play again</p>
                 </>
               ) : phase === 'failed' ? (
                 <p role="alert">The 3D court couldn't load. Check that WebGL is enabled, then reload the page.</p>

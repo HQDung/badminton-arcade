@@ -68,8 +68,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .score { gap: 10px; border: 1px solid #395052; padding: 4px 10px; border-radius: 10px; position: relative; }
 .score-col { display: grid; justify-items: center; line-height: 1.05; }
 .score span { font-size: 9px; color: var(--muted); font-weight: 800; letter-spacing: 0.06em; }
-.score output { color: var(--lime); font: 850 clamp(17px, 4.6vw, 23px)/1.05 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.score-best { color: #e5f5ea; font: 800 clamp(15px, 4vw, 20px)/1.05 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .score-streak { color: #ffdc79; font: 800 clamp(15px, 4vw, 20px)/1.05 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .score .point-pop {
   position: absolute;
@@ -407,46 +405,20 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .miss-reason strong { color: #ffdc79; }
 .result-actions { display: grid; gap: 7px; }
 .result-actions .mode-back { margin: 0; }
-.tap-retry-hint { margin: 9px 0 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); }
 .panel p { font-size: 14px; color: #c7d7cf; margin: 0 0 13px; line-height: 1.45; }
 .results h2 { font-size: 21px; }
 .panel .total { color: var(--lime); margin-bottom: 5px; font: 850 clamp(46px, 11vw, 65px)/1 ui-monospace, monospace; }
 .panel .record { margin-bottom: 10px; font-size: 13px; }
 .record b { color: var(--lime); margin-inline-start: 5px; }
-.solo-points { color: var(--muted); font: 700 13px/1.05 ui-monospace, monospace; }
-.solo-result-streak .record b { color: #ffdc79; }
 .solo-result-stats span:first-child b { color: var(--lime); }
 .panel .round-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 10px; color: #d6e6db; font-size: 11px; }
 .round-stats span { display: grid; justify-items: center; padding: 5px 2px; border: 1px solid #35534a; border-radius: 7px; }
 .round-stats b { color: #f1fae1; font-variant-numeric: tabular-nums; font-size: 15px; }
-.panel .result-rival {
-  margin: -5px 0 9px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 850;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-.run-goals {
-  list-style: none;
-  margin: 0 0 10px;
-  padding: 0;
-  display: grid;
-  gap: 3px;
-}
-.run-goals li {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 7px;
-  border: 1px solid #35534a;
-  border-radius: 7px;
-  color: #c7d7cf;
-  font-size: 11px;
-}
+.run-goals { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.run-goals li { padding: 4px 7px; border: 1px solid #35534a; border-radius: 999px; color: #c7d7cf; font-size: 11px; }
 .run-goals li[data-done="true"] { border-color: #6f9a46; background: #182a14; color: var(--lime); }
-.run-goals b { color: #f1fae1; font-variant-numeric: tabular-nums; }
-.run-goals li[data-done="true"] b { color: var(--lime); }
+.solo-record-badge, .solo-streak-record { color: #ffdc79; font-size: 11px; font-weight: 850; }
+.panel .solo-streak-record { color: #ffdc79; font-size: 11px; margin-bottom: 8px; }
 .panel .bruno-unlock {
   display: inline-block;
   margin: 0 0 9px;
@@ -682,3 +654,38 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   text-shadow: 0 6px 24px rgba(10, 22, 34, 0.72), 0 0 28px rgba(255, 209, 102, 0.55);
 }
 .arcade[data-reduced="true"] .receive-gesture { animation: none; }
+
+/* Solo score remains compact at phone widths; the 1v1 HUD is unchanged. */
+.solo-score { min-width: 0; gap: 8px; padding: 4px 7px; }
+.solo-score .score-col { min-width: 0; }
+.solo-score .score-col > span { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.solo-points-row { display: flex; align-items: center; position: relative; gap: 2px; }
+.solo-points { color: var(--lime); font: 850 clamp(22px, 7vw, 28px)/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.solo-score .multiplier-chip { color: #19291e; background: var(--lime); border-radius: 5px; padding: 2px; font: 850 10px/1 ui-monospace, monospace; }
+.solo-streak { color: #d6e6db; font: 800 clamp(16px, 4.5vw, 21px)/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.solo-streak[data-tier="1"] { color: #dcff9b; }
+.solo-streak[data-tier="2"] { color: #ffd8a6; }
+.solo-score .life-badge { padding: 2px 3px; border: 0; background: transparent; box-shadow: none; letter-spacing: 0; white-space: nowrap; }
+.solo-score .life-badge span { color: inherit; font-size: 15px; letter-spacing: 0; }
+.solo-score .point-pop { right: 0; }
+@media (max-width: 420px) {
+  .masthead:has(.solo-score) .brand { gap: 4px; }
+  .masthead:has(.solo-score) .brand-icon { width: 28px; height: 32px; }
+  .masthead:has(.solo-score) .brand h1 { font-size: 14px; }
+  .masthead:has(.solo-score) .subtitle { font-size: 9px; }
+  .solo-score { gap: 4px; padding-inline: 4px; }
+  .solo-points { font-size: clamp(18px, 6.7vw, 28px); }
+}
+@media (max-width: 360px) {
+  .masthead:has(.solo-score) .brand-icon { display: none; }
+  .masthead:has(.solo-score) { gap: 5px; }
+  .solo-points { font-size: 21px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .solo-result-details .round-stats { margin-bottom: 5px; }
+  .solo-result-details .round-stats span { padding-block: 3px; }
+  .solo-result-details .run-goals { margin-bottom: 5px; }
+  .solo-result-details .run-goals li { padding-block: 2px; }
+  .panel .solo-result-details .bruno-unlock { margin-bottom: 5px; padding-block: 3px; }
+  .panel .solo-result-details .miss-reason { margin-bottom: 5px; font-size: 12px; line-height: 1.25; }
+}
