@@ -136,6 +136,7 @@ describe('implicit invariants — rally state machine (src/rally.ts)', () => {
       const lane = receiveX(before.receive)
       const ret = match.swing(before.feed.contact + offset, otherSide(before.cover), lane)
       if (ret.phase !== 'return') throw new Error(`swing ${before.stroke} did not return`)
+      if (ret.lastPointsDelta === undefined) throw new Error('a return did not report its points delta')
       expect(ret.points).toBe(before.points + ret.lastPointsDelta)
       expect(ret.streak).toBe(before.streak + 1)
       expect(ret.bestStreak).toBe(Math.max(before.bestStreak, ret.streak))
@@ -364,7 +365,7 @@ describe('implicit invariants — rally state machine (src/rally.ts)', () => {
       fireSmash.to.y - fireSmash.from.y + returnArc(fireSmash) * (1 - 2 * progress),
       fireSmash.to.z - fireSmash.from.z,
     ).normalize()
-    const cork = Vector3.TransformCoordinates(new Vector3(0, -1, 0), Matrix.FromQuaternion(orientation))
+    const cork = Vector3.TransformCoordinates(new Vector3(0, -1, 0), orientation.toRotationMatrix(Matrix.Identity()))
     expect(cork.x).toBeCloseTo(tangent.x, 3)
     expect(cork.y).toBeCloseTo(tangent.y, 3)
     expect(cork.z).toBeCloseTo(tangent.z, 3)
@@ -725,10 +726,12 @@ describe('implicit invariants — frame budget (perf, voxelParticles.hot)', () =
     expect(governor.level).toBe(3)
     expect(levels).toEqual([1, 2, 3])
 
+    // The slow streak is judged on the smoothed frame time: one 5 ms frame only moves the EMA from 40 to ~38.9 ms,
+    // still above slowMs, so it counts as slow and the streak continues. The 60th slow frame is the last one below.
     const patient = makeGovernor(() => {})
     for (let frame = 0; frame < 60; frame++) patient.frame(40)
     patient.frame(5)
-    for (let frame = 0; frame < 59; frame++) patient.frame(40)
+    for (let frame = 0; frame < 57; frame++) patient.frame(40)
     expect(patient.level).toBe(0)
     patient.frame(40)
     expect(patient.level).toBe(1)
