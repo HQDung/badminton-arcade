@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, cameraCeiling, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -253,6 +253,96 @@ describe('walkmap', () => {
       expect(step.z).toBeCloseTo(point.z, 5)
     }
     expect(walk(shoulder, startOutside, true)).toMatchObject({ x: expect.closeTo(0, 1), z: expect.closeTo(32, 1) })
+  })
+})
+
+describe('khu phố Bình Minh', () => {
+  const nursing = { x: cityStops.nursing.x, z: cityStops.nursing.z }
+
+  it('crosses the footbridge, walks the street and reaches the nursing-home door', () => {
+    const at = walk(startOutside, nursing, true)
+    expect(Math.hypot(at.x - nursing.x, at.z - nursing.z)).toBeLessThanOrEqual(0.1)
+    expect(nearbyCityStop(at)).toBe('nursing')
+  })
+
+  it('walks back from the nursing home to the club forecourt', () => {
+    const back = walk(nursing, startOutside, true)
+    expect(back).toMatchObject({ x: expect.closeTo(startOutside.x, 1), z: expect.closeTo(startOutside.z, 1) })
+  })
+
+  it('keeps the garden gate and the street corridor walkable', () => {
+    const garden = walk({ x: -55.5, z: 29 }, { x: -46, z: 29 }, true)
+    expect(garden.x).toBeCloseTo(-46, 1)
+    expect(garden.z).toBeCloseTo(29, 1)
+  })
+
+  it('cannot walk into the nursing home, shops or apartment block', () => {
+    for (const rect of cityBuildingFootprints) {
+      const point = constrain({ x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }, true)
+      if (insideSolid(point, true)) console.log('SOLID', rect, point)
+      expect(insideSolid(point, true)).toBe(false)
+    }
+  })
+
+  it('registers city buildings as camera blockers and street furniture as solids', () => {
+    for (const rect of cityBuildingFootprints) expect(blockers.open).toContain(rect)
+    for (const rect of citySolids) expect(solids.open).toContain(rect)
+  })
+
+  it('walks into every shop and the nursing-home lobby through its door', () => {
+    for (const entry of cityEnterables) {
+      const door = entry.door
+      const outside =
+        door.side === 'north' ? { x: door.at, z: entry.outer.z1 + 0.8 } :
+        door.side === 'south' ? { x: door.at, z: entry.outer.z0 - 0.8 } :
+        door.side === 'east' ? { x: entry.outer.x1 + 0.8, z: door.at } :
+        { x: entry.outer.x0 - 0.8, z: door.at }
+      const target = { x: (entry.interior.x0 + entry.interior.x1) / 2, z: (entry.interior.z0 + entry.interior.z1) / 2 }
+      const path = route(outside, target, true)
+      expect(path.length, entry.id).toBeGreaterThan(0)
+      const end = walk(outside, target, true, path)
+      expect(Math.hypot(end.x - target.x, end.z - target.z), entry.id).toBeLessThanOrEqual(0.1)
+    }
+  })
+
+  it('cannot cross a shop wall away from its door', () => {
+    for (const entry of cityEnterables) {
+      const door = entry.door
+      const horizontal = door.side === 'north' || door.side === 'south'
+      const outward = door.side === 'north' || door.side === 'east' ? 1 : -1
+      const room = entry.interior
+      const axisMin = horizontal ? room.x0 : room.z0
+      const axisMax = horizontal ? room.x1 : room.z1
+      const positiveSpace = axisMax - (door.at + door.width / 2)
+      const negativeSpace = (door.at - door.width / 2) - axisMin
+      const spot = positiveSpace >= negativeSpace
+        ? door.at + door.width / 2 + positiveSpace / 2
+        : door.at - door.width / 2 - negativeSpace / 2
+      const at = horizontal
+        ? { x: spot, z: outward > 0 ? room.z1 - 0.35 : room.z0 + 0.35 }
+        : { x: outward > 0 ? room.x1 - 0.35 : room.x0 + 0.35, z: spot }
+      const target = horizontal ? { x: at.x, z: at.z + outward * 3 } : { x: at.x + outward * 3, z: at.z }
+      const step = { waypoints: [target], blockedFor: 0 }
+      for (let i = 0; i < 100; i++) advanceWalkRoute(at, step, 0.1, true)
+      const reached = horizontal
+        ? Math.abs(at.z - (outward > 0 ? entry.outer.z1 : entry.outer.z0))
+        : Math.abs(at.x - (outward > 0 ? entry.outer.x1 : entry.outer.x0))
+      expect(reached, entry.id).toBeLessThan(0.7)
+    }
+  })
+
+  it('opens the back lane behind the shops', () => {
+    const at = { x: -58.2, z: 14 }
+    const step = { waypoints: [{ x: -58.2, z: 11.5 }], blockedFor: 0 }
+    for (let i = 0; i < 40; i++) advanceWalkRoute(at, step, 0.1, true)
+    expect(at.z).toBeLessThan(12.4)
+  })
+
+  it('only lets the player cross the left rail through the city gate', () => {
+    const gate = constrain({ x: -21, z: 29.2 }, true)
+    expect(gate.x).toBeLessThan(-18.5)
+    const rail = constrain({ x: -21, z: 24 }, true)
+    expect(rail.x).toBeGreaterThan(-18.5)
   })
 })
 

@@ -62,7 +62,7 @@ export function makeStadiumLighting(scene: Scene) {
 }
 
 export function gymSign(scene: Scene, geometry: ReturnType<typeof makeGeometry>, name: string, accent: string,
-  x: number, y: number, z: number, width: number, height: number) {
+  x: number, y: number, z: number, width: number, height: number, yaw = 0) {
   const texture = new DynamicTexture(`${name} sign`, { width: 512, height: 128 }, scene, true)
   const ctx = texture.getContext()
   ctx.fillStyle = accent
@@ -78,6 +78,7 @@ export function gymSign(scene: Scene, geometry: ReturnType<typeof makeGeometry>,
   material.backFaceCulling = false
   const sign = CreatePlane(name, { width, height }, scene)
   sign.position.set(x, y, z)
+  sign.rotation.y = yaw
   sign.material = material
   sign.freezeWorldMatrix()
   return sign

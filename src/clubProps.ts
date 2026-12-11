@@ -70,7 +70,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
       x, z, height: size * 4.4, lift: index < 2 ? 0.46 : 0, turn: index * 1.6,
     })),
     // Hero coastal tree framing the left corner of the plaza like the Sunset Resort reference.
-    { x: -13.6, z: 29.8, height: 6.2, lift: 0, turn: 0.45 },
+    { x: -12.2, z: 34.4, height: 6.2, lift: 0, turn: 0.45 },
     { x: 14.4, z: 24.3, height: 4.9, lift: 0, turn: -0.7 },
   ]
   const lanternSpots: Placement[] = [

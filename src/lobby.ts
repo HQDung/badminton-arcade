@@ -14,8 +14,8 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
-  route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
+  nearbyStall, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
@@ -29,7 +29,9 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
-  onJuiceCounter?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void) {
+  onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
+  onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
+  onCityStop?: (stop: CityStop | null) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -221,6 +223,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let reduceShipMotion = false
   let atStringCounter = false
   let atJuiceCounter = false
+  let atNursingHome = false
+  let atCityStop: CityStop | undefined
+  let atWheelchairRace = false
+  let raceActive = false
   let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
@@ -413,6 +419,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
+    // During a Grand Prix race the camera chases the player's wheelchair.
+    if (raceActive) {
+      const pose = walkway?.racerPose()
+      if (pose) {
+        const fx = Math.sin(pose.yaw)
+        const fz = Math.cos(pose.yaw)
+        camera.position.set(pose.x - fx * 7, pose.y + 3.2, pose.z - fz * 7)
+        const lookX = pose.x + fx * 4 - camera.position.x
+        const lookY = pose.y + 1 - camera.position.y
+        const lookZ = pose.z + fz * 4 - camera.position.z
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
+      }
+    }
     dirty = true
   }
 
@@ -436,6 +455,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearJuice !== atJuiceCounter) {
       atJuiceCounter = nearJuice
       onJuiceCounter?.(nearJuice)
+    }
+    const nearNursing = !inside && nearbyCityStop(player.position) === 'nursing'
+    if (nearNursing !== atNursingHome) {
+      atNursingHome = nearNursing
+      onNursingHome?.(nearNursing)
+    }
+    const nearRace = !inside && nearbyCityStop(player.position) === 'race'
+    if (nearRace !== atWheelchairRace) {
+      atWheelchairRace = nearRace
+      onWheelchairRace?.(nearRace)
+    }
+    const nearCity = inside ? undefined : nearbyCityStop(player.position)
+    if (nearCity !== atCityStop) {
+      atCityStop = nearCity
+      onCityStop?.(nearCity ?? null)
     }
     const nearGate = inside && nearSinglesGate(player.position)
     if (nearGate !== atSinglesGate) {
@@ -539,6 +573,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   }
 
+  function syncRaceKeys() {
+    if (!raceActive) {
+      walkway?.setSteer(0)
+      walkway?.setBoost(false)
+      return
+    }
+    const steer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    walkway?.setSteer(steer)
+    walkway?.setBoost(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
+  }
+
   function setKey(code: string, pressed: boolean) {
     if (!pressed) {
       if (keys.delete(code)) dirty = true
@@ -546,6 +592,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       skipIntro()
       keys.add(code)
     }
+    syncRaceKeys()
   }
 
   function setMove(x: number, y: number, skip = false) {
@@ -568,7 +615,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     const direct = keyboard || stick
-    if (direct || walk.waypoints.length > 0) {
+    if (!raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
       if (direct) {
         walk.waypoints.length = 0
@@ -604,7 +651,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, traveled > 0.001 && (direct || moving))
       detectLocation()
       frame()
-    } else if (!settled) {
+    } else if (!settled || raceActive) {
       frame(now)
     } else if (dirty) {
       walkPose(distance, false)
@@ -670,6 +717,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     moveX = 0
     moveY = 0
     dirty = true
+    syncRaceKeys()
   }
 
   function stopWalking() {
@@ -745,9 +793,41 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip, setShipMotion(value: boolean) {
+  return { walkToShip,
+    // Auto-walk to a map place; false when no route exists.
+    walkToCity(x: number, z: number) {
+      move(x, z)
+      return walk.waypoints.length > 0
+    },
+    setShipMotion(value: boolean) {
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice,
+    async startWheelchairRace() {
+      await walkwayReady
+      if (!walkway) return { seconds: 0, place: 1, total: 3 }
+      raceActive = true
+      try {
+        return await walkway.startRace()
+      } finally {
+        raceActive = false
+        dirty = true
+      }
+    },
+    boostWheelchairRace() {
+      walkway?.boostRace()
+    },
+    setRaceSteer(value: number) {
+      walkway?.setSteer(value)
+    },
+    setRaceBoost(down: boolean) {
+      walkway?.setBoost(down)
+    },
+    setRaceCoinListener(fn: ((n: number) => void) | undefined) {
+      walkway?.setCoinListener(fn)
+    },
+    raceHud() {
+      return walkway?.raceHud() ?? null
+    }, dispose }
 }

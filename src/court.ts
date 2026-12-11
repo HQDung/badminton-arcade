@@ -66,7 +66,10 @@ type Callbacks = {
   onDeck: (on: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
+  onNursingHome: (near: boolean) => void
+  onWheelchairRace: (near: boolean) => void
   onGateApproach: (near: boolean) => void
+  onCityStop?: (stop: import('./walkmap').CityStop | null) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -85,11 +88,18 @@ export type GameController = {
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: () => void
+  walkToCity: (x: number, z: number) => boolean
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
+  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number }>
+  boostWheelchairRace: () => void
+  setRaceSteer: (value: number) => void
+  setRaceBoost: (down: boolean) => void
+  setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[] } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -320,7 +330,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   frameCourt()
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach, callbacks.onDeck)
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
+    callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop)
   let inLobby = true
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
@@ -1209,6 +1220,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prepare,
     selectShipCourt,
     walkToShip: lobby.walkToShip,
+    walkToCity: lobby.walkToCity,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       lobby.warm()
@@ -1320,6 +1332,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     rotateLobby: lobby.rotate,
     zoomLobby: lobby.zoomCamera,
     resetLobbyCamera: lobby.resetCamera,
+    startWheelchairRace: lobby.startWheelchairRace,
+    boostWheelchairRace: lobby.boostWheelchairRace,
+    setRaceSteer: lobby.setRaceSteer,
+    setRaceBoost: lobby.setRaceBoost,
+    setRaceCoinListener: lobby.setRaceCoinListener,
+    raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
       if (inLobby) lobby.setMove(x, y, skipIntro)
