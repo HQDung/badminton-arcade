@@ -11,7 +11,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import { laneLimit, levelProgress, pieceAt, pieceIndexAt, runSpeed, streetRunLevelLength, type StreetPiece } from './streetRun'
+import { laneLimit, levelProgress, pieceAt, pieceIndexAt, runSpeed, skyHeight, type StreetPiece } from './streetRun'
 
 type Props = { onClose: () => void }
 
@@ -62,23 +62,28 @@ export function StreetRun({ onClose }: Props) {
     if (!canvas) return
     const engine = new Engine(canvas, true, { adaptToDeviceRatio: true, powerPreference: 'high-performance' })
     const scene = new Scene(engine)
-    scene.clearColor = new Color4(0.62, 0.83, 0.96, 1)
+    scene.clearColor = new Color4(0.55, 0.78, 0.94, 1)
 
     const materials = new Map<string, StandardMaterial>()
-    function paint(hex: string) {
-      let material = materials.get(hex)
+    function paint(hex: string, alpha = 1) {
+      const key = alpha === 1 ? hex : `${hex}@${alpha}`
+      let material = materials.get(key)
       if (!material) {
-        material = new StandardMaterial(`street run ${hex}`, scene)
+        material = new StandardMaterial(`street run ${key}`, scene)
         material.diffuseColor = Color3.FromHexString(hex)
         material.specularColor = Color3.Black()
-        materials.set(hex, material)
+        if (alpha < 1) {
+          material.alpha = alpha
+          material.backFaceCulling = false
+        }
+        materials.set(key, material)
       }
       return material
     }
-    function block(name: string, hex: string, x: number, y: number, z: number, w: number, h: number, d: number, parent?: TransformNode): Mesh {
+    function block(name: string, hex: string, x: number, y: number, z: number, w: number, h: number, d: number, parent?: TransformNode, alpha = 1): Mesh {
       const mesh = CreateBox(name, { width: w, height: h, depth: d }, scene)
       mesh.position.set(x, y, z)
-      mesh.material = paint(hex)
+      mesh.material = paint(hex, alpha)
       if (parent) mesh.parent = parent
       return mesh
     }
@@ -89,15 +94,16 @@ export function StreetRun({ onClose }: Props) {
     const key = new DirectionalLight('street run key', new Vector3(-0.4, -1, 0.55), scene)
     key.intensity = 0.55
 
-    const camera = new FreeCamera('street run camera', new Vector3(0, 5.2, -6), scene)
+    const camera = new FreeCamera('street run camera', new Vector3(0, skyHeight + 5.6, -6), scene)
     camera.minZ = 0.1
     camera.fov = 0.9
 
-    const grass = CreateGround('street run grass', { width: 500, height: 500 }, scene)
-    grass.material = paint('#5c9c3f')
-    grass.position.y = -0.12
+    // The far city floor follows the racer; every piece lays its own blocks on it.
+    const ground = CreateGround('street run ground', { width: 600, height: 600 }, scene)
+    ground.material = paint('#547a3e')
+    ground.position.y = -0.2
 
-    // The blocky camper from the reference: white body, black glass, wooden rack.
+    // The blocky camper: white body, black glass, wooden rack.
     const van = new TransformNode('street run van', scene)
     const part = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => block('van part', hex, x, y, z, w, h, d, van)
     part('#f2f0ea', 0, 0.9, 0, 2.0, 1.2, 3.6)
@@ -117,77 +123,91 @@ export function StreetRun({ onClose }: Props) {
     const built = new Map<number, Mesh[]>()
     let nextPiece = 0
 
-    function gate(meshes: Mesh[], z: number, half: number) {
-      meshes.push(block('gate post', '#7a4b25', -half, 2.2, z, 0.4, 4.4, 0.4))
-      meshes.push(block('gate post', '#7a4b25', half, 2.2, z, 0.4, 4.4, 0.4))
-      meshes.push(block('gate beam', '#8a5a2b', 0, 4.5, z, half * 2 + 0.8, 0.5, 0.5))
-      meshes.push(block('gate sign', '#e8d27a', 0, 4.1, z + 0.3, 2.4, 0.6, 0.2))
+    function cityBelow(meshes: Mesh[], p: StreetPiece) {
+      const length = p.z1 - p.z0
+      const mid = (p.z0 + p.z1) / 2
+      // A block of city under every piece: a cross street, houses either side,
+      // and one long canal running the whole way.
+      meshes.push(block('city ground', '#6d8a52', 0, -0.05, mid, 130, 0.2, length + 0.4))
+      meshes.push(block('city canal', '#3f7fb5', 30, 0.05, mid, 11, 0.2, length + 0.4))
+      for (const side of [-1, 1]) {
+        meshes.push(block('canal walk', '#b9b3a6', 30 + side * 6.4, 0.12, mid, 1.6, 0.24, length + 0.4))
+      }
+      const facades = ['#d9b48a', '#c98f6a', '#a9b8c9', '#e2d3b3', '#b98f7a']
+      for (let z = p.z0 + 6; z < p.z1 - 4; z += 15) {
+        meshes.push(block('city street', '#43484e', 0, 0.02, z, 120, 0.16, 6))
+        for (const side of [-1, 1]) {
+          for (const x of [14, 21]) {
+            if (side > 0 && x > 12) continue
+            const height = 5 + ((p.index * 11 + Math.round(z) + x) % 8)
+            const hex = facades[Math.abs(Math.round(z) + x) % facades.length]
+            meshes.push(block('city house', hex, side * x, height / 2, z + 8, 8.5, height, 8.5))
+            meshes.push(block('city roof', '#8a4a3a', side * x, height + 0.45, z + 8, 9.2, 0.9, 9.2))
+            meshes.push(block('city window', '#d8ecf2', side * (x - 4.3), Math.max(1.4, height - 1.6), z + 8, 0.12, 1.1, 2))
+          }
+        }
+        for (const side of [-1, 1]) {
+          meshes.push(block('city tree trunk', '#6b4520', side * 8, 1.1, z + 3, 0.5, 2.2, 0.5))
+          meshes.push(block('city tree top', '#3f8a35', side * 8, 3.1, z + 3, 2.6, 2.2, 2.6))
+        }
+      }
     }
 
     function buildPiece(p: StreetPiece): Mesh[] {
       const meshes: Mesh[] = []
       const length = p.z1 - p.z0
       const mid = (p.z0 + p.z1) / 2
+      const h = p.height
+      cityBelow(meshes, p)
       if (p.kind === 'garden') {
-        meshes.push(block('garden lawn', '#6fb54a', 0, 0, mid, p.width, 0.2, length))
-        meshes.push(block('garden path', '#c9b98f', 0, 0.12, mid, 3.2, 0.12, length))
+        // A floating garden platform: soft lawn, a stone path, flower beds and
+        // hedges at the rim. Nothing stands on the path itself.
+        meshes.push(block('sky garden', '#6fb54a', 0, h, mid, p.width, 0.5, length))
+        meshes.push(block('garden earth', '#7a5230', 0, h - 0.4, mid, p.width, 0.5, length))
+        meshes.push(block('garden path', '#c9b98f', 0, h + 0.3, mid, 3.2, 0.12, length))
         for (let z = p.z0 + 3; z < p.z1 - 2; z += 5) {
           for (const side of [-1, 1]) {
-            meshes.push(block('flower bed', '#7a5230', side * 5, 0.2, z, 2.4, 0.3, 2.2))
-            meshes.push(block('flowers', side < 0 ? '#e46a8b' : '#f2c14e', side * 5, 0.5, z, 2, 0.3, 1.8))
+            meshes.push(block('flower bed', '#7a5230', side * 5, h + 0.35, z, 2.4, 0.3, 2.2))
+            meshes.push(block('flowers', side < 0 ? '#e46a8b' : '#f2c14e', side * 5, h + 0.65, z, 2, 0.3, 1.8))
           }
         }
         for (const side of [-1, 1]) {
-          meshes.push(block('garden hedge', '#3f7a33', side * 7.4, 0.6, mid, 1, 1.2, length))
-          for (let z = p.z0 + 2; z < p.z1; z += 6) {
-            meshes.push(block('garden tree trunk', '#6b4520', side * 6.2, 0.9, z, 0.5, 1.8, 0.5))
-            meshes.push(block('garden tree top', '#3f8a35', side * 6.2, 2.4, z, 2.2, 1.8, 2.2))
+          meshes.push(block('garden hedge', '#3f7a33', side * 7.4, h + 0.8, mid, 1, 1.2, length))
+          for (let z = p.z0 + 2; z < p.z1; z += 8) {
+            meshes.push(block('garden tree trunk', '#6b4520', side * 6.4, h + 1.1, z, 0.5, 1.8, 0.5))
+            meshes.push(block('garden tree top', '#3f8a35', side * 6.4, h + 2.6, z, 2.2, 1.8, 2.2))
           }
         }
-        gate(meshes, p.z1 - 0.4, 3.2)
       } else if (p.kind === 'street') {
-        meshes.push(block('street road', '#4a4f55', 0, 0, mid, p.width, 0.2, length))
+        meshes.push(block('sky street', '#4a4f55', 0, h, mid, p.width, 0.4, length))
         for (const side of [-1, 1]) {
-          meshes.push(block('street walk', '#b9b3a6', side * (p.width / 2 + 0.9), 0.06, mid, 1.8, 0.3, length))
-          meshes.push(block('street curb', '#8f8a7e', side * (p.width / 2 + 0.05), 0.1, mid, 0.2, 0.24, length))
+          meshes.push(block('street walk', '#b9b3a6', side * (p.width / 2 + 0.9), h + 0.14, mid, 1.8, 0.3, length))
+          meshes.push(block('street curb', '#8f8a7e', side * (p.width / 2 + 0.05), h + 0.2, mid, 0.2, 0.24, length))
         }
         for (let z = p.z0 + 2; z < p.z1 - 1; z += 5) {
-          meshes.push(block('street dash', '#e8d27a', 0, 0.12, z, 0.25, 0.05, 2.2))
+          meshes.push(block('street dash', '#e8d27a', 0, h + 0.22, z, 0.25, 0.05, 2.2))
         }
-        for (let z = p.z0 + 4; z < p.z1; z += 12) {
+        for (let z = p.z0 + 6; z < p.z1; z += 14) {
           const side = Math.round(z) % 2 === 0 ? 1 : -1
-          meshes.push(block('lamp pole', '#3b3f45', side * (p.width / 2 + 0.6), 2.2, z, 0.18, 4.4, 0.18))
-          meshes.push(block('lamp head', '#ffe9a3', side * (p.width / 2 + 0.6), 4.5, z, 0.7, 0.3, 0.7))
-        }
-        const facades = ['#d9b48a', '#c98f6a', '#a9b8c9']
-        for (let z = p.z0 + 6; z < p.z1 - 4; z += 14) {
-          for (const side of [-1, 1]) {
-            const height = 6 + ((p.index * 7 + Math.round(z)) % 5)
-            meshes.push(block('house', facades[Math.abs(Math.round(z)) % 3], side * (p.width / 2 + 5.5), height / 2, z, 5, height, 8))
-            meshes.push(block('house roof', '#8a4a3a', side * (p.width / 2 + 5.5), height + 0.4, z, 5.6, 0.8, 8.6))
-            for (let floor = 1; floor < height / 2; floor++) {
-              meshes.push(block('house window', '#d8ecf2', side * (p.width / 2 + 2.9), floor * 2, z, 0.1, 0.9, 1.4))
-            }
-          }
+          meshes.push(block('lamp pole', '#3b3f45', side * (p.width / 2 + 0.6), h + 2.2, z, 0.18, 4.4, 0.18))
+          meshes.push(block('lamp head', '#ffe9a3', side * (p.width / 2 + 0.6), h + 4.5, z, 0.7, 0.3, 0.7))
         }
       } else {
-        meshes.push(block('bridge water', '#3f7fb5', 0, -1.4, mid, 90, 0.4, length + 14))
-        meshes.push(block('bridge deck', '#8a5a2b', 0, 0, mid, p.width, 0.3, length))
+        meshes.push(block('bridge deck', '#8a5a2b', 0, h, mid, p.width, 0.4, length))
         for (let z = p.z0 + 1; z < p.z1; z += 2.5) {
-          meshes.push(block('bridge plank', '#9a6a37', 0, 0.16, z, p.width, 0.08, 2.2))
+          meshes.push(block('bridge plank', '#9a6a37', 0, h + 0.23, z, p.width, 0.08, 2.2))
         }
         for (const side of [-1, 1]) {
-          meshes.push(block('bridge rail', '#6b4520', side * (p.width / 2), 0.95, mid, 0.15, 0.15, length))
+          meshes.push(block('bridge rail', '#6b4520', side * (p.width / 2), h + 1.05, mid, 0.15, 0.15, length))
           for (let z = p.z0 + 1; z < p.z1; z += 3) {
-            meshes.push(block('bridge post', '#6b4520', side * (p.width / 2), 0.6, z, 0.15, 1.2, 0.15))
+            meshes.push(block('bridge post', '#6b4520', side * (p.width / 2), h + 0.7, z, 0.15, 1.2, 0.15))
           }
         }
       }
-      // A gate marks every new level.
-      const firstLevel = Math.ceil((p.z0 + 0.001) / streetRunLevelLength)
-      const lastLevel = Math.floor(p.z1 / streetRunLevelLength)
-      for (let levelIndex = firstLevel; levelIndex <= lastLevel; levelIndex++) {
-        gate(meshes, levelIndex * streetRunLevelLength, p.width / 2 + 0.6)
+      // Thin clouds drifting between the sky road and the city, off the path.
+      for (let z = p.z0 + 5; z < p.z1; z += 18) {
+        const side = Math.round(z) % 2 === 0 ? 1 : -1
+        meshes.push(block('cloud', '#ffffff', side * 22, h - 6, z, 16, 0.7, 8, undefined, 0.5))
       }
       return meshes
     }
@@ -228,11 +248,11 @@ export function StreetRun({ onClose }: Props) {
           setFraction(progress.fraction)
         }
       }
-      van.position.set(lane, 0, 2 + distance)
-      grass.position.z = distance
+      van.position.set(lane, skyHeight, 2 + distance)
+      ground.position.z = distance
       ensureBuilt(distance + 100, distance - 40)
-      camera.position.set(lane, 5.2, distance - 7)
-      camera.setTarget(new Vector3(lane, 1.1, distance + 8))
+      camera.position.set(lane, skyHeight + 5.6, distance - 7)
+      camera.setTarget(new Vector3(lane, skyHeight + 0.6, distance + 8))
       scene.render()
     })
 
@@ -284,19 +304,26 @@ export function StreetRun({ onClose }: Props) {
         <button type="button" className="street-run-icon" aria-label="Cài đặt" onClick={() => setSettingsOpen((open) => !open)}>⚙</button>
         <div className="street-run-level" role="status" aria-live="polite">
           <div className="street-run-bar"><span style={{ width: `${Math.round(fraction * 100)}%` }} /></div>
-          <span>Level {level}</span>
+          <b>Level {level}</b>
         </div>
         <div className="street-run-corner">
           <button type="button" className="street-run-icon" aria-label="Toàn màn hình" onClick={() => { void wrapRef.current?.requestFullscreen?.() }}>⛶</button>
           <button type="button" className="street-run-icon" aria-label="Chơi lại" onClick={() => setRestartKey((value) => value + 1)}>R</button>
         </div>
       </div>
-      {countdown > 0 && <div className="street-run-countdown" role="status" aria-live="assertive">{countdown}</div>}
+      {countdown > 0 && (
+        <div className="street-run-countdown" role="status" aria-live="assertive">
+          <span key={countdown} className="street-run-countdown-value">{countdown}</span>
+        </div>
+      )}
       {settingsOpen && (
         <div className="street-run-settings" role="dialog" aria-label="Cài đặt đường phố">
-          <strong>Đường phố mới</strong>
-          <p>Chạy từ vườn ra phố, qua cầu. Đường tự dựng tiếp khi bạn đi.</p>
-          <p>Đã đi {distance} m · Level {level}</p>
+          <header className="city-sheet-head">
+            <h2>Đường phố trên trời</h2>
+            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setSettingsOpen(false)}>✕</button>
+          </header>
+          <p className="street-run-meta">Đã đi {distance} m · Level {level}</p>
+          <p>Đường trên mây, thành phố Bình Minh ở phía dưới. Không có vật cản trên đường: chỉ cần lái xe bám đường.</p>
           <button type="button" className="primary" onClick={() => { setSettingsOpen(false); onClose() }}>Thoát về thành phố</button>
         </div>
       )}

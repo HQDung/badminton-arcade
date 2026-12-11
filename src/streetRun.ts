@@ -15,6 +15,9 @@ export type StreetPiece = {
 
 export const streetRunLevelLength = 100
 
+// The run happens on a road in the sky, so the city stays visible below.
+export const skyHeight = 18
+
 // The garden is the first piece; after it the cycle repeats forever.
 const gardenLength = 24
 const gardenWidth = 16
@@ -31,14 +34,14 @@ export function pieceAt(index: number): StreetPiece {
   index = Math.floor(index)
   let z0 = 0
   if (index === 0) {
-    return { index, kind: 'garden', z0, z1: gardenLength, width: gardenWidth, height: 0 }
+    return { index, kind: 'garden', z0, z1: gardenLength, width: gardenWidth, height: skyHeight }
   }
   const loop = cycleLength()
   const rounds = Math.floor((index - 1) / cycle.length)
   z0 = gardenLength + rounds * loop
   for (let i = 0; i < (index - 1) % cycle.length; i++) z0 += cycleLengths[cycle[i]]
   const kind = cycle[(index - 1) % cycle.length]
-  return { index, kind, z0, z1: z0 + cycleLengths[kind], width: cycleWidths[kind], height: kind === 'bridge' ? 0.5 : 0 }
+  return { index, kind, z0, z1: z0 + cycleLengths[kind], width: cycleWidths[kind], height: skyHeight }
 }
 
 export function pieceIndexAt(z: number): number {

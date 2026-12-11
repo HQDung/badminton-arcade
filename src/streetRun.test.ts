@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { laneLimit, levelProgress, pieceAt, pieceIndexAt, piecesBetween, runSpeed, streetRunLevelLength } from './streetRun'
+import { laneLimit, levelProgress, pieceAt, pieceIndexAt, piecesBetween, runSpeed, skyHeight, streetRunLevelLength } from './streetRun'
 
 describe('street run layout', () => {
   it('starts in a garden and then builds streets and bridges', () => {
@@ -18,6 +18,11 @@ describe('street run layout', () => {
       expect(pieceAt(i).z1).toBeCloseTo(pieceAt(i + 1).z0, 6)
       expect(pieceAt(i).z1).toBeGreaterThan(pieceAt(i).z0)
     }
+  })
+
+  it('runs the street in the sky so the city stays visible below', () => {
+    expect(skyHeight).toBeGreaterThan(10)
+    for (let i = 0; i < 20; i++) expect(pieceAt(i).height).toBe(skyHeight)
   })
 
   it('repeats the same cycle forever', () => {
