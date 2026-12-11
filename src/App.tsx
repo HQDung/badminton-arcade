@@ -20,6 +20,7 @@ import {
 import { formatBestTime, grandPrixBestKey, parseBestTime, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
 import { cityStops, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
+import { StreetRun } from './StreetRun'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
   isValidRoomCode4,
@@ -193,6 +194,7 @@ export function App() {
   const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean; bots?: { racer: number; seconds: number }[] } | null>(null)
   const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
   const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean } | null>(null)
+  const [streetOpen, setStreetOpen] = useState(false)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -341,7 +343,7 @@ export function App() {
   }, [phase])
 
   useEffect(() => {
-    if (!walking || menuOpen) return
+    if (!walking || menuOpen || streetOpen) return
     const surface = canvas.current!
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -380,7 +382,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen])
+  }, [walking, menuOpen, streetOpen])
 
   useEffect(() => {
     courtGesture.current = null
@@ -1136,7 +1138,10 @@ export function App() {
                   </div>
                 )}
                 {!raceRunning && !raceResult && (
-                  <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
+                  <>
+                    <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
+                    <button type="button" className="mode-secondary" onClick={() => { setRaceCard(false); setStreetOpen(true) }}>Đường phố mới</button>
+                  </>
                 )}
                 {!raceRunning && raceResult && (
                   <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
@@ -1363,7 +1368,8 @@ export function App() {
             </ul>
           </div>
         </div>
-      )}
+      )}      {streetOpen && <StreetRun onClose={() => setStreetOpen(false)} />}
+
     </main>
   )
 }

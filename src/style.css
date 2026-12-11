@@ -972,3 +972,22 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .city-map-name { font-weight: 750; }
 .city-map-tag { flex: 1; font-size: 11px; color: var(--muted); }
+
+/* Standalone street run: its own full-screen HUD, unrelated to the city UI. */
+.street-run { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #8ecff0; touch-action: none; }
+.street-run-canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.street-run-hud { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; pointer-events: none; }
+.street-run-hud > * { pointer-events: auto; }
+.street-run-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 10px; border: 2px solid #ffffff99; background: #1b2a1ecc; color: #fff; font-size: 18px; font-weight: 800; cursor: pointer; }
+.street-run-level { display: grid; justify-items: center; gap: 6px; color: #fff; font-weight: 800; text-shadow: 0 2px 6px #0008; }
+.street-run-bar { width: min(46vw, 420px); height: 26px; border: 2px solid #ffffffcc; border-radius: 6px; background: #2b2b2bcc; overflow: hidden; }
+.street-run-bar span { display: block; height: 100%; background: linear-gradient(#7ed957, #3f8f2f); transition: width 120ms linear; }
+.street-run-corner { display: flex; gap: 8px; }
+.street-run-countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(72px, 18vw, 160px); font-weight: 800; color: #fff; text-shadow: 0 6px 24px #0009; pointer-events: none; }
+.street-run-settings { position: absolute; top: 64px; left: 12px; display: grid; gap: 8px; width: min(320px, calc(100vw - 24px)); padding: 14px 16px; border: 1px solid #7f9b56; border-radius: 12px; background: #17261df5; color: #e8f2e2; }
+.street-run-settings p { margin: 0; font-size: 13px; color: #c9d8c0; }
+.street-run-hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); color: #fff; font-size: 13px; font-weight: 650; text-shadow: 0 2px 6px #000a; pointer-events: none; white-space: nowrap; }
+@media (max-width: 600px) {
+  .street-run-bar { height: 22px; }
+  .street-run-hint { font-size: 11px; }
+}
