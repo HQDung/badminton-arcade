@@ -91,8 +91,15 @@ export function turnDelta(fromYaw: number, toYaw: number): number {
 // Lateral offset after one driving step: the street turning under a racer that
 // keeps going straight pushes it to the outside of the bend, while steering
 // pulls it back to the middle. Positive `lat` is the racer's right.
-export function driftLat(lat: number, turn: number, steer: number, dt: number, kick = 0.55, steerRate = 2.2): number {
-  return lat - turn * kick + steer * steerRate * dt
+// The polyline track turns at whole corner in a single frame, so `kick` is the
+// metres pushed per radian of corner: keep it small (0.18) so a corner needs a
+// short counter-steer, not a perfect one. With 0.55 a hairpin threw the chair
+// 0.8 m aside in one frame and an untouched race ended after ~3 s.
+// Both effects scale with speed: a chair that is still cannot slide sideways,
+// so holding a direction at the start line no longer ends the race at once.
+export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 2.2): number {
+  const pace = Math.max(0, Math.min(1, speed / 12))
+  return lat - turn * kick * pace + steer * steerRate * dt * pace
 }
 
 // Seconds left for a racer at `total`/`speed` to finish, following the same

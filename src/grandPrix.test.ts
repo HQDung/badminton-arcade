@@ -111,6 +111,39 @@ describe('grand prix track', () => {
     expect(driftLat(0, -Math.PI / 2, -1, 0.5)).toBeLessThan(driftLat(0, -Math.PI / 2, 0, 0.5))
   })
 
+  it('cannot slide sideways while the chair is still', () => {
+    expect(driftLat(0, 0, 1, 0.5, 0)).toBe(0)
+    expect(driftLat(0.2, -Math.PI / 2, -1, 0.5, 0)).toBeCloseTo(0.2, 6)
+  })
+
+  it('does not end the race at the first corner or when steering from the start', () => {
+    const dt = 1 / 60
+    // Holding a direction from the start line must not throw the chair off
+    // before it has speed: the lateral move scales with speed.
+    let lat = 0
+    let speed = 0
+    for (let frame = 0; frame < 30; frame++) {
+      speed += (12 - speed) * Math.min(1, dt * 3)
+      lat = driftLat(lat, 0, 1, dt, speed)
+    }
+    expect(offStreet(lat)).toBe(false)
+    // A hairpin is a nudge, not a knockout: under a third of a metre.
+    expect(Math.abs(driftLat(0, -1.41, 0, dt))).toBeLessThan(0.3)
+    // Untouched, the racer survives the opening corners for a while.
+    lat = 0
+    speed = 0
+    let s = -6
+    let crashed = false
+    for (let frame = 0; frame < 60 * 10 && !crashed; frame++) {
+      speed += (12 - speed) * Math.min(1, dt * 3)
+      const before = pointAt(s).yaw
+      s += speed * dt
+      lat = driftLat(lat, turnDelta(before, pointAt(s).yaw), 0, dt, speed)
+      if (offStreet(lat)) crashed = true
+    }
+    expect(crashed).toBe(false)
+  })
+
   it('projects the bots finish time from their live state', () => {
     expect(finishEta(100, 11.2, 100, 11.2)).toBe(0)
     const eta = finishEta(0, 11.2, 100, 11.2, fixture)

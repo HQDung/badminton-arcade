@@ -1157,7 +1157,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         // The chair only holds a straight line on its own: every bend pushes it
         // toward the outside, so the player must steer back into the lane.
         // Past the street edge the race is over.
-        const nextLat = driftLat(d.lat, turnDelta(beforeYaw, pointAt(d.total).yaw), steerInput, dt)
+        const nextLat = driftLat(d.lat, turnDelta(beforeYaw, pointAt(d.total).yaw), steerInput, dt, d.speed)
         if (offStreet(nextLat)) crashed = true
         d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
       }
