@@ -1,3 +1,4 @@
+import { scoreMultiplier } from './feel'
 import { dropDuration, hitWindow, isPerfect, judge, makeFeeds, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Feed, Point, Shot, Side } from './game'
 
@@ -12,6 +13,10 @@ export const pressureStreakStart = 10
 export const goodWindowFloor = 100
 export const perfectWindowFloor = 28
 export const clutchZoneRatio = 0.82
+export const livesMax = 3
+export const lifeLossPauseMs = 900
+export const brunoUnlockStreak = 10
+export const brunoUnlockScore = 30
 
 export function isClutchTiming(feed: Feed, at: number) {
   const window = timingWindowFor(feed)
@@ -29,8 +34,8 @@ export function streakTimingWindows(streak: number) {
   }
   const tier = streak - (pressureStreakStart - 1)
   return {
-    goodWindow: Math.max(goodWindowFloor, hitWindow - tier * 7),
-    perfectWindow: Math.max(perfectWindowFloor, perfectWindow - tier * 2),
+    goodWindow: goodWindowFloor + (hitWindow - goodWindowFloor) / (1 + tier / 9),
+    perfectWindow: perfectWindowFloor + (perfectWindow - perfectWindowFloor) / (1 + tier / 7.5),
   }
 }
 
@@ -64,6 +69,11 @@ export const oppositeSide = (side: Side): Side => side === 'left' ? 'right' : 'l
 export const opponentNames = { kiki: 'Kiki', bruno: 'Bruno' } as const
 export type Opponent = keyof typeof opponentNames
 
+export function rivalUnlocked(opponent: Opponent, bestStreak: number, bestScore: number) {
+  if (opponent === 'kiki') return true
+  return bestStreak >= brunoUnlockStreak || bestScore >= brunoUnlockScore
+}
+
 export type LineEnd = 'near' | 'far'
 export type RallyResult = {
   scorer: 'player' | 'opponent'
@@ -89,13 +99,18 @@ type MatchState = {
   opponent: Opponent
   score: Score
   points: number
-  lastPointsDelta?: 1 | 2 | 4
+  lastPointsDelta?: number
   perfectCount: number
   perfectCharge: number
   rally: number
   stroke: number
   streak: number
   bestStreak: number
+  lives: number
+  returns: number
+  openCornerCount: number
+  fireSmashCount: number
+  clutchCount: number
   lastBreakReason?: MissReason
   cover: Side
   opponentFrom: Point
@@ -129,9 +144,32 @@ export type MatchReview = {
   points: number
   returns: number
   perfectCount: number
+  lives: number
+  openCornerCount: number
+  fireSmashCount: number
+  clutchCount: number
   opponent: Opponent
   bestStreak: number
   lastBreakReason?: MissReason
+}
+
+export type RunGoal = {
+  id: 'corners' | 'chain' | 'fire'
+  label: string
+  target: number
+  progress: number
+  done: boolean
+}
+
+export function runGoals(review: MatchReview): RunGoal[] {
+  const corners = Math.min(3, review.openCornerCount)
+  const chain = Math.min(5, review.bestStreak)
+  const fire = Math.min(1, review.fireSmashCount)
+  return [
+    { id: 'corners', label: 'Land 3 open-corner winners', target: 3, progress: corners, done: corners >= 3 },
+    { id: 'chain', label: 'Build a ×5 streak', target: 5, progress: chain, done: chain >= 5 },
+    { id: 'fire', label: 'Unleash a Fire Smash', target: 1, progress: fire, done: fire >= 1 },
+  ]
 }
 
 const patterns = makeFeeds(rallySeed)
@@ -282,7 +320,8 @@ function returnShot(current: IncomingRally, shot: Shot, side: Side, receiverX: n
   const fireSmash = !clutchSave && nextCharge >= fireSmashChargeMax
   const perfectCharge = fireSmash ? 0 : nextCharge
   const baseDelta: 1 | 2 = openCorner ? 2 : 1
-  const pointsDelta: 1 | 2 | 4 = fireSmash ? (baseDelta === 2 ? 4 : 2) : baseDelta
+  const multiplier = scoreMultiplier(current.streak)
+  const pointsDelta = (fireSmash ? (baseDelta === 2 ? 4 : 2) : baseDelta) * multiplier
   const depth: ReturnDepth = clutchSave ? 'deep' : stretched ? 'short' : (openCorner || fireSmash) ? 'deep' : precision < 69 ? 'short' : 'deep'
   const targets = {
     short: [1.98, -2.58, 860] as const,
@@ -304,6 +343,10 @@ function returnShot(current: IncomingRally, shot: Shot, side: Side, receiverX: n
     score: { player: points, opponent: 0 },
     streak,
     bestStreak,
+    returns: current.returns + 1,
+    openCornerCount: current.openCornerCount + (openCorner ? 1 : 0),
+    fireSmashCount: current.fireSmashCount + (fireSmash ? 1 : 0),
+    clutchCount: current.clutchCount + (clutchSave ? 1 : 0),
     shot: effectiveShot,
     receiverX,
     receiverDepth,
@@ -325,7 +368,7 @@ export function missedRally(current: IncomingRally): RallyDrop {
   const contact = incomingContact(current)
   const depth = receiveDepth(current)
   const shot: Shot = current.attempt ? missedShot(current.attempt) : { timing: 'miss', points: 0, at: release }
-  return { ...current, phase: 'drop', shot, until: release + dropDuration,
+  return { ...current, lives: Math.max(0, current.lives - 1), phase: 'drop', shot, until: release + dropDuration,
     from: incomingPoint(current, release), to: { x: contact.x, y: ground, z: depth < 0 ? 4.16 : depth > 0 ? 6.59 : 6.45 } }
 }
 
@@ -392,8 +435,51 @@ const laneCycle: readonly ReceiveZone[] = [0, 1, -1, 0, -1, 1, 0, 1, -1]
 const replyCycle: readonly ReplyPattern[] = ['short', 'lift', 'cross', 'lift', 'short', 'cross']
 const highPressureCycle: readonly ReplyPattern[] = ['drive', 'cross', 'drive', 'short', 'drive', 'lift']
 
-export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = false, instant = false } = {}) {
-  const opponent: Opponent = 'kiki'
+type RivalPlan = {
+  earlyReply: readonly ReplyPattern[]
+  midReply: readonly ReplyPattern[]
+  highReply: readonly ReplyPattern[]
+  pressureReply: (feedNumber: number) => ReplyPattern
+  highPressureCycle: readonly ReplyPattern[]
+  pace: Record<ReplyPattern, number>
+  pressureScale: number
+  liftArc: number
+}
+
+// Kiki keeps rallies alive with short/lift/cross mixes; Bruno lifts more often and drives flatter and faster.
+const rivalPlans: Record<Opponent, RivalPlan> = {
+  kiki: {
+    earlyReply: ['short', 'lift', 'cross'],
+    midReply: replyCycle,
+    highReply: ['cross', 'short', 'lift'],
+    pressureReply: (feedNumber) => feedNumber % 2 === 0 ? 'short' : 'cross',
+    highPressureCycle,
+    pace: { short: 1, lift: 1, cross: 1, drive: 1 },
+    pressureScale: 0.88,
+    liftArc: 6.4,
+  },
+  bruno: {
+    earlyReply: ['lift', 'drive', 'cross'],
+    midReply: ['lift', 'drive', 'short', 'lift', 'cross', 'lift'],
+    highReply: ['lift', 'drive', 'cross'],
+    pressureReply: (feedNumber) => feedNumber % 2 === 0 ? 'lift' : 'drive',
+    highPressureCycle: ['drive', 'lift', 'drive', 'cross', 'drive', 'lift'],
+    pace: { short: 0.94, lift: 1, cross: 0.92, drive: 0.82 },
+    pressureScale: 0.86,
+    liftArc: 6.7,
+  },
+}
+
+// The rival places the shuttle toward the side the player is drifting away from.
+function rivalReceive(next: { feedNumber: number; receive: ReceiveZone; reply?: ReplyPattern }, playerX: number): ReceiveZone {
+  if (next.feedNumber < 4) return next.receive
+  const away: ReceiveZone = playerX > 0.6 ? -1 : playerX < -0.6 ? 1 : 0
+  if (away === 0) return next.receive
+  return next.reply === 'cross' || next.reply === 'drive' || next.feedNumber % 2 === 0 ? away : next.receive
+}
+
+export function makeRallyMatch(opponent: Opponent = 'kiki', { teachMovement = false, instant = false } = {}) {
+  const plan = rivalPlans[opponent]
   const swings = makeSwingGate()
   let feedNumber = 0
   const positionLesson = () => teachMovement && !instant && feedNumber === 2 ? 'move' as const : undefined
@@ -408,21 +494,21 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
 
     let reply: ReplyPattern | undefined
     if (breather) {
-      // Fire Smash forces Kiki into a slow high recovery lob for a 1-shot breather.
+      // Fire Smash forces the rival into a slow high recovery lob for a 1-shot breather.
       reply = 'lift'
     } else if (feedNumber >= 4) {
       if (streak >= pressureStreakStart) {
         reply = pressure
-          ? (feedNumber % 2 === 0 ? 'drive' : 'cross')
-          : highPressureCycle[(feedNumber - 4) % highPressureCycle.length]
+          ? plan.pressureReply(feedNumber)
+          : plan.highPressureCycle[(feedNumber - 4) % plan.highPressureCycle.length]
       } else if (pressure) {
-        reply = feedNumber % 2 === 0 ? 'short' : 'cross'
+        reply = plan.pressureReply(feedNumber)
       } else if (points >= 12) {
-        reply = (['cross', 'short', 'lift'] as const)[(feedNumber - 4) % 3]
+        reply = plan.highReply[(feedNumber - 4) % plan.highReply.length]
       } else if (points >= 5) {
-        reply = replyCycle[(feedNumber - 4) % replyCycle.length]
+        reply = plan.midReply[(feedNumber - 4) % plan.midReply.length]
       } else {
-        reply = (['short', 'lift', 'cross'] as const)[(feedNumber - 4) % 3]
+        reply = plan.earlyReply[(feedNumber - 4) % plan.earlyReply.length]
       }
     }
 
@@ -434,8 +520,13 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
       : reply === 'lift' ? 2280
       : reply === 'short' ? 1860
       : 1780
-    const pressureFactor = breather ? 1.15 : pressure ? 0.88 : points >= 12 ? 0.94 : 1
-    const duration = Math.max(820, Math.round(baseDuration * rallySpeedScale(stroke) * pressureFactor))
+    const pressureFactor = breather ? 1.15 : pressure ? plan.pressureScale : points >= 12 ? 0.94 : 1
+    const pace = reply ? plan.pace[reply] : 1
+    const normalDuration = Math.max(820, baseDuration * rallySpeedScale(stroke) * pressureFactor * pace)
+    const lateStreak = Math.max(0, streak - pressureStreakStart)
+    // Keep the recovery lob slow and preserve the opening pace, then taper each reply toward its own limit.
+    const latePressure = breather ? 0 : lateStreak / (lateStreak + 18)
+    const duration = Math.round(normalDuration - (normalDuration - Math.max(710, normalDuration * 0.82)) * latePressure)
     const contact = start + duration
     const narrowed = feedNumber >= 4 && streak >= pressureStreakStart ? streakTimingWindows(streak) : undefined
     const lessonWindow = feedNumber === 1 ? 255
@@ -445,7 +536,7 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
     const feedPerfectWindow = narrowed?.perfectWindow
     const arc = breather ? 6.6
       : reply === 'drive' ? 1.35
-      : reply === 'lift' ? 6.4
+      : reply === 'lift' ? plan.liftArc
       : reply === 'short' ? 2.6
       : reply === 'cross' ? 3.2
       : pattern.arc + 1.2
@@ -469,6 +560,11 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
       stroke: 1,
       streak: 0,
       bestStreak: 0,
+      lives: livesMax,
+      returns: 0,
+      openCornerCount: 0,
+      fireSmashCount: 0,
+      clutchCount: 0,
       cover,
       opponentFrom: { ...reach('left'), x: 0 },
       readyAt: 0,
@@ -494,6 +590,7 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
     }
     return {
       ...current,
+      lives: 0,
       lastBreakReason: reason,
       opponentFrom: opponentRecovery(current),
       phase: 'finished',
@@ -529,6 +626,41 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
         case 'drop': {
           const reason = missReason(state)
           miss = { incoming, drop: state }
+          if (state.lives > 0) {
+            // The miss already spent a life; serve again from the rival's own side, not the drop landing.
+            const nextStroke = state.stroke + 1
+            const serveX = rallyContact(0).x
+            const next = nextFeed(nextStroke, end + lifeLossPauseMs, serveX, state.points, 0, false, false)
+            const cover = next.feed.target
+            const serve = { ...reach(cover), x: serveX }
+            state = incoming = {
+              ...next,
+              receive: rivalReceive(next, playerX),
+              phase: 'incoming',
+              opponent,
+              score: state.score,
+              points: state.points,
+              lastPointsDelta: state.lastPointsDelta,
+              perfectCount: state.perfectCount,
+              perfectCharge: 0,
+              rally: state.rally,
+              stroke: nextStroke,
+              streak: 0,
+              bestStreak: state.bestStreak,
+              lives: state.lives,
+              returns: state.returns,
+              openCornerCount: state.openCornerCount,
+              fireSmashCount: state.fireSmashCount,
+              clutchCount: state.clutchCount,
+              lastBreakReason: reason,
+              cover,
+              opponentFrom: serve,
+              launch: serve,
+              readyAt: end,
+              positionLesson: undefined,
+            }
+            break
+          }
           state = finishRun(state, end, state.to, reason)
           break
         }
@@ -541,14 +673,13 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
               highlight = { incoming, winner: state }
             }
           }
-          const { score, points, lastPointsDelta, perfectCount, perfectCharge, rally, stroke, streak, bestStreak, lastBreakReason, shot, to, fireSmash } = state
+          const { score, points, lastPointsDelta, perfectCount, perfectCharge, rally, stroke, streak, bestStreak, lastBreakReason, shot, to, fireSmash,
+            lives, returns, openCornerCount, fireSmashCount, clutchCount } = state
           const nextStroke = stroke + 1
           const pressure = !fireSmash && state.depth === 'short' && state.feedNumber >= 3
           const next = nextFeed(nextStroke, end, to.x, points, streak, pressure, fireSmash)
-          // For cross-court or flat drive pressure at feed >= 4, steer away from player's current lane cleanly.
-          const receive: ReceiveZone = (next.reply === 'cross' || next.reply === 'drive') && next.feedNumber >= 4
-            ? (playerX > 0.6 ? -1 : playerX < -0.6 ? 1 : next.receive)
-            : next.receive
+          // The rival places the shuttle away from the lane the player is drifting from.
+          const receive = rivalReceive(next, playerX)
           state = incoming = {
             ...next,
             receive,
@@ -563,6 +694,11 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
             stroke: nextStroke,
             streak,
             bestStreak,
+            lives,
+            returns,
+            openCornerCount,
+            fireSmashCount,
+            clutchCount,
             lastBreakReason,
             cover: shot.side!,
             opponentFrom: to,
@@ -588,8 +724,12 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
         highlight,
         score: { ...state.score },
         points: state.points,
-        returns: state.streak,
+        returns: state.returns,
         perfectCount: state.perfectCount,
+        lives: state.lives,
+        openCornerCount: state.openCornerCount,
+        fireSmashCount: state.fireSmashCount,
+        clutchCount: state.clutchCount,
         opponent,
         bestStreak: state.bestStreak,
         lastBreakReason: state.lastBreakReason,

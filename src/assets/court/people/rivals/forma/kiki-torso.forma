@@ -1,0 +1,4 @@
+p0 = box(0.36,.29,.55,at=(0,0,0)) | mat("coat",color=(0.24,0.035,0.14),metallic=0,roughness=0.9)
+p1 = box(0.216,.02,.07,at=(0,-.155,.03)) | mat("accent",color=(0.831,0.597,0.931),metallic=0,roughness=0.9)
+p2 = box(.35,.035,.115) | rot(0,-35,0) | move(0,-.16,0) | mat("accent",color=(0.831,0.597,0.931),metallic=0,roughness=0.9)
+result = p0 | add(p2)

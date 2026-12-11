@@ -12,6 +12,10 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
   - Chế độ **Vuốt** (mặc định) hoặc **Kéo** tự do (chuyển đổi ở thanh cài đặt dưới màn hình) để di chuyển qua 3 làn sân (`trái / giữa / phải`), hoặc dùng phím mũi tên `←` / `→` trên desktop.
   - Chạm nửa trái / phải màn hình đúng nhịp để trả cầu vào góc tương ứng.
 - **Cơ chế rally & cảm giác đánh:** Seed cố định (`rallySeed = 73129`), cửa sổ timing *Good / Perfect*, *Fire Smash* (tích 3 Perfect), *Clutch Save*, tăng tốc theo chuỗi, hiệu ứng áp lực và chuyển cảnh hoàng hôn → ban đêm theo chuỗi điểm.
+- **Ba mạng mỗi lượt:** Mỗi lượt solo có 3 trái tim (♥); hụt cầu mất một mạng và chỉ kết thúc khi hết cả ba. Mỗi lần mất mạng có một nhịp nghỉ ngắn trước khi phát cầu lại.
+- **Đối thủ Bruno:** Mở khóa sau khi đạt chuỗi ×10 hoặc 30 điểm trong một lượt. Bruno lên cầu nhiều hơn và đánh drive nhanh, phẳng hơn Kiki.
+- **Điểm theo bậc chuỗi:** Hệ số ×1 / ×2 (từ chuỗi 5) / ×3 (từ chuỗi 10) nhân điểm mỗi cú trả, cộng thưởng góc mở; nhãn bậc *Warm-up / Flow / Pressure* hiện trên HUD.
+- **Mục tiêu mỗi lượt:** 3 góc mở, chuỗi ×5 và một cú Fire Smash, hiển thị tiến độ ở màn kết quả cùng nút chơi lại đúng đối thủ vừa đấu.
 - **Nhà thi đấu & sân trước 3D:** Chọn **Về nhà thi đấu** để đi dạo tự do trong sảnh, lối ra sân trước ven biển và ban công ngắm tàu thuyền; điều khiển bằng joystick ảo (góc dưới trái), xoay camera bằng cách kéo, thu phóng, hoặc phím `WASD` / mũi tên + `E` tương tác.
 - **Hoạt động trong CLB:** Ghé **Quầy căng vợt** để đổi giữa cán gốc và cán vợt tím (`#d899ff`), hoặc ghé **Quầy nước cam**.
 - **Lưu cục bộ (không cần backend):** Kỷ lục điểm, kỷ lục chuỗi, chế độ di chuyển, âm thanh, giảm chuyển động và lựa chọn cán vợt được lưu trong `localStorage` (`badminton-arcade.*`).

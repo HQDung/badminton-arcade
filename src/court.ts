@@ -4,7 +4,7 @@ import { makeOceanRippleTexture } from './sunsetSky'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { nightTargetForStreak, stepNightFactor } from './atmosphere.hot'
-import { nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, shouldTriggerRecordFireworks } from './feel'
+import { cameraNudgeAt, cameraNudgeMs, freezeRemaining, hitStopMs, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, rallyMusicLevel, shouldTriggerRecordFireworks } from './feel'
 import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
@@ -19,7 +19,7 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
-import { makeBlockRival, type BlockMount } from './blockPeople'
+import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
 import type { ContactPose } from './athlete'
 import { makeCourtAudio } from './audio'
@@ -125,6 +125,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   camera.minZ = 0.1
   const courtLookAt = vector(0, 1.15, 0.2)
   camera.setTarget(courtLookAt)
+  const courtCameraBase = camera.position.clone()
   const query = new URLSearchParams(location.search)
 
   function frameCourt() {
@@ -161,6 +162,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     shipCourt = selected
     // Offset from the aft mast so the rear deck and receiver both stay visible.
     camera.position.set(selected ? 3 : 0, selected ? 6.4 : 5, selected ? 13.4 : 12.8)
+    courtCameraBase.copyFrom(camera.position)
     camera.setTarget(courtLookAt)
     frameCourt()
     venue.setMooredCourt(selected)
@@ -326,8 +328,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach, callbacks.onDeck)
   let inLobby = true
   let lobbyReady = false
-  type Rival = { root: TransformNode; pose: RacketPose; head: BlockMount }
+  type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
+  let pvpRival: Rival | undefined
+  const mountedRivalKits = new Map<Rival, Promise<void>>()
   const mountedPeople = new Map<BlockMount, Promise<void>>()
   let currentRival: Rival
   let quality = 0
@@ -345,13 +349,34 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     return pending
   }
 
-  function ensureRival(opponent: Opponent) {
-    if (rivals[opponent]) return rivals[opponent]!
-    const root = new TransformNode(`${opponent} stage`, scene)
+  function requestRivalKit(rival: Rival) {
+    if (!rival.parts.length) return requestPerson(rival.head)
+    let pending = mountedRivalKits.get(rival)
+    if (!pending) {
+      pending = import('./blockPersonModels').then(async ({ loadRivalPart }) => {
+        if (scene.isDisposed) return
+        await Promise.all(rival.parts.map(part => loadRivalPart(scene, part, () => { needsRender = true }).catch(error => {
+          if (!scene.isDisposed) console.warn(`Rival part ${part.name} unavailable.`, error)
+        })))
+      }).catch(error => {
+        if (!scene.isDisposed) console.warn('Rival kit unavailable.', error)
+      })
+      mountedRivalKits.set(rival, pending)
+    }
+    return pending
+  }
+
+  function ensureRival(opponent: Opponent, pvp = false): Rival {
+    const existing = pvp ? pvpRival : rivals[opponent]
+    if (existing) return existing
+    const root = new TransformNode(pvp ? 'pvp rival stage' : `${opponent} stage`, scene)
     box('opponent shadow', 0, 0.009, 0, 0.88, 0.016, 0.54, shadow).parent = root
-    const { head, ...pose } = makeBlockRival(scene, geometry, root, opponent)
+    const { head, parts, ...pose } = makeBlockRival(scene, geometry, root, opponent, !pvp)
     root.setEnabled(false)
-    return (rivals[opponent] = { root, pose, head })
+    const rival = { root, pose, head, parts }
+    if (pvp) pvpRival = rival
+    else rivals[opponent] = rival
+    return rival
   }
 
   const preparedRivals = new Map<Opponent, Promise<void>>()
@@ -363,7 +388,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (!pending) {
       pending = Promise.all([
         requestCourtProps(),
-        requestPerson(rival.head),
+        requestRivalKit(rival),
       ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
         if (!scene.isDisposed) {
           readyRivals.add(opponent)
@@ -436,6 +461,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let strokeContact: ContactPose | undefined
   let fireCheerAt = -Infinity
   let nearMissFreeze: { startedAt: number; frozenAt: number } | undefined
+  let hitStop: { startedAt: number; duration: number; frozenAt: number } | undefined
+  let cameraNudge: { startedAt: number; power: number } | undefined
   let previousBestStreak = 0
   let recordCelebrated = false
   const corkAxis = Vector3.FromArray(shuttleCorkAxis)
@@ -507,10 +534,13 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const tellAge = state.phase === 'incoming' ? at - state.feed.start : Infinity
     const look = tellAge >= -670 && tellAge <= 220 ? Math.sin(Math.PI * (tellAge + 670) / 890) : 0
     const aim = Math.atan2(receiveX(state.receive) - x, 10) * (1 + look * 1.7)
-    const { apply, contactOffset } = currentRival.pose
+    const { apply, contactOffset, readyOffset } = currentRival.pose
+    const alignment = Math.max(0, Math.min(1, contactLift))
+    const offsetX = readyOffset.x + (contactOffset.x - readyOffset.x) * alignment
+    const offsetZ = readyOffset.z + (contactOffset.z - readyOffset.z) * alignment
     const cos = Math.cos(aim), sin = Math.sin(aim)
-    currentRival.root.position.set(x - (contactOffset.x * cos + contactOffset.z * sin), 0,
-      z - (contactOffset.z * cos - contactOffset.x * sin))
+    currentRival.root.position.set(x - (offsetX * cos + offsetZ * sin), 0,
+      z - (offsetZ * cos - offsetX * sin))
     apply(stride, swingSeconds, aim, look * state.receive * 0.18 * (1 - contactLift) + telegraphLean,
       (y - contactOffset.y) * contactLift + telegraphCrouch)
   }
@@ -530,6 +560,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (state.fireSmash) {
       fireCheerAt = state.shot.at
       audio.finishingStrike()
+      if (!reducedMotion) cameraNudge = { startedAt: courtNow(), power: 1 }
     } else {
       audio.swing(state.openCorner ? 1 : state.clutchSave ? 0.78 : 0.56, perfect)
     }
@@ -558,19 +589,22 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const state = rallyMatch.advance(at, player.position.x)
     const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
     if (state !== shownRally) {
+      const enteredDrop = state.phase === 'drop' && shownRally?.phase !== 'drop'
       const fireReady = hasFireSmashCue(state)
       if (!shownRally || fireReady !== hasFireSmashCue(shownRally)) athlete.setFireReady(fireReady)
       shownRally = state
       if (state.phase === 'incoming' && guidedReceive(state)) receiverTarget = receiveX(state.receive)
       callbacks.onRally(state)
+      audio.setRallyMusic(rallyMusicLevel(state.streak))
       if (pointResult) {
         const age = at - pointResult.at
         if (pointResult.applause && age < 170) audio.applause()
         if (pointResult.finishingShot && age < finishingFeedbackDuration) audio.finishingStrike()
       }
       strokeContact = undefined
-      if (state.phase === 'drop' && !reducedMotion && !nearMissFreeze && origin !== undefined) {
-        nearMissFreeze = { startedAt: origin + at, frozenAt: at }
+      if (enteredDrop && !reducedMotion) {
+        cameraNudge = { startedAt: courtNow(), power: 0.55 }
+        if (!nearMissFreeze && origin !== undefined) nearMissFreeze = { startedAt: origin + at, frozenAt: at }
       }
       if (state.phase === 'return') {
         animateRallySwing(state)
@@ -594,8 +628,25 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     drawRallyFrame(state, at, rallyCue(state, at, player.position.x, player.position.z), rallyMatch.lastSwing)
     if (state.phase === 'finished' && at - state.result.at >= 380) {
       origin = undefined
+      hitStop = undefined
+      audio.stopRallyMusic()
       callbacks.onFinish(rallyMatch.review)
     }
+  }
+
+  function applyCameraNudge(now: number) {
+    if (!cameraNudge) return
+    const age = now - cameraNudge.startedAt
+    const shake = cameraNudgeAt(age) * cameraNudge.power
+    if (age < cameraNudgeMs) {
+      camera.position.set(courtCameraBase.x + shake * 0.06, courtCameraBase.y + Math.abs(shake) * 0.03, courtCameraBase.z)
+      camera.setTarget(courtLookAt)
+    } else {
+      cameraNudge = undefined
+      camera.position.copyFrom(courtCameraBase)
+      camera.setTarget(courtLookAt)
+    }
+    needsRender = true
   }
 
   function drawRallyFrame(state: RallyState, at: number, timing = rallyCue(state, at), lastSwing?: Swing) {
@@ -678,13 +729,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     athlete.setExpression(isMissMood ? 'miss' : isFireMood ? 'fire' : 'normal', lookX, lookY, at, reducedMotion)
     drawTimingRing(state, at, timing, inPosition, inReach)
     const fireImpact = state.phase === 'return' && state.fireSmash
-    const impactDuration = fireImpact ? 145 : 115
+    const cornerImpact = state.phase === 'return' && state.openCorner
+    const impactDuration = fireImpact ? 145 : cornerImpact ? 135 : 115
     const impactAge = returned ? at - returned.at : Infinity
     const impact = impactAge >= 0 && impactAge < impactDuration && (fireImpact || !reducedMotion)
     flash.setEnabled(impact)
     sparks.setEnabled(impact && !reducedMotion && (fireImpact || !!returned && isPerfect(feed, returned)))
     if (impact) {
-      const boost = fireImpact ? 1.8 : 1
+      const boost = fireImpact ? 1.8 : cornerImpact ? 1.5 : 1
       const fade = 1 - impactAge / impactDuration
       flash.scaling.setAll(reducedMotion ? 1.35 : (0.8 + impactAge / impactDuration) * boost)
       flashMaterial.alpha = (reducedMotion ? 0.32 : 0.88) * fade
@@ -845,11 +897,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
   }
 
-  function selectRival(opponent: Opponent) {
+  function selectRival(opponent: Opponent, pvp = false) {
     currentRival?.root.setEnabled(false)
-    currentRival = ensureRival(opponent)
+    currentRival = ensureRival(opponent, pvp)
     currentRival.root.setEnabled(true)
-    void requestPerson(currentRival.head)
+    void requestRivalKit(currentRival)
   }
 
   function resetMatch(opponent: Opponent, enter = false) {
@@ -863,6 +915,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     heardServe = heardAttack = undefined
     fireCheerAt = -Infinity
     nearMissFreeze = undefined
+    hitStop = undefined
+    cameraNudge = undefined
+    camera.position.copyFrom(courtCameraBase)
+    camera.setTarget(courtLookAt)
+    audio.setRallyMusic(0)
     recordCelebrated = false
     athlete.setFireReady(false)
     voxelParticles.clear()
@@ -951,7 +1008,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   function swingFeedback(swing: Swing | undefined, previous: Swing | undefined) {
     if (!swing || swing === previous) return
     if (swing.miss) {
-      audio.swing(0, false)
+      audio.swingMiss()
       showingMiss = true
       callbacks.onSwingMiss(swing.miss)
     } else clearSwingMiss()
@@ -1068,7 +1125,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prediction.setEnabled(false)
     fire.mesh.setEnabled(false)
 
-    const rival = ensureRival('kiki')
+    const rival = ensureRival('kiki', true)
     rival.root.setEnabled(view.opponentPresent)
 
     if (!shot || serverNow < shot.launchedAt) {
@@ -1198,7 +1255,17 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       needsRender = true
     } else if (origin !== undefined) {
       const now = courtNow()
-      if (nearMissFreeze) {
+      if (hitStop) {
+        const remaining = freezeRemaining(hitStop.startedAt, now, hitStop.duration, reducedMotion)
+        if (remaining > 0) {
+          drawRally(hitStop.frozenAt)
+        } else {
+          if (origin !== undefined) origin += hitStop.duration
+          hitStop = undefined
+          updateReceiver(now)
+          drawRally(now - origin)
+        }
+      } else if (nearMissFreeze) {
         const remaining = nearMissFreezeRemaining(nearMissFreeze.startedAt, now, reducedMotion)
         if (remaining > 0) {
           drawRally(nearMissFreeze.frozenAt)
@@ -1212,6 +1279,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         updateReceiver(now)
         drawRally(now - origin)
       }
+      applyCameraNudge(now)
       updateAtmosphere(now)
       voxelParticles.update(delta, reducedMotion)
       needsRender = true
@@ -1238,6 +1306,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       inLobby = true
       origin = undefined
       pvpView = undefined
+      hitStop = undefined
+      cameraNudge = undefined
+      audio.stopRallyMusic()
       giantShuttle.root.setEnabled(false)
       athlete.setFireReady(false)
       voxelParticles.clear()
@@ -1270,6 +1341,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       inLobby = false
       entrance = undefined
       origin = undefined
+      hitStop = undefined
+      cameraNudge = undefined
+      audio.stopRallyMusic()
       pvpView = view
       giantShuttle.root.setEnabled(false)
       athlete.setFireReady(false)
@@ -1280,7 +1354,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       voxelParticles.clear()
       pvpSwing = undefined
       void requestCourtProps()
-      selectRival('kiki')
+      selectRival('kiki', true)
       if (currentRival) {
         currentRival.root.setEnabled(view.opponentPresent)
         currentRival.root.position.set(0, 0, pvpRivalZ)
@@ -1372,6 +1446,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (state !== previous && state.phase === 'return' && previous.phase !== 'return') {
         alignToStroke(state, timestamp)
         recoverReceiver()
+        if (!reducedMotion && (isPerfect(previous.feed, state.shot) || state.openCorner || state.fireSmash)) {
+          hitStop = { startedAt: timestamp, duration: hitStopMs(state.fireSmash), frozenAt: timestamp - origin }
+        }
       }
       drawRally(timestamp - origin)
       needsRender = true
@@ -1381,6 +1458,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.setShipMotion(value)
       lobby.setLite(value || quality >= 2)
       if (value) {
+        hitStop = undefined
+        cameraNudge = undefined
+        camera.position.copyFrom(courtCameraBase)
+        camera.setTarget(courtLookAt)
         venue.phoneFlashes(0, false)
         fire.mesh.setEnabled(false)
         flash.setEnabled(false)

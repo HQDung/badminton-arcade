@@ -4,6 +4,30 @@ export function makeCourtAudio() {
   let room: ConvolverNode
   let noise: AudioBuffer
   let muted = false
+  let music: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; fifth: OscillatorNode } | undefined
+  let musicLevel = 0
+
+  function makeMusic() {
+    if (!context || music) return
+    const gain = context.createGain()
+    gain.gain.value = 0
+    const filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 340
+    filter.Q.value = 0.7
+    filter.connect(gain).connect(master)
+    const low = context.createOscillator()
+    low.type = 'sine'
+    low.frequency.value = 55
+    const fifth = context.createOscillator()
+    fifth.type = 'triangle'
+    fifth.frequency.value = 82.5
+    low.connect(filter)
+    fifth.connect(filter)
+    low.start()
+    fifth.start()
+    music = { gain, filter, low, fifth }
+  }
 
   function unlock() {
     if (muted || typeof AudioContext === 'undefined') return
@@ -100,6 +124,27 @@ export function makeCourtAudio() {
         layer('tone', at, 0.11, perfect ? 260 : 390, 112, 0.16 * strength, 0.004)
         if (perfect) layer('tone', at, 0.035, 2150, 1050, 0.09, 0.002)
       }
+    },
+    swingMiss() {
+      if (!context || muted) return
+      const at = context.currentTime
+      layer('noise', at, 0.10, 750, 380, 0.075)
+      layer('tone', at + 0.025, 0.18, 610, 210, 0.12)
+    },
+    setRallyMusic(level: number) {
+      musicLevel = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 0))
+      if (context?.state !== 'running' || muted) return
+      makeMusic()
+      if (!music || !context) return
+      const at = context.currentTime
+      music.gain.gain.setTargetAtTime(0.028 + 0.052 * musicLevel, at, 0.35)
+      music.filter.frequency.setTargetAtTime(340 + 760 * musicLevel, at, 0.5)
+      music.low.frequency.setTargetAtTime(55 + 4 * musicLevel, at, 0.8)
+      music.fifth.frequency.setTargetAtTime(82.5 + 7 * musicLevel, at, 0.8)
+    },
+    stopRallyMusic() {
+      if (!context || !music) return
+      music.gain.gain.setTargetAtTime(0, context.currentTime, 0.22)
     },
     applause(beats = 8) {
       if (!context || muted) return

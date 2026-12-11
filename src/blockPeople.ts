@@ -110,7 +110,13 @@ export function makeFoxTail(scene: Scene, { box, paint }: Geometry, pelvis: Tran
   return tail
 }
 
-export function makeBlockRival(scene: Scene, geometry: Geometry, parent: TransformNode, kind: Opponent) {
+export type RivalPartMount = {
+  name: `${Opponent}-${'head' | 'torso' | 'arm' | 'arm-r' | 'leg' | 'racket'}`
+  socket: TransformNode
+  fallback: readonly TransformNode[]
+}
+
+export function makeBlockRival(scene: Scene, geometry: Geometry, parent: TransformNode, kind: Opponent, useRivalKit = false) {
   const { box, paint } = geometry
   const bear = kind === 'bruno'
   const kit = paint(`${kind} square jersey`, bear ? '#84638c' : '#427c8c', 0.08)
@@ -125,33 +131,63 @@ export function makeBlockRival(scene: Scene, geometry: Geometry, parent: Transfo
   root.parent = parent
   const width = bear ? 0.52 : 0.36
   const chestY = bear ? 1.04 : 0.92
-  box('square rival chest', 0, chestY, 0, width, 0.55, 0.29, kit).parent = root
-  box('rival collar block', 0, chestY + 0.266, 0.012, width * 0.48, 0.046, 0.245, trim).parent = root
+  const chest = box('square rival chest', 0, chestY, 0, width, 0.55, 0.29, kit)
+  chest.parent = root
+  const collar = box('rival collar block', 0, chestY + 0.266, 0.012, width * 0.48, 0.046, 0.245, trim)
+  collar.parent = root
   box('square rival shorts', 0, chestY - 0.342, 0, width * 0.88, 0.22, 0.245, pants).parent = root
   const head = makeBlockHead(scene, geometry, kind, root, 0, chestY + 0.43, 0.02)
+  const parts: RivalPartMount[] = []
+  if (useRivalKit) {
+    const torso = new TransformNode(`${kind} torso socket`, scene)
+    torso.parent = root
+    torso.position.y = chestY
+    parts.push({ name: `${kind}-head`, socket: head.socket, fallback: [head.fallback] },
+      { name: `${kind}-torso`, socket: torso, fallback: [chest, collar] })
+  }
   const arms = [-1, 1].map(side => {
     const arm = new TransformNode(`block ${kind} arm`, scene)
     arm.parent = root
     arm.position.set(side * (width / 2 + 0.033), chestY + 0.17, 0)
-    box('square rival sleeve', 0, -0.103, 0, 0.148, 0.235, 0.167, kit).parent = arm
-    box('square rival forearm', 0, -0.273, 0.013, 0.099, 0.18, 0.122, fur).parent = arm
+    const sleeve = box('square rival sleeve', 0, -0.103, 0, 0.148, 0.235, 0.167, kit)
+    const forearm = box('square rival forearm', 0, -0.273, 0.013, 0.099, 0.18, 0.122, fur)
+    sleeve.parent = forearm.parent = arm
+    if (useRivalKit) parts.push({ name: bear && side < 0 ? 'bruno-arm-r' : `${kind}-arm`, socket: arm, fallback: [sleeve, forearm] })
     return arm
   })
   const hand = new TransformNode('socket_hand_r', scene)
   hand.parent = arms[0]
-  hand.position.set(0, -0.358, 0.02)
-  box('square rival racket hand', 0, 0, 0, 0.115, 0.114, 0.118, fur).parent = hand
+  if (useRivalKit) {
+    // The imported forearm ends at Y=-0.363. Seat the grip beyond the cuff
+    // with a small overlap at the wrist, independent of the arm or racket load.
+    hand.position.set(0, -0.418, 0.009)
+    const palm = paint(`${kind} racket paw`, bear ? '#a06848' : '#e2b497', 0.1)
+    box('square rival racket hand', 0, 0, 0, 0.142, 0.143, 0.133, palm).parent = hand
+    box('rival racket thumb', 0.04, 0.015, 0.057, 0.061, 0.084, 0.054, palm).parent = hand
+  } else {
+    hand.position.set(0, -0.358, 0.02)
+    box('square rival racket hand', 0, 0, 0, 0.115, 0.114, 0.118, fur).parent = hand
+  }
   const grip = new TransformNode(`block ${kind} racket grip`, scene)
   grip.parent = hand
   grip.scaling.setAll(bear ? 2.575 : 2.55)
-  grip.rotation.set(-0.69, 0, 0)
+  grip.rotation.set(useRivalKit ? 1.85 : -0.69, 0, useRivalKit ? 0.82 : 0)
   const face = mountOpponentRacket(scene, geometry, grip)
+  if (useRivalKit) {
+    // Forma exports the racket's long axis as +Y, shared with the fallback.
+    const racket = new TransformNode(`${kind} racket socket`, scene)
+    racket.parent = hand
+    racket.rotation.copyFrom(grip.rotation)
+    parts.push({ name: `${kind}-racket`, socket: racket, fallback: [grip] })
+  }
   const legs = [-1, 1].map(side => {
     const foot = new TransformNode('rival planted foot', scene)
     foot.parent = root
     foot.position.x = side * width * 0.31
-    box('square rival leg', 0, 0.32, 0, 0.112, 0.55, 0.13, fur).parent = foot
-    box('square rival shoe', 0, 0.065, 0.052, 0.17, 0.13, 0.27, trim).parent = foot
+    const leg = box('square rival leg', 0, 0.32, 0, 0.112, 0.55, 0.13, fur)
+    const shoe = box('square rival shoe', 0, 0.065, 0.052, 0.17, 0.13, 0.27, trim)
+    leg.parent = shoe.parent = foot
+    if (useRivalKit) parts.push({ name: `${kind}-leg`, socket: foot, fallback: [leg, shoe] })
     return foot
   })
   const apply: RacketPose['apply'] = (stride, swing, aim, lean, lift = 0) => {
@@ -159,15 +195,27 @@ export function makeBlockRival(scene: Scene, geometry: Geometry, parent: Transfo
     root.position.y = lift
     const walk = stride === undefined ? 0 : Math.sin(stride * Math.PI * 4)
     const swingArc = (swing - 0.55) / 0.37
-    arms[0].rotation.set(-1.48 + 0.93 * swingArc - walk * 0.24, 0, -0.28 + swingArc * 0.31)
+    if (useRivalKit) {
+      // Swing forward with the paw and hoop outside the jersey throughout the stroke.
+      arms[0].rotation.set(-0.55 - 0.58 * swingArc - walk * 0.12, 0, -0.53 + swingArc * 0.08)
+    } else {
+      arms[0].rotation.set(-1.48 + 0.93 * swingArc - walk * 0.24, 0, -0.28 + swingArc * 0.31)
+    }
     arms[1].rotation.set(-0.29 + walk * 0.34, 0, 0.29 - swingArc * 0.16)
     legs[0].position.set(legs[0].position.x, Math.max(0, walk) * 0.10, walk * 0.15)
     legs[1].position.set(legs[1].position.x, Math.max(0, -walk) * 0.10, -walk * 0.15)
   }
   apply(undefined, 0.55, 0, 0)
   const contactOffset = face.computeWorldMatrix(true).getTranslation().subtract(parent.getAbsolutePosition())
+  const readyOffset = contactOffset.clone()
+  if (useRivalKit) {
+    apply(undefined, 0.18, 0, 0)
+    const readyFace = face.computeWorldMatrix(true).getTranslation()
+    readyOffset.x = readyFace.x - parent.getAbsolutePosition().x
+    readyOffset.z = readyFace.z - parent.getAbsolutePosition().z
+  }
   apply(undefined, 0.18, 0, 0)
-  return { apply, contactOffset, head }
+  return { apply, contactOffset, readyOffset, head, parts }
 }
 
 export function makeBlockOrson(scene: Scene, geometry: Geometry, parent: TransformNode) {
