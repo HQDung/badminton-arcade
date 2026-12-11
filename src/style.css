@@ -125,6 +125,29 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   pointer-events: none;
   will-change: transform;
 }
+@media (hover: hover) and (pointer: fine) {
+  /* Desktop steers the lobby camera with the locked mouse: keep the stick for touch. */
+  .virtual-joystick { display: none; }
+  .arcade[data-lobby="true"] canvas { cursor: pointer; }
+}
+.lobby-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #617771;
+  border-radius: 999px;
+  background: #101d1fee;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  z-index: 2;
+}
+.lobby-hint[data-locked="true"] { color: var(--lime); }
 .lobby-controls {
   position: absolute;
   inset: auto 12px 14px 136px;
