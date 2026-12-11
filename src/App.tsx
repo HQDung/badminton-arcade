@@ -8,7 +8,7 @@ import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
 import { computeJoystick } from './joystick'
-import { canLockLobby, finePointerQuery, hoverQuery, lookDelta, resolveInputMode } from './inputMode'
+import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { canTapRetry } from './feel'
@@ -147,7 +147,7 @@ export function App() {
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lockPending: boolean } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
   const enterButton = useRef<HTMLButtonElement>(null)
@@ -165,6 +165,7 @@ export function App() {
   const desktop = inputMode === 'desktop'
   const [lobbyLook, setLobbyLook] = useState(false)
   const lookRetryAt = useRef(0)
+  const lookDenied = useRef(false)
   const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
@@ -329,6 +330,7 @@ export function App() {
       // Some browsers refuse a lock right after Esc; the next click drags and walks
       // again instead of repeatedly asking.
       lookRetryAt.current = performance.now() + 1200
+      lookDenied.current = true
       setLobbyLook(false)
     }
     document.addEventListener('pointerlockchange', change)
@@ -767,13 +769,18 @@ export function App() {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (typeof surface.requestPointerLock !== 'function' || performance.now() < lookRetryAt.current) return
+    if (!shouldRequestLook(inputMode, menuOpen, lobbyLook,
+      typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
+    lookDenied.current = false
     try {
       // Refused inside an iframe without allow="pointer-lock", or for a moment
       // after Esc: drag-to-orbit and click-to-walk stay available then.
-      void surface.requestPointerLock().catch(() => { /* keep the drag fallback */ })
+      void surface.requestPointerLock().catch(() => { lookDenied.current = true })
+      return true
     } catch {
       // Unsupported or refused: the existing drag and tap gestures remain.
+      lookDenied.current = true
+      return false
     }
   }
 
@@ -781,10 +788,10 @@ export function App() {
     if (!walking || roomMenuOpen || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
     if (lobbyLook) return
-    const wantsLook = canLockLobby(inputMode, menuOpen)
-    orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lockPending: wantsLook }
+    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
+    orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    if (wantsLook) requestLobbyLook(event.currentTarget)
+    orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
@@ -807,9 +814,9 @@ export function App() {
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
-    // The click that engaged the lock, and every click while it holds, steers the
-    // camera only: it must not also walk the avatar.
-    if (orbit.lockPending || lobbyLook) return
+    // Only a lock that was actually requested and has not failed takes the click:
+    // otherwise this click walks the avatar, as it always did.
+    if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
     if (event.pointerType !== 'mouse' || menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
