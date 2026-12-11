@@ -222,10 +222,11 @@ describe('walkmap', () => {
   })
 
   it('keeps the camera out of crowns without blocking the walking path beneath them', () => {
-    const from = { x: 15.2, z: 26 }
-    const towardTree = { x: 3.8, z: 0 }
+    const from = { x: -15.2, z: 32.3 }
+    const towardTree = { x: -3.8, z: 0 }
     expect(clipCamera(from, towardTree, true)).toBeLessThan(0.33)
-    expect(constrain({ x: 16.4, z: 26 }, true)).toEqual({ x: 16.4, z: 26 })
+    expect(constrain({ x: -16.4, z: 32.3 }, true)).toEqual({ x: -16.4, z: 32.3 })
+    expect(clipCamera({ x: 15.2, z: 26 }, { x: 3.8, z: 0 }, true)).toBeGreaterThan(0.75)
   })
 
   it('pulls the camera in against walls and leaves open space alone', () => {

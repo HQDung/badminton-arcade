@@ -300,35 +300,35 @@ exports[`rules stay fixed for the seeded round > keeps target outcomes and medal
   {
     "medal": undefined,
     "needed": 4,
-    "next": "Đồng",
+    "next": "Bronze",
   },
   {
     "medal": undefined,
     "needed": 1,
-    "next": "Đồng",
+    "next": "Bronze",
   },
   {
-    "medal": "Đồng",
+    "medal": "Bronze",
     "needed": 3,
-    "next": "Bạc",
+    "next": "Silver",
   },
   {
-    "medal": "Đồng",
+    "medal": "Bronze",
     "needed": 1,
-    "next": "Bạc",
+    "next": "Silver",
   },
   {
-    "medal": "Bạc",
+    "medal": "Silver",
     "needed": 2,
-    "next": "Vàng",
+    "next": "Gold",
   },
   {
-    "medal": "Vàng",
+    "medal": "Gold",
     "needed": 0,
     "next": undefined,
   },
   {
-    "medal": "Vàng",
+    "medal": "Gold",
     "needed": 0,
     "next": undefined,
   },
@@ -578,7 +578,7 @@ exports[`rules stay fixed for the seeded round > keeps timing, direction and sco
 {
   "corners": 4,
   "hits": 7,
-  "note": "Có 1 quả đánh muộn. Chạm ngay khi vòng đón sáng.",
+  "note": "Late hits: 1. Tap as soon as the timing ring lights up.",
   "perfect": 4,
 }
 `;

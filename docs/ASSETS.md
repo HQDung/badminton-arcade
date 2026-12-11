@@ -20,7 +20,9 @@ Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn
 ## Xử lý đã áp dụng (script nằm ngoài repo)
 
 - Casual_2: bỏ animation, đổi màu LightBrown → `#d95132` (áo), Skin → `#b77957`, bỏ UV/vertex color, quantize. 353 KB (117 KB gzip).
-- Vợt: giữ khung, lưới, cán; bỏ cầu đi kèm; texture 256 px JPEG; quantize; thêm node `face` ở tâm mặt lưới (0.452 m từ tay cầm). 115 KB (65 KB gzip), ≤150 KB. Chạy lên cảnh với tỉ lệ ×1.35 để đầu vợt đọc được ở khung dọc.
+- Vợt Grab3D dự phòng: giữ khung, lưới, cán; bỏ cầu đi kèm; texture 256 px JPEG; quantize; thêm node `face` ở tâm mặt lưới (0.452 m từ tay cầm). 115 KB (65 KB gzip), ≤150 KB. Điều chỉnh tỉ lệ theo mẫu Mega Voxel để tâm mặt vợt dự phòng khớp điểm chạm.
+- Vợt Mega Voxel: asset gốc Badminton Arcade do Arcade Design và Arcade 3D Artist thực hiện, dùng trong dự án. Nguồn Forma và thông số nằm trong `src/assets/court`. GLB 76.616 byte, 1.296 tam giác, kiểm tra 2026-12-10. Dùng cùng mẫu khi đeo lưng ở quảng trường và khi cầm thi đấu.
+- Cầu Vành Hổ Phách: asset gốc Badminton Arcade do Arcade Design và Arcade 3D Artist thực hiện. Nguồn Forma, thông số và GLB đóng gói nằm trong `src/assets/court`. GLB 68.900 byte, 1.130 tam giác, kiểm tra 2026-12-11. Chỉ dùng cho đường cầu đi của Fire Smash.
 - Số áo "7" vẽ bằng canvas lúc chạy. Vịt, túi chéo, cán vợt cất trong túi, sân trước, bóng lá và các quầy được dựng bằng hình học Babylon và canvas trong repo. Các quầy, xe đạp và các khối kiến trúc dùng hình học trong repo.
 
 ## Đồ trang trí CLB

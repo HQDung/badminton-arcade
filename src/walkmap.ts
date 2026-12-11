@@ -46,7 +46,8 @@ export const shipEntry: Point = { x: shipMooring.x, z: shipMooring.z + 3.4 }
 export const shipNet = around(shipMooring.x, shipMooring.z, 3.11, 0.1)
 export const shipDeck: Rect = { x0: 27.7, x1: 37.5, z0: 22, z1: 40 }
 export const onShipDeck = ({ x, z }: Point) => x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1
-export const shipDeckY = 0.74
+export const shipDeckY = 1.36
+export const mooredShipHeightScale = 1.22
 export const gangwayStartX = coastalBalcony.x1
 export const gangwayEndX = shipMooring.x - 5.4
 export const dockSurfaceY = 0.062
@@ -96,12 +97,11 @@ export const scenery = {
     around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
   bike: around(-14.6, 25.65, 1.02, 0.69),
   trees: [
-    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 }, { kind: 'round', x: 8.7, z: 27.0, size: 1.02 },
+    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 },
     { kind: 'round', x: -11.1, z: 31.8, size: 0.9 },
-    { kind: 'conifer', x: -16.7, z: 28.1, size: 1 }, { kind: 'conifer', x: 13.3, z: 24.8, size: 1.1 },
+    { kind: 'conifer', x: -16.7, z: 28.1, size: 1 },
     { kind: 'conifer', x: -16.2, z: 23.1, size: 0.9 },
     { kind: 'slender', x: -17.1, z: 32.3, size: 1.29 },
-    { kind: 'slender', x: 17.0, z: 25.9, size: 1.17 },
     // Keep the two decorative background trees last.
     { kind: 'round', x: -16.5, z: 40.4, size: 2.6 }, { kind: 'round', x: 16.8, z: 40.4, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],

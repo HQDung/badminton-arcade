@@ -4,9 +4,9 @@ import type { Feed } from './game'
 export type Smash = 'standing' | 'jump' | 'cross'
 
 export const smashLabel: Record<Smash, string> = {
-  standing: 'Đứng đập',
-  jump: 'Nhảy đập',
-  cross: 'Đập chéo',
+  standing: 'Standing smash',
+  jump: 'Jump smash',
+  cross: 'Crosscourt smash',
 }
 
 export const highlightDuration = 680

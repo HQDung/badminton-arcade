@@ -1,0 +1,23 @@
+{
+  "units": "m",
+  "formaToGlb": ["+X", "+Z", "-Y"],
+  "localOrigin": [0, 0, 0],
+  "bounds": { "min": [-0.27992728, -0.2, -0.27992728], "max": [0.27992728, 0.64022374, 0.27992728] },
+  "sceneOrigin": [0, 0, 0],
+  "sceneScale": 1,
+  "triangles": 1130,
+  "materials": [
+    { "name": "amber", "color": [0.88, 0.376, 0.07], "metallic": 0, "roughness": 0.88 },
+    { "name": "dark collar", "color": [0.044, 0.024, 0.04], "metallic": 0, "roughness": 0.9 },
+    { "name": "ivory", "color": [1, 0.904, 0.73], "metallic": 0, "roughness": 0.9 },
+    { "name": "inner feathers", "color": [0.337, 0.376, 0.474], "metallic": 0, "roughness": 0.9 }
+  ],
+  "anchors": {
+    "contactCenter": [0, 0, 0],
+    "corkTip": [0, -0.2, 0],
+    "featherEnd": [0, 0.64022374, 0]
+  },
+  "surfaceProbes": [
+    { "anchor": "corkTip", "direction": [0, 1, 0], "distance": 0.1, "material": "amber" }
+  ]
+}

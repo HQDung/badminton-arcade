@@ -12,14 +12,14 @@
   ],
   "bounds": {
     "min": [
-      -0.114,
-      -0.099,
-      -0.019
+      -0.258,
+      -0.14,
+      -0.03
     ],
     "max": [
-      0.114,
-      0.574,
-      0.019
+      0.258,
+      0.86,
+      0.03
     ]
   },
   "sceneOrigin": [
@@ -28,7 +28,7 @@
     0
   ],
   "sceneScale": 1,
-  "triangles": 1096,
+  "triangles": 1296,
   "materials": [
     {
       "name": "racket sea glass",
@@ -39,6 +39,16 @@
       ],
       "metallic": 0.06,
       "roughness": 0.67
+    },
+    {
+      "name": "racket shoulder trim",
+      "color": [
+        0.97,
+        0.73,
+        0.4
+      ],
+      "metallic": 0.02,
+      "roughness": 0.66
     },
     {
       "name": "racket graphite",
@@ -79,16 +89,6 @@
       ],
       "metallic": 0,
       "roughness": 0.69
-    },
-    {
-      "name": "racket shoulder trim",
-      "color": [
-        0.97,
-        0.73,
-        0.4
-      ],
-      "metallic": 0.02,
-      "roughness": 0.66
     }
   ],
   "anchors": {
@@ -99,28 +99,12 @@
     ],
     "face": [
       0,
-      0.452,
+      0.63,
       0.0065
-    ],
-    "centreStringSurface": [
-      0,
-      0.452,
-      0.0061
     ]
   },
   "nodeAnchors": [
     "face"
   ],
-  "surfaceProbes": [
-    {
-      "anchor": "centreStringSurface",
-      "direction": [
-        0,
-        0,
-        -1
-      ],
-      "distance": 0.05,
-      "material": "racket ivory strings"
-    }
-  ]
+  "surfaceProbes": []
 }

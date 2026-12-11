@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { guidedReceive, missReason, openingServe, oppositeSide } from './rally'
+import { guidedReceive, hasFireSmashCue, missReason, openingServe, oppositeSide } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
-import { acceptOrEquip, finishGripMatch, gripQuestKey, lilacGrip, readGripQuest, switchUnlockedGrip } from './gripQuest'
-import type { GripQuest } from './gripQuest'
+import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './grip'
+import type { Grip } from './grip'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
@@ -99,28 +99,24 @@ function keepBestNumber(key: string, previous: number, current: number) {
 function rallyMessage(state: RallyState) {
   switch (state.phase) {
     case 'incoming':
-      if (state.reply === 'drive') return `Drive nhanh! · ${state.receive < 0 ? 'trái' : state.receive > 0 ? 'phải' : 'giữa'}`
-      if (state.reply === 'short') return 'Kiki bỏ nhỏ!'
-      if (state.reply === 'cross') return `Kiki đánh chéo · ${state.receive < 0 ? 'trái' : 'phải'}`
-      if (state.reply === 'lift') return 'Kiki đánh sâu!'
+      if (state.reply === 'drive') return `Fast drive! · ${state.receive < 0 ? 'left' : state.receive > 0 ? 'right' : 'center'}`
+      if (state.reply === 'short') return 'Kiki plays a drop shot!'
+      if (state.reply === 'cross') return `Kiki plays crosscourt · ${state.receive < 0 ? 'left' : 'right'}`
+      if (state.reply === 'lift') return 'Kiki plays deep!'
       return ''
     case 'return':
       if (state.fireSmash) return `🔥 FIRE SMASH! +${state.lastPointsDelta ?? 2}`
-      if (state.clutchSave) return '⚡ Cứu cầu sát nút!'
-      if (state.openCorner) return '+2 Perfect · Góc trống!'
-      if (state.depth === 'short') return 'Trả ngắn · Kiki ép sân!'
+      if (state.clutchSave) return '⚡ Last-second save!'
+      if (state.openCorner) return '+2 Perfect · Open corner!'
+      if (state.depth === 'short') return 'Short return · Kiki moves in!'
       return ''
     case 'drop':
       return reasonLabel(missReason(state))
     case 'finished':
-      return 'Hết lượt!'
+      return 'Run over!'
     default:
       return ''
   }
-}
-
-function cornerProgress(corners: readonly Side[]) {
-  return `Trái ${corners.includes('left') ? '✓' : '○'} · Phải ${corners.includes('right') ? '✓' : '○'}`
 }
 
 export function App() {
@@ -164,8 +160,8 @@ export function App() {
   const [bestStreak, setBestStreak] = useState(() => readBestNumber(bestStreakKey))
   const bestStreakRef = useRef(bestStreak)
   const [newStreakRecord, setNewStreakRecord] = useState(false)
-  const [quest, setQuest] = useState(() => readGripQuest(readSetting(gripQuestKey)))
-  const questRef = useRef(quest)
+  const [grip, setGrip] = useState(() => readGrip(readSetting(gripSettingKey), readSetting(legacyGripQuestKey)))
+  const gripRef = useRef(grip)
   const shownPoints = rally?.points ?? 0
   const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
   const shownBestStreak = Math.max(bestStreak, rally?.bestStreak ?? 0)
@@ -173,19 +169,20 @@ export function App() {
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const menuOpen = walking && courtMenu.step !== 'closed'
+  const roomMenuOpen = walking && courtMenu.step === 'pvp'
   const missed = review?.miss
   const incoming = !pvp.active && rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
   const needsMove = incoming && !guide.inPosition && !guidedReceive(incoming)
-  const moveVerb = movement === 'swipe' ? 'VUỐT' : 'KÉO'
-  const laneHint = receive === 0 ? 'VỀ GIỮA'
-    : receive === -1 ? `⬅ ${moveVerb} TRÁI`
-      : `${moveVerb} PHẢI ➔`
+  const moveVerb = movement === 'swipe' ? 'SWIPE' : 'DRAG'
+  const laneHint = receive === 0 ? 'BACK TO CENTER'
+    : receive === -1 ? `⬅ ${moveVerb} LEFT`
+      : `${moveVerb} RIGHT ➔`
   const moveHint = guide.adjustX ? laneHint : ''
   const moveDir = needsMove && guide.adjustX ? (receive === -1 ? 'left' : receive === 1 ? 'right' : 'center') : undefined
   const breakReason = review?.lastBreakReason ?? (missed ? missReason(missed.drop) : undefined)
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
-  const cornerHint = openCorner ? `Góc ${openCorner === 'left' ? 'trái' : 'phải'} trống` : ''
+  const cornerHint = openCorner ? `Open ${openCorner} corner` : ''
   const movementCue = needsMove ? moveHint : ''
   const rallyNotice = !pvp.active && rally && (rally.phase !== 'return' || !rally.openCorner) ? rallyMessage(rally) : ''
   const tutorial = incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
@@ -195,14 +192,16 @@ export function App() {
   const showPerfectBonus = !pvp.active && phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && rally.perfectCharge > 0
   const showArenaStreak = pvp.active && shownStreak >= 2
   const perfectCharge = !pvp.active && phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
+  const fireReady = perfectCharge === 2 && rally !== undefined && hasFireSmashCue(rally)
+  const showCharge = perfectCharge === 1 || fireReady
   const pvpResult = pvp.lastResult
   const pvpFeedback = pvpResult?.hitter === pvp.role && pvpResult?.nextShot
-    ? pvpResult.quality === 'perfect' ? 'Đánh chuẩn!' : 'Đánh trúng!'
+    ? pvpResult.quality === 'perfect' ? 'Perfect!' : 'Good hit!'
     : ''
-  const playCue = pvp.active ? timingWindow ? 'CHẠM!' : pvpFeedback
+  const playCue = pvp.active ? timingWindow ? 'TAP!' : pvpFeedback
     : swingMiss ? reasonLabel(swingMiss)
-    : timingWindow ? (incoming && openingServe(incoming) ? 'CHẠM ĐỂ ĐÁNH!' : 'CHẠM!')
-      : guide.positionLesson === 'confirm' ? 'ĐÃ VÀO LÀN ✓'
+    : timingWindow ? (incoming && openingServe(incoming) ? 'TAP TO HIT!' : 'TAP!')
+      : guide.positionLesson === 'confirm' ? 'IN POSITION ✓'
         : (tutorial && cornerHint) || movementCue || rallyNotice || ''
   const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !(tutorial && cornerHint) ? moveDir : undefined
 
@@ -249,7 +248,6 @@ export function App() {
           setBestStreak(nextStreak.best)
           setNewStreakRecord(nextStreak.isNew)
           controller.current?.setBestStreak(nextStreak.best)
-          updateQuest(finishGripMatch(questRef.current, result.corners))
           finishedAtRef.current = performance.now()
           setPhase('finished')
         },
@@ -260,7 +258,7 @@ export function App() {
       game.setBestStreak(bestStreakRef.current)
       await game.ready
       if (mounted) {
-        if (questRef.current.status === 'equipped') game.setGripColor(lilacGrip)
+        if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
       }
@@ -381,12 +379,12 @@ export function App() {
     game.start(rival, enter)
   }
 
-  function updateQuest(next: GripQuest) {
-    if (questRef.current === next) return
-    questRef.current = next
-    saveSetting(gripQuestKey, JSON.stringify(next))
-    setQuest(next)
-    controller.current?.setGripColor(next.status === 'equipped' ? lilacGrip : undefined)
+  function switchGrip() {
+    const next: Grip = gripRef.current === 'lilac' ? 'original' : 'lilac'
+    gripRef.current = next
+    saveSetting(gripSettingKey, next)
+    setGrip(next)
+    controller.current?.setGripColor(next === 'lilac' ? lilacGrip : undefined)
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -599,7 +597,7 @@ export function App() {
   }
 
   async function requestCreateRoom() {
-    setCourtMenu((prev) => ({ ...prev, pvpStatus: 'creating', pvpMessage: 'Đang kết nối server 1vs1…' }))
+    setCourtMenu((prev) => ({ ...prev, pvpStatus: 'creating', pvpMessage: 'Connecting to the online server…' }))
     try {
       const client = ensurePvpClient()
       await client.connect()
@@ -608,7 +606,7 @@ export function App() {
       setCourtMenu((prev) => ({
         ...prev,
         pvpStatus: 'idle',
-        pvpMessage: 'Không kết nối được server 1vs1. Hãy chạy `npm run server` trước.',
+        pvpMessage: 'Could not connect to the online server.',
       }))
     }
   }
@@ -620,11 +618,11 @@ export function App() {
         ...prev,
         roomCode: code,
         pvpStatus: 'idle',
-        pvpMessage: 'Mã phòng cần đúng 4 ký tự hợp lệ (không dùng 0, O, 1, I).',
+        pvpMessage: 'Enter a 4-character room code (no 0, O, 1, or I).',
       }))
       return
     }
-    setCourtMenu((prev) => ({ ...prev, roomCode: code, pvpStatus: 'joining', pvpMessage: `Đang vào phòng ${code}…` }))
+    setCourtMenu((prev) => ({ ...prev, roomCode: code, pvpStatus: 'joining', pvpMessage: `Joining room ${code}…` }))
     try {
       const client = ensurePvpClient()
       await client.connect()
@@ -634,7 +632,7 @@ export function App() {
         ...prev,
         roomCode: code,
         pvpStatus: 'idle',
-        pvpMessage: 'Không kết nối được server 1vs1. Hãy chạy `npm run server` trước.',
+        pvpMessage: 'Could not connect to the online server.',
       }))
     }
   }
@@ -646,7 +644,7 @@ export function App() {
       await navigator.clipboard.writeText(inviteUrl)
       updatePvpState((prev) => ({ ...prev, copied: true }))
     } catch {
-      setCourtMenu((prev) => ({ ...prev, pvpMessage: `Link mời: ${inviteUrl}` }))
+      setCourtMenu((prev) => ({ ...prev, pvpMessage: `Invite link: ${inviteUrl}` }))
     }
   }
 
@@ -674,7 +672,7 @@ export function App() {
   }
 
   function beginJoystick(event: PointerEvent<HTMLDivElement>) {
-    if (!walking || event.button !== 0 || joystickPointer.current) return
+    if (!walking || roomMenuOpen || event.button !== 0 || joystickPointer.current) return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
@@ -689,7 +687,7 @@ export function App() {
 
   function moveJoystick(event: PointerEvent<HTMLDivElement>) {
     const stick = joystickPointer.current
-    if (!stick || stick.id !== event.pointerId) return
+    if (roomMenuOpen || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
@@ -703,7 +701,7 @@ export function App() {
   }
 
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || event.button !== 0 || orbitPointer.current) return
+    if (!walking || roomMenuOpen || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
     orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0 }
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
@@ -724,7 +722,7 @@ export function App() {
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
-    if (menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    if (event.pointerType !== 'mouse' || menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
     const y = (event.clientY - rect.top) / rect.height
@@ -808,22 +806,22 @@ export function App() {
           <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
         </div>
         {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
-          <div className="score pvp-hud" aria-label="Thông tin trận 1vs1">
+          <div className="score pvp-hud" aria-label="1v1 match status">
             <div className="score-col"><span>1vs1</span><b>{pvp.roomCode}</b></div>
             <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
-            <div className="score-col"><span>ĐỐI THỦ</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Rớt mạng'}</b></div>
-            <div className="score-col"><span>CHUỖI</span><b className="score-streak">×{pvp.streak}</b></div>
+            <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
+            <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
           </div>
         ) : (
           <div className="score solo-score">
-            <div className="score-col"><span>CHUỖI</span><output aria-label="Chuỗi hiện tại">×{shownStreak}</output></div>
-            <div className="score-col"><span>KỶ LỤC CHUỖI</span><b className="score-best">×{shownBestStreak}</b></div>
-            <div className="score-col"><span>ĐIỂM</span><b className="solo-points">{shownPoints}</b></div>
+            <div className="score-col"><span>STREAK</span><output aria-label="Current streak">×{shownStreak}</output></div>
+            <div className="score-col"><span>BEST STREAK</span><b className="score-best">×{shownBestStreak}</b></div>
+            <div className="score-col"><span>POINTS</span><b className="solo-points">{shownPoints}</b></div>
           </div>
         ))}
       </header>
 
-      <section className="arena" aria-label={walking ? 'Nhà thi đấu 3D' : 'Sân cầu lông 3D'}>
+      <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
         {phase === 'playing' && pvp.active && pvpCountdown && (
@@ -831,20 +829,20 @@ export function App() {
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
           </div>
         )}
-        {phase === 'playing' && (showFireSmash || showClutchSave || showPerfectBonus || perfectCharge > 0 || showArenaStreak) && <div className="arena-header">
+        {phase === 'playing' && (showFireSmash || showClutchSave || showPerfectBonus || showCharge || showArenaStreak) && <div className="arena-header">
           {showFireSmash && <span key={`fire-${rally!.points}`} className="fire-badge" aria-live="polite">🔥 FIRE SMASH! +{rally!.lastPointsDelta}</span>}
-          {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Cứu cầu sát nút!</span>}
+          {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Last-second save!</span>}
           {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">{rally!.lastPointsDelta === 2 ? '+2 Perfect!' : 'Perfect!'}</span>}
-          {!showFireSmash && perfectCharge > 0 && <span className="charge-badge" data-ready={perfectCharge === 2} aria-label={`Tích lửa ${perfectCharge} trên 3`}>
+          {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={`Fire Smash charge: ${perfectCharge} out of 3`}>
             🔥 {perfectCharge}/3
           </span>}
           {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
-            Chuỗi <b>×{shownStreak}</b>
+            Streak <b>×{shownStreak}</b>
           </span>}
         </div>}
         {walking && (
           <div className="lobby">
-            <div
+            {!roomMenuOpen && <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
               aria-hidden="true"
@@ -858,45 +856,41 @@ export function App() {
                 className="virtual-joystick-knob"
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
-            </div>
-            <div className="lobby-zoom" aria-label="Thu phóng camera">
-              <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
-              <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
+            </div>}
+            <div className="lobby-zoom" aria-label="Camera zoom">
+              <button className="view-button" type="button" aria-label="Zoom out" onClick={() => controller.current?.zoomLobby(190)}>−</button>
+              <button className="view-button" type="button" aria-label="Zoom in" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
             </div>
             <div className="lobby-controls">
-              {atStringCounter && (quest.status === 'active'
-                ? <p className="counter-instruction" role="status">Trúng cả hai góc để mở cán tím</p>
-                : <button type="button" className="primary" onClick={() => updateQuest(quest.status === 'available'
-                    ? acceptOrEquip(quest) : switchUnlockedGrip(quest))}>
-                    {quest.status === 'available' ? 'Nhận thử thách hai góc' : quest.status === 'ready' ? 'Gắn cán tím' : 'Dùng cán gốc'}
-                  </button>)}
+              {atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
+                {grip === 'lilac' ? 'Use Original Grip' : 'Use Lilac Grip'}
+              </button>}
               {atJuiceCounter && <button type="button" className="primary" onClick={() => {
                 controller.current?.unlockAudio()
                 controller.current?.sipJuice()
               }}>
-                Uống nước cam
+                Drink Orange Juice
               </button>}
               <div className="view-controls">
-                <button className="view-button" type="button" onClick={() => controller.current?.resetLobbyCamera()}>Sau lưng</button>
-                {!inHall && !onDeck && <button className="view-button" type="button" onClick={() => controller.current?.walkToShip()}>Đến bến tàu</button>}
-                {(inHall || onDeck) && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Vào sân trên tàu' : 'Vào sân'}</button>}
+                {!inHall && !onDeck && <button className="view-button" type="button" onClick={() => controller.current?.walkToShip()}>Go to the Dock</button>}
+                {(inHall || onDeck) && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Enter Ship Court' : 'Enter Court'}</button>}
               </div>
             </div>
           </div>
         )}
         {menuOpen && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-label="Chọn chế độ vào sân">
+          <div className="overlay" role="dialog" aria-modal="true" aria-label="Choose a game mode">
             <div className="panel court-mode-panel">
               {courtMenu.step === 'mode' ? (
                 <>
-                  <h2>Vào sân đấu</h2>
-                  <p>Chọn chế độ thi đấu trên sân cầu lông.</p>
+                  <h2>Enter the Court</h2>
+                  <p>Choose how you want to play.</p>
                   <div className="mode-actions">
                     <button className="primary" type="button" onClick={() => {
                       closeCourtMenu()
                       void start('kiki', !onDeck)
                     }}>
-                      Đấu với AI
+                      Play Kiki
                     </button>
                     <button className="mode-secondary" type="button" onClick={() => setCourtMenu((prev) => ({
                       ...prev,
@@ -904,50 +898,50 @@ export function App() {
                       pvpStatus: 'idle',
                       pvpMessage: '',
                     }))}>
-                      Đấu 1vs1
+                      Play 1v1
                     </button>
-                    <button className="mode-back" type="button" onClick={closeCourtMenu}>Quay lại</button>
+                    <button className="mode-back" type="button" onClick={closeCourtMenu}>Back</button>
                   </div>
                 </>
               ) : (
                 <>
-                  <h2>Đấu 1vs1</h2>
+                  <h2>Play 1v1</h2>
                   {pvp.active && pvp.roomCode ? (
                     <div className="pvp-room-box">
-                      <p className="pvp-room-label">Mã phòng</p>
-                      <div className="pvp-room-code" aria-label="Mã phòng 1vs1">{pvp.roomCode}</div>
+                      <p className="pvp-room-label">Room Code</p>
+                      <div className="pvp-room-code" aria-label="1v1 room code">{pvp.roomCode}</div>
                       <button className="mode-secondary" type="button" onClick={copyInviteLink}>
-                        {pvp.copied ? 'Đã sao chép link mời ✓' : 'Sao chép link mời'}
+                        {pvp.copied ? 'Invite Link Copied ✓' : 'Copy Invite Link'}
                       </button>
                       <p className="pvp-status" role="status">
                         {pvp.roomState === 'waiting'
-                          ? 'Đang chờ đối thủ vào phòng…'
+                          ? 'Waiting for an opponent…'
                           : pvp.players.find((p) => p.role !== pvp.role)?.ready
-                            ? 'Đối thủ đã sẵn sàng!'
-                            : 'Đủ 2 người · Bấm Sẵn sàng để bắt đầu.'}
+                            ? 'Your opponent is ready!'
+                            : 'Both players are here. Select Ready to start.'}
                       </p>
                       {pvp.roomState === 'ready' && (
                         <button className="primary" type="button" onClick={togglePvpReady}>
-                          {pvp.players.find((p) => p.role === pvp.role)?.ready ? 'Đã sẵn sàng ✓' : 'Sẵn sàng'}
+                          {pvp.players.find((p) => p.role === pvp.role)?.ready ? 'Ready ✓' : 'Ready'}
                         </button>
                       )}
                       <div className="mode-actions">
-                        <button className="mode-back" type="button" onClick={closeCourtMenu}>Rời phòng</button>
+                        <button className="mode-back" type="button" onClick={closeCourtMenu}>Leave Room</button>
                       </div>
                     </div>
                   ) : (
                     <>
-                      <p>Tạo phòng mới hoặc nhập mã để đấu trực tiếp cùng bạn bè.</p>
+                      <p>Create a room or enter a code to play with a friend.</p>
                       <div className="pvp-section">
                         <button className="primary" type="button" onClick={requestCreateRoom}>
-                          Tạo phòng
+                          Create Room
                         </button>
                       </div>
                       <form className="pvp-join-form" onSubmit={(event) => {
                         event.preventDefault()
                         void requestJoinRoom()
                       }}>
-                        <label className="visually-hidden" htmlFor="room-code-input">Mã phòng</label>
+                        <label className="visually-hidden" htmlFor="room-code-input">Room Code</label>
                         <input
                           id="room-code-input"
                           className="room-code-input"
@@ -956,7 +950,7 @@ export function App() {
                           autoCapitalize="characters"
                           autoComplete="off"
                           maxLength={4}
-                          placeholder="Nhập mã phòng (VD: AB23)"
+                          placeholder="Room code (e.g. AB23)"
                           value={courtMenu.roomCode}
                           onChange={(event) => setCourtMenu((prev) => ({
                             ...prev,
@@ -964,7 +958,7 @@ export function App() {
                             pvpStatus: 'idle',
                           }))}
                         />
-                        <button className="mode-secondary" type="submit">Vào phòng</button>
+                        <button className="mode-secondary" type="submit">Join Room</button>
                       </form>
                       {courtMenu.pvpMessage && (
                         <p className="pvp-status" role="status" data-status={courtMenu.pvpStatus}>{courtMenu.pvpMessage}</p>
@@ -975,7 +969,7 @@ export function App() {
                           step: 'mode',
                           pvpStatus: 'idle',
                           pvpMessage: '',
-                        }))}>Quay lại</button>
+                        }))}>Back</button>
                       </div>
                     </>
                   )}
@@ -992,21 +986,21 @@ export function App() {
           {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true">☝</span>}
         </div>}
         {canSwing && <p id="receive-controls" className="visually-hidden">
-          {pvp.active ? 'Tự động vào làn. Chạm trái hoặc phải để chọn góc đánh khi vòng sáng.'
-            : 'Vuốt trái hoặc phải hoặc dùng phím mũi tên trái, phải để đổi làn. Chạm trái hoặc phải để đánh vào góc đó.'}
+          {pvp.active ? 'You move into position automatically. When the ring lights up, tap left or right to aim there.'
+            : 'Swipe or use the left and right arrow keys to change lanes. Tap left or right to hit to that corner.'}
         </p>}
         {canSwing && <div className="tap-zones" onPointerDown={beginCourtGesture} onPointerMove={moveCourtGesture}
           onPointerUp={endCourtGesture} onPointerCancel={cancelCourtGesture} onLostPointerCapture={cancelCourtGesture}>
           {(['left', 'right'] as const).map((side) => (
             <button key={side} ref={side === 'left' ? leftButton : undefined} className="tap-zone" type="button"
-              aria-label={side === 'left' ? 'Đánh góc trái' : 'Đánh góc phải'} aria-describedby="receive-controls"
+              aria-label={side === 'left' ? 'Hit to the left corner' : 'Hit to the right corner'} aria-describedby="receive-controls"
               onClick={(event) => {
                 if (event.detail === 0) {
                   controller.current?.unlockAudio()
                   sendPvpOrAiSwing(side)
                 }
               }}>
-              <span className="tap-label">Đánh <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
+              <span className="tap-label">Hit <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
             </button>
           ))}
         </div>}
@@ -1020,71 +1014,67 @@ export function App() {
               {phase === 'finished' && pvp.active && pvp.matchEnd ? (
                 <>
                   <div className="result-summary">
-                    <h2>{pvp.matchEnd.winner === pvp.role ? 'Bạn thắng!' : 'Bạn thua!'}</h2>
-                    <p className="total">×{pvp.matchEnd.streak} <span>chuỗi rally</span></p>
+                    <h2>{pvp.matchEnd.winner === pvp.role ? 'You win!' : 'You lose!'}</h2>
+                    <p className="total">×{pvp.matchEnd.streak} <span>rally streak</span></p>
                     <p className="miss-reason">
                       {pvp.matchEnd.reason === 'disconnect'
-                        ? (pvp.matchEnd.winner === pvp.role ? 'Đối thủ đã rời phòng hoặc mất kết nối.' : 'Bạn đã mất kết nối.')
-                        : `${pvp.matchEnd.winner === pvp.role ? 'Đối thủ' : 'Bạn'} ${
-                          pvp.lastResult?.quality === 'early' ? 'đánh quá sớm.'
-                            : pvp.lastResult?.quality === 'late' ? 'đánh quá muộn.' : 'bỏ lượt đón cầu.'
+                        ? (pvp.matchEnd.winner === pvp.role ? 'Your opponent left or lost connection.' : 'You lost connection.')
+                        : `${pvp.matchEnd.winner === pvp.role ? 'Your opponent' : 'You'} ${
+                          pvp.lastResult?.quality === 'early' ? 'hit too early.'
+                            : pvp.lastResult?.quality === 'late' ? 'hit too late.' : 'missed the shuttle.'
                         }`}
                     </p>
                   </div>
                   <div className="result-actions">
                     <button className="primary" ref={resultButton} onClick={requestPvpRematch}>
-                      {pvp.players.find((p) => p.role === pvp.role)?.rematch ? 'Đang chờ đối thủ tái đấu…' : 'Tái đấu'}
+                      {pvp.players.find((p) => p.role === pvp.role)?.rematch ? 'Waiting for your opponent…' : 'Rematch'}
                     </button>
-                    <button className="mode-back" onClick={returnToHall}>Về sảnh</button>
+                    <button className="mode-back" onClick={returnToHall}>Back to Lobby</button>
                   </div>
                 </>
               ) : phase === 'finished' && rally ? (
                 <>
                   <div className="result-summary">
-                    <h2>{newStreakRecord ? 'Kỷ lục chuỗi mới!' : 'Hết lượt!'}</h2>
+                    <h2>{newStreakRecord ? 'New streak record!' : 'Run over!'}</h2>
                     <div className="solo-result-streak">
-                      <p className="total">×{review?.bestStreak ?? rally.bestStreak} <span>chuỗi lượt này</span></p>
-                      <p className="record">Kỷ lục chuỗi <b>×{bestStreak}</b></p>
+                      <p className="total">×{review?.bestStreak ?? rally.bestStreak} <span>best streak this run</span></p>
+                      <p className="record">Best streak <b>×{bestStreak}</b></p>
                     </div>
                     {review && <div className="round-stats solo-result-stats">
                       <span>Perfect <b>{review.perfectCount}</b></span>
-                      <span>Điểm <b>{review.points}</b></span>
-                      <span>{newScoreRecord ? 'Kỷ lục điểm mới' : 'Kỷ lục điểm'} <b>{bestScore}</b></span>
+                      <span>Points <b>{review.points}</b></span>
+                      <span>{newScoreRecord ? 'New high score' : 'High score'} <b>{bestScore}</b></span>
                     </div>}
                     {breakReason && <p className="miss-reason">
-                      Trượt cầu: {missed && missReason(missed.drop) === breakReason
+                      Miss: {missed && missReason(missed.drop) === breakReason
                         ? <MissFeedback replay={missed} />
                         : <><strong>{reasonLabel(breakReason)}</strong> · {missTip(breakReason)}</>}
-                    </p>}
-                    {quest.status !== 'available' && review && <p className="record">
-                      Nhiệm vụ hai góc <b>{cornerProgress(review.corners)}</b>
                     </p>}
                   </div>
                   <div className="result-actions">
                     <button className="primary" ref={resultButton}
-                      onClick={() => start('kiki', false)}>Chơi lại ngay</button>
-                    {quest.status === 'ready' && <button className="mode-back" onClick={() => updateQuest(acceptOrEquip(quest))}>Gắn cán tím</button>}
-                    <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Về boong tàu' : 'Về nhà thi đấu'}</button>
+                      onClick={() => start('kiki', false)}>Play Again</button>
+                    <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Back to Deck' : 'Back to Club'}</button>
                   </div>
-                  <p className="tap-retry-hint">Chạm bất kỳ đâu để chơi lại ngay</p>
+                  <p className="tap-retry-hint">Tap anywhere to play again</p>
                 </>
               ) : phase === 'failed' ? (
-                <p role="alert">Sân 3D không tải được. Hãy kiểm tra WebGL rồi tải lại trang.</p>
+                <p role="alert">The 3D court couldn't load. Check that WebGL is enabled, then reload the page.</p>
               ) : (
-                <h2 role="status">{phase === 'preparing' ? 'Đang chuẩn bị sân…' : 'Đang mở sân đấu…'}</h2>
+                <h2 role="status">{phase === 'preparing' ? 'Preparing the court…' : 'Loading the court…'}</h2>
               )}
             </div>
           </div>
         )}
       </section>
-      <footer className="settings" aria-label="Cài đặt chơi">
-        <button type="button" onClick={toggleMovement} aria-label={`Di chuyển, chế độ ${movement === 'swipe' ? 'vuốt ba vùng' : 'kéo tự do'}`}>
-          Di chuyển <b>{movement === 'swipe' ? 'Vuốt' : 'Kéo'}</b>
+      <footer className="settings" aria-label="Game settings">
+        <button type="button" onClick={toggleMovement} aria-label={`Movement: ${movement === 'swipe' ? 'swipe between lanes' : 'free drag'}`}>
+          Movement <b>{movement === 'swipe' ? 'Swipe' : 'Drag'}</b>
         </button>
-        <button type="button" onClick={toggleAudio} aria-pressed={!muted}>Âm thanh <b>{muted ? 'Tắt' : 'Bật'}</b></button>
+        <button type="button" onClick={toggleAudio} aria-pressed={!muted}>Sound <b>{muted ? 'Off' : 'On'}</b></button>
         <button type="button" onClick={toggleMotion} aria-pressed={!reduced} disabled={systemReduced}
-          title={systemReduced ? 'Tắt theo cài đặt giảm chuyển động của thiết bị' : undefined}>
-          Hoạt cảnh <b>{reduced ? 'Tắt' : 'Bật'}</b>
+          title={systemReduced ? 'Off because your device has reduced motion enabled' : undefined}>
+          Effects <b>{reduced ? 'Off' : 'On'}</b>
         </button>
       </footer>
     </main>

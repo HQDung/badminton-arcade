@@ -1,17 +1,62 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
-import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { makeAthlete } from './athlete'
 import { incoming, judge, makeFeeds, returning, timingWindowFor } from './game'
 import { makeGeometry, vector } from './geometry'
-import { rallyContact, receiveX } from './rally'
+import { aimGiantShuttle } from './giantShuttle.hot'
+import { makeRallyMatch, rallyContact, rallyShuttle, receiveX, returnLaunchAt } from './rally'
 import { makeShuttleMotion } from './shuttle'
 import { gripFromWrist, recoverBy, strokePhases } from './stroke'
 import { makeTargetFeeds } from './targets'
 
 describe('court stroke', () => {
+  it.each(['left', 'right'] as const)('aligns the giant cork along the %s Fire Smash path', side => {
+    const match = makeRallyMatch()
+    for (let i = 0; i < 3; i++) {
+      const incoming = match.state
+      const lane = receiveX(incoming.receive)
+      const shot = match.swing(incoming.feed.contact, side, lane)
+      if (shot.phase !== 'return') throw new Error('Expected a return')
+      if (i < 2) {
+        match.advance(shot.until, lane)
+        continue
+      }
+      expect(shot.fireSmash).toBe(true)
+      const corkAxis = vector(0, -1, 0)
+      const corkDirection = Vector3.Zero()
+      const rotation = Quaternion.Identity()
+      const launch = returnLaunchAt(shot)
+      for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
+        const at = launch + (shot.until - launch) * progress
+        const before = rallyShuttle(shot, at - 0.01)
+        const after = rallyShuttle(shot, at + 0.01)
+        const direction = vector(after.x - before.x, after.y - before.y, after.z - before.z).normalize()
+        aimGiantShuttle(shot, at, rotation)
+        corkAxis.rotateByQuaternionToRef(rotation, corkDirection)
+        expect(Vector3.Dot(corkDirection, direction)).toBeGreaterThan(0.99999)
+      }
+    }
+  })
+
+  it('hides all procedural racket meshes when the Forma racket equips', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      const receiver = new TransformNode('receiver', scene)
+      const player = makeAthlete(scene, makeGeometry(scene), receiver, true)
+      const fallback = scene.getTransformNodeByName('procedural racket artwork')!.getChildMeshes(true)
+      expect(fallback).toHaveLength(4)
+      expect(fallback.every(mesh => mesh.isEnabled())).toBe(true)
+      player.replaceRacket(() => {})
+      player.setGripColor('#ff44aa')
+      expect(fallback.every(mesh => !mesh.isEnabled())).toBe(true)
+    } finally {
+      engine.dispose()
+    }
+  })
   it('starts jump motion only after a hit and returns to ready', () => {
     for (const tapAt of [-170, 0, 140, 170]) {
       expect(strokePhases(tapAt, 170, 0, undefined, 'jump').jump).toBe(0)

@@ -25,6 +25,8 @@ import type { ContactPose } from './athlete'
 import { makeCourtAudio } from './audio'
 import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
+import { makeGiantShuttle } from './giantShuttle'
+import { drawGiantShuttle } from './giantShuttle.hot'
 import { makeStadiumLighting } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
@@ -33,7 +35,7 @@ import { isPerfect, timingWindowFor } from './game'
 import type { Shot, Side } from './game'
 import { recoverBy } from './stroke'
 import { makeGovernor, shaderFx } from './perf'
-import { autoDepthTarget, clampReceiver, cornerX, guidedReceive, incomingContact, inRacketReach, isAtReceiver, makeRallyMatch, openCornerLesson, openingServe, opponentRecovery, predictionFloorPoint, rallyCue, rallyLiftAt, rallyShuttle, releaseAt, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, swingRecoveryMs } from './rally'
+import { autoDepthTarget, clampReceiver, cornerX, guidedReceive, hasFireSmashCue, incomingContact, inRacketReach, isAtReceiver, isGiantShuttle, makeRallyMatch, openCornerLesson, openingServe, opponentRecovery, predictionFloorPoint, rallyCue, rallyLiftAt, rallyShuttle, releaseAt, receiverPosition, receiveSpacing, receiveX, returnLaunchAt, returnProgress, serveWalkProgress, splitStepTarget, swingRecoveryMs } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyReturn, RallyState, Swing } from './rally'
 import type { RacketPose } from './racketOpponent'
 import { makeShuttleFire } from './shuttleFire'
@@ -128,7 +130,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
     // Keep a fixed horizontal view of the singles court as the canvas changes aspect ratio.
-    camera.fov = Math.max(0.79, 2 * Math.atan((shipCourt ? 0.66 : 0.435) / aspect))
+    camera.fov = Math.max(0.79, 2 * Math.atan((shipCourt ? 0.54 : 0.435) / aspect))
   }
 
   const geometry = makeGeometry(scene)
@@ -157,8 +159,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function selectShipCourt(selected: boolean) {
     shipCourt = selected
-    // Put the camera inside the aft mast and sail to keep the full rally in view.
-    camera.position.set(0, selected ? 5.35 : 5, selected ? 9.3 : 12.8)
+    // Offset from the aft mast so the rear deck and receiver both stay visible.
+    camera.position.set(selected ? 3 : 0, selected ? 6.4 : 5, selected ? 13.4 : 12.8)
     camera.setTarget(courtLookAt)
     frameCourt()
     venue.setMooredCourt(selected)
@@ -210,6 +212,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const shuttle = new TransformNode('shuttle', scene)
   const shuttleOrientation = Quaternion.Identity()
   shuttle.rotationQuaternion = shuttleOrientation
+  const giantShuttle = makeGiantShuttle(scene, geometry)
   shuttle.scaling.setAll(shuttleScale)
   const shuttleSpin = new TransformNode('shuttle spin', scene)
   shuttleSpin.parent = shuttle
@@ -315,7 +318,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const fire = makeShuttleFire(scene, camera.position)
   const voxelParticles = makeVoxelParticles(scene, geometry)
   prediction.setEnabled(false)
-  const effects = [shuttle, shuttleShadow, cue, innerCue, landing, flash, sparks, prediction, predictionTarget, fire.mesh, voxelParticles.mesh, targets]
+  const effects = [shuttle, giantShuttle.root, shuttleShadow, cue, innerCue, landing, flash, sparks, prediction, predictionTarget, fire.mesh, voxelParticles.mesh, targets]
   effects.forEach((effect) => effect.setEnabled(false))
   frameCourt()
 
@@ -483,7 +486,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         if (shift < 1) stride = shift
       }
     } else if (state.phase === 'return') {
-      const progress = Math.max(0, Math.min(1, (at - state.shot.at) / ((state.until - state.shot.at) * 0.78)))
+      const progress = Math.min(1, returnProgress(state, at) / 0.78)
       x += (state.to.x - x) * smooth(progress)
       y = state.to.y
       z += (state.to.z - z) * smooth(progress)
@@ -513,7 +516,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   function setStrokeContact(state: RallyReturn) {
-    const toward = rallyShuttle(state, state.shot.at + 45)
+    const toward = rallyShuttle(state, returnLaunchAt(state) + 45)
     const normal = vector(toward.x - state.from.x, (toward.y - state.from.y) * 0.45,
       toward.z - state.from.z).normalize()
     strokeContact = { cork: vector(state.from.x - player.position.x, state.from.y, state.from.z - player.position.z), normal, age: 0 }
@@ -524,7 +527,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   function animateRallySwing(state: RallyReturn) {
     setStrokeContact(state)
     const perfect = isPerfect(state.feed, state.shot)
-    audio.swing(state.fireSmash || state.openCorner ? 1 : state.clutchSave ? 0.78 : 0.56, perfect)
+    if (state.fireSmash) {
+      fireCheerAt = state.shot.at
+      audio.finishingStrike()
+    } else {
+      audio.swing(state.openCorner ? 1 : state.clutchSave ? 0.78 : 0.56, perfect)
+    }
     if (state.clutchSave) {
       audio.step()
       if (!reducedMotion) {
@@ -535,10 +543,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (perfect || state.fireSmash) {
       voxelParticles.emitImpactSparks(state.from.x, state.from.y, state.from.z, state.fireSmash)
     }
-    if (state.fireSmash) {
-      fireCheerAt = state.shot.at
-      audio.finishingStrike()
-      audio.rallyLift()
+    if (isGiantShuttle(state) && !reducedMotion && quality < 3) {
+      voxelParticles.emitGiantConfetti(state.from.x, state.from.y, state.from.z, quality >= 1)
     }
     if (shouldTriggerRecordFireworks(state.streak, previousBestStreak, recordCelebrated)) {
       recordCelebrated = true
@@ -552,6 +558,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const state = rallyMatch.advance(at, player.position.x)
     const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
     if (state !== shownRally) {
+      const fireReady = hasFireSmashCue(state)
+      if (!shownRally || fireReady !== hasFireSmashCue(shownRally)) athlete.setFireReady(fireReady)
       shownRally = state
       if (state.phase === 'incoming' && guidedReceive(state)) receiverTarget = receiveX(state.receive)
       callbacks.onRally(state)
@@ -566,7 +574,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       }
       if (state.phase === 'return') {
         animateRallySwing(state)
-        if (state.stroke === rallyLiftAt) audio.rallyLift()
+        if (!state.fireSmash && state.stroke === rallyLiftAt) audio.rallyLift()
       }
     }
 
@@ -596,6 +604,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const pointResult = state.phase === 'point' || state.phase === 'finished' ? state.result : undefined
     const groundAt = state.phase === 'drop' || (state.phase === 'return' && state.openCorner) ? state.until : Infinity
     const landed = at - (pointResult?.at ?? groundAt)
+    const giant = isGiantShuttle(state) && at >= state.shot.at
     if (lastSwing && at < lastSwing.shot.at + swingRecoveryMs) timing = 'closed'
     setTimingWindow(timing)
     const firstServe = state.phase === 'incoming' && openingServe(state) && at < feed.start
@@ -619,14 +628,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const settled = landed >= 0
     const holding = firstServe && serveWalkProgress(state, at) === 1
     const visible = !positionLesson && (holding || at >= feed.start && (!settled || landed < 80))
-    shuttle.setEnabled(visible)
+    shuttle.setEnabled(visible && !giant)
     shuttleShadow.setEnabled(visible && !holding)
     shuttle.position.set(point.x, point.y, point.z)
     shuttleShadow.position.set(point.x, 0.014, point.z)
     shuttleShadow.scaling.set(1 + point.y * 0.18, 1, 1 + point.y * 0.18)
     trackingShadow.alpha = 0.73 - Math.min(point.y * 0.075, 0.23)
     if (holding) shuttleOrientation.set(0, 0, 0, 1)
-    else if (visible && !settled) {
+    else if (visible && !settled && !giant) {
       const before = rallyShuttle(state, at - 15)
       const after = rallyShuttle(state, at + 15)
       flightDirection.set(after.x - before.x, after.y - before.y, after.z - before.z)
@@ -635,6 +644,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       }
       shuttleSpin.rotation.y = reducedMotion ? 0 : at * 0.017
     }
+    drawGiantShuttle(giantShuttle, visible && giant && state, point, at, reducedMotion)
     const moving = visible && !holding && !settled && !reducedMotion
     drawPrediction(state, at, visible && !holding && !settled)
     fire.draw(state, at, moving)
@@ -644,7 +654,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     landingMaterial.alpha = reducedMotion ? 0.78 : Math.max(0, 0.88 * (1 - landed / 310))
 
     const returned = state.phase === 'return' ? state.shot : undefined
-    const age = returned ? at - returned.at : 0
+    const age = state.phase === 'return' ? Math.max(0, at - returnLaunchAt(state)) : 0
     const whiff = lastSwing?.miss ? lastSwing.shot : undefined
     const whiffAge = whiff ? at - whiff.at : Infinity
     const whiffing = whiffAge >= 0 && whiffAge < swingRecoveryMs
@@ -668,16 +678,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     athlete.setExpression(isMissMood ? 'miss' : isFireMood ? 'fire' : 'normal', lookX, lookY, at, reducedMotion)
     drawTimingRing(state, at, timing, inPosition, inReach)
     const fireImpact = state.phase === 'return' && state.fireSmash
-    const impactDuration = fireImpact ? 175 : 115
-    const impact = state.phase === 'return' && age >= 0 && age < impactDuration && !reducedMotion
+    const impactDuration = fireImpact ? 145 : 115
+    const impactAge = returned ? at - returned.at : Infinity
+    const impact = impactAge >= 0 && impactAge < impactDuration && (fireImpact || !reducedMotion)
     flash.setEnabled(impact)
-    sparks.setEnabled(impact && state.phase === 'return' && (fireImpact || isPerfect(feed, state.shot)))
+    sparks.setEnabled(impact && !reducedMotion && (fireImpact || !!returned && isPerfect(feed, returned)))
     if (impact) {
-      const boost = fireImpact ? 1.45 : 1
-      flash.scaling.setAll((0.8 + age / impactDuration) * boost)
-      flashMaterial.alpha = 0.88 * (1 - age / impactDuration)
-      sparks.scaling.setAll((0.86 + age / (impactDuration + 30)) * boost)
-      sparks.alpha = 1 - age / impactDuration
+      const boost = fireImpact ? 1.8 : 1
+      const fade = 1 - impactAge / impactDuration
+      flash.scaling.setAll(reducedMotion ? 1.35 : (0.8 + impactAge / impactDuration) * boost)
+      flashMaterial.alpha = (reducedMotion ? 0.32 : 0.88) * fade
+      sparks.scaling.setAll((0.86 + impactAge / (impactDuration + 30)) * boost)
+      sparks.alpha = fade
     }
     drawOpponent(state, at)
     const simplified = reducedMotion || quality >= 1
@@ -852,6 +864,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     fireCheerAt = -Infinity
     nearMissFreeze = undefined
     recordCelebrated = false
+    athlete.setFireReady(false)
     voxelParticles.clear()
     selectRival(opponent)
     effects.forEach((effect) => effect.setEnabled(false))
@@ -878,7 +891,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const start = origin
     if (start === undefined || now <= receiverUpdatedAt) return
     const swing = rallyMatch?.lastSwing
-    const lockedUntil = swing ? start + swing.shot.at + (swing.miss ? 112 : 165) : 0
+    const state = rallyMatch?.state
+    const swingStart = state?.phase === 'return' && state.shot === swing?.shot ? returnLaunchAt(state) : swing?.shot.at
+    const lockedUntil = swingStart === undefined ? 0 : start + swingStart + (swing?.miss ? 112 : 165)
     const delta = Math.max(0, now - Math.max(receiverUpdatedAt, lockedUntil))
     const before = receiverUpdatedAt
     receiverUpdatedAt = now
@@ -951,6 +966,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let courtPropsSettled = false
   function requestCourtProps() {
     if (courtPropsPromise) return courtPropsPromise
+    void import('./amberShuttleModel').then(({ loadAmberShuttle }) => {
+      if (!scene.isDisposed) return loadAmberShuttle(scene, giantShuttle, () => { needsRender = true })
+    }).catch((error) => {
+      if (!scene.isDisposed) console.warn('Forma amber shuttle unavailable.', error)
+    })
     const tasks: Promise<unknown>[] = [
       import('./tunModel').then(({ loadTun }) => {
         if (!scene.isDisposed) return loadTun(scene, athlete, () => { needsRender = true })
@@ -962,8 +982,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       }).catch((error) => {
         if (!scene.isDisposed) console.warn('Forma shuttle unavailable.', error)
       }),
-      import('./racketModel').then(({ loadCourtRacket }) => {
-        if (!scene.isDisposed) return loadCourtRacket(scene, athlete, () => { needsRender = true })
+      import('./racketModel').then(({ loadRacket }) => {
+        if (!scene.isDisposed) return loadRacket(scene, athlete.racketMount, (recolor, readyGlow) => {
+          athlete.replaceRacket(recolor, readyGlow)
+          needsRender = true
+        }, true)
       }).catch((error) => {
         if (!scene.isDisposed) console.warn('Forma racket unavailable.', error)
       }),
@@ -1215,6 +1238,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       inLobby = true
       origin = undefined
       pvpView = undefined
+      giantShuttle.root.setEnabled(false)
+      athlete.setFireReady(false)
+      voxelParticles.clear()
       entrance = undefined
       lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
@@ -1245,6 +1271,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       entrance = undefined
       origin = undefined
       pvpView = view
+      giantShuttle.root.setEnabled(false)
+      athlete.setFireReady(false)
       lastPvpShotId = view.lastResult?.shotId ?? 0
       pvpPreview = undefined
       pvpFeedbackAge = Infinity

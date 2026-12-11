@@ -7,7 +7,7 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 - **Project:** Badminton Arcade (`https://github.com/HQDung/badminton-arcade`, Cloudflare deployment: `https://badminton-arcade.badminton-arcade.workers.dev/`).
 - **Language:**
   - Communicate concisely with the owner/contributors in **Vietnamese** (unless they prompt in another language).
-  - All **in-game UI copy** (`src/App.tsx`, `src/ShotReview.tsx`, `index.html` `lang="vi"`) is in **Vietnamese**.
+  - All **in-game UI copy** uses **English** (`index.html` sets `lang="en"`).
   - Code identifiers, file names, and technical comments are in English.
 - **Product Vision & Inspiration:**
   - Inspired by *Chợ MacLife*: a living 3D club space with interactive stations and shortcuts into activities.
@@ -28,7 +28,7 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 
 ### A. Strict Layer Separation (Pure Logic vs. 3D Renderer vs. React UI)
 1. **Pure Gameplay & Math (`src/*.ts`, no Babylon/DOM imports):**
-   - Modules like `game.ts`, `rally.ts`, `feel.ts`, `stroke.ts`, `courtGesture.ts`, `courtClock.ts`, `joystick.ts`, `walkmap.ts`, `outdoor.ts`, `gripQuest.ts`, `perf.ts` hold deterministic, seeded (`rallySeed = 73129`), monotonic-clock rules and math.
+   - Modules like `game.ts`, `rally.ts`, `feel.ts`, `stroke.ts`, `courtGesture.ts`, `courtClock.ts`, `joystick.ts`, `walkmap.ts`, `outdoor.ts`, `grip.ts`, `perf.ts` hold deterministic, seeded (`rallySeed = 73129`), monotonic-clock rules and math.
    - Keep pure rules decoupled from `Scene`, `Mesh`, and `window`/`document` so Vitest tests run fast and deterministically.
 2. **3D Babylon Layer (`court.ts`, `lobby.ts`, `gym.ts`, `venue.ts`, `courtyard.ts`, `walkway.ts`, `sunsetSky.ts`, `courtArchitecture.ts`, `athlete.ts`, `rigged.ts`, `shuttle.ts`, `shuttleFire.ts`, etc.):**
    - Always use **tree-shaken ES imports** (`@babylonjs/core/Maths/math.vector`, etc.), never import from the `@babylonjs/core` root barrel.

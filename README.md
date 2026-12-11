@@ -12,9 +12,9 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
   - Chế độ **Vuốt** (mặc định) hoặc **Kéo** tự do (chuyển đổi ở thanh cài đặt dưới màn hình) để di chuyển qua 3 làn sân (`trái / giữa / phải`), hoặc dùng phím mũi tên `←` / `→` trên desktop.
   - Chạm nửa trái / phải màn hình đúng nhịp để trả cầu vào góc tương ứng.
 - **Cơ chế rally & cảm giác đánh:** Seed cố định (`rallySeed = 73129`), cửa sổ timing *Good / Perfect*, *Fire Smash* (tích 3 Perfect), *Clutch Save*, tăng tốc theo chuỗi, hiệu ứng áp lực và chuyển cảnh hoàng hôn → ban đêm theo chuỗi điểm.
-- **Nhà thi đấu & sân trước 3D:** Chọn **Về nhà thi đấu** để đi dạo tự do trong sảnh, lối ra sân trước ven biển và ban công ngắm tàu thuyền; điều khiển bằng joystick ảo (góc dưới phải), xoay camera bằng cách kéo, thu phóng, hoặc phím `WASD` / mũi tên + `E` tương tác.
-- **Hoạt động trong CLB:** Ghé **Quầy căng vợt** để nhận nhiệm vụ đánh trúng cả hai góc và mở khóa cán vợt tím (`#d899ff`), hoặc ghé **Quầy nước cam**.
-- **Lưu cục bộ (không cần backend):** Kỷ lục điểm, kỷ lục chuỗi, chế độ di chuyển, âm thanh, giảm chuyển động và tiến độ nhiệm vụ được lưu trong `localStorage` (`badminton-arcade.*`).
+- **Nhà thi đấu & sân trước 3D:** Chọn **Về nhà thi đấu** để đi dạo tự do trong sảnh, lối ra sân trước ven biển và ban công ngắm tàu thuyền; điều khiển bằng joystick ảo (góc dưới trái), xoay camera bằng cách kéo, thu phóng, hoặc phím `WASD` / mũi tên + `E` tương tác.
+- **Hoạt động trong CLB:** Ghé **Quầy căng vợt** để đổi giữa cán gốc và cán vợt tím (`#d899ff`), hoặc ghé **Quầy nước cam**.
+- **Lưu cục bộ (không cần backend):** Kỷ lục điểm, kỷ lục chuỗi, chế độ di chuyển, âm thanh, giảm chuyển động và lựa chọn cán vợt được lưu trong `localStorage` (`badminton-arcade.*`).
 
 ## Tech Stack
 

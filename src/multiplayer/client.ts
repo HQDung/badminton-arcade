@@ -133,7 +133,7 @@ export class PvpClient {
         if (!settled) {
           settled = true
           this.setStatus('disconnected')
-          reject(new Error(`Không thể kết nối tới ${this.url}`))
+          reject(new Error(`Could not connect to ${this.url}`))
         }
       }
 
@@ -145,7 +145,7 @@ export class PvpClient {
         }
         if (!settled) {
           settled = true
-          reject(new Error(`Kết nối tới ${this.url} đã đóng`))
+          reject(new Error(`Connection to ${this.url} closed`))
         }
       }
 

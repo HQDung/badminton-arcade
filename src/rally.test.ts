@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { hitWindow, isPerfect, judge, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Side } from './game'
-import { autoDepthTarget, clutchZoneRatio, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, inRacketReach, isClutchTiming, lineCallAt, makeRallyMatch, missReason,
+import { autoDepthTarget, clutchZoneRatio, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, hasFireSmashCue, inRacketReach, isClutchTiming, isGiantShuttle, lineCallAt, makeRallyMatch, missReason,
   perfectWindowFloor, predictionFloorPoint, pressureStreakStart, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
-  receiveDepth, receiverDepths, receiverPosition, receiveSpacing, receiveX, serveWalkProgress, splitStepTarget, streakTimingWindows, swingRecoveryMs } from './rally'
+  receiveDepth, receiverDepths, receiverPosition, receiveSpacing, receiveX, releaseAt, returnLaunchAt, serveWalkProgress, splitStepTarget, streakTimingWindows, swingRecoveryMs } from './rally'
 
 const other = (side: Side): Side => side === 'left' ? 'right' : 'left'
 
@@ -291,9 +291,12 @@ describe('Flappy Bird + Mario Tennis — Fire Smash & Áp lực chuỗi 10+', ()
     // Hits 3, 4, 5: 3 consecutive Perfect hits -> 3rd triggers Fire Smash (+4 open corner)
     for (let step = 1; step <= 3; step++) {
       cur = match.state
+      expect(isGiantShuttle(cur)).toBe(false)
       const openSide = other(cur.cover)
       ret = match.swing(cur.feed.contact, openSide, receiveX(cur.receive))
       if (ret.phase !== 'return') throw new Error(`Expected return on perfect ${step}`)
+      expect(isGiantShuttle(ret)).toBe(step === 3)
+      expect(hasFireSmashCue(ret)).toBe(step === 2)
       if (step < 3) {
         expect(ret.fireSmash).toBe(false)
         expect(ret.perfectCharge).toBe(step)
@@ -306,13 +309,46 @@ describe('Flappy Bird + Mario Tennis — Fire Smash & Áp lực chuỗi 10+', ()
       const next = match.advance(ret.until, 0)
       if (step === 3) {
         // Forced breather lob after Fire Smash
+        expect(isGiantShuttle(next)).toBe(false)
+        expect(isGiantShuttle(match.review.highlight!.winner)).toBe(true)
+        expect(isGiantShuttle(makeRallyMatch().state)).toBe(false)
         expect(next.phase).toBe('incoming')
         expect(next.reply).toBe('lift')
         expect(next.feed.arc).toBeGreaterThanOrEqual(6.5)
         const breatherDuration = next.feed.contact - next.feed.start
         expect(breatherDuration).toBeGreaterThan(1500)
+        expect(next.readyAt).toBe(ret.until)
       }
     }
+  })
+
+  it('clears the ready cue on a whiff, an untouched drop, a Good return or a new run', () => {
+    const charged = () => {
+      const match = makeRallyMatch()
+      for (let i = 0; i < 2; i++) {
+        const { feed, receive, cover } = match.state
+        const hit = match.swing(feed.contact, other(cover), receiveX(receive))
+        if (hit.phase !== 'return') throw new Error('Expected a Perfect return')
+        match.advance(hit.until)
+      }
+      expect(hasFireSmashCue(match.state)).toBe(true)
+      return match
+    }
+    const untouched = charged()
+    expect(hasFireSmashCue(untouched.advance(releaseAt(untouched.state.feed) + 1))).toBe(false)
+    const whiff = charged()
+    const { feed, cover, receive } = whiff.state
+    expect(hasFireSmashCue(whiff.swing(feed.contact - 300, cover, receiveX(receive)))).toBe(false)
+    whiff.clearNotice()
+    expect(hasFireSmashCue(whiff.state)).toBe(false)
+    const good = charged()
+    const goodAt = good.state.feed.contact + 85
+    const reply = good.swing(goodAt, good.state.cover, receiveX(good.state.receive))
+    if (reply.phase !== 'return') throw new Error('Expected a Good return')
+    expect(reply).toMatchObject({ phase: 'return', perfectCharge: 0, fireSmash: false })
+    expect(returnLaunchAt(reply)).toBe(goodAt)
+    expect(hasFireSmashCue(reply)).toBe(false)
+    expect(hasFireSmashCue(makeRallyMatch().state)).toBe(false)
   })
 
   it('narrows Good/Perfect timing windows progressively from streak >= 10 with safe floors', () => {

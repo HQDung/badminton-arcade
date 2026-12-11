@@ -6,7 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 REPO = Path(__file__).resolve().parents[1]
-MODELS = [("court", "umpire-chair"), ("club", "juice-stand"), ("court", "shuttle"), ("court", "zinnia-racket"), ("club", "zinnia-sling")]
+MODELS = [("court", "umpire-chair"), ("club", "juice-stand"), ("court", "shuttle"), ("court", "zinnia-racket"), ("club", "zinnia-sling"), ("court", "amber-shuttle")]
 
 
 def export(output: Path):

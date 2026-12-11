@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeCourtClock } from './courtClock'
-import { makeRallyMatch, oppositeSide, rallyCue } from './rally'
+import { makeRallyMatch, oppositeSide, rallyCue, rallyShuttle, rallySpeedScale, receiveX, returnLaunchAt } from './rally'
 
 describe('Court clock', () => {
   it('keeps an open timing window through a long tab hide without awarding either side a point', () => {
@@ -34,5 +34,37 @@ describe('Court clock', () => {
     expect(clock.at(1300)).toBe(300)
     clock.setHidden(false, 1500)
     expect(clock.at(1550)).toBe(350)
+  })
+
+  it('keeps the hit-stop under tab hiding and advances the next lob once even if frames are skipped', () => {
+    const clock = makeCourtClock()
+    const match = makeRallyMatch()
+    for (let i = 0; i < 3; i++) {
+      const { feed, cover, receive } = match.state
+      const shot = match.swing(feed.contact, oppositeSide(cover), receiveX(receive))
+      if (shot.phase !== 'return') throw new Error('Expected a return')
+      if (i < 2) {
+        match.advance(shot.until)
+        continue
+      }
+      const hit = shot.shot.at
+      const launch = returnLaunchAt(shot)
+      expect(launch - hit).toBe(120)
+      expect(shot.until - launch).toBe(Math.round(740 * rallySpeedScale(shot.stroke)) + 250)
+      expect(match.swing(hit + 50, 'left', receiveX(receive))).toBe(shot)
+      clock.setHidden(true, hit + 50)
+      clock.setHidden(false, hit + 50 + 60_000)
+      expect(clock.accepts(hit + 50)).toBe(false)
+      expect(rallyShuttle(shot, clock.at(hit + 60_000 + 120))).toEqual(shot.from)
+      expect(rallyShuttle(shot, clock.at(hit + 60_000 + 121)).z).toBeLessThan(shot.from.z)
+      const middle = rallyShuttle(shot, (launch + shot.until) / 2)
+      expect(middle.x).toBeCloseTo((shot.from.x + shot.to.x) / 2)
+      expect(rallyShuttle(shot, shot.until)).toMatchObject({ ...shot.to, y: expect.closeTo(shot.to.y) })
+      expect(match.advance(shot.until - 1)).toBe(shot)
+      const lob = match.advance(clock.at(shot.until + 60_000 + 140))
+      expect(lob).toMatchObject({ phase: 'incoming', stroke: 4, readyAt: shot.until, reply: 'lift' })
+      expect(match.advance(lob.feed.start)).toBe(lob)
+      expect(rallyCue(lob, lob.feed.contact)).toBe('precise')
+    }
   })
 })

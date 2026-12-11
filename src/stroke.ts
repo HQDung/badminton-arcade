@@ -9,6 +9,7 @@ export const recoverBy = 740
 
 // Coordinates in the racket's grip frame. Both renderers use the same grip and string centre.
 export const gripFromWrist = [0.035, 0.043, 0.015] as const
+export const megaRacketFace = [0, 0.63, 0.0065] as const
 export const faceFromGrip = [0, 0.452, 0.0065] as const
 
 export const phaseBetween = (age: number, start: number, end: number) => smoothStep((age - start) / (end - start))

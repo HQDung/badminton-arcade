@@ -61,7 +61,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     block(hex, x, 2.575, jz + 0.71, 0.26, 0.09, 0.055)
   }
   const [headerX, headerY, headerZ] = juiceAnchors.header
-  sign('NƯỚC ÉP', '#ffedb3', juice.x + headerX, headerY, jz + headerZ, 1.36, 0.38)
+  sign('JUICE', '#ffedb3', juice.x + headerX, headerY, jz + headerZ, 1.36, 0.38)
   selectFallback()
   // Stepped voxel half-orange slice sign (Minecraft pixel arch).
   const [sliceX, sliceY, sliceZ] = juiceAnchors.orangeSlice
@@ -100,7 +100,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.14, 0.14, 0.14)
   selectFallback()
   const [menuX, menuY, menuZ] = juiceAnchors.menu
-  sign('CAM · ỔI · CHANH', '#f3d099', juice.x + menuX, menuY, jz + menuZ, 1.08, 0.21)
+  sign('ORANGE · GUAVA · LIME', '#f3d099', juice.x + menuX, menuY, jz + menuZ, 1.08, 0.21)
 
   const bikeRack = { x: (scenery.bike.x0 + scenery.bike.x1) / 2, z: (scenery.bike.z0 + scenery.bike.z1) / 2 }
   const framePoints: [number, number][] = [[-0.52, 0.306], [0, 0.34], [-0.19, 0.75], [-0.52, 0.306], [0.33, 0.72], [0, 0.34], [0.33, 0.72], [0.52, 0.306]]
@@ -138,7 +138,7 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   block('#634f7f', sx, 2.00, sz - 0.37, 2.22, 1.80, 0.10)
   block('#f7deb6', sx, 2.02, sz - 0.308, 2.04, 1.62, 0.032)
   selectFallback()
-  sign('ĐAN VỢT', '#e3cff4', sx - 0.38, 2.53, sz - 0.27, 1.14, 0.42)
+  sign('RACKET STRINGING', '#e3cff4', sx - 0.38, 2.53, sz - 0.27, 1.14, 0.42)
   sign('20–28 LBS', '#f7deb6', sx - 0.37, 2.15, sz - 0.274, 1.04, 0.25)
   // Stepped voxel string spool badge & counter spools.
   const badgeX = sx + 0.57

@@ -15,7 +15,7 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
-  route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+  route, onShipDeck, shipEntry, shipDeckY, mooredShipHeightScale, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
@@ -46,7 +46,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
   makeStadiumBowl(scene, geometry, architecture, false)
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, geometry, 'Sân đấu đơn', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  gymSign(scene, geometry, 'Singles Court', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
   const modules = architecture.finish()
   const setFloodlightBeams = makeFloodlightBeams(scene, geometry)
   const trim = paint('foyer trim', '#e5ddcb')
@@ -68,7 +68,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     for (const edge of [-1, 1]) {
       box('entry lane stripes', x + edge * 1.11, -0.009, gateZ + 1.15, 0.05, 0.012, 2.3, gate)
     }
-    gymSign(scene, geometry, 'Sân đấu đơn', accent, x, 2.22, gateZ + 0.113, 2.66, 0.43)
+    gymSign(scene, geometry, 'Singles Court', accent, x, 2.22, gateZ + 0.113, 2.66, 0.43)
   }
 
   // Blinking blocky runway guide lights leading to the Singles Court gate (2 merged static meshes).
@@ -159,19 +159,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   model.parent = player
   const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
-  // Attach voxel sling bag + stored racket on Zinnia's back (synced with equipped grip color).
-  const backShoulders = scene.getTransformNodeByName('shoulder rotation')
+  athlete.racket.setEnabled(false)
+  const backMount = new TransformNode('lobby back racket socket', scene)
+  backMount.parent = scene.getTransformNodeByName('shoulder rotation')
+  backMount.position.set(0.23, -0.20, 0.32)
+  backMount.rotation.z = 0.78
   const storedGripMat = paint('lobby stored racket grip', '#475050')
-  if (backShoulders) {
-    const slingCanvas = paint('lobby sling canvas', '#263b46')
-    const slingPocket = paint('lobby sling pocket', '#45636b')
-    const slingTrim = paint('lobby sling trim', '#ffcc7b')
-    box('lobby sling bag', 0.08, 0.24, 0.22, 0.30, 0.36, 0.16, slingCanvas).parent = backShoulders
-    box('lobby sling pocket', 0.09, 0.20, 0.30, 0.22, 0.22, 0.08, slingPocket).parent = backShoulders
-    geometry.blockBeam('lobby stored shaft', vector(0.02, 0.32, 0.23), vector(0.18, 0.56, 0.24), 0.022, slingTrim).parent = backShoulders
-    geometry.blockBeam('lobby stored grip', vector(0.18, 0.56, 0.24), vector(0.24, 0.68, 0.25), 0.048, storedGripMat).parent = backShoulders
-    box('lobby stored cap', 0.24, 0.68, 0.25, 0.06, 0.036, 0.056, slingTrim).parent = backShoulders
+  const storedFrameMat = paint('lobby stored racket frame', '#28424b')
+  const storedFallback = [
+    box('lobby stored grip', 0, 0, 0, 0.060, 0.27, 0.060, storedGripMat),
+    box('lobby stored shaft', 0, 0.24, 0, 0.03, 0.26, 0.03, storedFrameMat),
+    box('lobby racket rim top', 0, 0.81, 0, 0.38, 0.045, 0.035, storedFrameMat),
+    box('lobby racket rim bottom', 0, 0.45, 0, 0.38, 0.045, 0.035, storedFrameMat),
+    box('lobby racket rim left', -0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
+    box('lobby racket rim right', 0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
+  ]
+  for (const mesh of storedFallback) {
+    mesh.parent = backMount
+    mesh.isPickable = false
   }
+  let recolorStoredRacket: ((hex?: string) => void) | undefined
 
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
@@ -290,12 +297,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   async function makeWalker(): Promise<Walker | undefined> {
     if (!compareHuman && !compareDuck) {
+      void import('./racketModel').then(({ loadRacket }) => {
+        if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
+          recolorStoredRacket = recolor
+          recolorStoredRacket?.(gripColor)
+          for (const mesh of storedFallback) mesh.setEnabled(false)
+          dirty = true
+        })
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn('Stored racket unavailable.', error)
+      })
       void import('./tunModel').then(({ loadTun }) => {
         if (!scene.isDisposed) return loadTun(scene, athlete, () => {
           walkPose(distance, false)
-          for (const mesh of backShoulders?.getChildMeshes(true) ?? []) {
-            if (mesh.name.startsWith('lobby sling') || mesh.name.startsWith('lobby stored')) mesh.setEnabled(false)
-          }
           dirty = true
         })
       }).catch((error) => {
@@ -392,7 +406,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const offsetX = dx * reach * camReach
     const offsetZ = dz * reach * camReach
     const shoulderY = player.position.y + 1.25
-    const shipClip = clipShipRig(x, shoulderY - shipDeckY, z, offsetX, camHeight - shoulderY, offsetZ)
+    const shipClip = clipShipRig(x, (shoulderY - shipDeckY) / mooredShipHeightScale, z, offsetX,
+      (camHeight - shoulderY) / mooredShipHeightScale, offsetZ)
     const followX = x + offsetX * shipClip
     const followY = shoulderY + (camHeight - shoulderY) * shipClip
     const followZ = z + offsetZ * shipClip
@@ -706,6 +721,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     athlete.setGripColor(hex)
     storedGripMat.diffuseColor.copyFrom(color(hex ?? '#475050'))
     storedGripMat.diffuseColor.scaleToRef(0.18, storedGripMat.emissiveColor)
+    recolorStoredRacket?.(hex)
     walker?.setGripColor?.(hex)
     dirty = true
   }

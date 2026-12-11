@@ -95,7 +95,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .lobby button { pointer-events: auto; }
 .virtual-joystick {
   position: absolute;
-  right: 14px;
+  left: 14px;
   bottom: 14px;
   width: 108px;
   height: 108px;
@@ -127,9 +127,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .lobby-controls {
   position: absolute;
-  inset: auto 136px 14px 12px;
+  inset: auto 12px 14px 136px;
   display: grid;
-  justify-items: start;
+  justify-items: end;
   gap: 7px;
 }
 .view-button {
@@ -140,14 +140,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .view-button { padding: 0 16px; min-height: 44px; font-weight: 750; }
 .lobby-controls .primary { width: auto; min-width: 134px; }
-.counter-instruction {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: #102023ee;
-  color: #f4f9e9;
-  font-size: 13px;
-}
 .arena-header {
   position: absolute;
   z-index: 3;

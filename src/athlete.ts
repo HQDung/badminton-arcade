@@ -12,7 +12,7 @@ import { swingRecoveryMs } from './rally'
 import type { Smash } from './highlight'
 import type { TunRig } from './tunModel'
 import { poseTunArm, poseTunLeg } from './tunPose.hot'
-import { baseZ, faceFromGrip, gripFromWrist, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
+import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
 export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
@@ -107,21 +107,23 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   racket.position.set(...gripFromWrist)
   const racketMount = new TransformNode('racket artwork', scene)
   racketMount.parent = racket
-  if (blockFox) racketMount.scaling.set(1.48, 1.3, 1)
+  const fallbackMount = new TransformNode('procedural racket artwork', scene)
+  fallbackMount.parent = racket
+  if (blockFox) fallbackMount.scaling.set(1.48, megaRacketFace[1] / faceFromGrip[1], 1)
   const poseRotation = wrist.rotationQuaternion = Quaternion.Identity()
   form('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
   form('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
     0.036, 0.064, 0.035, skin).parent = wrist
   const gripMesh = limb('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip)
-  gripMesh.parent = racketMount
-  limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = racketMount
+  gripMesh.parent = fallbackMount
+  limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = fallbackMount
   const hoop = CreateTorus('oval racket frame', { diameter: 0.199, thickness: blockFox ? 0.012 : 0.01, tessellation: blockFox ? 8 : 32 }, scene)
   hoop.position.set(...faceFromGrip)
   hoop.rotation.x = Math.PI / 2
   if (blockFox) hoop.rotation.y = Math.PI / 8
   hoop.scaling.z = 1.2
   hoop.material = frame
-  hoop.parent = racketMount
+  hoop.parent = fallbackMount
   const strings: Vector3[][] = []
   for (let i = -5; i <= 5; i++) {
     const x = i * 0.016
@@ -134,7 +136,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const stringBed = CreateLineSystem('racket strings', { lines: strings }, scene)
   stringBed.color = color('#c7dadd')
   stringBed.position.copyFrom(hoop.position)
-  stringBed.parent = racketMount
+  stringBed.parent = fallbackMount
 
   const legs = [-1, 1].map((side) => {
     const thigh = limb('shorts leg', Vector3.Zero(), Vector3.Up(), 0.194, shorts)
@@ -197,7 +199,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const shaft = Vector3.Zero()
   const readyWrist = Vector3.Zero()
   const finishedWrist = Vector3.Zero()
-  const wristToFace = Vector3.FromArray(faceFromGrip).multiplyInPlace(racketMount.scaling).addInPlaceFromFloats(...gripFromWrist)
+  const wristToFace = Vector3.FromArray(blockFox ? megaRacketFace : faceFromGrip).addInPlaceFromFloats(...gripFromWrist)
 
   function orient(rotation: Quaternion, x: number, y: number, z: number, yaw: number) {
     shaft.set(x, y, z)
@@ -439,9 +441,11 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   pose(-1000)
-  const racketFallback = [gripMesh, ...racket.getChildMeshes(true).filter(mesh => mesh !== gripMesh)]
+  const racketFallback = fallbackMount.getChildMeshes(true)
   let gripColor: string | undefined
   let recolorRacket: ((hex?: string) => void) | undefined
+  let glowRacket: ((ready: boolean) => void) | undefined
+  let fireReady = false
   let usingLegacyRacket = false
   function setGripColor(hex?: string) {
     gripColor = hex
@@ -450,8 +454,15 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (usingLegacyRacket) gripMesh.setEnabled(hex !== undefined)
     recolorRacket?.(hex)
   }
-  function replaceRacket(recolor?: (hex?: string) => void) {
+  function setFireReady(ready: boolean) {
+    fireReady = ready
+    frame.emissiveColor.set(ready ? 0.72 : 0, ready ? 0.35 : 0, ready ? 0.06 : 0)
+    glowRacket?.(ready)
+  }
+  function replaceRacket(recolor?: (hex?: string) => void, setReadyGlow?: (ready: boolean) => void) {
     recolorRacket = recolor
+    glowRacket = setReadyGlow
+    glowRacket?.(fireReady)
     usingLegacyRacket = !recolor
     for (const mesh of racketFallback) mesh.setEnabled(false)
     setGripColor(gripColor)
@@ -505,5 +516,5 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     pose(-1000)
   }
 
-  return { pose, walk, setExpression, mountTun, baseZ, follow, unfollow, setGripColor, racketHead, racketMount, replaceRacket }
+  return { pose, walk, setExpression, mountTun, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
 }

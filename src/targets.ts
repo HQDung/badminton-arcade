@@ -24,13 +24,13 @@ export function makeTargetFeeds(feeds: Feed[]): Feed[] {
 }
 
 export const targetLabel: Record<TargetOutcome, string> = {
-  broken: 'Vỡ bia',
-  bonus: 'Vỡ bia thưởng',
-  wrong: 'Sai hướng',
-  graze: 'Sượt bia',
-  early: 'Sớm',
-  late: 'Muộn',
-  miss: 'Bỏ lỡ',
+  broken: 'Target broken',
+  bonus: 'Bonus target broken',
+  wrong: 'Wrong direction',
+  graze: 'Glancing hit',
+  early: 'Early',
+  late: 'Late',
+  miss: 'Missed',
 }
 
 export const isGoldTarget = (index: number) => index === 3 || index === 7
@@ -50,9 +50,9 @@ export function judgeTarget(feed: Feed, shot: Shot, index: number): TargetOutcom
 }
 
 const medals = [
-  { name: 'Đồng', minimum: 4 },
-  { name: 'Bạc', minimum: 7 },
-  { name: 'Vàng', minimum: 9 },
+  { name: 'Bronze', minimum: 4 },
+  { name: 'Silver', minimum: 7 },
+  { name: 'Gold', minimum: 9 },
 ]
 
 export function targetMedal(broken: number) {

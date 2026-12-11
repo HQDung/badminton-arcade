@@ -5,8 +5,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
 import { isPerfect } from './game'
-import { trailPaletteForGrip, type TrailPalette } from './gripQuest'
-import { rallyShuttle } from './rally'
+import { trailPaletteForGrip, type TrailPalette } from './grip'
+import { rallyShuttle, returnLaunchAt } from './rally'
 import type { RallyState } from './rally'
 
 const samples = 11
@@ -20,8 +20,8 @@ const precise = {
   rim: [1, 0.24, 0.065], core: [1, 0.97, 0.70], alpha: 1,
 }
 const fireSmash = {
-  life: 620, hold: 240, history: 215, width: 0.178,
-  rim: [1, 0.16, 0.03], core: [1, 0.99, 0.78], alpha: 1,
+  life: 620, hold: 420, history: 245, width: 0.215,
+  rim: [1, 0.24, 0.035], core: [1, 0.91, 0.57], alpha: 1,
 }
 
 export function makeShuttleFire(scene: Scene, cameraPosition: Vector3) {
@@ -80,19 +80,21 @@ export function makeShuttleFire(scene: Scene, cameraPosition: Vector3) {
     const style = !state.fireSmash && customTrail
       ? { ...baseStyle, rim: customTrail.rim, core: customTrail.core }
       : baseStyle
-    const contact = state.shot.at
+    const contact = returnLaunchAt(state)
+    const life = state.fireSmash ? state.until - contact : style.life
     const age = at - contact
-    if (age <= 0 || age >= style.life || at >= state.until) return
+    if (age <= 0 || age >= life || at >= state.until) return
 
     const nose = rallyShuttle(state, at)
     const earlier = rallyShuttle(state, Math.max(contact, at - 20))
     const interval = Math.min(20, age)
     const speed = Math.hypot(nose.x - earlier.x, nose.y - earlier.y, nose.z - earlier.z) / interval
     // Leave room for the entire skirt. Nothing can appear ahead of the cork or before the hit.
-    const head = at - 0.29 / Math.max(speed, 0.001)
+    const skirtLength = state.fireSmash ? 0.69 : 0.29
+    const head = at - skirtLength / Math.max(speed, 0.001)
     if (head <= contact) return
     const tail = Math.max(contact, head - style.history)
-    const fade = Math.min(1, (head - contact) / 28, (style.life - age) / (style.life - style.hold))
+    const fade = Math.min(1, (head - contact) / 28, (life - age) / (life - style.hold))
     for (const [i, sample] of points.entries()) {
       const point = rallyShuttle(state, head + (tail - head) * i / (samples - 1))
       sample.set(point.x, point.y, point.z)

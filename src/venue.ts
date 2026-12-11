@@ -150,7 +150,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Sân đấu đơn', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Singles Court', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
 
   // Camera-facing Minecraft Streak LED sign + 2 flanking blocky light columns (STREAK 5+ / 10+).
   const streakTexture = new DynamicTexture('streak led texture', { width: 512, height: 96 }, scene, true)

@@ -89,6 +89,17 @@ export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typ
     }
   }
 
+  function emitGiantConfetti(x: number, y: number, z: number, lite: boolean) {
+    const palette = ['#ff72b6', '#59eaff', '#ffdb62', '#b6f572']
+    const count = lite ? 8 : 16
+    for (let i = 0; i < count; i++) {
+      const angle = i / count * Math.PI * 2
+      const speed = 1.2 + rand() * 1.6
+      spawn(x, y, z, Math.cos(angle) * speed, 0.7 + rand() * 1.8, Math.sin(angle) * speed,
+        5, 0.052 + rand() * 0.04, 0.32 + rand() * 0.22, palette[i % palette.length])
+    }
+  }
+
   function emitCornerFireworks() {
     const corners: [number, number][] = [[-3.3, -6.9], [3.3, -6.9], [-3.3, 6.9], [3.3, 6.9]]
     const palette = ['#ffef5c', '#ff5a36', '#4ff2ff', '#d3f65a', '#ff7ae5']
@@ -135,5 +146,5 @@ export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typ
     mesh.setEnabled(true)
   }
 
-  return { mesh, emitFootDust, emitImpactSparks, emitCornerFireworks, update, clear }
+  return { mesh, emitFootDust, emitImpactSparks, emitGiantConfetti, emitCornerFireworks, update, clear }
 }

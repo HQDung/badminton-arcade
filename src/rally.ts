@@ -6,6 +6,8 @@ export const rallySeed = 73129
 export const rallySpeedDecay = 0.93
 export const rallySpeedFloor = 0.53
 export const fireSmashChargeMax = 3
+export const fireSmashHoldMs = 120
+export const fireSmashExtraFlightMs = 250
 export const pressureStreakStart = 10
 export const goodWindowFloor = 100
 export const perfectWindowFloor = 28
@@ -123,7 +125,6 @@ export type ShotReplay = MissReplay | HighlightReplay
 export type MatchReview = {
   miss?: MissReplay
   highlight?: HighlightReplay
-  corners: readonly Side[]
   score: Score
   points: number
   returns: number
@@ -189,6 +190,11 @@ const firstServePreparation = 1520
 const instantServePreparation = 520
 const firstServeWalk = 860
 export const openingServe = (state: MatchState) => state.feedNumber === 1
+export const isGiantShuttle = (state: RallyState): state is RallyReturn =>
+  state.phase === 'return' && state.fireSmash
+export const hasFireSmashCue = (state: RallyState) =>
+  state.perfectCharge === fireSmashChargeMax - 1 &&
+  (state.phase === 'return' || (state.phase === 'incoming' && !state.attempt))
 export const guidedReceive = (state: MatchState) => state.feedNumber === 1
 export const openCornerLesson = (_state: MatchState) => false
 
@@ -228,14 +234,19 @@ function incomingPoint(state: MatchState, at: number) {
     z: contact.z + (contact.z - origin.z) * travel }
 }
 
+export const returnArc = (state: RallyReturn) =>
+  state.clutchSave ? 5.8 : state.openCorner ? 2.6 : state.depth === 'deep' ? 4.8 : 2.1
+export const returnLaunchAt = (state: RallyReturn) =>
+  state.shot.at + (state.fireSmash ? fireSmashHoldMs : 0)
+export const returnProgress = (state: RallyReturn, at: number) => {
+  const launch = returnLaunchAt(state)
+  return Math.max(0, Math.min(1, (at - launch) / (state.until - launch)))
+}
+
 export function rallyShuttle(state: RallyState, at: number): Point {
   switch (state.phase) {
     case 'incoming': return incomingPoint(state, at)
-    case 'return': {
-      const age = (at - state.shot.at) / (state.until - state.shot.at)
-      const arc = state.clutchSave ? 5.8 : state.openCorner ? 2.6 : state.depth === 'deep' ? 4.8 : 2.1
-      return shotPath(state.from, state.to, age, arc)
-    }
+    case 'return': return shotPath(state.from, state.to, returnProgress(state, at), returnArc(state))
     case 'drop': {
       const release = state.until - dropDuration
       if (at <= release) return incomingPoint(state, at)
@@ -300,7 +311,7 @@ function returnShot(current: IncomingRally, shot: Shot, side: Side, receiverX: n
     fireSmash,
     clutchSave,
     depth,
-    until: shot.at + duration,
+    until: shot.at + duration + (fireSmash ? fireSmashHoldMs + fireSmashExtraFlightMs : 0),
     from: incomingPoint(current, shot.at),
     to: { x: cornerX(side), y, z },
   }
@@ -471,7 +482,6 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
   let state: RallyState = incoming
   let miss: MissReplay | undefined
   let highlight: HighlightReplay | undefined
-  const corners = new Set<Side>()
 
   function finishRun(current: RallyState, at: number, point: Point, reason: MissReason): RallyState {
     const lineCall = lineCallAt(point)
@@ -523,14 +533,13 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
           break
         }
         case 'return': {
-          // Record highlight & two-corner quest progress on open-corner / Perfect hits without stopping the endless rally.
+          // Record the best open-corner highlight without stopping the rally.
           if (state.openCorner) {
             const best = highlight?.winner
             if (!best || state.stroke > best.stroke ||
               (state.stroke === best.stroke && Math.abs(state.shot.at - state.feed.contact) < Math.abs(best.shot.at - best.feed.contact))) {
               highlight = { incoming, winner: state }
             }
-            corners.add(state.shot.side!)
           }
           const { score, points, lastPointsDelta, perfectCount, perfectCharge, rally, stroke, streak, bestStreak, lastBreakReason, shot, to, fireSmash } = state
           const nextStroke = stroke + 1
@@ -577,7 +586,6 @@ export function makeRallyMatch(_opponent: Opponent = 'kiki', { teachMovement = f
       return {
         miss,
         highlight,
-        corners: [...corners],
         score: { ...state.score },
         points: state.points,
         returns: state.streak,

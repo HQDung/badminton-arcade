@@ -104,14 +104,14 @@ export function isValidRoomCode4(code: string): boolean {
 function parseJsonInput(raw: unknown): ParseResult<Record<string, unknown>> {
   let data: unknown = raw
   if (typeof raw === 'string') {
-    if (raw.length > 4096) return { ok: false, error: 'Payload quá lớn' }
+    if (raw.length > 4096) return { ok: false, error: 'Message is too large' }
     try {
       data = JSON.parse(raw)
     } catch {
-      return { ok: false, error: 'JSON không hợp lệ' }
+      return { ok: false, error: 'Invalid JSON' }
     }
   }
-  if (!isRecord(data)) return { ok: false, error: 'Payload phải là object' }
+  if (!isRecord(data)) return { ok: false, error: 'Message must be an object' }
   return { ok: true, value: data }
 }
 
@@ -147,41 +147,41 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
 
   switch (msg.type) {
     case 'create_room':
-      if (!isOptionalVenue(msg.venue)) return { ok: false, error: 'Sân đấu không hợp lệ' }
+      if (!isOptionalVenue(msg.venue)) return { ok: false, error: 'Invalid court' }
       if (!isOptionalToken(msg.reconnectToken)) {
-        return { ok: false, error: 'reconnectToken không hợp lệ' }
+        return { ok: false, error: 'Invalid reconnect token' }
       }
       return { ok: true, value: { type: 'create_room', ...(msg.venue === undefined ? {} : { venue: msg.venue }), reconnectToken: msg.reconnectToken } }
 
     case 'join_room': {
       if (typeof msg.roomCode !== 'string') {
-        return { ok: false, error: 'Thiếu roomCode' }
+        return { ok: false, error: 'Missing room code' }
       }
       const roomCode = normalizeRoomCode4(msg.roomCode.trim())
       if (!isValidRoomCode4(roomCode)) {
-        return { ok: false, error: 'Mã phòng phải gồm 4 ký tự hợp lệ' }
+        return { ok: false, error: 'Room codes must contain four valid characters' }
       }
       if (!isOptionalToken(msg.reconnectToken)) {
-        return { ok: false, error: 'reconnectToken không hợp lệ' }
+        return { ok: false, error: 'Invalid reconnect token' }
       }
       return { ok: true, value: { type: 'join_room', roomCode, reconnectToken: msg.reconnectToken } }
     }
 
     case 'ready':
       if (msg.ready !== undefined && typeof msg.ready !== 'boolean') {
-        return { ok: false, error: 'ready phải là boolean' }
+        return { ok: false, error: 'Ready must be true or false' }
       }
       return { ok: true, value: { type: 'ready', ready: msg.ready } }
 
     case 'swing':
       if (!isNonNegativeInt(msg.shotId) || !isSide(msg.side) || !isFiniteNumber(msg.clientAt)) {
-        return { ok: false, error: 'Payload swing không hợp lệ' }
+        return { ok: false, error: 'Invalid swing message' }
       }
       return { ok: true, value: { type: 'swing', shotId: msg.shotId, side: msg.side, clientAt: msg.clientAt } }
 
     case 'ping':
       if (!isFiniteNumber(msg.clientAt)) {
-        return { ok: false, error: 'Payload ping không hợp lệ' }
+        return { ok: false, error: 'Invalid ping message' }
       }
       return { ok: true, value: { type: 'ping', clientAt: msg.clientAt } }
 
@@ -192,7 +192,7 @@ export function parseClientMessage(raw: unknown): ParseResult<ClientMessage> {
       return { ok: true, value: { type: 'leave' } }
 
     default:
-      return { ok: false, error: 'Loại thông điệp client không được hỗ trợ' }
+      return { ok: false, error: 'Unsupported client message type' }
   }
 }
 
@@ -204,13 +204,13 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
   switch (msg.type) {
     case 'room_created':
       if (typeof msg.roomCode !== 'string' || msg.role !== 'host' || typeof msg.reconnectToken !== 'string') {
-        return { ok: false, error: 'Payload room_created không hợp lệ' }
+        return { ok: false, error: 'Invalid room_created message' }
       }
       return { ok: true, value: { type: 'room_created', roomCode: msg.roomCode, role: 'host', reconnectToken: msg.reconnectToken } }
 
     case 'room_joined':
       if (typeof msg.roomCode !== 'string' || !isRole(msg.role) || typeof msg.reconnectToken !== 'string') {
-        return { ok: false, error: 'Payload room_joined không hợp lệ' }
+        return { ok: false, error: 'Invalid room_joined message' }
       }
       return { ok: true, value: { type: 'room_joined', roomCode: msg.roomCode, role: msg.role, reconnectToken: msg.reconnectToken } }
 
@@ -224,7 +224,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
         !isNonNegativeInt(msg.streak) ||
         !(msg.currentShot === null || isNextShot(msg.currentShot))
       ) {
-        return { ok: false, error: 'Payload room_state không hợp lệ' }
+        return { ok: false, error: 'Invalid room_state message' }
       }
       return {
         ok: true,
@@ -248,7 +248,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
         !isRole(msg.firstTurn) ||
         !isNextShot(msg.firstShot)
       ) {
-        return { ok: false, error: 'Payload match_start không hợp lệ' }
+        return { ok: false, error: 'Invalid match_start message' }
       }
       return {
         ok: true,
@@ -272,7 +272,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
         !(msg.nextShot === null || isNextShot(msg.nextShot)) ||
         !isNonNegativeInt(msg.streak)
       ) {
-        return { ok: false, error: 'Payload shot_result không hợp lệ' }
+        return { ok: false, error: 'Invalid shot_result message' }
       }
       return {
         ok: true,
@@ -289,7 +289,7 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
 
     case 'match_end':
       if (!isRole(msg.winner) || !isMatchEndReason(msg.reason) || !isNonNegativeInt(msg.streak)) {
-        return { ok: false, error: 'Payload match_end không hợp lệ' }
+        return { ok: false, error: 'Invalid match_end message' }
       }
       return {
         ok: true,
@@ -303,17 +303,17 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
 
     case 'pong':
       if (!isFiniteNumber(msg.clientAt) || !isFiniteNumber(msg.serverAt)) {
-        return { ok: false, error: 'Payload pong không hợp lệ' }
+        return { ok: false, error: 'Invalid pong message' }
       }
       return { ok: true, value: { type: 'pong', clientAt: msg.clientAt, serverAt: msg.serverAt } }
 
     case 'error':
       if (typeof msg.code !== 'string' || typeof msg.message !== 'string') {
-        return { ok: false, error: 'Payload error không hợp lệ' }
+        return { ok: false, error: 'Invalid error message' }
       }
       return { ok: true, value: { type: 'error', code: msg.code, message: msg.message } }
 
     default:
-      return { ok: false, error: 'Loại thông điệp server không được hỗ trợ' }
+      return { ok: false, error: 'Unsupported server message type' }
   }
 }

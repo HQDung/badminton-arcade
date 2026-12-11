@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lilacGrip, trailPaletteForGrip } from './gripQuest'
+import { lilacGrip, trailPaletteForGrip } from './grip'
 import { birdOffset, butterflyOffset, formatGateRecord, juiceSipDurationMs, juiceSipProgress, lanternGlowLevel, lobbyIntroDurationMs, lobbyIntroState, sailboatX, visitorStateAt } from './outdoor'
 import { route, stalls, startOutside } from './walkmap'
 
@@ -73,8 +73,8 @@ describe('Khu vực ngoài sân (Hướng 1 + Hướng 2) — Hành vi & Không 
     // Lilac blue channel stays higher than green channel (distinct from amber/fire)
     expect(lilac!.rim[2]).toBeGreaterThan(lilac!.rim[1])
 
-    expect(formatGateRecord(0)).toBe('KỶ LỤC CHUỖI · CHƯA CÓ')
-    expect(formatGateRecord(14)).toBe('KỶ LỤC CHUỖI ×14')
+    expect(formatGateRecord(0)).toBe('BEST STREAK · NONE YET')
+    expect(formatGateRecord(14)).toBe('BEST STREAK ×14')
 
     expect(juiceSipProgress(undefined, 1000).active).toBe(false)
     const mid = juiceSipProgress(1000, 1000 + juiceSipDurationMs * 0.45)

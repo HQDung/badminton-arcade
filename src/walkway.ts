@@ -35,7 +35,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, balconyOffset, clubStops, plaza, roof, roofHeight, scenery, shelter, stalls, terrace, shipGangway, shipMooring, shipDeckY, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, balconyOffset, clubStops, plaza, roof, roofHeight, scenery, shelter, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -120,7 +120,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block('#eac786', entry.x, roofHeight + 0.12, entry.z, entry.hx * 2 + 0.08, 0.08, entry.hz * 2)
   block(edge, 0, roofHeight + 0.04, roof.z1, entry.hx * 2 + 0.13, 0.36, 0.22)
   signFrame(0, roofHeight + 0.28, roof.z1 + 0.12, 4.18, 0.70, 0.24)
-  const sign = gymSign(scene, geometry, 'CLB Cầu lông Khu phố', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 3.98, 0.54)
+  const sign = gymSign(scene, geometry, 'Neighborhood Badminton Club', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 3.98, 0.54)
   for (const post of scenery.posts) {
     const { x, z, hx } = centre(post)
     block(edge, x, roofHeight / 2, z, 0.28, roofHeight, 0.28)
@@ -145,10 +145,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block(timber, replay.x, 0.49, replayBoard.z, 1.95, 0.98, 0.24)
   const recordsFace = records.bounds.z1 - 0.15
   signFrame(records.x, 1.21, recordsFace - 0.040, 1.73, 0.65, 0.074)
-  const recordsSign = gymSign(scene, geometry, 'Bảng thành tích', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
+  const recordsSign = gymSign(scene, geometry, 'Records', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
   const replayFace = replay.bounds.z1 - 0.18
   signFrame(replay.x, 1.72, replayFace - 0.040, 2.28, 1.19, 0.074)
-  const replaySign = gymSign(scene, geometry, 'Xem pha hay', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
+  const replaySign = gymSign(scene, geometry, 'Highlights', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
   const paverTex = makePlazaPaverTexture(scene, 10, 6)
@@ -241,7 +241,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sideRail(rightRailX, aisleEndZ, 27.4)
   sideRail(rightRailX, 34.6, plaza.z1)
 
-  const seaY = shipDeckY + shipWaterline
+  const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
 
   // Coastal lookout balcony extending out over the ocean on the right side.
@@ -303,6 +303,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // Animated pixel-art deep sunset ocean surface (1 draw call).
   const ship = makeMooredShip(scene, geometry, onShipLoaded)
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
+  ship.scaling.y = mooredShipHeightScale
   ship.rotation.y = Math.PI
   const { x: shipX, z: shipZ } = shipMooring
   // Keep the fixed playing surface above the deck at maximum cosmetic sway.
@@ -547,10 +548,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const juiceStraw = block('#d9483b', -7.34, 1.42, 34.26, 0.03, 0.16, 0.015)
   juiceStraw.rotation.z = -0.3
 
-  // Hanging lanterns + chains under the coastal hero tree canopies (offset toward the plaza).
-  for (const [hx2, hz2] of [[-12.35, 29.77], [13.22, 24.72]] as const) {
-    block('#3d322c', hx2, 3.30, hz2, 0.035, 0.5, 0.035)
-  }
+  // Hanging chain under the remaining coastal hero tree.
+  block('#3d322c', -12.35, 3.30, 29.77, 0.035, 0.5, 0.035)
 
   // Dark-wood signboard on both faces of the badminton gate top crossbeam:
   // two voxel racket heads with string grids flanking a white voxel shuttlecock.
@@ -618,7 +617,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     { x: -9.0 - 1.05, z: 35.6 - 0.5, y: 2.0, post: false },
     // Coastal hero tree hanging lanterns
     { x: -12.35, z: 29.77, y: 2.95, post: false },
-    { x: 13.22, z: 24.72, y: 2.95, post: false },
     // Coastal lookout balcony rail corners
     { x: 21.82 + balconyOffset, z: 27.6, y: 1.52, post: false },
     { x: 21.82 + balconyOffset, z: 34.4, y: 1.52, post: false },
