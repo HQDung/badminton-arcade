@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatBestTime, grandPrixPath, offStreet, parseBestTime, pointAt, racePrize, raceReward, sectorAt,
-  sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth, trackLength, type TrackPoint,
+  driftLat, finishEta, formatBestTime, grandPrixPath, offStreet, parseBestTime, pointAt, racePrize, raceReward, sectorAt,
+  sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
@@ -93,6 +93,44 @@ describe('grand prix track', () => {
     expect(offStreet(1.51)).toBe(true)
     expect(offStreet(-streetHalfWidth - 0.01)).toBe(true)
     expect(offStreet(0.9, 0.8)).toBe(true)
+  })
+
+  it('wraps the turn between tangents to the shortest angle', () => {
+    expect(turnDelta(0, 0)).toBeCloseTo(0, 6)
+    expect(turnDelta(0, -Math.PI / 2)).toBeCloseTo(-Math.PI / 2, 6)
+    expect(turnDelta(-3, 3)).toBeCloseTo(6 - 2 * Math.PI, 6)
+  })
+
+  it('drifts to the outside of a bend unless the racer steers into it', () => {
+    // A left turn has a negative turn delta and pushes the racer to its right (+lat).
+    expect(driftLat(0, -Math.PI / 2, 0, 0.016)).toBeGreaterThan(0)
+    expect(driftLat(0, Math.PI / 2, 0, 0.016)).toBeLessThan(0)
+    // A straight keeps the lane.
+    expect(driftLat(0.4, 0, 0, 0.016)).toBeCloseTo(0.4, 6)
+    // Steering left pulls back against a left bend.
+    expect(driftLat(0, -Math.PI / 2, -1, 0.5)).toBeLessThan(driftLat(0, -Math.PI / 2, 0, 0.5))
+  })
+
+  it('projects the bots finish time from their live state', () => {
+    expect(finishEta(100, 11.2, 100, 11.2)).toBe(0)
+    const eta = finishEta(0, 11.2, 100, 11.2, fixture)
+    expect(eta).toBeGreaterThan(8)
+    expect(eta).toBeLessThan(10)
+    expect(finishEta(0, 11.2, 100, 8)).toBeGreaterThan(eta)
+  })
+
+  it('leaves the street when nobody steers', () => {
+    let lat = 0
+    let s = 0
+    let crashed = false
+    const dt = 1 / 60
+    for (let frame = 0; frame < 60 * 120 && !crashed; frame++) {
+      const before = pointAt(s).yaw
+      s += 12 * dt
+      lat = driftLat(lat, turnDelta(before, pointAt(s).yaw), 0, dt)
+      if (offStreet(lat)) crashed = true
+    }
+    expect(crashed).toBe(true)
   })
 
   it('round-trips the best time and rejects junk', () => {

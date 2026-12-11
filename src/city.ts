@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { offStreet, pointAt, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength } from './grandPrix'
+import { driftLat, finishEta, offStreet, pointAt, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength, turnDelta } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -17,7 +17,7 @@ import {
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
-export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean }
+export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean; bots?: { racer: number; seconds: number }[] }
 
 // Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
 const plaster = '#efe0c0'
@@ -797,8 +797,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
   }
   block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
-  block('#8a6b4f', faceX + 0.06, 1.3, doorZ, 0.04, 2.2, home.doorHalf * 2 - 0.3)
-  block('#caa06a', faceX + 0.12, 1.35, doorZ - 0.52, 0.04, 0.18, 0.18)
+  // Door leaf swung open against the inner wall, so the lobby entrance reads as open.
+  block('#8a6b4f', faceX - 0.45, 1.3, doorZ - home.doorHalf - 0.03, 0.9, 2.2, 0.06)
+  block('#caa06a', faceX - 0.82, 1.35, doorZ - home.doorHalf - 0.07, 0.18, 0.18, 0.04)
   for (const side of [-1, 1]) {
     block(plasterWarm, faceX + 0.72, 1.5, doorZ + side * (home.doorHalf + 0.55), 1.44, 3.0, 0.34)
     block(teal, faceX + 1.5, 3.12, doorZ + side * (home.doorHalf + 0.55), 0.16, 0.22, 0.42)
@@ -1092,7 +1093,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0] }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -1145,16 +1146,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (index === 0) {
         const boost = boostHeld || now < boostUntil
         target = 12 * slope * (boost ? 1.5 : 1)
-        // Riding past the street edge ends the race: no clamp rescue.
-        const nextLat = d.lat + steerInput * 2.2 * dt
-        if (offStreet(nextLat)) crashed = true
-        d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
       } else {
         target = npcSpeeds[index] * slope
         d.lat = index === 1 ? -0.85 : 0.85
       }
       d.speed += (target - d.speed) * Math.min(1, dt * 3)
+      const beforeYaw = pointAt(d.total).yaw
       d.total += d.speed * dt
+      if (index === 0) {
+        // The chair only holds a straight line on its own: every bend pushes it
+        // toward the outside, so the player must steer back into the lane.
+        // Past the street edge the race is over.
+        const nextLat = driftLat(d.lat, turnDelta(beforeYaw, pointAt(d.total).yaw), steerInput, dt)
+        if (offStreet(nextLat)) crashed = true
+        d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
+      }
       poseDrive(index)
       if (d.total >= raceDistance && !crossedOrder.includes(index)) crossedOrder.push(index)
       if (index === 0) {
@@ -1182,6 +1188,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     hudState.place = 1 + drive.filter((d, i) => i !== 0 && d.total > drive[0].total).length
     hudState.sector = sectorAt(drive[0].total)
     drive.forEach((d, i) => { hudState.progress[i] = Math.max(0, Math.min(1, d.total / raceDistance)) })
+    hudState.edge = Math.abs(drive[0].lat) > streetHalfWidth - 0.45
   }
 
   function resetGrid() {
@@ -1208,14 +1215,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     racing = false
     let result: RaceResult
     if (offTrack) {
-      // Off the street: last place, no lap record, placement prize skipped in the UI.
-      result = {
-        seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10,
-        place: 3,
-        total: 3,
-        coins: coinsCollected,
-        offTrack: true,
-      }
+      // Off the street: last place, no lap record, placement prize skipped in
+      // the UI. The bots' finish order is projected so the player can still see it.
+      const seconds = Math.round(((now - raceStartAt) / 1000) * 10) / 10
+      const bots = [1, 2]
+        .map((i) => ({ racer: i + 1, seconds: Math.round((seconds + finishEta(drive[i].total, drive[i].speed, raceDistance, npcSpeeds[i])) * 10) / 10 }))
+        .sort((a, b) => a.seconds - b.seconds)
+      result = { seconds, place: 3, total: 3, coins: coinsCollected, offTrack: true, bots }
     } else {
       const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
       const order = [...crossedOrder, ...rest]

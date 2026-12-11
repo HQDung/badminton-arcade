@@ -87,7 +87,7 @@ export type QuestStepId = 'bread' | 'deliver' | 'flower' | 'race' | 'kite'
 
 export const questSteps = [
   { id: 'bread', title: 'Mua bánh mì ở tạp hoá', place: 'grocery' },
-  { id: 'deliver', title: 'Mang bánh cho bà Sáu', place: 'nursing' },
+  { id: 'deliver', title: 'Mang bánh cho bà Sáu', place: 'ba-sau' },
   { id: 'flower', title: 'Hái 1 hoa ở vườn', place: 'garden' },
   { id: 'race', title: 'Xem hoặc đua xe lăn', place: 'race' },
   { id: 'kite', title: 'Thả diều ở công viên', place: 'park' },

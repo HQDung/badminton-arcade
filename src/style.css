@@ -712,7 +712,10 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
 }
 .city-passport-button {
   position: absolute;

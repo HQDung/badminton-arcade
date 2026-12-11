@@ -82,6 +82,34 @@ export function slopeFactor(deltaY: number, perMetre = 0.12): number {
   return Math.max(0.6, Math.min(1.5, 1 - deltaY * perMetre))
 }
 
+// Signed shortest turn between two tangents, wrapped to [-pi, pi].
+export function turnDelta(fromYaw: number, toYaw: number): number {
+  const delta = toYaw - fromYaw
+  return Math.atan2(Math.sin(delta), Math.cos(delta))
+}
+
+// Lateral offset after one driving step: the street turning under a racer that
+// keeps going straight pushes it to the outside of the bend, while steering
+// pulls it back to the middle. Positive `lat` is the racer's right.
+export function driftLat(lat: number, turn: number, steer: number, dt: number, kick = 0.55, steerRate = 2.2): number {
+  return lat - turn * kick + steer * steerRate * dt
+}
+
+// Seconds left for a racer at `total`/`speed` to finish, following the same
+// slope rule as the live NPC drivers. Used to project the bots' result order
+// when the player is knocked out.
+export function finishEta(total: number, speed: number, raceDistance: number, baseSpeed: number, points: readonly TrackPoint[] = grandPrixPath, step = 0.25): number {
+  let travelled = total
+  let t = 0
+  while (travelled < raceDistance && t < 600) {
+    const slope = slopeFactor(pointAt(travelled + 3, points).y - pointAt(travelled, points).y)
+    speed += (baseSpeed * slope - speed) * Math.min(1, step * 3)
+    travelled += speed * step
+    t += step
+  }
+  return t
+}
+
 // The racing ribbon is about 3 m wide, so a racer's centre line leaves the
 // street once its lateral offset passes 1.5 m from the track centre.
 export const streetHalfWidth = 1.5

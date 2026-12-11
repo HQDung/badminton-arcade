@@ -30,4 +30,9 @@ describe('city expansion shell', () => {
     expect(route({ x: -20, z: 29 }, { x: -99, z: 60 }, true).length).toBeGreaterThan(0)
     expect(route({ x: -20, z: 29 }, { x: -176, z: 41 }, true).length).toBeGreaterThan(0)
   })
+
+  it('walks into the nursing-home lobby through its east doorway', () => {
+    expect(route({ x: -60, z: 28.9 }, { x: -75, z: 28.9 }, true).length).toBeGreaterThan(0)
+    expect(route({ x: -20, z: 29 }, { x: -65, z: 27 }, true).length).toBeGreaterThan(0)
+  })
 })

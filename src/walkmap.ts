@@ -206,7 +206,7 @@ export const cityStops = {
   square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0), label: 'Quảng trường', pill: 'Bảng tin', tagline: 'Một ngày ở Bình Minh' },
   garden: { x: -60.5, z: 13.6, bounds: around(-60.5, 13.6, 1.5, 0.8), label: 'Vườn Bình Minh', pill: 'Hái hoa', tagline: 'Hái một bông' },
   park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0), label: 'Công viên', pill: 'Thả diều', tagline: 'Chơi ở công viên' },
-  'ba-sau': { x: -61.0, z: 28.9, bounds: around(-61.0, 28.9, 0.8, 0.9), label: 'Bà Sáu', pill: 'Nói chuyện', tagline: '' },
+  'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 24.2, 0.8, 0.9), label: 'Bà Sáu', pill: 'Nói chuyện', tagline: '' },
   'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9), label: 'Ông Tư', pill: 'Nói chuyện', tagline: '' },
   bin: { x: -66.0, z: 39.0, bounds: around(-66.0, 39.0, 2.5, 2.5), label: 'Bin', pill: 'Nói chuyện', tagline: '' },
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9), label: 'Chị bán chè', pill: 'Nói chuyện', tagline: '' },

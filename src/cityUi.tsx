@@ -118,10 +118,16 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
   }
+  // Where the current quest step happens; the chip walks there on click.
+  const questTarget = quest.done ? undefined : questSteps[Math.min(quest.step, questSteps.length - 1)].place as CityStop
   // The quest chip and passport button must stay reachable while just walking.
   const passportUi = (
     <>
-      {!hideChrome && !quest.done && <div className="city-quest-chip" role="status">{questChipText(quest)}</div>}
+      {!hideChrome && !quest.done && (
+        <button className="city-quest-chip" type="button" title="Đi tới nơi làm nhiệm vụ" onClick={() => {
+          if (questTarget && !onNavigate(questTarget)) setToast('Chưa có đường tới đó')
+        }}>{questChipText(quest)} →</button>
+      )}
       {!hideChrome && (
         <>
           <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
@@ -512,6 +518,14 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
           <strong>{npc.name}</strong>
           <p>{npcLine(npc, talkTurn)}</p>
           <div className="city-dialogue-actions">
+            {npc.id === 'ba-sau' && !quest.done && questSteps[quest.step]?.id === 'deliver' && (
+              <button className="city-action-pill" type="button" onClick={() => {
+                onAdvance('deliver')
+                onStamp('visit')
+                setToast('Bà Sáu cảm ơn bánh mì của cháu')
+                setTalkTo(null)
+              }}>Đưa bánh mì cho bà</button>
+            )}
             <button className="city-action-pill" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>Tiếp</button>
             <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setTalkTo(null)}>✕</button>
           </div>
