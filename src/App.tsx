@@ -190,7 +190,7 @@ export function App() {
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
-  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number } | null>(null)
+  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean } | null>(null)
   const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
   const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[] } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
@@ -482,6 +482,8 @@ export function App() {
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
       setRaceResult(result)
+      // Off the street: no placement prize and no best-time record.
+      if (result.offTrack) return
       const prize = raceReward(result.place, result.coins ?? 0)
       if (prize > 0) earnXu(prize)
       const candLap = result.bestLap ?? result.seconds
@@ -1064,20 +1066,31 @@ export function App() {
                 {raceRunning ? (
                   <p>Ba tay đua đang lao qua đường đua xuyên thành phố. Dùng ◀ ▶ để lái, giữ Đạp mạnh! để tăng tốc!</p>
                 ) : raceResult ? (
-                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                  raceResult.offTrack ? (
+                    <p>Bạn đã <strong>lái ra ngoài đường đua</strong> sau {raceResult.seconds.toFixed(1)} giây nên bị loại khỏi Grand Prix. Các cụ vỗ tay an ủi và rủ bạn ở lại ăn chè sen cho lại sức.</p>
+                  ) : (
+                    <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                  )
                 ) : (
                   <p>Grand Prix Bình Minh: hai vòng xuyên thành phố, qua cầu trên cao và khúc cua gấp phía tây. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
                 )}
                 <ul>
                   <li>Đường đua có cổng xuất phát kẻ ô và cầu trên cao</li>
                   <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
+                  <li>Lái ra ngoài mép đường là bị loại ngay</li>
                   <li>Hai vòng, đích đến ngay dưới cổng vườn</li>
                 </ul>
                 {raceResult && (
                   <p className="race-result-meta">
-                    Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
-                    Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
-                    {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
+                    {raceResult.offTrack ? (
+                      <>Nhặt {raceResult.coins ?? 0} xu · Không có thưởng hạng khi ra ngoài đường đua</>
+                    ) : (
+                      <>
+                        Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
+                        Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
+                        {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
+                      </>
+                    )}
                   </p>
                 )}
                 {!raceRunning && !raceResult && gpBest && (

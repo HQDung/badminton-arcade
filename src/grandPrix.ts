@@ -82,6 +82,14 @@ export function slopeFactor(deltaY: number, perMetre = 0.12): number {
   return Math.max(0.6, Math.min(1.5, 1 - deltaY * perMetre))
 }
 
+// The racing ribbon is about 3 m wide, so a racer's centre line leaves the
+// street once its lateral offset passes 1.5 m from the track centre.
+export const streetHalfWidth = 1.5
+
+export function offStreet(lat: number, halfWidth = streetHalfWidth): boolean {
+  return Math.abs(lat) > halfWidth
+}
+
 export function racePrize(place: number): number {
   if (place === 1) return 30
   if (place === 2) return 15

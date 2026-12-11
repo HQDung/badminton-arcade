@@ -7,7 +7,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { pointAt, sectorAt, sectorCheckpoints, slopeFactor, trackLength } from './grandPrix'
+import { offStreet, pointAt, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
@@ -17,7 +17,7 @@ import {
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
-export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number }
+export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; offTrack?: boolean }
 
 // Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
 const plaster = '#efe0c0'
@@ -1082,6 +1082,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let boostHeld = false
   let boostUntil = 0
   let racing = false
+  let crashed = false
   let raceStartAt = 0
   let lastFrameAt = 0
   let crossedOrder: number[] = []
@@ -1144,8 +1145,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (index === 0) {
         const boost = boostHeld || now < boostUntil
         target = 12 * slope * (boost ? 1.5 : 1)
-        d.lat = Math.max(-1.25, Math.min(1.25, d.lat + steerInput * 2.2 * dt))
-        if ((d.lat <= -1.25 && steerInput < 0) || (d.lat >= 1.25 && steerInput > 0)) target *= 0.85
+        // Riding past the street edge ends the race: no clamp rescue.
+        const nextLat = d.lat + steerInput * 2.2 * dt
+        if (offStreet(nextLat)) crashed = true
+        d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
       } else {
         target = npcSpeeds[index] * slope
         d.lat = index === 1 ? -0.85 : 0.85
@@ -1189,6 +1192,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       d.speed = 0
     })
     crossedOrder = []
+    crashed = false
     lapTimes.length = 0
     playerLap = 0
     lapStartAt = performance.now()
@@ -1200,23 +1204,40 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   resetGrid()
 
+  function finishRace(now: number, offTrack: boolean) {
+    racing = false
+    let result: RaceResult
+    if (offTrack) {
+      // Off the street: last place, no lap record, placement prize skipped in the UI.
+      result = {
+        seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10,
+        place: 3,
+        total: 3,
+        coins: coinsCollected,
+        offTrack: true,
+      }
+    } else {
+      const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
+      const order = [...crossedOrder, ...rest]
+      lapTimes.push((now - lapStartAt) / 1000)
+      const bestLap = Math.round(Math.min(...lapTimes) * 10) / 10
+      result = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
+    }
+    const done = settle
+    settle = undefined
+    racePromise = undefined
+    done?.(result)
+  }
+
   const observer = scene.onBeforeRenderObservable.add(() => {
     if (!racing) return
     const now = performance.now()
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
     lastFrameAt = now
     stepDrive(dt)
+    if (crashed) { finishRace(now, true); return }
     if (drive[0].total < raceDistance) return
-    racing = false
-    const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
-    const order = [...crossedOrder, ...rest]
-    lapTimes.push((now - lapStartAt) / 1000)
-    const bestLap = Math.round(Math.min(...lapTimes) * 10) / 10
-    const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
-    const done = settle
-    settle = undefined
-    racePromise = undefined
-    done?.(result)
+    finishRace(now, false)
   })
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer))
 

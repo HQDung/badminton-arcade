@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatBestTime, grandPrixPath, parseBestTime, pointAt, racePrize, raceReward, sectorAt,
-  sectorCheckpoints, serializeBestTime, slopeFactor, trackLength, type TrackPoint,
+  formatBestTime, grandPrixPath, offStreet, parseBestTime, pointAt, racePrize, raceReward, sectorAt,
+  sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth, trackLength, type TrackPoint,
 } from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
@@ -82,6 +82,17 @@ describe('grand prix track', () => {
     expect(raceReward(1, 0)).toBe(30)
     expect(raceReward(1, 7)).toBe(37)
     expect(raceReward(9, -2)).toBe(2)
+  })
+
+  it('flags a lateral offset past the street edge as off the street', () => {
+    expect(streetHalfWidth).toBe(1.5)
+    expect(offStreet(0)).toBe(false)
+    expect(offStreet(1.49)).toBe(false)
+    expect(offStreet(-1.49)).toBe(false)
+    expect(offStreet(streetHalfWidth)).toBe(false)
+    expect(offStreet(1.51)).toBe(true)
+    expect(offStreet(-streetHalfWidth - 0.01)).toBe(true)
+    expect(offStreet(0.9, 0.8)).toBe(true)
   })
 
   it('round-trips the best time and rejects junk', () => {
