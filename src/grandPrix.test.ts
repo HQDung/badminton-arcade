@@ -133,6 +133,21 @@ describe('grand prix track', () => {
     expect(crashed).toBe(true)
   })
 
+  it('can stay on the street by counter-steering into the bends', () => {
+    let lat = 0
+    let s = 0
+    let crashed = false
+    const dt = 1 / 60
+    for (let frame = 0; frame < 60 * 120 && !crashed; frame++) {
+      const before = pointAt(s).yaw
+      s += 12 * dt
+      const steer = Math.max(-1, Math.min(1, -lat * 2))
+      lat = driftLat(lat, turnDelta(before, pointAt(s).yaw), steer, dt)
+      if (offStreet(lat)) crashed = true
+    }
+    expect(crashed).toBe(false)
+  })
+
   it('round-trips the best time and rejects junk', () => {
     const best = { lap: 61.2, total: 123.4 }
     const parsed = parseBestTime(serializeBestTime(best))

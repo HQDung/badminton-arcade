@@ -197,6 +197,11 @@ export const cityProps = {
   raceArch: [around(-62.28, 20.6, 0.2, 0.2), around(-54.12, 20.6, 0.2, 0.2)],
   scoreboard: around(-55.0, 12.85, 1.35, 0.12),
 }
+// Tall street furniture the Grand Prix chase camera must not pass through.
+export const raceCameraBlockers: Rect[] = [
+  ...cityProps.trees.map(({ x, z }) => around(x, z, 0.3, 0.3)),
+  ...marketStalls, ...foodStalls, ...houseSolids,
+]
 export const cityStops = {
   nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0), label: 'Viện dưỡng lão', pill: 'Thăm các cụ', tagline: 'Thăm viện' },
   race: { x: raceTrack.stop.x, z: raceTrack.stop.z, bounds: around(raceTrack.stop.x, raceTrack.stop.z, 1.4, 0.5), label: 'Đường đua', pill: 'Đua xe lăn', tagline: 'Đua cùng các cụ' },
@@ -688,7 +693,7 @@ function segmentHits(from: Point, delta: Point, rect: Rect, margin: number) {
 
 // The player radius leaves a gap outside the camera margin at shared posts.
 // Largest fraction of the segment that keeps the camera clear of obstacles.
-export function clipCamera(from: Point, delta: Point, open: boolean, sealed = false) {
+export function clipCamera(from: Point, delta: Point, open: boolean, sealed = false, extra: readonly Rect[] = []) {
   let best = 1
   const list = blockers[open ? 'open' : 'closed']
   for (const { x, z, sin, cos, bounds } of wallBlockers) {
@@ -700,7 +705,7 @@ export function clipCamera(from: Point, delta: Point, open: boolean, sealed = fa
     )
     if (enter !== undefined && enter > 0) best = Math.min(best, enter)
   }
-  for (const rect of sealed ? [...list, doorPane] : list) {
+  for (const rect of [...(sealed ? [...list, doorPane] : list), ...extra]) {
     const enter = segmentHits(from, delta, rect, cameraMargin)
     if (enter !== undefined && enter > 0) best = Math.min(best, enter)
   }

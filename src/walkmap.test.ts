@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -226,6 +226,14 @@ describe('walkmap', () => {
     const towardTree = { x: 3.8, z: 0 }
     expect(clipCamera(from, towardTree, true)).toBeLessThan(0.33)
     expect(constrain({ x: 16.4, z: 26 }, true)).toEqual({ x: 16.4, z: 26 })
+  })
+
+  it('clips the Grand Prix chase camera against city trees and stalls', () => {
+    const tree = cityProps.trees[0]
+    const from = { x: tree.x - 3, z: tree.z }
+    const delta = { x: 6, z: 0 }
+    expect(clipCamera(from, delta, true)).toBe(1)
+    expect(clipCamera(from, delta, true, false, raceCameraBlockers)).toBeLessThan(0.6)
   })
 
   it('pulls the camera in against walls and leaves open space alone', () => {

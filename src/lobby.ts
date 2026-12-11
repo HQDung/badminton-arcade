@@ -15,7 +15,7 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
-  nearbyStall, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
+  nearbyStall, raceCameraBlockers, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
@@ -227,6 +227,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atCityStop: CityStop | undefined
   let atWheelchairRace = false
   let raceActive = false
+  let raceCamDist = 7
   let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
@@ -422,7 +423,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (pose) {
         const fx = Math.sin(pose.yaw)
         const fz = Math.cos(pose.yaw)
-        camera.position.set(pose.x - fx * 7, pose.y + 3.2, pose.z - fz * 7)
+        const back = 7
+        // Never park the chase camera inside a tree, stall, house or wall: pull it
+        // in along the line to the chair (snap in, ease back out).
+        const clip = clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
+        const target = Math.max(1.6, back * clip - 0.3)
+        raceCamDist = target < raceCamDist ? target : raceCamDist + (target - raceCamDist) * (1 - Math.exp(-frameDt * 5))
+        const dist = raceCamDist
+        camera.position.set(pose.x - fx * dist, pose.y + 3.2, pose.z - fz * dist)
         const lookX = pose.x + fx * 4 - camera.position.x
         const lookY = pose.y + 1 - camera.position.y
         const lookZ = pose.z + fz * 4 - camera.position.z
