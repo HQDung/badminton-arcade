@@ -14,12 +14,12 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyStall,
+import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, nearFishingSpot, nearbyStall,
   route, onShipDeck, shipEntry, shipDeckY, mooredShipHeightScale, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
 const orbitPitch = 0.48
@@ -29,7 +29,7 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
-  onJuiceCounter?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void) {
+  onJuiceCounter?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void, onFishingSpot?: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -46,7 +46,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
   makeStadiumBowl(scene, geometry, architecture, false)
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, geometry, 'Singles Court', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  gymSign(scene, geometry, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
   const modules = architecture.finish()
   const setFloodlightBeams = makeFloodlightBeams(scene, geometry)
   const trim = paint('foyer trim', '#e5ddcb')
@@ -180,6 +180,22 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   let recolorStoredRacket: ((hex?: string) => void) | undefined
 
+  const fishingWood = paint('fishing rod wood', '#aa6b44', 0.2)
+  const fishingRed = paint('fishing float red', '#ee513f', 0.3)
+  const fishingIvory = paint('fishing float ivory', '#ffe6af', 0.3)
+  const fishingTin = paint('fishing bucket tin', '#58888c', 0.2)
+  const markerX = fishingSpot.x - 0.73
+  const markerZ = fishingSpot.z - 0.72
+  const fishingRod = box('fishing rod', markerX, dockSurfaceY + 0.93, markerZ, 0.072, 1.87, 0.072, fishingWood)
+  fishingRod.rotation.z = -0.13
+  fishingRod.isPickable = false
+  box('fishing line', markerX + 0.13, dockSurfaceY + 1.42, markerZ, 0.022, 0.76, 0.022, fishingIvory).isPickable = false
+  geometry.ball('fishing float top', markerX + 0.13, dockSurfaceY + 1.08, markerZ, 0.18, 0.14, 0.18, fishingRed).isPickable = false
+  geometry.ball('fishing float bottom', markerX + 0.13, dockSurfaceY + 1.02, markerZ, 0.19, 0.12, 0.19, fishingIvory).isPickable = false
+  box('fishing bucket', markerX - 0.45, dockSurfaceY + 0.17, markerZ, 0.45, 0.34, 0.45, fishingTin).isPickable = false
+  box('fishing bucket rim', markerX - 0.45, dockSurfaceY + 0.33, markerZ, 0.49, 0.07, 0.49, fishingIvory).isPickable = false
+  box('fishing bucket opening', markerX - 0.45, dockSurfaceY + 0.372, markerZ, 0.34, 0.022, 0.34, fishingTin).isPickable = false
+
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
   walkingShadow.disableDepthWrite = true
@@ -225,6 +241,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   let inHall = false
   let onDeckNow = false
+  let atFishingSpot = false
   let reduceShipMotion = false
   let atStringCounter = false
   let atJuiceCounter = false
@@ -399,8 +416,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
     const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const height = Math.min(player.position.y + 1.25 + zoom * Math.sin(orbitPitch), ceilingAtCamera)
-    camHeight = snap ? height : Math.min(ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
+    const desiredHeight = player.position.y + 1.25 + zoom * Math.sin(orbitPitch)
+    const plazaGateHeight = walkway?.hasPlazaGate
+      ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
+      : desiredHeight
+    const gateHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    const height = Math.min(gateHeight, ceilingAtCamera)
+    camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
     const offsetX = dx * reach * camReach
@@ -441,6 +463,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (onDeckNext !== onDeckNow) {
       onDeckNow = onDeckNext
       onDeck?.(onDeckNext)
+    }
+    const nearFishing = open && nearFishingSpot(player.position)
+    if (nearFishing !== atFishingSpot) {
+      atFishingSpot = nearFishing
+      onFishingSpot?.(nearFishing)
     }
     const nearCounter = !inside && nearbyStall(player.position) === 'strings'
     if (nearCounter !== atStringCounter) {
@@ -708,6 +735,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open) move(shipEntry.x, shipEntry.z)
   }
 
+  function walkToFishing() {
+    if (open) move(fishingSpot.x, fishingSpot.z)
+  }
+
   function setLite(on: boolean) {
     lite = on
     walkway?.setLite(on)
@@ -761,7 +792,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip, setShipMotion(value: boolean) {
+  return { walkToShip, walkToFishing, setShipMotion(value: boolean) {
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,

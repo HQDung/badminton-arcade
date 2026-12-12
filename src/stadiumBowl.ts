@@ -26,7 +26,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, blockBeam }: ReturnT
   const railCap = paint('arena balcony cap', '#eac786', 0.08)
   const aisle = paint('arena stair concrete', '#d8d7cf', 0.04)
   const aisleEdge = paint('arena stair nosing', '#efe9d8', 0.08)
-  const upperSeats = [paint('arena coral seating', '#dd7c65', 0.08), paint('arena terracotta seating', '#c96852', 0.08)]
+  const upperSeats = [paint('arena coral seating', '#b98173', 0.08), paint('arena terracotta seating', '#a37165', 0.08)]
   const portalStone = paint('stadium portal recess', '#b7b6ae')
   const outerShell = paint('stadium lower wall', '#dadad4')
   const pixels = new DynamicTexture('stadium limestone pixels', 16, scene, true, Texture.NEAREST_NEAREST_MIPLINEAR)
@@ -39,7 +39,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, blockBeam }: ReturnT
   }
   pixels.update()
   outerShell.diffuseTexture = pixels
-  const crowdPalette = ['#3f8fd2', '#f0b840', '#50b06e', '#e3647b', '#f2efe4', '#8d7ae0']
+  const crowdPalette = ['#63869c', '#bb995e', '#69957c', '#b77b86', '#c7c0b3', '#8b80a7']
   const crowdShirtMaterial = paint('crowd shirts', '#ffffff', 0.05)
   const crowdClothes = crowdPalette.map((hex, i) => paint(`crowd sleeve ${i}`, hex, 0.05))
   const crowdFaces = paint('crowd faces', '#dfb28c')

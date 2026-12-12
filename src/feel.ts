@@ -72,9 +72,9 @@ export function opponentTelegraph(reply: RallyState['reply'], sinceLaunch: numbe
   if (sinceLaunch < -560 || sinceLaunch > 90) {
     return { kind: 'standard', crouch: 0, lean: 0, swingOffset: 0, windupLift: 0 }
   }
-  const intensity = sinceLaunch <= 0
-    ? Math.sin(Math.PI * Math.max(0, (sinceLaunch + 560) / 560))
-    : Math.max(0, 1 - sinceLaunch / 90)
+  const phase = sinceLaunch <= 0 ? (sinceLaunch + 560) / 560 : sinceLaunch / 90
+  // Both gestures meet the shared racket-contact pose before following through.
+  const intensity = Math.sin(Math.PI * phase) ** 2
   if (reply === 'drive') {
     // Low compact crouch + aggressive forward lean + sharp flat snap
     return {

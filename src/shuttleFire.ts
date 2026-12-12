@@ -20,7 +20,7 @@ const precise = {
   rim: [1, 0.24, 0.065], core: [1, 0.97, 0.70], alpha: 1,
 }
 const fireSmash = {
-  life: 620, hold: 420, history: 245, width: 0.215,
+  life: 620, hold: 420, history: 155, width: 0.215,
   rim: [1, 0.24, 0.035], core: [1, 0.91, 0.57], alpha: 1,
 }
 

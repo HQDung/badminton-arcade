@@ -1,3 +1,4 @@
+import { festivalProgressEvent, loadFestival } from './fishing'
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
@@ -35,7 +36,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, balconyOffset, clubStops, plaza, roof, roofHeight, scenery, shelter, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, plaza, roof, roofHeight, scenery, shelter, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -152,7 +153,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
   const paverTex = makePlazaPaverTexture(scene, 10, 6)
-  const paverMat = paint('sunset plaza pavers', '#ffffff')
+  const paverMat = paint('sunset plaza pavers', '#dcd5cc')
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
 
@@ -237,12 +238,68 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }
   }
   const rightRailX = plaza.x1 - 0.18
-  sideRail(-rightRailX, aisleEndZ, plaza.z1)
-  sideRail(rightRailX, aisleEndZ, 27.4)
-  sideRail(rightRailX, 34.6, plaza.z1)
+  sideRail(-rightRailX, aisleEndZ, festivalWalk.z0)
+  sideRail(-rightRailX, festivalWalk.z1, plaza.z1)
+  block('#8d6447', -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
+  block('#9e6b48', -28, -0.02, festivalZ, 6, 0.16, 10)
+  for (let x = -30.85; x < -18.15; x += 0.3) {
+    block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
+  }
+  sideRail(-31, 25.2, 35.2)
+  sideRail(-25, 25.2, festivalWalk.z0)
+  sideRail(-25, festivalWalk.z1, 35.2)
+  for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
+  for (const z of [festivalWalk.z0, festivalWalk.z1]) block('#ab7b56', -22, 0.66, z, 6, 0.14, 0.12)
+  const festivalGate: Mesh[] = []
+  // Fish-mouth portal, with the low jaw painted onto the deck.
+  for (const side of [-1, 1]) {
+    block('#187a7a', -18, 1.23, festivalZ + side * 1.63, 0.65, 2.46, 0.36, festivalGate)
+    block('#ffd881', -17.61, 2.33, festivalZ + side * 1.63, 0.18, 0.32, 0.32, festivalGate)
+    block('#fff3ce', -17.98, 2.81, festivalZ + side * 0.74, 0.4, 0.25, 0.24, festivalGate)
+    for (const face of [-1, 1]) {
+      block('#ef684e', -18 + face * 0.35, 2.67, festivalZ + side * 1.3, 0.16, 0.29, 0.42, festivalGate)
+      block('#ffe7b4', -18 + face * 0.37, 3.35, festivalZ + side * 1.26, 0.2, 0.32, 0.33, festivalGate)
+      block('#253344', -18 + face * 0.5, 3.35, festivalZ + side * 1.26, 0.095, 0.13, 0.12, festivalGate)
+    }
+  }
+  block('#319d93', -18, 3.08, festivalZ, 0.74, 0.36, 3.25, festivalGate)
+  block('#ef684e', -18, 2.89, festivalZ, 0.76, 0.16, 2.72, festivalGate)
+  block('#278e89', -18, 3.29, festivalZ, 0.61, 0.24, 2.38, festivalGate)
+  block('#ef8b73', -18, 0.067, festivalZ, 0.6, 0.012, 2.56, festivalGate)
+  const festivalAnglers: Mesh[] = []
+  // Fishing bench, grill and dockside crane.
+  block('#765038', -29.8, 0.47, 27.15, 0.65, 0.18, 2.2, festivalAnglers)
+  for (const z of [26.45, 27.85]) {
+    block('#35696b', -29.8, 0.75, z, 0.38, 0.52, 0.42, festivalAnglers)
+    block('#d9a778', -29.8, 1.11, z, 0.31, 0.31, 0.31, festivalAnglers)
+    block('#edcf79', -29.8, 1.29, z, 0.47, 0.11, 0.51, festivalAnglers)
+  }
+  block('#ede5c9', -29.47, 0.94, 27.85, 0.04, 0.38, 0.42, festivalAnglers)
+  const festivalGrill: Mesh[] = []
+  block('#b85842', -27, 0.6, 33.35, 1.65, 1.08, 0.92, festivalGrill)
+  block('#37383d', -27, 1.18, 33.35, 1.72, 0.14, 0.99, festivalGrill)
+  for (let i = 0; i < 6; i++) block('#e39a61', -27.6 + i * 0.23, 1.26, 33.35, 0.055, 0.03, 0.78, festivalGrill)
+  block('#ffd36e', -27.1, 1.28, 33.35, 0.84, 0.07, 0.27, festivalGrill)
+  block('#ffe6bb', -26.95, 1.25, 34.12, 0.32, 0.44, 0.3, festivalGrill)
+  block('#fff5e4', -26.95, 1.61, 34.12, 0.36, 0.3, 0.34, festivalGrill)
+  block('#fff5e4', -26.63, 1.32, 33.87, 0.2, 0.05, 0.2, festivalGrill)
+  const crane = [
+    tint(box('festival crane chassis', -29.8, 0.43, 33.4, 1.35, 0.52, 0.84, solid), '#e6a949'),
+    tint(box('festival crane cab', -29.45, 0.85, 33.4, 0.48, 0.48, 0.67, solid), '#315762'),
+    tint(box('festival crane boom', -29.72, 1.27, 33.4, 0.22, 1.68, 0.22, solid), '#d18b37'),
+    tint(box('festival crane arm', -30.12, 2.17, 33.4, 1.2, 0.21, 0.19, solid), '#efba55'),
+    tint(box('festival crane cable', -30.65, 1.81, 33.4, 0.04, 0.64, 0.04, solid), '#55413b'),
+    tint(box('festival crane bobber', -30.65, 1.46, 33.4, 0.26, 0.25, 0.26, solid), '#ef684e'),
+  ]
+  for (const dx of [-0.43, 0.43]) for (const dz of [-0.42, 0.42]) {
+    crane.push(tint(box('festival crane wheel', -29.8 + dx, 0.23, 33.4 + dz, 0.31, 0.33, 0.18, solid), '#253344'))
+  }
 
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
+  for (const x of [-30.65, -25.45]) for (const z of [25.55, festivalZ, 34.85]) {
+    block('#775337', x, foundationY / 2, z, 0.38, -foundationY, 0.38)
+  }
 
   // Coastal lookout balcony extending out over the ocean on the right side.
   block('#c49368', 19.3 + balconyOffset, -0.025, 31.0, 5.2, 0.14, 7.4)
@@ -407,7 +464,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (const bench of scenery.benches) {
     const { x, z, hx, hz } = centre(bench)
     const outside = z > wallZ
-    const seat = outside ? '#b77252' : '#dd7c65'
+    const seat = outside ? '#b77252' : '#b98173'
     const batch = outside ? addModule('bench', {
       position: [x, 0, z], scale: [hx * 2 / 2.2, 1, hz * 2 / 0.57], rotation: Math.PI,
     }) : fillers
@@ -686,6 +743,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       stallModule('stringMachine', 'stringMachine', 'strings', 1.03),
     ],
   }
+  const festivalModels = [
+    { name: 'gate', x: -18, y: 0, z: festivalZ, url: new URL('./assets/festival/gate.glb', import.meta.url).href, fallback: merge(festivalGate, solid) },
+    { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
+    { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
+    { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
+  ].map(piece => {
+    piece.fallback.name = `festival ${piece.name} fallback`
+    return { ...piece, model: null as TransformNode | null }
+  })
+
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
   const lampsMerged = merge(lamps, glow)
@@ -1092,6 +1159,48 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   let reduced = false
   const fxState = { bloom: false, reflections: false, shadows: false, waving: false }
   let hasGate = false
+  let craneUnlocked = false
+  function showFestival() {
+    for (const piece of festivalModels) {
+      const visible = enabled && (piece.name !== 'crane' || craneUnlocked)
+      piece.fallback.setEnabled(visible && !piece.model)
+      piece.model?.setEnabled(visible)
+    }
+  }
+  function refreshFestival() {
+    craneUnlocked = (loadFestival().album & 7) === 7
+    setFestivalCrane(craneUnlocked)
+    showFestival()
+  }
+  const festivalLifetime = new AbortController()
+  scene.onDisposeObservable.addOnce(() => festivalLifetime.abort())
+  async function loadFestivalModels() {
+    const { loadGlb } = await import('./loadGlb')
+    await Promise.all(festivalModels.map(async piece => {
+      try {
+        const asset = await loadGlb(scene, piece.url, festivalLifetime.signal)
+        if (scene.isDisposed || festivalLifetime.signal.aborted || !asset.meshes.some(mesh => mesh.getTotalVertices())) {
+          asset.dispose()
+          return
+        }
+        const model = new TransformNode(`festival ${piece.name}`, scene)
+        model.position.set(piece.x, piece.y, piece.z)
+        asset.addAllToScene()
+        for (const root of asset.rootNodes) root.parent = model
+        for (const mesh of asset.meshes) {
+          mesh.isPickable = false
+          mesh.receiveShadows = true
+        }
+        piece.model = model
+        showFestival()
+      } catch (error) {
+        if (!festivalLifetime.signal.aborted) console.warn(`Festival ${piece.name} model unavailable.`, error)
+      }
+    }))
+  }
+  refreshFestival()
+  window.addEventListener(festivalProgressEvent, refreshFestival)
+  scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalProgressEvent, refreshFestival))
   function apply() {
     const motion = fxState.waving && !reduced
     fxUniforms.wave = motion ? 1 : 0
@@ -1107,6 +1216,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     for (const mesh of rendered) mesh.setEnabled(enabled)
     skyDome.setNight(currentNight, enabled)
     gateSignMesh.setEnabled(enabled && hasGate)
+    showFestival()
     entryFallback.setEnabled(enabled)
     shapes.round.setEnabled(enabled && !hasCoastalTrees)
     for (const flower of flowerMeshes) flower.setEnabled(enabled && !hasVoxelFlowers)
@@ -1129,6 +1239,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   apply()
   return {
+    get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
     animateVisitors,
@@ -1137,6 +1248,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
       await Promise.allSettled([
+        loadFestivalModels(),
         loadClubProps(scene, props, {
           onGate: () => { hasGate = true; apply() },
           replaceTrees: () => { hasCoastalTrees = true },

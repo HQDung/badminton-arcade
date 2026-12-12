@@ -1,0 +1,93 @@
+html:has(.fishing) { overflow: hidden; }
+.fishing {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  grid-template: auto auto 16px minmax(200px, 1fr) auto / minmax(0, 580px);
+  justify-content: center;
+  gap: 8px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  overflow: auto;
+  background: #151f33;
+  color: #fff5d9;
+}
+.fishing-header, .fishing-stats { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fishing-header h1 { font-size: clamp(19px, 5vw, 29px); margin: 0; }
+.fishing-header button { flex: none; }
+.fishing-stats { font-size: 14px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.fishing-stats b { color: #ffdb8c; }
+.fishing-stats [data-urgent="true"] b { color: #ff9e85; }
+.fishing-scene { position: relative; min-height: 0; background: #203c50; border-radius: 12px; overflow: hidden; }
+.fishing-scene canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: crosshair; }
+.fishing-controls { display: grid; gap: 6px; }
+.fishing .primary { justify-content: center; }
+.fishing-cast[hidden] { visibility: hidden; display: flex; }
+.fishing-cast[aria-disabled="true"] { opacity: .75; }
+.fishing-catch {
+  grid-row: 3;
+  grid-column: 1;
+  align-self: center;
+  justify-self: center;
+  margin: 0;
+  background: #151f33;
+  color: #ffebae;
+  font-size: 13px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.fishing-catch:empty { visibility: hidden; }
+.fishing-stats { grid-row: 2; grid-column: 1; }
+.fishing-instructions { text-align: center; margin: 0; font-size: 13px; min-height: 1.25em; }
+.fishing-values { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.fishing-values b { color: #ffdb8c; }
+.fishing-result {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 8px;
+  overflow: auto;
+  background: #16283aeb;
+  padding: 10px;
+}
+.fishing-result :is(h2, p, ul) { margin: 0; }
+.fishing-result ul { padding: 0; list-style: none; font-size: 14px; width: min(220px, 100%); }
+.fishing-result li { display: flex; justify-content: space-between; }
+
+@media (orientation: landscape) and (min-width: 620px) {
+  .fishing {
+    grid-template: auto auto minmax(25px, 1fr) auto / minmax(0, min(64%, calc((100dvh - 24px) * 640 / 520))) minmax(190px, 260px);
+    column-gap: 16px;
+  }
+  .fishing-scene { grid-area: 1 / 1 / -1 / 2; min-height: 230px; }
+  .fishing-header { grid-area: 1 / 2; flex-wrap: wrap; }
+  .fishing-stats { grid-area: 2 / 2; }
+  .fishing-catch { grid-area: 3 / 2; align-self: start; }
+  .fishing-controls { grid-area: 4 / 2; }
+}
+
+@media (min-width: 330px) and (min-height: 365px) {
+  .fishing-values { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); gap: 2px 12px; }
+  .fishing-values li { display: flex; gap: 4px; align-items: center; }
+  .fishing-values li::before {
+    content: '';
+    width: 24px;
+    height: 18px;
+    background: url('./assets/fishing/sunset-catch.png') 0 0 / 48px 72px no-repeat;
+    image-rendering: pixelated;
+  }
+  .fishing-values [data-kind='puffer']::before { background-position-y: -18px; }
+  .fishing-values [data-kind='gold']::before { background-position-y: -36px; }
+  .fishing-values [data-kind='boot']::before { background-position-y: -54px; }
+}
+
+.fishing-scene canvas, .fishing-cast { touch-action: none; user-select: none; }
+.fishing-cast[data-cue="warning"] { background: #ffc461; color: #271d30; }
+.fishing-cast[data-cue="release"] { background: #ff947c; color: #271d30; }
+.fishing-album { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.fishing-album figure { text-align: center; margin: 0; padding: 4px 8px; border: 2px solid #8292a1; font-size: 11px; }
+.fishing-album figure[data-unlocked="true"] { background: #386676; border-color: #ffd783; }
+.fishing-album span { display: block; font-size: 22px; }
+.fishing-album img { display: block; width: 96px; height: 36px; object-fit: cover; }

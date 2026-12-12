@@ -1,0 +1,59 @@
+import { rodX, rodY, giantBits, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+
+export function makeFishingRun(seed: number, festival: FestivalProgress = { motor: false, album: 0 }): FishingRun {
+  let state = seed >>> 0
+
+  function fish(kind: CatchKind, y: number, span: number, speed: number, start?: number): Fish {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    const offset = start ?? state / 2 ** 32 * Math.PI * 2
+    return { kind, readyAt: 0, x: rodX + span * Math.sin(offset), y, span, speed, offset, direction: Math.cos(offset) >= 0 ? 1 : -1 }
+  }
+
+  const giant = !(festival.album & 1) ? 'grouper' : !(festival.album & 2) ? 'balloon'
+    : !(festival.album & 4) ? 'tuna' : !(festival.album & 8) ? 'whale'
+    : (['grouper', 'balloon', 'tuna', 'whale'] as const)[seed >>> 0 & 3]
+  return {
+    festival, held: false, fightAt: 0, pulled: 0, beatPull: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
+    anchor: festival.album !== 0, joke: seed % 2 ? 'lid' : 'octopus',
+    phase: 'aim', started: false, elapsed: 0, motion: 0, carry: 0,
+    angle: 0, distance: 0, hookX: rodX, hookY: rodY,
+    lateSchool: false,
+    fish: [
+      fish('minnow', 191, 80, 0.0009, -0.12),
+      fish('minnow', 235, 135, 0.0011),
+      fish('puffer', 284, 164, 0.00087),
+      fish('boot', 339, 95, 0),
+      fish('minnow', 316, 135, 0.00125),
+      fish('puffer', 388, 209, 0.00076),
+      fish('gold', 439, 258, 0.00145),
+      fish('gold', 479, 269, 0.0012),
+      fish(giant, 464, 250, 0.00074),
+    ],
+    caught: null, count: { minnow: 0, puffer: 0, gold: 0, boot: 0, grouper: 0, balloon: 0, tuna: 0, whale: 0 }, score: 0, feedback: null, feedbackAt: -Infinity,
+  }
+}
+
+export function readFestival(value: string | null): FestivalProgress {
+  try {
+    const saved = JSON.parse(value ?? 'null')
+    return { motor: saved?.motor === true, album: Number.isInteger(saved?.album) ? saved.album & 15 : 0 }
+  } catch {
+    return { motor: false, album: 0 }
+  }
+}
+
+export function festivalProgress(run: FishingRun, previous: FestivalProgress): FestivalProgress {
+  let album = previous.album
+  for (const kind of ['grouper', 'balloon', 'tuna', 'whale'] as const) {
+    if (run.count[kind]) album |= giantBits[kind]
+  }
+  return { album, motor: previous.motor || run.score >= 500 }
+}
+
+export const festivalKey = 'badminton-arcade.fishing-festival'
+export const festivalProgressEvent = 'fishing-festival-progress'
+
+export function loadFestival() {
+  try { return readFestival(localStorage.getItem(festivalKey)) }
+  catch { return readFestival(null) }
+}

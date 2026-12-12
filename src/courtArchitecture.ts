@@ -16,7 +16,7 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
   const steel = paint('court architecture frame', '#e5ddcb')
   const stone = paint('court architecture stone', '#dadad4')
   const warmLight = paint('court architecture floodlight', '#f9ba81', 0.85)
-  const seat = paint('court architecture seat', '#dd7c65')
+  const seat = paint('court architecture seat', '#b98173')
 
   function add(name: CourtModuleName, placement: StaticPlacement, fallback: Mesh[]) {
     const placements = placementLists.get(name) ?? []

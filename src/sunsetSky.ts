@@ -97,11 +97,11 @@ export function makePlazaPaverTexture(scene: Scene, uScale = 10, vScale = 6) {
   const tex = new DynamicTexture('sunset pixel pavers 128', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
   const ctx = tex.getContext()
   // Warm terracotta mortar/grout base
-  ctx.fillStyle = '#7c503a'
+  ctx.fillStyle = '#9a7259'
   ctx.fillRect(0, 0, size, size)
 
   const shades = ['#e3ae80', '#d89d70', '#ce9066', '#ebb98c', '#dc9e72', '#d2956b']
-  const highlights = ['#f5cca2', '#ecc094', '#e5b386', '#f7d4ae', '#efc398', '#e8b68a']
+  const highlights = ['#e6b68d', '#ddab82', '#d6a27a', '#ebbe96', '#e0af87', '#d8a67e']
   const lowlights = ['#b67b55', '#aa704d', '#a26746', '#be835c', '#b07550', '#a76c4a']
   const rows = 8
   const rowH = size / rows // 16px per course

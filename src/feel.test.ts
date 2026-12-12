@@ -60,6 +60,16 @@ describe('Đợt 1 — Cảm giác Flappy Bird & Đèn mốc chuỗi Minecraft',
     expect(opponentTelegraph('lift', 200).kind).toBe('standard')
   })
 
+  it.each(['drive', 'lift'] as const)('joins the %s wind-up and follow-through at the neutral contact pose', reply => {
+    for (const at of [-561, -560, -1, 0, 1, 89, 90, 91]) {
+      const { crouch, lean, swingOffset, windupLift } = opponentTelegraph(reply, at)
+      for (const offset of [crouch, lean, swingOffset, windupLift]) {
+        expect(Math.abs(offset)).toBeLessThan(0.001)
+      }
+    }
+    expect(Math.abs(opponentTelegraph(reply, 45).swingOffset)).toBeGreaterThan(0.1)
+  })
+
   it('maps streak milestones to camera-facing LED light tiers (0 for <5, 1 for 5–9, 2 for 10+)', () => {
     expect(streakSignTier(0)).toBe(0)
     expect(streakSignTier(streakLightTier1 - 1)).toBe(0)

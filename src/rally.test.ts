@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { hitWindow, isPerfect, judge, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Side } from './game'
 import { scoreMultiplier } from './feel'
-import { autoDepthTarget, brunoUnlockScore, brunoUnlockStreak, clutchZoneRatio, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, hasFireSmashCue, inRacketReach, isClutchTiming, isGiantShuttle, lineCallAt, makeRallyMatch, missReason,
-  perfectWindowFloor, predictionFloorPoint, pressureStreakStart, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
+import { autoDepthTarget, brunoUnlockScore, brunoUnlockStreak, chainGoal, clutchZoneRatio, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, hasFireSmashCue, inRacketReach, incomingContact, isClutchTiming, isGiantShuttle, lineCallAt, makeRallyMatch, missedRally, missReason, openCornerLesson,
+  perfectWindowFloor, predictionFloorPoint, pressureStreakStart, quickPlayGoal, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
   receiveDepth, receiverDepths, receiverPosition, receiveSpacing, receiveX, releaseAt, returnLaunchAt, rivalUnlocked, runGoals, serveWalkProgress, splitStepTarget,
   streakTimingWindows, swingRecoveryMs, lifeLossPauseMs, opponentZ } from './rally'
 
@@ -290,6 +290,49 @@ describe('Phần B — Phương án A: Săn Điểm Sinh Tử Vô Tận (1 đố
     expect(lineCallAt({ x: 0, y: 0, z: 5 })).toBeUndefined()
   })
 
+  it.each(['hit', 'miss'])('teaches movement in Quick Play after an opening %s', (opening) => {
+    const match = makeRallyMatch('kiki', { instant: true, teachMovement: true, quickPlaySeed: 0 })
+    const first = match.state
+    const openingCueAt = first.feed.contact - timingWindowFor(first.feed)
+    expect(first.feed.start).toBe(520)
+    expect(first.receive).toBe(0)
+    expect(guidedReceive(first)).toBe(true)
+    expect(openingCueAt).toBeLessThanOrEqual(4000)
+    expect(rallyCue(first, openingCueAt, 0)).toBe('open')
+
+    const outcome = opening === 'hit'
+      ? match.swing(first.feed.contact, first.cover, 0)
+      : match.advance(releaseAt(first.feed) + 1, 0)
+    if (outcome.phase !== 'return' && outcome.phase !== 'drop') throw new Error('Expected the opening outcome')
+    expect(outcome.phase).toBe(opening === 'hit' ? 'return' : 'drop')
+    const second = match.advance(outcome.until, 0)
+    expect(second).toMatchObject({ phase: 'incoming', receive: 1, positionLesson: 'move' })
+    const delayed = second.feed.contact + 5000
+    expect(match.advance(delayed, 0)).toBe(second)
+    expect(rallyCue(second, second.feed.contact)).toBe('closed')
+
+    const lane = receiveX(second.receive)
+    const confirmed = match.advance(delayed, lane)
+    expect(confirmed).toMatchObject({ phase: 'incoming', positionLesson: 'confirm', lives: outcome.lives })
+    const resumed = match.advance(confirmed.feed.start, lane)
+    expect(resumed).toMatchObject({ phase: 'incoming', positionLesson: undefined })
+    expect(rallyCue(resumed, resumed.feed.contact, lane)).toBe('precise')
+    expect(openCornerLesson(resumed, resumed.feed.start, true)).toBe(false)
+
+    const hit = match.swing(resumed.feed.contact, resumed.cover, lane)
+    if (hit.phase !== 'return') throw new Error('Expected the movement lesson return')
+    const third = match.advance(hit.until, lane)
+    expect(third.feedNumber).toBe(3)
+    expect(openCornerLesson(third, third.feed.start, false)).toBe(false)
+    expect(openCornerLesson(third, third.feed.start, true)).toBe(true)
+    expect(openCornerLesson(third, third.feed.contact - 719, true)).toBe(false)
+    const corner = match.swing(third.feed.contact, other(third.cover), receiveX(third.receive))
+    if (corner.phase !== 'return') throw new Error('Expected the open-corner return')
+    expect(corner.openCorner).toBe(true)
+    const fourth = match.advance(corner.until)
+    expect(openCornerLesson(fourth, fourth.feed.start, true)).toBe(false)
+  })
+
   it('returns center split-step target (0) after every valid return from Left, Center, or Right', () => {
     expect(splitStepTarget()).toBe(0)
     const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
@@ -297,6 +340,7 @@ describe('Phần B — Phương án A: Săn Điểm Sinh Tử Vô Tận (1 đố
     for (const expectedLane of [0, 1, -1] as const) {
       const incoming = match.state
       expect(incoming.receive).toBe(expectedLane)
+      expect(openCornerLesson(incoming, incoming.feed.start, true)).toBe(false)
       const hitX = receiveX(expectedLane)
       const returned = match.swing(incoming.feed.contact, incoming.cover, hitX)
       expect(returned.phase).toBe('return')
@@ -594,6 +638,12 @@ describe('Đối thủ Bruno — mở khóa và nhịp đánh riêng', () => {
 })
 
 describe('Mục tiêu một lượt chơi', () => {
+  it('caps Kiki challenge progress at five and distinguishes completion', () => {
+    expect(chainGoal(4)).toMatchObject({ target: 5, progress: 4, done: false })
+    expect(chainGoal(5)).toMatchObject({ target: 5, progress: 5, done: true })
+    expect(chainGoal(8)).toEqual(chainGoal(5))
+  })
+
   it('reports open-corner, streak and Fire Smash goals with progress', () => {
     const match = makeRallyMatch('kiki', { teachMovement: false, instant: true })
     for (let stroke = 1; stroke <= 4; stroke++) {
@@ -609,4 +659,131 @@ describe('Mục tiêu một lượt chơi', () => {
     expect(goals[1]).toMatchObject({ target: 5, progress: review.bestStreak, done: review.bestStreak >= 5 })
     expect(goals[2]).toMatchObject({ target: 1, progress: 1, done: true })
   })
+})
+
+describe('Quick Play', () => {
+  type Match = ReturnType<typeof makeRallyMatch>
+
+  function hit(match: Match, side: Side, offset = 65) {
+    const before = match.state
+    const lane = receiveX(before.receive)
+    const returned = match.swing(before.feed.contact + offset, side, lane)
+    if (returned.phase !== 'return') throw new Error(`Expected return at feed ${before.feedNumber}`)
+    return match.advance(returned.until, lane)
+  }
+
+  function trace(seed?: number, opponent: 'kiki' | 'bruno' = 'kiki', count = 24) {
+    const match = makeRallyMatch(opponent, { instant: true, quickPlaySeed: seed })
+    expect(match.state.feed.start).toBe(520)
+    const feeds = []
+    for (let n = 1; n <= count; n++) {
+      const state = match.state
+      expect(state).toMatchObject({ phase: 'incoming', positionLesson: undefined })
+      feeds.push({
+        receive: state.receive, reply: state.reply,
+        duration: state.feed.contact - state.feed.start, window: timingWindowFor(state.feed),
+      })
+      hit(match, other(state.cover))
+    }
+    return feeds
+  }
+
+  it('keeps retry fast, varies seeded feeds and tightens the window after feed three', () => {
+    const normal = trace()
+    const quick = trace(0)
+    expect(quick.slice(0, 3)).toEqual(normal.slice(0, 3))
+    expect(quick.slice(3, 10).map(feed => feed.window)).toEqual([154, 154, 154, 139, 139, 139, 124])
+    expect(quick.slice(3).every(feed => feed.window < hitWindow)).toBe(true)
+    expect(quick.slice(3, 7).map(feed => feed.reply)).not.toEqual(quick.slice(7, 11).map(feed => feed.reply))
+    expect(new Set(quick.slice(3).map(feed => feed.reply))).toEqual(new Set(['drive', 'lift', 'cross', 'short']))
+    expect(new Set(quick.slice(3).map(feed => feed.receive))).toEqual(new Set([-1, 0, 1]))
+    expect(trace(0)).toEqual(quick)
+    expect(trace(5).slice(3)).not.toEqual(quick.slice(3))
+    expect(trace(5, 'bruno')).toEqual(trace(undefined, 'bruno'))
+  })
+
+  it('speeds up over 36 seeded runs while leaving time to react and cross the required distance', () => {
+    const runs = Array.from({ length: 36 }, (_, seed) => trace(seed))
+    for (const feeds of runs) {
+      feeds.slice(3).forEach((feed, index) => {
+        const distance = Math.abs(receiveX(feed.receive) - receiveX(feeds[index + 2].receive))
+        expect(feed.duration - feed.window - distance / 0.0066).toBeGreaterThanOrEqual(250)
+      })
+    }
+    const average = (first: number, last: number) => {
+      const range = runs.flatMap(feeds => feeds.slice(first - 1, last))
+      return range.reduce((sum, feed) => sum + feed.duration, 0) / range.length
+    }
+    expect(average(7, 10)).toBeLessThanOrEqual(1120)
+    expect(average(13, 24)).toBeLessThanOrEqual(950)
+  })
+
+  it('punishes repeated covered returns, rewards open corners and gives a recovery lob after Fire Smash', () => {
+    const play = (aim: 'covered' | 'open' | 'fire') => {
+      const match = makeRallyMatch('kiki', { instant: true, quickPlaySeed: 1 })
+      for (let n = 1; n <= 3; n++) {
+        const { cover } = match.state
+        hit(match, aim === 'covered' ? cover : other(cover), aim === 'fire' || (aim === 'open' && n === 3) ? 0 : 65)
+      }
+      return match.state
+    }
+    const covered = play('covered')
+    const open = play('open')
+    const fire = play('fire')
+    expect(covered.reply).toBe('drive')
+    expect(open.reply).toBe('lift')
+    expect(open.points).toBeGreaterThan(covered.points)
+    expect(open.feed.contact - open.feed.start).toBeGreaterThan(covered.feed.contact - covered.feed.start)
+    expect(fire.reply).toBe('lift')
+    expect(fire.feed.contact - fire.feed.start).toBeGreaterThan(open.feed.contact - open.feed.start)
+  })
+
+  it('keeps the difficulty tier after a miss and advances only past the saved Quick Play best', () => {
+    const match = makeRallyMatch('kiki', { instant: true, quickPlaySeed: 0 })
+    for (let n = 1; n <= 7; n++) hit(match, other(match.state.cover))
+    const before = match.state
+    const drop = match.advance(releaseAt(before.feed) + 1, receiveX(before.receive))
+    if (drop.phase !== 'drop') throw new Error('Expected a miss')
+    const recovered = match.advance(drop.until, receiveX(before.receive))
+    expect(recovered).toMatchObject({ stroke: 9, lives: 2, streak: 0, bestStreak: 7 })
+    expect(timingWindowFor(recovered.feed)).toBe(timingWindowFor(before.feed))
+    expect(recovered.feed.start).toBeGreaterThan(drop.until)
+    expect(quickPlayGoal(0)).toBe(4)
+    expect(quickPlayGoal(3)).toBe(4)
+    expect(quickPlayGoal(Math.max(7, 2))).toBe(8)
+    expect(quickPlayGoal(8)).toBe(9)
+  })
+})
+
+it.each(['kiki', 'bruno'] as const)('lands missed %s feeds without reversing, and joins hit flights at contact', opponent => {
+  const match = makeRallyMatch(opponent, { instant: true })
+  for (let i = 0; i < 60; i++) {
+    const incoming = match.state
+    if (incoming.phase !== 'incoming') throw new Error('Expected an incoming feed')
+    const drop = missedRally(incoming)
+    const release = releaseAt(incoming.feed)
+    expect(rallyShuttle(incoming, release)).toEqual(drop.from)
+    let previous = rallyShuttle(incoming, incoming.feed.contact)
+    for (let step = 1; step <= 24; step++) {
+      const at = incoming.feed.contact + (drop.until - incoming.feed.contact) * step / 24
+      const point = rallyShuttle(drop, at)
+      expect(point.z).toBeGreaterThanOrEqual(previous.z)
+      expect(point.y).toBeLessThanOrEqual(previous.y)
+      expect(point.x).toBeGreaterThanOrEqual(Math.min(drop.from.x, drop.to.x, incomingContact(incoming).x) - 1e-9)
+      expect(point.x).toBeLessThanOrEqual(Math.max(drop.from.x, drop.to.x, incomingContact(incoming).x) + 1e-9)
+      previous = point
+    }
+    const contact = incomingContact(incoming)
+    const reachX = contact.x + (contact.x - incoming.launch.x) * Math.min(0.24, (release - incoming.feed.contact) / (incoming.feed.contact - incoming.feed.start))
+    expect(drop.from.x).toBeCloseTo(reachX, 10)
+    const lane = receiveX(incoming.receive)
+    const withinReach = Math.abs(reachX - lane) <= 1.25 && drop.from.y >= 1.05 && drop.from.y <= 3.15
+    expect(inRacketReach(incoming, release, lane)).toBe(withinReach)
+    expect(previous).toMatchObject({ x: expect.closeTo(drop.to.x, 10), z: expect.closeTo(drop.to.z, 10), y: expect.closeTo(drop.to.y, 10) })
+    const at = incoming.feed.contact
+    const returned = match.swing(at, incoming.cover, receiveX(incoming.receive))
+    if (returned.phase !== 'return') throw new Error('Expected a successful return')
+    expect(rallyShuttle(returned, at)).toEqual(rallyShuttle(incoming, at))
+    match.advance(returned.until, receiveX(incoming.receive))
+  }
 })

@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { brunoUnlockScore, brunoUnlockStreak, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, rivalUnlocked, runGoals } from './rally'
+import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
 import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './grip'
 import type { Grip } from './grip'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
+import { Fishing } from './SunsetCatch'
 import { computeJoystick } from './joystick'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
@@ -62,6 +63,7 @@ const initialPvpState: PvpState = {
 const movementKey = 'badminton-arcade.movement'
 const bestScoreKey = 'badminton-arcade.best-score'
 const bestStreakKey = 'badminton-arcade.best-streak'
+const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
 
@@ -110,6 +112,7 @@ function rallyMessage(state: RallyState) {
       if (state.fireSmash) return `FIRE SMASH! +${gain}`
       if (state.clutchSave) return `Clutch save! +${gain}`
       if (state.openCorner) return `Perfect · Open corner +${gain}`
+      if (state.perfectCharge > 0) return `Perfect · +${gain}`
       if (state.depth === 'short') return `Good · Short return +${gain}`
       return `Good · +${gain}`
     }
@@ -136,6 +139,7 @@ export function App() {
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
   const enterButton = useRef<HTMLButtonElement>(null)
+  const courtMenuDialog = useRef<HTMLDivElement>(null)
   const leftButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
   const finishedAtRef = useRef(0)
@@ -150,6 +154,9 @@ export function App() {
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
   const [onDeck, setOnDeck] = useState(false)
+  const [atFishingSpot, setAtFishingSpot] = useState(false)
+  const [fishingOpen, setFishingOpen] = useState(false)
+  const fishButton = useRef<HTMLButtonElement>(null)
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
@@ -170,6 +177,10 @@ export function App() {
   const [newStreakRecord, setNewStreakRecord] = useState(false)
   const [newBruno, setNewBruno] = useState(false)
   const rivalRef = useRef<Opponent>('kiki')
+  const soloShipCourt = useRef(false)
+  const soloChallenge = useRef(false)
+  const quickPlayBest = useRef<number | null>(null)
+  const quickPlayTarget = useRef<number | null>(null)
   const brunoBeforeRun = useRef(false)
   const [grip, setGrip] = useState(() => readGrip(readSetting(gripSettingKey), readSetting(legacyGripQuestKey)))
   const gripRef = useRef(grip)
@@ -179,13 +190,21 @@ export function App() {
   const shownTier = streakSignTier(shownStreak)
   const shownTierLabel = streakTierLabel(shownStreak)
   const shownMultiplier = scoreMultiplier(shownStreak)
-  const pointPop = !pvp.active && phase === 'playing' && rally?.phase === 'return' ? rally.lastPointsDelta ?? 0 : 0
+  const challenge = !pvp.active && soloChallenge.current ? chainGoal(review?.bestStreak ?? rally?.bestStreak ?? 0) : undefined
+  const quickTarget = !pvp.active ? quickPlayTarget.current : null
+  const quickProgress = review?.bestStreak ?? rally?.bestStreak ?? 0
+  const highlightWinner = review?.highlight?.winner
+  const highlightPoints = highlightWinner?.lastPointsDelta
+  const runHighlight = highlightWinner?.fireSmash
+    ? `Fire Smash${highlightPoints !== undefined ? ` · +${highlightPoints}` : ''}`
+    : review?.fireSmashCount ? `Fire Smash ×${review.fireSmashCount}`
+      : highlightWinner ? `${highlightWinner.shot.side === 'left' ? 'Left' : 'Right'} corner winner${highlightPoints !== undefined ? ` · +${highlightPoints}` : ''}`
+        : review?.clutchCount ? 'Last-second save' : undefined
   const brunoOpen = rivalUnlocked('bruno', bestStreak, bestScore)
   const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const menuOpen = walking && courtMenu.step !== 'closed'
-  const roomMenuOpen = walking && courtMenu.step === 'pvp'
   const missed = review?.miss
   const incoming = !pvp.active && rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
@@ -198,14 +217,10 @@ export function App() {
   const moveDir = needsMove && guide.adjustX ? (receive === -1 ? 'left' : receive === 1 ? 'right' : 'center') : undefined
   const breakReason = review?.lastBreakReason ?? (missed ? missReason(missed.drop) : undefined)
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
-  const cornerHint = openCorner ? `Open ${openCorner} corner` : ''
+  const cornerHint = openCorner ? `Aim ${openCorner} · Perfect earns bonus points` : ''
   const movementCue = needsMove ? moveHint : ''
-  const rallyNotice = !pvp.active && rally && (rally.phase !== 'return' || !rally.openCorner) ? rallyMessage(rally) : ''
-  const tutorial = incoming?.feedNumber !== undefined && incoming.feedNumber <= 3
-  const showGesture = tutorial && incoming.feedNumber === 2
-  const showFireSmash = !pvp.active && phase === 'playing' && rally?.phase === 'return' && rally.fireSmash
-  const showClutchSave = !pvp.active && phase === 'playing' && rally?.phase === 'return' && rally.clutchSave
-  const showPerfectBonus = !pvp.active && phase === 'playing' && rally?.phase === 'return' && !rally.fireSmash && !rally.clutchSave && rally.perfectCharge > 0
+  const rallyNotice = !pvp.active && rally ? rallyMessage(rally) : ''
+  const showGesture = guide.positionLesson === 'move'
   const showArenaStreak = pvp.active && shownStreak >= 2
   const perfectCharge = !pvp.active && phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
   const fireReady = perfectCharge === 2 && rally !== undefined && hasFireSmashCue(rally)
@@ -218,8 +233,9 @@ export function App() {
     : swingMiss ? reasonLabel(swingMiss)
     : timingWindow ? (incoming && openingServe(incoming) ? 'TAP TO HIT!' : 'TAP!')
       : guide.positionLesson === 'confirm' ? 'IN POSITION ✓'
-        : (tutorial && cornerHint) || movementCue || rallyNotice || ''
-  const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !(tutorial && cornerHint) ? moveDir : undefined
+        : cornerHint || movementCue || rallyNotice ||
+          (incoming && openingServe(incoming) ? 'Tap when the ring lights up' : '')
+  const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
 
 
   useEffect(() => {
@@ -234,6 +250,7 @@ export function App() {
         onSwingMiss: setSwingMiss,
         onHall: setInHall,
         onDeck: setOnDeck,
+        onFishingSpot: setAtFishingSpot,
         onStringCounter: setAtStringCounter,
         onJuiceCounter: setAtJuiceCounter,
         onGateApproach: (near) => {
@@ -254,6 +271,9 @@ export function App() {
           controller.current?.setLobbyMove(0, 0)
         },
         onFinish: (result) => {
+          if (quickPlayTarget.current !== null) {
+            quickPlayBest.current = keepBestNumber(quickPlayBestKey, quickPlayBest.current ?? 0, result.bestStreak).best
+          }
           setReview(result)
           const nextScore = keepBestNumber(bestScoreKey, bestScoreRef.current, result.points)
           bestScoreRef.current = nextScore.best
@@ -313,7 +333,11 @@ export function App() {
   }, [phase])
 
   useEffect(() => {
-    if (!walking || menuOpen) return
+    if (menuOpen) courtMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+  }, [menuOpen, courtMenu.step])
+
+  useEffect(() => {
+    if (!walking || menuOpen || fishingOpen) return
     const surface = canvas.current!
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -329,6 +353,7 @@ export function App() {
     }
     function clear() {
       controller.current?.clearLobbyKeys()
+      controller.current?.setLobbyMove(0, 0)
       joystickPointer.current = null
       orbitPointer.current = null
       setJoystickKnob({ x: 0, y: 0, active: false })
@@ -352,7 +377,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen])
+  }, [walking, menuOpen, fishingOpen])
 
   useEffect(() => {
     courtGesture.current = null
@@ -369,10 +394,14 @@ export function App() {
     return () => window.removeEventListener('keydown', move)
   }, [phase, movement, canSwing, pvp.active])
 
-  async function start(rival: Opponent = 'kiki', enter = false, unlockAudio = true) {
+  async function start(
+    rival: Opponent,
+    { enter = false, teachMovement = enter, ship = soloShipCourt.current, challenge = false, quickPlay = false }:
+      { enter?: boolean; teachMovement?: boolean; ship?: boolean; challenge?: boolean; quickPlay?: boolean } = {},
+  ) {
     const game = controller.current
     if (!game || preparing.current) return
-    if (unlockAudio) game.unlockAudio()
+    game.unlockAudio()
     const pending = game.prepare(rival)
     if (pending) {
       preparing.current = true
@@ -392,11 +421,21 @@ export function App() {
     setNewStreakRecord(false)
     setNewBruno(false)
     rivalRef.current = rival
+    soloShipCourt.current = ship
+    soloChallenge.current = challenge
+    if (quickPlay) quickPlayBest.current ??= readBestNumber(quickPlayBestKey)
+    quickPlayTarget.current = quickPlay ? quickPlayGoal(quickPlayBest.current ?? 0) : null
     brunoBeforeRun.current = rivalUnlocked('bruno', bestStreakRef.current, bestScoreRef.current)
     setSwingMiss(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
-    game.start(rival, enter)
+    game.selectShipCourt(ship)
+    const seed = quickPlay ? Math.floor(Math.random() * 0x100000000) : undefined
+    game.start(rival, enter, teachMovement, seed)
+  }
+
+  function retrySolo() {
+    void start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null })
   }
 
   function switchGrip() {
@@ -581,6 +620,9 @@ export function App() {
   }
 
   function returnToHall() {
+    const ship = pvpRef.current.active ? onDeck : soloShipCourt.current
+    soloChallenge.current = false
+    quickPlayTarget.current = null
     if (pvpRef.current.active) {
       pvpClientRef.current?.leaveRoom()
       pvpClientRef.current?.disconnect()
@@ -589,7 +631,7 @@ export function App() {
       controller.current?.stopPvp()
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
-    controller.current?.selectShipCourt(onDeck)
+    controller.current?.selectShipCourt(ship)
     controller.current?.returnToHall('inside')
     setPhase('walking')
   }
@@ -604,7 +646,7 @@ export function App() {
     setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
   }
 
-  function closeCourtMenu() {
+  function closeCourtMenu(restoreFocus = false) {
     if (pvpRef.current.active && pvpRef.current.roomState !== 'playing') {
       pvpClientRef.current?.leaveRoom()
       pvpClientRef.current?.disconnect()
@@ -614,6 +656,7 @@ export function App() {
       controller.current?.returnToHall('inside')
     }
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
+    if (restoreFocus) requestAnimationFrame(() => enterButton.current?.focus({ preventScroll: true }))
   }
 
   async function requestCreateRoom() {
@@ -692,7 +735,7 @@ export function App() {
   }
 
   function beginJoystick(event: PointerEvent<HTMLDivElement>) {
-    if (!walking || roomMenuOpen || event.button !== 0 || joystickPointer.current) return
+    if (!walking || menuOpen || event.button !== 0 || joystickPointer.current) return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
@@ -707,7 +750,7 @@ export function App() {
 
   function moveJoystick(event: PointerEvent<HTMLDivElement>) {
     const stick = joystickPointer.current
-    if (roomMenuOpen || !stick || stick.id !== event.pointerId) return
+    if (menuOpen || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
@@ -721,7 +764,7 @@ export function App() {
   }
 
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || roomMenuOpen || event.button !== 0 || orbitPointer.current) return
+    if (!walking || menuOpen || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
     orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0 }
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
@@ -818,8 +861,23 @@ export function App() {
     setReduced(value)
   }
 
-  return (
-    <main className="arcade" data-reduced={reduced} data-lobby={walking}>
+  function openFishing() {
+    if (!atFishingSpot || menuOpen) return
+    controller.current?.setFishingOpen(true)
+    joystickPointer.current = null
+    orbitPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    setFishingOpen(true)
+  }
+
+  function closeFishing() {
+    controller.current?.setFishingOpen(false)
+    setFishingOpen(false)
+    requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
+  }
+
+  return (<>
+    <main inert={fishingOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
       <header className="masthead">
@@ -829,7 +887,7 @@ export function App() {
         </div>
         {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
           <div className="score pvp-hud" aria-label="1v1 match status">
-            <div className="score-col"><span>1vs1</span><b>{pvp.roomCode}</b></div>
+            <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
             <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
             <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
             <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
@@ -839,7 +897,6 @@ export function App() {
             <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
               <b className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
               {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
-              {pointPop > 0 && <span key={`pop-${rally!.points}`} className="point-pop" aria-hidden="true">+{pointPop}</span>}
             </div></div>
             <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
             <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
@@ -864,12 +921,13 @@ export function App() {
                 title={shownTier === 2 ? 'Tighter timing window at ×10 streak' : shownTier === 1 ? 'Points doubled from ×5 streak' : 'Reach ×5 to double points'}>
                 {shownTierLabel}
               </span>
+              {quickTarget !== null && <span className="tier-badge">
+                Streak goal · {Math.min(quickProgress, quickTarget)}/{quickTarget}
+              </span>}
+              {challenge && <span className="tier-badge">Kiki challenge · {challenge.progress}/{challenge.target}</span>}
             </div>
           ) : <span />}
           <div className="arena-badges">
-            {showFireSmash && <span key={`fire-${rally!.points}`} className="fire-badge" aria-live="polite">🔥 FIRE SMASH! +{rally!.lastPointsDelta}</span>}
-            {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Last-second save!</span>}
-            {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">{rally!.openCorner ? `+${rally!.lastPointsDelta} Perfect · Open corner!` : 'Perfect!'}</span>}
             {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={`Fire Smash charge: ${perfectCharge} out of 3`}>
               🔥 {perfectCharge}/3
             </span>}
@@ -878,9 +936,9 @@ export function App() {
             </span>}
           </div>
         </div>}
-        {walking && (
+        {walking && !menuOpen && (
           <div className="lobby">
-            {!roomMenuOpen && <div
+            <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
               aria-hidden="true"
@@ -894,7 +952,7 @@ export function App() {
                 className="virtual-joystick-knob"
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
-            </div>}
+            </div>
             <div className="lobby-zoom" aria-label="Camera zoom">
               <button className="view-button" type="button" aria-label="Zoom out" onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label="Zoom in" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
@@ -910,14 +968,19 @@ export function App() {
                 Drink Orange Juice
               </button>}
               <div className="view-controls">
-                {!inHall && !onDeck && <button className="view-button" type="button" onClick={() => controller.current?.walkToShip()}>Go to the Dock</button>}
+                {!inHall && !onDeck && <>
+                  {atFishingSpot && <button ref={fishButton} className="primary" type="button" onClick={openFishing}>Fish</button>}
+                  <button className={atFishingSpot ? 'view-button' : 'primary'} type="button" onClick={() => void start('kiki', { ship: true, teachMovement: true, quickPlay: true })}>Quick Play</button>
+                  <button className="view-button" type="button" onClick={() => controller.current?.walkToShip()}>Go to the Dock</button>
+                  {!atFishingSpot && <button className="view-button" type="button" onClick={() => controller.current?.walkToFishing()}>Fishing Spot</button>}
+                </>}
                 {(inHall || onDeck) && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Enter Ship Court' : 'Enter Court'}</button>}
               </div>
             </div>
           </div>
         )}
         {menuOpen && (
-          <div className="overlay" role="dialog" aria-modal="true" aria-label="Choose a game mode">
+          <div ref={courtMenuDialog} className="overlay" role="dialog" aria-modal="true" aria-label="Choose a game mode">
             <div className="panel court-mode-panel">
               {courtMenu.step === 'mode' ? (
                 <>
@@ -926,13 +989,19 @@ export function App() {
                   <div className="mode-actions">
                     <button className="primary" type="button" onClick={() => {
                       closeCourtMenu()
-                      void start('kiki', !onDeck)
+                      void start('kiki', { enter: !onDeck, ship: onDeck })
                     }}>
                       Play Kiki
                     </button>
+                    {onDeck && <button className="mode-secondary" type="button" onClick={() => {
+                      closeCourtMenu()
+                      void start('kiki', { ship: true, challenge: true })
+                    }}>
+                      Kiki Challenge · ×{chainGoal(0).target} streak
+                    </button>}
                     <button className="mode-secondary" type="button" disabled={!brunoOpen} onClick={() => {
                       closeCourtMenu()
-                      void start('bruno', !onDeck)
+                      void start('bruno', { enter: !onDeck, ship: onDeck })
                     }}>
                       {brunoOpen ? 'Play Bruno' : 'Play Bruno · Locked'}
                     </button>
@@ -948,7 +1017,7 @@ export function App() {
                     }))}>
                       Play 1v1
                     </button>
-                    <button className="mode-back" type="button" onClick={closeCourtMenu}>Back</button>
+                    <button className="mode-back" type="button" onClick={() => closeCourtMenu(true)}>Back</button>
                   </div>
                 </>
               ) : (
@@ -974,7 +1043,7 @@ export function App() {
                         </button>
                       )}
                       <div className="mode-actions">
-                        <button className="mode-back" type="button" onClick={closeCourtMenu}>Leave Room</button>
+                        <button className="mode-back" type="button" onClick={() => closeCourtMenu(true)}>Leave Room</button>
                       </div>
                     </div>
                   ) : (
@@ -989,7 +1058,7 @@ export function App() {
                         event.preventDefault()
                         void requestJoinRoom()
                       }}>
-                        <label className="visually-hidden" htmlFor="room-code-input">Room Code</label>
+                        <label className="room-code-label" htmlFor="room-code-input">Room code</label>
                         <input
                           id="room-code-input"
                           className="room-code-input"
@@ -998,7 +1067,7 @@ export function App() {
                           autoCapitalize="characters"
                           autoComplete="off"
                           maxLength={4}
-                          placeholder="Room code (e.g. AB23)"
+                          placeholder="AB23"
                           value={courtMenu.roomCode}
                           onChange={(event) => setCourtMenu((prev) => ({
                             ...prev,
@@ -1026,7 +1095,7 @@ export function App() {
             </div>
           </div>
         )}
-        {phase === 'playing' && <div className="lesson-cue" role="status">
+        {phase === 'playing' && <div className={`lesson-cue${pvp.active ? ' pvp-cue' : ''}`} role="status">
           {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
             data-dir={cueDir}>
             {playCue}
@@ -1048,7 +1117,7 @@ export function App() {
                   sendPvpOrAiSwing(side)
                 }
               }}>
-              <span className="tap-label">Hit <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
+              <span className="tap-label" data-timing={pvp.active || swingMiss ? undefined : timingCue}>Hit <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
             </button>
           ))}
         </div>}
@@ -1056,7 +1125,7 @@ export function App() {
           <div className="overlay" onPointerUp={(event) => {
             if (phase !== 'finished' || pvp.active) return
             if ((event.target as HTMLElement).closest('button')) return
-            if (canTapRetry(finishedAtRef.current, performance.now())) void start(rivalRef.current, false)
+            if (canTapRetry(finishedAtRef.current, performance.now())) retrySolo()
           }}>
             <div className={`panel${phase === 'finished' ? ' results' : ''}`}>
               {phase === 'finished' && pvp.active && pvp.matchEnd ? (
@@ -1086,6 +1155,7 @@ export function App() {
                     <h2>{newScoreRecord ? 'New high score!' : 'Run over!'}</h2>
                     <p className="total">{review?.points ?? rally.points} <span>points</span></p>
                     <p className="record">High score <b>{bestScore}</b> {newScoreRecord && <span className="solo-record-badge">New</span>}</p>
+                    {runHighlight && <p className="solo-run-highlight">Run highlight · {runHighlight}</p>}
                     {newStreakRecord && <p className="solo-streak-record">New streak record!</p>}
                   </div>
                   <div className="solo-result-details">
@@ -1094,8 +1164,16 @@ export function App() {
                       <span>Returns <b>{review.returns}</b></span>
                       <span>Perfect <b>{review.perfectCount}</b></span>
                     </div>}
+                    {quickTarget !== null && <p className="solo-run-highlight">
+                      {quickProgress >= quickTarget
+                        ? `Goal reached · Next: ×${quickPlayGoal(quickPlayBest.current ?? 0)} streak`
+                        : `Streak goal ×${quickTarget} · ${quickTarget - quickProgress} short`}
+                    </p>}
+                    {challenge && <p className="solo-run-highlight">
+                      Kiki challenge · {challenge.done ? 'Completed' : 'Not completed'} · {challenge.progress}/{challenge.target} streak
+                    </p>}
                     {review && <ul className="run-goals" aria-label="Run goals">
-                      {runGoals(review).map((goal) => (
+                      {runGoals(review).filter((goal) => goal.id !== 'chain' || (!challenge && quickTarget === null)).map((goal) => (
                         <li key={goal.id} data-done={goal.done} title={`${goal.label}: ${goal.progress}/${goal.target}`}
                           aria-label={`${goal.label}: ${goal.done ? 'completed' : 'in progress'}, ${goal.progress} of ${goal.target}`}>
                           {goal.done ? '✓' : '○'} {goal.label}
@@ -1110,8 +1188,8 @@ export function App() {
                     </p>}
                     <div className="result-actions">
                       <button className="primary" ref={resultButton}
-                        onClick={() => start(rivalRef.current, false)}>Play Again</button>
-                      <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Back to Deck' : 'Back to Club'}</button>
+                        onClick={retrySolo}>{challenge ? 'Retry Challenge' : 'Play Again'}</button>
+                      <button className="mode-back" onClick={returnToHall}>{soloShipCourt.current ? 'Back to Deck' : 'Back to Club'}</button>
                     </div>
                   </div>
                 </>
@@ -1135,5 +1213,6 @@ export function App() {
         </button>
       </footer>
     </main>
-  )
+    {fishingOpen && controller.current && <Fishing onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
+  </>)
 }

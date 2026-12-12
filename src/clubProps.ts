@@ -69,8 +69,8 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     ...scenery.trees.filter(({ kind }) => kind === 'round').map(({ x, z, size }, index) => ({
       x, z, height: size * 4.4, lift: index === 0 ? 0.46 : 0, turn: index * 1.6,
     })),
-    // Hero coastal tree framing the left corner of the plaza like the Sunset Resort reference.
-    { x: -13.6, z: 29.8, height: 6.2, lift: 0, turn: 0.45 },
+    // Keep the hero tree beside the festival approach so its trunk clears the gate sightline.
+    { x: -13.6, z: 26.2, height: 6.2, lift: 0, turn: 0.45 },
   ]
   const lanternSpots: Placement[] = [
     // Coastal seawall front piers

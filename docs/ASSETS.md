@@ -74,3 +74,16 @@ The GLBs are at game scale. When re-exporting with `forma-3d@0.4.2 eval --strict
 restore the empty root `face` node on each racket. Its translation is
 `[0, 0.727, 0]` for Kiki and `[0, 0.734, 0]` for Bruno, measured from the
 grip center with +Y along the shaft. Preserve this anchor when editing the hoop.
+
+### Sunset Catch Festival
+
+Arcade 3D Artist dựng bốn cụm nguyên bản cho dự án, Arcade Design duyệt bản v3 ngày 2026-12-12. Nguồn Forma nằm trong `src/assets/festival/forma/`. Xuất riêng từng cụm bằng `forma-3d@0.4.2 eval --strict`. GLB dùng mét, trục Y lên, đặt theo gốc dưới chân và giữ góc xoay 0.
+
+| Cụm | Tam giác | Byte |
+| --- | ---: | ---: |
+| Cổng | 1.454 | 159.164 |
+| Nhóm câu | 1.576 | 173.732 |
+| Bếp nướng | 1.566 | 173.344 |
+| Xe cẩu | 750 | 84.512 |
+
+Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp xong. Xe cẩu và va chạm chân xe cùng hiện khi đủ ba loài cá lớn.

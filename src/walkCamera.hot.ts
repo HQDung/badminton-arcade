@@ -1,10 +1,27 @@
-import { shipMooring } from './walkmap'
+import { festivalZ, shipMooring } from './walkmap'
 
 const vertical = Math.PI / 2
 
 // Preserve follow framing at neutral and use the entire elevation range in either direction.
 export function walkElevation(base: number, look: number) {
   return base + look * (vertical - Math.sign(look) * base)
+}
+
+// Lower the follow camera before its sightline crosses the plaza arch.
+export function plazaGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
+  return archCameraHeight(x, z, dx, dz, height, 26.6)
+}
+
+export function festivalGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
+  return archCameraHeight(z - festivalZ, x, dz, dx, height, -18)
+}
+
+function archCameraHeight(x: number, z: number, dx: number, dz: number, height: number, gateZ: number) {
+  const t = dz === 0 ? 0 : Math.max(0, Math.min(1, (gateZ - z) / dz))
+  const sideways = Math.abs(x + dx * t)
+  const depth = Math.abs(z + dz * t - gateZ)
+  const weight = Math.max(0, 1 - Math.max((sideways - 1.9) / 0.8, (depth - 0.8) / 1.2))
+  return height - Math.max(0, height - 2.15) * Math.min(1, weight)
 }
 
 // Deck-relative bounds after the lobby ship's half-turn. Leave room for the near

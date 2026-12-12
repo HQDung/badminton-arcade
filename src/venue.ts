@@ -150,7 +150,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Singles Court', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
 
   // Camera-facing Minecraft Streak LED sign + 2 flanking blocky light columns (STREAK 5+ / 10+).
   const streakTexture = new DynamicTexture('streak led texture', { width: 512, height: 96 }, scene, true)
@@ -336,7 +336,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   galleryCrowd.isPickable = false
   const poses = new Float32Array(galleryAudience.length * 16)
   const tints = new Float32Array(galleryAudience.length * 4)
-  const palette = ['#4fa3e3', '#f2c14e', '#65c47c', '#f5f1e6', '#ea7a91', '#9c8be2'].map(color)
+  const palette = ['#63869c', '#bb995e', '#69957c', '#c7c0b3', '#b77b86', '#8b80a7'].map(color)
   const pose = Matrix.Identity()
   const rotation = Quaternion.Identity()
   const scale = Vector3.One()
@@ -369,8 +369,8 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   function crowd(at: number, reaction: number, fireWave = 0) {
     for (const { pivot, seed } of groups) {
       const wave = Math.sin(at * (fireWave > 0 ? 0.011 : 0.004) + seed * (fireWave > 0 ? 1.45 : 1))
-      const boost = reaction + fireWave * 0.65
-      pivot.position.y = boost * (0.085 + 0.18 * Math.max(0, wave)) + Math.sin(at * 0.0018 + seed) * 0.024
+      const boost = reaction + fireWave * 0.25
+      pivot.position.y = boost * (0.04 + 0.08 * Math.max(0, wave)) + Math.sin(at * 0.0018 + seed) * 0.024
       pivot.rotation.z = wave * (0.004 + boost * 0.018)
     }
   }
@@ -390,10 +390,10 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
         pivot.rotation.z = 0
       }
     } else {
-      crowd(hush ? 0 : at, clap * 0.36, fireWave)
+      crowd(hush ? 0 : at, clap * 0.22, fireWave)
     }
     for (const [index, { x, head, arms }] of fans.entries()) {
-      const phaseClap = Math.max(clap, fireWave * (0.55 + 0.45 * Math.abs(Math.sin(at * 0.014 + index * 0.85))))
+      const phaseClap = Math.max(clap, fireWave * (0.28 + 0.22 * Math.abs(Math.sin(at * 0.014 + index * 0.85))))
       head.rotation.y = simplified ? 0 : Math.max(-0.48, Math.min(0.48, (point.x - x) * 0.095))
       head.rotation.x = simplified ? 0 : -Math.min(0.18, point.y * 0.05)
       arms[0].rotation.set(-phaseClap * 1.32, 0, phaseClap * 0.82)

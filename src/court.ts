@@ -66,6 +66,7 @@ type Callbacks = {
   onGuide: (guide: ReceiverGuide) => void
   onHall: (inside: boolean) => void
   onDeck: (on: boolean) => void
+  onFishingSpot: (near: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
   onGateApproach: (near: boolean) => void
@@ -76,7 +77,7 @@ type Callbacks = {
 export type GameController = {
   ready: Promise<void>
   prepare: (opponent: Opponent) => Promise<void> | undefined
-  start: (opponent: Opponent, enter: boolean) => void
+  start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) => void
   startPvp: (view: PvpCourtView) => void
   updatePvp: (view: PvpCourtView) => void
   previewPvpSwing: (shotId: number, side: Side) => void
@@ -87,6 +88,9 @@ export type GameController = {
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: () => void
+  walkToFishing: () => void
+  setFishingOpen: (open: boolean) => void
+  fishingSound: (event: 'cast' | 'catch' | 'miss') => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
@@ -127,11 +131,22 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   camera.setTarget(courtLookAt)
   const courtCameraBase = camera.position.clone()
   const query = new URLSearchParams(location.search)
+  let inLobby = true
 
   function frameCourt() {
     const aspect = engine.getAspectRatio(camera)
-    // Keep a fixed horizontal view of the singles court as the canvas changes aspect ratio.
-    camera.fov = Math.max(0.79, 2 * Math.atan((shipCourt ? 0.54 : 0.435) / aspect))
+    const closeShipView = shipCourt && !inLobby && aspect < 1
+    // Keep the camera on the centerline and ahead of the aft mast.
+    const x = 0
+    const y = shipCourt ? 5.5 : 5
+    const z = shipCourt ? 10.35 : 12.8
+    if (courtCameraBase.x !== x || courtCameraBase.y !== y || courtCameraBase.z !== z) {
+      courtCameraBase.set(x, y, z)
+      camera.position.copyFrom(courtCameraBase)
+      camera.setTarget(courtLookAt)
+    }
+    const halfWidth = closeShipView ? 0.52 : shipCourt ? 0.54 : 0.435
+    camera.fov = Math.max(shipCourt && !closeShipView ? 1.04 : 0.79, 2 * Math.atan(halfWidth / aspect))
   }
 
   const geometry = makeGeometry(scene)
@@ -160,16 +175,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function selectShipCourt(selected: boolean) {
     shipCourt = selected
-    // Offset from the aft mast so the rear deck and receiver both stay visible.
-    camera.position.set(selected ? 3 : 0, selected ? 6.4 : 5, selected ? 13.4 : 12.8)
-    courtCameraBase.copyFrom(camera.position)
-    camera.setTarget(courtLookAt)
     frameCourt()
     venue.setMooredCourt(selected)
     mooring.setEnabled(selected)
   }
 
-  const shadow = paint('opponent shadow', '#21594f')
+  const shadow = paint('opponent shadow', '#102b29', 1)
+  shadow.disableLighting = true
+  shadow.disableDepthWrite = true
+  shadow.alpha = 0.55
   const player = new TransformNode('receiver', scene)
   const athlete = makeAthlete(scene, geometry, player, true)
   const entryLight = new SpotLight('entrance spotlight', vector(0, 5.8, entryZ), vector(0, -1, 0), 0.55, 7, scene)
@@ -232,6 +246,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   trackingShadow.alpha = 0.65
   trackingShadow.disableLighting = true
   const shuttleShadow = ball('shuttle shadow', 0, 0.014, 0, 0.42, 0.011, 0.33, trackingShadow)
+
+  function placeShuttleShadow(x: number, y: number, z: number) {
+    shuttleShadow.position.set(x, 0.014, z)
+    shuttleShadow.scaling.set(1 + y * 0.18, 1, 1 + y * 0.18)
+    trackingShadow.alpha = 0.73 - Math.min(y * 0.075, 0.23)
+  }
   const landing = CreateTorus('landing mark', { diameter: 0.48, thickness: 0.047, tessellation: 24 }, scene)
   const landingMaterial = paint('landing marker', '#caef9c', 0.55)
   landing.material = landingMaterial
@@ -325,8 +345,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   frameCourt()
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach, callbacks.onDeck)
-  let inLobby = true
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach, callbacks.onDeck, callbacks.onFishingSpot)
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -370,7 +389,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const existing = pvp ? pvpRival : rivals[opponent]
     if (existing) return existing
     const root = new TransformNode(pvp ? 'pvp rival stage' : `${opponent} stage`, scene)
-    box('opponent shadow', 0, 0.009, 0, 0.88, 0.016, 0.54, shadow).parent = root
+    box('opponent shadow', 0, 0.012, 0, 1.06, 0.014, 0.66, shadow).parent = root
     const { head, parts, ...pose } = makeBlockRival(scene, geometry, root, opponent, !pvp)
     root.setEnabled(false)
     const rival = { root, pose, head, parts }
@@ -404,6 +423,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   let rallyMatch: ReturnType<typeof makeRallyMatch> | undefined
   let shownRally: RallyState | undefined
+  let shownCornerLesson = false
   const flightDirection = Vector3.Zero()
   let origin: number | undefined
   let pvpView: PvpCourtView | undefined
@@ -533,7 +553,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     const tellAge = state.phase === 'incoming' ? at - state.feed.start : Infinity
     const look = tellAge >= -670 && tellAge <= 220 ? Math.sin(Math.PI * (tellAge + 670) / 890) : 0
-    const aim = Math.atan2(receiveX(state.receive) - x, 10) * (1 + look * 1.7)
+    const aim = Math.atan2(receiveX(state.receive) - x, 10) * (1 + look * 1.7) * (1 - contactLift)
     const { apply, contactOffset, readyOffset } = currentRival.pose
     const alignment = Math.max(0, Math.min(1, contactLift))
     const offsetX = readyOffset.x + (contactOffset.x - readyOffset.x) * alignment
@@ -663,9 +683,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const inReach = state.phase === 'incoming' && inRacketReach(state, at, player.position.x, player.position.z)
     const adjustX = !isAtReceiver(state.receive, player.position.x)
     const positionLesson = state.phase === 'incoming' ? state.positionLesson : undefined
-    const receiving = state.phase === 'incoming'
-    const showCorner = receiving && openCornerLesson(state) && inPosition && !positionLesson &&
-      at >= feed.start && feed.contact - at >= 720
+    const showCorner = openCornerLesson(state, at, inPosition) && (!shownCornerLesson || guide.showCorner === true)
+    if (showCorner) shownCornerLesson = true
     if (guide.positionLesson !== positionLesson || guide.inPosition !== inPosition || guide.adjustX !== adjustX ||
       guide.showCorner !== showCorner) {
       guide = { positionLesson, inPosition, adjustX, showCorner }
@@ -682,9 +701,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     shuttle.setEnabled(visible && !giant)
     shuttleShadow.setEnabled(visible && !holding)
     shuttle.position.set(point.x, point.y, point.z)
-    shuttleShadow.position.set(point.x, 0.014, point.z)
-    shuttleShadow.scaling.set(1 + point.y * 0.18, 1, 1 + point.y * 0.18)
-    trackingShadow.alpha = 0.73 - Math.min(point.y * 0.075, 0.23)
+    placeShuttleShadow(point.x, point.y, point.z)
     if (holding) shuttleOrientation.set(0, 0, 0, 1)
     else if (visible && !settled && !giant) {
       const before = rallyShuttle(state, at - 15)
@@ -904,9 +921,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     void requestRivalKit(currentRival)
   }
 
-  function resetMatch(opponent: Opponent, enter = false) {
-    rallyMatch = makeRallyMatch(opponent, { teachMovement: enter, instant: !enter })
+  function resetMatch(opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) {
+    rallyMatch = makeRallyMatch(opponent, { teachMovement, instant: !enter, quickPlaySeed })
     shownRally = undefined
+    shownCornerLesson = false
     receiverTarget = receiverDistance = 0
     clearSwingMiss()
     nextStep = 0.2
@@ -1152,8 +1170,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     shuttle.setEnabled(true)
     shuttleShadow.setEnabled(true)
     shuttle.position.set(point.x, point.y, point.z)
-    shuttleShadow.position.set(point.x, 0.014, point.z)
-    shuttleShadow.scaling.set(1 + point.y * 0.18, 1, 1 + point.y * 0.18)
+    placeShuttleShadow(point.x, point.y, point.z)
 
     const before = pvpShuttlePoint(shot, view.localRole, serverNow - 15)
     const after = pvpShuttlePoint(shot, view.localRole, serverNow + 15)
@@ -1239,8 +1256,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     venue.setStreakLights(view.streak, serverNow, reducedMotion)
   }
 
+  let fishingOpen = false
   engine.runRenderLoop(() => {
-    if (document.hidden) return
+    if (document.hidden || fishingOpen) return
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
@@ -1300,6 +1318,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prepare,
     selectShipCourt,
     walkToShip: lobby.walkToShip,
+    walkToFishing: lobby.walkToFishing,
+    setFishingOpen(open) {
+      fishingOpen = open
+      lobby.stopWalking()
+    },
+    fishingSound(event) {
+      if (event === 'cast') {
+        audio.unlock()
+        audio.swing(0, false)
+      } else if (event === 'miss') audio.swingMiss()
+      else audio.swing(0.65, true)
+    },
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       lobby.warm()
@@ -1316,14 +1346,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
     },
-    start(opponent, enter) {
+    start(opponent, enter, teachMovement, quickPlaySeed) {
       lobby.stopWalking()
       inLobby = false
       pvpView = undefined
       void requestCourtProps()
       entrance = undefined
       origin = undefined
-      resetMatch(opponent, enter)
+      resetMatch(opponent, enter, teachMovement, quickPlaySeed)
       frameCourt()
       const now = courtNow()
       if (enter) {

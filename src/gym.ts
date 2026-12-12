@@ -62,14 +62,25 @@ export function makeStadiumLighting(scene: Scene) {
 }
 
 export function gymSign(scene: Scene, geometry: ReturnType<typeof makeGeometry>, name: string, accent: string,
-  x: number, y: number, z: number, width: number, height: number) {
+  x: number, y: number, z: number, width: number, height: number, shuttleIcon = false) {
   const texture = new DynamicTexture(`${name} sign`, { width: 512, height: 128 }, scene, true)
   const ctx = texture.getContext()
   ctx.fillStyle = accent
   ctx.fillRect(0, 0, 512, 128)
   ctx.fillStyle = '#13252a'
   ctx.font = '900 64px system-ui'
-  ctx.fillText(name, (512 - Math.min(474, ctx.measureText(name).width)) / 2, 86, 474)
+  if (shuttleIcon) {
+    ctx.beginPath()
+    ctx.moveTo(222, 22)
+    ctx.lineTo(290, 22)
+    ctx.lineTo(268, 82)
+    ctx.lineTo(244, 82)
+    ctx.closePath()
+    ctx.fill()
+    ctx.fillRect(243, 89, 26, 17)
+    ctx.fillStyle = accent
+    ctx.fillRect(253, 28, 6, 44)
+  } else ctx.fillText(name, (512 - Math.min(474, ctx.measureText(name).width)) / 2, 86, 474)
   texture.update()
 
   const material = geometry.paint(`${name} sign`, '#ffffff')

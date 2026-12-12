@@ -58,8 +58,21 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   shadowMaterial.disableLighting = true
   shadowMaterial.emissiveColor = shadowMaterial.diffuseColor
   shadowMaterial.alpha = 0.44
+  const footShadowMaterial = blockFox ? paint('player foot contact', '#0b2224', 1) : shadowMaterial
+  if (blockFox) {
+    footShadowMaterial.disableLighting = true
+    footShadowMaterial.disableDepthWrite = true
+    footShadowMaterial.alpha = 0.69
+  }
 
   const shadow = form('body shadow', 0, 0.012, baseZ, blockFox ? 1.06 : 1.13, 0.017, blockFox ? 0.78 : 0.81, shadowMaterial)
+  const shadowEdge = blockFox ? paint('player shadow edge', '#112d2e', 1) : undefined
+  if (shadowEdge) {
+    shadowEdge.disableLighting = true
+    shadowEdge.disableDepthWrite = true
+    shadowEdge.alpha = 0.13
+    box('body shadow soft edge', 0, -0.004, 0, 1.22, 0.007, 0.93, shadowEdge).parent = shadow
+  }
   const pelvis = new TransformNode('pelvis', scene)
   form('waist', 0, 0.03, 0, 0.44, 0.24, 0.3, shorts).parent = pelvis
 
@@ -147,7 +160,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
     box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
     box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
-    const contactShadow = form('foot contact shadow', 0, 0.012, 0, 0.22, 0.015, 0.36, shadowMaterial)
+    const contactShadow = form('foot contact shadow', 0, 0.017, 0, 0.27, 0.012, 0.41, footShadowMaterial)
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
     return { side, thigh, calf, foot, contactShadow, joints }
   })
@@ -357,7 +370,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     shadow.position.x = pelvis.position.x + 0.07
     shadow.position.z = pelvis.position.z + 0.05
     shadow.scaling.set(1 + lift, 1, 1 + lift)
-    shadowMaterial.alpha = 0.46 - lift * 0.9
+    shadowMaterial.alpha = (blockFox ? 0.36 : 0.46) - lift * 0.9
+    if (shadowEdge) shadowEdge.alpha = Math.max(0, shadowMaterial.alpha * 0.38)
 
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const isLead = side === 1
@@ -408,7 +422,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       const strideOffset = side * swing * 0.26
       foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
-      contactShadow.position.set(foot.position.x, 0.012, foot.position.z - 0.055)
+      contactShadow.position.set(foot.position.x, 0.017, foot.position.z - 0.055)
       contactShadow.scaling.setAll(1 - footLift * 2)
       hip.copyFrom(pelvis.position).addInPlaceFromFloats(side * 0.135, 0.016, 0)
       ankle.copyFrom(foot.position).addInPlaceFromFloats(0, 0.135, 0.012)
@@ -427,7 +441,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
   const procedural = scene.meshes.slice(meshesBefore)
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
-  const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial)
+  const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial && mesh.material !== footShadowMaterial && mesh.material !== shadowEdge)
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
     rigUpdate = update
     for (const mesh of hidden) mesh.isVisible = keepRacket && mesh.isDescendantOf(racket)
