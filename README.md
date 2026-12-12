@@ -16,7 +16,7 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
 - **Đối thủ Bruno:** Mở khóa sau khi đạt chuỗi ×10 hoặc 30 điểm trong một lượt. Bruno lên cầu nhiều hơn và đánh drive nhanh, phẳng hơn Kiki.
 - **Điểm theo bậc chuỗi:** Hệ số ×1 / ×2 (từ chuỗi 5) / ×3 (từ chuỗi 10) nhân điểm mỗi cú trả, cộng thưởng góc mở; nhãn bậc *Warm-up / Flow / Pressure* hiện trên HUD.
 - **Mục tiêu mỗi lượt:** 3 góc mở, chuỗi ×5 và một cú Fire Smash, hiển thị tiến độ ở màn kết quả cùng nút chơi lại đúng đối thủ vừa đấu.
-- **Nhà thi đấu & sân trước 3D:** Chọn **Về nhà thi đấu** để đi dạo tự do trong sảnh, lối ra sân trước ven biển và ban công ngắm tàu thuyền; điều khiển bằng joystick ảo (góc dưới trái), xoay camera bằng cách kéo, thu phóng, hoặc phím `WASD` / mũi tên + `E` tương tác.
+- **Nhà thi đấu & sân trước 3D:** Chọn **Về nhà thi đấu** để đi dạo tự do trong sảnh, lối ra sân trước ven biển và ban công ngắm tàu thuyền; điều khiển bằng joystick ảo (góc dưới trái) trên cảm ứng, xoay camera bằng cách kéo, thu phóng, hoặc phím `WASD` / mũi tên + `E` tương tác. Trên desktop (chuột có hover): bấm vào canvas để khoá con trỏ, xoay camera bằng chuột, `Esc` để nhả — joystick ảo được ẩn và giữ nguyên `WASD` để đi.
 - **Hoạt động trong CLB:** Ghé **Quầy căng vợt** để đổi giữa cán gốc và cán vợt tím (`#d899ff`), hoặc ghé **Quầy nước cam**.
 - **Lưu cục bộ (không cần backend):** Kỷ lục điểm, kỷ lục chuỗi, chế độ di chuyển, âm thanh, giảm chuyển động và lựa chọn cán vợt được lưu trong `localStorage` (`badminton-arcade.*`).
 

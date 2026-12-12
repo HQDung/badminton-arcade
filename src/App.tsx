@@ -8,6 +8,8 @@ import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
 import { computeJoystick } from './joystick'
+import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
+import type { InputMode } from './inputMode'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
@@ -96,6 +98,27 @@ function keepBestNumber(key: string, previous: number, current: number) {
   return { best: previous, isNew: false }
 }
 
+function useInputMode(): InputMode {
+  const [mode, setMode] = useState<InputMode>(() => resolveInputMode(
+    matchMedia(finePointerQuery).matches,
+    matchMedia(hoverQuery).matches,
+  ))
+  useEffect(() => {
+    const fine = matchMedia(finePointerQuery)
+    const hover = matchMedia(hoverQuery)
+    function sync() {
+      setMode(resolveInputMode(fine.matches, hover.matches))
+    }
+    fine.addEventListener('change', sync)
+    hover.addEventListener('change', sync)
+    return () => {
+      fine.removeEventListener('change', sync)
+      hover.removeEventListener('change', sync)
+    }
+  }, [])
+  return mode
+}
+
 function rallyMessage(state: RallyState) {
   const rival = opponentNames[state.opponent]
   switch (state.phase) {
@@ -132,7 +155,7 @@ export function App() {
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
   const enterButton = useRef<HTMLButtonElement>(null)
@@ -146,6 +169,11 @@ export function App() {
   const [muted, setMuted] = useState(settings.current.mute)
   const [reduced, setReduced] = useState(settings.current.reduce)
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
+  const inputMode = useInputMode()
+  const desktop = inputMode === 'desktop'
+  const [lobbyLook, setLobbyLook] = useState(false)
+  const lookRetryAt = useRef(0)
+  const lookDenied = useRef(false)
   const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
@@ -287,6 +315,7 @@ export function App() {
     })
     return () => {
       mounted = false
+      releaseLobbyLook()
       pvpClientRef.current?.disconnect()
       pvpClientRef.current = null
       controller.current?.dispose()
@@ -306,6 +335,39 @@ export function App() {
     media.addEventListener('change', sync)
     return () => media.removeEventListener('change', sync)
   }, [])
+
+  useEffect(() => {
+    function change() {
+      const surface = canvas.current
+      const locked = !!surface && document.pointerLockElement === surface
+      if (locked) orbitPointer.current = null
+      setLobbyLook(locked)
+    }
+    function fail() {
+      // Some browsers refuse a lock right after Esc; the next click drags and walks
+      // again instead of repeatedly asking.
+      lookRetryAt.current = performance.now() + 1200
+      lookDenied.current = true
+      setLobbyLook(false)
+    }
+    document.addEventListener('pointerlockchange', change)
+    document.addEventListener('pointerlockerror', fail)
+    return () => {
+      document.removeEventListener('pointerlockchange', change)
+      document.removeEventListener('pointerlockerror', fail)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!walking || menuOpen) releaseLobbyLook()
+  }, [walking, menuOpen])
+
+  useEffect(() => {
+    if (!desktop) return
+    joystickPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.setLobbyMove(0, 0)
+  }, [desktop])
 
   useEffect(() => {
     if (phase === 'playing') leftButton.current?.focus({ preventScroll: true })
@@ -720,14 +782,44 @@ export function App() {
     controller.current?.setLobbyMove(0, 0)
   }
 
+  function releaseLobbyLook() {
+    const surface = canvas.current
+    if (!surface || document.pointerLockElement !== surface) return
+    try { document.exitPointerLock() } catch { /* browsers without pointer lock keep dragging */ }
+  }
+
+  function requestLobbyLook(surface: HTMLCanvasElement) {
+    if (!shouldRequestLook(inputMode, menuOpen, lobbyLook,
+      typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
+    lookDenied.current = false
+    try {
+      // Refused inside an iframe without allow="pointer-lock", or for a moment
+      // after Esc: drag-to-orbit and click-to-walk stay available then.
+      void surface.requestPointerLock().catch(() => { lookDenied.current = true })
+      return true
+    } catch {
+      // Unsupported or refused: the existing drag and tap gestures remain.
+      lookDenied.current = true
+      return false
+    }
+  }
+
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     if (!walking || roomMenuOpen || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
-    orbitPointer.current = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0 }
+    if (lobbyLook) return
+    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
+    orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
+    orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    if (lobbyLook) {
+      const look = lookDelta(event.movementX, event.movementY)
+      if (look.dx !== 0 || look.dy !== 0) controller.current?.rotateLobby(look.dx, look.dy)
+      return
+    }
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     const dx = event.clientX - orbit.lastX
@@ -742,6 +834,9 @@ export function App() {
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
+    // Only a lock that was actually requested and has not failed takes the click:
+    // otherwise this click walks the avatar, as it always did.
+    if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
     if (event.pointerType !== 'mouse' || menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
@@ -880,7 +975,7 @@ export function App() {
         </div>}
         {walking && (
           <div className="lobby">
-            {!roomMenuOpen && <div
+            {!roomMenuOpen && !desktop && <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
               aria-hidden="true"
@@ -895,6 +990,9 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
+            {desktop && !roomMenuOpen && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+              {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
+            </p>}
             <div className="lobby-zoom" aria-label="Camera zoom">
               <button className="view-button" type="button" aria-label="Zoom out" onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label="Zoom in" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
