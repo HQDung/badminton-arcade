@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import {
+  cameraNudgeAt,
+  cameraNudgeMs,
   canTapRetry,
+  fireSmashHitStopMs,
+  freezeRemaining,
+  hitStopMs,
   isPressureRimActive,
   nearMissFreezeMs,
   nearMissFreezeRemaining,
   opponentTelegraph,
+  perfectHitStopMs,
+  rallyMusicLevel,
   retryLockMs,
+  scoreMultiplier,
   shouldTriggerRecordFireworks,
   streakLightTier1,
   streakLightTier2,
   streakSignTier,
+  streakTierLabel,
 } from './feel'
 
 describe('Đợt 1 — Cảm giác Flappy Bird & Đèn mốc chuỗi Minecraft', () => {
@@ -58,6 +67,50 @@ describe('Đợt 1 — Cảm giác Flappy Bird & Đèn mốc chuỗi Minecraft',
     expect(streakSignTier(streakLightTier2 - 1)).toBe(1)
     expect(streakSignTier(streakLightTier2)).toBe(2)
     expect(streakSignTier(25)).toBe(2)
+  })
+
+  it('names the visible difficulty tier and multiplies points at ×5 and ×10 streaks', () => {
+    expect(streakTierLabel(0)).toBe('Warm-up')
+    expect(streakTierLabel(streakLightTier1 - 1)).toBe('Warm-up')
+    expect(streakTierLabel(streakLightTier1)).toBe('Flow')
+    expect(streakTierLabel(streakLightTier2 - 1)).toBe('Flow')
+    expect(streakTierLabel(streakLightTier2)).toBe('Pressure')
+
+    expect(scoreMultiplier(0)).toBe(1)
+    expect(scoreMultiplier(streakLightTier1 - 1)).toBe(1)
+    expect(scoreMultiplier(streakLightTier1)).toBe(2)
+    expect(scoreMultiplier(streakLightTier2 - 1)).toBe(2)
+    expect(scoreMultiplier(streakLightTier2)).toBe(3)
+    expect(scoreMultiplier(30)).toBe(3)
+  })
+
+  it('holds a 50 ms perfect hit-stop (60 ms on Fire Smash) and skips it in reduced motion', () => {
+    expect(perfectHitStopMs).toBe(50)
+    expect(fireSmashHitStopMs).toBe(60)
+    expect(hitStopMs(false)).toBe(50)
+    expect(hitStopMs(true)).toBe(60)
+    expect(freezeRemaining(1000, 1000, hitStopMs(false), false)).toBe(50)
+    expect(freezeRemaining(1000, 1030, hitStopMs(false), false)).toBe(20)
+    expect(freezeRemaining(1000, 1050, hitStopMs(false), false)).toBe(0)
+    expect(freezeRemaining(1000, 1010, hitStopMs(false), true)).toBe(0)
+  })
+
+  it('decays a short camera nudge to zero for Fire Smash and misses', () => {
+    expect(cameraNudgeMs).toBeGreaterThanOrEqual(200)
+    expect(cameraNudgeAt(-1)).toBe(0)
+    expect(cameraNudgeAt(0)).toBe(0)
+    expect(Math.abs(cameraNudgeAt(80))).toBeGreaterThan(0.05)
+    expect(cameraNudgeAt(cameraNudgeMs)).toBe(0)
+    expect(cameraNudgeAt(cameraNudgeMs + 50)).toBe(0)
+  })
+
+  it('raises the rally music bed with the streak and clamps at full night pressure', () => {
+    expect(rallyMusicLevel(0)).toBe(0)
+    expect(rallyMusicLevel(-3)).toBe(0)
+    expect(rallyMusicLevel(Number.NaN)).toBe(0)
+    expect(rallyMusicLevel(streakLightTier1)).toBeCloseTo(0.5, 5)
+    expect(rallyMusicLevel(streakLightTier2)).toBe(1)
+    expect(rallyMusicLevel(40)).toBe(1)
   })
 
   it('activates court pressure rim at streak >= 10 and triggers 4-corner fireworks once when breaking personal best streak', () => {

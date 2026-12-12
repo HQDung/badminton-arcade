@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
-import { guidedReceive, hasFireSmashCue, missReason, openingServe, oppositeSide } from './rally'
+import { brunoUnlockScore, brunoUnlockStreak, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, rivalUnlocked, runGoals } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
 import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './grip'
 import type { Grip } from './grip'
@@ -11,7 +11,7 @@ import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
-import { canTapRetry } from './feel'
+import { canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -120,23 +120,31 @@ function useInputMode(): InputMode {
 }
 
 function rallyMessage(state: RallyState) {
+  const rival = opponentNames[state.opponent]
   switch (state.phase) {
     case 'incoming':
       if (state.reply === 'drive') return `Fast drive! · ${state.receive < 0 ? 'left' : state.receive > 0 ? 'right' : 'center'}`
-      if (state.reply === 'short') return 'Kiki plays a drop shot!'
-      if (state.reply === 'cross') return `Kiki plays crosscourt · ${state.receive < 0 ? 'left' : 'right'}`
-      if (state.reply === 'lift') return 'Kiki plays deep!'
+      if (state.reply === 'short') return `${rival} plays a drop shot!`
+      if (state.reply === 'cross') return `${rival} plays crosscourt · ${state.receive < 0 ? 'left' : state.receive > 0 ? 'right' : 'center'}`
+      if (state.reply === 'lift') return `${rival} plays deep!`
       return ''
-    case 'return':
-      if (state.fireSmash) return `🔥 FIRE SMASH! +${state.lastPointsDelta ?? 2}`
-      if (state.clutchSave) return '⚡ Last-second save!'
-      if (state.openCorner) return '+2 Perfect · Open corner!'
-      if (state.depth === 'short') return 'Short return · Kiki moves in!'
-      return ''
-    case 'drop':
-      return reasonLabel(missReason(state))
+    case 'return': {
+      const gain = state.lastPointsDelta ?? 1
+      if (state.fireSmash) return `FIRE SMASH! +${gain}`
+      if (state.clutchSave) return `Clutch save! +${gain}`
+      if (state.openCorner) return `Perfect · Open corner +${gain}`
+      if (state.depth === 'short') return `Good · Short return +${gain}`
+      return `Good · +${gain}`
+    }
+    case 'drop': {
+      const reason = reasonLabel(missReason(state))
+      if (state.lives > 0) {
+        return `${reason} · ${state.lives} ${state.lives === 1 ? 'life' : 'lives'} left`
+      }
+      return `${reason} · ${rival} wins the run`
+    }
     case 'finished':
-      return 'Run over!'
+      return `Run over · ${rival} wins`
     default:
       return ''
   }
@@ -188,11 +196,19 @@ export function App() {
   const [bestStreak, setBestStreak] = useState(() => readBestNumber(bestStreakKey))
   const bestStreakRef = useRef(bestStreak)
   const [newStreakRecord, setNewStreakRecord] = useState(false)
+  const [newBruno, setNewBruno] = useState(false)
+  const rivalRef = useRef<Opponent>('kiki')
+  const brunoBeforeRun = useRef(false)
   const [grip, setGrip] = useState(() => readGrip(readSetting(gripSettingKey), readSetting(legacyGripQuestKey)))
   const gripRef = useRef(grip)
   const shownPoints = rally?.points ?? 0
   const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
-  const shownBestStreak = Math.max(bestStreak, rally?.bestStreak ?? 0)
+  const shownLives = rally?.lives ?? livesMax
+  const shownTier = streakSignTier(shownStreak)
+  const shownTierLabel = streakTierLabel(shownStreak)
+  const shownMultiplier = scoreMultiplier(shownStreak)
+  const pointPop = !pvp.active && phase === 'playing' && rally?.phase === 'return' ? rally.lastPointsDelta ?? 0 : 0
+  const brunoOpen = rivalUnlocked('bruno', bestStreak, bestScore)
   const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
@@ -275,6 +291,7 @@ export function App() {
           bestStreakRef.current = nextStreak.best
           setBestStreak(nextStreak.best)
           setNewStreakRecord(nextStreak.isNew)
+          setNewBruno(rivalUnlocked('bruno', nextStreak.best, nextScore.best) && !brunoBeforeRun.current)
           controller.current?.setBestStreak(nextStreak.best)
           finishedAtRef.current = performance.now()
           setPhase('finished')
@@ -435,6 +452,9 @@ export function App() {
     setReview(undefined)
     setNewScoreRecord(false)
     setNewStreakRecord(false)
+    setNewBruno(false)
+    rivalRef.current = rival
+    brunoBeforeRun.current = rivalUnlocked('bruno', bestStreakRef.current, bestScoreRef.current)
     setSwingMiss(undefined)
     setTimingCue('closed')
     setPhase(enter ? 'entering' : 'playing')
@@ -895,6 +915,8 @@ export function App() {
 
   return (
     <main className="arcade" data-reduced={reduced} data-lobby={walking}>
+      <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
+        ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
       <header className="masthead">
         <div className="brand">
           <span className="brand-icon" aria-hidden="true"><i /><i /><i /></span>
@@ -909,9 +931,15 @@ export function App() {
           </div>
         ) : (
           <div className="score solo-score">
-            <div className="score-col"><span>STREAK</span><output aria-label="Current streak">×{shownStreak}</output></div>
-            <div className="score-col"><span>BEST STREAK</span><b className="score-best">×{shownBestStreak}</b></div>
-            <div className="score-col"><span>POINTS</span><b className="solo-points">{shownPoints}</b></div>
+            <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
+              <b className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
+              {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
+              {pointPop > 0 && <span key={`pop-${rally!.points}`} className="point-pop" aria-hidden="true">+{pointPop}</span>}
+            </div></div>
+            <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
+            <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
+              <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
+            </b></div>
           </div>
         ))}
       </header>
@@ -924,16 +952,26 @@ export function App() {
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
           </div>
         )}
-        {phase === 'playing' && (showFireSmash || showClutchSave || showPerfectBonus || showCharge || showArenaStreak) && <div className="arena-header">
-          {showFireSmash && <span key={`fire-${rally!.points}`} className="fire-badge" aria-live="polite">🔥 FIRE SMASH! +{rally!.lastPointsDelta}</span>}
-          {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Last-second save!</span>}
-          {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">{rally!.lastPointsDelta === 2 ? '+2 Perfect!' : 'Perfect!'}</span>}
-          {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={`Fire Smash charge: ${perfectCharge} out of 3`}>
-            🔥 {perfectCharge}/3
-          </span>}
-          {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
-            Streak <b>×{shownStreak}</b>
-          </span>}
+        {phase === 'playing' && <div className="arena-header">
+          {!pvp.active ? (
+            <div className="arena-status">
+              <span className="tier-badge" data-tier={shownTier} aria-label={`Difficulty tier ${shownTierLabel}`}
+                title={shownTier === 2 ? 'Tighter timing window at ×10 streak' : shownTier === 1 ? 'Points doubled from ×5 streak' : 'Reach ×5 to double points'}>
+                {shownTierLabel}
+              </span>
+            </div>
+          ) : <span />}
+          <div className="arena-badges">
+            {showFireSmash && <span key={`fire-${rally!.points}`} className="fire-badge" aria-live="polite">🔥 FIRE SMASH! +{rally!.lastPointsDelta}</span>}
+            {showClutchSave && <span key={`clutch-${rally!.points}`} className="clutch-badge" aria-live="polite">⚡ Last-second save!</span>}
+            {showPerfectBonus && <span key={`bonus-${rally!.points}`} className="bonus-badge" aria-live="polite">{rally!.openCorner ? `+${rally!.lastPointsDelta} Perfect · Open corner!` : 'Perfect!'}</span>}
+            {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={`Fire Smash charge: ${perfectCharge} out of 3`}>
+              🔥 {perfectCharge}/3
+            </span>}
+            {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
+              Streak <b>×{shownStreak}</b>
+            </span>}
+          </div>
         </div>}
         {walking && (
           <div className="lobby">
@@ -990,6 +1028,16 @@ export function App() {
                     }}>
                       Play Kiki
                     </button>
+                    <button className="mode-secondary" type="button" disabled={!brunoOpen} onClick={() => {
+                      closeCourtMenu()
+                      void start('bruno', !onDeck)
+                    }}>
+                      {brunoOpen ? 'Play Bruno' : 'Play Bruno · Locked'}
+                    </button>
+                    {!brunoOpen && <p className="unlock-hint">
+                      Reach a ×{brunoUnlockStreak} streak or {brunoUnlockScore} points in one run to unlock Bruno.
+                      <span> Best ×{bestStreak} · {bestScore} pts</span>
+                    </p>}
                     <button className="mode-secondary" type="button" onClick={() => setCourtMenu((prev) => ({
                       ...prev,
                       step: 'pvp',
@@ -1077,7 +1125,7 @@ export function App() {
           </div>
         )}
         {phase === 'playing' && <div className="lesson-cue" role="status">
-          {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}`}
+          {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
             data-dir={cueDir}>
             {playCue}
           </span>}
@@ -1106,7 +1154,7 @@ export function App() {
           <div className="overlay" onPointerUp={(event) => {
             if (phase !== 'finished' || pvp.active) return
             if ((event.target as HTMLElement).closest('button')) return
-            if (canTapRetry(finishedAtRef.current, performance.now())) void start('kiki', false)
+            if (canTapRetry(finishedAtRef.current, performance.now())) void start(rivalRef.current, false)
           }}>
             <div className={`panel${phase === 'finished' ? ' results' : ''}`}>
               {phase === 'finished' && pvp.active && pvp.matchEnd ? (
@@ -1132,29 +1180,38 @@ export function App() {
                 </>
               ) : phase === 'finished' && rally ? (
                 <>
-                  <div className="result-summary">
-                    <h2>{newStreakRecord ? 'New streak record!' : 'Run over!'}</h2>
-                    <div className="solo-result-streak">
-                      <p className="total">×{review?.bestStreak ?? rally.bestStreak} <span>best streak this run</span></p>
-                      <p className="record">Best streak <b>×{bestStreak}</b></p>
-                    </div>
+                  <div className="result-summary solo-result-summary">
+                    <h2>{newScoreRecord ? 'New high score!' : 'Run over!'}</h2>
+                    <p className="total">{review?.points ?? rally.points} <span>points</span></p>
+                    <p className="record">High score <b>{bestScore}</b> {newScoreRecord && <span className="solo-record-badge">New</span>}</p>
+                    {newStreakRecord && <p className="solo-streak-record">New streak record!</p>}
+                  </div>
+                  <div className="solo-result-details">
                     {review && <div className="round-stats solo-result-stats">
+                      <span>Best streak <b>×{review.bestStreak}</b></span>
+                      <span>Returns <b>{review.returns}</b></span>
                       <span>Perfect <b>{review.perfectCount}</b></span>
-                      <span>Points <b>{review.points}</b></span>
-                      <span>{newScoreRecord ? 'New high score' : 'High score'} <b>{bestScore}</b></span>
                     </div>}
+                    {review && <ul className="run-goals" aria-label="Run goals">
+                      {runGoals(review).map((goal) => (
+                        <li key={goal.id} data-done={goal.done} title={`${goal.label}: ${goal.progress}/${goal.target}`}
+                          aria-label={`${goal.label}: ${goal.done ? 'completed' : 'in progress'}, ${goal.progress} of ${goal.target}`}>
+                          {goal.done ? '✓' : '○'} {goal.label}
+                        </li>
+                      ))}
+                    </ul>}
+                    {newBruno && <p className="bruno-unlock">BRUNO UNLOCKED · pick him in the court menu</p>}
                     {breakReason && <p className="miss-reason">
                       Miss: {missed && missReason(missed.drop) === breakReason
                         ? <MissFeedback replay={missed} />
                         : <><strong>{reasonLabel(breakReason)}</strong> · {missTip(breakReason)}</>}
                     </p>}
+                    <div className="result-actions">
+                      <button className="primary" ref={resultButton}
+                        onClick={() => start(rivalRef.current, false)}>Play Again</button>
+                      <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Back to Deck' : 'Back to Club'}</button>
+                    </div>
                   </div>
-                  <div className="result-actions">
-                    <button className="primary" ref={resultButton}
-                      onClick={() => start('kiki', false)}>Play Again</button>
-                    <button className="mode-back" onClick={returnToHall}>{onDeck ? 'Back to Deck' : 'Back to Club'}</button>
-                  </div>
-                  <p className="tap-retry-hint">Tap anywhere to play again</p>
                 </>
               ) : phase === 'failed' ? (
                 <p role="alert">The 3D court couldn't load. Check that WebGL is enabled, then reload the page.</p>

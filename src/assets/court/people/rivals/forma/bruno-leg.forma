@@ -1,0 +1,3 @@
+p0 = box(.112,.13,.55,at=(0,0,.32)) | mat("fur",color=(0.27,0.09,0.045),metallic=0,roughness=0.9)
+p1 = box(.17,.27,.13,at=(0,-.052,.065)) | mat("accent",color=(0.69,0.28,0.05),metallic=0,roughness=0.9)
+result = p0 | add(p1)

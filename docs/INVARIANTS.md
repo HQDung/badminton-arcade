@@ -30,11 +30,11 @@ Mã nguồn dựa vào nhiều điều không viết ra: thứ tự gọi, biên
 
 ## 2. Máy trạng thái rally — `rally.ts`
 
-**R1. `advance` luôn dừng.** Mỗi vòng hoặc `break`/`return`, hoặc đi theo `incoming → drop → finished`; `continue` chỉ xảy ra đúng hai lần. Kiểm: *always terminates…*, *never ends the endless rally…*.
+**R1. `advance` luôn dừng.** Mỗi lần xử lý `drop` chuyển sang lượt giao kế tiếp hoặc kết thúc khi hết mạng. Một lượt chỉ có ba mạng, nên `advance` dừng kể cả khi mốc thời gian vượt qua cả ba lần hụt. Kiểm: *always terminates…*, *never ends the endless rally…*.
 
-**R2. Giai đoạn chỉ tiến, `finished` hấp thụ.** `finished` không có cạnh ra: `advance` trả về chính nó, `resolveSwing` trả `undefined` nên `swing` không đổi trạng thái. Kiểm: *always terminates…* (cùng một tham chiếu qua `toBe`).
+**R2. `finished` hấp thụ.** `finished` không có cạnh ra: `advance` trả về chính nó, `resolveSwing` trả `undefined` nên `swing` không đổi trạng thái. Kiểm: *always terminates…* (cùng một tham chiếu qua `toBe`).
 
-**R3. Số học cú trả.** Mỗi cú trả hợp lệ: `points' = points + lastPointsDelta`, `streak' = streak + 1`, `bestStreak' = max(bestStreak, streak')`, `perfectCount' += [perfect]`, `score = {player: points', opponent: 0}`. Kiểm: *adds exactly lastPointsDelta…*.
+**R3. Số học cú trả.** Mỗi cú trả hợp lệ: `points' = points + lastPointsDelta` (điểm cơ bản nhân thưởng góc mở, Fire Smash và hệ số theo chuỗi trước cú trả), `streak' = streak + 1`, `bestStreak' = max(bestStreak, streak')`, `perfectCount' += [perfect]`, `score = {player: points', opponent: 0}`. Kiểm: *adds exactly lastPointsDelta…*.
 
 **R4. Ba cờ loại trừ nhau đúng như chứng minh.** `clutchSave ⇒ ¬perfect`; `openCorner ⇒ perfect ∧ s ≠ cover`; `fireSmash ⇒ perfect`; `clutchSave ⇒ ¬openCorner`; `fireSmash ⇒ ¬clutchSave`; `openCorner ∧ fireSmash` được phép. Chứng minh: từng cờ được định nghĩa bằng `!perfect` hoặc `perfect`, và `openCorner`/`fireSmash` đều có `!clutchSave`. Kiểm: *keeps clutchSave, openCorner and fireSmash…*.
 
@@ -42,19 +42,19 @@ Mã nguồn dựa vào nhiều điều không viết ra: thứ tự gọi, biên
 
 **R6. Thời lượng bay.** `duration = round(base · scale) ∈ [392, 1180]`, và `until − shot.at = duration + (fireSmash ? 120 + 250 : 0)`. Chứng minh: `base ≥ 740`, `scale ≥ 0.53` → ≥ 392; `base ≤ 1180`, `scale ≤ 1`; Fire Smash hoãn thêm `fireSmashHoldMs + fireSmashExtraFlightMs`. Kiểm: *adds exactly lastPointsDelta…* (trừ phần hoãn trước khi so biên).
 
-**R7. Loạt vô tận.** Cú trả hợp lệ không bao giờ kết thúc điểm: chỉ nhánh `drop` gọi `finishRun`. Kiểm: *never ends the endless rally…*, *keeps clutchSave…*.
+**R7. Loạt vô tận.** Cú trả hợp lệ không bao giờ kết thúc điểm: chỉ nhánh `drop` khi hết mạng gọi `finishRun`. Kiểm: *never ends the endless rally…*, *keeps clutchSave…*.
 
 **R8. Kết quả cuối luôn thuộc về đối thủ, và `score.opponent` luôn bằng 0.** `finishRun` là nơi duy nhất tạo `RallyResult` và nó gán `scorer: 'opponent'`; `score` chỉ được gán `{player: points, opponent: 0}`. Hệ quả: điểm của Kiki là trường thừa cho tới khi có nhánh đối thủ ghi điểm. Tay.
 
 **R9. Tất định.** Không `Math.random`, không `Date.now` trong `rally.ts`; `patterns` sinh một lần từ `rallySeed`. Cùng một dãy lệnh cho cùng trạng thái và cùng `review`. Kiểm: *never ends the endless rally…* (so JSON của hai lần chạy).
 
-**R10. Cửa sổ hẹp dần.** `streakTimingWindows` không đổi dưới 10, rồi với `t = streak − 9`: `goodWindow = max(100, 170 − 7t)`, `perfectWindow = max(28, 45 − 2t)`, đơn điệu không tăng, chạm sàn 100/28. Kiểm: *narrows windows…*.
+**R10. Cửa sổ hẹp dần.** `streakTimingWindows` không đổi dưới 10, rồi với `t = streak − 9`: cả hai cửa sổ giảm dần và tiệm cận sàn. Biên độ trên sàn 100/28 được chia lần lượt cho `1 + t/9` và `1 + t/7.5`. Kiểm: *narrows windows…*.
 
 **R11. Tốc độ chạm sàn.** `rallySpeedScale` đơn điệu không tăng, bằng 1 tới stroke 1, và bằng 0.53 từ stroke 10 (`0.93^9 = 0.520 < 0.53`, `0.93^8 = 0.560 > 0.53`). Kiểm: *narrows windows…*.
 
 **R12. Vùng clutch.** `0.82w ≤ |δ| ≤ w`; đối xứng hai phía; ngoài `w` thì không. Kiểm: *narrows windows…*.
 
-**R13. Review.** `returns = streak`; `score = {player: points, opponent: 0}`; `bestStreak` khớp; `highlight` chỉ chứa cú mở góc và là cú có stroke lớn nhất (hoà thì gần `contact` hơn). Kiểm: *reports the streak…*.
+**R13. Review.** `returns` đếm mọi cú trả trong lượt chơi, kể cả trước khi mất mạng; `score = {player: points, opponent: 0}`; `bestStreak` khớp; `highlight` chỉ chứa cú mở góc và là cú có stroke lớn nhất (hoà thì gần `contact` hơn). Kiểm: *reports the streak…*.
 
 **R14. Lý do hụt.** `early`/`late`/`position` đúng như `judge` và vị trí; không vung thì `untouched`; `lastBreakReason` bằng lý do của lần hụt chót và lan vào `review` và `result`. Kiểm: *stamps the exact miss reason…*.
 

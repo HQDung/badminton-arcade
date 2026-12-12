@@ -60,3 +60,17 @@ Tải ZIP từ tác giả, rồi chạy `python3 scripts/prepare-zinnia.py /path
 - Nhân vật gốc của Badminton Arcade. Arcade Design thiết kế, Arcade 3D Artist dựng và bàn giao ngày 2026-12-10. Asset thuộc dự án, không sử dụng nguồn hoặc giấy phép Plumberry.
 - `src/assets/court/people/tun.glb` (8.724 B, 588 tam giác tính cả ba nét mặt, 9 vật liệu) nạp khi vào sảnh hoặc trận. Tái tạo bằng `python3 scripts/build-tun.py`.
 - `src/assets/court/people/forma/tun.forma` là hình tĩnh của nét mặt thường. GLB chứa khớp tay chân, `socket_hand_r` cho vợt và ba nét mặt dưới node `head`.
+
+### Solo AI rivals
+
+Kiki and Bruno use original Forma pieces by Arcade 3D Artist. The checked-in
+sources and GLBs are in `src/assets/court/people/rivals/`. Kiki's head and
+torso come from the Shared `characters/kiki-v3` handoff. The remaining Kiki
+pieces and the full Bruno kit come from `characters/ai-rivals-staging`, including
+Bruno's right-arm cuff. The court mounts the pieces on its existing rigid rig and
+keeps procedural geometry enabled until each replacement is ready.
+
+The GLBs are at game scale. When re-exporting with `forma-3d@0.4.2 eval --strict`,
+restore the empty root `face` node on each racket. Its translation is
+`[0, 0.727, 0]` for Kiki and `[0, 0.734, 0]` for Bruno, measured from the
+grip center with +Y along the shaft. Preserve this anchor when editing the hoop.

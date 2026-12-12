@@ -4,6 +4,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { makeAthlete } from './athlete'
+import { makeBlockRival } from './blockPeople'
 import { incoming, judge, makeFeeds, returning, timingWindowFor } from './game'
 import { makeGeometry, vector } from './geometry'
 import { aimGiantShuttle } from './giantShuttle.hot'
@@ -13,6 +14,46 @@ import { gripFromWrist, recoverBy, strokePhases } from './stroke'
 import { makeTargetFeeds } from './targets'
 
 describe('court stroke', () => {
+  it.each(['kiki', 'bruno'] as const)('keeps the %s racket and exposed paw outside the chest through the swing', kind => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const root = new TransformNode('rival placement', scene)
+      const rig = makeBlockRival(scene, makeGeometry(scene), root, kind, true)
+      const racket = rig.parts.find(part => part.name === `${kind}-racket`)!
+      const wrist = racket.socket.parent as TransformNode
+      const shoulder = wrist.parent as TransformNode
+      const hoop = racket.fallback[0].getChildren().find(node => node.name === 'opponent racket hoop') as TransformNode
+      const marker = vector(0, kind === 'kiki' ? 0.727 : 0.734, 0)
+      const hand = wrist.getChildMeshes(true).find(mesh => mesh.name === 'square rival racket hand')!
+      const forearm = shoulder.getChildMeshes(true).find(mesh => mesh.name === 'square rival forearm')!
+      const handHalfHeight = hand.getBoundingInfo().boundingBox.maximum.y
+      const forearmTip = forearm.position.y + forearm.getBoundingInfo().boundingBox.minimum.y
+      expect(wrist.position.y).toBeLessThan(forearmTip)
+      expect(wrist.position.y + handHalfHeight).toBeGreaterThan(forearmTip)
+      expect(racket.socket.position.asArray()).toEqual(hand.position.asArray())
+      for (const swing of [0.18, 0.36, 0.55, 0.77, 0.40]) {
+        rig.apply(undefined, swing, 0, 0)
+        const face = Vector3.TransformCoordinates(marker, racket.socket.computeWorldMatrix(true))
+        const grip = wrist.computeWorldMatrix(true).getTranslation()
+        const elbow = shoulder.computeWorldMatrix(true).getTranslation()
+        expect(grip.x).toBeLessThan(elbow.x - 0.1)
+        expect(face.x).toBeLessThan(grip.x - 0.4)
+        expect(Vector3.Dot(face.subtract(grip), grip.subtract(elbow))).toBeGreaterThan(0)
+        expect(Vector3.Distance(face, hoop.computeWorldMatrix(true).getTranslation())).toBeLessThan(0.001)
+      }
+      rig.apply(undefined, 0.55, 0, 0)
+      const face = Vector3.TransformCoordinates(marker, racket.socket.computeWorldMatrix(true))
+      expect(Vector3.Distance(face, rig.contactOffset)).toBeLessThan(0.001)
+      racket.socket.setEnabled(false)
+      expect(hand.isEnabled()).toBe(true)
+      expect(hoop.isEnabled()).toBe(true)
+    } finally {
+      engine.dispose()
+    }
+  })
+
   it.each(['left', 'right'] as const)('aligns the giant cork along the %s Fire Smash path', side => {
     const match = makeRallyMatch()
     for (let i = 0; i < 3; i++) {
