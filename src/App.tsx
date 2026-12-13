@@ -1048,7 +1048,7 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
             </p>}
             <div className="lobby-zoom" aria-label="Camera zoom">

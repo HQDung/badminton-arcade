@@ -1,3 +1,5 @@
+export type FishingSound = 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift'
+
 export function makeCourtAudio() {
   let context: AudioContext | undefined
   let master: GainNode
@@ -114,6 +116,45 @@ export function makeCourtAudio() {
       const at = context.currentTime
       layer('noise', at, 0.08, 2100, 720, 0.065)
       layer('tone', at, 0.085, 128, 55, 0.075)
+    },
+    fishing(event: FishingSound) {
+      if (event === 'cast') unlock()
+      if (!context || muted) return
+      const at = context.currentTime
+      switch (event) {
+        case 'cast':
+          layer('tone', at, 0.15, 720, 320, 0.065)
+          layer('noise', at + 0.11, 0.11, 1900, 560, 0.075)
+          break
+        case 'bite':
+          layer('noise', at, 0.15, 1400, 480, 0.11)
+          layer('tone', at + 0.04, 0.19, 210, 490, 0.085)
+          break
+        case 'thrash':
+          layer('noise', at, 0.23, 2400, 490, 0.15)
+          break
+        case 'lift':
+          layer('tone', at, 0.26, 350, 880, 0.07)
+          layer('noise', at + 0.19, 0.16, 1900, 700, 0.09)
+          break
+        case 'reel':
+          for (let i = 0; i < 3; i++) layer('tone', at + i * 0.052, 0.045, 1250, 630, 0.07, 0.004)
+          break
+        case 'strain':
+          layer('tone', at, 0.27, 245, 870, 0.09, 0.04)
+          break
+        case 'splash':
+          layer('noise', at, 0.32, 2800, 420, 0.2)
+          layer('tone', at + 0.1, 0.18, 340, 105, 0.1)
+          break
+        case 'catch':
+          layer('tone', at, 0.12, 525, 735, 0.08)
+          layer('tone', at + 0.1, 0.16, 785, 1045, 0.075)
+          break
+        case 'miss':
+          layer('noise', at, 0.12, 1200, 350, 0.065)
+          break
+      }
     },
     swing(strength: number, perfect: boolean) {
       if (!context) return

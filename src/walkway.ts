@@ -1,4 +1,5 @@
-import { festivalProgressEvent, loadFestival } from './fishing'
+import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
+import { festivalProgressEvent, festivalReturnEvent, fishingPhotoKey, fishingPhotosEvent, loadFestival } from './fishing'
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
@@ -250,6 +251,103 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sideRail(-25, festivalWalk.z1, 35.2)
   for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
   for (const z of [festivalWalk.z0, festivalWalk.z1]) block('#ab7b56', -22, 0.66, z, 6, 0.14, 0.12)
+  const dockDetails = new TransformNode('festival dock details', scene)
+  const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
+    const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
+    mesh.parent = dockDetails
+    mesh.isPickable = false
+    return mesh
+  }
+  dockBlock('festival flag pole', '#a47856', -21.5, 1.08, 31.29, 0.08, 2.15, 0.08)
+  const flag = dockBlock('festival flag', '#45958b', -21.5, 1.95, 31.29, 0.72, 0.32, 0.05)
+  flag.setPivotPoint(vector(0.31, 0, 0))
+  const stripe = dockBlock('festival flag stripe', '#ed906b', -0.12, -0.065, 0, 0.38, 0.08, 0.06)
+  stripe.parent = flag
+  const festivalDuck = new TransformNode('festival slipper duck', scene)
+  festivalDuck.parent = dockDetails
+  festivalDuck.scaling.setAll(0.38)
+  const dockDuck = makeDuck(scene, geometry, festivalDuck, ['#f3c657', '#ffdf9c'])
+  const slipper = dockBlock('festival coral slipper', '#f98974', 0, 1.08, -0.69, 0.26, 0.09, 0.36)
+  slipper.parent = festivalDuck
+  const fallbackRod = new TransformNode('festival backup rod pivot', scene)
+  fallbackRod.parent = dockDetails
+  fallbackRod.position.set(-30.42, 0.9, 26.68)
+  const rodStaff = dockBlock('festival backup fishing rod', '#c58b51', -0.24, 0.08, 0, 0.51, 0.045, 0.047)
+  rodStaff.rotation.z = -0.322
+  rodStaff.parent = fallbackRod
+  const rodHand = dockBlock('festival backup hand', '#d9a778', 0.12, -0.025, 0, 0.32, 0.11, 0.12)
+  rodHand.parent = fallbackRod
+  const bobberZ = 27.44
+  const lineFish = dockBlock('angler catch', '#ffd269', -32.1, 0.15, bobberZ, 0.43, 0.23, 0.12)
+  lineFish.rotation.y = Math.PI / 2
+  const tail = dockBlock('angler catch tail', '#ff945a', -0.25, 0, 0, 0.13, 0.28, 0.08)
+  tail.parent = lineFish
+  const dockMotion: DockMotion = {
+    lineFish, gateNear: false, lastGateX: NaN, lastGateZ: NaN, blinkUntil: 0,
+    rodArm: fallbackRod,
+    droppedSlipper: dockBlock('returned coral slipper', '#f98974', -28.97, 0.113, 29.43, 0.18, 0.06, 0.27),
+    pupilZ: 0, paperY: 0, paperZ: 0, fishY: 0, flag, duck: festivalDuck, slipper,
+    float: dockBlock('angler bobber', '#f47767', -32.1, 0.04, bobberZ, 0.1, 0.15, 0.1),
+    line: dockBlock('angler line', '#e7d6a5', -32.1, 0.48, 26.68, 0.013, 1, 0.013),
+    ripple: dockBlock('angler ripple', '#8eaead', -32.1, 0.002, bobberZ, 0.43, 0.014, 0.04),
+    jump: dockBlock('jumping coastal fish', '#679c9a', -33, 0, 27.85, 0.29, 0.16, 0.07),
+    flame: dockBlock('festival grill ember', '#ffac62', -27.25, 1.12, 33.02, 0.48, 0.15, 0.22),
+    smoke: Array.from({ length: 3 }, (_, i) => dockBlock('grill smoke', '#9f9485', -27, 1.4 + i * 0.18, 33, 0.1, 0.1, 0.1)),
+    sparks: Array.from({ length: 3 }, (_, i) => dockBlock('festival reaction', '#ffdd92', -28.8 - i * 0.2, 1.6, 27.6 + i * 0.22, 0.09, 0.09, 0.09)),
+  }
+  const boardInk = new DynamicTexture('festival photo board', { width: 512, height: 256 }, scene, false)
+  const photoBoard = dockBlock('festival photo board', '#ffffff', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12)
+  const boardMaterial = paint('festival photo display', '#ffffff', 0.45)
+  boardMaterial.diffuseTexture = boardInk
+  photoBoard.material = boardMaterial
+  let boardRevision = 0
+  function refreshPhotos(sessionPhotos?: Record<string, string>) {
+    const revision = ++boardRevision
+    const ctx = boardInk.getContext()
+    ctx.fillStyle = '#57413a'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#ffdc99'
+    ctx.font = 'bold 32px sans-serif'
+    ctx.fillText('FESTIVAL PHOTOS', 26, 47)
+    let photos: Record<string, string> | null
+    try { photos = sessionPhotos ?? JSON.parse(localStorage.getItem(fishingPhotoKey) ?? 'null') }
+    catch { photos = null }
+    const kinds = ['grouper', 'balloon', 'tuna', 'whale']
+    kinds.forEach((kind, i) => {
+      const x = 26 + i % 2 * 236
+      const y = 59 + Math.floor(i / 2) * 92
+      ctx.fillStyle = '#bc9872'
+      ctx.fillRect(x, y, 222, 82)
+      const src = photos?.[kind]
+      if (typeof src !== 'string' || !src.startsWith('data:image/jpeg;base64,')) return
+      const image = new Image()
+      image.onload = () => {
+        if (scene.isDisposed || revision !== boardRevision) return
+        ctx.drawImage(image, x + 3, y + 3, 216, 76)
+        boardInk.update()
+      }
+      image.src = src
+    })
+    boardInk.update()
+  }
+  refreshPhotos()
+  let dockReaction = 0
+  let reactAt = 0
+  let dockActive = false
+  let previousDockFrame = -Infinity
+  let previousDockReaction = 0
+  let previousDockStill = false
+  function onFestivalReturn(event: Event) {
+    dockReaction = (event as CustomEvent).detail === 'splash' ? 2 : 1
+    reactAt = performance.now() + 200
+  }
+  function onFestivalPhotos(event: Event) {
+    refreshPhotos((event as CustomEvent<Record<string, string>>).detail)
+  }
+  window.addEventListener(fishingPhotosEvent, onFestivalPhotos)
+  scene.onDisposeObservable.addOnce(() => window.removeEventListener(fishingPhotosEvent, onFestivalPhotos))
+  window.addEventListener(festivalReturnEvent, onFestivalReturn)
+  scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalReturnEvent, onFestivalReturn))
   const festivalGate: Mesh[] = []
   // Fish-mouth portal, with the low jaw painted onto the deck.
   for (const side of [-1, 1]) {
@@ -1161,6 +1259,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   let hasGate = false
   let craneUnlocked = false
   function showFestival() {
+    dockDetails.setEnabled(enabled)
+    fallbackRod.setEnabled(!festivalModels[1].model)
     for (const piece of festivalModels) {
       const visible = enabled && (piece.name !== 'crane' || craneUnlocked)
       piece.fallback.setEnabled(visible && !piece.model)
@@ -1190,6 +1290,27 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         for (const mesh of asset.meshes) {
           mesh.isPickable = false
           mesh.receiveShadows = true
+        }
+        for (const node of [...asset.transformNodes, ...asset.meshes]) {
+          switch (node.name) {
+            case 'pupils': dockMotion.pupils = node; dockMotion.pupilZ = node.position.z; break
+            case 'paperHands':
+              dockMotion.paperHands = node
+              dockMotion.paperY = node.position.y
+              dockMotion.paperZ = node.position.z
+              break
+            case 'crest': case 'otterHead': case 'rodArm': case 'catHead':
+            case 'flipArm': case 'plateArm': case 'bearHead': case 'cookHead':
+            case 'cable': case 'frontAxle': case 'rearAxle':
+              bindFestivalJoint(node)
+              dockMotion[node.name] = node
+              break
+            case 'fish':
+              bindFestivalJoint(node)
+              dockMotion.fish = node
+              dockMotion.fishY = node.position.y
+              break
+          }
         }
         piece.model = model
         showFestival()
@@ -1288,6 +1409,21 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         await loadEntryModules(scene, stallModules[stall], onLoaded, props)
         if (!scene.isDisposed) relight()
       }
+    },
+    animateFestival(now: number, x: number, z: number, still: boolean) {
+      const visible = x < -14 && z > 25 && z < 36
+      if (!visible && !dockActive) return false
+      if (visible && dockActive && now - previousDockFrame < 33) return false
+      if (dockReaction && now > reactAt + 2750) dockReaction = 0
+      const reaction = now >= reactAt ? dockReaction : 0
+      if (visible && dockActive && still && previousDockStill && previousDockReaction === reaction) return false
+      dockActive = visible
+      previousDockFrame = now
+      previousDockReaction = reaction
+      previousDockStill = still
+      animateFestivalDock(dockMotion, now, still, visible, x, z, reaction, now - reactAt, craneUnlocked)
+      dockDuck.walk(now * 0.0014, !still && visible)
+      return visible
     },
     setEnabled(on: boolean) {
       enabled = on

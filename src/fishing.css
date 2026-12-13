@@ -22,7 +22,6 @@ html:has(.fishing) { overflow: hidden; }
 .fishing-scene canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: crosshair; }
 .fishing-controls { display: grid; gap: 6px; }
 .fishing .primary { justify-content: center; }
-.fishing-cast[hidden] { visibility: hidden; display: flex; }
 .fishing-cast[aria-disabled="true"] { opacity: .75; }
 .fishing-catch {
   grid-row: 3;
@@ -75,8 +74,8 @@ html:has(.fishing) { overflow: hidden; }
     content: '';
     width: 24px;
     height: 18px;
-    background: url('./assets/fishing/sunset-catch.png') 0 0 / 48px 72px no-repeat;
-    image-rendering: pixelated;
+    background: url('./assets/fishing/v4b/fish.png') 0 0 / 48px 144px no-repeat;
+    image-rendering: auto;
   }
   .fishing-values [data-kind='puffer']::before { background-position-y: -18px; }
   .fishing-values [data-kind='gold']::before { background-position-y: -36px; }
@@ -84,10 +83,21 @@ html:has(.fishing) { overflow: hidden; }
 }
 
 .fishing-scene canvas, .fishing-cast { touch-action: none; user-select: none; }
-.fishing-cast[data-cue="warning"] { background: #ffc461; color: #271d30; }
-.fishing-cast[data-cue="release"] { background: #ff947c; color: #271d30; }
+.fishing .primary.fishing-cast[data-cue="warning"] { background: #ffc461; color: #271d30; }
+.fishing .primary.fishing-cast[data-cue="release"] { background: #ff947c; color: #271d30; }
 .fishing-album { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .fishing-album figure { text-align: center; margin: 0; padding: 4px 8px; border: 2px solid #8292a1; font-size: 11px; }
 .fishing-album figure[data-unlocked="true"] { background: #386676; border-color: #ffd783; }
 .fishing-album span { display: block; font-size: 22px; }
 .fishing-album img { display: block; width: 96px; height: 36px; object-fit: cover; }
+
+.fishing-order { margin: 0; text-align: center; font-size: 12px; color: #ffe5aa; }
+.fishing-fight-progress { display: flex; justify-content: center; flex-wrap: wrap; gap: 2px 10px; }
+.fishing-fight-progress b { color: #d4f663; }
+.fishing .primary.fishing-cast[data-cue="pull"] { background: #d4f663; color: #182512; }
+
+.fishing-milestone { margin: 0; text-align: center; font-size: 12px; color: #c1e1dd; }
+.fishing-milestone strong { display: block; color: #d4f663; }
+.fishing .primary.fishing-cast[data-cue="bite"] { background: #b6e9ee; color: #163848; }
+
+.fishing { width: 100vw; box-sizing: border-box; }

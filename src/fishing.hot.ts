@@ -7,33 +7,42 @@ export const rodX = 320
 export const rodY = 97
 const stepMs = 10
 const castSpeed = 0.42
+export const biteMs = 1000
+export const landingMs = 650
+export const celebrationMs = 1200
 
 export const catchTypes = {
-  minnow: { label: 'Striped fish', points: 50, radius: 12, pull: 0.50, rest: 7000 },
-  puffer: { label: 'Pufferfish', points: 120, radius: 15, pull: 0.23, rest: 12_000 },
-  gold: { label: 'Golden fish', points: 250, radius: 12, pull: 0.28, rest: 19_000 },
-  grouper: { label: 'Giant grouper', points: 250, radius: 22, pull: 0, rest: 18_000 },
-  balloon: { label: 'Balloon puffer', points: 250, radius: 24, pull: 0, rest: 18_000 },
-  tuna: { label: 'Sunset tuna', points: 250, radius: 21, pull: 0, rest: 18_000 },
-  whale: { label: 'Whale photo', points: 0, radius: 30, pull: 0, rest: 60_000 },
-  boot: { label: 'Old boot', points: 0, radius: 16, pull: 0.16, rest: 4500 },
+  minnow: { label: 'Striped fish', points: 50, radius: 26, pull: 0.50, rest: 7000 },
+  puffer: { label: 'Pufferfish', points: 120, radius: 20, pull: 0.23, rest: 12_000 },
+  gold: { label: 'Golden fish', points: 250, radius: 17, pull: 0.28, rest: 19_000 },
+  grouper: { label: 'Giant grouper', points: 250, radius: 32, pull: 0, rest: 18_000 },
+  balloon: { label: 'Balloon puffer', points: 250, radius: 34, pull: 0, rest: 18_000 },
+  tuna: { label: 'Sunset tuna', points: 250, radius: 32, pull: 0, rest: 18_000 },
+  whale: { label: 'Whale photo', points: 0, radius: 41, pull: 0, rest: 60_000 },
+  boot: { label: 'Old boot', points: 0, radius: 12, pull: 0.16, rest: 4500 },
 }
 
 export type CatchKind = keyof typeof catchTypes
 export type Giant = 'grouper' | 'balloon' | 'tuna' | 'whale'
+export const ingredients = ['minnow', 'puffer', 'gold'] as const
 export const giantBits = { grouper: 1, balloon: 2, tuna: 4, whale: 8 }
 export type FestivalProgress = { motor: boolean; album: number }
 export const isGiant = (kind: string | null): kind is Giant =>
   kind === 'grouper' || kind === 'balloon' || kind === 'tuna' || kind === 'whale'
-export type Fish = { kind: CatchKind; x: number; y: number; span: number; speed: number; offset: number; direction: number; readyAt: number }
+export type Fish = { kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
+export type FestivalReturn = 'cheer' | 'splash'
 export type FishingRun = {
-  phase: 'aim' | 'cast' | 'reel' | 'fight' | 'splash' | 'done'
+  dockReaction: FestivalReturn | null
+  phase: 'aim' | 'cast' | 'reel' | 'fight' | 'land' | 'celebrate' | 'splash' | 'done'
   started: boolean
   elapsed: number
   motion: number
   carry: number
   angle: number
+  aimPhase: number
+  waterScale: number
   distance: number
+  castElapsed: number
   hookX: number
   hookY: number
   lateSchool: boolean
@@ -42,8 +51,17 @@ export type FishingRun = {
   count: Record<CatchKind, number>
   score: number
   festival: FestivalProgress
+  orderAt: number
+  order: typeof ingredients[number]
+  bestCombo: number
+  combo: number
+  lastCatch: CatchKind | null
+  missSide: number
+  missGap: number
   held: boolean
   fightAt: number
+  landAt: number
+  beatAt: number
   pulled: number
   beatPull: number
   slack: number
@@ -53,16 +71,24 @@ export type FishingRun = {
   strained: boolean
   anchor: boolean
   joke: 'octopus' | 'lid'
-  feedback: CatchKind | 'miss' | 'splash' | 'escaped' | 'octopus' | 'lid' | null
+  feedback: CatchKind | 'pearl' | 'miss' | 'splash' | 'escaped' | 'octopus' | 'lid' | null
   feedbackAt: number
 }
 
 export function castFishing(run: FishingRun) {
   if (run.phase !== 'aim' || run.elapsed >= fishingTime) return false
+  for (let i = 0; i < run.fish.length; i++) {
+    const fish = run.fish[i]
+    if (!fishAvailable(run, fish, i)) continue
+    if (fish.readyAt <= run.motion) fish.readyAt = 0
+    fish.x = fishX(fish, run.motion)
+  }
+  run.castElapsed = run.elapsed
   run.started = true
   run.phase = 'cast'
   resetLine(run)
-  run.feedback = null
+  run.missSide = 0
+  run.missGap = Infinity
   return true
 }
 
@@ -78,11 +104,111 @@ export function hookEntry(x: number, y: number, dx: number, dy: number, radius: 
   return entry <= 1 ? entry : Infinity
 }
 
-const fightCycle = (run: FishingRun) => run.festival.motor ? 1780 : 1950
-const warningAt = (run: FishingRun) => run.festival.motor && run.beats % 2 === 1 ? 460 : 630
+export function giantAvailable(run: FishingRun) {
+  return (run.phase === 'cast' ? run.castElapsed : run.elapsed) >= 8000 || run.count.minnow > 0
+}
+
+function fishAvailable(run: FishingRun, fish: Fish, index: number) {
+  return (!isGiant(fish.kind) || giantAvailable(run)) && (index !== 7 || run.lateSchool)
+}
+
+function scatterFish(fish: Fish, sourceX: number, motion: number) {
+  if (motion - (fish.scatterAt ?? -Infinity) < 780) return
+  fish.scatterAt = motion
+  fish.scatterSide = fish.x >= sourceX ? 1 : -1
+}
+
+export function fishingPullGoal(run: FishingRun) {
+  return run.festival.motor ? 950 : 1150
+}
+
+export function fishingRadius(fish: Fish, elapsed: number) {
+  const radius = catchTypes[fish.kind].radius
+  return fish.kind === 'minnow' ? radius - 8 * Math.min(1, elapsed / 20_000) : radius
+}
+
+export function fishingLandingPercent(run: FishingRun) {
+  const line = Math.min(1, run.pulled / fishingPullGoal(run))
+  const rhythm = Math.min(1, run.cleanBeats / 2)
+  return Math.floor(50 * (line + rhythm))
+}
+
+function fishX(fish: Fish, motion: number) {
+  const age = motion - (fish.scatterAt ?? -Infinity)
+  const scatter = age >= 0 && age < 780 ? 24 * Math.sin(age / 780 * Math.PI) * (fish.scatterSide ?? 0) : 0
+  return Math.max(12, Math.min(fishingWidth - 12, (fish.center ?? rodX) + fish.span * Math.sin(fish.offset + motion * 0.55 * fish.speed) + scatter))
+}
+
+function aimTime(elapsed: number) {
+  const ramp = Math.min(elapsed, 25_000)
+  return 0.00039 * elapsed + 0.00076 * (ramp * ramp / 50_000 + elapsed - ramp)
+}
+
+export function fishingLeadAngle(run: FishingRun, delay = 0) {
+  const wait = Math.floor((delay + run.carry) / stepMs) * stepMs
+  const advance = run.started ? aimTime(run.elapsed + wait) - aimTime(run.elapsed) : wait * 0.00039
+  return wait === 0 ? run.angle : 0.91 * Math.sin(run.aimPhase + advance)
+}
+
+export function fishingAimTarget(run: FishingRun, delay = 0) {
+  const wait = Math.floor((delay + run.carry) / stepMs) * stepMs
+  const start = run.motion + wait
+  const angle = fishingLeadAngle(run, delay)
+  const elapsed = run.elapsed + (run.started ? wait : 0)
+  const vx = Math.sin(angle)
+  const vy = Math.cos(angle)
+  const limit = Math.min((fishingHeight - 10 - rodY) / vy, 309 / Math.max(0.01, Math.abs(vx)))
+  const remaining = fishingTime - elapsed
+  const stride = castSpeed * stepMs
+  let first = Infinity
+  let target = -1
+  for (let i = 0; i < run.fish.length; i++) {
+    const fish = run.fish[i]
+    if ((isGiant(fish.kind) && elapsed < 8000 && !run.count.minnow) ||
+      (i === 7 && !run.lateSchool && elapsed < 30_000) || fish.readyAt > start) continue
+    const radius = fishingRadius(fish, elapsed)
+    const radiusY = radius / run.waterScale
+    const begin = Math.max(0, Math.floor((fish.y - radiusY - rodY) / vy / stride))
+    for (let j = begin; j * stride < limit && (j + 1) * stepMs <= remaining && j < first; j++) {
+      const out = j * stride
+      const y = rodY + out * vy
+      if (y > fish.y + radiusY) break
+      const x0 = fishX(fish, start + j * stepMs)
+      const x1 = fishX(fish, start + (j + 1) * stepMs)
+      const segment = Math.min(stride, limit - out)
+      const entry = hookEntry(rodX + out * vx - x0, (y - fish.y) * run.waterScale, segment * vx - (x1 - x0), segment * vy * run.waterScale, radius)
+      if (entry < Infinity && j + entry < first && ((j + 1) * stepMs < remaining || entry < 1)) {
+        target = i
+        first = j + entry
+        break
+      }
+    }
+  }
+  return target
+}
+
+function fightCycle(run: FishingRun) {
+  const duration = run.festival.motor ? 1780 : 1950
+  switch (run.caught?.kind) {
+    case 'balloon': return duration + 170
+    case 'tuna': return duration + (run.beats % 2 ? 90 : -100)
+    case 'whale': return duration + 220
+    default: return duration
+  }
+}
+
+function warningAt(run: FishingRun) {
+  switch (run.caught?.kind) {
+    case 'balloon': return 780
+    case 'tuna': return run.beats % 2 ? 810 : 500
+    case 'whale': return 720
+    default: return run.festival.motor && run.beats % 2 === 1 ? 460 : 630
+  }
+}
 
 export function fishingFightCue(run: FishingRun) {
-  const time = (run.motion - run.fightAt) % fightCycle(run)
+  if (run.motion < run.beatAt) return 'bite'
+  const time = run.motion - run.beatAt
   const warning = warningAt(run)
   return time < warning ? 'pull' : time < warning + 800 ? 'warning' : 'release'
 }
@@ -96,27 +222,43 @@ function resetLine(run: FishingRun) {
 
 function finishCatch(run: FishingRun, fish: Fish) {
   run.count[fish.kind]++
+  if (fish.kind === run.order && run.count[fish.kind] === 3) run.orderAt = run.motion
+  const previousScore = run.score
   run.score += catchTypes[fish.kind].points
+  if (isGiant(fish.kind) || run.orderAt === run.motion || (previousScore < fishingGoal && run.score >= fishingGoal)) {
+    run.dockReaction = 'cheer'
+  }
+  const ingredient = catchTypes[fish.kind].points > 0 && !isGiant(fish.kind)
+  run.combo = ingredient ? (run.lastCatch === fish.kind ? run.combo + 1 : 1) : 0
+  run.bestCombo = Math.max(run.bestCombo, run.combo)
+  run.lastCatch = fish.kind
+  for (const neighbor of run.fish) {
+    if (neighbor !== fish && neighbor.kind === fish.kind && Math.abs(neighbor.y - fish.y) < 54) {
+      scatterFish(neighbor, fish.x, run.motion)
+    }
+  }
   fish.readyAt = run.motion + catchTypes[fish.kind].rest
   fish.offset += 2.4
-  fish.x = rodX + fish.span * Math.sin(fish.offset + run.motion * fish.speed)
+  fish.x = fishX(fish, run.motion)
   run.feedback = fish.kind
+  if (fish.kind === 'gold' && run.combo >= 2) run.feedback = 'pearl'
   if (fish.kind === 'boot' && run.count.boot > 1) {
     run.feedback = run.joke
     run.joke = run.joke === 'lid' ? 'octopus' : 'lid'
   }
   run.feedbackAt = run.motion
   run.caught = null
-  run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
+  run.phase = isGiant(fish.kind) ? 'celebrate' : run.elapsed >= fishingTime ? 'done' : 'aim'
   resetLine(run)
 }
 
 function updateFight(run: FishingRun, delta: number) {
+  if (run.motion <= run.beatAt) return
   const fish = run.caught!
   const cycle = fightCycle(run)
-  const age = run.motion - run.fightAt
+  const age = run.motion - run.beatAt
   const cue = fishingFightCue(run)
-  const boundary = Math.floor(age / cycle) > run.beats
+  const boundary = age >= cycle
   if (!boundary && cue !== 'release' && run.held) {
     const takeupRate = run.festival.motor ? 0.26 : 0.13
     const spent = Math.min(delta, run.slack / takeupRate)
@@ -124,7 +266,7 @@ function updateFight(run: FishingRun, delta: number) {
     run.pulled += delta - spent
     run.beatPull += delta - spent
   }
-  if (age % cycle >= warningAt(run) + 1000 && run.held && !run.strained) {
+  if (!boundary && age >= warningAt(run) + 1000 && run.held && !run.strained) {
     run.strained = true
     if (run.anchor) run.anchor = false
     else {
@@ -135,6 +277,7 @@ function updateFight(run: FishingRun, delta: number) {
       fish.readyAt = run.motion + 1800
       run.caught = null
       resetLine(run)
+      run.dockReaction = 'splash'
       run.feedback = 'splash'
       run.feedbackAt = run.motion
       run.phase = 'splash'
@@ -143,10 +286,14 @@ function updateFight(run: FishingRun, delta: number) {
   }
   if (!boundary) return
   run.beats++
+  run.beatAt += cycle
   if (!run.strained && run.beatPull >= 200) run.cleanBeats++
   run.beatPull = 0
   run.strained = false
-  if (run.cleanBeats >= 2 && run.pulled >= (run.festival.motor ? 950 : 1150)) finishCatch(run, fish)
+  if (run.cleanBeats >= 2 && run.pulled >= fishingPullGoal(run)) {
+    run.phase = 'land'
+    run.landAt = run.motion
+  }
   else if (run.beats >= 3) {
     fish.readyAt = run.motion + 1800
     run.feedback = 'escaped'
@@ -157,18 +304,54 @@ function updateFight(run: FishingRun, delta: number) {
   }
 }
 
+function moveFreeFish(run: FishingRun) {
+  for (let index = 0; index < run.fish.length; index++) {
+    const fish = run.fish[index]
+    if (fish === run.caught || !fishAvailable(run, fish, index)) continue
+    fish.x = fishX(fish, run.motion)
+    fish.direction = Math.cos(fish.offset + run.motion * 0.55 * fish.speed) >= 0 ? 1 : -1
+  }
+}
+
 function updateFishing(run: FishingRun, delta: number) {
+  const previousElapsed = run.elapsed
   const casting = run.phase === 'cast' && run.elapsed < fishingTime
   run.motion += delta
-  if (run.started && run.phase !== 'splash') run.elapsed = Math.min(fishingTime, run.elapsed + delta)
+  if (run.started && run.phase !== 'splash' && run.phase !== 'fight' && run.phase !== 'land' && run.phase !== 'celebrate') run.elapsed = Math.min(fishingTime, run.elapsed + delta)
 
+  if (run.phase === 'celebrate') {
+    moveFreeFish(run)
+    if (run.motion - run.feedbackAt >= celebrationMs) run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
+    return
+  }
+  if (run.phase === 'land') {
+    moveFreeFish(run)
+    const remaining = 1 - (run.motion - run.landAt) / landingMs
+    if (remaining <= 0) finishCatch(run, run.caught!)
+    else {
+      const out = run.distance * (1 - Math.min(0.79, run.pulled / 1500)) * remaining
+      run.hookX = rodX + Math.sin(run.angle) * out
+      run.hookY = rodY + Math.cos(run.angle) * out
+    }
+    return
+  }
   if (run.phase === 'fight') {
+    moveFreeFish(run)
     updateFight(run, delta)
+    if (run.phase === 'fight') {
+      const strain = fishingFightCue(run) === 'release' ? 12 * Math.sin((run.motion - run.beatAt) / 130) : 0
+      const out = Math.max(0, run.distance * (1 - Math.min(0.79, run.pulled / 1500)) + strain)
+      run.hookX = rodX + Math.sin(run.angle) * out
+      run.hookY = rodY + Math.cos(run.angle) * out
+    }
     return
   }
   if (run.phase === 'splash') {
-    if (run.motion - run.feedbackAt >= 850) run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
-    return
+    if (run.motion - run.feedbackAt >= 1050) run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
+    else {
+      moveFreeFish(run)
+      return
+    }
   }
 
   if (run.phase === 'aim' && run.elapsed >= 30_000) run.lateSchool = true
@@ -179,17 +362,28 @@ function updateFishing(run: FishingRun, delta: number) {
   const dx = rodX + sin * out - run.hookX
   const dy = rodY + cos * out - run.hookY
   let first = Infinity
+  let deepest = 0
   let hooked: Fish | null = null
   for (let index = 0; index < run.fish.length; index++) {
     const fish = run.fish[index]
-    if ((isGiant(fish.kind) && run.count.minnow === 0) || fish === run.caught || (index === 7 && !run.lateSchool)) continue
+    if (!fishAvailable(run, fish, index) || fish === run.caught) continue
     if (run.phase === 'aim' && fish.readyAt <= run.motion) fish.readyAt = 0
     const oldX = fish.x
-    const wave = fish.offset + run.motion * fish.speed
-    fish.x = rodX + fish.span * Math.sin(wave)
+    const wave = fish.offset + run.motion * 0.55 * fish.speed
+    fish.x = fishX(fish, run.motion)
     fish.direction = Math.cos(wave) >= 0 ? 1 : -1
     if (casting && fish.readyAt === 0) {
-      const entry = hookEntry(run.hookX - oldX, run.hookY - fish.y, dx - (fish.x - oldX), dy, catchTypes[fish.kind].radius)
+      const radius = fishingRadius(fish, run.castElapsed)
+      deepest = Math.max(deepest, fish.y + radius / run.waterScale)
+      if (fish.y >= run.hookY && fish.y <= run.hookY + dy) {
+        const crossing = dy > 0 ? (fish.y - run.hookY) / dy : 0
+        const offset = run.hookX + dx * crossing - (oldX + (fish.x - oldX) * crossing)
+        if (Math.abs(offset) < run.missGap) {
+          run.missGap = Math.abs(offset)
+          run.missSide = Math.sign(offset)
+        }
+      }
+      const entry = hookEntry(run.hookX - oldX, (run.hookY - fish.y) * run.waterScale, dx - (fish.x - oldX), dy * run.waterScale, radius)
       if (entry < first && (run.elapsed < fishingTime || entry < 1)) {
         first = entry
         hooked = fish
@@ -202,25 +396,37 @@ function updateFishing(run: FishingRun, delta: number) {
       run.caught = hooked
       if (isGiant(hooked.kind)) {
         run.phase = 'fight'
+        for (const neighbor of run.fish) {
+          if (neighbor !== hooked && Math.abs(neighbor.y - hooked.y) < 95 && neighbor.kind !== 'boot') {
+            scatterFish(neighbor, hooked.x, run.motion)
+          }
+        }
         run.fightAt = run.motion
+        run.beatAt = run.motion + biteMs
         run.pulled = run.slips = run.beats = run.cleanBeats = run.beatPull = run.slack = 0
-        run.held = run.strained = false
+        run.strained = false
       } else run.phase = 'reel'
     } else {
       run.distance = out
-      if (!casting || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
+      if (!casting || rodY + out * cos >= deepest || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
     }
   } else if (run.phase === 'reel') {
     const caught = run.caught
-    run.distance = Math.max(0, run.distance - delta * (caught ? catchTypes[caught.kind].pull : 0.38))
+    run.distance = Math.max(0, run.distance - delta * (caught ? catchTypes[caught.kind].pull : 0.92))
     if (run.distance === 0) {
       run.feedbackAt = run.motion
       run.feedback = caught?.kind ?? 'miss'
       if (caught) finishCatch(run, caught)
-      else run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
+      else {
+        run.combo = 0
+        run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
+      }
     }
   }
-  if (run.phase === 'aim') run.angle = 0.91 * Math.sin(run.motion * 0.00155)
+  if (run.phase === 'aim') {
+    run.aimPhase += run.started ? aimTime(run.elapsed) - aimTime(previousElapsed) : delta * 0.00039
+    run.angle = 0.91 * Math.sin(run.aimPhase)
+  }
   run.hookX = rodX + sin * run.distance
   run.hookY = rodY + cos * run.distance
   if (run.elapsed >= fishingTime && (run.phase === 'aim' || (run.phase === 'reel' && !run.caught))) run.phase = 'done'

@@ -1,33 +1,35 @@
-import { rodX, rodY, giantBits, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+import { rodX, rodY, giantBits, ingredients, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
 export function makeFishingRun(seed: number, festival: FestivalProgress = { motor: false, album: 0 }): FishingRun {
   let state = seed >>> 0
 
-  function fish(kind: CatchKind, y: number, span: number, speed: number, start?: number): Fish {
+  function fish(kind: CatchKind, y: number, span: number, speed: number, start?: number, center = rodX): Fish {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0
     const offset = start ?? state / 2 ** 32 * Math.PI * 2
-    return { kind, readyAt: 0, x: rodX + span * Math.sin(offset), y, span, speed, offset, direction: Math.cos(offset) >= 0 ? 1 : -1 }
+    return { kind, readyAt: 0, x: center + span * Math.sin(offset), y, center, span, speed, offset, direction: Math.cos(offset) >= 0 ? 1 : -1 }
   }
 
   const giant = !(festival.album & 1) ? 'grouper' : !(festival.album & 2) ? 'balloon'
     : !(festival.album & 4) ? 'tuna' : !(festival.album & 8) ? 'whale'
     : (['grouper', 'balloon', 'tuna', 'whale'] as const)[seed >>> 0 & 3]
   return {
-    festival, held: false, fightAt: 0, pulled: 0, beatPull: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
+    festival, dockReaction: null, orderAt: -Infinity, order: ingredients[(seed >>> 0) % ingredients.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
     anchor: festival.album !== 0, joke: seed % 2 ? 'lid' : 'octopus',
     phase: 'aim', started: false, elapsed: 0, motion: 0, carry: 0,
-    angle: 0, distance: 0, hookX: rodX, hookY: rodY,
+    angle: 0, aimPhase: 0, waterScale: 1, distance: 0, castElapsed: 0, hookX: rodX, hookY: rodY,
     lateSchool: false,
     fish: [
-      fish('minnow', 191, 80, 0.0009, -0.12),
-      fish('minnow', 235, 135, 0.0011),
+      fish('minnow', 191, 155, 0.00063, -0.04),
+      fish('minnow', 218, 133, 0.00064, -1.88),
       fish('puffer', 284, 164, 0.00087),
-      fish('boot', 339, 95, 0),
-      fish('minnow', 316, 135, 0.00125),
+      fish('boot', 339, 174, 0.00021, 1.3),
+      fish('minnow', 164, 92, 0.00061, 1.24, 362),
       fish('puffer', 388, 209, 0.00076),
       fish('gold', 439, 258, 0.00145),
       fish('gold', 479, 269, 0.0012),
-      fish(giant, 464, 250, 0.00074),
+      fish(giant, 422, 192, 0.00056),
+      fish('puffer', 301, 166, 0.00087, 0.65),
+      fish('gold', 421, 250, 0.00145, 1.22),
     ],
     caught: null, count: { minnow: 0, puffer: 0, gold: 0, boot: 0, grouper: 0, balloon: 0, tuna: 0, whale: 0 }, score: 0, feedback: null, feedbackAt: -Infinity,
   }
@@ -50,6 +52,15 @@ export function festivalProgress(run: FishingRun, previous: FestivalProgress): F
   return { album, motor: previous.motor || run.score >= 500 }
 }
 
+export const festivalReturnEvent = 'fishing-festival-return'
+export function takeFestivalReturn(run: FishingRun) {
+  const reaction = run.dockReaction
+  run.dockReaction = null
+  return reaction
+}
+export const fishingPhotosEvent = 'fishing-festival-photos'
+export const fishingPhotoKey = 'badminton-arcade.fishing-photos'
+export const fishingCuriosKey = 'badminton-arcade.fishing-curios'
 export const festivalKey = 'badminton-arcade.fishing-festival'
 export const festivalProgressEvent = 'fishing-festival-progress'
 

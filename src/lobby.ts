@@ -253,6 +253,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let distance = 0
   let heading = 0
   let cameraHeading = 0
+  let fishingRoute = false
+  let fishingHeadingStart = 0
   let look = 0
   let zoom = defaultZoom
   let dirty = true
@@ -408,15 +410,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
-    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming) / aspect))
-    const reach = zoom * Math.cos(orbitPitch)
+    const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
+    const cameraZoom = zoom + dockFraming * Math.max(0, 8.15 - zoom)
+    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
+    const reach = cameraZoom * Math.cos(orbitPitch)
     // Walls pull the camera in at once; it eases back out when the way clears.
     const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
     const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
     const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const desiredHeight = player.position.y + 1.25 + zoom * Math.sin(orbitPitch)
+    const desiredHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
     const plazaGateHeight = walkway?.hasPlazaGate
       ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
       : desiredHeight
@@ -500,6 +504,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function move(x: number, z: number, waypoints = route(player.position, { x, z }, open)) {
+    fishingRoute = false
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
@@ -562,6 +567,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function rotate(dx: number, dy: number) {
     skipIntro()
+    fishingRoute = false
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -569,12 +575,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function zoomCamera(delta: number) {
     skipIntro()
+    fishingRoute = false
     zoom = clamp(zoom * Math.exp(delta * 0.0015), closeView ? 2.15 : 4.2, 9.2)
     frame()
   }
 
   function resetCamera() {
     skipIntro()
+    fishingRoute = false
     cameraHeading = heading
     look = 0
     zoom = walkZoom
@@ -613,6 +621,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (direct || walk.waypoints.length > 0) {
       let traveled: number
       if (direct) {
+        fishingRoute = false
         walk.waypoints.length = 0
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
         const step = frameDt * walkSpeed * move.speed
@@ -635,6 +644,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open)
         traveled = advance.distance
         heading = advance.heading ?? heading
+        if (fishingRoute && player.position.x < -20 && !lite) {
+          const desired = Math.PI / 2 + 0.06
+          const delta = Math.atan2(Math.sin(desired - fishingHeadingStart), Math.cos(desired - fishingHeadingStart))
+          const blend = clamp((-player.position.x - 20) / 8, 0, 1)
+          cameraHeading = fishingHeadingStart + delta * blend * blend * (3 - 2 * blend)
+        }
       }
       player.position.y = walkSurfaceY(player.position.x, player.position.z)
       walkUpdatedAt = now
@@ -652,6 +667,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, false)
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -736,7 +752,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function walkToFishing() {
-    if (open) move(fishingSpot.x, fishingSpot.z)
+    if (open) {
+      move(fishingSpot.x, fishingSpot.z)
+      fishingRoute = walk.waypoints.length > 0
+      fishingHeadingStart = cameraHeading
+    }
   }
 
   function setLite(on: boolean) {

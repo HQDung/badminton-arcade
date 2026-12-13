@@ -1,0 +1,5 @@
+cream = box(0.45000,0.03500,0.28000,at=(0.00000,-0.00000,0.00000))
+  | mat("cream",color=(1.00000,0.90588,0.70588),metallic=0,roughness=.9)
+ink = box(0.02000,0.02000,0.22000,at=(0.00000,-0.02000,0.02000))
+  | mat("ink",color=(0.14510,0.20000,0.26667),metallic=0,roughness=.9)
+model = cream | add(ink)

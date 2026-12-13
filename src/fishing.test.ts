@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { drawFestivalPhoto } from './fishingArt.hot'
-import { festivalProgress, makeFishingRun, readFestival } from './fishing'
-import { castFishing, fishingFightCue, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
+import { festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
+import { biteMs, celebrationMs, landingMs, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
@@ -66,19 +66,90 @@ describe('Sunset Catch', () => {
     expect(makeFishingRun(4)).toMatchObject({ elapsed: 0, score: 0, started: false, phase: 'aim' })
   })
 
-  it('keeps the first cast approachable and adds a second gold fish after 30 seconds', () => {
+  it('keeps the first cast approachable and adds a late gold fish after 30 seconds', () => {
     const run = makeFishingRun(5)
     castFishing(run)
     stepFishing(run, 520)
     expect(run.count.minnow).toBe(1)
     stepFishing(run, 30_000)
     expect(run.lateSchool).toBe(true)
-    expect(run.fish.filter(fish => fish.kind === 'gold')).toHaveLength(2)
+    expect(run.fish.filter(fish => fish.kind === 'gold')).toHaveLength(3)
   })
+  it('predicts the first moving catch under the same delayed cast, including blockers', () => {
+    const obstructed = makeFishingRun(7)
+    obstructed.fish = [target('gold', 275), target('boot', 205)]
+    expect(fishingAimTarget(obstructed, 0)).toBe(1)
+    for (let seed = 0; seed < 18; seed++) {
+      const run = makeFishingRun(seed)
+      run.waterScale = seed % 2 ? 2.3 : 0.8
+      run.started = true
+      for (let sample = 0; sample < 20; sample++) {
+        stepFishing(run, 198)
+        const predicted = fishingAimTarget(run, 150)
+        const actual = structuredClone(run)
+        stepFishing(actual, 150)
+        castFishing(actual)
+        while (actual.phase === 'cast') stepFishing(actual, 10)
+        expect(actual.caught ? actual.fish.indexOf(actual.caught) : -1).toBe(predicted)
+      }
+    }
+  })
+
+  it('offers a giant without a striped catch after 8 seconds and retrieves empty line quickly', () => {
+    const run = makeFishingRun(4)
+    run.started = true
+    run.elapsed = 7990
+    run.fish = [target('grouper', 440)]
+    expect(fishingAimTarget(run, 0)).toBe(-1)
+    stepFishing(run, 10)
+    expect(fishingAimTarget(run, 0)).toBe(0)
+    run.fish = []
+    castFishing(run)
+    stepFishing(run, 40)
+    expect(run).toMatchObject({ phase: 'aim', feedback: 'miss', score: 0 })
+  })
+
+  it('keeps the closest miss across the whole cast and resets it on the next cast', () => {
+    const run = makeFishingRun(7)
+    run.fish = [
+      { ...target('minnow', 190), offset: -Math.PI / 2, span: 32 },
+      { ...target('puffer', 300), offset: Math.PI / 2, span: 48 },
+    ]
+    castFishing(run)
+    stepFishing(run, 1000)
+    expect(run).toMatchObject({ phase: 'aim', feedback: 'miss', missSide: 1, missGap: 32 })
+    castFishing(run)
+    expect(run).toMatchObject({ missSide: 0, missGap: Infinity })
+  })
+
+  it('marks the third ingredient once and keeps the served reaction available on the next cast', () => {
+    const run = makeFishingRun(0)
+    for (let i = 0; i < 4; i++) {
+      run.fish = [target('minnow', 190)]
+      run.angle = 0
+      castFishing(run)
+      stepFishing(run, 500)
+      if (i === 2) expect(run.orderAt).toBe(run.feedbackAt)
+      if (i === 3) expect(run.orderAt).toBeLessThan(run.feedbackAt)
+    }
+    expect(run.score).toBe(200)
+  })
+
+  it('collects a sunset pearl on a gold combo without changing catch values', () => {
+    const run = makeFishingRun(2)
+    for (let i = 0; i < 2; i++) {
+      run.fish = [target('gold', 220)]
+      run.angle = 0
+      castFishing(run)
+      stepFishing(run, 850)
+    }
+    expect(run).toMatchObject({ score: 500, combo: 2, bestCombo: 2, feedback: 'pearl' })
+  })
+
 })
 
 describe('festival giants', () => {
-  function hookGiant(festival = { motor: false, album: 0 }) {
+  function hookGiant(festival = { motor: false, album: 0 }, keepBite = false) {
     const run = makeFishingRun(17, festival)
     run.count.minnow = 1
     run.score = 50
@@ -87,14 +158,20 @@ describe('festival giants', () => {
     run.held = true
     stepFishing(run, 750)
     expect(run.phase).toBe('fight')
-    expect(run.held).toBe(false)
+    expect(run.held).toBe(true)
+    expect(fishingFightCue(run)).toBe('bite')
+    expect(run.pulled).toBe(0)
+    if (!keepBite) {
+      run.held = false
+      stepFishing(run, run.beatAt - run.motion)
+    }
     return run
   }
 
   it('warns 800 ms before thrashing, scores two clean pulls once and unlocks the belt', () => {
     const run = hookGiant()
     expect(fishingFightCue(run)).toBe('pull')
-    stepFishing(run, 630 - (run.motion - run.fightAt))
+    stepFishing(run, 630 - (run.motion - run.beatAt))
     expect(fishingFightCue(run)).toBe('warning')
     stepFishing(run, 790)
     expect(fishingFightCue(run)).toBe('warning')
@@ -104,6 +181,8 @@ describe('festival giants', () => {
       run.held = fishingFightCue(run) === 'pull'
       stepFishing(run, 10)
     }
+    expect(run.phase).toBe('land')
+    stepFishing(run, landingMs)
     expect(run.score).toBe(300)
     expect(run.count.grouper).toBe(1)
     const progress = festivalProgress(run, run.festival)
@@ -111,13 +190,13 @@ describe('festival giants', () => {
     expect(makeFishingRun(5, progress)).toMatchObject({ anchor: true })
   })
 
-  it('soaks one slip with the belt then restores the cast in 850 ms after two slips', () => {
+  it('soaks one slip with the belt then restores the cast in 1050 ms after two slips', () => {
     const run = hookGiant({ motor: true, album: 1 })
     run.held = true
-    for (let i = 0; i < 540 && run.phase === 'fight'; i++) stepFishing(run, 10)
+    for (let i = 0; i < 650 && run.phase === 'fight'; i++) stepFishing(run, 10)
     expect(run).toMatchObject({ phase: 'splash', anchor: false, slips: 2, score: 50 })
     const timeLeft = run.elapsed
-    stepFishing(run, 840)
+    stepFishing(run, 1040)
     expect(castFishing(run)).toBe(false)
     stepFishing(run, 10)
     expect(run.elapsed).toBe(timeLeft)
@@ -127,7 +206,7 @@ describe('festival giants', () => {
   it('releases an idle giant after three beats even with time left', () => {
     const run = hookGiant()
     const fish = run.caught!
-    stepFishing(run, run.fightAt + 5840 - run.motion)
+    stepFishing(run, run.beatAt + 5840 - run.motion)
     expect(run).toMatchObject({ phase: 'fight', beats: 2, cleanBeats: 0, pulled: 0 })
     stepFishing(run, 10)
     expect(run).toMatchObject({ phase: 'aim', feedback: 'escaped', score: 50,
@@ -142,7 +221,7 @@ describe('festival giants', () => {
     for (const run of [bamboo, motor]) {
       const cycle = run === bamboo ? 1950 : 1780
       run.held = true
-      stepFishing(run, run.fightAt + cycle - run.motion)
+      stepFishing(run, run.beatAt + cycle - run.motion)
       expect(run).toMatchObject({ slips: 1, slack: 32, cleanBeats: 0 })
       const pulled = run.pulled
       stepFishing(run, 130)
@@ -156,15 +235,104 @@ describe('festival giants', () => {
     }
   })
 
-  it('renders the whale lifting the crane even after a new cast clears feedback', () => {
+  it('gives each giant its own readable warning time and ends idle fights within three beats', () => {
+    const rhythms = [630, 780, 500, 720]
+    for (let index = 0; index < rhythms.length; index++) {
+      const run = hookGiant({ motor: false, album: (1 << index) - 1 })
+      const warning = rhythms[index]
+      stepFishing(run, run.beatAt + warning - run.motion - 10)
+      expect(fishingFightCue(run)).toBe('pull')
+      stepFishing(run, 10)
+      expect(fishingFightCue(run)).toBe('warning')
+      stepFishing(run, 800)
+      expect(fishingFightCue(run)).toBe('release')
+      stepFishing(run, 6500)
+      expect(run).toMatchObject({ phase: 'aim', score: 50, beats: 3, cleanBeats: 0 })
+    }
+  })
+
+  it('returns the latest dock reaction once and starts a retry with no pending result', () => {
+    const run = makeFishingRun(1)
+    run.score = 250
+    run.count.minnow = 1
+    run.fish = [target('gold', 190)]
+    castFishing(run)
+    stepFishing(run, 800)
+    expect(run).toMatchObject({ score: 500, dockReaction: 'cheer' })
+
+    function startGrouper() {
+      run.fish = [target('grouper', 240)]
+      run.angle = 0
+      castFishing(run)
+      stepFishing(run, 400)
+      expect(run.phase).toBe('fight')
+    }
+
+    startGrouper()
+    run.held = true
+    stepFishing(run, 6500)
+    run.fish = [target('minnow', 190)]
+    run.angle = 0.8
+    castFishing(run)
+    stepFishing(run, 800)
+    expect(run).toMatchObject({ feedback: 'miss', dockReaction: 'splash' })
+    expect(makeFishingRun(2, run.festival).dockReaction).toBeNull()
+    expect(takeFestivalReturn(run)).toBe('splash')
+    expect(takeFestivalReturn(run)).toBeNull()
+
+    startGrouper()
+    run.held = true
+    stepFishing(run, 6500)
+    expect(run.dockReaction).toBe('splash')
+    startGrouper()
+    while (run.phase === 'fight') {
+      run.held = fishingFightCue(run) !== 'release'
+      stepFishing(run, 10)
+    }
+    stepFishing(run, landingMs)
+    expect(takeFestivalReturn(run)).toBe('cheer')
+  })
+
+  it('shows full landing progress only with enough line and two clean pulls', () => {
+    const run = hookGiant()
+    run.pulled = 1500
+    expect(fishingLandingPercent(run)).toBe(50)
+    run.cleanBeats = 1
+    expect(fishingLandingPercent(run)).toBe(75)
+    run.cleanBeats = 2
+    expect(fishingLandingPercent(run)).toBe(100)
+    run.pulled = 575
+    expect(fishingLandingPercent(run)).toBe(75)
+  })
+
+  it('requires total pull after three 300 ms clean beats with either reel', () => {
+    for (const motor of [false, true]) {
+      const run = hookGiant({ motor, album: 0 })
+      for (let i = 0; i < 3; i++) {
+        run.held = true
+        stepFishing(run, 300)
+        run.held = false
+        stepFishing(run, run.beatAt + (motor ? 1780 : 1950) - run.motion)
+        if (i === 1) expect(run).toMatchObject({ phase: 'fight', cleanBeats: 2, pulled: 600 })
+      }
+      expect(run).toMatchObject({ phase: 'aim', feedback: 'escaped', pulled: 900 })
+    }
+  })
+
+  it('renders the whale lifting the crane and retains the reaction after an immediate cast', () => {
     const run = hookGiant({ motor: true, album: 7 })
     while (run.phase === 'fight') {
       run.held = fishingFightCue(run) !== 'release'
       stepFishing(run, 10)
     }
+    stepFishing(run, landingMs)
     expect(run.feedback).toBe('whale')
+    expect(castFishing(run)).toBe(false)
+    const elapsed = run.elapsed
+    stepFishing(run, celebrationMs)
+    expect(run.elapsed).toBe(elapsed)
     expect(castFishing(run)).toBe(true)
-    expect(run.feedback).toBeNull()
+    expect(run.feedback).toBe('whale')
     const fillRect = vi.fn()
     const ctx = { setTransform: vi.fn(), drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn(), scale: vi.fn(), fillRect } as unknown as CanvasRenderingContext2D
     drawFestivalPhoto(ctx, {} as HTMLCanvasElement, run, 'whale')
@@ -175,11 +343,28 @@ describe('festival giants', () => {
     expect(vi.mocked(ctx.translate).mock.calls[0][0]).toBeGreaterThan(500)
   })
 
+  it('keeps a cast hold through the bite, pauses the clock and lands after the horn', () => {
+    const run = hookGiant(undefined, true)
+    expect(run.beatAt - run.fightAt).toBe(biteMs)
+    run.elapsed = fishingTime
+    stepFishing(run, run.beatAt - run.motion + 300)
+    expect(run).toMatchObject({ phase: 'fight', pulled: 300, elapsed: fishingTime })
+    while (run.phase === 'fight') {
+      run.held = fishingFightCue(run) !== 'release'
+      stepFishing(run, 10)
+    }
+    expect(run).toMatchObject({ phase: 'land', score: 50 })
+    stepFishing(run, landingMs)
+    expect(run).toMatchObject({ phase: 'celebrate', feedback: 'grouper', score: 300 })
+    stepFishing(run, celebrationMs)
+    expect(run).toMatchObject({ phase: 'done', feedback: 'grouper', score: 300 })
+  })
+
   it('resolves an expired fight within three beats and only offers the whale after three species', () => {
     const run = hookGiant({ motor: true, album: 7 })
     expect(run.caught?.kind).toBe('whale')
     run.elapsed = fishingTime
-    stepFishing(run, 5400)
+    stepFishing(run, 6000)
     expect(run).toMatchObject({ phase: 'done', feedback: 'escaped', score: 50 })
     expect(castFishing(run)).toBe(false)
     expect(makeFishingRun(17, { motor: true, album: 3 }).fish[8].kind).toBe('tuna')

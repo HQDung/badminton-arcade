@@ -77,13 +77,19 @@ grip center with +Y along the shaft. Preserve this anchor when editing the hoop.
 
 ### Sunset Catch Festival
 
-Arcade 3D Artist dựng bốn cụm nguyên bản cho dự án, Arcade Design duyệt bản v3 ngày 2026-12-12. Nguồn Forma nằm trong `src/assets/festival/forma/`. Xuất riêng từng cụm bằng `forma-3d@0.4.2 eval --strict`. GLB dùng mét, trục Y lên, đặt theo gốc dưới chân và giữ góc xoay 0.
+Arcade 3D Artist dựng bốn cụm nguyên bản cho dự án. Arcade Design duyệt bản motion-v3 ngày 2026-12-12. GLB dùng mét, trục Y lên, giữ nguyên gốc và va chạm của v3. Các khớp có tên và pivot riêng, không có clip dựng sẵn.
 
-| Cụm | Tam giác | Byte |
-| --- | ---: | ---: |
-| Cổng | 1.454 | 159.164 |
-| Nhóm câu | 1.576 | 173.732 |
-| Bếp nướng | 1.566 | 173.344 |
-| Xe cẩu | 750 | 84.512 |
+Nguồn chuyển động nằm trong `src/assets/festival/forma/motion-v3/`. Để tái xuất, chép thư mục vào vùng tạm, chạy `npx --yes forma-3d@0.4.2 eval --strict --out TEN.glb TEN.forma` cho từng phần rồi chạy `python3 pack.py` trong thư mục tạm. Script ghép các phần theo pivot từ bốn tệp `*-nodes.json`.
+
+| Cụm | Tam giác | Byte | SHA-256 (8 ký tự đầu) |
+| --- | ---: | ---: | --- |
+| Cổng | 1.458 | 161.356 | `2af7b45d` |
+| Nhóm câu | 1.282 | 147.316 | `b49a2ad7` |
+| Bếp nướng | 1.294 | 151.264 | `7e0525ec` |
+| Xe cẩu | 926 | 106.892 | `03d3b282` |
 
 Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp xong. Xe cẩu và va chạm chân xe cùng hiện khi đủ ba loài cá lớn.
+
+### Sunset Catch 2D
+
+- Hình gốc Badminton Arcade do Arcade 3D Artist thực hiện, Arcade Design duyệt v4b ngày 2026-12-12. Ba PNG trong `src/assets/fishing/v4b/`: `shore.png` 63.383 B, `sea.png` 9.378 B, `fish.png` 34.739 B. SVG cùng tên là nguồn. Game giữ cảnh và sprite dự phòng nếu ảnh chưa tải được.

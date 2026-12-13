@@ -22,7 +22,7 @@ import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
 import type { ContactPose } from './athlete'
-import { makeCourtAudio } from './audio'
+import { makeCourtAudio, type FishingSound } from './audio'
 import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
 import { makeGiantShuttle } from './giantShuttle'
@@ -90,7 +90,7 @@ export type GameController = {
   walkToShip: () => void
   walkToFishing: () => void
   setFishingOpen: (open: boolean) => void
-  fishingSound: (event: 'cast' | 'catch' | 'miss') => void
+  fishingSound: (event: FishingSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
@@ -1323,13 +1323,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
-    fishingSound(event) {
-      if (event === 'cast') {
-        audio.unlock()
-        audio.swing(0, false)
-      } else if (event === 'miss') audio.swingMiss()
-      else audio.swing(0.65, true)
-    },
+    fishingSound: audio.fishing,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       lobby.warm()
