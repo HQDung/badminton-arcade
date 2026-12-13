@@ -109,7 +109,10 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   useEffect(() => {
     let stopped = false
     void import('./lagoon').then(({ createLagoon }) => {
-      if (!stopped) lagoon.current = createLagoon()
+      if (!stopped) {
+        lagoon.current = createLagoon()
+        selectModels()
+      }
     }).catch(() => { /* Canvas remains playable without Babylon or WebGL. */ })
     return () => {
       stopped = true
@@ -147,6 +150,8 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   const [badges, setBadges] = useState(() => fishingStore.read().pond ?? emptyBadges)
   const [run, setRun] = useState(() => pondRun(Math.floor(Math.random() * 2 ** 32), progress,
     suggestedStage(badges)))
+  const selectModels = useEffectEvent(() => lagoon.current?.select(run))
+  useEffect(() => { selectModels() }, [run])
   const stage = pondStages[run.stage - 1]
   const [area, setArea] = useState(() => Math.floor((run.stage - 1) / regionSize))
   const regionName = stage?.coast?.name ?? waters[run.spot]
@@ -299,7 +304,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         reflected = shore
       }
       drawFishing(ctx, background, run, reduced, skyScale, heightScale,
-        sprites.naturalWidth ? sprites : null, spriteUnit, activeArt(), shoreLift, pixelUnit, light, inkLayer, cleared.current, selected.current ? lagoon.current : null, coastAtlas)
+        sprites.naturalWidth ? sprites : null, spriteUnit, activeArt(), shoreLift, pixelUnit, light, inkLayer, cleared.current, selected.current || run.voyage ? lagoon.current : null, coastAtlas)
     }
     function resize() {
       const { clientWidth, clientHeight } = surface!

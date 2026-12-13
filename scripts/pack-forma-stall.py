@@ -1,11 +1,12 @@
 """Pack untextured, single-mesh GLBs exported by Forma."""
 from pathlib import Path
+import hashlib
 import json
 import struct
 import sys
 
 
-def pack(source: Path, output: Path, spec=None):
+def pack(source: Path, output: Path, spec=None, forma=None):
     glb = source.read_bytes()
     size, kind = struct.unpack_from('<II', glb, 12)
     assert kind == 0x4E4F534A
@@ -65,6 +66,9 @@ def pack(source: Path, output: Path, spec=None):
         primitive['indices'] = write(indices, '<H', 5123, 'SCALAR')
         primitive['attributes'] = {'POSITION': position_id, 'NORMAL': normal_id}
     model['buffers'] = [{'byteLength': len(data)}]
+    if forma:
+        model['asset']['extras'] = {'formaSha256': hashlib.sha256(forma.read_bytes()).hexdigest(),
+                                    'cells': spec['cells']}
     if spec:
         for name in spec.get('nodeAnchors', []):
             model['scenes'][model.get('scene', 0)]['nodes'].append(len(model['nodes']))
@@ -78,4 +82,8 @@ def pack(source: Path, output: Path, spec=None):
 
 if __name__ == '__main__':
     spec = json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv) > 3 else None
-    pack(Path(sys.argv[1]), Path(sys.argv[2]), spec)
+    forma = None
+    if spec and 'cells' in spec:
+        path = Path(sys.argv[3])
+        forma = path.parent / 'forma' / (path.stem + '.forma')
+    pack(Path(sys.argv[1]), Path(sys.argv[2]), spec, forma)

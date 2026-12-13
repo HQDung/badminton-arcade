@@ -1,0 +1,138 @@
+{
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.48,
+      -33.125,
+      -1.237909
+    ],
+    "max": [
+      13.5,
+      1.25,
+      0.970078
+    ]
+  },
+  "triangles": 18230,
+  "cells": [
+    "Mudskipper",
+    "Mud King",
+    "Clownfish",
+    "Crown Wrasse",
+    "Jellyfish",
+    "Moon Jelly",
+    "Seahorse",
+    "Leaf Dragon",
+    "Catfish",
+    "Thunder Catfish",
+    "Cod",
+    "Glacier Halibut",
+    "Red Shrimp",
+    "Ember Lobster",
+    "Discus",
+    "Twin Carp",
+    "Hermit Crab",
+    "Anchor Crab",
+    "Flying Fish",
+    "Sailfin",
+    "Lanternfish",
+    "Lantern Maw",
+    "Salmon",
+    "Polar Sturgeon",
+    "Meteor Fish",
+    "Celestial Ray",
+    "bell",
+    "lens",
+    "float",
+    "pin",
+    "knot",
+    "orb",
+    "sinker",
+    "pearl",
+    "key",
+    "flag"
+  ],
+  "anchors": {
+    "flagPole": [
+      11.39,
+      -32.75,
+      0.095
+    ]
+  },
+  "surfaceProbes": [
+    {
+      "anchor": "flagPole",
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "distance": 0.2,
+      "material": "gold"
+    }
+  ],
+  "materials": [
+    {"name": "clay", "color": [0.64, 0.26, 0.055], "metallic": 0, "roughness": 0.8},
+    {"name": "cream", "color": [1, 0.89, 0.58], "metallic": 0, "roughness": 0.8},
+    {"name": "tail mango", "color": [1, 0.34, 0.015], "metallic": 0, "roughness": 0.8},
+    {"name": "midnight", "color": [0.012, 0.007, 0.047], "metallic": 0, "roughness": 0.8},
+    {"name": "pearl", "color": [1, 1, 0.94], "metallic": 0, "roughness": 0.8},
+    {"name": "disco opal", "color": [0.05, 1, 0.82], "metallic": 0, "roughness": 0.8},
+    {"name": "ink", "color": [0.043, 0.012, 0.086], "metallic": 0, "roughness": 0.8},
+    {"name": "fin teal", "color": [0.015, 0.58, 0.53], "metallic": 0, "roughness": 0.8},
+    {"name": "teal", "color": [0.015, 0.58, 0.53], "metallic": 0, "roughness": 0.8},
+    {"name": "rose", "color": [1, 0.055, 0.14], "metallic": 0, "roughness": 0.8},
+    {"name": "tail clay", "color": [0.64, 0.26, 0.055], "metallic": 0, "roughness": 0.8},
+    {"name": "fin mango", "color": [1, 0.34, 0.015], "metallic": 0, "roughness": 0.8},
+    {"name": "gold", "color": [1, 0.54, 0.018], "metallic": 0, "roughness": 0.8},
+    {"name": "mango", "color": [1, 0.34, 0.015], "metallic": 0, "roughness": 0.8},
+    {"name": "tail fire", "color": [1, 0.064, 0.014], "metallic": 0, "roughness": 0.8},
+    {"name": "fin fire", "color": [1, 0.064, 0.014], "metallic": 0, "roughness": 0.8},
+    {"name": "snow", "color": [1, 0.97, 0.86], "metallic": 0, "roughness": 0.8},
+    {"name": "fire", "color": [1, 0.064, 0.014], "metallic": 0, "roughness": 0.8},
+    {"name": "lime", "color": [0.34, 0.85, 0.04], "metallic": 0, "roughness": 0.8},
+    {"name": "tail teal", "color": [0.015, 0.58, 0.53], "metallic": 0, "roughness": 0.8},
+    {"name": "fin ocean", "color": [0.015, 0.29, 0.74], "metallic": 0, "roughness": 0.8},
+    {"name": "blossom", "color": [1, 0.16, 0.46], "metallic": 0, "roughness": 0.8},
+    {"name": "disco mint", "color": [0.035, 0.95, 0.68], "metallic": 0, "roughness": 0.8},
+    {"name": "arms lilac", "color": [0.51, 0.16, 0.94], "metallic": 0, "roughness": 0.8},
+    {"name": "violet", "color": [0.22, 0.04, 0.58], "metallic": 0, "roughness": 0.8},
+    {"name": "disco sun", "color": [1, 0.83, 0.14], "metallic": 0, "roughness": 0.8},
+    {"name": "fin lime", "color": [0.34, 0.85, 0.04], "metallic": 0, "roughness": 0.8},
+    {"name": "steel", "color": [0.16, 0.22, 0.34], "metallic": 0, "roughness": 0.8},
+    {"name": "tail navy", "color": [0.032, 0.041, 0.2], "metallic": 0, "roughness": 0.8},
+    {"name": "fin ice", "color": [0.32, 0.83, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "navy", "color": [0.032, 0.041, 0.2], "metallic": 0, "roughness": 0.8},
+    {"name": "tail gold", "color": [1, 0.54, 0.018], "metallic": 0, "roughness": 0.8},
+    {"name": "fin lilac", "color": [0.51, 0.16, 0.94], "metallic": 0, "roughness": 0.8},
+    {"name": "disco gold", "color": [1, 0.54, 0.018], "metallic": 0, "roughness": 0.8},
+    {"name": "ice", "color": [0.32, 0.83, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "tail ocean", "color": [0.015, 0.29, 0.74], "metallic": 0, "roughness": 0.8},
+    {"name": "ocean", "color": [0.015, 0.29, 0.74], "metallic": 0, "roughness": 0.8},
+    {"name": "tail ice", "color": [0.32, 0.83, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "tail rose", "color": [1, 0.055, 0.14], "metallic": 0, "roughness": 0.8},
+    {"name": "fin blossom", "color": [1, 0.16, 0.46], "metallic": 0, "roughness": 0.8},
+    {"name": "pincer fire", "color": [1, 0.064, 0.014], "metallic": 0, "roughness": 0.8},
+    {"name": "pincer mango", "color": [1, 0.34, 0.015], "metallic": 0, "roughness": 0.8},
+    {"name": "tail violet", "color": [0.22, 0.04, 0.58], "metallic": 0, "roughness": 0.8},
+    {"name": "arms fire", "color": [1, 0.064, 0.014], "metallic": 0, "roughness": 0.8},
+    {"name": "fin mint", "color": [0.035, 0.95, 0.68], "metallic": 0, "roughness": 0.8},
+    {"name": "wing ice", "color": [0.32, 0.83, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "fin gold", "color": [1, 0.54, 0.018], "metallic": 0, "roughness": 0.8},
+    {"name": "wing gold", "color": [1, 0.54, 0.018], "metallic": 0, "roughness": 0.8},
+    {"name": "tail lilac", "color": [0.51, 0.16, 0.94], "metallic": 0, "roughness": 0.8},
+    {"name": "tail steel", "color": [0.16, 0.22, 0.34], "metallic": 0, "roughness": 0.8},
+    {"name": "mint", "color": [0.035, 0.95, 0.68], "metallic": 0, "roughness": 0.8},
+    {"name": "fin rose", "color": [1, 0.055, 0.14], "metallic": 0, "roughness": 0.8},
+    {"name": "wing lilac", "color": [0.51, 0.16, 0.94], "metallic": 0, "roughness": 0.8},
+    {"name": "lilac", "color": [0.51, 0.16, 0.94], "metallic": 0, "roughness": 0.8}
+  ]
+}

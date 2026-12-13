@@ -1,7 +1,7 @@
 import type { Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
 
-// Bake only the current coast. A cell is 32 × 24 blocks, with two animation frames.
+// Fallback while Forma loads or WebGL is unavailable. Bake only the current coast. A cell is 32 × 24 blocks, with two animation frames.
 export function bakeCoast(v: Voyage) {
   const atlas = document.createElement('canvas')
   atlas.width = 256

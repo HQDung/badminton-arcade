@@ -44,7 +44,7 @@ Nhặt bằng móc, tự kích hoạt, không thêm nút. Màn bắt buộc dùn
 1. **Chuẩn bị dữ liệu và save.** Giữ thứ tự 1–16 trong `pond.hot.ts`. Tách cấu hình vùng Adventure khỏi bốn `Spot` của Free Fishing. Mỗi vùng khai báo nền, tốc độ, làn, loài và boss. Thay mảng tốc độ 4 phần tử và thao tác lấy cá theo chỉ số có thể là −1 trong `pondRun`. Tính tổng sao và cúp từ dữ liệu. Phân trang vùng, mở đúng trang của màn tiếp theo. Save v1 giữ sao cũ, điền 0 cho màn mới, người đã thắng màn 16 mở được 17. Giữ nguyên album, nhật ký và huy chương.
 2. **Thử nghiệm 17–20.** Làm đủ một vùng từ chọn màn tới nhận cúp. Dùng chung mô phỏng 10 ms cho dự đoán và va chạm. Kiểm tra boss ngay trên điện thoại trước khi sản xuất thêm model.
 3. **Mở rộng 21–36.** Thêm trạng thái ẩn, quầng chụp sứa, dòng chảy và bảo vệ chuỗi. Dùng biểu tượng và chuyển động để báo nhịp khi tắt tiếng hoặc giảm hiệu ứng.
-4. **Mở rộng 37–52.** Thêm cửa băng, quỹ đạo bật, ảnh ảo và rương khóa. Chia atlas theo vùng, chỉ tải vùng đang chơi. Mỗi loài có hình thay thế khi thiếu GLB hoặc WebGL.
+4. **Mở rộng 37–52.** Thêm cửa băng, quỹ đạo bật, ảnh ảo và rương khóa. Dùng chung gói Forma mở rộng, chỉ bật model cần cho màn đang chơi. Mỗi loài có hình thay thế khi thiếu GLB hoặc WebGL.
 5. **Hoàn thiện 53–68.** Thêm gió, điểm đáp, chớp đôi và boss nhiều pha. Chơi lại các màn kết hợp, kiểm tra Star hunt sau màn 68 và xác nhận đủ 204 sao.
 
 ## Điều kiện qua từng đợt

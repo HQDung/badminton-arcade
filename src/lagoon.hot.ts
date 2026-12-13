@@ -1,4 +1,4 @@
-import type { Fish, FishingRun } from './fishing.hot'
+import { fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import type { Lagoon } from './lagoon'
 
 export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number) {
@@ -11,6 +11,9 @@ export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number)
       pass.material.setFloat('clock', time)
       pass.material.setFloat('night', Number(night))
       pass.material.setFloat('struggle', Number(struggle))
+      const release = struggle && run.voyage && fishingFightCue(run) === 'release'
+      pass.material.setFloat('clampClaws', Number(!!release && run.stage === 52))
+      pass.material.setFloat('tailFlick', release && run.stage === 44 ? (run.motion - run.beatAt) / 130 : 0)
       pass.scene.render(false)
       pass.updated = time
       pass.night = night
@@ -22,6 +25,10 @@ export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number)
     }
   }
   return pass.ready ? pass : null
+}
+
+export function voyageColumn(fish: Fish) {
+  return fish.tool ? 2 : fish.kind === 'grouper' ? 1 : fish.kind === 'puffer' ? 3 : 0
 }
 
 export function actorCell(run: FishingRun, fish: Fish) {

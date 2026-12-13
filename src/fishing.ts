@@ -131,7 +131,7 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
   if (level.coast) {
     const coast = level.coast
     run.voyage = { coast, tool: level.tool, progress: 0, landings: 0, contact: 0, until: 0, charges: 0, powered: false, gates: [0, 0], saved: false }
-    // Each species has a distinct motion and sprite. Reuse the small/giant reel physics.
+    // Each species has a distinct motion and Forma model. Reuse the small/giant reel physics.
     run.fish = []
     const lanes = level.boss ? [364] : stage === 58 ? [240, 332, 395, 458] : [233, 303, 376, 454]
     for (const [index, y] of lanes.entries()) {

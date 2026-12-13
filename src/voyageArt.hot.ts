@@ -1,9 +1,11 @@
+import type { Lagoon } from './lagoon'
+import { voyageColumn } from './lagoon.hot'
 import { fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import { active, current, openTarget, swimX, wave } from './voyage.hot'
 
 type Context = CanvasRenderingContext2D
 
-export function drawCoast(c: Context, run: FishingRun, surface: number, depth: number, reduced: boolean) {
+export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, surface: number, depth: number, reduced: boolean) {
   const v = run.voyage!
   const stage = run.stage
   const t = run.motion
@@ -61,6 +63,15 @@ export function drawCoast(c: Context, run: FishingRun, surface: number, depth: n
         }
       }
     } else if (stage === 50) {
+      if (actors?.loaded) {
+        c.drawImage(actors.canvas, 128, 256, 128, 128, 58, depth - 108, 112, 112)
+        if (v.gates[side] > t) {
+          c.fillStyle = '#a1ffb4'
+          c.fillRect(89, depth - 85, 52, 5)
+        }
+        c.restore()
+        continue
+      }
       c.fillStyle = '#692f38'
       c.fillRect(82, depth - 68, 67, 46)
       c.fillStyle = '#ffd059'
@@ -100,8 +111,21 @@ export function drawCoast(c: Context, run: FishingRun, surface: number, depth: n
   c.restore()
 }
 
-export function drawVoyageActor(c: Context, atlas: HTMLCanvasElement | null, run: FishingRun, f: Fish, unit: number, frame: number) {
-  if (!atlas || (!f.species && !f.tool)) return false
+function drawModel(c: Context, source: HTMLCanvasElement, column: number, row: number, frame: number, offset: number, y: number) {
+  if (column >= 0) {
+    c.imageSmoothingEnabled = true
+    c.drawImage(source, column * 128, 512, 128, 128, offset - 19, y - 19, 38, 38)
+  } else {
+    c.drawImage(source, frame * 128, row * 96, 128, 96, offset - 16, y - 12, 32, 24)
+  }
+}
+
+export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCanvasElement | null, run: FishingRun, f: Fish, unit: number, frame: number) {
+  if (!f.species && !f.tool) return false
+  const model = actors?.voyage === run ? actors.canvas : null
+  const source = model ?? atlas
+  if (!source) return false
+  const column = model ? voyageColumn(f) : -1
   const t = run.motion
   const v = run.voyage!
   const boss = f.kind === 'grouper'
@@ -118,7 +142,7 @@ export function drawVoyageActor(c: Context, atlas: HTMLCanvasElement | null, run
     if (v.until <= t && (!hooked || boss)) {
       c.globalAlpha = 0.52
       const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size
-      c.drawImage(atlas, frame * 128, row * 96, 128, 96, -16 + offset, -21, 32, 24)
+      drawModel(c, source, column, row, frame, offset, -9)
       c.globalAlpha = 1
     }
   }
@@ -142,7 +166,7 @@ export function drawVoyageActor(c: Context, atlas: HTMLCanvasElement | null, run
     c.fillStyle = v.until > t ? '#a5ffeb99' : '#fe846f'
     for (let i = -2; i <= 2; i++) c.fillRect(i * 5, -5 + i % 2 * 3, 3, 14)
   }
-  if (f.species === 'Hermit Crab' && !ready) {
+  if (!model && f.species === 'Hermit Crab' && !ready) {
     c.globalAlpha = 1
     c.fillStyle = '#994d42'; c.fillRect(-7,-4,14,10)
     c.fillStyle = '#ffa875'; c.fillRect(-4,-7,8,5)
@@ -150,7 +174,7 @@ export function drawVoyageActor(c: Context, atlas: HTMLCanvasElement | null, run
     if (run.stage === 28 && cue) c.scale(cue === 'pull' ? 1.3 : 0.88, 1)
     if (run.stage === 52 && cue) frame = cue === 'release' ? 1 : 0
     if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
-    c.drawImage(atlas, frame * 128, row * 96, 128, 96, -16, -12, 32, 24)
+    drawModel(c, source, column, row, frame, 0, 0)
   }
   if (cue) {
     c.fillStyle = cue === 'release' ? '#ff7766' : cue === 'warning' ? '#ffd15d' : '#73ffae'

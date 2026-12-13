@@ -10,10 +10,14 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from './loadGlb'
+import { voyageColumn } from './lagoon.hot'
+import voyageUrl from './assets/fishing/voyage.glb?url'
+import { cells } from './assets/fishing/voyage.json'
+import type { FishingRun } from './fishing.hot'
 import lagoonUrl from './assets/fishing/lagoon.glb?url'
 import { lagoonShader } from './lagoonShader'
 
-// A single right-handed 16 x 16 orthographic stage. The source GLB shares
+// A right-handed 16 x 20 orthographic stage. The source GLB shares
 // vertex buffers across materials, so only copy indexed corners of each part.
 function lagoonGeometry() {
   const positions: number[] = []
@@ -76,7 +80,7 @@ export function blockSchool(scene: Scene, material: ShaderMaterial) {
 }
 
 const joints: Record<string, number> = {
-  tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9,
+  tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11,
 }
 
 export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal) {
@@ -100,6 +104,64 @@ export async function loadSchool(scene: Scene, material: ShaderMaterial, signal:
   }
 }
 
+// Separate shared material indices once. Reuse the fifth row for the current
+// species, boss, tool and the jelly hazard. The original 16 cells stay intact.
+export async function loadVoyage(scene: Scene, material: ShaderMaterial, signal: AbortSignal) {
+  const asset = await loadGlb(scene, voyageUrl, signal)
+  try {
+    if (signal.aborted || scene.isDisposed) return null
+    const batches = cells.map(() => lagoonGeometry())
+    for (const part of asset.meshes) {
+      if (!part.getTotalVertices()) continue
+      const surface = part.material as PBRMaterial
+      const { r, g, b } = surface.albedoColor
+      const joint = joints[surface.name.split(' ')[0]] ?? 0
+      const positions = part.getVerticesData('position')!
+      const normals = part.getVerticesData('normal')!
+      const groups = new Map<number, number[]>()
+      const indices = part.getIndices()!
+      let first = -1
+      for (let i = 0; i < indices.length; i++) {
+        const index = indices[i]
+        const cell = Math.round(positions[index * 3] / 4) - Math.round(positions[index * 3 + 1] / 4) * 4
+        if (i % 3 === 0) first = cell
+        else if (cell !== first) throw new Error('Triangle crosses a Forma cell')
+        let group = groups.get(cell)
+        if (!group) groups.set(cell, group = [])
+        group.push(index)
+      }
+      for (const [cell, indices] of groups) {
+        batches[cell].append(positions, normals, indices, r, g, b, joint, -4 * (cell % 4), 4 * Math.floor(cell / 4))
+      }
+    }
+    const models = new Map<string, Mesh>()
+    batches.forEach((batch, i) => {
+      const mesh = batch.build(scene, material)
+      mesh.name = cells[i]
+      mesh.sideOrientation = Material.CounterClockWiseSideOrientation
+      mesh.setEnabled(false)
+      models.set(mesh.name, mesh)
+    })
+    return models
+  } finally {
+    asset.dispose()
+  }
+}
+
+export function selectVoyage(models: Map<string, Mesh>, run: FishingRun) {
+  for (const mesh of models.values()) mesh.setEnabled(false)
+  if (!run.voyage) return
+  for (const fish of run.fish) {
+    const name = fish.tool ?? fish.species
+    const mesh = name && models.get(name)
+    if (!mesh || mesh.isEnabled()) continue
+    mesh.unfreezeWorldMatrix()
+    mesh.position.set(voyageColumn(fish) * 4, -16, 0)
+    mesh.freezeWorldMatrix()
+    mesh.setEnabled(true)
+  }
+}
+
 export function configureLagoon(scene: Scene) {
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -107,28 +169,50 @@ export function configureLagoon(scene: Scene) {
   const camera = new FreeCamera('Lagoon camera', new Vector3(6, -6, 20), scene)
   camera.setTarget(new Vector3(6, -6, 0))
   camera.mode = FreeCamera.ORTHOGRAPHIC_CAMERA
-  camera.orthoLeft = camera.orthoBottom = -8
+  camera.orthoLeft = -8
+  camera.orthoBottom = -12
   camera.orthoRight = camera.orthoTop = 8
   scene.activeCamera = camera
   const material = new ShaderMaterial('Sunset lacquer', scene, lagoonShader, {
-    attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'clock', 'night', 'struggle'],
+    attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick'],
   })
   return material
 }
 
 export function createLagoon() {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
+  canvas.width = 512
+  canvas.height = 640
   const engine = new Engine(canvas, true, {
     adaptToDeviceRatio: false, alpha: true, preserveDrawingBuffer: true, canvasTabIndex: -1,
     powerPreference: 'low-power', premultipliedAlpha: true, stencil: false, loseContextOnDispose: true,
   })
   try {
-    engine.setSize(512, 512)
+    engine.setSize(512, 640)
     const scene = new Scene(engine)
     const material = configureLagoon(scene)
     const abort = new AbortController()
+    let models: Map<string, Mesh> | null = null
+    let loading = false
+    let current: FishingRun
     const pass = {
+      voyage: null as FishingRun | null,
+      select(run: FishingRun) {
+        current = run
+        pass.voyage = null
+        pass.updated = -Infinity
+        if (models) {
+          selectVoyage(models, run)
+          if (run.voyage) pass.voyage = run
+        } else if (run.voyage && !loading) {
+          loading = true
+          void loadVoyage(scene, material, abort.signal).then(result => {
+            if (!result || abort.signal.aborted) return
+            models = result
+            pass.select(current)
+          }).catch(() => { loading = false })
+        }
+      },
       canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false,
       lost: false, updated: -Infinity, night: false, struggle: false,
       dispose() {

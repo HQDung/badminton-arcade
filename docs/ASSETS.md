@@ -96,6 +96,8 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 
 ### Sunset Catch Voxel
 
+Các màn 17–68 dùng 36 model do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 13 loài, 13 boss và 10 vật phẩm. `voyage.glb` có 973.036 byte và 18.230 tam giác, kiểm tra ngày 2026-12-13. Nguồn gồm 9 hàng × 4 cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
+
 Sunset Catch dùng 16 model gốc của dự án trong `src/assets/fishing/forma/lagoon.forma`. Bản đóng gói `lagoon.glb` có 348.608 byte và 6.340 tam giác, kiểm tra ngày 2026-12-13. Camera trực giao đọc 4 hàng × 4 cột, các tâm cách nhau 4 đơn vị. Tên vật liệu xác định khớp chuyển động trong `src/lagoon.ts`.
 
 Bộ SVG gốc của Badminton Arcade trong `src/assets/fishing/voxel/`, kiểm tra ngày 2026-12-13. `fish.svg` (5.950 B) có chín hàng, mỗi hàng hai khung 128 × 96. `shore.svg` (6.721 B) dùng các lớp 1280 × 272 cho bến, người câu, đai, máy cuốn và cần cẩu. `crab.svg` (494 B) là biểu tượng Captain Crab. Game vẽ sẵn các lớp vào canvas khi mở Sunset Catch. Bộ v4b được giữ để dự phòng và so sánh tại `?catch=voxel`. Ảnh đã lưu trong album được giữ nguyên.

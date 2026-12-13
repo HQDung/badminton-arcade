@@ -72,6 +72,7 @@ Mở URL Vite hiển thị (mặc định `http://localhost:5173/`). Chơi đơn
   ```bash
   python3 scripts/prepare-zinnia.py /path/to/plumberry-plains-vol-2.zip
   ```
+- **Bắt buộc dùng Forma 3D cho mọi sinh vật, boss và vật phẩm mới trong game.** Mỗi đối tượng phải có model riêng, được hiển thị trực tiếp khi chơi. Xem [quy trình thêm model và kiểm tra CI](src/assets/fishing/README.md).
 - **Model Forma (`.forma` → `.glb`):**  
   Các file `.glb` đã được commit sẵn trong `src/assets/`. Khi chỉnh sửa file `.forma`:
   ```bash

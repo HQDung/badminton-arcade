@@ -25,7 +25,7 @@ Cập nhật ngày 13/12/2026. Chọn **Fish** ở quảng trường hoặc mở
 
 Xem [danh sách 52 màn và 10 vật phẩm](SUNSET-CATCH-ROADMAP.md). Chọn tên vùng trong Stages để nhảy tới trang bất kỳ. Màn tiếp theo mở khi màn liền trước đạt ít nhất một sao. Collection hiển thị loài mới khi hoàn thành màn đầu của vùng. Các loài này không ghi đè kỷ lục cá trong Free Fishing.
 
-Cấu hình vùng nằm trong `voyage.ts`. Mô phỏng chuyển động và hiệu ứng dùng `voyage.hot.ts`. `voyageArt.ts` tạo atlas Canvas 2D theo vùng khi vào màn, dùng cả khi thiếu WebGL. `voyageArt.hot.ts` vẽ hoạt ảnh và tín hiệu. Bốn nền gốc được phối màu và thêm chi tiết theo từng vùng.
+Cấu hình vùng nằm trong `voyage.ts`. Mô phỏng chuyển động và hiệu ứng dùng `voyage.hot.ts`. Babylon nạp `voyage.glb` khi vào vùng mở rộng đầu tiên, dùng lại 36 model Forma qua các màn. `voyageArt.ts` tạo bản dự phòng khi GLB đang tải, gặp lỗi hoặc thiếu WebGL. Xem [quy định Forma](../src/assets/fishing/README.md). `voyageArt.hot.ts` vẽ hoạt ảnh và tín hiệu. Bốn nền gốc được phối màu và thêm chi tiết theo từng vùng.
 
 ## Luật Adventure
 
@@ -49,7 +49,7 @@ Cấu hình vùng nằm trong `voyage.ts`. Mô phỏng chuyển động và hi�
 | `pond.hot.ts`, `fishing.ts` | Danh sách màn, thời hạn, nhịp boss, mục tiêu, chọn màn gợi ý và khởi tạo đàn cá theo seed |
 | `fishing.hot.ts` | Mô phỏng bước cố định 10 ms, dự đoán va chạm, trạng thái cần câu, cứu cần và kết thúc lượt |
 | `SunsetCatch.tsx`, `fishing.css`, `audio.ts` | Nhận sự kiện pointer và Space, quản lý vòng đời, HUD, Web Audio và rung. Menu và tạm dừng đóng băng thời gian |
-| `lagoon.ts`, `lagoon.hot.ts`, `lagoonShader.ts` | Babylon.js tải động, camera trực giao hệ tay phải. Một mesh xuất 16 ô 128×128 vào canvas 512×512. Kênh alpha màu đỉnh mã hóa khớp |
+| `lagoon.ts`, `lagoon.hot.ts`, `lagoonShader.ts` | Babylon.js tải động, camera trực giao hệ tay phải. Canvas 512×640 chứa 16 ô gốc và 4 ô dùng lại cho loài, boss, vật phẩm và sứa cản đường. Mỗi ô rộng 128×128. Kênh alpha màu đỉnh mã hóa khớp |
 | `pondLight.ts`, `pondArt.hot.ts`, `fishingArt.hot.ts`, `fishingShow.hot.ts` | Ánh sáng WebGL2 256×256, ghép các lớp bằng Canvas 2D. Model và ánh sáng cập nhật tối đa khoảng 30 Hz khi trạng thái ổn định. Dây câu và HUD độc lập với tốc độ này |
 | `fishingSave.ts`, `fishingJournal.ts` | Save phiên bản 1 với khóa web `badminton-arcade.fishing-save`, adapter YouTube, nâng dữ liệu 4 hoặc 16 màn lên 68, nhật ký và huy chương |
 

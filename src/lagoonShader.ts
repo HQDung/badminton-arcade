@@ -5,8 +5,8 @@ export const lagoonShader = {
     attribute vec3 position;
     attribute vec3 normal;
     attribute vec4 color;
-    uniform mat4 worldViewProjection;
-    uniform float clock, struggle;
+    uniform mat4 worldViewProjection, world;
+    uniform float clock, struggle, clampClaws, tailFlick;
     varying vec3 albedo, face;
     varying float glow;
     mat2 turn(float a) {
@@ -16,6 +16,8 @@ export const lagoonShader = {
     void main() {
       vec2 cell = floor(position.xy / 4.0 + 0.5);
       float id = cell.x - 4.0*cell.y;
+      if (world[3].y < -15.) id = 16. + world[3].x * 0.25;
+      bool swimming = id < 7. || id == 16. || id == 17. || id == 19.;
       vec3 p = position - vec3(cell*4.0,0.);
       vec3 n = normal;
       float phase = clock*6.0 + id*1.71;
@@ -28,7 +30,8 @@ export const lagoonShader = {
       float joint = color.a;
       glow = 0.;
       if (joint == 1.) {
-        mat2 tail = turn(beat*(0.75+(id >= 3. ? struggle*0.35 : 0.)));
+        float sweep = id == 17. && tailFlick > 0. ? sin(tailFlick*3.14159) : beat;
+        mat2 tail = turn(sweep*(0.75+(id >= 3. ? struggle*0.35 : 0.)));
         p.xz = tail*(p.xz+vec2(0.7,0.))-vec2(0.7,0.);
         n.xz = tail*n.xz;
       } else if (joint == 2.) {
@@ -53,13 +56,23 @@ export const lagoonShader = {
         p.x += 0.065*beat;
       } else if (joint == 8.) {
         glow = 0.38+0.26*beat;
-      } else if (joint == 9. && clock > 0.) {
+      } else if (joint == 10.) {
+        mat2 flap = turn(sign(p.x)*0.42*beat);
+        p.yz = flap*p.yz;
+        n.yz = flap*n.yz;
+      } else if (joint == 11.) {
+        float side = sign(p.x);
+        vec2 hinge = vec2(side*0.77,-0.18);
+        mat2 grab = turn(side*(0.21+0.26*beat+clampClaws*0.78));
+        p.xy = grab*(p.xy-hinge)+hinge;
+        n.xy = grab*n.xy;
+      } else if (joint == 9. && clock > 0. && id < 16.) {
         float blink = smoothstep(0.988,1.0,cos(clock+id*2.4));
         float eyeY = id == 4. ? 0.14 : 0.08;
         p.y = mix(p.y,eyeY,blink*0.88);
       }
-      mat2 yaw = turn(id < 7. ? 0.21+beat*0.18 : 0.3*sin(phase*0.5));
-      mat2 pitch = turn(id < 7. ? -0.16 : -0.24);
+      mat2 yaw = turn(swimming ? 0.21+beat*0.18 : 0.3*sin(phase*0.5));
+      mat2 pitch = turn(swimming ? -0.16 : -0.24);
       p.xz = yaw*p.xz;
       n.xz = yaw*n.xz;
       p.yz = pitch*p.yz;
@@ -68,7 +81,7 @@ export const lagoonShader = {
         p.xy = turn(clock*2.0)*p.xy;
         n.xy = turn(clock*2.0)*n.xy;
       }
-      if (id >= 3. && id <= 6.) {
+      if ((id >= 3. && id <= 6.) || id == 17.) {
         float tilt = id == 3. ? 0.12*sin(phase*0.5) :
           id == 4. ? -0.16*max(beat,0.) :
           id == 5. ? 0.09*cos(phase) : 0.14*beat;
