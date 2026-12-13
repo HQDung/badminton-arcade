@@ -8,6 +8,22 @@ import { suggestedStage, pondStars, recall, pondStages, pullCount, regions } fro
 
 const fresh = { album: 0, motor: false }
 
+it.each([
+  [3, 366, 405], [7, 405, 443], [9, 444, 474], [15, 444, 493],
+])('opens deeper fish and reward lanes in stage %i', (stage, deep, bonus) => {
+  const { fish } = pondRun(1, fresh, stage)
+  expect(Math.max(...fish.filter(f => !f.visitor).map(f => f.y))).toBe(deep)
+  expect(fish.find(f => f.visitor)?.y).toBe(bonus)
+})
+
+it('keeps the tutorial bomb between the two pufferfish', () => {
+  const { fish } = pondRun(1, fresh, 2)
+  const [first, second] = fish.filter(f => f.kind === 'puffer')
+  const bomb = fish.find(f => f.kind === 'bomb')!
+  expect(bomb.y).toBeGreaterThan(first.y)
+  expect(bomb.y).toBeLessThan(second.y)
+})
+
 it.each([1, 2, 3, 4])('can clear pond stage %i with timed casts on mobile', stage => {
   for (let seed = 1; seed <= 15; seed++) {
     const run = pondRun(seed, fresh, stage)

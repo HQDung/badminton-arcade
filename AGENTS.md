@@ -80,6 +80,7 @@ node scripts/verify-forma-models.mjs
 ```
 
 ### QA & Performance Rules
+- **Browser testing in Codex:** Use only the built-in Codex browser (`iab`). Do not launch external browsers via Playwright MCP or other tools. Open a dedicated test tab and close all tabs you opened after testing, even if a check fails. Leave existing user tabs untouched.
 - **Mobile-first visual target:** `390 × 844` portrait (DPR 2) is the primary viewport; desktop is secondary.
 - **Performance claims:** An allocation site or static check alone is not proof of frame hitching; when making design changes for performance, measure real-device/browser p95 frame time before and after.
 - **Truthfulness:** Distinguish clearly between proposals, approved decisions, and verified results. Never report tests, builds, or visual checks as passing unless you ran them after your final edit and observed the exact result.

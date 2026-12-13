@@ -112,6 +112,14 @@ export function takeFestivalReturn(run: FishingRun) {
 export const fishingPhotosEvent = 'fishing-festival-photos'
 export const festivalProgressEvent = 'fishing-festival-progress'
 
+// Keep a clear lane for hazards between targets as the pond opens up.
+const pondLanes = [
+  { shallow: 202, hazard: 242, middle: 282, extra: 324, deep: 366, bonus: 405 },
+  { shallow: 222, hazard: 263, middle: 305, extra: 355, deep: 405, bonus: 443 },
+  { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444, bonus: 474 },
+  { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444, bonus: 493 },
+]
+
 export function pondRun(seed: number, festival: FestivalProgress, stage: number) {
   const level = pondStages[stage - 1]
   if (!level) throw new RangeError('Unknown adventure stage')
@@ -148,6 +156,7 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
     if (stage === 59) run.fish.push({ ...lane('puffer', 340, 0.001, 184), species: 'Jellyfish', lane: 340 })
     return run
   }
+  const rows = pondLanes[area]
   if (level.boss) {
     // Adventure trophies are separate from the Free Fishing giant album.
     const boss = pool.find(f => f.kind in giantBits)!
@@ -155,22 +164,22 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
       lane('minnow', 234, 0.0013, 172)]
   } else {
     run.fish = [
-      lane('minnow', 222, 0.00095, 149),
-      lane(level.metric === 'puffer' ? 'puffer' : level.metric === 'gold' ? 'gold' : 'minnow', 319, 0.00126, 205),
-      lane(stage === 1 ? 'minnow' : level.metric === 'gold' ? 'gold' : 'puffer', 444, 0.00138, 236),
+      lane('minnow', rows.shallow, 0.00095, 149),
+      lane(level.metric === 'puffer' ? 'puffer' : level.metric === 'gold' ? 'gold' : 'minnow', rows.middle, 0.00126, 205),
+      lane(stage === 1 ? 'minnow' : level.metric === 'gold' ? 'gold' : 'puffer', rows.deep, 0.00138, 236),
     ]
     if (stage === 3 || level.metric === 'fish' || level.metric === 'combo') {
-      run.fish.push(lane('gold', 375, 0.0017, 210))
+      run.fish.push(lane('gold', rows.extra, 0.0017, 210))
     }
     if (area && seed % 5 === 0) run.fish[2].rare = true
   }
   if (level.hazard) {
     run.fish.push(level.boss ? lane(level.hazard, 308, 0.00085, 212) :
-      stage === 2 ? lane('bomb', 380, 0.00094, 238) : lane(level.hazard, 270, 0.00113, 175))
+      stage === 2 ? lane('bomb', rows.extra, 0.00094, 238) : lane(level.hazard, rows.hazard, 0.00113, 175))
   }
   if (level.bonus === 'shield') run.fish.push(lane('shield', 178, 0.0012, 108))
   else if (level.bonus) {
-    run.fish.push({ ...pool.find(f => f.visitor)!, y: 493, offset: -0.83, speed: level.bonus === 'chest' ? 0 : 0.001, readyAt: 0 })
+    run.fish.push({ ...pool.find(f => f.visitor)!, y: rows.bonus, offset: -0.83, speed: level.bonus === 'chest' ? 0 : 0.001, readyAt: 0 })
     run.event = level.bonus
     run.eventEnd = run.limit
   }

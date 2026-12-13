@@ -565,8 +565,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (surfaceDistance < 49) ctx.lineTo(rodX + sin * surfaceDistance, surface)
     ctx.lineTo(rodX + sin * 49, projectY(rodY + cos * 49, skyScale, waterScale))
     strokeLine(ctx, lineColor, pixelUnit)
-    for (let i = 0; i < 6; i++) {
-      const distance = 60 + i * 12
+    const guideLength = run.stage === 1 ? 216 : run.stage === 2 ? 192 : run.stage === 3 ? 168 : 120
+    for (let distance = 60; distance <= guideLength; distance += 12) {
       const x = rodX + distance * sin
       const y = projectY(rodY + distance * cos, skyScale, waterScale)
       ctx.fillStyle = '#493349'
