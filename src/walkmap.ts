@@ -45,6 +45,7 @@ export const festivalWalk: Rect = { x0: -25.2, x1: -18.1, z0: festivalZ - 1.3, z
 export const festivalPier: Rect = { x0: -30.75, x1: -25.1, z0: 25.45, z1: 34.95 }
 export const fishingSpot: Point = { x: -29.45, z: festivalZ }
 export const festivalProps = [
+  around(-27.1, 26, 0.99, 0.36),
   around(-18, 28.62, 0.28, 0.225), around(-18, 31.78, 0.28, 0.225),
   around(-30.28, 26.8, 0.32, 0.30), around(-29.35, 27.61, 0.29, 0.38),
   around(-27.1, 33.315, 1.05, 0.615),
@@ -129,11 +130,8 @@ const trunks = scenery.trees.slice(0, -2).map(({ x, z }) => around(x, z, 0.22, 0
 
 const structuralPosts = [...scenery.columns, ...scenery.posts, ...scenery.shelterPosts]
 
-// Seaside terrace badminton court on the plaza's ocean side: the painted surface is walkable,
-// everything else (net, hedges, lanterns, carts, sign, racket stand) is solid.
+// Seaside terrace decorations.
 export const terrace = {
-  court: around(0, 36.3, 5.09, 2.32),
-  net: around(0, 36.3, 0.08, 2.45),
   hedges: [around(-3.65, 33.55, 1.75, 0.18), around(3.65, 33.55, 1.75, 0.18)],
   lanterns: [around(-5.75, 33.55, 0.26, 0.26), around(5.75, 33.55, 0.26, 0.26)],
   carts: [around(8.4, 35.2, 1.2, 0.6), around(-9.0, 35.6, 1.2, 0.6)],
@@ -147,7 +145,7 @@ export const solids = {
   closed: [],
   open: [...structuralPosts, ...scenery.benches, ...scenery.chairs, ...scenery.leaves,
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
-    terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
+    ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
     ...terrace.stools, terrace.juiceSign,
     ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks, ...festivalProps, shipNet],
 }

@@ -21,7 +21,7 @@ import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, fishi
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, terraceOpacity, walkElevation } from './walkCamera.hot'
+import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
 const orbitPitch = 0.48
@@ -468,11 +468,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.position.set(followX, followY, followZ)
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
-    }
-    if (walkway) {
-      const opacity = terraceOpacity(x, z, camera.position.x, camera.position.y, camera.position.z)
-      walkway.terraceFrame.visibility = opacity
-      walkway.terraceNet.alpha = 0.6 * opacity
     }
     dirty = true
   }

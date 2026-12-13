@@ -1004,7 +1004,7 @@ export function App() {
     <main inert={fishingOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
-      <header className="masthead">
+      {!walking && phase !== 'loading' && <header className="masthead">
         <div className="brand">
           <span className="brand-icon" aria-hidden="true" />
           <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
@@ -1028,7 +1028,7 @@ export function App() {
             </b></div>
           </div>
         ))}
-      </header>
+      </header>}
 
       <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}

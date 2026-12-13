@@ -268,16 +268,9 @@ describe('walkmap', () => {
 
 describe('seaside terrace court', () => {
   it('registers every terrace solid rect in solids.open', () => {
-    for (const rect of [terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets, ...terrace.stools, terrace.juiceSign]) {
+    for (const rect of [...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets, ...terrace.stools, terrace.juiceSign]) {
       expect(solids.open).toContain(rect)
     }
-  })
-
-  it('blocks walking straight through the net', () => {
-    const at = { x: -3, z: 36.3 }
-    const route2 = { waypoints: [{ x: 3, z: 36.3 }], blockedFor: 0 }
-    for (let i = 0; i < 100; i++) advanceWalkRoute(at, route2, 0.1, true)
-    expect(at.x).toBeLessThan(0)
   })
 
   it('routes onto the court east side and arrives within 0.1 of the target', () => {

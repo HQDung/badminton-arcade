@@ -1,9 +1,12 @@
+import { buildAquarium } from './aquarium'
+import { makeGeometry } from './geometry'
+import { recordsEvent, recordsKey } from './fishing'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
 
 let engine: NullEngine
@@ -88,4 +91,31 @@ describe('festival dock', () => {
     const liftedSpatula = Vector3.TransformCoordinates(spatula, grill.computeWorldMatrix(true))
     expect(Vector3.Distance(restSpatula, liftedSpatula)).toBeGreaterThan(0.1)
   })
+})
+
+it('stocks each aquarium species once, animates it and cleans up the listener', () => {
+  const events = new EventTarget()
+  vi.stubGlobal('window', events)
+  vi.stubGlobal('localStorage', { getItem: (key: string) => key === recordsKey ? '{"minnow":11}' : null })
+  try {
+    const scene = dock.duck.getScene()
+    dock.swimmers = buildAquarium(dock.duck, makeGeometry(scene), mesh => mesh)
+    expect(dock.swimmers).toHaveLength(1)
+    events.dispatchEvent(new CustomEvent(recordsEvent, { detail: { minnow: 14, gold: 32 } }))
+    expect(dock.swimmers).toHaveLength(2)
+    const fish = dock.swimmers[0]
+    frame(200, -27, 27)
+    const start = fish.position.clone()
+    frame(700, -27, 27)
+    expect(fish.position.x).not.toBe(start.x)
+    frame(1000, -27, 27, true)
+    const still = fish.position.clone()
+    frame(1300, -27, 27, true)
+    expect(fish.position.equals(still)).toBe(true)
+    scene.dispose()
+    events.dispatchEvent(new CustomEvent(recordsEvent, { detail: { tuna: 150 } }))
+    expect(dock.swimmers).toHaveLength(2)
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

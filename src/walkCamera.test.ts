@@ -4,17 +4,9 @@ import '@babylonjs/core/Culling/ray'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
-import { clipShipRig, terraceOpacity, walkElevation } from './walkCamera.hot'
+import { clipShipRig, walkElevation } from './walkCamera.hot'
 
 describe('walk camera', () => {
-  it('fades an obstructing net but keeps it solid above, beside or behind the sightline', () => {
-    expect(terraceOpacity(0, 33.3, 0, 3.2, 37)).toBeCloseTo(0.15)
-    expect(terraceOpacity(-0.5, 36, 3, 3, 36)).toBeCloseTo(0.15)
-    expect(terraceOpacity(0, 32, 0, 5, 38)).toBe(1)
-    expect(terraceOpacity(2, 33.3, 2, 3, 37)).toBe(1)
-    expect(terraceOpacity(0, 33.3, 0, 3, 28)).toBe(1)
-  })
-
   it('keeps a zoomed-out camera in front of the rig and preserves a clear side view', () => {
     expect(clipShipRig(32.6, 1.25, 34.4, 0, 4.25, 8.16)).toBeCloseTo(5.6 / 8.16)
     expect(clipShipRig(32.6, 1.25, 34.4, 8.16, 4.25, 0)).toBe(1)

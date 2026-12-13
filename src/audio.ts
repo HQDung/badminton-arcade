@@ -1,5 +1,5 @@
 export type FishingSound = 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
-  | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
+  | 'tick' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
 export function makeCourtAudio() {
   let context: AudioContext | undefined
@@ -143,6 +143,9 @@ export function makeCourtAudio() {
           break
         case 'recover':
           for (let i = 0; i < 4; i++) layer('tone', at + i * 0.08, 0.14, 330 + i * 110, 440 + i * 110, 0.08)
+          break
+        case 'tick':
+          layer('tone', at, 0.07, 1050, 660, 0.08)
           break
         case 'kick':
           layer('tone', at, 0.21, 170, 48, 0.18)
