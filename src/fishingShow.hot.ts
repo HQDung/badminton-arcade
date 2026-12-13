@@ -52,7 +52,7 @@ export function discoShark(c: Ink, frame: number) {
   oval(c, -25, -6, 4, 7, '#ffca43')
 }
 
-export function danceFloor(c: Ink, surface: number, depth: number, ms: number) {
+export function danceFloor(c: Ink, surface: number, depth: number, ms: number, voxel = false) {
   c.save()
   c.translate(320, surface)
   for (let i = 0; i < 4; i++) {
@@ -71,10 +71,13 @@ export function danceFloor(c: Ink, surface: number, depth: number, ms: number) {
       c.fillRect(x + 3, y - 3, 4, 10)
     }
   }
-  oval(c, 0, 0, 28, 28, ink)
+  if (voxel) {
+    c.fillStyle = ink
+    c.fillRect(-26, -26, 52, 52)
+  } else oval(c, 0, 0, 28, 28, ink)
   for (let i = -2; i <= 2; i++) {
     for (let j = -2; j <= 2; j++) {
-      if (i * i + j * j > 5) continue
+      if (!voxel && i * i + j * j > 5) continue
       c.fillStyle = lights[(i + j + 4 + Math.floor(ms / 200)) % 4]
       c.fillRect(i * 9 - 4, j * 9 - 4, 8, 8)
     }
@@ -82,7 +85,7 @@ export function danceFloor(c: Ink, surface: number, depth: number, ms: number) {
   c.restore()
 }
 
-export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean) {
+export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false) {
   const ms = reduced ? 0 : run.motion
   const age = run.motion - run.tugAt
   const progress = reduced ? 1 : Math.min(1, age / 310)
@@ -107,13 +110,32 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   c.fillRect(-86, -8, 176, 16)
   c.fillStyle = '#ffc550'
   c.fillRect(-84, -4, 170, 8)
-  oval(c, -51, 11, 13, 13, ink)
-  oval(c, -51, 11, 8, 8, '#6df3da')
+  if (voxel) {
+    c.fillStyle = ink
+    c.fillRect(-64, -2, 26, 26)
+    c.fillStyle = '#6df3da'
+    c.fillRect(-59, 3, 16, 16)
+  } else {
+    oval(c, -51, 11, 13, 13, ink)
+    oval(c, -51, 11, 8, 8, '#6df3da')
+  }
   c.restore()
   c.translate(0, retreat * depth)
   for (let i = 0; i < 8; i++) {
     const dx = (i - 3.5) * 24
     const dy = i === 0 ? -15 : i === 7 ? -76 : 49 + 15 * Math.sin(ms / 125 + i)
+    if (voxel) {
+      for (let j = 1; j <= 10; j++) {
+        const t = j / 10
+        const u = Math.round(dx * t / 4) * 4
+        const v = Math.round((dy * t + Math.sin(t * Math.PI) * (i === 7 ? 5 : 20)) / 4) * 4
+        c.fillStyle = ink
+        c.fillRect(u - 11, v - 11, 22, 22)
+        c.fillStyle = j === 10 ? '#ffdda7' : j % 2 ? '#d74685' : '#ff85a4'
+        c.fillRect(u - 8, v - 8, 16, 16)
+      }
+      continue
+    }
     c.beginPath()
     c.moveTo(0, 0)
     c.quadraticCurveTo(dx * 0.85, 69, dx, dy)
@@ -124,6 +146,33 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
     c.lineWidth = 14
     c.stroke()
     oval(c, dx, dy, 5, 5, '#ffdda7')
+  }
+  if (voxel) {
+    c.fillStyle = ink
+    c.fillRect(-50, -31, 100, 64)
+    c.fillRect(-38, -45, 76, 88)
+    c.fillStyle = '#dc4382'
+    c.fillRect(-44, -26, 88, 54)
+    c.fillRect(-32, -39, 64, 76)
+    c.fillStyle = '#ff84aa'
+    c.fillRect(-38, -25, 76, 46)
+    c.fillRect(-29, -39, 58, 68)
+    c.fillStyle = '#ffd3cf'
+    c.fillRect(-24, -35, 33, 7)
+    c.fillStyle = ink
+    c.fillRect(-43, -19, 86, 31)
+    for (let side = -1; side <= 1; side += 2) {
+      c.fillStyle = '#fffbe0'
+      c.fillRect(side * 18 - 11, -14, 22, 20)
+      c.fillStyle = ink
+      c.fillRect(side * 18 - 5 + Math.round(4 * Math.sin(ms / 210)), -10, 10, 15)
+    }
+    c.fillStyle = '#ffe3ac'
+    c.fillRect(-13, 12, 26, 19)
+    c.fillStyle = ink
+    c.fillRect(-7, 16, 14, 10)
+    c.restore()
+    return
   }
   oval(c, 0, 0, 51, 45, ink)
   oval(c, 0, 0, 46, 40, '#ff83ac')

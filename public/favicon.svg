@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 42 42">
-  <rect width="42" height="42" rx="12" fill="#d3f65a"/>
-  <g fill="#19291e" transform="translate(21 21) skewX(-22) translate(-21 -21)">
-    <rect x="12" y="16.5" width="4" height="9" rx="2"/>
-    <rect x="19" y="12" width="4" height="18" rx="2"/>
-    <rect x="26" y="8.5" width="4" height="25" rx="2"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <rect width="16" height="16" rx="2" fill="#151f33"/>
+  <!-- Shuttle -->
+  <path fill="#99ccdf" d="M1 2h4v1h1V1h4v2h1V2h4v4h-1v2h-1v2h-2v4h-1v1H6v-1H5v-4H3V8H2V6H1z"/>
+  <path fill="#fff9df" d="M1 2h3v2h1v3h1v2H4V7H3V5H1zm5-1h4v4H9v4H7V5H6zm6 1h3v3h-2v2h-1v2h-2V7h1V4h1z"/>
+  <path fill="#f78777" d="M4 9h8v2H4z"/>
+  <path fill="#ffdf91" d="M5 11h6v2h-1v1H6v-1H5z"/>
+  <path fill="#fff9df" d="M6 11h2v2H6z"/>
 </svg>

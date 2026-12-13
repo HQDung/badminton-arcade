@@ -93,3 +93,11 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 ### Sunset Catch 2D
 
 - Hình gốc Badminton Arcade do Arcade 3D Artist thực hiện, Arcade Design duyệt v4b ngày 2026-12-12. Ba PNG trong `src/assets/fishing/v4b/`: `shore.png` 63.383 B, `sea.png` 9.378 B, `fish.png` 34.739 B. SVG cùng tên là nguồn. Game giữ cảnh và sprite dự phòng nếu ảnh chưa tải được.
+
+### Sunset Catch Voxel
+
+Bộ SVG gốc của Badminton Arcade trong `src/assets/fishing/voxel/`, kiểm tra ngày 2026-12-13. `fish.svg` (5.950 B) có chín hàng, mỗi hàng hai khung 128 × 96. `shore.svg` (6.721 B) dùng các lớp 1280 × 272 cho bến, người câu, đai, máy cuốn và cần cẩu. `crab.svg` (494 B) là biểu tượng Captain Crab. Game vẽ sẵn các lớp vào canvas khi mở Sunset Catch. Bộ v4b được giữ để dự phòng và so sánh tại `?catch=voxel`. Ảnh đã lưu trong album được giữ nguyên.
+
+### Cozy Voxel HUD
+
+Biểu tượng gốc của Badminton Arcade trong `src/assets/activities.svg` gồm quả cầu, tàu và cá. `public/favicon.svg` dùng lại hình quả cầu trên nền xanh đêm. `src/assets/court-cues.svg` chứa bàn tay hướng dẫn vuốt và lửa Fire Smash.

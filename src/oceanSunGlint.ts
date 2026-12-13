@@ -84,6 +84,10 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
   color.rgb += vec3(1.0, 0.59, 0.25) * glint * (0.30 + oceanDetail * (0.83 * oceanCrest + 0.35 * oceanChop)) * oceanConditions.x;
 
   ${this.shore ? `
+  // Broad reflected sky under the pixel crests, also visible with mirrors disabled.
+  float haze = smoothstep(28.0, 96.0, distance(vEyePosition.xyz, vPositionW));
+  vec3 skyWash = mix(vec3(0.13, 0.19, 0.34), vec3(1.0, 0.60, 0.42), oceanConditions.x);
+  color.rgb = mix(color.rgb, skyWash, haze * 0.48);
   float shore = min(oceanEdgeDistance(oceanXZ, oceanIsland),
     min(oceanEdgeDistance(oceanXZ, oceanWestBank), oceanEdgeDistance(oceanXZ, oceanEastBank)));
   vec3 foamColor = mix(vec3(0.29, 0.43, 0.56), vec3(0.83, 0.94, 0.96), oceanConditions.x);
@@ -100,6 +104,18 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
     float foam = wash * (1.0 - smoothstep(0.25, foamWidth, shore));
     float surfDetail = oceanNear * (1.0 - smoothstep(0.20, 0.70, oceanFootprint));
     color.rgb = mix(color.rgb, foamColor, (0.68 * crest + 0.85 * foam) * surfDetail);
+  }
+
+  // Broken rings around the pier pilings and the lighthouse reef.
+  vec2 pile = vec2(oceanXZ.x < -28.0 ? -30.65 : -25.45,
+    30.2 + 4.65 * clamp(floor((oceanXZ.y - 30.2) / 4.65 + 0.5), -1.0, 1.0));
+  float pierEdge = length(oceanPixel - pile) - 0.24;
+  float reefEdge = length((oceanPixel - vec2(-62.0, 17.0)) * vec2(1.0, 0.56)) - 4.5;
+  float edge = min(pierEdge, reefEdge);
+  if (edge > 0.0 && edge < 1.8) {
+    float ripple = sin(8.0 * edge - 2.4 * oceanTime + oceanCross);
+    float bubbles = smoothstep(0.3, 0.95, ripple) * (1.0 - smoothstep(0.0, 1.8, edge));
+    color.rgb = mix(color.rgb, foamColor, bubbles * oceanNear * (0.45 + 0.33 * oceanChop));
   }
 
   float postZ = 31.0 + 3.4 * clamp(floor((oceanPixel.y - 31.0) / 3.4 + 0.5), -1.0, 1.0);

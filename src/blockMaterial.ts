@@ -60,6 +60,18 @@ varying vec3 vBlockWorldPos;`,
         CUSTOM_VERTEX_UPDATE_WORLDPOS: `
 vBlockPattern = uv2.x;
 vBlockWorldPos = worldPos.xyz;
+// UV2.y weights the free ends of pennants. The attachment stays on the cord.
+if (blockWave > 0.5 && uv2.y > 0.0) {
+  float breeze = sin(blockTime * 3.4 + worldPos.x * 1.6);
+  worldPos.z += uv2.y * (0.045 + breeze * 0.063);
+  worldPos.y += uv2.y * 0.024 * breeze * breeze;
+}
+// Negative weights identify gull and butterfly wings in merged local coordinates.
+if (blockWave > 0.5 && uv2.y < 0.0) {
+  float phase = blockTime * (uv2.y < -1.5 ? 24.0 : 9.0) + finalWorld[3].x * 0.24;
+  float span = max(0.0, abs(position.x) - (uv2.y < -1.5 ? 0.01 : 0.08));
+  worldPos.y += span * (0.18 + 0.57 * sin(phase));
+}
 if (blockWave > 0.5 && uv2.x > 3.5 && uv2.x < 4.5) {
   float leafPhase = worldPos.x * 0.8 + worldPos.z * 0.6;
   worldPos.x += 0.035 * sin(blockTime * 1.7 + leafPhase) + 0.012 * sin(blockTime * 3.1 + leafPhase * 1.7);

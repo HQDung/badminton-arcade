@@ -1,13 +1,19 @@
+import { paintHarbour } from './voxelCatch.hot'
 import { danceFloor, discoShark, rodThief } from './fishingShow.hot'
 import { paintTide, paintWake } from './tide.hot'
 import { catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, giantAvailable, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
-type FishingArt = { light: HTMLCanvasElement; shore: HTMLImageElement; sea: HTMLImageElement; fish: HTMLImageElement }
-const atlasRows = { minnow: 0, puffer: 1, gold: 2, boot: 3, grouper: 4, balloon: 5, tuna: 6, whale: 7 }
+type Atlas = HTMLImageElement | HTMLCanvasElement
+function loaded(image: Atlas) {
+  return 'naturalWidth' in image ? image.naturalWidth : image.width
+}
 
-function paintAtlasFish(ctx: CanvasRenderingContext2D, image: HTMLImageElement, kind: Fish['kind'],
+export type FishingArt = { light: HTMLCanvasElement; shore: Atlas; sea: Atlas; fish: Atlas; voxel?: boolean }
+const atlasRows = { minnow: 0, puffer: 1, gold: 2, boot: 3, grouper: 4, balloon: 5, tuna: 6, whale: 7, shark: 8 }
+
+function paintAtlasFish(ctx: CanvasRenderingContext2D, art: FishingArt, kind: Fish['kind'],
   x: number, y: number, unit: number, direction: number, frame: number) {
-  if (kind === 'shark') {
+  if (kind === 'shark' && !art.voxel) {
     ctx.save()
     ctx.translate(x, y)
     ctx.scale(direction * unit, unit)
@@ -15,22 +21,22 @@ function paintAtlasFish(ctx: CanvasRenderingContext2D, image: HTMLImageElement, 
     ctx.restore()
     return
   }
-  const width = (kind === 'whale' ? 64 : isGiant(kind) ? 56 : 40) * unit
+  const width = (kind === 'shark' ? 82 : kind === 'whale' ? 64 : isGiant(kind) ? 56 : 40) * unit
   const height = width * 0.75
   ctx.save()
   ctx.imageSmoothingEnabled = true
   ctx.translate(x, y)
   ctx.scale(direction, 1)
-  ctx.drawImage(image, kind === 'boot' ? 0 : frame * 128, atlasRows[kind] * 96, 128, 96,
+  ctx.drawImage(art.fish, kind === 'boot' ? 0 : frame * 128, atlasRows[kind] * 96, 128, 96,
     -width / 2, -height / 2, width, height)
   ctx.restore()
 }
 
-function shoreLayer(ctx: CanvasRenderingContext2D, image: HTMLImageElement, row: number, scale: number, x = 0, y = 0) {
+function shoreLayer(ctx: CanvasRenderingContext2D, image: Atlas, row: number, scale: number, x = 0, y = 0) {
   ctx.drawImage(image, 0, row * 272, 1280, 272, x, y, 640, 136 * scale)
 }
 
-function paintShore(ctx: CanvasRenderingContext2D, image: HTMLImageElement, run: FishingRun, scale: number,
+function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: FishingRun, scale: number,
   crane: boolean, splash: boolean, slip: number) {
   shoreLayer(ctx, image, 0, scale)
   shoreLayer(ctx, image, 1, scale)
@@ -117,10 +123,10 @@ function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, y: numb
 }
 
 export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, run: FishingRun, reduced: boolean,
-  skyScale: number, waterScale: number, sprites: HTMLImageElement | null, unit: number, art: FishingArt, shoreLift: number) {
+  skyScale: number, waterScale: number, sprites: HTMLImageElement | null, unit: number, art: FishingArt, shoreLift: number, pixelUnit: number) {
   const surface = waterline * skyScale
-  const shore = art.shore.naturalWidth ? art.shore : null
-  const fishArt = art.fish.naturalWidth ? art.fish : null
+  const shore = loaded(art.shore) ? art.shore : null
+  const fishArt = loaded(art.fish) ? art : null
   const depth = fishingHeight - waterline
   ctx.save()
   if (shoreLift) {
@@ -129,11 +135,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.translate(0, shoreLift)
   }
   ctx.imageSmoothingEnabled = true
-  if (art.sea.naturalWidth) ctx.drawImage(art.sea, 0, surface, fishingWidth, depth * waterScale)
+  if (loaded(art.sea)) ctx.drawImage(art.sea, 0, surface, fishingWidth, depth * waterScale)
   else ctx.drawImage(backdrop, 0, waterline, fishingWidth, depth, 0, surface, fishingWidth, depth * waterScale)
   if (!shore) ctx.drawImage(backdrop, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   const time = reduced ? 0 : run.motion / 1000
-  paintTide(ctx, art.light, surface, waterScale, time)
+  paintTide(ctx, art.light, surface, waterScale, time, art.voxel)
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
   const frame = reduced ? 0 : Math.floor(run.motion / 180) % 2
@@ -145,6 +151,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const craneHere = run.phase !== 'splash' && craneUnlocked(run) && !(run.phase === 'celebrate' && run.feedback === 'whale')
     paintShore(ctx, shore, run, skyScale, craneHere, run.phase === 'splash' || craneUnlocked(run), cue && !reduced ? run.slips * 6 : 0)
   }
+  if (art.voxel) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced)
   ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   ctx.imageSmoothingEnabled = false
   drawFestivalReaction(ctx, run, skyScale, surface, jokeAge, reduced, run.feedback, false, shore, fishArt, unit)
@@ -161,7 +168,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     paintCatchSparkles(ctx, x, y, unit, reduced ? 0 : jokeAge / celebrationMs)
   }
   if (run.caught?.kind === 'shark' && cue) {
-    danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt))
+    danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt), art.voxel)
   }
   const target = run.phase === 'aim' ? fishingAimTarget(run) : -1
   const hookY = projectY(run.hookY, skyScale, waterScale)
@@ -197,7 +204,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.translate(1, -9 + pulse * 2)
       ctx.fillStyle = '#ff83ac'
       ctx.beginPath()
-      ctx.arc(0, 0, 7, 0, Math.PI * 2)
+      if (art.voxel) ctx.rect(-7, -6, 14, 13)
+      else ctx.arc(0, 0, 7, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = '#241b46'
       ctx.fillRect(-6, -3, 12, 5)
@@ -216,7 +224,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
     if (target === i) {
       ctx.strokeStyle = fish.kind === 'boot' ? '#ffad99' : '#fff0b6'
-      ctx.lineWidth = 1.5 * unit
+      ctx.lineWidth = 1.5 * pixelUnit
       ctx.beginPath()
       ctx.arc(fish.x, y, size, 0, Math.PI * 2)
       ctx.stroke()
@@ -224,7 +232,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   }
 
   if (run.phase === 'rescue') {
-    rodThief(ctx, run, surface, depth * waterScale, reduced)
+    rodThief(ctx, run, surface, depth * waterScale, reduced, art.voxel)
     ctx.restore()
     return
   }
@@ -250,7 +258,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     else paintFish(ctx, run.caught, 0, 0, sprites, unit, caughtFrame, cue === 'warning')
     ctx.restore()
     if (fishArt && run.caught.kind === 'whale' && run.hookY <= waterline) {
-      paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit)
+      paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit, art.voxel)
     }
     if (cue === 'release' || cue === 'bite' || run.phase === 'land') {
       const spray = reduced ? 0 : (run.motion % 270) / 270
@@ -263,7 +271,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
           ctx.strokeStyle = '#b2f5eb'
           ctx.lineWidth = 1.5
           ctx.beginPath()
-          ctx.arc(x, y - 8, 2 + Math.abs(i), 0, Math.PI * 2)
+          if (art.voxel) ctx.rect(x - 3, y - 11, 6, 6)
+          else ctx.arc(x, y - 8, 2 + Math.abs(i), 0, Math.PI * 2)
           ctx.stroke()
         }
       }
@@ -302,21 +311,21 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   ctx.moveTo(rodX, tipY)
   if (run.phase === 'celebrate') {
     ctx.lineTo(rodX + 25 * unit, surface - 18 * unit)
-    strokeLine(ctx, lineColor, unit)
+    strokeLine(ctx, lineColor, pixelUnit)
   } else if (run.phase === 'aim') {
     // Split at the waterline, where the projection changes scale.
     const surfaceDistance = (waterline - rodY) / cos
     if (surfaceDistance < 49) ctx.lineTo(rodX + sin * surfaceDistance, surface)
     ctx.lineTo(rodX + sin * 49, projectY(rodY + cos * 49, skyScale, waterScale))
-    strokeLine(ctx, lineColor, unit)
+    strokeLine(ctx, lineColor, pixelUnit)
     for (let i = 0; i < 6; i++) {
       const distance = 60 + i * 12
       const x = rodX + distance * sin
       const y = projectY(rodY + distance * cos, skyScale, waterScale)
       ctx.fillStyle = '#493349'
-      ctx.fillRect(x - 1.5 * unit, y - 1.5 * unit, 3 * unit, 3 * unit)
+      ctx.fillRect(x - 1.5 * pixelUnit, y - 1.5 * pixelUnit, 3 * pixelUnit, 3 * pixelUnit)
       ctx.fillStyle = lineColor
-      ctx.fillRect(x - unit, y - unit, 2 * unit, 2 * unit)
+      ctx.fillRect(x - pixelUnit, y - pixelUnit, 2 * pixelUnit, 2 * pixelUnit)
     }
   } else if (run.phase !== 'done') {
     const submerged = run.hookY > waterline
@@ -325,14 +334,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (submerged) ctx.lineTo(entryX, entryY)
     const drag = submerged && !run.caught && !reduced ? Math.min(18, (hookY - surface) * 0.08) * sin : 0
     ctx.quadraticCurveTo((entryX + hookX) / 2 + run.slack - drag, (entryY + hookY) / 2, hookX, hookY)
-    strokeLine(ctx, lineColor, unit)
-    if (submerged) paintWake(ctx, entryX, surface, time)
+    strokeLine(ctx, lineColor, pixelUnit)
+    if (submerged) paintWake(ctx, entryX, surface, time, art.voxel)
     ctx.beginPath()
     ctx.moveTo(hookX, hookY)
     ctx.lineTo(hookX, hookY + 7)
     ctx.quadraticCurveTo(hookX + 1, hookY + 13, hookX + 7, hookY + 10)
     ctx.lineTo(hookX + 8, hookY + 5)
-    strokeLine(ctx, lineColor, unit)
+    strokeLine(ctx, lineColor, pixelUnit)
     if (run.caught) {
       if (!reduced && Math.abs(run.hookY - waterline) < 17) {
         ctx.fillStyle = '#d9ffec'
@@ -354,12 +363,21 @@ function strokeLine(ctx: CanvasRenderingContext2D, color: string, unit: number) 
 
 export function drawFestivalPhoto(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, run: FishingRun, kind: Giant, art?: FishingArt) {
   ctx.setTransform(0.3, 0, 0, 0.3, 0, 0)
-  const shore = art?.shore.naturalWidth ? art.shore : null
-  const fish = art?.fish.naturalWidth ? art.fish : null
-  if (art?.sea.naturalWidth) ctx.drawImage(art.sea, 0, 0, 1280, 208, 0, waterline, 640, 104)
+  const shore = art && loaded(art.shore) ? art.shore : null
+  const fish = art && loaded(art.fish) ? art : null
+  if (art && loaded(art.sea)) ctx.drawImage(art.sea, 0, 0, 1280, 208, 0, waterline, 640, 104)
   else ctx.drawImage(backdrop, 0, 0)
   if (shore) paintShore(ctx, shore, run, 1, false, kind === 'whale', 0)
-  else if (art?.sea.naturalWidth) ctx.drawImage(backdrop, 0, 0, 640, 136, 0, 0, 640, 136)
+  else if (art && loaded(art.sea)) ctx.drawImage(backdrop, 0, 0, 640, 136, 0, 0, 640, 136)
+  if (art?.voxel) {
+    paintHarbour(ctx, run, 0, 1, 0, waterline, 430, true)
+    if (kind !== 'whale') {
+      ctx.fillStyle = '#ffd87a'
+      for (let i = 0; i < 8; i++) ctx.fillRect(264 + i * 7, 91 - i * 4, 8, 5)
+      ctx.fillStyle = '#fff0b6'
+      ctx.fillRect(319, 63, 3, 94)
+    }
+  }
   drawFestivalReaction(ctx, run, 1, waterline, 430, false, kind, true, shore, fish)
   if (kind !== 'whale') {
     if (fish) paintAtlasFish(ctx, fish, kind, 327, 181, 2.2, 1, 0)
@@ -414,7 +432,7 @@ function paintCrane(ctx: CanvasRenderingContext2D, x: number, y: number, scale: 
 }
 
 function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, scale: number, surface: number,
-  age: number, reduced: boolean, feedback: FishingRun['feedback'], photo = false, shore: HTMLImageElement | null = null, fish: HTMLImageElement | null = null, unit = 2.2) {
+  age: number, reduced: boolean, feedback: FishingRun['feedback'], photo = false, shore: Atlas | null = null, fish: FishingArt | null = null, unit = 2.2) {
   const fighting = run.phase === 'fight'
   const splashing = run.phase === 'splash'
   const landed = (run.phase === 'celebrate' || photo) && isGiant(feedback)
@@ -579,7 +597,7 @@ function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, sc
     const lift = arc * 62 * scale
     if (fish) {
       paintAtlasFish(ctx, fish, 'whale', 500, surface + 8 * unit, unit, -1, 0)
-      paintSpout(ctx, 500 - 4 * unit, surface - 4 * unit, lift, unit)
+      paintSpout(ctx, 500 - 4 * unit, surface - 4 * unit, lift, unit, fish.voxel)
     } else {
       ctx.fillStyle = '#849ec4'
       ctx.fillRect(450, surface - 16, 96, 53)
@@ -593,13 +611,30 @@ function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, sc
     }
     if (airborneCrane && shore) {
       ctx.imageSmoothingEnabled = true
-      shoreLayer(ctx, shore, 7, scale, arc * 218, -lift)
-      shoreLayer(ctx, shore, 8, scale, arc * 218, -lift)
+      // The tall voxel boom recedes as the crane flies, keeping the tip in frame.
+      const zoom = fish?.voxel ? 1 - arc * 0.45 : 1
+      ctx.save()
+      ctx.translate(arc * 218 + 255 * (1 - zoom), 121 * scale * (1 - zoom) - lift)
+      ctx.scale(zoom, zoom)
+      shoreLayer(ctx, shore, 7, scale)
+      shoreLayer(ctx, shore, 8, scale)
+      ctx.restore()
     } else if (airborneCrane) paintCrane(ctx, rodX + arc * 218, rodY * scale - lift, scale)
   }
 }
 
-function paintSpout(ctx: CanvasRenderingContext2D, x: number, y: number, lift: number, unit: number) {
+function paintSpout(ctx: CanvasRenderingContext2D, x: number, y: number, lift: number, unit: number, voxel = false) {
+  if (voxel) {
+    ctx.fillStyle = '#a2ffef'
+    ctx.fillRect(x - 2 * unit, y - lift, 4 * unit, lift)
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 1; i < 5; i++) {
+        ctx.fillStyle = i % 2 ? '#f9ffdb' : '#87e5ff'
+        ctx.fillRect(x + (side * i * 3 - 1.5) * unit, y - lift * (1 - i * i / 42), 3 * unit, 3 * unit)
+      }
+    }
+    return
+  }
   ctx.beginPath()
   ctx.moveTo(x, y)
   ctx.quadraticCurveTo(x - 2 * unit, y - lift, x - 8 * unit, y - lift * 0.8)

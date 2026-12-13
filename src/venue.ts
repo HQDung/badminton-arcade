@@ -146,7 +146,6 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   if (cloudsMesh) {
     cloudsMesh.name = 'stadium clouds'
     cloudsMesh.isPickable = false
-    cloudsMesh.freezeWorldMatrix()
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
@@ -314,7 +313,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
     ...(cloudsMesh ? [cloudsMesh] : []),
     skyDome.stars,
   ])
-  for (const mesh of replaceable) mesh.freezeWorldMatrix()
+  for (const mesh of replaceable) if (mesh !== cloudsMesh) mesh.freezeWorldMatrix()
   const staticMeshes = new Map<Mesh['material'], Mesh[]>()
   for (const mesh of scene.meshes) {
     if (!(mesh instanceof Mesh) || mesh.parent || existing.has(mesh) || replaceable.has(mesh) || architecture.containsFallback(mesh)) continue
@@ -436,5 +435,5 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
       courtSunMesh.freezeWorldMatrix()
     }
   }
-  return { stadium, setMooredCourt, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
+  return { stadium, cloudsMesh, setMooredCourt, rallyCrowd, showCrowd, setFloodlightEffects(enabled: boolean) { floodlightEffects = enabled }, phoneFlashes, setAtmosphere, setStreakLights, loadSailboats }
 }

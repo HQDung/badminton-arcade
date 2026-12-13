@@ -44,7 +44,7 @@ export function makeFishingBackdrop(canvas: HTMLCanvasElement) {
 }
 
 // Bake the soft light once. The water and sky have separate projections on tall phones.
-export function makeFishingLight() {
+export function makeFishingLight(voxel = false) {
   const canvas = document.createElement('canvas')
   canvas.width = fishingWidth
   canvas.height = fishingHeight
@@ -55,6 +55,16 @@ export function makeFishingLight() {
   glow.addColorStop(1, '#ff845000')
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, fishingWidth, waterline)
+  if (voxel) {
+    // Blend the sun into the extra strip of sky on tall phones.
+    const fade = ctx.createLinearGradient(0, 0, 0, 24)
+    fade.addColorStop(0, 'transparent')
+    fade.addColorStop(1, 'white')
+    ctx.globalCompositeOperation = 'destination-in'
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, fishingWidth, waterline)
+    ctx.globalCompositeOperation = 'source-over'
+  }
   const depth = ctx.createLinearGradient(0, waterline, 0, fishingHeight)
   depth.addColorStop(0, '#62ffda6b')
   depth.addColorStop(0.34, '#008fa740')
@@ -74,6 +84,12 @@ export function makeFishingLight() {
       const x = i * 23
       const y = fishingHeight - 46 + 0.16 * x + 8 * Math.sin(i * 8 + side)
       ctx.fillStyle = i % 2 ? '#18314c' : '#162943'
+      if (voxel) {
+        ctx.fillRect(x - 18, y, 40, 64)
+        ctx.fillStyle = '#265579'
+        ctx.fillRect(x - 18, y, 40, 4)
+        continue
+      }
       ctx.beginPath()
       ctx.ellipse(x, y, 32, 17 + i % 3 * 7, -0.32, 0, Math.PI * 2)
       ctx.fill()
@@ -83,6 +99,21 @@ export function makeFishingLight() {
       ctx.translate(34 + i * 73, fishingHeight - 58 + i * 24)
       ctx.scale(1 - i * 0.21, 1 - i * 0.21)
       ctx.strokeStyle = i === 1 ? '#db7183' : '#916293'
+      if (voxel) {
+        ctx.fillStyle = ctx.strokeStyle
+        ctx.fillRect(-4, -49, 8, 76)
+        for (let j = 0; j < 4; j++) {
+          const x = (j % 2 ? 1 : -1) * (27 - j * 3)
+          const y = -j * 12
+          ctx.fillStyle = ctx.strokeStyle
+          ctx.fillRect(Math.min(0, x), y, Math.abs(x), 7)
+          ctx.fillRect(x - 4, y - 23, 8, 30)
+          ctx.fillStyle = '#ffce95'
+          ctx.fillRect(x - 4, y - 24, 8, 7)
+        }
+        ctx.restore()
+        continue
+      }
       ctx.lineWidth = 7
       ctx.beginPath()
       ctx.moveTo(0, 24)

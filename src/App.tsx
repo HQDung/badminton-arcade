@@ -12,7 +12,7 @@ import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
-import { canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
+import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -153,6 +153,8 @@ function rallyMessage(state: RallyState) {
   }
 }
 
+const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxel'
+
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
@@ -258,6 +260,9 @@ export function App() {
   const pvpFeedback = pvpResult?.hitter === pvp.role && pvpResult?.nextShot
     ? pvpResult.quality === 'perfect' ? 'Perfect!' : 'Good hit!'
     : ''
+  const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
+  const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
+  const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
   const playCue = pvp.active ? timingWindow ? 'TAP!' : pvpFeedback
     : swingMiss ? reasonLabel(swingMiss)
     : timingWindow ? (incoming && openingServe(incoming) ? 'TAP TO HIT!' : 'TAP!')
@@ -327,6 +332,16 @@ export function App() {
         if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
+        if (catchPreview) {
+          setTrip('fish')
+          game.walkToFishing(arrived => {
+            if (!mounted) return
+            setTrip(null)
+            if (!arrived) return
+            game.setFishingOpen(true)
+            setFishingOpen(true)
+          })
+        }
       }
     }).catch(() => {
       if (!mounted) return
@@ -991,7 +1006,7 @@ export function App() {
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
       <header className="masthead">
         <div className="brand">
-          <span className="brand-icon" aria-hidden="true"><i /><i /><i /></span>
+          <span className="brand-icon" aria-hidden="true" />
           <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
         </div>
         {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
@@ -1004,7 +1019,7 @@ export function App() {
         ) : (
           <div className="score solo-score">
             <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
-              <b className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
+              <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
               {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
             </div></div>
             <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
@@ -1038,7 +1053,7 @@ export function App() {
           ) : <span />}
           <div className="arena-badges">
             {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={`Fire Smash charge: ${perfectCharge} out of 3`}>
-              🔥 {perfectCharge}/3
+              <span className="charge-icon" aria-hidden="true" /> {perfectCharge}/3
             </span>}
             {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
               Streak <b>×{shownStreak}</b>
@@ -1083,13 +1098,13 @@ export function App() {
               <div className="view-controls">
                 {!inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label="Choose an activity">
                   {([
-                    ['quick', '🏸', 'Quick Play', 'Solo vs Kiki'],
-                    ['dock', '⛴️', 'Ship Court', 'Solo or online'],
-                    ['fish', '🎣', atFishingSpot ? 'Fish' : 'Fishing Spot', atFishingSpot ? 'Play now' : 'Sunset Catch'],
-                  ] as const).map(([id, icon, label, detail]) => (
+                    ['quick', 'Quick Play', 'Solo vs Kiki'],
+                    ['dock', 'Ship Court', 'Solo or online'],
+                    ['fish', atFishingSpot ? 'Fish' : 'Fishing Spot', atFishingSpot ? 'Play now' : 'Sunset Catch'],
+                  ] as const).map(([id, label, detail]) => (
                     <button key={id} ref={id === 'fish' && atFishingSpot ? fishButton : undefined}
                       type="button" aria-pressed={trip === id} onClick={() => chooseActivity(id)}>
-                      <span aria-hidden="true">{icon}</span>
+                      <span aria-hidden="true" className="activity-icon" data-activity={id} />
                       <strong>{label}<small>{trip === id ? 'On the way…' : detail}</small></strong>
                       <span aria-hidden="true">{trip === id ? '✓' : '›'}</span>
                     </button>
@@ -1218,10 +1233,10 @@ export function App() {
         )}
         {phase === 'playing' && <div className={`lesson-cue${pvp.active ? ' pvp-cue' : ''}`} role="status">
           {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
-            data-dir={cueDir}>
+            data-dir={cueDir} data-hit={hitAccent}>
             {playCue}
           </span>}
-          {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true">☝</span>}
+          {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}
         </div>}
         {canSwing && <p id="receive-controls" className="visually-hidden">
           {pvp.active ? 'You move into position automatically. When the ring lights up, tap left or right to aim there.'
@@ -1334,6 +1349,6 @@ export function App() {
         </button>
       </footer>
     </main>
-    {fishingOpen && controller.current && <Fishing onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
+    {fishingOpen && controller.current && <Fishing preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
   </>)
 }

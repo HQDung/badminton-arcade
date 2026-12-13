@@ -1,5 +1,10 @@
 import type { RallyState } from './rally'
 
+// Use the awarded charge so stretched returns match the score and HUD.
+export function returnAccent(state: { fireSmash: boolean; perfectCharge: number; clutchSave: boolean }) {
+  return state.fireSmash ? 'fire' : state.clutchSave ? 'clutch' : state.perfectCharge > 0 ? 'perfect' : 'good'
+}
+
 export const nearMissFreezeMs = 150
 export const perfectHitStopMs = 50
 export const fireSmashHitStopMs = 60

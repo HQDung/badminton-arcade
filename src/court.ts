@@ -6,8 +6,8 @@ import { rockMooredShip } from './mooredShip.hot'
 import { makeOceanRippleTexture } from './sunsetSky'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
-import { nightTargetForStreak, stepNightFactor } from './atmosphere.hot'
-import { cameraNudgeAt, cameraNudgeMs, freezeRemaining, hitStopMs, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, rallyMusicLevel, shouldTriggerRecordFireworks } from './feel'
+import { courtCloudOffset, nightTargetForStreak, stepCourtBreeze, stepNightFactor } from './atmosphere.hot'
+import { returnAccent, cameraNudgeAt, cameraNudgeMs, freezeRemaining, hitStopMs, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph, rallyMusicLevel, shouldTriggerRecordFireworks } from './feel'
 import { makeVoxelParticles } from './voxelParticles'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { SpotLight } from '@babylonjs/core/Lights/spotLight'
@@ -34,7 +34,7 @@ import { makeStadiumLighting } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
 import { shipEntry, startInside, startOutside } from './walkmap'
-import { isPerfect, timingWindowFor } from './game'
+import { timingWindowFor } from './game'
 import type { Shot, Side } from './game'
 import { recoverBy } from './stroke'
 import { makeGovernor, shaderFx } from './perf'
@@ -261,6 +261,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   landing.material = landingMaterial
   const flash = CreateTorus('impact ripple', { diameter: 0.39, thickness: 0.026, tessellation: 24 }, scene)
   const flashMaterial = paint('impact luminous', '#f4ffba', 1.1)
+  flashMaterial.disableLighting = true
+  const impactColors = {
+    good: color('#79ebd8'), perfect: color('#ffdb8c'), fire: color('#ff875c'), clutch: color('#d7baff'),
+  }
+  function tintImpact(accent: keyof typeof impactColors) {
+    flashMaterial.emissiveColor.copyFrom(impactColors[accent])
+    sparks.color.copyFrom(impactColors[accent])
+  }
   flash.material = flashMaterial
   flash.rotation.x = Math.PI / 2
 
@@ -455,6 +463,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let reducedMotion = false
   let nightFactor = 0
   let appliedNight = -1
+  let breezeSeconds = 0
   let atmosphereUpdatedAt = 0
   let floodlightNightFn: ((scene: Scene, night: number) => void) | undefined
 
@@ -581,7 +590,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   function animateRallySwing(state: RallyReturn) {
     setStrokeContact(state)
-    const perfect = isPerfect(state.feed, state.shot)
+    const accent = returnAccent(state)
+    tintImpact(accent)
+    const perfect = accent === 'perfect' || accent === 'fire'
     if (state.fireSmash) {
       fireCheerAt = state.shot.at
       audio.finishingStrike()
@@ -596,7 +607,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         voxelParticles.emitFootDust(player.position.x, player.position.z + athlete.baseZ, dir)
       }
     }
-    if (perfect || state.fireSmash) {
+    if (perfect && !reducedMotion) {
       voxelParticles.emitImpactSparks(state.from.x, state.from.y, state.from.z, state.fireSmash)
     }
     if (isGiantShuttle(state) && !reducedMotion && quality < 3) {
@@ -756,7 +767,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const impactAge = returned ? at - returned.at : Infinity
     const impact = impactAge >= 0 && impactAge < impactDuration && (fireImpact || !reducedMotion)
     flash.setEnabled(impact)
-    sparks.setEnabled(impact && !reducedMotion && (fireImpact || !!returned && isPerfect(feed, returned)))
+    sparks.setEnabled(impact && !reducedMotion && (fireImpact || state.phase === 'return' && state.perfectCharge > 0))
     if (impact) {
       const boost = fireImpact ? 1.8 : cornerImpact ? 1.5 : 1
       const fade = 1 - impactAge / impactDuration
@@ -1315,6 +1326,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     if (needsRender) {
       needsRender = false
+      if (venue.cloudsMesh?.isEnabled()) {
+        breezeSeconds = stepCourtBreeze(breezeSeconds, delta, reducedMotion || quality >= 2)
+        venue.cloudsMesh.position.x = courtCloudOffset(breezeSeconds)
+      }
       scene.render()
       governor.frame(delta)
     }
@@ -1421,6 +1436,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         }
         if (next) {
           const perfect = result.quality === 'perfect'
+          tintImpact(perfect ? 'perfect' : 'good')
           pvpFeedbackAge = 0
           flash.position.copyFrom(pvpImpact)
           sparks.position.copyFrom(pvpImpact)
@@ -1477,7 +1493,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (state !== previous && state.phase === 'return' && previous.phase !== 'return') {
         alignToStroke(state, timestamp)
         recoverReceiver()
-        if (!reducedMotion && (isPerfect(previous.feed, state.shot) || state.openCorner || state.fireSmash)) {
+        if (!reducedMotion && (state.perfectCharge > 0 || state.fireSmash)) {
           hitStop = { startedAt: timestamp, duration: hitStopMs(state.fireSmash), frozenAt: timestamp - origin }
         }
       }

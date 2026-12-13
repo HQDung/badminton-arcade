@@ -1,12 +1,13 @@
 import type { FishingSound } from './audio'
+import crabUrl from './assets/fishing/voxel/crab.svg'
 import shoreUrl from './assets/fishing/v4b/shore.png'
 import seaUrl from './assets/fishing/v4b/sea.png'
 import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { festivalKey, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingCuriosKey, fishingPhotoKey, fishingPhotosEvent, loadFestival, makeFishingRun, takeFestivalReturn } from './fishing'
+import { fishingSpriteScale, festivalKey, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingCuriosKey, fishingPhotoKey, fishingPhotosEvent, loadFestival, makeFishingRun, takeFestivalReturn } from './fishing'
 import { biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
-import { drawFestivalPhoto, drawFishing } from './fishingArt.hot'
+import { drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
 
@@ -46,14 +47,19 @@ function hud(run: FishingRun) {
   }
 }
 
-export function Fishing({ onClose, onSound, reduced }: {
+export function Fishing({ onClose, onSound, reduced, preview = false }: {
+  preview?: boolean
   onClose: () => void
   onSound: (event: FishingSound) => void
   reduced: boolean
 }) {
+  const [voxel, setVoxel] = useState(true)
+  const selected = useRef(voxel)
+  const [artStatus, setArtStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const canvas = useRef<HTMLCanvasElement>(null)
   const castButton = useRef<HTMLButtonElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
+  const cachedVoxel = useRef<Promise<FishingArt> | null>(null)
   const backdrop = useRef<HTMLCanvasElement | null>(null)
   const [curioAlbum, setCurioAlbum] = useState(loadCurios)
   const curioRef = useRef(curioAlbum)
@@ -94,6 +100,7 @@ export function Fishing({ onClose, onSound, reduced }: {
       event.preventDefault()
       if (!event.repeat) close()
     } else if (event.code === 'Space' && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (event.target instanceof HTMLButtonElement && event.target.closest('.catch-style')) return
       if (event.target === retryButton.current && !event.repeat) return
       event.preventDefault()
       const otherButton = event.target instanceof HTMLButtonElement && event.target !== castButton.current
@@ -134,14 +141,36 @@ export function Fishing({ onClose, onSound, reduced }: {
     const sprites = new Image()
     sprites.src = spritesUrl
     const art = { light: makeFishingLight(), shore: new Image(), sea: new Image(), fish: new Image() }
-    art.shore.src = shoreUrl
-    art.sea.src = seaUrl
-    art.fish.src = fishUrl
+    function loadClassic() {
+      art.shore.src = shoreUrl
+      art.sea.src = seaUrl
+      art.fish.src = fishUrl
+    }
+    if (preview) loadClassic()
+    let voxelArt: FishingArt | undefined
+    let disposed = false
+    setArtStatus('loading')
+    cachedVoxel.current ??= import('./voxelCatch').then(module => module.voxelCatch())
+    cachedVoxel.current.then(result => {
+      if (disposed) return
+      voxelArt = result
+      setArtStatus('ready')
+      draw()
+    }).catch(() => {
+      if (disposed) return
+      cachedVoxel.current = null
+      if (!preview) loadClassic()
+      setArtStatus('failed')
+    })
+    function activeArt() {
+      return selected.current && voxelArt ? voxelArt : art
+    }
+    let pixelUnit = 1
     let spriteUnit = 1
     let heightScale = 1
     function draw() {
       drawFishing(ctx, background, run, reduced, skyScale, heightScale,
-        sprites.naturalWidth ? sprites : null, spriteUnit, art, shoreLift)
+        sprites.naturalWidth ? sprites : null, spriteUnit, activeArt(), shoreLift, pixelUnit)
     }
     function resize() {
       const { clientWidth, clientHeight } = surface!
@@ -150,7 +179,8 @@ export function Fishing({ onClose, onSound, reduced }: {
       surface!.width = Math.round(clientWidth * dpr)
       surface!.height = Math.round(clientHeight * dpr)
       const scale = surface!.width / fishingWidth
-      spriteUnit = fishingWidth / clientWidth
+      pixelUnit = fishingWidth / clientWidth
+      spriteUnit = pixelUnit * fishingSpriteScale(clientWidth, clientHeight)
       ctx.imageSmoothingEnabled = false
       const viewHeight = surface!.height / scale
       skyScale = Math.min(1, viewHeight / fishingHeight)
@@ -183,7 +213,7 @@ export function Fishing({ onClose, onSound, reduced }: {
           photo.height = 72
           const photoCtx = photo.getContext('2d')
           if (photoCtx) {
-            drawFestivalPhoto(photoCtx, background, run, caught, art)
+            drawFestivalPhoto(photoCtx, background, run, caught, activeArt())
             const next = { ...photosRef.current, [caught]: photo.toDataURL('image/jpeg', 0.8) }
             photosRef.current = next
             setPhotos(next)
@@ -250,11 +280,12 @@ export function Fishing({ onClose, onSound, reduced }: {
     document.addEventListener('visibilitychange', visibility)
     return () => {
       cancelAnimationFrame(handle)
+      disposed = true
       observer.disconnect()
       for (const image of images) image.removeEventListener('load', draw)
       document.removeEventListener('visibilitychange', visibility)
     }
-  }, [run, reduced, onSound])
+  }, [run, reduced, onSound, preview])
 
   useEffect(() => {
     if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
@@ -327,13 +358,24 @@ export function Fishing({ onClose, onSound, reduced }: {
     if (holding.current === event.pointerId) release()
   }
 
-  return <section className="fishing" data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
+  const showVoxel = voxel && artStatus === 'ready'
+  return <section className="fishing" data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
     <header className="fishing-header">
       <h1 id="fishing-title">Sunset Catch Festival</h1>
       <button type="button" className="view-button" onClick={close}>Back to Dock</button>
     </header>
     <div className="fishing-stats">
       <span><b>{view.score}</b> / {fishingGoal} pts</span>
+      {preview && <div className="catch-style" role="group" aria-label="Art style">
+        {artStatus === 'ready' ? ['Classic', 'Voxel'].map(style => (
+          <button key={style} type="button" disabled={view.phase === 'done'}
+            aria-pressed={voxel === (style === 'Voxel')} onClick={() => {
+              selected.current = style === 'Voxel'
+              setVoxel(selected.current)
+              castButton.current?.focus({ preventScroll: true })
+            }}>{style}</button>
+        )) : artStatus === 'failed' ? 'Classic only' : 'Loading…'}
+      </div>}
       <span data-urgent={view.time <= 15}><b>{view.time}</b>s</span>
       <span>Best <b>{Math.max(view.score, best)}</b></span>
     </div>
@@ -342,7 +384,7 @@ export function Fishing({ onClose, onSound, reduced }: {
       <canvas ref={canvas} aria-hidden="true" onPointerDown={pointerDown} onPointerUp={pointerRelease}
         onPointerCancel={pointerRelease} onLostPointerCapture={pointerRelease} />
       {view.guide && <div className="fishing-coach" data-cue={view.cue} aria-hidden="true">
-        <span key={view.cue}>🦀</span>
+        <span key={view.cue}>{showVoxel ? <img width="40" height="32" src={crabUrl} alt="" /> : '🦀'}</span>
         <div><small>CAPTAIN CRAB · PULL {view.beat}/2</small>
           <strong>{view.cue === 'bite' ? (view.beat === 1 ? 'That’s my landlord!' : 'Now he owes ME rent!') : lesson}</strong>
           <div className="fishing-meter"><div style={{ width: view.tension + '%' }} /></div>
@@ -360,7 +402,12 @@ export function Fishing({ onClose, onSound, reduced }: {
         <div className="fishing-album" aria-label="Festival photo album">
           {(Object.keys(giantBits) as (keyof typeof giantBits)[]).map(kind => (
             <figure key={kind} data-kind={kind} data-unlocked={Boolean(progress.album & giantBits[kind])}>
-              <span aria-hidden="true">{photos[kind] ? <img src={photos[kind]} alt="" /> : progress.album & giantBits[kind] ? (kind === 'shark' ? '🦈' : kind === 'whale' ? '🐋' : kind === 'balloon' ? '🐡' : '🐟') : '?'}</span>
+              <span aria-hidden="true">
+                {photos[kind] ? <img src={photos[kind]} alt="" />
+                  : !(progress.album & giantBits[kind]) ? '?'
+                  : showVoxel ? <i className="catch-icon" />
+                  : kind === 'shark' ? '🦈' : kind === 'whale' ? '🐋' : kind === 'balloon' ? '🐡' : '🐟'}
+              </span>
               <figcaption>{progress.album & giantBits[kind] ? catchTypes[kind].label : 'Undiscovered'}</figcaption>
             </figure>
           ))}
