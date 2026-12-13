@@ -151,6 +151,25 @@ describe('Grand Prix ground footprint', () => {
     }
   })
 
+  it('keeps the ribbon out of the water south of the northern mountain island', () => {
+    // Frontal mountain view guard: the island landform in walkway.ts is
+    // centred (-6, 121) at 103x62, footprint x -57.5..45.5, z 90..152.
+    // No above-sea sample may fly over the strip directly south of it
+    // (z 78..92 across its span) - the old sea run skirted that edge at
+    // y 8..18 and cut straight across the mountain face from the city.
+    // The behind leg (z > 152) is the way past: assert it is flown.
+    const length = trackLength(grandPrixPath)
+    let behind = 0
+    for (let s = 0; s < length; s += 1) {
+      const p = pointAt(s, grandPrixPath)
+      if (p.y > 0) {
+        expect(!(p.x >= -57.5 && p.x <= 45.5 && p.z >= 78 && p.z <= 92), `south of island at s=${s.toFixed(0)} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).toBe(true)
+      }
+      if (p.z > 155 && p.y > 0) behind++
+    }
+    expect(behind).toBeGreaterThan(10)
+  })
+
   it('keeps the deck above the walking camera over the shop street', () => {
     // Early in the lap the ribbon crosses the main shop street, the busiest
     // walking route; east of the square-gate throat (x >= -50) it must

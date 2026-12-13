@@ -182,12 +182,12 @@ export function validateTrackPath(
 // heading north, sweep east over the shore, north over the city, west
 // down the shop street, cross the square and the old garden site, circle
 // the whole city on the sky ribbon - over the back lane, the west park
-// and the pier - climb the sky spiral over the sea, roll back east over
-// the water, then dive BEHIND the northern mountain island: the ribbon
-// skirts its south edge high, climbs the corridor east of the island,
-// hairpins behind its north-east crest and dives back south along the
-// island's east shelf at a gentle grade - from the pier and the city
-// the island hides the descent, so the mountain view stays clean -
+// and the pier - climb the sky spiral over the sea, then run BEHIND
+// the northern mountain island: north along the corridor west of the
+// island, east behind it (z > 152), and south around its north-east
+// corner into the east-corridor dive - no sample flies over the water
+// south of the island, so from the pier and the city the ribbon never
+// cuts across the frontal mountain view -
 // then unwinds into a long seabed exploration loop before climbing
 // out at the beach ramp. The homecoming
 // enters the arena from the east (left of the main gate) on its own
@@ -252,52 +252,39 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -134, z: 83, y: 19.0 },
   { x: -126, z: 82, y: 20.0 },
   ...skySpiral,
-  // Long sea run back east, staying high until clear of the spiral's own
-  // loops. The descent now happens BEHIND the northern mountain island
-  // (footprint x -57..45, z 90..152): the ribbon skirts its south edge
-  // high and clear, climbs the corridor east of the island (x ~47-54,
-  // clear of its east shelf at x=45.5), hairpins behind its north-east
-  // corner and dives back south along the east corridor at a gentle
-  // ~8 degrees, crossing the waterline ~2.5 m east of the island edge
-  // (x ~48, z ~109). From the pier and the city the island itself hides
-  // the whole descent, so the mountain scenery stays unobstructed.
-  { x: -106, z: 85, y: 34.6 },
-  { x: -96, z: 88, y: 32.5 },
-  { x: -86, z: 90, y: 28.5 },
-  { x: -76, z: 91, y: 25 },
-  { x: -66, z: 91, y: 21.5 },
-  { x: -57, z: 91, y: 18.5 },
-  { x: -49, z: 90.5, y: 15.5 },
-  { x: -38, z: 88, y: 14.2 },
-  { x: -26, z: 89, y: 13 },
-  { x: -14, z: 90.5, y: 12 },
-  { x: -2, z: 92.5, y: 11 },
-  { x: 10, z: 95, y: 10.2 },
-  { x: 22, z: 99, y: 9.4 },
-  { x: 34, z: 104, y: 8.6 },
-  { x: 44, z: 111, y: 7.8 },
-  { x: 52, z: 122, y: 6.8 },
-  { x: 55, z: 134, y: 6.0 },
-  { x: 56, z: 146, y: 5.3 },
-  // Hairpin behind the island's north-east corner as a sampled
-  // circular arc (centre (49, 152), r 7, every ~22 degrees, lanes
-  // x~56 northbound / x~42-44 southbound) so the reversal spreads
-  // evenly over ~26 m of arc with no heading snap.
-  { x: 56, z: 152, y: 4.9 },
-  { x: 55.5, z: 154.7, y: 4.7 },
-  { x: 53.9, z: 156.9, y: 4.5 },
-  { x: 51.7, z: 158.5, y: 4.3 },
-  { x: 49, z: 159, y: 4.1 },
-  { x: 46.3, z: 158.5, y: 3.9 },
-  { x: 44.1, z: 156.9, y: 3.7 },
-  { x: 42.5, z: 154.7, y: 3.5 },
-  { x: 42, z: 152, y: 3.4 },
+  // Behind-island sea run: after the spiral the ribbon turns north
+  // along the corridor WEST of the northern mountain island (footprint
+  // x -57..45, z 90..152), crosses BEHIND it (z > 152) and bends south
+  // around its north-east corner into the east corridor dive. No sample
+  // flies over the water south of the island, so from the city, the
+  // arena and the pier the ribbon never cuts across the frontal
+  // mountain view - the island itself hides the behind leg, and the
+  // west/east legs stay outside its footprint span.
+  { x: -110, z: 83, y: 33.5 },
+  { x: -102, z: 90, y: 31 },
+  { x: -94, z: 100, y: 27.5 },
+  { x: -87, z: 112, y: 23.5 },
+  { x: -80, z: 125, y: 19.5 },
+  { x: -74, z: 138, y: 15.5 },
+  { x: -69, z: 150, y: 11.5 },
+  { x: -66, z: 159, y: 8.5 },
+  { x: -56, z: 164, y: 7 },
+  { x: -38, z: 166, y: 6.2 },
+  { x: -16, z: 167, y: 5.6 },
+  { x: 6, z: 167, y: 5.2 },
+  { x: 28, z: 165, y: 4.9 },
+  { x: 44, z: 162, y: 4.7 },
+  // Right-hand bend around the island's north-east corner, heading
+  // south into the east-corridor dive below.
+  { x: 56, z: 158, y: 4.5 },
+  { x: 63, z: 151, y: 4.15 },
+  { x: 64, z: 142, y: 3.8 },
+  { x: 59, z: 134, y: 3.2 },
+  { x: 51, z: 128, y: 2.2 },
   // Southbound dive along the east corridor: ~1.4 m of drop per 10 m
   // (~8 degrees) until the waterline crossing between the y -1.0 and
   // y -2.5 points, ~1 m east of the island edge, then settling onto
   // the sand bed. No below-sea sample is ever under a land column.
-  { x: 44, z: 146, y: 3.2 },
-  { x: 45.5, z: 136, y: 1.9 },
   { x: 46.5, z: 126, y: 0.5 },
   { x: 46.5, z: 116, y: -1.0 },
   { x: 46, z: 106, y: -2.5 },
