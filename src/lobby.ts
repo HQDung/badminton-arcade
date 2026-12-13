@@ -15,7 +15,7 @@ import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
-  nearbyStall, raceCameraBlockers, raceTrack, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
+  nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
@@ -328,6 +328,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let open = false
   let lite = false
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
+  let raceQuality = 0
   let nightLevel = 0
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
@@ -346,6 +347,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged)
     built.setLite(lite)
     built.setEffects(effects)
+    built.setUnderwaterQuality(raceQuality)
     built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
     built.setEnabled(true)
@@ -768,6 +770,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function setRaceQuality(level: number) {
+    raceQuality = level
+    walkway?.setUnderwaterQuality(level)
+  }
+
   function setGripColor(hex?: string) {
     gripColor = hex
     athlete.setGripColor(hex)
@@ -822,7 +829,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
     async startWheelchairRace() {
       await walkwayReady
       if (!walkway) return { seconds: 0, place: 1, total: 3 }
@@ -838,6 +845,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     boostWheelchairRace() {
       walkway?.boostRace()
+    },
+    quitWheelchairRace() {
+      walkway?.quitRace()
     },
     setRaceSteer(value: number) {
       padSteer = Math.max(-1, Math.min(1, value))

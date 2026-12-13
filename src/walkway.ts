@@ -370,18 +370,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunMesh.isPickable = false
   sunMesh.freezeWorldMatrix()
 
-  // Offset the summits from the entrance and layer the islands along the seaward sightlines.
+  // Only a few mountains remain: two distant horizon silhouettes that
+  // never cross a moving sightline, plus one low cone at the spiral's
+  // centre (-120, 96) whose peak sits below the lowest loop of the sky
+  // spiral, so the ribbon circles the mountain without it ever blocking
+  // the chase view. The nearer ranges that crowded the district and
+  // the race corridors were removed.
   const backdropMesh = makeMountainBackdrop(scene, solid, 'sea side mountain backdrop', [
     { x: -53, z: -98, width: 85, depth: 53, height: 46, turn: -0.12, haze: 0.58 },
-    { x: 42, z: -105, width: 94, depth: 55, height: 45, turn: 0.24, haze: 0.64 },
-    { x: -43, z: -67, width: 68, depth: 42, height: 34, turn: 0.24 },
-    { x: 47, z: -71, width: 74, depth: 45, height: 36, turn: -0.42 },
-    { x: -103, z: 39, width: 82, depth: 62, height: 39, turn: 0.75, haze: 0.60 },
-    { x: 104, z: 54, width: 83, depth: 59, height: 39, turn: -0.6, haze: 0.55 },
-    { x: -65, z: 67, width: 73, depth: 58, height: 35, turn: -1.08 },
-    { x: 67, z: 76, width: 78, depth: 59, height: 38, turn: 0.85 },
     { x: -6, z: 121, width: 103, depth: 62, height: 48, turn: -0.35, haze: 0.62 },
-    { x: 5, z: 96, width: 63, depth: 36, height: 29, turn: 0.19, haze: 0.19 },
+    { x: -120, z: 96, width: 56, depth: 44, height: 15, turn: 0.3, haze: 0.25 },
   ])
 
   const endRailWidth = plaza.x1 - stadiumHalfWidth
@@ -1156,12 +1154,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     animateVisitors,
     setLanternGlow,
     startRace: city.startRace,
+    quitRace: city.quitRace,
     boostRace: city.boostRace,
     setSteer: city.setSteer,
     setBoost: city.setBoost,
     racerPose: city.racerPose,
     setCoinListener: city.setCoinListener,
     raceHud: city.raceHud,
+    setUnderwaterQuality: city.setUnderwaterQuality,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

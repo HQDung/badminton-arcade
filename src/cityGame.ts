@@ -88,7 +88,7 @@ export type QuestStepId = 'bread' | 'deliver' | 'flower' | 'race' | 'kite'
 export const questSteps = [
   { id: 'bread', title: 'Mua bánh mì ở tạp hoá', place: 'grocery' },
   { id: 'deliver', title: 'Mang bánh cho bà Sáu', place: 'ba-sau' },
-  { id: 'flower', title: 'Hái 1 hoa ở vườn', place: 'garden' },
+  { id: 'flower', title: 'Ngắm đua ở quảng trường nhỏ', place: 'garden' },
   { id: 'race', title: 'Xem hoặc đua xe lăn', place: 'race' },
   { id: 'kite', title: 'Thả diều ở công viên', place: 'park' },
 ] as const satisfies readonly { id: QuestStepId; title: string; place: string }[]
@@ -258,7 +258,7 @@ export const stampLabels: Record<StampId, string> = {
   eat: 'Ăn uống',
   visit: 'Thăm viện',
   race: 'Đua xe',
-  flower: 'Vườn hoa',
+  flower: 'Quảng trường nhỏ',
   park: 'Công viên',
   fish: 'Câu cá',
   wish: 'Ước nguyện',

@@ -90,12 +90,14 @@ export type GameController = {
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
-  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number }>
+  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
+  quitWheelchairRace: () => void
+  setRaceUnderwaterAudio: (underwater: boolean) => void
   boostWheelchairRace: () => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean } | null
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -1006,6 +1008,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     engine.setHardwareScalingLevel(level >= 1 ? 1.45 : 1)
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
+    lobby.setRaceQuality(level)
     venue.showCrowd(level < 2)
     venue.setFloodlightEffects(shaderFx(level).bloom)
     applyAtmosphere(nightFactor, true)
@@ -1246,6 +1249,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     zoomLobby: lobby.zoomCamera,
     resetLobbyCamera: lobby.resetCamera,
     startWheelchairRace: lobby.startWheelchairRace,
+    quitWheelchairRace: lobby.quitWheelchairRace,
+    setRaceUnderwaterAudio(underwater) {
+      audio.setMuffled(underwater)
+    },
     boostWheelchairRace: lobby.boostWheelchairRace,
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,

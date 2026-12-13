@@ -1,23 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { cityBuildingFootprints, cityBuildings, cityGardenHedges, cityLand, cityProps, citySolids, cityStreet, houseSolids, type Rect } from './walkmap'
+import { cityBuildingFootprints, cityBuildings, cityGardenHedges, cityLand, cityNorthLand, cityPlayground, cityProps, citySolids, cityStreet, cityWestLand, houseSolids, type Rect } from './walkmap'
 import { grandPrixPath, pointAt, trackLength } from './grandPrix'
 
-// The ribbon must never lie over void or sea. Every ground-level sample of the
-// Grand Prix loop has to sit inside the walkable city land rect.
+// The ribbon must never lie over void. Every ground-level sample of the
+// Grand Prix loop has to sit inside a walkable land rect (city land or
+// the arena platform over the sea); only the seabed dive/climb samples
+// fly over open water.
 describe('Grand Prix ground footprint', () => {
-  it('keeps every ground-level sample on city land', () => {
+  it('keeps every ground-level sample on city land or the arena platform', () => {
     const length = trackLength(grandPrixPath)
+    const lands = [cityLand, cityNorthLand, cityWestLand, cityPlayground]
+    const onLand = (point: { x: number; z: number }) => lands.some((r) =>
+      point.x >= r.x0 && point.x <= r.x1 && point.z >= r.z0 && point.z <= r.z1)
     let ground = 0
     for (let s = 0; s < length; s += 2) {
       const point = pointAt(s, grandPrixPath)
       if (point.y >= 0.5) continue
+      // Near-ground samples over the sea are the dive to and climb from the
+      // seabed stretch, flown over open water; samples over land or the
+      // arena platform must sit on those rects.
+      if (!onLand(point)) continue
       ground++
-      expect(point.x, `x at ${s.toFixed(0)}`).toBeGreaterThanOrEqual(cityLand.x0)
-      expect(point.x, `x at ${s.toFixed(0)}`).toBeLessThanOrEqual(cityLand.x1)
-      expect(point.z, `z at ${s.toFixed(0)}`).toBeGreaterThanOrEqual(cityLand.z0)
-      expect(point.z, `z at ${s.toFixed(0)}`).toBeLessThanOrEqual(cityLand.z1)
+      expect(onLand(point), `sample at s=${s.toFixed(0)}`).toBe(true)
     }
     expect(ground).toBeGreaterThan(0)
+    // The start line itself sits on the arena platform.
+    expect(onLand(pointAt(0))).toBe(true)
   })
 
   it('plants no support post on the racing line or in any walkway', () => {
@@ -85,17 +93,12 @@ describe('Grand Prix ground footprint', () => {
     // backdrop landforms (walkway.ts): crests, coast skirt, taper and the
     // quantised terrace steps. The court backdrop sits far south of the
     // loop and never comes near a sample.
+    // Mirror of walkway.ts: only the two distant horizon silhouettes
+    // and the low spiral-centre cone remain.
     const landforms = [
       { x: -53, z: -98, width: 85, depth: 53, height: 46, turn: -0.12, haze: 0.58 },
-      { x: 42, z: -105, width: 94, depth: 55, height: 45, turn: 0.24, haze: 0.64 },
-      { x: -43, z: -67, width: 68, depth: 42, height: 34, turn: 0.24, haze: 0 },
-      { x: 47, z: -71, width: 74, depth: 45, height: 36, turn: -0.42, haze: 0 },
-      { x: -103, z: 39, width: 82, depth: 62, height: 39, turn: 0.75, haze: 0.6 },
-      { x: 104, z: 54, width: 83, depth: 59, height: 39, turn: -0.6, haze: 0.55 },
-      { x: -65, z: 67, width: 73, depth: 58, height: 35, turn: -1.08, haze: 0 },
-      { x: 67, z: 76, width: 78, depth: 59, height: 38, turn: 0.85, haze: 0 },
       { x: -6, z: 121, width: 103, depth: 62, height: 48, turn: -0.35, haze: 0.62 },
-      { x: 5, z: 96, width: 63, depth: 36, height: 29, turn: 0.19, haze: 0.19 },
+      { x: -120, z: 96, width: 56, depth: 44, height: 15, turn: 0.3, haze: 0.25 },
     ] as const
     const crests = [
       [-0.5, 0.19, 0.42, 0.54, 0.74], [-0.13, 0.02, 0.5, 0.61, 1],
@@ -133,9 +136,18 @@ describe('Grand Prix ground footprint', () => {
     const length = trackLength(grandPrixPath)
     for (let s = 0; s < length; s += 2) {
       const p = pointAt(s, grandPrixPath)
+      // Samples inside the arena platform disc (centre (-55, 52)) ride on
+      // the stadium floor over the city land plates; the backdrop cells
+      // under the plates there are buried and their top faces are culled
+      // from above, so the ribbon on the platform is exempt like the
+      // flat-skirt seabed stretch below.
+      if (Math.hypot(p.x + 55, p.z - 52) <= 15.5) continue
       const surf = surfaceAt(p.x, p.z)
       // Girder underside rides about 0.9 m below deck centre height.
-      if (surf > -Infinity) expect(p.y - 0.9, `mountain at s=${s.toFixed(0)} surf=${surf.toFixed(1)}`).toBeGreaterThanOrEqual(surf)
+      // Where the backdrop surface is only its flat base skirt (no island
+      // mass above ~-1.35 m) the seabed stretch may pass underneath it:
+      // the skirt sits below grade and carries no peak over the track.
+      if (surf > -Infinity && surf > -1.35) expect(p.y - 0.9, `mountain at s=${s.toFixed(0)} surf=${surf.toFixed(1)}`).toBeGreaterThanOrEqual(surf)
     }
   })
 

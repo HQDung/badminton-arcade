@@ -190,9 +190,9 @@ export function App() {
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
-  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number } | null>(null)
+  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
   const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
-  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean } | null>(null)
+  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -481,6 +481,14 @@ export function App() {
     setRaceRunning(true)
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
+      controller.current?.setRaceUnderwaterAudio(false)
+      if (result.aborted) {
+        // Quit mid-lap: coins already picked up stay earned, but no
+        // placement prize and no best time are recorded.
+        setRaceResult(null)
+        setRaceHud(null)
+        return
+      }
       setRaceResult(result)
       const prize = raceReward(result.place, result.coins ?? 0)
       if (prize > 0) earnXu(prize)
@@ -493,16 +501,36 @@ export function App() {
         saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
         setGpBest(nextBest)
       }
-    }).catch(() => setRaceRunning(false))
+    }).catch(() => {
+      setRaceRunning(false)
+      controller.current?.setRaceUnderwaterAudio(false)
+    })
+  }
+
+  function quitGrandPrix() {
+    if (!raceRunning) return
+    controller.current?.setRaceSteer(0)
+    controller.current?.setRaceBoost(false)
+    controller.current?.quitWheelchairRace()
   }
 
   useEffect(() => {
     if (!raceRunning) return
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
-      if (h) setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock })
+      if (h) {
+        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater })
+        controller.current?.setRaceUnderwaterAudio(h.underwater)
+      }
     }, 120)
-    return () => window.clearInterval(id)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') quitGrandPrix()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [raceRunning])
 
   function grantStamp(id: StampId) {
@@ -997,7 +1025,6 @@ export function App() {
             <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
-              onCafe={(item: ShopItem) => { handleSpend(item.price); grantStamp('eat') }}
               onAdvance={advanceCity}
               onStamp={grantStamp}
               onWish={() => handleSpend(1)}
@@ -1050,30 +1077,23 @@ export function App() {
                   <li>17:30 — Cả viện ra sân ngắm hoàng hôn</li>
                 </ul>
                 <button type="button" className="primary" onClick={() => setNursingOpen(false)}>Chào các cụ, hẹn gặp lại</button>
-                <button type="button" className="primary" onClick={() => {
-                  controller.current?.unlockAudio()
-                  setNursingOpen(false)
-                  setRaceCard(true)
-                }}>Đua xe lăn cùng các cụ</button>
               </div>
             )}
-            {raceCard && (
+            {raceCard && !raceRunning && (
               <div className="nursing-card race-card" role="dialog" aria-label="Đường đua xe lăn Bình Minh">
-                <p className="nursing-kicker">Vườn thiền · Khu phố Bình Minh</p>
+                <p className="nursing-kicker">Sân đua xe lăn Bình Minh · ven biển</p>
                 <h2>Đường đua xe lăn</h2>
-                {raceRunning ? (
-                  <p>Ba tay đua đang lao qua đường đua leo dần lên trời rồi lên xuống như tàu lượn. Dùng ◀ ▶ để lái, giữ Đạp mạnh! để tăng tốc!</p>
-                ) : raceResult ? (
-                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho hai vòng đua Grand Prix. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                {raceResult ? (
+                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho một vòng Grand Prix từ sân đua ra biển và quay lại. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
                 ) : (
-                  <p>Grand Prix Bình Minh: một đường đua duy nhất từ vạch xuất phát trong vườn leo dần lên không trung, lên xuống như tàu lượn trên hồ, khu thể thao và khúc cua gấp phía tây. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
+                  <p>Grand Prix Bình Minh: một vòng duy nhất mở đầu và kết thúc ngay tại sân đua ven biển này — vòng quanh thành phố trên trời để ngắm cảnh, xoắn ốc trên biển, rồi lặn xuống đường đua dưới lòng biển giữa cá và san hô trước khi quay về vạch xuất phát. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
                 )}
                 <ul>
-                  <li>Đường đua có cổng xuất phát kẻ ô, leo lên trời rồi lượn lên xuống như tàu lượn</li>
+                  <li>Cổng xuất phát kẻ ô ngay trong sân đua, leo lên trời rồi lượn lên xuống như tàu lượn</li>
                   <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
                   <li>Xe tự chạy thẳng: phải lái vào cua để bám đường; chạm mép thì xe dừng bám ở mép, bấm ngược hướng để lái vào giữa chạy tiếp</li>
                   <li>Đá nằm trên đường: đụng vào xe dừng lại, lái vòng qua rồi chạy tiếp</li>
-                  <li>Hai vòng, đích đến ngay dưới cổng vườn</li>
+                  <li>Một vòng duy nhất, đích đến ngay dưới cổng sân đua</li>
                 </ul>
                 {raceResult && (
                   <p className="race-result-meta">
@@ -1082,53 +1102,55 @@ export function App() {
                     {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
                   </p>
                 )}
-                {!raceRunning && !raceResult && gpBest && (
+                {!raceResult && gpBest && (
                   <p className="race-result-meta">Kỷ lục của bạn: {formatBestTime(gpBest)}</p>
                 )}
-                {raceRunning && raceHud && (
-                  <div className="race-hud" role="status">
-                    <span className="race-hud-title">🏁 Grand Prix Bình Minh</span>
-                    <span>Vòng {raceHud.lap}/2 · Hạng {raceHud.place}/3 · Chặng {raceHud.sector + 1}/4{raceHud.rock ? ' · 🪨 Đụng đá! Lái vòng qua' : raceHud.edge ? ' · ⚠ Chạm mép! Bấm ngược hướng vào giữa' : ''}</span>
+                {!raceResult && (
+                  <>
+                    <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
+                  </>
+                )}
+                {raceResult && (
+                  <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
+                )}
+                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
+                  Cảm ơn các cụ
+                </button>
+              </div>
+            )}
+            {raceRunning && (
+              <>
+                <div className="race-hudbar" role="status">
+                  <span>🏁 Hạng {raceHud?.place ?? 1}/3 · Vòng {raceHud?.lap ?? 1}/1{raceHud?.underwater ? ' · 🌊 Dưới biển' : ''}{raceHud?.rock ? ' · 🪨 Đụng đá!' : raceHud?.edge ? ' · ⚠ Chạm mép!' : ''}</span>
+                  {raceHud && (
                     <div className="race-progress">
                       {raceHud.progress.map((p, i) => (
                         <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
                       ))}
                     </div>
-                  </div>
-                )}
-                {raceRunning && (
-                  <div className="race-pads">
-                    <button type="button" className="race-pad" aria-label="Lái sang trái"
-                      onPointerDown={() => controller.current?.setRaceSteer(-1)}
-                      onPointerUp={() => controller.current?.setRaceSteer(0)}
-                      onPointerLeave={() => controller.current?.setRaceSteer(0)}
-                      onPointerCancel={() => controller.current?.setRaceSteer(0)}>◀</button>
-                    <button type="button" className="primary" aria-label="Giữ để tăng tốc"
-                      onPointerDown={() => controller.current?.setRaceBoost(true)}
-                      onPointerUp={() => controller.current?.setRaceBoost(false)}
-                      onPointerLeave={() => controller.current?.setRaceBoost(false)}
-                      onPointerCancel={() => controller.current?.setRaceBoost(false)}>
-                      Đạp mạnh!
-                    </button>
-                    <button type="button" className="race-pad" aria-label="Lái sang phải"
-                      onPointerDown={() => controller.current?.setRaceSteer(1)}
-                      onPointerUp={() => controller.current?.setRaceSteer(0)}
-                      onPointerLeave={() => controller.current?.setRaceSteer(0)}
-                      onPointerCancel={() => controller.current?.setRaceSteer(0)}>▶</button>
-                  </div>
-                )}
-                {!raceRunning && !raceResult && (
-                  <>
-                    <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
-                  </>
-                )}
-                {!raceRunning && raceResult && (
-                  <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
-                )}
-                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
-                  {raceRunning ? 'Cổ vũ thôi' : 'Cảm ơn các cụ'}
-                </button>
-              </div>
+                  )}
+                  <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label="Thoát khỏi đường đua">✕ Thoát</button>
+                </div>
+                <div className="race-controls">
+                  <button type="button" className="race-pad" aria-label="Lái sang trái"
+                    onPointerDown={() => controller.current?.setRaceSteer(-1)}
+                    onPointerUp={() => controller.current?.setRaceSteer(0)}
+                    onPointerLeave={() => controller.current?.setRaceSteer(0)}
+                    onPointerCancel={() => controller.current?.setRaceSteer(0)}>◀</button>
+                  <button type="button" className="primary" aria-label="Giữ để tăng tốc"
+                    onPointerDown={() => controller.current?.setRaceBoost(true)}
+                    onPointerUp={() => controller.current?.setRaceBoost(false)}
+                    onPointerLeave={() => controller.current?.setRaceBoost(false)}
+                    onPointerCancel={() => controller.current?.setRaceBoost(false)}>
+                    Đạp mạnh!
+                  </button>
+                  <button type="button" className="race-pad" aria-label="Lái sang phải"
+                    onPointerDown={() => controller.current?.setRaceSteer(1)}
+                    onPointerUp={() => controller.current?.setRaceSteer(0)}
+                    onPointerLeave={() => controller.current?.setRaceSteer(0)}
+                    onPointerCancel={() => controller.current?.setRaceSteer(0)}>▶</button>
+                </div>
+              </>
             )}
           </div>
         )}

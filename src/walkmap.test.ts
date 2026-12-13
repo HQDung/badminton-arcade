@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -228,9 +228,12 @@ describe('walkmap', () => {
     expect(constrain({ x: 16.4, z: 26 }, true)).toEqual({ x: 16.4, z: 26 })
   })
 
-  it('clips the Grand Prix chase camera against city trees and stalls', () => {
-    const tree = cityProps.trees[0]
-    const from = { x: tree.x - 3, z: tree.z }
+  it('clips the Grand Prix chase camera against market stalls', () => {
+    // District trees were cleared for the arena sightlines; the camera
+    // blockers now come from the market stalls instead.
+    expect(cityProps.trees).toHaveLength(0)
+    const stall = marketStalls[0]
+    const from = { x: (stall.x0 + stall.x1) / 2 - 3, z: (stall.z0 + stall.z1) / 2 }
     const delta = { x: 6, z: 0 }
     expect(clipCamera(from, delta, true)).toBe(1)
     expect(clipCamera(from, delta, true, false, raceCameraBlockers)).toBeLessThan(0.6)
@@ -282,6 +285,25 @@ describe('khu phố Bình Minh', () => {
     const garden = walk({ x: -55.5, z: 29 }, { x: -46, z: 29 }, true)
     expect(garden.x).toBeCloseTo(-46, 1)
     expect(garden.z).toBeCloseTo(29, 1)
+  })
+
+  it('shows the race anywhere inside the stadium and routes there from the club', () => {
+    // The whole stadium yard is the race stop, not one painted spot: the
+    // start button appears as soon as the player steps through the gate.
+    expect(nearbyCityStop({ x: -38, z: 55 })).toBe('race')
+    expect(nearbyCityStop({ x: cityStops.race.x, z: cityStops.race.z })).toBe('race')
+    // Clicking the race on the map walks to the stadium start area.
+    const at = walk(startOutside, cityStops.race, true)
+    expect(Math.hypot(at.x - cityStops.race.x, at.z - cityStops.race.z)).toBeLessThanOrEqual(0.1)
+    expect(nearbyCityStop(at)).toBe('race')
+    // On foot from the east end of the shop street: shore path -> pier ->
+    // arena gate, the entrance a player finds by walking.
+    const fromStreet = walk({ x: -38, z: 29 }, cityStops.race, true)
+    expect(Math.hypot(fromStreet.x - cityStops.race.x, fromStreet.z - cityStops.race.z)).toBeLessThanOrEqual(0.1)
+    expect(nearbyCityStop(fromStreet)).toBe('race')
+    // And back out the same way to the street.
+    const back = walk(cityStops.race, { x: -38, z: 29 }, true)
+    expect(Math.hypot(back.x + 38, back.z - 29)).toBeLessThanOrEqual(0.1)
   })
 
   it('cannot walk into the nursing home, shops or apartment block', () => {

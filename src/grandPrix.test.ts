@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   approachYaw, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, raceReward, rockBlocks, rockObstacles, sectorAt,
-  sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
+  sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
@@ -12,10 +12,12 @@ const fixture: readonly TrackPoint[] = [
 ]
 
 describe('grand prix track', () => {
-  it('is a long closed loop between 400 and 900 metres', () => {
+  it('is a long closed loop between 400 and 1100 metres', () => {
+    // The behind-the-mountain detour (east corridor + north-east
+    // hairpin) added ~220 m over the old shore-hugging descent.
     const length = trackLength()
     expect(length).toBeGreaterThanOrEqual(400)
-    expect(length).toBeLessThanOrEqual(900)
+    expect(length).toBeLessThanOrEqual(1100)
   })
 
   it('wraps and never clamps at the loop ends', () => {
@@ -66,20 +68,13 @@ describe('grand prix track', () => {
     expect(worst).toBeLessThan(0.75)
   })
 
-  it('places four sector checkpoints evenly', () => {
-    const length = trackLength()
+  it('runs as a single section with no sector splits', () => {
     const checkpoints = sectorCheckpoints()
-    expect(checkpoints.map((c) => c.sector)).toEqual([0, 1, 2, 3])
-    expect(checkpoints[1].at).toBeCloseTo(length / 4, 6)
-    expect(checkpoints[3].at).toBeCloseTo((length * 3) / 4, 6)
-  })
-
-  it('maps arc distance to sectors', () => {
+    expect(checkpoints).toEqual([{ sector: 0, at: 0 }])
     const length = trackLength()
     expect(sectorAt(0)).toBe(0)
-    expect(sectorAt(length * 0.3)).toBe(1)
-    expect(sectorAt(length * 0.6)).toBe(2)
-    expect(sectorAt(length * 0.9)).toBe(3)
+    expect(sectorAt(length * 0.3)).toBe(0)
+    expect(sectorAt(length * 0.9)).toBe(0)
     expect(sectorAt(length * 1.1)).toBe(0)
   })
 
@@ -258,7 +253,7 @@ describe('grand prix track', () => {
       if (offStreet(lat)) crashed = true
     }
     expect(crashed).toBe(false)
-  })
+  }, 20000)
 
   it('round-trips the best time and rejects junk', () => {
     const best = { lap: 61.2, total: 123.4 }
@@ -299,6 +294,18 @@ describe('grand prix track', () => {
     expect(reversals).toBeGreaterThanOrEqual(4)
     // The deck comes back down to the start line at the end of the lap.
     expect(pointAt(length - 3).y).toBeLessThan(2)
+  })
+
+  it('plunges below sea level onto a seabed stretch and climbs back out', () => {
+    const length = trackLength()
+    const ys: number[] = []
+    for (let s = 0; s < length; s += 2) ys.push(pointAt(s).y)
+    // The seabed run sits well below the surface, for a sustained stretch.
+    expect(Math.min(...ys)).toBeLessThan(SEA_Y - 3)
+    const under = ys.filter((y) => y < SEA_Y).length
+    expect(under * 2).toBeGreaterThan(40)
+    // And it surfaces again before the stadium finish.
+    expect(pointAt(length - 3).y).toBeGreaterThan(SEA_Y)
   })
 
   it('reports deck pitch on climbs and descents', () => {

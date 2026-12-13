@@ -1,24 +1,28 @@
-import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
+import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { approachYaw, driftLat, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, sectorAt, sectorCheckpoints, slopeFactor, streetHalfWidth, trackLength, turnDelta } from './grandPrix'
+import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
-  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGardenHedges, cityGate,
-  cityLand, cityLanding, cityNorthLand, cityNorthYard, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, raceTrack, wallThickness,
+  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
+  cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
+  allotmentPlots, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
-export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number }
+export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }
 
 // Palette for the landward district: sun-faded plaster, teal shutters, terracotta roofs.
 const plaster = '#efe0c0'
@@ -74,14 +78,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(stone, cx, -0.34, cz, width + 0.5, 0.68, depth + 0.5)
   }
 
-  // Roads on the new land: main street runs west, one north avenue, a back lane loop.
+  // Roads on the new land: the main street runs west and the upper avenue
+  // stops at the stadium's west edge. The old north avenue and the tail of
+  // the upper avenue ran through the plot the oval stadium now fills, so
+  // they were removed; their food stalls moved to the market kerb.
   block('#4c5657', -113, 0.012, 29, 114, 0.02, 6.5)
-  block('#4c5657', -60, 0.012, 55, 6.5, 0.02, 30)
-  block('#4c5657', -113, 0.012, 47, 114, 0.02, 4.5)
+  block('#4c5657', -122, 0.012, 47, 96, 0.02, 4.5)
   for (const [x, z, name, accent] of [
     [-101, 44, 'CHỢ', '#ffd479'],
     [-101, 26, 'PHỐ ẨM THỰC', '#ff9a3c'],
-    [-59, 52, 'HỒ CÔNG VIÊN', '#7ad0ff'],
+    [-110, 50.8, 'HỒ CÔNG VIÊN', '#7ad0ff'],
     [-145, 29, 'BẾN TÀU', '#7ee08a'],
   ] as const) {
     signs.push(gymSign(scene, geometry, name, accent, x, 2.6, z, 2.6, 0.6))
@@ -117,16 +123,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       for (const stool of [-0.7, 0.7]) block('#5d4029', cx + stool, 0.22, cz - 1.4, 0.3, 0.44, 0.3)
     }
-    person(-57.5, 52.0, '#e6c08b', '#4b5f7d', Math.PI / 2)
-    // String lights sagging over the food street.
-    for (let z = 47; z <= 61; z += 4.5) {
-      for (const side of [-1, 1]) block('#6d6a63', -60 + side * 3.6, 2.2, z, 0.16, 4.4, 0.16)
-      for (let i = 0; i <= 8; i++) {
-        const t = i / 8
-        const sag = Math.sin(t * Math.PI) * 0.5
-        block('#ffe3a8', -60 - 3.6 + t * 7.2, 4.3 - sag, z, 0.14, 0.14, 0.14)
-      }
-    }
+    person(-94.5, 21.9, '#e6c08b', '#4b5f7d', Math.PI / 2)
   }
 
   // P3b: park lake with ducks and picnic, plus the small pier and its boat.
@@ -189,8 +186,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block('#6b4b32', cx, 0.08, cz, plot.x1 - plot.x0, 0.16, plot.z1 - plot.z0)
       for (let i = -2; i <= 2; i++) block('#7ee08a', cx + i * 0.9, 0.2, cz, 0.2, 0.18, 0.2)
     }
-    block('#8d9aa8', -66, 0.2, 68, 0.4, 0.4, 0.4)
-    block('#7ad0ff', -66, 0.45, 68, 0.3, 0.1, 0.1)
+    // Water tap at the south edge of the vegetable garden (the old spot sat
+    // under the stadium's new north-west terraces).
+    block('#8d9aa8', -76.5, 0.2, 68.6, 0.4, 0.4, 0.4)
+    block('#7ad0ff', -76.5, 0.45, 68.6, 0.3, 0.1, 0.1)
   }
 
   // P4b: residential lane houses and the event stage by the lake.
@@ -292,8 +291,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {
     grocery: { body: '#a8c9a0', trim: teal, sign: 'TẠP HOÁ', accent: '#d9efb0' },
     pho: { body: '#d9a27c', trim: '#7c3f2c', sign: 'QUÁN PHỞ CÔ BA', accent: '#ffe1b3' },
-    apartments: { body: '#9db3cf', trim: '#4b5f7d', sign: 'CHUNG CƯ SÔNG XANH', accent: '#dfeaff' },
-    cafe: { body: '#e6c08b', trim: timber, sign: 'CÀ PHÊ SÓNG', accent: '#ffe9c2' },
   }
   for (const building of cityBuildings) {
     const style = palette[building.id]
@@ -329,19 +326,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     block('#6d675e', cx, building.height + 0.09, cz, width + 0.42, 0.18, depth + 0.42)
     block(style.trim, cx, building.height - 0.5, cz, width + 0.06, 0.14, depth + 0.06)
-    // The apartment block gets three rows of lit windows; shops keep their shopfront glass.
-    if (building.id === 'apartments') {
-      for (let row = 0; row < 3; row++) {
-        const y = 2.8 + row * 3.4
-        const columns = Math.max(3, Math.floor(width / 2.6))
-        for (let column = 0; column < columns; column++) {
-          const x = building.x0 + (column + 0.5) * (width / columns)
-          block('#2f3a44', x, y, faceZ + front * 0.03, 1.06, 1.42, 0.06)
-          block(lit, x, y, faceZ + front * 0.07, 0.86, 1.2, 0.05, windows)
-          block(style.trim, x, y + 0.75, faceZ + front * 0.1, 1.16, 0.1, 0.1)
-        }
-      }
-    }
     // Shopfront: an open doorway for enterable shops, canopy and hanging sign.
     if (shell) {
       const half = shell.door.width / 2
@@ -359,14 +343,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     signs.push(gymSign(scene, geometry, style.sign, style.accent, cx, 3.34, faceZ + front * 0.33, width * 0.72, 0.66, north ? 0 : Math.PI))
     // Rooftop water tank / plant for a lived-in skyline.
-    if (building.id === 'apartments') {
-      block('#8d9aa8', cx + 2.6, building.height + 1.15, cz, 1.8, 1.9, 1.8)
-      block('#5f6c79', cx + 2.6, building.height + 2.15, cz, 1.95, 0.16, 1.95)
-      block('#8d9aa8', cx - 3.4, building.height + 0.85, cz, 1.1, 1.3, 1.1)
-    } else {
-      block('#9a8b76', cx - width * 0.3, building.height + 0.55, cz, 0.85, 0.9, 0.85)
-      block('#b05a45', cx - width * 0.3, building.height + 1.06, cz, 0.95, 0.12, 0.95)
-    }
+    block('#9a8b76', cx - width * 0.3, building.height + 0.55, cz, 0.85, 0.9, 0.85)
+    block('#b05a45', cx - width * 0.3, building.height + 1.06, cz, 0.95, 0.12, 0.95)
   }
 
   // --- Interiors: the shops and the nursing-home lobby, with people living in them ---
@@ -459,24 +437,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     walker(-39.9, 18.6, 22.6, '#cfe2f3', '#3c4148', 0.42, 2.4)
   }
 
-  // Cà phê Sóng: a counter, espresso machine and window tables.
-  {
-    const room = interiorOf('cafe')
-    block(timber, -44.8, 1.02, 37.7, 2.8, 0.1, 0.6)
-    block('#6d675e', -44.8, 0.5, 37.7, 2.6, 1.0, 0.5)
-    block('#9aa3a0', -45.3, 1.28, 37.7, 0.8, 0.42, 0.5)
-    block('#3c4148', -43.7, 1.24, 37.7, 0.5, 0.32, 0.4)
-    for (const [x, z] of [[-44.6, 35.0], [-40.6, 35.0], [-44.6, 38.4]] as const) {
-      block('#a9704a', x, 0.66, z, 0.8, 0.1, 0.8)
-      block('#8a5a3b', x, 0.33, z, 0.16, 0.66, 0.16)
-      for (const side of [-1, 1]) block('#5d4029', x + side * 0.5, 0.5, z, 0.32, 0.1, 0.32)
-    }
-    person(-44.8, 38.6, '#e6c08b', '#4b5f7d', Math.PI)
-    lamp(-42.7, 35.4)
-    lamp(-41.4, 38.6)
-    walker(-45.4, 34.2, 38.6, '#f2a7c3', '#3c4148', 0.4, 0.4)
-  }
-
   // Viện dưỡng lão: a lobby with reception, waiting benches, plants and residents.
   {
     const room = interiorOf('nursing')
@@ -550,6 +510,22 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // --- Binh Minh Grand Prix: floating ribbon, rails, girders, gantry and sector signs ---
   const gpStats = { slabs: 0, railParts: 0, coins: [] as number[] }
   const coinMeshes: Mesh[] = []
+  // Animated underwater dressing registries (filled by the seabed build
+  // below, driven by updateUnderwaterFx only when the camera is near or
+  // below the surface so the cost stays off-screen of the dive).
+  const uwPlants: { node: TransformNode; phase: number; amp: number }[] = []
+  const uwAnemones: { node: TransformNode; phase: number }[] = []
+  const uwFish: { node: TransformNode; tail: Mesh; cx: number; cy: number; cz: number; r: number; speed: number; phase: number; bobPhase: number }[] = []
+  const uwCrabs: { node: TransformNode; hx: number; hz: number; x: number; z: number }[] = []
+  const uwJellies: { node: TransformNode; cx: number; cy: number; cz: number; r: number; phase: number }[] = []
+  let uwRay: { node: TransformNode; wingL: Mesh; wingR: Mesh } | undefined
+  let uwTurtle: TransformNode | undefined
+  let uwCausticTex: DynamicTexture | undefined
+  let uwCausticMesh: Mesh | undefined
+  let uwSnellTex: DynamicTexture | undefined
+  let uwSnellMesh: Mesh | undefined
+  let uwGodrayMat: StandardMaterial | undefined
+  const uwGodrays: Mesh[] = []
   {
     const length = trackLength()
     const step = 2
@@ -603,14 +579,25 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cell = block(i % 2 ? '#f4efe3' : '#13252a', start.x + startPerp.x * off, start.y + 0.12, start.z + startPerp.z * off, 0.4, 0.06, 2.4)
       cell.rotationQuaternion = deckQuat(start.yaw, 0)
     }
-    for (const { sector, at } of sectorCheckpoints()) {
-      const p = pointAt(at)
-      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
-      for (const side of [-1.6, 1.6]) block('#8d9aa8', p.x + perp.x * side, p.y + 1.3, p.z + perp.z * side, 0.3, 2.6, 0.3)
-      const bar = block('#d3f65a', p.x, p.y + 2.6, p.z, 3.5, 0.3, 0.4)
-      bar.rotationQuaternion = deckQuat(p.yaw, 0)
-      gymSign(scene, geometry, `SECTOR ${sector + 1}`, sector % 2 ? '#d3f65a' : '#7ad0ff', p.x, p.y + 2.4, p.z, 2.2, 0.6, p.yaw + Math.PI)
+    gymSign(scene, geometry, 'START', '#d3f65a', start.x - Math.sin(start.yaw) * 1.2, start.y + 3.9, start.z - Math.cos(start.yaw) * 1.2, 2.4, 0.62, start.yaw + Math.PI)
+    // Finish gantry on the separate arrival line where the ribbon comes
+    // back in from the sea, about 18 m before the loop seam: racers cross
+    // it heading west across the arena floor, then curve south and east
+    // to close the lap at the start line. Two distinct lines, in and out.
+    {
+      const fin = pointAt(length - 13)
+      const finPerp = { x: Math.cos(fin.yaw), z: -Math.sin(fin.yaw) }
+      for (const side of [-2.1, 2.1]) block('#8d9aa8', fin.x + finPerp.x * side, fin.y + 2.4, fin.z + finPerp.z * side, 0.4, 4.8, 0.4)
+      const finBar = block('#ff6f8f', fin.x, fin.y + 4.6, fin.z, 4.6, 0.4, 0.5)
+      finBar.rotationQuaternion = deckQuat(fin.yaw, 0)
+      for (let i = 0; i < 8; i++) {
+        const off = -1.4 + i * 0.4
+        const cell = block(i % 2 ? '#f4efe3' : '#13252a', fin.x + finPerp.x * off, fin.y + 0.12, fin.z + finPerp.z * off, 0.4, 0.06, 2.4)
+        cell.rotationQuaternion = deckQuat(fin.yaw, 0)
+      }
+      gymSign(scene, geometry, 'FINISH', '#ff6f8f', fin.x, fin.y + 3.9, fin.z, 2.4, 0.62, fin.yaw + Math.PI)
     }
+    // Single-section race: no sector gantries are drawn.
     // Boulders on the line: hit one and the chair stops until steered around.
     for (const rock of rockObstacles()) {
       const p = pointAt(rock.s)
@@ -631,6 +618,362 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const p = pointAt(s)
       coinMeshes.push(geometry.box('gp coin', p.x, p.y + 0.3, p.z, 0.24, 0.24, 0.24, coinMat))
       gpStats.coins.push(s)
+    }
+    // Seabed stretch: a sand bed under the underwater ribbon, a stepped
+    // beach ramp where the track climbs out of the sea to the quay top,
+    // and voxel sea life either side of the ribbon so the dive reads as
+    // racing along the sea floor. Deterministic scatter keeps the
+    // dressing identical every load; animated pieces register into the
+    // uw* arrays above and only move when the camera is near the water.
+    const bedCx = (SEABED_RECT.x0 + SEABED_RECT.x1) / 2
+    const bedCz = (SEABED_RECT.z0 + SEABED_RECT.z1) / 2
+    const bedW = SEABED_RECT.x1 - SEABED_RECT.x0
+    const bedD = SEABED_RECT.z1 - SEABED_RECT.z0
+    block('#c9b183', bedCx, SEA_Y - 5.4, bedCz, bedW, 0.5, bedD)
+    block('#bfa677', bedCx, SEA_Y - 5.15, bedCz, bedW, 0.15, bedD)
+    const sandTop = SEABED_TOP
+    // Rippled sand: pale stripes across the bed.
+    for (let x = SEABED_RECT.x0 + 1.5; x < SEABED_RECT.x1; x += 2.2) {
+      block('#d3bd93', x, sandTop + 0.02, bedCz, 0.35, 0.05, bedD - 1)
+    }
+    // Stepped beach ramp: 1 m voxel steps from the seabed toe up to the
+    // quay top (y=0 at the land edge), the corridor the climb-out deck
+    // follows. Alternating tints make the steps read at speed.
+    {
+      let stepIndex = 0
+      for (let x = BEACH_RAMP.x0 + 0.5; x < BEACH_RAMP.x1; x += 1) {
+        const top = beachRampY(x)
+        const bottom = sandTop - 0.3
+        block(stepIndex++ % 2 ? '#c9b183' : '#bfa677', x, (top + bottom) / 2, (BEACH_RAMP.z0 + BEACH_RAMP.z1) / 2, 1.02, top - bottom, BEACH_RAMP.z1 - BEACH_RAMP.z0)
+      }
+    }
+    // Track-relative scatter (rocks, shells, starfish) kept clear of the
+    // ribbon: positions at least 3.2 m from every underwater sample.
+    const uwTrackPts: { x: number; z: number }[] = []
+    for (let s = 0; s < length; s += 2) {
+      const p = pointAt(s)
+      if (p.y < SEA_Y) uwTrackPts.push({ x: p.x, z: p.z })
+    }
+    const clearOfTrack = (x: number, z: number, dist: number) => uwTrackPts.every((p) => Math.hypot(p.x - x, p.z - z) > dist)
+    const scatterRnd = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v) }
+    for (let i = 0; i < 26; i++) {
+      const x = SEABED_RECT.x0 + 2 + scatterRnd(i, 1) * (bedW - 4)
+      const z = SEABED_RECT.z0 + 2 + scatterRnd(i, 2) * (bedD - 4)
+      if (!clearOfTrack(x, z, 3.4)) continue
+      const rock = block(i % 3 ? '#8a8378' : '#6f6a61', x, sandTop + 0.22, z, 0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.6)
+      rock.rotation.y = scatterRnd(i, 6) * Math.PI
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = SEABED_RECT.x0 + 3 + scatterRnd(i + 40, 1) * (bedW - 6)
+      const z = SEABED_RECT.z0 + 3 + scatterRnd(i + 40, 2) * (bedD - 6)
+      if (!clearOfTrack(x, z, 3)) continue
+      const shell = block(i % 2 ? '#f4efe3' : '#f2c4ce', x, sandTop + 0.05, z, 0.24, 0.09, 0.2)
+      shell.rotation.y = scatterRnd(i + 40, 3) * Math.PI
+    }
+    for (let i = 0; i < 6; i++) {
+      const x = SEABED_RECT.x0 + 6 + scatterRnd(i + 80, 1) * (bedW - 12)
+      const z = SEABED_RECT.z0 + 5 + scatterRnd(i + 80, 2) * (bedD - 10)
+      if (!clearOfTrack(x, z, 3.2)) continue
+      block('#ff8c42', x, sandTop + 0.06, z, 0.3, 0.1, 0.3)
+      for (const a of [0.4, 2.5, 4.6]) {
+        const arm = block('#ffa53c', x + Math.cos(a) * 0.34, sandTop + 0.05, z + Math.sin(a) * 0.34, 0.42, 0.08, 0.16)
+        arm.rotation.y = -a
+      }
+    }
+    // Animated plant/anemone builders: pivot nodes at the sand so the
+    // sway/pulse rotations bend from the base instead of spinning.
+    const plantMats = new Map<string, StandardMaterial>()
+    const plantMat = (hex: string) => {
+      let m = plantMats.get(hex)
+      if (!m) { m = paint(`uw ${hex}`, hex); plantMats.set(hex, m) }
+      return m
+    }
+    const makePlant = (x: number, z: number, height: number, hex: string, phase: number) => {
+      const node = new TransformNode('uw plant', scene)
+      node.position.set(x, sandTop, z)
+      const blades = 1 + Math.floor(scatterRnd(Math.round(x * 10 + z), 7) * 2)
+      for (let b = 0; b < blades; b++) {
+        const bx = (b - (blades - 1) / 2) * 0.22
+        for (let seg = 0; seg < 3; seg++) {
+          const h = height / 3
+          const part = geometry.box('uw plant part', bx + seg * seg * 0.05, h * (seg + 0.5), (seg % 2 ? 0.06 : -0.04) * seg, 0.15, h, 0.15, plantMat(seg % 2 ? hex : '#5c9a62'))
+          part.parent = node
+        }
+      }
+      uwPlants.push({ node, phase, amp: 0.05 + scatterRnd(Math.round(x), 8) * 0.05 })
+    }
+    const makeAnemone = (x: number, z: number, hex: string, phase: number) => {
+      const node = new TransformNode('uw anemone', scene)
+      node.position.set(x, sandTop, z)
+      const base = geometry.box('uw anemone base', 0, 0.18, 0, 0.52, 0.36, 0.52, plantMat(hex))
+      base.parent = node
+      for (const [tx, tz] of [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]] as const) {
+        const tip = geometry.box('uw anemone tip', tx, 0.48, tz, 0.16, 0.28, 0.16, plantMat('#f4efe3'))
+        tip.parent = node
+      }
+      uwAnemones.push({ node, phase })
+    }
+    const coralTints = ['#ff7f9c', '#ff9a5c', '#c39bd3', '#f2d06b', '#7fd0c9']
+    for (let s = 0; s < length; s += 6) {
+      const p = pointAt(s)
+      if (p.y >= SEA_Y - 0.4) continue
+      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
+      const side = Math.sin(s * 12.9898) > 0 ? 1 : -1
+      const jitter = Math.abs(Math.sin(s * 3.7)) * 1.6
+      const cx = p.x + perp.x * side * (3.4 + jitter)
+      const cz = p.z + perp.z * side * (3.4 + jitter)
+      const floorY = sandTop
+      // Coral stack: three shrinking coloured blocks on the sand. In the
+      // shallows near the shore the stacks come denser (a twin head).
+      const tint = coralTints[Math.floor(s / 6) % coralTints.length]
+      block(tint, cx, floorY + 0.3, cz, 0.9, 0.6, 0.9)
+      block(tint, cx + 0.15, floorY + 0.85, cz - 0.1, 0.62, 0.55, 0.62)
+      block('#f4efe3', cx - 0.08, floorY + 1.3, cz + 0.06, 0.36, 0.4, 0.36)
+      if (p.y > SEA_Y - 3.4) {
+        const tx = cx - perp.x * side * 1.5
+        const tz = cz - perp.z * side * 1.5
+        block(tint, tx, floorY + 0.24, tz, 0.66, 0.48, 0.66)
+        block('#f4efe3', tx + 0.1, floorY + 0.66, tz, 0.4, 0.36, 0.4)
+      }
+      // Swaying kelp and grass beside the coral; pulsing anemones on some.
+      makePlant(cx + perp.x * 1.2, cz + perp.z * 1.2, 2.1, '#3f7f4f', s * 12.9898)
+      makePlant(cx - perp.x * 0.9, cz - perp.z * 0.9, 1.1, '#5c9a62', s * 7.3 + 2)
+      if (Math.floor(s / 6) % 2 === 0) makeAnemone(cx + perp.x * 0.8, cz + perp.z * 0.8, tint, s * 3.1)
+    }
+    // Fish schools: voxel fish circling fixed centres off the ribbon
+    // (nearest approach stays >3 m from the centreline), scattering
+    // from the player's chair when it passes (updateUnderwaterFx).
+    const makeFish = (hex: string) => {
+      const node = new TransformNode('uw fish', scene)
+      const body = geometry.box('uw fish body', 0, 0, 0, 0.34, 0.3, 0.95, plantMat(hex))
+      body.parent = node
+      const tail = geometry.box('uw fish tail', 0, 0, -0.62, 0.14, 0.5, 0.4, plantMat(hex))
+      tail.parent = node
+      return { node, tail }
+    }
+    const schoolDefs = [
+      { cx: 10, cy: -4.2, cz: 54, r: 3.5, hex: '#5cc8ff' },
+      { cx: -28, cy: -4.6, cz: 47, r: 3.5, hex: '#ffa53c' },
+      { cx: 26, cy: -4.4, cz: 54, r: 3, hex: '#ff6f8f' },
+      { cx: -8, cy: -4.8, cz: 55, r: 3, hex: '#7fd0c9' },
+    ]
+    for (const school of schoolDefs) {
+      for (let i = 0; i < 8; i++) {
+        const { node, tail } = makeFish(school.hex)
+        uwFish.push({
+          node, tail, cx: school.cx, cy: school.cy, cz: school.cz,
+          r: school.r * (0.75 + scatterRnd(i + school.cx, 3) * 0.35),
+          speed: (0.35 + scatterRnd(i, 4) * 0.2) * (i % 2 ? 1 : -1),
+          phase: scatterRnd(i + school.cz, 5) * Math.PI * 2,
+          bobPhase: scatterRnd(i, 6) * Math.PI * 2,
+        })
+      }
+    }
+    // A ray gliding a wide circle inside the exploration loop, wings flapping.
+    {
+      const node = new TransformNode('uw ray', scene)
+      const body = geometry.box('uw ray body', 0, 0, 0, 1.3, 0.14, 1.7, plantMat('#7d8fa3'))
+      body.parent = node
+      const wingL = geometry.box('uw ray wing', -1.05, 0, -0.1, 1.5, 0.08, 0.85, plantMat('#8fa5ba'))
+      wingL.parent = node
+      const wingR = geometry.box('uw ray wing', 1.05, 0, -0.1, 1.5, 0.08, 0.85, plantMat('#8fa5ba'))
+      wingR.parent = node
+      const tail = geometry.box('uw ray tail', 0, 0, -1.7, 0.09, 0.09, 1.9, plantMat('#7d8fa3'))
+      tail.parent = node
+      uwRay = { node, wingL, wingR }
+    }
+    // A slow turtle circling south of the exit run.
+    {
+      const node = new TransformNode('uw turtle', scene)
+      const shell = geometry.box('uw turtle shell', 0, 0.2, 0, 0.95, 0.4, 1.2, plantMat('#5c7a45'))
+      shell.parent = node
+      const top = geometry.box('uw turtle top', 0, 0.45, 0, 0.6, 0.18, 0.8, plantMat('#7a9a5c'))
+      top.parent = node
+      const head = geometry.box('uw turtle head', 0, 0.22, 0.85, 0.34, 0.3, 0.4, plantMat('#7a9a5c'))
+      head.parent = node
+      for (const [fx, fz] of [[-0.62, 0.4], [0.62, 0.4], [-0.62, -0.45], [0.62, -0.45]] as const) {
+        const flip = geometry.box('uw turtle flipper', fx, 0.08, fz, 0.3, 0.1, 0.42, plantMat('#5c7a45'))
+        flip.parent = node
+      }
+      uwTurtle = node
+    }
+    // Pulsing jellyfish drifting off the ribbon.
+    for (const [jx, jy, jz, phase] of [[12, -3.6, 58, 0], [-26, -3.8, 60, 2.1], [-30, -3.8, 47, 4.2]] as const) {
+      const node = new TransformNode('uw jellyfish', scene)
+      const dome = geometry.ball('uw jelly dome', 0, 0.18, 0, 0.72, 0.55, 0.72, plantMat('#f2a7d8'), 8)
+      dome.parent = node
+      for (const [tx, tz] of [[0.2, 0.1], [-0.18, 0.12], [0.05, -0.2], [-0.1, -0.08]] as const) {
+        const tent = geometry.box('uw jelly tentacle', tx, -0.35, tz, 0.09, 0.7, 0.09, plantMat('#e88bc4'))
+        tent.parent = node
+      }
+      node.position.set(jx, jy, jz)
+      uwJellies.push({ node, cx: jx, cy: jy, cz: jz, r: 1.5, phase })
+    }
+    // Crabs on the sand: they sidestep away from the chair (update loop).
+    for (const [hx, hz] of [[-28, 52], [20, 58], [-30, 45], [26, 68]] as const) {
+      const node = new TransformNode('uw crab', scene)
+      const body = geometry.box('uw crab body', 0, 0.14, 0, 0.52, 0.2, 0.4, plantMat('#e07a4a'))
+      body.parent = node
+      for (const sideSign of [-1, 1]) {
+        const claw = geometry.box('uw crab claw', sideSign * 0.34, 0.16, 0.3, 0.2, 0.18, 0.3, plantMat('#c65f33'))
+        claw.parent = node
+        const leg = geometry.box('uw crab leg', sideSign * 0.36, 0.07, -0.05, 0.3, 0.08, 0.12, plantMat('#c65f33'))
+        leg.parent = node
+      }
+      node.position.set(hx, sandTop + 0.02, hz)
+      uwCrabs.push({ node, hx, hz, x: hx, z: hz })
+    }
+    // Landmark: a half-buried voxel anchor south of the north leg.
+    {
+      const anchor = new TransformNode('uw anchor', scene)
+      anchor.position.set(8, sandTop + 0.05, 56)
+      anchor.rotation.set(0, 0.7, 0.1)
+      const iron = plantMat('#4a4f57')
+      const addPart = (x: number, y: number, z: number, w: number, h: number, d: number, rz = 0) => {
+        const part = geometry.box('uw anchor part', x, y, z, w, h, d, iron)
+        part.rotation.z = rz
+        part.parent = anchor
+        return part
+      }
+      addPart(0, 1.15, 0, 0.27, 2.3, 0.27)
+      addPart(0, 2.05, 0, 1.5, 0.22, 0.22)
+      addPart(-0.8, 0.5, 0, 1.6, 0.22, 0.22, -0.72)
+      addPart(0.8, 0.5, 0, 1.6, 0.22, 0.22, 0.72)
+      addPart(-1.5, 0.85, 0, 0.7, 0.65, 0.14, -0.45)
+      addPart(1.5, 0.85, 0, 0.7, 0.65, 0.14, 0.45)
+      for (let i = 0; i < 7; i++) {
+        const link = block('#565c64', 9.2 + i * 0.42, sandTop + 0.09, 56.6 - i * 0.16, 0.24, 0.12, 0.24)
+        link.rotation.y = i * 0.8
+      }
+    }
+    // Landmark: a broken underwater temple ruin inside the far loop -
+    // teal-grey prismarine-style stone columns (two still carrying a
+    // lintel), a fallen column, glowing lantern blocks and a taller
+    // kelp forest, all clear of the ribbon (guarded by clearOfTrack).
+    {
+      const ruinX = 24
+      const ruinZ = 52
+      const stone = '#8fa3a8'
+      const stoneDark = '#6f8a90'
+      // Broken two-layer platform, a few slabs missing.
+      for (const [ox, oz, skip] of [[-3, -2, false], [-1, -2, true], [1, -2, false], [3, -2, false], [-3, 0, false], [-1, 0, false], [1, 0, true], [3, 0, false], [-3, 2, false], [-1, 2, false], [1, 2, false], [3, 2, true]] as const) {
+        if (!skip) block(ox % 2 ? stoneDark : stone, ruinX + ox * 1.6, sandTop + 0.2, ruinZ + oz * 1.6, 1.55, 0.4, 1.55)
+      }
+      for (const [ox, oz, skip] of [[-2, -1, false], [0, -1, false], [2, -1, true], [-2, 1, false], [0, 1, false], [2, 1, false]] as const) {
+        if (!skip) block(stone, ruinX + ox * 1.6, sandTop + 0.55, ruinZ + oz * 1.6, 1.5, 0.3, 1.5)
+      }
+      const column = (cx: number, cz: number, blocksHigh: number) => {
+        for (let b = 0; b < blocksHigh; b++) {
+          block(b % 2 ? stoneDark : stone, cx, sandTop + 0.7 + b * 0.85, cz, 0.9, 0.85, 0.9)
+        }
+        block(stoneDark, cx, sandTop + 0.45, cz, 1.3, 0.3, 1.3)
+      }
+      column(ruinX - 3, ruinZ - 2, 4)
+      column(ruinX + 3.5, ruinZ - 1.5, 4)
+      column(ruinX + 1, ruinZ + 3.5, 2)
+      column(ruinX - 4.5, ruinZ + 3, 1)
+      // Lintel stones stepping between the two tall columns.
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6
+        block(stone, ruinX - 3 + t * 6.5, sandTop + 4.35, ruinZ - 2 + t * 0.5, 1.05, 0.55, 0.95)
+      }
+      // Fallen column drums on the sand beside the platform.
+      for (let i = 0; i < 3; i++) {
+        const drum = block(stoneDark, ruinX - 1 + i * 1.1, sandTop + 0.45, ruinZ + 4.6 - i * 0.5, 0.85, 0.85, 0.85)
+        drum.rotation.y = i * 0.7
+      }
+      // Glowing lantern blocks on the platform corners.
+      for (const [ox, oz] of [[-3.6, -2.6], [3.9, -2.2], [-3.6, 2.6], [2.2, 2.8]] as const) {
+        block('#bdf3ff', ruinX + ox, sandTop + 0.95, ruinZ + oz, 0.42, 0.42, 0.42, windows)
+      }
+      // Kelp forest taller than the ribbon-side plants, off the track.
+      for (const [kx, kz, kh] of [[ruinX - 5.5, ruinZ - 4, 3.6], [ruinX + 5, ruinZ + 4, 4.0], [ruinX - 4, ruinZ + 5.5, 3.2], [ruinX + 5.5, ruinZ - 3.5, 3.4], [ruinX - 6, ruinZ + 1, 2.8]] as const) {
+        if (clearOfTrack(kx, kz, 3.6)) makePlant(kx, kz, kh, '#2f7d4f', kx * 3 + kz)
+      }
+    }
+    // Animated caustic light web on the sand and the rippling surface
+    // seen from below (Snell's window glow): scrolling alpha textures,
+    // only enabled near/under the water (update loop).
+    const makeWaterGlowTexture = (name: string, seed: number) => {
+      const tex = new DynamicTexture(name, { width: 256, height: 256 }, scene, true)
+      const ctx = tex.getContext()
+      ctx.clearRect(0, 0, 256, 256)
+      for (let i = 0; i < 130; i++) {
+        const x = scatterRnd(i + seed, 1) * 256
+        const y = scatterRnd(i + seed, 2) * 256
+        const r = 4 + scatterRnd(i + seed, 3) * 15
+        ctx.strokeStyle = `rgba(255,255,255,${0.25 + scatterRnd(i + seed, 4) * 0.45})`
+        ctx.lineWidth = 1 + scatterRnd(i + seed, 5) * 2
+        ctx.beginPath()
+        ctx.arc(x, y, r, scatterRnd(i + seed, 6) * 6.28, scatterRnd(i + seed, 6) * 6.28 + 2 + scatterRnd(i + seed, 7) * 3)
+        ctx.stroke()
+      }
+      tex.update()
+      tex.wrapU = Texture.WRAP_ADDRESSMODE
+      tex.wrapV = Texture.WRAP_ADDRESSMODE
+      tex.hasAlpha = true
+      return tex
+    }
+    {
+      uwCausticTex = makeWaterGlowTexture('seabed caustics', 7)
+      const mat = new StandardMaterial('seabed caustics', scene)
+      mat.diffuseTexture = uwCausticTex
+      mat.emissiveTexture = uwCausticTex
+      mat.emissiveColor = new Color3(0.4, 0.72, 0.78)
+      mat.alpha = 0.5
+      mat.disableLighting = true
+      mat.backFaceCulling = false
+      uwCausticMesh = CreateGround('seabed caustics', { width: bedW, height: bedD }, scene)
+      uwCausticMesh.position.set(bedCx, sandTop + 0.04, bedCz)
+      uwCausticMesh.material = mat
+      uwCausticMesh.isPickable = false
+      uwCausticMesh.setEnabled(false)
+    }
+    {
+      uwSnellTex = makeWaterGlowTexture('surface from below', 23)
+      const mat = new StandardMaterial('surface from below', scene)
+      mat.diffuseTexture = uwSnellTex
+      mat.emissiveTexture = uwSnellTex
+      mat.emissiveColor = new Color3(0.75, 0.95, 1)
+      mat.alpha = 0.16
+      mat.disableLighting = true
+      mat.backFaceCulling = false
+      uwSnellMesh = CreateGround('surface from below', { width: bedW, height: bedD }, scene)
+      uwSnellMesh.position.set(bedCx, SEA_Y - 0.06, bedCz)
+      uwSnellMesh.material = mat
+      uwSnellMesh.isPickable = false
+      uwSnellMesh.setEnabled(false)
+    }
+    // God-ray shafts slanting down through the dive area.
+    {
+      uwGodrayMat = new StandardMaterial('underwater god rays', scene)
+      uwGodrayMat.emissiveColor = Color3.FromHexString('#cfeeff')
+      uwGodrayMat.alpha = 0.08
+      uwGodrayMat.disableLighting = true
+      uwGodrayMat.backFaceCulling = false
+      for (const [gx, gz] of [[-31, 72], [-28, 64], [47, 108], [14, 66], [-8, 52], [30, 50]] as const) {
+        const ray = CreatePlane('underwater god ray', { width: 1.3, height: 9 }, scene)
+        ray.position.set(gx, SEA_Y - 2.2, gz)
+        ray.rotation.set(0, 0.6, 0.38)
+        ray.material = uwGodrayMat
+        ray.isPickable = false
+        ray.setEnabled(false)
+        uwGodrays.push(ray)
+      }
+    }
+    // Route validator at load: log every error and mark it with a red
+    // debug block so a bad spline edit is visible in-game, not just in
+    // tests. The shipped loop reports zero errors.
+    {
+      const errors = validateTrackPath(grandPrixPath, trackTerrain)
+      if (errors.length) {
+        console.warn(`Grand Prix track validation: ${errors.length} error(s)`)
+        for (const e of errors.slice(0, 40)) {
+          console.warn(`  ${e.message}`)
+          const marker = block('#ff2a2a', e.x, e.y + 0.5, e.z, 0.7, 0.7, 0.7)
+          marker.isPickable = false
+        }
+      }
     }
     // Corner flags at the hairpin and bunting at the two sky-bridge entries.
     let hairpinS = 0
@@ -735,24 +1078,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(teal, x, 1.86, z, b.x1 - b.x0 + 0.14, 0.1, 0.24)
   }
 
-  // Pergola with climbing vines and a bench beneath it.
-  {
-    const posts = cityProps.pergola
-    for (const post of posts) {
-      const x = (post.x0 + post.x1) / 2
-      const z = (post.z0 + post.z1) / 2
-      block(timber, x, 1.2, z, 0.16, 2.4, 0.16)
-    }
-    const midX = (posts[0].x0 + posts[3].x0) / 2
-    const midZ = (posts[0].z1 + posts[3].z1) / 2
-    for (let i = 0; i < 6; i++) {
-      block(timber, midX, 2.46, posts[0].z1 + 0.1 + i * 0.3, 1.9, 0.08, 0.16)
-    }
-    block(leafDark, midX, 2.56, midZ, 1.9, 0.12, 1.7)
-    block(leafMid, midX, 2.64, midZ, 1.6, 0.12, 1.4)
-    block('#a9704a', midX, 0.46, midZ, 1.35, 0.11, 0.42)
-    for (const side of [-1, 1]) block('#5d4029', midX + side * 0.55, 0.22, midZ, 0.12, 0.44, 0.38)
-  }
+  // (The square pergola that stood here was removed so the entrance
+  // path from the street to the arena gate runs straight.)
 
   // Flagpole with a small pennant.
   block('#ded6c6', cityProps.flag.x0 + 0.16, 2.05, cityProps.flag.z0 + 0.16, 0.09, 4.1, 0.09)
@@ -862,61 +1189,39 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(leafLight, faceX + 0.95, 1.0, z, 0.44, 0.34, 0.44)
   }
 
-  // --- The garden: lawn, clipped hedge border, flowers and the wheelchair racing loop ---
-  const gardenX = (cityGarden.x0 + cityGarden.x1) / 2
-  const gardenZ = (cityGarden.z0 + cityGarden.z1) / 2
-  const gardenW = cityGarden.x1 - cityGarden.x0
-  const gardenD = cityGarden.z1 - cityGarden.z0
-  block('#6d9552', gardenX, 0.004, gardenZ, gardenW, 0.008, gardenD)
-  block('#7fa862', gardenX, 0.008, gardenZ, gardenW - 0.3, 0.006, gardenD - 0.3)
-
-  // Clipped hedges around the garden, with gated openings toward the square and the back lane.
-  for (const hedge of cityGardenHedges) {
-    const x = (hedge.x0 + hedge.x1) / 2
-    const z = (hedge.z0 + hedge.z1) / 2
-    const hx = (hedge.x1 - hedge.x0) / 2
-    const hz = (hedge.z1 - hedge.z0) / 2
-    block(leafDark, x, 0.35, z, hx * 2, 0.48, hz * 2)
-    block(leafMid, x, 0.66, z, hx * 2 - 0.1, 0.3, hz * 2 - 0.1)
-    block(leafLight, x, 0.86, z, hx * 2 - 0.28, 0.14, hz * 2 - 0.28)
-  }
-  // Stone posts frame the garden gate, wide enough for the racing ribbon to
-  // pass between them, with a little sign and bunting above the deck.
-  for (const x of [-60.5, -55.9]) {
-    block(stone, x, 1.0, 22.05, 0.22, 2.0, 0.22)
-    block(ochre, x, 2.06, 22.05, 0.26, 0.16, 0.26)
-  }
-  signs.push(gymSign(scene, geometry, 'VƯỜN XE LĂN', '#d7ef9e', -58.2, 2.45, 22.06, 1.9, 0.38, 0))
-  for (let flag = 0; flag < 7; flag++) {
-    block(flag % 2 ? '#e8b23f' : '#d34b3f', -59.2 + flag * 0.34, 2.35 - Math.sin((flag / 6) * Math.PI) * 0.22, 22.03, 0.26, 0.2, 0.03)
-  }
-
-  // GP paddock: the old painted loop is gone, replaced by a prize board at the start straight.
-  signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', -58.2, 2.1, 23.2, 2.4, 0.6, 0))
-  const track = raceTrack
-  // Flower clumps along the lawn edges, clear of the racing lane.
-  for (const [x, z, tint] of [
-    [-62.5, 13.6, '#f2957f'], [-62.5, 20.9, '#ffe08a'], [-54.1, 13.5, '#f2a7c3'], [-54.1, 21.5, '#d9efb0'],
-    [-60.2, 13.35, '#ffe08a'], [-56.0, 13.35, '#f2957f'], [-60.9, 21.7, '#f2a7c3'], [-55.4, 21.7, '#ffe08a'],
-  ] as const) {
-    block('#8a5a3b', x, 0.1, z, 0.22, 0.2, 0.22)
-    block(leafMid, x, 0.3, z, 0.34, 0.24, 0.34)
-    block(tint, x, 0.46, z, 0.22, 0.18, 0.22)
-  }
-
-  // Start gantry and the finish scoreboard.
+  // --- Open plaza: the old garden site, opened up to the square ---
+  // The garden, its hedges and the residents' painted loop are gone. In
+  // their place is a plain paved terrace under the sky ribbon: benches
+  // facing the track overhead and flower planters along the back lane.
+  // (The race arena itself stands on the seaside land, below.)
   {
-    const [left, right] = cityProps.raceArch
-    for (const post of [left, right]) {
-      const x = (post.x0 + post.x1) / 2
-      const z = (post.z0 + post.z1) / 2
-      block(teal, x, 1.55, z, 0.18, 3.1, 0.18)
-      block('#e8e2d2', x, 3.14, z, 0.34, 0.16, 0.34)
+    const plazaX = (cityGarden.x0 + cityGarden.x1) / 2
+    const plazaZ = (cityGarden.z0 + cityGarden.z1) / 2
+    const plazaW = cityGarden.x1 - cityGarden.x0
+    const plazaD = cityGarden.z1 - cityGarden.z0
+    block('#d9c9a8', plazaX, 0.004, plazaZ, plazaW, 0.008, plazaD)
+    block('#cbb894', plazaX, 0.008, plazaZ, plazaW - 0.3, 0.006, plazaD - 0.3)
+    // Paved apron strips where the lawn used to run.
+    for (const z of [cityGarden.z0 + 1.2, plazaZ, cityGarden.z1 - 1.2]) {
+      block('#e2d4b8', plazaX, 0.012, z, plazaW - 0.6, 0.005, 0.7)
     }
-    block(teal, track.x, 3.15, track.z + track.hz, 8.34, 0.2, 0.2)
-    block('#e8b23f', track.x, 3.4, track.z + track.hz, 8.3, 0.08, 0.12)
-    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#ffe6b8', track.x, 3.34, track.z + track.hz + 0.13, 5.6, 0.62, 0))
+    // Benches angled up toward the ribbon, and flower planters at the edges.
+    for (const [bx, bz] of [[-60.5, 16], [-56.5, 19], [-61, 20.5], [-55.5, 14.5]] as const) {
+      block('#a9704a', bx, 0.42, bz, 1.8, 0.13, 0.55)
+      block('#a9704a', bx, 0.8, bz - 0.28, 1.8, 0.5, 0.1)
+      for (const side of [-1, 1]) block('#5d4029', bx + side * 0.7, 0.2, bz, 0.14, 0.4, 0.45)
+    }
+    for (const [x, z, tint] of [
+      [-62.3, 13.8, '#f2957f'], [-54.2, 13.8, '#ffe08a'], [-62.3, 21.2, '#f2a7c3'], [-54.2, 21.2, '#d9efb0'],
+      [-60.5, 13.4, '#ffe08a'], [-56.5, 21.4, '#f2957f'],
+    ] as const) {
+      block('#8a5a3b', x, 0.18, z, 0.7, 0.36, 0.7)
+      block(leafMid, x, 0.48, z, 0.6, 0.3, 0.6)
+      block(tint, x, 0.72, z, 0.4, 0.2, 0.4)
+    }
   }
+
+  // Finish-line scoreboard, read from the stadium side.
   {
     const board = cityProps.scoreboard
     const x = (board.x0 + board.x1) / 2
@@ -952,9 +1257,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     extra.push(...root.getChildMeshes() as Mesh[])
     return root
   }
-  staticWheelchair(-62.42, 16.2, '#d97b5a', Math.PI / 2)
-  staticWheelchair(-62.42, 19.1, '#5f8fc4', Math.PI / 2)
-  staticWheelchair(-54.05, 17.4, '#b76f8a', -Math.PI / 2)
+  staticWheelchair(-48, 50, '#d97b5a', 0)
+  staticWheelchair(-48, 52, '#5f8fc4', 0)
+  staticWheelchair(-62, 56, '#b76f8a', Math.PI / 2)
 
   // A resident out for some sun in the square, waving.
   {
@@ -980,9 +1285,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const yardD = cityNorthYard.z1 - cityNorthYard.z0
     block('#7fa862', yardX, 0.006, yardZ, yardW, 0.012, yardD)
     block('#8fb872', yardX, 0.01, yardZ, yardW - 0.4, 0.008, yardD - 0.4)
-    // Paved path from the square into the park.
-    block('#d9c9a8', -58.4, 0.014, yardZ, 2.4, 0.01, yardD)
-    block('#cbb894', -58.4, 0.018, yardZ, 1.8, 0.006, yardD - 0.2)
+    // (The park path, flower beds and pavilion that stood here were
+    // cleared when the race arena moved onto this land.)
     // A low pond with a stone rim in the north-west corner.
     block('#8f8375', -74.5, 0.12, 40.5, 5.2, 0.24, 3.6)
     block(water, -74.5, 0.2, 40.5, 4.8, 0.06, 3.2)
@@ -990,21 +1294,202 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const [x, z] of [[-76.6, 39.1], [-72.4, 39.1], [-76.6, 41.9], [-72.4, 41.9]] as const) {
       block('#a99a80', x, 0.2, z, 0.5, 0.4, 0.5)
     }
-    // Flower beds along the path.
-    for (let bed = 0; bed < 10; bed++) {
-      const x = -60.3 + (bed % 2) * 4.6
-      const z = 34.4 + Math.floor(bed / 2) * 2.6
-      block('#8a5a3b', x, 0.08, z, 0.5, 0.16, 0.5)
-      block(leafMid, x, 0.22, z, 0.72, 0.2, 0.72)
-      block(['#f2957f', '#ffe08a', '#f2a7c3', '#d9efb0'][bed % 4], x, 0.36, z, 0.46, 0.16, 0.46)
+  }
+
+  // --- Oval race arena using the full seaside plot ---
+  // The plot between the nursing home and the grocery runs down to the
+  // shoreline, so the bowl is an oval that uses that extra coastal depth:
+  // it stretches from the main-street gate to the sea edge. A stone
+  // foundation carries a dark oval floor with painted rings and a lit rim,
+  // three tier rings with crowd, a dome canopy over the west tiers on
+  // columns, floodlights, an open sea-facing north stand, and a shoreline
+  // esplanade behind it. The main gate stays square-on to the main street;
+  // the start line sits inside it and the arrival/finish line enters from
+  // the sea through the east gap, so the two lines never cross the gate
+  // view. The whole yard is the race stop.
+  {
+    const arenaX = -55
+    const arenaZ = 55
+    const arenaRX = 18.4
+    const arenaRZ = 22
+    const floorRX = 14.2
+    const floorRZ = 17.8
+    const ellipseX = (th: number, rx: number) => arenaX + Math.cos(th) * rx
+    const ellipseZ = (th: number, rz: number) => arenaZ + Math.sin(th) * rz
+    const ellipseYaw = (th: number, rx: number, rz: number) => Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
+    const px = (cityPlayground.x0 + cityPlayground.x1) / 2
+    const pz = (cityPlayground.z0 + cityPlayground.z1) / 2
+    const pw = cityPlayground.x1 - cityPlayground.x0
+    const pd = cityPlayground.z1 - cityPlayground.z0
+    block('#cbb894', px, -0.04, pz, pw, 0.02, pd)
+
+    // Entrance path on foot: a wide paved strip running straight north
+    // from the main street (square-on, at the old apartment frontage)
+    // through the main gate on the arena's south side — turn 90 degrees
+    // left off the bridge-to-nursing-home street and walk straight in.
+    // Direction signs beside the path show the way in.
+    {
+      block('#d9c9a8', -55, 0.02, 32.6, 5, 0.015, 9.2)
+      block('#cbb894', -55, 0.028, 32.6, 4.4, 0.008, 8.8)
+      // Junction sign at the street kerb, facing east down the street so
+      // walkers coming from the bridge see where to turn north.
+      for (const side of [-1, 1]) block('#6b4b32', -52.2, 0.95, 29.5 + side * 1.15, 0.16, 1.9, 0.16)
+      block('#8a5a3b', -52.2, 1.5, 29.5, 0.1, 1.15, 2.6)
+      signs.push(gymSign(scene, geometry, 'SÂN ĐUA XE LĂN', '#ffe6b8', -52.08, 1.62, 29.5, 2.4, 0.55, Math.PI / 2))
+      // Side sign midway up the path, facing walkers coming from the street.
+      for (const px of [-58.2, -55.8]) block('#6b4b32', px, 0.95, 34.5, 0.16, 1.9, 0.16)
+      block('#8a5a3b', -57, 1.5, 34.5, 2.6, 1.15, 0.1)
+      signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#d3f65a', -57, 1.62, 34.38, 2.4, 0.55, Math.PI))
     }
-    // A small timber pavilion at the far end.
-    for (const [x, z] of [[-57.6, 43.8], [-55.2, 43.8], [-57.6, 41.4], [-55.2, 41.4]] as const) {
-      block(timber, x, 1.2, z, 0.16, 2.4, 0.16)
+
+    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
+    foundation.scaling.z = arenaRZ / arenaRX
+    foundation.position.set(arenaX, -1.35, arenaZ)
+    foundation.material = paint('arena foundation', '#8f8375')
+    foundation.isPickable = false
+    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 48 }, scene)
+    bowlFloor.scaling.z = floorRZ / floorRX
+    bowlFloor.position.set(arenaX, -0.07, arenaZ)
+    bowlFloor.material = paint('arena floor', '#3d434b')
+    bowlFloor.isPickable = false
+
+    // Painted rings on the oval floor: centre circle and an outer ring.
+    for (const [ringRX, segLen] of [[3.4, 1.1], [10.8, 1.9]] as const) {
+      const ringRZ = ringRX * (floorRZ / floorRX)
+      for (let seg = 0; seg < 24; seg++) {
+        const th = (seg / 24) * Math.PI * 2
+        const tick = block('#f4efe3', ellipseX(th, ringRX), 0.05, ellipseZ(th, ringRZ), segLen, 0.02, 0.18)
+        tick.rotation.y = ellipseYaw(th, ringRX, ringRZ)
+      }
     }
-    block(terracotta, -56.4, 2.5, 42.6, 3.0, 0.24, 3.0)
-    block('#8f3b31', -56.4, 2.68, 42.6, 3.4, 0.16, 3.4)
-    block('#a9704a', -56.4, 0.44, 42.6, 1.6, 0.12, 0.5)
+
+    // Low rim wall with a glowing light on every segment (skipped where
+    // the race lines and the main gate pass through): east arrival gap,
+    // north departure gap and the south gate.
+    const inGap = (deg: number) =>
+      (deg >= 250 && deg <= 290) || (deg >= 60 && deg <= 95) || deg <= 20 || deg >= 340
+    for (let seg = 0; seg < 36; seg++) {
+      const deg = seg * 10
+      if (inGap(deg)) continue
+      const th = (deg * Math.PI) / 180
+      const wx = ellipseX(th, 15)
+      const wz = ellipseZ(th, 18.5)
+      const wall = block('#6d675e', wx, 0.3, wz, 2.1, 0.6, 0.5)
+      wall.rotation.y = ellipseYaw(th, 15, 18.5)
+      block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
+    }
+
+    // Three concentric oval tier rings with gaps for the race lines and gate.
+    const tierRings = [
+      { rx: 15.4, rz: 18.9, h: 0.55 },
+      { rx: 16.6, rz: 20.1, h: 1.1 },
+      { rx: 17.8, rz: 21.3, h: 1.65 },
+    ]
+    for (const { rx, rz, h } of tierRings) {
+      for (let seg = 0; seg < 36; seg++) {
+        const deg = seg * 10
+        if (inGap(deg)) continue
+        const th0 = (deg * Math.PI) / 180
+        const th1 = ((deg + 10) * Math.PI) / 180
+        const segLen = Math.hypot(
+          ellipseX(th1, rx) - ellipseX(th0, rx),
+          ellipseZ(th1, rz) - ellipseZ(th0, rz),
+        ) * 0.94
+        const thm = ((deg + 5) * Math.PI) / 180
+        const tier = block('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 1.3)
+        tier.rotation.y = ellipseYaw(thm, rx, rz)
+      }
+    }
+
+    // Crowd on the tiers, facing the bowl centre.
+    const crowdShirts = ['#d97b5a', '#5f8fc4', '#b76f8a', '#cbe86b', '#e8a7b8', '#8fd0c0', '#e6c08b', '#a8c9a0']
+    for (let n = 0; n < 22; n++) {
+      const deg = (n * 47) % 360
+      if (inGap(deg)) continue
+      const th = (deg * Math.PI) / 180
+      const tier = tierRings[n % 3]
+      const figure = person(ellipseX(th, tier.rx), ellipseZ(th, tier.rz),
+        crowdShirts[n % crowdShirts.length], '#3c4148', Math.atan2(-Math.cos(th) * tier.rx, -Math.sin(th) * tier.rz))
+      figure.position.y = tier.h
+    }
+
+    // Segmented dome canopy over the back tiers, on columns around the
+    // stands (cityProps.stadiumColumns).
+    for (const col of cityProps.stadiumColumns) {
+      const cx = (col.x0 + col.x1) / 2
+      const cz = (col.z0 + col.z1) / 2
+      block('#8d9aa8', cx, 3.7, cz, 0.3, 7.4, 0.3)
+      block(teal, cx, 7.4, cz, 0.46, 0.18, 0.46)
+    }
+    // Dome canopy down the west tiers only: the north side stays open so the
+    // sea is visible from the bowl and the departing ribbon can leave.
+    for (let deg = 120; deg <= 240; deg += 7.5) {
+      const th = (deg * Math.PI) / 180
+      const crown = Math.sin(((deg - 120) / 120) * Math.PI) * 0.8
+      const seg = block('#9fc6bd', ellipseX(th, 18.8), 7.7 + crown, ellipseZ(th, 22.4), 2.3, 0.16, 3.6)
+      seg.rotation.y = ellipseYaw(th, 18.8, 22.4)
+      const trim = block(teal, ellipseX(th, 17.9), 7.35 + crown, ellipseZ(th, 21.4), 2.3, 0.22, 0.18)
+      trim.rotation.y = ellipseYaw(th, 17.9, 21.4)
+    }
+    // Stadium name on the open north rim, read from inside the bowl against
+    // the sea; board and posts sit west of the departing race ribbon.
+    for (const side of [-1, 1]) block('#6d675e', arenaX - 2 + side * 4, 2.6, 74.8, 0.32, 5.2, 0.32)
+    signs.push(gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', arenaX - 2, 5.4, 74.6, 8.0, 0.9, Math.PI))
+
+    // Floodlight masts clear of the west canopy roof, on the west and
+    // south-east aprons; the sea-facing north and the race exit stay open.
+    for (const deg of [150, 210, 300, 315]) {
+      const th = (deg * Math.PI) / 180
+      const lx = ellipseX(th, 21.7)
+      const lz = ellipseZ(th, 24.7)
+      block('#6d675e', lx, 4, lz, 0.24, 8, 0.24)
+      const nx = -Math.cos(th) * 21.7
+      const nz = -Math.sin(th) * 24.7
+      const nl = Math.hypot(nx, nz)
+      const ux = nx / nl
+      const uz = nz / nl
+      const aim = Math.atan2(nx, nz)
+      const head = block('#3c4148', lx + ux * 0.16, 8.1, lz + uz * 0.16, 1.7, 0.75, 0.24)
+      head.rotation.y = aim
+      for (let lamp = 0; lamp < 4; lamp++) {
+        const off = -0.58 + lamp * 0.39
+        const bulb = block(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
+        bulb.rotation.y = aim
+      }
+    }
+
+    // Shoreline esplanade behind the open north stand: a pale stone band at
+    // the sea edge, lamps and the sea-view benches added in cityProps.
+    block('#d9c9a8', -55, 0.025, 76.3, 33, 0.012, 2.1)
+    for (const x of [-70, -55, -40]) {
+      block(teal, x, 1.55, 77.1, 0.14, 3.1, 0.14)
+      block(lit, x, 2.98, 77.1, 0.3, 0.3, 0.3, windows)
+    }
+
+    // Main gate on the south side, square-on to the main street: two
+    // posts and a lintel with the race banner facing the street and
+    // facing into the bowl.
+    const [gateA, gateB] = cityProps.playgroundGate
+    const gateX = (gateA.x0 + gateB.x1) / 2
+    const gateZ = (gateA.z0 + gateA.z1) / 2
+    for (const post of [gateA, gateB]) {
+      const gx = (post.x0 + post.x1) / 2
+      block(teal, gx, 2.1, gateZ, 0.22, 4.2, 0.22)
+      block('#e8e2d2', gx, 4.26, gateZ, 0.4, 0.16, 0.4)
+    }
+    block(ochre, gateX, 4.2, gateZ, gateB.x1 - gateA.x0 + 0.4, 0.22, 0.26)
+    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#ffe6b8', gateX, 4.5, gateZ - 0.18, 4.6, 0.6, Math.PI))
+    signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#ffe6b8', gateX, 4.5, gateZ + 0.18, 4.6, 0.6, 0))
+
+    // Prize board by the scoreboard, on two posts with a little roof.
+    {
+      const bx = -57
+      const bz = 47.5
+      for (const side of [-1, 1]) block('#6b4b32', bx + side * 1.1, 0.95, bz, 0.16, 1.9, 0.16)
+      block('#8a5a3b', bx, 1.35, bz, 2.6, 1.3, 0.1)
+      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz + 0.08, 2.4, 0.6, 0))
+      block(teal, bx, 2.12, bz, 2.9, 0.12, 0.5)
+    }
   }
 
   // --- Street furniture ---
@@ -1065,7 +1550,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(leafLight, tree.x, 3.45 * s, tree.z, 1.0 * s, 0.5 * s, 1.0 * s)
   }
 
-  // --- Dynamic racers: the player and two residents do two laps of the garden loop ---
+  // --- Dynamic racers: the player and two residents race the Grand Prix loop ---
   const trackColor = (hex: string) => paint(`racer ${hex}`, hex)
   const materials = new Map<string, StandardMaterial>()
   const racerMat = (hex: string) => {
@@ -1105,7 +1590,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const racers = [makeRacer('#cbe86b', '1'), makeRacer('#d97b5a', '2'), makeRacer('#5f8fc4', '3')]
   // GP3a core driving: every racer advances along the Grand Prix path by arc
   // distance; the player additionally steers laterally. NPCs hold fixed lanes.
-  const laps = 2
+  // One lap, start to finish back at the stadium line: a single section.
+  const laps = 1
   const gpLength = trackLength()
   const raceDistance = laps * gpLength
   const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0, stuck: false, visYaw: 0, yawTrack: 0 }))
@@ -1125,7 +1611,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -1140,6 +1626,42 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let settle: ((result: RaceResult) => void) | undefined
   let racePromise: Promise<RaceResult> | undefined
 
+  // Splash droplets and the underwater bubble trail: fixed-size pools of
+  // voxel bits reused every burst (no allocation in the frame loop).
+  let uwQuality = 0
+  const splashes: { mesh: Mesh; vel: Vector3; life: number; maxLife: number }[] = []
+  const bubbles: { mesh: Mesh; vel: Vector3; life: number; maxLife: number; seed: number }[] = []
+  let bubbleCursor = 0
+  let bubbleTimer = 0
+  {
+    const splashMat = paint('uw splash', '#dff4ff', 0.35)
+    for (let i = 0; i < 26; i++) {
+      const mesh = geometry.box('uw splash drop', 0, -50, 0, 0.13, 0.13, 0.13, splashMat)
+      mesh.isPickable = false
+      mesh.setEnabled(false)
+      splashes.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1 })
+    }
+    const bubbleMat = paint('uw bubble', '#bfe8ff', 0.25)
+    bubbleMat.alpha = 0.5
+    bubbleMat.backFaceCulling = false
+    for (let i = 0; i < 40; i++) {
+      const mesh = geometry.ball('uw bubble', 0, -50, 0, 0.16, 0.16, 0.16, bubbleMat, 8)
+      mesh.isPickable = false
+      mesh.setEnabled(false)
+      bubbles.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1, seed: i * 1.7 })
+    }
+  }
+  function triggerSplash(x: number, z: number) {
+    for (const drop of splashes) {
+      drop.maxLife = 0.45 + Math.random() * 0.25
+      drop.life = drop.maxLife
+      drop.vel.set((Math.random() - 0.5) * 3.4, 1.8 + Math.random() * 2.6, (Math.random() - 0.5) * 3.4)
+      drop.mesh.position.set(x + (Math.random() - 0.5) * 0.7, SEA_Y + 0.1, z + (Math.random() - 0.5) * 0.7)
+      drop.mesh.scaling.setAll(0.7 + Math.random() * 0.7)
+      drop.mesh.setEnabled(true)
+    }
+  }
+
   function poseDrive(index: number) {
     const sample = pointAt(drive[index].total)
     const lat = drive[index].lat
@@ -1153,10 +1675,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     racers[index].rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), yaw)
       .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(drive[index].total)))
     if (index === 0) {
+      const wasUnder = playerPose.y < SEA_Y
       playerPose.x = x
       playerPose.y = sample.y + 0.09
       playerPose.z = z
       playerPose.yaw = yaw
+      // Splash burst the moment the chair breaks the surface either way.
+      if (racing && drive[0].total > 0 && wasUnder !== (playerPose.y < SEA_Y)) triggerSplash(x, z)
     }
   }
 
@@ -1165,7 +1690,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     boostUntil = performance.now() + 600
   }
   function setSteer(value: number) {
-    steerInput = Math.max(-1, Math.min(1, value))
+    // The lateral axis is flipped at this boundary: positive lat runs
+    // along the track perp (cos yaw, -sin yaw), which is screen-LEFT from
+    // the chase camera, and visYaw/driftLat both key off this sign. The
+    // keyboard/pad convention is D/right = +1, so negate here or the
+    // chair steers the wrong way (left key turned right and vice versa).
+    steerInput = -Math.max(-1, Math.min(1, value))
   }
   function setBoost(down: boolean) {
     boostHeld = down
@@ -1259,6 +1789,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     drive.forEach((d, i) => { hudState.progress[i] = Math.max(0, Math.min(1, d.total / raceDistance)) })
     hudState.edge = Math.abs(drive[0].lat) > streetHalfWidth - 0.45
     hudState.rock = playerRockHit
+    hudState.underwater = pointAt(drive[0].total).y < SEA_Y
   }
 
   function resetGrid() {
@@ -1296,6 +1827,226 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     done?.(result)
   }
 
+  // Bail out of the race from the HUD quit button / Esc: stop the drive
+  // loop and settle the pending promise as aborted (coins already picked
+  // up stay earned; no placement prize and no best time are recorded).
+  function quitRace() {
+    if (!racing) return
+    racing = false
+    steerInput = 0
+    boostHeld = false
+    boostUntil = 0
+    const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
+    const order = [...crossedOrder, ...rest]
+    const result: RaceResult = {
+      seconds: Math.round(((performance.now() - raceStartAt) / 1000) * 10) / 10,
+      place: order.indexOf(0) + 1,
+      total: 3,
+      coins: coinsCollected,
+      aborted: true,
+    }
+    const done = settle
+    settle = undefined
+    racePromise = undefined
+    done?.(result)
+  }
+
+  // Quality governor levels (perf.ts): 0 high, 1 medium, 2 low, 3 minimal.
+  // Underwater animation density follows the same ladder; the fog blend
+  // itself always runs (it is the cheapest and most important effect).
+  function setUnderwaterQuality(level: number) {
+    uwQuality = Math.max(0, Math.min(3, Math.floor(level)))
+  }
+
+  // Underwater atmosphere + sea-life animation. Runs only while the
+  // camera is near or below the surface; the fog/clear-colour blend
+  // eases over ~0.3 s through the waterline and restores the captured
+  // above-water values on the way out.
+  let uwBlend = 0
+  let uwFogApplied = false
+  let lastUwAt = 0
+  const baseFogColor = scene.fogColor.clone()
+  let baseFogDensity = scene.fogDensity
+  const baseClearColor = scene.clearColor.clone()
+  const shallowFog = Color3.FromHexString('#2e8fa3')
+  const deepFog = Color3.FromHexString('#0a3a5c')
+  const shallowClear = new Color4(0.25, 0.66, 0.72, 1)
+  const deepClear = new Color4(0.04, 0.21, 0.32, 1)
+  const tmpFog = new Color3()
+  const tmpClearDeep = new Color4()
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+  function updateUnderwaterFx(now: number) {
+    const dt = lastUwAt ? Math.min(0.1, Math.max(0.001, (now - lastUwAt) / 1000)) : 0.016
+    lastUwAt = now
+    const camY = scene.activeCamera ? scene.activeCamera.position.y : playerPose.y + 3.2
+    if (uwBlend <= 0.001 && camY >= SEA_Y) {
+      baseFogColor.copyFrom(scene.fogColor)
+      baseFogDensity = scene.fogDensity
+      baseClearColor.copyFrom(scene.clearColor)
+    }
+    const target = camY < SEA_Y ? 1 : 0
+    uwBlend += (target - uwBlend) * Math.min(1, dt * 3.2)
+    if (Math.abs(target - uwBlend) < 0.002) uwBlend = target
+    if (uwBlend > 0) {
+      const depthT = clamp01((SEA_Y - camY) / 4.5)
+      Color3.LerpToRef(shallowFog, deepFog, depthT, tmpFog)
+      Color3.LerpToRef(baseFogColor, tmpFog, uwBlend, scene.fogColor)
+      scene.fogDensity = baseFogDensity + (0.052 - baseFogDensity) * uwBlend * (0.35 + 0.65 * depthT)
+      Color4.LerpToRef(shallowClear, deepClear, depthT, tmpClearDeep)
+      Color4.LerpToRef(baseClearColor, tmpClearDeep, uwBlend, scene.clearColor)
+      uwFogApplied = true
+    } else if (uwFogApplied) {
+      scene.fogColor.copyFrom(baseFogColor)
+      scene.fogDensity = baseFogDensity
+      scene.clearColor.copyFrom(baseClearColor)
+      uwFogApplied = false
+    }
+    for (const ray of uwGodrays) ray.setEnabled(uwBlend > 0.05 && uwQuality < 2)
+    if (uwGodrayMat) uwGodrayMat.alpha = 0.055 + 0.03 * (0.5 + 0.5 * Math.sin(now / 900))
+    const nearWater = camY < SEA_Y + 3.5
+    uwCausticMesh?.setEnabled(nearWater && uwQuality < 3)
+    uwSnellMesh?.setEnabled(nearWater && uwBlend > 0.05)
+    // Splash droplets live for half a second around a surface crossing;
+    // update them whenever any are alive, even just after the camera pops out.
+    let anySplash = false
+    for (const drop of splashes) {
+      if (drop.life <= 0) continue
+      anySplash = true
+      drop.life -= dt
+      drop.vel.y -= 9 * dt
+      drop.mesh.position.addInPlace(drop.vel.scale(dt))
+      if (drop.life <= 0 || drop.mesh.position.y < SEA_Y - 0.25) {
+        drop.life = 0
+        drop.mesh.setEnabled(false)
+      }
+    }
+    if (!nearWater) return
+    const t = now / 1000
+    if (uwQuality < 2) {
+      for (const plant of uwPlants) {
+        plant.node.rotation.set(
+          Math.sin(t * 1.3 + plant.phase) * plant.amp,
+          0,
+          Math.cos(t * 1.1 + plant.phase * 1.7) * plant.amp,
+        )
+      }
+      for (const anemone of uwAnemones) {
+        const pulse = 1 + 0.16 * Math.sin(t * 2.2 + anemone.phase)
+        anemone.node.scaling.set(2 - pulse, pulse, 2 - pulse)
+      }
+    }
+    // Fish schools: circle their centres, scatter from the chair.
+    const fishBudget = uwQuality === 0 ? uwFish.length : uwQuality === 1 ? 16 : uwQuality === 2 ? 8 : 0
+    uwFish.forEach((fish, i) => {
+      const enabled = i < fishBudget
+      fish.node.setEnabled(enabled)
+      if (!enabled) return
+      const angle = t * fish.speed + fish.phase
+      let fx = fish.cx + Math.cos(angle) * fish.r
+      const fy = fish.cy + Math.sin(t * 1.7 + fish.bobPhase) * 0.35
+      let fz = fish.cz + Math.sin(angle) * fish.r
+      const dx = fx - playerPose.x
+      const dz = fz - playerPose.z
+      const dist = Math.hypot(dx, dz)
+      if (dist < 6 && dist > 0.001) {
+        const push = (6 - dist) * 0.9
+        fx += (dx / dist) * push
+        fz += (dz / dist) * push
+      }
+      fish.node.position.set(fx, fy, fz)
+      const dirSign = fish.speed >= 0 ? 1 : -1
+      const vx = -Math.sin(angle) * dirSign
+      const vz = Math.cos(angle) * dirSign
+      fish.node.rotation.set(0, Math.atan2(vx, vz), 0)
+      fish.tail.rotation.y = Math.sin(t * 9 + fish.bobPhase * 3) * 0.45
+    })
+    if (uwRay) {
+      const angle = t * 0.22 + 1.2
+      const rx = 18 + Math.cos(angle) * 5
+      const rz = 55 + Math.sin(angle) * 5
+      uwRay.node.position.set(rx, -3.3 + Math.sin(t * 0.5) * 0.3, rz)
+      uwRay.node.rotation.set(0, Math.atan2(-Math.sin(angle), Math.cos(angle)) + Math.PI / 2, 0)
+      const flap = Math.sin(t * 1.6) * 0.35
+      uwRay.wingL.rotation.z = flap
+      uwRay.wingR.rotation.z = -flap
+    }
+    if (uwTurtle) {
+      const angle = -t * 0.12 + 0.6
+      const tx = -28 + Math.cos(angle) * 3
+      const tz = 47 + Math.sin(angle) * 3
+      uwTurtle.position.set(tx, SEABED_TOP + 1.9 + Math.sin(t * 0.4) * 0.15, tz)
+      uwTurtle.rotation.set(0, Math.atan2(Math.sin(angle), -Math.cos(angle)), 0)
+    }
+    for (const jelly of uwJellies) {
+      const angle = t * 0.3 + jelly.phase
+      jelly.node.position.set(
+        jelly.cx + Math.cos(angle) * jelly.r,
+        jelly.cy + Math.sin(t * 0.7 + jelly.phase) * 0.5,
+        jelly.cz + Math.sin(angle) * jelly.r,
+      )
+      const pulse = 1 + 0.18 * Math.sin(t * 2.6 + jelly.phase * 2)
+      jelly.node.scaling.set(2 - pulse, pulse, 2 - pulse)
+    }
+    for (const crab of uwCrabs) {
+      const dx = crab.x - playerPose.x
+      const dz = crab.z - playerPose.z
+      const dist = Math.hypot(dx, dz)
+      let tx = crab.hx
+      let tz = crab.hz
+      if (dist < 4 && dist > 0.001) {
+        tx = crab.x + (dx / dist) * Math.min(2.5, (4 - dist) * 1.4)
+        tz = crab.z + (dz / dist) * Math.min(2.5, (4 - dist) * 1.4)
+      }
+      crab.x += (tx - crab.x) * Math.min(1, dt * 6)
+      crab.z += (tz - crab.z) * Math.min(1, dt * 6)
+      crab.node.position.set(crab.x, SEABED_TOP + 0.02, crab.z)
+      if (dist < 4 && dist > 0.001) crab.node.rotation.y = Math.atan2(dx, dz)
+    }
+    if (uwQuality < 2 && uwCausticTex) {
+      uwCausticTex.uOffset = (t * 0.008) % 1
+      uwCausticTex.vOffset = Math.sin(t * 0.11) * 0.05
+    }
+    if (uwSnellTex) {
+      uwSnellTex.uOffset = (t * 0.015) % 1
+      uwSnellTex.vOffset = (t * 0.006) % 1
+    }
+    // Bubble trail behind the chair while it is submerged.
+    if (racing && playerPose.y < SEA_Y && uwQuality < 2) {
+      bubbleTimer += dt
+      const interval = uwQuality === 0 ? 0.07 : 0.14
+      while (bubbleTimer > interval) {
+        bubbleTimer -= interval
+        const bubble = bubbles[bubbleCursor++ % bubbles.length]
+        const fx = Math.sin(playerPose.yaw)
+        const fz = Math.cos(playerPose.yaw)
+        bubble.maxLife = 1.1 + Math.random() * 0.5
+        bubble.life = bubble.maxLife
+        bubble.vel.set(-fx * 0.8 + (Math.random() - 0.5) * 0.4, 0.7, -fz * 0.8 + (Math.random() - 0.5) * 0.4)
+        bubble.mesh.position.set(
+          playerPose.x - fx * 0.6 + (Math.random() - 0.5) * 0.4,
+          playerPose.y + 0.45,
+          playerPose.z - fz * 0.6 + (Math.random() - 0.5) * 0.4,
+        )
+        bubble.mesh.scaling.setAll(0.6 + Math.random() * 0.9)
+        bubble.mesh.setEnabled(true)
+      }
+    }
+    for (const bubble of bubbles) {
+      if (bubble.life <= 0) continue
+      bubble.life -= dt
+      bubble.vel.y += 1.1 * dt
+      bubble.mesh.position.addInPlace(bubble.vel.scale(dt))
+      bubble.mesh.position.x += Math.sin(t * 6 + bubble.seed) * 0.003
+      if (bubble.life <= 0 || bubble.mesh.position.y > SEA_Y - 0.15) {
+        bubble.life = 0
+        bubble.mesh.setEnabled(false)
+      }
+    }
+    void anySplash
+  }
+  const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
+  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
+
   const observer = scene.onBeforeRenderObservable.add(() => {
     if (!racing) return
     const now = performance.now()
@@ -1318,5 +2069,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, boostRace, setSteer, setBoost, racerPose, setCoinListener, raceHud, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, boostRace, setSteer, setBoost, racerPose, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
 }

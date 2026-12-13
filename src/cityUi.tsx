@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  anhTiGreetings, cafeMenu, fishRingProgress, fishTap, foodGreetings, foodItems, groceryItems, groupStopsForMap,
+  anhTiGreetings, fishRingProgress, fishTap, foodGreetings, foodItems, groceryItems, groupStopsForMap,
   beatTap, harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, stageBeats, vegetableReward,
   questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
   type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampId, type Wallet,
 } from './cityGame'
 
-const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cafe', 'cho', 'am-thuc']
+const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
 const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'river', 'bus', 'ho-ca', 'ben-tau', 'the-thao', 'vuon-rau']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay'])
 
@@ -20,7 +20,6 @@ type CityUiProps = {
   passport: Passport
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
-  onCafe: (item: ShopItem) => void
   onAdvance: (step: QuestStepId) => void
   onStamp: (id: StampId) => void
   onWish: () => void
@@ -29,13 +28,12 @@ type CityUiProps = {
   hideChrome?: boolean
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onCafe, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
+export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
-  const [cafeSipped, setCafeSipped] = useState(false)
   const [awake, setAwake] = useState(false)
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
   const [talkTurn, setTalkTurn] = useState(0)
@@ -77,7 +75,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
   }, [stop])
 
   useEffect(() => {
-    setOpenSheet(false); setPhoChosen(null); setPhoAte(false); setCafeSipped(false)
+    setOpenSheet(false); setPhoChosen(null); setPhoAte(false)
     setTalkTo(null); setBoardOpen(false)
   }, [stop])
 
@@ -211,7 +209,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
 
   function openStop() {
     if (stop === 'garden') {
-      onAdvance('flower'); onStamp('flower'); setToast('Hái được 1 hoa')
+      onAdvance('flower'); onStamp('flower'); setToast('Cổ vũ thật nhiệt cho các cụ!')
     } else if (stop === 'park') {
       onAdvance('kite'); onStamp('park'); setKite(true); setToast('Diều bay cao!')
       window.setTimeout(() => setKite(false), 3200)
@@ -383,28 +381,6 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onC
 
             {stop === 'pho' && (
               <button className="city-talk" type="button" onClick={() => { setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
-            )}
-
-            {stop === 'cafe' && (
-              <>
-                <div className="city-product-list">
-                  {cafeMenu.map((item) => {
-                    const afford = wallet.xu >= item.price
-                    return (
-                      <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
-                        onClick={() => { if (!afford) return; onCafe(item); setCafeSipped(false) }}>
-                        <span className="city-product-name">{item.name}</span>
-                        <span className="city-product-price" data-short={!afford}>{afford ? `${item.price} Xu` : 'Thiếu Xu'}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <button className="city-action-pill" type="button" onClick={() => { setCafeSipped(true); setAwake(true) }}>
-                  {cafeSipped ? 'Nhấp thêm' : 'Nhấp một ngụm'}
-                </button>
-                <p className="city-npc-line">Mây: ngồi chơi, mèo Sóng lon ton theo bạn đó.</p>
-                <button className="city-talk" type="button" onClick={() => { setTalkTo('may'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
-              </>
             )}
 
             {stop === 'cho' && (

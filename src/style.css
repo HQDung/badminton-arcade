@@ -176,6 +176,50 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
 .race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
 .race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
+/* Compact in-race chrome: slim top-centre status bar with the quit
+   button, and the steer/boost pads along the bottom-left. Nothing here
+   covers the centre of the chase view. */
+.race-hudbar {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
+  display: grid;
+  gap: 4px;
+  padding: 7px 10px;
+  border: 1px solid #ffffff2e;
+  border-radius: 12px;
+  background: #102023cc;
+  color: #e8f2e2;
+  font-size: 12.5px;
+  pointer-events: none;
+}
+.race-hudbar .race-progress { margin-top: 0; }
+.race-hudbar > span { padding-right: 78px; }
+.race-quit {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff40;
+  background: #b8503fcc;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.race-controls {
+  position: absolute;
+  z-index: 5;
+  left: 12px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .race-result-meta { font-size: 13px; color: #d9ecd2; }
 .arena-header {
   position: absolute;

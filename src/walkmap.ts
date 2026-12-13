@@ -1,7 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { pointAt } from './grandPrix'
+import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
@@ -40,13 +40,66 @@ export const cityLanding: Rect = { x0: -40.4, x1: -36.6, z0: 25.2, z1: 33.4 }
 export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
 // The nursing home closes the street; a paved square runs the full width of its facade.
 export const citySquare: Rect = { x0: -62.9, x1: -53.9, z0: 22.2, z1: 33.1 }
-// A walled garden south of the square holds the residents' wheelchair racing loop.
+// A paved open plaza south of the square (formerly the walled garden;
+// the garden was removed and its land opened up to the square).
 export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
+// The oval Grand Prix arena on the former apartment land between the
+// nursing home (west) and the grocery (south-east), in the middle of the
+// district. The plot runs right down to the sea on its north and east
+// sides, so the stadium uses that extra coastal depth: the bowl is an
+// ellipse stretching from the street gate to the shoreline, with tiered
+// ring stands, a dome canopy over the west tiers, floodlights and an open
+// sea-facing north stand. Its main gate sits square-on to the main street
+// on its south side; the start line is inside the gate, and the
+// arrival/finish line returns from the sea through the east gap - two
+// different lines. The race stop covers the whole yard, shoreline
+// esplanade included, so stepping into the arena shows the start button.
+export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
+// Shore path along the east edge of the district linking the shop street
+// to the arena's south-east gate. Without this strip in the walkable
+// regions the route to the race stops dead behind the cafe, because the
+// plan-view path threads land no region covers.
+export const cityStadiumApproach: Rect = { x0: -38.8, x1: -36.5, z0: 32.5, z1: 55.0 }
 export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
-export const cityRouteLand: Rect = { x0: -182.0, x1: -36.4, z0: -10.0, z1: 78.0 }
+export const cityRouteLand: Rect = { x0: -182.0, x1: -20.0, z0: -10.0, z1: 78.0 }
+
+// Terrain surface for the Grand Prix ribbon validator (grandPrix.ts):
+// land plates at y=0, the arena disc, the flat seabed sand bed and the
+// stepped beach ramp on the east shore. Everywhere else the sea floor
+// sits below the sand bed. Land for the waterline-crossing rule means
+// ground at or above sea level (plates, arena foundation, emerged ramp).
+const trackLandRects: Rect[] = [cityLand, cityNorthLand, cityWestLand, cityPlayground]
+const inRect = (x: number, z: number, r: Rect) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1
+const rectDistTo = (x: number, z: number, r: Rect) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1))
+const emergedRampRect: Rect = { x0: BEACH_RAMP.x0, x1: BEACH_RAMP_EMERGE_X, z0: BEACH_RAMP.z0, z1: BEACH_RAMP.z1 }
+
+export function trackGroundHeight(x: number, z: number): number {
+  let g = SEABED_TOP - 0.225
+  if (inRect(x, z, SEABED_RECT)) g = Math.max(g, SEABED_TOP)
+  if (inRect(x, z, BEACH_RAMP)) g = Math.max(g, beachRampY(x))
+  for (const r of trackLandRects) if (inRect(x, z, r)) g = Math.max(g, 0)
+  g = Math.max(g, arenaSurfaceAt(x, z))
+  return g
+}
+
+// Northern mountain island backdrop (walkway.ts landform (-6, 121),
+// width 103 x depth 62): its emerged shelf edge is land for the
+// waterline-crossing rule - the dive crosses ~2.5 m east of this edge
+// in the corridor behind the island, never far out in open water.
+const mountainIslandRect: Rect = { x0: -57.5, x1: 45.5, z0: 90, z1: 152 }
+
+export const trackTerrain: TrackTerrain = {
+  groundHeight: trackGroundHeight,
+  isWaterColumn: (x, z) => trackGroundHeight(x, z) < SEA_Y,
+  distanceToLand: (x, z) => {
+    let d = Math.min(...trackLandRects.map((r) => rectDistTo(x, z, r)), rectDistTo(x, z, emergedRampRect), rectDistTo(x, z, mountainIslandRect))
+    d = Math.min(d, arenaDistanceAt(x, z))
+    return d
+  },
+}
 // Park lake (non-walkable water) and the small pier deck (walkable, extends west over water).
 export const parkLake: Rect = { x0: -120.0, x1: -100.0, z0: 52.0, z1: 68.0 }
 export const pierDeck: Rect = { x0: -178.0, x1: -170.0, z0: 38.0, z1: 44.0 }
@@ -54,18 +107,21 @@ export const pierRails: Rect[] = [
   { x0: -178.0, x1: -170.0, z0: 37.6, z1: 38.0 },
   { x0: -178.0, x1: -170.0, z0: 44.0, z1: 44.4 },
 ]
-// Market stalls on the west street and food stalls on the north avenue (shared by
-// city.ts geometry and citySolids so the visuals and blockers cannot drift).
+// Market stalls on the west street and food stalls beside the market on the
+// north kerb (shared by city.ts geometry and citySolids so the visuals and
+// blockers cannot drift). The food stalls used to stand on the north avenue;
+// that avenue is now inside the oval stadium, so they moved out to the market.
 export const marketStalls: Rect[] = [
   around(-95, 34, 1.4, 1.0), around(-99, 34, 1.4, 1.0), around(-103, 34, 1.4, 1.0), around(-107, 34, 1.4, 1.0),
 ]
 export const foodStalls: Rect[] = [
-  around(-56, 49, 1.0, 1.4), around(-56, 53, 1.0, 1.4), around(-56, 57, 1.0, 1.4),
+  around(-93, 23.2, 1.0, 1.4), around(-97, 23.2, 1.0, 1.4), around(-101, 23.2, 1.0, 1.4),
 ]
-// Allotment beds; the gaps between rows stay walkable.
+// Allotment beds; the gaps between rows stay walkable. The east column moved
+// one metre west so the stadium's north-west terraces clear it.
 export const allotmentPlots: Rect[] = [
   around(-78, 70, 3, 0.7), around(-78, 72.5, 3, 0.7), around(-78, 75, 3, 0.7),
-  around(-70, 70, 3, 0.7), around(-70, 72.5, 3, 0.7), around(-70, 75, 3, 0.7),
+  around(-72, 70, 3, 0.7), around(-72, 72.5, 3, 0.7), around(-72, 75, 3, 0.7),
 ]
 // Residential lane house fronts.
 export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
@@ -76,11 +132,13 @@ export const nursingHome = {
   x0: -82.0, x1: -62.9, z0: 21.0, z1: 33.4,
   doorZ: 28.9, doorHalf: 1.3, floors: 4,
 }
+// (Cà phê Sóng was demolished to enlarge the race arena; its land is
+// now part of the arena's south apron and entrance path.)
+// (Chung cư Sông Xanh was demolished likewise: the arena moved onto its
+// land, closer to the nursing home in the middle of the district.)
 export const cityBuildings = [
   { id: 'grocery', x0: -52.4, x1: -45.2, z0: 13.0, z1: 24.9, height: 4.9 },
   { id: 'pho', x0: -44.6, x1: -38.4, z0: 13.0, z1: 24.9, height: 5.5 },
-  { id: 'apartments', x0: -62.0, x1: -54.2, z0: 33.1, z1: 43.0, height: 12.4 },
-  { id: 'cafe', x0: -46.2, x1: -39.2, z0: 33.1, z1: 42.0, height: 4.4 },
 ] as const
 // A back lane behind the shops turns the district into a loop instead of a single corridor.
 export const cityBackLane: Rect = { x0: -70.0, x1: -37.2, z0: 9.6, z1: 12.8 }
@@ -91,7 +149,7 @@ export const cityEastLane: Rect = { x0: -37.6, x1: -36.5, z0: 6.0, z1: 25.6 }
 export const wallThickness = 0.3
 export type CityDoor = { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }
 export type CityEnterable = {
-  id: 'grocery' | 'pho' | 'cafe' | 'nursing'
+  id: 'grocery' | 'pho' | 'nursing'
   outer: Rect
   interior: Rect
   doorway: Rect
@@ -137,51 +195,43 @@ function enterable(id: CityEnterable['id'], outer: Rect, door: CityDoor): CityEn
 export const cityEnterables: CityEnterable[] = [
   enterable('grocery', rectOf(cityBuildings[0]), { side: 'north', at: -48.8, width: 1.9 }),
   enterable('pho', rectOf(cityBuildings[1]), { side: 'north', at: -41.5, width: 1.9 }),
-  enterable('cafe', rectOf(cityBuildings[3]), { side: 'south', at: -42.7, width: 1.9 }),
   enterable('nursing', rectOf(nursingHome), { side: 'east', at: nursingHome.doorZ, width: nursingHome.doorHalf * 2 - 0.2 }),
 ]
-// The apartment block stays sealed; every other building is walls plus an open interior.
-export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls), rectOf(cityBuildings[2])]
+// The apartment block was demolished for the arena; every other building is walls plus an open interior.
+export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls)]
 // Counters and the reception desk inside the enterable buildings.
 export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
   around(-43.5, 20.8, 1.5, 0.36),
-  around(-44.8, 37.7, 1.4, 0.36),
   around(-69.7, 28.9, 0.5, 2.1),
 ]
-// The oval loop the residents race their wheelchairs around. Painted on the lawn, so it stays walkable.
-export const raceTrack = {
-  x: -58.2, z: 17.6, hx: 3.25, hz: 3.0, lane: 1.1,
-  line: 20.6, stop: { x: -58.2, z: 21.15 },
-}
-export const cityGardenHedges: Rect[] = [
-  // South hedge, split around the gate to the back lane.
-  around(-61.1, 12.9, 1.8, 0.14), around(-55.35, 12.9, 1.75, 0.14),
-  around(-53.7, 17.5, 0.14, 4.6), around(-62.8, 17.5, 0.14, 4.6),
-  // North hedge, split either side of the gate into the square.
-  around(-61.15, 22.1, 1.75, 0.16), around(-55.35, 22.1, 1.75, 0.16),
-]
+// The garden south of the square is gone: its land is now a paved
+// spectator plaza adjoining the square (see city.ts), and the old hedge
+// border plus painted loop were removed with it. The export stays (empty)
+// so the track-clearance tests keep referencing the same list.
+export const cityGardenHedges: Rect[] = []
 export const cityProps = {
   lamps: [
     { x: -40.1, z: 25.7 }, { x: -40.1, z: 32.3 }, { x: -49.0, z: 25.7 }, { x: -49.0, z: 32.3 },
-    { x: -62.0, z: 23.2 }, { x: -54.5, z: 23.2 }, { x: -62.0, z: 32.4 }, { x: -54.5, z: 32.4 },
+    { x: -62.0, z: 23.2 }, { x: -54.5, z: 23.2 }, { x: -62.0, z: 32.4 }, { x: -57.5, z: 32.4 },
   ],
   benches: [
     around(-46.5, 26.3, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
     around(-61.2, 25.3, 0.9, 0.3), around(-56.1, 26.3, 0.9, 0.3),
     around(-61.0, 13.45, 0.9, 0.26),
-    around(-72.5, 36.0, 1.0, 0.28), around(-61.5, 42.5, 1.0, 0.28),
+    around(-72.5, 36.0, 1.0, 0.28), around(-76.5, 44.5, 1.0, 0.28),
+    // Sea-view benches on the shoreline esplanade behind the open north stand.
+    around(-64, 76.6, 1.0, 0.28), around(-46, 76.6, 1.0, 0.28),
   ],
   planters: [
     around(-43.1, 25.55, 0.8, 0.42), around(-52.6, 26.3, 0.42, 0.8),
     around(-62.2, 30.6, 0.5, 0.5),
     around(-62.4, 13.45, 0.28, 0.28), around(-54.1, 13.45, 0.28, 0.28),
   ],
-  trees: [
-    { x: -50.9, z: 31.5, size: 1.05 }, { x: -42.4, z: 32.2, size: 0.95 }, { x: -41.9, z: 26.1, size: 1.1 },
-    { x: -61.6, z: 31.9, size: 0.9 }, { x: -61.5, z: 11.5, size: 0.8 },
-    { x: -77.5, z: 39.5, size: 1.15 }, { x: -66.5, z: 42.0, size: 0.95 }, { x: -58.5, z: 38.5, size: 0.9 },
-  ],
+  // All street/square trees on the arena side were cleared: they stood
+  // over the entrance path and the sightline from the street and square
+  // to the arena, hiding the stands behind foliage.
+  trees: [] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
   busStop: around(-39.3, 32.1, 1.35, 0.5),
   scooter: around(-44.6, 32.15, 0.42, 0.85),
   hydrant: around(-40.7, 25.5, 0.18, 0.18),
@@ -190,12 +240,51 @@ export const cityProps = {
   noticeBoard: around(-60.7, 32.55, 1.15, 0.22),
   // Gateway from the street into the nursing-home square and its little garden.
   squareGate: [around(-53.95, 25.1, 0.2, 0.2), around(-53.95, 32.85, 0.2, 0.2)],
-  // Shade pergola in the square's north-east corner, with a bench under it.
-  pergola: [around(-56.4, 30.7, 0.12, 0.12), around(-54.8, 30.7, 0.12, 0.12),
-    around(-56.4, 32.25, 0.12, 0.12), around(-54.8, 32.25, 0.12, 0.12)],
-  // Start gantry over the north straight, and the finish-line scoreboard on the south hedge.
-  raceArch: [around(-62.28, 20.6, 0.2, 0.2), around(-54.12, 20.6, 0.2, 0.2)],
-  scoreboard: around(-55.0, 12.85, 1.35, 0.12),
+  // The shade pergola in the square's north-east corner was removed:
+  // its posts stood across the straight entrance path from the street
+  // to the arena's main gate.
+  pergola: [],
+  // Finish-line scoreboard inside the stadium, near its south-west corner.
+  scoreboard: around(-58, 44, 1.35, 0.12),
+  // Main gate on the south side of the arena, square-on to the main
+  // street: walkers turn 90 degrees north off the street and enter
+  // straight through it.
+  playgroundGate: [around(-57.6, 37.8, 0.2, 0.2), around(-52.4, 37.8, 0.2, 0.2)],
+  // Dome-canopy columns down the west side of the oval arena stands
+  // (centre (-55, 55), canopy radii 18.9 x 22.5 m). The north side stays
+  // open to the sea and carries the departing race ribbon, so it has no
+  // columns or canopy.
+  stadiumColumns: [
+    around(-64.45, 74.49, 0.22, 0.22), around(-71.37, 66.25, 0.22, 0.22),
+    around(-73.9, 55, 0.22, 0.22), around(-71.37, 43.75, 0.22, 0.22),
+    around(-64.45, 35.51, 0.22, 0.22),
+  ],
+  // Tiered oval-stand footprints around the arena (centre (-55, 55),
+  // mid-tier radii 16.6 x 20.1 m): approximate solids per 15-degree
+  // segment, leaving gaps for the main gate (south), the arrival line
+  // (east) and the departure/start line (north).
+  // The crowd stands on the tiers; walkers keep to the bowl floor.
+  arenaTiers: (() => {
+    const tiers: Rect[] = []
+    const rx = 16.6
+    const rz = 20.1
+    const halfAlong = 2.2
+    const halfDepth = 0.7
+    for (let k = 0; k < 24; k++) {
+      const deg = k * 15
+      if (deg >= 60 && deg <= 95) continue // departure/start-line gap (north)
+      if (deg >= 250 && deg <= 290) continue // main-gate gap (south)
+      if (deg <= 20 || deg >= 340) continue // arrival-line gap (east)
+      const th = ((deg + 7.5) * Math.PI) / 180
+      const cx = -55 + Math.cos(th) * rx
+      const cz = 55 + Math.sin(th) * rz
+      const yaw = Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
+      const hx = Math.abs(Math.cos(yaw)) * halfAlong + Math.abs(Math.sin(yaw)) * halfDepth
+      const hz = Math.abs(Math.sin(yaw)) * halfAlong + Math.abs(Math.cos(yaw)) * halfDepth
+      tiers.push(around(cx, cz, hx, hz))
+    }
+    return tiers
+  })(),
 }
 // Tall street furniture the Grand Prix chase camera must not pass through.
 export const raceCameraBlockers: Rect[] = [
@@ -204,12 +293,11 @@ export const raceCameraBlockers: Rect[] = [
 ]
 export const cityStops = {
   nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0), label: 'Viện dưỡng lão', pill: 'Thăm các cụ', tagline: 'Thăm viện' },
-  race: { x: raceTrack.stop.x, z: raceTrack.stop.z, bounds: around(raceTrack.stop.x, raceTrack.stop.z, 1.4, 0.5), label: 'Đường đua', pill: 'Đua xe lăn', tagline: 'Đua cùng các cụ' },
+  race: { x: -52, z: 44, bounds: around(-52, 44, 4.0, 3.0), label: 'Sân đua xe lăn', pill: 'Đua xe cùng các cụ', tagline: 'Vào đấu trường là hiện nút đua' },
   grocery: { x: -48.8, z: 25.4, bounds: around(-48.8, 25.7, 1.1, 0.8), label: 'Tạp hoá', pill: 'Mua đồ', tagline: 'Mua sắm' },
   pho: { x: -41.5, z: 25.4, bounds: around(-41.5, 25.7, 1.1, 0.8), label: 'Quán phở Cô Ba', pill: 'Gọi phở', tagline: 'Ăn phở' },
-  cafe: { x: -42.7, z: 32.6, bounds: around(-42.7, 32.4, 1.1, 0.8), label: 'Cà phê Sóng', pill: 'Gọi nước', tagline: 'Uống cà phê' },
   square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0), label: 'Quảng trường', pill: 'Bảng tin', tagline: 'Một ngày ở Bình Minh' },
-  garden: { x: -60.5, z: 13.6, bounds: around(-60.5, 13.6, 1.5, 0.8), label: 'Vườn Bình Minh', pill: 'Hái hoa', tagline: 'Hái một bông' },
+  garden: { x: -58.2, z: 17.5, bounds: around(-58.2, 17.5, 3.5, 3.0), label: 'Quảng trường nhỏ', pill: 'Ngắm cổ vũ', tagline: 'Chỗ đứng xem đua trên trời' },
   park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0), label: 'Công viên', pill: 'Thả diều', tagline: 'Chơi ở công viên' },
   'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 24.2, 0.8, 0.9), label: 'Bà Sáu', pill: 'Nói chuyện', tagline: '' },
   'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9), label: 'Ông Tư', pill: 'Nói chuyện', tagline: '' },
@@ -218,11 +306,11 @@ export const cityStops = {
   river: { x: -20.0, z: 29.0, bounds: around(-20.0, 29.0, 1.0, 0.8), label: 'Bờ sông', pill: 'Câu cá', tagline: 'Câu cá thư giãn' },
   bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8), label: 'Bến xe buýt', pill: 'Đợi xe', tagline: 'Xe buýt Bình Minh' },
   cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0), label: 'Chợ Bình Minh', pill: 'Mua đồ', tagline: 'Chợ đầu phố' },
-  'am-thuc': { x: -60.0, z: 55.0, bounds: around(-60.0, 55.0, 3.0, 8.0), label: 'Phố ẩm thực', pill: 'Mua ăn', tagline: 'Đồ ăn nóng' },
+  'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2), label: 'Phố ẩm thực', pill: 'Mua ăn', tagline: 'Đồ ăn nóng' },
   'ho-ca': { x: -100.0, z: 60.0, bounds: around(-100.0, 60.0, 3.0, 2.0), label: 'Hồ công viên', pill: 'Câu cá', tagline: 'Câu cá ở hồ' },
   'ben-tau': { x: -176.0, z: 41.0, bounds: around(-176.0, 41.0, 2.5, 2.0), label: 'Bến tàu nhỏ', pill: 'Câu cá', tagline: 'Câu cá ở bến' },
   'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0), label: 'Khu thể thao', pill: 'Tập đập cầu', tagline: 'Sân tập ngoài trời' },
-  'vuon-rau': { x: -74.0, z: 72.0, bounds: around(-74.0, 72.0, 1.5, 2.0), label: 'Vườn rau', pill: 'Hái rau', tagline: 'Vườn sau viện' },
+  'vuon-rau': { x: -74.0, z: 73.9, bounds: around(-74.0, 73.9, 1.5, 2.2), label: 'Vườn rau', pill: 'Hái rau', tagline: 'Vườn sau viện' },
   'khu-dan-cu': { x: -144.0, z: 28.0, bounds: around(-144.0, 28.0, 3.0, 6.0), label: 'Khu dân cư', pill: 'Dạo phố', tagline: 'Nhà dân Bình Minh' },
   'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0), label: 'Sân khấu', pill: 'Lên sân khấu', tagline: 'Nhạc và khiêu vũ' },
   'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9), label: 'Cô Lan', pill: 'Nói chuyện', tagline: '' },
@@ -232,7 +320,7 @@ export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
 // Zone per stop, shared by the place banner, the action bar and the map.
 export const cityZones: Record<CityStop, CityZone> = {
-  nursing: 'home', race: 'sport', grocery: 'shop', pho: 'food', cafe: 'food',
+  nursing: 'home', race: 'sport', grocery: 'shop', pho: 'food',
   square: 'play', garden: 'nature', park: 'nature',
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
   river: 'nature', bus: 'home', cho: 'shop', 'am-thuc': 'food', 'ho-ca': 'nature', 'ben-tau': 'nature',
@@ -261,15 +349,18 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
-  ...cityProps.raceArch, cityProps.scoreboard, ...gpSolids, ...marketStalls, ...foodStalls,
+  cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids,
 ]
 
 export function nearbyCityStop(point: Point): CityStop | undefined {
-  const { nursing, race } = cityStops
+  const { nursing } = cityStops
   if (point.x >= nursingHome.x1 - 0.6 && Math.hypot(point.x - nursing.x, point.z - nursing.z) <= 1.7) return 'nursing'
-  if (Math.hypot(point.x - race.x, point.z - race.z) <= 1.6) return 'race'
-  for (const id of ['grocery', 'pho', 'cafe', 'ba-sau', 'ong-tu', 'bin', 'chi-che', 'river', 'bus', 'square', 'garden', 'park'] as const) {
+  // Anywhere inside the stadium yard counts as being at the race: stepping
+  // through the gate shows the start button, not just one painted spot.
+  if (point.x >= cityPlayground.x0 + 0.3 && point.x <= cityPlayground.x1 - 0.3
+    && point.z >= cityPlayground.z0 + 0.3 && point.z <= cityPlayground.z1 - 0.3) return 'race'
+  for (const id of ['grocery', 'pho', 'ba-sau', 'ong-tu', 'bin', 'chi-che', 'river', 'bus', 'square', 'garden', 'park'] as const) {
     const { bounds } = cityStops[id]
     if (point.x >= bounds.x0 && point.x <= bounds.x1 && point.z >= bounds.z0 && point.z <= bounds.z1) return id
   }
@@ -305,7 +396,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityWestLand, cityNorthLand, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -466,6 +557,33 @@ const cityStreetMouth: Point = { x: -38.4, z: 29.0 }
 // Within the district the street, square and garden form one route, so the bridge gets a straight run
 // and the shops, fountain and hedges are avoided as ordinary solids.
 function cityRoute(from: Point, to: Point): Point[] {
+  // Trips to/from the race arena chain along the main street to the
+  // turn north, then straight through the main gate (square-on to the
+  // street) onto the bowl floor. A straight visibility line to the
+  // arena cuts across regions and solids no walker can pass, so the
+  // portals keep every leg on walkable ground.
+  // The yard and its esplanade, but not the vegetable garden squeezed
+  // between the west canopy and the nursing home: trips to and from the
+  // allotments stay on the ordinary city route instead of trying to cross
+  // the closed west stand.
+  const inArenaZone = (point: Point) => point.x >= -73 && point.x <= -36 && point.z >= 29.5 && point.z <= 77.5
+  const streetEast: Point = { x: -36.8, z: 30.5 }
+  const turnNorth: Point = { x: -55, z: 29.5 }
+  const gateIn: Point = { x: -55, z: 38.5 }
+  const onBridgeSide = (point: Point) => point.x > cityStreet.x1
+  if (inArenaZone(to) && !inArenaZone(from)) {
+    const head = onBridgeSide(from) ? [cityStreetMouth] : avoidSolids(from, cityStreetMouth, cityRouteLand)
+    if (!onBridgeSide(from) && !head.length) return []
+    const tail = avoidSolids(gateIn, to, cityPlayground)
+    return tail.length ? [...head, streetEast, turnNorth, gateIn, ...tail] : []
+  }
+  if (inArenaZone(from) && !inArenaZone(to)) {
+    const tail = onBridgeSide(to) ? [] : avoidSolids(cityStreetMouth, to, cityRouteLand)
+    if (!onBridgeSide(to) && !tail.length) return []
+    const head = avoidSolids(from, gateIn, cityPlayground)
+    return head.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
+  }
+  if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
   const onBridge = (point: Point) => point.x > cityStreet.x1
   const startBridge = onBridge(from)
   const endBridge = onBridge(to)

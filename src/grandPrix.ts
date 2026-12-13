@@ -4,48 +4,352 @@
 export type TrackPoint = { x: number; y: number; z: number }
 export type TrackSample = TrackPoint & { yaw: number }
 
-// The single Binh Minh Grand Prix loop. Start and finish share a dedicated
-// yard in the west end of the wheelchair garden: the racers launch from the
-// ground line heading east, seaward first, climb over the shop street, run
-// north along the sea past the quay, then continue west over the sea north
-// of the city (the backdrop peaks there stay below 11 m, well under the
-// deck) before rolling over the lake, the sports ground and the west
-// hairpin and descending back to the line from the south-west, so the
-// finishing straight runs in the same eastward direction as the start. The
-// plan view threads only open corridors (garden gates, the shop street, the
-// sea edge and the north/south open land): every centreline sample stays at
-// least ~2.8 m from a building footprint and clear of trees, stalls, hedges
-// and mountain slopes, and there are no ground pillars anywhere for walkers
-// to bump into. Over the city the deck rides at 12-20 m so the floating
-// ribbon never blocks the walking view.
+// A two-turn corkscrew over the sea, opened up so its loops clear each
+// other: the deck gains a full 8 m per turn (about 16 m over the spiral),
+// so the upper ribbon passes well above the lower one instead of lying
+// across it and blocking the chase view. The helix is centred on the
+// one low mountain cone kept from the backdrop (walkway.ts, height 15):
+// the ribbon circles it at radius 20 -> 15 m with its peak below the
+// lowest loop, so the mountain sits inside the spiral as scenery; the
+// exit leaves heading east, ready for the long sea run and the dive.
+const skySpiral: TrackPoint[] = (() => {
+  const pts: TrackPoint[] = []
+  const turns = 2
+  const steps = 48
+  const cx = -120
+  const cz = 96
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const ang = -Math.PI / 2 + t * Math.PI * 2 * turns
+    const r = 20 - 5 * t
+    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 16 * t })
+  }
+  return pts
+})()
+
+// Sea level in walkway.ts: shipDeckY (0.74) + shipWaterline (-2.84).
+// The home straight dives below this line onto the seabed track.
+export const SEA_Y = -2.1
+
+// Seabed sand bed under the underwater ribbon (built in city.ts): a flat
+// block whose top sits 5.075 m below the surface. The deck rides ~1 m
+// above it on the flat stretch. The bed now spans the whole exploration
+// loop: from the dive east of the northern mountain island (x~48,
+// z~98) west and south to the return run (z~44).
+export const SEABED_RECT = { x0: -42, x1: 52, z0: 40, z1: 104 }
+export const SEABED_TOP = SEA_Y - 5.075
+
+// Stepped beach ramp on the east shoreline where the track climbs out of
+// the sea: the natural land plate ends in a vertical quay at x=-36.4
+// (top y=0), so a sand embankment is built from the seabed toe east of
+// the quay up to the land top. Its corridor (x -36.4..-19, z 52..60)
+// rises 7.175 m over 17.4 m (about 23 degrees); the deck follows it
+// 0.55 m above the surface and breaks the waterline over the submerged
+// ramp within ~1.5 m of the emerged beach head.
+export const BEACH_RAMP = { x0: -36.4, x1: -19, z0: 52, z1: 60 }
+
+export function beachRampY(x: number): number {
+  const t = Math.max(0, Math.min(1, (BEACH_RAMP.x1 - x) / (BEACH_RAMP.x1 - BEACH_RAMP.x0)))
+  return SEABED_TOP + t * (0 - SEABED_TOP)
+}
+
+// x where the ramp surface emerges through the waterline.
+export const BEACH_RAMP_EMERGE_X = BEACH_RAMP.x1 - ((SEA_Y - SEABED_TOP) / (0 - SEABED_TOP)) * (BEACH_RAMP.x1 - BEACH_RAMP.x0)
+
+// Oval arena (city.ts): bowl floor ellipse inside a wider foundation
+// ellipse; tops are the cylinder top heights in city.ts.
+export const ARENA = { x: -55, z: 55, floorRx: 14.2, floorRz: 17.8, foundationRx: 18.4, foundationRz: 22, floorTop: 0.02, foundationTop: -0.05 }
+
+// Arena surface height at a point (floor top inside the bowl ellipse,
+// foundation top inside the foundation ellipse), or -Infinity outside.
+export function arenaSurfaceAt(x: number, z: number): number {
+  const dx = x - ARENA.x
+  const dz = z - ARENA.z
+  if ((dx / ARENA.floorRx) ** 2 + (dz / ARENA.floorRz) ** 2 <= 1) return ARENA.floorTop
+  if ((dx / ARENA.foundationRx) ** 2 + (dz / ARENA.foundationRz) ** 2 <= 1) return ARENA.foundationTop
+  return -Infinity
+}
+
+// Approximate distance from a point to the foundation ellipse boundary
+// (radial approximation; 0 inside).
+export function arenaDistanceAt(x: number, z: number): number {
+  const dx = x - ARENA.x
+  const dz = z - ARENA.z
+  const d = Math.hypot(dx, dz)
+  if (d === 0) return 0
+  const cos = dx / d
+  const sin = dz / d
+  const boundary = (ARENA.foundationRx * ARENA.foundationRz) / Math.hypot(ARENA.foundationRz * cos, ARENA.foundationRx * sin)
+  return Math.max(0, d - boundary)
+}
+
+export type TrackTerrain = {
+  groundHeight: (x: number, z: number) => number
+  isWaterColumn: (x: number, z: number) => boolean
+  distanceToLand: (x: number, z: number) => number
+}
+
+export type TrackValidationError = {
+  kind: 'solid' | 'clearance' | 'underwater-land' | 'surface-crossing' | 'grade'
+  s: number
+  x: number
+  y: number
+  z: number
+  message: string
+}
+
+// Samples the driven ribbon (pointAt, so the shipped loop is checked as
+// actually driven/drawn) every <= step metres across the road width and
+// the car height, and verifies the shoreline rules:
+// - no sample is inside a solid (below the terrain surface);
+// - below sea level the deck keeps `clearance` above the seabed/ramp,
+//   and every below-sea sample sits in a water column (never under land);
+// - every waterline crossing is in a water cell within 3 m of land;
+// - on the low shore stretch (y < shoreY) the grade stays within
+//   maxGradeDeg. On land the deck may rest on the roadbed/floor
+//   (deckBottom >= ground - roadbedTolerance); the clearance rule uses
+//   the terrain surface, which the beach ramp provides on the climb-out.
+export function validateTrackPath(
+  points: readonly TrackPoint[],
+  terrain: TrackTerrain,
+  seaLevel: number = SEA_Y,
+  opts: { step?: number; halfWidth?: number; clearance?: number; maxGradeDeg?: number; shoreY?: number; carHeight?: number } = {},
+): TrackValidationError[] {
+  const step = Math.min(0.25, opts.step ?? 0.25)
+  const halfWidth = opts.halfWidth ?? streetHalfWidth
+  const clearance = opts.clearance ?? 0.35
+  const maxGrade = ((opts.maxGradeDeg ?? 30) * Math.PI) / 180
+  const shoreY = opts.shoreY ?? 2
+  const carHeight = opts.carHeight ?? 1.2
+  const deckHalf = 0.09
+  const errors: TrackValidationError[] = []
+  const length = trackLength(points)
+  const laterals = [-halfWidth, -halfWidth / 2, 0, halfWidth / 2, halfWidth]
+  const heights = [0, carHeight / 2, carHeight]
+  let prev: TrackSample | null = null
+  for (let s = 0; s <= length; s += step) {
+    const p = pointAt(s, points)
+    const deckBottom = p.y - deckHalf
+    for (const lat of laterals) {
+      const x = p.x + Math.cos(p.yaw) * lat
+      const z = p.z - Math.sin(p.yaw) * lat
+      const ground = terrain.groundHeight(x, z)
+      for (const h of heights) {
+        // Car-height samples stand on the deck top; the slab itself may
+        // rest on the roadbed where the ribbon runs on the ground.
+        const y = p.y + deckHalf + h
+        if (y < ground - 1e-6) {
+          errors.push({ kind: 'solid', s, x, y, z, message: `sample inside terrain at s=${s.toFixed(1)} (${x.toFixed(1)},${y.toFixed(2)},${z.toFixed(1)}) ground=${ground.toFixed(2)}` })
+        }
+      }
+      const centreGround = terrain.groundHeight(p.x, p.z)
+      if (lat === 0) {
+        if (p.y < seaLevel) {
+          if (!terrain.isWaterColumn(p.x, p.z)) {
+            errors.push({ kind: 'underwater-land', s, x: p.x, y: p.y, z: p.z, message: `below sea level under land at s=${s.toFixed(1)} (${p.x.toFixed(1)},${p.z.toFixed(1)}) ground=${centreGround.toFixed(2)}` })
+          }
+          if (deckBottom < centreGround + clearance - 1e-6) {
+            errors.push({ kind: 'clearance', s, x: p.x, y: p.y, z: p.z, message: `seabed clearance ${(deckBottom - centreGround).toFixed(2)}m < ${clearance}m at s=${s.toFixed(1)}` })
+          }
+        } else if (centreGround >= seaLevel && deckBottom < centreGround - 0.12) {
+          errors.push({ kind: 'clearance', s, x: p.x, y: p.y, z: p.z, message: `deck below roadbed at s=${s.toFixed(1)} (${p.x.toFixed(1)},${p.z.toFixed(1)})` })
+        }
+      }
+    }
+    if (prev && Math.max(prev.y, p.y) < shoreY && Math.abs(pitchAt(s, points, 1.5)) > maxGrade) {
+      errors.push({ kind: 'grade', s, x: p.x, y: p.y, z: p.z, message: `shore grade ${((Math.abs(pitchAt(s, points, 1.5)) * 180) / Math.PI).toFixed(1)}deg exceeds ${((maxGrade * 180) / Math.PI).toFixed(0)}deg at s=${s.toFixed(1)}` })
+    }
+    if (prev && (prev.y - seaLevel) * (p.y - seaLevel) < 0) {
+      const t = (seaLevel - prev.y) / (p.y - prev.y)
+      const cx = prev.x + (p.x - prev.x) * t
+      const cz = prev.z + (p.z - prev.z) * t
+      if (!terrain.isWaterColumn(cx, cz)) {
+        errors.push({ kind: 'surface-crossing', s, x: cx, y: seaLevel, z: cz, message: `waterline crossing not in water at (${cx.toFixed(1)},${cz.toFixed(1)})` })
+      } else if (terrain.distanceToLand(cx, cz) > 3 + 1e-6) {
+        errors.push({ kind: 'surface-crossing', s, x: cx, y: seaLevel, z: cz, message: `waterline crossing ${terrain.distanceToLand(cx, cz).toFixed(1)}m from land (>3m) at (${cx.toFixed(1)},${cz.toFixed(1)})` })
+      }
+    }
+    prev = p
+  }
+  return errors
+}
+
+// The single Binh Minh Grand Prix loop. It begins and ends at the circular
+// arena on the former apartment land between the nursing home and the
+// grocery, in the middle of the city district (not out at sea), entered
+// through a main gate on its south side square-on to the main street.
+// Racers leave from the start line on the far (north) side of the arena
+// heading north, sweep east over the shore, north over the city, west
+// down the shop street, cross the square and the old garden site, circle
+// the whole city on the sky ribbon - over the back lane, the west park
+// and the pier - climb the sky spiral over the sea, roll back east over
+// the water, then dive BEHIND the northern mountain island: the ribbon
+// skirts its south edge high, climbs the corridor east of the island,
+// hairpins behind its north-east crest and dives back south along the
+// island's east shelf at a gentle grade - from the pier and the city
+// the island hides the descent, so the mountain view stays clean -
+// then unwinds into a long seabed exploration loop before climbing
+// out at the beach ramp. The homecoming
+// enters the arena from the east (left of the main gate) on its own
+// arrival line (finish gantry), crosses the arena floor and curves north
+// to close the loop at the start line. So the finish always arrives from
+// the sea, never across the roofs of the city, while the middle of the
+// lap is the sightseeing pass over the city.
+// The plan view threads only open corridors; every centreline sample clears
+// the buildings, houses, trees and mountain slopes checked in
+// grandPrixLand.test.ts. The underwater stretch stays in the open-water
+// gap east of the northern landforms, under only their flat base skirt.
 // y is the deck height in metres.
 export const grandPrixPath: readonly TrackPoint[] = [
-  { x: -58, z: 16.5, y: 0 },
-  { x: -57, z: 23, y: 3 },
-  { x: -52.5, z: 28.8, y: 4.8 },
-  { x: -44, z: 29.5, y: 6.2 },
-  { x: -36.5, z: 29.5, y: 6.6 },
-  { x: -32.5, z: 40, y: 9 },
-  { x: -32.5, z: 54, y: 11.5 },
-  { x: -24, z: 90, y: 16 },
-  { x: -58, z: 96, y: 20 },
-  { x: -90, z: 86, y: 16 },
-  { x: -128, z: 84, y: 20 },
-  { x: -140, z: 74, y: 19 },
-  { x: -156, z: 62, y: 15 },
-  { x: -166, z: 54, y: 18 },
-  { x: -168, z: 44, y: 19 },
-  { x: -168, z: 32, y: 16.5 },
-  { x: -163, z: 18, y: 12.5 },
-  { x: -152, z: 4, y: 10 },
-  { x: -144, z: -9, y: 12 },
-  { x: -128, z: -9, y: 8 },
-  { x: -116, z: -3, y: 11 },
-  { x: -104, z: -8, y: 7.5 },
-  { x: -92, z: -5, y: 6 },
-  { x: -80, z: -1, y: 4 },
-  { x: -71, z: 6, y: 4.5 },
-  { x: -64, z: 15, y: 2.2 },
+  // Start line inside the arena on the far (north) side from the main
+  // gate, heading north out of the arena, then east over the shore and
+  // south along the east side toward the shop street.
+  { x: -54, z: 62, y: 0 },
+  { x: -53.5, z: 66, y: 0.5 },
+  { x: -52, z: 70, y: 1.3 },
+  { x: -49.5, z: 72.5, y: 2.2 },
+  { x: -46, z: 74, y: 3.2 },
+  { x: -42.5, z: 73.5, y: 4.2 },
+  { x: -39.5, z: 70.5, y: 5.2 },
+  { x: -36, z: 64, y: 6.0 },
+  { x: -34.5, z: 58, y: 6.5 },
+  { x: -34, z: 52, y: 6.8 },
+  { x: -34.5, z: 46, y: 7.0 },
+  { x: -36, z: 40, y: 7.0 },
+  { x: -37, z: 35, y: 6.7 },
+  { x: -37.4, z: 33, y: 6.4 },
+  { x: -38.2, z: 31.2, y: 6.1 },
+  { x: -39.8, z: 30, y: 6.2 },
+  // Shop street, heading west between the shops and the square.
+  { x: -42, z: 29.6, y: 6.8 },
+  { x: -44, z: 28.8, y: 7.4 },
+  { x: -48, z: 28, y: 8.6 },
+  { x: -52, z: 27, y: 9.4 },
+  { x: -56, z: 25.6, y: 10.2 },
+  // Across the square and the paved old-garden site, then the back lane.
+  { x: -58.5, z: 24.5, y: 11.2 },
+  { x: -59.5, z: 21.5, y: 10.8 },
+  { x: -60.5, z: 18.5, y: 10.3 },
+  { x: -62, z: 16, y: 10.6 },
+  { x: -64, z: 14, y: 11.4 },
+  { x: -67, z: 12.5, y: 12.3 },
+  { x: -70, z: 11.4, y: 13.2 },
+  { x: -73, z: 10.6, y: 14.0 },
+  { x: -76, z: 10.2, y: 14.9 },
+  // Sweep north-west over the park and the west district.
+  { x: -84, z: 9, y: 14.7 },
+  { x: -93, z: 10, y: 14.1 },
+  { x: -103, z: 13, y: 13.9 },
+  { x: -113, z: 18, y: 13.9 },
+  { x: -122, z: 25, y: 14.1 },
+  { x: -130, z: 33, y: 14.2 },
+  // Roller-coaster crests and troughs on the west skyline.
+  { x: -138, z: 43, y: 9.5 },
+  { x: -144, z: 53, y: 14.5 },
+  { x: -147, z: 63, y: 10.0 },
+  { x: -146, z: 73, y: 14.2 },
+  { x: -142, z: 81, y: 17.0 },
+  { x: -134, z: 83, y: 19.0 },
+  { x: -126, z: 82, y: 20.0 },
+  ...skySpiral,
+  // Long sea run back east, staying high until clear of the spiral's own
+  // loops. The descent now happens BEHIND the northern mountain island
+  // (footprint x -57..45, z 90..152): the ribbon skirts its south edge
+  // high and clear, climbs the corridor east of the island (x ~47-54,
+  // clear of its east shelf at x=45.5), hairpins behind its north-east
+  // corner and dives back south along the east corridor at a gentle
+  // ~8 degrees, crossing the waterline ~2.5 m east of the island edge
+  // (x ~48, z ~109). From the pier and the city the island itself hides
+  // the whole descent, so the mountain scenery stays unobstructed.
+  { x: -106, z: 85, y: 34.6 },
+  { x: -96, z: 88, y: 32.5 },
+  { x: -86, z: 90, y: 28.5 },
+  { x: -76, z: 91, y: 25 },
+  { x: -66, z: 91, y: 21.5 },
+  { x: -57, z: 91, y: 18.5 },
+  { x: -49, z: 90.5, y: 15.5 },
+  { x: -38, z: 88, y: 14.2 },
+  { x: -26, z: 89, y: 13 },
+  { x: -14, z: 90.5, y: 12 },
+  { x: -2, z: 92.5, y: 11 },
+  { x: 10, z: 95, y: 10.2 },
+  { x: 22, z: 99, y: 9.4 },
+  { x: 34, z: 104, y: 8.6 },
+  { x: 44, z: 111, y: 7.8 },
+  { x: 52, z: 122, y: 6.8 },
+  { x: 55, z: 134, y: 6.0 },
+  { x: 56, z: 146, y: 5.3 },
+  // Hairpin behind the island's north-east corner as a sampled
+  // circular arc (centre (49, 152), r 7, every ~22 degrees, lanes
+  // x~56 northbound / x~42-44 southbound) so the reversal spreads
+  // evenly over ~26 m of arc with no heading snap.
+  { x: 56, z: 152, y: 4.9 },
+  { x: 55.5, z: 154.7, y: 4.7 },
+  { x: 53.9, z: 156.9, y: 4.5 },
+  { x: 51.7, z: 158.5, y: 4.3 },
+  { x: 49, z: 159, y: 4.1 },
+  { x: 46.3, z: 158.5, y: 3.9 },
+  { x: 44.1, z: 156.9, y: 3.7 },
+  { x: 42.5, z: 154.7, y: 3.5 },
+  { x: 42, z: 152, y: 3.4 },
+  // Southbound dive along the east corridor: ~1.4 m of drop per 10 m
+  // (~8 degrees) until the waterline crossing between the y -1.0 and
+  // y -2.5 points, ~1 m east of the island edge, then settling onto
+  // the sand bed. No below-sea sample is ever under a land column.
+  { x: 44, z: 146, y: 3.2 },
+  { x: 45.5, z: 136, y: 1.9 },
+  { x: 46.5, z: 126, y: 0.5 },
+  { x: 46.5, z: 116, y: -1.0 },
+  { x: 46, z: 106, y: -2.5 },
+  { x: 47, z: 98, y: -4.0 },
+  { x: 40, z: 90, y: -5.0 },
+  // Long winding seabed exploration: west on the north leg, a wide
+  // hairpin at the west end, back east, south at the far hairpin,
+  // then west along the south leg to the beach ramp climb-out.
+  { x: 28, z: 83, y: -5.7 },
+  { x: 14, z: 79, y: -6.0 },
+  { x: 0, z: 76, y: -6.1 },
+  { x: -14, z: 74.5, y: -6.1 },
+  { x: -21, z: 73, y: -6.0 },
+  // West underwater hairpin as sampled arc points so the heading
+  // reverses evenly over ~14 m instead of snapping at one apex.
+  { x: -26, z: 71.5, y: -5.9 },
+  { x: -29, z: 68.5, y: -5.8 },
+  { x: -28, z: 65, y: -5.8 },
+  { x: -25, z: 62.5, y: -5.9 },
+  { x: -12, z: 62, y: -5.95 },
+  { x: 2, z: 62, y: -6.05 },
+  { x: 14, z: 61.5, y: -6.05 },
+  { x: 26, z: 60, y: -5.95 },
+  { x: 34, z: 56, y: -5.85 },
+  { x: 35, z: 51, y: -5.7 },
+  { x: 29.5, z: 46.5, y: -5.6 },
+  { x: 20, z: 44, y: -5.55 },
+  { x: 9, z: 45, y: -5.5 },
+  { x: -2, z: 47, y: -5.4 },
+  { x: -12, z: 50, y: -5.3 },
+  { x: -19, z: 53, y: -5.05 },
+  { x: -23, z: 55.5, y: -4.7 },
+  // Seabed run west, then climb the stepped beach ramp (BEACH_RAMP below,
+  // built in city.ts) at a steady ~23 degrees: the deck follows the ramp
+  // surface 0.55 m above it, breaks the surface in the water just off the
+  // emerged beach (~1.5 m from land), and reaches the land edge already
+  // above the quay top. No below-sea sample is ever under land, and no
+  // vertical climb from seabed to land remains.
+  { x: -26, z: 56.2, y: -3.7 },
+  { x: -28, z: 56.5, y: -2.9 },
+  { x: -31, z: 56.3, y: -1.65 },
+  { x: -34, z: 56.2, y: -0.4 },
+  { x: -36.8, z: 56.6, y: 0.5 },
+  { x: -40, z: 58, y: 0.5 },
+  // Enter the arena from the east (the left side seen from the main
+  // gate) on the arrival line, through the tier gap (crossing the tier
+  // ring at ~21 degrees): west across the arena floor past the finish
+  // line, then a wide floor arc north to the start line.
+  { x: -44, z: 58, y: 0.35 },
+  { x: -48.4, z: 57.6, y: 0.3 },
+  { x: -51.5, z: 58, y: 0.2 },
+  { x: -53.4, z: 59.4, y: 0.1 },
 ]
 
 export function segmentLength(a: TrackPoint, b: TrackPoint): number {
@@ -57,41 +361,43 @@ export function segmentLength(a: TrackPoint, b: TrackPoint): number {
 // chair can carve like a racing line instead of snapping heading at each
 // vertex. Custom point sets in tests keep the raw polyline behaviour.
 function chaikin(points: readonly TrackPoint[], iterations = 4): TrackPoint[] {
-  // Smooth the plan view only; heights are then re-sampled from the raw
-  // loop by arc-length fraction so roller peaks/valleys and the ground
-  // start line keep their designed profile instead of being flattened.
-  let pts: TrackPoint[] = points.map((p) => ({ ...p }))
-  for (let iter = 0; iter < iterations; iter++) {
-    const out: TrackPoint[] = []
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i]
-      const b = pts[(i + 1) % pts.length]
-      out.push(
-        { x: a.x * 0.75 + b.x * 0.25, y: a.y, z: a.z * 0.75 + b.z * 0.25 },
-        { x: a.x * 0.25 + b.x * 0.75, y: a.y, z: a.z * 0.25 + b.z * 0.75 },
-      )
-    }
-    pts = out
-  }
+  // Smooth the plan view only; heights are re-sampled from the raw loop
+  // so roller peaks/valleys and the ground start line keep their designed
+  // profile instead of being flattened. Each smoothed point carries the
+  // raw planar arc-length parameter of its parent segment through every
+  // iteration (0.75/0.25 blends of the parents' parameters), so its
+  // height is interpolated at its own lineage position on the raw loop.
+  // (The previous whole-loop arc-length-fraction mapping lagged heights
+  // behind the plan wherever corners concentrated the shortening —
+  // metres of run on the sea descent — which put the driven deck below
+  // the beach ramp surface and the waterline crossing far from shore.)
   const planar = (a: TrackPoint, b: TrackPoint) => Math.hypot(b.x - a.x, b.z - a.z)
   const rawCum: number[] = [0]
   for (let i = 0; i < points.length; i++) rawCum.push(rawCum[i] + planar(points[i], points[(i + 1) % points.length]))
   const rawTotal = rawCum[rawCum.length - 1]
-  let smoothTotal = 0
-  const cum: number[] = [0]
-  for (let i = 0; i < pts.length; i++) {
-    smoothTotal += planar(pts[i], pts[(i + 1) % pts.length])
-    cum.push(smoothTotal)
+  let items = points.map((p, i) => ({ x: p.x, z: p.z, param: rawCum[i] }))
+  for (let iter = 0; iter < iterations; iter++) {
+    const out: typeof items = []
+    for (let i = 0; i < items.length; i++) {
+      const a = items[i]
+      const b = items[(i + 1) % items.length]
+      const bParam = i === items.length - 1 ? rawTotal : b.param
+      out.push(
+        { x: a.x * 0.75 + b.x * 0.25, z: a.z * 0.75 + b.z * 0.25, param: a.param * 0.75 + bParam * 0.25 },
+        { x: a.x * 0.25 + b.x * 0.75, z: a.z * 0.25 + b.z * 0.75, param: a.param * 0.25 + bParam * 0.75 },
+      )
+    }
+    items = out
   }
-  return pts.map((p, i) => {
-    const target = (cum[i] / smoothTotal) * rawTotal
+  return items.map((p) => {
+    const target = Math.max(0, Math.min(rawTotal, p.param))
     let seg = 0
     while (seg < points.length - 1 && rawCum[seg + 1] < target) seg++
     const a = points[seg]
     const b = points[(seg + 1) % points.length]
     const segLen = rawCum[seg + 1] - rawCum[seg]
     const t = segLen > 0 ? Math.max(0, Math.min(1, (target - rawCum[seg]) / segLen)) : 0
-    return { ...p, y: a.y + (b.y - a.y) * t }
+    return { x: p.x, y: a.y + (b.y - a.y) * t, z: p.z }
   })
 }
 
@@ -151,14 +457,15 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
 
 export type SectorCheckpoint = { sector: number; at: number }
 
-// Four evenly spaced sector checkpoints around the loop.
-export function sectorCheckpoints(points: readonly TrackPoint[] = grandPrixPath, sectors = 4): SectorCheckpoint[] {
+// The race runs as a single section: one checkpoint at the start line and
+// sectorAt always reports section 0. No sector timing splits the lap.
+export function sectorCheckpoints(points: readonly TrackPoint[] = grandPrixPath, sectors = 1): SectorCheckpoint[] {
   const length = trackLength(points)
   return Array.from({ length: sectors }, (_, sector) => ({ sector, at: (length * sector) / sectors }))
 }
 
 // Which sector a wrapped arc distance is in, for lap/sector timing.
-export function sectorAt(s: number, points: readonly TrackPoint[] = grandPrixPath, sectors = 4): number {
+export function sectorAt(s: number, points: readonly TrackPoint[] = grandPrixPath, sectors = 1): number {
   const length = trackLength(points)
   if (length <= 0) return 0
   const wrapped = ((s % length) + length) % length
