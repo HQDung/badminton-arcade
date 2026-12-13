@@ -8,6 +8,11 @@ export const rodY = 97
 const stepMs = 10
 const castSpeed = 0.42
 export const lessonHoldMs = 1600
+export const stumbleMs = 1800
+export const impactMs = stumbleMs + 450
+export const splashMs = impactMs + 1550
+export const stealMs = 1500
+export const retreatMs = 950
 export const biteMs = 1000
 export const landingMs = 650
 export const celebrationMs = 1200
@@ -80,8 +85,12 @@ export type FishingRun = {
   feedbackAt: number
 }
 
+export function stealingRod(run: FishingRun) {
+  return run.phase === 'rescue' && run.motion - run.feedbackAt < stealMs
+}
+
 export function tugRod(run: FishingRun) {
-  if (run.phase !== 'rescue' || run.tugs >= 3) return false
+  if (run.phase !== 'rescue' || stealingRod(run) || run.tugs >= 3) return false
   run.tugs++
   run.tugAt = run.motion
   return true
@@ -308,7 +317,7 @@ function updateFight(run: FishingRun, delta: number) {
       run.slack = 32
     }
     if (run.slips >= 2) {
-      fish.readyAt = run.motion + 1800
+      fish.readyAt = run.motion + splashMs + 750
       run.caught = null
       resetLine(run)
       run.runaway = fish
@@ -354,7 +363,7 @@ function updateFishing(run: FishingRun, delta: number) {
   run.motion += delta
   if (run.phase === 'rescue') {
     moveFreeFish(run)
-    if (run.tugs === 3 && run.motion - run.tugAt >= 600) {
+    if (run.tugs === 3 && run.motion - run.tugAt >= retreatMs) {
       run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
       run.feedback = null
     }
@@ -390,7 +399,7 @@ function updateFishing(run: FishingRun, delta: number) {
     return
   }
   if (run.phase === 'splash') {
-    if (run.motion - run.feedbackAt >= 1050) {
+    if (run.motion - run.feedbackAt >= splashMs) {
       run.runaway = null
       run.phase = run.elapsed >= fishingTime ? 'done' : 'aim'
     } else {

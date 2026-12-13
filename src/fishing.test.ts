@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { drawFestivalPhoto } from './fishingArt.hot'
 import { fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
-import { biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
+import { splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
@@ -69,14 +69,18 @@ describe('Sunset Catch', () => {
     stepFishing(run, 2000)
     expect(run).toMatchObject({ phase: 'rescue', feedback: 'octopus', tugs: 0 })
     const elapsed = run.elapsed
-    stepFishing(run, 10000)
+    stepFishing(run, stealMs - (run.motion - run.feedbackAt) - 10)
+    expect(tugRod(run)).toBe(false)
+    stepFishing(run, 10)
     expect(castFishing(run)).toBe(false)
     for (let i = 0; i < 3; i++) {
       expect(tugRod(run)).toBe(true)
       stepFishing(run, 100)
     }
     expect(tugRod(run)).toBe(false)
-    stepFishing(run, 500)
+    stepFishing(run, retreatMs - 110)
+    expect(run.phase).toBe('rescue')
+    stepFishing(run, 10)
     expect(run).toMatchObject({ phase: 'aim', elapsed, score: 0 })
     expect(castFishing(run)).toBe(true)
   })
@@ -295,13 +299,14 @@ describe('festival giants', () => {
     expect(makeFishingRun(5, progress)).toMatchObject({ anchor: true })
   })
 
-  it('soaks one slip with the belt then restores the cast in 1050 ms after two slips', () => {
+  it('soaks one slip with the belt then restores the cast after the full overboard animation', () => {
     const run = hookGiant({ motor: true, album: 1 })
     run.held = true
     for (let i = 0; i < 650 && run.phase === 'fight'; i++) stepFishing(run, 10)
     expect(run).toMatchObject({ phase: 'splash', anchor: false, slips: 2, score: 50 })
     const timeLeft = run.elapsed
-    stepFishing(run, 1040)
+    stepFishing(run, splashMs - 10)
+    expect(run.runaway).toBeTruthy()
     expect(castFishing(run)).toBe(false)
     stepFishing(run, 10)
     expect(run.elapsed).toBe(timeLeft)
@@ -376,7 +381,7 @@ describe('festival giants', () => {
 
     startGrouper()
     run.held = true
-    stepFishing(run, 6500)
+    stepFishing(run, 5500 + splashMs)
     run.fish = [target('minnow', 190)]
     run.angle = 0.8
     castFishing(run)
@@ -388,7 +393,7 @@ describe('festival giants', () => {
 
     startGrouper()
     run.held = true
-    stepFishing(run, 6500)
+    stepFishing(run, 5500 + splashMs)
     expect(run.dockReaction).toBe('splash')
     startGrouper()
     while (run.phase === 'fight') {

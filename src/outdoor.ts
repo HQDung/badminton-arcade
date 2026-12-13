@@ -1,50 +1,16 @@
-export type VisitorPath = {
-  x: number
-  z: number
-  dx: number
-  dz: number
-  pace: number
-  pause?: number
-  faceHeading?: number
-}
-
-export type VisitorPose = {
-  x: number
-  z: number
-  heading: number
-  moving: boolean
-  waiting: boolean
-  bounceY: number
-  stride: number
-}
+import { writeButterflyPose, writeVisitorPose, type VisitorPath, type VisitorPose } from './outdoor.hot'
+export type { VisitorPath, VisitorPose } from './outdoor.hot'
 
 export function visitorStateAt(nowMs: number, path: VisitorPath, index: number, animate = true): VisitorPose {
-  const { x, z, dx, dz, pace, pause = 0, faceHeading } = path
-  const stride = nowMs * pace / 1000 + 2 * index
-  const length = Math.max(0.001, Math.hypot(dx, dz))
-  const returnAt = length + pause * pace
-  const cycle = length + returnAt
-  const phase = stride % cycle
-  const returning = phase >= returnAt
-  const waiting = animate && phase >= length && !returning
-  const portion = animate ? Math.min(1, (returning ? cycle - phase : phase) / length) : 0.45
-  const walkHeading = Math.atan2(-dx, -dz)
-  const heading = waiting && faceHeading !== undefined
-    ? faceHeading
-    : walkHeading + (animate && returning ? Math.PI : 0)
-  // Visitors paused in front of a stall bounce rhythmically instead of standing frozen.
-  const bounceY = waiting && faceHeading !== undefined
-    ? Math.abs(Math.sin(nowMs * 0.0085 + index * 1.4)) * 0.095
-    : 0
-  return {
-    x: x + portion * dx,
-    z: z + portion * dz,
-    heading,
-    moving: animate && !waiting,
-    waiting,
-    bounceY,
-    stride,
-  }
+  const out = { x: 0, z: 0, heading: 0, moving: false, waiting: false, bounceY: 0, stride: 0 }
+  writeVisitorPose(out, nowMs, path, index, animate)
+  return out
+}
+
+export function butterflyOffset(seed: number, nowMs: number) {
+  const out = { dx: 0, dy: 0, dz: 0, yaw: 0, flap: 0 }
+  writeButterflyPose(out, seed, nowMs)
+  return out
 }
 
 export function lanternGlowLevel(nightFactor: number) {
@@ -56,17 +22,6 @@ export function sailboatX(baseX: number, speed: number, nowMs: number, halfSpan 
   const span = halfSpan * 2
   const shifted = ((baseX + halfSpan + (nowMs / 1000) * speed) % span + span) % span
   return shifted - halfSpan
-}
-
-export function butterflyOffset(seed: number, nowMs: number) {
-  const t = nowMs * 0.0022 + seed * 1.7
-  return {
-    dx: Math.sin(t) * 0.55,
-    dy: 0.48 + Math.sin(t * 2.3) * 0.16,
-    dz: Math.cos(t * 0.85) * 0.48,
-    yaw: Math.atan2(Math.cos(t) * 0.55, -Math.sin(t * 0.85) * 0.48 * 0.85),
-    flap: Math.sin(nowMs * 0.028 + seed) * 0.65,
-  }
 }
 
 export function formatGateRecord(bestStreak: number) {

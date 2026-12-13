@@ -10,6 +10,7 @@ import { loadGlb } from './loadGlb'
 export type TunRig = {
   body: TransformNode
   head: TransformNode
+  eyes: { node: TransformNode; height: number }[]
   offArm: TransformNode
   arm: TunArm
   legs: [TunLeg, TunLeg]
@@ -33,6 +34,10 @@ function readRig(asset: AssetContainer): TunRig {
     joint.rotationQuaternion = Quaternion.Identity()
   }
   const normal = node('face_normal')
+  // The authored normal face has a row of four eye blocks above the blush and mouth.
+  const eyes = normal.getChildren().filter((child): child is TransformNode =>
+    'position' in child && (child as TransformNode).position.y > 0.24)
+    .map(node => ({ node, height: node.scaling.y }))
   const fire = node('face_fire')
   const miss = node('face_miss')
   const feather = node('feather')
@@ -47,7 +52,7 @@ function readRig(asset: AssetContainer): TunRig {
     feather.rotation.z = featherRest - (mood === 'miss' ? Math.PI / 3 : 0)
   }
   setMood('normal')
-  return { body, head, offArm, arm, legs: [legL, legR], setMood }
+  return { body, head, eyes, offArm, arm, legs: [legL, legR], setMood }
 }
 
 export async function loadTun(scene: Scene, athlete: Pick<ReturnType<typeof makeAthlete>, 'mountTun'>, onLoaded: () => void) {

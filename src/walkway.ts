@@ -25,6 +25,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
+import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunsetPosition } from './sunsetSky'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
@@ -617,9 +618,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (const dx of [-5.09, 5.09, -4.51, 4.51, -1.5, 1.5]) block('#eef6ea', dx, 0.014, 36.3, 0.04, 0.008, 4.64, fillers, 'plain')
   for (const side of [-1, 1]) block('#eef6ea', side * 3.295, 0.014, 36.3, 3.59, 0.008, 0.04, fillers, 'plain')
 
-  // Net along z at x=0: teal posts, white tape, line-system mesh.
-  for (const side of [-1, 1]) block('#1f6f6a', 0, 0.78, 36.3 + side * 2.45, 0.09, 1.56, 0.09)
-  block('#f2f4ee', 0, 1.53, 36.3, 0.05, 0.05, 4.9)
+  // Separate the tape and posts so they can fade together with the net.
+  const netParts: Mesh[] = []
+  for (const side of [-1, 1]) block('#1f6f6a', 0, 0.78, 36.3 + side * 2.45, 0.09, 1.56, 0.09, netParts)
+  block('#f2f4ee', 0, 1.53, 36.3, 0.05, 0.05, 4.9, netParts)
   const terraceNetLines: Vector3[][] = []
   for (let i = 0; i <= 24; i++) {
     const z = 33.86 + i * (4.88 / 24)
@@ -901,6 +903,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, fillers, 'plain'),
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
   )
+  const terraceFrame = merge(netParts, solid)
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
   const lampsMerged = merge(lamps, glow)
@@ -920,7 +923,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, terraceNet, deckNet,
+    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, terraceNet, terraceFrame, deckNet,
     fillersMerged, lampsMerged, gateSignMesh,
     villageWindowsMerged, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
@@ -1164,10 +1167,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const bfScale = Vector3.One()
   const bfQuat = Quaternion.Identity()
   const bfPos = Vector3.Zero()
+  const butterflyPose = butterflyOffset(0, 0)
   function updateButterflies(now: number) {
     for (let i = 0; i < butterflyAnchors.length; i++) {
       const anchor = butterflyAnchors[i]
-      const { dx, dy, dz, yaw, flap } = butterflyOffset(anchor.seed, now)
+      writeButterflyPose(butterflyPose, anchor.seed, now)
+      const { dx, dy, dz, yaw, flap } = butterflyPose
       Quaternion.FromEulerAnglesToRef(flap * 0.25, yaw, flap * 0.35, bfQuat)
       Matrix.ComposeToRef(bfScale, bfQuat, bfPos.set(anchor.x + dx, 0.24 + dy, anchor.z + dz), bfMat)
       bfMat.copyToArray(butterflyMatrices, i * 16)
@@ -1230,8 +1235,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       Matrix.ComposeToRef(boatScale.setAll(b.scale), boatQuat, boatPos.set(x, seaY + 0.02, b.z), boatMat)
       boatMat.copyToArray(boatMatrices, i * 16)
     }
-    sailboatMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
+    sailboatMesh.thinInstanceBufferUpdated('matrix')
   }
+  sailboatMesh.alwaysSelectAsActiveMesh = true
+  sailboatMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
   updateCoastalBoats(0)
   rendered.push(sailboatMesh)
 
@@ -1281,23 +1288,27 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     { x: 5.8, z: 26.2, dx: stalls.strings.x - 5.8, dz: stalls.strings.z - 26.2, pause: 2.8, faceHeading: 0, scale: 0.86, pace: 0.82, colors: ['#89a994', '#c6d9ae'] },
     { x: -14.3, z: 28.0, dx: 0, dz: 4.2, pause: 1.2, scale: 0.94, pace: 0.89, colors: ['#bb8167', '#ffccb1'] },
   ]
-  const visitorNodes = visitors.map(({ colors, scale, ...path }) => {
+  const visitorNodes = visitors.map(({ colors, scale, ...path }, index) => {
     const root = new TransformNode('club visitor', scene)
     root.scaling.setAll(scale)
-    const duck = makeDuck(scene, geometry, root, [colors[0], colors[1]])
+    const duck = makeDuck(scene, geometry, root, colors, index + 1)
     return { root, duck, path }
   })
+  const pose = visitorStateAt(0, visitors[0], 0)
   let lastVisitorFrame = 0
   function animateVisitors(now: number, moving = true) {
     stepShaderFx(now, moving && !reduced && fxState.waving, oceanSunGlint)
     if (moving && now - lastVisitorFrame < 50) return false
     lastVisitorFrame = now
-    visitorNodes.forEach(({ root, duck, path }, index) => {
-      const pose = visitorStateAt(now, path, index, moving)
+    const eye = scene.activeCamera?.globalPosition
+    for (let index = 0; index < visitorNodes.length; index++) {
+      const { root, duck, path } = visitorNodes[index]
+      writeVisitorPose(pose, now, path, index, moving)
       root.rotation.y = pose.heading
       root.position.set(pose.x, 0, pose.z)
-      duck.walk(pose.stride, pose.moving, pose.bounceY)
-    })
+      const near = eye && (eye.x - pose.x) ** 2 + (eye.z - pose.z) ** 2 < 18 ** 2
+      duck.walk(pose.stride, pose.moving, pose.bounceY, now * 0.001, moving && near)
+    }
     if (moving) {
       updateButterflies(now)
       updateCoastalBoats(now)
@@ -1325,6 +1336,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunsetKey.shadowMinZ = 1
   sunsetKey.shadowMaxZ = 130
   shadowGen.addShadowCaster(fillersMerged, false)
+  shadowGen.addShadowCaster(terraceFrame, false)
+  terraceFrame.receiveShadows = true
   shadowGen.addShadowCaster(shapes.round, false)
   shadowGen.addShadowCaster(shapes.conifer, false)
   shadowGen.addShadowCaster(shapes.slender, false)
@@ -1354,6 +1367,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   oceanMat.bumpTexture = waveBump
   fxBumps.push(waveBump)
+  scene.onDisposeObservable.addOnce(() => {
+    for (let i = fxClouds.length - 1; i >= 0; i--) {
+      const cloud = fxClouds[i]
+      if (cloud === summitCloudRoot || cloudMeshes.some(mesh => mesh === cloud)) fxClouds.splice(i, 1)
+    }
+    const index = fxBumps.indexOf(waveBump)
+    if (index >= 0) fxBumps.splice(index, 1)
+  })
   const oceanFresnel = new FresnelParameters()
   oceanFresnel.bias = 0.35
   oceanFresnel.power = 1.6
@@ -1471,6 +1492,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   apply()
   return {
     get hasPlazaGate() { return hasGate },
+    terraceFrame, terraceNet,
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
     animateVisitors,
@@ -1532,7 +1554,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       previousDockReaction = reaction
       previousDockStill = still
       animateFestivalDock(dockMotion, now, still, visible, x, z, reaction, now - reactAt, craneUnlocked)
-      dockDuck.walk(now * 0.0014, !still && visible)
+      dockDuck.walk(now * 0.0014, !still && visible, 0, now * 0.001, !still && visible)
       return visible
     },
     setEnabled(on: boolean) {

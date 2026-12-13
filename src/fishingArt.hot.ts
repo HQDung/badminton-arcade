@@ -1,7 +1,7 @@
 import { paintHarbour } from './voxelCatch.hot'
-import { danceFloor, discoShark, rodThief } from './fishingShow.hot'
+import { danceFloor, discoShark, rodThief, spray } from './fishingShow.hot'
 import { paintTide, paintWake } from './tide.hot'
-import { catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, giantAvailable, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
+import { impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, giantAvailable, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
 function loaded(image: Atlas) {
@@ -133,6 +133,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.fillStyle = '#795b8c'
     ctx.fillRect(0, 0, fishingWidth, shoreLift + 1)
     ctx.translate(0, shoreLift)
+  }
+  const impactAge = run.motion - run.feedbackAt - impactMs
+  if (!reduced && run.phase === 'splash' && impactAge >= 0 && impactAge < 220) {
+    const shake = 6 * (1 - impactAge / 220)
+    ctx.translate(-shake, shake * (Math.sin(impactAge / 14) - 1))
+    ctx.scale(1 + shake / 320, 1 + shake / (surface + depth * waterScale) * 2)
   }
   ctx.imageSmoothingEnabled = true
   if (loaded(art.sea)) ctx.drawImage(art.sea, 0, surface, fishingWidth, depth * waterScale)
@@ -431,6 +437,19 @@ function paintCrane(ctx: CanvasRenderingContext2D, x: number, y: number, scale: 
   ctx.restore()
 }
 
+// Crop just the head so limbs can move independently of the seated sprite.
+function anglerHead(ctx: CanvasRenderingContext2D, shore: Atlas | null, voxel = false) {
+  if (shore) {
+    if (voxel) ctx.drawImage(shore, 414, 1192, 118, 74, -30, -46, 59, 37)
+    else ctx.drawImage(shore, 398, 1156, 92, 88, -23, -53, 46, 44)
+  } else {
+    ctx.fillStyle = '#ffc49b'
+    ctx.fillRect(-14, -36, 28, 27)
+    ctx.fillStyle = '#412e4f'
+    ctx.fillRect(6, -30, 5, 7)
+  }
+}
+
 function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, scale: number, surface: number,
   age: number, reduced: boolean, feedback: FishingRun['feedback'], photo = false, shore: Atlas | null = null, fish: FishingArt | null = null, unit = 2.2) {
   const fighting = run.phase === 'fight'
@@ -490,35 +509,65 @@ function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, sc
     ctx.fillRect(325, surface + 4, 4, 18)
   }
   if (splashing) {
-    if (!reduced && run.runaway && age < 800) {
-      const x = 390 + 300 * (age / 800) ** 2
-      const headY = surface + 86 + 0.14 * age
-      if (age < 470) {
-        ctx.beginPath()
-        const t = age / 470
-        ctx.moveTo(244 + t * 100 + 87 * Math.cos(t * 2.6),
-          100 * scale + 86 * t * t - 50 * Math.sin(t * Math.PI) + 87 * Math.sin(t * 2.6))
-        ctx.lineTo(x, headY)
-        strokeLine(ctx, '#ff947c', unit)
-      }
-      if (fish) paintAtlasFish(ctx, fish, run.runaway.kind, x, headY, unit, 1, Math.floor(age / 80) % 2)
-      else paintFish(ctx, run.runaway, x, headY, null, unit, 0)
+    const impact = age - impactMs
+    const slip = Math.min(1, age / stumbleMs)
+    const flight = Math.max(0, (age - stumbleMs) / (impactMs - stumbleMs))
+    const x = 242 + 47 * slip + 91 * flight
+    const bodyY = (95 + 41 * flight * flight - 54 * Math.sin(Math.PI * flight)) * scale
+    const pullX = 404 + slip * 52 + 290 * Math.max(0, impact / 840) ** 2
+    const pullY = surface + (86 + 10 * Math.sin(age / 80)) * scale
+    if (!reduced && run.runaway && impact < 840) {
+      if (fish) paintAtlasFish(ctx, fish, run.runaway.kind, pullX, pullY, unit, 1, Math.floor(age / 100) % 2)
+      else paintFish(ctx, run.runaway, pullX, pullY, null, unit, 0)
     }
-    if (!reduced && age < 470) {
-      const t = age / 470
+    if (!reduced && impact < 0) {
+      const wave = Math.sin(age / 70)
+      const lean = slip * 0.56 + wave * 0.14 + flight * 1.55
+      ctx.beginPath()
+      ctx.moveTo(x + 90 * Math.cos(lean), bodyY + 90 * scale * Math.sin(lean))
+      ctx.lineTo(pullX, pullY)
+      strokeLine(ctx, '#ff947c', unit)
       ctx.save()
-      ctx.translate(244 + t * 100, 100 * scale + 86 * t * t - 50 * Math.sin(t * Math.PI))
-      ctx.rotate(t * 2.6)
-      if (shore) shoreLayer(ctx, shore, 4, scale, -244, -100 * scale)
-      else {
-        ctx.fillStyle = '#69ceba'
-        ctx.fillRect(-16, -4, 32, 35)
-        ctx.fillStyle = '#ffc49b'
-        ctx.fillRect(-13, -29, 26, 25)
+      ctx.translate(x, bodyY)
+      ctx.scale(1, scale)
+      ctx.rotate(lean)
+      ctx.lineCap = 'round'
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.save()
+        ctx.translate(side * 8, 12)
+        ctx.rotate(side * (0.45 + wave * 0.93))
+        ctx.fillStyle = '#412e4f'
+        ctx.fillRect(-5, 0, 11, 21)
+        ctx.fillStyle = '#fff2cf'
+        ctx.fillRect(-5, 17, 16, 7)
+        ctx.restore()
       }
-      ctx.fillStyle = '#ffda6f'
-      ctx.fillRect(17, -9, 70, 5)
+      ctx.fillStyle = '#167078'
+      ctx.fillRect(-17, -10, 34, 26)
+      ctx.fillStyle = '#40d1b1'
+      ctx.fillRect(-12, -9, 27, 21)
+      anglerHead(ctx, shore, fish?.voxel)
+      ctx.save()
+      ctx.translate(-13, -4)
+      ctx.rotate(0.45 + 1.22 * wave)
+      ctx.fillStyle = '#ffbd86'
+      ctx.fillRect(-33, -5, 33, 10)
+      ctx.fillRect(-39, -8, 13, 15)
       ctx.restore()
+      ctx.beginPath()
+      ctx.moveTo(10, 0)
+      ctx.quadraticCurveTo(67, -24 + wave * 7, 90, 0)
+      ctx.strokeStyle = '#ffda6f'
+      ctx.lineWidth = 6
+      ctx.stroke()
+      ctx.fillStyle = '#ffbd86'
+      ctx.fillRect(6, -10, 27, 10)
+      ctx.restore()
+      if (age < 900) {
+        ctx.fillStyle = '#ff524b'
+        ctx.fillRect(x + 38, bodyY - 68 * scale, 9, 21 * scale)
+        ctx.fillRect(x + 38, bodyY - 43 * scale, 9, 8 * scale)
+      }
     }
     const duckX = reduced ? 116 : 218 - Math.min(115, age * 0.14)
     ctx.fillStyle = '#f3c657'
@@ -530,20 +579,19 @@ function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, sc
     ctx.fillRect(duckX - 19, y - 9, 16, 5)
     ctx.fillStyle = '#fcdfae'
     ctx.fillRect(duckX - 20, y - 4, 17, 2)
-    ctx.fillStyle = '#b9f4e6'
-    if (!reduced && age < 380) return
-    const lift = reduced ? 0 : 65 * Math.sin(Math.PI * (age - 380) / 670)
-    for (let i = -3; i <= 3; i++) ctx.fillRect(317 + i * 13, surface - lift + Math.abs(i) * 4, 8, 10)
-    ctx.fillStyle = '#e6a86d'
-    ctx.fillRect(290, surface + 21, 20, 6)
-    ctx.fillStyle = '#69ceba'
-    ctx.fillRect(305, surface + 14, 20, 8)
-    if (age >= 450 || reduced) {
-      ctx.fillStyle = '#ffc49b'
-      ctx.fillRect(303, surface - 15, 23, 16)
-      ctx.fillStyle = '#69ceba'
-      ctx.fillRect(300, surface - 23, 20, 7)
+    if (impact >= 430 || reduced) {
+      const rise = reduced ? 1 : Math.min(1, (impact - 430) / 360)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(330, 0, 100, surface + 9)
+      ctx.clip()
+      ctx.translate(380, surface + 56 - 46 * rise + (reduced ? 0 : 3 * Math.sin(age / 90)))
+      anglerHead(ctx, shore, fish?.voxel)
+      ctx.restore()
+      ctx.fillStyle = '#b9f4e6'
+      ctx.fillRect(345, surface + 8, 70, 4)
     }
+    if (!reduced) spray(ctx, 380, surface, impact / 890)
   }
   const served = run.motion - run.orderAt < 1200 && !photo
   if ((!shore && (landed || served)) || (age < 1000 && feedback === 'lid')) {
