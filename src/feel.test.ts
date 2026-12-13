@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  returnAccent,
   cameraNudgeAt,
   cameraNudgeMs,
   canTapRetry,
@@ -138,4 +139,12 @@ describe('Đợt 1 — Cảm giác Flappy Bird & Đèn mốc chuỗi Minecraft',
     // Does not spam after already celebrated in the same run
     expect(shouldTriggerRecordFireworks(10, 8, true)).toBe(false)
   })
+})
+
+it('matches contact feedback to the awarded return even when fire resets charge', () => {
+  const hit = { fireSmash: false, clutchSave: false, perfectCharge: 0 }
+  expect(returnAccent(hit)).toBe('good')
+  expect(returnAccent({ ...hit, perfectCharge: 2 })).toBe('perfect')
+  expect(returnAccent({ ...hit, clutchSave: true })).toBe('clutch')
+  expect(returnAccent({ ...hit, fireSmash: true })).toBe('fire')
 })

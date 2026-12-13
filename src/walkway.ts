@@ -3,6 +3,9 @@ import { festivalProgressEvent, festivalReturnEvent, fishingPhotoKey, fishingPho
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
+import { stepFlocks, stepSeaBreeze } from './seaBreeze.hot'
+import { dressCoast } from './coastalDetails'
+import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Constants } from '@babylonjs/core/Engines/constants'
@@ -23,7 +26,7 @@ import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
-import { birdOffset, butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
+import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunsetPosition } from './sunsetSky'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
@@ -64,7 +67,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     return originals
   }
 
-  function tint(mesh: Mesh, hex: string, pat: BlockPattern = blockPattern(hex)) {
+  function tint(mesh: Mesh, hex: string, pat: BlockPattern = blockPattern(hex), flutter = 0) {
     const { r, g, b } = Color3.FromHexString(hex)
     const count = mesh.getTotalVertices()
     const colors = new Float32Array(count * 4)
@@ -73,7 +76,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     // Pattern id per vertex in UV2.u — UV2 survives Mesh.MergeMeshes, custom kinds do not.
     const uv2 = new Float32Array(count * 2)
     const index = patternIndex(pat)
-    for (let i = 0; i < count; i++) uv2[i * 2] = index
+    for (let i = 0; i < count; i++) {
+      uv2[i * 2] = index
+      uv2[i * 2 + 1] = flutter
+    }
     mesh.setVerticesData(VertexBuffer.UV2Kind, uv2)
     return mesh
   }
@@ -203,6 +209,17 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   plazaFloor.freezeWorldMatrix()
   // Warm sunlit stone spine accents & planted grass island pads (merged into fillers = 0 extra draw calls).
   block('#cf9c74', 0, 0.002, 29.5, 3.6, 0.016, 19.4)
+  // Inlaid sandstone borders stop short of the terrace court.
+  for (const side of [-1, 1]) {
+    const x = side * 1.64
+    block('#995e46', x, 0.011, 28.3, 0.19, 0.008, 10.4, fillers, 'plain')
+    block('#f3c58b', x, 0.016, 28.3, 0.09, 0.004, 10.4, fillers, 'plain')
+    for (let i = 0; i < 9; i++) {
+      const z = 23.5 + i * 1.2
+      block('#ffe1ac', x, 0.019, z, 0.21, 0.006, 0.21, fillers, 'plain').rotation.y = Math.PI / 4
+      block(i % 2 ? '#428e89' : '#c45c45', x, 0.023, z, 0.13, 0.005, 0.13, fillers, 'plain').rotation.y = Math.PI / 4
+    }
+  }
   for (const sx of [-9.3, 9.3]) {
     block('#4d6e38', sx, 0.003, 28.5, 12.9, 0.018, 7.6, fillers, 'grass')
     block('#688c46', sx, 0.014, 28.5, 12.3, 0.012, 7, fillers, 'grass')
@@ -720,8 +737,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // two voxel racket heads with string grids flanking a white voxel shuttlecock.
   // Own batch: the gate has no procedural fallback, so the sign only appears once the GLB is placed.
   const gateSignParts: Mesh[] = []
-  const signBlock = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
-    const mesh = tint(box('gate sign block', x, y, z, w, h, d, solid), hex)
+  const signBlock = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, flutter = 0) => {
+    const mesh = tint(box('gate sign block', x, y, z, w, h, d, solid), hex, flutter ? 'plain' : undefined, flutter)
     gateSignParts.push(mesh)
     return mesh
   }
@@ -752,6 +769,33 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     signBlock('#f6efe2', 0, 2.86, zOut, 0.09, 0.09, 0.02)
     signBlock('#f6efe2', 0, 2.97, zOut, 0.16, 0.07, 0.02)
     signBlock('#f6efe2', 0, 3.07, zOut, 0.24, 0.07, 0.02)
+  }
+
+  // The two strings share the gate batch, so missing gate art never leaves floating flags.
+  const pennants = ['#f96d56', '#ffe5a2', '#41b9ae', '#ffc04c']
+  for (const lamp of scenery.lamps.slice(0, 2)) {
+    const { x, z } = centre(lamp)
+    const side = Math.sign(x)
+    const gateX = side * 1.25
+    signBlock('#67473b', gateX, 3.38, 26.6, 0.085, 0.85, 0.085)
+    signBlock('#67473b', x, 3.12, z, 0.085, 0.84, 0.085)
+    signBlock('#ffc04c', x, 3.56, z, 0.15, 0.13, 0.15)
+    let anchor = vector(gateX, 3.77, 26.6)
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 9
+      const next = vector(gateX + (x - gateX) * t, 3.77 - 0.27 * t - 1.26 * t * (1 - t), 26.6 + (z - 26.6) * t)
+      signBeam('#67473b', anchor, next, 0.035)
+      // Leave the sightlines to the juice and stringing signs clear.
+      if (i >= 4 && i < 9) {
+        const mid = anchor.add(next).scaleInPlace(0.5)
+        for (let row = 0; row < 3; row++) {
+          const flag = signBlock(pennants[(i + side) % pennants.length], mid.x, mid.y - 0.045 - row * 0.1, mid.z,
+            0.32 - row * 0.1, 0.11, 0.045, (row + 0.5) / 2.5)
+          flag.rotation.y = -Math.atan2(next.z - anchor.z, next.x - anchor.x)
+        }
+      }
+      anchor = next
+    }
   }
 
   // Blocky Minecraft sunset lanterns mounted along lamp posts, entrance archway, seawall rail & balcony corners.
@@ -863,11 +907,24 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     return { ...piece, model: null as TransformNode | null }
   })
 
+  dressCoast(
+    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, fillers, 'plain'),
+    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
+  )
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
   const lampsMerged = merge(lamps, glow)
   const fillersMerged = merge(fillers, solid)
-  const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.villageWindows[0].material)
+  const reef: Mesh[] = []
+  const beacon = buildCoastalLight(
+    (hex, x, y, z, w, h, d, pat) => block(hex, x, y, z, w, h, d, reef, pat),
+    seaY,
+  )
+  courtyard.villageWindows.push(box('beacon', beacon.x, beacon.y, beacon.z,
+    beacon.width, beacon.height, beacon.width, courtyard.winMat))
+  const lighthouse = merge(reef, solid)
+  lighthouse.name = 'festival headland lighthouse'
+  const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.winMat)
   const cityWindowsMerged = merge(city.windows, glow)
   const cloudMeshes = [
     merge(courtyard.sunsetClouds, courtyard.sunsetClouds[0].material),
@@ -876,7 +933,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const rendered: Mesh[] = [
     skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, terraceNet, deckNet,
     fillersMerged, lampsMerged, gateSignMesh,
-    villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra,
+    villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
@@ -894,12 +951,13 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
   glowLayer.intensity = 0.38
-  for (const mesh of [lanternMesh, sunMesh, villageWindowsMerged, cityWindowsMerged]) {
+  for (const mesh of [lanternMesh, sunMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged]) {
     glowLayer.addIncludedOnlyMesh(mesh)
   }
   // Per-mesh bloom strength: keep the sun from blowing out into a white disc.
   const glowFactors = new Map<AbstractMesh, number>([
     [sunMesh, 0.3],
+    [lampsMerged, 0.5],
     [lanternMesh, 1.0],
     [villageWindowsMerged, 0.8],
     [cityWindowsMerged, 0.75],
@@ -908,14 +966,18 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
     const factor = glowFactors.get(mesh) ?? 1
     const emissive = (material as { emissiveColor?: Color3 } | null)?.emissiveColor ?? glowWhite
+    if (mesh === lampsMerged) {
+      result.set(factor, factor * 0.64, factor * 0.24, 1)
+      return
+    }
     result.set(emissive.r * factor, emissive.g * factor, emissive.b * factor, 1)
   }
 
   const lite: Mesh[] = []
 
   // Three stepped Minecraft voxel tree shapes, each one mesh drawn once for all its instances.
-  function shape(name: string, parts: ([Mesh, string] | [Mesh, string, BlockPattern])[]) {
-    for (const [mesh, hex, pat] of parts) tint(mesh, hex, pat)
+  function shape(name: string, parts: [Mesh, string, BlockPattern?, number?][]) {
+    for (const [mesh, hex, pat, flutter] of parts) tint(mesh, hex, pat, flutter)
     const mesh = Mesh.MergeMeshes(parts.map(([part]) => part), true)!
     mesh.name = name
     mesh.material = solid
@@ -992,6 +1054,25 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     rendered.push(placed)
   }
 
+  // Small tufts outside the planters, independent of the loaded flower models.
+  const sedge = shape('plaza border sedge', [
+    [vBox(0, 0.09, 0, 0.09, 0.18, 0.09), '#94b94e', 'plain'],
+    [vBox(-0.09, 0.055, 0.04, 0.1, 0.11, 0.09), '#58873c', 'plain'],
+    [vBox(0.08, 0.065, -0.03, 0.08, 0.13, 0.08), '#c6cf63', 'plain'],
+  ])
+  const tufts = scenery.flowerBeds.flatMap((bed, i) => {
+    const { x, z, hx, hz } = centre(bed)
+    return Array.from({ length: 10 }, (_, j) => {
+      const size = 0.65 + (j * 7 + i) % 5 * 0.18
+      return {
+        x: x + (j % 2 ? 1 : -1) * (hx - 0.23 + 0.045 * Math.sin(j + i)),
+        y: 0.218, z: z + (Math.floor(j / 2) - 2) * (hz - 0.25) * 0.46,
+        scale: [size, size, size], turn: j * 2.4 + i,
+      }
+    })
+  })
+  lite.push(place(sedge, tufts))
+
   function radial(name: string, rgb: string, alpha: number) {
     const texture = new DynamicTexture(name, { width: 64, height: 64 }, scene, true)
     const ctx = texture.getContext()
@@ -1025,11 +1106,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const blobs: { x: number; z: number; scale: number[] }[] = []
   const radius = { round: 1.2, conifer: 1, slender: 0.65 }
   for (const tree of scenery.trees.slice(0, -2)) blobs.push({ x: tree.x, z: tree.z, scale: Array(3).fill(radius[tree.kind] * tree.size) })
-  for (const rect of [...scenery.benches, ...scenery.chairs, stalls.juice.bounds, stalls.strings.bounds]) {
+  for (const rect of [...scenery.benches, ...scenery.chairs, ...scenery.flowerBeds, ...scenery.planters, scenery.bike, stalls.juice.bounds, stalls.strings.bounds]) {
     const { x, z, hx, hz } = centre(rect)
     blobs.push({ x, z, scale: [hx + 0.35, 1, hz + 0.35] })
   }
-  for (const rect of [...scenery.columns, ...scenery.posts]) {
+  for (const rect of [...scenery.columns, ...scenery.posts, ...scenery.lamps, ...scenery.shelterPosts]) {
     const { x, z } = centre(rect)
     blobs.push({ x, z, scale: [0.6, 1, 0.6] })
   }
@@ -1064,7 +1145,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   lite.push(leafShadowMesh)
   // Warm honey-gold additive glow pools cast onto the cobblestone plaza around lanterns & the badminton gate (1 draw call).
   const lanternGlowSpots = [
-    ...lanternSpots.map(({ x, z }) => ({ x, z, y: 0.018, scale: [2.8, 1, 2.8] })),
+    ...lanternSpots.map(({ x, y, z }) => ({ x, z, y: 0.018, scale: [y, 1, y] })),
+    ...scenery.flowerBeds.flatMap(bed => [bed.x0 + 0.16, bed.x1 - 0.16].map(x =>
+      ({ x, z: bed.z1 - 0.16, y: 0.018, scale: [1.12, 1, 1.12] }))),
+    ...[-30.95, -25.08].flatMap(x => [25.2, 35.2].map(z => ({ x, z, y: 0.07, scale: [2, 1, 2] }))),
     { x: -1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
     { x: 1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
   ]
@@ -1073,8 +1157,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
   const butterflyMesh = shape('walkway voxel butterflies', [
     [vBox(0, 0, 0, 0.04, 0.03, 0.11), '#2a2a30'],
-    [vBox(-0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a'],
-    [vBox(0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a'],
+    [vBox(-0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a', 'plain', -2],
+    [vBox(0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a', 'plain', -2],
   ])
   const butterflyAnchors = scenery.flowerBeds.flatMap((bed, idx) => {
     const { x, z } = centre(bed)
@@ -1100,8 +1184,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       Matrix.ComposeToRef(bfScale, bfQuat, bfPos.set(anchor.x + dx, 0.24 + dy, anchor.z + dz), bfMat)
       bfMat.copyToArray(butterflyMatrices, i * 16)
     }
-    butterflyMesh.thinInstanceSetBuffer('matrix', butterflyMatrices, 16, false)
+    butterflyMesh.thinInstanceBufferUpdated('matrix')
   }
+  butterflyMesh.alwaysSelectAsActiveMesh = true
+  butterflyMesh.thinInstanceSetBuffer('matrix', butterflyMatrices, 16, false)
   updateButterflies(0)
   lite.push(butterflyMesh)
 
@@ -1161,25 +1247,44 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   updateCoastalBoats(0)
   rendered.push(sailboatMesh)
 
-  // 5 voxel seabirds circling gently above the stadium roof & coastline — 1 draw call via thinInstances.
-  const birdMesh = shape('walkway voxel birds', [
-    [vBox(0, 0, 0, 0.16, 0.12, 0.38), '#f7fafc'],
-    [vBox(-0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5'],
-    [vBox(0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5'],
-    [vBox(0, 0, -0.22, 0.08, 0.06, 0.10), '#f2a649'],
-  ])
-  const birdCount = 5
-  const birdMatrices = new Float32Array(birdCount * 16)
-  function updateBirds(now: number) {
-    for (let i = 0; i < birdCount; i++) {
-      const { x, y, z, yaw, flap } = birdOffset(i, now)
-      Quaternion.FromEulerAnglesToRef(flap * 0.18, yaw, flap * 0.35, boatQuat)
-      Matrix.ComposeToRef(boatScale.setAll(1), boatQuat, boatPos.set(x, y, z), boatMat)
-      boatMat.copyToArray(birdMatrices, i * 16)
-    }
-    birdMesh.thinInstanceSetBuffer('matrix', birdMatrices, 16, false)
+  function driftBatch(mesh: Mesh, anchors: { x: number; z: number }[]) {
+    const data = new Float32Array(anchors.length * 16)
+    // Moving instances range beyond the source mesh bounds.
+    mesh.alwaysSelectAsActiveMesh = true
+    mesh.thinInstanceSetBuffer('matrix', data, 16, false)
+    lite.push(mesh)
+    return { mesh, anchors, data }
   }
-  updateBirds(0)
+  const buoys = driftBatch(shape('harbour channel markers', [
+    [vBox(0, 0, 0, 0.66, 0.36, 0.66), '#293d50', 'plain'],
+    [vBox(0, 0.25, 0, 0.54, 0.24, 0.54), '#fa523b', 'plain'],
+    [vBox(0, 0.46, 0, 0.38, 0.19, 0.38), '#fff5cd', 'plain'],
+    [vBox(0, 0.67, 0, 0.28, 0.24, 0.28), '#fa523b', 'plain'],
+    [vBox(0, 0.92, 0, 0.09, 0.30, 0.09), '#384858', 'plain'],
+    [vBox(0, 1.1, 0, 0.19, 0.14, 0.19), '#ffcb56', 'plain'],
+  ]), [{ x: -36, z: 26 }, { x: -40, z: 34 }, { x: -48, z: 29 }, { x: 42, z: 23 }, { x: 44, z: 36 }])
+  const petals = driftBatch(shape('windblown petals', [
+    [vBox(0, 0, 0, 0.13, 0.035, 0.085), '#ffc153', 'plain'],
+    [vBox(0.07, 0.02, 0, 0.065, 0.03, 0.05), '#ef8241', 'plain'],
+  ]), [...scenery.trees.slice(0, 5), ...scenery.flowerBeds.flatMap(bed => [
+    { x: bed.x0 - 0.6, z: bed.z0 }, { x: bed.x0, z: bed.z1 },
+  ])])
+  stepSeaBreeze(0, seaY, buoys, petals)
+
+  // Both flocks share one wing rig and one dynamic instance buffer.
+  const birdMesh = shape('walkway voxel birds', [
+    [vBox(0, 0, 0, 0.18, 0.15, 0.46), '#f7fafc'],
+    [vBox(0, 0.08, -0.19, 0.16, 0.15, 0.17), '#fff5dd'],
+    [vBox(-0.69, 0.10, 0.045, 0.2, 0.065, 0.14), '#39405a', 'plain', -1],
+    [vBox(0.69, 0.10, 0.045, 0.2, 0.065, 0.14), '#39405a', 'plain', -1],
+    [vBox(-0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5', 'plain', -1],
+    [vBox(0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5', 'plain', -1],
+    [vBox(0, 0.06, -0.3, 0.08, 0.06, 0.10), '#f2a649'],
+  ])
+  const birdMatrices = new Float32Array(8 * 16)
+  birdMesh.alwaysSelectAsActiveMesh = true
+  birdMesh.thinInstanceSetBuffer('matrix', birdMatrices, 16, false)
+  stepFlocks(0, birdMesh, birdMatrices)
   lite.push(birdMesh)
 
   // Club voxel duck visitors: two stop in front of the Juice & Stringing stalls and bob rhythmically.
@@ -1208,7 +1313,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     if (moving) {
       updateButterflies(now)
       updateCoastalBoats(now)
-      updateBirds(now)
+      stepFlocks(fxUniforms.time, birdMesh, birdMatrices)
+      stepSeaBreeze(fxUniforms.time, seaY, buoys, petals)
     }
     return true
   }
@@ -1243,7 +1349,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // Mirror the scenery. The water material handles the sun glint at every quality level.
   const oceanMirror = new MirrorTexture('sunset ocean mirror', { ratio: 0.25 }, scene)
   oceanMirror.mirrorPlane = new Plane(0, -1, 0, seaY)
-  oceanMirror.renderList = [skyDome.mesh, backdropMesh, sailboatMesh, ...cloudMeshes]
+  oceanMirror.renderList = [skyDome.mesh, backdropMesh, lighthouse, villageWindowsMerged, sailboatMesh, buoys.mesh, ...cloudMeshes]
   oceanMirror.level = 0.8
   const waveBump = new DynamicTexture('ocean wave normals', { width: 64, height: 64 }, scene, true)
   {
@@ -1361,7 +1467,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     for (const { root } of visitorNodes) root.setEnabled(enabled)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
-    blobShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
+    blobShadowMesh.setEnabled(enabled)
+    // Tight ambient contact remains under the longer sunset shadows.
+    blobShadowMesh.visibility = shadowsOn ? 0.52 : 1
     leafShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
   }
   function relight() {

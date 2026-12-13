@@ -3,7 +3,7 @@ import { fishingHeight, fishingWidth, waterline } from './fishing.hot'
 const tau = Math.PI * 2
 
 export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElement, surface: number,
-  scale: number, time: number) {
+  scale: number, time: number, voxel = false) {
   const depth = fishingHeight - waterline
   ctx.drawImage(light, 0, waterline, fishingWidth, depth, 0, surface, fishingWidth, depth * scale)
   ctx.save()
@@ -36,7 +36,8 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
     ctx.strokeStyle = '#bcfff673'
     ctx.lineWidth = 1.2
     ctx.beginPath()
-    ctx.arc(x, y, r, 0, tau)
+    if (voxel) ctx.rect(x - r, y - r, 2 * r, 2 * r)
+    else ctx.arc(x, y, r, 0, tau)
     ctx.stroke()
     ctx.fillRect(x - r * 0.65, y - r * 0.72, 1.6, 1.6)
   }
@@ -48,6 +49,13 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
     const h = (42 + i * 37 % 72) * Math.min(1.3, scale)
     const bend = Math.sin(time * 1.25 + i * 0.47) * 12
     ctx.fillStyle = i % 3 === 0 ? '#228d91' : i % 3 === 1 ? '#12516a' : '#113651'
+    if (voxel) {
+      for (let j = 0; j < 5; j++) {
+        const offset = Math.round(bend * j / 16) * 4
+        ctx.fillRect(x + offset - 8 + j, -h * (j + 1) / 5, 16 - j * 2, h / 5 + 1)
+      }
+      continue
+    }
     ctx.beginPath()
     ctx.moveTo(x - 9, 0)
     ctx.quadraticCurveTo(x - 17 + bend, -h * 0.65, x + bend, -h)
@@ -57,14 +65,20 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
   ctx.restore()
 }
 
-export function paintWake(ctx: CanvasRenderingContext2D, x: number, surface: number, time: number) {
+export function paintWake(ctx: CanvasRenderingContext2D, x: number, surface: number, time: number, voxel = false) {
   ctx.lineWidth = 2
   for (let i = 0; i < 2; i++) {
     const phase = (time * 1.4 + i / 2) % 1
     ctx.globalAlpha = 0.8 * (1 - phase)
     ctx.strokeStyle = '#edffdf'
     ctx.beginPath()
-    ctx.ellipse(x, surface + 2, 6 + 38 * phase, 2 + 6 * phase, 0, 0, tau)
+    if (voxel) {
+      const reach = 6 + 38 * phase
+      for (let side = -1; side <= 1; side += 2) {
+        ctx.rect(x + side * reach - 5, surface + phase * 7, 10, 2)
+        ctx.rect(x + side * reach * 0.55 - 4, surface - phase * 4, 8, 2)
+      }
+    } else ctx.ellipse(x, surface + 2, 6 + 38 * phase, 2 + 6 * phase, 0, 0, tau)
     ctx.stroke()
   }
   ctx.globalAlpha = 1

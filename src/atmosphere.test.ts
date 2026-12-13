@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { nightFullStreak, nightStartStreak, nightTargetForStreak, nightTransitionMs, stepNightFactor } from './atmosphere.hot'
+import { courtCloudOffset, stepCourtBreeze, nightFullStreak, nightStartStreak, nightTargetForStreak, nightTransitionMs, stepNightFactor } from './atmosphere.hot'
 import { pressureStreakStart } from './rally'
 
 describe('Phương án 3 — Chuyển cảnh Chiều → Hoàng hôn → Đêm Đầy Sao theo độ khó', () => {
@@ -45,4 +45,14 @@ describe('Phương án 3 — Chuyển cảnh Chiều → Hoàng hôn → Đêm �
     expect(stepNightFactor(0, 1, 16, true)).toBe(1)
     expect(stepNightFactor(1, 0, 16, true)).toBe(0)
   })
+})
+
+it('pauses cloud drift without snapping and bounds motion after a long frame', () => {
+  const time = stepCourtBreeze(10, 16, false)
+  expect(time).toBeCloseTo(10.016)
+  expect(stepCourtBreeze(time, 2000, true)).toBe(time)
+  expect(stepCourtBreeze(time, 2000, false)).toBeCloseTo(time + 0.1)
+  expect(courtCloudOffset(0)).toBe(0)
+  expect(courtCloudOffset(time)).toBeGreaterThan(0)
+  expect(Math.abs(courtCloudOffset(30))).toBeLessThanOrEqual(6)
 })

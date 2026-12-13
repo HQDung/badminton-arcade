@@ -236,8 +236,25 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     block(roofHex, hx, hy + hh + 0.22, hz, hw + 0.48, 0.44, hd + 0.48)
     block(roofHex, hx, hy + hh + 0.64, hz, hw - 0.55, 0.40, hd - 0.65)
     block('#c96b52', hx, hy + hh + 0.98, hz, hw - 1.65, 0.28, hd - 1.75)
+    const front = hz - hd / 2
+    const west = hx - hw / 2
+    const accent = i % 2 ? '#357573' : '#55758a'
+    block('#764638', hx, hy + hh, hz, hw + 0.54, 0.12, hd + 0.54)
+    block('#e89260', hx, hy + hh + 1.16, hz, hw - 1.72, 0.12, 0.35)
+    block('#9d5540', hx + 1.14, hy + hh + 1.02, hz + 0.53, 0.47, 1.32, 0.51)
+    block('#6b4740', hx + 1.14, hy + hh + 1.7, hz + 0.53, 0.61, 0.16, 0.65)
+    block(accent, hx, hy + 0.75, front - 0.05, 0.92, 1.5, 0.13)
+    block('#ffcf75', hx + 0.3, hy + 0.75, front - 0.14, 0.11, 0.11, 0.07)
+    for (const side of [-1, 1]) {
+      const wz = hz + side * 0.87
+      block(accent, west - 0.04, hy + 1.55, wz, 0.1, 1.24, 1.32)
+      villageWindows.push(box('bay window', west - 0.11, hy + 1.55, wz, 0.08, 1, 0.76, winMat))
+      block('#614438', west - 0.18, hy + 1.55, wz, 0.09, 1, 0.09)
+      block('#af6141', west - 0.22, hy + 0.94, wz, 0.45, 0.25, 1.33)
+      block('#719343', west - 0.25, hy + 1.13, wz, 0.43, 0.18, 1.23)
+    }
     // Glowing golden windows facing the plaza
-    for (const wx of [-1.45, 0, 1.38]) {
+    for (const wx of [-1.45, 1.38]) {
       block('#5c3d32', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.02, 0.86, 0.82, 0.06)
       villageWindows.push(box('village window glow', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.055, 0.68, 0.64, 0.03, winMat))
     }
@@ -249,6 +266,8 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const sunsetClouds: Mesh[] = []
   const horizonClouds: Mesh[] = []
   for (const [x, y, z, size] of [
+    [-16, 19, -36, 2.4], [22, 21, -49, 2.8],
+    [-80, 15, 19, 2.7], [-69, 12, 39, 1.6], [78, 16, 24, 2.1],
     [-10.8, 16.8, 8.5, 1.05], [12.6, 19.7, 6.8, 1.2],
     [-24, 19, 49, 1.4], [20, 22, 55, 1.5], [-41, 23, 70, 1.8],
     [40, 25, 75, 1.75], [-63, 26, 101, 2.3], [65, 29, 112, 2.3],
@@ -276,11 +295,11 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
     summitCloud.push(shadeCloud(puff, cloudY - 0.38, cloudY + 0.18, cloudY + 0.76))
   }
   // Overlap shallow lobes along the horizon, with a warmer shadow at the lower edge.
-  for (const [x, y, z, size] of [[-51, 13.5, 108, 0.65], [44, 15, 128, 0.72]]) {
+  for (const [x, y, z, size] of [[-66, 8, 27, 0.58], [64, 10, 28, 0.7], [-51, 13.5, 108, 0.65], [44, 15, 128, 0.72]]) {
     for (const [dx, dy, w, h] of [[-4, 0.05, 18, 0.95], [5.5, -0.06, 15, 0.69]]) {
       const puff = ball('horizon cloud lobe', x + dx * size, y + dy * size, z, w * size, h * size, 3 * size, cloudMaterial, 8)
       horizonClouds.push(shadeCloud(puff, y - 0.66 * size, y + 0.02 * size, y + 0.75 * size))
     }
   }
-  return { signs, sunsetClouds, horizonClouds, summitCloud, villageWindows, demo, stringAt }
+  return { signs, sunsetClouds, horizonClouds, summitCloud, villageWindows, winMat, demo, stringAt }
 }

@@ -103,7 +103,9 @@ export function makeMountainBackdrop(scene: Scene, material: Material, name: str
           }
           const band = Math.sin(altitude * 0.8 + col * 0.13 - row * 0.22) * (grassy ? 0.025 : 0.075)
           tint.scaleInPlace(1 + band + variation - (ny ? Math.max(0, Math.min(0.18, recess * 0.035)) : 0))
-          Color3.LerpToRef(tint, mist, haze, tint)
+          // A shallow marine layer softens the foot of each ridge, leaving summits crisp.
+          const lowMist = Math.max(0, 1 - altitude / 12)
+          Color3.LerpToRef(tint, mist, haze + (1 - haze) * 0.28 * lowMist, tint)
           const start = positions.length / 3
           for (const [corner, elevation] of cornersAtHeight) {
             positions.push(corners[corner][0], baseY + elevation, corners[corner][1])

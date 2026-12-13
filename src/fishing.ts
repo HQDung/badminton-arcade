@@ -1,4 +1,10 @@
-import { rodX, rodY, giantBits, ingredients, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+import { fishingHeight, fishingWidth, rodX, rodY, giantBits, ingredients, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+
+// Keep the phone sprite size, then scale with the shorter constrained dimension.
+export function fishingSpriteScale(width: number, height: number) {
+  const fittedWidth = Math.min(width, height * fishingWidth / fishingHeight)
+  return Math.max(1, fittedWidth / 440)
+}
 
 export function makeFishingRun(seed: number, festival: FestivalProgress = { motor: false, album: 0 }): FishingRun {
   let state = seed >>> 0

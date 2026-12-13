@@ -9,9 +9,8 @@ export function stepShaderFx(now: number, motion: boolean, ocean: { time: number
   if (fxState.last < 0) fxState.last = now - 16
   let dt = (now - fxState.last) / 1000
   fxState.last = now
-  if (dt > 0.25) dt = 0.25
-  fxUniforms.time += dt
   if (!motion) return
+  fxUniforms.time += Math.max(0, Math.min(0.25, dt))
   ocean.time = fxUniforms.time % (Math.PI * 20)
   const drift = 5 * Math.sin(fxUniforms.time * 0.026)
   for (let i = 0; i < fxClouds.length; i++) {

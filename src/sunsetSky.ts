@@ -29,7 +29,8 @@ class SunsetHaze extends MaterialPluginBase {
         color.rgb = mix(color.rgb, vec3(1.0, 0.70, 0.36), halo * 0.52);
         color.rgb += vec3(0.19, 0.20, 0.11) * halo * halo * halo;
         // Broken ribbons of high cloud catch the last light above the mountains.
-        vec2 wind = skyRay.xz / max(0.08, skyRay.y);
+        // Snap cloud bands in world space to match the stepped shoreline silhouettes.
+        vec2 wind = floor(skyRay.xz / max(0.08, skyRay.y) * 24.0) / 24.0;
         float variation = sin(wind.x * 2.7 + sin(wind.y * 1.9)) + sin(wind.y * 6.0 - wind.x);
         float wisps = smoothstep(1.1, 1.95, variation + 0.18 * sin(wind.y * 31.0));
         wisps *= smoothstep(0.10, 0.25, skyRay.y) * (1.0 - smoothstep(0.39, 0.66, skyRay.y));
@@ -52,11 +53,11 @@ export function makeSunsetSkyDome(scene: Scene, radius = 360, centerY = 0, cente
   grad.addColorStop(0.43, '#2d5776')
   // Horizon -> Zenith: honey gold -> vivid orange -> coral rose -> mauve -> twilight violet-blue
   grad.addColorStop(0.485, '#ffcf72')
-  grad.addColorStop(0.505, '#ffe08a')
-  grad.addColorStop(0.54, '#ffa458')
-  grad.addColorStop(0.60, '#f2706a')
-  grad.addColorStop(0.68, '#b15483')
-  grad.addColorStop(0.78, '#694e92')
+  grad.addColorStop(0.505, '#ffdf91')
+  grad.addColorStop(0.54, '#ffab74')
+  grad.addColorStop(0.60, '#f78777')
+  grad.addColorStop(0.68, '#bc648a')
+  grad.addColorStop(0.78, '#795b8c')
   grad.addColorStop(0.90, '#434080')
   grad.addColorStop(1.00, '#4c4280')
   ctx.fillStyle = grad
@@ -186,14 +187,14 @@ export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
   const size = 64
   const tex = new DynamicTexture('sunset ocean ripples', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
   const ctx = tex.getContext()
-  ctx.fillStyle = '#163d5c'
+  ctx.fillStyle = '#19446e'
   ctx.fillRect(0, 0, size, size)
   // Subtle horizontal voxel wave bands
   for (let i = 0; i < 42; i++) {
     const x = (i * 19 + 5) % size
     const y = (i * 11 + 3) % size
     const w = 6 + (i % 4) * 3
-    ctx.fillStyle = i % 3 === 0 ? '#22597d' : i % 3 === 1 ? '#112f4a' : '#2d6c92'
+    ctx.fillStyle = i % 3 === 0 ? '#21688a' : i % 3 === 1 ? '#20345b' : '#137f99'
     ctx.fillRect(x, y, w, 2)
     if (x + w > size) ctx.fillRect(0, y, x + w - size, 2)
   }
@@ -201,7 +202,7 @@ export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
   for (let i = 0; i < 22; i++) {
     const x = (i * 23 + 9) % (size - 4)
     const y = (i * 17 + 7) % (size - 2)
-    ctx.fillStyle = i % 2 === 0 ? '#426783' : '#557996'
+    ctx.fillStyle = i % 2 === 0 ? '#39969e' : '#58b7b6'
     ctx.fillRect(x, y, 3, 1)
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE

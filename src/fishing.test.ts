@@ -1,12 +1,37 @@
 import { describe, expect, it, vi } from 'vitest'
 import { drawFestivalPhoto } from './fishingArt.hot'
-import { festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
+import { fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
 import { biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
 
 describe('Sunset Catch', () => {
+  it('keeps phone sprites readable and scales larger catches with the available playfield', () => {
+    expect(fishingSpriteScale(366, 533)).toBe(1)
+    expect(fishingSpriteScale(440, 540)).toBe(1)
+    expect(fishingSpriteScale(580, 900)).toBeCloseTo(580 / 440)
+    expect(fishingSpriteScale(880, 715)).toBe(2)
+    expect(fishingSpriteScale(880, 520)).toBeCloseTo(640 / 440)
+  })
+
+  it.each(['grouper', 'balloon', 'tuna', 'whale', 'shark'] as const)('uses the voxel %s row in the photo album', kind => {
+    const drawImage = vi.fn()
+    const ctx = { drawImage, fillRect: vi.fn(), setTransform: vi.fn(), save: vi.fn(), restore: vi.fn(),
+      translate: vi.fn(), scale: vi.fn() } as unknown as CanvasRenderingContext2D
+    const fish = { width: 256 } as HTMLCanvasElement
+    const shore = { width: 1280 } as HTMLCanvasElement
+    const sea = { width: 1280 } as HTMLCanvasElement
+    const run = makeFishingRun(9, { album: 7, motor: true })
+    drawFestivalPhoto(ctx, sea, run, kind, { fish, shore, sea, voxel: true, light: sea })
+    const row = { grouper: 4, balloon: 5, tuna: 6, whale: 7, shark: 8 }[kind]
+    const sprites = drawImage.mock.calls.filter(([image]) => image === fish)
+    expect(sprites).toHaveLength(1)
+    expect(sprites[0].slice(1, 5)).toEqual([0, row * 96, 128, 96])
+    const layers = drawImage.mock.calls.filter(([image]) => image === shore).map(call => call[2] / 272)
+    expect(layers).toEqual(kind === 'whale' ? [0, 1, 2, 3, 7, 8] : [0, 1, 2, 3, 4, 5, 6])
+  })
+
   it('waits for the first cast and replays the same school from a seed', () => {
     const run = makeFishingRun(12)
     const replay = makeFishingRun(12)

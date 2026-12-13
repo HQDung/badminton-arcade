@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="48" viewBox="0 0 48 16" shape-rendering="crispEdges">
+  <!-- Shuttle -->
+  <path fill="#99ccdf" d="M1 2h4v1h1V1h4v2h1V2h4v4h-1v2h-1v2h-2v4h-1v1H6v-1H5v-4H3V8H2V6H1z"/>
+  <path fill="#fff9df" d="M1 2h3v2h1v3h1v2H4V7H3V5H1zm5-1h4v4H9v4H7V5H6zm6 1h3v3h-2v2h-1v2h-2V7h1V4h1z"/>
+  <path fill="#f78777" d="M4 9h8v2H4z"/>
+  <path fill="#ffdf91" d="M5 11h6v2h-1v1H6v-1H5z"/>
+  <path fill="#fff9df" d="M6 11h2v2H6z"/>
+  <!-- Ferry -->
+  <path fill="#f78777" d="M19 2h3v5h-3zm6-1h1v3h-1zm-9 8h15v2h-1v1h-1v1H18v-2h-2z"/>
+  <path fill="#fff4cd" d="M17 6h6V3h6v3h1v3H17z"/>
+  <path fill="#387193" d="M18 7h2v1h-2zm3 0h2v1h-2zm3 0h2v1h-2zm0-3h4v2h-4z"/>
+  <path fill="#6fe5d4" d="M16 13h5v1h5v-1h6v1h-5v1h-7v-1h-4z"/>
+  <!-- Reef fish -->
+  <path fill="#ff9970" d="M32 4h2v1h2v1h1V4h2V2h4v2h2v1h1v1h1v4h-1v1h-2v1h-2v2h-3v-2h-2v-2h-1v1h-2v1h-2z"/>
+  <path fill="#ffcf71" d="M37 5h8v1h1v2h-9z"/>
+  <path fill="#fff5d9" d="M38 4h2v8h-2zm5 2h3v3h-3zm-2 4h5v1h-5z"/>
+  <path fill="#242751" d="M44 7h2v2h-2z"/>
+</svg>
