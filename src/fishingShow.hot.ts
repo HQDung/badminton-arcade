@@ -211,3 +211,120 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   oval(c, 0, 21, 7, 6, ink)
   c.restore()
 }
+
+export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time: number) {
+  c.save()
+  if (kind === 'bomb') {
+    c.fillStyle = ink
+    c.fillRect(-7, -24, 14, 9)
+    c.fillStyle = '#ffc269'
+    c.fillRect(-2, -29, 5, 7)
+    const flash = 5 + 2 * Math.cos(time * 13)
+    oval(c, 1, -30, flash, flash, '#ff5739')
+    oval(c, 0, 0, 21, 21, '#ff8764')
+    oval(c, 0, 0, 18, 18, '#171733')
+    oval(c, -10, -9, 4, 3, '#787fa3')
+    c.fillStyle = '#fff1b5'
+    c.fillRect(-3, -11, 6, 13)
+    c.fillRect(-3, 6, 6, 5)
+  } else if (kind === 'shield') {
+    oval(c, 0, 0, 24, 24, '#67ffeb48')
+    c.fillStyle = '#067ca1'
+    c.strokeStyle = '#9affed'
+    c.lineWidth = 4
+    c.beginPath()
+    c.moveTo(0, -19)
+    c.lineTo(17, -13)
+    c.quadraticCurveTo(17, 11, 0, 21)
+    c.quadraticCurveTo(-17, 11, -17, -13)
+    c.closePath()
+    c.fill()
+    c.stroke()
+    c.fillStyle = 'white'
+    c.fillRect(-3, -9, 6, 17)
+    c.fillRect(-9, -4, 18, 6)
+  } else if (kind === 'can') {
+    c.rotate(0.42)
+    c.fillStyle = ink
+    c.fillRect(-12, -17, 24, 34)
+    c.fillStyle = '#ba5542'
+    c.fillRect(-10, -12, 20, 24)
+    c.fillStyle = '#e3e5ce'
+    c.fillRect(-10, -16, 20, 4)
+    c.fillRect(-10, 12, 20, 4)
+    c.fillRect(-10, -3, 20, 6)
+    c.fillStyle = '#773041'
+    c.fillRect(3, 1, 7, 6)
+  } else {
+    c.lineWidth = 12
+    c.strokeStyle = '#25233d'
+    c.beginPath()
+    c.arc(0, 0, 15, 0, 2 * Math.PI)
+    c.stroke()
+    c.strokeStyle = '#63627a'
+    c.lineWidth = 3
+    for (let i = 0; i < 10; i++) {
+      c.rotate(Math.PI / 5)
+      c.strokeRect(-2, -19, 3, 4)
+    }
+  }
+  c.restore()
+}
+
+export function paintBlast(c: Ink, x: number, y: number, age: number, reduced: boolean) {
+  const t = reduced ? 0.35 : age / 700
+  c.save()
+  c.translate(x, y)
+  c.globalAlpha = 1 - age / 700
+  c.lineWidth = 7 * (1 - t)
+  c.strokeStyle = '#fff6ca'
+  c.beginPath()
+  c.arc(0, 0, 25 + 118 * t, 0, Math.PI * 2)
+  c.stroke()
+  for (let i = 0; i < 14; i++) {
+    c.rotate(Math.PI / 7)
+    oval(c, 0, 25 + t * (85 + i % 4 * 22), 4, 6, '#afffff')
+    oval(c, 0, 38 * t, 14 * (1 - t), (33 + i % 2 * 24) * (1 - t), '#ff7431')
+  }
+  oval(c, 0, 0, 34 * (1 - t), 34 * (1 - t), '#fff397')
+  c.restore()
+}
+
+export function paintInk(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean) {
+  c.save()
+  c.beginPath()
+  c.rect(0, surface, 640, depth)
+  c.clip()
+  c.translate(320, surface)
+  c.scale(run.inkSide, 1)
+  if (run.squidIn <= 800 && run.motion >= run.safeUntil && (run.phase === 'aim' || run.phase === 'cast' || run.phase === 'reel')) {
+    const t = reduced ? 1 : 1 - run.squidIn / 800
+    c.translate(-265 + t * 100, depth * 0.38)
+    c.scale(1 + t * 0.4, 1 + t * 0.4)
+    for (let i = -2; i <= 2; i++) {
+      oval(c, i * 8, 16 + 4 * Math.sin(i + t * 9), 4, 13, '#be73ef')
+    }
+    oval(c, 0, -8, 21, 27, ink)
+    oval(c, 0, -8, 18, 24, '#e597ff')
+    oval(c, 0, 0, 16, 9, ink)
+    oval(c, -7, -1, 4, 5, '#fff')
+    oval(c, 7, -1, 4, 5, '#fff')
+    c.fillStyle = '#ffdc6a'
+    c.fillRect(-4, -64, 8, 15)
+    c.fillRect(-4, -45, 8, 5)
+  }
+  if (run.inkLeft > 0) {
+    c.scale(1, depth / 384)
+    const t = reduced ? 0.5 : 1 - run.inkLeft / 3000
+    c.globalAlpha = Math.min(0.96, run.inkLeft / 800)
+    for (let i = 0; i < 4; i++) {
+      const x = 165 - i * 92
+      const y = 134 + Math.sin(i * 3.8) * 65 + t * 46
+      oval(c, x, y, 94 - i * 6, 81, '#211538')
+      oval(c, x - 21, y + 68, 12, 30 + t * 38, '#211538')
+      oval(c, x + 58, y - 83, 13, 12, '#211538')
+      oval(c, x + 12, y - 55, 22, 6, '#49305e')
+    }
+  }
+  c.restore()
+}

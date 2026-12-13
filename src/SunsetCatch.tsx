@@ -6,7 +6,7 @@ import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { loadRecords, recordsKey, recordsEvent, fishingSpriteScale, festivalKey, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingCuriosKey, fishingPhotoKey, fishingPhotosEvent, loadFestival, makeFishingRun, takeFestivalReturn } from './fishing'
-import { eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
+import { wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
@@ -76,6 +76,7 @@ function hitWater(run: FishingRun) {
 
 function hud(run: FishingRun) {
   return {
+    shield: run.shield, ink: run.inkLeft > 0, blocked: run.motion - run.blockedAt < 1800,
     tugs: run.tugs, stealing: stealingRod(run), impact: hitWater(run),
     guide: run.phase === 'fight' && run.guided,
     tension: Math.floor(100 * run.beatPull / lessonHoldMs),
@@ -115,9 +116,11 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   const [progress, setProgress] = useState(loadFestival)
   const progressRef = useRef(progress)
   const [run, setRun] = useState(() => newRun(progress))
+  const wipe = useRef({ id: -1, x: 0, y: 0, moved: false })
   const holding = useRef<number | 'keyboard' | null>(null)
 
   function release() {
+    wipe.current.id = -1
     holding.current = null
     run.held = false
   }
@@ -278,7 +281,8 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
           setCurioAlbum(curioRef.current)
           try { localStorage.setItem(fishingCuriosKey, String(curioRef.current)) } catch { /* Session collection remains available. */ }
         }
-        onSound(caught === 'octopus' ? 'steal' : caught === 'splash' ? 'strain' : caught === 'miss' || caught === 'boot' || caught === 'escaped' ? 'miss' : 'catch')
+        onSound(caught === 'bomb' ? run.blockedAt === run.feedbackAt ? 'clean' : 'splash'
+          : caught === 'can' || caught === 'tire' ? 'miss' : caught === 'octopus' ? 'steal' : caught === 'splash' ? 'strain' : caught === 'miss' || caught === 'boot' || caught === 'escaped' ? 'miss' : 'catch')
         const next = festivalProgress(run, progressRef.current)
         if (next.album !== progressRef.current.album || next.motor !== progressRef.current.motor) {
           progressRef.current = next
@@ -307,7 +311,9 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
       if (run.cleanBeats > previous.cleanBeats) onSound('clean')
       if (previous.phase !== run.phase && run.phase === 'land') onSound('lift')
       if (hitWater(run) && !previous.impact) onSound('splash')
-      if (previous.event !== run.event || previous.eventTime !== eventSeconds(run) || previous.frenzy !== frenzy || previous.impact !== hitWater(run) || previous.stealing !== stealingRod(run) ||
+      if (run.inkLeft > 0 && !previous.ink) onSound('splash')
+      if (previous.shield !== run.shield || previous.ink !== (run.inkLeft > 0) || previous.blocked !== (run.motion - run.blockedAt < 1800) ||
+        previous.event !== run.event || previous.eventTime !== eventSeconds(run) || previous.frenzy !== frenzy || previous.impact !== hitWater(run) || previous.stealing !== stealingRod(run) ||
         (cue && (previous.pull !== fishingLandingPercent(run) || previous.beat !== run.beats + 1)) || previous.cleanBeats !== run.cleanBeats || previous.giant !== giantAvailable(run) || previous.cue !== cue || previous.slips !== run.slips || previous.anchor !== run.anchor || previous.phase !== run.phase || previous.score !== run.score || previous.time !== time || previous.feedback !== feedback) {
         previous = hud(run)
         setView(previous)
@@ -398,6 +404,12 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     : view.cue === 'release' ? 'Line under strain · let go!'
     : view.cue === 'warning' ? warning + ' · get ready to release'
     : view.cue === 'pull' ? (needsLine ? 'Hold longer · more line needed' : 'Hold through the calm')
+    : view.blocked ? 'Shield blocked the hit!'
+    : view.ink ? 'Inked! Swipe to clear'
+    : view.feedback === 'bomb' ? 'BOOM! −3s'
+    : view.feedback === 'shield' ? 'Shield ready · blocks one bomb or ink'
+    : view.feedback === 'can' ? 'Rusty can · −1s'
+    : view.feedback === 'tire' ? 'Old tire · slow pull'
     : view.phase === 'reel' && !run.caught ? missed
     : view.feedback === 'escaped' ? (view.cleanBeats < 2 ? 'Fish escaped · needed 2 clean pulls' : 'Fish escaped · reel in more line')
     : view.feedback === 'chest' ? 'Treasure found · +200 pts'
@@ -427,10 +439,29 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
       if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
     }
     castButton.current?.focus({ preventScroll: true })
+    if (event.currentTarget === canvas.current && run.inkLeft && run.phase !== 'fight' && run.phase !== 'rescue') {
+      wipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
+      return
+    }
     press(event.pointerId)
   }
 
+  function pointerMove(event: React.PointerEvent<HTMLElement>) {
+    const drag = wipe.current
+    if (drag.id !== event.pointerId) return
+    const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
+    if (!drag.moved && distance < 8) return
+    drag.moved = true
+    drag.x = event.clientX
+    drag.y = event.clientY
+    wipeInk(run, distance)
+  }
+
   function pointerRelease(event: React.PointerEvent<HTMLElement>) {
+    if (wipe.current.id === event.pointerId) {
+      wipe.current.id = -1
+      if (event.type === 'pointerup' && !wipe.current.moved && run.phase === 'aim') cast()
+    }
     if (holding.current === event.pointerId) release()
   }
 
@@ -441,12 +472,12 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
       <button type="button" className="view-button" onClick={close}>Back to Dock</button>
     </header>
     <div className="fishing-scene">
-      <canvas ref={canvas} aria-hidden="true" onPointerDown={pointerDown} onPointerUp={pointerRelease}
+      <canvas ref={canvas} onPointerMove={pointerMove} aria-hidden="true" onPointerDown={pointerDown} onPointerUp={pointerRelease}
         onPointerCancel={pointerRelease} onLostPointerCapture={pointerRelease} />
       {!done && !collection && <>
         <div className="catch-hud" data-frenzy={view.frenzy > 0}>
           <div className="catch-score">
-            <div>{starRow} <b>{view.score}</b> {stars < 3 ? '/ ' + target : 'pts'}</div>
+            <div>{starRow} {view.shield && <span aria-label="Shield ready">🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : 'pts'}</div>
             <progress aria-label="Score toward star goal" value={Math.min(view.score, target)} max={target} />
           </div>
           <strong className="catch-clock" role="timer" data-urgent={view.time <= 15}

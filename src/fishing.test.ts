@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { drawFestivalPhoto } from './fishingArt.hot'
 import { readRecords, fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
-import { fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
+import { fishAvailable, wipeInk, fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
@@ -81,7 +81,7 @@ describe('Sunset Catch', () => {
     stepFishing(run, retreatMs - 110)
     expect(run.phase).toBe('rescue')
     stepFishing(run, 10)
-    expect(run).toMatchObject({ phase: 'aim', elapsed, score: 0 })
+    expect(run).toMatchObject({ phase: 'aim', elapsed, score: 0, inkLeft: 3000 })
     expect(castFishing(run)).toBe(true)
   })
 
@@ -598,5 +598,84 @@ describe('fishing trips', () => {
   it('reads only valid records and recovers from corrupt storage', () => {
     expect(readRecords('{"minnow":13,"gold":300,"whale":999,"boot":1,"other":15}')).toEqual({ minnow: 13, whale: 999 })
     expect(readRecords('bad')).toEqual({})
+  })
+})
+
+describe('Sunset Catch hazards', () => {
+  it.each([[0, 1, 0], [250, 2, 1], [500, 3, 1], [800, 4, 2], [1200, 5, 3]])(
+    'scales debris and bombs at %i points', (score, trash, bombs) => {
+      const run = makeFishingRun(11)
+      run.score = score
+      const visible = run.fish.filter((fish, i) => fishAvailable(run, fish, i))
+      expect(visible.filter(f => ['boot', 'can', 'tire'].includes(f.kind))).toHaveLength(trash)
+      expect(visible.filter(f => f.kind === 'bomb')).toHaveLength(bombs)
+    })
+
+  it('detonates on contact, scatters fish and keeps the next cast safe', () => {
+    const run = makeFishingRun(2)
+    run.fish = [target('bomb', 205), target('can', 240), target('minnow', 300)]
+    run.combo = 4
+    expect(fishingAimTarget(run)).toBe(0)
+    castFishing(run)
+    stepFishing(run, 210)
+    expect(run).toMatchObject({ phase: 'aim', combo: 0, limit: fishingTime - 3000, blastAt: 210 })
+    expect(run.fish[2].scatterAt).toBe(210)
+    expect(fishingAimTarget(run)).toBe(2)
+    stepFishing(run, 3000)
+    expect(fishAvailable(run, run.fish[1], 1)).toBe(true)
+  })
+
+  it('spends a shield once without breaking a combo', () => {
+    const run = makeFishingRun(2)
+    run.fish = [target('shield', 205), target('bomb', 250)]
+    run.combo = 3
+    castFishing(run)
+    stepFishing(run, 220)
+    expect(run.shield).toBe(true)
+    castFishing(run)
+    stepFishing(run, 350)
+    expect(run).toMatchObject({ phase: 'aim', shield: false, combo: 3, limit: fishingTime, blastAt: -Infinity })
+  })
+
+  it('warns before squid ink, allows wiping and respects a shield on the next attack', () => {
+    const run = makeFishingRun(1)
+    run.started = true
+    run.score = 500
+    stepFishing(run, 1600)
+    expect(run).toMatchObject({ squidIn: 800, inkLeft: 0 })
+    stepFishing(run, 800)
+    expect(run.inkLeft).toBe(3000)
+    wipeInk(run, 100)
+    expect(run.inkLeft).toBe(1500)
+    wipeInk(run, 150)
+    expect(run.inkLeft).toBe(0)
+    run.shield = true
+    stepFishing(run, 13000)
+    expect(run).toMatchObject({ shield: false, inkLeft: 0 })
+  })
+
+  it('clears ink after three seconds even if a giant pauses the round clock', () => {
+    const run = makeFishingRun(1)
+    run.started = true
+    run.score = 500
+    run.count.minnow = 1
+    run.fish = [target('grouper', 210)]
+    run.squidIn = 10
+    stepFishing(run, 10)
+    expect(run.inkLeft).toBe(3000)
+    castFishing(run)
+    stepFishing(run, 3000)
+    expect(run).toMatchObject({ phase: 'fight', inkLeft: 0 })
+  })
+
+  it.each(['can', 'bomb'] as const)('ends the round cleanly on a last-second %s', kind => {
+    const run = makeFishingRun(3)
+    run.fish = [target(kind, 205)]
+    run.elapsed = fishingTime - 850
+    castFishing(run)
+    stepFishing(run, 1000)
+    expect(run.phase).toBe('done')
+    expect(run.limit).toBe(run.elapsed)
+    expect(run.feedback).toBe(kind)
   })
 })

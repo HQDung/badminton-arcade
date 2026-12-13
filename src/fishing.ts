@@ -7,7 +7,7 @@ export function fishingSpriteScale(width: number, height: number) {
 }
 
 export const fishSizes = {
-  minnow: 16, puffer: 32, gold: 49, boot: 0, grouper: 180, balloon: 95, tuna: 230, shark: 340, whale: 1250,
+  minnow: 16, puffer: 32, gold: 49, boot: 0, can: 0, tire: 0, bomb: 0, shield: 0, grouper: 180, balloon: 95, tuna: 230, shark: 340, whale: 1250,
 }
 export type FishRecords = Partial<Record<CatchKind, number>>
 export const recordsKey = 'badminton-arcade.fishing-records'
@@ -51,7 +51,8 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     guided: festival.album === 0, anchor: festival.album !== 0, tugs: 0, tugAt: 0,
     phase: 'aim', started: false, elapsed: 0, motion: 0, carry: 0,
     angle: 0, aimPhase: 0, waterScale: 1, distance: 0, castElapsed: 0, hookX: rodX, hookY: rodY,
-    lateSchool: false,
+    lateSchool: false, shield: false, safeUntil: 0, squidIn: 2400, inkLeft: 0, inkSide: 1,
+    blastAt: -Infinity, blastX: 0, blastY: 0, blockedAt: -Infinity,
     fish: [
       fish('minnow', 191, 155, 0.00063, -0.04),
       fish('minnow', 218, 133, 0.00064, -1.88),
@@ -66,11 +67,19 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
       fish('gold', 421, 250, 0.00145, 1.22),
       ...(spot === 'night' ? [fish('gold', 330, 224, 0.0017)] : []),
       ...(festival.album ? [fish('shark', 349, 241, 0.00089)] : []),
+      { ...fish('can', 318, 190, 0.00068), unlock: 250 },
+      { ...fish('tire', 372, 230, 0.00053), unlock: 500 },
+      { ...fish('can', 237, 198, 0.00081), unlock: 800 },
+      { ...fish('tire', 465, 220, 0.00061), unlock: 1200 },
+      { ...fish('bomb', 349, 214, 0.00052), unlock: 250 },
+      { ...fish('bomb', 407, 250, 0.00064), unlock: 800 },
+      { ...fish('bomb', 275, 172, 0.00076), unlock: 1200 },
+      { ...fish('shield', 215, 174, 0.0011), unlock: 250 },
       ...Array.from({ length: 4 }, (_, i) => ({
         ...fish('minnow', 250, 210, 0.001, 0.5 + i * 1.6), visitor: true, readyAt: Infinity,
       })),
     ],
-    runaway: null, caught: null, count: { minnow: 0, puffer: 0, gold: 0, boot: 0, grouper: 0, balloon: 0, tuna: 0, whale: 0, shark: 0 }, score: 0, feedback: null, feedbackAt: -Infinity,
+    runaway: null, caught: null, count: { minnow: 0, puffer: 0, gold: 0, boot: 0, can: 0, tire: 0, bomb: 0, shield: 0, grouper: 0, balloon: 0, tuna: 0, whale: 0, shark: 0 }, score: 0, feedback: null, feedbackAt: -Infinity,
   }
 }
 

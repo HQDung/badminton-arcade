@@ -26,6 +26,10 @@ export const catchTypes = {
   tuna: { label: 'Sunset tuna', points: 250, radius: 32, pull: 0, rest: 18_000 },
   shark: { label: 'Disco shark', points: 400, radius: 38, pull: 0, rest: 24_000 },
   whale: { label: 'Whale photo', points: 0, radius: 41, pull: 0, rest: 60_000 },
+  can: { label: 'Rusty can', points: 0, radius: 16, pull: 0.32, rest: 4500 },
+  tire: { label: 'Old tire', points: 0, radius: 21, pull: 0.15, rest: 6000 },
+  bomb: { label: 'Bomb', points: 0, radius: 20, pull: 0, rest: 5500 },
+  shield: { label: 'Shield', points: 0, radius: 19, pull: 0, rest: 14000 },
   boot: { label: 'Old boot', points: 0, radius: 18, pull: 0.16, rest: 4500 },
 }
 
@@ -64,7 +68,7 @@ export const fishingEvents = ['rush', 'current', 'chest', 'gold', 'clock', 'shar
 export type FishingEvent = typeof fishingEvents[number]
 export type Rod = 'bamboo' | 'motor' | 'precision'
 export type Spot = 'sea' | 'pond' | 'river' | 'night'
-export type Fish = { visitor?: boolean; cm?: number; kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
+export type Fish = { unlock?: number; visitor?: boolean; cm?: number; kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
 export type FestivalReturn = 'cheer' | 'splash'
 export type FishingRun = {
   dockReaction: FestivalReturn | null
@@ -90,6 +94,15 @@ export type FishingRun = {
   eventEnd: number
   puffed: boolean
   lastSize: number
+  shield: boolean
+  safeUntil: number
+  squidIn: number
+  inkLeft: number
+  inkSide: number
+  blastAt: number
+  blastX: number
+  blastY: number
+  blockedAt: number
   lateSchool: boolean
   fish: Fish[]
   runaway: Fish | null
@@ -202,8 +215,18 @@ function updateSchool(run: FishingRun) {
   }
 }
 
+export function isDebris(kind: CatchKind) {
+  return kind === 'boot' || kind === 'can' || kind === 'tire' || kind === 'bomb'
+}
+
+function unlocked(run: FishingRun, fish: Fish, motion: number) {
+  return run.score >= (fish.unlock ?? 0) && !(run.shield && fish.kind === 'shield') &&
+    !(motion < run.safeUntil && (isDebris(fish.kind) || (fish.visitor && run.event === 'crab')))
+}
+
 export function fishAvailable(run: FishingRun, fish: Fish, index: number) {
-  return (!isGiant(fish.kind) || giantAvailable(run)) && (index !== 7 || run.lateSchool)
+  const start = run.phase === 'cast' ? run.motion - (run.elapsed - run.castElapsed) : run.motion
+  return unlocked(run, fish, start) && (!isGiant(fish.kind) || giantAvailable(run)) && (index !== 7 || run.lateSchool)
 }
 
 function scatterFish(fish: Fish, sourceX: number, motion: number) {
@@ -269,7 +292,7 @@ export function fishingAimTarget(run: FishingRun, delay = 0) {
   let target = -1
   for (let i = 0; i < run.fish.length; i++) {
     const fish = run.fish[i]
-    if ((isGiant(fish.kind) && elapsed < 8000 && !run.count.minnow) ||
+    if (!unlocked(run, fish, start) || (isGiant(fish.kind) && elapsed < 8000 && !run.count.minnow) ||
       (i === 7 && !run.lateSchool && elapsed < 30_000) || fish.readyAt > start) continue
     const radius = fishingRadius(fish, elapsed)
     const radiusY = radius / run.waterScale
@@ -328,6 +351,57 @@ function resetLine(run: FishingRun) {
   run.held = false
 }
 
+function blockHazard(run: FishingRun) {
+  if (!run.shield) return false
+  run.shield = false
+  run.blockedAt = run.motion
+  return true
+}
+
+function sprayInk(run: FishingRun) {
+  run.safeUntil = run.motion + 3000
+  if (blockHazard(run)) return
+  run.inkLeft = 3000
+  run.inkSide *= -1
+}
+
+export function wipeInk(run: FishingRun, distance: number) {
+  run.inkLeft = Math.max(0, run.inkLeft - Math.abs(distance) * 15)
+}
+
+function updateInk(run: FishingRun, delta: number) {
+  if (run.score < fishingGoal || run.motion < run.safeUntil) return
+  run.squidIn = Math.max(0, run.squidIn - delta)
+  if (run.squidIn <= 0 && run.phase === 'aim') {
+    sprayInk(run)
+    run.squidIn = run.score >= 1200 ? 5000 : run.score >= 800 ? 7000 : 10000
+  }
+}
+
+function touchItem(run: FishingRun, fish: Fish) {
+  fish.readyAt = run.motion + catchTypes[fish.kind].rest
+  run.feedbackAt = run.motion
+  run.feedback = fish.kind
+  run.awarded = 0
+  if (fish.kind === 'shield') run.shield = true
+  else {
+    run.safeUntil = run.motion + 3000
+    if (!blockHazard(run)) {
+      run.limit = Math.max(run.elapsed, run.limit - 3000)
+      run.combo = 0
+      run.lastCatch = null
+      run.blastAt = run.motion
+      run.blastX = fish.x
+      run.blastY = fish.y
+      for (const other of run.fish) {
+        if (catchTypes[other.kind].points && !other.readyAt) scatterFish(other, fish.x, run.motion)
+      }
+    }
+  }
+  resetLine(run)
+  run.phase = run.elapsed >= run.limit ? 'done' : 'aim'
+}
+
 function finishCatch(run: FishingRun, fish: Fish) {
   if (fish.visitor && (run.event === 'chest' || run.event === 'clock' || run.event === 'crab')) {
     run.feedback = run.event
@@ -337,6 +411,7 @@ function finishCatch(run: FishingRun, fish: Fish) {
     if (run.awarded) run.dockReaction = 'cheer'
     if (run.event === 'clock') run.limit += 5000
     if (run.event === 'crab') {
+      run.safeUntil = run.motion + 3000
       run.combo = 0
       run.tugs = 0
       run.tugAt = run.motion
@@ -357,7 +432,7 @@ function finishCatch(run: FishingRun, fish: Fish) {
   if (run.combo === 5) {
     run.frenzyUntil = run.elapsed + 5000
     for (const other of run.fish) {
-      if (!other.visitor && !isGiant(other.kind) && other.kind !== 'boot') other.readyAt = 0
+      if (!other.visitor && !isGiant(other.kind) && catchTypes[other.kind].points > 0) other.readyAt = 0
     }
   }
   run.awarded = catchTypes[fish.kind].points * fishingMultiplier(run.combo)
@@ -380,6 +455,8 @@ function finishCatch(run: FishingRun, fish: Fish) {
   run.feedback = fish.kind
   if (fish.kind === 'gold' && run.lastCatch === 'gold' && run.combo >= 2) run.feedback = 'pearl'
   run.lastCatch = fish.kind
+  if (isDebris(fish.kind)) run.safeUntil = run.motion + 3000
+  if (fish.kind === 'can') run.limit = Math.max(run.elapsed, run.limit - 1000)
   if (fish.kind === 'boot') {
     run.feedback = run.count.boot % 2 ? 'octopus' : 'lid'
     run.tugs = 0
@@ -476,10 +553,13 @@ function updateFishing(run: FishingRun, delta: number) {
   const previousElapsed = run.elapsed
   const casting = run.phase === 'cast' && run.elapsed < run.limit
   run.motion += delta
+  if (run.inkLeft) run.inkLeft = Math.max(0, run.inkLeft - delta)
   if (run.phase === 'rescue') {
     moveFreeFish(run)
     if (run.tugs === 3 && run.motion - run.tugAt >= retreatMs) {
       run.phase = run.elapsed >= run.limit ? 'done' : 'aim'
+      if (run.feedback === 'octopus') sprayInk(run)
+      else run.safeUntil = run.motion + 3000
       run.feedback = null
     }
     return
@@ -523,6 +603,7 @@ function updateFishing(run: FishingRun, delta: number) {
     }
   }
 
+  if (run.started && run.elapsed < run.limit) updateInk(run, delta)
   if (run.phase === 'aim' && run.elapsed >= 30_000) run.lateSchool = true
 
   const sin = Math.sin(run.angle)
@@ -544,7 +625,7 @@ function updateFishing(run: FishingRun, delta: number) {
       let closest = 190
       let targetY = fish.y
       for (const prey of run.fish) {
-        if (prey.readyAt || prey.visitor || prey.kind === 'boot' || isGiant(prey.kind)) continue
+        if (prey.readyAt || prey.visitor || !catchTypes[prey.kind].points || isGiant(prey.kind)) continue
         const gap = Math.abs(fish.x - prey.x) + Math.abs(fish.y - prey.y)
         if (gap < closest) {
           closest = gap
@@ -575,6 +656,10 @@ function updateFishing(run: FishingRun, delta: number) {
   }
   if (run.phase === 'cast') {
     if (hooked) {
+      if (hooked.kind === 'bomb' || hooked.kind === 'shield') {
+        touchItem(run, hooked)
+        return
+      }
       run.distance += (out - run.distance) * first
       run.caught = hooked
       run.puffed = puffedAt(hooked, run.castElapsed)
@@ -582,7 +667,7 @@ function updateFishing(run: FishingRun, delta: number) {
         run.combo = 0
         run.phase = 'fight'
         for (const neighbor of run.fish) {
-          if (neighbor !== hooked && Math.abs(neighbor.y - hooked.y) < 95 && neighbor.kind !== 'boot') {
+          if (neighbor !== hooked && Math.abs(neighbor.y - hooked.y) < 95 && catchTypes[neighbor.kind].points > 0) {
             scatterFish(neighbor, hooked.x, run.motion)
           }
         }

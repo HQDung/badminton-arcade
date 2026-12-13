@@ -1,7 +1,7 @@
 import { paintHarbour } from './voxelCatch.hot'
-import { danceFloor, discoShark, rodThief, spray } from './fishingShow.hot'
+import { paintItem, paintBlast, paintInk, danceFloor, discoShark, rodThief, spray } from './fishingShow.hot'
 import { paintTide, paintWake } from './tide.hot'
-import { fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
+import { isDebris, fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
 function loaded(image: Atlas) {
@@ -13,6 +13,10 @@ const atlasRows = { minnow: 0, puffer: 1, gold: 2, boot: 3, grouper: 4, balloon:
 
 function paintAtlasFish(ctx: CanvasRenderingContext2D, art: FishingArt, kind: Fish['kind'],
   x: number, y: number, unit: number, direction: number, frame: number) {
+  if (kind === 'bomb' || kind === 'shield' || kind === 'can' || kind === 'tire') {
+    paintItem(ctx, kind, frame)
+    return
+  }
   if (kind === 'shark' && !art.voxel) {
     ctx.save()
     ctx.translate(x, y)
@@ -81,6 +85,10 @@ function paintGiant(ctx: CanvasRenderingContext2D, kind: Giant, frame: number, w
 }
 
 function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, y: number, sprites: HTMLImageElement | null, unit: number, frame: number, warning = false) {
+  if (fish.kind === 'bomb' || fish.kind === 'shield' || fish.kind === 'can' || fish.kind === 'tire') {
+    paintItem(ctx, fish.kind, frame)
+    return
+  }
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(fish.direction, 1)
@@ -231,9 +239,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.fillRect(0, 0, fishingWidth, shoreLift + 1)
     ctx.translate(0, shoreLift)
   }
-  const impactAge = run.motion - run.feedbackAt - impactMs
-  if (!reduced && run.phase === 'splash' && impactAge >= 0 && impactAge < 220) {
-    const shake = 6 * (1 - impactAge / 220)
+  const blastAge = run.motion - run.blastAt
+  const impactAge = run.phase === 'splash' ? run.motion - run.feedbackAt - impactMs : blastAge
+  const shakeMs = run.phase === 'splash' ? 220 : 300
+  if (!reduced && impactAge >= 0 && impactAge < shakeMs) {
+    const shake = 6 * (1 - impactAge / shakeMs)
     ctx.translate(-shake, shake * (Math.sin(impactAge / 14) - 1))
     ctx.scale(1 + shake / 320, 1 + shake / (surface + depth * waterScale) * 2)
   }
@@ -284,7 +294,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const spriteSize = fish.kind === 'minnow' ? 0.8 + size / 32 : fish.kind === 'boot' ? 1 : 1.18
     const beat = reduced ? 0 : time * (5 + fish.speed * 3600) + fish.offset * 5
     const fin = Math.sin(beat)
-    const swimming = fish.kind !== 'boot'
+    const swimming = !isDebris(fish.kind) && fish.kind !== 'shield'
     const kick = !reduced && run.motion - (fish.scatterAt ?? -Infinity) < 400
     const pulse = kick ? Math.sin(beat * 3) : fin
     const swimFrame = pulse < 0 ? 1 : 0
@@ -318,7 +328,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillRect(2, -2, 2, 2)
       ctx.restore()
     }
-    if (fish.visitor && (run.event === 'chest' || run.event === 'crab' || run.event === 'clock')) paintVisitor(ctx, run, unit)
+    if (fish.kind === 'bomb' || fish.kind === 'shield') paintItem(ctx, fish.kind, time)
+    else if (fish.visitor && (run.event === 'chest' || run.event === 'crab' || run.event === 'clock')) paintVisitor(ctx, run, unit)
     else if (fishArt) paintAtlasFish(ctx, fishArt, fish.kind, 0, 0, unit, fish.direction, swimFrame)
     else paintFish(ctx, fish, 0, 0, sprites, unit * spriteSize, swimFrame)
     ctx.restore()
@@ -328,7 +339,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillRect(fish.x + 5, y - 35, 5, 5)
     }
     if (target === i) {
-      ctx.strokeStyle = fish.kind === 'boot' ? '#ffad99' : '#fff0b6'
+      ctx.strokeStyle = isDebris(fish.kind) ? '#ffad99' : '#fff0b6'
       ctx.lineWidth = 1.5 * pixelUnit
       ctx.beginPath()
       ctx.arc(fish.x, y, size, 0, Math.PI * 2)
@@ -336,6 +347,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
   }
 
+  if (blastAge < 700) paintBlast(ctx, run.blastX, projectY(run.blastY, skyScale, waterScale), blastAge, reduced)
   if (run.phase === 'rescue') {
     if (run.feedback === 'crab') {
       ctx.translate(rodX, surface + 26)
@@ -343,7 +355,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       paintVisitor(ctx, run, unit, true)
     } else {
       ctx.fillStyle = '#161133bf'
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; !run.shield && i < 8; i++) {
         ctx.beginPath()
         ctx.arc(150 + i * 48, surface + 90 + 44 * Math.sin(i), 40 + (reduced ? 24 : Math.min(45, jokeAge / 24)), 0, Math.PI * 2)
         ctx.fill()
@@ -468,6 +480,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       }
     }
   }
+  if (run.inkLeft > 0 || run.squidIn <= 800) paintInk(ctx, run, surface, depth * waterScale, reduced)
   ctx.restore()
 }
 
