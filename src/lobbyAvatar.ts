@@ -4,7 +4,10 @@ import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { RigSource } from './athlete'
-import { makeGeometry, vector } from './geometry'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import { poseDuck } from './character.hot'
+import { color, makeGeometry, vector } from './geometry'
 
 type Geometry = ReturnType<typeof makeGeometry>
 
@@ -80,68 +83,98 @@ function footStep(phase: number, lift: number) {
   return { z: stride * (0.25 - 0.5 * t * t * (3 - 2 * t)), y: lift * Math.sin(Math.PI * t) }
 }
 
-export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode, visitorColors?: readonly [string, string]) {
-  const { box, paint, blockBeam } = geometry
+export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode,
+  visitorColors?: readonly [string, string], seed = 0) {
+  const { box, paint } = geometry
   const root = new TransformNode('duck avatar', scene)
   root.parent = player
-  const body = new TransformNode('duck body pivot', scene)
-  body.position.y = 0.73
-  body.parent = root
-  const shell = new TransformNode('duck body', scene)
-  shell.position.y = -body.position.y
-  shell.parent = body
-
-  const feathers = paint('duck feathers', visitorColors?.[0] ?? '#fac455', 0.06)
-  const cream = paint('duck breast', visitorColors?.[1] ?? '#ffe2a1', 0.06)
-  const orange = paint('duck bill and feet', '#e97a36', 0.06)
-  const amber = paint('bill seam', '#ae4d2c')
-  const eye = paint('duck eyes', '#2d252e')
-  const spark = paint('eye glint', '#fff4d6', 0.35)
-  // 100% Minecraft Voxel Duck: blocky body, chest, tail, head, bill, wings, eyes, ankles, and feet.
-  box('duck body', 0, 0.77, 0.047, 0.84, 0.72, 0.86, feathers).parent = shell
-  box('duck chest', 0, 0.75, -0.29, 0.62, 0.56, 0.34, cream).parent = shell
-  const tail = box('duck tail', 0, 0.88, 0.48, 0.38, 0.22, 0.34, feathers)
-  tail.rotation.x = -0.32
-  tail.parent = shell
-  box('duck head', 0, 1.31, -0.20, 0.62, 0.60, 0.58, feathers).parent = shell
-  if (visitorColors) {
-    const navy = paint('duck sailor cap', '#243854', 0.12)
-    box('sailor hat band', 0, 1.61, -0.20, 0.66, 0.11, 0.61, navy).parent = shell
-    box('sailor hat crown', 0, 1.71, -0.18, 0.69, 0.12, 0.63, spark).parent = shell
-    box('sailor hat button', 0, 1.81, -0.18, 0.15, 0.09, 0.15, orange).parent = shell
-    box('sailor knot', 0, 1.025, -0.49, 0.14, 0.15, 0.12, navy).parent = shell
+  const pivot = (name: string, parent: TransformNode, y: number, z: number) => {
+    const node = new TransformNode(name, scene)
+    node.parent = parent
+    node.position.set(0, y, z)
+    return node
   }
-  box('lower bill', 0, 1.13, -0.54, 0.30, 0.08, 0.26, amber).parent = shell
-  box('upper bill', 0, 1.18, -0.57, 0.34, 0.10, 0.28, orange).parent = shell
+  const body = pivot('duck body pivot', root, 0.73, 0)
+  const shell = pivot('duck body', body, -0.73, 0)
+  const neck = pivot('duck neck', shell, 1.08, -0.2)
+  const eyes = pivot('duck eyes', neck, 0.28, -0.295)
+  const material = paint('duck plumage', '#ffffff', 0.055)
+  const parts: Mesh[] = []
+  // Bake colour per vertex and merge in joint space before parenting.
+  function part(hex: string, x: number, y: number, z: number, w: number, h: number, d: number) {
+    const mesh = box('duck block', x, y, z, w, h, d, material)
+    const colors = new Float32Array(mesh.getTotalVertices() * 4)
+    const tint = color(hex)
+    for (let i = 0; i < colors.length; i += 4) {
+      tint.toArray(colors, i)
+      colors[i + 3] = 1
+    }
+    mesh.setVerticesData(VertexBuffer.ColorKind, colors)
+    parts.push(mesh)
+    return mesh
+  }
+  function bind(joint: TransformNode) {
+    const mesh = Mesh.MergeMeshes(parts, true)!
+    mesh.name = joint.name + ' blocks'
+    mesh.parent = joint
+    mesh.isPickable = false
+    parts.length = 0
+  }
+  const feathers = visitorColors?.[0] ?? '#fac455'
+  const cream = visitorColors?.[1] ?? '#ffe2a1'
+  const orange = '#e97a36'
+  const ivory = '#fff4d6'
+  const accent = ['#243854', '#b64539', '#244f68', '#23776f'][seed % 4]
+  part(feathers, 0, 0.77, 0.047, 0.84, 0.72, 0.86)
+  part(cream, 0, 0.75, -0.29, 0.62, 0.56, 0.34)
+  part(feathers, 0, 0.88, 0.48, 0.38, 0.22, 0.34).rotation.x = -0.32
   for (const side of [-1, 1]) {
-    const wing = box('duck wing', side * 0.44, 0.81, 0.05, 0.16, 0.38, 0.54, cream)
-    wing.rotation.z = side * 0.14
-    wing.rotation.x = -0.10
-    wing.parent = shell
-    box('duck cheek', side * 0.24, 1.255, -0.496, 0.11, 0.052, 0.025, orange).parent = shell
-    box('duck eye', side * 0.23, 1.36, -0.495, 0.082, 0.105, 0.036, eye).parent = shell
-    box('duck eye glint', side * 0.25, 1.385, -0.515, 0.026, 0.032, 0.022, spark).parent = shell
+    const wing = part(cream, side * 0.44, 0.81, 0.05, 0.16, 0.38, 0.54)
+    wing.rotation.set(-0.1, 0, side * 0.14)
   }
+  if (visitorColors) {
+    part(accent, 0, 1.04, -0.17, 0.74, 0.095, 0.64)
+    part(accent, 0, 1.025, -0.49, 0.14, 0.15, 0.12)
+    for (const side of [-1, 1]) part(accent, side * 0.09, 0.924, -0.47, 0.1, 0.21, 0.06).rotation.z = side * 0.44
+  }
+  bind(shell)
   if (!visitorColors) makeSling(scene, geometry, shell, true)
-  const feet = [-1, 1].map((side) => {
-    const foot = new TransformNode('duck foot pivot', scene)
-    foot.parent = root
+
+  part(feathers, 0, 0.23, 0, 0.62, 0.60, 0.58)
+  part('#ae4d2c', 0, 0.05, -0.34, 0.30, 0.08, 0.26)
+  part(orange, 0, 0.10, -0.37, 0.34, 0.10, 0.28)
+  for (const side of [-1, 1]) part(orange, side * 0.24, 0.175, -0.296, 0.11, 0.052, 0.025)
+  if (visitorColors) {
+    part(accent, 0, 0.53, 0, 0.66, 0.11, 0.61)
+    if (seed === 1) {
+      part(accent, 0, 0.5, -0.34, 0.58, 0.06, 0.26)
+      part(ivory, 0, 0.61, 0, 0.6, 0.12, 0.55)
+    } else if (seed === 3) {
+      part('#efb655', 0, 0.54, 0, 0.89, 0.06, 0.82)
+      part('#ffd078', 0, 0.64, 0, 0.53, 0.15, 0.51)
+      part(accent, 0, 0.6, 0, 0.56, 0.05, 0.54)
+    } else {
+      part(ivory, 0, 0.63, 0.02, 0.69, 0.12, 0.63)
+      part(orange, 0, 0.73, 0.02, 0.15, 0.09, 0.15)
+    }
+  }
+  bind(neck)
+  for (const side of [-1, 1]) {
+    part('#2d252e', side * 0.23, 0, 0, 0.082, 0.105, 0.036)
+    part(ivory, side * 0.25, 0.025, -0.02, 0.026, 0.032, 0.022)
+  }
+  bind(eyes)
+  const feet = [-1, 1].map(side => {
+    const foot = pivot('duck foot pivot', root, 0, 0)
     foot.rotation.y = side * -0.15
-    blockBeam('duck ankle', vector(0, 0.09, 0.045), vector(0, 0.52, 0.055), 0.092, orange).parent = foot
-    box('webbed foot', 0, 0.065, -0.055, 0.24, 0.13, 0.35, orange).parent = foot
+    part(orange, 0, 0.305, 0.05, 0.092, 0.43, 0.092)
+    part(orange, 0, 0.065, -0.055, 0.24, 0.13, 0.35)
+    bind(foot)
     return foot
   })
-
-  function walk(distance: number, moving: boolean, bounceY = 0) {
-    const phase = unitPhase(distance)
-    const sway = moving ? Math.sin(phase * Math.PI * 2) : 0
-    body.rotation.z = sway * 0.085
-    body.rotation.y = sway * 0.04
-    body.position.y = 0.73 + (moving ? 0.023 * Math.abs(sway) : bounceY)
-    feet.forEach((foot, index) => {
-      const step = moving ? footStep((phase + index * 0.5) % 1, 0.11) : { y: bounceY * 0.35, z: 0 }
-      foot.position.set(index ? 0.19 : -0.19, step.y, step.z)
-    })
+  const rig = { body, neck, eyes, feet, seed }
+  function walk(distance: number, moving: boolean, bounce = 0, seconds = 0, detail = false) {
+    poseDuck(rig, distance, moving, bounce, seconds, detail)
   }
   walk(0, false)
   return { root, walk }

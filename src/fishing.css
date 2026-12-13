@@ -104,7 +104,12 @@ html:has(.fishing) { overflow: hidden; }
 
 .fishing-coach {
   position: absolute;
-  inset: 10px 10px auto;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(90%, 296px);
+  text-align: center;
+  box-shadow: 0 5px 0 #08193099, 0 8px 22px #061b3066;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -113,15 +118,33 @@ html:has(.fishing) { overflow: hidden; }
   border-radius: 14px;
   background: #102135ed;
   pointer-events: none;
-  --cue: #b6e9ee;
+  --cue: #ffdf85;
 }
 .fishing-coach[data-cue="pull"] { --cue: #d4f663; }
 .fishing-coach[data-cue="warning"] { --cue: #ffc461; }
 .fishing-coach[data-cue="release"] { --cue: #ff947c; }
-.fishing-coach > span { font-size: 36px; }
+.fishing-coach[data-cue="rescue"] { top: 40%; --cue: #ffb5d2; box-shadow: 0 0 0 100vmax #08193040, 0 5px 0 #08193099; }
+.fishing-coach > span { font-size: 34px; color: var(--cue); }
+.fishing-tugs { display: flex; gap: 5px; margin-top: 6px; }
+.fishing-tugs i { flex: 1; height: 8px; border-radius: 4px; background: #546178; }
+.fishing-tugs i[data-done="true"] { background: #65f6ce; }
+.fishing-splash {
+  position: absolute;
+  top: 60%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-5deg);
+  white-space: nowrap;
+  color: #ffdf85;
+  text-shadow: 2px 3px #102135, 0 0 10px #102135;
+  font-size: clamp(18px, 5vw, 28px);
+  pointer-events: none;
+}
 .fishing-coach > div { flex: 1; }
 .fishing-coach small { color: var(--cue); font-size: 11px; font-weight: 800; letter-spacing: 1px; }
-.fishing-coach strong { display: block; font-size: clamp(14px, 4vw, 18px); }
+.fishing-coach strong { display: block; color: var(--cue); font-size: clamp(17px, 5.2vw, 22px); text-transform: uppercase; }
+.fishing[data-reduced="false"] .fishing-coach[data-cue="rescue"] > span,
+.fishing[data-reduced="false"] .fishing-coach[data-cue="pull"] > span { animation: fishing-tap .7s ease-in-out infinite; }
+@keyframes fishing-tap { 50% { transform: translateY(5px) scale(.9); } }
 .fishing-meter { margin-top: 6px; height: 7px; border-radius: 6px; background: #45596b; overflow: hidden; }
 .fishing-meter > div { height: 100%; background: var(--cue); }
 .fishing[data-reduced="false"] .fishing-coach > span { animation: crab-hop .55s ease-out; }

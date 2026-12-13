@@ -1,4 +1,4 @@
-import type { FishingRun } from './fishing.hot'
+import { retreatMs, stealMs, type FishingRun } from './fishing.hot'
 
 type Ink = CanvasRenderingContext2D
 const ink = '#241b46'
@@ -85,27 +85,50 @@ export function danceFloor(c: Ink, surface: number, depth: number, ms: number, v
   c.restore()
 }
 
+export function spray(c: Ink, x: number, y: number, t: number) {
+  if (t < 0 || t >= 1) return
+  c.save()
+  c.globalAlpha = 1 - t * t
+  for (let i = -10; i <= 10; i++) {
+    const rise = (65 + 52 * Math.cos(i * 4)) * 4 * t * (1 - t)
+    const width = 12 - 7 * t
+    c.fillStyle = i % 2 ? '#fffcea' : '#8ef6fb'
+    c.fillRect(x + i * (3 + t * 13), y - rise, width, width * 1.6)
+  }
+  c.strokeStyle = '#b9ffff'
+  c.lineWidth = 5
+  c.beginPath()
+  c.ellipse(x, y + 6, 30 + t * 150, 4 + t * 15, 0, 0, Math.PI * 2)
+  c.stroke()
+  c.restore()
+}
+
 export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false) {
   const ms = reduced ? 0 : run.motion
   const age = run.motion - run.tugAt
-  const progress = reduced ? 1 : Math.min(1, age / 310)
+  const progress = reduced ? 1 : Math.min(1, age / 420)
   const tugs = run.tugs ? run.tugs - 1 + progress : 0
-  const retreat = run.tugs === 3 ? (reduced ? 1 : Math.min(1, age / 600)) : 0
-  const dive = reduced ? 1 : Math.min(1, (run.motion - run.feedbackAt) / 540)
-  const x = 320 + dive * 100 * Math.sin(ms / 480) * (1 - tugs / 3)
-  const y = surface + depth * (0.57 - tugs * 0.12) * dive
+  const retreat = run.tugs === 3 ? (reduced ? 1 : Math.min(1, age / retreatMs)) : 0
+  const intro = reduced ? 1 : Math.min(1, (run.motion - run.feedbackAt) / stealMs)
+  const dive = intro * intro * (3 - 2 * intro)
+  const x = 320 + dive * 64 * Math.sin(ms / 730) * (1 - tugs / 3)
+  const y = surface + depth * (0.72 - tugs * 0.075) * dive
+  const size = Math.min(1.15, depth / 320) * (0.8 + 0.2 * dive)
+  const lift = Math.min(1, retreat * 2)
+  const gripY = y - 44 * size
+  const rodY = gripY + (surface - 42 - gripY) * lift
   c.save()
-  c.translate(x, y)
   c.lineWidth = 5
   c.lineCap = 'round'
   c.strokeStyle = '#fff2a5'
   c.beginPath()
-  c.moveTo(265 - x, surface - 42 - y)
-  c.lineTo(0, -44)
+  c.moveTo(265, surface - 42)
+  c.lineTo(x, rodY)
   c.stroke()
   c.save()
-  c.translate(0, -44 - retreat * (y - surface + 5))
-  c.rotate(-0.38 + 0.13 * Math.sin(ms / 130))
+  c.translate(x, rodY)
+  c.scale(size, size)
+  c.rotate(-0.38 + 0.13 * Math.sin(ms / 230))
   c.fillStyle = ink
   c.fillRect(-86, -8, 176, 16)
   c.fillStyle = '#ffc550'
@@ -120,7 +143,9 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
     oval(c, -51, 11, 8, 8, '#6df3da')
   }
   c.restore()
-  c.translate(0, retreat * depth)
+  if (!reduced) spray(c, x, surface + depth * 0.78, (retreat - 0.52) / 0.48)
+  c.translate(x, y + depth * retreat * retreat - 55 * Math.sin(retreat * Math.PI))
+  c.scale(size, size)
   for (let i = 0; i < 8; i++) {
     const dx = (i - 3.5) * 24
     const dy = i === 0 ? -15 : i === 7 ? -76 : 49 + 15 * Math.sin(ms / 125 + i)

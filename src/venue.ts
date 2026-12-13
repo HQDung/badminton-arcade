@@ -291,12 +291,13 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
       Matrix.ComposeToRef(boatScale.setAll(cfg.scale), boatRot, boatPos.set(x, -0.52, cfg.z), boatMat)
       boatMat.copyToArray(boatMatrices, i * 16)
     }
-    sailboatsMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
+    sailboatsMesh.thinInstanceBufferUpdated('matrix')
   }
   if (sailboatsMesh) {
     sailboatsMesh.name = 'stadium voxel sailboats'
     sailboatsMesh.isPickable = false
     sailboatsMesh.alwaysSelectAsActiveMesh = true
+    sailboatsMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
     updateSailboats(0)
   }
 

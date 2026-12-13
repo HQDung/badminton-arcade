@@ -23,7 +23,7 @@ import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { approachYaw } from './grandPrix'
-import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, terraceOpacity, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
 const orbitPitch = 0.48
@@ -239,6 +239,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   juiceBubbles.alwaysSelectAsActiveMesh = true
   juiceBubbles.setEnabled(false)
   const bubbleMatrices = new Float32Array(bubbleCount * 16)
+  juiceBubbles.thinInstanceSetBuffer('matrix', bubbleMatrices, 16, false)
   const bubbleMatTmp = Matrix.Identity()
   const bubbleScale = Vector3.One()
   const bubbleQuat = Quaternion.Identity()
@@ -463,7 +464,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const followX = x + offsetX * shipClip
     const followY = shoulderY + (camHeight - shoulderY) * shipClip
     const followZ = z + offsetZ * shipClip
-    const signLift = outside && !closeView ? signFraming * clamp((z - 19.5) / 4, 0, 1) : 0
+    // At close zoom frame the walker instead of looking over their head at the sign.
+    const wide = clamp((cameraZoom - 4.2) / (defaultZoom - 4.2), 0, 1)
+    const signLift = outside && !closeView ? signFraming * wide * clamp((z - 19.5) / 4, 0, 1) : 0
     const targetY = player.position.y + 0.85 + signLift
     if (intro.active) {
       const k = intro.eased
@@ -477,7 +480,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.rotation.set(Math.atan2(viewY, Math.hypot(viewX, viewZ)), Math.atan2(-viewX, -viewZ), 0)
     } else {
       camera.position.set(followX, followY, followZ)
-      const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5)
+      const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
     // During a Grand Prix race the camera chases the player's wheelchair.
@@ -505,6 +508,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const lookZ = pose.z + fz * 4 - camera.position.z
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
       }
+    }
+    if (walkway) {
+      const opacity = terraceOpacity(x, z, camera.position.x, camera.position.y, camera.position.z)
+      walkway.terraceFrame.visibility = opacity
+      walkway.terraceNet.alpha = 0.6 * opacity
     }
     dirty = true
   }
@@ -695,7 +703,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  let lastExpression = -Infinity
   function render(elapsed: number, now: number) {
+    let walking = false
     frameDt = Math.min(elapsed, 0.1)
     const horizontal = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
@@ -743,7 +753,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         turnRate = tripTurnRate(cameraHeading, player.rotation.y, turnRate, frameDt)
         cameraHeading += turnRate * frameDt
       }
-      walkPose(distance, traveled > 0.001 && (direct || moving))
+      walking = traveled > 0.001 && (direct || moving)
+      walkPose(distance, walking)
       detectLocation()
       frame()
       if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : onDeckNow)
@@ -752,6 +763,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame(now)
     } else if (dirty) {
       walkPose(distance, false)
+    }
+    if (!walker && (dirty || (!lite && now - lastExpression >= 40))) {
+      lastExpression = now
+      athlete.lobbyExpression(now * 0.001, walking, lite)
+      dirty = true
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
@@ -789,7 +805,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
             )
             bubbleMatTmp.copyToArray(bubbleMatrices, i * 16)
           }
-          juiceBubbles.thinInstanceSetBuffer('matrix', bubbleMatrices, 16, false)
+          juiceBubbles.thinInstanceBufferUpdated('matrix')
           juiceBubbles.setEnabled(true)
         } else {
           juiceBubbles.setEnabled(false)

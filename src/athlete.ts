@@ -1,3 +1,4 @@
+import { poseWalker } from './character.hot'
 import { contactShadow } from './courtFinish'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
@@ -521,5 +522,9 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     pose(-1000)
   }
 
-  return { pose, walk, setExpression, mountTun, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
+  function lobbyExpression(seconds: number, moving: boolean, still: boolean) {
+    poseWalker(shoulders, tun?.head ?? foxHead?.socket, tun, seconds, moving, still)
+  }
+
+  return { pose, walk, lobbyExpression, setExpression, mountTun, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
 }

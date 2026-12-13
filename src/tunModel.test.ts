@@ -54,6 +54,19 @@ it('keeps the fallback on a 404, then mounts Tũn with a rigid arm and working e
       }
     }
 
+    athlete.walk(0, false)
+    const eyes = joint('face_normal').getChildMeshes().filter(mesh => mesh.position.y > 0.24)
+    expect(eyes).toHaveLength(4)
+    const heights = eyes.map(mesh => mesh.scaling.y)
+    const foot = joint('foot_L').computeWorldMatrix(true).getTranslation()
+    athlete.lobbyExpression(2.6, false, false)
+    eyes.forEach((mesh, i) => expect(mesh.scaling.y).toBeCloseTo(heights[i] * 0.1))
+    expect(joint('head').rotation.y).not.toBe(0)
+    expect(joint('foot_L').computeWorldMatrix(true).getTranslation().asArray()).toEqual(foot.asArray())
+    athlete.lobbyExpression(2.6, false, true)
+    expect(eyes.map(mesh => mesh.scaling.y)).toEqual(heights)
+    expect(joint('head').rotation.length()).toBe(0)
+
     const feather = joint('feather')
     const restZ = feather.rotation.z
     for (const mood of ['fire', 'miss', 'normal'] as const) {
