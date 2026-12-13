@@ -1,7 +1,7 @@
 import type { Lagoon } from './lagoon'
 import { drawThief } from './lagoon.hot'
 import { tugGoal } from './pond.hot'
-import { retreatMs, stealMs, type FishingRun } from './fishing.hot'
+import { dodgeMs, rescueMs, retreatMs, stealMs, type FishingRun } from './fishing.hot'
 
 type Ink = CanvasRenderingContext2D
 const ink = '#241b46'
@@ -118,7 +118,7 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   const y = surface + depth * (0.72 - tugs * 0.075) * dive
   const size = Math.min(1.15, depth / 320) * (0.8 + 0.2 * dive)
   const lift = Math.min(1, retreat * 2)
-  const gripY = y - 44 * size
+  const gripY = y - (actors?.loaded ? 66 : 44) * size
   const rodY = gripY + (surface - 42 - gripY) * lift
   c.save()
   c.lineWidth = 5
@@ -147,11 +147,31 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   }
   c.restore()
   if (!reduced) spray(c, x, surface + depth * 0.78, (retreat - 0.52) / 0.48)
-  c.translate(x, y + depth * retreat * retreat - 55 * Math.sin(retreat * Math.PI))
+  const bodyY = y + depth * retreat * retreat - 55 * Math.sin(retreat * Math.PI)
+  // The thief charges at the end of the safe window. A late rescue still releases ink.
+  const rescued = run.tugs === tugGoal(run)
+  const late = run.tugAt - run.feedbackAt > stealMs + dodgeMs
+  const charge = rescued ? retreat : (run.motion - run.feedbackAt - stealMs - dodgeMs) / (rescueMs - dodgeMs)
+  if (run.stage && charge > 0 && (!rescued || late)) {
+    const travel = reduced ? 0.5 : Math.min(1, charge)
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.4
+      const distance = (40 + i * 13) * travel
+      const px = x + Math.cos(a) * distance
+      const py = bodyY + Math.sin(a) * distance - travel * travel * depth * 0.28
+      const r = (6 + i * 1.6) * travel
+      oval(c, px, py, r, r * 1.25, '#190f32')
+      oval(c, px - r * 0.2, py - r * 0.6, r * 0.45, r * 0.24, '#855492')
+    }
+  }
+  c.translate(x, bodyY)
   c.scale(size, size)
   for (let i = 0; i < 8; i++) {
+    // The Forma body already has animated lower arms. Only extend its gripping pair.
+    if (actors?.loaded && i > 0 && i < 7) continue
     const dx = (i - 3.5) * 24
-    const dy = i === 0 ? -15 : i === 7 ? -76 : 49 + 15 * Math.sin(ms / 125 + i)
+    const dy = actors?.loaded ? (i === 0 ? -33 : -94) :
+      i === 0 ? -15 : i === 7 ? -76 : 49 + 15 * Math.sin(ms / 125 + i)
     if (voxel) {
       for (let j = 1; j <= 10; j++) {
         const t = j / 10

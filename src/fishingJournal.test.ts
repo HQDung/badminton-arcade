@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { makeFishingRun } from './fishing'
-import { finishTrip, localDay, objectives, readJournal, spots } from './fishingJournal'
+import { fishLanded, finishTrip, localDay, objectives, readJournal, spots } from './fishingJournal'
 import { createFishingStore } from './fishingSave'
 
 it('keeps route records separate and adds catches across completed trips', () => {
@@ -40,4 +40,16 @@ it('awards one medal a day and restores progress through the save adapter', asyn
   await restored.init(adapter)
   expect(restored.read().journal).toEqual(journal)
   expect(finishTrip(journal, run, day + 1).medals).toBe(2)
+})
+
+it('counts landed fish across combo breaks, excluding debris, bonuses and whale photos', () => {
+  const run = makeFishingRun(42)
+  Object.assign(run.count, { minnow: 1, whale: 1, shield: 1, boot: 2 })
+  expect(fishLanded(run)).toBe(1)
+  run.combo = 0
+  run.count.gold++
+  expect(fishLanded(run)).toBe(2)
+  run.count.shark++
+  expect(fishLanded(run)).toBe(3)
+  expect(fishLanded(makeFishingRun(43))).toBe(0)
 })

@@ -64,11 +64,12 @@ it('retains the procedural school and the Canvas path when the download fails', 
   } finally { engine.dispose() }
 })
 
-it('routes every adventure actor to a model including the four separate bosses', () => {
+it('routes the original Forma regions to all models including four bosses', () => {
   const slots = new Set<number>()
   const bosses: number[] = []
   for (let stage = 1; stage <= pondStages.length; stage++) {
     const run = pondRun(11, progress, stage)
+    if (run.voyage) continue
     for (const fish of run.fish) slots.add(actorCell(run, fish))
     if (pondStages[stage - 1].boss) bosses.push(actorCell(run, run.fish[0]))
   }

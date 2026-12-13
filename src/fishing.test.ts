@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { drawFestivalPhoto } from './fishingArt.hot'
-import { readRecords, fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
+import { readRecords, fishingShoreScale, fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
 import { fishAvailable, wipeInk, fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
 
 describe('Sunset Catch', () => {
+  it('shares portrait height with the pier and preserves short layouts', () => {
+    expect(fishingShoreScale(390)).toBe(0.75)
+    expect(fishingShoreScale(520)).toBe(1)
+    expect(fishingShoreScale(780)).toBeCloseTo(1.375)
+    expect(fishingShoreScale(1240)).toBe(1.55)
+  })
+
   it('keeps phone sprites readable and scales larger catches with the available playfield', () => {
     expect(fishingSpriteScale(366, 533)).toBe(1)
     expect(fishingSpriteScale(440, 540)).toBe(1)

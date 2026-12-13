@@ -93,7 +93,7 @@ export type GameController = {
   walkToShip: (finish: (arrived: boolean) => void) => void
   walkToFishing: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
-  fishingSound: (event: FishingSound) => void
+  fishingSound: (event: FishingSound, count?: number) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void

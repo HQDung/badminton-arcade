@@ -1,12 +1,21 @@
 import type { FishingRun } from './fishing.hot'
+import { coasts, voyageStages, type Tool, type Coast } from './voyage'
 
-export const regions = ['pond', 'sea', 'river', 'night'] as const
+export const regions = [
+  { name: 'Lotus Pond', spot: 'pond', pace: 1 },
+  { name: 'Sunset Sea', spot: 'sea', pace: 1.12 },
+  { name: 'Wild River', spot: 'river', pace: 1.36 },
+  { name: 'Night Bay', spot: 'night', pace: 1.24 },
+  ...coasts,
+] as const
 export const regionSize = 4
 
 export type Stage = {
+  coast?: Coast
+  tool?: Tool
   name: string
   goal: string
-  metric: 'minnow' | 'puffer' | 'gold' | 'combo' | 'perfect' | 'fish' | 'boss'
+  metric: 'minnow' | 'puffer' | 'gold' | 'combo' | 'perfect' | 'fish' | 'boss' | 'task'
   target: number
   seconds: number
   tip: string
@@ -38,6 +47,7 @@ export const pondStages: readonly Stage[] = [
   { name: 'Moon shoal', goal: 'Catch fish', metric: 'fish', target: 7, seconds: 44, hazard: 'boot', bonus: 'magnet', tip: 'Catch five in a row to reel twice as fast for 5s.' },
   { name: 'Last light', goal: 'Fish in a row', metric: 'combo', target: 5, seconds: 50, hazard: 'bomb', bonus: 'chest', tip: 'Keep your streak. Treasure buys 5 extra seconds.' },
   { name: 'Disco Shark', goal: 'Land Disco Shark', metric: 'boss', target: 1, seconds: 26, boss: 'shark', pulls: 4, rhythm: [2000, 800, 1600, 400], hazard: 'bomb', tip: 'Four pulls. Follow the beat and lift on red.' },
+  ...voyageStages,
 ]
 
 export function pullCount(run: FishingRun) {
@@ -47,10 +57,11 @@ export function pullCount(run: FishingRun) {
 export function pondCount(run: FishingRun) {
   const metric = pondStages[run.stage - 1]?.metric
   switch (metric) {
+    case 'task': return run.voyage!.progress
     case 'boss': return Number(run.bossLanded)
     case 'perfect': return run.perfects
     case 'combo': return run.combo
-    case 'fish': return run.count.minnow + run.count.puffer + run.count.gold
+    case 'fish': return run.voyage ? run.voyage.landings : run.count.minnow + run.count.puffer + run.count.gold
     default: return metric ? run.count[metric] : 0
   }
 }
@@ -58,7 +69,16 @@ export function pondCount(run: FishingRun) {
 export function pondStars(run: FishingRun) {
   if (!run.stage || pondCount(run) < pondStages[run.stage - 1].target) return 0
   const left = run.limit - run.elapsed
-  return 1 + Number(left >= 5000) + Number(left >= 12000 && run.slips === 0)
+  return 1 + Number(left >= 5000) + Number(left >= 12000 && !run.lostGrip && run.slips === 0)
+}
+
+// Prioritize unfinished stages, then the lowest star rating in route order.
+export function suggestedStage(badges: readonly number[]) {
+  for (let rating = 0; rating < 3; rating++) {
+    const index = badges.indexOf(rating)
+    if (index >= 0) return index + 1
+  }
+  return pondStages.length
 }
 
 export function recall(run: FishingRun) {

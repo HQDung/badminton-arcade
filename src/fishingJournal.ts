@@ -52,19 +52,24 @@ export function objectives(book: Journal, day: number, spot?: Spot) {
   })
 }
 
+export function fishLanded(run: FishingRun) {
+  if (run.voyage) return run.voyage.landings
+  let total = 0
+  for (const kind of speciesList) if (kind !== 'whale') total += run.count[kind]
+  return total
+}
+
 export function finishTrip(book: Journal, run: FishingRun, day: number) {
   const next = readJournal(book)
   if (next.day !== day) next.daily.fill(0)
   next.day = day
   if (run.rareCaught) next.prisms++
-  let fish = 0
   for (const kind of speciesList) {
     const n = run.count[kind]
     if (n) next.counts[kind] = (next.counts[kind] ?? 0) + n
-    if (kind !== 'whale') fish += n
   }
-  const values = { ...run.count, fish, score: run.score, combo: run.bestCombo }
-  for (const { index, metric } of objectives(book, day, run.spot)) {
+  const values = { ...run.count, fish: fishLanded(run), score: run.score, combo: run.bestCombo }
+  if (!run.voyage) for (const { index, metric } of objectives(book, day, run.spot)) {
     next.marks[index] = Math.max(next.marks[index], values[metric])
   }
   const tasks = objectives(book, day)

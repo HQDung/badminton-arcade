@@ -1,0 +1,183 @@
+import { fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
+import { active, current, openTarget, swimX, wave } from './voyage.hot'
+
+type Context = CanvasRenderingContext2D
+
+export function drawCoast(c: Context, run: FishingRun, surface: number, depth: number, reduced: boolean) {
+  const v = run.voyage!
+  const stage = run.stage
+  const t = run.motion
+  c.save()
+  c.translate(0, surface)
+  c.fillStyle = v.coast.tint
+  c.fillRect(0, 0, 640, depth)
+  const flow = v.tool === 'pin' && v.until > t ? 0 : current(stage, t)
+  if (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67) {
+    c.fillStyle = '#bcfaff88'
+    for (let i = 0; i < 12; i++) {
+      const x = (i * 131 + (reduced ? 0 : 46 * flow)) % 640
+      const y = depth * (i + 1) / 13
+      c.fillRect(x, y, flow * 45, 3)
+      c.fillRect(x + flow * 37, y - 4, 4, 11)
+    }
+  }
+  if (stage >= 61 && stage <= 64 || stage >= 25 && stage <= 28) {
+    for (let i = 0; i < 40; i++) {
+      const offset = Math.sin(i / 5 + (reduced ? 0 : t / 2600))
+      c.fillStyle = stage >= 61 ? (i % 2 ? '#8affe328' : '#9fbaff22') : '#e9aaff1f'
+      c.fillRect(i * 16, 0, 16, depth * (0.14 + offset * 0.09))
+    }
+  }
+  if (stage >= 65) {
+    c.fillStyle = '#fffad4bb'
+    for (let i = 0; i < 16; i++) {
+      const x = (i * 133 + (reduced ? 0 : t * 0.025)) % 640
+      const y = (i * 173 + (reduced ? 0 : t * 0.035)) % depth
+      c.fillRect(x - 4, y, 10, 2)
+      c.fillRect(x, y - 4, 2, 10)
+    }
+  }
+  if (stage >= 33 && stage <= 36) {
+    c.fillStyle = '#d5f4ff66'
+    for (let i = 0; i < 48; i++) c.fillRect(i * 173 % 640, (i * 71 + (reduced ? 0 : t * 0.45)) % depth, 2, 14)
+    if (t % 3000 < 240) {
+      c.fillStyle = '#fff8c4'
+      c.fillRect(48, 12, 6, 20); c.fillRect(42, 32, 12, 5); c.fillRect(42, 37, 6, 16)
+    }
+  }
+  for (let side = 0; side < 2; side++) {
+    c.save()
+    if (side) { c.translate(640, 0); c.scale(-1, 1) }
+    if (stage >= 37 && stage <= 40 || stage === 63) {
+      const width = stage === 38 || stage === 39 || stage === 63 ? 205 : 66
+      if (v.gates[side] <= t) {
+        c.fillStyle = '#c3f2ff66'
+        c.fillRect(0, 0, width, depth)
+        for (let i = 0; i < 6; i++) {
+          c.fillStyle = '#c6faffb0'
+          c.fillRect(width - 30, depth * i / 6, 30, depth / 9)
+          c.fillStyle = '#ffffffb0'
+          c.fillRect(width - 30, depth * i / 6, 30, 5)
+        }
+      }
+    } else if (stage === 50) {
+      c.fillStyle = '#692f38'
+      c.fillRect(82, depth - 68, 67, 46)
+      c.fillStyle = '#ffd059'
+      c.fillRect(82, depth - 51, 67, 6)
+      if (v.gates[side] > t) c.fillRect(82, depth - 85, 67, 12)
+      else c.fillRect(108, depth - 56, 15, 18)
+    } else if (stage === 41 || stage === 42 || stage === 43) {
+      c.strokeStyle = '#fff3c599'
+      for (let i = 0; i < 18; i++) {
+        c.beginPath()
+        c.arc(24 + 17 * i, depth - (i * 73 + (reduced ? 0 : t * 0.09)) % depth, 4 + i % 6, 0, 2 * Math.PI)
+        c.stroke()
+      }
+    } else if (stage <= 24 || stage >= 29 && stage <= 32) {
+      const roots = stage <= 20
+      c.fillStyle = roots ? '#50313dab' : stage <= 24 ? '#fa8373a8' : '#3abc89ad'
+      if (roots) { c.translate(0, depth); c.scale(1, -1) }
+      for (let i = 0; i < 6; i++) {
+        const x = i * (roots ? 27 : 14)
+        const h = depth * (0.25 + (i * 7 % 5) * 0.14)
+        if (roots) {
+          c.fillStyle = i % 2 ? '#50313d95' : '#74464988'
+          for (let k = 0; k < 8; k++) {
+            const branch = x + 12 * Math.sin(i + k * 0.5)
+            c.fillRect(branch, depth - k * h / 8 - h / 8, 16 - k, h / 8 + 2)
+            if (k === 5) c.fillRect(branch - 14, depth - k * h / 8, 22, 7)
+          }
+          continue
+        }
+        c.fillRect(x, depth - h, 12, h)
+        c.fillRect(x, depth - h + 55, 29, 10)
+        c.fillRect(x + 20, depth - h + 38, 9, 26)
+      }
+    }
+    c.restore()
+  }
+  c.restore()
+}
+
+export function drawVoyageActor(c: Context, atlas: HTMLCanvasElement | null, run: FishingRun, f: Fish, unit: number, frame: number) {
+  if (!atlas || (!f.species && !f.tool)) return false
+  const t = run.motion
+  const v = run.voyage!
+  const boss = f.kind === 'grouper'
+  const hooked = f === run.caught
+  const cue = hooked && run.phase === 'fight' ? fishingFightCue(run) : null
+  const row = f.tool ? 2 : boss ? 1 : f.species === 'Jellyfish' && run.stage === 59 ? 3 : 0
+  const ready = hooked || openTarget(run, f, t, f.x)
+  const phase = wave(f, t)
+  const size = unit * (boss ? 3.65 : f.tool ? 1.8 : 1.82)
+  const flip = f.tool ? 1 : f.direction
+  c.save()
+  c.scale(flip * size, size)
+  if (!f.tool && (run.stage >= 45 && run.stage <= 48 || run.stage === 66)) {
+    if (v.until <= t && (!hooked || boss)) {
+      c.globalAlpha = 0.52
+      const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size
+      c.drawImage(atlas, frame * 128, row * 96, 128, 96, -16 + offset, -21, 32, 24)
+      c.globalAlpha = 1
+    }
+  }
+  if (!ready) c.globalAlpha = 0.32
+  if (row === 3 || f.species === 'Jellyfish' && ready || f.luredUntil && f.luredUntil > t) {
+    c.strokeStyle = row === 3 ? '#ffa9b0' : '#b1fff3'
+    c.lineWidth = 1
+    c.beginPath(); c.arc(0, 0, 13, 0, 2 * Math.PI); c.stroke()
+  }
+  if (f.species === 'Flying Fish' && v.charges && !hooked) {
+    const landing = t + (phase < 1500 ? 1500 : 4500) - phase
+    const dx = swimX(f, landing) + 42 * current(run.stage, landing) - f.x
+    c.fillStyle = '#ffdc85'
+    c.fillRect((dx * flip - 16) / size, ((f.lane! - f.y) * run.waterScale + 16) / size, 32 / size, 2)
+  }
+  if (f.species === 'Meteor Fish' && (phase < 580 || phase > 2420)) {
+    c.fillStyle = '#ffdf79bb'
+    c.fillRect(-26, -2, 19, 2); c.fillRect(-22, 2, 14, 1)
+  }
+  if (f.species === 'Clownfish' && Math.abs(f.x - 320) <= 44) {
+    c.fillStyle = v.until > t ? '#a5ffeb99' : '#fe846f'
+    for (let i = -2; i <= 2; i++) c.fillRect(i * 5, -5 + i % 2 * 3, 3, 14)
+  }
+  if (f.species === 'Hermit Crab' && !ready) {
+    c.globalAlpha = 1
+    c.fillStyle = '#994d42'; c.fillRect(-7,-4,14,10)
+    c.fillStyle = '#ffa875'; c.fillRect(-4,-7,8,5)
+  } else {
+    if (run.stage === 28 && cue) c.scale(cue === 'pull' ? 1.3 : 0.88, 1)
+    if (run.stage === 52 && cue) frame = cue === 'release' ? 1 : 0
+    if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
+    c.drawImage(atlas, frame * 128, row * 96, 128, 96, -16, -12, 32, 24)
+  }
+  if (cue) {
+    c.fillStyle = cue === 'release' ? '#ff7766' : cue === 'warning' ? '#ffd15d' : '#73ffae'
+    if (run.stage === 36) { c.fillRect(8, 1, 8, 1); c.fillRect(9, 3, 6, 1) }
+    if (run.stage === 40 || run.stage === 64) c.fillRect(-8, (cue === 'pull') === (run.stage === 40) ? -9 : -4, 5, 6)
+    if (run.stage === 48) c.fillRect(-7, 7, 15, 2)
+    c.fillRect(-3, -9, 7, 2)
+  }
+  if (f.species === 'Lanternfish' || run.stage === 60 || (run.stage === 68 && run.cleanBeats >= 1 && run.cleanBeats < 4)) {
+    const next = run.beatAt - t + (cue && cue !== 'bite' ? fightCycle(run) : 0)
+    const double = (next <= 450 && next > 310) || (next <= 190 && next > 50)
+    const decoy = run.stage === 60 && next > 720 && next < 860
+    const lit = cue ? double || decoy : phase < 140 || (phase >= 260 && phase < 440)
+    if (lit) {
+      c.globalAlpha = 1
+      c.fillStyle = '#fff7a6'; c.fillRect(10, -11, 6, 6)
+    }
+  }
+  c.restore()
+  return true
+}
+
+export function drawFloat(c: Context, run: FishingRun, x: number, y: number, unit: number) {
+  const v = run.voyage!
+  if (v.tool !== 'float' || !active(v, run.motion)) return
+  c.fillStyle = '#fffbac44'
+  c.beginPath()
+  c.arc(x, y, 65 * unit, 0, Math.PI * 2)
+  c.fill()
+}

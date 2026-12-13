@@ -1,4 +1,5 @@
 // A low-resolution light pass behind the sprites. Canvas art remains usable without GL.
+import { zoomShore } from './fishingArt.hot'
 import type { Spot } from './fishing.hot'
 
 export function createPondLight(spot: Spot) {
@@ -81,14 +82,16 @@ export function createPondLight(spot: Spot) {
 export type PondLight = ReturnType<typeof createPondLight>
 
 // Bake only when the art changes. Never copy the game canvas back from the GPU.
-export function reflectShore(pass: PondLight, image: HTMLCanvasElement | HTMLImageElement) {
+export function reflectShore(pass: PondLight, image: HTMLCanvasElement | HTMLImageElement, skyScale: number) {
   if (!pass || pass.gl.isContextLost()) return
   const strip = document.createElement('canvas')
   strip.width = 640
   strip.height = 136
   const ctx = strip.getContext('2d')
   if (!ctx) return
+  zoomShore(ctx, skyScale)
   for (let i = 0; i < 4; i++) ctx.drawImage(image, 0, i * 272, 1280, 272, 0, 0, 640, 136)
+  ctx.restore()
   pass.updated = -Infinity
   const { gl } = pass
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, strip)

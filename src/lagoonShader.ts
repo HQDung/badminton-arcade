@@ -19,11 +19,16 @@ export const lagoonShader = {
       vec3 p = position - vec3(cell*4.0,0.);
       vec3 n = normal;
       float phase = clock*6.0 + id*1.71;
+      // Long koi sweeps, slow grouper dives, river sprints and 400 ms disco beats.
+      if (id == 3.) phase = 4.3*clock + 0.55*sin(clock*2.);
+      if (id == 4.) phase = 3.4*clock + struggle*sin(clock*5.);
+      if (id == 5.) phase = 9.*clock + 1.2*sin(clock*3.);
+      if (id == 6.) phase = clock*7.853982;
       float beat = sin(phase);
       float joint = color.a;
       glow = 0.;
       if (joint == 1.) {
-        mat2 tail = turn(beat*(0.75+struggle*0.35));
+        mat2 tail = turn(beat*(0.75+(id >= 3. ? struggle*0.35 : 0.)));
         p.xz = tail*(p.xz+vec2(0.7,0.))-vec2(0.7,0.);
         n.xz = tail*n.xz;
       } else if (joint == 2.) {
@@ -62,6 +67,14 @@ export const lagoonShader = {
       if (id == 13.) {
         p.xy = turn(clock*2.0)*p.xy;
         n.xy = turn(clock*2.0)*n.xy;
+      }
+      if (id >= 3. && id <= 6.) {
+        float tilt = id == 3. ? 0.12*sin(phase*0.5) :
+          id == 4. ? -0.16*max(beat,0.) :
+          id == 5. ? 0.09*cos(phase) : 0.14*beat;
+        mat2 roll = turn(tilt*(1.+0.6*struggle));
+        p.xy = roll*p.xy;
+        n.xy = roll*n.xy;
       }
       face = n;
       albedo = color.rgb;

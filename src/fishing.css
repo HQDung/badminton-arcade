@@ -15,10 +15,18 @@ html:has(.fishing) { overflow: hidden; }
 .fishing-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fishing-header h1 { font-size: clamp(19px, 5vw, 29px); margin: 0; }
 .fishing-header button { flex: none; }
-.fishing-scene { position: relative; min-height: 0; background: #203c50; border-radius: 8px; overflow: hidden; }
+.fishing-scene { container-type: size; position: relative; min-height: 0; background: #203c50; border-radius: 8px; overflow: hidden; }
 .fishing-scene canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: crosshair; }
 .fishing-controls { display: grid; gap: 6px; }
 .fishing .primary { justify-content: center; }
+.fishing-haptic {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 .fishing-water {
   position: absolute;
   inset: 0;
@@ -116,6 +124,7 @@ html:has(.fishing) { overflow: hidden; }
   pointer-events: none;
   --cue: #ffdf85;
 }
+.fishing-coach[data-coast="true"] { top: auto; bottom: 4%; transform: translateX(-50%); }
 .fishing-coach[data-cue="pull"] { --cue: #d4f663; }
 .fishing-coach[data-cue="warning"] { --cue: #ffc461; }
 .fishing-coach[data-cue="release"] { --cue: #ff947c; }
@@ -343,13 +352,10 @@ html:has(.fishing) { overflow: hidden; }
   inset: auto 5% -10px;
   border-radius: 5px;
   height: 7px;
-  background: #ff8862;
   pointer-events: none;
   transform-origin: left;
-  animation: pond-drain 2.5s linear forwards;
+  background: linear-gradient(to right, #ff795e 28%, #65efba 28%);
 }
-@keyframes pond-drain { to { transform: scaleX(0); } }
-.fishing[data-resting="true"] .pond-deadline { animation-play-state: paused; }
 .fishing[data-resting="true"] .fishing-result { z-index: 6; }
 .fishing-header:has(button + button) { flex-wrap: wrap; }
 .fishing-header:has(button + button) .view-button { padding-inline: 10px; }
@@ -357,7 +363,50 @@ html:has(.fishing) { overflow: hidden; }
 @media (orientation: portrait), (max-width: 619px) {
   .fishing:not(:has(.fishing-controls)) { grid-template-rows: auto minmax(260px, 1fr); }
 }
-.fishing[data-reduced="false"] .water-hint { animation: water-hint-out .35s 3s forwards; }
+.fishing-scene { --goal-duration: 2.2s; }
+.fishing[data-reduced="true"] .fishing-scene { --goal-duration: 1.7s; }
+
+/* Start at the centre of the water, relative to the HUD's 10px / 6px inset. */
+.pond-score[data-intro="true"] {
+  --center: translate(calc(50cqw - 50% - 10px), calc(50cqh - 50% - 6px));
+  position: relative;
+  animation: pond-goal var(--goal-duration) cubic-bezier(.22, .75, .25, 1);
+}
+.pond-score small {
+  position: absolute;
+  inset: -30px -10px -12px;
+  z-index: -1;
+  padding: 9px 4px;
+  border-radius: 14px;
+  background: #101a32f5;
+  box-shadow: inset 0 0 0 1px #ffdb8666, 0 6px 18px #07132c55;
+  color: var(--cream);
+  text-align: center;
+  opacity: 0;
+  animation: pond-card var(--goal-duration);
+}
+@keyframes pond-goal {
+  0% { transform: var(--center) scale(1.05); opacity: 0; }
+  12%, 76% { transform: var(--center) scale(1.32); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes pond-card {
+  0%, 84% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.fishing[data-reduced="true"] .pond-score[data-intro="true"] {
+  animation: pond-goal-static var(--goal-duration) step-end;
+}
+.fishing[data-reduced="true"] .pond-score small { animation-timing-function: step-end; }
+@keyframes pond-goal-static {
+  from { transform: var(--center) scale(1.32); }
+}
+.pond-score[data-intro="true"] ~ .catch-mission,
+.water-hint { animation: pond-hint-in .2s var(--goal-duration) backwards; }
+.fishing[data-reduced="false"] .water-hint {
+  animation: pond-hint-in .2s var(--goal-duration) backwards, water-hint-out .35s 5s forwards;
+}
+@keyframes pond-hint-in { from { opacity: 0; } }
 @keyframes water-hint-out { to { opacity: 0; } }
 
 @media (max-width: 380px) {
@@ -365,5 +414,13 @@ html:has(.fishing) { overflow: hidden; }
 }
 
 .pond-regions { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
-.pond-regions h2 { font-size: 20px; }
+.pond-regions > div { min-width: 0; }
+.pond-regions select {
+  max-width: 100%; min-height: 36px; padding: 0 3px;
+  border: 0; color: var(--cream); background: var(--night);
+  font: inherit; font-size: 16px; font-weight: 800; text-align: center;
+}
+.fishing-header:has(button + button) h1 { font-size: clamp(16px, 4.4vw, 24px); }
+.pond-menu button small { flex: none; margin-left: 4px; }
+.pond-score b { line-height: 1.05; }
 .pond-regions button { font-size: 24px; justify-content: center; }

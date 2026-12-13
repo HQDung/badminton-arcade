@@ -99,3 +99,50 @@ export function riverBeast(ctx: CanvasRenderingContext2D, direction: number, tim
   ctx.fillRect(-9, 4 + 3 * kick, 13, 8)
   ctx.restore()
 }
+
+// Tail turbulence expands as a startled fish accelerates.
+export function swimWake(ctx: CanvasRenderingContext2D, direction: number, unit: number,
+  phase: number, giant: boolean, burst: boolean) {
+  ctx.save()
+  ctx.scale(-direction * unit, unit)
+  const tail = giant ? 33 : 17
+  const spread = burst ? 19 : giant ? 12 : 7
+  ctx.strokeStyle = burst ? '#dcffffab' : '#baffff61'
+  ctx.lineWidth = burst ? 1.8 : 1
+  ctx.beginPath()
+  for (let i = 0; i < (giant || burst ? 7 : 3); i++) {
+    const cycle = phase * 0.12 + i * 0.38
+    const age = cycle - Math.floor(cycle)
+    const x = tail + (burst ? 40 : 23) * age
+    const y = Math.sin(phase - i * 2) * spread * age - 6 * age
+    const radius = (1 - age) * (giant ? 3 : 1.7)
+    ctx.moveTo(x + radius, y)
+    ctx.arc(x, y, radius, 0, 2 * Math.PI)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
+// Distinguish hazards and bonuses even without their colors or the model atlas.
+export function itemBadge(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, danger: boolean) {
+  ctx.save()
+  ctx.translate(x + (x > 570 ? -17 : 17) * unit, y - 15 * unit)
+  ctx.scale(unit, unit)
+  ctx.fillStyle = danger ? '#ae2441' : '#086056'
+  ctx.strokeStyle = danger ? '#ffca99' : '#a0ffcb'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  if (danger) {
+    ctx.moveTo(0, -10)
+    ctx.lineTo(9, 7)
+    ctx.lineTo(-9, 7)
+    ctx.closePath()
+  } else ctx.arc(0, 0, 8, 0, 2 * Math.PI)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#fff9db'
+  ctx.fillRect(-1.4, -4, 2.8, danger ? 5 : 9)
+  if (danger) ctx.fillRect(-1.4, 3, 2.8, 2.5)
+  else ctx.fillRect(-4.5, -1, 9, 2.8)
+  ctx.restore()
+}
