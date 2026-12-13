@@ -35,7 +35,7 @@ export function initialCourtMenu(search: string): CourtMenuState {
       step: 'pvp',
       roomCode: room,
       pvpStatus: 'idle',
-      pvpMessage: `Đã điền sẵn mã phòng ${room}. Bấm Vào phòng khi server 1vs1 sẵn sàng.`,
+      pvpMessage: `Room code ${room} is filled in. Select Join Room to connect.`,
     }
   }
   return {

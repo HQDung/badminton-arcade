@@ -71,7 +71,7 @@ export function butterflyOffset(seed: number, nowMs: number) {
 
 export function formatGateRecord(bestStreak: number) {
   const clean = Math.max(0, Math.floor(bestStreak))
-  return clean > 0 ? `KỶ LỤC CHUỖI ×${clean}` : 'KỶ LỤC CHUỖI · CHƯA CÓ'
+  return clean > 0 ? `BEST STREAK ×${clean}` : 'BEST STREAK · NONE YET'
 }
 
 export const juiceSipDurationMs = 1100

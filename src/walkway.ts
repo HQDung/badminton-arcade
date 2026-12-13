@@ -1,6 +1,8 @@
+import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
+import { festivalProgressEvent, festivalReturnEvent, fishingPhotoKey, fishingPhotosEvent, loadFestival } from './fishing'
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
-import { OceanSunGlint } from './oceanSunGlint'
+import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Constants } from '@babylonjs/core/Engines/constants'
@@ -36,7 +38,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -121,7 +123,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block('#eac786', entry.x, roofHeight + 0.12, entry.z, entry.hx * 2 + 0.08, 0.08, entry.hz * 2)
   block(edge, 0, roofHeight + 0.04, roof.z1, entry.hx * 2 + 0.13, 0.36, 0.22)
   signFrame(0, roofHeight + 0.28, roof.z1 + 0.12, 4.18, 0.70, 0.24)
-  const sign = gymSign(scene, geometry, 'CLB Cầu lông Khu phố', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 3.98, 0.54)
+  const sign = gymSign(scene, geometry, 'Neighborhood Badminton Club', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 3.98, 0.54)
   for (const post of scenery.posts) {
     const { x, z, hx } = centre(post)
     block(edge, x, roofHeight / 2, z, 0.28, roofHeight, 0.28)
@@ -146,14 +148,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block(timber, replay.x, 0.49, replayBoard.z, 1.95, 0.98, 0.24)
   const recordsFace = records.bounds.z1 - 0.15
   signFrame(records.x, 1.21, recordsFace - 0.040, 1.73, 0.65, 0.074)
-  const recordsSign = gymSign(scene, geometry, 'Bảng thành tích', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
+  const recordsSign = gymSign(scene, geometry, 'Records', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
   const replayFace = replay.bounds.z1 - 0.18
   signFrame(replay.x, 1.72, replayFace - 0.040, 2.28, 1.19, 0.074)
-  const replaySign = gymSign(scene, geometry, 'Xem pha hay', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
+  const replaySign = gymSign(scene, geometry, 'Highlights', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
   const paverTex = makePlazaPaverTexture(scene, 10, 6)
-  const paverMat = paint('sunset plaza pavers', '#ffffff')
+  const paverMat = paint('sunset plaza pavers', '#dcd5cc')
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
 
@@ -239,13 +241,169 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   const rightRailX = plaza.x1 - 0.18
   // Left railing splits around the city gate opening and its "KHU PHỐ" arch.
-  sideRail(-rightRailX, aisleEndZ, cityGate.z0)
-  sideRail(-rightRailX, cityGate.z1, plaza.z1)
+  sideRail(-rightRailX, aisleEndZ, Math.min(cityGate.z0, festivalWalk.z0))
+  sideRail(-rightRailX, Math.max(cityGate.z1, festivalWalk.z1), plaza.z1)
   sideRail(rightRailX, aisleEndZ, 27.4)
   sideRail(rightRailX, 34.6, plaza.z1)
+  block('#8d6447', -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
+  block('#9e6b48', -28, -0.02, festivalZ, 6, 0.16, 10)
+  for (let x = -30.85; x < -18.15; x += 0.3) {
+    block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
+  }
+  sideRail(-31, 25.2, 35.2)
+  sideRail(-25, 25.2, festivalWalk.z0)
+  sideRail(-25, festivalWalk.z1, 35.2)
+  for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
+  for (const z of [festivalWalk.z0, festivalWalk.z1]) block('#ab7b56', -22, 0.66, z, 6, 0.14, 0.12)
+  const dockDetails = new TransformNode('festival dock details', scene)
+  const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
+    const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
+    mesh.parent = dockDetails
+    mesh.isPickable = false
+    return mesh
+  }
+  dockBlock('festival flag pole', '#a47856', -21.5, 1.08, 31.29, 0.08, 2.15, 0.08)
+  const flag = dockBlock('festival flag', '#45958b', -21.5, 1.95, 31.29, 0.72, 0.32, 0.05)
+  flag.setPivotPoint(vector(0.31, 0, 0))
+  const stripe = dockBlock('festival flag stripe', '#ed906b', -0.12, -0.065, 0, 0.38, 0.08, 0.06)
+  stripe.parent = flag
+  const festivalDuck = new TransformNode('festival slipper duck', scene)
+  festivalDuck.parent = dockDetails
+  festivalDuck.scaling.setAll(0.38)
+  const dockDuck = makeDuck(scene, geometry, festivalDuck, ['#f3c657', '#ffdf9c'])
+  const slipper = dockBlock('festival coral slipper', '#f98974', 0, 1.08, -0.69, 0.26, 0.09, 0.36)
+  slipper.parent = festivalDuck
+  const fallbackRod = new TransformNode('festival backup rod pivot', scene)
+  fallbackRod.parent = dockDetails
+  fallbackRod.position.set(-30.42, 0.9, 26.68)
+  const rodStaff = dockBlock('festival backup fishing rod', '#c58b51', -0.24, 0.08, 0, 0.51, 0.045, 0.047)
+  rodStaff.rotation.z = -0.322
+  rodStaff.parent = fallbackRod
+  const rodHand = dockBlock('festival backup hand', '#d9a778', 0.12, -0.025, 0, 0.32, 0.11, 0.12)
+  rodHand.parent = fallbackRod
+  const bobberZ = 27.44
+  const lineFish = dockBlock('angler catch', '#ffd269', -32.1, 0.15, bobberZ, 0.43, 0.23, 0.12)
+  lineFish.rotation.y = Math.PI / 2
+  const tail = dockBlock('angler catch tail', '#ff945a', -0.25, 0, 0, 0.13, 0.28, 0.08)
+  tail.parent = lineFish
+  const dockMotion: DockMotion = {
+    lineFish, gateNear: false, lastGateX: NaN, lastGateZ: NaN, blinkUntil: 0,
+    rodArm: fallbackRod,
+    droppedSlipper: dockBlock('returned coral slipper', '#f98974', -28.97, 0.113, 29.43, 0.18, 0.06, 0.27),
+    pupilZ: 0, paperY: 0, paperZ: 0, fishY: 0, flag, duck: festivalDuck, slipper,
+    float: dockBlock('angler bobber', '#f47767', -32.1, 0.04, bobberZ, 0.1, 0.15, 0.1),
+    line: dockBlock('angler line', '#e7d6a5', -32.1, 0.48, 26.68, 0.013, 1, 0.013),
+    ripple: dockBlock('angler ripple', '#8eaead', -32.1, 0.002, bobberZ, 0.43, 0.014, 0.04),
+    jump: dockBlock('jumping coastal fish', '#679c9a', -33, 0, 27.85, 0.29, 0.16, 0.07),
+    flame: dockBlock('festival grill ember', '#ffac62', -27.25, 1.12, 33.02, 0.48, 0.15, 0.22),
+    smoke: Array.from({ length: 3 }, (_, i) => dockBlock('grill smoke', '#9f9485', -27, 1.4 + i * 0.18, 33, 0.1, 0.1, 0.1)),
+    sparks: Array.from({ length: 3 }, (_, i) => dockBlock('festival reaction', '#ffdd92', -28.8 - i * 0.2, 1.6, 27.6 + i * 0.22, 0.09, 0.09, 0.09)),
+  }
+  const boardInk = new DynamicTexture('festival photo board', { width: 512, height: 256 }, scene, false)
+  const photoBoard = dockBlock('festival photo board', '#ffffff', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12)
+  const boardMaterial = paint('festival photo display', '#ffffff', 0.45)
+  boardMaterial.diffuseTexture = boardInk
+  photoBoard.material = boardMaterial
+  let boardRevision = 0
+  function refreshPhotos(sessionPhotos?: Record<string, string>) {
+    const revision = ++boardRevision
+    const ctx = boardInk.getContext()
+    ctx.fillStyle = '#57413a'
+    ctx.fillRect(0, 0, 512, 256)
+    ctx.fillStyle = '#ffdc99'
+    ctx.font = 'bold 32px sans-serif'
+    ctx.fillText('FESTIVAL PHOTOS', 26, 47)
+    let photos: Record<string, string> | null
+    try { photos = sessionPhotos ?? JSON.parse(localStorage.getItem(fishingPhotoKey) ?? 'null') }
+    catch { photos = null }
+    const kinds = ['grouper', 'balloon', 'tuna', 'whale', 'shark']
+    kinds.forEach((kind, i) => {
+      const width = i < 2 ? 222 : 144
+      const x = 26 + (i < 2 ? i * 236 : (i - 2) * 157)
+      const y = 59 + Math.floor(i / 2) * 92
+      ctx.fillStyle = '#bc9872'
+      ctx.fillRect(x, y, width, 82)
+      const src = photos?.[kind]
+      if (typeof src !== 'string' || !src.startsWith('data:image/jpeg;base64,')) return
+      const image = new Image()
+      image.onload = () => {
+        if (scene.isDisposed || revision !== boardRevision) return
+        const height = Math.round((width - 6) * image.height / image.width)
+        ctx.drawImage(image, x + 3, y + (82 - height) / 2, width - 6, height)
+        boardInk.update()
+      }
+      image.src = src
+    })
+    boardInk.update()
+  }
+  refreshPhotos()
+  let dockReaction = 0
+  let reactAt = 0
+  let dockActive = false
+  let previousDockFrame = -Infinity
+  let previousDockReaction = 0
+  let previousDockStill = false
+  function onFestivalReturn(event: Event) {
+    dockReaction = (event as CustomEvent).detail === 'splash' ? 2 : 1
+    reactAt = performance.now() + 200
+  }
+  function onFestivalPhotos(event: Event) {
+    refreshPhotos((event as CustomEvent<Record<string, string>>).detail)
+  }
+  window.addEventListener(fishingPhotosEvent, onFestivalPhotos)
+  scene.onDisposeObservable.addOnce(() => window.removeEventListener(fishingPhotosEvent, onFestivalPhotos))
+  window.addEventListener(festivalReturnEvent, onFestivalReturn)
+  scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalReturnEvent, onFestivalReturn))
+  const festivalGate: Mesh[] = []
+  // Fish-mouth portal, with the low jaw painted onto the deck.
+  for (const side of [-1, 1]) {
+    block('#187a7a', -18, 1.23, festivalZ + side * 1.63, 0.65, 2.46, 0.36, festivalGate)
+    block('#ffd881', -17.61, 2.33, festivalZ + side * 1.63, 0.18, 0.32, 0.32, festivalGate)
+    block('#fff3ce', -17.98, 2.81, festivalZ + side * 0.74, 0.4, 0.25, 0.24, festivalGate)
+    for (const face of [-1, 1]) {
+      block('#ef684e', -18 + face * 0.35, 2.67, festivalZ + side * 1.3, 0.16, 0.29, 0.42, festivalGate)
+      block('#ffe7b4', -18 + face * 0.37, 3.35, festivalZ + side * 1.26, 0.2, 0.32, 0.33, festivalGate)
+      block('#253344', -18 + face * 0.5, 3.35, festivalZ + side * 1.26, 0.095, 0.13, 0.12, festivalGate)
+    }
+  }
+  block('#319d93', -18, 3.08, festivalZ, 0.74, 0.36, 3.25, festivalGate)
+  block('#ef684e', -18, 2.89, festivalZ, 0.76, 0.16, 2.72, festivalGate)
+  block('#278e89', -18, 3.29, festivalZ, 0.61, 0.24, 2.38, festivalGate)
+  block('#ef8b73', -18, 0.067, festivalZ, 0.6, 0.012, 2.56, festivalGate)
+  const festivalAnglers: Mesh[] = []
+  // Fishing bench, grill and dockside crane.
+  block('#765038', -29.8, 0.47, 27.15, 0.65, 0.18, 2.2, festivalAnglers)
+  for (const z of [26.45, 27.85]) {
+    block('#35696b', -29.8, 0.75, z, 0.38, 0.52, 0.42, festivalAnglers)
+    block('#d9a778', -29.8, 1.11, z, 0.31, 0.31, 0.31, festivalAnglers)
+    block('#edcf79', -29.8, 1.29, z, 0.47, 0.11, 0.51, festivalAnglers)
+  }
+  block('#ede5c9', -29.47, 0.94, 27.85, 0.04, 0.38, 0.42, festivalAnglers)
+  const festivalGrill: Mesh[] = []
+  block('#b85842', -27, 0.6, 33.35, 1.65, 1.08, 0.92, festivalGrill)
+  block('#37383d', -27, 1.18, 33.35, 1.72, 0.14, 0.99, festivalGrill)
+  for (let i = 0; i < 6; i++) block('#e39a61', -27.6 + i * 0.23, 1.26, 33.35, 0.055, 0.03, 0.78, festivalGrill)
+  block('#ffd36e', -27.1, 1.28, 33.35, 0.84, 0.07, 0.27, festivalGrill)
+  block('#ffe6bb', -26.95, 1.25, 34.12, 0.32, 0.44, 0.3, festivalGrill)
+  block('#fff5e4', -26.95, 1.61, 34.12, 0.36, 0.3, 0.34, festivalGrill)
+  block('#fff5e4', -26.63, 1.32, 33.87, 0.2, 0.05, 0.2, festivalGrill)
+  const crane = [
+    tint(box('festival crane chassis', -29.8, 0.43, 33.4, 1.35, 0.52, 0.84, solid), '#e6a949'),
+    tint(box('festival crane cab', -29.45, 0.85, 33.4, 0.48, 0.48, 0.67, solid), '#315762'),
+    tint(box('festival crane boom', -29.72, 1.27, 33.4, 0.22, 1.68, 0.22, solid), '#d18b37'),
+    tint(box('festival crane arm', -30.12, 2.17, 33.4, 1.2, 0.21, 0.19, solid), '#efba55'),
+    tint(box('festival crane cable', -30.65, 1.81, 33.4, 0.04, 0.64, 0.04, solid), '#55413b'),
+    tint(box('festival crane bobber', -30.65, 1.46, 33.4, 0.26, 0.25, 0.26, solid), '#ef684e'),
+  ]
+  for (const dx of [-0.43, 0.43]) for (const dz of [-0.42, 0.42]) {
+    crane.push(tint(box('festival crane wheel', -29.8 + dx, 0.23, 33.4 + dz, 0.31, 0.33, 0.18, solid), '#253344'))
+  }
 
-  const seaY = shipDeckY + shipWaterline
+  const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
+  for (const x of [-30.65, -25.45]) for (const z of [25.55, festivalZ, 34.85]) {
+    block('#775337', x, foundationY / 2, z, 0.38, -foundationY, 0.38)
+  }
 
   // Coastal lookout balcony extending out over the ocean on the right side.
   block('#c49368', 19.3 + balconyOffset, -0.025, 31.0, 5.2, 0.14, 7.4)
@@ -296,14 +454,17 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const seawallTop = -0.14
   block('#d6c6b2', 0, (foundationY + seawallTop) / 2, islandCentre,
     2 * (plaza.x1 + 1.1), seawallTop - foundationY, islandLength)
-  for (const [side, z, depth] of [[-1, 14.5, 53], [1, 8, 38]]) {
-    block('#8f7566', side * (plaza.x1 + 3.5), (foundationY - 0.52) / 2, z, 5.2, -0.52 - foundationY, depth)
-    block('#4f7842', side * (plaza.x1 + 3.5), -0.34, z, 5.2, 0.36, depth)
+  const westBank: ShoreBounds = [-(plaza.x1 + 3.5), 14.5, 2.6, 26.5]
+  const eastBank: ShoreBounds = [plaza.x1 + 3.5, 8, 2.6, 19]
+  for (const [x, z, halfWidth, halfDepth] of [westBank, eastBank]) {
+    block('#8f7566', x, (foundationY - 0.52) / 2, z, halfWidth * 2, -0.52 - foundationY, halfDepth * 2)
+    block('#4f7842', x, -0.34, z, halfWidth * 2, 0.36, halfDepth * 2)
   }
 
   // Animated pixel-art deep sunset ocean surface (1 draw call).
   const ship = makeMooredShip(scene, geometry, onShipLoaded)
   ship.position.set(shipMooring.x, shipDeckY, shipMooring.z)
+  ship.scaling.y = mooredShipHeightScale
   ship.rotation.y = Math.PI
   const { x: shipX, z: shipZ } = shipMooring
   // Keep the fixed playing surface above the deck at maximum cosmetic sway.
@@ -332,27 +493,18 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   deckNet.color = Color3.FromHexString('#244c46')
   deckNet.alpha = 0.68
 
-  const oceanRipples = makeOceanRippleTexture(scene, 56, 34)
   const oceanMat = paint('sunset ocean surface', '#ffffff')
-  oceanMat.diffuseTexture = oceanRipples.texture
+  oceanMat.diffuseTexture = makeOceanRippleTexture(scene, 34, 30).texture
   oceanMat.specularColor = Color3.Black()
   // Wide enough that the sky track's west hairpin and north sea leg never
   // look past the edge of the water into empty clear colour.
   const oceanMesh = CreateGround('sunset ocean surface', { width: 560, height: 340 }, scene)
-  const oceanSunGlint = new OceanSunGlint(oceanMat)
+  const oceanSunGlint = new OceanSunGlint(oceanMat,
+    [[0, islandCentre, plaza.x1 + 1.1, islandLength / 2], westBank, eastBank], 21.65 + balconyOffset)
   oceanMesh.position.set(-80, seaY, 30)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
-
-  // Crisp stepped white voxel sea foam hugging the seawall perimeter & balcony pilings.
-  for (const side of [-1, 1]) {
-    block('#dff4f8', side * (plaza.x1 + 1.45), seaY + 0.09, islandCentre, 0.72, 0.05, islandLength)
-    block('#b6e1eb', side * (plaza.x1 + 2.12), seaY + 0.06, islandCentre, 0.58, 0.04, islandLength)
-  }
-  block('#dff4f8', 0, seaY + 0.09, islandBack - 0.35, 2 * (plaza.x1 + 1.8), 0.05, 0.72)
-  block('#dff4f8', 0, seaY + 0.09, islandFront + 0.3, 2 * (plaza.x1 + 1.8), 0.05, 0.72)
-  block('#dff4f8', 21.85 + balconyOffset, seaY + 0.10, 31.0, 0.55, 0.05, 7.9)
 
   // Glowing square voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
   const sunGlowMat = paint('sunset voxel sun', '#ffffff', 1)
@@ -420,7 +572,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (const bench of scenery.benches) {
     const { x, z, hx, hz } = centre(bench)
     const outside = z > wallZ
-    const seat = outside ? '#b77252' : '#dd7c65'
+    const seat = outside ? '#b77252' : '#b98173'
     const batch = outside ? addModule('bench', {
       position: [x, 0, z], scale: [hx * 2 / 2.2, 1, hz * 2 / 0.57], rotation: Math.PI,
     }) : fillers
@@ -561,10 +713,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const juiceStraw = block('#d9483b', -7.34, 1.42, 34.26, 0.03, 0.16, 0.015)
   juiceStraw.rotation.z = -0.3
 
-  // Hanging lanterns + chains under the coastal hero tree canopies (offset toward the plaza).
-  for (const [hx2, hz2] of [[-12.35, 29.77], [13.22, 24.72]] as const) {
-    block('#3d322c', hx2, 3.30, hz2, 0.035, 0.5, 0.035)
-  }
+  // Hanging chain under the remaining coastal hero tree.
+  block('#3d322c', -12.35, 3.30, 29.77, 0.035, 0.5, 0.035)
 
   // Dark-wood signboard on both faces of the badminton gate top crossbeam:
   // two voxel racket heads with string grids flanking a white voxel shuttlecock.
@@ -632,7 +782,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     { x: -9.0 - 1.05, z: 35.6 - 0.5, y: 2.0, post: false },
     // Coastal hero tree hanging lanterns
     { x: -12.35, z: 29.77, y: 2.95, post: false },
-    { x: 13.22, z: 24.72, y: 2.95, post: false },
     // Coastal lookout balcony rail corners
     { x: 21.82 + balconyOffset, z: 27.6, y: 1.52, post: false },
     { x: 21.82 + balconyOffset, z: 34.4, y: 1.52, post: false },
@@ -704,6 +853,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       stallModule('stringMachine', 'stringMachine', 'strings', 1.03),
     ],
   }
+  const festivalModels = [
+    { name: 'gate', x: -18, y: 0, z: festivalZ, url: new URL('./assets/festival/gate.glb', import.meta.url).href, fallback: merge(festivalGate, solid) },
+    { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
+    { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
+    { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
+  ].map(piece => {
+    piece.fallback.name = `festival ${piece.name} fallback`
+    return { ...piece, model: null as TransformNode | null }
+  })
+
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
   const lampsMerged = merge(lamps, glow)
@@ -1037,7 +1196,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   })
   let lastVisitorFrame = 0
   function animateVisitors(now: number, moving = true) {
-    stepShaderFx(now, moving && !reduced && fxState.waving)
+    stepShaderFx(now, moving && !reduced && fxState.waving, oceanSunGlint)
     if (moving && now - lastVisitorFrame < 50) return false
     lastVisitorFrame = now
     visitorNodes.forEach(({ root, duck, path }, index) => {
@@ -1047,7 +1206,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       duck.walk(pose.stride, pose.moving, pose.bounceY)
     })
     if (moving) {
-      oceanRipples.update(now)
       updateButterflies(now)
       updateCoastalBoats(now)
       updateBirds(now)
@@ -1113,9 +1271,75 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   let reduced = false
   const fxState = { bloom: false, reflections: false, shadows: false, waving: false }
   let hasGate = false
+  let craneUnlocked = false
+  function showFestival() {
+    dockDetails.setEnabled(enabled)
+    fallbackRod.setEnabled(!festivalModels[1].model)
+    for (const piece of festivalModels) {
+      const visible = enabled && (piece.name !== 'crane' || craneUnlocked)
+      piece.fallback.setEnabled(visible && !piece.model)
+      piece.model?.setEnabled(visible)
+    }
+  }
+  function refreshFestival() {
+    craneUnlocked = (loadFestival().album & 7) === 7
+    setFestivalCrane(craneUnlocked)
+    showFestival()
+  }
+  const festivalLifetime = new AbortController()
+  scene.onDisposeObservable.addOnce(() => festivalLifetime.abort())
+  async function loadFestivalModels() {
+    const { loadGlb } = await import('./loadGlb')
+    await Promise.all(festivalModels.map(async piece => {
+      try {
+        const asset = await loadGlb(scene, piece.url, festivalLifetime.signal)
+        if (scene.isDisposed || festivalLifetime.signal.aborted || !asset.meshes.some(mesh => mesh.getTotalVertices())) {
+          asset.dispose()
+          return
+        }
+        const model = new TransformNode(`festival ${piece.name}`, scene)
+        model.position.set(piece.x, piece.y, piece.z)
+        asset.addAllToScene()
+        for (const root of asset.rootNodes) root.parent = model
+        for (const mesh of asset.meshes) {
+          mesh.isPickable = false
+          mesh.receiveShadows = true
+        }
+        for (const node of [...asset.transformNodes, ...asset.meshes]) {
+          switch (node.name) {
+            case 'pupils': dockMotion.pupils = node; dockMotion.pupilZ = node.position.z; break
+            case 'paperHands':
+              dockMotion.paperHands = node
+              dockMotion.paperY = node.position.y
+              dockMotion.paperZ = node.position.z
+              break
+            case 'crest': case 'otterHead': case 'rodArm': case 'catHead':
+            case 'flipArm': case 'plateArm': case 'bearHead': case 'cookHead':
+            case 'cable': case 'frontAxle': case 'rearAxle':
+              bindFestivalJoint(node)
+              dockMotion[node.name] = node
+              break
+            case 'fish':
+              bindFestivalJoint(node)
+              dockMotion.fish = node
+              dockMotion.fishY = node.position.y
+              break
+          }
+        }
+        piece.model = model
+        showFestival()
+      } catch (error) {
+        if (!festivalLifetime.signal.aborted) console.warn(`Festival ${piece.name} model unavailable.`, error)
+      }
+    }))
+  }
+  refreshFestival()
+  window.addEventListener(festivalProgressEvent, refreshFestival)
+  scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalProgressEvent, refreshFestival))
   function apply() {
     const motion = fxState.waving && !reduced
     fxUniforms.wave = motion ? 1 : 0
+    if (!motion) oceanSunGlint.time = 0
     glowLayer.isEnabled = fxState.bloom && enabled && !reduced
     const shadowsOn = fxState.shadows && enabled
     if (sunsetKey.shadowEnabled !== shadowsOn) {
@@ -1127,6 +1351,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     for (const mesh of rendered) mesh.setEnabled(enabled)
     skyDome.setNight(currentNight, enabled)
     gateSignMesh.setEnabled(enabled && hasGate)
+    showFestival()
     entryFallback.setEnabled(enabled)
     shapes.round.setEnabled(enabled && !hasCoastalTrees)
     for (const flower of flowerMeshes) flower.setEnabled(enabled && !hasVoxelFlowers)
@@ -1149,6 +1374,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   apply()
   return {
+    get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
     animateVisitors,
@@ -1166,6 +1392,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
       await Promise.allSettled([
+        loadFestivalModels(),
         loadClubProps(scene, props, {
           onGate: () => { hasGate = true; apply() },
           replaceTrees: () => { hasCoastalTrees = true },
@@ -1205,6 +1432,21 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         await loadEntryModules(scene, stallModules[stall], onLoaded, props)
         if (!scene.isDisposed) relight()
       }
+    },
+    animateFestival(now: number, x: number, z: number, still: boolean) {
+      const visible = x < -14 && z > 25 && z < 36
+      if (!visible && !dockActive) return false
+      if (visible && dockActive && now - previousDockFrame < 33) return false
+      if (dockReaction && now > reactAt + 2750) dockReaction = 0
+      const reaction = now >= reactAt ? dockReaction : 0
+      if (visible && dockActive && still && previousDockStill && previousDockReaction === reaction) return false
+      dockActive = visible
+      previousDockFrame = now
+      previousDockReaction = reaction
+      previousDockStill = still
+      animateFestivalDock(dockMotion, now, still, visible, x, z, reaction, now - reactAt, craneUnlocked)
+      dockDuck.walk(now * 0.0014, !still && visible)
+      return visible
     },
     setEnabled(on: boolean) {
       enabled = on

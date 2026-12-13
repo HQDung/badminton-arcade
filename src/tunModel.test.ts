@@ -1,0 +1,72 @@
+import { readFile } from 'node:fs/promises'
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { Scene } from '@babylonjs/core/scene'
+import { expect, it, vi } from 'vitest'
+import { makeAthlete } from './athlete'
+import { judge, makeFeeds } from './game'
+import { makeGeometry, vector } from './geometry'
+import { rallyContact, receiveX } from './rally'
+import { loadTun } from './tunModel'
+
+it('keeps the fallback on a 404, then mounts Tũn with a rigid arm and working expressions', async () => {
+  const engine = new NullEngine()
+  try {
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    const receiver = new TransformNode('receiver', scene)
+    const athlete = makeAthlete(scene, makeGeometry(scene), receiver, true)
+    const loaded = vi.fn()
+    const fallback = scene.getMeshByName('jersey chest')!
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null, { status: 404 }))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(loadTun(scene, athlete, loaded)).rejects.toThrow('HTTP 404')
+    expect(loaded).not.toHaveBeenCalled()
+    expect(fallback.isVisible).toBe(true)
+    expect(scene.getTransformNodeByName('tun')).toBeNull()
+
+    const bytes = await readFile(new URL('./assets/court/people/tun.glb', import.meta.url))
+    fetchMock.mockResolvedValueOnce(new Response(new Uint8Array(bytes)))
+    await loadTun(scene, athlete, loaded)
+    expect(loaded).toHaveBeenCalledOnce()
+    expect(fallback.isVisible).toBe(false)
+    const joint = (name: string) => scene.getTransformNodeByName(name)!
+    expect(joint('racket').parent).toBe(joint('socket_hand_r'))
+    const upper = joint('arm_upper_R')
+    const lower = joint('arm_lower_R')
+    const feed = makeFeeds(428)[0]
+    const face = Vector3.Zero()
+    const normal = vector(0.24, 0.05, -1).normalize()
+    for (const zone of [-1, 0, 1] as const) {
+      receiver.position.x = receiveX(zone)
+      for (const depth of [-1, 0, 1]) {
+        const { x, y, z } = rallyContact(zone, depth)
+        for (const side of ['left', 'right'] as const) {
+          athlete.pose(0, judge(feed, feed.contact, side), 0, {
+            cork: vector(x - receiver.position.x, y, z), normal, age: 0,
+          })
+          athlete.racketHead(face)
+          expect(Vector3.Distance(face, vector(x, y, z))).toBeLessThan(0.05)
+          expect(upper.scaling.y).toBe(1)
+          expect(lower.scaling.y).toBe(1)
+        }
+      }
+    }
+
+    const feather = joint('feather')
+    const restZ = feather.rotation.z
+    for (const mood of ['fire', 'miss', 'normal'] as const) {
+      athlete.setExpression(mood)
+      for (const face of ['normal', 'fire', 'miss']) {
+        const node = joint(`face_${face}`)
+        expect(node.isEnabled()).toBe(face === mood)
+        expect(node.scaling.asArray()).toEqual([1, 1, 1])
+      }
+      expect(feather.rotation.z).toBeCloseTo(restZ - (mood === 'miss' ? Math.PI / 3 : 0))
+    }
+  } finally {
+    vi.unstubAllGlobals()
+    engine.dispose()
+  }
+})

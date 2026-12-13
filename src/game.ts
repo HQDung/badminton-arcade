@@ -113,14 +113,14 @@ export function summarize(feeds: Feed[], shots: Shot[]) {
   const late = shots.filter((shot) => shot.timing === 'late').length
   const misses = shots.length - hits - early - late
   const note = early > late && early >= misses
-    ? `Có ${early} quả đánh sớm. Hãy đợi vòng đón sáng rõ.`
+    ? `Early hits: ${early}. Wait for the timing ring to light up.`
     : late > 0 && late >= early && late >= misses
-      ? `Có ${late} quả đánh muộn. Chạm ngay khi vòng đón sáng.`
+      ? `Late hits: ${late}. Tap as soon as the timing ring lights up.`
       : misses > 0 && misses >= Math.max(early, late)
-        ? `Bạn bỏ lỡ ${misses} quả. Bám theo bóng cầu trên mặt sân.`
+        ? `Missed shots: ${misses}. Follow the shuttle's shadow on the court.`
         : corners < hits
-          ? `Bạn đánh đúng góc ${corners}/${hits} cú trúng. Nhìn góc mục tiêu trước khi chạm.`
-          : `${perfect}/${hits} cú trúng đạt nhịp hoàn hảo.`
+          ? `Correct corners: ${corners}/${hits}. Check the target corner before tapping.`
+          : `${perfect}/${hits} hits had perfect timing.`
   return { hits, corners, perfect, note }
 }
 

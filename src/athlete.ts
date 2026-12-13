@@ -1,3 +1,4 @@
+import { contactShadow } from './courtFinish'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
@@ -10,7 +11,9 @@ import { hitWindow, incoming, timingWindowFor } from './game'
 import type { Feed, Point, Shot } from './game'
 import { swingRecoveryMs } from './rally'
 import type { Smash } from './highlight'
-import { baseZ, faceFromGrip, gripFromWrist, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
+import type { TunRig } from './tunModel'
+import { poseTunArm, poseTunLeg } from './tunPose.hot'
+import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
 export type ArmJoints = { shoulder: Vector3; elbow: Vector3; hand: Vector3 }
@@ -56,8 +59,12 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   shadowMaterial.disableLighting = true
   shadowMaterial.emissiveColor = shadowMaterial.diffuseColor
   shadowMaterial.alpha = 0.44
+  const footShadowMaterial = paint('player foot contact', '#0b2224', 1)
+  footShadowMaterial.disableLighting = true
+  footShadowMaterial.disableDepthWrite = true
+  footShadowMaterial.alpha = blockFox ? 0.69 : 0.44
 
-  const shadow = form('body shadow', 0, 0.012, baseZ, blockFox ? 1.06 : 1.13, 0.017, blockFox ? 0.78 : 0.81, shadowMaterial)
+  const shadow = contactShadow(shadowMaterial, 1.55, 1.12, baseZ)
   const pelvis = new TransformNode('pelvis', scene)
   form('waist', 0, 0.03, 0, 0.44, 0.24, 0.3, shorts).parent = pelvis
 
@@ -105,21 +112,23 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   racket.position.set(...gripFromWrist)
   const racketMount = new TransformNode('racket artwork', scene)
   racketMount.parent = racket
-  if (blockFox) racketMount.scaling.set(1.48, 1.3, 1)
+  const fallbackMount = new TransformNode('procedural racket artwork', scene)
+  fallbackMount.parent = racket
+  if (blockFox) fallbackMount.scaling.set(1.48, megaRacketFace[1] / faceFromGrip[1], 1)
   const poseRotation = wrist.rotationQuaternion = Quaternion.Identity()
   form('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
   form('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
     0.036, 0.064, 0.035, skin).parent = wrist
   const gripMesh = limb('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip)
-  gripMesh.parent = racketMount
-  limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = racketMount
+  gripMesh.parent = fallbackMount
+  limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = fallbackMount
   const hoop = CreateTorus('oval racket frame', { diameter: 0.199, thickness: blockFox ? 0.012 : 0.01, tessellation: blockFox ? 8 : 32 }, scene)
   hoop.position.set(...faceFromGrip)
   hoop.rotation.x = Math.PI / 2
   if (blockFox) hoop.rotation.y = Math.PI / 8
   hoop.scaling.z = 1.2
   hoop.material = frame
-  hoop.parent = racketMount
+  hoop.parent = fallbackMount
   const strings: Vector3[][] = []
   for (let i = -5; i <= 5; i++) {
     const x = i * 0.016
@@ -132,7 +141,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const stringBed = CreateLineSystem('racket strings', { lines: strings }, scene)
   stringBed.color = color('#c7dadd')
   stringBed.position.copyFrom(hoop.position)
-  stringBed.parent = racketMount
+  stringBed.parent = fallbackMount
 
   const legs = [-1, 1].map((side) => {
     const thigh = limb('shorts leg', Vector3.Zero(), Vector3.Up(), 0.194, shorts)
@@ -143,7 +152,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
     box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
     box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
-    const contactShadow = form('foot contact shadow', 0, 0.012, 0, 0.22, 0.015, 0.36, shadowMaterial)
+    const contactShadow = form('foot contact shadow', 0, 0.017, 0, 0.27, 0.012, 0.41, footShadowMaterial)
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
     return { side, thigh, calf, foot, contactShadow, joints }
   })
@@ -167,6 +176,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     from.addToRef(to, mesh.position).scaleInPlace(0.5)
   }
 
+  let tun: TunRig | undefined
+  let upperLength = 0.264
+  let lowerLength = 0.255
+  const tunTorso = Quaternion.Identity()
   const shoulder = Vector3.Zero()
   const rootInverse = Matrix.Identity()
 
@@ -191,7 +204,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const shaft = Vector3.Zero()
   const readyWrist = Vector3.Zero()
   const finishedWrist = Vector3.Zero()
-  const wristToFace = Vector3.FromArray(faceFromGrip).multiplyInPlace(racketMount.scaling).addInPlaceFromFloats(...gripFromWrist)
+  const wristToFace = Vector3.FromArray(blockFox ? megaRacketFace : faceFromGrip).addInPlaceFromFloats(...gripFromWrist)
 
   function orient(rotation: Quaternion, x: number, y: number, z: number, yaw: number) {
     shaft.set(x, y, z)
@@ -201,8 +214,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   function placeArm() {
-    const upperLength = 0.264
-    const lowerLength = 0.255
     wristGoal.subtractToRef(shoulder, reach)
     const length = Math.max(0.08, Math.min(upperLength + lowerLength - 0.008, reach.length()))
     reach.normalize()
@@ -216,6 +227,11 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     aim(sleeve, shoulder, sleeveEnd)
     aim(upper, sleeveEnd, solvedElbow)
     aim(lower, solvedElbow, wrist.position)
+    if (tun) {
+      Quaternion.FromEulerAnglesToRef(shoulders.rotation.x, shoulders.rotation.y, shoulders.rotation.z, tunTorso)
+      poseTunArm(tun.arm, shoulder, solvedElbow, wrist.position, tunTorso, poseRotation)
+      tun.offArm.rotation.copyFrom(offArm.rotation)
+    }
   }
 
   function aimAtCork(cork: Point, normal: Vector3) {
@@ -228,6 +244,16 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
   function poseRacket(swing: number, recover: number, direction: number, striking: boolean, contact?: ContactPose) {
     locateShoulder()
+    if (tun && striking && contact) {
+      // The authored arm is shorter. Close the distance with the lunge, keeping both segments rigid.
+      aimAtCork(contact.cork, contact.normal)
+      impactWrist.subtractToRef(shoulder, reach)
+      const length = reach.length()
+      const excess = Math.max(0, length - (upperLength + lowerLength - 0.008))
+      reach.scaleInPlace(excess / Math.max(length, 0.001) * (1 - swing) * (1 - recover))
+      pelvis.position.addInPlace(reach)
+      shoulder.addInPlace(reach)
+    }
     readyWrist.copyFrom(shoulder).addInPlaceFromFloats(0.10, -0.18, -0.25)
     finishedWrist.copyFrom(shoulder).addInPlaceFromFloats(direction < 0 ? -0.30 : -0.14, -0.25, -0.23)
     orient(readyRotation, 0.49, 0.86, 0.15, -0.17)
@@ -335,8 +361,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (foxTail) foxTail.rotation.y = 0.11 + (0.32 * load - 0.47 * swing) * turn
     shadow.position.x = pelvis.position.x + 0.07
     shadow.position.z = pelvis.position.z + 0.05
-    shadow.scaling.set(1 + lift, 1, 1 + lift)
-    shadowMaterial.alpha = 0.46 - lift * 0.9
+    shadow.scaling.set(1.55 + lift, 1, 1.12 + lift)
+    shadowMaterial.alpha = Math.max(0.12, 0.54 - lift * 0.9)
 
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const isLead = side === 1
@@ -364,6 +390,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       joints.ankle.copyFrom(ankle)
       joints.foot.copyFrom(foot.position)
       joints.yaw = foot.rotation.y
+      if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
     rigUpdate?.(collect(contact))
   }
@@ -386,7 +413,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       const strideOffset = side * swing * 0.26
       foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
-      contactShadow.position.set(foot.position.x, 0.012, foot.position.z - 0.055)
+      contactShadow.position.set(foot.position.x, 0.017, foot.position.z - 0.055)
       contactShadow.scaling.setAll(1 - footLift * 2)
       hip.copyFrom(pelvis.position).addInPlaceFromFloats(side * 0.135, 0.016, 0)
       ankle.copyFrom(foot.position).addInPlaceFromFloats(0, 0.135, 0.012)
@@ -398,13 +425,14 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       joints.ankle.copyFrom(ankle)
       joints.foot.copyFrom(foot.position)
       joints.yaw = foot.rotation.y
+      if (tun) poseTunLeg(tun.legs[side === -1 ? 0 : 1], pelvis.position, foot.position, foot.rotation.y)
     }
     rigUpdate?.(collect())
   }
 
   const procedural = scene.meshes.slice(meshesBefore)
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
-  const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial)
+  const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial && mesh.material !== footShadowMaterial)
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
     rigUpdate = update
     for (const mesh of hidden) mesh.isVisible = keepRacket && mesh.isDescendantOf(racket)
@@ -418,9 +446,11 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   pose(-1000)
-  const racketFallback = [gripMesh, ...racket.getChildMeshes(true).filter(mesh => mesh !== gripMesh)]
+  const racketFallback = fallbackMount.getChildMeshes(true)
   let gripColor: string | undefined
   let recolorRacket: ((hex?: string) => void) | undefined
+  let glowRacket: ((ready: boolean) => void) | undefined
+  let fireReady = false
   let usingLegacyRacket = false
   function setGripColor(hex?: string) {
     gripColor = hex
@@ -429,8 +459,15 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (usingLegacyRacket) gripMesh.setEnabled(hex !== undefined)
     recolorRacket?.(hex)
   }
-  function replaceRacket(recolor?: (hex?: string) => void) {
+  function setFireReady(ready: boolean) {
+    fireReady = ready
+    frame.emissiveColor.set(ready ? 0.72 : 0, ready ? 0.35 : 0, ready ? 0.06 : 0)
+    glowRacket?.(ready)
+  }
+  function replaceRacket(recolor?: (hex?: string) => void, setReadyGlow?: (ready: boolean) => void) {
     recolorRacket = recolor
+    glowRacket = setReadyGlow
+    glowRacket?.(fireReady)
     usingLegacyRacket = !recolor
     for (const mesh of racketFallback) mesh.setEnabled(false)
     setGripColor(gripColor)
@@ -441,14 +478,16 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
   let lastMood: 'normal' | 'miss' | 'fire' = 'normal'
   function setExpression(mood: 'normal' | 'miss' | 'fire', lookX = 0, lookY = 0, at = 0, reducedMotion = false) {
-    if (foxHead) {
-      if (mood !== lastMood) {
-        lastMood = mood
-        foxHead.setMood?.(mood)
-      }
+    if (mood !== lastMood) {
+      lastMood = mood
+      foxHead?.setMood?.(mood)
+      tun?.setMood(mood)
+    }
+    const head = tun?.head ?? foxHead?.socket
+    if (head) {
       const clampedX = Math.max(-0.34, Math.min(0.34, lookX))
       const clampedY = Math.max(-0.34, Math.min(0.18, lookY))
-      foxHead.socket.rotation.set(mood === 'miss' ? 0.28 : clampedY, clampedX, mood === 'miss' ? 0.08 : 0)
+      head.rotation.set(mood === 'miss' ? 0.28 : clampedY, clampedX, mood === 'miss' ? 0.08 : 0)
     }
     if (foxTail) {
       if (mood === 'fire') {
@@ -463,6 +502,24 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     }
   }
 
-  const blockMounts = foxHead ? [foxHead] : []
-  return { pose, walk, setExpression, blockMounts, baseZ, follow, unfollow, setGripColor, racketHead, racketMount, replaceRacket }
+  function mountTun(rig: TunRig) {
+    tun = rig
+    // Align the authored ground origin with the procedural ready stance.
+    const restPelvis = readyHipHeight - hipDrop
+    rig.body.parent = shoulders
+    rig.body.position.y = -restPelvis - shoulders.position.y
+    arm.position.copyFrom(rig.arm.upper.position).addInPlace(rig.body.position)
+    upperLength = -rig.arm.lower.position.y
+    lowerLength = -rig.arm.hand.position.y
+    for (const { leg } of rig.legs) {
+      leg.parent = pelvis
+      leg.position.y -= restPelvis
+    }
+    racket.parent = rig.arm.hand
+    for (const mesh of hidden) mesh.isVisible = mesh.isDescendantOf(racket)
+    rig.setMood(lastMood)
+    pose(-1000)
+  }
+
+  return { pose, walk, setExpression, mountTun, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
 }

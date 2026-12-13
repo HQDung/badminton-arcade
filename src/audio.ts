@@ -1,3 +1,6 @@
+export type FishingSound = 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
+  | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
+
 export function makeCourtAudio() {
   let context: AudioContext | undefined
   let master: GainNode
@@ -6,6 +9,30 @@ export function makeCourtAudio() {
   let noise: AudioBuffer
   let muted = false
   let muffled = false
+  let music: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; fifth: OscillatorNode } | undefined
+  let musicLevel = 0
+
+  function makeMusic() {
+    if (!context || music) return
+    const gain = context.createGain()
+    gain.gain.value = 0
+    const filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 340
+    filter.Q.value = 0.7
+    filter.connect(gain).connect(master)
+    const low = context.createOscillator()
+    low.type = 'sine'
+    low.frequency.value = 55
+    const fifth = context.createOscillator()
+    fifth.type = 'triangle'
+    fifth.frequency.value = 82.5
+    low.connect(filter)
+    fifth.connect(filter)
+    low.start()
+    fifth.start()
+    music = { gain, filter, low, fifth }
+  }
 
   function unlock() {
     if (muted || typeof AudioContext === 'undefined') return
@@ -104,6 +131,78 @@ export function makeCourtAudio() {
       layer('noise', at, 0.08, 2100, 720, 0.065)
       layer('tone', at, 0.085, 128, 55, 0.075)
     },
+    fishing(event: FishingSound) {
+      if (event === 'cast') unlock()
+      if (!context || muted) return
+      const at = context.currentTime
+      switch (event) {
+        case 'cast':
+          layer('tone', at, 0.15, 720, 320, 0.065)
+          layer('noise', at + 0.11, 0.11, 1900, 560, 0.075)
+          break
+        case 'bite':
+          layer('noise', at, 0.15, 1400, 480, 0.11)
+          layer('tone', at + 0.04, 0.19, 210, 490, 0.085)
+          break
+        case 'thrash':
+          layer('noise', at, 0.23, 2400, 490, 0.15)
+          break
+        case 'steal':
+          for (let i = 0; i < 5; i++) layer('tone', at + i * 0.09, 0.11, 740 - 90 * i, 430 - 60 * i, 0.075)
+          break
+        case 'tug':
+          layer('tone', at, 0.15, 170, 630, 0.09)
+          layer('noise', at, 0.07, 1700, 400, 0.055)
+          break
+        case 'recover':
+          for (let i = 0; i < 4; i++) layer('tone', at + i * 0.08, 0.14, 330 + i * 110, 440 + i * 110, 0.08)
+          break
+        case 'kick':
+          layer('tone', at, 0.21, 170, 48, 0.18)
+          layer('tone', at + 0.19, 0.17, 110, 110, 0.13)
+          layer('noise', at + 0.2, 0.065, 7200, 3100, 0.046)
+          break
+        case 'hat':
+          layer('noise', at, 0.09, 3800, 850, 0.09)
+          layer('tone', at + 0.18, 0.14, 330, 330, 0.075)
+          layer('tone', at + 0.18, 0.14, 392, 392, 0.055)
+          break
+        case 'inflate':
+          layer('tone', at, 0.76, 110, 770, 0.08, 0.16)
+          layer('noise', at, 0.65, 550, 2100, 0.045)
+          break
+        case 'pop':
+          layer('tone', at, 0.18, 1050, 84, 0.12)
+          break
+        case 'clean':
+          layer('tone', at, 0.11, 580, 880, 0.07)
+          layer('tone', at + 0.09, 0.17, 880, 1320, 0.065)
+          break
+        case 'lift':
+          layer('tone', at + 0.32, 0.24, 1046, 1568, 0.055)
+          layer('tone', at, 0.26, 350, 880, 0.07)
+          layer('noise', at + 0.19, 0.16, 1900, 700, 0.09)
+          break
+        case 'reel':
+          for (let i = 0; i < 3; i++) layer('tone', at + i * 0.052, 0.045, 1250, 630, 0.07, 0.004)
+          break
+        case 'strain':
+          layer('tone', at, 0.27, 245, 870, 0.09, 0.04)
+          break
+        case 'splash':
+          layer('tone', at, 0.38, 830, 160, 0.09)
+          layer('noise', at + 0.38, 0.32, 2800, 420, 0.2)
+          layer('tone', at + 0.5, 0.18, 340, 105, 0.1)
+          break
+        case 'catch':
+          layer('tone', at, 0.12, 525, 735, 0.08)
+          layer('tone', at + 0.1, 0.16, 785, 1045, 0.075)
+          break
+        case 'miss':
+          layer('noise', at, 0.12, 1200, 350, 0.065)
+          break
+      }
+    },
     swing(strength: number, perfect: boolean) {
       if (!context) return
       const at = context.currentTime
@@ -113,6 +212,27 @@ export function makeCourtAudio() {
         layer('tone', at, 0.11, perfect ? 260 : 390, 112, 0.16 * strength, 0.004)
         if (perfect) layer('tone', at, 0.035, 2150, 1050, 0.09, 0.002)
       }
+    },
+    swingMiss() {
+      if (!context || muted) return
+      const at = context.currentTime
+      layer('noise', at, 0.10, 750, 380, 0.075)
+      layer('tone', at + 0.025, 0.18, 610, 210, 0.12)
+    },
+    setRallyMusic(level: number) {
+      musicLevel = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 0))
+      if (context?.state !== 'running' || muted) return
+      makeMusic()
+      if (!music || !context) return
+      const at = context.currentTime
+      music.gain.gain.setTargetAtTime(0.028 + 0.052 * musicLevel, at, 0.35)
+      music.filter.frequency.setTargetAtTime(340 + 760 * musicLevel, at, 0.5)
+      music.low.frequency.setTargetAtTime(55 + 4 * musicLevel, at, 0.8)
+      music.fifth.frequency.setTargetAtTime(82.5 + 7 * musicLevel, at, 0.8)
+    },
+    stopRallyMusic() {
+      if (!context || !music) return
+      music.gain.gain.setTargetAtTime(0, context.currentTime, 0.22)
     },
     applause(beats = 8) {
       if (!context || muted) return

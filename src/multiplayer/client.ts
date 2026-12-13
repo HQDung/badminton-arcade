@@ -1,4 +1,4 @@
-import { parseServerMessage, type ClientMessage, type ServerMessage, type Side } from './protocol.ts'
+import { parseServerMessage, type PvpVenue, type ClientMessage, type ServerMessage, type Side } from './protocol.ts'
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected'
 
@@ -133,7 +133,7 @@ export class PvpClient {
         if (!settled) {
           settled = true
           this.setStatus('disconnected')
-          reject(new Error(`Không thể kết nối tới ${this.url}`))
+          reject(new Error(`Could not connect to ${this.url}`))
         }
       }
 
@@ -145,7 +145,7 @@ export class PvpClient {
         }
         if (!settled) {
           settled = true
-          reject(new Error(`Kết nối tới ${this.url} đã đóng`))
+          reject(new Error(`Connection to ${this.url} closed`))
         }
       }
 
@@ -178,8 +178,8 @@ export class PvpClient {
     return true
   }
 
-  createRoom(reconnectToken?: string): boolean {
-    return this.send({ type: 'create_room', reconnectToken })
+  createRoom(reconnectToken?: string, venue?: PvpVenue): boolean {
+    return this.send({ type: 'create_room', reconnectToken, venue })
   }
 
   joinRoom(roomCode: string, reconnectToken?: string): boolean {

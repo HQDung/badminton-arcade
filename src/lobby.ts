@@ -1,3 +1,5 @@
+import { tripTurnRate } from './lobbyCamera.hot'
+import { contactShadow } from './courtFinish'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
@@ -14,13 +16,14 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, gateZ, insideFoyer, nearbyCityStop,
-  nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+  nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
+  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { approachYaw } from './grandPrix'
-import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
 const orbitPitch = 0.48
@@ -32,7 +35,7 @@ const identity = Matrix.Identity()
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
-  onCityStop?: (stop: CityStop | null) => void) {
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -49,7 +52,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
   makeStadiumBowl(scene, geometry, architecture, false)
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, geometry, 'Sân đấu đơn', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92)
+  gymSign(scene, geometry, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
   const modules = architecture.finish()
   const setFloodlightBeams = makeFloodlightBeams(scene, geometry)
   const trim = paint('foyer trim', '#e5ddcb')
@@ -71,7 +74,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     for (const edge of [-1, 1]) {
       box('entry lane stripes', x + edge * 1.11, -0.009, gateZ + 1.15, 0.05, 0.012, 2.3, gate)
     }
-    gymSign(scene, geometry, 'Sân đấu đơn', accent, x, 2.22, gateZ + 0.113, 2.66, 0.43)
+    gymSign(scene, geometry, 'Singles Court', accent, x, 2.22, gateZ + 0.113, 2.66, 0.43)
   }
 
   // Blinking blocky runway guide lights leading to the Singles Court gate (2 merged static meshes).
@@ -162,24 +165,47 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   model.parent = player
   const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
-  // Attach voxel sling bag + stored racket on Zinnia's back (synced with equipped grip color).
-  const backShoulders = scene.getTransformNodeByName('shoulder rotation')
+  athlete.racket.setEnabled(false)
+  const backMount = new TransformNode('lobby back racket socket', scene)
+  backMount.parent = scene.getTransformNodeByName('shoulder rotation')
+  backMount.position.set(0.23, -0.20, 0.32)
+  backMount.rotation.z = 0.78
   const storedGripMat = paint('lobby stored racket grip', '#475050')
-  if (backShoulders) {
-    const slingCanvas = paint('lobby sling canvas', '#263b46')
-    const slingPocket = paint('lobby sling pocket', '#45636b')
-    const slingTrim = paint('lobby sling trim', '#ffcc7b')
-    box('lobby sling bag', 0.08, 0.24, 0.22, 0.30, 0.36, 0.16, slingCanvas).parent = backShoulders
-    box('lobby sling pocket', 0.09, 0.20, 0.30, 0.22, 0.22, 0.08, slingPocket).parent = backShoulders
-    geometry.blockBeam('lobby stored shaft', vector(0.02, 0.32, 0.23), vector(0.18, 0.56, 0.24), 0.022, slingTrim).parent = backShoulders
-    geometry.blockBeam('lobby stored grip', vector(0.18, 0.56, 0.24), vector(0.24, 0.68, 0.25), 0.048, storedGripMat).parent = backShoulders
-    box('lobby stored cap', 0.24, 0.68, 0.25, 0.06, 0.036, 0.056, slingTrim).parent = backShoulders
+  const storedFrameMat = paint('lobby stored racket frame', '#28424b')
+  const storedFallback = [
+    box('lobby stored grip', 0, 0, 0, 0.060, 0.27, 0.060, storedGripMat),
+    box('lobby stored shaft', 0, 0.24, 0, 0.03, 0.26, 0.03, storedFrameMat),
+    box('lobby racket rim top', 0, 0.81, 0, 0.38, 0.045, 0.035, storedFrameMat),
+    box('lobby racket rim bottom', 0, 0.45, 0, 0.38, 0.045, 0.035, storedFrameMat),
+    box('lobby racket rim left', -0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
+    box('lobby racket rim right', 0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
+  ]
+  for (const mesh of storedFallback) {
+    mesh.parent = backMount
+    mesh.isPickable = false
   }
+  let recolorStoredRacket: ((hex?: string) => void) | undefined
+
+  const fishingWood = paint('fishing rod wood', '#aa6b44', 0.2)
+  const fishingRed = paint('fishing float red', '#ee513f', 0.3)
+  const fishingIvory = paint('fishing float ivory', '#ffe6af', 0.3)
+  const fishingTin = paint('fishing bucket tin', '#58888c', 0.2)
+  const markerX = fishingSpot.x - 0.73
+  const markerZ = fishingSpot.z - 0.72
+  const fishingRod = box('fishing rod', markerX, dockSurfaceY + 0.93, markerZ, 0.072, 1.87, 0.072, fishingWood)
+  fishingRod.rotation.z = -0.13
+  fishingRod.isPickable = false
+  box('fishing line', markerX + 0.13, dockSurfaceY + 1.42, markerZ, 0.022, 0.76, 0.022, fishingIvory).isPickable = false
+  geometry.ball('fishing float top', markerX + 0.13, dockSurfaceY + 1.08, markerZ, 0.18, 0.14, 0.18, fishingRed).isPickable = false
+  geometry.ball('fishing float bottom', markerX + 0.13, dockSurfaceY + 1.02, markerZ, 0.19, 0.12, 0.19, fishingIvory).isPickable = false
+  box('fishing bucket', markerX - 0.45, dockSurfaceY + 0.17, markerZ, 0.45, 0.34, 0.45, fishingTin).isPickable = false
+  box('fishing bucket rim', markerX - 0.45, dockSurfaceY + 0.33, markerZ, 0.49, 0.07, 0.49, fishingIvory).isPickable = false
+  box('fishing bucket opening', markerX - 0.45, dockSurfaceY + 0.372, markerZ, 0.34, 0.022, 0.34, fishingTin).isPickable = false
 
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
   walkingShadow.disableDepthWrite = true
-  const playerShadow = box('lobby player shadow', 0, 0, 0, 0.88, 0.012, 0.62, walkingShadow)
+  const playerShadow = contactShadow(walkingShadow, 1.34, 0.96)
   playerShadow.parent = player
   // Voxel square walk-destination ring (4 merged edges, 1 draw call).
   const markerMat = paint('walk destination', '#d3f65a', 0.55)
@@ -221,6 +247,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   let inHall = false
   let onDeckNow = false
+  let atFishingSpot = false
   let reduceShipMotion = false
   let atStringCounter = false
   let atJuiceCounter = false
@@ -240,6 +267,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let distance = 0
   let heading = 0
   let cameraHeading = 0
+  let fishingRoute = false
+  let followTrip = false
+  let turnRate = 0
+  let finishTrip: ((arrived: boolean) => void) | undefined
+
+  function endTrip(arrived = false) {
+    const finish = finishTrip
+    followTrip = false
+    turnRate = 0
+    finishTrip = undefined
+    finish?.(arrived)
+  }
   let look = 0
   let zoom = defaultZoom
   let dirty = true
@@ -301,13 +340,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   async function makeWalker(): Promise<Walker | undefined> {
     if (!compareHuman && !compareDuck) {
-      // Unified Minecraft Voxel Zinnia (identical to court): load the Forma voxel fox head onto athlete.
-      void import('./blockPersonModels').then(({ loadBlockPerson }) => {
-        for (const mount of athlete.blockMounts) {
-          if (!scene.isDisposed) void loadBlockPerson(scene, mount, () => { dirty = true })
-        }
+      void import('./racketModel').then(({ loadRacket }) => {
+        if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
+          recolorStoredRacket = recolor
+          recolorStoredRacket?.(gripColor)
+          for (const mesh of storedFallback) mesh.setEnabled(false)
+          dirty = true
+        })
       }).catch((error) => {
-        if (!scene.isDisposed) console.warn('Block Zinnia head unavailable in lobby.', error)
+        if (!scene.isDisposed) console.warn('Stored racket unavailable.', error)
+      })
+      void import('./tunModel').then(({ loadTun }) => {
+        if (!scene.isDisposed) return loadTun(scene, athlete, () => {
+          walkPose(distance, false)
+          dirty = true
+        })
+      }).catch((error) => {
+        if (!scene.isDisposed) console.warn('Tũn unavailable in lobby.', error)
       })
       return undefined
     }
@@ -387,22 +436,30 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
-    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming) / aspect))
-    const reach = zoom * Math.cos(orbitPitch)
+    const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
+    const cameraZoom = zoom + dockFraming * Math.max(0, 8.15 - zoom)
+    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
+    const reach = cameraZoom * Math.cos(orbitPitch)
     // Walls pull the camera in at once; it eases back out when the way clears.
     const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
     const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
     const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const height = Math.min(player.position.y + 1.25 + zoom * Math.sin(orbitPitch), ceilingAtCamera)
-    camHeight = snap ? height : Math.min(ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
+    const desiredHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
+    const plazaGateHeight = walkway?.hasPlazaGate
+      ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
+      : desiredHeight
+    const gateHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    const height = Math.min(gateHeight, ceilingAtCamera)
+    camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
     const offsetX = dx * reach * camReach
     const offsetZ = dz * reach * camReach
     const shoulderY = player.position.y + 1.25
-    const shipClip = clipShipRig(x, shoulderY - shipDeckY, z, offsetX, camHeight - shoulderY, offsetZ)
+    const shipClip = clipShipRig(x, (shoulderY - shipDeckY) / mooredShipHeightScale, z, offsetX,
+      (camHeight - shoulderY) / mooredShipHeightScale, offsetZ)
     const followX = x + offsetX * shipClip
     const followY = shoulderY + (camHeight - shoulderY) * shipClip
     const followZ = z + offsetZ * shipClip
@@ -463,6 +520,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       onDeckNow = onDeckNext
       onDeck?.(onDeckNext)
     }
+    const nearFishing = open && nearFishingSpot(player.position)
+    if (nearFishing !== atFishingSpot) {
+      atFishingSpot = nearFishing
+      onFishingSpot?.(nearFishing)
+    }
     const nearCounter = !inside && nearbyStall(player.position) === 'strings'
     if (nearCounter !== atStringCounter) {
       atStringCounter = nearCounter
@@ -509,6 +571,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function move(x: number, z: number, waypoints = route(player.position, { x, z }, open)) {
+    fishingRoute = false
+    endTrip()
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
@@ -571,6 +635,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function rotate(dx: number, dy: number) {
     skipIntro()
+    followTrip = false
+    turnRate = 0
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -584,7 +650,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function resetCamera() {
     skipIntro()
-    cameraHeading = heading
+    followTrip = !!finishTrip
+    turnRate = 0
+    cameraHeading = player.rotation.y
     look = 0
     zoom = walkZoom
     frame()
@@ -620,6 +688,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     moveX = x
     moveY = y
     if (x !== 0 || y !== 0) {
+      endTrip()
       walk.waypoints.length = 0
       marker.setEnabled(false)
     }
@@ -638,6 +707,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
       if (direct) {
+        endTrip()
+        fishingRoute = false
         walk.waypoints.length = 0
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
         const step = frameDt * walkSpeed * move.speed
@@ -657,7 +728,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
-        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open)
+        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, finishTrip ? 4 : 1)
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
@@ -668,9 +739,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (!moving) marker.setEnabled(false)
       const turn = Math.atan2(Math.sin(heading - player.rotation.y), Math.cos(heading - player.rotation.y))
       player.rotation.y += clamp(turn, -frameDt * 11, frameDt * 11)
+      if (followTrip) {
+        turnRate = tripTurnRate(cameraHeading, player.rotation.y, turnRate, frameDt)
+        cameraHeading += turnRate * frameDt
+      }
       walkPose(distance, traveled > 0.001 && (direct || moving))
       detectLocation()
       frame()
+      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : onDeckNow)
     } else if (!settled || raceActive) {
       if (raceActive) syncRaceKeys()
       frame(now)
@@ -678,6 +754,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, false)
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -742,6 +819,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function stopWalking() {
+    endTrip()
     keys.clear()
     moveX = 0
     moveY = 0
@@ -758,8 +836,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
-  function walkToShip() {
-    if (open) move(shipEntry.x, shipEntry.z)
+  function travelTo(target: Point, finish: (arrived: boolean) => void) {
+    if (!open) return finish(false)
+    skipIntro()
+    move(target.x, target.z)
+    if (!walk.waypoints.length) return finish(false)
+    fishingRoute = target === fishingSpot
+    followTrip = true
+    finishTrip = finish
   }
 
   function setLite(on: boolean) {
@@ -780,6 +864,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     athlete.setGripColor(hex)
     storedGripMat.diffuseColor.copyFrom(color(hex ?? '#475050'))
     storedGripMat.diffuseColor.scaleToRef(0.18, storedGripMat.emissiveColor)
+    recolorStoredRacket?.(hex)
     walker?.setGripColor?.(hex)
     dirty = true
   }
@@ -819,7 +904,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip,
+  return { walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot),
     // Auto-walk to a map place; false when no route exists.
     walkToCity(x: number, z: number) {
       move(x, z)

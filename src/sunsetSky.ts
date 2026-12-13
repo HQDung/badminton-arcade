@@ -1,3 +1,4 @@
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase'
 import { color, type makeGeometry } from './geometry'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
@@ -10,6 +11,32 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
+
+class SunsetHaze extends MaterialPluginBase {
+  constructor(material: StandardMaterial) {
+    super(material, 'SunsetHaze', 200)
+    this._enable(true)
+  }
+
+  getCustomCode(stage: string) {
+    if (stage !== 'fragment') return null
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FOG: `
+        vec3 skyRay = normalize(vPositionW - vEyePosition.xyz);
+        vec3 solarRay = normalize(vec3(${sunsetPosition.x.toFixed(2)}, ${sunsetPosition.y.toFixed(2)}, ${sunsetPosition.z.toFixed(2)}) - vEyePosition.xyz);
+        float alignment = max(0.0, dot(skyRay, solarRay));
+        float halo = pow(alignment, 24.0);
+        color.rgb = mix(color.rgb, vec3(1.0, 0.70, 0.36), halo * 0.52);
+        color.rgb += vec3(0.19, 0.20, 0.11) * halo * halo * halo;
+        // Broken ribbons of high cloud catch the last light above the mountains.
+        vec2 wind = skyRay.xz / max(0.08, skyRay.y);
+        float variation = sin(wind.x * 2.7 + sin(wind.y * 1.9)) + sin(wind.y * 6.0 - wind.x);
+        float wisps = smoothstep(1.1, 1.95, variation + 0.18 * sin(wind.y * 31.0));
+        wisps *= smoothstep(0.10, 0.25, skyRay.y) * (1.0 - smoothstep(0.39, 0.66, skyRay.y));
+        color.rgb = mix(color.rgb, vec3(1.0, 0.81, 0.66), wisps * 0.28);`,
+    }
+  }
+}
 
 // Seamless spherical Sunset Resort sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
 // Radius must stay well beyond the sky track's farthest camera excursion
@@ -28,9 +55,9 @@ export function makeSunsetSkyDome(scene: Scene, radius = 360, centerY = 0, cente
   grad.addColorStop(0.505, '#ffe08a')
   grad.addColorStop(0.54, '#ffa458')
   grad.addColorStop(0.60, '#f2706a')
-  grad.addColorStop(0.68, '#d0607e')
-  grad.addColorStop(0.78, '#9a5a8c')
-  grad.addColorStop(0.90, '#6e4c86')
+  grad.addColorStop(0.68, '#b15483')
+  grad.addColorStop(0.78, '#694e92')
+  grad.addColorStop(0.90, '#434080')
   grad.addColorStop(1.00, '#4c4280')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 16, 512)
@@ -41,6 +68,7 @@ export function makeSunsetSkyDome(scene: Scene, radius = 360, centerY = 0, cente
   const mat = new StandardMaterial('sunset spherical sky mat', scene)
   mat.disableLighting = true
   mat.emissiveTexture = tex
+  new SunsetHaze(mat)
   mat.specularColor = Color3.Black()
   mat.backFaceCulling = false
   mat.fogEnabled = false
@@ -100,11 +128,11 @@ export function makePlazaPaverTexture(scene: Scene, uScale = 10, vScale = 6) {
   const tex = new DynamicTexture('sunset pixel pavers 128', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
   const ctx = tex.getContext()
   // Warm terracotta mortar/grout base
-  ctx.fillStyle = '#7c503a'
+  ctx.fillStyle = '#9a7259'
   ctx.fillRect(0, 0, size, size)
 
   const shades = ['#e3ae80', '#d89d70', '#ce9066', '#ebb98c', '#dc9e72', '#d2956b']
-  const highlights = ['#f5cca2', '#ecc094', '#e5b386', '#f7d4ae', '#efc398', '#e8b68a']
+  const highlights = ['#e6b68d', '#ddab82', '#d6a27a', '#ebbe96', '#e0af87', '#d8a67e']
   const lowlights = ['#b67b55', '#aa704d', '#a26746', '#be835c', '#b07550', '#a76c4a']
   const rows = 8
   const rowH = size / rows // 16px per course

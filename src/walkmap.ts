@@ -375,13 +375,30 @@ const cornerLimit = (x: number) => Math.max(stadiumShoulderZ,
 export const balconyOffset = plaza.x1 - 17
 export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35 + balconyOffset, z0: 27.6, z1: 34.4 }
 export const coastalLookout: Point = { x: 19.6 + balconyOffset, z: 31.0 }
+export const festivalZ = 30.2
+export const festivalWalk: Rect = { x0: -25.2, x1: -18.1, z0: festivalZ - 1.3, z1: festivalZ + 1.3 }
+export const festivalPier: Rect = { x0: -30.75, x1: -25.1, z0: 25.45, z1: 34.95 }
+export const fishingSpot: Point = { x: -29.45, z: festivalZ }
+export const festivalProps = [
+  around(-18, 28.62, 0.28, 0.225), around(-18, 31.78, 0.28, 0.225),
+  around(-30.28, 26.8, 0.32, 0.30), around(-29.35, 27.61, 0.29, 0.38),
+  around(-27.1, 33.315, 1.05, 0.615),
+]
+const craneFootprint = around(-29.8, 33.4, 0.8, 0.54)
+export function setFestivalCrane(unlocked: boolean) {
+  const index = solids.open.indexOf(craneFootprint)
+  if (unlocked && index < 0) solids.open.push(craneFootprint)
+  if (!unlocked && index >= 0) solids.open.splice(index, 1)
+}
+export const nearFishingSpot = ({ x, z }: Point) => Math.hypot(x - fishingSpot.x, z - fishingSpot.z) < 1.25
 export const shipMooring = { x: 32.6, z: 31 }
 export const shipGangway: Rect = { x0: 22.9, x1: 27.9, z0: 29.8, z1: 32.2 }
 export const shipEntry: Point = { x: shipMooring.x, z: shipMooring.z + 3.4 }
 export const shipNet = around(shipMooring.x, shipMooring.z, 3.11, 0.1)
 export const shipDeck: Rect = { x0: 27.7, x1: 37.5, z0: 22, z1: 40 }
 export const onShipDeck = ({ x, z }: Point) => x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1
-export const shipDeckY = 0.74
+export const shipDeckY = 1.36
+export const mooredShipHeightScale = 1.22
 export const gangwayStartX = coastalBalcony.x1
 export const gangwayEndX = shipMooring.x - 5.4
 export const dockSurfaceY = 0.062
@@ -393,10 +410,12 @@ export function walkSurfaceY(x: number, z: number) {
     return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
+  if ((x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
+    (x >= festivalPier.x0 && x <= festivalPier.x1 && z >= festivalPier.z0 && z <= festivalPier.z1)) return dockSurfaceY
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -431,12 +450,11 @@ export const scenery = {
     around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
   bike: around(-14.6, 25.65, 1.02, 0.69),
   trees: [
-    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 }, { kind: 'round', x: 8.7, z: 27.0, size: 1.02 },
+    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 },
     { kind: 'round', x: -11.1, z: 31.8, size: 0.9 },
-    { kind: 'conifer', x: 13.3, z: 24.8, size: 1.1 },
+    { kind: 'conifer', x: -16.7, z: 28.1, size: 1 },
     { kind: 'conifer', x: -16.2, z: 23.1, size: 0.9 },
     { kind: 'slender', x: -17.1, z: 32.3, size: 1.29 },
-    { kind: 'slender', x: 17.0, z: 25.9, size: 1.17 },
     // Keep the two decorative background trees last.
     { kind: 'round', x: -16.5, z: 40.4, size: 2.6 }, { kind: 'round', x: 16.8, z: 40.4, size: 2.4 },
   ] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
@@ -466,7 +484,7 @@ export const solids = {
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
     terrace.net, ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
     ...terrace.stools, terrace.juiceSign,
-    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks,
+    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks, ...festivalProps,
     ...citySolids, shipNet],
 }
 
@@ -482,8 +500,8 @@ const wallBlockers = stadiumWalls.map(({ x, z, yaw, length }) => ({
 export const blockers = {
   closed: [around(0, wallZ, doorHalf, stadiumWallHalfDepth)],
   open: [
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
+    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: Math.min(cityGate.z0, festivalWalk.z0) },
+    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: Math.max(cityGate.z1, festivalWalk.z1), z1: plaza.z1 },
     { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: 27.4 },
     { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
     { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
@@ -495,7 +513,7 @@ export const blockers = {
     { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
     { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
     around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
-    ...structuralPosts, ...cameraTrees, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
+    ...structuralPosts, ...cameraTrees, ...festivalProps, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
     ...cityBuildingFootprints],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
@@ -694,6 +712,20 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     if (!through.length) return []
     return [...(startBalcony ? [portal] : []), ...through, ...(endBalcony ? [to] : [])]
   }
+  const startFestival = from.x < forecourt.x0 && from.z >= festivalPier.z0 && from.z <= festivalPier.z1
+  const endFestival = to.x < forecourt.x0 && to.z >= festivalPier.z0 && to.z <= festivalPier.z1
+  if (startFestival || endFestival) {
+    const shore = { x: forecourt.x0 + 0.4, z: festivalZ }
+    const approach = { x: -15.3, z: festivalZ }
+    const pier = { x: -25.4, z: festivalZ }
+    const pierRoute = (point: Point) => point.x < festivalPier.x1 ? avoidSolids(pier, point, festivalPier) : [point]
+    if (startFestival && endFestival) {
+      if (from.x < festivalPier.x1 && to.x < festivalPier.x1) return avoidSolids(from, to, festivalPier)
+      return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), ...pierRoute(to)]
+    }
+    if (startFestival) return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), shore, approach, ...route(approach, to, open)]
+    return [...route(from, approach, open), shore, ...(to.x < festivalPier.x1 ? [pier] : []), ...pierRoute(to)]
+  }
   const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
   const startSide = sideAisle(from)
   const endSide = sideAisle(to)
@@ -756,8 +788,8 @@ export function nearbyStall(point: Point) {
   return stop === 'juice' || stop === 'strings' ? stop : undefined
 }
 
-export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean) {
-  let remaining = Math.min(seconds, 1)
+export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean, speedMultiplier = 1) {
+  let remaining = Math.min(seconds, 1) * speedMultiplier
   let distance = 0
   let heading: number | undefined
   // Catch up on slow frames using collision steps no larger than the original 100 ms step.

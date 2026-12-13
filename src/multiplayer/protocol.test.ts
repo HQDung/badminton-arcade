@@ -34,6 +34,8 @@ describe('multiplayer protocol validation', () => {
     expect(parseClientMessage({ type: 'join_room', roomCode: '0O1I' }).ok).toBe(false)
     expect(parseClientMessage({ type: 'swing', shotId: -1, side: 'left', clientAt: 1000 }).ok).toBe(false)
     expect(parseClientMessage({ type: 'swing', shotId: 1, side: 'center', clientAt: 1000 }).ok).toBe(false)
+    expect(parseClientMessage({ type: 'create_room', venue: 'ocean' }).ok).toBe(false)
+    expect(parseClientMessage({ type: 'create_room', venue: 'ship' }).ok).toBe(true)
     expect(parseClientMessage('{not-json').ok).toBe(false)
     expect(parseClientMessage('x'.repeat(5000)).ok).toBe(false)
   })
@@ -57,6 +59,12 @@ describe('multiplayer protocol validation', () => {
         firstShot: shot,
       }),
     ).toMatchObject({ ok: true })
+
+    const result = { type: 'shot_result', shotId: 1, hitter: 'guest', side: 'left', quality: 'good', streak: 1 }
+    const nextShot = { ...shot, shotId: 2, from: { x: -2.1, y: 1.4, z: 4.45 }, perfectWindowMs: 78 }
+    expect(parseServerMessage({ ...result, nextShot })).toMatchObject({ ok: true, value: { nextShot } })
+    expect(parseServerMessage({ ...result, nextShot: { ...nextShot, from: { x: 0, y: Infinity, z: 0 } } }).ok).toBe(false)
+    expect(parseServerMessage({ ...result, nextShot: { ...nextShot, perfectWindowMs: -1 } }).ok).toBe(false)
 
     expect(
       parseServerMessage({

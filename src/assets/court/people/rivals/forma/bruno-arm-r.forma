@@ -1,0 +1,4 @@
+p0 = box(.148,.167,.235,at=(0,0,-.103)) | mat("coat",color=(0.027,0.082,0.37),metallic=0,roughness=0.9)
+p1 = box(.099,.122,.18,at=(0,0,-.273)) | mat("fur",color=(0.27,0.09,0.045),metallic=0,roughness=0.9)
+p2 = box(.13,.145,.09,at=(0,0,-.28)) | mat("copper",color=(0.69,0.28,0.05),metallic=0,roughness=0.9)
+result = p0 | add(p1) | add(p2)

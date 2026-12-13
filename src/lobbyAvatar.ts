@@ -104,6 +104,13 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
   tail.rotation.x = -0.32
   tail.parent = shell
   box('duck head', 0, 1.31, -0.20, 0.62, 0.60, 0.58, feathers).parent = shell
+  if (visitorColors) {
+    const navy = paint('duck sailor cap', '#243854', 0.12)
+    box('sailor hat band', 0, 1.61, -0.20, 0.66, 0.11, 0.61, navy).parent = shell
+    box('sailor hat crown', 0, 1.71, -0.18, 0.69, 0.12, 0.63, spark).parent = shell
+    box('sailor hat button', 0, 1.81, -0.18, 0.15, 0.09, 0.15, orange).parent = shell
+    box('sailor knot', 0, 1.025, -0.49, 0.14, 0.15, 0.12, navy).parent = shell
+  }
   box('lower bill', 0, 1.13, -0.54, 0.30, 0.08, 0.26, amber).parent = shell
   box('upper bill', 0, 1.18, -0.57, 0.34, 0.10, 0.28, orange).parent = shell
   for (const side of [-1, 1]) {
@@ -111,6 +118,7 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
     wing.rotation.z = side * 0.14
     wing.rotation.x = -0.10
     wing.parent = shell
+    box('duck cheek', side * 0.24, 1.255, -0.496, 0.11, 0.052, 0.025, orange).parent = shell
     box('duck eye', side * 0.23, 1.36, -0.495, 0.082, 0.105, 0.036, eye).parent = shell
     box('duck eye glint', side * 0.25, 1.385, -0.515, 0.026, 0.032, 0.022, spark).parent = shell
   }

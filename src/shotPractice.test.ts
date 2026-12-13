@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { makeRallyMatch, rallyShuttle, receiveDepth, receiveX } from './rally'
+import { makeRallyMatch, rallyShuttle, receiveDepth, receiveX, returnLaunchAt } from './rally'
 import { replayDuration, replayFrame, replayStart } from './shotPractice'
-import { acceptOrEquip, finishGripMatch, readGripQuest, switchUnlockedGrip } from './gripQuest'
-
-const reload = <T>(value: T) => readGripQuest(JSON.stringify(value))
 
 describe('Xem cú hụt và luyện một quả', () => {
   it('plays the same trajectory, cover and timestamps at half speed', () => {
@@ -59,46 +56,27 @@ describe('Xem cú hụt và luyện một quả', () => {
     late.advance(drop.until)
     expect(late.review.miss?.drop.shot).toMatchObject({ timing: 'late', at: feed.contact + 570, side: 'right' })
   })
-})
 
-describe('Nhiệm vụ hai góc', () => {
-  it('counts each Perfect open corner during the endless rally and clears the record in each new run', () => {
+  it('replays the Fire Smash hold at half speed and resumes the same flight', () => {
     const match = makeRallyMatch()
-    for (let stroke = 1; stroke <= 4; stroke++) {
-      const { feed, cover, receive } = match.state
-      const side = cover === 'left' ? 'right' : 'left'
-      const shot = match.swing(feed.contact, side, receiveX(receive))
-      if (shot.phase !== 'return') throw new Error('Expected an outbound shot')
-      expect(shot.openCorner).toBe(true)
+    for (let i = 0; i < 3; i++) {
+      const { feed, receive, cover } = match.state
+      const shot = match.swing(feed.contact, cover === 'left' ? 'right' : 'left', receiveX(receive))
+      if (shot.phase !== 'return') throw new Error('Expected a return')
       match.advance(shot.until)
     }
-    expect(match.review.corners).toEqual(expect.arrayContaining(['left', 'right']))
-    expect(makeRallyMatch().review.corners).toEqual([])
-  })
-
-  it('can put the original grip back and re-equip the unlocked grip after reloading', () => {
-    const unlocked = finishGripMatch(acceptOrEquip(readGripQuest(null)), ['left', 'right'])
-    const equipped = switchUnlockedGrip(unlocked)
-    expect(equipped.status).toBe('equipped')
-    const original = reload(switchUnlockedGrip(equipped))
-    expect(original).toEqual(unlocked)
-    expect(switchUnlockedGrip(original)).toEqual(equipped)
-  })
-
-  it('restores progress and the grip from storage without merging two matches', () => {
-    const initial = readGripQuest(null)
-    expect(finishGripMatch(initial, ['left', 'right'])).toBe(initial)
-    let quest = reload(acceptOrEquip(initial))
-    expect(quest).toEqual({ status: 'active', corners: [] })
-    quest = reload(finishGripMatch(quest, ['left']))
-    expect(quest).toEqual({ status: 'active', corners: ['left'] })
-    quest = reload(finishGripMatch(quest, ['right']))
-    expect(quest).toEqual({ status: 'active', corners: ['right'] })
-    quest = reload(finishGripMatch(quest, ['right', 'left']))
-    expect(quest).toEqual({ status: 'ready', corners: ['left', 'right'] })
-    quest = reload(acceptOrEquip(quest))
-    expect(quest).toEqual({ status: 'equipped', corners: ['left', 'right'] })
-    expect(finishGripMatch(quest, [])).toBe(quest)
-    expect(readGripQuest('{"status":"equipped","corners":[]}')).toEqual(initial)
+    const replay = match.review.highlight!
+    const shot = replay.winner
+    expect(shot.fireSmash).toBe(true)
+    const hitElapsed = 2 * (shot.shot.at - replayStart(replay))
+    expect(replayFrame(replay, hitElapsed - 1).state).toBe(replay.incoming)
+    for (const elapsed of [hitElapsed, hitElapsed + 100, hitElapsed + 240]) {
+      const frame = replayFrame(replay, elapsed)
+      expect(frame.state).toBe(shot)
+      expect(rallyShuttle(frame.state, frame.at)).toEqual(shot.from)
+    }
+    const moving = replayFrame(replay, hitElapsed + 280)
+    expect(moving.at).toBe(returnLaunchAt(shot) + 20)
+    expect(rallyShuttle(moving.state, moving.at).z).toBeLessThan(shot.from.z)
   })
 })

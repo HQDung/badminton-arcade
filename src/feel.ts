@@ -1,13 +1,36 @@
 import type { RallyState } from './rally'
 
 export const nearMissFreezeMs = 150
+export const perfectHitStopMs = 50
+export const fireSmashHitStopMs = 60
+export const cameraNudgeMs = 240
 export const retryLockMs = 300
 export const streakLightTier1 = 5
 export const streakLightTier2 = 10
 
-export function nearMissFreezeRemaining(startedAt: number, now: number, reducedMotion: boolean) {
+export function freezeRemaining(startedAt: number, now: number, duration: number, reducedMotion: boolean) {
   if (reducedMotion || now < startedAt) return 0
-  return Math.max(0, nearMissFreezeMs - (now - startedAt))
+  return Math.max(0, duration - (now - startedAt))
+}
+
+export function nearMissFreezeRemaining(startedAt: number, now: number, reducedMotion: boolean) {
+  return freezeRemaining(startedAt, now, nearMissFreezeMs, reducedMotion)
+}
+
+export function hitStopMs(fireSmash: boolean) {
+  return fireSmash ? fireSmashHitStopMs : perfectHitStopMs
+}
+
+// Sine decay used for the small camera nudge on a Fire Smash or a miss.
+export function cameraNudgeAt(age: number, duration = cameraNudgeMs) {
+  if (!Number.isFinite(age) || age < 0 || age >= duration) return 0
+  const fade = 1 - age / duration
+  return Math.sin(age * 0.11) * fade * fade
+}
+
+export function rallyMusicLevel(streak: number) {
+  if (!Number.isFinite(streak) || streak <= 0) return 0
+  return Math.min(1, streak / streakLightTier2)
 }
 
 export function canTapRetry(finishedAt: number, now: number) {
@@ -18,6 +41,15 @@ export function streakSignTier(streak: number): 0 | 1 | 2 {
   if (streak >= streakLightTier2) return 2
   if (streak >= streakLightTier1) return 1
   return 0
+}
+
+export function scoreMultiplier(streak: number) {
+  return streakSignTier(streak) + 1
+}
+
+export function streakTierLabel(streak: number) {
+  const tier = streakSignTier(streak)
+  return tier === 2 ? 'Pressure' : tier === 1 ? 'Flow' : 'Warm-up'
 }
 
 export function isPressureRimActive(streak: number) {
@@ -40,9 +72,9 @@ export function opponentTelegraph(reply: RallyState['reply'], sinceLaunch: numbe
   if (sinceLaunch < -560 || sinceLaunch > 90) {
     return { kind: 'standard', crouch: 0, lean: 0, swingOffset: 0, windupLift: 0 }
   }
-  const intensity = sinceLaunch <= 0
-    ? Math.sin(Math.PI * Math.max(0, (sinceLaunch + 560) / 560))
-    : Math.max(0, 1 - sinceLaunch / 90)
+  const phase = sinceLaunch <= 0 ? (sinceLaunch + 560) / 560 : sinceLaunch / 90
+  // Both gestures meet the shared racket-contact pose before following through.
+  const intensity = Math.sin(Math.PI * phase) ** 2
   if (reply === 'drive') {
     // Low compact crouch + aggressive forward lean + sharp flat snap
     return {

@@ -3,27 +3,27 @@ import type { MissReplay, MissReason, ReceiveZone, ShotReplay } from './rally'
 import { playbackRate, replayDuration, replayStart } from './shotPractice'
 
 function offsetLabel(offset?: number) {
-  if (offset === undefined) return 'Chưa chạm'
-  if (offset === 0) return 'Đúng mốc'
-  return `${offset < 0 ? 'Sớm' : 'Muộn'} ${Math.abs(offset)} ms`
+  if (offset === undefined) return 'No tap'
+  if (offset === 0) return 'On time'
+  return `${offset < 0 ? 'Early by' : 'Late by'} ${Math.abs(offset)} ms`
 }
 
-export const receiveLabels = { [-1]: 'bên trái', 0: 'giữa sân', 1: 'bên phải' }
+export const receiveLabels = { [-1]: 'left', 0: 'center', 1: 'right' }
 
 export function reasonLabel(reason: MissReason) {
   switch (reason) {
-    case 'position': return 'Chưa kịp sang làn'
-    case 'early': return 'Chạm sớm'
-    case 'late': return 'Chạm muộn'
-    case 'untouched': return 'Chưa chạm'
+    case 'position': return 'Out of position'
+    case 'early': return 'Tapped too early'
+    case 'late': return 'Tapped too late'
+    case 'untouched': return 'No tap'
   }
 }
 
 export function missTip(reason: MissReason) {
-  if (reason === 'position') return 'Vuốt trái hoặc phải để vào đúng làn đón cầu.'
-  if (reason === 'early') return 'Chờ vòng cạnh vợt sáng.'
-  if (reason === 'late') return 'Chạm sớm hơn, khi vòng vừa sáng.'
-  return 'Chạm góc muốn đánh khi vòng sáng.'
+  if (reason === 'position') return 'Swipe left or right to get into the right lane.'
+  if (reason === 'early') return 'Wait for the ring next to your racket to light up.'
+  if (reason === 'late') return 'Tap sooner, as soon as the ring lights up.'
+  return 'When the ring lights up, tap on the side you want to aim at.'
 }
 
 export function MissFeedback({ replay }: { replay: MissReplay }) {
@@ -41,7 +41,7 @@ export function ShotReview({ replay, playing, paused, run }: { replay: ShotRepla
   const actual = tapAt === undefined ? undefined : Math.round(tapAt - start)
   const offset = actual === undefined ? undefined : actual - ideal
   return <div className="shot-review">
-    <h2>{reply.phase === 'drop' ? 'Xem cú hụt' : 'Trúng góc trống'} <span>×{playbackRate} · Pha {incoming.rally}, cú {incoming.stroke}</span></h2>
+    <h2>{reply.phase === 'drop' ? 'Miss replay' : 'Open-corner winner'} <span>×{playbackRate} · Rally {incoming.rally}, shot {incoming.stroke}</span></h2>
     {'drop' in replay && <p className="miss-reason"><MissFeedback replay={replay} /></p>}
     <div className="replay-track" aria-hidden="true">
       <i className="replay-ideal" style={{ left: `${ideal / span * 100}%` }} />
@@ -50,8 +50,8 @@ export function ShotReview({ replay, playing, paused, run }: { replay: ShotRepla
         style={{ animationDuration: `${replayDuration(replay)}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
     </div>
     <dl>
-      <div className="replay-ideal-text"><dt>Nên chạm</dt><dd>{ideal} ms</dd></div>
-      <div className="replay-actual-text"><dt>{actual === undefined ? 'Chưa chạm' : 'Đã chạm'}</dt>
+      <div className="replay-ideal-text"><dt>Ideal tap</dt><dd>{ideal} ms</dd></div>
+      <div className="replay-actual-text"><dt>{actual === undefined ? 'No tap' : 'Actual tap'}</dt>
         {actual !== undefined && <dd>{actual} ms</dd>}</div>
     </dl>
     {actual !== undefined && <p>{offsetLabel(offset)}</p>}

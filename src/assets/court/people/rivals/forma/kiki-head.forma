@@ -1,0 +1,8 @@
+p0 = box(0.36,.31,.34) | mat("fur",color=(0.72,0.49,0.37),metallic=0,roughness=0.9)
+p1 = box(.09,.08,.22,at=(-.10,0,.28)) | mat("fur",color=(0.72,0.49,0.37),metallic=0,roughness=0.9)
+p2 = box(.09,.08,.13,at=(.10,0,.235)) | mat("fur",color=(0.72,0.49,0.37),metallic=0,roughness=0.9)
+p3 = box(.09,.08,.12) | rot(0,45,0) | move(.15,0,.321) | mat("fur",color=(0.72,0.49,0.37),metallic=0,roughness=0.9)
+p4 = box(.24,.10,.14,at=(0,-.195,-.075)) | mat("muzzle",color=(0.95,0.87,0.68),metallic=0,roughness=0.9)
+p5 = box(.052,.04,.066,at=(-0.1,-.175,.045)) | mat("eyes",color=(0.0168,0.0091,0.0144),metallic=0,roughness=0.9)
+p6 = box(.052,.04,.066,at=(0.1,-.175,.045)) | mat("eyes",color=(0.0168,0.0091,0.0144),metallic=0,roughness=0.9)
+result = p0 | add(p1) | add(p2) | add(p3) | add(p4) | add(p5) | add(p6)
