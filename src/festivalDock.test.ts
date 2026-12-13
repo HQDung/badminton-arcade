@@ -1,6 +1,7 @@
+import { fishingStore, webStorage } from './fishingSave'
 import { buildAquarium } from './aquarium'
 import { makeGeometry } from './geometry'
-import { recordsEvent, recordsKey } from './fishing'
+import { recordsEvent } from './fishing'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -93,10 +94,11 @@ describe('festival dock', () => {
   })
 })
 
-it('stocks each aquarium species once, animates it and cleans up the listener', () => {
+it('stocks each aquarium species once, animates it and cleans up the listener', async () => {
   const events = new EventTarget()
   vi.stubGlobal('window', events)
-  vi.stubGlobal('localStorage', { getItem: (key: string) => key === recordsKey ? '{"minnow":11}' : null })
+  vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'badminton-arcade.fishing-records' ? '{"minnow":11}' : null })
+  await fishingStore.init(webStorage)
   try {
     const scene = dock.duck.getScene()
     dock.swimmers = buildAquarium(dock.duck, makeGeometry(scene), mesh => mesh)

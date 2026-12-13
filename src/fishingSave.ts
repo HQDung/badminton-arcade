@@ -1,0 +1,116 @@
+import { readFestival, readRecords, type FishRecords } from './fishing'
+import { giantBits, type FestivalProgress, type Rod, type Spot } from './fishing.hot'
+
+interface FishingSave {
+  best: number
+  records: FishRecords
+  festival: FestivalProgress
+  photos: Record<string, string>
+  curios: number
+  setup: { spot?: Spot, rod?: Rod }
+}
+
+export interface SaveStorage {
+  load(): Promise<string | null>
+  save(data: string): Promise<void>
+}
+
+export const saveKey = 'badminton-arcade.fishing-save'
+const legacyPrefix = 'badminton-arcade.fishing-'
+
+function decode(raw: string | null): FishingSave {
+  const save = raw ? JSON.parse(raw) : { version: 1, fishing: {} }
+  const data = save?.fishing
+  if (save?.version !== 1 || !data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Unsupported fishing save')
+  }
+  const photos: Record<string, string> = {}
+  for (const kind of Object.keys(giantBits)) {
+    const url = data.photos?.[kind]
+    if (typeof url === 'string' && url.startsWith('data:image/jpeg;base64,')) photos[kind] = url
+  }
+  const { spot, rod } = data.setup ?? {}
+  return {
+    best: Number.isSafeInteger(data.best) && data.best > 0 ? data.best : 0,
+    records: readRecords(JSON.stringify(data.records)),
+    festival: readFestival(JSON.stringify(data.festival)),
+    photos,
+    curios: Number.isInteger(data.curios) ? data.curios & 7 : 0,
+    setup: {
+      spot: ['sea', 'river', 'pond', 'night'].includes(spot) ? spot : undefined,
+      rod: ['bamboo', 'motor', 'precision'].includes(rod) ? rod : undefined,
+    },
+  }
+}
+
+function encode(fishing: FishingSave) {
+  return JSON.stringify({ version: 1, fishing })
+}
+
+export const webStorage: SaveStorage = {
+  async load() {
+    const current = localStorage.getItem(saveKey)
+    if (current !== null) return current
+    const legacy: Record<string, unknown> = {}
+    for (const field of ['best', 'records', 'festival', 'photos', 'curios', 'setup']) {
+      const value = localStorage.getItem(legacyPrefix + field)
+      if (value !== null) {
+        try { legacy[field] = JSON.parse(value) } catch { /* Ignore only the damaged field. */ }
+      }
+    }
+    if (!Object.keys(legacy).length) return null
+    const migrated = encode(decode(JSON.stringify({ version: 1, fishing: legacy })))
+    try { localStorage.setItem(saveKey, migrated) } catch { /* Keep legacy data for the next launch. */ }
+    return migrated
+  },
+  async save(data) { localStorage.setItem(saveKey, data) },
+}
+
+export function youtubeStorage(game: { loadData(): Promise<string>, saveData(data: string): Promise<void> }): SaveStorage {
+  return {
+    load: () => game.loadData(),
+    save: data => game.saveData(data),
+  }
+}
+
+export function createFishingStore() {
+  let state = decode(null)
+  let storage: SaveStorage | undefined
+  let writing = false
+  let dirty = false
+
+  async function flush() {
+    if (!storage || writing || !dirty) return
+    writing = true
+    try {
+      while (dirty) {
+        dirty = false
+        await storage.save(encode(state))
+      }
+    } catch (error) {
+      dirty = true
+      console.warn('Fishing save pending', error)
+    } finally {
+      writing = false
+    }
+  }
+
+  return {
+    async init(source: SaveStorage) {
+      // Never enable writes before a successful, compatible load.
+      state = decode(await source.load())
+      storage = source
+    },
+    read: () => state,
+    update(patch: Partial<FishingSave>) {
+      state = { ...state, ...patch }
+      dirty = true
+      void flush()
+    },
+    flush,
+  }
+}
+
+export const fishingStore = createFishingStore()
+export const loadRecords = () => fishingStore.read().records
+export const loadFestival = () => fishingStore.read().festival

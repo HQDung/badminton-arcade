@@ -1,6 +1,7 @@
+import { loadFestival, fishingStore } from './fishingSave'
 import { buildAquarium } from './aquarium'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
-import { festivalProgressEvent, festivalReturnEvent, fishingPhotoKey, fishingPhotosEvent, loadFestival } from './fishing'
+import { festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent } from './fishing'
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
@@ -331,9 +332,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     ctx.fillStyle = '#ffdc99'
     ctx.font = 'bold 32px sans-serif'
     ctx.fillText('FESTIVAL PHOTOS', 26, 47)
-    let photos: Record<string, string> | null
-    try { photos = sessionPhotos ?? JSON.parse(localStorage.getItem(fishingPhotoKey) ?? 'null') }
-    catch { photos = null }
+    const photos = sessionPhotos ?? fishingStore.read().photos
     const kinds = ['grouper', 'balloon', 'tuna', 'whale', 'shark']
     kinds.forEach((kind, i) => {
       const width = i < 2 ? 222 : 144

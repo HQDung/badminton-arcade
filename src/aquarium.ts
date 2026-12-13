@@ -1,7 +1,8 @@
+import { loadFestival, loadRecords } from './fishingSave'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { makeGeometry } from './geometry'
-import { loadFestival, loadRecords, recordsEvent, type FishRecords } from './fishing'
+import { recordsEvent, type FishRecords } from './fishing'
 import { giantBits, isGiant } from './fishing.hot'
 
 const colors = {

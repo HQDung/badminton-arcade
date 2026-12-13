@@ -1,3 +1,4 @@
+import { loadFestival, loadRecords, fishingStore } from './fishingSave'
 import type { FishingSound } from './audio'
 import crabUrl from './assets/fishing/voxel/crab.svg'
 import shoreUrl from './assets/fishing/v4b/shore.png'
@@ -5,27 +6,23 @@ import seaUrl from './assets/fishing/v4b/sea.png'
 import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { loadRecords, recordsKey, recordsEvent, fishingSpriteScale, festivalKey, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingCuriosKey, fishingPhotoKey, fishingPhotosEvent, loadFestival, makeFishingRun, takeFestivalReturn } from './fishing'
+import { recordsEvent, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
 
-const bestKey = 'badminton-arcade.fishing-best'
 const eventLabels = {
   rush: 'Fish rush · Build a combo', gold: 'Golden tide · Catch gold',
   current: 'Strong current · Watch your aim', shark: 'Shark attack · Fish scatter',
   chest: 'Treasure chest · +200 pts', clock: 'Time fish · +5s', crab: 'Crab · Avoid the claws',
 }
-const setupKey = 'badminton-arcade.fishing-setup'
 function newRun(festival: ReturnType<typeof loadFestival>, previous?: FishingRun) {
   let spot: Spot = 'sea'
   let rod: Rod = festival.motor ? 'motor' : 'bamboo'
-  try {
-    const saved = JSON.parse(localStorage.getItem(setupKey) ?? '{}')
-    if (saved.spot === 'river' || saved.spot === 'pond' || saved.spot === 'night') spot = saved.spot
-    if (saved.rod === 'bamboo' || (saved.rod === 'precision' && festival.album)) rod = saved.rod
-  } catch { /* Defaults also work without storage. */ }
+  const saved = fishingStore.read().setup
+  if (saved.spot) spot = saved.spot
+  if (saved.rod === 'bamboo' || (saved.rod === 'precision' && festival.album)) rod = saved.rod
   const next = makeFishingRun(Math.floor(Math.random() * 2 ** 32), festival, previous?.spot ?? spot,
     previous && (previous.festival.motor || !festival.motor) ? previous.rod : rod)
   if (previous && next.order === previous.order) next.order = orders[(orders.indexOf(previous.order) + 1) % orders.length]
@@ -33,14 +30,8 @@ function newRun(festival: ReturnType<typeof loadFestival>, previous?: FishingRun
 }
 const curios = ['octopus', 'lid', 'pearl'] as const
 const curioNames = { octopus: 'Rod thief', lid: 'Flying pot lid', pearl: 'Sunset pearl' }
-function loadCurios() {
-  try { return Number(localStorage.getItem(fishingCuriosKey)) & 7 }
-  catch { return 0 }
-}
-function loadPhotos(): Record<string, string> {
-  try { return JSON.parse(localStorage.getItem(fishingPhotoKey) ?? '{}') ?? {} }
-  catch { return {} }
-}
+const loadCurios = () => fishingStore.read().curios
+const loadPhotos = () => fishingStore.read().photos
 const kinds = ['minnow', 'puffer', 'gold'] as const
 const missions = { minnow: 'Striped fish', puffer: 'Pufferfish', gold: 'Golden fish', giant: 'Land a giant', combo: 'Fish in a row' }
 
@@ -61,14 +52,7 @@ function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
 
 const haulKinds = [...kinds, ...Object.keys(giantBits).filter(isGiant)]
 
-function readBest() {
-  try {
-    const best = Number(localStorage.getItem(bestKey))
-    return Number.isSafeInteger(best) && best > 0 ? best : 0
-  } catch {
-    return 0
-  }
-}
+const readBest = () => fishingStore.read().best
 
 function hitWater(run: FishingRun) {
   return run.phase === 'splash' && run.motion - run.feedbackAt >= impactMs
@@ -258,7 +242,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
           const next = { ...recordsRef.current, [kind]: run.lastSize }
           recordsRef.current = next
           setRecords(next)
-          try { localStorage.setItem(recordsKey, JSON.stringify(next)) } catch { /* Session records remain available. */ }
+          fishingStore.update({ records: next })
           window.dispatchEvent(new CustomEvent(recordsEvent, { detail: next }))
         }
         if (isGiant(caught) && !photosRef.current[caught]) {
@@ -271,7 +255,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
             const next = { ...photosRef.current, [caught]: photo.toDataURL('image/jpeg', 0.8) }
             photosRef.current = next
             setPhotos(next)
-            try { localStorage.setItem(fishingPhotoKey, JSON.stringify(next)) } catch { /* Session photo remains available. */ }
+            fishingStore.update({ photos: next })
             window.dispatchEvent(new CustomEvent(fishingPhotosEvent, { detail: next }))
           }
         }
@@ -279,7 +263,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         if (curio >= 0 && !(curioRef.current & (1 << curio))) {
           curioRef.current |= 1 << curio
           setCurioAlbum(curioRef.current)
-          try { localStorage.setItem(fishingCuriosKey, String(curioRef.current)) } catch { /* Session collection remains available. */ }
+          fishingStore.update({ curios: curioRef.current })
         }
         onSound(caught === 'bomb' ? run.blockedAt === run.feedbackAt ? 'clean' : 'splash'
           : caught === 'can' || caught === 'tire' ? 'miss' : caught === 'octopus' ? 'steal' : caught === 'splash' ? 'strain' : caught === 'miss' || caught === 'boot' || caught === 'escaped' ? 'miss' : 'catch')
@@ -287,10 +271,8 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         if (next.album !== progressRef.current.album || next.motor !== progressRef.current.motor) {
           progressRef.current = next
           setProgress(next)
-          try {
-            localStorage.setItem(festivalKey, JSON.stringify(next))
-            window.dispatchEvent(new Event(festivalProgressEvent))
-          } catch { /* Keep unlocks for retries in this session. */ }
+          fishingStore.update({ festival: next })
+          window.dispatchEvent(new Event(festivalProgressEvent))
         }
       }
       const cue = run.phase === 'fight' ? fishingFightCue(run) : null
@@ -319,11 +301,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         setView(previous)
       }
       if (run.phase === 'done') {
-        try {
-          if (run.score > readBest()) localStorage.setItem(bestKey, String(run.score))
-        } catch {
-          // Keep the session record even without storage.
-        }
+        if (run.score > readBest()) fishingStore.update({ best: run.score })
       } else handle = requestAnimationFrame(frame)
     }
     function visibility() {
@@ -361,7 +339,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     if (run.started) return
     const next = makeFishingRun(run.seed, run.festival, spot, rod)
     next.order = run.order
-    try { localStorage.setItem(setupKey, JSON.stringify({ spot, rod })) } catch { /* Keep session choices. */ }
+    fishingStore.update({ setup: { spot, rod } })
     setRun(next)
     setView(hud(next))
   }

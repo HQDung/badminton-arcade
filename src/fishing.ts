@@ -10,7 +10,6 @@ export const fishSizes = {
   minnow: 16, puffer: 32, gold: 49, boot: 0, can: 0, tire: 0, bomb: 0, shield: 0, grouper: 180, balloon: 95, tuna: 230, shark: 340, whale: 1250,
 }
 export type FishRecords = Partial<Record<CatchKind, number>>
-export const recordsKey = 'badminton-arcade.fishing-records'
 export const recordsEvent = 'fishing-records'
 export function readRecords(value: string | null): FishRecords {
   const records: FishRecords = {}
@@ -21,9 +20,6 @@ export function readRecords(value: string | null): FishRecords {
     }
   } catch { /* Start a fresh log. */ }
   return records
-}
-export function loadRecords() {
-  try { return readRecords(localStorage.getItem(recordsKey)) } catch { return {} }
 }
 
 export function makeFishingRun(seed: number, festival: FestivalProgress = { motor: false, album: 0 }, spot: Spot = 'sea', rod: Rod = festival.motor ? 'motor' : 'bamboo'): FishingRun {
@@ -107,12 +103,4 @@ export function takeFestivalReturn(run: FishingRun) {
   return reaction
 }
 export const fishingPhotosEvent = 'fishing-festival-photos'
-export const fishingPhotoKey = 'badminton-arcade.fishing-photos'
-export const fishingCuriosKey = 'badminton-arcade.fishing-curios'
-export const festivalKey = 'badminton-arcade.fishing-festival'
 export const festivalProgressEvent = 'fishing-festival-progress'
-
-export function loadFestival() {
-  try { return readFestival(localStorage.getItem(festivalKey)) }
-  catch { return readFestival(null) }
-}
