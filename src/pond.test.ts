@@ -413,3 +413,20 @@ it('takes a photo at contact and treats the trench jelly as a hazard', () => {
     expect(run.limit).toBe(stage === 25 ? limit + 1000 : limit - 1500)
   }
 })
+
+it.each([17, 18, 19])('keeps resting mudskippers facing their last hop in stage %i', stage => {
+  const run = pondRun(73129, fresh, stage)
+  let idleTurns = 0
+  let movingTurns = 0
+  for (let i = 0; i < 1200; i++) {
+    const before = run.fish.map(f => ({ x: f.x, direction: f.direction }))
+    stepFishing(run, 10)
+    run.fish.forEach((f, j) => {
+      if (f.species !== 'Mudskipper' || before[j].direction === f.direction) return
+      if (Math.abs(f.x - before[j].x) < 1e-6) idleTurns++
+      else movingTurns++
+    })
+  }
+  expect(idleTurns).toBe(0)
+  expect(movingTurns).toBeGreaterThan(0)
+})

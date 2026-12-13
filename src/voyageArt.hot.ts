@@ -146,7 +146,6 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.globalAlpha = 1
     }
   }
-  if (!ready) c.globalAlpha = 0.32
   if (row === 3 || f.species === 'Jellyfish' && ready || f.luredUntil && f.luredUntil > t) {
     c.strokeStyle = row === 3 ? '#ffa9b0' : '#b1fff3'
     c.lineWidth = 1
@@ -175,6 +174,15 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     if (run.stage === 52 && cue) frame = cue === 'release' ? 1 : 0
     if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
     drawModel(c, source, column, row, frame, 0, 0)
+  }
+  if (!ready) {
+    // Keep the creature opaque. Reserve translucent copies for mirror puzzles.
+    c.fillStyle = '#192448'
+    c.beginPath()
+    c.arc(10, -8, 3.5, 0, 2 * Math.PI)
+    c.fill()
+    c.fillStyle = '#ffd58b'
+    c.fillRect(8, -8.7, 4, 1.4)
   }
   if (cue) {
     c.fillStyle = cue === 'release' ? '#ff7766' : cue === 'warning' ? '#ffd15d' : '#73ffae'

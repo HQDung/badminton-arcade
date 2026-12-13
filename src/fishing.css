@@ -12,8 +12,11 @@ html:has(.fishing) { overflow: hidden; }
   background: var(--night);
   color: var(--cream);
 }
-.fishing-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fishing-header h1 { font-size: clamp(19px, 5vw, 29px); margin: 0; }
+.fishing-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.fishing-header h1 { flex: 1; font-size: clamp(16px, 4.4vw, 24px); margin: 0; }
+.fishing-header .view-button { padding-inline: 8px; }
+.fishing-header .fishing-audio { display: grid; place-items: center; width: 44px; padding: 0; }
+.fishing-audio[aria-pressed="false"] { color: #ffae91; }
 .fishing-header button { flex: none; }
 .fishing-scene { container-type: size; position: relative; min-height: 0; background: #203c50; border-radius: 8px; overflow: hidden; }
 .fishing-scene canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: crosshair; }
@@ -78,6 +81,8 @@ html:has(.fishing) { overflow: hidden; }
   }
   .fishing-scene { grid-area: 1 / 1 / -1 / 2; min-height: 260px; }
   .fishing-header { grid-area: 1 / 2; flex-wrap: wrap; }
+  .fishing-header h1 { flex-basis: 100%; }
+  .fishing-header .dock-prefix { display: none; }
   .fishing-controls { grid-area: 3 / 2; }
 }
 
@@ -357,8 +362,6 @@ html:has(.fishing) { overflow: hidden; }
   background: linear-gradient(to right, #ff795e 28%, #65efba 28%);
 }
 .fishing[data-resting="true"] .fishing-result { z-index: 6; }
-.fishing-header:has(button + button) { flex-wrap: wrap; }
-.fishing-header:has(button + button) .view-button { padding-inline: 10px; }
 
 @media (orientation: portrait), (max-width: 619px) {
   .fishing:not(:has(.fishing-controls)) { grid-template-rows: auto minmax(260px, 1fr); }
@@ -409,8 +412,8 @@ html:has(.fishing) { overflow: hidden; }
 @keyframes pond-hint-in { from { opacity: 0; } }
 @keyframes water-hint-out { to { opacity: 0; } }
 
-@media (max-width: 380px) {
-  .fishing-header:has(button + button) .dock-prefix { display: none; }
+@media (max-width: 480px) {
+  .fishing-header .dock-prefix { display: none; }
 }
 
 .pond-regions { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
@@ -420,7 +423,6 @@ html:has(.fishing) { overflow: hidden; }
   border: 0; color: var(--cream); background: var(--night);
   font: inherit; font-size: 16px; font-weight: 800; text-align: center;
 }
-.fishing-header:has(button + button) h1 { font-size: clamp(16px, 4.4vw, 24px); }
 .pond-menu button small { flex: none; margin-left: 4px; }
 .pond-score b { line-height: 1.05; }
 .pond-regions button { font-size: 24px; justify-content: center; }

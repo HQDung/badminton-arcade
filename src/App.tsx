@@ -1349,6 +1349,6 @@ export function App() {
         </button>
       </footer>
     </main>
-    {fishingOpen && controller.current && <Fishing preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
+    {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
   </>)
 }

@@ -86,7 +86,9 @@ function hud(run: FishingRun) {
   }
 }
 
-export function Fishing({ onClose, onSound, reduced, preview = false }: {
+export function Fishing({ onClose, onSound, muted, onToggleAudio, reduced, preview = false }: {
+  muted: boolean
+  onToggleAudio: () => void
   preview?: boolean
   onClose: () => void
   onSound: (event: FishingSound, count?: number) => void
@@ -203,7 +205,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   const [choosing, setChoosing] = useState(false)
   const [collection, setCollection] = useState(false)
 
-  const playing = view.started && view.phase !== 'done' && !resting && !choosing && !collection
+  const playing = !muted && view.started && view.phase !== 'done' && !resting && !choosing && !collection
   useEffect(() => {
     if (!playing) return
     function syncMusic() {
@@ -672,6 +674,17 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         onClick={() => setChoosing(!choosing)}>{choosing ? 'Close' : 'Stages'}</button>}
       {stage && view.started && !done && <button type="button" className="view-button" onClick={togglePause}>{resting ? 'Resume' : 'Pause'}</button>}
       <button type="button" className="view-button" onClick={close} aria-label="Back to Dock"><span className="dock-prefix">Back to&nbsp;</span>Dock</button>
+      <button type="button" className="view-button fishing-audio" aria-label="Sound" aria-pressed={!muted}
+        title={muted ? 'Unmute sound' : 'Mute sound'} onClick={() => {
+          onToggleAudio()
+          if (muted) onSound('unlock')
+        }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+          {muted ? <path d="m16 10 5 5m0-5-5 5" /> : <path d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />}
+        </svg>
+      </button>
     </header>
     <div className="fishing-scene">
       <button ref={castButton} type="button" className="fishing-water" aria-label={castLabel}

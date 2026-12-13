@@ -631,13 +631,19 @@ function updateFight(run: FishingRun, delta: number) {
   }
 }
 
+function moveFishX(run: FishingRun, fish: Fish) {
+  const next = fishX(run, fish, run.motion)
+  const dx = next - fish.x
+  // Resting hops can drift by a few floating-point bits. Keep the last facing.
+  if (Math.abs(dx) > 1e-6) fish.direction = dx > 0 ? 1 : -1
+  fish.x = next
+}
+
 function moveFreeFish(run: FishingRun) {
   for (let index = 0; index < run.fish.length; index++) {
     const fish = run.fish[index]
     if (fish === run.caught || !fishAvailable(run, fish, index)) continue
-    const previous = fish.x
-    fish.x = fishX(run, fish, run.motion)
-    fish.direction = fish.x >= previous ? 1 : -1
+    moveFishX(run, fish)
   }
 }
 
@@ -764,8 +770,7 @@ function updateFishing(run: FishingRun, delta: number) {
     const oldY = fish.y
     if (fish.species) fish.y = swimY(fish, run.motion)
     const oldX = fish.x
-    fish.x = fishX(run, fish, run.motion)
-    fish.direction = fish.x >= oldX ? 1 : -1
+    moveFishX(run, fish)
     if (run.phase === 'aim' && fish.kind === 'shark' && fish.readyAt === 0) {
       let closest = 190
       let targetY = fish.y
