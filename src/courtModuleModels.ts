@@ -63,9 +63,13 @@ export function loadCourtModules(scene: Scene, modules: CourtModule[], onLoaded:
   const active = modules.filter((module) => module.placements.length > 0)
   return loadStaticModules(scene, active.map((module) => ({ ...module, url: urls[module.name] })), () => {
     // The GLB playing surface keeps its counter-clockwise winding when baked into new meshes.
+    const rubber = scene.getMaterialByName('court playing surface')
+    const apron = scene.getMaterialByName('court surround')
     for (const name of ['court green', 'court green light', 'court surround']) {
       const surface = scene.getMeshByName(`Forma static: ${name}`)
-      if (surface instanceof Mesh) surface.sideOrientation = Material.CounterClockWiseSideOrientation
+      if (!(surface instanceof Mesh)) continue
+      surface.sideOrientation = Material.CounterClockWiseSideOrientation
+      surface.material = (name === 'court surround' ? apron : rubber) ?? surface.material
     }
     applyFloodlightNight(scene, 0)
     onLoaded()

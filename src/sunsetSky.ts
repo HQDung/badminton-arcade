@@ -1,3 +1,4 @@
+import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase'
 import { color, type makeGeometry } from './geometry'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
@@ -10,6 +11,32 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
+
+class SunsetHaze extends MaterialPluginBase {
+  constructor(material: StandardMaterial) {
+    super(material, 'SunsetHaze', 200)
+    this._enable(true)
+  }
+
+  getCustomCode(stage: string) {
+    if (stage !== 'fragment') return null
+    return {
+      CUSTOM_FRAGMENT_BEFORE_FOG: `
+        vec3 skyRay = normalize(vPositionW - vEyePosition.xyz);
+        vec3 solarRay = normalize(vec3(${sunsetPosition.x.toFixed(2)}, ${sunsetPosition.y.toFixed(2)}, ${sunsetPosition.z.toFixed(2)}) - vEyePosition.xyz);
+        float alignment = max(0.0, dot(skyRay, solarRay));
+        float halo = pow(alignment, 24.0);
+        color.rgb = mix(color.rgb, vec3(1.0, 0.70, 0.36), halo * 0.52);
+        color.rgb += vec3(0.19, 0.20, 0.11) * halo * halo * halo;
+        // Broken ribbons of high cloud catch the last light above the mountains.
+        vec2 wind = skyRay.xz / max(0.08, skyRay.y);
+        float variation = sin(wind.x * 2.7 + sin(wind.y * 1.9)) + sin(wind.y * 6.0 - wind.x);
+        float wisps = smoothstep(1.1, 1.95, variation + 0.18 * sin(wind.y * 31.0));
+        wisps *= smoothstep(0.10, 0.25, skyRay.y) * (1.0 - smoothstep(0.39, 0.66, skyRay.y));
+        color.rgb = mix(color.rgb, vec3(1.0, 0.81, 0.66), wisps * 0.28);`,
+    }
+  }
+}
 
 // Seamless spherical Sunset Resort sky dome (CreateSphere BACKSIDE — eliminates cylinder cap seam).
 export function makeSunsetSkyDome(scene: Scene, radius = 175, centerY = 0, centerZ = 0) {
@@ -25,9 +52,9 @@ export function makeSunsetSkyDome(scene: Scene, radius = 175, centerY = 0, cente
   grad.addColorStop(0.505, '#ffe08a')
   grad.addColorStop(0.54, '#ffa458')
   grad.addColorStop(0.60, '#f2706a')
-  grad.addColorStop(0.68, '#d0607e')
-  grad.addColorStop(0.78, '#9a5a8c')
-  grad.addColorStop(0.90, '#6e4c86')
+  grad.addColorStop(0.68, '#b15483')
+  grad.addColorStop(0.78, '#694e92')
+  grad.addColorStop(0.90, '#434080')
   grad.addColorStop(1.00, '#4c4280')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 16, 512)
@@ -38,6 +65,7 @@ export function makeSunsetSkyDome(scene: Scene, radius = 175, centerY = 0, cente
   const mat = new StandardMaterial('sunset spherical sky mat', scene)
   mat.disableLighting = true
   mat.emissiveTexture = tex
+  new SunsetHaze(mat)
   mat.specularColor = Color3.Black()
   mat.backFaceCulling = false
   mat.fogEnabled = false

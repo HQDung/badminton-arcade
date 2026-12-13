@@ -1,3 +1,4 @@
+import { CourtFinish } from './courtFinish'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import type { Scene } from '@babylonjs/core/scene'
@@ -29,10 +30,12 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
   }
 
   function platform() {
+    const rubber = paint('court playing surface', '#168d83', 0.10)
+    new CourtFinish(rubber)
     add('court-platform', { position: [0, 0, 0] }, [
       box('court deck', 0, -0.047, 0, 8.88, 0.064, 18.3, paint('court deck', '#e5ddcb')),
-      box('court surround', 0, -0.033, 0, 8.6, 0.045, 16.35, paint('court surround', '#a2ddc7')),
-      box('court', 0, -0.025, 0, 6.1, 0.05, 13.4, paint('court playing surface', '#61b897')),
+      box('court surround', 0, -0.033, 0, 8.6, 0.045, 16.35, paint('court surround', '#296779')),
+      box('court', 0, -0.025, 0, 6.1, 0.05, 13.4, rubber),
     ])
   }
 

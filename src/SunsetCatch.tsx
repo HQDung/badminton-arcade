@@ -7,7 +7,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { festivalKey, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingCuriosKey, fishingPhotoKey, fishingPhotosEvent, loadFestival, makeFishingRun, takeFestivalReturn } from './fishing'
 import { castFishing, catchTypes, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { drawFestivalPhoto, drawFishing } from './fishingArt.hot'
-import { makeFishingBackdrop } from './fishingArt'
+import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
 
 const bestKey = 'badminton-arcade.fishing-best'
@@ -125,7 +125,7 @@ export function Fishing({ onClose, onSound, reduced }: {
     const background = backdrop.current
     const sprites = new Image()
     sprites.src = spritesUrl
-    const art = { shore: new Image(), sea: new Image(), fish: new Image() }
+    const art = { light: makeFishingLight(), shore: new Image(), sea: new Image(), fish: new Image() }
     art.shore.src = shoreUrl
     art.sea.src = seaUrl
     art.fish.src = fishUrl

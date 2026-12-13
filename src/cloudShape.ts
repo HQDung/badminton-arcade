@@ -2,7 +2,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { color } from './geometry'
 
-const whiteCloudPalette = [color('#dce5e9'), color('#fff3eb'), color('#fffaf5')]
+const cloudPalette = [color('#ac7896'), color('#ffcfac'), color('#fff3cb')]
 
 export function shadeCloud(mesh: Mesh, bottom: number, middle: number, top: number) {
   const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!
@@ -13,8 +13,8 @@ export function shadeCloud(mesh: Mesh, bottom: number, middle: number, top: numb
     const lower = y < middle
     const t = Math.max(0, Math.min(1, lower ? (y - bottom) / (middle - bottom) : (y - middle) / (top - middle)))
     const blend = t * t * (3 - 2 * t)
-    const from = whiteCloudPalette[lower ? 0 : 1]
-    const to = whiteCloudPalette[lower ? 1 : 2]
+    const from = cloudPalette[lower ? 0 : 1]
+    const to = cloudPalette[lower ? 1 : 2]
     colors[j] = from.r + (to.r - from.r) * blend
     colors[j + 1] = from.g + (to.g - from.g) * blend
     colors[j + 2] = from.b + (to.b - from.b) * blend

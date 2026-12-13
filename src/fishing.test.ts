@@ -182,7 +182,15 @@ describe('festival giants', () => {
       stepFishing(run, 10)
     }
     expect(run.phase).toBe('land')
-    stepFishing(run, landingMs)
+    const first = run.hookY
+    stepFishing(run, 100)
+    const earlyTravel = first - run.hookY
+    expect(earlyTravel).toBeGreaterThan(0)
+    stepFishing(run, 170)
+    const middle = run.hookY
+    stepFishing(run, 100)
+    expect(middle - run.hookY).toBeGreaterThan(earlyTravel)
+    stepFishing(run, landingMs - 370)
     expect(run.score).toBe(300)
     expect(run.count.grouper).toBe(1)
     const progress = festivalProgress(run, run.festival)

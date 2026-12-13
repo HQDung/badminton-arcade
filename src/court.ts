@@ -1,3 +1,6 @@
+import { OceanSunGlint } from './oceanSunGlint'
+import { flightSpin, stepSea } from './flight.hot'
+import { contactShadow } from './courtFinish'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { rockMooredShip } from './mooredShip.hot'
 import { makeOceanRippleTexture } from './sunsetSky'
@@ -166,6 +169,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const sea = CreateGround('mooring water', { width: 340, height: 340 }, scene)
   const seaMaterial = paint('mooring water', '#ffffff')
   seaMaterial.diffuseTexture = makeOceanRippleTexture(scene, 34, 34).texture
+  const shipGlint = new OceanSunGlint(seaMaterial)
   sea.material = seaMaterial
   sea.position.y = ship.position.y + shipWaterline
   sea.parent = mooring
@@ -245,11 +249,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const trackingShadow = paint('shuttle floor shadow', '#0b2327', 0.75)
   trackingShadow.alpha = 0.65
   trackingShadow.disableLighting = true
-  const shuttleShadow = ball('shuttle shadow', 0, 0.014, 0, 0.42, 0.011, 0.33, trackingShadow)
+  const shuttleShadow = contactShadow(trackingShadow, 0.57, 0.46)
 
   function placeShuttleShadow(x: number, y: number, z: number) {
     shuttleShadow.position.set(x, 0.014, z)
-    shuttleShadow.scaling.set(1 + y * 0.18, 1, 1 + y * 0.18)
+    shuttleShadow.scaling.set(0.57 + y * 0.095, 1, 0.46 + y * 0.08)
     trackingShadow.alpha = 0.73 - Math.min(y * 0.075, 0.23)
   }
   const landing = CreateTorus('landing mark', { diameter: 0.48, thickness: 0.047, tessellation: 24 }, scene)
@@ -389,7 +393,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const existing = pvp ? pvpRival : rivals[opponent]
     if (existing) return existing
     const root = new TransformNode(pvp ? 'pvp rival stage' : `${opponent} stage`, scene)
-    box('opponent shadow', 0, 0.012, 0, 1.06, 0.014, 0.66, shadow).parent = root
+    contactShadow(shadow, 1.55, 1.12).parent = root
     const { head, parts, ...pose } = makeBlockRival(scene, geometry, root, opponent, !pvp)
     root.setEnabled(false)
     const rival = { root, pose, head, parts }
@@ -458,6 +462,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const clamped = Math.max(0, Math.min(1, level))
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
+    shipGlint.strength = Math.max(0, 1 - clamped * 1.45)
     lighting.setAtmosphere(clamped)
     venue.setAtmosphere(clamped)
     lobby.setAtmosphere(clamped)
@@ -710,7 +715,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (flightDirection.lengthSquared() > 0) {
         Quaternion.FromUnitVectorsToRef(corkAxis, flightDirection.normalize(), shuttleOrientation)
       }
-      shuttleSpin.rotation.y = reducedMotion ? 0 : at * 0.017
+      shuttleSpin.rotation.y = flightSpin(at - (state.phase === 'return' ? returnLaunchAt(state) : feed.start), reducedMotion)
     }
     drawGiantShuttle(giantShuttle, visible && giant && state, point, at, reducedMotion)
     const moving = visible && !holding && !settled && !reducedMotion
@@ -1178,7 +1183,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (flightDirection.lengthSquared() > 0) {
       Quaternion.FromUnitVectorsToRef(corkAxis, flightDirection.normalize(), shuttleOrientation)
     }
-    shuttleSpin.rotation.y = reducedMotion ? 0 : serverNow * 0.017
+    shuttleSpin.rotation.y = flightSpin(serverNow - shot.launchedAt, reducedMotion)
 
     const feedbackAge = pvpFeedbackAge
     pvpFeedbackAge += Math.min(delta, 75)
@@ -1303,7 +1308,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       needsRender = true
     }
     if (shipCourt && (needsRender || !reducedMotion)) {
-      rockMooredShip(ship.rotation, performance.now(), reducedMotion)
+      const now = performance.now()
+      stepSea(shipGlint, now, reducedMotion || quality >= 2)
+      rockMooredShip(ship.rotation, now, reducedMotion)
       needsRender = true
     }
     if (needsRender) {

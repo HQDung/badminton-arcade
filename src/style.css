@@ -146,6 +146,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   pointer-events: none;
   z-index: 2;
 }
+@media (max-width: 740px) {
+  .lobby-hint { left: 10px; translate: none; max-width: 38%; }
+}
 .lobby-hint[data-locked="true"] { color: var(--lime); }
 .lobby-controls {
   position: absolute;

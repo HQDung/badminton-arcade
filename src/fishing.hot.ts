@@ -329,7 +329,7 @@ function updateFishing(run: FishingRun, delta: number) {
     const remaining = 1 - (run.motion - run.landAt) / landingMs
     if (remaining <= 0) finishCatch(run, run.caught!)
     else {
-      const out = run.distance * (1 - Math.min(0.79, run.pulled / 1500)) * remaining
+      const out = run.distance * (1 - Math.min(0.79, run.pulled / 1500)) * remaining * remaining * (3 - 2 * remaining)
       run.hookX = rodX + Math.sin(run.angle) * out
       run.hookY = rodY + Math.cos(run.angle) * out
     }

@@ -1,3 +1,4 @@
+import { contactShadow } from './courtFinish'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
@@ -199,7 +200,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
   walkingShadow.disableDepthWrite = true
-  const playerShadow = box('lobby player shadow', 0, 0, 0, 0.88, 0.012, 0.62, walkingShadow)
+  const playerShadow = contactShadow(walkingShadow, 1.34, 0.96)
   playerShadow.parent = player
   // Voxel square walk-destination ring (4 merged edges, 1 draw call).
   const markerMat = paint('walk destination', '#d3f65a', 0.55)

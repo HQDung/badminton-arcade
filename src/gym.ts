@@ -16,16 +16,16 @@ export function makeStadiumLighting(scene: Scene) {
   scene.clearColor = daySky.clone()
   scene.fogMode = Scene.FOGMODE_EXP2
   scene.fogColor = dayFog.clone()
-  scene.fogDensity = 0.0032
+  scene.fogDensity = 0.0044
 
   // Open-air Minecraft stadium lighting transitioning smoothly from golden coastal sunset (0) to starry night (1).
-  const dayAmbient = color('#f7c7be')
+  const dayAmbient = color('#f0d8eb')
   const nightAmbient = color('#94b2e6')
-  const dayGround = color('#705264')
+  const dayGround = color('#655687')
   const nightGround = color('#2d4a5e')
   const daySun = color('#ffb263')
   const nightSun = color('#fff6e8')
-  const dayRim = color('#ffd9a8')
+  const dayRim = color('#ffdfa9')
   const nightRim = color('#9fd2ff')
 
   const ambient = new HemisphericLight('stadium sky ambient', vector(0.18, 1, 0.25), scene)
@@ -36,7 +36,7 @@ export function makeStadiumLighting(scene: Scene) {
   sun.intensity = 1.14
   sun.diffuse = daySun.clone()
   // Back/rim key light separating voxel character faces & edges from the green court in both afternoon and night.
-  const rim = new DirectionalLight('stadium character rim', vector(0.42, -0.38, 0.82), scene)
+  const rim = new DirectionalLight('stadium character rim', vector(0.83, -0.34, -0.44), scene)
   rim.intensity = 0.38
   rim.diffuse = dayRim.clone()
   const courtFill = new PointLight('stadium night court light', vector(0, 9.2, 0.4), scene)

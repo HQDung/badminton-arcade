@@ -9,8 +9,8 @@ export class OceanSunGlint extends MaterialPluginBase {
   strength = 1
   time = 0
 
-  constructor(material: StandardMaterial, private readonly shore: readonly [ShoreBounds, ShoreBounds, ShoreBounds],
-    private readonly dockX: number) {
+  constructor(material: StandardMaterial, private readonly shore?: readonly [ShoreBounds, ShoreBounds, ShoreBounds],
+    private readonly dockX = 0) {
     super(material, 'OceanSunGlint', 200)
     this._enable(true)
   }
@@ -36,6 +36,7 @@ uniform vec4 oceanEastBank;`,
   bindForSubMesh(uniforms: UniformBuffer) {
     uniforms.updateFloat3('oceanSunPosition', sunsetPosition.x, sunsetPosition.y, sunsetPosition.z)
     uniforms.updateFloat3('oceanConditions', this.strength, this.time, this.dockX)
+    if (!this.shore) return
     const island = this.shore[0]
     const west = this.shore[1]
     const east = this.shore[2]
@@ -82,6 +83,7 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
   glint *= smoothstep(0.955, 0.99, dot(sunRay, viewDirectionW));
   color.rgb += vec3(1.0, 0.59, 0.25) * glint * (0.30 + oceanDetail * (0.83 * oceanCrest + 0.35 * oceanChop)) * oceanConditions.x;
 
+  ${this.shore ? `
   float shore = min(oceanEdgeDistance(oceanXZ, oceanIsland),
     min(oceanEdgeDistance(oceanXZ, oceanWestBank), oceanEdgeDistance(oceanXZ, oceanEastBank)));
   vec3 foamColor = mix(vec3(0.29, 0.43, 0.56), vec3(0.83, 0.94, 0.96), oceanConditions.x);
@@ -106,7 +108,12 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
     float wash = 0.20 * oceanRoll + 0.13 * oceanCross;
     float foam = (1.0 - smoothstep(0.31, 0.61, postEdge - wash)) * (0.54 + 0.38 * oceanChop);
     color.rgb = mix(color.rgb, foamColor, foam * oceanDetail);
-  }
+  }` : `
+  float horizon = smoothstep(20.0, 78.0, distance(vEyePosition.xyz, vPositionW));
+  vec3 skyTint = mix(vec3(0.15, 0.22, 0.38), vec3(0.96, 0.53, 0.38), oceanConditions.x);
+  color.rgb = mix(color.rgb, skyTint, horizon * 0.46);
+  color.rgb += vec3(0.98, 0.58, 0.24) * horizon * (1.0 - smoothstep(0.0, 0.19, width))
+    * (0.27 + 0.09 * oceanSwell) * oceanConditions.x;`}
 }`,
     }
   }

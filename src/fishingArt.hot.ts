@@ -1,6 +1,7 @@
+import { paintTide, paintWake } from './tide.hot'
 import { catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, giantAvailable, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
-type FishingArt = { shore: HTMLImageElement; sea: HTMLImageElement; fish: HTMLImageElement }
+type FishingArt = { light: HTMLCanvasElement; shore: HTMLImageElement; sea: HTMLImageElement; fish: HTMLImageElement }
 const atlasRows = { minnow: 0, puffer: 1, gold: 2, boot: 3, grouper: 4, balloon: 5, tuna: 6, whale: 7 }
 
 function paintAtlasFish(ctx: CanvasRenderingContext2D, image: HTMLImageElement, kind: Fish['kind'],
@@ -121,11 +122,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   if (art.sea.naturalWidth) ctx.drawImage(art.sea, 0, surface, fishingWidth, depth * waterScale)
   else ctx.drawImage(backdrop, 0, waterline, fishingWidth, depth, 0, surface, fishingWidth, depth * waterScale)
   if (!shore) ctx.drawImage(backdrop, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
-  ctx.fillStyle = '#8bd8d359'
-  for (let i = 0; i < 13; i++) {
-    const y = 155 + (i * 49 + (reduced ? 0 : fishingHeight - run.motion * 0.024 % fishingHeight)) % 350
-    ctx.fillRect(16 + (i * 131) % 612, projectY(y, skyScale, waterScale), 3 + i % 3, 3 + i % 3)
-  }
+  const time = reduced ? 0 : run.motion / 1000
+  paintTide(ctx, art.light, surface, waterScale, time)
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
   const frame = reduced ? 0 : Math.floor(run.motion / 180) % 2
@@ -137,6 +135,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const craneHere = craneUnlocked(run) && !(run.phase === 'celebrate' && run.feedback === 'whale')
     paintShore(ctx, shore, run, skyScale, craneHere, run.phase === 'splash' || craneUnlocked(run), cue && !reduced ? run.slips * 6 : 0)
   }
+  ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   ctx.imageSmoothingEnabled = false
   drawFestivalReaction(ctx, run, skyScale, surface, jokeAge, reduced, run.feedback, false, shore, fishArt, unit)
   if (run.phase === 'celebrate' && isGiant(run.feedback) && run.feedback !== 'whale') {
@@ -159,8 +158,29 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const y = projectY(fish.y, skyScale, waterScale)
     const size = fishingRadius(fish, run.phase === 'aim' ? run.elapsed : run.castElapsed)
     const spriteSize = fish.kind === 'minnow' ? 0.8 + size / 32 : fish.kind === 'boot' ? 1 : 1.18
-    if (fishArt) paintAtlasFish(ctx, fishArt, fish.kind, fish.x, y, unit, fish.direction, frame)
-    else paintFish(ctx, fish, fish.x, y, sprites, unit * spriteSize, frame)
+    const beat = reduced ? 0 : time * (5 + fish.speed * 3600) + fish.offset * 5
+    const fin = Math.sin(beat)
+    const swimming = fish.kind !== 'boot'
+    const kick = !reduced && run.motion - (fish.scatterAt ?? -Infinity) < 400
+    const pulse = kick ? Math.sin(beat * 3) : fin
+    const swimFrame = pulse < 0 ? 1 : 0
+    ctx.save()
+    ctx.translate(fish.x, y)
+    if (fish.kind === 'gold') {
+      ctx.fillStyle = '#ffcf5121'
+      ctx.beginPath()
+      ctx.ellipse(0, 0, 18 * unit, 13 * unit, 0, 0, Math.PI * 2)
+      ctx.fill()
+      const shine = (1 + pulse * 0.5) * unit
+      ctx.fillStyle = '#fff2a7'
+      ctx.fillRect(9 * unit - shine * 3, -10 * unit, 6 * shine, unit)
+      ctx.fillRect(8.5 * unit, -9.5 * unit - 3 * shine, unit, 6 * shine)
+    }
+    ctx.rotate(fish.direction * pulse * (kick ? 0.21 : swimming ? 0.075 : 0.16))
+    if (fish.kind === 'puffer') ctx.scale(1 - pulse * 0.035, 1 + pulse * 0.065)
+    if (fishArt) paintAtlasFish(ctx, fishArt, fish.kind, 0, 0, unit, fish.direction, swimFrame)
+    else paintFish(ctx, fish, 0, 0, sprites, unit * spriteSize, swimFrame)
+    ctx.restore()
     if (isGiant(fish.kind)) {
       ctx.fillStyle = '#afe7df'
       ctx.fillRect(fish.x - 8, y - 25, 4, 4)
@@ -182,8 +202,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillRect(hookX - 4, hookY - 12, 8, 5)
     }
     const caughtFrame = cue === 'warning' && !reduced ? Math.floor(run.motion / 70) % 2 : frame
-    if (fishArt) paintAtlasFish(ctx, fishArt, run.caught.kind, hookX, hookY, unit, run.caught.direction, caughtFrame)
-    else paintFish(ctx, run.caught, hookX, hookY, sprites, unit, caughtFrame, cue === 'warning')
+    ctx.save()
+    ctx.translate(hookX, hookY)
+    if (!reduced) ctx.rotate(run.caught.direction * (-0.35 + Math.sin(time * 19) * (cue ? 0.32 : 0.13)))
+    if (fishArt) paintAtlasFish(ctx, fishArt, run.caught.kind, 0, 0, unit, run.caught.direction, caughtFrame)
+    else paintFish(ctx, run.caught, 0, 0, sprites, unit, caughtFrame, cue === 'warning')
+    ctx.restore()
     if (fishArt && run.caught.kind === 'whale' && run.hookY <= waterline) {
       paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit)
     }
@@ -215,7 +239,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       : run.phase === 'land' ? 67 : run.caught ? 92 + (run.held ? 14 : 0) : 70
     ctx.beginPath()
     ctx.moveTo((shore ? 264 : 273) + run.slips * (cue && !reduced ? 6 : 0), (shore ? 91 : 110) * skyScale)
-    ctx.quadraticCurveTo(300, bend * skyScale, rodX, tipY)
+    const tension = run.caught && !reduced ? 4 * Math.sin(time * 19) : 0
+    ctx.quadraticCurveTo(300, (bend + tension) * skyScale, rodX, tipY)
     ctx.lineWidth = 8
     ctx.strokeStyle = '#49334d'
     ctx.stroke()
@@ -253,10 +278,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillRect(x - unit, y - unit, 2 * unit, 2 * unit)
     }
   } else if (run.phase !== 'done') {
-    if (run.hookY > waterline) ctx.lineTo(rodX + sin * (waterline - rodY) / cos, surface)
-    if (run.slack > 0) ctx.quadraticCurveTo((rodX + hookX) / 2 + run.slack, (tipY + hookY) / 2, hookX, hookY)
-    else ctx.lineTo(hookX, hookY)
+    const submerged = run.hookY > waterline
+    const entryX = submerged ? rodX + sin * (waterline - rodY) / cos : rodX
+    const entryY = submerged ? surface : tipY
+    if (submerged) ctx.lineTo(entryX, entryY)
+    const drag = submerged && !run.caught && !reduced ? Math.min(18, (hookY - surface) * 0.08) * sin : 0
+    ctx.quadraticCurveTo((entryX + hookX) / 2 + run.slack - drag, (entryY + hookY) / 2, hookX, hookY)
     strokeLine(ctx, lineColor, unit)
+    if (submerged) paintWake(ctx, entryX, surface, time)
     ctx.beginPath()
     ctx.moveTo(hookX, hookY)
     ctx.lineTo(hookX, hookY + 7)

@@ -1,3 +1,5 @@
+import { tintMesh } from './stadiumBowl'
+import { vector } from './geometry'
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -10,7 +12,7 @@ import shipUrl from './assets/club/wooden-court-ship.glb?url&no-inline'
 // Meters below the asset's deck pivot, shared by the lobby and match.
 export const shipWaterline = -2.84
 
-export function makeMooredShip(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>, changed: () => void) {
+export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnType<typeof makeGeometry>, changed: () => void) {
   const root = new TransformNode('moored ship', scene)
   const hull = paint('ship hull', '#885337')
   const ribs = paint('ship trim', '#5d3829')
@@ -18,6 +20,30 @@ export function makeMooredShip(scene: Scene, { box, paint }: ReturnType<typeof m
   const sail = paint('ship canvas', '#fff8e8', 0.28)
   const endOak = paint('ship end oak', '#d3a166')
   const amber = paint('ship lanterns', '#ffc77c', 0.8)
+
+  // A single vertex-tinted batch stays attached to both versions of the hull.
+  const cloth = paint('regatta flags', '#ffffff', 0.29)
+  const flags = ['#ff6354', '#ffce55', '#37ccc1', '#fff2bf']
+  const bunting = [tintMesh(box('signal yard', 0, 9.8, -9.9, 8.6, 0.15, 0.16, cloth), '#874e37')]
+  for (const side of [-1, 1]) {
+    let previous = vector(0, 8.2, -9.8)
+    for (let i = 1; i <= 8; i++) {
+      const t = i / 8
+      const next = vector(side * 4.22 * t, 8.2 + 1.6 * t - 3.2 * t * (1 - t), -9.8)
+      bunting.push(tintMesh(blockBeam('signal halyard', previous, next, 0.045, cloth), '#643e36'))
+      const x = (previous.x + next.x) / 2
+      const y = (previous.y + next.y) / 2
+      for (let row = 0; row < 3; row++) {
+        const flag = box('pennant', x, y - 0.09 - row * 0.18, -9.8, 0.41 - row * 0.12, 0.19, 0.055, cloth)
+        flag.rotation.z = side * (0.8 * t - 0.2)
+        bunting.push(tintMesh(flag, flags[(i + side) % flags.length]))
+      }
+      previous = next
+    }
+  }
+  const rigging = Mesh.MergeMeshes(bunting, true)!
+  rigging.isPickable = false
+  rigging.parent = root
 
   const parts = [
     box('ship keel', 0, -2.78, 0, 2.5, 0.42, 16, ribs),
