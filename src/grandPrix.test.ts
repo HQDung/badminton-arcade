@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, raceReward, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -318,5 +318,20 @@ describe('grand prix track', () => {
   it('formats a best time for the entry card', () => {
     expect(formatBestTime(null)).toBe('')
     expect(formatBestTime({ lap: 61.2, total: 123.4 })).toContain('Vòng 1:01.2')
+  })
+})
+
+describe('Grand Prix result rewards', () => {
+  it('pays nothing for a quit or a failed walkway build and records no 0-second lap', () => {
+    // Quit from the HUD and the walkway-failed fallback both answer aborted.
+    expect(racePrizeFor({ seconds: 0, place: 1, aborted: true })).toBe(0)
+    expect(racePrizeFor({ seconds: 0, place: 1, total: 3 })).toBe(0)
+    expect(raceRecorded({ seconds: 0, place: 1, aborted: true })).toBe(false)
+    expect(raceRecorded({ seconds: 0, place: 1 })).toBe(false)
+    // A real finish still pays the place prize plus the coins picked up.
+    expect(racePrizeFor({ seconds: 42.5, place: 1, coins: 7 })).toBe(37)
+    expect(racePrizeFor({ seconds: 42.5, place: 2, coins: 3 })).toBe(18)
+    expect(racePrizeFor({ seconds: 42.5, place: 3 })).toBe(5)
+    expect(raceRecorded({ seconds: 42.5, place: 1 })).toBe(true)
   })
 })

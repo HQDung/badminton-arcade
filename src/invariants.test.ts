@@ -14,11 +14,11 @@ import { canTapRetry, isPressureRimActive, nearMissFreezeMs, nearMissFreezeRemai
 import { nightFullStreak, nightStartStreak, nightTargetForStreak, stepNightFactor } from './atmosphere.hot'
 import { juiceSipDurationMs, juiceSipProgress, lanternGlowLevel, lobbyIntroDurationMs, lobbyIntroState, sailboatX,
   visitorStateAt } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, coastalLookout, constrain, courtyardStopIds, courtyardStops,
+import { advanceWalkRoute, cameraCeiling, cityEnterables, clipCamera, coastalLookout, constrain, courtyardStopIds, courtyardStops,
   dockSurfaceY, gangwayEndX, gangwayStartX, insideFoyer, nearbyStop, onShipDeck, regions, roofHeight, route,
-  shipDeck, shipDeckY, shipEntry, sideAisles, singlesGate, solids, startInside, startOutside, wallZ,
+  pierRails, shipDeck, shipDeckY, shipEntry, sideAisles, singlesGate, solids, startInside, startOutside, wallZ,
   walkSurfaceY } from './walkmap'
-import type { Point } from './walkmap'
+import type { Point, Rect } from './walkmap'
 import { makeGovernor } from './perf'
 import { capacity, stepParticles } from './voxelParticles.hot'
 import type { HotParticle } from './voxelParticles.hot'
@@ -616,14 +616,16 @@ describe('implicit invariants — lobby, walkway and court geometry (src/walkmap
   })
 
   it('stands every prop on walkable floor and lets visitors only approach counters from the front (W4–W5)', () => {
+    // Building wall frames and pier rails stand between a room or deck and the
+    // drop, so their centre sits on the edge rather than on floor; call them out
+    // by name instead of loosening the check for every solid.
+    const edgeRails = new Set<Rect>([...cityEnterables.flatMap(({ walls }) => walls), ...pierRails])
     for (const rect of solids.open) {
+      if (edgeRails.has(rect)) continue
       const centre = { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }
-      // Edge props (deck rails, building wall frames) straddle the floor edge,
-      // so their centre can sit in the wall. They still have to touch floor.
-      const touches = inWalkable(centre, true) || regions.open.some((floor) =>
-        floor.x0 <= rect.x1 + 1e-9 && floor.x1 >= rect.x0 - 1e-9 &&
-        floor.z0 <= rect.z1 + 1e-9 && floor.z1 >= rect.z0 - 1e-9)
-      expect(touches, `solid ${rect.x0},${rect.z0}..${rect.x1},${rect.z1}`).toBe(true)
+      // A solid stands on floor: its centre must be walkable, not merely touch
+      // a floor rect from the wall side, so a misplaced prop fails loudly.
+      expect(inWalkable(centre, true), `solid ${rect.x0},${rect.z0}..${rect.x1},${rect.z1}`).toBe(true)
     }
     for (const id of courtyardStopIds) {
       const stop = courtyardStops[id]

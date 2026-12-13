@@ -15,6 +15,8 @@ import {
   questSteps,
   resetQuestIfNewDay,
   spend,
+  buyItem,
+  groceryItems,
   stampCount,
   stampOrder,
   startsWithXu,
@@ -207,5 +209,38 @@ describe('stamp passport', () => {
     for (const id of [...stampOrder].reverse()) passport = collectStamp(passport, id)
     expect(passportComplete(passport)).toBe(true)
     expect(passport.stamps).toEqual([...stampOrder])
+  })
+})
+
+describe('Xu wallet ledger', () => {
+  it('adds every earn queued in one tick and never pays past zero', () => {
+    let wallet = { xu: 10 }
+    // A race coin and a quest reward can land in the same tick.
+    wallet = earn(wallet, 1)
+    wallet = earn(wallet, questRewardXu)
+    expect(wallet.xu).toBe(61)
+
+    const paid = spend(wallet, 60)
+    expect(paid.ok).toBe(true)
+    expect(paid.wallet.xu).toBe(1)
+
+    const refused = spend(paid.wallet, 5)
+    expect(refused.ok).toBe(false)
+    expect(refused.wallet).toBe(paid.wallet)
+
+    expect(earn(wallet, -4).xu).toBe(wallet.xu)
+  })
+
+  it('keeps the shop change and the owned count consistent with the price', () => {
+    const item = groceryItems[0]
+    const bought = buyItem({ xu: 20 }, {}, item)
+    expect(bought.ok).toBe(true)
+    expect(bought.wallet.xu).toBe(20 - item.price)
+    expect(bought.owned[item.id]).toBe(1)
+
+    const poor = buyItem({ xu: 1 }, {}, item)
+    expect(poor.ok).toBe(false)
+    expect(poor.wallet.xu).toBe(1)
+    expect(poor.owned).toEqual({})
   })
 })

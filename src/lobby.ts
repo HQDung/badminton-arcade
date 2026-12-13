@@ -933,7 +933,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
     async startWheelchairRace() {
       await walkwayReady
-      if (!walkway) return { seconds: 0, place: 1, total: 3 }
+      // The walkway failed to build: report the race as aborted so the HUD
+      // never pays a placement prize or records a 0-second best time.
+      if (!walkway) return { seconds: 0, place: 1, total: 3, aborted: true }
       raceActive = true
       try {
         return await walkway.startRace()

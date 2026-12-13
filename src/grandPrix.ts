@@ -402,15 +402,23 @@ function effectivePoints(points: readonly TrackPoint[]): readonly TrackPoint[] {
   return points === grandPrixPath ? smoothedPoints(points) : points
 }
 
+// Loop length per source path. Recomputing the whole loop on every pointAt was
+// the drive loop's hottest per-frame work; a path never changes once built.
+const lengthCache = new WeakMap<readonly TrackPoint[], number>()
+
 export function trackLength(points: readonly TrackPoint[] = grandPrixPath): number {
+  const cached = lengthCache.get(points)
+  if (cached !== undefined) return cached
   const pts = effectivePoints(points)
   let total = 0
   for (let i = 0; i < pts.length; i++) total += segmentLength(pts[i], pts[(i + 1) % pts.length])
+  lengthCache.set(points, total)
   return total
 }
 
-// Position at arc distance s, wrapping around the closed loop.
-export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath): TrackSample {
+// Position at arc distance s, wrapping around the closed loop. Pass a module
+// scratch sample as `out` to keep the per-frame drive loop allocation-free.
+export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath, out?: TrackSample): TrackSample {
   const points = effectivePoints(incoming)
   const length = trackLength(incoming)
   const wrapped = length > 0 ? ((s % length) + length) % length : 0
@@ -424,19 +432,29 @@ export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPa
     const seg = Math.hypot(dx, dy, dz)
     if (walked + seg >= wrapped || i === points.length - 1) {
       const t = seg > 0 ? Math.max(0, Math.min(1, (wrapped - walked) / seg)) : 0
-      return { x: a.x + dx * t, y: a.y + dy * t, z: a.z + dz * t, yaw: Math.atan2(dx, dz) }
+      const x = a.x + dx * t
+      const y = a.y + dy * t
+      const z = a.z + dz * t
+      const yaw = Math.atan2(dx, dz)
+      if (out) { out.x = x; out.y = y; out.z = z; out.yaw = yaw; return out }
+      return { x, y, z, yaw }
     }
     walked += seg
   }
   const first = points[0]
+  if (out) { out.x = first.x; out.y = first.y; out.z = first.z; out.yaw = 0; return out }
   return { x: first.x, y: first.y, z: first.z, yaw: 0 }
 }
+
+// Scratch samples for pitchAt, so the chase camera never allocates per frame.
+const pitchBehind: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+const pitchAhead: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 
 // Deck pitch at arc distance s (radians, positive nose-up on a climb), sampled
 // a few metres either side so a waypoint kink cannot snap the chair.
 export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath, span = 3): number {
-  const behind = pointAt(s - span, points)
-  const ahead = pointAt(s + span, points)
+  const behind = pointAt(s - span, points, pitchBehind)
+  const ahead = pointAt(s + span, points, pitchAhead)
   const rise = ahead.y - behind.y
   const run = Math.hypot(ahead.x - behind.x, ahead.z - behind.z)
   return run > 0 ? Math.atan2(rise, run) : 0
@@ -561,6 +579,20 @@ export function racePrize(place: number): number {
 // Total payout: placement prize plus the coins picked up during the race.
 export function raceReward(place: number, coins: number): number {
   return racePrize(place) + Math.max(0, Math.floor(coins))
+}
+
+export type RaceOutcome = { seconds: number; place: number; total?: number; coins?: number; aborted?: boolean }
+
+// A quit mid-lap and a failed walkway build are both aborted: the lobby still
+// answers with place 1 and 0 seconds, but neither pays a placement prize nor
+// records a 0-second best lap.
+export function racePrizeFor(result: RaceOutcome): number {
+  if (result.aborted || result.seconds <= 0) return 0
+  return raceReward(result.place, result.coins ?? 0)
+}
+
+export function raceRecorded(result: RaceOutcome): boolean {
+  return !result.aborted && result.seconds > 0
 }
 
 export type GrandPrixBest = { lap: number; total: number }

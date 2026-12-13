@@ -20,7 +20,7 @@ import {
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
-import { formatBestTime, grandPrixBestKey, parseBestTime, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
 import { cityStops, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -220,7 +220,13 @@ export function App() {
       return newQuest(localDay())
     }
   })
+  // One ledger for every Xu change. Earn, spend, shop and quest rewards all go
+  // through updateWallet, so two events in the same tick add up instead of
+  // overwriting each other. prevXu mirrors the committed balance, hudXu feeds
+  // the coin floater.
+  const walletRef = useRef(wallet)
   const prevXu = useRef(wallet.xu)
+  const hudXu = useRef(wallet.xu)
   const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
   const [walletOpen, setWalletOpen] = useState(false)
   const [passport, setPassport] = useState<Passport>(() => {
@@ -577,39 +583,42 @@ export function App() {
 
   // Coin HUD: float the signed change and pulse the pill whenever the wallet moves.
   useEffect(() => {
-    const delta = walletDelta({ xu: prevXu.current }, wallet)
-    prevXu.current = wallet.xu
+    const delta = walletDelta({ xu: hudXu.current }, wallet)
+    hudXu.current = wallet.xu
     if (!delta) return
     setCoinDelta({ value: delta, id: Date.now() })
     const id = window.setTimeout(() => setCoinDelta(null), 900)
     return () => window.clearTimeout(id)
   }, [wallet])
 
+  function updateWallet(change: (current: Wallet) => Wallet) {
+    const next = change(walletRef.current)
+    if (next.xu === walletRef.current.xu) return
+    walletRef.current = next
+    prevXu.current = next.xu
+    setWallet(next)
+    saveSetting(xuStorageKey, String(next.xu))
+  }
+
   function handleBuyItem(item: ShopItem) {
-    const result = buyItem(wallet, owned, item)
+    const result = buyItem(walletRef.current, owned, item)
     if (!result.ok) return
-    setWallet(result.wallet)
+    updateWallet(() => result.wallet)
     setOwned(result.owned)
-    saveSetting(xuStorageKey, String(result.wallet.xu))
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
     if (item.id === 'banh-mi') advanceCity('bread')
     grantStamp(foodItemIds.includes(item.id) ? 'eat' : 'shop')
   }
 
   function handleSpend(price: number) {
-    const paid = spend(wallet, price)
-    if (!paid.ok) return
-    setWallet(paid.wallet)
-    saveSetting(xuStorageKey, String(paid.wallet.xu))
+    const paid = spend(walletRef.current, price)
+    if (paid.ok) updateWallet(() => paid.wallet)
   }
 
-  // Earns through the prevXu mirror so rapid race-coin pickups never go stale.
+  // Earns through the ledger so rapid race-coin pickups never go stale.
   function earnXu(amount: number) {
     if (amount <= 0) return
-    const next = earn({ xu: prevXu.current }, amount)
-    prevXu.current = next.xu
-    setWallet(next)
-    saveSetting(xuStorageKey, String(next.xu))
+    updateWallet((current) => earn(current, amount))
   }
 
   function startGrandPrix() {
@@ -625,16 +634,17 @@ export function App() {
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
       controller.current?.setRaceUnderwaterAudio(false)
-      if (result.aborted) {
-        // Quit mid-lap: coins already picked up stay earned, but no
-        // placement prize and no best time are recorded.
+      if (result.aborted || result.seconds <= 0) {
+        // Quit mid-lap or a failed build: coins already picked up stay
+        // earned, but no placement prize and no best time are recorded.
         setRaceResult(null)
         setRaceHud(null)
         return
       }
       setRaceResult(result)
-      const prize = raceReward(result.place, result.coins ?? 0)
+      const prize = racePrizeFor(result)
       if (prize > 0) earnXu(prize)
+      if (!raceRecorded(result)) return
       const candLap = result.bestLap ?? result.seconds
       const cur = parseBestTime(readSetting(grandPrixBestKey))
       const nextBest = cur
@@ -688,11 +698,7 @@ export function App() {
     if (next === cityQuest) return
     setCityQuest(next)
     saveSetting('badminton-arcade.quest', JSON.stringify(next))
-    if (next.done) {
-      const paid = earn(wallet, questRewardXu)
-      setWallet(paid)
-      saveSetting(xuStorageKey, String(paid.xu))
-    }
+    if (next.done) updateWallet((current) => earn(current, questRewardXu))
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -1272,7 +1278,7 @@ export function App() {
               onStamp={grantStamp}
               onWish={() => handleSpend(1)}
               onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
-              onFish={(xu: number) => { const paid = earn(wallet, xu); setWallet(paid); saveSetting(xuStorageKey, String(paid.xu)) }} />
+              onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
             <div className="lobby-zoom" aria-label="Thu phóng camera">
               <button className="view-button" type="button" aria-label="Căn lại camera" title="Căn lại camera" onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
               <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>

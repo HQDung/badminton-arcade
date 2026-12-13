@@ -353,17 +353,31 @@ export const citySolids: Rect[] = [
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids,
 ]
 
+// Every stop the HUD can offer, smallest zone first so a bench or a counter
+// inside a wide park keeps its own pill. Module scope so the per-frame
+// proximity check never allocates an array.
+const cityStopIds = (Object.keys(cityStops) as CityStop[]).sort((a, b) => {
+  const area = (id: CityStop) => {
+    const { bounds } = cityStops[id]
+    return (bounds.x1 - bounds.x0) * (bounds.z1 - bounds.z0)
+  }
+  return area(a) - area(b)
+})
+
 export function nearbyCityStop(point: Point): CityStop | undefined {
   const { nursing } = cityStops
   if (point.x >= nursingHome.x1 - 0.6 && Math.hypot(point.x - nursing.x, point.z - nursing.z) <= 1.7) return 'nursing'
-  // Anywhere inside the stadium yard counts as being at the race: stepping
-  // through the gate shows the start button, not just one painted spot.
-  if (point.x >= cityPlayground.x0 + 0.3 && point.x <= cityPlayground.x1 - 0.3
-    && point.z >= cityPlayground.z0 + 0.3 && point.z <= cityPlayground.z1 - 0.3) return 'race'
-  for (const id of ['grocery', 'pho', 'ba-sau', 'ong-tu', 'bin', 'chi-che', 'river', 'bus', 'square', 'garden', 'park'] as const) {
+  // Named stops win over the wide stadium yard, so the park, the vegetable
+  // garden and the people standing in them keep their own action pill.
+  for (const id of cityStopIds) {
+    if (id === 'nursing' || id === 'race') continue
     const { bounds } = cityStops[id]
     if (point.x >= bounds.x0 && point.x <= bounds.x1 && point.z >= bounds.z0 && point.z <= bounds.z1) return id
   }
+  // Anywhere else inside the stadium yard counts as being at the race: stepping
+  // through the gate shows the start button, not just one painted spot.
+  if (point.x >= cityPlayground.x0 + 0.3 && point.x <= cityPlayground.x1 - 0.3
+    && point.z >= cityPlayground.z0 + 0.3 && point.z <= cityPlayground.z1 - 0.3) return 'race'
   return undefined
 }
 const corners: Rect[] = [

@@ -61,13 +61,17 @@ export function makeStadiumLighting(scene: Scene) {
   return { sun, setAtmosphere }
 }
 
+// Older call sites pass the shuttle emblem flag in the yaw slot; pure so a
+// Vitest test can cover it without a canvas.
+export function signYaw(yaw: number | boolean, shuttleIcon = false): { yaw: number; shuttleIcon: boolean } {
+  return typeof yaw === 'boolean' ? { yaw: 0, shuttleIcon: yaw } : { yaw, shuttleIcon }
+}
+
 export function gymSign(scene: Scene, geometry: ReturnType<typeof makeGeometry>, name: string, accent: string,
   x: number, y: number, z: number, width: number, height: number, yaw: number | boolean = 0, shuttleIcon = false) {
-  // Older call sites pass the shuttle emblem flag in the yaw slot.
-  if (typeof yaw === 'boolean') {
-    shuttleIcon = yaw
-    yaw = 0
-  }
+  const resolved = signYaw(yaw, shuttleIcon)
+  yaw = resolved.yaw
+  shuttleIcon = resolved.shuttleIcon
   const texture = new DynamicTexture(`${name} sign`, { width: 512, height: 128 }, scene, true)
   const ctx = texture.getContext()
   ctx.fillStyle = accent

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -319,8 +319,7 @@ describe('khu phố Bình Minh', () => {
   it('cannot walk into the nursing home, shops or apartment block', () => {
     for (const rect of cityBuildingFootprints) {
       const point = constrain({ x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }, true)
-      if (insideSolid(point, true)) console.log('SOLID', rect, point)
-      expect(insideSolid(point, true)).toBe(false)
+      expect(insideSolid(point, true), `solid ${rect.x0},${rect.z0}..${rect.x1},${rect.z1}`).toBe(false)
     }
   })
 
@@ -463,4 +462,37 @@ it.each([shipEntry, fishingSpot])('reaches the selected activity within four sec
   for (let frame = 0; frame < 120; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)
   expect(at.x).toBeCloseTo(target.x)
   expect(at.z).toBeCloseTo(target.z)
+})
+
+describe('city stops', () => {
+  it('offers an action pill at every stop the map can walk to (C1)', () => {
+    for (const id of Object.keys(cityStops) as CityStop[]) {
+      const { bounds } = cityStops[id]
+      // Stop zones may overlap a neighbour, a wall or a counter, so collect
+      // walkable spots inside the bounds that resolve to this stop, nearest
+      // the painted spot first.
+      const spots: Point[] = []
+      for (let i = 0; i <= 20; i++) {
+        for (let j = 0; j <= 20; j++) {
+          const point = {
+            x: bounds.x0 + ((bounds.x1 - bounds.x0) * i) / 20,
+            z: bounds.z0 + ((bounds.z1 - bounds.z0) * j) / 20,
+          }
+          const walkable = constrain({ ...point }, true)
+          if (Math.hypot(walkable.x - point.x, walkable.z - point.z) > 1e-9) continue
+          if (nearbyCityStop(walkable) === id) spots.push(walkable)
+        }
+      }
+      spots.sort((a, b) => Math.hypot(a.x - cityStops[id].x, a.z - cityStops[id].z)
+        - Math.hypot(b.x - cityStops[id].x, b.z - cityStops[id].z))
+      expect(spots.length, `stop ${id} has no walkable action point`).toBeGreaterThan(0)
+      // Walking there on foot keeps the stop's pill on screen.
+      let arrived = false
+      for (const spot of spots.slice(0, 12)) {
+        const at = walk(startOutside, spot, true)
+        if (nearbyCityStop(at) === id) { arrived = true; break }
+      }
+      expect(arrived, `stop ${id} is not reachable on foot`).toBe(true)
+    }
+  })
 })

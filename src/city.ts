@@ -13,6 +13,7 @@ import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
 import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
+import type { TrackSample } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
@@ -21,6 +22,14 @@ import {
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
+
+// Scratch samples and quaternions for the per-frame drive loop: posing three
+// racers must not allocate.
+const driveSampleA: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+const driveSampleB: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+const poseSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+const poseYawQuat = new Quaternion()
+const posePitchQuat = new Quaternion()
 
 export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }
 
@@ -1663,7 +1672,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
 
   function poseDrive(index: number) {
-    const sample = pointAt(drive[index].total)
+    const sample = pointAt(drive[index].total, grandPrixPath, poseSample)
     const lat = drive[index].lat
     const x = sample.x + Math.cos(sample.yaw) * lat
     const z = sample.z - Math.sin(sample.yaw) * lat
@@ -1672,8 +1681,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // of the track heading; yaw with the deck pitch so it noses up climbs
     // and dives down drops. The chase camera follows the same heading.
     const yaw = drive[index].yawTrack + (index === 0 ? drive[index].visYaw : 0)
-    racers[index].rotationQuaternion = Quaternion.RotationAxis(Vector3.Up(), yaw)
-      .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitchAt(drive[index].total)))
+    Quaternion.RotationAxisToRef(Vector3.Up(), yaw, poseYawQuat)
+    Quaternion.RotationAxisToRef(Vector3.Right(), -pitchAt(drive[index].total), posePitchQuat)
+    const rotation = racers[index].rotationQuaternion ?? (racers[index].rotationQuaternion = Quaternion.Identity())
+    poseYawQuat.multiplyToRef(posePitchQuat, rotation)
     if (index === 0) {
       const wasUnder = playerPose.y < SEA_Y
       playerPose.x = x
@@ -1709,7 +1720,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     let playerRockHit = false
     for (let index = 0; index < racers.length; index++) {
       const d = drive[index]
-      const slope = slopeFactor(pointAt(d.total + 3).y - pointAt(d.total).y)
+      const slope = slopeFactor(
+        pointAt(d.total + 3, grandPrixPath, driveSampleA).y - pointAt(d.total, grandPrixPath, driveSampleB).y)
       let target: number
       let rockHit = false
       if (index === 0) {
@@ -1744,9 +1756,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       d.speed += (target - d.speed) * Math.min(1, dt * 3)
       if (index === 0 && (d.stuck || rockHit)) d.speed = 0
-      const beforeYaw = pointAt(d.total).yaw
+      const beforeYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
       d.total += d.speed * dt
-      d.yawTrack = approachYaw(d.yawTrack, pointAt(d.total).yaw, dt, 5)
+      const afterYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
+      d.yawTrack = approachYaw(d.yawTrack, afterYaw, dt, 5)
       if (index === 0) {
         // The chair only holds a straight line on its own: every bend pushes it
         // toward the outside, so the player must steer back into the lane.
@@ -1757,7 +1770,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         // until clear of it, then the normal drift takes over again.
         const nextLat = rockHit
           ? d.lat + steerInput * 1.8 * dt
-          : driftLat(d.lat, turnDelta(beforeYaw, pointAt(d.total).yaw), steerInput, dt, d.speed)
+          : driftLat(d.lat, turnDelta(beforeYaw, afterYaw), steerInput, dt, d.speed)
         d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
       }
       poseDrive(index)
@@ -1784,12 +1797,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     hudState.lap = Math.min(laps, Math.floor(Math.max(0, drive[0].total) / gpLength) + 1)
-    hudState.place = 1 + drive.filter((d, i) => i !== 0 && d.total > drive[0].total).length
+    hudState.place = 1
+    for (let i = 1; i < drive.length; i++) if (drive[i].total > drive[0].total) hudState.place++
     hudState.sector = sectorAt(drive[0].total)
     drive.forEach((d, i) => { hudState.progress[i] = Math.max(0, Math.min(1, d.total / raceDistance)) })
     hudState.edge = Math.abs(drive[0].lat) > streetHalfWidth - 0.45
     hudState.rock = playerRockHit
-    hudState.underwater = pointAt(drive[0].total).y < SEA_Y
+    hudState.underwater = pointAt(drive[0].total, grandPrixPath, driveSampleB).y < SEA_Y
   }
 
   function resetGrid() {
