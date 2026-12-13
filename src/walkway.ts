@@ -312,18 +312,20 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     let photos: Record<string, string> | null
     try { photos = sessionPhotos ?? JSON.parse(localStorage.getItem(fishingPhotoKey) ?? 'null') }
     catch { photos = null }
-    const kinds = ['grouper', 'balloon', 'tuna', 'whale']
+    const kinds = ['grouper', 'balloon', 'tuna', 'whale', 'shark']
     kinds.forEach((kind, i) => {
-      const x = 26 + i % 2 * 236
+      const width = i < 2 ? 222 : 144
+      const x = 26 + (i < 2 ? i * 236 : (i - 2) * 157)
       const y = 59 + Math.floor(i / 2) * 92
       ctx.fillStyle = '#bc9872'
-      ctx.fillRect(x, y, 222, 82)
+      ctx.fillRect(x, y, width, 82)
       const src = photos?.[kind]
       if (typeof src !== 'string' || !src.startsWith('data:image/jpeg;base64,')) return
       const image = new Image()
       image.onload = () => {
         if (scene.isDisposed || revision !== boardRevision) return
-        ctx.drawImage(image, x + 3, y + 3, 216, 76)
+        const height = Math.round((width - 6) * image.height / image.width)
+        ctx.drawImage(image, x + 3, y + (82 - height) / 2, width - 6, height)
         boardInk.update()
       }
       image.src = src

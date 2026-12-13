@@ -1,3 +1,4 @@
+import { tripTurnRate } from './lobbyCamera.hot'
 import { contactShadow } from './courtFinish'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -255,7 +256,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let heading = 0
   let cameraHeading = 0
   let fishingRoute = false
-  let fishingHeadingStart = 0
+  let followTrip = false
+  let turnRate = 0
+  let finishTrip: ((arrived: boolean) => void) | undefined
+
+  function endTrip(arrived = false) {
+    const finish = finishTrip
+    followTrip = false
+    turnRate = 0
+    finishTrip = undefined
+    finish?.(arrived)
+  }
   let look = 0
   let zoom = defaultZoom
   let dirty = true
@@ -506,6 +517,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function move(x: number, z: number, waypoints = route(player.position, { x, z }, open)) {
     fishingRoute = false
+    endTrip()
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
@@ -568,7 +580,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function rotate(dx: number, dy: number) {
     skipIntro()
-    fishingRoute = false
+    followTrip = false
+    turnRate = 0
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -576,15 +589,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function zoomCamera(delta: number) {
     skipIntro()
-    fishingRoute = false
     zoom = clamp(zoom * Math.exp(delta * 0.0015), closeView ? 2.15 : 4.2, 9.2)
     frame()
   }
 
   function resetCamera() {
     skipIntro()
-    fishingRoute = false
-    cameraHeading = heading
+    followTrip = !!finishTrip
+    turnRate = 0
+    cameraHeading = player.rotation.y
     look = 0
     zoom = walkZoom
     frame()
@@ -604,6 +617,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     moveX = x
     moveY = y
     if (x !== 0 || y !== 0) {
+      endTrip()
       walk.waypoints.length = 0
       marker.setEnabled(false)
     }
@@ -622,6 +636,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (direct || walk.waypoints.length > 0) {
       let traveled: number
       if (direct) {
+        endTrip()
         fishingRoute = false
         walk.waypoints.length = 0
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
@@ -642,15 +657,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
-        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open)
+        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, finishTrip ? 4 : 1)
         traveled = advance.distance
         heading = advance.heading ?? heading
-        if (fishingRoute && player.position.x < -20 && !lite) {
-          const desired = Math.PI / 2 + 0.06
-          const delta = Math.atan2(Math.sin(desired - fishingHeadingStart), Math.cos(desired - fishingHeadingStart))
-          const blend = clamp((-player.position.x - 20) / 8, 0, 1)
-          cameraHeading = fishingHeadingStart + delta * blend * blend * (3 - 2 * blend)
-        }
       }
       player.position.y = walkSurfaceY(player.position.x, player.position.z)
       walkUpdatedAt = now
@@ -659,9 +668,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (!moving) marker.setEnabled(false)
       const turn = Math.atan2(Math.sin(heading - player.rotation.y), Math.cos(heading - player.rotation.y))
       player.rotation.y += clamp(turn, -frameDt * 11, frameDt * 11)
+      if (followTrip) {
+        turnRate = tripTurnRate(cameraHeading, player.rotation.y, turnRate, frameDt)
+        cameraHeading += turnRate * frameDt
+      }
       walkPose(distance, traveled > 0.001 && (direct || moving))
       detectLocation()
       frame()
+      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : onDeckNow)
     } else if (!settled) {
       frame(now)
     } else if (dirty) {
@@ -732,6 +746,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function stopWalking() {
+    endTrip()
     keys.clear()
     moveX = 0
     moveY = 0
@@ -748,16 +763,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
-  function walkToShip() {
-    if (open) move(shipEntry.x, shipEntry.z)
-  }
-
-  function walkToFishing() {
-    if (open) {
-      move(fishingSpot.x, fishingSpot.z)
-      fishingRoute = walk.waypoints.length > 0
-      fishingHeadingStart = cameraHeading
-    }
+  function travelTo(target: Point, finish: (arrived: boolean) => void) {
+    if (!open) return finish(false)
+    skipIntro()
+    move(target.x, target.z)
+    if (!walk.waypoints.length) return finish(false)
+    fishingRoute = target === fishingSpot
+    followTrip = true
+    finishTrip = finish
   }
 
   function setLite(on: boolean) {
@@ -813,7 +826,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip, walkToFishing, setShipMotion(value: boolean) {
+  return { walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), setShipMotion(value: boolean) {
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,

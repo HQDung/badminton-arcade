@@ -90,8 +90,8 @@ export type GameController = {
   setGripColor: (hex?: string) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
-  walkToShip: () => void
-  walkToFishing: () => void
+  walkToShip: (finish: (arrived: boolean) => void) => void
+  walkToFishing: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound) => void
   selectShipCourt: (selected: boolean) => void

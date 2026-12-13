@@ -181,6 +181,7 @@ export function App() {
   const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
+  const [trip, setTrip] = useState<'quick' | 'dock' | 'fish' | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
@@ -956,6 +957,19 @@ export function App() {
     setReduced(value)
   }
 
+  function chooseActivity(id: NonNullable<typeof trip>) {
+    const game = controller.current
+    if (!game || id === trip) return
+    if (id === 'fish' && atFishingSpot) return openFishing()
+    game.unlockAudio()
+    const travel = id === 'fish' ? game.walkToFishing : game.walkToShip
+    setTrip(id)
+    travel((arrived) => {
+      setTrip(current => current === id ? null : current)
+      if (arrived && id === 'quick') void start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+    })
+  }
+
   function openFishing() {
     if (!atFishingSpot || menuOpen) return
     controller.current?.setFishingOpen(true)
@@ -1052,6 +1066,7 @@ export function App() {
               {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
             </p>}
             <div className="lobby-zoom" aria-label="Camera zoom">
+              <button className="view-button" type="button" aria-label="Recenter camera" title="Recenter camera" onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
               <button className="view-button" type="button" aria-label="Zoom out" onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label="Zoom in" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
             </div>
@@ -1066,13 +1081,21 @@ export function App() {
                 Drink Orange Juice
               </button>}
               <div className="view-controls">
-                {!inHall && !onDeck && <>
-                  {atFishingSpot && <button ref={fishButton} className="primary" type="button" onClick={openFishing}>Fish</button>}
-                  <button className={atFishingSpot ? 'view-button' : 'primary'} type="button" onClick={() => void start('kiki', { ship: true, teachMovement: true, quickPlay: true })}>Quick Play</button>
-                  <button className="view-button" type="button" onClick={() => controller.current?.walkToShip()}>Go to the Dock</button>
-                  {!atFishingSpot && <button className="view-button" type="button" onClick={() => controller.current?.walkToFishing()}>Fishing Spot</button>}
-                </>}
-                {(inHall || onDeck) && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Enter Ship Court' : 'Enter Court'}</button>}
+                {!inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label="Choose an activity">
+                  {([
+                    ['quick', '🏸', 'Quick Play', 'Solo vs Kiki'],
+                    ['dock', '⛴️', 'Ship Court', 'Solo or online'],
+                    ['fish', '🎣', atFishingSpot ? 'Fish' : 'Fishing Spot', atFishingSpot ? 'Play now' : 'Sunset Catch'],
+                  ] as const).map(([id, icon, label, detail]) => (
+                    <button key={id} ref={id === 'fish' && atFishingSpot ? fishButton : undefined}
+                      type="button" aria-pressed={trip === id} onClick={() => chooseActivity(id)}>
+                      <span aria-hidden="true">{icon}</span>
+                      <strong>{label}<small>{trip === id ? 'On the way…' : detail}</small></strong>
+                      <span aria-hidden="true">{trip === id ? '✓' : '›'}</span>
+                    </button>
+                  ))}
+                </div>}
+                {(inHall || onDeck) && !trip && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Enter Ship Court' : 'Enter Court'}</button>}
               </div>
             </div>
           </div>

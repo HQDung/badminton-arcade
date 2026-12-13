@@ -386,8 +386,8 @@ export function nearbyStall(point: Point) {
   return stop === 'juice' || stop === 'strings' ? stop : undefined
 }
 
-export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean) {
-  let remaining = Math.min(seconds, 1)
+export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedFor: number }, seconds: number, open: boolean, speedMultiplier = 1) {
+  let remaining = Math.min(seconds, 1) * speedMultiplier
   let distance = 0
   let heading: number | undefined
   // Catch up on slow frames using collision steps no larger than the original 100 ms step.

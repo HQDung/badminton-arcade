@@ -1,4 +1,5 @@
-export type FishingSound = 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift'
+export type FishingSound = 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
+  | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
 export function makeCourtAudio() {
   let context: AudioContext | undefined
@@ -133,7 +134,39 @@ export function makeCourtAudio() {
         case 'thrash':
           layer('noise', at, 0.23, 2400, 490, 0.15)
           break
+        case 'steal':
+          for (let i = 0; i < 5; i++) layer('tone', at + i * 0.09, 0.11, 740 - 90 * i, 430 - 60 * i, 0.075)
+          break
+        case 'tug':
+          layer('tone', at, 0.15, 170, 630, 0.09)
+          layer('noise', at, 0.07, 1700, 400, 0.055)
+          break
+        case 'recover':
+          for (let i = 0; i < 4; i++) layer('tone', at + i * 0.08, 0.14, 330 + i * 110, 440 + i * 110, 0.08)
+          break
+        case 'kick':
+          layer('tone', at, 0.21, 170, 48, 0.18)
+          layer('tone', at + 0.19, 0.17, 110, 110, 0.13)
+          layer('noise', at + 0.2, 0.065, 7200, 3100, 0.046)
+          break
+        case 'hat':
+          layer('noise', at, 0.09, 3800, 850, 0.09)
+          layer('tone', at + 0.18, 0.14, 330, 330, 0.075)
+          layer('tone', at + 0.18, 0.14, 392, 392, 0.055)
+          break
+        case 'inflate':
+          layer('tone', at, 0.76, 110, 770, 0.08, 0.16)
+          layer('noise', at, 0.65, 550, 2100, 0.045)
+          break
+        case 'pop':
+          layer('tone', at, 0.18, 1050, 84, 0.12)
+          break
+        case 'clean':
+          layer('tone', at, 0.11, 580, 880, 0.07)
+          layer('tone', at + 0.09, 0.17, 880, 1320, 0.065)
+          break
         case 'lift':
+          layer('tone', at + 0.32, 0.24, 1046, 1568, 0.055)
           layer('tone', at, 0.26, 350, 880, 0.07)
           layer('noise', at + 0.19, 0.16, 1900, 700, 0.09)
           break
@@ -144,8 +177,9 @@ export function makeCourtAudio() {
           layer('tone', at, 0.27, 245, 870, 0.09, 0.04)
           break
         case 'splash':
-          layer('noise', at, 0.32, 2800, 420, 0.2)
-          layer('tone', at + 0.1, 0.18, 340, 105, 0.1)
+          layer('tone', at, 0.38, 830, 160, 0.09)
+          layer('noise', at + 0.38, 0.32, 2800, 420, 0.2)
+          layer('tone', at + 0.5, 0.18, 340, 105, 0.1)
           break
         case 'catch':
           layer('tone', at, 0.12, 525, 735, 0.08)

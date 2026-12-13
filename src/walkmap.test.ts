@@ -336,3 +336,11 @@ describe('west festival pier', () => {
     }
   })
 })
+
+it.each([shipEntry, fishingSpot])('reaches the selected activity within four seconds at shortcut speed ($x)', target => {
+  const at = { ...startOutside }
+  const walk = { waypoints: route(at, target, true), blockedFor: 0 }
+  for (let frame = 0; frame < 120; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)
+  expect(at.x).toBeCloseTo(target.x)
+  expect(at.z).toBeCloseTo(target.z)
+})
