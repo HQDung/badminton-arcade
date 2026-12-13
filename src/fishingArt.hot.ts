@@ -1,7 +1,11 @@
+import type { Lagoon } from './lagoon'
+import { drawActor, drawThief, renderLagoon } from './lagoon.hot'
+import { lightWater, koi, riverBeast } from './pondArt.hot'
+import type { PondLight } from './pondLight'
 import { paintHarbour } from './voxelCatch.hot'
 import { paintItem, paintBlast, paintInk, danceFloor, discoShark, rodThief, spray } from './fishingShow.hot'
 import { paintTide, paintWake } from './tide.hot'
-import { isDebris, fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
+import { isDebris, fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, hookRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
 function loaded(image: Atlas) {
@@ -189,17 +193,52 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
   }
 }
 
-function paintVisitor(ctx: CanvasRenderingContext2D, run: FishingRun, unit: number, crab = false) {
+function paintVisitor(ctx: CanvasRenderingContext2D, run: FishingRun, unit: number, crab = false, time = 0) {
   ctx.save()
   ctx.scale(unit, unit)
-  if (run.event === 'chest') {
+  if (run.event === 'magnet') {
+    ctx.rotate(0.25 * Math.sin(time * 4))
+    ctx.strokeStyle = '#291c44'
+    ctx.lineWidth = 15
+    ctx.beginPath()
+    ctx.moveTo(-12, -15)
+    ctx.lineTo(-12, 3)
+    ctx.arc(0, 3, 12, Math.PI, 0, true)
+    ctx.lineTo(12, -15)
+    ctx.stroke()
+    ctx.strokeStyle = '#ff477c'
+    ctx.lineWidth = 10
+    ctx.stroke()
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.fillStyle = '#a2fffc'
+      ctx.fillRect(side * 12 - 5, -14, 10, 8)
+      ctx.fillRect(side * 12 - 2, -22 + Math.sin(time * 7) * 2, 4, 5)
+    }
+  } else if (run.event === 'chest') {
+    ctx.fillStyle = '#fff1a5'
+    ctx.fillRect(-18, -14, 36, 4)
+    ctx.fillRect(-16, -17, 32, 4)
+    ctx.fillStyle = '#ffac2c'
+    ctx.fillRect(-13, -15, 26, 5)
+    ctx.fillStyle = '#fff4ab'
+    ctx.fillRect(-11, -21 - 5 * Math.sin(time * 5), 4, 4)
+    ctx.fillStyle = '#ffcc4a42'
+    ctx.beginPath()
+    ctx.arc(0, 0, 26, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fff19a'
+    ctx.fillRect(11, -23, 3, 12)
+    ctx.fillRect(7, -19, 11, 3)
     ctx.fillStyle = '#482540'
     ctx.fillRect(-18, -13, 36, 26)
     ctx.fillStyle = '#dc6e28'
     ctx.fillRect(-15, -10, 30, 20)
     ctx.fillStyle = '#ffe07d'
     ctx.fillRect(-16, -3, 32, 3)
-    ctx.fillRect(-3, -4, 6, 8)
+    ctx.fillRect(-6, -5, 12, 11)
+    ctx.fillStyle = '#62302c'
+    ctx.fillRect(-2, -2, 4, 6)
+    ctx.fillStyle = '#ffe07d'
     ctx.fillRect(-14, -10, 3, 20)
     ctx.fillRect(11, -10, 3, 20)
   } else if (crab || run.event === 'crab') {
@@ -215,20 +254,31 @@ function paintVisitor(ctx: CanvasRenderingContext2D, run: FishingRun, unit: numb
       ctx.fillStyle = '#ff6856'
     }
   } else {
-    ctx.fillStyle = '#5affec'
-    ctx.fillRect(-15, -10, 25, 20)
-    ctx.fillRect(10, -6, 6, 12)
-    ctx.fillRect(-21, -9, 6, 18)
-    ctx.fillStyle = '#143651'
-    ctx.fillRect(9, -4, 4, 4)
-    ctx.fillRect(-6, -7, 3, 9)
-    ctx.fillRect(-6, 0, 8, 3)
+    ctx.fillStyle = '#201c44'
+    ctx.fillRect(-6, -23, 12, 9)
+    ctx.beginPath()
+    ctx.arc(0, 0, 20, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#fff8d0'
+    ctx.strokeStyle = '#41ead5'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.arc(0, 0, 15, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = '#173654'
+    ctx.fillRect(-2, -11, 4, 13)
+    ctx.fillRect(0, -2, 9, 4)
+    ctx.rotate(time * 3)
+    ctx.fillStyle = '#ff4263'
+    ctx.fillRect(-1, -13, 2, 16)
   }
   ctx.restore()
 }
 
 export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, run: FishingRun, reduced: boolean,
-  skyScale: number, waterScale: number, sprites: HTMLImageElement | null, unit: number, art: FishingArt, shoreLift: number, pixelUnit: number) {
+  skyScale: number, waterScale: number, sprites: HTMLImageElement | null, unit: number, art: FishingArt, shoreLift: number, pixelUnit: number,
+  light: PondLight = null, ink: CanvasRenderingContext2D | null = null, cleared: Path2D | null = null, lagoon: Lagoon | null = null) {
   const surface = waterline * skyScale
   const shore = loaded(art.shore) ? art.shore : null
   const fishArt = loaded(art.fish) ? art : null
@@ -252,6 +302,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   else ctx.drawImage(backdrop, 0, waterline, fishingWidth, depth, 0, surface, fishingWidth, depth * waterScale)
   if (!shore) ctx.drawImage(backdrop, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   const time = reduced ? 0 : run.motion / 1000
+  const actors = renderLagoon(lagoon, run, time)
   paintTide(ctx, art.light, surface, waterScale, time, art.voxel)
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
@@ -268,6 +319,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   ctx.imageSmoothingEnabled = false
   paintSpot(ctx, run, surface, depth * waterScale, time)
+  lightWater(ctx, light, surface, depth * waterScale, time)
   drawFestivalReaction(ctx, run, skyScale, surface, jokeAge, reduced, run.feedback, false, shore, fishArt, unit)
   if (run.phase === 'celebrate' && isGiant(run.feedback) && run.feedback !== 'whale') {
     const x = rodX + 32 * unit
@@ -300,6 +352,19 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const swimFrame = pulse < 0 ? 1 : 0
     ctx.save()
     ctx.translate(fish.x, y)
+    if (run.stage) {
+      ctx.fillStyle = '#08193a45'
+      ctx.beginPath()
+      ctx.ellipse(-4 * unit, 13 * unit, (isGiant(fish.kind) ? 29 : 15) * unit, 4 * unit, 0, 0, Math.PI * 2)
+      ctx.fill()
+      if (fish.rare) {
+        for (let j = 0; j < 6; j++) {
+          const orbit = time * 2 + j * Math.PI / 3
+          ctx.fillStyle = j % 2 ? '#ffc6fc' : '#74ffff'
+          ctx.fillRect(Math.cos(orbit) * 21 * unit, Math.sin(orbit) * 15 * unit, unit * 3, unit * 3)
+        }
+      }
+    }
     if (fish.kind === 'gold') {
       ctx.fillStyle = '#ffcf5121'
       ctx.beginPath()
@@ -312,26 +377,43 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
     ctx.rotate(fish.direction * pulse * (kick ? 0.21 : swimming ? 0.075 : 0.16))
     if (fish.kind === 'puffer') ctx.scale(size / 20 - pulse * 0.035, size / 20 + pulse * 0.065)
-    if (fish.kind === 'boot' && run.count.boot % 2 === 0) {
+    if (run.stage && swimming && !fish.visitor && !reduced) ctx.scale(1 + 0.045 * fin, 1 - 0.035 * fin)
+    if (!drawActor(ctx, actors, run, fish, unit, time)) {
+      if (run.stage === 8 && fish.kind === 'grouper') ctx.scale(1.35, 1.35)
+      if (run.stage === 4 && fish.kind === 'grouper') koi(ctx, fish.direction, time, unit)
+      else if (run.stage === 12 && fish.kind === 'tuna') riverBeast(ctx, fish.direction, time, unit)
+      else if (fish.kind === 'bomb' || fish.kind === 'shield' || fish.kind === 'can' || fish.kind === 'tire') {
+        ctx.scale(unit * 0.86, unit * 0.86)
+        paintItem(ctx, fish.kind, time)
+      } else if (fish.visitor && (run.event === 'chest' || run.event === 'crab' || run.event === 'clock' || run.event === 'magnet')) paintVisitor(ctx, run, unit, false, time)
+      else if (fishArt) paintAtlasFish(ctx, fishArt, fish.kind, 0, 0, unit, fish.direction, swimFrame)
+      else paintFish(ctx, fish, 0, 0, sprites, unit * spriteSize, swimFrame)
+    }
+    if (fish.kind === 'boot' && (run.stage || run.count.boot % 2 === 0)) {
       ctx.save()
       ctx.scale(unit * fish.direction, unit)
-      ctx.translate(1, -9 + pulse * 2)
-      ctx.fillStyle = '#ff83ac'
-      ctx.beginPath()
-      if (art.voxel) ctx.rect(-7, -6, 14, 13)
-      else ctx.arc(0, 0, 7, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#241b46'
-      ctx.fillRect(-6, -3, 12, 5)
-      ctx.fillStyle = '#fff'
-      ctx.fillRect(-4, -2, 2, 2)
-      ctx.fillRect(2, -2, 2, 2)
+      ctx.translate(-4, -13 + pulse * 2)
+      if (actors?.loaded) drawThief(ctx, actors, 42)
+      else {
+        ctx.fillStyle = '#361934'
+        ctx.fillRect(-10, -9, 20, 18)
+        ctx.fillStyle = '#ff6689'
+        for (let arm = -1; arm <= 1; arm++) {
+          ctx.fillRect(arm * 7 - 2, 5, 5, 9 + 4 * Math.sin(beat + arm * 2))
+        }
+        ctx.fillStyle = '#ff83ac'
+        ctx.beginPath()
+        if (art.voxel) ctx.rect(-8, -7, 16, 14)
+        else ctx.arc(0, 0, 7, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#241b46'
+        ctx.fillRect(-6, -3, 12, 5)
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(-5, -2, 3, 3)
+        ctx.fillRect(2, -2, 3, 3)
+      }
       ctx.restore()
     }
-    if (fish.kind === 'bomb' || fish.kind === 'shield') paintItem(ctx, fish.kind, time)
-    else if (fish.visitor && (run.event === 'chest' || run.event === 'crab' || run.event === 'clock')) paintVisitor(ctx, run, unit)
-    else if (fishArt) paintAtlasFish(ctx, fishArt, fish.kind, 0, 0, unit, fish.direction, swimFrame)
-    else paintFish(ctx, fish, 0, 0, sprites, unit * spriteSize, swimFrame)
     ctx.restore()
     if (isGiant(fish.kind)) {
       ctx.fillStyle = '#afe7df'
@@ -339,10 +421,18 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillRect(fish.x + 5, y - 35, 5, 5)
     }
     if (target === i) {
-      ctx.strokeStyle = isDebris(fish.kind) ? '#ffad99' : '#fff0b6'
+      const perfect = run.stage && !fish.visitor && swimming && !isGiant(fish.kind) && fishingAimTarget(run, 0, true) === i
+      ctx.strokeStyle = isDebris(fish.kind) ? '#ffad99' : perfect ? '#73ffae' : '#fff0b6'
       ctx.lineWidth = 1.5 * pixelUnit
       ctx.beginPath()
-      ctx.arc(fish.x, y, size, 0, Math.PI * 2)
+      const ring = run.stage ? Math.max(19 * unit, hookRadius(run, fish, run.elapsed)) : size
+      ctx.arc(fish.x, y, ring, 0, Math.PI * 2)
+      if (perfect) {
+        ctx.lineWidth *= 1.6
+        ctx.moveTo(fish.x - 7 * unit, y - ring - unit * 8)
+        ctx.lineTo(fish.x, y - ring - unit * 3)
+        ctx.lineTo(fish.x + 7 * unit, y - ring - unit * 8)
+      }
       ctx.stroke()
     }
   }
@@ -360,7 +450,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
         ctx.arc(150 + i * 48, surface + 90 + 44 * Math.sin(i), 40 + (reduced ? 24 : Math.min(45, jokeAge / 24)), 0, Math.PI * 2)
         ctx.fill()
       }
-      rodThief(ctx, run, surface, depth * waterScale, reduced, art.voxel)
+      rodThief(ctx, run, surface, depth * waterScale, reduced, art.voxel, actors)
     }
     ctx.restore()
     return
@@ -384,9 +474,14 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
     if (!reduced) ctx.rotate(run.caught.direction * (-0.35 + Math.sin(time * 19) * (cue ? 0.32 : 0.13)))
     if (run.puffed) ctx.scale(1.55, 1.55)
-    if (run.caught.visitor && (run.event === 'chest' || run.event === 'crab' || run.event === 'clock')) paintVisitor(ctx, run, unit)
-    else if (fishArt) paintAtlasFish(ctx, fishArt, run.caught.kind, 0, 0, unit, run.caught.direction, caughtFrame)
-    else paintFish(ctx, run.caught, 0, 0, sprites, unit, caughtFrame, cue === 'warning')
+    if (!drawActor(ctx, actors, run, run.caught, unit, time)) {
+      if (run.stage === 8 && run.caught.kind === 'grouper') ctx.scale(1.35, 1.35)
+      if (run.stage === 4 && run.caught.kind === 'grouper') koi(ctx, run.caught.direction, time * 2, unit)
+      else if (run.stage === 12 && run.caught.kind === 'tuna') riverBeast(ctx, run.caught.direction, time * 2, unit)
+      else if (run.caught.visitor && (run.event === 'chest' || run.event === 'crab' || run.event === 'clock' || run.event === 'magnet')) paintVisitor(ctx, run, unit, false, time)
+      else if (fishArt) paintAtlasFish(ctx, fishArt, run.caught.kind, 0, 0, unit, run.caught.direction, caughtFrame)
+      else paintFish(ctx, run.caught, 0, 0, sprites, unit, caughtFrame, cue === 'warning')
+    }
     ctx.restore()
     if (fishArt && run.caught.kind === 'whale' && run.hookY <= waterline) {
       paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit, art.voxel)
@@ -480,7 +575,20 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       }
     }
   }
-  if (run.inkLeft > 0 || run.squidIn <= 800) paintInk(ctx, run, surface, depth * waterScale, reduced)
+  if (run.inkLeft && ink) {
+    ink.clearRect(0, 0, ink.canvas.width, ink.canvas.height)
+    const top = (shoreLift + surface) / pixelUnit
+    paintInk(ink, run, top, ink.canvas.height - top, reduced, 1 / pixelUnit)
+    if (cleared) {
+      ink.save()
+      ink.globalCompositeOperation = 'destination-out'
+      ink.lineWidth = 74
+      ink.lineCap = 'round'
+      ink.stroke(cleared)
+      ink.restore()
+    }
+    ctx.drawImage(ink.canvas, 0, -shoreLift, fishingWidth, ink.canvas.height * pixelUnit)
+  } else if (run.inkLeft > 0 || run.squidIn <= 800) paintInk(ctx, run, surface, depth * waterScale, reduced)
   ctx.restore()
 }
 
@@ -522,7 +630,7 @@ export function drawFestivalPhoto(ctx: CanvasRenderingContext2D, backdrop: HTMLC
   }
 }
 
-const craneUnlocked = (run: FishingRun) => (run.festival.album & 7) === 7
+const craneUnlocked = (run: FishingRun) => !run.stage && (run.festival.album & 7) === 7
 
 // Both poses share the same chassis, driver and boom, anchored at the cable tip.
 function paintCrane(ctx: CanvasRenderingContext2D, x: number, y: number, scale: number) {

@@ -1,0 +1,101 @@
+{
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.34,
+      -13.1,
+      -1
+    ],
+    "max": [
+      13.005,
+      1.06,
+      1.11
+    ]
+  },
+  "triangles": 6340,
+  "anchors": {
+    "tailHinge": [
+      -0.7,
+      0,
+      0
+    ],
+    "pupil": [
+      12.34,
+      -11.68,
+      0.8
+    ]
+  },
+  "surfaceProbes": [
+    {
+      "anchor": "pupil",
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "distance": 0.2,
+      "material": "eyes"
+    }
+  ],
+  "materials": [
+    {"name": "lagoon", "color": [0.04, 0.84, 0.91], "metallic": 0, "roughness": 0.8},
+    {"name": "stripes", "color": [0.02, 0.09, 0.38], "metallic": 0, "roughness": 0.8},
+    {"name": "cream", "color": [1, 0.84, 0.52], "metallic": 0, "roughness": 0.88},
+    {"name": "midnight", "color": [0.014, 0.012, 0.06], "metallic": 0, "roughness": 0.8},
+    {"name": "pearl", "color": [1, 0.98, 0.87], "metallic": 0, "roughness": 0.8},
+    {"name": "lip", "color": [0.24, 0.034, 0.09], "metallic": 0, "roughness": 0.8},
+    {"name": "blush", "color": [1, 0.14, 0.19], "metallic": 0, "roughness": 0.8},
+    {"name": "tail blue", "color": [0.026, 0.23, 0.84], "metallic": 0, "roughness": 0.8},
+    {"name": "fin mango", "color": [1, 0.49, 0.06], "metallic": 0, "roughness": 0.8},
+    {"name": "papaya", "color": [1, 0.26, 0.06], "metallic": 0, "roughness": 0.8},
+    {"name": "lemon", "color": [1, 0.72, 0.04], "metallic": 0, "roughness": 0.8},
+    {"name": "tail mango", "color": [1, 0.32, 0.03], "metallic": 0, "roughness": 0.8},
+    {"name": "fin blue", "color": [0.015, 0.22, 0.63], "metallic": 0, "roughness": 0.8},
+    {"name": "sun", "color": [1, 0.58, 0.015], "metallic": 0, "roughness": 0.8},
+    {"name": "crown", "color": [1, 0.85, 0.05], "metallic": 0, "roughness": 0.7},
+    {"name": "rice", "color": [1, 0.91, 0.78], "metallic": 0, "roughness": 0.8},
+    {"name": "vermilion", "color": [1, 0.055, 0.018], "metallic": 0, "roughness": 0.8},
+    {"name": "berry", "color": [0.36, 0.1, 0.65], "metallic": 0, "roughness": 0.8},
+    {"name": "peach", "color": [1, 0.32, 0.12], "metallic": 0, "roughness": 0.8},
+    {"name": "lilac", "color": [0.84, 0.47, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "whisker", "color": [1, 0.72, 0.12], "metallic": 0, "roughness": 0.8},
+    {"name": "indigo", "color": [0.19, 0.22, 0.92], "metallic": 0, "roughness": 0.8},
+    {"name": "shades", "color": [0.02, 0.008, 0.06], "metallic": 0, "roughness": 0.8},
+    {"name": "disco", "color": [1, 0.04, 0.57], "metallic": 0, "roughness": 0.8},
+    {"name": "rubber", "color": [0.97, 0.24, 0.04], "metallic": 0, "roughness": 0.83},
+    {"name": "sole", "color": [0.07, 0.035, 0.12], "metallic": 0, "roughness": 0.8},
+    {"name": "scarlet", "color": [0.92, 0.015, 0.04], "metallic": 0, "roughness": 0.8},
+    {"name": "charcoal", "color": [0.035, 0.018, 0.07], "metallic": 0, "roughness": 0.8},
+    {"name": "spark", "color": [1, 0.67, 0.02], "metallic": 0, "roughness": 0.8},
+    {"name": "chalk", "color": [1, 1, 0.87], "metallic": 0, "roughness": 0.8},
+    {"name": "cedar", "color": [0.52, 0.105, 0.02], "metallic": 0, "roughness": 0.8},
+    {"name": "brass", "color": [1, 0.64, 0.04], "metallic": 0, "roughness": 0.8},
+    {"name": "lock", "color": [0.053, 0.012, 0.046], "metallic": 0, "roughness": 0.8},
+    {"name": "lid", "color": [0.99, 0.29, 0.04], "metallic": 0, "roughness": 0.8},
+    {"name": "shield", "color": [0.018, 0.45, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "ice", "color": [0.8, 1, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "mint", "color": [0.02, 0.91, 0.65], "metallic": 0, "roughness": 0.8},
+    {"name": "dial", "color": [1, 0.98, 0.74], "metallic": 0, "roughness": 0.8},
+    {"name": "hands", "color": [0.02, 0.025, 0.12], "metallic": 0, "roughness": 0.8},
+    {"name": "rose", "color": [1, 0.02, 0.24], "metallic": 0, "roughness": 0.8},
+    {"name": "frost", "color": [0.6, 1, 1], "metallic": 0, "roughness": 0.8},
+    {"name": "tread", "color": [0.04, 0.025, 0.09], "metallic": 0, "roughness": 0.8},
+    {"name": "reflectors", "color": [0.48, 0.48, 0.58], "metallic": 0, "roughness": 0.8},
+    {"name": "rust", "color": [0.5, 0.11, 0.045], "metallic": 0, "roughness": 0.8},
+    {"name": "aluminium", "color": [0.58, 0.72, 0.77], "metallic": 0, "roughness": 0.8},
+    {"name": "coral", "color": [1, 0.09, 0.29], "metallic": 0, "roughness": 0.8},
+    {"name": "mouth", "color": [0.23, 0.02, 0.08], "metallic": 0, "roughness": 0.8},
+    {"name": "mask", "color": [0.046, 0.008, 0.074], "metallic": 0, "roughness": 0.8},
+    {"name": "eyes", "color": [1, 0.98, 0.8], "metallic": 0, "roughness": 0.8},
+    {"name": "arms", "color": [1, 0.18, 0.43], "metallic": 0, "roughness": 0.8}
+  ]
+}

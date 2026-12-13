@@ -1,3 +1,6 @@
+import type { Lagoon } from './lagoon'
+import { drawThief } from './lagoon.hot'
+import { tugGoal } from './pond.hot'
 import { retreatMs, stealMs, type FishingRun } from './fishing.hot'
 
 type Ink = CanvasRenderingContext2D
@@ -103,15 +106,15 @@ export function spray(c: Ink, x: number, y: number, t: number) {
   c.restore()
 }
 
-export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false) {
+export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false, actors: Lagoon | null = null) {
   const ms = reduced ? 0 : run.motion
   const age = run.motion - run.tugAt
   const progress = reduced ? 1 : Math.min(1, age / 420)
   const tugs = run.tugs ? run.tugs - 1 + progress : 0
-  const retreat = run.tugs === 3 ? (reduced ? 1 : Math.min(1, age / retreatMs)) : 0
+  const retreat = run.tugs === tugGoal(run) ? (reduced ? 1 : Math.min(1, age / retreatMs)) : 0
   const intro = reduced ? 1 : Math.min(1, (run.motion - run.feedbackAt) / stealMs)
   const dive = intro * intro * (3 - 2 * intro)
-  const x = 320 + dive * 64 * Math.sin(ms / 730) * (1 - tugs / 3)
+  const x = 320 + dive * 64 * Math.sin(ms / 730) * (1 - tugs / tugGoal(run))
   const y = surface + depth * (0.72 - tugs * 0.075) * dive
   const size = Math.min(1.15, depth / 320) * (0.8 + 0.2 * dive)
   const lift = Math.min(1, retreat * 2)
@@ -172,6 +175,11 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
     c.stroke()
     oval(c, dx, dy, 5, 5, '#ffdda7')
   }
+  if (actors?.loaded) {
+    drawThief(c, actors, 204)
+    c.restore()
+    return
+  }
   if (voxel) {
     c.fillStyle = ink
     c.fillRect(-50, -31, 100, 64)
@@ -215,6 +223,7 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
 export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time: number) {
   c.save()
   if (kind === 'bomb') {
+    oval(c, 0, 0, 27 + 2 * Math.sin(time * 7), 27, '#ff33335c')
     c.fillStyle = ink
     c.fillRect(-7, -24, 14, 9)
     c.fillStyle = '#ffc269'
@@ -222,8 +231,9 @@ export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time
     const flash = 5 + 2 * Math.cos(time * 13)
     oval(c, 1, -30, flash, flash, '#ff5739')
     oval(c, 0, 0, 21, 21, '#ff8764')
-    oval(c, 0, 0, 18, 18, '#171733')
-    oval(c, -10, -9, 4, 3, '#787fa3')
+    oval(c, 0, 0, 18, 18, '#48142e')
+    oval(c, -1, -2, 16, 14, '#d52040')
+    oval(c, -10, -9, 4, 3, '#ffa47e')
     c.fillStyle = '#fff1b5'
     c.fillRect(-3, -11, 6, 13)
     c.fillRect(-3, 6, 6, 5)
@@ -256,6 +266,12 @@ export function paintItem(c: Ink, kind: 'bomb' | 'shield' | 'can' | 'tire', time
     c.fillStyle = '#773041'
     c.fillRect(3, 1, 7, 6)
   } else {
+    c.rotate(time * 1.6)
+    c.lineWidth = 16
+    c.strokeStyle = '#ffa877'
+    c.beginPath()
+    c.arc(0, 0, 15, 0, 2 * Math.PI)
+    c.stroke()
     c.lineWidth = 12
     c.strokeStyle = '#25233d'
     c.beginPath()
@@ -290,8 +306,9 @@ export function paintBlast(c: Ink, x: number, y: number, age: number, reduced: b
   c.restore()
 }
 
-export function paintInk(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean) {
+export function paintInk(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, scale = 1) {
   c.save()
+  c.scale(scale, 1)
   c.beginPath()
   c.rect(0, surface, 640, depth)
   c.clip()
@@ -315,12 +332,41 @@ export function paintInk(c: Ink, run: FishingRun, surface: number, depth: number
   }
   if (run.inkLeft > 0) {
     c.scale(1, depth / 384)
-    const t = reduced ? 0.5 : 1 - run.inkLeft / 3000
+    const t = reduced ? 0.5 : 1 - run.inkLeft / (run.stage ? 4000 : 3000)
+    c.translate(0, 178)
+    const spread = Math.min(1, t * 19 + 0.15)
+    c.scale(spread, spread)
+    c.translate(0, -178)
     c.globalAlpha = Math.min(0.96, run.inkLeft / 800)
-    for (let i = 0; i < 4; i++) {
-      const x = 165 - i * 92
+    // Uneven radial splashes connect the wet pool to its outer droplets.
+    c.fillStyle = '#180f31'
+    c.beginPath()
+    for (let k = 0; k < 96; k++) {
+      const angle = k * Math.PI / 48
+      const reach = 1 + 0.15 * Math.sin(k * 2.68) + (k % 7 === 0 ? 0.38 : 0)
+      c.lineTo(Math.cos(angle) * 224 * reach, 165 + Math.sin(angle) * 115 * reach + t * 36)
+    }
+    c.closePath()
+    c.fill()
+    for (let j = 0; j < 36; j++) {
+      const x = 258 * Math.sin(j * 7.3)
+      const y = 158 + 131 * Math.cos(j * 3.4) + 44 * t * t
+      const r = 5 + j % 6 * 3
+      oval(c, x, y, r, r, '#180f31')
+      oval(c, x - r / 3, y - r / 2, r / 3, r / 6, '#8468a2')
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 200 - i * 98
       const y = 134 + Math.sin(i * 3.8) * 65 + t * 46
-      oval(c, x, y, 94 - i * 6, 81, '#211538')
+      oval(c, x, y, 111 - i * 4, 103, '#180f31')
+      for (let j = 0; j < 5; j++) {
+        const drop = (35 + 94 * t * t) * (1 + 0.45 * Math.sin(i * 3 + j))
+        const dripX = x - 62 + j * 30
+        oval(c, dripX, y + 72, 7 + j, drop, '#180f31')
+        oval(c, dripX, y + 70 + drop, 6, 8, '#180f31')
+        oval(c, dripX - 3, y + 68 + drop, 1.5, 3, '#614783')
+      }
+      oval(c, x - 46, y - 72, 25, 5, '#604785')
       oval(c, x - 21, y + 68, 12, 30 + t * 38, '#211538')
       oval(c, x + 58, y - 83, 13, 12, '#211538')
       oval(c, x + 12, y - 55, 22, 6, '#49305e')

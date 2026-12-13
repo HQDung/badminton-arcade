@@ -1,3 +1,4 @@
+import { pondStages, regions, regionSize } from './pond.hot'
 import { fishingEvents, fishingTime, type Rod, type Spot, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
 // Keep the phone sprite size, then scale with the shorter constrained dimension.
@@ -40,7 +41,7 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     : !(festival.album & 4) ? 'tuna' : !(festival.album & 8) ? 'whale'
     : (['grouper', 'balloon', 'tuna', 'whale'] as const)[seed >>> 0 & 3]
   return {
-    seed, spot, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
+    stage: 0, bossLanded: false, perfects: 0, perfect: false, magnet: false, reelSpeed: 0, rareCaught: false, seed, spot, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
     events: [fishingEvents[first], fishingEvents[second]], eventIndex: 0, event: null, eventEnd: 0,
     limit: fishingTime, lastSize: 0, puffed: false,
     festival, dockReaction: null, orderAt: -Infinity, frenzyUntil: 0, awarded: 0, order: orders[(seed >>> 0) % orders.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
@@ -104,3 +105,46 @@ export function takeFestivalReturn(run: FishingRun) {
 }
 export const fishingPhotosEvent = 'fishing-festival-photos'
 export const festivalProgressEvent = 'fishing-festival-progress'
+
+export function pondRun(seed: number, festival: FestivalProgress, stage: number) {
+  const level = pondStages[stage - 1]
+  if (!level) throw new RangeError('Unknown adventure stage')
+  const area = Math.floor((stage - 1) / regionSize)
+  const run = makeFishingRun(seed, festival, regions[area], 'bamboo')
+  run.stage = stage
+  run.limit = level.seconds * 1000
+  run.guided = run.anchor = false
+  const pool = run.fish
+  const pace = [1, 1.12, 1.36, 1.24][area]
+  function lane(kind: CatchKind, y: number, speed: number, span: number): Fish {
+    const fish = pool.splice(pool.findIndex(f => f.kind === kind && !f.visitor), 1)[0]
+    return { ...fish, y, center: rodX, span, speed: speed * pace, unlock: 0 }
+  }
+  if (level.boss) {
+    // Adventure trophies are separate from the Free Fishing giant album.
+    const boss = pool.find(f => f.kind in giantBits)!
+    run.fish = [{ ...boss, kind: level.boss, y: 389, speed: 0.0019 * pace, span: 240 },
+      lane('minnow', 234, 0.0013, 172)]
+  } else {
+    run.fish = [
+      lane('minnow', 222, 0.00095, 149),
+      lane(level.metric === 'puffer' ? 'puffer' : level.metric === 'gold' ? 'gold' : 'minnow', 319, 0.00126, 205),
+      lane(stage === 1 ? 'minnow' : level.metric === 'gold' ? 'gold' : 'puffer', 444, 0.00138, 236),
+    ]
+    if (stage === 3 || level.metric === 'fish' || level.metric === 'combo') {
+      run.fish.push(lane('gold', 375, 0.0017, 210))
+    }
+    if (area && seed % 5 === 0) run.fish[2].rare = true
+  }
+  if (level.hazard) {
+    run.fish.push(level.boss ? lane(level.hazard, 308, 0.00085, 212) :
+      stage === 2 ? lane('bomb', 380, 0.00094, 238) : lane(level.hazard, 270, 0.00113, 175))
+  }
+  if (level.bonus === 'shield') run.fish.push(lane('shield', 178, 0.0012, 108))
+  else if (level.bonus) {
+    run.fish.push({ ...pool.find(f => f.visitor)!, y: 493, offset: -0.83, speed: level.bonus === 'chest' ? 0 : 0.001, readyAt: 0 })
+    run.event = level.bonus
+    run.eventEnd = run.limit
+  }
+  return run
+}

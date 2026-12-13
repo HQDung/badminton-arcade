@@ -1,7 +1,11 @@
+import { pondStages } from './pond.hot'
+import { readJournal, type Journal } from './fishingJournal'
 import { readFestival, readRecords, type FishRecords } from './fishing'
 import { giantBits, type FestivalProgress, type Rod, type Spot } from './fishing.hot'
 
 interface FishingSave {
+  pond?: number[]
+  journal?: Journal
   best: number
   records: FishRecords
   festival: FestivalProgress
@@ -31,6 +35,9 @@ function decode(raw: string | null): FishingSave {
   }
   const { spot, rod } = data.setup ?? {}
   return {
+    pond: Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
+      [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined,
+    journal: data.journal ? readJournal(data.journal) : undefined,
     best: Number.isSafeInteger(data.best) && data.best > 0 ? data.best : 0,
     records: readRecords(JSON.stringify(data.records)),
     festival: readFestival(JSON.stringify(data.festival)),

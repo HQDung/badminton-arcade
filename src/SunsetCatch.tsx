@@ -1,3 +1,7 @@
+import type { Lagoon } from './lagoon'
+import { createPondLight, reflectShore } from './pondLight'
+import { pondCount, pondStages, pondStars, recall, tugGoal, regions, regionSize, pullCount } from './pond.hot'
+import { finishTrip, localDay, objectives, readJournal, spots, waters, speciesList } from './fishingJournal'
 import { loadFestival, loadRecords, fishingStore } from './fishingSave'
 import type { FishingSound } from './audio'
 import crabUrl from './assets/fishing/voxel/crab.svg'
@@ -6,13 +10,15 @@ import seaUrl from './assets/fishing/v4b/sea.png'
 import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { recordsEvent, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
+import { pondRun, recordsEvent, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
 
+const emptyBadges = pondStages.map(() => 0)
 const eventLabels = {
+  magnet: 'Magnet · Wider hook',
   rush: 'Fish rush · Build a combo', gold: 'Golden tide · Catch gold',
   current: 'Strong current · Watch your aim', shark: 'Shark attack · Fish scatter',
   chest: 'Treasure chest · +200 pts', clock: 'Time fish · +5s', crab: 'Crab · Avoid the claws',
@@ -50,7 +56,7 @@ function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
   return <strong className="catch-total" aria-label={score + ' points'}>{points} pts</strong>
 }
 
-const haulKinds = [...kinds, ...Object.keys(giantBits).filter(isGiant)]
+const haulKinds = speciesList
 
 const readBest = () => fishingStore.read().best
 
@@ -78,12 +84,31 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   onSound: (event: FishingSound) => void
   reduced: boolean
 }) {
+  const [resting, setResting] = useState(false)
+  const frozen = useRef(false)
+  function togglePause() {
+    release()
+    frozen.current = !frozen.current
+    setResting(frozen.current)
+  }
   const [voxel, setVoxel] = useState(true)
   const selected = useRef(voxel)
   const [artStatus, setArtStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const canvas = useRef<HTMLCanvasElement>(null)
   const castButton = useRef<HTMLButtonElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
+  const lagoon = useRef<Lagoon | null>(null)
+  useEffect(() => {
+    let stopped = false
+    void import('./lagoon').then(({ createLagoon }) => {
+      if (!stopped) lagoon.current = createLagoon()
+    }).catch(() => { /* Canvas remains playable without Babylon or WebGL. */ })
+    return () => {
+      stopped = true
+      lagoon.current?.dispose()
+      lagoon.current = null
+    }
+  }, [])
   const cachedVoxel = useRef<Promise<FishingArt> | null>(null)
   const backdrop = useRef<HTMLCanvasElement | null>(null)
   const [curioAlbum, setCurioAlbum] = useState(loadCurios)
@@ -93,13 +118,33 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     if (reaction) window.dispatchEvent(new CustomEvent(festivalReturnEvent, { detail: reaction }))
     onClose()
   }
+  const [book, setBook] = useState(() => readJournal(fishingStore.read().journal))
+  const [day, setDay] = useState(() => localDay(new Date()))
+  const [reward, setReward] = useState('')
+  useEffect(() => {
+    const refresh = () => setDay(localDay(new Date()))
+    const timer = window.setInterval(refresh, 30000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
   const [records, setRecords] = useState(loadRecords)
   const recordsRef = useRef(records)
   const [photos, setPhotos] = useState(loadPhotos)
   const photosRef = useRef(photos)
   const [progress, setProgress] = useState(loadFestival)
   const progressRef = useRef(progress)
-  const [run, setRun] = useState(() => newRun(progress))
+  const [badges, setBadges] = useState(() => fishingStore.read().pond ?? emptyBadges)
+  const [run, setRun] = useState(() => pondRun(Math.floor(Math.random() * 2 ** 32), progress,
+    badges.indexOf(0) < 0 ? pondStages.length : badges.indexOf(0) + 1))
+  const stage = pondStages[run.stage - 1]
+  const [area, setArea] = useState(() => regions.indexOf(run.spot))
+  const pulls = pullCount(run)
+  const nextStage = pondStages[run.stage]
+  const required = tugGoal(run)
+  const cleared = useRef<Path2D | null>(null)
   const wipe = useRef({ id: -1, x: 0, y: 0, moved: false })
   const holding = useRef<number | 'keyboard' | null>(null)
 
@@ -110,10 +155,15 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   }
 
   function press(source: number | 'keyboard') {
-    if (holding.current !== null || document.hidden) return
+    if (frozen.current || holding.current !== null || document.hidden) return
     holding.current = source
+    if (recall(run)) {
+      setView(hud(run))
+      return
+    }
     if (tugRod(run)) {
-      onSound(run.tugs === 3 ? 'recover' : 'tug')
+      if (!reduced && run.stage) navigator.vibrate?.(12)
+      onSound(run.tugs === tugGoal(run) ? 'recover' : 'tug')
       setView(hud(run))
       return
     }
@@ -123,18 +173,22 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   }
   const [view, setView] = useState(() => hud(run))
   const [best, setBest] = useState(readBest)
+  const [choosing, setChoosing] = useState(false)
   const [collection, setCollection] = useState(false)
 
+  const menuOpen = useEffectEvent(() => choosing || collection)
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.target instanceof HTMLSelectElement) return
     if (event.code === 'Escape') {
       event.preventDefault()
-      if (collection) setCollection(false)
+      if (choosing) setChoosing(false)
+      else if (resting) togglePause()
+      else if (collection) setCollection(false)
       else if (!event.repeat) close()
     } else if (event.code === 'Space' && !event.altKey && !event.ctrlKey && !event.metaKey) {
       if (event.target instanceof HTMLButtonElement && event.target !== castButton.current) return
       event.preventDefault()
-      if (!collection && !event.repeat) press('keyboard')
+      if (!choosing && !collection && !event.repeat) press('keyboard')
     }
   })
 
@@ -162,7 +216,9 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     const surface = canvas.current
     const context = surface?.getContext('2d')
     if (!surface || !context) return
+    const inkLayer = stage?.hazard === 'boot' ? document.createElement('canvas').getContext('2d') : null
     const ctx = context
+    const light = run.stage && !reduced ? createPondLight(run.spot) : null
     if (!backdrop.current) {
       backdrop.current = document.createElement('canvas')
       makeFishingBackdrop(backdrop.current)
@@ -198,9 +254,15 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     let pixelUnit = 1
     let spriteUnit = 1
     let heightScale = 1
+    let reflected: FishingArt['shore'] | undefined
     function draw() {
+      const shore = activeArt().shore
+      if (light && reflected !== shore && ('naturalWidth' in shore ? shore.naturalWidth : shore.width)) {
+        reflectShore(light, shore)
+        reflected = shore
+      }
       drawFishing(ctx, background, run, reduced, skyScale, heightScale,
-        sprites.naturalWidth ? sprites : null, spriteUnit, activeArt(), shoreLift, pixelUnit)
+        sprites.naturalWidth ? sprites : null, spriteUnit, activeArt(), shoreLift, pixelUnit, light, inkLayer, cleared.current, selected.current ? lagoon.current : null)
     }
     function resize() {
       const { clientWidth, clientHeight } = surface!
@@ -208,6 +270,11 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
       const dpr = Math.min(window.devicePixelRatio, 2)
       surface!.width = Math.round(clientWidth * dpr)
       surface!.height = Math.round(clientHeight * dpr)
+      if (inkLayer) {
+        inkLayer.canvas.width = clientWidth
+        inkLayer.canvas.height = clientHeight
+        cleared.current = null
+      }
       const scale = surface!.width / fishingWidth
       pixelUnit = fishingWidth / clientWidth
       spriteUnit = pixelUnit * fishingSpriteScale(clientWidth, clientHeight)
@@ -229,6 +296,12 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     let previousFeedback = run.feedbackAt
     function frame(at: number) {
       if (document.hidden) return
+      if (frozen.current || menuOpen()) {
+        last = undefined
+        handle = requestAnimationFrame(frame)
+        return
+      }
+      if (!run.inkLeft) cleared.current = null
       stepFishing(run, last === undefined ? 0 : at - last)
       last = at
       draw()
@@ -237,6 +310,11 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
       if (previousFeedback !== run.feedbackAt) {
         previousFeedback = run.feedbackAt
         const caught = run.feedback
+        if (run.stage && !reduced && !document.hidden) {
+          if (caught === 'bomb' && run.blockedAt !== run.feedbackAt) navigator.vibrate?.(70)
+          else if (run.perfect) navigator.vibrate?.(22)
+        }
+        if (run.perfect) onSound('clean')
         const kind = run.lastCatch
         if (kind && (caught === kind || caught === 'pearl') && run.lastSize > (recordsRef.current[kind] ?? 0)) {
           const next = { ...recordsRef.current, [kind]: run.lastSize }
@@ -276,7 +354,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         }
       }
       const cue = run.phase === 'fight' ? fishingFightCue(run) : null
-      if (time !== previous.time && time > 0 && time <= 5) onSound('tick')
+      if (time !== previous.time && time > 0 && time <= (run.stage ? 10 : 5)) onSound('tick')
       const frenzy = frenzySeconds(run)
       const beat = run.caught?.kind === 'shark' && cue && cue !== 'bite'
         ? Math.floor((run.motion - run.fightAt - biteMs) / 400) : frenzy && !cue ? Math.floor(run.elapsed / 250) : -1
@@ -287,7 +365,10 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         if (run.caught?.kind === 'balloon' && cue === 'release') onSound('pop')
         if (cue === 'bite' && !run.beats) onSound('bite')
         if (cue === 'warning') onSound('strain')
-        if (cue === 'release') onSound('thrash')
+        if (cue === 'release') {
+          onSound('thrash')
+          if (run.stage && !reduced) navigator.vibrate?.(35)
+        }
         if (cue === 'pull') onSound('reel')
       }
       if (run.cleanBeats > previous.cleanBeats) onSound('clean')
@@ -301,7 +382,27 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
         setView(previous)
       }
       if (run.phase === 'done') {
-        if (run.score > readBest()) fishingStore.update({ best: run.score })
+        const today = localDay(new Date())
+        const previousBook = readJournal(fishingStore.read().journal)
+        const journal = finishTrip(previousBook, run, today)
+        if (run.stage) {
+          const pond = [...(fishingStore.read().pond ?? emptyBadges)]
+          pond[run.stage - 1] = Math.max(pond[run.stage - 1], pondStars(run))
+          setBadges(pond)
+          fishingStore.update({ journal, pond })
+          if (pondStars(run)) onSound('clean')
+        } else fishingStore.update({ journal, best: Math.max(readBest(), run.score) })
+        setDay(today)
+        setBook(journal)
+        const before = objectives(previousBook, today, run.spot)
+        const after = objectives(journal, today, run.spot)
+        const earned = after.filter((task, i) => task.done && !before[i].done).length
+        setReward([
+          run.rareCaught && 'Prism fish +150 pts',
+          run.bossLanded && !badges[run.stage - 1] && stage.name + ' trophy',
+          earned && (after.every(task => task.done) ? waters[run.spot] + ' mastered!' : '+' + earned + ' route ★'),
+          journal.medals > previousBook.medals && 'Daily medal earned!',
+        ].filter(Boolean).join(' · '))
       } else handle = requestAnimationFrame(frame)
     }
     function visibility() {
@@ -318,6 +419,9 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     document.addEventListener('visibilitychange', visibility)
     return () => {
       cancelAnimationFrame(handle)
+      light?.gl.deleteTexture(light.texture)
+      light?.gl.deleteProgram(light.program)
+      light?.gl.getExtension('WEBGL_lose_context')?.loseContext()
       disposed = true
       observer.disconnect()
       for (const image of images) image.removeEventListener('load', draw)
@@ -326,11 +430,12 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
   }, [run, reduced, onSound, preview])
 
   useEffect(() => {
-    if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
-  }, [view.phase])
+    if (view.phase === 'done' && !collection) retryButton.current?.focus({ preventScroll: true })
+    else if (!resting && !choosing && !collection) castButton.current?.focus({ preventScroll: true })
+  }, [view.phase, resting, choosing, collection])
 
   function cast() {
-    if (collection || document.hidden || !castFishing(run)) return
+    if (frozen.current || choosing || collection || document.hidden || (!recall(run) && !castFishing(run))) return
     setView(hud(run))
     onSound('cast')
   }
@@ -344,6 +449,19 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     setView(hud(next))
   }
 
+  function selectStage(index: number, showMenu = false) {
+    setChoosing(showMenu)
+    frozen.current = false
+    setResting(false)
+    if (index) setArea(Math.floor((index - 1) / regionSize))
+    release()
+    setCollection(false)
+    setBest(readBest())
+    const next = index ? pondRun(Math.floor(Math.random() * 2 ** 32), progressRef.current, index) : newRun(progressRef.current)
+    setRun(next)
+    setView(hud(next))
+  }
+
   function retry() {
     release()
     setBest(Math.max(best, run.score))
@@ -353,45 +471,51 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     setView(hud(next))
   }
 
-  const stars = fishingStars(view.score)
+  const route = stage ? [] : objectives(book, day, run.spot)
+  const daily = objectives(book, day)
+  const goal = route.find(task => !task.done)?.text ?? 'Mastered ★★★'
+  const stars = stage ? pondStars(run) : fishingStars(view.score)
   const target = starGoals[Math.min(stars, 2)]
   const done = view.phase === 'done'
-  const paused = view.cue || view.phase === 'land' || view.phase === 'splash' || view.phase === 'celebrate' || view.phase === 'rescue'
+  const paused = stage ? false : view.cue || view.phase === 'land' || view.phase === 'splash' || view.phase === 'celebrate' || view.phase === 'rescue'
   const orderGoal = orderTarget(run.order)
   const orderCount = Math.min(orderGoal, orderProgress(run))
   const starRow = <span className="catch-stars" aria-label={stars + ' of 3 stars'}>
-    {starGoals.map(goal => <span key={goal} data-earned={view.score >= goal}>★</span>)}
+    {starGoals.map((goal, i) => <span key={goal} data-earned={i < stars}>★</span>)}
   </span>
   const warning = run.caught?.kind === 'balloon' ? 'Inflating' : run.caught?.kind === 'tuna' ? 'Turning fast'
     : run.caught?.kind === 'whale' ? 'Spout rising' : 'Tail shaking'
   const missed = run.missSide ? 'Missed ' + (run.missSide > 0 ? 'right' : 'left') : 'Missed'
-  const needsLine = view.cleanBeats >= 2 && run.pulled < fishingPullGoal(run)
+  const needsLine = view.cleanBeats >= pulls && run.pulled < fishingPullGoal(run)
   const lesson = view.cue === 'bite' ? (view.beat === 1 ? 'Hold on green. Let go on red.' : 'Clean pull! One more to go.')
     : view.cue === 'release' ? 'Let go now!' : view.cue === 'warning' ? 'Keep holding until red' : 'Hold to fill the bar'
   const rescue = view.phase === 'rescue'
-  const tugHint = view.tugs === 0 ? 'Tap 3 times' : view.tugs === 1 ? 'Tap twice more' : 'Tap once more'
-  const action = rescue ? (view.stealing ? 'Get ready!' : view.tugs === 3 ? 'Rod recovered!' : tugHint)
-    : view.cue === 'bite' ? (view.beat === 1 ? 'Big fish!' : 'Nice pull!')
+  const tugHint = stage ? 'Tap fast · ' + (required - view.tugs) + ' left' : view.tugs === 0 ? 'Tap 3 times' : view.tugs === 1 ? 'Tap twice more' : 'Tap once more'
+  const action = rescue ? (view.stealing ? 'Get ready!' : view.tugs === required ? 'Rod recovered!' : tugHint)
+    : view.cue === 'bite' ? stage ? 'Hold on green' : (view.beat === 1 ? 'Big fish!' : 'Nice pull!')
     : view.cue === 'release' ? 'Release now!'
     : view.cue === 'warning' ? (view.guide ? 'Keep holding' : 'Release soon') : 'Hold to reel'
-  const message = view.stealing ? 'Rod thief! Get ready to tap.'
+  const message = view.stealing ? stage ? '5 taps in 2.5s or lose 3s. Finish in 1.8s to dodge ink.' : 'Rod thief! Get ready to tap.'
     : view.feedback === 'splash' || view.phase === 'splash' ? (view.impact ? 'The fish caught YOU! Release on red.' : 'Losing balance…')
-    : rescue ? (view.tugs === 3 ? 'Rod recovered!' : run.feedback === 'crab' ? 'Tap to shake off the crab' : 'Rod thief! ' + tugHint + ' to recover')
-    : view.guide ? lesson : view.cue === 'bite' ? `${catchTypes[run.caught!.kind].label} on the line!`
+    : rescue ? (view.tugs === required ? 'Rod recovered!' : run.feedback === 'crab' ? 'Tap to shake off the crab' : 'Rod thief! ' + tugHint + ' to recover')
+    : view.guide ? lesson : view.cue === 'bite' ? stage ? stage.name + ' on the line!' : `${catchTypes[run.caught!.kind].label} on the line!`
     : view.phase === 'land' ? 'Pull complete · bringing it up!'
     : view.cue === 'release' ? 'Line under strain · let go!'
     : view.cue === 'warning' ? warning + ' · get ready to release'
     : view.cue === 'pull' ? (needsLine ? 'Hold longer · more line needed' : 'Hold through the calm')
     : view.blocked ? 'Shield blocked the hit!'
-    : view.ink ? 'Inked! Swipe to clear'
-    : view.feedback === 'bomb' ? 'BOOM! −3s'
-    : view.feedback === 'shield' ? 'Shield ready · blocks one bomb or ink'
+    : view.ink ? run.tugs < 5 && stage ? 'Too slow! −3s · Swipe to clear ink' : 'Inked! Swipe to clear'
+    : view.feedback === 'bomb' ? stage ? 'BOOM! −4s' : 'BOOM! −3s'
+    : view.feedback === 'shield' ? stage ? 'Shield ready · blocks one bomb or thief' : 'Shield ready · blocks one bomb or ink'
+    : view.feedback === 'magnet' ? 'Magnet · wider hook on your next cast'
+    : view.feedback && run.perfect && view.phase === 'aim' ? 'Perfect catch! +1s'
+    : stage && view.frenzy && view.phase === 'aim' ? 'Fast reel · ' + view.frenzy + 's'
     : view.feedback === 'can' ? 'Rusty can · −1s'
     : view.feedback === 'tire' ? 'Old tire · slow pull'
-    : view.phase === 'reel' && !run.caught ? missed
-    : view.feedback === 'escaped' ? (view.cleanBeats < 2 ? 'Fish escaped · needed 2 clean pulls' : 'Fish escaped · reel in more line')
-    : view.feedback === 'chest' ? 'Treasure found · +200 pts'
-    : view.feedback === 'clock' ? 'Time fish · +5 seconds'
+    : view.phase === 'reel' && !run.caught ? stage ? 'Returning…' : missed
+    : view.feedback === 'escaped' ? (view.cleanBeats < pulls ? 'Fish escaped · need ' + pulls + ' clean pulls' : 'Fish escaped · reel in more line')
+    : view.feedback === 'chest' ? stage ? 'Treasure · +5s' : 'Treasure found · +200 pts'
+    : view.feedback === 'clock' ? stage ? 'Clock · +5 seconds' : 'Time fish · +5 seconds'
     : view.feedback === 'crab' ? 'Crab released!'
     : view.phase === 'reel' && run.puffed ? 'Inflated puffer · Slow reel'
     : view.feedback === 'octopus' ? 'Rod recovered!'
@@ -417,7 +541,7 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
       if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
     }
     castButton.current?.focus({ preventScroll: true })
-    if (event.currentTarget === canvas.current && run.inkLeft && run.phase !== 'fight' && run.phase !== 'rescue') {
+    if (run.inkLeft && run.phase !== 'fight' && run.phase !== 'rescue') {
       wipe.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
       return
     }
@@ -429,40 +553,93 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
     if (drag.id !== event.pointerId) return
     const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y)
     if (!drag.moved && distance < 8) return
+    if (stage && run.inkLeft) {
+      const rect = event.currentTarget.getBoundingClientRect()
+      const path = cleared.current ??= new Path2D()
+      path.moveTo(drag.x - rect.left, drag.y - rect.top)
+      path.lineTo(event.clientX - rect.left, event.clientY - rect.top)
+    }
     drag.moved = true
     drag.x = event.clientX
     drag.y = event.clientY
-    wipeInk(run, distance)
+    if (!stage) wipeInk(run, distance)
   }
 
   function pointerRelease(event: React.PointerEvent<HTMLElement>) {
     if (wipe.current.id === event.pointerId) {
       wipe.current.id = -1
-      if (event.type === 'pointerup' && !wipe.current.moved && run.phase === 'aim') cast()
+      if (event.type === 'pointerup' && !wipe.current.moved && (run.phase === 'aim' || run.phase === 'cast')) cast()
     }
     if (holding.current === event.pointerId) release()
   }
 
+  const beforeCast = !view.started && !collection
+  const castLabel = rescue || view.cue ? action : view.phase === 'cast' && stage ? 'Tap to recall'
+    : view.phase !== 'aim' ? 'Fishing line in use' : view.started ? 'Tap to cast' : 'Tap to start & cast'
   const showVoxel = voxel && artStatus === 'ready'
-  return <section className="fishing" data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
+  return <section className="fishing" data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
     <header className="fishing-header">
-      <h1 id="fishing-title">Sunset Catch</h1>
-      <button type="button" className="view-button" onClick={close}>Back to Dock</button>
+      <h1 id="fishing-title">{choosing ? 'Adventure' : stage && !done && !collection ? waters[run.spot] : 'Sunset Catch'}</h1>
+      {beforeCast && <button className="view-button" aria-expanded={choosing}
+        onClick={() => setChoosing(!choosing)}>{choosing ? 'Close' : 'Stages'}</button>}
+      {stage && view.started && !done && <button type="button" className="view-button" onClick={togglePause}>{resting ? 'Resume' : 'Pause'}</button>}
+      <button type="button" className="view-button" onClick={close} aria-label="Back to Dock"><span className="dock-prefix">Back to&nbsp;</span>Dock</button>
     </header>
     <div className="fishing-scene">
-      <canvas ref={canvas} onPointerMove={pointerMove} aria-hidden="true" onPointerDown={pointerDown} onPointerUp={pointerRelease}
-        onPointerCancel={pointerRelease} onLostPointerCapture={pointerRelease} />
-      {!done && !collection && <>
+      <button ref={castButton} type="button" className="fishing-water" aria-label={castLabel}
+        disabled={done || collection || resting || choosing}
+        aria-disabled={view.phase !== 'aim' && !(stage && view.phase === 'cast') && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required)}
+        onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerRelease}
+        onPointerCancel={pointerRelease} onLostPointerCapture={pointerRelease}
+        onClick={event => {
+          if (event.detail !== 0) return
+          press('keyboard')
+          release()
+        }}>
+        <canvas ref={canvas} aria-hidden="true" />
+      </button>
+      {choosing && <div className="fishing-result">
+        <nav className="pond-menu" aria-label="Fishing stages">
+          <div className="pond-regions">
+            <button aria-label="Previous area" disabled={!area} onClick={() => setArea(area - 1)}>‹</button>
+            <div><small>AREA {area + 1} / {regions.length}</small><h2>{waters[regions[area]]}</h2></div>
+            <button aria-label="Next area" disabled={area === regions.length - 1} onClick={() => setArea(area + 1)}>›</button>
+          </div>
+          {pondStages.slice(area * regionSize, (area + 1) * regionSize).map((place, slot) => {
+            const i = area * regionSize + slot
+            const locked = i > 0 && !badges[i - 1]
+            return <button key={place.name} disabled={locked}
+              aria-pressed={i + 1 === run.stage} onClick={() => selectStage(i + 1)}>
+              {place.boss ? 'Boss' : String(i + 1).padStart(2, '0')} · {place.name}
+              <small>{badges[i] ? '★'.repeat(badges[i]) : locked ? 'Locked' : 'Play'}</small>
+            </button>
+          })}
+          <small>{area && !badges[area * regionSize - 1] ? 'Land ' + pondStages[area * regionSize - 1].name + ' to unlock' :
+            badges.reduce((sum, n) => sum + n, 0) + ' / ' + pondStages.length * 3 + ' ★ · Adventure'}</small>
+          <button onClick={() => { setChoosing(false); setCollection(true) }}>
+            Collection <small>Daily {daily.filter(task => task.done).length}/3</small>
+          </button>
+          <button aria-pressed={!stage} onClick={() => selectStage(0)}>Free Fishing</button>
+        </nav>
+      </div>}
+      {!done && !collection && !choosing && <>
         <div className="catch-hud" data-frenzy={view.frenzy > 0}>
-          <div className="catch-score">
+          {stage ? <div className="catch-score pond-score">
+            <b>{stage.goal} · {pondCount(run)}/{stage.target}{view.shield && ' 🛡'}{run.magnet && ' 🧲'}</b>
+            <progress aria-label={stage.goal} value={pondCount(run)} max={stage.target} />
+          </div> : <div className="catch-score">
             <div>{starRow} {view.shield && <span aria-label="Shield ready">🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : 'pts'}</div>
             <progress aria-label="Score toward star goal" value={Math.min(view.score, target)} max={target} />
-          </div>
+          </div>}
           <strong className="catch-clock" role="timer" data-urgent={view.time <= 15}
-            data-final={!paused && view.time <= 5} key={view.time}>
-            {paused && <small aria-label="Paused">Ⅱ </small>}0:{String(view.time).padStart(2, '0')}
+            data-low={!paused && view.time <= 10} data-final={!paused && view.time <= 5} key={view.time}>
+            {paused && <small aria-label="Paused">Ⅱ </small>}{Math.floor(view.time / 60)}:{String(view.time % 60).padStart(2, '0')}
           </strong>
-          {view.cue ? <span className="catch-mission">{view.cleanBeats}/2 clean pulls · {view.pull}% landed</span>
+          {view.cue ? <span className="catch-mission">{view.cleanBeats}/{pulls} clean pulls · {view.pull}% landed{view.slips > 0 && ' · Last life'}</span>
+          : stage ? <span className="catch-mission" role="status">
+            {beforeCast ? stage.tip : message || (view.phase === 'cast' ? 'Tap to recall' : run.stage + '/' + pondStages.length + ' · ' + stage.name)}
+          </span>
+          : message ? <span className="catch-mission" role="status">{message}</span>
           : <span className="catch-mission" data-kind={run.order} data-complete={orderCount === orderGoal}>
             {orderCount === orderGoal ? '✓ Mission complete' : <>
               {run.order !== 'combo' && <i className="catch-icon" />}
@@ -470,20 +647,21 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
             </>} · +{orderBonus} pts
           </span>}
         </div>
-        {view.event && view.eventTime > 0 && !paused && <strong className="catch-event" role="status">
+        {beforeCast && stage && <span key={run.stage} className="water-hint">Tap water to cast</span>}
+        {!stage && view.event && view.eventTime > 0 && !paused && <strong className="catch-event" role="status">
           {eventLabels[view.event]} · {view.eventTime}s
         </strong>}
-        {!view.started && <div className="catch-intro">
-          <strong>Score {fishingGoal} pts in {fishingTime / 1000}s</strong>
+        {!stage && !view.started && <div className="catch-intro">
+          <strong>Tap water to cast · {fishingGoal} pts in {fishingTime / 1000}s</strong>
           <ul className="fishing-values" aria-label="Catch values">
             {kinds.map(kind => <li key={kind} data-kind={kind} aria-label={catchTypes[kind].label + ' ' + catchTypes[kind].points}>
               <b>{catchTypes[kind].points}</b>
             </li>)}
           </ul>
-          <small>Catch 5 regular fish in a row for Frenzy!</small>
-          <button className="view-button" type="button" onClick={() => setCollection(true)}>Collection</button>
+          <small>{waters[run.spot]} · {goal}</small>
+          <button className="view-button" type="button" onClick={() => setCollection(true)}>Collection · Daily {daily.filter(task => task.done).length}/3</button>
         </div>}
-        {view.started && !view.cue && !rescue && <div className="catch-chain" data-active={view.frenzy > 0}>
+        {!stage && view.started && !view.cue && !rescue && <div className="catch-chain" data-active={view.frenzy > 0}>
           {view.frenzy ? '⚡ Fishing Frenzy · Fast reel · ' + view.frenzy + 's'
             : view.combo >= 5 ? view.combo + ' in a row' : view.combo > 0 ? view.combo + '/5 to Frenzy' : ''}
           {view.combo > 1 && ' · ×' + fishingMultiplier(view.combo) + ' points'}
@@ -492,27 +670,51 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
           <b className="catch-gain" key={view.score} aria-hidden="true">+{run.awarded}</b>}
       </>}
       {(view.cue || rescue) && <div className="fishing-coach" data-cue={rescue ? 'rescue' : view.cue} aria-hidden="true">
-        <span key={action}>{view.cue === 'bite' ? (showVoxel ? <img width="40" height="32" src={crabUrl} alt="" /> : '🦀')
-          : run.feedback === 'crab' ? '🦀' : view.stealing ? '🐙' : rescue && view.tugs === 3 ? '✓' : view.cue === 'release' ? '✋' : '👇'}</span>
+        <span key={action}>{view.cue === 'bite' ? stage ? '🎣' : (showVoxel ? <img width="40" height="32" src={crabUrl} alt="" /> : '🦀')
+          : run.feedback === 'crab' ? '🦀' : view.stealing ? '🐙' : rescue && view.tugs === required ? '✓' : view.cue === 'release' ? '✋' : '👇'}</span>
         <div>
-          <small>{rescue ? (run.feedback === 'crab' ? 'CRAB · ' : 'ROD THIEF · ') + view.tugs + '/3' : view.cue === 'bite' ? 'HOLD ON GREEN'
+          <small>{rescue ? (run.feedback === 'crab' ? 'CRAB · ' : 'ROD THIEF · ') + view.tugs + '/' + required : view.cue === 'bite' ? stage ? stage.name.toUpperCase() : 'HOLD ON GREEN'
             : view.cue === 'warning' ? 'LET GO ON RED' : view.cue === 'release' ? 'LIFT YOUR FINGER'
-            : 'PULL ' + view.beat + (view.guide ? '/2' : '/3')}</small>
+            : 'PULL ' + view.beat + (view.guide ? '/2' : '/' + (pulls + 1))}</small>
           <strong>{action}</strong>
-          {rescue ? <div className="fishing-tugs">{[1, 2, 3].map(n => <i key={n} data-done={view.tugs >= n} />)}</div>
+          {stage && rescue && !view.stealing && view.tugs < required && <div className="pond-deadline" />}
+          {rescue ? <div className="fishing-tugs">{[1, 2, 3, 4, 5].slice(0, required).map(n => <i key={n} data-done={view.tugs >= n} />)}</div>
             : <div className="fishing-meter"><div style={{ width: (view.guide ? view.tension : view.pull) + '%' }} /></div>}
         </div>
       </div>}
+
+      {resting && <div className="fishing-result">
+        <h2>Paused</h2>
+        <strong>{stage.name} · {view.time}s left</strong>
+        <p>{stage.tip}</p>
+        <small>★★ 5s left · ★★★ 12s left{stage.boss && ' with no slips'}</small>
+      </div>}
       {view.impact && <strong className="fishing-splash" aria-hidden="true">The fish caught YOU!</strong>}
-      {(done || collection) && <div className="fishing-result">
+      {(done || collection) && <div key={collection ? "book" : "result"} className="fishing-result">
         {collection ? <>
           <h2>Collection</h2>
-          <p>Best {Math.max(view.score, best)} pts{done && ' · Round combo ' + run.bestCombo}</p>
+          <p>Best {stage ? best : Math.max(view.score, best)} pts{done && ' · Round combo ' + run.bestCombo}</p>
+          <section className="catch-journal">
+            <h3>Adventure trophies · {regions.filter((_, i) => badges[(i + 1) * regionSize - 1]).length}/4</h3>
+            <div>{pondStages.map((level, i) => level.boss &&
+              <span key={level.name} data-earned={!!badges[i]}>{badges[i] ? '★ ' : ''}{level.name}</span>)}</div>
+            <small>Prism fish ×{book.prisms} · Look for pink and blue sparks beyond Lotus Pond.</small>
+            <h3>Daily catch · {book.medals} medals</h3>
+            <small>Finish all three today for a medal. Trips add up.</small>
+            <div>{daily.map(task => <span key={task.metric} data-earned={task.done}>{task.done && '✓ '}{task.text}</span>)}</div>
+            <h3>Fishing tour · {spots.flatMap(place => objectives(book, day, place)).filter(task => task.done).length}/12 ★</h3>
+            <small>Beat each target in a single trip. Keep every star.</small>
+            {spots.map(place => <div key={place}>
+              <b>{waters[place]}</b>
+              {objectives(book, day, place).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
+            </div>)}
+          </section>
+          <h3>Field guide · {haulKinds.filter(kind => records[kind] || book.counts[kind]).length}/{haulKinds.length}</h3>
           <p>See your fish in the aquarium by the dock photo board.</p>
           <ul className="catch-records">
             {haulKinds.map(kind => <li key={kind} data-kind={kind}>
-              <i className="catch-icon" />
-              <span>{catchTypes[kind].label}<small>{isGiant(kind) ? 'Legendary' : kind === 'gold' ? 'Rare' : 'Common'}</small></span>
+              <i className="catch-icon" data-hidden={!records[kind] && !book.counts[kind]} />
+              <span>{records[kind] || book.counts[kind] ? catchTypes[kind].label : '???'}<small>{book.counts[kind] ? '×' + book.counts[kind] + ' · ' : ''}{isGiant(kind) ? 'Legendary' : kind === 'gold' ? 'Rare' : 'Common'}</small></span>
               <b>{records[kind] ? records[kind] + ' cm' : '—'}</b>
             </li>)}
           </ul>
@@ -532,8 +734,19 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
             ))}
           </div>
           <p aria-label="Curio collection">Curios · {curios.map((kind, i) => curioAlbum & (1 << i) ? curioNames[kind] : '???').join(' · ')}</p>
-        </> : <>
+        </> : stage ? <div className="pond-result">
+          <small>{waters[run.spot].toUpperCase()} · STAGE {run.stage} / {pondStages.length}</small>
+          <h2>{stars ? run.bossLanded ? stage.name + ' landed!' : 'Stage clear!' : 'Time’s up!'}</h2>
+          {starRow}
+          <strong>{stage.goal} · {pondCount(run)}/{stage.target}</strong>
+          <p>{stars ? !nextStage ? 'Adventure complete!' : 'Next · ' + (stage.boss ? waters[regions[run.stage / regionSize]] + ' · ' : '') + nextStage.name : stage.tip}</p>
+          {reward && <strong className="catch-reward">{reward}</strong>}
+          <small>{run.perfects} perfect · {run.score} pts · {view.time}s left</small>
+          <small>★★ 5s left · ★★★ 12s left{stage.boss && ' with no slips'}</small>
+          <small>Daily · {daily.find(task => !task.done)?.text ?? 'Complete ✓'}</small>
+        </div> : <>
           <h2>{['Time’s up!', 'Goal reached!', 'Great catch!', 'Perfect!'][stars]}</h2>
+          {reward && <strong className="catch-reward">{reward}</strong>}
           {starRow}
           <ResultPoints score={view.score} reduced={reduced} />
           {stars < 3 && <p>{target - view.score} pts to {stars ? 'the next star' : 'go'}</p>}
@@ -544,12 +757,14 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
                 <i className="catch-icon" />×{run.count[kind]}
               </span>)}
           </div>
+          <p>{waters[run.spot]} · {goal}</p>
+          <p>Daily · {daily.find(task => !task.done)?.text ?? 'Complete ✓'}</p>
           {unlocked.length > 0 && <p>{unlocked.join(' + ')} unlocked!</p>}
         </>}
       </div>}
     </div>
-    <div className="fishing-controls">
-      {!view.started && !collection && <div className="catch-setup">
+    {(done || resting || collection || (!stage && beforeCast && !choosing)) && <div className="fishing-controls">
+      {!stage && beforeCast && <div className="catch-setup">
         <select aria-label="Fishing spot" value={run.spot} onChange={e => configure(e.target.value as Spot, run.rod)}>
           <option value="sea">Sunset Sea</option>
           <option value="pond">Lotus Pond · Slow fish</option>
@@ -562,21 +777,21 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
           <option value="precision" disabled={!progress.album}>Precision · {progress.album ? 'Slow aim' : 'Land a giant'}</option>
         </select>
       </div>}
-      {view.started && !done && <p className="fishing-catch" role="status">{message}</p>}
-      {view.phase === 'done' ?
+      {resting ? <>
+        <button className="primary" onClick={togglePause}>Continue</button>
+        <button className="view-button" onClick={() => selectStage(run.stage, true)}>End run &amp; choose stage</button>
+      </> : done && stage ? <>
+        <button ref={retryButton} className="primary" onClick={() => selectStage(stars && nextStage ? run.stage + 1 : run.stage)}>
+          {stars && nextStage ? 'Next Stage' : stars ? 'Replay Boss' : 'Try Again'}
+        </button>
+        <button className="view-button" onClick={() => selectStage(run.stage, true)}>Stage Select</button>
+      </> : view.phase === 'done' ?
       <button key="retry" ref={retryButton} className="primary" type="button" onClick={retry}>Play Again</button>
-      : !collection && <button key="cast" ref={castButton} className="primary fishing-cast" type="button" onPointerDown={pointerDown} onPointerUp={pointerRelease}
-      onPointerCancel={pointerRelease} onLostPointerCapture={pointerRelease}
-      onClick={event => { if (event.detail === 0) cast() }}
-      aria-disabled={view.phase !== 'aim' && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === 3)} data-cue={view.cue}>
-      {rescue ? (view.stealing ? 'Get ready' : view.tugs === 3 ? 'Got it!' : 'Tug! · ' + view.tugs + '/3') : view.guide && view.cue === 'warning' ? 'Keep holding' : view.cue === 'bite' ? 'Get ready' : view.cue === 'release' ? 'Release now' : view.cue === 'warning' ? 'Release soon' : view.cue ? 'Hold to reel'
-        : view.phase === 'aim' ? (view.started ? 'Tap to cast' : 'Tap to start & cast') : view.phase === 'cast' ? 'Casting…'
-        : view.phase === 'splash' ? (view.impact ? 'Climbing back…' : 'Whoa!') : view.phase === 'celebrate' ? 'Catch landed' : 'Reeling…'}
-    </button>}
-      {(done || collection) && <button className="view-button" type="button" onClick={() => setCollection(!collection)}>
+      : null}
+      {((!stage && done) || collection) && <button className="view-button" type="button" onClick={() => setCollection(!collection)}>
         {collection ? (done ? 'Show results' : 'Back to fishing') : 'Collection'}
       </button>}
-      {preview && !collection && !done && <div className="catch-style" role="group" aria-label="Art style">
+      {!stage && preview && !collection && !done && <div className="catch-style" role="group" aria-label="Art style">
         {artStatus === 'ready' ? ['Classic', 'Voxel'].map(style => (
           <button key={style} type="button"
             aria-pressed={voxel === (style === 'Voxel')} onClick={() => {
@@ -586,6 +801,6 @@ export function Fishing({ onClose, onSound, reduced, preview = false }: {
             }}>{style}</button>
         )) : artStatus === 'failed' ? 'Classic only' : 'Loading…'}
       </div>}
-    </div>
+    </div>}
   </section>
 }
