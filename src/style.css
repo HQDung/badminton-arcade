@@ -921,7 +921,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-chip {
   position: absolute;
   z-index: 5;
-  /* Below the top-right stack (coin row 12..56, map row 64..108). */
+  /* Below the top-right coin row (12..56). */
   top: 116px;
   left: 50%;
   transform: translateX(-50%);
@@ -944,15 +944,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-}
-/* Top-right stack row 2: the map button sits under the coin pill. */
-.city-topbar-actions {
-  position: absolute;
-  z-index: 6;
-  top: 64px;
-  right: 12px;
-  display: flex;
-  gap: 7px;
 }
 .city-toast {
   position: absolute;
@@ -1078,7 +1069,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .wallet-pill b { color: #ffdc79; font: 850 14px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .wallet-floater {
   position: absolute;
-  /* Floats to the left of the coin pill, clear of the map row below. */
+  /* Floats to the left of the coin pill. */
   right: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
@@ -1143,45 +1134,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .city-session-title[data-game="race"] { background: #4fd6c0; }
 .city-session-title[data-game="fishing"] { background: #7ad0ff; }
-.city-map-button {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 6px;
-  border: 1px solid var(--rim);
-  background: var(--panel);
-  box-shadow: var(--bevel);
-  color: var(--cream);
-  font-size: 16px;
-}
-.city-map-group { margin-bottom: 10px; }
-.city-map-group h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-.city-map-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  margin-bottom: 6px;
-  border-radius: 12px;
-  border: 1px solid #ffffff1f;
-  background: #0e1f20;
-  color: #eef7ee;
-  text-align: left;
-}
-.city-map-name { font-weight: 750; }
-.city-map-tag { flex: 1; font-size: 11px; color: var(--muted); }
-
 /* Solo score remains compact at phone widths; the 1v1 HUD is unchanged. */
 .solo-score { min-width: 0; gap: 8px; padding: 4px 7px; }
 .solo-score .score-col { min-width: 0; }

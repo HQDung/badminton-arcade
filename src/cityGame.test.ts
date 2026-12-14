@@ -23,7 +23,6 @@ import {
   fishZone,
   fishRingProgress,
   walletDelta,
-  groupStopsForMap,
   marketItems,
   foodItems,
   smashTap,
@@ -150,28 +149,6 @@ describe('market and food items', () => {
       expect(item.price).toBeLessThanOrEqual(12)
     }
     expect(new Set(all.map((item) => item.id)).size).toBe(all.length)
-  })
-})
-
-describe('map sheet grouping', () => {
-  it('groups places by zone in a stable order and drops NPC stops', () => {
-    const stops = {
-      grocery: { label: 'Tạp hoá', tagline: 'mua' },
-      pho: { label: 'Phở', tagline: 'ăn' },
-      'ba-sau': { label: 'Bà Sáu', tagline: 'nói' },
-      park: { label: 'Công viên', tagline: 'chơi' },
-      race: { label: 'Đường đua', tagline: 'đua' },
-    }
-    const zones = { grocery: 'shop', pho: 'food', 'ba-sau': 'home', park: 'nature', race: 'sport' }
-    const groups = groupStopsForMap(stops, zones)
-    expect(groups.map((group) => group.zone)).toEqual(['shop', 'food', 'nature', 'sport'])
-    expect(groups[0].stops[0].id).toBe('grocery')
-    expect(groups.some((group) => group.stops.some((entry) => entry.id === 'ba-sau'))).toBe(false)
-  })
-
-  it('omits empty groups', () => {
-    const groups = groupStopsForMap({ grocery: { label: 'A', tagline: '' } }, { grocery: 'shop' })
-    expect(groups).toHaveLength(1)
   })
 })
 

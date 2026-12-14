@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { arcadeGames, type ArcadeGame } from './ArcadeHub'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  anhTiGreetings, fishRingProgress, foodGreetings, foodItems, groceryItems, groupStopsForMap,
+  anhTiGreetings, fishRingProgress, foodGreetings, foodItems, groceryItems,
   beatTap, harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, stageBeats, vegetableReward,
   questChipText, questSteps, randomWish,
   type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
@@ -38,8 +38,6 @@ export function CityUi({ stop, wallet, owned, quest, onPlay, onBuy, onPho, onAdv
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
   const [talkTurn, setTalkTurn] = useState(0)
   const [boardOpen, setBoardOpen] = useState(false)
-  const [mapOpen, setMapOpen] = useState(false)
-  const [mapError, setMapError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
@@ -100,47 +98,13 @@ export function CityUi({ stop, wallet, owned, quest, onPlay, onBuy, onPho, onAdv
   }
   // Where the current quest step happens; the chip walks there on click.
   const questTarget = quest.done ? undefined : questSteps[Math.min(quest.step, questSteps.length - 1)].place as CityStop
-  // The quest chip and map button must stay reachable while just walking.
+  // The quest chip must stay reachable while just walking.
   const topUi = (
     <>
       {!hideChrome && !quest.done && (
         <button className="city-quest-chip" type="button" title="Đi tới nơi làm nhiệm vụ" onClick={() => {
           if (questTarget && !onNavigate(questTarget)) setToast('Chưa có đường tới đó')
         }}>{questChipText(quest)} →</button>
-      )}
-      {!hideChrome && (
-        <div className="city-topbar-actions">
-          <button className="city-map-button" type="button" onClick={() => { setMapError(null); setMapOpen(true) }} aria-label="Mở bản đồ Bình Minh">
-            🗺️
-          </button>
-        </div>
-      )}
-      {mapOpen && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Bản đồ Bình Minh">
-          <div id="city-map-sheet" className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>Bản đồ Bình Minh</h2>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setMapOpen(false)}>✕</button>
-            </header>
-            {groupStopsForMap(cityStops, cityZones).map((group) => (
-              <section key={group.zone} className="city-map-group">
-                <h3><span className="city-zone-dot" data-zone={group.zone} aria-hidden="true" />{group.label}</h3>
-                {group.stops.map(({ id, stop: place }) => (
-                  <button key={id} className="city-map-row" type="button" onClick={() => {
-                    const ok = onNavigate(id as CityStop)
-                    if (ok) setMapOpen(false)
-                    else setMapError('Chưa có đường tới đó')
-                  }}>
-                    <span className="city-map-name">{place.label}</span>
-                    <span className="city-map-tag">{place.tagline}</span>
-                    <span aria-hidden="true">›</span>
-                  </button>
-                ))}
-              </section>
-            ))}
-            {mapError && <p className="city-npc-line" role="status">{mapError}</p>}
-          </div>
-        </div>
       )}
     </>
   )
