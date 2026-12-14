@@ -1,0 +1,45 @@
+import { expect, it, vi } from 'vitest'
+import worker, { PvpLobbyDO } from './index'
+
+it('forwards both upgrades to the lobby and dispatches club and PvP separately', async () => {
+  const lobby = new PvpLobbyDO()
+  const env = {
+    ASSETS: { fetch: vi.fn() },
+    PVP_LOBBY: { idFromName: (name: string) => name, get: () => lobby },
+  }
+  class Endpoint extends EventTarget {
+    readyState = 1
+    accept() {}
+    send = vi.fn()
+    close() { this.dispatchEvent(new Event('close')) }
+  }
+  const sockets: Endpoint[] = []
+  vi.stubGlobal('WebSocketPair', class {
+    0 = new Endpoint()
+    1 = new Endpoint()
+    constructor() { sockets.push(this[1]) }
+  })
+  // Node's Response rejects status 101, unlike the Workers runtime.
+  vi.stubGlobal('Response', class {
+    status: number
+    constructor(_: unknown, init: ResponseInit) { this.status = init.status! }
+  })
+  try {
+    for (const path of ['/ws/club', '/ws']) {
+      const response = await worker.fetch(new Request(`https://example.test${path}`, {
+        headers: { Upgrade: 'websocket' },
+      }), env)
+      expect(response.status).toBe(101)
+    }
+    const [club, pvp] = sockets
+    club.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'club_create', name: 'Alex' }) }))
+    pvp.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ type: 'create_room' }) }))
+    expect(JSON.parse(club.send.mock.calls[0][0]).type).toBe('club_joined')
+    expect(JSON.parse(pvp.send.mock.calls[0][0]).type).toBe('room_created')
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+    lobby['clubEngine'].dispose()
+    lobby['engine'].dispose()
+  }
+})

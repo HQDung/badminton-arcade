@@ -1,4 +1,5 @@
 import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
+import { ClubRoomEngine } from '../server/clubCore.ts'
 
 type CfWebSocket = WebSocket & {
   accept(): void
@@ -41,6 +42,7 @@ function wrapCfSocket(ws: CfWebSocket): PvpSocket {
 
 export class PvpLobbyDO {
   private readonly engine = new PvpRoomEngine()
+  private readonly clubEngine = new ClubRoomEngine()
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url)
@@ -64,18 +66,19 @@ export class PvpLobbyDO {
     server.accept()
 
     const wrapped = wrapCfSocket(server)
+    const rooms = url.pathname === '/ws/club' ? this.clubEngine : this.engine
 
     server.addEventListener('message', (event) => {
       const text = typeof event.data === 'string' ? event.data : String(event.data)
-      this.engine.handleRawMessage(wrapped, text)
+      rooms.handleRawMessage(wrapped, text)
     })
 
     server.addEventListener('close', () => {
-      this.engine.handleClose(wrapped)
+      rooms.handleClose(wrapped)
     })
 
     server.addEventListener('error', () => {
-      this.engine.handleClose(wrapped)
+      rooms.handleClose(wrapped)
     })
 
     return new Response(null, {
@@ -93,7 +96,7 @@ export default {
       return Response.json({ ok: true })
     }
 
-    if (url.pathname === '/ws') {
+    if (url.pathname === '/ws' || url.pathname === '/ws/club') {
       const upgrade = request.headers.get('Upgrade')
       if (!upgrade || upgrade.toLowerCase() !== 'websocket') {
         return new Response('Expected WebSocket upgrade', { status: 426 })

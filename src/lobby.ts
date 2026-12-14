@@ -1,5 +1,7 @@
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
+import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
+import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './courtFinish'
 import { rockMooredShip } from './mooredShip.hot'
@@ -249,6 +251,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const bubbleQuat = Quaternion.Identity()
   const bubblePos = Vector3.Zero()
   let sipStartedAt: number | undefined
+  let sipSeq = 0
 
   let inHall = false
   let onDeckNow = false
@@ -344,9 +347,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walker?.enable(true)
   }
 
-  async function makeWalker(): Promise<Walker | undefined> {
+  async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
     if (!compareHuman && !compareDuck) {
-      void import('./racketModel').then(({ loadRacket }) => {
+      if (body === athlete) void import('./racketModel').then(({ loadRacket }) => {
         if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
           recolorStoredRacket = recolor
           recolorStoredRacket?.(gripColor)
@@ -357,8 +360,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         if (!scene.isDisposed) console.warn('Stored racket unavailable.', error)
       })
       void import('./tunModel').then(({ loadTun }) => {
-        if (!scene.isDisposed) return loadTun(scene, athlete, () => {
-          walkPose(distance, false)
+        if (!scene.isDisposed) return loadTun(scene, body, () => {
+          body.walk(body === athlete ? distance : 0, false)
           dirty = true
         })
       }).catch((error) => {
@@ -368,7 +371,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
     if (compareDuck) {
-      const duck = makeDuck(scene, geometry, pivot)
+      const duck = makeDuck(scene, geometry, anchor)
       return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
     }
     const { loadRiggedAthlete } = await import('./rigged')
@@ -377,7 +380,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       human.dispose()
       throw new Error('Lobby scene closed')
     }
-    human.attachWalker(pivot, (anchor) => makeSling(scene, geometry, anchor, false))
+    human.attachWalker(anchor, (socket) => makeSling(scene, geometry, socket, false))
     return { enable: human.enable, walk: makeLobbyHumanPose(human.update) }
   }
   let open = false
@@ -716,12 +719,89 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return nearest
   }
   function nameTag(root: TransformNode, text: string) {
-    const plate=CreatePlane('social label',{width:1.45,height:.38},scene)
+    const plate=CreatePlane('social label',{width:1.24,height:.31},scene)
     plate.parent=root;plate.position.y=2.15;plate.billboardMode=Mesh.BILLBOARDMODE_ALL;plate.isPickable=false
     const label=new DynamicTexture(text,{width:256,height:64},scene,false)
-    label.drawText(text,null,46,'bold 38px sans-serif','#d3f65a','#151f33',true)
+    const ctx = label.getContext()
+    ctx.font = 'bold 38px sans-serif'
+    const size = Math.min(38, Math.floor(38 * 238 / ctx.measureText(text).width))
+    label.drawText(text,null,32 + size * .36,`bold ${size}px sans-serif`,'#d3f65a','#151f33',true)
     const mat=paint('social label '+text,'#ffffff')
     mat.emissiveTexture=label;mat.disableLighting=true;plate.material=mat
+    return () => plate.dispose(false, true)
+  }
+
+  const club: ClubAvatar[] = []
+  // Reuse up to seven rigs, including any still waiting for their GLB.
+  const spare: ClubAvatar[] = []
+  let localMoving = false
+  function createAvatar(target: ClubPlayerSnapshot): ClubAvatar {
+    const root = new TransformNode('club walker', scene)
+    const skin = new TransformNode('club model', scene)
+    skin.parent = root
+    const body = makeAthlete(scene, geometry, skin, true)
+    skin.position.z = -body.baseZ
+    body.racket.setEnabled(false)
+    const shoulders = skin.getChildTransformNodes().find(node => node.name === 'shoulder rotation')
+    if (shoulders) backMount.clone('club racket', shoulders)
+    const cup = juiceCup.clone('club juice', root)!
+    cup.setEnabled(false)
+    const avatar: ClubAvatar = { root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {} }
+    void makeWalker(body, root).then(loaded => {
+      if (!loaded || disposed) return
+      skin.setEnabled(false)
+      loaded.enable(true)
+      avatar.walk = loaded.walk
+      dirty = true
+    }).catch(() => { /* Keep the procedural walker. */ })
+    return avatar
+  }
+
+  function arrive(spot: Point) {
+    if (localMoving || player.position.x !== startOutside.x || player.position.z !== startOutside.z) return
+    if (spot.x === startOutside.x && spot.z === startOutside.z) return
+    placePlayer(constrain({ x: spot.x, z: spot.z }, true))
+    detectLocation()
+    frame()
+    dirty = true
+  }
+
+  function syncRemotePlayers(players: ClubPlayerSnapshot[]) {
+    for (let i = club.length - 1; i >= 0; i--) {
+      const a = club[i]
+      if (players.some(p => p.playerId === a.target.playerId)) continue
+      a.removeTag()
+      a.root.setEnabled(false)
+      a.cup.setEnabled(false)
+      spare.push(a)
+      club.splice(i, 1)
+    }
+    for (const p of players) {
+      let a = club.find(item => item.target.playerId === p.playerId)
+      const previous = a?.target.action
+      if (!a) {
+        a = spare.pop() ?? createAvatar(p)
+        a.root.position.set(p.x, walkSurfaceY(p.x, p.z), p.z)
+        a.root.rotation.y = p.yaw
+        a.root.setEnabled(true)
+        a.distance = 0
+        a.sipStart = -1
+        a.removeTag = nameTag(a.root, p.name)
+        club.push(a)
+      }
+      if (p.action === 'sipJuice' && (previous !== p.action || a.target.sipSeq !== p.sipSeq)) {
+        a.sipStart = performance.now()
+        a.cup.setEnabled(true)
+      }
+      if (!previous || a.target.moving !== p.moving) a.walk(a.distance, p.moving)
+      a.target = p
+    }
+    dirty = true
+  }
+
+  function getLocalPlayerPose(): ClubPose {
+    return { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
+      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq }
   }
   const social={
     target:()=>remote&&Math.hypot(remote.x-player.position.x,remote.z-player.position.z)<2.1?'Friend':nearby()?.name.slice(9),
@@ -871,6 +951,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
       if (onDeckNow && !reduceShipMotion) dirty = true
     }
+    localMoving = walking
+    if (stepClubAvatars(club, frameDt, now)) dirty = true
     if(animate(local,now,walking,null,frameDt))dirty=true
     if(peer&&remote){animate(peer,now,false,remote,frameDt);dirty=true}
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
@@ -891,6 +973,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function stopWalking() {
+    localMoving = false
     endTrip()
     keys.clear()
     moveX = 0
@@ -958,7 +1041,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function sipJuice() {
-    sipStartedAt = performance.now()
+    setLocalAction('sipJuice')
+  }
+
+  function setLocalAction(action: ClubPose['action']) {
+    if (action === 'sipJuice') sipSeq++
+    sipStartedAt = action === 'idle' ? undefined : performance.now()
+    if (action === 'idle') {
+      juiceCup.setEnabled(false)
+      juiceBubbles.setEnabled(false)
+    }
     dirty = true
   }
 
@@ -977,7 +1069,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { social, walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
+  return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
+    walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to a map place; false when no route exists.
     walkToCity(x: number, z: number) {
       move(x, z)
