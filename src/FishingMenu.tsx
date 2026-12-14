@@ -1,3 +1,4 @@
+import { charms } from './fishingCharms'
 import { pondStages, regions, regionSize, suggestedStage } from './pond.hot'
 
 const icons = {
@@ -14,7 +15,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
     strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={icons[name]} /></svg>
 }
 
-export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Daily'
+export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Daily' | 'Charms'
 
 type MenuProps = {
   badges: number[]
@@ -45,7 +46,8 @@ export function FishingHome({ badges, play, openMap, journal, daily }: MenuProps
   </div>
 }
 
-export function FishingMap({ badges, play, area, setArea }: MenuProps & {
+export function FishingMap({ badges, play, area, setArea, drops }: MenuProps & {
+  drops?: boolean
   area: number
   setArea: (area: number) => void
 }) {
@@ -83,11 +85,12 @@ export function FishingMap({ badges, play, area, setArea }: MenuProps & {
         return <button key={place.name} disabled={locked} data-boss={!!place.boss}
           aria-current={i + 1 === next ? 'step' : undefined} onClick={() => play(i + 1)}>
           <b>{locked ? <Icon name="lock" /> : place.boss ? <Icon name="crown" /> : i + 1}</b>
-          <span>{place.name}<small>{place.boss ? 'Boss · ' : ''}{badges[i] ? '★'.repeat(badges[i]) + '☆'.repeat(3 - badges[i]) : locked ? 'Locked' : 'Play'}</small></span>
+          <span>{place.name}<small>{place.boss ? (drops && charms[area] ? charms[area][0] + ' · ' : 'Boss · ') : ''}{badges[i] ? '★'.repeat(badges[i]) + '☆'.repeat(3 - badges[i]) : locked ? 'Locked' : 'Play'}</small></span>
         </button>
       })}
     </div>
-    <small>{offset && !badges[offset - 1] ? 'Land ' + pondStages[offset - 1].name + ' to unlock' :
+    <small>{drops && badges[offset + 2] ? (badges[offset + 3] === 3 ? 'Gold · ' : badges[offset + 3] ? 'Collected · ' : 'Reward · ') + charms[area][1] :
+      offset && !badges[offset - 1] ? 'Land ' + pondStages[offset - 1].name + ' to unlock' :
       badges.reduce((sum, n) => sum + n, 0) + ' / ' + pondStages.length * 3 + ' ★ · Adventure'}</small>
   </nav>
 }

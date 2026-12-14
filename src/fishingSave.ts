@@ -1,9 +1,11 @@
+import { gear, type Loadout } from './fishingCharms'
 import { pondStages } from './pond.hot'
 import { readJournal, type Journal } from './fishingJournal'
 import { readFestival, readRecords, type FishRecords } from './fishing'
 import { giantBits, type FestivalProgress, type Rod, type Spot } from './fishing.hot'
 
 interface FishingSave {
+  adventureLoadout?: Loadout
   pond?: number[]
   journal?: Journal
   best: number
@@ -34,9 +36,11 @@ function decode(raw: string | null): FishingSave {
     if (typeof url === 'string' && url.startsWith('data:image/jpeg;base64,')) photos[kind] = url
   }
   const { spot, rod } = data.setup ?? {}
+  const pond = Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
+      [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined
   return {
-    pond: Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
-      [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined,
+    pond,
+    adventureLoadout: pond && data.adventureLoadout !== undefined ? gear(pond, data.adventureLoadout).ids : undefined,
     journal: data.journal ? readJournal(data.journal) : undefined,
     best: Number.isSafeInteger(data.best) && data.best > 0 ? data.best : 0,
     records: readRecords(JSON.stringify(data.records)),
@@ -85,6 +89,13 @@ export function createFishingStore() {
   let storage: SaveStorage | undefined
   let writing = false
   let dirty = false
+  let pending = false
+  const listeners = new Set<() => void>()
+  function setPending(value: boolean) {
+    if (pending === value) return
+    pending = value
+    for (const listener of listeners) listener()
+  }
 
   async function flush() {
     if (!storage || writing || !dirty) return
@@ -94,8 +105,10 @@ export function createFishingStore() {
         dirty = false
         await storage.save(encode(state))
       }
+      setPending(false)
     } catch (error) {
       dirty = true
+      setPending(true)
       console.warn('Fishing save pending', error)
     } finally {
       writing = false
@@ -109,6 +122,11 @@ export function createFishingStore() {
       storage = source
     },
     read: () => state,
+    pending: () => pending,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
     update(patch: Partial<FishingSave>) {
       state = { ...state, ...patch }
       dirty = true

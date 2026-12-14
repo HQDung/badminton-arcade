@@ -23,6 +23,7 @@ export type Voyage = {
   pins: number
   errors: number
   rehookUntil: number
+  landingAt?: number
   holdMs: number
   restMs: number
   heat: number
@@ -124,7 +125,7 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
   if (!f.species) return true
   if (f.kind === 'grouper') {
     if (run.stage === 60 || run.voyage?.coast.habitat === 'abyss') return lanternOpen(t)
-    if (run.stage === 56 && run.voyage!.rehookUntil) return run.voyage!.rehookUntil - t <= 5500
+    if (run.stage === 56 && run.voyage!.rehookUntil) return t >= (run.voyage!.landingAt ?? run.voyage!.rehookUntil - 5500)
     return true
   }
   const v = run.voyage!
@@ -158,7 +159,7 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
 export function useTool(run: FishingRun, item: Fish) {
   const v = run.voyage!
   const tool = v.tool!
-  const duration = run.stage === 74 ? 9500 : run.stage === 82 ? 12000 : run.stage === 30 ? pinDuration : tools[tool][2]
+  const duration = run.stage === 74 ? (run.gear?.tuning ? 9000 : 9500) : run.stage === 82 ? 12000 : run.stage === 30 ? pinDuration : tools[tool][2]
   const t = run.motion
   const previousExpiry = v.until
   if (duration > 10) v.until = t + duration

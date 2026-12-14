@@ -83,8 +83,8 @@ const joints: Record<string, number> = {
   tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11,
 }
 
-export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal) {
-  const asset = await loadGlb(scene, lagoonUrl, signal)
+export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal, url = lagoonUrl) {
+  const asset = await loadGlb(scene, url, signal)
   try {
     if (signal.aborted || scene.isDisposed) return null
     const batch = lagoonGeometry()
@@ -179,6 +179,45 @@ export function configureLagoon(scene: Scene) {
   return material
 }
 
+// Bake the gear once on the existing context, outside the fish render loop.
+export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
+  const scene = new Scene(pass.scene.getEngine())
+  try {
+    const material = configureLagoon(scene)
+    const { default: url } = await import('./assets/fishing/charms.glb?url')
+    if (signal.aborted) return
+    let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
+    if (signal.aborted) return
+    if (!mesh) {
+      const batch = lagoonGeometry()
+      for (let i = 0; i < 31; i++) {
+        const rod = i === 9 || i === 10 || i >= 27
+        const box = CreateBoxVertexData({ width: rod ? 3.4 : 1.6, height: rod ? 0.3 : 1.6, depth: 0.5 })
+        batch.append(box.positions!, box.normals!, box.indices!, 1, 0.6, 0.1, 0, i % 4 * 4, -Math.floor(i / 4) * 4)
+      }
+      mesh = batch.build(scene, material)
+    }
+    await material.forceCompilationAsync(mesh)
+    if (signal.aborted) return
+    scene.render(false)
+    const atlas = document.createElement('canvas')
+    atlas.width = 512
+    atlas.height = 1024
+    const ctx = atlas.getContext('2d')!
+    ctx.drawImage(pass.canvas, 0, 0)
+    // The first pass covers five rows. Shift the orthographic window for the last three.
+    scene.activeCamera!.orthoTop = -12
+    scene.activeCamera!.orthoBottom = -32
+    scene.render(false)
+    ctx.drawImage(pass.canvas, 0, 640)
+    pass.updated = -Infinity
+    pass.scene.render(false)
+    return atlas
+  } finally {
+    scene.dispose()
+  }
+}
+
 export function createLagoon() {
   const canvas = document.createElement('canvas')
   canvas.width = 512
@@ -196,6 +235,7 @@ export function createLagoon() {
     let loading = false
     let current: FishingRun
     const pass = {
+      atlas: undefined as HTMLCanvasElement | undefined,
       voyage: null as FishingRun | null,
       select(run: FishingRun) {
         current = run

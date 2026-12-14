@@ -105,7 +105,7 @@ it('reuses rendered frames, refreshes on a region change and falls back on conte
     const material = configureLagoon(scene)
     const mesh = blockSchool(scene, material)
     const pass = {
-      voyage: null, select() {}, canvas: {} as HTMLCanvasElement, scene, mesh, material, loaded: false, ready: false,
+      atlas: undefined, voyage: null, select() {}, canvas: {} as HTMLCanvasElement, scene, mesh, material, loaded: false, ready: false,
       lost: false, updated: -Infinity, night: false, struggle: false, dispose: () => engine.dispose(),
     }
     const run = pondRun(10, progress, 1)
@@ -184,5 +184,32 @@ it.each(pondStages.slice(68).map((_, i) => i + 69))('draws stage %i with the fal
     drawImage.mockClear()
     drawFishing(ctx, canvas, run, reduced, 1, 1.94, null, 1, art, 0, 1, null, null, null, pass, atlas)
     expect(drawImage.mock.calls.some(([source, x, y]) => source === canvas && x === column * 128 && y === 512)).toBe(true)
+  }
+})
+
+it('ships all 25 charm and six rod models in inventory order', async () => {
+  const { charms, gear, charmCell } = await import('./fishingCharms')
+  const { cells } = await import('./assets/fishing/charms.json')
+  expect(cells).toHaveLength(31)
+  charms.forEach(([name], i) => expect(cells[charmCell(i+1)]).toBe(name))
+  for (const count of [1,5,10,15,20,25]) {
+    const kit = gear(Array(count*4).fill(1))
+    expect(cells[kit.rodCell]).toBe(kit.rod)
+  }
+  const data = await readFile('src/assets/fishing/charms.glb')
+  const source = await readFile('src/assets/fishing/forma/charms.forma')
+  const header = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+  expect(header.asset.extras).toEqual({ formaSha256: createHash('sha256').update(source).digest('hex'), cells })
+  const engine = new NullEngine()
+  try {
+    const scene = new Scene(engine)
+    vi.stubGlobal('fetch', async () => new Response(data))
+    const mesh = await loadSchool(scene, configureLagoon(scene), new AbortController().signal, 'charms.glb')
+    const pos = mesh!.getVerticesData('position')!
+    const seen = new Set<number>()
+    for (let i = 0; i < pos.length; i += 3) seen.add(Math.round(pos[i]/4) - 4*Math.round(pos[i+1]/4))
+    expect(seen).toEqual(new Set(cells.map((_,i) => i)))
+  } finally {
+    engine.dispose()
   }
 })

@@ -1,3 +1,4 @@
+import { gear } from './fishingCharms'
 import { active } from './voyage.hot'
 import type { FishingRun } from './fishing.hot'
 import { expect, it } from 'vitest'
@@ -123,10 +124,19 @@ function chooseTarget(run: FishingRun) {
     (level.boss ? isGiant(fish.kind) : ['combo', 'fish', 'perfect', 'task'].includes(level.metric) || fish.kind === level.metric)
 }
 
-it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('clears adventure stage $stage on both phone layouts', ({ level, stage }) => {
+const route = pondStages.map((level, i) => ({ level, stage: i + 1, equipped: false }))
+const charmRoute = route.slice(4).map(row => ({ ...row, equipped: true }))
+const idealRoute = [
+  ...route.map(row => ({ ...row, mode: 'original' })),
+  ...charmRoute.map(row => ({ ...row, mode: 'empty' })),
+  ...charmRoute.map(row => ({ ...row, mode: 'earned' })),
+]
+it.each(idealRoute)('clears adventure stage $stage on both phone layouts ($mode)', ({ level, stage, equipped, mode }) => {
+  // Each newly opened slot receives the charm from the corresponding boss.
+  const kit = equipped ? gear(Array(stage - 1).fill(1), mode === 'empty' ? [] : [1,3,6]) : undefined
   let best = 0
   for (let seed = 1; seed <= 20; seed++) {
-    const run = pondRun(seed * 7919, fresh, stage)
+    const run = pondRun(seed * 7919, fresh, stage, kit)
     expect(run.spot).toBe(regions[Math.floor((stage - 1) / 4)].spot)
     run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : seed % 2 ? 2.1 : 2.83
     for (let i = 0; i < 3600 && run.phase !== 'done'; i++) {
@@ -299,36 +309,43 @@ it('keeps the third-star penalty after re-hooking a boss resets fight lives', ()
   expect(pondStars(run)).toBe(2)
 })
 
+function playDelayed(run: FishingRun, seed: number) {
+  const level = pondStages[run.stage - 1]
+  run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : 2.83
+  let castAt = -1
+  let changedAt = 0
+  let holding = false
+  for (let t = 0; t < 80000 && run.phase !== 'done'; t += 20) {
+    if (run.phase === 'aim' && castAt === t) {
+      castFishing(run)
+      castAt = -1
+    } else if (run.phase === 'aim' && castAt < 0 && t % 80 === 0) {
+      if (chooseTarget(run)) {
+        castAt = t + 120
+      }
+    }
+    if (run.phase === 'fight') {
+      const pull = fishingFightCue(run) === 'pull'
+      if (holding !== pull) {
+        holding = pull
+        changedAt = t
+      }
+      if (t >= changedAt + 160) run.held = holding
+    }
+    stepFishing(run, 20)
+  }
+}
+
 // A reproducible timing regression check, not an estimate of human win rates.
-it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('keeps stage $stage playable with delayed input', ({ level, stage }) => {
+it.each([...route, ...charmRoute])('keeps stage $stage playable with delayed input (rod $equipped)', ({ level, stage, equipped }) => {
+  const kit = equipped ? gear(Array(stage - 1).fill(1), []) : undefined
   let wins = 0
   for (let seed = 1; seed <= 60; seed++) {
-    const run = pondRun(seed * 7919, fresh, stage)
-    run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : 2.83
-    let castAt = -1
-    let changedAt = 0
-    let holding = false
-    for (let t = 0; t < 80000 && run.phase !== 'done'; t += 20) {
-      if (run.phase === 'aim' && castAt === t) {
-        castFishing(run)
-        castAt = -1
-      } else if (run.phase === 'aim' && castAt < 0 && t % 80 === 0) {
-        if (chooseTarget(run)) {
-          castAt = t + 120
-        }
-      }
-      if (run.phase === 'fight') {
-        const pull = fishingFightCue(run) === 'pull'
-        if (holding !== pull) {
-          holding = pull
-          changedAt = t
-        }
-        if (t >= changedAt + 160) run.held = holding
-      }
-      stepFishing(run, 20)
-    }
+    const run = pondRun(seed * 7919, fresh, stage, kit)
+    playDelayed(run, seed)
     if (pondStars(run)) wins++
   }
+  if (process.env.CHARM_REPORT) process.stdout.write([stage,level.name,level.metric,level.target,level.seconds,level.hazard,level.tool,level.pulls,wins,equipped].join(',') + '\n')
   expect(wins).toBeGreaterThanOrEqual(30)
 })
 
@@ -446,3 +463,70 @@ it.each([17, 18, 19])('keeps resting mudskippers facing their last hop in stage 
   expect(idleTurns).toBe(0)
   expect(movingTurns).toBeGreaterThan(0)
 })
+
+// Compare the same delayed decisions on the same fish layouts.
+it.each([
+  [25, [1,2,4], [2,4,6]],
+  [27, [1,2,4], [2,4,6]],
+  [31, [2,4,7], [1,2,4]],
+  [35, [1,2,7], [2,4,6]],
+  [43, [2,4,7], [4,7,10]],
+  [47, [1,5,8], [2,9,11]],
+  [48, [1,3,10], [3,7,10]],
+  [51, [2,4,12], [4,5,7]],
+  [52, [1,3,10], [3,10]],
+  [56, [3,10,13], [3,7,13]],
+  [60, [3,10,13], [1,3,10]],
+  [63, [1,8,15], [2,9,11]],
+  [64, [3,10,13], [1,3,10]],
+  [67, [1,5,8], [2,9,11]],
+  [71, [1,7,17], [2,4,6]],
+  [72, [3,13,16], [1,3,10]],
+  [75, [2,9,18], [1,4,7]],
+  [76, [3,13,16], [3,10,14]],
+  [79, [2,7,18], [2,4,6]],
+  [80, [3,13,16], [1,3,10]],
+  [83, [4,6,12], [4,7,20]],
+  [84, [3,13,16], [1,3,10]],
+  [87, [1,7,18], [2,9,15]],
+  [88, [3,13,16], [1,3,10]],
+  [92, [3,10,14], [3,13,16]],
+  [95, [1,5,8], [2,9,22]],
+  [96, [3,13,16], [1,3,10]],
+  [99, [4,6,12], [2,4,7]],
+  [34, [1,5,8], [2,4,6]],
+  [39, [1,2,9], [1,4,8]],
+  [55, [1,5,8], [1,4,6]],
+  [59, [1,2,9], [4,6,12]],
+  [68, [3,13,16], [3,10,14]],
+  [74, [2,9,18], [1,4,7]],
+  [91, [4,7,12], [4,21,22]],
+  [98, [2,19,20], [1,4,7]],
+  [100, [3,13,16], [3,14,23]],
+] as const)('compares earned gear on stage %i', (stage, a, b) => {
+  const pond = Array(stage - 1).fill(1)
+  const results: number[] = []
+  const base = new Map<number, number>()
+  for (const ids of [[], a, b]) {
+    const paired: number[] = []
+    const equipment = gear(pond, ids)
+    expect(equipment.ids.filter(Boolean)).toEqual(ids)
+    const remaining: number[] = []
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = pondRun(seed * 7919, fresh, stage, equipment)
+      playDelayed(run, seed)
+      if (pondStars(run)) {
+        const left = run.limit - run.elapsed
+        remaining.push(left)
+        if (!ids.length) base.set(seed, left)
+        else if (base.has(seed)) paired.push(left - base.get(seed)!)
+      }
+    }
+    results.push(remaining.length)
+    paired.sort((x,y) => x-y)
+    remaining.sort((x,y) => x-y)
+    if (process.env.CHARM_REPORT) process.stdout.write([stage, ids.join('+'), remaining.length, remaining[remaining.length >> 1], paired[paired.length >> 1]].join(',') + '\n')
+    expect(remaining.length).toBeGreaterThanOrEqual(30)
+  }
+  if (stage === 55) expect(Math.min(results[1], results[2]) - results[0]).toBeGreaterThanOrEqual(6)
+}, 30000)

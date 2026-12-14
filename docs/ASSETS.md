@@ -108,3 +108,10 @@ Biểu tượng gốc của Badminton Arcade trong `src/assets/activities.svg` g
 ## Skyline Duel — Harbor
 
 Original coastal floor: `src/assets/skyline/forma/harbor.forma`, spec `src/assets/skyline/harbor.json`, packed `harbor.glb` (13,356 bytes, 218 triangles). `src/harbor.ts` projects the front-facing geometry once per game for the two towers. CSS provides a fallback while loading or on failure.
+
+### Sunset Catch · Adventure gear
+
+Ngày 14/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+[charms.forma](../src/assets/fishing/forma/charms.forma) → [spec](../src/assets/fishing/charms.json) → [charms.glb](../src/assets/fishing/charms.glb).
+333.272 byte, 6.594 tam giác, 8 vật liệu. 25 Charm và 6 cần trong 8 hàng × 4 cột. Giữ ô 0–8 cho C01–09, 9–10 cho Reinforced và Ocean, 11–26 cho C10–25, 27–30 cho bốn cần cuối.
+Babylon tạo ảnh 512×1024 bằng hai lượt kết xuất trên cùng WebGL context khi vào Adventure từ màn 4 hoặc đã sở hữu đồ. Thiếu GLB dùng khối dự phòng, thiếu WebGL giữ cần Canvas và tên vật phẩm.

@@ -1,3 +1,4 @@
+import { createEffects, type Gear } from './fishingCharms'
 import { markSurfacing } from './voyage.hot'
 import { pondStages, regions, regionSize } from './pond.hot'
 import { fishingEvents, fishingTime, type Rod, type Spot, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
@@ -121,12 +122,16 @@ const pondLanes = [
   { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444, bonus: 493 },
 ]
 
-export function pondRun(seed: number, festival: FestivalProgress, stage: number) {
+export function pondRun(seed: number, festival: FestivalProgress, stage: number, equipment?: Gear) {
   const level = pondStages[stage - 1]
   if (!level) throw new RangeError('Unknown adventure stage')
   const area = Math.floor((stage - 1) / regionSize)
   const run = makeFishingRun(seed, festival, regions[area].spot, 'bamboo')
   run.stage = stage
+  if (equipment?.count) {
+    run.effects = createEffects(equipment)
+    run.gear = equipment
+  }
   run.limit = level.seconds * 1000
   run.guided = run.anchor = false
   const pool = run.fish

@@ -1,3 +1,5 @@
+import { awardCharm, charms, gear, type Loadout } from './fishingCharms'
+import { CharmBook, CharmIcon, CharmSheet } from './CharmSheet'
 import type { FishingLifecycle } from './fishingPlatform'
 import { FishingHome, FishingMap, type JournalPage } from './FishingMenu'
 import { actorCell, voyageColumn } from './lagoon.hot'
@@ -15,7 +17,7 @@ import shoreUrl from './assets/fishing/v4b/shore.png'
 import seaUrl from './assets/fishing/v4b/sea.png'
 import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { pondRun, recordsEvent, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
@@ -103,8 +105,25 @@ function rehookSeconds(run: FishingRun) {
   return Math.max(0, Math.ceil(((run.voyage?.rehookUntil ?? 0) - run.motion) / 1000))
 }
 
+function failureTip(run: FishingRun) {
+  const level = pondStages[run.stage - 1]
+  const problem = run.voyage?.mistake
+  if (problem === 'rehook') return [14, 'Rehook timed out'] as const
+  if (problem === 'late' || run.slips) return [3, 'Late release'] as const
+  if (problem === 'short') return [13, 'Short pull'] as const
+  if (level.metric === 'combo' && run.bestCombo > run.combo) return [8, 'Broken streak'] as const
+  if (level.metric === 'perfect') return [4, 'Need more Perfects'] as const
+  if (run.blastAt >= 0) return [20, 'Bomb penalty'] as const
+  return [10, 'Out of time'] as const
+}
+
+function charmNotice(run: FishingRun) {
+  return run.effects && run.effects.until > run.motion ? run.effects.message : ''
+}
+
 function hud(run: FishingRun) {
   return {
+    charm: charmNotice(run),
     remaining: toolRemaining(run), shield: run.shield, ink: run.inkLeft > 0, blocked: run.motion - run.blockedAt < 1800,
     deadline: rescuePercent(run), tugs: run.tugs, stealing: stealingRod(run), impact: hitWater(run),
     guide: run.phase === 'fight' && run.guided,
@@ -146,13 +165,25 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const canvas = useRef<HTMLCanvasElement>(null)
   const castButton = useRef<HTMLButtonElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
+  const [enabled] = useState(() => (new URLSearchParams(location.search).get('charms') ?? (import.meta.env.DEV ? '1' : '0')) === '1')
+  const [disabledPair] = useState(() => new URLSearchParams(location.search).get('disablePair') ?? '')
+  const [tuning] = useState(() => new URLSearchParams(location.search).get('charmTuning') !== '0')
+  const pending = useSyncExternalStore(fishingStore.subscribe, fishingStore.pending)
+  const lastLoss = useRef(0)
+  const [tip, setTip] = useState('')
+  const [editing, edit] = useState(false)
+  const [atlas, setAtlas] = useState('')
+  const settled = useRef<FishingRun | null>(null)
+  const [prize, setPrize] = useState('')
   const lagoon = useRef<Lagoon | null>(null)
+  const [renderer, setRenderer] = useState<Lagoon | null>(null)
   useEffect(() => {
     let stopped = false
     void import('./lagoon').then(({ createLagoon }) => {
       if (!stopped) {
         lagoon.current = createLagoon()
         selectModels()
+        setRenderer(lagoon.current)
       }
     }).catch(() => { /* Canvas remains playable without Babylon or WebGL. */ })
     return () => {
@@ -190,8 +221,22 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const [progress, setProgress] = useState(loadFestival)
   const progressRef = useRef(progress)
   const [badges, setBadges] = useState(() => fishingStore.read().pond ?? emptyBadges)
+  const [loadout, setLoadout] = useState(() => fishingStore.read().adventureLoadout)
+  const equipped = useMemo(() => enabled ? gear(badges, loadout, tuning, disabledPair) : undefined, [enabled, badges, loadout, tuning, disabledPair])
   const [run, setRun] = useState(() => pondRun(Math.floor(Math.random() * 2 ** 32), progress,
-    suggestedStage(badges)))
+    suggestedStage(badges), equipped))
+  const needsGear = enabled && !!run.stage && (run.stage >= 4 || !!equipped?.count)
+  useEffect(() => {
+    if (!needsGear || !renderer || renderer.atlas) return
+    const abort = new AbortController()
+    void import('./lagoon').then(({ gearAtlas }) => gearAtlas(renderer, abort.signal)).then(image => {
+      if (image && !abort.signal.aborted) {
+        renderer.atlas = image
+        setAtlas(image.toDataURL())
+      }
+    }).catch(() => { /* Keep the original rod and text icons. */ })
+    return () => abort.abort()
+  }, [needsGear, renderer])
   const selectModels = useEffectEvent(() => lagoon.current?.select(run))
   useEffect(() => { selectModels() }, [run])
   const stage = pondStages[run.stage - 1]
@@ -264,9 +309,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     }
   }, [playing, onSound, lifecycle])
 
-  const menuOpen = useEffectEvent(() => choosing || collection)
+  const menuOpen = useEffectEvent(() => choosing || collection || editing)
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (lifecycle.hidden || event.target instanceof HTMLSelectElement) return
+    if (editing || lifecycle.hidden || event.target instanceof HTMLSelectElement) return
     if (event.code === 'Escape') {
       event.preventDefault()
       if (event.repeat) return
@@ -491,7 +536,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         onSound('ink')
         vibrate(50)
       }
-      if (previous.rehook !== rehookSeconds(run) || (cue && run.voyage && (previous.tension !== pullMeter(run) || previous.heat !== Math.round(run.voyage.heat))) ||
+      if (previous.charm !== charmNotice(run) || previous.rehook !== rehookSeconds(run) || (cue && run.voyage && (previous.tension !== pullMeter(run) || previous.heat !== Math.round(run.voyage.heat))) ||
         previous.remaining !== toolRemaining(run) || previous.deadline !== rescuePercent(run) || previous.shield !== run.shield || previous.ink !== (run.inkLeft > 0) || previous.blocked !== (run.motion - run.blockedAt < 1800) ||
         previous.event !== run.event || previous.eventTime !== eventSeconds(run) || previous.frenzy !== frenzy || previous.impact !== hitWater(run) || previous.stealing !== stealingRod(run) ||
         (cue && (previous.pull !== fishingLandingPercent(run) || previous.beat !== run.beats + 1)) || previous.cleanBeats !== run.cleanBeats || previous.giant !== giantAvailable(run) || previous.cue !== cue || previous.slips !== run.slips || previous.anchor !== run.anchor || previous.phase !== run.phase || previous.score !== run.score || previous.time !== time || previous.feedback !== feedback) {
@@ -499,14 +544,29 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         setView(previous)
       }
       if (run.phase === 'done') {
+        if (settled.current === run) return
+        settled.current = run
         const today = localDay(new Date())
         const previousBook = readJournal(fishingStore.read().journal)
         const journal = finishTrip(previousBook, run, today)
         if (run.stage) {
-          const pond = [...(fishingStore.read().pond ?? emptyBadges)]
-          pond[run.stage - 1] = Math.max(pond[run.stage - 1], pondStars(run))
-          setBadges(pond)
-          fishingStore.update({ journal, pond })
+          const saved = fishingStore.read()
+          const result = awardCharm(saved.pond ?? emptyBadges, saved.adventureLoadout, run.stage, pondStars(run))
+          setBadges(result.pond)
+          if (enabled) {
+            if (pondStars(run)) lastLoss.current = 0
+            else {
+              const [id, reason] = failureTip(run)
+              if (lastLoss.current === id && run.gear?.owned.includes(id) && !run.gear.ids.includes(id)) {
+                setTip(reason + ' twice · Try ' + charms[id - 1][0])
+              }
+              lastLoss.current = id
+            }
+            setLoadout(result.adventureLoadout)
+            setPrize(result.drop ? (result.gold ? 'New · Gold' : 'New charm') : result.gold ? 'Gold finish' : '')
+          }
+          fishingStore.update({ journal, pond: result.pond,
+            adventureLoadout: enabled ? result.adventureLoadout : saved.adventureLoadout })
           onSound(pondStars(run) ? 'clear' : 'timeout')
           if (pondStars(run)) vibrate([18, 45, 30])
         } else fishingStore.update({ journal, best: Math.max(readBest(), run.score) })
@@ -572,7 +632,23 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     setView(hud(next))
   }
 
+  function equip(ids: Loadout) {
+    fishingStore.update({ adventureLoadout: ids })
+    onSound('clean')
+    setLoadout(ids)
+    edit(false)
+    if (!run.started && run.stage) {
+      const next = pondRun(run.seed, progressRef.current, run.stage, gear(badges, ids, tuning, disabledPair))
+      setRun(next)
+      setView(hud(next))
+    }
+  }
+
   function selectStage(index: number, showMenu = false) {
+    settled.current = null
+    if (run.stage !== index) lastLoss.current = 0
+    setTip('')
+    setPrize('')
     dockReaction.current = takeFestivalReturn(run) ?? dockReaction.current
     setScreen(showMenu ? 'map' : 'play')
     frozen.current = false
@@ -582,7 +658,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     release()
     setJournalPage(null)
     setBest(readBest())
-    const next = index ? pondRun(Math.floor(Math.random() * 2 ** 32), progressRef.current, index) : newRun(progressRef.current)
+    const next = index ? pondRun(Math.floor(Math.random() * 2 ** 32), progressRef.current, index, equipped) : newRun(progressRef.current)
     setRun(next)
     setView(hud(next))
   }
@@ -760,6 +836,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         : home ? onClose && <button className="view-button" onClick={close} aria-label="Back to Dock">Dock</button>
         : inGame && view.started && !done && !resting ? <button className="view-button" onClick={togglePause}>Pause</button>
         : <button className="view-button" onClick={goHome}>Home</button>}
+      {equipped && equipped.count > 0 && (home || choosing) && !collection && <button className="view-button charm-summary" onClick={() => edit(true)}>
+        <span>Charms · {equipped.rod}</span>
+        <span>{equipped.ids.map((id,i) => id ? <CharmIcon key={i} id={id} atlas={atlas} gold={badges[id*4-1] === 3}/> : <i key={i}>○</i>)}</span>
+      </button>}
       {beforeCast && stage && <button className="view-button" onClick={() => setScreen('map')}>Map</button>}
       <button type="button" className="view-button fishing-audio" aria-label="Sound" aria-pressed={!muted}
         title={muted ? 'Unmute sound' : 'Mute sound'} onClick={() => {
@@ -795,7 +875,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       </>}
       {home && !collection && <FishingHome badges={badges} play={selectStage} openMap={() => setScreen('map')}
         journal={setJournalPage} daily={daily.filter(task => task.done).length} />}
-      {choosing && <FishingMap badges={badges} play={selectStage} area={area} setArea={setArea} />}
+      {choosing && <FishingMap drops={enabled} badges={badges} play={selectStage} area={area} setArea={setArea} />}
       {!done && inGame && !resting && <>
         <div className="catch-hud" data-frenzy={view.frenzy > 0}>
           {stage ? <div className="catch-score pond-score" data-kind={stage.metric}>
@@ -826,6 +906,11 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           {run.stage === 30 ? (run.voyage!.pins === 1 ? '1 pin left' : run.voyage!.pins + ' pins left') : tools[stage.tool][0]}
           {view.remaining > 0 && <> · {view.remaining}{tools[stage.tool][2] > 10 ? 's' : stage.tool === 'knot' ? ' save' : view.remaining === 1 ? ' cast' : ' casts'}</>}
         </strong>}
+        {view.charm && !view.cue && !rescue && <strong className="water-hint" role="status">{view.charm}</strong>}
+        {beforeCast && stage && equipped && equipped.count > 0 && <button className="gear-open" onClick={() => edit(true)}>
+          {equipped.ids.map(id => id && <CharmIcon key={id} id={id} atlas={atlas} gold={badges[id*4-1] === 3}/>)}
+          {equipped.pair?.[2] ?? 'Charms'} ›
+        </button>}
         {beforeCast && stage && <span key={run.stage} className="water-hint">Tap water to cast</span>}
         {!stage && view.event && view.eventTime > 0 && !paused && <strong className="catch-event" role="status">
           {eventLabels[view.event]} · {view.eventTime}s
@@ -872,6 +957,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         <strong>{stage?.name ?? waters[run.spot]} · {view.time}s left</strong>
         {stage ? <>
           <p>{stage.tip}</p>
+          {run.gear && <><small>{run.gear.rod} · {run.gear.ids.map(id => id ? charms[id-1][0] : 'Empty').join(' · ')}</small>
+            <button className="view-button" onClick={() => {
+              if (window.confirm('Discard this attempt and change charms?')) {
+                selectStage(run.stage)
+                edit(true)
+              }
+            }}>Restart &amp; Edit</button></>}
           {starHint}
         </> : <p>{view.score} pts · {goal}</p>}
       </div>}
@@ -880,10 +972,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         {collection ? <>
           <nav className="journal-nav" aria-label="Journal pages">
             {(['Fish', 'Trophies', 'Album', 'Daily'] as const).map(page =>
-              <button key={page} aria-pressed={journalPage === page} onClick={() => setJournalPage(page)}>{page}</button>)}
+              <button key={page} aria-pressed={journalPage === page || (page === 'Trophies' && journalPage === 'Charms')} onClick={() => setJournalPage(page)}>{page}</button>)}
           </nav>
           <div key={journalPage} className="journal-body">
+          {journalPage === 'Charms' && equipped && <CharmBook equipped={equipped} pond={badges} atlas={atlas} play={selectStage}/>}
           {journalPage === 'Trophies' && <>
+          {equipped && <button className="view-button" onClick={() => setJournalPage('Charms')}>Charms · {equipped.count}/25</button>}
           <p>Adventure · {badges.reduce((sum, n) => sum + n, 0)}/{pondStages.length * 3} ★</p>
           <small>Arcade best · {stage ? best : Math.max(view.score, best)} pts{done && ' · Round combo ' + run.bestCombo}</small>
           <section className="catch-journal">
@@ -944,6 +1038,18 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           {run.bossLanded && trophy && <img className="boss-trophy" src={trophy} alt={stage.name} />}
           <h2>{stars ? run.bossLanded ? stage.name + ' landed!' : 'Stage clear!' : run.stage === 30 && view.time > 0 ? 'Out of pins!' : pondCount(run) === stage.target - 1 && stage.target > 1 ? 'Almost there!' : 'Time’s up!'}</h2>
           {stars > 0 && starRow}
+          {prize && equipped && <div className="gear-prize" role="status">
+            {run.gear?.rod !== equipped.rod && <strong>Rod upgraded · {equipped.rod}</strong>}
+            <CharmIcon id={run.stage / 4} atlas={atlas} gold={stars === 3}/>
+            <b>{prize} · {charms[run.stage / 4 - 1][0]}</b>
+            <small>{charms[run.stage / 4 - 1][1]}</small>
+            <small>{run.gear?.count !== equipped.count && '+' + ((run.gear?.count ?? 0) * .4).toFixed(1) + '% → '}+{(equipped.count * .4).toFixed(1)}% reel</small>
+            <small>{(run.gear?.ids.length ?? 0) < equipped.ids.length && 'New slot · '}{equipped.ids.includes(run.stage / 4) ? 'Equipped' : 'In collection'} · {equipped.ids.length} {equipped.ids.length === 1 ? 'slot' : 'slots'}</small>
+          </div>}
+          {!stars && tip && <strong>{tip}</strong>}
+          {stars > 0 && equipped && <small>Best · {badges[run.stage-1]}/3 ★</small>}
+          {completed && equipped && run.stage === 100 && <button className="view-button" onClick={() => setJournalPage('Charms')}>View collection</button>}
+          {equipped && equipped.count > 0 && <button className="view-button" onClick={() => edit(true)}>{prize ? 'Try Charm' : 'Change Charms'}</button>}
           {stars > 0 && run.bossLanded && v && !v.errors && !run.lostGrip && <strong>Flawless fight · {pulls} clean pulls</strong>}
           <strong>{stage.goal} · {pondCount(run)}/{stage.target}</strong>
           <p>{stars ? nextHint : run.stage === 1 && pondCount(run) > 0
@@ -1013,5 +1119,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         )) : artStatus === 'failed' ? 'Classic only' : 'Loading…'}
       </div>}
     </div>}
+    {pending && <button className="view-button save-pending" onClick={() => void fishingStore.flush()}>Save pending · Retry</button>}
+    {editing && equipped && <CharmSheet equipped={equipped} pond={badges} atlas={atlas}
+      stage={home || choosing ? suggestedStage(badges) : done && stars && nextStage ? nextIndex : run.stage}
+      apply={equip} close={() => edit(false)} />}
   </section>
 }

@@ -1,3 +1,4 @@
+import { charmCell } from './fishingCharms'
 import { bossSwimX, lanternOpen } from './voyage.hot'
 import { drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
 import type { Lagoon } from './lagoon'
@@ -627,16 +628,39 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     zoomShore(ctx, skyScale)
     const bend = cue === 'release' ? 126 : cue === 'bite' ? 106
       : run.phase === 'land' ? 67 : run.caught ? 92 + (run.held ? 14 : 0) : 70
-    ctx.beginPath()
-    ctx.moveTo((shore ? 264 : 273) + run.slips * (cue && !reduced ? 6 : 0), (shore ? 91 : 110) * skyScale)
-    const tension = run.caught && !reduced ? 4 * Math.sin(time * 19) : 0
-    ctx.quadraticCurveTo(300, (bend + tension) * skyScale, rodX, tipY)
-    ctx.lineWidth = 8
-    ctx.strokeStyle = '#49334d'
-    ctx.stroke()
-    ctx.lineWidth = 4
-    ctx.strokeStyle = '#ffdc81'
-    ctx.stroke()
+    if (run.gear && actors?.atlas) {
+      const atlas = actors.atlas
+      const rod = run.gear.rodCell
+      const length = shore ? 56 : 47
+      ctx.save()
+      ctx.translate(rodX, tipY)
+      ctx.rotate(Math.atan2(tipY - (shore ? 91 : 110) * skyScale, length))
+      ctx.drawImage(atlas, rod % 4 * 128, Math.floor(rod / 4) * 128, 128, 128, -length * 1.08, -length * 0.58, length * 1.16, length * 1.16)
+      for (let i = 0; i < run.gear.ids.length; i++) {
+        const id = run.gear.ids[i]
+        if (!id) continue
+        if (run.gear.gilded[i]) {
+          ctx.fillStyle = '#ffcd47'
+          ctx.beginPath()
+          ctx.arc(-length + i * 14 + 9.5, 15.5, 7, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        const cell = charmCell(id)
+        ctx.drawImage(atlas, cell % 4 * 128, Math.floor(cell / 4) * 128, 128, 128, -length + i * 14, 6, 19, 19)
+      }
+      ctx.restore()
+    } else {
+      ctx.beginPath()
+      ctx.moveTo((shore ? 264 : 273) + run.slips * (cue && !reduced ? 6 : 0), (shore ? 91 : 110) * skyScale)
+      const tension = run.caught && !reduced ? 4 * Math.sin(time * 19) : 0
+      ctx.quadraticCurveTo(300, (bend + tension) * skyScale, rodX, tipY)
+      ctx.lineWidth = 8
+      ctx.strokeStyle = '#49334d'
+      ctx.stroke()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#ffdc81'
+      ctx.stroke()
+    }
     if (run.rod === 'motor' && !shore) {
       ctx.fillStyle = '#485a65'
       ctx.fillRect(279 + run.slips * (cue ? 6 : 0), 105 * skyScale, 17, 13 * skyScale)

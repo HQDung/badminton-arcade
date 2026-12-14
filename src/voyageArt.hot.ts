@@ -177,8 +177,8 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   const flip = f.tool ? 1 : f.direction
   c.save()
   c.scale(flip * size, size)
-  if (boss && !hooked && run.stage === 56 && v.rehookUntil > t + 5500) {
-    const flight = (t + 6500 - v.rehookUntil) / 1000
+  if (boss && !hooked && run.stage === 56 && v.rehookUntil && t < (v.landingAt ?? v.rehookUntil - 5500)) {
+    const flight = (t + 1000 - (v.landingAt ?? v.rehookUntil - 5500)) / 1000
     c.fillStyle = '#b3f8ff'
     c.fillRect(-10, 6, 20, 1)
     c.translate(0, -32 * Math.sin(Math.PI * flight))

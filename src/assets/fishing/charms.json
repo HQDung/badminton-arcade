@@ -1,0 +1,159 @@
+{
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.74,
+      -28.898823,
+      -0.275
+    ],
+    "max": [
+      13.8074875,
+      1.44,
+      0.77
+    ]
+  },
+  "triangles": 6594,
+  "cells": [
+    "Golden Scale",
+    "Heavy Reel",
+    "Beast Tendon",
+    "Disco Crystal",
+    "Mud Shell",
+    "Royal Crown",
+    "Moon Core",
+    "Dragon Thread",
+    "Thunder Reel",
+    "Reinforced Rod",
+    "Ocean Rod",
+    "Frost Gem",
+    "Ember Coil",
+    "Twin Mirror",
+    "Anchor Claw",
+    "Sail Feather",
+    "Lantern Eye",
+    "Polar Spool",
+    "Star Compass",
+    "Reed Knot",
+    "Crescent Pearl",
+    "Salvage Bell",
+    "Prism Spine",
+    "Storm Fin",
+    "Coral Crest",
+    "Abyss Ink",
+    "Sun Relic",
+    "Elemental Rod",
+    "Celestial Rod",
+    "Abyssal Rod",
+    "Legendary Rod"
+  ],
+  "materials": [
+    {
+      "name": "gold",
+      "color": [
+        1,
+        0.55,
+        0.025
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "coral",
+      "color": [
+        1,
+        0.075,
+        0.025
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "ice",
+      "color": [
+        0.75,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "ink",
+      "color": [
+        0.045,
+        0.025,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "violet",
+      "color": [
+        0.5,
+        0.05,
+        0.98
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "sea",
+      "color": [
+        0.01,
+        0.55,
+        0.85
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "clay",
+      "color": [
+        0.48,
+        0.12,
+        0.04
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "mint",
+      "color": [
+        0.03,
+        0.95,
+        0.5
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    }
+  ],
+  "anchors": {
+    "jewel": [
+      0,
+      0,
+      0.425
+    ]
+  },
+  "surfaceProbes": [
+    {
+      "anchor": "jewel",
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "distance": 0.2,
+      "material": "ice"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { gear } from './fishingCharms'
 import { pondRun } from './fishing'
 import { castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
 import { pondStars } from './pond.hot'
@@ -7,8 +8,8 @@ import { requiredPull, upcomingPull } from './voyageBoss.hot'
 
 const fresh = { motor: false, album: 0 }
 
-function fight(stage: number, seed = 10) {
-  const run = pondRun(seed, fresh, stage)
+function fight(stage: number, seed = 10, ids?: number[]) {
+  const run = pondRun(seed, fresh, stage, ids && gear(Array(100).fill(1), ids))
   const boss = run.fish[0]
   boss.offset = boss.speed = 0
   run.fish = [boss]
@@ -208,4 +209,57 @@ it.each([-1, 1])('turns the reef sweep toward the open bank without snapping the
   stepFishing(run, 100)
   expect((run.angle - angle) * side).toBeLessThan(0)
   expect((run.fish[0].x - 320) * side).toBeLessThan(0)
+})
+
+it('saves a short first pull on Leviathan and keeps the release penalty', () => {
+  const run = fight(100,10,[3,13,16])
+  const goal = requiredPull(fight(100))
+  expect(requiredPull(run)).toBe(goal - 70)
+  const held = Math.ceil((goal - 30)/10)*10
+  run.held = true
+  stepFishing(run, held)
+  run.held = false
+  stepFishing(run, fightCycle(run)-held)
+  expect(run.cleanBeats).toBe(1)
+  run.held = true
+  stepFishing(run,run.voyage!.holdMs+350)
+  expect(run.slips).toBe(0)
+  stepFishing(run,10)
+  expect(run.slips).toBe(1)
+})
+
+it('preserves the wave on a rehook 600ms past the original deadline only with Sail', () => {
+  for (const sail of [false,true]) {
+    const run = fight(100,10,sail ? [3,14,23] : [3,13,16])
+    cleanPull(run)
+    cleanPull(run)
+    expect(run.voyage!.rehookUntil-run.motion).toBe(sail ? 7900 : 7000)
+    expect(run.effects?.returnTide).toBe(sail)
+    stepFishing(run,7000)
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 850)
+    expect(run.phase).toBe('fight')
+    expect(run.cleanBeats).toBe(sail ? 2 : 0)
+    expect(run.effects?.returnTide).toBe(false)
+  }
+})
+
+it('grants Abyss Ink on beat five without removing the red zone', () => {
+  const run = fight(100,10,[10,13,24])
+  cleanPull(run)
+  cleanPull(run)
+  stepFishing(run,1100)
+  run.angle = 0
+  castFishing(run)
+  stepFishing(run,900)
+  stepFishing(run,run.beatAt-run.motion)
+  cleanPull(run)
+  cleanPull(run)
+  expect(run.cleanBeats).toBe(4)
+  run.held = true
+  stepFishing(run,run.voyage!.holdMs+330)
+  expect(run.slips).toBe(0)
+  stepFishing(run,10)
+  expect(run.slips).toBe(1)
 })

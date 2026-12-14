@@ -30,7 +30,7 @@ Bản ngày 14/12/2026 có 25 vùng, mỗi vùng 4 màn, 300 sao và 25 cúp. [1
 
 ## Luật nhiệm vụ
 
-Chốt điều kiện tại thời điểm móc chạm cá, cộng tiến độ lúc kéo về. Hiệu ứng hết hạn trên đường về không hủy cú bắt. Màn 74 soi 9,5 giây, màn 82 mở cửa 12 giây. Màn 78 giữ cá đánh dấu đến khi cứu xong mới cho chìa tiếp theo. Màn 86 cần độ lớn dòng ít nhất 0,7 khi nhặt ghim. Màn 98 tính đỉnh cú nhảy vào pha xuống.
+Chốt điều kiện tại thời điểm móc chạm cá, cộng tiến độ lúc kéo về. Hiệu ứng hết hạn trên đường về không hủy cú bắt. Màn 74 soi 9,5 giây ở bản gốc và 9 giây khi bật thử nghiệm [Charm](SUNSET-CATCH.md) cùng bảng chỉnh độ khó. Màn 82 mở cửa 12 giây. Màn 78 giữ cá đánh dấu đến khi cứu xong mới cho chìa tiếp theo. Màn 86 cần độ lớn dòng ít nhất 0,7 khi nhặt ghim. Màn 98 tính đỉnh cú nhảy vào pha xuống.
 
 ## 10 vật phẩm
 
