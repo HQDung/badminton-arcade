@@ -29,7 +29,8 @@ export async function loadShuttleModel(scene: Scene, spin: TransformNode, fallba
       if (material.name === 'ivory feathers') {
         material.albedoColor = Color3.FromHexString('#eeff38')
         material.emissiveColor = Color3.FromHexString('#d9f520')
-        material.emissiveIntensity = 0.72
+        material.roughness = 0.68
+        material.emissiveIntensity = 0.54
       } else if (material.name === 'lime cork') {
         material.albedoColor = Color3.FromHexString('#ff5a36')
         material.emissiveColor = Color3.FromHexString('#ff421c')

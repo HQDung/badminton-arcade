@@ -1,3 +1,4 @@
+import { approachDistance, flightDistance } from './courtMotion.hot'
 import { scoreMultiplier } from './feel'
 import { dropDuration, hitWindow, isPerfect, judge, makeFeeds, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Feed, Point, Shot, Side } from './game'
@@ -277,7 +278,11 @@ function incomingPoint(state: MatchState, at: number) {
     const held = { x: origin.x - 0.36, y: origin.y - 0.10, z: origin.z - 0.02 }
     return shotPath(held, origin, (at - feed.start + 440) / 440, 0.25)
   }
-  if (progress <= 1) return shotPath(origin, contact, progress, feed.arc)
+  if (progress <= 1) {
+    const lock = 1 - timingWindowFor(feed) / (feed.contact - feed.start)
+    const drag = state.reply === 'lift' ? 0.62 : state.reply === 'short' ? 0.48 : state.reply === 'drive' ? 0.12 : 0.32
+    return shotPath(origin, contact, approachDistance(progress, lock, drag), feed.arc)
+  }
   const travel = Math.min(0.24, progress - 1)
   const descent = (at - feed.contact) / (timingWindowFor(feed) + dropDuration)
   const landing = landingDepth(receiveDepth(state))
@@ -291,7 +296,9 @@ export const returnLaunchAt = (state: RallyReturn) =>
   state.shot.at + (state.fireSmash ? fireSmashHoldMs : 0)
 export const returnProgress = (state: RallyReturn, at: number) => {
   const launch = returnLaunchAt(state)
-  return Math.max(0, Math.min(1, (at - launch) / (state.until - launch)))
+  const t = Math.max(0, Math.min(1, (at - launch) / (state.until - launch)))
+  // Keep the charged shot synchronized with its scripted hold and midpoint.
+  return state.fireSmash ? t : flightDistance(t, state.clutchSave ? 0.46 : state.openCorner ? 0.16 : state.depth === 'deep' ? 0.36 : 0.26)
 }
 
 export function rallyShuttle(state: RallyState, at: number): Point {

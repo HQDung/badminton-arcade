@@ -144,7 +144,7 @@ export function makeCourtSurface(scene: Scene, { box, paint }: ReturnType<typeof
   const net = CreateLineSystem('net', { lines: netLines }, scene)
   net.color = color('#254248')
   net.alpha = 0.58
-  box('net tape', 0, 1.55, 0, 6.12, 0.043, 0.023, line)
+  box('net tape', 0, 1.55, 0, 6.12, 0.061, 0.036, line)
 
   return [-3.07, 3.07].map((x) => {
     architecture.add('gear-cap', { position: [x, 1.57, 0] },

@@ -1228,3 +1228,15 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   38% { scale: 1.08; }
   100% { scale: 1; }
 }
+
+.lesson-cue:not(.pvp-cue) { top: 22%; }
+.lesson-timing[data-compact="true"], .lesson-timing[data-hit] {
+  padding: 5px 10px;
+  font-size: 14px;
+}
+.arcade[data-reduced="false"] .lesson-cue .lesson-timing[data-fly="true"] { animation: return-score 740ms ease-out both; }
+@keyframes return-score {
+  0% { transform: translate(-23vw, 32vh) scale(.86); opacity: 0; }
+  18%, 52% { transform: translate(-23vw, 25vh); opacity: 1; }
+  100% { transform: translate(10vw, -17vh) scale(.76); opacity: 0; }
+}
