@@ -16,11 +16,13 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, nearFishingSpot, nearbyStall,
-  route, onShipDeck, shipEntry, shipDeckY, mooredShipHeightScale, shipGangway, gangwayStartX, gangwayEndX, gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, walkSpeed, wallZ, type Point } from './walkmap'
+import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+  nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
+  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
+import { approachYaw } from './grandPrix'
 import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
@@ -31,7 +33,9 @@ const clamp = (value: number, min: number, max: number) => Math.max(min, Math.mi
 const identity = Matrix.Identity()
 
 export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onStringCounter: (near: boolean) => void,
-  onJuiceCounter?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void, onFishingSpot?: (near: boolean) => void) {
+  onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
+  onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
+  onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void) {
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true
@@ -248,6 +252,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let reduceShipMotion = false
   let atStringCounter = false
   let atJuiceCounter = false
+  let atNursingHome = false
+  let atCityStop: CityStop | undefined
+  let atWheelchairRace = false
+  let raceActive = false
+  let padSteer = 0
+  let raceCamDist = 7
+  let raceCamYaw = 0
+  let raceCamInit = false
   let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
@@ -366,6 +378,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let open = false
   let lite = false
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
+  let raceQuality = 0
   let nightLevel = 0
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
@@ -384,6 +397,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged)
     built.setLite(lite)
     built.setEffects(effects)
+    built.setUnderwaterQuality(raceQuality)
     built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
     built.setEnabled(true)
@@ -469,6 +483,32 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
+    // During a Grand Prix race the camera chases the player's wheelchair.
+    if (raceActive) {
+      const pose = walkway?.racerPose()
+      if (pose) {
+        // Ease the chase heading through corners instead of snapping to the
+        // polyline yaw, so the view sweeps instead of jerking.
+        if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamInit = true }
+        else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt)
+        const fx = Math.sin(raceCamYaw)
+        const fz = Math.cos(raceCamYaw)
+        const back = 7
+        // Never park the chase camera inside a tree, stall, house or wall: pull it
+        // in along the line to the chair (snap in, ease back out). Once the deck
+        // has climbed into the sky the camera rides above every rooftop and
+        // canopy, so the ground-level clipping would only squeeze the view.
+        const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
+        const target = Math.max(1.6, back * clip - 0.3)
+        raceCamDist = target < raceCamDist ? target : raceCamDist + (target - raceCamDist) * (1 - Math.exp(-frameDt * 5))
+        const dist = raceCamDist
+        camera.position.set(pose.x - fx * dist, pose.y + 3.2, pose.z - fz * dist)
+        const lookX = pose.x + fx * 4 - camera.position.x
+        const lookY = pose.y + 1 - camera.position.y
+        const lookZ = pose.z + fz * 4 - camera.position.z
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
+      }
+    }
     dirty = true
   }
 
@@ -497,6 +537,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (nearJuice !== atJuiceCounter) {
       atJuiceCounter = nearJuice
       onJuiceCounter?.(nearJuice)
+    }
+    const nearNursing = !inside && nearbyCityStop(player.position) === 'nursing'
+    if (nearNursing !== atNursingHome) {
+      atNursingHome = nearNursing
+      onNursingHome?.(nearNursing)
+    }
+    const nearRace = !inside && nearbyCityStop(player.position) === 'race'
+    if (nearRace !== atWheelchairRace) {
+      atWheelchairRace = nearRace
+      onWheelchairRace?.(nearRace)
+    }
+    const nearCity = inside ? undefined : nearbyCityStop(player.position)
+    if (nearCity !== atCityStop) {
+      atCityStop = nearCity
+      onCityStop?.(nearCity ?? null)
     }
     const nearGate = inside && nearSinglesGate(player.position)
     if (nearGate !== atSinglesGate) {
@@ -606,6 +661,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   }
 
+  function syncRaceKeys() {
+    if (!raceActive) {
+      walkway?.setSteer(0)
+      walkway?.setBoost(false)
+      return
+    }
+    // Keyboard wins while held; the on-screen pads fill in otherwise. This
+    // runs on every key change AND every rendered frame during a race, so a
+    // dropped keyup/keydown can never leave the chair steering itself.
+    const keySteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
+      Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    walkway?.setSteer(keySteer || padSteer)
+    walkway?.setBoost(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
+  }
+
   function setKey(code: string, pressed: boolean) {
     if (!pressed) {
       if (keys.delete(code)) dirty = true
@@ -613,6 +683,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       skipIntro()
       keys.add(code)
     }
+    syncRaceKeys()
   }
 
   function setMove(x: number, y: number, skip = false) {
@@ -638,7 +709,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     const direct = keyboard || stick
-    if (direct || walk.waypoints.length > 0) {
+    if (!raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
       if (direct) {
         endTrip()
@@ -682,7 +753,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       detectLocation()
       frame()
       if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : onDeckNow)
-    } else if (!settled) {
+    } else if (!settled || raceActive) {
+      if (raceActive) syncRaceKeys()
       frame(now)
     } else if (dirty) {
       walkPose(distance, false)
@@ -754,6 +826,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     moveX = 0
     moveY = 0
     dirty = true
+    syncRaceKeys()
   }
 
   function stopWalking() {
@@ -790,6 +863,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     frame()
     dirty = true
+  }
+
+  function setRaceQuality(level: number) {
+    raceQuality = level
+    walkway?.setUnderwaterQuality(level)
   }
 
   function setGripColor(hex?: string) {
@@ -837,9 +915,49 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), setShipMotion(value: boolean) {
+  return { walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot),
+    // Auto-walk to a map place; false when no route exists.
+    walkToCity(x: number, z: number) {
+      move(x, z)
+      return walk.waypoints.length > 0
+    },
+    setShipMotion(value: boolean) {
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setGripColor, setAtmosphere, setBestStreak, sipJuice, dispose }
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
+    async startWheelchairRace() {
+      await walkwayReady
+      // The walkway failed to build: report the race as aborted so the HUD
+      // never pays a placement prize or records a 0-second best time.
+      if (!walkway) return { seconds: 0, place: 1, total: 3, aborted: true }
+      raceActive = true
+      try {
+        return await walkway.startRace()
+      } finally {
+        raceActive = false
+        padSteer = 0
+        raceCamInit = false
+        dirty = true
+      }
+    },
+    boostWheelchairRace() {
+      walkway?.boostRace()
+    },
+    quitWheelchairRace() {
+      walkway?.quitRace()
+    },
+    setRaceSteer(value: number) {
+      padSteer = Math.max(-1, Math.min(1, value))
+      syncRaceKeys()
+    },
+    setRaceBoost(down: boolean) {
+      walkway?.setBoost(down)
+    },
+    setRaceCoinListener(fn: ((n: number) => void) | undefined) {
+      walkway?.setCoinListener(fn)
+    },
+    raceHud() {
+      return walkway?.raceHud() ?? null
+    }, dispose }
 }

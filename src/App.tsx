@@ -14,6 +14,14 @@ import type { InputMode } from './inputMode'
 import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
+import { CityUi } from './cityUi'
+import {
+  advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, foodItemIds, localDay, newQuest,
+  questRewardXu, resetQuestIfNewDay, spend, walletDelta,
+  type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
+} from './cityGame'
+import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { cityStops, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -190,6 +198,52 @@ export function App() {
   const fishButton = useRef<HTMLButtonElement>(null)
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
+  const [atNursingHome, setAtNursingHome] = useState(false)
+  const [cityStop, setCityStop] = useState<CityStop | null>(null)
+  const [wallet, setWallet] = useState<Wallet>(() => {
+    const saved = readSetting(xuStorageKey)
+    return createWallet(saved === null ? undefined : Number(saved))
+  })
+  const [owned, setOwned] = useState<Owned>(() => {
+    try {
+      const raw = readSetting('badminton-arcade.owned')
+      return raw ? JSON.parse(raw) as Owned : {}
+    } catch {
+      return {}
+    }
+  })
+  const [cityQuest, setCityQuest] = useState<QuestState>(() => {
+    try {
+      const raw = readSetting('badminton-arcade.quest')
+      return raw ? resetQuestIfNewDay(JSON.parse(raw) as QuestState, localDay()) : newQuest(localDay())
+    } catch {
+      return newQuest(localDay())
+    }
+  })
+  // One ledger for every Xu change. Earn, spend, shop and quest rewards all go
+  // through updateWallet, so two events in the same tick add up instead of
+  // overwriting each other. prevXu mirrors the committed balance, hudXu feeds
+  // the coin floater.
+  const walletRef = useRef(wallet)
+  const prevXu = useRef(wallet.xu)
+  const hudXu = useRef(wallet.xu)
+  const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
+  const [walletOpen, setWalletOpen] = useState(false)
+  const [passport, setPassport] = useState<Passport>(() => {
+    try {
+      const raw = readSetting('badminton-arcade.passport')
+      return raw ? createPassport(JSON.parse(raw) as StampId[]) : createPassport()
+    } catch {
+      return createPassport()
+    }
+  })
+  const [nursingOpen, setNursingOpen] = useState(false)
+  const [atWheelchairRace, setAtWheelchairRace] = useState(false)
+  const [raceCard, setRaceCard] = useState(false)
+  const [raceRunning, setRaceRunning] = useState(false)
+  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
+  const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
+  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -287,6 +341,9 @@ export function App() {
         onFishingSpot: setAtFishingSpot,
         onStringCounter: setAtStringCounter,
         onJuiceCounter: setAtJuiceCounter,
+        onNursingHome: setAtNursingHome,
+        onWheelchairRace: setAtWheelchairRace,
+        onCityStop: setCityStop,
         onGateApproach: (near) => {
           if (!near) return
           joystickPointer.current = null
@@ -522,6 +579,126 @@ export function App() {
     saveSetting(gripSettingKey, next)
     setGrip(next)
     controller.current?.setGripColor(next === 'lilac' ? lilacGrip : undefined)
+  }
+
+  // Coin HUD: float the signed change and pulse the pill whenever the wallet moves.
+  useEffect(() => {
+    const delta = walletDelta({ xu: hudXu.current }, wallet)
+    hudXu.current = wallet.xu
+    if (!delta) return
+    setCoinDelta({ value: delta, id: Date.now() })
+    const id = window.setTimeout(() => setCoinDelta(null), 900)
+    return () => window.clearTimeout(id)
+  }, [wallet])
+
+  function updateWallet(change: (current: Wallet) => Wallet) {
+    const next = change(walletRef.current)
+    if (next.xu === walletRef.current.xu) return
+    walletRef.current = next
+    prevXu.current = next.xu
+    setWallet(next)
+    saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function handleBuyItem(item: ShopItem) {
+    const result = buyItem(walletRef.current, owned, item)
+    if (!result.ok) return
+    updateWallet(() => result.wallet)
+    setOwned(result.owned)
+    saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
+    if (item.id === 'banh-mi') advanceCity('bread')
+    grantStamp(foodItemIds.includes(item.id) ? 'eat' : 'shop')
+  }
+
+  function handleSpend(price: number) {
+    const paid = spend(walletRef.current, price)
+    if (paid.ok) updateWallet(() => paid.wallet)
+  }
+
+  // Earns through the ledger so rapid race-coin pickups never go stale.
+  function earnXu(amount: number) {
+    if (amount <= 0) return
+    updateWallet((current) => earn(current, amount))
+  }
+
+  function startGrandPrix() {
+    if (raceRunning) return
+    controller.current?.unlockAudio()
+    advanceCity('race')
+    grantStamp('race')
+    controller.current?.setRaceCoinListener(earnXu)
+    setRaceCard(true)
+    setRaceResult(null)
+    setRaceHud(null)
+    setRaceRunning(true)
+    controller.current?.startWheelchairRace().then((result) => {
+      setRaceRunning(false)
+      controller.current?.setRaceUnderwaterAudio(false)
+      if (result.aborted || result.seconds <= 0) {
+        // Quit mid-lap or a failed build: coins already picked up stay
+        // earned, but no placement prize and no best time are recorded.
+        setRaceResult(null)
+        setRaceHud(null)
+        return
+      }
+      setRaceResult(result)
+      const prize = racePrizeFor(result)
+      if (prize > 0) earnXu(prize)
+      if (!raceRecorded(result)) return
+      const candLap = result.bestLap ?? result.seconds
+      const cur = parseBestTime(readSetting(grandPrixBestKey))
+      const nextBest = cur
+        ? { lap: Math.min(cur.lap, candLap), total: Math.min(cur.total, result.seconds) }
+        : { lap: candLap, total: result.seconds }
+      if (!cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total) {
+        saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
+        setGpBest(nextBest)
+      }
+    }).catch(() => {
+      setRaceRunning(false)
+      controller.current?.setRaceUnderwaterAudio(false)
+    })
+  }
+
+  function quitGrandPrix() {
+    if (!raceRunning) return
+    controller.current?.setRaceSteer(0)
+    controller.current?.setRaceBoost(false)
+    controller.current?.quitWheelchairRace()
+  }
+
+  useEffect(() => {
+    if (!raceRunning) return
+    const id = window.setInterval(() => {
+      const h = controller.current?.raceHud()
+      if (h) {
+        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater })
+        controller.current?.setRaceUnderwaterAudio(h.underwater)
+      }
+    }, 120)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code === 'Escape') quitGrandPrix()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [raceRunning])
+
+  function grantStamp(id: StampId) {
+    const next = collectStamp(passport, id)
+    if (next === passport) return
+    setPassport(next)
+    saveSetting('badminton-arcade.passport', JSON.stringify(next.stamps))
+  }
+
+  function advanceCity(step: QuestStepId) {
+    const next = advanceQuest(cityQuest, step)
+    if (next === cityQuest) return
+    setCityQuest(next)
+    saveSetting('badminton-arcade.quest', JSON.stringify(next))
+    if (next.done) updateWallet((current) => earn(current, questRewardXu))
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -1033,6 +1210,20 @@ export function App() {
       <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
+        {walking && (
+          <div className="coin-hud">
+            <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={`Ví ${wallet.xu} Xu`}>
+              <span aria-hidden="true">🪙</span>
+              <b>{wallet.xu}</b>
+              {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+            </button>
+            {coinDelta && (
+              <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
+              </span>
+            )}
+          </div>
+        )}
         {phase === 'playing' && pvp.active && pvpCountdown && (
           <div className="pvp-countdown" role="status" aria-live="assertive">
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
@@ -1080,10 +1271,18 @@ export function App() {
             {desktop && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
             </p>}
-            <div className="lobby-zoom" aria-label="Camera zoom">
-              <button className="view-button" type="button" aria-label="Recenter camera" title="Recenter camera" onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
-              <button className="view-button" type="button" aria-label="Zoom out" onClick={() => controller.current?.zoomLobby(190)}>−</button>
-              <button className="view-button" type="button" aria-label="Zoom in" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
+            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
+              onBuy={handleBuyItem}
+              onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
+              onAdvance={advanceCity}
+              onStamp={grantStamp}
+              onWish={() => handleSpend(1)}
+              onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
+              onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
+            <div className="lobby-zoom" aria-label="Thu phóng camera">
+              <button className="view-button" type="button" aria-label="Căn lại camera" title="Căn lại camera" onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
+              <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
+              <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
             </div>
             <div className="lobby-controls">
               {atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
@@ -1094,6 +1293,19 @@ export function App() {
                 controller.current?.sipJuice()
               }}>
                 Drink Orange Juice
+              </button>}
+              {atNursingHome && <button type="button" className="primary" onClick={() => {
+                setNursingOpen(true)
+                advanceCity('deliver')
+                grantStamp('visit')
+              }}>
+                Thăm viện dưỡng lão
+              </button>}
+              {atWheelchairRace && <button type="button" className="primary" onClick={() => {
+                controller.current?.unlockAudio()
+                setRaceCard(true)
+              }}>
+                Đua xe lăn cùng các cụ
               </button>}
               <div className="view-controls">
                 {!inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label="Choose an activity">
@@ -1113,6 +1325,92 @@ export function App() {
                 {(inHall || onDeck) && !trip && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Enter Ship Court' : 'Enter Court'}</button>}
               </div>
             </div>
+            {atNursingHome && nursingOpen && (
+              <div className="nursing-card" role="dialog" aria-label="Viện dưỡng lão Bình Minh">
+                <p className="nursing-kicker">Khu phố Bình Minh</p>
+                <h2>Viện dưỡng lão Bình Minh</h2>
+                <p>34 cụ đang an cư nơi cuối phố. Sân vườn có ghế đá, giàn hoa và một cụ đang ngồi hóng nắng, vẫy tay chào bạn.</p>
+                <ul>
+                  <li>6:00 — Lớp dưỡng sinh ngoài vườn</li>
+                  <li>15:00 — Tiệc trà, nghe nhạc xưa</li>
+                  <li>17:30 — Cả viện ra sân ngắm hoàng hôn</li>
+                </ul>
+                <button type="button" className="primary" onClick={() => setNursingOpen(false)}>Chào các cụ, hẹn gặp lại</button>
+              </div>
+            )}
+            {raceCard && !raceRunning && (
+              <div className="nursing-card race-card" role="dialog" aria-label="Đường đua xe lăn Bình Minh">
+                <p className="nursing-kicker">Sân đua xe lăn Bình Minh · ven biển</p>
+                <h2>Đường đua xe lăn</h2>
+                {raceResult ? (
+                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho một vòng Grand Prix từ sân đua ra biển và quay lại. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                ) : (
+                  <p>Grand Prix Bình Minh: một vòng duy nhất mở đầu và kết thúc ngay tại sân đua ven biển này — vòng quanh thành phố trên trời để ngắm cảnh, xoắn ốc trên biển, rồi lặn xuống đường đua dưới lòng biển giữa cá và san hô trước khi quay về vạch xuất phát. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
+                )}
+                <ul>
+                  <li>Cổng xuất phát kẻ ô ngay trong sân đua, leo lên trời rồi lượn lên xuống như tàu lượn</li>
+                  <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
+                  <li>Xe tự chạy thẳng: phải lái vào cua để bám đường; chạm mép thì xe dừng bám ở mép, bấm ngược hướng để lái vào giữa chạy tiếp</li>
+                  <li>Đá nằm trên đường: đụng vào xe dừng lại, lái vòng qua rồi chạy tiếp</li>
+                  <li>Một vòng duy nhất, đích đến ngay dưới cổng sân đua</li>
+                </ul>
+                {raceResult && (
+                  <p className="race-result-meta">
+                    Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
+                    Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
+                    {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
+                  </p>
+                )}
+                {!raceResult && gpBest && (
+                  <p className="race-result-meta">Kỷ lục của bạn: {formatBestTime(gpBest)}</p>
+                )}
+                {!raceResult && (
+                  <>
+                    <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
+                  </>
+                )}
+                {raceResult && (
+                  <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
+                )}
+                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
+                  Cảm ơn các cụ
+                </button>
+              </div>
+            )}
+            {raceRunning && (
+              <>
+                <div className="race-hudbar" role="status">
+                  <span>🏁 Hạng {raceHud?.place ?? 1}/3 · Vòng {raceHud?.lap ?? 1}/1{raceHud?.underwater ? ' · 🌊 Dưới biển' : ''}{raceHud?.rock ? ' · 🪨 Đụng đá!' : raceHud?.edge ? ' · ⚠ Chạm mép!' : ''}</span>
+                  {raceHud && (
+                    <div className="race-progress">
+                      {raceHud.progress.map((p, i) => (
+                        <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
+                      ))}
+                    </div>
+                  )}
+                  <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label="Thoát khỏi đường đua">✕ Thoát</button>
+                </div>
+                <div className="race-controls">
+                  <button type="button" className="race-pad" aria-label="Lái sang trái"
+                    onPointerDown={() => controller.current?.setRaceSteer(-1)}
+                    onPointerUp={() => controller.current?.setRaceSteer(0)}
+                    onPointerLeave={() => controller.current?.setRaceSteer(0)}
+                    onPointerCancel={() => controller.current?.setRaceSteer(0)}>◀</button>
+                  <button type="button" className="primary" aria-label="Giữ để tăng tốc"
+                    onPointerDown={() => controller.current?.setRaceBoost(true)}
+                    onPointerUp={() => controller.current?.setRaceBoost(false)}
+                    onPointerLeave={() => controller.current?.setRaceBoost(false)}
+                    onPointerCancel={() => controller.current?.setRaceBoost(false)}>
+                    Đạp mạnh!
+                  </button>
+                  <button type="button" className="race-pad" aria-label="Lái sang phải"
+                    onPointerDown={() => controller.current?.setRaceSteer(1)}
+                    onPointerUp={() => controller.current?.setRaceSteer(0)}
+                    onPointerLeave={() => controller.current?.setRaceSteer(0)}
+                    onPointerCancel={() => controller.current?.setRaceSteer(0)}>▶</button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {menuOpen && (
@@ -1348,6 +1646,24 @@ export function App() {
           Effects <b>{reduced ? 'Off' : 'On'}</b>
         </button>
       </footer>
+
+      {walletOpen && (
+        <div className="overlay sheet-overlay" role="dialog" aria-modal="true" aria-label="Ví Bình Minh">
+          <div className="panel sheet">
+            <div className="sheet-head">
+              <h2>Ví Bình Minh</h2>
+              <button className="sheet-close" type="button" aria-label="Đóng" onClick={() => setWalletOpen(false)}>✕</button>
+            </div>
+            <p className="wallet-balance">🪙 <b>{wallet.xu}</b> Xu</p>
+            <ul className="wallet-earn">
+              <li>Đua xe lăn, câu cá và thả diều có thưởng Xu.</li>
+              <li>Hoàn thành “Một ngày ở Bình Minh” được 50 Xu.</li>
+              <li>Tiêu Xu ở tạp hoá, quán phở và cà phê.</li>
+            </ul>
+          </div>
+        </div>
+      )}
+
     </main>
     {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
   </>)

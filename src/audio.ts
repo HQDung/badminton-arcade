@@ -8,9 +8,11 @@ export type FishingSound = 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' 
 export function makeCourtAudio() {
   let context: AudioContext | undefined
   let master: GainNode
+  let muffleFilter: BiquadFilterNode
   let room: ConvolverNode
   let noise: AudioBuffer
   let muted = false
+  let muffled = false
   let restoreSession: (() => void) | undefined
 
   function useMediaVolume() {
@@ -87,7 +89,13 @@ export function makeCourtAudio() {
         context = new AudioContext()
         master = context.createGain()
         master.gain.value = masterVolume
-        master.connect(context.destination)
+        // Everything reaches the speakers through this lowpass so the
+        // race can muffle the world while the chair is underwater.
+        muffleFilter = context.createBiquadFilter()
+        muffleFilter.type = 'lowpass'
+        muffleFilter.frequency.value = muffled ? 550 : 20000
+        master.connect(muffleFilter)
+        muffleFilter.connect(context.destination)
 
         room = context.createConvolver()
         const impulse = context.createBuffer(2, Math.floor(context.sampleRate * 0.7), context.sampleRate)
@@ -183,6 +191,11 @@ export function makeCourtAudio() {
 
   return {
     unlock,
+    setMuffled(value: boolean) {
+      if (value === muffled) return
+      muffled = value
+      if (context) muffleFilter.frequency.setTargetAtTime(value ? 550 : 20000, context.currentTime, 0.08)
+    },
     setMuted(value: boolean) {
       muted = value
       if (value) restoreSession?.()

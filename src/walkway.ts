@@ -25,6 +25,7 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMesh.pure'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
+import { makeCity } from './city'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
@@ -43,7 +44,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, plaza, roof, roofHeight, scenery, shelter, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -259,8 +260,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }
   }
   const rightRailX = plaza.x1 - 0.18
-  sideRail(-rightRailX, aisleEndZ, festivalWalk.z0)
-  sideRail(-rightRailX, festivalWalk.z1, plaza.z1)
+  // Left railing splits around the city gate opening and its "KHU PHỐ" arch.
+  sideRail(-rightRailX, aisleEndZ, Math.min(cityGate.z0, festivalWalk.z0))
+  sideRail(-rightRailX, Math.max(cityGate.z1, festivalWalk.z1), plaza.z1)
+  sideRail(rightRailX, aisleEndZ, 27.4)
+  sideRail(rightRailX, 34.6, plaza.z1)
   block('#8d6447', -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
   block('#9e6b48', -28, -0.02, festivalZ, 6, 0.16, 10)
   for (let x = -30.85; x < -18.15; x += 0.3) {
@@ -513,10 +517,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const oceanMat = paint('sunset ocean surface', '#ffffff')
   oceanMat.diffuseTexture = makeOceanRippleTexture(scene, 34, 30).texture
   oceanMat.specularColor = Color3.Black()
-  const oceanMesh = CreateGround('sunset ocean surface', { width: 340, height: 300 }, scene)
+  // Wide enough that the sky track's west hairpin and north sea leg never
+  // look past the edge of the water into empty clear colour.
+  const oceanMesh = CreateGround('sunset ocean surface', { width: 560, height: 340 }, scene)
   const oceanSunGlint = new OceanSunGlint(oceanMat,
     [[0, islandCentre, plaza.x1 + 1.1, islandLength / 2], westBank, eastBank], 21.65 + balconyOffset)
-  oceanMesh.position.set(0, seaY, 18)
+  oceanMesh.position.set(-80, seaY, 30)
   oceanMesh.material = oceanMat
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
@@ -537,18 +543,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunMesh.isPickable = false
   sunMesh.freezeWorldMatrix()
 
-  // Offset the summits from the entrance and layer the islands along the seaward sightlines.
+  // Only a few mountains remain: two distant horizon silhouettes that
+  // never cross a moving sightline, plus one low cone at the spiral's
+  // centre (-120, 96) whose peak sits below the lowest loop of the sky
+  // spiral, so the ribbon circles the mountain without it ever blocking
+  // the chase view. The nearer ranges that crowded the district and
+  // the race corridors were removed.
   const backdropMesh = makeMountainBackdrop(scene, solid, 'sea side mountain backdrop', [
     { x: -53, z: -98, width: 85, depth: 53, height: 46, turn: -0.12, haze: 0.58 },
-    { x: 42, z: -105, width: 94, depth: 55, height: 45, turn: 0.24, haze: 0.64 },
-    { x: -43, z: -67, width: 68, depth: 42, height: 34, turn: 0.24 },
-    { x: 47, z: -71, width: 74, depth: 45, height: 36, turn: -0.42 },
-    { x: -103, z: 39, width: 82, depth: 62, height: 39, turn: 0.75, haze: 0.60 },
-    { x: 104, z: 54, width: 83, depth: 59, height: 39, turn: -0.6, haze: 0.55 },
-    { x: -65, z: 67, width: 73, depth: 58, height: 35, turn: -1.08 },
-    { x: 67, z: 76, width: 78, depth: 59, height: 38, turn: 0.85 },
     { x: -6, z: 121, width: 103, depth: 62, height: 48, turn: -0.35, haze: 0.62 },
-    { x: 5, z: 96, width: 63, depth: 36, height: 29, turn: 0.19, haze: 0.19 },
+    { x: -120, z: 96, width: 56, depth: 44, height: 15, turn: 0.3, haze: 0.25 },
   ])
 
   const endRailWidth = plaza.x1 - stadiumHalfWidth
@@ -575,6 +579,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, courtyardParts),
     (mesh, hex) => { courtyardParts.push(tint(mesh, hex)) },
     (stall) => { courtyardParts = stall ? stallParts[stall] : fillers })
+
+  // Khu phố Bình Minh: the city district across the footbridge, led by the nursing home.
+  const city = makeCity(scene, geometry,
+    (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat))
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -838,6 +846,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   setLanternGlow(0)
 
   const merge = (parts: Mesh[], material: Mesh['material']) => {
+    // 32-bit indices: the merged filler batch passes 65536 vertices, where
+    // the default 16-bit merge fails and returns null.
     const mesh = Mesh.MergeMeshes(parts, true, true)!
     mesh.material = material
     mesh.isPickable = false
@@ -895,6 +905,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const lighthouse = merge(reef, solid)
   lighthouse.name = 'festival headland lighthouse'
   const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.winMat)
+  const cityWindowsMerged = merge(city.windows, glow)
   const cloudMeshes = [
     merge(courtyard.sunsetClouds, courtyard.sunsetClouds[0].material),
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
@@ -902,7 +913,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const rendered: Mesh[] = [
     skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
     fillersMerged, lampsMerged, gateSignMesh,
-    villageWindowsMerged, lighthouse,
+    villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
   ]
@@ -920,7 +931,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
   glowLayer.intensity = 0.38
-  for (const mesh of [lanternMesh, sunMesh, villageWindowsMerged, lampsMerged]) {
+  for (const mesh of [lanternMesh, sunMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged]) {
     glowLayer.addIncludedOnlyMesh(mesh)
   }
   // Per-mesh bloom strength: keep the sun from blowing out into a white disc.
@@ -929,6 +940,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     [lampsMerged, 0.5],
     [lanternMesh, 1.0],
     [villageWindowsMerged, 0.8],
+    [cityWindowsMerged, 0.75],
   ])
   const glowWhite = Color3.White()
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
@@ -1471,6 +1483,15 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     stringAt: courtyard.stringAt,
     animateVisitors,
     setLanternGlow,
+    startRace: city.startRace,
+    quitRace: city.quitRace,
+    boostRace: city.boostRace,
+    setSteer: city.setSteer,
+    setBoost: city.setBoost,
+    racerPose: city.racerPose,
+    setCoinListener: city.setCoinListener,
+    raceHud: city.raceHud,
+    setUnderwaterQuality: city.setUnderwaterQuality,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
