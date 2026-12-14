@@ -129,7 +129,8 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
   run.limit = level.seconds * 1000
   run.guided = run.anchor = false
   const pool = run.fish
-  const pace = regions[area].pace * (level.metric === 'combo' ? 0.82 : 1)
+  const pace = level.coast ? (1.16 + (area - 4) * 0.022 + (level.coast.pace - 1) * 0.4) * (level.metric === 'combo' ? 0.86 : 1)
+    : regions[area].pace * (level.metric === 'combo' ? 0.82 : 1)
   function lane(kind: CatchKind, y: number, speed: number, span: number): Fish {
     const index = pool.findIndex(f => f.kind === kind && !f.visitor)
     if (index < 0) throw new Error('Missing fishing lane: ' + kind)
@@ -138,7 +139,8 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
   }
   if (level.coast) {
     const coast = level.coast
-    run.voyage = { coast, tool: level.tool, progress: 0, landings: 0, contact: 0, until: 0, charges: 0, powered: false, gates: [0, 0], saved: false }
+    run.voyage = { coast, tool: level.tool, progress: 0, landings: 0, contact: 0, until: 0, charges: 0, powered: false, gates: [0, 0], saved: false,
+      pins: 3, holdMs: 0, restMs: 0, errors: 0, rehookUntil: 0, heat: 0, shortPull: false }
     // Each species has a distinct motion and Forma model. Reuse the small/giant reel physics.
     run.fish = []
     const lanes = level.boss ? [364] : stage === 58 ? [240, 332, 395, 458] : [233, 303, 376, 454]
@@ -152,7 +154,12 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
       })
     }
     if (level.tool) run.fish.push({ ...lane('shield', 177, 0.0016, 96), tool: level.tool, visitor: true })
-    if (level.hazard) run.fish.push(lane(level.hazard, 340, 0.00113, 175))
+    if (level.hazard) {
+      const guardsTool = level.tool === 'orb' || level.tool === 'key'
+      run.fish.push(lane(level.hazard, guardsTool ? 148 : 266, 0.00145, guardsTool ? 80 : 184))
+    }
+    if (stage === 31) run.fish.push(lane('minnow', 340, 0.0015, 182))
+    if (stage >= 41 && !level.boss && stage !== 59) run.fish.push(lane('tire', 413, 0.00108, 218))
     if (stage === 59) run.fish.push({ ...lane('puffer', 340, 0.001, 184), species: 'Jellyfish', lane: 340 })
     return run
   }

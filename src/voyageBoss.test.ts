@@ -1,0 +1,157 @@
+import { expect, it } from 'vitest'
+import { pondRun } from './fishing'
+import { castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
+import { pondStars } from './pond.hot'
+import { pinDuration, useTool } from './voyage.hot'
+import { requiredPull } from './voyageBoss.hot'
+
+const fresh = { motor: false, album: 0 }
+
+function fight(stage: number, seed = 10) {
+  const run = pondRun(seed, fresh, stage)
+  const boss = run.fish[0]
+  boss.offset = boss.speed = 0
+  run.fish = [boss]
+  castFishing(run)
+  stepFishing(run, 1000)
+  expect(run.phase).toBe('fight')
+  stepFishing(run, run.beatAt - run.motion)
+  return run
+}
+
+function cleanPull(run: ReturnType<typeof fight>) {
+  const cycle = fightCycle(run)
+  const hold = run.voyage!.holdMs
+  run.held = true
+  stepFishing(run, hold)
+  expect(fishingFightCue(run)).toBe('release')
+  run.held = false
+  stepFishing(run, cycle - hold)
+}
+
+it('matches smaller voyage targets and keeps the tool radius', () => {
+  const run = pondRun(1, fresh, 30)
+  expect(fishingRadius(run.fish[0], 0)).toBe(23)
+  expect(fishingRadius(run.fish.find(f => f.tool)!, 0)).toBe(32)
+  expect(fishingRadius(pondRun(1, fresh, 25).fish[0], 0)).toBe(25)
+  expect(fishingRadius(pondRun(1, fresh, 32).fish[0], 0)).toBe(36)
+})
+
+it('ends the pin challenge after the third effect expires', () => {
+  const run = pondRun(1, fresh, 30)
+  const pin = run.fish.find(f => f.tool)!
+  run.started = true
+  for (let i = 2; i >= 0; i--) {
+    useTool(run, pin)
+    expect(run.voyage!.pins).toBe(i)
+    stepFishing(run, pinDuration - 10)
+    expect(run.phase).toBe('aim')
+    stepFishing(run, 10)
+  }
+  expect(pin.readyAt).toBe(Infinity)
+  expect(run.phase).toBe('done')
+  expect(pondStars(run)).toBe(0)
+})
+
+it.each(Array.from({length: 13}, (_, i) => 20 + 4 * i))('rejects automatic 800ms pulls on boss %i', stage => {
+  const run = fight(stage)
+  for (let i = 0; i < 900 && run.phase === 'fight'; i++) {
+    const age = run.motion - run.beatAt
+    run.held = age >= 160 && age < 960
+    stepFishing(run, 20)
+  }
+  expect(run.feedback).toBe('escaped')
+  expect(run.bossLanded).toBe(false)
+})
+
+it.each([20, 48, 56, 68])('preserves clean pulls only for a timely stage %i rehook', stage => {
+  for (const timely of [true, false]) {
+    const run = fight(stage)
+    cleanPull(run)
+    cleanPull(run)
+    expect(run).toMatchObject({ phase: 'aim', cleanBeats: 2, caught: null })
+    stepFishing(run, timely ? 1100 : run.voyage!.rehookUntil - run.motion + 10)
+    run.angle = 0
+    expect(fishingAimTarget(run)).toBe(0)
+    castFishing(run)
+    stepFishing(run, 900)
+    expect(run).toMatchObject({ phase: 'fight', cleanBeats: timely ? 2 : 0 })
+    expect(run.voyage!.rehookUntil).toBe(0)
+  }
+})
+
+it('varies seeded holds and rejects an underfilled armor break', () => {
+  const run = fight(24)
+  expect(run.voyage!.holdMs).toBe(fight(24).voyage!.holdMs)
+  expect(run.voyage!.holdMs).not.toBe(fight(24, 31).voyage!.holdMs)
+  const duration = requiredPull(run) - 10
+  run.held = true
+  stepFishing(run, duration)
+  run.held = false
+  stepFishing(run, fightCycle(run) - duration)
+  expect(run.cleanBeats).toBe(0)
+  expect(run.voyage!.shortPull).toBe(true)
+})
+
+it('refreezes a partial break, cools a hot line and drains line upstream', () => {
+  for (const stage of [40, 44, 64]) {
+    const run = fight(stage)
+    run.held = true
+    stepFishing(run, 600)
+    const heat = run.voyage!.heat
+    run.held = false
+    stepFishing(run, 100)
+    if (stage === 40) expect(run.beatPull).toBe(0)
+    if (stage === 44) expect(run.voyage!.heat).toBeLessThan(heat)
+    if (stage === 64) expect(run.beatPull).toBeCloseTo(530)
+  }
+})
+
+it('loses a clean pull to the claw on a late release', () => {
+  const run = fight(52)
+  cleanPull(run)
+  expect(run.cleanBeats).toBe(1)
+  run.held = true
+  stepFishing(run, run.voyage!.holdMs + 280)
+  expect(run).toMatchObject({ cleanBeats: 0, slips: 1 })
+})
+
+it('does not highlight or score the striped blocker as a Perfect in stage 31', () => {
+  const run = pondRun(12, fresh, 31)
+  const blocker = run.fish.find(f => !f.species && f.kind === 'minnow')!
+  blocker.offset = blocker.speed = 0
+  run.fish = [blocker]
+  stepFishing(run, 10)
+  run.angle = 0
+  expect(fishingAimTarget(run)).toBe(0)
+  expect(fishingAimTarget(run, 0, true)).toBe(-1)
+  castFishing(run)
+  stepFishing(run, 800)
+  expect(run).toMatchObject({ feedback: 'decoy', perfects: 0, voyage: { errors: 1, landings: 0 } })
+})
+
+it('keeps a release grace period at full heat', () => {
+  const run = fight(44)
+  run.held = true
+  stepFishing(run, run.voyage!.holdMs + 190)
+  expect(run.voyage!.heat).toBe(100)
+  expect(run.slips).toBe(0)
+  stepFishing(run, 10)
+  expect(run.slips).toBe(1)
+})
+
+it('keeps the dragon inside the water during a lateral surge', () => {
+  const run = fight(32)
+  run.distance = 320
+  run.angle = 0.7
+  stepFishing(run, fightCycle(run) / 2)
+  expect(run.hookX).toBeLessThanOrEqual(556)
+})
+
+it('requires a mistake-free trip for the third voyage star', () => {
+  const run = pondRun(12, fresh, 33)
+  run.voyage!.landings = 5
+  expect(pondStars(run)).toBe(3)
+  run.voyage!.errors++
+  expect(pondStars(run)).toBe(2)
+})

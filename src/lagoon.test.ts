@@ -5,8 +5,9 @@ import { Material } from '@babylonjs/core/Materials/material'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import { afterEach, expect, it, vi } from 'vitest'
-import { blockSchool, configureLagoon, loadSchool, loadVoyage, selectVoyage } from './lagoon'
+import { type Lagoon, blockSchool, configureLagoon, loadSchool, loadVoyage, selectVoyage } from './lagoon'
 import { actorCell, drawActor, renderLagoon, voyageColumn } from './lagoon.hot'
+import { drawFishing } from './fishingArt.hot'
 import { pondRun } from './fishing'
 import { pondStages } from './pond.hot'
 import spec from './assets/fishing/lagoon.json'
@@ -77,6 +78,24 @@ it('routes the original Forma regions to all models including four bosses', () =
   }
   expect(slots).toEqual(new Set(Array.from({ length: 15 }, (_, i) => i)))
   expect(bosses).toEqual([3, 4, 5, 6])
+})
+
+it.each([4, 8, 12, 16])('keeps the stage %i boss model during the splash', stage => {
+  const run = pondRun(11, progress, stage)
+  run.phase = 'splash'
+  run.feedback = 'splash'
+  run.feedbackAt = run.motion
+  run.runaway = run.fish[0]
+  run.runaway.readyAt = Infinity
+  const slot = actorCell(run, run.runaway)
+  const canvas = { width: 640 } as HTMLCanvasElement
+  const lagoon = { canvas, loaded: true, ready: true, updated: run.motion / 1000, night: run.spot === 'night', struggle: false } as Lagoon
+  const drawImage = vi.fn()
+  const noop = () => {}
+  const ctx = new Proxy({ drawImage }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  const art = { light: canvas, shore: canvas, sea: canvas, fish: canvas }
+  drawFishing(ctx, canvas, run, false, 1, 1, null, 1, art, 0, 1, null, null, null, lagoon)
+  expect(drawImage).toHaveBeenCalledWith(canvas, slot % 4 * 128, Math.floor(slot / 4) * 128, 128, 128, -63, -63, 126, 126)
 })
 
 it('reuses rendered frames, refreshes on a region change and falls back on context loss', async () => {

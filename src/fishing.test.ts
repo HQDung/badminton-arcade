@@ -105,7 +105,7 @@ describe('Sunset Catch', () => {
     for (let i = 0; i < 2; i++) {
       run.held = true
       stepFishing(run, 800)
-      expect(fishingFightCue(run)).toBe('warning')
+      expect(fishingFightCue(run)).toBe('pull')
       stepFishing(run, 800)
       expect(fishingFightCue(run)).toBe('release')
       run.held = false
@@ -303,7 +303,7 @@ describe('festival giants', () => {
         expect(fishingFightCue(run)).toBe('pull')
         run.held = true
         stepFishing(run, 900)
-        expect(fishingFightCue(run)).toBe('warning')
+        expect(fishingFightCue(run)).toBe('pull')
         run.held = false
         stepFishing(run, 5000)
         expect(run.beatPull).toBe(900)
@@ -321,13 +321,13 @@ describe('festival giants', () => {
     }
   })
 
-  it('warns 800 ms before thrashing, scores two clean pulls once and unlocks the belt', () => {
+  it('switches directly from hold to release, scores two clean pulls once and unlocks the belt', () => {
     const run = hookGiant()
     expect(fishingFightCue(run)).toBe('pull')
     stepFishing(run, 630 - (run.motion - run.beatAt))
-    expect(fishingFightCue(run)).toBe('warning')
+    expect(fishingFightCue(run)).toBe('pull')
     stepFishing(run, 790)
-    expect(fishingFightCue(run)).toBe('warning')
+    expect(fishingFightCue(run)).toBe('pull')
     stepFishing(run, 10)
     expect(fishingFightCue(run)).toBe('release')
     for (let i = 0; i < 450 && run.phase === 'fight'; i++) {
@@ -397,16 +397,13 @@ describe('festival giants', () => {
     }
   })
 
-  it('gives each giant its own readable warning time and ends idle fights within three beats', () => {
-    const rhythms = [630, 780, 500, 720]
-    for (let index = 0; index < rhythms.length; index++) {
+  it('gives each giant its own release time and ends idle fights within three beats', () => {
+    const releaseTimes = [1430, 1580, 1300, 1520]
+    for (let index = 0; index < releaseTimes.length; index++) {
       const run = hookGiant({ motor: false, album: (1 << index) - 1 })
-      const warning = rhythms[index]
-      stepFishing(run, run.beatAt + warning - run.motion - 10)
+      stepFishing(run, run.beatAt + releaseTimes[index] - run.motion - 10)
       expect(fishingFightCue(run)).toBe('pull')
       stepFishing(run, 10)
-      expect(fishingFightCue(run)).toBe('warning')
-      stepFishing(run, 800)
       expect(fishingFightCue(run)).toBe('release')
       stepFishing(run, 6500)
       expect(run).toMatchObject({ phase: 'aim', score: 50, beats: 3, cleanBeats: 0 })

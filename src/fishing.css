@@ -131,7 +131,6 @@ html:has(.fishing) { overflow: hidden; }
 }
 .fishing-coach[data-coast="true"] { top: auto; bottom: 4%; transform: translateX(-50%); }
 .fishing-coach[data-cue="pull"] { --cue: #d4f663; }
-.fishing-coach[data-cue="warning"] { --cue: #ffc461; }
 .fishing-coach[data-cue="release"] { --cue: #ff947c; }
 .fishing-coach[data-cue="rescue"] { top: 40%; --cue: #ffb5d2; box-shadow: 0 0 0 100vmax #08193040, 0 5px 0 #08193099; }
 .fishing-coach > span { font-size: 34px; color: var(--cue); }

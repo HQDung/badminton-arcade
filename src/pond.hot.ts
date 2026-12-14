@@ -23,7 +23,7 @@ export type Stage = {
   bonus?: 'shield' | 'chest' | 'clock' | 'magnet'
   boss?: 'grouper' | 'tuna' | 'shark'
   pulls?: number
-  // [cycle length, start of warning] in milliseconds for alternating pulls.
+  // [cycle length, start of fish surge] in milliseconds for alternating pulls.
   rhythm?: readonly [number, number, number, number]
 }
 
@@ -66,10 +66,17 @@ export function pondCount(run: FishingRun) {
   }
 }
 
+export function starTime(run: FishingRun, stars: 2 | 3) {
+  if (!run.voyage) return stars === 2 ? 5 : 12
+  const level = pondStages[run.stage - 1]
+  return Math.ceil(level.seconds * (stars === 2 ? 0.25 : level.boss ? 0.48 : 0.55))
+}
+
 export function pondStars(run: FishingRun) {
   if (!run.stage || pondCount(run) < pondStages[run.stage - 1].target) return 0
   const left = run.limit - run.elapsed
-  return 1 + Number(left >= 5000) + Number(left >= 12000 && !run.lostGrip && run.slips === 0)
+  const clean = !run.lostGrip && !run.slips && !run.voyage?.errors
+  return 1 + Number(left >= starTime(run, 2) * 1000) + Number(left >= starTime(run, 3) * 1000 && clean)
 }
 
 // Prioritize unfinished stages, then the lowest star rating in route order.

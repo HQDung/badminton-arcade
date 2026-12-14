@@ -34,7 +34,7 @@ it.each([1, 2, 3, 4])('can clear pond stage %i with timed casts on mobile', stag
         if (fish && !fish.visitor && (stage === 4 ? fish.kind === 'grouper' : stage === 2 ? fish.kind === 'puffer' :
           fish.kind !== 'boot')) castFishing(run)
       }
-      if (run.phase === 'fight') run.held = ['pull', 'warning'].includes(fishingFightCue(run))
+      if (run.phase === 'fight') run.held = fishingFightCue(run) === 'pull'
       stepFishing(run, 20)
     }
     expect(run.phase).toBe('done')
@@ -135,7 +135,7 @@ it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('clears adventu
           castFishing(run)
         }
       }
-      if (run.phase === 'fight') run.held = ['pull', 'warning'].includes(fishingFightCue(run))
+      if (run.phase === 'fight') run.held = fishingFightCue(run) === 'pull'
       stepFishing(run, 20)
     }
     expect(pondStars(run), 'seed ' + seed).toBeGreaterThan(0)
@@ -318,7 +318,7 @@ it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('keeps stage $s
         }
       }
       if (run.phase === 'fight') {
-        const pull = ['pull', 'warning'].includes(fishingFightCue(run))
+        const pull = fishingFightCue(run) === 'pull'
         if (holding !== pull) {
           holding = pull
           changedAt = t
@@ -368,7 +368,7 @@ it.each(pondStages.flatMap((s, i) => s.tool ? [i + 1] : []))('respawns the tool 
   expect(run.voyage!.landings).toBe(0)
   expect(run.score).toBe(0)
   expect(item.readyAt).toBeGreaterThan(run.motion)
-  stepFishing(run, 3700)
+  stepFishing(run, stage === 30 ? 6500 : 3700)
   expect(item.readyAt).toBe(0)
   expect(run.phase).toBe('aim')
 })
