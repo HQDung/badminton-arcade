@@ -1,10 +1,12 @@
-import { gear, type Loadout } from './fishingCharms'
+import { charmRanks, charms, gear, type Loadout } from './fishingCharms'
 import { pondStages } from './pond.hot'
 import { readJournal, type Journal } from './fishingJournal'
 import { readFestival, readRecords, type FishRecords } from './fishing'
 import { giantBits, type FestivalProgress, type Rod, type Spot } from './fishing.hot'
 
 interface FishingSave {
+  ranks?: number[]
+  legacyAdventure?: { pond: number[], adventureLoadout?: Loadout }
   adventureLoadout?: Loadout
   pond?: number[]
   journal?: Journal
@@ -27,7 +29,7 @@ const legacyPrefix = 'badminton-arcade.fishing-'
 function decode(raw: string | null): FishingSave {
   const save = raw ? JSON.parse(raw) : { version: 1, fishing: {} }
   const data = save?.fishing
-  if (save?.version !== 1 || !data || typeof data !== 'object' || Array.isArray(data)) {
+  if ((save?.version !== 1 && save?.version !== 2) || !data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Unsupported fishing save')
   }
   const photos: Record<string, string> = {}
@@ -38,9 +40,17 @@ function decode(raw: string | null): FishingSave {
   const { spot, rod } = data.setup ?? {}
   const pond = Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
       [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined
+  // Decode all source IDs before projecting to the active route. Keep the original
+  // adventure fields in the same atomic save on web and YouTube.
+  const legacyAdventure = save.version === 1 && pond
+    ? { pond: pond.slice(), adventureLoadout: data.adventureLoadout }
+    : data.legacyAdventure
+  const ranks = pond && charmRanks(pond, save.version === 1
+    ? Array.from({ length: charms.length }, (_, i) => pond[i * 4 + 3])
+    : Array.from({ length: charms.length }, (_, i) => [1,2,3].includes(data.ranks?.[i]) ? data.ranks[i] : 0))
   return {
-    pond,
-    adventureLoadout: pond && data.adventureLoadout !== undefined ? gear(pond, data.adventureLoadout).ids : undefined,
+    pond, ranks, legacyAdventure,
+    adventureLoadout: ranks && data.adventureLoadout !== undefined ? gear(ranks, data.adventureLoadout).ids : undefined,
     journal: data.journal ? readJournal(data.journal) : undefined,
     best: Number.isSafeInteger(data.best) && data.best > 0 ? data.best : 0,
     records: readRecords(JSON.stringify(data.records)),
@@ -55,7 +65,7 @@ function decode(raw: string | null): FishingSave {
 }
 
 function encode(fishing: FishingSave) {
-  return JSON.stringify({ version: 1, fishing })
+  return JSON.stringify({ version: 2, fishing })
 }
 
 export const webStorage: SaveStorage = {

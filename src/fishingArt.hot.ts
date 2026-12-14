@@ -1,5 +1,5 @@
 import { charmCell } from './fishingCharms'
-import { bossSwimX, lanternOpen } from './voyage.hot'
+import { lanternOpen } from './voyage.hot'
 import { drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
 import type { Lagoon } from './lagoon'
 import { drawActor, drawThief, renderLagoon } from './lagoon.hot'
@@ -8,7 +8,7 @@ import type { PondLight } from './pondLight'
 import { paintHarbour } from './voxelCatch.hot'
 import { paintItem, paintBlast, paintInk, danceFloor, discoShark, rodThief, spray } from './fishingShow.hot'
 import { paintTide, paintWake } from './tide.hot'
-import { isDebris, fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, hookRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
+import { diveMs, escapeMs, returnMs, struggleMs, tapRadius, isDebris, fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, hookRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
 function loaded(image: Atlas) {
@@ -73,7 +73,7 @@ const spriteRows = { minnow: 0, puffer: 1, gold: 2, boot: 3 }
 const giantColors = { grouper: '#456d7d', balloon: '#feab77', tuna: '#52aab5', whale: '#7d91bb' }
 const fishColors = { minnow: '#61d8ce', puffer: '#fa9e77', gold: '#ffd15d', boot: '#8f8583' }
 
-function projectY(y: number, skyScale: number, waterScale: number) {
+export function projectY(y: number, skyScale: number, waterScale: number) {
   return y <= waterline ? y * skyScale : waterline * skyScale + (y - waterline) * waterScale
 }
 
@@ -372,35 +372,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const fish = run.fish[i]
     if (!fishAvailable(run, fish, i) || fish === run.caught) continue
     const y = projectY(fish.y, skyScale, waterScale)
-    if (fish.readyAt !== 0) {
-      if (fish.kind === 'grouper' && run.voyage?.rehookUntil && run.stage >= 76 && fish.readyAt > run.motion) {
-        const x = bossSwimX(run, fish, fish.readyAt)
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.scale(unit, unit)
-        ctx.strokeStyle = run.stage === 76 ? '#f5dcff' : run.stage === 92 ? '#ffb692' : '#ffe18c'
-        ctx.lineWidth = 3
-        ctx.beginPath()
-        ctx.ellipse(0, 8, 36, 7, 0, 0, Math.PI * 2)
-        ctx.stroke()
-        ctx.beginPath()
-        if (run.stage === 76) {
-          ctx.arc(0, -12, 16, 0.45, 4.85)
-          ctx.quadraticCurveTo(-7, -7, 14, -5)
-        } else if (run.stage === 92) {
-          ctx.moveTo(-12, -18)
-          ctx.lineTo(0, -5)
-          ctx.lineTo(12, -18)
-        } else {
-          ctx.moveTo(-36, -7)
-          ctx.bezierCurveTo(-8, -7, -9, -37, 14, -24)
-          ctx.quadraticCurveTo(0, -23, 20, -7)
-        }
-        ctx.stroke()
-        ctx.restore()
-      }
-      continue
-    }
+    if (fish.readyAt !== 0) continue
     const size = fishingRadius(fish, run.phase === 'aim' ? run.elapsed : run.castElapsed)
     const spriteSize = fish.kind === 'minnow' ? 0.8 + size / 32 : fish.kind === 'boot' ? 1 : 1.18
     const beat = reduced ? 0 : time * (5 + fish.speed * 3600) + fish.offset * 5
@@ -512,7 +484,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillRect(fish.x - 8, y - 25, 4, 4)
       ctx.fillRect(fish.x + 5, y - 35, 5, 5)
     }
-    if (target === i && !hidden && !(run.stage === 48 && fish.species && run.voyage?.rehookUntil)) {
+    if (target === i && !hidden && !run.voyage?.rehookUntil) {
       const perfect = run.stage && !fish.visitor && swimming && !isGiant(fish.kind) && fishingAimTarget(run, 0, true) === i
       ctx.strokeStyle = isDebris(fish.kind) || (run.stage === 31 && !fish.species) || (run.stage === 59 && fish.species === 'Jellyfish') ? '#ffad99' : perfect ? '#73ffae' : '#fff0b6'
       ctx.lineWidth = 1.5 * pixelUnit
@@ -677,6 +649,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   if (run.phase === 'celebrate') {
     ctx.lineTo(rodX + 25 * unit, surface - 18 * unit)
     strokeLine(ctx, lineColor, pixelUnit)
+  } else if (run.voyage?.rehookUntil) {
+    drawDive(ctx, run, unit, skyScale, waterScale, reduced, time, frame, actors, coastAtlas, fishArt, sprites)
   } else if (run.phase === 'aim') {
     // Split at the waterline, where the projection changes scale.
     const surfaceDistance = (waterline - rodY) / cos
@@ -1083,5 +1057,80 @@ function paintCatchSparkles(ctx: CanvasRenderingContext2D, x: number, y: number,
     ctx.fillRect(px - 2 * unit, py - 0.5 * unit, 4 * unit, unit)
     ctx.fillRect(px - 0.5 * unit, py - 2 * unit, unit, 4 * unit)
   }
+  ctx.restore()
+}
+
+
+// Keep the original model on screen from the taut line through the breakaway.
+// The returning fish and the tap target share the same projected centre.
+function drawDive(ctx: CanvasRenderingContext2D, run: FishingRun, unit: number, sky: number,
+  water: number, reduced: boolean, time: number, frame: number, actors: Lagoon | null,
+  coast: HTMLCanvasElement | null, art: FishingArt | null, sprites: HTMLImageElement | null) {
+  const v = run.voyage!
+  const fish = run.fish[0]
+  const age = run.motion - v.landingAt! + diveMs
+  const y = projectY(fish.y, sky, water)
+  ctx.save()
+  if (age >= diveMs) {
+    const radius = tapRadius(run, unit)
+    const left = (v.rehookUntil - run.motion) / (v.rehookUntil - v.landingAt!)
+    ctx.translate(fish.x, y)
+    ctx.lineWidth = 5 * unit
+    ctx.strokeStyle = '#062d48ba'
+    ctx.beginPath()
+    ctx.arc(0, 0, radius, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.shadowBlur = reduced ? 0 : 12
+    ctx.shadowColor = '#74ffff'
+    ctx.strokeStyle = left < .3 ? '#ff895e' : '#a6fff2'
+    ctx.lineWidth = 3 * unit
+    ctx.beginPath()
+    ctx.arc(0, 0, radius, -Math.PI / 2, Math.PI * (2 * left - .5))
+    ctx.stroke()
+    ctx.restore()
+    return
+  }
+  const tip = rodY * sky
+  const startY = projectY(v.diveY!, sky, water)
+  const struggle = age < struggleMs
+  const exit = Math.max(0, (age - struggleMs) / escapeMs)
+  const enter = Math.max(0, (age - struggleMs - escapeMs) / returnMs)
+  const swing = struggle && !reduced ? Math.sin(age / 24) * (5 + age / 180) * unit : 0
+  const x0 = v.diveX! + swing
+  const y0 = startY + (struggle && !reduced ? Math.sin(age / 37) * 7 * unit : 0)
+  const reel = Math.min(1, exit * escapeMs / 400)
+  if (reel < 1) {
+    const remain = (1 - reel) ** 2
+    const hx = rodX + (x0 - rodX) * remain
+    const hy = tip + (y0 - tip) * remain
+    ctx.beginPath()
+    ctx.moveTo(rodX, tip)
+    ctx.quadraticCurveTo((hx + rodX) / 2 + 28 * Math.sin(reel * Math.PI), (hy + tip) / 2, hx, hy)
+    ctx.arc(hx + 4, hy, 4, Math.PI, 0, true)
+    strokeLine(ctx, '#fff4b0', unit)
+  }
+  const out = Math.min(1, exit)
+  const easing = 1 - (1 - enter) ** 3
+  const edge = fish.direction < 0 ? -110 * unit : fishingWidth + 110 * unit
+  const x = enter ? fish.x : x0 + (edge - x0) * out * out
+  const fy = enter ? y + (1 - easing) * 42 * unit :
+    y0 + (y - y0) * out * .72 + 36 * unit * Math.sin(out * Math.PI)
+  ctx.translate(reduced ? (enter ? fish.x : x0) : x, reduced ? (enter ? y : startY) : fy)
+  if (reduced) ctx.globalAlpha = enter ? easing : 1 - out
+  if (!reduced) {
+    swimWake(ctx, fish.direction, unit, time * 20, true, true)
+    for (let i = 0; i < 14; i++) {
+      const f = (age / 520 + i / 14) % 1
+      const side = i % 2 ? 1 : -1
+      ctx.fillStyle = i % 3 ? '#b9fff5' : '#fff3be'
+      ctx.globalAlpha = 1 - f
+      ctx.fillRect((side * (16 + f * 38) - fish.direction * out * f * 45) * unit,
+        (f * (f * 110 - 130 - i * 2)) * unit, 4 * unit, 4 * unit)
+    }
+    ctx.globalAlpha = 1
+    ctx.rotate(struggle ? Math.sin(age / 40) * .32 : fish.direction * .35 * Math.sin(out * Math.PI))
+  }
+  if (enter) ctx.scale(.5 + easing * .5, .5 + easing * .5)
+  drawFightingFish(ctx, run, fish, unit, time, frame, actors, coast, art, sprites)
   ctx.restore()
 }

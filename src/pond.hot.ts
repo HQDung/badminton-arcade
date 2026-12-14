@@ -86,15 +86,6 @@ export function pondStars(run: FishingRun) {
   return 2 + Number((left >= starTime(run, 3) * 1000 && clean) || (perfects > 0 && run.perfects >= perfects))
 }
 
-// Prioritize unfinished stages, then the lowest star rating in route order.
-export function suggestedStage(badges: readonly number[]) {
-  for (let rating = 0; rating < 3; rating++) {
-    const index = badges.indexOf(rating)
-    if (index >= 0) return index + 1
-  }
-  return pondStages.length
-}
-
 export function recall(run: FishingRun) {
   if (!run.stage || run.phase !== 'cast') return false
   run.phase = 'reel'

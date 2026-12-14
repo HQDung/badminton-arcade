@@ -1,3 +1,4 @@
+import { rewardStages } from './adventure'
 import { missionSide, useTool } from './voyage.hot'
 import { expect, it, vi } from 'vitest'
 import { awardCharm, createEffects, charms, gear, pairs } from './fishingCharms'
@@ -5,7 +6,7 @@ import { landCharmFish, bombCost, charmTool, finishBeat, charmSpeed } from './fi
 import { createFishingStore } from './fishingSave'
 import { pondRun } from './fishing'
 import { castFishing, fishingAimTarget, fishingRadius, hookRadius, stepFishing } from './fishing.hot'
-import { pondStages, recall } from './pond.hot'
+import { recall } from './pond.hot'
 
 const pond = Array(100).fill(1)
 const fresh = { motor: false, album: 0 }
@@ -14,9 +15,8 @@ const play = (stage: number, ...ids: number[]) => pondRun(42, fresh, stage, gear
 it('awards once, preserves empty slots, and never downgrades gold', () => {
   let badges = Array(100).fill(0)
   let slots: (number | null)[] = []
-  for (let id = 1; id <= charms.length; id++) {
-    const stage = id * 4
-    expect(pondStages[stage-1].boss).toBeTruthy()
+  for (const stage of new Set(rewardStages)) {
+    const id = rewardStages.indexOf(stage) + 1
     const first = awardCharm(badges, slots, stage, 1)
     expect(first.drop).toBe(true)
     expect(first.adventureLoadout).toEqual([1,3,6].filter(n => n <= id))

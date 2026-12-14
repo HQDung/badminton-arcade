@@ -177,13 +177,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   const flip = f.tool ? 1 : f.direction
   c.save()
   c.scale(flip * size, size)
-  if (boss && !hooked && run.stage === 56 && v.rehookUntil && t < (v.landingAt ?? v.rehookUntil - 5500)) {
-    const flight = (t + 1000 - (v.landingAt ?? v.rehookUntil - 5500)) / 1000
-    c.fillStyle = '#b3f8ff'
-    c.fillRect(-10, 6, 20, 1)
-    c.translate(0, -32 * Math.sin(Math.PI * flight))
-  }
-  if (!f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
+  if (!(boss && v.rehookUntil && f.readyAt) && !f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
     if (v.until <= t && (!hooked || boss)) {
       c.globalAlpha = hooked && run.beats % 2 ? 1 : 0.52
       const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size

@@ -24,6 +24,9 @@ export type Voyage = {
   errors: number
   rehookUntil: number
   landingAt?: number
+  diveX?: number
+  diveY?: number
+  resumePull?: boolean
   holdMs: number
   restMs: number
   heat: number

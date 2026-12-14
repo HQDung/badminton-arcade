@@ -5,8 +5,7 @@ import { fishingEvents, fishingTime, type Rod, type Spot, fishingGoal, fishingHe
 
 // Share extra portrait height with the pier. Keep the sunset inside the crop.
 export function fishingShoreScale(availableHeight: number) {
-  const fit = availableHeight / fishingHeight
-  return fit <= 1 ? fit : Math.min(1.55, 1 + (fit - 1) * 0.75)
+  return Math.min(1.95, availableHeight / fishingHeight)
 }
 
 // Keep the phone sprite size, then scale with the shorter constrained dimension.
@@ -158,6 +157,9 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number,
         x: rodX + span * Math.sin(offset), y, lane: y, span, offset, direction: Math.cos(offset) >= 0 ? 1 : -1,
         speed: (level.boss ? 0.0016 : 0.00093 + index * 0.00014) * pace, readyAt: 0,
       })
+    }
+    if (stage === 19) {
+      for (const fish of run.fish) fish.radius = 29
     }
     if (stage === 79) markSurfacing(run)
     if (level.tool) run.fish.push({ ...lane('shield', 177, 0.0016, 96), tool: level.tool, visitor: true })

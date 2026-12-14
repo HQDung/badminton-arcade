@@ -1,5 +1,6 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { charms } from './fishingCharms'
-import { pondStages, regions, regionSize, suggestedStage } from './pond.hot'
+import { route, stages as pondStages, areas as regions, areaSize as regionSize, areaOf, canPlay, nextAdventure, rewards, stageNumber, visibleStars } from './adventure'
 
 const icons = {
   Map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
@@ -27,15 +28,15 @@ export function FishingHome({ badges, play, openMap, journal, daily }: MenuProps
   journal: (page: JournalPage) => void
   daily: number
 }) {
-  const next = suggestedStage(badges)
-  const region = regions[Math.floor((next - 1) / regionSize)]
+  const next = nextAdventure(badges)
+  const region = regions[areaOf(next)]
   return <div className="catch-home">
     <div className="catch-logo" aria-hidden="true">
       <span>Sunset</span><span>Catch</span>
     </div>
     <button className="primary" onClick={() => play(next)}>
-      <b>{badges.every(n => n === 3) ? 'Replay' : badges.every(Boolean) ? 'Star Hunt' : badges[0] ? 'Continue' : 'Play'}</b>
-      <small>{region.name} · Stage {next}</small>
+      <b>{visibleStars(badges).every(n => n === 3) ? 'Replay' : visibleStars(badges).every(Boolean) ? 'Star Hunt' : badges[0] ? 'Continue' : 'Play'}</b>
+      <small>{region.name} · Stage {stageNumber(next)}</small>
     </button>
     <nav aria-label="Fishing menu">
       <button onClick={openMap}><Icon name="Map" />Map</button>
@@ -46,51 +47,77 @@ export function FishingHome({ badges, play, openMap, journal, daily }: MenuProps
   </div>
 }
 
-export function FishingMap({ badges, play, area, setArea, drops }: MenuProps & {
+const mapAreas = regions.map((region, index) => ({ ...region, index })).reverse()
+
+export function FishingMap({ badges, play, stage, drops }: MenuProps & {
   drops?: boolean
-  area: number
-  setArea: (area: number) => void
+  stage: number
 }) {
-  const offset = area * regionSize
-  const region = regions[area]
-  const next = suggestedStage(badges)
-  const stars = badges.slice(offset, offset + regionSize).reduce((sum, n) => sum + n, 0)
-  return <nav className="pond-menu" aria-label="Fishing stages" data-water={region.spot}>
+  const river = useRef<HTMLDivElement>(null)
+  const [area, setArea] = useState(() => areaOf(stage))
+  const next = nextAdventure(badges)
+  const visible = visibleStars(badges)
+
+  function syncArea() {
+    const node = river.current
+    if (!node) return
+    const middle = node.scrollTop + node.clientHeight / 2
+    const section = Math.floor(middle / node.children[0].clientHeight)
+    setArea(Math.max(0, Math.min(regions.length - 1, regions.length - 1 - section)))
+  }
+
+  useLayoutEffect(() => {
+    const node = river.current!
+    node.querySelector('[data-stage="' + stage + '"]')?.scrollIntoView({ block: 'center' })
+    const observer = new ResizeObserver(syncArea)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [stage])
+
+  return <nav className="pond-menu" aria-label="Fishing stages">
     <div className="pond-regions">
-      <button aria-label="Previous area" disabled={!area} onClick={() => setArea(area - 1)}>‹</button>
-      <div><small>AREA {area + 1} / {regions.length}　 ★ {stars}/{regionSize * 3}</small>
-        <select aria-label="Jump to area" value={area} onChange={event => setArea(Number(event.target.value))}>
-          {regions.map(({ name }, i) => <option key={name} value={i}>{name}</option>)}
-        </select>
-      </div>
-      <button aria-label="Next area" disabled={area === regions.length - 1} onClick={() => setArea(area + 1)}>›</button>
+      <select aria-label="Jump to area" value={area} onChange={event => {
+        const index = Number(event.target.value)
+        const block = index === 0 ? 'end' : index === regions.length - 1 ? 'start' : 'center'
+        river.current?.children[regions.length - 1 - index].scrollIntoView({ block })
+      }}>
+        {regions.map(({ name }, i) => <option key={name} value={i}>{i + 1} · {name}</option>)}
+      </select>
+      <small>★ {visible.reduce((sum, n) => sum + n, 0)} / {route.length * 3}</small>
     </div>
-    <div className="pond-route">
-      <svg viewBox="0 0 320 400" preserveAspectRatio="none" aria-hidden="true">
-        <g fill="#8de9cf" opacity=".36">
-          <path d="M0 50h48v8h16v28H49v9H0zM320 296h-44v8h-12v24h56z"/>
-          <g fill="#72d69c">
-            <path d="M0 40h38v9h14v27H35v8H0zM320 284h-30v9h-16v20h46z"/>
-          </g>
-          <path fill="#ffcd70" d="M22 23h9v29h-9zM294 262h9v35h-9z"/>
-          <path fill="#9aff90" d="M14 9h22v8h9v14H6V17h8zM289 243h20v8h8v17h-37v-17h9z"/>
-          <path d="M16 130h20v3H16zM32 137h14v3H32zM264 222h30v3h-30zM254 230h12v3h-12zM175 360h22v3h-22z"/>
-        </g>
-        <path d="M47 350C47 292 273 305 273 250S47 205 47 150 273 110 273 50" stroke="#ffe5a2" strokeWidth="4"
-          fill="none" strokeDasharray="3 10" strokeLinecap="round"/>
-      </svg>
-      {pondStages.slice(offset, offset + regionSize).map((place, slot) => {
-        const i = offset + slot
-        const locked = i > 0 && !badges[i - 1]
-        return <button key={place.name} disabled={locked} data-boss={!!place.boss}
-          aria-current={i + 1 === next ? 'step' : undefined} onClick={() => play(i + 1)}>
-          <b>{locked ? <Icon name="lock" /> : place.boss ? <Icon name="crown" /> : i + 1}</b>
-          <span>{place.name}<small>{place.boss ? (drops && charms[area] ? charms[area][0] + ' · ' : 'Boss · ') : ''}{badges[i] ? '★'.repeat(badges[i]) + '☆'.repeat(3 - badges[i]) : locked ? 'Locked' : 'Play'}</small></span>
-        </button>
+    <div className="pond-scroll" tabIndex={0} onScroll={syncArea} ref={river}>
+      {mapAreas.map(({ index, name, spot }) => {
+        const offset = index * regionSize
+        const stars = visible.slice(offset, offset + regionSize).reduce((sum, n) => sum + n, 0)
+        return <section key={name} aria-label={name} data-water={spot}>
+          <div className="pond-route">
+            <svg viewBox="0 0 320 400" preserveAspectRatio="none" aria-hidden="true">
+              <g fill="#8de9cf" opacity=".36">
+                <path d="M0 50h48v8h16v28H49v9H0zM320 296h-44v8h-12v24h56z"/>
+                <g fill="#72d69c">
+                  <path d="M0 40h38v9h14v27H35v8H0zM320 284h-30v9h-16v20h46z"/>
+                </g>
+                <path fill="#ffcd70" d="M22 23h9v29h-9zM294 262h9v35h-9z"/>
+                <path fill="#9aff90" d="M14 9h22v8h9v14H6V17h8zM289 243h20v8h8v17h-37v-17h9z"/>
+                <path d="M16 130h20v3H16zM32 137h14v3H32zM264 222h30v3h-30zM254 230h12v3h-12zM175 360h22v3h-22z"/>
+              </g>
+              <path d="M47 371 C47 342 273 342 273 314 S47 285 47 257 S273 228 273 200 S47 171 47 143 S273 114 273 86 S47 57 47 29" stroke="#ffe5a2" strokeWidth="4"
+                fill="none" strokeDasharray="3 10" strokeLinecap="round"/>
+            </svg>
+            {pondStages.slice(offset, offset + regionSize).map((place, slot) => {
+              const i = offset + slot
+              const locked = !canPlay(badges, route[i])
+              const loot = drops && rewards(route[i]).map(id => charms[id - 1][0]).join(' + ')
+              return <button key={route[i]} data-stage={route[i]} style={{ top: (100 - (slot + .5) * 100 / regionSize) + '%' }} disabled={locked} data-boss={!!place.boss}
+                aria-current={route[i] === next ? 'step' : undefined} onClick={() => play(route[i])}>
+                <b>{locked ? <Icon name="lock" /> : place.boss ? <Icon name="crown" /> : i + 1}</b>
+                <span>{place.boss && (i + 1) + ' · '}{place.name}<small>{loot ? loot + ' · ' : place.boss ? 'Boss · ' : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? 'Locked' : 'Play'}</small></span>
+              </button>
+            })}
+          </div>
+          <h3>{index + 1} · {name} <small>★ {stars}/{regionSize * 3}</small></h3>
+        </section>
       })}
     </div>
-    <small>{drops && badges[offset + 2] ? (badges[offset + 3] === 3 ? 'Gold · ' : badges[offset + 3] ? 'Collected · ' : 'Reward · ') + charms[area][1] :
-      offset && !badges[offset - 1] ? 'Land ' + pondStages[offset - 1].name + ' to unlock' :
-      badges.reduce((sum, n) => sum + n, 0) + ' / ' + pondStages.length * 3 + ' ★ · Adventure'}</small>
   </nav>
 }

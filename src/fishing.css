@@ -237,6 +237,7 @@ html:has(.fishing) { overflow: hidden; }
 .catch-clock[data-final="true"] { color: #ff796e; font-size: 29px; }
 .fishing[data-reduced="false"] .catch-clock[data-final="true"] { animation: catch-pop .38s ease-out; }
 .catch-mission { grid-column: 1/-1; display: flex; align-items: center; min-height: 18px; font-size: 14px; gap: 5px; }
+.catch-mission[data-dive=true] { font-weight: 950; color: #ffdb79; justify-content: center; letter-spacing: .08em; font-size: 17px; }
 .catch-mission[data-complete="true"] { color: var(--foam); }
 .catch-mission .catch-icon { width: 24px; height: 18px; }
 [data-kind="giant"] .catch-icon { background-position-y: 50%; }
@@ -362,7 +363,7 @@ html:has(.fishing) { overflow: hidden; }
   background: radial-gradient(ellipse at top, #204a62, var(--night) 75%);
   font-family: ui-rounded, "Avenir Next", system-ui, sans-serif;
 }
-.fishing :is(.view-button, .primary), .catch-home nav button, .pond-regions button, .journal-nav button {
+.fishing :is(.view-button, .primary), .catch-home nav button, .journal-nav button {
   min-height: 44px;
   background: #163b52;
   color: var(--cream);
@@ -435,38 +436,66 @@ html:has(.fishing) { overflow: hidden; }
   .catch-home nav svg { display: none; }
 }
 .pond-menu {
-  --water: #136659;
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: auto 1fr auto;
-  justify-items: center;
-  overflow: auto;
-  padding: 10px;
-  background: linear-gradient(#102b45e6, color-mix(in srgb, var(--water) 82%, transparent), #0a253efa);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #0a253ef0;
   text-align: center;
 }
-.pond-menu[data-water="sea"] { --water: #146593; }
-.pond-menu[data-water="night"] { --water: #50376d; }
-.pond-menu[data-water="river"] { --water: #286069; }
-.pond-menu small { color: var(--honey); font-weight: 800; }
-.pond-regions { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px; align-items: center; width: min(100%,400px); }
-.pond-regions button { font-size: 25px; }
-.pond-regions button:disabled { opacity: .45; }
-.pond-regions select {
-  display: block;
+.pond-menu small { color: var(--honey); font-weight: 800; white-space: nowrap; }
+.pond-regions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(100%, 400px);
   margin: auto;
-  max-width: 100%;
-  min-height: 36px;
-  border: 0;
-  color: var(--cream);
-  background: transparent;
-  font: inherit;
-  font-size: 18px;
-  font-weight: 900;
-  text-align: center;
+  padding: 8px 14px;
 }
-.pond-route { position: relative; width: min(100%,360px); height: 100%; max-height: 490px; align-self: center; min-height: 208px; }
+.pond-regions select {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #6796a5;
+  border-radius: 12px;
+  color: var(--cream);
+  background: #163b52;
+  font: inherit;
+  font-weight: 900;
+}
+.pond-scroll { overflow: hidden auto; overscroll-behavior: contain; }
+.pond-scroll section {
+  --water: #136659;
+  display: grid;
+  justify-items: center;
+  padding-inline: 10px;
+  background: linear-gradient(transparent, var(--water), transparent);
+}
+.pond-scroll [data-water="sea"] { --water: #146593; }
+.pond-scroll [data-water="night"] { --water: #50376d; }
+.pond-scroll [data-water="river"] { --water: #286069; }
+.pond-scroll h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  height: 64px;
+  width: min(100%, 360px);
+  padding-left: min(22%, 78px);
+  color: var(--foam);
+  font-size: 15px;
+}
+.pond-route { position: relative; width: min(100%,360px); height: 490px; }
+.pond-scroll section:not(:last-child) .pond-route::after {
+  content: "";
+  position: absolute;
+  left: 15%;
+  top: 95%;
+  height: 114px;
+  border-left: 5px dotted #ffe5a2;
+}
 .pond-route > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pond-route button {
   position: absolute;
@@ -484,10 +513,6 @@ html:has(.fishing) { overflow: hidden; }
   font-weight: 850;
   max-width: 87%;
 }
-.pond-route button:nth-of-type(1) { top: 87.5%; }
-.pond-route button:nth-of-type(2) { top: 62.5%; }
-.pond-route button:nth-of-type(3) { top: 37.5%; }
-.pond-route button:nth-of-type(4) { top: 12.5%; }
 .pond-route button:nth-of-type(even) { flex-direction: row-reverse; left: auto; right: 15%; translate: 24px -50%; text-align: right; }
 .pond-route button b {
   display: grid;
@@ -505,7 +530,7 @@ html:has(.fishing) { overflow: hidden; }
 .pond-route button:disabled b { color: #abc7cf; background: #214257; border-color: #7395a4; }
 .pond-route button[aria-current] b { background: #ffd257; box-shadow: 0 0 0 6px #ffe28b45, 0 5px #975a25; }
 .pond-route button span { padding: 5px 10px; border-radius: 10px; background: #081e36e6; line-height: 1.15; }
-.pond-route button small { display: block; margin-top: 2px; }
+.pond-route button small { white-space: normal; display: block; margin-top: 2px; }
 .pond-route button:disabled small { color: #adc8d7; }
 .pond-route button[data-boss=true] span { background: #512d45; color: #ffe090; }
 .fishing .pond-route button:enabled:active { translate: -24px -50%; scale: .96; }
@@ -536,7 +561,6 @@ html:has(.fishing) { overflow: hidden; }
 .daily-goal progress { width: 100%; height: 10px; accent-color: var(--foam); }
 .fishing[inert] * { animation-play-state: paused !important; }
 @container (height < 390px) {
-  .pond-menu { padding: 5px 10px; }
   .pond-route button span { font-size: 14px; padding-block: 3px; }
   .pond-route button b { height: 44px; width: 44px; }
   .catch-intro { padding: 6px 10px; gap: 2px; }
@@ -566,7 +590,7 @@ html:has(.fishing) { overflow: hidden; }
 }
 .charm-sheet[open] { display: flex; flex-direction: column; gap: 10px; }
 .charm-sheet::backdrop { background: #031126bc; }
-.charm-sheet :is(header, footer, .gear-slots, header b), .gear-choices button, .fishing .gear-open {
+.charm-sheet :is(header, footer, .gear-slots, header b), .fishing .gear-open {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
 .charm-sheet button, .fishing .gear-open {
@@ -579,10 +603,17 @@ html:has(.fishing) { overflow: hidden; }
 .charm-sheet [aria-pressed=true] { background: #135261; border-color: #ffcf6a; }
 .gear-slots button { flex: 1; align-self: stretch; font-size: 12px; padding: 4px; }
 .gear-slots i { display: block; margin: auto; }
-.gear-choices { min-height: 100px; overflow-y: auto; overscroll-behavior: contain; }
-.gear-choices button { width: 100%; text-align: left; margin-bottom: 5px; }
-.gear-choices span { display: grid; flex: 1; font-size: 13px; }
-.gear-choices b { color: #ffda8c; }
+.gear-choices {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px;
+  min-height: 66px; overflow-y: auto; overscroll-behavior: contain;
+}
+.gear-choices button { position: relative; min-height: 60px; padding: 6px; }
+.gear-choices button[data-inactive=true] i { opacity: .4; filter: grayscale(.8); }
+.gear-choices button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #ffcf6a; }
+.gear-choices button[aria-pressed=true]::after { content: '✓'; position: absolute; right: 5px; top: 2px; color: #ffcf6a; }
+.charm-sheet .gear-auto { color: #8cfbd8; border-color: #68daba; font-weight: bold; }
+.gear-detail { display: grid; align-content: center; gap: 4px; min-height: 66px; padding: 8px 12px; background: #071f36; border-radius: 12px; }
+.gear-slots button[aria-pressed=true] { box-shadow: inset 0 -3px #ffcf6a; }
 .charm-icon {
   display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none;
   background-size: 400% 800%; border-radius: 50%; background-color: #061d32;
@@ -591,7 +622,29 @@ html:has(.fishing) { overflow: hidden; }
 .fishing .gear-open { position: absolute; z-index: 4; left: 50%; bottom: max(14%, calc(5% + 60px)); transform: translateX(-50%); white-space: nowrap; }
 .gear-open i { width: 28px; height: 28px; }
 .pond-result .gear-prize { display: grid; justify-items: center; color: #ffdb83; gap: 4px; }
-.gear-prize i { width: 68px; height: 68px; }
+.gear-prize b { display: flex; align-items: center; gap: 10px; }
+.gear-prize i { width: 44px; height: 44px; }
+.pond-result[data-boss-win=true] {
+  width: min(100%, 350px);
+  gap: 6px;
+  padding: 14px;
+  background: radial-gradient(ellipse at top, #20546a, #0d2c45 72%);
+}
+.pond-result[data-boss-win=true] > small { font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+.pond-result[data-boss-win=true] .catch-stars { line-height: 1.1; }
+.pond-result[data-boss-win=true] p { margin-top: 6px; font-weight: 750; }
+.pond-result[data-boss-win=true] .gear-prize {
+  margin-top: 6px;
+  padding: 10px;
+  background: #071f36a8;
+  border-radius: 14px;
+}
+.fight-details summary { cursor: pointer; color: var(--foam); line-height: 44px; font-size: 14px; }
+.fight-details > :is(strong, small) { display: block; margin-bottom: 6px; }
+@container (height < 510px) {
+  .pond-result[data-boss-win=true] { padding: 8px; gap: 3px; }
+  .pond-result[data-boss-win=true] .gear-prize { padding: 6px; gap: 2px; }
+}
 .fishing[data-reduced=false] .gear-prize i { animation: gear-rise 1.6s ease-out; }
 @keyframes gear-rise {
   from { transform: translateY(32px) scale(.4) rotateY(-240deg); }
@@ -601,8 +654,8 @@ html:has(.fishing) { overflow: hidden; }
   .charm-sheet[open] { display: block; overflow: auto; }
   .charm-sheet footer { position: sticky; bottom: 0; background: #102e48; }
 }
-.gear-choices h3 { margin: 5px 0; color: #acecdf; font-size: 14px; }
-.gear-choices button[data-match=true] { border-color: #7dfad9; }
+
+
 .charm-book { width: min(100%, 410px); }
 .charm-book button {
   display: flex; align-items: center; gap: 10px; text-align: left; margin: 6px 0;

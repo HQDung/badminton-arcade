@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { gear } from './fishingCharms'
 import { pondRun } from './fishing'
-import { castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
+import { diveMs, tapBoss, castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
 import { pondStars } from './pond.hot'
 import { bossSwimX, pinDuration, useTool } from './voyage.hot'
 import { requiredPull, upcomingPull } from './voyageBoss.hot'
@@ -65,18 +65,27 @@ it.each(Array.from({length: 21}, (_, i) => 20 + 4 * i))('rejects automatic 800ms
   expect(run.bossLanded).toBe(false)
 })
 
-it.each([20, 48, 56, 68, 76, 92, 100])('preserves clean pulls only for a timely stage %i rehook', stage => {
+it.each([20, 48, 56, 68, 76, 92, 100])('keeps two pulls on tap and one on timeout for boss %i', stage => {
   for (const timely of [true, false]) {
     const run = fight(stage)
     cleanPull(run)
     cleanPull(run)
     expect(run).toMatchObject({ phase: 'aim', cleanBeats: 2, caught: null })
-    stepFishing(run, timely ? 1100 : run.voyage!.rehookUntil - run.motion + 10)
+    const elapsed = run.elapsed
+    stepFishing(run, diveMs - 10)
+    expect(tapBoss(run, 0, 0, 1)).toBe(false)
+    expect(castFishing(run)).toBe(false)
+    stepFishing(run, 10)
+    expect(run.elapsed).toBe(elapsed)
+    expect(run.voyage!.rehookUntil - run.motion).toBe(3000)
+    expect(tapBoss(run, 200, 0, 1)).toBe(false)
+    if (!timely) stepFishing(run, 3000)
     run.angle = 0
     expect(fishingAimTarget(run)).toBe(0)
-    castFishing(run)
+    if (timely) expect(tapBoss(run, 30, 0, 1)).toBe(true)
+    else castFishing(run)
     stepFishing(run, 900)
-    expect(run).toMatchObject({ phase: 'fight', cleanBeats: timely ? 2 : 0 })
+    expect(run).toMatchObject({ phase: 'fight', cleanBeats: timely ? 2 : 1 })
     expect(run.voyage!.rehookUntil).toBe(0)
   }
 })
@@ -164,13 +173,13 @@ it.each([76, 92, 100])('surfaces on the forecast marker in stage %i', stage => {
   cleanPull(run)
   cleanPull(run)
   const x = bossSwimX(run, fish, fish.readyAt)
-  expect(fish.readyAt - run.motion).toBe(800)
-  stepFishing(run, 800)
+  expect(fish.readyAt - run.motion).toBe(diveMs)
+  stepFishing(run, diveMs)
   expect(fish.x).toBeCloseTo(x)
   expect(fish.readyAt).toBe(0)
   if (stage === 92) {
     expect(x).toBeLessThan(320)
-    for (let i = 0; i < 61; i++) {
+    for (let i = 0; i < 25; i++) {
       stepFishing(run, 100)
       expect(fish.x).toBeLessThan(320)
       expect(fish.x).toBeGreaterThan(120)
@@ -196,7 +205,7 @@ it('withdraws the next phase warning on a slip and penalizes holding through red
   expect(run.bossLanded).toBe(false)
 })
 
-it.each([-1, 1])('turns the reef sweep toward the open bank without snapping the rod (%i)', side => {
+it.each([-1, 1])('stops the sweep and surfaces on the opposite reef bank (%i)', side => {
   const run = fight(92)
   run.caught!.x = 320 + side * 100
   run.aimPhase = side > 0 ? 0.2 : Math.PI + 0.2
@@ -207,7 +216,7 @@ it.each([-1, 1])('turns the reef sweep toward the open bank without snapping the
   expect(run.angle).toBeCloseTo(angle)
   expect(0.91 * Math.sin(run.aimPhase)).toBeCloseTo(angle)
   stepFishing(run, 100)
-  expect((run.angle - angle) * side).toBeLessThan(0)
+  expect(run.angle).toBe(angle)
   expect((run.fish[0].x - 320) * side).toBeLessThan(0)
 })
 
@@ -233,14 +242,14 @@ it('preserves the wave on a rehook 600ms past the original deadline only with Sa
     const run = fight(100,10,sail ? [3,14,23] : [3,13,16])
     cleanPull(run)
     cleanPull(run)
-    expect(run.voyage!.rehookUntil-run.motion).toBe(sail ? 7900 : 7000)
+    expect(run.voyage!.rehookUntil-run.motion).toBe(diveMs + (sail ? 3900 : 3000))
     expect(run.effects?.returnTide).toBe(sail)
-    stepFishing(run,7000)
+    stepFishing(run,diveMs + 3600)
     run.angle = 0
     castFishing(run)
     stepFishing(run, 850)
     expect(run.phase).toBe('fight')
-    expect(run.cleanBeats).toBe(sail ? 2 : 0)
+    expect(run.cleanBeats).toBe(sail ? 2 : 1)
     expect(run.effects?.returnTide).toBe(false)
   }
 })
@@ -249,7 +258,7 @@ it('grants Abyss Ink on beat five without removing the red zone', () => {
   const run = fight(100,10,[10,13,24])
   cleanPull(run)
   cleanPull(run)
-  stepFishing(run,1100)
+  stepFishing(run,diveMs)
   run.angle = 0
   castFishing(run)
   stepFishing(run,900)

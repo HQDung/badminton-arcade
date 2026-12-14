@@ -81,7 +81,7 @@ export const fishingEvents = ['rush', 'current', 'chest', 'gold', 'clock', 'shar
 export type FishingEvent = typeof fishingEvents[number]
 export type Rod = 'bamboo' | 'motor' | 'precision'
 export type Spot = 'sea' | 'pond' | 'river' | 'night'
-export type Fish = { species?: string; lane?: number; tool?: Tool; luredUntil?: number; rare?: boolean; unlock?: number; visitor?: boolean; cm?: number; kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
+export type Fish = { radius?: number; species?: string; lane?: number; tool?: Tool; luredUntil?: number; rare?: boolean; unlock?: number; visitor?: boolean; cm?: number; kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
 export type FestivalReturn = 'cheer' | 'splash'
 
 export type FishingRun = {
@@ -176,7 +176,63 @@ export function tugRod(run: FishingRun) {
   return true
 }
 
+export const struggleMs = 1500
+export const escapeMs = 800
+export const returnMs = 500
+export const diveMs = struggleMs + escapeMs + returnMs
+export const tapMs = 3000
+
+function startFight(run: FishingRun, hooked: Fish) {
+  const voyage = run.voyage
+  run.combo = 0
+  run.phase = 'fight'
+  for (const neighbor of run.fish) {
+    if (neighbor !== hooked && Math.abs(neighbor.y - hooked.y) < 95 && catchTypes[neighbor.kind].points > 0) {
+      scatterFish(neighbor, hooked.x, run.motion)
+    }
+  }
+  run.releaseGrade = null
+  run.lessonWait = 0
+  run.fightAt = run.motion
+  run.beatAt = run.motion + (run.guided ? 2300 : biteMs)
+  if (!voyage?.rehookUntil && !voyage?.resumePull) run.pulled = run.slips = run.beats = run.cleanBeats = 0
+  run.beatPull = run.slack = 0
+  if (voyage) {
+    voyage.rehookUntil = voyage.heat = 0
+    voyage.resumePull = false
+    voyage.shortPull = false
+    voyage.mistake = undefined
+    if (run.stage === 92) voyage.side = 0
+    preparePull(run)
+  }
+  run.strained = false
+}
+
+export function tapRadius(run: FishingRun, unit: number) {
+  const boss = run.fish[0]
+  return Math.max(44 * unit, 64) * hookRadius(run, boss, run.elapsed) / 36
+}
+
+// Offsets are measured from the boss in projected canvas coordinates.
+// Keyboard and switch controls activate the same target without coordinates.
+export function tapBoss(run: FishingRun, dx: number, dy: number, unit: number) {
+  const v = run.voyage
+  if (run.phase !== 'aim' || !v?.rehookUntil || run.motion < v.landingAt! ||
+      run.motion >= v.rehookUntil || Math.hypot(dx, dy) > tapRadius(run, unit)) return false
+  const boss = run.fish[0]
+  run.angle = Math.atan2(boss.x - rodX, boss.y - rodY)
+  run.distance = Math.hypot(boss.x - rodX, boss.y - rodY)
+  run.hookX = boss.x
+  run.hookY = boss.y
+  run.caught = boss
+  run.held = false
+  if (run.effects) charmCast(run.effects)
+  startFight(run, boss)
+  return true
+}
+
 export function castFishing(run: FishingRun) {
+  if (run.voyage?.rehookUntil) return tapBoss(run, 0, 0, 1)
   if (run.phase !== 'aim' || run.elapsed >= run.limit) return false
   for (let i = 0; i < run.fish.length; i++) {
     const fish = run.fish[i]
@@ -276,6 +332,7 @@ export function fishingPullGoal(run: FishingRun) {
 }
 
 export function fishingRadius(fish: Fish, elapsed: number) {
+  if (fish.radius !== undefined) return fish.radius
   if (fish.tool) return 32
   if (fish.species) return fish.kind === 'grouper' ? 36 : fish.species === 'Jellyfish' ? 25 : 23
   const radius = catchTypes[fish.kind].radius
@@ -361,7 +418,6 @@ function baseAimSpeed(run: FishingRun) {
   if (run.stage === 1 && !run.started) return 0.75
   if (run.voyage) {
     const precision = pondStages[run.stage - 1].metric === 'perfect' || run.voyage.tool === 'pearl' && run.stage !== 46
-    if (run.voyage.rehookUntil && (run.stage === 68 || run.stage === 92 || run.stage === 100)) return 0.76
     if (run.stage === 79 || run.stage === 75 || run.stage === 98 || run.stage === 82) return 0.62
     if (run.stage === 71 || run.stage === 87) return 0.72
     if (run.stage === 55) return 0.62
@@ -405,6 +461,7 @@ function centredHit(run: FishingRun, x: number, y: number, vx: number, vy: numbe
 
 export function fishingAimTarget(run: FishingRun, delay = 0, perfectOnly = false) {
   const wait = Math.floor((delay + run.carry) / stepMs) * stepMs
+  if (run.voyage?.rehookUntil) return !perfectOnly && run.motion >= run.voyage.landingAt! ? 0 : -1
   const start = run.motion + wait
   const angle = fishingLeadAngle(run, delay)
   const elapsed = run.elapsed + (run.started ? wait : 0)
@@ -499,6 +556,19 @@ function firstRelease(run: FishingRun) {
 function graceMs(run: FishingRun) {
   if (!run.stage) return 200
   return releaseWindow(run) - (run.voyage?.heat === 100 ? 80 : 0)
+}
+
+export function fishingMeterPercent(run: FishingRun) {
+  if (run.phase !== 'fight') return 0
+  // The boss meter tracks the release cue. Completed pulls have their own dots.
+  if (pondStages[run.stage - 1]?.boss) {
+    return Math.max(0, Math.min(100, Math.floor(100 * (run.motion - run.beatAt) / releaseAt(run))))
+  }
+  if (run.guided || run.voyage) {
+    const goal = run.voyage ? requiredPull(run) : lessonHoldMs
+    return Math.min(100, Math.floor(100 * run.beatPull / goal))
+  }
+  return fishingLandingPercent(run)
 }
 
 export function bossWarning(run: FishingRun) {
@@ -763,18 +833,18 @@ function updateFight(run: FishingRun, delta: number) {
       run.effects.slow = run.effects.moon
       run.effects.returnTide = run.effects.synergy === 'Return Tide'
     }
-    v.landingAt = run.motion + 1000
-    v.rehookUntil = run.motion + (run.effects?.sail ? 900 : 0) + (run.stage === 20 || run.stage === 68 ? 8500 : run.stage >= 76 ? 7000 : 6500)
+    v.diveX = run.hookX
+    v.diveY = run.hookY
+    v.landingAt = run.motion + diveMs
+    v.rehookUntil = v.landingAt + tapMs + (run.effects?.sail ? 900 : 0)
     run.caught = null
     run.phase = 'aim'
     resetLine(run)
-    if (run.stage === 92) {
-      v.side = fish.x < rodX ? 2 : 1
-      // Reflect the sweep without moving the rod. A full detour can outlast the opening.
-      if ((Math.cos(run.aimPhase) > 0) === (v.side === 1)) run.aimPhase = Math.PI - run.aimPhase
-    }
+    if (run.stage === 92) v.side = fish.x < rodX ? 2 : 1
     fish.offset += Math.PI
-    fish.readyAt = run.motion + (run.stage === 20 || run.stage >= 76 ? 800 : 350)
+    fish.readyAt = v.landingAt
+    fish.x = bossSwimX(run, fish, fish.readyAt)
+    fish.direction = v.diveX < rodX ? -1 : 1
   } else if (v) preparePull(run)
 }
 
@@ -800,7 +870,10 @@ function positionBoss(run: FishingRun, strain: number, remaining: number) {
     : Math.min(0.79, run.pulled / 1500)
   const age = run.motion - run.beatAt
   const surge = age > 0 && remaining === 1 ? Math.max(0, Math.sin(Math.PI * (age - surgeAt(run)) / 900)) : 0
-  const out = Math.max(0, run.distance * (1 - progress) * remaining + strain)
+  // Ease the reattached line back to the bank during the bite cue.
+  const attach = run.cleanBeats && age < 0 ? Math.min(1, (run.motion - run.fightAt) / 500) : 1
+  const tension = attach * attach * (3 - 2 * attach)
+  const out = Math.max(0, run.distance * (1 - progress * tension) * remaining + strain)
   let tug = 0
   let dive = 0
   switch (run.stage) {
@@ -858,14 +931,27 @@ function positionBoss(run: FishingRun, strain: number, remaining: number) {
 
 function updateFishing(run: FishingRun, delta: number) {
   const voyage = run.voyage
-  if (voyage && voyage.rehookUntil && run.motion >= voyage.rehookUntil) {
-    if (run.effects) run.effects.slow = run.effects.returnTide = run.effects.inkReady = false
-    voyage.rehookUntil = 0
-    voyage.mistake = 'rehook'
-    voyage.errors++
-    run.beats = run.cleanBeats = run.pulled = run.slips = 0
-    run.feedback = 'escaped'
-    run.feedbackAt = run.motion
+  if (voyage?.rehookUntil) {
+    const boss = run.fish[0]
+    const landing = voyage.landingAt!
+    if (run.motion < landing) {
+      // The transition advances animation time only, never the stage or charm timers.
+      run.motion += delta
+      if (run.motion >= landing) boss.readyAt = 0
+      return
+    }
+    if (run.motion + delta >= voyage.rehookUntil) {
+      if (run.effects) run.effects.slow = run.effects.returnTide = false
+      voyage.rehookUntil = 0
+      voyage.resumePull = true
+      voyage.mistake = 'rehook'
+      voyage.errors++
+      run.cleanBeats--
+      run.beats--
+      run.pulled = Math.min(run.pulled, run.cleanBeats * fishingPullGoal(run) / pullCount(run))
+      run.feedback = 'escaped'
+      run.feedbackAt = run.motion + delta
+    }
   }
   const previousElapsed = run.elapsed
   const casting = run.phase === 'cast' && run.elapsed < run.limit
@@ -882,6 +968,15 @@ function updateFishing(run: FishingRun, delta: number) {
     } else if (!fighting || age <= originalCycle(run)) {
       run.elapsed = Math.min(run.limit, run.elapsed + delta)
     }
+  }
+  if (voyage?.rehookUntil) {
+    const fish = run.fish[0]
+    const rate = (run.effects?.slow ? .85 : 1) * (run.effects?.returnTide ? .88 : 1)
+    const t = voyage.landingAt! + (run.motion - voyage.landingAt!) * rate
+    const x = bossSwimX(run, fish, t)
+    fish.direction = x < fish.x ? -1 : 1
+    fish.x = x
+    return
   }
   if (run.phase === 'rescue') {
     moveFreeFish(run)
@@ -1056,27 +1151,7 @@ function updateFishing(run: FishingRun, delta: number) {
       run.caught = hooked
       run.puffed = puffedAt(hooked, run.castElapsed)
       if (isGiant(hooked.kind)) {
-        run.combo = 0
-        run.phase = 'fight'
-        for (const neighbor of run.fish) {
-          if (neighbor !== hooked && Math.abs(neighbor.y - hooked.y) < 95 && catchTypes[neighbor.kind].points > 0) {
-            scatterFish(neighbor, hooked.x, run.motion)
-          }
-        }
-        run.releaseGrade = null
-        run.lessonWait = 0
-        run.fightAt = run.motion
-        run.beatAt = run.motion + (run.guided ? 2300 : biteMs)
-        if (!voyage?.rehookUntil) run.pulled = run.slips = run.beats = run.cleanBeats = 0
-        run.beatPull = run.slack = 0
-        if (voyage) {
-          voyage.rehookUntil = voyage.heat = 0
-          voyage.shortPull = false
-          voyage.mistake = undefined
-          if (run.stage === 92) voyage.side = 0
-          preparePull(run)
-        }
-        run.strained = false
+        startFight(run, hooked)
       } else run.phase = 'reel'
     } else {
       run.distance = out
