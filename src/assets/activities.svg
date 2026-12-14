@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="144" height="48" viewBox="0 0 48 16" shape-rendering="crispEdges">
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="48" viewBox="0 0 64 16" shape-rendering="crispEdges">
   <!-- Shuttle -->
   <path fill="#99ccdf" d="M1 2h4v1h1V1h4v2h1V2h4v4h-1v2h-1v2h-2v4h-1v1H6v-1H5v-4H3V8H2V6H1z"/>
   <path fill="#fff9df" d="M1 2h3v2h1v3h1v2H4V7H3V5H1zm5-1h4v4H9v4H7V5H6zm6 1h3v3h-2v2h-1v2h-2V7h1V4h1z"/>
@@ -15,4 +15,12 @@
   <path fill="#ffcf71" d="M37 5h8v1h1v2h-9z"/>
   <path fill="#fff5d9" d="M38 4h2v8h-2zm5 2h3v3h-3zm-2 4h5v1h-5z"/>
   <path fill="#242751" d="M44 7h2v2h-2z"/>
+  <!-- Wheelchair racer -->
+  <path fill="#99ccdf" d="M53 7h6v1h-6zM53 8h1v6h-1zM58 8h1v6h-1zM53 14h6v1h-6z"/>
+  <path fill="#fff9df" d="M55 10h2v3h-2z"/>
+  <path fill="#99ccdf" d="M60 12h3v1h-3zM60 13h1v2h-1zM62 13h1v2h-1zM60 15h3v1h-3z"/>
+  <path fill="#fff4cd" d="M53 5h2v5h-2zM54 9h6v2h-6z"/>
+  <path fill="#f78777" d="M55 4h3v5h-3zM58 5h4v2h-4z"/>
+  <path fill="#ffdf91" d="M56 1h3v3h-3z"/>
+  <path fill="#242751" d="M58 9h4v2h-4z"/>
 </svg>

@@ -65,13 +65,14 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .subtitle { color: var(--honey); font-size: 10px; letter-spacing: 0.32em; font-weight: 850; }
 .brand-icon, .activity-icon {
   display: block;
-  background: url('./assets/activities.svg') 0 50% / 300% 100% no-repeat;
+  background: url('./assets/activities.svg') 0 50% / 400% 100% no-repeat;
   image-rendering: pixelated;
 }
 .brand-icon { width: 42px; height: 42px; }
 .activity-icon { width: 30px; height: 30px; }
-.activity-icon[data-activity="dock"] { background-position-x: 50%; }
-.activity-icon[data-activity="fish"] { background-position-x: 100%; }
+.activity-icon[data-activity="dock"] { background-position-x: 33.333%; }
+.activity-icon[data-activity="fish"] { background-position-x: 66.666%; }
+.activity-icon[data-activity="race"] { background-position-x: 100%; }
 .score { background: var(--panel); gap: 10px; border: 1px solid var(--line); padding: 4px 10px; border-radius: 6px; position: relative; }
 .score-col { display: grid; justify-items: center; line-height: 1.05; }
 .score span { font-size: 9px; color: var(--muted); font-weight: 800; letter-spacing: 0.06em; }
@@ -200,8 +201,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-card .nursing-kicker { color: #e8d27a; }
 .race-card strong { color: var(--lime); }
 .race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
-.race-pad { width: 60px; height: 60px; border-radius: 16px; border: 1px solid #ffffff33; background: #ffffff1f; color: #fff; font-size: 22px; touch-action: none; }
-.race-pad:active { background: #ffffff3d; }
+.race-countdown { display: grid; justify-items: center; gap: 2px; margin: 8px 0 4px; color: var(--lime); }
+.race-countdown span { font-size: 44px; font-weight: 800; line-height: 1; text-shadow: 0 2px 0 #00000080; }
+.race-countdown small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #e8d27a; }
 .race-hud { display: grid; gap: 4px; margin: 6px 0 2px; font-size: 13px; color: #e8f2e2; }
 .race-hud-title { color: var(--lime); font-weight: 700; }
 .race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
@@ -241,15 +243,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12px;
   font-weight: 700;
   pointer-events: auto;
-}
-.race-controls {
-  position: absolute;
-  z-index: 5;
-  left: 12px;
-  bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 .race-result-meta { font-size: 13px; color: #d9ecd2; }
 .arena-header {
