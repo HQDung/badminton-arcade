@@ -425,7 +425,8 @@ export function walkSurfaceY(x: number, z: number) {
     return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
-  if ((x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
+  if ((x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) ||
+    (x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
     (x >= festivalPier.x0 && x <= festivalPier.x1 && z >= festivalPier.z0 && z <= festivalPier.z1)) return dockSurfaceY
   return 0
 }

@@ -270,9 +270,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   for (let x = -30.85; x < -18.15; x += 0.3) {
     block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
   }
-  sideRail(-31, 25.2, 35.2)
-  sideRail(-25, 25.2, festivalWalk.z0)
-  sideRail(-25, festivalWalk.z1, 35.2)
+  // Leave a gap where the footbridge crosses the pier, in addition to the
+  // festival-walk opening, so the path to the city is not fenced off.
+  sideRail(-31, 25.2, 27.7)
+  sideRail(-31, 30.7, 35.2)
+  sideRail(-25, 25.2, 27.7)
+  sideRail(-25, 31.5, 35.2)
   for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
   for (const z of [festivalWalk.z0, festivalWalk.z1]) block('#ab7b56', -22, 0.66, z, 6, 0.14, 0.12)
   const dockDetails = new TransformNode('festival dock details', scene)

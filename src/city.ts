@@ -230,18 +230,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
   }
 
-  // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.
-  const roadX = (cityStreet.x0 + cityStreet.x1) / 2
-  const streetWidth = cityStreet.x1 - cityStreet.x0
-  const roadZ = (cityStreet.z0 + cityStreet.z1) / 2
-  const roadDepth = cityStreet.z1 - cityStreet.z0
-  block(charcoal, roadX, 0.006, roadZ, streetWidth, 0.02, roadDepth - 2.6)
-  block('#5b5952', roadX, 0.018, roadZ, streetWidth - 0.3, 0.012, roadDepth - 3.2)
-  for (const side of [-1, 1]) block('#d9cdb8', roadX, 0.03, roadZ + side * 1.55, streetWidth - 0.3, 0.02, 0.09)
-  for (let x = cityStreet.x0 + 2; x < cityStreet.x1 - 2; x += 2.6) {
-    block('#e6c46d', x, 0.03, roadZ, 1.35, 0.02, 0.09)
-  }
-  for (let i = -4; i <= 4; i++) block('#e9e2d2', -38.4, 0.032, roadZ + i * 0.62, 1.5, 0.018, 0.34)
+  // The district is pedestrian: no asphalt road with lane markings. The
+  // pavement plate underneath runs unbroken from the square to the bridge.
 
   // Back lane behind the shops and the east lane that closes the loop to the bridge landing.
   for (const lane of [cityBackLane, cityEastLane]) {
@@ -272,9 +262,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   for (const [spanX0, spanX1] of bridgeSpans) {
     const spanW = spanX1 - spanX0
     const spanX = (spanX0 + spanX1) / 2
-    block(timber, spanX, -0.06, bridgeZ, spanW + 0.4, 0.2, bridgeWidth + 0.3)
-    for (let x = spanX0 + 0.4; x < spanX1; x += 0.92) {
-      block('#a9704a', x, 0.05, bridgeZ, 0.78, 0.035, bridgeWidth - 0.2)
+    // Same deck height and plank palette as the fishing pier, so the two
+    // surfaces meet flush instead of stepping at the seam.
+    block('#9e6b48', spanX, -0.02, bridgeZ, spanW + 0.4, 0.16, bridgeWidth + 0.3)
+    for (let x = spanX0 + 0.4; x < spanX1; x += 0.3) {
+      block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
     for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
       block('#c9b48b', spanX, 1.02, z, spanW, 0.1, 0.11)
@@ -295,14 +287,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
   }
 
-  // City gate arch in the club's left rail: two stone piers and a "KHU PHỐ" lintel sign.
-  for (const z of [-1, 1]) {
-    block(stone, cityGate.x, 1.28, cityGate.z0 + (z > 0 ? 3.8 : 0), 0.34, 1.2, 0.4)
-    block(ochre, cityGate.x, 2.35, cityGate.z0 + (z > 0 ? 3.8 : 0), 0.28, 1.0, 0.34)
-  }
-  block(teal, cityGate.x, 3.1, (cityGate.z0 + cityGate.z1) / 2, 0.3, 0.34, cityGate.z1 - cityGate.z0 + 0.9)
-  signs.push(gymSign(scene, geometry, 'KHU PHỐ BÌNH MINH', '#d7ef9e',
-    cityGate.x + 0.18, 3.12, (cityGate.z0 + cityGate.z1) / 2, 3.4, 0.62, Math.PI / 2))
+  // The festival gate is the one gate into the fishing walk: the old stone
+  // "KHU PHỐ BÌNH MINH" arch beside it was removed so the entrance reads as
+  // one structure instead of two stacked gates.
 
   // --- Shops along the street ---
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {
