@@ -1,3 +1,4 @@
+import { markSurfacing } from './voyage.hot'
 import { pondStages, regions, regionSize } from './pond.hot'
 import { fishingEvents, fishingTime, type Rod, type Spot, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
@@ -140,19 +141,20 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
   if (level.coast) {
     const coast = level.coast
     run.voyage = { coast, tool: level.tool, progress: 0, landings: 0, contact: 0, until: 0, charges: 0, powered: false, gates: [0, 0], saved: false,
-      pins: 3, holdMs: 0, restMs: 0, errors: 0, rehookUntil: 0, heat: 0, shortPull: false }
+      side: 0, lastFlash: -1, pending: 0, pins: 3, holdMs: 0, restMs: 0, errors: 0, rehookUntil: 0, heat: 0, shortPull: false }
     // Each species has a distinct motion and Forma model. Reuse the small/giant reel physics.
     run.fish = []
     const lanes = level.boss ? [364] : stage === 58 ? [240, 332, 395, 458] : [233, 303, 376, 454]
     for (const [index, y] of lanes.entries()) {
       const offset = (seed * 0.000183 + index * 2.4) % (2 * Math.PI)
-      const span = level.boss ? 224 : 145 + index * 29
+      const span = level.boss ? 224 : stage === 82 ? 204 + index * 10 : 145 + index * 29
       run.fish.push({
         kind: level.boss ? 'grouper' : 'minnow', species: level.boss ? coast.boss : coast.species,
         x: rodX + span * Math.sin(offset), y, lane: y, span, offset, direction: Math.cos(offset) >= 0 ? 1 : -1,
         speed: (level.boss ? 0.0016 : 0.00093 + index * 0.00014) * pace, readyAt: 0,
       })
     }
+    if (stage === 79) markSurfacing(run)
     if (level.tool) run.fish.push({ ...lane('shield', 177, 0.0016, 96), tool: level.tool, visitor: true })
     if (level.hazard) {
       const guardsTool = level.tool === 'orb' || level.tool === 'key'
@@ -184,6 +186,7 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
     run.fish.push(level.boss ? lane(level.hazard, 308, 0.00085, 212) :
       stage === 2 ? lane('bomb', rows.extra, 0.00094, 238) : lane(level.hazard, rows.hazard, 0.00113, 175))
   }
+  if (stage === 9) run.fish.find(f => f.kind === 'tire')!.readyAt = 2800
   if (level.bonus === 'shield') run.fish.push(lane('shield', 178, 0.0012, 108))
   else if (level.bonus) {
     run.fish.push({ ...pool.find(f => f.visitor)!, y: rows.bonus, offset: -0.83, speed: level.bonus === 'chest' ? 0 : 0.001, readyAt: 0 })

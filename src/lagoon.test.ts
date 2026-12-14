@@ -164,3 +164,25 @@ it('requires a distinct Forma cell for every voyage creature, boss and item', as
     expect([...models.values()].some(m => m.isEnabled())).toBe(false)
   } finally { engine.dispose() }
 })
+
+it.each(pondStages.slice(68).map((_, i) => i + 69))('draws stage %i with the fallback atlas and the selected Forma cell', stage => {
+  const run = pondRun(73129, progress, stage)
+  run.motion = 1100
+  const atlas = { width: 256 } as HTMLCanvasElement
+  const canvas = { width: 512 } as HTMLCanvasElement
+  const pass = { canvas, voyage: run, loaded: true, ready: true, updated: 1.1, night: run.spot === 'night', struggle: false } as Lagoon
+  const drawImage = vi.fn()
+  const noop = () => {}
+  const ctx = new Proxy({ drawImage }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  const art = { light: canvas, shore: canvas, sea: canvas, fish: canvas }
+  const column = voyageColumn(run.fish[0])
+  for (const reduced of [true, false]) {
+    pass.updated = reduced ? 0 : 1.1
+    drawImage.mockClear()
+    drawFishing(ctx, canvas, run, reduced, 1, 1.94, null, 1, art, 0, 1, null, null, null, null, atlas)
+    expect(drawImage.mock.calls.some(([source, , y]) => source === atlas && y === column * 96)).toBe(true)
+    drawImage.mockClear()
+    drawFishing(ctx, canvas, run, reduced, 1, 1.94, null, 1, art, 0, 1, null, null, null, pass, atlas)
+    expect(drawImage.mock.calls.some(([source, x, y]) => source === canvas && x === column * 128 && y === 512)).toBe(true)
+  }
+})

@@ -30,7 +30,7 @@ export function bakeCoast(v: Voyage) {
     const body = name === 'Jellyfish' ? '#f6acff' : boss ? gold : v.coast.color
     const fin = boss ? v.coast.color : '#ff8154'
     switch (name) {
-      case 'Jellyfish': case 'Moon Jelly':
+      case 'Jellyfish': case 'Moon Jelly': case 'Glow Squid': case 'Abyss Kraken':
         for (let i = -2; i <= 2; i++) {
           box(i * 3, 0, 1, 5 + i % 2, body)
           box(i * 3 + flap, 5 + i % 2, 1, 3, mint)
@@ -40,7 +40,7 @@ export function bakeCoast(v: Voyage) {
         box(-8, 1, 16, 2, mint)
         eye(-5, -3); eye(3, -3)
         break
-      case 'Seahorse': case 'Leaf Dragon':
+      case 'Seahorse': case 'Leaf Dragon': case 'Crystal Eel':
         box(-3, 4, 3, 6, body); box(-1, 8, 5, 2, body); box(3, 6, 2, 3, body)
         box(-5, -4, 7, 10, body); box(-8, -3 + flap, 4, 5, fin)
         box(-4, -8, 9, 7, body); box(4, -5, 6, 3, body)
@@ -56,7 +56,7 @@ export function bakeCoast(v: Voyage) {
         box(6, -5, 5, 7, body); eye(7, -5); box(9, -7, 6, 1, white)
         if (boss) { box(9, 2, 6, 4, red); box(12, flap, 3, 3, red) }
         break
-      case 'Hermit Crab': case 'Anchor Crab':
+      case 'Hermit Crab': case 'Anchor Crab': case 'Wreck Guardian':
         for (const side of [-1, 1]) {
           box(side * 6 - 2, 2, 4, 5 + flap, red)
           box(side * 10 - 2, -2, 5, 5, red)
@@ -76,10 +76,10 @@ export function bakeCoast(v: Voyage) {
         break
       default: {
         const flat = name === 'Mudskipper' || name === 'Glacier Halibut' || name === 'Salmon' || name === 'Polar Sturgeon'
-        const round = name === 'Discus' || name === 'Lantern Maw'
+        const round = name === 'Moondrop' || name === 'Fan Butterfly' || name === 'Discus' || name === 'Lantern Maw'
         const h = flat ? 3 : round ? 8 : 5
         box(-12, -5 + flap, 4, 10, fin); box(-9, -3, 5, 6, body)
-        if (name === 'Sailfin' || name === 'Flying Fish') {
+        if (name === 'Thunder Marlin' || name === 'Gale Mackerel' || name === 'Sailfin' || name === 'Flying Fish') {
           box(-10, -9 + flap, 10, 7, mint); box(-7, -10 + flap, 4, 6, '#408cec')
         } else box(-4, -h - 2, 7, 3, fin)
         box(-6, -h, 13, h * 2, body)
@@ -89,7 +89,7 @@ export function bakeCoast(v: Voyage) {
           for (const x of [-5, 2]) box(x, -h, 2, h * 2 - 1, name === 'Twin Carp' ? red : white)
         if (name === 'Salmon' || name === 'Cod' || name === 'Polar Sturgeon' || name === 'Glacier Halibut')
           for (let i = 0; i < 4; i++) box(-6 + i * 3, -h - (i % 2), 2, 2, '#507d95')
-        if (name === 'Catfish' || name === 'Thunder Catfish') {
+        if (name === 'Catfish' || name === 'Thunder Catfish' || name === 'Bamboo Catfish') {
           box(8, 1, 7, 1, white); box(10, 3, 4, 1, white); box(13, 4, 1, 3 + flap, white)
         }
         if (name === 'Lanternfish' || name === 'Lantern Maw') {
@@ -98,7 +98,7 @@ export function bakeCoast(v: Voyage) {
         }
         box(-4, flap, 5, 3, fin)
         eye(6, name === 'Mudskipper' || name === 'Mud King' ? -h - 2 : -h + 1)
-        if (name === 'Meteor Fish') { box(-2, -4, 2, 6, white); box(-4, -2, 6, 2, white) }
+        if (name === 'Meteor Fish' || name === 'Golden Leviathan' || name === 'Sun Skipper') { box(-2, -4, 2, 6, white); box(-4, -2, 6, 2, white) }
       }
     }
     if (boss && name !== 'Celestial Ray') {

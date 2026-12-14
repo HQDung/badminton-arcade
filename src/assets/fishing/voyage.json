@@ -12,7 +12,7 @@
   "bounds": {
     "min": [
       -1.48,
-      -33.125,
+      -49.505001,
       -1.237909
     ],
     "max": [
@@ -21,7 +21,7 @@
       0.970078
     ]
   },
-  "triangles": 18230,
+  "triangles": 28714,
   "cells": [
     "Mudskipper",
     "Mud King",
@@ -58,7 +58,23 @@
     "sinker",
     "pearl",
     "key",
-    "flag"
+    "flag",
+    "Reed Barb",
+    "Bamboo Catfish",
+    "Moondrop",
+    "Lunar Koi",
+    "Rust Snapper",
+    "Wreck Guardian",
+    "Prism Dart",
+    "Crystal Eel",
+    "Gale Mackerel",
+    "Thunder Marlin",
+    "Fan Butterfly",
+    "Coral Emperor",
+    "Glow Squid",
+    "Abyss Kraken",
+    "Sun Skipper",
+    "Golden Leviathan"
   ],
   "anchors": {
     "flagPole": [

@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:fishing": "tsc --noEmit && vite build --config vite.fishing.ts",
+    "build:youtube": "tsc --noEmit && vite build --config vite.fishing.ts --mode youtube",
+    "preview:fishing": "vite preview --config vite.fishing.ts",
     "preview": "vite preview",
     "test": "vitest run",
     "server": "node server/index.ts",

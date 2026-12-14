@@ -1,4 +1,4 @@
-import { lanternOpen } from './voyage.hot'
+import { bossSwimX, lanternOpen } from './voyage.hot'
 import { drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
 import type { Lagoon } from './lagoon'
 import { drawActor, drawThief, renderLagoon } from './lagoon.hot'
@@ -369,8 +369,37 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit)
   for (let i = 0; i < run.fish.length; i++) {
     const fish = run.fish[i]
-    if (!fishAvailable(run, fish, i) || fish === run.caught || fish.readyAt !== 0) continue
+    if (!fishAvailable(run, fish, i) || fish === run.caught) continue
     const y = projectY(fish.y, skyScale, waterScale)
+    if (fish.readyAt !== 0) {
+      if (fish.kind === 'grouper' && run.voyage?.rehookUntil && run.stage >= 76 && fish.readyAt > run.motion) {
+        const x = bossSwimX(run, fish, fish.readyAt)
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(unit, unit)
+        ctx.strokeStyle = run.stage === 76 ? '#f5dcff' : run.stage === 92 ? '#ffb692' : '#ffe18c'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.ellipse(0, 8, 36, 7, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.beginPath()
+        if (run.stage === 76) {
+          ctx.arc(0, -12, 16, 0.45, 4.85)
+          ctx.quadraticCurveTo(-7, -7, 14, -5)
+        } else if (run.stage === 92) {
+          ctx.moveTo(-12, -18)
+          ctx.lineTo(0, -5)
+          ctx.lineTo(12, -18)
+        } else {
+          ctx.moveTo(-36, -7)
+          ctx.bezierCurveTo(-8, -7, -9, -37, 14, -24)
+          ctx.quadraticCurveTo(0, -23, 20, -7)
+        }
+        ctx.stroke()
+        ctx.restore()
+      }
+      continue
+    }
     const size = fishingRadius(fish, run.phase === 'aim' ? run.elapsed : run.castElapsed)
     const spriteSize = fish.kind === 'minnow' ? 0.8 + size / 32 : fish.kind === 'boot' ? 1 : 1.18
     const beat = reduced ? 0 : time * (5 + fish.speed * 3600) + fish.offset * 5
@@ -381,7 +410,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const swimFrame = pulse < 0 ? 1 : 0
     ctx.save()
     ctx.translate(fish.x, y)
-    const hidden = run.stage === 60 && fish.kind === 'grouper' && !lanternOpen(run.motion)
+    const hidden = (run.stage === 60 || run.voyage?.coast.habitat === 'abyss') && fish.kind === 'grouper' && !lanternOpen(run.motion)
     if (run.stage && !hidden) {
       if (swimming && !fish.visitor && !reduced) {
         swimWake(ctx, fish.direction, unit, beat, isGiant(fish.kind), kick)
@@ -451,6 +480,32 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (run.stage && (fish.kind === 'bomb' || fish.visitor)) {
       itemBadge(ctx, fish.x, y, unit, fish.kind === 'bomb')
     }
+    if (run.voyage?.rehookUntil && isGiant(fish.kind) && run.stage !== 48) {
+      if (run.stage === 100 || run.stage === 92) {
+        ctx.strokeStyle = run.stage === 100 ? '#ffde83' : '#ffb692'
+        ctx.lineWidth = 2 * unit
+        ctx.beginPath()
+        ctx.moveTo(fish.x - 48 * unit, y + 16 * unit)
+        ctx.quadraticCurveTo(fish.x, y - 10 * unit, fish.x + 48 * unit, y + 16 * unit)
+        ctx.stroke()
+      }
+      ctx.strokeStyle = run.stage === 76 ? '#f4ccff' : '#a0faff'
+      ctx.lineWidth = 2 * unit
+      const ripple = reduced ? 0 : (run.motion % 800) / 80
+      ctx.beginPath()
+      ctx.ellipse(fish.x, y + 20 * unit, (28 + ripple) * unit, 6 * unit, 0, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+    if ((run.stage === 11 && fish.kind === 'boot') || ((run.stage === 81 || run.stage === 91) && fish.species)) {
+      const edge = fish.x + fish.direction * 23 * unit
+      ctx.strokeStyle = fish.kind === 'boot' ? '#ff988e' : '#fff3aa'
+      ctx.lineWidth = 2 * unit
+      ctx.beginPath()
+      ctx.moveTo(edge, y - 4 * unit)
+      ctx.lineTo(edge + fish.direction * 5 * unit, y)
+      ctx.lineTo(edge, y + 4 * unit)
+      ctx.stroke()
+    }
     if (!hidden && isGiant(fish.kind)) {
       ctx.fillStyle = '#afe7df'
       ctx.fillRect(fish.x - 8, y - 25, 4, 4)
@@ -474,6 +529,25 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   }
 
   if (blastAge < 700) paintBlast(ctx, run.blastX, projectY(run.blastY, skyScale, waterScale), blastAge, reduced)
+  if (!reduced && jokeAge < 540 && run.awarded > 0 && run.lastCatch &&
+    (run.feedback === run.lastCatch || run.feedback === 'pearl') && !isGiant(run.lastCatch)) {
+    const progress = jokeAge / 540
+    ctx.save()
+    ctx.globalAlpha = 1 - progress
+    ctx.strokeStyle = run.perfect ? '#ffeb89' : '#a6fff5'
+    ctx.lineWidth = 2 * pixelUnit
+    ctx.beginPath()
+    ctx.ellipse(rodX, surface, (8 + progress * 42) * unit, (2 + progress * 9) * unit, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    for (let i = 0; i < 8; i++) {
+      const dx = (i % 2 ? -1 : 1) * (8 + i * 5) * progress
+      const dy = progress * (progress * 104 - 89 - i % 3 * 15)
+      ctx.fillStyle = i % 3 || !run.perfect ? '#b4fff1' : '#ffdc6e'
+      ctx.fillRect(rodX + dx * unit, surface + dy * unit, 3 * unit, 3 * unit)
+    }
+    ctx.restore()
+    if (run.perfect) paintCatchSparkles(ctx, rodX, surface, unit, progress)
+  }
   if (run.phase === 'rescue') {
     if (run.feedback === 'crab') {
       ctx.translate(rodX, surface + 26)
@@ -491,6 +565,25 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.translate(hookX, hookY)
     if (run.stage && cue && !reduced) {
       swimWake(ctx, run.caught.direction, unit, time * 12, true, cue === 'release')
+    }
+    if (cue && (run.stage === 8 || run.stage === 12)) {
+      const beat = run.beats + (cue === 'release' ? 1 : 0)
+      if (beat < 3 && (run.stage === 8 ? beat === 1 : beat !== 1)) {
+        ctx.save()
+        ctx.scale(unit, unit)
+        ctx.translate(0, -44)
+        if (run.stage === 12) ctx.rotate(-Math.PI / 2)
+        ctx.strokeStyle = '#ffe694'
+        ctx.lineWidth = 3
+        for (let i = 0; i <= 8; i += 8) {
+          ctx.beginPath()
+          ctx.moveTo(-9, i - 6)
+          ctx.lineTo(0, i)
+          ctx.lineTo(9, i - 6)
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
     }
     if (run.caught.kind === 'balloon' && cue && !reduced) {
       const age = run.motion - run.beatAt

@@ -114,8 +114,8 @@ it('deducts four seconds for a bomb and gives five for treasure', () => {
 function chooseTarget(run: FishingRun) {
   const level = pondStages[run.stage - 1]
   const v = run.voyage
-  const needsTool = v?.tool && (!active(v, run.motion) || v.tool === 'orb' || v.tool === 'key')
-  const perfect = level.metric === 'perfect' || (run.stage === 66 && !needsTool)
+  const needsTool = v?.tool && !v.marked && (!active(v, run.motion) || run.stage === 38 || run.stage === 50)
+  const perfect = level.metric === 'perfect' || (v?.tool === 'pearl' && run.stage === 66 && !needsTool)
   const fish = run.fish[fishingAimTarget(run, 0, perfect)]
   if (!fish) return false
   if (needsTool) return fish.tool === v.tool
@@ -156,7 +156,7 @@ it('preserves four-stage saves and later regional stars', async () => {
   store.update({ pond })
   const restored = createFishingStore()
   await restored.init(adapter)
-  expect(restored.read().pond).toEqual([3, 2, 1, 1, ...Array(11).fill(0), 3, ...Array(52).fill(0)])
+  expect(restored.read().pond).toEqual([3, 2, 1, 1, ...Array(11).fill(0), 3, ...Array(pondStages.length - 16).fill(0)])
 })
 
 function aimAt(stage: number, kind: string) {
@@ -252,7 +252,7 @@ it('reserves the third boss star for clean wins and scores time boundaries', () 
 
 it('finishes the route before recommending the lowest-rated stage for replay', () => {
   const stars = pondStages.map(() => 3)
-  expect(suggestedStage(stars)).toBe(68)
+  expect(suggestedStage(stars)).toBe(100)
   stars[1] = 2
   stars[5] = 1
   stars[6] = 1
@@ -332,24 +332,24 @@ it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('keeps stage $s
   expect(wins).toBeGreaterThanOrEqual(30)
 })
 
-it.each([16, 64, 68])('restores a %i-stage route and resumes at the right region or star hunt', async count => {
+it.each([16, 64, 68, 100])('restores a %i-stage route and resumes at the right region or star hunt', async count => {
   const stars = Array(count).fill(3)
   stars[7] = 1
   const store = createFishingStore()
   const raw = JSON.stringify({ version: 1, fishing: { pond: stars, festival: { album: 7, motor: true } } })
   await store.init({ load: async () => raw, save: async () => {} })
   const saved = store.read()
-  expect(saved.pond).toEqual([...stars, ...Array(68 - count).fill(0)])
+  expect(saved.pond).toEqual([...stars, ...Array(pondStages.length - count).fill(0)])
   expect(saved.festival).toEqual({ album: 7, motor: true })
-  expect(suggestedStage(saved.pond!)).toBe(count === 68 ? 8 : count + 1)
+  expect(suggestedStage(saved.pond!)).toBe(count === pondStages.length ? 8 : count + 1)
 })
 
 it('gives every coast its own species and boss and keeps tools out of boss fights', () => {
-  expect(pondStages).toHaveLength(68)
-  expect(new Set(regions.map(r => r.name)).size).toBe(17)
+  expect(pondStages).toHaveLength(100)
+  expect(new Set(regions.map(r => r.name)).size).toBe(25)
   const extra = pondStages.slice(16)
-  expect(new Set(extra.map(s => s.coast?.species)).size).toBe(13)
-  expect(new Set(extra.filter(s => s.boss).map(s => s.name)).size).toBe(13)
+  expect(new Set(extra.map(s => s.coast?.species)).size).toBe(21)
+  expect(new Set(extra.filter(s => s.boss).map(s => s.name)).size).toBe(21)
   expect(new Set(extra.map(s => s.tool).filter(Boolean)).size).toBe(10)
   for (const [i, stage] of extra.entries()) {
     const run = pondRun(5, fresh, i + 17)
@@ -368,7 +368,7 @@ it.each(pondStages.flatMap((s, i) => s.tool ? [i + 1] : []))('respawns the tool 
   expect(run.voyage!.landings).toBe(0)
   expect(run.score).toBe(0)
   expect(item.readyAt).toBeGreaterThan(run.motion)
-  stepFishing(run, stage === 30 ? 6500 : 3700)
+  stepFishing(run, stage === 30 ? 6500 : stage === 74 ? 9500 : 3700)
   expect(item.readyAt).toBe(0)
   expect(run.phase).toBe('aim')
 })
@@ -402,7 +402,7 @@ it('uses the Sinker for exactly one cast and restores normal speed on recall', (
   }
 })
 
-it.each([18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62, 66])('requires its tool before awarding stage %i progress', stage => {
+it.each(pondStages.flatMap((s, i) => s.tool ? [i + 1] : []))('requires its tool before awarding stage %i progress', stage => {
   const run = pondRun(393, fresh, stage)
   run.fish = run.fish.filter(f => !f.tool)
   for (let i = 0; i < 800 && run.voyage!.landings < 2; i++) {

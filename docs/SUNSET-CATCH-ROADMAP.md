@@ -1,30 +1,40 @@
-# Sunset Catch · Kế hoạch Adventure 17–68
+# Sunset Catch · Adventure 17–100
 
-Đã triển khai trong mã nguồn. Giữ nguyên [16 màn đầu](SUNSET-CATCH.md) và thêm 52 màn trong 13 vùng. Tổng cộng có 68 màn, 204 sao và 17 cúp. Free Fishing giữ tiến độ riêng.
+Bản ngày 14/12/2026 có 25 vùng, mỗi vùng 4 màn, 300 sao và 25 cúp. [16 màn đầu và luật sao](SUNSET-CATCH.md). Tên, thời lượng và mục tiêu chạy thực tế nằm trong `src/voyage.ts`. Giữ nguyên thứ tự màn và sao tốt nhất trong hồ sơ v1.
 
 ## Tuyến chơi
 
-Mỗi hàng đọc từ trái sang phải. Màn đầu cho người chơi quan sát một kiểu bơi mới, màn hai giới thiệu vật phẩm, màn ba kết hợp hai kỹ năng, màn cuối kiểm tra kỹ năng đó bằng boss. Mỗi màn chỉ hiện một mục tiêu. Màn làm quen kéo dài 42 giây, màn vật phẩm và thử thách 50 giây, boss 41–45 giây.
-
-| Vùng | Làm quen | Dùng vật phẩm | Thử thách | Boss và cách thắng |
+| Vùng | Mở đầu | Vật phẩm | Thử thách | Boss |
 |---|---|---|---|---|
-| Mangrove Creek | 17 · Bắt 3 cá thòi lòi khi chúng dừng giữa hai cú nhảy | 18 · Bắt 2 cá được Bait Bell dụ ra khỏi rễ | 19 · Bắt liên tiếp 4 con giữa các khe rễ | 20 · Mud King dừng trước khi lao, kéo 3 nhịp khi đứng yên |
-| Coral Steps | 21 · Bắt 3 cá hề đổi làn sau san hô | 22 · Bắt 2 cá hề trong vùng Reef Lens | 23 · Đạt 3 Perfect khi cá rời nơi trú | 24 · Crown Wrasse đổi tầng, kéo 3 nhịp sau khi trồi lên |
-| Jelly Cove | 25 · Chụp 3 sứa khi phát sáng bằng cách chạm móc vào quầng | 26 · Chụp 2 sứa nhờ Glow Float | 27 · Chụp liên tiếp 4 sứa | 28 · Moon Jelly co rồi nở, kéo 3 nhịp lúc nở |
-| Kelp Forest | 29 · Bắt 3 cá ngựa trôi theo rong | 30 · Dùng Current Pin bắt 2 cá ngựa | 31 · Đạt 3 Perfect lúc dòng đổi hướng | 32 · Leaf Dragon đảo dòng sau mỗi lần kéo, thắng sau 4 nhịp |
-| Rain Canal | 33 · Bắt 3 cá trê bơi nhanh sau tiếng sấm và chớp báo | 34 · Giữ chuỗi 4 con với Lucky Knot | 35 · Bắt 5 cá trê giữa các đợt mưa | 36 · Thunder Catfish báo lao bằng râu sáng, nhả khi lao qua 4 chu kỳ |
-| Ice Inlet | 37 · Bắt 3 cá tuyết chỉ đổi hướng ở mép băng | 38 · Dùng Thaw Orb mở 2 cửa băng | 39 · Bắt liên tiếp 4 con qua cửa | 40 · Glacier Halibut lặn dưới băng, kéo 4 nhịp khi lộ vây |
-| Steam Springs | 41 · Bắt 3 tôm đỏ bật lên theo bọt | 42 · Bắt 2 tôm bằng Sinker | 43 · Đạt 3 Perfect ở đỉnh cú bật | 44 · Ember Lobster búng đuôi hai lần, kéo 4 nhịp sau cú thứ hai |
-| Mirror Lake | 45 · Bắt 3 cá đĩa thật có bóng dưới vây | 46 · Bắt 3 cá thật trong hiệu lực Echo Pearl | 47 · Bắt 4 con liên tiếp giữa ảnh ảo | 48 · Twin Carp tạo bóng giả, kéo 4 nhịp theo vây có bóng |
-| Shipwreck Sound | 49 · Bắt 3 cua ẩn sĩ khi ra khỏi vỏ | 50 · Mở 2 rương bằng Rust Key | 51 · Đạt 3 Perfect giữa đống phế liệu | 52 · Anchor Crab kẹp dây, nhả khi càng khép và kéo đủ 4 nhịp |
-| Wind Strait | 53 · Bắt 3 cá chuồn ngay khi chạm nước | 54 · Bắt 2 cá chuồn nhờ Wind Flag | 55 · Bắt liên tiếp 5 con khi có gió ngang | 56 · Sailfin lướt qua mặt nước, kéo 4 nhịp sau khi đáp |
-| Midnight Trench | 57 · Bắt 3 cá đèn lồng theo chớp đôi | 58 · Dùng Glow Float tìm 3 cá ở làn sâu | 59 · Đạt 4 Perfect, chạm sứa mất 1,5 giây | 60 · Lantern Maw nháy giả một lần, kéo 4 nhịp sau chớp đôi |
-| Aurora Shelf | 61 · Bắt 3 cá hồi bơi ngược dòng | 62 · Bắt 3 cá hồi sau khi ghim dòng bằng Current Pin | 63 · Giữ chuỗi 5 con giữa các cửa băng | 64 · Polar Sturgeon đổi hướng giữa nhịp, kéo 5 lần khi vây hạ |
-| Starfall Isle | 65 · Bắt 4 cá sao băng tăng tốc theo vệt sáng | 66 · Đạt 4 Perfect với Echo Pearl giữa ảnh ảo | 67 · Giữ chuỗi 6 con qua ba đợt dòng chảy | 68 · Celestial Ray phối hợp đổi tầng, chớp đôi và lướt, kéo 5 nhịp qua 3 pha |
+| Mangrove Creek | 17 · 4 cá thòi lòi | 18 · Dụ 2 cá | 19 · Chuỗi 4 | 20 · Mud King, móc lại |
+| Coral Steps | 21 · 4 cá hề | 22 · 3 cá với kính | 23 · 3 Perfect | 24 · Crown Wrasse, giáp |
+| Jelly Cove | 25 · 6 ảnh | 26 · 4 ảnh có đèn | 27 · Chuỗi 4 ảnh | 28 · Moon Jelly, nghỉ biến thiên |
+| Kelp Forest | 29 · 5 cá ngựa | 30 · 4 cá với 3 ghim | 31 · 3 Perfect, tránh cá sọc | 32 · Leaf Dragon, đổi nhịp |
+| Rain Canal | 33 · 5 cá trê | 34 · Chuỗi 4 với nút dây | 35 · 3 cá, tối đa 1 cá mỗi đợt chớp | 36 · Thunder Catfish, tăng tốc |
+| Ice Inlet | 37 · 5 cá tuyết | 38 · Mở 2 cửa | 39 · Chuỗi 4 | 40 · Glacier Halibut, giữ liên tục |
+| Steam Springs | 41 · 6 tôm | 42 · 3 cú móc nhanh | 43 · 3 Perfect lúc nhảy | 44 · Ember Lobster, nhiệt |
+| Mirror Lake | 45 · 6 cá thật | 46 · 3 cá khi soi | 47 · Chuỗi 4 | 48 · Twin Carp, móc lại cá có bóng |
+| Shipwreck Sound | 49 · 6 cua | 50 · Mở 2 rương | 51 · 3 Perfect | 52 · Anchor Crab, kẹp dây |
+| Wind Strait | 53 · 6 cá bay | 54 · 4 cá với cờ | 55 · Chuỗi 5 | 56 · Sailfin, móc lại khi đáp |
+| Midnight Trench | 57 · 7 cá | 58 · 3 cá sâu có đèn | 59 · 4 Perfect, tránh sứa | 60 · Lantern Maw, chớp đôi |
+| Aurora Shelf | 61 · 7 cá hồi | 62 · 4 cá khi ghim | 63 · Chuỗi 4 | 64 · Polar Sturgeon, tuột dây |
+| Starfall Isle | 65 · 8 cá | 66 · 4 Perfect khi soi | 67 · Hai chuỗi 3, giữ chặng đầu | 68 · Celestial Ray, giáp và nước rút |
+| Bamboo Marsh | 69 · 8 cá | 70 · Dụ 3 cá | 71 · 4 cá xen kẽ hai bờ | 72 · Bamboo Catfish, dài ngắn |
+| Moonlit Lake | 73 · 8 cá thật | 74 · 2 cặp, mỗi cặp trong một lần soi | 75 · 4 cá có dấu trăng | 76 · Lunar Koi, nguyệt thực |
+| Shipwreck Cove | 77 · 6 cá lặn | 78 · Mở rương rồi cứu cá, hai lần | 79 · 2 cặp theo thứ tự I rồi II | 80 · Wreck Guardian, vỡ vỏ sau hai nhịp |
+| Crystal Cavern | 81 · 8 cá | 82 · Bắt ngoài cửa đang mở, mỗi bên 1 cá | 83 · 4 Perfect | 84 · Crystal Eel, nhịp ba dài |
+| Storm Coast | 85 · 8 cá | 86 · Ghim lúc dòng mạnh rồi bắt cá, hai lần | 87 · 2 cá mỗi chiều | 88 · Thunder Marlin, nước rút |
+| Coral Kingdom | 89 · 7 cá | 90 · 4 cá với kính | 91 · 4 Perfect | 92 · Coral Emperor, móc lại ở bờ đối diện |
+| Abyssal Trench | 93 · 6 mực | 94 · 4 lượt có đèn | 95 · Chuỗi 4 | 96 · Abyss Kraken, chớp đôi |
+| Sunset Horizon | 97 · 8 cá | 98 · Móc nhanh 2 lần lên và 2 lần xuống | 99 · 5 Perfect | 100 · Golden Leviathan, 6 nhịp qua 3 pha |
 
-## 10 vật phẩm mới
+## Luật nhiệm vụ
 
-Nhặt bằng móc, tự kích hoạt, không thêm nút. Màn bắt buộc dùng vật phẩm cho xuất hiện ngay và hồi sau 2,6 giây và xuất hiện lại khi ngắm. Hiệu ứng cùng loại chỉ làm mới thời hạn. Không áp dụng lên boss.
+Chốt điều kiện tại thời điểm móc chạm cá, cộng tiến độ lúc kéo về. Hiệu ứng hết hạn trên đường về không hủy cú bắt. Màn 74 soi 9,5 giây, màn 82 mở cửa 12 giây. Màn 78 giữ cá đánh dấu đến khi cứu xong mới cho chìa tiếp theo. Màn 86 cần độ lớn dòng ít nhất 0,7 khi nhặt ghim. Màn 98 tính đỉnh cú nhảy vào pha xuống.
+
+## 10 vật phẩm
+
+Nhặt bằng móc, tự kích hoạt, không thêm nút. Màn bắt buộc dùng vật phẩm cho xuất hiện ngay và thường hồi sau 2,6 giây khi ngắm. Màn 74 và 86 ẩn vật phẩm trong lúc đang dùng, cho xuất hiện lại sau khi hoàn thành một cặp hoặc một lượt ghim thành công, hoặc khi hết hiệu lực. Hiệu ứng cùng loại chỉ làm mới thời hạn. Không áp dụng lên boss.
 
 | Vật phẩm | Hiệu ứng |
 |---|---|
@@ -38,17 +48,3 @@ Nhặt bằng móc, tự kích hoạt, không thêm nút. Màn bắt buộc dùn
 | Echo Pearl | Xóa ảnh giả trong 5 giây |
 | Rust Key | Mở rương khóa gần nhất, mỗi rương chỉ tính một lần |
 | Wind Flag | Hiện hướng gió và điểm đáp trong 2 lần quăng |
-
-## Các đợt phát triển
-
-1. **Chuẩn bị dữ liệu và save.** Giữ thứ tự 1–16 trong `pond.hot.ts`. Tách cấu hình vùng Adventure khỏi bốn `Spot` của Free Fishing. Mỗi vùng khai báo nền, tốc độ, làn, loài và boss. Thay mảng tốc độ 4 phần tử và thao tác lấy cá theo chỉ số có thể là −1 trong `pondRun`. Tính tổng sao và cúp từ dữ liệu. Phân trang vùng, mở đúng trang của màn tiếp theo. Save v1 giữ sao cũ, điền 0 cho màn mới, người đã thắng màn 16 mở được 17. Giữ nguyên album, nhật ký và huy chương.
-2. **Thử nghiệm 17–20.** Làm đủ một vùng từ chọn màn tới nhận cúp. Dùng chung mô phỏng 10 ms cho dự đoán và va chạm. Kiểm tra boss ngay trên điện thoại trước khi sản xuất thêm model.
-3. **Mở rộng 21–36.** Thêm trạng thái ẩn, quầng chụp sứa, dòng chảy và bảo vệ chuỗi. Dùng biểu tượng và chuyển động để báo nhịp khi tắt tiếng hoặc giảm hiệu ứng.
-4. **Mở rộng 37–52.** Thêm cửa băng, quỹ đạo bật, ảnh ảo và rương khóa. Dùng chung gói Forma mở rộng, chỉ bật model cần cho màn đang chơi. Mỗi loài có hình thay thế khi thiếu GLB hoặc WebGL.
-5. **Hoàn thiện 53–68.** Thêm gió, điểm đáp, chớp đôi và boss nhiều pha. Chơi lại các màn kết hợp, kiểm tra Star hunt sau màn 68 và xác nhận đủ 204 sao.
-
-## Điều kiện qua từng đợt
-
-- Khởi điểm 40–50 giây cho màn thường, 32–45 giây cho boss. Giữ luật 1–3 sao hiện có. Mỗi boss có một nhịp dự phòng. Bảo đảm còn cách đạt 3 sao khi chơi chuẩn.
-- Kiểm tra từng màn với 20 seed thường và 60 seed có độ trễ theo bộ test hiện tại, tối thiểu 30/60 lượt thắng có độ trễ. Thử cả hai tỷ lệ nước mới. Kiểm tra không kẹt khi hụt vật phẩm, tạm dừng, đổi kích thước hoặc tải lại.
-- Chạy test save 4/16/68 màn và chuyển vùng 16→17, 64→65, 68→Star hunt. Kiểm tra 360×640, 390×844 và desktop, đo p95 trước và sau trên cùng thiết bị. Chạy test, build, kiểm tra diff và xác minh Forma khi đổi model.

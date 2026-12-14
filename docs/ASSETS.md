@@ -96,7 +96,7 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 
 ### Sunset Catch Voxel
 
-Các màn 17–68 dùng 36 model do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 13 loài, 13 boss và 10 vật phẩm. `voyage.glb` có 973.036 byte và 18.230 tam giác, kiểm tra ngày 2026-12-13. Nguồn gồm 9 hàng × 4 cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
+Các màn 17–100 dùng 52 model do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 21 loài, 21 boss và 10 vật phẩm. `voyage.glb` có 1.518.892 byte và 28.714 tam giác. kiểm tra ngày 2026-12-14. Nguồn gồm 13 hàng × 4 cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
 
 Sunset Catch dùng 16 model gốc của dự án trong `src/assets/fishing/forma/lagoon.forma`. Bản đóng gói `lagoon.glb` có 348.608 byte và 6.340 tam giác, kiểm tra ngày 2026-12-13. Camera trực giao đọc 4 hàng × 4 cột, các tâm cách nhau 4 đơn vị. Tên vật liệu xác định khớp chuyển động trong `src/lagoon.ts`.
 

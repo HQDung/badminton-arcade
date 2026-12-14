@@ -2,8 +2,8 @@ import { expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
 import { pondStars } from './pond.hot'
-import { pinDuration, useTool } from './voyage.hot'
-import { requiredPull } from './voyageBoss.hot'
+import { bossSwimX, pinDuration, useTool } from './voyage.hot'
+import { requiredPull, upcomingPull } from './voyageBoss.hot'
 
 const fresh = { motor: false, album: 0 }
 
@@ -53,7 +53,7 @@ it('ends the pin challenge after the third effect expires', () => {
   expect(pondStars(run)).toBe(0)
 })
 
-it.each(Array.from({length: 13}, (_, i) => 20 + 4 * i))('rejects automatic 800ms pulls on boss %i', stage => {
+it.each(Array.from({length: 21}, (_, i) => 20 + 4 * i))('rejects automatic 800ms pulls on boss %i', stage => {
   const run = fight(stage)
   for (let i = 0; i < 900 && run.phase === 'fight'; i++) {
     const age = run.motion - run.beatAt
@@ -64,7 +64,7 @@ it.each(Array.from({length: 13}, (_, i) => 20 + 4 * i))('rejects automatic 800ms
   expect(run.bossLanded).toBe(false)
 })
 
-it.each([20, 48, 56, 68])('preserves clean pulls only for a timely stage %i rehook', stage => {
+it.each([20, 48, 56, 68, 76, 92, 100])('preserves clean pulls only for a timely stage %i rehook', stage => {
   for (const timely of [true, false]) {
     const run = fight(stage)
     cleanPull(run)
@@ -154,4 +154,58 @@ it('requires a mistake-free trip for the third voyage star', () => {
   expect(pondStars(run)).toBe(3)
   run.voyage!.errors++
   expect(pondStars(run)).toBe(2)
+})
+
+it.each([76, 92, 100])('surfaces on the forecast marker in stage %i', stage => {
+  const run = fight(stage)
+  const fish = run.caught!
+  fish.speed = 0.002
+  cleanPull(run)
+  cleanPull(run)
+  const x = bossSwimX(run, fish, fish.readyAt)
+  expect(fish.readyAt - run.motion).toBe(800)
+  stepFishing(run, 800)
+  expect(fish.x).toBeCloseTo(x)
+  expect(fish.readyAt).toBe(0)
+  if (stage === 92) {
+    expect(x).toBeLessThan(320)
+    for (let i = 0; i < 61; i++) {
+      stepFishing(run, 100)
+      expect(fish.x).toBeLessThan(320)
+      expect(fish.x).toBeGreaterThan(120)
+    }
+  }
+  stepFishing(run, run.voyage!.rehookUntil - run.motion + 10)
+  expect(run.voyage!.mistake).toBe('rehook')
+})
+
+it('withdraws the next phase warning on a slip and penalizes holding through red', () => {
+  const run = fight(88)
+  cleanPull(run)
+  cleanPull(run)
+  run.held = true
+  stepFishing(run, run.voyage!.holdMs + 300)
+  expect(upcomingPull(run)).toBe(3)
+  expect(run.slips).toBe(0)
+  stepFishing(run, 10)
+  expect(upcomingPull(run)).toBe(2)
+  expect(run.voyage!.mistake).toBe('late')
+  stepFishing(run, fightCycle(run) * 2)
+  expect(run.slips).toBe(2)
+  expect(run.bossLanded).toBe(false)
+})
+
+it.each([-1, 1])('turns the reef sweep toward the open bank without snapping the rod (%i)', side => {
+  const run = fight(92)
+  run.caught!.x = 320 + side * 100
+  run.aimPhase = side > 0 ? 0.2 : Math.PI + 0.2
+  run.angle = 0.91 * Math.sin(run.aimPhase)
+  const angle = run.angle
+  cleanPull(run)
+  cleanPull(run)
+  expect(run.angle).toBeCloseTo(angle)
+  expect(0.91 * Math.sin(run.aimPhase)).toBeCloseTo(angle)
+  stepFishing(run, 100)
+  expect((run.angle - angle) * side).toBeLessThan(0)
+  expect((run.fish[0].x - 320) * side).toBeLessThan(0)
 })

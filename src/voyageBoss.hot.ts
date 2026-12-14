@@ -33,15 +33,38 @@ export function preparePull(run: FishingRun) {
       rest = run.cleanBeats < 2 ? 620 : run.cleanBeats < 4 ? 850 : 430
       break
   }
+  switch (coast.habitat) {
+    case 'wreck':
+      if (run.cleanBeats >= 2) hold = (run.cleanBeats % 2 ? 1610 : 1210) + change
+      break
+    case 'moon': rest = late ? 490 : 850; break
+    case 'crystal': if (run.cleanBeats === 2) hold += 520; break
+    case 'storm':
+      if (late) { hold = 1110 + change; rest = 450 }
+      break
+    case 'reef': if (late) rest += 300; break
+    case 'abyss': rest = 550 + hash % 550; break
+    case 'sunset':
+      hold = (run.cleanBeats < 2 ? 1840 : run.cleanBeats < 4 ? 1450 : 1120) + change
+      rest = late ? 450 : 690
+      break
+  }
   v.holdMs = Math.max(960, hold)
   v.restMs = Math.max(420, rest)
 }
 
+export function armored(run: FishingRun) {
+  const habitat = run.voyage?.coast.habitat
+  return run.stage === 24 || run.stage === 40 || (habitat === 'wreck' && run.cleanBeats < 2) ||
+    ((run.stage === 68 || habitat === 'sunset') && run.cleanBeats < 2)
+}
+
 export function requiredPull(run: FishingRun) {
   const v = run.voyage!
-  const armor = run.stage === 24 || run.stage === 40 || (run.stage === 68 && run.cleanBeats < 2)
+  const armor = armored(run)
   const percent = armor ? 80 : Math.min(80, 65 + Math.floor((run.stage - 17) / 12) * 4)
-  return Math.ceil(v.holdMs * percent / 100)
+  const required = Math.ceil(v.holdMs * percent / 100)
+  return run.stage >= 68 ? Math.min(required, v.holdMs - 290) : required
 }
 
 export function tickLine(run: FishingRun, delta: number) {
@@ -60,11 +83,28 @@ export function tickLine(run: FishingRun, delta: number) {
 }
 
 export function needsRecast(run: FishingRun) {
-  return (run.stage === 20 || run.stage === 48 || run.stage === 56 || run.stage === 68) && run.cleanBeats === 2
+  return !!run.voyage?.coast.rehook && run.cleanBeats === 2
+}
+
+// Preview the next green during the preceding red, including retries.
+export function upcomingPull(run: FishingRun) {
+  const v = run.voyage!
+  const age = run.motion - run.beatAt
+  return run.cleanBeats + (age >= v.holdMs && !run.strained && run.beatPull >= requiredPull(run) ? 1 : 0)
 }
 
 export function bossPhase(run: FishingRun) {
   const late = run.cleanBeats * 2 >= run.voyage!.coast.pulls
+  switch (run.voyage!.coast.habitat) {
+    case 'bamboo': return run.beats % 2 ? 'Short pull' : 'Long pull'
+    case 'moon': return late ? 'Eclipse' : 'Moonrise'
+    case 'wreck': return run.cleanBeats < 2 ? 'Shell' : run.cleanBeats % 2 ? 'Long pull' : 'Quick pull'
+    case 'crystal': return run.cleanBeats === 2 ? 'Long pull' : 'Crystal'
+    case 'storm': return late ? 'Burst' : 'Thunder'
+    case 'reef': return late ? 'Deep pull' : 'Coral'
+    case 'abyss': return 'Pulse'
+    case 'sunset': return run.cleanBeats < 2 ? 'Armor' : run.cleanBeats < 4 ? 'Wave' : 'Sprint'
+  }
   switch (run.stage) {
     case 20: return late ? 'Surfaced' : 'Mud dive'
     case 24: return late ? 'Cracked crown' : 'Armor'

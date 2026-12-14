@@ -1,26 +1,43 @@
+import { armored, requiredPull, upcomingPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 import { voyageColumn } from './lagoon.hot'
 import { fishingRadius, fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
-import { lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
+import { missionSide, lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
 
 type Context = CanvasRenderingContext2D
 
 export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, surface: number, depth: number, reduced: boolean) {
   const v = run.voyage!
   const stage = run.stage
+  const habitat = v.coast.habitat
   const t = run.motion
   c.save()
   c.translate(0, surface)
   c.fillStyle = v.coast.tint
   c.fillRect(0, 0, 640, depth)
+  const fighting = run.phase === 'fight'
+  const next = fighting ? upcomingPull(run) : 0
+  const rest = fighting && fishingFightCue(run) === 'release'
   const flow = stage === 32 && run.phase === 'fight' ? (run.beats % 2 ? -1 : 1) : v.tool === 'pin' && v.until > t ? 0 : current(stage, t)
-  if (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67) {
+  if (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset') {
     c.fillStyle = '#bcfaff88'
     for (let i = 0; i < 12; i++) {
       const x = (i * 131 + (reduced ? 0 : 46 * flow)) % 640
       const y = depth * (i + 1) / 13
       c.fillRect(x, y, flow * 45, 3)
       c.fillRect(x + flow * 37, y - 4, 4, 11)
+    }
+  }
+  if (stage === 94 && active(v, t)) {
+    c.fillStyle = '#a4fbff44'
+    c.fillRect(0, depth * 0.49, 640, 3)
+  }
+  if (stage === 69 || stage === 71 || stage === 39 || stage === 89) {
+    const edge = stage === 39 ? 115 : 166
+    c.fillStyle = '#baffdc55'
+    for (let y = 0; y < depth; y += 26) {
+      c.fillRect(320 - edge, y, 3, 12)
+      c.fillRect(320 + edge, y, 3, 12)
     }
   }
   if (stage >= 61 && stage <= 64 || stage >= 25 && stage <= 28) {
@@ -30,7 +47,7 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
       c.fillRect(i * 16, 0, 16, depth * (0.14 + offset * 0.09))
     }
   }
-  if (stage >= 65) {
+  if (stage >= 65 && stage <= 68 || habitat === 'sunset' || habitat === 'moon') {
     c.fillStyle = '#fffad4bb'
     for (let i = 0; i < 16; i++) {
       const x = (i * 133 + (reduced ? 0 : t * 0.025)) % 640
@@ -39,10 +56,12 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
       c.fillRect(x, y - 4, 2, 10)
     }
   }
-  if (stage >= 33 && stage <= 36) {
+  if (stage >= 33 && stage <= 36 || habitat === 'storm') {
     c.fillStyle = '#d5f4ff66'
     for (let i = 0; i < 48; i++) c.fillRect(i * 173 % 640, (i * 71 + (reduced ? 0 : t * 0.45)) % depth, 2, 14)
-    if (stage === 36 && run.phase === 'fight' ? run.cleanBeats >= 2 && t - run.beatAt < 240 : t % 3000 < 240) {
+    if (stage === 85 ? flow * current(stage, t + 500) < 0
+      : stage === 88 && fighting ? next >= 3 && next < v.coast.pulls && (rest || t - run.beatAt < 270)
+      : stage === 36 && run.phase === 'fight' ? run.cleanBeats >= 2 && t - run.beatAt < 240 : t % 3000 < 240) {
       c.fillStyle = '#fff8c4'
       c.fillRect(48, 12, 6, 20); c.fillRect(42, 32, 12, 5); c.fillRect(42, 37, 6, 16)
     }
@@ -50,8 +69,27 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
   for (let side = 0; side < 2; side++) {
     c.save()
     if (side) { c.translate(640, 0); c.scale(-1, 1) }
-    if (stage >= 37 && stage <= 40 || stage === 63) {
-      const width = stage === 38 || stage === 39 || stage === 63 ? 205 : 66
+    if (habitat === 'bamboo' || habitat === 'reef' || (habitat === 'wreck' && v.tool !== 'key')) {
+      if (stage === 92 && v.side === side + 1) c.scale(0.42, 1)
+      if (stage === 72 && fighting && (run.beats + (rest ? 1 : 0)) % 2) {
+        c.translate(45, 0)
+        c.transform(1, 0, -45 / depth, 1, 0, 0)
+      }
+      for (let i = 0; i < 5; i++) {
+        const x = 8 + 29 * i
+        const height = depth * (0.88 - i * 0.14)
+        c.fillStyle = habitat === 'bamboo' ? '#7baa52aa' : habitat === 'reef' ? '#ff736dae' : '#723e3bbe'
+        c.fillRect(x, depth - height, 14, height)
+        c.fillStyle = habitat === 'reef' ? '#ffb599ad' : '#ffe39373'
+        for (let k = 0; k < 4; k++) {
+          const y = depth - height + height * k / 4
+          c.fillRect(x - 3, y, 20, 4)
+          if (habitat === 'reef') c.fillRect(x + 12, y - 13, 6, 16)
+          if (habitat === 'wreck') c.fillRect(x, y + 9, 29, 7)
+        }
+      }
+    } else if (stage >= 37 && stage <= 40 || stage === 63 || habitat === 'crystal' && stage % 4 !== 0) {
+      const width = stage === 82 ? 224 : habitat === 'crystal' ? 172 : stage === 38 || stage === 39 || stage === 63 ? 205 : 66
       if (v.gates[side] <= t) {
         c.fillStyle = '#c3f2ff66'
         c.fillRect(0, 0, width, depth)
@@ -62,7 +100,7 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
           c.fillRect(width - 30, depth * i / 6, 30, 5)
         }
       }
-    } else if (stage === 50) {
+    } else if (v.tool === 'key') {
       if (actors?.loaded) {
         c.drawImage(actors.canvas, 128, 256, 128, 128, 58, depth - 108, 112, 112)
         if (v.gates[side] > t) {
@@ -78,7 +116,7 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
       c.fillRect(82, depth - 51, 67, 6)
       if (v.gates[side] > t) c.fillRect(82, depth - 85, 67, 12)
       else c.fillRect(108, depth - 56, 15, 18)
-    } else if (stage === 41 || stage === 42 || stage === 43) {
+    } else if (stage === 41 || stage === 42 || stage === 43 || habitat === 'abyss') {
       c.strokeStyle = '#fff3c599'
       for (let i = 0; i < 18; i++) {
         c.beginPath()
@@ -145,7 +183,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.fillRect(-10, 6, 20, 1)
     c.translate(0, -32 * Math.sin(Math.PI * flight))
   }
-  if (!f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66)) {
+  if (!f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
     if (v.until <= t && (!hooked || boss)) {
       c.globalAlpha = hooked && run.beats % 2 ? 1 : 0.52
       const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size
@@ -153,21 +191,32 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.globalAlpha = hooked && run.beats % 2 ? 0.52 : 1
     }
   }
-  if (boss && run.stage === 60 && !hooked && f !== run.runaway && !lanternOpen(t)) {
+  if (boss && (run.stage === 60 || v.coast.habitat === 'abyss') && !hooked && f !== run.runaway && !lanternOpen(t)) {
     const pulse = t % 3600
     if (pulse < 140 || (pulse >= 260 && pulse < 440)) {
       c.fillStyle = '#fff7a6'
       c.fillRect(-3, -3, 6, 6)
+      if (run.stage === 96) {
+        c.strokeStyle = '#93f6e4'
+        c.lineWidth = 1.5
+        const reach = pulse < 140 ? 9 : 16
+        for (let side = -1; side <= 1; side += 2) {
+          c.beginPath()
+          c.moveTo(0, 5)
+          c.quadraticCurveTo(reach * side, 13, reach * side, -4)
+          c.stroke()
+        }
+      }
     }
     c.restore()
     return true
   }
-  if (row === 3 || f.species === 'Jellyfish' && ready || f.luredUntil && f.luredUntil > t) {
+  if (row === 3 || (f.species === 'Jellyfish' || f.species === 'Glow Squid') && ready || f.luredUntil && f.luredUntil > t) {
     c.strokeStyle = row === 3 ? '#ffa9b0' : '#b1fff3'
     c.lineWidth = 1
     c.beginPath(); c.arc(0, 0, 13, 0, 2 * Math.PI); c.stroke()
   }
-  if (f.species === 'Flying Fish' && v.charges && !hooked) {
+  if (f.species === 'Flying Fish' && (v.charges || run.stage === 53 && !run.started || run.stage === 55 && run.combo >= 4) && !hooked) {
     const landing = t + (phase < 1500 ? 1500 : 4500) - phase
     const dx = swimX(f, landing) + 42 * current(run.stage, landing) - f.x
     c.fillStyle = '#ffdc85'
@@ -201,6 +250,63 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
     drawModel(c, source, column, row, frame, 0, 0)
   }
+  if (!hooked && !boss && !f.tool && ready && (
+    run.stage === 35 || run.stage === 73 || run.stage === 71 || run.stage === 75 || run.stage === 87 ||
+    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x) ||
+    run.stage === 90 && v.until > t && Math.abs(f.x - 320) >= 166 ||
+    run.stage === 43 || run.stage === 23 || run.stage === 89 && Math.abs(f.x - 320) < 166)) {
+    // Gold denotes a valid objective. The green aim ring is reserved for Perfect.
+    c.strokeStyle = '#ffdf74'
+    c.lineWidth = 1.8
+    c.beginPath()
+    if (run.stage === 75 || run.stage === 73) {
+      c.arc(0, -18, 6, 0.4, Math.PI * 1.6)
+      c.arc(3, -21, 5, Math.PI * 1.5, 0.9, true)
+    } else if (run.stage === 98) {
+      const dir = phase < 750 ? -1 : 1
+      c.moveTo(-5, -17)
+      c.lineTo(0, -17 + dir * 5)
+      c.lineTo(5, -17)
+    } else c.arc(0, 0, 14, 0, Math.PI * 2)
+    c.stroke()
+  }
+  if (f.tool === 'pin' && run.stage === 86 && Math.abs(current(run.stage, t)) >= 0.7) {
+    c.strokeStyle = '#ffe577'
+    c.lineWidth = 2
+    c.beginPath()
+    c.arc(0, 0, 17, 0, Math.PI * 2)
+    c.stroke()
+  }
+  if (!hooked && (run.stage === 50 && f.tool || run.stage === 70 && f.tool)) {
+    const left = f.x < 320
+    const towardLeft = run.stage === 50 && v.gates[left ? 0 : 1] > t ? !left : left
+    c.fillStyle = '#fff8ce'
+    c.fillRect(towardLeft ? -21 : 11, -1, 10, 2)
+    c.fillRect(towardLeft ? -21 : 18, -3, 3, 6)
+  }
+  if (!hooked && run.stage === 75 && t % 4000 >= 3200 && missionSide(run, f, t + 800, f.x)) {
+    c.strokeStyle = '#fff5cf'
+    c.lineWidth = 1.4
+    c.beginPath()
+    c.arc(0, -18, 5, 0, Math.PI * 2)
+    c.stroke()
+  }
+  if (run.stage === 79 && !hooked && (v.marked === f || v.nextMarked === f)) {
+    const second = f === v.nextMarked || v.progress % 2 === 1
+    c.fillStyle = f === v.nextMarked ? '#d9efff' : '#ffe373'
+    c.fillRect(second ? -4 : -1, -29, 2, 7)
+    if (second) c.fillRect(2, -29, 2, 7)
+  }
+  if (v.marked === f && !hooked) {
+    c.strokeStyle = ready ? '#ffe373' : '#fff5c2'
+    c.lineWidth = 1.6
+    c.beginPath()
+    c.arc(0, 0, 17, 0, Math.PI * 2)
+    c.stroke()
+    c.fillStyle = c.strokeStyle
+    c.fillRect(-4, -21, 8, 3)
+    c.fillRect(-2, -18, 4, 3)
+  }
   if (!ready) {
     // Keep the creature opaque. Reserve translucent copies for mirror puzzles.
     c.fillStyle = '#192448'
@@ -211,10 +317,10 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.fillRect(8, -8.7, 4, 1.4)
   }
   if (cue && run.stage === 48) c.globalAlpha = 1
-  if (cue && (run.stage === 24 || run.stage === 40 || (run.stage === 68 && run.cleanBeats < 2))) {
+  if (cue && armored(run)) {
     c.strokeStyle = run.stage === 40 ? '#c7faff' : '#ffe483'
     c.lineWidth = 1.2
-    const plates = run.stage === 68 ? 2 : v.coast.pulls
+    const plates = run.stage === 80 || run.stage === 68 || v.coast.habitat === 'sunset' ? 2 : v.coast.pulls
     for (let i = run.cleanBeats; i < plates; i++) {
       c.beginPath()
       c.arc(0, 0, 14, i * 2 * Math.PI / plates, (i + 1) * 2 * Math.PI / plates - 0.16)
@@ -222,13 +328,73 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     }
   }
   if (cue) {
+    // Keep the pull signal close to the boss, even on short screens.
+    c.strokeStyle = cue === 'release' ? '#ff856d' : '#73ffae'
+    c.lineWidth = 1.3
+    if (cue === 'pull') {
+      c.beginPath()
+      c.arc(0, 0, 16, -Math.PI / 2, Math.min(1, run.beatPull / requiredPull(run)) * Math.PI * 2 - Math.PI / 2)
+      c.stroke()
+    } else if (cue === 'release') {
+      c.fillStyle = '#ff856d'
+      c.fillRect(-6, -15, 12, 2)
+      c.fillRect(-6, -11, 12, 2)
+    }
     c.fillStyle = cue === 'release' ? '#ff7766' : '#73ffae'
+    if (run.stage === 44 && v.heat > 75) {
+      c.fillStyle = '#ffac56'
+      c.fillRect(-10, -20, v.heat * 0.2, 2)
+    }
+    const upcoming = upcomingPull(run)
+    if (run.stage === 80 && run.cleanBeats === 1 && upcoming === 2) {
+      c.strokeStyle = '#fff0b3'
+      c.beginPath()
+      c.moveTo(-5, -14)
+      c.lineTo(2, -5)
+      c.lineTo(-2, 2)
+      c.lineTo(6, 14)
+      c.stroke()
+    }
+    if (run.stage === 100 && upcoming >= 2 && upcoming < 4) {
+      c.strokeStyle = '#ffe695'
+      c.beginPath()
+      c.moveTo(-16, 16)
+      c.quadraticCurveTo(-8, 8, 0, 16)
+      c.quadraticCurveTo(8, 24, 16, 16)
+      c.stroke()
+    }
+    if ((run.stage === 88 && upcoming >= 3 || run.stage === 100 && upcoming >= 4) && upcoming < v.coast.pulls) {
+      c.strokeStyle = '#ffec97'
+      for (let i = 0; i < 2; i++) {
+        c.beginPath()
+        c.moveTo(-7 + i * 7, -23)
+        c.lineTo(-2 + i * 7, -20)
+        c.lineTo(-7 + i * 7, -17)
+        c.stroke()
+      }
+    }
+    if (run.stage === 96 && cue === 'release') {
+      for (let i = -1; i <= 1; i += 2) {
+        c.beginPath()
+        c.moveTo(8 * i, 5)
+        c.quadraticCurveTo(22 * i, 18, 19 * i, -3)
+        c.stroke()
+      }
+    }
+    if (run.stage === 72 && (run.beats + (cue === 'release' ? 1 : 0)) % 2) {
+      c.fillRect(-12, -19, 7, 2)
+      c.fillRect(5, -19, 7, 2)
+    }
+    if (run.stage === 84 && upcoming === 2) {
+      c.fillStyle = '#baf9ff'
+      c.fillRect(-12, -4, 24 * (cue === 'release' ? 1 : Math.min(1, run.beatPull / requiredPull(run))), 2)
+    }
     if (run.stage === 36) { c.fillRect(8, 1, 8, 1); c.fillRect(9, 3, 6, 1) }
     if (run.stage === 40 || run.stage === 64) c.fillRect(-8, (cue === 'pull') === (run.stage === 40) ? -9 : -4, 5, 6)
     if (run.stage === 48) c.fillRect(run.beats % 2 ? 23 : -7, 7, 15, 2)
     c.fillRect(-3, -9, 7, 2)
   }
-  if (f.species === 'Lanternfish' || run.stage === 60 || (run.stage === 68 && run.cleanBeats >= 1 && run.cleanBeats < 4)) {
+  if (f.species === 'Lanternfish' || run.stage === 60 || v.coast.habitat === 'abyss' && boss || (run.stage === 68 && run.cleanBeats >= 1 && run.cleanBeats < 4)) {
     const next = run.beatAt - t + (cue && cue !== 'bite' ? fightCycle(run) : 0)
     const double = (next <= 450 && next > 310) || (next <= 190 && next > 50)
     const decoy = run.stage === 60 && next > 720 && next < 860

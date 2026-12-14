@@ -48,7 +48,7 @@ export function objectives(book: Journal, day: number, spot?: Spot) {
   return goals.map(([metric, target], i) => {
     const index = spot ? spots.indexOf(spot) * 3 + i : i
     const value = spot ? book.marks[index] : book.day === day ? book.daily[i] : 0
-    return { metric, index, target, done: value >= target, text: labels[metric] + ' ' + Math.min(value, target) + '/' + target }
+    return { metric, index, target, value: Math.min(value, target), done: value >= target, text: labels[metric] + ' ' + Math.min(value, target) + '/' + target }
   })
 }
 

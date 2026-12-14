@@ -22,6 +22,8 @@ export type Coast = {
   tint: string
   color: string
   species: string
+  habitat?: 'bamboo' | 'moon' | 'wreck' | 'crystal' | 'storm' | 'reef' | 'abyss' | 'sunset'
+  rehook?: boolean
   lesson: string
   tool: Tool
   task: string
@@ -39,7 +41,7 @@ export const coasts: Coast[] = [
   { name: 'Mangrove Creek', spot: 'pond', pace: 0.94, tint: '#74ab4038', color: '#e3ad64',
     species: 'Mudskipper', lesson: 'Hook them while they rest between hops.', tool: 'bell', task: 'Lure fish', uses: 2,
     challenge: 'combo', target: 4, hint: 'Aim through gaps in the roots.',
-    boss: 'Mud King', pulls: 3, tell: 'Recast quickly when it burrows.', rhythm: [2290, 870, 1850, 470] },
+    boss: 'Mud King', rehook: true, pulls: 3, tell: 'Recast quickly when it burrows.', rhythm: [2290, 870, 1850, 470] },
   { name: 'Coral Steps', spot: 'sea', pace: 1.06, tint: '#ff825335', color: '#ff8247',
     species: 'Clownfish', lesson: 'Watch for lane changes behind the coral.', tool: 'lens', task: 'Lens catches', uses: 3,
     challenge: 'perfect', target: 3, hint: 'Cast on green as they leave the reef.',
@@ -50,11 +52,11 @@ export const coasts: Coast[] = [
     boss: 'Moon Jelly', pulls: 3, tell: 'Stay off red until the shock ends.', rhythm: [2220, 740, 2040, 610] },
   { name: 'Kelp Forest', spot: 'river', pace: 0.92, tint: '#18a96548', color: '#ffdf54',
     species: 'Seahorse', lesson: 'Follow the kelp as the current turns.', tool: 'pin', task: 'Still catches', uses: 4,
-    challenge: 'perfect', target: 4, hint: 'Green on seahorses only. Avoid striped fish.',
+    challenge: 'perfect', target: 3, hint: 'Green on seahorses only. Avoid striped fish.',
     boss: 'Leaf Dragon', pulls: 4, tell: 'Watch for short pulls after the turn.', rhythm: [2110, 740, 1790, 420] },
   { name: 'Rain Canal', spot: 'river', pace: 1, tint: '#38518158', color: '#90afd9',
     species: 'Catfish', lesson: 'Lightning signals a burst of speed.', tool: 'knot', task: 'Knot streak', uses: 4,
-    challenge: 'fish', target: 5, hint: 'Lead the catfish after each flash.',
+    challenge: 'fish', target: 7, hint: 'Lead the catfish after each flash.',
     boss: 'Thunder Catfish', pulls: 4, tell: 'Lightning starts a burst of quick pulls.', rhythm: [1880, 480, 2310, 860] },
   { name: 'Ice Inlet', spot: 'sea', pace: 1.12, tint: '#aaefff47', color: '#b1edff',
     species: 'Cod', lesson: 'Cod turn at the ice edges.', tool: 'orb', task: 'Open ice gates', uses: 2,
@@ -67,7 +69,7 @@ export const coasts: Coast[] = [
   { name: 'Mirror Lake', spot: 'pond', pace: 1.13, tint: '#978fff45', color: '#fc96b6',
     species: 'Discus', lesson: 'Only real fish have shadows.', tool: 'pearl', task: 'Pearl catches', uses: 3,
     challenge: 'combo', target: 4, hint: 'Avoid pale reflections without shadows.',
-    boss: 'Twin Carp', pulls: 4, tell: 'Rehook the twin with a shadow.', rhythm: [1830, 420, 2180, 770] },
+    boss: 'Twin Carp', rehook: true, pulls: 4, tell: 'Rehook the twin with a shadow.', rhythm: [1830, 420, 2180, 770] },
   { name: 'Shipwreck Sound', spot: 'night', pace: 1.1, tint: '#bb6b3948', color: '#f49054',
     species: 'Hermit Crab', lesson: 'Hook the crab when its claws emerge.', tool: 'key', task: 'Unlock chests', uses: 2,
     challenge: 'perfect', target: 3, hint: 'Avoid scrap. Wait for the green ring.',
@@ -75,40 +77,101 @@ export const coasts: Coast[] = [
   { name: 'Wind Strait', spot: 'sea', pace: 1.12, tint: '#b9ffd333', color: '#7cdffa',
     species: 'Flying Fish', lesson: 'Catch them as they splash down.', tool: 'flag', task: 'Forecast catches', uses: 4,
     challenge: 'combo', target: 5, hint: 'Lead the landing in a crosswind.',
-    boss: 'Sailfin', pulls: 4, tell: 'Recast where it splashes down.', rhythm: [1920, 520, 2220, 830] },
+    boss: 'Sailfin', rehook: true, pulls: 4, tell: 'Recast where it splashes down.', rhythm: [1920, 520, 2220, 830] },
   { name: 'Midnight Trench', spot: 'night', pace: 1.07, tint: '#08093277', color: '#64ffd1',
     species: 'Lanternfish', lesson: 'Watch for a double flash in the dark.', tool: 'float', task: 'Deep catches', uses: 3,
     challenge: 'perfect', target: 4, hint: 'Find the green ring between jellyfish.',
     boss: 'Lantern Maw', pulls: 4, tell: 'Cast after the double flash.', rhythm: [2350, 790, 2080, 510] },
   { name: 'Aurora Shelf', spot: 'river', pace: 1.02, tint: '#43ffac45', color: '#ff9079',
     species: 'Salmon', lesson: 'Lead the salmon swimming upstream.', tool: 'pin', task: 'Still catches', uses: 4,
-    challenge: 'combo', target: 5, hint: 'Watch for openings in the ice.',
+    challenge: 'combo', target: 4, hint: 'Watch for openings in the ice.',
     boss: 'Polar Sturgeon', pulls: 5, tell: 'Keep holding against the current.', rhythm: [2010, 590, 1850, 440] },
   { name: 'Starfall Isle', spot: 'night', pace: 1.15, tint: '#7037bc52', color: '#ffcb53',
     species: 'Meteor Fish', lesson: 'A bright trail signals acceleration.', tool: 'pearl', task: 'Clear Perfects', uses: 4,
-    challenge: 'combo', target: 6, hint: 'Follow three waves of shifting current.',
-    boss: 'Celestial Ray', pulls: 5, tell: 'Break armor, rehook, then pull fast.', rhythm: [2290, 850, 1790, 390] },
+    challenge: 'combo', target: 5, hint: 'Follow three waves of shifting current.',
+    boss: 'Celestial Ray', rehook: true, pulls: 5, tell: 'Break armor, rehook, then pull fast.', rhythm: [2290, 850, 1790, 390] },
+  { name: 'Bamboo Marsh', habitat: 'bamboo', spot: 'pond', pace: 0.93, tint: '#648b2c50', color: '#bcf257',
+    species: 'Reed Barb', lesson: 'Cast in the gap between the reeds.', tool: 'bell', task: 'Catch lured fish', uses: 3,
+    challenge: 'combo', target: 5, hint: 'Wait for a clear lane. Misses reset the streak.',
+    boss: 'Bamboo Catfish', pulls: 5, tell: 'Bent reeds signal a short pull.', rhythm: [2520, 940, 1780, 370] },
+  { name: 'Moonlit Lake', habitat: 'moon', spot: 'night', pace: 0.98, tint: '#53339663', color: '#c698fc',
+    species: 'Moondrop', lesson: 'Aim at the brighter twin.', tool: 'pearl', task: 'Clear Perfects', uses: 3,
+    challenge: 'perfect', target: 4, hint: 'Follow the bright fish. Cast on green.',
+    boss: 'Lunar Koi', pulls: 5, rehook: true, tell: 'Watch the crescent, then rehook the koi.', rhythm: [2370, 790, 2020, 620] },
+  { name: 'Shipwreck Cove', habitat: 'wreck', spot: 'sea', pace: 1.02, tint: '#79513e59', color: '#e18c53',
+    species: 'Rust Snapper', lesson: 'Catch snappers between dives.', tool: 'key', task: 'Unlock chests', uses: 2,
+    challenge: 'fish', target: 7, hint: 'Skip the diving fish. Avoid the bomb.',
+    boss: 'Wreck Guardian', pulls: 5, tell: 'Break two plates, then follow the quick pulls.', rhythm: [2450, 960, 1950, 540] },
+  { name: 'Crystal Cavern', habitat: 'crystal', spot: 'night', pace: 1, tint: '#4eb3ed42', color: '#79ecff',
+    species: 'Prism Dart', lesson: 'Watch for turns at the crystal walls.', tool: 'orb', task: 'Open ice gates', uses: 2,
+    challenge: 'perfect', target: 4, hint: 'Wait for green in the open channel.',
+    boss: 'Crystal Eel', pulls: 5, tell: 'Hold through the long third pull.', rhythm: [2090, 670, 1850, 470] },
+  { name: 'Storm Coast', habitat: 'storm', spot: 'river', pace: 1.04, tint: '#284e7f65', color: '#6fbaff',
+    species: 'Gale Mackerel', lesson: 'Lightning warns of a current change.', tool: 'pin', task: 'Still catches', uses: 4,
+    challenge: 'combo', target: 5, hint: 'Follow the current arrows.',
+    boss: 'Thunder Marlin', pulls: 5, tell: 'Lightning warns of two quick pulls.', rhythm: [2190, 610, 2440, 840] },
+  { name: 'Coral Kingdom', habitat: 'reef', spot: 'sea', pace: 1.04, tint: '#ff7a693d', color: '#ff89c9',
+    species: 'Fan Butterfly', lesson: 'Catch fish between the dotted lines.', tool: 'lens', task: 'Lens catches', uses: 4,
+    challenge: 'perfect', target: 4, hint: 'Time the green ring after each turn.',
+    boss: 'Coral Emperor', pulls: 5, rehook: true, tell: 'Rehook on the opposite side of the reef.', rhythm: [2450, 880, 1880, 450] },
+  { name: 'Abyssal Trench', habitat: 'abyss', spot: 'night', pace: 0.94, tint: '#05062895', color: '#70ffd9',
+    species: 'Glow Squid', lesson: 'Hook the squid when it lights up.', tool: 'float', task: 'Lit catches', uses: 4,
+    challenge: 'combo', target: 4, hint: 'Wait for each pulse of light.',
+    boss: 'Abyss Kraken', pulls: 5, tell: 'Hook after the double flash.', rhythm: [2340, 830, 2210, 520] },
+  { name: 'Sunset Horizon', habitat: 'sunset', spot: 'sea', pace: 1.12, tint: '#ff954434', color: '#ffc243',
+    species: 'Sun Skipper', lesson: 'Watch the rise and fall of each leap.', tool: 'sinker', task: 'Fast catches', uses: 3,
+    challenge: 'perfect', target: 5, hint: 'Cast on green through the last swell.',
+    boss: 'Golden Leviathan', pulls: 6, rehook: true, tell: 'Break armor, rehook at the wave, then sprint.', rhythm: [2540, 930, 1990, 540] },
 ]
 
 export const voyageStages = coasts.flatMap((coast, index): Stage[] => {
   const { species, tool, task, challenge, target, boss, pulls, rhythm } = coast
   const chain = challenge === 'combo'
   const tier = Math.floor(index / 3)
-  const count = species === 'Jellyfish' ? 6 : 4 + tier
+  const count = species === 'Flying Fish' || species === 'Rust Snapper' || species === 'Glow Squid' ? 6 :
+    species === 'Fan Butterfly' ? 7 : coast.habitat ? 8 : species === 'Jellyfish' ? 6 : 4 + tier
   const hazard = tier >= 2 ? 'bomb' : 'can'
   const pin = species === 'Seahorse'
-  const timedRecast = boss === 'Mud King' || boss === 'Twin Carp' || boss === 'Sailfin' || boss === 'Celestial Ray'
   const unlock = tool === 'orb' || tool === 'key'
-  return [
+  const levels: Stage[] = [
     { coast, name: species, goal: species === 'Jellyfish' ? 'Take photos' : 'Catch ' + species, metric: 'fish', target: count,
-      seconds: 31 + tier, hazard, tip: coast.lesson },
+      seconds: coast.habitat ? 42 : 31 + tier, hazard, tip: coast.lesson },
     { coast, name: tools[tool][0], goal: task, tool, metric: 'task', target: coast.uses, seconds: unlock ? 20 : 37 + tier * 2,
       hazard: unlock ? 'bomb' : tier ? 'can' : 'tire', tip: pin ? '4 catches in still water. Only 3 pins.' : 'Hook + ' + tools[tool][0] + ' · ' + tools[tool][1] },
     { coast, name: species + (chain ? ' streak' : challenge === 'fish' ? ' rush' : ' precision'),
       goal: chain ? 'In a row' : challenge === 'fish' ? 'Catch ' + species : 'Perfect catches', metric: challenge,
-      target: challenge === 'fish' ? 7 : target, seconds: species === 'Flying Fish' ? 55 : chain ? 48 : 42,
+      target, seconds: species === 'Flying Fish' ? 55 : chain ? 48 : 42,
       hazard: species === 'Hermit Crab' ? 'tire' : 'bomb', tip: coast.hint },
-    { coast, name: boss, goal: 'Land ' + boss, metric: 'boss', target: 1, seconds: 25 + (timedRecast ? 5 : 0),
+    { coast, name: boss, goal: 'Land ' + boss, metric: 'boss', target: 1, seconds: (coast.habitat ? 32 : 25) + (coast.rehook ? 5 : 0),
       hazard: tier ? 'bomb' : 'tire', boss: 'grouper', pulls, rhythm, tip: coast.tell + ' ' + pulls + ' clean pulls.' },
   ]
+  if (coast.habitat === 'wreck') {
+    levels[1] = { ...levels[1], name: 'Chest rescue', goal: 'Rescue fish', seconds: 38,
+      tip: 'Hook a key, then the marked fish. Rescue both fish.' }
+    levels[2] = { ...levels[2], name: 'Surfacing pairs', goal: 'In order', metric: 'task', target: 4, seconds: 45,
+      tip: 'Catch the marked fish in order. A missed fish returns.' }
+  }
+  if (species === 'Meteor Fish') levels[2] = { ...levels[2], name: 'Star relay', goal: 'Two streaks of 3',
+    target: 6, tip: 'Catch three in a row twice. Your first set stays safe.' }
+  if (species === 'Catfish') levels[2] = { ...levels[2], name: 'Flash catch', goal: 'After lightning',
+    metric: 'task', target: 3, tip: 'Catch one fish per flash while the rings glow.' }
+  if (coast.habitat === 'bamboo') levels[2] = { ...levels[2], name: 'Cross the reeds', goal: 'Alternate sides',
+    metric: 'task', target: 4, tip: 'Start on either side. Switch sides after each catch.' }
+  if (coast.habitat === 'moon') {
+    levels[1] = { ...levels[1], name: 'Moon pairs', goal: 'Pairs', target: 2,
+      tip: 'Hook a pearl. Catch two different fish before the light fades.' }
+    levels[2] = { ...levels[2], name: 'Moon chase', goal: 'Moonlit fish', metric: 'task',
+      tip: 'Follow the crescent. It moves to a new fish every four seconds.' }
+  }
+  if (coast.habitat === 'crystal') levels[1] = { ...levels[1], name: 'Through the ice', goal: 'Gate catches',
+    seconds: 40, tip: 'Open a gate and catch a fish beyond it. Clear both sides.' }
+  if (coast.habitat === 'storm') {
+    levels[1] = { ...levels[1], name: 'Storm anchor', goal: 'Peak pins', target: 2,
+      tip: 'Hook a glowing pin at peak flow, then catch a fish.' }
+    levels[2] = { ...levels[2], name: 'Turn the tide', goal: 'Both currents', metric: 'task', target: 4,
+      tip: 'Catch two fish in each current direction.' }
+  }
+  if (coast.habitat === 'sunset') levels[1] = { ...levels[1], name: 'Wave rider', goal: 'Wave catches', target: 4,
+    tip: 'Hook a sinker per cast. Catch two rising and two falling fish.' }
+  return levels
 })
