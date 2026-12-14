@@ -4,25 +4,23 @@
 export type TrackPoint = { x: number; y: number; z: number }
 export type TrackSample = TrackPoint & { yaw: number }
 
-// A two-turn corkscrew over the sea, opened up so its loops clear each
-// other: the deck gains a full 13 m per turn (26 m over the spiral), so
-// the upper ribbon passes well above the lower one instead of lying
-// across it and blocking the chase view. The helix is centred on the
+// A single wide turn of corkscrew over the sea, climbing 15 m (two turns
+// made the lap drag). The helix is centred on the
 // one low mountain cone kept from the backdrop (walkway.ts, height 15):
 // the ribbon circles it at radius 20 -> 15 m, well above the cone, so the
 // mountain sits inside the spiral as scenery; the exit leaves heading
 // east, ready for the long sea run and the dive.
 const skySpiral: TrackPoint[] = (() => {
   const pts: TrackPoint[] = []
-  const turns = 2
-  const steps = 48
+  const turns = 1
+  const steps = 24
   const cx = -120
   const cz = 96
   for (let i = 0; i <= steps; i++) {
     const t = i / steps
     const ang = -Math.PI / 2 + t * Math.PI * 2 * turns
     const r = 20 - 5 * t
-    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 26 * t })
+    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 15 * t })
   }
   return pts
 })()
@@ -36,7 +34,7 @@ export const SEA_Y = -2.1
 // above it on the flat stretch. The bed now spans the whole exploration
 // loop: from the dive east of the northern mountain island (x~48,
 // z~98) west and south to the return run (z~44).
-export const SEABED_RECT = { x0: -42, x1: 52, z0: 40, z1: 104 }
+export const SEABED_RECT = { x0: -66, x1: 52, z0: 40, z1: 104 }
 export const SEABED_TOP = SEA_Y - 5.075
 
 // Stepped beach ramp on the east shoreline where the track climbs out of
@@ -182,23 +180,17 @@ export function validateTrackPath(
 // heading north, sweep east over the shore, north over the city, west
 // down the shop street, cross the square and the old garden site, circle
 // the whole city on the sky ribbon - over the back lane, the west park
-// and the pier - climb the sky spiral over the sea, then run BEHIND
-// the northern mountain island: north along the corridor west of the
-// island, east behind it (z > 152), and south around its north-east
-// corner into the east-corridor dive - no sample flies over the water
-// south of the island, so from the pier and the city the ribbon never
-// cuts across the frontal mountain view -
-// then unwinds into a long seabed exploration loop before climbing
-// out at the beach ramp. The homecoming
-// enters the arena from the east (left of the main gate) on its own
-// arrival line (finish gantry), crosses the arena floor and curves north
+// and the pier - climb one turn of the sky spiral over the sea, then drop
+// straight into it just west of the northern mountain island (bank left,
+// bank right, barrel roll), loop the seabed and climb out at the beach
+// ramp. The homecoming enters the arena from the east (left of the main
+// gate) on its own arrival line, crosses the arena floor and curves north
 // to close the loop at the start line. So the finish always arrives from
 // the sea, never across the roofs of the city, while the middle of the
 // lap is the sightseeing pass over the city.
 // The plan view threads only open corridors; every centreline sample clears
 // the buildings, houses, trees and mountain slopes checked in
-// grandPrixLand.test.ts. The underwater stretch stays in the open-water
-// gap east of the northern landforms, under only their flat base skirt.
+// grandPrixLand.test.ts.
 // y is the deck height in metres.
 export const grandPrixPath: readonly TrackPoint[] = [
   // Start line inside the arena on the far (north) side from the main
@@ -252,70 +244,42 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -134, z: 83, y: 19.0 },
   { x: -126, z: 82, y: 20.0 },
   ...skySpiral,
-  // Behind-island sea run: after the spiral the ribbon turns north
-  // along the corridor WEST of the northern mountain island (footprint
-  // x -57..45, z 90..152), crosses BEHIND it (z > 152) and bends south
-  // around its north-east corner into the east corridor dive. No sample
-  // flies over the water south of the island, so from the city, the
-  // arena and the pier the ribbon never cuts across the frontal
-  // mountain view - the island itself hides the behind leg, and the
-  // west/east legs stay outside its footprint span.
-  { x: -110, z: 83, y: 44 },
-  { x: -102, z: 90, y: 40.5 },
-  { x: -94, z: 100, y: 36.5 },
-  { x: -87, z: 112, y: 31.5 },
-  { x: -80, z: 125, y: 26 },
-  { x: -74, z: 138, y: 20.5 },
-  { x: -69, z: 150, y: 15 },
-  { x: -66, z: 159, y: 11 },
-  { x: -56, z: 164, y: 8.5 },
-  { x: -38, z: 166, y: 7.2 },
-  { x: -16, z: 167, y: 5.6 },
-  { x: 6, z: 167, y: 5.2 },
-  { x: 28, z: 165, y: 4.9 },
-  { x: 44, z: 162, y: 4.7 },
-  // Right-hand bend around the island's north-east corner, heading
-  // south into the east-corridor dive below.
-  { x: 56, z: 158, y: 4.5 },
-  { x: 63, z: 151, y: 4.15 },
-  { x: 64, z: 142, y: 3.8 },
-  { x: 60, z: 134, y: 3.2 },
-  { x: 52, z: 128, y: 2.9 },
-  // Southbound dive along the east corridor: the waterline crossing stays
-  // just off the island shore (within 3 m of land), then the line turns
-  // away from the rock wall and drops hard, so the surface only hides the
-  // road for a moment. No below-sea sample is ever under a land column.
-  { x: 48, z: 123, y: 1.4 },
-  { x: 47.2, z: 117, y: -0.6 },
-  { x: 48, z: 110, y: -3.4 },
-  { x: 51, z: 104, y: -5.2 },
-  { x: 48, z: 98, y: -5.8 },
-  { x: 40, z: 90, y: -5.9 },
-  // Long winding seabed exploration: west on the north leg, a wide
-  // hairpin at the west end, back east, south at the far hairpin,
-  // then west along the south leg to the beach ramp climb-out.
-  { x: 28, z: 83, y: -5.7 },
-  { x: 14, z: 79, y: -6.0 },
-  { x: 0, z: 76, y: -6.1 },
-  { x: -14, z: 74.5, y: -6.1 },
-  { x: -21, z: 73, y: -6.0 },
-  // West underwater hairpin as sampled arc points so the heading
-  // reverses evenly over ~14 m instead of snapping at one apex.
-  { x: -26, z: 71.5, y: -5.9 },
-  { x: -29, z: 68.5, y: -5.8 },
-  { x: -28, z: 65, y: -5.8 },
-  { x: -25, z: 62.5, y: -5.9 },
-  { x: -12, z: 62, y: -5.95 },
-  { x: 2, z: 62, y: -6.05 },
-  { x: 14, z: 61.5, y: -6.05 },
-  { x: 26, z: 60, y: -5.95 },
-  { x: 34, z: 56, y: -5.85 },
-  { x: 35, z: 51, y: -5.7 },
-  { x: 29.5, z: 46.5, y: -5.6 },
-  { x: 20, z: 44, y: -5.55 },
-  { x: 9, z: 45, y: -5.5 },
-  { x: -2, z: 47, y: -5.4 },
-  { x: -12, z: 50, y: -5.3 },
+  // Stunt drop: straight off the spiral the ribbon falls east (bank left,
+  // bank right, barrel roll: rollAt) and dives just off the west edge of the
+  // northern mountain island, so no above-sea sample flies over the water
+  // south of the island and the frontal mountain view stays clear.
+  // A wide, gentle sweep north first: room for a slow bank each way.
+  { x: -109, z: 85, y: 32 },
+  { x: -99, z: 94, y: 29.5 },
+  { x: -96, z: 108, y: 27 },
+  { x: -96, z: 124, y: 24.5 },
+  { x: -94, z: 140, y: 22 },
+  // Over the top of the sweep and south again: a long, slow barrel roll.
+  { x: -89, z: 154, y: 19.5 },
+  { x: -79, z: 162, y: 17 },
+  { x: -68, z: 159, y: 14.5 },
+  { x: -62, z: 148, y: 12.5 },
+  { x: -60, z: 133, y: 10 },
+  { x: -60, z: 118, y: 7.5 },
+  { x: -59.5, z: 105, y: 5 },
+  { x: -59, z: 99, y: 3.2 },
+  { x: -58.2, z: 92, y: 0 },
+  { x: -58, z: 85, y: -3.1 },
+  { x: -54, z: 82, y: -4.8 },
+  // Seabed loop: east along the north side, a wide hairpin, then back west
+  // to the beach ramp climb-out.
+  { x: -44, z: 81.5, y: -5.8 },
+  { x: -30, z: 81.5, y: -6.1 },
+  { x: -10, z: 80, y: -6.1 },
+  { x: 8, z: 79, y: -6.05 },
+  { x: 22, z: 77, y: -6.0 },
+  { x: 31, z: 73, y: -5.95 },
+  { x: 35, z: 66, y: -5.85 },
+  { x: 32, z: 59, y: -5.75 },
+  { x: 24, z: 55, y: -5.65 },
+  { x: 11, z: 53, y: -5.55 },
+  { x: -2, z: 52, y: -5.4 },
+  { x: -12, z: 52, y: -5.3 },
   { x: -19, z: 53, y: -5.05 },
   { x: -23, z: 55.5, y: -4.7 },
   // Seabed run west, then climb the stepped beach ramp (BEACH_RAMP below,
@@ -463,12 +427,10 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
 
 const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 
-// Race camera sits just behind and above the driver's seat, close enough
-// to read as a first-person view over the chair rather than a distant
-// chase view. The short distance behind keeps the crest lift small too:
-// only deck between the seat and the camera can block the view.
-export const raceCamBack = 1.8
-export const raceCamHeight = 1.7
+// Race camera chases the chair from behind and above, far enough that the
+// chair and the road around it read on a phone screen.
+export const raceCamBack = 7
+export const raceCamHeight = 3.2
 export const raceCamClearance = 1.6
 
 // Race-camera height at arc distance s: normally chairY + height, but never
@@ -492,6 +454,15 @@ export function chaseCamY(
     if (y > peak) peak = y
   }
   return Math.max(chairY + height, peak + clearance)
+}
+
+// Opacity of the ocean surface plane while racing. The chase camera is far
+// enough back to be above water while the chair is still under, for metres on
+// the dive and much longer on the climb up the beach ramp, and the opaque plane
+// would hide the chair and the road. So it is hidden whenever that is so (from
+// below it is back-face culled anyway).
+export function seaSurfaceAlpha(chairY: number, camY: number): number {
+  return chairY < SEA_Y && camY >= SEA_Y ? 0 : 1
 }
 
 export type SectorCheckpoint = { sector: number; at: number }
@@ -583,13 +554,16 @@ export function approachYaw(current: number, target: number, dt: number, rate = 
 // Boulders sitting on the racing line: hitting one stops the chair dead
 // until the player steers around it. Offsets alternate sides (with the odd
 // centred rock) so every lap demands a few overtakes. Positions are lap
-// fractions so they stay spread out if the loop is ever edited.
+// fractions so they stay spread out if the loop is ever edited. None sits
+// just past the splashdown: the view is still settling there.
+export const rockFreeAfterSplash = 20
 export type RockObstacle = { s: number; lat: number }
 
 export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): RockObstacle[] {
   const length = trackLength(points)
   const lats = [-0.8, 0.85, -0.85, 0, 0.8, -0.8, 0.85, 0, -0.85, 0.8, -0.85]
   return lats.map((lat, i) => ({ s: length * (0.07 + 0.08 * i), lat }))
+    .filter(({ s }) => !(pointAt(s, points).y < SEA_Y && pointAt(s - rockFreeAfterSplash, points).y >= SEA_Y))
 }
 
 // Is a racer at wrapped lap distance `wrappedS` and lateral offset `lat`
@@ -675,3 +649,43 @@ export function formatBestTime(best: GrandPrixBest | null): string {
 }
 
 export const grandPrixBestKey = bestKey
+
+// Arc distance of the shipped-loop sample nearest to a plan-view point.
+function nearestS(x: number, z: number): number {
+  let best = 0
+  let bestDistance = Infinity
+  const length = trackLength()
+  const sample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+  for (let s = 0; s < length; s += 0.5) {
+    pointAt(s, grandPrixPath, sample)
+    const d = Math.hypot(sample.x - x, sample.z - z)
+    if (d < bestDistance) { bestDistance = d; best = s }
+  }
+  return best
+}
+
+// Roll of the deck about its own heading (radians) on the drop from the
+// spiral to the sea: bank left, bank right, then a full barrel roll (upside
+// down half way), level again before the splash.
+export const bankRoll = 0.75
+let stunt: { banks: number; flip: number; end: number } | undefined
+export function rollAt(s: number): number {
+  stunt ??= { banks: nearestS(-109, 85), flip: nearestS(-93, 143), end: nearestS(-60, 108) }
+  const length = trackLength()
+  const at = ((s % length) + length) % length
+  if (at <= stunt.banks || at >= stunt.end) return 0
+  if (at < stunt.flip) {
+    const t = (at - stunt.banks) / (stunt.flip - stunt.banks)
+    // One swing each way (negative leans left), faded so the deck never snaps.
+    return -bankRoll * Math.sin(t * Math.PI * 2) * Math.min(1, t * 4, (1 - t) * 4)
+  }
+  // Spin up, hold one steady rate, ease out: the lowest peak spin for the
+  // length, so the roll does not turn the stomach.
+  const t = (at - stunt.flip) / (stunt.end - stunt.flip)
+  const ease = 0.2
+  const rate = 1 / (1 - ease)
+  const turned = t < ease ? rate * t * t / (2 * ease)
+    : t > 1 - ease ? 1 - rate * (1 - t) * (1 - t) / (2 * ease)
+      : rate * (t - ease / 2)
+  return Math.PI * 2 * turned
+}
