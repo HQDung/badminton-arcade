@@ -8,7 +8,13 @@ import './arcadeHub.css'
 const Board = lazy(() => import('./FiveBoard'))
 // On case-insensitive filesystems, an extensionless import can resolve to skyline.ts.
 const Skyline = lazy(() => import('./SkylineRound'))
-type Page = 'home' | 'actions' | 'controls' | 'board' | 'solo' | 'city' | 'duel' | 'match' | ''
+export const arcadeGames = [
+  { mode: 'solo', label: 'Skyline · Solo' },
+  { mode: 'duel', label: 'Skyline · 1v1' },
+  { mode: 'board', label: 'Five in a Row' },
+] as const
+export type ArcadeGame = (typeof arcadeGames)[number]['mode']
+type Page = 'home' | 'actions' | 'controls' | 'city' | 'match' | '' | ArcadeGame
 function Settings({ keys, update }: { keys: Keys; update: (value: Keys) => void }) {
   const [mode, choose] = useState<Mode>('City'),
     [edit, capture] = useState(''),
@@ -94,7 +100,7 @@ export function ArcadeHub({
   keys: Keys
   update: (value: Keys) => void
   lock: (on: boolean) => void
-  launch: React.RefObject<((mode: 'solo' | 'board' | 'duel') => void) | null>
+  launch: React.RefObject<((mode: ArcadeGame) => void) | null>
 }) {
   const [page, open] = useState<Page>(''),
     [pair, setPair] = useState<Pair | null>(null),
@@ -335,9 +341,9 @@ export function ArcadeHub({
                   </>
                 ) : (
                   <>
-                    <button onClick={() => open('solo')}>Skyline · Solo</button>
-                    <button onClick={() => open('duel')}>Skyline · 1v1</button>
-                    <button onClick={() => open('board')}>Five in a Row</button>
+                    {arcadeGames.map(({ mode, label }) => (
+                      <button key={mode} onClick={() => open(mode)}>{label}</button>
+                    ))}
                     <button onClick={() => open('city')}>Shared city</button>
                   </>
                 )}

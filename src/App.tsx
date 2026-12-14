@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArcadeHub } from './ArcadeHub'
+import { ArcadeHub, type ArcadeGame } from './ArcadeHub'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
 import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
@@ -168,7 +168,7 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 export function App() {
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
-  const launchArcade=useRef<((game:'board'|'solo'|'duel')=>void)|null>(null)
+  const launchArcade = useRef<((game: ArcadeGame) => void) | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
@@ -1186,6 +1186,8 @@ export function App() {
     requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
   }
 
+  const arcadeController = walking && !menuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
+
   return (<>
     <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
@@ -1281,7 +1283,7 @@ export function App() {
               {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
             </p>}
             <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
-              onPlay={mode=>launchArcade.current?.(mode)}
+              onPlay={arcadeController ? (mode) => launchArcade.current?.(mode) : undefined}
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
               onAdvance={advanceCity}
@@ -1677,7 +1679,7 @@ export function App() {
       )}
 
     </main>
-    {walking&&!menuOpen&&!fishingOpen&&!raceRunning&&!raceCard&&controller.current&&<ArcadeHub launch={launchArcade} game={controller.current} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
+    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
     {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
   </>)
 }

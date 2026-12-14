@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { arcadeGames, type ArcadeGame } from './ArcadeHub'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
   anhTiGreetings, fishRingProgress, fishTap, foodGreetings, foodItems, groceryItems, groupStopsForMap,
@@ -18,6 +19,7 @@ type CityUiProps = {
   owned: Owned
   quest: QuestState
   passport: Passport
+  onPlay?: (mode: ArcadeGame) => void
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
   onAdvance: (step: QuestStepId) => void
@@ -28,7 +30,7 @@ type CityUiProps = {
   hideChrome?: boolean
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
+export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, onPho, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -416,6 +418,21 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onA
             </ol>
             <button className="city-action-pill" type="button" onClick={wish}>Ước nguyện (1 Xu)</button>
             {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
+            {onPlay && (
+              <section aria-label="Arcade games">
+                <h3>Arcade games</h3>
+                <div className="city-product-list">
+                  {arcadeGames.map(({ mode, label }) => (
+                    <button key={mode} className="city-product" type="button" onClick={() => {
+                      setBoardOpen(false)
+                      onPlay(mode)
+                    }}>
+                      <span className="city-product-name">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </div>
       )}
