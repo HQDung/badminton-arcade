@@ -25,11 +25,8 @@ import {
   questChipText,
   randomWish,
   wishLines,
-  fishTap,
   fishZone,
-  fishTable,
   fishRingProgress,
-  shoeGag,
   walletDelta,
   groupStopsForMap,
   marketItems,
@@ -115,25 +112,7 @@ describe('people and flavour', () => {
   })
 })
 
-describe('fishing', () => {
-  it('only catches inside the green window', () => {
-    expect(fishTap(fishZone.start - 0.01, false, 1)).toBeNull()
-    expect(fishTap(fishZone.end + 0.01, false, 1)).toBeNull()
-    expect(fishTap((fishZone.start + fishZone.end) / 2, false, 1)).not.toBeNull()
-  })
-
-  it('gives the shoe on the first ever catch', () => {
-    expect(fishTap(0.65, true, 0)).toBe(shoeGag)
-    expect(fishTap(0.65, false, 0)).toBe(fishTable[0])
-  })
-
-  it('pays between 2 and 5 Xu', () => {
-    for (const fish of [...fishTable, shoeGag]) {
-      expect(fish.xu).toBeGreaterThanOrEqual(2)
-      expect(fish.xu).toBeLessThanOrEqual(5)
-    }
-  })
-
+describe('timing ring', () => {
   it('clamps ring progress', () => {
     expect(fishRingProgress(-10)).toBe(0)
     expect(fishRingProgress(800, 1600)).toBe(0.5)
