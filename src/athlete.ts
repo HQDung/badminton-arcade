@@ -104,6 +104,11 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const upper = limb('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
   const lower = limb('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
   const wrist = new TransformNode('racket wrist', scene)
+  const raisedFinger = blockFox ? box('raised finger', 0, 0, 0, .055, .19, .055, skin) : null
+  if (raisedFinger) {
+    raisedFinger.parent = root ?? null
+    raisedFinger.setEnabled(false)
+  }
   if (root) {
     for (const node of [sleeve, upper, lower, wrist]) node.parent = root
   }
@@ -398,7 +403,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     rigUpdate?.(collect(contact))
   }
 
-  function walk(distance: number, moving: boolean, lateral = 0) {
+  function walk(distance: number, moving: boolean, lateral = 0, action = '', time = 0) {
     const stride = distance * 5.6
     const bounce = moving ? 0.055 * Math.abs(Math.sin(stride)) : 0
     pelvis.position.set(0, 0.925 - hipDrop + bounce, baseZ)
@@ -409,8 +414,24 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     offArm.rotation.x = swing * 0.5
     locateShoulder()
     wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.15, -0.34, swing * 0.13 - 0.05)
+    const reachOut = Math.sin(Math.min(1,time/.65)*Math.PI)
+    if(action==='Punch') wristGoal.addInPlaceFromFloats(0,.36*reachOut,-.62*reachOut)
+    if(action==='Slap') wristGoal.addInPlaceFromFloats(.58*Math.sin(time*9)*reachOut,.44*reachOut,-.45*reachOut)
+    if(action==='Middle finger') wristGoal.addInPlaceFromFloats(.12,.63,-.22)
+    if(action==='Dance') {
+      offArm.rotation.x=1.9+Math.sin(time*9)
+      wristGoal.addInPlaceFromFloats(.15,.55+.24*Math.cos(time*9),-.15)
+    }
+    if(action==='Push-up') {
+      offArm.rotation.x=1.5
+      wristGoal.addInPlaceFromFloats(0,.28,-.36-.1*Math.sin(time*6))
+    }
     orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
     placeArm()
+    if (raisedFinger) {
+      raisedFinger.setEnabled(action === 'Middle finger')
+      raisedFinger.position.copyFrom(wrist.position).addInPlaceFromFloats(0,.11,0)
+    }
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : 0
       const strideOffset = side * swing * 0.26

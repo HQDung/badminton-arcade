@@ -9,6 +9,7 @@ REPO = Path(__file__).resolve().parents[1]
 MODELS = [("court", "umpire-chair"), ("club", "juice-stand"), ("court", "shuttle"), ("court", "zinnia-racket"), ("club", "zinnia-sling"), ("court", "amber-shuttle"), ("fishing", "lagoon"), ("fishing", "voyage")]
 
 
+MODELS.append(("skyline", "harbor"))
 def export(output: Path):
     with TemporaryDirectory() as work:
         work = Path(work)

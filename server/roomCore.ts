@@ -1,3 +1,4 @@
+import { Pairs } from './pairs.ts'
 import { pvpShuttlePoint, viewSide } from '../src/multiplayer/pvpScene.ts'
 import {
   ROOM_CODE_ALPHABET,
@@ -119,6 +120,7 @@ function sendJson(socket: PvpSocket | null, message: ServerMessage): void {
 }
 
 export class PvpRoomEngine {
+  private pairs = new Pairs()
   private readonly reconnectGraceMs: number
   private readonly networkCompensationMs: number
   private readonly perfectCompensationMs: number
@@ -148,7 +150,7 @@ export class PvpRoomEngine {
   }
 
   getRoomCount(): number {
-    return this.rooms.size
+    return this.rooms.size + this.pairs.rooms.size
   }
 
   getUptimeMs(): number {
@@ -167,6 +169,10 @@ export class PvpRoomEngine {
       return
     }
 
+    if(this.pairs.members.has(socket)||(!this.socketMembership.has(socket)&&rawText.startsWith('pair1:'))) {
+      this.pairs.handle(socket,rawText.slice(6),()=>generateRoomCode(new Set([...this.rooms.keys(),...this.pairs.rooms.keys()])))
+      return
+    }
     const parsed = parseClientMessage(rawText)
     if (!parsed.ok) {
       sendJson(socket, { type: 'error', code: 'invalid_payload', message: parsed.error })
@@ -177,6 +183,7 @@ export class PvpRoomEngine {
   }
 
   handleClose(socket: PvpSocket): void {
+    this.pairs.close(socket)
     this.rateLimits.delete(socket)
     const membership = this.socketMembership.get(socket)
     if (!membership) return
@@ -199,6 +206,7 @@ export class PvpRoomEngine {
   }
 
   dispose(): void {
+    for(const room of this.pairs.rooms.values()) this.pairs.clear(room,'Room closed')
     for (const room of this.rooms.values()) {
       this.clearShotTimer(room)
       this.clearPlayerDisconnectTimer(room.players.host)
@@ -391,7 +399,7 @@ export class PvpRoomEngine {
 
       case 'create_room': {
         this.detachSocketIfPresent(socket)
-        const code = generateRoomCode(new Set(this.rooms.keys()))
+        const code = generateRoomCode(new Set([...this.rooms.keys(),...this.pairs.rooms.keys()]))
         const token = msg.reconnectToken ?? generateToken()
         const hostSlot: PlayerSlot = {
           role: 'host',
