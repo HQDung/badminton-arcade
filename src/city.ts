@@ -1817,6 +1817,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       d.visYaw = 0
       d.yawTrack = pointAt(d.total).yaw
     })
+    hudState.lap = 1
+    hudState.place = 1
+    hudState.sector = 0
+    hudState.progress.fill(0)
+    hudState.edge = false
+    hudState.rock = false
+    hudState.underwater = false
     crossedOrder = []
     lapTimes.length = 0
     playerLap = 0
