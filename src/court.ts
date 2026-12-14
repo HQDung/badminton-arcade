@@ -113,7 +113,7 @@ export type GameController = {
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean } | null
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void

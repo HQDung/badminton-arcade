@@ -201,6 +201,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-card .nursing-kicker { color: #e8d27a; }
 .race-card strong { color: var(--lime); }
 .race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
+.race-countdown { display: grid; justify-items: center; gap: 2px; margin: 8px 0 4px; color: var(--lime); }
+.race-countdown span { font-size: 44px; font-weight: 800; line-height: 1; text-shadow: 0 2px 0 #00000080; }
+.race-countdown small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #e8d27a; }
 .race-hud { display: grid; gap: 4px; margin: 6px 0 2px; font-size: 13px; color: #e8f2e2; }
 .race-hud-title { color: var(--lime); font-weight: 700; }
 .race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }

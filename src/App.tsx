@@ -243,7 +243,7 @@ export function App() {
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
   const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
-  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean } | null>(null)
+  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean; countdown?: number } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -676,7 +676,7 @@ export function App() {
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater })
+        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater, countdown: h.countdown })
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
@@ -1307,12 +1307,6 @@ export function App() {
               }}>
                 Thăm viện dưỡng lão
               </button>}
-              {atWheelchairRace && <button type="button" className="primary" onClick={() => {
-                controller.current?.unlockAudio()
-                setRaceCard(true)
-              }}>
-                Đua xe lăn cùng các cụ
-              </button>}
               <div className="view-controls">
                 {!inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label="Choose an activity">
                   {([
@@ -1345,40 +1339,17 @@ export function App() {
                 <button type="button" className="primary" onClick={() => setNursingOpen(false)}>Chào các cụ, hẹn gặp lại</button>
               </div>
             )}
-            {raceCard && !raceRunning && (
+            {raceCard && !raceRunning && raceResult && (
               <div className="nursing-card race-card" role="dialog" aria-label="Đường đua xe lăn Bình Minh">
                 <p className="nursing-kicker">Sân đua xe lăn Bình Minh · ven biển</p>
                 <h2>Đường đua xe lăn</h2>
-                {raceResult ? (
-                  <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho một vòng Grand Prix từ sân đua ra biển và quay lại. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
-                ) : (
-                  <p>Grand Prix Bình Minh: một vòng duy nhất mở đầu và kết thúc ngay tại sân đua ven biển này — vòng quanh thành phố trên trời để ngắm cảnh, xoắn ốc trên biển, rồi lặn xuống đường đua dưới lòng biển giữa cá và san hô trước khi quay về vạch xuất phát. Vô địch nhận +30 Xu, nhặt xu dọc đường tính riêng.</p>
-                )}
-                <ul>
-                  <li>Cổng xuất phát kẻ ô ngay trong sân đua, leo lên trời rồi lượn lên xuống như tàu lượn</li>
-                  <li>Lái bằng phím ◀ ▶ hoặc A/D · giữ W/Shift để tăng tốc</li>
-                  <li>Xe tự chạy thẳng: phải lái vào cua để bám đường; chạm mép thì xe dừng bám ở mép, bấm ngược hướng để lái vào giữa chạy tiếp</li>
-                  <li>Đá nằm trên đường: đụng vào xe dừng lại, lái vòng qua rồi chạy tiếp</li>
-                  <li>Một vòng duy nhất, đích đến ngay dưới cổng sân đua</li>
-                </ul>
-                {raceResult && (
-                  <p className="race-result-meta">
-                    Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
-                    Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
-                    {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
-                  </p>
-                )}
-                {!raceResult && gpBest && (
-                  <p className="race-result-meta">Kỷ lục của bạn: {formatBestTime(gpBest)}</p>
-                )}
-                {!raceResult && (
-                  <>
-                    <button type="button" className="primary" onClick={startGrandPrix}>Vào đua ngay</button>
-                  </>
-                )}
-                {raceResult && (
-                  <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
-                )}
+                <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho một vòng Grand Prix từ sân đua ra biển và quay lại. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
+                <p className="race-result-meta">
+                  Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
+                  Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
+                  {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
+                </p>
+                <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
                 <button type="button" className="primary" onClick={() => setRaceCard(false)}>
                   Cảm ơn các cụ
                 </button>
@@ -1386,6 +1357,12 @@ export function App() {
             )}
             {raceRunning && (
               <>
+                {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
+                  <div className="race-countdown" role="status" aria-live="assertive">
+                    <span>{raceHud.countdown}</span>
+                    <small>Sẵn sàng...</small>
+                  </div>
+                )}
                 <div className="race-hudbar" role="status">
                   <span>🏁 Hạng {raceHud?.place ?? 1}/3 · Vòng {raceHud?.lap ?? 1}/1{raceHud?.underwater ? ' · 🌊 Dưới biển' : ''}{raceHud?.rock ? ' · 🪨 Đụng đá!' : raceHud?.edge ? ' · ⚠ Chạm mép!' : ''}</span>
                   {raceHud && (

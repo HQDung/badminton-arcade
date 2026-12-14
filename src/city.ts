@@ -12,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
+import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
@@ -1613,6 +1613,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let racing = false
   let raceStartAt = 0
   let lastFrameAt = 0
+  let countdownUntil = 0
   let crossedOrder: number[] = []
   let coinListener: ((n: number) => void) | undefined
   const collectedCoins = gpStats.coins.map(() => false)
@@ -1620,7 +1621,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false, countdown: 0 }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -1830,6 +1831,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   function finishRace(now: number) {
     racing = false
+    countdownUntil = 0
+    hudState.countdown = 0
     const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
     const order = [...crossedOrder, ...rest]
     lapTimes.push((now - lapStartAt) / 1000)
@@ -1847,6 +1850,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function quitRace() {
     if (!racing) return
     racing = false
+    countdownUntil = 0
+    hudState.countdown = 0
     steerInput = 0
     boostHeld = false
     boostUntil = 0
@@ -2064,6 +2069,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const observer = scene.onBeforeRenderObservable.add(() => {
     if (!racing) return
     const now = performance.now()
+    if (countdownUntil > 0) {
+      if (now < countdownUntil) {
+        hudState.countdown = countdownSeconds(countdownUntil - now)
+        lastFrameAt = now
+        return
+      }
+      // Green light: the clock and the bots start together.
+      countdownUntil = 0
+      hudState.countdown = 0
+      raceStartAt = now
+      lapStartAt = now
+      lastFrameAt = now
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
     lastFrameAt = now
     stepDrive(dt)
@@ -2078,6 +2096,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     resetGrid()
     raceStartAt = performance.now()
     lastFrameAt = raceStartAt
+    countdownUntil = raceStartAt + 3000
+    hudState.countdown = countdownSeconds(3000)
     racing = true
     racePromise = new Promise<RaceResult>((resolve) => { settle = resolve })
     return racePromise
