@@ -4,13 +4,13 @@ import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
   anhTiGreetings, fishRingProgress, foodGreetings, foodItems, groceryItems, groupStopsForMap,
   beatTap, harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, stageBeats, vegetableReward,
-  questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
-  type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
-  type ShopItem, type StampId, type Wallet,
+  questChipText, questSteps, randomWish,
+  type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
+  type ShopItem, type Wallet,
 } from './cityGame'
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau']
+const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay'])
 
 type CityUiProps = {
@@ -18,19 +18,17 @@ type CityUiProps = {
   wallet: Wallet
   owned: Owned
   quest: QuestState
-  passport: Passport
   onPlay?: (mode: ArcadeGame) => void
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
   onAdvance: (step: QuestStepId) => void
-  onStamp: (id: StampId) => void
   onWish: () => void
   onFish: (xu: number) => void
   onNavigate: (stop: CityStop) => boolean
   hideChrome?: boolean
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, onPho, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
+export function CityUi({ stop, wallet, owned, quest, onPlay, onBuy, onPho, onAdvance, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -40,7 +38,6 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
   const [talkTurn, setTalkTurn] = useState(0)
   const [boardOpen, setBoardOpen] = useState(false)
-  const [passportOpen, setPassportOpen] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [mapError, setMapError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -103,8 +100,8 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
   }
   // Where the current quest step happens; the chip walks there on click.
   const questTarget = quest.done ? undefined : questSteps[Math.min(quest.step, questSteps.length - 1)].place as CityStop
-  // The quest chip and passport button must stay reachable while just walking.
-  const passportUi = (
+  // The quest chip and map button must stay reachable while just walking.
+  const topUi = (
     <>
       {!hideChrome && !quest.done && (
         <button className="city-quest-chip" type="button" title="Đi tới nơi làm nhiệm vụ" onClick={() => {
@@ -113,9 +110,6 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
       )}
       {!hideChrome && (
         <div className="city-topbar-actions">
-          <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
-            📖 {stampCount(passport)}/8
-          </button>
           <button className="city-map-button" type="button" onClick={() => { setMapError(null); setMapOpen(true) }} aria-label="Mở bản đồ Bình Minh">
             🗺️
           </button>
@@ -148,26 +142,9 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
           </div>
         </div>
       )}
-      {passportOpen && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Sổ Bình Minh">
-          <div id="city-passport-sheet" className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>Sổ Bình Minh</h2>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setPassportOpen(false)}>✕</button>
-            </header>
-            <div className="city-passport-grid">
-              {stampOrder.map((id) => {
-                const on = passport.stamps.includes(id)
-                return <div key={id} className="city-stamp" data-on={on}>{on ? '✓' : '○'}<span>{stampLabels[id]}</span></div>
-              })}
-            </div>
-            <p className="city-npc-line">{stampCount(passport)}/8 tem · sưu tầm đủ nhé.</p>
-          </div>
-        </div>
-      )}
     </>
   )
-  if (!stop) return passportUi
+  if (!stop) return topUi
   const info = cityStops[stop]
   const npcId = npcStopMap[stop]
   const zone = cityZones[stop]
@@ -194,9 +171,9 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
 
   function openStop() {
     if (stop === 'garden') {
-      onAdvance('flower'); onStamp('flower'); setToast('Cổ vũ thật nhiệt cho các cụ!')
+      setToast('Cổ vũ thật nhiệt cho các cụ!')
     } else if (stop === 'park') {
-      onAdvance('kite'); onStamp('park'); setKite(true); setToast('Diều bay cao!')
+      onAdvance('kite'); setKite(true); setToast('Diều bay cao!')
       window.setTimeout(() => setKite(false), 3200)
     } else if (stop === 'square') {
       setBoardOpen(true)
@@ -210,6 +187,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
     } else if (stop === 'vuon-rau') {
       if (!harvestAllowed(lastHarvest, Date.now())) { setToast('Chờ chút nhé'); return }
       setLastHarvest(Date.now())
+      onAdvance('harvest')
       onFish(vegetableReward)
       setToast(`Hái được rau +${vegetableReward} Xu`)
     } else {
@@ -220,7 +198,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
   function smashNow() {
     const result = smashTap(smashProgress, Date.now())
     setSmashLine(result.line)
-    if (result.hit) onFish(2)
+    if (result.hit) { onAdvance('sport'); onFish(2) }
     setSmashRound((round) => round + 1)
   }
 
@@ -237,13 +215,14 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
     setStageRound((round) => round + 1)
     if (beats >= stageBeats) {
       setStage(false)
+      onAdvance('stage')
       setToast(`Sân khấu: ${hits}/${stageBeats} nhịp · +${earned} Xu`)
     }
   }
 
   function wish() {
     if (wallet.xu < 1) { setWishText('Cần 1 Xu để thả xuống hồ.'); return }
-    onWish(); onStamp('wish'); setWishText(randomWish(Date.now()))
+    onWish(); setWishText(randomWish(Date.now()))
   }
 
   return (
@@ -253,7 +232,7 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
         <span>{info.tagline}</span>
       </div>
 
-      {!smash && !stage && passportUi}
+      {!smash && !stage && topUi}
       {awake && <div className="city-awake-pill" role="status">Tỉnh táo</div>}
       {toast && <div className="city-toast" role="status">{toast}</div>}
       {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
@@ -426,7 +405,6 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
             {npc.id === 'ba-sau' && !quest.done && questSteps[quest.step]?.id === 'deliver' && (
               <button className="city-action-pill" type="button" onClick={() => {
                 onAdvance('deliver')
-                onStamp('visit')
                 setToast('Bà Sáu cảm ơn bánh mì của cháu')
                 setTalkTo(null)
               }}>Đưa bánh mì cho bà</button>

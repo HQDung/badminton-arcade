@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { cityStops } from './walkmap'
 import {
   advanceQuest,
   canAfford,
-  collectStamp,
-  createPassport,
   createWallet,
   currentQuestStep,
   earn,
-  hasStamp,
   newQuest,
-  passportComplete,
   questProgress,
   questRewardXu,
   questSteps,
@@ -17,8 +14,6 @@ import {
   spend,
   buyItem,
   groceryItems,
-  stampCount,
-  stampOrder,
   startsWithXu,
   npcLine,
   npcRoster,
@@ -70,7 +65,7 @@ describe('quest chain', () => {
   it('advances only in order', () => {
     let quest = newQuest('2026-12-10')
     expect(currentQuestStep(quest)).toBe('bread')
-    quest = advanceQuest(quest, 'flower')
+    quest = advanceQuest(quest, 'race')
     expect(quest.step).toBe(0)
     quest = advanceQuest(quest, 'bread')
     expect(quest.step).toBe(1)
@@ -82,8 +77,14 @@ describe('quest chain', () => {
     for (const step of questSteps) quest = advanceQuest(quest, step.id)
     expect(quest.done).toBe(true)
     expect(currentQuestStep(quest)).toBeUndefined()
-    expect(questProgress(quest)).toBe('✓✓✓✓✓')
+    expect(questProgress(quest)).toBe('✓'.repeat(questSteps.length))
     expect(questRewardXu).toBe(50)
+  })
+
+  it('only sends the player to places that exist on the current map', () => {
+    for (const step of questSteps) expect(cityStops).toHaveProperty(step.place)
+    expect(new Set(questSteps.map((step) => step.place)).size).toBe(questSteps.length)
+    expect(new Set(questSteps.map((step) => step.id)).size).toBe(questSteps.length)
   })
 
   it('resets on a new day', () => {
@@ -106,8 +107,8 @@ describe('people and flavour', () => {
   })
 
   it('shows the current quest step as a chip', () => {
-    expect(questChipText(newQuest('2026-12-10'))).toContain('tạp hoá')
-    const done = { step: 5, done: true, day: '2026-12-10' }
+    expect(questChipText(newQuest('2026-12-10'))).toContain('phố ẩm thực')
+    const done = { step: questSteps.length, done: true, day: '2026-12-10' }
     expect(questChipText(done)).toContain('Đã xong')
   })
 })
@@ -171,23 +172,6 @@ describe('map sheet grouping', () => {
   it('omits empty groups', () => {
     const groups = groupStopsForMap({ grocery: { label: 'A', tagline: '' } }, { grocery: 'shop' })
     expect(groups).toHaveLength(1)
-  })
-})
-
-describe('stamp passport', () => {
-  it('is idempotent', () => {
-    let passport = createPassport()
-    passport = collectStamp(passport, 'shop')
-    passport = collectStamp(passport, 'shop')
-    expect(stampCount(passport)).toBe(1)
-    expect(hasStamp(passport, 'shop')).toBe(true)
-  })
-
-  it('completes with all 8 stamps and keeps canonical order', () => {
-    let passport = createPassport()
-    for (const id of [...stampOrder].reverse()) passport = collectStamp(passport, id)
-    expect(passportComplete(passport)).toBe(true)
-    expect(passport.stamps).toEqual([...stampOrder])
   })
 })
 

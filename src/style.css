@@ -921,7 +921,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-chip {
   position: absolute;
   z-index: 5;
-  /* Below the top-right stack (coin row 12..56, passport/map row 64..108). */
+  /* Below the top-right stack (coin row 12..56, map row 64..108). */
   top: 116px;
   left: 50%;
   transform: translateX(-50%);
@@ -945,8 +945,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-family: inherit;
   text-align: left;
 }
-/* Top-right stack row 2: passport + map sit side by side in one flex
-   row under the coin pill, so they can never overlap each other. */
+/* Top-right stack row 2: the map button sits under the coin pill. */
 .city-topbar-actions {
   position: absolute;
   z-index: 6;
@@ -954,17 +953,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   right: 12px;
   display: flex;
   gap: 7px;
-}
-.city-passport-button {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid var(--rim);
-  background: var(--panel);
-  box-shadow: var(--bevel);
-  color: var(--cream);
-  font-size: 12px;
-  font-weight: 750;
 }
 .city-toast {
   position: absolute;
@@ -1010,20 +998,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-list li[data-state="done"] { color: #9fd0a8; }
 .city-quest-list li[data-state="active"] { color: var(--lime); font-weight: 800; }
 .city-quest-list li[data-state="todo"] { color: var(--muted); }
-.city-passport-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
-.city-stamp {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 10px 4px;
-  border-radius: 12px;
-  border: 1px dashed #ffffff33;
-  color: #6f8580;
-  font-size: 18px;
-  font-weight: 900;
-}
-.city-stamp[data-on="true"] { border-style: solid; border-color: var(--lime); color: var(--lime); background: #d3f65a14; }
-.city-stamp span { font-size: 9px; font-weight: 700; letter-spacing: 0.02em; }
 .city-dialogue {
   position: absolute;
   z-index: 9;
@@ -1104,7 +1078,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .wallet-pill b { color: #ffdc79; font: 850 14px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .wallet-floater {
   position: absolute;
-  /* Floats to the left of the coin pill, clear of the passport/map row below. */
+  /* Floats to the left of the coin pill, clear of the map row below. */
   right: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
