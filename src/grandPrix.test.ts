@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, boostHeld, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rockBlocks, rockObstacles, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -345,5 +345,24 @@ describe("Grand Prix start countdown", () => {
     expect(countdownSeconds(1)).toBe(1)
     expect(countdownSeconds(0)).toBe(0)
     expect(countdownSeconds(-5)).toBe(0)
+  })
+})
+
+describe("Grand Prix touch stick", () => {
+  it("steers analog sideways and boosts only when pushed fully up", () => {
+    expect(raceStickControls(0, 0)).toEqual({ steer: 0, boost: false })
+    expect(raceStickControls(-0.5, 0.2)).toEqual({ steer: -0.5, boost: false })
+    expect(raceStickControls(0.7, 0.79)).toEqual({ steer: 0.7, boost: false })
+    expect(raceStickControls(0.2, 0.8)).toEqual({ steer: 0.2, boost: true })
+    expect(raceStickControls(0, 1)).toEqual({ steer: 0, boost: true })
+    expect(raceStickControls(2, -3)).toEqual({ steer: 1, boost: false })
+    expect(raceStickControls(Number.NaN, Number.NaN)).toEqual({ steer: 0, boost: false })
+  })
+
+  it("keeps boost on while either the keyboard or the pad is held", () => {
+    expect(boostHeld(false, false)).toBe(false)
+    expect(boostHeld(true, false)).toBe(true)
+    expect(boostHeld(false, true)).toBe(true)
+    expect(boostHeld(true, true)).toBe(true)
   })
 })
