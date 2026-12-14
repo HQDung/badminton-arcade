@@ -1,5 +1,5 @@
-// Pure rules for Binh Minh City: Xu wallet, the "Mot ngay o Binh Minh" quest chain
-// and the "So Binh Minh" stamp passport. No Babylon or DOM imports.
+// Pure rules for Binh Minh City: Xu wallet and the "Mot ngay o Binh Minh"
+// quest chain. No Babylon or DOM imports.
 
 export const xuStorageKey = 'badminton-arcade.xu'
 export const startsWithXu = 20
@@ -83,14 +83,21 @@ export const cafeMenu: readonly ShopItem[] = [
 ]
 
 // --- Quest chain ---------------------------------------------------------
-export type QuestStepId = 'bread' | 'deliver' | 'flower' | 'race' | 'kite'
+// Every step names a stop that exists on the current map (walkmap cityStops)
+// and an action that stop actually triggers: buy the bread, deliver it, fly
+// the kite, harvest, finish the stage rhythm, shop at the market, land a
+// smash and start the Grand Prix.
+export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'harvest' | 'stage' | 'market' | 'sport' | 'race'
 
 export const questSteps = [
-  { id: 'bread', title: 'Mua bánh mì ở tạp hoá', place: 'grocery' },
+  { id: 'bread', title: 'Mua bánh mì ở phố ẩm thực', place: 'am-thuc' },
   { id: 'deliver', title: 'Mang bánh cho bà Sáu', place: 'ba-sau' },
-  { id: 'flower', title: 'Ngắm đua ở quảng trường nhỏ', place: 'garden' },
-  { id: 'race', title: 'Xem hoặc đua xe lăn', place: 'race' },
   { id: 'kite', title: 'Thả diều ở công viên', place: 'park' },
+  { id: 'harvest', title: 'Hái rau ở vườn rau', place: 'vuon-rau' },
+  { id: 'stage', title: 'Đánh nhịp trên sân khấu', place: 'san-khau' },
+  { id: 'market', title: 'Mua sắm ở chợ Bình Minh', place: 'cho' },
+  { id: 'sport', title: 'Đập cầu ở khu thể thao', place: 'the-thao' },
+  { id: 'race', title: 'Đua xe lăn cùng các cụ', place: 'race' },
 ] as const satisfies readonly { id: QuestStepId; title: string; place: string }[]
 
 export type QuestState = { step: number; done: boolean; day: string }
@@ -203,72 +210,6 @@ export function questChipText(state: QuestState): string {
   if (state.done) return '🎯 Đã xong Một ngày ở Bình Minh'
   const step = questSteps[state.step]
   return step ? `🎯 ${step.title}` : '🎯 Một ngày ở Bình Minh'
-}
-
-// --- Map sheet -----------------------------------------------------------
-export type MapZone = 'shop' | 'food' | 'play' | 'nature' | 'sport' | 'home'
-export const mapZoneOrder: readonly MapZone[] = ['shop', 'food', 'play', 'nature', 'sport', 'home']
-export const mapZoneLabels: Record<MapZone, string> = {
-  shop: 'Mua sắm', food: 'Ăn uống', play: 'Vui chơi', nature: 'Thiên nhiên', sport: 'Thể thao', home: 'Khu dân cư',
-}
-export const npcStopIds: readonly string[] = ['ba-sau', 'ong-tu', 'bin', 'chi-che']
-
-export type MapStopInput = { label: string; tagline: string }
-export type MapGroup<T> = { zone: MapZone; label: string; stops: { id: string; stop: T }[] }
-
-// Groups places by zone in a stable order, omitting empty groups and NPC stops.
-export function groupStopsForMap<T extends MapStopInput>(
-  stops: Record<string, T>,
-  zones: Record<string, string>,
-): MapGroup<T>[] {
-  const groups: MapGroup<T>[] = []
-  for (const zone of mapZoneOrder) {
-    const entries = Object.entries(stops)
-      .filter(([id]) => !npcStopIds.includes(id) && zones[id] === zone)
-      .map(([id, stop]) => ({ id, stop }))
-    if (entries.length) groups.push({ zone, label: mapZoneLabels[zone], stops: entries })
-  }
-  return groups
-}
-
-// --- Stamp passport ------------------------------------------------------
-export type StampId = 'shop' | 'eat' | 'visit' | 'race' | 'flower' | 'park' | 'fish' | 'wish'
-
-export const stampOrder: readonly StampId[] = ['shop', 'eat', 'visit', 'race', 'flower', 'park', 'fish', 'wish']
-
-export const stampLabels: Record<StampId, string> = {
-  shop: 'Tạp hoá',
-  eat: 'Ăn uống',
-  visit: 'Thăm viện',
-  race: 'Đua xe',
-  flower: 'Quảng trường nhỏ',
-  park: 'Công viên',
-  fish: 'Câu cá',
-  wish: 'Ước nguyện',
-}
-
-export type Passport = { stamps: StampId[] }
-
-export function createPassport(stamps: StampId[] = []): Passport {
-  return { stamps: stampOrder.filter((id) => stamps.includes(id)) }
-}
-
-// Idempotent: collecting the same stamp twice keeps one copy.
-export function collectStamp(passport: Passport, id: StampId): Passport {
-  if (passport.stamps.includes(id)) return passport
-  return { stamps: stampOrder.filter((stamp) => stamp === id || passport.stamps.includes(stamp)) }
-}
-
-export function hasStamp(passport: Passport, id: StampId): boolean {
-  return passport.stamps.includes(id)
-}
-
-export function stampCount(passport: Passport): number {
-  return passport.stamps.length
-}
-
-export function passportComplete(passport: Passport): boolean {
-  return stampCount(passport) >= stampOrder.length
 }
 
 export function localDay(date = new Date()): string {

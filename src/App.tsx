@@ -19,9 +19,9 @@ import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
 import { ClubSession } from './ClubSession'
 import {
-  advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, foodItemIds, localDay, newQuest,
+  advanceQuest, buyItem, createWallet, earn, localDay, marketItems, newQuest,
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
-  type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
+  type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
 import { cityStops, type CityStop } from './walkmap'
@@ -235,14 +235,6 @@ export function App() {
   const hudXu = useRef(wallet.xu)
   const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
   const [walletOpen, setWalletOpen] = useState(false)
-  const [passport, setPassport] = useState<Passport>(() => {
-    try {
-      const raw = readSetting('badminton-arcade.passport')
-      return raw ? createPassport(JSON.parse(raw) as StampId[]) : createPassport()
-    } catch {
-      return createPassport()
-    }
-  })
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
@@ -616,8 +608,8 @@ export function App() {
     updateWallet(() => result.wallet)
     setOwned(result.owned)
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
-    if (item.id === 'banh-mi') advanceCity('bread')
-    grantStamp(foodItemIds.includes(item.id) ? 'eat' : 'shop')
+    if (item.id === 'banh-mi-stall') advanceCity('bread')
+    if (marketItems.some((marketItem) => marketItem.id === item.id)) advanceCity('market')
   }
 
   function handleSpend(price: number) {
@@ -635,7 +627,6 @@ export function App() {
     if (raceRunning) return
     controller.current?.unlockAudio()
     advanceCity('race')
-    grantStamp('race')
     controller.current?.setRaceCoinListener(earnXu)
     setRaceCard(true)
     setRaceResult(null)
@@ -699,13 +690,6 @@ export function App() {
       window.removeEventListener('keydown', onKey)
     }
   }, [raceRunning])
-
-  function grantStamp(id: StampId) {
-    const next = collectStamp(passport, id)
-    if (next === passport) return
-    setPassport(next)
-    saveSetting('badminton-arcade.passport', JSON.stringify(next.stamps))
-  }
 
   function advanceCity(step: QuestStepId) {
     const next = advanceQuest(cityQuest, step)
@@ -1290,12 +1274,11 @@ export function App() {
             {desktop && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
             </p>}
-            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
+            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} hideChrome={raceRunning}
               onPlay={arcadeController ? (mode) => launchArcade.current?.(mode) : undefined}
               onBuy={handleBuyItem}
-              onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
+              onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
-              onStamp={grantStamp}
               onWish={() => handleSpend(1)}
               onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
               onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
@@ -1317,7 +1300,6 @@ export function App() {
               {atNursingHome && <button type="button" className="primary" onClick={() => {
                 setNursingOpen(true)
                 advanceCity('deliver')
-                grantStamp('visit')
               }}>
                 Thăm viện dưỡng lão
               </button>}
@@ -1373,8 +1355,16 @@ export function App() {
               <>
                 {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
                   <div className="race-countdown" role="status" aria-live="assertive">
-                    <span>{raceHud.countdown}</span>
-                    <small>Sẵn sàng...</small>
+                    <div className="race-countdown-inner">
+                      <small className="race-countdown-kicker">Đường đua xe lăn Bình Minh</small>
+                      <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                      <span className="race-countdown-dots" aria-hidden="true">
+                        {[3, 2, 1].map((n) => (
+                          <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
+                        ))}
+                      </span>
+                      <small>Sẵn sàng...</small>
+                    </div>
                   </div>
                 )}
                 <div className="race-hudbar" role="status">

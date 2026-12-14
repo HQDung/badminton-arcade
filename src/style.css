@@ -271,9 +271,46 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-card .nursing-kicker { color: #e8d27a; }
 .race-card strong { color: var(--lime); }
 .race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
-.race-countdown { display: grid; justify-items: center; gap: 2px; margin: 8px 0 4px; color: var(--lime); }
-.race-countdown span { font-size: 44px; font-weight: 800; line-height: 1; text-shadow: 0 2px 0 #00000080; }
-.race-countdown small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #e8d27a; }
+/* 3-second start countdown: centred over a dimmed backdrop so the whole
+   screen reads as "get ready", while pointer-events stay off so the quit
+   button and steering underneath keep working. */
+.race-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.38) 0%, rgba(8, 24, 26, 0.66) 78%);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.race-countdown-inner { display: grid; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; }
+.race-countdown-value {
+  font-size: clamp(5rem, 24vw, 9rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--lime);
+  text-shadow: 0 8px 28px rgba(8, 24, 18, 0.75), 0 0 34px rgba(211, 246, 90, 0.45);
+  animation: race-count-pop 0.9s ease-out both;
+}
+@keyframes race-count-pop {
+  0% { transform: scale(1.45); opacity: 0.35; }
+  35% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.96); opacity: 1; }
+}
+.arcade[data-reduced="true"] .race-countdown-value { animation: none; }
+.race-countdown-dots { display: flex; gap: 8px; }
+.race-countdown-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff2e;
+  transition: background 0.2s ease;
+}
+.race-countdown-dot[data-on="true"] { background: var(--lime); box-shadow: 0 0 10px rgba(211, 246, 90, 0.7); }
+.race-countdown small { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #e8d27a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.race-countdown .race-countdown-kicker { color: var(--cream); font-size: 11px; }
 .race-hud { display: grid; gap: 4px; margin: 6px 0 2px; font-size: 13px; color: #e8f2e2; }
 .race-hud-title { color: var(--lime); font-weight: 700; }
 .race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
@@ -921,7 +958,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-chip {
   position: absolute;
   z-index: 5;
-  /* Below the top-right stack (coin row 12..56, passport/map row 64..108). */
+  /* Below the top-right coin row (12..56). */
   top: 116px;
   left: 50%;
   transform: translateX(-50%);
@@ -944,27 +981,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   cursor: pointer;
   font-family: inherit;
   text-align: left;
-}
-/* Top-right stack row 2: passport + map sit side by side in one flex
-   row under the coin pill, so they can never overlap each other. */
-.city-topbar-actions {
-  position: absolute;
-  z-index: 6;
-  top: 64px;
-  right: 12px;
-  display: flex;
-  gap: 7px;
-}
-.city-passport-button {
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 6px;
-  border: 1px solid var(--rim);
-  background: var(--panel);
-  box-shadow: var(--bevel);
-  color: var(--cream);
-  font-size: 12px;
-  font-weight: 750;
 }
 .city-toast {
   position: absolute;
@@ -1010,20 +1026,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-list li[data-state="done"] { color: #9fd0a8; }
 .city-quest-list li[data-state="active"] { color: var(--lime); font-weight: 800; }
 .city-quest-list li[data-state="todo"] { color: var(--muted); }
-.city-passport-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
-.city-stamp {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  padding: 10px 4px;
-  border-radius: 12px;
-  border: 1px dashed #ffffff33;
-  color: #6f8580;
-  font-size: 18px;
-  font-weight: 900;
-}
-.city-stamp[data-on="true"] { border-style: solid; border-color: var(--lime); color: var(--lime); background: #d3f65a14; }
-.city-stamp span { font-size: 9px; font-weight: 700; letter-spacing: 0.02em; }
 .city-dialogue {
   position: absolute;
   z-index: 9;
@@ -1104,7 +1106,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .wallet-pill b { color: #ffdc79; font: 850 14px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .wallet-floater {
   position: absolute;
-  /* Floats to the left of the coin pill, clear of the passport/map row below. */
+  /* Floats to the left of the coin pill. */
   right: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
@@ -1169,45 +1171,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .city-session-title[data-game="race"] { background: #4fd6c0; }
 .city-session-title[data-game="fishing"] { background: #7ad0ff; }
-.city-map-button {
-  width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 6px;
-  border: 1px solid var(--rim);
-  background: var(--panel);
-  box-shadow: var(--bevel);
-  color: var(--cream);
-  font-size: 16px;
-}
-.city-map-group { margin-bottom: 10px; }
-.city-map-group h3 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-.city-map-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  margin-bottom: 6px;
-  border-radius: 12px;
-  border: 1px solid #ffffff1f;
-  background: #0e1f20;
-  color: #eef7ee;
-  text-align: left;
-}
-.city-map-name { font-weight: 750; }
-.city-map-tag { flex: 1; font-size: 11px; color: var(--muted); }
-
 /* Solo score remains compact at phone widths; the 1v1 HUD is unchanged. */
 .solo-score { min-width: 0; gap: 8px; padding: 4px 7px; }
 .solo-score .score-col { min-width: 0; }
