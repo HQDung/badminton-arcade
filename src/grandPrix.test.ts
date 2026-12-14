@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -333,5 +333,17 @@ describe('Grand Prix result rewards', () => {
     expect(racePrizeFor({ seconds: 42.5, place: 2, coins: 3 })).toBe(18)
     expect(racePrizeFor({ seconds: 42.5, place: 3 })).toBe(5)
     expect(raceRecorded({ seconds: 42.5, place: 1 })).toBe(true)
+  })
+})
+
+describe("Grand Prix start countdown", () => {
+  it("counts 3, 2, 1 and releases the chair at zero", () => {
+    expect(countdownSeconds(3000)).toBe(3)
+    expect(countdownSeconds(2999)).toBe(3)
+    expect(countdownSeconds(2001)).toBe(3)
+    expect(countdownSeconds(2000)).toBe(2)
+    expect(countdownSeconds(1)).toBe(1)
+    expect(countdownSeconds(0)).toBe(0)
+    expect(countdownSeconds(-5)).toBe(0)
   })
 })

@@ -12,13 +12,13 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
+import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -230,18 +230,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
   }
 
-  // Street: dark asphalt with light kerbs, a dashed centre line and a crosswalk at the bridge landing.
-  const roadX = (cityStreet.x0 + cityStreet.x1) / 2
-  const streetWidth = cityStreet.x1 - cityStreet.x0
-  const roadZ = (cityStreet.z0 + cityStreet.z1) / 2
-  const roadDepth = cityStreet.z1 - cityStreet.z0
-  block(charcoal, roadX, 0.006, roadZ, streetWidth, 0.02, roadDepth - 2.6)
-  block('#5b5952', roadX, 0.018, roadZ, streetWidth - 0.3, 0.012, roadDepth - 3.2)
-  for (const side of [-1, 1]) block('#d9cdb8', roadX, 0.03, roadZ + side * 1.55, streetWidth - 0.3, 0.02, 0.09)
-  for (let x = cityStreet.x0 + 2; x < cityStreet.x1 - 2; x += 2.6) {
-    block('#e6c46d', x, 0.03, roadZ, 1.35, 0.02, 0.09)
-  }
-  for (let i = -4; i <= 4; i++) block('#e9e2d2', -38.4, 0.032, roadZ + i * 0.62, 1.5, 0.018, 0.34)
+  // The district is pedestrian: no asphalt road with lane markings. The
+  // pavement plate underneath runs unbroken from the square to the bridge.
 
   // Back lane behind the shops and the east lane that closes the loop to the bridge landing.
   for (const lane of [cityBackLane, cityEastLane]) {
@@ -263,38 +253,43 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
 
   // Footbridge over the water, with plank decking, pilings and open railings.
+  // The festival fishing pier and its approach already own this stretch of
+  // water, so the bridge is only built on the open water either side of them:
+  // walkers cross the fishing ground on its own deck instead of a new one.
   const bridgeZ = (cityBridge.z0 + cityBridge.z1) / 2
   const bridgeWidth = cityBridge.z1 - cityBridge.z0
-  block(timber, (cityBridge.x0 + cityBridge.x1) / 2, -0.06, bridgeZ, cityBridge.x1 - cityBridge.x0 + 0.4, 0.2, bridgeWidth + 0.3)
-  for (let x = cityBridge.x0 + 0.4; x < cityBridge.x1; x += 0.92) {
-    block('#a9704a', x, 0.05, bridgeZ, 0.78, 0.035, bridgeWidth - 0.2)
-  }
-  for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-    block('#c9b48b', (cityBridge.x0 + cityBridge.x1) / 2, 1.02, z, cityBridge.x1 - cityBridge.x0, 0.1, 0.11)
-    block('#8c6b51', (cityBridge.x0 + cityBridge.x1) / 2, 0.5, z, cityBridge.x1 - cityBridge.x0, 0.09, 0.09)
-    for (let x = cityBridge.x0 + 0.5; x <= cityBridge.x1 - 0.3; x += 1.35) {
-      block(teal, x, 0.55, z, 0.1, 1.0, 0.1)
+  const bridgeSpans = [[cityBridge.x0, festivalPier.x0], [festivalWalk.x1, cityBridge.x1]] as const
+  for (const [spanX0, spanX1] of bridgeSpans) {
+    const spanW = spanX1 - spanX0
+    const spanX = (spanX0 + spanX1) / 2
+    // Same deck height and plank palette as the fishing pier, so the two
+    // surfaces meet flush instead of stepping at the seam.
+    block('#9e6b48', spanX, -0.02, bridgeZ, spanW + 0.4, 0.16, bridgeWidth + 0.3)
+    for (let x = spanX0 + 0.4; x < spanX1; x += 0.3) {
+      block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
-  }
-  for (let x = cityBridge.x0 + 1.6; x < cityBridge.x1; x += 4.2) {
-    for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
-      block('#6f5a48', x, -0.52, z, 0.3, 1.25, 0.3)
+    for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
+      block('#c9b48b', spanX, 1.02, z, spanW, 0.1, 0.11)
+      block('#8c6b51', spanX, 0.5, z, spanW, 0.09, 0.09)
+      for (let x = spanX0 + 0.5; x <= spanX1 - 0.3; x += 1.35) {
+        block(teal, x, 0.55, z, 0.1, 1.0, 0.1)
+      }
+    }
+    for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
+      for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
+        block('#6f5a48', x, -0.52, z, 0.3, 1.25, 0.3)
+      }
     }
   }
   // Warm bridge lamps on alternating sides, outside the walking width.
-  for (const [x, z] of [[-20.4, cityBridge.z0 - 0.12], [-26.8, cityBridge.z1 + 0.12], [-33.2, cityBridge.z0 - 0.12]] as const) {
+  for (const [x, z] of [[-33.2, cityBridge.z0 - 0.12], [-17.2, cityBridge.z1 + 0.12]] as const) {
     block(teal, x, 1.55, z, 0.12, 1.15, 0.12)
     block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
   }
 
-  // City gate arch in the club's left rail: two stone piers and a "KHU PHỐ" lintel sign.
-  for (const z of [-1, 1]) {
-    block(stone, cityGate.x, 1.28, cityGate.z0 + (z > 0 ? 3.8 : 0), 0.34, 1.2, 0.4)
-    block(ochre, cityGate.x, 2.35, cityGate.z0 + (z > 0 ? 3.8 : 0), 0.28, 1.0, 0.34)
-  }
-  block(teal, cityGate.x, 3.1, (cityGate.z0 + cityGate.z1) / 2, 0.3, 0.34, cityGate.z1 - cityGate.z0 + 0.9)
-  signs.push(gymSign(scene, geometry, 'KHU PHỐ BÌNH MINH', '#d7ef9e',
-    cityGate.x + 0.18, 3.12, (cityGate.z0 + cityGate.z1) / 2, 3.4, 0.62, Math.PI / 2))
+  // The festival gate is the one gate into the fishing walk: the old stone
+  // "KHU PHỐ BÌNH MINH" arch beside it was removed so the entrance reads as
+  // one structure instead of two stacked gates.
 
   // --- Shops along the street ---
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {
@@ -1041,15 +1036,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#e4d8c2', x, 0.011, squareZ, 0.07, 0.004, squareD - 0.5)
   }
 
-  // Gateway from the street: two stone piers and a lintel facing the shops.
+  // Gateway from the street: two stone piers facing the shops.
   for (const z of [cityProps.squareGate[0].z0 + 0.2, cityProps.squareGate[1].z0 + 0.2]) {
     block(stone, -53.95, 0.75, z, 0.34, 1.5, 0.34)
     block(ochre, -53.95, 1.72, z, 0.28, 0.5, 0.28)
-    block(teal, -53.95, 2.0, z, 0.3, 0.12, 0.3)
   }
-  block(teal, -53.95, 2.55, squareZ - 0.05, 0.26, 0.2, 7.85)
-  signs.push(gymSign(scene, geometry, 'KHU DƯỠNG LÃO BÌNH MINH', '#ffe6b8',
-    -53.78, 2.55, squareZ - 0.05, 6.2, 0.66, Math.PI / 2))
 
   // Fountain: a chunky stone basin with a tiered centre and a slim water jet.
   {
@@ -1340,15 +1331,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     {
       block('#d9c9a8', -55, 0.02, 32.6, 5, 0.015, 9.2)
       block('#cbb894', -55, 0.028, 32.6, 4.4, 0.008, 8.8)
-      // Junction sign at the street kerb, facing east down the street so
-      // walkers coming from the bridge see where to turn north.
-      for (const side of [-1, 1]) block('#6b4b32', -52.2, 0.95, 29.5 + side * 1.15, 0.16, 1.9, 0.16)
-      block('#8a5a3b', -52.2, 1.5, 29.5, 0.1, 1.15, 2.6)
-      signs.push(gymSign(scene, geometry, 'SÂN ĐUA XE LĂN', '#ffe6b8', -52.08, 1.62, 29.5, 2.4, 0.55, Math.PI / 2))
-      // Side sign midway up the path, facing walkers coming from the street.
-      for (const px of [-58.2, -55.8]) block('#6b4b32', px, 0.95, 34.5, 0.16, 1.9, 0.16)
-      block('#8a5a3b', -57, 1.5, 34.5, 2.6, 1.15, 0.1)
-      signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#d3f65a', -57, 1.62, 34.38, 2.4, 0.55, Math.PI))
     }
 
     const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
@@ -1613,6 +1595,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let racing = false
   let raceStartAt = 0
   let lastFrameAt = 0
+  let countdownUntil = 0
   let crossedOrder: number[] = []
   let coinListener: ((n: number) => void) | undefined
   const collectedCoins = gpStats.coins.map(() => false)
@@ -1620,7 +1603,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false, countdown: 0 }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -1816,6 +1799,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       d.visYaw = 0
       d.yawTrack = pointAt(d.total).yaw
     })
+    hudState.lap = 1
+    hudState.place = 1
+    hudState.sector = 0
+    hudState.progress.fill(0)
+    hudState.edge = false
+    hudState.rock = false
+    hudState.underwater = false
     crossedOrder = []
     lapTimes.length = 0
     playerLap = 0
@@ -1830,6 +1820,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   function finishRace(now: number) {
     racing = false
+    countdownUntil = 0
+    hudState.countdown = 0
     const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
     const order = [...crossedOrder, ...rest]
     lapTimes.push((now - lapStartAt) / 1000)
@@ -1847,6 +1839,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function quitRace() {
     if (!racing) return
     racing = false
+    countdownUntil = 0
+    hudState.countdown = 0
     steerInput = 0
     boostHeld = false
     boostUntil = 0
@@ -2064,6 +2058,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const observer = scene.onBeforeRenderObservable.add(() => {
     if (!racing) return
     const now = performance.now()
+    if (countdownUntil > 0) {
+      if (now < countdownUntil) {
+        hudState.countdown = countdownSeconds(countdownUntil - now)
+        lastFrameAt = now
+        return
+      }
+      // Green light: the clock and the bots start together.
+      countdownUntil = 0
+      hudState.countdown = 0
+      raceStartAt = now
+      lapStartAt = now
+      lastFrameAt = now
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
     lastFrameAt = now
     stepDrive(dt)
@@ -2078,6 +2085,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     resetGrid()
     raceStartAt = performance.now()
     lastFrameAt = raceStartAt
+    countdownUntil = raceStartAt + 3000
+    hudState.countdown = countdownSeconds(3000)
     racing = true
     racePromise = new Promise<RaceResult>((resolve) => { settle = resolve })
     return racePromise

@@ -35,7 +35,7 @@ export const sideAisles: Rect[] = [
 // --- Khu phố Bình Minh: the city district across the footbridge on the landward (west) side. ---
 // The gate is a gap in the plaza's left rail: the player leaves the club under the "KHU PHỐ" arch.
 export const cityGate = { x: -(plaza.x1 - 0.18), z0: 27.3, z1: 31.1 }
-export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 27.7, z1: 30.7 }
+export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 28.9, z1: 31.5 }
 export const cityLanding: Rect = { x0: -40.4, x1: -36.6, z0: 25.2, z1: 33.4 }
 export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
 // The nursing home closes the street; a paved square runs the full width of its facade.
@@ -303,12 +303,9 @@ export const cityStops = {
   'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9), label: 'Ông Tư', pill: 'Nói chuyện', tagline: '' },
   bin: { x: -66.0, z: 39.0, bounds: around(-66.0, 39.0, 2.5, 2.5), label: 'Bin', pill: 'Nói chuyện', tagline: '' },
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9), label: 'Chị bán chè', pill: 'Nói chuyện', tagline: '' },
-  river: { x: -20.0, z: 29.0, bounds: around(-20.0, 29.0, 1.0, 0.8), label: 'Bờ sông', pill: 'Câu cá', tagline: 'Câu cá thư giãn' },
   bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8), label: 'Bến xe buýt', pill: 'Đợi xe', tagline: 'Xe buýt Bình Minh' },
   cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0), label: 'Chợ Bình Minh', pill: 'Mua đồ', tagline: 'Chợ đầu phố' },
   'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2), label: 'Phố ẩm thực', pill: 'Mua ăn', tagline: 'Đồ ăn nóng' },
-  'ho-ca': { x: -100.0, z: 60.0, bounds: around(-100.0, 60.0, 3.0, 2.0), label: 'Hồ công viên', pill: 'Câu cá', tagline: 'Câu cá ở hồ' },
-  'ben-tau': { x: -176.0, z: 41.0, bounds: around(-176.0, 41.0, 2.5, 2.0), label: 'Bến tàu nhỏ', pill: 'Câu cá', tagline: 'Câu cá ở bến' },
   'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0), label: 'Khu thể thao', pill: 'Tập đập cầu', tagline: 'Sân tập ngoài trời' },
   'vuon-rau': { x: -74.0, z: 73.9, bounds: around(-74.0, 73.9, 1.5, 2.2), label: 'Vườn rau', pill: 'Hái rau', tagline: 'Vườn sau viện' },
   'khu-dan-cu': { x: -144.0, z: 28.0, bounds: around(-144.0, 28.0, 3.0, 6.0), label: 'Khu dân cư', pill: 'Dạo phố', tagline: 'Nhà dân Bình Minh' },
@@ -323,7 +320,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   nursing: 'home', race: 'sport', grocery: 'shop', pho: 'food',
   square: 'play', garden: 'nature', park: 'nature',
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
-  river: 'nature', bus: 'home', cho: 'shop', 'am-thuc': 'food', 'ho-ca': 'nature', 'ben-tau': 'nature',
+  bus: 'home', cho: 'shop', 'am-thuc': 'food',
   'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
   'co-lan': 'home', 'chu-bay': 'home',
 }
@@ -425,7 +422,8 @@ export function walkSurfaceY(x: number, z: number) {
     return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
-  if ((x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
+  if ((x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) ||
+    (x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
     (x >= festivalPier.x0 && x <= festivalPier.x1 && z >= festivalPier.z0 && z <= festivalPier.z1)) return dockSurfaceY
   return 0
 }
@@ -465,9 +463,6 @@ export const scenery = {
     around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
   bike: around(-14.6, 25.65, 1.02, 0.69),
   trees: [
-    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 },
-    { kind: 'round', x: -11.1, z: 31.8, size: 0.9 },
-    { kind: 'conifer', x: -16.7, z: 28.1, size: 1 },
     { kind: 'conifer', x: -16.2, z: 23.1, size: 0.9 },
     { kind: 'slender', x: -17.1, z: 32.3, size: 1.29 },
     // Keep the two decorative background trees last.

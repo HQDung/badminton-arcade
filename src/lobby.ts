@@ -18,7 +18,7 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
@@ -273,6 +273,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let heading = 0
   let cameraHeading = 0
   let fishingRoute = false
+  let raceRoute = false
   let followTrip = false
   let turnRate = 0
   let finishTrip: ((arrived: boolean) => void) | undefined
@@ -809,7 +810,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, walking)
       detectLocation()
       frame()
-      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : onDeckNow)
+      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : onDeckNow)
     } else if (!settled || raceActive) {
       if (raceActive) syncRaceKeys()
       frame(now)
@@ -913,6 +914,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     move(target.x, target.z)
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
+    raceRoute = target === cityStops.race
     followTrip = true
     finishTrip = finish
   }
@@ -975,7 +977,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { social, walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot),
+  return { social, walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to a map place; false when no route exists.
     walkToCity(x: number, z: number) {
       move(x, z)

@@ -595,6 +595,13 @@ export function raceRecorded(result: RaceOutcome): boolean {
   return !result.aborted && result.seconds > 0
 }
 
+// Countdown before the Grand Prix starts: whole seconds left (3, 2, 1),
+// 0 once the chair may move.
+export function countdownSeconds(remainingMs: number, stepMs = 1000): number {
+  if (!(remainingMs > 0)) return 0
+  return Math.ceil(remainingMs / stepMs)
+}
+
 export type GrandPrixBest = { lap: number; total: number }
 
 const bestKey = 'badminton-arcade.gp-best'
