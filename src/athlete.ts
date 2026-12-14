@@ -1,5 +1,5 @@
 import { poseWalker } from './character.hot'
-import { contactShadow } from './courtFinish'
+import { contactShadow as softShadow } from './courtFinish'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
@@ -65,7 +65,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   footShadowMaterial.disableDepthWrite = true
   footShadowMaterial.alpha = blockFox ? 0.69 : 0.44
 
-  const shadow = contactShadow(shadowMaterial, 1.55, 1.12, baseZ)
+  const shadow = softShadow(shadowMaterial, 1.55, 1.12, baseZ)
   const pelvis = new TransformNode('pelvis', scene)
   form('waist', 0, 0.03, 0, 0.44, 0.24, 0.3, shorts).parent = pelvis
 
@@ -158,7 +158,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
     box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
     box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
-    const contactShadow = form('foot contact shadow', 0, 0.017, 0, 0.27, 0.012, 0.41, footShadowMaterial)
+    const contactShadow = softShadow(footShadowMaterial, 0.32, 0.46)
+    contactShadow.position.y = 0.017
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
     return { side, thigh, calf, foot, contactShadow, joints }
   })
@@ -352,13 +353,13 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       ? 0.08 * jumpAtStrike * phaseBetween(sinceShot, jumpLandAt - 40, jumpLandAt) * (1 - phaseBetween(sinceShot, jumpLandAt, 310))
       : 0
 
-    const slumpDrop = slumped ? 0.055 : 0
+    const slumpDrop = slumped ? 0.095 : 0
     const lungeMag = Math.abs(lunge)
     pelvis.position.set(-0.035 + shiftX + lunge * 0.26,
-      readyHipHeight - hipDrop - 0.11 * ready - 0.043 * load * turn + lift - landing - slumpDrop - lungeMag * 0.15,
+      readyHipHeight - hipDrop - 0.13 * ready - 0.043 * load * turn + lift - landing - slumpDrop - lungeMag * 0.2,
       baseZ + shiftZ)
-    shoulders.rotation.set(-0.075 + 0.29 * swing * turn + (slumped ? 0.24 : 0) + lungeMag * 0.14,
-      (-0.42 * load + 0.94 * swing) * turn,
+    shoulders.rotation.set(-0.075 + 0.36 * swing * turn + (slumped ? 0.24 : 0) + lungeMag * 0.14,
+      (-0.42 * load + 1.06 * swing) * turn,
       (0.06 * load - 0.19 * swing) * turn - balance * 0.12 - lunge * 0.34)
     offArm.rotation.set((-0.78 * load + 0.95 * swing) * turn - Math.abs(balance) * 0.28 - lungeMag * 0.4,
       0.22 * load * turn,
@@ -383,9 +384,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
         + (hit ? (isLead ? 0.12 * load - 0.36 * swing : 0.075 * swing) * turn : 0))
       foot.rotation.y = side * -0.14
       if (hit) foot.rotation.y += (-0.25 * load + 0.42 * swing) * turn
-      contactShadow.position.x = foot.position.x
-      contactShadow.position.z = foot.position.z - 0.055
-      contactShadow.scaling.setAll(1 - footLift * 1.4)
+      contactShadow.position.x = foot.position.x + shiftX
+      contactShadow.position.z = foot.position.z + shiftZ - 0.055
+      const spread = 1 - footLift * 1.4
+      contactShadow.scaling.set(0.32 * spread, 1, 0.46 * spread)
       hip.copyFrom(pelvis.position).addInPlaceFromFloats(side * 0.135, 0.016, 0)
       ankle.copyFrom(foot.position).addInPlaceFromFloats(0, 0.135, 0.012)
       hip.addToRef(ankle, knee).scaleInPlace(0.5).addInPlaceFromFloats(side * 0.025, -0.015, -0.14 - landing)
@@ -406,7 +408,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     const bounce = moving ? 0.055 * Math.abs(Math.sin(stride)) : 0
     pelvis.position.set(0, 0.925 - hipDrop + bounce, baseZ)
     shadow.position.set(0, 0.012, baseZ)
-    shoulders.rotation.set(0, lateral * -0.45, lateral * -0.14)
+    shoulders.rotation.set(0, lateral * -0.45, lateral * -0.21)
     const swing = moving ? Math.cos(stride) : 0
     if (foxTail) foxTail.rotation.y = 0.11 + swing * 0.18
     offArm.rotation.x = swing * 0.5
@@ -436,7 +438,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
       contactShadow.position.set(foot.position.x, 0.017, foot.position.z - 0.055)
-      contactShadow.scaling.setAll(1 - footLift * 2)
+      const spread = 1 - footLift * 2
+      contactShadow.scaling.set(0.32 * spread, 1, 0.46 * spread)
       hip.copyFrom(pelvis.position).addInPlaceFromFloats(side * 0.135, 0.016, 0)
       ankle.copyFrom(foot.position).addInPlaceFromFloats(0, 0.135, 0.012)
       hip.addToRef(ankle, knee).scaleInPlace(0.5).addInPlaceFromFloats(0, -0.015, -0.14)

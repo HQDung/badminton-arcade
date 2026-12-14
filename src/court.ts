@@ -1,3 +1,5 @@
+import { PointLight } from '@babylonjs/core/Lights/pointLight'
+import { bounceHeight, flagWind, frameMotion, netWave, readyDip, recoil } from './courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
 import { flightSpin, stepSea } from './flight.hot'
 import { contactShadow } from './courtFinish'
@@ -143,7 +145,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const camera = new FreeCamera('camera', vector(0, 5.0, 12.8), scene)
   camera.minZ = 0.1
-  const courtLookAt = vector(0, 1.15, 0.2)
+  const courtLookAt = vector(0, 0.87, 0.2)
   camera.setTarget(courtLookAt)
   const courtCameraBase = camera.position.clone()
   const query = new URLSearchParams(location.search)
@@ -161,7 +163,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       camera.position.copyFrom(courtCameraBase)
       camera.setTarget(courtLookAt)
     }
-    const halfWidth = closeShipView ? 0.52 : shipCourt ? 0.54 : 0.435
+    const halfWidth = closeShipView ? 0.493 : shipCourt ? 0.54 : 0.435
     camera.fov = Math.max(shipCourt && !closeShipView ? 1.04 : 0.79, 2 * Math.atan(halfWidth / aspect))
   }
 
@@ -177,6 +179,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const mooring = new TransformNode('court at sea', scene)
   const ship = makeMooredShip(scene, geometry, () => { needsRender = true })
+  const pennants = scene.getMeshByName('wind pennants')!
+  const net = scene.getMeshByName('net')!
+  const tape = scene.getMeshByName('net tape')!
   ship.parent = mooring
   ship.position.y = -0.13
   const sea = CreateGround('mooring water', { width: 340, height: 340 }, scene)
@@ -203,6 +208,28 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   shadow.alpha = 0.55
   const player = new TransformNode('receiver', scene)
   const athlete = makeAthlete(scene, geometry, player, true)
+  const motes = CreateLineSystem('sunlit dust', { lines: Array.from({ length: 48 }, (_, i) => {
+    const x = (i % 2 ? -1 : 1) * (3.1 + (i * 0.73) % 2)
+    const y = (i * 0.37) % 3.5
+    const z = (i * 2.73) % 11 - 6
+    return [vector(x, y, z), vector(x + 0.026, y + 0.032, z)]
+  }) }, scene)
+  motes.color = color('#ffda83')
+  motes.setEnabled(false)
+  const cast = paint('sunset silhouette', '#241c41')
+  cast.alpha = 0.29
+  function castShadow(root: TransformNode, z: number) {
+    const shade = contactShadow(cast, 0.98, 2.68, z + 0.94)
+    shade.position.x = 0.34
+    shade.rotation.y = 0.35
+    shade.parent = root
+  }
+  castShadow(player, athlete.baseZ)
+  for (const x of [-3.07, 3.07]) {
+    const postShade = contactShadow(cast, 0.16, 2.35, 0.88)
+    postShade.position.x = x + 0.32
+    postShade.rotation.y = 0.35
+  }
   const entryLight = new SpotLight('entrance spotlight', vector(0, 5.8, entryZ), vector(0, -1, 0), 0.55, 7, scene)
   entryLight.intensity = 0
 
@@ -267,7 +294,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   function placeShuttleShadow(x: number, y: number, z: number) {
     shuttleShadow.position.set(x, 0.014, z)
     shuttleShadow.scaling.set(0.57 + y * 0.095, 1, 0.46 + y * 0.08)
-    trackingShadow.alpha = 0.73 - Math.min(y * 0.075, 0.23)
+    trackingShadow.alpha = 0.77 - Math.min(y * 0.14, 0.51)
   }
   const landing = CreateTorus('landing mark', { diameter: 0.48, thickness: 0.047, tessellation: 24 }, scene)
   const landingMaterial = paint('landing marker', '#caef9c', 0.55)
@@ -365,7 +392,31 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const fire = makeShuttleFire(scene, camera.position)
   const voxelParticles = makeVoxelParticles(scene, geometry)
   prediction.setEnabled(false)
-  const effects = [shuttle, giantShuttle.root, shuttleShadow, cue, innerCue, landing, flash, sparks, prediction, predictionTarget, fire.mesh, voxelParticles.mesh, targets]
+  const flare = new PointLight('smash reflection', vector(0, 0, 0), scene)
+  flare.diffuse = color('#ff6825')
+  flare.range = 4.8
+  flare.renderPriority = 1
+  flare.setEnabled(false)
+  const sweep = CreateLineSystem('racket wake', { lines: [Array.from({ length: 14 }, (_, i) => {
+    const a = i / 13
+    return vector(a * 0.87, -a * a * 0.61, -a * 0.37)
+  })] }, scene)
+  const arrow = CreateLineSystem('footwork', { lines: [
+    [vector(-0.35, 0, 0), vector(0.35, 0, 0)],
+    [vector(0.08, 0, -0.28), vector(0.35, 0, 0), vector(0.08, 0, 0.28)],
+  ] }, scene)
+  arrow.color = color('#ffff82')
+  let brushedAt = -Infinity
+  let lastZ = Infinity
+  function resetMotion() {
+    brushedAt = -Infinity
+    lastZ = Infinity
+    tape.position.z = net.position.z = shuttleSpin.rotation.x = 0
+    flare.setEnabled(false)
+    sweep.setEnabled(false)
+    arrow.setEnabled(false)
+  }
+  const effects = [arrow, sweep, shuttle, giantShuttle.root, shuttleShadow, cue, innerCue, landing, flash, sparks, prediction, predictionTarget, fire.mesh, voxelParticles.mesh, targets]
   effects.forEach((effect) => effect.setEnabled(false))
   frameCourt()
 
@@ -416,6 +467,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const existing = pvp ? pvpRival : rivals[opponent]
     if (existing) return existing
     const root = new TransformNode(pvp ? 'pvp rival stage' : `${opponent} stage`, scene)
+    castShadow(root, 0)
     contactShadow(shadow, 1.55, 1.12).parent = root
     const { head, parts, ...pose } = makeBlockRival(scene, geometry, root, opponent, !pvp)
     root.setEnabled(false)
@@ -486,7 +538,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     const clamped = Math.max(0, Math.min(1, level))
     if (!force && Math.abs(clamped - appliedNight) < 0.0005) return
     appliedNight = clamped
-    shipGlint.strength = Math.max(0, 1 - clamped * 1.45)
+    shipGlint.strength = Math.max(0, 1 - clamped * 1.45) * 1.22
+    cast.alpha = 0.29 - 0.21 * clamped
     lighting.setAtmosphere(clamped)
     venue.setAtmosphere(clamped)
     lobby.setAtmosphere(clamped)
@@ -728,12 +781,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
     const settled = landed >= 0
     const holding = firstServe && serveWalkProgress(state, at) === 1
-    const visible = !positionLesson && (holding || at >= feed.start && (!settled || landed < 80))
+    const visible = !positionLesson && (holding || at >= feed.start && (!settled || landed < 440))
     shuttle.setEnabled(visible && !giant)
     shuttleShadow.setEnabled(visible && !holding)
     shuttle.position.set(point.x, point.y, point.z)
     placeShuttleShadow(point.x, point.y, point.z)
-    if (holding) shuttleOrientation.set(0, 0, 0, 1)
+    if (settled) {
+      shuttle.position.y = 0.16 + (reducedMotion ? 0 : bounceHeight(landed))
+      Quaternion.RotationYawPitchRollToRef(0, 0, reducedMotion ? 1.18 : 1.18 * Math.min(1, landed / 185), shuttleOrientation)
+    } else if (holding) shuttleOrientation.set(0, 0, 0, 1)
     else if (visible && !settled && !giant) {
       const before = rallyShuttle(state, at - 15)
       const after = rallyShuttle(state, at + 15)
@@ -745,6 +801,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     }
     drawGiantShuttle(giantShuttle, visible && giant && state, point, at, reducedMotion)
     const moving = visible && !holding && !settled && !reducedMotion
+    targetRingMaterial.emissiveColor.copyFrom(inPosition ? timing === 'precise' ? precisionRing : normalRing : offPositionRing)
     drawPrediction(state, at, visible && !holding && !settled)
     fire.draw(state, at, moving)
     landing.setEnabled(settled && landed < 310)
@@ -753,7 +810,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     landingMaterial.alpha = reducedMotion ? 0.78 : Math.max(0, 0.88 * (1 - landed / 310))
 
     const returned = state.phase === 'return' ? state.shot : undefined
-    const age = state.phase === 'return' ? Math.max(0, at - returnLaunchAt(state)) : 0
+    const impactAge = state.phase === 'return' ? at - returnLaunchAt(state) : Infinity
+    const age = returned ? Math.max(0, impactAge) : 0
     const whiff = lastSwing?.miss ? lastSwing.shot : undefined
     const whiffAge = whiff ? at - whiff.at : Infinity
     const whiffing = whiffAge >= 0 && whiffAge < swingRecoveryMs
@@ -770,16 +828,35 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       : 0
     if (running) athlete.walk(receiverDistance, true, Math.abs(x) > Math.abs(z) ? Math.sign(x) : 0)
     else athlete.pose(state.phase === 'incoming' ? at - feed.contact : -1000, whiffing ? whiff : returned,
-      whiffing ? whiffAge : age, whiffing ? undefined : strokeContact, 'standing', feed,
-      firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : 0, whiffing, balance, isMissMood, clutchLunge)
+      whiffing ? whiffAge : age, whiffing ? undefined : strokeContact, !reducedMotion && state.phase === 'return' && state.fireSmash ? 'jump' : 'standing', feed,
+      firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : !reducedMotion && state.phase === 'incoming' ? readyDip(feed.start - at, at) : 0, whiffing, balance, isMissMood, clutchLunge)
     const lookX = (point.x - player.position.x) * 0.12
     const lookY = -(point.y - 1.55) * 0.14
     athlete.setExpression(isMissMood ? 'miss' : isFireMood ? 'fire' : 'normal', lookX, lookY, at, reducedMotion)
     drawTimingRing(state, at, timing, inPosition, inReach)
     const fireImpact = state.phase === 'return' && state.fireSmash
     const cornerImpact = state.phase === 'return' && state.openCorner
-    const impactDuration = fireImpact ? 145 : cornerImpact ? 135 : 115
-    const impactAge = returned ? at - returned.at : Infinity
+    const detailed = !reducedMotion && quality < 2
+    frameMotion(camera.position, courtCameraBase, landed >= 0 ? point.x : player.position.x, age, fireImpact, landed, reducedMotion)
+    if (!cameraNudge) camera.setTarget(courtLookAt)
+    arrow.setEnabled(state.phase === 'incoming' && adjustX && (!holding || !!positionLesson))
+    arrow.position.set(player.position.x, 0.042, player.position.z + athlete.baseZ - 0.97)
+    arrow.scaling.x = receiveX(state.receive) < player.position.x ? -1 : 1
+    if (moving && Number.isFinite(lastZ) && lastZ * point.z <= 0 && lastZ !== point.z && point.y < 1.73) brushedAt = at
+    lastZ = moving ? point.z : Infinity
+    tape.position.z = net.position.z = detailed ? netWave(at - brushedAt) : 0
+    flare.setEnabled(detailed && fireImpact)
+    flare.position.copyFrom(shuttle.position)
+    flare.intensity = 2.2 * Math.max(0, 1 - age / 800)
+    shuttleSpin.rotation.x = detailed && returned ? recoil(age) : 0
+    sweep.setEnabled(detailed && impactAge >= 0 && impactAge < 190)
+    if (returned && detailed && impactAge >= 0 && age < 190) {
+      sweep.position.copyFrom(flash.position)
+      sweep.color.copyFrom(flashMaterial.emissiveColor)
+      sweep.alpha = 0.92 * (1 - age / 190)
+      sweep.scaling.set((returned.side === 'left' ? -1 : 1) * Math.min(1, age / 95), 1, 1)
+    }
+    const impactDuration = fireImpact ? 205 : cornerImpact ? 170 : 145
     const impact = impactAge >= 0 && impactAge < impactDuration && (fireImpact || !reducedMotion)
     flash.setEnabled(impact)
     sparks.setEnabled(impact && !reducedMotion && (fireImpact || state.phase === 'return' && state.perfectCharge > 0))
@@ -788,6 +865,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       const fade = 1 - impactAge / impactDuration
       flash.scaling.setAll(reducedMotion ? 1.35 : (0.8 + impactAge / impactDuration) * boost)
       flashMaterial.alpha = (reducedMotion ? 0.32 : 0.88) * fade
+      sparks.rotation.z = returned?.side === 'left' ? 0.38 : -0.38
       sparks.scaling.setAll((0.86 + impactAge / (impactDuration + 30)) * boost)
       sparks.alpha = fade
     }
@@ -905,7 +983,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prediction.updateVerticesData(VertexBuffer.ColorKind, predictionColors, false)
 
     predictionTarget.position.set(floorX, 0, floorZ)
-    targetRing.scaling.setAll(reducedMotion ? 1 : 0.94 + 0.1 * (0.5 + 0.5 * Math.sin(at * 0.009)))
+    targetRing.scaling.setAll(reducedMotion ? 1 : 0.86 + 0.85 * Math.min(1, Math.max(0, (contactAt - at) / 720)))
     targetContrastMaterial.alpha = 0.7 * lifeFade
     targetRingMaterial.alpha = 0.95 * lifeFade
   }
@@ -953,6 +1031,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   function resetMatch(opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) {
+    resetMotion()
     rallyMatch = makeRallyMatch(opponent, { teachMovement, instant: !enter, quickPlaySeed })
     shownRally = undefined
     shownCornerLesson = false
@@ -1337,10 +1416,17 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (shipCourt && (needsRender || !reducedMotion)) {
       const now = performance.now()
       stepSea(shipGlint, now, reducedMotion || quality >= 2)
+      flagWind(pennants.rotation, now, reducedMotion || quality >= 2)
       rockMooredShip(ship.rotation, now, reducedMotion)
       needsRender = true
     }
     if (needsRender) {
+      motes.setEnabled(!inLobby && !reducedMotion && quality === 0 && nightFactor < 0.7)
+      if (motes.isEnabled()) {
+        motes.alpha = 0.51 * (1 - nightFactor)
+        motes.position.x = 0.21 * Math.sin(performance.now() * 0.001)
+        motes.position.y = 0.12 * Math.cos(performance.now() * 0.0014)
+      }
       needsRender = false
       if (venue.cloudsMesh?.isEnabled()) {
         breezeSeconds = stepCourtBreeze(breezeSeconds, delta, reducedMotion || quality >= 2)
@@ -1365,6 +1451,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     fishingSound: audio.fishing,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
+      resetMotion()
       lobby.warm()
       inLobby = true
       origin = undefined
@@ -1400,6 +1487,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       needsRender = true
     },
     startPvp(view) {
+      resetMotion()
       lobby.stopWalking()
       inLobby = false
       entrance = undefined
@@ -1533,6 +1621,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.setShipMotion(value)
       lobby.setLite(value || quality >= 2)
       if (value) {
+        resetMotion()
         hitStop = undefined
         cameraNudge = undefined
         camera.position.copyFrom(courtCameraBase)

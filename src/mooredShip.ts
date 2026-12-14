@@ -1,3 +1,4 @@
+import { Matrix } from '@babylonjs/core/Maths/math.vector'
 import { tintMesh } from './stadiumBowl'
 import { vector } from './geometry'
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
@@ -42,6 +43,9 @@ export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnTy
     }
   }
   const rigging = Mesh.MergeMeshes(bunting, true)!
+  rigging.name = 'wind pennants'
+  rigging.bakeTransformIntoVertices(Matrix.Translation(0, -8.2, 9.8))
+  rigging.position.set(0, 8.2, -9.8)
   rigging.isPickable = false
   rigging.parent = root
 
@@ -123,6 +127,8 @@ export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnTy
     asset.addAllToScene()
     for (const node of asset.rootNodes) node.parent = root
     for (const mesh of asset.meshes) mesh.isPickable = false
+    const planks = asset.materials.find(material => material.name === 'plank') as PBRMaterial | undefined
+    if (planks) planks.roughness = 0.76
     const lamp = asset.materials.find((material) => material.name === 'lantern_core') as PBRMaterial | undefined
     lamp?.emissiveColor.copyFromFloats(1, 0.53, 0.15)
     fallback.setEnabled(false)
