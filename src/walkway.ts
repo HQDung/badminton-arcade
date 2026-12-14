@@ -1493,6 +1493,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     setSteer: city.setSteer,
     setBoost: city.setBoost,
     racerPose: city.racerPose,
+    stepRaceFrame: city.stepRaceFrame,
     setCoinListener: city.setCoinListener,
     raceHud: city.raceHud,
     setUnderwaterQuality: city.setUnderwaterQuality,

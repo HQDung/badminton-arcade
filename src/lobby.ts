@@ -506,12 +506,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const fz = Math.cos(raceCamYaw)
         const back = raceCamBack
         // Never park the race camera inside a tree, stall, house or wall: pull it
-        // in along the line to the chair (snap in, ease back out). Once the deck
-        // has climbed into the sky the camera rides above every rooftop and
-        // canopy, so the ground-level clipping would only squeeze the view.
+        // in along the line to the chair (fast in, gentle back out — an instant
+        // snap in made the view lurch whenever a blocker crossed the line).
+        // Once the deck has climbed into the sky the camera rides above every
+        // rooftop and canopy, so ground-level clipping would only squeeze it.
         const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
         const target = Math.max(1.1, back * clip - 0.3)
-        raceCamDist = target < raceCamDist ? target : raceCamDist + (target - raceCamDist) * (1 - Math.exp(-frameDt * 5))
+        raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
         const dist = raceCamDist
         // Keep the camera above crests just traversed: rise fast when a
         // crest would block the chair, settle back down slowly after.
@@ -905,7 +906,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       frame()
       if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : onDeckNow)
     } else if (!settled || raceActive) {
-      if (raceActive) syncRaceKeys()
+      if (raceActive) {
+        syncRaceKeys()
+        // Advance the race before frame() places the cockpit camera, so
+        // camera and chair share one pose per frame (no one-frame lag).
+        walkway?.stepRaceFrame()
+      }
       frame(now)
     } else if (dirty) {
       walkPose(distance, false)
