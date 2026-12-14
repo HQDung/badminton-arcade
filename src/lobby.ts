@@ -26,7 +26,7 @@ import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, door
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { approachYaw, chaseCamY } from './grandPrix'
+import { approachYaw, boostHeld, chaseCamY } from './grandPrix'
 import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
@@ -264,6 +264,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atWheelchairRace = false
   let raceActive = false
   let padSteer = 0
+  let padBoost = false
   let raceCamDist = 7
   let raceCamY = 0
   let raceCamYaw = 0
@@ -687,7 +688,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keySteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
     walkway?.setSteer(keySteer || padSteer)
-    walkway?.setBoost(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
+    // The touch pad must survive the per-frame sync, or a held boost button
+    // would be switched off again by the next frame's keyboard-only check.
+    walkway?.setBoost(boostHeld(
+      keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      padBoost,
+    ))
   }
 
   function setKey(code: string, pressed: boolean) {
@@ -1098,6 +1104,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       } finally {
         raceActive = false
         padSteer = 0
+        padBoost = false
         raceCamInit = false
         dirty = true
       }
@@ -1113,7 +1120,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       syncRaceKeys()
     },
     setRaceBoost(down: boolean) {
-      walkway?.setBoost(down)
+      padBoost = down
+      syncRaceKeys()
     },
     setRaceCoinListener(fn: ((n: number) => void) | undefined) {
       walkway?.setCoinListener(fn)
