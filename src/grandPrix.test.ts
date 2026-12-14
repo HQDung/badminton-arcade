@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, headingDrift, manualYaw, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -155,6 +155,17 @@ describe('grand prix track', () => {
     expect(driftLat(1.2, 0, -1, 0.5, 0)).toBeLessThan(1.2)
     // Steering outward on the line does not move a stopped chair.
     expect(driftLat(streetHalfWidth, 0, 1, 0.5, 0)).toBeCloseTo(streetHalfWidth, 6)
+  })
+
+  it('turns the chair only with steering and drifts straight through a bend', () => {
+    expect(manualYaw(0.5, 0, 0.1)).toBe(0.5)
+    expect(manualYaw(0.5, 1, 0.1)).toBeCloseTo(0.66, 6)
+    expect(manualYaw(0.5, -1, 0.1)).toBeCloseTo(0.34, 6)
+    // No heading error: no sideways drift.
+    expect(headingDrift(0.3, 1.2, 1.2, 10, 0.5)).toBeCloseTo(0.3, 6)
+    // Heading straight while the road bends pushes the chair to the outside.
+    expect(headingDrift(0, 1.2, 1.5, 10, 0.1)).toBeLessThan(0)
+    expect(headingDrift(0, 1.5, 1.2, 10, 0.1)).toBeGreaterThan(0)
   })
 
   it('scatters boulders along the lap and stops the chair that hits one', () => {
