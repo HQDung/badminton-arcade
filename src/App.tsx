@@ -191,7 +191,7 @@ export function App() {
   const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
-  const [trip, setTrip] = useState<'quick' | 'dock' | 'fish' | null>(null)
+  const [trip, setTrip] = useState<'quick' | 'dock' | 'fish' | 'race' | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
@@ -637,6 +637,9 @@ export function App() {
       if (result.aborted || result.seconds <= 0) {
         // Quit mid-lap or a failed build: coins already picked up stay
         // earned, but no placement prize and no best time are recorded.
+        // Close the race card too, so quitting returns straight to the
+        // normal walking view instead of leaving the card on screen.
+        setRaceCard(false)
         setRaceResult(null)
         setRaceHud(null)
         return
@@ -656,6 +659,7 @@ export function App() {
       }
     }).catch(() => {
       setRaceRunning(false)
+      setRaceCard(false)
       controller.current?.setRaceUnderwaterAudio(false)
     })
   }
@@ -1153,12 +1157,14 @@ export function App() {
     const game = controller.current
     if (!game || id === trip) return
     if (id === 'fish' && atFishingSpot) return openFishing()
+    if (id === 'race' && atWheelchairRace) return startGrandPrix()
     game.unlockAudio()
-    const travel = id === 'fish' ? game.walkToFishing : game.walkToShip
+    const travel = id === 'fish' ? game.walkToFishing : id === 'race' ? game.walkToRace : game.walkToShip
     setTrip(id)
     travel((arrived) => {
       setTrip(current => current === id ? null : current)
       if (arrived && id === 'quick') void start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+      if (arrived && id === 'race') startGrandPrix()
     })
   }
 
@@ -1313,6 +1319,7 @@ export function App() {
                     ['quick', 'Quick Play', 'Solo vs Kiki'],
                     ['dock', 'Ship Court', 'Solo or online'],
                     ['fish', atFishingSpot ? 'Fish' : 'Fishing Spot', atFishingSpot ? 'Play now' : 'Sunset Catch'],
+                    ['race', 'Wheelchair Race', atWheelchairRace ? 'Play now' : 'Grand Prix · Bình Minh'],
                   ] as const).map(([id, label, detail]) => (
                     <button key={id} ref={id === 'fish' && atFishingSpot ? fishButton : undefined}
                       type="button" aria-pressed={trip === id} onClick={() => chooseActivity(id)}>
@@ -1349,7 +1356,7 @@ export function App() {
                 )}
                 <ul>
                   <li>Cổng xuất phát kẻ ô ngay trong sân đua, leo lên trời rồi lượn lên xuống như tàu lượn</li>
-                  <li>Lái bằng ◀ ▶ hoặc phím A/D · giữ Đạp mạnh! / W để tăng tốc</li>
+                  <li>Lái bằng phím ◀ ▶ hoặc A/D · giữ W/Shift để tăng tốc</li>
                   <li>Xe tự chạy thẳng: phải lái vào cua để bám đường; chạm mép thì xe dừng bám ở mép, bấm ngược hướng để lái vào giữa chạy tiếp</li>
                   <li>Đá nằm trên đường: đụng vào xe dừng lại, lái vòng qua rồi chạy tiếp</li>
                   <li>Một vòng duy nhất, đích đến ngay dưới cổng sân đua</li>
@@ -1389,25 +1396,6 @@ export function App() {
                     </div>
                   )}
                   <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label="Thoát khỏi đường đua">✕ Thoát</button>
-                </div>
-                <div className="race-controls">
-                  <button type="button" className="race-pad" aria-label="Lái sang trái"
-                    onPointerDown={() => controller.current?.setRaceSteer(-1)}
-                    onPointerUp={() => controller.current?.setRaceSteer(0)}
-                    onPointerLeave={() => controller.current?.setRaceSteer(0)}
-                    onPointerCancel={() => controller.current?.setRaceSteer(0)}>◀</button>
-                  <button type="button" className="primary" aria-label="Giữ để tăng tốc"
-                    onPointerDown={() => controller.current?.setRaceBoost(true)}
-                    onPointerUp={() => controller.current?.setRaceBoost(false)}
-                    onPointerLeave={() => controller.current?.setRaceBoost(false)}
-                    onPointerCancel={() => controller.current?.setRaceBoost(false)}>
-                    Đạp mạnh!
-                  </button>
-                  <button type="button" className="race-pad" aria-label="Lái sang phải"
-                    onPointerDown={() => controller.current?.setRaceSteer(1)}
-                    onPointerUp={() => controller.current?.setRaceSteer(0)}
-                    onPointerLeave={() => controller.current?.setRaceSteer(0)}
-                    onPointerCancel={() => controller.current?.setRaceSteer(0)}>▶</button>
                 </div>
               </>
             )}

@@ -96,6 +96,7 @@ export type GameController = {
   walkToShip: (finish: (arrived: boolean) => void) => void
   walkToCity: (x: number, z: number) => boolean
   walkToFishing: (finish: (arrived: boolean) => void) => void
+  walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number) => void
   selectShipCourt: (selected: boolean) => void
@@ -1357,6 +1358,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,
     walkToFishing: lobby.walkToFishing,
+    walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
       fishingOpen = open
       lobby.stopWalking()
