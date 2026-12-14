@@ -1601,7 +1601,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0, stuck: false, visYaw: 0, yawTrack: 0 }))
   const npcSpeeds = [0, 8.3, 8.7]
   const gpRocks = rockObstacles()
-  const playerPose = { x: 0, y: 0, z: 0, yaw: 0 }
+  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0 }
   let steerInput = 0
   let boostHeld = false
   let boostUntil = 0
@@ -1687,6 +1687,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       playerPose.y = sample.y + 0.09
       playerPose.z = z
       playerPose.yaw = yaw
+      playerPose.dist = drive[index].total
       // Splash burst the moment the chair breaks the surface either way.
       if (racing && drive[0].total > 0 && wasUnder !== (playerPose.y < SEA_Y)) triggerSplash(x, z)
     }
@@ -2068,7 +2069,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
 
-  const observer = scene.onBeforeRenderObservable.add(() => {
+  // Stepped by the lobby once per frame BEFORE it places the race camera,
+  // so the camera and the chair are drawn from the same pose. Stepping from
+  // onBeforeRender instead ran after the camera was placed, leaving the
+  // camera one frame behind the chair — invisible from far away, but from
+  // the close cockpit view the chair juddered against the frame.
+  function stepRaceFrame() {
     if (!racing) return
     const now = performance.now()
     if (countdownUntil > 0) {
@@ -2089,8 +2095,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     stepDrive(dt)
     if (drive[0].total < raceDistance) return
     finishRace(now)
-  })
-  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer))
+  }
 
   function startRace(): Promise<RaceResult> {
     if (racePromise) return racePromise
@@ -2105,5 +2110,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, boostRace, setSteer, setBoost, racerPose, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
 }

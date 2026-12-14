@@ -461,6 +461,39 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
   return run > 0 ? Math.atan2(rise, run) : 0
 }
 
+const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+
+// Race camera sits just behind and above the driver's seat, close enough
+// to read as a first-person view over the chair rather than a distant
+// chase view. The short distance behind keeps the crest lift small too:
+// only deck between the seat and the camera can block the view.
+export const raceCamBack = 1.8
+export const raceCamHeight = 1.7
+export const raceCamClearance = 1.6
+
+// Race-camera height at arc distance s: normally chairY + height, but never
+// below the highest deck point between the camera (dist behind the chair)
+// and the chair, plus clearance. Without this, cresting a rise on the
+// roller-coaster sections drops the camera behind the crest and the ribbon
+// itself blocks the chair and the road ahead while diving away.
+export function chaseCamY(
+  s: number,
+  dist: number,
+  chairY: number,
+  points: readonly TrackPoint[] = grandPrixPath,
+  height = raceCamHeight,
+  clearance = raceCamClearance,
+): number {
+  const behind = Math.max(0, dist)
+  const steps = Math.max(1, Math.ceil(behind))
+  let peak = -Infinity
+  for (let i = 0; i <= steps; i++) {
+    const y = pointAt(s - behind + (behind * i) / steps, points, camPeakSample).y
+    if (y > peak) peak = y
+  }
+  return Math.max(chairY + height, peak + clearance)
+}
+
 export type SectorCheckpoint = { sector: number; at: number }
 
 // The race runs as a single section: one checkpoint at the start line and
@@ -601,6 +634,18 @@ export function raceRecorded(result: RaceOutcome): boolean {
 export function countdownSeconds(remainingMs: number, stepMs = 1000): number {
   if (!(remainingMs > 0)) return 0
   return Math.ceil(remainingMs / stepMs)
+}
+
+// Touch stick during a race: pushing sideways steers (analog), pushing
+// fully up boosts. Boost also stays on while either the keyboard or the
+// stick is held.
+export function raceStickControls(x: number, y: number): { steer: number; boost: boolean } {
+  const steer = Math.max(-1, Math.min(1, Number.isFinite(x) ? x : 0))
+  return { steer, boost: Number.isFinite(y) && y >= 0.8 }
+}
+
+export function boostHeld(keyDown: boolean, padDown: boolean): boolean {
+  return keyDown || padDown
 }
 
 export type GrandPrixBest = { lap: number; total: number }
