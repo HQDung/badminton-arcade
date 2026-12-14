@@ -18,7 +18,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -263,26 +263,34 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
 
   // Footbridge over the water, with plank decking, pilings and open railings.
+  // The festival fishing pier and its approach already own this stretch of
+  // water, so the bridge is only built on the open water either side of them:
+  // walkers cross the fishing ground on its own deck instead of a new one.
   const bridgeZ = (cityBridge.z0 + cityBridge.z1) / 2
   const bridgeWidth = cityBridge.z1 - cityBridge.z0
-  block(timber, (cityBridge.x0 + cityBridge.x1) / 2, -0.06, bridgeZ, cityBridge.x1 - cityBridge.x0 + 0.4, 0.2, bridgeWidth + 0.3)
-  for (let x = cityBridge.x0 + 0.4; x < cityBridge.x1; x += 0.92) {
-    block('#a9704a', x, 0.05, bridgeZ, 0.78, 0.035, bridgeWidth - 0.2)
-  }
-  for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-    block('#c9b48b', (cityBridge.x0 + cityBridge.x1) / 2, 1.02, z, cityBridge.x1 - cityBridge.x0, 0.1, 0.11)
-    block('#8c6b51', (cityBridge.x0 + cityBridge.x1) / 2, 0.5, z, cityBridge.x1 - cityBridge.x0, 0.09, 0.09)
-    for (let x = cityBridge.x0 + 0.5; x <= cityBridge.x1 - 0.3; x += 1.35) {
-      block(teal, x, 0.55, z, 0.1, 1.0, 0.1)
+  const bridgeSpans = [[cityBridge.x0, festivalPier.x0], [festivalWalk.x1, cityBridge.x1]] as const
+  for (const [spanX0, spanX1] of bridgeSpans) {
+    const spanW = spanX1 - spanX0
+    const spanX = (spanX0 + spanX1) / 2
+    block(timber, spanX, -0.06, bridgeZ, spanW + 0.4, 0.2, bridgeWidth + 0.3)
+    for (let x = spanX0 + 0.4; x < spanX1; x += 0.92) {
+      block('#a9704a', x, 0.05, bridgeZ, 0.78, 0.035, bridgeWidth - 0.2)
     }
-  }
-  for (let x = cityBridge.x0 + 1.6; x < cityBridge.x1; x += 4.2) {
-    for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
-      block('#6f5a48', x, -0.52, z, 0.3, 1.25, 0.3)
+    for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
+      block('#c9b48b', spanX, 1.02, z, spanW, 0.1, 0.11)
+      block('#8c6b51', spanX, 0.5, z, spanW, 0.09, 0.09)
+      for (let x = spanX0 + 0.5; x <= spanX1 - 0.3; x += 1.35) {
+        block(teal, x, 0.55, z, 0.1, 1.0, 0.1)
+      }
+    }
+    for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
+      for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
+        block('#6f5a48', x, -0.52, z, 0.3, 1.25, 0.3)
+      }
     }
   }
   // Warm bridge lamps on alternating sides, outside the walking width.
-  for (const [x, z] of [[-20.4, cityBridge.z0 - 0.12], [-26.8, cityBridge.z1 + 0.12], [-33.2, cityBridge.z0 - 0.12]] as const) {
+  for (const [x, z] of [[-33.2, cityBridge.z0 - 0.12], [-17.2, cityBridge.z1 + 0.12]] as const) {
     block(teal, x, 1.55, z, 0.12, 1.15, 0.12)
     block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
   }
@@ -1041,13 +1049,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#e4d8c2', x, 0.011, squareZ, 0.07, 0.004, squareD - 0.5)
   }
 
-  // Gateway from the street: two stone piers and a lintel facing the shops.
+  // Gateway from the street: two stone piers facing the shops.
   for (const z of [cityProps.squareGate[0].z0 + 0.2, cityProps.squareGate[1].z0 + 0.2]) {
     block(stone, -53.95, 0.75, z, 0.34, 1.5, 0.34)
     block(ochre, -53.95, 1.72, z, 0.28, 0.5, 0.28)
-    block(teal, -53.95, 2.0, z, 0.3, 0.12, 0.3)
   }
-  block(teal, -53.95, 2.55, squareZ - 0.05, 0.26, 0.2, 7.85)
 
   // Fountain: a chunky stone basin with a tiered centre and a slim water jet.
   {
