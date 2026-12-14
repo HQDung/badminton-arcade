@@ -26,7 +26,7 @@ function Stack({ tower, opponent = false }: { tower: Tower; opponent?: boolean }
     </div>
   )
 }
-export default function Skyline({
+export default function SkylineRound({
   pair,
   seat,
   send,

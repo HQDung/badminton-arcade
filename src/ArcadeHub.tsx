@@ -6,7 +6,8 @@ import { allowed, defaults, load, mapped, save, type Keys, type Mode } from './c
 import { gestures, type Gesture, type Pair } from './skyline'
 import './arcadeHub.css'
 const Board = lazy(() => import('./FiveBoard'))
-const Skyline = lazy(() => import('./Skyline'))
+// On case-insensitive filesystems, an extensionless import can resolve to skyline.ts.
+const Skyline = lazy(() => import('./SkylineRound'))
 type Page = 'home' | 'actions' | 'controls' | 'board' | 'solo' | 'city' | 'duel' | 'match' | ''
 function Settings({ keys, update }: { keys: Keys; update: (value: Keys) => void }) {
   const [mode, choose] = useState<Mode>('City'),
