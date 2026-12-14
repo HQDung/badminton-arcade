@@ -267,9 +267,41 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .nursing-card .nursing-kicker { margin-bottom: 4px; color: var(--lime); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
 .nursing-card ul { margin: 0 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #dfeadf; }
 .nursing-card .primary { width: auto; }
-.race-card { border-color: #7f9b56; background: #17261df5; }
-.race-card .nursing-kicker { color: #e8d27a; }
-.race-card strong { color: var(--lime); }
+/* Race result: centred popup over a dimmed backdrop, showing only the
+   finishing place, the coins picked up and one short line. */
+.race-result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.42) 0%, rgba(8, 24, 26, 0.68) 80%);
+  backdrop-filter: blur(3px);
+}
+.race-result-card {
+  width: min(380px, 100%);
+  padding: 22px 18px 16px;
+  border: 1px solid #7f9b56;
+  border-radius: 16px;
+  background: #17261df5;
+  box-shadow: 0 18px 50px rgba(4, 12, 14, 0.55);
+  color: #f4f9e9;
+  text-align: center;
+  animation: race-result-pop 0.25s ease-out both;
+}
+@keyframes race-result-pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.arcade[data-reduced="true"] .race-result-card { animation: none; }
+.race-result-kicker { margin: 0 0 4px; color: #e8d27a; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+.race-result-place { display: grid; gap: 6px; margin: 6px 0 8px; }
+.race-result-rank { font-size: clamp(28px, 7vw, 36px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: var(--lime); }
+.race-result-coins { font-size: 16px; font-weight: 800; color: #e8d27a; }
+.race-result-desc { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #c7d7cf; }
+.race-result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.race-result-actions .primary { width: auto; }
 .race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
 /* 3-second start countdown: centred over a dimmed backdrop so the whole
    screen reads as "get ready", while pointer-events stay off so the quit
@@ -371,7 +403,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @media (pointer: coarse) {
   .race-stick-hint { display: block; }
 }
-.race-result-meta { font-size: 13px; color: #d9ecd2; }
 .arena-header {
   position: absolute;
   z-index: 3;

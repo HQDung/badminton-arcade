@@ -23,7 +23,7 @@ import {
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type Wallet, xuStorageKey,
 } from './cityGame'
-import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime } from './grandPrix'
 import { cityStops, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -240,7 +240,6 @@ export function App() {
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
-  const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
   const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean; countdown?: number } | null>(null)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
@@ -656,7 +655,6 @@ export function App() {
         : { lap: candLap, total: result.seconds }
       if (!cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total) {
         saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
-        setGpBest(nextBest)
       }
     }).catch(() => {
       setRaceRunning(false)
@@ -1357,19 +1355,27 @@ export function App() {
               </div>
             )}
             {raceCard && !raceRunning && raceResult && (
-              <div className="nursing-card race-card" role="dialog" aria-label="Đường đua xe lăn Bình Minh">
-                <p className="nursing-kicker">Sân đua xe lăn Bình Minh · ven biển</p>
-                <h2>Đường đua xe lăn</h2>
-                <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho một vòng Grand Prix từ sân đua ra biển và quay lại. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
-                <p className="race-result-meta">
-                  Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
-                  Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
-                  {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
-                </p>
-                <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
-                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
-                  Cảm ơn các cụ
-                </button>
+              <div className="race-result-overlay">
+                <div className="race-result-card" role="dialog" aria-modal="true" aria-label="Kết quả đường đua xe lăn">
+                  <p className="race-result-kicker">Đường đua xe lăn Bình Minh</p>
+                  <div className="race-result-place">
+                    <span className="race-result-rank">{['🥇 Hạng nhất', '🥈 Hạng nhì', '🥉 Hạng ba'][Math.min(2, Math.max(0, raceResult.place - 1))]}</span>
+                    <span className="race-result-coins">🪙 {raceResult.coins ?? 0} xu</span>
+                  </div>
+                  <p className="race-result-desc">
+                    {[
+                      'Nhất luôn! Các cụ vỗ tay rần rần.',
+                      'Về nhì — các cụ khen đua giỏi lắm.',
+                      'Về ba, lần sau mình nhất định nhất!',
+                    ][Math.min(2, Math.max(0, raceResult.place - 1))]}
+                  </p>
+                  <div className="race-result-actions">
+                    <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
+                    <button type="button" className="primary" onClick={() => setRaceCard(false)}>
+                      Cảm ơn các cụ
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
             {raceRunning && (

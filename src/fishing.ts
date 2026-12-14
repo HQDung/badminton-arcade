@@ -52,7 +52,7 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     stage: 0, bossLanded: false, lostGrip: false, perfects: 0, perfect: false, magnet: false, reelSpeed: 0, rareCaught: false, seed, spot, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
     events: [fishingEvents[first], fishingEvents[second]], eventIndex: 0, event: null, eventEnd: 0,
     limit: fishingTime, lastSize: 0, puffed: false,
-    festival, dockReaction: null, orderAt: -Infinity, frenzyUntil: 0, awarded: 0, order: orders[(seed >>> 0) % orders.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
+    festival, dockReaction: null, orderAt: -Infinity, frenzyUntil: 0, awarded: 0, order: orders[(seed >>> 0) % orders.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, releaseGrade: null, lessonWait: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
     guided: festival.album === 0, anchor: festival.album !== 0, tugs: 0, tugAt: 0,
     phase: 'aim', started: false, elapsed: 0, motion: 0, carry: 0,
     angle: 0, aimPhase: 0, waterScale: 1, distance: 0, castElapsed: 0, hookX: rodX, hookY: rodY,

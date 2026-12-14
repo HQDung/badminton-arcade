@@ -1,7 +1,7 @@
 import { armored, requiredPull, upcomingPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 import { voyageColumn } from './lagoon.hot'
-import { fishingRadius, fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
+import { bossWarning, fishingRadius, fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import { missionSide, lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
 
 type Context = CanvasRenderingContext2D
@@ -329,7 +329,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (cue) {
     // Keep the pull signal close to the boss, even on short screens.
-    c.strokeStyle = cue === 'release' ? '#ff856d' : '#73ffae'
+    c.strokeStyle = cue === 'release' ? '#ff856d' : bossWarning(run) ? '#ffda65' : '#73ffae'
     c.lineWidth = 1.3
     if (cue === 'pull') {
       c.beginPath()

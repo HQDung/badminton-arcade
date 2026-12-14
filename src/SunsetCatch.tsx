@@ -19,7 +19,7 @@ import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { pondRun, recordsEvent, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
-import { rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
+import { bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, lessonHoldMs, fishingFightCue, fishingLandingPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
@@ -127,6 +127,7 @@ function hud(run: FishingRun) {
     remaining: toolRemaining(run), shield: run.shield, ink: run.inkLeft > 0, blocked: run.motion - run.blockedAt < 1800,
     deadline: rescuePercent(run), tugs: run.tugs, stealing: stealingRod(run), impact: hitWater(run),
     guide: run.phase === 'fight' && run.guided,
+    warning: bossWarning(run), redLeft: releasePercent(run), grade: run.releaseGrade, strained: run.strained,
     tension: pullMeter(run), rehook: rehookSeconds(run), heat: Math.round(run.voyage?.heat ?? 0),
     event: run.event, eventTime: eventSeconds(run), frenzy: frenzySeconds(run), started: run.started, combo: run.combo,
     score: run.score, time: Math.ceil((run.limit - run.elapsed) / 1000), phase: run.phase,
@@ -165,7 +166,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const canvas = useRef<HTMLCanvasElement>(null)
   const castButton = useRef<HTMLButtonElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
-  const [enabled] = useState(() => (new URLSearchParams(location.search).get('charms') ?? (import.meta.env.DEV ? '1' : '0')) === '1')
+  const [enabled] = useState(() => new URLSearchParams(location.search).get('charms') !== '0')
   const [disabledPair] = useState(() => new URLSearchParams(location.search).get('disablePair') ?? '')
   const [tuning] = useState(() => new URLSearchParams(location.search).get('charmTuning') !== '0')
   const pending = useSyncExternalStore(fishingStore.subscribe, fishingStore.pending)
@@ -517,6 +518,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       if (beat >= 0 && beat !== lastBeat) onSound(beat % 2 ? 'hat' : 'kick')
       lastBeat = beat
       if (previous.phase === 'cast' && run.phase === 'reel' && run.caught) vibrate(12)
+      if (!previous.warning && bossWarning(run)) vibrate(12)
       if (previous.cue !== cue) {
         if (run.caught?.kind === 'balloon' && cue === 'release') onSound('pop')
         if (cue === 'bite' && !run.beats) {
@@ -536,7 +538,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         onSound('ink')
         vibrate(50)
       }
-      if (previous.charm !== charmNotice(run) || previous.rehook !== rehookSeconds(run) || (cue && run.voyage && (previous.tension !== pullMeter(run) || previous.heat !== Math.round(run.voyage.heat))) ||
+      if (previous.warning !== bossWarning(run) || previous.redLeft !== releasePercent(run) || previous.grade !== run.releaseGrade || previous.strained !== run.strained ||
+        previous.charm !== charmNotice(run) || previous.rehook !== rehookSeconds(run) || (cue && run.voyage && (previous.tension !== pullMeter(run) || previous.heat !== Math.round(run.voyage.heat))) ||
         previous.remaining !== toolRemaining(run) || previous.deadline !== rescuePercent(run) || previous.shield !== run.shield || previous.ink !== (run.inkLeft > 0) || previous.blocked !== (run.motion - run.blockedAt < 1800) ||
         previous.event !== run.event || previous.eventTime !== eventSeconds(run) || previous.frenzy !== frenzy || previous.impact !== hitWater(run) || previous.stealing !== stealingRod(run) ||
         (cue && (previous.pull !== fishingLandingPercent(run) || previous.beat !== run.beats + 1)) || previous.cleanBeats !== run.cleanBeats || previous.giant !== giantAvailable(run) || previous.cue !== cue || previous.slips !== run.slips || previous.anchor !== run.anchor || previous.phase !== run.phase || previous.score !== run.score || previous.time !== time || previous.feedback !== feedback) {
@@ -702,10 +705,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : view.cue === 'release' ? 'Let go now!' : 'Hold to fill the bar'
   const rescue = view.phase === 'rescue'
   const tugHint = 'Tap ×' + (required - view.tugs)
-  const action = rescue ? (view.stealing ? 'Get ready!' : view.tugs === required ? 'Rod recovered!' : tugHint)
+  const result = stage && view.cue === 'release' ? view.strained ? 'Too late' : view.grade === 'short' ? 'Too short'
+    : view.grade === 'perfect' ? 'Perfect!' : view.grade === 'good' ? 'Good!' : '' : ''
+  const action = result || (view.warning ? 'Get ready' : rescue ? (view.stealing ? 'Get ready!' : view.tugs === required ? 'Rod recovered!' : tugHint)
     : view.cue === 'bite' ? stage ? 'Hold on green' : (view.beat === 1 ? 'Big fish!' : 'Nice pull!')
     : view.cue === 'release' ? 'Release now!'
-    : 'Hold'
+    : 'Hold')
   const v = run.voyage
   const rehookHint = run.stage === 48 ? 'Rehook the shadowed twin' : run.stage === 56 ? 'Cast at splashdown'
     : run.stage === 76 ? 'Rehook under the crescent' : run.stage === 92 ? (v?.side === 1 ? 'Rehook on the left' : 'Rehook on the right')
@@ -738,6 +743,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : rescue ? (view.tugs === required ? 'Rod recovered!' : run.feedback === 'crab' ? 'Tap to shake off the crab' : 'Rod thief! ' + tugHint + ' to recover')
     : view.guide ? lesson : view.cue === 'bite' ? stage ? stage.name + ' on the line!' : `${catchTypes[run.caught!.kind].label} on the line!`
     : view.phase === 'land' ? 'Pull complete · bringing it up!'
+    : result ? 'Wait for green' : view.warning ? 'Keep holding until red'
     : view.cue === 'release' ? 'Line under strain · let go!'
     : view.cue === 'pull' ? (needsLine ? 'Hold longer · more line needed' : 'Hold through the calm')
     : view.blocked ? 'Shield blocked the hit!'
@@ -836,9 +842,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         : home ? onClose && <button className="view-button" onClick={close} aria-label="Back to Dock">Dock</button>
         : inGame && view.started && !done && !resting ? <button className="view-button" onClick={togglePause}>Pause</button>
         : <button className="view-button" onClick={goHome}>Home</button>}
-      {equipped && equipped.count > 0 && (home || choosing) && !collection && <button className="view-button charm-summary" onClick={() => edit(true)}>
-        <span>Charms · {equipped.rod}</span>
-        <span>{equipped.ids.map((id,i) => id ? <CharmIcon key={i} id={id} atlas={atlas} gold={badges[id*4-1] === 3}/> : <i key={i}>○</i>)}</span>
+      {equipped && (home || choosing) && !collection && <button className="view-button charm-summary" onClick={() => edit(true)}>
+        <span>Upgrades</span>
+        <span>{!equipped.count && 'Stage 4'}{equipped.ids.map((id,i) => id ? <CharmIcon key={i} id={id} atlas={atlas} gold={badges[id*4-1] === 3}/> : <i key={i}>○</i>)}</span>
       </button>}
       {beforeCast && stage && <button className="view-button" onClick={() => setScreen('map')}>Map</button>}
       <button type="button" className="view-button fishing-audio" aria-label="Sound" aria-pressed={!muted}
@@ -933,11 +939,11 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         {view.feedback && run.awarded > 0 && run.lastCatch && (view.feedback === run.lastCatch || view.feedback === 'pearl') &&
           <b className="catch-gain" data-perfect={run.perfect} key={view.score} aria-hidden="true">{run.perfect && '✦ '}+{run.awarded}</b>}
       </>}
-      {!resting && (view.cue || rescue) && <div className="fishing-coach" data-coast={!!run.voyage} data-cue={rescue ? 'rescue' : view.cue} aria-hidden="true">
-        <span key={action}>{view.cue === 'bite' ? stage ? '🎣' : (showVoxel ? <img width="40" height="32" src={crabUrl} alt="" /> : '🦀')
+      {!resting && (view.cue || rescue) && <div className="fishing-coach" data-coast={!!run.voyage} data-cue={result ? (view.strained || view.grade === 'short' ? 'miss' : 'success') : view.warning ? 'ready' : rescue ? 'rescue' : view.cue} aria-hidden="true">
+        <span key={action}>{result ? (view.strained || view.grade === 'short' ? '×' : '✓') : view.cue === 'bite' ? stage ? '🎣' : (showVoxel ? <img width="40" height="32" src={crabUrl} alt="" /> : '🦀')
           : run.feedback === 'crab' ? '🦀' : view.stealing ? '🐙' : rescue && view.tugs === required ? '✓' : view.cue === 'release' ? '✋' : '👇'}</span>
         <div>
-          <small>{rescue ? (run.feedback === 'crab' ? 'CRAB · ' : 'ROD THIEF · ') + view.tugs + '/' + required : view.cue === 'bite' ? stage ? stage.name.toUpperCase() : 'HOLD ON GREEN'
+          <small>{result ? 'WAIT FOR GREEN' : view.warning ? 'HOLD UNTIL RED' : rescue ? (run.feedback === 'crab' ? 'CRAB · ' : 'ROD THIEF · ') + view.tugs + '/' + required : view.cue === 'bite' ? stage ? stage.name.toUpperCase() : 'HOLD ON GREEN'
             : view.cue === 'release' ? 'LIFT YOUR FINGER'
             : run.voyage ? view.tension === 100 ? 'KEEP HOLDING' : 'FILL THE BAR'
             : stage ? view.beat > pulls || needsLine ? 'FINAL CHANCE' : 'PULL ' + (view.cleanBeats + 1) + '/' + pulls
@@ -948,7 +954,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>}
           {stage && rescue && !view.stealing && view.tugs < required && <div className="pond-deadline" style={{ transform: `scaleX(${view.deadline / 100})` }} />}
           {rescue ? <div className="fishing-tugs">{[1, 2, 3, 4, 5].slice(0, required).map(n => <i key={n} data-done={view.tugs >= n} />)}</div>
-            : <div className="fishing-meter"><div style={{ width: (view.guide || run.voyage ? view.tension : view.pull) + '%' }} /></div>}
+            : <div className="fishing-meter"><div style={{ width: (result ? 0 : stage && view.cue === 'release' ? view.redLeft : view.guide || run.voyage ? view.tension : view.pull) + '%' }} /></div>}
         </div>
       </div>}
 

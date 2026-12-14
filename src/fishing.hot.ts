@@ -151,6 +151,8 @@ export type FishingRun = {
   beatAt: number
   pulled: number
   beatPull: number
+  releaseGrade: 'perfect' | 'good' | 'short' | null
+  lessonWait: number
   slack: number
   beats: number
   cleanBeats: number
@@ -335,9 +337,14 @@ function castStride(run: FishingRun) {
   return castSpeed * stepMs * (fast ? 1.3 : 1)
 }
 
+const openingBoost = 0.00007
+const openingSpeed = 0.00039 + openingBoost
+
 function aimTime(elapsed: number) {
+  // Integrate a linear boost so the cast predictor follows the same sweep.
+  const start = Math.min(elapsed, 6000)
   const ramp = Math.min(elapsed, 25_000)
-  return 0.00039 * elapsed + 0.00076 * (ramp * ramp / 50_000 + elapsed - ramp)
+  return openingBoost * start * (1 - start / 12000) + 0.00039 * elapsed + 0.00076 * (ramp * ramp / 50_000 + elapsed - ramp)
 }
 
 function aimAngle(run: FishingRun, phase: number, elapsed: number) {
@@ -357,7 +364,7 @@ function baseAimSpeed(run: FishingRun) {
     if (run.voyage.rehookUntil && (run.stage === 68 || run.stage === 92 || run.stage === 100)) return 0.76
     if (run.stage === 79 || run.stage === 75 || run.stage === 98 || run.stage === 82) return 0.62
     if (run.stage === 71 || run.stage === 87) return 0.72
-    if (run.stage === 55) return 0.64
+    if (run.stage === 55) return 0.62
     if (run.stage >= 53 && pondStages[run.stage - 1].metric === 'combo') return 0.72
     return precision ? 0.65 : 0.86 + (run.stage - 17) * 0.003
   }
@@ -367,7 +374,7 @@ function baseAimSpeed(run: FishingRun) {
 
 export function fishingLeadAngle(run: FishingRun, delay = 0) {
   const wait = Math.floor((delay + run.carry) / stepMs) * stepMs
-  const advance = run.started ? aimTime(run.elapsed + wait) - aimTime(run.elapsed) : wait * 0.00039
+  const advance = run.started ? aimTime(run.elapsed + wait) - aimTime(run.elapsed) : wait * openingSpeed
   return wait === 0 ? run.angle : aimAngle(run, run.aimPhase + advance * aimSpeed(run), run.elapsed + (run.started ? wait : 0))
 }
 
@@ -444,7 +451,7 @@ function rhythmIndex(run: FishingRun) {
   return (run.beats % 2) * 2
 }
 
-export function fightCycle(run: FishingRun) {
+function originalCycle(run: FishingRun) {
   if (run.voyage?.holdMs) return run.voyage.holdMs + run.voyage.restMs
   const rhythm = pondStages[run.stage - 1]?.rhythm
   if (rhythm) return rhythm[rhythmIndex(run)]
@@ -473,6 +480,37 @@ function surgeAt(run: FishingRun) {
 
 function releaseAt(run: FishingRun) {
   return surgeAt(run) + 800
+}
+
+function releaseWindow(run: FishingRun) {
+  const base = run.stage >= 68 ? 500 : run.stage >= 20 ? 600 : 700
+  return base + (run.effects?.tendon ? 50 : 0) + (run.effects?.inkReady ? 30 : 0)
+}
+
+export function fightCycle(run: FishingRun) {
+  const cycle = originalCycle(run)
+  return run.stage ? Math.max(cycle, releaseAt(run) + releaseWindow(run) + 300) : cycle
+}
+
+function firstRelease(run: FishingRun) {
+  return run.stage === 4 && !run.beats
+}
+
+function graceMs(run: FishingRun) {
+  if (!run.stage) return 200
+  return releaseWindow(run) - (run.voyage?.heat === 100 ? 80 : 0)
+}
+
+export function bossWarning(run: FishingRun) {
+  if (!run.stage || run.phase !== 'fight') return false
+  const left = releaseAt(run) - (run.motion - run.beatAt)
+  return left > 0 && left <= 400
+}
+
+export function releasePercent(run: FishingRun) {
+  if (!run.stage || run.phase !== 'fight' || firstRelease(run)) return 100
+  const age = run.motion - run.beatAt - releaseAt(run)
+  return Math.max(0, Math.min(100, Math.ceil(100 * (1 - age / graceMs(run)))))
 }
 
 export function fishingFightCue(run: FishingRun) {
@@ -663,10 +701,12 @@ function updateFight(run: FishingRun, delta: number) {
     run.pulled += delta - spent
     run.beatPull += delta - spent
   }
-  let grace = run.stage >= 68 ? 310 : run.stage && v?.heat !== 100 ? 280 : 200
-  const extra = (run.effects?.tendon ? 50 : 0) + (run.effects?.inkReady ? 30 : 0)
-  if (extra) grace += Math.max(0, Math.min(extra, cycle - releaseAt(run) - grace - 80))
-  if (!boundary && age >= releaseAt(run) + grace && run.held && !run.strained) {
+  const red = age - releaseAt(run)
+  if (run.stage && red >= 0 && !run.strained && !run.releaseGrade && !run.held) {
+    const enough = run.beatPull >= (v ? requiredPull(run) : 200)
+    run.releaseGrade = !enough ? 'short' : red > 0 && red - delta + run.lessonWait <= 250 ? 'perfect' : 'good'
+  }
+  if (!boundary && red >= graceMs(run) && run.held && !run.strained && !run.releaseGrade) {
     run.strained = true
     if (v) v.mistake = 'late'
     if (run.anchor) run.anchor = false
@@ -693,6 +733,8 @@ function updateFight(run: FishingRun, delta: number) {
     }
   }
   if (!boundary) return
+  run.releaseGrade = null
+  run.lessonWait = 0
   run.beats++
   run.beatAt += cycle
   const clean = !run.strained && run.beatPull >= (v ? requiredPull(run) : 200)
@@ -722,7 +764,7 @@ function updateFight(run: FishingRun, delta: number) {
       run.effects.returnTide = run.effects.synergy === 'Return Tide'
     }
     v.landingAt = run.motion + 1000
-    v.rehookUntil = run.motion + (run.effects?.sail ? 900 : 0) + (run.stage === 20 ? 8500 : run.stage >= 76 ? 7000 : 6500)
+    v.rehookUntil = run.motion + (run.effects?.sail ? 900 : 0) + (run.stage === 20 || run.stage === 68 ? 8500 : run.stage >= 76 ? 7000 : 6500)
     run.caught = null
     run.phase = 'aim'
     resetLine(run)
@@ -830,7 +872,17 @@ function updateFishing(run: FishingRun, delta: number) {
   run.motion += delta
   if (run.inkLeft) run.inkLeft = Math.max(0, run.inkLeft - delta)
   if (run.started && run.effects?.frost) freezeTimer(run, delta)
-  if (run.stage && run.started) run.elapsed = Math.min(run.limit, run.elapsed + delta)
+  if (run.stage && run.started) {
+    // Only charge the original rhythm against the stage and star clocks.
+    const fighting = run.phase === 'fight'
+    const age = run.motion - run.beatAt
+    if (fighting && firstRelease(run) && run.held && !run.releaseGrade && age > releaseAt(run)) {
+      run.beatAt += delta
+      run.lessonWait += delta
+    } else if (!fighting || age <= originalCycle(run)) {
+      run.elapsed = Math.min(run.limit, run.elapsed + delta)
+    }
+  }
   if (run.phase === 'rescue') {
     moveFreeFish(run)
     if (run.stage && run.tugs < tugGoal(run) && run.motion - run.feedbackAt >= stealMs + rescueMs) {
@@ -1011,6 +1063,8 @@ function updateFishing(run: FishingRun, delta: number) {
             scatterFish(neighbor, hooked.x, run.motion)
           }
         }
+        run.releaseGrade = null
+        run.lessonWait = 0
         run.fightAt = run.motion
         run.beatAt = run.motion + (run.guided ? 2300 : biteMs)
         if (!voyage?.rehookUntil) run.pulled = run.slips = run.beats = run.cleanBeats = 0
@@ -1067,7 +1121,7 @@ function updateFishing(run: FishingRun, delta: number) {
   }
   if (run.phase === 'aim') {
     if (run.voyage) run.voyage.powered = false
-    run.aimPhase += (run.started ? aimTime(run.elapsed) - aimTime(previousElapsed) : delta * 0.00039) * aimSpeed(run)
+    run.aimPhase += (run.started ? aimTime(run.elapsed) - aimTime(previousElapsed) : delta * openingSpeed) * aimSpeed(run)
     run.angle = aimAngle(run, run.aimPhase, run.elapsed)
   }
   const swing = run.stage && run.phase === 'reel' && run.caught ? Math.sin(run.motion / 105) * Math.min(12, run.distance / 8) : 0

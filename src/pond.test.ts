@@ -4,7 +4,7 @@ import type { FishingRun } from './fishing.hot'
 import { expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { createFishingStore } from './fishingSave'
-import { rescuePercent, rescueMs, dodgeMs, isDebris, isGiant, castFishing, fishingAimTarget, fishingFightCue, stepFishing, tugRod, stealMs } from './fishing.hot'
+import { bossWarning, fightCycle, fishingLeadAngle, releasePercent, rescuePercent, rescueMs, dodgeMs, isDebris, isGiant, castFishing, fishingAimTarget, fishingFightCue, stepFishing, tugRod, stealMs } from './fishing.hot'
 import { suggestedStage, pondStars, recall, pondStages, pullCount, regions } from './pond.hot'
 
 const fresh = { album: 0, motor: false }
@@ -228,12 +228,53 @@ it('gives clock time without a catch or perfect and counts prism fish once', () 
   expect(run.awarded).toBe(270)
 })
 
+it('waits for the first Koi release without spending the star budget', () => {
+  const run = aimAt(4, 'grouper')
+  castFishing(run)
+  run.held = true
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion + 1210)
+  expect(bossWarning(run)).toBe(false)
+  stepFishing(run, 10)
+  expect(bossWarning(run)).toBe(true)
+  stepFishing(run, 400)
+  expect(bossWarning(run)).toBe(false)
+  expect(fishingFightCue(run)).toBe('release')
+  const elapsed = run.elapsed
+  stepFishing(run, 5000)
+  expect(run.elapsed).toBe(elapsed)
+  expect(run.slips).toBe(0)
+  run.held = false
+  stepFishing(run, 10)
+  expect(run.releaseGrade).toBe('good')
+  stepFishing(run, 990)
+  expect(run.elapsed - elapsed).toBe(530)
+  expect(run.cleanBeats).toBe(1)
+  run.held = true
+  stepFishing(run, 1270 + 350)
+  expect(releasePercent(run)).toBe(50)
+  stepFishing(run, 350)
+  expect(run.slips).toBe(1)
+})
+
+it('keeps the boosted opening sweep in sync with cast prediction', () => {
+  const run = pondRun(1, fresh, 4)
+  const start = run.aimPhase
+  const predicted = fishingLeadAngle(run, 1000)
+  stepFishing(run, 1000)
+  expect(run.aimPhase - start).toBeCloseTo(0.46)
+  expect(run.angle).toBeCloseTo(predicted)
+})
+
 it.each(regions.map((_, i) => (i + 1) * 4))('does not reward holding through red or fighting past the deadline in stage %i', stage => {
   const kind = pondStages[stage - 1].boss!
   const run = aimAt(stage, kind)
   castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion)
+  if (run.stage === 4) stepFishing(run, fightCycle(run))
   run.held = true
-  stepFishing(run, 6400)
+  for (let i = 0; i < 800 && run.phase === 'fight'; i++) stepFishing(run, 10)
   expect(run.phase).toBe('splash')
   expect(run.slips).toBe(2)
   expect(pondStars(run)).toBe(0)
@@ -293,8 +334,11 @@ it.each([dodgeMs, dodgeMs + 10, rescueMs - 10, rescueMs])('ties rescue cues and 
 it('keeps the third-star penalty after re-hooking a boss resets fight lives', () => {
   const run = aimAt(4, 'grouper')
   castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion)
+  if (run.stage === 4) stepFishing(run, fightCycle(run))
   run.held = true
-  stepFishing(run, 6400)
+  for (let i = 0; i < 800 && run.phase === 'fight'; i++) stepFishing(run, 10)
   expect(run.lostGrip).toBe(true)
   stepFishing(run, 5000)
   run.angle = 0
