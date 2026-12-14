@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { drawFestivalPhoto } from './fishingArt.hot'
-import { fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
-import { splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
+import { readRecords, fishingShoreScale, fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
+import { fishAvailable, wipeInk, fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
 
 describe('Sunset Catch', () => {
+  it('shares portrait height with the pier and preserves short layouts', () => {
+    expect(fishingShoreScale(390)).toBe(0.75)
+    expect(fishingShoreScale(520)).toBe(1)
+    expect(fishingShoreScale(780)).toBeCloseTo(1.375)
+    expect(fishingShoreScale(1240)).toBe(1.55)
+  })
+
   it('keeps phone sprites readable and scales larger catches with the available playfield', () => {
     expect(fishingSpriteScale(366, 533)).toBe(1)
     expect(fishingSpriteScale(440, 540)).toBe(1)
@@ -81,7 +88,7 @@ describe('Sunset Catch', () => {
     stepFishing(run, retreatMs - 110)
     expect(run.phase).toBe('rescue')
     stepFishing(run, 10)
-    expect(run).toMatchObject({ phase: 'aim', elapsed, score: 0 })
+    expect(run).toMatchObject({ phase: 'aim', elapsed, score: 0, inkLeft: 3000 })
     expect(castFishing(run)).toBe(true)
   })
 
@@ -195,6 +202,51 @@ describe('Sunset Catch', () => {
     expect(run).toMatchObject({ missSide: 0, missGap: Infinity })
   })
 
+  it('awards stars at each goal, including scores above the final goal', () => {
+    expect([499, 500, 799, 800, 1199, 1200, 1600].map(fishingStars)).toEqual([0, 1, 1, 2, 2, 3, 3])
+  })
+
+  it('chains different regular fish, rewards the combo once and breaks on a miss', () => {
+    const run = makeFishingRun(4)
+    for (const kind of ['minnow', 'puffer', 'gold', 'minnow'] as const) {
+      run.fish = [target(kind, 190)]
+      run.angle = 0
+      castFishing(run)
+      stepFishing(run, 1000)
+    }
+    expect(run).toMatchObject({ combo: 4, score: 50 + 180 + 500 + 100 + 100 })
+    run.fish = []
+    castFishing(run)
+    stepFishing(run, 2000)
+    expect(run).toMatchObject({ combo: 0, bestCombo: 4, feedback: 'miss' })
+  })
+
+  it('restocks regular fish and doubles reel speed for five seconds on catch five', () => {
+    const run = makeFishingRun(1)
+    const resting = target('gold', 400)
+    resting.readyAt = 18000
+    for (let i = 0; i < 5; i++) {
+      run.fish = [target('minnow', 190), resting]
+      run.angle = 0
+      castFishing(run)
+      stepFishing(run, 500)
+    }
+    expect(frenzySeconds(run)).toBe(5)
+    expect(resting.readyAt).toBe(0)
+    run.fish = [target('minnow', 190)]
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 250)
+    expect(run.combo).toBe(6)
+    stepFishing(run, run.frenzyUntil - run.elapsed)
+    expect(frenzySeconds(run)).toBe(0)
+    run.fish = [target('minnow', 190)]
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 250)
+    expect(run.phase).toBe('reel')
+  })
+
   it('marks the third ingredient once and keeps the served reaction available on the next cast', () => {
     const run = makeFishingRun(0)
     for (let i = 0; i < 4; i++) {
@@ -205,10 +257,10 @@ describe('Sunset Catch', () => {
       if (i === 2) expect(run.orderAt).toBe(run.feedbackAt)
       if (i === 3) expect(run.orderAt).toBeLessThan(run.feedbackAt)
     }
-    expect(run.score).toBe(200)
+    expect(run.score).toBe(425)
   })
 
-  it('collects a sunset pearl on a gold combo without changing catch values', () => {
+  it('collects a sunset pearl and the mission bonus on a gold combo', () => {
     const run = makeFishingRun(2)
     for (let i = 0; i < 2; i++) {
       run.fish = [target('gold', 220)]
@@ -216,7 +268,7 @@ describe('Sunset Catch', () => {
       castFishing(run)
       stepFishing(run, 850)
     }
-    expect(run).toMatchObject({ score: 500, combo: 2, bestCombo: 2, feedback: 'pearl' })
+    expect(run).toMatchObject({ score: 725, combo: 2, bestCombo: 2, feedback: 'pearl' })
   })
 
 })
@@ -481,5 +533,156 @@ describe('festival giants', () => {
     expect(makeFishingRun(17, { motor: true, album: 3 }).fish[8].kind).toBe('tuna')
     run.score = 500
     expect(festivalProgress(run, { motor: false, album: 7 })).toEqual({ motor: true, album: 7 })
+  })
+})
+
+describe('fishing trips', () => {
+  it('rotates two distinct events, removes visitors and keeps the active clock monotonic', () => {
+    for (let seed = 0; seed < 7; seed++) {
+      const run = makeFishingRun(seed)
+      run.started = true
+      expect(run.events[0]).not.toBe(run.events[1])
+      stepFishing(run, 10000)
+      expect(run.event).toBe(run.events[0])
+      const guests = run.fish.filter(f => f.visitor && !f.readyAt)
+      expect(guests).toHaveLength(run.event === 'current' ? 0 : run.event === 'gold' || run.event === 'rush' ? 4 : 1)
+      stepFishing(run, 7000)
+      expect(run.event).toBeNull()
+      expect(guests.every(f => f.readyAt === Infinity)).toBe(true)
+      stepFishing(run, 15000)
+      expect(run.event).toBe(run.events[1])
+      stepFishing(run, 13000)
+      expect(run.phase).toBe('done')
+    }
+  })
+
+  it.each([2, 4, 6])('handles a special catch without counting a striped fish, seed %i', seed => {
+    const run = makeFishingRun(seed)
+    run.started = true
+    stepFishing(run, 10000)
+    const fish = run.fish.find(f => f.visitor && !f.readyAt)!
+    run.fish = [fish]
+    fish.span = 0
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 1450)
+    expect(run.feedback).toBe(run.events[0])
+    expect(run.count.minnow).toBe(0)
+    expect(run.score).toBe(seed === 2 ? 200 : 0)
+    expect(run.limit).toBe(seed === 4 ? 50000 : 45000)
+    if (seed === 6) {
+      expect(run.phase).toBe('rescue')
+      for (let i = 0; i < 3; i++) expect(tugRod(run)).toBe(true)
+      stepFishing(run, retreatMs)
+    }
+    expect(run.phase).toBe('aim')
+    expect(run.event).toBeNull()
+    expect(fish.readyAt).toBe(Infinity)
+  })
+
+  it('slows the reel for an inflated puffer and honors rod unlocks', () => {
+    for (const elapsed of [0, 2000]) {
+      const run = makeFishingRun(0)
+      run.fish = [target('puffer', 200)]
+      run.elapsed = elapsed
+      castFishing(run)
+      stepFishing(run, 600)
+      expect(run.phase).toBe(elapsed ? 'aim' : 'reel')
+    }
+    expect(makeFishingRun(0, undefined, 'sea', 'motor').rod).toBe('bamboo')
+    expect(makeFishingRun(0, undefined, 'sea', 'precision').rod).toBe('bamboo')
+    const progress = { motor: true, album: 1 }
+    const slow = makeFishingRun(1, progress, 'pond', 'precision')
+    const fast = makeFishingRun(1, progress, 'sea', 'motor')
+    stepFishing(slow, 500)
+    stepFishing(fast, 500)
+    expect(slow.angle).toBeLessThan(fast.angle)
+    expect(slow.fish[0].speed).toBeLessThan(fast.fish[0].speed)
+    expect(makeFishingRun(0, progress, 'night').fish.length).toBe(fast.fish.length + 1)
+    expect(makeFishingRun(0, progress, 'river').fish[0].speed).toBeGreaterThan(fast.fish[0].speed)
+  })
+
+  it('reads only valid records and recovers from corrupt storage', () => {
+    expect(readRecords('{"minnow":13,"gold":300,"whale":999,"boot":1,"other":15}')).toEqual({ minnow: 13, whale: 999 })
+    expect(readRecords('bad')).toEqual({})
+  })
+})
+
+describe('Sunset Catch hazards', () => {
+  it.each([[0, 1, 0], [250, 2, 1], [500, 3, 1], [800, 4, 2], [1200, 5, 3]])(
+    'scales debris and bombs at %i points', (score, trash, bombs) => {
+      const run = makeFishingRun(11)
+      run.score = score
+      const visible = run.fish.filter((fish, i) => fishAvailable(run, fish, i))
+      expect(visible.filter(f => ['boot', 'can', 'tire'].includes(f.kind))).toHaveLength(trash)
+      expect(visible.filter(f => f.kind === 'bomb')).toHaveLength(bombs)
+    })
+
+  it('detonates on contact, scatters fish and keeps the next cast safe', () => {
+    const run = makeFishingRun(2)
+    run.fish = [target('bomb', 205), target('can', 240), target('minnow', 300)]
+    run.combo = 4
+    expect(fishingAimTarget(run)).toBe(0)
+    castFishing(run)
+    stepFishing(run, 210)
+    expect(run).toMatchObject({ phase: 'aim', combo: 0, limit: fishingTime - 3000, blastAt: 210 })
+    expect(run.fish[2].scatterAt).toBe(210)
+    expect(fishingAimTarget(run)).toBe(2)
+    stepFishing(run, 3000)
+    expect(fishAvailable(run, run.fish[1], 1)).toBe(true)
+  })
+
+  it('spends a shield once without breaking a combo', () => {
+    const run = makeFishingRun(2)
+    run.fish = [target('shield', 205), target('bomb', 250)]
+    run.combo = 3
+    castFishing(run)
+    stepFishing(run, 220)
+    expect(run.shield).toBe(true)
+    castFishing(run)
+    stepFishing(run, 350)
+    expect(run).toMatchObject({ phase: 'aim', shield: false, combo: 3, limit: fishingTime, blastAt: -Infinity })
+  })
+
+  it('warns before squid ink, allows wiping and respects a shield on the next attack', () => {
+    const run = makeFishingRun(1)
+    run.started = true
+    run.score = 500
+    stepFishing(run, 1600)
+    expect(run).toMatchObject({ squidIn: 800, inkLeft: 0 })
+    stepFishing(run, 800)
+    expect(run.inkLeft).toBe(3000)
+    wipeInk(run, 100)
+    expect(run.inkLeft).toBe(1500)
+    wipeInk(run, 150)
+    expect(run.inkLeft).toBe(0)
+    run.shield = true
+    stepFishing(run, 13000)
+    expect(run).toMatchObject({ shield: false, inkLeft: 0 })
+  })
+
+  it('clears ink after three seconds even if a giant pauses the round clock', () => {
+    const run = makeFishingRun(1)
+    run.started = true
+    run.score = 500
+    run.count.minnow = 1
+    run.fish = [target('grouper', 210)]
+    run.squidIn = 10
+    stepFishing(run, 10)
+    expect(run.inkLeft).toBe(3000)
+    castFishing(run)
+    stepFishing(run, 3000)
+    expect(run).toMatchObject({ phase: 'fight', inkLeft: 0 })
+  })
+
+  it.each(['can', 'bomb'] as const)('ends the round cleanly on a last-second %s', kind => {
+    const run = makeFishingRun(3)
+    run.fish = [target(kind, 205)]
+    run.elapsed = fishingTime - 850
+    castFishing(run)
+    stepFishing(run, 1000)
+    expect(run.phase).toBe('done')
+    expect(run.limit).toBe(run.elapsed)
+    expect(run.feedback).toBe(kind)
   })
 })

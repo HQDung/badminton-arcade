@@ -3,6 +3,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 
 export type DockMotion = {
+  swimmers?: Mesh[]
   pupils?: TransformNode
   crest?: TransformNode
   otterHead?: TransformNode
@@ -83,6 +84,18 @@ function crossesGate(fromX: number, fromZ: number, toX: number, toZ: number) {
 export function animateFestivalDock(dock: DockMotion, now: number, reduced: boolean, visible: boolean,
   playerX: number, playerZ: number, reaction: number, reactionAge: number, crane: boolean) {
   const t = reduced ? 0 : now / 1000
+  if (dock.swimmers) {
+    const rows = Math.ceil(dock.swimmers.length / 2)
+    for (let i = 0; i < dock.swimmers.length; i++) {
+      const fish = dock.swimmers[i]
+      const phase = t * (0.75 + (i % 3) * 0.09) + i * 2.4
+      const side = i % 2 ? -1 : 1
+      const x = dock.swimmers.length === 1 ? 0.56 * Math.sin(phase) : side * 0.39 + 0.24 * Math.sin(phase)
+      const y = 0.32 + (Math.floor(i / 2) + 0.5) * 0.52 / rows
+      fish.position.set(x, y + 0.018 * Math.sin(phase * 2), 0.12 * Math.cos(phase))
+      fish.rotation.y = Math.atan2(0.12 * Math.sin(phase), 0.29 * Math.cos(phase))
+    }
+  }
   const bob = t % 4.7
   const cook = (t + 2.3) % 6.1
   const bite = visible && !reduced ? Math.max(0, Math.min(1, (bob - 3.05) / 0.24, (4.3 - bob) / 0.5)) : 0

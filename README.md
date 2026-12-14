@@ -7,6 +7,8 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
 
 ## Tính năng chính
 
+- **[Sunset Catch](docs/SUNSET-CATCH.md)** — Chọn **Fish** ở quảng trường để chơi 68 màn Adventure tại 17 vùng nước. Chạm mặt nước để quăng hoặc thu cần, giữ và thả theo nhịp khi gặp boss. Mở **Stages** để xem bộ sưu tập, thử thách ngày hoặc chuyển sang Free Fishing.
+
 - **Vào sân:** Đi từ quảng trường ngoài trời qua cổng sân, chọn đấu với **Kiki** hoặc đấu **1vs1** qua phòng online.
 - **Điều khiển một tay:**
   - Chế độ **Vuốt** (mặc định) hoặc **Kéo** tự do (chuyển đổi ở thanh cài đặt dưới màn hình) để di chuyển qua 3 làn sân (`trái / giữa / phải`), hoặc dùng phím mũi tên `←` / `→` trên desktop.
@@ -26,6 +28,7 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
 |---|---|---|
 | Ngôn ngữ | TypeScript `^6.0.3` (`strict: true`, target `ES2022`) | Toàn bộ logic gameplay, scene 3D và UI |
 | 3D Engine | `@babylonjs/core` `^9.38.0`, `@babylonjs/loaders` `^9.38.0` | Render WebGL (import tree-shaken theo từng module), tải GLB/glTF |
+| Sunset Catch | Forma 0.4.2, Babylon.js, WebGL2, Canvas 2D, Web Audio | Model trực giao, ánh sáng dưới nước, ghép lớp hình ảnh và âm thanh theo sự kiện |
 | UI Overlay | React `^19.3.1`, React DOM `^19.3.1` | HUD điểm số, hướng dẫn nhịp đánh, tap zones, kết quả, cài đặt |
 | Build & Dev | Vite `^8.4.0` | Dev server, HMR, đóng gói static bundle (`dist/`) |
 | Testing | Vitest `^5.1.2` | Unit tests logic thuần, AST check đường nóng `.hot.ts`, test rig với `NullEngine` |
@@ -69,6 +72,7 @@ Mở URL Vite hiển thị (mặc định `http://localhost:5173/`). Chơi đơn
   ```bash
   python3 scripts/prepare-zinnia.py /path/to/plumberry-plains-vol-2.zip
   ```
+- **Bắt buộc dùng Forma 3D cho mọi sinh vật, boss và vật phẩm mới trong game.** Mỗi đối tượng phải có model riêng, được hiển thị trực tiếp khi chơi. Xem [quy trình thêm model và kiểm tra CI](src/assets/fishing/README.md).
 - **Model Forma (`.forma` → `.glb`):**  
   Các file `.glb` đã được commit sẵn trong `src/assets/`. Khi chỉnh sửa file `.forma`:
   ```bash

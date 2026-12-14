@@ -1,5 +1,9 @@
-export type FishingSound = 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
-  | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
+import { fishingMusic } from './fishingMusic'
+
+const masterVolume = 1.15
+
+export type FishingSound = 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
+  | 'tick' | 'urgent' | 'clear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
 export function makeCourtAudio() {
   let context: AudioContext | undefined
@@ -9,6 +13,49 @@ export function makeCourtAudio() {
   let noise: AudioBuffer
   let muted = false
   let muffled = false
+  let restoreSession: (() => void) | undefined
+
+  function useMediaVolume() {
+    if (restoreSession || typeof navigator === 'undefined' || !/iPhone|iPod|iPad/.test(navigator.userAgent)) return
+    // Request media playback before Web Audio activates the iOS audio session.
+    try {
+      const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+      if (!session || session.type === 'playback') return
+      const previous = session.type
+      session.type = 'playback'
+      restoreSession = () => {
+        restoreSession = undefined
+        try {
+          if (session.type === 'playback') session.type = previous
+        } catch { /* Safari may have revoked session access. */ }
+      }
+    } catch { /* Keep standard Web Audio when Audio Session is unavailable. */ }
+  }
+
+  let backing: AudioBuffer | undefined
+  let loop: AudioBufferSourceNode | undefined
+  let loopGain: GainNode | undefined
+
+  function setBacking(active: boolean) {
+    if (!context || active === Boolean(loop)) return
+    const at = context.currentTime
+    if (!active) {
+      loopGain?.gain.setTargetAtTime(0, at, 0.025)
+      loop?.stop(at + 0.15)
+      loop = undefined
+      return
+    }
+    backing ??= fishingMusic(context)
+    loop = context.createBufferSource()
+    loop.buffer = backing
+    loop.loop = true
+    loopGain = context.createGain()
+    loopGain.gain.setValueAtTime(0, at)
+    loopGain.gain.linearRampToValueAtTime(1, at + 0.3)
+    loop.connect(loopGain).connect(master)
+    loop.start()
+  }
+
   let music: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; fifth: OscillatorNode } | undefined
   let musicLevel = 0
 
@@ -36,11 +83,12 @@ export function makeCourtAudio() {
 
   function unlock() {
     if (muted || typeof AudioContext === 'undefined') return
+    useMediaVolume()
     try {
       if (!context) {
         context = new AudioContext()
         master = context.createGain()
-        master.gain.value = 0.55
+        master.gain.value = masterVolume
         // Everything reaches the speakers through this lowpass so the
         // race can muffle the world while the chair is underwater.
         muffleFilter = context.createBiquadFilter()
@@ -69,6 +117,7 @@ export function makeCourtAudio() {
       }
       if (context.state !== 'running') void context.resume().catch(() => {})
     } catch {
+      restoreSession?.()
       // Audio availability must not stop a round.
     }
   }
@@ -114,6 +163,32 @@ export function makeCourtAudio() {
     }
   }
 
+  function cheer(at: number, count: number) {
+    if (!context || count < 2) return
+    const intensity = 1 - 4 / (count + 2)
+    crowd(at, 0.085 + intensity * 0.21)
+    // Stagger rising and falling calls over the crowd wash.
+    const voices = 2 + Math.floor(8 * intensity)
+    for (let i = 0; i < voices; i++) {
+      const start = at + 0.045 * i + Math.random() * 0.06
+      const pitch = 290 + Math.random() * 160
+      const end = start + 0.48 + intensity * 0.45
+      const voice = context.createOscillator()
+      voice.type = 'triangle'
+      voice.frequency.setValueAtTime(pitch, start)
+      voice.frequency.exponentialRampToValueAtTime(pitch * (1.65 + intensity * 0.55), start + 0.16)
+      voice.frequency.exponentialRampToValueAtTime(pitch * 1.12, end)
+      const gain = context.createGain()
+      gain.gain.setValueAtTime(0, start)
+      gain.gain.linearRampToValueAtTime(0.026 + intensity * 0.012, start + 0.12)
+      gain.gain.linearRampToValueAtTime(0, end)
+      voice.connect(gain).connect(master)
+      gain.connect(room)
+      voice.start(start)
+      voice.stop(end)
+    }
+  }
+
   return {
     unlock,
     setMuffled(value: boolean) {
@@ -123,7 +198,9 @@ export function makeCourtAudio() {
     },
     setMuted(value: boolean) {
       muted = value
-      if (context) master.gain.setTargetAtTime(value ? 0 : 0.55, context.currentTime, 0.025)
+      if (value) restoreSession?.()
+      else if (context) useMediaVolume()
+      if (context) master.gain.setTargetAtTime(value ? 0 : masterVolume, context.currentTime, 0.025)
     },
     step() {
       if (!context) return
@@ -131,11 +208,17 @@ export function makeCourtAudio() {
       layer('noise', at, 0.08, 2100, 720, 0.065)
       layer('tone', at, 0.085, 128, 55, 0.075)
     },
-    fishing(event: FishingSound) {
+    fishing(event: FishingSound, count = 0) {
+      if (event === 'unlock') return unlock()
+      if (event === 'musicOff') return setBacking(false)
+      if (event === 'musicOn') return setBacking(true)
       if (event === 'cast') unlock()
       if (!context || muted) return
       const at = context.currentTime
       switch (event) {
+        case 'cheer':
+          cheer(at + 0.1, count)
+          break
         case 'cast':
           layer('tone', at, 0.15, 720, 320, 0.065)
           layer('noise', at + 0.11, 0.11, 1900, 560, 0.075)
@@ -156,6 +239,30 @@ export function makeCourtAudio() {
           break
         case 'recover':
           for (let i = 0; i < 4; i++) layer('tone', at + i * 0.08, 0.14, 330 + i * 110, 440 + i * 110, 0.08)
+          break
+        case 'urgent':
+          layer('tone', at, 0.06, 1180, 790, 0.075)
+          layer('tone', at + 0.14, 0.06, 1320, 880, 0.06)
+          break
+        case 'clear':
+          for (const [i, hz] of [523, 659, 784, 1046].entries()) {
+            layer('tone', at + 0.12 + i * 0.095, 0.26, hz, hz, 0.065)
+          }
+          break
+        case 'timeout':
+          layer('tone', at, 0.23, 392, 330, 0.065)
+          layer('tone', at + 0.22, 0.38, 294, 196, 0.06)
+          break
+        case 'blast':
+          layer('noise', at, 0.32, 1800, 130, 0.16)
+          layer('tone', at, 0.28, 165, 54, 0.14)
+          break
+        case 'ink':
+          layer('noise', at, 0.26, 800, 2700, 0.085)
+          for (let i = 0; i < 3; i++) layer('tone', at + 0.1 * i, 0.1, 280 - i * 45, 650 - i * 95, 0.06)
+          break
+        case 'tick':
+          layer('tone', at, 0.07, 1050, 660, 0.08)
           break
         case 'kick':
           layer('tone', at, 0.21, 170, 48, 0.18)
@@ -252,6 +359,7 @@ export function makeCourtAudio() {
       layer('tone', at, 0.095, 330, 123, 0.13, 0.003)
     },
     dispose() {
+      restoreSession?.()
       if (context) void context.close().catch(() => {})
     },
   }

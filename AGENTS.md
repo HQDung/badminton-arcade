@@ -53,6 +53,8 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 
 ## 4. 3D Assets & Licensing Boundaries
 
+- **Every new creature, boss and item in any game must use Forma 3D as its primary in-game model.** Include editable `.forma`, model spec, exported `.glb`, runtime mapping and coverage tests in the same change. Sprites and procedural substitutes are allowed only for fallback, UI and effects. Follow the [Forma checklist](src/assets/fishing/README.md).
+
 - **Never commit Plumberry Plains Vol. 2 source files or generated modules:**  
   `src/zinnia.generated.ts`, `src/kiki.generated.ts`, `src/bruno.generated.ts`, and `src/orson.generated.ts` are intentionally `.gitignore`d per `TERMS.md` (see `docs/ASSETS.md`).
   - `import.meta.glob` in `zinnia.ts`, `kiki.ts`, `bruno.ts`, `orson.ts` loads them if present locally and falls back cleanly when absent.
@@ -78,6 +80,7 @@ node scripts/verify-forma-models.mjs
 ```
 
 ### QA & Performance Rules
+- **Browser testing in Codex:** Use only the built-in Codex browser (`iab`). Do not launch external browsers via Playwright MCP or other tools. Open a dedicated test tab and close all tabs you opened after testing, even if a check fails. Leave existing user tabs untouched.
 - **Mobile-first visual target:** `390 × 844` portrait (DPR 2) is the primary viewport; desktop is secondary.
 - **Performance claims:** An allocation site or static check alone is not proof of frame hitching; when making design changes for performance, measure real-device/browser p95 frame time before and after.
 - **Truthfulness:** Distinguish clearly between proposals, approved decisions, and verified results. Never report tests, builds, or visual checks as passing unless you ran them after your final edit and observed the exact result.

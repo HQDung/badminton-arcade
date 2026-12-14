@@ -23,7 +23,7 @@ export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, tim
     (run.feedback === 'gold' || run.feedback === 'minnow' || run.feedback === 'puffer')
   // The pier cat watches the line and jumps when a fish lands.
   ctx.save()
-  ctx.scale(1, skyScale)
+  ctx.scale(Math.max(1, skyScale), skyScale)
   ctx.translate(53, 120 - (cheering ? 23 * Math.sin(Math.PI * jokeAge / 640) : 0))
   const wag = Math.round(5 * Math.sin(time * 3))
   ctx.fillStyle = '#49304a'

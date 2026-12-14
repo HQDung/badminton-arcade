@@ -45,6 +45,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 
 .arcade[data-lobby="true"] { width: min(100%, 1200px); }
+.arcade:not(:has(> .masthead)) { grid-template-rows: minmax(0, 1fr) auto; }
 .arcade[data-lobby="true"] canvas { touch-action: none; }
 .view-controls, .lobby-zoom { display: flex; gap: 7px; }
 .view-controls { flex-direction: column; align-items: stretch; }

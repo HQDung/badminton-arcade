@@ -1,4 +1,4 @@
-import { festivalZ, shipMooring, terrace } from './walkmap'
+import { festivalZ, shipMooring } from './walkmap'
 
 const vertical = Math.PI / 2
 
@@ -54,21 +54,4 @@ export function clipShipRig(x: number, y: number, z: number, dx: number, dy: num
     if (enter > 0 && enter <= exit) clip = Math.min(clip, enter)
   }
   return clip
-}
-
-// Clip the sightline from the player's waist to the camera against the net.
-// Only the portion below the tape can obscure the walker.
-export function terraceOpacity(x: number, z: number, cameraX: number, cameraY: number, cameraZ: number) {
-  const net = terrace.net
-  const dx = cameraX - x
-  const dz = cameraZ - z
-  const t = Math.min(1, 0.86 / Math.max(0.86, cameraY - 0.8))
-  const endZ = z + dz * t
-  if (Math.max(z, endZ) < net.z0 || Math.min(z, endZ) > net.z1) return 1
-  const start = dz === 0 ? 0 : Math.max(0, ((dz > 0 ? net.z0 : net.z1) - z) / dz)
-  const end = dz === 0 ? t : Math.min(t, ((dz > 0 ? net.z1 : net.z0) - z) / dz)
-  const a = x + start * dx
-  const b = x + end * dx
-  const distance = a * b <= 0 ? 0 : Math.min(Math.abs(a), Math.abs(b))
-  return 0.15 + 0.85 * Math.min(1, Math.max(0, (distance - 0.16) / 0.28))
 }

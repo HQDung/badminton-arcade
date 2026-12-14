@@ -1,5 +1,7 @@
+import { loadFestival, fishingStore } from './fishingSave'
+import { buildAquarium } from './aquarium'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
-import { festivalProgressEvent, festivalReturnEvent, fishingPhotoKey, fishingPhotosEvent, loadFestival } from './fishing'
+import { festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent } from './fishing'
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'
@@ -305,6 +307,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const tail = dockBlock('angler catch tail', '#ff945a', -0.25, 0, 0, 0.13, 0.28, 0.08)
   tail.parent = lineFish
   const dockMotion: DockMotion = {
+    swimmers: buildAquarium(dockDetails, geometry, tint),
     lineFish, gateNear: false, lastGateX: NaN, lastGateZ: NaN, blinkUntil: 0,
     rodArm: fallbackRod,
     droppedSlipper: dockBlock('returned coral slipper', '#f98974', -28.97, 0.113, 29.43, 0.18, 0.06, 0.27),
@@ -320,6 +323,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const boardInk = new DynamicTexture('festival photo board', { width: 512, height: 256 }, scene, false)
   const photoBoard = dockBlock('festival photo board', '#ffffff', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12)
   const boardMaterial = paint('festival photo display', '#ffffff', 0.45)
+  boardInk.vScale = -1
+  boardInk.vOffset = 1
   boardMaterial.diffuseTexture = boardInk
   photoBoard.material = boardMaterial
   let boardRevision = 0
@@ -331,9 +336,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     ctx.fillStyle = '#ffdc99'
     ctx.font = 'bold 32px sans-serif'
     ctx.fillText('FESTIVAL PHOTOS', 26, 47)
-    let photos: Record<string, string> | null
-    try { photos = sessionPhotos ?? JSON.parse(localStorage.getItem(fishingPhotoKey) ?? 'null') }
-    catch { photos = null }
+    const photos = sessionPhotos ?? fishingStore.read().photos
     const kinds = ['grouper', 'balloon', 'tuna', 'whale', 'shark']
     kinds.forEach((kind, i) => {
       const width = i < 2 ? 222 : 144
@@ -618,31 +621,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   block('#4ea88a', wallX, -0.005, wallBackZ - 1.35, 3.1, 0.024, 2.3)
   block('#f4f9ef', wallX, 0.009, wallBackZ - 2.48, 3.1, 0.012, 0.04)
 
-  // Seaside terrace badminton court on the plaza's ocean side: painted surface (walkable),
-  // line-mesh net, stepped hedges, cube lanterns, racket stand, chalkboard and striped-awning carts.
-  block('#2f7a58', 0, 0.004, 36.3, 10.8, 0.008, 5.2, fillers, 'plain')
-  block('#3f9a6b', 0, 0.008, 36.3, 10.18, 0.008, 4.64, fillers, 'plain')
-  for (const dz of [-2.32, 2.32, -1.97, 1.97]) block('#eef6ea', 0, 0.014, 36.3 + dz, 10.18, 0.008, 0.04, fillers, 'plain')
-  for (const dx of [-5.09, 5.09, -4.51, 4.51, -1.5, 1.5]) block('#eef6ea', dx, 0.014, 36.3, 0.04, 0.008, 4.64, fillers, 'plain')
-  for (const side of [-1, 1]) block('#eef6ea', side * 3.295, 0.014, 36.3, 3.59, 0.008, 0.04, fillers, 'plain')
-
-  // Separate the tape and posts so they can fade together with the net.
-  const netParts: Mesh[] = []
-  for (const side of [-1, 1]) block('#1f6f6a', 0, 0.78, 36.3 + side * 2.45, 0.09, 1.56, 0.09, netParts)
-  block('#f2f4ee', 0, 1.53, 36.3, 0.05, 0.05, 4.9, netParts)
-  const terraceNetLines: Vector3[][] = []
-  for (let i = 0; i <= 24; i++) {
-    const z = 33.86 + i * (4.88 / 24)
-    terraceNetLines.push([vector(0, 0.78, z), vector(0, 1.52, z)])
-  }
-  for (let i = 0; i < 6; i++) {
-    const y = 0.78 + i * (0.74 / 5)
-    terraceNetLines.push([vector(0, y, 33.86), vector(0, y, 38.74)])
-  }
-  const terraceNet = CreateLineSystem('terrace net', { lines: terraceNetLines }, scene)
-  terraceNet.color = Color3.FromHexString('#f2f4ee')
-  terraceNet.alpha = 0.6
-
   // 3-tone stepped hedges framing the court's plaza side (gap over the stone spine).
   for (const hedge of terrace.hedges) {
     const { x, z, hx, hz } = centre(hedge)
@@ -913,7 +891,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, fillers, 'plain'),
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
   )
-  const terraceFrame = merge(netParts, solid)
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
   const lampsMerged = merge(lamps, glow)
@@ -934,7 +911,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
-    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, terraceNet, terraceFrame, deckNet,
+    skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
     fillersMerged, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
@@ -1348,8 +1325,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunsetKey.shadowMinZ = 1
   sunsetKey.shadowMaxZ = 130
   shadowGen.addShadowCaster(fillersMerged, false)
-  shadowGen.addShadowCaster(terraceFrame, false)
-  terraceFrame.receiveShadows = true
   shadowGen.addShadowCaster(shapes.round, false)
   shadowGen.addShadowCaster(shapes.conifer, false)
   shadowGen.addShadowCaster(shapes.slender, false)
@@ -1504,7 +1479,6 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   apply()
   return {
     get hasPlazaGate() { return hasGate },
-    terraceFrame, terraceNet,
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
     animateVisitors,
