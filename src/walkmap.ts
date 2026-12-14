@@ -35,7 +35,7 @@ export const sideAisles: Rect[] = [
 // --- Khu phố Bình Minh: the city district across the footbridge on the landward (west) side. ---
 // The gate is a gap in the plaza's left rail: the player leaves the club under the "KHU PHỐ" arch.
 export const cityGate = { x: -(plaza.x1 - 0.18), z0: 27.3, z1: 31.1 }
-export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 27.7, z1: 30.7 }
+export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 28.9, z1: 31.5 }
 export const cityLanding: Rect = { x0: -40.4, x1: -36.6, z0: 25.2, z1: 33.4 }
 export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
 // The nursing home closes the street; a paved square runs the full width of its facade.
