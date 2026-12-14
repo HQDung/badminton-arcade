@@ -603,6 +603,18 @@ export function countdownSeconds(remainingMs: number, stepMs = 1000): number {
   return Math.ceil(remainingMs / stepMs)
 }
 
+// Touch stick during a race: pushing sideways steers (analog), pushing
+// fully up boosts. Boost also stays on while either the keyboard or the
+// stick is held.
+export function raceStickControls(x: number, y: number): { steer: number; boost: boolean } {
+  const steer = Math.max(-1, Math.min(1, Number.isFinite(x) ? x : 0))
+  return { steer, boost: Number.isFinite(y) && y >= 0.8 }
+}
+
+export function boostHeld(keyDown: boolean, padDown: boolean): boolean {
+  return keyDown || padDown
+}
+
 export type GrandPrixBest = { lap: number; total: number }
 
 const bestKey = 'badminton-arcade.gp-best'

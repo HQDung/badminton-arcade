@@ -23,7 +23,7 @@ import {
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type Wallet, xuStorageKey,
 } from './cityGame'
-import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
 import { cityStops, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -688,6 +688,7 @@ export function App() {
     return () => {
       window.clearInterval(id)
       window.removeEventListener('keydown', onKey)
+      resetRaceStick()
     }
   }, [raceRunning])
 
@@ -997,7 +998,8 @@ export function App() {
     joystickPointer.current = { id: event.pointerId, originX, originY }
     const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
-    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
+    if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
+    else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
   }
 
@@ -1006,14 +1008,33 @@ export function App() {
     if (menuOpen || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
-    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
+    if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
+    else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
   }
 
   function endJoystick(event: PointerEvent<HTMLDivElement>) {
     if (joystickPointer.current?.id !== event.pointerId) return
     joystickPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
-    controller.current?.setLobbyMove(0, 0)
+    if (raceRunning) {
+      controller.current?.setRaceSteer(0)
+      controller.current?.setRaceBoost(false)
+    } else controller.current?.setLobbyMove(0, 0)
+  }
+
+  // During a race the same thumbstick steers: sideways is the wheel,
+  // pushed fully up is boost. Phones have no WASD to fall back on.
+  function applyRaceStick(x: number, y: number) {
+    const controls = raceStickControls(x, y)
+    controller.current?.setRaceSteer(controls.steer)
+    controller.current?.setRaceBoost(controls.boost)
+  }
+
+  function resetRaceStick() {
+    joystickPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.setRaceSteer(0)
+    controller.current?.setRaceBoost(false)
   }
 
   function releaseLobbyLook() {
@@ -1378,6 +1399,7 @@ export function App() {
                   )}
                   <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label="Thoát khỏi đường đua">✕ Thoát</button>
                 </div>
+                <div className="race-stick-hint" role="status">↔ bẻ lái · đẩy lên hết cỡ để đạp mạnh</div>
               </>
             )}
           </div>

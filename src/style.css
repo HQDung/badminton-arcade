@@ -317,8 +317,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
 .race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
 /* Compact in-race chrome: slim top-centre status bar with the quit
-   button, and the steer/boost pads along the bottom-left. Nothing here
-   covers the centre of the chase view. */
+   button. On phones the walking thumbstick steers instead (see the
+   stick hint). Nothing here covers the centre of the chase view. */
 .race-hudbar {
   position: absolute;
   z-index: 5;
@@ -350,6 +350,26 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12px;
   font-weight: 700;
   pointer-events: auto;
+}
+/* Stick hint during a race: only where the thumbstick itself shows
+   (coarse pointers), floating just above it at the bottom-left. */
+.race-stick-hint {
+  display: none;
+  position: absolute;
+  left: 14px;
+  bottom: 134px;
+  z-index: 3;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff2e;
+  background: #102023b3;
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .race-stick-hint { display: block; }
 }
 .race-result-meta { font-size: 13px; color: #d9ecd2; }
 .arena-header {
