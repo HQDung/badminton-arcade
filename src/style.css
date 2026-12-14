@@ -271,9 +271,46 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-card .nursing-kicker { color: #e8d27a; }
 .race-card strong { color: var(--lime); }
 .race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
-.race-countdown { display: grid; justify-items: center; gap: 2px; margin: 8px 0 4px; color: var(--lime); }
-.race-countdown span { font-size: 44px; font-weight: 800; line-height: 1; text-shadow: 0 2px 0 #00000080; }
-.race-countdown small { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: #e8d27a; }
+/* 3-second start countdown: centred over a dimmed backdrop so the whole
+   screen reads as "get ready", while pointer-events stay off so the quit
+   button and steering underneath keep working. */
+.race-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.38) 0%, rgba(8, 24, 26, 0.66) 78%);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.race-countdown-inner { display: grid; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; }
+.race-countdown-value {
+  font-size: clamp(5rem, 24vw, 9rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--lime);
+  text-shadow: 0 8px 28px rgba(8, 24, 18, 0.75), 0 0 34px rgba(211, 246, 90, 0.45);
+  animation: race-count-pop 0.9s ease-out both;
+}
+@keyframes race-count-pop {
+  0% { transform: scale(1.45); opacity: 0.35; }
+  35% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.96); opacity: 1; }
+}
+.arcade[data-reduced="true"] .race-countdown-value { animation: none; }
+.race-countdown-dots { display: flex; gap: 8px; }
+.race-countdown-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff2e;
+  transition: background 0.2s ease;
+}
+.race-countdown-dot[data-on="true"] { background: var(--lime); box-shadow: 0 0 10px rgba(211, 246, 90, 0.7); }
+.race-countdown small { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #e8d27a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.race-countdown .race-countdown-kicker { color: var(--cream); font-size: 11px; }
 .race-hud { display: grid; gap: 4px; margin: 6px 0 2px; font-size: 13px; color: #e8f2e2; }
 .race-hud-title { color: var(--lime); font-weight: 700; }
 .race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }

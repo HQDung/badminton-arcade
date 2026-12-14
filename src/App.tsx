@@ -1355,8 +1355,16 @@ export function App() {
               <>
                 {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
                   <div className="race-countdown" role="status" aria-live="assertive">
-                    <span>{raceHud.countdown}</span>
-                    <small>Sẵn sàng...</small>
+                    <div className="race-countdown-inner">
+                      <small className="race-countdown-kicker">Đường đua xe lăn Bình Minh</small>
+                      <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                      <span className="race-countdown-dots" aria-hidden="true">
+                        {[3, 2, 1].map((n) => (
+                          <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
+                        ))}
+                      </span>
+                      <small>Sẵn sàng...</small>
+                    </div>
                   </div>
                 )}
                 <div className="race-hudbar" role="status">
