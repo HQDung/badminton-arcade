@@ -42,7 +42,13 @@ export function CharmSheet({ pond, equipped, atlas, stage, close, apply }: {
   const icon = (id: number) => <CharmIcon id={id} atlas={atlas} gold={pond[id * 4 - 1] === 3}/>
   return <dialog className="charm-sheet" ref={dialog} onCancel={close} aria-label="Adventure charms">
     <header><b><CharmIcon id={0} rodCell={draft.rodCell} atlas={atlas}/> {draft.rod} · +{(draft.count * .4).toFixed(1)}% reel</b>
-      <button onClick={close}>Cancel</button></header>
+      <button onClick={close}>{draft.count ? 'Cancel' : 'Close'}</button></header>
+    {draft.count === 0 ? <>
+      <strong>Adventure upgrades</strong>
+      <small>Beat Giant Koi in Stage 4 to upgrade your rod and unlock your first charm slot.</small>
+      <b>{icon(1)} {charms[0][0]} · {charms[0][1]}</b>
+      <small>Each new boss charm adds 0.4% reel speed. Unlock more slots at Stages 12 and 24.</small>
+    </> : <>
     <small>Stage {stage} · {level.goal}{level.target > 1 && ' ×' + level.target} · {level.seconds}s {level.hazard && '· ' + level.hazard}</small>
     <div className="gear-slots">{[4,12,24].map((unlock,i) => {
       const id = ids[i]
@@ -76,6 +82,7 @@ export function CharmSheet({ pond, equipped, atlas, stage, close, apply }: {
     <footer><button onClick={() => set(equipped.ids)}>Undo</button>
       <button onClick={() => replace(null)}>Remove</button>
       <button className="primary" onClick={() => apply(draft.ids)}>Equip</button></footer>
+    </>}
   </dialog>
 }
 

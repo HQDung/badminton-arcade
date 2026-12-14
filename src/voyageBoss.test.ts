@@ -56,7 +56,7 @@ it('ends the pin challenge after the third effect expires', () => {
 
 it.each(Array.from({length: 21}, (_, i) => 20 + 4 * i))('rejects automatic 800ms pulls on boss %i', stage => {
   const run = fight(stage)
-  for (let i = 0; i < 900 && run.phase === 'fight'; i++) {
+  for (let i = 0; i < 1200 && run.phase === 'fight'; i++) {
     const age = run.motion - run.beatAt
     run.held = age >= 160 && age < 960
     stepFishing(run, 20)
@@ -113,7 +113,7 @@ it('loses a clean pull to the claw on a late release', () => {
   cleanPull(run)
   expect(run.cleanBeats).toBe(1)
   run.held = true
-  stepFishing(run, run.voyage!.holdMs + 280)
+  stepFishing(run, run.voyage!.holdMs + 600)
   expect(run).toMatchObject({ cleanBeats: 0, slips: 1 })
 })
 
@@ -134,7 +134,7 @@ it('does not highlight or score the striped blocker as a Perfect in stage 31', (
 it('keeps a release grace period at full heat', () => {
   const run = fight(44)
   run.held = true
-  stepFishing(run, run.voyage!.holdMs + 190)
+  stepFishing(run, run.voyage!.holdMs + 510)
   expect(run.voyage!.heat).toBe(100)
   expect(run.slips).toBe(0)
   stepFishing(run, 10)
@@ -185,7 +185,7 @@ it('withdraws the next phase warning on a slip and penalizes holding through red
   cleanPull(run)
   cleanPull(run)
   run.held = true
-  stepFishing(run, run.voyage!.holdMs + 300)
+  stepFishing(run, run.voyage!.holdMs + 490)
   expect(upcomingPull(run)).toBe(3)
   expect(run.slips).toBe(0)
   stepFishing(run, 10)
@@ -222,7 +222,7 @@ it('saves a short first pull on Leviathan and keeps the release penalty', () => 
   stepFishing(run, fightCycle(run)-held)
   expect(run.cleanBeats).toBe(1)
   run.held = true
-  stepFishing(run,run.voyage!.holdMs+350)
+  stepFishing(run,run.voyage!.holdMs+540)
   expect(run.slips).toBe(0)
   stepFishing(run,10)
   expect(run.slips).toBe(1)
@@ -258,8 +258,18 @@ it('grants Abyss Ink on beat five without removing the red zone', () => {
   cleanPull(run)
   expect(run.cleanBeats).toBe(4)
   run.held = true
-  stepFishing(run,run.voyage!.holdMs+330)
+  stepFishing(run,run.voyage!.holdMs+520)
   expect(run.slips).toBe(0)
   stepFishing(run,10)
   expect(run.slips).toBe(1)
+})
+
+it.each([[250, 'perfect'], [260, 'good'], [590, 'good'], [600, null]])('grades a release after %i ms', (delay, grade) => {
+  const run = fight(20)
+  run.held = true
+  stepFishing(run, run.voyage!.holdMs + Number(delay))
+  run.held = false
+  stepFishing(run, 10)
+  expect(run.releaseGrade).toBe(grade)
+  expect(run.slips).toBe(grade ? 0 : 1)
 })
