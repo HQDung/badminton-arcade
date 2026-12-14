@@ -12,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
+import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, headingDrift, grandPrixPath, manualYaw, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
@@ -1713,7 +1713,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         // steers back well inside; clipping a boulder stops it the same
         // way until the player steers around it. Neither ends the race.
         d.stuck = nextEdgeStuck(d.lat, steerInput, d.stuck)
-        d.visYaw += (steerInput * 0.38 - d.visYaw) * Math.min(1, dt * 10)
+        // Manual steering: the chair only turns when the player steers.
+        d.yawTrack = manualYaw(d.yawTrack, steerInput, dt)
+        d.visYaw = 0
         const wrappedNow = ((d.total % gpLength) + gpLength) % gpLength
         rockHit = rockBlocks(wrappedNow, d.lat, gpRocks, gpLength)
         playerRockHit = rockHit
@@ -1739,21 +1741,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       d.speed += (target - d.speed) * Math.min(1, dt * 3)
       if (index === 0 && (d.stuck || rockHit)) d.speed = 0
-      const beforeYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
       d.total += d.speed * dt
       const afterYaw = pointAt(d.total, grandPrixPath, driveSampleA).yaw
-      d.yawTrack = approachYaw(d.yawTrack, afterYaw, dt, 5)
+      if (index > 0) d.yawTrack = approachYaw(d.yawTrack, afterYaw, dt, 5)
       if (index === 0) {
-        // The chair only holds a straight line on its own: every bend pushes it
-        // toward the outside, so the player must steer back into the lane.
-        // At the street edge the chair stops dead (see nextEdgeStuck above)
-        // instead of ending the race or creeping along the line: steer the
-        // other way to pull back to the middle and keep racing.
-        // Wedged against a boulder: shuffle sideways under steer alone
-        // until clear of it, then the normal drift takes over again.
+        // The road never turns the chair: with no steering it keeps its
+        // heading, so a bend pushes it to the outside until it sticks on the
+        // edge or a boulder. Steering pulls it back and lets it follow the
+        // track again. Wedged against a boulder, steer shuffles it sideways.
         const nextLat = rockHit
           ? d.lat + steerInput * 1.8 * dt
-          : driftLat(d.lat, turnDelta(beforeYaw, afterYaw), steerInput, dt, d.speed)
+          : headingDrift(d.lat, d.yawTrack, afterYaw, d.speed, dt) + (d.stuck ? steerInput * 2.2 * dt : 0)
         d.lat = Math.max(-streetHalfWidth, Math.min(streetHalfWidth, nextLat))
       }
       poseDrive(index)

@@ -507,6 +507,18 @@ export function driftLat(lat: number, turn: number, steer: number, dt: number, s
   return lat - turn * kick * pace + steer * steerRate * dt * pace
 }
 
+// Manual race heading: only the player's steering turns the chair, the road
+// never does.
+export function manualYaw(yaw: number, steer: number, dt: number, rate = 1.6): number {
+  return yaw + steer * rate * dt
+}
+
+// Sideways drift when the chair heading differs from the road heading: going
+// straight while the road bends pushes the chair toward the outside.
+export function headingDrift(lat: number, yaw: number, courseYaw: number, speed: number, dt: number): number {
+  return lat + Math.sin(yaw - courseYaw) * speed * dt
+}
+
 // Seconds left for a racer at `total`/`speed` to finish, following the same
 // slope rule as the live NPC drivers. Used to project the bots' result order
 // when the player is knocked out.
