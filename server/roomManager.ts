@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
+import { ClubRoomEngine } from './clubCore.ts'
 import { PvpRoomEngine, type PvpRoomEngineOptions, type PvpSocket } from './roomCore.ts'
 
 export type PvpServerOptions = PvpRoomEngineOptions & {
@@ -28,6 +29,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
   const port = options.port ?? Number(process.env.PORT ?? 8787)
   const host = options.host ?? '0.0.0.0'
   const engine = new PvpRoomEngine(options)
+  const club = new ClubRoomEngine()
 
   const httpServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     const urlPath = req.url?.split('?')[0] ?? '/'
@@ -47,14 +49,16 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
 
   const wss = new WebSocketServer({ server: httpServer })
 
-  wss.on('connection', (socket: WebSocket) => {
+  wss.on('connection', (socket: WebSocket, request) => {
+    const rooms = request.url?.split('?')[0] === '/ws/club' ? club : engine
     const wrapped = wrapWsSocket(socket)
+    socket.on('error', () => socket.terminate())
     socket.on('message', (raw) => {
       const text = typeof raw === 'string' ? raw : raw.toString('utf8')
-      engine.handleRawMessage(wrapped, text)
+      rooms.handleRawMessage(wrapped, text)
     })
     socket.on('close', () => {
-      engine.handleClose(wrapped)
+      rooms.handleClose(wrapped)
     })
   })
 
@@ -77,6 +81,7 @@ export async function createPvpServer(options: PvpServerOptions = {}): Promise<P
     getRoomCount: () => engine.getRoomCount(),
     close: async () => {
       engine.dispose()
+      club.dispose()
       for (const client of wss.clients) {
         client.terminate()
       }

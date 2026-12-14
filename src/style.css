@@ -99,6 +99,76 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .lobby { position: absolute; inset: 0; pointer-events: none; }
 .lobby button { pointer-events: auto; }
+.club-pill {
+  position: absolute;
+  z-index: 6;
+  top: 64px;
+  left: 12px;
+  display: flex;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rim), var(--bevel);
+}
+.club-pill button, .club-tabs button, .club-dialog header button {
+  color: var(--cream);
+  background: transparent;
+  border: 0;
+  min-height: 44px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.club-pill button:first-child { position: relative; color: var(--lime); }
+.club-pill button + button { border-left: 1px solid var(--line); }
+.club-pill [role="status"] {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--foam);
+  color: var(--night);
+  pointer-events: none;
+}
+.club-dialog .primary { justify-content: center; }
+.arena:has(.club-pill) .city-place-banner { top: 168px; }
+.arena:has(.city-session-title) .club-pill { display: none; }
+.club-dialog {
+  width: min(350px, 94vw);
+  padding: 18px;
+  background: var(--panel);
+  color: var(--cream);
+  border: 1px solid var(--rim);
+  border-radius: 18px;
+}
+.club-dialog::backdrop { background: #071525a8; }
+.club-dialog form { display: grid; gap: 16px; }
+.club-dialog header { display: flex; align-items: center; justify-content: space-between; font-size: 22px; }
+.club-dialog header button { width: 44px; font-size: 24px; }
+.club-tabs { display: flex; background: var(--night); border-radius: 10px; }
+.club-tabs button { flex: 1; border-radius: inherit; font-size: 15px; }
+.club-tabs [aria-pressed="true"] { background: var(--raised); color: var(--lime); box-shadow: var(--bevel); }
+.club-dialog label { font-weight: 700; }
+.club-dialog small { color: var(--muted); float: right; font-weight: 500; }
+.club-dialog input {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--cream);
+  border: 1px solid var(--rim);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--night);
+}
+.club-dialog [role="alert"] { color: var(--honey); }
+@media (max-width: 380px) {
+  .club-pill button { padding: 0 6px; font-size: 11px; }
+}
+@media (max-height: 520px) {
+  .club-pill { top: 10px; left: 50%; transform: translateX(-50%); }
+}
 .virtual-joystick {
   position: absolute;
   left: 14px;

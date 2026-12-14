@@ -17,6 +17,7 @@ import { initialCourtMenu, type CourtMenuState } from './courtMenu'
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
+import { ClubSession } from './ClubSession'
 import {
   advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, foodItemIds, localDay, newQuest,
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
@@ -1225,6 +1226,7 @@ export function App() {
       </header>}
 
       <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
+        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
         {walking && (

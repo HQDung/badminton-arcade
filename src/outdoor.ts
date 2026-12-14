@@ -37,10 +37,13 @@ export function juiceSipProgress(startedAt: number | undefined, nowMs: number) {
   if (elapsed >= juiceSipDurationMs) return { active: false, progress: 1, cupLift: 0 }
   const progress = elapsed / juiceSipDurationMs
   // Quick lift to mouth, brief sip hold, smooth lower — never blocks player movement.
-  const cupLift = progress < 0.25 ? progress / 0.25
+  return { active: true, progress, cupLift: juiceCupLift(progress) }
+}
+
+export function juiceCupLift(progress: number) {
+  return progress < 0.25 ? progress / 0.25
     : progress < 0.72 ? 1 + Math.sin((progress - 0.25) * Math.PI * 6) * 0.08
       : (1 - progress) / 0.28
-  return { active: true, progress, cupLift }
 }
 
 export const lobbyIntroDurationMs = 1150
