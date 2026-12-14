@@ -487,5 +487,7 @@ describe('city stops', () => {
       }
       expect(arrived, `stop ${id} is not reachable on foot`).toBe(true)
     }
-  })
+    // Routes every stop on foot; under full-suite parallel load this
+    // outruns the default 5s test timeout even though it takes ~1s alone.
+  }, 30000)
 })
