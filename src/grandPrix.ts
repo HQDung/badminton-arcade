@@ -5,13 +5,13 @@ export type TrackPoint = { x: number; y: number; z: number }
 export type TrackSample = TrackPoint & { yaw: number }
 
 // A two-turn corkscrew over the sea, opened up so its loops clear each
-// other: the deck gains a full 8 m per turn (about 16 m over the spiral),
-// so the upper ribbon passes well above the lower one instead of lying
+// other: the deck gains a full 13 m per turn (26 m over the spiral), so
+// the upper ribbon passes well above the lower one instead of lying
 // across it and blocking the chase view. The helix is centred on the
 // one low mountain cone kept from the backdrop (walkway.ts, height 15):
-// the ribbon circles it at radius 20 -> 15 m with its peak below the
-// lowest loop, so the mountain sits inside the spiral as scenery; the
-// exit leaves heading east, ready for the long sea run and the dive.
+// the ribbon circles it at radius 20 -> 15 m, well above the cone, so the
+// mountain sits inside the spiral as scenery; the exit leaves heading
+// east, ready for the long sea run and the dive.
 const skySpiral: TrackPoint[] = (() => {
   const pts: TrackPoint[] = []
   const turns = 2
@@ -22,7 +22,7 @@ const skySpiral: TrackPoint[] = (() => {
     const t = i / steps
     const ang = -Math.PI / 2 + t * Math.PI * 2 * turns
     const r = 20 - 5 * t
-    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 16 * t })
+    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 26 * t })
   }
   return pts
 })()
@@ -212,39 +212,39 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -42.5, z: 73.5, y: 4.2 },
   { x: -39.5, z: 70.5, y: 5.2 },
   { x: -36, z: 64, y: 6.0 },
-  { x: -34.5, z: 58, y: 6.5 },
-  { x: -34, z: 52, y: 6.8 },
-  { x: -34.5, z: 46, y: 7.0 },
-  { x: -36, z: 40, y: 7.0 },
-  { x: -37, z: 35, y: 6.7 },
-  { x: -37.4, z: 33, y: 6.4 },
-  { x: -38.2, z: 31.2, y: 6.1 },
-  { x: -39.8, z: 30, y: 6.2 },
+  { x: -34.5, z: 58, y: 7.3 },
+  { x: -34, z: 52, y: 8.6 },
+  { x: -34.5, z: 46, y: 9.6 },
+  { x: -36, z: 40, y: 10.4 },
+  { x: -37, z: 35, y: 10.8 },
+  { x: -37.4, z: 33, y: 10.7 },
+  { x: -38.2, z: 31.2, y: 10.5 },
+  { x: -39.8, z: 30, y: 10.7 },
   // Shop street, heading west between the shops and the square.
-  { x: -42, z: 29.6, y: 6.8 },
-  { x: -44, z: 28.8, y: 7.4 },
-  { x: -48, z: 28, y: 8.6 },
-  { x: -52, z: 27, y: 9.4 },
-  { x: -56, z: 25.6, y: 10.2 },
+  { x: -42, z: 29.6, y: 11.2 },
+  { x: -44, z: 28.8, y: 11.8 },
+  { x: -48, z: 28, y: 12.6 },
+  { x: -52, z: 27, y: 13.2 },
+  { x: -56, z: 25.6, y: 13.8 },
   // Across the square and the paved old-garden site, then the back lane.
-  { x: -58.5, z: 24.5, y: 11.2 },
-  { x: -59.5, z: 21.5, y: 10.8 },
-  { x: -60.5, z: 18.5, y: 10.3 },
-  { x: -62, z: 16, y: 10.6 },
-  { x: -64, z: 14, y: 11.4 },
-  { x: -67, z: 12.5, y: 12.3 },
-  { x: -70, z: 11.4, y: 13.2 },
-  { x: -73, z: 10.6, y: 14.0 },
-  { x: -76, z: 10.2, y: 14.9 },
+  { x: -58.5, z: 24.5, y: 14.4 },
+  { x: -59.5, z: 21.5, y: 14.5 },
+  { x: -60.5, z: 18.5, y: 14.4 },
+  { x: -62, z: 16, y: 14.8 },
+  { x: -64, z: 14, y: 15.4 },
+  { x: -67, z: 12.5, y: 16.0 },
+  { x: -70, z: 11.4, y: 16.4 },
+  { x: -73, z: 10.6, y: 16.8 },
+  { x: -76, z: 10.2, y: 17.2 },
   // Sweep north-west over the park and the west district.
-  { x: -84, z: 9, y: 14.7 },
-  { x: -93, z: 10, y: 14.1 },
-  { x: -103, z: 13, y: 13.9 },
-  { x: -113, z: 18, y: 13.9 },
-  { x: -122, z: 25, y: 14.1 },
-  { x: -130, z: 33, y: 14.2 },
+  { x: -84, z: 9, y: 17.6 },
+  { x: -93, z: 10, y: 17.2 },
+  { x: -103, z: 13, y: 17.0 },
+  { x: -113, z: 18, y: 17.0 },
+  { x: -122, z: 25, y: 17.2 },
+  { x: -130, z: 33, y: 16.5 },
   // Roller-coaster crests and troughs on the west skyline.
-  { x: -138, z: 43, y: 9.5 },
+  { x: -138, z: 43, y: 10.2 },
   { x: -144, z: 53, y: 14.5 },
   { x: -147, z: 63, y: 10.0 },
   { x: -146, z: 73, y: 14.2 },
@@ -260,16 +260,16 @@ export const grandPrixPath: readonly TrackPoint[] = [
   // arena and the pier the ribbon never cuts across the frontal
   // mountain view - the island itself hides the behind leg, and the
   // west/east legs stay outside its footprint span.
-  { x: -110, z: 83, y: 33.5 },
-  { x: -102, z: 90, y: 31 },
-  { x: -94, z: 100, y: 27.5 },
-  { x: -87, z: 112, y: 23.5 },
-  { x: -80, z: 125, y: 19.5 },
-  { x: -74, z: 138, y: 15.5 },
-  { x: -69, z: 150, y: 11.5 },
-  { x: -66, z: 159, y: 8.5 },
-  { x: -56, z: 164, y: 7 },
-  { x: -38, z: 166, y: 6.2 },
+  { x: -110, z: 83, y: 44 },
+  { x: -102, z: 90, y: 40.5 },
+  { x: -94, z: 100, y: 36.5 },
+  { x: -87, z: 112, y: 31.5 },
+  { x: -80, z: 125, y: 26 },
+  { x: -74, z: 138, y: 20.5 },
+  { x: -69, z: 150, y: 15 },
+  { x: -66, z: 159, y: 11 },
+  { x: -56, z: 164, y: 8.5 },
+  { x: -38, z: 166, y: 7.2 },
   { x: -16, z: 167, y: 5.6 },
   { x: 6, z: 167, y: 5.2 },
   { x: 28, z: 165, y: 4.9 },
@@ -279,17 +279,18 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: 56, z: 158, y: 4.5 },
   { x: 63, z: 151, y: 4.15 },
   { x: 64, z: 142, y: 3.8 },
-  { x: 59, z: 134, y: 3.2 },
-  { x: 51, z: 128, y: 2.2 },
-  // Southbound dive along the east corridor: ~1.4 m of drop per 10 m
-  // (~8 degrees) until the waterline crossing between the y -1.0 and
-  // y -2.5 points, ~1 m east of the island edge, then settling onto
-  // the sand bed. No below-sea sample is ever under a land column.
-  { x: 46.5, z: 126, y: 0.5 },
-  { x: 46.5, z: 116, y: -1.0 },
-  { x: 46, z: 106, y: -2.5 },
-  { x: 47, z: 98, y: -4.0 },
-  { x: 40, z: 90, y: -5.0 },
+  { x: 60, z: 134, y: 3.2 },
+  { x: 52, z: 128, y: 2.9 },
+  // Southbound dive along the east corridor: the waterline crossing stays
+  // just off the island shore (within 3 m of land), then the line turns
+  // away from the rock wall and drops hard, so the surface only hides the
+  // road for a moment. No below-sea sample is ever under a land column.
+  { x: 48, z: 123, y: 1.4 },
+  { x: 47.2, z: 117, y: -0.6 },
+  { x: 48, z: 110, y: -3.4 },
+  { x: 51, z: 104, y: -5.2 },
+  { x: 48, z: 98, y: -5.8 },
+  { x: 40, z: 90, y: -5.9 },
   // Long winding seabed exploration: west on the north leg, a wide
   // hairpin at the west end, back east, south at the far hairpin,
   // then west along the south leg to the beach ramp climb-out.
