@@ -26,7 +26,7 @@ import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, door
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { approachYaw, boostHeld } from './grandPrix'
+import { approachYaw, boostHeld, chaseCamY } from './grandPrix'
 import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
@@ -266,6 +266,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let padSteer = 0
   let padBoost = false
   let raceCamDist = 7
+  let raceCamY = 0
   let raceCamYaw = 0
   let raceCamInit = false
   let atSinglesGate = false
@@ -498,7 +499,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (pose) {
         // Ease the chase heading through corners instead of snapping to the
         // polyline yaw, so the view sweeps instead of jerking.
-        if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamInit = true }
+        if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamY = pose.y + 3.2; raceCamInit = true }
         else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt)
         const fx = Math.sin(raceCamYaw)
         const fz = Math.cos(raceCamYaw)
@@ -511,7 +512,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const target = Math.max(1.6, back * clip - 0.3)
         raceCamDist = target < raceCamDist ? target : raceCamDist + (target - raceCamDist) * (1 - Math.exp(-frameDt * 5))
         const dist = raceCamDist
-        camera.position.set(pose.x - fx * dist, pose.y + 3.2, pose.z - fz * dist)
+        // Keep the camera above crests just traversed: rise fast when a
+        // crest would block the chair, settle back down slowly after.
+        const targetY = chaseCamY(pose.dist, dist, pose.y)
+        const rate = targetY > raceCamY ? 18 : 2.5
+        raceCamY += (targetY - raceCamY) * (1 - Math.exp(-frameDt * rate))
+        camera.position.set(pose.x - fx * dist, raceCamY, pose.z - fz * dist)
         const lookX = pose.x + fx * 4 - camera.position.x
         const lookY = pose.y + 1 - camera.position.y
         const lookZ = pose.z + fz * 4 - camera.position.z

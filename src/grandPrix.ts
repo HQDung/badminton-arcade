@@ -461,6 +461,31 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
   return run > 0 ? Math.atan2(rise, run) : 0
 }
 
+const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+
+// Chase-camera height at arc distance s: normally chairY + height, but never
+// below the highest deck point between the camera (dist behind the chair)
+// and the chair, plus clearance. Without this, cresting a rise on the
+// roller-coaster sections drops the camera behind the crest and the ribbon
+// itself blocks the chair and the road ahead while diving away.
+export function chaseCamY(
+  s: number,
+  dist: number,
+  chairY: number,
+  points: readonly TrackPoint[] = grandPrixPath,
+  height = 3.2,
+  clearance = 1.6,
+): number {
+  const behind = Math.max(0, dist)
+  const steps = Math.max(1, Math.ceil(behind))
+  let peak = -Infinity
+  for (let i = 0; i <= steps; i++) {
+    const y = pointAt(s - behind + (behind * i) / steps, points, camPeakSample).y
+    if (y > peak) peak = y
+  }
+  return Math.max(chairY + height, peak + clearance)
+}
+
 export type SectorCheckpoint = { sector: number; at: number }
 
 // The race runs as a single section: one checkpoint at the start line and
