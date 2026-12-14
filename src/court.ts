@@ -72,7 +72,10 @@ type Callbacks = {
   onFishingSpot: (near: boolean) => void
   onStringCounter: (near: boolean) => void
   onJuiceCounter: (near: boolean) => void
+  onNursingHome: (near: boolean) => void
+  onWheelchairRace: (near: boolean) => void
   onGateApproach: (near: boolean) => void
+  onCityStop?: (stop: import('./walkmap').CityStop | null) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
 }
@@ -91,6 +94,7 @@ export type GameController = {
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
+  walkToCity: (x: number, z: number) => boolean
   walkToFishing: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number) => void
@@ -99,6 +103,14 @@ export type GameController = {
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
+  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
+  quitWheelchairRace: () => void
+  setRaceUnderwaterAudio: (underwater: boolean) => void
+  boostWheelchairRace: () => void
+  setRaceSteer: (value: number) => void
+  setRaceBoost: (down: boolean) => void
+  setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -357,7 +369,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   frameCourt()
 
   const audio = makeCourtAudio()
-  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter, callbacks.onGateApproach, callbacks.onDeck, callbacks.onFishingSpot)
+  const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
+    callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
+    callbacks.onFishingSpot)
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -1113,7 +1127,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (scene.isDisposed) return
     lobbyReady = true
     if (inLobby) lobby.frame()
-  }).catch(() => {})
+  }).catch((error) => { console.error('lobby ready failed', error) })
   const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
   void prepare('kiki')?.catch(() => {})
 
@@ -1123,6 +1137,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     engine.setHardwareScalingLevel(level >= 1 ? 1.45 : 1)
     lobby.setLite(reducedMotion || level >= 2)
     lobby.setEffects(shaderFx(level))
+    lobby.setRaceQuality(level)
     venue.showCrowd(level < 2)
     venue.setFloodlightEffects(shaderFx(level).bloom)
     applyAtmosphere(nightFactor, true)
@@ -1340,6 +1355,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     prepare,
     selectShipCourt,
     walkToShip: lobby.walkToShip,
+    walkToCity: lobby.walkToCity,
     walkToFishing: lobby.walkToFishing,
     setFishingOpen(open) {
       fishingOpen = open
@@ -1469,6 +1485,16 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     rotateLobby: lobby.rotate,
     zoomLobby: lobby.zoomCamera,
     resetLobbyCamera: lobby.resetCamera,
+    startWheelchairRace: lobby.startWheelchairRace,
+    quitWheelchairRace: lobby.quitWheelchairRace,
+    setRaceUnderwaterAudio(underwater) {
+      audio.setMuffled(underwater)
+    },
+    boostWheelchairRace: lobby.boostWheelchairRace,
+    setRaceSteer: lobby.setRaceSteer,
+    setRaceBoost: lobby.setRaceBoost,
+    setRaceCoinListener: lobby.setRaceCoinListener,
+    raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
       if (inLobby) lobby.setMove(x, y, skipIntro)
