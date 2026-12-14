@@ -1209,12 +1209,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch((error) => { console.error('lobby ready failed', error) })
-  // Interactive as soon as the court scene itself can draw; the full lobby
-  // walkway (city, coast, festival dock) builds in the background and the
-  // render loop already guards on lobbyReady / walkway 'open'.
-  const ready = scene.whenReadyAsync()
-  bootReady = ready
+  // Start the walkway build at mount so it runs in parallel with the court
+  // scene and court props instead of after them; the first-load screen still
+  // waits for it, so the walking HUD never covers an unrendered lobby.
+  lobby.warm()
+  const drawable = scene.whenReadyAsync()
+  bootReady = drawable
   void prepare('kiki', true)?.catch(() => {})
+  const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
