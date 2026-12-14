@@ -548,8 +548,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const my = (a.y + b.y) / 2
       const segLen = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.6
       const quat = deckQuat(a.yaw, pitchAt(s + step / 2))
-      const slab = block(elevated ? '#5f6b6d' : '#c9c1b0', mx, my, mz, 3, 0.18, segLen)
+      // Asphalt racing street, painted like the city road was: charcoal
+      // surface, a lighter running lane, cream edge lines and a dashed
+      // yellow centre line.
+      const slab = block('#3c4148', mx, my, mz, 3, 0.18, segLen)
       slab.rotationQuaternion = quat
+      const lane = block('#5b5952', mx, my + 0.095, mz, 2.6, 0.012, segLen - 0.05)
+      lane.rotationQuaternion = quat
+      for (const side of [-1.28, 1.28]) {
+        const edge = block('#d9cdb8', mx + Math.cos(a.yaw) * side, my + 0.1, mz - Math.sin(a.yaw) * side, 0.08, 0.012, segLen - 0.05)
+        edge.rotationQuaternion = quat
+      }
+      if (Math.floor(s / step) % 2 === 0) {
+        const dash = block('#e6c46d', mx, my + 0.1, mz, 0.1, 0.012, segLen * 0.55)
+        dash.rotationQuaternion = quat
+      }
       slabs++
       // Deep edge girders under the deck make the ribbon self-supporting:
       // the sky track floats with no ground pillars at all, so nothing
