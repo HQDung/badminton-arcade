@@ -50,7 +50,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .view-controls, .lobby-zoom { display: flex; gap: 7px; }
 .view-controls { flex-direction: column; align-items: stretch; }
 .view-controls .primary { justify-content: center; }
-.lobby-zoom { position: absolute; right: 12px; top: 12px; }
+.lobby-zoom { position: absolute; left: 12px; top: 12px; }
 .lobby-zoom .view-button { width: 44px; padding: 0; font-size: 21px; }
 @media (min-width: 720px) and (pointer: fine) { .lobby-zoom button:not(:first-child) { display: none; } }
 
@@ -858,16 +858,21 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-chip {
   position: absolute;
   z-index: 5;
-  top: 104px;
+  /* Below the top-right stack (coin row 12..56, passport/map row 64..108). */
+  top: 116px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 140px);
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid #ffdc7955;
-  background: #102023e6;
-  color: #ffdc79;
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: calc(100% - 24px);
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--honey);
+  background: var(--panel);
+  box-shadow: var(--bevel);
+  color: var(--honey);
+  font-size: 12px;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
@@ -877,19 +882,26 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-family: inherit;
   text-align: left;
 }
-.city-passport-button {
+/* Top-right stack row 2: passport + map sit side by side in one flex
+   row under the coin pill, so they can never overlap each other. */
+.city-topbar-actions {
   position: absolute;
   z-index: 6;
   top: 64px;
   right: 12px;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid #ffffff2e;
-  background: #132526c9;
-  color: #f4f9e9;
-  font-size: 11px;
-  font-weight: 800;
+  display: flex;
+  gap: 7px;
+}
+.city-passport-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--rim);
+  background: var(--panel);
+  box-shadow: var(--bevel);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 750;
 }
 .city-toast {
   position: absolute;
@@ -1017,28 +1029,30 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid #ffdc7944;
-  background: #132526c9;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  color: #f4f9e9;
-  font-weight: 850;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--rim);
+  background: var(--panel);
+  box-shadow: var(--bevel);
+  color: var(--cream);
+  font-weight: 750;
 }
 .wallet-pill b { color: #ffdc79; font: 850 14px/1 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .wallet-floater {
   position: absolute;
-  right: 6px;
-  top: 44px;
+  /* Floats to the left of the coin pill, clear of the passport/map row below. */
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
   font-weight: 900;
   font-size: 13px;
+  pointer-events: none;
   animation: coin-float 900ms ease-out forwards;
 }
 .wallet-floater[data-sign="up"] { color: var(--lime); }
 .wallet-floater[data-sign="down"] { color: #ff9a8f; }
-@keyframes coin-float { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-18px); } }
+@keyframes coin-float { from { opacity: 1; transform: translateY(-50%); } to { opacity: 0; transform: translateY(calc(-50% - 18px)); } }
 .wallet-pulse { position: absolute; inset: -4px; border-radius: 999px; border: 2px solid var(--lime); animation: coin-pulse 500ms ease-out forwards; pointer-events: none; }
 @keyframes coin-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
 .wallet-balance { margin: 0 0 12px; font-size: 15px; }
@@ -1093,17 +1107,15 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-session-title[data-game="race"] { background: #4fd6c0; }
 .city-session-title[data-game="fishing"] { background: #7ad0ff; }
 .city-map-button {
-  position: absolute;
-  z-index: 6;
-  top: 64px;
-  right: 96px;
-  min-height: 36px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid #ffffff2e;
-  background: #132526c9;
-  color: #f4f9e9;
-  font-size: 14px;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--rim);
+  background: var(--panel);
+  box-shadow: var(--bevel);
+  color: var(--cream);
+  font-size: 16px;
 }
 .city-map-group { margin-bottom: 10px; }
 .city-map-group h3 {
