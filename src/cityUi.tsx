@@ -127,14 +127,14 @@ export function CityUi({ stop, wallet, owned, quest, passport, onBuy, onPho, onA
         }}>{questChipText(quest)} →</button>
       )}
       {!hideChrome && (
-        <>
+        <div className="city-topbar-actions">
           <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
             📖 {stampCount(passport)}/8
           </button>
           <button className="city-map-button" type="button" onClick={() => { setMapError(null); setMapOpen(true) }} aria-label="Mở bản đồ Bình Minh">
             🗺️
           </button>
-        </>
+        </div>
       )}
       {mapOpen && (
         <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Bản đồ Bình Minh">
