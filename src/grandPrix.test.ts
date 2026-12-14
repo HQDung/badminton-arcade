@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rockBlocks, rockObstacles, sectorAt,
   sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -337,14 +337,20 @@ describe('Grand Prix result rewards', () => {
 })
 
 describe("chase camera height over crests", () => {
+  it("sits close behind the seat like a first-person view", () => {
+    expect(raceCamBack).toBeLessThanOrEqual(2)
+    expect(raceCamHeight).toBeGreaterThanOrEqual(1.4)
+    expect(raceCamHeight).toBeLessThanOrEqual(2)
+  })
+
   it("stays above the highest deck point between camera and chair all lap", () => {
     const length = trackLength()
     for (let s = 0; s < length; s += 7) {
       const chairY = pointAt(s).y + 0.09
       let peak = -Infinity
-      for (let back = 0; back <= 7; back++) peak = Math.max(peak, pointAt(s - back).y)
-      expect(chaseCamY(s, 7, chairY)).toBeGreaterThanOrEqual(peak + 1.6 - 1e-6)
-      expect(chaseCamY(s, 7, chairY)).toBeGreaterThanOrEqual(chairY + 3.2 - 1e-6)
+      for (let back = 0; back <= raceCamBack; back += 0.5) peak = Math.max(peak, pointAt(s - back).y)
+      expect(chaseCamY(s, raceCamBack, chairY)).toBeGreaterThanOrEqual(peak + raceCamClearance - 1e-6)
+      expect(chaseCamY(s, raceCamBack, chairY)).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-6)
     }
   })
 
@@ -352,18 +358,20 @@ describe("chase camera height over crests", () => {
     const flat: readonly TrackPoint[] = [
       { x: 0, z: 0, y: 2 }, { x: 10, z: 0, y: 2 }, { x: 10, z: 10, y: 2 }, { x: 0, z: 10, y: 2 },
     ]
-    expect(chaseCamY(3, 7, 2.09, flat)).toBeCloseTo(2.09 + 3.2)
+    expect(chaseCamY(3, raceCamBack, 2.09, flat)).toBeCloseTo(2.09 + raceCamHeight)
   })
 
   it("lifts over a crest the chair has just crossed", () => {
     const crested: readonly TrackPoint[] = [
       { x: 0, z: 0, y: 0 }, { x: 10, z: 0, y: 10 }, { x: 20, z: 0, y: 0 }, { x: 10, z: 10, y: 0 },
     ]
-    // Chair just past the 10 m peak, camera 7 m behind it: the plain
-    // chair-relative height would sit well below the crest deck.
+    // Chair climbing toward the 10 m peak, cockpit camera just behind it:
+    // the camera must still clear the highest deck between it and the chair.
     const s = 13
     const chairY = pointAt(s, crested).y + 0.09
-    expect(chaseCamY(s, 7, chairY, crested)).toBeGreaterThanOrEqual(10 + 1.6 - 1e-6)
+    let peak = -Infinity
+    for (let back = 0; back <= raceCamBack; back += 0.25) peak = Math.max(peak, pointAt(s - back, crested).y)
+    expect(chaseCamY(s, raceCamBack, chairY, crested)).toBeGreaterThanOrEqual(peak + raceCamClearance - 1e-6)
   })
 })
 

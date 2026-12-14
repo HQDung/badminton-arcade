@@ -2069,7 +2069,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const uwObserver = scene.onBeforeRenderObservable.add(() => updateUnderwaterFx(performance.now()))
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(uwObserver))
 
-  const observer = scene.onBeforeRenderObservable.add(() => {
+  // Stepped by the lobby once per frame BEFORE it places the race camera,
+  // so the camera and the chair are drawn from the same pose. Stepping from
+  // onBeforeRender instead ran after the camera was placed, leaving the
+  // camera one frame behind the chair — invisible from far away, but from
+  // the close cockpit view the chair juddered against the frame.
+  function stepRaceFrame() {
     if (!racing) return
     const now = performance.now()
     if (countdownUntil > 0) {
@@ -2090,8 +2095,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     stepDrive(dt)
     if (drive[0].total < raceDistance) return
     finishRace(now)
-  })
-  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer))
+  }
 
   function startRace(): Promise<RaceResult> {
     if (racePromise) return racePromise
@@ -2106,5 +2110,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, boostRace, setSteer, setBoost, racerPose, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
 }

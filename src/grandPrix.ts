@@ -463,7 +463,15 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
 
 const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 
-// Chase-camera height at arc distance s: normally chairY + height, but never
+// Race camera sits just behind and above the driver's seat, close enough
+// to read as a first-person view over the chair rather than a distant
+// chase view. The short distance behind keeps the crest lift small too:
+// only deck between the seat and the camera can block the view.
+export const raceCamBack = 1.8
+export const raceCamHeight = 1.7
+export const raceCamClearance = 1.6
+
+// Race-camera height at arc distance s: normally chairY + height, but never
 // below the highest deck point between the camera (dist behind the chair)
 // and the chair, plus clearance. Without this, cresting a rise on the
 // roller-coaster sections drops the camera behind the crest and the ribbon
@@ -473,8 +481,8 @@ export function chaseCamY(
   dist: number,
   chairY: number,
   points: readonly TrackPoint[] = grandPrixPath,
-  height = 3.2,
-  clearance = 1.6,
+  height = raceCamHeight,
+  clearance = raceCamClearance,
 ): number {
   const behind = Math.max(0, dist)
   const steps = Math.max(1, Math.ceil(behind))
