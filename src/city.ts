@@ -1048,8 +1048,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(teal, -53.95, 2.0, z, 0.3, 0.12, 0.3)
   }
   block(teal, -53.95, 2.55, squareZ - 0.05, 0.26, 0.2, 7.85)
-  signs.push(gymSign(scene, geometry, 'KHU DƯỠNG LÃO BÌNH MINH', '#ffe6b8',
-    -53.78, 2.55, squareZ - 0.05, 6.2, 0.66, Math.PI / 2))
 
   // Fountain: a chunky stone basin with a tiered centre and a slim water jet.
   {
@@ -1340,15 +1338,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     {
       block('#d9c9a8', -55, 0.02, 32.6, 5, 0.015, 9.2)
       block('#cbb894', -55, 0.028, 32.6, 4.4, 0.008, 8.8)
-      // Junction sign at the street kerb, facing east down the street so
-      // walkers coming from the bridge see where to turn north.
-      for (const side of [-1, 1]) block('#6b4b32', -52.2, 0.95, 29.5 + side * 1.15, 0.16, 1.9, 0.16)
-      block('#8a5a3b', -52.2, 1.5, 29.5, 0.1, 1.15, 2.6)
-      signs.push(gymSign(scene, geometry, 'SÂN ĐUA XE LĂN', '#ffe6b8', -52.08, 1.62, 29.5, 2.4, 0.55, Math.PI / 2))
-      // Side sign midway up the path, facing walkers coming from the street.
-      for (const px of [-58.2, -55.8]) block('#6b4b32', px, 0.95, 34.5, 0.16, 1.9, 0.16)
-      block('#8a5a3b', -57, 1.5, 34.5, 2.6, 1.15, 0.1)
-      signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#d3f65a', -57, 1.62, 34.38, 2.4, 0.55, Math.PI))
     }
 
     const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
