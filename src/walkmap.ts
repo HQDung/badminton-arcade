@@ -463,9 +463,6 @@ export const scenery = {
     around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
   bike: around(-14.6, 25.65, 1.02, 0.69),
   trees: [
-    { kind: 'round', x: -8.85, z: 25.25, size: 1.18 },
-    { kind: 'round', x: -11.1, z: 31.8, size: 0.9 },
-    { kind: 'conifer', x: -16.7, z: 28.1, size: 1 },
     { kind: 'conifer', x: -16.2, z: 23.1, size: 0.9 },
     { kind: 'slender', x: -17.1, z: 32.3, size: 1.29 },
     // Keep the two decorative background trees last.
