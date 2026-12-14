@@ -1,4 +1,6 @@
 import { tripTurnRate } from './lobbyCamera.hot'
+import { animate,reactNpc,type Actor } from './social.hot'
+import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './courtFinish'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -162,7 +164,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   const player = new TransformNode('lobby player', scene)
   const model = new TransformNode('lobby player model', scene)
-  model.parent = player
+  const pivot=new TransformNode('action pivot',scene)
+  pivot.parent=player
+  model.parent = pivot
   const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
   athlete.racket.setEnabled(false)
@@ -363,7 +367,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
     if (compareDuck) {
-      const duck = makeDuck(scene, geometry, player)
+      const duck = makeDuck(scene, geometry, pivot)
       return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
     }
     const { loadRiggedAthlete } = await import('./rigged')
@@ -372,7 +376,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       human.dispose()
       throw new Error('Lobby scene closed')
     }
-    human.attachWalker(player, (anchor) => makeSling(scene, geometry, anchor, false))
+    human.attachWalker(pivot, (anchor) => makeSling(scene, geometry, anchor, false))
     return { enable: human.enable, walk: makeLobbyHumanPose(human.update) }
   }
   let open = false
@@ -698,6 +702,59 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  const local:Actor={root:pivot,body:athlete,action:null,since:0,seq:0}
+  let peer:Actor|undefined, remote:Pose|null=null
+  let neighbor:TransformNode|undefined, reaction:Gesture='Jump', reacted=-Infinity
+  function nearby(){
+    let nearest:TransformNode|undefined, distance=2.1
+    for(const n of scene.transformNodes){
+      if(!n.name.startsWith('neighbor:')||!n.isEnabled())continue
+      const dx=n.position.x-player.position.x,dz=n.position.z-player.position.z,d=Math.hypot(dx,dz)
+      if(d<distance&&dx*Math.sin(player.rotation.y)+dz*Math.cos(player.rotation.y)<.25){nearest=n;distance=d}
+    }
+    return nearest
+  }
+  function nameTag(root: TransformNode, text: string) {
+    const plate=CreatePlane('social label',{width:1.45,height:.38},scene)
+    plate.parent=root;plate.position.y=2.15;plate.billboardMode=Mesh.BILLBOARDMODE_ALL;plate.isPickable=false
+    const label=new DynamicTexture(text,{width:256,height:64},scene,false)
+    label.drawText(text,null,46,'bold 38px sans-serif','#d3f65a','#151f33',true)
+    const mat=paint('social label '+text,'#ffffff')
+    mat.emissiveTexture=label;mat.disableLighting=true;plate.material=mat
+  }
+  const social={
+    target:()=>remote&&Math.hypot(remote.x-player.position.x,remote.z-player.position.z)<2.1?'Friend':nearby()?.name.slice(9),
+    pose:():Pose=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,action:local.action,seq:local.seq}),
+    perform(a:Gesture|null){
+      const now=performance.now()
+      if(a&&now-local.since<250&&local.seq)return
+      pivot.rotation.setAll(0);pivot.position.setAll(0)
+      local.action=a===local.action?null:a;local.seq++;local.since=now;dirty=true
+      walkPose(distance,false)
+      if(!a||!local.action||now-reacted<1600)return
+      if(remote&&Math.hypot(remote.x-player.position.x,remote.z-player.position.z)<2.1)return
+      neighbor=nearby()
+      if(neighbor){reaction=a;reacted=now;return neighbor.name.slice(9)}
+    },
+    receive(p:Pose|null){
+      dirty=true
+      if(!p){peer?.root.setEnabled(false);remote=null;return}
+      if(!peer){
+        const root=new TransformNode('city friend',scene),skin=new TransformNode('friend skin',scene)
+        skin.parent=root
+        nameTag(root,'Friend')
+        const body=makeAthlete(scene,geometry,skin,true)
+        skin.position.z=-body.baseZ;body.racket.setEnabled(false)
+        peer={root,body,action:null,since:0,seq:-1}
+      }
+      peer.root.setEnabled(true)
+      if(!remote)peer.root.position.set(p.x,p.y,p.z)
+      if(!remote||peer.seq!==p.seq||!p.action){
+        peer.root.rotation.set(0,p.yaw,0);peer.action=p.action;peer.seq=p.seq;peer.since=performance.now()
+      }
+      remote=p
+    }
+  }
   let lastExpression = -Infinity
   function render(elapsed: number, now: number) {
     let walking = false
@@ -813,6 +870,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
       if (onDeckNow && !reduceShipMotion) dirty = true
     }
+    if(animate(local,now,walking,null,frameDt))dirty=true
+    if(peer&&remote){animate(peer,now,false,remote,frameDt);dirty=true}
+    if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
     dirty = false
     scene.render()
@@ -915,7 +975,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot),
+  return { social, walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot),
     // Auto-walk to a map place; false when no route exists.
     walkToCity(x: number, z: number) {
       move(x, z)

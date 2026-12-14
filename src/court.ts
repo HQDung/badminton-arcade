@@ -116,6 +116,7 @@ export type GameController = {
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
+  social: ReturnType<typeof makeLobby>['social']
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1588,6 +1589,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (inLobby) lobby.setMove(x, y, skipIntro)
     },
     clearLobbyKeys: lobby.clearKeys,
+    social: lobby.social,
     stepReceiver(direction) {
       moveReceiver((Math.round(receiverTarget / receiveSpacing) + direction) * receiveSpacing)
     },

@@ -7,6 +7,8 @@ Game cầu lông 3D **mobile-first**, chơi một tay ngay trên trình duyệt 
 
 ## Tính năng chính
 
+- **[Bình Minh Arcade](docs/SOCIAL-ARCADE.md)** — Bấm Arcade hoặc M để chơi Skyline Duel một mình hoặc 1v1, chơi Five in a Row với máy hoặc tự luyện, vào thành phố chung và đổi phím. Mở Actions để tương tác với bạn bè và cư dân. Chế độ online cần máy chủ WebSocket.
+
 - **[Sunset Catch](docs/SUNSET-CATCH.md)** — Chọn **Fish** ở quảng trường để chơi 68 màn Adventure tại 17 vùng nước. Chạm mặt nước để quăng hoặc thu cần, giữ và thả theo nhịp khi gặp boss. Mở **Stages** để xem bộ sưu tập, thử thách ngày hoặc chuyển sang Free Fishing.
 
 - **Vào sân:** Đi từ quảng trường ngoài trời qua cổng sân, chọn đấu với **Kiki** hoặc đấu **1vs1** qua phòng online.

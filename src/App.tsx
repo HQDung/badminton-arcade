@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { ArcadeHub, type ArcadeGame } from './ArcadeHub'
+import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
 import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
@@ -164,6 +166,9 @@ function rallyMessage(state: RallyState) {
 const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxel'
 
 export function App() {
+  const [keys,setKeys]=useState(bindings)
+  const [hubOpen,setHubOpen]=useState(false)
+  const launchArcade = useRef<((game: ArcadeGame) => void) | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
@@ -472,19 +477,22 @@ export function App() {
   }, [menuOpen, courtMenu.step])
 
   useEffect(() => {
-    if (!walking || menuOpen || fishingOpen) return
+    if (!walking || menuOpen || fishingOpen || hubOpen) return
     const surface = canvas.current!
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if (event.code === 'KeyE') {
-        if (!event.repeat) enterButton.current?.click()
-      } else if (walkKeys.has(event.code)) {
+      if(event.defaultPrevented||document.querySelector('main [role="dialog"]')||event.target instanceof HTMLInputElement)return
+      const code=mapped(keys,raceRunning?'Race':'City',event.code)
+      if (code === 'KeyE') {
+        if (!event.repeat) (document.getElementById('city-action-pill')??enterButton.current)?.click()
+      } else if (walkKeys.has(code)) {
         event.preventDefault()
-        controller.current?.setLobbyKey(event.code, true)
+        controller.current?.setLobbyKey(code, true)
       }
     }
     function keyUp(event: KeyboardEvent) {
-      if (walkKeys.has(event.code)) controller.current?.setLobbyKey(event.code, false)
+      const code=mapped(keys,raceRunning?'Race':'City',event.code)
+      if (walkKeys.has(code)) controller.current?.setLobbyKey(code, false)
     }
     function clear() {
       controller.current?.clearLobbyKeys()
@@ -512,22 +520,23 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen, fishingOpen])
+  }, [walking, menuOpen, fishingOpen, hubOpen, keys, raceRunning])
 
   useEffect(() => {
     courtGesture.current = null
     if (!canSwing || pvp.active) return
     function move(event: KeyboardEvent) {
+      const code=mapped(keys,'Badminton',event.code)
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
-        (event.code !== 'ArrowLeft' && event.code !== 'ArrowRight')) return
+        (code !== 'ArrowLeft' && code !== 'ArrowRight')) return
       event.preventDefault()
       if (event.repeat) return
       controller.current?.unlockAudio()
-      controller.current?.stepReceiver(event.code === 'ArrowLeft' ? -1 : 1)
+      controller.current?.stepReceiver(code === 'ArrowLeft' ? -1 : 1)
     }
     window.addEventListener('keydown', move)
     return () => window.removeEventListener('keydown', move)
-  }, [phase, movement, canSwing, pvp.active])
+  }, [phase, movement, canSwing, pvp.active, keys])
 
   async function start(
     rival: Opponent,
@@ -1177,8 +1186,10 @@ export function App() {
     requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
   }
 
+  const arcadeController = walking && !menuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
+
   return (<>
-    <main inert={fishingOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
+    <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
       {!walking && phase !== 'loading' && <header className="masthead">
@@ -1272,6 +1283,7 @@ export function App() {
               {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
             </p>}
             <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
+              onPlay={arcadeController ? (mode) => launchArcade.current?.(mode) : undefined}
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
               onAdvance={advanceCity}
@@ -1667,6 +1679,7 @@ export function App() {
       )}
 
     </main>
+    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
     {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
   </>)
 }

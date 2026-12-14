@@ -1,0 +1,9 @@
+{
+  "units":"m", "formaToGlb":["+X","+Z","-Y"],"localOrigin":[0,0,0],"sceneOrigin":[0,0,0],
+  "triangles":218,"bounds":{"min":[-2,-0.58,-1],"max":[2,0.68,1.01]},
+  "materials":[
+    {"name":"lagoon","color":[0.025,0.15,0.22],"metallic":0,"roughness":0.8},
+    {"name":"lantern","color":[1,0.64,0.16],"metallic":0,"roughness":0.8},
+    {"name":"mint","color":[0.12,0.8,0.68],"metallic":0,"roughness":0.8}
+  ],"anchors":{"roof":[0,0.68,0]},"surfaceProbes":[{"anchor":"roof","direction":[0,-1,0],"distance":0.1,"material":"mint"}]
+}
