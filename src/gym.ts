@@ -21,7 +21,7 @@ export function makeStadiumLighting(scene: Scene) {
   // Open-air Minecraft stadium lighting transitioning smoothly from golden coastal sunset (0) to starry night (1).
   const dayAmbient = color('#f0d8eb')
   const nightAmbient = color('#94b2e6')
-  const dayGround = color('#655687')
+  const dayGround = color('#574b87')
   const nightGround = color('#2d4a5e')
   const daySun = color('#ffb263')
   const nightSun = color('#fff6e8')
@@ -32,7 +32,7 @@ export function makeStadiumLighting(scene: Scene) {
   ambient.intensity = 0.86
   ambient.diffuse = dayAmbient.clone()
   ambient.groundColor = dayGround.clone()
-  const sun = new DirectionalLight('stadium daylight sun', vector(-0.16, -0.32, 0.93), scene)
+  const sun = new DirectionalLight('stadium daylight sun', vector(0.32, -0.48, 0.87), scene)
   sun.intensity = 1.14
   sun.diffuse = daySun.clone()
   // Back/rim key light separating voxel character faces & edges from the green court in both afternoon and night.
@@ -40,7 +40,7 @@ export function makeStadiumLighting(scene: Scene) {
   rim.intensity = 0.38
   rim.diffuse = dayRim.clone()
   const courtFill = new PointLight('stadium night court light', vector(0, 9.2, 0.4), scene)
-  courtFill.diffuse = color('#fff6e0')
+  courtFill.diffuse = color('#ffdfa5')
   courtFill.range = 24
   courtFill.intensity = 0
 
@@ -48,12 +48,12 @@ export function makeStadiumLighting(scene: Scene) {
     const t = Math.max(0, Math.min(1, night))
     Color4.LerpToRef(daySky, nightSky, t, scene.clearColor)
     Color3.LerpToRef(dayFog, nightFog, t, scene.fogColor)
-    ambient.intensity = 0.88 - t * 0.33
+    ambient.intensity = 0.73 - t * 0.18
     Color3.LerpToRef(dayAmbient, nightAmbient, t, ambient.diffuse)
     Color3.LerpToRef(dayGround, nightGround, t, ambient.groundColor)
     sun.intensity = 1.10 - t * 0.24
     Color3.LerpToRef(daySun, nightSun, t, sun.diffuse)
-    rim.intensity = 0.38 + t * 0.28
+    rim.intensity = 0.47 + t * 0.19
     Color3.LerpToRef(dayRim, nightRim, t, rim.diffuse)
     courtFill.intensity = t * 0.72
   }

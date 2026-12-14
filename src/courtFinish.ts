@@ -20,13 +20,15 @@ export class CourtFinish extends MaterialPluginBase {
         vec2 grain = floor(court * 52.0);
         float detail = 1.0 - smoothstep(0.012, 0.044, length(fwidth(court)));
         float fleck = fract(52.982 * fract(dot(grain, vec2(0.06711, 0.00584)))) - 0.5;
-        baseColor.rgb *= 0.88 + 0.09 * stripe + 0.17 * pool - 0.13 * edge + 0.08 * detail * fleck;
+        baseColor.rgb *= 0.86 + 0.064 * stripe + 0.22 * pool - 0.17 * edge + 0.12 * detail * fleck;
         // Project the tape and mesh towards the near baseline with a soft penumbra.
+        float wear = length((abs(court) - vec2(1.85,4.65)) * vec2(1.6,0.85));
+        baseColor.rgb += vec3(0.026,0.021,0.012) * (1.0 - smoothstep(0.1,1.6,wear)) * (0.7 + fleck * detail);
         float netShade = smoothstep(0.78, 1.03, court.y) * (1.0 - smoothstep(1.66, 1.90, court.y));
         baseColor.rgb *= 1.0 - 0.105 * netShade - 0.11 * (1.0 - smoothstep(0.0, 0.09, abs(court.y - 1.77)));`,
       CUSTOM_FRAGMENT_BEFORE_FOG: `
-        float sheen = 1.0 - smoothstep(0.0, 1.4, abs(court.x + 0.22 + court.y * 0.065));
-        color.rgb += vec3(0.095, 0.077, 0.043) * sheen * smoothstep(-1.0, 5.0, -court.y);`,
+        float sheen = 1.0 - smoothstep(0.0, 1.4, abs(court.x + 0.55 - court.y * 0.24));
+        color.rgb += vec3(0.15, 0.092, 0.036) * sheen * smoothstep(-1.0, 5.0, -court.y);`,
     }
   }
 }

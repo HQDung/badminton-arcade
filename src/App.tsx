@@ -1531,7 +1531,9 @@ export function App() {
         )}
         {phase === 'playing' && <div className={`lesson-cue${pvp.active ? ' pvp-cue' : ''}`} role="status">
           {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
-            data-dir={cueDir} data-hit={hitAccent}>
+            key={rally?.phase === 'return' ? rally.shot.at : playCue}
+            data-dir={cueDir} data-hit={hitAccent} data-fly={!reduced && !!soloAccent}
+            data-compact={!pvp.active && shownStreak >= 3 && !showGesture}>
             {playCue}
           </span>}
           {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}

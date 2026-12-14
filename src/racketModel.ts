@@ -54,6 +54,9 @@ async function prepareRacket(scene: Scene, grip: TransformNode, forma: boolean, 
         if (material instanceof PBRMaterial) material.albedoColor.scaleToRef(0.15, material.emissiveColor)
       }
       const frame = asset.materials.find(material => material.name === 'racket sea glass')
+      if (frame instanceof PBRMaterial) frame.roughness = 0.25
+      const strings = asset.materials.find(material => material.name === 'racket ivory strings')
+      if (strings instanceof PBRMaterial) strings.albedoColor.scaleToRef(0.31, strings.emissiveColor)
       if (frame instanceof PBRMaterial) setReadyGlow = (ready) => {
         if (ready) frame.emissiveColor.set(0.72, 0.35, 0.06)
         else frame.albedoColor.scaleToRef(0.15, frame.emissiveColor)
