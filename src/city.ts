@@ -1601,7 +1601,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0, stuck: false, visYaw: 0, yawTrack: 0 }))
   const npcSpeeds = [0, 8.3, 8.7]
   const gpRocks = rockObstacles()
-  const playerPose = { x: 0, y: 0, z: 0, yaw: 0 }
+  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0 }
   let steerInput = 0
   let boostHeld = false
   let boostUntil = 0
@@ -1687,6 +1687,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       playerPose.y = sample.y + 0.09
       playerPose.z = z
       playerPose.yaw = yaw
+      playerPose.dist = drive[index].total
       // Splash burst the moment the chair breaks the surface either way.
       if (racing && drive[0].total > 0 && wasUnder !== (playerPose.y < SEA_Y)) triggerSplash(x, z)
     }
