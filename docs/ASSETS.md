@@ -105,3 +105,6 @@ Bộ SVG gốc của Badminton Arcade trong `src/assets/fishing/voxel/`, kiểm 
 ### Cozy Voxel HUD
 
 Biểu tượng gốc của Badminton Arcade trong `src/assets/activities.svg` gồm quả cầu, tàu và cá. `public/favicon.svg` dùng lại hình quả cầu trên nền xanh đêm. `src/assets/court-cues.svg` chứa bàn tay hướng dẫn vuốt và lửa Fire Smash.
+## Skyline Duel — Harbor
+
+Original coastal floor: `src/assets/skyline/forma/harbor.forma`, spec `src/assets/skyline/harbor.json`, packed `harbor.glb` (13,356 bytes, 218 triangles). `src/harbor.ts` projects the front-facing geometry once per game for the two towers. CSS provides a fallback while loading or on failure.

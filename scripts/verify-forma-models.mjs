@@ -15,6 +15,7 @@ const assets = process.argv[2] ?? repoAssets
 const reference = process.argv[3]
 const previousModels = ['court/umpire-chair', 'club/juice-stand']
 const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage']
+models.push('skyline/harbor')
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

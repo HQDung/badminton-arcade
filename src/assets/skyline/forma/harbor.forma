@@ -1,0 +1,4 @@
+shell = box(3.92,1.9,1.16) | mat("lagoon",color=(0.025,0.15,0.22),metallic=0,roughness=0.8)
+pane = box(0.46,0.1,0.64) | mat("lantern",color=(1,0.64,0.16),metallic=0,roughness=0.8)
+trim = box(4,2,0.18) | mat("mint",color=(0.12,0.8,0.68),metallic=0,roughness=0.8)
+harbor = shell | add(pane,at=[(-1.5,-0.96,0),(-0.75,-0.96,0),(0,-0.96,0),(0.75,-0.96,0),(1.5,-0.96,0)]) | add(trim,at=(0,0,0.59))
