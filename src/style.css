@@ -350,11 +350,15 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
 /* Compact in-race chrome: slim top-centre status bar with the quit
    button. On phones the walking thumbstick steers instead (see the
-   stick hint). Nothing here covers the centre of the chase view. */
+   stick hint). Nothing here covers the centre of the chase view.
+   The bar sits below the top button row (lobby zoom at the left and
+   the wallet pill at the right, both 44px tall ending at 56px): at
+   the old top offset its near-full width ran straight over them,
+   worst on phones where it spanned almost the whole screen. */
 .race-hudbar {
   position: absolute;
   z-index: 5;
-  top: 10px;
+  top: 64px;
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, calc(100% - 24px));
@@ -368,7 +372,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12.5px;
   pointer-events: none;
 }
-.race-hudbar .race-progress { margin-top: 0; }
+.race-hudbar .race-progress { margin-top: 0; margin-right: 78px; }
 .race-hudbar > span { padding-right: 78px; }
 .race-quit {
   position: absolute;
