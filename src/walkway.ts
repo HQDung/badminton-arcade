@@ -277,7 +277,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sideRail(-25, 25.2, 27.7)
   sideRail(-25, 31.5, 35.2)
   for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
-  for (const z of [festivalWalk.z0, festivalWalk.z1]) block('#ab7b56', -22, 0.66, z, 6, 0.14, 0.12)
+  // Only the far edge keeps a rail: the near edge is the way in from the pier.
+  block('#ab7b56', -22, 0.66, festivalWalk.z1, 6, 0.14, 0.12)
   const dockDetails = new TransformNode('festival dock details', scene)
   const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
     const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
