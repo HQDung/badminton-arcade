@@ -207,8 +207,8 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.restore()
     return true
   }
-  if (row === 3 || (f.species === 'Jellyfish' || f.species === 'Glow Squid') && ready || f.luredUntil && f.luredUntil > t) {
-    c.strokeStyle = row === 3 ? '#ffa9b0' : '#b1fff3'
+  if (row === 3) {
+    c.strokeStyle = '#ffa9b0'
     c.lineWidth = 1
     c.beginPath(); c.arc(0, 0, 13, 0, 2 * Math.PI); c.stroke()
   }
@@ -246,12 +246,10 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
     drawModel(c, source, column, row, frame, 0, 0)
   }
+  // Mark special mission credit only. Ordinary availability uses the blocked badge below.
   if (!hooked && !boss && !f.tool && ready && (
-    run.stage === 35 || run.stage === 73 || run.stage === 71 || run.stage === 75 || run.stage === 87 ||
-    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x) ||
-    run.stage === 90 && v.until > t && Math.abs(f.x - 320) >= 166 ||
-    run.stage === 43 || run.stage === 23 || run.stage === 89 && Math.abs(f.x - 320) < 166)) {
-    // Gold denotes a valid objective. The green aim ring is reserved for Perfect.
+    run.stage === 73 || run.stage === 75 || (f.luredUntil ?? 0) > t ||
+    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x))) {
     c.strokeStyle = '#ffdf74'
     c.lineWidth = 1.8
     c.beginPath()
@@ -263,7 +261,13 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.moveTo(-5, -17)
       c.lineTo(0, -17 + dir * 5)
       c.lineTo(5, -17)
-    } else c.arc(0, 0, 14, 0, Math.PI * 2)
+    } else {
+      c.moveTo(0, -20)
+      c.lineTo(4, -16)
+      c.lineTo(0, -12)
+      c.lineTo(-4, -16)
+      c.closePath()
+    }
     c.stroke()
   }
   if (f.tool === 'pin' && run.stage === 86 && Math.abs(current(run.stage, t)) >= 0.7) {
@@ -295,10 +299,6 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (v.marked === f && !hooked) {
     c.strokeStyle = ready ? '#ffe373' : '#fff5c2'
-    c.lineWidth = 1.6
-    c.beginPath()
-    c.arc(0, 0, 17, 0, Math.PI * 2)
-    c.stroke()
     c.fillStyle = c.strokeStyle
     c.fillRect(-4, -21, 8, 3)
     c.fillRect(-2, -18, 4, 3)

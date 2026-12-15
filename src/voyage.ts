@@ -47,8 +47,8 @@ export const coasts: Coast[] = [
     challenge: 'perfect', target: 3, hint: 'Cast on green as they leave the reef.',
     boss: 'Crown Wrasse', pulls: 3, tell: 'Fill each pull to crack the armor.', rhythm: [1970, 590, 2370, 910] },
   { name: 'Jelly Cove', spot: 'night', pace: 0.92, tint: '#a45dff48', color: '#f5a4ff',
-    species: 'Jellyfish', lesson: 'Touch glowing halos to take photos.', tool: 'float', task: 'Lit photos', uses: 4,
-    challenge: 'combo', target: 4, hint: 'Photograph four glowing bells in a row.',
+    species: 'Jellyfish', lesson: 'Tap to photograph jellyfish without a minus sign.', tool: 'float', task: 'Lit photos', uses: 4,
+    challenge: 'combo', target: 4, hint: 'Photograph four in a row. Avoid the minus sign.',
     boss: 'Moon Jelly', pulls: 3, tell: 'Stay off red until the shock ends.', rhythm: [2220, 740, 2040, 610] },
   { name: 'Kelp Forest', spot: 'river', pace: 0.92, tint: '#18a96548', color: '#ffdf54',
     species: 'Seahorse', lesson: 'Follow the kelp as the current turns.', tool: 'pin', task: 'Still catches', uses: 4,
@@ -115,8 +115,8 @@ export const coasts: Coast[] = [
     challenge: 'perfect', target: 4, hint: 'Time the green ring after each turn.',
     boss: 'Coral Emperor', pulls: 5, rehook: true, tell: 'Tap it across the reef.', rhythm: [2450, 880, 1880, 450] },
   { name: 'Abyssal Trench', habitat: 'abyss', spot: 'night', pace: 0.94, tint: '#05062895', color: '#70ffd9',
-    species: 'Glow Squid', lesson: 'Hook the squid when it lights up.', tool: 'float', task: 'Lit catches', uses: 4,
-    challenge: 'combo', target: 4, hint: 'Wait for each pulse of light.',
+    species: 'Glow Squid', lesson: 'Hook the squid when the minus sign disappears.', tool: 'float', task: 'Lit catches', uses: 4,
+    challenge: 'combo', target: 4, hint: 'Wait for the minus sign to disappear.',
     boss: 'Abyss Kraken', pulls: 5, tell: 'Hook after the double flash.', rhythm: [2340, 830, 2210, 520] },
   { name: 'Sunset Horizon', habitat: 'sunset', spot: 'sea', pace: 1.12, tint: '#ff954434', color: '#ffc243',
     species: 'Sun Skipper', lesson: 'Watch the rise and fall of each leap.', tool: 'sinker', task: 'Fast catches', uses: 3,
@@ -154,7 +154,7 @@ export const voyageStages = coasts.flatMap((coast, index): Stage[] => {
   if (species === 'Meteor Fish') levels[2] = { ...levels[2], name: 'Star relay', goal: 'Two streaks of 3',
     target: 6, tip: 'Catch three in a row twice. Your first set stays safe.' }
   if (species === 'Catfish') levels[2] = { ...levels[2], name: 'Flash catch', goal: 'After lightning',
-    metric: 'task', target: 3, tip: 'Catch one fish per flash while the rings glow.' }
+    metric: 'task', target: 3, tip: 'Catch one fish per flash before the minus signs return.' }
   if (coast.habitat === 'bamboo') levels[2] = { ...levels[2], name: 'Cross the reeds', goal: 'Alternate sides',
     metric: 'task', target: 4, tip: 'Start on either side. Switch sides after each catch.' }
   if (coast.habitat === 'moon') {

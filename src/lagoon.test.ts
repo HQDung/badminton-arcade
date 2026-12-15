@@ -7,6 +7,8 @@ import { Scene } from '@babylonjs/core/scene'
 import { afterEach, expect, it, vi } from 'vitest'
 import { type Lagoon, blockSchool, configureLagoon, loadSchool, loadVoyage, selectVoyage } from './lagoon'
 import { actorCell, drawActor, renderLagoon, voyageColumn } from './lagoon.hot'
+import { route } from './adventure'
+import { drawVoyageActor } from './voyageArt.hot'
 import { drawFishing } from './fishingArt.hot'
 import { pondRun } from './fishing'
 import { pondStages } from './pond.hot'
@@ -374,4 +376,21 @@ it('extends a full spring and projects a widening beam without a cable', async (
   expect(catchLift(.25, .34)).toBe(0)
   expect(catchLift(.75, .34)).toBeGreaterThan(0)
   expect(catchLift(1, .34)).toBe(1)
+})
+
+it.each([20, 24])('shows only blocked badges for availability in map %i', number => {
+  const run = pondRun(42, progress, route[number - 1])
+  const fish = run.fish[0]
+  const arc = vi.fn()
+  const noop = () => {}
+  const ctx = new Proxy({ arc }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  const draw = () => drawVoyageActor(ctx, null, {} as HTMLCanvasElement, run, fish, 1, 0)
+  fish.x = 200
+  fish.offset = 3
+  expect(draw()).toBe(true)
+  expect(arc).not.toHaveBeenCalled()
+  fish.x = 320
+  fish.offset = 0
+  draw()
+  expect(arc).toHaveBeenCalledExactlyOnceWith(10, -8, 3.5, 0, 2 * Math.PI)
 })
