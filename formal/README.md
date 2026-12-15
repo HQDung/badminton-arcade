@@ -8,35 +8,37 @@
 ## Run
 
 ```sh
-bash formal/check.sh            # safe invariants: must pass
-bash formal/check.sh --findings # counterexamples: must find violations
+bash formal/check.sh   # every invariant in PvpRoom.cfg must hold
 ```
 
 The script uses Java and downloads TLA+ tools v1.8.0 (`tla2tools.jar`, SHA-256
 checked) into `formal/.tla/` when `TLA2TOOLS_JAR` is not set. The jar is not
 committed.
 
-Result at commit `236a5d4` (current `main` when this audit ran):
+Result on the C9/C10 fix branch based on `7ea4a79`:
 
-- Safe config `PvpRoom.cfg` (MaxShot = 3): 343 distinct states (1692 generated),
+- Config `PvpRoom.cfg` (MaxShot = 3): 330 distinct states (1600 generated),
   depth 17, no error for `TypeOK`, `ConnectedExists`, `SlotFlagsPresent`,
-  `ShotLifecycle`, `FlagDiscipline`, `Alternation`.
-- `PvpRoom-ready.cfg`: counterexample for `ReadyStartsMatch`.
-- `PvpRoom-rematch.cfg`: counterexample for `RematchStartsMatch`.
-
-Both counterexamples are also reproduced against the real engine in
-`src/invariants.test.ts` (search for `C9` and `C10`). The engine audit also
-records two room-level findings that are outside or only incidental to this
-one-room state model: self-join ghost room (`C18`, socket membership/map
-cleanup) and a finished room accepting a fresh joiner (`C19`, visible in the
-model as `Join` keeping `Finished`; no named TLC invariant).
+  `ShotLifecycle`, `FlagDiscipline`, `Alternation`, `ReadyStartsMatch`,
+  `RematchStartsMatch`.
+- `ReadyStartsMatch` and `RematchStartsMatch` were the C9/C10 counterexamples
+  before the reconnect branch called the shared `maybeStartMatch` check; they
+  now hold because `Reconnect` runs the same `ReadyToStart`/`StartMatchNext`
+  step as `SetReady` and `Rematch`.
+- Both properties are also checked against the real engine in
+  `src/invariants.test.ts` (search for `C9` and `C10`). The engine audit also
+  records two room-level findings that are outside or only incidental to this
+  one-room state model: self-join ghost room (`C18`, socket membership/map
+  cleanup) and a finished room accepting a fresh joiner (`C19`, visible in the
+  model as `Join` keeping `Finished`; no named TLC invariant).
 
 ## What the model covers
 
 - One room with `host` and `guest` slots; `present`, `connected`, `ready`,
   `rematch`, and a grace-timer flag per slot.
 - `NewRoom`, `Join`, `Disconnect`, `Reconnect`, `Leave`, `Timeout`, `SetReady`,
-  `SwingGood`, `SwingBad`, `TimeoutShot`, `Rematch`.
+  `SwingGood`, `SwingBad`, `TimeoutShot`, `Rematch`. `SetReady`, `Rematch` and
+  `Reconnect` all use `ReadyToStart` before starting the next match.
 - `shotId` is bounded by `MaxShot = 3`; streak is bounded by the same shot cap.
   The invariants do not depend on the exact value of `MaxShot`; 3 keeps the
   state graph small. Re-run with a larger `MaxShot` if a change touches shot
@@ -51,7 +53,7 @@ model as `Join` keeping `Finished`; no named TLC invariant).
 |---|---|
 | `NewRoom` | `handleMessage` `create_room` |
 | `Join` | `handleMessage` `join_room` open-role branch |
-| `Reconnect` | `handleMessage` `join_room` reconnect-token branch |
+| `Reconnect` | `handleMessage` `join_room` reconnect-token branch + `maybeStartMatch` |
 | `Disconnect` | `handleClose` |
 | `Timeout` | `handleClose` disconnect timer / `removePlayerFromRoom` |
 | `Leave` | `handleMessage` `leave` / `detachSocketIfPresent` |
@@ -63,9 +65,9 @@ model as `Join` keeping `Finished`; no named TLC invariant).
 
 ## Sync
 
-Confirmed against commit `236a5d4` (2026-12-15). If `server/roomCore.ts` or the
-room protocol changes, update the model table above and move this commit
-forward only after re-running both modes. `HandleClose` is also expected to be
+Confirmed against `7ea4a79` plus the C9/C10 fix (2026-12-15). If
+`server/roomCore.ts` or the room protocol changes, update the model table above
+and move this commit forward only after re-running `bash formal/check.sh`. `HandleClose` is also expected to be
 idempotent because `worker/index.ts` calls it from both `close` and `error`
 listeners; the model treats each disconnect/timeout transition once, which
 matches the guard in `handleClose`, `Pairs.close`, and `ClubRoomEngine.handleClose`.
