@@ -97,6 +97,7 @@ export type GameController = {
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
   walkToCity: (x: number, z: number) => boolean
+  walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => void
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
@@ -118,8 +119,11 @@ export type GameController = {
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
+  stopLobbyWalk: () => void
+  skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
+  getPlayerPosition: () => { x: number; z: number }
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1465,6 +1469,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     selectShipCourt,
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,
+    walkToStop: lobby.walkToStop,
     walkToFishing: lobby.walkToFishing,
     walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
@@ -1613,6 +1618,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (inLobby) lobby.setMove(x, y, skipIntro)
     },
     clearLobbyKeys: lobby.clearKeys,
+    stopLobbyWalk: lobby.stopWalking,
+    skipLobbyIntro: lobby.skipIntro,
+    getPlayerPosition: lobby.getPlayerPosition,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {

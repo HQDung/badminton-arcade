@@ -7,7 +7,7 @@ import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
 
 const screenSources = import.meta.glob('./*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx']
+const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './CourtPane.tsx']
 
 // Paths plus the kind of each value, so a key added to one dictionary cannot
 // be forgotten in the other.

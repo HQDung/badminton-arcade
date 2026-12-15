@@ -280,6 +280,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let fishingRoute = false
   let raceRoute = false
   let followTrip = false
+  let finishPoint: Point | undefined
   let turnRate = 0
   let finishTrip: ((arrived: boolean) => void) | undefined
 
@@ -288,6 +289,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     followTrip = false
     turnRate = 0
     finishTrip = undefined
+    finishPoint = undefined
     finish?.(arrived)
   }
   let look = 0
@@ -909,7 +911,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, walking)
       detectLocation()
       frame()
-      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : onDeckNow)
+      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : finishPoint ? Math.hypot(player.position.x - finishPoint.x, player.position.z - finishPoint.z) <= 1.2 : onDeckNow)
     } else if (!settled || raceActive) {
       if (raceActive) {
         syncRaceKeys()
@@ -1032,6 +1034,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
+    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : target
     followTrip = true
     finishTrip = finish
   }
@@ -1104,7 +1107,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
+    // Position on the walk map; the Menu's city map measures distances from it.
+    getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
+    // Auto-walk to any map point; finish(true) once the player is within a step of it.
+    walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
     // Auto-walk to a map place; false when no route exists.
     walkToCity(x: number, z: number) {
       move(x, z)
@@ -1114,7 +1121,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
     async startWheelchairRace() {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD

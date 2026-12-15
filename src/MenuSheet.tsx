@@ -1,0 +1,190 @@
+import { useState } from 'react'
+import { Sheet } from './Sheet'
+import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
+import { ArcadeHome, type ArcadeHubView, type ArcadePage } from './ArcadeHub'
+import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
+import type { QuestState } from './cityGame'
+import type { CityStop, Point } from './walkmap'
+import type { Keys } from './controls'
+import type { FullscreenState } from './fullscreen'
+import type { Copy, Locale } from './i18n'
+
+export type MenuTab = 'play' | 'city' | 'arcade' | 'settings'
+
+// The one Menu sheet: Chơi / Phố / Arcade / Cài đặt. The court gate reuses the
+// Play pane under its own title and without the tab row.
+export type MenuSheetProps = {
+  open: boolean
+  /** The court sheet at the gate shows only the Play pane; otherwise tabs show. */
+  tabs: boolean
+  tab: MenuTab
+  onTab: (tab: MenuTab) => void
+  onClose: () => void
+  /** Esc or Back: steps back one layer (an Arcade page, the 1v1 form) before closing. */
+  onBack?: () => void
+  onResume: () => void
+  court?: Omit<CourtPaneProps, 'text'>
+  city?: {
+    player: () => Point
+    quest: QuestState
+    onGo: (place: CityStop) => void
+    onCourt: () => void
+    onArcade: () => void
+    onBoard: () => void
+  }
+  arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void }
+  settings?: {
+    onlineNote: boolean
+    movement: 'swipe' | 'drag'
+    onMovement: () => void
+    muted: boolean
+    onAudio: () => void
+    reduced: boolean
+    systemReduced: boolean
+    onMotion: () => void
+    fullscreen: FullscreenState
+    fullscreenBlocked: boolean
+    fullscreenLabel: string
+    fullscreenMessage: string
+    onFullscreen: () => void
+    locale: Locale
+    localeName: string
+    onLocale: () => void
+    onResetCamera: () => void
+    keys: Keys
+    onKeys: (value: Keys) => void
+    hidden: boolean
+    onHidden: (on: boolean) => void
+  }
+  text: Copy
+}
+
+const tabsList: readonly MenuTab[] = ['play', 'city', 'arcade', 'settings']
+
+export function MenuSheet(p: MenuSheetProps) {
+  const { text } = p
+  // An Arcade game or room page opens inside the same sheet with Back in
+  // place of Close, so a tap never throws a match away by accident.
+  const subPage = p.tabs && p.tab === 'arcade' && p.arcade?.view.page ? p.arcade.view.page : ''
+  const title = subPage ? (p.arcade?.view.title || text.settings.title) : p.tabs ? text.settings.title : text.menu.title
+  return (
+    <Sheet open={p.open} onClose={p.onClose} onCancel={p.onBack ?? p.onClose}
+      onBack={subPage ? (p.onBack ?? p.onClose) : undefined} title={title}
+      backLabel={text.menu.back} closeLabel={p.tabs ? text.settings.close : text.menu.back}
+      placement="center" className="menu-sheet">
+      {p.tabs && (
+        <div className="menu-tabs" role="tablist" aria-label={text.menu.tabsAria}>
+          {tabsList.map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={p.tab === id} id={`menu-tab-${id}`}
+              onClick={() => p.onTab(id)}>
+              {text.menu.tabs[id]}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="menu-panel" role={p.tabs ? 'tabpanel' : undefined} aria-labelledby={p.tabs ? `menu-tab-${p.tab}` : undefined}>
+        {(!p.tabs || p.tab === 'play') && p.court && <CourtPane {...p.court} text={text} />}
+        {p.tabs && p.tab === 'city' && p.city && (
+          <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
+            onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard} />
+        )}
+        {p.tabs && p.tab === 'arcade' && p.arcade && (
+          <ArcadeHome arcade={p.arcade.view} keys={p.arcade.keys} text={text} onOpen={p.arcade.onOpen} />
+        )}
+        {p.tabs && p.tab === 'settings' && p.settings && <SettingsPane s={p.settings} text={text} />}
+      </div>
+      {p.tabs && !subPage && <button type="button" className="primary menu-resume" onClick={p.onResume}>{text.settings.resume}</button>}
+    </Sheet>
+  )
+}
+
+function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard }: {
+  text: Copy
+  quest: QuestState
+  player: () => Point
+  onGo: (place: CityStop) => void
+  onCourt: () => void
+  onArcade: () => void
+  onBoard: () => void
+}) {
+  // Distances are measured once each time the pane mounts (i.e. when the tab opens).
+  const [rows] = useState(() => cityMapRows(player(), quest))
+  const target = questTargetStop(quest)
+  const map = text.city.map
+  return (
+    <div className="city-map">
+      <div className="city-map-pins">
+        <button type="button" className="city-map-pin" onClick={onCourt}>
+          <span className="city-zone-dot" data-zone="sport" aria-hidden="true" />{map.pinCourt}
+        </button>
+        <button type="button" className="city-map-pin" onClick={onArcade}>
+          <span className="city-zone-dot" data-zone="play" aria-hidden="true" />{map.pinArcade}
+        </button>
+        <button type="button" className="city-map-pin" onClick={onBoard}>
+          <span className="city-zone-dot" data-zone="home" aria-hidden="true" />{map.pinBoard}
+        </button>
+      </div>
+      {rows.map((group) => (
+        <section key={group.id} className="city-map-group">
+          <h3>{map.groups[group.id]}</h3>
+          <div className="city-map-rows">
+            {group.rows.map((row) => {
+              const info = text.city.stops[row.stop]
+              const walkPast = row.walkPast || walkPastStops.includes(row.stop)
+              const tag = walkPast ? `${info.label} · ${map.walkPast}` : info.label
+              return (
+                <button
+                  key={row.stop}
+                  type="button"
+                  className="city-map-row"
+                  data-walk-past={walkPast || undefined}
+                  data-current={row.stop === target && !quest.done ? true : undefined}
+                  disabled={walkPast}
+                  onClick={() => { if (!walkPast) onGo(row.stop) }}
+                >
+                  <span className="city-zone-dot" data-zone={row.zone} aria-hidden="true" />
+                  <span className="city-map-name">{tag}</span>
+                  {row.mark === 'done' && <span className="city-map-mark" aria-hidden="true">✓</span>}
+                  {row.mark === 'active' && <span className="city-map-mark" data-active="true" aria-hidden="true">▶</span>}
+                  <span className="city-map-sub">{map.metres(row.distance)}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function SettingsPane({ s, text }: { s: NonNullable<MenuSheetProps['settings']>; text: Copy }) {
+  const rows: { key: string; label: string; value: string; onClick: () => void; pressed?: boolean; disabled?: boolean; aria?: string; note?: string }[] = [
+    { key: 'movement', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
+    { key: 'sound', label: text.settings.sound, value: s.muted ? text.settings.off : text.settings.on, onClick: s.onAudio, pressed: !s.muted },
+    { key: 'effects', label: text.settings.effects, value: s.reduced ? text.settings.off : text.settings.on, onClick: s.onMotion, pressed: !s.reduced, disabled: s.systemReduced, note: s.systemReduced ? text.settings.reduced : undefined },
+    {
+      key: 'fullscreen', label: text.settings.fullscreen,
+      value: s.fullscreen === 'on' ? text.settings.on : s.fullscreen === 'unsupported' ? text.settings.unavailable : text.settings.off,
+      onClick: s.onFullscreen, pressed: s.fullscreen === 'on', disabled: s.fullscreen === 'unsupported', aria: s.fullscreenLabel, note: s.fullscreenMessage || undefined,
+    },
+    { key: 'language', label: text.settings.language, value: s.localeName, onClick: s.onLocale, aria: text.settings.languageAria(s.localeName) },
+    { key: 'reset-camera', label: text.settings.resetCamera, value: '', onClick: s.onResetCamera },
+    { key: 'rude', label: text.arcade.hideRude(s.hidden), value: '', onClick: () => s.onHidden(!s.hidden), pressed: s.hidden },
+  ]
+  return (
+    <div className="menu-settings">
+      {s.onlineNote && <p className="game-menu-note" role="status">{text.settings.onlineNote}</p>}
+      <div className="setting-list">
+        {rows.map((row) => (
+          <button key={row.key} type="button" onClick={row.onClick} aria-label={row.aria} aria-pressed={row.pressed}
+            disabled={row.disabled} title={row.note}>
+            <span>{row.label}</span>{row.value && <b>{row.value}</b>}
+          </button>
+        ))}
+      </div>
+      {s.fullscreenMessage && <p className="game-menu-notice" role="status">{s.fullscreenMessage}</p>}
+      <h3 className="setting-heading">{text.arcade.controls}</h3>
+      <KeySettings keys={s.keys} update={s.onKeys} text={text} />
+    </div>
+  )
+}

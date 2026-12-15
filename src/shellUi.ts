@@ -48,12 +48,9 @@ export type ShellChrome = {
   joystick: boolean
   wallet: boolean
   menuButton: boolean
-  zoom: boolean
-  hint: boolean
-  activities: boolean
-  hubLaunch: boolean
-  questChip: boolean
-  lobbyControls: boolean
+  // The one context pill at the bottom (stop action, enter court, quest or
+  // Quick Play); CityUi or App renders it, never both.
+  pill: boolean
   roomChip: boolean
   banner: boolean
   toast: boolean
@@ -114,12 +111,7 @@ export function shellChrome(state: ShellState): ShellChrome {
     joystick: walking && clear,
     wallet: walking && clear,
     menuButton: lobby,
-    zoom: lobby,
-    hint: lobby,
-    activities: lobby,
-    hubLaunch: lobby,
-    questChip: lobby,
-    lobbyControls: lobby,
+    pill: lobby,
     roomChip: lobby,
     banner: lobby,
     toast: lobby,

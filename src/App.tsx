@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { CoinIcon } from './icons'
-import { ArcadeHub, type ArcadeGame } from './ArcadeHub'
+import { ArcadeNotice, useArcadeHub, type ArcadePage } from './ArcadeHub'
+import { MenuSheet, type MenuTab } from './MenuSheet'
+import { Sheet } from './Sheet'
+import { CourtPane } from './CourtPane'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
 import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
@@ -17,18 +20,19 @@ import type { InputMode } from './inputMode'
 import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMenu'
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
-import { CityUi } from './cityUi'
+import { CityUi, cityStopHasAction } from './cityUi'
+import { cityMapDistance, questTargetStop } from './cityMap'
 import { shellChrome } from './shellUi'
 import { ClubSession } from './ClubSession'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale, type Place } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
   advanceQuest, buyItem, createWallet, earn, localDay, marketItems, newQuest,
-  questRewardXu, resetQuestIfNewDay, spend, walletDelta,
+  questRewardXu, questSteps, resetQuestIfNewDay, spend, walletDelta,
   type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type Wallet, xuStorageKey,
 } from './cityGame'
 import { grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime } from './grandPrix'
-import { cityStops, type CityStop } from './walkmap'
+import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -83,6 +87,8 @@ const bestStreakKey = 'badminton-arcade.best-streak'
 const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
+const desktopHintKey = 'badminton-arcade.desktopHint'
+type Travel = { id: 'quick' | 'goto'; label: string }
 
 function readSetting(key: string) {
   try {
@@ -178,20 +184,25 @@ export function App() {
   const [hubOpen,setHubOpen]=useState(false)
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
-  const gameMenuDialog = useRef<HTMLDivElement>(null)
   const [gameMenuOpen, setGameMenuOpen] = useState(false)
+  const menuOpenRef = useRef(false)
+  menuOpenRef.current = gameMenuOpen
+  const [menuTab, setMenuTab] = useState<MenuTab>('play')
+  const lastMenuTab = useRef<MenuTab>('play')
+  const [desktopHint, setDesktopHint] = useState(() => readSetting(desktopHintKey) !== '1')
+  const [pillNotice, setPillNotice] = useState<{ text: string; id: number } | null>(null)
+  const [, setPositionTick] = useState(0)
   const [fullscreen, setFullscreen] = useState<FullscreenState>('off')
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false)
-  const launchArcade = useRef<((game: ArcadeGame) => void) | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const preparing = useRef(false)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
   const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
+  const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinchDistance = useRef(0)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
-  const enterButton = useRef<HTMLButtonElement>(null)
-  const courtMenuDialog = useRef<HTMLDivElement>(null)
   const leftButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
   const finishedAtRef = useRef(0)
@@ -208,13 +219,12 @@ export function App() {
   const lookRetryAt = useRef(0)
   const lookDenied = useRef(false)
   const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
-  const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
+  const [movement, setMovement] = useState<'drag' | 'swipe'>(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
-  const [trip, setTrip] = useState<'quick' | 'dock' | 'fish' | 'race' | null>(null)
+  const [trip, setTrip] = useState<Travel | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
-  const fishButton = useRef<HTMLButtonElement>(null)
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
@@ -302,17 +312,23 @@ export function App() {
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
   const courtOpen = walking && courtMenu.step !== 'closed'
+  const inRace = raceRunning || raceCard
   // One rule set decides which overlay owns the screen and which lobby
   // controls may show; nothing below keeps its own visibility formula.
+  // An Arcade session page (a looked-for room, Shared City) keeps the Menu
+  // up by itself on the Arcade tab, so a remote join always lands there.
+  const menuRequested = (gameMenuOpen && !inRace) || (hubOpen && !inRace)
+  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'arcade' : menuTab
   const chrome = shellChrome({
     walking,
     raceRunning,
-    racePaused: gameMenuOpen && (raceRunning || raceCard),
+    racePaused: gameMenuOpen && inRace,
     raceResult: raceCard && raceResult !== null,
-    courtMenu: courtOpen,
-    pvp: courtOpen && courtMenu.step === 'pvp',
-    menu: gameMenuOpen && !raceRunning && !raceCard,
-    arcade: hubOpen,
+    // The court gate sheet and the Menu share one Sheet; the gate wins while
+    // its step is open, and a self-opened pvp step is the same layer.
+    courtMenu: courtOpen && !(gameMenuOpen && !inRace),
+    pvp: courtOpen && !(gameMenuOpen && !inRace) && courtMenu.step === 'pvp',
+    menu: menuRequested,
     wallet: walletOpen,
     club: clubOpen,
     nursing: nursingOpen,
@@ -320,6 +336,11 @@ export function App() {
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
+  const showMenu = chrome.overlay === 'menu'
+  // The gate sheet shows only the Play pane; the Menu shows the four tabs.
+  const gateOnly = courtOpen && !(gameMenuOpen && !inRace)
+  const menuTabs = !gateOnly
+  const menuVisible = showMenu || chrome.overlay === 'court' || chrome.overlay === 'pvp'
   const missed = review?.miss
   const incoming = !pvp.active && rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
@@ -421,7 +442,7 @@ export function App() {
         game.returnToHall('outside')
         setPhase('walking')
         if (catchPreview) {
-          setTrip('fish')
+          setTrip({ id: 'goto', label: text.lobby.fishingSpot })
           game.walkToFishing(arrived => {
             if (!mounted) return
             setTrip(null)
@@ -504,33 +525,6 @@ export function App() {
   }, [gameMenuOpen, pvp.active, phase, raceRunning])
 
   useEffect(() => {
-    if (!gameMenuOpen) return
-    gameMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-    function key(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        closeGameMenu()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const buttons = gameMenuDialog.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
-      if (!buttons?.length) return
-      const first = buttons[0]
-      const last = buttons[buttons.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-    window.addEventListener('keydown', key, true)
-    return () => window.removeEventListener('keydown', key, true)
-  }, [gameMenuOpen])
-
-  useEffect(() => {
     function change() {
       const surface = canvas.current
       const locked = !!surface && document.pointerLockElement === surface
@@ -569,28 +563,6 @@ export function App() {
   }, [phase])
 
   useEffect(() => {
-    if (courtMenu.step !== 'closed') courtMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-  }, [courtMenu.step])
-
-  // Esc closes the one sheet that owns the screen. Race pause, results and the
-  // arcade dialog listen for their own Esc; the rest would otherwise have no
-  // keyboard way out when no button holds focus.
-  useEffect(() => {
-    function onEscape(event: KeyboardEvent) {
-      if (event.code !== 'Escape' || event.defaultPrevented) return
-      const target = event.target
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      if (chrome.overlay === 'wallet') setWalletOpen(false)
-      else if (chrome.overlay === 'nursing') setNursingOpen(false)
-      else if (chrome.overlay === 'shop' || chrome.overlay === 'board') setCityOverlay(null)
-      else if (chrome.overlay === 'club') document.querySelector<HTMLDialogElement>('dialog.club-dialog')?.dispatchEvent(new Event('cancel', { cancelable: true }))
-      else if (chrome.overlay === 'court') closeCourtMenu(true)
-    }
-    window.addEventListener('keydown', onEscape)
-    return () => window.removeEventListener('keydown', onEscape)
-  }, [chrome.overlay, onDeck])
-
-  useEffect(() => {
     if (!chrome.worldInput) return
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
@@ -600,7 +572,10 @@ export function App() {
       if(event.defaultPrevented||document.querySelector('[role="dialog"][aria-modal="true"]')||event.target instanceof HTMLInputElement)return
       const code=mapped(keys,raceRunning?'Race':'City',event.code)
       if (code === 'KeyE') {
-        if (!event.repeat) (document.getElementById('city-action-pill')??enterButton.current)?.click()
+        if (!event.repeat) document.getElementById('city-action-pill')?.click()
+      } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
+        event.preventDefault()
+        openMenu()
       } else if (walkKeys.has(code)) {
         event.preventDefault()
         controller.current?.setLobbyKey(code, true)
@@ -636,7 +611,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [chrome.worldInput, chrome.lobby, keys, raceRunning])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook])
 
   useEffect(() => {
     courtGesture.current = null
@@ -953,6 +928,7 @@ export function App() {
         if (msg.state === 'playing') {
           setCourtMenu((prev) => ({ ...prev, step: 'closed' }))
           setGameMenuOpen(false)
+          setHubOpen(false)
           setPhase('playing')
         }
         return
@@ -960,6 +936,7 @@ export function App() {
       if (msg.type === 'match_start') {
         setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
         setGameMenuOpen(false)
+        setHubOpen(false)
         setReview(undefined)
         setSwingMiss(undefined)
         setTimingCue('closed')
@@ -1041,7 +1018,8 @@ export function App() {
     setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
   }
 
-  function closeCourtMenu(restoreFocus = false) {
+  // Drop a room that has not started yet; a match in progress keeps running.
+  function dropWaitingRoom() {
     if (pvpRef.current.active && pvpRef.current.roomState !== 'playing') {
       pvpClientRef.current?.leaveRoom()
       pvpClientRef.current?.disconnect()
@@ -1050,8 +1028,21 @@ export function App() {
       controller.current?.stopPvp()
       controller.current?.returnToHall('inside')
     }
+  }
+
+  function closeCourtMenu(restoreFocus = false) {
+    dropWaitingRoom()
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
-    if (restoreFocus) requestAnimationFrame(() => enterButton.current?.focus({ preventScroll: true }))
+    if (restoreFocus) requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+
+  // The 1v1 room screen lives inside the Menu's Play tab once the Menu is
+  // open; leaving the room there returns to the mode list, not to the walk.
+  function leavePvpRoom() {
+    if (menuOpenRef.current) {
+      dropWaitingRoom()
+      setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
+    } else closeCourtMenu(true)
   }
 
   async function requestCreateRoom() {
@@ -1137,6 +1128,7 @@ export function App() {
     const originX = rect.left + rect.width / 2
     const originY = rect.top + rect.height / 2
     joystickPointer.current = { id: event.pointerId, originX, originY }
+    if (trip) { setTrip(null); controller.current?.stopLobbyWalk() }
     const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
@@ -1200,17 +1192,60 @@ export function App() {
     }
   }
 
+  // Two fingers on the canvas pinch the camera; one finger drags to look
+  // around and (with a mouse) taps to walk. The second finger takes the
+  // gesture away from the orbit so pinching never turns the camera.
+  function pinchSpan(): number {
+    const points = [...canvasPointers.current.values()]
+    return points.length === 2 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0
+  }
+
+  function trackCanvasPointer(event: PointerEvent<HTMLCanvasElement>) {
+    if (event.pointerType !== 'touch') return false
+    canvasPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (canvasPointers.current.size === 1) return false
+    if (canvasPointers.current.size === 2) {
+      pinchDistance.current = pinchSpan()
+      orbitPointer.current = null
+    }
+    return true
+  }
+
+  function forgetCanvasPointer(event: PointerEvent<HTMLCanvasElement>) {
+    canvasPointers.current.delete(event.pointerId)
+    if (canvasPointers.current.size < 2) pinchDistance.current = 0
+  }
+
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     if (!chrome.worldInput || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
+    if (trackCanvasPointer(event)) {
+      try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic pointers */ }
+      return
+    }
     if (lobbyLook) return
     const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
     orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    orbit.lookRequested = requestLobbyLook(event.currentTarget)
+    if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    const point = canvasPointers.current.get(event.pointerId)
+    if (point) {
+      point.x = event.clientX
+      point.y = event.clientY
+    }
+    if (canvasPointers.current.size >= 2) {
+      event.preventDefault()
+      if (pinchDistance.current > 0) {
+        const span = pinchSpan()
+        const delta = span - pinchDistance.current
+        pinchDistance.current = span
+        if (Math.abs(delta) > 0.5) controller.current?.zoomLobby(-delta * 2.2)
+      }
+      return
+    }
     if (lobbyLook) {
       const look = lookDelta(event.movementX, event.movementY)
       if (look.dx !== 0 || look.dy !== 0) controller.current?.rotateLobby(look.dx, look.dy)
@@ -1227,6 +1262,9 @@ export function App() {
   }
 
   function endLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    const pinching = canvasPointers.current.size >= 2
+    forgetCanvasPointer(event)
+    if (pinching) return
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
@@ -1241,6 +1279,7 @@ export function App() {
   }
 
   function cancelLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    forgetCanvasPointer(event)
     if (orbitPointer.current?.id === event.pointerId) orbitPointer.current = null
   }
 
@@ -1292,19 +1331,142 @@ export function App() {
     if (courtGesture.current?.id === event.pointerId) courtGesture.current = null
   }
 
-  function openGameMenu() {
+  function openMenu(tab?: MenuTab) {
     controller.current?.unlockAudio()
     joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
     setJoystickKnob({ x: 0, y: 0, active: false })
     controller.current?.clearLobbyKeys()
     controller.current?.setLobbyMove(0, 0)
+    releaseLobbyLook()
+    if (trip) cancelTravel()
+    const wanted = tab ?? lastMenuTab.current
+    setMenuTab(wanted)
     setGameMenuOpen(true)
+    if (wanted === 'arcade') {
+      // Nothing to show yet: the Arcade tab is the list; a live room's page
+      // reopens itself from the hub state.
+    } else if (hubOpen) {
+      arcade.reset()
+    }
+  }
+
+  // The race pause button and Esc during a race open the pause sheet.
+  function openGameMenu() {
+    if (raceRunning || raceCard) {
+      joystickPointer.current = null
+      setJoystickKnob({ x: 0, y: 0, active: false })
+      controller.current?.setRaceSteer(0)
+      controller.current?.setRaceBoost(false)
+      setGameMenuOpen(true)
+      return
+    }
+    openMenu()
+  }
+
+  // Called from the Menu button: remembers the last tab and hides the
+  // desktop hint for good.
+  function openMenuFromButton() {
+    if (desktopHint) {
+      setDesktopHint(false)
+      saveSetting(desktopHintKey, '1')
+    }
+    openMenu()
   }
 
   function closeGameMenu() {
     setGameMenuOpen(false)
     setFullscreenBlocked(false)
+    arcade.reset()
+    setHubOpen(false)
+    if (trip) cancelTravel()
     requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+
+  // Closing the one Menu sheet. At the court gate the sheet only holds the
+  // Play pane, so the gate closes on its own; the Menu closes itself and any
+  // court step or room sheet it carries with it.
+  function closeMenuSheet() {
+    if (courtOpen && !(gameMenuOpen && !inRace)) {
+      closeCourtMenu(true)
+      return
+    }
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    closeGameMenu()
+  }
+
+  // Esc / Back on the one sheet. An Arcade page, a 1v1 room screen or the 1v1
+  // form inside the Menu goes back one step first; the gate closes outright.
+  function closeTopSheet() {
+    if (courtOpen && !(gameMenuOpen && !inRace)) {
+      closeCourtMenu(true)
+      return
+    }
+    if (chrome.overlay === 'menu') {
+      if (menuTabShown === 'arcade' && arcade.page) { arcade.back(); return }
+      if (menuTabs && menuTabShown === 'play' && courtMenu.step === 'pvp') { leavePvpRoom(); return }
+    }
+    closeMenuSheet()
+  }
+
+  function resumeMenu() {
+    closeMenuSheet()
+    controller.current?.unlockAudio()
+    controller.current?.skipLobbyIntro()
+  }
+
+  function pickMenuTab(tab: MenuTab) {
+    setMenuTab(tab)
+    lastMenuTab.current = tab
+    if (tab !== 'arcade' && hubOpen) {
+      // Leave an Arcade game page behind; a live room keeps syncing in the
+      // background and its card stays at the top of the Arcade tab.
+      arcade.reset()
+      setHubOpen(false)
+    }
+  }
+
+  // --- Court actions shared by the gate sheet and the Menu's Play tab ------
+  function playAtCourt(rival: 'kiki' | 'bruno', opts: { challenge?: boolean } = {}) {
+    const ship = onDeck
+    closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    void start(rival, { enter: !ship && !inHall, ship, challenge: opts.challenge })
+  }
+
+  function challengeAtGate() {
+    closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    void start('kiki', { ship: true, challenge: true })
+  }
+
+  function goToCourtGate() {
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'quick', label: text.lobby.courtPlace }
+    setTrip(travel)
+    game.walkToStop(singlesGate.x, singlesGate.z, (arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      // Arriving at the gate opens its sheet from onGateApproach; if the walk
+      // stopped just short of that radius, open it here as well.
+      if (arrived) setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
+    })
+  }
+
+  function goToShipCourt() {
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'quick', label: text.lobby.shipCourt }
+    setTrip(travel)
+    game.walkToShip((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (arrived) setOnDeck(true)
+    })
   }
 
   // Leaving from the race pause sheet has to clear the sheet, the card and
@@ -1371,18 +1533,53 @@ export function App() {
     setReduced(value)
   }
 
-  function chooseActivity(id: NonNullable<typeof trip>) {
+  function cancelTravel() {
+    if (!trip) return
+    setTrip(null)
+    controller.current?.stopLobbyWalk()
+  }
+
+  function quickPlayFromSheet() {
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    goQuickPlay()
+  }
+
+  // Quick Play: one tap from anywhere. On the ship deck it plays straight
+  // away, under the stadium roof it enters the court, otherwise it walks to
+  // the ship court first and starts when it arrives.
+  function goQuickPlay() {
     const game = controller.current
-    if (!game || id === trip) return
-    if (id === 'fish' && atFishingSpot) return openFishing()
-    if (id === 'race' && atWheelchairRace) return startGrandPrix()
-    game.unlockAudio()
-    const travel = id === 'fish' ? game.walkToFishing : id === 'race' ? game.walkToRace : game.walkToShip
-    setTrip(id)
-    travel((arrived) => {
-      setTrip(current => current === id ? null : current)
-      if (arrived && id === 'quick') void start('kiki', { ship: true, teachMovement: true, quickPlay: true })
-      if (arrived && id === 'race') startGrandPrix()
+    if (!game) return
+    if (onDeck) {
+      setTrip(null)
+      void start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
+      return
+    }
+    if (inHall) {
+      setTrip(null)
+      void start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+      return
+    }
+    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace }
+    setTrip(travel)
+    game.walkToShip((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (arrived) void start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+    })
+  }
+
+  function goToPlace(place: CityStop) {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const target = cityStops[place]
+    const travel: Travel = { id: 'goto', label: text.city.stops[place].label }
+    setTrip(travel)
+    game.walkToStop(target.x, target.z, (arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (!arrived) return
+      if (place === 'race') startGrandPrix()
     })
   }
 
@@ -1398,16 +1595,95 @@ export function App() {
   function closeFishing() {
     controller.current?.setFishingOpen(false)
     setFishingOpen(false)
-    requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
-  // ArcadeHub mounts for the whole walk so an online Shared City session keeps
-  // syncing behind the Menu and other sheets; its dialog opens only on its page.
+  // The Arcade session mounts for the whole walk so an online Shared City room
+  // keeps syncing behind the Menu and other sheets; its pages render inside
+  // the Menu's Arcade tab.
   const arcadeController = walking && !raceRunning && !raceCard ? controller.current : null
+  const arcade = useArcadeHub({
+    game: arcadeController,
+    keys,
+    enabled: arcadeController !== null,
+    text,
+    onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
+    onOpenArcade: () => {
+      lastMenuTab.current = 'arcade'
+      setMenuTab('arcade')
+      setGameMenuOpen(true)
+    },
+  })
+  const openArcadePage = (page: ArcadePage) => {
+    arcade.open(page)
+    setHubOpen(true)
+  }
+  void arcade.notice
+
+  // The one context pill: the stop's own action is rendered by CityUi; every
+  // other moment gets the right action here, so there is never more than one
+  // #city-action-pill in the DOM.
+  const stopHasOwnPill = cityStopHasAction(cityStop) && !trip
+  const questStop = questTargetStop(cityQuest)
+  const questStepId = questSteps[cityQuest.step]?.id
+  const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
+  const pillButton = (label: string, extra: string | undefined, onClick: () => void, hint?: string) => (
+    <button id="city-action-pill" className="action-pill" data-zone={controlZone} type="button" title={hint} onClick={onClick}>
+      <span className="city-action-verb">{label}</span>
+      {extra && <span className="city-action-place">{extra}</span>}
+    </button>
+  )
+  let pill: React.ReactNode = null
+  if (chrome.pill && !stopHasOwnPill) {
+    if (trip) {
+      pill = pillButton(`✕ ${text.lobby.goingTo(trip.label)}`, undefined, cancelTravel, text.lobby.cancelTravel)
+    } else if (atFishingSpot) {
+      pill = pillButton(text.lobby.fish, text.lobby.fishingSpot, openFishing)
+    } else if (atStringCounter) {
+      pill = pillButton(grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac, undefined, switchGrip)
+    } else if (atJuiceCounter) {
+      pill = pillButton(text.lobby.juice, undefined, () => {
+        controller.current?.unlockAudio()
+        controller.current?.sipJuice()
+      })
+    } else if (atNursingHome) {
+      pill = pillButton(text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
+        setNursingOpen(true)
+        advanceCity('deliver')
+      })
+    } else if (atWheelchairRace) {
+      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, startGrandPrix)
+    } else if (inHall || onDeck) {
+      pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu)
+    } else if (questStop) {
+      const distance = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
+      pill = pillButton(`🎯 ${text.city.shortQuests[questStepId]}`, text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle)
+    } else {
+      pill = pillButton(text.lobby.quickPlay, undefined, goQuickPlay)
+    }
+  }
+
+  // Distances in the pill follow the player while walking; the map tab
+  // measures once when opened.
+  useEffect(() => {
+    if (!chrome.pill || !questStop || stopHasOwnPill || trip) return
+    const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
+    return () => window.clearInterval(id)
+  }, [chrome.pill, questStop, stopHasOwnPill, trip])
+
+  // The desktop hint shows until the first time the Menu opens.
+  useEffect(() => {
+    if (!desktop || !desktopHint || !chrome.lobby) return
+    const id = window.setTimeout(() => {
+      setDesktopHint(false)
+      saveSetting(desktopHintKey, '1')
+    }, 12000)
+    return () => window.clearTimeout(id)
+  }, [desktop, desktopHint, chrome.lobby])
 
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
-    <main inert={chrome.overlay === 'fishing' || chrome.overlay === 'arcade'} className="arcade" data-reduced={reduced} data-lobby={walking}>
+    <main inert={chrome.overlay === 'fishing'} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
@@ -1441,8 +1717,8 @@ export function App() {
         </header>}
         {chrome.menuButton && (
           <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
-            aria-haspopup="dialog" aria-expanded={gameMenuOpen} title={text.settings.open} onClick={openGameMenu}>
-            <span aria-hidden="true">⚙</span>
+            aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
+            <span aria-hidden="true">☰</span>
           </button>
         )}
         {walking && chrome.wallet && (
@@ -1486,9 +1762,9 @@ export function App() {
             </span>}
           </div>
         </div>}
-        {walking && chrome.joystick && (
+        {walking && (chrome.city || chrome.joystick) && (
           <div className="lobby">
-            {!desktop && <div
+            {!desktop && chrome.joystick && <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
               aria-hidden="true"
@@ -1503,61 +1779,22 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && chrome.hint && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
-            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
+            <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
               visible={chrome.city}
               chrome={chrome.lobby}
+              suppressPill={trip !== null}
               overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
               onOverlay={setCityOverlay}
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
               onWish={() => handleSpend(1)}
-              onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
               onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
-            {chrome.zoom && <div className="lobby-zoom" aria-label={text.lobby.zoom}>
-              <button className="view-button" type="button" aria-label={text.lobby.recenter} title={text.lobby.recenter} onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
-              <button className="view-button" type="button" aria-label={text.lobby.zoomOut} onClick={() => controller.current?.zoomLobby(190)}>−</button>
-              <button className="view-button" type="button" aria-label={text.lobby.zoomIn} onClick={() => controller.current?.zoomLobby(-190)}>+</button>
-            </div>}
-            <div className="lobby-controls">
-              {chrome.lobbyControls && atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
-                {grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac}
-              </button>}
-              {chrome.lobbyControls && atJuiceCounter && <button type="button" className="primary" onClick={() => {
-                controller.current?.unlockAudio()
-                controller.current?.sipJuice()
-              }}>
-                {text.lobby.juice}
-              </button>}
-              {chrome.lobbyControls && atNursingHome && <button type="button" className="primary" onClick={() => {
-                setNursingOpen(true)
-                advanceCity('deliver')
-              }}>
-                {text.lobby.nursing}
-              </button>}
-              <div className="view-controls">
-                {chrome.activities && !inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label={text.lobby.activities}>
-                  {([
-                    ['quick', text.lobby.quick, text.lobby.quickDetail],
-                    ['dock', text.lobby.dock, text.lobby.dockDetail],
-                    ['fish', atFishingSpot ? text.lobby.fish : text.lobby.fishingSpot,
-                      atFishingSpot ? text.lobby.playNow : text.lobby.fishDetail],
-                    ['race', text.lobby.race, atWheelchairRace ? text.lobby.playNow : text.lobby.raceDetail],
-                  ] as const).map(([id, label, detail]) => (
-                    <button key={id} ref={id === 'fish' && atFishingSpot ? fishButton : undefined}
-                      type="button" aria-pressed={trip === id} onClick={() => chooseActivity(id)}>
-                      <span aria-hidden="true" className="activity-icon" data-activity={id} />
-                      <strong>{label}<small>{trip === id ? text.lobby.onTheWay : detail}</small></strong>
-                      <span aria-hidden="true">{trip === id ? '✓' : '›'}</span>
-                    </button>
-                  ))}
-                </div>}
-                {chrome.lobbyControls && (inHall || onDeck) && !trip && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? text.menu.enterShipCourt : text.menu.enterCourt}</button>}
-              </div>
-            </div>
+            {pill}
+            {pillNotice && <div className="city-toast" role="status" key={pillNotice.id}>{pillNotice.text}</div>}
           </div>
         )}
         {chrome.racing && (
@@ -1590,159 +1827,29 @@ export function App() {
           </>
         )}
         {chrome.overlay === 'nursing' && (
-          <div className="overlay sheet-overlay">
-            <div className="panel sheet" role="dialog" aria-modal="true" aria-label={text.nursing.aria}>
-              <div className="sheet-head">
-                <h2>{text.nursing.title}</h2>
-                <button className="sheet-close" type="button" aria-label={text.nursing.close} onClick={() => setNursingOpen(false)}>✕</button>
-              </div>
-              <p className="nursing-kicker">{text.nursing.kicker}</p>
-              <p>{text.nursing.body}</p>
-              <ul>
-                {text.nursing.schedule.map((line) => <li key={line}>{line}</li>)}
-              </ul>
-              <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
-            </div>
-          </div>
+          <Sheet open onClose={() => setNursingOpen(false)} title={text.nursing.title} closeLabel={text.nursing.aria}>
+            <p className="nursing-kicker">{text.nursing.kicker}</p>
+            <p>{text.nursing.body}</p>
+            <ul>
+              {text.nursing.schedule.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+            <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
+          </Sheet>
         )}
         {chrome.overlay === 'raceResult' && raceResult && (
-          <div className="race-result-overlay">
-            <div className="race-result-card" role="dialog" aria-modal="true" aria-label={text.race.aria}>
-              <p className="race-result-kicker">{text.race.kicker}</p>
-              <div className="race-result-place">
-                <span className="race-result-rank">{text.race.rank(racePlace)}</span>
-                <span className="race-result-coins"><CoinIcon /> {text.race.coins(raceResult.coins ?? 0)}</span>
-              </div>
-              <p className="race-result-desc">{text.race.desc(racePlace)}</p>
-              <div className="race-result-actions">
-                <button type="button" className="primary" onClick={() => { setRaceCard(false); startGrandPrix() }}>{text.race.playAgain}</button>
-                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
-                  {text.race.thanks}
-                </button>
-              </div>
+          <Sheet open onClose={() => setRaceCard(false)} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet">
+            <div className="race-result-place">
+              <span className="race-result-rank">{text.race.rank(racePlace)}</span>
+              <span className="race-result-coins"><CoinIcon /> {text.race.coins(raceResult.coins ?? 0)}</span>
             </div>
-          </div>
-        )}
-        {chrome.overlay === 'court' && (
-          <div className="overlay sheet-overlay">
-            <div ref={courtMenuDialog} className="panel sheet court-mode-panel" role="dialog" aria-modal="true" aria-label={text.menu.aria}>
-              {courtMenu.step === 'mode' ? (
-                <>
-                  <div className="sheet-head">
-                    <h2 className="sheet-title">{text.menu.title}</h2>
-                    <button className="sheet-close" type="button" aria-label={text.menu.back} onClick={() => closeCourtMenu(true)}>✕</button>
-                  </div>
-                  <p>{text.menu.intro}</p>
-                  <div className="mode-actions">
-                    <button className="primary" type="button" onClick={() => {
-                      closeCourtMenu()
-                      void start('kiki', { enter: !onDeck, ship: onDeck })
-                    }}>
-                      {text.menu.playKiki}
-                    </button>
-                    {onDeck && <button className="mode-secondary" type="button" onClick={() => {
-                      closeCourtMenu()
-                      void start('kiki', { ship: true, challenge: true })
-                    }}>
-                      {text.menu.challenge(chainGoal(0, text).target)}
-                    </button>}
-                    <button className="mode-secondary" type="button" disabled={!brunoOpen} onClick={() => {
-                      closeCourtMenu()
-                      void start('bruno', { enter: !onDeck, ship: onDeck })
-                    }}>
-                      {brunoOpen ? text.menu.playBruno : text.menu.playBrunoLocked}
-                    </button>
-                    {!brunoOpen && <p className="unlock-hint">
-                      {text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}
-                      <span> {text.menu.unlockBest(bestStreak, bestScore)}</span>
-                    </p>}
-                    <button className="mode-secondary" type="button" onClick={() => setCourtMenu((prev) => ({
-                      ...prev,
-                      step: 'pvp',
-                      pvpStatus: 'idle',
-                      pvpMessage: '',
-                    }))}>
-                      {text.menu.playPvp}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="sheet-head">
-                    <h2 className="sheet-title">{text.pvp.title}</h2>
-                    <button className="sheet-close" type="button" aria-label={text.menu.back} onClick={() => closeCourtMenu(true)}>✕</button>
-                  </div>
-                  {pvp.active && pvp.roomCode ? (
-                    <div className="pvp-room-box">
-                      <p className="pvp-room-label">{text.pvp.roomCode}</p>
-                      <div className="pvp-room-code" aria-label={text.pvp.roomCodeAria}>{pvp.roomCode}</div>
-                      <button className="mode-secondary" type="button" onClick={copyInviteLink}>
-                        {pvp.copied ? text.pvp.copied : text.pvp.invite}
-                      </button>
-                      <p className="pvp-status" role="status">
-                        {pvp.roomState === 'waiting'
-                          ? text.pvp.waiting
-                          : pvp.players.find((p) => p.role !== pvp.role)?.ready
-                            ? text.pvp.opponentReady
-                            : text.pvp.bothHere}
-                      </p>
-                      {pvp.roomState === 'ready' && (
-                        <button className="primary" type="button" onClick={togglePvpReady}>
-                          {pvp.players.find((p) => p.role === pvp.role)?.ready ? text.pvp.readyDone : text.pvp.ready}
-                        </button>
-                      )}
-                      <div className="mode-actions">
-                        <button className="mode-back" type="button" onClick={() => closeCourtMenu(true)}>{text.pvp.leaveRoom}</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <p>{text.pvp.intro}</p>
-                      <div className="pvp-section">
-                        <button className="primary" type="button" onClick={requestCreateRoom}>
-                          {text.pvp.createRoom}
-                        </button>
-                      </div>
-                      <form className="pvp-join-form" onSubmit={(event) => {
-                        event.preventDefault()
-                        void requestJoinRoom()
-                      }}>
-                        <label className="room-code-label" htmlFor="room-code-input">{text.pvp.roomLabel}</label>
-                        <input
-                          id="room-code-input"
-                          className="room-code-input"
-                          type="text"
-                          inputMode="text"
-                          autoCapitalize="characters"
-                          autoComplete="off"
-                          maxLength={4}
-                          placeholder={text.pvp.roomPlaceholder}
-                          value={courtMenu.roomCode}
-                          onChange={(event) => setCourtMenu((prev) => ({
-                            ...prev,
-                            roomCode: normalizeRoomCode4(event.target.value),
-                            pvpStatus: 'idle',
-                          }))}
-                        />
-                        <button className="mode-secondary" type="submit">{text.pvp.joinRoom}</button>
-                      </form>
-                      {courtMenu.pvpMessage && (
-                        <p className="pvp-status" role="status" data-status={courtMenu.pvpStatus}>{pvpMessageText(courtMenu.pvpMessage, text)}</p>
-                      )}
-                      <div className="mode-actions">
-                        <button className="mode-back" type="button" onClick={() => setCourtMenu((prev) => ({
-                          ...prev,
-                          step: 'mode',
-                          pvpStatus: 'idle',
-                          pvpMessage: '',
-                        }))}>{text.menu.back}</button>
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
+            <p className="race-result-desc">{text.race.desc(racePlace)}</p>
+            <div className="race-result-actions">
+              <button type="button" className="primary" onClick={() => { setRaceCard(false); startGrandPrix() }}>{text.race.playAgain}</button>
+              <button type="button" className="mode-secondary" onClick={() => setRaceCard(false)}>
+                {text.race.thanks}
+              </button>
             </div>
-          </div>
+          </Sheet>
         )}
         {phase === 'playing' && <div className={`lesson-cue${pvp.active ? ' pvp-cue' : ''}`} role="status">
           {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
@@ -1849,85 +1956,103 @@ export function App() {
           </div>
         )}
         {chrome.overlay === 'racePause' && (
-          <div className="overlay sheet-overlay">
-            <div className="panel sheet" role="dialog" aria-modal="true" aria-label={text.race.pauseTitle}>
-              <div className="sheet-head">
-                <h2>{text.race.pauseTitle}</h2>
-                <button className="sheet-close" type="button" aria-label={text.race.close} onClick={closeGameMenu}>✕</button>
-              </div>
-              <p>{text.race.paused}</p>
-              <div className="mode-actions">
-                <button className="primary" type="button" onClick={closeGameMenu}>{text.race.resume}</button>
-                <button className="mode-back" type="button" onClick={leaveRace}>{text.race.leave}</button>
-              </div>
+          <Sheet open onClose={closeGameMenu} title={text.race.pauseTitle} closeLabel={text.race.close} placement="center">
+            <p>{text.race.paused}</p>
+            <div className="mode-actions">
+              <button className="primary" type="button" onClick={closeGameMenu}>{text.race.resume}</button>
+              <button className="mode-back" type="button" onClick={leaveRace}>{text.race.leave}</button>
             </div>
-          </div>
+          </Sheet>
         )}
-        {chrome.overlay === 'menu' && (
-          <div ref={gameMenuDialog} className="game-menu-overlay" role="dialog" aria-modal="true"
-            aria-labelledby="game-menu-title"
-            onClick={(event) => {
-              if (event.target === event.currentTarget) closeGameMenu()
-            }}>
-            <div className="game-menu-panel">
-              <div className="game-menu-head">
-                <h2 id="game-menu-title">{text.settings.title}</h2>
-                <button className="game-menu-close" type="button" aria-label={text.settings.close} onClick={closeGameMenu}>✕</button>
-              </div>
-              {pvp.active && phase === 'playing' && (
-                <p className="game-menu-note" role="status">{text.settings.onlineNote}</p>
-              )}
-              <div className="game-menu-list">
-                <button type="button" onClick={toggleMovement}
-                  aria-label={text.settings.movementAria(movement === 'swipe')}>
-                  <span>{text.settings.movement}</span><b>{movement === 'swipe' ? text.settings.swipe : text.settings.drag}</b>
-                </button>
-                <button type="button" onClick={toggleAudio} aria-pressed={!muted}>
-                  <span>{text.settings.sound}</span><b>{muted ? text.settings.off : text.settings.on}</b>
-                </button>
-                <button type="button" onClick={toggleMotion} aria-pressed={!reduced} disabled={systemReduced}
-                  title={systemReduced ? text.settings.reduced : undefined}>
-                  <span>{text.settings.effects}</span><b>{reduced ? text.settings.off : text.settings.on}</b>
-                </button>
-                <button type="button" onClick={() => void toggleFullscreen()}
-                  disabled={fullscreen === 'unsupported'} aria-pressed={fullscreen === 'on'}
-                  aria-label={fullscreenLabel(fullscreen, text)}
-                  title={fullscreenMessage(fullscreen, fullscreenBlocked, text) || undefined}>
-                  <span>{text.settings.fullscreen}</span>
-                  <b>{fullscreen === 'on' ? text.settings.on : fullscreen === 'unsupported' ? text.settings.unavailable : text.settings.off}</b>
-                </button>
-                <button type="button" onClick={toggleLocale} aria-label={text.settings.languageAria(localeNames[locale])}>
-                  <span>{text.settings.language}</span><b>{localeNames[locale]}</b>
-                </button>
-              </div>
-              {(fullscreenBlocked || fullscreen === 'unsupported') && (
-                <p className="game-menu-notice" role="status">
-                  {fullscreenMessage(fullscreen, fullscreenBlocked, text)}
-                </p>
-              )}
-              <button className="primary game-menu-resume" type="button" onClick={closeGameMenu}>{text.settings.resume}</button>
-            </div>
-          </div>
+        {menuVisible && (
+          <MenuSheet
+            open
+            tabs={menuTabs}
+            tab={menuTabShown}
+            onTab={pickMenuTab}
+            onClose={closeMenuSheet}
+            onBack={closeTopSheet}
+            onResume={resumeMenu}
+            text={text}
+            court={{
+              step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
+              roomCode: courtMenu.roomCode,
+              pvpStatus: courtMenu.pvpStatus,
+              pvpMessage: courtMenu.pvpMessage ? pvpMessageText(courtMenu.pvpMessage, text) : '',
+              onRoomCode: (roomCode) => setCourtMenu((prev) => ({ ...prev, roomCode, pvpStatus: 'idle' })),
+              place: onDeck ? 'deck' : inHall ? 'gate' : 'far',
+              onQuickPlay: quickPlayFromSheet,
+              onChallenge: challengeAtGate,
+              onBruno: () => playAtCourt('bruno'),
+              onEnterCourt: goToCourtGate,
+              onShipCourt: goToShipCourt,
+              onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
+              onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
+              onLeaveRoom: leavePvpRoom,
+              onCreateRoom: () => void requestCreateRoom(),
+              onJoinRoom: () => void requestJoinRoom(),
+              onCopyInvite: () => void copyInviteLink(),
+              onToggleReady: togglePvpReady,
+              pvp: {
+                active: pvp.active,
+                roomCode: pvp.roomCode,
+                role: pvp.role,
+                roomState: pvp.roomState,
+                players: pvp.players,
+                copied: pvp.copied,
+              },
+              brunoOpen,
+              bestStreak,
+              bestScore,
+            }}
+            city={{
+              player: () => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 },
+              quest: cityQuest,
+              onGo: (place) => { closeMenuSheet(); goToPlace(place) },
+              onCourt: goToCourtGate,
+              onArcade: () => { pickMenuTab('arcade') },
+              onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
+            }}
+            arcade={{ view: arcade, keys, onOpen: openArcadePage }}
+            settings={{
+              onlineNote: pvp.active && phase === 'playing',
+              movement,
+              onMovement: toggleMovement,
+              muted,
+              onAudio: toggleAudio,
+              reduced,
+              systemReduced,
+              onMotion: toggleMotion,
+              fullscreen,
+              fullscreenBlocked,
+              fullscreenLabel: fullscreenLabel(fullscreen, text),
+              fullscreenMessage: fullscreenMessage(fullscreen, fullscreenBlocked, text),
+              onFullscreen: () => void toggleFullscreen(),
+              locale,
+              localeName: localeNames[locale],
+              onLocale: toggleLocale,
+              onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
+              keys,
+              onKeys: (value) => { setKeys(value); save('controls.v1', value) },
+              hidden: arcade.hidden,
+              onHidden: arcade.setHidden,
+            }}
+          />
         )}
       </section>
 
       {chrome.overlay === 'wallet' && (
-        <div className="overlay sheet-overlay" role="dialog" aria-modal="true" aria-label={text.wallet.title}>
-          <div className="panel sheet">
-            <div className="sheet-head">
-              <h2>{text.wallet.title}</h2>
-              <button className="sheet-close" type="button" aria-label={text.wallet.close} onClick={() => setWalletOpen(false)}>✕</button>
-            </div>
-            <p className="wallet-balance"><CoinIcon /> <b>{wallet.xu}</b> Xu</p>
-            <ul className="wallet-earn">
-              {text.wallet.earn.map((line) => <li key={line}>{line}</li>)}
-            </ul>
-          </div>
-        </div>
+        <Sheet open onClose={() => setWalletOpen(false)} title={text.wallet.title} closeLabel={text.wallet.close}
+          badge={<span className="city-xu"><CoinIcon /> {wallet.xu} Xu</span>}>
+          <p className="wallet-balance"><CoinIcon /> <b>{wallet.xu}</b> Xu</p>
+          <ul className="wallet-earn">
+            {text.wallet.earn.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </Sheet>
       )}
 
     </main>
-    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen} chrome={chrome} text={text}/>}
+    <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />
     {chrome.overlay === 'fishing' && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
     </div>)
 }
