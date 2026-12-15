@@ -418,6 +418,12 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
     }
   })
 
+  if (!dressOn && ['off-shoulder', 'camisole', 'halter-top'].includes(a.top)) {
+    group('cosmetic exposed neckline', rig.shoulders, box => {
+      box(skin, [0, .49, -.08, a.top === 'off-shoulder' ? .27 : .22, .145, .08])
+    })
+  }
+
   if (dressOn && a.backpack) {
     group('cosmetic dress backpack', rig.shoulders, box => {
       box(line, [0, .26, .297, .35, .35, .19])

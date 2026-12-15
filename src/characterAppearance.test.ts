@@ -58,9 +58,15 @@ describe('Character Studio appearance', () => {
     }
   })
 
-  it('adds nine female-only tops with thumbnail, save and seeded random support', () => {
-    const added = ['puff-sleeve', 'off-shoulder', 'camisole', 'sailor-blouse', 'bow-blouse',
-      'cropped-cardigan', 'peplum-top', 'halter-top', 'cute-sweater']
+  it('keeps the exact compatible top lists and round-trips hidden legacy styles', () => {
+    const femaleList = ['Plain Tee', 'Hoodie', 'Badminton Jersey', 'Blouse', 'Crop Top', 'Puff Sleeve',
+      'Off Shoulder', 'Camisole', 'Bow Blouse', 'Cropped Cardigan', 'Peplum Top', 'Cute Sweater']
+    const maleList = ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket',
+      'Badminton Jersey', 'Tank', 'Varsity Jacket', 'T-Shirt']
+    expect(availableStyles('top', 'female')).toEqual(femaleList)
+    expect(availableStyles('top', 'male')).toEqual(maleList)
+    const added = ['puff-sleeve', 'off-shoulder', 'camisole', 'bow-blouse',
+      'cropped-cardigan', 'peplum-top', 'cute-sweater']
     const female = availableStyles('top', 'female').map(styleId)
     const male = availableStyles('top', 'male').map(styleId)
     for (const id of added) {
@@ -79,6 +85,26 @@ describe('Character Studio appearance', () => {
     expect(normalizeAppearance(selected)).toMatchObject({ top: 'bow-blouse', gender: 'female' })
     expect(normalizeAppearance({ ...selected, gender: 'male' })).toMatchObject({ top: 'varsity-jacket', gender: 'male' })
     expect(changeGender(selected, 'male').top).toBe('varsity-jacket')
+    for (const top of ['wrap-top', 'cardigan', 'sportswear', 'sailor-blouse', 'halter-top']) {
+      const legacy = normalizeAppearance({ ...selected, top })
+      expect(legacy.top).toBe(top)
+      expect(readAppearance(JSON.stringify(legacy)).top).toBe(top)
+      expect(availableStyles('top', 'female')).not.toContain(top)
+      expect(availableStyles('top', 'male')).not.toContain(top)
+    }
+    for (const top of ['striped-tee', 'polo', 'long-sleeve', 'jacket', 'tank', 'varsity-jacket', 't-shirt']) {
+      expect(availableStyles('top', 'female').map(styleId)).not.toContain(top)
+    }
+    for (const top of ['striped-tee', 'polo', 'long-sleeve', 'jacket', 'tank', 'varsity-jacket', 't-shirt']) {
+      const coloredLegacy = { ...defaults, original: false as const, top, topColor: '#c45054' as const }
+      expect(normalizeAppearance({ ...coloredLegacy, gender: 'female' })).toMatchObject({
+        top: 'badminton-jersey', topColor: '#c45054', gender: 'female',
+      })
+      expect(changeGender(coloredLegacy, 'female')).toMatchObject({
+        top: 'badminton-jersey', topColor: '#c45054', gender: 'female',
+      })
+    }
+    for (const top of ['sailor-blouse', 'halter-top']) expect(thumbnails.top[top]).toBeTruthy()
   })
 
   it('builds female top details on animated shoulders without dress color bleed', () => {
@@ -102,6 +128,23 @@ describe('Character Studio appearance', () => {
           expect(scene.getTransformNodeByName('cosmetic racket sleeve')?.parent?.name).toBe('racket sleeve')
         }
       }
+      for (const top of ['off-shoulder', 'camisole', 'halter-top']) {
+        athlete.setAppearance({ ...defaults, original: false, gender: 'female', top })
+        const throat = scene.getTransformNodeByName('cosmetic exposed neckline')!
+        const neck = scene.getMeshByName('neck')!
+        expect(throat.parent).toBe(athlete.shoulders)
+        const patch = throat.getChildMeshes()[0]!
+        patch.computeWorldMatrix(true)
+        neck.computeWorldMatrix(true)
+        const patchBounds = patch.getBoundingInfo().boundingBox
+        const neckBounds = neck.getBoundingInfo().boundingBox
+        expect(patchBounds.maximumWorld.y).toBeGreaterThan(neckBounds.minimumWorld.y)
+        expect(patchBounds.minimumWorld.y).toBeLessThan(neckBounds.maximumWorld.y)
+        const necklineY = athlete.shoulders.computeWorldMatrix(true).getTranslation().y +
+          (top === 'off-shoulder' ? .4245 : top === 'camisole' ? .485 : .47)
+        expect(patchBounds.minimumWorld.y).toBeLessThan(necklineY)
+        expect(patchBounds.maximumWorld.y).toBeGreaterThan(necklineY)
+      }
       athlete.setAppearance({ ...defaults, original: false, gender: 'female', dress: 'summer-dress', top: 'bow-blouse' })
       expect(scene.getTransformNodeByName('cosmetic top')?.getChildMeshes()).toHaveLength(0)
     } finally {
@@ -113,8 +156,8 @@ describe('Character Studio appearance', () => {
     const male = { ...defaults, original: false as const, top: 'varsity-jacket', bottom: 'cargo-pants',
       shoes: 'high-tops', hair: 'short', freckles: true, eyewear: 'glasses', backpack: true }
     const female = changeGender(male, 'female')
-    expect(female).toEqual({ ...male, gender: 'female', hair: 'bob', top: 'wrap-top', bottom: 'skirt', shoes: 'strap-flats' })
-    expect(changeGender(female, 'male')).toEqual(male)
+    expect(female).toEqual({ ...male, gender: 'female', hair: 'bob', top: 'badminton-jersey', bottom: 'skirt', shoes: 'strap-flats' })
+    expect(changeGender(female, 'male')).toEqual({ ...male, gender: 'male', hair: 'short', top: 'badminton-jersey' })
     expect(readAppearance(encodeAppearance(female))).toEqual(female)
     expect(changeGender({ ...female, top: 'hoodie', shoes: 'sneakers' }, 'male'))
       .toMatchObject({ top: 'hoodie', bottom: 'cargo-pants', shoes: 'sneakers' })
@@ -123,7 +166,7 @@ describe('Character Studio appearance', () => {
       for (const field of ['top', 'bottom', 'shoes'] as const) {
         const ids = availableStyles(field, gender).map(styleId)
         expect(ids).toContain((gender === 'male' ? male : female)[field])
-        expect(ids).not.toContain(other[field])
+        if (field !== 'top') expect(ids).not.toContain(other[field])
         expect(ids).toContain(defaults[field])
         for (const draw of [0, .3, .7, .99]) expect(ids).toContain(randomAppearance(() => draw, gender)[field])
       }

@@ -45,7 +45,8 @@ const clothingFields = ['top', 'bottom', 'shoes'] as const
 const clothingGender: Partial<Record<string, Gender>> = {
   bald: 'male', short: 'male', 'side-part': 'male', spiky: 'male', undercut: 'male', 'short-curly': 'male',
   bob: 'female', long: 'female', 'long-straight': 'female', braids: 'female', pigtails: 'female', 'long-curly': 'female', ponytail: 'female', bun: 'female',
-  'varsity-jacket': 'male', 'wrap-top': 'female',
+  'striped-tee': 'male', polo: 'male', 'long-sleeve': 'male', jacket: 'male', tank: 'male',
+  'varsity-jacket': 'male', 't-shirt': 'male', 'wrap-top': 'female',
   blouse: 'female', 'crop-top': 'female', cardigan: 'female', sportswear: 'female', leggings: 'female',
   'puff-sleeve': 'female', 'off-shoulder': 'female', camisole: 'female', 'sailor-blouse': 'female', 'bow-blouse': 'female',
   'cropped-cardigan': 'female', 'peplum-top': 'female', 'halter-top': 'female', 'cute-sweater': 'female',
@@ -54,7 +55,11 @@ const clothingGender: Partial<Record<string, Gender>> = {
 }
 const genderOutfits = {
   male: { top: 'varsity-jacket', bottom: 'cargo-pants', shoes: 'high-tops' },
-  female: { top: 'wrap-top', bottom: 'skirt', shoes: 'strap-flats' },
+  female: { top: 'badminton-jersey', bottom: 'skirt', shoes: 'strap-flats' },
+}
+
+const hiddenStyles: Partial<Record<StyleField, readonly string[]>> = {
+  top: ['wrap-top', 'cardigan', 'sportswear', 'sailor-blouse', 'halter-top'],
 }
 
 function allowsStyle(id: string, gender: Gender) {
@@ -86,7 +91,7 @@ export function selectClothingStyle(appearance: Appearance, field: 'top' | 'bott
 export function availableStyles(field: StyleField, gender: Gender): readonly string[] {
   return styles[field].filter(label => {
     const id = styleId(label)
-    return allowsStyle(id, gender) && (field !== 'dress' || gender === 'female')
+    return allowsStyle(id, gender) && !hiddenStyles[field]?.includes(id) && (field !== 'dress' || gender === 'female')
   })
 }
 
