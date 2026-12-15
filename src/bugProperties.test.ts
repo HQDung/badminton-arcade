@@ -13,6 +13,16 @@ import {
   runGoals, type IncomingRally, type MatchReview,
 } from './rally'
 import { copyFor, defaultLocale } from './i18n'
+import { festivalGateCameraHeight, plazaGateCameraHeight } from './walkCamera.hot'
+import {
+  advanceWalkRoute, blockers, cityBridge, cityGate, cityLanding, cityStreet, cityStops, coastalBalcony, constrain,
+  dockSurfaceY, festivalPier, festivalWalk, festivalZ, gangwayEndX, gangwayStartX, gangwaySlope, plaza, route, shipDeck,
+  shipDeckY, shipGangway, solids, walkSurfaceY, type Point, type Rect,
+} from './walkmap'
+import {
+  advanceQuest, currentQuestStep, newQuest, questChipText, questProgress, questSteps, resetQuestIfNewDay,
+  type QuestStepId,
+} from './cityGame'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -687,6 +697,367 @@ describe('fixed bug property — BlockMaterialPlugin shader assembly (70d925a, 0
       expect(fragment.CUSTOM_FRAGMENT_UPDATE_DIFFUSE).not.toContain('vPositionW')
     } finally {
       engine.dispose()
+    }
+  })
+})
+
+describe('fixed bug property — blocked tap-to-walk routes stall and clear (9669eab)', () => {
+  it('clears a blocked route after 0.4 s without entering solids and still finishes reachable routes (seed 0x9669, 40 blocked + 40 reachable trials)', () => {
+    const next = seeded(0x9669)
+    const outsideSolids = (p: Point) => solids.open.every((r) =>
+      p.x <= r.x0 - 0.299 || p.x >= r.x1 + 0.299 || p.z <= r.z0 - 0.299 || p.z >= r.z1 + 0.299)
+    const forecourt = { x0: plaza.x0 + 0.65, x1: plaza.x1 - 0.65, z0: 21.6, z1: 37.5 }
+    const uniqueRects = solids.open.filter((r, index) => solids.open.findIndex((o) =>
+      o.x0 === r.x0 && o.x1 === r.x1 && o.z0 === r.z0 && o.z1 === r.z1) === index)
+    // Isolated forecourt furniture only: overlapping furniture can leave constrain inside a neighbour.
+    const blockerRects = uniqueRects.filter((r) => {
+      const w = r.x1 - r.x0
+      const d = r.z1 - r.z0
+      const cx = (r.x0 + r.x1) / 2
+      const cz = (r.z0 + r.z1) / 2
+      return w >= 0.15 && d >= 0.15 && w <= 3.6 && d <= 3.6
+        && cx >= forecourt.x0 && cx <= forecourt.x1 && cz >= forecourt.z0 + 0.5 && cz <= forecourt.z1 - 0.5
+        && uniqueRects.every((o) => o === r || o.x0 >= r.x1 + 1.1 || o.x1 <= r.x0 - 1.1
+          || o.z0 >= r.z1 + 1.1 || o.z1 <= r.z0 - 1.1)
+    })
+    expect(blockerRects.length).toBeGreaterThan(0)
+
+    let blockedCleared = 0
+    for (let attempt = 0; attempt < 400 && blockedCleared < 40; attempt++) {
+      const rect = blockerRects[Math.floor(next() * blockerRects.length)]!
+      const side = Math.floor(next() * 4)
+      const along = 0.2 + next() * 0.6
+      const away = 0.08 + next() * 0.35
+      const cx = rect.x0 + (rect.x1 - rect.x0) * along
+      const cz = rect.z0 + (rect.z1 - rect.z0) * along
+      const raw = side === 0 ? { x: rect.x0 - 0.3 - away, z: cz }
+        : side === 1 ? { x: rect.x1 + 0.3 + away, z: cz }
+          : side === 2 ? { x: cx, z: rect.z0 - 0.3 - away }
+            : { x: cx, z: rect.z1 + 0.3 + away }
+      const at = constrain({ ...raw }, true)
+      const target = { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 }
+      if (!outsideSolids(at) || Math.hypot(at.x - target.x, at.z - target.z) > 1.2) continue
+      const walk = { waypoints: [target], blockedFor: 0 }
+      const dt = 1 / 30 + next() * (1 / 8)
+      let elapsed = 0
+      let clearedAt: number | undefined
+      for (let frame = 0; frame < 120; frame++) {
+        advanceWalkRoute(at, walk, dt, true)
+        elapsed += dt
+        expect(outsideSolids(at), `blocked trial ${blockedCleared} entered a solid at frame ${frame}`).toBe(true)
+        if (walk.waypoints.length === 0) {
+          clearedAt = elapsed
+          break
+        }
+      }
+      expect(clearedAt, `blocked trial ${blockedCleared} never cleared its route`).toBeDefined()
+      expect(clearedAt!, `blocked trial ${blockedCleared} stalled past the 0.4 s window`).toBeLessThanOrEqual(1.2 / 2.85 + 0.4 + dt + 1e-6)
+      const stopped = { x: at.x, z: at.z }
+      for (let frame = 0; frame < 5; frame++) advanceWalkRoute(at, walk, 0.1, true)
+      expect({ x: at.x, z: at.z }, `blocked trial ${blockedCleared} kept moving after clearing`).toEqual(stopped)
+      blockedCleared++
+    }
+    expect(blockedCleared).toBe(40)
+
+    let reachable = 0
+    const insideForecourt = (p: Point) => p.x >= forecourt.x0 + 0.15 && p.x <= forecourt.x1 - 0.15
+      && p.z >= forecourt.z0 + 0.15 && p.z <= forecourt.z1 - 0.15
+    for (let attempt = 0; attempt < 400 && reachable < 40; attempt++) {
+      const from = constrain({
+        x: forecourt.x0 + 0.4 + next() * (forecourt.x1 - forecourt.x0 - 0.8),
+        z: forecourt.z0 + 0.4 + next() * (forecourt.z1 - forecourt.z0 - 0.8),
+      }, true)
+      const to = constrain({
+        x: Math.max(forecourt.x0 + 0.4, Math.min(forecourt.x1 - 0.4, from.x + (next() - 0.5) * 5)),
+        z: Math.max(forecourt.z0 + 0.4, Math.min(forecourt.z1 - 0.4, from.z + (next() - 0.5) * 5)),
+      }, true)
+      if (!insideForecourt(from) || !insideForecourt(to)) continue
+      if (Math.hypot(to.x - from.x, to.z - from.z) < 0.4) continue
+      const trip = { waypoints: route({ ...from }, { ...to }, true), blockedFor: 0.2 }
+      if (trip.waypoints.length === 0) continue
+      const at = { ...from }
+      let moved = false
+      for (let frame = 0; frame < 360 && trip.waypoints.length > 0; frame++) {
+        const before = { x: at.x, z: at.z }
+        advanceWalkRoute(at, trip, 1 / 30, true)
+        expect(outsideSolids(at), `reachable trial ${reachable} entered a solid`).toBe(true)
+        if (!moved && Math.hypot(at.x - before.x, at.z - before.z) > 0.01) {
+          expect(trip.blockedFor, 'real progress must reset the stall timer').toBe(0)
+          moved = true
+        }
+      }
+      expect(trip.waypoints, `reachable trial ${reachable} stalled before arriving`).toHaveLength(0)
+      expect(Math.hypot(at.x - to.x, at.z - to.z)).toBeLessThan(0.06)
+      reachable++
+    }
+    expect(reachable).toBe(40)
+  })
+})
+
+describe('fixed bug property — follow camera lowers under plaza and festival arches (d418442)', () => {
+  it('pulls the camera to 2.15 m only while the sightline crosses a plaza or festival arch, stays continuous and unchanged outside the envelope (seed 0x6a7e, 200 trials)', () => {
+    const next = seeded(0x6a7e)
+    const plazaGateZ = 26.6
+    const floor = 2.15
+    let plazaCrossings = 0
+    let festivalCrossings = 0
+    let clearCases = 0
+    for (let trial = 0; trial < 200; trial++) {
+      const height = 1.4 + next() * 4.8
+      const low = Math.min(height, floor)
+
+      // Sightline crossing the plaza arch inside its 1.9 m half-width drops to 2.15 m.
+      {
+        const z = 21 + next() * 3.5
+        const t = 0.15 + next() * 0.7
+        const dz = (plazaGateZ - z) / t
+        const sideways = (next() * 2 - 1) * 1.9
+        const x = -4 + next() * 8
+        const dx = (sideways - x) / t
+        expect(plazaGateCameraHeight(x, z, dx, dz, height)).toBeCloseTo(low, 9)
+        plazaCrossings++
+      }
+
+      // Same for the festival arch at x = -18, centred on festivalZ.
+      {
+        const x = -24 + next() * 4
+        const t = 0.15 + next() * 0.7
+        const dx = (-18 - x) / t
+        const sideways = (next() * 2 - 1) * 1.9
+        const z = festivalZ + (next() * 2 - 1) * 1.2
+        const dz = (festivalZ + sideways - z) / t
+        expect(festivalGateCameraHeight(x, z, dx, dz, height)).toBeCloseTo(low, 9)
+        festivalCrossings++
+      }
+
+      // Clear sightlines stay at the requested height.
+      {
+        if (next() < 0.5) {
+          // Both ends on the south side, at least 2.4 m before the plaza gate plane.
+          const z = 20 + next() * 2.5
+          const dz = (next() * 2 - 1) * 1.5
+          const x = -8 + next() * 16
+          const dx = (next() * 2 - 1) * 3
+          expect(plazaGateCameraHeight(x, z, dx, dz, height)).toBe(height)
+        } else {
+          // Crossing the plaza gate plane outside the 2.7 m half-width.
+          const z = 22 + next() * 2
+          const t = 0.2 + next() * 0.6
+          const dz = (plazaGateZ - z) / t
+          const sideways = (2.9 + next() * 3) * (next() < 0.5 ? -1 : 1)
+          const x = -6 + next() * 12
+          const dx = (sideways - x) / t
+          expect(plazaGateCameraHeight(x, z, dx, dz, height)).toBe(height)
+        }
+        // Festival sightline stays west of the arch plane.
+        const fx = -26 + next() * 2.5
+        const fdx = (next() * 2 - 1) * 2
+        const fz = festivalZ + (next() * 2 - 1) * 1.2
+        const fdz = (next() * 2 - 1) * 1.2
+        expect(festivalGateCameraHeight(fx, fz, fdx, fdz, height)).toBe(height)
+        clearCases++
+      }
+
+      // Bounds on arbitrary sightlines; no lift when the requested height is already at or below the floor.
+      {
+        const x = -8 + next() * 16
+        const z = 18 + next() * 20
+        const dx = (next() * 2 - 1) * 12
+        const dz = (next() * 2 - 1) * 12
+        const result = plazaGateCameraHeight(x, z, dx, dz, height)
+        expect(result).toBeLessThanOrEqual(height + 1e-12)
+        expect(result).toBeGreaterThanOrEqual(low - 1e-12)
+        expect(plazaGateCameraHeight(x, z, dx, dz, 1.8)).toBe(1.8)
+
+        const fx = -28 + next() * 16
+        const fz = 24 + next() * 12
+        const fdx = (next() * 2 - 1) * 10
+        const fdz = (next() * 2 - 1) * 6
+        const fresult = festivalGateCameraHeight(fx, fz, fdx, fdz, height)
+        expect(fresult).toBeLessThanOrEqual(height + 1e-12)
+        expect(fresult).toBeGreaterThanOrEqual(low - 1e-12)
+        expect(festivalGateCameraHeight(fx, fz, fdx, fdz, 2)).toBe(2)
+      }
+
+      // Continuity: a tiny change in the camera offset changes the height only slightly.
+      {
+        const x = -6 + next() * 12
+        const z = 21 + next() * 10
+        const dx = (next() * 2 - 1) * 8
+        let dz = (next() * 2 - 1) * 8
+        if (Math.abs(dz) < 0.3) dz = dz < 0 ? -0.3 : 0.3
+        const eps = 1e-4
+        const a = plazaGateCameraHeight(x, z, dx, dz, height)
+        const b = plazaGateCameraHeight(x, z, dx + eps, dz + eps, height)
+        expect(Math.abs(a - b)).toBeLessThan(0.02)
+
+        let fdx = (next() * 2 - 1) * 8
+        if (Math.abs(fdx) < 0.3) fdx = fdx < 0 ? -0.3 : 0.3
+        const fdz = (next() * 2 - 1) * 5
+        const fz = festivalZ + (next() * 2 - 1) * 1.2
+        const fa = festivalGateCameraHeight(x, fz, fdx, fdz, height)
+        const fb = festivalGateCameraHeight(x, fz, fdx + eps, fdz + eps, height)
+        expect(Math.abs(fa - fb)).toBeLessThan(0.02)
+      }
+    }
+    expect(plazaCrossings).toBe(200)
+    expect(festivalCrossings).toBe(200)
+    expect(clearCases).toBe(200)
+  })
+})
+
+describe('fixed bug property — city bridge deck height (5d87c38)', () => {
+  it('returns dock height across every point of the city bridge and keeps the other dock and ship surfaces unchanged (seed 0x5d87, 200 trials)', () => {
+    const next = seeded(0x5d87)
+    const inside = (r: Rect, x: number, z: number) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1
+    const oracle = (x: number, z: number) => {
+      if (inside(shipDeck, x, z)) return shipDeckY
+      if (inside(shipGangway, x, z)) {
+        return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
+      }
+      if (inside(coastalBalcony, x, z) || inside(cityBridge, x, z)
+        || inside(festivalWalk, x, z) || inside(festivalPier, x, z)) return dockSurfaceY
+      return 0
+    }
+    // Deterministic anchor well clear of the festival walk and pier.
+    expect(walkSurfaceY(cityBridge.x0 + 1, cityBridge.z1 - 0.1)).toBe(dockSurfaceY)
+
+    for (let trial = 0; trial < 200; trial++) {
+      const bx = cityBridge.x0 + next() * (cityBridge.x1 - cityBridge.x0)
+      const bz = cityBridge.z0 + next() * (cityBridge.z1 - cityBridge.z0)
+      expect(walkSurfaceY(bx, bz), `bridge point ${bx.toFixed(2)},${bz.toFixed(2)}`).toBe(dockSurfaceY)
+
+      // Just outside the bridge over open water stays at sea level 0.
+      const edgeX = next() < 0.5
+        ? cityBridge.x0 + 0.5 + next() * 4.5
+        : -17 + next() * 0.6
+      const outsideZ = next() < 0.5
+        ? cityBridge.z0 - 0.05 - next() * 2
+        : cityBridge.z1 + 0.05 + next() * 2
+      expect(walkSurfaceY(edgeX, outsideZ), `outside bridge ${edgeX.toFixed(2)},${outsideZ.toFixed(2)}`).toBe(0)
+
+      const kind = Math.floor(next() * 5)
+      let x: number
+      let z: number
+      if (kind === 0) {
+        x = coastalBalcony.x0 + next() * (coastalBalcony.x1 - coastalBalcony.x0)
+        z = coastalBalcony.z0 + next() * (coastalBalcony.z1 - coastalBalcony.z0)
+      } else if (kind === 1) {
+        x = festivalWalk.x0 + next() * (festivalWalk.x1 - festivalWalk.x0)
+        z = festivalWalk.z0 + next() * (festivalWalk.z1 - festivalWalk.z0)
+      } else if (kind === 2) {
+        x = festivalPier.x0 + next() * (festivalPier.x1 - festivalPier.x0)
+        z = festivalPier.z0 + next() * (festivalPier.z1 - festivalPier.z0)
+      } else if (kind === 3) {
+        x = shipDeck.x0 + next() * (shipDeck.x1 - shipDeck.x0)
+        z = shipDeck.z0 + next() * (shipDeck.z1 - shipDeck.z0)
+      } else {
+        x = gangwayStartX + next() * (gangwayEndX - gangwayStartX)
+        z = shipGangway.z0 + next() * (shipGangway.z1 - shipGangway.z0)
+      }
+      expect(walkSurfaceY(x, z) - oracle(x, z), `surface class ${kind} at ${x.toFixed(2)},${z.toFixed(2)}`).toBeCloseTo(0, 12)
+
+      const rx = -60 + next() * 110
+      const rz = 5 + next() * 50
+      const expected = oracle(rx, rz)
+      expect(walkSurfaceY(rx, rz) - expected, `random point ${rx.toFixed(2)},${rz.toFixed(2)}`).toBeCloseTo(0, 12)
+      if (expected === 0) expect(walkSurfaceY(rx, rz)).toBe(0)
+    }
+  })
+})
+
+describe('fixed bug property — city bridge aligned with festival walk and gate (85acb76)', () => {
+  it('centres the bridge on the festival walk, keeps its full width walkable, and leaves the gate rail opening clear (seed 0x85ac, 120 trials)', () => {
+    const next = seeded(0x85ac)
+    expect(cityBridge.z0).toBeCloseTo(festivalWalk.z0, 9)
+    expect(cityBridge.z1).toBeCloseTo(festivalWalk.z1, 9)
+    expect((cityBridge.z0 + cityBridge.z1) / 2).toBeCloseTo(festivalZ, 9)
+    expect((festivalPier.z0 + festivalPier.z1) / 2).toBeCloseTo(festivalZ, 9)
+    expect(cityBridge.x0).toBeLessThanOrEqual(cityLanding.x1)
+    expect(cityBridge.x0).toBeLessThanOrEqual(festivalPier.x0)
+    expect(cityBridge.x1).toBeGreaterThanOrEqual(festivalWalk.x0)
+    expect(Math.min(cityBridge.z1, cityGate.z1)).toBeGreaterThan(Math.max(cityBridge.z0, cityGate.z0))
+    const railX0 = plaza.x0
+    const railX1 = plaza.x0 + 0.36
+    const railBlocksBridge = blockers.open.some((r) => r.x0 < railX1 && r.x1 > railX0
+      && r.z0 < cityBridge.z1 && r.z1 > cityBridge.z0)
+    expect(railBlocksBridge).toBe(false)
+
+    for (let trial = 0; trial < 120; trial++) {
+      // The open span before the festival gate props: every strip point and centre-line point stays exact.
+      const x = cityBridge.x0 + 0.05 + next() * (-19.6 - (cityBridge.x0 + 0.05))
+      const z = cityBridge.z0 + next() * (cityBridge.z1 - cityBridge.z0)
+      expect(constrain({ x, z }, true), `bridge strip point ${x.toFixed(2)},${z.toFixed(2)}`).toEqual({ x, z })
+      expect(walkSurfaceY(x, z)).toBe(dockSurfaceY)
+
+      const lineX = cityLanding.x1 - 0.05 + next() * (-19.6 - (cityLanding.x1 - 0.05))
+      const lineZ = festivalZ + (next() * 2 - 1) * 0.8
+      expect(constrain({ x: lineX, z: lineZ }, true), `bridge centre line ${lineX.toFixed(2)},${lineZ.toFixed(2)}`).toEqual({ x: lineX, z: lineZ })
+    }
+  })
+})
+
+describe('fixed bug property — daily quest chain uses live stops and localized steps (1b95333)', () => {
+  it('advances only the current step, keeps every step mapped to a unique live stop with copy in both locales, and resets on a new day (seed 0x1b95, 60 trials)', () => {
+    const next = seeded(0x1b95)
+    const ids = questSteps.map((step) => step.id)
+    expect(new Set(ids).size).toBe(questSteps.length)
+    expect(new Set(questSteps.map((step) => step.place)).size).toBe(questSteps.length)
+    for (const step of questSteps) {
+      expect(cityStops, `step ${step.id}`).toHaveProperty(step.place)
+      for (const text of [copyFor[defaultLocale], copyFor.vi]) {
+        expect(text.city.quests[step.id], `missing copy for ${step.id}`).toBeTypeOf('string')
+        expect(text.city.quests[step.id]!.trim().length).toBeGreaterThan(0)
+      }
+    }
+
+    for (let trial = 0; trial < 60; trial++) {
+      const day = `2026-12-${String(1 + Math.floor(next() * 27)).padStart(2, '0')}`
+      let quest = newQuest(day)
+      expect(quest).toEqual({ step: 0, done: false, day })
+      for (let index = 0; index < questSteps.length; index++) {
+        const current = questSteps[index]!
+        expect(quest.step).toBe(index)
+        expect(quest.done).toBe(false)
+        expect(currentQuestStep(quest)).toBe(current.id)
+        expect(questProgress(quest)).toBe('✓'.repeat(index) + '○'.repeat(questSteps.length - index))
+        for (const text of [copyFor[defaultLocale], copyFor.vi]) {
+          const chip = questChipText(quest, text)
+          expect(chip, `chip for ${current.id}`).toBe(text.city.quests[current.id])
+          expect(chip.trim().length).toBeGreaterThan(0)
+        }
+
+        const wrong = ids[(index + 1 + Math.floor(next() * (ids.length - 1))) % ids.length]!
+        const beforeWrong = quest
+        quest = advanceQuest(quest, wrong)
+        expect(quest, `wrong action ${wrong} at step ${current.id}`).toBe(beforeWrong)
+
+        const advanced = advanceQuest(quest, current.id)
+        expect(advanced.step).toBe(index + 1)
+        expect(advanced.done).toBe(index + 1 >= questSteps.length)
+        quest = advanced
+
+        if (next() < 0.4) {
+          const beforeRepeat = quest
+          quest = advanceQuest(quest, current.id)
+          expect(quest, `repeat action ${current.id} after advancing`).toBe(beforeRepeat)
+        }
+      }
+      expect(quest.done).toBe(true)
+      expect(currentQuestStep(quest)).toBeUndefined()
+      expect(questProgress(quest)).toBe('✓'.repeat(questSteps.length))
+      for (const text of [copyFor[defaultLocale], copyFor.vi]) {
+        expect(questChipText(quest, text)).toBe(text.city.questDone)
+      }
+      const doneState = quest
+      expect(advanceQuest(quest, ids[Math.floor(next() * ids.length)]!)).toBe(doneState)
+
+      // Same-day reset is a no-op; a new day starts at step 0.
+      const partial = { step: Math.floor(next() * questSteps.length), done: false, day }
+      expect(resetQuestIfNewDay(partial, day)).toBe(partial)
+      const otherDay = day === '2027-01-01' ? '2027-01-02' : '2027-01-01'
+      const reset = resetQuestIfNewDay(partial, otherDay)
+      expect(reset).toEqual({ step: 0, done: false, day: otherDay })
     }
   })
 })
