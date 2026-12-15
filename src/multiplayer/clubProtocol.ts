@@ -1,3 +1,4 @@
+import { normalizePresenceLook } from '../characterAppearance.ts'
 import { ROOM_CODE_ALPHABET } from './protocol.ts'
 
 export const CLUB_MAX_PLAYERS = 8
@@ -15,7 +16,7 @@ export const clubErrors = {
   RATE_LIMITED: 'Too many requests. Try again shortly.',
 }
 export type ClubPose = {
-  x: number; z: number; yaw: number; moving: boolean; action: 'idle' | 'sipJuice'; sipSeq?: number
+  x: number; z: number; yaw: number; moving: boolean; action: 'idle' | 'sipJuice'; sipSeq?: number; look?: string | null
 }
 export type ClubPlayerSnapshot = ClubPose & { playerId: string; name: string }
 export type ClubClientMessage =
@@ -51,13 +52,16 @@ function pose(m: Record<string, unknown>): ClubPose | null {
   if (typeof x !== 'number' || typeof z !== 'number' || typeof yaw !== 'number' ||
       !(Math.abs(x) <= 1000 && Math.abs(z) <= 1000 && Math.abs(yaw) <= 1e6) ||
       typeof moving !== 'boolean' || (action !== 'idle' && action !== 'sipJuice')) return null
-  return { x, z, yaw, moving, action, sipSeq }
+  const look = normalizePresenceLook(m.look)
+  return { x, z, yaw, moving, action, sipSeq, ...(look !== undefined && { look }) }
 }
-function player(value: unknown): value is ClubPlayerSnapshot {
-  if (!value || typeof value !== 'object') return false
+function player(value: unknown): ClubPlayerSnapshot | null {
+  if (!value || typeof value !== 'object') return null
   const m = value as Record<string, unknown>
-  return typeof m.playerId === 'string' && typeof m.name === 'string' && isValidPlayerName(m.name) &&
-    m.action !== undefined && !!pose(m)
+  if (typeof m.playerId !== 'string' || typeof m.name !== 'string' || !isValidPlayerName(m.name) ||
+      m.action === undefined) return null
+  const state = pose(m)
+  return state && { ...state, playerId: m.playerId, name: m.name }
 }
 
 // Keep invalid name/code strings for the engine to return field-specific errors.
@@ -82,10 +86,16 @@ export function parseClubServerMessage(raw: string): ClubServerMessage | null {
   const { type, code, players, playerId, reconnectToken, selfId } = m
   if (type === 'club_joined' && typeof code === 'string' && isValidClubCode(code) &&
       typeof selfId === 'string' && typeof reconnectToken === 'string' && Array.isArray(players) &&
-      players.length <= CLUB_MAX_PLAYERS && players.every(player) && players.some(p => p.playerId === selfId)) {
-    return { type, code, players, reconnectToken, selfId }
+      players.length <= CLUB_MAX_PLAYERS) {
+    const snapshots = players.map(player)
+    if (snapshots.every(snapshot => snapshot !== null) && snapshots.some(p => p.playerId === selfId)) {
+      return { type, code, players: snapshots, reconnectToken, selfId }
+    }
   }
-  if (type === 'club_player_joined' && player(m.player)) return { type, player: m.player }
+  if (type === 'club_player_joined') {
+    const snapshot = player(m.player)
+    return snapshot && { type, player: snapshot }
+  }
   if (type === 'club_player_left' && typeof playerId === 'string') return { type, playerId }
   if (type === 'club_player_state' && typeof playerId === 'string') {
     const state = pose(m)

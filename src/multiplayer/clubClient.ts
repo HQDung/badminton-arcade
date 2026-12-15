@@ -76,8 +76,8 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
           const p = events.pose()
           if (!p || ws.readyState !== 1 || ws.bufferedAmount > 4096) return
           if (last && last.x === p.x && last.z === p.z && last.yaw === p.yaw &&
-              last.moving === p.moving && last.action === p.action && last.sipSeq === p.sipSeq) return
-          ws.send(JSON.stringify({ type: 'club_state', ...p }))
+              last.moving === p.moving && last.action === p.action && last.sipSeq === p.sipSeq && last.look === p.look) return
+          ws.send(JSON.stringify({ type: 'club_state', ...p, look: last?.look === p.look ? undefined : p.look }))
           last = p
         }
         publish()
@@ -87,7 +87,7 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
         const index = players.findIndex(p => p.playerId === m.playerId)
         if (index < 0) return
         const { type, ...state } = m
-        players[index] = { ...state, name: players[index].name }
+        players[index] = { ...players[index], ...state }
         events.sync(players)
         return
       } else if (m.type === 'club_player_joined') players.push(m.player)

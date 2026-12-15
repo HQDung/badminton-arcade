@@ -1,3 +1,4 @@
+import type { Appearance } from './characterAppearance'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { bounceHeight, flagWind, frameMotion, netWave, readyDip, recoil } from './courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
@@ -93,6 +94,8 @@ export type GameController = {
   unlockAudio: () => void
   returnToHall: (spot?: 'inside' | 'outside') => void
   setGripColor: (hex?: string) => void
+  setAppearance: (appearance: Appearance) => void
+  setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
@@ -1370,8 +1373,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   let fishingOpen = false
+  let studioOpen = false
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen) return
+    if (document.hidden || fishingOpen || studioOpen) return
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
@@ -1447,6 +1451,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     walkToCity: lobby.walkToCity,
     walkToFishing: lobby.walkToFishing,
     walkToRace: lobby.walkToRace,
+    setStudioOpen(open) {
+      studioOpen = open
+      if (open) lobby.stopWalking()
+    },
     setFishingOpen(open) {
       fishingOpen = open
       lobby.stopWalking()
@@ -1556,6 +1564,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopPvp() {
       pvpView = undefined
       setTimingWindow('closed')
+      needsRender = true
+    },
+    setAppearance(appearance) {
+      athlete.setAppearance(appearance)
+      lobby.setAppearance(appearance)
       needsRender = true
     },
     setGripColor(hex) {

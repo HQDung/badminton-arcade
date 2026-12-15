@@ -18,6 +18,8 @@ import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierL
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
 import { ClubSession } from './ClubSession'
+import { CharacterStudio } from './CharacterStudio'
+import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import {
   advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, foodItemIds, localDay, newQuest,
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
@@ -169,6 +171,9 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 export function App() {
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
+  const [studioOpen, setStudioOpen] = useState(false)
+  const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
+  const studioButton = useRef<HTMLButtonElement>(null)
   const launchArcade = useRef<((game: ArcadeGame) => void) | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
@@ -387,6 +392,7 @@ export function App() {
         },
       })
       controller.current = game
+      game.setAppearance(appearance)
       game.setMuted(settings.current.mute)
       game.setReducedMotion(settings.current.reduce)
       game.setBestStreak(bestStreakRef.current)
@@ -478,7 +484,7 @@ export function App() {
   }, [menuOpen, courtMenu.step])
 
   useEffect(() => {
-    if (!walking || menuOpen || fishingOpen || hubOpen) return
+    if (!walking || menuOpen || fishingOpen || hubOpen || studioOpen) return
     const surface = canvas.current!
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -521,7 +527,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen, fishingOpen, hubOpen, keys, raceRunning])
+  }, [walking, menuOpen, fishingOpen, hubOpen, studioOpen, keys, raceRunning])
 
   useEffect(() => {
     courtGesture.current = null
@@ -1193,10 +1199,29 @@ export function App() {
     requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
   }
 
+  function openStudio() {
+    releaseLobbyLook()
+    controller.current?.setStudioOpen(true)
+    setStudioOpen(true)
+  }
+
+  function closeStudio() {
+    controller.current?.setStudioOpen(false)
+    setStudioOpen(false)
+    requestAnimationFrame(() => studioButton.current?.focus({ preventScroll: true }))
+  }
+
+  function saveAppearance(next: Appearance) {
+    saveSetting(appearanceKey, JSON.stringify(next))
+    controller.current?.setAppearance(next)
+    setAppearance(next)
+    closeStudio()
+  }
+
   const arcadeController = walking && !menuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
 
   return (<>
-    <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
+    <main inert={fishingOpen || hubOpen || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
       {!walking && phase !== 'loading' && <header className="masthead">
@@ -1226,7 +1251,7 @@ export function App() {
       </header>}
 
       <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
-        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen} />
+        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen && !studioOpen} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
         {walking && (
@@ -1618,6 +1643,8 @@ export function App() {
         )}
       </section>
       <footer className="settings" aria-label="Game settings">
+        {walking && <button ref={studioButton} type="button" disabled={menuOpen || !!trip || raceRunning || raceCard || walletOpen}
+          onClick={openStudio}>Character Studio</button>}
         <button type="button" onClick={toggleMovement} aria-label={`Movement: ${movement === 'swipe' ? 'swipe between lanes' : 'free drag'}`}>
           Movement <b>{movement === 'swipe' ? 'Swipe' : 'Drag'}</b>
         </button>
@@ -1646,7 +1673,8 @@ export function App() {
       )}
 
     </main>
-    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
+    {arcadeController && <ArcadeHub shortcutsBlocked={studioOpen} launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
+    {studioOpen && <CharacterStudio saved={appearance} reduced={reduced} onSave={saveAppearance} onCancel={closeStudio} />}
     {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
   </>)
 }

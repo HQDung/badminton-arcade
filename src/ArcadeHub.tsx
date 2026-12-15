@@ -95,8 +95,10 @@ export function ArcadeHub({
   update,
   lock,
   launch,
+  shortcutsBlocked,
 }: {
   game: GameController
+  shortcutsBlocked: boolean
   keys: Keys
   update: (value: Keys) => void
   lock: (on: boolean) => void
@@ -251,7 +253,7 @@ export function ArcadeHub({
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
-        page ||
+        page || shortcutsBlocked ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
@@ -276,7 +278,7 @@ export function ArcadeHub({
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [page, keys, game, target])
+  }, [page, keys, game, target, shortcutsBlocked])
   function back() {
     if (page === 'match' || page === 'city' || page === 'duel') {
       if (pair?.kind === 'city' && pair.phase === 'result') send({ op: 'city' })

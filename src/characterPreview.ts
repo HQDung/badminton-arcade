@@ -1,0 +1,68 @@
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { Engine } from '@babylonjs/core/Engines/engine'
+import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { Scene } from '@babylonjs/core/scene'
+import { makeAthlete } from './athlete'
+import type { Appearance } from './characterAppearance'
+import { renderCharacterPreview } from './characterPreview.hot'
+import { makeGeometry } from './geometry'
+import { loadTun } from './tunModel'
+
+export function mountCharacterPreview(canvas: HTMLCanvasElement) {
+  if (!Engine.isSupported) throw new Error('WebGL unavailable')
+  const engine = new Engine(canvas, true, { alpha: true, premultipliedAlpha: false, stencil: true }, false)
+  try {
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    scene.clearColor = new Color4(0, 0, 0, 0)
+    const target = new Vector3(0, .88, 0)
+    const camera = new FreeCamera('studio orbit', new Vector3(0, 1.46, -4), scene)
+    let yaw = 0
+    let radius = 4
+    function frame() {
+      camera.position.set(Math.sin(yaw) * radius, target.y + radius * .145, -Math.cos(yaw) * radius)
+      camera.setTarget(target)
+    }
+    frame()
+    camera.minZ = .1
+    camera.fov = .55
+    const key = new HemisphericLight('studio key', new Vector3(-.6, 1, -.7), scene)
+    key.diffuse = new Color3(1, .93, .83)
+    key.groundColor = new Color3(.42, .47, .68)
+    key.intensity = .95
+    const fill = new HemisphericLight('studio fill', new Vector3(.7, .3, 1), scene)
+    fill.diffuse = new Color3(.57, .75, 1)
+    fill.intensity = .42
+
+    const root = new TransformNode('studio athlete', scene)
+    const athlete = makeAthlete(scene, makeGeometry(scene), root, true)
+    root.position.z = -athlete.baseZ
+    athlete.racket.setEnabled(false)
+    athlete.walk(0, false)
+    void loadTun(scene, athlete, () => athlete.walk(0, false)).catch(() => {
+      // The in-game procedural fallback also covers the original look in preview.
+    })
+    let reduced = false
+    const resize = new ResizeObserver(() => engine.resize())
+    resize.observe(canvas)
+    engine.runRenderLoop(() => renderCharacterPreview(scene, athlete, reduced))
+
+    return {
+      appearance(value: Appearance) { athlete.setAppearance(value) },
+      reduceMotion(value: boolean) { reduced = value },
+      angle(value: number) { yaw = value; frame() },
+      zoom(value: number) { radius = value; frame() },
+      dispose() {
+        resize.disconnect()
+        engine.stopRenderLoop()
+        engine.dispose()
+      },
+    }
+  } catch (error) {
+    engine.dispose()
+    throw error
+  }
+}
