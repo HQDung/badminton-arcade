@@ -235,6 +235,15 @@ const en = {
     inviteLink: (url: string) => `Invite link: ${url}`,
     filledIn: (code: string) => `Room code ${code} is filled in. Select Join Room to connect.`,
     start: 'START!',
+    serverErrors: {
+      rateLimited: 'Too many requests. Try again in a moment.',
+      rateLimitedClosed: 'Too many requests. Connection closed.',
+      roomNotFound: (code: string) => `Room ${code} was not found.`,
+      roomFull: (code: string) => `Room ${code} is full.`,
+      notInRoom: 'You are not in a room.',
+      notReady: 'The room is not ready.',
+      rematchAfterMatch: 'You can request a rematch once the match ends.',
+    },
   },
 
   wallet: {
@@ -379,6 +388,13 @@ const en = {
     connecting: 'Connecting…',
     reconnecting: 'Reconnecting…',
     connectionLost: 'Connection lost. Try again.',
+    serverEnd: {
+      'Check room code and game type': 'Check room code and game type',
+      'Room full or expired': 'Room full or expired',
+      'Opponent left · win by forfeit': 'Opponent left · win by forfeit',
+      'Opponent disconnected · win by forfeit': 'Opponent disconnected · win by forfeit',
+      'Room closed': 'Room closed',
+    },
     duel: 'Skyline Duel',
     duelIntro: '20 drops · four seconds each. Center floors to score combos.',
     waitingFriend: 'Waiting for friend…',
@@ -530,6 +546,15 @@ const en = {
     joinRoom: 'Join room',
     createRoom: 'Create room',
     connecting: 'Connecting…',
+    connectFailed: 'Cannot connect to the club. Try again.',
+    errors: {
+      INVALID_NAME: 'Enter a display name with 2 to 16 characters.',
+      INVALID_CODE: 'Enter a 4 to 6 character room code (no I, O, 0 or 1).',
+      NAME_TAKEN: 'That name is taken. Try another.',
+      ROOM_FULL: 'This room is full (8/8).',
+      ROOM_NOT_FOUND: 'Room not found. Check the code or create a room.',
+      RATE_LIMITED: 'Too many requests. Try again shortly.',
+    },
   },
 }
 
@@ -723,6 +748,15 @@ const vi: Copy = {
     inviteLink: (url: string) => `Lời mời: ${url}`,
     filledIn: (code: string) => `Đã điền mã phòng ${code}. Chọn Vào phòng để kết nối.`,
     start: 'BẮT ĐẦU!',
+    serverErrors: {
+      rateLimited: 'Quá nhiều yêu cầu. Thử lại sau giây lát.',
+      rateLimitedClosed: 'Quá nhiều yêu cầu. Đã ngắt kết nối.',
+      roomNotFound: (code: string) => `Không tìm thấy phòng ${code}.`,
+      roomFull: (code: string) => `Phòng ${code} đã đầy.`,
+      notInRoom: 'Bạn chưa ở trong phòng nào.',
+      notReady: 'Phòng chưa sẵn sàng.',
+      rematchAfterMatch: 'Bạn có thể xin đấu lại sau khi trận đấu kết thúc.',
+    },
   },
 
   wallet: {
@@ -864,6 +898,13 @@ const vi: Copy = {
     connecting: 'Đang kết nối…',
     reconnecting: 'Đang kết nối lại…',
     connectionLost: 'Mất kết nối. Thử lại nhé.',
+    serverEnd: {
+      'Check room code and game type': 'Hãy kiểm tra mã phòng và loại trò chơi',
+      'Room full or expired': 'Phòng đã đầy hoặc đã hết hạn',
+      'Opponent left · win by forfeit': 'Đối thủ đã rời phòng · bạn thắng do bỏ cuộc',
+      'Opponent disconnected · win by forfeit': 'Đối thủ mất kết nối · bạn thắng do bỏ cuộc',
+      'Room closed': 'Phòng đã đóng',
+    },
     duel: 'Skyline Duel',
     duelIntro: '20 lượt thả · mỗi lượt bốn giây. Xếp giữa sàn để ăn chuỗi.',
     waitingFriend: 'Đang chờ bạn…',
@@ -1014,7 +1055,75 @@ const vi: Copy = {
     joinRoom: 'Vào phòng',
     createRoom: 'Tạo phòng',
     connecting: 'Đang kết nối…',
+    connectFailed: 'Không kết nối được phòng câu lạc bộ. Thử lại nhé.',
+    errors: {
+      INVALID_NAME: 'Nhập tên hiển thị từ 2 đến 16 ký tự.',
+      INVALID_CODE: 'Nhập mã phòng từ 4 đến 6 ký tự (không dùng I, O, 0 hay 1).',
+      NAME_TAKEN: 'Tên này đã có người dùng. Thử tên khác nhé.',
+      ROOM_FULL: 'Phòng đã đủ người (8/8).',
+      ROOM_NOT_FOUND: 'Không tìm thấy phòng. Kiểm tra mã hoặc tạo phòng mới.',
+      RATE_LIMITED: 'Quá nhiều yêu cầu. Thử lại sau ít phút.',
+    },
   },
 }
 
 export const copyFor: Record<Locale, Copy> = { en, vi }
+
+export type PvpServerError = {
+  code: string
+  message: string
+  reason?: string
+}
+
+// Server errors are stored by code and rendered in the active locale. Unknown
+// codes and free-form parser text keep the server's English sentence.
+export function pvpServerErrorText(error: PvpServerError, text: Copy = copyFor[defaultLocale]): string {
+  const copy = text.pvp.serverErrors
+  switch (error.code) {
+    case 'rate_limited': {
+      const closed = error.reason !== undefined
+        ? error.reason === 'closed'
+        : error.message === en.pvp.serverErrors.rateLimitedClosed
+      return closed ? copy.rateLimitedClosed : copy.rateLimited
+    }
+    case 'room_not_found':
+    case 'room_full': {
+      const roomCode = /^Room ([A-Z0-9]{1,8}) (?:was not found|is full)\.$/.exec(error.message)?.[1]
+      if (!roomCode) return error.message
+      return error.code === 'room_not_found' ? copy.roomNotFound(roomCode) : copy.roomFull(roomCode)
+    }
+    case 'not_in_room':
+      return copy.notInRoom
+    case 'invalid_state': {
+      const rematch = error.reason !== undefined
+        ? error.reason === 'rematch'
+        : error.message === en.pvp.serverErrors.rematchAfterMatch
+      return rematch ? copy.rematchAfterMatch : copy.notReady
+    }
+    default:
+      return error.message
+  }
+}
+
+export function arcadeEndText(end: string, text: Copy = copyFor[defaultLocale]): string {
+  const copy = text.arcade.serverEnd as Record<string, string>
+  return Object.hasOwn(copy, end) ? copy[end] : end
+}
+
+export type ArcadeStatus =
+  | ''
+  | { kind: 'connecting' | 'reconnecting' | 'connectionLost' }
+  | { kind: 'end'; text: string }
+  | { kind: 'error'; code: string; message: string; reason?: string }
+
+export function arcadeStatusText(status: ArcadeStatus, text: Copy = copyFor[defaultLocale]): string {
+  if (!status) return ''
+  if (status.kind === 'end') return arcadeEndText(status.text, text)
+  if (status.kind === 'error') return pvpServerErrorText(status, text)
+  return text.arcade[status.kind]
+}
+
+export function clubErrorText(code: string, fallback: string, text: Copy = copyFor[defaultLocale]): string {
+  const copy = text.club.errors as Record<string, string>
+  return Object.hasOwn(copy, code) ? copy[code] : fallback
+}

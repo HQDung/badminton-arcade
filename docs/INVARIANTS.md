@@ -298,7 +298,7 @@ Static table built from `stadiumLayout.ts`: `wallZ = stadiumFront = 19.3`, `door
 
 **MP9. Club pose validation.** Parsed `club_state` requires finite bounded `x/z/yaw` (|x|,|z|≤1000, |yaw|≤1e6), boolean `moving`, action `idle|sipJuice`, optional non-negative safe-integer `sipSeq`; spoofed `playerId/name` are dropped. Checked.
 
-**MP10. Club server snapshots.** `parseClubServerMessage` validates `club_joined` code, selfId presence among players, ≤ 8 valid players, accepted errors, player poses and state updates; rejects unknown errors/malformed fields (leniency on duplicates in C14). Checked.
+**MP10. Club server snapshots.** `parseClubServerMessage` validates `club_joined` code, selfId presence among players, ≤ 8 valid players, `club_error` code/message shapes, player poses and state updates; unknown error codes pass through so the client can fall back to the server sentence, while malformed fields are rejected (leniency on duplicates in C14). Checked.
 
 ### PvP room engine (`server/roomCore.ts`)
 

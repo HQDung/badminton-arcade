@@ -28,7 +28,7 @@ export type ClubServerMessage =
   | { type: 'club_player_joined'; player: ClubPlayerSnapshot }
   | { type: 'club_player_left'; playerId: string }
   | ({ type: 'club_player_state'; playerId: string } & ClubPose)
-  | { type: 'club_error'; code: keyof typeof clubErrors; message: string }
+  | { type: 'club_error'; code: string; message: string }
 
 export function normalizeClubCode(raw: string) { return raw.trim().toUpperCase() }
 export function isValidClubCode(code: string) {
@@ -91,7 +91,8 @@ export function parseClubServerMessage(raw: string): ClubServerMessage | null {
     const state = pose(m)
     return state && { type, playerId, ...state }
   }
-  if (type === 'club_error' && typeof code === 'string' && Object.hasOwn(clubErrors, code) &&
-      typeof m.message === 'string') return { type, code: code as keyof typeof clubErrors, message: m.message }
+  // Keep unknown error codes with the server sentence so the client can fall back to it.
+  if (type === 'club_error' && typeof code === 'string' && code.length > 0 &&
+      typeof m.message === 'string') return { type, code, message: m.message }
   return null
 }

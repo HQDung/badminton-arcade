@@ -1558,7 +1558,11 @@ describe('implicit invariants — PvP protocol and scenes (multiplayer/protocol.
     expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', code: 'ABCD', selfId: 'me', reconnectToken: 'tok', players }))).not.toBeNull()
     expect(parseClubServerMessage(JSON.stringify({ type: 'club_joined', code: 'ABCD', selfId: 'other', reconnectToken: 'tok', players }))).toBeNull()
     expect(parseClubServerMessage(JSON.stringify({ type: 'club_player_state', playerId: 'me', ...pose }))).not.toBeNull()
-    expect(parseClubServerMessage(JSON.stringify({ type: 'club_error', code: 'UNKNOWN', message: 'x' }))).toBeNull()
+    // Unknown error codes still reach the UI so it can show the server sentence.
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_error', code: 'UNKNOWN', message: 'x' })))
+      .toEqual({ type: 'club_error', code: 'UNKNOWN', message: 'x' })
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_error', code: '', message: 'x' }))).toBeNull()
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_error', code: 7, message: 'x' }))).toBeNull()
   })
 
   it('counterexample: cross-field validation is missing from protocol parsers and malformed shots fool the timing cue (C14)', () => {

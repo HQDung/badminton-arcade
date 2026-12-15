@@ -1,12 +1,13 @@
-import { copyFor, defaultLocale, type Copy } from './i18n'
+import { copyFor, defaultLocale, pvpServerErrorText, type Copy, type PvpServerError } from './i18n'
 import { singlesGate, type Point } from './walkmap'
 
 export type CourtMenuStep = 'closed' | 'mode' | 'pvp'
 export type PvpStatus = 'idle' | 'creating' | 'joining'
 
 // The menu keeps a message *key*, not a rendered line, so switching language
-// rewords the message already on screen. Text from the room server passes
-// through unchanged: it is not built from the client dictionary.
+// rewords the message already on screen. Server errors keep their code and
+// sentence; pvpServerErrorText localizes known codes and falls back to the
+// server sentence for unknown ones and free-form parser text.
 export type PvpMessage =
   | ''
   | { kind: 'filledIn'; code: string }
@@ -15,7 +16,7 @@ export type PvpMessage =
   | { kind: 'invalidCode' }
   | { kind: 'joining'; code: string }
   | { kind: 'inviteLink'; url: string }
-  | { kind: 'server'; text: string }
+  | { kind: 'server'; error: PvpServerError }
 
 export type CourtMenuState = {
   step: CourtMenuStep
@@ -33,7 +34,7 @@ export function pvpMessageText(message: PvpMessage, text: Copy = copyFor[default
     case 'invalidCode': return text.pvp.invalidCode
     case 'joining': return text.pvp.joining(message.code)
     case 'inviteLink': return text.pvp.inviteLink(message.url)
-    case 'server': return message.text
+    case 'server': return pvpServerErrorText(message.error, text)
   }
 }
 
