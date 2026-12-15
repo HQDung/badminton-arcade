@@ -1,13 +1,40 @@
+import { copyFor, defaultLocale, type Copy } from './i18n'
 import { singlesGate, type Point } from './walkmap'
 
 export type CourtMenuStep = 'closed' | 'mode' | 'pvp'
 export type PvpStatus = 'idle' | 'creating' | 'joining'
 
+// The menu keeps a message *key*, not a rendered line, so switching language
+// rewords the message already on screen. Text from the room server passes
+// through unchanged: it is not built from the client dictionary.
+export type PvpMessage =
+  | ''
+  | { kind: 'filledIn'; code: string }
+  | { kind: 'connecting' }
+  | { kind: 'connectFailed' }
+  | { kind: 'invalidCode' }
+  | { kind: 'joining'; code: string }
+  | { kind: 'inviteLink'; url: string }
+  | { kind: 'server'; text: string }
+
 export type CourtMenuState = {
   step: CourtMenuStep
   roomCode: string
   pvpStatus: PvpStatus
-  pvpMessage: string
+  pvpMessage: PvpMessage
+}
+
+export function pvpMessageText(message: PvpMessage, text: Copy = copyFor[defaultLocale]): string {
+  if (message === '') return ''
+  switch (message.kind) {
+    case 'filledIn': return text.pvp.filledIn(message.code)
+    case 'connecting': return text.pvp.connecting
+    case 'connectFailed': return text.pvp.connectFailed
+    case 'invalidCode': return text.pvp.invalidCode
+    case 'joining': return text.pvp.joining(message.code)
+    case 'inviteLink': return text.pvp.inviteLink(message.url)
+    case 'server': return message.text
+  }
 }
 
 export const gateApproachRadius = 1.15
@@ -35,7 +62,7 @@ export function initialCourtMenu(search: string): CourtMenuState {
       step: 'pvp',
       roomCode: room,
       pvpStatus: 'idle',
-      pvpMessage: `Room code ${room} is filled in. Select Join Room to connect.`,
+      pvpMessage: { kind: 'filledIn', code: room },
     }
   }
   return {

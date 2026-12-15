@@ -42,10 +42,12 @@ import {
 } from './grandPrix'
 import type { TrackPoint } from './grandPrix'
 import {
-  advanceQuest, beatFinished, beatTap, buyItem, canAfford, createWallet, crowdLines, currentQuestStep, earn, fishRingProgress,
-  fishZone, harvestAllowed, harvestCooldownMs, localDay, newQuest, npcLine, npcRoster, questProgress, questSteps,
-  randomWish, resetQuestIfNewDay, smashLines, smashTap, spend, stageBeats, stageMaxReward, walletDelta, wishLines,
+  advanceQuest, beatFinished, beatTap, buyItem, canAfford, createWallet, currentQuestStep, earn, fishRingProgress,
+  fishZone, harvestAllowed, harvestCooldownMs, localDay, newQuest, npcLine, questProgress, questSteps,
+  randomWish, resetQuestIfNewDay, smashTap, spend, stageBeats, stageMaxReward, walletDelta,
 } from './cityGame'
+import type { NpcId } from './cityGame'
+import { copyFor, locales } from './i18n'
 import { boardFor, choose, count as fiveCount, size as fiveSize, validHistory, winning } from './five'
 import { floorWidth, land, newTower, position as skylinePosition, roundMs, verdict, wind } from './skyline'
 import {
@@ -1227,51 +1229,57 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
     expect(fishRingProgress(99999)).toBe(1)
     expect(fishRingProgress(500, 1000)).toBe(0.5)
     const inside = (fishZone.start + fishZone.end) / 2
-    for (const progress of [-0.1, fishZone.start - 0.001, fishZone.end + 0.001, 2, NaN]) {
-      expect(smashTap(progress, 4)).toEqual({ hit: false, line: 'Hụt rồi, thử lại!' })
-      expect(beatTap(progress, 0, 4)).toMatchObject({ hit: false, reward: 0 })
-    }
-    for (let seed = -5; seed <= 20; seed++) {
-      const smashed = smashTap(inside, seed)
-      expect(smashed.hit).toBe(true)
-      expect(smashLines).toContain(smashed.line)
-      for (let hits = 0; hits <= 8; hits++) {
-        const beat = beatTap(inside, hits, seed)
-        expect(beat.hit).toBe(true)
-        expect(crowdLines).toContain(beat.line)
-        expect(beat.reward).toBe(hits < stageMaxReward ? 1 : 0)
+    for (const locale of locales) {
+      const text = copyFor[locale]
+      for (const progress of [-0.1, fishZone.start - 0.001, fishZone.end + 0.001, 2, NaN]) {
+        expect(smashTap(progress, 4, text)).toEqual({ hit: false, line: text.city.smashMiss })
+        expect(beatTap(progress, 0, 4, text)).toMatchObject({ hit: false, reward: 0 })
       }
-      expect(smashTap(fishZone.start, seed).hit).toBe(true)
-      expect(smashTap(fishZone.end, seed).hit).toBe(true)
-    }
-    for (let hits = 0; hits <= stageBeats; hits++) {
-      const finished = beatFinished(hits)
-      expect(finished.total).toBe(hits)
-      expect(finished.text).toBe(`${hits}/${stageBeats} nhịp`)
+      for (let seed = -5; seed <= 20; seed++) {
+        const smashed = smashTap(inside, seed, text)
+        expect(smashed.hit).toBe(true)
+        expect(text.city.smash).toContain(smashed.line)
+        for (let hits = 0; hits <= 8; hits++) {
+          const beat = beatTap(inside, hits, seed, text)
+          expect(beat.hit).toBe(true)
+          expect(text.city.crowd).toContain(beat.line)
+          expect(beat.reward).toBe(hits < stageMaxReward ? 1 : 0)
+        }
+        expect(smashTap(fishZone.start, seed, text).hit).toBe(true)
+        expect(smashTap(fishZone.end, seed, text).hit).toBe(true)
+      }
+      for (let hits = 0; hits <= stageBeats; hits++) {
+        const finished = beatFinished(hits, text)
+        expect(finished.total).toBe(hits)
+        expect(finished.text).toBe(text.city.beats(hits, stageBeats))
+      }
+      for (const npc of Object.keys(text.city.npc) as NpcId[]) {
+        for (let turn = -3; turn <= 8; turn++) expect(text.city.npc[npc].lines).toContain(npcLine(npc, turn, text))
+      }
+      for (let seed = -4; seed <= 20; seed++) expect(text.city.wishes).toContain(randomWish(seed, text))
     }
     expect(harvestAllowed(0, harvestCooldownMs - 1)).toBe(false)
     expect(harvestAllowed(0, harvestCooldownMs)).toBe(true)
     expect(harvestAllowed(1000, 900)).toBe(false)
     expect(harvestAllowed(0, 3000, 3000)).toBe(true)
     expect(harvestAllowed(0, 2999.9, 3000)).toBe(false)
-    for (const npc of npcRoster) {
-      for (let turn = -3; turn <= 8; turn++) expect(npc.lines).toContain(npcLine(npc, turn))
-    }
-    for (let seed = -4; seed <= 20; seed++) expect(wishLines).toContain(randomWish(seed))
   })
 
   it('counterexample: fractional price splits canAfford and spend; non-finite seeds return undefined lines; out-of-range counts lie (C11, C12)', () => {
     const wallet = { xu: 4 }
     expect(canAfford(wallet, 4.9)).toBe(false)
     expect(spend(wallet, 4.9)).toEqual({ wallet: { xu: 0 }, ok: true })
-    expect(beatFinished(10)).toEqual({ total: stageMaxReward, text: `10/${stageBeats} nhịp` })
+    expect(beatFinished(10, copyFor.en)).toEqual({ total: stageMaxReward, text: `10/${stageBeats} beats` })
+    expect(beatFinished(10, copyFor.vi)).toEqual({ total: stageMaxReward, text: `10/${stageBeats} nhịp` })
     expect(questProgress({ step: 99, done: false, day: '2026-12-15' })).toBe('✓'.repeat(questSteps.length))
     expect(fishRingProgress(0, 0)).toBeNaN()
     expect(createWallet(NaN).xu).toBeNaN()
-    expect(smashTap((fishZone.start + fishZone.end) / 2, NaN)).toEqual({ hit: true, line: undefined })
-    expect(beatTap((fishZone.start + fishZone.end) / 2, 0, NaN).line).toBeUndefined()
-    expect(npcLine(npcRoster[0], NaN)).toBeUndefined()
-    expect(randomWish(NaN)).toBeUndefined()
+    for (const text of [copyFor.en, copyFor.vi]) {
+      expect(smashTap((fishZone.start + fishZone.end) / 2, NaN, text)).toEqual({ hit: true, line: undefined })
+      expect(beatTap((fishZone.start + fishZone.end) / 2, 0, NaN, text).line).toBeUndefined()
+      expect(npcLine('anh-ti', NaN, text)).toBeUndefined()
+      expect(randomWish(NaN, text)).toBeUndefined()
+    }
   })
 })
 

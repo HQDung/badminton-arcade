@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { fullscreenLabel, fullscreenMessage, fullscreenState } from './fullscreen'
+import { copyFor } from './i18n'
+
+const en = copyFor.en
+const vi = copyFor.vi
 
 describe('fullscreen', () => {
   const root = { name: 'game-root' }
@@ -18,16 +22,24 @@ describe('fullscreen', () => {
     expect(fullscreenState({ webkitFullscreenEnabled: true, webkitFullscreenElement: root }, root)).toBe('on')
   })
 
-  it('labels the toggle and explains failures plainly', () => {
-    expect(fullscreenLabel('off')).toBe('Enter Fullscreen')
-    expect(fullscreenLabel('other')).toBe('Enter Fullscreen')
-    expect(fullscreenLabel('on')).toBe('Exit Fullscreen')
-    expect(fullscreenLabel('unsupported')).toBe('Fullscreen unavailable')
+  it('labels the toggle and explains failures plainly in both locales', () => {
+    expect(fullscreenLabel('off', en)).toBe('Enter Fullscreen')
+    expect(fullscreenLabel('other', en)).toBe('Enter Fullscreen')
+    expect(fullscreenLabel('on', en)).toBe('Exit Fullscreen')
+    expect(fullscreenLabel('unsupported', en)).toBe('Fullscreen unavailable')
 
-    expect(fullscreenMessage('off')).toBe('')
-    expect(fullscreenMessage('on')).toBe('')
-    expect(fullscreenMessage('unsupported')).toContain('not available')
-    expect(fullscreenMessage('off', true)).toContain('blocked')
-    expect(fullscreenMessage('unsupported', true)).toContain('not available')
+    expect(fullscreenMessage('off', false, en)).toBe('')
+    expect(fullscreenMessage('on', false, en)).toBe('')
+    expect(fullscreenMessage('unsupported', false, en)).toContain('not available')
+    expect(fullscreenMessage('off', true, en)).toContain('blocked')
+    expect(fullscreenMessage('unsupported', true, en)).toContain('not available')
+
+    expect(fullscreenLabel('off', vi)).toBe(vi.settings.enterFullscreen)
+    expect(fullscreenLabel('on', vi)).toBe(vi.settings.exitFullscreen)
+    expect(fullscreenLabel('unsupported', vi)).toBe(vi.settings.fullscreenUnavailable)
+    expect(fullscreenLabel('off', vi)).not.toBe(fullscreenLabel('off', en))
+    expect(fullscreenMessage('unsupported', false, vi)).toBe(vi.settings.fullscreenUnavailableMessage)
+    expect(fullscreenMessage('off', true, vi)).toBe(vi.settings.fullscreenBlockedMessage)
+    expect(fullscreenMessage('off', false, vi)).toBe('')
   })
 })

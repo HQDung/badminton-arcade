@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { copyFor } from './i18n'
 import { cityStops } from './walkmap'
 import {
   advanceQuest,
@@ -16,10 +17,8 @@ import {
   groceryItems,
   startsWithXu,
   npcLine,
-  npcRoster,
   questChipText,
   randomWish,
-  wishLines,
   fishZone,
   fishRingProgress,
   walletDelta,
@@ -95,20 +94,26 @@ describe('quest chain', () => {
 
 describe('people and flavour', () => {
   it('rotates two lines per NPC', () => {
-    const npc = npcRoster[0]
-    expect(npcLine(npc, 0)).toBe(npc.lines[0])
-    expect(npcLine(npc, 1)).toBe(npc.lines[1])
-    expect(npcLine(npc, 2)).toBe(npc.lines[0])
+    const npc = copyFor.en.city.npc['anh-ti']
+    expect(npcLine('anh-ti', 0)).toBe(npc.lines[0])
+    expect(npcLine('anh-ti', 1)).toBe(npc.lines[1])
+    expect(npcLine('anh-ti', 2)).toBe(npc.lines[0])
+    expect(npcLine('anh-ti', 1, copyFor.vi)).toBe(copyFor.vi.city.npc['anh-ti'].lines[1])
   })
 
   it('keeps wishes inside the pool', () => {
-    for (const seed of [-3, 0, 7, 100]) expect(wishLines).toContain(randomWish(seed))
+    for (const seed of [-3, 0, 7, 100]) {
+      expect(copyFor.en.city.wishes).toContain(randomWish(seed))
+      expect(copyFor.vi.city.wishes).toContain(randomWish(seed, copyFor.vi))
+    }
   })
 
   it('shows the current quest step as a chip', () => {
-    expect(questChipText(newQuest('2026-12-10'))).toContain('phố ẩm thực')
+    expect(questChipText(newQuest('2026-12-10'))).toBe(copyFor.en.city.quests.bread)
+    expect(questChipText(newQuest('2026-12-10'), copyFor.vi)).toContain('phố ẩm thực')
     const done = { step: questSteps.length, done: true, day: '2026-12-10' }
-    expect(questChipText(done)).toContain('Đã xong')
+    expect(questChipText(done)).toBe(copyFor.en.city.questDone)
+    expect(questChipText(done, copyFor.vi)).toContain('Đã xong')
   })
 })
 
@@ -136,7 +141,8 @@ describe('sports and harvest', () => {
     expect(beatTap(0.1, 0).hit).toBe(false)
     expect(beatTap(0.65, 0)).toMatchObject({ hit: true, reward: 1 })
     expect(beatTap(0.65, 8).reward).toBe(0)
-    expect(beatFinished(6)).toEqual({ total: 6, text: '6/8 nhịp' })
+    expect(beatFinished(6)).toEqual({ total: 6, text: '6/8 beats' })
+    expect(beatFinished(6, copyFor.vi)).toEqual({ total: 6, text: '6/8 nhịp' })
     expect(beatFinished(12).total).toBe(8)
   })
 })

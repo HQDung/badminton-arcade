@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { GameController } from './court'
 import { connectClub, type ClubStatus } from './multiplayer/clubClient'
+import { copyFor, defaultLocale, type Copy } from './i18n'
 import {
   CLUB_MAX_PLAYERS, clubErrors, isValidClubCode, isValidPlayerName, normalizeClubCode, normalizePlayerName,
 } from './multiplayer/clubProtocol'
 
 const nameKey = 'badminton-arcade.clubName'
 
-export function ClubSession({ controller, visible }: { controller: RefObject<GameController | null>; visible: boolean }) {
+export function ClubSession({ controller, visible, text = copyFor[defaultLocale] }: {
+  controller: RefObject<GameController | null>; visible: boolean; text?: Copy
+}) {
   const [invite] = useState(() => new URLSearchParams(location.search).get('club'))
   const dialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -90,39 +93,40 @@ export function ClubSession({ controller, visible }: { controller: RefObject<Gam
     url.searchParams.set('club', room)
     try {
       await navigator.clipboard.writeText(url.href)
-      setCopy('Invite link copied')
-    } catch { window.prompt('Copy this invite link', url.href) }
+      setCopy(text.club.inviteCopied)
+    } catch { window.prompt(text.club.copyPrompt, url.href) }
   }
 
   if (!visible) return null
   return <>
     <div className="club-pill">
       {status ? <>
-        <button type="button" aria-label={`Room ${status.code} · ${status.count}/${CLUB_MAX_PLAYERS}. Copy invite link`}
+        <button type="button" aria-label={text.club.copyAria(status.code, status.count, CLUB_MAX_PLAYERS)}
           disabled={status.reconnecting} onClick={() => copyInvite(status.code)}>
-          {status.reconnecting ? 'Reconnecting…' : <>Room {status.code} · {status.count}/{CLUB_MAX_PLAYERS} ⧉</>}
+          {status.reconnecting ? text.club.reconnecting
+            : <>{text.club.room} {status.code} · {status.count}/{CLUB_MAX_PLAYERS} ⧉</>}
           {copy && !status.reconnecting && <span role="status">{copy}</span>}
         </button>
-        <button type="button" onClick={leave}>Leave</button>
-      </> : <button type="button" onClick={() => setOpen(true)}>Club room</button>}
+        <button type="button" onClick={leave}>{text.club.leave}</button>
+      </> : <button type="button" onClick={() => setOpen(true)}>{text.club.open}</button>}
     </div>
-    {open && <dialog ref={dialog} className="club-dialog" role="dialog" aria-label="Club room" onCancel={leave}>
+    {open && <dialog ref={dialog} className="club-dialog" role="dialog" aria-label={text.club.room} onCancel={leave}>
       <form noValidate onSubmit={event => { event.preventDefault(); if (!busy) submit() }}>
-        <header><strong>Club room</strong><button type="button" onClick={leave} aria-label="Close">×</button></header>
+        <header><strong>{text.club.room}</strong><button type="button" onClick={leave} aria-label={text.club.close}>×</button></header>
         <div className="club-tabs">
           {[false, true].map(mode => <button key={String(mode)} type="button" aria-pressed={join === mode}
-            disabled={busy} onClick={() => { setJoin(mode); setError('') }}>{mode ? 'Join' : 'Create'}</button>)}
+            disabled={busy} onClick={() => { setJoin(mode); setError('') }}>{mode ? text.club.join : text.club.create}</button>)}
         </div>
-        <label>Display name <small>2–16 characters</small>
+        <label>{text.club.displayName} <small>{text.club.nameHint}</small>
           <input ref={nameInput} required disabled={busy} autoComplete="nickname" value={name}
             onChange={event => { setName(event.target.value); setError('') }} />
         </label>
-        {join && <label>Room code <small>4–6 characters</small>
+        {join && <label>{text.club.roomCode} <small>{text.club.codeHint}</small>
           <input required disabled={busy} autoCapitalize="characters" spellCheck={false} value={code}
             onChange={event => { setCode(normalizeClubCode(event.target.value)); setError('') }} />
         </label>}
         {error && <div role="alert">{error}</div>}
-        <button className="primary" disabled={busy}>{busy ? 'Connecting…' : join ? 'Join room' : 'Create room'}</button>
+        <button className="primary" disabled={busy}>{busy ? text.club.connecting : join ? text.club.joinRoom : text.club.createRoom}</button>
       </form>
     </dialog>}
   </>
