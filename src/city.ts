@@ -12,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, SEA_Y, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
+import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
@@ -47,7 +47,12 @@ const leafMid = '#4b7f45'
 const leafLight = '#6f9c4b'
 const water = '#79c1cd'
 
-export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block) {
+// Local heading axis of a deck segment: what the stunt roll turns about.
+const alongDeck = new Vector3(0, 0, 1)
+
+export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block,
+  // Sets the opacity of the ocean surface plane (built in walkway.ts).
+  onSeaSurfaceAlpha?: (alpha: number) => void) {
   const { paint } = geometry
   // Declared before the first person() call below: the interiors block that defines it
   // runs later, and a const there hit the temporal dead zone.
@@ -537,9 +542,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     let railParts = 0
     // Each slab is a true 3 m ribbon segment pitched along the deck, so the
     // road never bulges sideways into a building, tree or hedge on diagonals.
-    const deckQuat = (yaw: number, pitch: number) =>
-      Quaternion.RotationAxis(Vector3.Up(), yaw).multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
-    for (let s = 0; s < length; s += step) {
+    const deckQuat = (yaw: number, pitch: number, roll = 0) =>
+      Quaternion.RotationAxis(Vector3.Up(), yaw)
+        .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
+        .multiply(Quaternion.RotationAxis(alongDeck, roll))
+    let index = 0
+    for (let s = 0; s < length; index++) {
+      // Shorter slabs where the deck twists, so the roll reads as a curve.
+      const step = rollAt(s) || rollAt(s + 2) ? 1 : 2
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
@@ -547,85 +557,70 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const mz = (a.z + b.z) / 2
       const my = (a.y + b.y) / 2
       const segLen = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.6
-      const quat = deckQuat(a.yaw, pitchAt(s + step / 2))
+      const quat = deckQuat(a.yaw, pitchAt(s + step / 2), rollAt(s + step / 2))
+      // A slab placed `side` across and `lift` above the deck centre line,
+      // carried round with the roll.
+      const part = (hex: string, side: number, lift: number, w: number, h: number, d: number) => {
+        const offset = new Vector3(side, lift, 0).applyRotationQuaternion(quat)
+        block(hex, mx + offset.x, my + offset.y, mz + offset.z, w, h, d).rotationQuaternion = quat
+      }
       // Asphalt racing street, painted like the city road was: charcoal
       // surface, a lighter running lane, cream edge lines and a dashed
       // yellow centre line.
-      const slab = block('#3c4148', mx, my, mz, 3, 0.18, segLen)
-      slab.rotationQuaternion = quat
-      const lane = block('#5b5952', mx, my + 0.095, mz, 2.6, 0.012, segLen - 0.05)
-      lane.rotationQuaternion = quat
-      for (const side of [-1.28, 1.28]) {
-        const edge = block('#d9cdb8', mx + Math.cos(a.yaw) * side, my + 0.1, mz - Math.sin(a.yaw) * side, 0.08, 0.012, segLen - 0.05)
-        edge.rotationQuaternion = quat
-      }
-      if (Math.floor(s / step) % 2 === 0) {
-        const dash = block('#e6c46d', mx, my + 0.1, mz, 0.1, 0.012, segLen * 0.55)
-        dash.rotationQuaternion = quat
-      }
+      part('#3c4148', 0, 0, 3, 0.18, segLen)
+      part('#5b5952', 0, 0.095, 2.6, 0.012, segLen - 0.05)
+      for (const side of [-1.28, 1.28]) part('#d9cdb8', side, 0.1, 0.08, 0.012, segLen - 0.05)
+      if (index % 2 === 0) part('#e6c46d', 0, 0.1, 0.1, 0.012, segLen * 0.55)
       slabs++
       // Deep edge girders under the deck make the ribbon self-supporting:
       // the sky track floats with no ground pillars at all, so nothing
       // stands in the streets, squares or gates below.
       if (a.y > 2.5) {
-        for (const side of [-1.32, 1.32]) {
-          const girder = block('#4b5f6d', mx + Math.cos(a.yaw) * side, my - 0.5, mz - Math.sin(a.yaw) * side, 0.3, 0.65, segLen)
-          girder.rotationQuaternion = quat
-        }
+        for (const side of [-1.32, 1.32]) part('#4b5f6d', side, -0.5, 0.3, 0.65, segLen)
         railParts += 2
       }
       if (elevated) {
-        for (const side of [-1.5, 1.5]) {
-          const rail = block('#d3f65a', mx + Math.cos(a.yaw) * side, my + 0.34, mz - Math.sin(a.yaw) * side, 0.14, 0.5, segLen)
-          rail.rotationQuaternion = quat
-        }
+        for (const side of [-1.5, 1.5]) part('#d3f65a', side, 0.34, 0.14, 0.5, segLen)
         railParts += 2
       }
+      s += step
     }
     // No ground pillars anywhere: the girder ribbon floats over streets,
     // squares, the lake and the sea, leaving every walkway below clear.
-    // Start gantry over the start line with a chequered line, square to the
-    // direction of travel so racers pass between its posts.
-    const start = pointAt(0)
-    const startPerp = { x: Math.cos(start.yaw), z: -Math.sin(start.yaw) }
-    for (const side of [-2.1, 2.1]) block('#8d9aa8', start.x + startPerp.x * side, start.y + 2.4, start.z + startPerp.z * side, 0.4, 4.8, 0.4)
-    const gantryBar = block('#d3f65a', start.x, start.y + 4.6, start.z, 4.6, 0.4, 0.5)
-    gantryBar.rotationQuaternion = deckQuat(start.yaw, 0)
-    for (let i = 0; i < 8; i++) {
-      const off = -1.4 + i * 0.4
-      const cell = block(i % 2 ? '#f4efe3' : '#13252a', start.x + startPerp.x * off, start.y + 0.12, start.z + startPerp.z * off, 0.4, 0.06, 2.4)
-      cell.rotationQuaternion = deckQuat(start.yaw, 0)
-    }
-    gymSign(scene, geometry, 'START', '#d3f65a', start.x - Math.sin(start.yaw) * 1.2, start.y + 3.9, start.z - Math.cos(start.yaw) * 1.2, 2.4, 0.62, start.yaw + Math.PI)
-    // Finish gantry on the separate arrival line where the ribbon comes
-    // back in from the sea, about 18 m before the loop seam: racers cross
-    // it heading west across the arena floor, then curve south and east
-    // to close the lap at the start line. Two distinct lines, in and out.
-    {
-      const fin = pointAt(length - 13)
-      const finPerp = { x: Math.cos(fin.yaw), z: -Math.sin(fin.yaw) }
-      for (const side of [-2.1, 2.1]) block('#8d9aa8', fin.x + finPerp.x * side, fin.y + 2.4, fin.z + finPerp.z * side, 0.4, 4.8, 0.4)
-      const finBar = block('#ff6f8f', fin.x, fin.y + 4.6, fin.z, 4.6, 0.4, 0.5)
-      finBar.rotationQuaternion = deckQuat(fin.yaw, 0)
+    // Start and finish are marked by a chequered line between two waist-high
+    // beacons: nothing overhead, so the chase view of the road stays open.
+    // The beacons stand just outside the deck (walkmap has their footprints).
+    const lineMarker = (s: number, name: string, accent: string) => {
+      const at = pointAt(s)
+      const perp = { x: Math.cos(at.yaw), z: -Math.sin(at.yaw) }
       for (let i = 0; i < 8; i++) {
         const off = -1.4 + i * 0.4
-        const cell = block(i % 2 ? '#f4efe3' : '#13252a', fin.x + finPerp.x * off, fin.y + 0.12, fin.z + finPerp.z * off, 0.4, 0.06, 2.4)
-        cell.rotationQuaternion = deckQuat(fin.yaw, 0)
+        const cell = block(i % 2 ? '#f4efe3' : '#13252a', at.x + perp.x * off, at.y + 0.12, at.z + perp.z * off, 0.4, 0.06, 1.2)
+        cell.rotationQuaternion = deckQuat(at.yaw, 0)
       }
-      gymSign(scene, geometry, 'FINISH', '#ff6f8f', fin.x, fin.y + 3.9, fin.z, 2.4, 0.62, fin.yaw + Math.PI)
+      const glow = paint(`gp ${name} glow`, accent, 0.75)
+      const dark = paint(`gp ${name} base`, '#26343a')
+      for (const side of [-2.1, 2.1]) {
+        const x = at.x + perp.x * side
+        const z = at.z + perp.z * side
+        geometry.box(`gp ${name} base`, x, at.y + 0.11, z, 0.46, 0.22, 0.46, dark)
+        geometry.box(`gp ${name} post`, x, at.y + 0.55, z, 0.18, 0.7, 0.18, dark)
+        geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow)
+        geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8)
+      }
     }
+    lineMarker(0, 'start', '#d3f65a')
+    // The finish is a separate arrival line about 13 m before the loop seam.
+    lineMarker(length - 13, 'finish', '#ff6f8f')
     // Single-section race: no sector gantries are drawn.
     // Boulders on the line: hit one and the chair stops until steered around.
     for (const rock of rockObstacles()) {
       const p = pointAt(rock.s)
-      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
-      const rx = p.x + perp.x * rock.lat
-      const rz = p.z + perp.z * rock.lat
-      const quat = deckQuat(p.yaw, pitchAt(rock.s))
-      const base = block('#8a8378', rx, p.y + 0.44, rz, 1.15, 0.7, 0.95)
-      base.rotationQuaternion = quat
-      const top = block('#9a9284', rx + perp.x * 0.12, p.y + 0.88, rz + perp.z * 0.12, 0.7, 0.45, 0.6)
-      top.rotationQuaternion = quat
+      const quat = deckQuat(p.yaw, pitchAt(rock.s), rollAt(rock.s))
+      const base = new Vector3(rock.lat, 0.44, 0).applyRotationQuaternion(quat)
+      block('#8a8378', p.x + base.x, p.y + base.y, p.z + base.z, 1.15, 0.7, 0.95).rotationQuaternion = quat
+      const top = new Vector3(rock.lat + 0.12, 0.88, 0).applyRotationQuaternion(quat)
+      block('#9a9284', p.x + top.x, p.y + top.y, p.z + top.z, 0.7, 0.45, 0.6).rotationQuaternion = quat
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
@@ -633,7 +628,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let i = 0; i < coinCount; i++) {
       const s = (length * i) / coinCount
       const p = pointAt(s)
-      coinMeshes.push(geometry.box('gp coin', p.x, p.y + 0.3, p.z, 0.24, 0.24, 0.24, coinMat))
+      const lift = new Vector3(0, 0.3, 0).applyRotationQuaternion(deckQuat(p.yaw, pitchAt(s), rollAt(s)))
+      coinMeshes.push(geometry.box('gp coin', p.x + lift.x, p.y + lift.y, p.z + lift.z, 0.24, 0.24, 0.24, coinMat))
       gpStats.coins.push(s)
     }
     // Seabed stretch: a sand bed under the underwater ribbon, a stepped
@@ -992,29 +988,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         }
       }
     }
-    // Corner flags at the hairpin and bunting at the two sky-bridge entries.
+    // Corner flags at the hairpin.
     let hairpinS = 0
     let minX = Infinity
-    let skyIn = -1
-    let skyOut = -1
     for (let s = 0; s < length; s += 1) {
       const p = pointAt(s)
       if (p.x < minX) { minX = p.x; hairpinS = s }
-      if (p.y >= 2) { if (skyIn < 0) skyIn = s; skyOut = s }
     }
     const hairpin = pointAt(hairpinS)
     const hairpinPerp = { x: Math.cos(hairpin.yaw), z: -Math.sin(hairpin.yaw) }
     for (const side of [-1.6, 1.6]) {
       block('#ff6f8f', hairpin.x + hairpinPerp.x * side, hairpin.y + 1.2, hairpin.z + hairpinPerp.z * side, 0.12, 2.4, 0.12)
       block('#ffdc79', hairpin.x + hairpinPerp.x * side, hairpin.y + 2.4, hairpin.z + hairpinPerp.z * side, 0.3, 0.2, 0.3)
-    }
-    for (const s of [skyIn, skyOut]) {
-      if (s < 0) continue
-      const p = pointAt(s)
-      const perp = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) }
-      for (const side of [-1.6, 1.6]) block('#7ad0ff', p.x + perp.x * side, p.y + 1.2, p.z + perp.z * side, 0.12, 2.4, 0.12)
-      const skyBar = block('#ffdc79', p.x, p.y + 2.4, p.z, 3.4, 0.14, 0.14)
-      skyBar.rotationQuaternion = deckQuat(p.yaw, 0)
     }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts })
@@ -1601,7 +1586,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const drive = racers.map(() => ({ total: 0, lat: 0, speed: 0, stuck: false, visYaw: 0, yawTrack: 0 }))
   const npcSpeeds = [0, 8.3, 8.7]
   const gpRocks = rockObstacles()
-  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0 }
+  const playerPose = { x: 0, y: 0, z: 0, yaw: 0, dist: 0, roll: 0 }
   let steerInput = 0
   let boostHeld = false
   let boostUntil = 0
@@ -1656,6 +1641,47 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       bubbles.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1, seed: i * 1.7 })
     }
   }
+  // Foam curtain right in front of the lens on the dive: it rides with the
+  // camera, so it covers the cut to the underwater view however fast the
+  // chair is going, then rises out of frame and shrinks away.
+  const foam: { mesh: Mesh; rise: number; size: number; life: number; maxLife: number }[] = []
+  {
+    const froth = paint('uw foam', '#f2fbff', 0.6)
+    const clear = paint('uw foam bubble', '#cdeeff', 0.45)
+    clear.alpha = 0.6
+    for (let i = 0; i < 80; i++) {
+      const mesh = geometry.ball('uw foam', 0, -50, 0, 0.17, 0.17, 0.17, i % 3 ? froth : clear, 6)
+      mesh.setEnabled(false)
+      foam.push({ mesh, rise: 0, size: 1, life: 0, maxLife: 1 })
+    }
+  }
+  function triggerFoam() {
+    const camera = scene.activeCamera
+    if (!camera) return
+    const count = uwQuality < 2 ? foam.length : foam.length / 2
+    for (let i = 0; i < count; i++) {
+      const puff = foam[i]
+      puff.maxLife = 0.45 + Math.random() * 0.45
+      puff.life = puff.maxLife
+      puff.rise = 1.2 + Math.random() * 2.2
+      puff.size = 0.45 + Math.random() * Math.random() * 1.6
+      puff.mesh.parent = camera
+      // Camera space: -z is forward in this right-handed scene.
+      puff.mesh.position.set((Math.random() - 0.5) * 2, -1.7 + Math.random() * 2.4, -1.4 - Math.random())
+      puff.mesh.scaling.setAll(puff.size)
+      puff.mesh.setEnabled(true)
+    }
+  }
+  function stepFoam(dt: number) {
+    for (const puff of foam) {
+      if (puff.life <= 0) continue
+      puff.life -= dt
+      puff.mesh.position.y += puff.rise * dt
+      puff.mesh.scaling.setAll(puff.size * Math.min(1, (puff.life / puff.maxLife) * 2))
+      if (puff.life <= 0) puff.mesh.setEnabled(false)
+    }
+  }
+
   function triggerSplash(x: number, z: number) {
     for (const drop of splashes) {
       drop.maxLife = 0.45 + Math.random() * 0.25
@@ -1670,9 +1696,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function poseDrive(index: number) {
     const sample = pointAt(drive[index].total, grandPrixPath, poseSample)
     const lat = drive[index].lat
-    const x = sample.x + Math.cos(sample.yaw) * lat
-    const z = sample.z - Math.sin(sample.yaw) * lat
-    racers[index].position.set(x, sample.y + 0.09, z)
+    const roll = rollAt(drive[index].total)
+    const across = lat * Math.cos(roll) - 0.09 * Math.sin(roll)
+    const x = sample.x + Math.cos(sample.yaw) * across
+    const z = sample.z - Math.sin(sample.yaw) * across
+    racers[index].position.set(x, sample.y + lat * Math.sin(roll) + 0.09 * Math.cos(roll), z)
     // The player's chair yaws into the steer (nose follows the turn) on top
     // of the track heading; yaw with the deck pitch so it noses up climbs
     // and dives down drops. The chase camera follows the same heading.
@@ -1681,10 +1709,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     Quaternion.RotationAxisToRef(Vector3.Right(), -pitchAt(drive[index].total), posePitchQuat)
     const rotation = racers[index].rotationQuaternion ?? (racers[index].rotationQuaternion = Quaternion.Identity())
     poseYawQuat.multiplyToRef(posePitchQuat, rotation)
+    if (roll) rotation.multiplyInPlace(Quaternion.RotationAxis(alongDeck, roll))
     if (index === 0) {
       const wasUnder = playerPose.y < SEA_Y
       playerPose.x = x
-      playerPose.y = sample.y + 0.09
+      playerPose.y = racers[0].position.y
+      playerPose.roll = roll
       playerPose.z = z
       playerPose.yaw = yaw
       playerPose.dist = drive[index].total
@@ -1886,6 +1916,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // above-water values on the way out.
   let uwBlend = 0
   let uwFogApplied = false
+  let seaHidden = false
+  let wasChairUnder = false
   let lastUwAt = 0
   const baseFogColor = scene.fogColor.clone()
   let baseFogDensity = scene.fogDensity
@@ -1906,8 +1938,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       baseFogDensity = scene.fogDensity
       baseClearColor.copyFrom(scene.clearColor)
     }
-    const target = camY < SEA_Y ? 1 : 0
+    // The underwater world shows for as long as the chair is under, wherever
+    // the camera is; the foam burst marks the plunge only.
+    const chairUnder = racing && playerPose.y < SEA_Y
+    const touched = chairUnder && !wasChairUnder
+    wasChairUnder = chairUnder
+    const alpha = racing ? seaSurfaceAlpha(playerPose.y, camY) : 1
+    if (seaHidden !== (alpha === 0)) {
+      seaHidden = alpha === 0
+      onSeaSurfaceAlpha?.(alpha)
+    }
+    if (touched) triggerFoam()
+    stepFoam(dt)
+    const target = camY < SEA_Y || chairUnder ? 1 : 0
     uwBlend += (target - uwBlend) * Math.min(1, dt * 3.2)
+    if (touched) uwBlend = 1
     if (Math.abs(target - uwBlend) < 0.002) uwBlend = target
     if (uwBlend > 0) {
       const depthT = clamp01((SEA_Y - camY) / 4.5)

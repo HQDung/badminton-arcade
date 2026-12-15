@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { QuestIcon } from './icons'
 import { arcadeGames, type ArcadeGame } from './ArcadeHub'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
@@ -104,7 +105,7 @@ export function CityUi({ stop, wallet, owned, quest, onPlay, onBuy, onPho, onAdv
       {!hideChrome && !quest.done && (
         <button className="city-quest-chip" type="button" title="Đi tới nơi làm nhiệm vụ" onClick={() => {
           if (questTarget && !onNavigate(questTarget)) setToast('Chưa có đường tới đó')
-        }}>{questChipText(quest)} →</button>
+        }}><QuestIcon />{questChipText(quest)} →</button>
       )}
     </>
   )

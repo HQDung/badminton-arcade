@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CoinIcon } from './icons'
 import { ArcadeHub, type ArcadeGame } from './ArcadeHub'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
@@ -1235,7 +1236,7 @@ export function App() {
         {walking && (
           <div className="coin-hud">
             <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={`Ví ${wallet.xu} Xu`}>
-              <span aria-hidden="true">🪙</span>
+              <CoinIcon />
               <b>{wallet.xu}</b>
               {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
             </button>
@@ -1360,7 +1361,7 @@ export function App() {
                   <p className="race-result-kicker">Đường đua xe lăn Bình Minh</p>
                   <div className="race-result-place">
                     <span className="race-result-rank">{['🥇 Hạng nhất', '🥈 Hạng nhì', '🥉 Hạng ba'][Math.min(2, Math.max(0, raceResult.place - 1))]}</span>
-                    <span className="race-result-coins">🪙 {raceResult.coins ?? 0} xu</span>
+                    <span className="race-result-coins"><CoinIcon /> {raceResult.coins ?? 0} xu</span>
                   </div>
                   <p className="race-result-desc">
                     {[
@@ -1405,7 +1406,6 @@ export function App() {
                   )}
                   <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label="Thoát khỏi đường đua">✕ Thoát</button>
                 </div>
-                <div className="race-stick-hint" role="status">↔ bẻ lái · đẩy lên hết cỡ để đạp mạnh</div>
               </>
             )}
           </div>
@@ -1653,7 +1653,7 @@ export function App() {
               <h2>Ví Bình Minh</h2>
               <button className="sheet-close" type="button" aria-label="Đóng" onClick={() => setWalletOpen(false)}>✕</button>
             </div>
-            <p className="wallet-balance">🪙 <b>{wallet.xu}</b> Xu</p>
+            <p className="wallet-balance"><CoinIcon /> <b>{wallet.xu}</b> Xu</p>
             <ul className="wallet-earn">
               <li>Đua xe lăn, câu cá và thả diều có thưởng Xu.</li>
               <li>Hoàn thành “Một ngày ở Bình Minh” được 50 Xu.</li>

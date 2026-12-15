@@ -207,9 +207,9 @@ export function randomWish(seed: number): string {
 }
 
 export function questChipText(state: QuestState): string {
-  if (state.done) return '🎯 Đã xong Một ngày ở Bình Minh'
+  if (state.done) return 'Đã xong Một ngày ở Bình Minh'
   const step = questSteps[state.step]
-  return step ? `🎯 ${step.title}` : '🎯 Một ngày ở Bình Minh'
+  return step ? step.title : 'Một ngày ở Bình Minh'
 }
 
 export function localDay(date = new Date()): string {
