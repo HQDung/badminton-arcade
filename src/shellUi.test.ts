@@ -6,7 +6,7 @@ const base: ShellState = { walking: true }
 describe('shell overlay rules', () => {
   it('never lets two overlays own the screen at once', () => {
     const flags = [
-      'racePaused', 'raceResult', 'menu', 'wallet', 'club', 'courtMenu', 'pvp',
+      'racePaused', 'raceResult', 'onboard', 'menu', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
       'nursing', 'fishing', 'shop', 'board',
     ] as const
     const combos: ShellState[] = []
@@ -40,6 +40,14 @@ describe('shell overlay rules', () => {
     expect(mixed.overlay).toBe('shop')
   })
 
+  it('never opens the first-run welcome over a race pause or result', () => {
+    expect(shellChrome({ ...base, onboard: true }).overlay).toBe('onboard')
+    expect(shellChrome({ ...base, onboard: true, wallet: true, stamps: true }).overlay).toBe('onboard')
+    expect(shellChrome({ ...base, racePaused: true, onboard: true }).overlay).toBe('racePause')
+    expect(shellChrome({ ...base, raceResult: true, onboard: true }).overlay).toBe('raceResult')
+    expect(shellChrome({ ...base, stamps: true, wallet: true }).overlay).toBe('wallet')
+  })
+
   it('treats pvp as the court sheet, not a second overlay', () => {
     const chrome = shellChrome({ ...base, courtMenu: true, pvp: true })
     expect(chrome.requested).toEqual(['pvp'])
@@ -47,7 +55,7 @@ describe('shell overlay rules', () => {
   })
 
   it('hides the walking chrome while any overlay is open', () => {
-    for (const flag of ['menu', 'arcade', 'wallet', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
+    for (const flag of ['onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
       const chrome = shellChrome({ ...base, [flag]: true })
       expect(chrome.overlay, flag).not.toBeNull()
       expect(chrome.worldInput, flag).toBe(false)

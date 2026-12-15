@@ -289,8 +289,8 @@ export function useArcadeHub({
   const pageBody = (
     <div className="arcade-page">
       <Suspense fallback={<p>{text.arcade.loading}</p>}>
-        {page === 'board' && <Board keys={keys} />}
-        {page === 'solo' && <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} />}
+        {page === 'board' && <Board keys={keys} text={text} />}
+        {page === 'solo' && <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} text={text} />}
         {(page === 'duel' || page === 'city') && (
           <>
             <h2>{page === 'city' ? text.arcade.sharedCity : text.arcade.duel}</h2>
@@ -324,7 +324,7 @@ export function useArcadeHub({
                 </button>
               </>
             ) : (
-              <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} />
+              <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} text={text} />
             )}
           </>
         )}

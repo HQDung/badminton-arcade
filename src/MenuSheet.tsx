@@ -3,7 +3,8 @@ import { Sheet } from './Sheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
 import { ArcadeHome, type ArcadeHubView, type ArcadePage } from './ArcadeHub'
 import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
-import type { QuestState } from './cityGame'
+import { CheckIcon, PlayIcon, StampIcon } from './icons'
+import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
@@ -31,6 +32,8 @@ export type MenuSheetProps = {
     onCourt: () => void
     onArcade: () => void
     onBoard: () => void
+    stamps: StampBook
+    onStamps: () => void
   }
   arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void }
   settings?: {
@@ -86,7 +89,8 @@ export function MenuSheet(p: MenuSheetProps) {
         {(!p.tabs || p.tab === 'play') && p.court && <CourtPane {...p.court} text={text} />}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
-            onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard} />
+            onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
+            stamps={p.city.stamps} onStamps={p.city.onStamps} />
         )}
         {p.tabs && p.tab === 'arcade' && p.arcade && (
           <ArcadeHome arcade={p.arcade.view} keys={p.arcade.keys} text={text} onOpen={p.arcade.onOpen} />
@@ -98,7 +102,7 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard }: {
+function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, stamps, onStamps }: {
   text: Copy
   quest: QuestState
   player: () => Point
@@ -106,11 +110,16 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard }: 
   onCourt: () => void
   onArcade: () => void
   onBoard: () => void
+  stamps: StampBook
+  onStamps: () => void
 }) {
   // Distances are measured once each time the pane mounts (i.e. when the tab opens).
   const [rows] = useState(() => cityMapRows(player(), quest))
   const target = questTargetStop(quest)
   const map = text.city.map
+  const total = stampIds.length
+  const complete = stampsComplete(stamps)
+  const questTotal = 8
   return (
     <div className="city-map">
       <div className="city-map-pins">
@@ -124,6 +133,29 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard }: 
           <span className="city-zone-dot" data-zone="home" aria-hidden="true" />{map.pinBoard}
         </button>
       </div>
+      {/* Today's card: quest progress stays visible here, with a quiet reward note. */}
+      <section className="city-day-card" data-done={quest.done || undefined}>
+        <div className="city-day-top">
+          <strong>{text.city.chipTitle}</strong>
+          <span className="city-day-count">{quest.done ? `${questTotal}/${questTotal}` : `${Math.min(quest.step, questTotal)}/${questTotal}`}</span>
+        </div>
+        <p>{quest.done ? `${text.city.questDone} · +${questRewardXu} Xu` : questSteps[quest.step] ? text.city.quests[questSteps[quest.step].id] : text.city.questIdle}</p>
+        <div className="city-day-dots" aria-hidden="true">
+          {questSteps.map((step, index) => (
+            <span key={step.id} data-state={index < quest.step ? 'done' : index === quest.step && !quest.done ? 'active' : 'todo'} />
+          ))}
+        </div>
+      </section>
+      <button type="button" className="city-stamps-entry" data-complete={complete || undefined} onClick={onStamps}>
+        <span className="city-stamps-icon" aria-hidden="true"><StampIcon /></span>
+        <span className="city-stamps-label">
+          <strong>{text.city.stamps.entry}</strong>
+          <small>{complete ? text.city.stamps.rewarded(stampRewardXu) : text.city.stamps.reward(stampRewardXu)}</small>
+        </span>
+        <span className="city-stamps-tally" aria-label={text.city.stamps.count(stamps.collected.length, total)}>
+          {stamps.collected.length}/{total}
+        </span>
+      </button>
       {rows.map((group) => (
         <section key={group.id} className="city-map-group">
           <h3>{map.groups[group.id]}</h3>
@@ -144,8 +176,8 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard }: 
                 >
                   <span className="city-zone-dot" data-zone={row.zone} aria-hidden="true" />
                   <span className="city-map-name">{tag}</span>
-                  {row.mark === 'done' && <span className="city-map-mark" aria-hidden="true">✓</span>}
-                  {row.mark === 'active' && <span className="city-map-mark" data-active="true" aria-hidden="true">▶</span>}
+                  {row.mark === 'done' && <span className="city-map-mark" aria-hidden="true"><CheckIcon /></span>}
+                  {row.mark === 'active' && <span className="city-map-mark" data-active="true" aria-hidden="true"><PlayIcon /></span>}
                   <span className="city-map-sub">{map.metres(row.distance)}</span>
                 </button>
               )

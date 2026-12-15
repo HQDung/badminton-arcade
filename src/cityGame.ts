@@ -166,6 +166,67 @@ export function harvestAllowed(lastAt: number, now: number, cooldownMs = harvest
   return now - lastAt >= cooldownMs
 }
 
+// --- Stamp book ("Sổ Bình Minh") -----------------------------------------
+// One stamp per thing you tried in town. Collecting is idempotent, order is
+// fixed so the grid never jumps, and the full-book reward is claimed once.
+export const stampsStorageKey = 'badminton-arcade.stamps'
+export const stampRewardXu = 50
+export const stampIds = ['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'] as const
+export type StampId = (typeof stampIds)[number]
+export type StampBook = { collected: StampId[]; rewarded: boolean }
+
+export function newStampBook(): StampBook {
+  return { collected: [], rewarded: false }
+}
+
+export function parseStampBook(raw: string | null | undefined): StampBook {
+  if (!raw) return newStampBook()
+  try {
+    const data = JSON.parse(raw) as { collected?: unknown; rewarded?: unknown }
+    if (!data || typeof data !== 'object') return newStampBook()
+    const picked = new Set(Array.isArray(data.collected) ? data.collected : [])
+    return {
+      collected: stampIds.filter((id) => picked.has(id)),
+      rewarded: data.rewarded === true,
+    }
+  } catch {
+    return newStampBook()
+  }
+}
+
+export function serializeStampBook(book: StampBook): string {
+  return JSON.stringify({ collected: stampIds.filter((id) => book.collected.includes(id)), rewarded: book.rewarded })
+}
+
+export function hasStamp(book: StampBook, id: StampId): boolean {
+  return book.collected.includes(id)
+}
+
+export function collectStamp(book: StampBook, id: StampId): { book: StampBook; added: boolean } {
+  if (hasStamp(book, id)) return { book, added: false }
+  const picked = new Set<StampId>([...book.collected, id])
+  return { book: { ...book, collected: stampIds.filter((item) => picked.has(item)) }, added: true }
+}
+
+export function stampsComplete(book: StampBook): boolean {
+  return stampIds.every((id) => book.collected.includes(id))
+}
+
+// Pays the full-book reward the first time all stamps are present.
+export function claimStampReward(book: StampBook): { book: StampBook; xu: number } {
+  if (!stampsComplete(book) || book.rewarded) return { book, xu: 0 }
+  return { book: { ...book, rewarded: true }, xu: stampRewardXu }
+}
+
+// --- Onboarding ----------------------------------------------------------
+// The first-run welcome and two coach marks are shown once per browser.
+export const onboardedStorageKey = 'badminton-arcade.onboarded'
+export type OnboardStep = 'welcome' | 'joystick' | 'pill' | 'done'
+
+export function readOnboardStep(raw: string | null | undefined): OnboardStep {
+  return raw === '1' ? 'done' : 'welcome'
+}
+
 // --- Shared timing ring --------------------------------------------------
 // The green window sits between 55% and 80% of the sweep; the smash and
 // stage sessions reuse it.

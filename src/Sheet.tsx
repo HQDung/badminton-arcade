@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { BackIcon, CloseIcon } from './icons'
 
 // One modal frame for every sheet in the game: a native <dialog> so the top
 // layer, the inert background, the focus trap, Esc and focus return to the
@@ -84,14 +85,14 @@ export function Sheet({
         <header className="sheet-top">
           {onBack ? (
             <button type="button" className="sheet-back" aria-label={backLabel ?? closeLabel} onClick={onBack}>
-              <span aria-hidden="true">←</span>
+              <BackIcon />
             </button>
           ) : null}
           <h2 className="sheet-name">{title}</h2>
           {badge != null && <div className="sheet-badge">{badge}</div>}
           {!onBack ? (
             <button type="button" className="sheet-x" aria-label={closeLabel} onClick={() => closeRef.current()}>
-              <span aria-hidden="true">✕</span>
+              <CloseIcon />
             </button>
           ) : null}
         </header>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CoinIcon } from './icons'
+import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import { ArcadeNotice, useArcadeHub, type ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
 import { Sheet } from './Sheet'
@@ -24,12 +24,14 @@ import { CityUi, cityStopHasAction } from './cityUi'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { shellChrome } from './shellUi'
 import { ClubSession } from './ClubSession'
+import { StampsSheet } from './StampsSheet'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale, type Place } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, createWallet, earn, localDay, marketItems, newQuest,
-  questRewardXu, questSteps, resetQuestIfNewDay, spend, walletDelta,
-  type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type Wallet, xuStorageKey,
+  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
+  newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
+  stampsComplete, stampsStorageKey, walletDelta,
+  type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime } from './grandPrix'
 import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
@@ -113,6 +115,16 @@ function readBestNumber(key: string) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 0
 }
 
+// A light vibration for Xu and stamps; skipped when motion is reduced.
+function tapHaptic(pattern: number | number[], reduced: boolean) {
+  if (reduced) return
+  try {
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(pattern)
+  } catch {
+    // Vibration is optional polish.
+  }
+}
+
 function keepBestNumber(key: string, previous: number, current: number) {
   if (current > previous) {
     saveSetting(key, String(current))
@@ -190,7 +202,14 @@ export function App() {
   const [menuTab, setMenuTab] = useState<MenuTab>('play')
   const lastMenuTab = useRef<MenuTab>('play')
   const [desktopHint, setDesktopHint] = useState(() => readSetting(desktopHintKey) !== '1')
-  const [pillNotice, setPillNotice] = useState<{ text: string; id: number } | null>(null)
+  // One top toast for the whole walking HUD (city stops, stamps, quest reward).
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null)
+  const toastSeq = useRef(0)
+  const [onboard, setOnboard] = useState<OnboardStep>(() => readOnboardStep(readSetting(onboardedStorageKey)))
+  const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
+  const stampRef = useRef(stampBook)
+  const [stampsOpen, setStampsOpen] = useState(false)
+  const [racePill, setRacePill] = useState(false)
   const [, setPositionTick] = useState(0)
   const [fullscreen, setFullscreen] = useState<FullscreenState>('off')
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false)
@@ -324,12 +343,18 @@ export function App() {
     raceRunning,
     racePaused: gameMenuOpen && inRace,
     raceResult: raceCard && raceResult !== null,
+    // First-run welcome: only while simply standing in town — never over a
+    // court, race, trip, minigame or sheet. The stamp sheet can still sit
+    // above it by priority.
+    onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
+      && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
     pvp: courtOpen && !(gameMenuOpen && !inRace) && courtMenu.step === 'pvp',
     menu: menuRequested,
     wallet: walletOpen,
+    stamps: stampsOpen,
     club: clubOpen,
     nursing: nursingOpen,
     fishing: fishingOpen,
@@ -687,9 +712,75 @@ export function App() {
     hudXu.current = wallet.xu
     if (!delta) return
     setCoinDelta({ value: delta, id: Date.now() })
+    if (delta > 0) {
+      controller.current?.fishingSound('clean')
+      tapHaptic(12, settings.current.reduce)
+    }
     const id = window.setTimeout(() => setCoinDelta(null), 900)
     return () => window.clearTimeout(id)
   }, [wallet])
+
+  // One top toast, 1.8 s, shared by every walking message.
+  useEffect(() => {
+    if (!toast) return
+    const id = window.setTimeout(() => setToast(null), 1800)
+    return () => window.clearTimeout(id)
+  }, [toast])
+
+  function notify(text: string) {
+    toastSeq.current += 1
+    setToast({ text, id: toastSeq.current })
+  }
+
+  // Coach marks: "Drag to walk" (touch only) while the joystick has not been
+  // used yet, then "Tap to enter the court" until the context pill is tapped.
+  // Opening a sheet, the Menu or starting a trip also retires them. The flag
+  // badminton-arcade.onboarded = 1 is written once, when they are all done.
+  const coachJoystick = onboard === 'joystick' && chrome.overlay === null && chrome.pill && !desktop && !raceRunning
+  const coachPill = onboard === 'pill' && (chrome.overlay === null || chrome.racing) && (chrome.pill || chrome.racing) && phase === 'walking'
+  function finishOnboard() {
+    if (onboard === 'done') return
+    setOnboard('done')
+    saveSetting(onboardedStorageKey, '1')
+  }
+  function dismissCoach() {
+    if (onboard === 'joystick' || onboard === 'pill') finishOnboard()
+  }
+  // A sheet that opens over the untouched welcome (or the player leaves the
+  // walk) retires onboarding for good: it never comes back mid-errand.
+  useEffect(() => {
+    if (onboard === 'welcome' && phase === 'walking' && chrome.overlay !== null && chrome.overlay !== 'onboard') finishOnboard()
+  })
+  useEffect(() => {
+    if (onboard !== 'welcome' && phase !== 'walking' && onboard !== 'done') finishOnboard()
+  }, [onboard, phase])
+  // First trip or race started by any route retires the coach marks.
+  useEffect(() => {
+    if ((coachJoystick || coachPill) && (trip !== null || raceRunning)) finishOnboard()
+  }, [coachJoystick, coachPill, trip, raceRunning])
+
+  // Stamps: collect once, persist, and pay the 50 Xu full-book reward once.
+  function awardStamp(id: StampId) {
+    const from = stampRef.current
+    if (from.collected.includes(id)) return
+    const next = collectStamp(from, id).book
+    const paid = claimStampReward(next)
+    stampRef.current = paid.book
+    setStampBook(paid.book)
+    saveSetting(stampsStorageKey, serializeStampBook(paid.book))
+    const text = textNow.current
+    if (paid.xu > 0) {
+      updateWallet((current) => earn(current, paid.xu))
+      notify(text.city.stamps.full(paid.xu))
+      tapHaptic([18, 40, 28], settings.current.reduce)
+    } else {
+      notify(text.city.stamps.found(text.city.stamps.names[id]))
+    }
+    controller.current?.unlockAudio()
+    controller.current?.fishingSound('tick')
+  }
+  const textNow = useRef(text)
+  textNow.current = text
 
   function updateWallet(change: (current: Wallet) => Wallet) {
     const next = change(walletRef.current)
@@ -708,6 +799,7 @@ export function App() {
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
     if (item.id === 'banh-mi-stall') advanceCity('bread')
     if (marketItems.some((marketItem) => marketItem.id === item.id)) advanceCity('market')
+    awardStamp('shop')
   }
 
   function handleSpend(price: number) {
@@ -725,6 +817,7 @@ export function App() {
     if (raceRunning) return
     controller.current?.unlockAudio()
     advanceCity('race')
+    awardStamp('race')
     controller.current?.setRaceCoinListener(earnXu)
     setRaceCard(true)
     setRaceResult(null)
@@ -732,6 +825,7 @@ export function App() {
     setRaceRunning(true)
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
+      setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
       if (result.aborted || result.seconds <= 0) {
         // Quit mid-lap or a failed build: coins already picked up stay
@@ -757,6 +851,7 @@ export function App() {
       }
     }).catch(() => {
       setRaceRunning(false)
+      setRacePill(false)
       setRaceCard(false)
       controller.current?.setRaceUnderwaterAudio(false)
     })
@@ -807,7 +902,11 @@ export function App() {
     if (next === cityQuest) return
     setCityQuest(next)
     saveSetting('badminton-arcade.quest', JSON.stringify(next))
-    if (next.done) updateWallet((current) => earn(current, questRewardXu))
+    if (next.done) {
+      updateWallet((current) => earn(current, questRewardXu))
+      notify(textNow.current.city.questCompleteToast(questRewardXu))
+      tapHaptic([20, 40, 24], settings.current.reduce)
+    }
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -1130,6 +1229,8 @@ export function App() {
     joystickPointer.current = { id: event.pointerId, originX, originY }
     if (trip) { setTrip(null); controller.current?.stopLobbyWalk() }
     const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
+    if (raceRunning) tapHaptic(8, settings.current.reduce)
+    else if (onboard === 'joystick') setOnboard('pill')
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
     else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
@@ -1332,6 +1433,7 @@ export function App() {
   }
 
   function openMenu(tab?: MenuTab) {
+    dismissCoach()
     controller.current?.unlockAudio()
     joystickPointer.current = null
     orbitPointer.current = null
@@ -1354,6 +1456,7 @@ export function App() {
 
   // The race pause button and Esc during a race open the pause sheet.
   function openGameMenu() {
+    dismissCoach()
     if (raceRunning || raceCard) {
       joystickPointer.current = null
       setJoystickKnob({ x: 0, y: 0, active: false })
@@ -1476,6 +1579,7 @@ export function App() {
     setRaceCard(false)
     setRaceResult(null)
     setRaceHud(null)
+    setRacePill(false)
     quitGrandPrix()
   }
 
@@ -1595,6 +1699,8 @@ export function App() {
   function closeFishing() {
     controller.current?.setFishingOpen(false)
     setFishingOpen(false)
+    // Reaching the fishing spot and giving it a try earns the fish stamp.
+    awardStamp('fish')
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
@@ -1627,8 +1733,8 @@ export function App() {
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
-  const pillButton = (label: string, extra: string | undefined, onClick: () => void, hint?: string) => (
-    <button id="city-action-pill" className="action-pill" data-zone={controlZone} type="button" title={hint} onClick={onClick}>
+  const pillButton = (label: React.ReactNode, extra: string | undefined, onClick: () => void, hint?: string, dataId?: string) => (
+    <button id="city-action-pill" className="action-pill" data-zone={controlZone} data-pill={dataId} type="button" title={hint} onClick={onClick}>
       <span className="city-action-verb">{label}</span>
       {extra && <span className="city-action-place">{extra}</span>}
     </button>
@@ -1636,7 +1742,7 @@ export function App() {
   let pill: React.ReactNode = null
   if (chrome.pill && !stopHasOwnPill) {
     if (trip) {
-      pill = pillButton(`✕ ${text.lobby.goingTo(trip.label)}`, undefined, cancelTravel, text.lobby.cancelTravel)
+      pill = pillButton(<><CloseIcon /> {text.lobby.goingTo(trip.label)}</>, undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
     } else if (atFishingSpot) {
       pill = pillButton(text.lobby.fish, text.lobby.fishingSpot, openFishing)
     } else if (atStringCounter) {
@@ -1649,17 +1755,18 @@ export function App() {
     } else if (atNursingHome) {
       pill = pillButton(text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
         setNursingOpen(true)
+        awardStamp('visit')
         advanceCity('deliver')
-      })
+      }, undefined, 'nursing')
     } else if (atWheelchairRace) {
-      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, startGrandPrix)
+      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, startGrandPrix, undefined, 'race')
     } else if (inHall || onDeck) {
-      pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu)
+      pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
       const distance = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
-      pill = pillButton(`🎯 ${text.city.shortQuests[questStepId]}`, text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle)
+      pill = pillButton(<><TargetIcon /> {text.city.shortQuests[questStepId]}</>, text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle, 'quest')
     } else {
-      pill = pillButton(text.lobby.quickPlay, undefined, goQuickPlay)
+      pill = pillButton(text.lobby.quickPlay, undefined, goQuickPlay, undefined, 'quick')
     }
   }
 
@@ -1718,7 +1825,7 @@ export function App() {
         {chrome.menuButton && (
           <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
             aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
-            <span aria-hidden="true">☰</span>
+            <MenuIcon />
           </button>
         )}
         {walking && chrome.wallet && (
@@ -1763,7 +1870,9 @@ export function App() {
           </div>
         </div>}
         {walking && (chrome.city || chrome.joystick) && (
-          <div className="lobby">
+          <div className="lobby" onClickCapture={(event) => {
+            if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
+          }}>
             {!desktop && chrome.joystick && <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
@@ -1791,11 +1900,29 @@ export function App() {
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
-              onWish={() => handleSpend(1)}
-              onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
+              onWish={() => { handleSpend(1); awardStamp('wish') }}
+              onFish={(xu: number) => updateWallet((current) => earn(current, xu))}
+              onStamp={awardStamp}
+              onToast={notify}
+              onEat={() => awardStamp('eat')}
+              onStamps={() => setStampsOpen(true)}
+              stamps={stampBook} />
             {pill}
-            {pillNotice && <div className="city-toast" role="status" key={pillNotice.id}>{pillNotice.text}</div>}
+            {coachJoystick && (
+              <div className="coach coach-joystick" role="status">
+                <span className="coach-ring" aria-hidden="true" />
+                <span className="coach-tip">{text.onboard.coachJoystick}</span>
+              </div>
+            )}
+            {coachPill && (
+              <div className="coach coach-pill" role="status">
+                <span className="coach-tip">{text.onboard.coachPill}</span>
+              </div>
+            )}
           </div>
+        )}
+        {walking && chrome.toast && toast && (
+          <div className="city-toast" role="status" key={toast.id}>{toast.text}</div>
         )}
         {chrome.racing && (
           <>
@@ -1964,6 +2091,29 @@ export function App() {
             </div>
           </Sheet>
         )}
+        {chrome.overlay === 'stamps' && (
+          <StampsSheet book={stampBook} text={text} onClose={() => setStampsOpen(false)} />
+        )}
+        {chrome.overlay === 'onboard' && (
+          <Sheet open onClose={finishOnboard} title={text.onboard.title} closeLabel={text.onboard.start} placement="center" className="onboard-sheet">
+            <p className="onboard-intro">{text.onboard.intro}</p>
+            <div className="onboard-cards">
+              {(['play', 'city', 'arcade'] as const).map((card, index) => (
+                <div key={card} className="onboard-card" data-card={card}>
+                  <span className="onboard-num" aria-hidden="true">{index + 1}</span>
+                  <div>
+                    <h3>{text.onboard.cards[card].title}</h3>
+                    <p>{text.onboard.cards[card].body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="primary onboard-start" onClick={() => {
+              // Joystick mark first on touch screens, then the pill mark.
+              setOnboard(desktop ? 'pill' : 'joystick')
+            }}>{text.onboard.start}</button>
+          </Sheet>
+        )}
         {menuVisible && (
           <MenuSheet
             open
@@ -2012,6 +2162,8 @@ export function App() {
               onCourt: goToCourtGate,
               onArcade: () => { pickMenuTab('arcade') },
               onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
+              stamps: stampBook,
+              onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
             }}
             arcade={{ view: arcade, keys, onOpen: openArcadePage }}
             settings={{

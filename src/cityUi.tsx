@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { CoinIcon } from './icons'
+import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
   fishRingProgress, foodItems, groceryItems,
   beatTap, harvestAllowed, itemName, marketItems, npcLine, phoMenu, smashTap, stageBeats, vegetableReward,
-  questSteps, randomWish,
+  questRewardXu, questSteps, randomWish, stampIds, stampsComplete,
   type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
-  type ShopItem, type Wallet,
+  type ShopItem, type StampBook, type StampId, type Wallet,
 } from './cityGame'
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
@@ -42,13 +42,20 @@ type CityUiProps = {
   /** The walking world is showing (no race); a race hides the city UI entirely. */
   visible?: boolean
   text?: Copy
+  /** The one top toast (App owns it so stamps, quests and stops share it). */
+  onToast?: (text: string) => void
+  onStamp?: (id: StampId) => void
+  /** A bowl of pho was eaten (stamp 'eat'). */
+  onEat?: () => void
+  onStamps?: () => void
+  stamps?: StampBook
 }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale],
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -56,7 +63,12 @@ export function CityUi({
   const [phoAte, setPhoAte] = useState(false)
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
   const [talkTurn, setTalkTurn] = useState(0)
-  const [toast, setToast] = useState<string | null>(null)
+  const toastSeq = useRef(0)
+  function notify(message: string) {
+    if (onToast) onToast(message)
+    else { toastSeq.current += 1; setLocalToast({ text: message, id: toastSeq.current }) }
+  }
+  const [localToast, setLocalToast] = useState<{ text: string; id: number } | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
   const [smash, setSmash] = useState(false)
@@ -89,10 +101,10 @@ export function CityUi({
   }, [stop])
 
   useEffect(() => {
-    if (!toast) return
-    const id = window.setTimeout(() => setToast(null), 1800)
+    if (!localToast) return
+    const id = window.setTimeout(() => setLocalToast(null), 1800)
     return () => window.clearTimeout(id)
-  }, [toast])
+  }, [localToast])
 
   useEffect(() => {
     if (!smash) return
@@ -141,17 +153,32 @@ export function CityUi({
     onWish(); setWishText(randomWish(Date.now(), text))
   }
 
+  const stampBook = stamps
   const boardSheet = (
     <Sheet open={overlay === 'board'} onClose={() => onOverlay(null)} title={text.city.board} closeLabel={text.city.close}
       badge={<span className="city-xu"><CoinIcon /> {wallet.xu} Xu</span>}>
+      <h3 className="city-sheet-heading">{text.city.questIdle}</h3>
       <ol className="city-quest-list">
         {questSteps.map((step, index) => (
           <li key={step.id} data-state={index < quest.step ? 'done' : index === quest.step ? 'active' : 'todo'}>
-            {index < quest.step ? '✓' : index === quest.step ? '▶' : '○'} {text.city.quests[step.id]}
+            <span className="city-quest-mark" aria-hidden="true">
+              {index < quest.step ? <CheckIcon /> : index === quest.step ? <PlayIcon /> : <DotIcon />}
+            </span>
+            <span>{text.city.quests[step.id]}</span>
           </li>
         ))}
       </ol>
-      <button className="primary city-wish" type="button" onClick={wish}>{text.city.wish}</button>
+      {quest.done && <p className="city-quest-done">{text.city.questDone} · +{questRewardXu} Xu</p>}
+      <div className="city-board-actions">
+        <button className="city-wish mode-secondary" type="button" onClick={wish}>{text.city.wish}</button>
+        {stampBook && onStamps && (
+          <button className="city-stamps-link mode-secondary" type="button" onClick={onStamps} data-complete={stampsComplete(stampBook) || undefined}>
+            <StampIcon />
+            <span>{text.city.stamps.entry}</span>
+            <b>{text.city.stamps.count(stampBook.collected.length, stampIds.length)}</b>
+          </button>
+        )}
+      </div>
       {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
     </Sheet>
   )
@@ -186,25 +213,26 @@ export function CityUi({
 
   function openStop() {
     if (stop === 'garden') {
-      setToast(text.city.toast.garden)
+      notify(text.city.toast.garden)
     } else if (stop === 'park') {
-      onAdvance('kite'); setKite(true); setToast(text.city.toast.kite)
+      onAdvance('kite'); setKite(true); onStamp?.('kite'); notify(text.city.toast.kite)
       window.setTimeout(() => setKite(false), 3200)
     } else if (stop === 'square') {
       onOverlay('board')
     } else if (stop === 'bus') {
-      setToast(text.city.toast.busWait)
-      window.setTimeout(() => setToast(text.city.toast.busArrived), 3000)
+      notify(text.city.toast.busWait)
+      window.setTimeout(() => notify(text.city.toast.busArrived), 3000)
     } else if (stop === 'san-khau') {
       setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
     } else if (stop === 'the-thao') {
       setSmashLine(null); setSmashProgress(0); setSmash(true)
     } else if (stop === 'vuon-rau') {
-      if (!harvestAllowed(lastHarvest, Date.now())) { setToast(text.city.toast.cooldown); return }
+      if (!harvestAllowed(lastHarvest, Date.now())) { notify(text.city.toast.cooldown); return }
       setLastHarvest(Date.now())
       onAdvance('harvest')
       onFish(vegetableReward)
-      setToast(text.city.toast.harvest(vegetableReward))
+      onStamp?.('flower')
+      notify(text.city.toast.harvest(vegetableReward))
     } else {
       onOverlay('shop')
     }
@@ -231,7 +259,7 @@ export function CityUi({
     if (beats >= stageBeats) {
       setStage(false)
       onAdvance('stage')
-      setToast(text.city.toast.stage(hits, stageBeats, earned))
+      notify(text.city.toast.stage(hits, stageBeats, earned))
     }
   }
 
@@ -239,12 +267,12 @@ export function CityUi({
 
   return (
     <>
+      {chrome && !onToast && localToast && <div className="city-toast" role="status" key={localToast.id}>{localToast.text}</div>}
       <div id="city-place-banner" className="city-place-banner" data-visible={chrome && banner && overlay === null} aria-hidden={!chrome || !banner || overlay !== null}>
         <strong><span className="city-zone-dot" data-zone={zone} aria-hidden="true" />{info.label}</strong>
         <span>{info.tagline}</span>
       </div>
 
-      {chrome && toast && <div className="city-toast" role="status">{toast}</div>}
       {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {chrome && smash && <div className="city-session-title" data-game="sport">{text.city.sessionSport}</div>}
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
@@ -310,7 +338,7 @@ export function CityUi({
             {phoAte ? (
               <p className="city-npc-line">{pho?.gossip}</p>
             ) : (
-              <button className="primary city-eat" type="button" onClick={() => setPhoAte(true)}>{text.city.eat}</button>
+              <button className="primary city-eat" type="button" onClick={() => { setPhoAte(true); onEat?.() }}>{text.city.eat}</button>
             )}
           </div>
         ))}
@@ -344,7 +372,7 @@ export function CityUi({
           <div className="city-dialogue-actions">
             <button className="primary" type="button" onClick={smashNow}>{text.city.smashGo}</button>
             <button className="city-talk" type="button" onClick={() => { setSmash(false); setTalkTo('keeper'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
-            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setSmash(false)}>✕</button>
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setSmash(false)}><CloseIcon /></button>
           </div>
         </div>
       )}
@@ -358,7 +386,7 @@ export function CityUi({
           <p className="city-npc-line">{stageLine ?? text.city.stageHint(stageBeatsDone + 1, stageBeats)}</p>
           <div className="city-dialogue-actions">
             <button className="primary" type="button" onClick={stageNow}>{text.city.stageGo}</button>
-            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setStage(false)}>✕</button>
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setStage(false)}><CloseIcon /></button>
           </div>
         </div>
       )}
@@ -371,12 +399,12 @@ export function CityUi({
             {talkTo === 'ba-sau' && !quest.done && questSteps[quest.step]?.id === 'deliver' && (
               <button className="primary" type="button" onClick={() => {
                 onAdvance('deliver')
-                setToast(text.city.toast.thanks)
+                notify(text.city.toast.thanks)
                 setTalkTo(null)
               }}>{text.city.giveBread}</button>
             )}
             <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}</button>
-            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setTalkTo(null)}>✕</button>
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setTalkTo(null)}><CloseIcon /></button>
           </div>
         </div>
       )}
