@@ -5,8 +5,13 @@ import { pondStages, regionSize } from './pond.hot'
 import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
 import { bossWarning, castFishing, fishingFightCue, releasePercent, stepFishing } from './fishing.hot'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
-import { scoreMultiplier, streakLightTier1, streakLightTier2, streakSignTier, streakTierLabel } from './feel'
-import { brunoUnlockScore, brunoUnlockStreak, livesMax, rivalUnlocked, runGoals, type MatchReview } from './rally'
+import { makeCourtClock } from './courtClock'
+import { opponentTelegraph, scoreMultiplier, streakLightTier1, streakLightTier2, streakSignTier, streakTierLabel } from './feel'
+import {
+  brunoUnlockScore, brunoUnlockStreak, incomingContact, livesMax, makeRallyMatch, missedRally,
+  oppositeSide, rallyCue, rallyShuttle, receiveDepth, receiverDepths, receiveX, releaseAt, rivalUnlocked,
+  runGoals, type IncomingRally, type MatchReview,
+} from './rally'
 import { copyFor, defaultLocale } from './i18n'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
@@ -477,6 +482,169 @@ function makeBlockPlugin() {
     throw error
   }
 }
+
+describe('fixed bug property — missed-feed shuttle descent (d418442)', () => {
+  it('moves post-contact shuttle z monotonically toward the landing depth without overshooting (seed 0xd418, 60 trials)', () => {
+    const next = seeded(0xd418)
+    const base = makeRallyMatch('kiki', { instant: true }).state
+    if (base.phase !== 'incoming') throw new Error('Expected opening feed')
+    const replies = ['short', 'lift', 'cross', 'drive'] as const
+    const zones = [-1, 0, 1] as const
+    const seenDepths = new Set<number>()
+
+    for (let trial = 0; trial < 60; trial++) {
+      const reply = replies[trial % replies.length]!
+      const start = 100 + Math.floor(next() * 500)
+      const flight = 700 + Math.floor(next() * 1800)
+      const lessonWindow = trial % 2 === 0 ? undefined : 100 + Math.floor(next() * 90)
+      const feed = {
+        ...base.feed,
+        start,
+        contact: start + flight,
+        end: start + flight,
+        arc: 1.5 + next() * 4,
+        lessonWindow,
+      }
+      const state: IncomingRally = {
+        ...base,
+        reply,
+        receive: zones[Math.floor(next() * zones.length)]!,
+        feedNumber: 1 + Math.floor(next() * 10),
+        launch: { x: (next() - 0.5) * 4, y: 1.33 + next(), z: -6.4 + next() * 4.5 },
+        feed,
+      }
+      const depth = receiveDepth(state)
+      seenDepths.add(depth)
+      const contact = incomingContact(state)
+      const release = releaseAt(state.feed)
+      const drop = missedRally(state)
+      const releasePoint = rallyShuttle(state, release)
+
+      expect(rallyShuttle(state, state.feed.contact).z).toBeCloseTo(contact.z, 10)
+      expect(drop.from.x).toBeCloseTo(releasePoint.x, 10)
+      expect(drop.from.y).toBeCloseTo(releasePoint.y, 10)
+      expect(drop.from.z).toBeCloseTo(releasePoint.z, 10)
+      expect(drop.to.z, `${reply} depth ${depth} must land ahead of the racket`).toBeGreaterThan(contact.z)
+
+      let previousZ = contact.z
+      for (let step = 0; step <= 48; step++) {
+        const at = state.feed.contact + (drop.until - state.feed.contact) * step / 48
+        const point = rallyShuttle(drop, at)
+        expect(point.z, `${reply} depth ${depth} z at step ${step}`).toBeGreaterThanOrEqual(previousZ - 1e-9)
+        expect(point.z, `${reply} depth ${depth} overshot its landing depth`).toBeLessThanOrEqual(drop.to.z + 1e-9)
+        previousZ = point.z
+      }
+      expect(previousZ).toBeCloseTo(drop.to.z, 8)
+    }
+
+    for (const depth of receiverDepths) expect(seenDepths.has(depth)).toBe(true)
+  })
+})
+
+describe('fixed bug property — opponent telegraph contact continuity (d418442)', () => {
+  it('meets the neutral racket-contact pose at sinceLaunch 0 without popping on either side (seed 0x7e1e, 80 trials)', () => {
+    const next = seeded(0x7e1e)
+    const replies = ['drive', 'lift'] as const
+    const keys = ['crouch', 'lean', 'swingOffset', 'windupLift'] as const
+
+    for (let trial = 0; trial < 80; trial++) {
+      const reply = replies[trial % replies.length]!
+      const zero = opponentTelegraph(reply, 0)
+      expect(zero.kind).toBe(reply)
+      for (const key of keys) expect(Math.abs(zero[key]), `${reply} ${key} at contact`).toBeLessThan(1e-9)
+
+      const epsilon = 0.0001 + next() * 0.99
+      const before = opponentTelegraph(reply, -epsilon)
+      const after = opponentTelegraph(reply, epsilon)
+      for (const key of keys) {
+        expect(Math.abs(before[key]), `${reply} ${key} ${epsilon} ms before contact`).toBeLessThan(0.01)
+        expect(Math.abs(after[key]), `${reply} ${key} ${epsilon} ms after contact`).toBeLessThan(0.01)
+        expect(Math.abs(after[key] - before[key]), `${reply} ${key} jumped across contact`).toBeLessThan(0.01)
+      }
+      expect(Math.abs(opponentTelegraph(reply, -280).swingOffset)).toBeGreaterThan(0.1)
+      expect(Math.abs(opponentTelegraph(reply, 45).swingOffset)).toBeGreaterThan(0.1)
+    }
+  })
+})
+
+describe('fixed bug property — hidden-tab court clock (33b229b)', () => {
+  it('excludes hidden intervals and gates stale input so a hidden tab never skips a live feed (seed 0xc10c, 30 trials)', () => {
+    const next = seeded(0xc10c)
+
+    for (let trial = 0; trial < 30; trial++) {
+      const clock = makeCourtClock()
+      let now = 100 + Math.floor(next() * 5000)
+      let hiddenAt: number | undefined
+      let hiddenTotal = 0
+      let resumedAt = 0
+
+      for (let event = 0; event < 12; event++) {
+        now += 1 + Math.floor(next() * 500)
+        const hide = next() < 0.45
+        clock.setHidden(hide, now)
+        if (hide) {
+          if (hiddenAt === undefined) hiddenAt = now
+        } else if (hiddenAt !== undefined) {
+          hiddenTotal += now - hiddenAt
+          hiddenAt = undefined
+          resumedAt = now
+        }
+        expect(clock.at(now), `hidden total after event ${event}`).toBeCloseTo((hiddenAt ?? now) - hiddenTotal, 9)
+        expect(clock.at(now + 250), `future court time after event ${event}`).toBeCloseTo((hiddenAt ?? now + 250) - hiddenTotal, 9)
+        expect(clock.accepts(now), `input gate after event ${event}`).toBe(hiddenAt === undefined)
+        if (hiddenAt !== undefined) {
+          expect(clock.at(now + 250), 'time must stay frozen while hidden').toBeCloseTo(clock.at(now), 9)
+        } else {
+          expect(clock.accepts(resumedAt - 1)).toBe(false)
+          expect(clock.accepts(resumedAt)).toBe(true)
+        }
+
+        if (event % 4 === 3) {
+          const duplicateAt = now + 1 + Math.floor(next() * 50)
+          clock.setHidden(hide, duplicateAt)
+          now = duplicateAt
+          if (hide) hiddenAt ??= now
+          else if (hiddenAt !== undefined) {
+            hiddenTotal += now - hiddenAt
+            hiddenAt = undefined
+            resumedAt = now
+          }
+          expect(clock.at(now), 'duplicate visibility event').toBeCloseTo((hiddenAt ?? now) - hiddenTotal, 9)
+          if (!hide) expect(clock.accepts(resumedAt - 1)).toBe(false)
+        }
+      }
+
+      const match = makeRallyMatch('kiki', { instant: true, quickPlaySeed: Math.floor(next() * 0xffffffff) })
+      const serve = match.state
+      if (serve.phase !== 'incoming') throw new Error('Expected opening feed')
+      const live = makeCourtClock()
+      const origin = 100 + Math.floor(next() * 1000)
+      const hideWindow = serve.feed.start + (serve.feed.contact - serve.feed.start) * (0.05 + next() * 0.9)
+      const liveHiddenAt = origin + hideWindow
+      const hiddenFor = 5000 + Math.floor(next() * 120_000)
+      const wallResumed = liveHiddenAt + hiddenFor
+
+      live.setHidden(true, liveHiddenAt)
+      expect(live.at(wallResumed) - origin, 'hidden time must not advance the rally clock').toBeCloseTo(hideWindow, 6)
+      expect(live.accepts(liveHiddenAt + 100)).toBe(false)
+      expect(live.accepts(wallResumed)).toBe(false)
+      live.setHidden(false, wallResumed)
+      expect(live.at(wallResumed) - origin).toBeCloseTo(hideWindow, 6)
+      expect(live.accepts(wallResumed - 1)).toBe(false)
+      expect(live.accepts(wallResumed)).toBe(true)
+
+      const contactWall = wallResumed + (serve.feed.contact - hideWindow)
+      const contactCourt = live.at(contactWall) - origin
+      expect(contactCourt).toBeCloseTo(serve.feed.contact, 6)
+      const state = match.advance(contactCourt, receiveX(serve.receive))
+      expect(state.score).toEqual({ player: 0, opponent: 0 })
+      expect(rallyCue(state, contactCourt)).toBe('precise')
+      const returned = match.swing(contactCourt, oppositeSide(serve.cover), receiveX(serve.receive))
+      expect(returned.phase).toBe('return')
+      if (returned.phase === 'return') expect(returned.score.player).toBeGreaterThan(0)
+    }
+  })
+})
 
 describe('fixed bug property — BlockMaterialPlugin shader assembly (70d925a, 0c80e6b, 61de63b)', () => {
   it('keeps the vertex uniform declarations for blockTime and blockWave (0c80e6b)', () => {
