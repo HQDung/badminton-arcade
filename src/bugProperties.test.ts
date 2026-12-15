@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
 import { pondRun } from './fishing'
 import { pondStages, regionSize } from './pond.hot'
 import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
@@ -350,5 +351,111 @@ describe('fixed bug property — lobby pointer-lock click fallback (20a2e36)', (
     expect(shouldRequestLook('desktop', false, false, true, 1200, 1200)).toBe(true)
     expect(shouldRequestLook('desktop', false, false, false, 0, 1000)).toBe(false)
     expect(shouldRequestLook('touch', false, false, true, 0, 1000)).toBe(false)
+  })
+})
+
+const fakePvpClient = () => {
+  const messages: any[] = []
+  let open = true
+  return {
+    messages,
+    socket: {
+      isOpen: () => open,
+      send: (raw: string) => messages.push(JSON.parse(raw)),
+      close: () => { open = false },
+    } as PvpSocket,
+    send(engine: PvpRoomEngine, message: object) {
+      engine.handleRawMessage(this.socket, JSON.stringify(message))
+    },
+    last(type?: string) {
+      return type ? [...messages].reverse().find((m) => m.type === type) : messages.at(-1)
+    },
+  }
+}
+
+describe('fixed bug property — multiplayer late-press grace and effective perfect window (70bb25c)', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('keeps a shot live through the 120 ms grace, grades a late press as late, and reports the compensation-inclusive perfect window on every shot (seed 0x70bb, 30 trials)', () => {
+    vi.useFakeTimers()
+    const next = seeded(0x70bb)
+    let lateTrials = 0
+    let silenceTrials = 0
+
+    for (let trial = 0; trial < 30; trial++) {
+      let now = 4000 + Math.floor(next() * 2000)
+      const countdownMs = Math.floor(next() * 600)
+      const firstShotFlightMs = 400 + Math.floor(next() * 800)
+      const baseShotFlightMs = 400 + Math.floor(next() * 800)
+      const minShotFlightMs = 200 + Math.floor(next() * 400)
+      const networkCompensationMs = Math.floor(next() * 141)
+      const lateOffset = 5 + Math.floor(next() * 115)
+      const engine = new PvpRoomEngine({
+        now: () => now, countdownMs, firstShotFlightMs, baseShotFlightMs, minShotFlightMs, networkCompensationMs,
+      })
+      const host = fakePvpClient()
+      const guest = fakePvpClient()
+      host.send(engine, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      guest.send(engine, { type: 'join_room', roomCode: code })
+      host.send(engine, { type: 'ready', ready: true })
+      guest.send(engine, { type: 'ready', ready: true })
+      const first = host.last('match_start').firstShot
+
+      const perfectWindow = (shot: any) => {
+        expect(Number.isFinite(shot.perfectWindowMs)).toBe(true)
+        expect(shot.perfectWindowMs).toBeGreaterThan(0)
+        expect(shot.perfectWindowMs).toBeLessThanOrEqual(shot.deadlineAt - shot.contactAt)
+        return shot.perfectWindowMs as number
+      }
+
+      const pw1 = perfectWindow(first)
+      now = first.contactAt + pw1
+      host.send(engine, { type: 'swing', shotId: 1, side: 'left', clientAt: now })
+      const shot1 = guest.last('shot_result')
+      expect(shot1).toMatchObject({ shotId: 1, hitter: 'host', quality: 'perfect', streak: 1 })
+      const second = shot1.nextShot
+
+      const pw2 = perfectWindow(second)
+      now = second.contactAt - pw2
+      guest.send(engine, { type: 'swing', shotId: 2, side: 'right', clientAt: now })
+      const shot2 = host.last('shot_result')
+      expect(shot2).toMatchObject({ shotId: 2, hitter: 'guest', quality: 'perfect', streak: 2 })
+      const third = shot2.nextShot
+
+      const pw3 = perfectWindow(third)
+      now = third.contactAt + pw3 + 1
+      host.send(engine, { type: 'swing', shotId: 3, side: 'left', clientAt: now })
+      const shot3 = guest.last('shot_result')
+      expect(shot3).toMatchObject({ shotId: 3, hitter: 'host', quality: 'good', streak: 3 })
+      const fourth = shot3.nextShot
+      expect(fourth.targetPlayer).toBe('guest')
+      perfectWindow(fourth)
+
+      const lastHitAt = now
+      if (trial % 2 === 0) {
+        lateTrials += 1
+        now = fourth.deadlineAt + lateOffset
+        vi.advanceTimersByTime(now - lastHitAt)
+        // The pre-fix miss timer fired at deadline + 5 ms, so the press below was dropped.
+        expect(guest.messages.filter((m) => m.type === 'match_end')).toHaveLength(0)
+        guest.send(engine, { type: 'swing', shotId: 4, side: 'left', clientAt: now })
+        expect(host.last('shot_result')).toMatchObject({ shotId: 4, hitter: 'guest', quality: 'late', nextShot: null, streak: 3 })
+        expect(host.last('match_end')).toMatchObject({ winner: 'host', reason: 'miss' })
+      } else {
+        silenceTrials += 1
+        now = fourth.deadlineAt + 119
+        vi.advanceTimersByTime(now - lastHitAt)
+        expect(host.messages.filter((m) => m.type === 'match_end')).toHaveLength(0)
+        now += 1
+        vi.advanceTimersByTime(1)
+        expect(host.last('shot_result')).toMatchObject({ shotId: 4, hitter: 'guest', quality: 'miss', nextShot: null })
+        expect(host.last('match_end')).toMatchObject({ winner: 'host', reason: 'miss' })
+      }
+      engine.dispose()
+    }
+
+    expect(lateTrials).toBe(15)
+    expect(silenceTrials).toBe(15)
   })
 })
