@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/formal/.tla/
 /src/zinnia.generated.ts
 /src/kiki.generated.ts
 /src/bruno.generated.ts
