@@ -146,18 +146,19 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   function drawHair(box: AddBox) {
     const style = a.hair
     if (style === 'bald') return
-    const cropped = style === 'undercut' || style === 'short' || style === 'spiky'
-    const length = style === 'long' ? .44 : style === 'bob' ? .29 : cropped ? .125 : .19
+    const cropped = style === 'undercut' || style === 'short' || style === 'short-curly' || style === 'spiky'
+    const longHair = style === 'long' || style === 'long-straight' || style === 'long-curly' || style === 'braids' || style === 'pigtails'
+    const length = longHair ? .44 : style === 'bob' ? .29 : cropped ? .125 : .19
     box(hair, [0, .169, .012, .393, .078, .363])
     box(hair, [0, .194 - length / 2, .133, .393, length, .11])
     for (const side of [-1, 1]) {
       if (style !== 'undercut') {
-        const sideLength = style === 'long' ? .334 : style === 'bob' ? .258 : cropped ? .071 : .116
+        const sideLength = longHair ? .334 : style === 'bob' ? .258 : cropped ? .071 : .116
         box(hair, [side * .184, .158 - sideLength / 2, .027, .063, sideLength, .256])
         box(hairLight, [side * .21, .137 - sideLength / 2, .052, .018, sideLength * .65, .078])
       } else box(shade(a.hairColor, .77), [side * .187, .095, .001, .029, .085, .274])
     }
-    if (style === 'side-part' || style === 'bob' || style === 'long') {
+    if (style === 'side-part' || style === 'bob' || longHair) {
       box(hair, [-.079, .122, front + .002, .226, .095, .056])
       box(hairLight, [-.111, .135, front - .028, .129, .025, .013])
       box(hair, [.154, .149, front + .002, .076, .068, .042])
@@ -171,7 +172,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
         box(hairLight, [x, y + .056, z, .069, .015, .051])
       }
     }
-    if (style === 'curly' && !cap) {
+    if ((style === 'short-curly' || style === 'long-curly') && !cap) {
       for (let i = 0; i < 7; i++) {
         const x = (i % 4 - 1.5) * .102
         box(i % 2 ? hair : hairLight, [x, .212 + (i % 3) * .015, i < 4 ? -.103 : .082, .112, .082, .118])
@@ -192,6 +193,11 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
           box(i % 2 ? hair : hairLight, [braidX, .019 - i * .069, .035, .081, .09, .096])
         }
         box(hair, [x, -.265, .035, .077, .052, .093])
+      }
+    }
+    if (style === 'long-curly') {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) box(i % 2 ? hair : hairLight, [side * (.17 + (i % 2) * .012), -.01 - i * .09, .055, .078, .11, .19])
       }
     }
     if (style === 'ponytail') {
@@ -233,7 +239,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       box(ivory, [0, .109, front - .049, .048, .023, .012])
     }
     if (a.headwear === 'headphones') {
-      const height = a.hair === 'spiky' || a.hair === 'curly' ? .31 : .236
+      const height = ['spiky', 'short-curly', 'long-curly'].includes(a.hair) ? .31 : .236
       box(line, [0, height, .009, .476, .035, .106])
       for (const side of [-1, 1]) {
         box(line, [side * .229, (height + .065) / 2, .009, .032, height - .043, .092])

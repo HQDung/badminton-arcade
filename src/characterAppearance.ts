@@ -4,7 +4,7 @@ export const styles = {
   eyes: ['Classic', 'Bright', 'Wide', 'Sleepy', 'Wink', 'Happy'],
   mouth: ['Smile', 'Neutral', 'Grin', 'Open', 'Smirk'],
   eyebrows: ['Straight', 'Arched', 'Angled', 'Soft'],
-  hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Curly', 'Bob', 'Long', 'Ponytail', 'Bun', 'Long Straight', 'Braids', 'Pigtails'],
+  hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly', 'Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'],
   top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear'],
   bottom: ['Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt', 'Cargo Pants', 'Flared Trousers', 'Leggings'],
   shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats', 'Boots', 'Heels'],
@@ -43,6 +43,8 @@ export const genders = ['Male', 'Female'] as const
 export type Gender = Lowercase<typeof genders[number]>
 const clothingFields = ['top', 'bottom', 'shoes'] as const
 const clothingGender: Partial<Record<string, Gender>> = {
+  bald: 'male', short: 'male', 'side-part': 'male', spiky: 'male', undercut: 'male', 'short-curly': 'male',
+  bob: 'female', long: 'female', 'long-straight': 'female', braids: 'female', pigtails: 'female', 'long-curly': 'female', ponytail: 'female', bun: 'female',
   'varsity-jacket': 'male', 'wrap-top': 'female',
   blouse: 'female', 'crop-top': 'female', cardigan: 'female', sportswear: 'female', leggings: 'female',
   'cargo-pants': 'male', skirt: 'female', 'flared-trousers': 'female',
@@ -55,6 +57,12 @@ const genderOutfits = {
 
 function allowsStyle(id: string, gender: Gender) {
   return !clothingGender[id] || clothingGender[id] === gender
+}
+
+export function compatibleHair(id: unknown, gender: Gender): string {
+  const migrated = id === 'curly' ? (gender === 'male' ? 'short-curly' : 'long-curly') : id
+  return typeof migrated === 'string' && styleIds.hair?.includes(migrated) && allowsStyle(migrated, gender)
+    ? migrated : gender === 'female' ? 'bob' : 'short'
 }
 
 export function allowsHairAccessory(id: string, options: { gender: Gender; hair: string; headwear: string }) {
@@ -76,7 +84,7 @@ export function selectClothingStyle(appearance: Appearance, field: 'top' | 'bott
 export function availableStyles(field: StyleField, gender: Gender): readonly string[] {
   return styles[field].filter(label => {
     const id = styleId(label)
-    return allowsStyle(id, gender) && (gender === 'female' || (field !== 'dress' && !(field === 'hair' && ['braids', 'pigtails'].includes(id))))
+    return allowsStyle(id, gender) && (field !== 'dress' || gender === 'female')
   })
 }
 
@@ -86,10 +94,8 @@ export function changeGender(appearance: Appearance, gender: Gender): Appearance
   for (const field of clothingFields) {
     if (appearance.original || !allowsStyle(next[field], gender)) next[field] = genderOutfits[gender][field]
   }
-  if (gender === 'male') {
-    next.dress = 'none'
-    next.hair = ['braids', 'pigtails'].includes(next.hair) ? 'short' : next.hair
-  }
+  next.hair = compatibleHair(next.hair, gender)
+  if (gender === 'male') next.dress = 'none'
   return clearIncompatibleHairAccessory(next)
 }
 type Swatch = typeof palettes[keyof typeof palettes][number][1]
@@ -129,16 +135,14 @@ export function normalizeAppearance(value: unknown): Appearance {
     ? 'female' : 'male'
   const clean = { ...defaults, original: false, gender }
   for (const field of styleFields) {
-    const id = record[field]
-    if (typeof id === 'string' && styleIds[field].includes(id)) clean[field] = id
+    const id = field === 'hair' ? compatibleHair(record[field], gender) : record[field]
+    if (typeof id === 'string' && styleIds[field].includes(id) && (field !== 'dress' || gender === 'female')) clean[field] = id
   }
   for (const field of clothingFields) {
     if (!allowsStyle(clean[field], gender)) clean[field] = genderOutfits[gender][field]
   }
-  if (gender === 'male') {
-    clean.dress = 'none'
-    if (['braids', 'pigtails'].includes(clean.hair)) clean.hair = 'short'
-  }
+
+  if (gender === 'male') clean.dress = 'none'
   for (const field of colorFields) {
     const value = record[field]
     const hex = typeof value === 'string' && value.length === 7 ? value.toLowerCase() : ''

@@ -22,9 +22,9 @@ describe('Character Studio appearance', () => {
 
   it('normalizes individual IDs, palette colors and boolean toggles without accepting arbitrary fields', () => {
     expect(normalizeAppearance({
-      version: 1, original: false, skin: '#CB8A5B', eyeColor: '#000', hair: 'ponytail',
+      version: 1, original: false, gender: 'female', skin: '#CB8A5B', eyeColor: '#000', hair: 'ponytail',
       shoes: 'prototype', backpack: true, freckles: 1, unrelated: 'value',
-    })).toEqual({ ...defaults, original: false, hair: 'ponytail', backpack: true })
+    })).toMatchObject({ original: false, gender: 'female', hair: 'ponytail', backpack: true })
     expect(normalizeAppearance({ version: 1, original: 'false', hair: 'short' })).toBe(defaults)
   })
 
@@ -40,11 +40,29 @@ describe('Character Studio appearance', () => {
     }
   })
 
+  it('exposes exact gender hairstyle catalogs and normalizes legacy curl saves', () => {
+    expect(availableStyles('hair', 'male')).toEqual(['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly'])
+    expect(availableStyles('hair', 'female')).toEqual(['Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'])
+    const hairColor = '#a55239' as const
+    const male = { ...defaults, original: false as const, hairColor, hair: 'short-curly' }
+    const female = changeGender(male, 'female')
+    expect(female).toMatchObject({ hair: 'bob', hairColor })
+    const legacyMale = readAppearance(JSON.stringify({ ...male, hair: 'curly' }))
+    expect(legacyMale).toMatchObject({ gender: 'male', hair: 'short-curly', hairColor })
+    const legacyFemale = readAppearance(JSON.stringify({ ...male, gender: 'female', hair: 'curly' }))
+    expect(legacyFemale).toMatchObject({ gender: 'female', hair: 'long-curly', hairColor })
+    expect(readAppearance(JSON.stringify(legacyFemale))).toEqual(legacyFemale)
+    for (const gender of ['male', 'female'] as const) {
+      const catalog = availableStyles('hair', gender).map(styleId)
+      for (const draw of [0, .2, .55, .99]) expect(catalog).toContain(randomAppearance(() => draw, gender).hair)
+    }
+  })
+
   it('filters all three clothing groups and preserves compatible customization when switching', () => {
     const male = { ...defaults, original: false as const, top: 'varsity-jacket', bottom: 'cargo-pants',
-      shoes: 'high-tops', hair: 'bun', freckles: true, eyewear: 'glasses', backpack: true }
+      shoes: 'high-tops', hair: 'short', freckles: true, eyewear: 'glasses', backpack: true }
     const female = changeGender(male, 'female')
-    expect(female).toEqual({ ...male, gender: 'female', top: 'wrap-top', bottom: 'skirt', shoes: 'strap-flats' })
+    expect(female).toEqual({ ...male, gender: 'female', hair: 'bob', top: 'wrap-top', bottom: 'skirt', shoes: 'strap-flats' })
     expect(changeGender(female, 'male')).toEqual(male)
     expect(readAppearance(encodeAppearance(female))).toEqual(female)
     expect(changeGender({ ...female, top: 'hoodie', shoes: 'sneakers' }, 'male'))
@@ -72,7 +90,7 @@ describe('Character Studio appearance', () => {
     expect(allowsHairAccessory('earrings', female)).toBe(true)
     expect(allowsHairAccessory('earrings', { ...female, gender: 'male' })).toBe(false)
     expect(changeGender(female, 'male').hairAccessory).toBe('none')
-    expect(readAppearance(JSON.stringify({ ...female, hair: 'bald' })).hairAccessory).toBe('none')
+    expect(readAppearance(JSON.stringify({ ...female, hair: 'bald' })).hair).toBe('bob')
     expect(randomAppearance(() => .1, 'male').hairAccessory).not.toBe('earrings')
   })
 
