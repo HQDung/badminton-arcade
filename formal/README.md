@@ -15,10 +15,10 @@ The script uses Java and downloads TLA+ tools v1.8.0 (`tla2tools.jar`, SHA-256
 checked) into `formal/.tla/` when `TLA2TOOLS_JAR` is not set. The jar is not
 committed.
 
-Result on the C9/C10 fix branch based on `7ea4a79`:
+Result on the C19 fix branch based on `7d337d3`:
 
 - Config `PvpRoom.cfg` (MaxShot = 3): 330 distinct states (1600 generated),
-  depth 17, no error for `TypeOK`, `ConnectedExists`, `SlotFlagsPresent`,
+  depth 16, no error for `TypeOK`, `ConnectedExists`, `SlotFlagsPresent`,
   `ShotLifecycle`, `FlagDiscipline`, `Alternation`, `ReadyStartsMatch`,
   `RematchStartsMatch`.
 - `ReadyStartsMatch` and `RematchStartsMatch` were the C9/C10 counterexamples
@@ -26,12 +26,14 @@ Result on the C9/C10 fix branch based on `7ea4a79`:
   now hold because `Reconnect` runs the same `ReadyToStart`/`StartMatchNext`
   step as `SetReady` and `Rematch`.
 - Both properties are also checked against the real engine in
-  `src/invariants.test.ts` (search for `C9` and `C10`). The engine audit also
-  records two room-level findings that are outside or only incidental to this
-  one-room state model: self-join ghost room (`C18`, socket membership/map
-  cleanup; resolved by the engine membership guard and its seeded property
-  test) and a finished room accepting a fresh joiner (`C19`, visible in the
-  model as `Join` keeping `Finished`; no named TLC invariant).
+  `src/invariants.test.ts` (search for `C9` and `C10`). `Join` resets a
+  `Finished` room with a survivor to `Ready` and clears both slots' ready and
+  rematch flags (C19), matching `server/roomCore.ts`; there is no distinct named
+  TLC invariant for C19 because `Finished` with both slots present is also a
+  legitimate post-match state, so the seeded engine property for C19 is the
+  check. Self-join ghost room (`C18`, socket membership/map cleanup) is outside
+  this one-room model and resolved by the engine membership guard with its
+  seeded property test.
 
 ## What the model covers
 
@@ -39,7 +41,8 @@ Result on the C9/C10 fix branch based on `7ea4a79`:
   `rematch`, and a grace-timer flag per slot.
 - `NewRoom`, `Join`, `Disconnect`, `Reconnect`, `Leave`, `Timeout`, `SetReady`,
   `SwingGood`, `SwingBad`, `TimeoutShot`, `Rematch`. `SetReady`, `Rematch` and
-  `Reconnect` all use `ReadyToStart` before starting the next match.
+  `Reconnect` all use `ReadyToStart` before starting the next match; `Join`
+  resets a finished room with a survivor to ready for the newcomer.
 - `shotId` is bounded by `MaxShot = 3`; streak is bounded by the same shot cap.
   The invariants do not depend on the exact value of `MaxShot`; 3 keeps the
   state graph small. Re-run with a larger `MaxShot` if a change touches shot
@@ -53,7 +56,7 @@ Result on the C9/C10 fix branch based on `7ea4a79`:
 | Model action | Code in `server/roomCore.ts` |
 |---|---|
 | `NewRoom` | `handleMessage` `create_room` |
-| `Join` | `handleMessage` `join_room` open-role branch |
+| `Join` | `handleMessage` `join_room` open-role branch (resets a finished room to ready) |
 | `Reconnect` | `handleMessage` `join_room` reconnect-token branch + `maybeStartMatch` |
 | `Disconnect` | `handleClose` |
 | `Timeout` | `handleClose` disconnect timer / `removePlayerFromRoom` |
@@ -66,7 +69,7 @@ Result on the C9/C10 fix branch based on `7ea4a79`:
 
 ## Sync
 
-Confirmed against `7ea4a79` plus the C9/C10 fix (2026-12-15). If
+Confirmed against `7d337d3` plus the C19 fix (2026-12-15). If
 `server/roomCore.ts` or the room protocol changes, update the model table above
 and move this commit forward only after re-running `bash formal/check.sh`. `HandleClose` is also expected to be
 idempotent because `worker/index.ts` calls it from both `close` and `error`
