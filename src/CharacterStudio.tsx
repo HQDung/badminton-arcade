@@ -9,7 +9,7 @@ import './characterStudio.css'
 
 const categories = [
   ['Face', '◉'], ['Skin', '◐'], ['Hair', '▟'], ['Top', '▥'],
-  ['Bottom', '◫'], ['Shoes', '▰'], ['Dress', '▱'], ['Accessories', '◇'],
+  ['Bottom', '◫'], ['Shoes', '▰'], ['Dresses', '▱'], ['Accessories', '◇'],
 ] as const
 
 type Category = typeof categories[number][0]
@@ -194,7 +194,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
         </>}
         {category === 'Bottom' && <>{style('bottom', 'Style')}{swatches('bottomColor', 'Color')}</>}
         {category === 'Shoes' && <>{style('shoes', 'Style')}{swatches('shoeColor', 'Color')}</>}
-        {category === 'Dress' && draft.gender === 'female' && <>
+        {category === 'Dresses' && draft.gender === 'female' && <>
           {style('dress', 'Style')}
           {draft.dress !== 'none' && <>{swatches('dressColor', 'Dress color')}{swatches('dressTrimColor', 'Accent color')}</>}
           <p className="studio-note">A dress temporarily covers your top and bottom selections.</p>

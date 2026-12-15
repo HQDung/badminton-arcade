@@ -291,6 +291,38 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       }
       box(trim, [0, .118, 0, .498, .047, .324])
       box(trim, [.176, .082, z - .016, .075, .118, .027])
+    } else if (a.top === 'blouse') {
+      box(top, [0, .248, 0, .49, .493, .308])
+      box(trim, [0, .49, -.025, .215, .047, .225])
+      box(trim, [0, .35, z - .016, .035, .29, .021])
+      for (const y of [.22, .31, .40]) box(ivory, [0, y, z - .03, .017, .017, .012])
+      for (const side of [-1, 1]) box(seam, [side * .155, .13, z, .09, .037, .025])
+    } else if (a.top === 'crop-top') {
+      box(top, [0, .335, 0, .478, .32, .307])
+      box(trim, [0, .174, 0, .491, .05, .322])
+      box(trim, [0, .493, -.02, .24, .039, .23])
+      box(top, [0, .135, 0, .14, .062, .17])
+    } else if (a.top === 'cardigan') {
+      box(top, [0, .248, 0, .493, .493, .313])
+      for (const side of [-1, 1]) {
+        box(seam, [side * .108, .248, z - .011, .194, .493, .027])
+        box(trim, [side * .108, .46, z - .03, .027, .027, .014])
+        box(trim, [side * .108, .35, z - .03, .027, .027, .014])
+        box(trim, [side * .108, .24, z - .03, .027, .027, .014])
+      }
+      box(trim, [0, .49, -.02, .2, .035, .22])
+    } else if (a.top === 'sportswear') {
+      box(top, [0, .248, 0, .486, .493, .31])
+      for (const side of [-1, 1]) {
+        box(trim, [side * .184, .32, -.012, .057, .27, .318])
+        box(ivory, [side * .183, .32, -.035, .018, .20, .326])
+      }
+      box(trim, [0, .047, -.01, .49, .045, .322])
+      box(ivory, [0, .37, z - .02, .055, .074, .018])
+    } else if (a.top === 't-shirt') {
+      box(top, [0, .248, 0, .49, .493, .308])
+      box(trim, [0, .49, -.018, .182, .029, .219])
+      box(ivory, [0, .25, z - .018, .15, .043, .016])
     } else if (a.top === 'jacket') {
       box(trim, [0, .256, z, .064, .454, .029])
       box(ivory, [0, .253, z - .02, .013, .42, .01])
@@ -352,7 +384,8 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   const skirt = a.bottom === 'skirt'
   const cargo = a.bottom === 'cargo-pants'
   const flared = a.bottom === 'flared-trousers'
-  const pants = a.bottom === 'jeans' || a.bottom === 'trousers' || cargo || flared
+  const leggings = a.bottom === 'leggings'
+  const pants = a.bottom === 'jeans' || a.bottom === 'trousers' || cargo || flared || leggings
   group('cosmetic waistband', rig.pelvis, box => {
     if (dressOn) {
       return
@@ -425,6 +458,10 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       box(bottom, [0, .5 - length / 2, 0, jeans ? .164 : .144, length, jeans ? .164 : .144])
       box(hem, [0, .53 - length, 0, jeans ? .174 : .151, .1, jeans ? .174 : .151])
       if (jeans) box(hem, [.079, 0, 0, .014, .83, .022])
+      if (leggings) {
+        box(bottom, [0, .50, 0, .136, .98, .136])
+        box(trim, [0, -.015, -.074, .138, .045, .014])
+      }
       if (flared) {
         box(bottom, [0, -.17, 0, .17, .4, .17])
         box(bottom, [0, -.36, 0, .198, .27, .19])
@@ -437,6 +474,25 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       const casual = a.shoes === 'casual-shoes'
       const highTop = a.shoes === 'high-tops'
       const flats = a.shoes === 'strap-flats'
+      const boots = a.shoes === 'boots'
+      const heels = a.shoes === 'heels'
+      if (heels) {
+        box(tread, [0, .018, -.053, .17, .034, .28])
+        box(shoe, [0, .068, -.071, .159, .062, .265])
+        box(shoe, [0, .118, -.148, .15, .061, .116])
+        box(shoe, [0, .125, .025, .132, .087, .093])
+        box(shoe, [0, .014, .092, .043, .117, .055])
+        box(trim, [0, .155, -.07, .164, .025, .041])
+        return
+      }
+      if (boots) {
+        box(tread, [0, .022, -.054, .183, .044, .31])
+        box(shoe, [0, .071, -.07, .17, .083, .284])
+        box(shoe, [0, .222, .012, .159, .30, .14])
+        box(hem, [0, .35, .012, .17, .044, .151])
+        for (const y of [.16, .22, .28]) box(trim, [0, y, -.067, .087, .017, .012])
+        return
+      }
       if (flats) {
         box(tread, [0, .018, -.063, .176, .035, .308])
         box(shoe, [0, .061, -.069, .168, .059, .282])

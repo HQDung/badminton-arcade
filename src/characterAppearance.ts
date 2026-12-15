@@ -7,7 +7,7 @@ export const styles = {
   hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Curly', 'Bob', 'Long', 'Ponytail', 'Bun', 'Long Straight', 'Braids', 'Pigtails'],
   top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear'],
   bottom: ['Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt', 'Cargo Pants', 'Flared Trousers', 'Leggings'],
-  shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats'],
+  shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats', 'Boots', 'Heels'],
   dress: ['None', 'Casual Dress', 'Summer Dress', 'Elegant Dress', 'Sports Dress'],
   eyewear: ['None', 'Glasses', 'Sunglasses'],
   headwear: ['None', 'Cap', 'Sports Headband', 'Headphones'],
@@ -46,7 +46,7 @@ const clothingGender: Partial<Record<string, Gender>> = {
   'varsity-jacket': 'male', 'wrap-top': 'female',
   blouse: 'female', 'crop-top': 'female', cardigan: 'female', sportswear: 'female', leggings: 'female',
   'cargo-pants': 'male', skirt: 'female', 'flared-trousers': 'female',
-'high-tops': 'male', 'strap-flats': 'female',
+'high-tops': 'male', 'strap-flats': 'female', boots: 'female', heels: 'female',
 }
 const genderOutfits = {
   male: { top: 'varsity-jacket', bottom: 'cargo-pants', shoes: 'high-tops' },
