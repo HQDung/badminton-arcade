@@ -126,9 +126,9 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   fallbackMount.parent = racket
   if (blockFox) fallbackMount.scaling.set(1.48, megaRacketFace[1] / faceFromGrip[1], 1)
   const poseRotation = wrist.rotationQuaternion = Quaternion.Identity()
-  form('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
-  form('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
-    0.036, 0.064, 0.035, skin).parent = wrist
+  form('gripping hand', ...gripFromWrist, 0.079, 0.066, 0.063, skin).parent = wrist
+  form('racket thumb', gripFromWrist[0] + 0.015, gripFromWrist[1] + 0.018, gripFromWrist[2] + 0.008,
+    0.026, 0.043, 0.028, skin).parent = wrist
   const gripMesh = limb('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip)
   gripMesh.parent = fallbackMount
   limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = fallbackMount
@@ -582,6 +582,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   }
 
   function lobbyExpression(seconds: number, moving: boolean, still: boolean) {
+    if (cosmetics) {
+      shoulders.position.y = 0.06
+      if (!moving) shoulders.rotation.set(0, 0, 0)
+    }
     poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, cosmetics ? undefined : tun, seconds, moving, still)
   }
 
