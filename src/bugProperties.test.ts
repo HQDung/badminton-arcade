@@ -4,6 +4,9 @@ import { pondStages, regionSize } from './pond.hot'
 import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
 import { bossWarning, castFishing, fishingFightCue, releasePercent, stepFishing } from './fishing.hot'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
+import { scoreMultiplier, streakLightTier1, streakLightTier2, streakSignTier, streakTierLabel } from './feel'
+import { brunoUnlockScore, brunoUnlockStreak, livesMax, rivalUnlocked, runGoals, type MatchReview } from './rally'
+import { copyFor, defaultLocale } from './i18n'
 
 // Same LCG family as makeFeeds and invariants.test.ts, so every seeded run is reproducible.
 const seeded = (seed: number) => {
@@ -262,6 +265,52 @@ describe('fixed bug property — boss release warning and red bar (4943f97)', ()
     }
     expect(warned).toBe(12)
     expect(drained).toBe(12)
+  })
+})
+
+describe('fixed bug property — solo scoring and Bruno unlock (d8bc5c1)', () => {
+  it('keeps tier, multiplier, labels, lives, unlocks and run goals consistent with the streak and review (seed 0xd8bc, 200 trials)', () => {
+    const next = seeded(0xd8bc)
+    expect(livesMax).toBe(3)
+    const labels = copyFor[defaultLocale].rally.tier
+    for (let trial = 0; trial < 200; trial++) {
+      const streak = Math.floor(next() * 41)
+      const tier = streakSignTier(streak)
+      const expectedTier = streak >= streakLightTier2 ? 2 : streak >= streakLightTier1 ? 1 : 0
+      expect(tier).toBe(expectedTier)
+      expect(scoreMultiplier(streak)).toBe(tier + 1)
+      expect(streakTierLabel(streak)).toBe(labels[tier])
+
+      const bestStreak = Math.floor(next() * 16)
+      const bestScore = Math.floor(next() * 41)
+      expect(rivalUnlocked('kiki', bestStreak, bestScore)).toBe(true)
+      expect(rivalUnlocked('bruno', bestStreak, bestScore)).toBe(bestStreak >= brunoUnlockStreak || bestScore >= brunoUnlockScore)
+
+      const openCornerCount = Math.floor(next() * 6)
+      const fireSmashCount = Math.floor(next() * 4)
+      const review = {
+        score: { player: 0, opponent: 0 }, points: 0, returns: 0, perfectCount: 0, lives: 0,
+        openCornerCount, fireSmashCount, clutchCount: 0, opponent: 'kiki', bestStreak,
+      } satisfies MatchReview
+      const goals = runGoals(review)
+      expect(goals.map((goal) => goal.id)).toEqual(['corners', 'chain', 'fire'])
+      for (const goal of goals) {
+        expect(goal.progress).toBeGreaterThanOrEqual(0)
+        expect(goal.progress).toBeLessThanOrEqual(goal.target)
+        expect(goal.done).toBe(goal.progress >= goal.target)
+        expect(goal.label.length).toBeGreaterThan(0)
+      }
+      expect(goals[0].progress).toBe(Math.min(3, openCornerCount))
+      expect(goals[1].progress).toBe(Math.min(5, bestStreak))
+      expect(goals[2].progress).toBe(Math.min(1, fireSmashCount))
+    }
+
+    for (const streak of [0, 1, streakLightTier1 - 1, streakLightTier1, streakLightTier1 + 1, streakLightTier2 - 1, streakLightTier2, streakLightTier2 + 1]) {
+      expect(scoreMultiplier(streak)).toBe(streakSignTier(streak) + 1)
+    }
+    expect(rivalUnlocked('bruno', brunoUnlockStreak - 1, brunoUnlockScore - 1)).toBe(false)
+    expect(rivalUnlocked('bruno', brunoUnlockStreak, 0)).toBe(true)
+    expect(rivalUnlocked('bruno', 0, brunoUnlockScore)).toBe(true)
   })
 })
 
