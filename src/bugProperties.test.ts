@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { pondStages, regionSize } from './pond.hot'
 import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
+import { bossWarning, castFishing, fishingFightCue, releasePercent, stepFishing } from './fishing.hot'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
 
 // Same LCG family as makeFeeds and invariants.test.ts, so every seeded run is reproducible.
@@ -17,12 +18,11 @@ const targetKinds = new Set(['minnow', 'puffer', 'gold'])
 const fresh = { album: 0, motor: false }
 
 describe('fixed bug property — pond lanes (f0f9123)', () => {
-  it('opens deeper target and reward lanes by area while hazards and extras keep a clear lane between targets (seed 0x10f1, 40 trials)', () => {
+  it('opens deeper target lanes by area while hazards and extras keep a clear lane between targets (seed 0x10f1, 40 trials)', () => {
     const next = seeded(0x10f1)
     for (let trial = 0; trial < 40; trial++) {
       const seed = 1 + Math.floor(next() * 100000)
       const maxDeep = [-Infinity, -Infinity, -Infinity, -Infinity]
-      const maxBonus = [-Infinity, -Infinity, -Infinity, -Infinity]
 
       for (let stage = 1; stage <= 16; stage++) {
         const level = pondStages[stage - 1]!
@@ -61,28 +61,13 @@ describe('fixed bug property — pond lanes (f0f9123)', () => {
           }
         }
 
-        const visitor = run.fish.find((f) => f.visitor)
-        if (level.bonus === 'shield') {
-          const shield = run.fish.find((f) => f.kind === 'shield')
-          expect(shield).toBeDefined()
-          expect(shield!.y).toBeLessThan(shallow)
-        } else if (level.bonus) {
-          expect(visitor).toBeDefined()
-          expect(visitor!.y).toBeGreaterThan(deep + 20)
-          expect(visitor!.y).toBeLessThanOrEqual(500)
-          maxBonus[area] = Math.max(maxBonus[area]!, visitor!.y)
-        }
         maxDeep[area] = Math.max(maxDeep[area]!, deep)
       }
 
-      // As the pond opens up, the deepest target lane reaches deeper early and
-      // reward lanes keep moving deeper; neither goes backwards.
+      // As the pond opens up, the deepest target lane reaches deeper early and never goes backwards.
       expect(maxDeep[1]).toBeGreaterThan(maxDeep[0])
       expect(maxDeep[2]).toBeGreaterThan(maxDeep[1])
       expect(maxDeep[3]).toBeGreaterThanOrEqual(maxDeep[2])
-      for (let area = 1; area < 4; area++) {
-        expect(maxBonus[area]).toBeGreaterThan(maxBonus[area - 1])
-      }
     }
   })
 })
@@ -117,7 +102,7 @@ describe('fixed bug property — touch race controls (e393efa)', () => {
 })
 
 describe('fixed bug property — race chase camera crest clearance (479e268)', () => {
-  it('stays within 0.25 m below the true chair-or-crest clearance, never rises above it, and treats negative distance as zero (seed 0x479e, 120 trials)', () => {
+  it('stays within 0.10 m below the true chair-or-crest clearance on generated tracks (0.25 m on the shipped loop), never rises above it, and treats negative distance as zero (seed 0x479e, 120 trials)', () => {
     const next = seeded(0x479e)
     // Independent oracle for a raw polyline: y is linear between vertices, so the
     // true window peak is at a window end or at a vertex inside the window.
@@ -151,7 +136,7 @@ describe('fixed bug property — race chase camera crest clearance (479e268)', (
       const clearance = 0.4 + next() * 2
       const expected = Math.max(chairY + height, truePeak(s, dist, points) + clearance)
       const cam = chaseCamY(s, dist, chairY, points, height, clearance)
-      expect(cam, 'the 1 m sampled peak may sit up to 0.25 m under the true crest').toBeGreaterThanOrEqual(expected - 0.25)
+      expect(cam, 'the 1 m sampled peak may sit up to 0.10 m under the true crest on these generated tracks').toBeGreaterThanOrEqual(expected - 0.10)
       expect(cam, 'the camera must not lift above the true chair-or-crest target').toBeLessThanOrEqual(expected + 1e-9)
       expect(cam).toBeGreaterThanOrEqual(chairY + height - 1e-12)
       expect(chaseCamY(s, -Math.abs(dist), chairY, points, height, clearance)).toBeCloseTo(chaseCamY(s, 0, chairY, points, height, clearance), 12)
@@ -167,7 +152,7 @@ describe('fixed bug property — race chase camera crest clearance (479e268)', (
       for (let back = 0; back <= raceCamBack; back += 0.01) peak = Math.max(peak, pointAt(s - back).y)
       const cam = chaseCamY(s, raceCamBack, chairY)
       expect(cam).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-9)
-      expect(cam, 'the 1 m sampling stays within 0.25 m of the dense deck peak').toBeGreaterThanOrEqual(Math.max(chairY + raceCamHeight, peak + raceCamClearance) - 0.25)
+      expect(cam, 'the 1 m sampling stays within 0.25 m of the dense deck peak on the shipped loop').toBeGreaterThanOrEqual(Math.max(chairY + raceCamHeight, peak + raceCamClearance) - 0.25)
     }
 
     const flat: TrackPoint[] = [{ x: 0, z: 0, y: 2 }, { x: 10, z: 0, y: 2 }, { x: 10, z: 10, y: 2 }, { x: 0, z: 10, y: 2 }]
@@ -202,6 +187,81 @@ describe('fixed bug property — post-splash rock clearance (236a5d4)', () => {
       removed += candidates.length - expected.length
     }
     expect(removed, 'the generated tracks must exercise the splash-zone filter').toBeGreaterThan(0)
+  })
+})
+
+describe('fixed bug property — resting mudskippers keep facing (4171f33)', () => {
+  it('changes facing only after moving more than 1e-6 and never on a resting hop (seed 0x4171, 20 trials)', () => {
+    const next = seeded(0x4171)
+    let idleChanges = 0
+    let movingChanges = 0
+    for (let trial = 0; trial < 20; trial++) {
+      const stage = 17 + Math.floor(next() * 3)
+      const run = pondRun(1 + Math.floor(next() * 100000), fresh, stage)
+      for (let i = 0; i < 900; i++) {
+        const before = run.fish.map((fish) => ({ x: fish.x, direction: fish.direction, species: fish.species }))
+        stepFishing(run, 10)
+        run.fish.forEach((fish, index) => {
+          if (fish.species !== 'Mudskipper' || before[index].direction === fish.direction) return
+          if (Math.abs(fish.x - before[index].x) < 1e-6) idleChanges++
+          else movingChanges++
+        })
+      }
+    }
+    expect(idleChanges, 'a resting hop must not flip the facing').toBe(0)
+    expect(movingChanges, 'the seeded runs must include real turns').toBeGreaterThan(0)
+  })
+})
+
+describe('fixed bug property — boss release warning and red bar (4943f97)', () => {
+  it('warns 400 ms before release, holds the bar at 100 until release, then drains it to 0 by grace (seed 0x4943, 12 trials)', () => {
+    const next = seeded(0x4943)
+    let warned = 0
+    let drained = 0
+    for (let trial = 0; trial < 12; trial++) {
+      const stage = 20 + 4 * Math.floor(next() * 21)
+      const run = pondRun(1 + Math.floor(next() * 100000), fresh, stage)
+      const boss = run.fish[0]
+      boss.offset = boss.speed = 0
+      run.fish = [boss]
+      castFishing(run)
+      stepFishing(run, 1000)
+      expect(run.phase).toBe('fight')
+      stepFishing(run, run.beatAt - run.motion)
+
+      let firstWarn = -1
+      let firstRelease = -1
+      for (let i = 0; i < 1000; i++) {
+        stepFishing(run, 5)
+        const t = run.motion - run.beatAt
+        const warning = bossWarning(run)
+        if (warning && firstWarn < 0) firstWarn = t
+        if (firstRelease < 0) expect(releasePercent(run), `stage ${stage} before release`).toBe(100)
+        if (firstRelease < 0 && fishingFightCue(run) === 'release') firstRelease = t
+        if (firstRelease >= 0) {
+          expect(warning, `stage ${stage} after release`).toBe(false)
+          break
+        }
+      }
+      expect(firstWarn, `stage ${stage} must warn`).toBeGreaterThanOrEqual(0)
+      expect(firstRelease).toBeGreaterThan(firstWarn)
+      expect(firstRelease - firstWarn, `stage ${stage} warning length`).toBeGreaterThanOrEqual(395)
+      expect(firstRelease - firstWarn, `stage ${stage} warning length`).toBeLessThanOrEqual(405)
+      warned++
+
+      let last = releasePercent(run)
+      for (let i = 0; i < 80 && last > 0; i++) {
+        stepFishing(run, 10)
+        const percent = releasePercent(run)
+        expect(percent, `stage ${stage} red bar must not rise`).toBeLessThanOrEqual(last)
+        expect(bossWarning(run), `stage ${stage} warning after release`).toBe(false)
+        last = percent
+      }
+      expect(last, `stage ${stage} red bar must empty`).toBe(0)
+      drained++
+    }
+    expect(warned).toBe(12)
+    expect(drained).toBe(12)
   })
 })
 

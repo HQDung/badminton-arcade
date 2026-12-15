@@ -68,9 +68,9 @@ import {
 import { makeFishingRun, pondRun, readFestival } from './fishing'
 import { pondCount, pondStars, precisionStars, pullCount, starTime } from './pond.hot'
 import { fishLanded, finishTrip, objectives, readJournal, spots as journalSpots } from './fishingJournal'
-import { autoEquip, awardCharm, charmCell, charmRanks, charms, createEffects, gear, pairs as charmPairs, rods } from './fishingCharms'
+import { gear, rodCells, rodIndex, rodProgress, rodRequirements, rods } from './fishingRods'
 import {
-  areaOf, areas, canPlay, nextAdventure, rewardStages, rewards, route as adventureRoute, slotStages, stageNumber, visibleStars,
+  areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
 } from './adventure'
 import { createFishingStore } from './fishingSave'
 import { trackGroundHeight, trackTerrain } from './walkmap'
@@ -2135,11 +2135,10 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(nextDay.medals).toBe(first.medals)
   })
 
-  it('keeps the adventure route, rewards, gear slots and rod cells consistent (SC15–SC18)', () => {
+  it('keeps the adventure route, rewards and rod progression consistent (SC15–SC18)', () => {
     expect(areas).toHaveLength(12)
     expect(adventureRoute).toHaveLength(84)
     expect(new Set(adventureRoute).size).toBe(84)
-    expect(slotStages).toEqual([3, 10, 21])
     for (let index = 0; index < adventureRoute.length; index++) {
       const id = adventureRoute[index]
       expect(id).toBeGreaterThanOrEqual(1)
@@ -2149,16 +2148,26 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     }
     expect(areas[0]).toMatchObject({ spot: 'pond' })
     expect(stageNumber(8)).toBe(0)
-    expect(rewardStages).toHaveLength(25)
-    expect(charms).toHaveLength(25)
-    expect(rods).toHaveLength(7)
-    const allRewards = [...new Set(rewardStages)].flatMap((stage) => rewards(stage)).sort((a, b) => a - b)
-    expect(allRewards).toEqual(Array.from({ length: charms.length }, (_, i) => i + 1))
-    const cells = Array.from({ length: charms.length }, (_, i) => charmCell(i + 1))
-    expect(new Set(cells).size).toBe(charms.length)
-    expect(cells.every((cell) => cell >= 0 && cell <= 26)).toBe(true)
-    for (const free of [9, 10, 27, 28, 29, 30]) expect(cells).not.toContain(free)
-    expect(charmPairs.length).toBe(12)
+    expect(rewardStages).toHaveLength(24)
+    expect(new Set(rewardStages).size).toBe(24)
+    expect(rods).toHaveLength(6)
+    expect(rodCells).toHaveLength(rods.length)
+    expect(new Set(rodCells).size).toBe(rods.length)
+    expect(rodCells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell <= 26)).toBe(true)
+    for (let index = 1; index < rodRequirements.length; index++) expect(rodRequirements[index]).toBeGreaterThanOrEqual(rodRequirements[index - 1])
+    for (let count = 0; count <= rewardStages.length + 1; count++) {
+      const kit = gear(count)
+      expect(kit.count).toBe(count)
+      expect(kit.rod).toBe(rods[kit.rodId])
+      expect(kit.rodCell).toBe(rodCells[kit.rodId])
+      expect(rodRequirements[kit.rodId]).toBeLessThanOrEqual(count)
+      expect(gear(count, 99)).toEqual(gear(count, 0))
+      expect(gear(count, kit.rodId)).toEqual(kit)
+    }
+    for (const value of [-1, 1.5, rods.length, NaN, '1', undefined]) expect(rodIndex(value, 99)).toBe(0)
+    expect(rodIndex(1, rodRequirements[1] - 1)).toBe(0)
+    expect(rodIndex(1, rodRequirements[1])).toBe(1)
+    expect(rodIndex(rods.length - 1, 99)).toBe(rods.length - 1)
     expect(nextAdventure(emptyPond)).toBe(1)
     expect(canPlay(emptyPond, 1)).toBe(true)
     expect(canPlay(emptyPond, 9)).toBe(false)
@@ -2171,38 +2180,12 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       for (let i = 0; i < index; i++) partial[adventureRoute[i] - 1] = 3
       expect(nextAdventure(partial)).toBe(adventureRoute[index])
     }
-
-    let pond = Array(100).fill(0)
-    let ids: (number | null)[] = []
-    for (const stage of adventureRoute) {
-      const result = awardCharm(pond, ids, stage, 3)
-      pond = result.pond
-      ids = result.adventureLoadout
-      const ranks = charmRanks(pond)
-      expect(ranks).toHaveLength(charms.length)
-      expect(ranks.every((rank) => rank >= 0 && rank <= 3)).toBe(true)
-      const kit = gear(ranks, ids)
-      const count = ranks.filter((rank) => rank > 0).length
-      const slots = count >= 6 ? 3 : count >= 3 ? 2 : count ? 1 : 0
-      expect(kit.count).toBe(count)
-      expect(kit.ids).toHaveLength(slots)
-      expect(kit.gilded).toHaveLength(slots)
-      expect(kit.owned).toHaveLength(count)
-      expect(new Set(kit.owned).size).toBe(count)
-      const owned = kit.ids.filter((id): id is number => id !== null)
-      expect(new Set(owned).size).toBe(owned.length)
-      for (const id of owned) expect(ranks[id - 1]).toBeGreaterThan(0)
-      expect([8, 9, 10, 27, 28, 29, 30]).toContain(kit.rodCell)
-      for (const id of owned) expect(kit.rodCell).not.toBe(charmCell(id))
-      const equipped = autoEquip(kit, stage)
-      expect(equipped).toHaveLength(kit.ids.length)
-      expect(new Set(equipped.filter((id) => id !== null)).size).toBe(equipped.filter((id) => id !== null).length)
-      expect(equipped.every((id) => id === null || kit.owned.includes(id))).toBe(true)
-      expect(kit.ids).toEqual(ids)
-    }
-    expect(visibleStars(pond).every((stars) => stars === 3)).toBe(true)
-    expect(charmRanks(pond).every((rank) => rank === 3)).toBe(true)
-    expect(gear(Array(25).fill(0))).toMatchObject({ ids: [], count: 0, rod: 'Bamboo Rod', rodCell: 8, gilded: [] })
+    const all = emptyPond.slice()
+    for (const stage of rewardStages) all[stage - 1] = 3
+    expect(rodProgress(all)).toBe(rewardStages.length)
+    expect(gear(rodProgress(all), rods.length - 1).rod).toBe(rods.at(-1))
+    expect(visibleStars(all)).toHaveLength(adventureRoute.length)
+    expect(visibleStars(all).every((stars) => stars === 0 || stars === 3)).toBe(true)
   })
 
   it('keeps every fishing run inside its timers and phase set while stepping and casting (SC19–SC20)', () => {
@@ -2252,8 +2235,8 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(store.read().curios).toBe(7)
     expect(store.read().festival).toEqual({ motor: false, album: 31 })
     expect(store.read().pond).toHaveLength(100)
-    expect(store.read().ranks).toHaveLength(25)
-    expect(store.read().ranks!.every((rank) => rank >= 0 && rank <= 3)).toBe(true)
+    expect(store.read().rodProgress).toBeGreaterThanOrEqual(0)
+    expect(store.read().rodProgress).toBeLessThanOrEqual(rewardStages.length)
     expect(store.read().setup).toEqual({ spot: undefined, rod: undefined })
     expect(Object.keys(store.read().photos)).toEqual(['grouper'])
 
