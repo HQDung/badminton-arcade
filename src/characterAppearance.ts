@@ -4,12 +4,14 @@ export const styles = {
   eyes: ['Classic', 'Bright', 'Wide', 'Sleepy', 'Wink', 'Happy'],
   mouth: ['Smile', 'Neutral', 'Grin', 'Open', 'Smirk'],
   eyebrows: ['Straight', 'Arched', 'Angled', 'Soft'],
-  hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Curly', 'Bob', 'Long', 'Ponytail', 'Bun'],
-  top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank'],
-  bottom: ['Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt'],
-  shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals'],
+  hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Curly', 'Bob', 'Long', 'Ponytail', 'Bun', 'Long Straight', 'Braids', 'Pigtails'],
+  top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear'],
+  bottom: ['Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt', 'Cargo Pants', 'Flared Trousers', 'Leggings'],
+  shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats'],
+  dress: ['None', 'Casual Dress', 'Summer Dress', 'Elegant Dress', 'Sports Dress'],
   eyewear: ['None', 'Glasses', 'Sunglasses'],
   headwear: ['None', 'Cap', 'Sports Headband', 'Headphones'],
+  hairAccessory: ['None', 'Ribbon', 'Hair Clip', 'Earrings'],
 } as const
 
 export const palettes = {
@@ -37,24 +39,66 @@ export function styleId(label: string) {
 }
 
 export type StyleField = keyof typeof styles
+export const genders = ['Male', 'Female'] as const
+export type Gender = Lowercase<typeof genders[number]>
+const clothingFields = ['top', 'bottom', 'shoes'] as const
+const clothingGender: Partial<Record<string, Gender>> = {
+  'varsity-jacket': 'male', 'wrap-top': 'female',
+  blouse: 'female', 'crop-top': 'female', cardigan: 'female', sportswear: 'female', leggings: 'female',
+  'cargo-pants': 'male', skirt: 'female', 'flared-trousers': 'female',
+'high-tops': 'male', 'strap-flats': 'female',
+}
+const genderOutfits = {
+  male: { top: 'varsity-jacket', bottom: 'cargo-pants', shoes: 'high-tops' },
+  female: { top: 'wrap-top', bottom: 'skirt', shoes: 'strap-flats' },
+}
+
+function allowsStyle(id: string, gender: Gender) {
+  return !clothingGender[id] || clothingGender[id] === gender
+}
+
+export function selectClothingStyle(appearance: Appearance, field: 'top' | 'bottom', value: string): Appearance {
+  return { ...appearance, original: false, [field]: value, dress: 'none' }
+}
+
+export function availableStyles(field: StyleField, gender: Gender): readonly string[] {
+  return styles[field].filter(label => {
+    const id = styleId(label)
+    return allowsStyle(id, gender) && (gender === 'female' || (field !== 'dress' && !(field === 'hair' && ['braids', 'pigtails'].includes(id))))
+  })
+}
+
+export function changeGender(appearance: Appearance, gender: Gender): Appearance {
+  if (appearance.gender === gender) return appearance
+  const next = { ...appearance, original: false, gender }
+  for (const field of clothingFields) {
+    if (appearance.original || !allowsStyle(next[field], gender)) next[field] = genderOutfits[gender][field]
+  }
+  if (gender === 'male') {
+    next.dress = 'none'
+    next.hair = ['braids', 'pigtails'].includes(next.hair) ? 'short' : next.hair
+  }
+  return next
+}
 type Swatch = typeof palettes[keyof typeof palettes][number][1]
-export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimColor' | 'bottomColor' | 'shoeColor'
+export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimColor' | 'bottomColor' | 'shoeColor' | 'dressColor' | 'dressTrimColor'
 export type ToggleField = 'freckles' | 'moustache' | 'beard' | 'backpack'
 
-export type Appearance = Readonly<{ version: 1; original: boolean } &
+export type Appearance = Readonly<{ version: 1; original: boolean; gender: Gender } &
   Record<StyleField, string> & Record<ColorField, Swatch> & Record<ToggleField, boolean>>
 
 export const colorPalettes = {
   skin: palettes.skin, hairColor: palettes.hairColor, eyeColor: palettes.eyeColor,
   topColor: palettes.clothing, trimColor: palettes.clothing,
+  dressColor: palettes.clothing, dressTrimColor: palettes.clothing,
   bottomColor: palettes.clothing, shoeColor: palettes.clothing,
 } as const
 
 export const defaults: Appearance = Object.freeze({
-  version: 1, original: true, eyes: 'classic', mouth: 'smile', eyebrows: 'straight',
+  version: 1, original: true, gender: 'male', eyes: 'classic', mouth: 'smile', eyebrows: 'straight',
   hair: 'short', top: 'badminton-jersey', bottom: 'sports-shorts', shoes: 'sneakers',
-  eyewear: 'none', headwear: 'none', skin: '#cb8a5b', hairColor: '#231d29', eyeColor: '#36252d',
-  topColor: '#507d75', trimColor: '#e7a94e', bottomColor: '#212b45', shoeColor: '#eee3cd',
+  eyewear: 'none', headwear: 'none', dress: 'none', hairAccessory: 'none', skin: '#cb8a5b', hairColor: '#231d29', eyeColor: '#36252d',
+  topColor: '#507d75', trimColor: '#e7a94e', dressColor: '#c45054', dressTrimColor: '#e7a94e', bottomColor: '#212b45', shoeColor: '#eee3cd',
   freckles: false, moustache: false, beard: false, backpack: false,
 })
 
@@ -68,16 +112,27 @@ export function normalizeAppearance(value: unknown): Appearance {
       !('original' in value) || value.original !== false) return defaults
 
   const record = value as Record<string, unknown>
-  const clean = { ...defaults, original: false }
+  // Older looks could use the skirt without a gender field.
+  const gender: Gender = record.gender === 'female' || (record.gender === undefined && record.bottom === 'skirt')
+    ? 'female' : 'male'
+  const clean = { ...defaults, original: false, gender }
   for (const field of styleFields) {
     const id = record[field]
     if (typeof id === 'string' && styleIds[field].includes(id)) clean[field] = id
+  }
+  for (const field of clothingFields) {
+    if (!allowsStyle(clean[field], gender)) clean[field] = genderOutfits[gender][field]
+  }
+  if (gender === 'male') {
+    clean.dress = 'none'
+    if (['braids', 'pigtails'].includes(clean.hair)) clean.hair = 'short'
   }
   for (const field of colorFields) {
     const value = record[field]
     const hex = typeof value === 'string' && value.length === 7 ? value.toLowerCase() : ''
     clean[field] = colorPalettes[field].find(([, color]) => color === hex)?.[1] ?? defaults[field]
   }
+  if (gender === 'male' && clean.hairAccessory === 'earrings') clean.hairAccessory = 'none'
   for (const field of detailFields) clean[field] = record[field] === true
   return clean
 }
@@ -87,13 +142,17 @@ export function readAppearance(raw: string | null): Appearance {
   try { return normalizeAppearance(JSON.parse(raw)) } catch { return defaults }
 }
 
-export function randomAppearance(random = Math.random): Appearance {
-  const next = { ...defaults, original: false }
-  for (const field of styleFields) next[field] = styleIds[field][Math.floor(random() * styleIds[field].length)]
+export function randomAppearance(random = Math.random, gender = defaults.gender): Appearance {
+  const next = { ...defaults, original: false, gender }
+  for (const field of styleFields) {
+    const ids = availableStyles(field, gender).map(styleId)
+    next[field] = ids.length ? ids[Math.floor(random() * ids.length)] : defaults[field]
+  }
   for (const field of colorFields) {
     const palette = colorPalettes[field]
     next[field] = palette[Math.floor(random() * palette.length)][1]
   }
+  if (gender === 'male' && next.hairAccessory === 'earrings') next.hairAccessory = 'none'
   for (const field of detailFields) next[field] = random() < 0.26
   return next
 }

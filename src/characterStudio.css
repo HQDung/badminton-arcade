@@ -167,3 +167,4 @@
 .studio-thumbnail { display: block; width: 14px; height: 10px; color: var(--studio-dim); }
 .studio-thumbnail i { display: block; width: 2px; height: 2px; }
 .studio-style[aria-pressed="true"] .studio-thumbnail { color: var(--studio-accent); }
+.studio-note { color: var(--studio-dim); font-size: .78rem; line-height: 1.4; margin: 0 0 12px; }

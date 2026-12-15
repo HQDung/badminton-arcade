@@ -72,6 +72,9 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   const shoe = paint(a.shoeColor)
   const tread = shade(a.shoeColor, .52)
 
+  const dressOn = a.gender === 'female' && a.dress !== 'none'
+  const dress = paint(a.dressColor)
+  const dressTrim = paint(a.dressTrimColor)
   const hood = a.top === 'hoodie'
   const cap = a.headwear === 'cap'
   const head = group('cosmetic head', rig.shoulders, box => {
@@ -174,6 +177,23 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
         box(i % 2 ? hair : hairLight, [x, .212 + (i % 3) * .015, i < 4 ? -.103 : .082, .112, .082, .118])
       }
     }
+    if (style === 'long-straight') {
+      for (const side of [-1, 1]) {
+        box(hair, [side * .176, -.035, .061, .072, .39, .206])
+        box(hairLight, [side * .184, -.12, -.031, .018, .17, .012])
+      }
+    }
+    if (style === 'braids' || style === 'pigtails') {
+      for (const side of [-1, 1]) {
+        const x = side * (style === 'braids' ? .17 : .23)
+        box(trim, [x, .112, .01, .088, .047, .09])
+        for (let i = 0; i < 4; i++) {
+          const braidX = x + side * (i % 2 ? .013 : -.013)
+          box(i % 2 ? hair : hairLight, [braidX, .019 - i * .069, .035, .081, .09, .096])
+        }
+        box(hair, [x, -.265, .035, .077, .052, .093])
+      }
+    }
     if (style === 'ponytail') {
       box(trim, [0, .116, back + .04, .13, .09, .094])
       box(hair, [0, -.008, back + .081, .153, .25, .13])
@@ -187,6 +207,20 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   }
 
   function drawHeadwear(box: AddBox) {
+    if (a.hairAccessory === 'ribbon') {
+      box(trim, [0, .176, .2, .182, .036, .038])
+      for (const side of [-1, 1]) box(dressTrim, [side * .104, .191, .2, .079, .067, .026])
+    }
+    if (a.hairAccessory === 'hair-clip') {
+      box(trim, [.153, .104, front - .028, .096, .032, .022])
+      box(ivory, [.153, .104, front - .043, .054, .012, .009])
+    }
+    if (a.hairAccessory === 'earrings') {
+      for (const side of [-1, 1]) {
+        box(trim, [side * .198, -.061, -.007, .024, .024, .022])
+        box(dressTrim, [side * .198, -.098, -.007, .015, .055, .015])
+      }
+    }
     if (cap) {
       box(top, [0, .215, -.009, .415, .101, .398])
       box(trim, [0, .21, -.277, .323, .034, .167])
@@ -228,6 +262,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   }
 
   group('cosmetic top', rig.shoulders, box => {
+    if (dressOn) return
     box(top, [0, .248, 0, a.top === 'tank' ? .423 : .49, .493, .308])
     box(seam, [0, .026, 0, .492, .052, .322])
     const z = -.159
@@ -244,6 +279,18 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       for (const side of [-1, 1]) box(ivory, [side * .062, .409, z, .013, .101, .024])
       box(seam, [0, .123, z, .249, .106, .034])
       box(top, [0, .116, z - .021, .184, .055, .019])
+    } else if (a.top === 'varsity-jacket') {
+      box(trim, [0, .488, -.01, .23, .045, .235])
+      box(trim, [0, .026, 0, .498, .044, .327])
+      box(seam, [0, .252, z, .034, .427, .024])
+      for (const y of [.14, .23, .32, .41]) box(ivory, [0, y, z - .015, .015, .015, .009])
+      box(trim, [-.139, .353, z, .068, .073, .033])
+    } else if (a.top === 'wrap-top') {
+      for (let step = 0; step < 5; step++) {
+        box(seam, [-.12 + step * .05, .433 - step * .063, z, .063, .071, .022])
+      }
+      box(trim, [0, .118, 0, .498, .047, .324])
+      box(trim, [.176, .082, z - .016, .075, .118, .027])
     } else if (a.top === 'jacket') {
       box(trim, [0, .256, z, .064, .454, .029])
       box(ivory, [0, .253, z - .02, .013, .42, .01])
@@ -257,7 +304,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       box(a.top === 'tank' ? trim : seam, [0, .49, -.018, a.top === 'tank' ? .267 : .169, .029, .231])
       if (a.top === 'long-sleeve') box(seam, [-.132, .37, z, .087, .081, .025])
     }
-    if (a.backpack) {
+    if (a.backpack && !dressOn) {
       const zBack = hood ? .33 : .29
       box(line, [0, .27, zBack, .365, .353, .236])
       box(seam, [0, .29, zBack + .101, .312, .278, .072])
@@ -268,30 +315,48 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
     }
   })
 
-  const longSleeves = hood || a.top === 'long-sleeve' || a.top === 'jacket'
-  const sleeveMaterial = a.top === 'tank' ? skin : top
+  if (dressOn && a.backpack) {
+    group('cosmetic dress backpack', rig.shoulders, box => {
+      box(line, [0, .26, .297, .35, .35, .19])
+      box(dressTrim, [0, .28, .396, .29, .26, .035])
+      box(dress, [0, .198, .42, .21, .09, .027])
+      for (const side of [-1, 1]) box(line, [side * .163, .31, .11, .044, .32, .31])
+    })
+  }
+
+  const varsity = a.top === 'varsity-jacket'
+  const longSleeves = !dressOn && (hood || a.top === 'long-sleeve' || a.top === 'jacket' || varsity)
+  const sleeveMaterial = dressOn ? (a.dress === 'sports-dress' ? dress : skin) : a.top === 'tank' ? skin : varsity ? trim : top
   group('cosmetic off sleeve', rig.offSleeve, box => {
     box(sleeveMaterial, [0, 0, 0, .168, .219, .168])
-    if (a.top === 'striped-tee') box(trim, [0, .059, 0, .177, .038, .177])
+    if (!dressOn && a.top === 'striped-tee') box(trim, [0, .059, 0, .177, .038, .177])
   })
   group('cosmetic racket sleeve', rig.sleeve, box => {
     box(sleeveMaterial, [0, 0, 0, .161, 1, .161])
-    if (a.top === 'striped-tee') box(trim, [0, -.32, 0, .173, .164, .173])
+    if (!dressOn && a.top === 'striped-tee') box(trim, [0, -.32, 0, .173, .164, .173])
   })
-  if (longSleeves) {
+  if (dressOn) {
+    group('cosmetic dress forearm', rig.offForearm, box => box(a.dress === 'sports-dress' ? dress : skin, [0, -.04, 0, .096, .2, .096]))
+    group('cosmetic dress racket cuff', rig.lower, box => box(a.dress === 'sports-dress' ? dress : skin, [0, .16, 0, .096, .36, .096]))
+  } else if (longSleeves) {
     group('cosmetic off cuff', rig.offForearm, box => {
-      box(top, [0, -.024, 0, .119, .17, .119])
-      box(trim, [0, .066, 0, .122, .03, .122])
+      box(sleeveMaterial, [0, -.024, 0, .119, .17, .119])
+      box(varsity ? seam : trim, [0, .066, 0, .122, .03, .122])
     })
     group('cosmetic racket cuff', rig.lower, box => {
-      box(top, [0, -.082, 0, .118, .78, .118])
-      box(trim, [0, .281, 0, .125, .104, .125])
+      box(sleeveMaterial, [0, -.082, 0, .118, .78, .118])
+      box(varsity ? seam : trim, [0, .281, 0, .125, .104, .125])
     })
   }
 
   const skirt = a.bottom === 'skirt'
-  const pants = a.bottom === 'jeans' || a.bottom === 'trousers'
+  const cargo = a.bottom === 'cargo-pants'
+  const flared = a.bottom === 'flared-trousers'
+  const pants = a.bottom === 'jeans' || a.bottom === 'trousers' || cargo || flared
   group('cosmetic waistband', rig.pelvis, box => {
+    if (dressOn) {
+      return
+    }
     box(bottom, [0, .027, 0, .443, .22, .305])
     if (skirt) {
       box(bottom, [0, -.082, 0, .504, .148, .39])
@@ -303,27 +368,93 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
       box(a.bottom === 'jeans' ? trim : ivory, [0, .07, -.168, .04, .029, .012])
     }
   })
+  if (dressOn) {
+    group('cosmetic dress bodice', rig.shoulders, box => {
+      const collar = a.dress === 'elegant-dress' ? .188 : .25
+      box(dress, [0, .245, 0, .488, .478, .308])
+      box(dressTrim, [0, .024, 0, .493, .039, .319])
+      if (a.dress === 'summer-dress') {
+        box(dressTrim, [0, .495, -.02, .218, .035, .211])
+        for (const side of [-1, 1]) box(dressTrim, [side * .18, .43, -.04, .034, .104, .058])
+        for (const y of [.13, .22, .31]) box(dressTrim, [0, y, -.161, .045, .045, .012])
+      } else if (a.dress === 'elegant-dress') {
+        box(dressTrim, [0, .473, -.162, .188, .035, .026])
+        box(dressTrim, [0, .35, -.169, .031, .211, .016])
+        box(ivory, [.12, .32, -.168, .04, .04, .018])
+      } else if (a.dress === 'sports-dress') {
+        for (const side of [-1, 1]) box(dressTrim, [side * .186, .33, 0, .043, .236, .318])
+        box(ivory, [.09, .36, -.162, .047, .07, .019])
+      } else {
+        for (const side of [-1, 1]) box(dressTrim, [side * .174, .474, -.045, .055, .08, .061])
+        box(dressTrim, [0, collar, -.163, .16, .033, .024])
+      }
+    })
+    group('cosmetic dress skirt', rig.pelvis, box => {
+      const width = a.dress === 'elegant-dress' ? .43 : a.dress === 'sports-dress' ? .47 : .52
+      const length = a.dress === 'casual-dress' ? .23 : .29
+      box(dress, [0, -.095, 0, width, length, .37])
+      box(dressTrim, [0, -.095 - length / 2, 0, width + .025, .026, .39])
+      if (a.dress === 'summer-dress') {
+        for (const x of [-.14, -.07, 0, .07, .14]) box(dressTrim, [x, -.12, -.19, .018, .19, .012])
+      }
+      if (a.dress === 'elegant-dress') {
+        box(dressTrim, [0, -.11, 0, .18, .25, .382])
+        box(dressTrim, [0, -.25, -.192, .30, .035, .014])
+      }
+      if (a.dress === 'sports-dress') {
+        box(dressTrim, [0, -.08, 0, .19, .20, .378])
+        box(ivory, [0, -.12, -.2, .047, .063, .014])
+      }
+    })
+  }
+
   for (const { thigh, calf, foot } of rig.legs) {
     group('cosmetic bottoms', thigh, box => {
+      if (dressOn) return
       box(skirt ? skin : bottom, [0, 0, 0, skirt ? .143 : .198, 1, skirt ? .143 : .198])
       if (a.bottom === 'sports-shorts') box(hem, [0, -.4, 0, .205, .109, .205])
       if (a.bottom === 'jeans') box(hem, [.079, .284, -.103, .036, .25, .015])
+      if (cargo) {
+        box(hem, [0, -.146, -.1, .148, .32, .037])
+        box(bottom, [0, -.031, -.127, .155, .073, .028])
+      }
     })
-    if (pants || a.bottom === 'long-shorts') group('cosmetic lower leg', calf, box => {
+    if (!dressOn && (pants || a.bottom === 'long-shorts')) group('cosmetic lower leg', calf, box => {
       const jeans = a.bottom === 'jeans'
       const length = pants ? .99 : .47
       box(bottom, [0, .5 - length / 2, 0, jeans ? .164 : .144, length, jeans ? .164 : .144])
       box(hem, [0, .53 - length, 0, jeans ? .174 : .151, .1, jeans ? .174 : .151])
       if (jeans) box(hem, [.079, 0, 0, .014, .83, .022])
+      if (flared) {
+        box(bottom, [0, -.17, 0, .17, .4, .17])
+        box(bottom, [0, -.36, 0, .198, .27, .19])
+        box(hem, [0, -.46, 0, .201, .074, .193])
+      }
     })
     group('cosmetic shoe', foot, box => {
       const sandal = a.shoes === 'sandals'
       const sport = a.shoes === 'sports-shoes'
       const casual = a.shoes === 'casual-shoes'
+      const highTop = a.shoes === 'high-tops'
+      const flats = a.shoes === 'strap-flats'
+      if (flats) {
+        box(tread, [0, .018, -.063, .176, .035, .308])
+        box(shoe, [0, .061, -.069, .168, .059, .282])
+        box(shoe, [0, .102, -.161, .167, .063, .098])
+        box(shoe, [0, .112, .031, .149, .092, .092])
+        box(trim, [0, .118, -.048, .166, .027, .043])
+        box(ivory, [.062, .137, -.048, .028, .017, .035])
+        return
+      }
       box(tread, [0, .024, -.063, .181, .047, .323])
       box(sandal ? skin : shoe, [0, sandal ? .073 : .091, -.066, .171, sandal ? .06 : .087, .294])
       box(sandal ? skin : casual ? hem : ivory, [0, .148, .028, .116, sport ? .124 : .073, .117])
-      if (sandal) {
+      if (highTop) {
+        box(shoe, [0, .156, .019, .164, .135, .124])
+        box(trim, [0, .219, .019, .169, .028, .128])
+        box(ivory, [0, .164, -.06, .104, .025, .042])
+        box(ivory, [0, .111, -.14, .108, .019, .026])
+      } else if (sandal) {
         box(shoe, [0, .101, -.142, .18, .047, .082])
         box(shoe, [0, .116, .024, .169, .037, .071])
       } else if (casual) {
@@ -340,7 +471,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   }
 
   return {
-    head, skin, coveredElbow: longSleeves ? top : undefined,
+    head, skin, coveredElbow: longSleeves ? sleeveMaterial : undefined,
     dispose() {
       for (const node of nodes) node.dispose()
       for (const mat of materials.values()) mat.dispose()

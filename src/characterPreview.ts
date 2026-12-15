@@ -51,7 +51,10 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement) {
     engine.runRenderLoop(() => renderCharacterPreview(scene, athlete, reduced))
 
     return {
-      appearance(value: Appearance) { athlete.setAppearance(value) },
+      appearance(value: Appearance) {
+        athlete.setAppearance(value)
+        athlete.walk(0, false)
+      },
       reduceMotion(value: boolean) { reduced = value },
       angle(value: number) { yaw = value; frame() },
       zoom(value: number) { radius = value; frame() },

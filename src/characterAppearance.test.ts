@@ -1,10 +1,11 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { makeAthlete } from './athlete'
 import {
-  defaults, encodeAppearance, normalizeAppearance, normalizePresenceLook,
+  availableStyles, changeGender, defaults, encodeAppearance, normalizeAppearance, normalizePresenceLook,
   randomAppearance, readAppearance, styleId, styles,
 } from './characterAppearance'
 import { thumbnails } from './characterThumbnails'
@@ -39,6 +40,34 @@ describe('Character Studio appearance', () => {
     }
   })
 
+  it('filters all three clothing groups and preserves compatible customization when switching', () => {
+    const male = { ...defaults, original: false as const, top: 'varsity-jacket', bottom: 'cargo-pants',
+      shoes: 'high-tops', hair: 'bun', freckles: true, eyewear: 'glasses', backpack: true }
+    const female = changeGender(male, 'female')
+    expect(female).toEqual({ ...male, gender: 'female', top: 'wrap-top', bottom: 'skirt', shoes: 'strap-flats' })
+    expect(changeGender(female, 'male')).toEqual(male)
+    expect(readAppearance(encodeAppearance(female))).toEqual(female)
+    expect(changeGender({ ...female, top: 'hoodie', shoes: 'sneakers' }, 'male'))
+      .toMatchObject({ top: 'hoodie', bottom: 'cargo-pants', shoes: 'sneakers' })
+    for (const gender of ['male', 'female'] as const) {
+      const other = gender === 'male' ? female : male
+      for (const field of ['top', 'bottom', 'shoes'] as const) {
+        const ids = availableStyles(field, gender).map(styleId)
+        expect(ids).toContain((gender === 'male' ? male : female)[field])
+        expect(ids).not.toContain(other[field])
+        expect(ids).toContain(defaults[field])
+        for (const draw of [0, .3, .7, .99]) expect(ids).toContain(randomAppearance(() => draw, gender)[field])
+      }
+    }
+  })
+
+  it('preserves legacy skirt looks and safely replaces incompatible clothing from saved data', () => {
+    const legacy = { ...defaults, original: false, gender: undefined, bottom: 'skirt' }
+    expect(readAppearance(JSON.stringify(legacy))).toMatchObject({ gender: 'female', bottom: 'skirt' })
+    expect(normalizeAppearance({ ...legacy, gender: 'invalid' })).toMatchObject({ gender: 'male', bottom: 'cargo-pants' })
+    expect(normalizeAppearance({ ...legacy, bottom: 'jeans' })).toMatchObject({ gender: 'male', bottom: 'jeans' })
+  })
+
   it('keeps older club packets valid and bounds the optional look across snapshots and updates', () => {
     const pose = { x: 0, z: 3, yaw: .4, moving: false, action: 'idle' }
     const look = encodeAppearance(randomAppearance(() => .84))
@@ -52,6 +81,61 @@ describe('Character Studio appearance', () => {
     expect(parseClubServerMessage(JSON.stringify({
       type: 'club_player_joined', player: { playerId: 'x', name: 'Player', ...pose, look },
     }))).toMatchObject({ player: { look } })
+  })
+
+  it('keeps both custom sleeves at the voxel shoulders after the original model loads', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const root = new TransformNode('player', scene)
+      root.position.set(2, 0, -3)
+      root.rotation.y = .65
+      const athlete = makeAthlete(scene, makeGeometry(scene), root, true)
+      const body = new TransformNode('original body', scene)
+      function joint(name: string, parent: TransformNode, x = 0, y = 0) {
+        const node = new TransformNode(name, scene)
+        node.parent = parent
+        node.position.set(x, y, 0)
+        node.rotationQuaternion = Quaternion.Identity()
+        return node
+      }
+      const upper = joint('original shoulder', body, .265, .88)
+      const lower = joint('original elbow', upper, 0, -.22)
+      const hand = joint('original hand', lower, 0, -.18)
+      const leftLeg = joint('original left leg', body, -.13)
+      const rightLeg = joint('original right leg', body, .13)
+      const outfit = { ...defaults, original: false as const, top: 'polo' as const }
+      athlete.setAppearance(outfit)
+      const sleeve = scene.getMeshByName('racket sleeve')!
+      const offSleeve = scene.getMeshByName('off sleeve')!
+      function checkShoulders() {
+        athlete.walk(1, true, .25)
+        const torso = athlete.shoulders.computeWorldMatrix(true)
+        // Each beam starts at its shoulder-facing end on the negative local Y axis.
+        const racketShoulder = Vector3.TransformCoordinates(new Vector3(0, -.5, 0), sleeve.computeWorldMatrix(true))
+        const balanceShoulder = Vector3.TransformCoordinates(
+          new Vector3(0, -Math.hypot(.11, .18, .02) / 2, 0), offSleeve.computeWorldMatrix(true),
+        )
+        expect(Vector3.Distance(racketShoulder, Vector3.TransformCoordinates(new Vector3(.22, .41, 0), torso))).toBeLessThan(.001)
+        expect(Vector3.Distance(balanceShoulder, Vector3.TransformCoordinates(new Vector3(-.22, .407, 0), torso))).toBeLessThan(.001)
+      }
+
+      checkShoulders()
+      athlete.mountTun({
+        body, head: joint('head', body), eyes: [], offArm: joint('original balance arm', body),
+        arm: { upper, lower, hand },
+        legs: [{ leg: leftLeg, foot: joint('left foot', leftLeg) }, { leg: rightLeg, foot: joint('right foot', rightLeg) }],
+        setMood() {},
+      })
+      checkShoulders()
+      athlete.setAppearance(defaults)
+      expect(athlete.racket.parent).toBe(hand)
+      athlete.setAppearance(outfit)
+      checkShoulders()
+    } finally {
+      engine.dispose()
+    }
   })
 
   it('keeps the playing pose and equipped racket while rebuilding and disposing cosmetic meshes', () => {
@@ -85,7 +169,10 @@ describe('Character Studio appearance', () => {
       expect(facing.rotation.asArray()).toEqual([-.1, .2, 0])
       athlete.pose(-1000)
       expect(grip()).not.toEqual(before)
-      athlete.setAppearance(randomAppearance(() => .21))
+      const swinging = grip()
+      athlete.setAppearance(changeGender({ ...first, top: 'varsity-jacket', shoes: 'high-tops' }, 'female'))
+      expect(grip()).toEqual(swinging)
+      expect(equip.parent).toBe(athlete.racketMount)
       expect(facing.isDisposed()).toBe(true)
       athlete.setAppearance(defaults)
       expect(equip.parent).toBe(athlete.racketMount)

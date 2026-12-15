@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import {
-  colorPalettes, defaults, randomAppearance, styleId, styles,
-  type Appearance, type ColorField, type StyleField, type ToggleField,
+  availableStyles, changeGender, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
+  type Appearance, type ColorField, type Gender, type StyleField, type ToggleField,
 } from './characterAppearance'
 import { thumbnails } from './characterThumbnails'
 import type { mountCharacterPreview } from './characterPreview'
@@ -9,7 +9,7 @@ import './characterStudio.css'
 
 const categories = [
   ['Face', '◉'], ['Skin', '◐'], ['Hair', '▟'], ['Top', '▥'],
-  ['Bottom', '◫'], ['Shoes', '▰'], ['Accessories', '◇'],
+  ['Bottom', '◫'], ['Shoes', '▰'], ['Dress', '▱'], ['Accessories', '◇'],
 ] as const
 
 type Category = typeof categories[number][0]
@@ -74,10 +74,14 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
   function style(field: StyleField, label: string) {
     return <Group label={label}>
       <div className="studio-choices">
-        {styles[field].map(name => {
+        {availableStyles(field, draft.gender).map(name => {
           const id = styleId(name)
           return <button className="studio-style" type="button" key={id} aria-pressed={draft[field] === id}
-            onClick={() => edit(field, id)}>
+            onClick={() => {
+              if ((field === 'top' || field === 'bottom') && draft.dress !== 'none') {
+                setDraft(current => selectClothingStyle(current, field, id))
+              } else edit(field, id)
+            }}>
             <span className="studio-thumbnail" aria-hidden="true"><i style={{ boxShadow: thumbnails[field][id] }} /></span>
             {name}
           </button>
@@ -165,6 +169,13 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
       </section>
 
       <section ref={options} className="studio-options" aria-label={category + ' options'}>
+        <Group label="Gender"><div className="studio-choices">
+          {genders.map(label => {
+            const gender = label.toLowerCase() as Gender
+            return <button type="button" key={gender} aria-pressed={draft.gender === gender}
+              onClick={() => setDraft(current => changeGender(current, gender))}>{label}</button>
+          })}
+        </div></Group>
         <h3>{category}</h3>
         {category === 'Face' && <>
           {style('eyes', 'Eyes')}
@@ -172,7 +183,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
           {style('mouth', 'Mouth')}
           {style('eyebrows', 'Eyebrows')}
           <Group label="Details"><div className="studio-choices">
-            {toggle('freckles', 'Freckles')}{toggle('moustache', 'Moustache')}{toggle('beard', 'Beard')}
+            {toggle('freckles', 'Freckles')}{draft.gender === 'male' && <>{toggle('moustache', 'Moustache')}{toggle('beard', 'Beard')}</>}
           </div></Group>
         </>}
         {category === 'Skin' && swatches('skin', 'Skin tone')}
@@ -183,8 +194,13 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
         </>}
         {category === 'Bottom' && <>{style('bottom', 'Style')}{swatches('bottomColor', 'Color')}</>}
         {category === 'Shoes' && <>{style('shoes', 'Style')}{swatches('shoeColor', 'Color')}</>}
+        {category === 'Dress' && draft.gender === 'female' && <>
+          {style('dress', 'Style')}
+          {draft.dress !== 'none' && <>{swatches('dressColor', 'Dress color')}{swatches('dressTrimColor', 'Accent color')}</>}
+          <p className="studio-note">A dress temporarily covers your top and bottom selections.</p>
+        </>}
         {category === 'Accessories' && <>
-          {style('eyewear', 'Eyewear')}{style('headwear', 'Headwear')}
+          {style('eyewear', 'Eyewear')}{style('headwear', 'Headwear')}{style('hairAccessory', 'Hair accessories')}
           <Group label="Carry"><div className="studio-choices">{toggle('backpack', 'Backpack')}</div></Group>
         </>}
       </section>
@@ -192,7 +208,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
 
     <footer className="studio-footer">
       <div>
-        <button type="button" onClick={() => setDraft(randomAppearance())}>Randomize</button>
+        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender))}>Randomize</button>
         <button type="button" onClick={() => setDraft(defaults)}>Reset</button>
       </div>
       <div>

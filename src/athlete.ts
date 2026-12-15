@@ -472,7 +472,18 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       tun.body.setEnabled(!cosmetics)
       for (const { leg } of tun.legs) leg.setEnabled(!cosmetics)
     }
-    racket.parent = tun && !cosmetics ? tun.arm.hand : wrist
+    // The authored shoulder and bone lengths only fit the authored body.
+    if (tun && !cosmetics) {
+      arm.position.copyFrom(tun.arm.upper.position).addInPlace(tun.body.position)
+      upperLength = -tun.arm.lower.position.y
+      lowerLength = -tun.arm.hand.position.y
+      racket.parent = tun.arm.hand
+    } else {
+      arm.position.set(0.22, 0.41, 0)
+      upperLength = 0.264
+      lowerLength = 0.255
+      racket.parent = wrist
+    }
     for (const mesh of hidden) mesh.isVisible = mesh.isDescendantOf(racket) || (!tun && !cosmetics)
     for (const mesh of exposed) {
       mesh.material = cosmetics?.skin ?? skin
@@ -569,9 +580,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     const restPelvis = readyHipHeight - hipDrop
     rig.body.parent = shoulders
     rig.body.position.y = -restPelvis - shoulders.position.y
-    arm.position.copyFrom(rig.arm.upper.position).addInPlace(rig.body.position)
-    upperLength = -rig.arm.lower.position.y
-    lowerLength = -rig.arm.hand.position.y
     for (const { leg } of rig.legs) {
       leg.parent = pelvis
       leg.position.y -= restPelvis
