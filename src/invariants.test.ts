@@ -110,6 +110,7 @@ describe('implicit invariants — timing windows (src/game.ts)', () => {
         } else if (offset < -window) expect(shot.timing).toBe('early')
         else if (offset > window) expect(shot.timing).toBe('late')
         else expect(shot.timing).toBe('hit')
+        expect(isPerfect(feed, shot)).toBe(shot.timing === 'hit' && Math.abs(offset) <= perfectWindowFor(feed))
 
         const target = judge(feed, at, feed.target)
         const covered = judge(feed, at, otherSide(feed.target))
@@ -129,10 +130,6 @@ describe('implicit invariants — timing windows (src/game.ts)', () => {
           expect(mirrored.timing).toBe(shot.timing)
           expect(mirrored.points).toBe(shot.points)
         }
-      }
-      for (let offset = -200; offset <= 200; offset++) {
-        const shot = judge(feed, feed.contact + offset, 'left')
-        expect(isPerfect(feed, shot)).toBe(Math.abs(offset) <= perfectWindowFor(feed))
       }
     }
   })
@@ -1753,6 +1750,74 @@ describe('implicit invariants — PvP room engine state machine (server/roomCore
     expect(host.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
     expect(guestAgain.messages.some((m) => m.type === 'match_start')).toBe(false)
     engine.dispose()
+  })
+
+  it('counterexample: a lone host self-joining its own code gets room_joined for an orphaned room (C18)', () => {
+    vi.useFakeTimers()
+    let now = 1000
+    const engine = new PvpRoomEngine({ now: () => now, reconnectGraceMs: 400 })
+    const host = fakeClient()
+    host.send(engine, { type: 'create_room' })
+    const code = host.last('room_created').roomCode
+    expect(engine.getRoomCount()).toBe(1)
+    host.send(engine, { type: 'join_room', roomCode: code })
+    expect(host.last('room_joined')).toMatchObject({ roomCode: code, role: 'guest' })
+    expect(engine.getRoomCount()).toBe(0)
+    const before = host.messages.length
+    host.send(engine, { type: 'ready', ready: true })
+    expect(host.messages.length).toBe(before)
+    const other = fakeClient()
+    other.send(engine, { type: 'join_room', roomCode: code })
+    expect(other.last('error')).toMatchObject({ code: 'room_not_found' })
+    engine.dispose()
+  })
+
+  it('counterexample: a mid-match leave or timeout leaves a finished room open to fresh joiners whose ready fails (C19)', () => {
+    vi.useFakeTimers()
+    let now = 1000
+    const engine = new PvpRoomEngine({ now: () => now, reconnectGraceMs: 400, countdownMs: 500, firstShotFlightMs: 1000 })
+    const host = fakeClient()
+    const guest = fakeClient()
+    host.send(engine, { type: 'create_room' })
+    const code = host.last('room_created').roomCode
+    guest.send(engine, { type: 'join_room', roomCode: code })
+    host.send(engine, { type: 'ready', ready: true })
+    guest.send(engine, { type: 'ready', ready: true })
+    expect(host.last('room_state').state).toBe('playing')
+    guest.send(engine, { type: 'leave' })
+    expect(host.last('room_state')).toMatchObject({ state: 'finished', currentShot: null })
+    expect(engine.getRoomCount()).toBe(1)
+    const newcomer = fakeClient()
+    newcomer.send(engine, { type: 'join_room', roomCode: code })
+    expect(newcomer.last('room_joined')).toMatchObject({ roomCode: code, role: 'guest' })
+    expect(newcomer.last('room_state')).toMatchObject({ state: 'finished' })
+    expect(newcomer.last('room_state').players).toHaveLength(2)
+    newcomer.send(engine, { type: 'ready', ready: true })
+    expect(newcomer.last('error')).toMatchObject({ code: 'invalid_state' })
+    expect(host.last('room_state').state).toBe('finished')
+    engine.dispose()
+
+    let now2 = 1000
+    const engine2 = new PvpRoomEngine({ now: () => now2, reconnectGraceMs: 400, countdownMs: 500, firstShotFlightMs: 1000 })
+    const host2 = fakeClient()
+    const guest2 = fakeClient()
+    host2.send(engine2, { type: 'create_room' })
+    const code2 = host2.last('room_created').roomCode
+    guest2.send(engine2, { type: 'join_room', roomCode: code2 })
+    host2.send(engine2, { type: 'ready', ready: true })
+    guest2.send(engine2, { type: 'ready', ready: true })
+    expect(host2.last('room_state').state).toBe('playing')
+    engine2.handleClose(guest2.socket)
+    now2 += 400
+    vi.advanceTimersByTime(400)
+    expect(host2.last('room_state')).toMatchObject({ state: 'finished', currentShot: null })
+    expect(engine2.getRoomCount()).toBe(1)
+    const newcomer2 = fakeClient()
+    newcomer2.send(engine2, { type: 'join_room', roomCode: code2 })
+    expect(newcomer2.last('room_state')).toMatchObject({ state: 'finished' })
+    newcomer2.send(engine2, { type: 'ready', ready: true })
+    expect(newcomer2.last('error')).toMatchObject({ code: 'invalid_state' })
+    engine2.dispose()
   })
 })
 

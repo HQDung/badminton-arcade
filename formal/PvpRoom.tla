@@ -97,8 +97,8 @@ Remove(r) ==
        THEN /\ present' = [present EXCEPT ![r] = FALSE]
             /\ conn' = [conn EXCEPT ![r] = FALSE]
             /\ pending' = [pending EXCEPT ![r] = FALSE]
-            /\ ready' = [ready EXCEPT ![other] = FALSE]
-            /\ rematch' = [rematch EXCEPT ![other] = FALSE]
+            /\ ready' = Nop
+            /\ rematch' = Nop
             /\ state' = IF state = Playing THEN Finished ELSE Waiting
             /\ shotId' = 0
             /\ target' = None
@@ -200,6 +200,10 @@ TypeOK ==
 \* A slot can only be connected while it exists.
 ConnectedExists ==
   \A r \in Roles: conn[r] => present[r]
+
+\* No stale ready/rematch flags or grace timers survive on an absent slot.
+SlotFlagsPresent ==
+  \A r \in Roles: (ready[r] \/ rematch[r] \/ pending[r]) => present[r]
 
 \* playing <=> a shot is live; a live shot has both players and a valid target.
 ShotLifecycle ==

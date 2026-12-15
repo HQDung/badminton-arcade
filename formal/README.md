@@ -18,14 +18,18 @@ committed.
 
 Result at commit `236a5d4` (current `main` when this audit ran):
 
-- Safe config `PvpRoom.cfg` (MaxShot = 3): 447 distinct states, depth 17,
-  no error for `TypeOK`, `ConnectedExists`, `ShotLifecycle`, `FlagDiscipline`,
-  `Alternation`.
+- Safe config `PvpRoom.cfg` (MaxShot = 3): 343 distinct states (1692 generated),
+  depth 17, no error for `TypeOK`, `ConnectedExists`, `SlotFlagsPresent`,
+  `ShotLifecycle`, `FlagDiscipline`, `Alternation`.
 - `PvpRoom-ready.cfg`: counterexample for `ReadyStartsMatch`.
 - `PvpRoom-rematch.cfg`: counterexample for `RematchStartsMatch`.
 
 Both counterexamples are also reproduced against the real engine in
-`src/invariants.test.ts` (search for `C9` and `C10`).
+`src/invariants.test.ts` (search for `C9` and `C10`). The engine audit also
+records two room-level findings that are outside or only incidental to this
+one-room state model: self-join ghost room (`C18`, socket membership/map
+cleanup) and a finished room accepting a fresh joiner (`C19`, visible in the
+model as `Join` keeping `Finished`; no named TLC invariant).
 
 ## What the model covers
 
