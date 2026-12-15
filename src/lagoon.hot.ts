@@ -35,7 +35,6 @@ export function actorCell(run: FishingRun, fish: Fish) {
   if (fish.visitor) {
     if (run.event === 'chest') return 9
     if (run.event === 'clock') return 11
-    if (run.event === 'magnet') return 12
     if (run.event === 'crab') return -1
   }
   switch (fish.kind) {

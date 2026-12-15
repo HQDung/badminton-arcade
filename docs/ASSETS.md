@@ -111,7 +111,7 @@ Original coastal floor: `src/assets/skyline/forma/harbor.forma`, spec `src/asset
 
 ### Sunset Catch · Adventure gear
 
-Ngày 14/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
-[charms.forma](../src/assets/fishing/forma/charms.forma) → [spec](../src/assets/fishing/charms.json) → [charms.glb](../src/assets/fishing/charms.glb).
-333.272 byte, 6.594 tam giác, 8 vật liệu. 25 Charm và 6 cần trong 8 hàng × 4 cột. Giữ ô 0–8 cho C01–09, 9–10 cho Reinforced và Ocean, 11–26 cho C10–25, 27–30 cho bốn cần cuối.
-Babylon tạo ảnh 512×1024 bằng hai lượt kết xuất trên cùng WebGL context khi vào Adventure từ màn 4 hoặc đã sở hữu đồ. Thiếu GLB dùng khối dự phòng, thiếu WebGL giữ cần Canvas và tên vật phẩm.
+Ngày 15/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+[gear.forma](../src/assets/fishing/forma/gear.forma) → [spec](../src/assets/fishing/gear.json) → [gear.glb](../src/assets/fishing/gear.glb).
+1.160.940 byte, 26.216 tam giác, 16 vật liệu. Ô 0–5 chứa Extra Time, Shield, Magnet, Fish Freeze, Turbo Reel và Time Freeze. Ô 6–11 là sáu cần câu. Ô 12–17 là sáu đầu móc tương ứng. Ô 18–24 chứa các tư thế của kẹp, bàn tay và ếch.
+Babylon kết xuất hai lượt trên cùng WebGL context thành ảnh 512×1024. Hàng cuối dành cho cột sáng UFO, quầng sáng và cá trong bản xem trước. Khi GLB lỗi, Babylon dùng các khối dự phòng. Khi thiếu WebGL, Canvas vẽ cần và biểu tượng vật phẩm.

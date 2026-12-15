@@ -1,6 +1,6 @@
 # Sunset Catch · Kế hoạch nâng cấp cần và phối hợp Charm
 
-**Bản đề xuất ngày 14/12/2026 · Phạm vi Adventure, màn 1–100.** Đã có bản thử nội bộ P0–P6 và một phần nghiệm thu P7. Xem [kết quả đo và phần còn mở](SUNSET-CATCH.md) trước khi dùng các chỉ số đề xuất. Các chỉ số, ngưỡng đo, thời lượng và thứ tự phát hành dưới đây là giả thuyết để thử. Mốc thực tế để so sánh nằm ở [luật hiện hành](SUNSET-CATCH.md), [tuyến 17–100](SUNSET-CATCH-ROADMAP.md) và các bài test trong `src/pond.test.ts`.
+> Tài liệu lưu trữ của thử nghiệm ngày 14/12/2026. Hệ thống này đã được gỡ. Xem [luật Adventure hiện tại](SUNSET-CATCH.md).
 
 **Đọc nhanh** · Mục 2–4 mô tả cần, 25 món và 12 cặp. Mục 5 tra theo màn. Mục 6–7 hướng dẫn cân bằng và UI. Mục 8–10 dành cho triển khai, ước lượng và nghiệm thu.
 

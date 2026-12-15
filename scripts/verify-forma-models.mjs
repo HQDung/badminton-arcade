@@ -14,7 +14,7 @@ const repoAssets = fileURLToPath(new URL('../src/assets/', import.meta.url))
 const assets = process.argv[2] ?? repoAssets
 const reference = process.argv[3]
 const previousModels = ['court/umpire-chair', 'club/juice-stand']
-const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/charms']
+const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/gear']
 models.push('skyline/harbor')
 const engine = new NullEngine()
 

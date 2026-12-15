@@ -1,7 +1,8 @@
 import type { Lagoon } from './lagoon'
 import { drawThief } from './lagoon.hot'
 import { tugGoal } from './pond.hot'
-import { dodgeMs, rescueMs, retreatMs, stealMs, type FishingRun } from './fishing.hot'
+import { dodgeMs, rescueMs, retreatMs, rodX, stealMs, waterline, type FishingRun } from './fishing.hot'
+import { rodBody, rodEnd, rodLine, rodLayout } from './rodArt.hot'
 
 type Ink = CanvasRenderingContext2D
 const ink = '#241b46'
@@ -106,7 +107,43 @@ export function spray(c: Ink, x: number, y: number, t: number) {
   c.restore()
 }
 
-export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false, actors: Lagoon | null = null) {
+// The left tentacle lifts the handle (or hull) and the right one catches the
+// working end. Offsets are measured from the thief for a 200-unit model.
+const stolenTipX = [78, 88, 74, 77, 12, 94]
+const stolenTipY = [-119, -146, -111, -101, -83, -132]
+const leftGripY = [-62, -61, -85, -74, -120, -82]
+
+function stolenGear(c: Ink, atlas: HTMLCanvasElement, id: number, x: number, y: number, size: number,
+  sky: number, travel: number, time: number, left: number, right: number, endY: number) {
+  const zoom = Math.max(1, sky)
+  const rig = rodLayout[id]
+  const grip = rodX + (rig.gripX - rodX) * zoom
+  const tipX = rodX + (x + stolenTipX[id] * size - rodX) * travel
+  const tipY = rig.originY * sky * (1 - travel) + (y + stolenTipY[id] * size) * travel
+  if (!rig.seated && travel > 0) {
+    c.strokeStyle = '#fff2a5'
+    c.lineWidth = 3
+    c.beginPath()
+    c.moveTo(grip, 95 * sky)
+    c.lineTo(grip + (x + left * size - grip) * travel, 95 * sky * (1 - travel) + (y + leftGripY[id] * size) * travel)
+    c.stroke()
+  }
+  c.save()
+  c.translate(tipX, tipY)
+  const base = rig.size * (1 - travel)
+  c.scale((base * zoom + 200 * size * travel) / 200, (base * sky + 200 * size * travel) / 200)
+  if (travel > 0) {
+    const hx = (right - stolenTipX[id]) * travel
+    const hy = (endY - stolenTipY[id]) * travel
+    rodLine(c, atlas, id, travel, time, 0, 0, hx, hy, 22, false)
+    rodEnd(c, atlas, id, hx, hy, travel, time, 0, true, false, 1)
+  }
+  c.rotate(.055 * travel * Math.sin(time * 6))
+  rodBody(c, atlas, id, 200, time, 0, travel > 0, Math.min(1, travel * 4))
+  c.restore()
+}
+
+export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number, reduced: boolean, voxel = false, actors: Lagoon | null = null, atlas?: HTMLCanvasElement) {
   const ms = reduced ? 0 : run.motion
   const age = run.motion - run.tugAt
   const progress = reduced ? 1 : Math.min(1, age / 420)
@@ -118,34 +155,20 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   const y = surface + depth * (0.72 - tugs * 0.075) * dive
   const size = Math.min(1.15, depth / 320) * (0.8 + 0.2 * dive)
   const lift = Math.min(1, retreat * 2)
-  const gripY = y - (actors?.loaded ? 66 : 44) * size
-  const rodY = gripY + (surface - 42 - gripY) * lift
+  const id = atlas && run.gear ? run.gear.rodId : -1
+  const left = id === 4 ? -72 : -65
+  const right = id === 4 ? 58 : 90
+  const endY = id === 4 ? -27 : -46
   c.save()
-  c.lineWidth = 5
-  c.lineCap = 'round'
-  c.strokeStyle = '#fff2a5'
-  c.beginPath()
-  c.moveTo(265, surface - 42)
-  c.lineTo(x, rodY)
-  c.stroke()
-  c.save()
-  c.translate(x, rodY)
-  c.scale(size, size)
-  c.rotate(-0.38 + 0.13 * Math.sin(ms / 230))
-  c.fillStyle = ink
-  c.fillRect(-86, -8, 176, 16)
-  c.fillStyle = '#ffc550'
-  c.fillRect(-84, -4, 170, 8)
-  if (voxel) {
-    c.fillStyle = ink
-    c.fillRect(-64, -2, 26, 26)
-    c.fillStyle = '#6df3da'
-    c.fillRect(-59, 3, 16, 16)
+  if (atlas && id >= 0) {
+    // Close the short gap to the pier first, then descend with the tentacles.
+    const reach = Math.min(1, intro * 3)
+    stolenGear(c, atlas, id, x, y, size, surface / waterline, reach * (1 - lift), ms / 1000, left, right, endY)
   } else {
-    oval(c, -51, 11, 13, 13, ink)
-    oval(c, -51, 11, 8, 8, '#6df3da')
+    const gripY = y - (actors?.loaded ? 66 : 44) * size
+    const rodY = gripY + (surface - 42 - gripY) * lift
+    stolenPole(c, x, rodY, surface, size, ms, voxel)
   }
-  c.restore()
   if (!reduced) spray(c, x, surface + depth * 0.78, (retreat - 0.52) / 0.48)
   const bodyY = y + depth * retreat * retreat - 55 * Math.sin(retreat * Math.PI)
   // The thief charges at the end of the safe window. A late rescue still releases ink.
@@ -169,8 +192,9 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   for (let i = 0; i < 8; i++) {
     // The Forma body already has animated lower arms. Only extend its gripping pair.
     if (actors?.loaded && i > 0 && i < 7) continue
-    const dx = (i - 3.5) * 24
-    const dy = actors?.loaded ? (i === 0 ? -33 : -94) :
+    const gripping = id >= 0 && (i === 0 || i === 7)
+    const dx = gripping ? (i === 0 ? left : right) : (i - 3.5) * 24
+    const dy = gripping ? (i === 0 ? leftGripY[id] : endY) : actors?.loaded ? (i === 0 ? -33 : -94) :
       i === 0 ? -15 : i === 7 ? -76 : 49 + 15 * Math.sin(ms / 125 + i)
     if (voxel) {
       for (let j = 1; j <= 10; j++) {
@@ -237,6 +261,34 @@ export function rodThief(c: Ink, run: FishingRun, surface: number, depth: number
   }
   oval(c, 0, 21, 14, 11, '#ffe3ac')
   oval(c, 0, 21, 7, 6, ink)
+  c.restore()
+}
+
+function stolenPole(c: Ink, x: number, rodY: number, surface: number, size: number, ms: number, voxel: boolean) {
+  c.lineWidth = 5
+  c.lineCap = 'round'
+  c.strokeStyle = '#fff2a5'
+  c.beginPath()
+  c.moveTo(265, surface - 42)
+  c.lineTo(x, rodY)
+  c.stroke()
+  c.save()
+  c.translate(x, rodY)
+  c.scale(size, size)
+  c.rotate(-0.38 + 0.13 * Math.sin(ms / 230))
+  c.fillStyle = ink
+  c.fillRect(-86, -8, 176, 16)
+  c.fillStyle = '#ffc550'
+  c.fillRect(-84, -4, 170, 8)
+  if (voxel) {
+    c.fillStyle = ink
+    c.fillRect(-64, -2, 26, 26)
+    c.fillStyle = '#6df3da'
+    c.fillRect(-59, 3, 16, 16)
+  } else {
+    oval(c, -51, 11, 13, 13, ink)
+    oval(c, -51, 11, 8, 8, '#6df3da')
+  }
   c.restore()
 }
 

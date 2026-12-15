@@ -20,7 +20,6 @@ export type Stage = {
   seconds: number
   tip: string
   hazard?: 'bomb' | 'boot' | 'tire' | 'can'
-  bonus?: 'shield' | 'chest' | 'clock' | 'magnet'
   boss?: 'grouper' | 'tuna' | 'shark'
   pulls?: number
   // [cycle length, start of fish surge] in milliseconds for alternating pulls.
@@ -30,22 +29,22 @@ export type Stage = {
 export const pondStages: readonly Stage[] = [
   { name: 'First cast', goal: 'Catch striped fish', metric: 'minnow', target: 3, seconds: 35, tip: 'Aim ahead. Tap when a ring appears.' },
   { name: 'Puff patrol', goal: 'Catch pufferfish', metric: 'puffer', target: 2, seconds: 35, hazard: 'bomb', tip: 'Avoid bombs (−4s). Tap mid-cast to recall.' },
-  { name: 'The thief', goal: 'Fish in a row', metric: 'combo', target: 3, seconds: 40, hazard: 'boot', bonus: 'chest', tip: 'Misses break the chain. Boot steals rod. Chest +5s.' },
+  { name: 'The thief', goal: 'Fish in a row', metric: 'combo', target: 3, seconds: 40, hazard: 'boot', tip: 'Misses break the chain. Boot steals rod. Tap a stored shield to protect your streak.' },
   { name: 'Giant Koi', goal: 'Land the Giant Koi', metric: 'boss', target: 1, seconds: 32, boss: 'grouper', rhythm: [2150, 820, 1760, 470], hazard: 'bomb', tip: 'Hold on green. Release on red. Make two clean pulls.' },
 
-  { name: 'Gold rush', goal: 'Golden fish', metric: 'gold', target: 2, seconds: 40, hazard: 'bomb', bonus: 'shield', tip: 'Catch the blue shield to block one bomb.' },
-  { name: 'Dead centre', goal: 'Perfect catches', metric: 'perfect', target: 2, seconds: 42, hazard: 'can', bonus: 'clock', tip: 'Tap on the green ring for Perfect. Clock +5s.' },
-  { name: 'High tide', goal: 'Catch fish', metric: 'fish', target: 6, seconds: 38, hazard: 'boot', bonus: 'magnet', tip: 'The magnet widens your next cast. Avoid the boot.' },
+  { name: 'Gold rush', goal: 'Golden fish', metric: 'gold', target: 2, seconds: 40, hazard: 'bomb', tip: 'Catch a shield, then tap it to block a bomb.' },
+  { name: 'Dead centre', goal: 'Perfect catches', metric: 'perfect', target: 2, seconds: 42, hazard: 'can', tip: 'Magnet widens two casts. Aim for green to get Perfect.' },
+  { name: 'High tide', goal: 'Catch fish', metric: 'fish', target: 6, seconds: 38, hazard: 'boot', tip: 'Aim ahead of the fish. Avoid the boot.' },
   { name: 'Giant Grouper', goal: 'Land the grouper', metric: 'boss', target: 1, seconds: 30, boss: 'grouper', pulls: 3, rhythm: [2250, 880, 1740, 410], hazard: 'tire', tip: 'Three clean pulls. Watch for a short second pull.' },
 
-  { name: 'Rapids', goal: 'Catch pufferfish', metric: 'puffer', target: 3, seconds: 42, hazard: 'tire', bonus: 'clock', tip: 'Lead fast fish. Tires take longer to reel in.' },
-  { name: 'Slipstream', goal: 'Fish in a row', metric: 'combo', target: 3, seconds: 46, hazard: 'bomb', bonus: 'shield', tip: 'Misses reset your chain. Shield blocks one bomb.' },
-  { name: 'Flash flood', goal: 'Golden fish', metric: 'gold', target: 3, seconds: 48, hazard: 'boot', bonus: 'shield', tip: 'Shield stops the thief. Gold fish dart upstream.' },
+  { name: 'Rapids', goal: 'Catch pufferfish', metric: 'puffer', target: 3, seconds: 42, hazard: 'tire', tip: 'Lead fast fish. Tires take longer to reel in.' },
+  { name: 'Slipstream', goal: 'Fish in a row', metric: 'combo', target: 3, seconds: 46, hazard: 'bomb', tip: 'Misses reset your chain. Shield blocks one bomb.' },
+  { name: 'Flash flood', goal: 'Golden fish', metric: 'gold', target: 3, seconds: 48, hazard: 'boot', tip: 'Gold fish dart upstream. Avoid the boot.' },
   { name: 'River Beast', goal: 'Land River Beast', metric: 'boss', target: 1, seconds: 28, boss: 'tuna', pulls: 3, rhythm: [1670, 390, 2090, 740], hazard: 'boot', tip: 'Three pulls. The beast changes rhythm as it turns.' },
 
-  { name: 'Starlight', goal: 'Perfect catches', metric: 'perfect', target: 3, seconds: 45, hazard: 'bomb', bonus: 'clock', tip: 'Green ring = Perfect. Each Perfect gives +1s.' },
-  { name: 'Moon shoal', goal: 'Catch fish', metric: 'fish', target: 6, seconds: 44, hazard: 'boot', bonus: 'magnet', tip: 'Catch five in a row to reel twice as fast for 5s.' },
-  { name: 'Last light', goal: 'Fish in a row', metric: 'combo', target: 4, seconds: 50, hazard: 'bomb', bonus: 'chest', tip: 'Keep your streak. Treasure buys 5 extra seconds.' },
+  { name: 'Starlight', goal: 'Perfect catches', metric: 'perfect', target: 3, seconds: 45, hazard: 'bomb', tip: 'Green ring = Perfect. Each Perfect gives +1s.' },
+  { name: 'Moon shoal', goal: 'Catch fish', metric: 'fish', target: 6, seconds: 44, hazard: 'boot', tip: 'Catch five in a row to reel twice as fast for 5s.' },
+  { name: 'Last light', goal: 'Fish in a row', metric: 'combo', target: 4, seconds: 50, hazard: 'bomb', tip: 'Keep your streak. Misses break the chain.' },
   { name: 'Disco Shark', goal: 'Land Disco Shark', metric: 'boss', target: 1, seconds: 26, boss: 'shark', pulls: 4, rhythm: [2000, 800, 1600, 400], hazard: 'bomb', tip: 'Four pulls. Follow the beat and lift on red.' },
   ...voyageStages,
 ]

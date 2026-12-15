@@ -1,5 +1,5 @@
 import { nextAdventure as suggestedStage, route as activeRoute } from './adventure'
-import { gear, charmRanks } from './fishingCharms'
+import { usePower } from './fishingPowers.hot'
 import { active } from './voyage.hot'
 import type { FishingRun } from './fishing.hot'
 import { expect, it } from 'vitest'
@@ -10,12 +10,10 @@ import { pondStars, recall, pondStages, pullCount, regions } from './pond.hot'
 
 const fresh = { album: 0, motor: false }
 
-it.each([
-  [3, 366, 405], [7, 405, 443], [9, 444, 474], [15, 444, 493],
-])('opens deeper fish and reward lanes in stage %i', (stage, deep, bonus) => {
+it.each([[3, 366], [7, 405], [9, 444], [15, 444]])('opens deeper fish lanes in stage %i', (stage, deep) => {
   const { fish } = pondRun(1, fresh, stage)
   expect(Math.max(...fish.filter(f => !f.visitor).map(f => f.y))).toBe(deep)
-  expect(fish.find(f => f.visitor)?.y).toBe(bonus)
+  expect(fish.some(f => f.power)).toBe(true)
 })
 
 it('keeps the tutorial bomb between the two pufferfish', () => {
@@ -101,12 +99,9 @@ it('settles the last hooked fish but rejects new casts after time runs out', () 
   expect(castFishing(run)).toBe(false)
 })
 
-it('deducts four seconds for a bomb and gives five for treasure', () => {
+it('deducts four seconds for a bomb and gives five for Extra Time', () => {
   for (const stage of [2, 3]) {
-    const run = pondRun(11, fresh, stage)
-    const item = run.fish.at(-1)!
-    item.offset = item.speed = 0
-    run.fish = [item]
+    const run = aimAt(stage, stage === 2 ? 'bomb' : 'extraTime')
     castFishing(run)
     stepFishing(run, 3000)
     expect(run.limit).toBe(stage === 2 ? 31000 : 45000)
@@ -142,27 +137,11 @@ function chooseTarget(run: FishingRun) {
     (level.boss ? isGiant(fish.kind) : ['combo', 'fish', 'perfect', 'task'].includes(level.metric) || fish.kind === level.metric)
 }
 
-function earnedRanks(stage: number) {
-  const index = activeRoute.indexOf(stage)
-  // Keep legacy encounters covered with the kit available on the original route.
-  if (index < 0) return Array(Math.floor((stage - 1) / 4)).fill(1)
-  const prior = activeRoute.slice(0, index)
-  return charmRanks(pondStages.map((_, i) => Number(prior.includes(i + 1))))
-}
-
-const route = pondStages.map((level, i) => ({ level, stage: i + 1, equipped: false }))
-const charmRoute = route.slice(4).map(row => ({ ...row, equipped: true }))
-const idealRoute = [
-  ...route.map(row => ({ ...row, mode: 'original' })),
-  ...charmRoute.map(row => ({ ...row, mode: 'empty' })),
-  ...charmRoute.map(row => ({ ...row, mode: 'earned' })),
-]
-it.each(idealRoute)('clears adventure stage $stage on both phone layouts ($mode)', ({ level, stage, equipped, mode }) => {
-  // New slots receive their milestone reward.
-  const kit = equipped ? gear(earnedRanks(stage), mode === 'empty' ? [] : [1,3,6]) : undefined
+const route = pondStages.map((level, i) => ({ level, stage: i + 1 }))
+it.each(route)('clears adventure stage $stage on both phone layouts', ({ level, stage }) => {
   let best = 0
   for (let seed = 1; seed <= 20; seed++) {
-    const run = pondRun(seed * 7919, fresh, stage, kit)
+    const run = pondRun(seed * 7919, fresh, stage)
     expect(run.spot).toBe(regions[Math.floor((stage - 1) / 4)].spot)
     run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : seed % 2 ? 2.1 : 2.83
     for (let i = 0; i < 3600 && run.phase !== 'done'; i++) {
@@ -197,17 +176,24 @@ it('preserves four-stage saves and later regional stars', async () => {
 
 function aimAt(stage: number, kind: string) {
   const run = pondRun(10, fresh, stage)
-  const item = run.fish.find(f => kind === 'visitor' ? f.visitor : f.kind === kind)!
+  const item = run.fish.find(f => kind === 'visitor' ? !!f.tool : f.power === kind || f.kind === kind)!
+  if (item.power) {
+    run.started = true
+    run.motion = run.elapsed = item.appearsAt!
+  }
+  item.center = 320
   item.offset = item.speed = 0
   run.fish = [item]
   return run
 }
 
-it('consumes the magnet on the next cast without inflating the perfect zone', () => {
-  const run = aimAt(7, 'visitor')
+it('stores a magnet for two casts without inflating the perfect zone', () => {
+  const run = aimAt(6, 'magnet')
   castFishing(run)
   stepFishing(run, 2100)
-  expect(run.magnet).toBe(true)
+  expect(run.magnet).toBe(false)
+  expect(usePower(run, 0)).toBe(true)
+  expect(run.magnetCasts).toBe(2)
   const fish = pondRun(10, fresh, 1).fish[0]
   fish.center = 360
   fish.offset = fish.speed = 0
@@ -217,6 +203,7 @@ it('consumes the magnet on the next cast without inflating the perfect zone', ()
   castFishing(run)
   stepFishing(run, 1200)
   expect(run.magnet).toBe(false)
+  expect(run.magnetCasts).toBe(1)
   expect(run.perfects).toBe(0)
   expect(run.count.minnow).toBe(1)
 })
@@ -235,10 +222,10 @@ it.each([[5, 'bomb'], [11, 'boot']] as const)('blocks a hazard once in stage %i'
 })
 
 it('gives clock time without a catch or perfect and counts prism fish once', () => {
-  const run = aimAt(6, 'visitor')
+  const run = aimAt(2, 'extraTime')
   castFishing(run)
   stepFishing(run, 2400)
-  expect(run.limit).toBe(47000)
+  expect(run.limit).toBe(40000)
   expect(run.count.minnow).toBe(0)
   expect(run.perfects).toBe(0)
   const rare = pondRun(10, fresh, 6).fish[2]
@@ -250,7 +237,7 @@ it('gives clock time without a catch or perfect and counts prism fish once', () 
   expect(run.rareCaught).toBe(true)
   expect(rare.rare).toBe(false)
   expect(run.perfects).toBe(1)
-  expect(run.limit).toBe(48000)
+  expect(run.limit).toBe(41000)
   expect(run.awarded).toBe(270)
 })
 
@@ -271,13 +258,28 @@ it.each(activeRoute.filter(id => pondStages[id - 1].boss))('resets the hold mete
     expect(fishingMeterPercent(run)).toBeCloseTo(50, -1)
     stepFishing(run, hold - half - 10)
     expect(bossWarning(run)).toBe(true)
-    expect(fishingMeterPercent(run)).toBe(99)
+    expect(fishingMeterPercent(run)).toBe(100)
     stepFishing(run, 10)
     expect(fishingFightCue(run)).toBe('release')
     expect(fishingMeterPercent(run)).toBe(100)
     run.held = false
     stepFishing(run, cycle - hold)
   }
+})
+
+it.each([4, 20, 100])('only fills the boss meter while pulling in stage %i', id => {
+  const run = aimAt(id, pondStages[id - 1].boss!)
+  castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion + 200)
+  expect(fishingMeterPercent(run)).toBe(0)
+  run.held = true
+  stepFishing(run, 200)
+  const earned = fishingMeterPercent(run)
+  expect(earned).toBeGreaterThan(0)
+  run.held = false
+  stepFishing(run, 200)
+  expect(fishingMeterPercent(run)).toBe(earned)
 })
 
 it('waits for the first Koi release without spending the star budget', () => {
@@ -434,15 +436,13 @@ function playDelayed(run: FishingRun, seed: number) {
 }
 
 // A reproducible timing regression check, not an estimate of human win rates.
-it.each([...route, ...charmRoute])('keeps stage $stage playable with delayed input (rod $equipped)', ({ level, stage, equipped }) => {
-  const kit = equipped ? gear(earnedRanks(stage), []) : undefined
+it.each(route)('keeps stage $stage playable with delayed input', ({ stage }) => {
   let wins = 0
   for (let seed = 1; seed <= 60; seed++) {
-    const run = pondRun(seed * 7919, fresh, stage, kit)
+    const run = pondRun(seed * 7919, fresh, stage)
     playDelayed(run, seed)
     if (pondStars(run)) wins++
   }
-  if (process.env.CHARM_REPORT) process.stdout.write([stage,level.name,level.metric,level.target,level.seconds,level.hazard,level.tool,level.pulls,wins,equipped].join(',') + '\n')
   expect(wins).toBeGreaterThanOrEqual(30)
 })
 
@@ -560,70 +560,3 @@ it.each([17, 18, 19])('keeps resting mudskippers facing their last hop in stage 
   expect(idleTurns).toBe(0)
   expect(movingTurns).toBeGreaterThan(0)
 })
-
-// Compare the same delayed decisions on the same fish layouts.
-it.each([
-  [25, [1,2,4], [2,4,6]],
-  [27, [1,2,4], [2,4,6]],
-  [31, [2,4,7], [1,2,4]],
-  [35, [1,2,7], [2,4,6]],
-  [43, [2,4,7], [4,7,10]],
-  [47, [1,5,8], [2,9,11]],
-  [48, [1,3,10], [3,7,10]],
-  [51, [2,4,12], [4,5,7]],
-  [52, [1,3,10], [3,10]],
-  [56, [3,10,13], [3,7,13]],
-  [60, [3,10,13], [1,3,10]],
-  [63, [1,8,15], [2,9,11]],
-  [64, [3,10,13], [1,3,10]],
-  [67, [1,5,8], [2,9,11]],
-  [71, [1,7,17], [2,4,6]],
-  [72, [3,13,16], [1,3,10]],
-  [75, [2,9,18], [1,4,7]],
-  [76, [3,13,16], [3,10,14]],
-  [79, [2,7,18], [2,4,6]],
-  [80, [3,13,16], [1,3,10]],
-  [83, [4,6,12], [4,7,20]],
-  [84, [3,13,16], [1,3,10]],
-  [87, [1,7,18], [2,9,15]],
-  [88, [3,13,16], [1,3,10]],
-  [92, [3,10,14], [3,13,16]],
-  [95, [1,5,8], [2,9,22]],
-  [96, [3,13,16], [1,3,10]],
-  [99, [4,6,12], [2,4,7]],
-  [34, [1,5,8], [2,4,6]],
-  [39, [1,2,9], [1,4,8]],
-  [55, [1,5,8], [1,4,6]],
-  [59, [1,2,9], [4,6,12]],
-  [68, [3,13,16], [3,10,14]],
-  [74, [2,9,18], [1,4,7]],
-  [91, [4,7,12], [4,21,22]],
-  [98, [2,19,20], [1,4,7]],
-  [100, [3,13,16], [3,14,23]],
-] as const)('compares earned gear on stage %i', (stage, a, b) => {
-  const pond = earnedRanks(stage)
-  const results: number[] = []
-  const base = new Map<number, number>()
-  for (const ids of [[], a, b]) {
-    const paired: number[] = []
-    const equipment = gear(pond, ids)
-    expect(equipment.ids.filter(Boolean)).toEqual(ids)
-    const remaining: number[] = []
-    for (let seed = 1; seed <= 60; seed++) {
-      const run = pondRun(seed * 7919, fresh, stage, equipment)
-      playDelayed(run, seed)
-      if (pondStars(run)) {
-        const left = run.limit - run.elapsed
-        remaining.push(left)
-        if (!ids.length) base.set(seed, left)
-        else if (base.has(seed)) paired.push(left - base.get(seed)!)
-      }
-    }
-    results.push(remaining.length)
-    paired.sort((x,y) => x-y)
-    remaining.sort((x,y) => x-y)
-    if (process.env.CHARM_REPORT) process.stdout.write([stage, ids.join('+'), remaining.length, remaining[remaining.length >> 1], paired[paired.length >> 1]].join(',') + '\n')
-    expect(remaining.length).toBeGreaterThanOrEqual(30)
-  }
-  if (stage === 55) expect(Math.min(results[1], results[2]) - results[0]).toBeGreaterThanOrEqual(6)
-}, 30000)

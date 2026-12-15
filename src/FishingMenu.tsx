@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { charms } from './fishingCharms'
-import { route, stages as pondStages, areas as regions, areaSize as regionSize, areaOf, canPlay, nextAdventure, rewards, stageNumber, visibleStars } from './adventure'
+import { route, stages as pondStages, areas as regions, areaSize as regionSize, areaOf, canPlay, nextAdventure, stageNumber, visibleStars } from './adventure'
 
 const icons = {
   Map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
@@ -16,7 +15,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
     strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true"><path d={icons[name]} /></svg>
 }
 
-export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Daily' | 'Charms'
+export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Daily'
 
 type MenuProps = {
   badges: number[]
@@ -49,8 +48,7 @@ export function FishingHome({ badges, play, openMap, journal, daily }: MenuProps
 
 const mapAreas = regions.map((region, index) => ({ ...region, index })).reverse()
 
-export function FishingMap({ badges, play, stage, drops }: MenuProps & {
-  drops?: boolean
+export function FishingMap({ badges, play, stage }: MenuProps & {
   stage: number
 }) {
   const river = useRef<HTMLDivElement>(null)
@@ -107,11 +105,10 @@ export function FishingMap({ badges, play, stage, drops }: MenuProps & {
             {pondStages.slice(offset, offset + regionSize).map((place, slot) => {
               const i = offset + slot
               const locked = !canPlay(badges, route[i])
-              const loot = drops && rewards(route[i]).map(id => charms[id - 1][0]).join(' + ')
               return <button key={route[i]} data-stage={route[i]} style={{ top: (100 - (slot + .5) * 100 / regionSize) + '%' }} disabled={locked} data-boss={!!place.boss}
                 aria-current={route[i] === next ? 'step' : undefined} onClick={() => play(route[i])}>
                 <b>{locked ? <Icon name="lock" /> : place.boss ? <Icon name="crown" /> : i + 1}</b>
-                <span>{place.boss && (i + 1) + ' · '}{place.name}<small>{loot ? loot + ' · ' : place.boss ? 'Boss · ' : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? 'Locked' : 'Play'}</small></span>
+                <span>{place.boss && (i + 1) + ' · '}{place.name}<small>{place.boss ? 'Boss · ' : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? 'Locked' : 'Play'}</small></span>
               </button>
             })}
           </div>

@@ -12,9 +12,7 @@ export const route = chapters.flatMap(([a, b, boss]) => [a,a+1,a+2,b,b+1,b+2,bos
 export const stages = route.map(id => pondStages[id - 1])
 export const stageNumber = (id: number) => route.indexOf(id) + 1
 export const areaOf = (id: number) => Math.floor(route.indexOf(id) / areaSize)
-export const rewardStages = chapters.flatMap(([a,,boss]) => [a + 2, boss]).concat(100)
-export const rewards = (id: number) => rewardStages.flatMap((source, i) => source === id ? [i + 1] : [])
-export const slotStages = [3, 10, 21]
+export const rewardStages = chapters.flatMap(([a,,boss]) => [a + 2, boss])
 export const activeCoasts = route.filter(id => id > 16 && id % regionSize === 1)
 export const visibleStars = (pond: readonly number[]) => route.map(id => pond[id - 1] ?? 0)
 export function canPlay(pond: readonly number[], id: number) {

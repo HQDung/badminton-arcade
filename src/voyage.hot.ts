@@ -1,3 +1,4 @@
+import { swimTime } from './fishingPowers.hot'
 import type { Fish, FishingRun } from './fishing.hot'
 import { tools, type Coast, type Tool } from './voyage'
 
@@ -116,7 +117,7 @@ export function missionSide(run: FishingRun, f: Fish, t: number, x: number) {
     }
     case 98: {
       if (!active(v, t)) return 0
-      const u = wave(f, t)
+      const u = wave(f, swimTime(run, t, false))
       if (u < 750 && v.side < 2) return 1
       return u >= 750 && u < 1500 && v.progress - v.side < 2 ? 2 : 0
     }
@@ -134,7 +135,7 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
   const v = run.voyage!
   if ((!v.tool || active(v, t) || v.marked) &&
     !missionSide(run, f, t, x)) return false
-  const u = wave(f, t)
+  const u = wave(f, swimTime(run, t, false))
   switch (f.species) {
     case 'Reed Barb': return Math.abs(x - 320) < 166 || (f.luredUntil ?? 0) > t
     case 'Rust Snapper': return u > 750
@@ -162,7 +163,7 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
 export function useTool(run: FishingRun, item: Fish) {
   const v = run.voyage!
   const tool = v.tool!
-  const duration = run.stage === 74 ? (run.gear?.tuning ? 9000 : 9500) : run.stage === 82 ? 12000 : run.stage === 30 ? pinDuration : tools[tool][2]
+  const duration = run.stage === 74 ? 9500 : run.stage === 82 ? 12000 : run.stage === 30 ? pinDuration : tools[tool][2]
   const t = run.motion
   const previousExpiry = v.until
   if (duration > 10) v.until = t + duration
@@ -225,7 +226,7 @@ export function markSurfacing(run: FishingRun, previous?: Fish) {
   let second = Infinity
   for (const fish of run.fish) {
     if (!fish.species || fish === previous || fish.readyAt > run.motion) continue
-    const wait = (3750 - wave(fish, run.motion)) % 3000
+    const wait = (3750 - wave(fish, swimTime(run, run.motion, false))) % 3000
     if (wait < soonest) {
       v.nextMarked = v.marked
       second = soonest

@@ -134,7 +134,21 @@ html:has(.fishing) { overflow: hidden; }
 .fishing-coach[data-cue="ready"] { --cue: #ffda65; }
 .fishing-coach[data-cue="success"] { --cue: #86ffce; }
 .fishing-coach[data-cue="miss"], .fishing-coach[data-cue="release"] { --cue: #ff947c; }
-.fishing-coach[data-cue="rescue"] { top: 40%; --cue: #ffb5d2; box-shadow: 0 0 0 100vmax #08193040, 0 5px 0 #08193099; }
+/* Keep the stolen rod and the tentacles visible through the tug sequence. */
+.fishing-coach[data-cue="rescue"] {
+  top: 44px;
+  bottom: auto;
+  transform: translateX(-50%);
+  width: min(94%, 330px);
+  gap: 8px;
+  padding: 4px 10px;
+  --cue: #ffb5d2;
+  box-shadow: 0 0 0 100vmax #08193040, 0 5px 0 #08193099;
+}
+.fishing-coach[data-cue="rescue"] > span { font-size: 25px; }
+.fishing-coach[data-cue="rescue"] > div { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 3px 5px; }
+.fishing-coach[data-cue="rescue"] strong { font-size: clamp(14px, 4.3vw, 17px); }
+.fishing-coach[data-cue="rescue"] .fishing-tugs { grid-column: 1 / -1; margin: 0; }
 .fishing-coach > span { font-size: 34px; color: var(--cue); }
 .fishing-tugs { display: flex; gap: 5px; margin-top: 6px; }
 .fishing-tugs i { flex: 1; height: 8px; border-radius: 4px; background: #546178; }
@@ -160,6 +174,7 @@ html:has(.fishing) { overflow: hidden; }
 .fishing-meter > div { height: 100%; background: var(--cue); }
 .fishing[data-reduced="false"] .fishing-coach > span { animation: crab-hop .55s ease-out; }
 .fishing[data-reduced="false"] .fishing-coach[data-cue="release"] > span { animation: crab-hop .45s ease-out 3; }
+.fishing[data-reduced="false"] .fishing-coach[data-boss="true"][data-cue] > span { animation-duration: 1.1s; }
 @keyframes crab-hop {
   0%, 100% { transform: translateY(0); }
   35% { transform: translateY(-9px) rotate(-18deg) scale(1.2); }
@@ -330,7 +345,7 @@ html:has(.fishing) { overflow: hidden; }
 .catch-reward { color: #ffdb76; }
 .fishing[data-reduced="false"] .catch-reward { animation: catch-enter .35s backwards; }
 
-.pond-result { display: grid; gap: 14px; padding: 12px; }
+.pond-result { display: grid; gap: 8px; width: min(100%, 350px); }
 .pond-result small { color: #a6e6de; }
 .fishing[data-reduced="false"] .pond-result [data-earned="true"] {
   display: inline-block;
@@ -583,90 +598,82 @@ html:has(.fishing) { overflow: hidden; }
 }
 
 /* Adventure equipment */
-.charm-sheet {
+.rod-sheet {
   width: min(94vw, 430px); max-height: 92dvh; box-sizing: border-box; margin: auto;
   background: linear-gradient(#164360, #091e35); color: #fff3cd; border: 2px solid #548992;
   padding: 14px; border-radius: 22px; box-shadow: 0 18px 48px #00122488;
 }
-.charm-sheet[open] { display: flex; flex-direction: column; gap: 10px; }
-.charm-sheet::backdrop { background: #031126bc; }
-.charm-sheet :is(header, footer, .gear-slots, header b), .fishing .gear-open {
+.rod-sheet[open] { display: flex; flex-direction: column; gap: 10px; }
+.rod-sheet::backdrop { background: #031126bc; }
+.rod-sheet :is(header, footer, header b), .fishing .gear-open {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
-.charm-sheet button, .fishing .gear-open {
+.rod-sheet button, .fishing .gear-open {
   background: #102e48; color: #fff6de; border: 1px solid #588694; border-radius: 14px;
   font: inherit; font-size: 14px; padding: 6px 10px; min-height: 44px; cursor: pointer;
 }
-.charm-sheet .primary { background: #ffcc68; color: #102e48; flex: 1; font-weight: 900; }
-.charm-sheet small { color: #a6e6de; font-size: 12px; }
-.charm-sheet strong { color: #ffd175; font-size: 13px; }
-.charm-sheet [aria-pressed=true] { background: #135261; border-color: #ffcf6a; }
-.gear-slots button { flex: 1; align-self: stretch; font-size: 12px; padding: 4px; }
-.gear-slots i { display: block; margin: auto; }
-.gear-choices {
-  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px;
-  min-height: 66px; overflow-y: auto; overscroll-behavior: contain;
-}
-.gear-choices button { position: relative; min-height: 60px; padding: 6px; }
-.gear-choices button[data-inactive=true] i { opacity: .4; filter: grayscale(.8); }
-.gear-choices button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #ffcf6a; }
-.gear-choices button[aria-pressed=true]::after { content: '✓'; position: absolute; right: 5px; top: 2px; color: #ffcf6a; }
-.charm-sheet .gear-auto { color: #8cfbd8; border-color: #68daba; font-weight: bold; }
-.gear-detail { display: grid; align-content: center; gap: 4px; min-height: 66px; padding: 8px 12px; background: #071f36; border-radius: 12px; }
-.gear-slots button[aria-pressed=true] { box-shadow: inset 0 -3px #ffcf6a; }
-.charm-icon {
+.rod-sheet .primary { background: #ffcc68; color: #102e48; flex: 1; font-weight: 900; }
+.rod-sheet small { color: #a6e6de; font-size: 12px; }
+.rod-sheet strong { color: #ffd175; font-size: 13px; }
+.rod-sheet [aria-pressed=true] { background: #135261; border-color: #ffcf6a; }
+.gear-icon {
   display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none;
   background-size: 400% 800%; border-radius: 50%; background-color: #061d32;
 }
-.charm-icon[data-gold=true] { box-shadow: inset 0 0 0 2px #ffc94a; filter: sepia(.55) saturate(1.6); }
 .fishing .gear-open { position: absolute; z-index: 4; left: 50%; bottom: max(14%, calc(5% + 60px)); transform: translateX(-50%); white-space: nowrap; }
-.gear-open i { width: 28px; height: 28px; }
-.pond-result .gear-prize { display: grid; justify-items: center; color: #ffdb83; gap: 4px; }
-.gear-prize b { display: flex; align-items: center; gap: 10px; }
-.gear-prize i { width: 44px; height: 44px; }
 .pond-result[data-boss-win=true] {
-  width: min(100%, 350px);
   gap: 6px;
   padding: 14px;
   background: radial-gradient(ellipse at top, #20546a, #0d2c45 72%);
 }
-.pond-result[data-boss-win=true] > small { font-size: 12px; font-weight: 800; letter-spacing: 1px; }
+.pond-result > small { font-size: 12px; font-weight: 800; letter-spacing: 1px; }
 .pond-result[data-boss-win=true] .catch-stars { line-height: 1.1; }
-.pond-result[data-boss-win=true] p { margin-top: 6px; font-weight: 750; }
-.pond-result[data-boss-win=true] .gear-prize {
-  margin-top: 6px;
-  padding: 10px;
-  background: #071f36a8;
-  border-radius: 14px;
-}
-.fight-details summary { cursor: pointer; color: var(--foam); line-height: 44px; font-size: 14px; }
-.fight-details > :is(strong, small) { display: block; margin-bottom: 6px; }
+.catch-details { max-width: 100%; }
+.catch-details[open] summary { margin-bottom: 6px; }
+.catch-details summary { cursor: pointer; color: var(--foam); line-height: 44px; font-size: 14px; }
+.catch-details > :is(strong, small, p) { display: block; margin-bottom: 8px; line-height: 1.4; }
 @container (height < 510px) {
   .pond-result[data-boss-win=true] { padding: 8px; gap: 3px; }
-  .pond-result[data-boss-win=true] .gear-prize { padding: 6px; gap: 2px; }
-}
-.fishing[data-reduced=false] .gear-prize i { animation: gear-rise 1.6s ease-out; }
-@keyframes gear-rise {
-  from { transform: translateY(32px) scale(.4) rotateY(-240deg); }
-  70% { transform: translateY(-6px) scale(1.2); filter: drop-shadow(0 0 9px gold); }
 }
 @media (max-height: 540px) {
-  .charm-sheet[open] { display: block; overflow: auto; }
-  .charm-sheet footer { position: sticky; bottom: 0; background: #102e48; }
+  .rod-sheet[open] { display: block; overflow: auto; }
+  .rod-sheet footer { position: sticky; bottom: 0; background: #102e48; }
 }
 
 
-.charm-book { width: min(100%, 410px); }
-.charm-book button {
-  display: flex; align-items: center; gap: 10px; text-align: left; margin: 6px 0;
-  border: 1px solid #548992; border-radius: 14px; background: #102e48; color: #fff6de;
-  font: inherit; width: 100%; padding: 10px; cursor: pointer;
-}
-.charm-book span { display: grid; gap: 4px; }
-.charm-book b { color: #ffdb83; }
-.charm-book small { color: #a6e6de; }
 .fishing .save-pending { position: absolute; bottom: 12%; z-index: 8; left: 50%; transform: translateX(-50%); }
-.fishing-header .charm-summary { display: grid; place-items: center; font-size: 12px; line-height: 1.1; padding: 3px 6px; }
-.charm-summary span:first-child { color: #ffda65; font-weight: 900; }
-.charm-summary span { display: flex; gap: 3px; }
-.charm-summary i { width: 22px; height: 22px; }
+
+.rod-display {
+  display: grid; justify-items: center; padding: 6px 0 12px; border-radius: 16px;
+  background: radial-gradient(ellipse at 50% 42%, #347787, #08263e 82%);
+}
+.rod-display canvas { width: 100%; height: min(25dvh, 208px); object-fit: contain; }
+.rod-display strong { font-size: 17px; }
+.rod-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rod-grid button { display: grid; justify-items: center; align-content: start; padding: 3px; font-size: 12px; }
+.rod-grid button:disabled { background: #739bab; border-color: #80aab9; opacity: 1; cursor: default; align-content: center; }
+.rod-grid button:disabled .gear-icon { filter: brightness(0); }
+.rod-grid .gear-icon { border-radius: 0; background-color: transparent; width: min(7dvh, 60px); height: min(7dvh, 60px); }
+.rod-sheet[open] { overflow-y: auto; }
+.rod-sheet[open] > * { flex-shrink: 0; }
+
+.rod-summary .gear-icon { width: 26px; height: 26px; background-color: transparent; }
+.power-tray, .power-active {
+  position: absolute; inset: auto 12px 12px; pointer-events: none; display: flex;
+  justify-content: space-between; align-items: end;
+}
+.power-tray button {
+  pointer-events: auto; touch-action: manipulation; cursor: pointer; display: grid; justify-items: center;
+  min-width: 76px; padding: 3px 5px 6px; gap: 1px; font: inherit; font-size: 11px; font-weight: 800;
+  color: #ffedbe; background: #082942ed; border: 2px solid #ffdb7d; border-radius: 16px;
+  box-shadow: 0 3px 0 #04182c;
+}
+.power-tray .gear-icon { background-color: transparent; font-size: 24px; }
+.power-tray button:disabled {
+  pointer-events: none; min-width: 48px; height: 48px; padding: 0; place-items: center;
+  font-size: 20px; background: #08294288; color: #acf3dfaa; border: 1px dashed #acf3df88; box-shadow: none;
+}
+.power-active { inset: auto 86px 15px; justify-content: center; gap: 3px; flex-wrap: wrap; }
+.power-active span { padding: 4px 7px; border-radius: 12px; background: #071f36dc; color: #ffdf85; font-size: 13px; font-weight: bold; }
+.catch-clock[data-frozen=true] { color: #a2faff; text-shadow: 0 0 12px #39aeff; }
+.power-tray ~ .fishing-coach[data-coast=true]:not([data-cue=rescue]) { bottom: 84px; }

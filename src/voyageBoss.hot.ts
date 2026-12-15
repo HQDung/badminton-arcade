@@ -64,9 +64,7 @@ export function requiredPull(run: FishingRun) {
   const armor = armored(run)
   const percent = armor ? 80 : Math.min(80, 65 + Math.floor((run.stage - 17) / 12) * 4)
   const required = Math.ceil(v.holdMs * percent / 100)
-  const base = run.stage >= 68 ? Math.min(required, v.holdMs - 290) : required
-  const e = run.effects
-  return e?.claw ? base - (e.synergy === 'Steady Anchor' && e.firstBeat ? 70 : 40) : base
+  return run.stage >= 68 ? Math.min(required, v.holdMs - 290) : required
 }
 
 export function tickLine(run: FishingRun, delta: number) {

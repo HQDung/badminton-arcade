@@ -1,13 +1,13 @@
-import { charmRanks, charms, gear, type Loadout } from './fishingCharms'
+import { rodIndex, rodProgress } from './fishingRods'
 import { pondStages } from './pond.hot'
 import { readJournal, type Journal } from './fishingJournal'
 import { readFestival, readRecords, type FishRecords } from './fishing'
 import { giantBits, type FestivalProgress, type Rod, type Spot } from './fishing.hot'
 
 interface FishingSave {
-  ranks?: number[]
-  legacyAdventure?: { pond: number[], adventureLoadout?: Loadout }
-  adventureLoadout?: Loadout
+  rodSkin?: number
+  rodProgress?: number
+  legacyAdventure?: { pond: number[] }
   pond?: number[]
   journal?: Journal
   best: number
@@ -40,17 +40,17 @@ function decode(raw: string | null): FishingSave {
   const { spot, rod } = data.setup ?? {}
   const pond = Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
       [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined
-  // Decode all source IDs before projecting to the active route. Keep the original
-  // adventure fields in the same atomic save on web and YouTube.
-  const legacyAdventure = save.version === 1 && pond
-    ? { pond: pond.slice(), adventureLoadout: data.adventureLoadout }
-    : data.legacyAdventure
-  const ranks = pond && charmRanks(pond, save.version === 1
-    ? Array.from({ length: charms.length }, (_, i) => pond[i * 4 + 3])
-    : Array.from({ length: charms.length }, (_, i) => [1,2,3].includes(data.ranks?.[i]) ? data.ranks[i] : 0))
+  // Keep unlocked rods from archived stages when importing pre-Adventure saves.
+  const legacy = save.version === 1 ? pond : data.legacyAdventure?.pond
+  const legacyAdventure = Array.isArray(legacy) ? { pond: legacy.slice() } : undefined
+  const imported = save.version === 1
+    ? pond?.filter((stars, i) => i % 4 === 3 && stars).length
+    : Array.isArray(data.ranks) ? data.ranks.filter((rank: unknown) => rank === 1 || rank === 2 || rank === 3).length : 0
+  const count = pond && rodProgress(pond, Math.max(imported ?? 0,
+    Number.isInteger(data.rodProgress) && data.rodProgress <= 25 ? data.rodProgress : 0))
   return {
-    pond, ranks, legacyAdventure,
-    adventureLoadout: ranks && data.adventureLoadout !== undefined ? gear(ranks, data.adventureLoadout).ids : undefined,
+    pond, legacyAdventure, rodProgress: count,
+    rodSkin: data.rodSkin === undefined ? undefined : rodIndex(data.rodSkin, count ?? 0),
     journal: data.journal ? readJournal(data.journal) : undefined,
     best: Number.isSafeInteger(data.best) && data.best > 0 ? data.best : 0,
     records: readRecords(JSON.stringify(data.records)),

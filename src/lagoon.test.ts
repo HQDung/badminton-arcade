@@ -67,16 +67,16 @@ it('retains the procedural school and the Canvas path when the download fails', 
   } finally { engine.dispose() }
 })
 
-it('routes the original Forma regions to all models including four bosses', () => {
+it('routes Adventure fish, hazards and four bosses separately from power-ups', () => {
   const slots = new Set<number>()
   const bosses: number[] = []
   for (let stage = 1; stage <= pondStages.length; stage++) {
     const run = pondRun(11, progress, stage)
     if (run.voyage) continue
-    for (const fish of run.fish) slots.add(actorCell(run, fish))
+    for (const fish of run.fish) if (!fish.power) slots.add(actorCell(run, fish))
     if (pondStages[stage - 1].boss) bosses.push(actorCell(run, run.fish[0]))
   }
-  expect(slots).toEqual(new Set(Array.from({ length: 15 }, (_, i) => i)))
+  expect(slots).toEqual(new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 13, 14]))
   expect(bosses).toEqual([3, 4, 5, 6])
 })
 
@@ -187,24 +187,29 @@ it.each(pondStages.slice(68).map((_, i) => i + 69))('draws stage %i with the fal
   }
 })
 
-it('ships all 25 charm and six rod models in inventory order', async () => {
-  const { charms, gear, charmCell } = await import('./fishingCharms')
-  const { cells } = await import('./assets/fishing/charms.json')
-  expect(cells).toHaveLength(31)
-  charms.forEach(([name], i) => expect(cells[charmCell(i+1)]).toBe(name))
-  for (const count of [1,5,10,15,20,25]) {
-    const kit = gear(Array(count*4).fill(1))
+it('ships all six power-ups and six rod models in inventory order', async () => {
+  const { gear } = await import('./fishingRods')
+  const { cells } = await import('./assets/fishing/gear.json')
+  const { powers } = await import('./fishingPowers.hot')
+  expect(cells).toHaveLength(25)
+  for (const [key, power] of Object.entries(powers)) expect(cells[power.cell]).toBe(key)
+  expect(cells.slice(12)).toEqual([
+    'Bobber', 'Pulley', 'Open palm', 'Heart', 'Tractor ring', 'Prize claw', 'Closed claw', 'Grip', 'Thumbs up',
+    'Frog resting', 'Frog opening', 'Curl fingers', 'Closing claw',
+  ])
+  for (let skin = 0; skin < 6; skin++) {
+    const kit = gear(20, skin)
     expect(cells[kit.rodCell]).toBe(kit.rod)
   }
-  const data = await readFile('src/assets/fishing/charms.glb')
-  const source = await readFile('src/assets/fishing/forma/charms.forma')
+  const data = await readFile('src/assets/fishing/gear.glb')
+  const source = await readFile('src/assets/fishing/forma/gear.forma')
   const header = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
   expect(header.asset.extras).toEqual({ formaSha256: createHash('sha256').update(source).digest('hex'), cells })
   const engine = new NullEngine()
   try {
     const scene = new Scene(engine)
     vi.stubGlobal('fetch', async () => new Response(data))
-    const mesh = await loadSchool(scene, configureLagoon(scene), new AbortController().signal, 'charms.glb')
+    const mesh = await loadSchool(scene, configureLagoon(scene), new AbortController().signal, 'gear.glb')
     const pos = mesh!.getVerticesData('position')!
     const seen = new Set<number>()
     for (let i = 0; i < pos.length; i += 3) seen.add(Math.round(pos[i]/4) - 4*Math.round(pos[i+1]/4))
@@ -212,4 +217,161 @@ it('ships all 25 charm and six rod models in inventory order', async () => {
   } finally {
     engine.dispose()
   }
+})
+
+it('draws every collectible from its Forma cell and falls back while the model loads', async () => {
+  const { powers } = await import('./fishingPowers.hot')
+  const { route } = await import('./adventure')
+  const canvas = { width: 512 } as HTMLCanvasElement
+  const atlas = { width: 512 } as HTMLCanvasElement
+  const art = { light: canvas, shore: canvas, sea: canvas, fish: canvas }
+  const drawImage = vi.fn()
+  const fillText = vi.fn()
+  const noop = () => {}
+  const ctx = new Proxy({ drawImage, fillText }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  for (const [key, power] of Object.entries(powers)) {
+    const run = pondRun(42, progress, route[power.unlock - 1])
+    run.fish = run.fish.filter(f => f.power === key)
+    run.started = true
+    run.motion = run.elapsed = run.fish[0].appearsAt!
+    drawImage.mockClear()
+    fillText.mockClear()
+    drawFishing(ctx, canvas, run, false, 1, 1, null, 1, art, 0, 1, null, null, null, null, null, atlas)
+    expect(drawImage.mock.calls.some(([image, x, y]) => image === atlas && (x + 4 * y) / 128 === power.cell), key).toBe(true)
+    drawFishing(ctx, canvas, run, false, 1, 1, null, 1, art, 0, 1, null, null, null, null)
+    expect(fillText).toHaveBeenCalledWith(power.icon, 0, 8)
+  }
+})
+
+it('closes two mirrored gloves around a catch, including on Perfect, and one claw', async () => {
+  const { rodEnd } = await import('./rodArt.hot')
+  const atlas = {} as HTMLCanvasElement
+  const cells: number[] = []
+  const drawImage = (image: HTMLCanvasElement, x: number, y: number) => {
+    expect(image).toBe(atlas)
+    if (y < 7 * 128) cells.push((x + 4*y) / 128)
+  }
+  const noop = () => {}
+  const scale = vi.fn()
+  const ctx = new Proxy({ drawImage, scale }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  for (let id = 0; id < 6; id++) rodEnd(ctx, atlas, id, 0, 0, 1, 0, 0, false, false)
+  expect(cells).toEqual([12,13,14,15,16,17])
+  cells.length = 0
+  for (const grip of [0,.5,1]) {
+    rodEnd(ctx, atlas, 5, 0, 0, 1, 1, .7, true, false, grip)
+    rodEnd(ctx, atlas, 2, 0, 0, 1, 1, .7, true, grip === 1, grip)
+  }
+  expect(cells).toEqual([17,14,14,24,23,23,18,19,19])
+  expect(scale.mock.calls.filter(([x]) => x === -1)).toHaveLength(3)
+})
+
+it('opens the frog jaw only during a cast and keeps the angler inside both vehicles', async () => {
+  const { gear } = await import('./fishingRods')
+  const canvas = { width: 512 } as HTMLCanvasElement
+  const atlas = { width: 512 } as HTMLCanvasElement
+  const shore = { width: 1280 } as HTMLCanvasElement
+  const art = { light: canvas, shore, sea: canvas, fish: canvas }
+  const sprites: number[] = []
+  let standing = false
+  const drawImage = (image: HTMLCanvasElement, x: number, y: number) => {
+    if (image === atlas && (x + 4 * y) / 128 >= 6) sprites.push((x + 4 * y) / 128)
+    if (image === shore && y === 4 * 272) standing = true
+  }
+  const noop = () => {}
+  const ctx = new Proxy({ drawImage }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  function render(skin: number, distance: number, reduced = false) {
+    sprites.length = 0
+    standing = false
+    const run = pondRun(42, progress, 1, gear(20, skin))
+    run.phase = distance ? 'cast' : 'aim'
+    run.distance = distance
+    run.hookY += distance
+    drawFishing(ctx, canvas, run, reduced, 1.95, 2, null, 1, art, 0, 1, null, null, null, null, null, atlas)
+    return sprites
+  }
+  expect(render(1, 0)).toEqual([7, 13])
+  expect(standing).toBe(false)
+  expect(render(4, 0)).toEqual([10, 29])
+  expect(standing).toBe(false)
+  expect(render(3, 0)).toEqual([21])
+  expect(standing).toBe(true)
+  expect(render(3, 12)).toEqual([22])
+  expect(render(3, 60)).toEqual([9, 15])
+  expect(render(3, 0, true)).toEqual([21])
+  expect(render(3, 60, true)).toEqual([9, 15])
+  expect(render(2, 0)).toEqual([8, 19])
+  expect(render(2, 90)).toEqual([8, 14])
+  expect(render(5, 0)).toEqual([11, 18])
+  expect(render(5, 90)).toEqual([11, 17])
+})
+
+it.each([0, 1, 2, 3, 4, 5])('keeps rod %i and its working end through theft, recovery and a lost fight', async skin => {
+  const { gear, rodCells } = await import('./fishingRods')
+  const { impactMs, retreatMs, stealMs } = await import('./fishing.hot')
+  const canvas = { width: 512 } as HTMLCanvasElement
+  const atlas = { width: 512 } as HTMLCanvasElement
+  const art = { light: canvas, shore: canvas, sea: canvas, fish: canvas, voxel: true }
+  const drawImage = vi.fn()
+  const noop = () => {}
+  const ctx = new Proxy({ drawImage }, { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  const equipment = gear(20, skin)
+  const run = pondRun(42, progress, 3, equipment)
+  const boss = pondRun(42, progress, 4, equipment)
+  function render(state: typeof run, age: number, reduced = false, loaded = true) {
+    drawImage.mockClear()
+    state.motion = state.feedbackAt + age
+    drawFishing(ctx, canvas, state, reduced, 1.95, 2.6, null, 1.64, art, 0, 1.64, null, null, null, null, null, loaded ? atlas : undefined)
+    return drawImage.mock.calls.filter(([source, x, y]) => source === atlas && (x + 4 * y) / 128 >= 6 && y < 7 * 128)
+      .map(([, x, y]) => (x + 4 * y) / 128)
+  }
+  const head = [[12], [13], [19, 19], [15], [16], [18]][skin]
+  const body = rodCells[skin]
+  run.phase = 'rescue'
+  run.feedback = 'octopus'
+  run.feedbackAt = run.tugAt = 1000
+  expect(render(run, stealMs, false, false)).toEqual([])
+  for (const reduced of [false, true]) {
+    expect(render(run, stealMs, reduced)).toEqual(expect.arrayContaining([...head, body]))
+    expect(drawImage.mock.calls.some(([source, , y]) => source === canvas && y === 4 * 272)).toBe(skin !== 1 && skin !== 4)
+  }
+  run.tugs = 5
+  run.tugAt += stealMs
+  expect(render(run, stealMs + retreatMs - 10)).toEqual([skin === 3 ? 21 : body])
+  boss.phase = 'splash'
+  boss.feedbackAt = 2000
+  boss.runaway = boss.fish[0]
+  expect(render(boss, 600, false, false)).toEqual([])
+  for (const age of [600, impactMs - 100]) {
+    expect(render(boss, age)).toEqual(expect.arrayContaining([body, ...head]))
+  }
+  for (const reduced of [false, true]) {
+    expect(render(boss, impactMs + 900, reduced)).toContain(skin === 3 ? 21 : body)
+  }
+})
+
+it('extends a full spring and projects a widening beam without a cable', async () => {
+  const { catchLift, rodLine } = await import('./rodArt.hot')
+  const atlas = {} as HTMLCanvasElement
+  const curve = vi.fn()
+  const drawImage = vi.fn()
+  const stroke = vi.fn()
+  const cable = vi.fn()
+  const noop = () => {}
+  const ctx = new Proxy({ drawImage, stroke, quadraticCurveTo: cable, bezierCurveTo: curve },
+    { get: (target, key) => Reflect.get(target, key) ?? noop }) as unknown as CanvasRenderingContext2D
+  rodLine(ctx, atlas, 2, 1, .5, 0, 0, 0, 60, 0, false)
+  expect(curve.mock.calls.at(-1)?.[5]).toBeCloseTo(43)
+  rodLine(ctx, atlas, 2, 1, .7, 0, 0, 0, 360, 22, false)
+  expect(curve.mock.calls.at(-1)?.[5]).toBeCloseTo(330)
+  stroke.mockClear()
+  rodLine(ctx, atlas, 4, 1, 1, 0, 0, 0, 360, 0, false)
+  const width = drawImage.mock.calls[0][7]
+  drawImage.mockClear()
+  rodLine(ctx, atlas, 4, 1, 1, 0, 0, 0, 360, 26, false)
+  expect(drawImage.mock.calls[0][7]).toBeGreaterThan(width)
+  expect(stroke).not.toHaveBeenCalled()
+  expect(cable).not.toHaveBeenCalled()
+  expect(catchLift(.25, .34)).toBe(0)
+  expect(catchLift(.75, .34)).toBeGreaterThan(0)
+  expect(catchLift(1, .34)).toBe(1)
 })

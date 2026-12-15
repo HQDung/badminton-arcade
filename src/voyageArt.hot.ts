@@ -1,3 +1,4 @@
+import { swimTime } from './fishingPowers.hot'
 import { armored, requiredPull, upcomingPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 import { voyageColumn } from './lagoon.hot'
@@ -171,7 +172,8 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   const cue = hooked && run.phase === 'fight' ? fishingFightCue(run) : null
   const row = f.tool ? 2 : boss ? 1 : f.species === 'Jellyfish' && run.stage === 59 ? 3 : 0
   const ready = hooked || f === run.runaway || openTarget(run, f, t, f.x)
-  const phase = wave(f, t)
+  const swimming = swimTime(run, t, boss)
+  const phase = wave(f, swimming)
   const radius = fishingRadius(f, run.elapsed)
   const size = unit * (boss ? 3.65 * radius / 43 : f.tool ? 1.8 : 1.82 * radius / (f.species === 'Jellyfish' ? 33 : 30))
   const flip = f.tool ? 1 : f.direction
@@ -211,7 +213,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.beginPath(); c.arc(0, 0, 13, 0, 2 * Math.PI); c.stroke()
   }
   if (f.species === 'Flying Fish' && (v.charges || run.stage === 53 && !run.started || run.stage === 55 && run.combo >= 4) && !hooked) {
-    const landing = t + (phase < 1500 ? 1500 : 4500) - phase
+    const landing = swimming + (phase < 1500 ? 1500 : 4500) - phase
     const dx = swimX(f, landing) + 42 * current(run.stage, landing) - f.x
     c.fillStyle = '#ffdc85'
     c.fillRect((dx * flip - 16) / size, ((f.lane! - f.y) * run.waterScale + 16) / size, 32 / size, 2)
