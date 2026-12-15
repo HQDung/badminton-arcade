@@ -1,218 +1,464 @@
-# Bất biến ngầm — kiểm kê, chứng minh, phản ví dụ
+# Implicit invariants — inventory, proofs and counterexamples
 
-Mã nguồn dựa vào nhiều điều không viết ra: thứ tự gọi, biên của tham số, quan hệ giữa hai tệp. Tài liệu này kiểm kê chúng, chứng minh tay từng điều, và ghi lại những điều **sai** kèm mốc cụ thể. Điều nào ghi "kiểm" thì có bài trong `src/invariants.test.ts`; chạy `npm test`.
+The code relies on many things it never states: call order, parameter domains, and relationships between two files. This document inventories them, gives hand proofs, records executable checks, and lists what is **false** with concrete witnesses.
 
-## 0. Cách đọc
+Last confirmed against `main` at commit `236a5d4` (2026-12-15).
 
-- Viết tắt: `c = feed.contact`, `δ = at − c`, `w = timingWindowFor(feed)`, `p = perfectWindowFor(feed)`; `s` là bên đánh, `lane` là làn Zinnia đang đứng.
-- "Chứng minh" là lập luận tay trên mã hiện tại, không phải kết quả chạy. "Kiểm" là bài trong `src/invariants.test.ts`; "tay" nghĩa là chỉ chứng minh, không có bài kiểm.
-- Ngoài phạm vi chạy máy: các hàm dựng cảnh cần `Scene`/`Engine` (`venue.ts`, `walkway.ts`, `lobby.ts`, `court.ts`, `gym.ts`, `officials.ts`, `courtyard.ts`, `giantShuttle.ts`, `stadiumBowl.ts`, `mountainRange.ts`). Hình học đi lại của chúng nằm trong bảng dữ liệu `walkmap.ts` (dựng từ `stadiumLayout.ts`), và §7 kiểm chính bảng đó. Giao thức và phòng 1vs1 (`src/multiplayer/`, `server/`, `worker/`) có bộ kiểm riêng, không nằm trong bản kiểm kê này.
+## 0. How to read this
 
-## 1. Nhịp chạm — `game.ts`
+- Abbreviations: `c = feed.contact`, `δ = at − c`, `w = timingWindowFor(feed)`, `p = perfectWindowFor(feed)`; `s` is the striking side, `lane` the Zinnia receiving lane.
+- **Hand proof** is an argument over the current code. **Checked** means a test in `src/invariants.test.ts` (search the quoted test name); tests already in the repository are named explicitly where used. **TLC** means the bounded TLA+ model in `formal/PvpRoom.tla`, checked by TLC (see §12).
+- Finite grids and seeded samples are not universal proofs. They are evidence for the stated domain; statements outside the grid rely on the hand proof or are called out as preconditions.
+- Test names marked *counterexample* pin current false behaviour. They are findings, not endorsements.
+- Out of scope for this pass: scene builders needing `Scene`/`Engine` (`venue.ts`, `walkway.ts`, `lobby.ts`, `court.ts`, `gym.ts`, `officials.ts`, `courtyard.ts`, `giantShuttle.ts`, `stadiumBowl.ts`, `mountainRange.ts`, `city.ts` mesh placement), React UI event handlers (`App.tsx`, `SunsetCatch.tsx`, `FiveBoard.tsx`, `cityUi.tsx`), 2D canvas painters (`tide.hot.ts`, `voxelCatch.hot.ts`, `pondArt.hot.ts`, `fishingArt.hot.ts`, `lagoon.hot.ts`), audio scheduling (`audio.ts`), DOM-only `fishingFrames.ts`, and browser/device performance. Navigation geometry built by those scenes is covered through the data table in `walkmap.ts` (§4).
 
-**G1. `p ≤ w` với mọi feed do trò chơi sinh ra.** Chỉ `lessonWindow` và `goodWindow` thu hẹp `w`; `w` là 170, 205, 225, 255, 260 hoặc `max(100, 170 − 7t) ≥ 100`. `p` là 45 hoặc `max(28, 45 − 2t) ≥ 28`, và 45 ≤ 100. Với feed bài tập, `lessonWindow` được đặt nhưng `perfectWindow` thì không, nên `p = 45 ≤ 170 ≤ w`. Kiểm: *sorts every contact instant…*, *narrows windows…*.
+## 1. Timing and rally — `game.ts`, `rally.ts`
 
-**G2. `w < missAt(c) − c = 480`.** Vì `w ≤ 260`. Kiểm: *sorts every contact instant…*.
+### `game.ts`
 
-**G3. Bốn nhãn phủ kín trục thời gian, đúng một nhãn mỗi mốc.** `δ < −w` → `early`; `|δ| ≤ w` → `hit`; `w < δ < 480` → `late`; `δ ≥ 480` → `miss`, mốc hụt ghi ở `c + 480`. Chứng minh: `judge` so `at ≥ missAt(c)` trước, rồi `δ < −w`, rồi `δ > w`; nhờ G2, ba nhánh đầu rời nhau và nằm dưới 480. Kiểm: *sorts every contact instant…* (quét δ từ −620 tới 620 trên cả 20 feed).
+**G1. `p ≤ w` for every feed.** `w` is 170, 205, 225, 255, 260, `max(100, 170 − 7t) ≥ 100`, or `154 − 15(tier − 1)` (quick-play tiers 1..4, i.e. 109..154). `p` is 45, `max(28, 45 − 2t) ≥ 28`, or `45 − 4·tier` (29..41). Every generated feed keeps `0 < p ≤ w < 480`. Checked: *sorts every contact instant…*, *keeps every generated rally feed…*.
 
-**G4. Điểm cú trúng.** `points = 100 − round(40|δ|/w) + 20·[s = target]`, nên bên bị che ∈ [60, 100], bên mục tiêu bằng bên bị che + 20 và ∈ [60, 120]. Chứng minh: `|δ|/w ≤ 1` → phần làm tròn ∈ [0, 40]. Kiểm: *sorts every contact instant…*.
+**G2. `w < missAt(c) − c = 480`.** Since `w ≤ 260` in base feeds and generated rally windows stay ≤ 255. Checked: *sorts every contact instant…*, *keeps every generated rally feed…*.
 
-**G5. Đối xứng sớm/muộn.** `judge(feed, c + δ, s)` và `judge(feed, c − δ, s)` cho cùng nhãn và cùng điểm với `|δ| ≤ w`; `isPerfect` cũng đối xứng. Chứng minh: cả hai chỉ dùng `|δ|`. Kiểm: *sorts every contact instant…*.
+**G3. Four labels cover the timeline, one label per instant.** `δ < −w` → `early`; `|δ| ≤ w` → `hit`; `w < δ < 480` → `late`; `δ ≥ 480` → `miss`, with `at` recorded at `c + 480`. Proof: `judge` tests `at ≥ missAt(c)`, then `δ < −w`, then `δ > w`; G2 separates the first three branches. Checked over δ ∈ [−620, 620] for the base feeds.
 
-**G6. `isPerfect` đúng bằng dải hoàn hảo nằm trong dải trúng.** `isPerfect(feed, judge(feed, at, s)) ⇔ |δ| ≤ p`. Chứng minh: `isPerfect` đòi `timing === 'hit'`; nhờ G1, `|δ| ≤ p ⇒ |δ| ≤ w ⇒ hit`; ngược lại `hit` cho `timing` đúng và chỉ còn `|δ| ≤ p`. Kiểm: *sorts every contact instant…* (δ ∈ [−200, 200]).
+**G4. Hit points.** `points = 100 − round(40|δ|/w) + 20·[s = target]`. Covered side ∈ [60, 100], target side ∈ [60, 120]. Proof: `|δ|/w ≤ 1` ⇒ rounding term ∈ [0, 40]. Checked.
 
-**G7. Điểm giảm đơn điệu khi lệch xa.** Với `0 ≤ a < b` trong dải trúng, `points(a) ≥ points(b)` cùng bên. Chứng minh: `round` không giảm. Kiểm: *never scores more for a wider offset…*.
+**G5. Early/late symmetry.** `judge(feed, c + δ, s)` and `judge(feed, c − δ, s)` agree on label and points when both are hits (`|δ| ≤ w`); `isPerfect` is symmetric too. Proof: both use only `|δ|`. Checked.
 
-**G8. `summarize`.** `corners ≤ hits`, `perfect ≤ hits`, và đúng một nhánh ghi chú được chọn. Điều kiện ngầm: `shots.length ≤ feeds.length`; dài hơn thì `feeds[index]` là `undefined` và `summarize` ném lỗi (C7). Kiểm: *counts corners and perfect hits…*.
+**G6. Perfect band lies inside hit band.** `isPerfect(feed, judge(feed, at, s)) ⇔ |δ| ≤ p`. Proof: `isPerfect` requires `timing === 'hit'` and uses `||`; with G1, `|δ| ≤ p ⇒ hit`. Checked.
 
-**G9. Hình học của `makeFeeds`.** Các feed nối tiếp: `start_{n+1} = end_n`, `start_0 = 0`; feed đầu bay 2300 ms trong 3600 ms, các feed sau bay 1500–1830 ms trong 2900 ms, nên luôn `contact < end`; `originX ∈ [−2.5, 2.5)`, `arc ∈ [2.4, 3.65)`. Chứng minh: LCG một chiều, `flight = 1500 + round(r·330)`. Tay.
+**G7. Points decrease monotonically with distance.** For `0 ≤ a < b` inside the hit band on the same side, `points(a) ≥ points(b)`. Proof: `round` is non-decreasing. Checked.
 
-## 2. Máy trạng thái rally — `rally.ts`
+**G8. `summarize` bounds.** `corners ≤ hits`, `perfect ≤ hits`, and exactly one note branch is selected. Implicit precondition: `shots.length ≤ feeds.length`; otherwise `feeds[index]` is `undefined` and `summarize` throws (C7). Checked for counted fields and notes.
 
-**R1. `advance` luôn dừng.** Mỗi lần xử lý `drop` chuyển sang lượt giao kế tiếp hoặc kết thúc khi hết mạng. Một lượt chỉ có ba mạng, nên `advance` dừng kể cả khi mốc thời gian vượt qua cả ba lần hụt. Kiểm: *always terminates…*, *never ends the endless rally…*.
+**G9. `makeFeeds` geometry.** Consecutive feeds: `start_{n+1} = end_n`, `start_0 = 0`; feed 1 travels 2300 ms of 3600, later feeds 1500–1830 ms of 2900, so always `contact < end`; `originX ∈ [−2.5, 2.5)`, `arc ∈ [2.4, 3.65)`. Proof: one-way LCG and `flight = 1500 + round(r·330)`. Hand proof.
 
-**R2. `finished` hấp thụ.** `finished` không có cạnh ra: `advance` trả về chính nó, `resolveSwing` trả `undefined` nên `swing` không đổi trạng thái. Kiểm: *always terminates…* (cùng một tham chiếu qua `toBe`).
+**G10. Generated rally feeds stay in domain.** Every feed produced by `makeRallyMatch` satisfies `0 < p ≤ w < 480`, `receive ∈ {−1, 0, 1}`, `receiveDepth ∈ {−1.58, 0, 1.34}`, finite `start/contact/originX/arc`, increasing `feedNumber`. Checked over 120 strokes for both opponents and normal/quick-play options.
 
-**R3. Số học cú trả.** Mỗi cú trả hợp lệ: `points' = points + lastPointsDelta` (điểm cơ bản nhân thưởng góc mở, Fire Smash và hệ số theo chuỗi trước cú trả), `streak' = streak + 1`, `bestStreak' = max(bestStreak, streak')`, `perfectCount' += [perfect]`, `score = {player: points', opponent: 0}`. Kiểm: *adds exactly lastPointsDelta…*.
+### `rally.ts`
 
-**R4. Ba cờ loại trừ nhau đúng như chứng minh.** `clutchSave ⇒ ¬perfect`; `openCorner ⇒ perfect ∧ s ≠ cover`; `fireSmash ⇒ perfect`; `clutchSave ⇒ ¬openCorner`; `fireSmash ⇒ ¬clutchSave`; `openCorner ∧ fireSmash` được phép. Chứng minh: từng cờ được định nghĩa bằng `!perfect` hoặc `perfect`, và `openCorner`/`fireSmash` đều có `!clutchSave`. Kiểm: *keeps clutchSave, openCorner and fireSmash…*.
+**R1. `advance` always terminates.** Each processed `drop` either serves the next rally with one fewer life or finishes when lives run out. Three lives max, so `advance` stops even if `at` passes all misses. Checked: *always terminates…*.
 
-**R5. Bộ đếm Perfect ∈ {0, 1, 2}.** `nextCharge = perfect ? charge + 1 : 0`; nếu `charge = 2` thì `nextCharge = 3` kích hoạt Fire Smash và bộ đếm về 0. Kiểm: *keeps clutchSave…* (gián tiếp qua `fireSmash` và `perfectCharge`).
+**R2. `finished` is absorbing.** `finished` has no outgoing edge: `advance` returns the same reference and `resolveSwing` returns `undefined` when not ready/finished. Checked: *always terminates…* (reference equality).
 
-**R6. Thời lượng bay.** `duration = round(base · scale) ∈ [392, 1180]`, và `until − shot.at = duration + (fireSmash ? 120 + 250 : 0)`. Chứng minh: `base ≥ 740`, `scale ≥ 0.53` → ≥ 392; `base ≤ 1180`, `scale ≤ 1`; Fire Smash hoãn thêm `fireSmashHoldMs + fireSmashExtraFlightMs`. Kiểm: *adds exactly lastPointsDelta…* (trừ phần hoãn trước khi so biên).
+**R3. Return arithmetic.** Every valid return has `points' = points + lastPointsDelta`, where `lastPointsDelta = (fireSmash ? (openCorner ? 4 : 2) : (openCorner ? 2 : 1)) · scoreMultiplier(streakBefore)`, `streak' = streak + 1`, `bestStreak' = max(bestStreak, streak')`, `perfectCount' += [perfect]`, `returns' = returns + 1`, and `score = {player: points', opponent: 0}`. Checked: *adds exactly lastPointsDelta…*, *keeps clutchSave…*.
 
-**R7. Loạt vô tận.** Cú trả hợp lệ không bao giờ kết thúc điểm: chỉ nhánh `drop` khi hết mạng gọi `finishRun`. Kiểm: *never ends the endless rally…*, *keeps clutchSave…*.
+**R4. Flags.** `clutchSave ⇒ ¬perfect`; `openCorner ⇒ perfect ∧ s ≠ cover`; `fireSmash ⇒ perfect`; `clutchSave ⇒ ¬openCorner`; `fireSmash ⇒ ¬clutchSave`; `openCorner ∧ fireSmash` is allowed. Proof: flags are defined from `!perfect`/`perfect`; `nextCharge` is zero for non-perfect hits, so `fireSmash` requires `perfect`. Checked: *keeps clutchSave…*.
 
-**R8. Kết quả cuối luôn thuộc về đối thủ, và `score.opponent` luôn bằng 0.** `finishRun` là nơi duy nhất tạo `RallyResult` và nó gán `scorer: 'opponent'`; `score` chỉ được gán `{player: points, opponent: 0}`. Hệ quả: điểm của Kiki là trường thừa cho tới khi có nhánh đối thủ ghi điểm. Tay.
+**R5. Perfect charge ∈ {0, 1, 2}.** `nextCharge = perfect ? charge + 1 : 0`; `nextCharge === 3` triggers Fire Smash and resets to 0. Checked indirectly.
 
-**R9. Tất định.** Không `Math.random`, không `Date.now` trong `rally.ts`; `patterns` sinh một lần từ `rallySeed`. Cùng một dãy lệnh cho cùng trạng thái và cùng `review`. Kiểm: *never ends the endless rally…* (so JSON của hai lần chạy).
+**R6. Flight duration.** `duration = round(base · rallySpeedScale(stroke))` with `base ∈ {740, 840, 860, 1040, 1180}` and `scale ∈ [0.53, 1]`, so `duration ∈ [392, 1180]`; and `until − shot.at = duration + (fireSmash ? 120 + 250 : 0)`. Proof: `rallySpeedFloor = 0.53`; `round(740·0.53) = 392`. Checked: *adds exactly lastPointsDelta…* (bounds and Fire Smash offset).
 
-**R10. Cửa sổ hẹp dần.** `streakTimingWindows` không đổi dưới 10, rồi với `t = streak − 9`: cả hai cửa sổ giảm dần và tiệm cận sàn. Biên độ trên sàn 100/28 được chia lần lượt cho `1 + t/9` và `1 + t/7.5`. Kiểm: *narrows windows…*.
+**R7. Endless rally.** A valid return never ends the run: only the `drop` branch with zero lives calls `finishRun`. Checked: *never ends the endless rally…*, *keeps clutchSave…*.
 
-**R11. Tốc độ chạm sàn.** `rallySpeedScale` đơn điệu không tăng, bằng 1 tới stroke 1, và bằng 0.53 từ stroke 10 (`0.93^9 = 0.520 < 0.53`, `0.93^8 = 0.560 > 0.53`). Kiểm: *narrows windows…*.
+**R8. Result ownership and opponent score.** `finishRun` is the only `RallyResult` creator and sets `scorer: 'opponent'`; `score` assignments keep `opponent: 0`. Hand proof.
 
-**R12. Vùng clutch.** `0.82w ≤ |δ| ≤ w`; đối xứng hai phía; ngoài `w` thì không. Kiểm: *narrows windows…*.
+**R9. Determinism.** `rally.ts` has no `Math.random`/`Date.now`; `patterns` are generated once from `rallySeed = 73129`. Same command sequence gives same state/review. Checked: *never ends the endless rally…* (JSON equality of two runs).
 
-**R13. Review.** `returns` đếm mọi cú trả trong lượt chơi, kể cả trước khi mất mạng; `score = {player: points, opponent: 0}`; `bestStreak` khớp; `highlight` chỉ chứa cú mở góc và là cú có stroke lớn nhất (hoà thì gần `contact` hơn). Kiểm: *reports the streak…*.
+**R10. Narrowing windows.** `streakTimingWindows` returns base `{170, 45}` below streak 10; with `t = streak − 9`, both windows decrease toward floors 100 and 28 by dividing the excess over `1 + t/9` and `1 + t/7.5`. Checked: *narrows windows…*.
 
-**R14. Lý do hụt.** `early`/`late`/`position` đúng như `judge` và vị trí; không vung thì `untouched`; `lastBreakReason` bằng lý do của lần hụt chót và lan vào `review` và `result`. Kiểm: *stamps the exact miss reason…*.
+**R11. Speed floor.** `rallySpeedScale(stroke)` is non-increasing, 1 through stroke 1, and equals `0.53` from stroke 10 (`0.93^8 = 0.560 > 0.53`, `0.93^9 = 0.520 < 0.53`). Checked.
 
-**R15. Cửa 285 ms.** Hai cú vung cách nhau dưới 285 ms thì cú sau không đổi trạng thái và không ghi đè `lastSwing`; `swing` trước `readyAt` cũng vậy. Kiểm: *always terminates…*.
+**R12. Clutch zone.** `0.82w ≤ |δ| ≤ w`; symmetric; false outside `w`. Checked.
 
-**R16. Điểm rơi dự phòng.** `xiEnd ≥ 1.035` nên điểm rơi nằm sau điểm chạm theo trục z, `z ≤ 6.42`, `|x| ≤ 2.42`, `y = 0.026`. Chứng minh: `min` của hai giới hạn z/x lớn hơn 1.035, và giới hạn z dừng đúng ở 6.42. Kiểm: *keeps the prediction floor…*.
+**R13. Review.** `returns` counts every return in the run; `score = {player: points, opponent: 0}`; `bestStreak` matches; `highlight` stores only open-corner returns and only replaces the stored one for a larger `stroke` (tie: smaller `|shot.at − contact|`). Checked: *reports the streak…*.
 
-**R17. Lịch làn và lịch trả.** Feed 1–3 nhận làn 0, +1, −1; từ feed 4 làn đi theo chu kỳ 9 `(2n + 1) mod 9`; nhánh rẽ sang làn đối diện chỉ dành cho `cross`/`drive` ở feed ≥ 4 (và theo `playerX` nếu đã lệch khỏi tim sân). Tay (chu kỳ); phần làn 0/±1 có trong `rally.test.ts`.
+**R14. Miss reasons.** `early`/`late`/`position` match `judge` and reach; no swing gives `untouched`; `lastBreakReason` becomes the reason of the latest miss and propagates to `review` and `result`. Checked: *stamps the exact miss reason…*.
 
-**R18. Cửa sổ bài tập.** Feed 1–3 luôn có `lessonWindow` 255/225/205, nên `judge` dùng chúng chứ không dùng `hitWindow`. Tay.
+**R15. 285 ms swing gate.** Two swings less than 285 ms apart leave the state and `lastSwing` unchanged; swings before `readyAt` are rejected. Checked: *always terminates…*.
 
-**R19. Fire Smash.** Cú Fire Smash hoãn đúng `fireSmashHoldMs = 120` ms tại `from`, rồi bay thêm `fireSmashExtraFlightMs = 250` ms: `returnLaunchAt(r) − shot.at = 120`, `until − shot.at = duration + 370`, `returnProgress(r, launch) = 0`, `returnProgress(r, until) = 1`, `rallyShuttle(r, launch) = from`; `returnArc ∈ {5.8, 2.6, 4.8, 2.1}`. Kiểm: *holds the Fire Smash shuttle…*.
+**R16. Prediction floor.** `xiEnd ≥ 1.035`, so the predicted floor point lies beyond contact along z, `z ≤ 6.42`, `|x| ≤ 2.42`, `y = 0.026`. Checked: *keeps the prediction floor…*.
 
-**R20. Hướng cầu khổng lồ.** `aimGiantShuttle` cho quaternion đơn vị và xoay trục cork `(0, −1, 0)` thành tiếp tuyến của chính parabol `rallyShuttle`: `dy/dp = (to.y − from.y) + arc·(1 − 2p)`. Kiểm: *holds the Fire Smash shuttle…*.
+**R17. Lane, depth and reply schedule.** First three feeds use lanes `0, +1, −1`. From feed 4 the planned lane comes from `laneCycle[(2n + 1 + floor((quickSeed ?? 0)/4)) % 9]`, with `laneCycle = [0, 1, −1, 0, −1, 1, 0, 1, −1]` (period 9); quick-play feed 4+ keeps planned lane 0 unless the reply is `drive`. `rivalReceive` may switch to the lane away from `playerX` only for cross/drive or an even feed once `|playerX| > 0.6`. `receiveDepth`: `short → −1.58`, `lift → 1.34`, feeds 1–3/cross/drive → 0, else `depthPattern[(feedNumber − 4) % 3]` over `[−1.58, 1.34, 0]`. All values lie in the closed domains `{−1, 0, 1}` and `{−1.58, 0, 1.34}`. Hand proof by cycle; checked across 120 generated strokes in *keeps every generated rally feed…*.
 
-## 3. Đồng hồ sân — `courtClock.ts`
+**R18. Lesson windows and generated windows.** Feeds 1–3 always carry `lessonWindow` 255/225/205 and use them in `judge` instead of `hitWindow`. Quick-play tier `1..4` uses `lessonWindow = 154 − 15(tier − 1)` and `perfectWindow = 45 − 4·tier`; otherwise feeds 4+ use `narrowed.goodWindow`/`narrowed.perfectWindow` or defaults. Every generated feed still satisfies `0 < p ≤ w < 480`, hence G1–G3 hold for match feeds too. Proof: ranges above; checked in *keeps every generated rally feed…*.
 
-**K1. `at(t) ≤ t`, và đơn điệu không giảm khi `t` tăng dần.** Chứng minh: `at = min(t, hiddenAt) − hiddenTime`, cả hai số hạng đều đơn điệu. Kiểm: *subtracts hidden time only…*.
+**R19. Fire Smash timing.** A Fire Smash holds the shuttle at `from` for `fireSmashHoldMs = 120`, then flies `duration + 250` more: `returnLaunchAt(r) − shot.at = 120`, `returnProgress(r, launch) = 0`, `returnProgress(r, until) = 1`, `rallyShuttle(r, launch) = from`, and `returnArc ∈ {5.8, 2.6, 4.8, 2.1}`. Checked: *holds the Fire Smash shuttle…*.
 
-**K2. Thời gian ẩn bị loại đúng một lần.** `hiddenTime` chỉ cộng khi chuyển từ ẩn sang hiện, và `hiddenAt ??= now` nuốt các lần ẩn lặp. Kiểm: *subtracts hidden time only…*.
+**R20. Giant shuttle heading.** `aimGiantShuttle` returns a unit quaternion and turns cork axis `(0, −1, 0)` to the tangent of the `rallyShuttle` parabola (`dy/dp = (to.y − from.y) + arc·(1 − 2p)`). Checked: *holds the Fire Smash shuttle…*.
 
-**K3. Liên tục qua mốc ẩn/hiện.** `at(R) = at(H)` khi hiện ở `R`: `R − (H0 + R − H) = H − H0`. Kiểm: *subtracts hidden time only…* (1000 = 1000 quanh mốc 1000/9000).
+**R21. Line calls.** `lineCallAt` returns `undefined` unless `| |z| − 6.68 | ≤ 0.46`; otherwise `end = z > 0 ? 'near' : 'far'` and `inside ⇔ |z| ≤ 6.68 ∧ |x| ≤ 2.58` (with `baseline = 6.68`, `singlesSideline = 2.58`). Checked on a grid: *marks line calls…*.
 
-**K4. `accepts(t) ⇔ đang hiện ∧ t ≥ resumedAt`.** Nên mốc cũ hơn lần hiện cuối bị từ chối dù `at` vẫn hữu hạn. Kiểm: *subtracts hidden time only…* và C1.
+**R22. Run goals and quick-play goal.** In `runGoals`, `progress = min(target, count)`, `done ⇔ count ≥ target`, targets 3 corners / 5 streak / 1 Fire Smash; `quickPlayGoal(best) = max(4, best + 1) ≥ 4` and `> best`. Checked: *keeps every generated rally feed…* (quick-play goal); hand proof for `runGoals`.
 
-## 4. Cử chỉ sân — `courtGesture.ts`
+## 2. Clock, gestures, feel, atmosphere and helpers
 
-**S1. Đúng một kết cục, và tap ⇔ tổng dịch chuyển < 10 px** (khi `maxTravel` mặc định). Chứng minh: `peak = max(maxTravel, hypot)`; `tap` chỉ khi `peak < 10`; còn lại là swipe hoặc cancel. Kiểm: *returns exactly one outcome…*.
+### `courtClock.ts`
 
-**S2. Swipe đòi đủ ba ngưỡng:** `|dx| ≥ 18`, `|dx| ≥ 0.85|dy|`, `hypot ≥ 24`; hướng bằng dấu của `dx`. Kiểm: *returns exactly one outcome…*.
+**K1. `at(t) ≤ t` and monotone non-decreasing in ascending `t`.** `at = min(t, hiddenAt) − hiddenTime`, both terms monotone. Checked: *subtracts hidden time only…*.
 
-**S3. `canDragCourtX ⇒ |dx| ≥ 10`.** Kiểm: *returns exactly one outcome…*.
+**K2. Hidden time counted once.** `hiddenTime` only grows on hidden→visible; repeated `hidden` calls keep the first `hiddenAt ??= now`. Checked.
 
-## 5. Cảm giác và bầu không khí — `feel.ts`, `atmosphere.hot.ts`
+**K3. Continuity across hide/show.** `at(R) = at(H)` when showing at `R`: `R − (H0 + R − H) = H − H0`. Checked.
 
-**F1. Băng đóng băng ∈ [0, 150], không tăng theo thời gian;** bằng 0 khi reduced motion hoặc khi đồng hồ lùi (`now < startedAt`). Kiểm: *bounds near-miss freeze…*.
+**K4. `accepts(t) ⇔ visible ∧ t ≥ resumedAt`.** Old timestamps are rejected after a resume even though `at` is finite. Checked.
 
-**F2. Khóa thử lại đơn điệu, mở đúng ở 300 ms.** Kiểm: *bounds near-miss freeze…*.
+### `courtGesture.ts`
 
-**F3. Tầng đèn ⇔ áp lực.** `isPressureRimActive(s) ⇔ streakSignTier(s) = 2 ⇔ s ≥ 10`, vì `streakLightTier2 = 10`. Kiểm: *bounds near-miss freeze…* (quét chuỗi 0–40).
+**S1. Exactly one gesture outcome; tap ⇔ total travel < 10 px** (default `maxTravel`). Proof: `peak = max(maxTravel, hypot)`, `tap` only when `peak < 10`, otherwise swipe/cancel. Checked: *returns exactly one outcome…*.
 
-**F4. Pháo hoa kỷ lục bắn đúng một lần:** chỉ khi chưa ăn mừng, kỷ lục cũ > 0 và chuỗi mới vượt hẳn. Kiểm: *bounds near-miss freeze…*.
+**S2. Swipe requires all three thresholds:** `|dx| ≥ 18`, `|dx| ≥ 0.85|dy|`, `hypot ≥ 24`; horizontal direction is `sign(dx)`. Checked.
 
-**F5. Dáng đối thủ.** Ngoài `[−560, 90]` thì trung tính; trong cửa sổ, mọi thành phần bị chặn bởi 0.24 (drive) hoặc 0.22 (lift). Kiểm: *bounds near-miss freeze…*.
+**S3. `canDragCourtX ⇒ |dx| ≥ 10`.** Checked.
 
-**A1. Độ đêm.** `nightTargetForStreak ∈ [0, 1]`, bằng 0 với streak < 4, bằng 1 từ 18, đơn điệu trên chuỗi hữu hạn. Kiểm: *bounds the night target…*.
+### `feel.ts` and `atmosphere.hot.ts`
 
-**A2. Bước chuyển không vượt đích:** kết quả nằm giữa `current` và `target`, `|Δ| ≤ max(Δms/5200, 0.0005)`, không đổi dấu, và dừng hẳn khi lệch ≤ 0.0005. Kiểm: *bounds the night target…*.
+**F1. Freeze band.** General `freezeRemaining(start, now, duration, reducedMotion)` gives 0 when reduced motion or `now < start`; otherwise `max(0, duration − (now − start)) ∈ [0, duration]`; near-miss uses 150 ms and is non-increasing with `now`. Checked: *bounds near-miss freeze…*.
 
-**A3. Reduced motion nhảy thẳng tới đích; `Δms ≤ 0` giữ nguyên.** Kiểm: *bounds the night target…*.
+**F2. Retry lock opens at 300 ms.** `canTapRetry(t, now) ⇔ now − t ≥ 300`. Checked.
 
-## 6. Ngoài sân — `outdoor.ts`
+**F3. Light tier ⇔ pressure.** `isPressureRimActive(s) ⇔ streakSignTier(s) = 2 ⇔ s ≥ 10` (`streakLightTier1 = 5`, `streakLightTier2 = 10`). Checked for streaks 0–40.
 
-**O1. Đèn lồng.** `lanternGlowLevel ∈ [0, 1]`, bằng 0 tới 0.15, bằng 1 từ 0.75, tuyến tính ở giữa (`glow·0.6 + 0.15 = night`). Kiểm: *ramps lanterns monotonically…*.
+**F4. Record fireworks fire once:** only when not already celebrated, previous best > 0, and new streak strictly beats it. Checked.
 
-**O2. Thuyền buồm.** `sailboatX ∈ [−h, h)` với mọi `now` hữu hạn (modulo kép), và tuần hoàn chu kỳ `2h/speed`. Kiểm: *ramps lanterns monotonically…*.
+**F5. Opponent telegraph.** Outside `[−560, 90]` ms it is neutral; inside, every component is bounded by 0.24 (drive) or 0.22 (lift). Checked.
 
-**O3. Khách đi dạo.** Vị trí là tổ hợp lồi của hai đầu đoạn (`portion ∈ [0, 1]`), liên tục với tốc độ `pace`, `moving` và `waiting` không bao giờ cùng đúng, `bounceY ∈ [0, 0.095]`. Kiểm: *keeps visitors on their own path…*.
+**A1. Night target.** `nightTargetForStreak ∈ [0, 1]`, 0 for streak < 4, 1 from 18, monotone on finite streaks. Checked. Non-finite streak is treated as afternoon (C3).
 
-**O4. Ngụm nước.** `progress ∈ [0, 1]`; khi `active = false` thì `cupLift = 0` và `progress ∈ {0, 1}`; `cupLift ∈ [0, 1.08]` — vượt 1 tới 8 % là cố ý (C4). Kiểm: *overshoots the juice cup…*.
+**A2. Night step never overshoots.** `stepNightFactor(current, target, Δms, false)` returns between `current` and `target`, changes by at most `max(Δms/5200, 0.0005)`, keeps sign while not within 0.0005, and snaps when within 0.0005. Checked: *bounds the night target…*. Note the early snap makes the per-step bound 0.0005 even for tiny `Δms` (C8).
 
-**O5. Intro sảnh.** `eased ∈ [0, 1]`, `eased ≥ progress`, công thức `1 − (1 − p)³`, `active = false ⇒ eased = progress = 1`. Kiểm: *overshoots the juice cup…*.
+**A3. Reduced motion snaps to target; `Δms ≤ 0` holds current when not in reduced motion.** Checked.
 
-**O6. Bảng kỷ lục cổng.** `formatGateRecord` làm tròn xuống, chặn âm, in `BEST STREAK · NONE YET` khi 0; `bestStreak` không hữu hạn thì in chuỗi vô hạn (C5). Tay; `outdoor.test.ts` có 0 và 14.
+**A4. Court breeze.** `stepCourtBreeze(s, Δms, paused)` returns `s` when paused, otherwise adds `clamp(Δms, 0, 100)·0.001`; non-decreasing for finite non-negative Δms; cap prevents multi-second tab jumps. Checked: *resolves pointer modes…*.
 
-## 7. Hình học sảnh, hành lang, sân — `walkmap.ts`
+**A5. Cloud offset and gull pose.** `courtCloudOffset ∈ [−6, 6]`; `gullPose` writes finite coordinates, `y > 0`, `bank ∈ [0.06, 0.30]` for seeds 0–10 and seconds 0–40; `seaBreeze.test.ts` additionally checks gulls stay above the roof or over water and beaks follow the tangent. Checked: *resolves pointer modes…*.
 
-Bảng dựng từ `stadiumLayout.ts`: `wallZ = stadiumFront = 19.3`, `doorHalf = 1.3`, `gateZ = 7.04`, tam giác trước vát từ `(±12.66, 12.25)` tới `(±1.3, 19.3)`.
+### `outdoor.ts`
 
-**W1. `constrain` luôn trả về điểm nằm trong một hình chữ nhật đi được.** Chứng minh: lần gọi `toRegion` cuối cùng kẹp điểm vào hình gần nhất. Kiểm: *always projects into a walkable rectangle…* (2000 điểm ngẫu nhiên có hạt giống).
+**O1. Lantern glow.** `lanternGlowLevel ∈ [0, 1]`, 0 through 0.15, 1 from 0.75, linear in between (`0.6·glow + 0.15 = night`). Checked: *ramps lanterns monotonically…*.
 
-**W2. Các điểm đứng chuẩn bị chốt:** `startInside` (đóng), `startOutside`, `singlesGate`, `coastalLookout`, `shipEntry` (mở) là điểm cố định của `constrain`. Kiểm: *always projects into a walkable rectangle…*.
+**O2. Sailboat.** `sailboatX ∈ [−h, h)` for every finite `now` (double modulo); periodic with period `2h/speed`. Checked.
 
-**W3. Tuyến đóng.** `route(…, false) = [to]` (đóng thì không né). Kiểm: *always projects into a walkable rectangle…*.
+**O3. Walkers.** Position is a convex combination of path endpoints (`portion ∈ [0, 1]`), continuous at walk speed, `moving` and `waiting` never both true, `bounceY ∈ [0, 0.095]`. Checked: *keeps visitors on their own path…*.
 
-**W4. Mọi món đồ trong sân đều đứng trên sàn đi được:** tâm mỗi hình trong `solids.open` nằm trong một vùng đi được, kể cả lưới tàu (`shipNet`) và quầy bia ngoài hiên (`terrace`). Kiểm: *stands every prop on walkable floor…*.
+**O4. Juice sip.** `progress ∈ [0, 1]`; when inactive `cupLift = 0` and `progress ∈ {0, 1}`; `cupLift ∈ [0, 1.08]`. The 8% overshoot above 1 is intentional (C4). Checked: *overshoots the juice cup…*.
 
-**W5. Quầy chỉ cho khách đứng phía trước:** điểm tiếp cận của mỗi quầy có `z > bounds.z1` (ra ngoài hộp mở rộng về phía bắc), đứng tự do, và `nearbyStop` trả về đúng nó. Kiểm: *stands every prop on walkable floor…*.
+**O5. Lobby intro.** `eased ∈ [0, 1]`, `eased ≥ progress`, formula `1 − (1 − p)^3`; inactive gives `eased = progress = 1`. Checked.
 
-**W6. Mặt tiền chỉ hở ô cửa.** Trên đường `z = wallZ = 19.3`, với `|x| ≤ 4.9`: điểm đi được **chỉ khi** nằm trong hành lang cửa (`|x| ≤ 1`). Chứng minh: hội trường (`foyer`) kết thúc ở `z = 18.7`; sân trước bắt đầu ở `z = 19.905`; hành lang cửa rộng `±1`; còn các góc vai (`corners`) chỉ mở từ `|x| ≥ 5` và bị `cornerLimit` nâng lên `z ≥ 20.6`, nên không chạm đường mặt tiền trong khoảng này. Kiểm: *opens the facade only at the doorway line…* (quét x từ −4.9 tới 4.9).
+**O6. Gate record format.** `formatGateRecord` floors, clamps negatives to 0, prints `BEST STREAK · NONE YET` for 0, and prints `×Infinity` for non-finite input (C5). Hand proof + check in *resolves pointer modes…*.
 
-**W7. Camera.** `blockers.closed` có đúng một tấm chắn mặt tiền; `blockers.open` không có tấm đó mà dùng tường sân vận động (xoay theo `yaw`), cột và quầy; `doorPane` bịt khe cửa khi `sealed`. `clipCamera ∈ [0, 1]`, bằng 1 khi không vướng, và không tăng khi đoạn dài ra; bịt cửa thì clip ≈ 0.766. Kiểm: *opens the facade only at the doorway line…*, *caps the camera under the canopy…*.
+**O7. Butterfly offset.** `|dx| ≤ 0.55`, `dy ∈ [0.32, 0.64]`, `|dz| ≤ 0.48`, `|flap| ≤ 0.65`; yaw finite. Checked in *resolves pointer modes…* (first values); bounds follow from `sin`/`cos` amplitudes for all finite inputs.
 
-**W8. Trần camera.** Chỉ hữu hạn dưới mái (3.25) hoặc dưới lều (2.55); ngoài ra `Infinity`, và luôn `Infinity` ở chế độ đóng. Kiểm: *caps the camera under the canopy…*.
+### `walkCamera.hot.ts`, `lobbyCamera.hot.ts`, `inputMode.ts`, `courtMotion.hot.ts`, `seaBreeze.hot.ts`
 
-**W9. Bán kính người chơi lớn hơn lề camera** (0.3 > 0.25), nên người chơi ép sát cột vẫn còn ≥ 0.05 m cho camera, và hệ số lùi 0.002 giữ camera hẳn ra ngoài hộp. Tay (hằng số), kiểm gián tiếp qua `walkmap.test.ts`.
+**V1. Elevation range.** For `base ∈ [0, π/2]` and `look ∈ [−1, 1]`, `walkElevation ∈ [−π/2, π/2]`, equals `±π/2` at `look = ±1`, returns `base` at look 0, monotone in look. Outside `base ∈ [0, π/2]` monotonicity fails — an implicit precondition. Checked: *covers the full ±π/2 elevation range…*.
 
-**W10. Tuyến đi.** Mọi tuyến mở tới quầy, hai cánh, ban công, cầu lên tàu và boong tàu đều có ít nhất một điểm dừng và không cắt vật cản. Kiểm: *stands every prop on walkable floor…*; thêm các bài trong `walkmap.test.ts`.
+**V2. Ship rig clip.** `clipShipRig ∈ [0, 1]`, 1 when the segment misses all boxes, non-increasing when the segment is scaled longer from the same start. Checked: *clips the ship rig…*.
 
-**W11. Cầu lên tàu và boong.** `walkSurfaceY` bằng `dockSurfaceY = 0.062` ở bến và ban công, dâng đơn điệu theo `x` trên cầu (dốc không đổi), bằng `shipDeckY = 1.36` trên boong; mọi điểm trên cầu và trên boong đều đi được (`onShipDeck(shipEntry)` đúng và `shipEntry` là điểm cố định). Chứng minh: cầu nối `gangwayStartX = 23.35` (mép ban công) tới `gangwayEndX = 27.2`, rồi `shipGangway` phủ tới `27.9` — chồng lên `shipDeck.x0 = 27.7` nên không có khe hụt độ cao. Kiểm: *raises the gangway from dock to deck…*.
+**V3. Gate cameras.** For finite inputs and `height ≥ 0`, `plazaGateCameraHeight` and `festivalGateCameraHeight` lie in `[min(height, 2.15), height]`; under the arch they lower to 2.15, far away they equal `height`. Proof: `weight ∈ [0, 1]`; checked over 400 seeded rays.
 
-**C6.** Ghế chờ ở quầy xem lại chồng lên hộp mở rộng của quầy: điểm dịch chuyển vào khe giữa hai hộp (ví dụ `(10.08, 22.5)`) bị đẩy qua đẩy lại và dừng **trong** ghế tại `(10.08, 22.65)`. Khe chỉ rộng 0.41 m, hẹp hơn đường kính người chơi 0.6 m, nên không lọt vào bằng bước đi: mỗi bước ≤ 0.285 m và lượt đẩy luôn đưa về mép gần. Đây là chỗ hở nếu sau này có dữ liệu lưu/tải hoặc dịch chuyển tức thời. Kiểm: *counterexample: a teleported point…*.
+**V4. Trip turn rate.** For `dt > 0`, `|tripTurnRate| ≤ 2.4` when the incoming rate is in `[−2.4, 2.4]`, and the returned turn is clamped to avoid overshooting the target; `dt = 0` returns `rate`. `lobbyCamera.test.ts` checks convergence at 10/30/60/120 fps without overshoot. **Precondition:** `dt ≥ 0`; negative `dt` returns an unbounded value (checked in *resolves pointer modes…*).
 
-## 8. Camera hành lang và cầu khổng lồ — `walkCamera.hot.ts`, `giantShuttle.hot.ts`
+**V5. Input mode.** `resolveInputMode(fine, hover) = desktop ⇔ fine ∧ hover`; `canLockLobby` requires desktop and no open menu; `shouldRequestLook ⇔ supported ∧ ¬locked ∧ now ≥ retryAt ∧ canLockLobby`; `lookTakesClick = granted ∨ (requested ∧ ¬failed)`; `lookDelta` maps any non-finite axis to 0 and preserves finite axes. Checked exhaustively over booleans.
 
-**V1. Góc nâng camera.** `walkElevation(base, 0) = base`; với `base ∈ [0, π/2]` và `look ∈ [−1, 1]`, kết quả ∈ `[−π/2, π/2]`, bằng `±π/2` ở `look = ±1`, và đơn điệu theo `look`. Chứng minh: hệ số theo `look > 0` là `π/2 − base > 0`, theo `look < 0` là `π/2 + base > 0`. Ngoài `base ∈ [0, π/2]` thì mất đơn điệu — điều kiện ngầm. Kiểm: *covers the full ±π/2 elevation range…*.
+**V6. Court motion helpers.** For `t ∈ [0, 1]`, `drag ∈ [0, 1]`, `flightDistance ∈ [0, 1]` is non-decreasing with endpoints 0 and 1; `approachDistance(t, lock, drag) ≥ t`, non-decreasing, and equals `t` outside `(0, lock)` for `drag ≤ 1`; `bounceHeight ∈ [0, 0.13]`; `netWave` is 0 outside `[0, 400]` and `|netWave| ≤ 0.06`; `|recoil| ≤ 0.21` on `[0, 190]` and 0 at 190; `readyDip ∈ [0.09, 0.96]`. Checked in *resolves pointer modes…*.
 
-**V2. Clip buồng lái.** `clipShipRig ∈ [0, 1]`, bằng 1 khi đoạn không cắt hộp nào, và không tăng khi đoạn dài ra (cùng hướng). Chứng minh: toạ độ đổi sang hệ `shipMooring`, mỗi hộp cho một khoảng `[enter, exit]`, chỉ `enter > 0` mới cắt. Kiểm: *clips the ship rig…*.
+**V7. Sea breeze helpers.** `|buoyLift| ≤ 0.11`; for `seconds ≥ 0`, `leafProgress ∈ [0, 1)`; `stepSeaBreeze`/`stepFlocks` write finite matrices and update thin instances; `seaBreeze.test.ts` checks gull bounds and leaf cycle coverage. Checked in *resolves pointer modes…* (scalar bounds).
 
-**V3. Cầu khổng lồ.** `aimGiantShuttle` trả quaternion đơn vị, xoay `(0, −1, 0)` thành tiếp tuyến của parabol `rallyShuttle` (R20). Kiểm: *holds the Fire Smash shuttle…*.
+## 3. Lobby, city and court geometry — `walkmap.ts`
 
-## 9. Ngân sách khung hình — `perf.ts`, các tệp `.hot.ts`
+Static table built from `stadiumLayout.ts`: `wallZ = stadiumFront = 19.3`, `doorHalf = 1.3`, `gateZ = 7.04`; the front chamfer runs from `(±12.66, 12.25)` to `(±1.3, 19.3)`. Expanded city regions reach x −182..40, z −10..77.5.
 
-**P1. Bộ điều tiết.** `level` chỉ tăng, tối đa 3, mỗi bậc gọi `onLevel` đúng một lần, và chỉ sau 60 khung hình chậm liên tiếp; khung ≤ 0 hoặc > 500 ms bị bỏ qua; EMA nằm trong khoảng các mẫu đã thấy. Chứng minh: `seen` đếm từ lần đặt lại, `slowFrames` đếm 60 lần liên tiếp, `level >= maxLevel` chặn trước khi đo. Kiểm: *steps one level down…*.
+**W1. `constrain` lands in a walkable rectangle.** The final `toRegion` clamps into the nearest allowed rect. Checked over 2000 seeded points in the original lobby box; expanded-map fuzz sees obstacles overlap at some teleport points (C6).
 
-**P2. Đường nóng không cấp phát trong thân hàm** — `hot.test.ts` quét mọi `.hot.ts`: `voxelParticles.hot.ts`, `atmosphere.hot.ts`, `walkCamera.hot.ts`, `giantShuttle.hot.ts`, `tunPose.hot.ts`, `shaderFx.hot.ts`, `mooredShip.hot.ts`. P1, P3 và V1–V2 chỉ dùng biến ở phạm vi tệp.
+**W2. Canonical standing spots are fixed points:** `startInside` (closed), `startOutside`, `singlesGate`, `coastalLookout`, `shipEntry` (open). Checked.
 
-**P3. Hạt voxel.** `y ≥ 0.03` với mọi hạt sống; hạt chết được đỗ với alpha 0 và ma trận ở `y = −10`; số hạt sống bằng số hạt đang bật và chưa quá tuổi thọ; `dt` bị chặn ở 50 ms. Kiểm: *keeps voxel particles above the floor…*.
+**W3. Closed route.** `route(…, false) = [to]`. Checked.
 
-## 10. Điều khiển, phần thưởng, hiển thị
+**W4. Every prop stands on walkable floor:** centre of each rect in `solids.open` is inside some walkable region, including `shipNet` and `terrace`; edge wall frames and pier rails are explicitly excepted. Checked: *stands every prop on walkable floor…*.
 
-**J1. Cần điều khiển.** Núm ≤ 48 px; độ lớn ∈ [0, 1]; `active ⇔ magnitude > 0`; phương được giữ nguyên; `|vector| = magnitude`. Kiểm: *keeps the joystick knob…*.
+**W5. Counter approach.** Each courtyard stop's approach point has `z > bounds.z1`, is free, and `nearbyStop` returns it. Checked.
 
-**J2. Chuyển sang thế giới.** `|(dx, dz)| = speed = min(1, |input|)`; input tiến `(0, 1)` cho đúng hướng camera; `heading = atan2(−dx, −dz)` khớp với hướng đã đi. Kiểm: *keeps the joystick knob…*.
+**W6. Facade opens only at the doorway.** On `z = wallZ` with `|x| ≤ 4.9`, a point is walkable iff `|x| ≤ 1`: foyer ends at z 18.7, forecourt starts at z 19.905, passage spans x ±1, corners open only for `|x| ≥ 5` and have `z ≥ 20.6`. Checked: *opens the facade only at the doorway line…*.
 
-**Q1. Grip.** `readGrip` chỉ trả `original` hoặc `lilac`, không bao giờ ném; cài đặt đã lưu thắng dữ liệu cũ; dữ liệu cũ chỉ cấp `lilac` khi `status = 'equipped'`; hỏng/thiếu thì `original`. Kiểm: *keeps the grip on two settings…*.
+**W7. Camera blockers.** `blockers.closed` contains the single facade slab; `blockers.open` drops it and uses stadium walls, columns and props; `doorPane` seals the doorway when `sealed`. `clipCamera ∈ [0, 1]`, 1 with no hit, non-increasing as the segment grows along the same direction; sealed door clip ≈ 0.766. Checked.
 
-**Q2. Bảng màu trail.** `trailPaletteForGrip` trả `undefined` khi thiếu hoặc sai hex; ngược lại mọi kênh ∈ [0, 1]. Kiểm: *keeps the grip on two settings…*.
+**W8. Camera ceiling.** Finite (3.25) under the hall roof or 2.55 under the shelter; `Infinity` outside and always `Infinity` when closed. Checked.
 
-**T1. Bia.** `broken`/`bonus` chỉ đến từ cú trúng đúng lựa chọn; `wrong` từ bên không có trong lựa chọn; `graze` từ bia không thường mà cú đánh không hoàn hảo. Kiểm: *awards targets only…*.
+**W9. Player radius exceeds camera margin:** 0.3 > 0.25, so a player touching a post leaves ≥ 0.05 m for the camera, and the 0.002 back-off keeps the camera outside the obstacle. Hand proof + `walkmap.test.ts`. Note C6: `constrain` can still end inside an expanded obstacle for teleported points because projection and obstacle push-out can cycle.
 
-**T2. Huy chương 4 / 7 / 9:** dưới 4 chưa có, 4–6 Bronze, 7–8 Silver, từ 9 Gold; `needed` = ngưỡng kế − số đã vỡ. Kiểm: *awards targets only…*.
+**W10. Routes.** Every open route to counters, both wings, balcony, gangway/deck and city stops has at least one stop and does not cut solids. Checked by *stands every prop…* plus existing `walkmap.test.ts` city tests (*offers an action pill at every stop…*, shop interiors, back lane, gate).
 
-**D1. Đường cong hiển thị.** `smoothStep ∈ [0, 1]`, đối xứng (`f(t) + f(1−t) = 1`), `f(0) = 0`, `f(1) = 1`; `cameraBlend ∈ [0, 1]`; `presentationAge ≤ 260` (sai số dấu phẩy động 1e-9, vì `0.1 + 0.9` không tròn) với thời gian thật, và bằng thời gian khi reduced motion. Kiểm: *mirrors smoothStep…*.
+**W11. Gangway and deck.** `walkSurfaceY` equals `dockSurfaceY = 0.062` on dock/balcony, rises with constant slope along the gangway, equals `shipDeckY = 1.36` on deck; every gangway/deck point is walkable; `onShipDeck(shipEntry)` and `shipEntry` fixed. Proof: gangway spans x 23.35 → 27.2, `shipGangway` reaches 27.9, overlapping `shipDeck.x0 = 27.7`, with `min(shipDeckY, …)` removing the height seam. Checked: *raises the gangway…*, *keeps every walkable rect…*.
 
-**D2. Pha vung.** `load/recover/swing/jump/jumpAtStrike ∈ [0, 1]`; `jump ≤ jumpAtStrike`; ký hiệu `miss` thì `swing = load = jump = 0`. Kiểm: *mirrors smoothStep…*.
+**W12. Rect sanity (expanded map).** Every rect in `regions.open` and `solids.open` has finite coordinates with `x0 < x1`, `z0 < z1`. Checked.
 
-## 11. Phản ví dụ
+**W13. Enterable buildings are hollow shells with one doorway.** For each `cityEnterables`: interior is strictly inside outer; the interior centre is walkable; the doorway centre is fixed by `constrain` and walkable; every wall rect is disjoint from the interior. Checked: *keeps every walkable rect…*; existing `walkmap.test.ts` walks into every shop and proves walls block away from doors.
 
-| | Mốc | Kết luận |
+**W14. Race terrain.** For 500 seeded map samples, `trackGroundHeight` is finite, `isWaterColumn(x,z) ⇔ trackGroundHeight(x,z) < SEA_Y`, and `distanceToLand ≥ 0` finite. At the arena centre ground is `ARENA.floorTop` and not water; city land samples are non-negative and distance 0. Checked. `grandPrixLand.test.ts`/`underwaterTrack.test.ts` additionally check the shipped loop clears buildings, trees, water and waterline crossing distance ≤ 3 m.
+
+**W15. Walking surfaces stay in range and rise continuously.** Over a grid x ∈ [−10, 45], z ∈ [20, 45], `0 ≤ walkSurfaceY ≤ shipDeckY`; on the deck it equals `shipDeckY`; along `z = shipMooring.z = 31` from `gangwayStartX = 23.35` to `shipDeck.x0 = 27.7` it is non-decreasing from `dockSurfaceY` to `shipDeckY`. Checked.
+
+**C6 reminder.** `constrain({x: 10.08, z: 22.5}, true)` still settles inside the waiting bench at `(10.08, 22.65)`; on the expanded map `constrain({x: −27.6, z: 17.17}, true)` settles at z 25.45 inside the expanded festival prop; 5000 seeded teleports across the expanded bounds produce at least one such pocket (audit run: 105/50,000). Walking steps are ≤ 0.285 m and do not reach these gaps; saved/teleported positions must be checked against `solids.open` after projection. Checked: two *counterexample:…* tests.
+
+## 4. Grand Prix track and race rules — `grandPrix.ts`
+
+**GP1. Closed periodic loop.** `trackLength()` finite positive; `pointAt(s)` matches `pointAt(s ± length)` to 1e-6; finite coordinates; yaw ∈ [−π, π]; `pointAt(0, custom)` is consistent with `trackLength(custom)`. Checked: *keeps the loop closed and periodic…*.
+
+**GP2. Pitch bound.** `pitchAt(s) ∈ [−π/2, π/2]` (atan2 with non-negative run). Checked.
+
+**GP3. Chase camera clearance.** `chaseCamY(s, dist, chairY, …) ≥ chairY + height`; by construction it is also `≥ max sampled deck y between camera and chair + clearance`, with `dist` clamped ≥ 0 and `steps ≥ 1`. Checked for samples and dist 0/3.5/7/12.
+
+**GP4. Custom tracks and non-empty precondition.** Custom non-special paths are polyline-interpolated; `pointAt` and `trackLength` accept non-empty closed point lists. An empty path throws (C17). Checked: *keeps the loop closed…* and *counterexample: zero sectors…*.
+
+**GP5. Slope factor.** `slopeFactor(deltaY, perMetre) ∈ [0.6, 1.5]`, non-increasing in `deltaY`, equals 1 at deltaY 0. Checked.
+
+**GP6. Shortest turn.** `turnDelta(a, b) ∈ [−π, π]`, zero when equal, antisymmetric (away from the ±π branch edge). Checked.
+
+**GP7. Lateral drift and edge lock.** At speed 0 a non-escaping chair keeps its lateral offset; `offStreet(lat, hw) ⇔ |lat| > hw`; `nextEdgeStuck(lat, steer, false) ⇔ |lat| ≥ hw − 1e-6`; when stuck it stays stuck while `|lat| > hw − 0.6`, `steer === 0`, or steering outward, and releases only when `|lat| ≤ hw − 0.6` with inward steer. Checked with boundary cases.
+
+**GP8. Rocks.** `rockObstacles` are strictly increasing, inside `(0, length)`, `|lat| < streetHalfWidth`, and none sits in the 20 m just after a sea-level splashdown. `rockBlocks` is periodic in `wrappedS` with `lapLength`, uses strict windows `|ds| < 1.05` and `|lat − rock.lat| < 0.95`, and never blocks with an empty rock list. Checked.
+
+**GP9. Arena terrain.** `arenaDistanceAt` is 0 inside the foundation ellipse and positive outside; `arenaSurfaceAt` returns `floorTop` inside the floor ellipse, `foundationTop` in the ring, `−Infinity` outside; hence `distance > 0 ⇒ surface = −Infinity`. Checked over a seeded line and centre; `arenaSurfaceAt` uses the exact ellipse and `arenaDistanceAt` the equivalent radial boundary formula. Hand proof for equivalence.
+
+**GP10. Beach ramp.** `beachRampY` is clamped to `[SEABED_TOP, 0]`, equals `SEABED_TOP` east of `BEACH_RAMP.x1`, 0 west of `BEACH_RAMP.x0`, non-increasing as x grows toward the sea; `BEACH_RAMP_EMERGE_X ∈ (x0, x1)` and `beachRampY(BEACH_RAMP_EMERGE_X) = SEA_Y`. Checked.
+
+**GP11. Stunt roll.** For `s ∈ [0, length)`, `rollAt(s) ∈ [−0.75, 2π]` and `rollAt(s + length) = rollAt(s)`; zero at the start; the bank phase stays within ±0.75; barrel phase grows 0 → 2π and jumps numerically back to 0 at `stunt.end` (equivalent rotation mod 2π, not continuous as a number). Checked: *rolls only on the stunt drop…*.
+
+**GP12. Payouts and records.** Placement prize is 30/15/5/2 for 1/2/3/other; `raceReward = racePrize(place) + max(0, floor(coins))`; aborted or zero-second results pay 0 and are not recorded; a non-aborted positive time pays `> 0` and is recorded. Checked for places 1,2,3,4,9,0,−1 and coins 0,7,−3,12.9.
+
+**GP13. Countdown, stick and surface alpha.** For finite positive `remainingMs` and positive `stepMs`, `countdownSeconds` is `ceil(remainingMs / stepMs) ≥ 1`; ≤ 0 or NaN gives 0. `raceStickControls` clamps steer to [−1, 1], maps non-finite x to 0, boosts iff y is finite and ≥ 0.8; `boostHeld = keyDown ∨ padDown`; `seaSurfaceAlpha = 0` iff the chair is underwater and the camera is at/above sea level. Checked; `stepMs = 0` gives Infinity (C17).
+
+**GP14. Best times and sectors.** `parseBestTime` rejects missing/non-number/non-finite fields and clamps negatives to 0; `serializeBestTime` round-trips finite non-negative bests; non-finite lap serialises to `null` and parses back as `null`; `formatBestTime(null) = ''` and formats `M:SS.s`; `sectorCheckpoints(sectors)` returns sectors 0..n−1; for `sectors ≥ 1`, `sectorAt ∈ [0, sectors)` and is periodic in s. Checked.
+
+**C17 (preconditions in `grandPrix.ts`).** `sectorAt(10, path, 0) = −1`; `countdownSeconds(100, 0) = Infinity`; mutating a custom path after the first `trackLength` leaves a stale cached length while `pointAt` reads the new vertices; `pointAt(0, [])` throws; `finishEta` with `step ≤ 0` loops forever (hand proof: `travelled`/`t` do not progress toward the exit). Callers must pass non-empty immutable paths, `sectors ≥ 1`, `stepMs > 0`, and `step > 0`. Checked except `finishEta` non-termination.
+
+## 5. Binh Minh City pure rules — `cityGame.ts`
+
+**CG1. Wallet construction.** For finite `xu`, `createWallet` returns an integer ≥ 0 equal to `max(0, floor(xu))`. Non-finite input yields NaN (C12). Checked.
+
+**CG2. Earning and delta.** `earn(w, amount).xu = w.xu + floor(max(0, amount))`; negative amounts add 0; `walletDelta(prev, next) = next.xu − prev.xu`. Checked.
+
+**CG3. Spending.** `spend` floors and clamps the price to ≥ 0; it never returns a negative balance; on failure it returns the same wallet reference; success subtracts exactly `cost` and satisfies `canAfford(w, cost)`. Checked.
+
+**CG4. Buying.** For an integer non-negative `item.price`, `buyItem` succeeds iff `canAfford(wallet, price)`, charges exactly price, increments `owned[item.id]` by 1, and leaves both objects unchanged on failure. Checked over a grid.
+
+**CG5. `canAfford` / `spend` agreement requires integer prices.** For integer cost they agree; for fractional price 4.9 with 4 Xu, `canAfford` is false while `spend` succeeds (C11). Checked: *counterexample: fractional price…*.
+
+**CG6. Quest progression.** `questSteps` has 8 unique ids; `currentQuestStep` returns the state's step or `undefined` when done; `advanceQuest` advances only when `step` is the current step and not done; wrong steps and done states return the same reference; done becomes true exactly after the last step. Checked: *advances the quest in order…*.
+
+**CG7. Reachable quest bounds.** From `newQuest`, `0 ≤ step ≤ 8`, `done ⇔ step = 8`, `questProgress` has length 8 with exactly `step` checkmarks; malformed `step > 8` shows all checkmarks while `done` stays false (C12). Checked: *advances…* and counterexample test.
+
+**CG8. Day reset.** `resetQuestIfNewDay` returns the same state on the same day and `newQuest(day)` on a new day; `localDay` formats local `YYYY-MM-DD` with zero-padded month/day. Checked.
+
+**CG9. Timing ring.** For finite `elapsed` and `durationMs > 0`, `fishRingProgress ∈ [0, 1]`, monotone in elapsed, 0 at 0, 1 at/beyond duration; negative elapsed clamps to 0; `durationMs = 0` with elapsed 0 gives NaN (C12). Checked.
+
+**CG10. Timing-zone taps.** `smashTap` and `beatTap` hit iff `fishZone.start ≤ progress ≤ fishZone.end` (0.55..0.80, inclusive); hit line is drawn from `smashLines`/`crowdLines` for finite seeds; `beatTap` awards 1 only when `hits < stageMaxReward` (8) assuming a non-negative integer hit count. Checked.
+
+**CG11. Beat summary.** For `0 ≤ hits ≤ stageBeats = 8`, `beatFinished(hits).total = hits` and text `${hits}/8 nhịp`; for hits > 8, `total` clamps to 8 but text prints the raw hits (C12). Checked.
+
+**CG12. Harvest cooldown.** `harvestAllowed(lastAt, now, cooldown)` is true iff `now − lastAt ≥ cooldown`; boundary inclusive; clock going backwards is false; default cooldown 5000. Checked.
+
+**CG13. NPC and wish lines.** For finite seeds/turns, `npcLine` returns one of the NPC's two lines and `randomWish` returns one of `wishLines`; non-finite seeds give `undefined` despite the `string` return type (C12). Checked.
+
+## 6. Arcade games and Skyline server — `five.ts`, `skyline.ts`, `server/pairs.ts`
+
+**BG1. Valid Five history.** `validHistory` accepts arrays length ≤ 225 of distinct integers in 0..224, alternating colors, with no earlier move already winning (final move may win); rejects duplicates, non-integers, out-of-range, non-array, and moves after a win. Checked: *rejects illegal Five histories…* and existing `socialArcade.test.ts`.
+
+**BG2. Winning lines.** `winning(board, p)` returns `[]` for an empty cell; otherwise returns the contiguous same-color line through `p` (≥ 5 cells, overlines included) in one of 4 directions, never wrapping at edges. Prefix legality: for any valid non-empty history, the prefix without its last move is valid. Checked over seeded games + existing tests.
+
+**BG3. Legal AI move.** For every valid non-terminal history, `choose(history, difficulty)` returns an integer in 0..224 that is empty on `boardFor(history)`; empty history returns centre 112; a full board returns −1; immediate wins and forced blocks are chosen at Easy/Normal/Hard (existing `socialArcade.test.ts`). Checked over seeded histories.
+
+**BG4. `boardFor`.** `boardFor(history)` places color `1 + (i % 2)` at `history[i]`; it assumes valid distinct inputs (invalid duplicates overwrite). Hand proof; `validHistory` is the boundary guard.
+
+**SK1. Skyline miss.** `land(t, x)` is pure (no input mutation); when `x === null` or `|x − lastFloor| > 50`, returns a tower with `lives = max(0, lives − 1)`, `combo = 0`, unchanged `score/centers/floors`, `last = 'Miss'`. Offset exactly 50 is still built (strict `>`). Checked.
+
+**SK2. Skyline hit.** Otherwise `floors' = [...floors, x]`, lives unchanged, perfect iff offset ≤ 5, `centers += [perfect]`, `combo' = perfect ? combo + 1 : 0`, `score' = score + (perfect ? 20 + min(10, combo·2) : 10)`, and `last` starts with `Perfect`/`Built` and includes the points. Checked with boundary 5/5.001/50/50.001.
+
+**SK3. Tower sequence invariants.** Over 400 random drops: lives remain in 0..3 and never increase; score never decreases; centers ≤ floors.length − 1; floors length = 1 + built count; combo ≥ 0; `newTower()` shape is exactly `{score:0, lives:3, centers:0, combo:0, floors:[0], last:'Ready'}`. Checked.
+
+**SK4. Skyline geometry.** `wind(seed, round) ∈ [−12, 12]`; `position(seed, round, elapsed) ∈ [−103, 103]` and finite for seeded values; `roundMs = 4000`, `floorWidth = 100`. Checked.
+
+**SK5. Verdict.** `verdict(a, b)` compares score, then centers; higher wins, exact tie in both is `Draw`; antisymmetric when swapping towers. Checked.
+
+**PA1–PA4 (server `Pairs`).** `pairs.ts` uses the same tower/round rules: at most two seats per room; room kind must match; reconnect tokens only attach to disconnected seats; rooms are deleted when the last member leaves or 15 s after close; rounds increment 0→19 and phase becomes `result` after round 19; `drop` is accepted only in `playing`, not paused, matching `round`/`start`, once per player, with `elapsed ∈ [0, 4150]` and `at ≤ roundMs`, clamping client `at` to at most 150 ms lag; a missing player rewinds/pauses and reconnect resumes. Hand proof from `handle`/`startRound`/`close`; `socialArcade.test.ts` drives a full 20-round room with pause/resume and checks both clients share state. **Note:** this is separate from the PvP room engine formalised in §12.
+
+**C13.** `land(newTower(), NaN)` takes the hit branch: offset is NaN, `offset > 50` is false, so it returns `Built +10` with `floors = [0, NaN]`. The precondition is finite `x` or `null`; server `drop` validates `m.at` finite and computes finite positions, so normal play never passes NaN. Checked in *counterexample: a NaN tower coordinate…*.
+
+## 7. Multiplayer PvP and Club — `multiplayer/*`, `server/roomCore.ts`, `server/clubCore.ts`
+
+### Protocol and scene (`protocol.ts`, `pvpScene.ts`, `clubProtocol.ts`)
+
+**MP1. Room codes.** `ROOM_CODE_LENGTH = 4`; alphabet has 32 chars excluding I, O, 0, 1. `normalizeRoomCode4` uppercases, strips non A–Z/0–9, slices to 4; result length ≤ 4 and normalisation is idempotent. `isValidRoomCode4` requires length 4 and every char in the alphabet; valid codes are fixed points of normalisation, but a normalised string can still be invalid (e.g. `IIII`). Checked.
+
+**MP2. Client parser.** `parseClientMessage` accepts raw JSON strings up to 4096 chars or plain objects; validates each message's field types/ranges; normalises and validates join codes; enforces reconnect token length 4..64 when present; strips unknown fields in returned values; rejects non-objects, arrays, bad types, bad side/quality, oversized raw strings. Checked: *normalizes room codes…* and `protocol.test.ts`.
+
+**MP3. Server parser.** `parseServerMessage` validates all message discriminants and field types, rejecting unknown `ShotQuality`/`MatchEndReason`, non-finite numbers, negative integers, non-array players, malformed shots, oversized strings; valid messages round-trip. Checked.
+
+**MP4. Cross-field validation is not enforced.** `parseServerMessage` accepts empty room code/token, `room_state` with 7 players/duplicate roles, and `match_start` with `deadlineAt < contactAt` or `perfectWindowMs > deadlineAt − contactAt`. `parseClubServerMessage` accepts duplicate `playerId`s. The client timing cue and shuttle then trust those fields; a malformed shot with `perfectWindowMs = 500` and `deadlineAt = 0` cues `precise` at `serverNow = 100`. Server output is trusted input; if a parser is ever exposed to untrusted input it must add cross-field checks. Checked: *counterexample: cross-field validation…* (C14).
+
+**MP5. Side mirrors.** `viewSide(side, host) = side`, `viewSide(side, guest) = opposite`, viewSide involution for both roles; `viewCornerX(side, guest) = −viewCornerX(side, host)`, host left = −2.25, right = +2.25. Checked.
+
+**MP6. Shuttle curve.** For finite shot times, `pvpShuttlePoint` is finite and `y ≥ 0.1`; at `contactAt` in host view the point is at `(viewCornerX(side,'host'), PVP_CONTACT_Y, targetZ)` with `targetZ = PVP_NEAR_Z` if target is host else `PVP_FAR_Z`; the guest view mirrors x and z; the curve is continuous at `t = 1`; progress clamps to 1.15 with linear descent. Checked: *keeps sides involutive…*.
+
+**MP7. Timing cue and countdown.** For a well-formed shot (`launchedAt ≤ contactAt ≤ deadlineAt`, `0 ≤ perfectWindowMs ≤ deadlineAt − contactAt`): cue is `closed` for null shot, wrong target, or `serverNow < launchedAt`; otherwise `precise ⇔ |now − contact| ≤ perfectWindowMs`, `open` when not precise and `|now − contact| ≤ deadlineAt − contactAt`, else `closed`; never open/precise after deadline. `pvpCountdownLabel`: null before start; positive remaining gives capped `ceil(remaining/1000)` from 1..5; remaining in `(−700, 0]` gives `'START!'`; ≤ −700 gives null. Checked over a 10 ms grid and boundaries. Depends on MP4 well-formedness.
+
+**MP8. Club codes and names.** Club codes are 4–6 chars from the same alphabet; `normalizeClubCode` trims and uppercases; `normalizePlayerName` trims and NFC-normalises; `isValidPlayerName` requires 2..16 code points, at least one non-whitespace/non-default-ignorable char, and rejects control, surrogate and bidi-control chars. Parser keeps invalid names/codes so the engine returns field-specific errors. Checked: *validates club names…* and `clubProtocol.test.ts`.
+
+**MP9. Club pose validation.** Parsed `club_state` requires finite bounded `x/z/yaw` (|x|,|z|≤1000, |yaw|≤1e6), boolean `moving`, action `idle|sipJuice`, optional non-negative safe-integer `sipSeq`; spoofed `playerId/name` are dropped. Checked.
+
+**MP10. Club server snapshots.** `parseClubServerMessage` validates `club_joined` code, selfId presence among players, ≤ 8 valid players, accepted errors, player poses and state updates; rejects unknown errors/malformed fields (leniency on duplicates in C14). Checked.
+
+### PvP room engine (`server/roomCore.ts`)
+
+**MR1. Room creation/join.** `create_room` produces a valid unique 4-char code, stores host slot, sends `room_created` + `room_state`; a second socket joins as guest; third gets `room_full`; two present players move `waiting → ready`; `currentShot` is null while not playing; `getRoomCount` tracks live rooms. Checked: *starts from alternating first serves…* and `pvp.integration.test.ts`.
+
+**MR2. Match start and alternation.** `ready` with both connected and ready calls `startMatch`: both receive identical `match_start`; `firstTurn` alternates host → guest each match via `nextStarter`; `shotId = 1` targets `firstTurn`; `seed` odd/even chooses side; `streak = 0`; ready/rematch flags clear. While only one is ready no match starts. Checked + TLC `Alternation`.
+
+**MR3. Swing accounting.** For the current target/connected shooter and matching shotId after `launchedAt`: quality is `perfect` when `|now − contact| ≤ perfectWindow + perfectCompensation`, `good` when within `goodWindow + networkCompensation`, else `early`/`late`; good/perfect increment `streak`, increment `shotId`, switch target, set `nextShot` with `launchedAt = serverNow`, `contactAt = launchedAt + round(base * max(0.53, 0.93^streak))` clamped to `minShotFlightMs`, `deadlineAt = contactAt + goodWindow(streak) + networkCompensation`, `perfectWindowMs = perfectWindow(streak) + perfectCompensation`, `from = pvpShuttlePoint(previous, 'host', serverNow)`; `side` is stored in host canonical coordinates via `viewSide`. Wrong shooter/shotId is ignored. Checked; TLC `ShotLifecycle` (shot exists iff playing).
+
+**MR4. Match end and rematch.** A `swing` outside the good window (late after grace, or early) broadcasts `shot_result` with `nextShot: null` then ends the match for the opposite role with reason `miss`; timer expiry does the same as a miss; `finished` clears `currentShot`, resets ready/rematch on live slots; both players sending `rematch` restarts and flips starter; a single rematch does nothing. Checked + TLC.
+
+**MR5. Disconnect, reconnect, cleanup.** `handleClose` keeps the slot in the room, marks `connected=false`, broadcasts state and starts a reconnect timer; rejoining with the matching token within grace clears the timer and resumes the same live `currentShot` without `match_start`; timeout removes the slot, ends a live match for the other player with `disconnect`, resets a non-playing room to `waiting`, and deletes the room when empty; leaving does the same; `handleClose` is idempotent per socket (worker forwards both `error` and `close`) because membership is removed on the first call. Checked: *starts from alternating first serves…*; idempotence hand proof + worker routing test.
+
+**MR6. TLA+-checked safety invariants (one room, MaxShot = 3, abstract grace timer).** Over all 447 reachable states (2108 generated, depth 17) TLC reports no error for `TypeOK`, `ConnectedExists` (`connected ⇒ present`), `ShotLifecycle` (`playing ⇔ shotId > 0`; live shot implies both slots + valid target; empty iff no slots), `FlagDiscipline` (no ready/rematch in playing; no ready in finished), `Alternation` (target is starter for odd shotId and other for even). See §12 and `formal/README.md`. **Not covered by TLC:** token secrecy/validation, network timing, multi-room map consistency, client reconnect UI, liveness/fairness (only safety state predicates are checked).
+
+**C9 / C10 (real PvP liveness bugs).** `join_room`'s reconnect branch broadcasts `room_state` and returns without re-checking whether the room should start:
+- **C9:** guest ready → guest disconnects → host ready → guest reconnects with token: both slots are present, connected and `ready = true` in state `ready`, but no `match_start` is sent; the room stays stuck. TLC `ReadyStartsMatch` produces the symmetric trace; real engine test includes `C9`.
+- **C10:** match ends → one player rematches → that player disconnects → the other rematches → first reconnects with token: state `finished` with both `connected` and `rematch = true`, no new match; TLC `RematchStartsMatch` gives the trace; real engine test includes `C10`.
+The same gap means fixing should call the existing start check after a successful reconnect (or a shared `maybeStartMatch` used by `ready`, `rematch`, and reconnect). Not changed in this audit PR; findings stay findings.
+
+### Club room engine (`server/clubCore.ts`)
+
+**MC1–MC4 (checked in `server/clubCore.test.ts` and `clubProtocol.test.ts`).** Membership is capped at 8; display names are validated and unique case-insensitively after NFC/trim; each member gets a distinct walkable arrival spot ≥ 1.5 m apart, reusing vacated spots; rooms survive creator leaves and are deleted after the last leave; reconnect with the right name + token reuses identity/pose, cancels the 15 s expiry, closes the previous socket without removing the member; expiry releases the name/position; each socket is limited to 25 messages per second (one rate-limit error at count 26, window resets after 1 s); poses are bounded and identity fields cannot be overwritten. Also `handleClose` is idempotent (membership removed first), and `remove` broadcasts before deleting an empty room from the map. Hand proof + tests listed; `multiplayer/club.integration.test.ts` covers WebSocket flow.
+
+## 8. Sunset Catch, charms, journal and saves
+
+### Fishing helpers (`fishing.hot.ts`, `fishing.ts`, `pond.hot.ts`)
+
+**SC1. Stars.** `fishingStars` returns 0 below 500, 1 at 500–799, 2 at 800–1199, 3 at ≥ 1200 (thresholds 500/800/1200), monotone, NaN → 0. Checked: *keeps scores, orders…*.
+
+**SC2. Orders, multiplier, frenzy.** `orderTarget`: giant 1, gold 2, otherwise 3; `orderProgress` counts the matching counters (`giant` sums all five giant counts, `combo` uses `bestCombo`); `fishingMultiplier`: 1 below combo 2, 1.5 at 2, 2 at ≥ 3; `frenzySeconds = max(0, ceil((frenzyUntil − elapsed)/1000))`, non-negative. Checked.
+
+**SC3. Hook entry.** `hookEntry(x,y,dx,dy,r)`: 0 when starting inside the circle; `Infinity` when moving away (`x·dx+y·dy ≥ 0`) or missing; otherwise a root in `[0,1]` whose point lies on the circle boundary. Checked over 500 seeded cases.
+
+**SC4. Puffer pulse.** `puffedAt` is true for puffer fish during 1150 ms of each 4000 ms cycle (`(elapsed + offset·550 + 4000) mod 4000 < 1150`), periodic with 4000 ms, false for non-puffer. Checked period/window samples; proof from modulo.
+
+**SC5. Fish radii.** `fishingRadius` positive; minnow radius decays linearly by 8 px over 20 s then stays; puffer puffing enlarges radius ×1.55; explicit `fish.radius` wins; `hookRadius` without effects/voyage mark/magnet equals `fishingRadius`. Checked.
+
+**SC6. Landing meter.** `fishingLandingPercent = floor(50·(min(1, pulled/goal) + min(1, cleanBeats/pullCount)))` is an integer in [0, 100]. Checked.
+
+**SC7. Pull counts.** `pullCount(run)` defaults to 2 and stage pulls are ≥ 2; `fishingPullGoal` positive. Checked/hand proof.
+
+**SC8. Stage definitions.** Every `pondRun(seed, festival, stage)` for stage 1..100 has a level, positive whole-second limit, at least one fish, valid metrics; out-of-range 101 throws. Checked. (Base free fishing uses stage 0 and skips this path.)
+
+**SC9. Star times and precision.** `starTime` is a positive integer, `starTime(3) ≥ starTime(2)`; `precisionStars` is a non-negative integer; `pondCount ≥ 0`; `pondStars ∈ {0,1,2,3}`. Checked for all 100 stages.
+
+**SC10. `pondStars` decision.** 0 when `!run.stage` or `pondCount < target`; otherwise 1 when `limit − elapsed < starTime(2)·1000`; else 2 + 1 when either `(left ≥ starTime(3)·1000 ∧ clean)` or `(precisionStars > 0 ∧ perfects ≥ precisionStars)`, where `clean = !lostGrip && !slips && !voyage?.errors`. Checked on stage 1 scenarios.
+
+**SC11. Journal loader.** `readJournal` keeps only positive safe-integer counts for known species, arrays of length 12 and 3 for marks/daily, and safe non-negative day/medals/prisms; invalid entries become 0 without throwing. Checked: *keeps journal routes…*.
+
+**SC12. Objectives.** Route objectives cover 12 distinct indices (4 spots × 3), value is clamped to `[0, target]`, `done ⇔ raw value ≥ target`; daily objectives are 3 and return 0/not-done for another day. Checked.
+
+**SC13. `finishTrip`.** Pure (does not mutate input); adds species counts; increments prisms once if `rareCaught`; updates route marks as max per index for non-voyage runs only; resets daily array on a new day; after adding values increments medals only if tasks were not all done before and all are done after (at most one medal per day/call). Checked: *keeps journal routes…* and `fishingJournal.test.ts`.
+
+**SC14. `fishLanded`.** Counts regular fish (sum of count excluding whale) excluding hazards/bonuses/visitors; voyage runs return `run.voyage.landings`. Checked in `fishingJournal.test.ts` and our trip test (9 regular fish).
+
+**SC15. Adventure route.** `adventureRoute` has 84 unique ids in 1..100; `stageNumber(id)` is its 1-based index for route ids (0 for unknown), `areaOf(id) ∈ 0..11` (floor(index/7)) for route ids; `areas` has 12 entries; unknown id gives 0 / −1 (precondition id ∈ route). Checked.
+
+**SC16. Rewards.** `rewardStages` has 25 entries, matching 25 charms; across unique reward stages `rewards(stage)` returns each charm id 1..25 exactly once; stage 100 grants both 24 and 25 (fixed duplicate reward source). `slotStages = [3,10,21]`; rings/rods tables have 7 rods and 12 pairs. Checked: *keeps the adventure route…*.
+
+**SC17. Gear invariants.** `charmRanks` has 25 entries clamped to 0..3 through valid saves/awards (not clamped if caller passes out-of-range ranks); slot count = 0/1/2/3 by owned count 0, 1–2, 3–5, ≥6; `gear.ids` length = slots, no duplicate non-null ids, every equipped id is owned; `gilded` length = slots; `owned` count = unique owned; `rodCell ∈ {8,9,10,27,28,29,30}` and never equals `charmCell` of an equipped owned charm (all charm cells do not include 9,10,27–30; cell 8 is only used by rod when count = 0 so no owned id 9); `charmCell` injective for 1..25; `awardCharm` progression never downgrades stars; `autoEquip` returns same slot length, owned unique subset, without mutating input. Checked over the full progression; existing `fishingCharms.test.ts` exhaustive 2300 3-slot combinations and effect tests.
+
+**SC18. Unlocking and playability.** `nextAdventure(emptyPond) = 1`; `canPlay(pond, id)` true only for route ids that are first or where the id or its previous route stage has stars; `nextAdventure` returns the first route stage with < 3 stars in order 0,1,2, and the last stage when all are 3; completing all route stages yields 3 stars and 25 maxed charm ranks. Checked: *keeps the adventure route…*.
+
+**SC19. Stepping invariants.** While stepping `pondRun` across stages 1,2,6,17,34,100 with varied deltas 0–100 ms and casts: phase is in the 9-value union; `0 ≤ elapsed ≤ limit`; motion, score, distance, hook coordinates finite; score/distance/combo/cleanBeats/pulled non-negative; counts non-negative integers; while not done, `0 ≤ carry < 10` (the while loop drains 10 ms steps). Checked.
+
+**SC20. Delta domain.** `stepFishing` first accumulates `max(0, delta)`; non-negative finite delta preserves SC19; **NaN delta** sets `carry = NaN`, after which every call fails the `carry >= 10` loop condition and the run freezes forever (C16). Checked in counterexample test. (Huge/Infinity delta would loop proportionally to `delta/10`; callers must pass a bounded finite frame delta.)
+
+**SC21. Save loader.** `decode` (via `createFishingStore().init`) validates version 1/2, sanitises photos to whitelisted `data:image/jpeg;base64,` giant keys, pond to 100 entries in {0,1,2,3}, ranks 0..3, setup enum, best safe positive, records/festival through readers, journal through `readJournal`, and masks curios to 3 bits. Valid save round-trips; store writes are serialised and coalesce updates made during an in-flight save (`fishingSave.test.ts`). Corrupt negative masks, init-order and NaN step are C15/C16. Checked.
+
+**C15 (damaged-save bitmasks).** `decode` uses `Number.isInteger(data.curios) ? data.curios & 7 : 0` and `readFestival` uses `Number.isInteger(saved?.album) ? saved.album & 31 : 0`. Since `-1 & 7 = 7` and `-1 & 31 = 31`, a damaged save with `curios: -1` or `album: -1` unlocks all three curios and all five album giants instead of sanitising to 0. Checked in *keeps the save loader bounded…*.
+
+**C16 (store lifecycle and NaN step).** `update` before `init` sets `dirty` and calls `flush`, which returns because storage is not set; `init` then overwrites `state` from storage, so the pre-init update is silently lost and `pending()` stays false. Calling `init` on a store that already loaded once and failing (`load` throws / bad JSON) leaves the previous `storage` attached, so later updates still write to the old adapter. `stepFishing(run, NaN)` freezes the run (SC20). Checked in the same counterexample test.
+
+## 9. Frame budget — `perf.ts`, `.hot.ts`
+
+**P1. Governor.** `level` only increases up to 3; `onLevel` fires once per step; only after 60 consecutive EMA-slow frames; frames `≤ 0` or `> 500` ms are skipped; EMA stays between seen samples. Proof: counters/reset logic; checked *steps one level down…*.
+
+**P2. Hot-path allocation ban.** `hot.test.ts` AST-scans every `**/*.hot.ts` (28 files at this commit: atmosphere, character, clubAvatars, courtMotion, festivalDock, fishing, fishingArt, fishingCharms, fishingShow, flight, giantShuttle, lagoon, lobbyCamera, mooredShip, outdoor, pond, pondArt, seaBreeze, shaderFx, social, tide, tunPose, voxelCatch, voxelParticles, voyage, voyageArt, voyageBoss, walkCamera) and fails on `new`, object/array literals, closures, nested functions/classes, template strings, spread inside function bodies. Scratch objects must be module scope. `docs/HOT-PATH.md` records the rule and the caveat that allocation absence is not a frame-time measurement.
+
+**P3. Voxel particles.** Living particles have `y ≥ 0.03`; dead ones are parked at alpha 0 and y = −10; alive count equals enabled, unexpired particles; `dt` is clamped to 50 ms. Checked: *keeps voxel particles above the floor…*.
+
+## 10. Controls, rewards, display
+
+**J1. Joystick.** Knob offset length ≤ 48 px; magnitude ∈ [0, 1]; `active ⇔ magnitude > 0`; vector length = magnitude; no direction change by clamping. Checked for 500 seeded inputs.
+
+**J2. World move.** `|(dx, dz)| = speed = min(1, |input|)`; forward `(0,1)` maps to camera forward; `heading = atan2(−dx, −dz)` matches movement; zero input returns speed 0 and camera heading. Checked.
+
+**Q1. Grip.** `readGrip` returns only `original`/`lilac`, never throws; saved value beats legacy; legacy only grants `lilac` for `status === 'equipped'`; damaged/missing falls back to `original`. Checked: *keeps the grip…*.
+
+**Q2. Trail palette.** `trailPaletteForGrip` returns `undefined` for missing/invalid hex; otherwise every rim/core channel ∈ [0, 1]. Checked.
+
+**T1. Targets.** `broken`/`bonus` only from a hit on an offered chosen side; `wrong` from an unchosen side; `graze` from a non-regular target hit without perfect timing. Checked.
+
+**T2. Target medals.** 4–6 Bronze, 7–8 Silver, ≥ 9 Gold; `needed` = next threshold − target count. Checked.
+
+**D1. Display curves.** `smoothStep ∈ [0, 1]`, symmetric `f(t)+f(1−t)=1`, endpoints 0/1; `cameraBlend ∈ [0, 1]`; `presentationAge ≤ 260` (within 1e-9 float tolerance) with real time, equals elapsed with reduced motion. Checked.
+
+**D2. Stroke phases.** `load/recover/swing/jump/jumpAtStrike ∈ [0, 1]`; `jump ≤ jumpAtStrike`; `miss` sign gives `swing = load = jump = 0`. Checked.
+
+## 11. Counterexamples
+
+| # | Witness | Verdict |
 |---|---|---|
-| **C1** | `at(300) = −100` sau khi ẩn 100…500 | `at` không phải hàm thuần của `t`: thời gian ẩn đã đóng bị trừ cả, kể cả phần sau `t`. Đồng hồ là đồng hồ hiển thị đơn điệu; chỉ gọi với mốc không giảm. `accepts(300) = false` vì mốc cũ hơn lần hiện cuối. |
-| **C2** | `resolveCourtGesture(18, 16) = swipe` nhưng `courtSwipeDirection(18)` là `undefined` | Swipe chéo được tính theo tổng quãng đi (24 px), không theo riêng ngang; `courtSwipeDirection` trả lời câu khác (cú giật ngang thuần). Không sửa. |
-| **C3** | `nightTargetForStreak(Infinity) = 0` | Chốt `Number.isFinite` coi chuỗi vô hạn là buổi chiều. Không tới được bằng đường chơi (chuỗi bị chặn bởi số cú đánh); nếu sau này có chuỗi vô hạn thật thì đêm sẽ bật ngược về ngày. |
-| **C4** | `cupLift = 1.065` tại 30 % ngụm | Vượt 1 tới 8 % là độ nhún cố ý của cốc; đừng dùng `cupLift` làm hệ số trộn bị chặn trên. |
-| **C5** | `formatGateRecord(Infinity) = 'BEST STREAK ×Infinity'` | Không tới được; nếu dữ liệu lưu hỏng thì bảng sẽ in "Infinity". |
-| **C6** | `constrain({x: 10.08, z: 22.5})` dừng trong ghế chờ ở `z = 22.65` | Xem §7. Không lọt vào bằng bước đi; cần xử lý nếu có dịch chuyển tức thời hoặc tải lại vị trí. |
-| **C7** | `summarize(feeds, shots)` ném khi `shots.length > feeds.length` | Điều kiện ngầm; nơi gọi phải ghép đúng cặp feed–shot. |
-| **C8** | `stepNightFactor` dừng sớm khi lệch ≤ 0.0005 | Bước nhảy tối đa có thể là 0.0005 dù `Δms/5200` nhỏ hơn; đừng dùng làm bất biến "mỗi bước ≤ Δms/5200" khi `Δms` rất nhỏ. |
+| **C1** | After hiding at 100 and showing at 500: `at(300) = −100`, `accepts(300) = false`. | `at(t)` is not a pure function of `t`: hidden time is subtracted even for timestamps before the hidden span. Clock is a monotone display clock; call only with non-decreasing timestamps. |
+| **C2** | `resolveCourtGesture(18, 16)` is a swipe, `courtSwipeDirection(18)` is `undefined`. | Swipe uses total travel ≥ 24 px, not horizontal-only; the two helpers answer different questions. Not changed. |
+| **C3** | `nightTargetForStreak(Infinity) = 0`. | Non-finite streak is treated as afternoon by `Number.isFinite` guard; unreachable via finite gameplay counts, would flip night back to day if true infinite streaks existed. |
+| **C4** | At 30 % of the sip, `cupLift = 1.065` (peak 1.08). | Intentional 8 % cup overshoot; do not use `cupLift` as a clamped blend factor. |
+| **C5** | `formatGateRecord(Infinity) = 'BEST STREAK ×Infinity'`. | Corrupt saved streak prints "Infinity"; guard/clamp at save boundary if untrusted. |
+| **C6** | `constrain({x:10.08,z:22.5}, true)` → `(10.08, 22.65)` inside waiting bench; expanded map: `constrain({x:−27.6,z:17.17}, true)` → z 25.45 inside expanded festival prop; seeded fuzz finds 105/50,000 pockets. | Teleport/load can land inside an obstacle when projected into a narrow gap or against a region edge (push-out and clamp alternate). Normal walking steps are ≤ 0.285 m and never enter these gaps. Validate saved positions against `solids.open` after projection. |
+| **C7** | `summarize(feeds, shots)` throws when `shots.length > feeds.length` (`feeds[index]` undefined). | Implicit equal-length pairing; callers must pair feeds and shots. |
+| **C8** | `stepNightFactor` snaps when `|diff| ≤ 0.0005`, so a step can be 0.0005 even when `Δms/5200` is smaller. | Do not claim a strict per-step `≤ Δms/5200` bound for tiny Δms. |
+| **C9** | PvP room: guest ready → guest close → host ready → guest reconnect token → `room_state` is `ready` with both connected & ready, no `match_start`. | **Real liveness bug** in `server/roomCore.ts` reconnect branch; TLC `ReadyStartsMatch` violation + real engine test *C9*. Fix belongs in product code (re-run start check after reconnect). |
+| **C10** | PvP room: match finished → guest rematches → guest close → host rematches → guest reconnect token → `room_state` is `finished` with both connected & rematch true, no new match. | **Real liveness bug**; same reconnect gap; TLC `RematchStartsMatch` + real engine test *C10*. |
+| **C11** | `canAfford({xu:4}, 4.9) = false` but `spend({xu:4}, 4.9) = {wallet:{xu:0}, ok:true}`. | `canAfford` compares unfloored price; `spend` floors price first. Shop prices are integers so UI path hides it; make `canAfford` floor/clamp the same way or reject fractional prices. |
+| **C12** | `smashTap(0.6, NaN)` → `{hit:true, line:undefined}`; `beatTap(0.6, 0, NaN).line` undefined; `npcLine(npc, NaN)`/`randomWish(NaN)` undefined; `beatFinished(10)` → `{total:8, text:'10/8 nhịp'}`; `questProgress({step:99,done:false})` all ✓; `fishRingProgress(0,0)` NaN; `createWallet(NaN).xu` NaN. | Seeded counters are assumed finite integers; hit counts assumed 0..8; step assumed within 0..8; duration > 0; wallet input finite. Unreachable from normal loops but breaks the declared `string`/`number` contracts at untrusted boundaries. |
+| **C13** | `land(newTower(), NaN)` → `{score:10, floors:[0, NaN], last:'Built +10'}`. | `NaN > 50` is false, so invalid coordinate takes the hit branch. Server `drop` validates finite `m.at`; validate at any new boundary. |
+| **C14** | `parseServerMessage` accepts `roomCode:''`, `reconnectToken:''`, `room_state` with 7 players, `match_start` with `contactAt:50, launchedAt:100, deadlineAt:0, perfectWindowMs:500`; `pvpTimingCue(shot,'host',100)` returns `precise` past deadline; `parseClubServerMessage` accepts duplicate `playerId`s. | Parsers enforce per-field types but not cross-field invariants. Fine while only the trusted server feeds them; malformed input would break timing/cue assumptions. Add cross-field validation if exposed. |
+| **C15** | Save `{curios:-1, festival:{album:-1,motor:false}}` decodes to `curios:7`, `album:31`; `readFestival('{"album":-1}')` → `{motor:false, album:31}`. | JavaScript bitmask on negative integers sets all bits, unlocking all curios/album giants from a damaged save. Require non-negative safe integer before masking. |
+| **C16** | `store.update({best:5})` before `await store.init(adapter)` → after init `read().best = 0`, nothing saved; failed second `init` leaves old storage active and later updates written to it; `stepFishing(run, NaN)` sets `carry = NaN` and freezes the run permanently. | Init-before-update is an undocumented lifecycle precondition (and failed re-init does not disable writes); fishing step delta must be finite and bounded. |
+| **C17** | `sectorAt(10, path, 0) = −1`; `countdownSeconds(100, 0) = Infinity`; mutating a custom track after first `trackLength` leaves stale cached length while `pointAt` reads new vertices; `pointAt(0, [])` throws; `finishEta` with `step ≤ 0` never terminates. | Implicit domains/caching preconditions in `grandPrix.ts`: non-empty immutable track arrays, `sectors ≥ 1`, `stepMs > 0`, `step > 0`. |
 
-## 12. Đối chiếu nhanh
+## 12. Formal verification — TLA+ PvP room model
 
-| Tệp | Bất biến | Bài kiểm |
+- **Tool:** TLA+ tools v1.8.0 (`tla2tools.jar`, SHA-256 `23fd7a13…28d091d`), TLC model checker, Java 21.
+- **Files:** `formal/PvpRoom.tla`, `formal/PvpRoom.cfg`, `formal/PvpRoom-ready.cfg`, `formal/PvpRoom-rematch.cfg`, `formal/check.sh`, `formal/README.md`.
+- **Command:** `bash formal/check.sh` (downloads the pinned jar into ignored `formal/.tla/` if absent) and `bash formal/check.sh --findings`.
+- **Bounds and assumptions:** one room, two roles, `MaxShot = 3` (shotId/streak bounded by 3), reconnect grace timer abstracted as a nondeterministic `Timeout` enabled only while disconnected, reconnect token assumed valid, network/token secrecy and multi-room map not modeled.
+- **Passed (all reachable states, 447 distinct / 2108 generated, depth 17):** `TypeOK`, `ConnectedExists`, `ShotLifecycle`, `FlagDiscipline`, `Alternation`.
+- **Failed (exact TLC counterexamples):** `ReadyStartsMatch` (C9 trace: `NewRoom → Join(guest) → SetReady(host,TRUE) → Disconnect(host) → SetReady(guest,TRUE) → Reconnect(host)`) and `RematchStartsMatch` (C10 trace shown by `--findings`). Both are reproduced on the real engine in `src/invariants.test.ts`.
+- **Why TLA+:** event ordering in the room engine is where a plain unit test reached only one interleaving; TLC checks every interleaving in the bounded state space. Pure arithmetic modules use hand proofs plus exhaustive/seeded checks because they have no interleaving.
+- **Sync commit:** `236a5d4`. If `server/roomCore.ts` changes, update the action table in `formal/README.md` and re-run both modes before moving the commit forward.
+
+## 13. Quick reference
+
+| File | Invariants | Tests |
 |---|---|---|
-| `game.ts` | G1–G8 | *sorts every contact instant…*, *never scores more…*, *counts corners…* |
-| `rally.ts` | R1–R20 | *adds exactly lastPointsDelta…*, *keeps clutchSave…*, *never ends the endless rally…*, *always terminates…*, *reports the streak…*, *stamps the exact miss reason…*, *narrows windows…*, *keeps the prediction floor…*, *holds the Fire Smash shuttle…* |
+| `game.ts` | G1–G10 | *sorts every contact instant…*, *never scores more…*, *counts corners…*, *keeps every generated rally feed…* |
+| `rally.ts` | R1–R22 | *adds exactly lastPointsDelta…*, *keeps clutchSave…*, *never ends the endless rally…*, *always terminates…*, *reports the streak…*, *stamps the exact miss reason…*, *narrows windows…*, *keeps the prediction floor…*, *holds the Fire Smash shuttle…*, *keeps every generated rally feed…*, *marks line calls…* |
 | `courtClock.ts` | K1–K4 | *subtracts hidden time only…*, *counterexample: at(t) is not a pure function…* |
 | `courtGesture.ts` | S1–S3 | *returns exactly one outcome…*, *counterexample: a diagonal swipe…* |
 | `feel.ts` | F1–F5 | *bounds near-miss freeze…* |
-| `atmosphere.hot.ts` | A1–A3 | *bounds the night target…* |
-| `outdoor.ts` | O1–O6 | *ramps lanterns monotonically…*, *keeps visitors on their own path…*, *overshoots the juice cup…* |
-| `walkmap.ts` | W1–W11 | *always projects into a walkable rectangle…*, *stands every prop…*, *opens the facade…*, *caps the camera…*, *raises the gangway…*, *counterexample: a teleported point…* |
-| `walkCamera.hot.ts` | V1–V2 | *covers the full ±π/2 elevation range…*, *clips the ship rig…* |
-| `giantShuttle.hot.ts` | V3, R20 | *holds the Fire Smash shuttle…* |
-| `perf.ts`, `voxelParticles.hot.ts` | P1–P3 | *steps one level down…*, *keeps voxel particles…* |
-| `joystick.ts` | J1–J2 | *keeps the joystick knob…* |
-| `grip.ts` | Q1–Q2 | *keeps the grip on two settings…* |
-| `targets.ts` | T1–T2 | *awards targets only…* |
-| `highlight.ts`, `stroke.ts` | D1–D2 | *mirrors smoothStep…* |
+| `atmosphere.hot.ts` | A1–A5 | *bounds the night target…*, *resolves pointer modes…* |
+| `outdoor.ts` | O1–O7 | *ramps lanterns monotonically…*, *keeps visitors on their own path…*, *overshoots the juice cup…*, *resolves pointer modes…* |
+| `walkmap.ts` | W1–W15 | *always projects…*, *stands every prop…*, *opens the facade…*, *caps the camera…*, *raises the gangway…*, *keeps every walkable rect…*, *counterexample:… C6* |
+| `walkCamera.hot.ts`, `lobbyCamera.hot.ts`, `inputMode.ts`, `courtMotion.hot.ts`, `seaBreeze.hot.ts` | V1–V7 | *covers the full ±π/2…*, *clips the ship rig…*, *resolves pointer modes…*, `lobbyCamera.test.ts`, `seaBreeze.test.ts` |
+| `grandPrix.ts` | GP1–GP14 | *keeps the loop closed…*, *bounds slope…*, *rolls only on the stunt drop…*, *counterexample: zero sectors…* |
+| `cityGame.ts` | CG1–CG13 | *keeps the wallet…*, *advances the quest…*, *clamps the timing ring…*, *counterexample: fractional price…* |
+| `five.ts`, `skyline.ts`, `server/pairs.ts` | BG1–BG4, SK1–SK5, PA1–PA4 | *rejects illegal Five histories…*, *keeps Skyline towers…*, *counterexample: a NaN tower…*, `socialArcade.test.ts` |
+| `multiplayer/protocol.ts`, `pvpScene.ts`, `clubProtocol.ts` | MP1–MP10 | *normalizes room codes…*, *keeps sides involutive…*, *validates club names…*, *counterexample: cross-field validation…*, `protocol.test.ts`, `clubProtocol.test.ts` |
+| `server/roomCore.ts` | MR1–MR6, C9–C10 | *starts from alternating first serves…*, *counterexample: a mid-ready reconnect…*, *counterexample: a finished-room rematch…*, `pvp.integration.test.ts`, **TLC** |
+| `server/clubCore.ts` | MC1–MC4 | `server/clubCore.test.ts`, `club.integration.test.ts` |
+| `fishing.hot.ts`, `fishing.ts`, `pond.hot.ts` | SC1–SC10, SC19–SC21 | *keeps scores, orders…*, *keeps pond targets…*, *keeps every fishing run…*, `fishing.test.ts`, `voyageBoss.test.ts` |
+| `fishingJournal.ts`, `adventure.ts`, `fishingCharms.ts`, `fishingSave.ts` | SC11–SC21, C15–C16 | *keeps journal routes…*, *keeps the adventure route…*, *keeps the save loader bounded…*, `fishingJournal.test.ts`, `adventure.test.ts`, `fishingCharms.test.ts`, `fishingSave.test.ts` |
+| `perf.ts`, `.hot.ts`, `voxelParticles.hot.ts` | P1–P3 | *steps one level down…*, `hot.test.ts`, *keeps voxel particles above the floor…* |
+| `joystick.ts`, `grip.ts`, `targets.ts`, `highlight.ts`, `stroke.ts` | J1–J2, Q1–Q2, T1–T2, D1–D2 | *keeps the joystick knob…*, *keeps the grip…*, *awards targets…*, *mirrors smoothStep…* |
 
-Những điều ghi "tay" không có bài: G9, R8, R17, R18, O6, W9, và các hằng số cảnh (bệ sân, mái, hàng rào, neo tàu). Đó là việc còn lại nếu muốn đóng kín danh sách.
+## 14. What remains outside this pass
+
+- React UI state and event handlers (`App.tsx`, `SunsetCatch.tsx`, `FiveBoard.tsx`, `cityUi.tsx`, `ArcadeHub.tsx`) and DOM-only helpers (`fishingFrames.ts`).
+- Scene-building geometry not reducible to tables: `court.ts`, `walkway.ts`, `lobby.ts`, `venue.ts`, `city.ts` mesh placement, Babylon materials/shaders; covered only where they consume the pure rules above and by existing `grandPrixLand.test.ts`/`underwaterTrack.test.ts`/`staticModuleModels.test.ts` checks.
+- Audio scheduling (`audio.ts`), network transport/backoff timing and browser/device performance.
+- Physical feel constants (court sizing, camera distances, arena visual heights) beyond the bounds listed here.
