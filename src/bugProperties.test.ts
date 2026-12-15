@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { pondStages, regionSize } from './pond.hot'
-import { boostHeld, raceStickControls } from './grandPrix'
+import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
 
 // Same LCG family as makeFeeds and invariants.test.ts, so every seeded run is reproducible.
@@ -113,6 +113,95 @@ describe('fixed bug property — touch race controls (e393efa)', () => {
       }
       expect(boostHeld(false, true), 'pad boost alone must survive the keyboard sync').toBe(true)
     }
+  })
+})
+
+describe('fixed bug property — race chase camera crest clearance (479e268)', () => {
+  it('stays within 0.25 m below the true chair-or-crest clearance, never rises above it, and treats negative distance as zero (seed 0x479e, 120 trials)', () => {
+    const next = seeded(0x479e)
+    // Independent oracle for a raw polyline: y is linear between vertices, so the
+    // true window peak is at a window end or at a vertex inside the window.
+    const truePeak = (s: number, dist: number, points: readonly TrackPoint[]) => {
+      const behind = Math.max(0, dist)
+      const length = trackLength(points)
+      const start = s - behind
+      let peak = Math.max(pointAt(start, points).y, pointAt(s, points).y)
+      let walked = 0
+      for (let i = 0; i < points.length; i++) {
+        for (const copy of [-1, 0, 1]) {
+          const at = walked + copy * length
+          if (at >= start - 1e-9 && at <= s + 1e-9) peak = Math.max(peak, points[i].y)
+        }
+        walked += Math.hypot(points[(i + 1) % points.length].x - points[i].x, points[(i + 1) % points.length].y - points[i].y, points[(i + 1) % points.length].z - points[i].z)
+      }
+      return peak
+    }
+    for (let trial = 0; trial < 120; trial++) {
+      const corners = Math.floor(next() * 4) + 3
+      const points: TrackPoint[] = []
+      for (let i = 0; i < corners; i++) {
+        const angle = (i / corners) * Math.PI * 2
+        points.push({ x: Math.cos(angle) * (8 + next() * 30), z: Math.sin(angle) * (8 + next() * 30), y: -6 + next() * 22 })
+      }
+      const length = trackLength(points)
+      const s = next() * length
+      const dist = next() * 14 - 2
+      const chairY = -8 + next() * 26
+      const height = 1 + next() * 3
+      const clearance = 0.4 + next() * 2
+      const expected = Math.max(chairY + height, truePeak(s, dist, points) + clearance)
+      const cam = chaseCamY(s, dist, chairY, points, height, clearance)
+      expect(cam, 'the 1 m sampled peak may sit up to 0.25 m under the true crest').toBeGreaterThanOrEqual(expected - 0.25)
+      expect(cam, 'the camera must not lift above the true chair-or-crest target').toBeLessThanOrEqual(expected + 1e-9)
+      expect(cam).toBeGreaterThanOrEqual(chairY + height - 1e-12)
+      expect(chaseCamY(s, -Math.abs(dist), chairY, points, height, clearance)).toBeCloseTo(chaseCamY(s, 0, chairY, points, height, clearance), 12)
+      if (chairY >= truePeak(s, dist, points) + clearance - height) expect(cam, 'a high chair keeps the plain chair offset').toBeCloseTo(chairY + height, 9)
+    }
+
+    // The shipped loop: every seeded lap position clears the deck the camera looks across.
+    const length = trackLength(grandPrixPath)
+    for (let trial = 0; trial < 40; trial++) {
+      const s = next() * length
+      const chairY = pointAt(s).y + 0.09
+      let peak = -Infinity
+      for (let back = 0; back <= raceCamBack; back += 0.01) peak = Math.max(peak, pointAt(s - back).y)
+      const cam = chaseCamY(s, raceCamBack, chairY)
+      expect(cam).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-9)
+      expect(cam, 'the 1 m sampling stays within 0.25 m of the dense deck peak').toBeGreaterThanOrEqual(Math.max(chairY + raceCamHeight, peak + raceCamClearance) - 0.25)
+    }
+
+    const flat: TrackPoint[] = [{ x: 0, z: 0, y: 2 }, { x: 10, z: 0, y: 2 }, { x: 10, z: 10, y: 2 }, { x: 0, z: 10, y: 2 }]
+    expect(chaseCamY(3, raceCamBack, 2.09, flat)).toBeCloseTo(2.09 + raceCamHeight, 9)
+    // A 10 m spike on a 20 m loop: the 7 m camera window behind the chair covers the peak exactly.
+    const crested: TrackPoint[] = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 10 }, { x: 0, z: 0, y: 0 }]
+    const sCrest = 17
+    const chair = pointAt(sCrest, crested).y + 0.09
+    expect(chair + raceCamHeight, 'the crest sits above the plain chair offset').toBeLessThan(10 + raceCamClearance)
+    expect(chaseCamY(sCrest, raceCamBack, chair, crested)).toBeGreaterThanOrEqual(10 + raceCamClearance - 1e-9)
+  })
+})
+
+describe('fixed bug property — post-splash rock clearance (236a5d4)', () => {
+  it('keeps every lap-fraction rock outside the 20 m after a splashdown and removes exactly the ones inside it (seed 0x236a, 120 trials)', () => {
+    const next = seeded(0x236a)
+    let removed = 0
+    for (let trial = 0; trial < 120; trial++) {
+      const corners = 4 + Math.floor(next() * 4)
+      const points: TrackPoint[] = []
+      for (let i = 0; i < corners; i++) {
+        const angle = (i / corners) * Math.PI * 2
+        points.push({ x: Math.cos(angle) * (20 + next() * 40), z: Math.sin(angle) * (20 + next() * 40), y: SEA_Y - 8 + next() * 24 })
+      }
+      const length = trackLength(points)
+      const inSplash = (s: number) => pointAt(s, points).y < SEA_Y && pointAt(s - rockFreeAfterSplash, points).y >= SEA_Y
+      const candidates = Array.from({ length: 11 }, (_, i) => length * (0.07 + 0.08 * i))
+      const expected = candidates.filter((s) => !inSplash(s))
+      const rocks = rockObstacles(points)
+      for (const rock of rocks) expect(inSplash(rock.s), `rock at s=${rock.s.toFixed(1)} sits in the splash zone`).toBe(false)
+      expect(rocks.map((rock) => rock.s)).toEqual(expected)
+      removed += candidates.length - expected.length
+    }
+    expect(removed, 'the generated tracks must exercise the splash-zone filter').toBeGreaterThan(0)
   })
 })
 
