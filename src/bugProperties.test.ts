@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { pondStages, regionSize } from './pond.hot'
-import { boostHeld, raceStickControls } from './grandPrix'
+import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, trackLength, type TrackPoint } from './grandPrix'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
 
 // Same LCG family as makeFeeds and invariants.test.ts, so every seeded run is reproducible.
@@ -113,6 +113,62 @@ describe('fixed bug property — touch race controls (e393efa)', () => {
       }
       expect(boostHeld(false, true), 'pad boost alone must survive the keyboard sync').toBe(true)
     }
+  })
+})
+
+describe('fixed bug property — race chase camera crest clearance (479e268)', () => {
+  it('rides at chair height plus the offset, lifts to clear the highest deck between camera and chair, and never dips below either (seed 0x479e, 120 trials)', () => {
+    const next = seeded(0x479e)
+    const sampledPeak = (s: number, dist: number, points: readonly TrackPoint[]) => {
+      const behind = Math.max(0, dist)
+      const steps = Math.max(1, Math.ceil(behind))
+      let peak = -Infinity
+      for (let i = 0; i <= steps; i++) peak = Math.max(peak, pointAt(s - behind + (behind * i) / steps, points).y)
+      return peak
+    }
+    for (let trial = 0; trial < 120; trial++) {
+      const corners = Math.floor(next() * 4) + 3
+      const points: TrackPoint[] = []
+      for (let i = 0; i < corners; i++) {
+        const angle = (i / corners) * Math.PI * 2
+        points.push({ x: Math.cos(angle) * (8 + next() * 30), z: Math.sin(angle) * (8 + next() * 30), y: -6 + next() * 22 })
+      }
+      const length = trackLength(points)
+      const s = (next() * 4 - 1) * length
+      const dist = next() * 14 - 2
+      const chairY = -8 + next() * 26
+      const height = 1 + next() * 3
+      const clearance = 0.4 + next() * 2
+      const peak = sampledPeak(s, dist, points)
+      const cam = chaseCamY(s, dist, chairY, points, height, clearance)
+      expect(cam).toBeCloseTo(Math.max(chairY + height, peak + clearance), 9)
+      expect(cam).toBeGreaterThanOrEqual(chairY + height - 1e-12)
+      expect(cam).toBeGreaterThanOrEqual(peak + clearance - 1e-12)
+      expect(chaseCamY(s, -Math.abs(dist), chairY, points, height, clearance)).toBeCloseTo(chaseCamY(s, 0, chairY, points, height, clearance), 12)
+      if (chairY <= peak + clearance - height) expect(cam, 'a crest between camera and chair lifts the camera').toBeCloseTo(peak + clearance, 9)
+      if (chairY >= peak + clearance - height) expect(cam, 'a high chair keeps the plain chair offset').toBeCloseTo(chairY + height, 9)
+    }
+
+    // The shipped loop: every seeded lap position clears the deck the camera looks across.
+    const length = trackLength(grandPrixPath)
+    for (let trial = 0; trial < 40; trial++) {
+      const s = next() * length
+      const chairY = pointAt(s).y + 0.09
+      const peak = sampledPeak(s, raceCamBack, grandPrixPath)
+      const cam = chaseCamY(s, raceCamBack, chairY)
+      expect(cam).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-9)
+      expect(cam).toBeGreaterThanOrEqual(peak + raceCamClearance - 1e-9)
+      expect(cam).toBeCloseTo(Math.max(chairY + raceCamHeight, peak + raceCamClearance), 9)
+    }
+
+    const flat: TrackPoint[] = [{ x: 0, z: 0, y: 2 }, { x: 10, z: 0, y: 2 }, { x: 10, z: 10, y: 2 }, { x: 0, z: 10, y: 2 }]
+    expect(chaseCamY(3, raceCamBack, 2.09, flat)).toBeCloseTo(2.09 + raceCamHeight, 9)
+    // A 10 m spike on a 20 m loop: the 7 m camera window behind the chair covers the peak exactly.
+    const crested: TrackPoint[] = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 10 }, { x: 0, z: 0, y: 0 }]
+    const sCrest = 17
+    const chair = pointAt(sCrest, crested).y + 0.09
+    expect(chair + raceCamHeight, 'the crest sits above the plain chair offset').toBeLessThan(10 + raceCamClearance)
+    expect(chaseCamY(sCrest, raceCamBack, chair, crested)).toBeGreaterThanOrEqual(10 + raceCamClearance - 1e-9)
   })
 })
 
