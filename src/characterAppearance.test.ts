@@ -153,6 +153,41 @@ describe('Character Studio appearance', () => {
     }
   })
 
+  it('covers both animated thighs for dresses and representative separates', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      const root = new TransformNode('player', scene)
+      const athlete = makeAthlete(scene, makeGeometry(scene), root, true)
+      const thighs = scene.meshes.filter(mesh => mesh.name === 'shorts leg')
+      expect(thighs).toHaveLength(2)
+      const looks = [
+        { ...defaults, original: false as const, gender: 'female' as const, dress: 'casual-dress' },
+        { ...defaults, original: false as const, gender: 'female' as const, dress: 'summer-dress' },
+        { ...defaults, original: false as const, gender: 'female' as const, dress: 'elegant-dress' },
+        { ...defaults, original: false as const, gender: 'female' as const, dress: 'sports-dress' },
+        { ...defaults, original: false as const, bottom: 'leggings' },
+      ]
+      for (const look of looks) {
+        athlete.setAppearance(look)
+        const coverage = scene.transformNodes.filter(node => node.name === 'cosmetic bottoms')
+        expect(coverage).toHaveLength(2)
+        for (let step = 0; step < 3; step++) {
+          athlete.walk(step * .4, true)
+          athlete.pose(step * 90)
+          for (const thigh of thighs) {
+            const covering = coverage.find(node => node.parent === thigh)
+            expect(covering).toBeDefined()
+            expect(covering!.getChildMeshes().length).toBeGreaterThan(0)
+            expect(covering!.getChildMeshes().every(mesh => mesh.isVisible)).toBe(true)
+          }
+        }
+      }
+    } finally {
+      engine.dispose()
+    }
+  })
+
   it('keeps the playing pose and equipped racket while rebuilding and disposing cosmetic meshes', () => {
     const engine = new NullEngine()
     try {
