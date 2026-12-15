@@ -382,6 +382,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   }
 
   const skirt = a.bottom === 'skirt'
+  const bareLeg = dressOn || skirt
   const cargo = a.bottom === 'cargo-pants'
   const flared = a.bottom === 'flared-trousers'
   const leggings = a.bottom === 'leggings'
@@ -443,7 +444,7 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
 
   for (const { thigh, calf, foot } of rig.legs) {
     group('cosmetic bottoms', thigh, box => {
-      box(dressOn ? dress : skirt ? skin : bottom, [0, 0, 0, skirt ? .143 : .198, 1, skirt ? .143 : .198])
+      box(bareLeg ? skin : bottom, [0, 0, 0, bareLeg ? .143 : .198, 1, bareLeg ? .143 : .198])
       if (dressOn) return
       if (a.bottom === 'sports-shorts') box(hem, [0, -.4, 0, .205, .109, .205])
       if (a.bottom === 'jeans') box(hem, [.079, .284, -.103, .036, .25, .015])

@@ -162,7 +162,7 @@ describe('Character Studio appearance', () => {
       const thighs = scene.meshes.filter(mesh => mesh.name === 'shorts leg')
       expect(thighs).toHaveLength(2)
       const looks = [
-        { ...defaults, original: false as const, gender: 'female' as const, dress: 'casual-dress' },
+        { ...defaults, original: false as const, gender: 'female' as const, dress: 'casual-dress', bottom: 'jeans' },
         { ...defaults, original: false as const, gender: 'female' as const, dress: 'summer-dress' },
         { ...defaults, original: false as const, gender: 'female' as const, dress: 'elegant-dress' },
         { ...defaults, original: false as const, gender: 'female' as const, dress: 'sports-dress' },
@@ -180,6 +180,9 @@ describe('Character Studio appearance', () => {
             expect(covering).toBeDefined()
             expect(covering!.getChildMeshes().length).toBeGreaterThan(0)
             expect(covering!.getChildMeshes().every(mesh => mesh.isVisible)).toBe(true)
+            expect(covering!.getChildMeshes()[0].material?.name).toBe(look.dress !== 'none' || look.bottom === 'skirt'
+              ? 'cosmetic ' + look.skin : 'cosmetic ' + look.bottomColor)
+            expect(covering!.getChildMeshes()[0].getBoundingInfo().boundingBox.extendSize.x * 2).toBeCloseTo(look.dress !== 'none' || look.bottom === 'skirt' ? .143 : .198)
           }
         }
       }
