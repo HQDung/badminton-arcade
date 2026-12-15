@@ -43,7 +43,7 @@ export type ServerMessage =
   | { type: 'shot_result'; shotId: number; hitter: PlayerRole; side: Side; quality: ShotQuality; nextShot: NextShot | null; streak: number }
   | { type: 'match_end'; winner: PlayerRole; reason: MatchEndReason; streak: number }
   | { type: 'pong'; clientAt: number; serverAt: number }
-  | { type: 'error'; code: string; message: string }
+  | { type: 'error'; code: string; message: string; reason?: string }
 
 export type ParseResult<T> =
   | { ok: true; value: T }
@@ -308,10 +308,14 @@ export function parseServerMessage(raw: unknown): ParseResult<ServerMessage> {
       return { ok: true, value: { type: 'pong', clientAt: msg.clientAt, serverAt: msg.serverAt } }
 
     case 'error':
-      if (typeof msg.code !== 'string' || typeof msg.message !== 'string') {
+      if (typeof msg.code !== 'string' || typeof msg.message !== 'string' ||
+          (msg.reason !== undefined && typeof msg.reason !== 'string')) {
         return { ok: false, error: 'Invalid error message' }
       }
-      return { ok: true, value: { type: 'error', code: msg.code, message: msg.message } }
+      return {
+        ok: true,
+        value: { type: 'error', code: msg.code, message: msg.message, ...(msg.reason === undefined ? {} : { reason: msg.reason }) },
+      }
 
     default:
       return { ok: false, error: 'Unsupported server message type' }

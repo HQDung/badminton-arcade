@@ -493,15 +493,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
-    // During a Grand Prix race the camera rides just behind and above the
-    // driver's seat, close to a first-person view over the wheelchair.
+    // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
       const pose = walkway?.racerPose()
       if (pose) {
-        // Stay tight to the chair heading so steering turns the view with
-        // the chair; only a light ease keeps the frame from jerking.
+        // Ease the chase heading through corners instead of snapping to the
+        // track yaw, so the view sweeps instead of jerking.
         if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
-        else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt, 8)
+        else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt)
         const fx = Math.sin(raceCamYaw)
         const fz = Math.cos(raceCamYaw)
         const back = raceCamBack
@@ -519,11 +518,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const targetY = chaseCamY(pose.dist, dist, pose.y)
         const rate = targetY > raceCamY ? 18 : 2.5
         raceCamY += (targetY - raceCamY) * (1 - Math.exp(-frameDt * rate))
-        camera.position.set(pose.x - fx * dist, raceCamY, pose.z - fz * dist)
-        const lookX = pose.x + fx * 10 - camera.position.x
-        const lookY = pose.y + 1.1 - camera.position.y
-        const lookZ = pose.z + fz * 10 - camera.position.z
-        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
+        // On the stunt run the camera rolls with the deck: its height and
+        // look target swing round the chair and the view turns with them.
+        const sinRoll = Math.sin(pose.roll)
+        const cosRoll = Math.cos(pose.roll)
+        const height = raceCamY - pose.y
+        camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
+        const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
+        const lookY = pose.y + cosRoll * 1.1 - camera.position.y
+        const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
+        // Babylon's camera roll runs opposite to the deck's, hence the sign.
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll)
       }
     }
     dirty = true
@@ -1011,7 +1016,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function travelTo(target: Point, finish: (arrived: boolean) => void) {
-    if (!open) return finish(false)
+    if (!open) {
+      // Tapped before the walkway finished building (an early Fish / Race /
+      // Ship tap or the ?catch=voxel auto-walk on a cold start): start the
+      // build and take the trip once it opens, instead of dropping the tap.
+      warm()
+      walkwayReady.then(() => {
+        if (!open) return finish(false)
+        travelTo(target, finish)
+      }).catch(() => finish(false))
+      return
+    }
     skipIntro()
     move(target.x, target.z)
     if (!walk.waypoints.length) return finish(false)

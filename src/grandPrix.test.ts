@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rockBlocks, rockObstacles, sectorAt,
-  sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
+  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
+  seaSurfaceAlpha, sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
@@ -155,6 +155,13 @@ describe('grand prix track', () => {
     expect(driftLat(1.2, 0, -1, 0.5, 0)).toBeLessThan(1.2)
     // Steering outward on the line does not move a stopped chair.
     expect(driftLat(streetHalfWidth, 0, 1, 0.5, 0)).toBeCloseTo(streetHalfWidth, 6)
+  })
+
+  it('leaves the water entry clear of boulders', () => {
+    for (const { s } of rockObstacles()) {
+      const justSplashed = pointAt(s).y < SEA_Y && pointAt(s - 20).y >= SEA_Y
+      expect(justSplashed, `rock at s=${s.toFixed(0)}`).toBe(false)
+    }
   })
 
   it('scatters boulders along the lap and stops the chair that hits one', () => {
@@ -337,10 +344,9 @@ describe('Grand Prix result rewards', () => {
 })
 
 describe("chase camera height over crests", () => {
-  it("sits close behind the seat like a first-person view", () => {
-    expect(raceCamBack).toBeLessThanOrEqual(2)
-    expect(raceCamHeight).toBeGreaterThanOrEqual(1.4)
-    expect(raceCamHeight).toBeLessThanOrEqual(2)
+  it("chases from far enough to see the chair and the road", () => {
+    expect(raceCamBack).toBeGreaterThanOrEqual(6)
+    expect(raceCamHeight).toBeGreaterThanOrEqual(3)
   })
 
   it("stays above the highest deck point between camera and chair all lap", () => {
@@ -348,7 +354,7 @@ describe("chase camera height over crests", () => {
     for (let s = 0; s < length; s += 7) {
       const chairY = pointAt(s).y + 0.09
       let peak = -Infinity
-      for (let back = 0; back <= raceCamBack; back += 0.5) peak = Math.max(peak, pointAt(s - back).y)
+      for (let back = 0; back <= raceCamBack; back++) peak = Math.max(peak, pointAt(s - back).y)
       expect(chaseCamY(s, raceCamBack, chairY)).toBeGreaterThanOrEqual(peak + raceCamClearance - 1e-6)
       expect(chaseCamY(s, raceCamBack, chairY)).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-6)
     }
@@ -403,5 +409,62 @@ describe("Grand Prix touch stick", () => {
     expect(boostHeld(true, false)).toBe(true)
     expect(boostHeld(false, true)).toBe(true)
     expect(boostHeld(true, true)).toBe(true)
+  })
+})
+
+describe('sea surface while racing', () => {
+  it('never covers the chair, going in or climbing out', () => {
+    for (let s = 0; s < trackLength(); s += 1) {
+      const chairY = pointAt(s).y + 0.09
+      const camY = chaseCamY(s, raceCamBack, chairY)
+      const covered = chairY < SEA_Y && camY >= SEA_Y && seaSurfaceAlpha(chairY, camY) > 0
+      expect(covered, `s=${s}`).toBe(false)
+    }
+  }, 20_000) // a sweep of the whole lap: slow when the suite is busy
+
+  it('stays opaque above water', () => {
+    expect(seaSurfaceAlpha(0.3, 3.5)).toBe(1)
+  })
+})
+
+describe('stunt run into the sea', () => {
+  const samples = () => {
+    const out = []
+    for (let s = 0; s < trackLength(); s += 0.5) {
+      const chairY = pointAt(s).y + 0.09
+      out.push({ s, chairY, roll: rollAt(s) })
+    }
+    return out
+  }
+
+  it('banks both ways, then turns upside down', () => {
+    const rolls = samples().map((p) => p.roll)
+    expect(Math.min(...rolls)).toBeLessThan(-0.6)
+    expect(rolls.some((r) => r > 0.6 && r < 0.8)).toBe(true)
+    expect(rolls.some((r) => Math.abs(r - Math.PI) < 0.2)).toBe(true)
+  })
+
+  it('takes its time over the two banks', () => {
+    const banked = samples().filter((p) => Math.abs(p.roll) > 0.05 && Math.abs(p.roll) <= 0.8)
+    const lean = (sign: number) => banked.filter((p) => Math.sign(p.roll) === sign && p.roll * sign > 0.4).length * 0.5
+    expect(lean(-1)).toBeGreaterThan(15)
+    expect(lean(1)).toBeGreaterThan(15)
+  })
+
+  it('never snaps', () => {
+    const all = samples()
+    for (let i = 1; i < all.length; i++) {
+      const turn = Math.atan2(Math.sin(all[i].roll - all[i - 1].roll), Math.cos(all[i].roll - all[i - 1].roll))
+      expect(Math.abs(turn), `s=${all[i].s}`).toBeLessThan(0.06) // half a metre of travel
+    }
+  })
+
+  it('keeps chair and camera out of the water while rolled', () => {
+    for (const p of samples()) {
+      if (Math.abs(Math.sin(p.roll / 2)) < 0.02) continue
+      const height = chaseCamY(p.s, raceCamBack, p.chairY) - p.chairY
+      expect(p.chairY, `chair s=${p.s}`).toBeGreaterThan(SEA_Y)
+      expect(p.chairY + height * Math.cos(p.roll), `camera s=${p.s}`).toBeGreaterThan(SEA_Y)
+    }
   })
 })

@@ -5,12 +5,13 @@ import {
 
 type Request = Extract<ClubClientMessage, { type: 'club_create' | 'club_join' }>
 export type ClubStatus = { code: string; count: number; reconnecting: boolean }
+export type ClubFailure = { code?: string; message?: string }
 type Events = {
   pose: () => ClubPose | undefined
   arrive: (spot: ClubPose) => void
   sync: (players: ClubPlayerSnapshot[]) => void
   status: (status: ClubStatus) => void
-  error: (message: string) => void
+  error: (failure: ClubFailure) => void
 }
 
 export function connectClub(request: Request, events: Events, endpoint = resolveWsUrl()) {
@@ -32,9 +33,9 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
     session = undefined
   }
 
-  function fail(message = 'Cannot connect to the club. Try again.') {
+  function fail(failure: ClubFailure = {}) {
     leave()
-    events.error(message)
+    events.error(failure)
   }
 
   function open() {
@@ -63,7 +64,7 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
       if (socket !== ws) return
       const m = parseClubServerMessage(event.data)
       if (!m) return
-      if (m.type === 'club_error') return fail(m.message)
+      if (m.type === 'club_error') return fail({ code: m.code, message: m.message })
       if (m.type === 'club_joined') {
         clearTimeout(deadline)
         // Apply the assignment before publishing; reconnects keep the live local pose.

@@ -586,7 +586,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // Khu phố Bình Minh: the city district across the footbridge, led by the nursing home.
   const city = makeCity(scene, geometry,
-    (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat))
+    (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
+    (alpha) => { oceanMat.alpha = alpha })
 
   // Foyer furniture.
   for (const column of scenery.columns) {

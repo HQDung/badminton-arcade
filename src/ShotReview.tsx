@@ -1,37 +1,32 @@
+import { copyFor, defaultLocale, type Copy } from './i18n'
 import { missReason } from './rally'
-import type { MissReplay, MissReason, ReceiveZone, ShotReplay } from './rally'
+import type { MissReplay, MissReason, ShotReplay } from './rally'
 import { playbackRate, replayDuration, replayStart } from './shotPractice'
-
-function offsetLabel(offset?: number) {
-  if (offset === undefined) return 'No tap'
-  if (offset === 0) return 'On time'
-  return `${offset < 0 ? 'Early by' : 'Late by'} ${Math.abs(offset)} ms`
-}
 
 export const receiveLabels = { [-1]: 'left', 0: 'center', 1: 'right' }
 
-export function reasonLabel(reason: MissReason) {
-  switch (reason) {
-    case 'position': return 'Out of position'
-    case 'early': return 'Tapped too early'
-    case 'late': return 'Tapped too late'
-    case 'untouched': return 'No tap'
-  }
+export function offsetLabel(offset: number | undefined, text: Copy = copyFor[defaultLocale]) {
+  if (offset === undefined) return text.review.noTap
+  if (offset === 0) return text.review.onTime
+  return offset < 0 ? text.review.earlyBy(Math.abs(offset)) : text.review.lateBy(Math.abs(offset))
 }
 
-export function missTip(reason: MissReason) {
-  if (reason === 'position') return 'Swipe left or right to get into the right lane.'
-  if (reason === 'early') return 'Wait for the ring next to your racket to light up.'
-  if (reason === 'late') return 'Tap sooner, as soon as the ring lights up.'
-  return 'When the ring lights up, tap on the side you want to aim at.'
+export function reasonLabel(reason: MissReason, text: Copy = copyFor[defaultLocale]) {
+  return text.review.reason[reason]
 }
 
-export function MissFeedback({ replay }: { replay: MissReplay }) {
+export function missTip(reason: MissReason, text: Copy = copyFor[defaultLocale]) {
+  return text.review.tip[reason]
+}
+
+export function MissFeedback({ replay, text = copyFor[defaultLocale] }: { replay: MissReplay; text?: Copy }) {
   const reason = missReason(replay.drop)
-  return <><strong>{reasonLabel(reason)}</strong> · {missTip(reason)}</>
+  return <><strong>{reasonLabel(reason, text)}</strong> · {missTip(reason, text)}</>
 }
 
-export function ShotReview({ replay, playing, paused, run }: { replay: ShotReplay; playing: boolean; paused: boolean; run: number }) {
+export function ShotReview({ replay, playing, paused, run, text = copyFor[defaultLocale] }: {
+  replay: ShotReplay; playing: boolean; paused: boolean; run: number; text?: Copy
+}) {
   const { incoming } = replay
   const reply = 'drop' in replay ? replay.drop : replay.winner
   const start = replayStart(replay)
@@ -41,8 +36,9 @@ export function ShotReview({ replay, playing, paused, run }: { replay: ShotRepla
   const actual = tapAt === undefined ? undefined : Math.round(tapAt - start)
   const offset = actual === undefined ? undefined : actual - ideal
   return <div className="shot-review">
-    <h2>{reply.phase === 'drop' ? 'Miss replay' : 'Open-corner winner'} <span>×{playbackRate} · Rally {incoming.rally}, shot {incoming.stroke}</span></h2>
-    {'drop' in replay && <p className="miss-reason"><MissFeedback replay={replay} /></p>}
+    <h2>{reply.phase === 'drop' ? text.review.missReplay : text.review.openCornerWinner}{' '}
+      <span>{text.review.replayLine(playbackRate, incoming.rally, incoming.stroke)}</span></h2>
+    {'drop' in replay && <p className="miss-reason"><MissFeedback replay={replay} text={text} /></p>}
     <div className="replay-track" aria-hidden="true">
       <i className="replay-ideal" style={{ left: `${ideal / span * 100}%` }} />
       {actual !== undefined && <i className="replay-actual" style={{ left: `${actual / span * 100}%` }} />}
@@ -50,10 +46,10 @@ export function ShotReview({ replay, playing, paused, run }: { replay: ShotRepla
         style={{ animationDuration: `${replayDuration(replay)}ms`, animationPlayState: paused ? 'paused' : 'running' }} />
     </div>
     <dl>
-      <div className="replay-ideal-text"><dt>Ideal tap</dt><dd>{ideal} ms</dd></div>
-      <div className="replay-actual-text"><dt>{actual === undefined ? 'No tap' : 'Actual tap'}</dt>
+      <div className="replay-ideal-text"><dt>{text.review.idealTap}</dt><dd>{ideal} ms</dd></div>
+      <div className="replay-actual-text"><dt>{actual === undefined ? text.review.noTap : text.review.actualTap}</dt>
         {actual !== undefined && <dd>{actual} ms</dd>}</div>
     </dl>
-    {actual !== undefined && <p>{offsetLabel(offset)}</p>}
+    {actual !== undefined && <p>{offsetLabel(offset, text)}</p>}
   </div>
 }

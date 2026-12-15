@@ -160,12 +160,12 @@ export class PvpRoomEngine {
   handleRawMessage(socket: PvpSocket, rawText: string): void {
     const rate = this.checkRateLimit(socket)
     if (rate === 'kick') {
-      sendJson(socket, { type: 'error', code: 'rate_limited', message: 'Too many requests. Connection closed.' })
+      sendJson(socket, { type: 'error', code: 'rate_limited', reason: 'closed', message: 'Too many requests. Connection closed.' })
       socket.close(1008, 'rate_limited')
       return
     }
     if (rate === 'warn') {
-      sendJson(socket, { type: 'error', code: 'rate_limited', message: 'Too many requests. Try again in a moment.' })
+      sendJson(socket, { type: 'error', code: 'rate_limited', reason: 'retry', message: 'Too many requests. Try again in a moment.' })
       return
     }
 
@@ -356,6 +356,17 @@ export class PvpRoomEngine {
     this.broadcastRoomState(room)
   }
 
+  private maybeStartMatch(room: Room): void {
+    const host = room.players.host
+    const guest = room.players.guest
+    if (!host?.connected || !guest?.connected) return
+    if ((room.state === 'waiting' || room.state === 'ready') && host.ready && guest.ready) {
+      this.startMatch(room)
+    } else if (room.state === 'finished' && host.rematch && guest.rematch) {
+      this.startMatch(room)
+    }
+  }
+
   private removePlayerFromRoom(room: Room, role: PlayerRole, reason: 'leave' | 'timeout'): void {
     const slot = room.players[role]
     if (!slot) return
@@ -433,6 +444,10 @@ export class PvpRoomEngine {
           sendJson(socket, { type: 'error', code: 'room_not_found', message: `Room ${msg.roomCode} was not found.` })
           return
         }
+        if (this.socketMembership.get(socket)?.roomCode === room.code) {
+          sendJson(socket, { type: 'error', code: 'already_in_room', message: 'You are already in this room.' })
+          return
+        }
 
         if (msg.reconnectToken) {
           for (const role of ['host', 'guest'] as const) {
@@ -450,6 +465,7 @@ export class PvpRoomEngine {
                 reconnectToken: slot.reconnectToken,
               })
               this.broadcastRoomState(room)
+              this.maybeStartMatch(room)
               return
             }
           }
@@ -479,8 +495,20 @@ export class PvpRoomEngine {
         }
         this.socketMembership.set(socket, { roomCode: room.code, role: openRole })
 
-        if (room.players.host && room.players.guest && room.state === 'waiting') {
-          room.state = 'ready'
+        const joinedHost = room.players.host
+        const joinedGuest = room.players.guest
+        if (joinedHost && joinedGuest) {
+          if (room.state === 'finished') {
+            this.clearShotTimer(room)
+            room.state = 'waiting'
+            room.currentShot = null
+            room.streak = 0
+            joinedHost.ready = false
+            joinedHost.rematch = false
+            joinedGuest.ready = false
+            joinedGuest.rematch = false
+          }
+          if (room.state === 'waiting') room.state = 'ready'
         }
 
         sendJson(socket, { type: 'room_joined', roomCode: room.code, role: openRole, reconnectToken: token })
@@ -498,17 +526,12 @@ export class PvpRoomEngine {
         const slot = room?.players[membership.role]
         if (!room || !slot) return
         if (room.state !== 'waiting' && room.state !== 'ready') {
-          sendJson(socket, { type: 'error', code: 'invalid_state', message: 'The room is not ready.' })
+          sendJson(socket, { type: 'error', code: 'invalid_state', reason: 'not_ready', message: 'The room is not ready.' })
           return
         }
         slot.ready = msg.ready ?? true
         this.broadcastRoomState(room)
-
-        const host = room.players.host
-        const guest = room.players.guest
-        if (host?.connected && guest?.connected && host.ready && guest.ready) {
-          this.startMatch(room)
-        }
+        this.maybeStartMatch(room)
         return
       }
 
@@ -605,17 +628,12 @@ export class PvpRoomEngine {
         const slot = room?.players[membership.role]
         if (!room || !slot) return
         if (room.state !== 'finished') {
-          sendJson(socket, { type: 'error', code: 'invalid_state', message: 'You can request a rematch once the match ends.' })
+          sendJson(socket, { type: 'error', code: 'invalid_state', reason: 'rematch', message: 'You can request a rematch once the match ends.' })
           return
         }
         slot.rematch = true
         this.broadcastRoomState(room)
-
-        const host = room.players.host
-        const guest = room.players.guest
-        if (host?.connected && guest?.connected && host.rematch && guest.rematch) {
-          this.startMatch(room)
-        }
+        this.maybeStartMatch(room)
         return
       }
 

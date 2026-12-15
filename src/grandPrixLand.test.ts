@@ -31,7 +31,7 @@ describe('Grand Prix ground footprint', () => {
   it('plants no support post on the racing line or in any walkway', () => {
     // The ribbon floats on its girders: no solid may be centred on the
     // track centreline (the old centreline pillars were), and the only GP
-    // solids are the two start-gantry posts. Street furniture that happens
+    // solids are the two start-line beacons. Street furniture that happens
     // to stand under the high ribbon keeps its own solids, off-centreline.
     const length = trackLength(grandPrixPath)
     for (let s = 0; s < length; s += 6) {
@@ -157,17 +157,14 @@ describe('Grand Prix ground footprint', () => {
     // No above-sea sample may fly over the strip directly south of it
     // (z 78..92 across its span) - the old sea run skirted that edge at
     // y 8..18 and cut straight across the mountain face from the city.
-    // The behind leg (z > 152) is the way past: assert it is flown.
+    // The way past is under the surface: the drop dives west of the island.
     const length = trackLength(grandPrixPath)
-    let behind = 0
     for (let s = 0; s < length; s += 1) {
       const p = pointAt(s, grandPrixPath)
       if (p.y > 0) {
         expect(!(p.x >= -57.5 && p.x <= 45.5 && p.z >= 78 && p.z <= 92), `south of island at s=${s.toFixed(0)} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).toBe(true)
       }
-      if (p.z > 155 && p.y > 0) behind++
     }
-    expect(behind).toBeGreaterThan(10)
   })
 
   it('keeps the deck above the walking camera over the shop street', () => {

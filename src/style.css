@@ -15,10 +15,15 @@
   --honey: #ffdb8c;
   --foam: #79ebd8;
   --bevel: inset 0 2px #ffffff22, inset 0 -3px #09132959, 0 2px #0b142566;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 280px; }
+html, body, #root { height: 100%; }
+body { margin: 0; overflow: hidden; }
 button { font: inherit; cursor: pointer; }
 .visually-hidden {
   position: absolute;
@@ -31,26 +36,54 @@ button { font: inherit; cursor: pointer; }
 }
 button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
-.arcade {
-  display: grid;
-  grid-template-rows: auto minmax(300px, 1fr) auto;
-  gap: 9px;
-  width: min(100%, 740px);
+.game-root {
+  position: relative;
+  width: 100%;
+  height: 100vh;
   height: 100dvh;
-  min-height: 430px;
-  max-height: 1040px;
-  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  margin-inline: auto;
+  overflow: hidden;
+  background: var(--night);
+}
+.game-root > .arcade { height: 100%; }
+.game-root:is(:fullscreen, :-webkit-full-screen) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--night);
+}
+.game-root:is(:fullscreen, :-webkit-full-screen)::backdrop { background: var(--night); }
+.game-root:is(:fullscreen, :-webkit-full-screen) .arcade {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  height: 100%;
 }
 
-.arcade[data-lobby="true"] { width: min(100%, 1200px); }
-.arcade:not(:has(> .masthead)) { grid-template-rows: minmax(0, 1fr) auto; }
+/* The 3D play surface is the viewport: no page background or frame around it.
+   HUD, menu and overlay controls are positioned above the canvas instead. */
+.arcade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: var(--night);
+  --hud-top: max(12px, var(--safe-top));
+}
+
+.arcade[data-lobby="true"] { width: 100%; }
+.arcade:has(.masthead) { --hud-top: calc(max(10px, var(--safe-top)) + 53px); }
 .arcade[data-lobby="true"] canvas { touch-action: none; }
 .view-controls, .lobby-zoom { display: flex; gap: 7px; }
 .view-controls { flex-direction: column; align-items: stretch; }
 .view-controls .primary { justify-content: center; }
-.lobby-zoom { position: absolute; left: 12px; top: 12px; }
+.lobby-zoom { position: absolute; left: max(12px, var(--safe-left)); top: max(12px, var(--safe-top)); }
 .lobby-zoom .view-button { width: 44px; padding: 0; font-size: 21px; }
 @media (min-width: 720px) and (pointer: fine) { .lobby-zoom button:not(:first-child) { display: none; } }
 
@@ -86,12 +119,13 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 
 .arena {
-  position: relative;
+  position: absolute;
+  inset: 0;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--raised);
+  border: 0;
+  border-radius: 0;
+  background: var(--night);
   touch-action: manipulation;
   user-select: none;
 }
@@ -350,11 +384,15 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
 /* Compact in-race chrome: slim top-centre status bar with the quit
    button. On phones the walking thumbstick steers instead (see the
-   stick hint). Nothing here covers the centre of the chase view. */
+   stick hint). Nothing here covers the centre of the chase view.
+   The bar sits below the top button row (lobby zoom at the left and
+   the wallet pill at the right, both 44px tall ending at 56px): at
+   the old top offset its near-full width ran straight over them,
+   worst on phones where it spanned almost the whole screen. */
 .race-hudbar {
   position: absolute;
   z-index: 5;
-  top: 10px;
+  top: 64px;
   left: 50%;
   transform: translateX(-50%);
   width: min(460px, calc(100% - 24px));
@@ -368,7 +406,341 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12.5px;
   pointer-events: none;
 }
-.race-hudbar .race-progress { margin-top: 0; }
+.race-hudbar .race-progress { margin-top: 0; margin-right: 78px; }
+.race-hudbar > span { padding-right: 78px; }
+.race-quit {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #ffffff40;
+  background: #b8503fcc;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.arena-header {
+  display: flex;
+  align-items: center;
+}
+
+.masthead { justify-content: space-between; gap: 10px; }
+.brand { gap: 10px; }
+.brand h1 { margin: 0; font-size: clamp(17px, 4.6vw, 24px); line-height: 1; font-weight: 900; letter-spacing: -0.045em; }
+.subtitle { color: var(--honey); font-size: 10px; letter-spacing: 0.32em; font-weight: 850; }
+.brand-icon, .activity-icon {
+  display: block;
+  background: url('./assets/activities.svg') 0 50% / 400% 100% no-repeat;
+  image-rendering: pixelated;
+}
+.brand-icon { width: 42px; height: 42px; }
+.activity-icon { width: 30px; height: 30px; }
+.activity-icon[data-activity="dock"] { background-position-x: 33.333%; }
+.activity-icon[data-activity="fish"] { background-position-x: 66.666%; }
+.activity-icon[data-activity="race"] { background-position-x: 100%; }
+.score { background: var(--panel); gap: 10px; border: 1px solid var(--line); padding: 4px 10px; border-radius: 6px; position: relative; }
+.score-col { display: grid; justify-items: center; line-height: 1.05; }
+.score span { font-size: 9px; color: var(--muted); font-weight: 800; letter-spacing: 0.06em; }
+.score-streak { color: var(--honey); font: 800 clamp(15px, 4vw, 20px)/1.05 ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+@media (max-width: 340px) {
+  .brand, .masthead, .score { gap: 5px; }
+  .brand-icon { width: 30px; height: 30px; }
+  .brand h1 { font-size: 15px; }
+  .score { padding-inline: 5px; }
+  .score span { font-size: 9px; }
+}
+
+.arena {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: var(--night);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.arena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.lobby { position: absolute; inset: 0; pointer-events: none; }
+.lobby button { pointer-events: auto; }
+.club-pill {
+  position: absolute;
+  z-index: 6;
+  top: 64px;
+  left: 12px;
+  display: flex;
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rim), var(--bevel);
+}
+.club-pill button, .club-tabs button, .club-dialog header button {
+  color: var(--cream);
+  background: transparent;
+  border: 0;
+  min-height: 44px;
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.club-pill button:first-child { position: relative; color: var(--lime); }
+.club-pill button + button { border-left: 1px solid var(--line); }
+.club-pill [role="status"] {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--foam);
+  color: var(--night);
+  pointer-events: none;
+}
+.club-dialog .primary { justify-content: center; }
+.arena:has(.club-pill) .city-place-banner { top: 168px; }
+.arena:has(.city-session-title) .club-pill { display: none; }
+.club-dialog {
+  width: min(350px, 94vw);
+  padding: 18px;
+  background: var(--panel);
+  color: var(--cream);
+  border: 1px solid var(--rim);
+  border-radius: 18px;
+}
+.club-dialog::backdrop { background: #071525a8; }
+.club-dialog form { display: grid; gap: 16px; }
+.club-dialog header { display: flex; align-items: center; justify-content: space-between; font-size: 22px; }
+.club-dialog header button { width: 44px; font-size: 24px; }
+.club-tabs { display: flex; background: var(--night); border-radius: 10px; }
+.club-tabs button { flex: 1; border-radius: inherit; font-size: 15px; }
+.club-tabs [aria-pressed="true"] { background: var(--raised); color: var(--lime); box-shadow: var(--bevel); }
+.club-dialog label { font-weight: 700; }
+.club-dialog small { color: var(--muted); float: right; font-weight: 500; }
+.club-dialog input {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: var(--cream);
+  border: 1px solid var(--rim);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--night);
+}
+.club-dialog [role="alert"] { color: var(--honey); }
+@media (max-width: 380px) {
+  .club-pill button { padding: 0 6px; font-size: 11px; }
+}
+@media (max-height: 520px) {
+  .club-pill { top: 10px; left: 50%; transform: translateX(-50%); }
+}
+.virtual-joystick {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 108px;
+  height: 108px;
+  border-radius: 999px;
+  border: 2px solid #ffdc7999;
+  background: radial-gradient(circle, #151f3366 0%, #151f33b3 100%);
+  box-shadow: 0 4px 18px #07131766, inset 0 0 12px #ffdc792e;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  opacity: 0.82;
+  transition: opacity 120ms ease, border-color 120ms ease;
+  z-index: 2;
+}
+.virtual-joystick[data-active="true"] {
+  opacity: 1;
+  border-color: #ffdc79e6;
+}
+.virtual-joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 2px solid #fff3c4e6;
+  background: radial-gradient(circle at 35% 32%, #ffe89e, #f59c42 75%, #c96828);
+  box-shadow: 0 3px 10px #07131788;
+  pointer-events: none;
+  will-change: transform;
+}
+@media (hover: hover) and (pointer: fine) {
+  /* Desktop steers the lobby camera with the locked mouse: keep the stick for touch. */
+  .virtual-joystick { display: none; }
+  .arcade[data-lobby="true"] canvas { cursor: pointer; }
+}
+.lobby-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  translate: -50% 0;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  z-index: 2;
+}
+@media (max-width: 740px) {
+  .lobby-hint { left: 10px; translate: none; max-width: 38%; }
+}
+.lobby-hint[data-locked="true"] { color: var(--lime); }
+.lobby-controls {
+  position: absolute;
+  inset: auto 12px 14px 136px;
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+}
+.view-button {
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--cream);
+}
+.view-button { padding: 0 16px; min-height: 44px; font-weight: 750; }
+.lobby-controls .primary { width: auto; min-width: 134px; }
+.counter-instruction {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #102023ee;
+  color: #f4f9e9;
+  font-size: 13px;
+}
+.nursing-card {
+  position: absolute;
+  z-index: 4;
+  left: 12px;
+  bottom: 96px;
+  width: min(360px, calc(100% - 24px));
+  border: 1px solid #59766a;
+  border-radius: 16px;
+  background: #132526f5;
+  padding: 15px;
+  color: #f4f9e9;
+}
+.nursing-card h2 { margin: 0 0 8px; font-size: clamp(20px, 5.5vw, 26px); line-height: 1.1; letter-spacing: -0.03em; }
+.nursing-card p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: #c7d7cf; }
+.nursing-card .nursing-kicker { margin-bottom: 4px; color: var(--lime); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+.nursing-card ul { margin: 0 0 12px; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #dfeadf; }
+.nursing-card .primary { width: auto; }
+/* Race result: centred popup over a dimmed backdrop, showing only the
+   finishing place, the coins picked up and one short line. */
+.race-result-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.42) 0%, rgba(8, 24, 26, 0.68) 80%);
+  backdrop-filter: blur(3px);
+}
+.race-result-card {
+  width: min(380px, 100%);
+  padding: 22px 18px 16px;
+  border: 1px solid #7f9b56;
+  border-radius: 16px;
+  background: #17261df5;
+  box-shadow: 0 18px 50px rgba(4, 12, 14, 0.55);
+  color: #f4f9e9;
+  text-align: center;
+  animation: race-result-pop 0.25s ease-out both;
+}
+@keyframes race-result-pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.arcade[data-reduced="true"] .race-result-card { animation: none; }
+.race-result-kicker { margin: 0 0 4px; color: #e8d27a; font-size: 11px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+.race-result-place { display: grid; gap: 6px; margin: 6px 0 8px; }
+.race-result-rank { font-size: clamp(28px, 7vw, 36px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: var(--lime); }
+.race-result-coins { font-size: 16px; font-weight: 800; color: #e8d27a; }
+.race-result-desc { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #c7d7cf; }
+.race-result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.race-result-actions .primary { width: auto; }
+.race-pads { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0 10px; }
+/* 3-second start countdown: centred over a dimmed backdrop so the whole
+   screen reads as "get ready", while pointer-events stay off so the quit
+   button and steering underneath keep working. */
+.race-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.38) 0%, rgba(8, 24, 26, 0.66) 78%);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+.race-countdown-inner { display: grid; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; }
+.race-countdown-value {
+  font-size: clamp(5rem, 24vw, 9rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--lime);
+  text-shadow: 0 8px 28px rgba(8, 24, 18, 0.75), 0 0 34px rgba(211, 246, 90, 0.45);
+  animation: race-count-pop 0.9s ease-out both;
+}
+@keyframes race-count-pop {
+  0% { transform: scale(1.45); opacity: 0.35; }
+  35% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.96); opacity: 1; }
+}
+.arcade[data-reduced="true"] .race-countdown-value { animation: none; }
+.race-countdown-dots { display: flex; gap: 8px; }
+.race-countdown-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffffff2e;
+  transition: background 0.2s ease;
+}
+.race-countdown-dot[data-on="true"] { background: var(--lime); box-shadow: 0 0 10px rgba(211, 246, 90, 0.7); }
+.race-countdown small { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #e8d27a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.race-countdown .race-countdown-kicker { color: var(--cream); font-size: 11px; }
+.race-hud { display: grid; gap: 4px; margin: 6px 0 2px; font-size: 13px; color: #e8f2e2; }
+.race-hud-title { color: var(--lime); font-weight: 700; }
+.race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
+.race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
+.race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
+/* Compact in-race chrome: slim top-centre status bar with the quit
+   button. On phones the walking thumbstick steers instead (see the
+   stick hint). Nothing here covers the centre of the chase view.
+   The bar sits below the top button row (lobby zoom at the left and
+   the wallet pill at the right, both 44px tall ending at 56px): at
+   the old top offset its near-full width ran straight over them,
+   worst on phones where it spanned almost the whole screen. */
+.race-hudbar {
+  position: absolute;
+  z-index: 5;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
+  display: grid;
+  gap: 4px;
+  padding: 7px 10px;
+  border: 1px solid #ffffff2e;
+  border-radius: 12px;
+  background: #102023cc;
+  color: #e8f2e2;
+  font-size: 12.5px;
+  pointer-events: none;
+}
+.race-hudbar .race-progress { margin-top: 0; margin-right: 78px; }
 .race-hudbar > span { padding-right: 78px; }
 .race-quit {
   position: absolute;
@@ -691,19 +1063,92 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .primary:not(:disabled):hover { background: #ffe9af; }
 .primary:disabled { cursor: wait; opacity: 0.6; }
-.settings { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; }
-.settings button {
-  min-height: 34px;
-  padding: 4px 8px;
+.game-menu-button {
+  position: absolute;
+  z-index: 9;
+  top: 64px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--cream);
+  font-size: 21px;
+  line-height: 1;
+  box-shadow: var(--bevel);
+  touch-action: manipulation;
+}
+.game-menu-button:enabled:active { box-shadow: inset 0 3px #09132959; }
+.game-menu-button span { display: block; transform: translateY(-1px); }
+.game-menu-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #0a1416d9;
+}
+.game-menu-panel {
+  width: min(100%, 360px);
+  border: 1px solid var(--rim);
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--panel);
+  box-shadow: 0 18px 48px #0007;
+}
+.game-menu-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.game-menu-head h2 { flex: 1; margin: 0; font-size: 22px; letter-spacing: -0.03em; }
+.game-menu-close {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream);
+  font-size: 16px;
+}
+.game-menu-list { display: grid; gap: 6px; }
+.game-menu-list button {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 650;
+  background: var(--raised);
+  color: var(--cream);
+  font-size: 14px;
+  font-weight: 750;
+  text-align: start;
 }
-.settings button b { margin-inline-start: 4px; color: var(--foam); }
-.settings button:disabled { cursor: default; }
+.game-menu-list button b { color: var(--foam); font: 800 13px/1 ui-monospace, monospace; }
+.game-menu-list button:disabled { cursor: default; opacity: 0.6; }
+.game-menu-list button:enabled:active { box-shadow: inset 0 3px #09132959; }
+.game-menu-note, .game-menu-notice {
+  margin: 9px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.game-menu-notice { border-color: #8f7441; background: #2a2114; color: var(--honey); }
+.game-menu-resume { justify-content: center; margin-top: 10px; }
 
 
 .mode-back {
@@ -748,10 +1193,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 @media (orientation: landscape) and (max-height: 500px) {
   .arcade {
-    width: min(100%, 960px);
+    width: 100%;
     min-height: 0;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 6px;
+    gap: 0;
   }
 
   .lesson-cue {
@@ -775,7 +1219,14 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   .result-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .results .primary { min-height: 44px; }
 
-  .settings button { min-height: 44px; }
+  .game-menu-overlay { padding: 8px; }
+  .game-menu-panel { width: min(100%, 560px); padding: 10px; }
+  .game-menu-head { margin-bottom: 6px; }
+  .game-menu-head h2 { font-size: 18px; }
+  .game-menu-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-menu-list button { min-height: 44px; }
+  .game-menu-note, .game-menu-notice { margin-top: 6px; padding: 6px 8px; }
+  .game-menu-resume { margin-top: 6px; }
 }
 
 .charge-icon, .receive-gesture {
@@ -1326,4 +1777,98 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   0% { transform: translate(-23vw, 32vh) scale(.86); opacity: 0; }
   18%, 52% { transform: translate(-23vw, 25vh); opacity: 1; }
   100% { transform: translate(10vw, -17vh) scale(.76); opacity: 0; }
+}
+
+.ui-icon { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+.city-quest-chip .ui-icon { margin-right: 6px; }
+
+/* Full-bleed HUD: every control floats over the canvas, and keeps its own
+   safe-area inset so the play surface can run under the notch and edges. */
+.masthead {
+  position: absolute;
+  z-index: 8;
+  inset: 0 0 auto;
+  align-items: flex-start;
+  padding: max(10px, var(--safe-top)) max(12px, var(--safe-right)) 0 max(12px, var(--safe-left));
+  background: linear-gradient(180deg, #0b1424c7, #0b142400);
+  pointer-events: none;
+}
+.arena-header {
+  inset: calc(var(--hud-top) + 10px) max(10px, var(--safe-right)) auto max(10px, var(--safe-left));
+}
+.game-menu-button {
+  top: calc(var(--hud-top) + 64px);
+  right: max(12px, var(--safe-right));
+}
+.coin-hud {
+  top: max(12px, var(--safe-top));
+  right: max(12px, var(--safe-right));
+}
+.club-pill {
+  top: calc(max(12px, var(--safe-top)) + 60px);
+  left: max(12px, var(--safe-left));
+}
+.city-session-title {
+  top: calc(max(12px, var(--safe-top)) + 60px);
+  left: max(12px, var(--safe-left));
+}
+.city-place-banner {
+  top: calc(max(12px, var(--safe-top)) + 60px);
+}
+.arena:has(.club-pill) .city-place-banner {
+  top: calc(max(12px, var(--safe-top)) + 164px);
+}
+.race-hudbar {
+  top: calc(max(12px, var(--safe-top)) + 60px);
+}
+.lobby-controls {
+  inset: auto max(12px, var(--safe-right)) max(14px, calc(var(--safe-bottom) + 14px))
+    calc(var(--safe-left) + 136px);
+}
+.virtual-joystick {
+  left: calc(var(--safe-left) + 14px);
+  bottom: calc(var(--safe-bottom) + 14px);
+}
+.lobby-hint {
+  bottom: calc(var(--safe-bottom) + 14px);
+}
+.tap-zone {
+  padding-bottom: max(13px, calc(var(--safe-bottom) + 6px));
+}
+.overlay {
+  padding: max(14px, var(--safe-top)) max(14px, var(--safe-right))
+    max(14px, var(--safe-bottom)) max(14px, var(--safe-left));
+}
+.arcade > .overlay { z-index: 30; }
+.shot-review {
+  top: max(10px, var(--safe-top));
+  left: max(10px, var(--safe-left));
+  right: max(10px, var(--safe-right));
+}
+.lesson-cue.pvp-cue {
+  top: max(10px, var(--safe-top));
+  left: max(10px, var(--safe-left));
+}
+.nursing-card {
+  left: calc(var(--safe-left) + 12px);
+  bottom: calc(var(--safe-bottom) + 96px);
+  width: min(360px, calc(100% - var(--safe-left) - var(--safe-right) - 24px));
+}
+.city-dialogue,
+.city-fish-overlay {
+  bottom: calc(var(--safe-bottom) + 12px);
+}
+.race-result-overlay {
+  padding: max(16px, var(--safe-top)) max(16px, var(--safe-right))
+    max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+}
+@media (max-width: 740px) {
+  .lobby-hint { left: calc(var(--safe-left) + 10px); }
+}
+@media (max-height: 520px) {
+  .club-pill {
+    top: max(10px, var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+  }
 }
