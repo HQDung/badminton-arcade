@@ -1,3 +1,4 @@
+import { copyFor, defaultLocale } from '../i18n.ts'
 import type { NextShot, PlayerRole, Side } from './protocol.ts'
 
 export type PvpPoint = { x: number; y: number; z: number }
@@ -60,14 +61,18 @@ export function pvpTimingCue(
   return 'closed'
 }
 
-export function pvpCountdownLabel(serverStartAt: number | null, serverNow: number): string | null {
+export function pvpCountdownLabel(
+  serverStartAt: number | null,
+  serverNow: number,
+  start: string = copyFor[defaultLocale].pvp.start,
+): string | null {
   if (serverStartAt === null) return null
   const remaining = serverStartAt - serverNow
   if (remaining > 0) {
     return String(Math.min(5, Math.ceil(remaining / 1000)))
   }
   if (remaining > -700) {
-    return 'START!'
+    return start
   }
   return null
 }

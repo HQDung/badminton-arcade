@@ -1,5 +1,7 @@
 // Pure rules for Binh Minh City: Xu wallet and the "Mot ngay o Binh Minh"
-// quest chain. No Babylon or DOM imports.
+// quest chain. No Babylon or DOM imports. Every player-visible string lives in
+// ./i18n, one dictionary per locale; this module keeps ids, prices and rules.
+import { copyFor, defaultLocale, type Copy } from './i18n'
 
 export const xuStorageKey = 'badminton-arcade.xu'
 export const startsWithXu = 20
@@ -31,14 +33,14 @@ export function spend(wallet: Wallet, price: number): { wallet: Wallet; ok: bool
 }
 
 // --- Shops ---------------------------------------------------------------
-export type ShopItem = { id: string; name: string; price: number }
+export type ShopItem = { id: string; price: number }
 export type Owned = Record<string, number>
 
 export const groceryItems: readonly ShopItem[] = [
-  { id: 'nuoc-cam', name: 'Nước cam', price: 5 },
-  { id: 'banh-mi', name: 'Bánh mì', price: 8 },
-  { id: 'grip', name: 'Grip cầu lông', price: 15 },
-  { id: 'keo-ba', name: 'Kẹo cho bà', price: 6 },
+  { id: 'nuoc-cam', price: 5 },
+  { id: 'banh-mi', price: 8 },
+  { id: 'grip', price: 15 },
+  { id: 'keo-ba', price: 6 },
 ]
 
 export function buyItem(wallet: Wallet, owned: Owned, item: ShopItem): { wallet: Wallet; owned: Owned; ok: boolean } {
@@ -47,39 +49,30 @@ export function buyItem(wallet: Wallet, owned: Owned, item: ShopItem): { wallet:
   return { wallet: paid.wallet, owned: { ...owned, [item.id]: (owned[item.id] ?? 0) + 1 }, ok: true }
 }
 
-export const anhTiGreetings = [
-  'Lại là bạn! Hôm nay mua gì?',
-  'Xu Bình Minh tiêu không hết thì để dành nhé.',
-  'Cô Ba mới nấu phở, thơm lắm đó.',
-]
+// The shop shows the locale's name; an item added without copy falls back to
+// its id instead of leaving an empty row.
+export function itemName(item: ShopItem, text: Copy = copyFor[defaultLocale]): string {
+  return text.city.items[item.id] ?? item.id
+}
 
 export type PhoChoice = 'bo' | 'ga' | 'dac-biet'
-export const phoMenu: readonly { id: PhoChoice; name: string; price: number; gossip: string }[] = [
-  { id: 'bo', name: 'Phở bò', price: 12, gossip: 'Cô Ba: bò hôm nay tươi lắm nghe.' },
-  { id: 'ga', name: 'Phở gà', price: 10, gossip: 'Cô Ba: gà thả vườn đó nha.' },
-  { id: 'dac-biet', name: 'Phở đặc biệt', price: 15, gossip: 'Cô Ba: ăn đặc biệt là chắc bụng.' },
+export const phoMenu: readonly { id: PhoChoice; price: number }[] = [
+  { id: 'bo', price: 12 },
+  { id: 'ga', price: 10 },
+  { id: 'dac-biet', price: 15 },
 ]
 
 export const marketItems: readonly ShopItem[] = [
-  { id: 'cam-sanh', name: 'Cam sành', price: 5 },
-  { id: 'xoai', name: 'Xoài', price: 8 },
-  { id: 'hoa-cuc', name: 'Hoa cúc', price: 6 },
-  { id: 'keo-dua', name: 'Kẹo dừa', price: 12 },
+  { id: 'cam-sanh', price: 5 },
+  { id: 'xoai', price: 8 },
+  { id: 'hoa-cuc', price: 6 },
+  { id: 'keo-dua', price: 12 },
 ]
 
 export const foodItems: readonly ShopItem[] = [
-  { id: 'banh-mi-stall', name: 'Bánh mì', price: 10 },
-  { id: 'che', name: 'Chè', price: 8 },
-  { id: 'nuoc-mia', name: 'Nước mía', price: 6 },
-]
-
-export const marketGreetings = ['Chợ sớm đông vui ghê!', 'Cam sành mới hái đó nha.']
-export const foodGreetings = ['Ăn gì chưa cháu?', 'Nước mía mát lắm, uống đi.']
-export const foodItemIds: readonly string[] = foodItems.map((item) => item.id)
-
-export const cafeMenu: readonly ShopItem[] = [
-  { id: 'nuoc', name: 'Nước suối', price: 5 },
-  { id: 'ca-phe-sua', name: 'Cà phê sữa', price: 9 },
+  { id: 'banh-mi-stall', price: 10 },
+  { id: 'che', price: 8 },
+  { id: 'nuoc-mia', price: 6 },
 ]
 
 // --- Quest chain ---------------------------------------------------------
@@ -90,15 +83,15 @@ export const cafeMenu: readonly ShopItem[] = [
 export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'harvest' | 'stage' | 'market' | 'sport' | 'race'
 
 export const questSteps = [
-  { id: 'bread', title: 'Mua bánh mì ở phố ẩm thực', place: 'am-thuc' },
-  { id: 'deliver', title: 'Mang bánh cho bà Sáu', place: 'ba-sau' },
-  { id: 'kite', title: 'Thả diều ở công viên', place: 'park' },
-  { id: 'harvest', title: 'Hái rau ở vườn rau', place: 'vuon-rau' },
-  { id: 'stage', title: 'Đánh nhịp trên sân khấu', place: 'san-khau' },
-  { id: 'market', title: 'Mua sắm ở chợ Bình Minh', place: 'cho' },
-  { id: 'sport', title: 'Đập cầu ở khu thể thao', place: 'the-thao' },
-  { id: 'race', title: 'Đua xe lăn cùng các cụ', place: 'race' },
-] as const satisfies readonly { id: QuestStepId; title: string; place: string }[]
+  { id: 'bread', place: 'am-thuc' },
+  { id: 'deliver', place: 'ba-sau' },
+  { id: 'kite', place: 'park' },
+  { id: 'harvest', place: 'vuon-rau' },
+  { id: 'stage', place: 'san-khau' },
+  { id: 'market', place: 'cho' },
+  { id: 'sport', place: 'the-thao' },
+  { id: 'race', place: 'race' },
+] as const satisfies readonly { id: QuestStepId; place: string }[]
 
 export type QuestState = { step: number; done: boolean; day: string }
 
@@ -126,52 +119,43 @@ export function resetQuestIfNewDay(state: QuestState, day: string): QuestState {
   return state.day === day ? state : newQuest(day)
 }
 
+export function questChipText(state: QuestState, text: Copy = copyFor[defaultLocale]): string {
+  if (state.done) return text.city.questDone
+  const step = questSteps[state.step]
+  return step ? text.city.quests[step.id] : text.city.questIdle
+}
+
 // --- People --------------------------------------------------------------
 export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper' | 'co-lan' | 'chu-bay'
 
-export type Npc = { id: NpcId; name: string; place: string; lines: readonly [string, string] }
-
-export const npcRoster: readonly Npc[] = [
-  { id: 'anh-ti', name: 'Anh Tí', place: 'Tạp hoá', lines: ['Mua gì cũng được, miễn có Xu.', 'Bánh mì mới ra lò đó nha.'] },
-  { id: 'co-ba', name: 'Cô Ba', place: 'Quán phở', lines: ['Phở nóng hổi, ăn liền đi.', 'Hôm nay ai cũng khen nước dùng.'] },
-  { id: 'may', name: 'Mây', place: 'Cà phê Sóng', lines: ['Ngồi đây ngắm phố cho vui.', 'Cà phê sữa đá đúng gu chưa?'] },
-  { id: 'ba-sau', name: 'Bà Sáu', place: 'Viện dưỡng lão', lines: ['Bánh mì thơm quá, cảm ơn cháu.', 'Ngày xưa bà cũng đánh cầu giỏi.'] },
-  { id: 'cu-hung', name: 'Cụ Hùng', place: 'Viện dưỡng lão', lines: ['Ngồi đây hóng nắng là đủ vui.', 'Cháu có nghe chuyện ông Tư chưa?'] },
-  { id: 'ong-tu', name: 'Ông Tư', place: 'Công viên', lines: ['Chiếu tướng! ... À, cháu né được.', 'Đánh cờ với ông một ván nhé?'] },
-  { id: 'bin', name: 'Bin', place: 'Công viên', lines: ['Đá quả bóng giúp em với!', 'Em chạy nhanh nhất xóm đó.'] },
-  { id: 'chi-che', name: 'Chị bán chè', place: 'Phố', lines: ['Chè sen mát lắm, ghé ăn nhé.', 'Xe chị đi chậm thôi, theo kịp mà.'] },
-  { id: 'keeper', name: 'Anh Tuấn', place: 'Khu thể thao', lines: ['Đập cầu đúng lúc là bay xa lắm.', 'Rảnh thì đấu ping-pong với anh.'] },
-  { id: 'co-lan', name: 'Cô Lan', place: 'Khu dân cư', lines: ['Xóm này chiều nào cũng rộn ràng.', 'Ghé nhà cô uống trà nhé.'] },
-  { id: 'chu-bay', name: 'Chú Bảy', place: 'Khu dân cư', lines: ['Chú mới sửa lại mái nhà.', 'Con mèo nhà chú lại trốn mất rồi.'] },
-]
+export function npcLine(npc: NpcId, turn: number, text: Copy = copyFor[defaultLocale]): string {
+  return text.city.npc[npc].lines[Math.abs(Math.floor(turn)) % 2]
+}
 
 // Smash practice reuses the fishing timing window.
-export const smashLines = ['Đập cầu ngon!', 'Cú đập uy lực!', 'Đúng điểm rơi!']
-
-export function smashTap(progress: number, seed = 0): { hit: boolean; line: string } {
+export function smashTap(progress: number, seed = 0, text: Copy = copyFor[defaultLocale]): { hit: boolean; line: string } {
   const inZone = progress >= fishZone.start && progress <= fishZone.end
   return inZone
-    ? { hit: true, line: smashLines[Math.abs(Math.floor(seed)) % smashLines.length] }
-    : { hit: false, line: 'Hụt rồi, thử lại!' }
+    ? { hit: true, line: text.city.smash[Math.abs(Math.floor(seed)) % text.city.smash.length] }
+    : { hit: false, line: text.city.smashMiss }
 }
 
 // Event-stage rhythm: 8 beats, at most 8 Xu.
 export const stageBeats = 8
 export const stageMaxReward = 8
-export const crowdLines = ['Khán giả vỗ tay!', 'Hay quá!', 'Tiếp đi!']
 
-export function beatTap(progress: number, hits: number, seed = 0): { hit: boolean; line: string; reward: number } {
+export function beatTap(progress: number, hits: number, seed = 0, text: Copy = copyFor[defaultLocale]): { hit: boolean; line: string; reward: number } {
   const inZone = progress >= fishZone.start && progress <= fishZone.end
-  if (!inZone) return { hit: false, line: 'Lệch nhịp rồi!', reward: 0 }
+  if (!inZone) return { hit: false, line: text.city.beatMiss, reward: 0 }
   return {
     hit: true,
-    line: crowdLines[Math.abs(Math.floor(seed)) % crowdLines.length],
+    line: text.city.crowd[Math.abs(Math.floor(seed)) % text.city.crowd.length],
     reward: hits < stageMaxReward ? 1 : 0,
   }
 }
 
-export function beatFinished(hits: number): { total: number; text: string } {
-  return { total: Math.min(hits, stageMaxReward), text: `${hits}/${stageBeats} nhịp` }
+export function beatFinished(hits: number, text: Copy = copyFor[defaultLocale]): { total: number; text: string } {
+  return { total: Math.min(hits, stageMaxReward), text: text.city.beats(hits, stageBeats) }
 }
 
 // Allotment harvest reward with a cooldown so it cannot be spam-farmed.
@@ -180,10 +164,6 @@ export const harvestCooldownMs = 5_000
 
 export function harvestAllowed(lastAt: number, now: number, cooldownMs = harvestCooldownMs): boolean {
   return now - lastAt >= cooldownMs
-}
-
-export function npcLine(npc: Npc, turn: number): string {
-  return npc.lines[Math.abs(Math.floor(turn)) % 2]
 }
 
 // --- Shared timing ring --------------------------------------------------
@@ -195,21 +175,8 @@ export function fishRingProgress(elapsedMs: number, durationMs = 1600): number {
   return Math.max(0, Math.min(1, elapsedMs / durationMs))
 }
 
-export const wishLines = [
-  'Ước gì mai trời lại đẹp như hôm nay.',
-  'Ước gì cô Ba bớt nói một chút... thôi, cứ nói.',
-  'Ước gì mèo Sóng chịu ngồi yên.',
-  'Ước gì Xu trong túi tự sinh ra.',
-]
-
-export function randomWish(seed: number): string {
-  return wishLines[Math.abs(Math.floor(seed)) % wishLines.length]
-}
-
-export function questChipText(state: QuestState): string {
-  if (state.done) return 'Đã xong Một ngày ở Bình Minh'
-  const step = questSteps[state.step]
-  return step ? step.title : 'Một ngày ở Bình Minh'
+export function randomWish(seed: number, text: Copy = copyFor[defaultLocale]): string {
+  return text.city.wishes[Math.abs(Math.floor(seed)) % text.city.wishes.length]
 }
 
 export function localDay(date = new Date()): string {
