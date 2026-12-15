@@ -2,8 +2,8 @@
 // locale. Pure data and small formatters: no Babylon, DOM or React imports, so
 // the game rules and Vitest read the same strings the screens render.
 //
-// A screen renders one locale only: the player picks it in the footer settings
-// and the choice persists under localeStorageKey, like the other
+// A screen renders one locale only: the player picks it in the game menu and
+// the choice persists under localeStorageKey, like the other
 // badminton-arcade.* settings. English is the default (AGENTS.md).
 import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
@@ -82,6 +82,7 @@ const en = {
     disconnected: 'Disconnected',
     points: 'POINTS',
     streak: 'STREAK',
+    arenaStreak: 'Streak',
     lives: 'LIVES',
     pointsAria: (points: number) => `Points: ${points}`,
     streakAria: (streak: number) => `Current streak: ${streak}`,
@@ -247,9 +248,12 @@ const en = {
     ],
   },
 
-  // --- Footer settings -----------------------------------------------------
+  // --- Game menu settings --------------------------------------------------
   settings: {
-    aria: 'Game settings',
+    open: 'Game menu',
+    title: 'Game Menu',
+    close: 'Close game menu',
+    onlineNote: 'Online match continues while this menu is open.',
     movement: 'Movement',
     swipe: 'Swipe',
     drag: 'Drag',
@@ -259,6 +263,14 @@ const en = {
     on: 'On',
     off: 'Off',
     reduced: 'Off because your device has reduced motion enabled',
+    fullscreen: 'Fullscreen',
+    unavailable: 'Unavailable',
+    enterFullscreen: 'Enter Fullscreen',
+    exitFullscreen: 'Exit Fullscreen',
+    fullscreenUnavailable: 'Fullscreen unavailable',
+    fullscreenUnavailableMessage: 'Fullscreen is not available in this browser.',
+    fullscreenBlockedMessage: 'Fullscreen was blocked. Allow it in your browser settings.',
+    resume: 'Resume',
     language: 'Language',
     languageAria: (name: string) => `Language: ${name}`,
   },
@@ -561,6 +573,7 @@ const vi: Copy = {
     disconnected: 'Mất kết nối',
     points: 'ĐIỂM',
     streak: 'CHUỖI',
+    arenaStreak: 'Chuỗi',
     lives: 'MẠNG',
     pointsAria: (points: number) => `Số điểm: ${points}`,
     streakAria: (streak: number) => `Chuỗi hiện tại: ${streak}`,
@@ -724,7 +737,10 @@ const vi: Copy = {
   },
 
   settings: {
-    aria: 'Cài đặt trò chơi',
+    open: 'Menu trò chơi',
+    title: 'Menu trò chơi',
+    close: 'Đóng menu trò chơi',
+    onlineNote: 'Trận trực tuyến vẫn tiếp tục khi menu này đang mở.',
     movement: 'Điều khiển',
     swipe: 'Vuốt',
     drag: 'Kéo',
@@ -734,6 +750,14 @@ const vi: Copy = {
     on: 'Bật',
     off: 'Tắt',
     reduced: 'Tắt vì thiết bị của bạn đang bật giảm chuyển động',
+    fullscreen: 'Toàn màn hình',
+    unavailable: 'Không khả dụng',
+    enterFullscreen: 'Bật toàn màn hình',
+    exitFullscreen: 'Thoát toàn màn hình',
+    fullscreenUnavailable: 'Không hỗ trợ toàn màn hình',
+    fullscreenUnavailableMessage: 'Trình duyệt này không hỗ trợ toàn màn hình.',
+    fullscreenBlockedMessage: 'Toàn màn hình bị chặn. Hãy cho phép trong cài đặt trình duyệt.',
+    resume: 'Tiếp tục',
     language: 'Ngôn ngữ',
     languageAria: (name: string) => `Ngôn ngữ: ${name}`,
   },

@@ -7,7 +7,7 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 - **Project:** Badminton Arcade (`https://github.com/HQDung/badminton-arcade`, Cloudflare deployment: `https://badminton-arcade.badminton-arcade.workers.dev/`).
 - **Language:**
   - Communicate concisely with the owner/contributors in **Vietnamese** (unless they prompt in another language).
-  - All **in-game UI copy** uses **English** (`index.html` sets `lang="en"`).
+  - **In-game UI copy** is **English** by default and **Vietnamese** when the player picks it in the Language setting. All copy lives in `src/i18n.ts`, and `document.documentElement.lang` follows the chosen locale (`index.html` starts at `lang="en"`).
   - Code identifiers, file names, and technical comments are in English.
 - **Product Vision & Inspiration:**
   - Inspired by *Chợ MacLife*: a living 3D club space with interactive stations and shortcuts into activities.

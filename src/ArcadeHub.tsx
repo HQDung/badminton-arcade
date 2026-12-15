@@ -174,7 +174,7 @@ export function ArcadeHub({
       if (m.pose) {
         if (muted.current && ['Middle finger', 'Slap', 'Punch'].includes(m.pose.action)) m.pose.action = null
         game.social.receive(m.pose)
-        if (m.pose.seq !== lastSeq.current && m.pose.action) say(text.arcade.performed(text.arcade.friend, text.arcade.reply[gestures.indexOf(m.pose.action)] ?? m.pose.action))
+        if (m.pose.seq !== lastSeq.current && m.pose.action) say(text.arcade.performed(text.arcade.friend, text.arcade.gestures[m.pose.action] ?? m.pose.action))
         lastSeq.current = m.pose.seq
         return
       }

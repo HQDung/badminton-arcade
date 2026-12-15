@@ -1,9 +1,13 @@
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, locales, readLocale, type Copy } from './i18n'
 import { defaults } from './controls'
 import { foodItems, groceryItems, marketItems, phoMenu, questSteps, type NpcId } from './cityGame'
 import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
+
+const screenSources = import.meta.glob('./*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx']
 
 // Paths plus the kind of each value, so a key added to one dictionary cannot
 // be forgotten in the other.
@@ -145,5 +149,58 @@ describe('city content coverage', () => {
         expect(copyFor.vi.arcade.bindings[binding], binding).toBeTruthy()
       }
     }
+  })
+})
+
+describe('localized screens', () => {
+  it('keeps visible text and accessible labels out of hardcoded string literals', () => {
+    const textAttributes = new Set(['aria-label', 'title', 'placeholder', 'alt'])
+    const allowedText = new Set(['1v1', 'Xu', 'ms'])
+    const comparisons = new Set<ts.SyntaxKind>([
+      ts.SyntaxKind.EqualsEqualsToken,
+      ts.SyntaxKind.EqualsEqualsEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsToken,
+      ts.SyntaxKind.ExclamationEqualsEqualsToken,
+    ])
+    const offences: string[] = []
+    for (const name of localizedScreens) {
+      const source = screenSources[name]
+      expect(source, name).toBeDefined()
+      if (!source) continue
+      const file = ts.createSourceFile(name, source, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TSX)
+      const add = (node: ts.Node, what: string, value: string) => {
+        const { line } = file.getLineAndCharacterOfPosition(node.getStart(file))
+        offences.push(`${name}:${line + 1} ${what} "${value}"`)
+      }
+      const visit = (node: ts.Node) => {
+        if (ts.isJsxText(node)) {
+          const value = node.getText(file).replace(/\s+/g, ' ').trim()
+          if (/[A-Za-z]/.test(value) && !allowedText.has(value)) add(node, 'text', value)
+        }
+        if (ts.isJsxAttribute(node) && textAttributes.has(node.name.getText(file)) && node.initializer) {
+          const attribute = node.name.getText(file)
+          if (ts.isStringLiteral(node.initializer)) {
+            if (/[A-Za-z]/.test(node.initializer.text)) add(node, attribute, node.initializer.text)
+          } else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+            const scan = (child: ts.Node) => {
+              if (ts.isStringLiteral(child) || ts.isNoSubstitutionTemplateLiteral(child)) {
+                const parent = child.parent
+                const compared = parent !== undefined && ts.isBinaryExpression(parent) && comparisons.has(parent.operatorToken.kind)
+                if (!compared && /[A-Za-z]{2,}/.test(child.text)) add(child, `${attribute} string`, child.text)
+              } else if (ts.isTemplateExpression(child)) {
+                for (const span of child.templateSpans) {
+                  if (/[A-Za-z]{2,}/.test(span.literal.text)) add(child, `${attribute} template`, span.literal.text)
+                }
+              }
+              ts.forEachChild(child, scan)
+            }
+            scan(node.initializer.expression)
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(file)
+    }
+    expect(offences).toEqual([])
   })
 })

@@ -123,6 +123,7 @@ export type GameController = {
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
   setReducedMotion: (value: boolean) => void
+  setMenuPaused: (value: boolean) => void
   setMuted: (value: boolean) => void
   dispose: () => void
 }
@@ -1244,11 +1245,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     needsRender = true
   })
   resize.observe(canvas)
-  function syncVisibility() {
-    const hidden = document.hidden
+  let menuPaused = false
+  function syncClock() {
+    const hidden = document.hidden || menuPaused
     courtClock.setHidden(hidden, performance.now())
     if (!hidden) needsRender = true
     callbacks.onPaused(hidden)
+  }
+  function syncVisibility() {
+    syncClock()
   }
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
@@ -1377,6 +1382,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let fishingOpen = false
   engine.runRenderLoop(() => {
     if (document.hidden || fishingOpen) return
+    // The game menu freezes the clock and simulation, but keeps drawing the
+    // last frame so a fullscreen resize never leaves a blank canvas behind it.
+    if (menuPaused) {
+      if (needsRender) {
+        needsRender = false
+        scene.render()
+      }
+      return
+    }
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
@@ -1623,6 +1637,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         }
       }
       drawRally(timestamp - origin)
+      needsRender = true
+    },
+    setMenuPaused(value) {
+      if (menuPaused === value) return
+      menuPaused = value
+      syncClock()
       needsRender = true
     },
     setReducedMotion(value) {
