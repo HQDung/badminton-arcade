@@ -74,16 +74,18 @@ NewRoom ==
   /\ streak' = 0
   /\ state' = Waiting
 
-\* create/join when a slot is open; waits -> ready only when the slot opens.
+\* create/join when a slot is open. A finished room with a survivor resets both
+\* ready/rematch flags and becomes ready for the newcomer (C19); waiting -> ready
+\* only when the other slot is already present.
 Join(r) ==
   /\ state # Empty
   /\ ~present[r]
   /\ present' = [present EXCEPT ![r] = TRUE]
   /\ conn' = [conn EXCEPT ![r] = TRUE]
-  /\ ready' = [ready EXCEPT ![r] = FALSE]
-  /\ rematch' = [rematch EXCEPT ![r] = FALSE]
+  /\ ready' = IF state = Finished THEN Nop ELSE [ready EXCEPT ![r] = FALSE]
+  /\ rematch' = IF state = Finished THEN Nop ELSE [rematch EXCEPT ![r] = FALSE]
   /\ pending' = [pending EXCEPT ![r] = FALSE]
-  /\ state' = IF (present[Other(r)] /\ state = Waiting) THEN Ready ELSE state
+  /\ state' = IF (present[Other(r)] /\ state \in {Waiting, Finished}) THEN Ready ELSE state
   /\ UNCHANGED <<nextStarter, starter, shotId, target, streak>>
 
 \* handleClose: keeps the slot and the room state, starts the grace timer.

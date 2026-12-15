@@ -495,8 +495,20 @@ export class PvpRoomEngine {
         }
         this.socketMembership.set(socket, { roomCode: room.code, role: openRole })
 
-        if (room.players.host && room.players.guest && room.state === 'waiting') {
-          room.state = 'ready'
+        const joinedHost = room.players.host
+        const joinedGuest = room.players.guest
+        if (joinedHost && joinedGuest) {
+          if (room.state === 'finished') {
+            this.clearShotTimer(room)
+            room.state = 'waiting'
+            room.currentShot = null
+            room.streak = 0
+            joinedHost.ready = false
+            joinedHost.rematch = false
+            joinedGuest.ready = false
+            joinedGuest.rematch = false
+          }
+          if (room.state === 'waiting') room.state = 'ready'
         }
 
         sendJson(socket, { type: 'room_joined', roomCode: room.code, role: openRole, reconnectToken: token })
