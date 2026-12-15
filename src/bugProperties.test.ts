@@ -8,6 +8,11 @@ import { lookTakesClick, shouldRequestLook } from './inputMode'
 import { scoreMultiplier, streakLightTier1, streakLightTier2, streakSignTier, streakTierLabel } from './feel'
 import { brunoUnlockScore, brunoUnlockStreak, livesMax, rivalUnlocked, runGoals, type MatchReview } from './rally'
 import { copyFor, defaultLocale } from './i18n'
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Scene } from '@babylonjs/core/scene'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
+import { attachBlockMaterial } from './blockMaterial'
 
 // Same LCG family as makeFeeds and invariants.test.ts, so every seeded run is reproducible.
 const seeded = (seed: number) => {
@@ -457,5 +462,63 @@ describe('fixed bug property — multiplayer late-press grace and effective perf
 
     expect(lateTrials).toBe(15)
     expect(silenceTrials).toBe(15)
+  })
+})
+
+function makeBlockPlugin() {
+  const engine = new NullEngine()
+  try {
+    const scene = new Scene(engine)
+    const material = new StandardMaterial('block test material', scene)
+    const atlas = RawTexture.CreateRGBATexture(new Uint8Array([255, 255, 255, 255]), 1, 1, scene)
+    return { engine, plugin: attachBlockMaterial(material, atlas) }
+  } catch (error) {
+    engine.dispose()
+    throw error
+  }
+}
+
+describe('fixed bug property — BlockMaterialPlugin shader assembly (70d925a, 0c80e6b, 61de63b)', () => {
+  it('keeps the vertex uniform declarations for blockTime and blockWave (0c80e6b)', () => {
+    const { engine, plugin } = makeBlockPlugin()
+    try {
+      const uniforms = plugin.getUniforms()
+      expect(uniforms.ubo?.map((uniform: { name: string }) => uniform.name)).toEqual(['blockTime', 'blockWave'])
+      expect(uniforms.vertex?.match(/uniform float blockTime;/g)).toHaveLength(1)
+      expect(uniforms.vertex?.match(/uniform float blockWave;/g)).toHaveLength(1)
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('declares blockAtlas in the fragment custom code, not getUniforms().fragment (61de63b)', () => {
+    const { engine, plugin } = makeBlockPlugin()
+    try {
+      expect((plugin.getUniforms() as { fragment?: string }).fragment).toBeUndefined()
+      expect(plugin.getCustomCode('fragment').CUSTOM_FRAGMENT_DEFINITIONS).toContain('uniform sampler2D blockAtlas;')
+      const samplers: string[] = []
+      plugin.getSamplers(samplers)
+      expect(samplers).toEqual(['blockAtlas'])
+    } finally {
+      engine.dispose()
+    }
+  })
+
+  it('passes world position through vBlockWorldPos and never reads vPositionW in the block fragment projection (70d925a)', () => {
+    const { engine, plugin } = makeBlockPlugin()
+    try {
+      const vertex = plugin.getCustomCode('vertex')
+      const fragment = plugin.getCustomCode('fragment')
+      expect(vertex.CUSTOM_VERTEX_DEFINITIONS).toContain('varying vec3 vBlockWorldPos;')
+      expect(vertex.CUSTOM_VERTEX_UPDATE_WORLDPOS).toContain('vBlockWorldPos = worldPos.xyz;')
+      expect(fragment.CUSTOM_FRAGMENT_DEFINITIONS).toContain('varying vec3 vBlockWorldPos;')
+      for (const plane of ['vBlockWorldPos.xz', 'vBlockWorldPos.zy', 'vBlockWorldPos.xy']) {
+        expect(fragment.CUSTOM_FRAGMENT_UPDATE_DIFFUSE).toContain(plane)
+      }
+      expect(fragment.CUSTOM_FRAGMENT_UPDATE_DIFFUSE).toContain('length(vEyePosition.xyz - vBlockWorldPos)')
+      expect(fragment.CUSTOM_FRAGMENT_UPDATE_DIFFUSE).not.toContain('vPositionW')
+    } finally {
+      engine.dispose()
+    }
   })
 })
