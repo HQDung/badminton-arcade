@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
-import { copyFor, defaultLocale, type Copy } from './i18n'
+import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
 import { allowed, defaults, load, mapped, save, type Keys, type Mode } from './controls'
 import { gestures, type Gesture, type Pair } from './skyline'
 import './arcadeHub.css'
@@ -107,7 +107,7 @@ export function ArcadeHub({
   const [page, open] = useState<Page>(''),
     [pair, setPair] = useState<Pair | null>(null),
     [seat, index] = useState(0)
-  const [status, report] = useState(''),
+  const [status, report] = useState<ArcadeStatus>(''),
     [code, type] = useState(''),
     [target, aim] = useState(''),
     [toast, say] = useState('')
@@ -141,7 +141,7 @@ export function ArcadeHub({
     open('')
   }
   function connect(kind: 'city' | 'duel', id = '', token = '', until = 0) {
-    report(token ? text.arcade.reconnecting : text.arcade.connecting)
+    report(token ? { kind: 'reconnecting' } : { kind: 'connecting' })
     const ws = new WebSocket(resolveWsUrl())
     socket.current = ws
     let initial = true
@@ -151,10 +151,18 @@ export function ArcadeHub({
     ws.onmessage = (e) => {
       if (ws !== socket.current) return
       const m = JSON.parse(e.data)
-      if (m.end || m.type === 'error') {
+      const end = typeof m.end === 'string' ? m.end : ''
+      if (end || m.type === 'error') {
         disconnect()
         setPair(null)
-        report(m.end || m.message)
+        report(end
+          ? { kind: 'end', text: end }
+          : {
+              kind: 'error',
+              code: typeof m.code === 'string' ? m.code : '',
+              message: typeof m.message === 'string' ? m.message : '',
+              ...(typeof m.reason === 'string' ? { reason: m.reason } : {}),
+            })
         open(kind)
         return
       }
@@ -191,12 +199,12 @@ export function ArcadeHub({
     ws.onclose = () => {
       if (ws !== socket.current) return
       if (token && (!until || Date.now() < until)) {
-        report(text.arcade.reconnecting)
+        report({ kind: 'reconnecting' })
         retry.current = window.setTimeout(() => connect(kind, id, token, until || Date.now() + 13000), 700)
       } else {
         disconnect()
         setPair(null)
-        report(text.arcade.connectionLost)
+        report({ kind: 'connectionLost' })
         open(kind)
       }
     }
@@ -286,6 +294,8 @@ export function ArcadeHub({
       else leave()
     } else open(page === 'home' || page === 'actions' ? '' : 'home')
   }
+  const statusLine = arcadeStatusText(status, text)
+  const pendingRoom = status !== '' && (status.kind === 'connecting' || status.kind === 'reconnecting')
   return (
     <>
       <div className="hub-launch">
@@ -296,7 +306,7 @@ export function ArcadeHub({
       {(toast || target || pair?.phase === 'city') && (
         <div className="hub-notice" role="status">
           {toast ||
-            status ||
+            statusLine ||
             (target ? (
               <button onClick={interact}>{target === 'Friend' ? text.arcade.friendInvite : text.arcade.talk(target)}</button>
             ) : (
@@ -388,8 +398,8 @@ export function ArcadeHub({
             {(page === 'duel' || page === 'city') && (
               <>
                 <h2>{page === 'city' ? text.arcade.sharedCity : text.arcade.duel}</h2>
-                <p>{status || text.arcade.share}</p>
-                <button disabled={status.endsWith('…')} onClick={() => connect(page)}>
+                <p>{statusLine || text.arcade.share}</p>
+                <button disabled={pendingRoom} onClick={() => connect(page)}>
                   {text.arcade.createRoom}
                 </button>
                 <input
@@ -399,7 +409,7 @@ export function ArcadeHub({
                   value={code}
                   onChange={(e) => type(e.target.value.toUpperCase().trim())}
                 />
-                <button disabled={code.length !== 4 || status.endsWith('…')} onClick={() => connect(page, code)}>
+                <button disabled={code.length !== 4 || pendingRoom} onClick={() => connect(page, code)}>
                   {text.arcade.join}
                 </button>
               </>
@@ -407,7 +417,7 @@ export function ArcadeHub({
             {page === 'match' && pair && (
               <>
                 <small>
-                  {status || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+                  {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
                 </small>
                 {pair.phase === 'ready' ? (
                   <>

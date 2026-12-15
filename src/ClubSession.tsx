@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { GameController } from './court'
-import { connectClub, type ClubStatus } from './multiplayer/clubClient'
-import { copyFor, defaultLocale, type Copy } from './i18n'
+import { connectClub, type ClubFailure, type ClubStatus } from './multiplayer/clubClient'
+import { clubErrorText, copyFor, defaultLocale, type Copy } from './i18n'
 import {
-  CLUB_MAX_PLAYERS, clubErrors, isValidClubCode, isValidPlayerName, normalizeClubCode, normalizePlayerName,
+  CLUB_MAX_PLAYERS, isValidClubCode, isValidPlayerName, normalizeClubCode, normalizePlayerName,
 } from './multiplayer/clubProtocol'
 
 const nameKey = 'badminton-arcade.clubName'
@@ -22,7 +22,7 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
     try { return localStorage.getItem(nameKey) ?? '' } catch { return '' }
   })
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ClubFailure | null>(null)
   const [status, setStatus] = useState<ClubStatus>()
   const [copy, setCopy] = useState('')
 
@@ -53,16 +53,16 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
     setStatus(undefined)
     setBusy(false)
     setOpen(false)
-    setError('')
+    setError(null)
     setCopy('')
   }
 
   function submit() {
     const display = normalizePlayerName(name)
-    if (!isValidPlayerName(display)) return setError(clubErrors.INVALID_NAME)
-    if (join && !isValidClubCode(code)) return setError(clubErrors.INVALID_CODE)
+    if (!isValidPlayerName(display)) return setError({ code: 'INVALID_NAME' })
+    if (join && !isValidClubCode(code)) return setError({ code: 'INVALID_CODE' })
     setBusy(true)
-    setError('')
+    setError(null)
     let joined = false
     disconnect.current = connectClub(join ? { type: 'club_join', name: display, code } :
       { type: 'club_create', name: display }, {
@@ -79,10 +79,10 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
         setJoin(true)
         try { localStorage.setItem(nameKey, display) } catch { /* Storage is optional. */ }
       },
-      error: message => {
+      error: failure => {
         setBusy(false)
         setStatus(undefined)
-        setError(message)
+        setError(failure)
         setOpen(true)
       },
     })
@@ -115,17 +115,17 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
         <header><strong>{text.club.room}</strong><button type="button" onClick={leave} aria-label={text.club.close}>×</button></header>
         <div className="club-tabs">
           {[false, true].map(mode => <button key={String(mode)} type="button" aria-pressed={join === mode}
-            disabled={busy} onClick={() => { setJoin(mode); setError('') }}>{mode ? text.club.join : text.club.create}</button>)}
+            disabled={busy} onClick={() => { setJoin(mode); setError(null) }}>{mode ? text.club.join : text.club.create}</button>)}
         </div>
         <label>{text.club.displayName} <small>{text.club.nameHint}</small>
           <input ref={nameInput} required disabled={busy} autoComplete="nickname" value={name}
-            onChange={event => { setName(event.target.value); setError('') }} />
+            onChange={event => { setName(event.target.value); setError(null) }} />
         </label>
         {join && <label>{text.club.roomCode} <small>{text.club.codeHint}</small>
           <input required disabled={busy} autoCapitalize="characters" spellCheck={false} value={code}
-            onChange={event => { setCode(normalizeClubCode(event.target.value)); setError('') }} />
+            onChange={event => { setCode(normalizeClubCode(event.target.value)); setError(null) }} />
         </label>}
-        {error && <div role="alert">{error}</div>}
+        {error && <div role="alert">{error.code ? clubErrorText(error.code, error.message ?? '', text) : text.club.connectFailed}</div>}
         <button className="primary" disabled={busy}>{busy ? text.club.connecting : join ? text.club.joinRoom : text.club.createRoom}</button>
       </form>
     </dialog>}

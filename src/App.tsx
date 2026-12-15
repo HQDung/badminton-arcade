@@ -822,7 +822,11 @@ export function App() {
         return
       }
       if (msg.type === 'error') {
-        setCourtMenu((prev) => ({ ...prev, pvpStatus: 'idle', pvpMessage: { kind: 'server', text: msg.message } }))
+        setCourtMenu((prev) => ({
+          ...prev,
+          pvpStatus: 'idle',
+          pvpMessage: { kind: 'server', error: { code: msg.code, message: msg.message, reason: msg.reason } },
+        }))
         return
       }
       if (msg.type === 'room_created') {

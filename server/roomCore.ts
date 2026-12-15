@@ -160,12 +160,12 @@ export class PvpRoomEngine {
   handleRawMessage(socket: PvpSocket, rawText: string): void {
     const rate = this.checkRateLimit(socket)
     if (rate === 'kick') {
-      sendJson(socket, { type: 'error', code: 'rate_limited', message: 'Too many requests. Connection closed.' })
+      sendJson(socket, { type: 'error', code: 'rate_limited', reason: 'closed', message: 'Too many requests. Connection closed.' })
       socket.close(1008, 'rate_limited')
       return
     }
     if (rate === 'warn') {
-      sendJson(socket, { type: 'error', code: 'rate_limited', message: 'Too many requests. Try again in a moment.' })
+      sendJson(socket, { type: 'error', code: 'rate_limited', reason: 'retry', message: 'Too many requests. Try again in a moment.' })
       return
     }
 
@@ -498,7 +498,7 @@ export class PvpRoomEngine {
         const slot = room?.players[membership.role]
         if (!room || !slot) return
         if (room.state !== 'waiting' && room.state !== 'ready') {
-          sendJson(socket, { type: 'error', code: 'invalid_state', message: 'The room is not ready.' })
+          sendJson(socket, { type: 'error', code: 'invalid_state', reason: 'not_ready', message: 'The room is not ready.' })
           return
         }
         slot.ready = msg.ready ?? true
@@ -605,7 +605,7 @@ export class PvpRoomEngine {
         const slot = room?.players[membership.role]
         if (!room || !slot) return
         if (room.state !== 'finished') {
-          sendJson(socket, { type: 'error', code: 'invalid_state', message: 'You can request a rematch once the match ends.' })
+          sendJson(socket, { type: 'error', code: 'invalid_state', reason: 'rematch', message: 'You can request a rematch once the match ends.' })
           return
         }
         slot.rematch = true
