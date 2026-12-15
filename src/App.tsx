@@ -1310,36 +1310,35 @@ export function App() {
     <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
-      {!walking && phase !== 'loading' && <header className="masthead">
-        <div className="brand">
-          <span className="brand-icon" aria-hidden="true" />
-          <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
-        </div>
-        {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
-          <div className="score pvp-hud" aria-label="1v1 match status">
-            <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
-            <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
-            <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
-            <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
-          </div>
-        ) : (
-          <div className="score solo-score">
-            <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
-              <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
-              {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
-            </div></div>
-            <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
-            <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
-              <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
-            </b></div>
-          </div>
-        ))}
-      </header>}
-
       <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
         <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen && !gameMenuOpen} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
+        {!walking && phase !== 'loading' && <header className="masthead">
+          <div className="brand">
+            <span className="brand-icon" aria-hidden="true" />
+            <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
+          </div>
+          {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
+            <div className="score pvp-hud" aria-label="1v1 match status">
+              <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
+              <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
+              <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
+              <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
+            </div>
+          ) : (
+            <div className="score solo-score">
+              <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
+                <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
+                {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
+              </div></div>
+              <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
+              <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
+                <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
+              </b></div>
+            </div>
+          ))}
+        </header>}
         {showGameMenu && (
           <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label="Game menu"
             aria-haspopup="dialog" aria-expanded={gameMenuOpen} title="Game menu" onClick={openGameMenu}>
