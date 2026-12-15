@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
+
+const base: ShellState = { walking: true }
+
+describe('shell overlay rules', () => {
+  it('never lets two overlays own the screen at once', () => {
+    const flags = [
+      'racePaused', 'raceResult', 'menu', 'wallet', 'club', 'courtMenu', 'pvp',
+      'nursing', 'fishing', 'shop', 'board',
+    ] as const
+    const combos: ShellState[] = []
+    for (let a = 0; a < flags.length; a++) {
+      for (let b = a; b < flags.length; b++) {
+        const s: ShellState = { walking: true }
+        s[flags[a]] = true
+        s[flags[b]] = true
+        combos.push(s)
+      }
+    }
+    combos.push({ ...base, wallet: true, courtMenu: true, nursing: true, club: true, fishing: true, menu: true })
+    for (const state of combos) {
+      const chrome = shellChrome(state)
+      expect(chrome.visible.length, JSON.stringify(state)).toBeLessThanOrEqual(1)
+      expect(chrome.overlay === null, JSON.stringify(state)).toBe(requestedOverlays(state).length === 0)
+      expect(chrome.visible).toEqual(chrome.overlay ? [chrome.overlay] : [])
+    }
+  })
+
+  it('resolves overlaps by priority', () => {
+    expect(shellChrome({ ...base, racePaused: true, raceResult: true, wallet: true }).overlay).toBe('racePause')
+    expect(shellChrome({ ...base, menu: true, wallet: true, club: true }).overlay).toBe('menu')
+    expect(shellChrome({ ...base, pvp: true, courtMenu: true }).overlay).toBe('pvp')
+    expect(shellChrome({ ...base, courtMenu: true, shop: true }).overlay).toBe('court')
+    expect(shellChrome({ ...base, menu: true, arcade: true }).overlay).toBe('menu')
+    expect(shellChrome({ ...base, arcade: true, wallet: true }).overlay).toBe('arcade')
+    expect(shellChrome({ ...base, wallet: true, nursing: true, board: true }).overlay).toBe('wallet')
+    const mixed = shellChrome({ ...base, board: true, shop: true })
+    expect(mixed.requested).toEqual(['shop', 'board'])
+    expect(mixed.overlay).toBe('shop')
+  })
+
+  it('treats pvp as the court sheet, not a second overlay', () => {
+    const chrome = shellChrome({ ...base, courtMenu: true, pvp: true })
+    expect(chrome.requested).toEqual(['pvp'])
+    expect(chrome.visible).toHaveLength(1)
+  })
+
+  it('hides the walking chrome while any overlay is open', () => {
+    for (const flag of ['menu', 'arcade', 'wallet', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
+      const chrome = shellChrome({ ...base, [flag]: true })
+      expect(chrome.overlay, flag).not.toBeNull()
+      expect(chrome.worldInput, flag).toBe(false)
+      expect(chrome.lobby, flag).toBe(false)
+      expect(chrome.joystick, flag).toBe(false)
+      expect(chrome.wallet, flag).toBe(false)
+      expect(chrome.menuButton, flag).toBe(false)
+      expect(chrome.activities, flag).toBe(false)
+      expect(chrome.hubLaunch, flag).toBe(false)
+      expect(chrome.zoom, flag).toBe(false)
+      expect(chrome.questChip, flag).toBe(false)
+      expect(chrome.lobbyControls, flag).toBe(false)
+      expect(chrome.roomChip, flag).toBe(false)
+      expect(chrome.banner, flag).toBe(false)
+      expect(chrome.toast, flag).toBe(false)
+      expect(chrome.raceHud, flag).toBe(false)
+    }
+  })
+
+  it('keeps only the steer stick and wallet during a race', () => {
+    const chrome = shellChrome({ walking: true, raceRunning: true })
+    const hidden: ShellOverlay[] = ['racePause', 'raceResult', 'menu']
+    expect(chrome.overlay).toBeNull()
+    expect(chrome.visible).toEqual([])
+    expect(chrome.racing).toBe(true)
+    expect(chrome.lobby).toBe(false)
+    expect(chrome.joystick).toBe(true)
+    expect(chrome.wallet).toBe(true)
+    expect(chrome.worldInput).toBe(true)
+    expect(chrome.raceHud).toBe(true)
+    expect(chrome.city).toBe(false)
+    expect(chrome.activities).toBe(false)
+    expect(chrome.hubLaunch).toBe(false)
+    expect(chrome.zoom).toBe(false)
+    expect(chrome.questChip).toBe(false)
+    expect(chrome.menuButton).toBe(false)
+    expect(chrome.lobbyControls).toBe(false)
+    expect(chrome.roomChip).toBe(false)
+    expect(chrome.hint).toBe(false)
+    expect(hidden).not.toContain(chrome.overlay)
+  })
+
+  it('hides every race control while the pause or result sheet is up', () => {
+    const paused = shellChrome({ walking: true, raceRunning: true, racePaused: true })
+    expect(paused.overlay).toBe('racePause')
+    expect(paused.joystick).toBe(false)
+    expect(paused.wallet).toBe(false)
+    expect(paused.worldInput).toBe(false)
+    expect(paused.raceHud).toBe(false)
+    const result = shellChrome({ walking: true, raceResult: true, raceRunning: false })
+    expect(result.overlay).toBe('raceResult')
+    expect(result.joystick).toBe(false)
+    expect(result.activities).toBe(false)
+    expect(result.worldInput).toBe(false)
+    expect(shellChrome({ walking: true, raceResult: true, raceRunning: true }).overlay).toBeNull()
+  })
+
+  it('shows the normal lobby chrome only while walking without overlays', () => {
+    expect(shellChrome({ walking: false }).joystick).toBe(false)
+    expect(shellChrome({ walking: false }).overlay).toBeNull()
+    const chrome = shellChrome(base)
+    expect(chrome.overlay).toBeNull()
+    expect(chrome.lobby).toBe(true)
+    expect(chrome.racing).toBe(false)
+    expect(chrome.joystick).toBe(true)
+    expect(chrome.wallet).toBe(true)
+    expect(chrome.menuButton).toBe(true)
+    expect(chrome.zoom).toBe(true)
+    expect(chrome.activities).toBe(true)
+    expect(chrome.hubLaunch).toBe(true)
+    expect(chrome.questChip).toBe(true)
+    expect(chrome.lobbyControls).toBe(true)
+    expect(chrome.roomChip).toBe(true)
+    expect(chrome.banner).toBe(true)
+    expect(chrome.toast).toBe(true)
+    expect(chrome.worldInput).toBe(true)
+    expect(chrome.raceHud).toBe(false)
+  })
+
+  it('does not open a race result while the race is still running', () => {
+    expect(requestedOverlays({ walking: true, raceResult: true, raceRunning: true })).toEqual([])
+    expect(requestedOverlays({ walking: true, raceResult: true })).toEqual(['raceResult'])
+  })
+})

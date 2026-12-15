@@ -4,6 +4,7 @@ import { resolveWsUrl } from './multiplayer/client'
 import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
 import { allowed, defaults, load, mapped, save, type Keys, type Mode } from './controls'
 import { gestures, type Gesture, type Pair } from './skyline'
+import type { ShellChrome } from './shellUi'
 import './arcadeHub.css'
 const Board = lazy(() => import('./FiveBoard'))
 // On case-insensitive filesystems, an extensionless import can resolve to skyline.ts.
@@ -95,6 +96,7 @@ export function ArcadeHub({
   update,
   lock,
   launch,
+  chrome,
   text = copyFor[defaultLocale],
 }: {
   game: GameController
@@ -102,6 +104,7 @@ export function ArcadeHub({
   update: (value: Keys) => void
   lock: (on: boolean) => void
   launch: React.RefObject<((mode: ArcadeGame) => void) | null>
+  chrome?: ShellChrome
   text?: Copy
 }) {
   const [page, open] = useState<Page>(''),
@@ -229,7 +232,6 @@ export function ArcadeHub({
       clearInterval(focus)
       disconnect()
       game.social.perform(null)
-      lock(false)
     }
   }, [game])
   useEffect(() => {
@@ -239,15 +241,23 @@ export function ArcadeHub({
     }
   }, [toast])
   useEffect(() => {
+    // The page is the source of truth for "the Arcade sheet owns the screen";
+    // a remote Shared City sync opens/closes pages on its own, so report every
+    // change through lock() and let App decide which overlay wins.
     lock(!!page)
-    if (page) {
+  }, [page])
+  // The Arcade dialog is the one overlay `chrome.overlay === 'arcade'` allows:
+  // local keys, remote joins and another sheet all resolve through that rule.
+  useEffect(() => {
+    const element = dialog.current
+    if (chrome?.overlay === 'arcade' && page && element) {
       document.exitPointerLock?.()
       game.clearLobbyKeys()
       game.setLobbyMove(0, 0)
-      dialog.current?.showModal()
-      dialog.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-    } else dialog.current?.close()
-  }, [page])
+      if (!element.open) element.showModal()
+      element.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    } else if (element?.open) element.close()
+  }, [chrome?.overlay, !!page])
   function perform(a: Gesture) {
     const who = game.social.perform(a)
     say(who ? text.arcade.performed(who, text.arcade.reply[gestures.indexOf(a)] ?? text.arcade.gestures[a] ?? a)
@@ -298,12 +308,14 @@ export function ArcadeHub({
   const pendingRoom = status !== '' && (status.kind === 'connecting' || status.kind === 'reconnecting')
   return (
     <>
+      {chrome?.lobby && (
       <div className="hub-launch">
         <button onClick={() => open('home')}>{text.arcade.launch}</button>
         <button onClick={() => open('actions')}>{text.arcade.actions}</button>
         <button onClick={() => perform('Jump')}>{text.arcade.gestures.Jump}</button>
       </div>
-      {(toast || target || pair?.phase === 'city') && (
+      )}
+      {chrome?.lobby && (toast || target || pair?.phase === 'city') && (
         <div className="hub-notice" role="status">
           {toast ||
             statusLine ||

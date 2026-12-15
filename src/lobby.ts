@@ -1137,6 +1137,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     quitWheelchairRace() {
       walkway?.quitRace()
     },
+    setRacePaused(paused: boolean) {
+      walkway?.setRacePaused(paused)
+    },
     setRaceSteer(value: number) {
       padSteer = Math.max(-1, Math.min(1, value))
       syncRaceKeys()

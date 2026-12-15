@@ -108,6 +108,7 @@ export type GameController = {
   resetLobbyCamera: () => void
   startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
   quitWheelchairRace: () => void
+  setRacePaused?: (paused: boolean) => void
   setRaceUnderwaterAudio: (underwater: boolean) => void
   boostWheelchairRace: () => void
   setRaceSteer: (value: number) => void
@@ -1598,6 +1599,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     resetLobbyCamera: lobby.resetCamera,
     startWheelchairRace: lobby.startWheelchairRace,
     quitWheelchairRace: lobby.quitWheelchairRace,
+    setRacePaused: lobby.setRacePaused,
     setRaceUnderwaterAudio(underwater) {
       audio.setMuffled(underwater)
     },

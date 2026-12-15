@@ -18,6 +18,7 @@ import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMe
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
+import { shellChrome } from './shellUi'
 import { ClubSession } from './ClubSession'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale, type Place } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
@@ -247,6 +248,8 @@ export function App() {
   const hudXu = useRef(wallet.xu)
   const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
   const [walletOpen, setWalletOpen] = useState(false)
+  const [clubOpen, setClubOpen] = useState(false)
+  const [cityOverlay, setCityOverlay] = useState<'shop' | 'board' | null>(null)
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
@@ -298,7 +301,25 @@ export function App() {
   const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
-  const menuOpen = walking && courtMenu.step !== 'closed'
+  const courtOpen = walking && courtMenu.step !== 'closed'
+  // One rule set decides which overlay owns the screen and which lobby
+  // controls may show; nothing below keeps its own visibility formula.
+  const chrome = shellChrome({
+    walking,
+    raceRunning,
+    racePaused: gameMenuOpen && (raceRunning || raceCard),
+    raceResult: raceCard && raceResult !== null,
+    courtMenu: courtOpen,
+    pvp: courtOpen && courtMenu.step === 'pvp',
+    menu: gameMenuOpen && !raceRunning && !raceCard,
+    arcade: hubOpen,
+    wallet: walletOpen,
+    club: clubOpen,
+    nursing: nursingOpen,
+    fishing: fishingOpen,
+    shop: cityOverlay === 'shop',
+    board: cityOverlay === 'board',
+  })
   const missed = review?.miss
   const incoming = !pvp.active && rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
@@ -468,7 +489,19 @@ export function App() {
   // menu blocks local input but says plainly that the match is still running.
   useEffect(() => {
     controller.current?.setMenuPaused(gameMenuOpen && !pvp.active)
-  }, [gameMenuOpen, pvp.active, phase])
+    // Esc during a race opens the same sheet as the pause button; only the
+    // sheet's "leave race" action actually quits.
+    if (!raceRunning) return
+    if (gameMenuOpen) {
+      joystickPointer.current = null
+      setJoystickKnob({ x: 0, y: 0, active: false })
+      controller.current?.setRaceSteer(0)
+      controller.current?.setRaceBoost(false)
+      controller.current?.setRacePaused?.(true)
+    } else {
+      controller.current?.setRacePaused?.(false)
+    }
+  }, [gameMenuOpen, pvp.active, phase, raceRunning])
 
   useEffect(() => {
     if (!gameMenuOpen) return
@@ -520,8 +553,8 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!walking || menuOpen || gameMenuOpen) releaseLobbyLook()
-  }, [walking, menuOpen, gameMenuOpen])
+    if (!chrome.lobby) releaseLobbyLook()
+  }, [chrome.lobby])
 
   useEffect(() => {
     if (!desktop) return
@@ -536,15 +569,35 @@ export function App() {
   }, [phase])
 
   useEffect(() => {
-    if (menuOpen) courtMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-  }, [menuOpen, courtMenu.step])
+    if (courtMenu.step !== 'closed') courtMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+  }, [courtMenu.step])
+
+  // Esc closes the one sheet that owns the screen. Race pause, results and the
+  // arcade dialog listen for their own Esc; the rest would otherwise have no
+  // keyboard way out when no button holds focus.
+  useEffect(() => {
+    function onEscape(event: KeyboardEvent) {
+      if (event.code !== 'Escape' || event.defaultPrevented) return
+      const target = event.target
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      if (chrome.overlay === 'wallet') setWalletOpen(false)
+      else if (chrome.overlay === 'nursing') setNursingOpen(false)
+      else if (chrome.overlay === 'shop' || chrome.overlay === 'board') setCityOverlay(null)
+      else if (chrome.overlay === 'club') document.querySelector<HTMLDialogElement>('dialog.club-dialog')?.dispatchEvent(new Event('cancel', { cancelable: true }))
+      else if (chrome.overlay === 'court') closeCourtMenu(true)
+    }
+    window.addEventListener('keydown', onEscape)
+    return () => window.removeEventListener('keydown', onEscape)
+  }, [chrome.overlay, onDeck])
 
   useEffect(() => {
-    if (!walking || menuOpen || gameMenuOpen || fishingOpen || hubOpen) return
+    if (!chrome.worldInput) return
     const surface = canvas.current!
+    const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if(event.defaultPrevented||document.querySelector('main [role="dialog"]')||event.target instanceof HTMLInputElement)return
+      if (event.defaultPrevented || !lobbyMode && event.code === 'KeyE') return
+      if(event.defaultPrevented||document.querySelector('[role="dialog"][aria-modal="true"]')||event.target instanceof HTMLInputElement)return
       const code=mapped(keys,raceRunning?'Race':'City',event.code)
       if (code === 'KeyE') {
         if (!event.repeat) (document.getElementById('city-action-pill')??enterButton.current)?.click()
@@ -565,7 +618,7 @@ export function App() {
       setJoystickKnob({ x: 0, y: 0, active: false })
     }
     function wheel(event: WheelEvent) {
-      if (event.ctrlKey) return
+      if (event.ctrlKey || !lobbyMode) return
       event.preventDefault()
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1
       controller.current?.zoomLobby(event.deltaY * scale)
@@ -583,7 +636,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen, gameMenuOpen, fishingOpen, hubOpen, keys, raceRunning])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning])
 
   useEffect(() => {
     courtGesture.current = null
@@ -743,6 +796,17 @@ export function App() {
 
   useEffect(() => {
     if (!raceRunning) return
+    const pageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) return
+      controller.current?.setRacePaused?.(false)
+      controller.current?.quitWheelchairRace()
+    }
+    window.addEventListener('pagehide', pageHide)
+    return () => window.removeEventListener('pagehide', pageHide)
+  }, [raceRunning])
+
+  useEffect(() => {
+    if (!raceRunning) return
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
@@ -751,7 +815,9 @@ export function App() {
       }
     }, 120)
     const onKey = (event: KeyboardEvent) => {
-      if (event.code === 'Escape') quitGrandPrix()
+      if (event.code !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      setGameMenuOpen(true)
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -1064,7 +1130,7 @@ export function App() {
   }
 
   function beginJoystick(event: PointerEvent<HTMLDivElement>) {
-    if (!walking || menuOpen || gameMenuOpen || event.button !== 0 || joystickPointer.current) return
+    if (!chrome.worldInput || event.button !== 0 || joystickPointer.current) return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
@@ -1080,7 +1146,7 @@ export function App() {
 
   function moveJoystick(event: PointerEvent<HTMLDivElement>) {
     const stick = joystickPointer.current
-    if (menuOpen || gameMenuOpen || !stick || stick.id !== event.pointerId) return
+    if (!chrome.worldInput || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
@@ -1119,7 +1185,7 @@ export function App() {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (!shouldRequestLook(inputMode, menuOpen || gameMenuOpen, lobbyLook,
+    if (!shouldRequestLook(inputMode, !chrome.lobby, lobbyLook,
       typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
     lookDenied.current = false
     try {
@@ -1135,7 +1201,7 @@ export function App() {
   }
 
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || menuOpen || gameMenuOpen || event.button !== 0 || orbitPointer.current) return
+    if (!chrome.worldInput || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
     if (lobbyLook) return
     const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
@@ -1167,7 +1233,7 @@ export function App() {
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
-    if (event.pointerType !== 'mouse' || menuOpen || gameMenuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    if (event.pointerType !== 'mouse' || !chrome.lobby || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
     const y = (event.clientY - rect.top) / rect.height
@@ -1228,6 +1294,10 @@ export function App() {
 
   function openGameMenu() {
     controller.current?.unlockAudio()
+    joystickPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.clearLobbyKeys()
+    controller.current?.setLobbyMove(0, 0)
     setGameMenuOpen(true)
   }
 
@@ -1235,6 +1305,16 @@ export function App() {
     setGameMenuOpen(false)
     setFullscreenBlocked(false)
     requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+
+  // Leaving from the race pause sheet has to clear the sheet, the card and
+  // the race together so nothing is left behind on the walking view.
+  function leaveRace() {
+    setGameMenuOpen(false)
+    setRaceCard(false)
+    setRaceResult(null)
+    setRaceHud(null)
+    quitGrandPrix()
   }
 
   async function toggleFullscreen() {
@@ -1307,7 +1387,7 @@ export function App() {
   }
 
   function openFishing() {
-    if (!atFishingSpot || menuOpen || gameMenuOpen) return
+    if (!atFishingSpot || !chrome.lobby) return
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -1321,17 +1401,17 @@ export function App() {
     requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
   }
 
-  const arcadeController = walking && !menuOpen && !gameMenuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
-
-  const showGameMenu = !menuOpen && !gameMenuOpen && !fishingOpen && !hubOpen && !raceRunning && !raceCard && !walletOpen
+  // ArcadeHub mounts for the whole walk so an online Shared City session keeps
+  // syncing behind the Menu and other sheets; its dialog opens only on its page.
+  const arcadeController = walking && !raceRunning && !raceCard ? controller.current : null
 
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
-    <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
+    <main inert={chrome.overlay === 'fishing' || chrome.overlay === 'arcade'} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
-        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen && !gameMenuOpen} text={text} />
+        <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
         {!walking && phase !== 'loading' && <header className="masthead">
@@ -1359,13 +1439,13 @@ export function App() {
             </div>
           ))}
         </header>}
-        {showGameMenu && (
+        {chrome.menuButton && (
           <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
             aria-haspopup="dialog" aria-expanded={gameMenuOpen} title={text.settings.open} onClick={openGameMenu}>
             <span aria-hidden="true">⚙</span>
           </button>
         )}
-        {walking && (
+        {walking && chrome.wallet && (
           <div className="coin-hud">
             <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
               <CoinIcon />
@@ -1406,7 +1486,7 @@ export function App() {
             </span>}
           </div>
         </div>}
-        {walking && !menuOpen && (
+        {walking && chrome.joystick && (
           <div className="lobby">
             {!desktop && <div
               className="virtual-joystick"
@@ -1423,40 +1503,43 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && !atFishingSpot && !raceRunning && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && chrome.hint && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
-            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} hideChrome={raceRunning} text={text}
-              onPlay={arcadeController ? (mode) => launchArcade.current?.(mode) : undefined}
+            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
+              visible={chrome.city}
+              chrome={chrome.lobby}
+              overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
+              onOverlay={setCityOverlay}
               onBuy={handleBuyItem}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
               onWish={() => handleSpend(1)}
               onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
               onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
-            {!raceRunning && <div className="lobby-zoom" aria-label={text.lobby.zoom}>
+            {chrome.zoom && <div className="lobby-zoom" aria-label={text.lobby.zoom}>
               <button className="view-button" type="button" aria-label={text.lobby.recenter} title={text.lobby.recenter} onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
               <button className="view-button" type="button" aria-label={text.lobby.zoomOut} onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label={text.lobby.zoomIn} onClick={() => controller.current?.zoomLobby(-190)}>+</button>
             </div>}
             <div className="lobby-controls">
-              {!raceRunning && atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
+              {chrome.lobbyControls && atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
                 {grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac}
               </button>}
-              {!raceRunning && atJuiceCounter && <button type="button" className="primary" onClick={() => {
+              {chrome.lobbyControls && atJuiceCounter && <button type="button" className="primary" onClick={() => {
                 controller.current?.unlockAudio()
                 controller.current?.sipJuice()
               }}>
                 {text.lobby.juice}
               </button>}
-              {!raceRunning && atNursingHome && <button type="button" className="primary" onClick={() => {
+              {chrome.lobbyControls && atNursingHome && <button type="button" className="primary" onClick={() => {
                 setNursingOpen(true)
                 advanceCity('deliver')
               }}>
                 {text.lobby.nursing}
               </button>}
               <div className="view-controls">
-                {!raceRunning && !inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label={text.lobby.activities}>
+                {chrome.activities && !inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label={text.lobby.activities}>
                   {([
                     ['quick', text.lobby.quick, text.lobby.quickDetail],
                     ['dock', text.lobby.dock, text.lobby.dockDetail],
@@ -1472,75 +1555,83 @@ export function App() {
                     </button>
                   ))}
                 </div>}
-                {(inHall || onDeck) && !trip && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? text.menu.enterShipCourt : text.menu.enterCourt}</button>}
+                {chrome.lobbyControls && (inHall || onDeck) && !trip && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? text.menu.enterShipCourt : text.menu.enterCourt}</button>}
               </div>
             </div>
-            {atNursingHome && nursingOpen && (
-              <div className="nursing-card" role="dialog" aria-label={text.nursing.aria}>
-                <p className="nursing-kicker">{text.nursing.kicker}</p>
-                <h2>{text.nursing.title}</h2>
-                <p>{text.nursing.body}</p>
-                <ul>
-                  {text.nursing.schedule.map((line) => <li key={line}>{line}</li>)}
-                </ul>
-                <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
-              </div>
-            )}
-            {raceCard && !raceRunning && raceResult && (
-              <div className="race-result-overlay">
-                <div className="race-result-card" role="dialog" aria-modal="true" aria-label={text.race.aria}>
-                  <p className="race-result-kicker">{text.race.kicker}</p>
-                  <div className="race-result-place">
-                    <span className="race-result-rank">{text.race.rank(racePlace)}</span>
-                    <span className="race-result-coins"><CoinIcon /> {text.race.coins(raceResult.coins ?? 0)}</span>
-                  </div>
-                  <p className="race-result-desc">{text.race.desc(racePlace)}</p>
-                  <div className="race-result-actions">
-                    <button type="button" className="primary" onClick={startGrandPrix}>{text.race.playAgain}</button>
-                    <button type="button" className="primary" onClick={() => setRaceCard(false)}>
-                      {text.race.thanks}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-            {raceRunning && (
-              <>
-                {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
-                  <div className="race-countdown" role="status" aria-live="assertive">
-                    <div className="race-countdown-inner">
-                      <small className="race-countdown-kicker">{text.race.kicker}</small>
-                      <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
-                      <span className="race-countdown-dots" aria-hidden="true">
-                        {[3, 2, 1].map((n) => (
-                          <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
-                        ))}
-                      </span>
-                      <small>{text.race.countdown}</small>
-                    </div>
-                  </div>
-                )}
-                <div className="race-hudbar" role="status">
-                  <span>{text.race.hud(raceHud?.place ?? 1, raceHud?.lap ?? 1)}{raceHud?.underwater ? text.race.underwater : ''}{raceHud?.rock ? text.race.rock : raceHud?.edge ? text.race.edge : ''}</span>
-                  {raceHud && (
-                    <div className="race-progress">
-                      {raceHud.progress.map((p, i) => (
-                        <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
-                      ))}
-                    </div>
-                  )}
-                  <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label={text.race.quitAria}>{text.race.quit}</button>
-                </div>
-              </>
-            )}
           </div>
         )}
-        {menuOpen && (
-          <div ref={courtMenuDialog} className="overlay" role="dialog" aria-modal="true" aria-label={text.menu.aria}>
-            <div className="panel court-mode-panel">
+        {chrome.racing && (
+          <>
+            {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
+              <div className="race-countdown" role="status" aria-live="assertive">
+                <div className="race-countdown-inner">
+                  <small className="race-countdown-kicker">{text.race.kicker}</small>
+                  <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                  <span className="race-countdown-dots" aria-hidden="true">
+                    {[3, 2, 1].map((n) => (
+                      <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
+                    ))}
+                  </span>
+                  <small>{text.race.countdown}</small>
+                </div>
+              </div>
+            )}
+            <div className="race-hudbar" role="status">
+              <span>{text.race.hud(raceHud?.place ?? 1, raceHud?.lap ?? 1)}{raceHud?.underwater ? text.race.underwater : ''}{raceHud?.rock ? text.race.rock : raceHud?.edge ? text.race.edge : ''}</span>
+              {raceHud && (
+                <div className="race-progress">
+                  {raceHud.progress.map((p, i) => (
+                    <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
+                  ))}
+                </div>
+              )}
+              <button type="button" className="race-quit" onClick={openGameMenu} aria-label={text.race.quitAria}>{text.race.quit}</button>
+            </div>
+          </>
+        )}
+        {chrome.overlay === 'nursing' && (
+          <div className="overlay sheet-overlay">
+            <div className="panel sheet" role="dialog" aria-modal="true" aria-label={text.nursing.aria}>
+              <div className="sheet-head">
+                <h2>{text.nursing.title}</h2>
+                <button className="sheet-close" type="button" aria-label={text.nursing.close} onClick={() => setNursingOpen(false)}>✕</button>
+              </div>
+              <p className="nursing-kicker">{text.nursing.kicker}</p>
+              <p>{text.nursing.body}</p>
+              <ul>
+                {text.nursing.schedule.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+              <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
+            </div>
+          </div>
+        )}
+        {chrome.overlay === 'raceResult' && raceResult && (
+          <div className="race-result-overlay">
+            <div className="race-result-card" role="dialog" aria-modal="true" aria-label={text.race.aria}>
+              <p className="race-result-kicker">{text.race.kicker}</p>
+              <div className="race-result-place">
+                <span className="race-result-rank">{text.race.rank(racePlace)}</span>
+                <span className="race-result-coins"><CoinIcon /> {text.race.coins(raceResult.coins ?? 0)}</span>
+              </div>
+              <p className="race-result-desc">{text.race.desc(racePlace)}</p>
+              <div className="race-result-actions">
+                <button type="button" className="primary" onClick={() => { setRaceCard(false); startGrandPrix() }}>{text.race.playAgain}</button>
+                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
+                  {text.race.thanks}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {chrome.overlay === 'court' && (
+          <div className="overlay sheet-overlay">
+            <div ref={courtMenuDialog} className="panel sheet court-mode-panel" role="dialog" aria-modal="true" aria-label={text.menu.aria}>
               {courtMenu.step === 'mode' ? (
                 <>
-                  <h2>{text.menu.title}</h2>
+                  <div className="sheet-head">
+                    <h2 className="sheet-title">{text.menu.title}</h2>
+                    <button className="sheet-close" type="button" aria-label={text.menu.back} onClick={() => closeCourtMenu(true)}>✕</button>
+                  </div>
                   <p>{text.menu.intro}</p>
                   <div className="mode-actions">
                     <button className="primary" type="button" onClick={() => {
@@ -1573,12 +1664,14 @@ export function App() {
                     }))}>
                       {text.menu.playPvp}
                     </button>
-                    <button className="mode-back" type="button" onClick={() => closeCourtMenu(true)}>{text.menu.back}</button>
                   </div>
                 </>
               ) : (
                 <>
-                  <h2>{text.pvp.title}</h2>
+                  <div className="sheet-head">
+                    <h2 className="sheet-title">{text.pvp.title}</h2>
+                    <button className="sheet-close" type="button" aria-label={text.menu.back} onClick={() => closeCourtMenu(true)}>✕</button>
+                  </div>
                   {pvp.active && pvp.roomCode ? (
                     <div className="pvp-room-box">
                       <p className="pvp-room-label">{text.pvp.roomCode}</p>
@@ -1755,7 +1848,22 @@ export function App() {
             </div>
           </div>
         )}
-        {gameMenuOpen && (
+        {chrome.overlay === 'racePause' && (
+          <div className="overlay sheet-overlay">
+            <div className="panel sheet" role="dialog" aria-modal="true" aria-label={text.race.pauseTitle}>
+              <div className="sheet-head">
+                <h2>{text.race.pauseTitle}</h2>
+                <button className="sheet-close" type="button" aria-label={text.race.close} onClick={closeGameMenu}>✕</button>
+              </div>
+              <p>{text.race.paused}</p>
+              <div className="mode-actions">
+                <button className="primary" type="button" onClick={closeGameMenu}>{text.race.resume}</button>
+                <button className="mode-back" type="button" onClick={leaveRace}>{text.race.leave}</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {chrome.overlay === 'menu' && (
           <div ref={gameMenuDialog} className="game-menu-overlay" role="dialog" aria-modal="true"
             aria-labelledby="game-menu-title"
             onClick={(event) => {
@@ -1803,7 +1911,7 @@ export function App() {
         )}
       </section>
 
-      {walletOpen && (
+      {chrome.overlay === 'wallet' && (
         <div className="overlay sheet-overlay" role="dialog" aria-modal="true" aria-label={text.wallet.title}>
           <div className="panel sheet">
             <div className="sheet-head">
@@ -1819,7 +1927,7 @@ export function App() {
       )}
 
     </main>
-    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen} text={text}/>}
-    {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
+    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen} chrome={chrome} text={text}/>}
+    {chrome.overlay === 'fishing' && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
     </div>)
 }

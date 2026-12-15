@@ -8,8 +8,13 @@ import {
 
 const nameKey = 'badminton-arcade.clubName'
 
-export function ClubSession({ controller, visible, text = copyFor[defaultLocale] }: {
-  controller: RefObject<GameController | null>; visible: boolean; text?: Copy
+export function ClubSession({ controller, visible, sheet = false, onSheet, text = copyFor[defaultLocale] }: {
+  controller: RefObject<GameController | null>; visible: boolean
+  /** True while the shell lets the club dialog own the screen. */
+  sheet?: boolean
+  /** True while the club sheet is the one overlay allowed to show. */
+  onSheet?: (open: boolean) => void
+  text?: Copy
 }) {
   const [invite] = useState(() => new URLSearchParams(location.search).get('club'))
   const dialog = useRef<HTMLDialogElement>(null)
@@ -27,20 +32,32 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
   const [copy, setCopy] = useState('')
 
   useEffect(() => () => disconnect.current?.(), [])
+  useEffect(() => { onSheet?.(open) }, [open])
+  useEffect(() => () => onSheet?.(false), [])
+  // Only the club sheet (not a higher sheet) may show the dialog. The modal
+  // opens on the click that asks for it; an invite link waits for the walk
+  // view so an early ?club= never blocks loading or the race.
   useEffect(() => {
-    if (!open || !visible) return
+    if (!open || !sheet) return
     controller.current?.clearLobbyKeys()
     controller.current?.setLobbyMove(0, 0)
     if (document.pointerLockElement) document.exitPointerLock()
-    dialog.current?.showModal()
+    const element = dialog.current
+    if (element && !element.open) element.showModal()
     nameInput.current?.focus({ preventScroll: true })
     if (new URLSearchParams(location.search).has('club')) {
       const url = new URL(location.href)
       url.searchParams.delete('club')
       history.replaceState(history.state, '', url)
     }
-    return () => dialog.current?.close()
-  }, [open, visible, controller])
+    return () => {
+      if (element?.open) element.close()
+    }
+  }, [open, sheet, controller])
+  useEffect(() => {
+    const element = dialog.current
+    if (!open && element?.open) element.close()
+  }, [open])
   useEffect(() => {
     if (!copy) return
     const timer = setTimeout(() => setCopy(''), 2400)
@@ -97,9 +114,10 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
     } catch { window.prompt(text.club.copyPrompt, url.href) }
   }
 
-  if (!visible) return null
+  // The pill and the dialog follow the shell: while a sheet or race owns the
+  // screen, an open club dialog is closed and the pill is not rendered.
   return <>
-    <div className="club-pill">
+    {visible && <div className="club-pill">
       {status ? <>
         <button type="button" aria-label={text.club.copyAria(status.code, status.count, CLUB_MAX_PLAYERS)}
           disabled={status.reconnecting} onClick={() => copyInvite(status.code)}>
@@ -109,8 +127,8 @@ export function ClubSession({ controller, visible, text = copyFor[defaultLocale]
         </button>
         <button type="button" onClick={leave}>{text.club.leave}</button>
       </> : <button type="button" onClick={() => setOpen(true)}>{text.club.open}</button>}
-    </div>
-    {open && <dialog ref={dialog} className="club-dialog" role="dialog" aria-label={text.club.room} onCancel={leave}>
+    </div>}
+    {open && <dialog ref={dialog} className="club-dialog" role="dialog" aria-label={text.club.room} onCancel={(event) => { event.preventDefault(); leave() }}>
       <form noValidate onSubmit={event => { event.preventDefault(); if (!busy) submit() }}>
         <header><strong>{text.club.room}</strong><button type="button" onClick={leave} aria-label={text.club.close}>×</button></header>
         <div className="club-tabs">

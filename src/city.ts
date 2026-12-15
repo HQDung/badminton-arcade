@@ -1617,6 +1617,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let raceStartAt = 0
   let lastFrameAt = 0
   let countdownUntil = 0
+  // performance.now() when the pause sheet froze the race; 0 while running.
+  let pausedAt = 0
   let crossedOrder: number[] = []
   let coinListener: ((n: number) => void) | undefined
   const collectedCoins = gpStats.coins.map(() => false)
@@ -1887,6 +1889,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   function finishRace(now: number) {
     racing = false
+    pausedAt = 0
     countdownUntil = 0
     hudState.countdown = 0
     const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
@@ -1906,6 +1909,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function quitRace() {
     if (!racing) return
     racing = false
+    pausedAt = 0
     countdownUntil = 0
     hudState.countdown = 0
     steerInput = 0
@@ -2143,7 +2147,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // camera one frame behind the chair — invisible from far away, but from
   // the close cockpit view the chair juddered against the frame.
   function stepRaceFrame() {
-    if (!racing) return
+    if (!racing || pausedAt) return
     const now = performance.now()
     if (countdownUntil > 0) {
       if (now < countdownUntil) {
@@ -2165,10 +2169,31 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     finishRace(now)
   }
 
+  // Freeze the race clock (countdown, lap clock, bot wander, boost window)
+  // while the pause sheet is open; resuming shifts every deadline forward by
+  // the paused span, so pausing never costs or earns race time.
+  function setRacePaused(paused: boolean) {
+    if (!racing) return
+    if (paused) {
+      if (!pausedAt) pausedAt = performance.now()
+      return
+    }
+    if (!pausedAt) return
+    const now = performance.now()
+    const span = now - pausedAt
+    pausedAt = 0
+    lastFrameAt = now
+    if (countdownUntil > 0) countdownUntil += span
+    else raceStartAt += span
+    lapStartAt += span
+    if (boostUntil > 0) boostUntil += span
+  }
+
   function startRace(): Promise<RaceResult> {
     if (racePromise) return racePromise
     // The player starts behind the residents and catches up by steering/boosting.
     resetGrid()
+    pausedAt = 0
     raceStartAt = performance.now()
     lastFrameAt = raceStartAt
     countdownUntil = raceStartAt + 3000
@@ -2178,5 +2203,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
 }

@@ -406,13 +406,16 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12.5px;
   pointer-events: none;
 }
-.race-hudbar .race-progress { margin-top: 0; margin-right: 78px; }
-.race-hudbar > span { padding-right: 78px; }
+.race-hudbar .race-progress { margin-top: 0; margin-right: 86px; }
+.race-hudbar > span { padding-right: 86px; }
 .race-quit {
   position: absolute;
-  top: 6px;
-  right: 8px;
-  padding: 4px 10px;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
   border-radius: 999px;
   border: 1px solid #ffffff40;
   background: #b8503fcc;
@@ -420,6 +423,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-size: 12px;
   font-weight: 700;
   pointer-events: auto;
+  touch-action: manipulation;
 }
 /* Stick hint during a race: only where the thumbstick itself shows
    (coarse pointers), floating just above it at the bottom-left. */
@@ -662,6 +666,29 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .panel { width: min(100%, 345px); border: 1px solid var(--rim); border-radius: 8px; background: var(--panel); padding: 15px; }
 .panel h2 { font-size: clamp(23px, 7vw, 32px); line-height: 1; letter-spacing: -0.04em; margin: 0 0 8px; }
+/* Sheet chrome: one header row with a 44px close target; panels without a
+   head keep their own h2. */
+.sheet-overlay { z-index: 20; background: linear-gradient(0deg, #0a1416e6 10%, #0a1416a6 55%, #0a141680); }
+.panel.sheet { width: min(100%, 380px); border-radius: 16px; padding: 0; overflow: hidden; display: grid; gap: 10px; max-height: 100%; }
+.panel.sheet > :not(.sheet-head) { margin-inline: 16px; }
+.panel.sheet > :last-child:not(.sheet-head) { margin-bottom: 16px; }
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: 12px 10px 0 16px; }
+.sheet-head h2, .panel .sheet-head h2 { flex: 1; margin: 0; font-size: 21px; line-height: 1.15; letter-spacing: -0.02em; }
+.sheet-close {
+  width: 44px; height: 44px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 999px; border: 1px solid #ffffff26;
+  background: transparent; color: var(--cream); font-size: 17px;
+  touch-action: manipulation;
+}
+.sheet-close:active { background: #ffffff1f; }
+.panel.sheet p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.panel.sheet ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: #dfeadf; }
+.panel.sheet .nursing-kicker { margin: 0; color: var(--lime); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+.panel.sheet .primary { width: auto; justify-content: center; }
+.panel.court-mode-panel { width: min(100%, 380px); }
+.panel.court-mode-panel > p { margin: 0 16px; }
+.panel.court-mode-panel .mode-actions { margin: 0 16px 16px; }
 .miss-reason { color: #e1eee7; font-size: 13px; line-height: 1.4; }
 .miss-reason strong { color: var(--honey); }
 .result-actions { display: grid; gap: 7px; }
@@ -1066,8 +1093,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-awake-pill {
   position: absolute;
   z-index: 5;
-  top: 12px;
-  right: 12px;
+  /* Under the coin row (12..56) instead of on top of it. */
+  top: calc(max(12px, var(--safe-top)) + 52px);
+  right: max(12px, var(--safe-right));
   padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid #ffdc79;
@@ -1126,8 +1154,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-quest-chip {
   position: absolute;
   z-index: 5;
-  /* Below the top-right coin row (12..56). */
-  top: 116px;
+  /* Below the place banner (60 + ~64 tall) and, with a club pill, below that. */
+  top: calc(max(12px, var(--safe-top)) + 132px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1484,6 +1512,17 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arena:has(.club-pill) .city-place-banner {
   top: calc(max(12px, var(--safe-top)) + 164px);
 }
+/* The quest chip follows the banner and starts right of the 68px hub-launch
+   column (right edge 76px), so neither the banner nor the launch buttons
+   sit underneath it. */
+.city-quest-chip {
+  left: calc(50% + 36px);
+  max-width: calc(100% - 96px);
+}
+.arena:has(.club-pill) .city-quest-chip {
+  top: calc(max(12px, var(--safe-top)) + 164px + 68px);
+}
+.arena:has(.club-pill) .city-awake-pill { display: none; }
 .race-hudbar {
   top: calc(max(12px, var(--safe-top)) + 60px);
 }

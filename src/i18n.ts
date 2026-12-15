@@ -340,8 +340,13 @@ const en = {
     underwater: ' · 🌊 Underwater',
     rock: ' · 🪨 Hit a rock!',
     edge: ' · ⚠ Edge!',
-    quitAria: 'Leave the race',
+    quitAria: 'Pause the race',
     quit: '✕ Quit',
+    pauseTitle: 'Race paused',
+    paused: 'The race is frozen. Continue when you are ready.',
+    resume: 'Keep racing',
+    leave: 'Leave the race',
+    close: 'Close pause menu',
   },
 
   // --- Arcade hub ----------------------------------------------------------
@@ -852,8 +857,13 @@ const vi: Copy = {
     underwater: ' · 🌊 Dưới biển',
     rock: ' · 🪨 Đụng đá!',
     edge: ' · ⚠ Chạm mép!',
-    quitAria: 'Thoát khỏi đường đua',
+    quitAria: 'Tạm dừng cuộc đua',
     quit: '✕ Thoát',
+    pauseTitle: 'Tạm dừng cuộc đua',
+    paused: 'Cuộc đua đang tạm dừng. Tiếp tục khi bạn sẵn sàng.',
+    resume: 'Đua tiếp',
+    leave: 'Rời cuộc đua',
+    close: 'Đóng bảng tạm dừng',
   },
 
   arcade: {
