@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { makeAthlete } from './athlete'
 import {
-  availableStyles, changeGender, defaults, encodeAppearance, normalizeAppearance, normalizePresenceLook,
+  allowsHairAccessory, availableStyles, changeGender, defaults, encodeAppearance, normalizeAppearance, normalizePresenceLook,
   randomAppearance, readAppearance, styleId, styles,
 } from './characterAppearance'
 import { thumbnails } from './characterThumbnails'
@@ -59,6 +59,21 @@ describe('Character Studio appearance', () => {
         for (const draw of [0, .3, .7, .99]) expect(ids).toContain(randomAppearance(() => draw, gender)[field])
       }
     }
+  })
+
+  it('filters hair accessories consistently across gender, hair and headwear changes', () => {
+    const female = { ...defaults, original: false, gender: 'female' as const, hairAccessory: 'ribbon' }
+    expect(allowsHairAccessory('none', female)).toBe(true)
+    expect(allowsHairAccessory('ribbon', female)).toBe(true)
+    expect(allowsHairAccessory('ribbon', { ...female, hair: 'bald' })).toBe(false)
+    expect(allowsHairAccessory('hair-clip', { ...female, headwear: 'cap' })).toBe(false)
+    expect(allowsHairAccessory('ribbon', { ...female, headwear: 'sports-headband' })).toBe(false)
+    expect(allowsHairAccessory('earrings', { ...female, headwear: 'headphones' })).toBe(false)
+    expect(allowsHairAccessory('earrings', female)).toBe(true)
+    expect(allowsHairAccessory('earrings', { ...female, gender: 'male' })).toBe(false)
+    expect(changeGender(female, 'male').hairAccessory).toBe('none')
+    expect(readAppearance(JSON.stringify({ ...female, hair: 'bald' })).hairAccessory).toBe('none')
+    expect(randomAppearance(() => .1, 'male').hairAccessory).not.toBe('earrings')
   })
 
   it('preserves legacy skirt looks and safely replaces incompatible clothing from saved data', () => {

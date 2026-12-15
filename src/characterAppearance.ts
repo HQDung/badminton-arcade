@@ -57,6 +57,18 @@ function allowsStyle(id: string, gender: Gender) {
   return !clothingGender[id] || clothingGender[id] === gender
 }
 
+export function allowsHairAccessory(id: string, options: { gender: Gender; hair: string; headwear: string }) {
+  if (id === 'none') return true
+  if (options.gender !== 'female') return false
+  if ((id === 'ribbon' || id === 'hair-clip') && (options.hair === 'bald' || options.headwear !== 'none')) return false
+  if (id === 'earrings' && options.headwear === 'headphones') return false
+  return id === 'ribbon' || id === 'hair-clip' || id === 'earrings'
+}
+
+export function clearIncompatibleHairAccessory(appearance: Appearance): Appearance {
+  return allowsHairAccessory(appearance.hairAccessory, appearance) ? appearance : { ...appearance, hairAccessory: 'none' }
+}
+
 export function selectClothingStyle(appearance: Appearance, field: 'top' | 'bottom', value: string): Appearance {
   return { ...appearance, original: false, [field]: value, dress: 'none' }
 }
@@ -78,7 +90,7 @@ export function changeGender(appearance: Appearance, gender: Gender): Appearance
     next.dress = 'none'
     next.hair = ['braids', 'pigtails'].includes(next.hair) ? 'short' : next.hair
   }
-  return next
+  return clearIncompatibleHairAccessory(next)
 }
 type Swatch = typeof palettes[keyof typeof palettes][number][1]
 export type ColorField = 'skin' | 'hairColor' | 'eyeColor' | 'topColor' | 'trimColor' | 'bottomColor' | 'shoeColor' | 'dressColor' | 'dressTrimColor'
@@ -132,7 +144,7 @@ export function normalizeAppearance(value: unknown): Appearance {
     const hex = typeof value === 'string' && value.length === 7 ? value.toLowerCase() : ''
     clean[field] = colorPalettes[field].find(([, color]) => color === hex)?.[1] ?? defaults[field]
   }
-  if (gender === 'male' && clean.hairAccessory === 'earrings') clean.hairAccessory = 'none'
+  Object.assign(clean, clearIncompatibleHairAccessory(clean))
   for (const field of detailFields) clean[field] = record[field] === true
   return clean
 }
@@ -152,7 +164,7 @@ export function randomAppearance(random = Math.random, gender = defaults.gender)
     const palette = colorPalettes[field]
     next[field] = palette[Math.floor(random() * palette.length)][1]
   }
-  if (gender === 'male' && next.hairAccessory === 'earrings') next.hairAccessory = 'none'
+  Object.assign(next, clearIncompatibleHairAccessory(next))
   for (const field of detailFields) next[field] = random() < 0.26
   return next
 }

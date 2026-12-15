@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import {
-  availableStyles, changeGender, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
+  allowsHairAccessory, availableStyles, changeGender, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
   type Appearance, type ColorField, type Gender, type StyleField, type ToggleField,
 } from './characterAppearance'
 import { thumbnails } from './characterThumbnails'
@@ -68,13 +68,27 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
   }, [angle, zoom, reduced, previewState])
 
   function edit<K extends keyof Appearance>(field: K, value: Appearance[K]) {
-    setDraft(current => current[field] === value && !current.original ? current : { ...current, original: false, [field]: value })
+    setDraft(current => {
+      const next = { ...current, original: false, [field]: value }
+      return field === 'hair' || field === 'headwear' ? clearIncompatibleDraftAccessory(next) : next
+    })
+  }
+
+  function clearIncompatibleDraftAccessory(next: Appearance) {
+    return allowsHairAccessory(next.hairAccessory, next) ? next : { ...next, hairAccessory: 'none' }
+  }
+
+  function optionsFor(field: StyleField) {
+    const options = availableStyles(field, draft.gender)
+    return field === 'hairAccessory'
+      ? options.filter(label => allowsHairAccessory(styleId(label), draft))
+      : options
   }
 
   function style(field: StyleField, label: string) {
     return <Group label={label}>
       <div className="studio-choices">
-        {availableStyles(field, draft.gender).map(name => {
+        {optionsFor(field).map(name => {
           const id = styleId(name)
           return <button className="studio-style" type="button" key={id} aria-pressed={draft[field] === id}
             onClick={() => {
