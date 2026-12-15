@@ -444,6 +444,10 @@ export class PvpRoomEngine {
           sendJson(socket, { type: 'error', code: 'room_not_found', message: `Room ${msg.roomCode} was not found.` })
           return
         }
+        if (this.socketMembership.get(socket)?.roomCode === room.code) {
+          sendJson(socket, { type: 'error', code: 'already_in_room', message: 'You are already in this room.' })
+          return
+        }
 
         if (msg.reconnectToken) {
           for (const role of ['host', 'guest'] as const) {
