@@ -58,6 +58,57 @@ describe('Character Studio appearance', () => {
     }
   })
 
+  it('adds nine female-only tops with thumbnail, save and seeded random support', () => {
+    const added = ['puff-sleeve', 'off-shoulder', 'camisole', 'sailor-blouse', 'bow-blouse',
+      'cropped-cardigan', 'peplum-top', 'halter-top', 'cute-sweater']
+    const female = availableStyles('top', 'female').map(styleId)
+    const male = availableStyles('top', 'male').map(styleId)
+    for (const id of added) {
+      expect(female).toContain(id)
+      expect(male).not.toContain(id)
+      expect(thumbnails.top[id]).toBeTruthy()
+      const random = (topIndex: number) => {
+        let draw = 0
+        return randomAppearance(() => draw++ === 4 ? (topIndex + .1) / female.length : 0, 'female')
+      }
+      const appearance = random(female.indexOf(id))
+      expect(appearance.top).toBe(id)
+      expect(readAppearance(JSON.stringify(appearance))).toEqual(appearance)
+    }
+    const selected = { ...defaults, original: false as const, gender: 'female' as const, top: 'bow-blouse', dress: 'none' }
+    expect(normalizeAppearance(selected)).toMatchObject({ top: 'bow-blouse', gender: 'female' })
+    expect(normalizeAppearance({ ...selected, gender: 'male' })).toMatchObject({ top: 'varsity-jacket', gender: 'male' })
+    expect(changeGender(selected, 'male').top).toBe('varsity-jacket')
+  })
+
+  it('builds female top details on animated shoulders without dress color bleed', () => {
+    const engine = new NullEngine()
+    try {
+      const scene = new Scene(engine)
+      scene.useRightHandedSystem = true
+      const athlete = makeAthlete(scene, makeGeometry(scene), new TransformNode('player', scene), true)
+      const added = ['puff-sleeve', 'off-shoulder', 'camisole', 'sailor-blouse', 'bow-blouse',
+        'cropped-cardigan', 'peplum-top', 'halter-top', 'cute-sweater']
+      for (const top of added) {
+        athlete.setAppearance({ ...defaults, original: false, gender: 'female', top })
+        const topNode = scene.getTransformNodeByName('cosmetic top')!
+        expect(topNode.parent).toBe(athlete.shoulders)
+        expect(topNode.getChildMeshes().length).toBeGreaterThan(0)
+        const materials = topNode.getChildMeshes().map(mesh => mesh.material?.name)
+        expect(materials).toContain('cosmetic ' + defaults.topColor)
+        expect(materials).not.toContain('cosmetic ' + defaults.dressColor)
+        if (top === 'puff-sleeve') {
+          expect(scene.getTransformNodeByName('cosmetic off sleeve')?.parent?.name).toBe('off sleeve')
+          expect(scene.getTransformNodeByName('cosmetic racket sleeve')?.parent?.name).toBe('racket sleeve')
+        }
+      }
+      athlete.setAppearance({ ...defaults, original: false, gender: 'female', dress: 'summer-dress', top: 'bow-blouse' })
+      expect(scene.getTransformNodeByName('cosmetic top')?.getChildMeshes()).toHaveLength(0)
+    } finally {
+      engine.dispose()
+    }
+  })
+
   it('filters all three clothing groups and preserves compatible customization when switching', () => {
     const male = { ...defaults, original: false as const, top: 'varsity-jacket', bottom: 'cargo-pants',
       shoes: 'high-tops', hair: 'short', freckles: true, eyewear: 'glasses', backpack: true }

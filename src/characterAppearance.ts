@@ -5,7 +5,7 @@ export const styles = {
   mouth: ['Smile', 'Neutral', 'Grin', 'Open', 'Smirk'],
   eyebrows: ['Straight', 'Arched', 'Angled', 'Soft'],
   hair: ['Bald', 'Short', 'Side Part', 'Spiky', 'Undercut', 'Short Curly', 'Bob', 'Long', 'Long Straight', 'Braids', 'Pigtails', 'Long Curly', 'Ponytail', 'Bun'],
-  top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear'],
+  top: ['Plain Tee', 'Striped Tee', 'Polo', 'Long Sleeve', 'Hoodie', 'Jacket', 'Badminton Jersey', 'Tank', 'Varsity Jacket', 'Wrap Top', 'Blouse', 'Crop Top', 'T-Shirt', 'Cardigan', 'Sportswear', 'Puff Sleeve', 'Off Shoulder', 'Camisole', 'Sailor Blouse', 'Bow Blouse', 'Cropped Cardigan', 'Peplum Top', 'Halter Top', 'Cute Sweater'],
   bottom: ['Jeans', 'Trousers', 'Sports Shorts', 'Long Shorts', 'Skirt', 'Cargo Pants', 'Flared Trousers', 'Leggings'],
   shoes: ['Sneakers', 'Sports Shoes', 'Casual Shoes', 'Sandals', 'High Tops', 'Strap Flats', 'Boots', 'Heels'],
   dress: ['None', 'Casual Dress', 'Summer Dress', 'Elegant Dress', 'Sports Dress'],
@@ -47,6 +47,8 @@ const clothingGender: Partial<Record<string, Gender>> = {
   bob: 'female', long: 'female', 'long-straight': 'female', braids: 'female', pigtails: 'female', 'long-curly': 'female', ponytail: 'female', bun: 'female',
   'varsity-jacket': 'male', 'wrap-top': 'female',
   blouse: 'female', 'crop-top': 'female', cardigan: 'female', sportswear: 'female', leggings: 'female',
+  'puff-sleeve': 'female', 'off-shoulder': 'female', camisole: 'female', 'sailor-blouse': 'female', 'bow-blouse': 'female',
+  'cropped-cardigan': 'female', 'peplum-top': 'female', 'halter-top': 'female', 'cute-sweater': 'female',
   'cargo-pants': 'male', skirt: 'female', 'flared-trousers': 'female',
 'high-tops': 'male', 'strap-flats': 'female', boots: 'female', heels: 'female',
 }

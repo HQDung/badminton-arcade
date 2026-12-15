@@ -269,10 +269,75 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
 
   group('cosmetic top', rig.shoulders, box => {
     if (dressOn) return
-    box(top, [0, .248, 0, a.top === 'tank' ? .423 : .49, .493, .308])
-    box(seam, [0, .026, 0, .492, .052, .322])
+    if (a.top === 'off-shoulder') {
+      box(top, [0, .202, 0, .426, .388, .304])
+      box(top, [0, .386, 0, .493, .077, .326])
+    } else if (a.top === 'camisole') {
+      box(top, [0, .245, 0, .416, .48, .3])
+      box(seam, [0, .026, 0, .418, .046, .31])
+    } else if (a.top === 'cropped-cardigan') {
+      box(top, [0, .337, 0, .493, .315, .313])
+      box(trim, [0, .176, 0, .499, .039, .326])
+      box(seam, [0, .153, 0, .417, .045, .307])
+    } else {
+      box(top, [0, .248, 0, a.top === 'tank' ? .423 : .49, .493, .308])
+      box(seam, [0, .026, 0, .492, .052, .322])
+    }
     const z = -.159
-    if (a.top === 'striped-tee') {
+    if (a.top === 'puff-sleeve') {
+      for (const side of [-1, 1]) {
+        box(top, [side * .23, .421, 0, .12, .158, .32])
+        box(seam, [side * .23, .337, -.012, .123, .035, .326])
+        box(trim, [side * .23, .5, 0, .074, .021, .29])
+      }
+    } else if (a.top === 'off-shoulder') {
+      box(trim, [0, .375, -.17, .492, .035, .025])
+      box(seam, [0, .337, 0, .438, .027, .32])
+    } else if (a.top === 'camisole') {
+      for (const side of [-1, 1]) {
+        box(trim, [side * .138, .463, -.015, .043, .155, .25])
+        box(seam, [side * .138, .492, .13, .043, .086, .049])
+      }
+      box(trim, [0, .054, 0, .421, .026, .314])
+    } else if (a.top === 'sailor-blouse') {
+      box(trim, [0, .49, -.172, .29, .052, .034])
+      for (const side of [-1, 1]) {
+        box(trim, [side * .087, .435, -.174, .057, .078, .033])
+        box(seam, [side * .082, .431, -.194, .014, .065, .009])
+        box(trim, [side * .083, .438, .174, .063, .071, .024])
+        box(seam, [side * .078, .433, .19, .014, .056, .008])
+      }
+      box(ivory, [0, .377, -.19, .025, .12, .018])
+    } else if (a.top === 'bow-blouse') {
+      box(trim, [0, .487, -.16, .22, .051, .035])
+      box(trim, [-.045, .429, -.189, .085, .074, .044])
+      box(trim, [.045, .429, -.189, .085, .074, .044])
+      box(seam, [0, .428, -.217, .043, .045, .022])
+      box(ivory, [0, .25, -.165, .018, .2, .012])
+    } else if (a.top === 'cropped-cardigan') {
+      box(trim, [-.122, .338, -.174, .104, .305, .027])
+      box(trim, [.122, .338, -.174, .104, .305, .027])
+      box(seam, [0, .34, -.163, .12, .31, .018])
+      for (const y of [.235, .33, .425]) box(ivory, [0, y, -.187, .017, .017, .012])
+      box(top, [0, .181, 0, .415, .054, .305])
+    } else if (a.top === 'peplum-top') {
+      box(top, [0, .12, 0, .523, .117, .35])
+      box(seam, [0, .184, 0, .497, .035, .329])
+      box(trim, [0, .056, 0, .525, .022, .352])
+    } else if (a.top === 'halter-top') {
+      box(top, [0, .235, 0, .433, .47, .303])
+      for (const side of [-1, 1]) {
+        box(trim, [side * .117, .477, -.145, .045, .16, .055])
+        box(trim, [side * .117, .483, .145, .045, .148, .055])
+      }
+      box(seam, [0, .048, 0, .437, .033, .312])
+    } else if (a.top === 'cute-sweater') {
+      box(seam, [0, .025, 0, .493, .063, .33])
+      for (const y of [.102, .127, .152, .39, .415]) box(trim, [0, y, 0, .486, .014, .318])
+      box(ivory, [-.104, .292, -.166, .054, .054, .014])
+      box(ivory, [.104, .292, -.166, .054, .054, .014])
+      box(trim, [0, .239, -.17, .081, .026, .014])
+    } else if (a.top === 'striped-tee') {
       for (const y of [.113, .215, .317, .419]) box(trim, [0, y, 0, .494, .04, .32])
     }
     if (a.top === 'polo') {
@@ -363,14 +428,25 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   }
 
   const varsity = a.top === 'varsity-jacket'
-  const longSleeves = !dressOn && (hood || a.top === 'long-sleeve' || a.top === 'jacket' || varsity)
-  const sleeveMaterial = dressOn ? (a.dress === 'sports-dress' ? dress : skin) : a.top === 'tank' ? skin : varsity ? trim : top
+  const croppedCardigan = a.top === 'cropped-cardigan'
+  const puffSleeves = !dressOn && a.top === 'puff-sleeve'
+  const bareArms = a.top === 'tank' || a.top === 'camisole' || a.top === 'halter-top' || a.top === 'off-shoulder'
+  const longSleeves = !dressOn && (hood || a.top === 'long-sleeve' || a.top === 'jacket' || varsity || croppedCardigan || a.top === 'cute-sweater')
+  const sleeveMaterial = dressOn ? (a.dress === 'sports-dress' ? dress : skin) : bareArms ? skin : varsity ? trim : top
   group('cosmetic off sleeve', rig.offSleeve, box => {
     box(sleeveMaterial, [0, 0, 0, .168, .219, .168])
+    if (puffSleeves) {
+      box(top, [0, -.035, 0, .226, .178, .217])
+      box(seam, [0, -.115, 0, .19, .036, .19])
+    }
     if (!dressOn && a.top === 'striped-tee') box(trim, [0, .059, 0, .177, .038, .177])
   })
   group('cosmetic racket sleeve', rig.sleeve, box => {
     box(sleeveMaterial, [0, 0, 0, .161, 1, .161])
+    if (puffSleeves) {
+      box(top, [0, -.36, 0, .225, .31, .22])
+      box(seam, [0, -.505, 0, .19, .038, .19])
+    }
     if (!dressOn && a.top === 'striped-tee') box(trim, [0, -.32, 0, .173, .164, .173])
   })
   if (dressOn) {
