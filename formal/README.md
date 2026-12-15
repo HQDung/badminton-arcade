@@ -29,7 +29,8 @@ Result on the C9/C10 fix branch based on `7ea4a79`:
   `src/invariants.test.ts` (search for `C9` and `C10`). The engine audit also
   records two room-level findings that are outside or only incidental to this
   one-room state model: self-join ghost room (`C18`, socket membership/map
-  cleanup) and a finished room accepting a fresh joiner (`C19`, visible in the
+  cleanup; resolved by the engine membership guard and its seeded property
+  test) and a finished room accepting a fresh joiner (`C19`, visible in the
   model as `Join` keeping `Finished`; no named TLC invariant).
 
 ## What the model covers

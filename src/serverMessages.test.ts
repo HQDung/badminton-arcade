@@ -65,6 +65,11 @@ describe('localized server messages — PvP room server', () => {
       expect(notInRoom).toMatchObject({ code: 'not_in_room', message: 'You are not in a room.' })
       expectPvpMessage(notInRoom, 'You are not in a room.', 'Bạn chưa ở trong phòng nào.')
 
+      send(host, { type: 'join_room', roomCode: code })
+      const alreadyInRoom = lastPvpError(host)
+      expect(alreadyInRoom).toMatchObject({ code: 'already_in_room', message: 'You are already in this room.' })
+      expectPvpMessage(alreadyInRoom, 'You are already in this room.', 'Bạn đã ở trong phòng này.')
+
       send(host, { type: 'rematch' })
       const rematch = lastPvpError(host)
       expect(rematch).toMatchObject({ code: 'invalid_state', reason: 'rematch', message: 'You can request a rematch once the match ends.' })

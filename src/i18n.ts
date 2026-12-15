@@ -241,6 +241,7 @@ const en = {
       roomNotFound: (code: string) => `Room ${code} was not found.`,
       roomFull: (code: string) => `Room ${code} is full.`,
       notInRoom: 'You are not in a room.',
+      alreadyInRoom: 'You are already in this room.',
       notReady: 'The room is not ready.',
       rematchAfterMatch: 'You can request a rematch once the match ends.',
     },
@@ -754,6 +755,7 @@ const vi: Copy = {
       roomNotFound: (code: string) => `Không tìm thấy phòng ${code}.`,
       roomFull: (code: string) => `Phòng ${code} đã đầy.`,
       notInRoom: 'Bạn chưa ở trong phòng nào.',
+      alreadyInRoom: 'Bạn đã ở trong phòng này.',
       notReady: 'Phòng chưa sẵn sàng.',
       rematchAfterMatch: 'Bạn có thể xin đấu lại sau khi trận đấu kết thúc.',
     },
@@ -1094,6 +1096,8 @@ export function pvpServerErrorText(error: PvpServerError, text: Copy = copyFor[d
     }
     case 'not_in_room':
       return copy.notInRoom
+    case 'already_in_room':
+      return copy.alreadyInRoom
     case 'invalid_state': {
       const rematch = error.reason !== undefined
         ? error.reason === 'rematch'

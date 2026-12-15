@@ -1840,24 +1840,68 @@ describe('implicit invariants — PvP room engine state machine (server/roomCore
     }
   })
 
-  it('counterexample: a lone host self-joining its own code gets room_joined for an orphaned room (C18)', () => {
+  it('replies already_in_room and keeps a member in the room when they join their own code (C18)', () => {
     vi.useFakeTimers()
-    let now = 1000
-    const engine = new PvpRoomEngine({ now: () => now, reconnectGraceMs: 400 })
-    const host = fakeClient()
-    host.send(engine, { type: 'create_room' })
-    const code = host.last('room_created').roomCode
-    expect(engine.getRoomCount()).toBe(1)
-    host.send(engine, { type: 'join_room', roomCode: code })
-    expect(host.last('room_joined')).toMatchObject({ roomCode: code, role: 'guest' })
-    expect(engine.getRoomCount()).toBe(0)
-    const before = host.messages.length
-    host.send(engine, { type: 'ready', ready: true })
-    expect(host.messages.length).toBe(before)
-    const other = fakeClient()
-    other.send(engine, { type: 'join_room', roomCode: code })
-    expect(other.last('error')).toMatchObject({ code: 'room_not_found' })
-    engine.dispose()
+    const next = seeded(0xc18e11)
+    for (let trial = 0; trial < 30; trial++) {
+      let now = 1000 + trial * 13
+      const engine = new PvpRoomEngine({
+        now: () => now, reconnectGraceMs: 400, countdownMs: 500, firstShotFlightMs: 1000,
+      })
+      const host = fakeClient()
+      host.send(engine, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      const hostToken = host.last('room_created').reconnectToken
+      const selfIsHost = next() < 0.5
+      const otherPresent = next() < 0.5
+      const guest = fakeClient()
+      let guestToken = ''
+      let self = host
+      let other: ReturnType<typeof fakeClient> | null = otherPresent ? guest : null
+      if (selfIsHost) {
+        if (otherPresent) {
+          guest.send(engine, { type: 'join_room', roomCode: code })
+          guestToken = guest.last('room_joined').reconnectToken
+        }
+      } else {
+        guest.send(engine, { type: 'join_room', roomCode: code })
+        guestToken = guest.last('room_joined').reconnectToken
+        self = guest
+        if (otherPresent) {
+          other = host
+        } else {
+          host.send(engine, { type: 'leave' })
+        }
+      }
+      const selfToken = selfIsHost ? hostToken : guestToken
+      const tokenChoice = Math.floor(next() * 3)
+      const token = tokenChoice === 1 ? selfToken : tokenChoice === 2 ? 'deadbeef' : undefined
+      const joinsBefore = self.messages.filter((m) => m.type === 'room_joined').length
+
+      self.send(engine, { type: 'join_room', roomCode: code, ...(token ? { reconnectToken: token } : {}) })
+      expect(self.last('error')).toMatchObject({ code: 'already_in_room', message: 'You are already in this room.' })
+      expect(self.messages.filter((m) => m.type === 'room_joined')).toHaveLength(joinsBefore)
+      expect(engine.getRoomCount()).toBe(1)
+
+      if (otherPresent) {
+        self.send(engine, { type: 'ready', ready: true })
+        other!.send(engine, { type: 'ready', ready: true })
+        expect(self.last('match_start')).toEqual(other!.last('match_start'))
+        expect(self.last('room_state').state).toBe('playing')
+      } else {
+        const newcomer = fakeClient()
+        newcomer.send(engine, { type: 'join_room', roomCode: code })
+        expect(newcomer.last('room_joined')).toMatchObject({ roomCode: code, role: selfIsHost ? 'guest' : 'host' })
+        expect(newcomer.last('room_state').state).toBe('ready')
+        self.send(engine, { type: 'ready', ready: true })
+        newcomer.send(engine, { type: 'ready', ready: true })
+        expect(self.last('match_start')).toEqual(newcomer.last('match_start'))
+        expect(self.last('room_state').state).toBe('playing')
+      }
+      expect(engine.getRoomCount()).toBe(1)
+      engine.dispose()
+      vi.clearAllTimers()
+    }
   })
 
   it('counterexample: a mid-match leave or timeout leaves a finished room open to fresh joiners whose ready fails (C19)', () => {
