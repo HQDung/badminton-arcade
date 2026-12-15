@@ -1423,7 +1423,7 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && !atFishingSpot && !raceRunning && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
             <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} hideChrome={raceRunning} text={text}
@@ -1434,29 +1434,29 @@ export function App() {
               onWish={() => handleSpend(1)}
               onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
               onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
-            <div className="lobby-zoom" aria-label={text.lobby.zoom}>
+            {!raceRunning && <div className="lobby-zoom" aria-label={text.lobby.zoom}>
               <button className="view-button" type="button" aria-label={text.lobby.recenter} title={text.lobby.recenter} onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
               <button className="view-button" type="button" aria-label={text.lobby.zoomOut} onClick={() => controller.current?.zoomLobby(190)}>−</button>
               <button className="view-button" type="button" aria-label={text.lobby.zoomIn} onClick={() => controller.current?.zoomLobby(-190)}>+</button>
-            </div>
+            </div>}
             <div className="lobby-controls">
-              {atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
+              {!raceRunning && atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
                 {grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac}
               </button>}
-              {atJuiceCounter && <button type="button" className="primary" onClick={() => {
+              {!raceRunning && atJuiceCounter && <button type="button" className="primary" onClick={() => {
                 controller.current?.unlockAudio()
                 controller.current?.sipJuice()
               }}>
                 {text.lobby.juice}
               </button>}
-              {atNursingHome && <button type="button" className="primary" onClick={() => {
+              {!raceRunning && atNursingHome && <button type="button" className="primary" onClick={() => {
                 setNursingOpen(true)
                 advanceCity('deliver')
               }}>
                 {text.lobby.nursing}
               </button>}
               <div className="view-controls">
-                {!inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label={text.lobby.activities}>
+                {!raceRunning && !inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label={text.lobby.activities}>
                   {([
                     ['quick', text.lobby.quick, text.lobby.quickDetail],
                     ['dock', text.lobby.dock, text.lobby.dockDetail],

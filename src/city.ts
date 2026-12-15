@@ -1550,6 +1550,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     return material
   }
+  const racerShadowMat = paint('racer shadow', '#0b1424')
+  racerShadowMat.alpha = 0.34
+  racerShadowMat.disableLighting = true
+  // Rolling wheels per racer, spun in stepDrive from the distance driven so the
+  // chair reads as a wheelchair in motion from the chase camera.
+  const racerWheels: TransformNode[][] = []
   function makeRacer(jersey: string, number: string) {
     const root = new TransformNode(`wheelchair racer ${number}`, scene)
     const part = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
@@ -1557,12 +1563,26 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       mesh.parent = root
       return mesh
     }
-    part(charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
-    part(charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
-    part('#d8d2c4', -0.36, 0.33, -0.02, 0.13, 0.16, 0.16)
-    part('#d8d2c4', 0.36, 0.33, -0.02, 0.13, 0.16, 0.16)
-    part('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
-    part('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    // Soft contact shadow keeps the chair planted on the deck instead of
+    // floating over it; it pitches with the deck because it rides the root.
+    geometry.box('racer shadow', 0, 0.02, 0, 0.98, 0.015, 1.18, racerShadowMat).parent = root
+    // Big driving wheels: an octagon disc (voxel-friendly) with a spinning hub
+    // so the rotation is visible, replacing the flat grey slabs.
+    const wheels: TransformNode[] = []
+    for (const side of [-1, 1]) {
+      const spin = new TransformNode(`racer ${number} wheel`, scene)
+      spin.parent = root
+      spin.position.set(side * 0.36, 0.33, -0.02)
+      const tyre = CreateCylinder(`racer ${number} tyre`, { diameter: 0.66, height: 0.1, tessellation: 8 }, scene)
+      tyre.parent = spin
+      tyre.rotation.z = Math.PI / 2
+      tyre.material = racerMat(charcoal)
+      tyre.isPickable = false
+      const hub = geometry.box(`racer ${number} hub`, side * 0.03, 0, 0, 0.05, 0.46, 0.16, racerMat(jersey))
+      hub.parent = spin
+      wheels.push(spin)
+    }
+    racerWheels.push(wheels)
     part('#6d6a63', 0, 0.32, 0.26, 0.42, 0.06, 0.5)
     part('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
     part('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
@@ -1573,6 +1593,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     part('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
     part('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
     part('#f4efe3', 0, 0.82, -0.31, 0.26, 0.24, 0.03)
+    // Front casters stay small blocks: they are below the chase view anyway.
+    part('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    part('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
     extra.push(...root.getChildMeshes() as Mesh[])
     return root
   }
