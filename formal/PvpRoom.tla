@@ -37,8 +37,9 @@ Init ==
   /\ target = None
   /\ streak = 0
 
-\* startMatch: clears ready/rematch, sets shot 1 to nextStarter, flips nextStarter.
-StartMatch ==
+\* startMatch state change: clears ready/rematch, sets shot 1 to nextStarter,
+\* flips nextStarter. Callers also constrain present/conn/pending.
+StartMatchNext ==
   /\ state' = Playing
   /\ starter' = nextStarter
   /\ target' = nextStarter
@@ -47,7 +48,17 @@ StartMatch ==
   /\ streak' = 0
   /\ ready' = Nop
   /\ rematch' = Nop
+
+StartMatch ==
+  /\ StartMatchNext
   /\ UNCHANGED <<present, conn, pending>>
+
+\* Shared maybeStartMatch check in server/roomCore.ts: both players present
+\* and connected, and both flagged ready (waiting/ready) or rematch (finished).
+ReadyToStart(c, rd, rm) ==
+  /\ present[Host] /\ present[Guest] /\ c[Host] /\ c[Guest]
+  /\ \/ (state \in {Waiting, Ready} /\ rd[Host] /\ rd[Guest])
+     \/ (state = Finished /\ rm[Host] /\ rm[Guest])
 
 NewRoom ==
   /\ state = Empty
@@ -82,12 +93,19 @@ Disconnect(r) ==
   /\ pending' = [pending EXCEPT ![r] = TRUE]
   /\ UNCHANGED <<state, present, ready, rematch, nextStarter, starter, shotId, target, streak>>
 
-\* handleMessage join_room with a matching reconnectToken.
+\* handleMessage join_room with a matching reconnectToken; re-runs the start check.
 Reconnect(r) ==
   /\ present[r] /\ ~conn[r]
-  /\ conn' = [conn EXCEPT ![r] = TRUE]
-  /\ pending' = [pending EXCEPT ![r] = FALSE]
-  /\ UNCHANGED <<state, present, ready, rematch, nextStarter, starter, shotId, target, streak>>
+  /\ LET connNext == [conn EXCEPT ![r] = TRUE]
+         pendingNext == [pending EXCEPT ![r] = FALSE]
+     IN IF ReadyToStart(connNext, ready, rematch)
+        THEN /\ StartMatchNext
+             /\ conn' = connNext
+             /\ pending' = pendingNext
+             /\ present' = present
+        ELSE /\ conn' = connNext
+             /\ pending' = pendingNext
+             /\ UNCHANGED <<state, present, ready, rematch, nextStarter, starter, shotId, target, streak>>
 
 \* removePlayerFromRoom: clears the leaving slot, ends a live match or resets the room.
 Remove(r) ==
@@ -120,9 +138,7 @@ SetReady(r, val) ==
   /\ present[r] /\ conn[r]
   /\ state \in {Waiting, Ready}
   /\ LET nextReady == [ready EXCEPT ![r] = val]
-         bothReady == present[Host] /\ present[Guest] /\
-                      conn[Host] /\ conn[Guest] /\ nextReady[Host] /\ nextReady[Guest]
-     IN IF bothReady
+     IN IF ReadyToStart(conn, nextReady, rematch)
         THEN StartMatch
         ELSE /\ ready' = nextReady
              /\ state' = state
@@ -162,9 +178,7 @@ TimeoutShot ==
 Rematch(r) ==
   /\ state = Finished /\ present[r] /\ conn[r]
   /\ LET nextRematch == [rematch EXCEPT ![r] = TRUE]
-         bothRematch == present[Host] /\ present[Guest] /\
-                        conn[Host] /\ conn[Guest] /\ nextRematch[Host] /\ nextRematch[Guest]
-     IN IF bothRematch
+     IN IF ReadyToStart(conn, ready, nextRematch)
         THEN StartMatch
         ELSE /\ rematch' = nextRematch
              /\ ready' = ready
@@ -222,14 +236,14 @@ Alternation ==
   (shotId > 0) =>
     (target = IF shotId % 2 = 1 THEN starter ELSE Other(starter))
 
-\* Both players present, connected and ready must start the match immediately.
-\* EXPECTED TO FAIL: guest reconnects after both pressed ready while one was offline.
+\* Both players present, connected and ready must start the match immediately,
+\* including after a reconnect.
 ReadyStartsMatch ==
   (state \in {Waiting, Ready} /\ present[Host] /\ present[Guest] /\
    conn[Host] /\ conn[Guest] /\ ready[Host] /\ ready[Guest]) => state = Playing
 
-\* Both players asking for a rematch while connected must restart the match.
-\* EXPECTED TO FAIL for the same reconnect path.
+\* Both players asking for a rematch while connected must restart the match,
+\* including after a reconnect.
 RematchStartsMatch ==
   (state = Finished /\ present[Host] /\ present[Guest] /\
    conn[Host] /\ conn[Guest] /\ rematch[Host] /\ rematch[Guest]) => state = Playing

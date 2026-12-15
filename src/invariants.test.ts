@@ -1705,63 +1705,139 @@ describe('implicit invariants — PvP room engine state machine (server/roomCore
     engine.dispose()
   })
 
-  it('counterexample: a mid-ready reconnect leaves both ready and connected without starting the match (C9, TLC ReadyStartsMatch)', () => {
+  it('starts the match when a reconnect makes both connected players ready (C9, TLC ReadyStartsMatch)', () => {
     vi.useFakeTimers()
-    let now = 1000
-    const engine = new PvpRoomEngine({ now: () => now, reconnectGraceMs: 400 })
-    const host = fakeClient()
-    const guest = fakeClient()
-    host.send(engine, { type: 'create_room' })
-    const code = host.last('room_created').roomCode
-    guest.send(engine, { type: 'join_room', roomCode: code })
-    const token = guest.last('room_joined').reconnectToken
-    guest.send(engine, { type: 'ready', ready: true })
-    engine.handleClose(guest.socket)
-    host.send(engine, { type: 'ready', ready: true })
-    const guestAgain = fakeClient()
-    guestAgain.send(engine, { type: 'join_room', roomCode: code, reconnectToken: token })
-    const state = host.last('room_state')
-    expect(state.state).toBe('ready')
-    expect(state.players.every((p: any) => p.connected && p.ready)).toBe(true)
-    expect(host.messages.some((m) => m.type === 'match_start')).toBe(false)
-    expect(guestAgain.messages.some((m) => m.type === 'match_start')).toBe(false)
-    now += 1000
-    vi.advanceTimersByTime(1000)
-    expect(host.last('room_state').state).toBe('ready')
-    engine.dispose()
+    const next = seeded(0xc9e11)
+    for (let trial = 0; trial < 30; trial++) {
+      let now = 1000 + trial * 17
+      const engine = new PvpRoomEngine({ now: () => now, reconnectGraceMs: 400, countdownMs: 500 })
+      const host = fakeClient()
+      const guest = fakeClient()
+      host.send(engine, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      const hostToken = host.last('room_created').reconnectToken
+      guest.send(engine, { type: 'join_room', roomCode: code })
+      const guestToken = guest.last('room_joined').reconnectToken
+      const reconnectingRole = next() < 0.5 ? 'host' : 'guest'
+      const otherRole = reconnectingRole === 'host' ? 'guest' : 'host'
+      const reconnecting = reconnectingRole === 'host' ? host : guest
+      const other = otherRole === 'host' ? host : guest
+      const token = reconnectingRole === 'host' ? hostToken : guestToken
+      const wasReady = next() < 0.75
+      const toggles = Math.floor(next() * 3)
+
+      if (wasReady) reconnecting.send(engine, { type: 'ready', ready: true })
+      reconnecting.close()
+      engine.handleClose(reconnecting.socket)
+      const readyBefore = toggles % 2 === 0
+      other.send(engine, { type: 'ready', ready: readyBefore })
+      if (toggles > 0) {
+        other.send(engine, { type: 'ready', ready: !readyBefore })
+        other.send(engine, { type: 'ready', ready: true })
+      }
+      expect(other.last('room_state').state).toBe('ready')
+      expect(host.messages.some((m) => m.type === 'match_start')).toBe(false)
+
+      const again = fakeClient()
+      again.send(engine, { type: 'join_room', roomCode: code, reconnectToken: token })
+      expect(again.last('room_joined')).toMatchObject({ roomCode: code, role: reconnectingRole, reconnectToken: token })
+      if (wasReady) {
+        expect(other.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
+        expect(again.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
+        const start = other.last('match_start')
+        expect(again.last('match_start')).toEqual(start)
+        expect(start).toMatchObject({ roomCode: code, firstTurn: 'host', venue: 'stadium' })
+        expect(start.firstShot).toMatchObject({ shotId: 1, targetPlayer: 'host' })
+        expect(other.last('room_state')).toMatchObject({ state: 'playing', currentShot: start.firstShot })
+        expect(other.last('room_state').players.every((p: any) => p.connected && !p.ready && !p.rematch)).toBe(true)
+      } else {
+        expect(host.messages.some((m) => m.type === 'match_start')).toBe(false)
+        expect(other.last('room_state').state).toBe('ready')
+        expect(other.last('room_state').players.every((p: any) => p.connected)).toBe(true)
+        again.send(engine, { type: 'ready', ready: true })
+        expect(other.last('match_start')).toEqual(again.last('match_start'))
+        expect(other.last('room_state').state).toBe('playing')
+      }
+      engine.dispose()
+      vi.clearAllTimers()
+    }
   })
 
-  it('counterexample: a finished-room rematch met by a reconnect stays stuck with both rematch flags (C10, TLC RematchStartsMatch)', () => {
+  it('restarts the match when a reconnect completes both rematch flags (C10, TLC RematchStartsMatch)', () => {
     vi.useFakeTimers()
-    let now = 1000
-    const engine = new PvpRoomEngine({ now: () => now, reconnectGraceMs: 400, countdownMs: 500, firstShotFlightMs: 1000 })
-    const host = fakeClient()
-    const guest = fakeClient()
-    host.send(engine, { type: 'create_room' })
-    const code = host.last('room_created').roomCode
-    guest.send(engine, { type: 'join_room', roomCode: code })
-    const token = guest.last('room_joined').reconnectToken
-    host.send(engine, { type: 'ready', ready: true })
-    guest.send(engine, { type: 'ready', ready: true })
-    const firstShot: NextShot = host.last('match_start').firstShot
-    now = firstShot.deadlineAt + 200
-    host.send(engine, { type: 'swing', shotId: 1, side: 'left', clientAt: now })
-    expect(host.last('match_end')).toMatchObject({ winner: 'guest', reason: 'miss' })
-    guest.send(engine, { type: 'rematch' })
-    guest.close()
-    engine.handleClose(guest.socket)
-    now += 50
-    vi.advanceTimersByTime(50)
-    host.send(engine, { type: 'rematch' })
-    expect(host.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
-    const guestAgain = fakeClient()
-    guestAgain.send(engine, { type: 'join_room', roomCode: code, reconnectToken: token })
-    const state = host.last('room_state')
-    expect(state.state).toBe('finished')
-    expect(state.players.every((p: any) => p.connected && p.rematch)).toBe(true)
-    expect(host.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
-    expect(guestAgain.messages.some((m) => m.type === 'match_start')).toBe(false)
-    engine.dispose()
+    const next = seeded(0xc10e11)
+    for (let trial = 0; trial < 30; trial++) {
+      let now = 1000 + trial * 19
+      const engine = new PvpRoomEngine({
+        now: () => now, reconnectGraceMs: 400, countdownMs: 500, firstShotFlightMs: 1000,
+      })
+      const host = fakeClient()
+      const guest = fakeClient()
+      host.send(engine, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      const hostToken = host.last('room_created').reconnectToken
+      guest.send(engine, { type: 'join_room', roomCode: code })
+      const guestToken = guest.last('room_joined').reconnectToken
+      host.send(engine, { type: 'ready', ready: true })
+      guest.send(engine, { type: 'ready', ready: true })
+      const firstShot: NextShot = host.last('match_start').firstShot
+
+      const oneShotMiss = next() < 0.5
+      let lastShot = firstShot
+      if (oneShotMiss) {
+        now = firstShot.deadlineAt + 200
+        host.send(engine, { type: 'swing', shotId: 1, side: next() < 0.5 ? 'left' : 'right', clientAt: now })
+        expect(host.last('match_end')).toMatchObject({ winner: 'guest', reason: 'miss' })
+      } else {
+        now = firstShot.contactAt
+        host.send(engine, { type: 'swing', shotId: 1, side: 'left', clientAt: now })
+        lastShot = guest.last('shot_result').nextShot
+        expect(lastShot).toMatchObject({ shotId: 2, targetPlayer: 'guest' })
+        now = lastShot.deadlineAt + 200
+        guest.send(engine, { type: 'swing', shotId: 2, side: next() < 0.5 ? 'left' : 'right', clientAt: now })
+        expect(host.last('match_end')).toMatchObject({ winner: 'host', reason: 'miss' })
+      }
+      expect(host.last('room_state').state).toBe('finished')
+
+      const reconnectingRole = next() < 0.5 ? 'host' : 'guest'
+      const otherRole = reconnectingRole === 'host' ? 'guest' : 'host'
+      const reconnecting = reconnectingRole === 'host' ? host : guest
+      const other = otherRole === 'host' ? host : guest
+      const token = reconnectingRole === 'host' ? hostToken : guestToken
+      const hadRematch = next() < 0.75
+
+      if (hadRematch) reconnecting.send(engine, { type: 'rematch' })
+      reconnecting.close()
+      engine.handleClose(reconnecting.socket)
+      now += 50
+      vi.advanceTimersByTime(50)
+      other.send(engine, { type: 'rematch' })
+      expect(host.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
+
+      const again = fakeClient()
+      again.send(engine, { type: 'join_room', roomCode: code, reconnectToken: token })
+      expect(again.last('room_joined')).toMatchObject({ roomCode: code, role: reconnectingRole, reconnectToken: token })
+      if (hadRematch) {
+        expect(other.messages.filter((m) => m.type === 'match_start')).toHaveLength(2)
+        expect(again.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
+        const restarted = other.last('match_start')
+        expect(restarted).toMatchObject({ roomCode: code, firstTurn: 'guest' })
+        expect(restarted.firstShot).toMatchObject({ shotId: 1, targetPlayer: 'guest' })
+        expect(again.last('match_start')).toEqual(restarted)
+        expect(other.last('room_state')).toMatchObject({ state: 'playing', currentShot: restarted.firstShot })
+        expect(other.last('room_state').players.every((p: any) => p.connected && !p.ready && !p.rematch)).toBe(true)
+      } else {
+        expect(other.messages.filter((m) => m.type === 'match_start')).toHaveLength(1)
+        expect(other.last('room_state').state).toBe('finished')
+        expect(other.last('room_state').players.every((p: any) => p.connected)).toBe(true)
+        again.send(engine, { type: 'rematch' })
+        expect(other.last('match_start')).toEqual(again.last('match_start'))
+        expect(other.last('match_start')).toMatchObject({ firstTurn: 'guest' })
+        expect(other.last('room_state').state).toBe('playing')
+      }
+      engine.dispose()
+      vi.clearAllTimers()
+    }
   })
 
   it('counterexample: a lone host self-joining its own code gets room_joined for an orphaned room (C18)', () => {

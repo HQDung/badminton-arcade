@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Check the bounded TLA+ model of server/roomCore.ts with TLC.
-# Usage:
-#   bash formal/check.sh            # prove the safe invariants
-#   bash formal/check.sh --findings # replay the two counterexamples (expects violations)
+# Usage: bash formal/check.sh   # prove every invariant in PvpRoom.cfg
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,30 +27,9 @@ fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/pvp-room-tla.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-cp "$here/PvpRoom.tla" "$here/PvpRoom.cfg" "$here/PvpRoom-ready.cfg" "$here/PvpRoom-rematch.cfg" "$work/"
+cp "$here/PvpRoom.tla" "$here/PvpRoom.cfg" "$work/"
 
-run_tlc() {
-  local cfg="$1"
-  (cd "$work" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -config "$cfg" -workers 1 -metadir "$work/meta" PvpRoom.tla)
-}
-
-if [[ "${1:-}" == "--findings" ]]; then
-  for spec in "PvpRoom-ready.cfg:ReadyStartsMatch" "PvpRoom-rematch.cfg:RematchStartsMatch"; do
-    cfg="${spec%%:*}"
-    invariant="${spec##*:}"
-    echo "== expecting $invariant to fail =="
-    out="$(run_tlc "$cfg" 2>&1 || true)"
-    if ! grep -q "Invariant $invariant is violated" <<<"$out"; then
-      echo "$out"
-      echo "Expected $invariant to be violated, but TLC did not report it." >&2
-      exit 1
-    fi
-    echo "$out" | grep -E "Invariant $invariant is violated|^State [0-9]+:|Model checking completed" | head -20
-  done
-  exit 0
-fi
-
-out="$(run_tlc "PvpRoom.cfg" 2>&1)"
+out="$(cd "$work" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -config "PvpRoom.cfg" -workers 1 -metadir "$work/meta" PvpRoom.tla 2>&1)"
 echo "$out" | tail -12
 if ! grep -q "Model checking completed. No error has been found." <<<"$out"; then
   echo "TLC did not finish cleanly." >&2
