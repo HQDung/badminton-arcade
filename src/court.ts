@@ -481,19 +481,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const preparedRivals = new Map<Opponent, Promise<void>>()
   const readyRivals = new Set<Opponent>()
-  function prepare(opponent: Opponent): Promise<void> | undefined {
+  let bootReady: Promise<void> | undefined
+  function prepare(opponent: Opponent, useBootReady = false): Promise<void> | undefined {
     const rival = ensureRival(opponent)
-    if (courtPropsSettled && readyRivals.has(opponent)) return
+    if (readyRivals.has(opponent)) return
     let pending = preparedRivals.get(opponent)
     if (!pending) {
-      pending = Promise.all([
-        requestCourtProps(),
-        requestRivalKit(rival),
-      ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
+      void requestCourtProps()
+      void requestRivalKit(rival)
+      const drawable = useBootReady && bootReady ? bootReady : scene.whenReadyAsync()
+      pending = drawable.then(() => {
         if (!scene.isDisposed) {
           readyRivals.add(opponent)
-          lobby.warm()
-          venue.loadSailboats()
           needsRender = true
         }
       })
@@ -736,6 +735,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       origin = undefined
       hitStop = undefined
       audio.stopRallyMusic()
+      lobby.warm()
       callbacks.onFinish(rallyMatch.review)
     }
   }
@@ -1150,7 +1150,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   let needsRender = true
   let courtPropsPromise: Promise<void> | undefined
-  let courtPropsSettled = false
   function requestCourtProps() {
     if (courtPropsPromise) return courtPropsPromise
     void import('./amberShuttleModel').then(({ loadAmberShuttle }) => {
@@ -1201,7 +1200,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       )
     }
     courtPropsPromise = Promise.all(tasks).then(() => {
-      courtPropsSettled = true
+      if (!scene.isDisposed) venue.loadSailboats()
     })
     return courtPropsPromise
   }
@@ -1210,8 +1209,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch((error) => { console.error('lobby ready failed', error) })
-  const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
-  void prepare('kiki')?.catch(() => {})
+  // Start the walkway build at mount so it runs in parallel with the court
+  // scene and court props instead of after them; the first-load screen still
+  // waits for it, so the walking HUD never covers an unrendered lobby.
+  lobby.warm()
+  const drawable = scene.whenReadyAsync()
+  bootReady = drawable
+  void prepare('kiki', true)?.catch(() => {})
+  const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {

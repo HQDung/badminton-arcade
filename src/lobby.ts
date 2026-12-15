@@ -1011,7 +1011,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function travelTo(target: Point, finish: (arrived: boolean) => void) {
-    if (!open) return finish(false)
+    if (!open) {
+      // Tapped before the walkway finished building (an early Fish / Race /
+      // Ship tap or the ?catch=voxel auto-walk on a cold start): start the
+      // build and take the trip once it opens, instead of dropping the tap.
+      warm()
+      walkwayReady.then(() => {
+        if (!open) return finish(false)
+        travelTo(target, finish)
+      }).catch(() => finish(false))
+      return
+    }
     skipIntro()
     move(target.x, target.z)
     if (!walk.waypoints.length) return finish(false)
