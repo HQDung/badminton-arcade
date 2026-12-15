@@ -19,6 +19,7 @@ import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierL
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi } from './cityUi'
 import { ClubSession } from './ClubSession'
+import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
   advanceQuest, buyItem, createWallet, earn, localDay, marketItems, newQuest,
   questRewardXu, resetQuestIfNewDay, spend, walletDelta,
@@ -170,6 +171,12 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 export function App() {
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
+  const gameRoot = useRef<HTMLDivElement>(null)
+  const gameMenuButton = useRef<HTMLButtonElement>(null)
+  const gameMenuDialog = useRef<HTMLDivElement>(null)
+  const [gameMenuOpen, setGameMenuOpen] = useState(false)
+  const [fullscreen, setFullscreen] = useState<FullscreenState>('off')
+  const [fullscreenNotice, setFullscreenNotice] = useState('')
   const launchArcade = useRef<((game: ArcadeGame) => void) | null>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
@@ -427,6 +434,64 @@ export function App() {
     return () => media.removeEventListener('change', sync)
   }, [])
 
+  // Follow the browser's real fullscreen element so Esc, the browser's own exit
+  // control and our toggle all leave the menu in the same state.
+  useEffect(() => {
+    const doc = document as FullscreenDocument
+    function sync() {
+      const next = fullscreenState(doc, gameRoot.current)
+      setFullscreen(next)
+      if (next !== 'other') setFullscreenNotice('')
+    }
+    function fail() {
+      setFullscreenNotice(fullscreenMessage(fullscreenState(doc, gameRoot.current), true))
+    }
+    sync()
+    document.addEventListener('fullscreenchange', sync)
+    document.addEventListener('webkitfullscreenchange', sync)
+    document.addEventListener('fullscreenerror', fail)
+    document.addEventListener('webkitfullscreenerror', fail)
+    return () => {
+      document.removeEventListener('fullscreenchange', sync)
+      document.removeEventListener('webkitfullscreenchange', sync)
+      document.removeEventListener('fullscreenerror', fail)
+      document.removeEventListener('webkitfullscreenerror', fail)
+    }
+  }, [])
+
+  // The menu freezes solo play; an online match keeps its server clock, so the
+  // menu blocks local input but says plainly that the match is still running.
+  useEffect(() => {
+    controller.current?.setMenuPaused(gameMenuOpen && !pvp.active)
+  }, [gameMenuOpen, pvp.active, phase])
+
+  useEffect(() => {
+    if (!gameMenuOpen) return
+    gameMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
+    function key(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeGameMenu()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const buttons = gameMenuDialog.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')
+      if (!buttons?.length) return
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [gameMenuOpen])
+
   useEffect(() => {
     function change() {
       const surface = canvas.current
@@ -450,8 +515,8 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!walking || menuOpen) releaseLobbyLook()
-  }, [walking, menuOpen])
+    if (!walking || menuOpen || gameMenuOpen) releaseLobbyLook()
+  }, [walking, menuOpen, gameMenuOpen])
 
   useEffect(() => {
     if (!desktop) return
@@ -470,7 +535,7 @@ export function App() {
   }, [menuOpen, courtMenu.step])
 
   useEffect(() => {
-    if (!walking || menuOpen || fishingOpen || hubOpen) return
+    if (!walking || menuOpen || gameMenuOpen || fishingOpen || hubOpen) return
     const surface = canvas.current!
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -513,11 +578,11 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen, fishingOpen, hubOpen, keys, raceRunning])
+  }, [walking, menuOpen, gameMenuOpen, fishingOpen, hubOpen, keys, raceRunning])
 
   useEffect(() => {
     courtGesture.current = null
-    if (!canSwing || pvp.active) return
+    if (!canSwing || pvp.active || gameMenuOpen) return
     function move(event: KeyboardEvent) {
       const code=mapped(keys,'Badminton',event.code)
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -529,7 +594,7 @@ export function App() {
     }
     window.addEventListener('keydown', move)
     return () => window.removeEventListener('keydown', move)
-  }, [phase, movement, canSwing, pvp.active, keys])
+  }, [phase, movement, canSwing, pvp.active, gameMenuOpen, keys])
 
   async function start(
     rival: Opponent,
@@ -812,12 +877,14 @@ export function App() {
         })
         if (msg.state === 'playing') {
           setCourtMenu((prev) => ({ ...prev, step: 'closed' }))
+          setGameMenuOpen(false)
           setPhase('playing')
         }
         return
       }
       if (msg.type === 'match_start') {
         setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
+        setGameMenuOpen(false)
         setReview(undefined)
         setSwingMiss(undefined)
         setTimingCue('closed')
@@ -988,7 +1055,7 @@ export function App() {
   }
 
   function beginJoystick(event: PointerEvent<HTMLDivElement>) {
-    if (!walking || menuOpen || event.button !== 0 || joystickPointer.current) return
+    if (!walking || menuOpen || gameMenuOpen || event.button !== 0 || joystickPointer.current) return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
@@ -1004,7 +1071,7 @@ export function App() {
 
   function moveJoystick(event: PointerEvent<HTMLDivElement>) {
     const stick = joystickPointer.current
-    if (menuOpen || !stick || stick.id !== event.pointerId) return
+    if (menuOpen || gameMenuOpen || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
@@ -1043,7 +1110,7 @@ export function App() {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (!shouldRequestLook(inputMode, menuOpen, lobbyLook,
+    if (!shouldRequestLook(inputMode, menuOpen || gameMenuOpen, lobbyLook,
       typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
     lookDenied.current = false
     try {
@@ -1059,7 +1126,7 @@ export function App() {
   }
 
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || menuOpen || event.button !== 0 || orbitPointer.current) return
+    if (!walking || menuOpen || gameMenuOpen || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
     if (lobbyLook) return
     const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
@@ -1091,7 +1158,7 @@ export function App() {
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
-    if (event.pointerType !== 'mouse' || menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    if (event.pointerType !== 'mouse' || menuOpen || gameMenuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
     const y = (event.clientY - rect.top) / rect.height
@@ -1103,7 +1170,7 @@ export function App() {
   }
 
   function beginCourtGesture(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0 || courtGesture.current) return
+    if (!event.isPrimary || event.button !== 0 || courtGesture.current || gameMenuOpen) return
     controller.current?.unlockAudio()
     const { clientX: x, clientY: y, pointerId: id } = event
     courtGesture.current = { id, x, y, lastX: x, maxTravel: 0, draggedX: false }
@@ -1111,6 +1178,7 @@ export function App() {
   }
 
   function moveCourtGesture(event: PointerEvent<HTMLDivElement>) {
+    if (gameMenuOpen) return
     const active = courtGesture.current
     if (!active || active.id !== event.pointerId) return
     const dx = event.clientX - active.x
@@ -1125,6 +1193,10 @@ export function App() {
   }
 
   function endCourtGesture(event: PointerEvent<HTMLDivElement>) {
+    if (gameMenuOpen) {
+      courtGesture.current = null
+      return
+    }
     const active = courtGesture.current
     if (!active || active.id !== event.pointerId) return
     moveCourtGesture(event)
@@ -1143,6 +1215,38 @@ export function App() {
 
   function cancelCourtGesture(event: PointerEvent<HTMLDivElement>) {
     if (courtGesture.current?.id === event.pointerId) courtGesture.current = null
+  }
+
+  function openGameMenu() {
+    controller.current?.unlockAudio()
+    setGameMenuOpen(true)
+  }
+
+  function closeGameMenu() {
+    setGameMenuOpen(false)
+    setFullscreenNotice('')
+    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+
+  async function toggleFullscreen() {
+    const root = gameRoot.current
+    if (!root) return
+    const doc = document as FullscreenDocument & { webkitExitFullscreen?: () => Promise<void> }
+    try {
+      if (fullscreen === 'on') {
+        if (document.exitFullscreen) await document.exitFullscreen()
+        else await doc.webkitExitFullscreen?.()
+        return
+      }
+      const element = root as HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+      if (element.requestFullscreen) await element.requestFullscreen({ navigationUI: 'hide' })
+      else if (element.webkitRequestFullscreen) await element.webkitRequestFullscreen()
+      else throw new Error('Fullscreen unsupported')
+    } catch {
+      const state = fullscreenState(doc, root)
+      setFullscreen(state)
+      setFullscreenNotice(fullscreenMessage(state, true))
+    }
   }
 
   function toggleMovement() {
@@ -1183,7 +1287,7 @@ export function App() {
   }
 
   function openFishing() {
-    if (!atFishingSpot || menuOpen) return
+    if (!atFishingSpot || menuOpen || gameMenuOpen) return
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -1197,42 +1301,50 @@ export function App() {
     requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
   }
 
-  const arcadeController = walking && !menuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
+  const arcadeController = walking && !menuOpen && !gameMenuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
 
-  return (<>
+  const showGameMenu = !menuOpen && !gameMenuOpen && !fishingOpen && !hubOpen && !raceRunning && !raceCard && !walletOpen
+
+  return (
+    <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
     <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
-      {!walking && phase !== 'loading' && <header className="masthead">
-        <div className="brand">
-          <span className="brand-icon" aria-hidden="true" />
-          <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
-        </div>
-        {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
-          <div className="score pvp-hud" aria-label="1v1 match status">
-            <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
-            <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
-            <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
-            <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
-          </div>
-        ) : (
-          <div className="score solo-score">
-            <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
-              <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
-              {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
-            </div></div>
-            <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
-            <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
-              <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
-            </b></div>
-          </div>
-        ))}
-      </header>}
-
       <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
-        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen} />
+        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen && !gameMenuOpen} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
+        {!walking && phase !== 'loading' && <header className="masthead">
+          <div className="brand">
+            <span className="brand-icon" aria-hidden="true" />
+            <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
+          </div>
+          {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
+            <div className="score pvp-hud" aria-label="1v1 match status">
+              <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
+              <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
+              <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
+              <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
+            </div>
+          ) : (
+            <div className="score solo-score">
+              <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
+                <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
+                {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
+              </div></div>
+              <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
+              <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
+                <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
+              </b></div>
+            </div>
+          ))}
+        </header>}
+        {showGameMenu && (
+          <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label="Game menu"
+            aria-haspopup="dialog" aria-expanded={gameMenuOpen} title="Game menu" onClick={openGameMenu}>
+            <span aria-hidden="true">⚙</span>
+          </button>
+        )}
         {walking && (
           <div className="coin-hud">
             <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={`Ví ${wallet.xu} Xu`}>
@@ -1634,17 +1746,49 @@ export function App() {
             </div>
           </div>
         )}
+        {gameMenuOpen && (
+          <div ref={gameMenuDialog} className="game-menu-overlay" role="dialog" aria-modal="true"
+            aria-labelledby="game-menu-title"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) closeGameMenu()
+            }}>
+            <div className="game-menu-panel">
+              <div className="game-menu-head">
+                <h2 id="game-menu-title">Game Menu</h2>
+                <button className="game-menu-close" type="button" aria-label="Close game menu" onClick={closeGameMenu}>✕</button>
+              </div>
+              {pvp.active && phase === 'playing' && (
+                <p className="game-menu-note" role="status">Online match continues while this menu is open.</p>
+              )}
+              <div className="game-menu-list">
+                <button type="button" onClick={toggleMovement}
+                  aria-label={`Movement: ${movement === 'swipe' ? 'swipe between lanes' : 'free drag'}`}>
+                  <span>Movement</span><b>{movement === 'swipe' ? 'Swipe' : 'Drag'}</b>
+                </button>
+                <button type="button" onClick={toggleAudio} aria-pressed={!muted}>
+                  <span>Sound</span><b>{muted ? 'Off' : 'On'}</b>
+                </button>
+                <button type="button" onClick={toggleMotion} aria-pressed={!reduced} disabled={systemReduced}
+                  title={systemReduced ? 'Off because your device has reduced motion enabled' : undefined}>
+                  <span>Effects</span><b>{reduced ? 'Off' : 'On'}</b>
+                </button>
+                <button type="button" onClick={() => void toggleFullscreen()}
+                  disabled={fullscreen === 'unsupported'} aria-pressed={fullscreen === 'on'}
+                  aria-label={fullscreenLabel(fullscreen)} title={fullscreenMessage(fullscreen) || undefined}>
+                  <span>Fullscreen</span>
+                  <b>{fullscreen === 'on' ? 'On' : fullscreen === 'unsupported' ? 'Unavailable' : 'Off'}</b>
+                </button>
+              </div>
+              {(fullscreenNotice || fullscreen === 'unsupported') && (
+                <p className="game-menu-notice" role="status">
+                  {fullscreenNotice || fullscreenMessage(fullscreen)}
+                </p>
+              )}
+              <button className="primary game-menu-resume" type="button" onClick={closeGameMenu}>Resume</button>
+            </div>
+          </div>
+        )}
       </section>
-      <footer className="settings" aria-label="Game settings">
-        <button type="button" onClick={toggleMovement} aria-label={`Movement: ${movement === 'swipe' ? 'swipe between lanes' : 'free drag'}`}>
-          Movement <b>{movement === 'swipe' ? 'Swipe' : 'Drag'}</b>
-        </button>
-        <button type="button" onClick={toggleAudio} aria-pressed={!muted}>Sound <b>{muted ? 'Off' : 'On'}</b></button>
-        <button type="button" onClick={toggleMotion} aria-pressed={!reduced} disabled={systemReduced}
-          title={systemReduced ? 'Off because your device has reduced motion enabled' : undefined}>
-          Effects <b>{reduced ? 'Off' : 'On'}</b>
-        </button>
-      </footer>
 
       {walletOpen && (
         <div className="overlay sheet-overlay" role="dialog" aria-modal="true" aria-label="Ví Bình Minh">
@@ -1666,5 +1810,5 @@ export function App() {
     </main>
     {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
     {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
-  </>)
+    </div>)
 }
