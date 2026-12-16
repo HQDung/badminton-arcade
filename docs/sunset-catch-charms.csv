@@ -1,0 +1,101 @@
+stage,name,originalWinsOf60,rodOnlyWinsOf60,kitA,winsA,pairedDeltaMsA,kitB,winsB,pairedDeltaMsB
+1,First cast,60,60,,,,,,
+2,Puff patrol,60,60,,,,,,
+3,The thief,56,56,,,,,,
+4,Giant Koi,60,60,,,,,,
+5,Gold rush,54,56,,,,,,
+6,Dead centre,56,55,,,,,,
+7,High tide,56,58,,,,,,
+8,Giant Grouper,60,60,,,,,,
+9,Rapids,56,56,,,,,,
+10,Slipstream,51,54,,,,,,
+11,Flash flood,38,32,,,,,,
+12,River Beast,60,60,,,,,,
+13,Starlight,45,44,,,,,,
+14,Moon shoal,45,43,,,,,,
+15,Last light,46,52,,,,,,
+16,Disco Shark,60,60,,,,,,
+17,Mudskipper,60,60,,,,,,
+18,Bait Bell,60,59,,,,,,
+19,Mudskipper streak,55,54,,,,,,
+20,Mud King,57,57,,,,,,
+21,Clownfish,60,60,,,,,,
+22,Reef Lens,60,60,,,,,,
+23,Clownfish precision,47,47,,,,,,
+24,Crown Wrasse,60,60,,,,,,
+25,Jellyfish,60,60,1+2+4,60,70,2+4+6,60,3000
+26,Glow Float,60,60,,,,,,
+27,Jellyfish streak,53,53,1+2+4,57,10,2+4+6,54,0
+28,Moon Jelly,60,60,,,,,,
+29,Seahorse,60,60,,,,,,
+30,Current Pin,58,58,,,,,,
+31,Seahorse precision,53,55,2+4+7,58,1350,1+2+4,59,610
+32,Leaf Dragon,60,60,,,,,,
+33,Catfish,60,60,,,,,,
+34,Lucky Knot,57,60,1+5+8,60,0,2+4+6,56,1130
+35,Flash catch,60,60,1+2+7,60,880,2+4+6,60,180
+36,Thunder Catfish,60,60,,,,,,
+37,Cod,59,60,,,,,,
+38,Thaw Orb,60,60,,,,,,
+39,Cod streak,47,50,1+2+9,53,1210,1+4+8,56,370
+40,Glacier Halibut,59,59,,,,,,
+41,Red Shrimp,59,59,,,,,,
+42,Sinker,60,60,,,,,,
+43,Red Shrimp precision,44,49,2+4+7,51,3940,4+7+10,50,4790
+44,Ember Lobster,59,59,,,,,,
+45,Discus,60,59,,,,,,
+46,Echo Pearl,60,60,,,,,,
+47,Discus streak,49,48,1+5+8,58,0,2+9+11,52,190
+48,Twin Carp,57,57,1+3+10,59,70,3+7+10,53,-150
+49,Hermit Crab,60,57,,,,,,
+50,Rust Key,60,60,,,,,,
+51,Hermit Crab precision,54,52,2+4+12,59,140,4+5+7,51,40
+52,Anchor Crab,60,60,1+3+10,60,0,3+10,60,0
+53,Flying Fish,53,55,,,,,,
+54,Wind Flag,59,59,,,,,,
+55,Flying Fish streak,39,38,1+5+8,47,100,1+4+6,45,3070
+56,Sailfin,53,53,3+10+13,57,0,3+7+13,54,-100
+57,Lanternfish,58,58,,,,,,
+58,Glow Float,57,55,,,,,,
+59,Lanternfish precision,41,46,1+2+9,44,2890,4+6+12,53,3710
+60,Lantern Maw,59,59,3+10+13,59,0,1+3+10,58,0
+61,Salmon,59,59,,,,,,
+62,Current Pin,60,60,,,,,,
+63,Salmon streak,48,49,1+8+15,55,1100,2+9+11,47,100
+64,Polar Sturgeon,58,58,3+10+13,60,0,1+3+10,60,0
+65,Meteor Fish,50,57,,,,,,
+66,Echo Pearl,37,37,,,,,,
+67,Star relay,52,56,1+5+8,57,1140,2+9+11,54,2190
+68,Celestial Ray,55,55,3+13+16,56,2000,3+10+14,56,0
+69,Reed Barb,57,55,,,,,,
+70,Bait Bell,60,60,,,,,,
+71,Cross the reeds,60,60,1+7+17,60,-400,2+4+6,60,2860
+72,Bamboo Catfish,60,60,3+13+16,60,2000,1+3+10,60,0
+73,Moondrop,60,57,,,,,,
+74,Moon pairs,60,60,2+9+18,60,180,1+4+7,60,850
+75,Moon chase,59,59,2+9+18,58,100,1+4+7,59,-320
+76,Lunar Koi,56,56,3+13+16,58,2000,3+10+14,58,0
+77,Rust Snapper,59,59,,,,,,
+78,Chest rescue,54,54,,,,,,
+79,Surfacing pairs,58,57,2+7+18,58,770,2+4+6,57,90
+80,Wreck Guardian,60,60,3+13+16,60,2000,1+3+10,60,0
+81,Prism Dart,60,59,,,,,,
+82,Through the ice,52,53,,,,,,
+83,Prism Dart precision,52,51,4+6+12,59,3000,4+7+20,57,-370
+84,Crystal Eel,60,60,3+13+16,60,2000,1+3+10,60,0
+85,Gale Mackerel,60,58,,,,,,
+86,Storm anchor,60,59,,,,,,
+87,Turn the tide,60,60,1+7+18,60,-210,2+9+15,60,160
+88,Thunder Marlin,60,60,3+13+16,60,2000,1+3+10,60,0
+89,Fan Butterfly,54,59,,,,,,
+90,Reef Lens,59,60,,,,,,
+91,Fan Butterfly precision,42,41,4+7+12,50,-760,4+21+22,48,50
+92,Coral Emperor,59,59,3+10+14,60,0,3+13+16,60,2000
+93,Glow Squid,60,60,,,,,,
+94,Glow Float,60,59,,,,,,
+95,Glow Squid streak,51,44,1+5+8,52,60,2+9+22,45,50
+96,Abyss Kraken,60,60,3+13+16,60,2000,1+3+10,60,0
+97,Sun Skipper,57,58,,,,,,
+98,Wave rider,56,54,2+19+20,57,-950,1+4+7,57,160
+99,Sun Skipper precision,40,41,4+6+12,53,3060,2+4+7,50,3610
+100,Golden Leviathan,57,57,3+13+16,57,2000,3+14+23,59,-70

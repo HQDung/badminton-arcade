@@ -5,6 +5,7 @@ import {
 } from './characterAppearance'
 import { thumbnails } from './characterThumbnails'
 import type { mountCharacterPreview } from './characterPreview'
+import type { Copy } from './i18n'
 import './characterStudio.css'
 
 const categories = [
@@ -20,11 +21,12 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return <fieldset className="studio-group"><legend>{label}</legend>{children}</fieldset>
 }
 
-export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
+export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
   saved: Appearance
   reduced: boolean
   onSave: (appearance: Appearance) => void
   onCancel: () => void
+  text: Copy
 }) {
   const [draft, setDraft] = useState(saved)
   const [category, setCategory] = useState<Category>('Face')
@@ -145,22 +147,22 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
     onCancel={event => { event.preventDefault(); onCancel() }}>
     <header className="studio-header">
       <div>
-        <p>Badminton Arcade</p>
-        <h2 id="studio-title">Character Studio</h2>
+        <p>{text.brand.name} {text.brand.subtitle}</p>
+        <h2 id="studio-title">{text.studio.title}</h2>
       </div>
-      <button type="button" aria-label="Close Character Studio" onClick={onCancel}>×</button>
+      <button type="button" aria-label={text.studio.close} onClick={onCancel}>×</button>
     </header>
 
     <div className="studio-body">
-      <nav className="studio-categories" aria-label="Character categories">
+      <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
         {categories.map(([name, symbol]) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
-          <span aria-hidden="true">{symbol}</span>{name}
+          <span aria-hidden="true">{symbol}</span>{text.studio.categories[name]}
         </button>)}
       </nav>
 
-      <section className="studio-preview" aria-label="Character preview">
-        <canvas ref={canvas} aria-label="3D character. Drag to rotate or use the arrow keys." tabIndex={0}
+      <section className="studio-preview" aria-label={text.studio.previewAria}>
+        <canvas ref={canvas} aria-label={text.studio.previewInstructions} tabIndex={0}
           onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag}
           onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}
           onKeyDown={event => {
@@ -169,65 +171,65 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel }: {
             setAngle(value => (value + (event.key === 'ArrowLeft' ? -.24 : .24)) % (Math.PI * 2))
           }} />
         {previewState !== 'ready' && <p className="studio-preview-message" role="status">
-          {previewState === 'loading' ? 'Loading preview…' : '3D preview unavailable'}
+          {previewState === 'loading' ? text.studio.loading : text.studio.unavailable}
         </p>}
-        <span className="studio-model-state">{draft.original ? 'Club original' : 'Custom look'}</span>
+        <span className="studio-model-state">{draft.original ? text.studio.original : text.studio.custom}</span>
         <div className="studio-camera">
-          <button type="button" onClick={() => setAngle(0)}>Front</button>
-          <button type="button" onClick={() => setAngle(Math.PI)}>Back</button>
-          <button type="button" aria-label="Zoom out" disabled={zoom >= previewZoom.max}
+          <button type="button" onClick={() => setAngle(0)}>{text.studio.front}</button>
+          <button type="button" onClick={() => setAngle(Math.PI)}>{text.studio.back}</button>
+          <button type="button" aria-label={text.studio.zoomOut} disabled={zoom >= previewZoom.max}
             onClick={() => changeZoom(previewZoom.step)}>−</button>
-          <button type="button" aria-label="Zoom in" disabled={zoom <= previewZoom.min}
+          <button type="button" aria-label={text.studio.zoomIn} disabled={zoom <= previewZoom.min}
             onClick={() => changeZoom(-previewZoom.step)}>+</button>
         </div>
       </section>
 
-      <section ref={options} className="studio-options" aria-label={category + ' options'}>
-        <Group label="Gender"><div className="studio-choices">
+      <section ref={options} className="studio-options" aria-label={text.studio.optionsAria(text.studio.categories[category])}>
+        <Group label={text.studio.gender}><div className="studio-choices">
           {genders.map(label => {
             const gender = label.toLowerCase() as Gender
             return <button type="button" key={gender} aria-pressed={draft.gender === gender}
-              onClick={() => setDraft(current => changeGender(current, gender))}>{label}</button>
+              onClick={() => setDraft(current => changeGender(current, gender))}>{text.studio.genderNames[gender]}</button>
           })}
         </div></Group>
-        <h3>{category}</h3>
+        <h3>{text.studio.categories[category]}</h3>
         {category === 'Face' && <>
-          {style('eyes', 'Eyes')}
-          {swatches('eyeColor', 'Eye color')}
-          {style('mouth', 'Mouth')}
-          {style('eyebrows', 'Eyebrows')}
-          <Group label="Details"><div className="studio-choices">
-            {toggle('freckles', 'Freckles')}{draft.gender === 'male' && <>{toggle('moustache', 'Moustache')}{toggle('beard', 'Beard')}</>}
+          {style('eyes', text.studio.eyes)}
+          {swatches('eyeColor', text.studio.eyeColor)}
+          {style('mouth', text.studio.mouth)}
+          {style('eyebrows', text.studio.eyebrows)}
+          <Group label={text.studio.details}><div className="studio-choices">
+            {toggle('freckles', text.studio.freckles)}{draft.gender === 'male' && <>{toggle('moustache', text.studio.moustache)}{toggle('beard', text.studio.beard)}</>}
           </div></Group>
         </>}
-        {category === 'Skin' && swatches('skin', 'Skin tone')}
-        {category === 'Hair' && <>{style('hair', 'Style')}{draft.hair !== 'bald' && swatches('hairColor', 'Hair color')}</>}
+        {category === 'Skin' && swatches('skin', text.studio.skinTone)}
+        {category === 'Hair' && <>{style('hair', text.studio.style)}{draft.hair !== 'bald' && swatches('hairColor', text.studio.hairColor)}</>}
         {category === 'Top' && <>
-          {style('top', 'Style')}{swatches('topColor', 'Primary color')}
-          {draft.top !== 'plain-tee' && swatches('trimColor', 'Accent color')}
+          {style('top', text.studio.style)}{swatches('topColor', text.studio.primaryColor)}
+          {draft.top !== 'plain-tee' && swatches('trimColor', text.studio.accentColor)}
         </>}
-        {category === 'Bottom' && <>{style('bottom', 'Style')}{swatches('bottomColor', 'Color')}</>}
-        {category === 'Shoes' && <>{style('shoes', 'Style')}{swatches('shoeColor', 'Color')}</>}
+        {category === 'Bottom' && <>{style('bottom', text.studio.style)}{swatches('bottomColor', text.studio.color)}</>}
+        {category === 'Shoes' && <>{style('shoes', text.studio.style)}{swatches('shoeColor', text.studio.color)}</>}
         {category === 'Dresses' && draft.gender === 'female' && <>
-          {style('dress', 'Style')}
-          {draft.dress !== 'none' && <>{swatches('dressColor', 'Dress color')}{swatches('dressTrimColor', 'Accent color')}</>}
-          <p className="studio-note">A dress temporarily covers your top and bottom selections.</p>
+          {style('dress', text.studio.style)}
+          {draft.dress !== 'none' && <>{swatches('dressColor', text.studio.dressColor)}{swatches('dressTrimColor', text.studio.accentColor)}</>}
+          <p className="studio-note">{text.studio.dressNote}</p>
         </>}
         {category === 'Accessories' && <>
-          {style('eyewear', 'Eyewear')}{style('headwear', 'Headwear')}{style('hairAccessory', 'Hair accessories')}
-          <Group label="Carry"><div className="studio-choices">{toggle('backpack', 'Backpack')}</div></Group>
+          {style('eyewear', text.studio.eyewear)}{style('headwear', text.studio.headwear)}{style('hairAccessory', text.studio.hairAccessories)}
+          <Group label={text.studio.carry}><div className="studio-choices">{toggle('backpack', text.studio.backpack)}</div></Group>
         </>}
       </section>
     </div>
 
     <footer className="studio-footer">
       <div>
-        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender))}>Randomize</button>
-        <button type="button" onClick={() => setDraft(defaults)}>Reset</button>
+        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender))}>{text.studio.randomize}</button>
+        <button type="button" onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
       </div>
       <div>
-        <button type="button" onClick={onCancel}>Cancel</button>
-        <button type="button" className="studio-save" onClick={() => onSave(draft)}>Save look</button>
+        <button type="button" onClick={onCancel}>{text.studio.cancel}</button>
+        <button type="button" className="studio-save" onClick={() => onSave(draft)}>{text.studio.save}</button>
       </div>
     </footer>
   </dialog>

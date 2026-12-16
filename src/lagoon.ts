@@ -83,8 +83,8 @@ const joints: Record<string, number> = {
   tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11,
 }
 
-export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal) {
-  const asset = await loadGlb(scene, lagoonUrl, signal)
+export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal, url = lagoonUrl) {
+  const asset = await loadGlb(scene, url, signal)
   try {
     if (signal.aborted || scene.isDisposed) return null
     const batch = lagoonGeometry()
@@ -162,7 +162,7 @@ export function selectVoyage(models: Map<string, Mesh>, run: FishingRun) {
   }
 }
 
-export function configureLagoon(scene: Scene) {
+export function configureLagoon(scene: Scene, gear = false) {
   scene.detachControl()
   scene.useRightHandedSystem = true
   scene.clearColor = new Color4(0, 0, 0, 0)
@@ -174,9 +174,140 @@ export function configureLagoon(scene: Scene) {
   camera.orthoRight = camera.orthoTop = 8
   scene.activeCamera = camera
   const material = new ShaderMaterial('Sunset lacquer', scene, lagoonShader, {
+    defines: gear ? ['#define GEAR_ATLAS'] : [],
     attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick'],
   })
   return material
+}
+
+// The final atlas row holds the soft light masks and a sample fish for the gear menu.
+// Generate gradients once, never inside the foreground or preview animation loops.
+function bakeTractorLight(ctx: CanvasRenderingContext2D) {
+  ctx.save()
+  ctx.translate(0, 7 * 128)
+  const rays = ctx.createLinearGradient(-64, 0, 64, 0)
+  for (const [position, color] of [
+    [0, '#68ff1000'], [.16, '#68ff1044'], [.24, '#baff638a'], [.28, '#eaffafcc'],
+    [.33, '#8aff28aa'], [.45, '#c8ff56d9'], [.51, '#e4ff8dc2'], [.59, '#95ff2999'],
+    [.71, '#bdff5edb'], [.76, '#a2ff31a1'], [.84, '#61ff1744'], [1, '#68ff1000'],
+  ] as const) rays.addColorStop(position, color)
+  ctx.fillStyle = rays
+  for (let y = 0; y < 128; y++) {
+    ctx.save()
+    ctx.translate(64, y)
+    ctx.scale(.4 + .6 * y / 127, 1)
+    ctx.fillRect(-64, 0, 128, 1)
+    ctx.restore()
+  }
+  const glow = ctx.createRadialGradient(192, 64, 0, 192, 64, 64)
+  glow.addColorStop(0, '#ffffeb')
+  glow.addColorStop(.22, '#dcff8cea')
+  glow.addColorStop(.45, '#a1ff2a8a')
+  glow.addColorStop(1, '#8cff1200')
+  ctx.fillStyle = glow
+  ctx.fillRect(128, 0, 128, 128)
+  ctx.restore()
+}
+
+// Bake the gear once on the existing context, outside the fish render loop.
+export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
+  const scene = new Scene(pass.scene.getEngine())
+  try {
+    const material = configureLagoon(scene, true)
+    const { default: url } = await import('./assets/fishing/gear.glb?url')
+    if (signal.aborted) return
+    let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
+    if (signal.aborted) return
+    if (!mesh) {
+      const batch = lagoonGeometry()
+      for (let i = 0; i < 25; i++) {
+        const part = (x: number, y: number, width: number, height: number, r = 1, g = .6, b = .1, z = 0) => {
+          const box = CreateBoxVertexData({ width, height, depth: 0.5 })
+          batch.append(box.positions!, box.normals!, box.indices!, r, g, b, 0, i % 4 * 4 + x, -Math.floor(i / 4) * 4 + y, z)
+        }
+        if (i < 6) {
+          if (i === 0 || i === 3) {
+            part(0, 0, 2.6, .48, .3, 1, .9)
+            part(0, 0, .48, 2.6, .3, 1, .9)
+            if (i === 3) for (const side of [-1, 1]) part(side * .74, 0, .24, 1.8, .7, .93, 1)
+          } else if (i === 1) {
+            part(0, .32, 2.2, 1.65, .01, .44, 1)
+            part(0, -.69, 1.32, .7, .01, .65, 1)
+          } else if (i === 4) {
+            part(.32, .65, .78, 1.28)
+            part(0, 0, 1.64, .48)
+            part(-.32, -.65, .78, 1.28)
+          } else {
+            for (const side of [-1, 1]) part(side * .75, 0, .58, 2.25, 1, i === 2 ? .12 : .8, .6)
+            if (i === 2) part(0, -.98, 2, .52, 1, .12, .2)
+          }
+        } else if (i === 9 || i === 21 || i === 22) {
+          part(-.2, -.84, 3.3, .24)
+          part(.5, 0, 1.8, 1.5, .23, .86, .04)
+          for (const x of [.1, .95]) {
+            part(x, .8, .56, .6, .23, .86, .04)
+            part(x, .8, .23, .27, .02, .02, .08, .15)
+          }
+        } else if (i === 10 || i === 7) {
+          const ufo = i === 10
+          const x = ufo ? 0 : -.94
+          if (ufo) {
+            part(0, -.34, 3.6, .74, .45, .05, .96)
+            part(.32, -.8, 1.2, .24, .05, .95, .44)
+          } else {
+            part(-.46, -.56, 2.68, .78)
+            part(.35, .91, 2.65, .31)
+          }
+          part(x, .53, 1.52, 1.41, .02, .36, .64)
+          part(x, .55, .75, .61, 1, .65, .32, .23)
+          part(x, .96, 1.12, .24, .02, .9, .52, .31)
+          part(x + .18, .59, .14, .17, .02, .02, .08, .4)
+        } else if (i === 11) {
+          part(-.6, 0, 2, 2.7, 1, .05, .31)
+          part(-.6, .1, 1.54, 1.56, .04, .56, .86, .2)
+          part(1, .78, 1.48, .37, 1, .05, .31)
+        } else if (i === 17 || i === 18 || i === 24) {
+          part(0, 1.12, 2.6, .66, 1, .05, .31)
+          for (const side of [-1, 1]) {
+            part(side * 1.21, 0, .32, 2.4, .65, .76, .94)
+            part(side * .91, -1, i === 18 ? 1.39 : .72, .4, 1, .05, .31)
+          }
+        } else if (i === 14 || i === 19 || i === 23) {
+          part(0, 1.2, 1.7, .58)
+          part(0, .3, 2.1, 1.32, 1, .88, .65)
+          for (let j = 0; j < 4; j++) part((j - 1.5) * .55, -.52, .45, i === 14 ? 1.74 : .74, 1, .88, .65)
+        } else if (i >= 12) {
+          part(0, 0, .36, 2)
+          part(-.45, -1, 1.26, .36)
+          part(-.9, -.62, .36, .8)
+        } else if (i === 6 || i === 8) {
+          part(0, 0, 3.4, .3)
+          part(1.5, 0, .25, 2)
+          part(-.8, -.3, .7, .7)
+        } else part(0, 0, 1.6, 1.6)
+      }
+      mesh = batch.build(scene, material)
+    }
+    await material.forceCompilationAsync(mesh)
+    if (signal.aborted) return
+    const atlas = document.createElement('canvas')
+    atlas.width = 512
+    atlas.height = 8 * 128
+    const ctx = atlas.getContext('2d')!
+    for (let row = 0; row < 7; row += 5) {
+      scene.activeCamera!.orthoTop = 8 - row * 4
+      scene.activeCamera!.orthoBottom = -12 - row * 4
+      scene.render(false)
+      ctx.drawImage(pass.canvas, 0, row * 128)
+    }
+    pass.updated = -Infinity
+    pass.scene.render(false)
+    bakeTractorLight(ctx)
+    ctx.drawImage(pass.canvas, 0, 0, 128, 128, 256, 7 * 128, 128, 128)
+    return atlas
+  } finally {
+    scene.dispose()
+  }
 }
 
 export function createLagoon() {
@@ -196,6 +327,7 @@ export function createLagoon() {
     let loading = false
     let current: FishingRun
     const pass = {
+      atlas: undefined as HTMLCanvasElement | undefined,
       voyage: null as FishingRun | null,
       select(run: FishingRun) {
         current = run

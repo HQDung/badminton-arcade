@@ -1,0 +1,233 @@
+{
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.7518150806427002,
+      -25.550777435302734,
+      -0.9643481373786926
+    ],
+    "max": [
+      13.845419883728027,
+      1.565000057220459,
+      1.1774221658706665
+    ]
+  },
+  "triangles": 26216,
+  "cells": [
+    "extraTime",
+    "shield",
+    "magnet",
+    "fishFreeze",
+    "turbo",
+    "timeFreeze",
+    "Bamboo Classic",
+    "Big Crane",
+    "Grabby Hand",
+    "Frogzilla",
+    "Alien Abduction",
+    "Claw Machine",
+    "Bobber",
+    "Pulley",
+    "Open palm",
+    "Heart",
+    "Tractor ring",
+    "Prize claw",
+    "Closed claw",
+    "Grip",
+    "Thumbs up",
+    "Frog resting",
+    "Frog opening",
+    "Curl fingers",
+    "Closing claw"
+  ],
+  "materials": [
+    {
+      "name": "gold",
+      "color": [
+        1,
+        0.55,
+        0.025
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "coral",
+      "color": [
+        1,
+        0.075,
+        0.025
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "ice",
+      "color": [
+        0.75,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "ink",
+      "color": [
+        0.045,
+        0.025,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "violet",
+      "color": [
+        0.5,
+        0.05,
+        0.98
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "sea",
+      "color": [
+        0.01,
+        0.55,
+        0.85
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "clay",
+      "color": [
+        0.48,
+        0.12,
+        0.04
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "mint",
+      "color": [
+        0.03,
+        0.95,
+        0.5
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "lime",
+      "color": [
+        0.32,
+        0.85,
+        0.02
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "pink",
+      "color": [
+        1,
+        0.045,
+        0.31
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "cream",
+      "color": [
+        1,
+        0.85,
+        0.62
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "steel",
+      "color": [
+        0.52,
+        0.58,
+        0.75
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "blue",
+      "color": [
+        0.01,
+        0.14,
+        0.96
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "amber",
+      "color": [
+        1,
+        0.23,
+        0.005
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "glass",
+      "color": [
+        0.03,
+        0.35,
+        0.54
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "leaf",
+      "color": [
+        0.09,
+        0.46,
+        0.01
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    }
+  ],
+  "anchors": {
+    "plus": [
+      0,
+      0,
+      0.36
+    ]
+  },
+  "surfaceProbes": [
+    {
+      "anchor": "plus",
+      "direction": [
+        0,
+        0,
+        -1
+      ],
+      "distance": 0.2,
+      "material": "ice"
+    }
+  ]
+}

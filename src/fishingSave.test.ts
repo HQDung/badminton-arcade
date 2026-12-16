@@ -12,14 +12,14 @@ it('migrates all six fields once and preserves original photos', async () => {
   vi.stubGlobal('localStorage', { getItem: (k: string) => values.get(k) ?? null, setItem: values.set.bind(values) })
   const store = createFishingStore()
   await store.init(webStorage)
-  expect(JSON.parse(values.get(saveKey)!)).toEqual({ version: 1, fishing })
+  expect(JSON.parse(values.get(saveKey)!)).toEqual({ version: 2, fishing })
   store.update({ best: 900 })
   const restored = createFishingStore()
   await restored.init(webStorage)
   expect(restored.read()).toEqual({ ...fishing, best: 900 })
 })
 
-it.each(['{', '{"version":2,"fishing":{}}'])('protects unreadable cloud saves', async raw => {
+it.each(['{', '{"version":3,"fishing":{}}'])('protects unreadable cloud saves', async raw => {
   const saveData = vi.fn()
   const store = createFishingStore()
   await expect(store.init(youtubeStorage({ loadData: async () => raw, saveData }))).rejects.toThrow()

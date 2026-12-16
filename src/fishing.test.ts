@@ -10,8 +10,8 @@ describe('Sunset Catch', () => {
   it('shares portrait height with the pier and preserves short layouts', () => {
     expect(fishingShoreScale(390)).toBe(0.75)
     expect(fishingShoreScale(520)).toBe(1)
-    expect(fishingShoreScale(780)).toBeCloseTo(1.375)
-    expect(fishingShoreScale(1240)).toBe(1.55)
+    expect(fishingShoreScale(780)).toBe(1.5)
+    expect(fishingShoreScale(1240)).toBe(1.95)
   })
 
   it('keeps phone sprites readable and scales larger catches with the available playfield', () => {

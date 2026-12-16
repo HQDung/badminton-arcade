@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { initialCourtMenu, isValidRoomCode, nearSinglesGate, normalizeRoomCode, parseRoomParam } from './courtMenu'
+import { initialCourtMenu, isValidRoomCode, nearSinglesGate, normalizeRoomCode, parseRoomParam, pvpMessageText } from './courtMenu'
+import { copyFor } from './i18n'
 import { singlesGate, startInside, startOutside } from './walkmap'
 
 describe('courtMenu', () => {
@@ -23,7 +24,9 @@ describe('courtMenu', () => {
     const deepLinked = initialCourtMenu('?room=match9')
     expect(deepLinked.step).toBe('pvp')
     expect(deepLinked.roomCode).toBe('MATCH9')
-    expect(deepLinked.pvpMessage).toContain('MATCH9')
+    expect(pvpMessageText(deepLinked.pvpMessage)).toContain('MATCH9')
+    expect(pvpMessageText(deepLinked.pvpMessage)).toContain('Join Room')
+    expect(pvpMessageText(deepLinked.pvpMessage, copyFor.vi)).toContain('Vào phòng')
   })
 
   it('detects when the player approaches the singles gate', () => {

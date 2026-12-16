@@ -1,3 +1,4 @@
+import { swimTime } from './fishingPowers.hot'
 import type { Fish, FishingRun } from './fishing.hot'
 import { tools, type Coast, type Tool } from './voyage'
 
@@ -23,6 +24,10 @@ export type Voyage = {
   pins: number
   errors: number
   rehookUntil: number
+  landingAt?: number
+  diveX?: number
+  diveY?: number
+  resumePull?: boolean
   holdMs: number
   restMs: number
   heat: number
@@ -112,7 +117,7 @@ export function missionSide(run: FishingRun, f: Fish, t: number, x: number) {
     }
     case 98: {
       if (!active(v, t)) return 0
-      const u = wave(f, t)
+      const u = wave(f, swimTime(run, t, false))
       if (u < 750 && v.side < 2) return 1
       return u >= 750 && u < 1500 && v.progress - v.side < 2 ? 2 : 0
     }
@@ -124,13 +129,13 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
   if (!f.species) return true
   if (f.kind === 'grouper') {
     if (run.stage === 60 || run.voyage?.coast.habitat === 'abyss') return lanternOpen(t)
-    if (run.stage === 56 && run.voyage!.rehookUntil) return run.voyage!.rehookUntil - t <= 5500
+    if (run.stage === 56 && run.voyage!.rehookUntil) return t >= (run.voyage!.landingAt ?? run.voyage!.rehookUntil - 5500)
     return true
   }
   const v = run.voyage!
   if ((!v.tool || active(v, t) || v.marked) &&
     !missionSide(run, f, t, x)) return false
-  const u = wave(f, t)
+  const u = wave(f, swimTime(run, t, false))
   switch (f.species) {
     case 'Reed Barb': return Math.abs(x - 320) < 166 || (f.luredUntil ?? 0) > t
     case 'Rust Snapper': return u > 750
@@ -221,7 +226,7 @@ export function markSurfacing(run: FishingRun, previous?: Fish) {
   let second = Infinity
   for (const fish of run.fish) {
     if (!fish.species || fish === previous || fish.readyAt > run.motion) continue
-    const wait = (3750 - wave(fish, run.motion)) % 3000
+    const wait = (3750 - wave(fish, swimTime(run, run.motion, false))) % 3000
     if (wait < soonest) {
       v.nextMarked = v.marked
       second = soonest

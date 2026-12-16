@@ -1,3 +1,4 @@
+import { copyFor, defaultLocale, type Copy } from './i18n'
 import type { RallyState } from './rally'
 
 // Use the awarded charge so stretched returns match the score and HUD.
@@ -52,9 +53,8 @@ export function scoreMultiplier(streak: number) {
   return streakSignTier(streak) + 1
 }
 
-export function streakTierLabel(streak: number) {
-  const tier = streakSignTier(streak)
-  return tier === 2 ? 'Pressure' : tier === 1 ? 'Flow' : 'Warm-up'
+export function streakTierLabel(streak: number, text: Copy = copyFor[defaultLocale]) {
+  return text.rally.tier[streakSignTier(streak)]
 }
 
 export function isPressureRimActive(streak: number) {

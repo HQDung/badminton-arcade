@@ -1,9 +1,13 @@
+import { rodIndex, rodProgress } from './fishingRods'
 import { pondStages } from './pond.hot'
 import { readJournal, type Journal } from './fishingJournal'
 import { readFestival, readRecords, type FishRecords } from './fishing'
 import { giantBits, type FestivalProgress, type Rod, type Spot } from './fishing.hot'
 
 interface FishingSave {
+  rodSkin?: number
+  rodProgress?: number
+  legacyAdventure?: { pond: number[] }
   pond?: number[]
   journal?: Journal
   best: number
@@ -25,7 +29,7 @@ const legacyPrefix = 'badminton-arcade.fishing-'
 function decode(raw: string | null): FishingSave {
   const save = raw ? JSON.parse(raw) : { version: 1, fishing: {} }
   const data = save?.fishing
-  if (save?.version !== 1 || !data || typeof data !== 'object' || Array.isArray(data)) {
+  if ((save?.version !== 1 && save?.version !== 2) || !data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Unsupported fishing save')
   }
   const photos: Record<string, string> = {}
@@ -34,9 +38,19 @@ function decode(raw: string | null): FishingSave {
     if (typeof url === 'string' && url.startsWith('data:image/jpeg;base64,')) photos[kind] = url
   }
   const { spot, rod } = data.setup ?? {}
+  const pond = Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
+      [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined
+  // Keep unlocked rods from archived stages when importing pre-Adventure saves.
+  const legacy = save.version === 1 ? pond : data.legacyAdventure?.pond
+  const legacyAdventure = Array.isArray(legacy) ? { pond: legacy.slice() } : undefined
+  const imported = save.version === 1
+    ? pond?.filter((stars, i) => i % 4 === 3 && stars).length
+    : Array.isArray(data.ranks) ? data.ranks.filter((rank: unknown) => rank === 1 || rank === 2 || rank === 3).length : 0
+  const count = pond && rodProgress(pond, Math.max(imported ?? 0,
+    Number.isInteger(data.rodProgress) && data.rodProgress <= 25 ? data.rodProgress : 0))
   return {
-    pond: Array.isArray(data.pond) ? Array.from({ length: pondStages.length }, (_, i) =>
-      [1, 2, 3].includes(data.pond[i]) ? data.pond[i] : 0) : undefined,
+    pond, legacyAdventure, rodProgress: count,
+    rodSkin: data.rodSkin === undefined ? undefined : rodIndex(data.rodSkin, count ?? 0),
     journal: data.journal ? readJournal(data.journal) : undefined,
     best: Number.isSafeInteger(data.best) && data.best > 0 ? data.best : 0,
     records: readRecords(JSON.stringify(data.records)),
@@ -51,7 +65,7 @@ function decode(raw: string | null): FishingSave {
 }
 
 function encode(fishing: FishingSave) {
-  return JSON.stringify({ version: 1, fishing })
+  return JSON.stringify({ version: 2, fishing })
 }
 
 export const webStorage: SaveStorage = {
@@ -85,6 +99,13 @@ export function createFishingStore() {
   let storage: SaveStorage | undefined
   let writing = false
   let dirty = false
+  let pending = false
+  const listeners = new Set<() => void>()
+  function setPending(value: boolean) {
+    if (pending === value) return
+    pending = value
+    for (const listener of listeners) listener()
+  }
 
   async function flush() {
     if (!storage || writing || !dirty) return
@@ -94,8 +115,10 @@ export function createFishingStore() {
         dirty = false
         await storage.save(encode(state))
       }
+      setPending(false)
     } catch (error) {
       dirty = true
+      setPending(true)
       console.warn('Fishing save pending', error)
     } finally {
       writing = false
@@ -109,6 +132,11 @@ export function createFishingStore() {
       storage = source
     },
     read: () => state,
+    pending: () => pending,
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
     update(patch: Partial<FishingSave>) {
       state = { ...state, ...patch }
       dirty = true

@@ -1,4 +1,3 @@
-import type { Appearance } from './characterAppearance'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { bounceHeight, flagWind, frameMotion, netWave, readyDip, recoil } from './courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
@@ -27,6 +26,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
+import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
 import { makeCourtAudio, type FishingSound } from './audio'
 import { makeCourtClock } from './courtClock'
@@ -126,6 +126,7 @@ export type GameController = {
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
   setReducedMotion: (value: boolean) => void
+  setMenuPaused: (value: boolean) => void
   setMuted: (value: boolean) => void
   dispose: () => void
 }
@@ -484,19 +485,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   const preparedRivals = new Map<Opponent, Promise<void>>()
   const readyRivals = new Set<Opponent>()
-  function prepare(opponent: Opponent): Promise<void> | undefined {
+  let bootReady: Promise<void> | undefined
+  function prepare(opponent: Opponent, useBootReady = false): Promise<void> | undefined {
     const rival = ensureRival(opponent)
-    if (courtPropsSettled && readyRivals.has(opponent)) return
+    if (readyRivals.has(opponent)) return
     let pending = preparedRivals.get(opponent)
     if (!pending) {
-      pending = Promise.all([
-        requestCourtProps(),
-        requestRivalKit(rival),
-      ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
+      void requestCourtProps()
+      void requestRivalKit(rival)
+      const drawable = useBootReady && bootReady ? bootReady : scene.whenReadyAsync()
+      pending = drawable.then(() => {
         if (!scene.isDisposed) {
           readyRivals.add(opponent)
-          lobby.warm()
-          venue.loadSailboats()
           needsRender = true
         }
       })
@@ -739,6 +739,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       origin = undefined
       hitStop = undefined
       audio.stopRallyMusic()
+      lobby.warm()
       callbacks.onFinish(rallyMatch.review)
     }
   }
@@ -1153,7 +1154,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   let needsRender = true
   let courtPropsPromise: Promise<void> | undefined
-  let courtPropsSettled = false
   function requestCourtProps() {
     if (courtPropsPromise) return courtPropsPromise
     void import('./amberShuttleModel').then(({ loadAmberShuttle }) => {
@@ -1204,7 +1204,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       )
     }
     courtPropsPromise = Promise.all(tasks).then(() => {
-      courtPropsSettled = true
+      if (!scene.isDisposed) venue.loadSailboats()
     })
     return courtPropsPromise
   }
@@ -1213,8 +1213,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch((error) => { console.error('lobby ready failed', error) })
-  const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
-  void prepare('kiki')?.catch(() => {})
+  // Start the walkway build at mount so it runs in parallel with the court
+  // scene and court props instead of after them; the first-load screen still
+  // waits for it, so the walking HUD never covers an unrendered lobby.
+  lobby.warm()
+  const drawable = scene.whenReadyAsync()
+  bootReady = drawable
+  void prepare('kiki', true)?.catch(() => {})
+  const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
@@ -1242,11 +1248,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     needsRender = true
   })
   resize.observe(canvas)
-  function syncVisibility() {
-    const hidden = document.hidden
+  let menuPaused = false
+  function syncClock() {
+    const hidden = document.hidden || menuPaused
     courtClock.setHidden(hidden, performance.now())
     if (!hidden) needsRender = true
     callbacks.onPaused(hidden)
+  }
+  function syncVisibility() {
+    syncClock()
   }
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
@@ -1376,6 +1386,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   let studioOpen = false
   engine.runRenderLoop(() => {
     if (document.hidden || fishingOpen || studioOpen) return
+    // The game menu freezes the clock and simulation, but keeps drawing the
+    // last frame so a fullscreen resize never leaves a blank canvas behind it.
+    if (menuPaused) {
+      if (needsRender) {
+        needsRender = false
+        scene.render()
+      }
+      return
+    }
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
@@ -1451,10 +1470,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     walkToCity: lobby.walkToCity,
     walkToFishing: lobby.walkToFishing,
     walkToRace: lobby.walkToRace,
-    setStudioOpen(open) {
-      studioOpen = open
-      if (open) lobby.stopWalking()
-    },
     setFishingOpen(open) {
       fishingOpen = open
       lobby.stopWalking()
@@ -1566,16 +1581,20 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       setTimingWindow('closed')
       needsRender = true
     },
-    setAppearance(appearance) {
-      athlete.setAppearance(appearance)
-      lobby.setAppearance(appearance)
-      needsRender = true
-    },
     setGripColor(hex) {
       athlete.setGripColor(hex)
       lobby.setGripColor(hex)
       fire.setTrailColor(hex)
       needsRender = true
+    },
+    setAppearance(appearance) {
+      athlete.setAppearance(appearance)
+      lobby.setAppearance(appearance)
+      needsRender = true
+    },
+    setStudioOpen(open) {
+      studioOpen = open
+      if (!open) needsRender = true
     },
     setBestStreak(value) {
       previousBestStreak = Math.max(0, value)
@@ -1631,6 +1650,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         }
       }
       drawRally(timestamp - origin)
+      needsRender = true
+    },
+    setMenuPaused(value) {
+      if (menuPaused === value) return
+      menuPaused = value
+      syncClock()
       needsRender = true
     },
     setReducedMotion(value) {

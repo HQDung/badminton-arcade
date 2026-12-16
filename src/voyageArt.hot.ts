@@ -1,7 +1,8 @@
+import { swimTime } from './fishingPowers.hot'
 import { armored, requiredPull, upcomingPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 import { voyageColumn } from './lagoon.hot'
-import { fishingRadius, fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
+import { bossWarning, fishingRadius, fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import { missionSide, lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
 
 type Context = CanvasRenderingContext2D
@@ -171,19 +172,14 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   const cue = hooked && run.phase === 'fight' ? fishingFightCue(run) : null
   const row = f.tool ? 2 : boss ? 1 : f.species === 'Jellyfish' && run.stage === 59 ? 3 : 0
   const ready = hooked || f === run.runaway || openTarget(run, f, t, f.x)
-  const phase = wave(f, t)
+  const swimming = swimTime(run, t, boss)
+  const phase = wave(f, swimming)
   const radius = fishingRadius(f, run.elapsed)
   const size = unit * (boss ? 3.65 * radius / 43 : f.tool ? 1.8 : 1.82 * radius / (f.species === 'Jellyfish' ? 33 : 30))
   const flip = f.tool ? 1 : f.direction
   c.save()
   c.scale(flip * size, size)
-  if (boss && !hooked && run.stage === 56 && v.rehookUntil > t + 5500) {
-    const flight = (t + 6500 - v.rehookUntil) / 1000
-    c.fillStyle = '#b3f8ff'
-    c.fillRect(-10, 6, 20, 1)
-    c.translate(0, -32 * Math.sin(Math.PI * flight))
-  }
-  if (!f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
+  if (!(boss && v.rehookUntil && f.readyAt) && !f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
     if (v.until <= t && (!hooked || boss)) {
       c.globalAlpha = hooked && run.beats % 2 ? 1 : 0.52
       const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size
@@ -211,13 +207,13 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.restore()
     return true
   }
-  if (row === 3 || (f.species === 'Jellyfish' || f.species === 'Glow Squid') && ready || f.luredUntil && f.luredUntil > t) {
-    c.strokeStyle = row === 3 ? '#ffa9b0' : '#b1fff3'
+  if (row === 3) {
+    c.strokeStyle = '#ffa9b0'
     c.lineWidth = 1
     c.beginPath(); c.arc(0, 0, 13, 0, 2 * Math.PI); c.stroke()
   }
   if (f.species === 'Flying Fish' && (v.charges || run.stage === 53 && !run.started || run.stage === 55 && run.combo >= 4) && !hooked) {
-    const landing = t + (phase < 1500 ? 1500 : 4500) - phase
+    const landing = swimming + (phase < 1500 ? 1500 : 4500) - phase
     const dx = swimX(f, landing) + 42 * current(run.stage, landing) - f.x
     c.fillStyle = '#ffdc85'
     c.fillRect((dx * flip - 16) / size, ((f.lane! - f.y) * run.waterScale + 16) / size, 32 / size, 2)
@@ -250,12 +246,10 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
     drawModel(c, source, column, row, frame, 0, 0)
   }
+  // Mark special mission credit only. Ordinary availability uses the blocked badge below.
   if (!hooked && !boss && !f.tool && ready && (
-    run.stage === 35 || run.stage === 73 || run.stage === 71 || run.stage === 75 || run.stage === 87 ||
-    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x) ||
-    run.stage === 90 && v.until > t && Math.abs(f.x - 320) >= 166 ||
-    run.stage === 43 || run.stage === 23 || run.stage === 89 && Math.abs(f.x - 320) < 166)) {
-    // Gold denotes a valid objective. The green aim ring is reserved for Perfect.
+    run.stage === 73 || run.stage === 75 || (f.luredUntil ?? 0) > t ||
+    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x))) {
     c.strokeStyle = '#ffdf74'
     c.lineWidth = 1.8
     c.beginPath()
@@ -267,7 +261,13 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.moveTo(-5, -17)
       c.lineTo(0, -17 + dir * 5)
       c.lineTo(5, -17)
-    } else c.arc(0, 0, 14, 0, Math.PI * 2)
+    } else {
+      c.moveTo(0, -20)
+      c.lineTo(4, -16)
+      c.lineTo(0, -12)
+      c.lineTo(-4, -16)
+      c.closePath()
+    }
     c.stroke()
   }
   if (f.tool === 'pin' && run.stage === 86 && Math.abs(current(run.stage, t)) >= 0.7) {
@@ -299,10 +299,6 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (v.marked === f && !hooked) {
     c.strokeStyle = ready ? '#ffe373' : '#fff5c2'
-    c.lineWidth = 1.6
-    c.beginPath()
-    c.arc(0, 0, 17, 0, Math.PI * 2)
-    c.stroke()
     c.fillStyle = c.strokeStyle
     c.fillRect(-4, -21, 8, 3)
     c.fillRect(-2, -18, 4, 3)
@@ -329,7 +325,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (cue) {
     // Keep the pull signal close to the boss, even on short screens.
-    c.strokeStyle = cue === 'release' ? '#ff856d' : '#73ffae'
+    c.strokeStyle = cue === 'release' ? '#ff856d' : bossWarning(run) ? '#ffda65' : '#73ffae'
     c.lineWidth = 1.3
     if (cue === 'pull') {
       c.beginPath()

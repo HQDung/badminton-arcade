@@ -67,7 +67,7 @@ it('applies three distinct stationary arrivals before the first pose publication
         pose: () => pose,
         sync: players => { if (name === 'Alex') peers = players },
         status: status => { code = status.code; joined() },
-        error: message => { throw new Error(message) },
+        error: failure => { throw new Error(failure.message ?? failure.code ?? 'club error') },
       }, server.url))
       await vi.waitFor(() => expect(joined).toHaveBeenCalled())
     }

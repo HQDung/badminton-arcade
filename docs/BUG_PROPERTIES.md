@@ -1,0 +1,47 @@
+# Bug property ledger
+
+Every bug fixed in this repo gets a row: either a seeded property test that fails when the fix is reverted (or the smallest bug-reintroducing mutation is applied) on current `main` and passes on `main`, or the reason no property test fits plus the closest existing check.
+
+Property tests use seeded LCG generators in Vitest (`seeded(seed)` in `src/bugProperties.test.ts` and `src/invariants.test.ts`, same LCG family as `makeFeeds`), no new dependency. Seeds and trial counts are named in each test.
+
+Current base: `8544203` (2026-12-15). Ledger created in the pilot PR; area PRs fill the remaining labeled fixes.
+
+## Open audit findings fixed first
+
+| Finding | Commit | Bug | Rule, generator and seed | Test name | Revert proof |
+|---|---|---|---|---|---|
+| C9 | `d078f57` (#31) | Reconnect after a mid-ready disconnect left both players connected and ready in `ready` with no match started. | A reconnect that makes both players connected and ready starts the match; LCG `seeded(0xc9e11)`, 30 trials varying reconnecting role, ready toggles and prior ready flag. | `src/invariants.test.ts` > `implicit invariants — PvP room engine state machine (server/roomCore.ts)` > `starts the match when a reconnect makes both connected players ready (C9, TLC ReadyStartsMatch)` | Reverted `server/roomCore.ts` to `7ea4a79`: `expected [] to have a length of 1 but got +0` (`src/invariants.test.ts:1745`); restored passes. TLC `ReadyStartsMatch` now holds. |
+| C10 | `d078f57` (#31) | Reconnect after the other player rematched left both players connected with `rematch = true` in `finished`, no rematch started. | A reconnect that completes both connected rematch flags restarts the match; LCG `seeded(0xc10e11)`, 30 trials varying reconnecting role, one/two-shot finish and prior rematch flag. | Same file > `restarts the match when a reconnect completes both rematch flags (C10, TLC RematchStartsMatch)` | Reverted `server/roomCore.ts` to `7ea4a79`: `expected [ { type: 'match_start', …(6) } ] to have a length of 2 but got 1` (`src/invariants.test.ts:1821`); restored passes. TLC `RematchStartsMatch` now holds. |
+| C18 | `7d337d3` (#32) | A member sending `join_room` for its own room code detached itself and got `room_joined` for an orphaned room. | A member joining its own room gets `error already_in_room`, keeps its seat, room count stays 1 and both can ready; LCG `seeded(0xc18e11)`, 30 trials varying host/guest, lone/pair room and reconnect token. | `src/invariants.test.ts` > `replies already_in_room and keeps a member in the room when they join their own code (C18)`; `src/serverMessages.test.ts` checks both locales. | Removed the membership guard from `server/roomCore.ts` (reverted to `d078f57`): `expected undefined to match object { code: 'already_in_room', …(1) }` (`src/invariants.test.ts:1882`); restored passes. |
+| C19 | `8544203` (#33) | A finished room left by a mid-match leave/timeout accepted a fresh joiner but kept `finished`, so `ready` returned `invalid_state`. | A fresh joiner in a finished room resets it to `ready` with flags, streak and shot cleared and both can ready into a new match; LCG `seeded(0xc19e11)`, 30 trials varying leaver role, leave/timeout, stale rematch flag and ready order. | `src/invariants.test.ts` > `resets a finished room to let a newcomer ready into a new match (C19)` | Reverted `server/roomCore.ts` to `7d337d3`: `expected { type: 'room_state', …(6) } to match object { state: 'ready', …(2) }` (`src/invariants.test.ts:1954`); restored passes. TLA+ `Join` matches the reset. |
+
+## Labeled fixes (22 commits)
+
+| Commit | Area | Bug (one line) | Rule | Test name | Generator and seed | Revert proof or ledger-only reason |
+|---|---|---|---|---|---|---|
+| `818b1d3` | rendering | Forecourt camera framing let the facade sign overlap the heading card. | Pending rendering PR | Pending | — | Pending |
+| `a6e369f` | rendering | Sunset plaza key/fill lighting was flat and clipped. | Pending rendering PR | Pending | — | Pending |
+| `bcfebe2` | lobby/HUD | Initial load started with `inLobby=false`, rendering stuck on court. | Pending lobby/HUD PR | Pending | — | Pending |
+| `70d925a` | rendering | BlockMaterialPlugin duplicated UBO uniforms and missed `vBlockWorldPos`. | Pending rendering PR | Pending | — | Pending |
+| `0c80e6b` | rendering | BlockMaterialPlugin lost vertex uniform declarations. | Pending rendering PR | Pending | — | Pending |
+| `61de63b` | rendering | Fragment definitions lacked the `blockAtlas` sampler for WebGL2 UBO. | Pending rendering PR | Pending | — | Pending |
+| `11a7f56` | rendering | Baked Forma batches lost glTF side orientation. | Pending rendering PR | Pending | — | Pending |
+| `70bb25c` | multiplayer | Multiplayer rally timing and ocean waves were off. | Pending multiplayer PR | Pending | — | Pending |
+| `20a2e36` | lobby/HUD | A desktop lobby click was swallowed as look input even when pointer lock was unsupported, in the retry window, or refused, breaking click-to-walk. | `shouldRequestLook` is true iff desktop, no menu, unlocked, supported and `now >= retryAt`; `lookTakesClick` is true iff granted or requested-and-not-failed, so no-request and refused clicks walk. | `src/bugProperties.test.ts` > `fixed bug property — lobby pointer-lock click fallback (20a2e36)` > `requests pointer lock only on unlocked supported desktop past retryAt, and swallows a click only when a request is pending or granted (seed 0x10c, 200 trials)` | LCG `seeded(0x10c)`, 200 trials plus exhaustive 8-case booleans and retry boundary cases | Mutated `lookTakesClick` in `src/inputMode.ts` to `return granted || requested` (ignores refusal). `npx vitest run src/bugProperties.test.ts -t "pointer-lock click fallback"` fails `AssertionError: expected true to be false // Object.is equality` at `src/bugProperties.test.ts:146`; restored passes. |
+| `d8bc5c1` | lobby/HUD | Solo gameplay and drop feedback needed improvement. | Pending lobby/HUD PR | Pending | — | Pending |
+| `4171f33` | fishing | Fishing audio and movement timing were off. | Pending fishing PR | Pending | — | Pending |
+| `f0f9123` | fishing | Pond areas shared fixed lane depths, leaving early ponds with deep targets and no area-by-area opening of target and reward lanes. | For every non-boss stage 1..16, targets keep clear gaps (shallow < middle < extra < deep, hazard or tutorial bomb between targets, reward visitor below deep); across areas the deepest target lane strictly opens from area 0 to 1 to 2 and never shallows after, while reward depth strictly grows. | `src/bugProperties.test.ts` > `fixed bug property — pond lanes (f0f9123)` > `opens deeper target and reward lanes by area while hazards and extras keep a clear lane between targets (seed 0x10f1, 40 trials)` | LCG `seeded(0x10f1)`, 40 trials with generated seeds across stages 1..16 | Replaced the four `pondLanes` rows in `src/fishing.ts` with the pre-fix fixed lanes (222/270/319/375/444/493; later commits prevented a clean reverse apply). `npx vitest run src/bugProperties.test.ts -t "pond lanes"` fails `AssertionError: expected 444 to be greater than 444` at `src/bugProperties.test.ts:80`; restored passes. |
+| `ae41cbd` | lobby/HUD | Top-right controls and quest chip overlapped. | Pending lobby/HUD PR | Pending | — | Pending |
+| `1280464` | lobby/HUD | Extensionless `./Skyline` import could resolve to `skyline.ts` on case-insensitive filesystems; renamed to `SkylineRound`. | Pending lobby/HUD PR | Pending | — | Pending |
+| `65e570e` | lobby/HUD | City board arcade shortcuts only wired `onPlay` while the lobby controller was active and the arcade hub was closed. | Pending lobby/HUD PR | Pending | — | Pending |
+| `1705f98` | lobby/HUD | First-load screen was not held until the lobby could draw. | Pending lobby/HUD PR | Pending | — | Pending |
+| `b81edc7` | lobby/HUD | Early lobby trips were not queued until the walkway opened. | Pending lobby/HUD PR | Pending | — | Pending |
+| `4943f97` | fishing | Fishing charm gameplay needed fixes. | Pending fishing PR | Pending | — | Pending |
+| `e393efa` | race | On touch the race thumbstick drove walking instead of steering, and the per-frame keyboard sync overwrote pad boost. | `raceStickControls` clamps finite x to [-1,1] (non-finite to 0) independent of y and boosts iff y is finite and y >= 0.8; `boostHeld` is the OR of keyboard and pad so pad-only boost persists. | `src/bugProperties.test.ts` > `fixed bug property — touch race controls (e393efa)` > `steers within [-1, 1], boosts only at full up (y >= 0.8), and keeps boost while either keyboard or pad is held (seed 0x7ace, 200 trials)` | LCG `seeded(0x7ace)`, 200 trials with special values NaN, ±Infinity and the 0.8 boundary | Mutated `boostHeld` in `src/grandPrix.ts` to `return keyDown` (old keyboard-only sync). `npx vitest run src/bugProperties.test.ts -t "touch race controls"` fails `AssertionError: expected false to be true // Object.is equality` at `src/bugProperties.test.ts:111`; restored passes. |
+| `479e268` | race | Chase camera could dip below crests on roller sections. | Pending race PR | Pending | — | Pending |
+| `064a692` | lobby/HUD | Race HUD bar overlapped the top button row. | Pending lobby/HUD PR | Pending | — | Pending |
+| `236a5d4` | race | Dive visibility under the sea, stunt lap length and HUD clarity fixes. | Pending race PR | Pending | — | Pending |
+
+## Candidates from unlabeled commits
+
+Pending triage of the other 84 commits (step 6); listed here for the second round, not implemented in this pass.

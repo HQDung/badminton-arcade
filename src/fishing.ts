@@ -1,11 +1,13 @@
+import type { Gear } from './fishingRods'
+import { stageNumber } from './adventure'
+import { powers, type Power } from './fishingPowers.hot'
 import { markSurfacing } from './voyage.hot'
 import { pondStages, regions, regionSize } from './pond.hot'
 import { fishingEvents, fishingTime, type Rod, type Spot, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
 // Share extra portrait height with the pier. Keep the sunset inside the crop.
 export function fishingShoreScale(availableHeight: number) {
-  const fit = availableHeight / fishingHeight
-  return fit <= 1 ? fit : Math.min(1.55, 1 + (fit - 1) * 0.75)
+  return Math.min(1.95, availableHeight / fishingHeight)
 }
 
 // Keep the phone sprite size, then scale with the shorter constrained dimension.
@@ -48,10 +50,11 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     : !(festival.album & 4) ? 'tuna' : !(festival.album & 8) ? 'whale'
     : (['grouper', 'balloon', 'tuna', 'whale'] as const)[seed >>> 0 & 3]
   return {
+    slots: [null, null], magnetCasts: 0, iceUntil: 0, turboUntil: 0, pauseUntil: 0, castMotion: 0,
     stage: 0, bossLanded: false, lostGrip: false, perfects: 0, perfect: false, magnet: false, reelSpeed: 0, rareCaught: false, seed, spot, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
     events: [fishingEvents[first], fishingEvents[second]], eventIndex: 0, event: null, eventEnd: 0,
     limit: fishingTime, lastSize: 0, puffed: false,
-    festival, dockReaction: null, orderAt: -Infinity, frenzyUntil: 0, awarded: 0, order: orders[(seed >>> 0) % orders.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
+    festival, dockReaction: null, orderAt: -Infinity, frenzyUntil: 0, awarded: 0, order: orders[(seed >>> 0) % orders.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, releaseGrade: null, lessonWait: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
     guided: festival.album === 0, anchor: festival.album !== 0, tugs: 0, tugAt: 0,
     phase: 'aim', started: false, elapsed: 0, motion: 0, carry: 0,
     angle: 0, aimPhase: 0, waterScale: 1, distance: 0, castElapsed: 0, hookX: rodX, hookY: rodY,
@@ -115,18 +118,19 @@ export const festivalProgressEvent = 'fishing-festival-progress'
 
 // Keep a clear lane for hazards between targets as the pond opens up.
 const pondLanes = [
-  { shallow: 202, hazard: 242, middle: 282, extra: 324, deep: 366, bonus: 405 },
-  { shallow: 222, hazard: 263, middle: 305, extra: 355, deep: 405, bonus: 443 },
-  { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444, bonus: 474 },
-  { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444, bonus: 493 },
+  { shallow: 202, hazard: 242, middle: 282, extra: 324, deep: 366 },
+  { shallow: 222, hazard: 263, middle: 305, extra: 355, deep: 405 },
+  { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444 },
+  { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444 },
 ]
 
-export function pondRun(seed: number, festival: FestivalProgress, stage: number) {
+export function pondRun(seed: number, festival: FestivalProgress, stage: number, equipment?: Gear) {
   const level = pondStages[stage - 1]
   if (!level) throw new RangeError('Unknown adventure stage')
   const area = Math.floor((stage - 1) / regionSize)
   const run = makeFishingRun(seed, festival, regions[area].spot, 'bamboo')
   run.stage = stage
+  if (equipment) run.gear = equipment
   run.limit = level.seconds * 1000
   run.guided = run.anchor = false
   const pool = run.fish
@@ -154,6 +158,9 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
         speed: (level.boss ? 0.0016 : 0.00093 + index * 0.00014) * pace, readyAt: 0,
       })
     }
+    if (stage === 19) {
+      for (const fish of run.fish) fish.radius = 29
+    }
     if (stage === 79) markSurfacing(run)
     if (level.tool) run.fish.push({ ...lane('shield', 177, 0.0016, 96), tool: level.tool, visitor: true })
     if (level.hazard) {
@@ -163,7 +170,7 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
     if (stage === 31) run.fish.push(lane('minnow', 340, 0.0015, 182))
     if (stage >= 41 && !level.boss && stage !== 59) run.fish.push(lane('tire', 413, 0.00108, 218))
     if (stage === 59) run.fish.push({ ...lane('puffer', 340, 0.001, 184), species: 'Jellyfish', lane: 340 })
-    return run
+    return addPowers(run)
   }
   const rows = pondLanes[area]
   if (level.boss) {
@@ -187,11 +194,60 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number)
       stage === 2 ? lane('bomb', rows.extra, 0.00094, 238) : lane(level.hazard, rows.hazard, 0.00113, 175))
   }
   if (stage === 9) run.fish.find(f => f.kind === 'tire')!.readyAt = 2800
-  if (level.bonus === 'shield') run.fish.push(lane('shield', 178, 0.0012, 108))
-  else if (level.bonus) {
-    run.fish.push({ ...pool.find(f => f.visitor)!, y: rows.bonus, offset: -0.83, speed: level.bonus === 'chest' ? 0 : 0.001, readyAt: 0 })
-    run.event = level.bonus
-    run.eventEnd = run.limit
+  return addPowers(run)
+}
+
+const powerKeys = Object.keys(powers) as Power[]
+
+// Prefer open water between the existing tracks. Keep random depth when there is room.
+function powerDepth(run: FishingRun, lane: number, roll: number) {
+  const preferred = lane + Math.round(roll * 48) - 24
+  let best = preferred
+  let widest = -1
+  for (let y = lane - 24; y <= lane + 24; y++) {
+    let gap = 30
+    for (const fish of run.fish) gap = Math.min(gap, Math.abs(y - fish.y))
+    if (gap > widest || (gap === widest && Math.abs(y - preferred) < Math.abs(best - preferred))) {
+      best = y
+      widest = gap
+    }
+  }
+  return best
+}
+
+function addPowers(run: FishingRun) {
+  const n = stageNumber(run.stage)
+  if (!n) return run
+  const level = pondStages[run.stage - 1]
+  const pool = powerKeys.filter(key => powers[key].unlock <= n &&
+    !(key === 'turbo' && (level.boss || level.coast?.species === 'Jellyfish')) &&
+    !(key === 'shield' && !level.hazard && (level.boss || level.metric !== 'combo' && run.stage < 41)))
+  const debut = pool.find(key => powers[key].unlock === n)
+  const featured = debut ?? (level.metric === 'combo' && pool.includes('shield') ? 'shield'
+    : level.metric === 'perfect' && pool.includes('fishFreeze') ? 'fishFreeze'
+    : level.boss && pool.includes('timeFreeze') ? 'timeFreeze' : undefined)
+  let state = run.seed >>> 0
+  function random() {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 2 ** 32
+  }
+  const side = random() < .5 ? -1 : 1
+  const count = Math.min(pool.length, n >= 8 ? 3 : 2)
+  const lanes = [235, 337, 441]
+  let appearsAt = 0
+  for (let i = 0; i < count; i++) {
+    const index = !i && featured ? pool.indexOf(featured) : Math.floor(random() * pool.length)
+    const [power] = pool.splice(index, 1)
+    // Draw depths without replacement. Keep the full drift within the rod's sweep.
+    const [lane] = lanes.splice(Math.floor(random() * lanes.length), 1)
+    const y = powerDepth(run, lane, random())
+    const reach = Math.min(285, (y - rodY) * 1.18)
+    const span = 22 + random() * 15
+    const center = rodX + side * (i === 1 ? -1 : 1) * (reach * (.8 + .2 * random()) - span)
+    const offset = random() * Math.PI * 2
+    appearsAt += (i ? 5000 : 4000) + Math.floor(random() * 201) * 10
+    run.fish.push({ kind: 'shield', visitor: true, power, appearsAt, radius: 19, x: center + span * Math.sin(offset),
+      y, center, span, offset, speed: .0018, direction: 1, readyAt: 0 })
   }
   return run
 }

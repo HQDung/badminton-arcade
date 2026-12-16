@@ -72,6 +72,10 @@ export const lagoonShader = {
         p.y = mix(p.y,eyeY,blink*0.88);
       }
       mat2 yaw = turn(swimming ? 0.21+beat*0.18 : 0.3*sin(phase*0.5));
+      #ifdef GEAR_ATLAS
+        // Keep the same view across the frog, glove and claw pose cells.
+        if (id >= 8.) yaw = turn(-0.07);
+      #endif
       mat2 pitch = turn(swimming ? -0.16 : -0.24);
       p.xz = yaw*p.xz;
       n.xz = yaw*n.xz;

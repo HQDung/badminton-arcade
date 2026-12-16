@@ -1,7 +1,7 @@
 import { fishingWidth, rodX, type FishingRun } from './fishing.hot'
 
 export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, time: number, skyScale: number,
-  shoreLift: number, surface: number, jokeAge: number, reduced: boolean) {
+  shoreLift: number, surface: number, jokeAge: number, reduced: boolean, gripX = 264) {
   ctx.fillStyle = '#fff5bd'
   for (let i = 0; i < 14; i++) {
     const x = (19 + i * 113) % fishingWidth
@@ -22,9 +22,14 @@ export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, tim
   const cheering = !reduced && jokeAge >= 0 && jokeAge < 640 &&
     (run.feedback === 'gold' || run.feedback === 'minnow' || run.feedback === 'puffer')
   // The pier cat watches the line and jumps when a fish lands.
+  // The larger rigs move the angler to the left. Keep the cat by the pier post.
+  const zoom = Math.max(1, skyScale)
+  const space = rodX + (gripX - 56 - rodX) * zoom
+  const catScale = space < 28 ? 0 : Math.min(zoom, (space - 4) / 62)
+  const jump = cheering ? 23 * Math.sin(Math.PI * jokeAge / 640) : 0
   ctx.save()
-  ctx.scale(Math.max(1, skyScale), skyScale)
-  ctx.translate(53, 120 - (cheering ? 23 * Math.sin(Math.PI * jokeAge / 640) : 0))
+  ctx.translate(Math.min(53 * zoom, space / 2), (120 - jump) * skyScale)
+  ctx.scale(catScale, Math.min(catScale, skyScale))
   const wag = Math.round(5 * Math.sin(time * 3))
   ctx.fillStyle = '#49304a'
   ctx.fillRect(-21, -9, 20, 9)
