@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -352,6 +352,13 @@ describe('khu phố Bình Minh', () => {
     expect(clipCamera(centre, { x: 4, z: 0 }, true)).toBe(1)
     // And the camera never climbs into the solid upper floors above the lobby.
     expect(cameraCeiling(centre.x, centre.z, true)).toBeLessThan(3.9)
+  })
+
+  it('seals the nursing doorway for the camera once the player is inside', () => {
+    const nursing = cityEnterables.find((entry) => entry.id === 'nursing')!
+    expect(cityDoorwayAt(nursing.interior.x1 - 2, nursing.door.at)).toBe(nursing.doorway)
+    // Out on the street (and in the doorway itself) the camera is still free.
+    expect(cityDoorwayAt(nursing.outer.x1 + 0.3, nursing.door.at)).toBeUndefined()
   })
 
   it('cannot cross a shop wall away from its door', () => {

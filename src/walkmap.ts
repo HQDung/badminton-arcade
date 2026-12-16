@@ -895,3 +895,14 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
   }
   return Infinity
 }
+
+// The doorway of the enterable city building whose interior holds the point:
+// with the player inside, the camera clips against that door (the same sealed
+// pane the club foyer uses) so it never drifts out and stares at the wall.
+export function cityDoorwayAt(x: number, z: number): Rect | undefined {
+  for (const entry of cityEnterables) {
+    const room = entry.interior
+    if (x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1) return entry.doorway
+  }
+  return undefined
+}
