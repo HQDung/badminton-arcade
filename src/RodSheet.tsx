@@ -1,5 +1,6 @@
 import { previewRod } from './rodArt.hot'
-import { stageNumber } from './adventure'
+import { rewardStages, stageNumber } from './adventure'
+import { fishingCopy, type Locale } from './fishingI18n'
 import { useEffect, useRef, useState } from 'react'
 import { rods, rodCells, rodRequirements, type Gear } from './fishingRods'
 
@@ -10,13 +11,16 @@ export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: st
   </i>
 }
 
-export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced }: {
+export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced, locale = 'en' }: {
   equipped: Gear, atlas: string, stage: number, close(): void, apply(skin: number): void
-  image?: HTMLCanvasElement, reduced: boolean
+  image?: HTMLCanvasElement, reduced: boolean, locale?: Locale
 }) {
+  const copy = fishingCopy(locale)
   const dialog = useRef<HTMLDialogElement>(null)
   const [skin, choose] = useState(equipped.rodId)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const nextIdx = rodRequirements.findIndex(req => equipped.count < req)
+  const nextStage = nextIdx >= 0 ? stageNumber(rewardStages[rodRequirements[nextIdx] - 1]) : 0
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx || !image) return
@@ -38,22 +42,33 @@ export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced 
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [])
-  return <dialog className="rod-sheet" ref={dialog} onCancel={close} aria-label="Adventure rods">
-    <header><b>Rods</b><small>Stage {stageNumber(stage)}</small>
-      <button onClick={close}>Cancel</button></header>
+  return <dialog className="rod-sheet" ref={dialog} onCancel={close} aria-label={copy.rods.dialogAria}>
+    <header>
+      <b>{copy.rods.title} <span className="rod-cosmetic-badge">{copy.rods.lookOnlyBadge}</span></b>
+      <small>{copy.rods.stage(stageNumber(stage))}</small>
+      <button onClick={close}>{copy.buttons.cancel}</button>
+    </header>
     <div className="rod-display">
       {image ? <canvas width="600" height="416" ref={canvas} aria-label={rods[skin]}/> :
         <span aria-hidden="true" style={{ fontSize: 64 }}>{['🎣', '🏗️', '🖐️', '🐸', '🛸', '🕹️'][skin]}</span>}
       <strong>{rods[skin]}</strong>
+      <small className="rod-unlock-note">{copy.rods.lookOnlyNote}</small>
     </div>
-    <div className="rod-grid">{rods.map((name, i) =>
-      <button key={name} aria-pressed={skin === i} disabled={equipped.count < rodRequirements[i]}
-        aria-label={equipped.count < rodRequirements[i] ? 'Locked rod ' + (i + 1) : undefined} onClick={() => choose(i)}>
+    <div className="rod-grid">{rods.map((name, i) => {
+      const unlocked = equipped.count >= rodRequirements[i]
+      const unlockStage = i > 0 ? stageNumber(rewardStages[rodRequirements[i] - 1]) : 1
+      return <button key={name} aria-pressed={skin === i} disabled={!unlocked}
+        aria-label={!unlocked ? copy.rods.lockedAria(i + 1, unlockStage) : undefined} onClick={() => choose(i)}>
         <GearIcon fallback={name[0]} cell={rodCells[i]} atlas={atlas}/>
-        {equipped.count >= rodRequirements[i] && name}
-      </button>)}</div>
+        <span>{name}</span>
+        {!unlocked && <small>{copy.rods.unlockAtStage(unlockStage)}</small>}
+      </button>
+    })}</div>
+    <small className="rod-unlock-note">
+      {nextIdx >= 0 ? copy.rods.nextUnlock(rods[nextIdx], nextStage) : copy.rods.allUnlocked}
+    </small>
     <footer>
-      <button className="primary" onClick={() => apply(skin)}>Equip</button>
+      <button className="primary" onClick={() => apply(skin)}>{copy.buttons.equip}</button>
     </footer>
   </dialog>
 }
