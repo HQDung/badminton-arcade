@@ -1,4 +1,5 @@
 import { copyFor, defaultLocale, pvpServerErrorText, type Copy, type PvpServerError } from './i18n'
+import { isValidRoomCode4, normalizeRoomCode4 } from './multiplayer/protocol'
 import { singlesGate, type Point } from './walkmap'
 
 export type CourtMenuStep = 'closed' | 'mode' | 'pvp'
@@ -41,11 +42,11 @@ export function pvpMessageText(message: PvpMessage, text: Copy = copyFor[default
 export const gateApproachRadius = 1.15
 
 export function normalizeRoomCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 8)
+  return normalizeRoomCode4(raw.trim())
 }
 
 export function isValidRoomCode(code: string): boolean {
-  return code.length >= 3 && code.length <= 8
+  return isValidRoomCode4(code)
 }
 
 export function parseRoomParam(search: string): string | undefined {
