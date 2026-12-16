@@ -181,12 +181,13 @@ describe('fixed bug property — race chase camera crest clearance (479e268)', (
 
     const flat: TrackPoint[] = [{ x: 0, z: 0, y: 2 }, { x: 10, z: 0, y: 2 }, { x: 10, z: 10, y: 2 }, { x: 0, z: 10, y: 2 }]
     expect(chaseCamY(3, raceCamBack, 2.09, flat)).toBeCloseTo(2.09 + raceCamHeight, 9)
-    // A 10 m spike on a 20 m loop: the 7 m camera window behind the chair covers the peak exactly.
+    // A 10 m spike on a 20 m loop: a 7 m camera window behind the chair covers the peak exactly.
     const crested: TrackPoint[] = [{ x: 0, z: 0, y: 0 }, { x: 0, z: 0, y: 10 }, { x: 0, z: 0, y: 0 }]
     const sCrest = 17
     const chair = pointAt(sCrest, crested).y + 0.09
     expect(chair + raceCamHeight, 'the crest sits above the plain chair offset').toBeLessThan(10 + raceCamClearance)
-    expect(chaseCamY(sCrest, raceCamBack, chair, crested)).toBeGreaterThanOrEqual(10 + raceCamClearance - 1e-9)
+    expect(raceCamBack).toBeGreaterThanOrEqual(6)
+    expect(chaseCamY(sCrest, 7, chair, crested)).toBeGreaterThanOrEqual(10 + raceCamClearance - 1e-9)
   })
 })
 

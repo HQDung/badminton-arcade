@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
@@ -558,19 +559,33 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const my = (a.y + b.y) / 2
       const segLen = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.6
       const quat = deckQuat(a.yaw, pitchAt(s + step / 2), rollAt(s + step / 2))
-      // A slab placed `side` across and `lift` above the deck centre line,
-      // carried round with the roll.
-      const part = (hex: string, side: number, lift: number, w: number, h: number, d: number) => {
-        const offset = new Vector3(side, lift, 0).applyRotationQuaternion(quat)
+      // A slab placed `side` across, `lift` above and `along` the deck centre
+      // line, carried round with the roll.
+      const part = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
+        const offset = new Vector3(side, lift, along).applyRotationQuaternion(quat)
         block(hex, mx + offset.x, my + offset.y, mz + offset.z, w, h, d).rotationQuaternion = quat
       }
       // Asphalt racing street, painted like the city road was: charcoal
       // surface, a lighter running lane, cream edge lines and a dashed
-      // yellow centre line.
-      part('#3c4148', 0, 0, 3, 0.18, segLen)
-      part('#5b5952', 0, 0.095, 2.6, 0.012, segLen - 0.05)
-      for (const side of [-1.28, 1.28]) part('#d9cdb8', side, 0.1, 0.08, 0.012, segLen - 0.05)
+      // yellow centre line. The lane is lifted clear of the asphalt so the
+      // contrast carries at a distance.
+      part('#353a41', 0, 0, 3, 0.18, segLen)
+      part('#64635c', 0, 0.095, 2.6, 0.012, segLen - 0.05)
+      for (const side of [-1.34, 1.34]) part('#e3d7c0', side, 0.1, 0.12, 0.012, segLen - 0.05)
       if (index % 2 === 0) part('#e6c46d', 0, 0.1, 0.1, 0.012, segLen * 0.55)
+      // Kerbs only where the street bends sharply: alternating lime and cream
+      // blocks at both edges, so a corner reads before the chair reaches it
+      // instead of every slab carrying the detail.
+      const bend = Math.abs(turnDelta(a.yaw, b.yaw))
+      if (bend > 0.16 && !rollAt(s) && !rollAt(s + step)) {
+        const kerbCount = Math.max(1, Math.round(segLen / 0.45))
+        const kerbStep = segLen / kerbCount
+        for (let k = 0; k < kerbCount; k++) {
+          const along = -segLen / 2 + (k + 0.5) * kerbStep
+          const hex = (k + index) % 2 === 0 ? '#d3f65a' : '#f4efe3'
+          for (const side of [-1.36, 1.36]) part(hex, side, 0.1, 0.18, 0.07, kerbStep * 0.96, along)
+        }
+      }
       slabs++
       // Deep edge girders under the deck make the ribbon self-supporting:
       // the sky track floats with no ground pillars at all, so nothing
@@ -579,8 +594,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         for (const side of [-1.32, 1.32]) part('#4b5f6d', side, -0.5, 0.3, 0.65, segLen)
         railParts += 2
       }
+      // Low lime guard rails on the elevated ribbon: tall enough to read as
+      // an edge, low enough that the road, racers and city beyond stay in view.
       if (elevated) {
-        for (const side of [-1.5, 1.5]) part('#d3f65a', side, 0.34, 0.14, 0.5, segLen)
+        for (const side of [-1.5, 1.5]) part('#d3f65a', side, 0.23, 0.10, 0.28, segLen)
         railParts += 2
       }
       s += step
@@ -612,6 +629,49 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     lineMarker(0, 'start', '#d3f65a')
     // The finish is a separate arrival line about 13 m before the loop seam.
     lineMarker(length - 13, 'finish', '#ff6f8f')
+    // Start grid: one painted slot per racer at the staggered grid positions
+    // (-6 player, -2 / -4 residents). Thin cream rails on the deck, so they
+    // merge into the same static batch as the road.
+    const gridLane = [-6, -2, -4]
+    for (let i = 0; i < gridLane.length; i++) {
+      const at = pointAt(gridLane[i])
+      const quat = deckQuat(at.yaw, pitchAt(gridLane[i]), rollAt(gridLane[i]))
+      const lat = i === 0 ? 0 : i === 1 ? -0.85 : 0.85
+      const grid = (l: number, lift: number, w: number, h: number, d: number) => {
+        const off = new Vector3(l, lift, 0).applyRotationQuaternion(quat)
+        block('#f4efe3', at.x + off.x, at.y + off.y, at.z + off.z, w, h, d).rotationQuaternion = quat
+      }
+      for (const side of [-0.48, 0.48]) grid(lat + side, 0.106, 0.07, 0.012, 1.35)
+      for (const front of [-0.675, 0.675]) grid(lat, 0.106, 1.03, 0.012, 0.07)
+      grid(lat, 0.106, 0.07, 0.02, 0.6)
+    }
+    // Finish gantry over the arrival line: two posts on the deck edges, a
+    // crossbeam well above the chase camera, and a voxel chequered board.
+    // Everything is a block in `fillers` (no extra draw calls).
+    {
+      const fs = length - 13
+      const at = pointAt(fs)
+      const quat = deckQuat(at.yaw, pitchAt(fs), rollAt(fs))
+      const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
+        const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
+        block(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d).rotationQuaternion = quat
+      }
+      for (const side of [-2.35, 2.35]) {
+        gantry('#26343a', side, 2.45, 0.22, 4.9, 0.22)
+        gantry('#ff6f8f', side, 0.36, 0.3, 0.12, 0.3)
+        gantry('#ff6f8f', side, 2.45, 0.26, 0.18, 0.26)
+      }
+      gantry('#26343a', 0, 4.9, 4.92, 0.24, 0.26)
+      gantry('#ff6f8f', 0, 5.08, 4.92, 0.06, 0.28)
+      // Chequered board hanging from the beam, 4 x 2 cells, kept well above
+      // the chase camera (which rides ~3.2 m over the deck) so driving under
+      // it never fills the view.
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 4; col++) {
+          gantry((row + col) % 2 ? '#f4efe3' : '#13252a', (col - 1.5) * 0.36, 4.66 - row * 0.36, 0.36, 0.36, 0.1)
+        }
+      }
+    }
     // Single-section race: no sector gantries are drawn.
     // Boulders on the line: hit one and the chair stops until steered around.
     for (const rock of rockObstacles()) {
@@ -624,12 +684,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
-    const coinMat = paint('gp coin', '#ffd34d')
+    const coinMat = paint('gp coin', '#ffd34d', 0.45)
     for (let i = 0; i < coinCount; i++) {
       const s = (length * i) / coinCount
       const p = pointAt(s)
-      const lift = new Vector3(0, 0.3, 0).applyRotationQuaternion(deckQuat(p.yaw, pitchAt(s), rollAt(s)))
-      coinMeshes.push(geometry.box('gp coin', p.x + lift.x, p.y + lift.y, p.z + lift.z, 0.24, 0.24, 0.24, coinMat))
+      const lift = new Vector3(0, 0.36, 0).applyRotationQuaternion(deckQuat(p.yaw, pitchAt(s), rollAt(s)))
+      coinMeshes.push(geometry.box('gp coin', p.x + lift.x, p.y + lift.y, p.z + lift.z, 0.32, 0.32, 0.32, coinMat))
       gpStats.coins.push(s)
     }
     // Seabed stretch: a sand bed under the underwater ribbon, a stepped
@@ -1540,62 +1600,120 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
 
   // --- Dynamic racers: the player and two residents race the Grand Prix loop ---
-  const trackColor = (hex: string) => paint(`racer ${hex}`, hex)
   const materials = new Map<string, StandardMaterial>()
-  const racerMat = (hex: string) => {
-    let material = materials.get(hex)
+  const racerMat = (hex: string, glow = 0) => {
+    const key = glow ? `${hex}|${glow}` : hex
+    let material = materials.get(key)
     if (!material) {
-      material = trackColor(hex)
-      materials.set(hex, material)
+      material = paint(`racer ${key}`, hex, glow)
+      materials.set(key, material)
     }
     return material
   }
-  const racerShadowMat = paint('racer shadow', '#0b1424')
-  racerShadowMat.alpha = 0.34
-  racerShadowMat.disableLighting = true
+  // Soft radial contact shadow keeps the chair planted on the deck instead of
+  // floating over it; it pitches with the deck because it rides the root.
+  const racerShadowMat = paint('racer shadow', '#000000')
+  {
+    const texture = new DynamicTexture('racer shadow texture', { width: 64, height: 64 }, scene, true)
+    const ctx = texture.getContext()
+    const gradient = ctx.createRadialGradient(32, 32, 3, 32, 32, 31)
+    gradient.addColorStop(0, 'rgba(4,10,20,0.62)')
+    gradient.addColorStop(0.55, 'rgba(4,10,20,0.4)')
+    gradient.addColorStop(1, 'rgba(4,10,20,0)')
+    ctx.fillStyle = gradient
+    ctx.fillRect(0, 0, 64, 64)
+    texture.hasAlpha = true
+    texture.update()
+    racerShadowMat.diffuseTexture = texture
+    racerShadowMat.useAlphaFromDiffuseTexture = true
+  }
+  // Player-only lime ring on the deck under the chair (alpha, emissive) so
+  // "which one is me" reads at a glance even in a pack.
+  const racerRingMat = paint('racer player ring', '#d3f65a', 0.5)
+  racerRingMat.alpha = 0.5
+  racerRingMat.backFaceCulling = false
+  // Voxel digits for the back bib: 3 x 5 cells, readable from the chase view.
+  const digits: Record<string, readonly string[]> = {
+    '1': ['010', '110', '010', '010', '111'],
+    '2': ['111', '001', '111', '100', '111'],
+    '3': ['111', '001', '111', '001', '111'],
+  }
   // Rolling wheels per racer, spun in stepDrive from the distance driven so the
   // chair reads as a wheelchair in motion from the chase camera.
   const racerWheels: TransformNode[][] = []
   function makeRacer(jersey: string, number: string) {
     const root = new TransformNode(`wheelchair racer ${number}`, scene)
-    const part = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
-      const mesh = geometry.box('racer part', x, y, z, w, h, d, racerMat(hex))
+    const part = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, glow = 0) => {
+      const mesh = geometry.box('racer part', x, y, z, w, h, d, racerMat(hex, glow))
       mesh.parent = root
       return mesh
     }
-    // Soft contact shadow keeps the chair planted on the deck instead of
-    // floating over it; it pitches with the deck because it rides the root.
-    geometry.box('racer shadow', 0, 0.02, 0, 0.98, 0.015, 1.18, racerShadowMat).parent = root
-    // Big driving wheels: an octagon disc (voxel-friendly) with a spinning hub
-    // so the rotation is visible, replacing the flat grey slabs.
+    const shadow = CreateGround('racer shadow', { width: 1.3, height: 1.62 }, scene)
+    shadow.position.y = 0.026
+    shadow.material = racerShadowMat
+    shadow.isPickable = false
+    shadow.parent = root
+    // Big driving wheels: an octagon tyre with a spinning white hub and a
+    // jersey-coloured cap, so the rotation is visible from behind.
     const wheels: TransformNode[] = []
     for (const side of [-1, 1]) {
       const spin = new TransformNode(`racer ${number} wheel`, scene)
       spin.parent = root
       spin.position.set(side * 0.36, 0.33, -0.02)
-      const tyre = CreateCylinder(`racer ${number} tyre`, { diameter: 0.66, height: 0.1, tessellation: 8 }, scene)
+      const tyre = CreateCylinder(`racer ${number} tyre`, { diameter: 0.68, height: 0.11, tessellation: 8 }, scene)
       tyre.parent = spin
       tyre.rotation.z = Math.PI / 2
-      tyre.material = racerMat(charcoal)
+      tyre.material = racerMat('#2c3036')
       tyre.isPickable = false
-      const hub = geometry.box(`racer ${number} hub`, side * 0.03, 0, 0, 0.05, 0.46, 0.16, racerMat(jersey))
+      const hub = geometry.box(`racer ${number} hub`, side * 0.03, 0, 0, 0.05, 0.46, 0.16, racerMat('#f4efe3', 0.1))
       hub.parent = spin
+      const cap = geometry.box(`racer ${number} hub cap`, side * 0.085, 0, 0, 0.04, 0.17, 0.17, racerMat(jersey, 0.18))
+      cap.parent = spin
       wheels.push(spin)
     }
     racerWheels.push(wheels)
+    // Chair frame and dark seat.
     part('#6d6a63', 0, 0.32, 0.26, 0.42, 0.06, 0.5)
     part('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
-    part('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
-    part('#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
-    part(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26)
+    part('#2b313b', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
+    part('#2b313b', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
+    // Jersey (lime / coral / sky, emissive 0.18), head, white cap.
+    part(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26, 0.18)
     part('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
-    part(number === '1' ? '#cbe86b' : '#eeeae0', 0, 1.17, 0.1, 0.3, 0.14, 0.28)
-    part('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
-    part('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
-    part('#f4efe3', 0, 0.82, -0.31, 0.26, 0.24, 0.03)
+    part('#ffffff', 0, 1.17, 0.1, 0.3, 0.14, 0.28)
+    part('#cbe86b', 0, 1.105, 0.1, 0.32, 0.045, 0.3, 0.18)
+    part('#cbe86b', 0, 1.16, 0.245, 0.24, 0.045, 0.06, 0.18)
+    // White sleeves over skin forearms, white shoes on the footplates.
+    for (const side of [-1, 1]) {
+      part('#f7f5ee', side * 0.32, 0.74, 0.0, 0.12, 0.26, 0.14)
+      part('#f0c8a0', side * 0.32, 0.56, 0.0, 0.11, 0.14, 0.11)
+      part('#f7f5ee', side * 0.15, 0.14, 0.44, 0.14, 0.12, 0.22)
+    }
+    // Back bib: white 0.34 x 0.30 with the racer's coloured number.
+    part('#fbfaf4', 0, 0.8, -0.3, 0.34, 0.30, 0.035)
+    const ink = number === '1' ? '#4c7a12' : number === '2' ? '#b5482c' : '#2f66a8'
+    const glyph = digits[number]
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 3; col++) {
+        // Seen from behind (the chase camera), the racer's +x reads as screen-left, so the columns mirror to keep digits upright.
+        if (glyph[row][col] === '1') part(ink, (1 - col) * 0.055, 0.8 + (2 - row) * 0.055, -0.322, 0.05, 0.05, 0.02)
+      }
+    }
     // Front casters stay small blocks: they are below the chase view anyway.
-    part('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
-    part('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    part('#2c3036', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    part('#2c3036', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    if (number === '1') {
+      const ring = CreateTorus('racer player ring', { diameter: 1.28, thickness: 0.09, tessellation: 28 }, scene)
+      ring.rotation.x = Math.PI / 2
+      ring.position.y = 0.035
+      ring.material = racerRingMat
+      ring.isPickable = false
+      ring.parent = root
+    }
+    // Slightly larger than the original block build so the chair reads from
+    // the chase camera; purely visual — drive, rock and edge rules use the
+    // logical track coordinates, not the mesh.
+    root.scaling.setAll(1.12)
     extra.push(...root.getChildMeshes() as Mesh[])
     return root
   }

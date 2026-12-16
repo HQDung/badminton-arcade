@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceFov, raceFovCap, raceFovKickMax, raceFovMax, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
   seaSurfaceAlpha, sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -466,5 +466,37 @@ describe('stunt run into the sea', () => {
       expect(p.chairY, `chair s=${p.s}`).toBeGreaterThan(SEA_Y)
       expect(p.chairY + height * Math.cos(p.roll), `camera s=${p.s}`).toBeGreaterThan(SEA_Y)
     }
+  })
+})
+
+describe("Grand Prix field of view", () => {
+  // The walking camera's portrait formula at 390x844 and a small 360x640 phone.
+  const walkFovFor = (aspect: number) => Math.max(0.89, 2 * Math.atan(0.57 / aspect))
+
+  it("caps the swollen portrait view while racing and stays under the hard limit", () => {
+    const walk = walkFovFor(390 / 844)
+    expect(walk).toBeGreaterThan(1.7)
+    expect(raceFov(walk)).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walk)).toBeCloseTo(raceFovCap)
+    expect(raceFov(walk, raceFovKickMax)).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walkFovFor(360 / 640))).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walkFovFor(360 / 640))).toBeLessThan(1.0)
+  })
+
+  it("leaves landscape walking and racing identical", () => {
+    const landscape = walkFovFor(844 / 390)
+    expect(landscape).toBe(0.89)
+    expect(raceFov(landscape)).toBe(landscape)
+    // Even a 1.6 landscape tablet stays well inside the limit and unchanged.
+    const tablet = walkFovFor(1280 / 800)
+    expect(tablet).toBeLessThan(raceFovCap)
+    expect(raceFov(tablet)).toBe(tablet)
+  })
+
+  it("bounds the boost kick to the small allowed window", () => {
+    expect(raceFov(0.9, 0)).toBe(0.9)
+    expect(raceFov(0.9, 0.02)).toBeCloseTo(0.92)
+    expect(raceFov(0.9, 99)).toBeCloseTo(0.9 + raceFovKickMax)
+    expect(raceFov(0.9, -1)).toBe(0.9)
   })
 })

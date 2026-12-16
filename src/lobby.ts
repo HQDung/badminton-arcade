@@ -26,7 +26,7 @@ import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, door
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { approachYaw, boostHeld, chaseCamY, raceCamBack, raceCamHeight } from './grandPrix'
+import { approachYaw, boostHeld, chaseCamY, raceCamBack, raceCamHeight, raceFov } from './grandPrix'
 import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
@@ -451,7 +451,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
     const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
     const cameraZoom = zoom + dockFraming * Math.max(0, 8.15 - zoom)
-    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
+    const walkFov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
+    // The race camera has its own field of view (capped in portrait, the same
+    // as walking in landscape) and hands the walking value back once it ends.
+    camera.fov = raceActive ? raceFov(walkFov) : walkFov
     const reach = cameraZoom * Math.cos(orbitPitch)
     // Walls pull the camera in at once; it eases back out when the way clears.
     const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
@@ -1135,6 +1138,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         padSteer = 0
         padBoost = false
         raceCamInit = false
+        if (!disposed) frame()
         dirty = true
       }
     },
