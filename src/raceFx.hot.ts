@@ -8,7 +8,7 @@ export const raceFxRaceSlots = 24
 export const raceFxConfettiSlots = 24
 
 // Where the chair currently is, written by city.ts each race frame.
-export const raceFxOrigin = { x: 0, y: 0, z: 0, yaw: 0, roll: 0 }
+export const raceFxOrigin = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0 }
 
 // Thin-instance buffers read by city.ts after every step.
 export const raceFxMatrices = new Float32Array(raceFxCapacity * 16)
@@ -34,6 +34,9 @@ const scratchPos = Vector3.Zero()
 const scratchScale = Vector3.One()
 const scratchMatrix = Matrix.Identity()
 const zeroQuat = Quaternion.Identity()
+const trailYaw = new Float32Array(raceFxCapacity)
+const trailPitch = new Float32Array(raceFxCapacity)
+const trailRotation = Quaternion.Identity()
 
 // Finish confetti palette: lime, coral, cream, gold, sky.
 const paletteR = [0.83, 1.0, 0.96, 1.0, 0.37]
@@ -42,7 +45,7 @@ const paletteB = [0.35, 0.56, 0.89, 0.3, 0.77]
 
 const fx = {
   boostClock: 0,
-  rockClock: 0,
+  rockWas: false,
   edgeClock: 0,
   boostWas: false,
   seed: 0x9e3779b9,
@@ -65,6 +68,7 @@ function park(i: number) {
 
 function write(i: number, x: number, y: number, z: number, dx: number, dy: number, dz: number,
   g: number, s: number, l: number, r: number, gg: number, b: number) {
+  trailYaw[i] = NaN
   px[i] = x
   py[i] = y
   pz[i] = z
@@ -135,82 +139,52 @@ export function emitFinishConfetti(x: number, y: number, z: number, yaw: number)
   }
 }
 
+export function emitPickup(x: number, y: number, z: number) {
+  for (let k = 0; k < 6; k++) {
+    const a = k * Math.PI / 3
+    spawnRace(x, y, z, Math.cos(a) * 1.7, 1 + rnd(), Math.sin(a) * 1.7,
+      3, 0.08, 0.24, 1, 0.82, 0.2)
+  }
+}
+
 // Advance the whole pool, emit new bits for the chair state and refill the
 // thin-instance buffers. Returns how many particles are alive.
-export function stepRaceFx(dtIn: number, now: number, boost: boolean, edge: boolean, rock: boolean, speed: number) {
+export function stepRaceFx(dtIn: number, _now: number, boost: boolean, edge: boolean, rock: boolean, speed: number, underwater = false) {
   const dt = Math.max(0, Math.min(0.05, dtIn))
   const o = raceFxOrigin
   const fxw = Math.sin(o.yaw)
   const fzw = Math.cos(o.yaw)
   const rx = Math.cos(o.yaw)
   const rz = -Math.sin(o.yaw)
-  const jitter = Math.sin(now * 0.017) * 0.2
 
-  // Boost: two wheel trails, a centre streak and six small puffs every 0.05 s.
-  const driving = boost && speed > 4.5
+  // Place both trails in the same yaw/pitch/roll frame as the wheels.
+  const driving = boost && speed > 4.5 && !underwater
   if (driving) {
     fx.boostClock -= dt
-    if (!fx.boostWas) fx.boostClock = 0
-    let guard = 0
-    while (fx.boostClock <= 0 && guard < 4) {
-      fx.boostClock += 0.05
-      guard++
-      // Two white-lime streaks peel off the wheel hubs and flare outwards, so
-      // they read on both sides of the chair even in the tall portrait frame.
-      for (let w = -1; w <= 1; w += 2) {
-        const wx = o.x - fxw * 0.2 + rx * w * 0.56
-        const wz = o.z - fzw * 0.2 + rz * w * 0.56
-        spawnRace(
-          wx, o.y + 0.62 + rnd() * 0.12, wz,
-          -fxw * (1.0 + rnd() * 1.4) + rx * w * (1.5 + rnd() * 0.9),
-          0.5 + rnd() * 0.5,
-          -fzw * (1.0 + rnd() * 1.4) + rz * w * (1.5 + rnd() * 0.9),
-          0.6, 0.17 + rnd() * 0.07, 0.26 + rnd() * 0.1, 0.96, 0.99, 0.82,
-        )
-        spawnRace(
-          wx, o.y + 0.56 + rnd() * 0.1, wz,
-          -fxw * (1.8 + rnd() * 1.6) + rx * w * (1.0 + rnd() * 0.7),
-          0.3 + rnd() * 0.4,
-          -fzw * (1.8 + rnd() * 1.6) + rz * w * (1.0 + rnd() * 0.7),
-          0.5, 0.13 + rnd() * 0.05, 0.22 + rnd() * 0.08, 0.85, 0.98, 0.42,
-        )
-      }
-      // One long centre streak at shoulder height, straight back toward the lens.
-      spawnRace(
-        o.x - fxw * 0.3, o.y + 1.0, o.z - fzw * 0.3,
-        -fxw * (2.4 + rnd() * 1.2) + rx * jitter, 0.5, -fzw * (2.4 + rnd() * 1.2) + rz * jitter,
-        0.5, 0.16 + rnd() * 0.05, 0.22 + rnd() * 0.08, 0.95, 0.99, 0.9,
-      )
-      // Six small puffs kicked up beside the rear wheels.
-      for (let k = 0; k < 6; k++) {
-        const side = (k % 2 === 0 ? -1 : 1) * (0.5 + rnd() * 0.35)
-        spawnRace(
-          o.x + rx * side - fxw * (0.15 + rnd() * 0.3), o.y + 0.3 + rnd() * 0.25, o.z + rz * side - fzw * (0.15 + rnd() * 0.3),
-          -fxw * (0.6 + rnd() * 1.6) + rx * side * (1.3 + rnd() * 1.2) + rx * jitter,
-          0.8 + rnd() * 0.9,
-          -fzw * (0.6 + rnd() * 1.6) + rz * side * (1.3 + rnd() * 1.2) + rz * jitter,
-          2.2, 0.11 + rnd() * 0.06, 0.3 + rnd() * 0.14, 0.96, 0.98, 0.86,
-        )
+    if (!fx.boostWas || fx.boostClock <= 0) {
+      fx.boostClock = 0.04
+      const cr = Math.cos(o.roll)
+      const sr = Math.sin(o.roll)
+      const cp = Math.cos(o.pitch)
+      const sp = Math.sin(o.pitch)
+      for (let side = -1; side <= 1; side += 2) {
+        const across = side * 0.48 * cr - 0.36 * sr
+        const lift = side * 0.48 * sr + 0.36 * cr
+        const forward = -0.32 * cp - lift * sp
+        const slot = raceCursor
+        spawnRace(o.x + rx * across + fxw * forward, o.y + lift * cp - 0.32 * sp,
+          o.z + rz * across + fzw * forward, 0, 0, 0, 0, 0.065, 0.18, 0.81, 1, 0.34)
+        trailYaw[slot] = o.yaw
+        trailPitch[slot] = o.pitch
       }
     }
-  } else {
-    fx.boostClock = 0
   }
   fx.boostWas = driving
-
-  // Rock hit: 9 sand/metal sparks around the chair every 0.14 s while wedged.
-  if (rock) {
-    fx.rockClock -= dt
-    if (fx.rockClock <= 0) {
-      fx.rockClock += 0.14
-      dustBurst(9, false, fxw, fzw, rx, rz)
-    }
-  } else {
-    fx.rockClock = 0
-  }
+  if (rock && !fx.rockWas && !underwater) dustBurst(7, false, fxw, fzw, rx, rz)
+  fx.rockWas = rock
 
   // Kerb scrape: 7 sand puffs every 0.12 s while riding the edge line.
-  if (edge && speed > 2) {
+  if (!underwater && edge && speed > 2) {
     fx.edgeClock -= dt
     if (fx.edgeClock <= 0) {
       fx.edgeClock += 0.12
@@ -239,9 +213,11 @@ export function stepRaceFx(dtIn: number, now: number, boost: boolean, edge: bool
     pz[i] += vz[i] * dt
     const t = life[i] / maxLife[i]
     const s = size[i] * (0.35 + 0.65 * t)
-    scratchScale.set(s, s, s)
+    const trail = Number.isFinite(trailYaw[i])
+    if (trail) Quaternion.RotationYawPitchRollToRef(trailYaw[i], -trailPitch[i], 0, trailRotation)
+    scratchScale.set(s, s, trail ? s * 10 : s)
     scratchPos.set(px[i], py[i], pz[i])
-    Matrix.ComposeToRef(scratchScale, zeroQuat, scratchPos, scratchMatrix)
+    Matrix.ComposeToRef(scratchScale, trail ? trailRotation : zeroQuat, scratchPos, scratchMatrix)
     scratchMatrix.copyToArray(raceFxMatrices, i * 16)
     raceFxColors[i * 4] = cr[i]
     raceFxColors[i * 4 + 1] = cg[i]
@@ -260,7 +236,7 @@ export function clearRaceFx() {
   raceCursor = 0
   confettiCursor = 0
   fx.boostClock = 0
-  fx.rockClock = 0
+  fx.rockWas = false
   fx.edgeClock = 0
   fx.boostWas = false
 }
