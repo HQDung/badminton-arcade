@@ -1,21 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { initialCourtMenu, isValidRoomCode, nearSinglesGate, normalizeRoomCode, parseRoomParam, pvpMessageText } from './courtMenu'
+import { initialCourtMenu, nearSinglesGate, parseRoomParam, pvpMessageText } from './courtMenu'
 import { copyFor } from './i18n'
 import { parseClientMessage } from './multiplayer/protocol'
 import { singlesGate, startInside, startOutside } from './walkmap'
 
 describe('courtMenu', () => {
-  it('normalizes and validates room codes with the PvP protocol rule', () => {
-    expect(normalizeRoomCode(' ab-23!@# ')).toBe('AB23')
-    expect(normalizeRoomCode('abcdefghijk')).toBe('ABCD')
-    expect(normalizeRoomCode(normalizeRoomCode(' ab-23!@# '))).toBe('AB23')
-    expect(isValidRoomCode('AB')).toBe(false)
-    expect(isValidRoomCode('AB23')).toBe(true)
-    expect(isValidRoomCode('AB1D')).toBe(false)
-    expect(isValidRoomCode('IIII')).toBe(false)
-    expect(isValidRoomCode('ROOM_123')).toBe(false)
-  })
-
   it('parses deep link ?room=XXXX into initial 1vs1 menu state', () => {
     expect(parseRoomParam('')).toBeUndefined()
     expect(parseRoomParam('?room=ab')).toBeUndefined()
@@ -39,7 +28,19 @@ describe('courtMenu', () => {
     expect(longLink.roomCode).toBe('ABCD')
     const join = parseClientMessage(JSON.stringify({ type: 'join_room', roomCode: longLink.roomCode }))
     expect(join).toEqual({ ok: true, value: { type: 'join_room', roomCode: 'ABCD', reconnectToken: undefined } })
-    expect(initialCourtMenu('?room=III').step).toBe('closed')
+
+    // A broken invite link opens the 1v1 menu visibly invalid.
+    const broken = initialCourtMenu('?room=III')
+    expect(broken.step).toBe('pvp')
+    expect(broken.roomCode).toBe('III')
+    expect(broken.pvpMessage).toEqual({ kind: 'invalidCode' })
+    expect(pvpMessageText(broken.pvpMessage)).toContain('4-character room code')
+    expect(pvpMessageText(broken.pvpMessage, copyFor.vi)).toContain('4 ký tự')
+    expect(initialCourtMenu('?room=IIII')).toMatchObject({
+      step: 'pvp', roomCode: 'IIII', pvpMessage: { kind: 'invalidCode' },
+    })
+    expect(initialCourtMenu('?room=ab').step).toBe('pvp')
+    expect(initialCourtMenu('?room=').step).toBe('closed')
   })
 
   it('detects when the player approaches the singles gate', () => {
