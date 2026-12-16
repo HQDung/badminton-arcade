@@ -521,6 +521,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // --- Binh Minh Grand Prix: floating ribbon, rails, girders, gantry and sector signs ---
   const gpStats = { slabs: 0, railParts: 0, coins: [] as number[] }
+  const raceTrim: Mesh[] = []
+  const raceLights: Mesh[] = []
   const coinMeshes: Mesh[] = []
   // Animated underwater dressing registries (filled by the seabed build
   // below, driven by updateUnderwaterFx only when the camera is near or
@@ -568,7 +570,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // line, carried round with the roll.
       const part = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
         const offset = new Vector3(side, lift, along).applyRotationQuaternion(quat)
-        block(hex, mx + offset.x, my + offset.y, mz + offset.z, w, h, d).rotationQuaternion = quat
+        block(hex, mx + offset.x, my + offset.y, mz + offset.z, w, h, d, hex === '#d3f65a' ? raceTrim : undefined).rotationQuaternion = quat
       }
       // Asphalt racing street, painted like the city road was: charcoal
       // surface, a lighter running lane, cream edge lines and a dashed
@@ -631,6 +633,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         lit.push(geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow))
         lit.push(geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8))
       }
+      raceLights.push(...lit)
       return lit
     }
     const lights = lineMarker(0, 'start', '#d3f65a')
@@ -667,7 +670,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const quat = deckQuat(at.yaw, pitchAt(fs), rollAt(fs))
       const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
         const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
-        block(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d).rotationQuaternion = quat
+        block(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
       }
       for (const side of [-2.35, 2.35]) {
         gantry('#26343a', side, 2.45, 0.22, 4.9, 0.22)
@@ -2450,5 +2453,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, grandPrix: gpStats }
 }

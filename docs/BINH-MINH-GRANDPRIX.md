@@ -126,3 +126,26 @@ ground track over the sea.
 Hard rules: `feat/binh-minh-city` only; no badminton court physics/timing
 changes; no per-frame allocations in the drive loop; Vietnamese UI;
 140 existing tests stay green + new GP tests.
+
+### Visual polish
+
+The chase camera follows 6.4 m behind and 3.2 m above the racer, with race FOV capped at 1.02 rad. The HUD uses the race clock, including pause compensation.
+
+The road, grid, rocks and gantry structure share the static filler batch. Lime rails, lime kerbs and pink gantry accents share one additional static mesh (23,400 vertices). The remaining filler batch uses 32-bit indices (131,433 vertices). Beacons and collectible coins join the existing bloom pass individually so changing light state or collecting a coin still works. Lite mode disables bloom.
+
+The existing directional shadow map covers the plaza only. Racers retain contact shadows outside that volume and when shadows are disabled. Both the stadium and plaza use a single merged eight-sided sun with two halo layers.
+
+#### GP-V4 local comparison, 2026-12-16
+
+Compared e7231f5 to the local GP-V3 build on the same Apple M1 Pro in OpenBot. At 6, 30, 105, 315, 480, 590 and 722 m, fixed the racer positions and advanced the lobby renderer directly. Each row reports the median of seven per-position p95 render times (12 warmup frames, 30 timed frames including a synchronous one-pixel GPU readback) and median final-frame draw calls. These are render costs, not live frame intervals. The embedded browser sometimes throttled animation callbacks to 1 Hz. No phone or HUD performance is inferred.
+
+| CSS viewport | Quality | Before ms | After ms | Before draws | After draws |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 390×844 | 0 | 10.8 | 10.2 | 656 | 622 |
+| 390×844 | 1 | 7.9 | 13.4 | 614 | 576 |
+| 390×844 | 2 | 7.1 | 5.7 | 412 | 293 |
+| 844×390 | 0 | 10.0 | 10.3 | 702 | 882 |
+| 844×390 | 1 | 7.9 | 11.1 | 660 | 821 |
+| 844×390 | 2 | 6.9 | 11.0 | 447 | 494 |
+
+At 6 m in portrait Q0, the projected player mesh bounds excluding the shadow and ring grew from 34×55 to 133×199 CSS pixels. Portrait FOV changed from 2.013 to 0.975 rad and returned to 2.013 on exit. Landscape remained at 0.89. Rails did not hide the player in the sampled views. Underwater bubbles can overlap the rider. Landscape draw count and Q1 render cost increased and warrant profiling on a device.

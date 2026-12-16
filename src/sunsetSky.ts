@@ -6,11 +6,20 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
+
+export function sunDisc(scene: Scene, name: string, diameter: number, height: number, depth: number, material: StandardMaterial) {
+  const disc = CreateCylinder(name, { diameter, height, tessellation: 8 }, scene)
+  disc.rotation.set(Math.PI / 2, 0, Math.PI / 8)
+  disc.position.set(sunsetPosition.x, sunsetPosition.y, sunsetPosition.z - depth)
+  disc.material = material
+  return disc
+}
 
 class SunsetHaze extends MaterialPluginBase {
   constructor(material: StandardMaterial) {

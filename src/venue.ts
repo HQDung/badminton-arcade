@@ -12,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { CourtArchitecture } from './courtArchitecture'
 import { isPressureRimActive, streakSignTier } from './feel'
 import { sailboatX } from './outdoor'
-import { makeStadiumSky, sunsetPosition } from './sunsetSky'
+import { makeStadiumSky, sunDisc } from './sunsetSky'
 import { gymSign } from './gym'
 import { makeFloodlightBeams, makeStadiumBowl, tintMesh } from './stadiumBowl'
 import { color, vector } from './geometry'
@@ -110,11 +110,10 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   const courtSunMat = paint('stadium sunset sun', '#ffffff', 1)
   courtSunMat.disableLighting = true
   courtSunMat.fogEnabled = false
-  const { x: sunX, y: sunY, z: sunZ } = sunsetPosition
   const courtSunParts: Mesh[] = [
-    tintMesh(box('court sun core', sunX, sunY, sunZ, 11, 11, 2, courtSunMat), '#fff9cc'),
-    tintMesh(box('court sun inner', sunX, sunY, sunZ - 1.5, 16, 16, 1.4, courtSunMat), '#ffd066'),
-    tintMesh(box('court sun outer', sunX, sunY, sunZ - 3, 22, 22, 1.0, courtSunMat), '#ff8f45'),
+    tintMesh(sunDisc(scene, 'court sun core', 11, 2, 0, courtSunMat), '#fff9cc'),
+    tintMesh(sunDisc(scene, 'court sun inner', 16, 1.4, 1.5, courtSunMat), '#ffd066'),
+    tintMesh(sunDisc(scene, 'court sun outer', 22, 1.0, 3, courtSunMat), '#ff8f45'),
   ]
   const courtSunMesh = Mesh.MergeMeshes(courtSunParts, true, true)
   if (courtSunMesh) {
