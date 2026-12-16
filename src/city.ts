@@ -21,7 +21,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryFences, cemeteryGateX, cemeteryLand, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -236,6 +236,38 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const z of [57.2, 56.0]) block('#8a5a3b', -90, 0.3, z, 5, 0.12, 0.4)
     person(-91.5, 60.2, '#e8a7b8', '#3c4148', Math.PI)
     person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
+  }
+
+  // Reserved cemetery plot: bare land kept empty for the future cemetery,
+  // fenced on all four sides with a gate square-on to the main street.
+  // Only the gravel path from the street through the gate is laid; the
+  // interior stays open ground so the cemetery can be built onto it later.
+  {
+    const landX = (cemeteryLand.x0 + cemeteryLand.x1) / 2
+    const landZ = (cemeteryLand.z0 + cemeteryLand.z1) / 2
+    block('#7d8f66', landX, 0.015, landZ, cemeteryLand.x1 - cemeteryLand.x0, 0.02, cemeteryLand.z1 - cemeteryLand.z0)
+    // Gravel path: street kerb (z 25.75) through the gate to the plot middle.
+    block('#c9bb9c', cemeteryGateX, 0.03, 14.9, 3, 0.02, 21.7)
+    for (const fence of cemeteryFences) {
+      const cx = (fence.x0 + fence.x1) / 2
+      const cz = (fence.z0 + fence.z1) / 2
+      const horizontal = fence.x1 - fence.x0 >= fence.z1 - fence.z0
+      for (const railY of [0.55, 0.95]) {
+        block('#6d6a63', cx, railY, cz, fence.x1 - fence.x0, 0.07, fence.z1 - fence.z0)
+      }
+      const posts = Math.max(2, Math.round((horizontal ? fence.x1 - fence.x0 : fence.z1 - fence.z0) / 2.8))
+      for (let i = 0; i <= posts; i++) {
+        const t = i / posts
+        const px = horizontal ? fence.x0 + (fence.x1 - fence.x0) * t : cx
+        const pz = horizontal ? cz : fence.z0 + (fence.z1 - fence.z0) * t
+        block('#8a5a3b', px, 0.55, pz, 0.14, 1.1, 0.14)
+      }
+    }
+    for (const side of [-1, 1]) {
+      block(stone, cemeteryGateX + side * 1.65, 0.9, cemeteryLand.z1, 0.42, 1.8, 0.42)
+      block('#8f8375', cemeteryGateX + side * 1.65, 1.86, cemeteryLand.z1, 0.56, 0.12, 0.56)
+    }
+    signs.push(gymSign(scene, geometry, 'NGHĨA TRANG', '#cfd8c8', cemeteryGateX, 2.45, cemeteryLand.z1, 3.2, 0.55))
   }
 
   // The district is pedestrian: no asphalt road with lane markings. The

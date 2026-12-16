@@ -7,8 +7,8 @@ describe('Bình Minh City map', () => {
   it('lists every city stop once, in the fixed six-group order', () => {
     expect(cityMapGroups.map((g) => g.id)).toEqual(['food', 'shop', 'play', 'nature', 'home', 'sport'])
     const listed = cityMapGroups.flatMap((g) => g.stops)
-    expect(listed).toHaveLength(20)
-    expect(new Set(listed).size).toBe(20)
+    expect(listed).toHaveLength(21)
+    expect(new Set(listed).size).toBe(21)
     expect([...listed].sort()).toEqual((Object.keys(cityStops) as CityStop[]).sort())
   })
 
@@ -16,7 +16,7 @@ describe('Bình Minh City map', () => {
     expect(cityMapGroups[0].stops).toEqual(['pho', 'chi-che', 'am-thuc'])
     expect(cityMapGroups[1].stops).toEqual(['grocery', 'cho'])
     expect(cityMapGroups[2].stops).toEqual(['square', 'san-khau', 'bin', 'ong-tu'])
-    expect(cityMapGroups[3].stops).toEqual(['garden', 'park', 'vuon-rau'])
+    expect(cityMapGroups[3].stops).toEqual(['garden', 'park', 'vuon-rau', 'nghia-trang'])
     expect(cityMapGroups[4].stops).toEqual(['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay'])
     expect(cityMapGroups[5].stops).toEqual(['race', 'the-thao'])
   })
@@ -51,7 +51,7 @@ describe('Bình Minh City map', () => {
   it('shows the neighbourhood stop as a stroll-by row without an action', () => {
     const rows = cityMapRows({ x: -144, z: 28 }, newQuest('2026-12-16')).flatMap((g) => g.rows)
     const walkPast = rows.filter((r) => r.walkPast).map((r) => r.stop)
-    expect(walkPast).toEqual(['khu-dan-cu'])
+    expect(walkPast).toEqual(['nghia-trang', 'khu-dan-cu'])
     expect(rows.find((r) => r.stop === 'khu-dan-cu')!.distance).toBe(0)
   })
 })

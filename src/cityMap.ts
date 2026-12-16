@@ -1,4 +1,4 @@
-// Pure data for the "Bình Minh City" map in the Menu sheet: the 20 city
+// Pure data for the "Bình Minh City" map in the Menu sheet: the 21 city
 // stops in six fixed groups, straight-line distances from the player and
 // the quest marker (✓ done / ▶ current) for each stop. No DOM or Babylon.
 import { cityStops, cityZones, type CityStop, type CityZone, type Point } from './walkmap'
@@ -12,13 +12,13 @@ export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityS
   { id: 'food', stops: ['pho', 'chi-che', 'am-thuc'] },
   { id: 'shop', stops: ['grocery', 'cho'] },
   { id: 'play', stops: ['square', 'san-khau', 'bin', 'ong-tu'] },
-  { id: 'nature', stops: ['garden', 'park', 'vuon-rau'] },
+  { id: 'nature', stops: ['garden', 'park', 'vuon-rau', 'nghia-trang'] },
   { id: 'home', stops: ['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay'] },
   { id: 'sport', stops: ['race', 'the-thao'] },
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.
-export const walkPastStops: readonly CityStop[] = ['khu-dan-cu']
+export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'nghia-trang']
 
 export type CityMapMark = 'done' | 'active'
 

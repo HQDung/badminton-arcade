@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cityNorthLand, cityRouteLand, citySolids, cityWestLand, parkLake, pierDeck, regions, route } from './walkmap'
+import { cemeteryFences, cemeteryGateX, cemeteryLand, cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand, nearbyCityStop, parkLake, pierDeck, regions, route } from './walkmap'
 
 describe('city expansion shell', () => {
   it('opens the new west and north land as walkable', () => {
@@ -29,6 +29,24 @@ describe('city expansion shell', () => {
   it('routes to the lake edge and the pier end', () => {
     expect(route({ x: -20, z: 29 }, { x: -99, z: 60 }, true).length).toBeGreaterThan(0)
     expect(route({ x: -20, z: 29 }, { x: -176, z: 41 }, true).length).toBeGreaterThan(0)
+  })
+
+  it('reserves a large fenced cemetery plot south of the main street', () => {
+    expect(cemeteryLand.x1 - cemeteryLand.x0).toBeGreaterThanOrEqual(30)
+    expect(cemeteryLand.z1 - cemeteryLand.z0).toBeGreaterThanOrEqual(24)
+    expect(cemeteryLand.x0).toBeGreaterThanOrEqual(cityRouteLand.x0)
+    expect(cemeteryLand.x1).toBeLessThanOrEqual(cityRouteLand.x1)
+    expect(cemeteryLand.z0).toBeGreaterThanOrEqual(cityRouteLand.z0)
+    expect(cemeteryLand.z1).toBeLessThan(cityWestLand.z1)
+    for (const fence of cemeteryFences) expect(citySolids).toContain(fence)
+    // The gate gap in the north fence is the only opening: its centre is clear.
+    expect(cemeteryFences.some((f) => cemeteryGateX >= f.x0 && cemeteryGateX <= f.x1 && cemeteryLand.z1 >= f.z0 && cemeteryLand.z1 <= f.z1)).toBe(false)
+    expect(nearbyCityStop(cityStops['nghia-trang'])).toBe('nghia-trang')
+  })
+
+  it('routes from the street through the cemetery gate into the plot', () => {
+    expect(route({ x: -20, z: 29 }, { x: cemeteryGateX, z: -4 }, true).length).toBeGreaterThan(0)
+    expect(route({ x: cemeteryGateX, z: 29 }, cityStops['nghia-trang'], true).length).toBeGreaterThan(0)
   })
 
   it('walks into the nursing-home lobby through its east doorway', () => {

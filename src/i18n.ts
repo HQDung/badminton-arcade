@@ -598,6 +598,7 @@ const en = {
       'san-khau': { label: 'Stage', pill: 'Go on stage', tagline: 'Music and dancing' },
       'co-lan': { label: 'Cô Lan', pill: 'Talk', tagline: '' },
       'chu-bay': { label: 'Chú Bảy', pill: 'Talk', tagline: '' },
+      'nghia-trang': { label: 'Cemetery plot', pill: 'Walk past', tagline: 'Reserved land south of the street' },
     } as Record<CityStop, StopCopy>,
     items: {
       'nuoc-cam': 'Orange juice',
@@ -1239,6 +1240,7 @@ const vi: Copy = {
       'san-khau': { label: 'Sân khấu', pill: 'Lên sân khấu', tagline: 'Nhạc và khiêu vũ' },
       'co-lan': { label: 'Cô Lan', pill: 'Nói chuyện', tagline: '' },
       'chu-bay': { label: 'Chú Bảy', pill: 'Nói chuyện', tagline: '' },
+      'nghia-trang': { label: 'Khu nghĩa trang', pill: 'Đi ngang qua', tagline: 'Đất để dành phía nam phố chính' },
     },
     items: {
       'nuoc-cam': 'Nước cam',

@@ -125,6 +125,19 @@ export const allotmentPlots: Rect[] = [
 ]
 // Residential lane house fronts.
 export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
+// Reserved cemetery plot south of the main street on the west land: a large
+// empty parcel (34 x 26 m) fenced off for the future cemetery, reached by a
+// gate in its north fence square-on to the street at x=-121. The interior
+// stays bare land for now; the fence gap is the only way in on foot.
+export const cemeteryLand: Rect = { x0: -138.0, x1: -104.0, z0: -6.0, z1: 20.0 }
+export const cemeteryGateX = -121.0
+export const cemeteryFences: Rect[] = [
+  around(cemeteryGateX, cemeteryLand.z0, 17, 0.15),
+  around(cemeteryLand.x0, 7, 0.15, 13),
+  around(cemeteryLand.x1, 7, 0.15, 13),
+  around(-130.25, cemeteryLand.z1, 7.75, 0.15),
+  around(-111.75, cemeteryLand.z1, 7.75, 0.15),
+]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
@@ -312,6 +325,7 @@ export const cityStops = {
   'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
   'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
   'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
+  'nghia-trang': { x: -121.0, z: 17.0, bounds: around(-121.0, 17.0, 2.5, 3.0) },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -322,7 +336,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
   bus: 'home', cho: 'shop', 'am-thuc': 'food',
   'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
-  'co-lan': 'home', 'chu-bay': 'home',
+  'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -347,7 +361,7 @@ export const citySolids: Rect[] = [
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
-  parkLake, ...pierRails, ...allotmentPlots, ...houseSolids,
+  parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences,
 ]
 
 // Every stop the HUD can offer, smallest zone first so a bench or a counter
