@@ -64,14 +64,23 @@ export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
-export const cityRouteLand: Rect = { x0: -182.0, x1: -20.0, z0: -10.0, z1: 78.0 }
+export const cityRouteLand: Rect = { x0: -182.0, x1: -20.0, z0: -60.0, z1: 78.0 }
+// Reserved cemetery island: a separate land parcel south of the west land
+// across a narrow sea channel, reached only by the footbridge at its north
+// edge (see cemeteryLand below).
+export const cemeteryIsland: Rect = { x0: -170.0, x1: -110.0, z0: -54.0, z1: -16.0 }
+export const cemeteryBridge: Rect = { x0: -142.3, x1: -137.7, z0: -17.0, z1: -9.0 }
+export const cemeteryBridgeRails: Rect[] = [
+  around(cemeteryBridge.x0 + 0.15, -13, 0.15, 4),
+  around(cemeteryBridge.x1 - 0.15, -13, 0.15, 4),
+]
 
 // Terrain surface for the Grand Prix ribbon validator (grandPrix.ts):
 // land plates at y=0, the arena disc, the flat seabed sand bed and the
 // stepped beach ramp on the east shore. Everywhere else the sea floor
 // sits below the sand bed. Land for the waterline-crossing rule means
 // ground at or above sea level (plates, arena foundation, emerged ramp).
-const trackLandRects: Rect[] = [cityLand, cityNorthLand, cityWestLand, cityPlayground]
+const trackLandRects: Rect[] = [cityLand, cityNorthLand, cityWestLand, cityPlayground, cemeteryIsland]
 const inRect = (x: number, z: number, r: Rect) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1
 const rectDistTo = (x: number, z: number, r: Rect) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1))
 const emergedRampRect: Rect = { x0: BEACH_RAMP.x0, x1: BEACH_RAMP_EMERGE_X, z0: BEACH_RAMP.z0, z1: BEACH_RAMP.z1 }
@@ -125,18 +134,18 @@ export const allotmentPlots: Rect[] = [
 ]
 // Residential lane house fronts.
 export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
-// Reserved cemetery plot south of the main street on the west land: a large
-// empty parcel (34 x 26 m) fenced off for the future cemetery, reached by a
-// gate in its north fence square-on to the street at x=-121. The interior
-// stays bare land for now; the fence gap is the only way in on foot.
-export const cemeteryLand: Rect = { x0: -138.0, x1: -104.0, z0: -6.0, z1: 20.0 }
-export const cemeteryGateX = -121.0
+// The fenced cemetery plot (44 x 26 m) inside the island is kept bare for
+// the future cemetery; the gate in its north fence sits square-on to the
+// bridge at x=-140, so approach path, bridge and gate form one straight
+// walk in.
+export const cemeteryLand: Rect = { x0: -162.0, x1: -118.0, z0: -48.0, z1: -22.0 }
+export const cemeteryGateX = -140.0
 export const cemeteryFences: Rect[] = [
-  around(cemeteryGateX, cemeteryLand.z0, 17, 0.15),
-  around(cemeteryLand.x0, 7, 0.15, 13),
-  around(cemeteryLand.x1, 7, 0.15, 13),
-  around(-130.25, cemeteryLand.z1, 7.75, 0.15),
-  around(-111.75, cemeteryLand.z1, 7.75, 0.15),
+  around(cemeteryGateX, cemeteryLand.z0, 22, 0.15),
+  around(cemeteryLand.x0, -35, 0.15, 13),
+  around(cemeteryLand.x1, -35, 0.15, 13),
+  around(-151.75, cemeteryLand.z1, 10.25, 0.15),
+  around(-128.25, cemeteryLand.z1, 10.25, 0.15),
 ]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
@@ -325,7 +334,7 @@ export const cityStops = {
   'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
   'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
   'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
-  'nghia-trang': { x: -121.0, z: 17.0, bounds: around(-121.0, 17.0, 2.5, 3.0) },
+  'nghia-trang': { x: -140.0, z: -25.0, bounds: around(-140.0, -25.0, 2.5, 3.0) },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -361,7 +370,7 @@ export const citySolids: Rect[] = [
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
-  parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences,
+  parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
 ]
 
 // Every stop the HUD can offer, smallest zone first so a bench or a counter
@@ -436,13 +445,14 @@ export function walkSurfaceY(x: number, z: number) {
     return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
-  if ((x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) ||
+  if ((x >= cemeteryBridge.x0 && x <= cemeteryBridge.x1 && z >= cemeteryBridge.z0 && z <= cemeteryBridge.z1) ||
+    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) ||
     (x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
     (x >= festivalPier.x0 && x <= festivalPier.x1 && z >= festivalPier.z0 && z <= festivalPier.z1)) return dockSurfaceY
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -623,6 +633,31 @@ function cityRoute(from: Point, to: Point): Point[] {
     return head.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
   }
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
+  // Trips to/from the cemetery island chain to the bridge foot on the west
+  // land, then straight over the footbridge and through the cemetery gate.
+  // The island is inside the routing bounds, but a plain visibility line
+  // would cut across the sea channel the bridge exists to cross, so the
+  // off-island legs stay inside the original north routing rect.
+  const inCemeteryZone = (point: Point) => point.x >= cemeteryIsland.x0 && point.x <= cemeteryIsland.x1
+    && point.z >= cemeteryIsland.z0 && point.z <= cemeteryIsland.z1
+  const bridgeNorth: Point = { x: cemeteryGateX, z: -6 }
+  const cemeteryGateIn: Point = { x: cemeteryGateX, z: cemeteryLand.z1 - 2 }
+  const northRouteLand: Rect = { ...cityRouteLand, z0: cityWestLand.z0 }
+  if (inCemeteryZone(to) && !inCemeteryZone(from)) {
+    const head = onBridgeSide(from)
+      ? [cityStreetMouth, ...avoidSolids(cityStreetMouth, bridgeNorth, northRouteLand)]
+      : avoidSolids(from, bridgeNorth, northRouteLand)
+    const tail = avoidSolids(cemeteryGateIn, to, cemeteryIsland)
+    return head.length && tail.length ? [...head, cemeteryGateIn, ...tail] : []
+  }
+  if (inCemeteryZone(from) && !inCemeteryZone(to)) {
+    const head = avoidSolids(from, cemeteryGateIn, cemeteryIsland)
+    const tail = onBridgeSide(to)
+      ? avoidSolids(bridgeNorth, cityStreetMouth, northRouteLand)
+      : avoidSolids(bridgeNorth, to, northRouteLand)
+    return head.length && tail.length ? [...head, bridgeNorth, ...tail] : []
+  }
+  if (inCemeteryZone(from) && inCemeteryZone(to)) return avoidSolids(from, to, cemeteryIsland)
   const onBridge = (point: Point) => point.x > cityStreet.x1
   const startBridge = onBridge(from)
   const endBridge = onBridge(to)

@@ -21,7 +21,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryFences, cemeteryGateX, cemeteryLand, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryFences, cemeteryGateX, cemeteryIsland, cemeteryLand, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -81,8 +81,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   block(stone, landX, -0.34, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
   block('#8f8375', landX, -0.7, landZ, landWidth + 0.5, 0.06, landDepth + 0.5)
 
-  // Expansion shell (P2a): pavement plates for the new west and north land.
-  for (const rect of [cityWestLand, cityNorthLand]) {
+  // Expansion shell (P2a): pavement plates for the new west and north land,
+  // plus the cemetery island plate south across the sea channel.
+  for (const rect of [cityWestLand, cityNorthLand, cemeteryIsland]) {
     const width = rect.x1 - rect.x0
     const depth = rect.z1 - rect.z0
     const cx = (rect.x0 + rect.x1) / 2
@@ -238,16 +239,38 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
   }
 
-  // Reserved cemetery plot: bare land kept empty for the future cemetery,
-  // fenced on all four sides with a gate square-on to the main street.
-  // Only the gravel path from the street through the gate is laid; the
-  // interior stays open ground so the cemetery can be built onto it later.
+  // Reserved cemetery island: bare land kept empty for the future cemetery,
+  // fenced on all four sides with a gate square-on to the footbridge. The
+  // bridge is the only way across the sea channel from the west land; the
+  // gravel path runs from the west-land shore, over the bridge, through
+  // the gate to the plot middle. The interior stays open ground.
   {
     const landX = (cemeteryLand.x0 + cemeteryLand.x1) / 2
     const landZ = (cemeteryLand.z0 + cemeteryLand.z1) / 2
     block('#7d8f66', landX, 0.015, landZ, cemeteryLand.x1 - cemeteryLand.x0, 0.02, cemeteryLand.z1 - cemeteryLand.z0)
-    // Gravel path: street kerb (z 25.75) through the gate to the plot middle.
-    block('#c9bb9c', cemeteryGateX, 0.03, 14.9, 3, 0.02, 21.7)
+    // Approach path on the west-land shore, bridge deck, then the island
+    // path from the bridge foot through the gate into the plot.
+    block('#c9bb9c', cemeteryGateX, 0.03, -3, 3, 0.02, 14)
+    block('#c9bb9c', cemeteryGateX, 0.03, -28, 3, 0.02, 24)
+    const bridgeX = (cemeteryBridge.x0 + cemeteryBridge.x1) / 2
+    const bridgeZ = (cemeteryBridge.z0 + cemeteryBridge.z1) / 2
+    const bridgeLen = cemeteryBridge.z1 - cemeteryBridge.z0
+    block('#b78351', bridgeX, 0.03, bridgeZ, cemeteryBridge.x1 - cemeteryBridge.x0, 0.06, bridgeLen)
+    for (let plank = 0; plank < 8; plank++) {
+      block('#8a5a3b', bridgeX, 0.065, cemeteryBridge.z0 + 0.5 + plank, cemeteryBridge.x1 - cemeteryBridge.x0, 0.012, 0.08)
+    }
+    for (const pileX of [cemeteryBridge.x0 + 0.3, cemeteryBridge.x1 - 0.3]) {
+      for (const pileZ of [cemeteryBridge.z0 + 1, bridgeZ, cemeteryBridge.z1 - 1]) {
+        block('#5d4029', pileX, -0.5, pileZ, 0.22, 1.1, 0.22)
+      }
+    }
+    for (const rail of cemeteryBridgeRails) {
+      const railX = (rail.x0 + rail.x1) / 2
+      block('#6d6a63', railX, 0.95, bridgeZ, 0.08, 0.08, bridgeLen)
+      for (let post = 0; post <= 4; post++) {
+        block('#8a5a3b', railX, 0.48, cemeteryBridge.z0 + (bridgeLen * post) / 4, 0.14, 0.95, 0.14)
+      }
+    }
     for (const fence of cemeteryFences) {
       const cx = (fence.x0 + fence.x1) / 2
       const cz = (fence.z0 + fence.z1) / 2
