@@ -62,6 +62,12 @@ describe('underwater shoreline route', () => {
     expect(errors.slice(0, 20).map((e) => e.message), `total ${errors.length} errors`).toEqual([])
   })
 
+  it('uses the default sample step for non-positive or non-finite options', () => {
+    for (const step of [0, -1, NaN, Infinity]) {
+      expect(validateTrackPath(grandPrixPath, terrain, SEA_Y, { step })).toEqual([])
+    }
+  })
+
   it('crosses the waterline twice, each time in water within 3m of land', () => {
     const length = trackLength()
     const crossings: { x: number; z: number }[] = []
