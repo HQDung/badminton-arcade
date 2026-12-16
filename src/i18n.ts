@@ -273,6 +273,8 @@ const en = {
     title: 'Menu',
     close: 'Close menu',
     onlineNote: 'Online match continues while this menu is open.',
+    characterStudio: 'Character Studio',
+    customize: 'Customize',
     movement: 'Movement',
     swipe: 'Swipe',
     drag: 'Drag',
@@ -293,6 +295,22 @@ const en = {
     language: 'Language',
     languageAria: (name: string) => `Language: ${name}`,
     resetCamera: 'Reset camera',
+  },
+
+  studio: {
+    title: 'Character Studio', close: 'Close Character Studio',
+    categoriesAria: 'Character categories',
+    categories: { Face: 'Face', Skin: 'Skin', Hair: 'Hair', Top: 'Top', Bottom: 'Bottom', Shoes: 'Shoes', Dresses: 'Dresses', Accessories: 'Accessories' },
+    optionsAria: (category: string) => `${category} options`, previewAria: 'Character preview',
+    previewInstructions: '3D character. Drag to rotate or use the arrow keys.',
+    loading: 'Loading preview…', unavailable: '3D preview unavailable', original: 'Club original', custom: 'Custom look',
+    front: 'Front', back: 'Back', zoomOut: 'Zoom out', zoomIn: 'Zoom in', gender: 'Gender', genderNames: { male: 'Male', female: 'Female' },
+    eyes: 'Eyes', eyeColor: 'Eye color', mouth: 'Mouth', eyebrows: 'Eyebrows', details: 'Details',
+    freckles: 'Freckles', moustache: 'Moustache', beard: 'Beard', skinTone: 'Skin tone', style: 'Style',
+    hairColor: 'Hair color', primaryColor: 'Primary color', accentColor: 'Accent color', color: 'Color',
+    dressColor: 'Dress color', dressNote: 'A dress temporarily covers your top and bottom selections.',
+    eyewear: 'Eyewear', headwear: 'Headwear', hairAccessories: 'Hair accessories', carry: 'Carry', backpack: 'Backpack',
+    randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
   },
 
   // --- Lobby ---------------------------------------------------------------
@@ -899,6 +917,8 @@ const vi: Copy = {
     title: 'Menu',
     close: 'Đóng menu',
     onlineNote: 'Trận trực tuyến vẫn tiếp tục khi menu này đang mở.',
+    characterStudio: 'Studio nhân vật',
+    customize: 'Tùy chỉnh',
     movement: 'Điều khiển',
     swipe: 'Vuốt',
     drag: 'Kéo',
@@ -919,6 +939,22 @@ const vi: Copy = {
     language: 'Ngôn ngữ',
     languageAria: (name: string) => `Ngôn ngữ: ${name}`,
     resetCamera: 'Về góc nhìn mặc định',
+  },
+
+  studio: {
+    title: 'Studio nhân vật', close: 'Đóng Studio nhân vật',
+    categoriesAria: 'Danh mục nhân vật',
+    categories: { Face: 'Khuôn mặt', Skin: 'Da', Hair: 'Tóc', Top: 'Áo', Bottom: 'Quần', Shoes: 'Giày', Dresses: 'Váy', Accessories: 'Phụ kiện' },
+    optionsAria: (category: string) => `Tùy chọn ${category.toLowerCase()}`, previewAria: 'Xem trước nhân vật',
+    previewInstructions: 'Nhân vật 3D. Kéo để xoay hoặc dùng phím mũi tên.',
+    loading: 'Đang tải bản xem trước…', unavailable: 'Không thể xem trước 3D', original: 'Nhân vật câu lạc bộ', custom: 'Ngoại hình tùy chỉnh',
+    front: 'Trước', back: 'Sau', zoomOut: 'Thu nhỏ', zoomIn: 'Phóng to', gender: 'Giới tính', genderNames: { male: 'Nam', female: 'Nữ' },
+    eyes: 'Mắt', eyeColor: 'Màu mắt', mouth: 'Miệng', eyebrows: 'Lông mày', details: 'Chi tiết',
+    freckles: 'Tàn nhang', moustache: 'Ria mép', beard: 'Râu', skinTone: 'Tông da', style: 'Kiểu',
+    hairColor: 'Màu tóc', primaryColor: 'Màu chính', accentColor: 'Màu nhấn', color: 'Màu sắc',
+    dressColor: 'Màu váy', dressNote: 'Váy sẽ tạm che áo và quần đã chọn.',
+    eyewear: 'Kính', headwear: 'Đồ đội đầu', hairAccessories: 'Phụ kiện tóc', carry: 'Mang theo', backpack: 'Ba lô',
+    randomize: 'Ngẫu nhiên', reset: 'Đặt lại', cancel: 'Hủy', save: 'Lưu ngoại hình',
   },
 
   lobby: {

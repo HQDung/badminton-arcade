@@ -1,3 +1,5 @@
+import { buildVoxelAppearance } from './voxelAppearance'
+import type { Appearance } from './characterAppearance'
 import { poseWalker } from './character.hot'
 import { contactShadow as softShadow } from './courtFinish'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -80,7 +82,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   for (const side of [-1, 1]) {
     form('jersey side panel', side * 0.167, 0.18, 0.038, 0.1, 0.27, 0.25, panel).parent = shoulders
   }
-  form('neck', 0, 0.557, -0.016, 0.14, 0.14, 0.15, skin).parent = shoulders
+  const neck = form('neck', 0, 0.557, -0.016, 0.14, 0.14, 0.15, skin)
+  neck.parent = shoulders
   const foxHead = blockFox ? makeBlockHead(scene, geometry, 'zinnia', shoulders, 0, 0.731, -0.038) : undefined
   const foxTail = blockFox ? makeFoxTail(scene, geometry, pelvis) : undefined
   const hipDrop = blockFox ? 0.15 : 0
@@ -93,9 +96,10 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const offArm = new TransformNode('balance arm', scene)
   offArm.parent = shoulders
   offArm.position.set(-0.22, 0.407, 0)
-  limb('off sleeve', vector(0, 0, 0), vector(-0.11, -0.18, -0.02), 0.165, uniform).parent = offArm
-  limb('off elbow', vector(-0.105, -0.16, -0.018), vector(-0.15, -0.253, -0.065), 0.105, skin).parent = offArm
-  limb('off forearm', vector(-0.15, -0.253, -0.065), vector(-0.21, -0.237, -0.27), 0.092, skin).parent = offArm
+  const offSleeve = limb('off sleeve', vector(0, 0, 0), vector(-0.11, -0.18, -0.02), 0.165, uniform)
+  const offElbow = limb('off elbow', vector(-0.105, -0.16, -0.018), vector(-0.15, -0.253, -0.065), 0.105, skin)
+  const offForearm = limb('off forearm', vector(-0.15, -0.253, -0.065), vector(-0.21, -0.237, -0.27), 0.092, skin)
+  offSleeve.parent = offElbow.parent = offForearm.parent = offArm
 
   const arm = new TransformNode('racket shoulder', scene)
   arm.parent = shoulders
@@ -122,9 +126,9 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   fallbackMount.parent = racket
   if (blockFox) fallbackMount.scaling.set(1.48, megaRacketFace[1] / faceFromGrip[1], 1)
   const poseRotation = wrist.rotationQuaternion = Quaternion.Identity()
-  form('gripping hand', ...gripFromWrist, 0.093, 0.087, 0.074, skin).parent = wrist
-  form('racket thumb', gripFromWrist[0] + 0.021, gripFromWrist[1] + 0.027, gripFromWrist[2] + 0.016,
-    0.036, 0.064, 0.035, skin).parent = wrist
+  form('gripping hand', ...gripFromWrist, 0.079, 0.066, 0.063, skin).parent = wrist
+  form('racket thumb', gripFromWrist[0] + 0.015, gripFromWrist[1] + 0.018, gripFromWrist[2] + 0.008,
+    0.026, 0.043, 0.028, skin).parent = wrist
   const gripMesh = limb('grip', vector(0, -0.101, 0), vector(0, 0.068, 0), 0.032, grip)
   gripMesh.parent = fallbackMount
   limb('racket shaft', vector(0, 0.058, 0), vector(0, 0.326, faceFromGrip[2]), 0.01, frame).parent = fallbackMount
@@ -458,6 +462,49 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const procedural = scene.meshes.slice(meshesBefore)
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
   const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial && mesh.material !== footShadowMaterial)
+  const exposed = [neck, offElbow, offForearm, upper, lower, ...wrist.getChildMeshes(true), ...legs.map(({ calf }) => calf)]
+  if (raisedFinger) exposed.push(raisedFinger)
+  let cosmetics: ReturnType<typeof buildVoxelAppearance> | undefined
+  let appearance: Appearance | undefined
+
+  function refreshAppearance() {
+    if (tun) {
+      tun.body.setEnabled(!cosmetics)
+      for (const { leg } of tun.legs) leg.setEnabled(!cosmetics)
+    }
+    // The authored shoulder and bone lengths only fit the authored body.
+    if (tun && !cosmetics) {
+      arm.position.copyFrom(tun.arm.upper.position).addInPlace(tun.body.position)
+      upperLength = -tun.arm.lower.position.y
+      lowerLength = -tun.arm.hand.position.y
+      racket.parent = tun.arm.hand
+    } else {
+      arm.position.set(0.22, 0.41, 0)
+      upperLength = 0.264
+      lowerLength = 0.255
+      racket.parent = wrist
+    }
+    for (const mesh of hidden) mesh.isVisible = mesh.isDescendantOf(racket) || (!tun && !cosmetics)
+    for (const mesh of exposed) {
+      mesh.material = cosmetics?.skin ?? skin
+      if (cosmetics) mesh.isVisible = true
+    }
+    if (cosmetics?.coveredElbow) upper.material = offElbow.material = cosmetics.coveredElbow
+  }
+
+  function setAppearance(next?: Appearance) {
+    if (!blockFox || appearance === next) return
+    appearance = next
+    const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
+    cosmetics?.dispose()
+    cosmetics = next && !next.original
+      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, legs })
+      : undefined
+    const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
+    if (headRotation) head?.rotation.copyFrom(headRotation)
+    refreshAppearance()
+  }
+
   function follow(update: (pose: RigSource) => void, { keepRacket = false } = {}) {
     rigUpdate = update
     for (const mesh of hidden) mesh.isVisible = keepRacket && mesh.isDescendantOf(racket)
@@ -466,7 +513,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
   function unfollow() {
     rigUpdate = undefined
-    for (const mesh of hidden) mesh.isVisible = true
+    refreshAppearance()
     pose(-1000)
   }
 
@@ -508,7 +555,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       foxHead?.setMood?.(mood)
       tun?.setMood(mood)
     }
-    const head = tun?.head ?? foxHead?.socket
+    const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
     if (head) {
       const clampedX = Math.max(-0.34, Math.min(0.34, lookX))
       const clampedY = Math.max(-0.34, Math.min(0.18, lookY))
@@ -533,22 +580,22 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     const restPelvis = readyHipHeight - hipDrop
     rig.body.parent = shoulders
     rig.body.position.y = -restPelvis - shoulders.position.y
-    arm.position.copyFrom(rig.arm.upper.position).addInPlace(rig.body.position)
-    upperLength = -rig.arm.lower.position.y
-    lowerLength = -rig.arm.hand.position.y
     for (const { leg } of rig.legs) {
       leg.parent = pelvis
       leg.position.y -= restPelvis
     }
-    racket.parent = rig.arm.hand
-    for (const mesh of hidden) mesh.isVisible = mesh.isDescendantOf(racket)
+    refreshAppearance()
     rig.setMood(lastMood)
     pose(-1000)
   }
 
   function lobbyExpression(seconds: number, moving: boolean, still: boolean) {
-    poseWalker(shoulders, tun?.head ?? foxHead?.socket, tun, seconds, moving, still)
+    if (cosmetics) {
+      shoulders.position.y = 0.06
+      if (!moving) shoulders.rotation.set(0, 0, 0)
+    }
+    poseWalker(shoulders, cosmetics?.head ?? tun?.head ?? foxHead?.socket, cosmetics ? undefined : tun, seconds, moving, still)
   }
 
-  return { pose, walk, lobbyExpression, setExpression, mountTun, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
+  return { pose, walk, lobbyExpression, setExpression, setAppearance, mountTun, shoulders, baseZ, follow, unfollow, setGripColor, setFireReady, racketHead, racket, racketMount, replaceRacket }
 }

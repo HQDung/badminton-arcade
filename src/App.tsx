@@ -25,6 +25,8 @@ import { cityMapDistance, questTargetStop } from './cityMap'
 import { shellChrome } from './shellUi'
 import { ClubSession } from './ClubSession'
 import { StampsSheet } from './StampsSheet'
+import { CharacterStudio } from './CharacterStudio'
+import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale, type Place } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
@@ -196,6 +198,8 @@ export function App() {
   const text = copyFor[locale]
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
+  const [studioOpen, setStudioOpen] = useState(false)
+  const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
   const [gameMenuOpen, setGameMenuOpen] = useState(false)
@@ -470,6 +474,7 @@ export function App() {
       game.setBestStreak(bestStreakRef.current)
       await game.ready
       if (mounted) {
+        game.setAppearance(appearance)
         if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
@@ -595,7 +600,7 @@ export function App() {
   }, [phase])
 
   useEffect(() => {
-    if (!chrome.worldInput) return
+    if (!chrome.worldInput || studioOpen) return
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
@@ -643,7 +648,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen])
 
   useEffect(() => {
     courtGesture.current = null
@@ -1745,6 +1750,24 @@ export function App() {
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
+  function openStudio() {
+    releaseLobbyLook()
+    setGameMenuOpen(false)
+    controller.current?.setStudioOpen(true)
+    setStudioOpen(true)
+  }
+  function closeStudio() {
+    controller.current?.setStudioOpen(false)
+    setStudioOpen(false)
+    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+  function saveAppearance(next: Appearance) {
+    saveSetting(appearanceKey, JSON.stringify(next))
+    controller.current?.setAppearance(next)
+    setAppearance(next)
+    closeStudio()
+  }
+
   // The Arcade session mounts for the whole walk so an online Shared City room
   // keeps syncing behind the Menu and other sheets; its pages render inside
   // the Menu's Arcade tab.
@@ -1752,7 +1775,7 @@ export function App() {
   const arcade = useArcadeHub({
     game: arcadeController,
     keys,
-    enabled: arcadeController !== null,
+    enabled: arcadeController !== null && !studioOpen,
     text,
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
@@ -1862,7 +1885,7 @@ export function App() {
 
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
-    <main inert={chrome.overlay === 'fishing'} className="arcade" data-reduced={reduced} data-lobby={walking}>
+    <main inert={chrome.overlay === 'fishing' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
@@ -2273,6 +2296,7 @@ export function App() {
               locale,
               localeName: localeNames[locale],
               onLocale: toggleLocale,
+              onStudio: openStudio,
               onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
               keys,
               onKeys: (value) => { setKeys(value); save('controls.v1', value) },
@@ -2294,6 +2318,7 @@ export function App() {
       )}
 
     </main>
+    {studioOpen && <CharacterStudio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
     <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />
     {chrome.overlay === 'fishing' && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
     </div>)

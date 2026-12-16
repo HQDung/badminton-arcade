@@ -54,6 +54,7 @@ export type MenuSheetProps = {
     locale: Locale
     localeName: string
     onLocale: () => void
+    onStudio: () => void
     onResetCamera: () => void
     keys: Keys
     onKeys: (value: Keys) => void
@@ -215,6 +216,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, st
 
 function SettingsPane({ s, text }: { s: NonNullable<MenuSheetProps['settings']>; text: Copy }) {
   const rows: { key: string; label: string; value: string; onClick: () => void; pressed?: boolean; disabled?: boolean; aria?: string; note?: string }[] = [
+    { key: 'studio', label: text.settings.characterStudio, value: text.settings.customize, onClick: s.onStudio },
     { key: 'movement', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
     { key: 'sound', label: text.settings.sound, value: s.muted ? text.settings.off : text.settings.on, onClick: s.onAudio, pressed: !s.muted },
     { key: 'effects', label: text.settings.effects, value: s.reduced ? text.settings.off : text.settings.on, onClick: s.onMotion, pressed: !s.reduced, disabled: s.systemReduced, note: s.systemReduced ? text.settings.reduced : undefined },

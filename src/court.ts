@@ -26,6 +26,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
+import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
 import { makeCourtAudio, type FishingSound } from './audio'
 import { makeCourtClock } from './courtClock'
@@ -93,6 +94,8 @@ export type GameController = {
   unlockAudio: () => void
   returnToHall: (spot?: 'inside' | 'outside') => void
   setGripColor: (hex?: string) => void
+  setAppearance: (appearance: Appearance) => void
+  setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
@@ -1387,8 +1390,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   let fishingOpen = false
+  let studioOpen = false
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen) return
+    if (document.hidden || fishingOpen || studioOpen) return
     // The game menu freezes the clock and simulation, but keeps drawing the
     // last frame so a fullscreen resize never leaves a blank canvas behind it.
     if (menuPaused) {
@@ -1590,6 +1594,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.setGripColor(hex)
       fire.setTrailColor(hex)
       needsRender = true
+    },
+    setAppearance(appearance) {
+      athlete.setAppearance(appearance)
+      lobby.setAppearance(appearance)
+      needsRender = true
+    },
+    setStudioOpen(open) {
+      studioOpen = open
+      if (!open) needsRender = true
     },
     setBestStreak(value) {
       previousBestStreak = Math.max(0, value)
