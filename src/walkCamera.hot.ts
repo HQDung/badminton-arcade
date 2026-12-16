@@ -1,4 +1,4 @@
-import { festivalZ, shipMooring } from './walkmap'
+import { cityEnterables, festivalZ, shipMooring } from './walkmap'
 
 const vertical = Math.PI / 2
 
@@ -16,11 +16,32 @@ export function festivalGateCameraHeight(x: number, z: number, dx: number, dz: n
   return archCameraHeight(z - festivalZ, x, dz, dx, height, -18)
 }
 
-function archCameraHeight(x: number, z: number, dx: number, dz: number, height: number, gateZ: number) {
+// Hold the follow camera under the door header of the enterable city building
+// whose door plane the sightline crosses — the nursing home and the two shops.
+// This is the same rule the plaza and festival arches apply to their gates, so
+// walking in through a city door never parks the camera behind the lintel.
+export function cityGateCameraHeight(x: number, z: number, dx: number, dz: number, height: number) {
+  let result = height
+  for (let i = 0; i < cityEnterables.length; i++) {
+    const entry = cityEnterables[i]
+    const door = entry.door
+    const half = door.width / 2 - 0.1
+    if (door.side === 'north' || door.side === 'south') {
+      const plane = door.side === 'north' ? entry.outer.z1 : entry.outer.z0
+      result = archCameraHeight(x - door.at, z, dx, dz, result, plane, half)
+    } else {
+      const plane = door.side === 'east' ? entry.outer.x1 : entry.outer.x0
+      result = archCameraHeight(z - door.at, x, dz, dx, result, plane, half)
+    }
+  }
+  return result
+}
+
+function archCameraHeight(x: number, z: number, dx: number, dz: number, height: number, gateZ: number, half = 1.9) {
   const t = dz === 0 ? 0 : Math.max(0, Math.min(1, (gateZ - z) / dz))
   const sideways = Math.abs(x + dx * t)
   const depth = Math.abs(z + dz * t - gateZ)
-  const weight = Math.max(0, 1 - Math.max((sideways - 1.9) / 0.8, (depth - 0.8) / 1.2))
+  const weight = Math.max(0, 1 - Math.max((sideways - half) / 0.8, (depth - 0.8) / 1.2))
   return height - Math.max(0, height - 2.15) * Math.min(1, weight)
 }
 

@@ -1183,7 +1183,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         if (!scene.isDisposed) return loadRacket(scene, athlete.racketMount, (recolor, readyGlow) => {
           athlete.replaceRacket(recolor, readyGlow)
           needsRender = true
-        }, true)
+        })
       }).catch((error) => {
         if (!scene.isDisposed) console.warn('Forma racket unavailable.', error)
       }),

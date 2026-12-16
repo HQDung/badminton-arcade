@@ -21,15 +21,18 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
+  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
-import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
+
+// Reused each frame for the city doorway pane (no fresh array per frame).
+const doorwayPanes: Rect[] = []
 
 const orbitPitch = 0.48
 const defaultZoom = 6.8
@@ -340,7 +343,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let gripColor: string | undefined
   let localLook: string | null = null
   const query = new URLSearchParams(location.search)
-  const compareHuman = import.meta.env.DEV && query.get('lobbyAvatar') === 'human'
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
   const closeView = import.meta.env.DEV && query.get('lobbyClose') === '1'
   const walkZoom = closeView ? 2.45 : defaultZoom
@@ -356,7 +358,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
-    if (!compareHuman && !compareDuck) {
+    if (!compareDuck) {
       if (body === athlete) void import('./racketModel').then(({ loadRacket }) => {
         if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
           recolorStoredRacket = recolor
@@ -377,19 +379,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       })
       return undefined
     }
-    const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
-    if (compareDuck) {
-      const duck = makeDuck(scene, geometry, anchor)
-      return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
-    }
-    const { loadRiggedAthlete } = await import('./rigged')
-    const human = await loadRiggedAthlete(scene, 'casual2')
-    if (disposed) {
-      human.dispose()
-      throw new Error('Lobby scene closed')
-    }
-    human.attachWalker(anchor, (socket) => makeSling(scene, geometry, socket, false))
-    return { enable: human.enable, walk: makeLobbyHumanPose(human.update) }
+    const { makeDuck } = await import('./lobbyAvatar')
+    const duck = makeDuck(scene, geometry, anchor)
+    return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
   }
   let open = false
   let lite = false
@@ -464,8 +456,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.fov = walkFov
     }
     const reach = cameraZoom * Math.cos(orbitPitch)
+    // Inside a shop or the nursing-home lobby its doorway is sealed, the same
+    // way the club foyer seals its door: the camera stays in the room instead
+    // of drifting out through the door and staring at the wall.
+    doorwayPanes.length = 0
+    const doorway = open ? cityDoorwayAt(x, z) : undefined
+    if (doorway) doorwayPanes.push(doorway)
     // Walls pull the camera in at once; it eases back out when the way clears.
-    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
+    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, false, doorwayPanes)
     const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
@@ -474,7 +472,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const plazaGateHeight = walkway?.hasPlazaGate
       ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
       : desiredHeight
-    const gateHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    const festivalHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    // Hold the camera under the door header of the nursing home or a shop: the
+    // same rule the plaza and festival arches apply to their gates.
+    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, festivalHeight) : festivalHeight
     const height = Math.min(gateHeight, ceilingAtCamera)
     camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
