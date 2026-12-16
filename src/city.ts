@@ -15,6 +15,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
+import { copyFor, defaultLocale } from './i18n'
 import { cemeteryGraveAt, cemeteryPlantedFromMask, newSoulState, stepCemeterySoul } from './cemetery'
 import { makePlazaPaverTexture } from './sunsetSky'
 import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock, driftLat, grandPrixPath, shiftRaceClock, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
@@ -23,7 +24,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryCrypt, cemeteryCrypts, cemeteryDryWell, cemeteryFences, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryMistCurtains, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryTrees, cemeteryWalls, cemeteryWell, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryCrypt, cemeteryCrypts, cemeteryDryWell, cemeteryFences, cemeteryFogPools, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMistCurtains, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryTrees, cemeteryWalls, cemeteryWell, cemeteryWhisperSpots, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -269,6 +270,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     if (next === 0 && cemeteryIncense !== 0) cemeterySoul = newSoulState()
     cemeteryIncense = next
   }
+  // Oil lanterns along the track, pools of mist on the ground and the faint
+  // whispers at the gate, the old stone and the crypts. animateCemetery drives
+  // all of them from the one clock, without allocating per frame.
+  const cemeteryFlames: Mesh[] = []
+  const cemeteryFlameMats: StandardMaterial[] = []
+  const cemeteryLanternBase: [number, number][] = []
+  const cemeteryPoolMeshes: Mesh[] = []
+  const cemeteryPoolBase: [number, number][] = []
+  const cemeteryWhisperPlanes: Mesh[] = []
+  const cemeteryWhisperMats: StandardMaterial[] = []
+  const cemeteryWhisperTextures: DynamicTexture[] = []
+  const cemeteryWhisperLine: number[] = []
+  const cemeteryWhisperAlpha: number[] = []
 
   // Nghĩa trang Bình Minh: the whole island walled off under the fog. An iron
   // gate hangs open between two stone posts; a dirt track winds between rows
@@ -502,6 +516,84 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
             extra.push(puff)
           }
         }
+      }
+    }
+    // Oil lanterns along the dirt track: an iron post, a glass head in a dark
+    // frame and a flame with its own material so animateCemetery can gutter
+    // and put it out as the visitor walks up.
+    {
+      const glassMat = geometry.paint('cemetery lantern glass', '#e9d3a2', 0.5)
+      glassMat.alpha = 0.42
+      glassMat.disableLighting = true
+      for (const lantern of cemeteryLanterns) {
+        block('#23262a', lantern.x, 0.72, lantern.z, 0.09, 1.44, 0.09)
+        block('#3a3d42', lantern.x, 1.46, lantern.z, 0.3, 0.08, 0.3)
+        const glass = block('#e9d3a2', lantern.x, 1.68, lantern.z, 0.3, 0.38, 0.3)
+        glass.material = glassMat
+        block('#2a2d31', lantern.x, 1.9, lantern.z, 0.4, 0.07, 0.4)
+        const flameMat = geometry.paint(`cemetery lantern flame ${lantern.x} ${lantern.z}`, '#ffd27a', 1.6)
+        const flame = geometry.ball(`cemetery lantern flame ${lantern.x} ${lantern.z}`, lantern.x, 1.7, lantern.z, 0.16, 0.28, 0.16, flameMat, 8)
+        flame.isPickable = false
+        extra.push(flame)
+        cemeteryFlames.push(flame)
+        cemeteryFlameMats.push(flameMat)
+        cemeteryLanternBase.push([lantern.x, lantern.z])
+      }
+    }
+    // Pools of mist lying on the ground and over the graves: flat pale banks
+    // that animateCemetery slides slowly across the plot.
+    {
+      const poolMat = geometry.paint('cemetery mist pool', '#cfdfe6', 0.9)
+      poolMat.alpha = 0.2
+      poolMat.disableLighting = true
+      for (const pool of cemeteryFogPools) {
+        for (const [offset, scale, lift] of [[0, 1.0, 0.42], [0.7, 0.78, 0.52], [-0.6, 0.66, 0.62]] as const) {
+          const x = pool.x + offset
+          const z = pool.z + offset * 0.5
+          const mesh = geometry.ball(
+            `cemetery fog pool ${pool.x} ${pool.z} ${offset}`,
+            x, lift, z, pool.rx * 1.5 * scale, 0.55, pool.rz * 1.5 * scale, poolMat, 10,
+          )
+          mesh.isPickable = false
+          extra.push(mesh)
+          cemeteryPoolMeshes.push(mesh)
+          cemeteryPoolBase.push([x, z])
+        }
+      }
+    }
+    // Faint whispers at the gate, the old stone and the crypts: one texture
+    // per line, one plane per spot whose line and fade animateCemetery turns.
+    {
+      const lines = copyFor[defaultLocale].city.cemetery.whisper
+      for (let i = 0; i < lines.length; i++) {
+        const texture = new DynamicTexture(`cemetery whisper ${i}`, { width: 512, height: 128 }, scene, true)
+        texture.hasAlpha = true
+        const ctx = texture.getContext()
+        ctx.clearRect(0, 0, 512, 128)
+        ctx.font = 'italic 300 52px Georgia, serif'
+        ctx.fillStyle = 'rgba(214, 236, 242, 0.92)'
+        ctx.fillText(lines[i], (512 - Math.min(480, ctx.measureText(lines[i]).width)) / 2, 76, 480)
+        texture.update()
+        cemeteryWhisperTextures.push(texture)
+      }
+      for (const spot of cemeteryWhisperSpots) {
+        const material = geometry.paint(`cemetery whisper ${spot.x} ${spot.z}`, '#ffffff')
+        material.disableLighting = true
+        material.diffuseTexture = cemeteryWhisperTextures[0]
+        material.useAlphaFromDiffuseTexture = true
+        material.backFaceCulling = false
+        material.alpha = 0
+        const plane = CreatePlane(`cemetery whisper ${spot.x} ${spot.z}`, { width: 3.4, height: 0.85 }, scene)
+        plane.position.set(spot.x, spot.y, spot.z)
+        plane.rotation.y = spot.yaw
+        plane.material = material
+        plane.isPickable = false
+        plane.setEnabled(false)
+        extra.push(plane)
+        cemeteryWhisperPlanes.push(plane)
+        cemeteryWhisperMats.push(material)
+        cemeteryWhisperLine.push(-1)
+        cemeteryWhisperAlpha.push(0)
       }
     }
     // Graves: rows of broken mounds; some stones still stand (most lean), the
@@ -2901,6 +2993,61 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       )
       mesh.scaling.setAll(0.5 + rise * 0.9)
       mesh.visibility = (1 - rise) * (still ? 0.32 : 0.5)
+    }
+    // Oil lanterns: the flame tilts and dies as the visitor walks up and
+    // flares back once they walk away; it flickers the rest of the time.
+    for (let i = 0; i < cemeteryFlames.length; i++) {
+      const base = cemeteryLanternBase[i]
+      const lit = still ? 1 : Math.max(0, Math.min(1, (Math.hypot(x - base[0], z - base[1]) - 1.8) / 2.2))
+      const flame = cemeteryFlames[i]
+      const flicker = still ? 1 : 0.86 + 0.14 * Math.sin(now / 74 + i * 1.9) + 0.06 * Math.sin(now / 23 + i)
+      flame.setEnabled(lit > 0.02)
+      flame.scaling.set(0.62 + lit * 0.38, Math.max(0.06, lit) * (0.72 + lit * 0.28) * flicker, 0.62 + lit * 0.38)
+      flame.rotation.z = still ? 0 : (1 - lit) * (i % 2 ? 0.46 : -0.46) * (0.6 + 0.4 * Math.sin(now / 190 + i))
+      const glow = (0.16 + lit * 0.9) * flicker
+      cemeteryFlameMats[i].emissiveColor.set(glow, glow * 0.58, glow * 0.22)
+    }
+    // Pools of mist slide slowly across the ground and over the graves; with
+    // the motion reduced they lie still.
+    for (let i = 0; i < cemeteryPoolMeshes.length; i++) {
+      const base = cemeteryPoolBase[i]
+      if (still) {
+        cemeteryPoolMeshes[i].position.x = base[0]
+        cemeteryPoolMeshes[i].position.z = base[1]
+      } else {
+        cemeteryPoolMeshes[i].position.x = base[0] + Math.sin(t * 0.21 + i * 0.7) * 0.42
+        cemeteryPoolMeshes[i].position.z = base[1] + Math.cos(t * 0.17 + i * 1.3) * 0.34
+      }
+    }
+    // Whispers: a faint line surfaces at the gate, the old stone or a crypt
+    // for a few seconds and fades, a different line and spot each turn.
+    for (let i = 0; i < cemeteryWhisperPlanes.length; i++) {
+      const count = cemeteryWhisperTextures.length
+      let line: number
+      let alpha: number
+      if (still) {
+        line = i % count
+        alpha = 0.3
+      } else {
+        const phase = t / 9.5 + i * 0.37
+        const cycle = phase - Math.floor(phase)
+        line = ((Math.floor(phase) + i) % count + count) % count
+        alpha = cycle < 0.07 ? cycle / 0.07 * 0.55 : cycle < 0.3 ? 0.55 : cycle < 0.4 ? (0.4 - cycle) / 0.1 * 0.55 : 0
+      }
+      if (alpha <= 0.001) {
+        if (cemeteryWhisperAlpha[i] !== 0) {
+          cemeteryWhisperAlpha[i] = 0
+          cemeteryWhisperPlanes[i].setEnabled(false)
+        }
+        continue
+      }
+      if (cemeteryWhisperLine[i] !== line) {
+        cemeteryWhisperLine[i] = line
+        cemeteryWhisperMats[i].diffuseTexture = cemeteryWhisperTextures[line]
+      }
+      if (cemeteryWhisperAlpha[i] === 0) cemeteryWhisperPlanes[i].setEnabled(true)
+      cemeteryWhisperAlpha[i] = alpha
+      cemeteryWhisperMats[i].alpha = alpha
     }
     if (cemeteryLight) {
       cemeteryLight.setEnabled(visible)

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   cemeteryBridge, cemeteryBridgeRails, cemeteryCryptSolids, cemeteryCrypts, cemeteryDryWell, cemeteryFences,
-  cemeteryGateIn, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryMistCurtains, cemeteryPath,
-  cemeteryStele, cemeteryStoneFences, cemeteryWalls, cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand,
+  cemeteryFogPools, cemeteryGateIn, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns,
+  cemeteryMistCurtains, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryWalls, cemeteryWhisperSpots,
+  cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand,
   nearbyCityStop, parkLake, pierDeck, regions, route,
 } from './walkmap'
 import type { Rect } from './walkmap'
@@ -161,6 +162,38 @@ describe('city expansion shell', () => {
         }
       }
     }
+  })
+
+  it('stands oil lanterns, pools of mist and whispers along the track', () => {
+    expect(cemeteryLanterns.length).toBeGreaterThanOrEqual(6)
+    for (const lantern of cemeteryLanterns) {
+      expect(lantern.x).toBeGreaterThan(cemeteryLand.x0 + 1)
+      expect(lantern.x).toBeLessThan(cemeteryLand.x1 - 1)
+      expect(lantern.z).toBeGreaterThan(cemeteryLand.z0 + 1)
+      expect(lantern.z).toBeLessThan(cemeteryLand.z1 - 1)
+      // Lantern posts stand clear of every wall, tree and tomb.
+      expect(blocked(lantern.x, lantern.z), `lantern ${JSON.stringify(lantern)} sits in a solid`).toBe(false)
+    }
+    expect(cemeteryFogPools.length).toBeGreaterThanOrEqual(4)
+    for (const pool of cemeteryFogPools) {
+      expect(pool.rx).toBeGreaterThan(1.5)
+      expect(pool.rz).toBeGreaterThan(1.5)
+      expect(pool.x).toBeGreaterThan(cemeteryLand.x0)
+      expect(pool.x).toBeLessThan(cemeteryLand.x1)
+      expect(pool.z).toBeGreaterThan(cemeteryLand.z0)
+      expect(pool.z).toBeLessThan(cemeteryLand.z1)
+    }
+    // Whispers surface at the gate, the old stone and the crypts.
+    const near = (x: number, z: number, px: number, pz: number, reach: number) =>
+      Math.hypot(x - px, z - pz) <= reach
+    expect(cemeteryWhisperSpots.some((spot) => near(spot.x, spot.z, cemeteryGateX, cemeteryLand.z1, 1.5))).toBe(true)
+    expect(cemeteryWhisperSpots.some((spot) => near(spot.x, spot.z, -140.0, -34.5, 1.5))).toBe(true)
+    for (const shell of cemeteryCrypts) {
+      const cx = (shell.interior.x0 + shell.interior.x1) / 2
+      const cz = (shell.interior.z0 + shell.interior.z1) / 2
+      expect(cemeteryWhisperSpots.some((spot) => near(spot.x, spot.z, cx, cz, 2.5))).toBe(true)
+    }
+    for (const spot of cemeteryWhisperSpots) expect(spot.y).toBeGreaterThan(1)
   })
 
   it('keeps the dirt track a loop round the maze', () => {

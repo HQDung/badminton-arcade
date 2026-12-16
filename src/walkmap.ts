@@ -206,6 +206,27 @@ export const cemeteryMistCurtains: Rect[] = [
   around(-125.5, -33.0, 2.0, 0.8),
   around(-150.0, -38.5, 0.8, 1.6),
 ]
+// Oil lanterns standing along the dirt track: thin iron posts with a glass
+// lantern head. The flame gutters and dies as the visitor walks up and flares
+// back once they walk away. Decoration only — not solids.
+export const cemeteryLanterns: readonly { x: number; z: number }[] = [
+  { x: -141.3, z: -20.2 }, { x: -147.8, z: -24.9 }, { x: -155.2, z: -32.6 },
+  { x: -147.4, z: -39.6 }, { x: -135.4, z: -43.9 }, { x: -125.8, z: -37.4 },
+  { x: -129.8, z: -28.4 }, { x: -136.8, z: -23.4 }, { x: -152.5, z: -44.5 },
+]
+// Pools of mist lying along the ground and over the graves: flat drifting
+// banks that slide slowly across the plot. Drawn in city.ts, not solids.
+export const cemeteryFogPools: readonly { x: number; z: number; rx: number; rz: number }[] = [
+  { x: -140.5, z: -36.5, rx: 3.4, rz: 2.2 },
+  { x: -150.0, z: -29.5, rx: 3.2, rz: 2.4 },
+  { x: -133.0, z: -38.5, rx: 3.6, rz: 2.6 },
+  { x: -122.0, z: -43.0, rx: 3.0, rz: 2.4 },
+  { x: -160.0, z: -28.5, rx: 3.2, rz: 2.2 },
+  { x: -128.0, z: -27.5, rx: 3.0, rz: 2.2 },
+]
+// Where the faint whispers surface: the gate, the old stone, the old crypt
+// and the two walk-through crypts. The yaw turns each whisper to face the
+// way the visitor walks in.
 export const cemeteryCrypt: Rect = around(-160.5, -36.5, 3.0, 2.2)
 export const cemeteryWell: Rect = around(-125.0, -46.0, 0.95, 0.95)
 // The dry well: a cracked stone ring on the south-west side, drained long
@@ -213,6 +234,16 @@ export const cemeteryWell: Rect = around(-125.0, -46.0, 0.95, 0.95)
 export const cemeteryDryWell: Rect = around(-146.5, -36.5, 0.95, 0.95)
 // The old stone in the middle of the plot, with the incense bowl at its foot.
 export const cemeteryStele: Rect = around(-140.0, -34.5, 0.8, 0.45)
+// Where the faint whispers surface: the gate, the old stone, the old crypt
+// and the two walk-through crypts. The yaw turns each whisper to face the
+// way the visitor walks in.
+export const cemeteryWhisperSpots: readonly { x: number; y: number; z: number; yaw: number }[] = [
+  { x: cemeteryGateX, y: 1.9, z: cemeteryLand.z1 - 0.7, yaw: 0 },
+  { x: -140.0, y: 2.6, z: (cemeteryStele.z0 + cemeteryStele.z1) / 2, yaw: 0 },
+  { x: (cemeteryCrypt.x0 + cemeteryCrypt.x1) / 2, y: 5.1, z: (cemeteryCrypt.z0 + cemeteryCrypt.z1) / 2, yaw: Math.PI / 2 },
+  { x: -119.5, y: 3.2, z: -45.8, yaw: Math.PI / 2 },
+  { x: -164.5, y: 3.2, z: -24.1, yaw: Math.PI / 2 },
+]
 // Graves inside the plot: rows of broken mounds the track winds between.
 // The three ritual graves carry a flickering incense flame; the rest fell
 // in long ago. The central grave is the one the wandering wisp haunts.
