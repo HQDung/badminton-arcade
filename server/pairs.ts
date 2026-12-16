@@ -1,3 +1,4 @@
+import { normalizePresenceLook } from '../src/characterAppearance.ts'
 import type { PvpSocket } from './roomCore.ts'
 import { gestures, land, newTower, position, roundMs, verdict, type Pair } from '../src/skyline.ts'
 
@@ -125,7 +126,7 @@ export class Pairs {
         Number.isSafeInteger(seq) &&
         (action === null || gestures.includes(action))
       )
-        send(room.seats[1 - i]?.socket ?? null, { pose: { x, y, z, yaw, action, seq } })
+        send(room.seats[1 - i]?.socket ?? null, { pose: { x, y, z, yaw, action, seq, look: normalizePresenceLook(m.look) } })
       return
     }
     if (m.op === 'city' && s.kind === 'city' && s.phase !== 'playing') {

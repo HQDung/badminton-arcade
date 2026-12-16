@@ -1,6 +1,6 @@
 export const gestures = ['Jump', 'Punch', 'Slap', 'Dance', 'Spin', 'Push-up', 'Middle finger'] as const
 export type Gesture = (typeof gestures)[number]
-export type Pose = { x: number; y: number; z: number; yaw: number; action: Gesture | null; seq: number }
+export type Pose = { x: number; y: number; z: number; yaw: number; action: Gesture | null; seq: number; look?: string | null }
 export const roundMs = 4000
 export const floorWidth = 100
 export function newTower() {
