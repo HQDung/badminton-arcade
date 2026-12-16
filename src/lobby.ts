@@ -1,3 +1,4 @@
+import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
@@ -173,7 +174,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   model.position.z = -athlete.baseZ
   athlete.racket.setEnabled(false)
   const backMount = new TransformNode('lobby back racket socket', scene)
-  backMount.parent = scene.getTransformNodeByName('shoulder rotation')
+  backMount.parent = athlete.shoulders
   backMount.position.set(0.23, -0.20, 0.32)
   backMount.rotation.z = 0.78
   const storedGripMat = paint('lobby stored racket grip', '#475050')
@@ -333,6 +334,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
   let gripColor: string | undefined
+  let localLook: string | null = null
   const query = new URLSearchParams(location.search)
   const compareHuman = import.meta.env.DEV && query.get('lobbyAvatar') === 'human'
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
@@ -340,13 +342,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const walkZoom = closeView ? 2.45 : defaultZoom
 
   function walkPose(at: number, moving: boolean) {
-    if (walker) walker.walk(at, moving)
+    if (walker && localLook === null) walker.walk(at, moving)
     else athlete.walk(at, moving)
   }
 
   function showWalker() {
-    model.setEnabled(!walker)
-    walker?.enable(true)
+    model.setEnabled(!walker || localLook !== null)
+    walker?.enable(localLook === null)
   }
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
@@ -750,27 +752,45 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return () => plate.dispose(false, true)
   }
 
-  const club: ClubAvatar[] = []
+  type ClubWalker = ClubAvatar & { applyLook: (look: string | null) => void }
+  const club: ClubWalker[] = []
   // Reuse up to seven rigs, including any still waiting for their GLB.
-  const spare: ClubAvatar[] = []
+  const spare: ClubWalker[] = []
   let localMoving = false
-  function createAvatar(target: ClubPlayerSnapshot): ClubAvatar {
+  function createAvatar(target: ClubPlayerSnapshot): ClubWalker {
     const root = new TransformNode('club walker', scene)
     const skin = new TransformNode('club model', scene)
     skin.parent = root
     const body = makeAthlete(scene, geometry, skin, true)
     skin.position.z = -body.baseZ
     body.racket.setEnabled(false)
-    const shoulders = skin.getChildTransformNodes().find(node => node.name === 'shoulder rotation')
-    if (shoulders) backMount.clone('club racket', shoulders)
+    const storedRacket = backMount.clone('club racket', body.shoulders)
+    let look: string | null = null
+    let alternate: Walker | undefined
     const cup = juiceCup.clone('club juice', root)!
     cup.setEnabled(false)
-    const avatar: ClubAvatar = { root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {} }
+    function showAppearance() {
+      skin.setEnabled(!alternate || look !== null)
+      alternate?.enable(look === null)
+      avatar.walk = alternate && look === null ? alternate.walk : body.walk
+    }
+    const avatar: ClubWalker = {
+      root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {},
+      applyLook(next) {
+        if (next === look) return
+        look = next
+        const appearance = readAppearance(next)
+        body.setAppearance(appearance)
+        if (storedRacket) storedRacket.position.z = appearance.backpack ? .52 : .32
+        showAppearance()
+        avatar.walk(avatar.distance, avatar.target.moving)
+      },
+    }
+    if (storedRacket) storedRacket.position.z = .32
     void makeWalker(body, root).then(loaded => {
       if (!loaded || disposed) return
-      skin.setEnabled(false)
-      loaded.enable(true)
-      avatar.walk = loaded.walk
+      alternate = loaded
+      showAppearance()
       dirty = true
     }).catch(() => { /* Keep the procedural walker. */ })
     return avatar
@@ -792,6 +812,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       a.removeTag()
       a.root.setEnabled(false)
       a.cup.setEnabled(false)
+      a.applyLook(null)
       spare.push(a)
       club.splice(i, 1)
     }
@@ -814,17 +835,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
       if (!previous || a.target.moving !== p.moving) a.walk(a.distance, p.moving)
       a.target = p
+      a.applyLook(p.look ?? null)
     }
     dirty = true
   }
 
   function getLocalPlayerPose(): ClubPose {
     return { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
-      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq }
+      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook }
   }
   const social={
     target:()=>remote&&Math.hypot(remote.x-player.position.x,remote.z-player.position.z)<2.1?'Friend':nearby()?.name.slice(9),
-    pose:():Pose=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,action:local.action,seq:local.seq}),
+    pose:():Pose=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,action:local.action,seq:local.seq,look:localLook}),
     perform(a:Gesture|null){
       const now=performance.now()
       if(a&&now-local.since<250&&local.seq)return
@@ -838,7 +860,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     receive(p:Pose|null){
       dirty=true
-      if(!p){peer?.root.setEnabled(false);remote=null;return}
+      if (!p) {
+        peer?.root.setEnabled(false)
+        peer?.body.setAppearance()
+        remote = null
+        return
+      }
       if(!peer){
         const root=new TransformNode('city friend',scene),skin=new TransformNode('friend skin',scene)
         skin.parent=root
@@ -852,6 +879,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if(!remote||peer.seq!==p.seq||!p.action){
         peer.root.rotation.set(0,p.yaw,0);peer.action=p.action;peer.seq=p.seq;peer.since=performance.now()
       }
+      if (p.look !== remote?.look) peer.body.setAppearance(readAppearance(p.look ?? null))
       remote=p
     }
   }
@@ -921,7 +949,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     } else if (dirty) {
       walkPose(distance, false)
     }
-    if (!walker && (dirty || (!lite && now - lastExpression >= 40))) {
+    if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
       lastExpression = now
       athlete.lobbyExpression(now * 0.001, walking, lite)
       dirty = true
@@ -1049,6 +1077,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walkway?.setUnderwaterQuality(level)
   }
 
+  function setAppearance(appearance: Appearance) {
+    localLook = encodeAppearance(appearance)
+    athlete.setAppearance(appearance)
+    backMount.position.z = appearance.backpack ? .52 : .32
+    showWalker()
+    dirty = true
+  }
+
   function setGripColor(hex?: string) {
     gripColor = hex
     athlete.setGripColor(hex)
@@ -1114,7 +1150,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, setBestStreak, sipJuice,
     async startWheelchairRace() {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD
