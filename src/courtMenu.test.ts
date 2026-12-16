@@ -1,32 +1,45 @@
 import { describe, expect, it } from 'vitest'
 import { initialCourtMenu, isValidRoomCode, nearSinglesGate, normalizeRoomCode, parseRoomParam, pvpMessageText } from './courtMenu'
 import { copyFor } from './i18n'
+import { parseClientMessage } from './multiplayer/protocol'
 import { singlesGate, startInside, startOutside } from './walkmap'
 
 describe('courtMenu', () => {
-  it('normalizes and validates room codes', () => {
-    expect(normalizeRoomCode(' ab-12!@# ')).toBe('AB-12')
-    expect(normalizeRoomCode('abcdefghijk')).toBe('ABCDEFGH')
+  it('normalizes and validates room codes with the PvP protocol rule', () => {
+    expect(normalizeRoomCode(' ab-23!@# ')).toBe('AB23')
+    expect(normalizeRoomCode('abcdefghijk')).toBe('ABCD')
+    expect(normalizeRoomCode(normalizeRoomCode(' ab-23!@# '))).toBe('AB23')
     expect(isValidRoomCode('AB')).toBe(false)
-    expect(isValidRoomCode('ABCD')).toBe(true)
-    expect(isValidRoomCode('ROOM_123')).toBe(true)
+    expect(isValidRoomCode('AB23')).toBe(true)
+    expect(isValidRoomCode('AB1D')).toBe(false)
+    expect(isValidRoomCode('IIII')).toBe(false)
+    expect(isValidRoomCode('ROOM_123')).toBe(false)
   })
 
   it('parses deep link ?room=XXXX into initial 1vs1 menu state', () => {
     expect(parseRoomParam('')).toBeUndefined()
     expect(parseRoomParam('?room=ab')).toBeUndefined()
-    expect(parseRoomParam('?room=ab12')).toBe('AB12')
+    expect(parseRoomParam('?room=ab23')).toBe('AB23')
+    expect(parseRoomParam('?room=III')).toBeUndefined()
+    expect(parseRoomParam('?room=ABCDE')).toBe('ABCD')
 
     const closed = initialCourtMenu('')
     expect(closed.step).toBe('closed')
     expect(closed.roomCode).toBe('')
 
-    const deepLinked = initialCourtMenu('?room=match9')
+    const deepLinked = initialCourtMenu('?room=ab23')
     expect(deepLinked.step).toBe('pvp')
-    expect(deepLinked.roomCode).toBe('MATCH9')
-    expect(pvpMessageText(deepLinked.pvpMessage)).toContain('MATCH9')
+    expect(deepLinked.roomCode).toBe('AB23')
+    expect(pvpMessageText(deepLinked.pvpMessage)).toContain('AB23')
     expect(pvpMessageText(deepLinked.pvpMessage)).toContain('Join Room')
     expect(pvpMessageText(deepLinked.pvpMessage, copyFor.vi)).toContain('Vào phòng')
+
+    // The code shown in the menu is the code the join message carries.
+    const longLink = initialCourtMenu('?room=ABCDE')
+    expect(longLink.roomCode).toBe('ABCD')
+    const join = parseClientMessage(JSON.stringify({ type: 'join_room', roomCode: longLink.roomCode }))
+    expect(join).toEqual({ ok: true, value: { type: 'join_room', roomCode: 'ABCD', reconnectToken: undefined } })
+    expect(initialCourtMenu('?room=III').step).toBe('closed')
   })
 
   it('detects when the player approaches the singles gate', () => {
