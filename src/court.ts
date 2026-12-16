@@ -120,6 +120,8 @@ export type GameController = {
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
+  setCemeteryIncense?: (mask: number) => void
+  setCemeteryCatchListener?: (fn: (() => void) | undefined) => void
   raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number; boost: boolean; speed: number } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
@@ -1183,7 +1185,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         if (!scene.isDisposed) return loadRacket(scene, athlete.racketMount, (recolor, readyGlow) => {
           athlete.replaceRacket(recolor, readyGlow)
           needsRender = true
-        }, true)
+        })
       }).catch((error) => {
         if (!scene.isDisposed) console.warn('Forma racket unavailable.', error)
       }),
@@ -1629,6 +1631,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
+    setCemeteryIncense: lobby.setCemeteryIncense,
+    setCemeteryCatchListener: lobby.setCemeteryCatchListener,
     raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {

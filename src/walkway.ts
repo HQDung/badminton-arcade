@@ -1522,6 +1522,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     clearRaceFx: city.clearRaceFx,
     stepRaceFxIdle: city.stepRaceFxIdle,
     setUnderwaterQuality: city.setUnderwaterQuality,
+    setCemeteryIncense: city.setCemeteryIncense,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
@@ -1567,8 +1568,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
         if (!scene.isDisposed) relight()
       }
     },
-    animateCemetery(now: number, x: number, z: number, still: boolean) {
-      return city.animateCemetery(now, x, z, still)
+    animateCemetery(now: number, x: number, z: number, still: boolean, onCatch?: () => void) {
+      return city.animateCemetery(now, x, z, still, onCatch)
     },
     animateFestival(now: number, x: number, z: number, still: boolean) {
       const visible = x < -14 && z > 25 && z < 36

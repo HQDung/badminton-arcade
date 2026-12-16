@@ -30,7 +30,7 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 1. **Pure Gameplay & Math (`src/*.ts`, no Babylon/DOM imports):**
    - Modules like `game.ts`, `rally.ts`, `feel.ts`, `stroke.ts`, `courtGesture.ts`, `courtClock.ts`, `joystick.ts`, `walkmap.ts`, `outdoor.ts`, `grip.ts`, `perf.ts` hold deterministic, seeded (`rallySeed = 73129`), monotonic-clock rules and math.
    - Keep pure rules decoupled from `Scene`, `Mesh`, and `window`/`document` so Vitest tests run fast and deterministically.
-2. **3D Babylon Layer (`court.ts`, `lobby.ts`, `gym.ts`, `venue.ts`, `courtyard.ts`, `walkway.ts`, `sunsetSky.ts`, `courtArchitecture.ts`, `athlete.ts`, `rigged.ts`, `shuttle.ts`, `shuttleFire.ts`, etc.):**
+2. **3D Babylon Layer (`court.ts`, `lobby.ts`, `gym.ts`, `venue.ts`, `courtyard.ts`, `walkway.ts`, `sunsetSky.ts`, `courtArchitecture.ts`, `athlete.ts`, `shuttle.ts`, `shuttleFire.ts`, etc.):**
    - Always use **tree-shaken ES imports** (`@babylonjs/core/Maths/math.vector`, etc.), never import from the `@babylonjs/core` root barrel.
    - Scene uses right-handed coordinates (`scene.useRightHandedSystem = true`).
    - `Engine` intentionally uses `adaptToDeviceRatio: false` (1 render pixel per CSS pixel; DOM UI uses native DPR).

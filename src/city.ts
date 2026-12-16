@@ -15,6 +15,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
+import { cemeteryGraveAt, cemeteryPlantedFromMask, newSoulState, stepCemeterySoul } from './cemetery'
 import { makePlazaPaverTexture } from './sunsetSky'
 import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock, driftLat, grandPrixPath, shiftRaceClock, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
@@ -22,7 +23,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryFences, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryTrees, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryCrypt, cemeteryCrypts, cemeteryDryWell, cemeteryFences, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryMistCurtains, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryTrees, cemeteryWalls, cemeteryWell, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -241,28 +242,63 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
 
   // Cemetery haunting state, animated by animateCemetery near the return:
-  // the wandering wisp around the central grave, flickering incense flames
-  // on the ritual graves, and a cold light that follows visitors in.
+  // the fog that closes over the plot, the wandering soul that drifts the dirt
+  // track as its wisp and lunges at visitors who stir the graves, flickering
+  // incense flames on the ritual graves, and a cold light that follows
+  // visitors in.
   const cemeteryWispMeshes: Mesh[] = []
   const cemeteryWispOffsets: [number, number, number][] = []
   const cemeteryGlowMats: StandardMaterial[] = []
   let cemeteryLight: PointLight | undefined
   let cemeteryActive = false
   let cemeteryFrameAt = 0
+  // The wandering soul's position and mood. Step rules live in ./cemetery;
+  // animateCemetery drives them with the visitor's spot and reports a catch
+  // to the lobby, which walks the visitor back to the gate.
+  let cemeterySoul = newSoulState()
+  let cemeterySoulAt = 0
+  // White smoke plumes for the incense sticks planted at the ritual graves
+  // (three puffs each); the bit mask comes from the UI through
+  // setCemeteryIncense.
+  const cemeterySmoke: Mesh[] = []
+  const cemeterySmokeBase: [number, number, number][] = []
+  let cemeteryIncense = 0
+  function setCemeteryIncense(mask: number) {
+    const next = mask & 7
+    // Leaving the plot clears the sticks; the soul starts over from its grave.
+    if (next === 0 && cemeteryIncense !== 0) cemeterySoul = newSoulState()
+    cemeteryIncense = next
+  }
 
-  // Reserved cemetery island: bare land kept empty for the future cemetery,
-  // fenced on all four sides with a gate square-on to the footbridge. The
-  // bridge is the only way across the sea channel from the west land; the
-  // gravel path runs from the west-land shore, over the bridge, through
-  // the gate to the plot middle. The interior stays open ground.
+  // Nghĩa trang Bình Minh: the whole island walled off under the fog. An iron
+  // gate hangs open between two stone posts; a dirt track winds between rows
+  // of broken graves, past a crypt and on to the old well; dead cypresses
+  // stand in the mist. The wisp, the cold light and the fog itself are driven
+  // by animateCemetery.
   {
     const landX = (cemeteryLand.x0 + cemeteryLand.x1) / 2
     const landZ = (cemeteryLand.z0 + cemeteryLand.z1) / 2
-    block('#7d8f66', landX, 0.015, landZ, cemeteryLand.x1 - cemeteryLand.x0, 0.02, cemeteryLand.z1 - cemeteryLand.z0)
-    // Approach path on the west-land shore, bridge deck, then the island
-    // path from the bridge foot through the gate into the plot.
+    const landW = cemeteryLand.x1 - cemeteryLand.x0
+    const landD = cemeteryLand.z1 - cemeteryLand.z0
+    // Dark moss ground with a colder rim under the fence.
+    block('#3f4a3a', landX, 0.015, landZ, landW, 0.02, landD)
+    block('#35402f', landX, 0.028, landZ, landW - 1.4, 0.012, landD - 1.4)
+    // Approach path on the west-land shore, the bridge deck, then the dirt
+    // track winding in through the gate and round to the old well.
     block('#c9bb9c', cemeteryGateX, 0.03, -3, 3, 0.02, 14)
-    block('#c9bb9c', cemeteryGateX, 0.03, -28, 3, 0.02, 24)
+    for (let leg = 1; leg < cemeteryPath.length; leg++) {
+      const from = cemeteryPath[leg - 1]
+      const to = cemeteryPath[leg]
+      const length = Math.hypot(to.x - from.x, to.z - from.z)
+      const steps = Math.max(1, Math.ceil(length / 0.8))
+      for (let step = 0; step <= steps; step++) {
+        const t = step / steps
+        const x = from.x + (to.x - from.x) * t
+        const z = from.z + (to.z - from.z) * t
+        const shade = (leg + step) % 3
+        block(shade === 0 ? '#5a5142' : shade === 1 ? '#514838' : '#4b4437', x, 0.036, z, 1.4, 0.016, 1.4)
+      }
+    }
     const bridgeX = (cemeteryBridge.x0 + cemeteryBridge.x1) / 2
     const bridgeZ = (cemeteryBridge.z0 + cemeteryBridge.z1) / 2
     const bridgeLen = cemeteryBridge.z1 - cemeteryBridge.z0
@@ -282,50 +318,266 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         block('#8a5a3b', railX, 0.48, cemeteryBridge.z0 + (bridgeLen * post) / 4, 0.14, 0.95, 0.14)
       }
     }
+    // The perimeter fence: mossy stone rails on timber posts, open only at
+    // the gate in the north side.
     for (const fence of cemeteryFences) {
       const cx = (fence.x0 + fence.x1) / 2
       const cz = (fence.z0 + fence.z1) / 2
       const horizontal = fence.x1 - fence.x0 >= fence.z1 - fence.z0
       for (const railY of [0.55, 0.95]) {
-        block('#6d6a63', cx, railY, cz, fence.x1 - fence.x0, 0.07, fence.z1 - fence.z0)
+        block('#5f665c', cx, railY, cz, fence.x1 - fence.x0, 0.07, fence.z1 - fence.z0)
       }
-      const posts = Math.max(2, Math.round((horizontal ? fence.x1 - fence.x0 : fence.z1 - fence.z0) / 2.8))
+      block('#4b5f43', cx, 1.0, cz, fence.x1 - fence.x0 + 0.04, 0.05, fence.z1 - fence.z0 + 0.04)
+      const posts = Math.max(2, Math.round((horizontal ? fence.x1 - fence.x0 : fence.z1 - fence.z0) / 3.2))
       for (let i = 0; i <= posts; i++) {
         const t = i / posts
         const px = horizontal ? fence.x0 + (fence.x1 - fence.x0) * t : cx
         const pz = horizontal ? cz : fence.z0 + (fence.z1 - fence.z0) * t
-        block('#8a5a3b', px, 0.55, pz, 0.14, 1.1, 0.14)
+        block('#5d4a36', px, 0.6, pz, 0.16, 1.2, 0.16)
       }
     }
-    for (const side of [-1, 1]) {
-      block(stone, cemeteryGateX + side * 1.65, 0.9, cemeteryLand.z1, 0.42, 1.8, 0.42)
-      block('#8f8375', cemeteryGateX + side * 1.65, 1.86, cemeteryLand.z1, 0.56, 0.12, 0.56)
+    // The gate: two tall stone posts (plinth, shaft, cap and a carved block on
+    // top) and the wrought-iron leaves folded back along the inside of the
+    // fence, with the name board above the opening.
+    for (const post of cemeteryGatePosts) {
+      const px = (post.x0 + post.x1) / 2
+      const pz = (post.z0 + post.z1) / 2
+      block('#55524b', px, 0.3, pz, 0.92, 0.6, 0.92)
+      block('#8a867b', px, 1.55, pz, 0.68, 1.9, 0.68)
+      block('#a39e91', px, 2.58, pz, 0.92, 0.22, 0.92)
+      block('#6c6960', px, 2.82, pz, 0.44, 0.26, 0.44)
     }
-    signs.push(gymSign(scene, geometry, 'NGHĨA TRANG', '#cfd8c8', cemeteryGateX, 2.45, cemeteryLand.z1, 3.2, 0.55))
-    // Graves: earth mounds with leaning stones; the three ritual graves
-    // carry a flickering incense flame, the rest are older decoys.
-    for (const grave of cemeteryGraves) {
-      block('#6b4b32', grave.x, 0.09, grave.z, 2.2, 0.18, 3.2)
-      const stoneMesh = block('#9aa0a4', grave.x, 0.55, grave.z - 1.55, 0.9, 1.1, 0.22)
-      stoneMesh.rotation.x = -0.1
-      if (grave.ritual) {
-        block('#8d9aa8', grave.x + 0.7, 0.28, grave.z - 1.5, 0.32, 0.14, 0.32)
-        const glowMat = geometry.paint(`cemetery incense ${grave.x} ${grave.z}`, '#ff9a3c', 1.3)
+    const iron = '#22262c'
+    for (const side of [-1, 1]) {
+      const hingeX = cemeteryGateX + side * 1.85
+      const leafZ = cemeteryLand.z1 - 0.42
+      const leafX = hingeX + side * 1.05
+      for (const railY of [0.42, 1.66]) block(iron, leafX, railY, leafZ, 2.0, 0.08, 0.08)
+      for (let bar = 0; bar < 5; bar++) {
+        const bx = hingeX + side * (0.3 + bar * 0.38)
+        block(iron, bx, 1.04, leafZ, 0.07, 1.3, 0.07)
+        block('#3a4048', bx, 1.76, leafZ, 0.11, 0.16, 0.03)
+      }
+    }
+    block(iron, cemeteryGateX, 3.06, cemeteryLand.z1, 4.9, 0.14, 0.14)
+    signs.push(gymSign(scene, geometry, 'NGHĨA TRANG', '#cfd8c8', cemeteryGateX, 2.7, cemeteryLand.z1, 3.4, 0.56))
+    // Low mossy walls between the rows: stone stubs with a mossy cap.
+    for (const wall of cemeteryWalls) {
+      const wx = (wall.x0 + wall.x1) / 2
+      const wz = (wall.z0 + wall.z1) / 2
+      block('#6d7268', wx, 0.5, wz, wall.x1 - wall.x0, 1.0, wall.z1 - wall.z0)
+      block('#4e6344', wx, 1.04, wz, wall.x1 - wall.x0 + 0.08, 0.12, wall.z1 - wall.z0 + 0.08)
+    }
+    // Dry-stone fences: stacked field stones with a capstone, lower than the
+    // mossy walls, closing a few of the maze's shortcuts.
+    for (const fence of cemeteryStoneFences) {
+      const fx = (fence.x0 + fence.x1) / 2
+      const fz = (fence.z0 + fence.z1) / 2
+      const alongX = fence.x1 - fence.x0 >= fence.z1 - fence.z0
+      const length = alongX ? fence.x1 - fence.x0 : fence.z1 - fence.z0
+      const stones = Math.max(2, Math.round(length / 0.55))
+      for (let i = 0; i < stones; i++) {
+        const along = -length / 2 + (i + 0.5) * (length / stones)
+        const sx = alongX ? fx + along : fx
+        const sz = alongX ? fz : fz + along
+        const tall = i % 3 === 0
+        block(tall ? '#7c7d74' : '#8b8c82', sx, 0.34, sz, alongX ? 0.5 : 0.62, 0.68, alongX ? 0.62 : 0.5)
+        block('#6a6b62', sx, 0.74, sz, alongX ? 0.44 : 0.56, 0.18, alongX ? 0.56 : 0.44)
+      }
+    }
+    // The crypt: a squat stone tomb on a plinth, cornice, stepped slab roof,
+    // a dark doorway facing the track and a carved urn beside it.
+    {
+      const cryptX = (cemeteryCrypt.x0 + cemeteryCrypt.x1) / 2
+      const cryptZ = (cemeteryCrypt.z0 + cemeteryCrypt.z1) / 2
+      const cryptW = cemeteryCrypt.x1 - cemeteryCrypt.x0
+      const cryptD = cemeteryCrypt.z1 - cemeteryCrypt.z0
+      block('#595951', cryptX, 0.18, cryptZ, cryptW + 1.0, 0.36, cryptD + 1.0)
+      block('#84877d', cryptX, 1.66, cryptZ, cryptW, 3.0, cryptD)
+      block('#6f7268', cryptX, 3.32, cryptZ, cryptW + 0.5, 0.28, cryptD + 0.5)
+      block('#5f6259', cryptX, 3.74, cryptZ, cryptW + 0.1, 0.6, cryptD + 0.1)
+      block('#4f5249', cryptX, 4.16, cryptZ, cryptW - 1.2, 0.32, cryptD - 1.2)
+      block('#3a3d36', cryptX, 4.48, cryptZ, 0.5, 0.44, 0.5)
+      block('#12181a', cemeteryCrypt.x1 - 0.05, 1.32, cryptZ, 0.12, 2.3, 1.2)
+      block('#8b8e84', cemeteryCrypt.x1 + 0.02, 2.56, cryptZ, 0.12, 0.3, 1.6)
+      block('#4e5149', cemeteryCrypt.x1 + 0.34, 0.24, cryptZ, 0.66, 0.2, 1.8)
+      block('#75786d', cemeteryCrypt.x1 + 0.2, 0.72, cryptZ - 1.56, 0.34, 0.62, 0.34)
+      block('#6b6e63', cemeteryCrypt.x1 + 0.2, 1.08, cryptZ - 1.56, 0.46, 0.14, 0.46)
+    }
+    // The old well: a ring of mossy stones, black water, two posts, a little
+    // shingle roof, a rope and a bucket.
+    {
+      const wellX = (cemeteryWell.x0 + cemeteryWell.x1) / 2
+      const wellZ = (cemeteryWell.z0 + cemeteryWell.z1) / 2
+      for (let stone = 0; stone < 10; stone++) {
+        const angle = (stone / 10) * Math.PI * 2
+        block('#6f7368', wellX + Math.cos(angle) * 0.72, 0.44, wellZ + Math.sin(angle) * 0.72, 0.46, 0.88, 0.46)
+      }
+      block('#10161a', wellX, 0.34, wellZ, 1.2, 0.06, 1.2)
+      block('#4b5f43', wellX, 0.9, wellZ, 1.86, 0.08, 1.86)
+      for (const side of [-1, 1]) block('#4a3a2c', wellX + side * 0.82, 1.5, wellZ, 0.16, 2.4, 0.16)
+      block('#4a3a2c', wellX, 2.74, wellZ, 2.1, 0.16, 0.16)
+      block('#333a33', wellX, 2.94, wellZ, 2.6, 0.14, 1.5)
+      block('#2b332c', wellX, 3.06, wellZ, 2.0, 0.12, 1.1)
+      block('#c9b48a', wellX, 2.1, wellZ, 0.05, 1.3, 0.05)
+      block('#5a4632', wellX, 1.34, wellZ, 0.38, 0.4, 0.38)
+    }
+    // The dry well: a cracked ring of field stones round a plugged shaft,
+    // one stone fallen out of the rim.
+    {
+      const dryX = (cemeteryDryWell.x0 + cemeteryDryWell.x1) / 2
+      const dryZ = (cemeteryDryWell.z0 + cemeteryDryWell.z1) / 2
+      for (let stone = 0; stone < 9; stone++) {
+        if (stone === 6) continue
+        const angle = (stone / 9) * Math.PI * 2
+        const height = stone % 2 ? 0.7 : 0.62
+        block(stone % 3 ? '#6a6d62' : '#585b52', dryX + Math.cos(angle) * 0.7, height / 2 + 0.06, dryZ + Math.sin(angle) * 0.7, 0.42, height, 0.42)
+      }
+      block('#20221e', dryX, 0.1, dryZ, 1.06, 0.1, 1.06)
+      block('#4b4a42', dryX, 0.19, dryZ, 0.7, 0.12, 0.7)
+      const loose = block('#7e8076', dryX - 1.06, 0.2, dryZ + 0.5, 0.42, 0.4, 0.42)
+      loose.rotation.z = 0.5
+    }
+    // Walk-through crypts: low stone chambers with a doorway at each end, the
+    // stone coffin inside and a slab roof split by a crack. The walker steps
+    // in through a doorway, rounds the coffin and comes out the far side.
+    {
+      const cryptWall = wallThickness * 0.8
+      for (const shell of cemeteryCrypts) {
+        const walls = shell.walls
+        const outer = {
+          x0: Math.min(...walls.map(({ x0 }) => x0)), x1: Math.max(...walls.map(({ x1 }) => x1)),
+          z0: Math.min(...walls.map(({ z0 }) => z0)), z1: Math.max(...walls.map(({ z1 }) => z1)),
+        }
+        const cx = (outer.x0 + outer.x1) / 2
+        const cz = (outer.z0 + outer.z1) / 2
+        block('#3a3c36', cx, 0.05, cz, outer.x1 - outer.x0, 0.1, outer.z1 - outer.z0)
+        for (const wall of walls) {
+          const wx = (wall.x0 + wall.x1) / 2
+          const wz = (wall.z0 + wall.z1) / 2
+          block('#7d8076', wx, 1.15, wz, wall.x1 - wall.x0, 2.3, wall.z1 - wall.z0)
+          block('#4d6345', wx, 2.34, wz, wall.x1 - wall.x0 + 0.06, 0.1, wall.z1 - wall.z0 + 0.06)
+        }
+        for (const door of shell.doors) {
+          const across = door.side === 'north' || door.side === 'south'
+          const dx = across ? door.at : door.side === 'east' ? outer.x1 - cryptWall / 2 : outer.x0 + cryptWall / 2
+          const dz = across ? (door.side === 'north' ? outer.z1 - cryptWall / 2 : outer.z0 + cryptWall / 2) : door.at
+          block('#9a9d92', dx, 2.26, dz, across ? door.width + 0.3 : cryptWall + 0.06, 0.24, across ? cryptWall + 0.06 : door.width + 0.3)
+        }
+        const roofW = outer.x1 - outer.x0 - 0.5
+        const roofD = outer.z1 - outer.z0 - 0.5
+        const roofA = block('#6f7268', cx - 0.1, 2.62, cz - roofD / 4, roofW, 0.22, roofD / 2 - 0.1)
+        roofA.rotation.x = 0.04
+        const roofB = block('#63665c', cx + 0.1, 2.7, cz + roofD / 4, roofW, 0.22, roofD / 2 - 0.1)
+        roofB.rotation.x = -0.05
+        const coffin = shell.interiorWall
+        const coffinX = (coffin.x0 + coffin.x1) / 2
+        const coffinZ = (coffin.z0 + coffin.z1) / 2
+        block('#5c5f56', coffinX, 0.34, coffinZ, coffin.x1 - coffin.x0, 0.44, coffin.z1 - coffin.z0)
+        block('#878a7f', coffinX, 0.72, coffinZ, coffin.x1 - coffin.x0 - 0.16, 0.34, coffin.z1 - coffin.z0 - 0.16)
+      }
+    }
+    // Dense curtains of mist across a few passages: stacked pale banks of fog
+    // that hide the far side of the lane but let the walker through.
+    {
+      const curtainMat = geometry.paint('cemetery mist curtain', '#cfdfe6', 0.9)
+      curtainMat.alpha = 0.34
+      curtainMat.disableLighting = true
+      for (const curtain of cemeteryMistCurtains) {
+        const cx = (curtain.x0 + curtain.x1) / 2
+        const cz = (curtain.z0 + curtain.z1) / 2
+        const alongX = curtain.x1 - curtain.x0 >= curtain.z1 - curtain.z0
+        const length = alongX ? curtain.x1 - curtain.x0 : curtain.z1 - curtain.z0
+        const banks = Math.max(2, Math.round(length / 0.95))
+        for (let i = 0; i < banks; i++) {
+          const along = -length / 2 + (i + 0.5) * (length / banks)
+          for (const [level, spread, lift] of [[0.75, 1.0, 1.0], [1.65, 1.28, 1.18], [2.5, 1.05, 1.12]] as const) {
+            const puff = geometry.ball(
+              `cemetery mist ${cx} ${cz} ${i} ${level}`,
+              alongX ? cx + along : cx, level * lift, alongX ? cz : cz + along,
+              alongX ? 0.9 : 1.55 * spread, 1.25 * lift, alongX ? 1.55 * spread : 0.9,
+              curtainMat, 8,
+            )
+            puff.isPickable = false
+            extra.push(puff)
+          }
+        }
+      }
+    }
+    // Graves: rows of broken mounds; some stones still stand (most lean), the
+    // rest lie toppled over a sunken slab. The three ritual graves carry a
+    // flickering incense flame.
+    let grave = 0
+    for (const spot of cemeteryGraves) {
+      const lean = ((grave % 3) - 1) * 0.16
+      block('#4b3a2c', spot.x, 0.09, spot.z, 2.2, 0.18, 3.2)
+      if (grave % 4 === 3) {
+        const slab = block('#8a9096', spot.x, 0.24, spot.z - 0.4, 1.7, 0.16, 2.6)
+        slab.rotation.x = -0.13
+        block('#6b6f73', spot.x + 0.56, 0.34, spot.z - 1.5, 0.62, 0.3, 0.5)
+      } else {
+        const headstone = block('#9aa0a4', spot.x, 0.55, spot.z - 1.55, 0.9, 1.1, 0.22)
+        headstone.rotation.x = -0.1 + lean
+        block('#7f8488', spot.x, 0.16, spot.z + 1.42, 0.7, 0.28, 0.5)
+      }
+      if (spot.ritual) {
+        block('#8d9aa8', spot.x + 0.7, 0.28, spot.z - 1.5, 0.32, 0.14, 0.32)
+        const glowMat = geometry.paint(`cemetery incense ${spot.x} ${spot.z}`, '#ff9a3c', 1.3)
         cemeteryGlowMats.push(glowMat)
-        const glow = block('#ff9a3c', grave.x + 0.7, 0.48, grave.z - 1.5, 0.15, 0.32, 0.15)
+        const glow = block('#ff9a3c', spot.x + 0.7, 0.48, spot.z - 1.5, 0.15, 0.32, 0.15)
         glow.material = glowMat
       }
+      grave++
     }
-    // Dead cypresses at the corners: bare trunks under dark stacked tiers.
+    // The old stone in the middle of the plot, with the incense bowl at its
+    // foot: the visitor takes a stick here, lights it and carries it to a
+    // marked grave.
+    {
+      const steleX = (cemeteryStele.x0 + cemeteryStele.x1) / 2
+      const steleZ = (cemeteryStele.z0 + cemeteryStele.z1) / 2
+      block('#5d5f57', steleX, 0.18, steleZ, 1.9, 0.36, 1.3)
+      block('#8f9388', steleX, 0.95, steleZ + 0.1, 1.15, 1.5, 0.34)
+      block('#a9aca0', steleX, 1.78, steleZ + 0.1, 1.35, 0.24, 0.5)
+      block('#6c6f65', steleX, 1.94, steleZ + 0.1, 0.7, 0.16, 0.36)
+      for (let line = 0; line < 4; line++) {
+        block('#5e6158', steleX, 1.44 - line * 0.24, steleZ - 0.09, 0.72, 0.06, 0.02)
+      }
+      // The bowl of ash in front of the stone, with a few cold sticks in it.
+      block('#6f6455', steleX, 0.5, steleZ - 0.78, 0.86, 0.44, 0.6)
+      block('#3f3a33', steleX, 0.73, steleZ - 0.78, 0.66, 0.06, 0.44)
+      for (const side of [-0.18, 0.06, 0.22]) {
+        block('#d8c9a6', steleX + side, 0.9, steleZ - 0.78, 0.04, 0.34, 0.04)
+      }
+    }
+    // Smoke puffs for the planted incense sticks: three at each ritual grave,
+    // hidden until a stick is planted and then drifting up into the mist.
+    {
+      const smokeMat = geometry.paint('cemetery smoke', '#e8f2f4', 0.9)
+      smokeMat.alpha = 0.3
+      smokeMat.disableLighting = true
+      let ritual = 0
+      for (const spot of cemeteryGraves) {
+        if (!spot.ritual) continue
+        for (let puff = 0; puff < 3; puff++) {
+          const mesh = geometry.ball(`cemetery smoke ${ritual} ${puff}`, spot.x + 0.7, 0.8, spot.z - 1.5, 0.36, 0.4, 0.36, smokeMat, 8)
+          mesh.isPickable = false
+          mesh.setEnabled(false)
+          cemeterySmoke.push(mesh)
+          cemeterySmokeBase.push([spot.x + 0.7, 0.7, spot.z - 1.5])
+        }
+        ritual++
+      }
+    }
+    // Dead cypresses: bare trunks under dark stacked tiers.
     for (const tree of cemeteryTrees) {
       block('#4a3a2c', tree.x, 0.8, tree.z, 0.3, 1.6, 0.3)
       block('#24382a', tree.x, 1.95, tree.z, 1.6, 1.2, 1.6)
       block('#1f3024', tree.x, 2.85, tree.z, 1.1, 1.0, 1.1)
       block('#24382a', tree.x, 3.6, tree.z, 0.55, 0.9, 0.55)
     }
-    // The wandering wisp above the central grave: pale head and trailing
+    // The wandering wisp the soul shows itself as: pale head and trailing
     // skirt, two dark eyes and a small open mouth. Offsets are relative to
-    // the head centre; animateCemetery drifts the whole figure.
+    // the head centre; animateCemetery walks the whole figure with the soul.
     const wispMat = geometry.paint('cemetery wisp', '#cfe8ef', 0.75)
     wispMat.alpha = 0.78
     wispMat.disableLighting = true
@@ -342,10 +594,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     const wispMouth = geometry.ball('cemetery wisp mouth', -140, 1.52, -37.55, 0.17, 0.24, 0.06, wispDark, 8)
     cemeteryWispMeshes.push(wispMouth); cemeteryWispOffsets.push([0, -0.23, 0.45])
+    // A cold light that follows the visitor; the fog cuts it short so only a
+    // few metres of the plot are readable at a time.
     cemeteryLight = new PointLight('cemetery cold light', new Vector3(cemeteryGateX, 3, -30), scene)
     cemeteryLight.diffuse = Color3.FromHexString('#9fd4e8')
     cemeteryLight.intensity = 0
-    cemeteryLight.range = 17
+    cemeteryLight.range = 11
     cemeteryLight.setEnabled(false)
   }
 
@@ -2564,20 +2818,62 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  // Cemetery haunting animation: the wisp drifts its slow patrol around
-  // the central grave, ritual flames flicker, and the cold light follows
-  // whoever is on the island. Runs only near the island, throttled like
-  // the festival dock, and settles to a steady state when still.
-  function animateCemetery(now: number, x: number, z: number, still: boolean) {
+  // Cemetery haunting animation: dense cold fog closes over the whole island
+  // while a visitor stands in the plot (and lifts behind them), the wandering
+  // soul drifts the dirt track as its wisp and lunges at anyone who stirs a
+  // grave (onCatch walks them back to the gate), the ritual flames flicker,
+  // and the cold light follows whoever is on the island. The soul, wisp and
+  // flames step at 30 fps near the island; the fog blend eases on every frame
+  // and snaps with the motion reduced.
+  let cemeteryFog = 0
+  let cemeteryFogAt = 0
+  const cemeteryFogClear = new Color3()
+  let cemeteryFogClearDensity = 0.0044
+  const cemeteryFogTint = Color3.FromHexString('#18262c')
+  const cemeteryFogMix = new Color3()
+  function animateCemetery(now: number, x: number, z: number, still: boolean, onCatch?: () => void) {
+    // The 3D fog is keyed off the same stop zone as the dark overlay UI.
+    const inZone = x >= cemeteryZone.x0 && x <= cemeteryZone.x1 && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
+    const fogTarget = inZone ? 1 : 0
+    if (fogTarget > 0 || cemeteryFog > 0) {
+      const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
+      if (cemeteryFog === 0) {
+        cemeteryFogClear.copyFrom(scene.fogColor)
+        cemeteryFogClearDensity = scene.fogDensity
+      }
+      cemeteryFog = still ? fogTarget : cemeteryFog + (fogTarget - cemeteryFog) * Math.min(1, dt * 3.5)
+      if (Math.abs(fogTarget - cemeteryFog) < 0.002) cemeteryFog = fogTarget
+      if (cemeteryFog > 0) {
+        Color3.LerpToRef(cemeteryFogClear, cemeteryFogTint, cemeteryFog, cemeteryFogMix)
+        scene.fogColor.copyFrom(cemeteryFogMix)
+        scene.fogDensity = cemeteryFogClearDensity + (0.115 - cemeteryFogClearDensity) * cemeteryFog
+      } else {
+        scene.fogColor.copyFrom(cemeteryFogClear)
+        scene.fogDensity = cemeteryFogClearDensity
+      }
+    }
+    cemeteryFogAt = now
+    const fogMoving = fogTarget === 1 ? cemeteryFog < 1 : cemeteryFog > 0
     const visible = x >= cemeteryIsland.x0 - 6 && x <= cemeteryIsland.x1 + 6
       && z >= cemeteryIsland.z0 - 6 && z <= cemeteryIsland.z1 + 6
-    if (!visible && !cemeteryActive) return false
-    if (visible && now - cemeteryFrameAt < 33) return false
+    if (!visible && !cemeteryActive) return fogMoving
+    if (visible && now - cemeteryFrameAt < 33) return fogMoving
     cemeteryFrameAt = now
     cemeteryActive = visible
     const t = now * 0.001
-    const wx = -140 + Math.sin(t * 0.33) * 7
-    const wz = -38 + Math.cos(t * 0.21) * 4.5
+    if (visible) {
+      const dt = cemeterySoulAt ? (now - cemeterySoulAt) / 1000 : 0.033
+      const next = stepCemeterySoul(cemeterySoul, x, z, dt, {
+        graveAt: cemeteryGraveAt(x, z, cemeteryPlantedFromMask(cemeteryIncense)),
+        done: cemeteryIncense === 7,
+        still,
+      })
+      cemeterySoul = next
+      if (next.caught) onCatch?.()
+    }
+    cemeterySoulAt = now
+    const wx = cemeterySoul.x
+    const wz = cemeterySoul.z
     const wy = 1.75 + Math.sin(now / 650) * 0.22
     for (let i = 0; i < cemeteryWispMeshes.length; i++) {
       const offset = cemeteryWispOffsets[i]
@@ -2587,15 +2883,34 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const flicker = still ? 1.25 : 1.15 + 0.5 * Math.sin(now / 90 + i * 1.7)
       cemeteryGlowMats[i].emissiveColor.set(flicker, flicker * 0.6, flicker * 0.24)
     }
+    // A planted incense stick smokes: three pale puffs climb from its grave
+    // and thin out as they rise into the mist.
+    for (let i = 0; i < cemeterySmoke.length; i++) {
+      const grave = (i / 3) | 0
+      const puff = i - grave * 3
+      const mesh = cemeterySmoke[i]
+      const lit = visible && (cemeteryIncense & (1 << grave)) !== 0
+      mesh.setEnabled(lit)
+      if (!lit) continue
+      const base = cemeterySmokeBase[i]
+      const rise = still ? 0.45 : (t * 0.42 + puff / 3 + grave * 0.21) % 1
+      mesh.position.set(
+        base[0] + Math.sin(t * 1.4 + puff * 2.1 + grave) * 0.16 * rise,
+        base[1] + rise * 2.1,
+        base[2] + Math.cos(t * 1.1 + puff * 1.7) * 0.12 * rise,
+      )
+      mesh.scaling.setAll(0.5 + rise * 0.9)
+      mesh.visibility = (1 - rise) * (still ? 0.32 : 0.5)
+    }
     if (cemeteryLight) {
       cemeteryLight.setEnabled(visible)
       if (visible) {
         cemeteryLight.position.set(x, 3.1, z)
-        cemeteryLight.intensity = still ? 0.55 : 0.52 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)
+        cemeteryLight.intensity = still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)
       }
     }
-    return visible
+    return visible || fogMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, setCemeteryIncense, grandPrix: gpStats }
 }

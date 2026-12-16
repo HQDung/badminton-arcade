@@ -134,36 +134,116 @@ export const allotmentPlots: Rect[] = [
 ]
 // Residential lane house fronts.
 export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
-// The fenced cemetery plot (44 x 26 m) inside the island is kept bare for
-// the future cemetery; the gate in its north fence sits square-on to the
-// bridge at x=-140, so approach path, bridge and gate form one straight
-// walk in.
-export const cemeteryLand: Rect = { x0: -162.0, x1: -118.0, z0: -48.0, z1: -22.0 }
+// Nghĩa trang Bình Minh: the whole island behind a stone-and-iron fence,
+// lost in fog. The gate gap in the north fence sits square-on to the bridge
+// at x=-140, so the approach path, the bridge and the gate line up.
+export const cemeteryLand: Rect = { x0: -168.0, x1: -112.0, z0: -52.0, z1: -18.0 }
 export const cemeteryGateX = -140.0
+// The whole walled plot is the stop zone: the fog overlay, the 3D fog and
+// the whispers all key off this one rect.
+export const cemeteryZone: Rect = { x0: -167.5, x1: -112.5, z0: -51.5, z1: -17.5 }
+const cemeteryHalfW = (cemeteryLand.x1 - cemeteryLand.x0) / 2
+const cemeteryHalfD = (cemeteryLand.z1 - cemeteryLand.z0) / 2
+const cemeteryMidZ = (cemeteryLand.z0 + cemeteryLand.z1) / 2
 export const cemeteryFences: Rect[] = [
-  around(cemeteryGateX, cemeteryLand.z0, 22, 0.15),
-  around(cemeteryLand.x0, -35, 0.15, 13),
-  around(cemeteryLand.x1, -35, 0.15, 13),
-  around(-151.75, cemeteryLand.z1, 10.25, 0.15),
-  around(-128.25, cemeteryLand.z1, 10.25, 0.15),
+  around(cemeteryGateX, cemeteryLand.z0, cemeteryHalfW, 0.15),
+  around(cemeteryLand.x0, cemeteryMidZ, 0.15, cemeteryHalfD),
+  around(cemeteryLand.x1, cemeteryMidZ, 0.15, cemeteryHalfD),
+  around((cemeteryLand.x0 + cemeteryGateX - 1.5) / 2, cemeteryLand.z1, (cemeteryGateX - 1.5 - cemeteryLand.x0) / 2, 0.15),
+  around((cemeteryGateX + 1.5 + cemeteryLand.x1) / 2, cemeteryLand.z1, (cemeteryLand.x1 - cemeteryGateX - 1.5) / 2, 0.15),
 ]
-// Graves inside the plot: the three ritual graves the cemetery rite lights
-// incense on, three older decoy mounds, and the central grave the wandering
-// wisp haunts. Shared by the drawn mounds in city.ts and the rite in
-// cemetery.ts so stones and objectives cannot drift apart.
+// Two stone gate posts flank the bridge opening; the iron gate is folded
+// back against the inside of the fence from them.
+export const cemeteryGatePosts: Rect[] = [
+  around(cemeteryGateX - 1.85, cemeteryLand.z1, 0.3, 0.3),
+  around(cemeteryGateX + 1.85, cemeteryLand.z1, 0.3, 0.3),
+]
+// Just inside the gate: the route crosses the fence here, and the wandering
+// soul drops a visitor it catches back on this spot.
+export const cemeteryGateIn: Point = { x: cemeteryGateX, z: cemeteryLand.z1 - 2 }
+// The dirt track: one loop through the maze — in at the gate, west under the
+// gate wall, round the crypt, along the south row past the old well, north up
+// the east lane to the gap in the middle wall and back out past the old stone.
+// Drawn as cobbles in city.ts; walkable, and the soul drifts along it.
+export const cemeteryPath: readonly { x: number; z: number }[] = [
+  { x: -140.0, z: -18.6 }, { x: -140.0, z: -24.6 }, { x: -147.5, z: -26.1 },
+  { x: -152.0, z: -29.5 }, { x: -155.0, z: -34.0 }, { x: -154.5, z: -40.0 },
+  { x: -147.0, z: -41.0 }, { x: -141.5, z: -42.0 }, { x: -135.0, z: -42.5 },
+  { x: -129.0, z: -42.5 }, { x: -127.0, z: -41.0 }, { x: -127.0, z: -37.0 },
+  { x: -127.0, z: -33.0 }, { x: -129.5, z: -29.5 }, { x: -133.0, z: -25.5 },
+  { x: -136.5, z: -24.5 }, { x: -139.0, z: -22.0 },
+]
+// Low mossy walls that turn the rows of graves into a maze: long runs with
+// gaps as shortcuts and loops between them, and stubs hanging in the lanes as
+// dead ends. All of them (with the crypt, the wells, the old stone, the
+// stone fences and the crypt shells) are solids the walker bumps into.
+export const cemeteryWalls: Rect[] = [
+  around(-147.1, -21.5, 4.6, 0.28),   // run west of the gate
+  around(-136.15, -21.5, 1.35, 0.28), // run east of the gate
+  around(-156.15, -27.5, 4.65, 0.28), // west middle run
+  around(-138.5, -27.5, 5.5, 0.28),   // centre middle run
+  around(-117.2, -27.5, 2.8, 0.28),   // east middle run
+  around(-151.0, -42.8, 2.2, 0.28),   // south-west run
+  around(-135.0, -40.5, 3.0, 0.28),   // south-centre run
+  around(-131.0, -45.0, 2.5, 0.28),   // south run beside the old well
+  around(-145.8, -23.3, 0.28, 1.0),   // stub beside the gate lane
+  around(-131.5, -33.5, 0.28, 1.6),   // stub in the middle row
+  around(-120.5, -35.5, 0.28, 1.6),   // stub on the east lane
+  around(-113.4, -27.5, 0.8, 0.28),   // closes the north end of the east lane
+]
+// Dry-stone fences: low walls of stacked field stone that close off a few of
+// the maze's shortcuts. Solids like the mossy walls.
+export const cemeteryStoneFences: Rect[] = [
+  around(-122.5, -24.5, 0.28, 1.4),
+  around(-158.5, -41.5, 1.8, 0.28),
+  around(-148.5, -49.5, 2.5, 0.28),
+  around(-128.3, -21.0, 1.4, 0.28),
+]
+// Dense curtains of mist lying across a few passages: they hide the way on,
+// but the walker passes straight through them. Not solids.
+export const cemeteryMistCurtains: Rect[] = [
+  around(-140.0, -23.4, 1.8, 0.8),
+  around(-125.5, -33.0, 2.0, 0.8),
+  around(-150.0, -38.5, 0.8, 1.6),
+]
+export const cemeteryCrypt: Rect = around(-160.5, -36.5, 3.0, 2.2)
+export const cemeteryWell: Rect = around(-125.0, -46.0, 0.95, 0.95)
+// The dry well: a cracked stone ring on the south-west side, drained long
+// ago. A solid, like the old well.
+export const cemeteryDryWell: Rect = around(-146.5, -36.5, 0.95, 0.95)
+// The old stone in the middle of the plot, with the incense bowl at its foot.
+export const cemeteryStele: Rect = around(-140.0, -34.5, 0.8, 0.45)
+// Graves inside the plot: rows of broken mounds the track winds between.
+// The three ritual graves carry a flickering incense flame; the rest fell
+// in long ago. The central grave is the one the wandering wisp haunts.
+// Shared with the drawn mounds in city.ts so stones and the plan cannot
+// drift apart.
 export const cemeteryGraves: readonly { x: number; z: number; ritual: boolean }[] = [
-  { x: -150, z: -28, ritual: true },
-  { x: -130, z: -34, ritual: true },
-  { x: -146, z: -43, ritual: true },
-  { x: -122, z: -28, ritual: false },
-  { x: -156, z: -40, ritual: false },
-  { x: -124, z: -44, ritual: false },
-  { x: -140, z: -38, ritual: false },
+  { x: -161.0, z: -22.5, ritual: true },
+  { x: -157.0, z: -24.5, ritual: false },
+  { x: -153.5, z: -22.0, ritual: false },
+  { x: -133.0, z: -21.5, ritual: false },
+  { x: -128.5, z: -24.0, ritual: false },
+  { x: -124.5, z: -20.5, ritual: false },
+  { x: -162.5, z: -28.0, ritual: false },
+  { x: -147.0, z: -33.0, ritual: false },
+  { x: -146.0, z: -28.5, ritual: true },
+  { x: -143.0, z: -32.5, ritual: false },
+  { x: -136.5, z: -35.5, ritual: false },
+  { x: -129.5, z: -34.5, ritual: false },
+  { x: -121.5, z: -31.5, ritual: false },
+  { x: -124.5, z: -39.5, ritual: true },
+  { x: -155.0, z: -42.5, ritual: false },
+  { x: -141.5, z: -46.5, ritual: false },
+  { x: -130.0, z: -49.5, ritual: false },
+  { x: -162.0, z: -45.0, ritual: false },
+  { x: -140.0, z: -38.0, ritual: false },
 ]
-// Dead cypresses at the plot corners; trunks are solids, drawn from the
-// same points in city.ts.
+// Dead cypresses at the corners and along the fence; trunks are solids,
+// drawn from the same points in city.ts.
 export const cemeteryTrees: readonly { x: number; z: number }[] = [
-  { x: -160, z: -24 }, { x: -120, z: -24 }, { x: -160, z: -46 }, { x: -120, z: -46 },
+  { x: -166, z: -20 }, { x: -114, z: -20 }, { x: -166, z: -50 }, { x: -114, z: -50 },
+  { x: -158, z: -19.8 }, { x: -121, z: -22.6 }, { x: -134, z: -48.2 }, { x: -151, z: -47 }, { x: -119.5, z: -38.5 },
 ]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
@@ -239,6 +319,69 @@ export const cityEnterables: CityEnterable[] = [
 ]
 // The apartment block was demolished for the arena; every other building is walls plus an open interior.
 export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls)]
+// Walk-through crypts of the cemetery maze: low stone tombs with a doorway in
+// each end, so the visitor steps in at one end, walks round the dead inside
+// and comes out the other side. The shell walls and the stone coffin inside
+// are solids; the doorways and the chamber are rooms on the open list.
+export type CemeteryCryptShell = {
+  interior: Rect
+  interiorWall: Rect
+  doorways: Rect[]
+  walls: Rect[]
+  doors: CityDoor[]
+}
+const cryptWall = wallThickness * 0.8
+function cryptDoorway(outer: Rect, door: CityDoor): Rect {
+  const half = door.width / 2
+  return door.side === 'north' ? { x0: door.at - half, x1: door.at + half, z0: outer.z1 - cryptWall, z1: outer.z1 } :
+    door.side === 'south' ? { x0: door.at - half, x1: door.at + half, z0: outer.z0, z1: outer.z0 + cryptWall } :
+    door.side === 'east' ? { x0: outer.x1 - cryptWall, x1: outer.x1, z0: door.at - half, z1: door.at + half } :
+    { x0: outer.x0, x1: outer.x0 + cryptWall, z0: door.at - half, z1: door.at + half }
+}
+function cryptShell(outer: Rect, doors: CityDoor[], interiorWall: Rect): CemeteryCryptShell {
+  const walls: Rect[] = []
+  const spans = (from: number, to: number, gaps: readonly (readonly [number, number])[]) => {
+    const out: [number, number][] = []
+    let at = from
+    for (const [g0, g1] of gaps.slice().sort((a, b) => a[0] - b[0])) {
+      if (g0 > at) out.push([at, g0])
+      at = Math.max(at, g1)
+    }
+    if (at < to) out.push([at, to])
+    return out
+  }
+  for (const side of ['north', 'south', 'east', 'west'] as const) {
+    const gaps = doors.filter((door) => door.side === side)
+      .map((door) => [door.at - door.width / 2, door.at + door.width / 2] as const)
+    if (side === 'north' || side === 'south') {
+      const z0 = side === 'north' ? outer.z1 - cryptWall : outer.z0
+      for (const [x0, x1] of spans(outer.x0 + cryptWall, outer.x1 - cryptWall, gaps)) walls.push({ x0, x1, z0, z1: z0 + cryptWall })
+    } else {
+      const x0 = side === 'east' ? outer.x1 - cryptWall : outer.x0
+      for (const [z0, z1] of spans(outer.z0 + cryptWall, outer.z1 - cryptWall, gaps)) walls.push({ x0, x1: x0 + cryptWall, z0, z1 })
+    }
+  }
+  return {
+    interior: inset(outer, cryptWall), interiorWall, doorways: doors.map((door) => cryptDoorway(outer, door)),
+    walls, doors,
+  }
+}
+export const cemeteryCrypts: CemeteryCryptShell[] = [
+  // South-east crypt: doors west and east, the stone coffin along its north side.
+  cryptShell(
+    { x0: -122.0, x1: -117.0, z0: -47.8, z1: -43.8 },
+    [{ side: 'west', at: -45.8, width: 1.5 }, { side: 'east', at: -45.8, width: 1.5 }],
+    around(-119.5, -44.6, 1.0, 0.45),
+  ),
+  // North-west crypt: doors north and south, the coffin off to the east side.
+  cryptShell(
+    { x0: -166.2, x1: -162.8, z0: -26.0, z1: -22.2 },
+    [{ side: 'north', at: -164.5, width: 1.5 }, { side: 'south', at: -164.5, width: 1.5 }],
+    around(-163.9, -24.1, 0.5, 0.5),
+  ),
+]
+// Every solid wall and stone of the crypts: the shells and the coffins inside.
+export const cemeteryCryptSolids: Rect[] = cemeteryCrypts.flatMap(({ walls, interiorWall }) => [...walls, interiorWall])
 // Counters and the reception desk inside the enterable buildings.
 export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
@@ -352,9 +495,9 @@ export const cityStops = {
   'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
   'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
   'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
-  // The whole fenced plot is the stop zone (like the race yard), so the
-  // haunting overlay and rite pill stay up anywhere inside the fence.
-  'nghia-trang': { x: -140.0, z: -25.0, bounds: around(-140.0, -35.0, 21, 12) },
+  // The whole walled plot is the stop zone (like the race yard), so the fog
+  // overlay and the whispers stay up anywhere inside the fence.
+  'nghia-trang': { x: -140.0, z: -25.0, bounds: cemeteryZone },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -391,6 +534,8 @@ export const citySolids: Rect[] = [
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
+  ...cemeteryGatePosts, ...cemeteryWalls, ...cemeteryStoneFences, ...cemeteryCryptSolids,
+  cemeteryCrypt, cemeteryWell, cemeteryDryWell, cemeteryStele,
   ...cemeteryTrees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
 ]
 
@@ -473,7 +618,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway), ...cemeteryCrypts.flatMap(({ interior, doorways }) => [interior, ...doorways])] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -662,7 +807,6 @@ function cityRoute(from: Point, to: Point): Point[] {
   const inCemeteryZone = (point: Point) => point.x >= cemeteryIsland.x0 && point.x <= cemeteryIsland.x1
     && point.z >= cemeteryIsland.z0 && point.z <= cemeteryIsland.z1
   const bridgeNorth: Point = { x: cemeteryGateX, z: -6 }
-  const cemeteryGateIn: Point = { x: cemeteryGateX, z: cemeteryLand.z1 - 2 }
   const northRouteLand: Rect = { ...cityRouteLand, z0: cityWestLand.z0 }
   if (inCemeteryZone(to) && !inCemeteryZone(from)) {
     const head = onBridgeSide(from)

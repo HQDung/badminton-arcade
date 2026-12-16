@@ -1,9 +1,7 @@
 import { Curve3 } from '@babylonjs/core/Maths/math.path'
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateTube } from '@babylonjs/core/Meshes/Builders/tubeBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import type { RigSource } from './athlete'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { poseDuck } from './character.hot'
@@ -71,16 +69,6 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
   blockBeam('stored racket shaft', start, collar, 0.024, fabric).parent = anchor
   blockBeam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
   box('racket butt cap', tip.x, tip.y, tip.z, 0.066, 0.036, 0.062, trim).parent = anchor
-}
-
-const stride = 1.06
-const unitPhase = (distance: number) => (distance / stride) % 1
-
-// During the support half the foot travels backward at exactly walking speed.
-function footStep(phase: number, lift: number) {
-  if (phase < 0.5) return { z: stride * (phase - 0.25), y: 0 }
-  const t = (phase - 0.5) * 2
-  return { z: stride * (0.25 - 0.5 * t * t * (3 - 2 * t)), y: lift * Math.sin(Math.PI * t) }
 }
 
 export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode,
@@ -178,34 +166,4 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
   }
   walk(0, false)
   return { root, walk }
-}
-
-// A local walking pose drives the existing skinned athlete without changing the match rig.
-export function makeLobbyHumanPose(update: (pose: RigSource) => void) {
-  const arm = () => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
-  const pose: RigSource = {
-    pelvis: Vector3.Zero(), torso: Quaternion.Identity(), racketPosition: Vector3.Zero(),
-    racketRotation: Quaternion.Identity(), racketArm: arm(), offArm: arm(),
-    legs: [0, 1].map(() => ({ hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 })),
-  }
-  return (distance: number, moving: boolean) => {
-    const phase = unitPhase(distance)
-    const swing = moving ? Math.cos(phase * Math.PI * 2) : 0
-    pose.pelvis.set(swing * 0.02, 0.972 + 0.013 * Math.abs(swing), 0)
-    Quaternion.FromEulerAnglesToRef(0, swing * 0.10, swing * 0.035, pose.torso)
-    pose.racketPosition.set(0.31, 1.03, -0.04 + swing * 0.064)
-    Quaternion.FromEulerAnglesToRef(-0.16, 0.15, -0.17, pose.racketRotation)
-    pose.racketArm.shoulder.set(0.18, 1.40, 0)
-    pose.racketArm.elbow.set(0.30, 1.17, 0.12)
-    pose.racketArm.hand.set(0.31, 0.97, -0.05)
-    pose.offArm.shoulder.set(-0.18, 1.40, 0)
-    pose.offArm.elbow.set(-0.29, 1.17, 0.04)
-    pose.offArm.hand.set(-0.25, 1.03, -0.025 - swing * 0.12)
-    pose.legs.forEach((leg, index) => {
-      const step = moving ? footStep((phase + index * 0.5) % 1, 0.12) : { y: 0, z: 0 }
-      leg.foot.set(index ? 0.13 : -0.13, step.y, step.z)
-      leg.yaw = index ? -0.12 : 0.12
-    })
-    update(pose)
-  }
 }

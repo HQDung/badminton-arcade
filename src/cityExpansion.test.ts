@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { cemeteryBridge, cemeteryBridgeRails, cemeteryFences, cemeteryGateX, cemeteryIsland, cemeteryLand, cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand, nearbyCityStop, parkLake, pierDeck, regions, route } from './walkmap'
+import {
+  cemeteryBridge, cemeteryBridgeRails, cemeteryCryptSolids, cemeteryCrypts, cemeteryDryWell, cemeteryFences,
+  cemeteryGateIn, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryMistCurtains, cemeteryPath,
+  cemeteryStele, cemeteryStoneFences, cemeteryWalls, cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand,
+  nearbyCityStop, parkLake, pierDeck, regions, route,
+} from './walkmap'
+import type { Rect } from './walkmap'
+
+const inPlot = (rect: Rect) => rect.x0 > cemeteryLand.x0 && rect.x1 < cemeteryLand.x1
+  && rect.z0 > cemeteryLand.z0 && rect.z1 < cemeteryLand.z1
+// Solids of the cemetery, to check no routed leg cuts through a wall.
+const plotSolids = citySolids.filter((rect) => rect.x1 > cemeteryIsland.x0 && rect.x0 < cemeteryIsland.x1
+  && rect.z1 > cemeteryIsland.z0 && rect.z0 < cemeteryIsland.z1)
+const blocked = (x: number, z: number) => plotSolids.some((rect) =>
+  x > rect.x0 - 0.2 && x < rect.x1 + 0.2 && z > rect.z0 - 0.2 && z < rect.z1 + 0.2)
 
 describe('city expansion shell', () => {
   it('opens the new west and north land as walkable', () => {
@@ -68,5 +82,95 @@ describe('city expansion shell', () => {
   it('walks into the nursing-home lobby through its east doorway', () => {
     expect(route({ x: -60, z: 28.9 }, { x: -75, z: 28.9 }, true).length).toBeGreaterThan(0)
     expect(route({ x: -20, z: 29 }, { x: -65, z: 27 }, true).length).toBeGreaterThan(0)
+  })
+
+  it('turns the cemetery into a maze of low walls, stone fences and built crypts', () => {
+    expect(cemeteryWalls.length).toBeGreaterThanOrEqual(10)
+    expect(cemeteryStoneFences.length).toBeGreaterThanOrEqual(3)
+    expect(cemeteryCrypts.length).toBeGreaterThanOrEqual(2)
+    for (const wall of [...cemeteryWalls, ...cemeteryStoneFences]) {
+      expect(inPlot(wall), JSON.stringify(wall)).toBe(true)
+      expect(citySolids).toContain(wall)
+    }
+    expect(inPlot(cemeteryDryWell)).toBe(true)
+    expect(citySolids).toContain(cemeteryDryWell)
+    // The dry well sits apart from the old stone and the old well.
+    expect(cemeteryDryWell.x1).toBeLessThan(cemeteryStele.x0)
+    expect(cemeteryDryWell.x0).toBeGreaterThan(cemeteryLand.x0)
+    for (const shell of cemeteryCrypts) {
+      expect(shell.doors.length).toBeGreaterThanOrEqual(2)
+      expect(shell.doorways.length).toBe(shell.doors.length)
+      expect(shell.interior.x1 - shell.interior.x0).toBeGreaterThan(1.8)
+      expect(shell.interior.z1 - shell.interior.z0).toBeGreaterThan(1.8)
+      expect(shell.interior.x0).toBeGreaterThan(cemeteryLand.x0)
+      expect(shell.interior.x1).toBeLessThan(cemeteryLand.x1)
+      expect(shell.interior.z0).toBeGreaterThan(cemeteryLand.z0)
+      expect(shell.interior.z1).toBeLessThan(cemeteryLand.z1)
+      for (const wall of shell.walls) expect(citySolids).toContain(wall)
+      for (const doorway of shell.doorways) expect(regions.open).toContain(doorway)
+      expect(regions.open).toContain(shell.interior)
+      // The stone coffin stands inside the chamber, with a lane round it.
+      expect(shell.interiorWall.x0).toBeGreaterThan(shell.interior.x0)
+      expect(shell.interiorWall.x1).toBeLessThan(shell.interior.x1)
+      expect(shell.interiorWall.z0).toBeGreaterThan(shell.interior.z0)
+      expect(shell.interiorWall.z1).toBeLessThan(shell.interior.z1)
+      expect(citySolids).toContain(shell.interiorWall)
+    }
+    expect(cemeteryCryptSolids.length).toBeGreaterThanOrEqual(cemeteryCrypts.length * 6)
+  })
+
+  it('hides a few passages behind curtains of mist the walker passes through', () => {
+    expect(cemeteryMistCurtains.length).toBeGreaterThanOrEqual(3)
+    for (const curtain of cemeteryMistCurtains) {
+      expect(inPlot(curtain)).toBe(true)
+      expect(citySolids).not.toContain(curtain)
+    }
+  })
+
+  it('routes from the gate to every corner of the maze without cutting through a wall', () => {
+    const ritualFronts = cemeteryGraves.filter(({ ritual }) => ritual)
+      .map((grave) => ({ x: grave.x, z: grave.z - 2.4 }))
+    const probes = [
+      { x: cemeteryGateIn.x, z: cemeteryGateIn.z },
+      { x: cemeteryGateX, z: cemeteryLand.z1 - 1.2 },
+      { x: -140.0, z: -35.6 }, // the bowl at the old stone
+      { x: -146.5, z: -38.4 }, // the foot of the dry well
+      { x: -152.0, z: -25.5 }, // the lane under the gate wall
+      { x: -165.0, z: -21.0 }, // the north-west corner
+      { x: -115.0, z: -20.0 }, // the north-east corner
+      { x: -114.0, z: -45.0 }, // the dead-end east lane
+      { x: -164.0, z: -48.0 }, // the south-west corner
+      { x: -149.0, z: -50.4 }, // behind the south stone fence
+      ...ritualFronts,
+      ...cemeteryCrypts.map(({ interior }) => ({ x: interior.x0 + 0.8, z: interior.z0 + 0.5 })),
+    ]
+    for (const probe of probes) {
+      expect(blocked(probe.x, probe.z), `probe ${JSON.stringify(probe)} sits in a wall`).toBe(false)
+      const path = route(cemeteryGateIn, probe, true)
+      expect(path.length, `no route to ${JSON.stringify(probe)}`).toBeGreaterThan(0)
+      const legs = [cemeteryGateIn, ...path]
+      for (let leg = 1; leg < legs.length; leg++) {
+        const a = legs[leg - 1]
+        const b = legs[leg]
+        const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1))
+        for (let step = 0; step <= steps; step++) {
+          const t = step / steps
+          const x = a.x + (b.x - a.x) * t
+          const z = a.z + (b.z - a.z) * t
+          expect(blocked(x, z), `leg ${leg} cuts through a wall at ${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(false)
+        }
+      }
+    }
+  })
+
+  it('keeps the dirt track a loop round the maze', () => {
+    expect(cemeteryPath.length).toBeGreaterThan(12)
+    const first = cemeteryPath[0]
+    const last = cemeteryPath[cemeteryPath.length - 1]
+    expect(Math.hypot(last.x - first.x, last.z - first.z)).toBeLessThan(5)
+    const xs = cemeteryPath.map(({ x }) => x)
+    const zs = cemeteryPath.map(({ z }) => z)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(20)
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(15)
   })
 })

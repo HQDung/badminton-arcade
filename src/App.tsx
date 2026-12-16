@@ -254,6 +254,8 @@ export function App() {
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
+  // Bumped whenever the cemetery soul catches the walker and drags them to the gate.
+  const [soulCaught, setSoulCaught] = useState(0)
   const [wallet, setWallet] = useState<Wallet>(() => {
     const saved = readSetting(xuStorageKey)
     return createWallet(saved === null ? undefined : Number(saved))
@@ -469,6 +471,7 @@ export function App() {
         },
       })
       controller.current = game
+      game.setCemeteryCatchListener?.(() => setSoulCaught((n) => n + 1))
       game.setMuted(settings.current.mute)
       game.setReducedMotion(settings.current.reduce)
       game.setBestStreak(bestStreakRef.current)
@@ -2004,7 +2007,10 @@ export function App() {
               onToast={notify}
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
-              stamps={stampBook} />
+              stamps={stampBook}
+              player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
+              onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
+              soulCaught={soulCaught} />
             {pill}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
