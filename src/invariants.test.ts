@@ -26,7 +26,7 @@ import type { HotParticle } from './voxelParticles.hot'
 import { computeJoystick, joystickWorldMove } from './joystick'
 import { lilacGrip, readGrip, trailPaletteForGrip } from './grip'
 import { aimGiantShuttle } from './giantShuttle.hot'
-import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { cameraBlend, presentationAge, smoothStep } from './highlight'
 import { strokePhases } from './stroke'
@@ -713,6 +713,21 @@ describe('implicit invariants — lobby, walkway and court geometry (src/walkmap
       expect(clip).toBeLessThanOrEqual(1)
       expect(clipCamera(from, { x: delta.x * 4, z: delta.z * 4 }, true)).toBeLessThanOrEqual(clip + 1e-12)
     }
+  })
+
+  it('holds the camera under the nursing-home door header, the plaza-arch rule (W9)', () => {
+    const nursing = cityEnterables.find((entry) => entry.id === 'nursing')!
+    const inside = nursing.interior.x1 - 3.8
+    const doorZ = nursing.door.at
+    // Stepping in: the camera is still outside (east), the sightline crosses the
+    // door plane inside the opening, so the camera drops under the lintel.
+    expect(cityGateCameraHeight(inside, doorZ, 6.3, 0, 4.67)).toBeCloseTo(2.15, 9)
+    // Crossing the facade away from the door belongs to the wall blockers.
+    expect(cityGateCameraHeight(inside, doorZ - 5, 6.3, 0, 4.67)).toBe(4.67)
+    // Far from every city door the rule changes nothing.
+    expect(cityGateCameraHeight(-30, 29, 6.3, 0, 4.67)).toBe(4.67)
+    // A camera already under the header keeps its height.
+    expect(cityGateCameraHeight(inside, doorZ, 6.3, 0, 1.8)).toBe(1.8)
   })
 
   it('raises the gangway from dock to deck and keeps the ship entry walkable (W10–W11)', () => {

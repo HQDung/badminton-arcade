@@ -52,7 +52,9 @@ class SunsetHaze extends MaterialPluginBase {
 // Radius must stay well beyond the sky track's farthest camera excursion
 // (~180 m past the west hairpin), or the dome surface crosses the view and
 // cuts the scene in half there.
-export function makeSunsetSkyDome(scene: Scene, radius = 360, centerY = 0, centerZ = 0) {
+export const skyDomeRadius = 360
+
+export function makeSunsetSkyDome(scene: Scene, radius = skyDomeRadius, centerY = 0, centerZ = 0) {
   const tex = new DynamicTexture('sunset spherical sky', { width: 16, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
   const ctx = tex.getContext()
   const grad = ctx.createLinearGradient(0, 0, 0, 512)

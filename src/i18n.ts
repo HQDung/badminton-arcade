@@ -39,7 +39,7 @@ type Widen<T> =
   T
 
 export type StopCopy = { label: string; pill: string; tagline: string }
-export type NpcCopy = { name: string; lines: readonly [string, string] }
+export type NpcCopy = { name: string; lines: readonly [string, string]; action?: string; after?: string }
 export type PhoCopy = { name: string; gossip: string }
 
 const en = {
@@ -321,6 +321,12 @@ const en = {
     juice: 'Drink Orange Juice',
     fish: 'Fish',
     fishingSpot: 'Fishing Spot',
+    activities: 'Choose an activity',
+    quickDetail: 'Solo vs Kiki',
+    dockDetail: 'Solo or online',
+    fishDetail: 'Sunset Catch',
+    race: 'Wheelchair Race',
+    raceDetail: 'Grand Prix · Bình Minh',
     quickPlay: 'Quick Play',
     shipCourt: 'Ship Court',
     goingTo: (place: string) => `On the way to ${place}…`,
@@ -367,6 +373,8 @@ const en = {
     prize: (xu: number) => `Prize +${xu} Xu`,
     best: (lap: string, total: string) => `Best lap ${lap} · Total ${total}`,
     newBest: 'New best time!',
+    rewardLabel: 'Prize',
+    personalBest: (time: string) => `Personal best · ${time}`,
     quitAria: 'Pause the race',
     quit: 'Quit',
     hintSteer: '← → steer',
@@ -621,6 +629,9 @@ const en = {
       'co-lan': { label: 'Cô Lan', pill: 'Talk', tagline: '' },
       'chu-bay': { label: 'Chú Bảy', pill: 'Talk', tagline: '' },
       'nghia-trang': { label: 'Cemetery', pill: 'Enter the cemetery', tagline: 'A burial island lost in fog across the bridge' },
+      'cu-an': { label: 'Dining table', pill: 'Pull up a chair', tagline: 'Lunch at the home' },
+      'cu-tap': { label: 'Tai chi corner', pill: 'Join the stretches', tagline: 'Morning exercise' },
+      'cu-che': { label: 'Tea corner', pill: 'Hear the gossip', tagline: 'Tea and news' },
     } as Record<CityStop, StopCopy>,
     items: {
       'nuoc-cam': 'Orange juice',
@@ -652,6 +663,24 @@ const en = {
       keeper: { name: 'Anh Tuấn', lines: ['Time the smash right and it flies far.', 'Join me for table tennis when you are free.'] },
       'co-lan': { name: 'Cô Lan', lines: ['This neighbourhood is lively every afternoon.', 'Come by my house for tea.'] },
       'chu-bay': { name: 'Chú Bảy', lines: ['I just fixed the roof again.', 'My cat has run off again.'] },
+      'cu-an': {
+        name: 'Cụ Bảy',
+        lines: ['Slurp! Seven bowls in and I am still hungry.', 'Somebody sneaked the last dumpling. I saw nothing.'],
+        action: 'Slurp along',
+        after: 'Bảy slurps in perfect rhythm and the whole table joins in.',
+      },
+      'cu-tap': {
+        name: 'Cụ Chín',
+        lines: ['Breathe in... now push the air, very slowly.', 'My knees are still holding. Tai chi works miracles.'],
+        action: 'Copy the pose',
+        after: 'You push the air slowly. Chín nods: not bad for a beginner.',
+      },
+      'cu-che': {
+        name: 'Cụ Năm',
+        lines: ['Did you hear about Ông Tư and his chess piece?', 'Pull up a stool: the tea is hot and the news is hotter.'],
+        action: 'Lean in for the scoop',
+        after: 'Năm lowers her voice: and then he... no, not yet.',
+      },
     } as Record<NpcId, NpcCopy>,
     quests: {
       bread: 'Buy a bánh mì on the food street',
@@ -988,6 +1017,12 @@ const vi: Copy = {
     juice: 'Uống nước cam',
     fish: 'Câu cá',
     fishingSpot: 'Bến câu',
+    activities: 'Chọn hoạt động',
+    quickDetail: 'Một mình với Kiki',
+    dockDetail: 'Một mình hoặc trực tuyến',
+    fishDetail: 'Sunset Catch',
+    race: 'Đua xe lăn',
+    raceDetail: 'Grand Prix · Bình Minh',
     quickPlay: 'Chơi nhanh',
     shipCourt: 'Sân trên tàu',
     goingTo: (place: string) => `Đang tới ${place}…`,
@@ -1034,6 +1069,8 @@ const vi: Copy = {
     prize: (xu: number) => `Thưởng +${xu} xu`,
     best: (lap: string, total: string) => `Vòng nhanh nhất ${lap} · Tổng ${total}`,
     newBest: 'Kỷ lục mới!',
+    rewardLabel: 'Thưởng',
+    personalBest: (time: string) => `Kỷ lục · ${time}`,
     quitAria: 'Tạm dừng cuộc đua',
     quit: 'Thoát',
     hintSteer: '← → lái',
@@ -1286,6 +1323,9 @@ const vi: Copy = {
       'co-lan': { label: 'Cô Lan', pill: 'Nói chuyện', tagline: '' },
       'chu-bay': { label: 'Chú Bảy', pill: 'Nói chuyện', tagline: '' },
       'nghia-trang': { label: 'Nghĩa trang', pill: 'Vào nghĩa trang', tagline: 'Nghĩa trang chìm trong sương, qua cầu' },
+      'cu-an': { label: 'Bàn ăn', pill: 'Ngồi ăn cùng', tagline: 'Giờ cơm ở viện' },
+      'cu-tap': { label: 'Góc tập dưỡng sinh', pill: 'Tập cùng các cụ', tagline: 'Thể dục buổi sáng' },
+      'cu-che': { label: 'Góc trà', pill: 'Nghe chuyện phiếm', tagline: 'Trà và chuyện' },
     },
     items: {
       'nuoc-cam': 'Nước cam',
@@ -1317,6 +1357,24 @@ const vi: Copy = {
       keeper: { name: 'Anh Tuấn', lines: ['Đập cầu đúng lúc là bay xa lắm.', 'Rảnh thì đấu ping-pong với anh.'] },
       'co-lan': { name: 'Cô Lan', lines: ['Xóm này chiều nào cũng rộn ràng.', 'Ghé nhà cô uống trà nhé.'] },
       'chu-bay': { name: 'Chú Bảy', lines: ['Chú mới sửa lại mái nhà.', 'Con mèo nhà chú lại trốn mất rồi.'] },
+      'cu-an': {
+        name: 'Cụ Bảy',
+        lines: ['Húp! Bảy bát rồi mà bụng vẫn còn đói.', 'Ai vừa gắp cái bánh cuối? Ta không thấy gì hết.'],
+        action: 'Húp cùng cụ',
+        after: 'Bảy húp đúng nhịp, cả bàn ăn nối đuôi nhau húp theo.',
+      },
+      'cu-tap': {
+        name: 'Cụ Chín',
+        lines: ['Hít vào... rồi đẩy tay ra thật chậm.', 'Đầu gối còn khỏe chán, dưỡng sinh thần kỳ thật.'],
+        action: 'Tập theo cụ',
+        after: 'Bạn đẩy tay ra thật chậm. Chín gật gù: khá lắm, mới tập mà.',
+      },
+      'cu-che': {
+        name: 'Cụ Năm',
+        lines: ['Nghe chuyện ông Tư với con cờ chưa?', 'Kéo ghế ngồi đi, trà nóng mà chuyện còn nóng hơn.'],
+        action: 'Chen vào hóng',
+        after: 'Năm hạ giọng: rồi ổng... thôi, chưa nói được.',
+      },
     },
     quests: {
       bread: 'Mua bánh mì ở phố ẩm thực',

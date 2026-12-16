@@ -127,7 +127,7 @@ export function questChipText(state: QuestState, text: Copy = copyFor[defaultLoc
 }
 
 // --- People --------------------------------------------------------------
-export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper' | 'co-lan' | 'chu-bay'
+export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper' | 'co-lan' | 'chu-bay' | 'cu-an' | 'cu-tap' | 'cu-che'
 
 export function npcLine(npc: NpcId, turn: number, text: Copy = copyFor[defaultLocale]): string {
   return text.city.npc[npc].lines[Math.abs(Math.floor(turn)) % 2]

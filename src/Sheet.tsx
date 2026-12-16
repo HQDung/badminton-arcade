@@ -113,8 +113,8 @@ export function Sheet({
       ref={ref}
       className={`sheet${className ? ` ${className}` : ''}`}
       data-placement={placement}
-      role="dialog"
-      aria-modal="true"
+      role={open ? 'dialog' : undefined}
+      aria-modal={open || undefined}
       aria-labelledby={typeof title === 'string' ? undefined : titleId}
       aria-label={typeof title === 'string' ? title : undefined}
       onClick={(event) => {

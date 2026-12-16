@@ -111,7 +111,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .brand { gap: 10px; }
 .brand h1 { margin: 0; font-size: clamp(17px, 4.6vw, 24px); line-height: 1; font-weight: 900; letter-spacing: -0.045em; }
 .subtitle { color: var(--honey); font-size: 10px; letter-spacing: 0.32em; font-weight: 850; }
-.brand-icon {
+.brand-icon, .activity-icon {
   display: block;
   width: 42px;
   height: 42px;
@@ -187,7 +187,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 @media (hover: hover) and (pointer: fine) {
   /* Desktop steers the lobby camera with the locked mouse: keep the stick for touch. */
-  .virtual-joystick { display: none; }
   .arcade[data-lobby="true"] canvas { cursor: pointer; }
 }
 .lobby-hint {
@@ -221,7 +220,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 /* Race result: the shared centre Sheet shows place, coins and one line. */
 .race-result-place { display: grid; gap: 6px; margin: 6px 0 8px; }
 .race-result-rank { font-size: clamp(28px, 7vw, 36px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: var(--lime); }
-.race-result-coins { font-size: 16px; font-weight: 800; color: #e8d27a; }
 .race-result-desc { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #c7d7cf; }
 .race-result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .race-result-actions .primary { width: auto; }
@@ -240,7 +238,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   z-index: 6;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.22) 0%, rgba(8, 24, 26, 0.5) 78%);
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.08) 0%, rgba(8, 24, 26, 0.3) 78%);
   pointer-events: none;
 }
 .race-countdown-inner { display: grid; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; }
@@ -270,71 +268,56 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-countdown-dot[data-on="true"] { background: var(--lime); box-shadow: 0 0 10px rgba(211, 246, 90, 0.7); }
 .race-countdown small { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #e8d27a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
 .race-countdown .race-countdown-kicker { color: var(--cream); font-size: 11px; }
-.race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
-.race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
-.race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
-/* Compact in-race chrome: a slim top-centre stack. The bar carries place and
-   lap large, the three progress dots and a small boost meter; the quit button
-   opens the pause sheet (never quits outright). Status conditions sit in their
-   own pills under the bar, so they never run together into one line.
-   The stack sits below the top button row (lobby zoom at the left and the
-   wallet pill at the right, both 44px tall ending at 56px). */
 .race-hud {
   position: absolute;
   z-index: 5;
-  top: calc(max(12px, var(--safe-top)) + 60px);
+  top: max(10px, var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  width: min(460px, calc(100% - 24px));
+  width: min(450px, calc(100% - 20px));
   display: grid;
   gap: 6px;
-  justify-items: stretch;
   pointer-events: none;
 }
 .race-hudbar {
-  position: relative;
-  display: grid;
-  gap: 5px;
-  padding: 6px 8px 8px 12px;
-  border: 1px solid #ffffff2e;
-  border-radius: 14px;
-  background: #102023d9;
-  color: #e8f2e2;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-.race-hud-main { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.race-place { font-size: 18px; font-weight: 900; line-height: 1; letter-spacing: -0.01em; color: var(--lime); white-space: nowrap; }
-.race-lap { font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; color: #f2e6cf; white-space: nowrap; }
-.race-quit {
-  margin-left: auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid #ff9e8c66;
-  background: #b8503fb3;
-  color: #fff;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 3px 3px 12px;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  background: #102023ed;
+  color: #f4f9e9;
+  font-size: 14px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.race-place { color: var(--lime); font-size: 16px; font-weight: 900; white-space: nowrap; }
+.race-wallet { position: relative; display: flex; align-items: center; gap: 4px; color: #ffdc79; }
+.race-wallet .wallet-floater { top: calc(100% + 25px); right: 0; padding: 3px 8px; border-radius: 12px; background: #102023ed; }
+.race-wallet .ui-icon { width: 17px; height: 17px; }
+.race-quit {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #ffffff29;
+  background: #ffffff14;
+  color: white;
   pointer-events: auto;
   touch-action: manipulation;
 }
-.race-hud-meters { display: flex; align-items: center; gap: 10px; padding-right: 4px; }
-.race-progress { position: relative; flex: 1; height: 8px; border-radius: 4px; background: #ffffff26; }
-.race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
-.race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
-.race-boost {
-  width: 72px;
-  height: 8px;
-  border-radius: 4px;
-  background: #ffffff26;
-  overflow: hidden;
-  flex: none;
+.race-progress { position: relative; flex: 1; height: 4px; margin: 0 4px; border-radius: 4px; background: #ffffff42; }
+.race-dot { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); border: 1px solid white; transform: translate(-50%, -50%); }
+.race-dot:nth-child(2) { top: -9px; background: #ff745b; }
+.race-dot:nth-child(3) { top: 13px; background: #499ff5; }
+.race-boost { display: grid; place-items: center; color: #91a3a3; }
+.race-boost[data-on="true"] { color: var(--lime); filter: drop-shadow(0 0 4px #d3f65a99); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .race-hud { left: max(10px, env(safe-area-inset-left)); transform: none; width: min(310px, calc(100% - 20px)); }
 }
-.race-boost-fill { display: block; width: 0%; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #d3f65a, #fff9c4); transition: width 140ms ease; }
-.race-boost[data-on="true"] .race-boost-fill { width: 100%; }
 .race-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .race-pill {
   padding: 4px 11px;
@@ -349,7 +332,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .race-pill[data-kind="underwater"] { color: #b8f1ff; border-color: #6fd9ef66; }
 .race-pill[data-kind="rock"], .race-pill[data-kind="edge"] { color: #ffe2a6; border-color: #ffcf6566; }
-.arcade[data-reduced="true"] .race-boost-fill { transition: none; }
 /* Stick hint during a race: only where the thumbstick itself shows
    (coarse pointers), floating just above it at the bottom-left. */
 .race-stick-hint {
@@ -649,10 +631,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .primary:not(:disabled):hover { background: #ffe9af; }
 .primary:disabled { cursor: wait; opacity: 0.6; }
 .game-menu-button {
-  position: absolute;
-  z-index: 9;
-  top: max(12px, var(--safe-top));
-  right: calc(max(12px, var(--safe-right)) + 52px);
+  position: relative;
   width: 44px;
   height: 44px;
   display: grid;
@@ -1278,7 +1257,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-cemetery-banner strong { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.14em; text-transform: uppercase; }
 
 /* --- Persistent coin HUD --- */
-.coin-hud { position: absolute; z-index: 6; top: 12px; right: 12px; display: flex; align-items: center; }
+.coin-hud { position: relative; display: flex; align-items: center; }
 .wallet-pill {
   position: relative;
   display: flex;
@@ -1420,14 +1399,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .arena-header {
   inset: calc(var(--hud-top) + 10px) max(10px, var(--safe-right)) auto max(10px, var(--safe-left));
-}
-.game-menu-button {
-  top: max(12px, var(--safe-top));
-  right: calc(max(12px, var(--safe-right)) + 52px);
-}
-.coin-hud {
-  top: max(12px, var(--safe-top));
-  right: max(12px, var(--safe-right));
 }
 .city-session-title {
   top: calc(max(12px, var(--safe-top)) + 52px);
@@ -1730,26 +1701,24 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .action-pill {
   position: absolute;
   z-index: 6;
-  left: 50%;
-  bottom: 132px;
-  transform: translateX(-50%);
+  bottom: calc(var(--safe-bottom) + 14px);
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   min-height: 48px;
   max-width: calc(100% - 24px);
-  padding: 0 20px;
+  padding: 6px 10px;
   border: 0;
   border-radius: 999px;
   background: var(--lime);
   color: #14210f;
-  font: 800 15px/1 system-ui, sans-serif;
-  white-space: nowrap;
+  font: 800 15px/1.15 system-ui, sans-serif;
   box-shadow: 0 6px 20px #0006;
   pointer-events: auto;
   transition: transform 120ms ease, background-color 120ms ease;
 }
-.action-pill:active { transform: translateX(-50%) scale(0.97); background: #c2e34e; }
+.action-pill:active { transform: scale(0.97); background: #c2e34e; }
 .action-pill .city-action-verb { color: inherit; font-weight: 850; }
 .action-pill .city-action-place { color: #14210fb0; font-size: 13px; font-weight: 700; }
 .arcade[data-reduced="true"] .action-pill { transition: none; }
@@ -1986,10 +1955,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   animation: coach-pulse 1.6s ease-in-out infinite;
 }
 .coach-pill {
-  left: 50%;
-  bottom: calc(132px + 56px);
-  transform: translateX(-50%);
-  animation: coach-bounce 1.4s ease-in-out infinite;
+  bottom: calc(var(--safe-bottom) + 76px);
 }
 .coach-pill .coach-tip::after {
   content: "";
@@ -2292,3 +2258,68 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   touch-action: manipulation;
 }
 .hub-notice button:active { background: #234849; }
+
+.activity-icon { width: 30px; height: 30px; }
+.activity-icon[data-activity="dock"] { background-position-x: 33.333%; }
+.activity-icon[data-activity="fish"] { background-position-x: 66.666%; }
+.activity-icon[data-activity="race"] { background-position-x: 100%; }
+.activities { display: grid; gap: 6px; }
+.activities button {
+  display: grid;
+  grid-template-columns: 30px 1fr 16px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--panel);
+  border: 1px solid var(--rim);
+  border-radius: 6px;
+  color: var(--cream);
+  font-size: 21px;
+}
+.activities strong { text-align: left; font-size: 14px; }
+.activities small { display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.activities button:active {
+  background: var(--foam);
+  border-color: white;
+  color: var(--night);
+}
+.activities button:active small { color: inherit; }
+.hud-tools {
+  position: absolute;
+  z-index: 9;
+  top: max(12px, var(--safe-top));
+  right: max(12px, var(--safe-right));
+  display: flex;
+  gap: 8px;
+}
+.room-chip-wrap { max-width: calc(100% - 192px - var(--safe-left) - var(--safe-right)); }
+.activities, .action-pill, .coach-pill {
+  position: absolute;
+  right: max(12px, var(--safe-right));
+  width: min(188px, 100% - 150px);
+}
+.activities {
+  bottom: calc(var(--safe-bottom) + 92px);
+  max-height: calc(100% - 164px - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  pointer-events: auto;
+}
+@media (max-width: 480px) {
+  .activities { width: calc(50% - 40px); gap: 4px; }
+  .activities button { grid-template-columns: 24px 1fr 8px; gap: 4px; padding: 5px; min-height: 46px; }
+  .activity-icon { width: 24px; height: 24px; }
+  .activities strong { font-size: 12px; }
+}
+@media (max-height: 480px) {
+  .activities { gap: 3px; }
+  .activities button { padding: 3px 6px; min-height: 44px; }
+}
+
+.race-guide {
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #142333;
+  background: #ffb566;
+  font: 900 24px/32px system-ui, sans-serif;
+  white-space: pre;
+}

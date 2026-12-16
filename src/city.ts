@@ -1,3 +1,4 @@
+import { bubbleInterval, rockGuide, samplePush, pushPose } from './raceView.hot'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
@@ -9,11 +10,12 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
-import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
-import { clearRaceFx, emitFinishConfetti, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
+import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
 import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGraveAt, cemeteryPlantedFromMask, floatDrift, floatFade, newSoulState, stepCemeterySoul } from './cemetery'
@@ -36,6 +38,7 @@ const driveSampleB: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 const poseSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 const poseYawQuat = new Quaternion()
 const posePitchQuat = new Quaternion()
+const poseRollQuat = new Quaternion()
 
 export type RaceResult = { seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }
 
@@ -905,11 +908,57 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function walker(x: number, z0: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
     const root = person(x, z0, shirt, pants)
     walkers.push({ root, x0: x, x1: x, z0, z1, speed, phase })
+    return root
   }
   // Waypoint walker for a straight segment (used by the street cart and the park kid).
   function pathWalker(x0: number, z0: number, x1: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
     const root = person(x0, z0, shirt, pants)
     walkers.push({ root, x0, x1, z0, z1, speed, phase })
+    return root
+  }
+  // The elders of the nursing home: a stooped figure with grey hair, thick
+  // glasses and shoulder pivots so they can eat, stretch and gossip in place.
+  type ElderPose = 'eat' | 'tai-chi' | 'squat' | 'pour' | 'fan' | 'gossip' | 'cheer'
+  const elders: {
+    root: TransformNode; armL: TransformNode; armR: TransformNode; head: TransformNode
+    kind: ElderPose; yaw: number; phase: number; speed: number
+  }[] = []
+  function elder(x: number, z: number, yaw: number, shirt: string, pants: string, hairTone: string, skinTone: string,
+    kind: ElderPose, phase = 0, speed = 1) {
+    const root = new TransformNode('city elder', scene)
+    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number, into: TransformNode = root) => {
+      const mesh = geometry.box('elder part', px, py, pz, w, h, d, residentMat(hex))
+      mesh.parent = into
+      extra.push(mesh)
+      return mesh
+    }
+    part(pants, -0.13, 0.34, 0, 0.2, 0.68, 0.26)
+    part(pants, 0.13, 0.34, 0, 0.2, 0.68, 0.26)
+    part('#3c4148', -0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
+    part('#3c4148', 0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
+    part(shirt, 0, 0.92, -0.02, 0.5, 0.52, 0.3)
+    const head = new TransformNode('elder head', scene)
+    head.parent = root
+    head.position.set(0, 1.35, -0.04)
+    part(skinTone, 0, 0.12, 0, 0.36, 0.36, 0.33, head)
+    part(hairTone, 0, 0.3, 0.02, 0.39, 0.14, 0.37, head)
+    part(hairTone, 0, 0.42, -0.1, 0.16, 0.14, 0.16, head)
+    part('#c98a55', 0.11, 0.44, -0.1, 0.22, 0.03, 0.03, head)
+    part('#2b2e33', -0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    part('#2b2e33', 0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    const arm = (side: 1 | -1) => {
+      const node = new TransformNode('elder arm', scene)
+      node.parent = root
+      node.position.set(side * 0.32, 1.12, -0.02)
+      part(shirt, 0, -0.13, 0, 0.14, 0.3, 0.17, node)
+      part(skinTone, 0, -0.4, 0.03, 0.13, 0.26, 0.14, node)
+      return node
+    }
+    const armL = arm(-1)
+    const armR = arm(1)
+    root.position.set(x, 0, z)
+    root.rotation.y = yaw
+    elders.push({ root, armL, armR, head, kind, yaw, phase, speed })
     return root
   }
   const lamp = (x: number, z: number, y = 3.4) => block(lit, x, y, z, 0.34, 0.16, 0.34, windows)
@@ -968,34 +1017,85 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     walker(-39.9, 18.6, 22.6, '#cfe2f3', '#3c4148', 0.42, 2.4)
   }
 
-  // Viện dưỡng lão: a lobby with reception, waiting benches, plants and residents.
+  // Viện dưỡng lão: a bright day room full of elders — a long dining table in
+  // the south-west, a tai chi mat in the north-west, a tea-and-gossip corner in
+  // the north-east and the reception desk by the door.
   {
-    const room = interiorOf('nursing')
+    // Reception desk by the door: clipboard, phone and a reading poster.
     block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
     block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
     block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
     block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
-    for (const z of [24.2, 31.2, 26.2]) {
-      block('#a9704a', -65.2, 0.46, z, 2.0, 0.12, 0.6)
-      block('#a9704a', -65.2, 0.78, z + 0.27, 2.0, 0.44, 0.1)
-      for (const side of [-1, 1]) block('#5d4029', -65.2 + side * 0.8, 0.22, z, 0.14, 0.44, 0.5)
+    block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
+    for (let paper = 0; paper < 3; paper++) {
+      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
     }
-    for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.5]] as const) {
+    lamp(-68.2, 26.4, 3.1)
+    lamp(-68.2, 30.8, 3.1)
+    lamp(-75.6, 28.6, 3.1)
+
+    // Dining hall (south-west): one long table, two benches, bowls, chopsticks
+    // and a steaming pot of soup.
+    block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
+    for (const z of [22.68, 23.72]) block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
+    for (const x of [-78.5, -74.7]) {
+      for (const z of [22.85, 23.55]) block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
+    }
+    for (const [x, z, hex] of [[-78.0, 23.15, '#f4efe3'], [-77.3, 23.3, '#f2e6cf'], [-76.5, 23.1, '#f4efe3'],
+      [-75.7, 23.3, '#f2e6cf'], [-75.0, 23.15, '#f4efe3']] as const) {
+      block(hex, x, 1.1, z, 0.3, 0.1, 0.3)
+      block('#d9a27c', x, 1.17, z, 0.24, 0.06, 0.24)
+      block('#3c4148', x + 0.22, 1.13, z, 0.04, 0.03, 0.26)
+    }
+    block('#f2e6cf', -76.4, 1.11, 22.95, 0.9, 0.08, 0.62)
+    block('#d9a27c', -76.4, 1.18, 22.95, 0.74, 0.08, 0.5)
+    block('#9aa3a0', -78.9, 1.3, 23.2, 0.5, 0.34, 0.5)
+    block('#f4efe3', -78.9, 1.48, 23.2, 0.26, 0.12, 0.26)
+    block('#cfe2f3', -78.9, 1.7, 23.2, 0.18, 0.3, 0.18, windows)
+
+    // Tai chi mat (north-west): painted mat, a chalkboard of poses, little
+    // dumbbells and a boombox on a stool playing the tai-chi tape.
+    block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
+    block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
+    block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
+    block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
+    block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
+    for (const z of [29.4, 31.2]) {
+      block('#3c4148', -74.9, 0.14, z, 0.14, 0.14, 0.14)
+      block('#6d675e', -75.04, 0.16, z, 0.1, 0.1, 0.1)
+      block('#6d675e', -74.76, 0.16, z, 0.1, 0.1, 0.1)
+    }
+    block('#5d4029', -80.6, 0.28, 31.8, 0.36, 0.56, 0.36)
+    block('#2f3a44', -80.6, 0.66, 31.8, 0.78, 0.42, 0.3)
+    block('#d3f65a', -80.6, 0.66, 31.64, 0.56, 0.26, 0.02)
+    for (const side of [-1, 1]) block('#cfe2f3', -80.6 + side * 0.28, 0.66, 31.62, 0.2, 0.2, 0.02)
+
+    // Tea and gossip corner (north-east): low table, four stools, a teapot, tiny
+    // cups and a little radio.
+    block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
+    block('#8a5a3b', -66.3, 0.3, 31.6, 0.2, 0.6, 0.2)
+    for (const [x, z] of [[-66.3, 30.72], [-66.3, 32.48], [-67.32, 31.6], [-65.28, 31.6]] as const) {
+      block('#5d4029', x, 0.26, z, 0.34, 0.52, 0.34)
+    }
+    block('#f2e6cf', -66.9, 0.73, 31.6, 0.34, 0.12, 0.34)
+    block('#d9a27c', -66.9, 0.84, 31.6, 0.2, 0.1, 0.2)
+    for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) {
+      block('#f4efe3', x, 0.73, z, 0.16, 0.1, 0.16)
+    }
+    block('#6d675e', -66.3, 0.86, 32.5, 0.52, 0.42, 0.24)
+    block('#2f3a44', -66.3, 0.88, 32.37, 0.36, 0.26, 0.04)
+
+    // Bà Sáu's bench in the south-east corner: where the bánh mì arrives.
+    block('#a9704a', -66.4, 0.46, 24.2, 2.2, 0.12, 0.6)
+    block('#a9704a', -66.4, 0.78, 24.47, 2.2, 0.44, 0.1)
+    for (const side of [-1, 1]) block('#5d4029', -66.4 + side * 0.85, 0.22, 24.2, 0.14, 0.44, 0.5)
+
+    // Potted plants and the bookshelf along the walls.
+    for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.6]] as const) {
       block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
       block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
       block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
     }
-    // Dining and reading corners fill the wider west half of the lobby.
-    for (const [x, z] of [[-77.5, 24.0], [-77.5, 27.5], [-77.5, 31.0], [-73.5, 24.0], [-73.5, 31.0]] as const) {
-      block('#a9704a', x, 0.62, z, 1.2, 0.1, 0.9)
-      block('#8a5a3b', x, 0.3, z, 0.16, 0.6, 0.16)
-      for (const side of [-1, 1]) {
-        block('#5d4029', x + side * 0.8, 0.28, z, 0.3, 0.56, 0.3)
-        block('#5d4029', x, 0.28, z + side * 0.65, 0.3, 0.56, 0.3)
-      }
-      block('#f2e6cf', x, 0.7, z, 0.7, 0.04, 0.5)
-    }
-    // Bookshelf along the west wall.
     block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
     for (let shelf = 0; shelf < 4; shelf++) {
       block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
@@ -1004,22 +1104,41 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           -81.44, 0.55 + shelf * 0.5, 26.5 + book * 0.4, 0.14, 0.3, 0.18)
       }
     }
-    // Residents sitting, chatting and doing the rounds.
-    person(-77.0, 25.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
-    person(-74.2, 30.0, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
+
+    // The elders: a noisy dining table, a tai chi class, a gossip ring, a tea
+    // pourer, a fan-waver, a cheer leader and Bà Sáu waiting for her bánh mì.
+    elder(-78.1, 22.9, 0.12, '#b76f8a', '#5a4a63', '#dcdcdc', '#d8a878', 'eat', 0.2, 2.4)
+    elder(-77.0, 22.9, -0.05, '#5f8fc4', '#3c4148', '#e8e8e8', '#c98a55', 'eat', 1.6, 2.8)
+    elder(-75.8, 23.5, Math.PI + 0.1, '#d97b5a', '#4b5f7d', '#dcdcdc', '#e8b98f', 'eat', 2.7, 2.2)
+    elder(-77.9, 23.6, Math.PI - 0.12, '#cbe86b', '#3c4148', '#f0f0f0', '#d8a878', 'gossip', 0.9, 1.7)
+    elder(-78.6, 30.0, Math.PI / 2, '#d3e6ef', '#3c3f6b', '#f3f3f3', '#e8b98f', 'tai-chi', 0.0, 1.1)
+    elder(-77.4, 31.1, Math.PI / 2, '#f2c6a0', '#5f4a7a', '#dcdcdc', '#c98a55', 'tai-chi', 1.2, 1.1)
+    elder(-76.4, 29.9, Math.PI / 2, '#a8d5c8', '#3c4148', '#e6e6e6', '#d8a878', 'tai-chi', 2.3, 1.1)
+    elder(-75.1, 31.0, 0.25, '#e9a97c', '#2f4a6b', '#dcdcdc', '#e8b98f', 'squat', 0.6, 1.9)
+    elder(-66.9, 30.9, 0, '#b7d7a8', '#4a3b5c', '#f0f0f0', '#c98a55', 'pour', 0.4, 1.5)
+    elder(-67.4, 31.75, Math.PI / 2, '#f0b9c9', '#3c4148', '#dcdcdc', '#d8a878', 'gossip', 1.1, 1.4)
+    elder(-65.3, 31.5, -Math.PI / 2, '#c9b6e4', '#5a4a63', '#e8e8e8', '#e8b98f', 'fan', 0.3, 1.3)
+    elder(-66.4, 30.95, Math.PI, '#f2d38a', '#3c4148', '#dcdcdc', '#c98a55', 'cheer', 2.0, 3.3)
+    elder(-70.9, 26.2, Math.PI / 2, '#a8c9a0', '#4b5f7d', '#e0e0e0', '#d8a878', 'gossip', 2.6, 1.2)
     person(-66.6, 24.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
-    person(-66.7, 31.2, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
-    person(-64.6, 26.4, '#d97b5a', '#4b5f7d', 0, '#e8b98f', '#8a5a3b')
-    person(-70.2, 28.9, '#e8e2d2', '#2f6f6c', Math.PI / 2)
-    walker(-68.0, 22.4, 31.8, '#cbe86b', '#3c4148', 0.34, 0.0)
-    walker(-65.6, 31.4, 23.0, '#cfe2f3', '#5a4a63', 0.28, 1.7)
-    block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
-    for (let paper = 0; paper < 3; paper++) {
-      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
+
+    // One resident shoves a zimmer frame around the room, two more stroll and
+    // one keeps looping between the desk and the bookshelves.
+    const zimmer = walker(-72.6, 25.2, 31.0, '#e8d27a', '#3c4148', 0.3, 0.0)
+    for (const side of [-1, 1]) {
+      const post = geometry.box('zimmer frame', side * 0.32, 0.5, 0.42, 0.05, 1.0, 0.05, residentMat('#cfe2f3'))
+      post.parent = zimmer
+      extra.push(post)
+      const bar = geometry.box('zimmer frame', side * 0.32, 0.98, 0.24, 0.05, 0.05, 0.42, residentMat('#cfe2f3'))
+      bar.parent = zimmer
+      extra.push(bar)
     }
-    lamp(-68.2, 25.2)
-    lamp(-68.2, 30.6)
-    lamp(-65.0, 28.0, 3.5)
+    const zimmerBar = geometry.box('zimmer frame', 0, 0.98, 0.42, 0.69, 0.05, 0.05, residentMat('#cfe2f3'))
+    zimmerBar.parent = zimmer
+    extra.push(zimmerBar)
+    walker(-68.0, 22.6, 31.8, '#cbe86b', '#3c4148', 0.34, 0.9)
+    walker(-64.3, 23.0, 31.4, '#cfe2f3', '#5a4a63', 0.28, 2.7)
+    walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
   }
 
   // Chị bán chè pushes her cart along the street; Bin loops around the north park.
@@ -1064,7 +1183,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let startGo!: StandardMaterial
   {
     const length = trackLength()
-    const step = 2
     let slabs = 0
     let railParts = 0
     // Each slab is a true 3 m ribbon segment pitched along the deck, so the
@@ -1076,38 +1194,43 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     let index = 0
     for (let s = 0; s < length; index++) {
       // Shorter slabs where the deck twists, so the roll reads as a curve.
-      const step = rollAt(s) || rollAt(s + 2) ? 1 : 2
+      const step = Math.min(length - s, rollAt(s) || rollAt(s + 2) ? 1 : 2)
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
-      const mx = (a.x + b.x) / 2
-      const mz = (a.z + b.z) / 2
-      const my = (a.y + b.y) / 2
-      const segLen = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) + 0.6
-      const quat = deckQuat(a.yaw, pitchAt(s + step / 2), rollAt(s + step / 2))
-      // A slab placed `side` across, `lift` above and `along` the deck centre
-      // line, carried round with the roll.
+      // Both neighbouring slabs evaluate the same cross section at their seam.
+      const start = deckQuat(a.yaw, pitchAt(s), rollAt(s))
+      const end = deckQuat(b.yaw, pitchAt(s + step), rollAt(s + step))
       const part = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
-        const offset = new Vector3(side, lift, along).applyRotationQuaternion(quat)
-        block(hex, mx + offset.x, my + offset.y, mz + offset.z, w, h, d, hex === '#d3f65a' ? raceTrim : undefined).rotationQuaternion = quat
+        const mesh = block(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
+        const positions = mesh.getVerticesData('position')!
+        for (let i = 0; i < positions.length; i += 3) {
+          const t = 0.5 + (positions[i + 2] + along) / step
+          const local = new Vector3(side + positions[i], lift + positions[i + 1], 0)
+          const from = local.applyRotationQuaternion(start).addInPlaceFromFloats(a.x, a.y, a.z)
+          const to = local.applyRotationQuaternion(end).addInPlaceFromFloats(b.x, b.y, b.z)
+          Vector3.Lerp(from, to, t).toArray(positions, i)
+        }
+        mesh.setVerticesData('position', positions)
+        // CreateBox retains its original index winding even in a right-handed scene.
+        const normals = mesh.getVerticesData('normal')!
+        VertexData.ComputeNormals(positions, mesh.getIndices()!, normals)
+        mesh.setVerticesData('normal', normals)
       }
-      // Asphalt racing street, painted like the city road was: charcoal
-      // surface, a lighter running lane, cream edge lines and a dashed
-      // yellow centre line. The lane is lifted clear of the asphalt so the
-      // contrast carries at a distance.
-      part('#353a41', 0, 0, 3, 0.18, segLen)
-      part('#64635c', 0, 0.095, 2.6, 0.012, segLen - 0.05)
-      for (const side of [-1.34, 1.34]) part('#e3d7c0', side, 0.1, 0.12, 0.012, segLen - 0.05)
-      if (index % 2 === 0) part('#e6c46d', 0, 0.1, 0.1, 0.012, segLen * 0.55)
+      part('#303b49', 0, 0, 3, 0.18, step)
+      part('#526070', 0, 0.095, 2.6, 0.012, step)
+      for (const side of [-1.34, 1.34]) part('#fff4da', side, 0.1, 0.12, 0.012, step)
+      const dash = Math.min(step, 1.45 - s % 4)
+      if (dash > 0) part('#ffd478', 0, 0.11, 0.095, 0.012, dash, (dash - step) / 2)
       // Kerbs only where the street bends sharply: alternating lime and cream
       // blocks at both edges, so a corner reads before the chair reaches it
       // instead of every slab carrying the detail.
       const bend = Math.abs(turnDelta(a.yaw, b.yaw))
       if (bend > 0.16 && !rollAt(s) && !rollAt(s + step)) {
-        const kerbCount = Math.max(1, Math.round(segLen / 0.45))
-        const kerbStep = segLen / kerbCount
+        const kerbCount = Math.max(1, Math.round(step / 0.45))
+        const kerbStep = step / kerbCount
         for (let k = 0; k < kerbCount; k++) {
-          const along = -segLen / 2 + (k + 0.5) * kerbStep
+          const along = -step / 2 + (k + 0.5) * kerbStep
           const hex = (k + index) % 2 === 0 ? '#d3f65a' : '#f4efe3'
           for (const side of [-1.36, 1.36]) part(hex, side, 0.1, 0.18, 0.07, kerbStep * 0.96, along)
         }
@@ -1117,29 +1240,43 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // the sky track floats with no ground pillars at all, so nothing
       // stands in the streets, squares or gates below.
       if (a.y > 2.5) {
-        for (const side of [-1.32, 1.32]) part('#4b5f6d', side, -0.5, 0.3, 0.65, segLen)
+        for (const side of [-1.32, 1.32]) part('#4b5f6d', side, -0.5, 0.3, 0.65, step)
         railParts += 2
       }
       // Low lime guard rails on the elevated ribbon: tall enough to read as
       // an edge, low enough that the road, racers and city beyond stay in view.
       if (elevated) {
-        for (const side of [-1.5, 1.5]) part('#d3f65a', side, 0.23, 0.10, 0.28, segLen)
+        for (const side of [-1.5, 1.5]) {
+          part('#253949', side, 0.23, 0.10, 0.28, step)
+          // Shorter markers on the high spiral keep the horizon open.
+          if (s % 4 < 2) part('#d3f65a', side, 0.36, 0.115, 0.05, step * (a.y > 18 ? 0.48 : 0.8))
+        }
         railParts += 2
       }
       s += step
     }
     // No ground pillars anywhere: the girder ribbon floats over streets,
     // squares, the lake and the sea, leaving every walkway below clear.
-    // Start and finish are marked by a chequered line between two waist-high
-    // beacons: nothing overhead, so the chase view of the road stays open.
-    // The beacons stand just outside the deck (walkmap has their footprints).
+    // The final approach is marked with short paired strips, not a second finish.
+    for (const distance of [17, 15, 13]) {
+      const s = length - distance
+      const at = pointAt(s)
+      const quat = deckQuat(at.yaw, pitchAt(s))
+      for (const side of [-1.12, 1.12]) {
+        const off = new Vector3(side, 0.125, 0).applyRotationQuaternion(quat)
+        block('#ff6f8f', at.x + off.x, at.y + off.y, at.z + off.z, 0.18, 0.03, 1, undefined, 'plain').rotationQuaternion = quat
+      }
+    }
     const lineMarker = (s: number, name: string, accent: string) => {
       const at = pointAt(s)
       const perp = { x: Math.cos(at.yaw), z: -Math.sin(at.yaw) }
+      const surface = deckQuat(at.yaw, pitchAt(s))
       for (let i = 0; i < 8; i++) {
-        const off = -1.4 + i * 0.4
-        const cell = block(i % 2 ? '#f4efe3' : '#13252a', at.x + perp.x * off, at.y + 0.12, at.z + perp.z * off, 0.4, 0.06, 1.2)
-        cell.rotationQuaternion = deckQuat(at.yaw, 0)
+        for (let row = 0; row < 2; row++) {
+          const off = new Vector3((i - 3.5) * 0.375, 0.14, (row - 0.5) * 0.375).applyRotationQuaternion(surface)
+          const color = (i + row) % 2 ? '#f4efe3' : '#13252a'
+          block(color, at.x + off.x, at.y + off.y, at.z + off.z, 0.375, 0.04, 0.375, undefined, 'plain').rotationQuaternion = surface
+        }
       }
       const glow = paint(`gp ${name} glow`, accent, 0.75)
       const dark = paint(`gp ${name} base`, '#26343a')
@@ -1156,8 +1293,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       return lit
     }
     const lights = lineMarker(0, 'start', '#d3f65a')
-    // The finish is a separate arrival line about 13 m before the loop seam.
-    lineMarker(length - 13, 'finish', '#ff6f8f')
+    // The seam is both the start and the timed finish.
     // Start beacons: amber while the lights hold the grid, green the instant the
     // clock starts. Only two materials are mutated — no per-frame allocation.
     startWait = paint('gp start amber', '#ffb347', 0.75)
@@ -1172,21 +1308,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const at = pointAt(gridLane[i])
       const quat = deckQuat(at.yaw, pitchAt(gridLane[i]), rollAt(gridLane[i]))
       const lat = i === 0 ? 0 : i === 1 ? -0.85 : 0.85
-      const grid = (l: number, lift: number, w: number, h: number, d: number) => {
-        const off = new Vector3(l, lift, 0).applyRotationQuaternion(quat)
+      const grid = (l: number, lift: number, w: number, h: number, d: number, along = 0) => {
+        const off = new Vector3(l, lift, along).applyRotationQuaternion(quat)
         block('#f4efe3', at.x + off.x, at.y + off.y, at.z + off.z, w, h, d).rotationQuaternion = quat
       }
       for (const side of [-0.48, 0.48]) grid(lat + side, 0.106, 0.07, 0.012, 1.35)
-      for (const front of [-0.675, 0.675]) grid(lat, 0.106, 1.03, 0.012, 0.07)
-      grid(lat, 0.106, 0.07, 0.02, 0.6)
+      for (const front of [-0.675, 0.675]) grid(lat, 0.106, 1.03, 0.012, 0.07, front)
+      // Painted grid numbers, facing the chase camera.
+      const digits = [['010','110','010','010','111'], ['111','001','111','100','111'], ['111','001','111','001','111']]
+      for (let row = 0; row < 5; row++) for (let col = 0; col < 3; col++) {
+        if (digits[i][row][col] === '1') grid(lat + (1 - col) * 0.14, 0.112, 0.14, 0.012, 0.14, (2 - row) * 0.14)
+      }
     }
     // Finish gantry over the arrival line: two posts on the deck edges, a
     // crossbeam well above the chase camera, and a voxel chequered board.
     // Everything is a block in `fillers` (no extra draw calls).
     {
-      const fs = length - 13
-      const at = pointAt(fs)
-      const quat = deckQuat(at.yaw, pitchAt(fs), rollAt(fs))
+      const at = pointAt(0)
+      const quat = deckQuat(at.yaw, 0)
       const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
         const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
         block(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
@@ -1198,6 +1337,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       gantry('#26343a', 0, 4.9, 4.92, 0.24, 0.26)
       gantry('#ff6f8f', 0, 5.08, 4.92, 0.06, 0.28)
+      // Outward flags keep the view through the gate clear.
+      for (const side of [-1, 1]) {
+        gantry('#26343a', side * 2.35, 5.62, 0.08, 1.24, 0.08)
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
+          gantry((row + col) % 2 ? '#13252a' : '#fff4da', side * (2.52 + col * 0.26),
+            6.08 - row * 0.26, 0.26, 0.26, 0.06)
+        }
+      }
       // Chequered board hanging from the beam, 4 x 2 cells, kept well above
       // the chase camera (which rides ~3.2 m over the deck) so driving under
       // it never fills the view.
@@ -1212,19 +1359,53 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const rock of rockObstacles()) {
       const p = pointAt(rock.s)
       const quat = deckQuat(p.yaw, pitchAt(rock.s), rollAt(rock.s))
-      const base = new Vector3(rock.lat, 0.44, 0).applyRotationQuaternion(quat)
-      block('#8a8378', p.x + base.x, p.y + base.y, p.z + base.z, 1.15, 0.7, 0.95).rotationQuaternion = quat
-      const top = new Vector3(rock.lat + 0.12, 0.88, 0).applyRotationQuaternion(quat)
-      block('#9a9284', p.x + top.x, p.y + top.y, p.z + top.z, 0.7, 0.45, 0.6).rotationQuaternion = quat
+      const stone = (color: string, x: number, y: number, w: number, h: number, d: number, pat: BlockPattern = 'stone') => {
+        const off = new Vector3(rock.lat + x, y, 0).applyRotationQuaternion(quat)
+        block(color, p.x + off.x, p.y + off.y, p.z + off.z, w, h, d, undefined, pat).rotationQuaternion = quat
+      }
+      stone('#462e32', 0, 0.25, 1.15, 0.32, 0.95)
+      stone('#aa5038', 0, 0.57, 1.04, 0.54, 0.87)
+      stone('#e18a54', 0.09, 0.92, 0.71, 0.28, 0.64)
+      stone('#ffbc77', 0.16, 1.1, 0.38, 0.09, 0.4)
+      for (let k = -2; k <= 2; k++) {
+        stone(k % 2 ? '#fff8dd' : '#ff611e', k * 0.22, 0.5, 0.22, 0.22, 0.94, 'plain')
+      }
+      // Paint the obstructed side in advance, including on the inverted section.
+      for (const distance of [12, 8, 4]) {
+        const at = rock.s - distance
+        const mark = pointAt(at)
+        const tilt = deckQuat(mark.yaw, pitchAt(at), rollAt(at))
+        const off = new Vector3(rock.lat, 0.135, 0).applyRotationQuaternion(tilt)
+        block('#ff7435', mark.x + off.x, mark.y + off.y, mark.z + off.z, 0.78, 0.025, 0.28, undefined, 'plain').rotationQuaternion = tilt
+      }
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
     const coinCount = 50
-    const coinMat = paint('gp coin', '#ffd34d', 0.45)
+    // One shared embossed disc geometry, matching the concentric wallet icon.
+    const coinMat = paint('gp coin', '#ffcf48', 0.18)
+    const disc = CreateCylinder('xu face', { diameter: 0.42, height: 0.075, tessellation: 12 }, scene)
+    const rim = CreateTorus('xu rim', { diameter: 0.39, thickness: 0.048, tessellation: 12 }, scene)
+    const stamp = CreateTorus('xu stamp', { diameter: 0.2, thickness: 0.038, tessellation: 12 }, scene)
+    rim.position.y = stamp.position.y = -0.041
+    for (const piece of [disc, rim, stamp]) {
+      const colors = new Float32Array(piece.getTotalVertices() * 4)
+      const tint = piece === stamp ? [0.55, 0.33, 0.15, 1] : piece === rim ? [1, 1, 1, 1] : [1, 0.78, 0.48, 1]
+      for (let v = 0; v < colors.length; v += 4) colors.set(tint, v)
+      piece.setVerticesData('color', colors)
+    }
+    const template = Mesh.MergeMeshes([disc, rim, stamp], true)!
+    template.material = coinMat
+    template.isPickable = false
+    const upright = Quaternion.RotationAxis(Vector3.Right(), Math.PI / 2)
     for (let i = 0; i < coinCount; i++) {
       const s = (length * i) / coinCount
       const p = pointAt(s)
-      const lift = new Vector3(0, 0.36, 0).applyRotationQuaternion(deckQuat(p.yaw, pitchAt(s), rollAt(s)))
-      coinMeshes.push(geometry.box('gp coin', p.x + lift.x, p.y + lift.y, p.z + lift.z, 0.32, 0.32, 0.32, coinMat))
+      const orientation = deckQuat(p.yaw, pitchAt(s), rollAt(s))
+      const lift = new Vector3(0, 0.48, 0).applyRotationQuaternion(orientation)
+      const coin = i === 0 ? template : template.clone('gp coin')
+      coin.position.set(p.x + lift.x, p.y + lift.y, p.z + lift.z)
+      coin.rotationQuaternion = orientation.multiply(upright)
+      coinMeshes.push(coin)
       gpStats.coins.push(s)
     }
     // Seabed stretch: a sand bed under the underwater ribbon, a stepped
@@ -1240,9 +1421,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#c9b183', bedCx, SEA_Y - 5.4, bedCz, bedW, 0.5, bedD)
     block('#bfa677', bedCx, SEA_Y - 5.15, bedCz, bedW, 0.15, bedD)
     const sandTop = SEABED_TOP
-    // Rippled sand: pale stripes across the bed.
+    // Broken sand ripples leave quiet patches between the moving caustics.
     for (let x = SEABED_RECT.x0 + 1.5; x < SEABED_RECT.x1; x += 2.2) {
-      block('#d3bd93', x, sandTop + 0.02, bedCz, 0.35, 0.05, bedD - 1)
+      const span = bedD * (0.24 + 0.14 * Math.cos(x))
+      const z = bedCz + Math.sin(x * 2.3) * (bedD - span - 2) / 2
+      block('#c6ae80', x, sandTop + 0.008, z, 0.27, 0.02, span, undefined, 'plain').rotation.y = Math.sin(x) * 0.06
     }
     // Stepped beach ramp: 1 m voxel steps from the seabed toe up to the
     // quay top (y=0 at the land edge), the corridor the climb-out deck
@@ -1321,6 +1504,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       uwAnemones.push({ node, phase })
     }
+    const ruinX = 20
+    const ruinZ = 65
     const coralTints = ['#ff7f9c', '#ff9a5c', '#c39bd3', '#f2d06b', '#7fd0c9']
     for (let s = 0; s < length; s += 6) {
       const p = pointAt(s)
@@ -1330,6 +1515,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const jitter = Math.abs(Math.sin(s * 3.7)) * 1.6
       const cx = p.x + perp.x * side * (3.4 + jitter)
       const cz = p.z + perp.z * side * (3.4 + jitter)
+      if (!clearOfTrack(cx, cz, 3.4)) continue
       const floorY = sandTop
       // Coral stack: three shrinking coloured blocks on the sand. In the
       // shallows near the shore the stacks come denser (a twin head).
@@ -1337,12 +1523,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block(tint, cx, floorY + 0.3, cz, 0.9, 0.6, 0.9)
       block(tint, cx + 0.15, floorY + 0.85, cz - 0.1, 0.62, 0.55, 0.62)
       block('#f4efe3', cx - 0.08, floorY + 1.3, cz + 0.06, 0.36, 0.4, 0.36)
-      if (p.y > SEA_Y - 3.4) {
-        const tx = cx - perp.x * side * 1.5
-        const tz = cz - perp.z * side * 1.5
-        block(tint, tx, floorY + 0.24, tz, 0.66, 0.48, 0.66)
-        block('#f4efe3', tx + 0.1, floorY + 0.66, tz, 0.4, 0.36, 0.4)
-      }
       // Swaying kelp and grass beside the coral; pulsing anemones on some.
       makePlant(cx + perp.x * 1.2, cz + perp.z * 1.2, 2.1, '#3f7f4f', s * 12.9898)
       makePlant(cx - perp.x * 0.9, cz - perp.z * 0.9, 1.1, '#5c9a62', s * 7.3 + 2)
@@ -1360,10 +1540,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       return { node, tail }
     }
     const schoolDefs = [
-      { cx: 10, cy: -4.2, cz: 54, r: 3.5, hex: '#5cc8ff' },
-      { cx: -28, cy: -4.6, cz: 47, r: 3.5, hex: '#ffa53c' },
-      { cx: 26, cy: -4.4, cz: 54, r: 3, hex: '#ff6f8f' },
-      { cx: -8, cy: -4.8, cz: 55, r: 3, hex: '#7fd0c9' },
+      { cx: ruinX, cy: -4.2, cz: ruinZ - 5, r: 1.8, hex: '#ffa53c' },
+      { cx: ruinX - 7, cy: -4.6, cz: ruinZ + 1, r: 2.6, hex: '#5cc8ff' },
+      { cx: -28, cy: -4.4, cz: 73, r: 3, hex: '#ff6f8f' },
+      { cx: -8, cy: -4.8, cz: 60, r: 3, hex: '#7fd0c9' },
     ]
     for (const school of schoolDefs) {
       for (let i = 0; i < 8; i++) {
@@ -1459,8 +1639,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // lintel), a fallen column, glowing lantern blocks and a taller
     // kelp forest, all clear of the ribbon (guarded by clearOfTrack).
     {
-      const ruinX = 24
-      const ruinZ = 52
       const stone = '#8fa3a8'
       const stoneDark = '#6f8a90'
       // Broken two-layer platform, a few slabs missing.
@@ -1494,6 +1672,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (const [ox, oz] of [[-3.6, -2.6], [3.9, -2.2], [-3.6, 2.6], [2.2, 2.8]] as const) {
         block('#bdf3ff', ruinX + ox, sandTop + 0.95, ruinZ + oz, 0.42, 0.42, 0.42, windows)
       }
+      // Paired fans frame the arch and broken platform.
+      for (const [dx, dz] of [[-5, -4.6], [4, -4.6], [6, 1], [-2, 5.2]]) {
+        const x = ruinX + dx, z = ruinZ + dz
+        if (!clearOfTrack(x, z, 4)) continue
+        for (const side of [-1, 1]) {
+          const height = side === 1 ? 1.1 : 0.65
+          block(side === 1 ? '#ff7f9c' : '#ff9a5c', x + side * 0.32, sandTop + height / 2, z, 0.5, height, 0.55)
+          block('#ffd6b4', x + side * 0.32, sandTop + height, z, 0.62, 0.16, 0.65)
+        }
+      }
       // Kelp forest taller than the ribbon-side plants, off the track.
       for (const [kx, kz, kh] of [[ruinX - 5.5, ruinZ - 4, 3.6], [ruinX + 5, ruinZ + 4, 4.0], [ruinX - 4, ruinZ + 5.5, 3.2], [ruinX + 5.5, ruinZ - 3.5, 3.4], [ruinX - 6, ruinZ + 1, 2.8]] as const) {
         if (clearOfTrack(kx, kz, 3.6)) makePlant(kx, kz, kh, '#2f7d4f', kx * 3 + kz)
@@ -1502,10 +1690,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Animated caustic light web on the sand and the rippling surface
     // seen from below (Snell's window glow): scrolling alpha textures,
     // only enabled near/under the water (update loop).
-    const makeWaterGlowTexture = (name: string, seed: number) => {
+    const makeWaterGlowTexture = (name: string, seed: number, surface = false) => {
       const tex = new DynamicTexture(name, { width: 256, height: 256 }, scene, true)
       const ctx = tex.getContext()
       ctx.clearRect(0, 0, 256, 256)
+      if (surface) {
+        ctx.fillStyle = '#257990'
+        ctx.fillRect(0, 0, 256, 256)
+      }
       for (let i = 0; i < 130; i++) {
         const x = scatterRnd(i + seed, 1) * 256
         const y = scatterRnd(i + seed, 2) * 256
@@ -1528,7 +1720,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       mat.diffuseTexture = uwCausticTex
       mat.emissiveTexture = uwCausticTex
       mat.emissiveColor = new Color3(0.4, 0.72, 0.78)
-      mat.alpha = 0.5
+      mat.alpha = 0.26
       mat.disableLighting = true
       mat.backFaceCulling = false
       uwCausticMesh = CreateGround('seabed caustics', { width: bedW, height: bedD }, scene)
@@ -1538,12 +1730,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       uwCausticMesh.setEnabled(false)
     }
     {
-      uwSnellTex = makeWaterGlowTexture('surface from below', 23)
+      uwSnellTex = makeWaterGlowTexture('surface from below', 23, true)
       const mat = new StandardMaterial('surface from below', scene)
       mat.diffuseTexture = uwSnellTex
       mat.emissiveTexture = uwSnellTex
       mat.emissiveColor = new Color3(0.75, 0.95, 1)
-      mat.alpha = 0.16
+      mat.diffuseColor.set(0.13, 0.46, 0.55)
+      mat.alpha = 0.36
       mat.disableLighting = true
       mat.backFaceCulling = false
       uwSnellMesh = CreateGround('surface from below', { width: bedW, height: bedD }, scene)
@@ -1614,6 +1807,61 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   })
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(walkerObserver))
+
+  // The elders come alive in place: tai chi sweeps, slurping, squats, tea
+  // pouring, fan-waving, gossip and a table-wide cheer. One clock, no
+  // per-frame allocation.
+  const elderObserver = scene.onBeforeRenderObservable.add(() => {
+    if (!elders.length) return
+    const t = performance.now() / 1000
+    for (const e of elders) {
+      const w = t * e.speed + e.phase
+      if (e.kind === 'tai-chi') {
+        const s = Math.sin(w)
+        e.armL.rotation.x = -0.6 - s * 0.9
+        e.armR.rotation.x = -0.6 + s * 0.9
+        e.root.position.y = Math.abs(Math.sin(w * 0.5)) * 0.05
+        e.root.rotation.z = s * 0.06
+        e.head.rotation.y = Math.sin(w * 0.5) * 0.3
+      } else if (e.kind === 'eat') {
+        const bite = Math.max(0, Math.sin(w * 2.6))
+        e.armR.rotation.x = -0.55 - bite * 0.95
+        e.armL.rotation.x = -0.5
+        e.head.rotation.x = 0.22 - bite * 0.5
+      } else if (e.kind === 'squat') {
+        const dip = (Math.sin(w * 1.9) + 1) / 2
+        e.root.position.y = -dip * 0.3
+        e.root.rotation.x = dip * -0.16
+        e.armL.rotation.x = -1.0 - dip * 0.8
+        e.armR.rotation.x = -1.0 - dip * 0.8
+        e.head.rotation.x = dip * 0.1
+      } else if (e.kind === 'pour') {
+        const tilt = Math.max(0, Math.sin(w * 1.4))
+        e.armR.rotation.x = -1.15 - tilt * 0.35
+        e.armL.rotation.x = -0.3
+        e.head.rotation.x = 0.3
+        e.root.rotation.y = e.yaw + Math.sin(w * 0.5) * 0.18
+      } else if (e.kind === 'fan') {
+        e.armL.rotation.x = -1.5
+        e.armL.rotation.z = Math.sin(w * 5) * 0.55
+        e.armR.rotation.x = -0.15
+        e.head.rotation.z = Math.sin(w * 0.7) * 0.12
+      } else if (e.kind === 'gossip') {
+        e.armR.rotation.x = -1.0 + Math.sin(w * 2.2) * 0.45
+        e.armL.rotation.x = -0.1
+        e.head.rotation.y = Math.sin(w * 0.9) * 0.5
+        e.head.rotation.x = Math.sin(w * 1.7) * 0.14
+      } else if (e.kind === 'cheer') {
+        const clap = Math.max(0, Math.sin(w * 4))
+        e.armL.rotation.x = -2.3 + clap * 0.5
+        e.armR.rotation.x = -2.3 + clap * 0.5
+        e.armL.rotation.z = -0.3 - (1 - clap) * 0.5
+        e.armR.rotation.z = 0.3 + (1 - clap) * 0.5
+        e.root.position.y = Math.abs(Math.sin(w * 2)) * 0.06
+      }
+    }
+  })
+  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(elderObserver))
 
   // --- The square: paving, gateway, fountain, notice board and pergola ---
   const squareX = (citySquare.x0 + citySquare.x1) / 2
@@ -1686,8 +1934,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const homeX = (home.x0 + home.x1) / 2
   const homeZ = (home.z0 + home.z1) / 2
   const floorH = 3.15
-  const lobbyH = 3.4
-  const roofY = home.floors * floorH + 1.1
+  const lobbyH = home.lobbyH
+  const roofY = lobbyH + (home.floors - 1) * floorH + 1.1
   const nursingShell = cityEnterables.find((entry) => entry.id === 'nursing')!
   // Ground-floor lobby is hollow and enterable; the upper floors stay a solid mass.
   block('#d8c8a8', homeX, 0.04, homeZ, homeW - 0.2, 0.08, homeD - 0.2)
@@ -1699,10 +1947,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   block(plaster, homeX, (roofY + lobbyH) / 2, homeZ, homeW, roofY - lobbyH, homeD)
   block(plaster, homeX, lobbyH + 0.1, homeZ, homeW, 0.2, homeD)
-  // Floor bands and a teal cornice.
-  block(ochre, homeX, 1.26, homeZ, homeW + 0.22, 0.16, homeD + 0.22)
+  // The cornice sits on the lobby ceiling — it used to run across the lobby at
+  // eye height and hide the whole room. One band per upper floor above it.
+  block(ochre, homeX, lobbyH, homeZ, homeW + 0.22, 0.16, homeD + 0.22)
   for (let floor = 1; floor < home.floors; floor++) {
-    block('#e2cba4', homeX, floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
+    block('#e2cba4', homeX, lobbyH + floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
   }
   block(teal, homeX, roofY + 0.08, homeZ, homeW + 0.38, 0.2, homeD + 0.38)
   // Stepped terracotta roof with a ridge and two vents.
@@ -1725,7 +1974,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const faceX = home.x1
   // Windows and balconies on the east facade facing the square.
   for (let floor = 0; floor < home.floors; floor++) {
-    const y = floor === 0 ? 1.9 : floor * floorH + 1.9
+    const y = floor === 0 ? 1.9 : lobbyH + (floor - 1) * floorH + 1.4
     const columns = 5
     for (let column = 0; column < columns; column++) {
       const z = home.z0 + 1.55 + column * ((homeD - 3.1) / (columns - 1))
@@ -1748,6 +1997,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
   }
   block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
+  // Transom above the door: fills the wall gap from the lintel to the ceiling.
+  block(plaster, home.x1 - 0.15, (lobbyH + 2.88) / 2, doorZ, 0.3, lobbyH - 2.88, home.doorHalf * 2 - 0.2)
   // Door leaf swung open against the inner wall, so the lobby entrance reads as open.
   block('#8a6b4f', faceX - 0.45, 1.3, doorZ - home.doorHalf - 0.03, 0.9, 2.2, 0.06)
   block('#caa06a', faceX - 0.82, 1.35, doorZ - home.doorHalf - 0.07, 0.18, 0.18, 0.04)
@@ -1897,9 +2148,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // three tier rings with crowd, a dome canopy over the west tiers on
   // columns, floodlights, an open sea-facing north stand, and a shoreline
   // esplanade behind it. The main gate stays square-on to the main street;
-  // the start line sits inside it and the arrival/finish line enters from
-  // the sea through the east gap, so the two lines never cross the gate
-  // view. The whole yard is the race stop.
+  // the final approach enters through the east gap and rejoins the grid.
+  // The whole yard is the race stop.
   {
     const arenaX = -55
     const arenaZ = 55
@@ -1997,28 +2247,38 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       figure.position.y = tier.h
     }
 
-    // Segmented dome canopy over the back tiers, on columns around the
-    // stands (cityProps.stadiumColumns).
-    for (const col of cityProps.stadiumColumns) {
+    // Each four-panel bay lands on one of the five collision columns.
+    const roofY = (i: number) => 7.7 + 0.8 * Math.sin(i * Math.PI / 16)
+    cityProps.stadiumColumns.forEach((col, i) => {
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
-      block('#8d9aa8', cx, 3.7, cz, 0.3, 7.4, 0.3)
-      block(teal, cx, 7.4, cz, 0.46, 0.18, 0.46)
-    }
-    // Dome canopy down the west tiers only: the north side stays open so the
-    // sea is visible from the bowl and the departing ribbon can leave.
-    for (let deg = 120; deg <= 240; deg += 7.5) {
-      const th = (deg * Math.PI) / 180
-      const crown = Math.sin(((deg - 120) / 120) * Math.PI) * 0.8
-      const seg = block('#9fc6bd', ellipseX(th, 18.8), 7.7 + crown, ellipseZ(th, 22.4), 2.3, 0.16, 3.6)
-      seg.rotation.y = ellipseYaw(th, 18.8, 22.4)
-      const trim = block(teal, ellipseX(th, 17.9), 7.35 + crown, ellipseZ(th, 21.4), 2.3, 0.22, 0.18)
-      trim.rotation.y = ellipseYaw(th, 17.9, 21.4)
+      const top = roofY(i * 4)
+      block('#8d9aa8', cx, top / 2, cz, 0.3, top, 0.3)
+      block(teal, cx, top - 0.22, cz, 0.56, 0.32, 0.56)
+    })
+    for (let i = 0; i < 16; i++) {
+      const a = (120 + i * 7.5) * Math.PI / 180
+      const b = a + Math.PI / 24
+      const panel = (color: string, rx: number, rz: number, drop: number, h: number, depth: number, lamp = false) => {
+        const x = ellipseX(a, rx), z = ellipseZ(a, rz)
+        const dx = ellipseX(b, rx) - x, dz = ellipseZ(b, rz) - z
+        const dy = roofY(i + 1) - roofY(i)
+        const mesh = block(color, x + dx / 2, roofY(i) + dy / 2 - drop, z + dz / 2,
+          Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
+        mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
+      }
+      panel('#9fc6bd', 18.9, 22.5, 0, 0.24, 3.6)
+      panel(teal, 17.25, 20.85, 0.18, 0.32, 0.3)
+      if (i % 2 === 0) panel('#ffe3aa', 17.22, 20.82, 0.39, 0.11, 0.2, true)
     }
     // Stadium name on the open north rim, read from inside the bowl against
     // the sea; board and posts sit west of the departing race ribbon.
     for (const side of [-1, 1]) block('#6d675e', arenaX - 2 + side * 4, 2.6, 74.8, 0.32, 5.2, 0.32)
-    signs.push(gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', arenaX - 2, 5.4, 74.6, 8.0, 0.9, Math.PI))
+    for (const facing of [-1, 1]) {
+      const board = gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', arenaX - 2, 5.4, 74.6 + facing * 0.02, 8, 0.9, facing < 0 ? Math.PI : 0)
+      board.material!.backFaceCulling = true
+      signs.push(board)
+    }
 
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
@@ -2176,6 +2436,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Rolling wheels per racer, spun in stepDrive from the distance driven so the
   // chair reads as a wheelchair in motion from the chase camera.
   const racerWheels: TransformNode[][] = []
+  const rigs: { torso: TransformNode; shoulders: TransformNode[]; elbows: TransformNode[] }[] = []
   function makeRacer(jersey: string, number: string) {
     const root = new TransformNode(`wheelchair racer ${number}`, scene)
     const part = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, glow = 0) => {
@@ -2204,6 +2465,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       hub.parent = spin
       const cap = geometry.box(`racer ${number} hub cap`, side * 0.085, 0, 0, 0.04, 0.17, 0.17, racerMat(jersey, 0.18))
       cap.parent = spin
+      const rim = CreateTorus('push rim', { diameter: 0.58, thickness: 0.035, tessellation: 16 }, scene)
+      rim.parent = spin
+      rim.rotation.z = Math.PI / 2
+      rim.position.x = side * 0.075
+      rim.material = racerMat(jersey, 0.24)
       wheels.push(spin)
     }
     racerWheels.push(wheels)
@@ -2212,16 +2478,30 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     part('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
     part('#2b313b', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
     part('#2b313b', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
-    // Jersey (lime / coral / sky, emissive 0.18), head, white cap.
-    part(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26, 0.18)
-    part('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
-    part('#ffffff', 0, 1.17, 0.1, 0.3, 0.14, 0.28)
-    part('#cbe86b', 0, 1.105, 0.1, 0.32, 0.045, 0.3, 0.18)
-    part('#cbe86b', 0, 1.16, 0.245, 0.24, 0.045, 0.06, 0.18)
-    // White sleeves over skin forearms, white shoes on the footplates.
+    const torso = new TransformNode('racer torso', scene)
+    torso.parent = root
+    torso.position.set(0, 0.58, 0.03)
+    const shoulders: TransformNode[] = []
+    const elbows: TransformNode[] = []
+    rigs.push({ torso, shoulders, elbows })
+    part(jersey, 0, 0.2, 0.04, 0.43, 0.4, 0.26, 0.18).parent = torso
+    part('#f0c8a0', 0, 0.48, 0.07, 0.28, 0.28, 0.26).parent = torso
+    part(jersey, 0, 0.61, 0.07, 0.32, 0.16, 0.31, 0.18).parent = torso
+    part('#fff6dd', 0, 0.55, 0.07, 0.33, 0.035, 0.33).parent = torso
+    part(jersey, 0, 0.57, 0.26, 0.25, 0.04, 0.09).parent = torso
     for (const side of [-1, 1]) {
-      part('#f7f5ee', side * 0.32, 0.74, 0.0, 0.12, 0.26, 0.14)
-      part('#f0c8a0', side * 0.32, 0.56, 0.0, 0.11, 0.14, 0.11)
+      part(jersey, side * 0.31, 0.32, 0, 0.24, 0.14, 0.16, 0.18).parent = torso
+      const shoulder = new TransformNode('shoulder', scene)
+      shoulder.parent = torso
+      shoulder.position.set(side * 0.435, 0.32, 0)
+      shoulders.push(shoulder)
+      part(jersey, 0, -0.115, 0, 0.105, 0.23, 0.115, 0.18).parent = shoulder
+      const elbow = new TransformNode('elbow', scene)
+      elbow.parent = shoulder
+      elbow.position.y = -0.23
+      elbows.push(elbow)
+      part('#f0c8a0', 0, -0.115, 0, 0.085, 0.23, 0.09).parent = elbow
+      part('#253447', 0, -0.22, 0, 0.1, 0.09, 0.1).parent = elbow
       part('#f7f5ee', side * 0.15, 0.14, 0.44, 0.14, 0.12, 0.22)
     }
     // Back bib: white 0.34 x 0.30 with the racer's coloured number.
@@ -2238,12 +2518,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     part('#2c3036', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
     part('#2c3036', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
     if (number === '1') {
-      const ring = CreateTorus('racer player ring', { diameter: 1.28, thickness: 0.09, tessellation: 28 }, scene)
-      ring.rotation.x = Math.PI / 2
-      ring.position.y = 0.035
-      ring.material = racerRingMat
-      ring.isPickable = false
-      ring.parent = root
+      for (const side of [-1, 1]) {
+        const mark = part(jersey, side * 0.49, 0.036, -0.16, 0.06, 0.025, 0.53)
+        mark.name = 'racer player ring'
+        mark.material = racerRingMat
+      }
     }
     // Slightly larger than the original block build so the chair reads from
     // the chase camera; purely visual — drive, rock and edge rules use the
@@ -2252,7 +2531,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     extra.push(...root.getChildMeshes() as Mesh[])
     return root
   }
-  const racers = [makeRacer('#cbe86b', '1'), makeRacer('#d97b5a', '2'), makeRacer('#5f8fc4', '3')]
+  const racers = [makeRacer('#cbe86b', '1'), makeRacer('#ff745b', '2'), makeRacer('#499ff5', '3')]
   // GP3a core driving: every racer advances along the Grand Prix path by arc
   // distance; the player additionally steers laterally. NPCs hold fixed lanes.
   // One lap, start to finish back at the stadium line: a single section.
@@ -2289,7 +2568,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false, countdown: 0, boost: false, speed: 0 }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, guide: '', rock: false, underwater: false, countdown: 0, boost: false, speed: 0 }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -2336,8 +2615,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const froth = paint('uw foam', '#f2fbff', 0.6)
     const clear = paint('uw foam bubble', '#cdeeff', 0.45)
-    clear.alpha = 0.6
-    for (let i = 0; i < 80; i++) {
+    froth.alpha = 0.48
+    clear.alpha = 0.32
+    for (let i = 0; i < 28; i++) {
       const mesh = geometry.ball('uw foam', 0, -50, 0, 0.17, 0.17, 0.17, i % 3 ? froth : clear, 6)
       mesh.setEnabled(false)
       foam.push({ mesh, rise: 0, size: 1, life: 0, maxLife: 1 })
@@ -2349,13 +2629,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const count = uwQuality < 2 ? foam.length : foam.length / 2
     for (let i = 0; i < count; i++) {
       const puff = foam[i]
-      puff.maxLife = 0.45 + Math.random() * 0.45
+      puff.maxLife = 0.25 + Math.random() * 0.15
       puff.life = puff.maxLife
       puff.rise = 1.2 + Math.random() * 2.2
-      puff.size = 0.45 + Math.random() * Math.random() * 1.6
+      puff.size = 0.32 + Math.random() * 0.55
       puff.mesh.parent = camera
       // Camera space: -z is forward in this right-handed scene.
-      puff.mesh.position.set((Math.random() - 0.5) * 2, -1.7 + Math.random() * 2.4, -1.4 - Math.random())
+      const z = 1.4 + Math.random()
+      const halfWidth = Math.tan(camera.fov / 2) * scene.getEngine().getAspectRatio(camera) * z
+      puff.mesh.position.set((i % 2 ? 1 : -1) * halfWidth * (0.68 + Math.random() * 0.32), z * (Math.random() - 0.65), -z)
       puff.mesh.scaling.setAll(puff.size)
       puff.mesh.setEnabled(true)
     }
@@ -2377,22 +2659,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const raceFxMat = paint('race fx', '#ffffff', 0)
   raceFxMat.disableLighting = true
   raceFxMat.emissiveColor.copyFromFloats(1, 1, 1)
-  const raceFxPool = geometry.box('race fx pool', 0, -80, 0, 1, 1, 1, raceFxMat)
+  const raceFxPool = geometry.box('race fx pool', 0, 0, 0, 1, 1, 1, raceFxMat)
   raceFxPool.isPickable = false
   raceFxPool.alwaysSelectAsActiveMesh = true
   raceFxPool.thinInstanceSetBuffer('matrix', raceFxMatrices, 16, false)
   raceFxPool.thinInstanceSetBuffer('color', raceFxColors, 4, false)
   raceFxPool.freezeWorldMatrix()
   raceFxPool.setEnabled(false)
-  extra.push(raceFxPool)
   let raceFxAlive = 0
   let raceFxLast = 0
-  // Non-finite guard: nothing here depends on settings; reduced motion is
-  // handled by the caller passing still=false.
   function stepRaceParticles(dt: number, now: number) {
+    if (raceFxSuppressed) return
     raceFxLast = now
-    raceFxAlive = stepRaceFx(dt, now, hudState.boost, hudState.edge, hudState.rock, hudState.speed)
-    if (raceFxAlive === 0 || raceFxSuppressed) {
+    raceFxAlive = stepRaceFx(dt, now, hudState.boost, hudState.edge, hudState.rock, hudState.speed, hudState.underwater)
+    if (raceFxAlive === 0) {
       if (raceFxPool.isEnabled()) raceFxPool.setEnabled(false)
       return
     }
@@ -2411,10 +2691,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     stepRaceParticles(dt, now)
     return raceFxAlive > 0
   }
+  let reducedMotion = false
   let raceFxSuppressed = false
-  function setRaceFxEnabled(on: boolean) {
+  function setRaceFxEnabled(on: boolean, reduced = false) {
+    reducedMotion = reduced
     raceFxSuppressed = !on
     if (!on) {
+      raceFxAlive = 0
       clearRaceFx()
       raceFxPool.setEnabled(false)
     }
@@ -2448,10 +2731,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // and dives down drops. The chase camera follows the same heading.
     const yaw = drive[index].yawTrack + (index === 0 ? drive[index].visYaw : 0)
     Quaternion.RotationAxisToRef(Vector3.Up(), yaw, poseYawQuat)
-    Quaternion.RotationAxisToRef(Vector3.Right(), -pitchAt(drive[index].total), posePitchQuat)
+    const pitch = pitchAt(drive[index].total)
+    Quaternion.RotationAxisToRef(Vector3.Right(), -pitch, posePitchQuat)
     const rotation = racers[index].rotationQuaternion ?? (racers[index].rotationQuaternion = Quaternion.Identity())
     poseYawQuat.multiplyToRef(posePitchQuat, rotation)
-    if (roll) rotation.multiplyInPlace(Quaternion.RotationAxis(alongDeck, roll))
+    if (roll) {
+      Quaternion.RotationAxisToRef(alongDeck, roll, poseRollQuat)
+      rotation.multiplyInPlace(poseRollQuat)
+    }
+    const rig = rigs[index]
+    samplePush(drive[index].total, drive[index].speed, index === 0 && (boostHeld || performance.now() < boostUntil), reducedMotion)
+    rig.torso.rotation.x = pushPose.lean
+    for (let arm = 0; arm < 2; arm++) {
+      rig.shoulders[arm].rotation.x = pushPose.shoulder - pushPose.lean
+      rig.elbows[arm].rotation.x = pushPose.elbow
+    }
     if (index === 0) {
       const wasUnder = playerPose.y < SEA_Y
       playerPose.x = x
@@ -2465,6 +2759,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       raceFxOrigin.z = z
       raceFxOrigin.yaw = yaw
       raceFxOrigin.roll = roll
+      raceFxOrigin.pitch = pitch
       // Splash burst the moment the chair breaks the surface either way.
       if (racing && drive[0].total > 0 && wasUnder !== (playerPose.y < SEA_Y)) triggerSplash(x, z)
     }
@@ -2564,7 +2859,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           if (Math.min(dist, gpLength - dist) < 1.5 && Math.abs(d.lat) < 0.8) {
             collectedCoins[c] = true
             coinsCollected++
-            coinMeshes[c]?.setEnabled(false)
+            const coin = coinMeshes[c]
+            coin.setEnabled(false)
+            if (!raceFxSuppressed) emitPickup(coin.position.x, coin.position.y, coin.position.z)
             coinListener?.(1)
           }
         }
@@ -2576,6 +2873,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     hudState.sector = sectorAt(drive[0].total)
     drive.forEach((d, i) => { hudState.progress[i] = Math.max(0, Math.min(1, d.total / raceDistance)) })
     hudState.edge = Math.abs(drive[0].lat) > streetHalfWidth - 0.45
+    hudState.guide = rockGuide(drive[0].total, gpRocks)
     hudState.rock = playerRockHit
     hudState.underwater = pointAt(drive[0].total, grandPrixPath, driveSampleB).y < SEA_Y
     // Both read-only signals come from the same state the drive step just used.
@@ -2604,6 +2902,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     hudState.place = 1
     hudState.sector = 0
     hudState.progress.fill(0)
+    hudState.guide = ''
     hudState.edge = false
     hudState.rock = false
     hudState.underwater = false
@@ -2636,7 +2935,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Confetti bursts just past the arrival line at eye height so it drifts
     // down through the chase view ahead of the chair.
     const seam = pointAt(gpLength + 2.2)
-    emitFinishConfetti(seam.x, seam.y + 1.5, seam.z, seam.yaw)
+    if (!raceFxSuppressed) emitFinishConfetti(seam.x, seam.y + 1.5, seam.z, seam.yaw)
     setStartLights(0)
     const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
     const order = [...crossedOrder, ...rest]
@@ -2649,8 +2948,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
     const done = settle
     settle = undefined
-    racePromise = undefined
-    done?.(result)
+    // Keep the race locked while the camera holds the official finish pose.
+    const complete = () => {
+      racePromise = undefined
+      done?.(result)
+    }
+    if (reducedMotion) complete()
+    else setTimeout(complete, 600)
   }
 
   // Bail out of the race from the HUD quit button / Esc: stop the drive
@@ -2729,17 +3033,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       seaHidden = alpha === 0
       onSeaSurfaceAlpha?.(alpha)
     }
-    if (touched) triggerFoam()
+    if (touched && !raceFxSuppressed) triggerFoam()
     stepFoam(dt)
     const target = camY < SEA_Y || chairUnder ? 1 : 0
     uwBlend += (target - uwBlend) * Math.min(1, dt * 3.2)
-    if (touched) uwBlend = 1
+    if (touched) uwBlend = 0.65
     if (Math.abs(target - uwBlend) < 0.002) uwBlend = target
     if (uwBlend > 0) {
       const depthT = clamp01((SEA_Y - camY) / 4.5)
       Color3.LerpToRef(shallowFog, deepFog, depthT, tmpFog)
       Color3.LerpToRef(baseFogColor, tmpFog, uwBlend, scene.fogColor)
-      scene.fogDensity = baseFogDensity + (0.052 - baseFogDensity) * uwBlend * (0.35 + 0.65 * depthT)
+      scene.fogDensity = baseFogDensity + (0.041 + 0.026 * depthT - baseFogDensity) * uwBlend
       Color4.LerpToRef(shallowClear, deepClear, depthT, tmpClearDeep)
       Color4.LerpToRef(baseClearColor, tmpClearDeep, uwBlend, scene.clearColor)
       uwFogApplied = true
@@ -2859,23 +3163,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       uwSnellTex.vOffset = (t * 0.006) % 1
     }
     // Bubble trail behind the chair while it is submerged.
-    if (racing && playerPose.y < SEA_Y && uwQuality < 2) {
+    const interval = bubbleInterval(hudState.speed, uwQuality)
+    if (racing && playerPose.y < SEA_Y && !raceFxSuppressed && interval < Infinity) {
       bubbleTimer += dt
-      const interval = uwQuality === 0 ? 0.07 : 0.14
       while (bubbleTimer > interval) {
         bubbleTimer -= interval
         const bubble = bubbles[bubbleCursor++ % bubbles.length]
         const fx = Math.sin(playerPose.yaw)
         const fz = Math.cos(playerPose.yaw)
-        bubble.maxLife = 1.1 + Math.random() * 0.5
+        const side = bubbleCursor % 2 ? 0.58 : -0.58
+        bubble.maxLife = 0.65 + Math.random() * 0.35
         bubble.life = bubble.maxLife
         bubble.vel.set(-fx * 0.8 + (Math.random() - 0.5) * 0.4, 0.7, -fz * 0.8 + (Math.random() - 0.5) * 0.4)
         bubble.mesh.position.set(
-          playerPose.x - fx * 0.6 + (Math.random() - 0.5) * 0.4,
+          playerPose.x - fx * 0.6 + fz * side,
           playerPose.y + 0.45,
-          playerPose.z - fz * 0.6 + (Math.random() - 0.5) * 0.4,
+          playerPose.z - fz * 0.6 - fx * side,
         )
-        bubble.mesh.scaling.setAll(0.6 + Math.random() * 0.9)
+        bubble.mesh.scaling.setAll(0.4 + Math.random() * 0.45)
         bubble.mesh.setEnabled(true)
       }
     }
@@ -2883,7 +3188,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (bubble.life <= 0) continue
       bubble.life -= dt
       bubble.vel.y += 1.1 * dt
-      bubble.mesh.position.addInPlace(bubble.vel.scale(dt))
+      bubble.vel.scaleAndAddToRef(dt, bubble.mesh.position)
       bubble.mesh.position.x += Math.sin(t * 6 + bubble.seed) * 0.003
       if (bubble.life <= 0 || bubble.mesh.position.y > SEA_Y - 0.15) {
         bubble.life = 0
@@ -2901,7 +3206,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // camera one frame behind the chair — invisible from far away, but from
   // the close cockpit view the chair juddered against the frame.
   function stepRaceFrame() {
-    if (!racing || pausedAt) return
+    if (!racing) {
+      stepRaceFxIdle()
+      return
+    }
+    if (pausedAt) return
     const now = performance.now()
     if (countdownUntil > 0) {
       if (now < countdownUntil) {

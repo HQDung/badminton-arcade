@@ -55,9 +55,9 @@ describe('Grand Prix ground footprint', () => {
   }
 
   it('keeps the whole ribbon clear of buildings and houses', () => {
-    // cityBuildingFootprints is [nursing home, ...cityBuildings]; the nursing
-    // roof tops out near 15.7 m, the others use their modelled heights.
-    const heights = [15.7, ...cityBuildings.map((b) => b.height)]
+    // cityBuildingFootprints is [nursing home, ...cityBuildings]; the two-storey
+    // nursing roof tops out near 11.5 m, the others use their modelled heights.
+    const heights = [11.5, ...cityBuildings.map((b) => b.height)]
     const length = trackLength(grandPrixPath)
     for (let s = 0; s < length; s += 1) {
       const p = pointAt(s, grandPrixPath)

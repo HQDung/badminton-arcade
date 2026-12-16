@@ -50,9 +50,9 @@ export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
 // ellipse stretching from the street gate to the shoreline, with tiered
 // ring stands, a dome canopy over the west tiers, floodlights and an open
 // sea-facing north stand. Its main gate sits square-on to the main street
-// on its south side; the start line is inside the gate, and the
-// arrival/finish line returns from the sea through the east gap - two
-// different lines. The race stop covers the whole yard, shoreline
+// on its south side; the grid doubles as the finish line.
+// The final approach returns from the sea through the east gap.
+// The race stop covers the whole yard, shoreline
 // esplanade included, so stepping into the arena shows the start button.
 export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
 // Shore path along the east edge of the district linking the shop street
@@ -283,10 +283,11 @@ export const cemeteryTrees: readonly { x: number; z: number }[] = [
 ]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
-// Four storeys, a wide east facade toward the square, and its own garden gate.
+// Two storeys, a wide east facade toward the square, its own garden gate, and
+// a tall, bright lobby where the elders spend the day.
 export const nursingHome = {
   x0: -82.0, x1: -62.9, z0: 21.0, z1: 33.4,
-  doorZ: 28.9, doorHalf: 1.3, floors: 4,
+  doorZ: 28.9, doorHalf: 1.3, floors: 2, lobbyH: 4.2,
 }
 // (Cà phê Sóng was demolished to enlarge the race arena; its land is
 // now part of the arena's south apron and entrance path.)
@@ -418,11 +419,15 @@ export const cemeteryCrypts: CemeteryCryptShell[] = [
 ]
 // Every solid wall and stone of the crypts: the shells and the coffins inside.
 export const cemeteryCryptSolids: Rect[] = cemeteryCrypts.flatMap(({ walls, interiorWall }) => [...walls, interiorWall])
-// Counters and the reception desk inside the enterable buildings.
+// Counters and the reception desk inside the enterable buildings, plus the
+// nursing-home dining table, tea table and Bà Sáu's bench.
 export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
   around(-43.5, 20.8, 1.5, 0.36),
   around(-69.7, 28.9, 0.5, 2.1),
+  around(-76.6, 23.2, 2.35, 0.75),
+  around(-66.3, 31.6, 1.0, 0.85),
+  around(-66.4, 24.2, 1.15, 0.4),
 ]
 // The garden south of the square is gone: its land is now a paved
 // spectator plaza adjoining the square (see city.ts), and the old hedge
@@ -534,6 +539,10 @@ export const cityStops = {
   // The whole walled plot is the stop zone (like the race yard), so the fog
   // overlay and the whispers stay up anywhere inside the fence.
   'nghia-trang': { x: -140.0, z: -25.0, bounds: cemeteryZone },
+  // The three corners inside the nursing-home lobby: dining, exercise, tea.
+  'cu-an': { x: -76.6, z: 25.2, bounds: around(-76.6, 25.2, 2.0, 0.9) },
+  'cu-tap': { x: -77.5, z: 30.3, bounds: around(-77.5, 30.3, 2.4, 1.5) },
+  'cu-che': { x: -66.3, z: 29.7, bounds: around(-66.3, 29.7, 1.9, 0.7) },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -545,6 +554,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   bus: 'home', cho: 'shop', 'am-thuc': 'food',
   'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
+  'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -747,7 +757,11 @@ export const blockers = {
     { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
     around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
     ...structuralPosts, ...cameraTrees, ...festivalProps, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
-    ...cityBuildingFootprints],
+    // The enterable shops and the nursing home block the camera with their
+    // walls, not with the whole footprint: walking in through the door, the
+    // camera follows the player into the lobby (cameraCeiling keeps it below
+    // the lobby ceiling instead of climbing into the solid upper floors).
+    ...cityWalls],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
 export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }
@@ -1123,5 +1137,22 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
   if (!open) return Infinity
   const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
   if (under(shelter)) return 2.55
-  return under(roof) ? roofHeight - 0.4 : Infinity
+  if (under(roof)) return roofHeight - 0.4
+  // In the shops and the nursing-home lobby the camera stays under the lobby
+  // ceiling, so it never climbs into the solid upper floors and loses the room.
+  for (const { interior, doorway } of cityEnterables) {
+    if (under(interior) || under(doorway)) return nursingHome.lobbyH - 0.35
+  }
+  return Infinity
+}
+
+// The doorway of the enterable city building whose interior holds the point:
+// with the player inside, the camera clips against that door (the same sealed
+// pane the club foyer uses) so it never drifts out and stares at the wall.
+export function cityDoorwayAt(x: number, z: number): Rect | undefined {
+  for (const entry of cityEnterables) {
+    const room = entry.interior
+    if (x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1) return entry.doorway
+  }
+  return undefined
 }

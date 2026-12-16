@@ -1,3 +1,4 @@
+import { aimRaceView, raceView } from './raceView.hot'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
@@ -5,6 +6,7 @@ import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
 import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './courtFinish'
+import { skyDomeRadius } from './sunsetSky'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
@@ -21,15 +23,18 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, cemeteryGateIn, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
+  gangwaySlope, cemeteryGateIn, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
-import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
+
+// Reused each frame for the city doorway pane (no fresh array per frame).
+const doorwayPanes: Rect[] = []
 
 const orbitPitch = 0.48
 const defaultZoom = 6.8
@@ -48,7 +53,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   scene.skipPointerMovePicking = true
   const camera = new FreeCamera('lobby camera', vector(0, 21, 0), scene)
   camera.minZ = 0.1
-  camera.maxZ = 220
+  // Even at the edge of the race course, the far side of the fixed dome must stay visible.
+  camera.maxZ = 2 * skyDomeRadius
   // Yaw controls camera roll at the poles through its up vector, even when looking straight up.
   camera.updateUpVectorFromRotation = true
   const geometry = makeGeometry(scene)
@@ -464,8 +470,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.fov = walkFov
     }
     const reach = cameraZoom * Math.cos(orbitPitch)
+    // Inside a shop or the nursing-home lobby its doorway is sealed, the same
+    // way the club foyer seals its door: the camera stays in the room instead
+    // of drifting out through the door and staring at the wall.
+    doorwayPanes.length = 0
+    const doorway = open ? cityDoorwayAt(x, z) : undefined
+    if (doorway) doorwayPanes.push(doorway)
     // Walls pull the camera in at once; it eases back out when the way clears.
-    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
+    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, false, doorwayPanes)
     const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
@@ -474,7 +486,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const plazaGateHeight = walkway?.hasPlazaGate
       ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
       : desiredHeight
-    const gateHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    const festivalHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    // Hold the camera under the door header of the nursing home or a shop: the
+    // same rule the plaza and festival arches apply to their gates.
+    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, festivalHeight) : festivalHeight
     const height = Math.min(gateHeight, ceilingAtCamera)
     camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
@@ -519,8 +534,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         camera.fov = raceFov(walkFov, raceFovKick)
         // Ease the chase heading through corners instead of snapping to the
         // track yaw, so the view sweeps instead of jerking.
-        if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
-        else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt)
+        aimRaceView(pose.dist, pose.yaw, lite)
+        if (!raceCamInit) { raceCamYaw = raceView.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
+        else raceCamYaw = approachYaw(raceCamYaw, raceView.yaw, frameDt)
         const fx = Math.sin(raceCamYaw)
         const fz = Math.cos(raceCamYaw)
         const back = raceCamBack
@@ -545,7 +561,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const height = raceCamY - pose.y
         camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
         const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
-        const lookY = pose.y + cosRoll * 1.1 - camera.position.y
+        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - camera.position.y
         const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
         // Babylon's camera roll runs opposite to the deck's, hence the sign.
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll)

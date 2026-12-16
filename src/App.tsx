@@ -36,7 +36,7 @@ import {
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatRaceClock, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
-import { RaceHud } from './RaceHud'
+import { RaceHud, type RaceHudState } from './RaceHud'
 import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -94,7 +94,7 @@ const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft'
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 const raceHintKey = 'badminton-arcade.raceHint'
-type Travel = { id: 'quick' | 'goto'; label: string }
+type Travel = { id: 'quick' | 'goto' | 'fish'; label: string }
 
 function readSetting(key: string) {
   try {
@@ -292,7 +292,7 @@ export function App() {
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
-  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean; countdown?: number; boost?: boolean; speed?: number } | null>(null)
+  const [raceHud, setRaceHud] = useState<RaceHudState | null>(null)
   const [raceRecord, setRaceRecord] = useState<{ prize: number; best: GrandPrixBest | null; newBest: boolean } | null>(null)
   // Touch driving hint: shown for the first races, hidden for good once the
   // second race is done or the player has touched the thumbstick.
@@ -609,7 +609,7 @@ export function App() {
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (event.defaultPrevented || !lobbyMode && event.code === 'KeyE') return
-      if(event.defaultPrevented||document.querySelector('[role="dialog"][aria-modal="true"]')||event.target instanceof HTMLInputElement)return
+      if(event.defaultPrevented||document.querySelector('dialog[open]')||event.target instanceof HTMLInputElement)return
       const code=mapped(keys,raceRunning?'Race':'City',event.code)
       if (code === 'KeyE') {
         if (!event.repeat) document.getElementById('city-action-pill')?.click()
@@ -842,6 +842,7 @@ export function App() {
     setRaceRunning(true)
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
+      setGameMenuOpen(false)
       setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
       // A finished race counts toward the touch hint's two-race life.
@@ -903,7 +904,7 @@ export function App() {
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater, countdown: h.countdown, boost: h.boost, speed: h.speed })
+        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, guide: h.guide, rock: h.rock, underwater: h.underwater, countdown: h.countdown, boost: h.boost, speed: h.speed })
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
@@ -913,12 +914,12 @@ export function App() {
     let escArmed = false
     const onDown = (event: KeyboardEvent) => {
       escArmed = event.code === 'Escape' && !event.repeat && !event.defaultPrevented &&
-        !document.querySelector('[role="dialog"][aria-modal="true"]')
+        !document.querySelector('dialog[open]')
     }
     const onUp = (event: KeyboardEvent) => {
       if (event.code !== 'Escape' || !escArmed) return
       escArmed = false
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      if (document.querySelector('dialog[open]')) return
       setGameMenuOpen(true)
     }
     window.addEventListener('keydown', onDown)
@@ -1736,8 +1737,20 @@ export function App() {
     })
   }
 
+  function goFishing() {
+    if (atFishingSpot) return openFishing()
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'fish', label: text.lobby.fishingSpot }
+    setTrip(travel)
+    game.walkToFishing((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (arrived) openFishing()
+    })
+  }
+
   function openFishing() {
-    if (!atFishingSpot || !chrome.lobby) return
+    if (!chrome.lobby) return
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -1922,26 +1935,28 @@ export function App() {
             </div>
           ))}
         </header>}
-        {chrome.menuButton && (
-          <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
-            aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
-            <MenuIcon />
-          </button>
-        )}
-        {walking && chrome.wallet && (
-          <div className="coin-hud">
-            <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
-              <CoinIcon />
-              <b>{wallet.xu}</b>
-              {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+        <div className="hud-tools">
+          {chrome.menuButton && (
+            <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
+              aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
+              <MenuIcon />
             </button>
-            {coinDelta && (
-              <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
-                {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          {walking && chrome.wallet && !raceRunning && (
+            <div className="coin-hud">
+              <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
+                <CoinIcon />
+                <b>{wallet.xu}</b>
+                {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+              </button>
+              {coinDelta && (
+                <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                  {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
         {phase === 'playing' && pvp.active && pvpCountdown && (
           <div className="pvp-countdown" role="status" aria-live="assertive">
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
@@ -2012,6 +2027,22 @@ export function App() {
               onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
               onFloat={() => { controller.current?.releaseCemeteryFloat?.() }}
               soulCaught={soulCaught} />
+            {chrome.lobby && !trip && !inHall && !onDeck && (
+              <div className="activities" role="group" aria-label={text.lobby.activities}>
+                {([
+                  ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],
+                  ['dock', text.lobby.shipCourt, text.lobby.dockDetail, goToShipCourt],
+                  ['fish', text.lobby.fishingSpot, text.lobby.fishDetail, goFishing],
+                  ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? startGrandPrix : () => goToPlace('race')],
+                ] as const).map(([id, label, detail, activate]) => (
+                  <button key={id} type="button" onClick={activate}>
+                    <span aria-hidden="true" className="activity-icon" data-activity={id} />
+                    <strong>{label}<small>{detail}</small></strong>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {pill}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
@@ -2019,7 +2050,7 @@ export function App() {
                 <span className="coach-tip">{text.onboard.coachJoystick}</span>
               </div>
             )}
-            {coachPill && (
+            {coachPill && (inHall || onDeck) && (
               <div className="coach coach-pill" role="status">
                 <span className="coach-tip">{text.onboard.coachPill}</span>
               </div>
@@ -2045,7 +2076,7 @@ export function App() {
                 </div>
               </div>
             )}
-            <RaceHud text={text} hud={raceHud} hint={!desktop && raceHintSeen < 2 && !raceHintTouched} onQuit={openGameMenu} />
+            <RaceHud text={text} hud={raceHud} hint={!desktop && raceHintSeen < 2 && !raceHintTouched} xu={wallet.xu} delta={coinDelta} onPause={openGameMenu} />
           </>
         )}
         {chrome.overlay === 'nursing' && (
@@ -2062,7 +2093,6 @@ export function App() {
           <Sheet open onClose={() => { setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet">
             <div className="race-result-place">
               <span className="race-result-rank">{text.race.rank(racePlace)}</span>
-              <span className="race-result-coins"><CoinIcon /> {text.race.coins(raceResult.coins ?? 0)}</span>
             </div>
             {raceRecord && (
               <dl className="race-result-stats">
@@ -2071,15 +2101,14 @@ export function App() {
                   <dd>{formatRaceClock(raceResult.seconds)}</dd>
                 </div>
                 <div>
-                  <dt>{text.race.coins(raceResult.coins ?? 0)}</dt>
-                  <dd>{text.race.prize(raceRecord.prize)}</dd>
+                  <dt>{text.race.rewardLabel}</dt>
+                  <dd>{text.race.coins(raceRecord.prize)}</dd>
                 </div>
               </dl>
             )}
             {raceRecord?.best && (
               <p className="race-result-best" role="status">
-                {raceRecord.newBest && <strong>{text.race.newBest} </strong>}
-                {text.race.best(formatRaceClock(raceRecord.best.lap), formatRaceClock(raceRecord.best.total))}
+                {raceRecord.newBest ? <strong>{text.race.newBest}</strong> : text.race.personalBest(formatRaceClock(raceRecord.best.total))}
               </p>
             )}
             <p className="race-result-desc">{text.race.desc(racePlace)}</p>
