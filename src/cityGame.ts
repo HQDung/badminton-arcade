@@ -80,7 +80,7 @@ export const foodItems: readonly ShopItem[] = [
 // and an action that stop actually triggers: buy the bread, deliver it, fly
 // the kite, harvest, finish the stage rhythm, shop at the market, land a
 // smash and start the Grand Prix.
-export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'harvest' | 'stage' | 'market' | 'sport' | 'race'
+export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'harvest' | 'stage' | 'market' | 'sport' | 'cemetery' | 'race'
 
 export const questSteps = [
   { id: 'bread', place: 'am-thuc' },
@@ -90,6 +90,7 @@ export const questSteps = [
   { id: 'stage', place: 'san-khau' },
   { id: 'market', place: 'cho' },
   { id: 'sport', place: 'the-thao' },
+  { id: 'cemetery', place: 'nghia-trang' },
   { id: 'race', place: 'race' },
 ] as const satisfies readonly { id: QuestStepId; place: string }[]
 
@@ -171,7 +172,7 @@ export function harvestAllowed(lastAt: number, now: number, cooldownMs = harvest
 // fixed so the grid never jumps, and the full-book reward is claimed once.
 export const stampsStorageKey = 'badminton-arcade.stamps'
 export const stampRewardXu = 50
-export const stampIds = ['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'] as const
+export const stampIds = ['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish', 'ghost'] as const
 export type StampId = (typeof stampIds)[number]
 export type StampBook = { collected: StampId[]; rewarded: boolean }
 

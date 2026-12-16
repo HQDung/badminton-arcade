@@ -204,9 +204,9 @@ describe('Xu wallet ledger', () => {
 })
 
 describe('Sổ Bình Minh stamp book', () => {
-  it('has eight fixed stamps and stable storage keys', () => {
-    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'])
-    expect(new Set(stampIds).size).toBe(8)
+  it('has nine fixed stamps and stable storage keys', () => {
+    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish', 'ghost'])
+    expect(new Set(stampIds).size).toBe(9)
     expect(stampsStorageKey).toBe('badminton-arcade.stamps')
     expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
     expect(readOnboardStep(null)).toBe('welcome')

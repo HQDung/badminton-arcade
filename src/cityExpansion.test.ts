@@ -61,7 +61,7 @@ describe('city expansion shell', () => {
   })
 
   it('routes from the street over the bridge through the cemetery gate', () => {
-    expect(route({ x: -20, z: 29 }, { x: cemeteryLand.x0 + 2, z: cemeteryLand.z0 + 2 }, true).length).toBeGreaterThan(0)
+    expect(route({ x: -20, z: 29 }, { x: cemeteryLand.x0 + 4, z: cemeteryLand.z0 + 4 }, true).length).toBeGreaterThan(0)
     expect(route({ x: cemeteryGateX, z: 0 }, cityStops['nghia-trang'], true).length).toBeGreaterThan(0)
   })
 

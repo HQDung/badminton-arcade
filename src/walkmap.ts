@@ -147,6 +147,24 @@ export const cemeteryFences: Rect[] = [
   around(-151.75, cemeteryLand.z1, 10.25, 0.15),
   around(-128.25, cemeteryLand.z1, 10.25, 0.15),
 ]
+// Graves inside the plot: the three ritual graves the cemetery rite lights
+// incense on, three older decoy mounds, and the central grave the wandering
+// wisp haunts. Shared by the drawn mounds in city.ts and the rite in
+// cemetery.ts so stones and objectives cannot drift apart.
+export const cemeteryGraves: readonly { x: number; z: number; ritual: boolean }[] = [
+  { x: -150, z: -28, ritual: true },
+  { x: -130, z: -34, ritual: true },
+  { x: -146, z: -43, ritual: true },
+  { x: -122, z: -28, ritual: false },
+  { x: -156, z: -40, ritual: false },
+  { x: -124, z: -44, ritual: false },
+  { x: -140, z: -38, ritual: false },
+]
+// Dead cypresses at the plot corners; trunks are solids, drawn from the
+// same points in city.ts.
+export const cemeteryTrees: readonly { x: number; z: number }[] = [
+  { x: -160, z: -24 }, { x: -120, z: -24 }, { x: -160, z: -46 }, { x: -120, z: -46 },
+]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
 // Four storeys, a wide east facade toward the square, and its own garden gate.
@@ -334,7 +352,9 @@ export const cityStops = {
   'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
   'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
   'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
-  'nghia-trang': { x: -140.0, z: -25.0, bounds: around(-140.0, -25.0, 2.5, 3.0) },
+  // The whole fenced plot is the stop zone (like the race yard), so the
+  // haunting overlay and rite pill stay up anywhere inside the fence.
+  'nghia-trang': { x: -140.0, z: -25.0, bounds: around(-140.0, -35.0, 21, 12) },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -371,6 +391,7 @@ export const citySolids: Rect[] = [
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
+  ...cemeteryTrees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
 ]
 
 // Every stop the HUD can offer, smallest zone first so a bench or a counter

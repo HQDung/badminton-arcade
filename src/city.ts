@@ -6,6 +6,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -21,7 +22,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryFences, cemeteryGateX, cemeteryIsland, cemeteryLand, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryFences, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryTrees, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -239,6 +240,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
   }
 
+  // Cemetery haunting state, animated by animateCemetery near the return:
+  // the wandering wisp around the central grave, flickering incense flames
+  // on the ritual graves, and a cold light that follows visitors in.
+  const cemeteryWispMeshes: Mesh[] = []
+  const cemeteryWispOffsets: [number, number, number][] = []
+  const cemeteryGlowMats: StandardMaterial[] = []
+  let cemeteryLight: PointLight | undefined
+  let cemeteryActive = false
+  let cemeteryFrameAt = 0
+
   // Reserved cemetery island: bare land kept empty for the future cemetery,
   // fenced on all four sides with a gate square-on to the footbridge. The
   // bridge is the only way across the sea channel from the west land; the
@@ -291,6 +302,51 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block('#8f8375', cemeteryGateX + side * 1.65, 1.86, cemeteryLand.z1, 0.56, 0.12, 0.56)
     }
     signs.push(gymSign(scene, geometry, 'NGHĨA TRANG', '#cfd8c8', cemeteryGateX, 2.45, cemeteryLand.z1, 3.2, 0.55))
+    // Graves: earth mounds with leaning stones; the three ritual graves
+    // carry a flickering incense flame, the rest are older decoys.
+    for (const grave of cemeteryGraves) {
+      block('#6b4b32', grave.x, 0.09, grave.z, 2.2, 0.18, 3.2)
+      const stoneMesh = block('#9aa0a4', grave.x, 0.55, grave.z - 1.55, 0.9, 1.1, 0.22)
+      stoneMesh.rotation.x = -0.1
+      if (grave.ritual) {
+        block('#8d9aa8', grave.x + 0.7, 0.28, grave.z - 1.5, 0.32, 0.14, 0.32)
+        const glowMat = geometry.paint(`cemetery incense ${grave.x} ${grave.z}`, '#ff9a3c', 1.3)
+        cemeteryGlowMats.push(glowMat)
+        const glow = block('#ff9a3c', grave.x + 0.7, 0.48, grave.z - 1.5, 0.15, 0.32, 0.15)
+        glow.material = glowMat
+      }
+    }
+    // Dead cypresses at the corners: bare trunks under dark stacked tiers.
+    for (const tree of cemeteryTrees) {
+      block('#4a3a2c', tree.x, 0.8, tree.z, 0.3, 1.6, 0.3)
+      block('#24382a', tree.x, 1.95, tree.z, 1.6, 1.2, 1.6)
+      block('#1f3024', tree.x, 2.85, tree.z, 1.1, 1.0, 1.1)
+      block('#24382a', tree.x, 3.6, tree.z, 0.55, 0.9, 0.55)
+    }
+    // The wandering wisp above the central grave: pale head and trailing
+    // skirt, two dark eyes and a small open mouth. Offsets are relative to
+    // the head centre; animateCemetery drifts the whole figure.
+    const wispMat = geometry.paint('cemetery wisp', '#cfe8ef', 0.75)
+    wispMat.alpha = 0.78
+    wispMat.disableLighting = true
+    const wispDark = geometry.paint('cemetery wisp features', '#10151c', 0)
+    const wispHead = geometry.ball('cemetery wisp head', -140, 1.75, -38, 0.9, 1.0, 0.9, wispMat, 16)
+    cemeteryWispMeshes.push(wispHead); cemeteryWispOffsets.push([0, 0, 0])
+    const wispTail = CreateCylinder('cemetery wisp tail', { height: 1.25, diameterTop: 0.78, diameterBottom: 0.1, tessellation: 10 }, scene)
+    wispTail.position.set(-140, 0.95, -38)
+    wispTail.material = wispMat
+    cemeteryWispMeshes.push(wispTail); cemeteryWispOffsets.push([0, -0.8, 0])
+    for (const eyeSide of [-1, 1]) {
+      const eye = geometry.ball(`cemetery wisp eye ${eyeSide}`, -140 + eyeSide * 0.19, 1.84, -37.56, 0.14, 0.18, 0.08, wispDark, 8)
+      cemeteryWispMeshes.push(eye); cemeteryWispOffsets.push([eyeSide * 0.19, 0.09, 0.44])
+    }
+    const wispMouth = geometry.ball('cemetery wisp mouth', -140, 1.52, -37.55, 0.17, 0.24, 0.06, wispDark, 8)
+    cemeteryWispMeshes.push(wispMouth); cemeteryWispOffsets.push([0, -0.23, 0.45])
+    cemeteryLight = new PointLight('cemetery cold light', new Vector3(cemeteryGateX, 3, -30), scene)
+    cemeteryLight.diffuse = Color3.FromHexString('#9fd4e8')
+    cemeteryLight.intensity = 0
+    cemeteryLight.range = 17
+    cemeteryLight.setEnabled(false)
   }
 
   // The district is pedestrian: no asphalt road with lane markings. The
@@ -2508,5 +2564,38 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, grandPrix: gpStats }
+  // Cemetery haunting animation: the wisp drifts its slow patrol around
+  // the central grave, ritual flames flicker, and the cold light follows
+  // whoever is on the island. Runs only near the island, throttled like
+  // the festival dock, and settles to a steady state when still.
+  function animateCemetery(now: number, x: number, z: number, still: boolean) {
+    const visible = x >= cemeteryIsland.x0 - 6 && x <= cemeteryIsland.x1 + 6
+      && z >= cemeteryIsland.z0 - 6 && z <= cemeteryIsland.z1 + 6
+    if (!visible && !cemeteryActive) return false
+    if (visible && now - cemeteryFrameAt < 33) return false
+    cemeteryFrameAt = now
+    cemeteryActive = visible
+    const t = now * 0.001
+    const wx = -140 + Math.sin(t * 0.33) * 7
+    const wz = -38 + Math.cos(t * 0.21) * 4.5
+    const wy = 1.75 + Math.sin(now / 650) * 0.22
+    for (let i = 0; i < cemeteryWispMeshes.length; i++) {
+      const offset = cemeteryWispOffsets[i]
+      cemeteryWispMeshes[i].position.set(wx + offset[0], wy + offset[1], wz + offset[2])
+    }
+    for (let i = 0; i < cemeteryGlowMats.length; i++) {
+      const flicker = still ? 1.25 : 1.15 + 0.5 * Math.sin(now / 90 + i * 1.7)
+      cemeteryGlowMats[i].emissiveColor.set(flicker, flicker * 0.6, flicker * 0.24)
+    }
+    if (cemeteryLight) {
+      cemeteryLight.setEnabled(visible)
+      if (visible) {
+        cemeteryLight.position.set(x, 3.1, z)
+        cemeteryLight.intensity = still ? 0.55 : 0.52 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)
+      }
+    }
+    return visible
+  }
+
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, grandPrix: gpStats }
 }

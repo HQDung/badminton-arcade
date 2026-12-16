@@ -4,6 +4,10 @@ import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
+  cemeteryLine, cemeteryReward, cemeteryRites, cemeteryRingProgress, cemeteryWhisper,
+  faceSoul, lightIncense, newCemeteryState, type CemeteryState,
+} from './cemetery'
+import {
   fishRingProgress, foodItems, groceryItems,
   beatTap, harvestAllowed, itemName, marketItems, npcLine, phoMenu, smashTap, stageBeats, vegetableReward,
   questRewardXu, questSteps, randomWish, stampIds, stampsComplete,
@@ -12,7 +16,7 @@ import {
 } from './cityGame'
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau']
+const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau', 'nghia-trang']
 const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay'])
 
 // True when this stop's own action pill is supplied by CityUi; everywhere else
@@ -83,9 +87,15 @@ export function CityUi({
   const [stageBeatsDone, setStageBeatsDone] = useState(0)
   const [stageLine, setStageLine] = useState<string | null>(null)
   const [stageRound, setStageRound] = useState(0)
+  const [cemetery, setCemetery] = useState<CemeteryState | null>(null)
+  const [cemeteryProgress, setCemeteryProgress] = useState(0)
+  const [cemeteryRound, setCemeteryRound] = useState(0)
+  const [cemeteryLineText, setCemeteryLineText] = useState<string | null>(null)
+  const [whisperSeed, setWhisperSeed] = useState(0)
   const dialogueRef = useRef<HTMLDivElement>(null)
   const smashRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const cemeteryRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!chrome || !stop || npcStops.has(stop)) { setBanner(false); return }
@@ -98,7 +108,17 @@ export function CityUi({
     onOverlay(null)
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
+    setCemetery(null)
+    setCemeteryLineText(null)
   }, [stop])
+
+  // Whispers drift through the plot while you are inside the fence.
+  useEffect(() => {
+    if (!chrome || stop !== 'nghia-trang') return
+    setWhisperSeed(Date.now())
+    const id = window.setInterval(() => setWhisperSeed(Date.now()), 7000)
+    return () => window.clearInterval(id)
+  }, [stop, chrome])
 
   useEffect(() => {
     if (!localToast) return
@@ -120,30 +140,41 @@ export function CityUi({
     return () => window.clearInterval(id)
   }, [stage, stageRound])
 
+  useEffect(() => {
+    if (!cemetery || (cemetery.phase !== 'lighting' && cemetery.phase !== 'scare')) return
+    const startedAt = performance.now()
+    const id = window.setInterval(() => setCemeteryProgress(cemeteryRingProgress(performance.now() - startedAt)), 50)
+    return () => window.clearInterval(id)
+  }, [cemetery, cemeteryRound])
+
   // The dialogue card and the two mini-games stay out of the modal stack;
   // they take focus when they appear and Esc closes them like any sheet.
   useEffect(() => {
     if (!chrome) return
-    if (talkTo && !smash && !stage) dialogueRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-  }, [talkTo, chrome])
+    if (talkTo && !smash && !stage && !cemetery) dialogueRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [talkTo, chrome, smash, stage, cemetery])
   useEffect(() => {
-    if (chrome && smash && !stage) smashRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-  }, [smash, chrome])
+    if (chrome && smash && !stage && !cemetery) smashRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [smash, chrome, stage, cemetery])
   useEffect(() => {
-    if (chrome && stage) stageRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-  }, [stage, chrome])
+    if (chrome && stage && !cemetery) stageRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [stage, chrome, cemetery])
+  useEffect(() => {
+    if (chrome && cemetery) cemeteryRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [cemetery, chrome])
   useEffect(() => {
     if (!chrome) return
     function key(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (document.querySelector('dialog[open]')) return
-      if (stage) { event.preventDefault(); setStage(false) }
+      if (cemetery) { event.preventDefault(); setCemetery(null) }
+      else if (stage) { event.preventDefault(); setStage(false) }
       else if (smash) { event.preventDefault(); setSmash(false) }
       else if (talkTo) { event.preventDefault(); setTalkTo(null) }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [chrome, stage, smash, talkTo])
+  }, [chrome, stage, smash, talkTo, cemetery])
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
@@ -226,6 +257,9 @@ export function CityUi({
       setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
     } else if (stop === 'the-thao') {
       setSmashLine(null); setSmashProgress(0); setSmash(true)
+    } else if (stop === 'nghia-trang') {
+      setCemetery(newCemeteryState()); setCemeteryProgress(0); setCemeteryRound(0)
+      setCemeteryLineText(text.city.cemetery.startHint)
     } else if (stop === 'vuon-rau') {
       if (!harvestAllowed(lastHarvest, Date.now())) { notify(text.city.toast.cooldown); return }
       setLastHarvest(Date.now())
@@ -243,6 +277,30 @@ export function CityUi({
     setSmashLine(result.line)
     if (result.hit) { onAdvance('sport'); onFish(2) }
     setSmashRound((round) => round + 1)
+  }
+
+  function cemeteryNow() {
+    if (!cemetery) return
+    const seed = Date.now()
+    if (cemetery.phase === 'lighting') {
+      const beat = lightIncense(cemetery, cemeteryProgress)
+      setCemetery(beat.state)
+      setCemeteryLineText(cemeteryLine(beat.hit ? 'lit' : 'miss', seed, text))
+    } else if (cemetery.phase === 'scare') {
+      const beat = faceSoul(cemetery, cemeteryProgress)
+      const next = beat.state
+      if (next.phase === 'fled') {
+        setCemeteryLineText(text.city.cemetery.fledLine)
+      } else if (next.phase === 'done') {
+        const reward = cemeteryReward(next)
+        onAdvance('cemetery'); onFish(reward); onStamp?.('ghost')
+        setCemeteryLineText(text.city.cemetery.doneLine(reward))
+      } else {
+        setCemeteryLineText(cemeteryLine(beat.hit ? 'calm' : 'scareMiss', seed, text))
+      }
+      setCemetery(next)
+    }
+    setCemeteryRound((round) => round + 1)
   }
 
   function stageNow() {
@@ -263,7 +321,7 @@ export function CityUi({
     }
   }
 
-  const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage
+  const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage && !cemetery
 
   return (
     <>
@@ -276,6 +334,14 @@ export function CityUi({
       {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {chrome && smash && <div className="city-session-title" data-game="sport">{text.city.sessionSport}</div>}
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
+      {chrome && cemetery && <div className="city-session-title" data-game="cemetery">{text.city.sessionCemetery}</div>}
+
+      {chrome && stop === 'nghia-trang' && (
+        <>
+          <div className="cemetery-haunt" aria-hidden="true" />
+          <div className="city-whisper" aria-hidden="true">{cemeteryWhisper(whisperSeed, text)}</div>
+        </>
+      )}
 
       {pillOpen && (isShop || isActivity) && (
         <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={openStop}>
@@ -391,7 +457,39 @@ export function CityUi({
         </div>
       )}
 
-      {chrome && npc && talkTo && !smash && !stage && (
+      {chrome && cemetery && (
+        <div ref={cemeteryRef} className="city-fish-overlay city-cemetery-overlay" data-scare={cemetery.phase === 'scare' || undefined} role="dialog" aria-label={text.city.cemetery.title}>
+          <ol className="city-quest-list city-cemetery-objectives">
+            <li data-state={cemetery.lit >= cemeteryRites ? 'done' : 'active'}>
+              <span>{text.city.cemetery.objectiveLight(Math.min(cemetery.lit, cemeteryRites), cemeteryRites)}</span>
+            </li>
+            <li data-state={cemetery.phase === 'done' ? 'done' : cemetery.lit >= cemeteryRites ? 'active' : 'todo'}>
+              <span>{text.city.cemetery.objectiveGhost}</span>
+            </li>
+          </ol>
+          <span className="city-cemetery-courage">{text.city.cemetery.courage(cemetery.courage)}</span>
+          {cemetery.phase === 'scare' && <strong className="city-cemetery-scare">{text.city.cemetery.scareTitle}</strong>}
+          {(cemetery.phase === 'lighting' || cemetery.phase === 'scare') && (
+            <div className="city-fish-track" aria-hidden="true">
+              <span className="city-fish-zone" />
+              <span className="city-fish-marker" style={{ left: `${Math.round(cemeteryProgress * 100)}%` }} />
+            </div>
+          )}
+          <p className="city-npc-line" aria-live="polite">
+            {cemeteryLineText ?? (cemetery.phase === 'scare' ? text.city.cemetery.scareHint : text.city.cemetery.lightHint(Math.min(cemetery.lit, cemeteryRites), cemeteryRites))}
+          </p>
+          <div className="city-dialogue-actions">
+            {(cemetery.phase === 'lighting' || cemetery.phase === 'scare') && (
+              <button className="primary" type="button" onClick={cemeteryNow}>
+                {cemetery.phase === 'scare' ? text.city.cemetery.calmGo : text.city.cemetery.lightGo}
+              </button>
+            )}
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setCemetery(null)}><CloseIcon /></button>
+          </div>
+        </div>
+      )}
+
+      {chrome && npc && talkTo && !smash && !stage && !cemetery && (
         <div id="city-dialogue-card" ref={dialogueRef} className="city-dialogue" role="dialog" aria-modal="false" aria-label={text.city.dialogue(npc.name)}>
           <strong>{npc.name}</strong>
           <p>{npcLine(talkTo, talkTurn, text)}</p>

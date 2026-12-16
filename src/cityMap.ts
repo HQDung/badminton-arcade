@@ -18,7 +18,7 @@ export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityS
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.
-export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'nghia-trang']
+export const walkPastStops: readonly CityStop[] = ['khu-dan-cu']
 
 export type CityMapMark = 'done' | 'active'
 

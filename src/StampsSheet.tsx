@@ -3,7 +3,7 @@ import { StampIcon } from './icons'
 import type { Copy } from './i18n'
 import { hasStamp, stampIds, stampRewardXu, stampsComplete, type StampBook } from './cityGame'
 
-// "Sổ Bình Minh": 8 stamps, one per thing you tried in town. Opened from the
+// "Sổ Bình Minh": 9 stamps, one per thing you tried in town. Opened from the
 // Phố tab or the notice board. The grid order is fixed; a stamp pops in once
 // when it is new and the full book pays its reward a single time (App owns the
 // wallet and claims the reward the moment the eighth stamp lands).

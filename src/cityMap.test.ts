@@ -51,7 +51,7 @@ describe('Bình Minh City map', () => {
   it('shows the neighbourhood stop as a stroll-by row without an action', () => {
     const rows = cityMapRows({ x: -144, z: 28 }, newQuest('2026-12-16')).flatMap((g) => g.rows)
     const walkPast = rows.filter((r) => r.walkPast).map((r) => r.stop)
-    expect(walkPast).toEqual(['nghia-trang', 'khu-dan-cu'])
+    expect(walkPast).toEqual(['khu-dan-cu'])
     expect(rows.find((r) => r.stop === 'khu-dan-cu')!.distance).toBe(0)
   })
 })
