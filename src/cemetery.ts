@@ -6,7 +6,7 @@
 // anyone who strays too close to a grave. No Babylon or DOM imports; all
 // player-visible strings live in ./i18n.
 import { copyFor, defaultLocale, type Copy } from './i18n'
-import { cemeteryGateX, cemeteryGraves, cemeteryLand, cemeteryPath, cemeteryStele, constrain } from './walkmap'
+import { cemeteryFloatStart, cemeteryGateX, cemeteryGraves, cemeteryLand, cemeteryPath, cemeteryStele, constrain } from './walkmap'
 import type { Point, Rect } from './walkmap'
 
 export const cemeteryRitualGraves = cemeteryGraves.filter(({ ritual }) => ritual)
@@ -92,6 +92,69 @@ export function cemeteryPlantedFromMask(mask: number): number[] {
   const planted: number[] = []
   for (let i = 0; i < cemeteryRites; i++) if ((mask & (1 << i)) !== 0) planted.push(i)
   return planted
+}
+
+// Floating paper lanterns let go from the cemetery bridge head into the sea
+// channel: one needs a moment's gap after the last before the next is let
+// go, at most a few float at once, and each drifts out from the shore and
+// fades into the fog after its life. Pure: times are milliseconds from the
+// same monotonic clock, positions come from walkmap (cemeteryFloatStart/End).
+export const cemeteryFloatMax = 6
+export const cemeteryFloatGap = 1.4
+export const cemeteryFloatLife = 26
+// How close (metres) to the bridge head the visitor must stand to let one go.
+export const cemeteryFloatReach = 5.0
+export type CemeteryFloats = { at: readonly number[]; total: number }
+
+export function newCemeteryFloats(): CemeteryFloats {
+  return { at: [], total: 0 }
+}
+
+// True when the visitor stands at the cemetery bridge head.
+export function cemeteryFloatNear(x: number, z: number): boolean {
+  return Math.hypot(x - cemeteryFloatStart.x, z - cemeteryFloatStart.z) <= cemeteryFloatReach
+}
+
+// How many lanterns are still afloat at `now`.
+export function floatsAfloat(state: CemeteryFloats, now: number): number {
+  let afloat = 0
+  for (const at of state.at) if (now - at < cemeteryFloatLife * 1000) afloat++
+  return afloat
+}
+
+// Seconds left before the next lantern may be let go (0 when ready).
+export function floatsWait(state: CemeteryFloats, now: number): number {
+  let wait = 0
+  for (const at of state.at) {
+    const gap = at + cemeteryFloatGap * 1000 - now
+    if (gap > wait) wait = gap
+  }
+  return wait / 1000
+}
+
+// Let go a lantern: refused while the last one is still drifting clear or
+// when the channel already holds as many as it can.
+export function releaseFloat(state: CemeteryFloats, now: number): { state: CemeteryFloats; released: boolean } {
+  if (floatsWait(state, now) > 0 || floatsAfloat(state, now) >= cemeteryFloatMax) return { state, released: false }
+  const at = state.at.filter((time) => now - time < cemeteryFloatLife * 1000)
+  at.push(now)
+  return { state: { at, total: state.total + 1 }, released: true }
+}
+
+// How far out along the channel a lantern released at `at` has drifted, 0..1.
+export function floatDrift(at: number, now: number): number {
+  const k = Math.max(0, Math.min(1, (now - at) / (cemeteryFloatLife * 1000)))
+  return 1 - (1 - k) * (1 - k)
+}
+
+// How solid a lantern released at `at` still is at `now`: it surfaces in the
+// first second, drifts at full strength and fades out over its last stretch.
+export function floatFade(at: number, now: number): number {
+  const elapsed = (now - at) / 1000
+  if (elapsed <= 0) return 0
+  if (elapsed < 1.2) return elapsed / 1.2
+  const left = cemeteryFloatLife - elapsed
+  return left >= 6 ? 1 : Math.max(0, left / 6)
 }
 
 // The wandering soul: it drifts along the dirt track at a walk and lunges at

@@ -1225,6 +1225,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     setCemeteryIncense(mask: number) {
       walkway?.setCemeteryIncense(mask)
     },
+    releaseCemeteryFloat() {
+      walkway?.releaseCemeteryFloat()
+    },
     setCemeteryCatchListener(fn: (() => void) | undefined) {
       cemeteryCatchListener = fn
     },

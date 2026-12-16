@@ -2010,6 +2010,7 @@ export function App() {
               stamps={stampBook}
               player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
               onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
+              onFloat={() => { controller.current?.releaseCemeteryFloat?.() }}
               soulCaught={soulCaught} />
             {pill}
             {coachJoystick && (

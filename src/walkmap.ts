@@ -70,6 +70,11 @@ export const cityRouteLand: Rect = { x0: -182.0, x1: -20.0, z0: -60.0, z1: 78.0 
 // edge (see cemeteryLand below).
 export const cemeteryIsland: Rect = { x0: -170.0, x1: -110.0, z0: -54.0, z1: -16.0 }
 export const cemeteryBridge: Rect = { x0: -142.3, x1: -137.7, z0: -17.0, z1: -9.0 }
+// Floating paper lanterns let go at the cemetery bridge head drift out into
+// the sea channel between the island and the west land; drawn in city.ts and
+// driven by animateCemetery, not solids.
+export const cemeteryFloatStart: Point = { x: -140.0, z: -15.4 }
+export const cemeteryFloatEnd: Point = { x: -131.0, z: -13.0 }
 export const cemeteryBridgeRails: Rect[] = [
   around(cemeteryBridge.x0 + 0.15, -13, 0.15, 4),
   around(cemeteryBridge.x1 - 0.15, -13, 0.15, 4),

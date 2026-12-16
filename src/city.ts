@@ -16,7 +16,7 @@ import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
-import { cemeteryGraveAt, cemeteryPlantedFromMask, newSoulState, stepCemeterySoul } from './cemetery'
+import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGraveAt, cemeteryPlantedFromMask, floatDrift, floatFade, newSoulState, stepCemeterySoul } from './cemetery'
 import { makePlazaPaverTexture } from './sunsetSky'
 import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock, driftLat, grandPrixPath, shiftRaceClock, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
@@ -24,7 +24,7 @@ import type { makeGeometry } from './geometry'
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryCrypt, cemeteryCrypts, cemeteryDryWell, cemeteryFences, cemeteryFogPools, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMistCurtains, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryTrees, cemeteryWalls, cemeteryWell, cemeteryWhisperSpots, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryBridge, cemeteryBridgeRails, cemeteryCrypt, cemeteryCrypts, cemeteryDryWell, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMistCurtains, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryTrees, cemeteryWalls, cemeteryWell, cemeteryWhisperSpots, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -283,6 +283,28 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const cemeteryWhisperTextures: DynamicTexture[] = []
   const cemeteryWhisperLine: number[] = []
   const cemeteryWhisperAlpha: number[] = []
+  // Floating paper lanterns let go from the bridge head into the sea channel.
+  // Each pool slot holds its release time (0 while free) and its lane start;
+  // animateCemetery drifts and fades them, releaseCemeteryFloat takes a slot.
+  const cemeteryFloatRoots: TransformNode[] = []
+  const cemeteryFloatParts: Mesh[][] = []
+  const cemeteryFloatAt: number[] = []
+  const cemeteryFloatLanes: [number, number][] = []
+  function releaseCemeteryFloat() {
+    const now = performance.now()
+    let slot = -1
+    let oldest = Infinity
+    for (let i = 0; i < cemeteryFloatAt.length; i++) {
+      const at = cemeteryFloatAt[i]
+      if (at === 0) { slot = i; break }
+      if (at < oldest) { oldest = at; slot = i }
+    }
+    if (slot < 0) return
+    cemeteryFloatAt[slot] = now
+    const lane = cemeteryFloatLanes[slot]
+    cemeteryFloatRoots[slot].position.set(lane[0], SEA_Y + 0.02, lane[1])
+    cemeteryFloatRoots[slot].setEnabled(true)
+  }
 
   // Nghĩa trang Bình Minh: the whole island walled off under the fog. An iron
   // gate hangs open between two stone posts; a dirt track winds between rows
@@ -330,6 +352,46 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block('#6d6a63', railX, 0.95, bridgeZ, 0.08, 0.08, bridgeLen)
       for (let post = 0; post <= 4; post++) {
         block('#8a5a3b', railX, 0.48, cemeteryBridge.z0 + (bridgeLen * post) / 4, 0.14, 0.95, 0.14)
+      }
+    }
+    // Floating paper lanterns for the sea channel: a small pool of lotus
+    // lanterns let go at the bridge head, sharing the paper, tray and flame
+    // materials. animateCemetery drifts each one out from the shore and
+    // fades it into the fog; releaseCemeteryFloat starts the next one.
+    {
+      const paperMat = geometry.paint('cemetery float paper', '#ffd9a8', 0.9)
+      paperMat.alpha = 0.86
+      paperMat.disableLighting = true
+      const trayMat = geometry.paint('cemetery float tray', '#3c2a22', 0)
+      trayMat.alpha = 0.96
+      trayMat.disableLighting = true
+      const flameMat = geometry.paint('cemetery float flame', '#fff0b8', 1.6)
+      flameMat.alpha = 0.92
+      flameMat.disableLighting = true
+      for (let slot = 0; slot < cemeteryFloatMax; slot++) {
+        const lane: [number, number] = [
+          cemeteryFloatStart.x + ((slot % 3) - 1) * 0.7,
+          cemeteryFloatStart.z + (slot % 2) * 0.32,
+        ]
+        const root = new TransformNode(`cemetery float ${slot}`, scene)
+        const tray = CreateCylinder(`cemetery float tray ${slot}`, { height: 0.08, diameter: 0.5, tessellation: 8 }, scene)
+        tray.position.y = 0.05
+        tray.material = trayMat
+        tray.parent = root
+        const paper = geometry.ball(`cemetery float paper ${slot}`, 0, 0.24, 0, 0.34, 0.4, 0.34, paperMat, 8)
+        paper.parent = root
+        const flame = geometry.ball(`cemetery float flame ${slot}`, 0, 0.5, 0, 0.1, 0.18, 0.1, flameMat, 6)
+        flame.parent = root
+        for (const part of [tray, paper, flame]) {
+          part.isPickable = false
+          part.visibility = 0
+        }
+        root.position.set(lane[0], SEA_Y + 0.02, lane[1])
+        root.setEnabled(false)
+        cemeteryFloatRoots.push(root)
+        cemeteryFloatParts.push([tray, paper, flame])
+        cemeteryFloatAt.push(0)
+        cemeteryFloatLanes.push(lane)
       }
     }
     // The perimeter fence: mossy stone rails on timber posts, open only at
@@ -3049,6 +3111,31 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       cemeteryWhisperAlpha[i] = alpha
       cemeteryWhisperMats[i].alpha = alpha
     }
+    // Floating lanterns: each drifts out from the bridge head along the sea
+    // channel and fades into the fog; with the motion reduced they drift
+    // level, without bobbing or spinning.
+    for (let i = 0; i < cemeteryFloatRoots.length; i++) {
+      const at = cemeteryFloatAt[i]
+      if (at === 0) continue
+      if (now - at >= cemeteryFloatLife * 1000) {
+        cemeteryFloatAt[i] = 0
+        cemeteryFloatRoots[i].setEnabled(false)
+        continue
+      }
+      const lane = cemeteryFloatLanes[i]
+      const k = floatDrift(at, now)
+      const bob = still ? 0 : Math.sin(now / 900 + i * 1.3) * 0.05
+      const fade = floatFade(at, now)
+      const root = cemeteryFloatRoots[i]
+      root.position.set(
+        lane[0] + (cemeteryFloatEnd.x - lane[0]) * k,
+        SEA_Y + 0.02 + bob - (1 - fade) * 0.12,
+        lane[1] + (cemeteryFloatEnd.z - lane[1]) * k,
+      )
+      if (!still) root.rotation.y = (now * 0.0006 + i * 0.9) % (Math.PI * 2)
+      const parts = cemeteryFloatParts[i]
+      for (let p = 0; p < parts.length; p++) parts[p].visibility = fade
+    }
     if (cemeteryLight) {
       cemeteryLight.setEnabled(visible)
       if (visible) {
@@ -3059,5 +3146,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || fogMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, setCemeteryIncense, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, setCemeteryIncense, releaseCemeteryFloat, grandPrix: gpStats }
 }

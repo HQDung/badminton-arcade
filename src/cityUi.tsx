@@ -4,8 +4,9 @@ import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
-  cemeteryCatchLine, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryReward, cemeteryRites, cemeteryRitualGraves,
-  cemeteryWhisper, lightIncense, newCemeteryState, plantIncense, takeIncense, type CemeteryState,
+  cemeteryCatchLine, cemeteryFloatMax, cemeteryFloatNear, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine,
+  cemeteryReward, cemeteryRites, cemeteryRitualGraves, cemeteryWhisper, floatsAfloat, floatsWait, lightIncense,
+  newCemeteryFloats, newCemeteryState, plantIncense, releaseFloat, takeIncense, type CemeteryFloats, type CemeteryState,
 } from './cemetery'
 import {
   fishRingProgress, foodItems, groceryItems,
@@ -59,13 +60,15 @@ type CityUiProps = {
   onIncense?: (mask: number) => void
   /** Bumped when the wandering soul catches the walker and drags them to the gate. */
   soulCaught?: number
+  /** A paper lantern is let go from the cemetery bridge head into the channel. */
+  onFloat?: () => void
 }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, soulCaught = 0,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, soulCaught = 0, onFloat,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -99,6 +102,10 @@ export function CityUi({
   const [graveAt, setGraveAt] = useState(-1)
   const [soulFace, setSoulFace] = useState(false)
   const [caught, setCaught] = useState(false)
+  const [floats, setFloats] = useState<CemeteryFloats>(newCemeteryFloats)
+  const [floatReady, setFloatReady] = useState(true)
+  const [floatAfloat, setFloatAfloat] = useState(0)
+  const [floatNear, setFloatNear] = useState(false)
   const soulFaceTimer = useRef<number | undefined>(undefined)
   const caughtTimer = useRef<number | undefined>(undefined)
   const caughtSeen = useRef(soulCaught)
@@ -106,6 +113,8 @@ export function CityUi({
   playerRef.current = player
   const onIncenseRef = useRef(onIncense)
   onIncenseRef.current = onIncense
+  const onFloatRef = useRef(onFloat)
+  onFloatRef.current = onFloat
   const dialogueRef = useRef<HTMLDivElement>(null)
   const smashRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -126,6 +135,10 @@ export function CityUi({
     setGraveAt(-1)
     setSoulFace(false)
     setCaught(false)
+    setFloats(newCemeteryFloats())
+    setFloatReady(true)
+    setFloatAfloat(0)
+    setFloatNear(false)
   }, [stop])
 
   // The wandering soul caught the walker: the fog shakes the screen for a beat
@@ -152,18 +165,28 @@ export function CityUi({
   }, [stop, chrome])
 
   // In front of a marked grave the face looks out; the plant step only offers
-  // itself there.
+  // itself there. At the bridge head the lantern button shows and lights up
+  // whenever the last one has drifted clear.
   useEffect(() => {
-    if (!chrome || stop !== 'nghia-trang' || !cemetery) { setGraveAt(-1); return }
+    if (!chrome || stop !== 'nghia-trang' || !cemetery) {
+      setGraveAt(-1)
+      setFloatNear(false)
+      return
+    }
     const look = () => {
       const at = playerRef.current?.()
-      if (!at) { setGraveAt(-1); return }
+      if (!at) { setGraveAt(-1); setFloatNear(false); return }
       setGraveAt(cemeteryGraveAt(at.x, at.z, cemetery.planted))
+      setFloatNear(cemeteryFloatNear(at.x, at.z))
+      const now = Date.now()
+      const afloat = floatsAfloat(floats, now)
+      setFloatAfloat(afloat)
+      setFloatReady(floatsWait(floats, now) <= 0 && afloat < cemeteryFloatMax)
     }
     look()
     const id = window.setInterval(look, 250)
     return () => window.clearInterval(id)
-  }, [stop, chrome, cemetery])
+  }, [stop, chrome, cemetery, floats])
 
   // The 3D smoke rises from the graves that hold a planted stick.
   useEffect(() => {
@@ -350,6 +373,16 @@ export function CityUi({
     setGraveAt(-1)
   }
 
+  function floatNow() {
+    const now = Date.now()
+    const beat = releaseFloat(floats, now)
+    if (!beat.released) return
+    setFloats(beat.state)
+    setFloatAfloat(floatsAfloat(beat.state, now))
+    setFloatReady(false)
+    onFloatRef.current?.()
+  }
+
   function smashNow() {
     const result = smashTap(smashProgress, Date.now(), text)
     setSmashLine(result.line)
@@ -433,6 +466,12 @@ export function CityUi({
             <span className="cemetery-scratch cemetery-scratch-c" />
           </div>
           <div key={whisperSeed} className="city-whisper" data-variant={whisperVariant} aria-hidden="true">{cemeteryWhisper(whisperSeed, text)}</div>
+          {floatNear && (
+            <div className="city-float">
+              <button type="button" className="city-float-go" disabled={!floatReady} onClick={floatNow}>{text.city.cemetery.float}</button>
+              {floatAfloat > 0 && <span className="city-float-count">{text.city.cemetery.floatCount(floatAfloat)}</span>}
+            </div>
+          )}
         </>
       )}
 

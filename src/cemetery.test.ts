@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { copyFor } from './i18n'
 import {
-  cemeteryBowl, cemeteryCatchLine, cemeteryGateMouth, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine,
-  cemeteryPlantReach, cemeteryPlantedFromMask, cemeteryReward, cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves,
-  cemeterySoulBowlSafe, cemeterySoulCatchRadius, cemeterySoulChaseSpeed, cemeterySoulGateSafe, cemeterySoulGraveReach,
-  cemeterySoulHome, cemeterySoulProvoked, cemeterySoulSafe, cemeterySoulSight, cemeterySoulWanderSpeed, cemeteryWellLure,
-  cemeteryWhisper, lightIncense, newCemeteryState, newSoulState, plantIncense, stepCemeterySoul, takeIncense,
-  type CemeteryState, type SoulState,
+  cemeteryBowl, cemeteryCatchLine, cemeteryFloatGap, cemeteryFloatLife, cemeteryFloatMax, cemeteryFloatNear,
+  cemeteryFloatReach, cemeteryGateMouth, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryPlantReach,
+  cemeteryPlantedFromMask, cemeteryReward, cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves, cemeterySoulBowlSafe,
+  cemeterySoulCatchRadius, cemeterySoulChaseSpeed, cemeterySoulGateSafe, cemeterySoulGraveReach, cemeterySoulHome,
+  cemeterySoulProvoked, cemeterySoulSafe, cemeterySoulSight, cemeterySoulWanderSpeed, cemeteryWellLure,
+  cemeteryWhisper, floatDrift, floatFade, floatsAfloat, floatsWait, lightIncense, newCemeteryFloats, newCemeteryState,
+  newSoulState, plantIncense, releaseFloat, stepCemeterySoul, takeIncense, type CemeteryState, type SoulState,
 } from './cemetery'
 import {
-  cemeteryCrypt, cemeteryCryptSolids, cemeteryDryWell, cemeteryFences, cemeteryGateIn, cemeteryGatePosts, cemeteryGateX,
-  cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryPath, cemeteryStele, cemeteryStoneFences, cemeteryTrees,
-  cemeteryWalls, cemeteryWell, cemeteryZone, citySolids, walkSpeed,
+  cemeteryCrypt, cemeteryCryptSolids, cemeteryDryWell, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart,
+  cemeteryGateIn, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryPath,
+  cemeteryStele, cemeteryStoneFences, cemeteryTrees, cemeteryWalls, cemeteryWell, cemeteryZone, citySolids, walkSpeed,
 } from './walkmap'
 import type { Rect } from './walkmap'
 
@@ -306,5 +307,86 @@ describe('wandering soul', () => {
     for (const line of copyFor.en.city.cemetery.catchLine) expect(line).not.toBe('')
     for (const line of copyFor.vi.city.cemetery.catchLine) expect(line).not.toBe('')
     expect(new Set([0, 1, 2].map((seed) => cemeteryCatchLine(seed))).size).toBeGreaterThan(1)
+  })
+})
+
+describe('floating lanterns', () => {
+  it('lets one lantern go at a time from the bridge head', () => {
+    const t0 = 1_000_000
+    let floats = newCemeteryFloats()
+    expect(floats.total).toBe(0)
+    expect(floatsAfloat(floats, t0)).toBe(0)
+    expect(floatsWait(floats, t0)).toBe(0)
+    const first = releaseFloat(floats, t0)
+    expect(first.released).toBe(true)
+    floats = first.state
+    expect(floats.total).toBe(1)
+    expect(floatsAfloat(floats, t0)).toBe(1)
+    expect(floatsWait(floats, t0)).toBeCloseTo(cemeteryFloatGap)
+    // A second tap inside the gap is refused and the state does not move.
+    const early = releaseFloat(floats, t0 + 300)
+    expect(early.released).toBe(false)
+    expect(early.state).toBe(floats)
+    // Once the gap has passed the next one is let go.
+    const second = releaseFloat(floats, t0 + cemeteryFloatGap * 1000)
+    expect(second.released).toBe(true)
+    expect(second.state.total).toBe(2)
+    expect(floatsAfloat(second.state, t0 + cemeteryFloatGap * 1000)).toBe(2)
+  })
+
+  it('caps how many lanterns float on the channel at once', () => {
+    const t0 = 1_000_000
+    let floats = newCemeteryFloats()
+    let released = 0
+    for (let tap = 0; tap < cemeteryFloatMax + 3; tap++) {
+      const beat = releaseFloat(floats, t0 + tap * cemeteryFloatGap * 1000)
+      if (beat.released) released++
+      floats = beat.state
+    }
+    expect(released).toBe(cemeteryFloatMax)
+    expect(floats.total).toBe(cemeteryFloatMax)
+    expect(floatsAfloat(floats, t0 + cemeteryFloatMax * cemeteryFloatGap * 1000)).toBe(cemeteryFloatMax)
+    // Once that batch has faded out the channel takes a new one.
+    const cleared = t0 + cemeteryFloatLife * 1000 + cemeteryFloatGap * 1000 * 8
+    expect(floatsAfloat(floats, cleared)).toBe(0)
+    const next = releaseFloat(floats, cleared)
+    expect(next.released).toBe(true)
+    expect(next.state.total).toBe(cemeteryFloatMax + 1)
+    expect(floatsAfloat(next.state, cleared)).toBe(1)
+  })
+
+  it('drifts each lantern out from the shore and fades it into the fog', () => {
+    const at = 2_000_000
+    expect(floatDrift(at, at)).toBe(0)
+    expect(floatDrift(at, at + cemeteryFloatLife * 1000)).toBe(1)
+    expect(floatDrift(at, at + cemeteryFloatLife * 500)).toBeGreaterThan(0.5)
+    expect(floatDrift(at, at + cemeteryFloatLife * 500)).toBeLessThan(1)
+    expect(floatFade(at, at)).toBe(0)
+    expect(floatFade(at, at + 1200)).toBe(1)
+    expect(floatFade(at, at + cemeteryFloatLife * 500)).toBe(1)
+    expect(floatFade(at, at + cemeteryFloatLife * 1000 - 1000)).toBeLessThan(0.3)
+    expect(floatFade(at, at + cemeteryFloatLife * 1000)).toBe(0)
+    let last = 0
+    for (let k = 0; k <= 40; k++) {
+      const out = floatDrift(at, at + (cemeteryFloatLife * 1000 * k) / 40)
+      expect(out).toBeGreaterThanOrEqual(last - 1e-9)
+      last = out
+    }
+  })
+
+  it('offers the lantern button at the cemetery bridge head', () => {
+    expect(cemeteryFloatNear(cemeteryFloatStart.x, cemeteryFloatStart.z)).toBe(true)
+    expect(cemeteryFloatNear(cemeteryFloatStart.x, cemeteryFloatStart.z + cemeteryFloatReach - 0.1)).toBe(true)
+    expect(cemeteryFloatNear(cemeteryFloatStart.x, cemeteryFloatStart.z + cemeteryFloatReach + 0.1)).toBe(false)
+    expect(cemeteryFloatNear(cemeteryGateIn.x, cemeteryGateIn.z)).toBe(true)
+    expect(cemeteryFloatNear(cemeteryGateX, -35)).toBe(false)
+    // The lanterns drift out into the sea channel between the island and the
+    // west land, clear of both shores, heading away from the bridge head.
+    expect(cemeteryFloatStart.z).toBeGreaterThan(cemeteryIsland.z1)
+    expect(cemeteryFloatStart.z).toBeLessThan(-10.0)
+    expect(cemeteryFloatEnd.z).toBeGreaterThan(cemeteryIsland.z1)
+    expect(cemeteryFloatEnd.z).toBeLessThan(-10.0)
+    expect(cemeteryFloatEnd.x).toBeGreaterThan(cemeteryFloatStart.x)
+    expect(cemeteryFloatGap).toBeLessThan(cemeteryFloatLife)
   })
 })
