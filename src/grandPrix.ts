@@ -113,7 +113,8 @@ export function validateTrackPath(
   seaLevel: number = SEA_Y,
   opts: { step?: number; halfWidth?: number; clearance?: number; maxGradeDeg?: number; shoreY?: number; carHeight?: number } = {},
 ): TrackValidationError[] {
-  const step = Math.min(0.25, opts.step ?? 0.25)
+  const requestedStep = opts.step ?? 0.25
+  const step = Number.isFinite(requestedStep) && requestedStep > 0 ? Math.min(0.25, requestedStep) : 0.25
   const halfWidth = opts.halfWidth ?? streetHalfWidth
   const clearance = opts.clearance ?? 0.35
   const maxGrade = ((opts.maxGradeDeg ?? 30) * Math.PI) / 180
