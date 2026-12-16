@@ -30,7 +30,7 @@ import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunsetPosition } from './sunsetSky'
+import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunDisc } from './sunsetSky'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -531,15 +531,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
 
-  // Glowing square voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
+  // Glowing octagonal voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
   const sunGlowMat = paint('sunset voxel sun', '#ffffff', 1)
   sunGlowMat.disableLighting = true
   sunGlowMat.fogEnabled = false
-  const { x: sunX, y: sunY, z: sunZ } = sunsetPosition
   const sunParts: Mesh[] = [
-    tint(box('sun core', sunX, sunY, sunZ, 10.5, 10.5, 2.0, sunGlowMat), '#fff9cc'),
-    tint(box('sun inner halo', sunX, sunY, sunZ - 1.5, 15.2, 15.2, 1.4, sunGlowMat), '#ffd066'),
-    tint(box('sun outer halo', sunX, sunY, sunZ - 3, 21.5, 21.5, 1.0, sunGlowMat), '#ff8f45'),
+    tint(sunDisc(scene, 'sun core', 10.5, 2.0, 0, sunGlowMat), '#fff9cc'),
+    tint(sunDisc(scene, 'sun inner halo', 15.2, 1.4, 1.5, sunGlowMat), '#ffd066'),
+    tint(sunDisc(scene, 'sun outer halo', 21.5, 1.0, 3, sunGlowMat), '#ff8f45'),
   ]
   const sunMesh = Mesh.MergeMeshes(sunParts, true, true)!
   sunMesh.name = 'sunset voxel sun'
@@ -899,6 +898,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
   const lampsMerged = merge(lamps, glow)
+  const raceTrim = merge(city.raceTrim, solid)
   const fillersMerged = merge(fillers, solid)
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
@@ -917,7 +917,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   ]
   const rendered: Mesh[] = [
     skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
-    fillersMerged, lampsMerged, gateSignMesh,
+    raceTrim, fillersMerged, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
@@ -941,16 +941,27 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   // Per-mesh bloom strength: keep the sun from blowing out into a white disc.
   const glowFactors = new Map<AbstractMesh, number>([
-    [sunMesh, 0.3],
+    [sunMesh, 0.22],
     [lampsMerged, 0.5],
     [lanternMesh, 1.0],
     [villageWindowsMerged, 0.8],
     [cityWindowsMerged, 0.75],
   ])
+  function addGlow(mesh: Mesh, factor: number) {
+    glowLayer.addIncludedOnlyMesh(mesh)
+    glowFactors.set(mesh, factor)
+  }
+  addGlow(raceTrim, 0.18)
+  for (const light of city.raceLights) addGlow(light, 0.65)
+  for (const coin of city.coinMeshes) addGlow(coin, 0.55)
   const glowWhite = Color3.White()
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
     const factor = glowFactors.get(mesh) ?? 1
     const emissive = (material as { emissiveColor?: Color3 } | null)?.emissiveColor ?? glowWhite
+    if (mesh === raceTrim) {
+      result.set(factor * 0.8, factor, factor * 0.35, 1)
+      return
+    }
     if (mesh === lampsMerged) {
       result.set(factor, factor * 0.64, factor * 0.24, 1)
       return
@@ -1329,6 +1340,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunsetKey.orthoBottom = -24
   sunsetKey.shadowMinZ = 1
   sunsetKey.shadowMaxZ = 130
+  for (const racer of city.racers) {
+    for (const mesh of racer.getChildMeshes()) {
+      if (mesh.name !== "racer shadow" && mesh.name !== "racer player ring") shadowGen.addShadowCaster(mesh, false)
+    }
+  }
   shadowGen.addShadowCaster(fillersMerged, false)
   shadowGen.addShadowCaster(shapes.round, false)
   shadowGen.addShadowCaster(shapes.conifer, false)
