@@ -323,8 +323,8 @@ describe('khu phố Bình Minh', () => {
     }
   })
 
-  it('registers city buildings as camera blockers and street furniture as solids', () => {
-    for (const rect of cityBuildingFootprints) expect(blockers.open).toContain(rect)
+  it('registers the enterable walls as camera blockers and street furniture as solids', () => {
+    for (const rect of cityEnterables.flatMap(({ walls }) => walls)) expect(blockers.open).toContain(rect)
     for (const rect of citySolids) expect(solids.open).toContain(rect)
   })
 
@@ -342,6 +342,16 @@ describe('khu phố Bình Minh', () => {
       const end = walk(outside, target, true, path)
       expect(Math.hypot(end.x - target.x, end.z - target.z), entry.id).toBeLessThanOrEqual(0.1)
     }
+  })
+
+  it('lets the camera follow the player into the lobby, under its ceiling', () => {
+    const interior = cityEnterables.find((entry) => entry.id === 'nursing')!.interior
+    const centre = { x: (interior.x0 + interior.x1) / 2, z: (interior.z0 + interior.z1) / 2 }
+    // The walls — not the whole footprint — clip the camera, so the shot stays
+    // inside the room instead of being pushed out through the facade.
+    expect(clipCamera(centre, { x: 4, z: 0 }, true)).toBe(1)
+    // And the camera never climbs into the solid upper floors above the lobby.
+    expect(cameraCeiling(centre.x, centre.z, true)).toBeLessThan(3.9)
   })
 
   it('cannot cross a shop wall away from its door', () => {

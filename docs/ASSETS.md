@@ -4,10 +4,10 @@ Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn
 
 | Tên | URL | Giấy phép | Xác minh | Dùng ở đâu |
 |---|---|---|---|---|
-| Quaternius – Ultimate Modular Men (`Casual_2.gltf`) | https://quaternius.com/packs/ultimatemodularcharacters.html | CC0 1.0 (`men-License.txt` trong gói) | 2026-12-01 | `public/assets/athletes/casual2.glb.gz` – mẫu so sánh ở sân trước |
+| Quaternius – Ultimate Modular Men (`Casual_2.gltf`) | https://quaternius.com/packs/ultimatemodularcharacters.html | CC0 1.0 (`men-License.txt` trong gói) | 2026-12-01 | Đã gỡ khỏi repo (xem *Đóng gói và byte*) – mẫu so sánh ở sân trước |
 | Quaternius – Universal Base Characters (Standard, `Superhero_Male_FullBody`) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (`License_Standard.txt` trong gói) | 2026-12-01 | Chỉ thử nghiệm, không đưa vào repo (xem bên dưới) |
 | ambientCG – Wood Floor 051 | https://ambientcg.com/view?id=WoodFloor051 | CC0 1.0 (trang nguồn) | 2026-12-01 | `src/assets/WoodFloor051.jpg` – sàn gỗ trong nhà |
-| Grab3D – Badminton Racket | https://grab3d.com/models/sports/badminton-racket/ | CC0 1.0 Universal (`LICENSE.txt` trong gói OBJ) | 2026-12-01 | `public/assets/racket.glb.gz` – vợt |
+| Grab3D – Badminton Racket | https://grab3d.com/models/sports/badminton-racket/ | CC0 1.0 Universal (`LICENSE.txt` trong gói OBJ) | 2026-12-01 | Đã gỡ khỏi repo (xem *Đóng gói và byte*) – vợt |
 | Quaternius – Ultimate Nature Pack (`BirchTree_1.fbx`) | https://quaternius.com/packs/ultimatenature.html | CC0 1.0 (trang nguồn) | 2026-12-01 | `src/assets/club/birch.glb` – cây bạch dương sân ngoài |
 | GamePip – Low Poly Street & City Props Pack (`P02_BenchPark`, `P03_LampModern`, `P26_BikeRack`) | https://gamepip.itch.io/low-poly-street-city-props-pack-30-assets-free-cc0 | CC0 1.0 Universal (`LICENSE.txt` trong ZIP của tác giả) | 2026-12-01 | `src/assets/club/` – ghế, đèn và giá xe |
 
@@ -33,14 +33,13 @@ Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn
 
 ## So sánh nhân vật sân trước
 
-- Chạy `npm run dev -- --host 127.0.0.1 --port 4177`. Chọn **Đi dạo** trên cả hai URL. Vịt mặc định ở `/?lobbyClose=1`, mẫu Casual_2 ở `/?lobbyAvatar=human&lobbyClose=1`. Hai tham số so sánh chỉ hoạt động ở chế độ dev. Dùng cùng kích thước cửa sổ, kéo sang bên để kiểm tra quai túi và chân, đi cùng một đường để kiểm dáng bước.
-- Luồng chính chọn vịt: đầu, chân cam và túi đọc được ở khung dọc. Vịt dùng hình học trong repo và dáng đi đơn giản, Mẫu người tái sử dụng rig của VĐV trong trận. Khi xoay ngang, bàn chân mẫu người vẫn xoay lệch và gối gập sâu hơn dáng VĐV đứng thẳng.
+- Chạy `npm run dev -- --host 127.0.0.1 --port 4177`. Chọn **Đi dạo** trên URL `/?lobbyClose=1` và `/?lobbyAvatar=duck&lobbyClose=1`. Hai tham số chỉ hoạt động ở chế độ dev. Dùng cùng kích thước cửa sổ, kéo sang bên để kiểm tra quai túi và chân, đi cùng một đường để kiểm dáng bước.
+- Mẫu người Casual_2 (và `rigged.ts` dùng nó) đã bị gỡ cùng hai file `.glb.gz` bên dưới, nên `?lobbyAvatar=human` không còn. Luồng chính chọn vịt: đầu, chân cam và túi đọc được ở khung dọc; vịt dùng hình học trong repo và dáng đi đơn giản.
 
 ## Đóng gói và byte (đã đo)
 
-- Hai file lưu dạng `.glb.gz` (gzip -9). `rigged.ts` dùng `DecompressionStream` để giải nén. Chế độ so sánh ở sảnh dùng hai mẫu 3D này.
-- Kích thước file nén và thân phản hồi HTTP từ Vite preview, không tính header: casual2 117,636 B; vợt 65,274 B. Sau giải nén, hai file GLB lần lượt là 353,056 B và 114,948 B.
-- Số đo riêng của chunk `rigged` JS ở bản build trước: 47,151 B gzip.
+- Hai file `.glb.gz` (casual2 117,636 B; vợt 65,274 B — sau giải nén 353,056 B và 114,948 B) **đã gỡ khỏi repo** vì máy chủ preview từ chối file `.gz`. Vợt Zinnia Forma (76.616 B) và vịt sảnh dựng bằng hình học vẫn là đường chính; vợt dự phòng dùng hình học trong `athlete.ts`. Khi cần lại bản so sánh, giải nén rồi commit dạng `.glb` thường — `loadGlb` nhận cả hai.
+- `loadGlb` vẫn nhận payload gzip nhờ hai byte đầu `1f 8b`, nên một host tự giải nén (hoặc file nén đặt tên khác) không cần sửa code.
 - Thử cắt tóc/mắt Casual_2 (gzip -9): đủ 119,606 B → bỏ mắt 118,868 B → bỏ tóc 104,162 B → bỏ cả hai 103,355 B. Bỏ tóc chỉ tiết kiệm ~15 KB gzip (66 KB thô) và làm đầu trọc; không đáng kể nên **giữ nguyên, không cắt**.
 
 ### Zinnia, Kiki, Bruno và Orson

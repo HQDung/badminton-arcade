@@ -606,7 +606,7 @@ export function App() {
     function keyDown(event: KeyboardEvent) {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       if (event.defaultPrevented || !lobbyMode && event.code === 'KeyE') return
-      if(event.defaultPrevented||document.querySelector('[role="dialog"][aria-modal="true"]')||event.target instanceof HTMLInputElement)return
+      if(event.defaultPrevented||document.querySelector('dialog[open]')||event.target instanceof HTMLInputElement)return
       const code=mapped(keys,raceRunning?'Race':'City',event.code)
       if (code === 'KeyE') {
         if (!event.repeat) document.getElementById('city-action-pill')?.click()
@@ -910,12 +910,12 @@ export function App() {
     let escArmed = false
     const onDown = (event: KeyboardEvent) => {
       escArmed = event.code === 'Escape' && !event.repeat && !event.defaultPrevented &&
-        !document.querySelector('[role="dialog"][aria-modal="true"]')
+        !document.querySelector('dialog[open]')
     }
     const onUp = (event: KeyboardEvent) => {
       if (event.code !== 'Escape' || !escArmed) return
       escArmed = false
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
+      if (document.querySelector('dialog[open]')) return
       setGameMenuOpen(true)
     }
     window.addEventListener('keydown', onDown)

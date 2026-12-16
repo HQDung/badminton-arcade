@@ -340,7 +340,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let gripColor: string | undefined
   let localLook: string | null = null
   const query = new URLSearchParams(location.search)
-  const compareHuman = import.meta.env.DEV && query.get('lobbyAvatar') === 'human'
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
   const closeView = import.meta.env.DEV && query.get('lobbyClose') === '1'
   const walkZoom = closeView ? 2.45 : defaultZoom
@@ -356,7 +355,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
-    if (!compareHuman && !compareDuck) {
+    if (!compareDuck) {
       if (body === athlete) void import('./racketModel').then(({ loadRacket }) => {
         if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
           recolorStoredRacket = recolor
@@ -377,19 +376,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       })
       return undefined
     }
-    const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
-    if (compareDuck) {
-      const duck = makeDuck(scene, geometry, anchor)
-      return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
-    }
-    const { loadRiggedAthlete } = await import('./rigged')
-    const human = await loadRiggedAthlete(scene, 'casual2')
-    if (disposed) {
-      human.dispose()
-      throw new Error('Lobby scene closed')
-    }
-    human.attachWalker(anchor, (socket) => makeSling(scene, geometry, socket, false))
-    return { enable: human.enable, walk: makeLobbyHumanPose(human.update) }
+    const { makeDuck } = await import('./lobbyAvatar')
+    const duck = makeDuck(scene, geometry, anchor)
+    return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
   }
   let open = false
   let lite = false

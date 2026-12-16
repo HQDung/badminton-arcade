@@ -127,10 +127,11 @@ export const allotmentPlots: Rect[] = [
 export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
-// Four storeys, a wide east facade toward the square, and its own garden gate.
+// Two storeys, a wide east facade toward the square, its own garden gate, and
+// a tall, bright lobby where the elders spend the day.
 export const nursingHome = {
   x0: -82.0, x1: -62.9, z0: 21.0, z1: 33.4,
-  doorZ: 28.9, doorHalf: 1.3, floors: 4,
+  doorZ: 28.9, doorHalf: 1.3, floors: 2, lobbyH: 4.2,
 }
 // (Cà phê Sóng was demolished to enlarge the race arena; its land is
 // now part of the arena's south apron and entrance path.)
@@ -199,11 +200,15 @@ export const cityEnterables: CityEnterable[] = [
 ]
 // The apartment block was demolished for the arena; every other building is walls plus an open interior.
 export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls)]
-// Counters and the reception desk inside the enterable buildings.
+// Counters and the reception desk inside the enterable buildings, plus the
+// nursing-home dining table, tea table and Bà Sáu's bench.
 export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
   around(-43.5, 20.8, 1.5, 0.36),
   around(-69.7, 28.9, 0.5, 2.1),
+  around(-76.6, 23.2, 2.35, 0.75),
+  around(-66.3, 31.6, 1.0, 0.85),
+  around(-66.4, 24.2, 1.15, 0.4),
 ]
 // The garden south of the square is gone: its land is now a paved
 // spectator plaza adjoining the square (see city.ts), and the old hedge
@@ -312,6 +317,10 @@ export const cityStops = {
   'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
   'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
   'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
+  // The three corners inside the nursing-home lobby: dining, exercise, tea.
+  'cu-an': { x: -76.6, z: 25.2, bounds: around(-76.6, 25.2, 2.0, 0.9) },
+  'cu-tap': { x: -77.5, z: 30.3, bounds: around(-77.5, 30.3, 2.4, 1.5) },
+  'cu-che': { x: -66.3, z: 29.7, bounds: around(-66.3, 29.7, 1.9, 0.7) },
 }
 export type CityStop = keyof typeof cityStops
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -323,6 +332,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   bus: 'home', cho: 'shop', 'am-thuc': 'food',
   'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
   'co-lan': 'home', 'chu-bay': 'home',
+  'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -521,7 +531,11 @@ export const blockers = {
     { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
     around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
     ...structuralPosts, ...cameraTrees, ...festivalProps, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
-    ...cityBuildingFootprints],
+    // The enterable shops and the nursing home block the camera with their
+    // walls, not with the whole footprint: walking in through the door, the
+    // camera follows the player into the lobby (cameraCeiling keeps it below
+    // the lobby ceiling instead of climbing into the solid upper floors).
+    ...cityWalls],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
 export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }
@@ -873,5 +887,11 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
   if (!open) return Infinity
   const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
   if (under(shelter)) return 2.55
-  return under(roof) ? roofHeight - 0.4 : Infinity
+  if (under(roof)) return roofHeight - 0.4
+  // In the shops and the nursing-home lobby the camera stays under the lobby
+  // ceiling, so it never climbs into the solid upper floors and loses the room.
+  for (const { interior, doorway } of cityEnterables) {
+    if (under(interior) || under(doorway)) return nursingHome.lobbyH - 0.35
+  }
+  return Infinity
 }

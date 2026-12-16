@@ -13,7 +13,7 @@ import {
 
 const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
 const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau']
-const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay'])
+const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay', 'cu-an', 'cu-tap', 'cu-che'])
 
 // True when this stop's own action pill is supplied by CityUi; everywhere else
 // (nursing home, race track, the stroll-by neighbourhood stop, open street)
@@ -147,6 +147,7 @@ export function CityUi({
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
+    'cu-an': 'cu-an', 'cu-tap': 'cu-tap', 'cu-che': 'cu-che',
   }
   function wish() {
     if (wallet.xu < 1) { setWishText(text.city.wishCost); return }
@@ -404,6 +405,12 @@ export function CityUi({
               }}>{text.city.giveBread}</button>
             )}
             <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}</button>
+            {npc?.action && (
+              <button className="city-talk" type="button" onClick={() => {
+                notify(npc.after ?? '')
+                setTalkTurn((turn) => turn + 1)
+              }}>{npc.action}</button>
+            )}
             <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setTalkTo(null)}><CloseIcon /></button>
           </div>
         </div>

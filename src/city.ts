@@ -386,11 +386,57 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function walker(x: number, z0: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
     const root = person(x, z0, shirt, pants)
     walkers.push({ root, x0: x, x1: x, z0, z1, speed, phase })
+    return root
   }
   // Waypoint walker for a straight segment (used by the street cart and the park kid).
   function pathWalker(x0: number, z0: number, x1: number, z1: number, shirt: string, pants: string, speed: number, phase: number) {
     const root = person(x0, z0, shirt, pants)
     walkers.push({ root, x0, x1, z0, z1, speed, phase })
+    return root
+  }
+  // The elders of the nursing home: a stooped figure with grey hair, thick
+  // glasses and shoulder pivots so they can eat, stretch and gossip in place.
+  type ElderPose = 'eat' | 'tai-chi' | 'squat' | 'pour' | 'fan' | 'gossip' | 'cheer'
+  const elders: {
+    root: TransformNode; armL: TransformNode; armR: TransformNode; head: TransformNode
+    kind: ElderPose; yaw: number; phase: number; speed: number
+  }[] = []
+  function elder(x: number, z: number, yaw: number, shirt: string, pants: string, hairTone: string, skinTone: string,
+    kind: ElderPose, phase = 0, speed = 1) {
+    const root = new TransformNode('city elder', scene)
+    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number, into: TransformNode = root) => {
+      const mesh = geometry.box('elder part', px, py, pz, w, h, d, residentMat(hex))
+      mesh.parent = into
+      extra.push(mesh)
+      return mesh
+    }
+    part(pants, -0.13, 0.34, 0, 0.2, 0.68, 0.26)
+    part(pants, 0.13, 0.34, 0, 0.2, 0.68, 0.26)
+    part('#3c4148', -0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
+    part('#3c4148', 0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
+    part(shirt, 0, 0.92, -0.02, 0.5, 0.52, 0.3)
+    const head = new TransformNode('elder head', scene)
+    head.parent = root
+    head.position.set(0, 1.35, -0.04)
+    part(skinTone, 0, 0.12, 0, 0.36, 0.36, 0.33, head)
+    part(hairTone, 0, 0.3, 0.02, 0.39, 0.14, 0.37, head)
+    part(hairTone, 0, 0.42, -0.1, 0.16, 0.14, 0.16, head)
+    part('#c98a55', 0.11, 0.44, -0.1, 0.22, 0.03, 0.03, head)
+    part('#2b2e33', -0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    part('#2b2e33', 0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    const arm = (side: 1 | -1) => {
+      const node = new TransformNode('elder arm', scene)
+      node.parent = root
+      node.position.set(side * 0.32, 1.12, -0.02)
+      part(shirt, 0, -0.13, 0, 0.14, 0.3, 0.17, node)
+      part(skinTone, 0, -0.4, 0.03, 0.13, 0.26, 0.14, node)
+      return node
+    }
+    const armL = arm(-1)
+    const armR = arm(1)
+    root.position.set(x, 0, z)
+    root.rotation.y = yaw
+    elders.push({ root, armL, armR, head, kind, yaw, phase, speed })
     return root
   }
   const lamp = (x: number, z: number, y = 3.4) => block(lit, x, y, z, 0.34, 0.16, 0.34, windows)
@@ -449,34 +495,85 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     walker(-39.9, 18.6, 22.6, '#cfe2f3', '#3c4148', 0.42, 2.4)
   }
 
-  // Viện dưỡng lão: a lobby with reception, waiting benches, plants and residents.
+  // Viện dưỡng lão: a bright day room full of elders — a long dining table in
+  // the south-west, a tai chi mat in the north-west, a tea-and-gossip corner in
+  // the north-east and the reception desk by the door.
   {
-    const room = interiorOf('nursing')
+    // Reception desk by the door: clipboard, phone and a reading poster.
     block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
     block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
     block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
     block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
-    for (const z of [24.2, 31.2, 26.2]) {
-      block('#a9704a', -65.2, 0.46, z, 2.0, 0.12, 0.6)
-      block('#a9704a', -65.2, 0.78, z + 0.27, 2.0, 0.44, 0.1)
-      for (const side of [-1, 1]) block('#5d4029', -65.2 + side * 0.8, 0.22, z, 0.14, 0.44, 0.5)
+    block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
+    for (let paper = 0; paper < 3; paper++) {
+      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
     }
-    for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.5]] as const) {
+    lamp(-68.2, 26.4, 3.1)
+    lamp(-68.2, 30.8, 3.1)
+    lamp(-75.6, 28.6, 3.1)
+
+    // Dining hall (south-west): one long table, two benches, bowls, chopsticks
+    // and a steaming pot of soup.
+    block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
+    for (const z of [22.68, 23.72]) block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
+    for (const x of [-78.5, -74.7]) {
+      for (const z of [22.85, 23.55]) block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
+    }
+    for (const [x, z, hex] of [[-78.0, 23.15, '#f4efe3'], [-77.3, 23.3, '#f2e6cf'], [-76.5, 23.1, '#f4efe3'],
+      [-75.7, 23.3, '#f2e6cf'], [-75.0, 23.15, '#f4efe3']] as const) {
+      block(hex, x, 1.1, z, 0.3, 0.1, 0.3)
+      block('#d9a27c', x, 1.17, z, 0.24, 0.06, 0.24)
+      block('#3c4148', x + 0.22, 1.13, z, 0.04, 0.03, 0.26)
+    }
+    block('#f2e6cf', -76.4, 1.11, 22.95, 0.9, 0.08, 0.62)
+    block('#d9a27c', -76.4, 1.18, 22.95, 0.74, 0.08, 0.5)
+    block('#9aa3a0', -78.9, 1.3, 23.2, 0.5, 0.34, 0.5)
+    block('#f4efe3', -78.9, 1.48, 23.2, 0.26, 0.12, 0.26)
+    block('#cfe2f3', -78.9, 1.7, 23.2, 0.18, 0.3, 0.18, windows)
+
+    // Tai chi mat (north-west): painted mat, a chalkboard of poses, little
+    // dumbbells and a boombox on a stool playing the tai-chi tape.
+    block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
+    block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
+    block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
+    block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
+    block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
+    for (const z of [29.4, 31.2]) {
+      block('#3c4148', -74.9, 0.14, z, 0.14, 0.14, 0.14)
+      block('#6d675e', -75.04, 0.16, z, 0.1, 0.1, 0.1)
+      block('#6d675e', -74.76, 0.16, z, 0.1, 0.1, 0.1)
+    }
+    block('#5d4029', -80.6, 0.28, 31.8, 0.36, 0.56, 0.36)
+    block('#2f3a44', -80.6, 0.66, 31.8, 0.78, 0.42, 0.3)
+    block('#d3f65a', -80.6, 0.66, 31.64, 0.56, 0.26, 0.02)
+    for (const side of [-1, 1]) block('#cfe2f3', -80.6 + side * 0.28, 0.66, 31.62, 0.2, 0.2, 0.02)
+
+    // Tea and gossip corner (north-east): low table, four stools, a teapot, tiny
+    // cups and a little radio.
+    block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
+    block('#8a5a3b', -66.3, 0.3, 31.6, 0.2, 0.6, 0.2)
+    for (const [x, z] of [[-66.3, 30.72], [-66.3, 32.48], [-67.32, 31.6], [-65.28, 31.6]] as const) {
+      block('#5d4029', x, 0.26, z, 0.34, 0.52, 0.34)
+    }
+    block('#f2e6cf', -66.9, 0.73, 31.6, 0.34, 0.12, 0.34)
+    block('#d9a27c', -66.9, 0.84, 31.6, 0.2, 0.1, 0.2)
+    for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) {
+      block('#f4efe3', x, 0.73, z, 0.16, 0.1, 0.16)
+    }
+    block('#6d675e', -66.3, 0.86, 32.5, 0.52, 0.42, 0.24)
+    block('#2f3a44', -66.3, 0.88, 32.37, 0.36, 0.26, 0.04)
+
+    // Bà Sáu's bench in the south-east corner: where the bánh mì arrives.
+    block('#a9704a', -66.4, 0.46, 24.2, 2.2, 0.12, 0.6)
+    block('#a9704a', -66.4, 0.78, 24.47, 2.2, 0.44, 0.1)
+    for (const side of [-1, 1]) block('#5d4029', -66.4 + side * 0.85, 0.22, 24.2, 0.14, 0.44, 0.5)
+
+    // Potted plants and the bookshelf along the walls.
+    for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.6]] as const) {
       block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
       block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
       block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
     }
-    // Dining and reading corners fill the wider west half of the lobby.
-    for (const [x, z] of [[-77.5, 24.0], [-77.5, 27.5], [-77.5, 31.0], [-73.5, 24.0], [-73.5, 31.0]] as const) {
-      block('#a9704a', x, 0.62, z, 1.2, 0.1, 0.9)
-      block('#8a5a3b', x, 0.3, z, 0.16, 0.6, 0.16)
-      for (const side of [-1, 1]) {
-        block('#5d4029', x + side * 0.8, 0.28, z, 0.3, 0.56, 0.3)
-        block('#5d4029', x, 0.28, z + side * 0.65, 0.3, 0.56, 0.3)
-      }
-      block('#f2e6cf', x, 0.7, z, 0.7, 0.04, 0.5)
-    }
-    // Bookshelf along the west wall.
     block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
     for (let shelf = 0; shelf < 4; shelf++) {
       block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
@@ -485,22 +582,41 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           -81.44, 0.55 + shelf * 0.5, 26.5 + book * 0.4, 0.14, 0.3, 0.18)
       }
     }
-    // Residents sitting, chatting and doing the rounds.
-    person(-77.0, 25.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
-    person(-74.2, 30.0, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
+
+    // The elders: a noisy dining table, a tai chi class, a gossip ring, a tea
+    // pourer, a fan-waver, a cheer leader and Bà Sáu waiting for her bánh mì.
+    elder(-78.1, 22.9, 0.12, '#b76f8a', '#5a4a63', '#dcdcdc', '#d8a878', 'eat', 0.2, 2.4)
+    elder(-77.0, 22.9, -0.05, '#5f8fc4', '#3c4148', '#e8e8e8', '#c98a55', 'eat', 1.6, 2.8)
+    elder(-75.8, 23.5, Math.PI + 0.1, '#d97b5a', '#4b5f7d', '#dcdcdc', '#e8b98f', 'eat', 2.7, 2.2)
+    elder(-77.9, 23.6, Math.PI - 0.12, '#cbe86b', '#3c4148', '#f0f0f0', '#d8a878', 'gossip', 0.9, 1.7)
+    elder(-78.6, 30.0, Math.PI / 2, '#d3e6ef', '#3c3f6b', '#f3f3f3', '#e8b98f', 'tai-chi', 0.0, 1.1)
+    elder(-77.4, 31.1, Math.PI / 2, '#f2c6a0', '#5f4a7a', '#dcdcdc', '#c98a55', 'tai-chi', 1.2, 1.1)
+    elder(-76.4, 29.9, Math.PI / 2, '#a8d5c8', '#3c4148', '#e6e6e6', '#d8a878', 'tai-chi', 2.3, 1.1)
+    elder(-75.1, 31.0, 0.25, '#e9a97c', '#2f4a6b', '#dcdcdc', '#e8b98f', 'squat', 0.6, 1.9)
+    elder(-66.9, 30.9, 0, '#b7d7a8', '#4a3b5c', '#f0f0f0', '#c98a55', 'pour', 0.4, 1.5)
+    elder(-67.4, 31.75, Math.PI / 2, '#f0b9c9', '#3c4148', '#dcdcdc', '#d8a878', 'gossip', 1.1, 1.4)
+    elder(-65.3, 31.5, -Math.PI / 2, '#c9b6e4', '#5a4a63', '#e8e8e8', '#e8b98f', 'fan', 0.3, 1.3)
+    elder(-66.4, 30.95, Math.PI, '#f2d38a', '#3c4148', '#dcdcdc', '#c98a55', 'cheer', 2.0, 3.3)
+    elder(-70.9, 26.2, Math.PI / 2, '#a8c9a0', '#4b5f7d', '#e0e0e0', '#d8a878', 'gossip', 2.6, 1.2)
     person(-66.6, 24.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
-    person(-66.7, 31.2, '#5f8fc4', '#3c4148', -Math.PI / 2, '#c98a55', '#dcdcdc')
-    person(-64.6, 26.4, '#d97b5a', '#4b5f7d', 0, '#e8b98f', '#8a5a3b')
-    person(-70.2, 28.9, '#e8e2d2', '#2f6f6c', Math.PI / 2)
-    walker(-68.0, 22.4, 31.8, '#cbe86b', '#3c4148', 0.34, 0.0)
-    walker(-65.6, 31.4, 23.0, '#cfe2f3', '#5a4a63', 0.28, 1.7)
-    block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
-    for (let paper = 0; paper < 3; paper++) {
-      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
+
+    // One resident shoves a zimmer frame around the room, two more stroll and
+    // one keeps looping between the desk and the bookshelves.
+    const zimmer = walker(-72.6, 25.2, 31.0, '#e8d27a', '#3c4148', 0.3, 0.0)
+    for (const side of [-1, 1]) {
+      const post = geometry.box('zimmer frame', side * 0.32, 0.5, 0.42, 0.05, 1.0, 0.05, residentMat('#cfe2f3'))
+      post.parent = zimmer
+      extra.push(post)
+      const bar = geometry.box('zimmer frame', side * 0.32, 0.98, 0.24, 0.05, 0.05, 0.42, residentMat('#cfe2f3'))
+      bar.parent = zimmer
+      extra.push(bar)
     }
-    lamp(-68.2, 25.2)
-    lamp(-68.2, 30.6)
-    lamp(-65.0, 28.0, 3.5)
+    const zimmerBar = geometry.box('zimmer frame', 0, 0.98, 0.42, 0.69, 0.05, 0.05, residentMat('#cfe2f3'))
+    zimmerBar.parent = zimmer
+    extra.push(zimmerBar)
+    walker(-68.0, 22.6, 31.8, '#cbe86b', '#3c4148', 0.34, 0.9)
+    walker(-64.3, 23.0, 31.4, '#cfe2f3', '#5a4a63', 0.28, 2.7)
+    walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
   }
 
   // Chị bán chè pushes her cart along the street; Bin loops around the north park.
@@ -1096,6 +1212,61 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   })
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(walkerObserver))
 
+  // The elders come alive in place: tai chi sweeps, slurping, squats, tea
+  // pouring, fan-waving, gossip and a table-wide cheer. One clock, no
+  // per-frame allocation.
+  const elderObserver = scene.onBeforeRenderObservable.add(() => {
+    if (!elders.length) return
+    const t = performance.now() / 1000
+    for (const e of elders) {
+      const w = t * e.speed + e.phase
+      if (e.kind === 'tai-chi') {
+        const s = Math.sin(w)
+        e.armL.rotation.x = -0.6 - s * 0.9
+        e.armR.rotation.x = -0.6 + s * 0.9
+        e.root.position.y = Math.abs(Math.sin(w * 0.5)) * 0.05
+        e.root.rotation.z = s * 0.06
+        e.head.rotation.y = Math.sin(w * 0.5) * 0.3
+      } else if (e.kind === 'eat') {
+        const bite = Math.max(0, Math.sin(w * 2.6))
+        e.armR.rotation.x = -0.55 - bite * 0.95
+        e.armL.rotation.x = -0.5
+        e.head.rotation.x = 0.22 - bite * 0.5
+      } else if (e.kind === 'squat') {
+        const dip = (Math.sin(w * 1.9) + 1) / 2
+        e.root.position.y = -dip * 0.3
+        e.root.rotation.x = dip * -0.16
+        e.armL.rotation.x = -1.0 - dip * 0.8
+        e.armR.rotation.x = -1.0 - dip * 0.8
+        e.head.rotation.x = dip * 0.1
+      } else if (e.kind === 'pour') {
+        const tilt = Math.max(0, Math.sin(w * 1.4))
+        e.armR.rotation.x = -1.15 - tilt * 0.35
+        e.armL.rotation.x = -0.3
+        e.head.rotation.x = 0.3
+        e.root.rotation.y = e.yaw + Math.sin(w * 0.5) * 0.18
+      } else if (e.kind === 'fan') {
+        e.armL.rotation.x = -1.5
+        e.armL.rotation.z = Math.sin(w * 5) * 0.55
+        e.armR.rotation.x = -0.15
+        e.head.rotation.z = Math.sin(w * 0.7) * 0.12
+      } else if (e.kind === 'gossip') {
+        e.armR.rotation.x = -1.0 + Math.sin(w * 2.2) * 0.45
+        e.armL.rotation.x = -0.1
+        e.head.rotation.y = Math.sin(w * 0.9) * 0.5
+        e.head.rotation.x = Math.sin(w * 1.7) * 0.14
+      } else if (e.kind === 'cheer') {
+        const clap = Math.max(0, Math.sin(w * 4))
+        e.armL.rotation.x = -2.3 + clap * 0.5
+        e.armR.rotation.x = -2.3 + clap * 0.5
+        e.armL.rotation.z = -0.3 - (1 - clap) * 0.5
+        e.armR.rotation.z = 0.3 + (1 - clap) * 0.5
+        e.root.position.y = Math.abs(Math.sin(w * 2)) * 0.06
+      }
+    }
+  })
+  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(elderObserver))
+
   // --- The square: paving, gateway, fountain, notice board and pergola ---
   const squareX = (citySquare.x0 + citySquare.x1) / 2
   const squareZ = (citySquare.z0 + citySquare.z1) / 2
@@ -1167,8 +1338,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const homeX = (home.x0 + home.x1) / 2
   const homeZ = (home.z0 + home.z1) / 2
   const floorH = 3.15
-  const lobbyH = 3.4
-  const roofY = home.floors * floorH + 1.1
+  const lobbyH = home.lobbyH
+  const roofY = lobbyH + (home.floors - 1) * floorH + 1.1
   const nursingShell = cityEnterables.find((entry) => entry.id === 'nursing')!
   // Ground-floor lobby is hollow and enterable; the upper floors stay a solid mass.
   block('#d8c8a8', homeX, 0.04, homeZ, homeW - 0.2, 0.08, homeD - 0.2)
@@ -1180,10 +1351,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
   block(plaster, homeX, (roofY + lobbyH) / 2, homeZ, homeW, roofY - lobbyH, homeD)
   block(plaster, homeX, lobbyH + 0.1, homeZ, homeW, 0.2, homeD)
-  // Floor bands and a teal cornice.
-  block(ochre, homeX, 1.26, homeZ, homeW + 0.22, 0.16, homeD + 0.22)
+  // The cornice sits on the lobby ceiling — it used to run across the lobby at
+  // eye height and hide the whole room. One band per upper floor above it.
+  block(ochre, homeX, lobbyH, homeZ, homeW + 0.22, 0.16, homeD + 0.22)
   for (let floor = 1; floor < home.floors; floor++) {
-    block('#e2cba4', homeX, floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
+    block('#e2cba4', homeX, lobbyH + floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
   }
   block(teal, homeX, roofY + 0.08, homeZ, homeW + 0.38, 0.2, homeD + 0.38)
   // Stepped terracotta roof with a ridge and two vents.
@@ -1206,7 +1378,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const faceX = home.x1
   // Windows and balconies on the east facade facing the square.
   for (let floor = 0; floor < home.floors; floor++) {
-    const y = floor === 0 ? 1.9 : floor * floorH + 1.9
+    const y = floor === 0 ? 1.9 : lobbyH + (floor - 1) * floorH + 1.4
     const columns = 5
     for (let column = 0; column < columns; column++) {
       const z = home.z0 + 1.55 + column * ((homeD - 3.1) / (columns - 1))
@@ -1229,6 +1401,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
   }
   block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
+  // Transom above the door: fills the wall gap from the lintel to the ceiling.
+  block(plaster, home.x1 - 0.15, (lobbyH + 2.88) / 2, doorZ, 0.3, lobbyH - 2.88, home.doorHalf * 2 - 0.2)
   // Door leaf swung open against the inner wall, so the lobby entrance reads as open.
   block('#8a6b4f', faceX - 0.45, 1.3, doorZ - home.doorHalf - 0.03, 0.9, 2.2, 0.06)
   block('#caa06a', faceX - 0.82, 1.35, doorZ - home.doorHalf - 0.07, 0.18, 0.18, 0.04)
