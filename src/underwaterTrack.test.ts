@@ -56,6 +56,13 @@ const terrain: TrackTerrain = {
   },
 }
 
+const badRoute: TrackPoint[] = [
+  { x: 10, z: 60, y: -5 },
+  { x: -20, z: 56, y: -5 },
+  { x: -45, z: 56, y: -1 },
+  { x: -60, z: 56, y: 2 },
+]
+
 describe('underwater shoreline route', () => {
   it('validator reports 0 errors for the shipped loop', () => {
     const errors = validateTrackPath(grandPrixPath, terrain)
@@ -63,8 +70,10 @@ describe('underwater shoreline route', () => {
   })
 
   it('uses the default sample step for non-positive or non-finite options', () => {
+    const expected = validateTrackPath(badRoute, terrain)
+    expect(expected.length).toBeGreaterThan(0)
     for (const step of [0, -1, NaN, Infinity]) {
-      expect(validateTrackPath(grandPrixPath, terrain, SEA_Y, { step })).toEqual([])
+      expect(validateTrackPath(badRoute, terrain, SEA_Y, { step })).toEqual(expected)
     }
   })
 
@@ -106,13 +115,7 @@ describe('underwater shoreline route', () => {
   })
 
   it('validator flags a route that tunnels through the shore and crosses far from land', () => {
-    const bad: TrackPoint[] = [
-      { x: 10, z: 60, y: -5 },
-      { x: -20, z: 56, y: -5 },
-      { x: -45, z: 56, y: -1 },
-      { x: -60, z: 56, y: 2 },
-    ]
-    const errors = validateTrackPath(bad, terrain)
+    const errors = validateTrackPath(badRoute, terrain)
     expect(errors.some((e) => e.kind === 'underwater-land')).toBe(true)
     expect(errors.some((e) => e.kind === 'surface-crossing')).toBe(true)
   })
