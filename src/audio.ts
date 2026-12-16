@@ -5,6 +5,26 @@ const masterVolume = 1.15
 export type FishingSound = 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
   | 'tick' | 'urgent' | 'clear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
+export type RaceSound =
+  | 'countdown'
+  | 'go'
+  | 'coin'
+  | 'boost'
+  | 'carve'
+  | 'trick'
+  | 'kerb'
+  | 'rock'
+  | 'roulette'
+  | 'bell'
+  | 'shuttle'
+  | 'peel'
+  | 'kite'
+  | 'thermos'
+  | 'overtake'
+  | 'splash'
+  | 'finish'
+  | 'finalStretch'
+
 export function makeCourtAudio() {
   let context: AudioContext | undefined
   let master: GainNode
@@ -58,6 +78,22 @@ export function makeCourtAudio() {
 
   let music: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; fifth: OscillatorNode } | undefined
   let musicLevel = 0
+  let rollLoop: { osc: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | undefined
+
+  function ensureRollLoop() {
+    if (!context || rollLoop) return
+    const gain = context.createGain()
+    gain.gain.value = 0
+    const filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 260
+    const osc = context.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.value = 42
+    osc.connect(filter).connect(gain).connect(master)
+    osc.start()
+    rollLoop = { osc, gain, filter }
+  }
 
   function makeMusic() {
     if (!context || music) return
@@ -357,6 +393,100 @@ export function makeCourtAudio() {
       const at = context.currentTime
       layer('noise', at, 0.087, 5800, 1800, 0.19, 0.002)
       layer('tone', at, 0.095, 330, 123, 0.13, 0.003)
+    },
+    race(event: RaceSound, param = 0) {
+      if (!context || muted || context.state !== 'running') return
+      const at = context.currentTime
+      switch (event) {
+        case 'countdown':
+          layer('tone', at, 0.13, 520, 480, 0.11, 0.004)
+          break
+        case 'go':
+          layer('tone', at, 0.28, 784, 1046, 0.15, 0.005)
+          layer('tone', at + 0.04, 0.24, 523, 784, 0.09, 0.005)
+          break
+        case 'coin': {
+          const combo = Math.min(10, Math.max(0, param))
+          const hz = 780 + combo * 55
+          layer('tone', at, 0.09, hz, hz * 1.32, 0.08, 0.003)
+          break
+        }
+        case 'boost': {
+          const lvl = Math.max(1, Math.min(3, param || 1))
+          layer('noise', at, 0.22 + lvl * 0.05, 650, 2600 + lvl * 400, 0.11, 0.01)
+          layer('tone', at, 0.22, 260 + lvl * 70, 540 + lvl * 110, 0.09, 0.01)
+          break
+        }
+        case 'carve': {
+          const lvl = Math.max(1, Math.min(3, param || 1))
+          layer('tone', at, 0.09, 340 + lvl * 130, 410 + lvl * 140, 0.045, 0.004)
+          break
+        }
+        case 'trick':
+          for (let i = 0; i < 3; i++) layer('tone', at + i * 0.055, 0.09, 587 + i * 140, 680 + i * 150, 0.075, 0.004)
+          break
+        case 'kerb':
+          layer('noise', at, 0.07, 680, 320, 0.065, 0.002)
+          break
+        case 'rock':
+          layer('tone', at, 0.19, 175, 58, 0.15, 0.003)
+          layer('noise', at, 0.14, 1200, 280, 0.12, 0.003)
+          break
+        case 'roulette':
+          layer('tone', at, 0.045, 860 + (param % 4) * 90, 720, 0.055, 0.002)
+          break
+        case 'bell':
+          layer('tone', at, 0.18, 1568, 1540, 0.1, 0.002)
+          layer('tone', at + 0.09, 0.2, 1976, 1940, 0.09, 0.002)
+          break
+        case 'shuttle':
+          layer('noise', at, 0.13, 3200, 1100, 0.095, 0.004)
+          layer('tone', at, 0.12, 620, 320, 0.075, 0.004)
+          break
+        case 'peel':
+          layer('tone', at, 0.14, 410, 145, 0.09, 0.004)
+          layer('noise', at, 0.1, 900, 350, 0.06, 0.004)
+          break
+        case 'kite':
+          layer('noise', at, 0.28, 900, 2100, 0.08, 0.02)
+          layer('tone', at, 0.26, 440, 660, 0.06, 0.02)
+          break
+        case 'thermos':
+          layer('tone', at, 0.15, 520, 780, 0.08, 0.005)
+          layer('noise', at + 0.04, 0.14, 1400, 2600, 0.06, 0.01)
+          break
+        case 'overtake':
+          crowd(at, 0.065)
+          break
+        case 'splash':
+          layer('noise', at, 0.26, 2400, 420, 0.14, 0.005)
+          layer('tone', at, 0.2, 420, 140, 0.09, 0.005)
+          break
+        case 'finalStretch':
+          for (let i = 0; i < 3; i++) layer('tone', at + i * 0.08, 0.12, 587 + i * 110, 620 + i * 110, 0.085, 0.004)
+          break
+        case 'finish':
+          cheer(at, Math.max(2, 7 - Math.max(1, param)))
+          break
+      }
+    },
+    setRaceRoll(speed: number, active: boolean, finalStretch = false) {
+      if (!context || muted || context.state !== 'running') {
+        if (rollLoop && context) rollLoop.gain.gain.setTargetAtTime(0, context.currentTime, 0.04)
+        return
+      }
+      if (!active || speed < 0.6) {
+        if (rollLoop) rollLoop.gain.gain.setTargetAtTime(0, context.currentTime, 0.05)
+        return
+      }
+      ensureRollLoop()
+      if (!rollLoop) return
+      const at = context.currentTime
+      const norm = Math.min(1.5, Math.max(0, speed / 10))
+      const tempoBoost = finalStretch ? 1.12 : 1
+      rollLoop.osc.frequency.setTargetAtTime((36 + norm * 34) * tempoBoost, at, 0.05)
+      rollLoop.filter.frequency.setTargetAtTime(180 + norm * 320, at, 0.06)
+      rollLoop.gain.gain.setTargetAtTime(0.016 + norm * 0.018, at, 0.06)
     },
     dispose() {
       restoreSession?.()

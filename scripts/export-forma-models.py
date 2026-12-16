@@ -10,6 +10,8 @@ MODELS = [("court", "umpire-chair"), ("club", "juice-stand"), ("court", "shuttle
 
 
 MODELS.append(("skyline", "harbor"))
+MODELS.append(("race", "kart-items"))
+MODELS.append(("race", "kart-racers"))
 def export(output: Path):
     with TemporaryDirectory() as work:
         work = Path(work)

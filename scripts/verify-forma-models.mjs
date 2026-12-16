@@ -16,6 +16,8 @@ const reference = process.argv[3]
 const previousModels = ['court/umpire-chair', 'club/juice-stand']
 const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club/zinnia-sling', 'court/amber-shuttle', 'fishing/lagoon', 'fishing/voyage', 'fishing/gear']
 models.push('skyline/harbor')
+models.push('race/kart-items')
+models.push('race/kart-racers')
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

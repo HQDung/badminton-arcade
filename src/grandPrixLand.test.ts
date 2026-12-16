@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cityBuildingFootprints, cityBuildings, cityGardenHedges, cityLand, cityNorthLand, cityPlayground, cityProps, citySolids, cityStreet, cityWestLand, houseSolids, type Rect } from './walkmap'
-import { grandPrixPath, pointAt, trackLength } from './grandPrix'
+import { grandPrixPath, pointAt, startBeaconOffset, trackLength } from './grandPrix'
 
 // The ribbon must never lie over void. Every ground-level sample of the
 // Grand Prix loop has to sit inside a walkable land rect (city land or
@@ -45,7 +45,7 @@ describe('Grand Prix ground footprint', () => {
     const start = pointAt(0, grandPrixPath)
     const covered = (x: number, z: number) =>
       citySolids.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1)
-    expect(covered(start.x + Math.cos(start.yaw) * 2.1, start.z - Math.sin(start.yaw) * 2.1)).toBe(true)
+    expect(covered(start.x + Math.cos(start.yaw) * startBeaconOffset, start.z - Math.sin(start.yaw) * startBeaconOffset)).toBe(true)
   })
 
   const rectDist = (x: number, z: number, r: Rect) => {
