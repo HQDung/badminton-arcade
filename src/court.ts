@@ -100,6 +100,7 @@ export type GameController = {
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
   walkToCity: (x: number, z: number) => boolean
+  walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => void
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
@@ -111,17 +112,23 @@ export type GameController = {
   resetLobbyCamera: () => void
   startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
   quitWheelchairRace: () => void
+  setRacePaused?: (paused: boolean) => void
+  clearRaceFx?: () => void
+  stepRaceFxIdle?: () => void
   setRaceUnderwaterAudio: (underwater: boolean) => void
   boostWheelchairRace: () => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number } | null
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number; boost: boolean; speed: number } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
+  stopLobbyWalk: () => void
+  skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
+  getPlayerPosition: () => { x: number; z: number }
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1468,6 +1475,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     selectShipCourt,
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,
+    walkToStop: lobby.walkToStop,
     walkToFishing: lobby.walkToFishing,
     walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
@@ -1611,6 +1619,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     resetLobbyCamera: lobby.resetCamera,
     startWheelchairRace: lobby.startWheelchairRace,
     quitWheelchairRace: lobby.quitWheelchairRace,
+    setRacePaused: lobby.setRacePaused,
+    clearRaceFx: lobby.clearRaceFx,
+    stepRaceFxIdle: lobby.stepRaceFxIdle,
     setRaceUnderwaterAudio(underwater) {
       audio.setMuffled(underwater)
     },
@@ -1624,6 +1635,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (inLobby) lobby.setMove(x, y, skipIntro)
     },
     clearLobbyKeys: lobby.clearKeys,
+    stopLobbyWalk: lobby.stopWalking,
+    skipLobbyIntro: lobby.skipIntro,
+    getPlayerPosition: lobby.getPlayerPosition,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {

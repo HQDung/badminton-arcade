@@ -429,9 +429,22 @@ const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 
 // Race camera chases the chair from behind and above, far enough that the
 // chair and the road around it read on a phone screen.
-export const raceCamBack = 7
+export const raceCamBack = 6.4
 export const raceCamHeight = 3.2
 export const raceCamClearance = 1.6
+
+// Race-only field of view: the walking camera swells to ~1.78 rad in portrait
+// (102°), which shrinks the chair and fish-eyes the road. A race keeps the
+// walking view in landscape and caps it in portrait, leaving a little headroom
+// for the boost kick so the racing FOV never exceeds raceFovMax.
+export const raceFovCap = 0.975
+export const raceFovKickMax = 0.045
+export const raceFovMax = 1.02
+export function raceFov(walkFov: number, kick = 0): number {
+  const capped = Math.min(walkFov, raceFovCap)
+  const extra = Math.max(0, Math.min(raceFovKickMax, kick))
+  return Math.min(raceFovMax, capped + extra)
+}
 
 // Race-camera height at arc distance s: normally chairY + height, but never
 // below the highest deck point between the camera (dist behind the chair)
@@ -642,10 +655,41 @@ export function serializeBestTime(best: GrandPrixBest): string {
   return JSON.stringify({ lap: Math.max(0, best.lap), total: Math.max(0, best.total) })
 }
 
+export function formatRaceClock(seconds: number): string {
+  const value = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+  return `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, '0')}`
+}
+
 export function formatBestTime(best: GrandPrixBest | null): string {
   if (!best) return ''
-  const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`
-  return `Vòng ${mmss(best.lap)} · Tổng ${mmss(best.total)}`
+  return `Vòng ${formatRaceClock(best.lap)} · Tổng ${formatRaceClock(best.total)}`
+}
+
+// The race deadlines that share one clock. Pausing records pausedAt; resuming
+// shifts every deadline forward by the paused span, so pausing never costs or
+// earns race time (same arithmetic the race used before it moved here).
+export type RaceClock = {
+  pausedAt: number
+  lastFrameAt: number
+  raceStartAt: number
+  lapStartAt: number
+  countdownUntil: number
+  boostUntil: number
+}
+
+export function createRaceClock(): RaceClock {
+  return { pausedAt: 0, lastFrameAt: 0, raceStartAt: 0, lapStartAt: 0, countdownUntil: 0, boostUntil: 0 }
+}
+
+export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number): number {
+  if (!pausedAt) return 0
+  const span = now - pausedAt
+  clock.lastFrameAt = now
+  if (clock.countdownUntil > 0) clock.countdownUntil += span
+  else clock.raceStartAt += span
+  clock.lapStartAt += span
+  if (clock.boostUntil > 0) clock.boostUntil += span
+  return span
 }
 
 export const grandPrixBestKey = bestKey

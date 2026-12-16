@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, boostHeld, chaseCamY, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
+  approachYaw, boostHeld, chaseCamY, countdownSeconds, createRaceClock, driftLat, finishEta, formatBestTime, formatRaceClock, grandPrixPath, shiftRaceClock, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceFov, raceFovCap, raceFovKickMax, raceFovMax, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
   seaSurfaceAlpha, sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
@@ -466,5 +466,78 @@ describe('stunt run into the sea', () => {
       expect(p.chairY, `chair s=${p.s}`).toBeGreaterThan(SEA_Y)
       expect(p.chairY + height * Math.cos(p.roll), `camera s=${p.s}`).toBeGreaterThan(SEA_Y)
     }
+  })
+})
+
+describe("Grand Prix field of view", () => {
+  // The walking camera's portrait formula at 390x844 and a small 360x640 phone.
+  const walkFovFor = (aspect: number) => Math.max(0.89, 2 * Math.atan(0.57 / aspect))
+
+  it("caps the swollen portrait view while racing and stays under the hard limit", () => {
+    const walk = walkFovFor(390 / 844)
+    expect(walk).toBeGreaterThan(1.7)
+    expect(raceFov(walk)).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walk)).toBeCloseTo(raceFovCap)
+    expect(raceFov(walk, raceFovKickMax)).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walkFovFor(360 / 640))).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walkFovFor(360 / 640))).toBeLessThan(1.0)
+  })
+
+  it("leaves landscape walking and racing identical", () => {
+    const landscape = walkFovFor(844 / 390)
+    expect(landscape).toBe(0.89)
+    expect(raceFov(landscape)).toBe(landscape)
+    // Even a 1.6 landscape tablet stays well inside the limit and unchanged.
+    const tablet = walkFovFor(1280 / 800)
+    expect(tablet).toBeLessThan(raceFovCap)
+    expect(raceFov(tablet)).toBe(tablet)
+  })
+
+  it("bounds the boost kick to the small allowed window", () => {
+    expect(raceFov(0.9, 0)).toBe(0.9)
+    expect(raceFov(0.9, 0.02)).toBeCloseTo(0.92)
+    expect(raceFov(0.9, 99)).toBeCloseTo(0.9 + raceFovKickMax)
+    expect(raceFov(0.9, -1)).toBe(0.9)
+  })
+})
+
+describe("race pause clock", () => {
+  it("shifts the running deadlines by the paused span without inventing time", () => {
+    const clock = createRaceClock()
+    clock.raceStartAt = 10_000
+    clock.lapStartAt = 10_000
+    clock.lastFrameAt = 12_000
+    clock.boostUntil = 12_400
+    clock.pausedAt = 13_000
+    const span = shiftRaceClock(clock, clock.pausedAt, 13_750)
+    expect(span).toBe(750)
+    expect(clock).toMatchObject({ raceStartAt: 10_750, lapStartAt: 10_750, lastFrameAt: 13_750, boostUntil: 13_150, countdownUntil: 0, pausedAt: 13_000 })
+    // The caller clears pausedAt; a second call with 0 shifts nothing.
+    clock.pausedAt = 0
+    expect(shiftRaceClock(clock, clock.pausedAt, 14_000)).toBe(0)
+    expect(clock.raceStartAt).toBe(10_750)
+  })
+
+  it("moves the countdown instead of the race start during the lights", () => {
+    const clock = createRaceClock()
+    clock.raceStartAt = 10_000
+    clock.lapStartAt = 10_000
+    clock.countdownUntil = 13_000
+    clock.lastFrameAt = 11_000
+    clock.boostUntil = 0
+    expect(shiftRaceClock(clock, 11_000, 12_250)).toBe(1250)
+    expect(clock.countdownUntil).toBe(14_250)
+    expect(clock.raceStartAt).toBe(10_000)
+    expect(clock.lapStartAt).toBe(11_250)
+    expect(clock.lastFrameAt).toBe(12_250)
+    expect(clock.boostUntil).toBe(0)
+  })
+
+  it("formats race clocks as m:ss.s", () => {
+    expect(formatRaceClock(0)).toBe("0:00.0")
+    expect(formatRaceClock(61.2)).toBe("1:01.2")
+    expect(formatRaceClock(123.5)).toBe("2:03.5")
+    expect(formatRaceClock(-3)).toBe("0:00.0")
+    expect(formatRaceClock(Number.NaN)).toBe("0:00.0")
   })
 })

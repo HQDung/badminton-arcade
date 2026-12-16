@@ -1,0 +1,232 @@
+import { useState } from 'react'
+import { chainGoal, brunoUnlockScore, brunoUnlockStreak } from './rally'
+import type { Copy } from './i18n'
+import { normalizeRoomCode4, type RoomPhase } from './multiplayer/protocol'
+import { allowed as keyAllowed, defaults as keyDefaults, type Keys } from './controls'
+import { RoomCodeBox, RoomCodeField } from './RoomSheet'
+
+// The court's Play content: the mode list and the 1v1 room screen. It is one
+// component for the court gate sheet and for the Menu's Play tab, so Quick
+// Play has one name and one set of rules everywhere.
+export type CourtPanePvp = {
+  active: boolean
+  roomCode: string
+  role: string | null
+  roomState: RoomPhase | string
+  players: readonly { role: string | null; ready?: boolean }[]
+  copied: boolean
+}
+
+export type CourtPaneProps = {
+  step: 'mode' | 'pvp'
+  roomCode: string
+  pvpStatus: string
+  pvpMessage: string
+  onRoomCode: (code: string) => void
+  /** Where the player is: at the court gate, on the ship deck, or walking elsewhere. */
+  place: 'gate' | 'deck' | 'far'
+  /** Quick Play: at the gate/ship this enters straight away; from afar it walks to the ship court first. */
+  onQuickPlay: () => void
+  /** Kiki Challenge (ahead streak), only offered on the ship deck as before. */
+  onChallenge: () => void
+  onBruno: () => void
+  /** Far away only: walk to the badminton court gate. */
+  onEnterCourt: () => void
+  /** On the ship deck only: walk off to the ship court start. */
+  onShipCourt: () => void
+  onPvp: () => void
+  onBackMode: () => void
+  onLeaveRoom: () => void
+  onCreateRoom: () => void
+  onJoinRoom: () => void
+  onCopyInvite: () => void
+  onToggleReady: () => void
+  pvp: CourtPanePvp
+  brunoOpen: boolean
+  bestStreak: number
+  bestScore: number
+  text: Copy
+}
+
+export function CourtPane(p: CourtPaneProps) {
+  const { text, pvp } = p
+  const me = pvp.players.find((player) => player.role === pvp.role)
+  const opponent = pvp.players.find((player) => player.role !== pvp.role)
+  if (p.step === 'mode') {
+    return (
+      <div className="court-mode">
+        <p className="mode-intro">{text.menu.intro}</p>
+        <div className="mode-actions">
+          <button className="primary" type="button" data-action="quick" onClick={p.onQuickPlay}>{text.menu.playKiki}</button>
+          {p.place === 'deck' && (
+            <button className="mode-secondary" type="button" data-action="challenge" onClick={p.onChallenge}>
+              {text.menu.challenge(chainGoal(0, text).target)}
+            </button>
+          )}
+          {p.place === 'far' && (
+            <button className="mode-secondary" type="button" data-action="court" onClick={p.onEnterCourt}>{text.menu.enterCourt}</button>
+          )}
+          {p.place === 'far' && (
+            <button className="mode-secondary" type="button" data-action="ship" onClick={p.onShipCourt}>{text.lobby.shipCourt}</button>
+          )}
+          <button className="mode-secondary" type="button" data-action="bruno" disabled={!p.brunoOpen} onClick={p.onBruno}>
+            {p.brunoOpen ? text.menu.playBruno : text.menu.playBrunoLocked}
+          </button>
+          {!p.brunoOpen && (
+            <p className="unlock-hint">
+              {text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}
+              <span> {text.menu.unlockBest(p.bestStreak, p.bestScore)}</span>
+            </p>
+          )}
+          <button className="mode-secondary" type="button" data-action="pvp" onClick={p.onPvp}>{text.menu.playPvp}</button>
+        </div>
+        {pvp.active && pvp.roomCode && <RoomBox p={p} me={me} opponent={opponent} />}
+      </div>
+    )
+  }
+  return (
+    <div className="court-pvp">
+      {pvp.active && pvp.roomCode ? (
+        <RoomBox p={p} me={me} opponent={opponent} />
+      ) : (
+        <div className="room-form room-form-court">
+          <p className="room-intro">{text.pvp.intro}</p>
+          <div className="pvp-section">
+            <button className="primary" type="button" onClick={p.onCreateRoom}>{text.pvp.createRoom}</button>
+          </div>
+          <form className="pvp-join-form" onSubmit={(event) => {
+            event.preventDefault()
+            p.onJoinRoom()
+          }}>
+            <RoomCodeField
+              id="room-code-input"
+              className="room-field-code"
+              label={text.pvp.roomLabel}
+              placeholder={text.pvp.roomPlaceholder}
+              value={p.roomCode}
+              onChange={(value) => p.onRoomCode(normalizeRoomCode4(value))}
+            />
+            <button className="mode-secondary" type="submit">{text.pvp.joinRoom}</button>
+          </form>
+          {p.pvpMessage && (
+            <p className="pvp-status" role="status" data-status={p.pvpStatus}>{p.pvpMessage}</p>
+          )}
+          <div className="mode-actions">
+            <button className="mode-back" type="button" onClick={p.onBackMode}>{text.menu.back}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RoomBox({ p, me, opponent }: {
+  p: CourtPaneProps
+  me?: { role: string | null; ready?: boolean }
+  opponent?: { role: string | null; ready?: boolean }
+}) {
+  const { text, pvp } = p
+  return (
+    <div className="pvp-room-box room-live">
+      <RoomCodeBox code={pvp.roomCode} label={text.pvp.roomCode} codeAria={text.pvp.roomCodeAria}
+        copyLabel={pvp.copied ? text.pvp.copied : text.pvp.invite} onCopy={p.onCopyInvite} />
+      <p className="pvp-status" role="status">
+        {pvp.roomState === 'waiting'
+          ? text.pvp.waiting
+          : opponent?.ready
+            ? text.pvp.opponentReady
+            : text.pvp.bothHere}
+      </p>
+      {pvp.roomState === 'ready' && (
+        <button className="primary" type="button" onClick={p.onToggleReady}>
+          {me?.ready ? text.pvp.readyDone : text.pvp.ready}
+        </button>
+      )}
+      <div className="mode-actions">
+        <button className="mode-back" type="button" onClick={p.onLeaveRoom}>{text.pvp.leaveRoom}</button>
+      </div>
+    </div>
+  )
+}
+
+// Key bindings for the five control modes. Moved out of the Arcade hub home
+// so the Menu's Settings tab is the only place to edit them.
+export function KeySettings({ keys, update, text }: { keys: Keys; update: (value: Keys) => void; text: Copy }) {
+  const defaults = keyDefaults
+  const [mode, choose] = useState<keyof typeof defaults>('City')
+  const [edit, capture] = useState('')
+  const [swap, conflict] = useState('')
+  function change(code: string, other = '') {
+    const next = { ...keys[mode], [edit]: code }
+    if (other) next[other] = keys[mode][edit]
+    update({ ...keys, [mode]: next })
+    capture('')
+    conflict('')
+  }
+  return (
+    <div className="key-settings">
+      <div className="key-modes" role="group" aria-label={text.arcade.controls}>
+        {(Object.keys(defaults) as (keyof typeof defaults)[]).map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={m === mode}
+            onClick={() => {
+              choose(m)
+              capture('')
+              conflict('')
+            }}
+          >
+            {text.arcade.modes[m]}
+          </button>
+        ))}
+      </div>
+      <div className="key-bindings">
+        {Object.keys(defaults[mode]).map((name) => (
+          <button
+            key={name}
+            type="button"
+            className="binding"
+            onClick={() => {
+              capture(name)
+              conflict('')
+            }}
+            onKeyDown={(e) => {
+              if (edit !== name || e.code === 'Tab') return
+              e.preventDefault()
+              e.stopPropagation()
+              if (e.code === 'Escape') {
+                capture('')
+                conflict('')
+                return
+              }
+              if (!keyAllowed(e.code) || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
+              const other = Object.keys(keys[mode]).find((k) => k !== name && keys[mode][k] === e.code)
+              if (other) conflict(other)
+              else change(e.code)
+            }}
+          >
+            <span>{text.arcade.bindings[name] ?? name}</span>
+            <kbd>{edit === name ? text.arcade.pressKey : keys[mode][name].replace('Key', '')}</kbd>
+          </button>
+        ))}
+      </div>
+      {swap && (
+        <button type="button" className="key-swap" onClick={() => change(keys[mode][swap], swap)}>
+          {text.arcade.swap(text.arcade.bindings[edit] ?? edit, text.arcade.bindings[swap] ?? swap)}
+        </button>
+      )}
+      <button
+        type="button"
+        className="mode-secondary"
+        onClick={() => {
+          update(defaults)
+          capture('')
+          conflict('')
+        }}
+      >
+        {text.arcade.restore}
+      </button>
+    </div>
+  )
+}

@@ -28,6 +28,18 @@ import {
   harvestAllowed,
   beatTap,
   beatFinished,
+  claimStampReward,
+  collectStamp,
+  hasStamp,
+  newStampBook,
+  onboardedStorageKey,
+  parseStampBook,
+  readOnboardStep,
+  serializeStampBook,
+  stampIds,
+  stampRewardXu,
+  stampsComplete,
+  stampsStorageKey,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -188,5 +200,54 @@ describe('Xu wallet ledger', () => {
     expect(poor.ok).toBe(false)
     expect(poor.wallet.xu).toBe(1)
     expect(poor.owned).toEqual({})
+  })
+})
+
+describe('Sổ Bình Minh stamp book', () => {
+  it('has eight fixed stamps and stable storage keys', () => {
+    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'])
+    expect(new Set(stampIds).size).toBe(8)
+    expect(stampsStorageKey).toBe('badminton-arcade.stamps')
+    expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
+    expect(readOnboardStep(null)).toBe('welcome')
+    expect(readOnboardStep('0')).toBe('welcome')
+    expect(readOnboardStep('1')).toBe('done')
+  })
+
+  it('collects each stamp once, in fixed order, and accepts repeats as no-ops', () => {
+    let book = newStampBook()
+    book = collectStamp(book, 'wish').book
+    const again = collectStamp(book, 'wish')
+    expect(again.added).toBe(false)
+    expect(again.book).toBe(book)
+    book = collectStamp(book, 'shop').book
+    expect(book.collected).toEqual(['shop', 'wish'])
+    expect(hasStamp(book, 'shop')).toBe(true)
+    expect(hasStamp(book, 'eat')).toBe(false)
+    expect(stampsComplete(book)).toBe(false)
+  })
+
+  it('pays the 50 Xu full-book reward exactly once', () => {
+    let book = newStampBook()
+    for (const id of stampIds) book = collectStamp(book, id).book
+    expect(stampsComplete(book)).toBe(true)
+    expect(stampRewardXu).toBe(50)
+    const first = claimStampReward(book)
+    expect(first.xu).toBe(50)
+    expect(first.book.rewarded).toBe(true)
+    const second = claimStampReward(first.book)
+    expect(second.xu).toBe(0)
+    expect(second.book).toBe(first.book)
+    // An incomplete book is never rewarded.
+    expect(claimStampReward(newStampBook())).toEqual({ book: newStampBook(), xu: 0 })
+  })
+
+  it('parses stored data defensively and serializes only known stamps', () => {
+    expect(parseStampBook(null)).toEqual(newStampBook())
+    expect(parseStampBook('not json')).toEqual(newStampBook())
+    expect(parseStampBook('{"collected":["wish","bogus","wish","shop"],"rewarded":true}')).toEqual({ collected: ['shop', 'wish'], rewarded: true })
+    expect(parseStampBook('{"rewarded":"yes"}')).toEqual(newStampBook())
+    const round = parseStampBook(serializeStampBook({ collected: ['wish', 'fish'], rewarded: false }))
+    expect(round).toEqual({ collected: ['fish', 'wish'], rewarded: false })
   })
 })

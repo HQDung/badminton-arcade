@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { boardFor, count, size, validHistory, winning } from './five'
 import { load, mapped, save, type Keys } from './controls'
+import { copyFor, defaultLocale, type Copy } from './i18n'
 
-export default function FiveBoard({ keys }: { keys: Keys }) {
+export default function FiveBoard({ keys, text = copyFor[defaultLocale] }: { keys: Keys; text?: Copy }) {
+  const t = text.arcade.five
   const [level, setLevel] = useState('')
   const [side, setSide] = useState(0)
   const [history, set] = useState<number[]>([])
@@ -53,24 +55,24 @@ export default function FiveBoard({ keys }: { keys: Keys }) {
   if (!level)
     return (
       <>
-        <h2>Five in a Row</h2>
-        <p>Black opens. Connect five or more stones in any direction.</p>
-        <button onClick={() => start('Practice')}>Practice · both colors</button>
+        <h2>{t.title}</h2>
+        <p>{t.intro}</p>
+        <button onClick={() => start('Practice')}>{t.practice}</button>
         {validHistory(saved) && saved.length > 0 && (
-          <button onClick={() => start('Practice', saved)}>Resume practice</button>
+          <button onClick={() => start('Practice', saved)}>{t.resume}</button>
         )}
-        <h3>Vs computer</h3>
+        <h3>{t.vsComputer}</h3>
         <div>
-          {['Black', 'White'].map((s, i) => (
+          {[t.black, t.white].map((s, i) => (
             <button key={s} aria-pressed={side === i} onClick={() => setSide(i)}>
               {s}
             </button>
           ))}
         </div>
         <div>
-          {['Easy', 'Normal', 'Hard'].map((l) => (
+          {(['Easy', 'Normal', 'Hard'] as const).map((l) => (
             <button key={l} onClick={() => start(l)}>
-              {l}
+              {t.levels[l]}
             </button>
           ))}
         </div>
@@ -79,14 +81,14 @@ export default function FiveBoard({ keys }: { keys: Keys }) {
   return (
     <>
       <strong aria-live="polite">
-        {level} ·{' '}
+        {t.levels[level] ?? level} ·{' '}
         {win.length
-          ? `${board[last] === 1 ? 'Black' : 'White'} wins!`
+          ? t.wins(board[last] === 1 ? t.black : t.white)
           : end
-            ? 'Draw'
+            ? t.draw
             : ai
-              ? 'Thinking…'
-              : `${turn ? 'White' : 'Black'} to play`}
+              ? t.thinking
+              : t.toPlay(turn ? t.white : t.black)}
       </strong>
       <div
         className="board-window"
@@ -136,7 +138,7 @@ export default function FiveBoard({ keys }: { keys: Keys }) {
           style={{ width: `${zoom * 100}%` }}
           tabIndex={0}
           role="application"
-          aria-label={`Board, row ${1 + Math.floor(cursor / size)}, column ${1 + (cursor % size)}`}
+          aria-label={t.boardAria(1 + Math.floor(cursor / size), 1 + (cursor % size))}
           onKeyDown={(e) => {
             const code = mapped(keys, 'Board', e.code)
             if (!code) return
@@ -168,7 +170,7 @@ export default function FiveBoard({ keys }: { keys: Keys }) {
               data-cursor={cursor === p}
               data-win={win.includes(p)}
               data-last={last === p}
-              aria-label={`${Math.floor(p / size) + 1},${(p % size) + 1} ${['empty', 'black', 'white'][stone]}`}
+              aria-label={t.stone(Math.floor(p / size) + 1, (p % size) + 1, stone === 0 ? t.stones.empty : stone === 1 ? t.stones.black : t.stones.white)}
               onPointerEnter={(e) => {
                 if (e.pointerType === 'mouse') select(p)
               }}
@@ -181,16 +183,16 @@ export default function FiveBoard({ keys }: { keys: Keys }) {
       </div>
       <div>
         <button disabled={ai || end || !!board[cursor]} onClick={() => place(cursor)}>
-          Place
+          {t.place}
         </button>
         <button disabled={history.length < undoCount} onClick={undo}>
-          Undo
+          {t.undo}
         </button>
-        <button onClick={() => scale(zoom === 1 ? 2 : 1)}>{zoom === 1 ? 'Zoom' : 'Fit board'}</button>
+        <button onClick={() => scale(zoom === 1 ? 2 : 1)}>{zoom === 1 ? t.zoom : t.fit}</button>
       </div>
       <div>
-        <button onClick={() => start(level)}>Restart</button>
-        <button onClick={() => setLevel('')}>Modes</button>
+        <button onClick={() => start(level)}>{t.restart}</button>
+        <button onClick={() => setLevel('')}>{t.modes}</button>
       </div>
     </>
   )
