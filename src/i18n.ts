@@ -187,6 +187,10 @@ const en = {
     loadFailed: "The 3D court couldn't load. Check that WebGL is enabled, then reload the page.",
     preparing: 'Preparing the court…',
     loading: 'Loading the court…',
+    matchTitle: 'Match result',
+    runTitle: 'Run result',
+    courtTitle: 'Court',
+    close: 'Close result',
     feedback: {
       perfect: 'Perfect!',
       good: 'Good hit!',
@@ -214,7 +218,9 @@ const en = {
 
   // --- 1v1 rooms -----------------------------------------------------------
   pvp: {
-    title: 'Play 1v1',
+    title: 'Court 1v1',
+    chip: (code: string) => `Room ${code}`,
+    chipAria: (code: string) => `Room ${code}. Open room`,
     roomCode: 'Room Code',
     roomCodeAria: '1v1 room code',
     invite: 'Copy Invite Link',
@@ -374,7 +380,7 @@ const en = {
     loading: 'Loading…',
     host: 'Host',
     guest: 'Guest',
-    sharedCity: 'Shared city',
+    sharedCity: 'Shared City',
     inviteDuel: 'Invite to Skyline Duel',
     leaveRoom: 'Leave room',
     hideRude: (on: boolean) => `Hide rude gestures: ${on ? 'On' : 'Off'}`,
@@ -395,6 +401,8 @@ const en = {
     } as Record<string, string>,
     stop: 'Stop',
     share: 'Share a four-character code with a friend.',
+    chip: (code: string) => `Room ${code}`,
+    chipAria: (code: string) => `Room ${code}. Open room`,
     createRoom: 'Create room',
     join: 'Join',
     roomCode: 'Room code',
@@ -623,10 +631,12 @@ const en = {
 
   // --- Club rooms ----------------------------------------------------------
   club: {
-    room: 'Club room',
-    open: 'Club room',
+    room: 'Club Room',
+    open: 'Club Room',
     copyAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Copy invite link`,
     reconnecting: 'Reconnecting…',
+    chip: (code: string) => `Room ${code}`,
+    chipAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Open room`,
     inviteCopied: 'Invite link copied',
     copyPrompt: 'Copy this invite link',
     leave: 'Leave',
@@ -796,6 +806,10 @@ const vi: Copy = {
     loadFailed: 'Không tải được sân 3D. Hãy kiểm tra WebGL rồi tải lại trang.',
     preparing: 'Đang chuẩn bị sân…',
     loading: 'Đang tải sân…',
+    matchTitle: 'Kết quả trận đấu',
+    runTitle: 'Kết quả lượt chơi',
+    courtTitle: 'Sân cầu lông',
+    close: 'Đóng kết quả',
     feedback: {
       perfect: 'Hoàn hảo!',
       good: 'Đánh tốt!',
@@ -821,7 +835,9 @@ const vi: Copy = {
   },
 
   pvp: {
-    title: 'Đấu 1v1',
+    title: 'Sân 1v1',
+    chip: (code: string) => `Phòng ${code}`,
+    chipAria: (code: string) => `Phòng ${code}. Mở phòng`,
     roomCode: 'Mã phòng',
     roomCodeAria: 'Mã phòng 1v1',
     invite: 'Sao chép lời mời',
@@ -998,6 +1014,8 @@ const vi: Copy = {
     },
     stop: 'Dừng',
     share: 'Chia sẻ mã bốn ký tự với bạn bè.',
+    chip: (code: string) => `Phòng ${code}`,
+    chipAria: (code: string) => `Phòng ${code}. Mở phòng`,
     createRoom: 'Tạo phòng',
     join: 'Vào',
     roomCode: 'Mã phòng',
@@ -1225,10 +1243,12 @@ const vi: Copy = {
   },
 
   club: {
-    room: 'Phòng câu lạc bộ',
-    open: 'Phòng câu lạc bộ',
+    room: 'Phòng CLB',
+    open: 'Phòng CLB',
     copyAria: (code: string, count: number, max: number) => `Phòng ${code} · ${count}/${max}. Sao chép lời mời`,
     reconnecting: 'Đang kết nối lại…',
+    chip: (code: string) => `Phòng ${code}`,
+    chipAria: (code: string, count: number, max: number) => `Phòng ${code} · ${count}/${max}. Mở phòng`,
     inviteCopied: 'Đã sao chép lời mời',
     copyPrompt: 'Sao chép lời mời này',
     leave: 'Rời phòng',

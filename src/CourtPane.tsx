@@ -3,6 +3,7 @@ import { chainGoal, brunoUnlockScore, brunoUnlockStreak } from './rally'
 import type { Copy } from './i18n'
 import { normalizeRoomCode4, type RoomPhase } from './multiplayer/protocol'
 import { allowed as keyAllowed, defaults as keyDefaults, type Keys } from './controls'
+import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 
 // The court's Play content: the mode list and the 1v1 room screen. It is one
 // component for the court gate sheet and for the Menu's Play tab, so Quick
@@ -88,8 +89,8 @@ export function CourtPane(p: CourtPaneProps) {
       {pvp.active && pvp.roomCode ? (
         <RoomBox p={p} me={me} opponent={opponent} />
       ) : (
-        <>
-          <p>{text.pvp.intro}</p>
+        <div className="room-form room-form-court">
+          <p className="room-intro">{text.pvp.intro}</p>
           <div className="pvp-section">
             <button className="primary" type="button" onClick={p.onCreateRoom}>{text.pvp.createRoom}</button>
           </div>
@@ -97,18 +98,13 @@ export function CourtPane(p: CourtPaneProps) {
             event.preventDefault()
             p.onJoinRoom()
           }}>
-            <label className="room-code-label" htmlFor="room-code-input">{text.pvp.roomLabel}</label>
-            <input
+            <RoomCodeField
               id="room-code-input"
-              className="room-code-input"
-              type="text"
-              inputMode="text"
-              autoCapitalize="characters"
-              autoComplete="off"
-              maxLength={4}
+              className="room-field-code"
+              label={text.pvp.roomLabel}
               placeholder={text.pvp.roomPlaceholder}
               value={p.roomCode}
-              onChange={(event) => p.onRoomCode(normalizeRoomCode4(event.target.value))}
+              onChange={(value) => p.onRoomCode(normalizeRoomCode4(value))}
             />
             <button className="mode-secondary" type="submit">{text.pvp.joinRoom}</button>
           </form>
@@ -118,7 +114,7 @@ export function CourtPane(p: CourtPaneProps) {
           <div className="mode-actions">
             <button className="mode-back" type="button" onClick={p.onBackMode}>{text.menu.back}</button>
           </div>
-        </>
+        </div>
       )}
     </div>
   )
@@ -131,12 +127,9 @@ function RoomBox({ p, me, opponent }: {
 }) {
   const { text, pvp } = p
   return (
-    <div className="pvp-room-box">
-      <p className="pvp-room-label">{text.pvp.roomCode}</p>
-      <div className="pvp-room-code" aria-label={text.pvp.roomCodeAria}>{pvp.roomCode}</div>
-      <button className="mode-secondary" type="button" onClick={p.onCopyInvite}>
-        {pvp.copied ? text.pvp.copied : text.pvp.invite}
-      </button>
+    <div className="pvp-room-box room-live">
+      <RoomCodeBox code={pvp.roomCode} label={text.pvp.roomCode} codeAria={text.pvp.roomCodeAria}
+        copyLabel={pvp.copied ? text.pvp.copied : text.pvp.invite} onCopy={p.onCopyInvite} />
       <p className="pvp-status" role="status">
         {pvp.roomState === 'waiting'
           ? text.pvp.waiting

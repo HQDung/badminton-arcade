@@ -884,15 +884,26 @@ export function App() {
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
-    const onKey = (event: KeyboardEvent) => {
-      if (event.code !== 'Escape' || event.defaultPrevented) return
+    // Esc opens the pause sheet on key *release*: a modal dialog shown during
+    // the Esc keydown would swallow the next Esc's cancel in Chromium. A
+    // keydown only arms the release when no sheet is open at that moment.
+    let escArmed = false
+    const onDown = (event: KeyboardEvent) => {
+      escArmed = event.code === 'Escape' && !event.repeat && !event.defaultPrevented &&
+        !document.querySelector('[role="dialog"][aria-modal="true"]')
+    }
+    const onUp = (event: KeyboardEvent) => {
+      if (event.code !== 'Escape' || !escArmed) return
+      escArmed = false
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return
       setGameMenuOpen(true)
     }
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
     return () => {
       window.clearInterval(id)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
       resetRaceStick()
     }
   }, [raceRunning])
@@ -1513,8 +1524,17 @@ export function App() {
     closeMenuSheet()
   }
 
+  // "Resume" puts the sheet down without dropping a live room (court 1v1 or
+  // an Arcade room): the room keeps its place in the shell and the chip at
+  // the top-left opens it again. A form (no room yet) simply closes as before.
   function resumeMenu() {
-    closeMenuSheet()
+    const gate = courtOpen && !(gameMenuOpen && !inRace)
+    if (gate) {
+      closeCourtMenu(true)
+    } else {
+      if (courtMenu.step !== 'closed') setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
+      closeGameMenu()
+    }
     controller.current?.unlockAudio()
     controller.current?.skipLobbyIntro()
   }
@@ -1724,7 +1744,38 @@ export function App() {
     arcade.open(page)
     setHubOpen(true)
   }
-  void arcade.notice
+  // One room chip at the top-left at a time: the court room wins while it is
+  // live, then the Arcade room, and otherwise the club chip renders itself.
+  const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
+  const arcadeRoom = arcade.room
+  const roomChipPeer = !!courtRoom || !!arcadeRoom
+  const roomChip = chrome.roomChip ? (
+    courtRoom ? (
+      <div className="room-chip-wrap">
+        <button type="button" className="room-chip" data-in-room="true" data-room-kind="court"
+          aria-label={text.pvp.chipAria(courtRoom)} onClick={() => {
+            openMenu('play')
+            setCourtMenu((prev) => prev.step === 'closed' || prev.step === 'mode' ? { ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' } : prev)
+          }}>
+          <span className="room-chip-dot" aria-hidden="true" />
+          <span className="room-chip-name">{text.pvp.chip(courtRoom)}</span>
+        </button>
+      </div>
+    ) : arcadeRoom ? (
+      <div className="room-chip-wrap">
+        <button type="button" className="room-chip" data-in-room="true" data-room-kind={arcadeRoom.kind}
+          aria-label={text.arcade.chipAria(arcadeRoom.code)} onClick={() => {
+            openMenu('arcade')
+            setHubOpen(true)
+            const roomPage = arcadeRoom.kind === 'city' ? 'city' : 'match'
+            if (arcade.page !== roomPage) arcade.open(roomPage)
+          }}>
+          <span className="room-chip-dot" aria-hidden="true" />
+          <span className="room-chip-name">{text.arcade.chip(arcadeRoom.code)}</span>
+        </button>
+      </div>
+    ) : null
+  ) : null
 
   // The one context pill: the stop's own action is rendered by CityUi; every
   // other moment gets the right action here, so there is never more than one
@@ -1794,9 +1845,11 @@ export function App() {
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
-        <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen} />
+        <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen}
+          chip={!roomChipPeer} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
+        {roomChip}
         {!walking && phase !== 'loading' && <header className="masthead">
           <div className="brand">
             <span className="brand-icon" aria-hidden="true" />
@@ -2006,17 +2059,24 @@ export function App() {
           ))}
         </div>}
         {(phase === 'loading' || phase === 'preparing' || phase === 'failed' || phase === 'finished') && (
-          <div className="overlay" onPointerUp={(event) => {
-            if (phase !== 'finished' || pvp.active) return
-            if ((event.target as HTMLElement).closest('button')) return
-            if (canTapRetry(finishedAtRef.current, performance.now())) retrySolo()
-          }}>
-            <div className={`panel${phase === 'finished' ? ' results' : ''}`}>
+          <Sheet open onClose={phase === 'finished' && pvp.active ? returnToHall : () => {}}
+            onCancel={phase === 'finished' && pvp.active ? returnToHall : undefined}
+            title={phase !== 'finished' ? text.result.courtTitle
+              : pvp.active && pvp.matchEnd ? text.result.matchTitle
+                : rally ? text.result.runTitle : text.result.courtTitle}
+            closeLabel={text.result.close}
+            closable={false} placement="center"
+            className={`result-sheet${phase === 'finished' && !pvp.active ? ' solo-result-sheet' : ''}`}>
+            <div className="result-body" onPointerUp={(event) => {
+              if (phase !== 'finished' || pvp.active) return
+              if ((event.target as HTMLElement).closest('button')) return
+              if (canTapRetry(finishedAtRef.current, performance.now())) retrySolo()
+            }}>
               {phase === 'finished' && pvp.active && pvp.matchEnd ? (
                 <>
                   <div className="result-summary">
                     <h2>{pvp.matchEnd.winner === pvp.role ? text.result.win : text.result.lose}</h2>
-                    <p className="total">{text.result.streakLine(pvp.matchEnd.streak)}</p>
+                    <p className="total result-total">{text.result.streakLine(pvp.matchEnd.streak)}</p>
                     <p className="miss-reason">
                       {pvp.matchEnd.reason === 'disconnect'
                         ? text.result.disconnect(pvp.matchEnd.winner === pvp.role)
@@ -2034,8 +2094,8 @@ export function App() {
                 <>
                   <div className="result-summary solo-result-summary">
                     <h2>{newScoreRecord ? text.result.newHighScore : text.result.runOver}</h2>
-                    <p className="total">{review?.points ?? rally.points} <span>{text.result.points}</span></p>
-                    <p className="record">{text.result.highScore(bestScore)} {newScoreRecord && <span className="solo-record-badge">{text.result.newBadge}</span>}</p>
+                    <p className="total result-total">{review?.points ?? rally.points} <span>{text.result.points}</span></p>
+                    <p className="record result-record">{text.result.highScore(bestScore)} {newScoreRecord && <span className="solo-record-badge">{text.result.newBadge}</span>}</p>
                     {runHighlight && <p className="solo-run-highlight">{text.result.runHighlight(runHighlight)}</p>}
                     {newStreakRecord && <p className="solo-streak-record">{text.result.newStreakRecord}</p>}
                   </div>
@@ -2075,12 +2135,12 @@ export function App() {
                   </div>
                 </>
               ) : phase === 'failed' ? (
-                <p role="alert">{text.result.loadFailed}</p>
+                <p role="alert" className="result-note">{text.result.loadFailed}</p>
               ) : (
-                <h2 role="status">{phase === 'preparing' ? text.result.preparing : text.result.loading}</h2>
+                <p role="status" className="result-note result-loading">{phase === 'preparing' ? text.result.preparing : text.result.loading}</p>
               )}
             </div>
-          </div>
+          </Sheet>
         )}
         {chrome.overlay === 'racePause' && (
           <Sheet open onClose={closeGameMenu} title={text.race.pauseTitle} closeLabel={text.race.close} placement="center">

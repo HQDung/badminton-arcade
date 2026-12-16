@@ -3,7 +3,7 @@ import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
 import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
 import { defaults, load, mapped, save, type Keys } from './controls'
-import { Sheet } from './Sheet'
+import { RoomCodeBox, RoomCodeField, roomKindLabel, type RoomKind } from './RoomSheet'
 import { gestures, type Gesture, type Pair } from './skyline'
 import './arcadeHub.css'
 const Board = lazy(() => import('./FiveBoard'))
@@ -34,9 +34,12 @@ export type ArcadeHubView = {
   notice: ReactNode
   title: string
   pendingRoom: boolean
-  sessionCard: ReactNode
   canInviteDuel: boolean
   sendReady: () => void
+  /** Live Shared City room card shown on the Arcade tab while walking the city. */
+  sessionCard: ReactNode
+  /** The live room (if any) so the Menu sheet can show the shared room header. */
+  room?: { kind: RoomKind; code: string }
 }
 
 export function useArcadeHub({
@@ -191,14 +194,16 @@ export function useArcadeHub({
       game.social.perform(null)
     }
   }, [game])
+  // Leaving the walk for a race or a court match drops the Arcade room.
+  // Opening or closing the Menu does not: a live room keeps syncing behind
+  // every sheet and comes back from the chip at the top-left.
   useEffect(() => {
-    if (enabled || !socket.current) return
-    // Racing or playing a match puts the shared session down, as unmounting
-    // the old hub dialog did.
-    disconnect()
-    setPair(null)
-    report('')
-    if (page === 'match' || page === 'city' || page === 'duel') open('')
+    if (!enabled) {
+      disconnect()
+      setPair(null)
+      report('')
+      open('')
+    }
   }, [enabled])
   useEffect(() => {
     if (toast) {
@@ -269,22 +274,15 @@ export function useArcadeHub({
       </div>
     ) : null
   ) : null
+  // A live Shared City room keeps syncing while the player walks; its card
+  // sits at the top of the Arcade tab whenever no other room page is open.
   const sessionCard = pair ? (
-    <>
-      <p>
-        {text.arcade.sharedCity} · {pair.code} · {seat ? text.arcade.guest : text.arcade.host}
-      </p>
-      <button
-        disabled={!pair.online[1 - seat]}
-        onClick={() => {
-          send({ op: 'ready' })
-          open('')
-        }}
-      >
-        {text.arcade.inviteDuel}
-      </button>
-      <button onClick={leave}>{text.arcade.leaveRoom}</button>
-    </>
+    <div className="room-live room-panel room-home">
+      <p className="room-intro">{roomKindLabel(pair.kind, text)} · {pair.code} · {seat ? text.arcade.guest : text.arcade.host}</p>
+      <RoomCodeBox code={pair.code} label={text.pvp.roomCode} copyLabel={text.arcade.inviteDuel}
+        disabled={!pair.online[1 - seat]} onCopy={() => { send({ op: 'ready' }); open('') }} />
+      <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
+    </div>
   ) : null
   const pageBody = (
     <div className="arcade-page">
@@ -292,39 +290,52 @@ export function useArcadeHub({
         {page === 'board' && <Board keys={keys} text={text} />}
         {page === 'solo' && <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} text={text} />}
         {(page === 'duel' || page === 'city') && (
-          <>
-            <h2>{page === 'city' ? text.arcade.sharedCity : text.arcade.duel}</h2>
-            <p>{statusLine || text.arcade.share}</p>
-            <button disabled={pendingRoom} onClick={() => connect(page)}>
-              {text.arcade.createRoom}
-            </button>
-            <input
-              placeholder={text.arcade.roomCode}
-              aria-label={text.arcade.roomCode}
-              maxLength={4}
-              value={code}
-              onChange={(e) => type(e.target.value.toUpperCase().trim())}
-            />
-            <button disabled={code.length !== 4 || pendingRoom} onClick={() => connect(page, code)}>
-              {text.arcade.join}
-            </button>
-          </>
+          pair ? (
+            <div className="room-live room-panel">
+              <RoomCodeBox code={pair.code} label={text.pvp.roomCode} copyLabel={text.arcade.inviteDuel}
+                disabled={!pair.online[1 - seat]} onCopy={() => { send({ op: 'ready' }); open('') }} />
+              <p className="pvp-status" role="status">
+                {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+              </p>
+              <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
+            </div>
+          ) : (
+            <div className="room-form room-panel">
+              <p className="room-intro">{statusLine || text.arcade.share}</p>
+              <button className="primary" disabled={pendingRoom} onClick={() => connect(page)}>
+                {text.arcade.createRoom}
+              </button>
+              <form className="room-join" onSubmit={(e) => { e.preventDefault(); if (code.length === 4 && !pendingRoom) connect(page, code) }}>
+                <RoomCodeField label={text.arcade.roomCode} placeholder={text.arcade.roomCode}
+                  value={code} onChange={(value) => type(value.toUpperCase().trim())} />
+                <button className="mode-secondary" type="submit" disabled={code.length !== 4 || pendingRoom}>
+                  {text.arcade.join}
+                </button>
+              </form>
+            </div>
+          )
         )}
         {page === 'match' && pair && (
           <>
-            <small>
-              {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
-            </small>
-            {pair.phase === 'ready' ? (
-              <>
-                <h2>{text.arcade.duel}</h2>
-                <p>{text.arcade.duelIntro}</p>
-                <button disabled={pair.ready[seat]} onClick={() => send({ op: 'ready' })}>
+            {pair.phase === 'ready' && (
+              <div className="room-live room-panel">
+                <small>
+                  {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+                </small>
+                <p className="room-intro">{text.arcade.duelIntro}</p>
+                <button className="primary" disabled={pair.ready[seat]} onClick={() => send({ op: 'ready' })}>
                   {pair.ready[seat] ? text.arcade.waitingFriend : text.arcade.ready}
                 </button>
+                <button className="mode-back" onClick={leave}>{text.arcade.leaveRoom}</button>
+              </div>
+            )}
+            {pair.phase !== 'ready' && (
+              <>
+                <small>
+                  {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+                </small>
+                <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} text={text} />
               </>
-            ) : (
-              <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} text={text} />
             )}
           </>
         )}
@@ -341,7 +352,8 @@ export function useArcadeHub({
     pageBody,
     notice,
     title: page === 'board' ? text.arcade.games.board : page === 'solo' ? text.arcade.games.solo
-      : page === 'city' ? text.arcade.sharedCity : page === 'duel' ? text.arcade.duel : page === 'match' ? text.arcade.duel : '',
+      : page === 'city' ? text.arcade.sharedCity : page === 'duel' || page === 'match' ? text.arcade.duel : '',
+    room: pair ? { kind: pair.kind === 'city' ? 'city' : 'duel', code: pair.code } : undefined,
     pendingRoom,
     sessionCard,
     canInviteDuel: !!pair && pair.online[1 - seat] === true,
@@ -355,7 +367,7 @@ export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubVi
   if (arcade.page) {
     return (
       <>
-        {arcade.sessionCard}
+        {arcade.page === 'solo' || arcade.page === 'board' ? arcade.sessionCard : null}
         {arcade.page === 'match' && arcade.canInviteDuel && (
           <div className="arcade-row">
             <button type="button" onClick={arcade.sendReady}>{text.arcade.inviteDuel}</button>
@@ -367,6 +379,7 @@ export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubVi
   }
   return (
     <div className="arcade-page arcade-home">
+      {arcade.sessionCard}
       <div className="arcade-list">
         {arcadeGames.map(({ mode }) => (
           <button key={mode} type="button" onClick={() => onOpen(mode)}>{text.arcade.games[mode]}</button>
