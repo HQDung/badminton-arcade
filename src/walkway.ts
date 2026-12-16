@@ -897,7 +897,12 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   )
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
-  const lampsMerged = merge(lamps, glow)
+  // Reserve a negative atlas index for distance-faded plain race markings.
+  for (const part of city.raceTrim) {
+    const uv = part.getVerticesData(VertexBuffer.UV2Kind)!
+    for (let i = 0; i < uv.length; i += 2) uv[i] = -1
+    part.setVerticesData(VertexBuffer.UV2Kind, uv)
+  }
   const raceTrim = merge(city.raceTrim, solid)
   const fillersMerged = merge(fillers, solid)
   const reef: Mesh[] = []
@@ -905,8 +910,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     (hex, x, y, z, w, h, d, pat) => block(hex, x, y, z, w, h, d, reef, pat),
     seaY,
   )
-  courtyard.villageWindows.push(box('beacon', beacon.x, beacon.y, beacon.z,
-    beacon.width, beacon.height, beacon.width, courtyard.winMat))
+  // A warm daytime beacon between the red bands, below the elevated deck.
+  block('#ffdf82', beacon.x, beacon.y, beacon.z, beacon.width, beacon.height, beacon.width, lamps, 'plain')
+  const lampsMerged = merge(lamps, glow)
   const lighthouse = merge(reef, solid)
   lighthouse.name = 'festival headland lighthouse'
   const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.winMat)
@@ -951,7 +957,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     glowLayer.addIncludedOnlyMesh(mesh)
     glowFactors.set(mesh, factor)
   }
-  addGlow(raceTrim, 0.18)
+  addGlow(raceTrim, 0.11)
   for (const light of city.raceLights) addGlow(light, 0.65)
   for (const coin of city.coinMeshes) addGlow(coin, 0.55)
   const glowWhite = Color3.White()
@@ -1491,7 +1497,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     // Race particles (boost trails, dust, finish confetti) switch off with the
     // light tier, same as the other optional effects (bloom is false from
     // quality level 2 up, and reduced motion always drops them).
-    city.setRaceFxEnabled(fxState.bloom && !reduced)
+    city.setRaceFxEnabled(enabled && fxState.bloom && !reduced, reduced)
   }
   function relight() {
     const loaded = props.getChildMeshes()

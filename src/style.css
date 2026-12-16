@@ -220,7 +220,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 /* Race result: the shared centre Sheet shows place, coins and one line. */
 .race-result-place { display: grid; gap: 6px; margin: 6px 0 8px; }
 .race-result-rank { font-size: clamp(28px, 7vw, 36px); font-weight: 900; line-height: 1.1; letter-spacing: -0.02em; color: var(--lime); }
-.race-result-coins { font-size: 16px; font-weight: 800; color: #e8d27a; }
 .race-result-desc { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: #c7d7cf; }
 .race-result-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .race-result-actions .primary { width: auto; }
@@ -239,7 +238,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   z-index: 6;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.22) 0%, rgba(8, 24, 26, 0.5) 78%);
+  background: radial-gradient(ellipse at center, rgba(8, 24, 26, 0.08) 0%, rgba(8, 24, 26, 0.3) 78%);
   pointer-events: none;
 }
 .race-countdown-inner { display: grid; justify-items: center; gap: 10px; padding: 0 16px; text-align: center; }
@@ -269,71 +268,56 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .race-countdown-dot[data-on="true"] { background: var(--lime); box-shadow: 0 0 10px rgba(211, 246, 90, 0.7); }
 .race-countdown small { font-size: 12px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #e8d27a; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
 .race-countdown .race-countdown-kicker { color: var(--cream); font-size: 11px; }
-.race-progress { position: relative; height: 8px; border-radius: 4px; background: #ffffff26; margin-top: 2px; }
-.race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
-.race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
-/* Compact in-race chrome: a slim top-centre stack. The bar carries place and
-   lap large, the three progress dots and a small boost meter; the quit button
-   opens the pause sheet (never quits outright). Status conditions sit in their
-   own pills under the bar, so they never run together into one line.
-   The stack sits below the top button row (lobby zoom at the left and the
-   wallet pill at the right, both 44px tall ending at 56px). */
 .race-hud {
   position: absolute;
   z-index: 5;
-  top: calc(max(12px, var(--safe-top)) + 60px);
+  top: max(10px, var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  width: min(460px, calc(100% - 24px));
+  width: min(450px, calc(100% - 20px));
   display: grid;
   gap: 6px;
-  justify-items: stretch;
   pointer-events: none;
 }
 .race-hudbar {
-  position: relative;
-  display: grid;
-  gap: 5px;
-  padding: 6px 8px 8px 12px;
-  border: 1px solid #ffffff2e;
-  border-radius: 14px;
-  background: #102023d9;
-  color: #e8f2e2;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-.race-hud-main { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-.race-place { font-size: 18px; font-weight: 900; line-height: 1; letter-spacing: -0.01em; color: var(--lime); white-space: nowrap; }
-.race-lap { font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; color: #f2e6cf; white-space: nowrap; }
-.race-quit {
-  margin-left: auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid #ff9e8c66;
-  background: #b8503fb3;
-  color: #fff;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 3px 3px 12px;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  background: #102023ed;
+  color: #f4f9e9;
+  font-size: 14px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.race-place { color: var(--lime); font-size: 16px; font-weight: 900; white-space: nowrap; }
+.race-wallet { position: relative; display: flex; align-items: center; gap: 4px; color: #ffdc79; }
+.race-wallet .wallet-floater { top: calc(100% + 25px); right: 0; padding: 3px 8px; border-radius: 12px; background: #102023ed; }
+.race-wallet .ui-icon { width: 17px; height: 17px; }
+.race-quit {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #ffffff29;
+  background: #ffffff14;
+  color: white;
   pointer-events: auto;
   touch-action: manipulation;
 }
-.race-hud-meters { display: flex; align-items: center; gap: 10px; padding-right: 4px; }
-.race-progress { position: relative; flex: 1; height: 8px; border-radius: 4px; background: #ffffff26; }
-.race-dot { position: absolute; top: 50%; width: 12px; height: 12px; border-radius: 50%; background: #f2e6cf; border: 2px solid #26343a; transform: translate(-50%, -50%); }
-.race-dot[data-player="true"] { background: var(--lime); border-color: #fff; }
-.race-boost {
-  width: 72px;
-  height: 8px;
-  border-radius: 4px;
-  background: #ffffff26;
-  overflow: hidden;
-  flex: none;
+.race-progress { position: relative; flex: 1; height: 4px; margin: 0 4px; border-radius: 4px; background: #ffffff42; }
+.race-dot { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; background: var(--lime); border: 1px solid white; transform: translate(-50%, -50%); }
+.race-dot:nth-child(2) { top: -9px; background: #ff745b; }
+.race-dot:nth-child(3) { top: 13px; background: #499ff5; }
+.race-boost { display: grid; place-items: center; color: #91a3a3; }
+.race-boost[data-on="true"] { color: var(--lime); filter: drop-shadow(0 0 4px #d3f65a99); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .race-hud { left: max(10px, env(safe-area-inset-left)); transform: none; width: min(310px, calc(100% - 20px)); }
 }
-.race-boost-fill { display: block; width: 0%; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #d3f65a, #fff9c4); transition: width 140ms ease; }
-.race-boost[data-on="true"] .race-boost-fill { width: 100%; }
 .race-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .race-pill {
   padding: 4px 11px;
@@ -348,7 +332,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .race-pill[data-kind="underwater"] { color: #b8f1ff; border-color: #6fd9ef66; }
 .race-pill[data-kind="rock"], .race-pill[data-kind="edge"] { color: #ffe2a6; border-color: #ffcf6566; }
-.arcade[data-reduced="true"] .race-boost-fill { transition: none; }
 /* Stick hint during a race: only where the thumbstick itself shows
    (coarse pointers), floating just above it at the bottom-left. */
 .race-stick-hint {
@@ -2035,4 +2018,13 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @media (max-height: 480px) {
   .activities { gap: 3px; }
   .activities button { padding: 3px 6px; min-height: 44px; }
+}
+
+.race-guide {
+  padding: 0 12px;
+  border-radius: 12px;
+  color: #142333;
+  background: #ffb566;
+  font: 900 24px/32px system-ui, sans-serif;
+  white-space: pre;
 }

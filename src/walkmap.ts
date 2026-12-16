@@ -50,9 +50,9 @@ export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
 // ellipse stretching from the street gate to the shoreline, with tiered
 // ring stands, a dome canopy over the west tiers, floodlights and an open
 // sea-facing north stand. Its main gate sits square-on to the main street
-// on its south side; the start line is inside the gate, and the
-// arrival/finish line returns from the sea through the east gap - two
-// different lines. The race stop covers the whole yard, shoreline
+// on its south side; the grid doubles as the finish line.
+// The final approach returns from the sea through the east gap.
+// The race stop covers the whole yard, shoreline
 // esplanade included, so stepping into the arena shows the start button.
 export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
 // Shore path along the east edge of the district linking the shop street
