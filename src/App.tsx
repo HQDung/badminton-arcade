@@ -94,7 +94,7 @@ const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft'
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 const raceHintKey = 'badminton-arcade.raceHint'
-type Travel = { id: 'quick' | 'goto'; label: string }
+type Travel = { id: 'quick' | 'goto' | 'fish'; label: string }
 
 function readSetting(key: string) {
   try {
@@ -1733,8 +1733,20 @@ export function App() {
     })
   }
 
+  function goFishing() {
+    if (atFishingSpot) return openFishing()
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'fish', label: text.lobby.fishingSpot }
+    setTrip(travel)
+    game.walkToFishing((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (arrived) openFishing()
+    })
+  }
+
   function openFishing() {
-    if (!atFishingSpot || !chrome.lobby) return
+    if (!chrome.lobby) return
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -1919,26 +1931,28 @@ export function App() {
             </div>
           ))}
         </header>}
-        {chrome.menuButton && (
-          <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
-            aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
-            <MenuIcon />
-          </button>
-        )}
-        {walking && chrome.wallet && (
-          <div className="coin-hud">
-            <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
-              <CoinIcon />
-              <b>{wallet.xu}</b>
-              {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+        <div className="hud-tools">
+          {chrome.menuButton && (
+            <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
+              aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
+              <MenuIcon />
             </button>
-            {coinDelta && (
-              <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
-                {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          {walking && chrome.wallet && (
+            <div className="coin-hud">
+              <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
+                <CoinIcon />
+                <b>{wallet.xu}</b>
+                {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+              </button>
+              {coinDelta && (
+                <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                  {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
         {phase === 'playing' && pvp.active && pvpCountdown && (
           <div className="pvp-countdown" role="status" aria-live="assertive">
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
@@ -2005,6 +2019,22 @@ export function App() {
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
               stamps={stampBook} />
+            {chrome.lobby && !trip && !inHall && !onDeck && (
+              <div className="activities" role="group" aria-label={text.lobby.activities}>
+                {([
+                  ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],
+                  ['dock', text.lobby.shipCourt, text.lobby.dockDetail, goToShipCourt],
+                  ['fish', text.lobby.fishingSpot, text.lobby.fishDetail, goFishing],
+                  ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? startGrandPrix : () => goToPlace('race')],
+                ] as const).map(([id, label, detail, activate]) => (
+                  <button key={id} type="button" onClick={activate}>
+                    <span aria-hidden="true" className="activity-icon" data-activity={id} />
+                    <strong>{label}<small>{detail}</small></strong>
+                    <span aria-hidden="true">›</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {pill}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
@@ -2012,7 +2042,7 @@ export function App() {
                 <span className="coach-tip">{text.onboard.coachJoystick}</span>
               </div>
             )}
-            {coachPill && (
+            {coachPill && (inHall || onDeck) && (
               <div className="coach coach-pill" role="status">
                 <span className="coach-tip">{text.onboard.coachPill}</span>
               </div>
