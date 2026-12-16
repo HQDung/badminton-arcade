@@ -254,8 +254,6 @@ export function App() {
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
-  // Bumped whenever the cemetery soul catches the walker and drags them to the gate.
-  const [soulCaught, setSoulCaught] = useState(0)
   const [wallet, setWallet] = useState<Wallet>(() => {
     const saved = readSetting(xuStorageKey)
     return createWallet(saved === null ? undefined : Number(saved))
@@ -471,7 +469,6 @@ export function App() {
         },
       })
       controller.current = game
-      game.setCemeteryCatchListener?.(() => setSoulCaught((n) => n + 1))
       game.setMuted(settings.current.mute)
       game.setReducedMotion(settings.current.reduce)
       game.setBestStreak(bestStreakRef.current)
@@ -2025,8 +2022,7 @@ export function App() {
               stamps={stampBook}
               player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
               onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
-              onFloat={() => { controller.current?.releaseCemeteryFloat?.() }}
-              soulCaught={soulCaught} />
+              onFloat={() => { controller.current?.releaseCemeteryFloat?.() }} />
             {chrome.lobby && !trip && !inHall && !onDeck && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
                 {([

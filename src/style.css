@@ -961,300 +961,180 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-fish-marker { position: absolute; top: -3px; bottom: -3px; width: 4px; border-radius: 3px; background: #ffdc79; transform: translateX(-50%); }
 .city-fish-overlay .city-npc-line { margin: 0; text-align: center; }
 
-/* Cemetery fog: a near-black cold vignette with a drowned-red rim, three
-   banks of drifting mist, claw scratches at the corners and loud glitching
-   whispers. Shown the whole time the visitor stands inside the plot. */
-.cemetery-haunt {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  overflow: hidden;
+/* Cemetery: an elegant garden necropolis. The HUD stays quiet and out of the
+   view: a slim name plaque, three ember pips and one in-world prompt that only
+   offers the action the visitor actually stands at. Ivory, stone and gold,
+   wide serif type, never a modal. */
+.city-session-title[data-game="cemetery"] {
+  top: calc(max(10px, var(--safe-top)) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 26px 9px;
+  border-radius: 3px;
+  border: 1px solid rgba(214, 189, 138, 0.55);
   background:
-    radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(3, 6, 10, 0.7) 72%, rgba(1, 2, 5, 0.95) 100%),
-    radial-gradient(ellipse at 50% 118%, rgba(90, 10, 18, 0.32), transparent 55%),
-    linear-gradient(to top, rgba(8, 16, 18, 0.6), transparent 38%),
-    linear-gradient(to bottom, rgba(5, 8, 20, 0.55), transparent 30%);
-  animation: cemetery-breathe 6.5s ease-in-out infinite;
+    linear-gradient(180deg, rgba(28, 36, 32, 0.9), rgba(14, 19, 17, 0.94));
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 244, 218, 0.06);
+  color: #f4ead1;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(12px, 3.4vw, 15px);
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
 }
-.cemetery-haunt::after {
+.city-session-title[data-game="cemetery"]::before,
+.city-session-title[data-game="cemetery"]::after {
   content: "";
   position: absolute;
-  left: -15%;
-  right: -15%;
-  top: -8%;
-  height: 44%;
-  pointer-events: none;
-  filter: blur(10px);
-  opacity: 0.55;
-  background:
-    radial-gradient(ellipse at 30% 24%, rgba(185, 212, 224, 0.16), transparent 60%),
-    radial-gradient(ellipse at 76% 34%, rgba(160, 20, 28, 0.1), transparent 55%);
-  animation: cemetery-fog-drift 15s ease-in-out infinite alternate-reverse;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  border: 1px solid rgba(214, 189, 138, 0.8);
+  background: #1a231f;
 }
-.cemetery-mist {
+.city-session-title[data-game="cemetery"]::before { left: 9px; }
+.city-session-title[data-game="cemetery"]::after { right: 9px; }
+
+/* Three ember pips: one per old family grave, lit as each stick is planted. */
+.cemetery-steps {
   position: absolute;
-  left: -20%;
-  right: -20%;
-  pointer-events: none;
-  filter: blur(16px);
-  background:
-    radial-gradient(ellipse at 26% 55%, rgba(196, 220, 230, 0.28), transparent 58%),
-    radial-gradient(ellipse at 72% 45%, rgba(180, 206, 216, 0.2), transparent 62%);
-}
-.cemetery-mist-a { bottom: -6%; height: 46%; opacity: 0.6; animation: cemetery-fog-drift 12s ease-in-out infinite alternate; }
-.cemetery-mist-b { top: 8%; height: 34%; opacity: 0.42; filter: blur(22px); animation: cemetery-fog-drift 17s ease-in-out infinite alternate-reverse; }
-.cemetery-mist-c { bottom: 26%; height: 28%; opacity: 0.32; filter: blur(26px); animation: cemetery-fog-drift 23s ease-in-out infinite alternate; }
-@keyframes cemetery-fog-drift {
-  from { transform: translateX(-6%); }
-  to { transform: translateX(6%); }
-}
-@keyframes cemetery-breathe {
-  0%, 100% { opacity: 0.88; }
-  50% { opacity: 1; }
-}
-.cemetery-scratch {
-  position: absolute;
-  height: 2px;
+  z-index: 5;
+  top: calc(max(10px, var(--safe-top)) + 58px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 6px;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(225, 238, 244, 0.22), rgba(255, 70, 80, 0.22), transparent);
-  opacity: 0.7;
+  border: 1px solid rgba(214, 189, 138, 0.28);
+  background: rgba(12, 17, 15, 0.62);
+  color: #e8dcc0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
 }
-.cemetery-scratch-a { left: 4%; top: 18%; width: min(34vw, 180px); transform: rotate(-24deg); }
-.cemetery-scratch-b { right: 5%; top: 27%; width: min(24vw, 130px); transform: rotate(31deg); }
-.cemetery-scratch-c { left: 10%; bottom: 22%; width: min(20vw, 110px); transform: rotate(14deg); opacity: 0.45; }
-/* The portrait that looks out from a marked grave when the visitor stands in
-   front of it — and the same face when the soul settles: pale, blurred, worn. */
-.cemetery-portrait {
+.cemetery-step-track { display: inline-flex; align-items: center; gap: 7px; }
+.cemetery-step {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid rgba(224, 203, 160, 0.5);
+  background: rgba(255, 244, 220, 0.06);
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.55);
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+.cemetery-step[data-lit="true"] {
+  border-color: #ffd58a;
+  background: radial-gradient(circle at 50% 40%, #fff4c8, #ffab3d 62%, #b4541c);
+  box-shadow: 0 0 10px rgba(255, 176, 78, 0.75);
+}
+.cemetery-step-count { font-variant-numeric: tabular-nums; opacity: 0.92; }
+
+/* The one in-world prompt: a stone tablet on the path, not a panel. */
+.cemetery-prompt {
   position: absolute;
   z-index: 6;
   left: 50%;
-  top: 32%;
-  width: min(36vw, 160px);
-  aspect-ratio: 0.82;
+  bottom: calc(max(12px, var(--safe-bottom)) + 104px);
   transform: translateX(-50%);
-  border-radius: 50% 50% 46% 46% / 56% 56% 44% 44%;
-  background: radial-gradient(circle at 50% 38%, rgba(228, 238, 240, 0.82), rgba(160, 184, 190, 0.5) 56%, rgba(70, 90, 100, 0.16) 78%, transparent 100%);
-  filter: blur(1.4px) contrast(1.12) sepia(0.22);
-  box-shadow: inset 0 -14px 22px rgba(70, 4, 10, 0.35), 0 0 44px rgba(170, 220, 235, 0.2);
-  pointer-events: none;
-  animation: cemetery-face-flicker 2.6s steps(2, end) infinite;
-}
-.cemetery-portrait[data-soul="true"] {
-  width: min(52vw, 230px);
-  top: 30%;
-  filter: blur(1px) contrast(1.18) sepia(0.1);
-  box-shadow: inset 0 -18px 28px rgba(70, 4, 10, 0.4), 0 0 70px rgba(170, 220, 235, 0.3);
-}
-.cemetery-portrait-eye {
-  position: absolute;
-  top: 34%;
-  width: 15%;
-  height: 17%;
-  border-radius: 50%;
-  background: #0a1014;
-  box-shadow: 0 0 10px rgba(255, 30, 45, 0.4), inset 0 0 5px #000;
-}
-.cemetery-portrait-eye-left { left: 26%; }
-.cemetery-portrait-eye-right { right: 26%; }
-.cemetery-portrait-mouth {
-  position: absolute;
-  left: 50%;
-  top: 60%;
-  width: 22%;
-  height: 18%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #131a1e;
-  box-shadow: 0 0 12px rgba(120, 0, 10, 0.5), inset 0 0 8px #000;
-}
-@keyframes cemetery-face-flicker {
-  0%, 100% { opacity: 0.82; }
-  45% { opacity: 0.55; }
-  70% { opacity: 0.92; }
-}
-/* The catch: a drowned-red flash and a hard shudder while the wandering soul
-   drags the visitor back to the gate. */
-.cemetery-caught {
-  position: absolute;
-  inset: 0;
-  z-index: 7;
-  pointer-events: none;
+  width: min(430px, calc(100% - 26px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 13px 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(214, 189, 138, 0.5);
   background:
-    radial-gradient(ellipse at 50% 45%, rgba(150, 12, 24, 0.42), transparent 62%),
-    radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(2, 3, 6, 0.86) 100%);
-  animation: cemetery-caught-shake 1.2s ease-out both;
-}
-@keyframes cemetery-caught-shake {
-  0% { opacity: 0; transform: translate(0, 0); }
-  8% { opacity: 1; transform: translate(-7px, 4px); }
-  16% { transform: translate(6px, -5px); }
-  26% { transform: translate(-5px, -3px); }
-  38% { transform: translate(4px, 3px); }
-  52% { transform: translate(-2px, 1px); }
-  70% { opacity: 0.7; transform: translate(1px, -1px); }
-  100% { opacity: 0; transform: translate(0, 0); }
-}
-/* Incense rite panel: the bowl's three sticks, the current line and the three
-   steps (take, light, plant). Shown while the visitor is inside the plot. */
-.city-incense {
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  top: calc(max(12px, var(--safe-top)) + 102px);
-  transform: translateX(-50%);
-  width: min(340px, calc(100% - 24px));
-  display: grid;
-  gap: 6px;
-  justify-items: center;
-  padding: 8px 12px 10px;
-  border: 1px solid #6d1f28;
-  border-radius: 12px;
-  background: linear-gradient(180deg, #191b21f2, #0d1014f7);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6), 0 0 24px rgba(140, 10, 22, 0.22);
-  color: #e7dccb;
-  font-size: 12.5px;
+    linear-gradient(180deg, rgba(30, 38, 33, 0.9), rgba(15, 21, 18, 0.94));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 244, 218, 0.05);
+  color: #f2e8d0;
+  font-family: Georgia, "Times New Roman", serif;
   text-align: center;
+  pointer-events: none;
 }
-.city-incense-count { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #ffd8a8; }
-.city-incense-sticks { display: flex; align-items: flex-end; gap: 14px; margin: 0; padding: 2px 0 0; list-style: none; }
-.city-incense-line { margin: 0; line-height: 1.35; color: #efe3d3; }
-.city-incense-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
-.city-incense-go {
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid #ffb37a66;
-  background: linear-gradient(180deg, #71313a, #3d1219);
-  color: #ffe7d3;
+.cemetery-prompt[data-tone="done"] {
+  border-color: rgba(255, 213, 138, 0.62);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5), 0 0 22px rgba(255, 190, 96, 0.16);
+}
+.cemetery-line {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: clamp(13.5px, 3.7vw, 15.5px);
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: #efe4cb;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+.cemetery-prompt-go {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 220, 160, 0.72);
+  background: linear-gradient(180deg, #f0e2c2, #d8c49a);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  color: #26301f;
   font-family: Georgia, "Times New Roman", serif;
   font-size: 12.5px;
-  font-weight: 750;
-  letter-spacing: 0.05em;
+  font-weight: 700;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   pointer-events: auto;
 }
-.city-incense-go:disabled { opacity: 0.36; border-color: #ffffff1a; background: #1d1c20; color: #9b938c; }
-.city-incense-go[data-next="true"] { border-color: #ffb37a; box-shadow: 0 0 18px rgba(255, 160, 90, 0.35); }
-.cemetery-stick {
-  position: relative;
-  display: block;
-  width: 6px;
-  height: 26px;
-  border-radius: 2px;
-  background: linear-gradient(#d8c9a6, #a08c66);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
-}
-.cemetery-stick::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -11px;
-  width: 7px;
-  height: 12px;
-  transform: translateX(-50%);
-  border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
-  background: radial-gradient(#fff3b0, #ff9a3c 60%, transparent);
-  opacity: 0.9;
-  animation: cemetery-ember-flicker 0.22s ease-in-out infinite alternate;
-}
-.cemetery-stick[data-state="empty"] { opacity: 0.5; transform: rotate(6deg); }
-.cemetery-stick[data-state="empty"]::before { display: none; }
-.cemetery-stick[data-state="taken"] { background: linear-gradient(#cbbd9a, #8f7c58); }
-.cemetery-stick[data-state="taken"]::before { display: none; }
-.cemetery-stick[data-state="lit"]::before { width: 11px; height: 16px; top: -15px; background: radial-gradient(#fffbe0, #ffb347 55%, transparent); }
-.cemetery-stick[data-state="planted"]::before { top: -8px; height: 9px; opacity: 0.72; }
-@keyframes cemetery-ember-flicker {
-  from { transform: translateX(-54%) scaleY(0.9); opacity: 0.8; }
-  to { transform: translateX(-46%) scaleY(1.12); opacity: 1; }
-}
-.arcade[data-reduced="true"] .cemetery-haunt,
-.arcade[data-reduced="true"] .cemetery-haunt::after,
-.arcade[data-reduced="true"] .cemetery-mist,
-.arcade[data-reduced="true"] .cemetery-portrait,
-.arcade[data-reduced="true"] .cemetery-stick::before { animation: none; }
-.arcade[data-reduced="true"] .cemetery-caught { animation: none; opacity: 0.5; }
-.city-whisper {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  bottom: 24%;
-  transform: translateX(-50%);
-  max-width: calc(100% - 32px);
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(17px, 4.6vw, 25px);
-  font-style: italic;
-  line-height: 1.35;
-  letter-spacing: 0.14em;
-  color: rgba(205, 232, 240, 0.88);
-  text-align: center;
-  pointer-events: none;
-  text-shadow: 2px 0 rgba(255, 40, 60, 0.45), -2px 0 rgba(110, 220, 240, 0.35), 0 0 18px rgba(120, 180, 200, 0.5);
-  animation: city-whisper-in 5.6s ease-in-out infinite;
-}
-.city-whisper[data-variant="1"] {
-  bottom: 31%;
-  font-size: clamp(15px, 4vw, 21px);
-  letter-spacing: 0.22em;
-  color: rgba(255, 183, 194, 0.9);
-}
-.city-whisper[data-variant="2"] {
-  bottom: 20%;
-  font-size: clamp(19px, 5.2vw, 28px);
-  font-style: normal;
-  letter-spacing: 0.08em;
-}
-@keyframes city-whisper-in {
-  0% { opacity: 0; filter: blur(3px); transform: translateX(-50%); }
-  12% { opacity: 1; filter: blur(0); }
-  20% { transform: translateX(calc(-50% - 2px)); }
-  24% { transform: translateX(calc(-50% + 2px)); }
-  70% { opacity: 0.9; }
-  100% { opacity: 0; filter: blur(2px); transform: translateX(-50%); }
-}
-.arcade[data-reduced="true"] .city-whisper { animation: none; opacity: 0.85; }
-.city-session-title[data-game="cemetery"] {
-  background: #2b0d12;
-  color: #ffb3c2;
-  border: 1px solid rgba(255, 82, 102, 0.55);
-  font-family: Georgia, "Times New Roman", serif;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  box-shadow: 0 0 18px rgba(165, 31, 45, 0.35);
-}
-/* Floating paper lantern button: shown at the cemetery bridge head. */
-.city-float {
+.cemetery-prompt-go:active { transform: translateY(1px); background: linear-gradient(180deg, #e4d3ae, #cbb689); }
+.cemetery-done-mark { color: #ffd58a; font-size: 18px; line-height: 1; text-shadow: 0 0 12px rgba(255, 190, 96, 0.55); }
+
+/* Paper lanterns let go from the bridge head. */
+.cemetery-lantern {
   position: absolute;
   z-index: 6;
   right: calc(var(--safe-right) + 14px);
-  bottom: calc(max(12px, var(--safe-bottom)) + 132px);
+  bottom: calc(max(12px, var(--safe-bottom)) + 168px);
   display: grid;
-  gap: 4px;
+  gap: 5px;
   justify-items: end;
   pointer-events: none;
 }
-.city-float-go {
+.cemetery-lantern-go {
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid #ffb37a80;
-  background: linear-gradient(180deg, #6f3320, #2c140d);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 150, 70, 0.28);
-  color: #ffe7d3;
+  border: 1px solid rgba(255, 216, 158, 0.55);
+  background: linear-gradient(180deg, rgba(48, 40, 27, 0.94), rgba(26, 21, 14, 0.96));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), 0 0 16px rgba(255, 176, 96, 0.18);
+  color: #ffe9c6;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 12.5px;
-  font-weight: 750;
-  letter-spacing: 0.05em;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   pointer-events: auto;
 }
-.city-float-go:disabled { opacity: 0.4; border-color: #ffffff1a; background: #1d1c20; color: #9b938c; }
-.city-float-count { font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; color: #ffd5b0; text-shadow: 0 1px 6px #000; }
+.cemetery-lantern-go:disabled { opacity: 0.42; border-color: rgba(255, 255, 255, 0.12); color: #a49c8e; }
+.cemetery-lantern-count {
+  padding-right: 4px;
+  color: #f4d9ae;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 6px #000;
+}
 .city-cemetery-banner {
-  border-color: rgba(255, 70, 85, 0.5);
-  background: rgba(12, 6, 10, 0.88);
+  border-color: rgba(214, 189, 138, 0.42);
+  background: rgba(16, 21, 18, 0.86);
 }
 .city-cemetery-banner strong { font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.14em; text-transform: uppercase; }
+
+.arcade[data-reduced="true"] .cemetery-step { transition: none; }
 
 /* --- Persistent coin HUD --- */
 .coin-hud { position: relative; display: flex; align-items: center; }

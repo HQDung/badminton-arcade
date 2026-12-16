@@ -25,7 +25,7 @@ import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, cemeteryGateIn, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
+  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
@@ -264,7 +264,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let onDeckNow = false
   let atFishingSpot = false
   let reduceShipMotion = false
-  let cemeteryCatchListener: (() => void) | undefined
   let atStringCounter = false
   let atJuiceCounter = false
   let atNursingHome = false
@@ -439,16 +438,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     player.rotation.y = heading = cameraHeading = 0
     distance = 0
     snap = true
-  }
-
-  // The wandering soul caught the visitor in the cemetery: any walk in progress
-  // stops, the visitor is set down just inside the gate and the UI shows the
-  // face so the catch is felt on screen as well as in the fog.
-  function cemeteryCaught() {
-    stopWalking()
-    placePlayer(constrain({ x: cemeteryGateIn.x, z: cemeteryGateIn.z }, true))
-    dirty = true
-    cemeteryCatchListener?.()
   }
 
   function frame(now = performance.now()) {
@@ -992,7 +981,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
-    if (open && walkway) dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion, cemeteryCaught) || dirty
+    if (open && walkway) dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1243,9 +1232,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     releaseCemeteryFloat() {
       walkway?.releaseCemeteryFloat()
-    },
-    setCemeteryCatchListener(fn: (() => void) | undefined) {
-      cemeteryCatchListener = fn
     },
     raceHud() {
       return walkway?.raceHud() ?? null

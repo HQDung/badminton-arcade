@@ -4,8 +4,8 @@ import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
-  cemeteryCatchLine, cemeteryFloatMax, cemeteryFloatNear, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine,
-  cemeteryReward, cemeteryRites, cemeteryRitualGraves, cemeteryWhisper, floatsAfloat, floatsWait, lightIncense,
+  cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine,
+  cemeteryReward, cemeteryRites, cemeteryRitualGraves, floatsAfloat, floatsWait,
   newCemeteryFloats, newCemeteryState, plantIncense, releaseFloat, takeIncense, type CemeteryFloats, type CemeteryState,
 } from './cemetery'
 import {
@@ -58,8 +58,6 @@ type CityUiProps = {
   player?: () => Point
   /** Planted incense graves as a bit mask, for the 3D smoke plumes. */
   onIncense?: (mask: number) => void
-  /** Bumped when the wandering soul catches the walker and drags them to the gate. */
-  soulCaught?: number
   /** A paper lantern is let go from the cemetery bridge head into the channel. */
   onFloat?: () => void
 }
@@ -68,7 +66,7 @@ export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, soulCaught = 0, onFloat,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -96,19 +94,14 @@ export function CityUi({
   const [stageBeatsDone, setStageBeatsDone] = useState(0)
   const [stageLine, setStageLine] = useState<string | null>(null)
   const [stageRound, setStageRound] = useState(0)
-  const [whisperSeed, setWhisperSeed] = useState(0)
   const [cemetery, setCemetery] = useState<CemeteryState | null>(null)
   const [cemeteryLineText, setCemeteryLineText] = useState<string | null>(null)
   const [graveAt, setGraveAt] = useState(-1)
-  const [soulFace, setSoulFace] = useState(false)
-  const [caught, setCaught] = useState(false)
+  const [atShrine, setAtShrine] = useState(false)
   const [floats, setFloats] = useState<CemeteryFloats>(newCemeteryFloats)
   const [floatReady, setFloatReady] = useState(true)
   const [floatAfloat, setFloatAfloat] = useState(0)
   const [floatNear, setFloatNear] = useState(false)
-  const soulFaceTimer = useRef<number | undefined>(undefined)
-  const caughtTimer = useRef<number | undefined>(undefined)
-  const caughtSeen = useRef(soulCaught)
   const playerRef = useRef(player)
   playerRef.current = player
   const onIncenseRef = useRef(onIncense)
@@ -133,50 +126,27 @@ export function CityUi({
     setCemetery(stop === 'nghia-trang' ? newCemeteryState() : null)
     setCemeteryLineText(null)
     setGraveAt(-1)
-    setSoulFace(false)
-    setCaught(false)
+    setAtShrine(false)
     setFloats(newCemeteryFloats())
     setFloatReady(true)
     setFloatAfloat(0)
     setFloatNear(false)
   }, [stop])
 
-  // The wandering soul caught the walker: the fog shakes the screen for a beat
-  // and the pale face fills it while the mist sets them down at the gate.
-  useEffect(() => {
-    if (soulCaught === caughtSeen.current) return
-    caughtSeen.current = soulCaught
-    if (!chrome || stop !== 'nghia-trang') return
-    setCemeteryLineText(cemeteryCatchLine(soulCaught, text))
-    setSoulFace(true)
-    setCaught(true)
-    window.clearTimeout(soulFaceTimer.current)
-    soulFaceTimer.current = window.setTimeout(() => setSoulFace(false), 2400)
-    window.clearTimeout(caughtTimer.current)
-    caughtTimer.current = window.setTimeout(() => setCaught(false), 1200)
-  }, [soulCaught, chrome, stop, text])
-
-  // Whispers drift through the fog while you are inside the fence.
-  useEffect(() => {
-    if (!chrome || stop !== 'nghia-trang') return
-    setWhisperSeed(Date.now())
-    const id = window.setInterval(() => setWhisperSeed(Date.now()), 5600)
-    return () => window.clearInterval(id)
-  }, [stop, chrome])
-
-  // In front of a marked grave the face looks out; the plant step only offers
-  // itself there. At the bridge head the lantern button shows and lights up
-  // whenever the last one has drifted clear.
+  // The prompt only offers what the visitor stands at: the bowl by the old
+  // stone, a ritual grave, the bridge head for a lantern. Nothing modal.
   useEffect(() => {
     if (!chrome || stop !== 'nghia-trang' || !cemetery) {
       setGraveAt(-1)
+      setAtShrine(false)
       setFloatNear(false)
       return
     }
     const look = () => {
       const at = playerRef.current?.()
-      if (!at) { setGraveAt(-1); setFloatNear(false); return }
+      if (!at) { setGraveAt(-1); setAtShrine(false); setFloatNear(false); return }
       setGraveAt(cemeteryGraveAt(at.x, at.z, cemetery.planted))
+      setAtShrine(cemeteryAtShrine(at.x, at.z))
       setFloatNear(cemeteryFloatNear(at.x, at.z))
       const now = Date.now()
       const afloat = floatsAfloat(floats, now)
@@ -192,11 +162,6 @@ export function CityUi({
   useEffect(() => {
     onIncenseRef.current?.(cemetery ? cemeteryIncenseMask(cemetery.planted) : 0)
   }, [cemetery])
-
-  useEffect(() => () => {
-    window.clearTimeout(soulFaceTimer.current)
-    window.clearTimeout(caughtTimer.current)
-  }, [])
 
   useEffect(() => {
     if (!localToast) return
@@ -345,14 +310,6 @@ export function CityUi({
     setCemeteryLineText(cemeteryLine('take', Date.now(), text))
   }
 
-  function lightNow() {
-    if (!cemetery) return
-    const next = lightIncense(cemetery)
-    if (next === cemetery) return
-    setCemetery(next)
-    setCemeteryLineText(cemeteryLine('light', Date.now(), text))
-  }
-
   function plantNow() {
     if (!cemetery || graveAt < 0) return
     const beat = plantIncense(cemetery, graveAt)
@@ -365,9 +322,6 @@ export function CityUi({
       onAdvance('cemetery'); onFish(reward); onStamp?.('ghost')
       setCemeteryLineText(line)
       notify(line)
-      setSoulFace(true)
-      window.clearTimeout(soulFaceTimer.current)
-      soulFaceTimer.current = window.setTimeout(() => setSoulFace(false), 2400)
     } else {
       setCemeteryLineText(cemeteryLine('plant', Date.now(), text))
     }
@@ -410,7 +364,6 @@ export function CityUi({
   }
 
   const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage
-  const whisperVariant = Math.abs(Math.floor(whisperSeed)) % 3
 
   return (
     <>
@@ -426,51 +379,37 @@ export function CityUi({
       {chrome && stop === 'nghia-trang' && (
         <>
           <div className="city-session-title" data-game="cemetery">{text.city.sessionCemetery}</div>
-          {(graveAt >= 0 || soulFace) && (
-            <div className="cemetery-portrait" data-soul={soulFace || undefined} role="img" aria-label={text.city.cemetery.faceAria}>
-              <span className="cemetery-portrait-eye cemetery-portrait-eye-left" />
-              <span className="cemetery-portrait-eye cemetery-portrait-eye-right" />
-              <span className="cemetery-portrait-mouth" />
+          {cemetery && (
+            <div className="cemetery-steps" role="status" aria-label={text.city.cemetery.aria}>
+              <span className="cemetery-step-track" aria-hidden="true">
+                {cemeteryRitualGraves.map((_, index) => (
+                  <span key={index} className="cemetery-step" data-lit={index < cemetery.lit || undefined} />
+                ))}
+              </span>
+              <span className="cemetery-step-count">{text.city.cemetery.count(cemetery.lit, cemeteryRites)}</span>
             </div>
           )}
-          {cemetery && cemetery.phase !== 'done' && (
-            <div className="city-incense" role="group" aria-label={text.city.cemetery.aria}>
-              <strong className="city-incense-count">{text.city.cemetery.count(cemetery.lit, cemeteryRites)}</strong>
-              <ol className="city-incense-sticks">
-                {cemeteryRitualGraves.map((_, index) => {
-                  const state = index < cemetery.lit ? 'planted'
-                    : index === cemetery.lit ? (cemetery.phase === 'light' ? 'taken' : cemetery.phase === 'plant' ? 'lit' : 'empty')
-                      : 'empty'
-                  return <li key={index}><span className="cemetery-stick" data-state={state} aria-hidden="true" /></li>
-                })}
-              </ol>
-              <p className="city-incense-line" aria-live="polite">
+          {cemetery && (
+            <div className="cemetery-prompt" data-tone={cemetery.phase === 'done' ? 'done' : undefined}>
+              <span className="cemetery-line" aria-live="polite">
                 {cemeteryLineText ?? (cemetery.phase === 'take' ? text.city.cemetery.hintTake
-                  : cemetery.phase === 'light' ? text.city.cemetery.hintLight
-                    : graveAt >= 0 ? text.city.cemetery.hintPlant : text.city.cemetery.hintGrave)}
-              </p>
-              <div className="city-incense-actions">
-                <button type="button" className="city-incense-go" disabled={cemetery.phase !== 'take'} onClick={takeNow}>{text.city.cemetery.take}</button>
-                <button type="button" className="city-incense-go" disabled={cemetery.phase !== 'light'} onClick={lightNow}>{text.city.cemetery.light}</button>
-                <button type="button" className="city-incense-go" data-next={cemetery.phase === 'plant' && graveAt >= 0 || undefined}
-                  disabled={cemetery.phase !== 'plant' || graveAt < 0} onClick={plantNow}>{text.city.cemetery.plant}</button>
-              </div>
+                  : cemetery.phase === 'plant'
+                    ? (graveAt >= 0 ? text.city.cemetery.hintPlant : text.city.cemetery.hintFind)
+                    : text.city.cemetery.hintDone)}
+              </span>
+              {cemetery.phase === 'take' && atShrine && (
+                <button type="button" className="cemetery-prompt-go" onClick={takeNow}>{text.city.cemetery.take}</button>
+              )}
+              {cemetery.phase === 'plant' && graveAt >= 0 && (
+                <button type="button" className="cemetery-prompt-go" onClick={plantNow}>{text.city.cemetery.plant}</button>
+              )}
+              {cemetery.phase === 'done' && <span className="cemetery-done-mark" aria-hidden="true">✦</span>}
             </div>
           )}
-          {caught && <div className="cemetery-caught" aria-hidden="true" />}
-          <div className="cemetery-haunt" aria-hidden="true">
-            <span className="cemetery-mist cemetery-mist-a" />
-            <span className="cemetery-mist cemetery-mist-b" />
-            <span className="cemetery-mist cemetery-mist-c" />
-            <span className="cemetery-scratch cemetery-scratch-a" />
-            <span className="cemetery-scratch cemetery-scratch-b" />
-            <span className="cemetery-scratch cemetery-scratch-c" />
-          </div>
-          <div key={whisperSeed} className="city-whisper" data-variant={whisperVariant} aria-hidden="true">{cemeteryWhisper(whisperSeed, text)}</div>
           {floatNear && (
-            <div className="city-float">
-              <button type="button" className="city-float-go" disabled={!floatReady} onClick={floatNow}>{text.city.cemetery.float}</button>
-              {floatAfloat > 0 && <span className="city-float-count">{text.city.cemetery.floatCount(floatAfloat)}</span>}
+            <div className="cemetery-lantern">
+              <button type="button" className="cemetery-lantern-go" disabled={!floatReady} onClick={floatNow}>{text.city.cemetery.float}</button>
+              {floatAfloat > 0 && <span className="cemetery-lantern-count">{text.city.cemetery.floatCount(floatAfloat)}</span>}
             </div>
           )}
         </>

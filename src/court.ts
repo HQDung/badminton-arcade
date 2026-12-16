@@ -122,7 +122,6 @@ export type GameController = {
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
   setCemeteryIncense?: (mask: number) => void
   releaseCemeteryFloat?: () => void
-  setCemeteryCatchListener?: (fn: (() => void) | undefined) => void
   raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; guide: string; rock: boolean; underwater: boolean; countdown: number; boost: boolean; speed: number } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
@@ -1634,7 +1633,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setRaceCoinListener: lobby.setRaceCoinListener,
     setCemeteryIncense: lobby.setCemeteryIncense,
     releaseCemeteryFloat: lobby.releaseCemeteryFloat,
-    setCemeteryCatchListener: lobby.setCemeteryCatchListener,
     raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
