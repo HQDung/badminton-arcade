@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { copyFor } from './i18n'
 import {
   cemeteryAtShrine, cemeteryFloatGap, cemeteryFloatLife, cemeteryFloatMax, cemeteryFloatNear,
-  cemeteryFloatReach, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
+  cemeteryFloatReach, cemeteryGloom, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
   cemeteryMistFar, cemeteryMistNear, cemeteryPlantReach, cemeteryPlantedFromMask, cemeteryReward,
   cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves, floatDrift, floatFade, floatsAfloat, floatsWait,
   newCemeteryFloats, newCemeteryState, plantIncense, releaseFloat, takeIncense,
@@ -145,6 +145,31 @@ describe('cemetery garden layout', () => {
       expect(distTo(cemeteryGateX, cemeteryGateIn.z, rect), JSON.stringify(rect)).toBeGreaterThan(0.3)
     }
     expect(walkSpeed).toBeGreaterThan(0)
+  })
+})
+
+describe('gloom that settles as you cross the bridge', () => {
+  it('starts at the bridge foot, deepens into the plot and lifts outside', () => {
+    expect(cemeteryGloom(-140, -6)).toBe(0)
+    expect(cemeteryGloom(-140, cemeteryGloomFoot)).toBe(0)
+    const foot = cemeteryGloom(-140, -14)
+    const gate = cemeteryGloom(-140, cemeteryZone.z1 - 1)
+    const avenue = cemeteryGloom(-140, (cemeteryAvenue.z0 + cemeteryAvenue.z1) / 2)
+    const chapel = cemeteryGloom(-140, cemeteryChapel.z1 - 1)
+    expect(foot).toBeGreaterThan(0)
+    expect(gate).toBeGreaterThan(foot)
+    expect(avenue).toBeGreaterThan(gate)
+    expect(chapel).toBeGreaterThan(avenue)
+    expect(chapel).toBeGreaterThan(0.95)
+    // Off to the side, on the west land, there is no gloom.
+    expect(cemeteryGloom(-60, -20)).toBe(0)
+    // It only ever rises as the visitor walks south, up to the far wall.
+    let last = 0
+    for (let k = 0; k <= 44; k++) {
+      const out = cemeteryGloom(-140, -10 - k)
+      expect(out).toBeGreaterThanOrEqual(last - 1e-9)
+      last = out
+    }
   })
 })
 

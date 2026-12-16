@@ -18,7 +18,7 @@ import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
-import { cemeteryFloatLife, cemeteryFloatMax, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, floatDrift, floatFade } from './cemetery'
+import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, floatDrift, floatFade } from './cemetery'
 import { makePlazaPaverTexture } from './sunsetSky'
 import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock, driftLat, grandPrixPath, shiftRaceClock, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
@@ -3346,13 +3346,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let cemeteryFogClearDensity = 0.0044
   const cemeteryFogTint = Color3.FromHexString('#b9c8c9')
   const cemeteryFogMix = new Color3()
+  // The gloom that settles over the plot: a cold dusk tint and a thicker
+  // haze, eased in as the visitor crosses the bridge (see cemeteryGloom).
+  let cemeteryGloomNow = 0
+  const cemeteryGloomTint = Color3.FromHexString('#141c1e')
   function animateCemetery(now: number, x: number, z: number, still: boolean) {
     // The 3D veil is keyed off the same plot zone as the HUD; a light haze
     // rather than a curtain, so the whole avenue stays readable.
     const inZone = x >= cemeteryZone.x0 && x <= cemeteryZone.x1 && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
     const fogTarget = inZone ? 1 : 0
+    const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
     if (fogTarget > 0 || cemeteryFog > 0) {
-      const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
       if (cemeteryFog === 0) {
         cemeteryFogClear.copyFrom(scene.fogColor)
         cemeteryFogClearDensity = scene.fogDensity
@@ -3369,7 +3373,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     cemeteryFogAt = now
-    const fogMoving = fogTarget === 1 ? cemeteryFog < 1 : cemeteryFog > 0
+    // Gloom: the plot sags into a cold dusk as the visitor crosses the
+    // bridge, and lifts again on the way back out to the city.
+    const gloomTarget = cemeteryGloom(x, z)
+    cemeteryGloomNow = still ? gloomTarget : cemeteryGloomNow + (gloomTarget - cemeteryGloomNow) * Math.min(1, dt * 1.8)
+    if (Math.abs(gloomTarget - cemeteryGloomNow) < 0.002) cemeteryGloomNow = gloomTarget
+    if (cemeteryGloomNow > 0.001) {
+      Color3.LerpToRef(scene.fogColor, cemeteryGloomTint, cemeteryGloomNow * 0.6, scene.fogColor)
+      scene.fogDensity += (0.05 - scene.fogDensity) * cemeteryGloomNow * 0.7
+    }
+    const fogMoving = (fogTarget === 1 ? cemeteryFog < 1 : cemeteryFog > 0)
+      || Math.abs(gloomTarget - cemeteryGloomNow) > 0.002
     const visible = x >= cemeteryIsland.x0 - 10 && x <= cemeteryIsland.x1 + 10
       && z >= cemeteryIsland.z0 - 10 && z <= cemeteryIsland.z1 + 10
     if (!visible) {

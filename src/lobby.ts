@@ -27,6 +27,7 @@ import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, 
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
+import { cemeteryGloom } from './cemetery'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
@@ -391,6 +392,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
   let nightLevel = 0
+  // Atmosphere values as set for the current night level; the cemetery gloom
+  // scales them down and restores them exactly when the visitor walks out.
+  let sunBase = lighting.sun.intensity
+  let ambientBase = lighting.ambient.intensity
+  let rimBase = lighting.rim.intensity
+  let gloomApplied = -1
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
@@ -982,6 +989,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1125,11 +1133,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setAtmosphere(night: number) {
     nightLevel = Math.max(0, Math.min(1, night))
     lighting.setAtmosphere(nightLevel)
+    sunBase = lighting.sun.intensity
+    ambientBase = lighting.ambient.intensity
+    rimBase = lighting.rim.intensity
+    gloomApplied = -1
     architecture.setFloodlightGlow(nightLevel)
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     walkway?.setLanternGlow(nightLevel)
     dirty = true
+  }
+
+  // The cemetery pulls the daylight down into a cold dusk as the visitor
+  // crosses the bridge (see cemeteryGloom); everywhere else the stored
+  // atmosphere comes back untouched.
+  function applyCemeteryGloom(gloom: number) {
+    if (Math.abs(gloom - gloomApplied) < 0.005) return
+    gloomApplied = gloom
+    lighting.sun.intensity = sunBase * (1 - 0.4 * gloom)
+    lighting.ambient.intensity = ambientBase * (1 - 0.35 * gloom)
+    lighting.rim.intensity = rimBase * (1 - 0.25 * gloom)
   }
 
   function setBestStreak(value: number) {

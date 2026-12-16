@@ -6,7 +6,7 @@
 // warm glow, floating text). No Babylon or DOM imports; all player-visible
 // strings live in ./i18n.
 import { copyFor, defaultLocale, type Copy } from './i18n'
-import { cemeteryBowl, cemeteryFloatStart, cemeteryRitualGraves } from './walkmap'
+import { cemeteryBowl, cemeteryBridge, cemeteryFloatStart, cemeteryRitualGraves, cemeteryZone } from './walkmap'
 import type { Point } from './walkmap'
 
 export { cemeteryRitualGraves }
@@ -90,6 +90,22 @@ export function cemeteryMistAlpha(distance: number, near = cemeteryMistNear, far
   if (distance <= near) return 0
   if (distance >= far) return 1
   const k = (distance - near) / (far - near)
+  return k * k * (3 - 2 * k)
+}
+
+// How deep the gloom of the plot lies, 0..1. It starts at the bridge foot and
+// deepens across the bridge and down the avenue, so the colours sink slowly as
+// the visitor walks in, and it lifts again on the way out. The 3D fog and the
+// scene lights both read it.
+export const cemeteryGloomFoot = -9
+export const cemeteryGloomDeep = -34
+export function cemeteryGloom(x: number, z: number): number {
+  const onBridge = x >= cemeteryBridge.x0 - 0.4 && x <= cemeteryBridge.x1 + 0.4
+    && z <= cemeteryGloomFoot && z >= cemeteryZone.z1
+  const inside = x >= cemeteryZone.x0 && x <= cemeteryZone.x1
+    && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
+  if (!onBridge && !inside) return 0
+  const k = Math.max(0, Math.min(1, (cemeteryGloomFoot - z) / (cemeteryGloomFoot - cemeteryGloomDeep)))
   return k * k * (3 - 2 * k)
 }
 

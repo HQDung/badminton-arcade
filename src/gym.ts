@@ -58,7 +58,7 @@ export function makeStadiumLighting(scene: Scene) {
     courtFill.intensity = t * 0.72
   }
   setAtmosphere(0)
-  return { sun, setAtmosphere }
+  return { sun, ambient, rim, courtFill, setAtmosphere }
 }
 
 // Older call sites pass the shuttle emblem flag in the yaw slot; pure so a
