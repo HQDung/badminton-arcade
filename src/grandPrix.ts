@@ -655,10 +655,41 @@ export function serializeBestTime(best: GrandPrixBest): string {
   return JSON.stringify({ lap: Math.max(0, best.lap), total: Math.max(0, best.total) })
 }
 
+export function formatRaceClock(seconds: number): string {
+  const value = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+  return `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, '0')}`
+}
+
 export function formatBestTime(best: GrandPrixBest | null): string {
   if (!best) return ''
-  const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`
-  return `Vòng ${mmss(best.lap)} · Tổng ${mmss(best.total)}`
+  return `Vòng ${formatRaceClock(best.lap)} · Tổng ${formatRaceClock(best.total)}`
+}
+
+// The race deadlines that share one clock. Pausing records pausedAt; resuming
+// shifts every deadline forward by the paused span, so pausing never costs or
+// earns race time (same arithmetic the race used before it moved here).
+export type RaceClock = {
+  pausedAt: number
+  lastFrameAt: number
+  raceStartAt: number
+  lapStartAt: number
+  countdownUntil: number
+  boostUntil: number
+}
+
+export function createRaceClock(): RaceClock {
+  return { pausedAt: 0, lastFrameAt: 0, raceStartAt: 0, lapStartAt: 0, countdownUntil: 0, boostUntil: 0 }
+}
+
+export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number): number {
+  if (!pausedAt) return 0
+  const span = now - pausedAt
+  clock.lastFrameAt = now
+  if (clock.countdownUntil > 0) clock.countdownUntil += span
+  else clock.raceStartAt += span
+  clock.lapStartAt += span
+  if (clock.boostUntil > 0) clock.boostUntil += span
+  return span
 }
 
 export const grandPrixBestKey = bestKey

@@ -33,7 +33,8 @@ import {
   stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
-import { grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime } from './grandPrix'
+import { formatRaceClock, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { RaceHud } from './RaceHud'
 import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -90,6 +91,7 @@ const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const desktopHintKey = 'badminton-arcade.desktopHint'
+const raceHintKey = 'badminton-arcade.raceHint'
 type Travel = { id: 'quick' | 'goto'; label: string }
 
 function readSetting(key: string) {
@@ -284,7 +286,12 @@ export function App() {
   const [raceCard, setRaceCard] = useState(false)
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
-  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean; countdown?: number } | null>(null)
+  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean; countdown?: number; boost?: boolean; speed?: number } | null>(null)
+  const [raceRecord, setRaceRecord] = useState<{ prize: number; best: GrandPrixBest | null; newBest: boolean } | null>(null)
+  // Touch driving hint: shown for the first races, hidden for good once the
+  // second race is done or the player has touched the thumbstick.
+  const [raceHintSeen, setRaceHintSeen] = useState(() => Math.min(2, Math.max(0, Number.parseInt(readSetting(raceHintKey) ?? '0', 10) || 0)))
+  const [raceHintTouched, setRaceHintTouched] = useState(false)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -821,12 +828,18 @@ export function App() {
     controller.current?.setRaceCoinListener(earnXu)
     setRaceCard(true)
     setRaceResult(null)
+    setRaceRecord(null)
     setRaceHud(null)
+    setRaceHintTouched(false)
     setRaceRunning(true)
     controller.current?.startWheelchairRace().then((result) => {
       setRaceRunning(false)
       setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
+      // A finished race counts toward the touch hint's two-race life.
+      const seen = Math.min(2, raceHintSeen + 1)
+      setRaceHintSeen(seen)
+      saveSetting(raceHintKey, String(seen))
       if (result.aborted || result.seconds <= 0) {
         // Quit mid-lap or a failed build: coins already picked up stay
         // earned, but no placement prize and no best time are recorded.
@@ -846,9 +859,11 @@ export function App() {
       const nextBest = cur
         ? { lap: Math.min(cur.lap, candLap), total: Math.min(cur.total, result.seconds) }
         : { lap: candLap, total: result.seconds }
-      if (!cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total) {
+      const newBest = !cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total
+      if (newBest) {
         saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
       }
+      setRaceRecord({ prize, best: nextBest, newBest })
     }).catch(() => {
       setRaceRunning(false)
       setRacePill(false)
@@ -880,7 +895,7 @@ export function App() {
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater, countdown: h.countdown })
+        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater, countdown: h.countdown, boost: h.boost, speed: h.speed })
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
@@ -1240,8 +1255,13 @@ export function App() {
     joystickPointer.current = { id: event.pointerId, originX, originY }
     if (trip) { setTrip(null); controller.current?.stopLobbyWalk() }
     const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
-    if (raceRunning) tapHaptic(8, settings.current.reduce)
-    else if (onboard === 'joystick') setOnboard('pill')
+    if (raceRunning) {
+      tapHaptic(8, settings.current.reduce)
+      if (!raceHintTouched) {
+        setRaceHintTouched(true)
+        saveSetting(raceHintKey, '2')
+      }
+    } else if (onboard === 'joystick') setOnboard('pill')
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
     if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
     else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
@@ -1599,6 +1619,7 @@ export function App() {
     setRaceCard(false)
     setRaceResult(null)
     setRaceHud(null)
+    setRaceRecord(null)
     setRacePill(false)
     quitGrandPrix()
   }
@@ -1929,6 +1950,7 @@ export function App() {
             {!desktop && chrome.joystick && <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
+              data-race={raceRunning ? 'true' : undefined}
               aria-hidden="true"
               onPointerDown={beginJoystick}
               onPointerMove={moveJoystick}
@@ -1993,17 +2015,7 @@ export function App() {
                 </div>
               </div>
             )}
-            <div className="race-hudbar" role="status">
-              <span>{text.race.hud(raceHud?.place ?? 1, raceHud?.lap ?? 1)}{raceHud?.underwater ? text.race.underwater : ''}{raceHud?.rock ? text.race.rock : raceHud?.edge ? text.race.edge : ''}</span>
-              {raceHud && (
-                <div className="race-progress">
-                  {raceHud.progress.map((p, i) => (
-                    <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
-                  ))}
-                </div>
-              )}
-              <button type="button" className="race-quit" onClick={openGameMenu} aria-label={text.race.quitAria}>{text.race.quit}</button>
-            </div>
+            <RaceHud text={text} hud={raceHud} hint={!desktop && raceHintSeen < 2 && !raceHintTouched} onQuit={openGameMenu} />
           </>
         )}
         {chrome.overlay === 'nursing' && (
@@ -2017,15 +2029,33 @@ export function App() {
           </Sheet>
         )}
         {chrome.overlay === 'raceResult' && raceResult && (
-          <Sheet open onClose={() => setRaceCard(false)} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet">
+          <Sheet open onClose={() => { setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet">
             <div className="race-result-place">
               <span className="race-result-rank">{text.race.rank(racePlace)}</span>
               <span className="race-result-coins"><CoinIcon /> {text.race.coins(raceResult.coins ?? 0)}</span>
             </div>
+            {raceRecord && (
+              <dl className="race-result-stats">
+                <div>
+                  <dt>{text.race.time}</dt>
+                  <dd>{formatRaceClock(raceResult.seconds)}</dd>
+                </div>
+                <div>
+                  <dt>{text.race.coins(raceResult.coins ?? 0)}</dt>
+                  <dd>{text.race.prize(raceRecord.prize)}</dd>
+                </div>
+              </dl>
+            )}
+            {raceRecord?.best && (
+              <p className="race-result-best" role="status">
+                {raceRecord.newBest && <strong>{text.race.newBest} </strong>}
+                {text.race.best(formatRaceClock(raceRecord.best.lap), formatRaceClock(raceRecord.best.total))}
+              </p>
+            )}
             <p className="race-result-desc">{text.race.desc(racePlace)}</p>
             <div className="race-result-actions">
               <button type="button" className="primary" onClick={() => { setRaceCard(false); startGrandPrix() }}>{text.race.playAgain}</button>
-              <button type="button" className="mode-secondary" onClick={() => setRaceCard(false)}>
+              <button type="button" className="mode-secondary" onClick={() => { setRaceCard(false); controller.current?.clearRaceFx?.() }}>
                 {text.race.thanks}
               </button>
             </div>

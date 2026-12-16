@@ -110,12 +110,14 @@ export type GameController = {
   startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
   quitWheelchairRace: () => void
   setRacePaused?: (paused: boolean) => void
+  clearRaceFx?: () => void
+  stepRaceFxIdle?: () => void
   setRaceUnderwaterAudio: (underwater: boolean) => void
   boostWheelchairRace: () => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number } | null
+  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number; boost: boolean; speed: number } | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -1605,6 +1607,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     startWheelchairRace: lobby.startWheelchairRace,
     quitWheelchairRace: lobby.quitWheelchairRace,
     setRacePaused: lobby.setRacePaused,
+    clearRaceFx: lobby.clearRaceFx,
+    stepRaceFxIdle: lobby.stepRaceFxIdle,
     setRaceUnderwaterAudio(underwater) {
       audio.setMuffled(underwater)
     },

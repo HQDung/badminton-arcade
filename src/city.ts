@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
@@ -11,9 +12,10 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
+import { clearRaceFx, emitFinishConfetti, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
-import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, driftLat, grandPrixPath, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
+import { BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock, driftLat, grandPrixPath, shiftRaceClock, nextEdgeStuck, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y, seaSurfaceAlpha, sectorAt, slopeFactor, streetHalfWidth, trackLength, turnDelta, validateTrackPath } from './grandPrix'
 import type { TrackSample } from './grandPrix'
 import type { makeGeometry } from './geometry'
 import {
@@ -536,6 +538,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let uwSnellMesh: Mesh | undefined
   let uwGodrayMat: StandardMaterial | undefined
   const uwGodrays: Mesh[] = []
+  const startLightsMesh: Mesh[] = []
+  let startWait!: StandardMaterial
+  let startGo!: StandardMaterial
   {
     const length = trackLength()
     const step = 2
@@ -617,18 +622,26 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       const glow = paint(`gp ${name} glow`, accent, 0.75)
       const dark = paint(`gp ${name} base`, '#26343a')
+      const lit: Mesh[] = []
       for (const side of [-2.1, 2.1]) {
         const x = at.x + perp.x * side
         const z = at.z + perp.z * side
         geometry.box(`gp ${name} base`, x, at.y + 0.11, z, 0.46, 0.22, 0.46, dark)
         geometry.box(`gp ${name} post`, x, at.y + 0.55, z, 0.18, 0.7, 0.18, dark)
-        geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow)
-        geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8)
+        lit.push(geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow))
+        lit.push(geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8))
       }
+      return lit
     }
-    lineMarker(0, 'start', '#d3f65a')
+    const lights = lineMarker(0, 'start', '#d3f65a')
     // The finish is a separate arrival line about 13 m before the loop seam.
     lineMarker(length - 13, 'finish', '#ff6f8f')
+    // Start beacons: amber while the lights hold the grid, green the instant the
+    // clock starts. Only two materials are mutated — no per-frame allocation.
+    startWait = paint('gp start amber', '#ffb347', 0.75)
+    startGo = paint('gp start green', '#5dff9a', 0.9)
+    for (const mesh of lights) mesh.material = startWait
+    startLightsMesh.push(...lights)
     // Start grid: one painted slot per racer at the staggered grid positions
     // (-6 player, -2 / -4 residents). Thin cream rails on the deck, so they
     // merge into the same static batch as the road.
@@ -1732,11 +1745,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let boostHeld = false
   let boostUntil = 0
   let racing = false
+  // Every race deadline shares one clock (grandPrix.ts): pausing records
+  // pausedAt, resuming shifts each deadline by the paused span.
+  const clock = createRaceClock()
   let raceStartAt = 0
   let lastFrameAt = 0
   let countdownUntil = 0
   // performance.now() when the pause sheet froze the race; 0 while running.
   let pausedAt = 0
+  let startLights = 0
+  const setStartLights = (state: number) => {
+    if (startLights === state) return
+    startLights = state
+    const material = state === 2 ? startGo : startWait
+    for (const mesh of startLightsMesh) mesh.material = material
+  }
   let crossedOrder: number[] = []
   let coinListener: ((n: number) => void) | undefined
   const collectedCoins = gpStats.coins.map(() => false)
@@ -1744,7 +1767,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let playerLap = 0
   let lapStartAt = 0
   const lapTimes: number[] = []
-  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false, countdown: 0 }
+  const hudState = { lap: 1, place: 1, sector: 0, progress: [0, 0, 0], edge: false, rock: false, underwater: false, countdown: 0, boost: false, speed: 0 }
   function setCoinListener(fn: ((n: number) => void) | undefined) {
     coinListener = fn
   }
@@ -1825,6 +1848,60 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
 
+  // Race particles: one thin-instance pool for boost trails, corner/impact dust
+  // and the finish confetti (raceFx.hot.ts steps it with zero allocations). The
+  // pool sits outside `fillers` so hiding or moving it never touches the static
+  // batch. Disabled until a particle is alive.
+  const raceFxMat = paint('race fx', '#ffffff', 0)
+  raceFxMat.disableLighting = true
+  raceFxMat.emissiveColor.copyFromFloats(1, 1, 1)
+  const raceFxPool = geometry.box('race fx pool', 0, -80, 0, 1, 1, 1, raceFxMat)
+  raceFxPool.isPickable = false
+  raceFxPool.alwaysSelectAsActiveMesh = true
+  raceFxPool.thinInstanceSetBuffer('matrix', raceFxMatrices, 16, false)
+  raceFxPool.thinInstanceSetBuffer('color', raceFxColors, 4, false)
+  raceFxPool.freezeWorldMatrix()
+  raceFxPool.setEnabled(false)
+  extra.push(raceFxPool)
+  let raceFxAlive = 0
+  let raceFxLast = 0
+  // Non-finite guard: nothing here depends on settings; reduced motion is
+  // handled by the caller passing still=false.
+  function stepRaceParticles(dt: number, now: number) {
+    raceFxLast = now
+    raceFxAlive = stepRaceFx(dt, now, hudState.boost, hudState.edge, hudState.rock, hudState.speed)
+    if (raceFxAlive === 0 || raceFxSuppressed) {
+      if (raceFxPool.isEnabled()) raceFxPool.setEnabled(false)
+      return
+    }
+    // The buffers were handed to the GPU once at build; copy the new frame in.
+    raceFxPool.thinInstanceBufferUpdated('matrix')
+    raceFxPool.thinInstanceBufferUpdated('color')
+    if (!raceFxPool.isEnabled()) raceFxPool.setEnabled(true)
+  }
+  // After the finish line the race loop stops, but the confetti should still
+  // fall behind the result sheet: the lobby calls this each frame while
+  // anything is alive (no boost/edge/rock is emitted once the race ended).
+  function stepRaceFxIdle(): boolean {
+    if (raceFxAlive === 0) return false
+    const now = performance.now()
+    const dt = raceFxLast ? Math.min(0.05, Math.max(0, (now - raceFxLast) / 1000)) : 0.016
+    stepRaceParticles(dt, now)
+    return raceFxAlive > 0
+  }
+  let raceFxSuppressed = false
+  function setRaceFxEnabled(on: boolean) {
+    raceFxSuppressed = !on
+    if (!on) {
+      clearRaceFx()
+      raceFxPool.setEnabled(false)
+    }
+  }
+  function clearRaceParticles() {
+    clearRaceFx()
+    raceFxPool.setEnabled(false)
+  }
+
   function triggerSplash(x: number, z: number) {
     for (const drop of splashes) {
       drop.maxLife = 0.45 + Math.random() * 0.25
@@ -1861,6 +1938,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       playerPose.z = z
       playerPose.yaw = yaw
       playerPose.dist = drive[index].total
+      raceFxOrigin.x = x
+      raceFxOrigin.y = racers[0].position.y
+      raceFxOrigin.z = z
+      raceFxOrigin.yaw = yaw
+      raceFxOrigin.roll = roll
       // Splash burst the moment the chair breaks the surface either way.
       if (racing && drive[0].total > 0 && wasUnder !== (playerPose.y < SEA_Y)) triggerSplash(x, z)
     }
@@ -1974,6 +2056,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     hudState.edge = Math.abs(drive[0].lat) > streetHalfWidth - 0.45
     hudState.rock = playerRockHit
     hudState.underwater = pointAt(drive[0].total, grandPrixPath, driveSampleB).y < SEA_Y
+    // Both read-only signals come from the same state the drive step just used.
+    hudState.boost = (boostHeld || now < boostUntil) && drive[0].speed > 4.5
+    hudState.speed = drive[0].speed
+    // Rolling wheels: the distance driven turns the rims, so the chair reads as
+    // moving even from far behind. Purely visual; no rule reads the angle.
+    for (let i = 0; i < racerWheels.length; i++) {
+      const wheels = racerWheels[i]
+      const angle = drive[i].total / 0.34
+      for (let w = 0; w < wheels.length; w++) wheels[w].rotation.x = angle
+    }
   }
 
   function resetGrid() {
@@ -1993,6 +2085,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     hudState.edge = false
     hudState.rock = false
     hudState.underwater = false
+    hudState.boost = false
+    hudState.speed = 0
+    setStartLights(0)
+    clearRaceFx()
+    raceFxPool.setEnabled(false)
     crossedOrder = []
     lapTimes.length = 0
     playerLap = 0
@@ -2010,10 +2107,23 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     pausedAt = 0
     countdownUntil = 0
     hudState.countdown = 0
+    hudState.boost = false
+    hudState.edge = false
+    hudState.rock = false
+    hudState.speed = 0
+    // Confetti bursts just past the arrival line at eye height so it drifts
+    // down through the chase view ahead of the chair.
+    const seam = pointAt(gpLength + 2.2)
+    emitFinishConfetti(seam.x, seam.y + 1.5, seam.z, seam.yaw)
+    setStartLights(0)
     const rest = [0, 1, 2].filter((i) => !crossedOrder.includes(i)).sort((a, b) => drive[b].total - drive[a].total)
     const order = [...crossedOrder, ...rest]
-    lapTimes.push((now - lapStartAt) / 1000)
-    const bestLap = Math.round(Math.min(...lapTimes) * 10) / 10
+    // A completed lap is pushed when the seam is crossed; the finish crossing
+    // itself must not be counted as a second, near-zero lap (which used to win
+    // the minimum and show "best lap 0:00.0" on every result).
+    if (lapTimes.length > playerLap) lapTimes.length = playerLap
+    const finishLap = (now - lapStartAt) / 1000
+    const bestLap = Math.round((lapTimes.length ? Math.min(...lapTimes) : finishLap) * 10) / 10
     const result: RaceResult = { seconds: Math.round(((now - raceStartAt) / 1000) * 10) / 10, place: order.indexOf(0) + 1, total: 3, bestLap, coins: coinsCollected }
     const done = settle
     settle = undefined
@@ -2030,6 +2140,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     pausedAt = 0
     countdownUntil = 0
     hudState.countdown = 0
+    hudState.boost = false
+    setStartLights(0)
+    clearRaceFx()
+    if (raceFxPool.isEnabled()) raceFxPool.setEnabled(false)
     steerInput = 0
     boostHeld = false
     boostUntil = 0
@@ -2280,11 +2394,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       lapStartAt = now
       lastFrameAt = now
     }
+    // Start beacons switch from amber to green exactly when the lights go out.
+    setStartLights(2)
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameAt) / 1000))
     lastFrameAt = now
     stepDrive(dt)
+    stepRaceParticles(dt, now)
     if (drive[0].total < raceDistance) return
     finishRace(now)
+    stepRaceParticles(0, now)
   }
 
   // Freeze the race clock (countdown, lap clock, bot wander, boost window)
@@ -2298,13 +2416,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     if (!pausedAt) return
     const now = performance.now()
-    const span = now - pausedAt
+    // The pause arithmetic lives in grandPrix.ts (shiftRaceClock) so it is
+    // tested without a browser; the race applies the shifted deadlines back.
+    clock.pausedAt = pausedAt
+    clock.lastFrameAt = lastFrameAt
+    clock.raceStartAt = raceStartAt
+    clock.lapStartAt = lapStartAt
+    clock.countdownUntil = countdownUntil
+    clock.boostUntil = boostUntil
+    shiftRaceClock(clock, pausedAt, now)
     pausedAt = 0
-    lastFrameAt = now
-    if (countdownUntil > 0) countdownUntil += span
-    else raceStartAt += span
-    lapStartAt += span
-    if (boostUntil > 0) boostUntil += span
+    lastFrameAt = clock.lastFrameAt
+    raceStartAt = clock.raceStartAt
+    lapStartAt = clock.lapStartAt
+    countdownUntil = clock.countdownUntil
+    boostUntil = clock.boostUntil
   }
 
   function startRace(): Promise<RaceResult> {
@@ -2316,10 +2442,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     lastFrameAt = raceStartAt
     countdownUntil = raceStartAt + 3000
     hudState.countdown = countdownSeconds(3000)
+    setStartLights(1)
+    clearRaceFx()
+    raceFxPool.setEnabled(false)
     racing = true
     racePromise = new Promise<RaceResult>((resolve) => { settle = resolve })
     return racePromise
   }
 
-  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, grandPrix: gpStats }
+  return { ground, windows, signs, extra, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, setSteer, setBoost, racerPose, stepRaceFrame, setCoinListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, grandPrix: gpStats }
 }

@@ -1472,6 +1472,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     // Tight ambient contact remains under the longer sunset shadows.
     blobShadowMesh.visibility = shadowsOn ? 0.52 : 1
     leafShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
+    // Race particles (boost trails, dust, finish confetti) switch off with the
+    // light tier, same as the other optional effects (bloom is false from
+    // quality level 2 up, and reduced motion always drops them).
+    city.setRaceFxEnabled(fxState.bloom && !reduced)
   }
   function relight() {
     const loaded = props.getChildMeshes()
@@ -1498,6 +1502,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     stepRaceFrame: city.stepRaceFrame,
     setCoinListener: city.setCoinListener,
     raceHud: city.raceHud,
+    setRaceFxEnabled: city.setRaceFxEnabled,
+    clearRaceFx: city.clearRaceFx,
+    stepRaceFxIdle: city.stepRaceFxIdle,
     setUnderwaterQuality: city.setUnderwaterQuality,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')

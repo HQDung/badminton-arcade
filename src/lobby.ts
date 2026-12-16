@@ -26,7 +26,7 @@ import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, door
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { approachYaw, boostHeld, chaseCamY, raceCamBack, raceCamHeight, raceFov } from './grandPrix'
+import { approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
 import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
@@ -269,6 +269,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let raceCamY = 0
   let raceCamYaw = 0
   let raceCamInit = false
+  // Eased boost FOV kick (0 on slopes, off with reduced motion/lite).
+  let raceFovKick = 0
   let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
@@ -454,7 +456,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const walkFov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
     // The race camera has its own field of view (capped in portrait, the same
     // as walking in landscape) and hands the walking value back once it ends.
-    camera.fov = raceActive ? raceFov(walkFov) : walkFov
+    // The race branch below adds the eased boost kick on top of raceFov.
+    if (!raceActive) {
+      raceFovKick = 0
+      camera.fov = walkFov
+    }
     const reach = cameraZoom * Math.cos(orbitPitch)
     // Walls pull the camera in at once; it eases back out when the way clears.
     const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
@@ -502,6 +508,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (raceActive) {
       const pose = walkway?.racerPose()
       if (pose) {
+        // Boost FOV kick: a small eased widening while boosting on the flat;
+        // never on climbs/dives or with reduced motion / the light tier.
+        const boosting = walkway?.raceHud()?.boost === true
+        const kick = !lite && boosting && Math.abs(pitchAt(pose.dist)) < 0.08 ? raceFovKickMax : 0
+        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / 0.15))
+        if (Math.abs(kick - raceFovKick) < 0.0005) raceFovKick = kick
+        camera.fov = raceFov(walkFov, raceFovKick)
         // Ease the chase heading through corners instead of snapping to the
         // track yaw, so the view sweeps instead of jerking.
         if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
@@ -534,7 +547,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
         // Babylon's camera roll runs opposite to the deck's, hence the sign.
         camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll)
-      }
+      } else camera.fov = raceFov(walkFov)
     }
     dirty = true
   }
@@ -923,8 +936,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         walkway?.stepRaceFrame()
       }
       frame(now)
-    } else if (dirty) {
-      walkPose(distance, false)
+    } else {
+      // Confetti keeps falling behind the result sheet after the race loop ends.
+      if (walkway?.stepRaceFxIdle()) dirty = true
+      if (dirty) walkPose(distance, false)
     }
     if (!walker && (dirty || (!lite && now - lastExpression >= 40))) {
       lastExpression = now
@@ -1138,6 +1153,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         padSteer = 0
         padBoost = false
         raceCamInit = false
+        raceFovKick = 0
         if (!disposed) frame()
         dirty = true
       }
@@ -1150,6 +1166,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setRacePaused(paused: boolean) {
       walkway?.setRacePaused(paused)
+    },
+    clearRaceFx() {
+      walkway?.clearRaceFx()
+      dirty = true
+    },
+    stepRaceFxIdle() {
+      if (walkway?.stepRaceFxIdle()) dirty = true
     },
     setRaceSteer(value: number) {
       padSteer = Math.max(-1, Math.min(1, value))
