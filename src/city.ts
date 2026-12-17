@@ -13,6 +13,8 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
+import { loadCemeteryModel } from './cemeteryModels'
 import type { Scene } from '@babylonjs/core/scene'
 import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
@@ -369,6 +371,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   type CemeteryGhost = {
     mesh: Mesh
     mat: StandardMaterial
+    modelMeshes: AbstractMesh[]
     homeX: number
     homeZ: number
     phase: number
@@ -398,13 +401,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightOn = false
   let nightEmber = 1
   let nightHurt = 0
+  let nightCharm = false
+  // Forma models that replace the procedural stand-ins once their GLBs load.
+  let nightStickModel: TransformNode | undefined
+  let nightCharmModel: TransformNode | undefined
+  const nightKeeperFallback: Mesh[] = []
   const nightSteps: number[] = []
   let nightTouch: ((grave: number) => void) | undefined
   let nightStick: Mesh | undefined
   let nightEmberTip: Mesh | undefined
   const nightPortraits: { mat: StandardMaterial; calm: DynamicTexture; hollow: DynamicTexture }[] = []
-  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean }) {
+  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean }) {
     nightOn = fx.active
+    nightCharm = fx.charm
     nightEmber = fx.ember
     nightHurt = fx.hurt
     nightSteps.length = 0
@@ -1278,7 +1287,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         extra.push(mesh)
         cemeteryGhosts.push({
           mesh, mat, homeX: grave.x, homeZ: grave.z - 0.9,
-          phase: index * 1.7, wake: 0, lungeAt: 0, coolUntil: 0, nightOnly: grave.night,
+          phase: index * 1.7, wake: 0, lungeAt: 0, coolUntil: 0, nightOnly: grave.night, modelMeshes: [],
         })
       }
     }
@@ -1365,7 +1374,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       hat.position.set(kx, 1.88, kz)
       hat.material = straw
       const light = geometry.ball('keeper lantern', kx - 0.5, 1.05, kz + 0.18, 0.13, 0.15, 0.13, lamp, 8)
-      for (const mesh of [body, head, hat, light]) { mesh.isPickable = false; extra.push(mesh) }
+      for (const mesh of [body, head, hat, light]) { mesh.isPickable = false; extra.push(mesh); nightKeeperFallback.push(mesh) }
     }
 
     // Floating reward over the old stone: the scene answers the last stick.
@@ -5046,6 +5055,57 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     cemeteryFogBase.copyFrom(scene.fogColor)
     cemeteryFogBaseDensity = scene.fogDensity
   }
+  // The Forma models arrive after the first frame; until then (or if a GLB is
+  // missing) the procedural keeper, incense stick, shade planes and no charm stay.
+  async function upgradeNightModels() {
+    const [keeper, stick, ghost, charm] = await Promise.all([
+      loadCemeteryModel(scene, 'gravekeeper'), loadCemeteryModel(scene, 'incense-stick'),
+      loadCemeteryModel(scene, 'restless-ghost'), loadCemeteryModel(scene, 'spirit-charm'),
+    ])
+    if (scene.isDisposed) return
+    if (keeper) {
+      const root = new TransformNode('gravekeeper model', scene)
+      root.position.set(cemeteryKeeper.x, 0, cemeteryKeeper.z)
+      for (const node of keeper.instantiateModelsToScene((name) => `gravekeeper ${name}`, false).rootNodes) node.parent = root
+      for (const mesh of root.getChildMeshes()) {
+        mesh.isPickable = false
+        const lamp = mesh.material
+        if (lamp && lamp.name === 'keeper lantern glow' && 'emissiveColor' in lamp && 'albedoColor' in lamp) {
+          ;(lamp as { emissiveColor: Color3 }).emissiveColor = (lamp as unknown as { albedoColor: Color3 }).albedoColor.clone()
+        }
+      }
+      for (const mesh of nightKeeperFallback) mesh.setEnabled(false)
+    }
+    if (stick) {
+      const root = new TransformNode('night incense stick model', scene)
+      for (const node of stick.instantiateModelsToScene((name) => `night stick ${name}`, false).rootNodes) node.parent = root
+      for (const mesh of root.getChildMeshes()) mesh.isPickable = false
+      root.setEnabled(false)
+      nightStickModel = root
+    }
+    if (ghost) {
+      for (const shade of cemeteryGhosts) {
+        if (!shade.nightOnly) continue
+        const entries = ghost.instantiateModelsToScene((name) => `restless ghost ${name}`, false, { doNotInstantiate: true })
+        const holder = new TransformNode('restless ghost model', scene)
+        holder.parent = shade.mesh
+        holder.position.y = -1.1
+        for (const node of entries.rootNodes) node.parent = holder
+        for (const mesh of holder.getChildMeshes()) { mesh.isPickable = false; mesh.visibility = 0; shade.modelMeshes.push(mesh) }
+        shade.mesh.isVisible = false
+      }
+    }
+    if (charm) {
+      const root = new TransformNode('spirit charm model', scene)
+      root.scaling.setAll(1.5)
+      for (const node of charm.instantiateModelsToScene((name) => `spirit charm ${name}`, false).rootNodes) node.parent = root
+      for (const mesh of root.getChildMeshes()) mesh.isPickable = false
+      root.setEnabled(false)
+      nightCharmModel = root
+    }
+  }
+  void upgradeNightModels()
+
   function animateCemetery(now: number, x: number, z: number, still: boolean) {
     const inZone = x >= cemeteryZone.x0 && x <= cemeteryZone.x1 && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
     const fogTarget = inZone ? 1 : 0
@@ -5348,16 +5408,37 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // unwiped ones turn hollow-eyed after half the night.
     if (nightStick && nightEmberTip) {
       const on = nightOn && visible
-      nightStick.setEnabled(on)
+      nightStick.setEnabled(on && !nightStickModel)
+      nightStickModel?.setEnabled(on)
       nightEmberTip.setEnabled(on)
       if (on) {
         const h = Math.max(0.2, 4.4 * nightEmber)
         nightStick.scaling.y = h / 4.4
         nightStick.position.set(cemeteryGateX - 3.4, h / 2, -21.4)
+        if (nightStickModel) {
+          nightStickModel.scaling.y = h / 4.47
+          nightStickModel.position.set(cemeteryGateX - 3.4, 0, -21.4)
+        }
         nightEmberTip.position.set(cemeteryGateX - 3.4, h + 0.05, -21.4)
         const flicker = still ? 1 : 0.8 + 0.2 * Math.sin(now / 80) + 0.1 * Math.sin(now / 27)
         nightEmberTip.scaling.setAll((0.9 + nightHurt * 0.1) * flicker)
       }
+    }
+    if (nightCharmModel) {
+      const show = nightOn && nightCharm && visible
+      nightCharmModel.setEnabled(show)
+      if (show) {
+        const cam = scene.activeCamera
+        const right = cam ? cam.getDirection(Vector3.Right()) : Vector3.Right()
+        nightCharmModel.position.set(x + right.x * 0.5, 1.15, z + right.z * 0.5)
+        nightCharmModel.rotation.y = still ? 0 : Math.sin(t * 1.8) * 0.5
+        nightCharmModel.rotation.z = still ? 0 : Math.sin(t * 2.3) * 0.12
+      }
+    }
+    for (const ghost of cemeteryGhosts) {
+      if (ghost.modelMeshes.length === 0) continue
+      const shown = Math.min(1, ghost.mat.alpha * 1.7)
+      for (const mesh of ghost.modelMeshes) mesh.visibility = shown
     }
     for (let i = 0; i < nightPortraits.length; i++) {
       const portrait = nightPortraits[i]

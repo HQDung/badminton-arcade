@@ -1,0 +1,11 @@
+# The giant incense stick that times the night. Z up, base at z=0, 4.4 m tall.
+# The game stretches it in Z as it burns, so keep bands thin and uniform.
+body = revolve([(0,0),(0.17,0),(0.17,4.4),(0,4.4)], segs=10)
+  | mat("incense red body", color=(0.48,0.18,0.11), metallic=0, roughness=0.85)
+band_a = revolve([(0,0.55),(0.185,0.55),(0.185,0.63),(0,0.63)], segs=10)
+  | add(revolve([(0,1.75),(0.185,1.75),(0.185,1.83),(0,1.83)], segs=10))
+  | add(revolve([(0,2.95),(0.185,2.95),(0.185,3.03),(0,3.03)], segs=10))
+  | mat("incense gold band", color=(0.82,0.62,0.22), metallic=0.1, roughness=0.6)
+tip = revolve([(0,4.30),(0.15,4.30),(0.17,4.40),(0.10,4.46),(0,4.47)], segs=10)
+  | mat("incense ash tip", color=(0.35,0.33,0.31), metallic=0, roughness=0.95)
+stick = body | add(band_a) | add(tip)

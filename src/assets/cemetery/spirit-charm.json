@@ -1,0 +1,71 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.07000000029802322,
+      0.0,
+      -0.00800000037997961
+    ],
+    "max": [
+      0.07000000029802322,
+      0.4860000014305115,
+      0.00800000037997961
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 238,
+  "materials": [
+    {
+      "name": "charm yellow paper",
+      "color": [
+        0.93,
+        0.78,
+        0.3
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "charm red seal",
+      "color": [
+        0.72,
+        0.1,
+        0.08
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "charm cord",
+      "color": [
+        0.55,
+        0.12,
+        0.08
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "cord": [
+      0,
+      0.48,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

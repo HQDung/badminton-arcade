@@ -139,7 +139,7 @@ export type GameController = {
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
   getPlayerPosition: () => { x: number; z: number }
   placePlayerAt?: (spot: { x: number; z: number }) => void
-  setCemeteryNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean }) => void
+  setCemeteryNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean }) => void
   setCemeteryTouchListener?: (fn: ((grave: number) => void) | undefined) => void
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void

@@ -67,7 +67,7 @@ type CityUiProps = {
   /** A paper lantern is let go from the cemetery bridge head into the channel. */
   onFloat?: () => void
   /** The night's ember (1 → 0), ghost heat, per-grave steps and whether it is on, for the 3D scene. */
-  onNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean }) => void
+  onNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean }) => void
   /** Registers the scene's "a ghost lunged at the visitor" listener. */
   onTouch?: (fn: ((grave: number) => void) | undefined) => void
   /** Puts the walker back on the map (the bridge foot after a lost or abandoned night). */
@@ -209,7 +209,7 @@ export function CityUi({
     onIncenseRef.current?.(mask)
     onNightRef.current?.({
       ember: night ? nightEmber(night) : 1, hurt: night?.hurt ?? 0,
-      steps: night ? night.steps : [], active: night?.phase === 'night',
+      steps: night ? night.steps : [], active: night?.phase === 'night', charm: night?.talisman === 1,
     })
   }, [night])
 

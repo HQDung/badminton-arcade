@@ -121,3 +121,13 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - [kart-items.forma](../src/assets/race/forma/kart-items.forma) → [spec](../src/assets/race/kart-items.json) → [kart-items.glb](../src/assets/race/kart-items.glb): 177.432 byte, 3.154 tam giác, 13 vật liệu, 14 ô trên lưới 4×4 (`thermos`, `shuttlecock`, `mangoPeel`, `kiteTow`, `bicycleBell`, `xuPouch`, `giftLantern`, `tailwindStrip`, `podium`, `rimGold`, `cushionLotus`, `flagBinhMinh`, `bellBrass`, `obstacle`).
 - [kart-racers.forma](../src/assets/race/forma/kart-racers.forma) → [spec](../src/assets/race/kart-racers.json) → [kart-racers.glb](../src/assets/race/kart-racers.glb): 205.940 byte, 3.774 tam giác, 11 vật liệu, 8 ô trên lưới 4×4 (`chairFrame`, `chairWheel`, `elderCap`, `elderNonLa`, `elderBun`, `elderBeret`, `elderBandana`, `elderScarf`).
 - `src/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.
+
+### Cemetery Night · Gravekeeper, incense stick, restless ghost, spirit charm
+
+Ngày 17/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+- [gravekeeper.forma](../src/assets/cemetery/forma/gravekeeper.forma) → [spec](../src/assets/cemetery/gravekeeper.json) → [gravekeeper.glb](../src/assets/cemetery/gravekeeper.glb): 42.972 byte, 754 tam giác, 7 vật liệu. Ông Từ đứng cạnh cổng, cao 1,9 m.
+- [incense-stick.forma](../src/assets/cemetery/forma/incense-stick.forma) → [spec](../src/assets/cemetery/incense-stick.json) → [incense-stick.glb](../src/assets/cemetery/incense-stick.glb): 26.932 byte, 418 tam giác, 3 vật liệu. Nén nhang lớn 4,4 m, game co trục Z theo thời gian còn lại.
+- [restless-ghost.forma](../src/assets/cemetery/forma/restless-ghost.forma) → [spec](../src/assets/cemetery/restless-ghost.json) → [restless-ghost.glb](../src/assets/cemetery/restless-ghost.glb): 31.012 byte, 560 tam giác, 2 vật liệu. Mắt và miệng rỗng ở cả hai mặt; gắn vào hai mộ "dữ".
+- [spirit-charm.forma](../src/assets/cemetery/forma/spirit-charm.forma) → [spec](../src/assets/cemetery/spirit-charm.json) → [spirit-charm.glb](../src/assets/cemetery/spirit-charm.glb): 13.744 byte, 238 tam giác, 3 vật liệu. Lá bùa lơ lửng cạnh người chơi trong đêm.
+- `src/cemeteryModels.ts` nạp bốn GLB; khi tải lỗi trả về `null` và `city.ts` giữ vật dựng bằng khối Babylon (ông Từ, nén nhang, bóng ma phẳng). Bùa không có bản dự phòng 3D, giao diện vẫn có nút bùa.
+- Ảnh trên bia là canvas (giao diện/hiệu ứng), không phải model.
