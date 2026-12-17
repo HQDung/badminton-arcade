@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { courtCloudOffset, stepCourtBreeze, nightFullStreak, nightStartStreak, nightTargetForStreak, nightTransitionMs, stepNightFactor } from './atmosphere.hot'
-import { pressureStreakStart } from './rally'
+import { pressureStreakStart } from './timingWindows'
 
 describe('Phương án 3 — Chuyển cảnh Chiều → Hoàng hôn → Đêm Đầy Sao theo độ khó', () => {
   it('holds golden afternoon during opening (0–3), increases monotonically through speed-up and pressure, and reaches full night by nightFullStreak', () => {
