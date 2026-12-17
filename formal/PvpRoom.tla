@@ -98,9 +98,16 @@ Disconnect(r) ==
 \* handleMessage join_room with a matching reconnectToken; re-runs the start check.
 Reconnect(r) ==
   /\ present[r] /\ ~conn[r]
-  /\ conn' = [conn EXCEPT ![r] = TRUE]
-  /\ pending' = [pending EXCEPT ![r] = FALSE]
-  /\ UNCHANGED <<state, present, ready, rematch, nextStarter, starter, shotId, target, streak>>
+  /\ LET connNext == [conn EXCEPT ![r] = TRUE]
+         pendingNext == [pending EXCEPT ![r] = FALSE]
+     IN IF ReadyToStart(connNext, ready, rematch)
+        THEN /\ StartMatchNext
+             /\ conn' = connNext
+             /\ pending' = pendingNext
+             /\ present' = present
+        ELSE /\ conn' = connNext
+             /\ pending' = pendingNext
+             /\ UNCHANGED <<state, present, ready, rematch, nextStarter, starter, shotId, target, streak>>
 
 \* removePlayerFromRoom: clears the leaving slot, ends a live match or resets the room.
 Remove(r) ==
