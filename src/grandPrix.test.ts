@@ -100,12 +100,12 @@ describe('grand prix track', () => {
   })
 
   it('flags a lateral offset past the street edge as off the street', () => {
-    expect(streetHalfWidth).toBe(1.5)
+    expect(streetHalfWidth).toBe(2.4)
     expect(offStreet(0)).toBe(false)
-    expect(offStreet(1.49)).toBe(false)
-    expect(offStreet(-1.49)).toBe(false)
+    expect(offStreet(streetHalfWidth - 0.01)).toBe(false)
+    expect(offStreet(-(streetHalfWidth - 0.01))).toBe(false)
     expect(offStreet(streetHalfWidth)).toBe(false)
-    expect(offStreet(1.51)).toBe(true)
+    expect(offStreet(streetHalfWidth + 0.01)).toBe(true)
     expect(offStreet(-streetHalfWidth - 0.01)).toBe(true)
     expect(offStreet(0.9, 0.8)).toBe(true)
   })
@@ -133,14 +133,14 @@ describe('grand prix track', () => {
 
   it('sticks the chair on the edge line until the player steers back well inside', () => {
     expect(nextEdgeStuck(0, 0, false)).toBe(false)
-    expect(nextEdgeStuck(1.4, 1, false)).toBe(false)
+    expect(nextEdgeStuck(streetHalfWidth - 0.1, 1, false)).toBe(false)
     // Touching the line sticks it, whatever the steer at that moment.
     expect(nextEdgeStuck(streetHalfWidth, 0, false)).toBe(true)
     expect(nextEdgeStuck(streetHalfWidth, 1, false)).toBe(true)
     expect(nextEdgeStuck(-streetHalfWidth, -1, false)).toBe(true)
     // While stuck, only steering back in past the inner band releases it:
     // no steer, steering outward, or still near the edge all stay stuck.
-    expect(nextEdgeStuck(1.2, -1, true)).toBe(true)
+    expect(nextEdgeStuck(streetHalfWidth - 0.3, -1, true)).toBe(true)
     expect(nextEdgeStuck(0.5, 0, true)).toBe(true)
     expect(nextEdgeStuck(0.5, 1, true)).toBe(true)
     expect(nextEdgeStuck(0.5, -1, true)).toBe(false)
@@ -152,7 +152,7 @@ describe('grand prix track', () => {
     // the lateral offset back inside, ready to pull away again.
     expect(driftLat(streetHalfWidth, 0, -1, 0.5, 0)).toBeLessThan(streetHalfWidth)
     expect(driftLat(-streetHalfWidth, 0, 1, 0.5, 0)).toBeGreaterThan(-streetHalfWidth)
-    expect(driftLat(1.2, 0, -1, 0.5, 0)).toBeLessThan(1.2)
+    expect(driftLat(streetHalfWidth - 0.3, 0, -1, 0.5, 0)).toBeLessThan(streetHalfWidth - 0.3)
     // Steering outward on the line does not move a stopped chair.
     expect(driftLat(streetHalfWidth, 0, 1, 0.5, 0)).toBeCloseTo(streetHalfWidth, 6)
   })
@@ -171,7 +171,7 @@ describe('grand prix track', () => {
     for (const [i, rock] of rocks.entries()) {
       expect(rock.s).toBeGreaterThan(length * 0.03)
       expect(rock.s).toBeLessThan(length * 0.97)
-      expect(Math.abs(rock.lat)).toBeLessThanOrEqual(0.9)
+      expect(Math.abs(rock.lat)).toBeLessThanOrEqual(1.35)
       if (i > 0) expect(rock.s).toBeGreaterThan(rocks[i - 1].s)
     }
     expect(rocks.some((r) => r.lat === 0)).toBe(true)

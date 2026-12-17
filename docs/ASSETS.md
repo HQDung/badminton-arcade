@@ -114,3 +114,10 @@ Ngày 15/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 [gear.forma](../src/assets/fishing/forma/gear.forma) → [spec](../src/assets/fishing/gear.json) → [gear.glb](../src/assets/fishing/gear.glb).
 1.160.940 byte, 26.216 tam giác, 16 vật liệu. Ô 0–5 chứa Extra Time, Shield, Magnet, Fish Freeze, Turbo Reel và Time Freeze. Ô 6–11 là sáu cần câu. Ô 12–17 là sáu đầu móc tương ứng. Ô 18–24 chứa các tư thế của kẹp, bàn tay và ếch.
 Babylon kết xuất hai lượt trên cùng WebGL context thành ảnh 512×1024. Hàng cuối dành cho cột sáng UFO, quầng sáng và cá trong bản xem trước. Khi GLB lỗi, Babylon dùng các khối dự phòng. Khi thiếu WebGL, Canvas vẽ cần và biểu tượng vật phẩm.
+
+### Wheelchair Race · Kart Items, Obstacles & Racers
+
+Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+- [kart-items.forma](../src/assets/race/forma/kart-items.forma) → [spec](../src/assets/race/kart-items.json) → [kart-items.glb](../src/assets/race/kart-items.glb): 177.432 byte, 3.154 tam giác, 13 vật liệu, 14 ô trên lưới 4×4 (`thermos`, `shuttlecock`, `mangoPeel`, `kiteTow`, `bicycleBell`, `xuPouch`, `giftLantern`, `tailwindStrip`, `podium`, `rimGold`, `cushionLotus`, `flagBinhMinh`, `bellBrass`, `obstacle`).
+- [kart-racers.forma](../src/assets/race/forma/kart-racers.forma) → [spec](../src/assets/race/kart-racers.json) → [kart-racers.glb](../src/assets/race/kart-racers.glb): 205.940 byte, 3.774 tam giác, 11 vật liệu, 8 ô trên lưới 4×4 (`chairFrame`, `chairWheel`, `elderCap`, `elderNonLa`, `elderBun`, `elderBeret`, `elderBandana`, `elderScarf`).
+- `src/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.

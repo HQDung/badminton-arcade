@@ -1,7 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, type TrackTerrain } from './grandPrix'
+import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
@@ -500,7 +500,7 @@ export const cityBuildingFootprints: Rect[] = [
 // The ribbon floats with no ground supports at all (deep girders under the
 // deck carry it), so nothing stands in a street, square, lane or gate below.
 // Only the two start-gantry posts block walkers.
-const gpSolids: Rect[] = [-2.1, 2.1].map((side) => {
+const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
   const start = pointAt(0)
   return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
 })

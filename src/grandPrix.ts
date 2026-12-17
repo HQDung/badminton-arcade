@@ -113,7 +113,8 @@ export function validateTrackPath(
   seaLevel: number = SEA_Y,
   opts: { step?: number; halfWidth?: number; clearance?: number; maxGradeDeg?: number; shoreY?: number; carHeight?: number } = {},
 ): TrackValidationError[] {
-  const step = Math.min(0.25, opts.step ?? 0.25)
+  const requestedStep = opts.step ?? 0.25
+  const step = Number.isFinite(requestedStep) && requestedStep > 0 ? Math.min(0.25, requestedStep) : 0.25
   const halfWidth = opts.halfWidth ?? streetHalfWidth
   const clearance = opts.clearance ?? 0.35
   const maxGrade = ((opts.maxGradeDeg ?? 30) * Math.PI) / 180
@@ -293,15 +294,18 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -31, z: 56.3, y: -1.65 },
   { x: -34, z: 56.2, y: -0.4 },
   { x: -36.8, z: 56.6, y: 0.5 },
-  { x: -40, z: 58, y: 0.5 },
   // Enter the arena from the east (the left side seen from the main
-  // gate) on the arrival line, through the tier gap (crossing the tier
-  // ring at ~21 degrees): west across the arena floor past the finish
-  // line, then a wide floor arc north to the start line.
-  { x: -44, z: 58, y: 0.35 },
-  { x: -48.4, z: 57.6, y: 0.3 },
-  { x: -51.5, z: 58, y: 0.2 },
-  { x: -53.4, z: 59.4, y: 0.1 },
+  // gate) on the arrival line, sweep around the southern bowl floor, and
+  // straighten north into a wide 6-box start/finish straight.
+  { x: -40.0, z: 56.2, y: 0.5 },
+  { x: -44.0, z: 54.2, y: 0.32 },
+  { x: -47.2, z: 50.0, y: 0.18 },
+  { x: -50.8, z: 46.2, y: 0.08 },
+  { x: -55.4, z: 45.8, y: 0.04 },
+  { x: -58.4, z: 49.0, y: 0.02 },
+  { x: -57.2, z: 53.6, y: 0.02 },
+  { x: -55.6, z: 57.8, y: 0.02 },
+  { x: -54.5, z: 60.4, y: 0.01 },
 ]
 
 export function segmentLength(a: TrackPoint, b: TrackPoint): number {
@@ -428,9 +432,9 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
 const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 
 // Race camera chases the chair from behind and above, far enough that the
-// chair and the road around it read on a phone screen.
-export const raceCamBack = 6.4
-export const raceCamHeight = 3.2
+// chair and the wider 4.8 m road around it read on a phone screen.
+export const raceCamBack = 6.8
+export const raceCamHeight = 3.4
 export const raceCamClearance = 1.6
 
 // Race-only field of view: the walking camera swells to ~1.78 rad in portrait
@@ -519,7 +523,7 @@ export function turnDelta(fromYaw: number, toYaw: number): number {
 // race at once. One exception: a chair stopped on the edge (see
 // edgeTargetFactor) still answers an inward steer, so the player can always
 // pull back in and restart.
-export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 3): number {
+export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 3.6): number {
   const escaping = Math.abs(lat) > streetHalfWidth - 0.6 && steer !== 0 && Math.sign(steer) === -Math.sign(lat)
   const pace = escaping ? Math.max(0.4, Math.min(1, speed / 12)) : Math.max(0, Math.min(1, speed / 12))
   return lat - turn * kick * pace + steer * steerRate * dt * pace
@@ -540,9 +544,10 @@ export function finishEta(total: number, speed: number, raceDistance: number, ba
   return t
 }
 
-// The racing ribbon is about 3 m wide, so a racer's centre line leaves the
-// street once its lateral offset passes 1.5 m from the track centre.
-export const streetHalfWidth = 1.5
+// The racing ribbon is 4.8 m wide, so a racer's centre line leaves the
+// street once its lateral offset passes 2.4 m from the track centre.
+export const streetHalfWidth = 2.4
+export const startBeaconOffset = streetHalfWidth + 0.6
 
 export function offStreet(lat: number, halfWidth = streetHalfWidth): boolean {
   return Math.abs(lat) > halfWidth
@@ -574,7 +579,7 @@ export type RockObstacle = { s: number; lat: number }
 
 export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): RockObstacle[] {
   const length = trackLength(points)
-  const lats = [-0.8, 0.85, -0.85, 0, 0.8, -0.8, 0.85, 0, -0.85, 0.8, -0.85]
+  const lats = [-1.2, 1.25, -1.25, 0, 1.2, -1.2, 1.25, 0, -1.25, 1.2, -1.25]
   return lats.map((lat, i) => ({ s: length * (0.07 + 0.08 * i), lat }))
     .filter(({ s }) => !(pointAt(s, points).y < SEA_Y && pointAt(s - rockFreeAfterSplash, points).y >= SEA_Y))
 }
@@ -585,7 +590,7 @@ export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): Ro
 export function rockBlocks(wrappedS: number, lat: number, rocks: readonly RockObstacle[], lapLength: number): boolean {
   for (const rock of rocks) {
     const ds = (((wrappedS - rock.s) % lapLength) + lapLength * 1.5) % lapLength - lapLength / 2
-    if (Math.abs(ds) < 1.05 && Math.abs(lat - rock.lat) < 0.95) return true
+    if (Math.abs(ds) < 1.0 && Math.abs(lat - rock.lat) < 0.9) return true
   }
   return false
 }
@@ -603,6 +608,12 @@ export function raceReward(place: number, coins: number): number {
 }
 
 export type RaceOutcome = { seconds: number; place: number; total?: number; coins?: number; aborted?: boolean }
+
+// Placement payout awarded at race finish (pickups are paid live via the coin listener).
+export function racePlacementPayout(result: RaceOutcome): number {
+  if (result.aborted || result.seconds <= 0) return 0
+  return racePrize(result.place)
+}
 
 // A quit mid-lap and a failed walkway build are both aborted: the lobby still
 // answers with place 1 and 0 seconds, but neither pays a placement prize nor
@@ -675,10 +686,13 @@ export type RaceClock = {
   lapStartAt: number
   countdownUntil: number
   boostUntil: number
+  wobbleUntil?: number
+  kiteUntil?: number
+  draftBoostUntil?: number
 }
 
 export function createRaceClock(): RaceClock {
-  return { pausedAt: 0, lastFrameAt: 0, raceStartAt: 0, lapStartAt: 0, countdownUntil: 0, boostUntil: 0 }
+  return { pausedAt: 0, lastFrameAt: 0, raceStartAt: 0, lapStartAt: 0, countdownUntil: 0, boostUntil: 0, wobbleUntil: 0, kiteUntil: 0, draftBoostUntil: 0 }
 }
 
 export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number): number {
@@ -689,6 +703,9 @@ export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number):
   else clock.raceStartAt += span
   clock.lapStartAt += span
   if (clock.boostUntil > 0) clock.boostUntil += span
+  if (clock.wobbleUntil && clock.wobbleUntil > 0) clock.wobbleUntil += span
+  if (clock.kiteUntil && clock.kiteUntil > 0) clock.kiteUntil += span
+  if (clock.draftBoostUntil && clock.draftBoostUntil > 0) clock.draftBoostUntil += span
   return span
 }
 

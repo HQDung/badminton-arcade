@@ -27,7 +27,7 @@ import { ClubSession } from './ClubSession'
 import { StampsSheet } from './StampsSheet'
 import { CharacterStudio } from './CharacterStudio'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
-import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale, type Place } from './i18n'
+import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
   advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
@@ -35,8 +35,18 @@ import {
   stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
-import { formatRaceClock, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
 import { RaceHud, type RaceHudState } from './RaceHud'
+import { RaceEntrySheet } from './RaceEntrySheet'
+import type { RaceResult } from './city'
+import {
+  buyChairPart, checkDailyChallenge, createCupStandings, cupOverallPlace, dailyChallengeFor,
+  FESTIVAL_CUP_RACES, GP_DAILY_KEY, GP_GHOST_KEY, GP_PARTS_KEY, GP_PREFS_KEY, GP_PROGRESS_KEY,
+  isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun, parseRacePrefs, parseRaceProgress,
+  recordCupRace, recordCupWin, serializeChairParts, serializeDailyState, serializeGhostRun,
+  serializeRacePrefs, serializeRaceProgress, toggleChairPart,
+  type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
+} from './raceModes'
 import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -288,10 +298,18 @@ export function App() {
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
+  const [raceEntryOpen, setRaceEntryOpen] = useState(false)
+  const [raceMode, setRaceMode] = useState<RaceMode>('quick')
+  const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => parseRacePrefs(readSetting(GP_PREFS_KEY)))
+  const [raceProgress, setRaceProgress] = useState(() => parseRaceProgress(readSetting(GP_PROGRESS_KEY)))
+  const [raceGhost, setRaceGhost] = useState(() => parseGhostRun(readSetting(GP_GHOST_KEY)))
+  const [raceDailyState, setRaceDailyState] = useState(() => parseDailyState(readSetting(GP_DAILY_KEY), localDay()))
+  const [raceParts, setRaceParts] = useState(() => parseChairParts(readSetting(GP_PARTS_KEY)))
+  const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
   const [raceRunning, setRaceRunning] = useState(false)
-  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
+  const [raceResult, setRaceResult] = useState<RaceResult | null>(null)
   const [raceHud, setRaceHud] = useState<RaceHudState | null>(null)
-  const [raceRecord, setRaceRecord] = useState<{ prize: number; best: GrandPrixBest | null; newBest: boolean } | null>(null)
+  const [raceRecord, setRaceRecord] = useState<{ prize: number; coins: number; best: GrandPrixBest | null; newBest: boolean; dailyReward?: number; cupChampion?: string | null; unlockedPace?: string | null } | null>(null)
   // Touch driving hint: shown for the first races, hidden for good once the
   // second race is done or the player has touched the thumbstick.
   const [raceHintSeen, setRaceHintSeen] = useState(() => Math.min(2, Math.max(0, Number.parseInt(readSetting(raceHintKey) ?? '0', 10) || 0)))
@@ -354,11 +372,12 @@ export function App() {
     raceRunning,
     racePaused: gameMenuOpen && inRace,
     raceResult: raceCard && raceResult !== null,
+    raceEntry: raceEntryOpen,
     // First-run welcome: only while simply standing in town — never over a
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
     onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
-      && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && trip === null,
+      && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
@@ -402,7 +421,9 @@ export function App() {
     ? pvpResult.quality === 'perfect' ? text.result.feedback.perfect : text.result.feedback.good
     : ''
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
-  const racePlace: Place = raceResult ? Math.min(3, Math.max(1, raceResult.place)) as Place : 1
+  const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
+  const playerRaceColor = appearance.original ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
+  const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
   const playCue = pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
@@ -604,10 +625,26 @@ export function App() {
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if (event.defaultPrevented || !lobbyMode && event.code === 'KeyE') return
-      if(event.defaultPrevented||document.querySelector('dialog[open]')||event.target instanceof HTMLInputElement)return
-      const code=mapped(keys,raceRunning?'Race':'City',event.code)
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.shiftKey && !(raceRunning && (event.code === 'ShiftLeft' || event.code === 'ShiftRight'))) return
+      if (event.defaultPrevented || document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement) return
+      if (raceRunning) {
+        const code = mapped(keys, 'Race', event.code)
+        const activeCode = walkKeys.has(code)
+          ? code
+          : isRaceExtraKey(event.code)
+            ? event.code
+            : isRaceExtraKey(code)
+              ? code
+              : null
+        if (activeCode) {
+          event.preventDefault()
+          controller.current?.setLobbyKey(activeCode, true)
+        }
+        return
+      }
+      if (!lobbyMode && event.code === 'KeyE') return
+      const code = mapped(keys, 'City', event.code)
       if (code === 'KeyE') {
         if (!event.repeat) document.getElementById('city-action-pill')?.click()
       } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
@@ -619,8 +656,12 @@ export function App() {
       }
     }
     function keyUp(event: KeyboardEvent) {
-      const code=mapped(keys,raceRunning?'Race':'City',event.code)
-      if (walkKeys.has(code)) controller.current?.setLobbyKey(code, false)
+      const code = mapped(keys, raceRunning ? 'Race' : 'City', event.code)
+      if (walkKeys.has(code)) {
+        controller.current?.setLobbyKey(code, false)
+      } else if (raceRunning && (isRaceExtraKey(event.code) || isRaceExtraKey(code))) {
+        controller.current?.setLobbyKey(isRaceExtraKey(event.code) ? event.code : code, false)
+      }
     }
     function clear() {
       controller.current?.clearLobbyKeys()
@@ -825,41 +866,143 @@ export function App() {
     updateWallet((current) => earn(current, amount))
   }
 
-  function startGrandPrix() {
+  function updateRacePrefs(next: RacePrefs) {
+    setRacePrefs(next)
+    saveSetting(GP_PREFS_KEY, serializeRacePrefs(next))
+  }
+
+  function handleBuyOrEquipPart(id: ChairPartId, price: number) {
+    if (raceParts.owned.includes(id)) {
+      const next = toggleChairPart(raceParts, id)
+      setRaceParts(next)
+      saveSetting(GP_PARTS_KEY, serializeChairParts(next))
+      controller.current?.setRaceEquippedParts?.(next.equipped)
+      return
+    }
+    let purchased = false
+    updateWallet((current) => {
+      const res = spend(current, price)
+      purchased = res.ok
+      return res.wallet
+    })
+    if (!purchased) return
+    const next = buyChairPart(raceParts, id)
+    setRaceParts(next)
+    saveSetting(GP_PARTS_KEY, serializeChairParts(next))
+    controller.current?.setRaceEquippedParts?.(next.equipped)
+  }
+
+  function openRaceEntry() {
+    controller.current?.setRaceEquippedParts?.(raceParts.equipped)
+    setRaceEntryOpen(true)
+  }
+
+  function startGrandPrix(overrideMode?: RaceMode) {
     if (raceRunning) return
+    const activeMode = overrideMode ?? raceMode
+    const activeCup = activeMode === 'cup'
+      ? (cupStandings && cupStandings.raceIndex < 3 ? cupStandings : createCupStandings(6))
+      : null
+    if (activeMode === 'cup' && activeCup) setCupStandings(activeCup)
+    const cupConfig = activeCup ? FESTIVAL_CUP_RACES[activeCup.raceIndex] : null
+
     controller.current?.unlockAudio()
     advanceCity('race')
     awardStamp('race')
     controller.current?.setRaceCoinListener(earnXu)
+    setRaceEntryOpen(false)
     setRaceCard(true)
     setRaceResult(null)
     setRaceRecord(null)
     setRaceHud(null)
     setRaceHintTouched(false)
     setRaceRunning(true)
-    controller.current?.startWheelchairRace().then((result) => {
+
+    const playerColors = appearance.original
+      ? undefined
+      : { jersey: appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor, skin: appearance.skin }
+
+    controller.current?.startWheelchairRace({
+      mode: activeMode,
+      paceClass: racePrefs.paceClass,
+      laps: cupConfig ? cupConfig.laps : 1,
+      nightLighting: cupConfig?.nightLighting,
+      extraLanterns: cupConfig?.extraLanterns,
+      classicEdge: racePrefs.classicEdge,
+      steadyHands: racePrefs.steadyHands,
+      flyover: !reduced,
+      podium: !reduced && activeMode !== 'timeTrial',
+      ghostSamples: activeMode === 'timeTrial' && racePrefs.showGhost ? (raceGhost?.samples ?? null) : null,
+      equippedParts: raceParts.equipped,
+      playerColors,
+      playerAppearance: appearance,
+      seed: 73129 + (cupConfig?.index ?? 0) * 977,
+    }).then((result) => {
       setRaceRunning(false)
       setGameMenuOpen(false)
       setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
-      // A finished race counts toward the touch hint's two-race life.
       const seen = Math.min(2, raceHintSeen + 1)
       setRaceHintSeen(seen)
       saveSetting(raceHintKey, String(seen))
       if (result.aborted || result.seconds <= 0) {
-        // Quit mid-lap or a failed build: coins already picked up stay
-        // earned, but no placement prize and no best time are recorded.
-        // Close the race card too, so quitting returns straight to the
-        // normal walking view instead of leaving the card on screen.
         setRaceCard(false)
         setRaceResult(null)
         setRaceHud(null)
         return
       }
       setRaceResult(result)
-      const prize = racePrizeFor(result)
+      const prize = racePlacementPayout(result)
       if (prize > 0) earnXu(prize)
       if (!raceRecorded(result)) return
+
+      // Daily challenge completion.
+      let dailyReward = 0
+      const today = localDay()
+      const currentDaily = dailyChallengeFor(today)
+      const curDailyState = parseDailyState(readSetting(GP_DAILY_KEY), today)
+      if (!curDailyState.completed && checkDailyChallenge(currentDaily, {
+        place: result.place,
+        xuCount: result.xuCount ?? 0,
+        pinkCarves: result.pinkCarves ?? 0,
+        tricksLanded: result.tricksLanded ?? 0,
+        paceClass: racePrefs.paceClass,
+      })) {
+        dailyReward = currentDaily.rewardXu
+        earnXu(dailyReward)
+        const nextDaily = { day: today, completed: true }
+        setRaceDailyState(nextDaily)
+        saveSetting(GP_DAILY_KEY, serializeDailyState(nextDaily))
+      }
+
+      // Time Trial local ghost.
+      if (activeMode === 'timeTrial' && result.ghostSamples && result.ghostSamples.length > 0) {
+        if (!raceGhost || result.seconds < raceGhost.seconds) {
+          const nextGhost = { seconds: result.seconds, samples: result.ghostSamples }
+          setRaceGhost(nextGhost)
+          saveSetting(GP_GHOST_KEY, serializeGhostRun(nextGhost))
+        }
+      }
+
+      // Festival Cup progression & pace unlock.
+      let cupChampion: string | null = null
+      let unlockedPace: string | null = null
+      if (activeMode === 'cup' && activeCup) {
+        const order = result.order ?? [0, 1, 2, 3, 4, 5]
+        const updatedCup = recordCupRace(activeCup, order)
+        setCupStandings(updatedCup)
+        if (updatedCup.raceIndex >= 3) {
+          const overall = cupOverallPlace(updatedCup.scores, 0)
+          if (overall === 1) {
+            const win = recordCupWin(raceProgress, racePrefs.paceClass)
+            setRaceProgress(win.progress)
+            saveSetting(GP_PROGRESS_KEY, serializeRaceProgress(win.progress))
+            cupChampion = text.race.paces[racePrefs.paceClass]
+            if (win.unlockedClass) unlockedPace = text.race.paces[win.unlockedClass]
+          }
+        }
+      }
+
       const candLap = result.bestLap ?? result.seconds
       const cur = parseBestTime(readSetting(grandPrixBestKey))
       const nextBest = cur
@@ -869,7 +1012,7 @@ export function App() {
       if (newBest) {
         saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
       }
-      setRaceRecord({ prize, best: nextBest, newBest })
+      setRaceRecord({ prize, coins: result.coins ?? 0, best: nextBest, newBest, dailyReward, cupChampion, unlockedPace })
     }).catch(() => {
       setRaceRunning(false)
       setRacePill(false)
@@ -901,7 +1044,7 @@ export function App() {
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, guide: h.guide, rock: h.rock, underwater: h.underwater, countdown: h.countdown, boost: h.boost, speed: h.speed })
+        setRaceHud({ ...h, progress: [...h.progress] })
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
@@ -1730,7 +1873,7 @@ export function App() {
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
       if (!arrived) return
-      if (place === 'race') startGrandPrix()
+      if (place === 'race') openRaceEntry()
     })
   }
 
@@ -1784,7 +1927,7 @@ export function App() {
   // The Arcade session mounts for the whole walk so an online Shared City room
   // keeps syncing behind the Menu and other sheets; its pages render inside
   // the Menu's Arcade tab.
-  const arcadeController = walking && !raceRunning && !raceCard ? controller.current : null
+  const arcadeController = walking && !raceRunning && !raceCard && !raceEntryOpen ? controller.current : null
   const arcade = useArcadeHub({
     game: arcadeController,
     keys,
@@ -1867,7 +2010,7 @@ export function App() {
         advanceCity('deliver')
       }, undefined, 'nursing')
     } else if (atWheelchairRace) {
-      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, startGrandPrix, undefined, 'race')
+      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
     } else if (inHall || onDeck) {
       pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
@@ -2029,7 +2172,7 @@ export function App() {
                   ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],
                   ['dock', text.lobby.shipCourt, text.lobby.dockDetail, goToShipCourt],
                   ['fish', text.lobby.fishingSpot, text.lobby.fishDetail, goFishing],
-                  ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? startGrandPrix : () => goToPlace('race')],
+                  ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? openRaceEntry : () => goToPlace('race')],
                 ] as const).map(([id, label, detail, activate]) => (
                   <button key={id} type="button" onClick={activate}>
                     <span aria-hidden="true" className="activity-icon" data-activity={id} />
@@ -2060,7 +2203,7 @@ export function App() {
           <>
             {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
               <div className="race-countdown" role="status" aria-live="assertive">
-                <div className="race-countdown-inner">
+                <div className="race-countdown-inner" data-push-open={raceHud.pushOffOpen}>
                   <small className="race-countdown-kicker">{text.race.kicker}</small>
                   <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
                   <span className="race-countdown-dots" aria-hidden="true">
@@ -2068,12 +2211,44 @@ export function App() {
                       <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
                     ))}
                   </span>
-                  <small>{text.race.countdown}</small>
+                  <small>{raceHud.pushOffOpen ? text.race.pushOffCue : text.race.countdown}</small>
                 </div>
               </div>
             )}
-            <RaceHud text={text} hud={raceHud} hint={!desktop && raceHintSeen < 2 && !raceHintTouched} xu={wallet.xu} delta={coinDelta} onPause={openGameMenu} />
+            <RaceHud
+              text={text}
+              hud={raceHud}
+              hint={!desktop && raceHintSeen < 2 && !raceHintTouched}
+              xu={wallet.xu}
+              delta={coinDelta}
+              playerColor={playerRaceColor}
+              onPause={openGameMenu}
+              onUseItem={() => controller.current?.useRaceItem?.()}
+              onSkipFlyover={() => controller.current?.skipRaceFlyover?.()}
+              onRearView={(down) => controller.current?.setRaceRearView?.(down)}
+            />
           </>
+        )}
+        {chrome.overlay === 'raceEntry' && (
+          <RaceEntrySheet
+            open
+            text={text}
+            xu={wallet.xu}
+            mode={raceMode}
+            prefs={racePrefs}
+            progress={raceProgress}
+            best={parseBestTime(readSetting(grandPrixBestKey))}
+            ghostSeconds={raceGhost?.seconds ?? null}
+            cupStandings={cupStandings}
+            daily={dailyChallenge}
+            dailyState={raceDailyState}
+            parts={raceParts}
+            onModeChange={(m) => { setRaceMode(m); if (m === 'cup') setCupStandings(createCupStandings(6)) }}
+            onPrefsChange={updateRacePrefs}
+            onBuyOrEquipPart={handleBuyOrEquipPart}
+            onStart={() => startGrandPrix()}
+            onClose={() => setRaceEntryOpen(false)}
+          />
         )}
         {chrome.overlay === 'nursing' && (
           <Sheet open onClose={() => setNursingOpen(false)} title={text.nursing.title} closeLabel={text.nursing.aria}>
@@ -2090,6 +2265,12 @@ export function App() {
             <div className="race-result-place">
               <span className="race-result-rank">{text.race.rank(racePlace)}</span>
             </div>
+            {raceRecord?.cupChampion && (
+              <p className="race-result-best" role="status">
+                <strong>🏆 {text.race.cupChampion(raceRecord.cupChampion)}</strong>
+                {raceRecord.unlockedPace ? ` · ${text.race.unlockedBanner(raceRecord.unlockedPace)}` : ''}
+              </p>
+            )}
             {raceRecord && (
               <dl className="race-result-stats">
                 <div>
@@ -2100,7 +2281,24 @@ export function App() {
                   <dt>{text.race.rewardLabel}</dt>
                   <dd>{text.race.coins(raceRecord.prize)}</dd>
                 </div>
+                {raceRecord.coins > 0 && (
+                  <div>
+                    <dt>{text.race.pickedUpLabel}</dt>
+                    <dd>{text.race.coins(raceRecord.coins)}</dd>
+                  </div>
+                )}
+                {(raceRecord.dailyReward ?? 0) > 0 && (
+                  <div>
+                    <dt>{text.race.dailyTitle}</dt>
+                    <dd>+{raceRecord.dailyReward} Xu</dd>
+                  </div>
+                )}
               </dl>
+            )}
+            {raceMode === 'cup' && cupStandings && (
+              <p className="race-result-best" role="status">
+                {text.race.cupStandingsTitle}: {text.race.cupProgress(Math.min(3, cupStandings.raceIndex), cupStandings.scores[0])}
+              </p>
             )}
             {raceRecord?.best && (
               <p className="race-result-best" role="status">
@@ -2109,7 +2307,9 @@ export function App() {
             )}
             <p className="race-result-desc">{text.race.desc(racePlace)}</p>
             <div className="race-result-actions">
-              <button type="button" className="primary" onClick={() => { setRaceCard(false); startGrandPrix() }}>{text.race.playAgain}</button>
+              <button type="button" className="primary" onClick={() => { setRaceCard(false); startGrandPrix() }}>
+                {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
+              </button>
               <button type="button" className="mode-secondary" onClick={() => { setRaceCard(false); controller.current?.clearRaceFx?.() }}>
                 {text.race.thanks}
               </button>

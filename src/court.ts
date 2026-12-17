@@ -29,6 +29,8 @@ import { makeAthlete } from './athlete'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
 import { makeCourtAudio, type FishingSound } from './audio'
+import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
+import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
 import { makeGiantShuttle } from './giantShuttle'
@@ -110,19 +112,24 @@ export type GameController = {
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
-  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
+  startWheelchairRace: (opts?: RaceStartOptions) => Promise<RaceResult>
   quitWheelchairRace: () => void
   setRacePaused?: (paused: boolean) => void
   clearRaceFx?: () => void
   stepRaceFxIdle?: () => void
   setRaceUnderwaterAudio: (underwater: boolean) => void
   boostWheelchairRace: () => void
+  triggerRaceAction?: () => void
+  useRaceItem?: () => void
+  skipRaceFlyover?: () => void
+  setRaceRearView?: (down: boolean) => void
+  setRaceEquippedParts?: (parts: readonly ChairPartId[]) => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
   setCemeteryIncense?: (mask: number) => void
   releaseCemeteryFloat?: () => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; guide: string; rock: boolean; underwater: boolean; countdown: number; boost: boolean; speed: number } | null
+  raceHud: () => CityRaceHudState | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
@@ -439,6 +446,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
     callbacks.onFishingSpot)
+  lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -1400,7 +1408,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (menuPaused) {
       if (needsRender) {
         needsRender = false
-        scene.render()
+        if (inLobby) {
+          if (lobbyReady) lobby.renderFrozen()
+        } else {
+          scene.render()
+        }
       }
       return
     }
@@ -1628,6 +1640,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       audio.setMuffled(underwater)
     },
     boostWheelchairRace: lobby.boostWheelchairRace,
+    triggerRaceAction: lobby.triggerRaceAction,
+    useRaceItem: lobby.useRaceItem,
+    skipRaceFlyover: lobby.skipRaceFlyover,
+    setRaceRearView: lobby.setRaceRearView,
+    setRaceEquippedParts: lobby.setRaceEquippedParts,
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
