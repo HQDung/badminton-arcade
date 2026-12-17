@@ -21,6 +21,7 @@ import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMe
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { CityUi, cityStopHasAction } from './cityUi'
+import { PhoService } from './PhoService'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { shellChrome } from './shellUi'
 import { ClubSession } from './ClubSession'
@@ -263,6 +264,7 @@ export function App() {
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
+  const [phoActive, setPhoActive] = useState(false)
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
   const [wallet, setWallet] = useState<Wallet>(() => {
     const saved = readSetting(xuStorageKey)
@@ -391,6 +393,7 @@ export function App() {
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
+  const showLobbyChrome = chrome.lobby && !phoActive
   const showMenu = chrome.overlay === 'menu'
   // The gate sheet shows only the Play pane; the Menu shows the four tabs.
   const gateOnly = courtOpen && !(gameMenuOpen && !inRace)
@@ -605,6 +608,10 @@ export function App() {
   }, [])
 
   useEffect(() => {
+    if (!walking && phoActive) setPhoActive(false)
+  }, [walking, phoActive])
+
+  useEffect(() => {
     if (!chrome.lobby) releaseLobbyLook()
   }, [chrome.lobby])
 
@@ -647,7 +654,7 @@ export function App() {
       const code = mapped(keys, 'City', event.code)
       if (code === 'KeyE') {
         if (!event.repeat) document.getElementById('city-action-pill')?.click()
-      } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
+      } else if (code === 'KeyM' && lobbyMode && !phoActive && !event.repeat) {
         event.preventDefault()
         openMenu()
       } else if (walkKeys.has(code)) {
@@ -689,7 +696,7 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen, phoActive])
 
   useEffect(() => {
     courtGesture.current = null
@@ -864,6 +871,29 @@ export function App() {
   function earnXu(amount: number) {
     if (amount <= 0) return
     updateWallet((current) => earn(current, amount))
+  }
+
+  function stopPhoInput() {
+    joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.stopLobbyWalk()
+    releaseLobbyLook()
+  }
+
+  function startPhoService() {
+    if (phoActive || !controller.current?.enterPhoShift()) return
+    stopPhoInput()
+    finishOnboard()
+    setCityOverlay(null)
+    setPhoActive(true)
+  }
+
+  function leavePhoService() {
+    stopPhoInput()
+    controller.current?.leavePhoShift()
+    setPhoActive(false)
   }
 
   function updateRacePrefs(next: RacePrefs) {
@@ -1458,7 +1488,7 @@ export function App() {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (!shouldRequestLook(inputMode, !chrome.lobby, lobbyLook,
+    if (!shouldRequestLook(inputMode, !chrome.lobby || phoActive, lobbyLook,
       typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
     lookDenied.current = false
     try {
@@ -1935,6 +1965,7 @@ export function App() {
     text,
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
+      if (phoActive) return
       lastMenuTab.current = 'arcade'
       setMenuTab('arcade')
       setGameMenuOpen(true)
@@ -1949,7 +1980,7 @@ export function App() {
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
   const arcadeRoom = arcade.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
-  const roomChip = chrome.roomChip ? (
+  const roomChip = chrome.roomChip && !phoActive ? (
     courtRoom ? (
       <div className="room-chip-wrap">
         <button type="button" className="room-chip" data-in-room="true" data-room-kind="court"
@@ -1991,7 +2022,7 @@ export function App() {
     </button>
   )
   let pill: React.ReactNode = null
-  if (chrome.pill && !stopHasOwnPill) {
+  if (chrome.pill && !phoActive && !stopHasOwnPill) {
     if (trip) {
       pill = pillButton(<><CloseIcon /> {text.lobby.goingTo(trip.label)}</>, undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
     } else if (atFishingSpot) {
@@ -2024,10 +2055,10 @@ export function App() {
   // Distances in the pill follow the player while walking; the map tab
   // measures once when opened.
   useEffect(() => {
-    if (!chrome.pill || !questStop || stopHasOwnPill || trip) return
+    if (!chrome.pill || phoActive || !questStop || stopHasOwnPill || trip) return
     const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
     return () => window.clearInterval(id)
-  }, [chrome.pill, questStop, stopHasOwnPill, trip])
+  }, [chrome.pill, phoActive, questStop, stopHasOwnPill, trip])
 
   // The desktop hint shows until the first time the Menu opens.
   useEffect(() => {
@@ -2045,7 +2076,7 @@ export function App() {
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
-        <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen}
+        <ClubSession controller={controller} visible={showLobbyChrome} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen}
           chip={!roomChipPeer} />
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
@@ -2076,13 +2107,13 @@ export function App() {
           ))}
         </header>}
         <div className="hud-tools">
-          {chrome.menuButton && (
+          {chrome.menuButton && !phoActive && (
             <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
               aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
               <MenuIcon />
             </button>
           )}
-          {walking && chrome.wallet && !raceRunning && (
+          {walking && chrome.wallet && !raceRunning && !phoActive && (
             <div className="coin-hud">
               <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
                 <CoinIcon />
@@ -2144,16 +2175,17 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && desktopHint && showLobbyChrome && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
-            <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
+            {!phoActive && <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
               visible={chrome.city}
               chrome={chrome.lobby}
               suppressPill={trip !== null}
               overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
               onOverlay={setCityOverlay}
               onBuy={handleBuyItem}
+              onPhoShift={startPhoService}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
               onWish={() => { handleSpend(1); awardStamp('wish') }}
@@ -2162,8 +2194,10 @@ export function App() {
               onToast={notify}
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
-              stamps={stampBook} />
-            {chrome.lobby && !trip && !inHall && !onDeck && (
+              stamps={stampBook} />}
+            {phoActive && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu}
+              onExit={leavePhoService} onBlockInput={stopPhoInput} />}
+            {showLobbyChrome && !trip && !inHall && !onDeck && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
                 {([
                   ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],
@@ -2193,7 +2227,7 @@ export function App() {
             )}
           </div>
         )}
-        {walking && chrome.toast && toast && (
+        {walking && chrome.toast && toast && !phoActive && (
           <div className="city-toast" role="status" key={toast.id}>{toast.text}</div>
         )}
         {chrome.racing && (

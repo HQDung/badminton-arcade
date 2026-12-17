@@ -1,3 +1,5 @@
+import { phoKitchen, phoTables, type PhoShift } from './phoShift'
+import { posePhoCustomer } from './phoScene.hot'
 import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './raceView.hot'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -456,18 +458,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const walkers: { root: TransformNode; x0: number; x1: number; z0: number; z1: number; speed: number; phase: number }[] = []
   function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
     const root = new TransformNode('city resident', scene)
-    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
-      const mesh = geometry.box('resident part', px, py, pz, w, h, d, residentMat(hex))
+    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number, name = 'resident part') => {
+      const mesh = geometry.box(name, px, py, pz, w, h, d, residentMat(hex))
       mesh.parent = root
       return mesh
     }
-    part(pants, -0.14, 0.38, 0, 0.22, 0.76, 0.28)
-    part(pants, 0.14, 0.38, 0, 0.22, 0.76, 0.28)
-    part('#3c4148', -0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
-    part('#3c4148', 0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
+    part(pants, -0.14, 0.38, 0, 0.22, 0.76, 0.28, 'resident left leg')
+    part(pants, 0.14, 0.38, 0, 0.22, 0.76, 0.28, 'resident right leg')
+    part('#3c4148', -0.14, 0.07, 0.06, 0.24, 0.14, 0.36, 'resident left shoe')
+    part('#3c4148', 0.14, 0.07, 0.06, 0.24, 0.14, 0.36, 'resident right shoe')
     part(shirt, 0, 1.02, 0, 0.56, 0.56, 0.32)
     part(skinTone, -0.35, 0.96, 0, 0.16, 0.5, 0.18)
-    part(skinTone, 0.35, 0.96, 0, 0.16, 0.5, 0.18)
+    part(skinTone, 0.35, 0.96, 0, 0.16, 0.5, 0.18, 'resident right arm')
     part(skinTone, 0, 1.48, 0, 0.4, 0.4, 0.36)
     part(hairTone, 0, 1.68, -0.02, 0.42, 0.12, 0.38)
     root.position.set(x, 0, z)
@@ -563,28 +565,65 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     walker(-47.2, 18.2, 23.2, '#e8d27a', '#4b5f7d', 0.5, 1.2)
   }
 
-  // Quán phở: tables, stools, a steaming pot and the cook.
+  // The existing shop uses the same voxel dinnerware for table service and pickup.
+  function phoBowl() {
+    const root = new TransformNode('pho dinnerware', scene)
+    const base = geometry.box('pho bowl base', 0, 0.045, 0, 0.25, 0.09, 0.25, residentMat('#e8e2d2'))
+    const rim = geometry.box('pho bowl rim', 0, 0.11, 0, 0.35, 0.07, 0.35, residentMat('#f2e6cf'))
+    const soup = geometry.box('pho bowl broth', 0, 0.15, 0, 0.29, 0.025, 0.29, residentMat('#b47943'))
+    base.parent = rim.parent = soup.parent = root
+    extra.push(base, rim, soup)
+    root.setEnabled(false)
+    return root
+  }
+  const phoCarry = phoBowl()
+  const phoResidents = phoTables.map(({ x, z }, i) => {
+    block('#a9704a', x, 0.72, z, 1.0, 0.1, 0.86)
+    block('#8a5a3b', x, 0.36, z, 0.18, 0.72, 0.18)
+    block('#5d4029', x - 0.75, 0.25, z, 0.38, 0.50, 0.40)
+    block('#5d4029', x, 0.25, z + 0.65, 0.38, 0.50, 0.40)
+    block('#f2e6cf', x, 0.79, z, 0.7, 0.04, 0.52)
+    signs.push(gymSign(scene, geometry, String(i + 1), '#ffe1b3', x + 0.25, 1.02, z + 0.25, 0.33, 0.31, 0))
+    const root = person(x - 0.75, z, ['#9ec5ca', '#d8a777', '#a5b88c'][i], '#3c4148')
+    root.setEnabled(false)
+    const parts = root.getChildMeshes()
+    const legs = parts.filter((mesh) => mesh.name.endsWith(' leg'))
+    const shoes = parts.filter((mesh) => mesh.name.endsWith(' shoe'))
+    const arm = parts.find((mesh) => mesh.name === 'resident right arm')!
+    const meal = phoBowl()
+    meal.position.set(x - 0.26, 0.81, z)
+    return { root, legs, shoes, arm, meal }
+  })
   {
-    const room = interiorOf('pho')
-    for (const [x, z] of [[-43.6, 19.5], [-39.7, 19.5], [-43.6, 23.0]] as const) {
-      block('#a9704a', x, 0.62, z, 1.0, 0.1, 0.8)
-      block('#8a5a3b', x, 0.31, z, 0.18, 0.62, 0.18)
-      for (const side of [-1, 1]) {
-        block('#5d4029', x + side * 0.72, 0.28, z, 0.3, 0.56, 0.3)
-        block('#5d4029', x, 0.28, z + side * 0.58, 0.3, 0.56, 0.3)
+    for (const [index, { id, x, z }] of phoKitchen.entries()) {
+      block('#8a5a3b', x, 1.02, z, 0.92, 0.1, 1.34)
+      block('#6d675e', x, 0.5, z, 0.82, 1, 1.23)
+      if (id === 'assembly') {
+        for (const [offset, tint] of [[-0.4, '#cf846b'], [0, '#9f5d49'], [0.4, '#7f9453']] as const) {
+          block('#e8e2d2', x, 1.11, z + offset, 0.63, 0.12, 0.32)
+          block(tint, x, 1.18, z + offset, 0.50, 0.04, 0.23)
+        }
+      } else {
+        block('#9aa3a0', x, 1.3, z, 0.65, 0.46, 0.7)
+        block(id === 'broth' ? '#b47943' : '#c5dade', x, 1.54, z, 0.57, 0.03, 0.6)
+        block('#e8e2d2', x, 1.32, z + 0.37, 0.3, 0.10, 0.13)
       }
-      block('#f2e6cf', x, 0.72, z, 0.7, 0.04, 0.52)
-      block('#e8e2d2', x - 0.2, 0.78, z, 0.16, 0.12, 0.16)
+      signs.push(gymSign(scene, geometry, ['A', 'B', 'C'][index], '#ffe1b3', x + 0.1, 1.8, z + 0.3, 0.38, 0.34, 0))
+      lamp(x + 0.8, z)
     }
-    block('#8a5a3b', -43.5, 1.02, 20.8, 2.8, 0.1, 0.6)
-    block('#6d675e', -43.5, 0.5, 20.8, 2.6, 1.0, 0.5)
-    block('#9aa3a0', -42.6, 1.3, 20.8, 0.7, 0.46, 0.7)
-    block('#e8e2d2', -42.6, 1.58, 20.8, 0.72, 0.1, 0.72)
-    block('#f4efe3', -42.6, 1.85, 20.8, 0.2, 0.5, 0.2, windows)
-    person(-43.5, 19.9, '#d9a27c', '#f2e6cf', Math.PI)
-    lamp(-41.5, 20.4)
-    lamp(-43.4, 22.6)
-    walker(-39.9, 18.6, 22.6, '#cfe2f3', '#3c4148', 0.42, 2.4)
+    person(-43.15, 22.6, '#d9a27c', '#f2e6cf', Math.PI / 2)
+    lamp(-41.5, 22.6)
+  }
+
+  function showPhoShift(shift: PhoShift | null) {
+    phoCarry.setEnabled(shift?.bowl.stage === 'noodles' || shift?.bowl.stage === 'assembled' || shift?.bowl.stage === 'ready')
+    for (let i = 0; i < phoResidents.length; i++) {
+      const resident = phoResidents[i]
+      const customer = shift?.customers[i] ?? null
+      resident.root.setEnabled(customer !== null)
+      resident.meal.setEnabled(customer?.phase === 'eating')
+      if (customer && shift) posePhoCustomer(resident, phoTables[i], customer, shift.elapsed)
+    }
   }
 
   // Viện dưỡng lão: a bright day room full of elders — a long dining table in
@@ -3938,6 +3977,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     racers,
     raceRoot,
     landing: cityLanding,
+    phoCarry,
+    showPhoShift,
     startRace,
     quitRace,
     setRacePaused,

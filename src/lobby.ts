@@ -1,3 +1,4 @@
+import { phoStart, type PhoShift } from './phoShift'
 import { aimRaceView, raceView } from './raceView.hot'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
@@ -1173,6 +1174,33 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function enterPhoShift() {
+    if (!walkway || !open) return false
+    stopWalking()
+    skipIntro()
+    placePlayer(phoStart)
+    look = 0
+    walkway.phoCarry.parent = player
+    walkway.phoCarry.position.set(0.24, 1.02, -0.42)
+    detectLocation()
+    frame()
+    dirty = true
+    return true
+  }
+
+  function leavePhoShift() {
+    stopWalking()
+    placePlayer(cityStops.pho)
+    detectLocation()
+    frame()
+    dirty = true
+  }
+
+  function showPhoShift(shift: PhoShift | null) {
+    walkway?.showPhoShift(shift)
+    dirty = true
+  }
+
   function dispose() {
     disposed = true
   }
@@ -1188,7 +1216,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
   }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
 
-  return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
+  return { enterPhoShift, leavePhoShift, showPhoShift, social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),

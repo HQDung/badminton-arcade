@@ -29,6 +29,7 @@ type CityUiProps = {
   quest: QuestState
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
+  onPhoShift?: () => void
   onAdvance: (step: QuestStepId) => void
   onWish: () => void
   onFish: (xu: number) => void
@@ -52,7 +53,7 @@ type CityUiProps = {
 }
 
 export function CityUi({
-  stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
+  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
   text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps,
@@ -343,6 +344,13 @@ export function CityUi({
             )}
           </div>
         ))}
+
+        {stop === 'pho' && onPhoShift && (
+          <div className="pho-entry">
+            <p>{text.phoShift.intro}</p>
+            <button className="primary" type="button" onClick={onPhoShift}>{text.phoShift.start}</button>
+          </div>
+        )}
 
         {stop === 'pho' && (
           <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>

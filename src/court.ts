@@ -1,3 +1,4 @@
+import type { PhoShift } from './phoShift'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { bounceHeight, flagWind, frameMotion, netWave, readyDip, recoil } from './courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
@@ -136,6 +137,9 @@ export type GameController = {
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
   getPlayerPosition: () => { x: number; z: number }
+  enterPhoShift: () => boolean
+  leavePhoShift: () => void
+  showPhoShift: (shift: PhoShift | null) => void
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1655,6 +1659,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopLobbyWalk: lobby.stopWalking,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    enterPhoShift: lobby.enterPhoShift,
+    leavePhoShift: lobby.leavePhoShift,
+    showPhoShift: lobby.showPhoShift,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {
