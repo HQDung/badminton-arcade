@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  abandonPrayer, acceptJob, keeperItems, lampOilSeconds, perkItemIds, perksFrom, cemeteryNightGraves, lightGrave, newNight, nightEmber, nightKeep, nightLength, nightReward,
+  abandonPrayer, acceptJob, startNight, keeperItems, lampOilSeconds, perkItemIds, perksFrom, cemeteryNightGraves, lightGrave, newNight, nightEmber, nightKeep, nightLength, nightReward,
   nightRate, nightSmoke, prayGrave, takeNightIncense, tickNight, touchByGhost, useTalisman, wipeGrave,
 } from './cemeteryNight'
 
@@ -107,6 +107,17 @@ describe('cemetery night rules', () => {
     const owned = { 'nhang-tram': 2, 'bua-du': 1, 'nuoc-cam': 5 }
     expect(perksFrom(owned)).toEqual({ incense: true, oil: false, charm: true })
     expect(perkItemIds(perksFrom(owned))).toEqual(['nhang-tram', 'bua-du'])
+  })
+
+  it('uses bought items up once: a second tap on "begin" neither restarts nor spends more', () => {
+    const owned = { 'nhang-tram': 1, 'dau-den': 1 }
+    const first = startNight(newNight(), owned)
+    expect(first.used).toEqual(['nhang-tram', 'dau-den'])
+    expect(first.state.phase).toBe('night')
+    const again = startNight(first.state, owned)
+    expect(again.used).toEqual([])
+    expect(again.state).toBe(first.state)
+    expect(startNight(newNight(), {}).used).toEqual([])
   })
 
   it('caps how hard the night can burn', () => {

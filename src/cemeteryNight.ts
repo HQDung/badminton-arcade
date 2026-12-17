@@ -155,3 +155,11 @@ export function nightKeep(state: NightState): number[] {
 export function abandonPrayer(state: NightState): NightState {
   return touchByGhost(state, false)
 }
+
+// Begin the night with whatever the visitor bought. A second tap (the night is
+// already on) changes nothing and uses nothing up.
+export function startNight(state: NightState, owned: Owned): { state: NightState; used: string[] } {
+  if (state.phase === 'night') return { state, used: [] }
+  const perks = perksFrom(owned)
+  return { state: acceptJob(state, perks), used: perkItemIds(perks) }
+}

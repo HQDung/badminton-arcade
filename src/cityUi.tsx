@@ -9,7 +9,7 @@ import {
   newCemeteryFloats, releaseFloat, type CemeteryFloats,
 } from './cemetery'
 import {
-  abandonPrayer, acceptJob, cemeteryNightGraves, keeperItems, perkItemIds, perksFrom, lightGrave, newNight, nightEmber, nightGraveAt, nightKeep, nightReward,
+  abandonPrayer, acceptJob, cemeteryNightGraves, keeperItems, startNight, lightGrave, newNight, nightEmber, nightGraveAt, nightKeep, nightReward,
   nightSmoke, prayGrave, takeNightIncense, tickNight, touchByGhost, useTalisman, wipeGrave, type NightState,
 } from './cemeteryNight'
 import {
@@ -166,6 +166,9 @@ export function CityUi({
   }, [stop, chrome])
 
   useEffect(() => {
+    // Walking off the island mid-night counts as leaving: the freed graves stay freed.
+    const unfinished = nightRef.current
+    if (unfinished && unfinished.phase === 'night') keptRef.current = nightKeep(unfinished)
     onOverlay(null)
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
@@ -450,9 +453,10 @@ export function CityUi({
   function acceptNow() {
     const live = nightRef.current
     if (!live) return
-    const perks = perksFrom(owned)
-    commitNight(acceptJob(live, perks))
-    for (const id of perkItemIds(perks)) onUse?.(id)
+    const begun = startNight(live, owned)
+    if (begun.state === live) return
+    commitNight(begun.state)
+    for (const id of begun.used) onUse?.(id)
     setKeeperOpen(false)
     keeperArmed.current = false
   }

@@ -404,6 +404,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightHurt = 0
   let nightCharm = false
   let nightPhase = 'idle'
+  const nightScratch = new Vector3()
   let nightWrongSeq = 0
   let nightDawnAt = 0
   type NightSpook = {
@@ -5510,8 +5511,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       nightCharmModel.setEnabled(show)
       if (show) {
         const cam = scene.activeCamera
-        const right = cam ? cam.getDirection(Vector3.Right()) : Vector3.Right()
-        nightCharmModel.position.set(x + right.x * 0.5, 1.15, z + right.z * 0.5)
+        // A reused scratch vector: nothing is allocated per frame for the charm.
+        if (cam) cam.getDirectionToRef(Vector3.RightReadOnly, nightScratch)
+        else nightScratch.copyFrom(Vector3.RightReadOnly)
+        nightCharmModel.position.set(x + nightScratch.x * 0.5, 1.15, z + nightScratch.z * 0.5)
         nightCharmModel.rotation.y = still ? 0 : Math.sin(t * 1.8) * 0.5
         nightCharmModel.rotation.z = still ? 0 : Math.sin(t * 2.3) * 0.12
       }
