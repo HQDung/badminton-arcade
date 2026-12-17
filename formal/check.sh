@@ -29,9 +29,12 @@ trap 'rm -rf "$work"' EXIT
 
 cp "$here/PvpRoom.tla" "$here/PvpRoom.cfg" "$work/"
 
-out="$(cd "$work" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -config "PvpRoom.cfg" -workers 1 -metadir "$work/meta" PvpRoom.tla 2>&1)"
+status=0
+out="$(cd "$work" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -config "PvpRoom.cfg" -workers 1 -metadir "$work/meta" PvpRoom.tla 2>&1)" || status=$?
 echo "$out" | tail -12
-if ! grep -q "Model checking completed. No error has been found." <<<"$out"; then
-  echo "TLC did not finish cleanly." >&2
-  exit 1
+if [[ "$status" -eq 0 ]] && grep -q "Model checking completed. No error has been found." <<<"$out"; then
+  exit 0
 fi
+echo "$out" | grep -E '^Error:|violated|Model checking completed' | head -20 >&2 || true
+echo "TLC did not finish cleanly." >&2
+exit 1
