@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { pondRun } from './fishing'
-import { diveMs, tapBoss, castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
+import { lineLoad, diveMs, tapBoss, castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
 import { pondStars } from './pond.hot'
 import { bossSwimX, pinDuration, useTool } from './voyage.hot'
 import { requiredPull, upcomingPull } from './voyageBoss.hot'
@@ -227,4 +227,78 @@ it.each([[250, 'perfect'], [260, 'good'], [590, 'good'], [600, null]])('grades a
   stepFishing(run, 10)
   expect(run.releaseGrade).toBe(grade)
   expect(run.slips).toBe(grade ? 0 : 1)
+})
+
+function checkIdlePull(run: ReturnType<typeof fight>) {
+  expect(run.releasedAt).toBeUndefined()
+  expect(fishingFightCue(run)).toBe('pull')
+  for (let i = 0; i < 20; i++) {
+    for (const delay of [0, 38, 82, 115]) {
+      expect(Number.isFinite(lineLoad(run, delay))).toBe(true)
+    }
+    stepFishing(run, 10)
+  }
+}
+
+it.each([4, 12, 20, 32, 40, 48, 56, 64, 68, 76, 92, 100])('keeps idle pull finite on boss %i', stage => {
+  checkIdlePull(fight(stage))
+})
+
+it.each([20, 48, 56, 68, 76, 92, 100])('keeps idle pull finite after rehook on boss %i', stage => {
+  const run = fight(stage)
+  cleanPull(run)
+  cleanPull(run)
+  stepFishing(run, diveMs)
+  expect(tapBoss(run, 0, 0, 1)).toBe(true)
+  stepFishing(run, run.beatAt - run.motion)
+  checkIdlePull(run)
+})
+
+it.each([4, 12, 20, 32, 40, 48, 56, 64, 68, 76, 92, 100])('eases the first clean transition on boss %i', async stage => {
+  const { hookBlend } = await import('./fishingArt.hot')
+  const run = fight(stage)
+  const cycle = fightCycle(run)
+  for (let i = 0; i < cycle + 20 && !run.cleanBeats; i += 10) {
+    run.held = fishingFightCue(run) === 'pull'
+    stepFishing(run, 10)
+  }
+  expect(run.cleanBeats).toBe(1)
+  expect(hookBlend(run)).toBe(0)
+  stepFishing(run, 180)
+  expect(hookBlend(run)).toBeCloseTo(.5)
+  stepFishing(run, 180)
+  expect(hookBlend(run)).toBe(1)
+})
+
+it.each([4, 12, 20, 32, 40, 48, 56, 64, 68, 76, 92, 100])('winds up from contact and first pull on boss %i', async stage => {
+  const { hookBlend } = await import('./fishingArt.hot')
+  const run = pondRun(10, fresh, stage)
+  const boss = run.fish[0]
+  boss.offset = boss.speed = 0
+  run.fish = [boss]
+  castFishing(run)
+  while (run.phase === 'cast') stepFishing(run, 10)
+  expect(run.phase).toBe('fight')
+  function checkStart(run: ReturnType<typeof fight>) {
+    for (const at of [run.fightAt, run.beatAt]) {
+      stepFishing(run, at - run.motion)
+      const x = run.hookX, y = run.hookY
+      stepFishing(run, 10)
+      const blend = hookBlend(run)
+      expect(run.settleX).toBe(x)
+      expect(run.settleY).toBe(y)
+      expect(Math.hypot(run.hookX - x, run.hookY - y) * blend).toBeLessThan(1)
+      stepFishing(run, 170)
+      expect(hookBlend(run)).toBe(1)
+    }
+  }
+  checkStart(run)
+  if ([20, 48, 56, 68, 76, 92, 100].includes(stage)) {
+    const resumed = fight(stage)
+    cleanPull(resumed)
+    cleanPull(resumed)
+    stepFishing(resumed, diveMs)
+    expect(tapBoss(resumed, 0, 0, 1)).toBe(true)
+    checkStart(resumed)
+  }
 })

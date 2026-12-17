@@ -152,6 +152,12 @@ export type FishingRun = {
   missSide: number
   missGap: number
   guided: boolean
+  pullWeight?: number
+  releasedAt?: number
+  settleAt?: number
+  settleMs?: number
+  settleX?: number
+  settleY?: number
   held: boolean
   fightAt: number
   landAt: number
@@ -200,6 +206,8 @@ function startFight(run: FishingRun, hooked: Fish) {
   }
   run.releaseGrade = null
   run.lessonWait = 0
+  run.releasedAt = undefined
+  run.settleAt = undefined
   run.fightAt = run.motion
   run.beatAt = run.motion + (run.guided ? 2300 : biteMs)
   if (!voyage?.rehookUntil && !voyage?.resumePull) run.pulled = run.slips = run.beats = run.cleanBeats = 0
@@ -898,6 +906,7 @@ function positionBoss(run: FishingRun, strain: number, remaining: number) {
   const weight = Math.min(1, out / 140)
   const margin = run.voyage ? 84 : 0
   run.hookX = Math.max(margin, Math.min(fishingWidth - margin, rodX + Math.sin(run.angle) * out + tug * weight))
+  run.pullWeight = Math.min(1, Math.hypot(tug, dive) * weight / 100)
   run.hookY = rodY + Math.cos(run.angle) * out + dive * weight
 }
 
@@ -982,8 +991,18 @@ function updateFishing(run: FishingRun, delta: number) {
   }
   if (run.phase === 'fight') {
     moveFreeFish(run)
+    const beat = run.beats
     updateFight(run, delta)
     if (run.phase === 'fight') {
+      // Contact coordinates are finalized after startFight. Sample them before the first tug.
+      const contact = run.settleAt === undefined
+      const firstPull = run.settleAt === run.fightAt && run.motion > run.beatAt
+      if (run.stage && (contact || firstPull || run.beats !== beat)) {
+        run.settleAt = contact ? run.fightAt : firstPull ? run.beatAt : run.motion
+        run.settleMs = contact || firstPull ? 180 : 360
+        run.settleX = run.hookX
+        run.settleY = run.hookY
+      }
       const strain = fishingFightCue(run) === 'release' ? 12 * Math.sin((run.motion - run.beatAt) / 130) : 0
       positionBoss(run, strain, 1)
     }
@@ -1184,4 +1203,30 @@ export function stepFishing(run: FishingRun, delta: number) {
       }
     } else if (run.phase === 'aim' && run.started) updateSchool(run)
   }
+}
+
+// Presentation only. Delays sample the same motion clock even after a dropped frame.
+export function lineLoad(run: FishingRun, delay = 0): number {
+  const now = run.motion - delay
+  if (run.phase === 'celebrate' || run.feedback === 'escaped' && !run.caught) {
+    const age = Math.max(0, now - run.feedbackAt)
+    return Math.exp(-age / 145) * Math.cos(age / 52)
+  }
+  if (!run.caught) return 0
+  if (run.phase === 'land') {
+    const lift = Math.min(1, Math.max(0, (now - run.landAt) / 260))
+    return .18 + .58 * lift * lift * (3 - 2 * lift)
+  }
+  if (run.phase !== 'fight') return .28 + .12 * Math.sin(now / 48)
+  const age = Math.max(0, now - run.fightAt)
+  const cue = fishingFightCue(run)
+  if (cue === 'bite') return .38 + .85 * Math.sin(Math.min(Math.PI, age / 95))
+  if (!run.held && run.releasedAt !== undefined && now >= run.releasedAt) {
+    const free = now - run.releasedAt
+    return .18 + (cue === 'release' ? .92 : .46) * Math.exp(-free / 175) * Math.cos(free / 57)
+  }
+  if (cue === 'release') return run.strained ? 1.24 : 1.08 + .12 * Math.sin(now / 32)
+  const period = run.caught.kind === 'tuna' ? 66 : run.caught.kind === 'whale' ? 201 : 115
+  const surge = Math.sin((now - run.beatAt) / period + run.beats)
+  return (run.held ? .46 : .18) + .18 * (run.pullWeight ?? 0) + .3 * surge * surge + (bossWarning(run) ? .28 : 0)
 }

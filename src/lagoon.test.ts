@@ -394,3 +394,16 @@ it.each([20, 24])('shows only blocked badges for availability in map %i', number
   draw()
   expect(arc).toHaveBeenCalledExactlyOnceWith(10, -8, 3.5, 0, 2 * Math.PI)
 })
+
+it('keeps the crane outlet on the same pivot radius under load and recoil', async () => {
+  const { craneShiftX, craneShiftY, rodLayout } = await import('./rodArt.hot')
+  const rig = rodLayout[1]
+  const dx = (14 + rig.tipX * 32) * rig.size / 128
+  const dy = (-2 - rig.tipZ * 32) * rig.size / 128
+  for (const angle of [-.06, 0, .22, .27]) {
+    const x = dx + craneShiftX(angle)
+    const y = dy + craneShiftY(angle)
+    expect(Math.hypot(x, y)).toBeCloseTo(Math.hypot(dx, dy), 6)
+    expect(Math.atan2(y, x) - Math.atan2(dy, dx)).toBeCloseTo(angle, 6)
+  }
+})

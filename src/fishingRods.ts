@@ -1,4 +1,4 @@
-import { rewardStages } from './adventure'
+import { rewardStages, stageNumber } from './adventure'
 
 export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine'] as const
 export const rodCells = [6, 7, 8, 9, 10, 11] as const
@@ -17,3 +17,11 @@ export function gear(count: number, skin = 0) {
   return { count, rodId, rod: rods[rodId], rodCell: rodCells[rodId] }
 }
 export type Gear = ReturnType<typeof gear>
+
+export function nextRod(pond: readonly number[], count: number) {
+  const i = rodRequirements.findIndex(n => n > count)
+  if (i < 0) return 'All Adventure styles unlocked'
+  const needed = rodRequirements[i]
+  const target = rewardStages.filter(id => !pond[id - 1])[needed - 1 - rodProgress(pond)]
+  return rods[i] + ' · ' + count + '/' + needed + ' reward stages · Stage ' + stageNumber(target)
+}
