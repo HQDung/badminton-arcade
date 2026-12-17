@@ -28,7 +28,7 @@ import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeo
 import { makeAthlete } from './athlete'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
-import { makeCourtAudio, type FishingSound } from './audio'
+import { makeCourtAudio, type FishingSound, type NightSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
@@ -107,6 +107,7 @@ export type GameController = {
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number) => void
+  nightSound?: (event: NightSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
@@ -127,6 +128,8 @@ export type GameController = {
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
+  setCemeteryIncense?: (mask: number) => void
+  releaseCemeteryFloat?: () => void
   raceHud: () => CityRaceHudState | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
@@ -136,6 +139,9 @@ export type GameController = {
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
   getPlayerPosition: () => { x: number; z: number }
+  placePlayerAt?: (spot: { x: number; z: number }) => void
+  setCemeteryNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) => void
+  setCemeteryTouchListener?: (fn: ((grave: number) => void) | undefined) => void
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1495,6 +1501,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.stopWalking()
     },
     fishingSound: audio.fishing,
+    nightSound: audio.night,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       resetMotion()
@@ -1646,6 +1653,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
+    setCemeteryIncense: lobby.setCemeteryIncense,
+    releaseCemeteryFloat: lobby.releaseCemeteryFloat,
     raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
@@ -1655,6 +1664,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopLobbyWalk: lobby.stopWalking,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    placePlayerAt: lobby.placePlayerAt,
+    setCemeteryNight: lobby.setCemeteryNight,
+    setCemeteryTouchListener: lobby.setCemeteryTouchListener,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {

@@ -47,7 +47,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
+import { cemeteryKeeperSpot, cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -813,7 +813,9 @@ export function App() {
   }, [coachJoystick, coachPill, trip, raceRunning])
 
   // Stamps: collect once, persist, and pay the 50 Xu full-book reward once.
-  function awardStamp(id: StampId) {
+  // `quiet` still collects and pays but keeps the top toast clear (the
+  // cemetery already answers in the scene itself).
+  function awardStamp(id: StampId, quiet = false) {
     const from = stampRef.current
     if (from.collected.includes(id)) return
     const next = collectStamp(from, id).book
@@ -827,7 +829,8 @@ export function App() {
       notify(text.city.stamps.full(paid.xu))
       tapHaptic([18, 40, 28], settings.current.reduce)
     } else {
-      notify(text.city.stamps.found(text.city.stamps.names[id]))
+      if (!quiet) notify(text.city.stamps.found(text.city.stamps.names[id]))
+      if (!quiet) tapHaptic([18, 40, 28], settings.current.reduce)
     }
     controller.current?.unlockAudio()
     controller.current?.fishingSound('tick')
@@ -842,6 +845,14 @@ export function App() {
     prevXu.current = next.xu
     setWallet(next)
     saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function handleUseItem(id: string) {
+    setOwned((current) => {
+      const next = { ...current, [id]: Math.max(0, (current[id] ?? 0) - 1) }
+      saveSetting('badminton-arcade.owned', JSON.stringify(next))
+      return next
+    })
   }
 
   function handleBuyItem(item: ShopItem) {
@@ -1877,6 +1888,18 @@ export function App() {
     })
   }
 
+  // Quick Play for the cemetery night: walk to the footbridge; the keeper waits beyond the gate.
+  function goCemeteryBridge() {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const travel: Travel = { id: 'goto', label: text.lobby.cemeteryPlay }
+    setTrip(travel)
+    game.walkToStop(cemeteryKeeperSpot.x, cemeteryKeeperSpot.z, () => {
+      setTrip((current) => current === travel ? null : current)
+    })
+  }
+
   function goFishing() {
     if (atFishingSpot) return openFishing()
     const game = controller.current
@@ -2162,14 +2185,23 @@ export function App() {
               onToast={notify}
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
-              stamps={stampBook} />
-            {chrome.lobby && !trip && !inHall && !onDeck && (
+              stamps={stampBook}
+              player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
+              onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
+              onNight={(fx) => { controller.current?.setCemeteryNight?.(fx) }}
+              onTouch={(fn) => { controller.current?.setCemeteryTouchListener?.(fn) }}
+              onPlace={(spot) => { controller.current?.placePlayerAt?.(spot) }}
+              onSound={(event) => { controller.current?.nightSound?.(event) }}
+              onUse={handleUseItem}
+              onFloat={() => { controller.current?.releaseCemeteryFloat?.() }} />
+            {chrome.lobby && !trip && !inHall && !onDeck && cityStop !== 'nghia-trang' && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
                 {([
                   ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],
                   ['dock', text.lobby.shipCourt, text.lobby.dockDetail, goToShipCourt],
                   ['fish', text.lobby.fishingSpot, text.lobby.fishDetail, goFishing],
                   ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? openRaceEntry : () => goToPlace('race')],
+                  ['cemetery', text.lobby.cemeteryPlay, text.lobby.cemeteryDetail, goCemeteryBridge],
                 ] as const).map(([id, label, detail, activate]) => (
                   <button key={id} type="button" onClick={activate}>
                     <span aria-hidden="true" className="activity-icon" data-activity={id} />

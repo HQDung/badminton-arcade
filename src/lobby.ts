@@ -12,6 +12,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -27,6 +28,7 @@ import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, 
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
+import { cemeteryGloom } from './cemetery'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
@@ -399,6 +401,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
   let nightLevel = 0
+  // Atmosphere values as set for the current night level; the cemetery gloom
+  // scales them down and restores them exactly when the visitor walks out.
+  let sunBase = lighting.sun.intensity
+  let ambientBase = lighting.ambient.intensity
+  let rimBase = lighting.rim.intensity
+  const sunBaseColor = lighting.sun.diffuse.clone()
+  const ambientBaseColor = lighting.ambient.diffuse.clone()
+  const groundBaseColor = lighting.ambient.groundColor.clone()
+  const rimBaseColor = lighting.rim.diffuse.clone()
+  let gloomApplied = -1
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
@@ -1004,6 +1016,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    if (open && walkway) dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1147,11 +1161,41 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setAtmosphere(night: number) {
     nightLevel = Math.max(0, Math.min(1, night))
     lighting.setAtmosphere(nightLevel)
+    sunBase = lighting.sun.intensity
+    ambientBase = lighting.ambient.intensity
+    rimBase = lighting.rim.intensity
+    sunBaseColor.copyFrom(lighting.sun.diffuse)
+    ambientBaseColor.copyFrom(lighting.ambient.diffuse)
+    groundBaseColor.copyFrom(lighting.ambient.groundColor)
+    rimBaseColor.copyFrom(lighting.rim.diffuse)
+    gloomApplied = -1
+    // If the plot is under its dusk right now, tint the new fog, not the old.
+    walkway?.rebaseCemeteryFog()
     architecture.setFloodlightGlow(nightLevel)
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     walkway?.setLanternGlow(nightLevel)
     dirty = true
+  }
+
+  // The cemetery pulls the daylight down into a cold overcast as the visitor
+  // crosses the bridge (see cemeteryGloom); everywhere else the stored
+  // atmosphere comes back untouched, colours included.
+  const gloomSun = new Color3(0.62, 0.71, 0.78)
+  const gloomAmbient = new Color3(0.55, 0.65, 0.73)
+  const gloomGround = new Color3(0.11, 0.16, 0.21)
+  const gloomRim = new Color3(0.5, 0.69, 0.82)
+  function applyCemeteryGloom(gloom: number) {
+    if (Math.abs(gloom - gloomApplied) < 0.005) return
+    gloomApplied = gloom
+    const g = Math.max(0, Math.min(1, gloom))
+    lighting.sun.intensity = sunBase * (1 - 0.48 * g)
+    lighting.ambient.intensity = ambientBase * (1 - 0.46 * g)
+    lighting.rim.intensity = rimBase * (1 - 0.32 * g)
+    Color3.LerpToRef(sunBaseColor, gloomSun, g * 0.8, lighting.sun.diffuse)
+    Color3.LerpToRef(ambientBaseColor, gloomAmbient, g * 0.75, lighting.ambient.diffuse)
+    Color3.LerpToRef(groundBaseColor, gloomGround, g * 0.8, lighting.ambient.groundColor)
+    Color3.LerpToRef(rimBaseColor, gloomRim, g * 0.8, lighting.rim.diffuse)
   }
 
   function setBestStreak(value: number) {
@@ -1191,6 +1235,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
+    // Put the walker back on the map at a spot, e.g. the cemetery bridge foot.
+    placePlayerAt(spot: Point) {
+      placePlayer(constrain({ x: spot.x, z: spot.z }, true))
+      detectLocation()
+      frame()
+    },
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
@@ -1274,6 +1324,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setRaceCoinListener(fn: ((n: number) => void) | undefined) {
       walkway?.setCoinListener(fn)
+    },
+    setCemeteryIncense(mask: number) {
+      walkway?.setCemeteryIncense(mask)
+    },
+    setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) {
+      walkway?.setCemeteryNight(fx)
+    },
+    setCemeteryTouchListener(fn: ((grave: number) => void) | undefined) {
+      walkway?.setCemeteryTouchListener(fn)
+    },
+    releaseCemeteryFloat() {
+      walkway?.releaseCemeteryFloat()
     },
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
       raceAudioFn = fn

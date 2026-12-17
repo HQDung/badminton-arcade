@@ -2277,6 +2277,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .activity-icon[data-activity="dock"] { background-position-x: 33.333%; }
 .activity-icon[data-activity="fish"] { background-position-x: 66.666%; }
 .activity-icon[data-activity="race"] { background-position-x: 100%; }
+.activity-icon[data-activity="cemetery"] { background: none; display: grid; place-items: center; font-size: 22px; }
+.activity-icon[data-activity="cemetery"]::before { content: "🕯️"; }
 .activities { display: grid; gap: 6px; }
 .activities button {
   display: grid;
@@ -2337,3 +2339,35 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font: 900 24px/32px system-ui, sans-serif;
   white-space: pre;
 }
+
+/* Cemetery night: the burning incense line, the charm, nothing modal. */
+.night-ember {
+  position: absolute; z-index: 8; top: 64px; left: 50%; transform: translateX(-50%);
+  width: min(70%, 260px); height: 6px; border-radius: 3px; background: #1a1210b0; pointer-events: none;
+}
+.night-ember span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #7a2b12, #ff9a3c); transition: width 0.25s linear; }
+.night-ember[data-danger] span { background: #ff5a3c; animation: night-flicker 0.5s steps(2) infinite; }
+.night-ember em { position: absolute; top: 10px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 12px; color: #ffe2a8; text-shadow: 0 1px 3px #000; }
+.night-charm {
+  position: absolute; z-index: 9; right: 14px; bottom: 76px; width: 52px; height: 52px; border-radius: 50%;
+  border: 2px solid #e6c36a; background: conic-gradient(#e6c36a calc(var(--hold, 0) * 360deg), #2a1d12 0);
+  color: #fff3c4; font-size: 24px; font-weight: 800; touch-action: none;
+}
+.night-charm span { display: grid; place-items: center; width: 40px; height: 40px; margin: 4px; border-radius: 50%; background: #2a1d12; }
+.night-charm[data-bite] { animation: night-pulse 0.3s ease-in-out infinite alternate; box-shadow: 0 0 18px #ffd36a; }
+@keyframes night-flicker { 50% { opacity: 0.55; } }
+@keyframes night-pulse { to { transform: scale(1.15); } }
+.arcade[data-reduced="true"] .night-charm, .arcade[data-reduced="true"] .night-ember span { animation: none; }
+.night-vignette { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, #000 100%); transition: opacity 0.6s; }
+.night-guide { margin: 6px 0 10px; padding-left: 18px; font-size: 14px; line-height: 1.45; color: #d9e8dd; }
+.night-guide li + li { margin-top: 4px; }
+.action-pill[data-hold] { background-image: linear-gradient(90deg, #ffe08a calc(var(--hold, 0) * 100%), transparent 0); background-repeat: no-repeat; }
+.night-shop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 6px; }
+.night-item {
+  display: grid; gap: 2px; align-content: start; min-height: 64px; padding: 6px; text-align: left;
+  border: 1px solid #59766a; border-radius: 10px; background: #0f1d1ecc; color: #f4f9e9; font: 700 12px/1.2 system-ui, sans-serif;
+}
+.night-item small { font-weight: 500; font-size: 10.5px; color: #b9d0c3; }
+.night-item small:nth-of-type(1) { color: #ffe08a; font-weight: 700; }
+.night-item:disabled { opacity: 0.55; }
+.night-hint { margin: 0 0 8px; font-size: 11.5px; color: #9fb8aa; }

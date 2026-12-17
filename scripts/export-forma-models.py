@@ -12,6 +12,8 @@ MODELS = [("court", "umpire-chair"), ("club", "juice-stand"), ("court", "shuttle
 MODELS.append(("skyline", "harbor"))
 MODELS.append(("race", "kart-items"))
 MODELS.append(("race", "kart-racers"))
+for _name in ("gravekeeper", "incense-stick", "restless-ghost", "spirit-charm"):
+    MODELS.append(("cemetery", _name))
 def export(output: Path):
     with TemporaryDirectory() as work:
         work = Path(work)

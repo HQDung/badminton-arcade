@@ -1,0 +1,61 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.6965682506561279,
+      0.0,
+      -0.3799999952316284
+    ],
+    "max": [
+      0.6965682506561279,
+      2.200000047683716,
+      0.3799999952316284
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 560,
+  "materials": [
+    {
+      "name": "ghost pale shroud",
+      "color": [
+        0.8,
+        0.88,
+        0.9
+      ],
+      "metallic": 0,
+      "roughness": 0.95
+    },
+    {
+      "name": "ghost hollow dark",
+      "color": [
+        0.02,
+        0.02,
+        0.04
+      ],
+      "metallic": 0,
+      "roughness": 1
+    }
+  ],
+  "anchors": {
+    "face": [
+      0,
+      1.9,
+      0.2
+    ]
+  },
+  "surfaceProbes": []
+}

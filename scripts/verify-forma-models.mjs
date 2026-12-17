@@ -18,6 +18,7 @@ const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club
 models.push('skyline/harbor')
 models.push('race/kart-items')
 models.push('race/kart-racers')
+for (const name of ['gravekeeper', 'incense-stick', 'restless-ghost', 'spirit-charm']) models.push('cemetery/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

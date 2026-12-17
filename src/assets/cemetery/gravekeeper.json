@@ -1,0 +1,111 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.5400000214576721,
+      0.0,
+      -0.46000000834465027
+    ],
+    "max": [
+      0.48500001430511475,
+      1.899999976158142,
+      0.46000000834465027
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 754,
+  "materials": [
+    {
+      "name": "keeper indigo robe",
+      "color": [
+        0.17,
+        0.24,
+        0.3
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "keeper rope sash",
+      "color": [
+        0.55,
+        0.4,
+        0.22
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "keeper skin",
+      "color": [
+        0.78,
+        0.6,
+        0.45
+      ],
+      "metallic": 0,
+      "roughness": 0.85
+    },
+    {
+      "name": "keeper white beard",
+      "color": [
+        0.9,
+        0.9,
+        0.86
+      ],
+      "metallic": 0,
+      "roughness": 0.95
+    },
+    {
+      "name": "keeper straw hat",
+      "color": [
+        0.8,
+        0.71,
+        0.46
+      ],
+      "metallic": 0,
+      "roughness": 0.95
+    },
+    {
+      "name": "keeper dark staff",
+      "color": [
+        0.25,
+        0.17,
+        0.1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "keeper lantern glow",
+      "color": [
+        1,
+        0.72,
+        0.36
+      ],
+      "metallic": 0,
+      "roughness": 0.5
+    }
+  ],
+  "anchors": {
+    "lantern": [
+      -0.46,
+      0.88,
+      0.16
+    ]
+  },
+  "surfaceProbes": []
+}
