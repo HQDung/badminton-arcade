@@ -348,17 +348,6 @@ export class PvpRoomEngine {
     this.broadcastRoomState(room)
   }
 
-  private maybeStartMatch(room: Room): void {
-    const host = room.players.host
-    const guest = room.players.guest
-    if (!host?.connected || !guest?.connected) return
-    if ((room.state === 'waiting' || room.state === 'ready') && host.ready && guest.ready) {
-      this.startMatch(room)
-    } else if (room.state === 'finished' && host.rematch && guest.rematch) {
-      this.startMatch(room)
-    }
-  }
-
   private removePlayerFromRoom(room: Room, role: PlayerRole, reason: 'leave' | 'timeout'): void {
     const slot = room.players[role]
     if (!slot) return
@@ -457,7 +446,6 @@ export class PvpRoomEngine {
                 reconnectToken: slot.reconnectToken,
               })
               this.broadcastRoomState(room)
-              this.maybeStartMatch(room)
               return
             }
           }
@@ -523,7 +511,12 @@ export class PvpRoomEngine {
         }
         slot.ready = msg.ready ?? true
         this.broadcastRoomState(room)
-        this.maybeStartMatch(room)
+
+        const host = room.players.host
+        const guest = room.players.guest
+        if (host?.connected && guest?.connected && host.ready && guest.ready) {
+          this.startMatch(room)
+        }
         return
       }
 
@@ -625,7 +618,12 @@ export class PvpRoomEngine {
         }
         slot.rematch = true
         this.broadcastRoomState(room)
-        this.maybeStartMatch(room)
+
+        const host = room.players.host
+        const guest = room.players.guest
+        if (host?.connected && guest?.connected && host.rematch && guest.rematch) {
+          this.startMatch(room)
+        }
         return
       }
 

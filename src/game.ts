@@ -13,7 +13,7 @@ export type Feed = {
 }
 export type Shot = { timing: Timing; points: number; at: number; side?: Side }
 
-export const hitWindow = 170 
+export const hitWindow = 170
 export const perfectWindow = 45
 export const returnDuration = 470
 export const dropDuration = 465
