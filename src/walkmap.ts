@@ -276,12 +276,8 @@ export const cemeteryFogPools: readonly { x: number; z: number; rx: number; rz: 
 // kept drifting from anywhere in the city; never solids.
 export type CemeteryShroudCloud = { x: number; z: number; y: number; w: number; h: number; weight: number }
 export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
-  // Channel shore either side of the bridge mouth.
+  // Channel shore, kept well away from the bridge so no white wall stands in front of it.
   { x: -173.0, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
-  { x: -162.0, z: -15.3, y: 3.8, w: 14, h: 6.6, weight: 0.85 },
-  { x: -152.5, z: -14.8, y: 2.2, w: 13, h: 6.0, weight: 0.90 },
-  { x: -127.5, z: -14.8, y: 2.3, w: 13, h: 6.2, weight: 0.90 },
-  { x: -118.0, z: -15.2, y: 3.9, w: 14, h: 6.8, weight: 0.85 },
   { x: -107.0, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
   // West flank.
   { x: -179.3, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
