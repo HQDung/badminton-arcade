@@ -74,6 +74,8 @@ html:has(.fishing) { overflow: hidden; }
 }
 .fishing-result :is(h2, p, ul) { margin: 0; }
 
+.catch-side-intro { display: none; }
+
 @media (orientation: landscape) and (min-width: 620px) {
   .fishing {
     grid-template: auto minmax(0, 1fr) auto / minmax(0, min(64%, calc((100dvh - 24px) * 640 / 520))) minmax(190px, 260px);
@@ -83,7 +85,21 @@ html:has(.fishing) { overflow: hidden; }
   .fishing-header { grid-area: 1 / 2; flex-wrap: wrap; }
   .fishing-header h1 { flex-basis: 100%; }
   .fishing-header .dock-prefix { display: none; }
-  .fishing-controls { grid-area: 3 / 2; }
+  .fishing-controls { grid-area: 2 / 2 / -1 / 3; align-content: end; }
+  .fishing .catch-intro { display: none; }
+  .catch-side-intro {
+    display: grid;
+    gap: 5px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #0e2037ed;
+    color: #fff0cb;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .catch-side-intro strong { font-size: 13px; }
+  .catch-side-intro .view-button { min-height: 32px; font-size: 12px; padding: 4px 10px; }
+  .catch-side-intro .catch-weather { font-size: 11px; padding: 5px 7px; }
 }
 
 @media (min-width: 330px) and (min-height: 365px) {
@@ -324,6 +340,9 @@ html:has(.fishing) { overflow: hidden; }
 .catch-records b { margin-left: auto; color: var(--honey); }
 
 .catch-intro .view-button { pointer-events: auto; justify-content: center; min-height: 36px; font-size: 14px; }
+.catch-weather { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #102a37c4; border: 1px solid #488391; font-size: 12px; text-align: left; }
+.catch-weather[data-prism="true"] { border-color: #f69ef5; background: #2c1c42d0; color: #ffe7ff; }
+.catch-weather .view-button { flex: 0 0 auto; min-height: 30px; padding: 4px 10px; font-size: 12px; }
 
 @media (max-width: 380px) {
   .catch-setup select { font-size: 12px; }
@@ -682,3 +701,6 @@ html:has(.fishing) { overflow: hidden; }
 .coast-entry { text-align: left; border-top: 1px solid #548992; padding: 8px; }
 .coast-entry summary { cursor: pointer; padding: 6px 0; }
 .coast-entry canvas { position: static; width: 64px; height: 48px; vertical-align: middle; }
+.coast-rarity { display: inline-block; margin-right: 8px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; background: #224d5c; color: #bfeef5; }
+.coast-rarity[data-rarity="rare"] { background: #2d4c7a; color: #ffe787; }
+.coast-rarity[data-rarity="legendary"] { background: #5b2e73; color: #ffbaec; }

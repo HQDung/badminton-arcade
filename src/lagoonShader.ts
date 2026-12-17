@@ -6,7 +6,7 @@ export const lagoonShader = {
     attribute vec3 normal;
     attribute vec4 color;
     uniform mat4 worldViewProjection, world;
-    uniform float clock, struggle, clampClaws, tailFlick;
+    uniform float clock, struggle, clampClaws, tailFlick, bossStyle;
     varying vec3 albedo, face;
     varying float glow;
     mat2 turn(float a) {
@@ -21,16 +21,20 @@ export const lagoonShader = {
       vec3 p = position - vec3(cell*4.0,0.);
       vec3 n = normal;
       float phase = clock*6.0 + id*1.71;
-      // Long koi sweeps, slow grouper dives, river sprints and 400 ms disco beats.
-      if (id == 3.) phase = 4.3*clock + 0.55*sin(clock*2.);
-      if (id == 4.) phase = 3.4*clock + struggle*sin(clock*5.);
-      if (id == 5.) phase = 9.*clock + 1.2*sin(clock*3.);
+      // Long koi sweeps, slow grouper dives, river sprints, 400 ms disco beats, and per-boss voyage styles.
+      if (id == 3. || (id == 17. && bossStyle == 3.)) phase = 4.3*clock + 0.55*sin(clock*2.);
+      if (id == 4. || (id == 17. && (bossStyle == 9. || bossStyle == 13.))) phase = 3.4*clock + struggle*sin(clock*5.);
+      if (id == 5. || (id == 17. && (bossStyle == 5. || bossStyle == 14.))) phase = 8.5*clock + 1.1*sin(clock*3.);
       if (id == 6.) phase = clock*7.853982;
+      if (id == 17. && (bossStyle == 11. || bossStyle == 12.)) phase = 5.2*clock + 0.7*sin(clock*2.4);
+      if (id == 17. && bossStyle == 15.) phase = 3.8*clock + 0.85*sin(clock*1.8);
       float beat = sin(phase);
-      if (id == 3. && struggle > 0.) {
-        float wave = clock*8. + sin(clock*4.);
-        p.z += .18*struggle*sin(wave + p.x*3.5);
-        beat = sin(wave - 1.2);
+      if ((id == 3. || id == 17.) && (struggle > 0. || bossStyle == 12. || bossStyle == 15.)) {
+        float amp = bossStyle == 12. ? 0.22 : bossStyle == 15. ? 0.26 : 0.18;
+        float freq = bossStyle == 12. ? 4.2 : bossStyle == 15. ? 2.8 : 3.5;
+        float wave = clock * (bossStyle == 5. ? 11. : 8.) + sin(clock*4.);
+        p.z += amp * max(struggle, bossStyle == 12. || bossStyle == 15. ? 0.38 : 0.) * sin(wave + p.x * freq);
+        if (id == 3. && struggle > 0.) beat = sin(wave - 1.2);
       }
       float joint = color.a;
       glow = 0.;
@@ -91,9 +95,11 @@ export const lagoonShader = {
         n.xy = turn(clock*2.0)*n.xy;
       }
       if ((id >= 3. && id <= 6.) || id == 17.) {
-        float tilt = id == 3. ? 0.12*sin(phase*0.5) :
-          id == 4. ? -0.16*max(beat,0.) :
-          id == 5. ? 0.09*cos(phase) : 0.14*beat;
+        float tilt = id == 3. || (id == 17. && bossStyle == 3.) ? 0.14*sin(phase*0.5) :
+          id == 4. || (id == 17. && bossStyle == 9.) ? -0.19*max(beat,0.) :
+          id == 5. || (id == 17. && bossStyle == 5.) ? 0.11*cos(phase) :
+          id == 17. && bossStyle == 14. ? 0.22*sin(phase*0.7) :
+          id == 17. && bossStyle == 15. ? 0.18*sin(phase*0.6) : 0.14*beat;
         mat2 roll = turn(tilt*(1.+0.6*struggle));
         p.xy = roll*p.xy;
         n.xy = roll*n.xy;
