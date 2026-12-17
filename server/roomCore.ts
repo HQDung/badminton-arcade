@@ -14,7 +14,7 @@ import {
   type ServerMessage,
   type ShotQuality,
 } from '../src/multiplayer/protocol.ts'
-import { shooterPerfectWindowMs, streakTimingWindows } from '../src/timingWindows.ts'
+import { shooterPerfectWindowMs } from '../src/timingWindows.ts'
 
 export type PvpSocket = {
   isOpen(): boolean
@@ -61,6 +61,23 @@ type RateLimitState = {
 
 // After the hit window, classify a late press before treating silence as a miss.
 const LATE_INPUT_GRACE_MS = 120
+
+const DEFAULT_HIT_WINDOW_MS = 170
+const DEFAULT_PERFECT_WINDOW_MS = 45
+const PRESSURE_STREAK_START = 10
+const GOOD_WINDOW_FLOOR_MS = 100
+const PERFECT_WINDOW_FLOOR_MS = 28
+
+function streakWindows(streak: number) {
+  if (streak < PRESSURE_STREAK_START) {
+    return { goodWindow: DEFAULT_HIT_WINDOW_MS, perfectWindow: DEFAULT_PERFECT_WINDOW_MS }
+  }
+  const tier = streak - (PRESSURE_STREAK_START - 1)
+  return {
+    goodWindow: Math.max(GOOD_WINDOW_FLOOR_MS, DEFAULT_HIT_WINDOW_MS - tier * 7),
+    perfectWindow: Math.max(PERFECT_WINDOW_FLOOR_MS, DEFAULT_PERFECT_WINDOW_MS - tier * 2),
+  }
+}
 
 function oppositeRole(role: PlayerRole): PlayerRole {
   return role === 'host' ? 'guest' : 'host'
@@ -134,7 +151,7 @@ export class PvpRoomEngine {
   }
 
   private shotWindows(streak: number) {
-    const windows = streakTimingWindows(streak)
+    const windows = streakWindows(streak)
     return {
       goodWindow: windows.goodWindow,
       perfectWindowMs: shooterPerfectWindowMs(windows.perfectWindow, this.perfectCompensationMs),
