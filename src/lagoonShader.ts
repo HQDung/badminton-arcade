@@ -27,6 +27,11 @@ export const lagoonShader = {
       if (id == 5.) phase = 9.*clock + 1.2*sin(clock*3.);
       if (id == 6.) phase = clock*7.853982;
       float beat = sin(phase);
+      if (id == 3. && struggle > 0.) {
+        float wave = clock*8. + sin(clock*4.);
+        p.z += .18*struggle*sin(wave + p.x*3.5);
+        beat = sin(wave - 1.2);
+      }
       float joint = color.a;
       glow = 0.;
       if (joint == 1.) {

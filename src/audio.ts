@@ -2,7 +2,7 @@ import { fishingMusic } from './fishingMusic'
 
 const masterVolume = 1.15
 
-export type FishingSound = 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
+export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
   | 'tick' | 'urgent' | 'clear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
 export type RaceSound =
@@ -325,6 +325,17 @@ export function makeCourtAudio() {
           layer('tone', at + 0.32, 0.24, 1046, 1568, 0.055)
           layer('tone', at, 0.26, 350, 880, 0.07)
           layer('noise', at + 0.19, 0.16, 1900, 700, 0.09)
+          break
+        case 'ratchet':
+          layer('tone', at, .062, 490, 830, .04, .008)
+          layer('noise', at, .035, 2350, 850, .045)
+          break
+        case 'spool':
+          layer('noise', at, .045, 1550, 470, .04)
+          break
+        case 'slip':
+          layer('noise', at, .18, 3100, 330, .08)
+          layer('tone', at, .21, 450, 105, .055)
           break
         case 'reel':
           for (let i = 0; i < 3; i++) layer('tone', at + i * 0.052, 0.045, 1250, 630, 0.07, 0.004)

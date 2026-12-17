@@ -5,7 +5,7 @@ import type { FishingRun } from './fishing.hot'
 import { expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { createFishingStore } from './fishingSave'
-import { fishingMeterPercent, bossWarning, fightCycle, fishingLeadAngle, releasePercent, rescuePercent, rescueMs, dodgeMs, isDebris, isGiant, castFishing, fishingAimTarget, fishingFightCue, stepFishing, tugRod, stealMs } from './fishing.hot'
+import { lineLoad, fishingMeterPercent, bossWarning, fightCycle, fishingLeadAngle, releasePercent, rescuePercent, rescueMs, dodgeMs, isDebris, isGiant, castFishing, fishingAimTarget, fishingFightCue, stepFishing, tugRod, stealMs } from './fishing.hot'
 import { pondStars, recall, pondStages, pullCount, regions } from './pond.hot'
 
 const fresh = { album: 0, motor: false }
@@ -559,4 +559,37 @@ it.each([17, 18, 19])('keeps resting mudskippers facing their last hop in stage 
   }
   expect(idleTurns).toBe(0)
   expect(movingTurns).toBeGreaterThan(0)
+})
+
+it('recoils only on release and samples the same load independently of frame rate', () => {
+  const run = aimAt(4, 'grouper')
+  castFishing(run)
+  run.held = true
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion + 1620)
+  expect(lineLoad(run)).toBeGreaterThan(.9)
+  run.held = false
+  run.releasedAt = run.motion
+  const split = { ...run }
+  stepFishing(run, 160)
+  for (let i = 0; i < 10; i++) stepFishing(split, 16)
+  expect(lineLoad(run)).toBeLessThan(0)
+  expect(lineLoad(split)).toBeCloseTo(lineLoad(run))
+})
+
+it('takes up the released line progressively when landing the Koi', () => {
+  const run = aimAt(4, 'grouper')
+  castFishing(run)
+  let before = 0
+  for (let i = 0; i < 750 && run.phase !== 'land'; i++) {
+    const hold = run.phase === 'fight' && fishingFightCue(run) === 'pull'
+    if (run.held && !hold) run.releasedAt = run.motion
+    run.held = hold
+    before = lineLoad(run, 38)
+    stepFishing(run, 10)
+  }
+  expect(run.phase).toBe('land')
+  expect(Math.abs(lineLoad(run, 38) - before)).toBeLessThan(.03)
+  stepFishing(run, 170)
+  expect(lineLoad(run, 40)).toBeCloseTo(.47)
 })

@@ -1,7 +1,7 @@
 import { previewRod } from './rodArt.hot'
 import { stageNumber } from './adventure'
 import { useEffect, useRef, useState } from 'react'
-import { rods, rodCells, rodRequirements, type Gear } from './fishingRods'
+import { nextRod, rods, rodCells, rodRequirements, type Gear } from './fishingRods'
 
 export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: string, fallback: string }) {
   return <i aria-hidden="true" className="gear-icon"
@@ -10,8 +10,8 @@ export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: st
   </i>
 }
 
-export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced }: {
-  equipped: Gear, atlas: string, stage: number, close(): void, apply(skin: number): void
+export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, reduced }: {
+  badges: readonly number[], equipped: Gear, atlas: string, stage: number, close(): void, apply(skin: number): void
   image?: HTMLCanvasElement, reduced: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -53,6 +53,7 @@ export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced 
         {equipped.count >= rodRequirements[i] && name}
       </button>)}</div>
     <footer>
+      <small>Style only · {nextRod(badges, equipped.count)}</small>
       <button className="primary" onClick={() => apply(skin)}>Equip</button>
     </footer>
   </dialog>
