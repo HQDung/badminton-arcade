@@ -1535,6 +1535,8 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     stepRaceFxIdle: city.stepRaceFxIdle,
     setUnderwaterQuality: city.setUnderwaterQuality,
     setCemeteryIncense: city.setCemeteryIncense,
+    setCemeteryNight: city.setCemeteryNight,
+    setCemeteryTouchListener: city.setCemeteryTouchListener,
     releaseCemeteryFloat: city.releaseCemeteryFloat,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')

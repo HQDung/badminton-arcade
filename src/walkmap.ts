@@ -153,6 +153,10 @@ export const cemeteryGateHalf = 3.0
 // Just inside the gate: the route crosses the fence here, and the walkable
 // island starts south of the bridge.
 export const cemeteryGateIn: Point = { x: cemeteryGateX, z: -20.5 }
+// The gatekeeper stands just inside the gate, off the gravel walk; the bridge
+// foot is where a lost or abandoned night puts the visitor back.
+export const cemeteryKeeper: Point = { x: cemeteryGateX + 2.8, z: -21.4 }
+export const cemeteryBridgeFoot: Point = { x: cemeteryGateX, z: -8.0 }
 // Two stone gate piers flank the bridge opening; the iron leaves stand open
 // against the inside of the balustrade.
 export const cemeteryGatePosts: Rect[] = [

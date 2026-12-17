@@ -1235,6 +1235,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
+    // Put the walker back on the map at a spot, e.g. the cemetery bridge foot.
+    placePlayerAt(spot: Point) {
+      placePlayer(constrain({ x: spot.x, z: spot.z }, true))
+      detectLocation()
+      frame()
+    },
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
@@ -1321,6 +1327,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setCemeteryIncense(mask: number) {
       walkway?.setCemeteryIncense(mask)
+    },
+    setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean }) {
+      walkway?.setCemeteryNight(fx)
+    },
+    setCemeteryTouchListener(fn: ((grave: number) => void) | undefined) {
+      walkway?.setCemeteryTouchListener(fn)
     },
     releaseCemeteryFloat() {
       walkway?.releaseCemeteryFloat()

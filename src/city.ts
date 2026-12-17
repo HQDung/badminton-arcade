@@ -18,7 +18,8 @@ import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
-import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGateCrossed, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
+import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGateCrossed, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
+import { cemeteryNightGraves } from './cemeteryNight'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -54,7 +55,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryKeeper, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -374,6 +375,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     wake: number
     lungeAt: number
     coolUntil: number
+    nightOnly: boolean
   }
   const cemeteryGhosts: CemeteryGhost[] = []
   let cemeteryGhostTex: DynamicTexture | undefined
@@ -392,11 +394,31 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let cemeteryPrevX: number | undefined
   let cemeteryPrevZ: number | undefined
   let cemeteryLight: PointLight | undefined
+  // The night's scene state, fed from the UI as primitives.
+  let nightOn = false
+  let nightEmber = 1
+  let nightHurt = 0
+  const nightSteps: number[] = []
+  let nightTouch: ((grave: number) => void) | undefined
+  let nightStick: Mesh | undefined
+  let nightEmberTip: Mesh | undefined
+  const nightPortraits: { mat: StandardMaterial; calm: DynamicTexture; hollow: DynamicTexture }[] = []
+  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean }) {
+    nightOn = fx.active
+    nightEmber = fx.ember
+    nightHurt = fx.hurt
+    nightSteps.length = 0
+    for (const step of fx.steps) nightSteps.push(step)
+  }
+  function setCemeteryTouchListener(fn: ((grave: number) => void) | undefined) {
+    nightTouch = fn
+  }
   let cemeteryActive = false
   let cemeteryFrameAt = 0
   function setCemeteryIncense(mask: number) {
-    const next = mask & 7
-    if (next === 7 && cemeteryIncense !== 7) cemeteryRewardTime = performance.now()
+    // Bits 0-5: graves freed; 6: a stick in hand; 7: the night is on.
+    const next = mask & 255
+    if ((next & 63) === 63 && (cemeteryIncense & 63) !== 63) cemeteryRewardTime = performance.now()
     cemeteryIncense = next
   }
   // Floating paper lanterns let go from the bridge head into the sea channel.
@@ -1103,8 +1125,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         cemeteryMarkerMats.push(beamMat)
         cemeteryMarkerBase.push([mx, mz, y + 1.1, slot])
       }
-      for (const [slot, grave] of cemeteryRitualGraves.entries()) mark(grave.x, grave.z - 1.45, 1.5, slot)
-      mark(cemeteryBowl.x, cemeteryBowl.z, 1.6, 3)
+      for (const [slot, grave] of cemeteryNightGraves.entries()) mark(grave.x, grave.z - 1.45, 1.5, slot)
+      mark(cemeteryBowl.x, cemeteryBowl.z, 1.6, cemeteryNightGraves.length)
     }
 
     // Smoke puffs for the planted sticks: three at each old family grave.
@@ -1112,7 +1134,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const smokeMat = geometry.paint('cemetery smoke', '#e8f2f4', 0.9)
       smokeMat.alpha = 0.3
       smokeMat.disableLighting = true
-      for (const [ritual, grave] of cemeteryRitualGraves.entries()) {
+      for (const [ritual, grave] of cemeteryNightGraves.entries()) {
         for (let puff = 0; puff < 3; puff++) {
           const mesh = geometry.ball(`cemetery smoke ${ritual} ${puff}`, grave.x, 0.8, grave.z - 1.4, 0.36, 0.4, 0.36, smokeMat, 8)
           mesh.isPickable = false
@@ -1231,10 +1253,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       cemeteryGhostTex = drawShade(false)
       cemeteryGhostScreamTex = drawShade(true)
-      const sites = cemeteryGraves
-        .filter((grave) => !grave.ritual)
-        .filter((_, index) => index % 6 === 3)
-        .slice(0, 9)
+      // Nine restless shades for the free stroll, plus two "biter" graves that
+      // only wake during a night (graves 1 and 4 of the six).
+      const sites = [
+        ...cemeteryGraves
+          .filter((grave) => !grave.ritual)
+          .filter((_, index) => index % 6 === 3)
+          .slice(0, 9)
+          .map((grave) => ({ x: grave.x, z: grave.z, night: false })),
+        ...[1, 4].map((slot) => ({ x: cemeteryNightGraves[slot].x, z: cemeteryNightGraves[slot].z, night: true })),
+      ]
       for (const [index, grave] of sites.entries()) {
         const mat = geometry.paint(`cemetery shade ${index}`, '#ffffff')
         mat.disableLighting = true
@@ -1250,9 +1278,94 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         extra.push(mesh)
         cemeteryGhosts.push({
           mesh, mat, homeX: grave.x, homeZ: grave.z - 0.9,
-          phase: index * 1.7, wake: 0, lungeAt: 0, coolUntil: 0,
+          phase: index * 1.7, wake: 0, lungeAt: 0, coolUntil: 0, nightOnly: grave.night,
         })
       }
+    }
+
+    // The cemetery night: a giant incense stick above the gate is the clock, a
+    // portrait on each of the six headstones, and Keeper Từ by the gate.
+    {
+      const woodMat = geometry.paint('night incense stick', '#7a2f1c')
+      const emberMat = geometry.paint('night incense ember', '#ff9a3c', 1.6)
+      emberMat.disableLighting = true
+      nightStick = CreateCylinder('night incense stick', { height: 4.4, diameter: 0.34, tessellation: 10 }, scene)
+      nightStick.material = woodMat
+      nightStick.isPickable = false
+      nightStick.setEnabled(false)
+      extra.push(nightStick)
+      nightEmberTip = geometry.ball('night incense ember', 0, 0, 0, 0.3, 0.3, 0.3, emberMat, 8)
+      nightEmberTip.isPickable = false
+      nightEmberTip.setEnabled(false)
+      extra.push(nightEmberTip)
+
+      const drawPortrait = (variant: number, hollow: boolean) => {
+        const texture = new DynamicTexture(`night portrait ${variant}${hollow ? ' hollow' : ''}`, { width: 128, height: 160 }, scene, true)
+        const ctx = texture.getContext() as CanvasRenderingContext2D
+        ctx.fillStyle = '#d9c9a0'
+        ctx.fillRect(0, 0, 128, 160)
+        ctx.fillStyle = '#4a3a22'
+        ctx.fillRect(0, 0, 128, 6)
+        ctx.fillRect(0, 154, 128, 6)
+        ctx.fillRect(0, 0, 6, 160)
+        ctx.fillRect(122, 0, 6, 160)
+        const hair = ['#17120e', '#3a2a1e', '#9c9c9c', '#1d1d24', '#5a4630', '#c8c8c8'][variant % 6]
+        ctx.fillStyle = hair
+        ctx.beginPath()
+        ctx.ellipse(64, 66, 40, 46, 0, 0, Math.PI * 2)
+        ctx.fill()
+        if (variant % 3 === 0) { ctx.fillRect(34, 20, 60, 22) } // khăn đóng band
+        ctx.fillStyle = hollow ? '#cfd8d2' : '#b8906a'
+        ctx.beginPath()
+        ctx.ellipse(64, 78, 31, 40, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = hollow ? '#050505' : '#1a1410'
+        const eye = hollow ? 9 : 4
+        ctx.beginPath(); ctx.ellipse(52, 72, eye, hollow ? 13 : 4, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(76, 72, eye, hollow ? 13 : 4, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.strokeStyle = '#1a1410'
+        ctx.lineWidth = hollow ? 5 : 3
+        ctx.beginPath()
+        if (hollow) ctx.ellipse(64, 104, 9, 15, 0, 0, Math.PI * 2)
+        else { ctx.moveTo(53, 100); ctx.bezierCurveTo(57, 107, 71, 107, 75, 100) }
+        ctx[hollow ? 'fill' : 'stroke']()
+        ctx.fillStyle = '#2b3a4a'
+        ctx.fillRect(14, 122, 100, 34)
+        texture.update()
+        return texture
+      }
+      for (const [slot, grave] of cemeteryNightGraves.entries()) {
+        const mat = geometry.paint(`night portrait ${slot}`, '#ffffff')
+        mat.disableLighting = true
+        mat.emissiveColor.set(1, 1, 1)
+        mat.diffuseTexture = drawPortrait(slot, false)
+        mat.backFaceCulling = false
+        mat.alpha = 0.4
+        const plane = CreatePlane(`night portrait ${slot}`, { width: 0.5, height: 0.62 }, scene)
+        plane.position.set(grave.x, 1.0, grave.z - 1.45 + 0.27)
+        plane.material = mat
+        plane.isPickable = false
+        extra.push(plane)
+        nightPortraits.push({ mat, calm: mat.diffuseTexture as DynamicTexture, hollow: drawPortrait(slot, true) })
+      }
+
+      // Keeper Từ: a robed old man with a straw hat and a warm lantern.
+      const robe = geometry.paint('keeper robe', '#3b4a52')
+      const straw = geometry.paint('keeper hat', '#cdb676')
+      const skin = geometry.paint('keeper skin', '#c9a07a')
+      const lamp = geometry.paint('keeper lamp', '#ffb85c', 1.4)
+      lamp.disableLighting = true
+      const kx = cemeteryKeeper.x
+      const kz = cemeteryKeeper.z
+      const body = CreateCylinder('keeper body', { height: 1.45, diameterTop: 0.38, diameterBottom: 0.8, tessellation: 12 }, scene)
+      body.position.set(kx, 0.73, kz)
+      body.material = robe
+      const head = geometry.ball('keeper head', kx, 1.62, kz, 0.2, 0.22, 0.2, skin, 10)
+      const hat = CreateCylinder('keeper hat', { height: 0.26, diameterTop: 0.04, diameterBottom: 0.82, tessellation: 14 }, scene)
+      hat.position.set(kx, 1.88, kz)
+      hat.material = straw
+      const light = geometry.ball('keeper lantern', kx - 0.5, 1.05, kz + 0.18, 0.13, 0.15, 0.13, lamp, 8)
+      for (const mesh of [body, head, hat, light]) { mesh.isPickable = false; extra.push(mesh) }
     }
 
     // Floating reward over the old stone: the scene answers the last stick.
@@ -5131,7 +5244,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let i = 0; i < cemeteryMarkers.length; i++) {
       const base = cemeteryMarkerBase[i]
       const slot = base[3]
-      const spent = slot < cemeteryRites ? (cemeteryIncense & (1 << slot)) !== 0 : cemeteryIncense !== 0
+      const spent = (cemeteryIncense & 128) === 0 || (slot < cemeteryNightGraves.length ? (cemeteryIncense & (1 << slot)) !== 0 : (cemeteryIncense & 64) !== 0)
       const mesh = cemeteryMarkers[i]
       if (spent) {
         mesh.setEnabled(false)
@@ -5146,7 +5259,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // The chapel spirit: a pale wisp that breathes over the steps until the
     // rite settles, then lifts away.
     {
-      const spent = cemeteryIncense === 7
+      const spent = (cemeteryIncense & 63) === 63
       const lift = spent ? Math.min(1, (now - cemeteryRewardTime) / 6000) : 0
       const baseY = 2.0 + Math.sin(t * 0.8) * 0.22
       for (let i = 0; i < cemeteryWispMeshes.length; i++) {
@@ -5170,6 +5283,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (lunging && lungeAge > 1.15) {
         ghost.lungeAt = 0
         ghost.coolUntil = now + 6000
+        ghost.wake = 0
+        ghost.mesh.setEnabled(false)
+        ghost.mat.alpha = 0
+        continue
+      }
+      if (ghost.nightOnly && !nightOn) {
+        ghost.lungeAt = 0
         ghost.wake = 0
         ghost.mesh.setEnabled(false)
         ghost.mat.alpha = 0
@@ -5218,7 +5338,33 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       ghost.mesh.scaling.setAll(0.85 + ghost.wake * 0.2)
       const flicker = still ? 1 : Math.sin(t * 5.2 + ghost.phase * 3) > -0.82 ? 1 : 0.12
       ghost.mat.alpha = ghost.wake * 0.5 * flicker
-      if (!still && d < 1.7 && now > ghost.coolUntil) ghost.lungeAt = now
+      if (!still && d < 1.7 && now > ghost.coolUntil) {
+        ghost.lungeAt = now
+        if (nightOn) nightTouch?.(0)
+      }
+    }
+    // The night clock and the portraits: the giant stick shortens and its ember
+    // reddens as time runs out; a headstone portrait clears once wiped, and the
+    // unwiped ones turn hollow-eyed after half the night.
+    if (nightStick && nightEmberTip) {
+      const on = nightOn && visible
+      nightStick.setEnabled(on)
+      nightEmberTip.setEnabled(on)
+      if (on) {
+        const h = Math.max(0.2, 4.4 * nightEmber)
+        nightStick.scaling.y = h / 4.4
+        nightStick.position.set(cemeteryGateX - 3.4, h / 2, -21.4)
+        nightEmberTip.position.set(cemeteryGateX - 3.4, h + 0.05, -21.4)
+        const flicker = still ? 1 : 0.8 + 0.2 * Math.sin(now / 80) + 0.1 * Math.sin(now / 27)
+        nightEmberTip.scaling.setAll((0.9 + nightHurt * 0.1) * flicker)
+      }
+    }
+    for (let i = 0; i < nightPortraits.length; i++) {
+      const portrait = nightPortraits[i]
+      const step = nightSteps[i] ?? 0
+      portrait.mat.alpha = nightOn || step === 3 ? (step >= 1 ? 1 : 0.4) : 0.4
+      const hollow = nightOn && step < 3 && (step === 0 && nightEmber < 0.5 || i === 1 || i === 4) && (step === 0)
+      portrait.mat.diffuseTexture = hollow ? portrait.hollow : portrait.calm
     }
     // The rite is paid: a warm burst lifts off the old stone and the reward
     // floats in the air for a few seconds.
@@ -5345,5 +5491,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || cemeteryScareAt > 0 || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog, setCemeteryIncense, releaseCemeteryFloat, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog, setCemeteryIncense, setCemeteryNight, setCemeteryTouchListener, releaseCemeteryFloat, grandPrix: gpStats }
 }

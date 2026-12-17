@@ -138,6 +138,9 @@ export type GameController = {
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
   getPlayerPosition: () => { x: number; z: number }
+  placePlayerAt?: (spot: { x: number; z: number }) => void
+  setCemeteryNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean }) => void
+  setCemeteryTouchListener?: (fn: ((grave: number) => void) | undefined) => void
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1659,6 +1662,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopLobbyWalk: lobby.stopWalking,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    placePlayerAt: lobby.placePlayerAt,
+    setCemeteryNight: lobby.setCemeteryNight,
+    setCemeteryTouchListener: lobby.setCemeteryTouchListener,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {

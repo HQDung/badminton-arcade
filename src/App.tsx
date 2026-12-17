@@ -2168,6 +2168,9 @@ export function App() {
               stamps={stampBook}
               player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
               onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
+              onNight={(fx) => { controller.current?.setCemeteryNight?.(fx) }}
+              onTouch={(fn) => { controller.current?.setCemeteryTouchListener?.(fn) }}
+              onPlace={(spot) => { controller.current?.placePlayerAt?.(spot) }}
               onFloat={() => { controller.current?.releaseCemeteryFloat?.() }} />
             {chrome.lobby && !trip && !inHall && !onDeck && cityStop !== 'nghia-trang' && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
