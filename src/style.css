@@ -2277,6 +2277,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .activity-icon[data-activity="dock"] { background-position-x: 33.333%; }
 .activity-icon[data-activity="fish"] { background-position-x: 66.666%; }
 .activity-icon[data-activity="race"] { background-position-x: 100%; }
+.activity-icon[data-activity="cemetery"] { background: none; display: grid; place-items: center; font-size: 22px; }
+.activity-icon[data-activity="cemetery"]::before { content: "🕯️"; }
 .activities { display: grid; gap: 6px; }
 .activities button {
   display: grid;

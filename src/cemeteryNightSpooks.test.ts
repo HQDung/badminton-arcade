@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cemeteryNightGraves, nightSmoke, newNight, acceptJob } from './cemeteryNight'
 import {
-  chaseSpeed, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers,
+  chaseSpeed, dawnLevel, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers,
 } from './cemeteryNightSpooks'
 import { cemeteryZone } from './walkmap'
 
@@ -65,6 +65,15 @@ describe('cemetery night spooks', () => {
     expect(chaseSpeed(0)).toBeGreaterThan(0)
     expect(chaseSpeed(3)).toBeGreaterThan(chaseSpeed(0))
     expect(chaseSpeed(3)).toBeLessThan(3.0)
+  })
+
+  it('brings the dawn up, holds it, then lets it go', () => {
+    expect(dawnLevel(0)).toBe(0)
+    expect(dawnLevel(1.25)).toBeCloseTo(0.5, 5)
+    expect(dawnLevel(5)).toBe(1)
+    expect(dawnLevel(10)).toBeGreaterThan(0)
+    expect(dawnLevel(10)).toBeLessThan(1)
+    expect(dawnLevel(12)).toBe(0)
   })
 
   it('reads smoke from grave steps the same way the rules do', () => {

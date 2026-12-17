@@ -47,7 +47,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
+import { cemeteryBridgeFoot, cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -1880,6 +1880,18 @@ export function App() {
     })
   }
 
+  // Quick Play for the cemetery night: walk to the footbridge; the keeper waits beyond the gate.
+  function goCemeteryBridge() {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const travel: Travel = { id: 'goto', label: text.lobby.cemeteryPlay }
+    setTrip(travel)
+    game.walkToStop(cemeteryBridgeFoot.x, cemeteryBridgeFoot.z, () => {
+      setTrip((current) => current === travel ? null : current)
+    })
+  }
+
   function goFishing() {
     if (atFishingSpot) return openFishing()
     const game = controller.current
@@ -2171,6 +2183,7 @@ export function App() {
               onNight={(fx) => { controller.current?.setCemeteryNight?.(fx) }}
               onTouch={(fn) => { controller.current?.setCemeteryTouchListener?.(fn) }}
               onPlace={(spot) => { controller.current?.placePlayerAt?.(spot) }}
+              onSound={(event) => { controller.current?.nightSound?.(event) }}
               onFloat={() => { controller.current?.releaseCemeteryFloat?.() }} />
             {chrome.lobby && !trip && !inHall && !onDeck && cityStop !== 'nghia-trang' && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
@@ -2179,6 +2192,7 @@ export function App() {
                   ['dock', text.lobby.shipCourt, text.lobby.dockDetail, goToShipCourt],
                   ['fish', text.lobby.fishingSpot, text.lobby.fishDetail, goFishing],
                   ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? openRaceEntry : () => goToPlace('race')],
+                  ['cemetery', text.lobby.cemeteryPlay, text.lobby.cemeteryDetail, goCemeteryBridge],
                 ] as const).map(([id, label, detail, activate]) => (
                   <button key={id} type="button" onClick={activate}>
                     <span aria-hidden="true" className="activity-icon" data-activity={id} />

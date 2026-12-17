@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
+import type { NightSound } from './audio'
 import { cemeteryBridgeFoot, cemeteryKeeper, cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
   cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, floatsAfloat, floatsWait,
@@ -67,18 +68,20 @@ type CityUiProps = {
   /** A paper lantern is let go from the cemetery bridge head into the channel. */
   onFloat?: () => void
   /** The night's ember (1 → 0), ghost heat, per-grave steps and whether it is on, for the 3D scene. */
-  onNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean }) => void
+  onNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string }) => void
   /** Registers the scene's "a ghost lunged at the visitor" listener. */
   onTouch?: (fn: ((grave: number) => void) | undefined) => void
   /** Puts the walker back on the map (the bridge foot after a lost or abandoned night). */
   onPlace?: (spot: Point) => void
+  /** Plays one of the night's sound cues. */
+  onSound?: (event: NightSound) => void
 }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat, onNight, onTouch, onPlace,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat, onNight, onTouch, onPlace, onSound,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -125,6 +128,8 @@ export function CityUi({
   onNightRef.current = onNight
   const onPlaceRef = useRef(onPlace)
   onPlaceRef.current = onPlace
+  const onSoundRef = useRef(onSound)
+  onSoundRef.current = onSound
   const [floats, setFloats] = useState<CemeteryFloats>(newCemeteryFloats)
   const [floatReady, setFloatReady] = useState(true)
   const [floatNear, setFloatNear] = useState(false)
@@ -209,7 +214,7 @@ export function CityUi({
     onIncenseRef.current?.(mask)
     onNightRef.current?.({
       ember: night ? nightEmber(night) : 1, hurt: night?.hurt ?? 0,
-      steps: night ? night.steps : [], active: night?.phase === 'night', charm: night?.talisman === 1,
+      steps: night ? night.steps : [], active: night?.phase === 'night', charm: night?.talisman === 1, phase: night?.phase ?? 'idle',
     })
   }, [night])
 
@@ -221,6 +226,7 @@ export function CityUi({
       const current = nightRef.current
       if (!current || current.phase !== 'night') return
       setBite(Date.now() + 900)
+      onSoundRef.current?.('bite')
       window.setTimeout(() => {
         if (biteRef.current === 0) return
         const live = nightRef.current
@@ -244,11 +250,16 @@ export function CityUi({
       const xu = nightReward(night)
       onAdvance('cemetery'); onFish(xu); onStamp?.('ghost', true)
       notify(text.city.cemetery.night.won(xu))
+      onSoundRef.current?.('dawn')
     } else {
       notify(night.phase === 'lost' ? text.city.cemetery.night.lost : text.city.cemetery.night.left)
-      onPlaceRef.current?.(cemeteryBridgeFoot)
+      onSoundRef.current?.(night.phase === 'lost' ? 'dusk' : 'charm')
     }
-    const id = window.setTimeout(() => setNight(newNight(keptRef.current)), 600)
+    const delay = night.phase === 'lost' ? 1300 : 600
+    const id = window.setTimeout(() => {
+      if (night.phase !== 'won') onPlaceRef.current?.(cemeteryBridgeFoot)
+      setNight(newNight(keptRef.current))
+    }, delay)
     return () => window.clearTimeout(id)
   }, [night?.phase])
 
@@ -402,7 +413,17 @@ export function CityUi({
   }
 
   function commitNight(next: NightState) {
-    if (next === nightRef.current) return
+    const before = nightRef.current
+    if (next === before) return
+    if (before) {
+      const cue = !before.incense && next.incense ? 'take'
+        : next.steps.some((step, index) => step === 1 && before.steps[index] === 0) ? 'wipe'
+          : next.steps.some((step, index) => step === 2 && before.steps[index] === 1) ? 'plant'
+            : next.steps.some((step, index) => step === 3 && before.steps[index] === 2) ? 'pray'
+              : before.talisman === 1 && next.talisman === 0 ? 'charm' : undefined
+      if (cue) onSoundRef.current?.(cue)
+      if (before.phase === 'idle' && next.phase === 'night') onSoundRef.current?.('begin')
+    }
     nightRef.current = next
     setNight(next)
   }

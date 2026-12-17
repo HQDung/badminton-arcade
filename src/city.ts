@@ -22,7 +22,7 @@ import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
 import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGateCrossed, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
 import { cemeteryNightGraves } from './cemeteryNight'
-import { chaseSpeed, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers } from './cemeteryNightSpooks'
+import { chaseSpeed, dawnLevel, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers } from './cemeteryNightSpooks'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -403,6 +403,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightEmber = 1
   let nightHurt = 0
   let nightCharm = false
+  let nightPhase = 'idle'
+  let nightDawnAt = 0
   type NightSpook = {
     mesh: Mesh
     mat: StandardMaterial
@@ -428,7 +430,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightStick: Mesh | undefined
   let nightEmberTip: Mesh | undefined
   const nightPortraits: { mat: StandardMaterial; calm: DynamicTexture; hollow: DynamicTexture; gaze?: DynamicTexture[] }[] = []
-  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean }) {
+  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string }) {
+    // A win brings the dawn; a loss springs one last fright (the gate scare, reused).
+    if (fx.phase === 'won' && nightPhase !== 'won') nightDawnAt = performance.now()
+    if (fx.phase === 'lost' && nightPhase !== 'lost' && cemeteryScareAt === 0) cemeteryScareAt = performance.now()
+    nightPhase = fx.phase
     nightOn = fx.active
     nightCharm = fx.charm
     nightEmber = fx.ember
@@ -5193,7 +5199,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Gloom: the plot sags into a cold dusk as the visitor crosses the
     // bridge, and lifts again as soon as they step off it back to the city.
     const gloomTarget = cemeteryGloom(x, z)
-    const atmosphereActive = fogTarget > 0 || cemeteryFog > 0 || gloomTarget > 0 || cemeteryGloomNow > 0 || cemeteryFogBase !== undefined
+    const atmosphereActive = fogTarget > 0 || cemeteryFog > 0 || gloomTarget > 0 || cemeteryGloomNow > 0 || cemeteryFogBase !== undefined || nightDawnAt > 0
+    const dawn = nightDawnAt > 0 ? dawnLevel((now - nightDawnAt) / 1000) : 0
+    if (nightDawnAt > 0 && now - nightDawnAt > 12000) nightDawnAt = 0
     if (atmosphereActive) {
       if (!cemeteryFogBase) {
         cemeteryFogBase = scene.fogColor.clone()
@@ -5227,7 +5235,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const veilOn = cemeteryGloomNow > 0.002
       if (veilOn) {
         cemeterySkyMat.emissiveColor.copyFrom(cemeteryGloomSky)
-        cemeterySkyMat.alpha = Math.min(0.82, cemeteryGloomNow * 0.8)
+        // At dawn the veil lifts and warms toward a pale gold.
+        if (dawn > 0) cemeterySkyMat.emissiveColor.set(cemeteryGloomSky.r + (1 - cemeteryGloomSky.r) * dawn * 0.9, cemeteryGloomSky.g + (0.85 - cemeteryGloomSky.g) * dawn * 0.9, cemeteryGloomSky.b + (0.55 - cemeteryGloomSky.b) * dawn * 0.9)
+        cemeterySkyMat.alpha = Math.min(0.82, cemeteryGloomNow * 0.8) * (1 - dawn * 0.7)
         if (!cemeterySkyVeil.isEnabled()) cemeterySkyVeil.setEnabled(true)
       } else if (cemeterySkyVeil.isEnabled()) {
         cemeterySkyMat.alpha = 0
@@ -5679,7 +5689,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       cemeteryLight.setEnabled(visible)
       if (visible) {
         cemeteryLight.position.set(x, 3.1, z)
-        cemeteryLight.intensity = (still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)) * (1 - cemeteryScareDark * 0.97)
+        cemeteryLight.intensity = (still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)) * (1 - cemeteryScareDark * 0.97) * (1 + dawn * 1.6)
       }
     }
     return visible || atmosphereActive || cemeteryScareAt > 0 || shroudMoving

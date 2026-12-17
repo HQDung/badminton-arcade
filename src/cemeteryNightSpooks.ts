@@ -54,3 +54,11 @@ export function chaseSpeed(hurt: number): number {
 export function smokeAtSteps(steps: readonly number[], x: number, z: number): boolean {
   return cemeteryNightGraves.some((grave, index) => (steps[index] as GraveStep | undefined) === 3 && Math.hypot(x - grave.x, z - grave.z) <= nightSmokeRadius)
 }
+
+// How far the dawn has come, 0..1: 2.5 s of sunrise, held until 8.5 s, gone by 12 s.
+export function dawnLevel(age: number): number {
+  if (age <= 0 || age >= 12) return 0
+  if (age < 2.5) return age / 2.5
+  if (age < 8.5) return 1
+  return (12 - age) / 3.5
+}

@@ -25,6 +25,8 @@ export type RaceSound =
   | 'finish'
   | 'finalStretch'
 
+export type NightSound = 'begin' | 'take' | 'wipe' | 'plant' | 'pray' | 'bite' | 'charm' | 'dawn' | 'dusk'
+
 export function makeCourtAudio() {
   let context: AudioContext | undefined
   let master: GainNode
@@ -404,6 +406,46 @@ export function makeCourtAudio() {
       const at = context.currentTime
       layer('noise', at, 0.087, 5800, 1800, 0.19, 0.002)
       layer('tone', at, 0.095, 330, 123, 0.13, 0.003)
+    },
+    night(event: NightSound) {
+      if (!context || muted || context.state !== 'running') return
+      const at = context.currentTime
+      switch (event) {
+        case 'begin':
+          layer('tone', at, 0.9, 98, 92, 0.12, 0.01)
+          layer('tone', at + 0.05, 0.7, 147, 140, 0.07, 0.01)
+          break
+        case 'take':
+          layer('noise', at, 0.12, 1800, 700, 0.06, 0.004)
+          break
+        case 'wipe':
+          layer('noise', at, 0.2, 2600, 1400, 0.07, 0.01)
+          break
+        case 'plant':
+          layer('noise', at, 0.09, 900, 400, 0.08, 0.002)
+          layer('tone', at + 0.05, 0.25, 660, 640, 0.05, 0.004)
+          break
+        case 'pray':
+          layer('tone', at, 1.1, 523, 520, 0.1, 0.004)
+          layer('tone', at + 0.12, 1.0, 784, 780, 0.07, 0.004)
+          break
+        case 'bite':
+          layer('noise', at, 0.35, 220, 60, 0.2, 0.002)
+          layer('tone', at, 0.4, 110, 55, 0.18, 0.002)
+          layer('tone', at + 0.02, 0.4, 117, 58, 0.12, 0.002)
+          break
+        case 'charm':
+          layer('noise', at, 0.4, 3200, 800, 0.08, 0.004)
+          layer('tone', at, 0.3, 1046, 1568, 0.07, 0.004)
+          break
+        case 'dawn':
+          for (let i = 0; i < 4; i++) layer('tone', at + i * 0.22, 1.2, 523 * 2 ** (i / 3), 523 * 2 ** (i / 3), 0.07, 0.01)
+          break
+        case 'dusk':
+          layer('tone', at, 1.4, 82, 49, 0.2, 0.01)
+          layer('noise', at, 0.8, 300, 80, 0.1, 0.01)
+          break
+      }
     },
     race(event: RaceSound, param = 0) {
       if (!context || muted || context.state !== 'running') return
