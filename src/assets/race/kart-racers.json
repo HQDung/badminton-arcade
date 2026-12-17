@@ -1,0 +1,114 @@
+{
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.29,
+      -4.11101,
+      -0.38657
+    ],
+    "max": [
+      12.355,
+      0.86,
+      0.47
+    ]
+  },
+  "triangles": 3774,
+  "cells": [
+    "chairFrame",
+    "chairWheel",
+    "elderCap",
+    "elderNonLa",
+    "elderBun",
+    "elderBeret",
+    "elderBandana",
+    "elderScarf"
+  ],
+  "materials": [
+    {
+      "name": "rubber",
+      "color": [0.032, 0.036, 0.044],
+      "metallic": 0,
+      "roughness": 0.85
+    },
+    {
+      "name": "alloy",
+      "color": [0.62, 0.66, 0.72],
+      "metallic": 0,
+      "roughness": 0.55
+    },
+    {
+      "name": "carbon",
+      "color": [0.055, 0.068, 0.085],
+      "metallic": 0,
+      "roughness": 0.75
+    },
+    {
+      "name": "team",
+      "color": [1, 1, 1],
+      "metallic": 0,
+      "roughness": 0.65
+    },
+    {
+      "name": "cushion",
+      "color": [0.07, 0.09, 0.13],
+      "metallic": 0,
+      "roughness": 0.82
+    },
+    {
+      "name": "cream",
+      "color": [0.95, 0.88, 0.72],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "bamboo",
+      "color": [0.76, 0.56, 0.24],
+      "metallic": 0,
+      "roughness": 0.82
+    },
+    {
+      "name": "coral",
+      "color": [0.95, 0.14, 0.09],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "silver",
+      "color": [0.78, 0.8, 0.85],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    {
+      "name": "gold",
+      "color": [0.96, 0.62, 0.06],
+      "metallic": 0,
+      "roughness": 0.75
+    },
+    {
+      "name": "ink",
+      "color": [0.04, 0.04, 0.07],
+      "metallic": 0,
+      "roughness": 0.85
+    }
+  ],
+  "anchors": {
+    "seatTop": [0, 0.54, 0]
+  },
+  "surfaceProbes": [
+    {
+      "anchor": "seatTop",
+      "direction": [0, -1, 0],
+      "distance": 0.08,
+      "material": "cushion"
+    }
+  ]
+}

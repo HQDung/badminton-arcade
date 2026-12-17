@@ -9,7 +9,7 @@ it('indicates a clear side before and during every rock collision', () => {
     expect(guide).toBeTruthy()
     expect(rockGuide(rock.s + 1, rocks)).toBe(guide)
     expect(rockGuide(rock.s + 2, rocks)).toBe('')
-    for (const lat of [-1.1, 1.1]) {
+    for (const lat of [-1.5, 1.5]) {
       expect(guide.includes(lat > 0 ? '←' : '→')).toBe(!rockBlocks(rock.s, lat, rocks, trackLength()))
     }
   }

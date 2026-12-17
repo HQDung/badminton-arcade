@@ -1478,6 +1478,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }
     oceanMat.reflectionTexture = fxState.reflections && enabled ? oceanMirror : null
     for (const mesh of rendered) mesh.setEnabled(enabled)
+    city.raceRoot.setEnabled(enabled)
     skyDome.setNight(currentNight, enabled)
     gateSignMesh.setEnabled(enabled && hasGate)
     showFestival()
@@ -1518,11 +1519,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     quitRace: city.quitRace,
     setRacePaused: city.setRacePaused,
     boostRace: city.boostRace,
+    triggerRaceAction: city.triggerRaceAction,
+    useRaceItem: city.useRaceItem,
+    skipFlyover: city.skipFlyover,
     setSteer: city.setSteer,
     setBoost: city.setBoost,
+    setRaceEquippedParts: city.setRaceEquippedParts,
     racerPose: city.racerPose,
     stepRaceFrame: city.stepRaceFrame,
     setCoinListener: city.setCoinListener,
+    setRaceAudioListener: city.setRaceAudioListener,
     raceHud: city.raceHud,
     setRaceFxEnabled: city.setRaceFxEnabled,
     clearRaceFx: city.clearRaceFx,
