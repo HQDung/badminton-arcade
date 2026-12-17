@@ -22,6 +22,7 @@ import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
 import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGateCrossed, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
 import { cemeteryNightGraves } from './cemeteryNight'
+import { chaseSpeed, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers } from './cemeteryNightSpooks'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -402,6 +403,22 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightEmber = 1
   let nightHurt = 0
   let nightCharm = false
+  type NightSpook = {
+    mesh: Mesh
+    mat: StandardMaterial
+    modelMeshes: AbstractMesh[]
+    kind: 'wander' | 'chase' | 'rise'
+    index: number
+    x: number
+    z: number
+    riseAt: number
+    coolUntil: number
+  }
+  const nightSpooks: NightSpook[] = []
+  const chaseHome = { x: cemeteryZone.x0 + 14, z: cemeteryZone.z0 + 8 }
+  let nightWasOn = false
+  const nightGraveX = (slot: number) => cemeteryNightGraves[slot].x
+  const nightGraveZ = (slot: number) => cemeteryNightGraves[slot].z
   // Forma models that replace the procedural stand-ins once their GLBs load.
   let nightStickModel: TransformNode | undefined
   let nightCharmModel: TransformNode | undefined
@@ -410,7 +427,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightTouch: ((grave: number) => void) | undefined
   let nightStick: Mesh | undefined
   let nightEmberTip: Mesh | undefined
-  const nightPortraits: { mat: StandardMaterial; calm: DynamicTexture; hollow: DynamicTexture }[] = []
+  const nightPortraits: { mat: StandardMaterial; calm: DynamicTexture; hollow: DynamicTexture; gaze?: DynamicTexture[] }[] = []
   function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean }) {
     nightOn = fx.active
     nightCharm = fx.charm
@@ -1308,7 +1325,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       nightEmberTip.setEnabled(false)
       extra.push(nightEmberTip)
 
-      const drawPortrait = (variant: number, hollow: boolean) => {
+      const drawPortrait = (variant: number, hollow: boolean, gaze = 0) => {
         const texture = new DynamicTexture(`night portrait ${variant}${hollow ? ' hollow' : ''}`, { width: 128, height: 160 }, scene, true)
         const ctx = texture.getContext() as CanvasRenderingContext2D
         ctx.fillStyle = '#d9c9a0'
@@ -1328,10 +1345,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         ctx.beginPath()
         ctx.ellipse(64, 78, 31, 40, 0, 0, Math.PI * 2)
         ctx.fill()
+        if (!hollow) {
+          // Whites with a pupil that can slide left or right: the watcher graves follow the visitor.
+          ctx.fillStyle = '#efe6d2'
+          ctx.beginPath(); ctx.ellipse(52, 72, 8, 5, 0, 0, Math.PI * 2); ctx.fill()
+          ctx.beginPath(); ctx.ellipse(76, 72, 8, 5, 0, 0, Math.PI * 2); ctx.fill()
+        }
         ctx.fillStyle = hollow ? '#050505' : '#1a1410'
-        const eye = hollow ? 9 : 4
-        ctx.beginPath(); ctx.ellipse(52, 72, eye, hollow ? 13 : 4, 0, 0, Math.PI * 2); ctx.fill()
-        ctx.beginPath(); ctx.ellipse(76, 72, eye, hollow ? 13 : 4, 0, 0, Math.PI * 2); ctx.fill()
+        const eye = hollow ? 9 : 3.4
+        ctx.beginPath(); ctx.ellipse(52 + gaze * 4, 72, eye, hollow ? 13 : 3.4, 0, 0, Math.PI * 2); ctx.fill()
+        ctx.beginPath(); ctx.ellipse(76 + gaze * 4, 72, eye, hollow ? 13 : 3.4, 0, 0, Math.PI * 2); ctx.fill()
         ctx.strokeStyle = '#1a1410'
         ctx.lineWidth = hollow ? 5 : 3
         ctx.beginPath()
@@ -1355,8 +1378,33 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         plane.material = mat
         plane.isPickable = false
         extra.push(plane)
-        nightPortraits.push({ mat, calm: mat.diffuseTexture as DynamicTexture, hollow: drawPortrait(slot, true) })
+        nightPortraits.push({
+          mat, calm: mat.diffuseTexture as DynamicTexture, hollow: drawPortrait(slot, true),
+          gaze: graveReactions[slot] === 'watcher' ? [drawPortrait(slot, false, -1), mat.diffuseTexture as DynamicTexture, drawPortrait(slot, false, 1)] : undefined,
+        })
       }
+
+      // Night spooks: three wanderers that surface and melt away between the
+      // rows, one chaser that comes for the visitor, and a soul that rises out
+      // of each "riser" grave. Flat shades until the Forma ghost arrives.
+      const spook = (kind: NightSpook['kind'], index: number, label: string) => {
+        const mat = geometry.paint(`night spook ${label}`, '#ffffff')
+        mat.disableLighting = true
+        mat.diffuseTexture = cemeteryGhostTex ?? null
+        mat.useAlphaFromDiffuseTexture = true
+        mat.backFaceCulling = false
+        mat.alpha = 0
+        const mesh = CreatePlane(`night spook ${label}`, { width: 1.6, height: 2.6 }, scene)
+        mesh.material = mat
+        mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
+        mesh.isPickable = false
+        mesh.setEnabled(false)
+        extra.push(mesh)
+        nightSpooks.push({ mesh, mat, modelMeshes: [], kind, index, x: chaseHome.x, z: chaseHome.z, riseAt: 0, coolUntil: 0 })
+      }
+      for (let i = 0; i < wanderers; i++) spook('wander', i, `wander ${i}`)
+      spook('chase', 0, 'chase')
+      for (const [slot, reaction] of graveReactions.entries()) if (reaction === 'riser') spook('rise', slot, `rise ${slot}`)
 
       // Keeper Từ: a robed old man with a straw hat and a warm lantern.
       const robe = geometry.paint('keeper robe', '#3b4a52')
@@ -5095,6 +5143,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         shade.mesh.isVisible = false
       }
     }
+    if (ghost) {
+      for (const spook of nightSpooks) {
+        const entries = ghost.instantiateModelsToScene((name) => `night spook ${spook.kind} ${spook.index} ${name}`, false, { doNotInstantiate: true })
+        const holder = new TransformNode('night spook model', scene)
+        holder.parent = spook.mesh
+        holder.position.y = -1.1
+        for (const node of entries.rootNodes) node.parent = holder
+        for (const mesh of holder.getChildMeshes()) { mesh.isPickable = false; mesh.visibility = 0; spook.modelMeshes.push(mesh) }
+        spook.mesh.isVisible = false
+      }
+    }
     if (charm) {
       const root = new TransformNode('spirit charm model', scene)
       root.scaling.setAll(1.5)
@@ -5373,7 +5432,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         ghost.mesh.scaling.setAll(0.85 + k * 1.15)
         ghost.mat.diffuseTexture = cemeteryGhostScreamTex ?? cemeteryGhostTex ?? null
         const fade = lungeAge < 0.72 ? 1 : Math.max(0, 1 - (lungeAge - 0.72) / 0.43)
-        ghost.mat.alpha = fade * (still ? 0.7 : Math.sin(lungeAge * 55) > -0.4 ? 0.95 : 0.3)
+        ghost.mat.alpha = fade * (still ? 0.7 : 0.95)
         continue
       }
       ghost.mat.diffuseTexture = cemeteryGhostTex ?? null
@@ -5396,7 +5455,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         baseZ + (keepZ - baseZ) * pull,
       )
       ghost.mesh.scaling.setAll(0.85 + ghost.wake * 0.2)
-      const flicker = still ? 1 : Math.sin(t * 5.2 + ghost.phase * 3) > -0.82 ? 1 : 0.12
+      const flicker = still ? 1 : 0.7 + 0.3 * Math.sin(t * 2.1 + ghost.phase * 3)
       ghost.mat.alpha = ghost.wake * 0.5 * flicker
       if (!still && d < 1.7 && now > ghost.coolUntil) {
         ghost.lungeAt = now
@@ -5435,6 +5494,60 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         nightCharmModel.rotation.z = still ? 0 : Math.sin(t * 2.3) * 0.12
       }
     }
+    // Spooks: wanderers surface and fade between the rows, the chaser follows
+    // a visitor who is out in the open, a riser lifts out of its mound.
+    const night = nightOn && visible
+    if (night && !nightWasOn) {
+      for (const spook of nightSpooks) { spook.x = chaseHome.x; spook.z = chaseHome.z; spook.riseAt = 0; spook.coolUntil = now + 3000 }
+    }
+    nightWasOn = night
+    const safe = night && smokeAtSteps(nightSteps, x, z)
+    for (const spook of nightSpooks) {
+      let alpha = 0
+      if (night) {
+        if (spook.kind === 'wander') {
+          const p = wanderPoint(spook.index, t)
+          spook.x = p.x
+          spook.z = p.z
+          alpha = wanderAlpha(spook.index, still ? 3 : t) * (safe ? 0.4 : 1)
+          spook.mesh.position.set(p.x, 1.25 + (still ? 0 : Math.sin(t * 1.2 + spook.index) * 0.18), p.z)
+        } else if (spook.kind === 'chase') {
+          const d = Math.hypot(x - spook.x, z - spook.z)
+          if (d < 16 && !safe && now > spook.coolUntil) {
+            const step = Math.min(d, chaseSpeed(nightHurt) * dt)
+            spook.x += ((x - spook.x) / Math.max(0.001, d)) * step
+            spook.z += ((z - spook.z) / Math.max(0.001, d)) * step
+            alpha = Math.min(0.8, (16 - d) / 9)
+            if (d < 1.4) {
+              nightTouch?.(0)
+              spook.coolUntil = now + 7000
+              spook.x = chaseHome.x
+              spook.z = chaseHome.z
+            }
+          } else if (now <= spook.coolUntil) {
+            alpha = 0
+          } else {
+            alpha = safe ? 0.12 : 0
+          }
+          spook.mesh.position.set(spook.x, 1.2 + (still ? 0 : Math.sin(t * 1.6) * 0.15), spook.z)
+        } else {
+          const gx = nightGraveX(spook.index)
+          const gz = nightGraveZ(spook.index) - 0.9
+          if (spook.riseAt === 0 && now > spook.coolUntil && (nightSteps[spook.index] ?? 0) < 3 && Math.hypot(x - gx, z - gz) < 4.5) spook.riseAt = now
+          const age = spook.riseAt > 0 ? (now - spook.riseAt) / 1000 : 0
+          const h = riseHeight(age)
+          if (spook.riseAt > 0 && h === 0 && age > 1) { spook.riseAt = 0; spook.coolUntil = now + 9000 }
+          alpha = 0.8 * Math.min(1, h * 2)
+          spook.mesh.position.set(gx, -1.3 + h * 2.5, gz)
+        }
+      }
+      spook.mat.alpha = alpha
+      spook.mesh.setEnabled(alpha > 0.01)
+      if (spook.modelMeshes.length > 0) {
+        const shown = Math.min(1, alpha * 1.7)
+        for (const mesh of spook.modelMeshes) mesh.visibility = shown
+      }
+    }
     for (const ghost of cemeteryGhosts) {
       if (ghost.modelMeshes.length === 0) continue
       const shown = Math.min(1, ghost.mat.alpha * 1.7)
@@ -5445,7 +5558,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const step = nightSteps[i] ?? 0
       portrait.mat.alpha = nightOn || step === 3 ? (step >= 1 ? 1 : 0.4) : 0.4
       const hollow = nightOn && step < 3 && (step === 0 && nightEmber < 0.5 || i === 1 || i === 4) && (step === 0)
-      portrait.mat.diffuseTexture = hollow ? portrait.hollow : portrait.calm
+      // A watcher's eyes follow the visitor once the headstone is wiped.
+      const look = portrait.gaze && step >= 1 && step < 3 && Math.hypot(x - nightGraveX(i), z - nightGraveZ(i)) < 9
+        ? portrait.gaze[gazeFor(nightGraveX(i), x) + 1] : portrait.calm
+      portrait.mat.diffuseTexture = hollow ? portrait.hollow : look
     }
     // The rite is paid: a warm burst lifts off the old stone and the reward
     // floats in the air for a few seconds.
@@ -5511,7 +5627,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         // of the view as it arrives.
         cemeteryScareFace.scaling.setAll(viewHeight(dist) * (0.35 + rush * 1.45) / 3.4)
         cemeteryScareFace.setEnabled(true)
-        const flicker = still ? 1 : strike <= 0 ? 0 : age < 0.52 ? (Math.sin(age * 173) > -0.35 ? 1 : 0.12) : 1
+        // One hard cut in, never a strobe: the face is either not there yet or fully there.
+        const flicker = strike <= 0 ? 0 : 1
         const fade = age < 0.66 ? 1 : Math.max(0, 1 - (age - 0.66) / 0.9)
         cemeteryScareFaceMat.alpha = flicker * fade
         if (cemeteryScareFlash && cemeteryScareFlashMat) {
@@ -5524,12 +5641,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           )
           cemeteryScareFlash.scaling.set(flashHeight * aspect, flashHeight, 1)
           cemeteryScareFlash.setEnabled(true)
-          const strobe = age < 0.08 ? 1
-            : age < 0.13 ? 0.15
-              : age < 0.2 ? 0.95
-                : age < 0.26 ? 0.2
-                  : age < 0.34 ? 0.85
-                    : Math.max(0, 0.85 * (1 - (age - 0.34) / 0.85))
+          // A single white-out that melts away; no repeated flashing.
+          const strobe = age < 0.08 ? 1 : Math.max(0, 0.9 * (1 - (age - 0.08) / 0.9))
           cemeteryScareFlashMat.alpha = still ? Math.max(0, 0.55 * (1 - age / 1.3)) : strobe
         }
         cemeteryScareDark = age < 0.42 ? 1 : Math.max(0, 1 - (age - 0.42) / 0.95)
