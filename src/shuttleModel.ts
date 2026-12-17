@@ -1,15 +1,14 @@
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import { loadGlb } from './loadGlb'
 import url from './assets/court/shuttle.glb?url&no-inline'
 import { materials } from './assets/court/shuttle.json'
 
 export async function loadShuttleModel(scene: Scene, spin: TransformNode, fallback: AbstractMesh[], onLoaded: () => void) {
-  const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+  const asset = await loadGlb(scene, url)
   if (scene.isDisposed) {
     asset.dispose()
     return
