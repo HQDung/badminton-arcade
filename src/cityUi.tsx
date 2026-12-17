@@ -4,8 +4,8 @@ import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
-  cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine,
-  cemeteryReward, cemeteryRites, cemeteryRitualGraves, floatsAfloat, floatsWait,
+  cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, cemeteryGraveAt, cemeteryIncenseMask,
+  cemeteryReward, floatsAfloat, floatsWait,
   newCemeteryFloats, newCemeteryState, plantIncense, releaseFloat, takeIncense, type CemeteryFloats, type CemeteryState,
 } from './cemetery'
 import {
@@ -24,7 +24,10 @@ const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-la
 // (nursing home, race track, the stroll-by neighbourhood stop, open street)
 // App renders the one context pill.
 export function cityStopHasAction(stop: CityStop | null): boolean {
-  return stop !== null && (shopStops.includes(stop) || activityStops.includes(stop) || npcStops.has(stop))
+  // The cemetery only ever offers actions right at its objects (bowl, graves,
+  // bridge-head lantern), so it owns the bottom pill while the visitor is in
+  // the plot; the generic quest/quick pill stays out of the way.
+  return stop !== null && (shopStops.includes(stop) || activityStops.includes(stop) || npcStops.has(stop) || stop === 'nghia-trang')
 }
 
 type CityUiProps = {
@@ -49,7 +52,7 @@ type CityUiProps = {
   text?: Copy
   /** The one top toast (App owns it so stamps, quests and stops share it). */
   onToast?: (text: string) => void
-  onStamp?: (id: StampId) => void
+  onStamp?: (id: StampId, quiet?: boolean) => void
   /** A bowl of pho was eaten (stamp 'eat'). */
   onEat?: () => void
   onStamps?: () => void
@@ -95,12 +98,10 @@ export function CityUi({
   const [stageLine, setStageLine] = useState<string | null>(null)
   const [stageRound, setStageRound] = useState(0)
   const [cemetery, setCemetery] = useState<CemeteryState | null>(null)
-  const [cemeteryLineText, setCemeteryLineText] = useState<string | null>(null)
   const [graveAt, setGraveAt] = useState(-1)
   const [atShrine, setAtShrine] = useState(false)
   const [floats, setFloats] = useState<CemeteryFloats>(newCemeteryFloats)
   const [floatReady, setFloatReady] = useState(true)
-  const [floatAfloat, setFloatAfloat] = useState(0)
   const [floatNear, setFloatNear] = useState(false)
   const playerRef = useRef(player)
   playerRef.current = player
@@ -113,7 +114,9 @@ export function CityUi({
   const stageRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!chrome || !stop || npcStops.has(stop)) { setBanner(false); return }
+    // The cemetery has no entry banner: its distant cloud mantle and the
+    // changing air are the greeting. The banner stays for the streets and shops.
+    if (!chrome || !stop || npcStops.has(stop) || stop === 'nghia-trang') { setBanner(false); return }
     setBanner(true)
     const id = window.setTimeout(() => setBanner(false), 1600)
     return () => window.clearTimeout(id)
@@ -124,12 +127,10 @@ export function CityUi({
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
     setCemetery(stop === 'nghia-trang' ? newCemeteryState() : null)
-    setCemeteryLineText(null)
     setGraveAt(-1)
     setAtShrine(false)
     setFloats(newCemeteryFloats())
     setFloatReady(true)
-    setFloatAfloat(0)
     setFloatNear(false)
   }, [stop])
 
@@ -150,7 +151,6 @@ export function CityUi({
       setFloatNear(cemeteryFloatNear(at.x, at.z))
       const now = Date.now()
       const afloat = floatsAfloat(floats, now)
-      setFloatAfloat(afloat)
       setFloatReady(floatsWait(floats, now) <= 0 && afloat < cemeteryFloatMax)
     }
     look()
@@ -307,7 +307,6 @@ export function CityUi({
     const next = takeIncense(cemetery)
     if (next === cemetery) return
     setCemetery(next)
-    setCemeteryLineText(cemeteryLine('take', Date.now(), text))
   }
 
   function plantNow() {
@@ -317,13 +316,10 @@ export function CityUi({
     const next = beat.state
     setCemetery(next)
     if (next.phase === 'done') {
+      // The 3D burst and the "+Xu" in the air settle the rite; the stamp is
+      // collected quietly, with no extra toast over the scene.
       const reward = cemeteryReward(next)
-      const line = text.city.cemetery.doneLine(reward)
-      onAdvance('cemetery'); onFish(reward); onStamp?.('ghost')
-      setCemeteryLineText(line)
-      notify(line)
-    } else {
-      setCemeteryLineText(cemeteryLine('plant', Date.now(), text))
+      onAdvance('cemetery'); onFish(reward); onStamp?.('ghost', true)
     }
     setGraveAt(-1)
   }
@@ -333,7 +329,6 @@ export function CityUi({
     const beat = releaseFloat(floats, now)
     if (!beat.released) return
     setFloats(beat.state)
-    setFloatAfloat(floatsAfloat(beat.state, now))
     setFloatReady(false)
     onFloatRef.current?.()
   }
@@ -365,10 +360,19 @@ export function CityUi({
 
   const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage
 
+  // At the cemetery the only chrome is the action for the object the visitor
+  // actually stands at: the incense bowl, a ritual grave, or the bridge-head
+  // lanterns. No title plaque, no counters, no hint box, no entry popup.
+  const cemeteryAction = chrome && stop === 'nghia-trang' && cemetery
+    ? (cemetery.phase === 'take' && atShrine ? 'take' as const
+      : cemetery.phase === 'plant' && graveAt >= 0 ? 'plant' as const
+        : floatNear ? 'float' as const : null)
+    : null
+
   return (
     <>
       {chrome && !onToast && localToast && <div className="city-toast" role="status" key={localToast.id}>{localToast.text}</div>}
-      <div id="city-place-banner" className={`city-place-banner${stop === 'nghia-trang' ? ' city-cemetery-banner' : ''}`} data-visible={chrome && banner && overlay === null} aria-hidden={!chrome || !banner || overlay !== null}>
+      <div id="city-place-banner" className="city-place-banner" data-visible={chrome && banner && overlay === null} aria-hidden={!chrome || !banner || overlay !== null}>
         <strong><span className="city-zone-dot" data-zone={zone} aria-hidden="true" />{info.label}</strong>
         <span>{info.tagline}</span>
       </div>
@@ -376,43 +380,14 @@ export function CityUi({
       {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {chrome && smash && <div className="city-session-title" data-game="sport">{text.city.sessionSport}</div>}
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
-      {chrome && stop === 'nghia-trang' && (
-        <>
-          <div className="city-session-title" data-game="cemetery">{text.city.sessionCemetery}</div>
-          {cemetery && (
-            <div className="cemetery-steps" role="status" aria-label={text.city.cemetery.aria}>
-              <span className="cemetery-step-track" aria-hidden="true">
-                {cemeteryRitualGraves.map((_, index) => (
-                  <span key={index} className="cemetery-step" data-lit={index < cemetery.lit || undefined} />
-                ))}
-              </span>
-              <span className="cemetery-step-count">{text.city.cemetery.count(cemetery.lit, cemeteryRites)}</span>
-            </div>
-          )}
-          {cemetery && (
-            <div className="cemetery-prompt" data-tone={cemetery.phase === 'done' ? 'done' : undefined}>
-              <span className="cemetery-line" aria-live="polite">
-                {cemeteryLineText ?? (cemetery.phase === 'take' ? text.city.cemetery.hintTake
-                  : cemetery.phase === 'plant'
-                    ? (graveAt >= 0 ? text.city.cemetery.hintPlant : text.city.cemetery.hintFind)
-                    : text.city.cemetery.hintDone)}
-              </span>
-              {cemetery.phase === 'take' && atShrine && (
-                <button type="button" className="cemetery-prompt-go" onClick={takeNow}>{text.city.cemetery.take}</button>
-              )}
-              {cemetery.phase === 'plant' && graveAt >= 0 && (
-                <button type="button" className="cemetery-prompt-go" onClick={plantNow}>{text.city.cemetery.plant}</button>
-              )}
-              {cemetery.phase === 'done' && <span className="cemetery-done-mark" aria-hidden="true">✦</span>}
-            </div>
-          )}
-          {floatNear && (
-            <div className="cemetery-lantern">
-              <button type="button" className="cemetery-lantern-go" disabled={!floatReady} onClick={floatNow}>{text.city.cemetery.float}</button>
-              {floatAfloat > 0 && <span className="cemetery-lantern-count">{text.city.cemetery.floatCount(floatAfloat)}</span>}
-            </div>
-          )}
-        </>
+      {cemeteryAction && (
+        <button id="city-action-pill" type="button" className="cemetery-action" data-zone={zone} data-action={cemeteryAction}
+          disabled={cemeteryAction === 'float' && !floatReady}
+          onClick={cemeteryAction === 'take' ? takeNow : cemeteryAction === 'plant' ? plantNow : floatNow}>
+          <span className="cemetery-action-ember" aria-hidden="true" />
+          <span>{cemeteryAction === 'take' ? text.city.cemetery.take
+            : cemeteryAction === 'plant' ? text.city.cemetery.plant : text.city.cemetery.float}</span>
+        </button>
       )}
 
       {pillOpen && (isShop || isActivity) && (

@@ -259,6 +259,49 @@ export const cemeteryFogPools: readonly { x: number; z: number; rx: number; rz: 
   { x: -122.0, z: -41.0, rx: 3.4, rz: 1.8 },
   { x: -140.0, z: -36.0, rx: 3.0, rz: 1.6 },
 ]
+// A ring of cloud and mist wrapping the whole island, seen first from across
+// the channel: wide soft puffs round the shore and a high plume over the far
+// end, with the bridge mouth left open. Each puff carries its own width,
+// height and weight (how solid it reads). Drawn as billboards in city.ts and
+// kept drifting from anywhere in the city; never solids.
+export type CemeteryShroudCloud = { x: number; z: number; y: number; w: number; h: number; weight: number }
+export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
+  // Channel shore either side of the bridge mouth.
+  { x: -173.0, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
+  { x: -162.0, z: -15.3, y: 3.8, w: 14, h: 6.6, weight: 0.85 },
+  { x: -152.5, z: -14.8, y: 2.2, w: 13, h: 6.0, weight: 0.90 },
+  { x: -127.5, z: -14.8, y: 2.3, w: 13, h: 6.2, weight: 0.90 },
+  { x: -118.0, z: -15.2, y: 3.9, w: 14, h: 6.8, weight: 0.85 },
+  { x: -107.0, z: -14.6, y: 2.6, w: 15, h: 7.4, weight: 0.95 },
+  // West flank.
+  { x: -179.3, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
+  { x: -180.6, z: -30.5, y: 4.0, w: 17, h: 8.4, weight: 0.85 },
+  { x: -179.6, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
+  { x: -180.8, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
+  { x: -179.4, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
+  // East flank.
+  { x: -100.7, z: -21.5, y: 2.8, w: 14, h: 7.0, weight: 0.90 },
+  { x: -99.4, z: -30.5, y: 4.0, w: 17, h: 8.4, weight: 0.85 },
+  { x: -100.4, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
+  { x: -99.2, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
+  { x: -100.6, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
+  // Seaward end, behind the chapel.
+  { x: -170.5, z: -61.5, y: 3.4, w: 16, h: 7.8, weight: 0.90 },
+  { x: -159.5, z: -62.2, y: 4.7, w: 18, h: 8.6, weight: 0.85 },
+  { x: -148.5, z: -61.4, y: 3.0, w: 15, h: 7.4, weight: 0.90 },
+  { x: -137.5, z: -62.6, y: 5.2, w: 18, h: 8.6, weight: 0.85 },
+  { x: -126.5, z: -61.5, y: 3.3, w: 15, h: 7.5, weight: 0.90 },
+  { x: -115.5, z: -62.3, y: 4.8, w: 17, h: 8.4, weight: 0.85 },
+  { x: -106.5, z: -61.2, y: 3.2, w: 14, h: 7.2, weight: 0.90 },
+  // Light crowns and high wisps so the ring reads as a cloud bank, not a wall.
+  { x: -175.5, z: -62.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
+  { x: -104.5, z: -62.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
+  { x: -140.0, z: -64.5, y: 6.6, w: 26, h: 9.5, weight: 0.80 },
+  { x: -163.0, z: -60.8, y: 5.8, w: 15, h: 7.0, weight: 0.75 },
+  { x: -117.0, z: -60.8, y: 5.9, w: 15, h: 7.0, weight: 0.75 },
+  { x: -174.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
+  { x: -105.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
+]
 // Tall cypress behind the balustrade and beside the chapel; trunks are small
 // solids, and the crowns stand outside the walking line.
 export const cemeteryTrees: readonly { x: number; z: number }[] = [

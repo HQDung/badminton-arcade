@@ -18,7 +18,7 @@ import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
-import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, floatDrift, floatFade } from './cemetery'
+import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -54,7 +54,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -341,6 +341,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const cemeteryMistBase: [number, number, number, number][] = []
   const cemeteryPoolMeshes: Mesh[] = []
   const cemeteryPoolBase: [number, number][] = []
+  const cemeteryShroudMeshes: Mesh[] = []
+  const cemeteryShroudBase: [number, number, number, number, number][] = []
+  let cemeterySkyVeil: Mesh | undefined
+  let cemeterySkyMat: StandardMaterial | undefined
   const cemeteryFlames: Mesh[] = []
   const cemeteryFlameMats: StandardMaterial[] = []
   const cemeteryLanternBase: [number, number][] = []
@@ -754,40 +758,125 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
 
-    // Banks of mist across the walks ahead: broad pale puffs that fill the
-    // distance and thin to nothing as the visitor comes near (the fade is run
+    // Soft cloud sprite shared by the island's shroud and the mist over the
+    // walks: one feathered puff texture so the banks read as vapour instead
+    // of solid shapes.
+    const mistTexture = new DynamicTexture('cemetery mist puff', { width: 128, height: 128 }, scene, true)
+    mistTexture.hasAlpha = true
+    {
+      const ctx = mistTexture.getContext()
+      ctx.clearRect(0, 0, 128, 128)
+      const lobe = (cx: number, cy: number, r: number, core: string, mid: string, edge: string) => {
+        const g = ctx.createRadialGradient(cx, cy, r * 0.04, cx, cy, r)
+        g.addColorStop(0, core)
+        g.addColorStop(0.46, mid)
+        g.addColorStop(0.8, edge)
+        g.addColorStop(1, 'rgba(170, 190, 205, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      lobe(64, 60, 58, 'rgba(247,244,235,1)', 'rgba(228,236,238,0.82)', 'rgba(188,204,214,0.34)')
+      lobe(43, 47, 32, 'rgba(250,247,240,0.92)', 'rgba(235,241,242,0.6)', 'rgba(200,214,222,0.2)')
+      lobe(84, 52, 33, 'rgba(238,243,244,0.88)', 'rgba(222,232,236,0.56)', 'rgba(190,206,216,0.2)')
+      lobe(62, 84, 34, 'rgba(186,203,214,0.6)', 'rgba(184,202,214,0.42)', 'rgba(176,196,210,0.16)')
+      mistTexture.update()
+    }
+    const cloudMistMat = (name: string) => {
+      // Unlit vapour: the emissive white lets the soft sprite show at its own
+      // colour whatever the hour, while the scene lights (and the gloom) only
+      // touch the solid world around it.
+      const mat = geometry.paint(name, '#ffffff', 1)
+      mat.disableLighting = true
+      mat.diffuseTexture = mistTexture
+      mat.useAlphaFromDiffuseTexture = true
+      mat.backFaceCulling = false
+      mat.alpha = 1
+      return mat
+    }
+
+    // A ring of cloud bank wrapping the island: seen from across the channel
+    // it reads as mist around the whole land, with the bridge mouth open.
+    // The billboards drift slowly in animateCemetery from anywhere in town.
+    const shroudMat = cloudMistMat('cemetery shroud mist')
+    for (const [index, cloud] of cemeteryShroudClouds.entries()) {
+      const mesh = CreatePlane(`cemetery shroud ${index}`, { width: cloud.w, height: cloud.h }, scene)
+      mesh.position.set(cloud.x, cloud.y, cloud.z)
+      mesh.material = shroudMat
+      mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
+      mesh.isPickable = false
+      mesh.visibility = 0
+      mesh.setEnabled(false)
+      extra.push(mesh)
+      cemeteryShroudMeshes.push(mesh)
+      cemeteryShroudBase.push([cloud.x, cloud.z, cloud.y, cloud.weight, index * 1.37])
+    }
+
+    // Banks of mist across the walks ahead: broad soft puffs that fill the
+    // distance and melt to nothing as the visitor comes near (the fade is run
     // by animateCemetery from cemeteryMistAlpha).
-    const mistMat = geometry.paint('cemetery mist bank', '#e2ecee', 0.9)
-    mistMat.alpha = 0.17
-    mistMat.disableLighting = true
+    const mistMat = cloudMistMat('cemetery mist bank')
     for (const [index, bank] of cemeteryMistBanks.entries()) {
       for (let puff = 0; puff < 5; puff++) {
         const k = (puff - 2) / 2
-        const mx = bank.x + k * bank.rx * 1.05
-        const mz = bank.z + k * bank.rz * 0.2
-        const my = 1.0 + (puff % 2) * 0.5
-        const mesh = geometry.ball(`cemetery mist ${index} ${puff}`, mx, my, mz, bank.rx * 0.4, 1.8, bank.rz * 1.1, mistMat, 10)
+        const mx = bank.x + k * bank.rx * 0.78
+        const mz = bank.z + k * bank.rz * 0.16
+        const my = 1.75 + (puff % 2) * 0.55
+        const mesh = CreatePlane(`cemetery mist ${index} ${puff}`, {
+          width: bank.rx * 0.92, height: 4.4 + (puff % 2) * 0.8,
+        }, scene)
+        mesh.position.set(mx, my, mz)
+        mesh.material = mistMat
+        mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
         mesh.isPickable = false
         mesh.visibility = 0
         extra.push(mesh)
         cemeteryMistMeshes.push(mesh)
-        cemeteryMistBase.push([mx, mz, my, 0.17 * (puff === 2 ? 1 : 0.82)])
+        cemeteryMistBase.push([mx, mz, my, puff === 2 ? 1 : 0.8])
       }
     }
     // Low pools of ground mist over the lawns.
-    const poolMistMat = geometry.paint('cemetery mist pool', '#d9e4e6', 0.9)
-    poolMistMat.alpha = 0.12
-    poolMistMat.disableLighting = true
+    const poolMistMat = cloudMistMat('cemetery mist pool')
     for (const [index, pool] of cemeteryFogPools.entries()) {
       for (let puff = 0; puff < 2; puff++) {
-        const mesh = geometry.ball(`cemetery fog pool ${index} ${puff}`, pool.x + puff * 0.6, 0.52, pool.z + puff * 0.3,
-          pool.rx * (puff ? 0.85 : 1.15), 0.5, pool.rz * (puff ? 0.85 : 1.15), poolMistMat, 10)
+        const px = pool.x + puff * 0.6
+        const pz = pool.z + puff * 0.3
+        const mesh = CreatePlane(`cemetery fog pool ${index} ${puff}`, {
+          width: pool.rx * (puff ? 2.0 : 2.3), height: puff ? 1.5 : 1.8,
+        }, scene)
+        mesh.position.set(px, puff ? 0.72 : 0.82, pz)
+        mesh.material = poolMistMat
+        mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
         mesh.isPickable = false
         mesh.visibility = 0
         extra.push(mesh)
         cemeteryPoolMeshes.push(mesh)
-        cemeteryPoolBase.push([pool.x + puff * 0.6, pool.z + puff * 0.3])
+        cemeteryPoolBase.push([px, pz])
       }
+    }
+
+    // A dark overcast veil that closes over the sky when the plot turns
+    // gloomy: a back-faced dome drawn just after the opaque world so it tints
+    // only the sky, never the buildings, trees or the visitor.
+    {
+      const veilMat = geometry.paint('cemetery sky veil', '#0c161e', 0.4)
+      veilMat.diffuseColor = Color3.Black()
+      veilMat.emissiveColor = Color3.FromHexString('#0c161e')
+      veilMat.specularColor = Color3.Black()
+      veilMat.disableLighting = true
+      veilMat.backFaceCulling = false
+      veilMat.disableDepthWrite = true
+      veilMat.fogEnabled = false
+      veilMat.alpha = 0
+      const veil = geometry.ball('cemetery sky veil', 0, 2, 0, 700, 700, 700, veilMat, 16)
+      veil.isPickable = false
+      veil.infiniteDistance = true
+      veil.alphaIndex = 0
+      veil.setEnabled(false)
+      extra.push(veil)
+      cemeterySkyVeil = veil
+      cemeterySkyMat = veilMat
     }
 
     // Rite markers: a slow ring of ember light over each old family grave,
@@ -4507,48 +4596,110 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // chase and no panel: the scene answers at the objects themselves.
   let cemeteryFog = 0
   let cemeteryFogAt = 0
-  const cemeteryFogClear = new Color3()
-  let cemeteryFogClearDensity = 0.0044
-  const cemeteryFogTint = Color3.FromHexString('#b9c8c9')
+  // The untouched city fog while the plot is under its spell. It is captured
+  // before the first change and restored exactly once both the haze and the
+  // gloom have lifted, so stepping off the bridge gives the city back as it
+  // was.
+  let cemeteryFogBase: Color3 | undefined
+  let cemeteryFogBaseDensity = 0.0044
+  const cemeteryFogTint = Color3.FromHexString('#9fb4be')
+  const cemeteryHazeDensity = 0.024
   const cemeteryFogMix = new Color3()
   // The gloom that settles over the plot: a cold dusk tint and a thicker
   // haze, eased in as the visitor crosses the bridge (see cemeteryGloom).
   let cemeteryGloomNow = 0
-  const cemeteryGloomTint = Color3.FromHexString('#141c1e')
+  const cemeteryGloomTint = Color3.FromHexString('#0c161d')
+  const cemeteryGloomDensity = 0.038
+  const cemeteryGloomSky = Color3.FromHexString('#0d1822')
+  // How solid the ring of cloud round the island can read from afar.
+  const cemeteryShroudOpacity = 0.6
+  let cemeteryShroudOn = false
+  function rebaseCemeteryFog() {
+    // The city atmosphere changed (day/dusk/night) while the plot was veiled:
+    // take the fresh base so the veil keeps tinting the right fog and hands
+    // the new one back on the way out.
+    if (!cemeteryFogBase) return
+    cemeteryFogBase.copyFrom(scene.fogColor)
+    cemeteryFogBaseDensity = scene.fogDensity
+  }
   function animateCemetery(now: number, x: number, z: number, still: boolean) {
-    // The 3D veil is keyed off the same plot zone as the HUD; a light haze
-    // rather than a curtain, so the whole avenue stays readable.
     const inZone = x >= cemeteryZone.x0 && x <= cemeteryZone.x1 && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
     const fogTarget = inZone ? 1 : 0
     const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
-    if (fogTarget > 0 || cemeteryFog > 0) {
-      if (cemeteryFog === 0) {
-        cemeteryFogClear.copyFrom(scene.fogColor)
-        cemeteryFogClearDensity = scene.fogDensity
-      }
-      cemeteryFog = still ? fogTarget : cemeteryFog + (fogTarget - cemeteryFog) * Math.min(1, dt * 2.2)
-      if (Math.abs(fogTarget - cemeteryFog) < 0.002) cemeteryFog = fogTarget
-      if (cemeteryFog > 0) {
-        Color3.LerpToRef(cemeteryFogClear, cemeteryFogTint, cemeteryFog, cemeteryFogMix)
-        scene.fogColor.copyFrom(cemeteryFogMix)
-        scene.fogDensity = cemeteryFogClearDensity + (0.036 - cemeteryFogClearDensity) * cemeteryFog
-      } else {
-        scene.fogColor.copyFrom(cemeteryFogClear)
-        scene.fogDensity = cemeteryFogClearDensity
-      }
-    }
     cemeteryFogAt = now
+
     // Gloom: the plot sags into a cold dusk as the visitor crosses the
-    // bridge, and lifts again on the way back out to the city.
+    // bridge, and lifts again as soon as they step off it back to the city.
     const gloomTarget = cemeteryGloom(x, z)
-    cemeteryGloomNow = still ? gloomTarget : cemeteryGloomNow + (gloomTarget - cemeteryGloomNow) * Math.min(1, dt * 1.8)
-    if (Math.abs(gloomTarget - cemeteryGloomNow) < 0.002) cemeteryGloomNow = gloomTarget
-    if (cemeteryGloomNow > 0.001) {
-      Color3.LerpToRef(scene.fogColor, cemeteryGloomTint, cemeteryGloomNow * 0.6, scene.fogColor)
-      scene.fogDensity += (0.05 - scene.fogDensity) * cemeteryGloomNow * 0.7
+    const atmosphereActive = fogTarget > 0 || cemeteryFog > 0 || gloomTarget > 0 || cemeteryGloomNow > 0 || cemeteryFogBase !== undefined
+    if (atmosphereActive) {
+      if (!cemeteryFogBase) {
+        cemeteryFogBase = scene.fogColor.clone()
+        cemeteryFogBaseDensity = scene.fogDensity
+      }
+      if (still) {
+        cemeteryFog = fogTarget
+        cemeteryGloomNow = gloomTarget
+      } else {
+        cemeteryFog += (fogTarget - cemeteryFog) * Math.min(1, dt * 2.2)
+        if (Math.abs(fogTarget - cemeteryFog) < 0.002) cemeteryFog = fogTarget
+        cemeteryGloomNow += (gloomTarget - cemeteryGloomNow) * Math.min(1, dt * 2.2)
+        if (Math.abs(gloomTarget - cemeteryGloomNow) < 0.002) cemeteryGloomNow = gloomTarget
+      }
+      // Mist over the walks first, then the cold dusk over the whole plot;
+      // both are measured from the stored city fog, never from the last frame.
+      Color3.LerpToRef(cemeteryFogBase, cemeteryFogTint, cemeteryFog * 0.9, cemeteryFogMix)
+      let density = cemeteryFogBaseDensity + (cemeteryHazeDensity - cemeteryFogBaseDensity) * cemeteryFog
+      Color3.LerpToRef(cemeteryFogMix, cemeteryGloomTint, cemeteryGloomNow * 0.72, scene.fogColor)
+      density += (cemeteryGloomDensity - density) * cemeteryGloomNow * 0.8
+      scene.fogDensity = density
+      if (fogTarget === 0 && cemeteryFog === 0 && gloomTarget === 0 && cemeteryGloomNow === 0) {
+        scene.fogColor.copyFrom(cemeteryFogBase)
+        scene.fogDensity = cemeteryFogBaseDensity
+        cemeteryFogBase = undefined
+      }
     }
-    const fogMoving = (fogTarget === 1 ? cemeteryFog < 1 : cemeteryFog > 0)
-      || Math.abs(gloomTarget - cemeteryGloomNow) > 0.002
+
+    // The overcast veil tinting the sky above the plot while the gloom holds.
+    if (cemeterySkyVeil && cemeterySkyMat) {
+      const veilOn = cemeteryGloomNow > 0.002
+      if (veilOn) {
+        cemeterySkyMat.emissiveColor.copyFrom(cemeteryGloomSky)
+        cemeterySkyMat.alpha = Math.min(0.82, cemeteryGloomNow * 0.8)
+        if (!cemeterySkyVeil.isEnabled()) cemeterySkyVeil.setEnabled(true)
+      } else if (cemeterySkyVeil.isEnabled()) {
+        cemeterySkyMat.alpha = 0
+        cemeterySkyVeil.setEnabled(false)
+      }
+    }
+
+    // The ring of cloud round the island: always drifting whenever the plot
+    // can be seen from the city side, and parting cloud by cloud as the
+    // visitor walks up to each puff, so the way onto the bridge and through
+    // the gate never sits behind a wall of mist.
+    const shroudInRange = x >= cemeteryIsland.x0 - 70 && x <= cemeteryIsland.x1 + 70
+      && z >= cemeteryIsland.z0 - 50 && z <= cemeteryIsland.z1 + 80
+    let shroudDrawn = false
+    if (shroudInRange) {
+      const st = now * 0.001
+      for (let i = 0; i < cemeteryShroudMeshes.length; i++) {
+        const base = cemeteryShroudBase[i]
+        const mesh = cemeteryShroudMeshes[i]
+        const phase = base[4]
+        const cx = base[0] + (still ? 0 : Math.sin(st * 0.11 + phase) * 1.5)
+        const cz = base[1] + (still ? 0 : Math.cos(st * 0.09 + phase * 1.3) * 0.9)
+        mesh.position.set(cx, base[2] + (still ? 0 : Math.sin(st * 0.24 + phase) * 0.26), cz)
+        const alpha = base[3] * cemeteryShroudOpacity * cemeteryShroudAlpha(Math.hypot(x - cx, z - cz))
+        mesh.visibility = alpha
+        const on = alpha > 0.004
+        if (on !== mesh.isEnabled()) mesh.setEnabled(on)
+        if (on) shroudDrawn = true
+      }
+    } else if (cemeteryShroudOn) {
+      for (const mesh of cemeteryShroudMeshes) mesh.setEnabled(false)
+    }
+    cemeteryShroudOn = shroudDrawn
+
     const visible = x >= cemeteryIsland.x0 - 10 && x <= cemeteryIsland.x1 + 10
       && z >= cemeteryIsland.z0 - 10 && z <= cemeteryIsland.z1 + 10
     if (!visible) {
@@ -4560,14 +4711,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           ...cemeteryMarkers, ...cemeteryWispMeshes, ...cemeteryRewardParts,
         ]) mesh.setEnabled(false)
         cemeteryRewardPlane?.setEnabled(false)
+        cemeteryLight?.setEnabled(false)
         for (let i = 0; i < cemeteryFloatRoots.length; i++) {
           if (cemeteryFloatAt[i] === 0) cemeteryFloatRoots[i].setEnabled(false)
         }
         cemeteryActive = false
       }
-      return fogMoving
+      return atmosphereActive || (shroudDrawn && !still)
     }
-    if (now - cemeteryFrameAt < 33) return fogMoving
+    const shroudMoving = shroudDrawn && !still
+    if (now - cemeteryFrameAt < 33) return atmosphereActive || shroudMoving
     cemeteryFrameAt = now
     cemeteryActive = true
     const t = now * 0.001
@@ -4728,8 +4881,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         cemeteryLight.intensity = still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)
       }
     }
-    return visible || fogMoving
+    return visible || atmosphereActive || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, setCemeteryIncense, releaseCemeteryFloat, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog, setCemeteryIncense, releaseCemeteryFloat, grandPrix: gpStats }
 }

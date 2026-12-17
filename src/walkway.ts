@@ -1584,6 +1584,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     animateCemetery(now: number, x: number, z: number, still: boolean) {
       return city.animateCemetery(now, x, z, still)
     },
+    rebaseCemeteryFog() {
+      city.rebaseCemeteryFog()
+    },
     animateFestival(now: number, x: number, z: number, still: boolean) {
       const visible = x < -14 && z > 25 && z < 36
       if (!visible && !dockActive) return false

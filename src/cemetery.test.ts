@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { copyFor } from './i18n'
 import {
   cemeteryAtShrine, cemeteryFloatGap, cemeteryFloatLife, cemeteryFloatMax, cemeteryFloatNear,
-  cemeteryFloatReach, cemeteryGloom, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
+  cemeteryFloatReach, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
   cemeteryMistFar, cemeteryMistNear, cemeteryPlantReach, cemeteryPlantedFromMask, cemeteryReward,
-  cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves, floatDrift, floatFade, floatsAfloat, floatsWait,
+  cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves, cemeteryShroudAlpha, cemeteryShroudFar, cemeteryShroudNear,
+  floatDrift, floatFade, floatsAfloat, floatsWait,
   newCemeteryFloats, newCemeteryState, plantIncense, releaseFloat, takeIncense,
 } from './cemetery'
 import {
@@ -12,7 +13,7 @@ import {
   cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGateIn,
   cemeteryGatePosts, cemeteryGateX, cemeteryGraveStones, cemeteryGraves, cemeteryIsland, cemeteryLand,
   cemeteryLawns, cemeteryMausoleums, cemeteryMistBanks, cemeteryRitualGraves as ritualFromMap,
-  cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, citySolids, walkSpeed,
+  cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, citySolids, walkSpeed,
 } from './walkmap'
 import type { Rect } from './walkmap'
 
@@ -149,23 +150,32 @@ describe('cemetery garden layout', () => {
 })
 
 describe('gloom that settles as you cross the bridge', () => {
-  it('starts at the bridge foot, deepens into the plot and lifts outside', () => {
+  it('starts at the city bridge foot, closes in by the gate and is gone as soon as you step off', () => {
+    // On the city side, even a step before the bridge, the air is untouched.
     expect(cemeteryGloom(-140, -6)).toBe(0)
     expect(cemeteryGloom(-140, cemeteryGloomFoot)).toBe(0)
-    const foot = cemeteryGloom(-140, -14)
+    expect(cemeteryGloom(-140, cemeteryGloomFoot + 0.1)).toBe(0)
+    // Across the bridge the dusk deepens and reaches full strength at the gate.
+    const bridgeLow = cemeteryGloom(-140, -10.5)
+    const mid = cemeteryGloom(-140, -13.5)
+    const bridgeHigh = cemeteryGloom(-140, -16)
+    expect(bridgeLow).toBeGreaterThan(0)
+    expect(mid).toBeGreaterThan(bridgeLow)
+    expect(bridgeHigh).toBeGreaterThan(mid)
+    expect(cemeteryGloom(-140, cemeteryGloomDeep)).toBeCloseTo(1, 5)
     const gate = cemeteryGloom(-140, cemeteryZone.z1 - 1)
     const avenue = cemeteryGloom(-140, (cemeteryAvenue.z0 + cemeteryAvenue.z1) / 2)
     const chapel = cemeteryGloom(-140, cemeteryChapel.z1 - 1)
-    expect(foot).toBeGreaterThan(0)
-    expect(gate).toBeGreaterThan(foot)
-    expect(avenue).toBeGreaterThan(gate)
-    expect(chapel).toBeGreaterThan(avenue)
-    expect(chapel).toBeGreaterThan(0.95)
-    // Off to the side, on the west land, there is no gloom.
+    expect(gate).toBeCloseTo(1, 5)
+    expect(avenue).toBeCloseTo(1, 5)
+    expect(chapel).toBeCloseTo(1, 5)
+    expect(mid).toBeLessThan(1)
+    // Off the bridge sideways, and over on the city land, there is no gloom.
     expect(cemeteryGloom(-60, -20)).toBe(0)
-    // It only ever rises as the visitor walks south, up to the far wall.
+    expect(cemeteryGloom(-130, -13)).toBe(0)
+    // It only ever rises walking south from the bridge foot into the plot.
     let last = 0
-    for (let k = 0; k <= 44; k++) {
+    for (let k = 0; k <= 44; k += 0.25) {
       const out = cemeteryGloom(-140, -10 - k)
       expect(out).toBeGreaterThanOrEqual(last - 1e-9)
       last = out
@@ -210,6 +220,49 @@ describe('mist that parts as you walk', () => {
       expect(pool.x).toBeLessThan(cemeteryLand.x1)
       expect(pool.z).toBeGreaterThan(cemeteryLand.z0)
       expect(pool.z).toBeLessThan(cemeteryLand.z1)
+    }
+  })
+})
+
+describe('cloud mantle round the distant cemetery', () => {
+  it('fades each puff out as the visitor reaches it and holds full weight from afar', () => {
+    expect(cemeteryShroudAlpha(0)).toBe(0)
+    expect(cemeteryShroudAlpha(cemeteryShroudNear)).toBe(0)
+    expect(cemeteryShroudAlpha(cemeteryShroudFar)).toBe(1)
+    expect(cemeteryShroudAlpha(cemeteryShroudFar * 2)).toBe(1)
+    expect(cemeteryShroudFar).toBeGreaterThan(cemeteryShroudNear)
+    const mid = cemeteryShroudAlpha((cemeteryShroudNear + cemeteryShroudFar) / 2)
+    expect(mid).toBeGreaterThan(0)
+    expect(mid).toBeLessThan(1)
+    let last = 0
+    for (let k = 0; k <= 40; k++) {
+      const out = cemeteryShroudAlpha((cemeteryShroudFar * 1.4 * k) / 40)
+      expect(out).toBeGreaterThanOrEqual(last - 1e-9)
+      last = out
+    }
+  })
+
+  it('wraps the whole island over the water and leaves the bridge mouth open', () => {
+    expect(cemeteryShroudClouds.length).toBeGreaterThanOrEqual(20)
+    for (const cloud of cemeteryShroudClouds) {
+      expect(cloud.w).toBeGreaterThan(4)
+      expect(cloud.h).toBeGreaterThan(3)
+      expect(cloud.weight).toBeGreaterThan(0.5)
+      expect(cloud.weight).toBeLessThanOrEqual(1)
+      // Every puff floats outside the walkable land, round the island's water edge.
+      const offLand = cloud.x < cemeteryLand.x0 || cloud.x > cemeteryLand.x1
+        || cloud.z < cemeteryLand.z0 || cloud.z > cemeteryLand.z1
+      expect(offLand, JSON.stringify(cloud)).toBe(true)
+    }
+    // All four flanks are wrapped, so the plot reads as mist-ringed from every side.
+    expect(cemeteryShroudClouds.some((cloud) => cloud.x < cemeteryIsland.x0)).toBe(true)
+    expect(cemeteryShroudClouds.some((cloud) => cloud.x > cemeteryIsland.x1)).toBe(true)
+    expect(cemeteryShroudClouds.some((cloud) => cloud.z < cemeteryIsland.z0)).toBe(true)
+    expect(cemeteryShroudClouds.some((cloud) => cloud.z > cemeteryIsland.z1)).toBe(true)
+    // Nothing hangs across the bridge corridor between the city and the gate.
+    for (const cloud of cemeteryShroudClouds) {
+      if (cloud.z <= cemeteryIsland.z1) continue
+      expect(Math.abs(cloud.x - cemeteryGateX) - cloud.w / 2, JSON.stringify(cloud)).toBeGreaterThanOrEqual(6 - 1e-9)
     }
   })
 })

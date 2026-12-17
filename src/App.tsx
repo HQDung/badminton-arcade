@@ -813,7 +813,9 @@ export function App() {
   }, [coachJoystick, coachPill, trip, raceRunning])
 
   // Stamps: collect once, persist, and pay the 50 Xu full-book reward once.
-  function awardStamp(id: StampId) {
+  // `quiet` still collects and pays but keeps the top toast clear (the
+  // cemetery already answers in the scene itself).
+  function awardStamp(id: StampId, quiet = false) {
     const from = stampRef.current
     if (from.collected.includes(id)) return
     const next = collectStamp(from, id).book
@@ -827,7 +829,8 @@ export function App() {
       notify(text.city.stamps.full(paid.xu))
       tapHaptic([18, 40, 28], settings.current.reduce)
     } else {
-      notify(text.city.stamps.found(text.city.stamps.names[id]))
+      if (!quiet) notify(text.city.stamps.found(text.city.stamps.names[id]))
+      if (!quiet) tapHaptic([18, 40, 28], settings.current.reduce)
     }
     controller.current?.unlockAudio()
     controller.current?.fishingSound('tick')
@@ -2166,7 +2169,7 @@ export function App() {
               player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
               onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
               onFloat={() => { controller.current?.releaseCemeteryFloat?.() }} />
-            {chrome.lobby && !trip && !inHall && !onDeck && (
+            {chrome.lobby && !trip && !inHall && !onDeck && cityStop !== 'nghia-trang' && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
                 {([
                   ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],

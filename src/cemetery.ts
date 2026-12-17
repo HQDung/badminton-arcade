@@ -93,15 +93,24 @@ export function cemeteryMistAlpha(distance: number, near = cemeteryMistNear, far
   return k * k * (3 - 2 * k)
 }
 
-// How deep the gloom of the plot lies, 0..1. It starts at the bridge foot and
-// deepens across the bridge and down the avenue, so the colours sink slowly as
-// the visitor walks in, and it lifts again on the way out. The 3D fog and the
-// scene lights both read it.
+// The ring of cloud round the whole island reads at full weight from afar and
+// parts puff by puff as the visitor comes within reach of it, so the bridge
+// mouth and the gate walk are never hidden behind mist.
+export const cemeteryShroudNear = 8.0
+export const cemeteryShroudFar = 26.0
+export function cemeteryShroudAlpha(distance: number): number {
+  return cemeteryMistAlpha(distance, cemeteryShroudNear, cemeteryShroudFar)
+}
+
+// How deep the gloom of the plot lies, 0..1. It starts at the city foot of the
+// bridge and closes in across the span, full by the gate, so the colours sink
+// as the visitor walks in and lift again as soon as they step back off the
+// bridge. Both the 3D atmosphere (fog, sky, mist) and the scene lights read it.
 export const cemeteryGloomFoot = -9
-export const cemeteryGloomDeep = -34
+export const cemeteryGloomDeep = cemeteryZone.z1 - 0.5
 export function cemeteryGloom(x: number, z: number): number {
-  const onBridge = x >= cemeteryBridge.x0 - 0.4 && x <= cemeteryBridge.x1 + 0.4
-    && z <= cemeteryGloomFoot && z >= cemeteryZone.z1
+  const onBridge = x >= cemeteryBridge.x0 - 0.5 && x <= cemeteryBridge.x1 + 0.5
+    && z <= cemeteryGloomFoot && z >= cemeteryGloomDeep
   const inside = x >= cemeteryZone.x0 && x <= cemeteryZone.x1
     && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
   if (!onBridge && !inside) return 0
