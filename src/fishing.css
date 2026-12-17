@@ -129,6 +129,7 @@ html:has(.fishing) { overflow: hidden; }
   pointer-events: none;
   --cue: #ffdf85;
 }
+.fishing-coach[data-boss="true"],
 .fishing-coach[data-coast="true"] { top: auto; bottom: 4%; transform: translateX(-50%); }
 .fishing-coach[data-cue="pull"] { --cue: #d4f663; }
 .fishing-coach[data-cue="ready"] { --cue: #ffda65; }
@@ -676,4 +677,8 @@ html:has(.fishing) { overflow: hidden; }
 .power-active { inset: auto 86px 15px; justify-content: center; gap: 3px; flex-wrap: wrap; }
 .power-active span { padding: 4px 7px; border-radius: 12px; background: #071f36dc; color: #ffdf85; font-size: 13px; font-weight: bold; }
 .catch-clock[data-frozen=true] { color: #a2faff; text-shadow: 0 0 12px #39aeff; }
-.power-tray ~ .fishing-coach[data-coast=true]:not([data-cue=rescue]) { bottom: 84px; }
+.power-tray ~ .fishing-coach:is([data-boss=true], [data-coast=true]):not([data-cue=rescue]) { bottom: 84px; }
+
+.coast-entry { text-align: left; border-top: 1px solid #548992; padding: 8px; }
+.coast-entry summary { cursor: pointer; padding: 6px 0; }
+.coast-entry canvas { position: static; width: 64px; height: 48px; vertical-align: middle; }

@@ -1,5 +1,5 @@
 import { activeCoasts, areas, nextAdventure, route, stageNumber, visibleStars } from './adventure'
-import { gear, rodProgress, rodRequirements, rods } from './fishingRods'
+import { nextRod, gear, rodProgress, rodRequirements, rods } from './fishingRods'
 import { GearIcon, RodSheet } from './RodSheet'
 import { powers, secondsLeft, usePower } from './fishingPowers.hot'
 import type { FishingLifecycle } from './fishingPlatform'
@@ -20,7 +20,7 @@ import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { pondRun, recordsEvent, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
-import { tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
+import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, stepFishing, waterline, type FishingRun } from './fishing.hot'
 import { projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import './fishing.css'
@@ -62,6 +62,15 @@ function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
     return () => clearInterval(timer)
   }, [score, reduced])
   return <strong className="catch-total" aria-label={score + ' points'}>{points} pts</strong>
+}
+
+function CoastPortrait({ id }: { id: number }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const image = bakeCoast({ coast: pondStages[id - 1].coast! })
+    if (image) ref.current?.getContext('2d')?.drawImage(image, 0, 0, 128, 96, 0, 0, 64, 48)
+  }, [id])
+  return <canvas ref={ref} width="64" height="48" aria-hidden="true" />
 }
 
 const haulKinds = speciesList
@@ -246,6 +255,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   function release() {
     wipe.current.id = -1
     holding.current = null
+    if (run.held && run.phase === 'fight') run.releasedAt = run.motion
     run.held = false
   }
 
@@ -411,6 +421,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     let handle = 0
     let last: number | undefined
     let previous = hud(run)
+    let nextClick = 0
     let lastBeat = -1
     let thunder = -1
     let landed = fishLanded(run)
@@ -500,7 +511,17 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       if (beat >= 0 && beat !== lastBeat) onSound(beat % 2 ? 'hat' : 'kick')
       lastBeat = beat
       if (previous.phase === 'cast' && run.phase === 'reel' && run.caught) vibrate(12)
-      if (!previous.warning && bossWarning(run)) vibrate(12)
+      if (!previous.warning && bossWarning(run)) {
+        vibrate(12)
+        onSound('strain')
+      }
+      if (cue === 'pull' && run.held && !bossWarning(run) && run.motion >= nextClick) {
+        const load = lineLoad(run)
+        onSound(load > .74 ? 'ratchet' : 'spool')
+        nextClick = run.motion + 205 - 135 * load
+      }
+      if ((!previous.strained && run.strained) || (previous.grade !== 'short' && run.releaseGrade === 'short')) onSound('slip')
+      else if (!previous.grade && run.releaseGrade === 'perfect') onSound('clean')
       if (previous.cue !== cue) {
         if (run.caught?.kind === 'balloon' && cue === 'release') onSound('pop')
         if (cue === 'bite' && !run.beats) {
@@ -511,9 +532,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           onSound('thrash')
           vibrate(35)
         }
-        if (cue === 'pull') onSound('reel')
+        if (cue === 'pull') nextClick = run.motion + 130
       }
-      if (run.cleanBeats > previous.cleanBeats) onSound('clean')
+      if (run.cleanBeats > previous.cleanBeats && previous.grade !== 'perfect') onSound('clean')
       if (previous.rehook < 0 && rehookSeconds(run) > 0) onSound('splash')
       if (previous.phase !== run.phase && run.phase === 'land') onSound('lift')
       if (hitWater(run) && !previous.impact) onSound('splash')
@@ -1021,7 +1042,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             </div>)}
           </section>}
           {journalPage === 'Fish' && <>
-          <h3>Field guide · {haulKinds.filter(kind => records[kind] || book.counts[kind]).length}/{haulKinds.length}</h3>
+          <h3>Arcade records · {haulKinds.filter(kind => records[kind] || book.counts[kind]).length}/{haulKinds.length}</h3>
           {onClose && <p>Visit the aquarium by the dock photo board.</p>}
           <ul className="catch-records">
             {haulKinds.map(kind => <li key={kind} data-kind={kind}>
@@ -1030,6 +1051,16 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               <b>{records[kind] ? records[kind] + ' cm' : '—'}</b>
             </li>)}
           </ul>
+          <h3>Coastal guide · {activeCoasts.filter(id => badges[id - 1]).length}/{activeCoasts.length}</h3>
+          {activeCoasts.map(id => {
+            const coast = pondStages[id - 1].coast!
+            return <details className="coast-entry" key={id}>
+              <summary>Stage {stageNumber(id)} · {badges[id - 1] ? coast.species : '???'}</summary>
+              {badges[id - 1] && <CoastPortrait id={id} />}
+              <b>{coast.name}</b>
+              <p>{badges[id - 1] ? coast.lesson : 'Clear this stage to reveal the species.'}</p>
+            </details>
+          })}
           </>}
           {journalPage === 'Album' && <>
           <p>{progress.motor ? 'Motor reel unlocked' : 'Motor reel · Score 500 pts'}</p>
@@ -1059,13 +1090,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           {stars > 0 && !nextStage && <strong>All {route.length * 3} stars earned!</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{rods[i]} unlocked!</strong>)}
+          <small>{nextRod(badges, equipped.count)}</small>
           <details className="catch-details">
             <summary>Details</summary>
             {!!stars && <strong>{stageProgress}</strong>}
             {!stars && <p>{stage.tip}</p>}
             {bossWin && v && !v.errors && !run.lostGrip && <strong>Flawless fight</strong>}
             {reward && <strong className="catch-reward">{reward}</strong>}
-            <small>{run.score} pts · {run.perfects} perfect · {Math.floor((run.limit - run.elapsed) / 1000)}s left{run.lostGrip && ' · Slipped'}</small>
+            <small>{!stage.boss && <>{run.score} pts · {run.perfects} perfect · </>}{Math.floor((run.limit - run.elapsed) / 1000)}s left{run.lostGrip && ' · Slipped'}</small>
             {!!badges[run.stage-1] && <small>Best · {badges[run.stage-1]}/3 ★</small>}
             {stars < 3 && starHint}
             {dailyHint}
@@ -1132,7 +1164,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       </div>}
     </div>}
     {pending && <button className="view-button save-pending" onClick={() => void fishingStore.flush()}>Save pending · Retry</button>}
-    {editing && <RodSheet reduced={reduced} image={renderer?.atlas} equipped={equipped} atlas={atlas}
+    {editing && <RodSheet badges={badges} reduced={reduced} image={renderer?.atlas} equipped={equipped} atlas={atlas}
       stage={home || choosing ? nextAdventure(badges) : run.stage}
       apply={equip} close={() => edit(false)} />}
   </section>

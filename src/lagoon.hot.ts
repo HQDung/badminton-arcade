@@ -1,4 +1,4 @@
-import { fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
+import { lineLoad, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import type { Lagoon } from './lagoon'
 
 export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number) {
@@ -10,7 +10,7 @@ export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number)
       if (!pass.material.isReady(pass.mesh)) return null
       pass.material.setFloat('clock', time)
       pass.material.setFloat('night', Number(night))
-      pass.material.setFloat('struggle', Number(struggle))
+      pass.material.setFloat('struggle', struggle ? Math.max(0, lineLoad(run)) : 0)
       const release = struggle && run.voyage && fishingFightCue(run) === 'release'
       pass.material.setFloat('clampClaws', Number(!!release && run.stage === 52))
       pass.material.setFloat('tailFlick', release && run.stage === 44 ? (run.motion - run.beatAt) / 130 : 0)

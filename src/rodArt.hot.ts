@@ -23,21 +23,74 @@ function glow(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, x: number
   ctx.drawImage(atlas, 128, effectY, 128, 128, x - w / 2, y - h / 2, w, h)
 }
 
+// Cell 7: the boom lies right of the cab and above the deck.
+const cranePixel = rodLayout[1].size / 128
+const craneDx = (64 + 32 * rodLayout[1].tipX - 50) * cranePixel
+const craneDy = (64 - 32 * rodLayout[1].tipZ - 66) * cranePixel
+
+export function craneShiftX(angle: number) {
+  return craneDx * (Math.cos(angle) - 1) - craneDy * Math.sin(angle)
+}
+
+export function craneShiftY(angle: number) {
+  return craneDx * Math.sin(angle) + craneDy * (Math.cos(angle) - 1)
+}
+
 export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, size: number, time: number,
-  angle: number, pulling: boolean, extension: number) {
+  angle: number, pulling: boolean, extension: number, drop = 0, brace = 0, boom = 0) {
   ctx.save()
   const u = size / 4
   const x = -rodLayout[id].tipX * u
   const y = rodLayout[id].tipZ * u
-  if (id === 4) ctx.rotate(angle * .12 + .04 * Math.sin(time * 3))
-  if (id === 0) ctx.transform(1, (pulling ? -.055 : .025) * Math.sin(time * 5), 0, 1, 0, 0)
-  if (id === 2 && pulling) ctx.rotate(.032 * Math.sin(time * 38))
-  if (id === 3 && pulling) ctx.scale(1, 1 + .06 * Math.sin(time * 11))
+  if (id === 4) ctx.rotate(brace * .09 + angle * .12 + .04 * Math.sin(time * 3))
+  // Bend the shaft in contiguous slices, leaving the handle fixed.
+  if (id === 0 && drop) {
+    const left = x - size / 2
+    const span = 320 - rodLayout[0].gripX
+    for (let i = 0; i < 32; i++) {
+      const a = left + i * size / 32
+      const b = a + size / 32
+      const t = Math.max(0, 1 + a / span)
+      const end = Math.max(0, 1 + b / span)
+      ctx.save()
+      ctx.translate(a, drop * (t * t - 1))
+      ctx.transform(1, drop * (end * end - t * t) / (b - a), 0, 1, 0, 0)
+      ctx.drawImage(atlas, 256 + i * 4, 128, 4, 128, 0, y - size / 2, b - a + .35, size)
+      ctx.restore()
+    }
+    ctx.restore()
+    return
+  }
+  if (id === 2 && pulling) ctx.rotate(.075 * brace)
+
   const cell = id === 3 && extension < 1 ? (extension === 0 ? 21 : 22) : rodCells[id]
-  model(ctx, atlas, cell, x, y, size)
+  if (id === 1 && boom) {
+    const px = cranePixel
+    ctx.save()
+    ctx.translate(-craneDx, -craneDy)
+    ctx.save()
+    ctx.rotate(boom)
+    ctx.drawImage(atlas, 434, 128, 78, 66, 0, -66 * px, 78 * px, 66 * px)
+    ctx.restore()
+    ctx.drawImage(atlas, 384, 128, 50, 66, -50 * px, -66 * px, 50 * px, 66 * px)
+    ctx.drawImage(atlas, 384, 194, 128, 62, -50 * px, 0, 128 * px, 62 * px)
+    ctx.restore()
+  } else model(ctx, atlas, cell, x, y, size)
   if (id === 4) {
     ctx.globalAlpha = extension ? 1 : .65 + Math.sin(time * 4) * .15
     glow(ctx, atlas, 0, 0, u * 2.2, u * .7)
+  }
+  if (id === 1 && (brace || boom)) {
+    ctx.save()
+    ctx.translate(-craneDx, -craneDy)
+    ctx.rotate(-brace * 3)
+    ctx.fillStyle = '#422e45'
+    ctx.beginPath()
+    ctx.arc(0, 0, 6, 0, 6.29)
+    ctx.fill()
+    ctx.fillStyle = '#ffd47e'
+    ctx.fillRect(-5, -1, 10, 2)
+    ctx.restore()
   }
   if (id === 1 || id === 5) {
     const lamp = id === 1
@@ -116,7 +169,7 @@ function tractorLight(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, l
 // Draw from the model's outlet to the projected terminal. Only cables use slack.
 export function rodLine(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, u: number, time: number,
   originX: number, originY: number, x: number, y: number, radius: number, release: boolean,
-  entryX = originX, entryY = originY, slack = 0) {
+  entryX = originX, entryY = originY, slack = 0, load = 0) {
   const pulling = radius > 0
   ctx.save()
   if (id === 2 || id === 4) {
@@ -124,8 +177,8 @@ export function rodLine(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
     const length = Math.hypot(x - originX, dy)
     ctx.translate(originX, originY)
     ctx.rotate(-Math.atan2(x - originX, dy))
-    if (id === 2) spring(ctx, length - (pulling ? 0 : 17) * u, u, time, pulling, release)
-    else tractorLight(ctx, atlas, length, u, time, radius, release)
+    if (id === 2) spring(ctx, length - (pulling ? 0 : 17) * u, u, time + load * .08, pulling, release)
+    else tractorLight(ctx, atlas, length, u * (1 - .14 * load), time, radius, release)
   } else {
     ctx.beginPath()
     ctx.moveTo(originX, originY)
@@ -134,7 +187,7 @@ export function rodLine(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
     const cableEnd = id === 5 ? y - (pulling ? 24 : 20) * u : y
     ctx.quadraticCurveTo((entryX + x) / 2 + slack, (entryY + cableEnd) / 2, x, cableEnd)
     ctx.lineCap = 'round'
-    ctx.lineWidth = (id === 3 ? 6 : 4) * u
+    ctx.lineWidth = (id === 3 ? 7 - 2 * load : 4) * u
     ctx.strokeStyle = '#392344'
     ctx.stroke()
     ctx.lineWidth -= 2 * u
@@ -144,7 +197,7 @@ export function rodLine(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
       ctx.lineWidth = u
       ctx.strokeStyle = '#251f37'
       ctx.setLineDash(dash)
-      ctx.lineDashOffset = time * (pulling ? 48 : 9)
+      ctx.lineDashOffset = time * (pulling ? 48 : 9) - load * 8
       ctx.stroke()
     }
   }
