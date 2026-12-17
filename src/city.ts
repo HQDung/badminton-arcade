@@ -18,7 +18,7 @@ import type { BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
-import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
+import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGateCrossed, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryRites, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -363,6 +363,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let cemeteryRewardPlane: Mesh | undefined
   let cemeteryRewardMat: StandardMaterial | undefined
   const cemeteryWispMeshes: Mesh[] = []
+  // The fright at the gate: a pale face and a dark flash that rush the visitor
+  // once as they step in, then vanish until they cross the bridge again.
+  let cemeteryScareFace: Mesh | undefined
+  let cemeteryScareFaceMat: StandardMaterial | undefined
+  let cemeteryScareFlash: Mesh | undefined
+  let cemeteryScareFlashMat: StandardMaterial | undefined
+  let cemeteryScareAt = 0
+  let cemeteryScareArmed = true
+  let cemeteryScareDark = 0
+  let cemeteryScareDirX = 0
+  let cemeteryScareDirZ = -1
+  let cemeteryPrevX: number | undefined
+  let cemeteryPrevZ: number | undefined
   let cemeteryLight: PointLight | undefined
   let cemeteryActive = false
   let cemeteryFrameAt = 0
@@ -877,6 +890,76 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       extra.push(veil)
       cemeterySkyVeil = veil
       cemeterySkyMat = veilMat
+    }
+
+    // The keeper of the gate: a pale face in a dark halo, and a black-red flash
+    // that swallows the view for an instant. Both stay hidden until the visitor
+    // steps through the gate for the first time on this crossing.
+    {
+      const faceTex = new DynamicTexture('cemetery scare face', { width: 256, height: 256 }, scene, true)
+      faceTex.hasAlpha = true
+      const ctx = faceTex.getContext()
+      ctx.clearRect(0, 0, 256, 256)
+      const halo = ctx.createRadialGradient(128, 126, 16, 128, 126, 128)
+      halo.addColorStop(0, 'rgba(206,224,216,0.9)')
+      halo.addColorStop(0.5, 'rgba(138,168,158,0.5)')
+      halo.addColorStop(1, 'rgba(26,36,34,0)')
+      ctx.fillStyle = halo
+      ctx.fillRect(0, 0, 256, 256)
+      ctx.fillStyle = 'rgba(238,246,238,0.96)'
+      ctx.beginPath()
+      ctx.arc(128, 122, 64, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(6,10,10,0.95)'
+      for (const [ex, ey, er] of [[102, 108, 18], [154, 108, 18], [128, 158, 21]] as const) {
+        ctx.beginPath()
+        ctx.arc(ex, ey, er, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      ctx.fillRect(118, 150, 20, 38)
+      faceTex.update()
+      const faceMat = geometry.paint('cemetery scare face', '#ffffff')
+      faceMat.disableLighting = true
+      faceMat.diffuseTexture = faceTex
+      faceMat.useAlphaFromDiffuseTexture = true
+      faceMat.backFaceCulling = false
+      faceMat.alpha = 0
+      const face = CreatePlane('cemetery scare face', { width: 2.9, height: 3.3 }, scene)
+      face.material = faceMat
+      face.billboardMode = Mesh.BILLBOARDMODE_ALL
+      face.isPickable = false
+      face.alphaIndex = 2
+      face.setEnabled(false)
+      extra.push(face)
+      cemeteryScareFace = face
+      cemeteryScareFaceMat = faceMat
+
+      const flashTex = new DynamicTexture('cemetery scare flash', { width: 128, height: 128 }, scene, true)
+      flashTex.hasAlpha = true
+      const fctx = flashTex.getContext()
+      fctx.clearRect(0, 0, 128, 128)
+      const vignette = fctx.createRadialGradient(64, 64, 8, 64, 64, 72)
+      vignette.addColorStop(0, 'rgba(52,0,8,0.05)')
+      vignette.addColorStop(0.55, 'rgba(46,0,7,0.45)')
+      vignette.addColorStop(1, 'rgba(10,0,2,0.95)')
+      fctx.fillStyle = vignette
+      fctx.fillRect(0, 0, 128, 128)
+      flashTex.update()
+      const flashMat = geometry.paint('cemetery scare flash', '#ffffff')
+      flashMat.disableLighting = true
+      flashMat.diffuseTexture = flashTex
+      flashMat.useAlphaFromDiffuseTexture = true
+      flashMat.backFaceCulling = false
+      flashMat.alpha = 0
+      const flash = CreatePlane('cemetery scare flash', { width: 18, height: 13 }, scene)
+      flash.material = flashMat
+      flash.billboardMode = Mesh.BILLBOARDMODE_ALL
+      flash.isPickable = false
+      flash.alphaIndex = 1
+      flash.setEnabled(false)
+      extra.push(flash)
+      cemeteryScareFlash = flash
+      cemeteryScareFlashMat = flashMat
     }
 
     // Rite markers: a slow ring of ember light over each old family grave,
@@ -4628,6 +4711,25 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
     cemeteryFogAt = now
 
+    // The gate fright: one scare on the step in from the bridge, latched until
+    // the visitor crosses back out, so it never repeats among the graves.
+    const prevX = cemeteryPrevX
+    const prevZ = cemeteryPrevZ
+    cemeteryPrevX = x
+    cemeteryPrevZ = z
+    if (z > cemeteryLand.z1 + 0.5) cemeteryScareArmed = true
+    if (cemeteryScareArmed && prevZ !== undefined && cemeteryGateCrossed(prevZ, z, x)) {
+      cemeteryScareArmed = false
+      cemeteryScareAt = now
+      const dx = x - (prevX ?? x)
+      const dz = z - prevZ
+      const len = Math.hypot(dx, dz)
+      if (len > 1e-4) {
+        cemeteryScareDirX = dx / len
+        cemeteryScareDirZ = dz / len
+      }
+    }
+
     // Gloom: the plot sags into a cold dusk as the visitor crosses the
     // bridge, and lifts again as soon as they step off it back to the city.
     const gloomTarget = cemeteryGloom(x, z)
@@ -4712,15 +4814,23 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         ]) mesh.setEnabled(false)
         cemeteryRewardPlane?.setEnabled(false)
         cemeteryLight?.setEnabled(false)
+        if (cemeteryScareAt > 0) {
+          cemeteryScareAt = 0
+          cemeteryScareDark = 0
+          cemeteryScareFace?.setEnabled(false)
+          cemeteryScareFlash?.setEnabled(false)
+          if (cemeteryScareFaceMat) cemeteryScareFaceMat.alpha = 0
+          if (cemeteryScareFlashMat) cemeteryScareFlashMat.alpha = 0
+        }
         for (let i = 0; i < cemeteryFloatRoots.length; i++) {
           if (cemeteryFloatAt[i] === 0) cemeteryFloatRoots[i].setEnabled(false)
         }
         cemeteryActive = false
       }
-      return atmosphereActive || (shroudDrawn && !still)
+      return atmosphereActive || cemeteryScareAt > 0 || (shroudDrawn && !still)
     }
     const shroudMoving = shroudDrawn && !still
-    if (now - cemeteryFrameAt < 33) return atmosphereActive || shroudMoving
+    if (now - cemeteryFrameAt < 33) return atmosphereActive || cemeteryScareAt > 0 || shroudMoving
     cemeteryFrameAt = now
     cemeteryActive = true
     const t = now * 0.001
@@ -4847,6 +4957,38 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         mesh.visibility = Math.max(0, 1 - k)
       }
     }
+    // The gate fright plays out: the face rushes in out of the dark while the
+    // view drowns in a black-red flash, then both melt away and the lantern
+    // light comes back.
+    if (cemeteryScareAt > 0 && cemeteryScareFace && cemeteryScareFaceMat) {
+      const age = (now - cemeteryScareAt) / 1000
+      if (age > 1.3) {
+        cemeteryScareAt = 0
+        cemeteryScareDark = 0
+        cemeteryScareFace.setEnabled(false)
+        cemeteryScareFaceMat.alpha = 0
+        cemeteryScareFlash?.setEnabled(false)
+        if (cemeteryScareFlashMat) cemeteryScareFlashMat.alpha = 0
+      } else {
+        const rush = 1 - Math.pow(1 - Math.min(1, age / 0.34), 3)
+        const dist = 3.6 - rush * 2.4
+        const shake = still ? 0 : Math.sin(age * 71) * 0.05
+        cemeteryScareFace.position.set(
+          x + cemeteryScareDirX * dist + shake,
+          1.72 + (still ? 0 : Math.sin(age * 53) * 0.06),
+          z + cemeteryScareDirZ * dist,
+        )
+        cemeteryScareFace.scaling.setAll(0.6 + rush * 0.8)
+        cemeteryScareFace.setEnabled(true)
+        cemeteryScareFaceMat.alpha = age < 0.18 ? 0.96 : Math.max(0, 0.96 * (1 - (age - 0.18) / 1.05))
+        if (cemeteryScareFlash && cemeteryScareFlashMat) {
+          cemeteryScareFlash.position.set(x + cemeteryScareDirX * 1.1, 1.6, z + cemeteryScareDirZ * 1.1)
+          cemeteryScareFlash.setEnabled(true)
+          cemeteryScareFlashMat.alpha = age < 0.12 ? 0.6 : Math.max(0, 0.6 * (1 - (age - 0.12) / 0.55))
+        }
+        cemeteryScareDark = Math.max(0, 1 - age / 0.85)
+      }
+    }
     // Floating lanterns: each drifts out from the bridge head along the sea
     // channel and fades into the mist; with the motion reduced they drift
     // level, without bobbing or spinning.
@@ -4878,10 +5020,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       cemeteryLight.setEnabled(visible)
       if (visible) {
         cemeteryLight.position.set(x, 3.1, z)
-        cemeteryLight.intensity = still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)
+        cemeteryLight.intensity = (still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)) * (1 - cemeteryScareDark * 0.85)
       }
     }
-    return visible || atmosphereActive || shroudMoving
+    return visible || atmosphereActive || cemeteryScareAt > 0 || shroudMoving
   }
 
   return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog, setCemeteryIncense, releaseCemeteryFloat, grandPrix: gpStats }

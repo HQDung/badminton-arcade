@@ -6,7 +6,7 @@
 // warm glow, floating text). No Babylon or DOM imports; all player-visible
 // strings live in ./i18n.
 import { copyFor, defaultLocale, type Copy } from './i18n'
-import { cemeteryBowl, cemeteryBridge, cemeteryFloatStart, cemeteryRitualGraves, cemeteryZone } from './walkmap'
+import { cemeteryBowl, cemeteryBridge, cemeteryFloatStart, cemeteryGateHalf, cemeteryGateX, cemeteryLand, cemeteryRitualGraves, cemeteryZone } from './walkmap'
 import type { Point } from './walkmap'
 
 export { cemeteryRitualGraves }
@@ -100,6 +100,15 @@ export const cemeteryShroudNear = 8.0
 export const cemeteryShroudFar = 26.0
 export function cemeteryShroudAlpha(distance: number): number {
   return cemeteryMistAlpha(distance, cemeteryShroudNear, cemeteryShroudFar)
+}
+
+// True on the frame the visitor steps through the gate from the bridge side.
+// The gate is the only way in, so this fires once when entering, never while
+// wandering the plot and never when walking back out to the bridge.
+export const cemeteryGateStep = 0.4
+export function cemeteryGateCrossed(prevZ: number, z: number, x: number): boolean {
+  const line = cemeteryLand.z1 - cemeteryGateStep
+  return Math.abs(x - cemeteryGateX) <= cemeteryGateHalf + 0.6 && prevZ > line && z <= line
 }
 
 // How deep the gloom of the plot lies, 0..1. It starts at the city foot of the

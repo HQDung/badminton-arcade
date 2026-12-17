@@ -1270,49 +1270,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-fish-marker { position: absolute; top: -3px; bottom: -3px; width: 4px; border-radius: 3px; background: #ffdc79; transform: translateX(-50%); }
 .city-fish-overlay .city-npc-line { margin: 0; text-align: center; }
 
-/* Cemetery: no plaque, no counters, no hint panel. The only chrome is the
-   action pill that appears when the visitor stands at an object in the
-   plot: the incense bowl, a ritual grave, or the bridge-head lanterns.
-   Dark weathered stone, warm ember accent, a single line of serif caps. */
-.cemetery-action {
-  position: absolute;
-  z-index: 6;
-  left: 50%;
-  bottom: calc(var(--safe-bottom) + 14px);
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  max-width: calc(100% - 24px);
-  padding: 0 22px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 216, 158, 0.6);
-  background: linear-gradient(180deg, rgba(38, 39, 31, 0.94), rgba(15, 19, 17, 0.97));
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 176, 96, 0.14), inset 0 1px 0 rgba(255, 240, 210, 0.12);
-  color: #f7e8c8;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: auto;
-  transition: transform 120ms ease, border-color 120ms ease;
-}
-.cemetery-action-ember {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 38%, #fff4c8, #ffab3d 62%, #b4541c);
-  box-shadow: 0 0 10px rgba(255, 176, 78, 0.78);
-}
-.cemetery-action:active { transform: translateX(-50%) translateY(1px); border-color: rgba(255, 228, 180, 0.85); }
-.cemetery-action:disabled { opacity: 0.55; border-color: rgba(255, 255, 255, 0.16); color: #b9b09d; }
-.cemetery-action:disabled .cemetery-action-ember { background: #7a7264; box-shadow: none; }
-.arcade[data-reduced="true"] .cemetery-action { transition: none; }
-
 /* --- Persistent coin HUD --- */
 .coin-hud { position: relative; display: flex; align-items: center; }
 .wallet-pill {

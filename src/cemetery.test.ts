@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { copyFor } from './i18n'
 import {
   cemeteryAtShrine, cemeteryFloatGap, cemeteryFloatLife, cemeteryFloatMax, cemeteryFloatNear,
-  cemeteryFloatReach, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
+  cemeteryFloatReach, cemeteryGateCrossed, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
   cemeteryMistFar, cemeteryMistNear, cemeteryPlantReach, cemeteryPlantedFromMask, cemeteryReward,
   cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves, cemeteryShroudAlpha, cemeteryShroudFar, cemeteryShroudNear,
   floatDrift, floatFade, floatsAfloat, floatsWait,
@@ -10,7 +10,7 @@ import {
 } from './cemetery'
 import {
   cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryChapel, cemeteryColumbarium, cemeteryCross,
-  cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGateIn,
+  cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGateHalf, cemeteryGateIn,
   cemeteryGatePosts, cemeteryGateX, cemeteryGraveStones, cemeteryGraves, cemeteryIsland, cemeteryLand,
   cemeteryLawns, cemeteryMausoleums, cemeteryMistBanks, cemeteryRitualGraves as ritualFromMap,
   cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, citySolids, walkSpeed,
@@ -180,6 +180,18 @@ describe('gloom that settles as you cross the bridge', () => {
       expect(out).toBeGreaterThanOrEqual(last - 1e-9)
       last = out
     }
+  })
+
+  it('wakes the gate fright only on the step in from the bridge', () => {
+    const x = cemeteryGateX
+    const outside = cemeteryLand.z1 + 1
+    const inside = cemeteryLand.z1 - 0.6
+    expect(cemeteryGateCrossed(outside, inside, x)).toBe(true)
+    // Walking back out, or moving about inside the plot, never wakes it again.
+    expect(cemeteryGateCrossed(inside, outside, x)).toBe(false)
+    expect(cemeteryGateCrossed(inside, inside - 4, x)).toBe(false)
+    // Squeezing past the gate posts, outside the gate mouth, is not a crossing.
+    expect(cemeteryGateCrossed(outside, inside, cemeteryGateX + cemeteryGateHalf + 2)).toBe(false)
   })
 })
 

@@ -109,6 +109,9 @@ export function CityUi({
   onIncenseRef.current = onIncense
   const onFloatRef = useRef(onFloat)
   onFloatRef.current = onFloat
+  // One lantern per approach to the bridge head: walking away and back lets
+  // another go, but standing there does not pump them out.
+  const floatArmed = useRef(true)
   const dialogueRef = useRef<HTMLDivElement>(null)
   const smashRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -162,6 +165,20 @@ export function CityUi({
   useEffect(() => {
     onIncenseRef.current?.(cemetery ? cemeteryIncenseMask(cemetery.planted) : 0)
   }, [cemetery])
+
+  // No button, no label: the object answers when the visitor walks up to it.
+  // The bowl gives a stick, a ritual grave takes it, and the bridge head lets
+  // one lantern go per approach.
+  useEffect(() => {
+    if (!chrome || stop !== 'nghia-trang' || !cemetery) return
+    if (cemetery.phase === 'take' && atShrine) takeNow()
+    else if (cemetery.phase === 'plant' && graveAt >= 0) plantNow()
+    else if (floatNear && floatReady && floatArmed.current) {
+      floatArmed.current = false
+      floatNow()
+    }
+    if (!floatNear) floatArmed.current = true
+  }, [chrome, stop, cemetery, atShrine, graveAt, floatNear, floatReady])
 
   useEffect(() => {
     if (!localToast) return
@@ -360,15 +377,6 @@ export function CityUi({
 
   const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage
 
-  // At the cemetery the only chrome is the action for the object the visitor
-  // actually stands at: the incense bowl, a ritual grave, or the bridge-head
-  // lanterns. No title plaque, no counters, no hint box, no entry popup.
-  const cemeteryAction = chrome && stop === 'nghia-trang' && cemetery
-    ? (cemetery.phase === 'take' && atShrine ? 'take' as const
-      : cemetery.phase === 'plant' && graveAt >= 0 ? 'plant' as const
-        : floatNear ? 'float' as const : null)
-    : null
-
   return (
     <>
       {chrome && !onToast && localToast && <div className="city-toast" role="status" key={localToast.id}>{localToast.text}</div>}
@@ -380,15 +388,6 @@ export function CityUi({
       {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
       {chrome && smash && <div className="city-session-title" data-game="sport">{text.city.sessionSport}</div>}
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
-      {cemeteryAction && (
-        <button id="city-action-pill" type="button" className="cemetery-action" data-zone={zone} data-action={cemeteryAction}
-          disabled={cemeteryAction === 'float' && !floatReady}
-          onClick={cemeteryAction === 'take' ? takeNow : cemeteryAction === 'plant' ? plantNow : floatNow}>
-          <span className="cemetery-action-ember" aria-hidden="true" />
-          <span>{cemeteryAction === 'take' ? text.city.cemetery.take
-            : cemeteryAction === 'plant' ? text.city.cemetery.plant : text.city.cemetery.float}</span>
-        </button>
-      )}
 
       {pillOpen && (isShop || isActivity) && (
         <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={openStop}>
