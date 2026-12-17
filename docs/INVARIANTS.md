@@ -437,7 +437,7 @@ Static table built from `stadiumLayout.ts`: `wallZ = stadiumFront = 19.3`, `door
 
 ## 12. Formal verification — TLA+ PvP room model
 
-- **Tool:** TLA+ tools v1.8.0 (`tla2tools.jar`, SHA-256 `23fd7a13…28d091d`), TLC model checker, Java 21.
+- **Tool:** TLA+ tools v1.8.0 (`tla2tools.jar`, SHA-256 `b6cd3c35…68da6f7`), TLC model checker, Java 21.
 - **Files:** `formal/PvpRoom.tla`, `formal/PvpRoom.cfg`, `formal/check.sh`, `formal/README.md`.
 - **Command:** `bash formal/check.sh` (downloads the pinned jar into ignored `formal/.tla/` if absent).
 - **Bounds and assumptions:** one room, two roles, `MaxShot = 3` (shotId/streak bounded by 3), reconnect grace timer abstracted as a nondeterministic `Timeout` enabled only while disconnected, reconnect token assumed valid, network/token secrecy and multi-room map not modeled.
