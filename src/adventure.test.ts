@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { activeCoasts, areaSize, areas, canPlay, nextAdventure, rewardStages, route, stageNumber, stages, visibleStars } from './adventure'
+import { activeCoasts, areaSize, areas, canPlay, coastRarity, nextAdventure, rewardStages, route, stageNumber, stages, visibleStars } from './adventure'
 import { nextRod, gear, rodProgress } from './fishingRods'
 import { createFishingStore } from './fishingSave'
 
@@ -65,4 +65,10 @@ it('shows route numbers, including old unlock floors, and only reachable coasts'
   expect(nextRod([], 1)).toContain('Stage 17')
   expect(nextRod([], 15)).toContain('All Adventure styles')
   expect(new Set(activeCoasts.map(id => stages[stageNumber(id) - 1].coast!.species)).size).toBe(20)
+  const rarities = activeCoasts.map(id => coastRarity(id))
+  expect(rarities).toHaveLength(20)
+  expect(new Set(rarities)).toEqual(new Set(['Common', 'Rare', 'Legendary']))
+  expect(coastRarity(activeCoasts[0])).toBe('Common')
+  expect(coastRarity(activeCoasts[8])).toBe('Rare')
+  expect(coastRarity(activeCoasts[16])).toBe('Legendary')
 })

@@ -14,6 +14,14 @@ export const stageNumber = (id: number) => route.indexOf(id) + 1
 export const areaOf = (id: number) => Math.floor(route.indexOf(id) / areaSize)
 export const rewardStages = chapters.flatMap(([a,,boss]) => [a + 2, boss])
 export const activeCoasts = route.filter(id => id > 16 && id % regionSize === 1)
+export type CoastRarity = 'Common' | 'Rare' | 'Legendary'
+// Tiered by route progression across the 20 coastal stages (matches Arcade's 3 tiers).
+export function coastRarity(id: number): CoastRarity {
+  const index = activeCoasts.indexOf(id)
+  if (index >= 16) return 'Legendary'
+  if (index >= 8) return 'Rare'
+  return 'Common'
+}
 export const visibleStars = (pond: readonly number[]) => route.map(id => pond[id - 1] ?? 0)
 export function canPlay(pond: readonly number[], id: number) {
   const i = route.indexOf(id)

@@ -8,7 +8,8 @@ import { swimWake, itemBadge, lightWater, koi, riverBeast } from './pondArt.hot'
 import type { PondLight } from './pondLight'
 import { paintHarbour } from './voxelCatch.hot'
 import { paintItem, paintBlast, paintInk, danceFloor, discoShark, rodThief, spray } from './fishingShow.hot'
-import { paintTide, paintWake } from './tide.hot'
+import { paintArcadeWeather, paintTide, paintUnderwaterWorld, paintWake } from './tide.hot'
+import { fishPersonality } from './fishPersonality'
 import { landingMs, lineLoad, diveMs, escapeMs, returnMs, struggleMs, tapRadius, isDebris, fishAvailable, impactMs, stumbleMs, catchTypes, celebrationMs, fishingRadius, hookRadius, fishingAimTarget, fishingFightCue, isGiant, fishingHeight, fishingWidth, rodX, rodY, waterline, type Fish, type FishingRun, type Giant } from './fishing.hot'
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
@@ -55,19 +56,23 @@ function shoreLayer(ctx: CanvasRenderingContext2D, image: Atlas, row: number, sc
 }
 
 function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: FishingRun, scale: number,
-  crane: boolean, splash: boolean, slip: number, grip = 264) {
+  crane: boolean, splash: boolean, slip: number, grip = 264, celebrating = false, jokeAge = 0) {
   shoreLayer(ctx, image, 0, scale)
   shoreLayer(ctx, image, 1, scale)
   shoreLayer(ctx, image, 2, scale)
   shoreLayer(ctx, image, 3, scale)
+  const hop = celebrating ? Math.abs(Math.sin(Math.max(0, jokeAge) / 180)) * 9 * scale : 0
   if (crane) {
+    ctx.save()
+    if (hop) ctx.translate(0, -hop * 0.55)
     shoreLayer(ctx, image, 7, scale)
     shoreLayer(ctx, image, 8, scale)
+    ctx.restore()
   } else if (!splash) {
     // Keep the angler's feet on the boards and the palm on the handle.
     const size = grip < 215 ? .77 : grip < 250 ? .9 : 1
     ctx.save()
-    ctx.translate(grip - 264 * size, 120 * scale * (1 - size))
+    ctx.translate(grip - 264 * size, 120 * scale * (1 - size) - hop)
     ctx.scale(size, size)
     // Shear only above the palm. The lower body and handle stay registered.
     if (slip) {
@@ -329,17 +334,18 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   if (!shore) ctx.drawImage(backdrop, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   const time = reduced ? 0 : run.motion / 1000
   const actors = renderLagoon(lagoon, run, time)
-  paintTide(ctx, art.light, surface, waterScale, time, art.voxel)
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
   const frame = reduced ? 0 : Math.floor(run.motion / 180) % 2
   const cue = run.phase === 'fight' ? fishingFightCue(run) : null
   const load = reduced ? 0 : lineLoad(run, 38)
   const brace = reduced ? 0 : lineLoad(run, 115)
+  const caughtProfile = fishPersonality(run, run.caught)
   const sweep = run.stage === 4 ? Math.sin(time * 8 + Math.sin(time * 4))
-    : run.stage === 100 ? Math.sin(time * 5) * Math.cos(time * 2)
+    : run.stage === 100 ? Math.sin(time * 5.2) * Math.cos(time * 2.1)
     : run.caught?.kind === 'whale' ? Math.sin(time * 4)
     : run.caught?.kind === 'tuna' ? Math.tanh(3 * Math.sin(time * 10))
+    : run.caught ? Math.sin(time * (14 - 4 * caughtProfile.weight) + run.beats + caughtProfile.style * 0.7)
     : Math.sin(time * 15 + run.beats)
   const sway = cue ? sweep * load * 9 : 0
   const atlas = run.gear && gearImage
@@ -394,19 +400,60 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
   }
   if (!reduced && run.phase === 'land') {
-    const arc = Math.sin(Math.PI * (run.motion - run.landAt) / landingMs)
-    hookX += arc * (run.caught?.direction ?? 1) * 24 * unit
-    hookY -= arc * 32 * unit
+    const lp = Math.max(0, Math.min(1, (run.motion - run.landAt) / landingMs))
+    const weight = caughtProfile.weight
+    // Brief wind-up dip, then a weighted breach out of the water and smooth settle to the celebrate anchor.
+    const dip = lp < 0.18 ? Math.sin(lp / 0.18 * Math.PI) * 14 * weight * unit : 0
+    const arc = lp >= 0.18 ? Math.sin(Math.PI * (lp - 0.18) / 0.82) : 0
+    const settle = lp > 0.55 ? (lp - 0.55) / 0.45 : 0
+    hookX += arc * (run.caught?.direction ?? 1) * (22 + 12 * weight) * unit + 28 * unit * settle
+    hookY = hookY + dip - arc * (32 + 24 * weight) * unit + (surface - 18 * unit - hookY) * settle
   }
   // Stop at the wrist or motor so the spring and cable never reel backwards.
   if (hand && run.caught) hookY = Math.max(hookY, tipY + (skin === 2 ? 34 : 28) * unit)
+  let dashX = -999
+  let dashY = -999
+  let dashStrength = 0
+  if (!reduced) {
+    if (run.caught && (run.phase === 'fight' || run.phase === 'land')) {
+      dashX = hookX
+      dashY = hookY
+      dashStrength = run.phase === 'land' ? 0.95 : Math.min(1, lineLoad(run, 0) * 0.9)
+    } else if (run.runaway && run.phase === 'splash') {
+      dashX = run.runaway.x
+      dashY = projectY(run.runaway.y, skyScale, waterScale)
+      dashStrength = 1
+    } else if (run.voyage?.rehookUntil) {
+      dashX = run.fish[0].x
+      dashY = projectY(run.fish[0].y, skyScale, waterScale)
+      dashStrength = 0.85
+    } else {
+      for (let i = 0; i < run.fish.length; i++) {
+        const f = run.fish[i]
+        if (f.readyAt === 0 && f.scatterAt !== undefined && run.motion - f.scatterAt < 650) {
+          dashX = f.x
+          dashY = projectY(f.y, skyScale, waterScale)
+          dashStrength = 1 - (run.motion - f.scatterAt) / 650
+          break
+        }
+      }
+      if (dashStrength === 0 && run.fish[0] && isGiant(run.fish[0].kind) && run.fish[0].readyAt === 0) {
+        dashX = run.fish[0].x
+        dashY = projectY(run.fish[0].y, skyScale, waterScale)
+        dashStrength = 0.45
+      }
+    }
+  }
+  paintTide(ctx, art.light, surface, waterScale, time, art.voxel, dashX, dashStrength)
+  paintUnderwaterWorld(ctx, run, surface, waterScale, time, reduced, dashX, dashY, dashStrength)
   const radius = run.caught ? Math.max(22, fishingRadius(run.caught, run.elapsed)) : 0
   const jokeAge = run.motion - run.feedbackAt
+  const celebrating = !reduced && (run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded))
   if (shore) {
     const craneHere = run.phase !== 'splash' && craneUnlocked(run) && !(run.phase === 'celebrate' && run.feedback === 'whale')
     zoomShore(ctx, skyScale)
     paintShore(ctx, shore, run, skyScale, craneHere, seated || run.phase === 'splash' || craneUnlocked(run),
-      brace, seated ? undefined : rig?.gripX)
+      brace, seated ? undefined : rig?.gripX, celebrating, jokeAge)
     ctx.restore()
   }
   if (art.voxel) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX)
@@ -416,20 +463,43 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   ctx.imageSmoothingEnabled = false
   paintSpot(ctx, run, surface, depth * waterScale, time)
   lightWater(ctx, light, surface, depth * waterScale, time)
+  paintArcadeWeather(ctx, run, surface, waterScale, time, reduced)
   zoomShore(ctx, skyScale)
   drawFestivalReaction(ctx, run, skyScale, surface, jokeAge, reduced, run.feedback, false, shore, fishArt, unit, coastAtlas, actors, sprites, seated, atlas)
   ctx.restore()
-  if (run.phase === 'celebrate' && isGiant(run.feedback) && run.feedback !== 'whale') {
-    const x = rodX + 32 * unit
-    const y = surface - 11 * unit
-    if (fishArt) paintAtlasFish(ctx, fishArt, run.feedback, x, y, unit * 1.12, 1, 0)
-    else {
+  const celebrateBounce = reduced ? 0 : Math.sin(time * 7) * 3.5 * unit
+  const celebrateX = rodX + 28 * unit
+  const celebrateY = surface - 18 * unit + celebrateBounce
+  if ((run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) && isGiant(run.feedback) && run.feedback !== 'whale') {
+    const x = celebrateX
+    const y = celebrateY
+    if (!reduced && jokeAge < 900) {
+      const sp = jokeAge / 900
+      ctx.save()
+      ctx.globalAlpha = Math.max(0, 1 - sp)
+      ctx.strokeStyle = '#a8fff2'
+      ctx.lineWidth = 2 * pixelUnit
+      ctx.beginPath()
+      ctx.ellipse(x, surface + 3 * unit, (16 + sp * 46) * unit, (4 + sp * 9) * unit, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+    }
+    if (run.stage && run.fish[0] && isGiant(run.fish[0].kind)) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(1.06, 1.06)
+      if (!reduced) ctx.rotate(run.fish[0].direction * (-0.18 + 0.08 * Math.sin(time * 9)))
+      drawFightingFish(ctx, run, run.fish[0], unit, time, frame, actors, coastAtlas, fishArt, sprites)
+      ctx.restore()
+    } else if (fishArt) {
+      paintAtlasFish(ctx, fishArt, run.feedback, x, y, unit * 1.12, 1, 0)
+    } else {
       ctx.save()
       ctx.translate(x, y)
       paintGiant(ctx, run.feedback, 0)
       ctx.restore()
     }
-    paintCatchSparkles(ctx, x, y, unit, reduced ? 0 : jokeAge / celebrationMs)
+    paintCatchSparkles(ctx, x, y, unit, reduced ? 0 : Math.min(1, jokeAge / celebrationMs))
   }
   if (run.caught?.kind === 'shark' && cue) {
     danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt), art.voxel)
@@ -461,13 +531,13 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.beginPath()
       ctx.ellipse(-4 * unit, 13 * unit, (isGiant(fish.kind) ? 29 : 15) * unit, 4 * unit, 0, 0, Math.PI * 2)
       ctx.fill()
-      if (fish.rare) {
-        for (let j = 0; j < 6; j++) {
-          const orbit = time * 2 + j * Math.PI / 3
-          ctx.fillStyle = j % 2 ? '#ffc6fc' : '#74ffff'
-          ctx.fillRect(Math.cos(orbit) * 21 * unit, Math.sin(orbit) * 15 * unit, unit * 3, unit * 3)
-        }
-      }
+    }
+    const rareScale = fish.kind === 'puffer' ? size / 20 : 1
+    if (fish.rare && !hidden) {
+      ctx.fillStyle = '#ff9ff938'
+      ctx.beginPath()
+      ctx.ellipse(0, 0, 24 * rareScale * unit, 17 * rareScale * unit, 0, 0, Math.PI * 2)
+      ctx.fill()
     }
     if (fish.kind === 'gold') {
       ctx.fillStyle = '#ffcf5121'
@@ -537,6 +607,21 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.restore()
     }
     ctx.restore()
+    if (fish.rare && !hidden) {
+      const rx = (22 * rareScale + 3) * unit
+      const ry = (15 * rareScale + 3) * unit
+      const arm = 2.6 * unit
+      const core = 3 * unit
+      for (let j = 0; j < 6; j++) {
+        const orbit = (reduced ? 0 : time * 2) + j * Math.PI / 3
+        const sx = fish.x + Math.cos(orbit) * rx
+        const sy = y + Math.sin(orbit) * ry
+        ctx.fillStyle = j % 2 ? '#ffc6fc' : '#74ffff'
+        ctx.fillRect(sx - core * 0.5, sy - core * 0.5, core, core)
+        ctx.fillRect(sx - arm, sy - unit * 0.7, arm * 2, unit * 1.4)
+        ctx.fillRect(sx - unit * 0.7, sy - arm, unit * 1.4, arm * 2)
+      }
+    }
     if (swimming && !hidden && run.iceUntil > run.motion) {
       ctx.fillStyle = '#8bf8ff55'
       ctx.strokeStyle = '#dbffff'
@@ -654,6 +739,25 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (run.stage && cue && !reduced) {
       swimWake(ctx, run.caught.direction, unit, time * 12, true, cue === 'release')
     }
+    // Mute-safe, label-free visual tells for bite (wind-up) and release (danger surge).
+    if (cue === 'bite' && !reduced) {
+      const coil = Math.sin(Math.min(Math.PI, (run.motion - run.fightAt) / 260))
+      ctx.strokeStyle = caughtProfile.accent
+      ctx.lineWidth = 2 * pixelUnit
+      ctx.beginPath()
+      ctx.arc(0, 0, (24 + coil * 10) * unit, 0, Math.PI * 2)
+      ctx.stroke()
+    } else if (cue === 'release') {
+      const pulse = reduced ? 0.8 : 0.65 + 0.35 * Math.sin(time * 26)
+      ctx.save()
+      ctx.globalAlpha = pulse
+      ctx.strokeStyle = '#ff6b52'
+      ctx.lineWidth = 2.6 * pixelUnit
+      ctx.beginPath()
+      ctx.arc(0, 0, (32 + (reduced ? 0 : 4 * Math.sin(time * 22))) * unit, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
+    }
     if (cue && (run.stage === 8 || run.stage === 12)) {
       const beat = run.beats + (cue === 'release' ? 1 : 0)
       if (beat < 3 && (run.stage === 8 ? beat === 1 : beat !== 1)) {
@@ -680,10 +784,25 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.translate((320 - hookX) * puff, (surface + depth * waterScale / 2 - hookY) * puff)
       ctx.scale(zoom, zoom)
     }
-    if (!reduced) ctx.rotate(run.caught.direction * (-0.35 + sweep * (cue ? .12 + load * .32 : .13)))
+    if (!reduced) ctx.rotate(run.caught.direction * (-0.35 + sweep * (cue ? .12 + load * .32 : .13) + (cue === 'bite' ? -0.18 * caughtProfile.windup : 0)))
     if (run.puffed) ctx.scale(1.55, 1.55)
     drawFightingFish(ctx, run, run.caught, unit, time, frame, actors, coastAtlas, fishArt, sprites)
     ctx.restore()
+    if (run.phase === 'land' && !reduced) {
+      // Trailing water ribbon and heavy droplets during breach.
+      const lp = Math.max(0, Math.min(1, (run.motion - run.landAt) / landingMs))
+      if (lp >= 0.15) {
+        const dropCount = Math.round(4 + caughtProfile.weight * 5)
+        ctx.fillStyle = caughtProfile.accent
+        for (let i = 0; i < dropCount; i++) {
+          const frac = (i + 1) / (dropCount + 1)
+          const tx = hookX + Math.sin(i * 2.1 + time * 14) * 9 * unit
+          const ty = hookY + (surface - hookY) * frac + Math.sin(lp * Math.PI + i) * 6 * unit
+          const sz = (3.5 - frac * 1.5 + caughtProfile.weight * 2) * unit
+          ctx.fillRect(tx - sz * 0.5, ty - sz * 0.5, sz, sz)
+        }
+      }
+    }
     if (fishArt && run.caught.kind === 'whale' && visibleY <= waterline) {
       paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit, art.voxel)
     }
@@ -710,10 +829,10 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
     return
   }
-  const animatedAngle = reduced ? 0 : run.angle
+  const animatedAngle = reduced ? 0 : celebrating ? run.angle - 0.14 - 0.08 * Math.sin(time * 9) : run.angle
   if (!craneUnlocked(run)) {
     zoomShore(ctx, skyScale)
-    const bend = cue === 'release' ? 126 : cue === 'bite' ? 106
+    const bend = celebrating ? 54 : cue === 'release' ? 126 : cue === 'bite' ? 106
       : run.phase === 'land' ? 67 : run.caught ? 92 + (run.held ? 14 : 0) : 70
     if (run.gear && atlas) {
       ctx.save()
@@ -744,9 +863,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
 
   const lineColor = cue === 'release' ? '#ff8c73' : '#fff0b6'
   ctx.lineCap = 'round'
-  if (run.phase === 'celebrate') {
-    const x = rodX + 25 * unit
-    const y = surface - 18 * unit
+  if (run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) {
+    const x = celebrateX - 4 * unit
+    const y = celebrateY
     if (atlas) {
       rodLine(ctx, atlas, skin, unit, time, tipX, tipY, x, y, 33, false)
       rodEnd(ctx, atlas, skin, x, y, unit, time, 0, true, run.perfect, 1)
@@ -1020,8 +1139,9 @@ function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: FishingRun, sc
   const airborneCrane = whale
   if (!shore && !splashing && craneUnlocked(run) && !airborneCrane) paintCrane(ctx, rodX, rodY * scale, scale)
   if (!shore && !splashing && !seated && !craneUnlocked(run) && !whale) {
+    const cheerHop = !reduced && landed ? Math.abs(Math.sin(Math.max(0, age) / 180)) * 8 * scale : 0
     ctx.save()
-    ctx.translate(slip + (atlas && run.gear ? rodLayout[run.gear.rodId].gripX - 264 : 0), 0)
+    ctx.translate(slip + (atlas && run.gear ? rodLayout[run.gear.rodId].gripX - 264 : 0), -cheerHop)
     ctx.fillStyle = '#473750'
     ctx.fillRect(224, 121 * scale, 14, 15 * scale)
     ctx.fillRect(247, 122 * scale, 14, 14 * scale)

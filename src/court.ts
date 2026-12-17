@@ -28,6 +28,7 @@ import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeo
 import { makeAthlete } from './athlete'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
+import type { AudioTimbre } from './fishPersonality'
 import { makeCourtAudio, type FishingSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
@@ -106,7 +107,7 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
-  fishingSound: (event: FishingSound, count?: number) => void
+  fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
