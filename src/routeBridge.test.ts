@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cemeteryBridgeFoot, cityStops, route } from './walkmap'
+import { cemeteryBridge, cemeteryBridgeFoot, cemeteryKeeper, cemeteryKeeperSpot, cityStops, nearbyCityStop, route, walkSurfaceY } from './walkmap'
 
 describe('route to the cemetery bridge foot', () => {
   const starts = [
@@ -16,5 +16,22 @@ describe('route to the cemetery bridge foot', () => {
   }
   it('knows the food street is on the way', () => {
     expect(cityStops['am-thuc'].x).toBeLessThan(0)
+  })
+
+  it('puts Keeper Từ on the footbridge, within reach of where Quick Play and a lost night leave the visitor', () => {
+    const { x0, x1, z0, z1 } = cemeteryBridge
+    expect(cemeteryKeeper.x).toBeGreaterThan(x0)
+    expect(cemeteryKeeper.x).toBeLessThan(x1)
+    expect(cemeteryKeeper.z).toBeGreaterThan(z0)
+    expect(cemeteryKeeper.z).toBeLessThan(z1)
+    expect(walkSurfaceY(cemeteryKeeper.x, cemeteryKeeper.z)).toBeGreaterThan(0)
+    expect(Math.hypot(cemeteryKeeper.x - cemeteryKeeperSpot.x, cemeteryKeeper.z - cemeteryKeeperSpot.z)).toBeLessThanOrEqual(3.2)
+    // The stop covers the bridge so the keeper's card can open out on the planks.
+    expect(nearbyCityStop(cemeteryKeeper)).toBe('nghia-trang')
+    expect(nearbyCityStop(cemeteryKeeperSpot)).toBe('nghia-trang')
+    // The middle of the planks stays clear of him for the walker.
+    expect(Math.abs(cemeteryKeeper.x - (x0 + x1) / 2)).toBeGreaterThan(0.8)
+    const path = route({ x: 0, z: 30 }, cemeteryKeeperSpot, true)
+    expect(Math.hypot(path[path.length - 1].x - cemeteryKeeperSpot.x, path[path.length - 1].z - cemeteryKeeperSpot.z)).toBeLessThan(1.5)
   })
 })

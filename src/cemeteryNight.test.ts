@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  acceptJob, cemeteryNightGraves, lightGrave, newNight, nightEmber, nightKeep, nightLength, nightReward,
+  abandonPrayer, acceptJob, keeperItems, lampOilSeconds, perkItemIds, perksFrom, cemeteryNightGraves, lightGrave, newNight, nightEmber, nightKeep, nightLength, nightReward,
   nightRate, nightSmoke, prayGrave, takeNightIncense, tickNight, touchByGhost, useTalisman, wipeGrave,
 } from './cemeteryNight'
 
@@ -72,6 +72,41 @@ describe('cemetery night rules', () => {
     const grave = cemeteryNightGraves[0]
     expect(nightSmoke(done, grave.x, grave.z + 1)).toBe(true)
     expect(nightSmoke(done, grave.x + 40, grave.z)).toBe(false)
+  })
+
+  it('treats an abandoned prayer as a ghost touch even inside smoke', () => {
+    const night = acceptJob(newNight())
+    const angry = abandonPrayer(night)
+    expect(angry.hurt).toBe(1)
+    expect(nightRate(angry)).toBeGreaterThan(nightRate(night))
+    expect(abandonPrayer(newNight())).toEqual(newNight())
+  })
+
+  it('lets bought items help: a stick in hand, longer incense, a second charm', () => {
+    const plain = acceptJob(newNight())
+    expect(plain.incense).toBe(false)
+    expect(plain.talisman).toBe(1)
+    const helped = acceptJob(newNight(), { incense: true, oil: true, charm: true })
+    expect(helped.incense).toBe(true)
+    expect(helped.clock).toBe(nightLength + lampOilSeconds)
+    expect(nightEmber(helped)).toBe(1)
+    expect(helped.talisman).toBe(2)
+    expect(tickNight(helped, nightLength).phase).toBe('night')
+    // The second charm lets the visitor break a bite and still hold one more.
+    const bitten = useTalisman(helped, 'break')
+    expect(bitten.talisman).toBe(1)
+    expect(useTalisman(bitten, 'leave').phase).toBe('left')
+    // Half the longer night is the late-night mark.
+    expect(nightRate(tickNight(helped, (nightLength + lampOilSeconds) / 2 + 1))).toBeGreaterThan(1)
+  })
+
+  it('sells three items and uses up one of each owned item per night', () => {
+    expect(keeperItems.map((item) => item.id)).toEqual(['nhang-tram', 'dau-den', 'bua-du'])
+    expect(keeperItems.every((item) => item.price > 0)).toBe(true)
+    expect(perksFrom({})).toEqual({ incense: false, oil: false, charm: false })
+    const owned = { 'nhang-tram': 2, 'bua-du': 1, 'nuoc-cam': 5 }
+    expect(perksFrom(owned)).toEqual({ incense: true, oil: false, charm: true })
+    expect(perkItemIds(perksFrom(owned))).toEqual(['nhang-tram', 'bua-du'])
   })
 
   it('caps how hard the night can burn', () => {

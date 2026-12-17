@@ -148,14 +148,20 @@ export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3
 export const cemeteryLand: Rect = { x0: -176.0, x1: -104.0, z0: -58.0, z1: -18.0 }
 // The whole walled plot is the stop zone: the 3D fog and the HUD key off it.
 export const cemeteryZone: Rect = { x0: -175.5, x1: -104.5, z0: -57.5, z1: -17.5 }
+// The cemetery stop also covers the footbridge, so Keeper Từ can be talked to
+// out on the planks before the visitor ever reaches the gate.
+export const cemeteryStopZone: Rect = { x0: cemeteryZone.x0, x1: cemeteryZone.x1, z0: cemeteryZone.z0, z1: -9.0 }
 export const cemeteryGateX = -140.0
 export const cemeteryGateHalf = 3.0
 // Just inside the gate: the route crosses the fence here, and the walkable
 // island starts south of the bridge.
 export const cemeteryGateIn: Point = { x: cemeteryGateX, z: -20.5 }
-// The gatekeeper stands just inside the gate, off the gravel walk; the bridge
-// foot is where a lost or abandoned night puts the visitor back.
-export const cemeteryKeeper: Point = { x: cemeteryGateX + 2.8, z: -21.4 }
+// Keeper Từ stands on the footbridge by the east rail, leaving the middle of the
+// planks clear. `cemeteryKeeperSpot` is where the visitor is set down after a
+// lost or abandoned night (and where Quick Play ends): within talking reach of
+// him. The bridge foot is the land end of the planks.
+export const cemeteryKeeper: Point = { x: cemeteryGateX + 1.4, z: -12.8 }
+export const cemeteryKeeperSpot: Point = { x: cemeteryGateX, z: -10.6 }
 export const cemeteryBridgeFoot: Point = { x: cemeteryGateX, z: -8.0 }
 // Two stone gate piers flank the bridge opening; the iron leaves stand open
 // against the inside of the balustrade.
@@ -519,7 +525,7 @@ export const cityStops = {
   'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
   // The whole walled plot is the stop zone (like the race yard), so the fog
   // overlay and the whispers stay up anywhere inside the fence.
-  'nghia-trang': { x: -140.0, z: -25.0, bounds: cemeteryZone },
+  'nghia-trang': { x: -140.0, z: -25.0, bounds: cemeteryStopZone },
   // The three corners inside the nursing-home lobby: dining, exercise, tea.
   'cu-an': { x: -76.6, z: 25.2, bounds: around(-76.6, 25.2, 2.0, 0.9) },
   'cu-tap': { x: -77.5, z: 30.3, bounds: around(-77.5, 30.3, 2.4, 1.5) },

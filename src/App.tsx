@@ -47,7 +47,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cemeteryBridgeFoot, cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
+import { cemeteryKeeperSpot, cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -845,6 +845,14 @@ export function App() {
     prevXu.current = next.xu
     setWallet(next)
     saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function handleUseItem(id: string) {
+    setOwned((current) => {
+      const next = { ...current, [id]: Math.max(0, (current[id] ?? 0) - 1) }
+      saveSetting('badminton-arcade.owned', JSON.stringify(next))
+      return next
+    })
   }
 
   function handleBuyItem(item: ShopItem) {
@@ -1887,7 +1895,7 @@ export function App() {
     if (trip) cancelTravel()
     const travel: Travel = { id: 'goto', label: text.lobby.cemeteryPlay }
     setTrip(travel)
-    game.walkToStop(cemeteryBridgeFoot.x, cemeteryBridgeFoot.z, () => {
+    game.walkToStop(cemeteryKeeperSpot.x, cemeteryKeeperSpot.z, () => {
       setTrip((current) => current === travel ? null : current)
     })
   }
@@ -2184,6 +2192,7 @@ export function App() {
               onTouch={(fn) => { controller.current?.setCemeteryTouchListener?.(fn) }}
               onPlace={(spot) => { controller.current?.placePlayerAt?.(spot) }}
               onSound={(event) => { controller.current?.nightSound?.(event) }}
+              onUse={handleUseItem}
               onFloat={() => { controller.current?.releaseCemeteryFloat?.() }} />
             {chrome.lobby && !trip && !inHall && !onDeck && cityStop !== 'nghia-trang' && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>

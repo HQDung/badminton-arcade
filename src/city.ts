@@ -22,7 +22,7 @@ import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
 import { cemeteryFloatLife, cemeteryFloatMax, cemeteryGateCrossed, cemeteryGloom, cemeteryMistAlpha, cemeteryRewardAt, cemeteryShroudAlpha, floatDrift, floatFade } from './cemetery'
 import { cemeteryNightGraves } from './cemeteryNight'
-import { chaseSpeed, dawnLevel, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers } from './cemeteryNightSpooks'
+import { bitersAwake, chaseSpeed, dawnLevel, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers } from './cemeteryNightSpooks'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -58,7 +58,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryKeeper, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryKeeper, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -404,6 +404,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightHurt = 0
   let nightCharm = false
   let nightPhase = 'idle'
+  let nightWrongSeq = 0
   let nightDawnAt = 0
   type NightSpook = {
     mesh: Mesh
@@ -430,11 +431,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let nightStick: Mesh | undefined
   let nightEmberTip: Mesh | undefined
   const nightPortraits: { mat: StandardMaterial; calm: DynamicTexture; hollow: DynamicTexture; gaze?: DynamicTexture[] }[] = []
-  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string }) {
+  function setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) {
     // A win brings the dawn; a loss springs one last fright (the gate scare, reused).
     if (fx.phase === 'won' && nightPhase !== 'won') nightDawnAt = performance.now()
     if (fx.phase === 'lost' && nightPhase !== 'lost' && cemeteryScareAt === 0) cemeteryScareAt = performance.now()
     nightPhase = fx.phase
+    // A prayer let go early sends the chaser to that grave at once.
+    if (fx.wrongSeq !== nightWrongSeq) {
+      nightWrongSeq = fx.wrongSeq
+      const chaser = nightSpooks.find((spook) => spook.kind === 'chase')
+      if (chaser && fx.wrongGrave >= 0 && fx.wrongGrave < cemeteryNightGraves.length) {
+        chaser.x = cemeteryNightGraves[fx.wrongGrave].x
+        chaser.z = cemeteryNightGraves[fx.wrongGrave].z - 0.9
+        chaser.coolUntil = 0
+      }
+    }
     nightOn = fx.active
     nightCharm = fx.charm
     nightEmber = fx.ember
@@ -1420,14 +1431,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       lamp.disableLighting = true
       const kx = cemeteryKeeper.x
       const kz = cemeteryKeeper.z
+      const ky = walkSurfaceY(kx, kz)
       const body = CreateCylinder('keeper body', { height: 1.45, diameterTop: 0.38, diameterBottom: 0.8, tessellation: 12 }, scene)
-      body.position.set(kx, 0.73, kz)
+      body.position.set(kx, ky + 0.73, kz)
       body.material = robe
-      const head = geometry.ball('keeper head', kx, 1.62, kz, 0.2, 0.22, 0.2, skin, 10)
+      const head = geometry.ball('keeper head', kx, ky + 1.62, kz, 0.2, 0.22, 0.2, skin, 10)
       const hat = CreateCylinder('keeper hat', { height: 0.26, diameterTop: 0.04, diameterBottom: 0.82, tessellation: 14 }, scene)
-      hat.position.set(kx, 1.88, kz)
+      hat.position.set(kx, ky + 1.88, kz)
       hat.material = straw
-      const light = geometry.ball('keeper lantern', kx - 0.5, 1.05, kz + 0.18, 0.13, 0.15, 0.13, lamp, 8)
+      const light = geometry.ball('keeper lantern', kx - 0.5, ky + 1.05, kz + 0.18, 0.13, 0.15, 0.13, lamp, 8)
       for (const mesh of [body, head, hat, light]) { mesh.isPickable = false; extra.push(mesh); nightKeeperFallback.push(mesh) }
     }
 
@@ -5119,7 +5131,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     if (scene.isDisposed) return
     if (keeper) {
       const root = new TransformNode('gravekeeper model', scene)
-      root.position.set(cemeteryKeeper.x, 0, cemeteryKeeper.z)
+      root.position.set(cemeteryKeeper.x, walkSurfaceY(cemeteryKeeper.x, cemeteryKeeper.z), cemeteryKeeper.z)
       for (const node of keeper.instantiateModelsToScene((name) => `gravekeeper ${name}`, false).rootNodes) node.parent = root
       for (const mesh of root.getChildMeshes()) {
         mesh.isPickable = false
@@ -5339,7 +5351,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // flares back once they walk away; it flickers the rest of the time.
     for (let i = 0; i < cemeteryFlames.length; i++) {
       const base = cemeteryLanternBase[i]
-      const lit = still ? 1 : Math.max(0, Math.min(1, (Math.hypot(x - base[0], z - base[1]) - 1.8) / 2.2))
+      const lit = still ? 1 : Math.max(dawn, Math.max(0, Math.min(1, (Math.hypot(x - base[0], z - base[1]) - 1.8) / 2.2)))
       const flame = cemeteryFlames[i]
       const flicker = still ? 1 : 0.86 + 0.14 * Math.sin(now / 74 + i * 1.9) + 0.06 * Math.sin(now / 23 + i)
       flame.setEnabled(lit > 0.02)
@@ -5417,7 +5429,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         ghost.mat.alpha = 0
         continue
       }
-      if (ghost.nightOnly && !nightOn) {
+      if (ghost.nightOnly && !(nightOn && bitersAwake(nightEmber))) {
         ghost.lungeAt = 0
         ghost.wake = 0
         ghost.mesh.setEnabled(false)
@@ -5524,7 +5536,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         } else if (spook.kind === 'chase') {
           const d = Math.hypot(x - spook.x, z - spook.z)
           if (d < 16 && !safe && now > spook.coolUntil) {
-            const step = Math.min(d, chaseSpeed(nightHurt) * dt)
+            const step = Math.min(d, chaseSpeed(nightHurt, bitersAwake(nightEmber)) * dt)
             spook.x += ((x - spook.x) / Math.max(0.001, d)) * step
             spook.z += ((z - spook.z) / Math.max(0.001, d)) * step
             alpha = Math.min(0.8, (16 - d) / 9)

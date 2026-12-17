@@ -3,6 +3,7 @@
 // incense stick burns out. No Babylon or DOM imports; copy lives in ./i18n.
 import { cemeteryGraves, cemeteryRitualGraves } from './walkmap'
 import type { Point } from './walkmap'
+import type { Owned, ShopItem } from './cityGame'
 
 export const nightLength = 270
 export const nightReward_xu = 15
@@ -33,28 +34,54 @@ export type NightState = {
   clock: number
   steps: readonly GraveStep[]
   incense: boolean
-  talisman: 0 | 1
+  talisman: 0 | 1 | 2
+  // Length of this night's incense in seconds (longer with lamp oil).
+  span: number
   hurt: number
   calm: number
 }
 
+// What Keeper Từ sells to help with the rite; one of each owned item is used
+// up each time a night begins.
+export const keeperItems: readonly ShopItem[] = [
+  { id: 'nhang-tram', price: 4 },
+  { id: 'dau-den', price: 7 },
+  { id: 'bua-du', price: 10 },
+]
+export const lampOilSeconds = 45
+export type NightPerks = { incense: boolean; oil: boolean; charm: boolean }
+export const noPerks: NightPerks = { incense: false, oil: false, charm: false }
+
+export function perksFrom(owned: Owned): NightPerks {
+  return { incense: (owned['nhang-tram'] ?? 0) > 0, oil: (owned['dau-den'] ?? 0) > 0, charm: (owned['bua-du'] ?? 0) > 0 }
+}
+// The shop ids a night with these perks uses up.
+export function perkItemIds(perks: NightPerks): string[] {
+  const ids: string[] = []
+  if (perks.incense) ids.push('nhang-tram')
+  if (perks.oil) ids.push('dau-den')
+  if (perks.charm) ids.push('bua-du')
+  return ids
+}
+
 export function newNight(kept: readonly number[] = []): NightState {
   const steps = cemeteryNightGraves.map((_, index): GraveStep => (kept.includes(index) ? 3 : 0))
-  return { phase: 'idle', clock: nightLength, steps, incense: false, talisman: 0, hurt: 0, calm: 0 }
+  return { phase: 'idle', clock: nightLength, span: nightLength, steps, incense: false, talisman: 0, hurt: 0, calm: 0 }
 }
 
 // Accepting twice mid-night changes nothing: one talisman, one clock.
-export function acceptJob(state: NightState): NightState {
+export function acceptJob(state: NightState, perks: NightPerks = noPerks): NightState {
   if (state.phase === 'night') return state
   const fresh = newNight(nightKeep(state))
-  return { ...fresh, phase: 'night', talisman: 1 }
+  const span = nightLength + (perks.oil ? lampOilSeconds : 0)
+  return { ...fresh, phase: 'night', clock: span, span, incense: perks.incense, talisman: perks.charm ? 2 : 1 }
 }
 
 // How fast the stick burns: faster the more the ghosts have touched the
 // visitor and later in the night, slower right after a release.
 export function nightRate(state: NightState): number {
   if (state.calm > 0) return calmRate
-  const late = state.clock < nightLength / 2 ? 0.25 : 0
+  const late = state.clock < state.span / 2 ? 0.25 : 0
   return Math.min(rateMax, 1 + state.hurt * hurtStep + late)
 }
 
@@ -106,11 +133,11 @@ export function nightGraveAt(state: NightState, x: number, z: number): number {
 // One talisman a night: 'leave' ends the night neutrally, 'break' survives one bite.
 export function useTalisman(state: NightState, mode: 'leave' | 'break'): NightState {
   if (state.phase !== 'night' || state.talisman === 0) return state
-  return mode === 'leave' ? { ...state, phase: 'left', talisman: 0 } : { ...state, talisman: 0 }
+  return mode === 'leave' ? { ...state, phase: 'left', talisman: 0 } : { ...state, talisman: (state.talisman - 1) as 0 | 1 }
 }
 
 export function nightEmber(state: NightState): number {
-  return Math.max(0, Math.min(1, state.clock / nightLength))
+  return Math.max(0, Math.min(1, state.clock / state.span))
 }
 export function nightReward(state: NightState): number {
   return state.phase === 'won' ? nightReward_xu : 0
@@ -121,4 +148,10 @@ export function nightKeep(state: NightState): number[] {
   const kept: number[] = []
   state.steps.forEach((step, index) => { if (step === 3) kept.push(index) })
   return kept
+}
+
+// Letting go of a prayer before it is finished (or walking off mid-bow) angers
+// the soul: the same sting as a ghost touch, smoke or no smoke.
+export function abandonPrayer(state: NightState): NightState {
+  return touchByGhost(state, false)
 }

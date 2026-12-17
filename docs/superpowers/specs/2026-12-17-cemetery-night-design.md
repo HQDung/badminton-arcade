@@ -138,3 +138,11 @@ the new grave reactions, wanderers, stronger gate scare and clock run only durin
 - Which graves get which reaction type; ghost count by perf level.
 - Portrait art style within "stylised, fictional, Eastern-folk".
 - Whether the round splits into several PRs (recommended: rules+gatekeeper → graves/actions → ghosts/scares → Forma models).
+
+## 9. Owner changes after approval (2026-12-17)
+- **Keeper Từ stands on the footbridge** (east rail, `cemeteryKeeper` in `src/walkmap.ts`), not inside the gate. The cemetery stop zone now covers the bridge (`cemeteryStopZone`), so he can be talked to before the gate. A lost or abandoned night puts the visitor back beside him (`cemeteryKeeperSpot`); Quick Play ends there too.
+- **His card opens by itself** when the visitor steps within reach, at the bottom of the screen (not a modal), once per approach. It shows the three how-to lines, a small shop, and exactly two decision buttons: *Để lần sau* / *Vào siêu độ*.
+- **Shop** (Xu, persisted in `badminton-arcade.owned`; one of each owned item is used up when a night begins) — prices and effects are the builder's calls, easy to tune in `keeperItems`: *Nhang trầm* 4 Xu (start holding a lit stick), *Dầu đèn* 7 Xu (+45 s on the great incense), *Bùa dự phòng* 10 Xu (a second charm: break one bite, keep one).
+- **Prayer is a hold** (~1.1 s). Letting go early or stepping >3.4 m away is a wrong rite: the same sting as a ghost touch and the chaser is sent to that grave. Keyboard activation completes it at once.
+- **Late night:** past half the incense the chaser is 25% faster and the two biter graves wake.
+- **Dawn** also lights every oil lantern in the plot.

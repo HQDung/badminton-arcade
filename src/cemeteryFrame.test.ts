@@ -38,7 +38,7 @@ describe('cemetery frame update', () => {
     ]
     let now = 1000
     for (const night of [false, true]) {
-      city.setCemeteryNight({ ember: 0.8, hurt: 1, steps: [0, 1, 2, 3, 0, 0], active: night, charm: true, phase: night ? 'night' : 'idle' })
+      city.setCemeteryNight({ ember: 0.8, hurt: 1, steps: [0, 1, 2, 3, 0, 0], active: night, charm: true, phase: night ? 'night' : 'idle', wrongSeq: night ? 1 : 0, wrongGrave: night ? 2 : -1 })
       city.setCemeteryIncense(night ? 128 : 0)
       for (const spot of spots) {
         for (let frame = 0; frame < 20; frame++) {
@@ -48,7 +48,7 @@ describe('cemetery frame update', () => {
       }
     }
     for (const phase of ['won', 'lost', 'left']) {
-      city.setCemeteryNight({ ember: 0, hurt: 3, steps: [3, 3, 3, 3, 3, 3], active: false, charm: false, phase })
+      city.setCemeteryNight({ ember: 0, hurt: 3, steps: [3, 3, 3, 3, 3, 3], active: false, charm: false, phase, wrongSeq: 1, wrongGrave: -1 })
       for (let frame = 0; frame < 30; frame++) {
         now += 100
         expect(() => city.animateCemetery(now, -140, -25, false), phase).not.toThrow()

@@ -45,9 +45,15 @@ export function riseHeight(age: number): number {
   return (5.4 - age) / 1.2
 }
 
-// Metres per second; the chaser always stays a little slower than a walking visitor.
-export function chaseSpeed(hurt: number): number {
-  return Math.min(2.6, 1.4 + hurt * 0.4)
+// Metres per second; the chaser always stays a little slower than a walking
+// visitor, and a quarter quicker once the incense is past half.
+export function chaseSpeed(hurt: number, late = false): number {
+  return Math.min(2.6, (1.4 + hurt * 0.4) * (late ? 1.25 : 1))
+}
+
+// The biter graves only wake once the great incense is past half.
+export function bitersAwake(ember: number): boolean {
+  return ember < 0.5
 }
 
 // Same test as nightSmoke, from the per-grave steps the 3D scene is handed.

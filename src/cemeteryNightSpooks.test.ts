@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cemeteryNightGraves, nightSmoke, newNight, acceptJob } from './cemeteryNight'
 import {
-  chaseSpeed, dawnLevel, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers,
+  bitersAwake, chaseSpeed, dawnLevel, gazeFor, graveReactions, riseHeight, smokeAtSteps, wanderAlpha, wanderPoint, wanderers,
 } from './cemeteryNightSpooks'
 import { cemeteryZone } from './walkmap'
 
@@ -62,6 +62,10 @@ describe('cemetery night spooks', () => {
   })
 
   it('chases faster as the night goes on but never faster than the visitor walks', () => {
+    expect(chaseSpeed(0, true)).toBeGreaterThan(chaseSpeed(0))
+    expect(chaseSpeed(3, true)).toBeLessThan(3.0)
+    expect(bitersAwake(0.9)).toBe(false)
+    expect(bitersAwake(0.4)).toBe(true)
     expect(chaseSpeed(0)).toBeGreaterThan(0)
     expect(chaseSpeed(3)).toBeGreaterThan(chaseSpeed(0))
     expect(chaseSpeed(3)).toBeLessThan(3.0)

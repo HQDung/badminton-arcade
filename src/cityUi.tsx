@@ -3,13 +3,13 @@ import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import type { NightSound } from './audio'
-import { cemeteryBridgeFoot, cemeteryKeeper, cityStops, cityZones, type CityStop, type Point } from './walkmap'
+import { cemeteryKeeper, cemeteryKeeperSpot, cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
   cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, floatsAfloat, floatsWait,
   newCemeteryFloats, releaseFloat, type CemeteryFloats,
 } from './cemetery'
 import {
-  acceptJob, cemeteryNightGraves, lightGrave, newNight, nightEmber, nightGraveAt, nightKeep, nightReward,
+  abandonPrayer, acceptJob, cemeteryNightGraves, keeperItems, perkItemIds, perksFrom, lightGrave, newNight, nightEmber, nightGraveAt, nightKeep, nightReward,
   nightSmoke, prayGrave, takeNightIncense, tickNight, touchByGhost, useTalisman, wipeGrave, type NightState,
 } from './cemeteryNight'
 import {
@@ -68,11 +68,13 @@ type CityUiProps = {
   /** A paper lantern is let go from the cemetery bridge head into the channel. */
   onFloat?: () => void
   /** The night's ember (1 → 0), ghost heat, per-grave steps and whether it is on, for the 3D scene. */
-  onNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string }) => void
+  onNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) => void
   /** Registers the scene's "a ghost lunged at the visitor" listener. */
   onTouch?: (fn: ((grave: number) => void) | undefined) => void
   /** Puts the walker back on the map (the bridge foot after a lost or abandoned night). */
   onPlace?: (spot: Point) => void
+  /** A bought item was used up as the night began. */
+  onUse?: (itemId: string) => void
   /** Plays one of the night's sound cues. */
   onSound?: (event: NightSound) => void
 }
@@ -81,7 +83,7 @@ export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat, onNight, onTouch, onPlace, onSound,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat, onNight, onTouch, onPlace, onSound, onUse,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -118,7 +120,6 @@ export function CityUi({
   const [atShrine, setAtShrine] = useState(false)
   const [atKeeper, setAtKeeper] = useState(false)
   const [keeperOpen, setKeeperOpen] = useState(false)
-  const [keeperTurn, setKeeperTurn] = useState(0)
   const [inSmoke, setInSmoke] = useState(false)
   const [charmHold, setCharmHold] = useState(0)
   const [bite, setBite] = useState(0)
@@ -126,6 +127,12 @@ export function CityUi({
   // Declared with the other hooks, above the early returns below: a hook after them
   // changes the hook count when `stop` goes from null to a stop and crashes React.
   const charmTimer = useRef(0)
+  // A prayer is held, not tapped: letting go early (or walking off) angers the soul.
+  const prayTimer = useRef(0)
+  const [prayHold, setPrayHold] = useState(0)
+  const wrongRef = useRef({ seq: 0, grave: -1 })
+  // The keeper speaks once per approach: re-armed after the visitor walks away from him.
+  const keeperArmed = useRef(true)
   biteRef.current = bite
   const onNightRef = useRef(onNight)
   onNightRef.current = onNight
@@ -217,7 +224,8 @@ export function CityUi({
     onIncenseRef.current?.(mask)
     onNightRef.current?.({
       ember: night ? nightEmber(night) : 1, hurt: night?.hurt ?? 0,
-      steps: night ? night.steps : [], active: night?.phase === 'night', charm: night?.talisman === 1, phase: night?.phase ?? 'idle',
+      steps: night ? night.steps : [], active: night?.phase === 'night', charm: (night?.talisman ?? 0) > 0, phase: night?.phase ?? 'idle',
+      wrongSeq: wrongRef.current.seq, wrongGrave: wrongRef.current.grave,
     })
   }, [night])
 
@@ -260,11 +268,19 @@ export function CityUi({
     }
     const delay = night.phase === 'lost' ? 1300 : 600
     const id = window.setTimeout(() => {
-      if (night.phase !== 'won') onPlaceRef.current?.(cemeteryBridgeFoot)
+      if (night.phase !== 'won') onPlaceRef.current?.(cemeteryKeeperSpot)
       setNight(newNight(keptRef.current))
     }, delay)
     return () => window.clearTimeout(id)
   }, [night?.phase])
+
+  // Stepping onto the bridge opens the keeper's card at the bottom of the screen
+  // by itself; walking away (or finishing a night) re-arms it.
+  useEffect(() => {
+    if (!chrome || stop !== 'nghia-trang' || !night || night.phase !== 'idle') { setKeeperOpen(false); return }
+    if (atKeeper && keeperArmed.current && !keeperOpen) { keeperArmed.current = false; setKeeperOpen(true) }
+    if (!atKeeper) { keeperArmed.current = true; setKeeperOpen(false) }
+  }, [chrome, stop, night?.phase, atKeeper])
 
   // The bridge head still lets one lantern go per approach.
   useEffect(() => {
@@ -423,7 +439,7 @@ export function CityUi({
         : next.steps.some((step, index) => step === 1 && before.steps[index] === 0) ? 'wipe'
           : next.steps.some((step, index) => step === 2 && before.steps[index] === 1) ? 'plant'
             : next.steps.some((step, index) => step === 3 && before.steps[index] === 2) ? 'pray'
-              : before.talisman === 1 && next.talisman === 0 ? 'charm' : undefined
+              : next.talisman < before.talisman ? 'charm' : undefined
       if (cue) onSoundRef.current?.(cue)
       if (before.phase === 'idle' && next.phase === 'night') onSoundRef.current?.('begin')
     }
@@ -434,12 +450,15 @@ export function CityUi({
   function acceptNow() {
     const live = nightRef.current
     if (!live) return
-    commitNight(acceptJob(live))
+    const perks = perksFrom(owned)
+    commitNight(acceptJob(live, perks))
+    for (const id of perkItemIds(perks)) onUse?.(id)
     setKeeperOpen(false)
+    keeperArmed.current = false
   }
 
   // The one action pill: its verb follows whatever the visitor stands at.
-  function nightAction(): { label: string; run: () => void; disabled?: boolean } | null {
+  function nightAction(): { label: string; run: () => void; disabled?: boolean; hold?: boolean } | null {
     const live = night
     if (!live || live.phase !== 'night') return null
     if (graveAt >= 0) {
@@ -448,10 +467,44 @@ export function CityUi({
       if (step === 1) return live.incense
         ? { label: text.city.cemetery.night.plant, run: () => commitNight(lightGrave(live, graveAt)) }
         : { label: text.city.cemetery.night.needIncense, run: () => {}, disabled: true }
-      if (step === 2) return { label: text.city.cemetery.night.pray, run: () => commitNight(prayGrave(live, graveAt)) }
+      if (step === 2) return { label: text.city.cemetery.night.pray, run: () => commitNight(prayGrave(live, graveAt)), hold: true }
     }
     if (atShrine && !live.incense) return { label: text.city.cemetery.night.take, run: () => commitNight(takeNightIncense(live)) }
     return null
+  }
+
+  // Hold the pill ~1.1 s to finish a prayer. Letting go early, or stepping more
+  // than 3.4 m from the grave, is a wrong rite: the soul is angered and the
+  // chaser comes to that grave.
+  function prayDown(grave: number) {
+    if (prayTimer.current || grave < 0) return
+    const startedAt = performance.now()
+    setPrayHold(0.001)
+    const id = window.setInterval(() => {
+      const live = nightRef.current
+      const at = playerRef.current?.()
+      const progress = (performance.now() - startedAt) / 1100
+      const near = at ? Math.hypot(at.x - cemeteryNightGraves[grave].x, at.z - cemeteryNightGraves[grave].z) <= 3.4 : true
+      if (!live || live.phase !== 'night' || live.steps[grave] !== 2) { stopPray(); return }
+      if (!near) { stopPray(true, grave); return }
+      if (progress >= 1) { stopPray(); commitNight(prayGrave(live, grave)); return }
+      setPrayHold(progress)
+    }, 40)
+    prayTimer.current = id
+  }
+  function stopPray(angered = false, grave = -1) {
+    if (prayTimer.current) { window.clearInterval(prayTimer.current); prayTimer.current = 0 }
+    setPrayHold(0)
+    const live = nightRef.current
+    if (angered && live && live.phase === 'night') {
+      wrongRef.current = { seq: wrongRef.current.seq + 1, grave }
+      onSoundRef.current?.('bite')
+      commitNight(abandonPrayer(live))
+    }
+  }
+  function prayUp() {
+    if (!prayTimer.current) return
+    stopPray(true, graveAt)
   }
 
   // The charm: a tap breaks a bite while a ghost lunges, a held press leaves the night.
@@ -540,7 +593,7 @@ export function CityUi({
             <span style={{ width: `${nightEmber(night) * 100}%` }} />
             <em>{text.city.cemetery.night.souls(night.steps.filter((step) => step === 3).length, cemeteryNightGraves.length)}</em>
           </div>
-          {night.talisman === 1 && (
+          {night.talisman > 0 && (
             <button className="night-charm" type="button" data-bite={bite > Date.now() || undefined}
               aria-label={bite > Date.now() ? text.city.cemetery.night.charmBreak : text.city.cemetery.night.charmLeave}
               onPointerDown={charmDown} onPointerUp={charmUp} onPointerLeave={charmUp} onPointerCancel={charmUp}
@@ -552,7 +605,7 @@ export function CityUi({
       )}
       {pillOpen && stop === 'nghia-trang' && night && night.phase === 'idle' && atKeeper && !keeperOpen && (
         <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
-          onClick={() => { setKeeperOpen(true); setKeeperTurn(0) }}>
+          onClick={() => setKeeperOpen(true)}>
           <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
           <span className="city-action-verb">{text.city.cemetery.night.talk}</span>
         </button>
@@ -561,7 +614,16 @@ export function CityUi({
         const action = nightAction()
         return action && (
           <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
-            disabled={action.disabled} aria-disabled={action.disabled} onClick={action.run}>
+            data-hold={action.hold ? '' : undefined} style={action.hold ? { ['--hold' as string]: prayHold } : undefined}
+            disabled={action.disabled} aria-disabled={action.disabled}
+            onPointerDown={action.hold ? () => prayDown(graveAt) : undefined}
+            onPointerUp={action.hold ? prayUp : undefined}
+            onPointerLeave={action.hold ? prayUp : undefined}
+            onPointerCancel={action.hold ? prayUp : undefined}
+            onClick={(event) => {
+              // Keyboard activation (no pointer) completes the prayer at once, so it stays reachable.
+              if (!action.hold || event.detail === 0) action.run()
+            }}>
             <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
             <span className="city-action-verb">{action.label}</span>
           </button>
@@ -570,12 +632,25 @@ export function CityUi({
       {chrome && stop === 'nghia-trang' && keeperOpen && night && night.phase === 'idle' && (
         <div id="city-dialogue-card" className="city-dialogue" role="dialog" aria-modal="false" aria-label={text.city.dialogue(text.city.cemetery.night.keeper)}>
           <strong>{text.city.cemetery.night.keeper}</strong>
-          <p>{text.city.cemetery.night.guide[Math.min(keeperTurn, text.city.cemetery.night.guide.length - 1)]}</p>
+          <ul className="night-guide">
+            {text.city.cemetery.night.guide.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+          <div className="night-shop" role="group" aria-label={text.city.cemetery.night.keeper}>
+            {keeperItems.map((item) => {
+              const afford = wallet.xu >= item.price
+              return (
+                <button key={item.id} className="night-item" type="button" disabled={!afford} aria-disabled={!afford}
+                  onClick={() => onBuy(item)}>
+                  <span>{itemName(item, text)}{(owned[item.id] ?? 0) > 0 && <b> {text.city.cemetery.night.stock(owned[item.id])}</b>}</span>
+                  <small>{afford ? text.city.price(item.price) : text.city.notEnough}</small>
+                  <small>{text.city.cemetery.night.perks[item.id]}</small>
+                </button>
+              )
+            })}
+          </div>
+          <p className="night-hint">{text.city.cemetery.night.shopHint}</p>
           <div className="city-dialogue-actions">
             <button className="primary" type="button" onClick={acceptNow}>{text.city.cemetery.night.begin}</button>
-            {keeperTurn < text.city.cemetery.night.guide.length - 1 && (
-              <button className="city-talk" type="button" onClick={() => setKeeperTurn((turn) => turn + 1)}>{text.city.next}</button>
-            )}
             <button className="city-talk" type="button" onClick={() => setKeeperOpen(false)}>{text.city.cemetery.night.later}</button>
           </div>
         </div>

@@ -1328,7 +1328,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     setCemeteryIncense(mask: number) {
       walkway?.setCemeteryIncense(mask)
     },
-    setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string }) {
+    setCemeteryNight(fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) {
       walkway?.setCemeteryNight(fx)
     },
     setCemeteryTouchListener(fn: ((grave: number) => void) | undefined) {
