@@ -363,6 +363,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   let cemeteryRewardPlane: Mesh | undefined
   let cemeteryRewardMat: StandardMaterial | undefined
   const cemeteryWispMeshes: Mesh[] = []
+  // Restless shades: one at a handful of graves. Each wakes as the visitor
+  // comes near, drifts after them, and dives at the eye if walked through.
+  type CemeteryGhost = {
+    mesh: Mesh
+    mat: StandardMaterial
+    homeX: number
+    homeZ: number
+    phase: number
+    wake: number
+    lungeAt: number
+    coolUntil: number
+  }
+  const cemeteryGhosts: CemeteryGhost[] = []
+  let cemeteryGhostTex: DynamicTexture | undefined
+  let cemeteryGhostScreamTex: DynamicTexture | undefined
   // The fright at the gate: a pale face and a dark flash that rush the visitor
   // once as they step in, then vanish until they cross the bridge again.
   let cemeteryScareFace: Mesh | undefined
@@ -1121,6 +1136,122 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         mesh.isPickable = false
         extra.push(mesh)
         cemeteryWispMeshes.push(mesh)
+      }
+    }
+
+    // Restless shades: a shrouded figure drawn once, calm and screaming, then
+    // one billboard at a handful of graves. animateCemetery wakes them.
+    {
+      const drawShade = (scream: boolean) => {
+        const texture = new DynamicTexture(scream ? 'cemetery shade scream' : 'cemetery shade', { width: 256, height: 384 }, scene, true)
+        texture.hasAlpha = true
+        const ctx = texture.getContext() as unknown as CanvasRenderingContext2D
+        ctx.clearRect(0, 0, 256, 384)
+        const aura = ctx.createRadialGradient(128, 170, 10, 128, 190, 160)
+        aura.addColorStop(0, 'rgba(150,206,196,0.45)')
+        aura.addColorStop(0.55, 'rgba(70,120,112,0.2)')
+        aura.addColorStop(1, 'rgba(10,20,18,0)')
+        ctx.fillStyle = aura
+        ctx.fillRect(0, 0, 256, 384)
+        const robe = ctx.createLinearGradient(0, 40, 0, 372)
+        robe.addColorStop(0, 'rgba(230,246,240,0.92)')
+        robe.addColorStop(0.55, 'rgba(170,208,200,0.62)')
+        robe.addColorStop(1, 'rgba(96,140,132,0)')
+        ctx.fillStyle = robe
+        ctx.beginPath()
+        ctx.moveTo(128, 42)
+        ctx.bezierCurveTo(184, 48, 188, 122, 172, 160)
+        ctx.bezierCurveTo(202, 222, 208, 300, 212, 348)
+        ctx.lineTo(188, 328)
+        ctx.lineTo(172, 356)
+        ctx.lineTo(148, 330)
+        ctx.lineTo(128, 362)
+        ctx.lineTo(108, 330)
+        ctx.lineTo(84, 356)
+        ctx.lineTo(68, 328)
+        ctx.lineTo(44, 348)
+        ctx.bezierCurveTo(48, 300, 54, 222, 84, 160)
+        ctx.bezierCurveTo(68, 122, 72, 48, 128, 42)
+        ctx.closePath()
+        ctx.fill()
+        // Hood shadow, then the face inside it.
+        ctx.fillStyle = 'rgba(14,26,24,0.72)'
+        ctx.beginPath()
+        ctx.ellipse(128, 98, 42, 54, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = 'rgba(226,240,232,0.94)'
+        ctx.beginPath()
+        ctx.ellipse(128, 106, 33, 44, 0, 0, Math.PI * 2)
+        ctx.fill()
+        // Hollow eyes with a pale pinprick.
+        ctx.fillStyle = 'rgba(3,7,7,0.96)'
+        for (const ex of scream ? [112, 144] : [113, 143]) {
+          ctx.beginPath()
+          ctx.ellipse(ex, scream ? 100 : 102, scream ? 13 : 8, scream ? 17 : 11, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.fillStyle = 'rgba(190,230,222,0.85)'
+        for (const ex of scream ? [112, 144] : [113, 143]) {
+          ctx.beginPath()
+          ctx.arc(ex + 1, scream ? 103 : 104, 2.2, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        // Mouth: a thin line at rest, a gaping scream when it dives.
+        if (scream) {
+          ctx.fillStyle = 'rgba(4,2,3,1)'
+          ctx.beginPath()
+          ctx.ellipse(128, 136, 18, 27, 0, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.fillStyle = 'rgba(206,198,170,0.9)'
+          for (let i = 0; i < 5; i++) {
+            ctx.beginPath()
+            ctx.moveTo(114 + i * 6, 118)
+            ctx.lineTo(120 + i * 6, 118)
+            ctx.lineTo(117 + i * 6, 128)
+            ctx.closePath()
+            ctx.fill()
+          }
+        } else {
+          ctx.fillStyle = 'rgba(20,30,28,0.8)'
+          ctx.beginPath()
+          ctx.ellipse(128, 132, 5, 8, 0, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        // Straggling hair.
+        ctx.strokeStyle = 'rgba(18,30,28,0.5)'
+        ctx.lineWidth = 3
+        for (const [sx, sway] of [[96, -16], [104, -8], [152, 8], [160, 16]] as const) {
+          ctx.beginPath()
+          ctx.moveTo(sx, 74)
+          ctx.bezierCurveTo(sx + sway, 120, sx - sway, 168, sx + sway * 0.6, 208)
+          ctx.stroke()
+        }
+        texture.update()
+        return texture
+      }
+      cemeteryGhostTex = drawShade(false)
+      cemeteryGhostScreamTex = drawShade(true)
+      const sites = cemeteryGraves
+        .filter((grave) => !grave.ritual)
+        .filter((_, index) => index % 6 === 3)
+        .slice(0, 9)
+      for (const [index, grave] of sites.entries()) {
+        const mat = geometry.paint(`cemetery shade ${index}`, '#ffffff')
+        mat.disableLighting = true
+        mat.diffuseTexture = cemeteryGhostTex
+        mat.useAlphaFromDiffuseTexture = true
+        mat.backFaceCulling = false
+        mat.alpha = 0
+        const mesh = CreatePlane(`cemetery shade ${index}`, { width: 1.6, height: 2.6 }, scene)
+        mesh.material = mat
+        mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
+        mesh.isPickable = false
+        mesh.setEnabled(false)
+        extra.push(mesh)
+        cemeteryGhosts.push({
+          mesh, mat, homeX: grave.x, homeZ: grave.z - 0.9,
+          phase: index * 1.7, wake: 0, lungeAt: 0, coolUntil: 0,
+        })
       }
     }
 
@@ -4911,6 +5042,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         ]) mesh.setEnabled(false)
         cemeteryRewardPlane?.setEnabled(false)
         cemeteryLight?.setEnabled(false)
+        for (const ghost of cemeteryGhosts) {
+          ghost.lungeAt = 0
+          ghost.wake = 0
+          ghost.mesh.setEnabled(false)
+          ghost.mat.alpha = 0
+        }
         if (cemeteryScareAt > 0) {
           cemeteryScareAt = 0
           cemeteryScareDark = 0
@@ -5023,6 +5160,66 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         mesh.visibility = (i === 0 ? 0.34 : 0.22) * (1 - lift) * (still ? 1 : 0.8 + 0.2 * Math.sin(t * 1.1 + i))
       }
     }
+    // Restless shades at the graves: each surfaces as the visitor comes near,
+    // sways and flickers, drifts after them, and if walked through dives at the
+    // eye with a scream before fading back into the dark.
+    for (const ghost of cemeteryGhosts) {
+      const d = Math.hypot(x - ghost.homeX, z - ghost.homeZ)
+      const lunging = ghost.lungeAt > 0
+      const lungeAge = lunging ? (now - ghost.lungeAt) / 1000 : 0
+      if (lunging && lungeAge > 1.15) {
+        ghost.lungeAt = 0
+        ghost.coolUntil = now + 6000
+        ghost.wake = 0
+        ghost.mesh.setEnabled(false)
+        ghost.mat.alpha = 0
+        continue
+      }
+      if (!visible || (d > 18 && !lunging)) {
+        ghost.wake = 0
+        ghost.mesh.setEnabled(false)
+        ghost.mat.alpha = 0
+        continue
+      }
+      if (lunging) {
+        // The dive is framed by the eye, not the grave, so it fills the view.
+        const cam = scene.activeCamera
+        const dir = cam ? cam.getDirection(Vector3.Forward()) : new Vector3(0, 0, -1)
+        const origin = cam ? cam.position : new Vector3(x, 1.7, z)
+        const k = Math.min(1, lungeAge / 0.16)
+        const dist = 3.2 - k * 2.1
+        ghost.mesh.setEnabled(true)
+        ghost.mesh.position.set(origin.x + dir.x * dist, origin.y + dir.y * dist - 0.2, origin.z + dir.z * dist)
+        ghost.mesh.scaling.setAll(0.85 + k * 1.15)
+        ghost.mat.diffuseTexture = cemeteryGhostScreamTex ?? cemeteryGhostTex ?? null
+        const fade = lungeAge < 0.72 ? 1 : Math.max(0, 1 - (lungeAge - 0.72) / 0.43)
+        ghost.mat.alpha = fade * (still ? 0.7 : Math.sin(lungeAge * 55) > -0.4 ? 0.95 : 0.3)
+        continue
+      }
+      ghost.mat.diffuseTexture = cemeteryGhostTex ?? null
+      ghost.wake = Math.max(0, Math.min(1, ghost.wake + dt * (d < 15 ? 1.4 : -1.6)))
+      if (ghost.wake <= 0.01) {
+        ghost.mesh.setEnabled(false)
+        ghost.mat.alpha = 0
+        continue
+      }
+      ghost.mesh.setEnabled(true)
+      const baseX = ghost.homeX + (still ? 0 : Math.sin(t * 0.6 + ghost.phase) * 0.55)
+      const baseZ = ghost.homeZ + (still ? 0 : Math.cos(t * 0.45 + ghost.phase) * 0.55)
+      const pull = Math.max(0, Math.min(1, (9 - d) / 7)) * 0.85
+      const len = Math.max(0.001, Math.hypot(baseX - x, baseZ - z))
+      const keepX = x + ((baseX - x) / len) * 2.2
+      const keepZ = z + ((baseZ - z) / len) * 2.2
+      ghost.mesh.position.set(
+        baseX + (keepX - baseX) * pull,
+        1.2 + ghost.wake * 0.25 + (still ? 0 : Math.sin(t * 1.3 + ghost.phase) * 0.16) - pull * 0.15,
+        baseZ + (keepZ - baseZ) * pull,
+      )
+      ghost.mesh.scaling.setAll(0.85 + ghost.wake * 0.2)
+      const flicker = still ? 1 : Math.sin(t * 5.2 + ghost.phase * 3) > -0.82 ? 1 : 0.12
+      ghost.mat.alpha = ghost.wake * 0.5 * flicker
+      if (!still && d < 1.7 && now > ghost.coolUntil) ghost.lungeAt = now
+    }
     // The rite is paid: a warm burst lifts off the old stone and the reward
     // floats in the air for a few seconds.
     if (cemeteryRewardTime > 0) {
@@ -5075,7 +5272,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const viewHeight = (d: number) => 2 * Math.tan(fov / 2) * d
         const strike = Math.min(1, Math.max(0, (age - 0.06) / 0.18))
         const rush = strike * strike * (3 - 2 * strike)
-        const dist = 9 - rush * 5.8
+        const dist = 9 - rush * 6.2
         const jitter = still ? 0 : 0.22 * (1 - rush) + 0.04
         cemeteryScareFace.position.set(
           origin.x + dir.x * dist + (still ? 0 : Math.sin(age * 151) * jitter),
@@ -5085,7 +5282,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         // Size against the view itself, so the fright fills the screen on any
         // window shape: a small far face that swells to half again the height
         // of the view as it arrives.
-        cemeteryScareFace.scaling.setAll(viewHeight(dist) * (0.35 + rush * 1.15) / 3.4)
+        cemeteryScareFace.scaling.setAll(viewHeight(dist) * (0.35 + rush * 1.45) / 3.4)
         cemeteryScareFace.setEnabled(true)
         const flicker = still ? 1 : strike <= 0 ? 0 : age < 0.52 ? (Math.sin(age * 173) > -0.35 ? 1 : 0.12) : 1
         const fade = age < 0.66 ? 1 : Math.max(0, 1 - (age - 0.66) / 0.9)
