@@ -123,6 +123,9 @@ export function CityUi({
   const [charmHold, setCharmHold] = useState(0)
   const [bite, setBite] = useState(0)
   const biteRef = useRef(0)
+  // Declared with the other hooks, above the early returns below: a hook after them
+  // changes the hook count when `stop` goes from null to a stop and crashes React.
+  const charmTimer = useRef(0)
   biteRef.current = bite
   const onNightRef = useRef(onNight)
   onNightRef.current = onNight
@@ -477,7 +480,6 @@ export function CityUi({
     if (charmTimer.current) { window.clearInterval(charmTimer.current); charmTimer.current = 0 }
     setCharmHold(0)
   }
-  const charmTimer = useRef(0)
 
   function floatNow() {
     const now = Date.now()
