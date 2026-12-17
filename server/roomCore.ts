@@ -62,6 +62,8 @@ type RateLimitState = {
 // After the hit window, classify a late press before treating silence as a miss.
 const LATE_INPUT_GRACE_MS = 120
 
+const pressureStreakStart = 11
+
 function oppositeRole(role: PlayerRole): PlayerRole {
   return role === 'host' ? 'guest' : 'host'
 }

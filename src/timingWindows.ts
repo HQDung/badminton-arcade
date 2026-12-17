@@ -16,5 +16,5 @@ export function streakTimingWindows(streak: number) {
 }
 
 export function shooterPerfectWindowMs(perfect: number, compensation: number) {
-  return Math.max(0, Math.floor(perfect + compensation))
+  return Math.max(0, Math.round(perfect + compensation))
 }
