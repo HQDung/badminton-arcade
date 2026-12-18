@@ -1,7 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
+import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
 import { CourtPane } from './CourtPane'
 import { bindings,mapped,save } from './controls'
@@ -201,11 +202,13 @@ const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxe
 
 // Screens the first frame never shows load on demand: the Arcade session,
 // the city UI, the club sheet and Sunset Catch stay out of the entry chunk.
-const ArcadeRuntime = lazy(() => import('./ArcadeRuntime'))
-const ArcadeNotice = lazy(() => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice })))
-const CityUi = lazy(() => import('./cityUi').then((module) => ({ default: module.CityUi })))
-const ClubSession = lazy(() => import('./ClubSession').then((module) => ({ default: module.ClubSession })))
-const Fishing = lazy(() => import('./SunsetCatch').then((module) => ({ default: module.Fishing })))
+// Each one is rendered through LazyChunk, which keeps a failed download from
+// blanking the game and can retry it with a fresh lazy component.
+const loadArcadeRuntime = () => import('./ArcadeRuntime')
+const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
+const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
+const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
+const loadFishing = () => import('./SunsetCatch').then((module) => ({ default: module.Fishing }))
 
 export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One stored choice drives every dictionary lookup below, so a screen never
@@ -2083,10 +2086,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
         {clubMounted && (
-          <Suspense fallback={null}>
-            <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen}
-              chip={!roomChipPeer} />
-          </Suspense>
+          <LazyChunk load={loadClubSession} text={text}>
+            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+              onSheet={setClubOpen} chip={!roomChipPeer} />}
+          </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
@@ -2189,8 +2192,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               {text.lobby.hint(lobbyLook)}
             </p>}
             {walking && (
-              <Suspense fallback={null}>
-                <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
+              <LazyChunk load={loadCityUi} text={text}>
+                {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
                   chrome={chrome.lobby}
                   suppressPill={trip !== null}
@@ -2205,8 +2208,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   onToast={notify}
                   onEat={() => awardStamp('eat')}
                   onStamps={() => setStampsOpen(true)}
-                  stamps={stampBook} />
-              </Suspense>
+                  stamps={stampBook} />}
+              </LazyChunk>
             )}
             {chrome.lobby && !trip && !inHall && !onDeck && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
@@ -2593,21 +2596,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
     </main>
     {walking && (
-      <Suspense fallback={null}>
-        <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen}
-          text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />
-      </Suspense>
+      <LazyChunk load={loadArcadeRuntime} text={text}>
+        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen}
+          text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
+      </LazyChunk>
     )}
     {studioOpen && <CharacterStudio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
     {arcade && (
-      <Suspense fallback={null}>
-        <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />
-      </Suspense>
+      <LazyChunk load={loadArcadeNotice} text={text}>
+        {(ArcadeNotice) => <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />}
+      </LazyChunk>
     )}
     {chrome.overlay === 'fishing' && controller.current && fishingSaved && (
-      <Suspense fallback={null}>
-        <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />
-      </Suspense>
+      <LazyChunk load={loadFishing} text={text}>
+        {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
+          onSound={controller.current!.fishingSound} reduced={reduced} />}
+      </LazyChunk>
     )}
     </div>)
 }

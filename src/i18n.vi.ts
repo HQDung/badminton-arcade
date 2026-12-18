@@ -6,6 +6,11 @@ import type { Copy, Side, Tier } from './i18n'
 export const vi: Copy = {
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
+  chunk: {
+    failed: 'Phần này của trò chơi chưa tải được. Kiểm tra kết nối rồi thử lại.',
+    retry: 'Thử lại',
+  },
+
   lane: { left: 'trái', right: 'phải', center: 'giữa' },
   side: { left: 'trái', right: 'phải' },
 

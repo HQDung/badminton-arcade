@@ -45,6 +45,14 @@ export type PhoCopy = { name: string; gossip: string }
 const en = {
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
+  // --- Deferred screens (lazy chunks) --------------------------------------
+  // A screen that cannot download shows this instead of blanking the game. It
+  // is deliberately not the WebGL court message: nothing is wrong with the GPU.
+  chunk: {
+    failed: 'This part of the game did not load. Check your connection, then try again.',
+    retry: 'Retry',
+  },
+
   lane: { left: 'left', right: 'right', center: 'center' } as Record<Lane, string>,
   side: { left: 'left', right: 'right' } as Record<Side, string>,
 
