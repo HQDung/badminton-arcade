@@ -1,8 +1,8 @@
 import type { Scene } from '@babylonjs/core/scene'
 
-type LobbyScene = Pick<Scene, 'whenReadyAsync' | 'isReady' | 'incrementRenderId' | 'isDisposed'>
+type StartupScene = Pick<Scene, 'whenReadyAsync' | 'isReady' | 'incrementRenderId' | 'isDisposed'>
 
-export async function waitForLobby(scene: LobbyScene): Promise<void> {
+export async function waitForScene(scene: StartupScene): Promise<void> {
   // Babylon registers scene components on its first check, then retries every
   // 100 ms. Probe between retries only during startup, using the same predicate.
   let finished = false

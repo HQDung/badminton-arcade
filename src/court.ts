@@ -5,6 +5,7 @@ import { flightSpin, stepSea } from './flight.hot'
 import { contactShadow } from './courtFinish'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { rockMooredShip } from './mooredShip.hot'
+import { waitForScene } from './lobbyReady'
 import { makeOceanRippleTexture } from './sunsetSky'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
@@ -1207,7 +1208,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (inLobby) lobby.frame()
   }).catch((error) => { console.error('lobby ready failed', error) })
   lobby.warm()
-  const drawable = scene.whenReadyAsync()
+  const drawable = waitForScene(scene)
   const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).

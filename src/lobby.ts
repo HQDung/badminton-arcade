@@ -1,5 +1,5 @@
 import { aimRaceView, raceView } from './raceView.hot'
-import { waitForLobby } from './lobbyReady'
+import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
@@ -423,7 +423,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setEnabled(true)
     walkway = built
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
-    await waitForLobby(scene)
+    await waitForScene(scene)
     if (disposed) return
     open = true
     dirty = true
