@@ -136,14 +136,16 @@ function stubCanvas() {
   }
 }
 
-function build() {
+function build(initialBlockMaterialDirtyMechanism = false) {
   const engine = new NullEngine()
   const scene = new Scene(engine)
   scene.useRightHandedSystem = true
+  scene.blockMaterialDirtyMechanism = initialBlockMaterialDirtyMechanism
   try {
     const geometry = makeGeometry(scene)
     const light = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene)
     buildWalkway(scene, geometry, light, () => {})
+    expect(scene.blockMaterialDirtyMechanism).toBe(initialBlockMaterialDirtyMechanism)
     return snapshot(scene)
   } finally {
     scene.dispose()
@@ -167,6 +169,17 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batched.indices).toBe(779422)
     expect(batched.materialCount).toBe(181)
     expect(geometryDifferences(batched, legacy)).toEqual([])
+  } finally {
+    restoreCanvas()
+  }
+}, 30000)
+
+it('restores the caller material dirty setting after building', () => {
+  const restoreCanvas = stubCanvas()
+  batchControl.enabled = true
+  batchControl.forwarded.length = 0
+  try {
+    build(true)
   } finally {
     restoreCanvas()
   }

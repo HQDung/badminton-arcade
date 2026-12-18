@@ -48,6 +48,18 @@ import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, bal
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
+  // Block repeated scene-wide material invalidation during construction. Restoring
+  // the caller's setting keeps Babylon's normal dirty-update behavior.
+  const previousBlockMaterialDirtyMechanism = scene.blockMaterialDirtyMechanism
+  scene.blockMaterialDirtyMechanism = true
+  try {
+    return buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded)
+  } finally {
+    scene.blockMaterialDirtyMechanism = previousBlockMaterialDirtyMechanism
+  }
+}
+
+function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
   RegisterThinInstanceMesh()
   const { box, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')

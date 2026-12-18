@@ -1483,6 +1483,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       entrance = undefined
       lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
+      // Draw the outside spawn before queued model loads can delay the next animation frame.
+      if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
       lobby.stopWalking()
