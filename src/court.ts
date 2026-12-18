@@ -88,7 +88,6 @@ type Callbacks = {
 
 export type GameController = {
   ready: Promise<void>
-  prepare: (opponent: Opponent) => Promise<void> | undefined
   start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) => void
   startPvp: (view: PvpCourtView) => void
   updatePvp: (view: PvpCourtView) => void
@@ -497,28 +496,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (pvp) pvpRival = rival
     else rivals[opponent] = rival
     return rival
-  }
-
-  const preparedRivals = new Map<Opponent, Promise<void>>()
-  const readyRivals = new Set<Opponent>()
-  let bootReady: Promise<void> | undefined
-  function prepare(opponent: Opponent, useBootReady = false): Promise<void> | undefined {
-    const rival = ensureRival(opponent)
-    if (readyRivals.has(opponent)) return
-    let pending = preparedRivals.get(opponent)
-    if (!pending) {
-      void requestCourtProps()
-      void requestRivalKit(rival)
-      const drawable = useBootReady && bootReady ? bootReady : scene.whenReadyAsync()
-      pending = drawable.then(() => {
-        if (!scene.isDisposed) {
-          readyRivals.add(opponent)
-          needsRender = true
-        }
-      })
-      preparedRivals.set(opponent, pending)
-    }
-    return pending
   }
 
   let rallyMatch: ReturnType<typeof makeRallyMatch> | undefined
@@ -1229,13 +1206,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch((error) => { console.error('lobby ready failed', error) })
-  // Start the walkway build at mount so it runs in parallel with the court
-  // scene and court props instead of after them; the first-load screen still
-  // waits for it, so the walking HUD never covers an unrendered lobby.
   lobby.warm()
   const drawable = scene.whenReadyAsync()
-  bootReady = drawable
-  void prepare('kiki', true)?.catch(() => {})
   const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
@@ -1484,7 +1456,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   return {
     ready,
-    prepare,
     selectShipCourt,
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,

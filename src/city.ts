@@ -1326,10 +1326,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         uwGodrays.push(ray)
       }
     }
-    // Route validator at load: log every error and mark it with a red
-    // debug block so a bad spline edit is visible in-game, not just in
-    // tests. The shipped loop reports zero errors.
-    {
+    if (import.meta.env.DEV) {
       const errors = validateTrackPath(grandPrixPath, trackTerrain)
       if (errors.length) {
         console.warn(`Grand Prix track validation: ${errors.length} error(s)`)
