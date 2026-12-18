@@ -148,7 +148,6 @@ export const vi: Copy = {
     backToDeck: 'Về sân trên tàu',
     backToClub: 'Về câu lạc bộ',
     loadFailed: 'Không tải được sân 3D. Hãy kiểm tra WebGL rồi tải lại trang.',
-    preparing: 'Đang chuẩn bị sân…',
     loading: 'Đang tải sân…',
     matchTitle: 'Kết quả trận đấu',
     runTitle: 'Kết quả lượt chơi',

@@ -51,6 +51,74 @@ describe('grand prix track', () => {
     expect(pointAt(3, fixture).yaw).toBeCloseTo(0, 5)
   })
 
+  it('lands exactly on the far waypoint at a segment boundary', () => {
+    const corners: readonly TrackPoint[] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 10 },
+      { x: -6, y: 8, z: 10 },
+      { x: -6, y: 8, z: 0 },
+    ]
+    expect(trackLength(corners)).toBe(40)
+    const second = pointAt(10, corners)
+    expect(second.x).toBe(0)
+    expect(second.y).toBe(0)
+    expect(second.z).toBe(10)
+    expect(second.yaw).toBe(0)
+    const third = pointAt(20, corners)
+    expect(third.x).toBe(-6)
+    expect(third.y).toBe(8)
+    expect(third.z).toBe(10)
+    expect(third.yaw).toBe(-Math.PI / 2)
+    const fourth = pointAt(30, corners)
+    expect(fourth.x).toBe(-6)
+    expect(fourth.y).toBe(8)
+    expect(fourth.z).toBe(0)
+    expect(fourth.yaw).toBe(Math.PI)
+    const closed = pointAt(40, corners)
+    const start = pointAt(0, corners)
+    expect(closed.x).toBe(start.x)
+    expect(closed.y).toBe(start.y)
+    expect(closed.z).toBe(start.z)
+    expect(closed.yaw).toBe(start.yaw)
+  })
+
+  it('steps over repeated waypoints without stalling on zero-length segments', () => {
+    const held: readonly TrackPoint[] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 3, z: 4 },
+      { x: 0, y: 3, z: 4 },
+      { x: 0, y: 0, z: 4 },
+    ]
+    expect(trackLength(held)).toBe(12)
+    const start = pointAt(0, held)
+    expect(start.x).toBe(0)
+    expect(start.y).toBe(0)
+    expect(start.z).toBe(0)
+    expect(start.yaw).toBe(0)
+    const top = pointAt(5, held)
+    expect(top.x).toBe(0)
+    expect(top.y).toBe(3)
+    expect(top.z).toBe(4)
+    const past = pointAt(6.5, held)
+    expect(past.x).toBe(0)
+    expect(past.y).toBe(1.5)
+    expect(past.z).toBe(4)
+    const closed = pointAt(12, held)
+    expect(closed.x).toBe(0)
+    expect(closed.y).toBe(0)
+    expect(closed.z).toBe(0)
+  })
+
+  it('holds a single waypoint still', () => {
+    const lone: readonly TrackPoint[] = [{ x: 5, y: 1, z: -3 }]
+    const sample = pointAt(7, lone)
+    expect(sample.x).toBe(5)
+    expect(sample.y).toBe(1)
+    expect(sample.z).toBe(-3)
+    expect(sample.yaw).toBe(0)
+  })
+
   it('rounds the shipped loop corners so no step snaps the heading', () => {
     // The raw waypoints have sharp vertices; the driven line cuts them into
     // wide arcs, so heading changes spread over many samples instead of

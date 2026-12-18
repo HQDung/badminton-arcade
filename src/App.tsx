@@ -262,7 +262,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
-  const preparing = useRef(false)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
   const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
   const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
@@ -284,7 +283,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [lobbyLook, setLobbyLook] = useState(false)
   const lookRetryAt = useRef(0)
   const lookDenied = useRef(false)
-  const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
+  const [phase, setPhase] = useState<'loading' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
   const [movement, setMovement] = useState<'drag' | 'swipe'>(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
   const [trip, setTrip] = useState<Travel | null>(null)
@@ -738,28 +737,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return () => window.removeEventListener('keydown', move)
   }, [phase, movement, canSwing, pvp.active, gameMenuOpen, keys])
 
-  async function start(
+  function start(
     rival: Opponent,
     { enter = false, teachMovement = enter, ship = soloShipCourt.current, challenge = false, quickPlay = false }:
       { enter?: boolean; teachMovement?: boolean; ship?: boolean; challenge?: boolean; quickPlay?: boolean } = {},
   ) {
     const game = controller.current
-    if (!game || preparing.current) return
+    if (!game) return
     game.unlockAudio()
-    const pending = game.prepare(rival)
-    if (pending) {
-      preparing.current = true
-      setPhase('preparing')
-      try {
-        await pending
-      } catch {
-        if (controller.current === game) setPhase('failed')
-        return
-      } finally {
-        preparing.current = false
-      }
-      if (controller.current !== game) return
-    }
     setReview(undefined)
     setNewScoreRecord(false)
     setNewStreakRecord(false)
@@ -779,7 +764,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function retrySolo() {
-    void start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null })
+    start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null })
   }
 
   function switchGrip() {
@@ -1755,13 +1740,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const ship = onDeck
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
-    void start(rival, { enter: !ship && !inHall, ship, challenge: opts.challenge })
+    start(rival, { enter: !ship && !inHall, ship, challenge: opts.challenge })
   }
 
   function challengeAtGate() {
     closeCourtMenu()
     if (menuOpenRef.current) closeGameMenu()
-    void start('kiki', { ship: true, challenge: true })
+    start('kiki', { ship: true, challenge: true })
   }
 
   function goToCourtGate() {
@@ -1879,19 +1864,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!game) return
     if (onDeck) {
       setTrip(null)
-      void start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
+      start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
       return
     }
     if (inHall) {
       setTrip(null)
-      void start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+      start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
       return
     }
     const travel: Travel = { id: 'quick', label: text.lobby.shipPlace }
     setTrip(travel)
     game.walkToShip((arrived) => {
       setTrip((current) => current === travel ? null : current)
-      if (arrived) void start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+      if (arrived) start('kiki', { ship: true, teachMovement: true, quickPlay: true })
     })
   }
 
@@ -2388,7 +2373,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </button>
           ))}
         </div>}
-        {(phase === 'loading' || phase === 'preparing' || phase === 'failed' || phase === 'finished') && (
+        {(phase === 'loading' || phase === 'failed' || phase === 'finished') && (
           <Sheet open onClose={phase === 'finished' && pvp.active ? returnToHall : () => {}}
             onCancel={phase === 'finished' && pvp.active ? returnToHall : undefined}
             title={phase !== 'finished' ? text.result.courtTitle
@@ -2467,7 +2452,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               ) : phase === 'failed' ? (
                 <p role="alert" className="result-note">{text.result.loadFailed}</p>
               ) : (
-                <p role="status" className="result-note result-loading">{phase === 'preparing' ? text.result.preparing : text.result.loading}</p>
+                <p role="status" className="result-note result-loading">{text.result.loading}</p>
               )}
             </div>
           </Sheet>

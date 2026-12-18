@@ -193,7 +193,6 @@ const en = {
     backToDeck: 'Back to Deck',
     backToClub: 'Back to Club',
     loadFailed: "The 3D court couldn't load. Check that WebGL is enabled, then reload the page.",
-    preparing: 'Preparing the court…',
     loading: 'Loading the court…',
     matchTitle: 'Match result',
     runTitle: 'Run result',
