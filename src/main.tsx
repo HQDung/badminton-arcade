@@ -3,16 +3,12 @@ import { App } from './App'
 import { fishingStore, webStorage } from './fishingSave'
 import './style.css'
 
-async function start() {
-  const root = createRoot(document.getElementById('root')!)
-  try {
-    await fishingStore.init(webStorage)
-  } catch (error) {
-    console.warn('Fishing save unavailable', error)
-  }
-  window.addEventListener('pagehide', fishingStore.flush)
-  document.addEventListener('visibilitychange', fishingStore.flush)
-  root.render(<App />)
-}
-
-void start()
+const root = createRoot(document.getElementById('root')!)
+window.addEventListener('pagehide', fishingStore.flush)
+document.addEventListener('visibilitychange', fishingStore.flush)
+// Draw the first screen before the fishing save loads; only the fishing
+// screen waits for it, so a slow or blocked storage never holds the lobby.
+const fishingReady = fishingStore.init(webStorage).catch((error) => {
+  console.warn('Fishing save unavailable', error)
+})
+root.render(<App fishingReady={fishingReady} />)

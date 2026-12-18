@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
 import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
 import { defaults, load, mapped, save, type Keys } from './controls'
 import { RoomCodeBox, RoomCodeField, roomKindLabel, type RoomKind } from './RoomSheet'
+import { LazyChunk } from './LazyChunk'
 import { gestures, type Gesture, type Pair } from './skyline'
 import './arcadeHub.css'
-const Board = lazy(() => import('./FiveBoard'))
+const loadBoard = () => import('./FiveBoard')
 // On case-insensitive filesystems, an extensionless import can resolve to skyline.ts.
-const Skyline = lazy(() => import('./SkylineRound'))
+const loadSkyline = () => import('./SkylineRound')
 // Labels come from the locale dictionary (arcade.games); only the modes live here.
 export const arcadeGames = [
   { mode: 'solo' },
@@ -284,62 +285,73 @@ export function useArcadeHub({
       <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
     </div>
   ) : null
+  // Board and Skyline are deferred chunks; each page body keeps its own retryable
+  // boundary, so one failed download never blanks the whole Arcade tab.
+  const loadingChunk = <p>{text.arcade.loading}</p>
   const pageBody = (
     <div className="arcade-page">
-      <Suspense fallback={<p>{text.arcade.loading}</p>}>
-        {page === 'board' && <Board keys={keys} text={text} />}
-        {page === 'solo' && <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} text={text} />}
-        {(page === 'duel' || page === 'city') && (
-          pair ? (
-            <div className="room-live room-panel">
-              <RoomCodeBox code={pair.code} label={text.pvp.roomCode} copyLabel={text.arcade.inviteDuel}
-                disabled={!pair.online[1 - seat]} onCopy={() => { send({ op: 'ready' }); open('') }} />
-              <p className="pvp-status" role="status">
-                {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
-              </p>
-              <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
-            </div>
-          ) : (
-            <div className="room-form room-panel">
-              <p className="room-intro">{statusLine || text.arcade.share}</p>
-              <button className="primary" disabled={pendingRoom} onClick={() => connect(page)}>
-                {text.arcade.createRoom}
+      {page === 'board' && (
+        <LazyChunk load={loadBoard} fallback={loadingChunk} text={text}>
+          {(Board) => <Board keys={keys} text={text} />}
+        </LazyChunk>
+      )}
+      {page === 'solo' && (
+        <LazyChunk load={loadSkyline} fallback={loadingChunk} text={text}>
+          {(Skyline) => <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} text={text} />}
+        </LazyChunk>
+      )}
+      {(page === 'duel' || page === 'city') && (
+        pair ? (
+          <div className="room-live room-panel">
+            <RoomCodeBox code={pair.code} label={text.pvp.roomCode} copyLabel={text.arcade.inviteDuel}
+              disabled={!pair.online[1 - seat]} onCopy={() => { send({ op: 'ready' }); open('') }} />
+            <p className="pvp-status" role="status">
+              {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+            </p>
+            <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
+          </div>
+        ) : (
+          <div className="room-form room-panel">
+            <p className="room-intro">{statusLine || text.arcade.share}</p>
+            <button className="primary" disabled={pendingRoom} onClick={() => connect(page)}>
+              {text.arcade.createRoom}
+            </button>
+            <form className="room-join" onSubmit={(e) => { e.preventDefault(); if (code.length === 4 && !pendingRoom) connect(page, code) }}>
+              <RoomCodeField label={text.arcade.roomCode} placeholder={text.arcade.roomCode}
+                value={code} onChange={(value) => type(value.toUpperCase().trim())} />
+              <button className="mode-secondary" type="submit" disabled={code.length !== 4 || pendingRoom}>
+                {text.arcade.join}
               </button>
-              <form className="room-join" onSubmit={(e) => { e.preventDefault(); if (code.length === 4 && !pendingRoom) connect(page, code) }}>
-                <RoomCodeField label={text.arcade.roomCode} placeholder={text.arcade.roomCode}
-                  value={code} onChange={(value) => type(value.toUpperCase().trim())} />
-                <button className="mode-secondary" type="submit" disabled={code.length !== 4 || pendingRoom}>
-                  {text.arcade.join}
-                </button>
-              </form>
+            </form>
+          </div>
+        )
+      )}
+      {page === 'match' && pair && (
+        <>
+          {pair.phase === 'ready' && (
+            <div className="room-live room-panel">
+              <small>
+                {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+              </small>
+              <p className="room-intro">{text.arcade.duelIntro}</p>
+              <button className="primary" disabled={pair.ready[seat]} onClick={() => send({ op: 'ready' })}>
+                {pair.ready[seat] ? text.arcade.waitingFriend : text.arcade.ready}
+              </button>
+              <button className="mode-back" onClick={leave}>{text.arcade.leaveRoom}</button>
             </div>
-          )
-        )}
-        {page === 'match' && pair && (
-          <>
-            {pair.phase === 'ready' && (
-              <div className="room-live room-panel">
-                <small>
-                  {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
-                </small>
-                <p className="room-intro">{text.arcade.duelIntro}</p>
-                <button className="primary" disabled={pair.ready[seat]} onClick={() => send({ op: 'ready' })}>
-                  {pair.ready[seat] ? text.arcade.waitingFriend : text.arcade.ready}
-                </button>
-                <button className="mode-back" onClick={leave}>{text.arcade.leaveRoom}</button>
-              </div>
-            )}
-            {pair.phase !== 'ready' && (
-              <>
-                <small>
-                  {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
-                </small>
-                <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} text={text} />
-              </>
-            )}
-          </>
-        )}
-      </Suspense>
+          )}
+          {pair.phase !== 'ready' && (
+            <>
+              <small>
+                {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+              </small>
+              <LazyChunk load={loadSkyline} fallback={loadingChunk} text={text}>
+                {(Skyline) => <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} text={text} />}
+              </LazyChunk>
+            </>
+          )}
+        </>
+      )}
     </div>
   )
   return {

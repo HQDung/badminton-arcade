@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
-import { ArcadeNotice, useArcadeHub, type ArcadePage } from './ArcadeHub'
+import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
+import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
 import { CourtPane } from './CourtPane'
 import { bindings,mapped,save } from './controls'
@@ -13,21 +14,19 @@ import type { Grip } from './grip'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
-import { Fishing } from './SunsetCatch'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
 import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMenu'
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
-import { CityUi, cityStopHasAction } from './cityUi'
+import { cityStopHasAction } from './cityStops'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { shellChrome } from './shellUi'
-import { ClubSession } from './ClubSession'
 import { StampsSheet } from './StampsSheet'
 import { CharacterStudio } from './CharacterStudio'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
-import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
+import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
   advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
@@ -201,11 +200,43 @@ function rallyMessage(state: RallyState, text: Copy) {
 
 const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxel'
 
-export function App() {
+// Screens the first frame never shows load on demand: the Arcade session,
+// the city UI, the club sheet and Sunset Catch stay out of the entry chunk.
+// Each one is rendered through LazyChunk, which keeps a failed download from
+// blanking the game and can retry it with a fresh lazy component.
+const loadArcadeRuntime = () => import('./ArcadeRuntime')
+const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
+const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
+const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
+const loadFishing = () => import('./SunsetCatch').then((module) => ({ default: module.Fishing }))
+
+export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One stored choice drives every dictionary lookup below, so a screen never
-  // mixes locales. English is the default (AGENTS.md).
+  // mixes locales. English is the default (AGENTS.md); Vietnamese loads as its
+  // own chunk and swaps in once it arrives.
   const [locale, setLocale] = useState<Locale>(() => readLocale(readSetting(localeStorageKey)))
-  const text = copyFor[locale]
+  const [text, setText] = useState<Copy>(() => copyFor[locale])
+  useEffect(() => {
+    if (localeLoaded(locale)) {
+      if (text !== copyFor[locale]) setText(copyFor[locale])
+      return
+    }
+    let live = true
+    void loadCopy(locale).then((copy) => {
+      if (live) setText(copy)
+    })
+    return () => { live = false }
+  }, [locale])
+  // Only the fishing screen reads the save, so it alone waits for the store.
+  const [fishingSaved, setFishingSaved] = useState(fishingReady === undefined)
+  useEffect(() => {
+    if (!fishingReady) return
+    let live = true
+    void fishingReady.then(() => {
+      if (live) setFishingSaved(true)
+    })
+    return () => { live = false }
+  }, [fishingReady])
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
@@ -1630,7 +1661,7 @@ export function App() {
       // Nothing to show yet: the Arcade tab is the list; a live room's page
       // reopens itself from the hub state.
     } else if (hubOpen) {
-      arcade.reset()
+      arcade?.reset()
     }
   }
 
@@ -1661,7 +1692,7 @@ export function App() {
   function closeGameMenu() {
     setGameMenuOpen(false)
     setFullscreenBlocked(false)
-    arcade.reset()
+    arcade?.reset()
     setHubOpen(false)
     if (trip) cancelTravel()
     requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
@@ -1687,7 +1718,7 @@ export function App() {
       return
     }
     if (chrome.overlay === 'menu') {
-      if (menuTabShown === 'arcade' && arcade.page) { arcade.back(); return }
+      if (menuTabShown === 'arcade' && arcade && arcade.page) { arcade.back(); return }
       if (menuTabs && menuTabShown === 'play' && courtMenu.step === 'pvp') { leavePvpRoom(); return }
     }
     closeMenuSheet()
@@ -1714,7 +1745,7 @@ export function App() {
     if (tab !== 'arcade' && hubOpen) {
       // Leave an Arcade game page behind; a live room keeps syncing in the
       // background and its card stays at the top of the Arcade tab.
-      arcade.reset()
+      arcade?.reset()
       setHubOpen(false)
     }
   }
@@ -1816,6 +1847,7 @@ export function App() {
   function toggleLocale() {
     const next: Locale = locale === 'en' ? 'vi' : 'en'
     saveSetting(localeStorageKey, next)
+    if (localeLoaded(next)) setText(copyFor[next])
     setLocale(next)
   }
 
@@ -1924,30 +1956,38 @@ export function App() {
     closeStudio()
   }
 
-  // The Arcade session mounts for the whole walk so an online Shared City room
-  // keeps syncing behind the Menu and other sheets; its pages render inside
-  // the Menu's Arcade tab.
+  // The Arcade session lives in a lazy chunk and mounts for the whole walk so
+  // an online Shared City room keeps syncing behind the Menu and other sheets.
+  // The parent keeps the latest view (page, live room) for the chip and sheet.
   const arcadeController = walking && !raceRunning && !raceCard && !raceEntryOpen ? controller.current : null
-  const arcade = useArcadeHub({
-    game: arcadeController,
-    keys,
-    enabled: arcadeController !== null && !studioOpen,
-    text,
+  const [arcade, setArcade] = useState<ArcadeHubView | null>(null)
+  const setArcadeView = useCallback((view: ArcadeHubView) => setArcade(view), [])
+  const arcadeCallbacks = useRef({ onAction: () => {}, onOpenArcade: () => {} })
+  arcadeCallbacks.current = {
     onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
     onOpenArcade: () => {
       lastMenuTab.current = 'arcade'
       setMenuTab('arcade')
       setGameMenuOpen(true)
     },
-  })
+  }
+  const arcadeOnAction = useCallback(() => arcadeCallbacks.current.onAction(), [])
+  const arcadeOnOpen = useCallback(() => arcadeCallbacks.current.onOpenArcade(), [])
+  // The club session loads on the first walk and then stays mounted, so a
+  // live club room keeps connected through a court match while the loading
+  // screen never fetches its chunk.
+  const [clubMounted, setClubMounted] = useState(false)
+  useEffect(() => {
+    if (walking && !clubMounted) setClubMounted(true)
+  }, [walking, clubMounted])
   const openArcadePage = (page: ArcadePage) => {
-    arcade.open(page)
+    arcade?.open(page)
     setHubOpen(true)
   }
   // One room chip at the top-left at a time: the court room wins while it is
   // live, then the Arcade room, and otherwise the club chip renders itself.
   const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
-  const arcadeRoom = arcade.room
+  const arcadeRoom = arcade?.room
   const roomChipPeer = !!courtRoom || !!arcadeRoom
   const roomChip = chrome.roomChip ? (
     courtRoom ? (
@@ -1968,7 +2008,7 @@ export function App() {
             openMenu('arcade')
             setHubOpen(true)
             const roomPage = arcadeRoom.kind === 'city' ? 'city' : 'match'
-            if (arcade.page !== roomPage) arcade.open(roomPage)
+            if (arcade?.page !== roomPage) arcade?.open(roomPage)
           }}>
           <span className="room-chip-dot" aria-hidden="true" />
           <span className="room-chip-name">{text.arcade.chip(arcadeRoom.code)}</span>
@@ -2045,8 +2085,12 @@ export function App() {
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
-        <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text} onSheet={setClubOpen}
-          chip={!roomChipPeer} />
+        {clubMounted && (
+          <LazyChunk load={loadClubSession} text={text}>
+            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+              onSheet={setClubOpen} chip={!roomChipPeer} />}
+          </LazyChunk>
+        )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
         {roomChip}
@@ -2147,22 +2191,26 @@ export function App() {
             {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
-            <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
-              visible={chrome.city}
-              chrome={chrome.lobby}
-              suppressPill={trip !== null}
-              overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
-              onOverlay={setCityOverlay}
-              onBuy={handleBuyItem}
-              onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
-              onAdvance={advanceCity}
-              onWish={() => { handleSpend(1); awardStamp('wish') }}
-              onFish={(xu: number) => updateWallet((current) => earn(current, xu))}
-              onStamp={awardStamp}
-              onToast={notify}
-              onEat={() => awardStamp('eat')}
-              onStamps={() => setStampsOpen(true)}
-              stamps={stampBook} />
+            {walking && (
+              <LazyChunk load={loadCityUi} text={text}>
+                {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
+                  visible={chrome.city}
+                  chrome={chrome.lobby}
+                  suppressPill={trip !== null}
+                  overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
+                  onOverlay={setCityOverlay}
+                  onBuy={handleBuyItem}
+                  onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
+                  onAdvance={advanceCity}
+                  onWish={() => { handleSpend(1); awardStamp('wish') }}
+                  onFish={(xu: number) => updateWallet((current) => earn(current, xu))}
+                  onStamp={awardStamp}
+                  onToast={notify}
+                  onEat={() => awardStamp('eat')}
+                  onStamps={() => setStampsOpen(true)}
+                  stamps={stampBook} />}
+              </LazyChunk>
+            )}
             {chrome.lobby && !trip && !inHall && !onDeck && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
                 {([
@@ -2507,7 +2555,7 @@ export function App() {
               stamps: stampBook,
               onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
             }}
-            arcade={{ view: arcade, keys, onOpen: openArcadePage }}
+            arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage } : undefined}
             settings={{
               onlineNote: pvp.active && phase === 'playing',
               movement,
@@ -2529,8 +2577,8 @@ export function App() {
               onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
               keys,
               onKeys: (value) => { setKeys(value); save('controls.v1', value) },
-              hidden: arcade.hidden,
-              onHidden: arcade.setHidden,
+              hidden: arcade?.hidden ?? false,
+              onHidden: (on) => arcade?.setHidden(on),
             }}
           />
         )}
@@ -2547,8 +2595,23 @@ export function App() {
       )}
 
     </main>
+    {walking && (
+      <LazyChunk load={loadArcadeRuntime} text={text}>
+        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen}
+          text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
+      </LazyChunk>
+    )}
     {studioOpen && <CharacterStudio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
-    <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />
-    {chrome.overlay === 'fishing' && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
+    {arcade && (
+      <LazyChunk load={loadArcadeNotice} text={text}>
+        {(ArcadeNotice) => <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />}
+      </LazyChunk>
+    )}
+    {chrome.overlay === 'fishing' && controller.current && fishingSaved && (
+      <LazyChunk load={loadFishing} text={text}>
+        {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
+          onSound={controller.current!.fishingSound} reduced={reduced} />}
+      </LazyChunk>
+    )}
     </div>)
 }

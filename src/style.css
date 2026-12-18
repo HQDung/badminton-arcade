@@ -2337,3 +2337,28 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font: 900 24px/32px system-ui, sans-serif;
   white-space: pre;
 }
+
+/* A deferred screen whose chunk fails to download keeps the game mounted and
+   shows this notice instead of a white page (src/LazyChunk.tsx). It stays in
+   normal flow, but the sections it replaces sit beside .arcade (absolute) and
+   the .arena canvas (absolute), so it needs its own stacking level to paint
+   above them, and pointer-events because .lobby turns them off. */
+.chunk-error {
+  display: grid;
+  position: relative;
+  z-index: 20;
+  max-width: calc(100% - 16px);
+  pointer-events: auto;
+  gap: 8px;
+  justify-items: start;
+  margin: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #8f7441;
+  background: #2a2114;
+  color: var(--amber);
+  font-size: 13px;
+  line-height: 1.4;
+}
+/* Keep the amber alert colour inside .arcade-page, whose p rule is muted. */
+.chunk-error p { margin: 0; color: inherit; }

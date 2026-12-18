@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Sheet } from './Sheet'
+import { LazyChunk } from './LazyChunk'
 import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
-import { ArcadeHome, type ArcadeHubView, type ArcadePage } from './ArcadeHub'
+import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
 import { CheckIcon, PlayIcon, StampIcon } from './icons'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
@@ -10,6 +11,11 @@ import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
 import type { Copy, Locale } from './i18n'
+
+// The Arcade tab is the only screen that renders ArcadeHome, so its module
+// (and CSS) loads when the tab first opens instead of with the entry. LazyChunk
+// keeps a failed download to a retryable notice instead of a blank sheet.
+const loadArcadeHome = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeHome }))
 
 export type MenuTab = 'play' | 'city' | 'arcade' | 'settings'
 
@@ -90,6 +96,9 @@ export function MenuSheet(p: MenuSheetProps) {
   // Inside a live room the room's own action (Ready) is the lime primary;
   // Resume only puts the sheet down, so it reads as a quiet secondary there.
   const roomLive = roomKind === 'court' ? !!p.court?.pvp.active : !!roomKind && !!p.arcade?.view.room
+  // Held in a local so the retryable lazy section below can read it from its
+  // render callback.
+  const arcade = p.arcade
   return (
     <Sheet open={p.open} onClose={p.onClose} onCancel={p.onBack ?? p.onClose}
       onBack={childLayer ? (p.onBack ?? p.onClose) : undefined} title={title}
@@ -113,8 +122,10 @@ export function MenuSheet(p: MenuSheetProps) {
             onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
             stamps={p.city.stamps} onStamps={p.city.onStamps} />
         )}
-        {p.tabs && p.tab === 'arcade' && p.arcade && (
-          <ArcadeHome arcade={p.arcade.view} keys={p.arcade.keys} text={text} onOpen={p.arcade.onOpen} />
+        {p.tabs && p.tab === 'arcade' && arcade && (
+          <LazyChunk load={loadArcadeHome} fallback={<p>{text.arcade.loading}</p>} text={text}>
+            {(ArcadeHome) => <ArcadeHome arcade={arcade.view} keys={arcade.keys} text={text} onOpen={arcade.onOpen} />}
+          </LazyChunk>
         )}
         {p.tabs && p.tab === 'settings' && p.settings && <SettingsPane s={p.settings} text={text} />}
       </div>
