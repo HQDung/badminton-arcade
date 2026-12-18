@@ -13,7 +13,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import type { BlockPattern } from './blockStyle'
+import { patternIndex, type BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { makePlazaPaverTexture } from './sunsetSky'
@@ -55,6 +55,105 @@ import {
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
+
+type RibbonBatch = {
+  // Plain number arrays, exactly the arrays CreateBox hands the box path:
+  // positions and normals keep double precision through the merge, and tint()
+  // rounds colours and UV2 through a Float32Array, which the flush repeats.
+  positions: number[]
+  uvs: number[]
+  uv2: number[]
+  colors: number[]
+  indices: number[]
+  parts: number
+}
+
+const ribbonBatch = (): RibbonBatch => ({
+  positions: [],
+  uvs: [],
+  uv2: [],
+  colors: [],
+  indices: [],
+  parts: 0,
+})
+
+type RibbonPart = (hex: string, side: number, lift: number, w: number, h: number, d: number, along: number,
+  step: number, start: Quaternion, end: Quaternion, a: TrackSample, b: TrackSample) => void
+
+function makeRibbonDirect(scene: Scene, block: Block, deckInto: Mesh[], trimInto: Mesh[]) {
+  const template = block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain')
+  const boxPositions = template.getVerticesData('position')!.slice()
+  const boxUvs = template.getVerticesData('uv')!.slice()
+  const boxIndices = template.getIndices()!.slice()
+  const boxVertexCount = boxPositions.length / 3
+  const boxIndexCount = boxIndices.length
+  template.dispose()
+  const pattern = patternIndex('plain')
+  const deck = ribbonBatch()
+  const trim = ribbonBatch()
+  const local = new Vector3()
+  const from = new Vector3()
+  const to = new Vector3()
+  const warped = new Vector3()
+
+  const part: RibbonPart = (hex, side, lift, w, h, d, along, step, start, end, a, b) => {
+    const batch = hex === '#d3f65a' ? trim : deck
+    const color = Color3.FromHexString(hex)
+    const base = batch.parts * boxVertexCount
+    const { positions, colors, uvs, uv2 } = batch
+    for (let v = 0; v < boxVertexCount; v++) {
+      const px = boxPositions[v * 3] * w
+      const py = boxPositions[v * 3 + 1] * h
+      const pz = boxPositions[v * 3 + 2] * d
+      const t = 0.5 + (pz + along) / step
+      local.set(side + px, lift + py, 0)
+      local.applyRotationQuaternionToRef(start, from)
+      from.addInPlaceFromFloats(a.x, a.y, a.z)
+      local.applyRotationQuaternionToRef(end, to)
+      to.addInPlaceFromFloats(b.x, b.y, b.z)
+      Vector3.LerpToRef(from, to, t, warped)
+      const at = base + v
+      positions[at * 3] = warped.x
+      positions[at * 3 + 1] = warped.y
+      positions[at * 3 + 2] = warped.z
+      colors[at * 4] = color.r
+      colors[at * 4 + 1] = color.g
+      colors[at * 4 + 2] = color.b
+      colors[at * 4 + 3] = 1
+      uvs[at * 2] = boxUvs[v * 2]
+      uvs[at * 2 + 1] = boxUvs[v * 2 + 1]
+      uv2[at * 2] = pattern
+      uv2[at * 2 + 1] = 0
+    }
+    const indices = batch.indices
+    const indexBase = batch.parts * boxIndexCount
+    for (let i = 0; i < boxIndexCount; i++) indices[indexBase + i] = boxIndices[i] + base
+    batch.parts++
+  }
+
+  const flush = (batch: RibbonBatch, into: Mesh[]) => {
+    if (!batch.parts) return
+    const { positions, indices, uvs, uv2, colors } = batch
+    const normals: number[] = new Array(positions.length)
+    VertexData.ComputeNormals(positions, indices, normals)
+    const mesh = new Mesh('walkway block', scene)
+    mesh.setVerticesData('position', positions)
+    mesh.setVerticesData('normal', normals)
+    mesh.setVerticesData('uv', uvs)
+    mesh.setVerticesData('uv2', new Float32Array(uv2))
+    mesh.setVerticesData('color', new Float32Array(colors))
+    mesh.setIndices(indices)
+    into.push(mesh)
+  }
+
+  return {
+    part,
+    flush: () => {
+      flush(trim, trimInto)
+      flush(deck, deckInto)
+    },
+  }
+}
 
 // Scratch samples and quaternions for the per-frame drive loop: posing six
 // racers must not allocate.
@@ -147,7 +246,10 @@ const alongDeck = new Vector3(0, 0, 1)
 
 export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block,
   // Sets the opacity of the ocean surface plane (built in walkway.ts).
-  onSeaSurfaceAlpha?: (alpha: number) => void) {
+  onSeaSurfaceAlpha?: (alpha: number) => void,
+  // The batch `block` appends to when no destination is given: the ribbon
+  // pushes its prebuilt vertex batches there instead of thousands of boxes.
+  blockBatch?: Mesh[]) {
   const { paint } = geometry
   // Declared before the first person() call below: the interiors block that defines it
   // runs later, and a const there hit the temporal dead zone.
@@ -755,6 +857,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const length = trackLength()
     let slabs = 0
     let railParts = 0
+    const directRibbon = blockBatch === undefined ? undefined : makeRibbonDirect(scene, block, blockBatch, raceTrim)
     // Each slab is a true 3 m ribbon segment pitched along the deck, so the
     // road never bulges sideways into a building, tree or hedge on diagonals.
     const deckQuat = (yaw: number, pitch: number, roll = 0) =>
@@ -772,6 +875,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const start = deckQuat(a.yaw, pitchAt(s), rollAt(s))
       const end = deckQuat(b.yaw, pitchAt(s + step), rollAt(s + step))
       const part = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
+        if (directRibbon) {
+          directRibbon.part(hex, side, lift, w, h, d, along, step, start, end, a, b)
+          return
+        }
         const mesh = block(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
         const positions = mesh.getVerticesData('position')!
         for (let i = 0; i < positions.length; i += 3) {
@@ -825,6 +932,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       s += step
     }
+    if (directRibbon) directRibbon.flush()
     // No ground pillars anywhere: the girder ribbon floats over streets,
     // squares, the lake and the sea, leaving every walkway below clear.
     // The final approach is marked with short paired strips, not a second finish.
