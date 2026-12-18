@@ -2505,17 +2505,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
   rebuildRaceModelProps()
-  void loadRaceModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
-    if (scene.isDisposed || source !== 'forma') return
-    raceTemplates = templates
-    rebuildRaceModelProps()
-  }).catch(() => {})
-  void loadRacerModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
-    if (scene.isDisposed || source !== 'forma') return
-    racerTemplates = templates
-    for (const slot of racerSlots) populateRacerVisuals(slot)
-    rebuildGhostVisuals()
-  }).catch(() => {})
+  // Draw the procedural racers first so GLB parsing cannot hold up scene readiness.
+  scene.onAfterRenderObservable.addOnce(() => {
+    void loadRaceModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
+      if (scene.isDisposed || source !== 'forma') return
+      raceTemplates = templates
+      rebuildRaceModelProps()
+    }).catch(() => {})
+    void loadRacerModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
+      if (scene.isDisposed || source !== 'forma') return
+      racerTemplates = templates
+      for (const slot of racerSlots) populateRacerVisuals(slot)
+      rebuildGhostVisuals()
+    }).catch(() => {})
+  })
 
   // Race state.
   let raceMode: RaceMode = 'quick'

@@ -7,6 +7,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
+import { loadGlb } from './loadGlb'
 import { buildWalkway } from './walkway'
 
 const batchControl = vi.hoisted(() => ({ enabled: true, forwarded: [] as unknown[] }))
@@ -24,7 +25,7 @@ vi.mock('./city', async (importOriginal) => {
 // Asset downloads stay out of this test: a never-settling loadGlb keeps the
 // build synchronous and identical on every machine, with no network and no
 // rejection noise, while both ribbon paths still run their real merge step.
-vi.mock('./loadGlb', () => ({ loadGlb: () => new Promise(() => {}) }))
+vi.mock('./loadGlb', () => ({ loadGlb: vi.fn(() => new Promise(() => {})) }))
 
 const kinds = [VertexBuffer.PositionKind, VertexBuffer.NormalKind, VertexBuffer.UVKind, VertexBuffer.UV2Kind, VertexBuffer.ColorKind]
 
@@ -136,7 +137,7 @@ function stubCanvas() {
   }
 }
 
-function build(initialBlockMaterialDirtyMechanism = false) {
+function build(initialBlockMaterialDirtyMechanism = false, check?: (scene: Scene) => void) {
   const engine = new NullEngine()
   const scene = new Scene(engine)
   scene.useRightHandedSystem = true
@@ -145,6 +146,7 @@ function build(initialBlockMaterialDirtyMechanism = false) {
     const geometry = makeGeometry(scene)
     const light = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene)
     buildWalkway(scene, geometry, light, () => {})
+    check?.(scene)
     expect(scene.blockMaterialDirtyMechanism).toBe(initialBlockMaterialDirtyMechanism)
     return snapshot(scene)
   } finally {
@@ -152,6 +154,23 @@ function build(initialBlockMaterialDirtyMechanism = false) {
     engine.dispose()
   }
 }
+
+it('requests both race models once, only after the first frame', () => {
+  const restoreCanvas = stubCanvas()
+  try {
+    vi.mocked(loadGlb).mockClear()
+    build(false, scene => {
+      const requests = () => vi.mocked(loadGlb).mock.calls.map(([, url]) => url).filter(url => url.includes('kart-'))
+      expect(requests()).toEqual([])
+      scene.onAfterRenderObservable.notifyObservers(scene)
+      expect(requests().sort()).toEqual([expect.stringContaining('kart-items'), expect.stringContaining('kart-racers')])
+      scene.onAfterRenderObservable.notifyObservers(scene)
+      expect(requests()).toHaveLength(2)
+    })
+  } finally {
+    restoreCanvas()
+  }
+})
 
 it('matches every merged vertex buffer and index with and without blockBatch', () => {
   const restoreCanvas = stubCanvas()
