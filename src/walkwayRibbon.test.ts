@@ -10,14 +10,18 @@ import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
 import { buildWalkway } from './walkway'
 
-const batchControl = vi.hoisted(() => ({ enabled: true, forwarded: [] as unknown[] }))
+const batchControl = vi.hoisted(() => ({ enabled: true, forwarded: [] as unknown[], boxes: 0 }))
 
 vi.mock('./city', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./city')>()
   const makeCity: typeof actual.makeCity = (scene, geometry, block, onSeaSurfaceAlpha, blockBatch) => {
     const forwarded = batchControl.enabled ? blockBatch : undefined
     batchControl.forwarded.push(forwarded)
-    return actual.makeCity(scene, geometry, block, onSeaSurfaceAlpha, forwarded)
+    const counted: typeof block = (...args) => {
+      if (!args[7]) batchControl.boxes++
+      return block(...args)
+    }
+    return actual.makeCity(scene, geometry, counted, onSeaSurfaceAlpha, forwarded)
   }
   return { ...actual, makeCity }
 })
@@ -179,6 +183,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     batchControl.enabled = false
     const legacy = build()
     batchControl.enabled = true
+    batchControl.boxes = 0
     const batched = build()
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
@@ -187,6 +192,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batched.vertices).toBe(328541)
     expect(batched.indices).toBe(779422)
     expect(batched.materialCount).toBe(181)
+    expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {
     restoreCanvas()
