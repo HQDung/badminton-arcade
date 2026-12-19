@@ -3555,7 +3555,12 @@ describe('implicit invariants — post-pin fish personality profiles (src/fishPe
         expect(fishPersonality(pond, fish)).toBe(profile)
       }
     }
-    expect(() => pondRun(10, { album: 0, motor: false }, 101)).toThrow(RangeError)
+    for (const stage of [101, 120]) {
+      const pond = pondRun(10, { album: 0, motor: false }, stage)
+      expect(pond.stage).toBe(stage)
+      expect(pond.limit).toBe(pondStages[stage - 1].seconds * 1000)
+    }
+    expect(() => pondRun(10, { album: 0, motor: false }, pondStages.length + 1)).toThrow(RangeError)
     expect(() => pondRun(10, { album: 0, motor: false }, 0)).toThrow(RangeError)
   })
 

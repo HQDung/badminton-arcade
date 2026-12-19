@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { castFishing, fightCycle, fishingFightCue, rodX, stealMs, stepFishing, type Fish } from './fishing.hot'
 import { fishingCopy } from './fishingI18n'
 import { powerAvailable } from './fishingPowers.hot'
+import { adventureHudSnapshot, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureCommandDomRefs } from './fishingPrompt'
 import { recall, tugGoal } from './pond.hot'
 import { speciesList } from './fishingJournal'
 
@@ -166,5 +168,110 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     expect(Object.keys(en.buttons)).toEqual(Object.keys(vi.buttons))
     for (const val of Object.values(en.practice)) expect(val.length).toBeGreaterThan(0)
     for (const val of Object.values(vi.practice)) expect(val.length).toBeGreaterThan(0)
+  })
+
+  it('restores Adventure mission feedback priority without letting live strip updates overwrite it', () => {
+    const en = fishingCopy('en')
+    const vi = fishingCopy('vi')
+    const base = {
+      practice: false,
+      practiceText: en.practice.prompt,
+      practiceDone: false,
+      practiceDoneText: en.practice.done,
+      beforeCast: false,
+      tip: 'Stage tip',
+      isBoss: false,
+      wrongTargetMsg: '',
+      message: '',
+      phase: 'aim' as const,
+      stage: 30,
+      tapToRecallText: en.hud.tapToRecall,
+      reelingInText: en.hud.reelingIn,
+      stageToolStep: '2. Still catches',
+      stageOneEmpty: false,
+      waitForRingText: en.hud.waitForRing,
+      stripPhase: '30. Kelp Forest',
+    }
+
+    // Practice, practice done, and beforeCast stay React-owned (live: false)
+    expect(resolveAdventureMissionDisplay({ ...base, practice: true })).toEqual({ text: en.practice.prompt, live: false })
+    expect(resolveAdventureMissionDisplay({ ...base, practiceDone: true })).toEqual({ text: en.practice.done, live: false })
+    expect(resolveAdventureMissionDisplay({ ...base, beforeCast: true })).toEqual({ text: 'Stage tip', live: false })
+
+    // Normal Adventure play shows message (currentStopped, missionHint, miss...) over stageToolStep and stripPhase
+    expect(resolveAdventureMissionDisplay({ ...base, message: en.feedback.currentStopped })).toEqual({
+      text: en.feedback.currentStopped,
+      live: false,
+    })
+    expect(resolveAdventureMissionDisplay({ ...base, message: vi.feedback.currentStopped })).toEqual({
+      text: vi.feedback.currentStopped,
+      live: false,
+    })
+    expect(resolveAdventureMissionDisplay({ ...base, message: en.hud.moonNeedTwo })).toEqual({
+      text: en.hud.moonNeedTwo,
+      live: false,
+    })
+    expect(resolveAdventureMissionDisplay({ ...base, message: 'Missed early' })).toEqual({
+      text: 'Missed early',
+      live: false,
+    })
+
+    // Casting, tool step, stage 1 empty, and idle fallback
+    expect(resolveAdventureMissionDisplay({ ...base, phase: 'cast', stage: 2 })).toEqual({ text: en.hud.tapToRecall, live: false })
+    expect(resolveAdventureMissionDisplay({ ...base, phase: 'cast', stage: 1 })).toEqual({ text: en.hud.reelingIn, live: false })
+    expect(resolveAdventureMissionDisplay(base)).toEqual({ text: '2. Still catches', live: false })
+    expect(resolveAdventureMissionDisplay({ ...base, stageToolStep: '', stage: 1, stageOneEmpty: true })).toEqual({
+      text: en.hud.waitForRing,
+      live: false,
+    })
+    expect(resolveAdventureMissionDisplay({ ...base, stageToolStep: '', stage: 2 })).toEqual({
+      text: '30. Kelp Forest',
+      live: true,
+    })
+
+    // Boss stages keep live stripPhase unless wrongTargetMsg interrupts
+    expect(resolveAdventureMissionDisplay({ ...base, isBoss: true, message: 'Ignored boss msg', stripPhase: 'Boss · Shield' })).toEqual({
+      text: 'Boss · Shield',
+      live: true,
+    })
+    expect(resolveAdventureMissionDisplay({ ...base, isBoss: true, wrongTargetMsg: 'Wrong target', stripPhase: 'Boss · Shield' })).toEqual({
+      text: 'Wrong target',
+      live: false,
+    })
+
+    // When stripPhase ref is detached (live: false), syncAdventureCommandDom leaves the mission text alone
+    const missionEl = { textContent: vi.feedback.currentStopped, attrs: new Map<string, string>(), getAttribute(k: string) { return this.attrs.get(k) ?? null }, setAttribute(k: string, v: string) { this.attrs.set(k, v) } }
+    const goalEl = { textContent: '', attrs: new Map<string, string>(), getAttribute(k: string) { return this.attrs.get(k) ?? null }, setAttribute(k: string, v: string) { this.attrs.set(k, v) } }
+    const refs: AdventureCommandDomRefs = {
+      commandBox: null, commandSub: null, commandHot: null, commandSubText: null,
+      commandMain: null, commandIcon: null, commandAction: null, commandFill: null,
+      commandSlip: null, commandNotch: null,
+      stripGoal: goalEl as unknown as HTMLElement,
+      stripPhase: null,
+      castButton: null,
+    }
+    const stage30 = pondRun(7, fresh, 30)
+    syncAdventureCommandDom(refs, adventureHudSnapshot(stage30, 'vi'))
+    expect(missionEl.textContent).toBe(vi.feedback.currentStopped)
+    expect(goalEl.textContent.length).toBeGreaterThan(0)
+  })
+
+  it('always shows reserve pins and active seconds on ID 30 including last pin in EN/VI and narrow CSS', () => {
+    const en = fishingCopy('en')
+    const vi = fishingCopy('vi')
+    expect(formatStagePinBadge(4, 0, en.hud.pinsLeft)).toEqual({ text: '4📌', label: '4 pins left' })
+    expect(formatStagePinBadge(3, 4, en.hud.pinsLeft)).toEqual({ text: '3📌·4s', label: '3 pins left · 4s' })
+    expect(formatStagePinBadge(0, 4, en.hud.pinsLeft)).toEqual({ text: '0📌·4s', label: '0 pins left · 4s' })
+    expect(formatStagePinBadge(0, 1, vi.hud.pinsLeft)).toEqual({ text: '0📌·1s', label: 'Còn 0 ghim · 1s' })
+    expect(formatStagePinBadge(1, 3, vi.hud.pinsLeft)).toEqual({ text: '1📌·3s', label: 'Còn 1 ghim · 3s' })
+
+    const css = readFileSync(new URL('./fishing.css', import.meta.url), 'utf8')
+    const narrowStart = css.indexOf('@media (max-width: 354px)')
+    expect(narrowStart).toBeGreaterThan(-1)
+    const narrowEnd = css.indexOf('\n}\n', narrowStart)
+    const narrowBlock = css.slice(narrowStart, narrowEnd === -1 ? css.length : narrowEnd)
+    expect(narrowBlock).toContain('[data-has-effects="true"]')
+    expect(narrowBlock).toContain('display: flex')
+    expect(narrowBlock).not.toMatch(/catch-rod-effects[^}]*display:\s*none/)
   })
 })

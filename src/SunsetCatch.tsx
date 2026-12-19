@@ -43,7 +43,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExt
 import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist, tideStreakInfo } from './fishingRetention'
 import { nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, recordsEvent, spotWeather, weatherNames, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, hasRehookDecoy, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, rodX, stepFishingFrame, twinDecoyX, waterline, type FishingRun } from './fishing.hot'
-import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
+import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
 import { bossCelebrationText, fishAudio, grantsArcadeProgress, type AudioTimbre } from './fishPersonality'
 import { projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
@@ -1469,8 +1469,32 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const coach = done && stage && !isEndless && !stars ? nearMissCoach(run, equipped.count, equipped.rodId, uiLang) : null
   const tideInfo = stage && !isEndless && retention.winStreak > 0 ? tideStreakInfo(retention.winStreak, uiLang) : null
   const rodShortName = adventureRodLabel(activeGear.rodId, uiLang)
-  const hasRodEffects = Boolean(view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
+  const hasRodEffects = Boolean(adv?.assistActive || view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
     (stage?.tool && (view.remaining > 0 || run.stage === 30)))
+  const pinToolBadge = run.stage === 30 && stage?.tool && run.voyage
+    ? formatStagePinBadge(run.voyage.pins, view.remaining, copy.hud.pinsLeft)
+    : null
+  const adventureMission = stage && adv
+    ? resolveAdventureMissionDisplay({
+        practice: Boolean(view.practice),
+        practiceText: view.phase === 'cast' ? copy.practice.waiting : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.prompt,
+        practiceDone: view.feedback === 'practice',
+        practiceDoneText: copy.practice.done,
+        beforeCast,
+        tip: stage.tip,
+        isBoss: Boolean(stage.boss),
+        wrongTargetMsg,
+        message,
+        phase: view.phase,
+        stage: run.stage,
+        tapToRecallText: copy.hud.tapToRecall,
+        reelingInText: copy.hud.reelingIn,
+        stageToolStep: stageToolStep && view.phase === 'aim' ? stageToolStep : '',
+        stageOneEmpty: run.stage === 1 && !pondCount(run),
+        waitForRingText: copy.hud.waitForRing,
+        stripPhase: adv.stripPhase,
+      })
+    : null
   const castLabel = adv ? adv.ariaLabel
     : view.rehook ? rehookHint : rescue || view.cue ? action : view.phase === 'cast' && stage && !view.practice && run.stage > 1 ? copy.hud.tapToRecall
     : view.phase !== 'aim' ? copy.hud.lineInUse : view.started ? copy.hud.tapToCast : copy.hud.tapToStartCast
@@ -1488,7 +1512,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const endlessRecoverOpen = Boolean(endlessState && canRecoverHeart(endlessState))
   const endlessRefillPower = endlessState ? refillPowerForNextBuild(endlessState, progressRef.current, equipped.count, endlessState.slots) : null
   const endlessRefillOpen = Boolean(endlessState && canRefillSlot(endlessState, progressRef.current, equipped.count))
-  const rodSlotNode = adventurePlay && <div className="catch-rod-slot" data-rod-id={activeGear.rodId} data-claw-guard={Boolean(adv?.clawGuard)}>
+  const rodSlotNode = adventurePlay && <div className="catch-rod-slot" data-rod-id={activeGear.rodId} data-claw-guard={Boolean(adv?.clawGuard)} data-has-effects={(!beforeCast || isEndless) && hasRodEffects ? 'true' : undefined}>
     {adv?.clawGuard && <span className="catch-claw-guard"
       aria-label={uiLang === 'vi' ? 'Bảo hiểm Claw Machine đang bật' : 'Claw Machine guard active'}
       title={uiLang === 'vi' ? 'Bảo hiểm Claw Machine đang bật' : 'Claw Machine guard active'}>🛡️</span>}
@@ -1516,7 +1540,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         {view.ice > 0 && <span>❄️{view.ice}s</span>}
         {view.turbo > 0 && <span>⚡{view.turbo}s</span>}
         {view.freeze > 0 && <span>⏸️{view.freeze}s</span>}
-        {stage?.tool && (view.remaining > 0 || run.stage === 30) && <span>{run.stage === 30 ? `${run.voyage!.pins}📌` : `${view.remaining}${tools[stage.tool][2] > 10 ? 's' : '×'}`}</span>}
+        {stage?.tool && (view.remaining > 0 || run.stage === 30) && (pinToolBadge
+          ? <span data-tool-pin="true" aria-label={pinToolBadge.label}>{pinToolBadge.text}</span>
+          : <span>{view.remaining}{tools[stage.tool][2] > 10 ? 's' : '×'}</span>)}
       </span>
     </div>}
   </div>
@@ -1604,7 +1630,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               </strong>
             </div>
             <div className="endless-hud-row2">
-              <span ref={stripPhaseRef} className="catch-mission endless-goal-text" role="status">
+              <span className="catch-mission endless-goal-text" role="status">
                 {endlessState.resumeDelayMs > 0
                   ? te.resumingIn(Math.ceil(endlessState.resumeDelayMs / 1000))
                   : endlessState.transitionMs > 0
@@ -1655,11 +1681,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               data-low={!paused && view.time <= 10} data-final={!paused && view.time <= 5} key={view.time}>
               {paused && <small aria-label="Paused">Ⅱ </small>}{Math.floor(view.time / 60)}:{String(view.time % 60).padStart(2, '0')}
             </strong>}
-          {stage && adv ? <span ref={stripPhaseRef} className="catch-mission" data-dive={!!adv.rehook} role="status">
-            {view.practice ? (view.phase === 'cast' ? copy.practice.waiting : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.prompt)
-              : view.feedback === 'practice' ? copy.practice.done
-              : beforeCast ? stage.tip
-              : wrongTargetMsg || (stageToolStep && view.phase === 'aim' ? stageToolStep : adv.stripPhase)}
+          {stage && adv && adventureMission ? <span ref={adventureMission.live ? stripPhaseRef : null} className="catch-mission" data-dive={!!(adventureMission.live ? adv.rehook : view.rehook)} role="status">
+            {adventureMission.text}
           </span>
           : rescue ? <span className="visually-hidden" role="status">{message}</span> : view.cue ? <span className="visually-hidden" role="status">{action}</span>
           : message ? <span className="catch-mission" data-dive={!!view.rehook} role="status">{message}</span>

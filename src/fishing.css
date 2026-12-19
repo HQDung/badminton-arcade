@@ -859,9 +859,15 @@ html:has(.fishing) { overflow: hidden; }
 .fishing[data-adventure-play="true"] .catch-rod-effects {
   margin-left: auto;
   display: flex;
+  align-items: center;
   gap: 3px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: #ffdf85;
+}
+.fishing[data-adventure-play="true"] .catch-rod-effects [data-tool-pin="true"] {
+  flex: none;
 }
 .fishing[data-adventure-play="true"] .fishing-header {
   grid-area: 1 / 2 / 2 / 4;
@@ -1105,8 +1111,24 @@ html:has(.fishing) { overflow: hidden; }
 }
 @media (max-width: 354px) {
   .fishing[data-adventure-play="true"] .catch-rod-slot { width: 44px; }
-  .fishing[data-adventure-play="true"] .catch-rod-name,
-  .fishing[data-adventure-play="true"] .catch-rod-effects { display: none; }
+  .fishing[data-adventure-play="true"] .catch-rod-slot[data-has-effects="true"] {
+    width: auto;
+    max-width: 118px;
+  }
+  .fishing[data-adventure-play="true"] .catch-rod-slot[data-has-effects="true"] .catch-rod-locked {
+    padding: 2px 5px;
+    gap: 3px;
+  }
+  .fishing[data-adventure-play="true"] .catch-rod-slot[data-has-effects="true"] .catch-rod-locked .gear-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .fishing[data-adventure-play="true"] .catch-rod-name { display: none; }
+  .fishing[data-adventure-play="true"] .catch-rod-effects {
+    display: flex;
+    gap: 2px;
+    font-size: 11px;
+  }
 }
 
 .fishing[data-adventure-play="true"][data-assist-banner="true"] {

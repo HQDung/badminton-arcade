@@ -448,6 +448,56 @@ export function adventureUiLabels(lang: FishingLang = currentFishingLang()) {
   return copy[lang]
 }
 
+export type AdventureMissionInput = {
+  practice: boolean
+  practiceText: string
+  practiceDone: boolean
+  practiceDoneText: string
+  beforeCast: boolean
+  tip: string
+  isBoss: boolean
+  wrongTargetMsg: string
+  message: string
+  phase: FishingRun['phase']
+  stage: number
+  tapToRecallText: string
+  reelingInText: string
+  stageToolStep: string
+  stageOneEmpty: boolean
+  waitForRingText: string
+  stripPhase: string
+}
+
+export function resolveAdventureMissionDisplay(input: AdventureMissionInput): { text: string; live: boolean } {
+  if (input.practice) return { text: input.practiceText, live: false }
+  if (input.practiceDone) return { text: input.practiceDoneText, live: false }
+  if (input.beforeCast) return { text: input.tip, live: false }
+  if (input.isBoss) {
+    return input.wrongTargetMsg
+      ? { text: input.wrongTargetMsg, live: false }
+      : { text: input.stripPhase, live: true }
+  }
+  if (input.message) return { text: input.message, live: false }
+  if (input.phase === 'cast') {
+    return { text: input.stage > 1 ? input.tapToRecallText : input.reelingInText, live: false }
+  }
+  if (input.stageToolStep) return { text: input.stageToolStep, live: false }
+  if (input.stageOneEmpty) return { text: input.waitForRingText, live: false }
+  return { text: input.stripPhase, live: true }
+}
+
+export function formatStagePinBadge(
+  pins: number,
+  remainingSec: number,
+  pinsLeftText: (n: number) => string,
+): { text: string; label: string } {
+  const active = remainingSec > 0
+  return {
+    text: active ? `${pins}📌·${remainingSec}s` : `${pins}📌`,
+    label: active ? `${pinsLeftText(pins)} · ${remainingSec}s` : pinsLeftText(pins),
+  }
+}
+
 export function canCommandBarAct(run: FishingRun): boolean {
   return run.phase !== 'done' && !run.voyage?.rehookUntil
 }
