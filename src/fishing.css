@@ -18,6 +18,7 @@ html:has(.fishing) { overflow: hidden; }
 .fishing-header .fishing-audio { display: grid; place-items: center; width: 44px; padding: 0; }
 .fishing-audio[aria-pressed="false"] { color: #ffae91; }
 .fishing-header button { flex: none; }
+.fishing[data-adventure-play="false"] .fishing-header { flex-wrap: wrap; }
 .fishing-scene { container-type: size; position: relative; min-height: 0; background: #203c50; border-radius: 8px; overflow: hidden; }
 .fishing-scene canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: crosshair; }
 .fishing-controls { display: grid; gap: 6px; }
@@ -417,7 +418,7 @@ html:has(.fishing) { overflow: hidden; }
 }
 .fishing button:enabled:not(.fishing-water):active { translate: 0 2px; box-shadow: inset 0 2px #061c3633; }
 .fishing-scene { border-radius: 18px; }
-.fishing-header h1 { line-height: 1.05; }
+.fishing-header h1 { line-height: 1.3; }
 .fishing-header .view-button { padding-inline: 10px; }
 .fishing .fishing-audio { padding: 0; }
 .fishing[data-screen="home"] h1 { color: var(--foam); }
@@ -1108,6 +1109,25 @@ html:has(.fishing) { overflow: hidden; }
 }
 @media (orientation: portrait) and (min-width: 355px) and (max-width: 379px), (max-width: 619px) and (min-width: 355px) and (max-width: 379px) {
   .fishing[data-adventure-play="true"] .catch-rod-slot { width: 132px; }
+}
+/* Keep the practice, audio and map actions reachable together. */
+@media (max-width: 510px), (orientation: landscape) {
+  .fishing[data-adventure-play="true"] .fishing-header { gap: 4px; }
+  .fishing[data-adventure-play="true"] .fishing-header h1 {
+    white-space: normal;
+    font-size: 14px;
+    max-height: 44px;
+  }
+  .fishing .fishing-header .view-button:not(.fishing-audio) {
+    padding-inline: 5px;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 510px) {
+  .fishing[data-adventure-play="true"] .catch-rod-slot:has(.catch-rod-btn:not(.catch-target-switch)) { width: 44px; }
+  .fishing .catch-rod-btn:not(.catch-target-switch) .catch-rod-name { display: none; }
 }
 @media (max-width: 354px) {
   .fishing[data-adventure-play="true"] .catch-rod-slot { width: 44px; }

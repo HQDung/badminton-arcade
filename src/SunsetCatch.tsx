@@ -1550,16 +1550,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     {rodSlotNode}
     <header className="fishing-header">
       <h1 id="fishing-title">{collection ? copy.journal.title : choosing ? copy.map.title : home ? 'Sunset Catch' : isEndless ? te.title : stage ? regionName : copy.arcade.title}</h1>
-      {collection ? <button className="view-button" onClick={() => setJournalPage(null)}>{copy.buttons.back}</button>
-        : home ? onClose && <button className="view-button" onClick={close} aria-label={copy.buttons.backToDock}>{copy.buttons.dock}</button>
-        : inGame && view.started && !done && !resting ? <button className="view-button" onClick={togglePause}>{copy.buttons.pause}</button>
-        : <button className="view-button" onClick={goHome}>{copy.buttons.home}</button>}
       {(home || choosing) && !collection && <button className="view-button rod-summary" onClick={() => edit(true)}>
         <GearIcon cell={equipped.rodCell} atlas={atlas} fallback="🎣"/> {copy.buttons.rods}
       </button>}
-      {beforeCast && stage && !isEndless && !view.practice && <button className="view-button" onClick={() => setScreen('map')}>{copy.buttons.map}</button>}
       {beforeCast && run.stage === 1 && !isEndless && !view.practice && <button className="view-button" onClick={startPractice}>{copy.buttons.practice}</button>}
-      {inGame && !done && !resting && view.practice && <button className="view-button" onClick={skipPractice}>{copy.buttons.skip}</button>}
       {home && !collection && onToggleLocale && <button type="button" className="view-button" onClick={onToggleLocale} aria-label="Language">
         {activeLocale === 'vi' ? 'VI' : 'EN'}
       </button>}
@@ -1574,11 +1568,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           {muted ? <path d="m16 10 5 5m0-5-5 5" /> : <path d="M16 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />}
         </svg>
       </button>
-      {collection ? <button className="view-button" onClick={() => setJournalPage(null)}>Back</button>
-        : home ? onClose && <button className="view-button" onClick={close} aria-label="Back to Dock">Dock</button>
-        : beforeCast && stage && !isEndless ? <button className="view-button catch-map-btn" onClick={() => setScreen('map')}>{ui.map}</button>
-        : inGame && !resting && ((isEndless && !endlessEnded) || (view.started && !done)) ? <button className="view-button catch-pause-btn" aria-label={stage ? ui.pause : 'Pause'} onClick={togglePause}>{adventurePlay ? 'Ⅱ' : 'Pause'}</button>
-        : <button className="view-button" onClick={goHome}>Home</button>}
+      {collection ? <button className="view-button" onClick={() => setJournalPage(null)}>{copy.buttons.back}</button>
+        : home ? onClose && <button className="view-button" onClick={close} aria-label={copy.buttons.backToDock}>{copy.buttons.dock}</button>
+        : inGame && !done && !resting && view.practice ? <button className="view-button" onClick={skipPractice}>{copy.buttons.skip}</button>
+        : beforeCast && stage && !isEndless ? <button className="view-button catch-map-btn" onClick={() => setScreen('map')}>{copy.buttons.map}</button>
+        : inGame && !resting && ((isEndless && !endlessEnded) || (view.started && !done)) ? <button className="view-button catch-pause-btn" aria-label={copy.buttons.pause} onClick={togglePause}>{adventurePlay ? 'Ⅱ' : copy.buttons.pause}</button>
+        : <button className="view-button" onClick={goHome}>{copy.buttons.home}</button>}
     </header>
     <div className="fishing-scene">
       <button ref={castButton} aria-hidden={disabled} type="button" className="fishing-water" aria-label={castLabel}
