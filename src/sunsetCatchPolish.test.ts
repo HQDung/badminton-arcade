@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+import { pondRun } from './fishing'
+import { castFishing, fightCycle, fishingFightCue, rodX, stealMs, stepFishing, type Fish } from './fishing.hot'
+import { fishingCopy } from './fishingI18n'
+import { powerAvailable } from './fishingPowers.hot'
+import { recall, tugGoal } from './pond.hot'
+import { speciesList } from './fishingJournal'
+
+const fresh = { motor: false, album: 0 }
+
+const staticFish = (kind: Fish['kind'], y: number, x = rodX, direction = 1, speed = 0): Fish => ({
+  kind, y, x, center: x, span: 0, offset: 0, speed, direction, readyAt: 0,
+})
+
+describe('Sunset Catch P0/P1/P2 polish', () => {
+  it('runs a zero-timer Stage 1 practice cast and resets cleanly into the real 35s round', () => {
+    const run = pondRun(7, fresh, 1)
+    run.practice = true
+    const powerFish = run.fish.find(f => f.power)!
+    expect(powerAvailable(run, powerFish, 10_000)).toBe(false)
+
+    // Missing during practice keeps the clock at 0 and remains in practice mode.
+    run.fish = [staticFish('minnow', 220, rodX + 180)]
+    run.angle = 0
+    expect(castFishing(run)).toBe(true)
+    expect(recall(run)).toBe(false)
+    stepFishing(run, 1500)
+    expect(run).toMatchObject({ practice: true, started: false, elapsed: 0, phase: 'aim' })
+
+    // Landing a fish completes practice and resets stats/timer for the real round.
+    run.fish = [staticFish('minnow', 210, rodX)]
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 1200)
+    expect(run).toMatchObject({
+      practice: false,
+      started: false,
+      elapsed: 0,
+      feedback: 'practice',
+      phase: 'aim',
+      score: 0,
+      statMisses: 0,
+    })
+    expect(run.count.minnow).toBe(0)
+  })
+
+  it('classifies early, late, wide, and recalled misses while ignoring bombs', () => {
+    // Recalled mid-cast in stage 2
+    const recalled = pondRun(4, fresh, 2)
+    castFishing(recalled)
+    stepFishing(recalled, 100)
+    expect(recall(recalled)).toBe(true)
+    stepFishing(recalled, 300)
+    expect(recalled).toMatchObject({ missReason: 'recalled', statRecalls: 1, statMisses: 0 })
+
+    // Early: fish swimming right (+1) and hook crosses ahead of it (+x)
+    const early = pondRun(4, fresh, 2)
+    early.fish = [staticFish('puffer', 260, rodX - 50, 1, 0.001)]
+    early.angle = 0
+    castFishing(early)
+    stepFishing(early, 1400)
+    expect(early).toMatchObject({ missReason: 'early', statEarly: 1, statMisses: 1 })
+
+    // Late: fish swimming right (+1) and hook crosses behind it (-x)
+    const late = pondRun(4, fresh, 2)
+    late.fish = [staticFish('puffer', 260, rodX + 55, 1, 0.001)]
+    late.angle = 0
+    castFishing(late)
+    stepFishing(late, 1400)
+    expect(late).toMatchObject({ missReason: 'late', statLate: 1, statMisses: 1 })
+
+    // Wide miss + bomb ignored in miss direction tracking
+    const wide = pondRun(4, fresh, 2)
+    wide.fish = [staticFish('bomb', 240, rodX + 35, 1, 0.001), staticFish('puffer', 260, rodX + 200, 1, 0.001)]
+    wide.angle = 0
+    castFishing(wide)
+    stepFishing(wide, 1400)
+    expect(wide).toMatchObject({ missReason: 'wide', statEarly: 0, statLate: 0, statMisses: 1 })
+  })
+
+  it('tracks credited vs wrong-target catches on conditional stages', () => {
+    const run = pondRun(9, fresh, 2) // Puff patrol (goal: puffer)
+    run.fish = [staticFish('minnow', 210, rodX), staticFish('puffer', 290, rodX)]
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 1000)
+    expect(run).toMatchObject({ lastCatch: 'minnow', lastCatchCredited: false, statWrongTarget: 1 })
+
+    run.fish = [staticFish('puffer', 220, rodX)]
+    run.angle = 0
+    castFishing(run)
+    stepFishing(run, 1500)
+    expect(run).toMatchObject({ lastCatch: 'puffer', lastCatchCredited: true, statWrongTarget: 1 })
+  })
+
+  it('supports hold-to-tug accessibility during octopus and crab rescues', () => {
+    const run = pondRun(5, fresh, 3)
+    run.started = true
+    run.phase = 'rescue'
+    run.feedback = 'octopus'
+    run.feedbackAt = 0
+    stepFishing(run, stealMs)
+    run.held = true
+    stepFishing(run, 420 * tugGoal(run))
+    expect(run.tugs).toBe(tugGoal(run))
+    run.held = false
+    stepFishing(run, 1000)
+    expect(run.phase).toBe('aim')
+  })
+
+  it('records boss short-pull, late-release, and rehook-timeout telemetry', () => {
+    const koi = pondRun(10, fresh, 4)
+    const boss = koi.fish[0]
+    boss.offset = boss.speed = 0
+    koi.fish = [boss]
+    castFishing(koi)
+    stepFishing(koi, 1000)
+    stepFishing(koi, koi.beatAt - koi.motion)
+    // Short pull (release before 200ms)
+    koi.held = true
+    stepFishing(koi, 50)
+    koi.held = false
+    stepFishing(koi, fightCycle(koi) - 50)
+    expect(koi.statBossShort).toBe(1)
+
+    // Late release (hold through red grace)
+    koi.held = true
+    stepFishing(koi, fightCycle(koi))
+    expect(koi.statBossLate).toBe(1)
+
+    // Rehook timeout on Mud King (stage 20)
+    const mud = pondRun(10, fresh, 20)
+    const mudBoss = mud.fish[0]
+    mudBoss.offset = mudBoss.speed = 0
+    mud.fish = [mudBoss]
+    castFishing(mud)
+    stepFishing(mud, 1000)
+    stepFishing(mud, mud.beatAt - mud.motion)
+    for (let i = 0; i < 2; i++) {
+      const cycle = fightCycle(mud)
+      const hold = mud.voyage!.holdMs
+      mud.held = true
+      stepFishing(mud, hold)
+      expect(fishingFightCue(mud)).toBe('release')
+      mud.held = false
+      stepFishing(mud, cycle - hold)
+    }
+    stepFishing(mud, mud.voyage!.rehookUntil! - mud.motion + 20)
+    expect(mud.statBossRehook).toBe(1)
+  })
+
+  it('keeps complete EN and VI Sunset Catch dictionaries and species guides', () => {
+    const en = fishingCopy('en')
+    const vi = fishingCopy('vi')
+    expect(en.tagline.length).toBeGreaterThan(10)
+    expect(vi.tagline.length).toBeGreaterThan(10)
+    for (const kind of speciesList) {
+      expect(en.speciesNames[kind]).toBeTruthy()
+      expect(vi.speciesNames[kind]).toBeTruthy()
+      expect(en.speciesGuide[kind]?.region).toBeTruthy()
+      expect(vi.speciesGuide[kind]?.cue).toBeTruthy()
+    }
+    expect(Object.keys(en.result.lossTips)).toEqual(Object.keys(vi.result.lossTips))
+    expect(Object.keys(en.coastalGuide)).toEqual(Object.keys(vi.coastalGuide))
+    expect(Object.keys(en.practice)).toEqual(Object.keys(vi.practice))
+    expect(Object.keys(en.buttons)).toEqual(Object.keys(vi.buttons))
+    for (const val of Object.values(en.practice)) expect(val.length).toBeGreaterThan(0)
+    for (const val of Object.values(vi.practice)) expect(val.length).toBeGreaterThan(0)
+  })
+})

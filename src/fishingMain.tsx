@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { makeCourtAudio } from './audio'
+import { localeStorageKey, readLocale, type Locale } from './fishingI18n'
 import { playablesSession, type Playables } from './fishingPlatform'
 import { fishingStore, webStorage, youtubeStorage } from './fishingSave'
 import { Fishing } from './SunsetCatch'
@@ -25,6 +26,12 @@ async function start() {
 
   function Standalone() {
     const [muted, setMuted] = useState(false)
+    const [locale, setLocale] = useState<Locale>(() => {
+      try { return readLocale(localStorage.getItem(localeStorageKey)) } catch { return 'en' }
+    })
+    useEffect(() => {
+      document.documentElement.lang = locale
+    }, [locale])
     useEffect(() => {
       function ready() {
         if (lifecycle.hidden) return
@@ -40,7 +47,13 @@ async function start() {
       else audio.setMuted(!muted)
       setMuted(!muted)
     }
-    return <Fishing lifecycle={lifecycle} muted={muted} onToggleAudio={toggle} onSound={audio.fishing} reduced={reduced} />
+    function toggleLocale() {
+      const next: Locale = locale === 'en' ? 'vi' : 'en'
+      setLocale(next)
+      try { localStorage.setItem(localeStorageKey, next) } catch { /* Ignore storage restrictions. */ }
+    }
+    return <Fishing lifecycle={lifecycle} muted={muted} onToggleAudio={toggle} onSound={audio.fishing}
+      reduced={reduced} locale={locale} onToggleLocale={toggleLocale} />
   }
   root.render(<Standalone />)
 }

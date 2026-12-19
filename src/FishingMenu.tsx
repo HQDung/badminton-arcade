@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { route, stages as pondStages, areas as regions, areaSize as regionSize, areaOf, canPlay, nextAdventure, stageNumber, visibleStars } from './adventure'
+import { route, rewardStages, stages as pondStages, areas as regions, areaSize as regionSize, areaOf, canPlay, nextAdventure, stageNumber, visibleStars } from './adventure'
+import { fishingCopy, type Locale } from './fishingI18n'
+import { rodProgress, rodRequirements, rods } from './fishingRods'
 
 const icons = {
   Map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
@@ -20,41 +22,59 @@ export type JournalPage = 'Fish' | 'Trophies' | 'Album' | 'Daily'
 type MenuProps = {
   badges: number[]
   play: (stage: number) => void
+  locale?: Locale
 }
 
-export function FishingHome({ badges, play, openMap, journal, daily }: MenuProps & {
+export function FishingHome({ badges, play, openMap, journal, daily, locale = 'en', standalone = false }: MenuProps & {
   openMap: () => void
   journal: (page: JournalPage) => void
   daily: number
+  standalone?: boolean
 }) {
+  const copy = fishingCopy(locale)
   const next = nextAdventure(badges)
   const region = regions[areaOf(next)]
+  const primaryLabel = visibleStars(badges).every(n => n === 3)
+    ? copy.buttons.replay
+    : visibleStars(badges).every(Boolean)
+      ? copy.buttons.starHunt
+      : badges[0]
+        ? copy.buttons.continue
+        : copy.buttons.play
   return <div className="catch-home">
     <div className="catch-logo" aria-hidden="true">
       <span>Sunset</span><span>Catch</span>
     </div>
+    <p className="catch-tagline">{copy.tagline}</p>
     <button className="primary" onClick={() => play(next)}>
-      <b>{visibleStars(badges).every(n => n === 3) ? 'Replay' : visibleStars(badges).every(Boolean) ? 'Star Hunt' : badges[0] ? 'Continue' : 'Play'}</b>
-      <small>{region.name} · Stage {stageNumber(next)}</small>
+      <b>{primaryLabel}</b>
+      <small>{copy.home.stageLabel(region.name, stageNumber(next))}</small>
     </button>
     <nav aria-label="Fishing menu">
-      <button onClick={openMap}><Icon name="Map" />Map</button>
-      <button onClick={() => play(0)}><Icon name="Arcade" />Arcade</button>
-      <button onClick={() => journal('Fish')}><Icon name="Journal" />Journal</button>
-      <button onClick={() => journal('Daily')}><Icon name="Daily" />Daily <small>{daily}/3</small></button>
+      <button onClick={openMap}><Icon name="Map" />{copy.buttons.map}</button>
+      <button onClick={() => play(0)}><Icon name="Arcade" />{copy.buttons.arcade}</button>
+      <button onClick={() => journal('Fish')}><Icon name="Journal" />{copy.buttons.journal}</button>
+      <button onClick={() => journal('Daily')}><Icon name="Daily" />{copy.buttons.daily} <small>{daily}/3</small></button>
     </nav>
+    {standalone && <small className="catch-origin-note">{copy.home.saveOriginNote}</small>}
   </div>
 }
 
 const mapAreas = regions.map((region, index) => ({ ...region, index })).reverse()
 
-export function FishingMap({ badges, play, stage }: MenuProps & {
+export function FishingMap({ badges, play, stage, locale = 'en' }: MenuProps & {
   stage: number
 }) {
+  const copy = fishingCopy(locale)
   const river = useRef<HTMLDivElement>(null)
   const [area, setArea] = useState(() => areaOf(stage))
   const next = nextAdventure(badges)
   const visible = visibleStars(badges)
+  const rodCount = rodProgress(badges)
+  const nextRodIdx = rodRequirements.findIndex(req => rodCount < req)
+  const nextRodStage = nextRodIdx >= 0 ? stageNumber(rewardStages[rodRequirements[nextRodIdx] - 1]) : 0
+  const areaBoss = pondStages[area * regionSize + regionSize - 1]
+  const areaBossStage = area * regionSize + regionSize
 
   function syncArea() {
     const node = river.current
@@ -72,9 +92,9 @@ export function FishingMap({ badges, play, stage }: MenuProps & {
     return () => observer.disconnect()
   }, [stage])
 
-  return <nav className="pond-menu" aria-label="Fishing stages">
+  return <nav className="pond-menu" aria-label={copy.map.stagesAria}>
     <div className="pond-regions">
-      <select aria-label="Jump to area" value={area} onChange={event => {
+      <select aria-label={copy.map.jumpAria} value={area} onChange={event => {
         const index = Number(event.target.value)
         const block = index === 0 ? 'end' : index === regions.length - 1 ? 'start' : 'center'
         river.current?.children[regions.length - 1 - index].scrollIntoView({ block })
@@ -82,6 +102,10 @@ export function FishingMap({ badges, play, stage }: MenuProps & {
         {regions.map(({ name }, i) => <option key={name} value={i}>{i + 1} · {name}</option>)}
       </select>
       <small>★ {visible.reduce((sum, n) => sum + n, 0)} / {route.length * 3}</small>
+    </div>
+    <div className="map-milestone">
+      <span>{nextRodIdx >= 0 ? copy.map.nextRodMilestone(rods[nextRodIdx], nextRodStage) : copy.map.allRodsUnlocked}</span>
+      {areaBoss && !visible[areaBossStage - 1] && <small>{copy.map.nextBossMilestone(areaBoss.name, areaBossStage)}</small>}
     </div>
     <div className="pond-scroll" tabIndex={0} onScroll={syncArea} ref={river}>
       {mapAreas.map(({ index, name, spot }) => {
@@ -108,7 +132,7 @@ export function FishingMap({ badges, play, stage }: MenuProps & {
               return <button key={route[i]} data-stage={route[i]} style={{ top: (100 - (slot + .5) * 100 / regionSize) + '%' }} disabled={locked} data-boss={!!place.boss}
                 aria-current={route[i] === next ? 'step' : undefined} onClick={() => play(route[i])}>
                 <b>{locked ? <Icon name="lock" /> : place.boss ? <Icon name="crown" /> : i + 1}</b>
-                <span>{place.boss && (i + 1) + ' · '}{place.name}<small>{place.boss ? 'Boss · ' : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? 'Locked' : 'Play'}</small></span>
+                <span>{place.boss && (i + 1) + ' · '}{place.name}<small>{place.boss ? copy.map.bossPrefix : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? copy.map.clearStageFirst(i) : copy.map.play}</small></span>
               </button>
             })}
           </div>

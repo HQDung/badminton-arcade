@@ -704,3 +704,87 @@ html:has(.fishing) { overflow: hidden; }
 .coast-rarity { display: inline-block; margin-right: 8px; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.03em; background: #224d5c; color: #bfeef5; }
 .coast-rarity[data-rarity="rare"] { background: #2d4c7a; color: #ffe787; }
 .coast-rarity[data-rarity="legendary"] { background: #5b2e73; color: #ffbaec; }
+
+.catch-tagline {
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 14px;
+  background: #0a2038cc;
+  color: #ffeec2;
+  font-size: 13px;
+  font-weight: 750;
+  text-align: center;
+  max-width: min(92%, 340px);
+}
+.catch-origin-note {
+  color: #a9d9d4;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
+}
+.practice-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #175468;
+  border: 1px solid #79f1d0;
+  color: #d7fff2;
+  font-size: 12px;
+  font-weight: 850;
+}
+.catch-hud[data-practice="true"] .catch-mission { color: #fff1b8; }
+.water-hint[data-practice="true"] {
+  border: 2px solid var(--foam);
+  background: #0a2a42f0;
+  color: #fff6cf;
+  box-shadow: 0 4px 14px #04132699;
+}
+.loss-tip {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #1a3f5c;
+  border: 1px solid #ffd27a88;
+  color: #fff4d6;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+}
+.loss-tip strong { color: var(--honey); }
+.species-discovery {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #12454e;
+  border: 1px solid #79f1d088;
+  text-align: left;
+  font-size: 13px;
+}
+.species-discovery small { color: var(--foam); font-weight: 800; }
+.species-discovery strong { color: var(--honey); }
+.species-discovery span { color: var(--cream); font-size: 12px; line-height: 1.3; }
+.rod-cosmetic-badge {
+  padding: 2px 7px;
+  border-radius: 9px;
+  background: #1b4d5d;
+  border: 1px solid #79f1d088;
+  color: var(--foam);
+  font-size: 11px;
+  font-weight: 800;
+}
+.rod-unlock-note { color: #a9e5de; font-size: 12px; text-align: center; }
+.rod-grid button small { color: #163042; font-size: 10px; font-weight: 800; line-height: 1.1; }
+.map-milestone {
+  display: grid;
+  gap: 2px;
+  padding: 4px 12px 6px;
+  background: #0f304b;
+  border-bottom: 1px solid #3c6c84;
+  color: #ffe29a;
+  font-size: 12px;
+  font-weight: 800;
+}
+.map-milestone small { color: #9cf0dc; font-size: 11px; font-weight: 700; }
+.species-cue { color: #cbe6ee !important; font-size: 11px; line-height: 1.25; margin-top: 2px; }
+.adventure-pop { color: #8dffcf; }

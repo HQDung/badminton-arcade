@@ -331,7 +331,17 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.beginPath()
       c.arc(0, 0, 16, -Math.PI / 2, Math.min(1, run.beatPull / requiredPull(run)) * Math.PI * 2 - Math.PI / 2)
       c.stroke()
+      if (bossWarning(run)) {
+        c.strokeStyle = '#ffda6599'
+        c.lineWidth = 2.1
+        c.beginPath()
+        c.arc(0, 0, 19 + Math.sin(t / 55), 0, Math.PI * 2)
+        c.stroke()
+      }
     } else if (cue === 'release') {
+      c.beginPath()
+      c.arc(0, 0, 17, 0, Math.PI * 2)
+      c.stroke()
       c.fillStyle = '#ff856d'
       c.fillRect(-6, -15, 12, 2)
       c.fillRect(-6, -11, 12, 2)
