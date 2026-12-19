@@ -215,7 +215,7 @@ Static table built from `stadiumLayout.ts`: `wallZ = stadiumFront = 19.3`, `door
 
 **GP7. Lateral drift and edge lock.** At speed 0 a non-escaping chair keeps its lateral offset; `offStreet(lat, hw) ⇔ |lat| > hw`; `nextEdgeStuck(lat, steer, false) ⇔ |lat| ≥ hw − 1e-6`; when stuck it stays stuck while `|lat| > hw − 0.6`, `steer === 0`, or steering outward, and releases only when `|lat| ≤ hw − 0.6` with inward steer. Checked with boundary cases.
 
-**GP8. Rocks.** `rockObstacles` are strictly increasing, inside `(0, length)`, `|lat| < streetHalfWidth`, and none sits in the 20 m just after a sea-level splashdown. `rockBlocks` is periodic in `wrappedS` with `lapLength`, uses strict windows `|ds| < 1.05` and `|lat − rock.lat| < 0.95`, and never blocks with an empty rock list. Checked.
+**GP8. Rocks.** `rockObstacles` are strictly increasing, inside `(0, length)`, `|lat| < streetHalfWidth`, and none sits in the `rockFreeAfterSplash = 20` m just after a sea-level splashdown (`!(pointAt(s).y < SEA_Y ∧ pointAt(s − 20).y ≥ SEA_Y)`). `rockBlocks` is periodic in `wrappedS` with `lapLength`, uses strict windows `|ds| < 1.0` and `|lat − rock.lat| < 0.9`, and never blocks with an empty rock list. Checked: *bounds slope, turn, drift, edge lock, rocks, beach ramp and arena terrain (GP5–GP10)* and `grandPrix.test.ts`.
 
 **GP9. Arena terrain.** `arenaDistanceAt` is 0 inside the foundation ellipse and positive outside; `arenaSurfaceAt` returns `floorTop` inside the floor ellipse, `foundationTop` in the ring, `−Infinity` outside; hence `distance > 0 ⇒ surface = −Infinity`. Checked over a seeded line and centre; `arenaSurfaceAt` uses the exact ellipse and `arenaDistanceAt` the equivalent radial boundary formula. Hand proof for equivalence.
 
@@ -385,7 +385,7 @@ Static table built from `stadiumLayout.ts`: `wallZ = stadiumFront = 19.3`, `door
 
 **SC13. `finishTrip`.** Pure (does not mutate input); adds species counts; increments prisms once if `rareCaught`; updates route marks as max per index for non-voyage runs only; resets daily array on a new day; after adding values increments medals only if tasks were not all done before and all are done after (at most one medal per day/call). Checked: *keeps journal routes…* and `fishingJournal.test.ts`.
 
-**SC14. `fishLanded`.** Counts regular fish (sum of count excluding whale) excluding hazards/bonuses/visitors; voyage runs return `run.voyage.landings`. Checked in `fishingJournal.test.ts` and our trip test (9 regular fish).
+**SC14. `fishLanded`.** Sums `run.count[kind]` over the eight species kinds except `whale` (so hazards `boot/can/tire/bomb/shield` are not in the sum, while the free-fishing event school counts as the `minnow` catches it records in `count.minnow`); voyage runs return `run.voyage.landings`. Checked in `fishingJournal.test.ts` and our trip test (9 regular fish).
 
 **SC15. Adventure route.** `adventureRoute` has 84 unique ids in 1..100; `stageNumber(id)` is its 1-based index for route ids (0 for unknown), `areaOf(id) ∈ 0..11` (floor(index/7)) for route ids; `areas` has 12 entries; unknown id gives 0 / −1 (precondition id ∈ route). Checked.
 
