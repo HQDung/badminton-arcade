@@ -1,8 +1,7 @@
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import { loadGlb } from './loadGlb'
 import { boostLanternMaterials } from './sunsetSky'
 import { balconyOffset, plaza, scenery, type Point, type Rect } from './walkmap'
 
@@ -21,7 +20,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
   const lanternMeshes: AbstractMesh[] = []
 
   async function placeModel(name: string, url: string, placements: Placement[], hasLanternCore = false) {
-    const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+    const asset = await loadGlb(scene, url)
     if (scene.isDisposed) {
       asset.dispose()
       return
@@ -119,7 +118,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
 // Shared loader for the Forma sunset-sailboat.glb (used in both plaza coastal waters and court horizon ocean).
 export async function loadSunsetSailboats(scene: Scene, count: number, parent?: TransformNode) {
   const url = new URL('./assets/club/sunset-sailboat.glb', import.meta.url).href
-  const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+  const asset = await loadGlb(scene, url)
   if (scene.isDisposed) {
     asset.dispose()
     return []

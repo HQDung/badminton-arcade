@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { makeCourtAudio } from './audio'
+import { localeStorageKey, readLocale, type Locale } from './fishingI18n'
+import { loadCopy, localeLoaded } from './i18n'
 import { playablesSession, type Playables } from './fishingPlatform'
 import { fishingStore, webStorage, youtubeStorage } from './fishingSave'
 import { pondStages } from './pond.hot'
@@ -22,7 +24,7 @@ function parseTestConfig() {
   const stageNum = stageRaw !== null && /^\d+$/.test(stageRaw) ? Number(stageRaw) : undefined
   const initialStage = stageNum !== undefined && stageNum >= 0 && stageNum <= pondStages.length ? stageNum : undefined
   const initialSeed = seedRaw !== null && /^\d+$/.test(seedRaw) ? (Number(seedRaw) >>> 0) : undefined
-  const lang = langRaw === 'en' || langRaw === 'vi' ? langRaw : undefined
+  const lang: Locale | undefined = langRaw === 'en' || langRaw === 'vi' ? langRaw : undefined
   const fallback2d = fallbackRaw === '1' || fallbackRaw === 'true'
   const reducedOverride = reducedRaw === '1' || reducedRaw === 'true'
     ? true
@@ -56,6 +58,22 @@ async function start() {
 
   function Standalone() {
     const [muted, setMuted] = useState(false)
+    const [locale, setLocale] = useState<Locale>(() => {
+      if (testConfig.lang) return testConfig.lang
+      try { return readLocale(localStorage.getItem(localeStorageKey)) } catch { return 'en' }
+    })
+    const [, setCopyReady] = useState(() => localeLoaded(locale))
+    useEffect(() => {
+      document.documentElement.lang = locale
+      if (localeLoaded(locale)) {
+        setCopyReady(true)
+        return
+      }
+      let active = true
+      setCopyReady(false)
+      void loadCopy(locale).then(() => { if (active) setCopyReady(true) })
+      return () => { active = false }
+    }, [locale])
     useEffect(() => {
       function ready() {
         if (lifecycle.hidden) return
@@ -71,12 +89,19 @@ async function start() {
       else audio.setMuted(!muted)
       setMuted(!muted)
     }
+    function toggleLocale() {
+      const next: Locale = locale === 'en' ? 'vi' : 'en'
+      setLocale(next)
+      try { localStorage.setItem(localeStorageKey, next) } catch { /* Ignore storage restrictions. */ }
+    }
     return <Fishing
       lifecycle={lifecycle}
       muted={muted}
       onToggleAudio={toggle}
       onSound={audio.fishing}
       reduced={reduced}
+      locale={locale}
+      onToggleLocale={toggleLocale}
       initialStage={testConfig.initialStage}
       initialSeed={testConfig.initialSeed}
       fallback2d={testConfig.fallback2d}

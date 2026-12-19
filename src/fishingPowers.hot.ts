@@ -72,7 +72,7 @@ export function awardComboPower(run: FishingRun): Slot {
 
 // A pickup must be visible when the cast begins, even if its timer expires mid-flight.
 export function powerAvailable(run: FishingRun, fish: Fish, elapsed: number) {
-  return run.started && !fish.readyAt && elapsed >= (fish.appearsAt ?? 0) &&
+  return run.started && !run.practice && !fish.readyAt && elapsed >= (fish.appearsAt ?? 0) &&
     (fish.power === 'extraTime' || !run.slots[0] || !run.slots[1])
 }
 

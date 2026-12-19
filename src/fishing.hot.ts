@@ -4,7 +4,7 @@ import { awardComboPower, powerAvailable, takePower, swimTime, type Power, type 
 import { needsRecast, preparePull, requiredPull, tickLine } from './voyageBoss.hot'
 import { active, bossSwimX, toolDuration, current, missionSide, openTarget, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
-import { pondStages, pondStars, tugGoal, pullCount } from './pond.hot'
+import { pondCount, pondStages, pondStars, tugGoal, pullCount } from './pond.hot'
 export const fishingWidth = 640
 export const fishingHeight = 520
 export const fishingGoal = 500
@@ -202,7 +202,24 @@ export type FishingRun = {
   anchor: boolean
   tugs: number
   tugAt: number
-  feedback: CatchKind | 'power' | 'decoy' | 'sting' | 'tool' | 'chest' | 'clock' | 'crab' | 'pearl' | 'miss' | 'splash' | 'escaped' | 'octopus' | 'lid' | 'armor' | null
+  practice: boolean
+  recalled: boolean
+  missReason: 'early' | 'late' | 'wide' | 'recalled' | null
+  missTargetDir: number
+  lastCatchCredited: boolean
+  rescueHoldMs: number
+  castAt: number
+  waterHitAt: number
+  statMisses: number
+  statEarly: number
+  statLate: number
+  statRecalls: number
+  statHazards: number
+  statWrongTarget: number
+  statBossShort: number
+  statBossLate: number
+  statBossRehook: number
+  feedback: CatchKind | 'practice' | 'power' | 'decoy' | 'sting' | 'tool' | 'chest' | 'clock' | 'crab' | 'pearl' | 'miss' | 'splash' | 'escaped' | 'octopus' | 'lid' | 'armor' | null
   feedbackAt: number
 }
 
@@ -451,6 +468,12 @@ export function castFishing(run: FishingRun) {
   if (run.stage && run.assistActive) run.assistCommitted = true
   run.phase = 'cast'
   resetLine(run)
+  run.recalled = false
+  run.missReason = null
+  run.missTargetDir = 0
+  run.lastCatchCredited = true
+  run.castAt = run.motion
+  run.waterHitAt = -Infinity
   run.missSide = 0
   run.missGap = Infinity
   return true
@@ -976,6 +999,7 @@ function touchItem(run: FishingRun, fish: Fish) {
     run.safeUntil = run.motion + 3000
     if (!blockHazard(run)) {
       if (fish.kind === 'bomb') run.bombHits++
+      run.statHazards++
       if (run.combo > 0) run.streakBreaks++
       run.limit = Math.max(run.elapsed, run.limit - (run.stage ? 4000 : 3000))
       run.combo = 0
@@ -1024,6 +1048,33 @@ function finishCatch(run: FishingRun, fish: Fish) {
     resetLine(run)
     return
   }
+  if (run.practice && catchTypes[fish.kind].points > 0) {
+    run.practice = false
+    run.started = false
+    run.elapsed = 0
+    run.combo = 0
+    run.bestCombo = 0
+    run.perfects = 0
+    run.score = 0
+    run.awarded = 0
+    run.lastCatchCredited = true
+    run.statMisses = 0
+    run.statEarly = 0
+    run.statLate = 0
+    run.statRecalls = 0
+    run.statHazards = 0
+    run.statWrongTarget = 0
+    fish.readyAt = run.motion + 1500
+    fish.offset += 2.4
+    fish.x = fishX(run, fish, run.motion)
+    run.feedback = 'practice'
+    run.feedbackAt = run.motion
+    run.caught = null
+    run.phase = 'aim'
+    resetLine(run)
+    return
+  }
+  const beforeCount = run.stage ? pondCount(run) : 0
   run.lastSize = fish.cm ?? 0
   if (!fish.species) run.count[fish.kind]++
   const previousScore = run.score
@@ -1060,6 +1111,14 @@ function finishCatch(run: FishingRun, fish: Fish) {
     run.awarded += 150
   }
   run.score += run.awarded
+  const afterCount = run.stage ? pondCount(run) : 0
+  if (run.stage && !fish.visitor && !isGiant(fish.kind) && !isDebris(fish.kind)) {
+    run.lastCatchCredited = afterCount > beforeCount
+    if (!run.lastCatchCredited) run.statWrongTarget++
+  } else {
+    run.lastCatchCredited = true
+  }
+  if (isDebris(fish.kind)) run.statHazards++
   if (isGiant(fish.kind) || run.orderAt === run.motion || (previousScore < fishingGoal && run.score >= fishingGoal)) {
     run.dockReaction = 'cheer'
   }
@@ -1136,6 +1195,7 @@ function updateFight(run: FishingRun, delta: number) {
   }
   if (!boundary && red >= graceMs(run) && run.held && !run.strained && !run.releaseGrade) {
     run.strained = true
+    run.statBossLate++
     if (v) v.mistake = 'late'
     if (run.anchor) run.anchor = false
     else {
@@ -1179,6 +1239,7 @@ function updateFight(run: FishingRun, delta: number) {
   run.beatAt += cycle
   if (clean) run.cleanBeats++
   else if (!run.strained) {
+    run.statBossShort++
     run.lastOutcome = (run.stage === 52 || run.stage === 64 || run.stage === 72) && (run.beatSlip ?? 0) > 0 ? 'slip' : 'short'
     run.lastOutcomeAt = run.motion
     if (run.stage === 4 || run.stage === 8) run.lostGrip = true
@@ -1360,6 +1421,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       voyage.resumePull = true
       voyage.mistake = 'rehook'
       voyage.errors++
+      run.statBossRehook++
       run.cleanBeats--
       run.beats--
       run.pulled = Math.min(run.pulled, run.cleanBeats * fishingPullGoal(run) / pullCount(run))
@@ -1374,7 +1436,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
   run.motion += delta
   if (run.inkLeft) run.inkLeft = Math.max(0, run.inkLeft - delta)
   const paused = run.pauseUntil >= run.motion
-  if (run.stage && run.started) {
+  if (run.stage && run.started && !run.practice) {
     // Only charge the original rhythm against the stage and star clocks.
     const fighting = run.phase === 'fight'
     const age = run.motion - run.beatAt
@@ -1396,6 +1458,15 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
   }
   if (run.phase === 'rescue') {
     moveFreeFish(run)
+    if (!stealingRod(run) && run.tugs < tugGoal(run)) {
+      if (run.held) {
+        run.rescueHoldMs += delta
+        if (run.rescueHoldMs >= 420) {
+          run.rescueHoldMs -= 420
+          tugRod(run)
+        }
+      } else run.rescueHoldMs = 0
+    } else run.rescueHoldMs = 0
     if (run.stage && run.tugs < tugGoal(run) && run.motion - run.feedbackAt >= stealMs + rescueMs) {
       run.limit = Math.max(run.elapsed, run.limit - 3000)
       run.phase = 'aim'
@@ -1460,6 +1531,9 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
   const out = casting ? Math.min(run.distance + castStride(run), (fishingHeight - 10 - rodY) / cos, 309 / Math.max(0.01, Math.abs(sin))) : run.distance
+  if (casting && run.waterHitAt === -Infinity && rodY + out * cos >= waterline) {
+    run.waterHitAt = run.motion
+  }
   const dx = rodX + sin * out - run.hookX
   const dy = rodY + cos * out - run.hookY
   let first = Infinity
@@ -1495,12 +1569,15 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       const radius = hookRadius(run, fish, run.castElapsed)
       deepest = Math.max(deepest, fish.y + radius / run.waterScale)
       if (fish.species && !openTarget(run, fish, run.motion, fish.x)) continue
-      if (fish.y >= run.hookY && fish.y <= run.hookY + dy) {
+      const isTargetFish = !fish.power && !isDebris(fish.kind) && fish.kind !== 'shield' &&
+        !(run.stage === 59 && fish.species === 'Jellyfish') && !(run.stage === 31 && !fish.species && fish.kind === 'minnow')
+      if (isTargetFish && fish.y >= run.hookY && fish.y <= run.hookY + dy) {
         const crossing = dy > 0 ? (fish.y - run.hookY) / dy : 0
         const offset = run.hookX + dx * crossing - (oldX + (fish.x - oldX) * crossing)
         if (Math.abs(offset) < run.missGap) {
           run.missGap = Math.abs(offset)
           run.missSide = Math.sign(offset)
+          run.missTargetDir = fish.speed !== 0 ? fish.direction : 0
         }
       }
       if (run.stage && !fish.species && !fish.visitor && catchTypes[fish.kind].points && run.hookY > fish.y + radius &&
@@ -1584,6 +1661,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       run.perfect = centred
       if (voyage && run.stage === 31 && !hooked.species && hooked.kind === 'minnow') {
         run.perfect = false
+        run.statHazards++
         run.feedback = 'decoy'
         run.feedbackAt = run.motion
         if (run.combo > 0) run.streakBreaks++
@@ -1596,6 +1674,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       if (hooked.species === 'Jellyfish') {
         if (run.stage === 59) {
           run.perfect = false
+          run.statHazards++
           run.feedbackAt = run.motion
           run.feedback = 'sting'
           run.bombHits++
@@ -1649,7 +1728,28 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
         run.feedbackAt = run.motion
         run.feedback = caught?.kind ?? 'miss'
         if (caught) finishCatch(run, caught)
-        else {
+        else if (run.practice) {
+          run.recalled = false
+          run.missReason = null
+          run.started = false
+          run.phase = 'aim'
+        } else {
+          if (run.recalled) {
+            run.missReason = 'recalled'
+            run.statRecalls++
+          } else {
+            run.statMisses++
+            if (run.missGap < 95 && run.missTargetDir !== 0 && run.missSide !== 0) {
+              if (run.missSide * run.missTargetDir > 0) {
+                run.missReason = 'early'
+                run.statEarly++
+              } else {
+                run.missReason = 'late'
+                run.statLate++
+              }
+            } else run.missReason = 'wide'
+          }
+          run.recalled = false
           const v = run.voyage
           if (v?.tool === 'knot' && v.charges) {
             v.charges = 0

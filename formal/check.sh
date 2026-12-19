@@ -6,7 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 jar="${TLA2TOOLS_JAR:-$here/.tla/tla2tools.jar}"
 url="https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
-sha="23fd7a13617b05a86f2ed3de0d86776968fa1f4096bbff2f5db98190728d091d"
+sha="b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
 
 if [[ ! -f "$jar" ]]; then
   mkdir -p "$(dirname "$jar")"
@@ -29,9 +29,12 @@ trap 'rm -rf "$work"' EXIT
 
 cp "$here/PvpRoom.tla" "$here/PvpRoom.cfg" "$work/"
 
-out="$(cd "$work" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -config "PvpRoom.cfg" -workers 1 -metadir "$work/meta" PvpRoom.tla 2>&1)"
+status=0
+out="$(cd "$work" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC -config "PvpRoom.cfg" -workers 1 -metadir "$work/meta" PvpRoom.tla 2>&1)" || status=$?
 echo "$out" | tail -12
-if ! grep -q "Model checking completed. No error has been found." <<<"$out"; then
-  echo "TLC did not finish cleanly." >&2
-  exit 1
+if [[ "$status" -eq 0 ]] && grep -q "Model checking completed. No error has been found." <<<"$out"; then
+  exit 0
 fi
+echo "$out" | grep -E '^Error:|violated|Model checking completed' | head -20 >&2 || true
+echo "TLC did not finish cleanly." >&2
+exit 1

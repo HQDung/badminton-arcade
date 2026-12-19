@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { route, stages as pondStages, areas as regions, areaOf, bonusStages, canPlay, nextAdventure, stageNumber, stageRegionName, visibleStars } from './adventure'
+import { route, rewardStages, stages as pondStages, areas as regions, areaOf, bonusStages, canPlay, nextAdventure, stageNumber, stageRegionName, visibleStars } from './adventure'
 import { isEndlessSupported, isEndlessUnlocked } from './endlessSchedule'
+import { fishingCopy, type Locale } from './fishingI18n'
 import { currentFishingLang } from './fishingPrompt'
 import { tideStreakInfo } from './fishingRetention'
+import { rodProgress, rodRequirements, rods } from './fishingRods'
 import { copyFor } from './i18n'
 
 const icons = {
@@ -25,6 +27,7 @@ type MenuProps = {
   badges: number[]
   legacyBadges?: readonly number[]
   play: (stage: number) => void
+  locale?: Locale
 }
 
 function routePath(count: number) {
@@ -43,16 +46,18 @@ function routePath(count: number) {
   return d
 }
 
-export function FishingHome({ badges, legacyBadges, play, openMap, journal, daily, winStreak = 0, endlessWeeklyScore, onOpenEndless }: MenuProps & {
+export function FishingHome({ badges, legacyBadges, play, openMap, journal, daily, winStreak = 0, endlessWeeklyScore, onOpenEndless, locale, standalone = false }: MenuProps & {
   openMap: () => void
   journal: (page: JournalPage) => void
   daily: number
   winStreak?: number
   endlessWeeklyScore?: number | null
   onOpenEndless?: () => void
+  standalone?: boolean
 }) {
-  const lang = currentFishingLang()
+  const lang = locale ?? currentFishingLang()
   const vi = lang === 'vi'
+  const copy = fishingCopy(lang)
   const te = copyFor[lang].endless
   const endlessAvailable = isEndlessSupported() && Boolean(onOpenEndless)
   const endlessUnlocked = isEndlessUnlocked(badges)
@@ -64,22 +69,23 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
   const allThreeStars = visibleStars(badges).every(n => n === 3)
   const tide = winStreak > 0 ? tideStreakInfo(winStreak, lang) : null
   const primaryTitle = allThreeStars
-    ? (vi ? 'Chơi lại' : 'Replay')
+    ? copy.buttons.replay
     : allPlayedCleared
-      ? (vi ? 'Săn sao' : 'Star Hunt')
+      ? copy.buttons.starHunt
       : finaleCleared && bonus.length > 0 && stageNumber(next) === route.length
         ? (vi ? 'Trận kết' : 'Finale')
         : badges[0]
-          ? (vi ? 'Tiếp tục' : 'Continue')
-          : (vi ? 'Chơi' : 'Play')
+          ? copy.buttons.continue
+          : copy.buttons.play
   return <div className="catch-home">
     <div className="catch-logo" aria-hidden="true">
       <span>Sunset</span><span>Catch</span>
     </div>
+    <p className="catch-tagline">{copy.tagline}</p>
     {tide && <div className="catch-home-tide" role="status">{tide.label} · <small>{tide.nextLabel}</small></div>}
     <button className="primary" onClick={() => play(next)}>
       <b>{primaryTitle}</b>
-      <small>{stageRegionName(next)} · {vi ? 'Màn' : 'Stage'} {stageNumber(next)}</small>
+      <small>{copy.home.stageLabel(stageRegionName(next), stageNumber(next))}</small>
     </button>
     {(act1Cleared || finaleCleared) && bonus.length > 0 && (
       <button type="button" className="view-button catch-bonus-btn" onClick={() => play(bonus[0])}>
@@ -87,10 +93,10 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
       </button>
     )}
     <nav aria-label="Fishing menu">
-      <button onClick={openMap}><Icon name="Map" />{vi ? 'Bản đồ' : 'Map'}</button>
-      <button onClick={() => play(0)}><Icon name="Arcade" />Arcade</button>
-      <button onClick={() => journal('Fish')}><Icon name="Journal" />{vi ? 'Nhật ký' : 'Journal'}</button>
-      <button onClick={() => journal('Daily')}><Icon name="Daily" />{vi ? 'Ngày' : 'Daily'} <small>{daily}/3</small></button>
+      <button onClick={openMap}><Icon name="Map" />{copy.buttons.map}</button>
+      <button onClick={() => play(0)}><Icon name="Arcade" />{copy.buttons.arcade}</button>
+      <button onClick={() => journal('Fish')}><Icon name="Journal" />{copy.buttons.journal}</button>
+      <button onClick={() => journal('Daily')}><Icon name="Daily" />{copy.buttons.daily} <small>{daily}/3</small></button>
     </nav>
     {endlessAvailable && (
       <button type="button" className="view-button catch-endless-entry" data-unlocked={endlessUnlocked} onClick={onOpenEndless}>
@@ -107,12 +113,13 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
         )}
       </button>
     )}
+    {standalone && <small className="catch-origin-note">{copy.home.saveOriginNote}</small>}
   </div>
 }
 
 const mapAreas = regions.map((region, index) => ({ ...region, index })).reverse()
 
-export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, assistEnabled = true, onToggleAssist, endlessWeeklyScore, onOpenEndless }: MenuProps & {
+export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, assistEnabled = true, onToggleAssist, endlessWeeklyScore, onOpenEndless, locale }: MenuProps & {
   stage: number
   winStreak?: number
   assistEnabled?: boolean
@@ -120,8 +127,9 @@ export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, a
   endlessWeeklyScore?: number | null
   onOpenEndless?: () => void
 }) {
-  const lang = currentFishingLang()
+  const lang = locale ?? currentFishingLang()
   const vi = lang === 'vi'
+  const copy = fishingCopy(lang)
   const te = copyFor[lang].endless
   const endlessAvailable = isEndlessSupported() && Boolean(onOpenEndless)
   const endlessUnlocked = isEndlessUnlocked(badges)
@@ -130,6 +138,13 @@ export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, a
   const [area, setArea] = useState(() => Math.max(0, areaOf(stage)))
   const next = nextAdventure(badges, legacyBadges)
   const visible = visibleStars(badges)
+  const rodCount = rodProgress(badges)
+  const nextRodIdx = rodRequirements.findIndex(req => rodCount < req)
+  const nextRodStage = nextRodIdx >= 0 ? stageNumber(rewardStages[rodRequirements[nextRodIdx] - 1]) : 0
+  const currentRegion = regions[area]
+  const areaBossIndex = currentRegion ? currentRegion.start - 1 + currentRegion.count - 1 : -1
+  const areaBoss = areaBossIndex >= 0 ? pondStages[areaBossIndex] : undefined
+  const areaBossStage = areaBossIndex >= 0 ? stageNumber(route[areaBossIndex]) : 0
 
   function syncArea() {
     const node = river.current
@@ -154,9 +169,9 @@ export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, a
     return () => observer.disconnect()
   }, [stage])
 
-  return <nav className="pond-menu" aria-label="Fishing stages">
+  return <nav className="pond-menu" aria-label={copy.map.stagesAria}>
     <div className="pond-regions">
-      <select aria-label={vi ? 'Chọn chương' : 'Jump to area'} value={area} onChange={event => {
+      <select aria-label={copy.map.jumpAria} value={area} onChange={event => {
         const index = Number(event.target.value)
         const block = index === 0 ? 'end' : index === regions.length - 1 ? 'start' : 'center'
         river.current?.children[regions.length - 1 - index].scrollIntoView({ block })
@@ -176,6 +191,10 @@ export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, a
         {vi ? (assistEnabled ? '💧 Trợ lực: Bật' : '💧 Trợ lực: Tắt') : (assistEnabled ? '💧 Assist: On' : '💧 Assist: Off')}
       </button>}
     </div>}
+    <div className="map-milestone">
+      <span>{nextRodIdx >= 0 ? copy.map.nextRodMilestone(rods[nextRodIdx], nextRodStage) : copy.map.allRodsUnlocked}</span>
+      {areaBoss && areaBossIndex >= 0 && !visible[areaBossIndex] && <small>{copy.map.nextBossMilestone(areaBoss.name, areaBossStage)}</small>}
+    </div>
     <div className="pond-scroll" tabIndex={0} onScroll={syncArea} ref={river}>
       {mapAreas.map(({ index, name, spot, start, count }) => {
         const offset = start - 1
@@ -216,7 +235,7 @@ export function FishingMap({ badges, legacyBadges, play, stage, winStreak = 0, a
                 data-boss={bossRole ?? false} data-hard={hard || undefined}
                 aria-current={id === next ? 'step' : undefined} onClick={() => play(id)}>
                 <b>{locked ? <Icon name="lock" /> : place.boss ? <Icon name="crown" /> : id}</b>
-                <span>{place.boss && id + ' · '}{place.name}<small>{roleLabel ? roleLabel + ' · ' : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? (vi ? 'Đã khóa' : 'Locked') : (vi ? 'Chơi' : 'Play')}</small></span>
+                <span>{place.boss && id + ' · '}{place.name}<small>{roleLabel ? roleLabel + ' · ' : ''}{visible[i] ? '★'.repeat(visible[i]) + '☆'.repeat(3 - visible[i]) : locked ? copy.map.clearStageFirst(Math.max(1, id - 1)) : copy.map.play}</small></span>
               </button>
             })}
           </div>

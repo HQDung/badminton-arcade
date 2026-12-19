@@ -9,6 +9,50 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve changed files
+        id: changed-files
+        run: |
+          base=""
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+            base="origin/${{ github.base_ref }}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            before="${{ github.event.before }}"
+            if [[ -n "$before" ]] && ! [[ "$before" =~ ^0+$ ]] && git cat-file -e "${before}^{commit}" 2>/dev/null; then
+              base="$before"
+            elif git rev-parse --verify --quiet "HEAD~1" >/dev/null; then
+              base="HEAD~1"
+            fi
+          fi
+          if [[ -n "$base" ]] && git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
+            echo "base=$base" >> "$GITHUB_OUTPUT"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "files<<EOF"
+              git diff --name-only "${base}...HEAD"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "base=" >> "$GITHUB_OUTPUT"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "files<<EOF" >> "$GITHUB_OUTPUT"
+            echo "EOF" >> "$GITHUB_OUTPUT"
+            echo "No comparison base resolved (pull_request base or push before/HEAD~1 missing); skipping diff-based checks."
+          fi
+
+      - name: Check whitespace and conflict markers
+        env:
+          BASE: ${{ steps.changed-files.outputs.base }}
+          AVAILABLE: ${{ steps.changed-files.outputs.available }}
+        run: |
+          if [[ "$AVAILABLE" != "true" ]]; then
+            echo "Skipping git diff --check: no comparison base resolved."
+            exit 0
+          fi
+          git diff --check "$BASE"...HEAD
 
       - uses: actions/setup-node@v4
         with:
@@ -23,3 +67,29 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+
+      - name: Verify Forma models
+        env:
+          CHANGED_FILES: ${{ steps.changed-files.outputs.files }}
+          AVAILABLE: ${{ steps.changed-files.outputs.available }}
+        run: |
+          if [[ "$AVAILABLE" != "true" ]]; then
+            echo "Skipping Forma verification: no comparison base resolved."
+            exit 0
+          fi
+          if grep -Eq '^src/assets/.*\.(forma|glb|json)$' <<<"$CHANGED_FILES"; then
+            node scripts/verify-forma-models.mjs
+          else
+            echo "No src/assets (.forma, .glb, .json) changes; skipping Forma verification."
+          fi
+
+  formal-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Check TLA+ PvP room model
+        run: bash formal/check.sh

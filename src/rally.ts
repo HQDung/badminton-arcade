@@ -3,6 +3,7 @@ import { copyFor, defaultLocale, type Copy } from './i18n'
 import { scoreMultiplier } from './feel'
 import { dropDuration, hitWindow, isPerfect, judge, makeFeeds, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Feed, Point, Shot, Side } from './game'
+import { pressureStreakStart, streakTimingWindows } from './timingWindows'
 
 export const rallyLiftAt = 3
 export const rallySeed = 73129
@@ -11,9 +12,6 @@ export const rallySpeedFloor = 0.53
 export const fireSmashChargeMax = 3
 export const fireSmashHoldMs = 120
 export const fireSmashExtraFlightMs = 250
-export const pressureStreakStart = 10
-export const goodWindowFloor = 100
-export const perfectWindowFloor = 28
 export const clutchZoneRatio = 0.82
 export const livesMax = 3
 export const lifeLossPauseMs = 900
@@ -28,17 +26,6 @@ export function isClutchTiming(feed: Feed, at: number) {
 
 export function rallySpeedScale(stroke: number) {
   return Math.max(rallySpeedFloor, rallySpeedDecay ** Math.max(0, stroke - 1))
-}
-
-export function streakTimingWindows(streak: number) {
-  if (streak < pressureStreakStart) {
-    return { goodWindow: hitWindow, perfectWindow }
-  }
-  const tier = streak - (pressureStreakStart - 1)
-  return {
-    goodWindow: goodWindowFloor + (hitWindow - goodWindowFloor) / (1 + tier / 9),
-    perfectWindow: perfectWindowFloor + (perfectWindow - perfectWindowFloor) / (1 + tier / 7.5),
-  }
 }
 
 export type ReceiveZone = -1 | 0 | 1

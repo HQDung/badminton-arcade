@@ -4,7 +4,7 @@ import { lanternOpen } from './voyage.hot'
 import { drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
 import type { Lagoon } from './lagoon'
 import { drawActor, drawThief, renderLagoon } from './lagoon.hot'
-import { swimWake, itemBadge, lightWater, koi, riverBeast } from './pondArt.hot'
+import { swimWake, itemBadge, lightWater, koi, riverBeast, powerTag, toolHalo } from './pondArt.hot'
 import { pondStages } from './pond.hot'
 import type { PondLight } from './pondLight'
 import { paintHarbour } from './voxelCatch.hot'
@@ -39,6 +39,9 @@ function anchorCanvasY(stage: number, cy: number, direction: number, size: numbe
 
 const dashOpen = [6, 5]
 const dashNone: number[] = []
+const powerTagText = { extraTime: '+5s', shield: '1×', magnet: '×2', fishFreeze: '4s', turbo: '3×', timeFreeze: '5s' } as const
+const defaultBossLabels = ['HOLD', 'LET GO!', 'TAP THE BOSS!'] as const
+const defaultBossLabelsVi = ['GIỮ', 'NHẢ!', 'CHẠM BOSS!'] as const
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
 function loaded(image: Atlas) {
@@ -201,6 +204,10 @@ function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, y: numb
 }
 
 function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, height: number, time: number) {
+  ctx.fillStyle = '#071c3330'
+  ctx.fillRect(0, surface + height * 0.22, fishingWidth, height * 0.48)
+  ctx.fillStyle = '#04122446'
+  ctx.fillRect(0, surface + height * 0.7, fishingWidth, height * 0.3)
   if (run.spot === 'night') {
     ctx.fillStyle = '#09133c99'
     ctx.fillRect(0, 0, fishingWidth, height + surface)
@@ -216,7 +223,7 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
       ctx.fillRect(x, y + 7 * Math.sin(i + time), 4, 4)
     }
   } else if (run.spot === 'pond') {
-    ctx.fillStyle = '#2878496e'
+    ctx.fillStyle = '#28784958'
     ctx.fillRect(0, surface, fishingWidth, height)
     for (let i = 0; i < 8; i++) {
       const x = i < 4 ? 35 + i * 45 : 595 - (i - 4) * 41
@@ -230,6 +237,16 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
         ctx.fillRect(x - 14, y - 12, 28, 9)
         ctx.fillStyle = '#ffced0'
         ctx.fillRect(x - 7, y - 20, 14, 14)
+      }
+    }
+    for (let side = 0; side < 2; side++) {
+      for (let i = 0; i < 3; i++) {
+        const lx = side ? fishingWidth - 28 - i * 16 : 28 + i * 16
+        const ly = surface + height * (0.28 + i * 0.24)
+        ctx.fillStyle = i % 2 ? '#29634090' : '#3a7a4f88'
+        ctx.beginPath()
+        ctx.ellipse(lx, ly, 24 - i * 3, 7, 0, 0.3, Math.PI * 1.9)
+        ctx.fill()
       }
     }
   }
@@ -346,7 +363,8 @@ export function hookBlend(run: FishingRun) {
 
 export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasElement, run: FishingRun, reduced: boolean,
   skyScale: number, waterScale: number, sprites: HTMLImageElement | null, unit: number, art: FishingArt, shoreLift: number, pixelUnit: number,
-  light: PondLight = null, ink: CanvasRenderingContext2D | null = null, cleared: Path2D | null = null, lagoon: Lagoon | null = null, coastAtlas: HTMLCanvasElement | null = null, gearImage = lagoon?.atlas, langVi = false, phase5a: Phase5aArt | null = null) {
+  light: PondLight = null, ink: CanvasRenderingContext2D | null = null, cleared: Path2D | null = null, lagoon: Lagoon | null = null, coastAtlas: HTMLCanvasElement | null = null, gearImage = lagoon?.atlas, langVi = false, phase5a: Phase5aArt | null = null,
+  bossLabels: readonly [string, string, string] = langVi ? defaultBossLabelsVi : defaultBossLabels) {
   const surface = waterline * skyScale
   const shore = loaded(art.shore) ? art.shore : null
   const fishArt = loaded(art.fish) ? art : null
@@ -689,8 +707,16 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fill()
       ctx.stroke()
     }
-    if (run.stage && !fish.power && (fish.kind === 'bomb' || fish.visitor)) {
-      itemBadge(ctx, fish.x, y, unit, fish.kind === 'bomb')
+    const hazard = isDebris(fish.kind) || (run.stage === 59 && fish.species === 'Jellyfish') ||
+      (run.stage === 31 && !fish.species && fish.kind === 'minnow')
+    if (run.stage && fish.power) {
+      powerTag(ctx, fish.x, y, unit, powerTagText[fish.power])
+    }
+    if (run.stage && fish.tool && !reduced) {
+      toolHalo(ctx, fish.x, y, unit, time)
+    }
+    if (run.stage && !fish.power && (hazard || fish.visitor)) {
+      itemBadge(ctx, fish.x, y, unit, hazard)
     }
     if (run.voyage?.rehookUntil && isGiant(fish.kind) && !hasRehookDecoy(run)) {
       if (run.stage === 100 || run.stage === 92) {
@@ -760,16 +786,27 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.restore()
     } else if (target === i && (!hidden || run.stage === 60 || run.stage === 96) && !run.voyage?.rehookUntil) {
       const perfect = run.stage && !fish.visitor && swimming && !isGiant(fish.kind) && fishingAimTarget(run, 0, true) === i
-      ctx.strokeStyle = isDebris(fish.kind) || (run.stage === 31 && !fish.species && !fish.power) || (run.stage === 59 && fish.species === 'Jellyfish') ? '#ffad99' : perfect ? '#73ffae' : '#fff0b6'
+      const dangerTarget = isDebris(fish.kind) || (run.stage === 31 && !fish.species && !fish.power) || (run.stage === 59 && fish.species === 'Jellyfish')
+      ctx.strokeStyle = dangerTarget ? '#ff8e7a' : perfect ? '#73ffae' : '#fff0b6'
       ctx.lineWidth = 1.5 * pixelUnit
       ctx.beginPath()
       const ring = run.stage ? Math.max((fish.species ? 15 : 19) * unit, hookRadius(run, fish, run.elapsed)) : size
       ctx.arc(fish.x, y, ring, 0, Math.PI * 2)
       if (perfect) {
-        ctx.lineWidth *= 1.6
+        ctx.lineWidth *= 1.65
         ctx.moveTo(fish.x - 7 * unit, y - ring - unit * 8)
         ctx.lineTo(fish.x, y - ring - unit * 3)
         ctx.lineTo(fish.x + 7 * unit, y - ring - unit * 8)
+        for (let k = 0; k < 4; k++) {
+          const a = k * Math.PI / 2
+          ctx.moveTo(fish.x + Math.cos(a) * (ring - 3 * unit), y + Math.sin(a) * (ring - 3 * unit))
+          ctx.lineTo(fish.x + Math.cos(a) * (ring + 4 * unit), y + Math.sin(a) * (ring + 4 * unit))
+        }
+      } else if (dangerTarget) {
+        ctx.moveTo(fish.x, y - ring - unit * 11)
+        ctx.lineTo(fish.x, y - ring - unit * 5)
+        ctx.moveTo(fish.x, y - ring - unit * 3)
+        ctx.lineTo(fish.x, y - ring - unit * 1.5)
       }
       ctx.stroke()
     }
@@ -869,7 +906,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       }
     }
     if (run.stage && cue && !reduced) {
-      swimWake(ctx, run.caught.direction, unit, time * 12, true, cue === 'release')
+      swimWake(ctx, run.caught.direction, unit, time * 12, true, cue === 'release' || bossWarning(run))
     }
     // Mute-safe, label-free visual tells for bite (wind-up) and release (danger surge) in Arcade mode.
     if (!run.stage) {
@@ -957,6 +994,22 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
         }
       }
     }
+    if (!reduced && age >= 0 && age < 180) {
+      const biteProgress = age / 180
+      ctx.save()
+      ctx.globalAlpha = 1 - biteProgress
+      ctx.strokeStyle = '#fff5b8'
+      ctx.lineWidth = 2.5 * pixelUnit
+      ctx.beginPath()
+      ctx.arc(hookX, hookY, (12 + biteProgress * 22) * unit, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.fillStyle = '#c8fff5'
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.5
+        ctx.fillRect(hookX + Math.cos(a) * (10 + biteProgress * 16) * unit, hookY + Math.sin(a) * (10 + biteProgress * 16) * unit, 3 * unit, 3 * unit)
+      }
+      ctx.restore()
+    }
   }
 
   if (run.phase === 'splash' || (run.phase === 'celebrate' && run.feedback === 'whale')) {
@@ -968,8 +1021,10 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ? Math.max(0, 1 - (run.motion - run.releasedAt) / 220) * 18 : 0
   if (!craneUnlocked(run)) {
     zoomShore(ctx, skyScale)
-    const bend = celebrating ? 54 : cue === 'release' ? 126 - cleanFlick : cue === 'bite' ? 106
-      : run.phase === 'land' ? 67 : run.caught ? 92 + (run.held ? 14 : 0) : 70
+    const whip = run.phase === 'cast' && !reduced && run.motion - run.castAt < 140 ? -11 * (1 - (run.motion - run.castAt) / 140) : 0
+    const weightBend = run.caught ? (run.puffed ? 16 : isGiant(run.caught.kind) ? 14 : 7) : 0
+    const bend = (celebrating ? 54 : cue === 'release' ? 126 - cleanFlick : cue === 'bite' ? 106
+      : run.phase === 'land' ? 67 : run.caught ? 88 + weightBend + (run.held ? 14 : 0) : 70) + whip
     if (run.gear && atlas) {
       ctx.save()
       ctx.translate(rodX, mountY)
@@ -997,7 +1052,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
 
-  const lineColor = cue === 'release' ? '#ff8c73' : '#fff0b6'
+  const emptyReturn = run.phase === 'reel' && !run.caught
+  const lineColor = cue === 'release' ? '#ff8c73' : emptyReturn ? '#a9c0d1' : '#fff0b6'
   ctx.lineCap = 'round'
   if (run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) {
     const x = celebrateX - 4 * unit
@@ -1012,7 +1068,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       strokeLine(ctx, lineColor, pixelUnit)
     }
   } else if (run.voyage?.rehookUntil) {
-    drawDive(ctx, run, unit, skyScale, waterScale, reduced, time, frame, actors, coastAtlas, fishArt, sprites, atlas, tipX, tipY, langVi, phase5a)
+    drawDive(ctx, run, unit, skyScale, waterScale, reduced, time, frame, actors, coastAtlas, fishArt, sprites, atlas, tipX, tipY, langVi, phase5a, bossLabels[2])
   } else if (run.phase === 'aim') {
     const reach = hand ? 28 : 49
     const endX = rodX + sin * reach
@@ -1069,6 +1125,18 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (submerged) {
       const wakeX = crosses ? entryX : rodX + (pinX - rodX) * (surface - tipY) / (pinY - tipY)
       paintWake(ctx, wakeX, surface, time, art.voxel)
+      const hitAge = run.motion - run.waterHitAt
+      if (!reduced && hitAge >= 0 && hitAge < 420) {
+        const k = hitAge / 420
+        ctx.save()
+        ctx.globalAlpha = 1 - k
+        ctx.strokeStyle = '#c8fff5'
+        ctx.lineWidth = 2 * pixelUnit
+        ctx.beginPath()
+        ctx.ellipse(wakeX, surface, (6 + k * 28) * unit, (2 + k * 6) * unit, 0, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
     }
     if (atlas) {
       const tangent = Math.atan2(pinX - entryX - 2 * slack, pinY - entryY)
@@ -1091,7 +1159,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       if (run.stage && pondStages[run.stage - 1]?.boss && run.phase === 'fight' && cue) {
         const cueX = has5aPin ? pinX : hookX
         const cueY = has5aPin ? pinY : hookY
-        drawFightCueOverlay(ctx, run, cueX, cueY, unit, pixelUnit, reduced, langVi)
+        drawFightCueOverlay(ctx, run, cueX, cueY, unit, pixelUnit, reduced, langVi, bossLabels)
       }
     }
   }
@@ -1585,7 +1653,7 @@ function drawHandIcon(ctx: CanvasRenderingContext2D, x: number, y: number, unit:
   ctx.restore()
 }
 
-function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingRun, x: number, y: number, unit: number, pixelUnit: number, reduced: boolean, langVi: boolean) {
+function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingRun, x: number, y: number, unit: number, pixelUnit: number, reduced: boolean, langVi: boolean, bossLabels: readonly [string, string, string]) {
   const cue = fishingFightCue(run)
   const warn = bossWarning(run)
   const req = Math.max(1, requiredStagePull(run))
@@ -1659,6 +1727,26 @@ function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingRun, x: 
     ctx.arc(x, y, r + 2 * unit, 0, Math.PI * 2)
     ctx.stroke()
     drawHandIcon(ctx, x, y - r - 18 * unit, unit, true)
+  }
+  if ((cue === 'pull' && !bossFeint(run)) || cue === 'release') {
+    const pillY = Math.min(fishingHeight - 16 * unit, y + r + 18 * unit)
+    const label = cue === 'release' ? bossLabels[1] : bossLabels[0]
+    ctx.save()
+    ctx.translate(x, pillY)
+    ctx.scale(unit, unit)
+    ctx.fillStyle = cue === 'release' ? '#631724ee' : warn ? '#573a0dee' : '#082a3ee8'
+    ctx.strokeStyle = cue === 'release' ? '#ff947c' : warn ? '#ffda65' : '#73ffae'
+    ctx.lineWidth = 1.6
+    ctx.beginPath()
+    ctx.roundRect(-36, -12, 72, 24, 12)
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = cue === 'release' ? '#ffe5de' : warn ? '#fff1b8' : '#c6ffe0'
+    ctx.font = '800 12px system-ui'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label, 0, 0.5, 64)
+    ctx.restore()
   }
   if ((run.stage === 44 || run.stage === 104) && run.voyage) {
     const heat = Math.max(0, Math.min(100, run.voyage.heat))
@@ -1818,12 +1906,30 @@ function drawSelectBrackets(ctx: CanvasRenderingContext2D, x: number, y: number,
 function drawDive(ctx: CanvasRenderingContext2D, run: FishingRun, unit: number, sky: number,
   water: number, reduced: boolean, time: number, frame: number, actors: Lagoon | null,
   coast: HTMLCanvasElement | null, art: FishingArt | null, sprites: HTMLImageElement | null,
-  atlas: HTMLCanvasElement | undefined, tipX: number, tip: number, langVi = false, phase5a: Phase5aArt | null = null) {
+  atlas: HTMLCanvasElement | undefined, tipX: number, tip: number, langVi = false, phase5a: Phase5aArt | null = null, tapLabel = langVi ? 'CHẠM BOSS!' : 'TAP THE BOSS!') {
   const v = run.voyage!
   const fish = run.fish[0]
   const age = run.motion - v.landingAt! + diveMs
   const y = projectY(fish.y, sky, water)
   ctx.save()
+  if (age >= diveMs - 1200 && age < diveMs) {
+    const warn = (age - (diveMs - 1200)) / 1200
+    const mud = run.stage === 20
+    ctx.save()
+    ctx.translate(fish.x, y)
+    ctx.strokeStyle = mud ? '#f0bc6e' : '#9af6ff'
+    ctx.lineWidth = 2 * unit
+    ctx.globalAlpha = 0.45 + 0.55 * warn
+    ctx.beginPath()
+    ctx.ellipse(0, 12 * unit, (14 + warn * 26) * unit, (5 + warn * 7) * unit, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    for (let i = 0; i < 6; i++) {
+      const rise = (warn * 1.4 + i * 0.17) % 1
+      ctx.fillStyle = mud ? (i % 2 ? '#c98e4e' : '#ffe099') : '#b8ffff'
+      ctx.fillRect((i - 2.5) * 9 * unit, (14 - rise * 36) * unit, 4 * unit, 4 * unit)
+    }
+    ctx.restore()
+  }
   if (age >= diveMs) {
     const radius = tapRadius(run, unit)
     const left = (v.rehookUntil - run.motion) / (v.rehookUntil - v.landingAt!)
@@ -1945,7 +2051,7 @@ function drawDive(ctx: CanvasRenderingContext2D, run: FishingRun, unit: number, 
     ctx.font = '800 16px system-ui'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(langVi ? 'CHẠM BOSS!' : 'TAP THE BOSS!', labelX, labelY, 126)
+    ctx.fillText(tapLabel, labelX, labelY, 126)
     ctx.restore()
     return
   }

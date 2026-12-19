@@ -95,7 +95,8 @@ export function pondStars(run: FishingRun) {
 }
 
 export function recall(run: FishingRun) {
-  if (!run.stage || run.phase !== 'cast') return false
+  if (!run.stage || run.phase !== 'cast' || run.practice) return false
+  run.recalled = true
   run.phase = 'reel'
   return true
 }

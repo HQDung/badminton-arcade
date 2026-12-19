@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hitWindow, isPerfect, judge, makeFeeds, missAt, perfectWindow, perfectWindowFor, summarize, timingWindowFor } from './game'
 import type { Feed, Side } from './game'
 import { judgeTarget, makeTargetFeeds, targetChoices, targetMedal } from './targets'
-import { clutchZoneRatio, contactSpacing, fireSmashExtraFlightMs, fireSmashHoldMs, goodWindowFloor, isClutchTiming, livesMax,
-  baseline, lineCallAt, makeRallyMatch, missReason, perfectWindowFloor, predictionFloorPoint, pressureStreakStart, quickPlayGoal, rallyContact, rallyShuttle,
+import { clutchZoneRatio, contactSpacing, fireSmashExtraFlightMs, fireSmashHoldMs, isClutchTiming, livesMax,
+  baseline, lineCallAt, makeRallyMatch, missReason, predictionFloorPoint, quickPlayGoal, rallyContact, rallyShuttle,
   rallySpeedFloor, rallySpeedScale, receiveDepth, receiveSpacing, receiveX, releaseAt, returnArc, returnLaunchAt, returnProgress,
-  singlesSideline, streakTimingWindows, swingRecoveryMs } from './rally'
+  singlesSideline, swingRecoveryMs } from './rally'
+import { goodWindowFloor, perfectWindowFloor, pressureStreakStart, shooterPerfectWindowMs, streakTimingWindows } from './timingWindows'
 import { makeCourtClock } from './courtClock'
 import { canDragCourtX, courtSwipeAxes, courtSwipeDirection, courtTapSlop, resolveCourtGesture } from './courtGesture'
 import { canTapRetry, isPressureRimActive, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph,
@@ -1984,6 +1985,99 @@ describe('implicit invariants — PvP room engine state machine (server/roomCore
       expect(survivor.last('room_state')).toMatchObject({ state: 'playing', currentShot: restarted.firstShot, streak: 0 })
       expect(survivor.last('room_state').players.every((p: any) => p.connected && !p.ready && !p.rematch)).toBe(true)
       engine.dispose()
+      vi.clearAllTimers()
+    }
+  })
+
+  it('keeps the PvP server\'s timing windows identical to the solo curve (C20 resolved)', () => {
+    vi.useFakeTimers()
+    // Exact parity with zero compensation: zero-length flights keep contactAt at 0,
+    // so deadlineAt - contactAt is the shared good window itself with no float drift.
+    let now = 0
+    const exact = new PvpRoomEngine({
+      now: () => now, countdownMs: 0, firstShotFlightMs: 0, baseShotFlightMs: 0, minShotFlightMs: 0,
+      reconnectGraceMs: 400, networkCompensationMs: 0,
+    })
+    try {
+      const host = fakeClient()
+      const guest = fakeClient()
+      host.send(exact, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      guest.send(exact, { type: 'join_room', roomCode: code })
+      host.send(exact, { type: 'ready', ready: true })
+      guest.send(exact, { type: 'ready', ready: true })
+      let shot: NextShot = host.last('match_start').firstShot
+      for (let streak = 1; streak <= 11; streak++) {
+        now = shot.contactAt
+        const hitter = shot.targetPlayer === 'host' ? host : guest
+        hitter.send(exact, { type: 'swing', shotId: shot.shotId, side: 'left', clientAt: now })
+        const result = host.last('shot_result')
+        expect(result.quality).toBe('perfect')
+        expect(result.nextShot).not.toBeNull()
+        shot = result.nextShot
+      }
+      expect(shot.shotId).toBe(12)
+      const solo11 = streakTimingWindows(11)
+      // Closed-form values pin R10 independently of the shared implementation.
+      expect(solo11.goodWindow).toBeCloseTo(100 + 70 / (1 + 2 / 9), 12)
+      expect(solo11.perfectWindow).toBeCloseTo(28 + 17 / (1 + 2 / 7.5), 12)
+      expect(shot.deadlineAt - shot.contactAt).toBe(solo11.goodWindow)
+      expect(shot.perfectWindowMs).toBe(shooterPerfectWindowMs(solo11.perfectWindow, 0))
+      const tierOne = streakTimingWindows(10)
+      expect(tierOne.goodWindow).toBeCloseTo(163, 12)
+      expect(tierOne.perfectWindow).toBeCloseTo(43, 12)
+    } finally {
+      exact.dispose()
+      vi.clearAllTimers()
+    }
+
+    // With compensation, the server reports the rounded perfect boundary it grades against.
+    // At streak 20 the curve is 34.8919..., so round (70 with compensation) and floor (69) differ.
+    now = 1000
+    const compensated = new PvpRoomEngine({
+      now: () => now, countdownMs: 0, firstShotFlightMs: 1000,
+      reconnectGraceMs: 400, networkCompensationMs: 100,
+    })
+    try {
+      const host = fakeClient()
+      const guest = fakeClient()
+      host.send(compensated, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      guest.send(compensated, { type: 'join_room', roomCode: code })
+      host.send(compensated, { type: 'ready', ready: true })
+      guest.send(compensated, { type: 'ready', ready: true })
+      let shot: NextShot = host.last('match_start').firstShot
+      for (let streak = 1; streak <= 20; streak++) {
+        now = shot.contactAt
+        const hitter = shot.targetPlayer === 'host' ? host : guest
+        hitter.send(compensated, { type: 'swing', shotId: shot.shotId, side: 'left', clientAt: now })
+        const result = host.last('shot_result')
+        expect(result.quality).toBe('perfect')
+        shot = result.nextShot
+      }
+      expect(shot.shotId).toBe(21)
+      const solo20 = streakTimingWindows(20)
+      const compensation = 35
+      const expectedPerfect = Math.max(0, Math.round(solo20.perfectWindow + compensation))
+      expect(expectedPerfect).toBe(70)
+      expect(shot.perfectWindowMs).toBe(expectedPerfect)
+      expect(shot.deadlineAt - shot.contactAt).toBeCloseTo(solo20.goodWindow + 100, 9)
+
+      // Swinging at the posted window grades perfect; one ms beyond grades good.
+      now = shot.contactAt + expectedPerfect
+      const hitter = shot.targetPlayer === 'host' ? host : guest
+      hitter.send(compensated, { type: 'swing', shotId: shot.shotId, side: 'left', clientAt: now })
+      const atWindow = host.last('shot_result')
+      expect(atWindow).toMatchObject({ shotId: 21, quality: 'perfect', streak: 21 })
+      const next: NextShot = atWindow.nextShot
+      const nextPerfect = Math.max(0, Math.round(streakTimingWindows(21).perfectWindow + compensation))
+      expect(next.perfectWindowMs).toBe(nextPerfect)
+      now = next.contactAt + nextPerfect + 1
+      const nextHitter = next.targetPlayer === 'host' ? host : guest
+      nextHitter.send(compensated, { type: 'swing', shotId: next.shotId, side: 'left', clientAt: now })
+      expect(host.last('shot_result')).toMatchObject({ shotId: 22, quality: 'good' })
+    } finally {
+      compensated.dispose()
       vi.clearAllTimers()
     }
   })

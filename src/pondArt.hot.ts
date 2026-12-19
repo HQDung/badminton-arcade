@@ -147,3 +147,33 @@ export function itemBadge(ctx: CanvasRenderingContext2D, x: number, y: number, u
   else ctx.fillRect(-4.5, -1, 9, 2.8)
   ctx.restore()
 }
+
+export function powerTag(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, label: string) {
+  ctx.save()
+  ctx.translate(x, y + 24 * unit)
+  ctx.scale(unit, unit)
+  ctx.fillStyle = '#071b2fe6'
+  ctx.strokeStyle = '#9cfce2'
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.roundRect(-15, -8, 30, 16, 7)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#fff4c2'
+  ctx.font = '800 10px system-ui'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, 0, 0.5)
+  ctx.restore()
+}
+
+export function toolHalo(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(time * 1.4)
+  ctx.scale(unit, unit)
+  ctx.strokeStyle = '#ffe27a'
+  ctx.lineWidth = 1.8
+  ctx.strokeRect(-18, -18, 36, 36)
+  ctx.restore()
+}

@@ -1,4 +1,3 @@
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { Material } from '@babylonjs/core/Materials/material'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -6,7 +5,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Light } from '@babylonjs/core/Lights/light'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import { loadGlb } from './loadGlb'
 import type { StaticPlacement } from './staticPlacement'
 
 type StaticModule = {
@@ -56,7 +55,7 @@ export function bakeStaticPlacements(sources: Mesh[], placements: StaticPlacemen
 export async function loadStaticModules(scene: Scene, modules: StaticModule[], onLoaded: () => void,
   parent?: TransformNode, lights?: Light[]) {
   const results = await Promise.allSettled(modules.map(async (module) => {
-    const asset = await LoadAssetContainerAsync(module.url, scene, { pluginExtension: '.glb' })
+    const asset = await loadGlb(scene, module.url)
     if (scene.isDisposed) {
       asset.dispose()
       return
