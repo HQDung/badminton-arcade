@@ -22,6 +22,10 @@ export type Voyage = {
   gates: number[]
   saved: boolean
   pins: number
+  pinX?: number
+  pinY?: number
+  pinStartMs?: number
+  pinTotalMs?: number
   errors: number
   rehookUntil: number
   landingAt?: number
@@ -232,7 +236,13 @@ export function useTool(run: FishingRun, item: Fish) {
     }
   }
   if (run.stage === 62) v.pinStart = v.progress
-  if (run.stage === 30) v.pins--
+  if (run.stage === 30) {
+    v.pins--
+    v.pinX = Math.max(48, Math.min(592, item.x))
+    v.pinY = item.y
+    v.pinStartMs = t
+    v.pinTotalMs = duration
+  }
   item.readyAt = v.pins === 0 || v.marked ? Infinity : t + (run.stage === 30 ? duration : 2600)
   if (run.stage === 74 || run.stage === 86) item.readyAt = Math.max(item.readyAt, v.until)
   run.feedback = 'tool'

@@ -40,8 +40,191 @@ function anchorCanvasY(stage: number, cy: number, direction: number, size: numbe
 const dashOpen = [6, 5]
 const dashNone: number[] = []
 const powerTagText = { extraTime: '+5s', shield: '1×', magnet: '×2', fishFreeze: '4s', turbo: '3×', timeFreeze: '5s' } as const
+const pinSecLabels = ['0s', '1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s'] as const
+const pinFonts = [
+  '900 18px system-ui',
+  '900 19px system-ui',
+  '900 20px system-ui',
+  '900 21px system-ui',
+  '900 22px system-ui',
+  '900 23px system-ui',
+  '900 24px system-ui',
+  '900 25px system-ui',
+  '900 26px system-ui',
+] as const
+const pinLayoutScratch = {
+  x: 0,
+  y: 0,
+  startY: 0,
+  targetY: 0,
+  waterBottom: 0,
+  ringRadius: 22,
+  shaftBelow: 16,
+  fontPx: 18,
+  dropProgress: 1,
+  rippleProgress: 1,
+}
 const defaultBossLabels = ['HOLD', 'LET GO!', 'TAP THE BOSS!'] as const
 const defaultBossLabelsVi = ['GIỮ', 'NHẢ!', 'CHẠM BOSS!'] as const
+
+function drawPinBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number, reduced: boolean, warnFlash: boolean) {
+  const pulse = reduced ? 0 : Math.sin(time * (warnFlash ? 16 : 6))
+  const bob = reduced ? 0 : Math.sin(time * (warnFlash ? 14 : 5)) * 4 * unit
+  const radius = (warnFlash ? 28 : 24) * unit + pulse * (warnFlash ? 5 : 2.5) * unit
+  const color = warnFlash ? '#ffb347' : '#fff08a'
+  ctx.save()
+  ctx.strokeStyle = warnFlash ? '#ff6f2d88' : '#7efce266'
+  ctx.lineWidth = (warnFlash ? 6 : 4) * unit
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = color
+  ctx.lineWidth = (warnFlash ? 2.8 : 2) * unit
+  ctx.beginPath()
+  ctx.arc(x, y, (warnFlash ? 22 : 19) * unit + pulse * unit, 0, Math.PI * 2)
+  ctx.stroke()
+  const arrowY = y - (30 + (warnFlash ? 3 : 0)) * unit + bob
+  ctx.fillStyle = color
+  ctx.strokeStyle = '#14233b'
+  ctx.lineWidth = 1.6 * unit
+  ctx.beginPath()
+  ctx.moveTo(x, arrowY + 10 * unit)
+  ctx.lineTo(x - 8 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x - 3 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x - 3 * unit, arrowY - 12 * unit)
+  ctx.lineTo(x + 3 * unit, arrowY - 12 * unit)
+  ctx.lineTo(x + 3 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x + 8 * unit, arrowY - 2 * unit)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
+export const pinDropMs = 220
+
+export function computePinPlantLayout(
+  pinX: number | undefined,
+  pinY: number | undefined,
+  ageMs: number,
+  surface: number,
+  depth: number,
+  skyScale: number,
+  waterScale: number,
+  unit: number,
+  reduced: boolean,
+  out = pinLayoutScratch,
+) {
+  const waterBottom = surface + depth * waterScale
+  const ringRadius = Math.max(22, Math.min(34, 21 * unit))
+  const shaftBelow = Math.round(ringRadius * 0.72)
+  const bottomMargin = ringRadius + shaftBelow + 18
+  const minCenterY = surface + ringRadius + 24
+  const targetY = Math.max(minCenterY, waterBottom - bottomMargin)
+  const startY = pinY !== undefined
+    ? Math.max(minCenterY, Math.min(targetY, projectY(pinY, skyScale, waterScale)))
+    : targetY
+  const age = Math.max(0, ageMs)
+  const dropProgress = reduced ? 1 : Math.min(1, age / pinDropMs)
+  const inv = 1 - dropProgress
+  const eased = 1 - inv * inv * inv
+  const y = startY + (targetY - startY) * eased
+  const x = Math.max(48, Math.min(fishingWidth - 48, pinX ?? rodX))
+  const fontPx = Math.max(18, Math.min(26, Math.round(ringRadius * 0.78)))
+  const landAge = reduced ? 0 : Math.max(0, age - pinDropMs)
+  const rippleProgress = Math.min(1, landAge / 750)
+  out.x = x
+  out.y = y
+  out.startY = startY
+  out.targetY = targetY
+  out.waterBottom = waterBottom
+  out.ringRadius = ringRadius
+  out.shaftBelow = shaftBelow
+  out.fontPx = fontPx
+  out.dropProgress = dropProgress
+  out.rippleProgress = rippleProgress
+  return out
+}
+
+function drawPinPlant(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, depth: number, skyScale: number, waterScale: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || v.tool !== 'pin' || v.until <= run.motion) return
+  const left = Math.max(0, v.until - run.motion)
+  const total = v.pinTotalMs && v.pinTotalMs > 0 ? v.pinTotalMs : 6500
+  const ratio = Math.max(0, Math.min(1, left / total))
+  const urgent = left <= 2000
+  const age = Math.max(0, run.motion - (v.pinStartMs ?? v.until - total))
+  const layout = computePinPlantLayout(v.pinX, v.pinY, age, surface, depth, skyScale, waterScale, unit, reduced)
+  const shake = urgent && !reduced ? Math.sin(run.motion / 38) * 2.2 : 0
+  const x = layout.x + shake
+  const y = layout.y
+  const r = layout.ringRadius
+  const ringColor = urgent ? '#ff9a3c' : '#7efce2'
+  ctx.save()
+  // Quick drop trail from hook position until pin settles at target depth
+  if (!reduced && layout.dropProgress < 1 && layout.y > layout.startY + 4) {
+    ctx.strokeStyle = '#9effee88'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(layout.x, Math.max(layout.startY, layout.y - 44))
+    ctx.lineTo(layout.x, layout.y - r)
+    ctx.stroke()
+  }
+  // Impact ripple at the planted base
+  const rippleY = layout.targetY + r + layout.shaftBelow - 2
+  if (reduced) {
+    ctx.strokeStyle = '#7efce266'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    ctx.ellipse(layout.x, rippleY, r * 1.45, r * 0.34, 0, 0, Math.PI * 2)
+    ctx.stroke()
+  } else if (layout.dropProgress >= 1 && layout.rippleProgress < 1) {
+    ctx.globalAlpha = 1 - layout.rippleProgress
+    ctx.strokeStyle = '#b6fff0'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.ellipse(layout.x, rippleY, r * 0.7 + layout.rippleProgress * 92, 6 + layout.rippleProgress * 18, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
+  // Planted pin shaft below the dial so it never slashes through countdown digits
+  ctx.fillStyle = '#e8f4f8'
+  ctx.strokeStyle = '#13243b'
+  ctx.lineWidth = 1.6
+  ctx.fillRect(x - 3, y + r - 3, 6, layout.shaftBelow + 3)
+  ctx.strokeRect(x - 3, y + r - 3, 6, layout.shaftBelow + 3)
+  // Glowing pin cap on top of the dial
+  ctx.fillStyle = urgent ? '#ff7d3b' : '#ffe36e'
+  ctx.beginPath()
+  ctx.arc(x, y - r - 4, 7, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  // High-contrast countdown gauge dial
+  ctx.fillStyle = '#091f34ee'
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#2c4c63'
+  ctx.lineWidth = 4.5
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = ringColor
+  ctx.lineWidth = 4.5
+  ctx.beginPath()
+  ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2)
+  ctx.stroke()
+  const sec = Math.min(10, Math.max(0, Math.ceil(left / 1000)))
+  ctx.font = pinFonts[layout.fontPx - 18]
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.strokeStyle = '#081726'
+  ctx.lineWidth = 3.5
+  ctx.strokeText(pinSecLabels[sec], x, y + 1)
+  ctx.fillStyle = urgent ? '#ffd0a1' : '#eafff9'
+  ctx.fillText(pinSecLabels[sec], x, y + 1)
+  ctx.restore()
+}
 
 type Atlas = HTMLImageElement | HTMLCanvasElement
 function loaded(image: Atlas) {
@@ -250,6 +433,7 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
       }
     }
   }
+  const pinStopped30 = run.stage === 30 && run.voyage?.tool === 'pin' && run.voyage.until > run.motion
   if (run.spot === 'river' || run.event === 'current') {
     if (run.spot === 'river') {
       for (let side = -1; side <= 1; side += 2) {
@@ -268,11 +452,12 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
         }
       }
     }
-    ctx.fillStyle = '#79ddff28'
+    ctx.fillStyle = pinStopped30 ? '#3fd9b820' : '#79ddff28'
     ctx.fillRect(0, surface, fishingWidth, height)
-    ctx.fillStyle = '#dbffff80'
+    ctx.fillStyle = pinStopped30 ? '#b9ffe845' : '#dbffff80'
     for (let i = 0; i < 23; i++) {
-      ctx.fillRect((i * 71 + time * 190) % 710 - 70, surface + height * i / 23, 28 + i % 5 * 8, 2)
+      const flowShift = pinStopped30 ? 0 : time * 190
+      ctx.fillRect((i * 71 + flowShift) % 710 - 70, surface + height * i / 23, pinStopped30 ? 18 + i % 4 * 5 : 28 + i % 5 * 8, 2)
     }
   }
 }
@@ -530,14 +715,15 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
   if (art.voxel && !has5aSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX)
-  if (!has5aSky) {
+  if (!has5aSky && loaded(art.light)) {
     zoomShore(ctx, skyScale)
     ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
     ctx.restore()
   }
   ctx.imageSmoothingEnabled = false
   if (!has5aWater) paintSpot(ctx, run, surface, depth * waterScale, time)
-  lightWater(ctx, light, surface, depth * waterScale, time)
+  const pinStopped30 = run.stage === 30 && run.voyage?.tool === 'pin' && run.voyage.until > run.motion
+  lightWater(ctx, light, surface, depth * waterScale, time, pinStopped30 ? 0 : run.spot === 'river' ? 1 : 0)
   paintArcadeWeather(ctx, run, surface, waterScale, time, reduced)
   zoomShore(ctx, skyScale)
   drawFestivalReaction(ctx, run, skyScale, surface, jokeAge, reduced, run.feedback, false, shore, fishArt, unit, coastAtlas, actors, sprites, seated, atlas, phase5a)
@@ -580,6 +766,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt), art.voxel)
   }
   if (run.voyage) drawCoast(ctx, actors, run, surface, depth * waterScale, reduced, phase5a)
+  if (pinStopped30) drawPinPlant(ctx, run, surface, depth, skyScale, waterScale, unit, reduced)
   const target = run.phase === 'aim' ? fishingAimTarget(run) : -1
   if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit)
   for (let i = 0; i < run.fish.length; i++) {
@@ -712,8 +899,26 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (run.stage && fish.power) {
       powerTag(ctx, fish.x, y, unit, powerTagText[fish.power])
     }
-    if (run.stage && fish.tool && !reduced) {
+    if (run.stage === 30 && fish.tool === 'pin' && !pinStopped30) {
+      const warnFlash = !run.lastCatchCredited && run.feedback === 'minnow' && run.motion - run.feedbackAt < 1800
+      drawPinBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (run.stage && fish.tool && !reduced) {
       toolHalo(ctx, fish.x, y, unit, time)
+    }
+    if (pinStopped30 && fish.species === 'Seahorse' && !fish.tool && !hidden) {
+      const glowPulse = reduced ? 0 : Math.sin(time * 8) * 1.6 * unit
+      ctx.save()
+      ctx.strokeStyle = '#8effe0'
+      ctx.lineWidth = 2.4 * unit
+      ctx.beginPath()
+      ctx.ellipse(fish.x, y, 22 * unit + glowPulse, 17 * unit + glowPulse, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.strokeStyle = '#fff6b0aa'
+      ctx.lineWidth = 1.2 * unit
+      ctx.beginPath()
+      ctx.ellipse(fish.x, y, 26 * unit + glowPulse, 20 * unit + glowPulse, 0, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.restore()
     }
     if (run.stage && !fish.power && (hazard || fish.visitor)) {
       itemBadge(ctx, fish.x, y, unit, hazard)

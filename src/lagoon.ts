@@ -388,17 +388,19 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
       mesh = batch.build(scene, material)
     }
     await material.forceCompilationAsync(mesh)
-    if (signal.aborted) return
+    if (signal.aborted || pass.lost) return
     const atlas = document.createElement('canvas')
     atlas.width = 512
     atlas.height = 8 * 128
     const ctx = atlas.getContext('2d')!
     for (let row = 0; row < 7; row += 5) {
+      if (signal.aborted || pass.lost) return
       scene.activeCamera!.orthoTop = 8 - row * 4
       scene.activeCamera!.orthoBottom = -12 - row * 4
       scene.render(false)
       ctx.drawImage(pass.canvas, 0, row * 128)
     }
+    if (signal.aborted || pass.lost) return
     pass.updated = -Infinity
     pass.scene.render(false)
     bakeTractorLight(ctx)
@@ -409,7 +411,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
   }
 }
 
-export function createLagoon() {
+export function createLagoon(onRestore?: () => void) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 640
@@ -424,10 +426,28 @@ export function createLagoon() {
     const abort = new AbortController()
     let models: Map<string, Mesh> | null = null
     let loading = false
-    let current: FishingRun
-    const pass = {
-      atlas: undefined as HTMLCanvasElement | undefined,
-      voyage: null as FishingRun | null,
+    let current: FishingRun | undefined
+    const pass: {
+      atlas: HTMLCanvasElement | undefined
+      voyage: FishingRun | null
+      onRestore?: () => void
+      select(run: FishingRun): void
+      canvas: HTMLCanvasElement
+      scene: Scene
+      material: ShaderMaterial
+      mesh: Mesh
+      loaded: boolean
+      ready: boolean
+      lost: boolean
+      updated: number
+      night: boolean
+      struggle: boolean
+      poseKey: number
+      dispose(): void
+    } = {
+      atlas: undefined,
+      voyage: null,
+      onRestore,
       select(run: FishingRun) {
         current = run
         pass.voyage = null
@@ -440,20 +460,34 @@ export function createLagoon() {
           void loadVoyage(scene, material, abort.signal).then(result => {
             if (!result || abort.signal.aborted) return
             models = result
-            pass.select(current)
+            if (current) pass.select(current)
           }).catch(() => { loading = false })
         }
       },
       canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false,
       lost: false, updated: -Infinity, night: false, struggle: false, poseKey: -1,
       dispose() {
+        pass.onRestore = undefined
+        lostObs.remove()
+        restoredObs.remove()
         abort.abort()
         scene.dispose()
         engine.dispose()
       },
     }
-    engine.onContextLostObservable.add(() => { pass.lost = true })
-    engine.onContextRestoredObservable.add(() => { pass.lost = false; pass.updated = -Infinity })
+    const lostObs = engine.onContextLostObservable.add(() => {
+      pass.lost = true
+      pass.ready = false
+      pass.updated = -Infinity
+    })
+    const restoredObs = engine.onContextRestoredObservable.add(() => {
+      pass.lost = false
+      pass.ready = false
+      pass.updated = -Infinity
+      pass.poseKey = -1
+      if (current) pass.select(current)
+      pass.onRestore?.()
+    })
     void loadSchool(scene, material, abort.signal).then(mesh => {
       if (!mesh || abort.signal.aborted) return
       pass.mesh.dispose()
