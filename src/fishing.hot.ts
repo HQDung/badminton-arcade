@@ -1,4 +1,5 @@
 import type { Gear } from './fishingRods'
+import { fishPersonality } from './fishPersonality'
 import { powerAvailable, takePower, swimTime, type Power, type Slot } from './fishingPowers.hot'
 import { needsRecast, preparePull, requiredPull, tickLine } from './voyageBoss.hot'
 import { bossSwimX, pinDuration, current, missionSide, openTarget, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
@@ -81,6 +82,8 @@ export const fishingEvents = ['rush', 'current', 'chest', 'gold', 'clock', 'shar
 export type FishingEvent = typeof fishingEvents[number]
 export type Rod = 'bamboo' | 'motor' | 'precision'
 export type Spot = 'sea' | 'pond' | 'river' | 'night'
+export const weathers = ['clear', 'breeze', 'rain', 'mist'] as const
+export type Weather = typeof weathers[number]
 export type Fish = { power?: Power; appearsAt?: number; radius?: number; species?: string; lane?: number; tool?: Tool; luredUntil?: number; rare?: boolean; unlock?: number; visitor?: boolean; cm?: number; kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
 export type FestivalReturn = 'cheer' | 'splash'
 
@@ -119,6 +122,7 @@ export type FishingRun = {
   seed: number
   limit: number
   spot: Spot
+  weather: Weather
   rod: Rod
   events: readonly [FishingEvent, FishingEvent]
   eventIndex: number
@@ -152,6 +156,12 @@ export type FishingRun = {
   missSide: number
   missGap: number
   guided: boolean
+  pullWeight?: number
+  releasedAt?: number
+  settleAt?: number
+  settleMs?: number
+  settleX?: number
+  settleY?: number
   held: boolean
   fightAt: number
   landAt: number
@@ -217,6 +227,8 @@ function startFight(run: FishingRun, hooked: Fish) {
   }
   run.releaseGrade = null
   run.lessonWait = 0
+  run.releasedAt = undefined
+  run.settleAt = undefined
   run.fightAt = run.motion
   run.beatAt = run.motion + (run.guided ? 2300 : biteMs)
   if (!voyage?.rehookUntil && !voyage?.resumePull) run.pulled = run.slips = run.beats = run.cleanBeats = 0
@@ -673,9 +685,14 @@ function finishCatch(run: FishingRun, fish: Fish) {
     return
   }
   if (run.stage && isGiant(fish.kind)) {
+    fish.readyAt = Infinity
     run.bossLanded = true
     run.caught = null
     run.dockReaction = 'cheer'
+    run.feedback = fish.kind
+    run.feedbackAt = run.motion
+    run.phase = 'celebrate'
+    resetLine(run)
     return
   }
   if (run.practice && catchTypes[fish.kind].points > 0) {
@@ -898,6 +915,7 @@ function moveFreeFish(run: FishingRun) {
 }
 
 function positionBoss(run: FishingRun, strain: number, remaining: number) {
+  const profile = fishPersonality(run, run.caught)
   const progress = run.stage
     ? Math.min(0.79, run.pulled / (fishingPullGoal(run) * 1.3), (run.cleanBeats + 0.65) / pullCount(run))
     : Math.min(0.79, run.pulled / 1500)
@@ -909,23 +927,41 @@ function positionBoss(run: FishingRun, strain: number, remaining: number) {
   const out = Math.max(0, run.distance * (1 - progress * tension) * remaining + strain)
   let tug = 0
   let dive = 0
+  if (age < 0 && remaining === 1) {
+    // Wind-up coil before each surge so the player reads weight and direction.
+    const coil = Math.sin(Math.min(Math.PI, (run.motion - run.fightAt) / 260))
+    dive = 20 * profile.windup * coil
+    tug = (run.beats % 2 ? 1 : -1) * 18 * profile.windup * coil
+  }
   switch (run.stage) {
-    case 4: tug = 38 * Math.sin(run.motion / 215); break
-    case 8:
-      dive = surge * (48 + 12 * run.cleanBeats)
-      tug = 18 * Math.sin(run.motion / 250)
+    case 4:
+      tug += (48 + 14 * run.cleanBeats) * Math.sin(run.motion / 195) * profile.tug
+      dive += 28 * surge * profile.dive
       break
-    case 12: tug = (run.beats % 2 ? -1 : 1) * 95 * surge + 24 * Math.sin(run.motion / 135); break
+    case 8:
+      dive += surge * (48 + 12 * run.cleanBeats)
+      tug += 18 * Math.sin(run.motion / 250)
+      break
+    case 12:
+      tug += ((run.beats % 2 ? -1 : 1) * 95 * surge + 24 * Math.sin(run.motion / 135)) * profile.tug
+      break
     case 16:
-      tug = (35 + 9 * run.cleanBeats) * Math.sin(age * Math.PI / 400)
-      dive = 22 * Math.sin(age * Math.PI / 200)
+      tug += (35 + 9 * run.cleanBeats) * Math.sin(age * Math.PI / 400)
+      dive += 22 * Math.sin(age * Math.PI / 200)
+      break
+    case 0:
+      tug += (run.beats % 2 ? -1 : 1) * 44 * profile.tug * Math.sin(run.motion / (190 - 40 * profile.weight))
+      dive += 36 * profile.dive * surge
       break
   }
   if (run.voyage) {
     const side = run.beats % 2 ? -1 : 1
     const arc = Math.sin(Math.PI * Math.max(0, age) / fightCycle(run))
     switch (run.stage) {
-      case 20: tug = side * 105 * surge; break
+      case 20:
+        tug += side * 105 * surge
+        dive += 44 * surge * profile.dive
+        break
       case 24: dive = 60 * surge - 25 * arc; break
       case 28: dive = 42 * Math.sin(age / 325); break
       case 32: tug = side * 88 * arc; break
@@ -959,6 +995,7 @@ function positionBoss(run: FishingRun, strain: number, remaining: number) {
   const weight = Math.min(1, out / 140)
   const margin = run.voyage ? 84 : 0
   run.hookX = Math.max(margin, Math.min(fishingWidth - margin, rodX + Math.sin(run.angle) * out + tug * weight))
+  run.pullWeight = Math.min(1, Math.hypot(tug, dive) * weight / 100)
   run.hookY = rodY + Math.cos(run.angle) * out + dive * weight
 }
 
@@ -998,7 +1035,7 @@ function updateFishing(run: FishingRun, delta: number) {
     if (fighting && firstRelease(run) && run.held && !run.releaseGrade && age > releaseAt(run)) {
       run.beatAt += delta
       run.lessonWait += delta
-    } else if (!paused && (!fighting || age <= originalCycle(run))) {
+    } else if (!paused && run.phase !== 'celebrate' && (!fighting || age <= originalCycle(run))) {
       run.elapsed = Math.min(run.limit, run.elapsed + delta)
     }
   }
@@ -1053,8 +1090,18 @@ function updateFishing(run: FishingRun, delta: number) {
   }
   if (run.phase === 'fight') {
     moveFreeFish(run)
+    const beat = run.beats
     updateFight(run, delta)
     if (run.phase === 'fight') {
+      // Contact coordinates are finalized after startFight. Sample them before the first tug.
+      const contact = run.settleAt === undefined
+      const firstPull = run.settleAt === run.fightAt && run.motion > run.beatAt
+      if (run.stage && (contact || firstPull || run.beats !== beat)) {
+        run.settleAt = contact ? run.fightAt : firstPull ? run.beatAt : run.motion
+        run.settleMs = contact || firstPull ? 180 : 360
+        run.settleX = run.hookX
+        run.settleY = run.hookY
+      }
       const strain = fishingFightCue(run) === 'release' ? 12 * Math.sin((run.motion - run.beatAt) / 130) : 0
       positionBoss(run, strain, 1)
     }
@@ -1277,11 +1324,38 @@ export function stepFishing(run: FishingRun, delta: number) {
     updateFishing(run, stepMs)
     if (run.stage) {
       const noPins = run.stage === 30 && run.voyage?.pins === 0 && run.motion >= run.voyage.until && run.phase === 'aim'
-      if (noPins || pondStars(run) || (run.elapsed >= run.limit && (!run.caught || run.phase === 'fight'))) {
+      if (noPins || (pondStars(run) && run.phase !== 'celebrate') || (run.elapsed >= run.limit && run.phase !== 'celebrate' && (!run.caught || run.phase === 'fight'))) {
         run.phase = 'done'
         run.caught = null
         run.held = false
       }
     } else if (run.phase === 'aim' && run.started) updateSchool(run)
   }
+}
+
+// Presentation only. Delays sample the same motion clock even after a dropped frame.
+export function lineLoad(run: FishingRun, delay = 0): number {
+  const now = run.motion - delay
+  if (run.phase === 'celebrate' || run.feedback === 'escaped' && !run.caught) {
+    const age = Math.max(0, now - run.feedbackAt)
+    return Math.exp(-age / 145) * Math.cos(age / 52)
+  }
+  if (!run.caught) return 0
+  if (run.phase === 'land') {
+    const lift = Math.min(1, Math.max(0, (now - run.landAt) / 260))
+    return .18 + .58 * lift * lift * (3 - 2 * lift)
+  }
+  if (run.phase !== 'fight') return .28 + .12 * Math.sin(now / 48)
+  const age = Math.max(0, now - run.fightAt)
+  const cue = fishingFightCue(run)
+  if (cue === 'bite') return .38 + .85 * Math.sin(Math.min(Math.PI, age / 95))
+  if (!run.held && run.releasedAt !== undefined && now >= run.releasedAt) {
+    const free = now - run.releasedAt
+    return .18 + (cue === 'release' ? .92 : .46) * Math.exp(-free / 175) * Math.cos(free / 57)
+  }
+  if (cue === 'release') return run.strained ? 1.24 : 1.08 + .12 * Math.sin(now / 32)
+  const profile = fishPersonality(run, run.caught)
+  const period = run.caught.kind === 'tuna' ? 66 : run.caught.kind === 'whale' ? 201 : Math.round(135 - 35 * profile.weight)
+  const surge = Math.sin((now - run.beatAt) / period + run.beats)
+  return (run.held ? .42 + .12 * profile.weight : .18) + .18 * (run.pullWeight ?? 0) + (.25 + .12 * profile.weight) * surge * surge + (bossWarning(run) ? .28 : 0)
 }

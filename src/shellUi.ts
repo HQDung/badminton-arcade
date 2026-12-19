@@ -5,6 +5,7 @@
 export type ShellOverlay =
   | 'racePause'
   | 'raceResult'
+  | 'raceEntry'
   | 'onboard'
   | 'menu'
   | 'arcade'
@@ -23,6 +24,7 @@ export type ShellState = {
   raceRunning?: boolean
   racePaused?: boolean
   raceResult?: boolean
+  raceEntry?: boolean
   onboard?: boolean
   courtMenu?: boolean
   pvp?: boolean
@@ -68,6 +70,7 @@ export type ShellChrome = {
 const priority: readonly ShellOverlay[] = [
   'racePause',
   'raceResult',
+  'raceEntry',
   'onboard',
   'menu',
   'arcade',
@@ -86,8 +89,9 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   const open: ShellOverlay[] = []
   if (state.racePaused) open.push('racePause')
   if (state.raceResult && !state.raceRunning) open.push('raceResult')
+  if (state.raceEntry && !state.raceRunning) open.push('raceEntry')
   // The first-run welcome only appears while walking with nothing else open.
-  if (state.onboard && !state.racePaused && !state.raceResult) open.push('onboard')
+  if (state.onboard && !state.racePaused && !state.raceResult && !state.raceEntry) open.push('onboard')
   if (state.menu) open.push('menu')
   if (state.arcade) open.push('arcade')
   if (state.wallet) open.push('wallet')

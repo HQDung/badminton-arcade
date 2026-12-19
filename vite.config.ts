@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import type { Plugin } from 'vite'
 
 function preloadCourtChunk(): Plugin {
@@ -30,4 +30,5 @@ function preloadCourtChunk(): Plugin {
 export default defineConfig({
   server: { proxy: { '/ws': { target: 'ws://127.0.0.1:8787', ws: true } } },
   plugins: [preloadCourtChunk()],
+  test: { setupFiles: ['./src/testSetup.ts'] },
 })

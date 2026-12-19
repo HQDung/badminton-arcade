@@ -1,4 +1,5 @@
 import { copyFor, defaultLocale, pvpServerErrorText, type Copy, type PvpServerError } from './i18n'
+import { isValidRoomCode4, normalizeRoomCode4 } from './multiplayer/protocol'
 import { singlesGate, type Point } from './walkmap'
 
 export type CourtMenuStep = 'closed' | 'mode' | 'pvp'
@@ -40,37 +41,44 @@ export function pvpMessageText(message: PvpMessage, text: Copy = copyFor[default
 
 export const gateApproachRadius = 1.15
 
-export function normalizeRoomCode(raw: string): string {
-  return raw.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 8)
-}
-
-export function isValidRoomCode(code: string): boolean {
-  return code.length >= 3 && code.length <= 8
-}
-
-export function parseRoomParam(search: string): string | undefined {
+function normalizedRoomParam(search: string): string | undefined {
   const params = new URLSearchParams(search)
   const raw = params.get('room')
   if (!raw) return undefined
-  const normalized = normalizeRoomCode(raw.trim())
-  return isValidRoomCode(normalized) ? normalized : undefined
+  return normalizeRoomCode4(raw.trim())
+}
+
+export function parseRoomParam(search: string): string | undefined {
+  const normalized = normalizedRoomParam(search)
+  if (normalized === undefined) return undefined
+  return isValidRoomCode4(normalized) ? normalized : undefined
 }
 
 export function initialCourtMenu(search: string): CourtMenuState {
-  const room = parseRoomParam(search)
-  if (room) {
+  const normalized = normalizedRoomParam(search)
+  if (normalized === undefined) {
     return {
-      step: 'pvp',
-      roomCode: room,
+      step: 'closed',
+      roomCode: '',
       pvpStatus: 'idle',
-      pvpMessage: { kind: 'filledIn', code: room },
+      pvpMessage: '',
     }
   }
+  if (isValidRoomCode4(normalized)) {
+    return {
+      step: 'pvp',
+      roomCode: normalized,
+      pvpStatus: 'idle',
+      pvpMessage: { kind: 'filledIn', code: normalized },
+    }
+  }
+  // A present but unjoinable invite link still opens the 1v1 menu, with
+  // the normalized code filled in and the invalid-code message shown.
   return {
-    step: 'closed',
-    roomCode: '',
+    step: 'pvp',
+    roomCode: normalized,
     pvpStatus: 'idle',
-    pvpMessage: '',
+    pvpMessage: { kind: 'invalidCode' },
   }
 }
 

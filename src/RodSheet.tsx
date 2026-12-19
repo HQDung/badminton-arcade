@@ -2,7 +2,7 @@ import { previewRod } from './rodArt.hot'
 import { rewardStages, stageNumber } from './adventure'
 import { fishingCopy, type Locale } from './fishingI18n'
 import { useEffect, useRef, useState } from 'react'
-import { rods, rodCells, rodRequirements, type Gear } from './fishingRods'
+import { nextRod, rods, rodCells, rodRequirements, type Gear } from './fishingRods'
 
 export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: string, fallback: string }) {
   return <i aria-hidden="true" className="gear-icon"
@@ -11,8 +11,8 @@ export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: st
   </i>
 }
 
-export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced, locale = 'en' }: {
-  equipped: Gear, atlas: string, stage: number, close(): void, apply(skin: number): void
+export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, reduced, locale = 'en' }: {
+  badges: readonly number[], equipped: Gear, atlas: string, stage: number, close(): void, apply(skin: number): void
   image?: HTMLCanvasElement, reduced: boolean, locale?: Locale
 }) {
   const copy = fishingCopy(locale)
@@ -68,6 +68,7 @@ export function RodSheet({ equipped, atlas, stage, close, apply, image, reduced,
       {nextIdx >= 0 ? copy.rods.nextUnlock(rods[nextIdx], nextStage) : copy.rods.allUnlocked}
     </small>
     <footer>
+      <small>Style only · {nextRod(badges, equipped.count)}</small>
       <button className="primary" onClick={() => apply(skin)}>{copy.buttons.equip}</button>
     </footer>
   </dialog>

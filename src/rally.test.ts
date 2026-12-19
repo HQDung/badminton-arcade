@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { hitWindow, isPerfect, judge, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Side } from './game'
 import { scoreMultiplier } from './feel'
-import { autoDepthTarget, brunoUnlockScore, brunoUnlockStreak, chainGoal, clutchZoneRatio, contactSpacing, fireSmashChargeMax, goodWindowFloor, guidedReceive, hasFireSmashCue, inRacketReach, incomingContact, isClutchTiming, isGiantShuttle, lineCallAt, makeRallyMatch, missedRally, missReason, openCornerLesson,
-  perfectWindowFloor, predictionFloorPoint, pressureStreakStart, quickPlayGoal, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
+import { autoDepthTarget, brunoUnlockScore, brunoUnlockStreak, chainGoal, clutchZoneRatio, contactSpacing, fireSmashChargeMax, guidedReceive, hasFireSmashCue, inRacketReach, incomingContact, isClutchTiming, isGiantShuttle, lineCallAt, makeRallyMatch, missedRally, missReason, openCornerLesson,
+  predictionFloorPoint, quickPlayGoal, rallyContact, rallyCue, rallyShuttle, rallySpeedDecay, rallySpeedFloor, rallySpeedScale,
   receiveDepth, receiverDepths, receiverPosition, receiveSpacing, receiveX, releaseAt, returnLaunchAt, rivalUnlocked, runGoals, serveWalkProgress, splitStepTarget,
-  streakTimingWindows, swingRecoveryMs, lifeLossPauseMs, opponentZ } from './rally'
+  swingRecoveryMs, lifeLossPauseMs, opponentZ } from './rally'
+import { goodWindowFloor, perfectWindowFloor, pressureStreakStart, streakTimingWindows } from './timingWindows'
 
 const other = (side: Side): Side => side === 'left' ? 'right' : 'left'
 

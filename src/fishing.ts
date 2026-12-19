@@ -3,7 +3,7 @@ import { stageNumber } from './adventure'
 import { powers, type Power } from './fishingPowers.hot'
 import { markSurfacing } from './voyage.hot'
 import { pondStages, regions, regionSize } from './pond.hot'
-import { fishingEvents, fishingTime, type Rod, type Spot, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+import { fishingEvents, fishingTime, weathers, type Rod, type Spot, type Weather, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
 // Share extra portrait height with the pier. Keep the sunset inside the crop.
 export function fishingShoreScale(availableHeight: number) {
@@ -32,6 +32,41 @@ export function readRecords(value: string | null): FishRecords {
   return records
 }
 
+export const weatherNames: Record<Weather, string> = {
+  clear: 'Clear Sky',
+  breeze: 'Tailwind',
+  rain: 'Rain Shower',
+  mist: 'Silver Mist',
+}
+
+export const prismWeatherBySpot: Record<Spot, Weather> = {
+  pond: 'rain',
+  sea: 'breeze',
+  river: 'clear',
+  night: 'mist',
+}
+
+export function spotWeather(seed: number, spot: Spot): Weather {
+  const spotShift = spot === 'pond' ? 0 : spot === 'sea' ? 1 : spot === 'river' ? 2 : 3
+  const mixed = (Math.imul((seed >>> 0) + spotShift * 7919, 2654435761) >>> 28) & 3
+  return weathers[mixed]
+}
+
+export function nextWeatherSeed(spot: Spot, avoid: Weather, randomSeed: () => number = () => Math.floor(Math.random() * 2 ** 32)): number {
+  let seed = randomSeed() >>> 0
+  for (let i = 0; i < 32 && spotWeather(seed, spot) === avoid; i++) {
+    seed = randomSeed() >>> 0
+  }
+  while (spotWeather(seed, spot) === avoid) {
+    seed = (seed + 1) >>> 0
+  }
+  return seed
+}
+
+export function prismConditionMet(run: Pick<FishingRun, 'stage' | 'spot' | 'weather'>): boolean {
+  return !run.stage && run.weather === prismWeatherBySpot[run.spot]
+}
+
 export function makeFishingRun(seed: number, festival: FestivalProgress = { motor: false, album: 0 }, spot: Spot = 'sea', rod: Rod = festival.motor ? 'motor' : 'bamboo'): FishingRun {
   let state = seed >>> 0
 
@@ -44,6 +79,8 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     return { kind, cm, readyAt: 0, x: center + span * Math.sin(offset), y, center, span, speed, offset, direction: Math.cos(offset) >= 0 ? 1 : -1 }
   }
 
+  const weather = spotWeather(seed, spot)
+  const prismReady = weather === prismWeatherBySpot[spot]
   const first = (seed >>> 0) % fishingEvents.length
   const second = (first + 1 + ((seed >>> 8) % (fishingEvents.length - 1))) % fishingEvents.length
   const giant = !(festival.album & 1) ? 'grouper' : !(festival.album & 2) ? 'balloon'
@@ -51,7 +88,7 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     : (['grouper', 'balloon', 'tuna', 'whale'] as const)[seed >>> 0 & 3]
   return {
     slots: [null, null], magnetCasts: 0, iceUntil: 0, turboUntil: 0, pauseUntil: 0, castMotion: 0,
-    stage: 0, bossLanded: false, lostGrip: false, perfects: 0, perfect: false, magnet: false, reelSpeed: 0, rareCaught: false, seed, spot, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
+    stage: 0, bossLanded: false, lostGrip: false, perfects: 0, perfect: false, magnet: false, reelSpeed: 0, rareCaught: false, seed, spot, weather, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
     events: [fishingEvents[first], fishingEvents[second]], eventIndex: 0, event: null, eventEnd: 0,
     limit: fishingTime, lastSize: 0, puffed: false,
     festival, dockReaction: null, orderAt: -Infinity, frenzyUntil: 0, awarded: 0, order: orders[(seed >>> 0) % orders.length], bestCombo: 0, combo: 0, lastCatch: null, missSide: 0, missGap: Infinity, held: false, fightAt: 0, landAt: 0, beatAt: 0, pulled: 0, beatPull: 0, releaseGrade: null, lessonWait: 0, slack: 0, beats: 0, cleanBeats: 0, slips: 0, strained: false,
@@ -67,7 +104,7 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     fish: [
       fish('minnow', 191, 155, 0.00063, -0.04),
       fish('minnow', 218, 133, 0.00064, -1.88),
-      fish('puffer', 284, 164, 0.00087),
+      { ...fish('puffer', 284, 164, 0.00087), ...(prismReady ? { rare: true } : {}) },
       fish('boot', 252, 149, 0.00041, 1.3),
       fish('minnow', 164, 92, 0.00061, 1.24, 362),
       fish('puffer', 388, 209, 0.00076),
@@ -138,6 +175,7 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number,
   run.limit = level.seconds * 1000
   run.guided = run.anchor = false
   const pool = run.fish
+  for (const item of pool) delete item.rare
   const pace = level.coast ? (1.16 + (area - 4) * 0.022 + (level.coast.pace - 1) * 0.4) * (level.metric === 'combo' ? 0.86 : 1)
     : regions[area].pace * (level.metric === 'combo' ? 0.82 : 1)
   function lane(kind: CatchKind, y: number, speed: number, span: number): Fish {

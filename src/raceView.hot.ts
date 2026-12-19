@@ -47,3 +47,106 @@ export function samplePush(distance: number, speed: number, boost: boolean, redu
   pushPose.shoulder = Math.atan2(-forward, down) + bend
   pushPose.elbow = -2 * bend
 }
+
+// Extended kart-race rig pose (zero allocations).
+export const racerRigPose = {
+  leanX: 0,
+  leanZ: 0,
+  yawOffset: 0,
+  pitchOffset: 0,
+  squashY: 1,
+  leftShoulder: 0,
+  leftElbow: 0,
+  rightShoulder: 0,
+  rightElbow: 0,
+}
+
+export function sampleRacerRig(
+  distance: number,
+  speed: number,
+  boost: boolean,
+  reduced: boolean,
+  carveSign: number,
+  carveActive: boolean,
+  wobbleLeftSec: number,
+  rumbleClock: number,
+  trickLeftSec: number,
+  pushOffLeftSec: number,
+  finishPlace: number,
+) {
+  samplePush(distance, speed, boost, reduced)
+  racerRigPose.leanX = pushPose.lean
+  racerRigPose.leanZ = 0
+  racerRigPose.yawOffset = 0
+  racerRigPose.pitchOffset = 0
+  racerRigPose.squashY = 1
+  const baseShoulder = pushPose.shoulder - pushPose.lean
+  racerRigPose.leftShoulder = baseShoulder
+  racerRigPose.leftElbow = pushPose.elbow
+  racerRigPose.rightShoulder = baseShoulder
+  racerRigPose.rightElbow = pushPose.elbow
+
+  if (reduced) return
+
+  if (finishPlace > 0) {
+    if (finishPlace === 1) {
+      racerRigPose.leanX = -0.12
+      racerRigPose.leftShoulder = -2.6
+      racerRigPose.leftElbow = -0.2
+      racerRigPose.rightShoulder = -2.6
+      racerRigPose.rightElbow = -0.2
+    } else if (finishPlace <= 3) {
+      const clap = Math.sin(rumbleClock * 12) * 0.25
+      racerRigPose.leftShoulder = -0.9 + clap
+      racerRigPose.leftElbow = -1.1
+      racerRigPose.rightShoulder = -0.9 - clap
+      racerRigPose.rightElbow = -1.1
+    }
+    return
+  }
+
+  if (pushOffLeftSec > 0) {
+    racerRigPose.leanX = 0.24
+    racerRigPose.pitchOffset = 0.087
+    racerRigPose.leftShoulder = 0.45
+    racerRigPose.rightShoulder = 0.45
+  } else if (boost && speed > 4.5) {
+    racerRigPose.pitchOffset = 0.055
+  }
+
+  if (carveActive && carveSign !== 0) {
+    // Lean 15 deg into the turn; inside arm drags on the rim, outside arm pushes.
+    racerRigPose.leanZ = carveSign * 0.26
+    if (carveSign > 0) {
+      racerRigPose.rightShoulder = 0.25
+      racerRigPose.rightElbow = -0.45
+    } else {
+      racerRigPose.leftShoulder = 0.25
+      racerRigPose.leftElbow = -0.45
+    }
+  }
+
+  if (trickLeftSec > 0) {
+    if (trickLeftSec > 0.1) {
+      racerRigPose.pitchOffset = 0.15
+      racerRigPose.leftShoulder = -2.45
+      racerRigPose.leftElbow = -0.22
+      racerRigPose.rightShoulder = -2.45
+      racerRigPose.rightElbow = -0.22
+    } else {
+      // Landing squash for the last 0.1 s.
+      racerRigPose.squashY = 0.9
+    }
+  }
+
+  if (wobbleLeftSec > 0) {
+    // 30 deg yaw shake (~0.52 rad).
+    racerRigPose.yawOffset = Math.sin(wobbleLeftSec * 22) * 0.52
+    racerRigPose.leanZ += Math.sin(wobbleLeftSec * 16) * 0.18
+  }
+
+  if (rumbleClock > 0 && speed > 1.5) {
+    // 12 Hz kerb vibration.
+    racerRigPose.leanZ += Math.sin(rumbleClock * 12 * Math.PI * 2) * 0.045
+  }
+}

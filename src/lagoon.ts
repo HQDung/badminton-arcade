@@ -175,7 +175,7 @@ export function configureLagoon(scene: Scene, gear = false) {
   scene.activeCamera = camera
   const material = new ShaderMaterial('Sunset lacquer', scene, lagoonShader, {
     defines: gear ? ['#define GEAR_ATLAS'] : [],
-    attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick'],
+    attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick', 'bossStyle'],
   })
   return material
 }

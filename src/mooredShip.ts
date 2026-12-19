@@ -1,17 +1,29 @@
 import { Matrix } from '@babylonjs/core/Maths/math.vector'
 import { tintMesh } from './stadiumBowl'
 import { vector } from './geometry'
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import type { makeGeometry } from './geometry'
 import shipUrl from './assets/club/wooden-court-ship.glb?url&no-inline'
 
 // Meters below the asset's deck pivot, shared by the lobby and match.
 export const shipWaterline = -2.84
+
+// Run after the first drawn frame and out of the load path: the procedural
+// hull stays on screen until the glTF model is ready, and its loader is only
+// fetched when the ship itself loads.
+function afterFirstPaint(scene: Scene, task: () => void) {
+  scene.onAfterRenderObservable.addOnce(() => {
+    if (scene.isDisposed) return
+    const idle = (globalThis as {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
+    }).requestIdleCallback
+    if (typeof idle === 'function') idle(task, { timeout: 4000 })
+    else setTimeout(task, 600)
+  })
+}
 
 export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnType<typeof makeGeometry>, changed: () => void) {
   const root = new TransformNode('moored ship', scene)
@@ -119,23 +131,29 @@ export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnTy
   // The simplified hull has a different stepped profile.
   endTrim.setEnabled(false)
 
-  void LoadAssetContainerAsync(shipUrl, scene, { pluginExtension: '.glb' }).then((asset) => {
-    if (scene.isDisposed) {
-      asset.dispose()
-      return
-    }
-    asset.addAllToScene()
-    for (const node of asset.rootNodes) node.parent = root
-    for (const mesh of asset.meshes) mesh.isPickable = false
-    const planks = asset.materials.find(material => material.name === 'plank') as PBRMaterial | undefined
-    if (planks) planks.roughness = 0.76
-    const lamp = asset.materials.find((material) => material.name === 'lantern_core') as PBRMaterial | undefined
-    lamp?.emissiveColor.copyFromFloats(1, 0.53, 0.15)
-    fallback.setEnabled(false)
-    endTrim.setEnabled(true)
-    changed()
-  }).catch((error) => {
-    if (!scene.isDisposed) console.warn('Forma moored ship unavailable.', error)
+  const lifetime = new AbortController()
+  scene.onDisposeObservable.addOnce(() => lifetime.abort())
+  afterFirstPaint(scene, () => {
+    void import('./loadGlb')
+      .then(({ loadGlb }) => loadGlb(scene, shipUrl, lifetime.signal))
+      .then((asset) => {
+        if (scene.isDisposed || lifetime.signal.aborted) {
+          asset.dispose()
+          return
+        }
+        asset.addAllToScene()
+        for (const node of asset.rootNodes) node.parent = root
+        for (const mesh of asset.meshes) mesh.isPickable = false
+        const planks = asset.materials.find(material => material.name === 'plank') as PBRMaterial | undefined
+        if (planks) planks.roughness = 0.76
+        const lamp = asset.materials.find((material) => material.name === 'lantern_core') as PBRMaterial | undefined
+        lamp?.emissiveColor.copyFromFloats(1, 0.53, 0.15)
+        fallback.setEnabled(false)
+        endTrim.setEnabled(true)
+        changed()
+      }).catch((error) => {
+        if (!scene.isDisposed && !lifetime.signal.aborted) console.warn('Forma moored ship unavailable.', error)
+      })
   })
   return root
 }

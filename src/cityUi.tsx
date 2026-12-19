@@ -10,17 +10,7 @@ import {
   type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampBook, type StampId, type Wallet,
 } from './cityGame'
-
-const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau']
-const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay', 'cu-an', 'cu-tap', 'cu-che'])
-
-// True when this stop's own action pill is supplied by CityUi; everywhere else
-// (nursing home, race track, the stroll-by neighbourhood stop, open street)
-// App renders the one context pill.
-export function cityStopHasAction(stop: CityStop | null): boolean {
-  return stop !== null && (shopStops.includes(stop) || activityStops.includes(stop) || npcStops.has(stop))
-}
+import { shopStops, activityStops, npcStops } from './cityStops'
 
 type CityUiProps = {
   stop: CityStop | null
