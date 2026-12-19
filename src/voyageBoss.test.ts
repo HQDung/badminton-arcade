@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { pondRun } from './fishing'
-import { lineLoad, diveMs, tapBoss, castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing } from './fishing.hot'
+import { lineLoad, diveMs, tapBoss, bossFeint, castFishing, fightCycle, fishingAimTarget, fishingFightCue, fishingRadius, stepFishing, rehookDuration, rehookZone, weakpointX, rodX, rodY } from './fishing.hot'
 import { pondStars } from './pond.hot'
 import { bossSwimX, pinDuration, useTool } from './voyage.hot'
 import { requiredPull, upcomingPull } from './voyageBoss.hot'
@@ -12,6 +12,8 @@ function fight(stage: number, seed = 10) {
   const boss = run.fish[0]
   boss.offset = boss.speed = 0
   run.fish = [boss]
+  const tx = weakpointX(run, boss, 320, boss.direction)
+  if (tx !== 320) run.angle = Math.atan2(tx - rodX, boss.y - rodY)
   castFishing(run)
   stepFishing(run, 1000)
   expect(run.phase).toBe('fight')
@@ -76,12 +78,15 @@ it.each([20, 48, 56, 68, 76, 92, 100])('keeps two pulls on tap and one on timeou
     expect(castFishing(run)).toBe(false)
     stepFishing(run, 10)
     expect(run.elapsed).toBe(elapsed)
-    expect(run.voyage!.rehookUntil - run.motion).toBe(5000)
+    const dur = rehookDuration(run)
+    expect(run.voyage!.rehookUntil - run.motion).toBe(dur)
     expect(tapBoss(run, 200, 0, 1)).toBe(false)
-    if (!timely) stepFishing(run, 5000)
-    run.angle = 0
+    if (!timely) stepFishing(run, dur)
+    else while (rehookZone(run) === 'early') stepFishing(run, 10)
+    const tx = weakpointX(run, run.fish[0], 320, run.fish[0].direction)
+    run.angle = tx !== 320 ? Math.atan2(tx - rodX, run.fish[0].y - rodY) : 0
     expect(fishingAimTarget(run)).toBe(0)
-    if (timely) expect(tapBoss(run, 30, 0, 1)).toBe(true)
+    if (timely) expect(tapBoss(run, 30, 0, 1.75)).toBe(true)
     else castFishing(run)
     stepFishing(run, 900)
     expect(run).toMatchObject({ phase: 'fight', cleanBeats: timely ? 2 : 1 })
@@ -142,7 +147,7 @@ it('does not highlight or score the striped blocker as a Perfect in stage 31', (
 it('keeps a release grace period at full heat', () => {
   const run = fight(44)
   run.held = true
-  stepFishing(run, run.voyage!.holdMs + 510)
+  stepFishing(run, run.voyage!.holdMs + 290)
   expect(run.voyage!.heat).toBe(100)
   expect(run.slips).toBe(0)
   stepFishing(run, 10)
@@ -193,7 +198,7 @@ it('withdraws the next phase warning on a slip and penalizes holding through red
   cleanPull(run)
   cleanPull(run)
   run.held = true
-  stepFishing(run, run.voyage!.holdMs + 490)
+  stepFishing(run, run.voyage!.holdMs + 290)
   expect(upcomingPull(run)).toBe(3)
   expect(run.slips).toBe(0)
   stepFishing(run, 10)
@@ -219,7 +224,7 @@ it.each([-1, 1])('stops the sweep and surfaces on the opposite reef bank (%i)', 
   expect((run.fish[0].x - 320) * side).toBeLessThan(0)
 })
 
-it.each([[250, 'perfect'], [260, 'good'], [590, 'good'], [600, null]])('grades a release after %i ms', (delay, grade) => {
+it.each([[180, 'perfect'], [220, 'perfect'], [230, null]])('grades a release on stage 20 after %i ms', (delay, grade) => {
   const run = fight(20)
   run.held = true
   stepFishing(run, run.voyage!.holdMs + Number(delay))
@@ -227,6 +232,64 @@ it.each([[250, 'perfect'], [260, 'good'], [590, 'good'], [600, null]])('grades a
   stepFishing(run, 10)
   expect(run.releaseGrade).toBe(grade)
   expect(run.slips).toBe(grade ? 0 : 1)
+})
+
+it.each([[250, 'perfect'], [260, 'good'], [300, 'good'], [315, null]])('grades a release on stage 68 after %i ms', (delay, grade) => {
+  const run = fight(68)
+  run.held = true
+  stepFishing(run, run.voyage!.holdMs + Number(delay))
+  run.held = false
+  stepFishing(run, 10)
+  expect(run.releaseGrade).toBe(grade)
+  expect(run.slips).toBe(grade ? 0 : 1)
+})
+
+it('triggers purple feint only on Ch 5+ alternating bosses (ID 36 & 88) without showing release, and never on ID 4', () => {
+  for (const stage of [36, 88]) {
+    const run = fight(stage)
+    cleanPull(run)
+    expect(run.beats).toBe(1)
+    let sawFeint = false
+    for (let t = 0; t < run.voyage!.holdMs; t += 10) {
+      if (bossFeint(run)) {
+        sawFeint = true
+        expect(fishingFightCue(run)).toBe('pull')
+      }
+      stepFishing(run, 10)
+    }
+    expect(sawFeint).toBe(true)
+  }
+  const koi = fight(4)
+  for (let b = 0; b < 2; b++) {
+    for (let t = 0; t < 1600; t += 10) {
+      expect(bossFeint(koi)).toBe(false)
+      stepFishing(koi, 10)
+    }
+  }
+})
+
+it('applies decoy penalty (-1.5s & error) on Celestial Ray ID 68 rehook and records upstream/reed drain on ID 64 & 72', () => {
+  const ray = fight(68)
+  cleanPull(ray)
+  cleanPull(ray)
+  stepFishing(ray, diveMs)
+  while (rehookZone(ray) === 'early') stepFishing(ray, 10)
+  const beforeLimit = ray.limit
+  const decoyDx = 640 - 2 * ray.fish[0].x
+  expect(tapBoss(ray, decoyDx, 0, 1.75)).toBe(false)
+  expect(ray.lastOutcome).toBe('decoy')
+  expect(ray.voyage!.errors).toBe(1)
+  expect(ray.limit).toBe(beforeLimit - 1500)
+
+  const reed = fight(72)
+  cleanPull(reed)
+  reed.held = true
+  stepFishing(reed, 500)
+  reed.held = false
+  const beforePull = reed.beatPull
+  stepFishing(reed, 200)
+  expect(reed.beatPull).toBeLessThan(beforePull)
+  expect(reed.lastOutcome).toBe('slip')
 })
 
 function checkIdlePull(run: ReturnType<typeof fight>) {
@@ -249,7 +312,8 @@ it.each([20, 48, 56, 68, 76, 92, 100])('keeps idle pull finite after rehook on b
   cleanPull(run)
   cleanPull(run)
   stepFishing(run, diveMs)
-  expect(tapBoss(run, 0, 0, 1)).toBe(true)
+  while (rehookZone(run) === 'early') stepFishing(run, 10)
+  expect(tapBoss(run, 0, 0, 1.75)).toBe(true)
   stepFishing(run, run.beatAt - run.motion)
   checkIdlePull(run)
 })
@@ -276,6 +340,8 @@ it.each([4, 12, 20, 32, 40, 48, 56, 64, 68, 76, 92, 100])('winds up from contact
   const boss = run.fish[0]
   boss.offset = boss.speed = 0
   run.fish = [boss]
+  const tx = weakpointX(run, boss, 320, boss.direction)
+  if (tx !== 320) run.angle = Math.atan2(tx - rodX, boss.y - rodY)
   castFishing(run)
   while (run.phase === 'cast') stepFishing(run, 10)
   expect(run.phase).toBe('fight')
@@ -298,7 +364,8 @@ it.each([4, 12, 20, 32, 40, 48, 56, 64, 68, 76, 92, 100])('winds up from contact
     cleanPull(resumed)
     cleanPull(resumed)
     stepFishing(resumed, diveMs)
-    expect(tapBoss(resumed, 0, 0, 1)).toBe(true)
+    while (rehookZone(resumed) === 'early') stepFishing(resumed, 10)
+    expect(tapBoss(resumed, 0, 0, 1.75)).toBe(true)
     checkStart(resumed)
   }
 })

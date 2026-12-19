@@ -108,7 +108,7 @@ it('reuses rendered frames, refreshes on a region change and falls back on conte
     const mesh = blockSchool(scene, material)
     const pass = {
       atlas: undefined, voyage: null, select() {}, canvas: {} as HTMLCanvasElement, scene, mesh, material, loaded: false, ready: false,
-      lost: false, updated: -Infinity, night: false, struggle: false, dispose: () => engine.dispose(),
+      lost: false, updated: -Infinity, poseKey: -1, night: false, struggle: false, dispose: () => engine.dispose(),
     }
     const run = pondRun(10, progress, 1)
     await material.forceCompilationAsync(mesh)
@@ -378,8 +378,8 @@ it('extends a full spring and projects a widening beam without a cable', async (
   expect(catchLift(1, .34)).toBe(1)
 })
 
-it.each([20, 24])('shows only blocked badges for availability in map %i', number => {
-  const run = pondRun(42, progress, route[number - 1])
+it.each([23, 27])('shows only blocked badges for availability in stage %i', number => {
+  const run = pondRun(42, progress, number)
   const fish = run.fish[0]
   const arc = vi.fn()
   const noop = () => {}

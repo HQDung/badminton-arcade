@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "server": "node server/index.ts",
-    "dev:server": "node --watch server/index.ts"
+    "dev:server": "node --watch server/index.ts",
+    "audit:difficulty": "node scripts/audit-difficulty.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^9.38.0",

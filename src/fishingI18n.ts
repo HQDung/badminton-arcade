@@ -391,6 +391,11 @@ const en = {
     'Fan Butterfly': { region: 'Coral Kingdom', cue: 'Time green ring between dotted reefs' },
     'Glow Squid': { region: 'Abyssal Trench', cue: 'Wait for minus shield to vanish' },
     'Sun Skipper': { region: 'Sunset Horizon', cue: 'Track rising vs falling wave leaps' },
+    'Cinder Goby': { region: 'Volcanic Vent', cue: 'Cast on green between rising vent surges' },
+    'Brass Boxfish': { region: 'Sunken Clockwork', cue: 'Lead across the tidal current or pin it still' },
+    'Veil Bannerfish': { region: 'Mirage Atoll', cue: 'Time green casts as the bannerfish glides through glare' },
+    'Scissor Gar': { region: 'Maelstrom Eye', cue: 'Lead the swift gar across storm channels' },
+    'Halo Grunt': { region: 'Starlight Sanctuary', cue: 'Track the purple shoal under vertical starlight' },
   } as Record<string, SpeciesGuideEntry>,
 }
 
@@ -763,6 +768,11 @@ const vi: typeof en = {
     'Fan Butterfly': { region: 'Vương Quốc San Hô', cue: 'Canh vòng xanh giữa hai vạch rạn' },
     'Glow Squid': { region: 'Vực Thẳm', cue: 'Chờ khiên dấu trừ tắt hẳn rồi mới thả' },
     'Sun Skipper': { region: 'Chân Trời Hoàng Hôn', cue: 'Phân biệt nhịp nhảy lên và rơi xuống' },
+    'Cinder Goby': { region: 'Khe Núi Lửa', cue: 'Thả vòng xanh giữa các nhịp bọt nhiệt dâng' },
+    'Brass Boxfish': { region: 'Đồng Hồ Chìm', cue: 'Đón đầu theo dòng chảy hoặc dùng Ghim giữ tĩnh' },
+    'Veil Bannerfish': { region: 'Đảo Ảo Ảnh', cue: 'Canh vòng xanh khi cá lướt qua ánh chói' },
+    'Scissor Gar': { region: 'Tâm Bão Xoáy', cue: 'Đón đầu cá lao nhanh qua luồng bão' },
+    'Halo Grunt': { region: 'Thánh Điện Ánh Sao', cue: 'Bám theo đàn cá tím dưới cột ánh sao' },
   },
 }
 
