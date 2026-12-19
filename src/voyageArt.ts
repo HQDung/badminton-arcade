@@ -2,13 +2,14 @@ import type { Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
 
 // Fallback while Forma loads or WebGL is unavailable. Bake only the current coast. A cell is 32 × 24 blocks, with two animation frames.
-export function bakeCoast(v: Pick<Voyage, 'coast'>) {
-  const atlas = document.createElement('canvas')
+export function paintCoastAtlas(atlas: HTMLCanvasElement, v: Pick<Voyage, 'coast'>) {
   atlas.width = 256
   atlas.height = 384
   const context = atlas.getContext('2d')
-  if (!context) return null
+  if (!context) return false
   const c = context
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.clearRect(0, 0, 256, 384)
   c.scale(4, 4)
   const ink = '#192448', white = '#fffad4', gold = '#ffc43b', red = '#ff594d', mint = '#7cffe5'
   function box(x: number, y: number, w: number, h: number, color: string) {
@@ -148,5 +149,10 @@ export function bakeCoast(v: Pick<Voyage, 'coast'>) {
     else creature(row === 3 ? 'Jellyfish' : row === 1 ? v.coast.boss : v.coast.species, frame ? 1 : -1, row === 1)
     c.restore()
   }
-  return atlas
+  return true
+}
+
+export function bakeCoast(v: Pick<Voyage, 'coast'>) {
+  const atlas = document.createElement('canvas')
+  return paintCoastAtlas(atlas, v) ? atlas : null
 }

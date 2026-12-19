@@ -26,7 +26,8 @@ import { eligibleSlotPower, powers, secondsLeft, usePower } from './fishingPower
 import type { FishingLifecycle } from './fishingPlatform'
 import { FishingHome, FishingMap, type JournalPage } from './FishingMenu'
 import { actorCell, voyageColumn } from './lagoon.hot'
-import { bakeCoast } from './voyageArt'
+import { bakeCoast, paintCoastAtlas } from './voyageArt'
+import { bindCanvasRecovery, createRecoveryController, ensureSurfaceTransform, type CanvasRecoveryHandle } from './fishingRecovery'
 import { tools } from './voyage'
 import type { Lagoon } from './lagoon'
 import { createPondLight, reflectShore } from './pondLight'
@@ -43,7 +44,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExt
 import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist, tideStreakInfo } from './fishingRetention'
 import { nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, recordsEvent, spotWeather, weatherNames, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, hasRehookDecoy, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, rodX, stepFishingFrame, twinDecoyX, waterline, type FishingRun } from './fishing.hot'
-import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
+import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
 import { bossCelebrationText, fishAudio, grantsArcadeProgress, type AudioTimbre } from './fishPersonality'
 import { projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
@@ -317,12 +318,17 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const settled = useRef<FishingRun | null>(null)
   const lagoon = useRef<Lagoon | null>(null)
   const [renderer, setRenderer] = useState<Lagoon | null>(null)
+  const [gearEpoch, setGearEpoch] = useState(0)
+  const rebuildGearRef = useRef<(() => void) | null>(null)
+  const restoreLagoonRef = useRef<(() => void) | null>(null)
+  const assetLostRef = useRef<((rebuildCaches: boolean) => void) | null>(null)
+  const assetRestoredRef = useRef<((rebuildCaches: boolean) => void) | null>(null)
   useEffect(() => {
     if (fallback2d) return
     let stopped = false
     void import('./lagoon').then(({ createLagoon }) => {
       if (!stopped) {
-        lagoon.current = createLagoon()
+        lagoon.current = createLagoon(() => restoreLagoonRef.current?.())
         selectModels()
         setRenderer(lagoon.current)
       }
@@ -331,6 +337,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       stopped = true
       lagoon.current?.dispose()
       lagoon.current = null
+      setRenderer(null)
     }
   }, [fallback2d])
   const cachedVoxel = useRef<Promise<FishingArt> | null>(null)
@@ -381,16 +388,40 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   })
   const needsGear = !!run.stage
   useEffect(() => {
-    if (!needsGear || !renderer || renderer.atlas) return
+    if (!needsGear || !renderer || renderer.atlas || renderer.lost) return
     const abort = new AbortController()
+    let atlasRec: CanvasRecoveryHandle | null = null
     void import('./lagoon').then(({ gearAtlas }) => gearAtlas(renderer, abort.signal)).then(image => {
-      if (image && !abort.signal.aborted) {
-        renderer.atlas = image
-        setAtlas(image.toDataURL())
-      }
+      if (!image || abort.signal.aborted) return
+      renderer.atlas = image
+      atlasRec = bindCanvasRecovery(image, {
+        onLost: () => {
+          if (renderer.atlas === image) renderer.atlas = undefined
+          assetLostRef.current?.(true)
+        },
+        onRestored: () => {
+          if (renderer.atlas === image) renderer.atlas = undefined
+          if (assetRestoredRef.current) assetRestoredRef.current(true)
+          else rebuildGearRef.current?.()
+        },
+      })
+      setAtlas(image.toDataURL())
+      drawNowRef.current?.()
     }).catch(() => { /* Keep the original rod and text icons. */ })
-    return () => abort.abort()
-  }, [needsGear, renderer])
+    return () => {
+      abort.abort()
+      atlasRec?.dispose()
+    }
+  }, [needsGear, renderer, gearEpoch])
+  useEffect(() => {
+    rebuildGearRef.current = () => {
+      const currentLagoon = lagoon.current
+      if (!currentLagoon || currentLagoon.lost) return
+      if (currentLagoon.atlas) currentLagoon.atlas = undefined
+      setGearEpoch(epoch => epoch + 1)
+    }
+    return () => { rebuildGearRef.current = null }
+  }, [])
   const selectModels = useEffectEvent(() => lagoon.current?.select(run))
   useEffect(() => { selectModels() }, [run])
   const stage = pondStages[run.stage - 1]
@@ -578,7 +609,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (!surface || !context) return
     const inkLayer = stage?.hazard === 'boot' ? document.createElement('canvas').getContext('2d') : null
     const ctx = context
-    const light = run.stage && !reduced && !fallback2d ? createPondLight(run.spot) : null
+    let lightReflected: FishingArt['shore'] | undefined
+    const light = run.stage && !reduced && !fallback2d
+      ? createPondLight(run.spot, () => {
+          lightReflected = undefined
+          recovery.onAssetRestored(false)
+        })
+      : null
     if (!backdrop.current) {
       backdrop.current = document.createElement('canvas')
       makeFishingBackdrop(backdrop.current)
@@ -586,48 +623,180 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     const background = backdrop.current
     const sprites = new Image()
     sprites.src = spritesUrl
-    const coastAtlas = run.voyage ? bakeCoast(run.voyage) : null
+    const coastAtlas = run.voyage ? document.createElement('canvas') : null
+    if (coastAtlas && run.voyage) paintCoastAtlas(coastAtlas, run.voyage)
     const art = { light: makeFishingLight(), shore: new Image(), sea: new Image(), fish: new Image() }
     const phase5a = run.voyage ? createPhase5aArt(() => draw()) : null
+    let classicLoaded = false
     function loadClassic() {
+      if (classicLoaded) return
+      classicLoaded = true
       art.shore.src = shoreUrl
       art.sea.src = seaUrl
       art.fish.src = fishUrl
     }
     if (preview) loadClassic()
     let voxelArt: FishingArt | undefined
+    let voxelBroken = false
+    let voxelRebuilding = false
+    let voxelRecs: CanvasRecoveryHandle[] = []
     let disposed = false
-    setArtStatus('loading')
-    cachedVoxel.current ??= import('./voxelCatch').then(module => module.voxelCatch())
-    cachedVoxel.current.then(result => {
+    function clearVoxelRecs() {
+      for (const rec of voxelRecs) rec.dispose()
+      voxelRecs = []
+    }
+    function bindVoxelRecs(result: FishingArt) {
+      clearVoxelRecs()
+      const candidates = [result.shore, result.fish, result.light, result.sea]
+      for (const item of candidates) {
+        if (!(item instanceof HTMLCanvasElement)) continue
+        voxelRecs.push(bindCanvasRecovery(item, {
+          onLost: () => {
+            voxelBroken = true
+            loadClassic()
+            recovery.onAssetLost(true)
+          },
+          onRestored: () => {
+            voxelBroken = true
+            recovery.onAssetRestored(true)
+          },
+        }))
+      }
+    }
+    function installVoxel(result: FishingArt) {
       if (disposed) return
       voxelArt = result
+      voxelBroken = false
+      lightReflected = undefined
+      bindVoxelRecs(result)
       setArtStatus('ready')
       draw()
-    }).catch(() => {
-      if (disposed) return
-      cachedVoxel.current = null
-      if (!preview) loadClassic()
-      setArtStatus('failed')
-    })
+    }
+    function rebuildVoxel() {
+      if (disposed || voxelRebuilding) return
+      voxelRebuilding = true
+      voxelBroken = true
+      loadClassic()
+      clearVoxelRecs()
+      const nextPromise = import('./voxelCatch').then(module => module.voxelCatch())
+      cachedVoxel.current = nextPromise
+      nextPromise.then(result => {
+        voxelRebuilding = false
+        if (disposed) return
+        installVoxel(result)
+      }).catch(() => {
+        voxelRebuilding = false
+        if (disposed) return
+        cachedVoxel.current = null
+        loadClassic()
+        setArtStatus('failed')
+        draw()
+      })
+    }
+    setArtStatus('loading')
+    if (cachedVoxel.current) {
+      cachedVoxel.current.then(result => {
+        if (disposed || voxelRebuilding) return
+        installVoxel(result)
+      }).catch(() => {
+        if (disposed || voxelRebuilding) return
+        cachedVoxel.current = null
+        loadClassic()
+        setArtStatus('failed')
+      })
+    } else {
+      rebuildVoxel()
+    }
     function activeArt() {
-      return selected.current && voxelArt ? voxelArt : art
+      return selected.current && voxelArt && !voxelBroken ? voxelArt : art
     }
     let pixelUnit = 1
     let spriteUnit = 1
     let heightScale = 1
-    let reflected: FishingArt['shore'] | undefined
+    let lastScale = 0
+    let skyScale = 1
+    let shoreLift = 0
+    let last: number | undefined
+    let previous: HudState = hud(run)
+    let surfaceRec: CanvasRecoveryHandle
+    let backdropRec: CanvasRecoveryHandle
+    let lightArtRec: CanvasRecoveryHandle
+    let coastRec: CanvasRecoveryHandle | null = null
+    let inkRec: CanvasRecoveryHandle | null = null
+
+    function ensureLightArt() {
+      lightArtRec?.dispose()
+      art.light = makeFishingLight()
+      lightArtRec = bindCanvasRecovery(art.light, {
+        onLost: () => recovery.onAssetLost(false),
+        onRestored: () => {
+          makeFishingBackdrop(background)
+          recovery.onAssetRestored(true)
+        },
+      })
+    }
+    function rebuild2dCaches() {
+      makeFishingBackdrop(background)
+      backdropRec.markRestored()
+      ensureLightArt()
+      if (coastAtlas && run.voyage) {
+        paintCoastAtlas(coastAtlas, run.voyage)
+        coastRec?.markRestored()
+      }
+      if (inkLayer) {
+        cleared.current = null
+        inkRec?.markRestored()
+      }
+    }
+    function reloadBrokenImage(img: HTMLImageElement, url: string) {
+      if (img.src && img.complete && img.naturalWidth === 0) {
+        img.src = ''
+        img.src = url
+      }
+    }
+    function restoreVisuals(rebuildCaches: boolean) {
+      if (disposed || lifecycle.hidden) return
+      surfaceRec.markRestored()
+      if (rebuildCaches || backdropRec.isLost() || lightArtRec.isLost() || Boolean(coastRec?.isLost()) || Boolean(inkRec?.isLost())) {
+        rebuild2dCaches()
+      }
+      if (rebuildCaches) {
+        reloadBrokenImage(sprites, spritesUrl)
+        reloadBrokenImage(art.shore, shoreUrl)
+        reloadBrokenImage(art.sea, seaUrl)
+        reloadBrokenImage(art.fish, fishUrl)
+        if (voxelArt || cachedVoxel.current) rebuildVoxel()
+        if (lagoon.current) {
+          lagoon.current.updated = -Infinity
+          lagoon.current.poseKey = -1
+          lagoon.current.ready = false
+          if (!lagoon.current.lost) rebuildGearRef.current?.()
+        }
+        if (light) {
+          light.updated = -Infinity
+        }
+      }
+      lightReflected = undefined
+      resize()
+    }
     function draw() {
-      if (lifecycle.hidden) return
+      if (disposed || lifecycle.hidden || surfaceRec.isLost()) return
+      if (lastScale > 0) ensureSurfaceTransform(ctx, lastScale)
       const lang = currentFishingLang()
       if (run.stage) syncHudDom(adventureHudSnapshot(run, lang))
-      const shore = activeArt().shore
-      if (light && reflected !== shore && ('naturalWidth' in shore ? shore.naturalWidth : shore.width)) {
+      const curArt = activeArt()
+      const shore = curArt.shore
+      if (light && !light.lost && lightReflected !== shore && ('naturalWidth' in shore ? shore.naturalWidth : shore.width)) {
         reflectShore(light, shore, skyScale)
-        reflected = shore
+        lightReflected = shore
       }
-      drawFishing(ctx, background, run, reduced, skyScale, heightScale,
-        sprites.naturalWidth ? sprites : null, spriteUnit, activeArt(), shoreLift, pixelUnit, light, inkLayer, cleared.current, selected.current || run.voyage ? lagoon.current : null, coastAtlas, lagoon.current?.atlas, activeLocale === 'vi', phase5a, bossLabelsRef.current)
+      const safeCoast = coastAtlas && !coastRec?.isLost() ? coastAtlas : null
+      const safeBackdrop = !backdropRec.isLost() ? background : art.light
+      drawFishing(ctx, safeBackdrop, run, reduced, skyScale, heightScale,
+        sprites.naturalWidth ? sprites : null, spriteUnit, curArt, shoreLift, pixelUnit, light,
+        inkLayer && !inkRec?.isLost() ? inkLayer : null, cleared.current,
+        selected.current || run.voyage ? lagoon.current : null, safeCoast, lagoon.current?.atlas,
+        activeLocale === 'vi', phase5a, bossLabelsRef.current)
     }
     function resize() {
       const { clientWidth, clientHeight } = surface!
@@ -641,23 +810,68 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         cleared.current = null
       }
       const scale = surface!.width / fishingWidth
+      lastScale = scale
       pixelUnit = fishingWidth / clientWidth
       spriteUnit = pixelUnit * fishingSpriteScale(clientWidth, clientHeight)
       ctx.imageSmoothingEnabled = false
       const viewHeight = surface!.height / scale
       shoreLift = 68 * pixelUnit
-      reflected = undefined
+      lightReflected = undefined
       skyScale = fishingShoreScale(viewHeight - shoreLift)
       heightScale = (viewHeight - shoreLift - waterline * skyScale) / (fishingHeight - waterline)
       run.waterScale = heightScale
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
       draw()
     }
-    let skyScale = 1
-    let shoreLift = 0
-    let handle = 0
-    let last: number | undefined
-    let previous: HudState = hud(run)
+    const recovery = createRecoveryController({
+      isHidden: () => Boolean(lifecycle.hidden),
+      isDone: () => run.phase === 'done',
+      resetClock: () => { last = undefined },
+      onRestore: restoreVisuals,
+      onDraw: draw,
+      scheduleFrame: () => requestAnimationFrame(frame),
+      cancelFrame: id => cancelAnimationFrame(id),
+    })
+    surfaceRec = bindCanvasRecovery(surface, {
+      onLost: () => recovery.onAssetLost(false),
+      onRestored: () => recovery.onAssetRestored(true),
+    })
+    backdropRec = bindCanvasRecovery(background, {
+      onLost: () => recovery.onAssetLost(false),
+      onRestored: () => {
+        makeFishingBackdrop(background)
+        backdropRec.markRestored()
+        recovery.onAssetRestored(false)
+      },
+    })
+    lightArtRec = bindCanvasRecovery(art.light, {
+      onLost: () => recovery.onAssetLost(false),
+      onRestored: () => recovery.onAssetRestored(true),
+    })
+    if (coastAtlas) {
+      coastRec = bindCanvasRecovery(coastAtlas, {
+        onLost: () => recovery.onAssetLost(false),
+        onRestored: () => {
+          if (run.voyage) paintCoastAtlas(coastAtlas, run.voyage)
+          coastRec?.markRestored()
+          recovery.onAssetRestored(false)
+        },
+      })
+    }
+    if (inkLayer) {
+      inkRec = bindCanvasRecovery(inkLayer.canvas, {
+        onLost: () => recovery.onAssetLost(false),
+        onRestored: () => {
+          cleared.current = null
+          recovery.onAssetRestored(false)
+        },
+      })
+    }
+    restoreLagoonRef.current = () => {
+      recovery.onAssetRestored(true)
+    }
+    assetLostRef.current = recovery.onAssetLost
+    assetRestoredRef.current = recovery.onAssetRestored
     drawNowRef.current = draw
     resetClockRef.current = () => { last = undefined }
     let nextClick = 0
@@ -666,7 +880,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     let landed = fishLanded(run)
     let previousFeedback = run.feedbackAt
     function frame(at: number) {
-      if (lifecycle.hidden) return
+      recovery.clearFrameHandle()
+      if (disposed || lifecycle.hidden) return
       if (frozen.current || menuOpen() || (run.endless && endlessRef.current && (
         endlessRef.current.transitionMs > 0 ||
         endlessRef.current.resumeDelayMs > 0 ||
@@ -674,7 +889,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         Boolean(endlessRef.current.stopReason)
       ))) {
         last = undefined
-        handle = requestAnimationFrame(frame)
+        recovery.setFrameHandle(requestAnimationFrame(frame))
         return
       }
       if (!run.inkLeft) cleared.current = null
@@ -910,32 +1125,36 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           earned && (after.every(task => task.done) ? waters[run.spot] + ' mastered!' : '+' + earned + ' route ★'),
           journal.medals > previousBook.medals && 'Daily medal earned!',
         ].filter(Boolean).join(' · '))
-      } else handle = requestAnimationFrame(frame)
-    }
-    function visibility() {
-      cancelAnimationFrame(handle)
-      last = undefined
-      if (!lifecycle.hidden && run.phase !== 'done') handle = requestAnimationFrame(frame)
+      } else recovery.setFrameHandle(requestAnimationFrame(frame))
     }
     const observer = new ResizeObserver(resize)
     const images = [sprites, art.shore, art.sea, art.fish]
     for (const image of images) image.addEventListener('load', draw)
     observer.observe(surface)
     resize()
-    visibility()
-    lifecycle.addEventListener('visibilitychange', visibility)
+    recovery.onVisibilityChange()
+    lifecycle.addEventListener('visibilitychange', recovery.onVisibilityChange)
+    window.addEventListener('pageshow', recovery.onPageShow)
     return () => {
-      cancelAnimationFrame(handle)
+      disposed = true
+      recovery.dispose()
+      surfaceRec.dispose()
+      backdropRec.dispose()
+      lightArtRec.dispose()
+      coastRec?.dispose()
+      inkRec?.dispose()
+      clearVoxelRecs()
+      restoreLagoonRef.current = null
+      assetLostRef.current = null
+      assetRestoredRef.current = null
       drawNowRef.current = null
       resetClockRef.current = null
-      light?.gl.deleteTexture(light.texture)
-      light?.gl.deleteProgram(light.program)
-      light?.gl.getExtension('WEBGL_lose_context')?.loseContext()
-      disposed = true
+      light?.dispose()
       observer.disconnect()
       for (const image of images) image.removeEventListener('load', draw)
       if (phase5a) disposePhase5aArt(phase5a, draw)
-      lifecycle.removeEventListener('visibilitychange', visibility)
+      lifecycle.removeEventListener('visibilitychange', recovery.onVisibilityChange)
+      window.removeEventListener('pageshow', recovery.onPageShow)
     }
   }, [run, reduced, onSound, preview, lifecycle, fallback2d])
 
@@ -1254,8 +1473,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const orderCount = Math.min(orderGoal, orderProgress(run))
   const uiLang = stage ? activeLocale : 'en'
   const ui = adventureUiLabels(uiLang)
+  const stageGoalText = stage ? (run.stage === 30 ? copy.hud.stage30Goal : stage.goal) : ''
+  const stageTipText = stage ? (run.stage === 30 ? copy.hud.stage30Rule : stage.tip) : ''
   const stageProgress = stage && (stage.boss ? copy.hud.cleanPulls(view.cleanBeats, pulls)
-    : stage.goal + ' · ' + pondCount(run) + '/' + stage.target)
+    : stageGoalText + ' · ' + pondCount(run) + '/' + stage.target)
   const bossWin = stars > 0 && run.bossLanded
   const starRow = <span className="catch-stars" aria-label={stars + ' of 3 stars'}>
     {starGoals.map((goal, i) => <span key={goal} data-earned={i < stars}>★</span>)}
@@ -1303,7 +1524,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : run.stage === 98 ? copy.hud.waveCount(!!view.remaining, v.side, v.progress - v.side)
     : run.stage === 67 && v.progress ? copy.hud.firstStreakSaved(run.combo) : ''
   const wrongTargetMsg = stage && !view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold')
-    ? (stage.metric === 'perfect' ? copy.hud.caughtNeedPerfect
+    ? (run.stage === 30 ? copy.hud.hookPinFirst
+      : stage.metric === 'perfect' ? copy.hud.caughtNeedPerfect
       : run.stage === 35 ? copy.hud.caughtNeedLit
       : run.stage === 78 || run.stage === 79 ? copy.hud.caughtNeedMarked
       : stage.tool ? (stage.tool === 'pearl' && run.stage !== 46 ? copy.hud.caughtNeedPearlPerfect : copy.hud.caughtNeedTool(tools[stage.tool][0]))
@@ -1330,9 +1552,19 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : view.feedback === 'sting' ? copy.feedback.sting
     : wrongTargetMsg ? wrongTargetMsg
     : missionHint && view.phase === 'aim' && view.feedback !== 'bomb' && view.feedback !== 'can' && view.feedback !== 'tire' ? missionHint
-    : view.feedback === 'tool' && run.stage === 30 ? copy.feedback.currentStopped
+    : view.feedback === 'tool' && run.stage === 30 ? (run.voyage?.pins === 0
+        ? copy.hud.lastPinActivated(Math.max(0, stage.target - pondCount(run)))
+        : copy.feedback.currentStopped)
     : view.feedback === 'tool' ? tools[stage.tool!][1] + '!'
     : view.feedback === 'minnow' && stage?.coast?.species === 'Jellyfish' ? copy.feedback.photoCaptured
+    : view.feedback === 'minnow' && run.stage === 30 && view.credited && stage ? formatStage30CatchMessage(
+        run.voyage?.pins ?? 0,
+        stage.target - pondCount(run),
+        Boolean(run.perfect),
+        copy.hud.lastPinRemaining,
+        copy.feedback.perfectSpecies,
+        copy.hud.stage30Species,
+      )
     : view.feedback === 'minnow' && stage?.coast ? (run.perfect ? copy.feedback.perfectSpecies(stage.coast.species) : stage.coast.species)
     : view.feedback === 'miss' && run.voyage?.saved && run.combo ? copy.feedback.luckyKnotSaved
     : view.feedback === 'bomb' ? stage ? copy.feedback.bombStage : copy.feedback.bombArcade
@@ -1361,7 +1593,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : view.phase === 'reel' && run.caught ? copy.hud.reelingIn : ''
   const lossTip = done && stage && !stars ? pickLossTip(run, copy) : null
   const stageToolStep = stage?.tool && !stage.boss && view.phase === 'aim'
-    ? copy.hud.stepToolThenTarget(view.remaining > 0 ? 2 : 1, tools[stage.tool][0], stage.goal)
+    ? (run.stage === 30
+        ? (view.remaining > 0
+            ? (run.voyage?.pins === 0
+                ? copy.hud.lastPinRemaining(Math.max(0, stage.target - pondCount(run)))
+                : copy.feedback.currentStoppedShort)
+            : copy.hud.hookPinToStop)
+        : copy.hud.stepToolThenTarget(view.remaining > 0 ? 2 : 1, tools[stage.tool][0], stage.goal))
     : ''
   const species = Number(Boolean(progress.album & 1)) + Number(Boolean(progress.album & 2)) + Number(Boolean(progress.album & 4))
   const unlocked = [
@@ -1481,7 +1719,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         practiceDone: view.feedback === 'practice',
         practiceDoneText: copy.practice.done,
         beforeCast,
-        tip: stage.tip,
+        tip: run.stage === 30 ? copy.hud.hookPinToStop : stage.tip,
         isBoss: Boolean(stage.boss),
         wrongTargetMsg,
         message,
@@ -1665,7 +1903,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               </div>}
             </div> : <>
               <b ref={stripGoalRef}>{adv.stripGoal}</b>
-              <progress aria-label={stage.goal} value={pondCount(run)} max={stage.target} />
+              <progress aria-label={stageGoalText} value={pondCount(run)} max={stage.target} />
             </>}
           </div> : <div className="catch-score">
             <div>{starRow} {view.shield && <span aria-label={copy.hud.shieldReady}>🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : 'pts'}</div>
@@ -1756,9 +1994,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           <small>{stage ? copy.hud.stageLeft(stageNumber(run.stage), view.time) : copy.hud.spotLeft(waters[run.spot], view.time)}</small>
           <h2>{copy.hud.paused}</h2>
           <strong>{stage ? stageProgress : view.score + ' pts'}</strong>
+          {stage && run.stage === 30 && <p className="pin-stage-rule">{stageTipText}</p>}
           {stage && <details className="catch-details">
             <summary>{copy.hud.tipsAndRods}</summary>
-            <p>{stage.tip}</p>
+            {run.stage !== 30 && <p>{stageTipText}</p>}
             <small>{equipped.rod} · {rodPassiveInfo(equipped.rodId, uiLang).summary}</small>
             {run.slots.map(key => key && <small key={key}>{powers[key].name} · {powers[key].hint}</small>)}
             {starHint}
@@ -1896,6 +2135,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {uiLang === 'vi' ? '💧 Trợ lực Nước Êm sẵn sàng cho lượt sau (Tối đa 2★)' : '💧 Calm Water Assist ready next try (Max 2★)'}
           </small>}
           {!stars && stage.boss && bossMistake && <p>{bossMistake}</p>}
+          {!stars && run.stage === 30 && <p className="pin-stage-rule">{stageTipText}</p>}
           {coach && <div className="catch-coach-card" role="note">
             <b>{coach.progressPct}% · {coach.cause}</b>
             <small>{coach.tip}</small>
@@ -1919,7 +2159,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
             {!!stars && <strong>{stageProgress}</strong>}
-            {!stars && <p>{stage.tip}</p>}
+            {!stars && run.stage !== 30 && <p>{stageTipText}</p>}
             {bossWin && v && !v.errors && !run.lostGrip && <strong>{copy.result.flawless}</strong>}
             {reward && <strong className="catch-reward">{reward}</strong>}
             <small>{copy.result.statsLine(run.score, run.perfects, Math.floor((run.limit - run.elapsed) / 1000), run.lostGrip)}</small>

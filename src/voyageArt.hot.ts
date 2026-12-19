@@ -55,8 +55,18 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
   const fighting = run.phase === 'fight'
   const next = fighting ? upcomingPull(run) : 0
   const rest = fighting && fishingFightCue(run) === 'release'
+  const pinStill30 = stage === 30 && v.tool === 'pin' && v.until > t
   const flow = stage === 32 && run.phase === 'fight' ? (run.beats % 2 ? -1 : 1) : v.tool === 'pin' && v.until > t ? 0 : current(stage, t)
-  if (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset' || habitat === 'clockwork') {
+  if (pinStill30) {
+    c.fillStyle = '#53f3c422'
+    c.fillRect(0, 0, 640, depth)
+    c.fillStyle = '#b9ffe866'
+    for (let i = 0; i < 8; i++) {
+      const x = 36 + i * 78
+      const y = depth * (i + 1) / 9
+      c.fillRect(x, y, 28, 2)
+    }
+  } else if (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset' || habitat === 'clockwork') {
     c.fillStyle = '#bcfaff88'
     for (let i = 0; i < 12; i++) {
       const x = (i * 131 + (reduced ? 0 : 46 * flow)) % 640

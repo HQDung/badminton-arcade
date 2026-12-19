@@ -4,9 +4,12 @@ import { pondRun } from './fishing'
 import { castFishing, fightCycle, fishingFightCue, rodX, stealMs, stepFishing, type Fish } from './fishing.hot'
 import { fishingCopy } from './fishingI18n'
 import { powerAvailable } from './fishingPowers.hot'
-import { adventureHudSnapshot, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureCommandDomRefs } from './fishingPrompt'
+import { adventureHudSnapshot, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureCommandDomRefs } from './fishingPrompt'
 import { recall, tugGoal } from './pond.hot'
 import { speciesList } from './fishingJournal'
+import { gear } from './fishingRods'
+import { pinDuration, useTool } from './voyage.hot'
+import { computePinPlantLayout, pinDropMs } from './fishingArt.hot'
 
 const fresh = { motor: false, album: 0 }
 
@@ -273,5 +276,158 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     expect(narrowBlock).toContain('[data-has-effects="true"]')
     expect(narrowBlock).toContain('display: flex')
     expect(narrowBlock).not.toMatch(/catch-rod-effects[^}]*display:\s*none/)
+  })
+
+  it('tracks ID 30 pin plant geometry/bonus duration, contact-time credit, and EN/VI prompts without touching 26/62/86', () => {
+    const en = fishingCopy('en')
+    const vi = fishingCopy('vi')
+    expect(vi.hud.hookPinToStop).toBe('Móc ghim để chặn dòng nước')
+    expect(vi.hud.hookPinFirst).toBe('Cần móc ghim trước!')
+    expect(vi.feedback.currentStoppedShort).toBe('Bắt cá ngựa ngay!')
+    expect(vi.hud.lastPinRemaining(2)).toBe('Ghim cuối · Còn 2 con!')
+    expect(vi.hud.lastPinActivated(2)).toBe('Ghim cuối · Còn 2 con · Bắt ngay!')
+    expect(vi.hud.lastPinActivated(3).length).toBeLessThanOrEqual(38)
+    expect(vi.hud.stage30Goal).toBe('Cá ngựa')
+    expect(vi.hud.stage30Species).toBe('Cá ngựa')
+    expect(vi.hud.stage30Rule).toContain('3 ghim')
+    expect(vi.hud.stage30Rule).toContain('4 cá ngựa')
+    expect(en.hud.stage30Goal).toBe('Seahorses')
+    expect(en.hud.stage30Species).toBe('Seahorse')
+    expect(en.hud.stage30Rule).toContain('3 pins')
+    expect(en.hud.stage30Rule).toContain('4 seahorses')
+    expect(en.hud.hookPinToStop).toBe('Hook the pin to stop the current')
+    expect(en.hud.hookPinFirst).toBe('Hook the pin first!')
+    expect(en.feedback.currentStoppedShort).toBe('Catch seahorses now!')
+    expect(en.hud.lastPinRemaining(1)).toBe('Last pin · 1 left!')
+    expect(en.hud.lastPinActivated(1)).toBe('Last pin · 1 left · Catch now!')
+
+    // Valid catch message on ID 30 keeps last-pin remaining count and localizes non-last pins (never raw "Seahorse" in VI)
+    expect(formatStage30CatchMessage(0, 3, false, vi.hud.lastPinRemaining, vi.feedback.perfectSpecies, vi.hud.stage30Species)).toBe('Ghim cuối · Còn 3 con!')
+    expect(formatStage30CatchMessage(0, 3, true, vi.hud.lastPinRemaining, vi.feedback.perfectSpecies, vi.hud.stage30Species)).toBe('Chuẩn +1s · Ghim cuối · Còn 3 con!')
+    expect(formatStage30CatchMessage(2, 3, false, vi.hud.lastPinRemaining, vi.feedback.perfectSpecies, vi.hud.stage30Species)).toBe('Cá ngựa')
+    expect(formatStage30CatchMessage(2, 3, true, vi.hud.lastPinRemaining, vi.feedback.perfectSpecies, vi.hud.stage30Species)).toBe('Chuẩn +1s · Cá ngựa')
+    expect(formatStage30CatchMessage(0, 1, false, en.hud.lastPinRemaining, en.feedback.perfectSpecies, en.hud.stage30Species)).toBe('Last pin · 1 left!')
+    expect(formatStage30CatchMessage(0, 1, true, en.hud.lastPinRemaining, en.feedback.perfectSpecies, en.hud.stage30Species)).toBe('Perfect +1s · Last pin · 1 left!')
+    expect(formatStage30CatchMessage(1, 2, false, en.hud.lastPinRemaining, en.feedback.perfectSpecies, en.hud.stage30Species)).toBe('Seahorse')
+    expect(formatStage30CatchMessage(1, 2, true, en.hud.lastPinRemaining, en.feedback.perfectSpecies, en.hud.stage30Species)).toBe('Perfect +1s · Seahorse')
+
+    // Avoid duplicating stageTipText inside Pause/Loss <details> on ID 30
+    const sunsetSrc = readFileSync(new URL('./SunsetCatch.tsx', import.meta.url), 'utf8')
+    expect(sunsetSrc).toContain('{run.stage !== 30 && <p>{stageTipText}</p>}')
+    expect(sunsetSrc).toContain('{!stars && run.stage !== 30 && <p>{stageTipText}</p>}')
+
+    // Localized ID 30 goal/subText and pre-cast prompt (never leaks English "Still catches")
+    const entry30 = pondRun(42, fresh, 30)
+    const snapVi = adventureHudSnapshot(entry30, 'vi')
+    const snapEn = adventureHudSnapshot(entry30, 'en')
+    expect(snapVi.stripGoal).toBe('Cá ngựa · 0/4')
+    expect(snapVi.subText).toBe('Cá ngựa')
+    expect(snapEn.stripGoal).toBe('Seahorses · 0/4')
+    expect(snapEn.subText).toBe('Seahorses')
+    expect(resolveAdventureMissionDisplay({
+      practice: false,
+      practiceText: '',
+      practiceDone: false,
+      practiceDoneText: '',
+      beforeCast: true,
+      tip: vi.hud.hookPinToStop,
+      isBoss: false,
+      wrongTargetMsg: '',
+      message: '',
+      phase: 'aim',
+      stage: 30,
+      tapToRecallText: vi.hud.tapToRecall,
+      reelingInText: vi.hud.reelingIn,
+      stageToolStep: vi.hud.hookPinToStop,
+      stageOneEmpty: false,
+      waitForRingText: vi.hud.waitForRing,
+      stripPhase: snapVi.stripPhase,
+    })).toEqual({ text: 'Móc ghim để chặn dòng nước', live: false })
+
+    // Planted pin uses pinY, drops over pinDropMs, respects reduced motion, and stays readable above bottom edge
+    for (const [surface, waterScale, unit] of [[136, 1.0, 2.1], [136, 1.2, 1.64], [136, 1.35, 1.45], [100, 0.85, 1.29]] as const) {
+      const start = { ...computePinPlantLayout(200, 210, 0, surface, 384, surface / 136, waterScale, unit, false) }
+      const mid = { ...computePinPlantLayout(200, 210, pinDropMs / 2, surface, 384, surface / 136, waterScale, unit, false) }
+      const landed = { ...computePinPlantLayout(200, 210, pinDropMs, surface, 384, surface / 136, waterScale, unit, false) }
+      const reducedPos = { ...computePinPlantLayout(200, 210, 0, surface, 384, surface / 136, waterScale, unit, true) }
+      expect(start.y).toBeLessThan(landed.y)
+      expect(mid.y).toBeGreaterThan(start.y)
+      expect(mid.y).toBeLessThan(landed.y)
+      expect(landed.y).toBe(landed.targetY)
+      expect(reducedPos.y).toBe(reducedPos.targetY)
+      expect(reducedPos.dropProgress).toBe(1)
+      expect(landed.y + landed.ringRadius + landed.shaftBelow).toBeLessThan(landed.waterBottom)
+      expect(landed.fontPx).toBeGreaterThanOrEqual(18)
+    }
+
+    // Base pin duration (6.5s) and rod 4 bonus (+25% = 8125ms) recorded on ID 30 only
+    const baseRun = pondRun(42, fresh, 30)
+    const pin = baseRun.fish.find(f => f.tool === 'pin')!
+    pin.x = 12 // clamped to safe margin 48
+    baseRun.started = true
+    useTool(baseRun, pin)
+    expect(baseRun.voyage!.pins).toBe(2)
+    expect(baseRun.voyage!.pinX).toBe(48)
+    expect(baseRun.voyage!.pinTotalMs).toBe(pinDuration)
+    expect(baseRun.voyage!.until - baseRun.motion).toBe(pinDuration)
+
+    const bonusRun = pondRun(42, fresh, 30, gear(12, 4))
+    const bonusPin = bonusRun.fish.find(f => f.tool === 'pin')!
+    bonusRun.started = true
+    useTool(bonusRun, bonusPin)
+    expect(bonusRun.voyage!.pinTotalMs).toBe(Math.round(pinDuration * 1.25))
+
+    // Stage 26 (Glow Float), 62 (Aurora pin), and 86 (Storm anchor) do not receive ID 30 pinX/pinTotalMs
+    for (const other of [26, 62, 86]) {
+      const otherRun = pondRun(42, fresh, other)
+      const tool = otherRun.fish.find(f => f.tool)!
+      useTool(otherRun, tool)
+      expect(otherRun.voyage!.pinTotalMs).toBeUndefined()
+      expect(otherRun.voyage!.pinX).toBeUndefined()
+    }
+
+    // Contact-time credit: hooking seahorse while pin is active still credits even if reeled in after pin expires
+    const creditRun = pondRun(42, fresh, 30)
+    const creditPin = creditRun.fish.find(f => f.tool === 'pin')!
+    creditRun.started = true
+    useTool(creditRun, creditPin)
+    const seahorse = creditRun.fish.find(f => f.species === 'Seahorse')!
+    creditRun.fish = [creditPin, seahorse]
+    creditRun.motion = creditRun.voyage!.until - 450
+    seahorse.x = rodX
+    seahorse.y = 260
+    seahorse.lane = 260
+    seahorse.offset = 0
+    seahorse.speed = 0
+    seahorse.span = 0
+    seahorse.readyAt = 0
+    creditRun.angle = 0
+    castFishing(creditRun)
+    stepFishing(creditRun, 2500)
+    expect(creditRun.voyage!.contact).toBeLessThan(creditRun.voyage!.until)
+    expect(creditRun.voyage!.until).toBeLessThanOrEqual(creditRun.motion)
+    expect(creditRun.voyage!.progress).toBe(1)
+    expect(creditRun.lastCatchCredited).toBe(true)
+
+    // Hooking seahorse outside active pin sets lastCatchCredited = false (triggers hookPinFirst + beacon warn flash)
+    const missRun = pondRun(42, fresh, 30)
+    missRun.started = true
+    const missPin = missRun.fish.find(f => f.tool === 'pin')!
+    const missSeahorse = missRun.fish.find(f => f.species === 'Seahorse')!
+    missPin.readyAt = 99999
+    missRun.fish = [missPin, missSeahorse]
+    missSeahorse.x = rodX
+    missSeahorse.y = 260
+    missSeahorse.lane = 260
+    missSeahorse.offset = 0
+    missSeahorse.speed = 0
+    missSeahorse.span = 0
+    missSeahorse.readyAt = 0
+    missRun.angle = 0
+    castFishing(missRun)
+    stepFishing(missRun, 2500)
+    expect(missRun.feedback).toBe('minnow')
+    expect(missRun.voyage!.progress).toBe(0)
+    expect(missRun.lastCatchCredited).toBe(false)
   })
 })

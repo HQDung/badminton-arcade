@@ -177,6 +177,7 @@ const copy = {
     phases100: ['Armor', 'Rehook · Wave', 'Frenzy'],
     phases120: ['Armor', 'Rehook · Mirage', 'Frenzy'],
     pulls: (clean: number, total: number) => `${clean}/${total} pulls`,
+    stage30Goal: 'Seahorses',
   },
   vi: {
     castHint: 'Chạm để thả',
@@ -226,6 +227,7 @@ const copy = {
     phases100: ['Khiên', 'Móc · Sóng', 'Cuồng nộ'],
     phases120: ['Khiên', 'Móc · Ảo ảnh', 'Cuồng nộ'],
     pulls: (clean: number, total: number) => `${clean}/${total} nhịp`,
+    stage30Goal: 'Cá ngựa',
   },
 } as const
 
@@ -379,9 +381,10 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
   }
 
   const phaseIndex: 1 | 2 | 3 = run.cleanBeats < 2 ? 1 : run.cleanBeats < 4 ? 2 : 3
+  const stageGoalText = run.stage === 30 ? t.stage30Goal : (stage?.goal ?? '')
   const stripGoal = stage?.boss
     ? t.pulls(run.cleanBeats, pulls)
-    : `${stage?.goal ?? ''} · ${pondCount(run)}/${stage?.target ?? 0}`
+    : `${stageGoalText} · ${pondCount(run)}/${stage?.target ?? 0}`
   let stripPhase = ''
   if (run.stage === 100) {
     stripPhase = `${stage?.name} · ${t.phases100[phaseIndex - 1]}`
@@ -396,7 +399,7 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
 
   const icon = tone === 'release' ? '✋' : tone === 'hold' || tone === 'warn' ? '✊' : tone === 'tap' || tone === 'rescue' ? '👆' : '🎣'
   const beat = run.beats + 1
-  const subText = secondary || (stage?.boss ? `${stage.name} · ${beat}` : stage?.goal ?? '')
+  const subText = secondary || (stage?.boss ? `${stage.name} · ${beat}` : stageGoalText)
 
   return {
     lang,
@@ -484,6 +487,18 @@ export function resolveAdventureMissionDisplay(input: AdventureMissionInput): { 
   if (input.stageToolStep) return { text: input.stageToolStep, live: false }
   if (input.stageOneEmpty) return { text: input.waitForRingText, live: false }
   return { text: input.stripPhase, live: true }
+}
+
+export function formatStage30CatchMessage(
+  pins: number,
+  remaining: number,
+  perfect: boolean,
+  lastPinRemainingText: (n: number) => string,
+  perfectSpeciesText: (label: string) => string,
+  speciesName: string,
+): string {
+  const label = pins === 0 ? lastPinRemainingText(Math.max(0, remaining)) : speciesName
+  return perfect ? perfectSpeciesText(label) : label
 }
 
 export function formatStagePinBadge(
