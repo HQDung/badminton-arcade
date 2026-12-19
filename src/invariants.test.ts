@@ -3155,7 +3155,8 @@ describe('implicit invariants — post-pin race modes and progress saves (src/ra
       expect(parseRaceProgress(serializeRaceProgress(won.progress))).toEqual(won.progress)
       expect(isPaceUnlocked(won.progress, pace)).toBe(won.progress.unlocked.includes(pace))
     }
-    expect(recordCupWin(defaultRaceProgress(), 'stroll').unlockedClass).toBe('brisk')
+    expect(recordCupWin({ unlocked: ['stroll'], cupWins: { stroll: 0, brisk: 0, express: 0 } }, 'stroll').unlockedClass).toBe('brisk')
+    expect(recordCupWin(defaultRaceProgress(), 'stroll').unlockedClass).toBeNull()
     expect(recordCupWin({ unlocked: ['stroll', 'brisk'], cupWins: { stroll: 0, brisk: 0, express: 0 } }, 'brisk').unlockedClass).toBe('express')
     expect(recordCupWin({ unlocked: ['stroll', 'brisk', 'express'], cupWins: { stroll: 0, brisk: 0, express: 0 } }, 'brisk').unlockedClass).toBeNull()
     // Pin: recordCupRace keeps counting past the three-race cup.
