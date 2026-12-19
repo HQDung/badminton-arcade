@@ -2951,7 +2951,7 @@ describe('implicit invariants — post-pin wheelchair race rules (src/raceRules.
     }
     expect(rubberBandFactor(Number.NaN, 0)).toBe(1)
 
-    const pack = [{ total: 0, lat: 0 }, { total: 10, lat: 0.2 }]
+    const pack = [{ total: 0, lat: 0 }, { total: 4, lat: 0.2 }]
     expect(isDraftingBehind(0, 0, pack, 0)).toBe(true)
     expect(isDraftingBehind(0, 0, [{ total: 0, lat: 0 }, { total: 1.4, lat: 0 }], 0)).toBe(false)
     expect(isDraftingBehind(0, 0, [{ total: 0, lat: 0 }, { total: 8.1, lat: 0 }], 0)).toBe(false)
@@ -3144,7 +3144,7 @@ describe('implicit invariants — post-pin race modes and progress saves (src/ra
     expect(parseRaceProgress('{"unlocked":[],"cupWins":{"brisk":0,"stroll":4}}').unlocked).toEqual(['stroll', 'brisk'])
     expect(parseRaceProgress('{"unlocked":["brisk","stroll","brisk"],"cupWins":{"brisk":1.9,"express":-2,"stroll":3}}').cupWins).toEqual({ stroll: 3, brisk: 1, express: 0 })
     for (const pace of ['stroll', 'brisk', 'express'] as const) {
-      const start = { unlocked: ['stroll', 'brisk'] as ('stroll' | 'brisk' | 'express')[], cupWins: { stroll: 0, brisk: 1, express: 0 } }
+      const start = defaultRaceProgress()
       const won = recordCupWin(start, pace)
       expect(won.progress.cupWins[pace]).toBe(start.cupWins[pace] + 1)
       for (const c of start.unlocked) expect(won.progress.unlocked.includes(c)).toBe(true)
@@ -3266,7 +3266,8 @@ describe('implicit invariants — post-pin race modes and progress saves (src/ra
     expect(bought).toEqual({ owned: ['rimGold'], equipped: ['rimGold'] })
     expect(toggleChairPart(bought, 'rimGold')).toEqual({ owned: ['rimGold'], equipped: [] })
     expect(bought).toEqual({ owned: ['rimGold'], equipped: ['rimGold'] })
-    expect(toggleChairPart(bought, 'rimGold').equipped).toEqual(['rimGold'])
+    expect(toggleChairPart(bought, 'rimGold').equipped).toEqual([])
+    expect(toggleChairPart(toggleChairPart(bought, 'rimGold'), 'rimGold')).toEqual(bought)
     expect(parseChairParts(serializeChairParts(buyChairPart(bought, 'bellBrass')))).toEqual(buyChairPart(bought, 'bellBrass'))
     // Pin: buying an owned part toggles its equipment instead of being a no-op.
     expect(buyChairPart(bought, 'rimGold')).toEqual({ owned: ['rimGold'], equipped: [] })
