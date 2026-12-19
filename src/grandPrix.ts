@@ -714,7 +714,11 @@ export function serializeBestTime(best: GrandPrixBest): string {
 
 export function formatRaceClock(seconds: number): string {
   const value = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
-  return `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, '0')}`
+  // Round to tenths first so 59.96 carries into 1:00.0 instead of 0:60.0.
+  const tenths = Math.round(value * 10)
+  const minutes = Math.floor(tenths / 600)
+  const rest = tenths % 600
+  return `${minutes}:${String(Math.floor(rest / 10)).padStart(2, '0')}.${rest % 10}`
 }
 
 export function formatBestTime(best: GrandPrixBest | null): string {
