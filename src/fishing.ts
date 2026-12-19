@@ -1,9 +1,10 @@
 import type { Gear } from './fishingRods'
+import { applyTideStreak } from './fishingRetention'
 import { stageNumber } from './adventure'
-import { powers, type Power } from './fishingPowers.hot'
-import { markSurfacing } from './voyage.hot'
+import { powers, type Power, type Slot } from './fishingPowers.hot'
+import { markSurfacing, swimX } from './voyage.hot'
 import { pondStages, regions, regionSize } from './pond.hot'
-import { fishingEvents, fishingTime, weathers, type Rod, type Spot, type Weather, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+import { fishingAimTarget, fishingEvents, fishingTime, stepFishing, weathers, type Rod, type Spot, type Weather, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
 // Share extra portrait height with the pier. Keep the sunset inside the crop.
 export function fishingShoreScale(availableHeight: number) {
@@ -87,7 +88,7 @@ export function makeFishingRun(seed: number, festival: FestivalProgress = { moto
     : !(festival.album & 4) ? 'tuna' : !(festival.album & 8) ? 'whale'
     : (['grouper', 'balloon', 'tuna', 'whale'] as const)[seed >>> 0 & 3]
   return {
-    slots: [null, null], magnetCasts: 0, iceUntil: 0, turboUntil: 0, pauseUntil: 0, castMotion: 0,
+    slots: [null, null], pendingPower: null, clawGuard: false, assistActive: false, assistCommitted: false, assistBonusMs: 0, tideBonusMs: 0, armorHits: 0, bombHits: 0, streakBreaks: 0, hadOverheat: false, magnetCasts: 0, iceUntil: 0, turboUntil: 0, pauseUntil: 0, castMotion: 0,
     stage: 0, bossLanded: false, lostGrip: false, perfects: 0, perfect: false, magnet: false, reelSpeed: 0, rareCaught: false, seed, spot, weather, rod: (rod === 'motor' && !festival.motor) || (rod === 'precision' && !festival.album) ? 'bamboo' : rod,
     events: [fishingEvents[first], fishingEvents[second]], eventIndex: 0, event: null, eventEnd: 0,
     limit: fishingTime, lastSize: 0, puffed: false,
@@ -161,14 +162,26 @@ const pondLanes = [
   { shallow: 222, hazard: 270, middle: 319, extra: 375, deep: 444 },
 ]
 
-export function pondRun(seed: number, festival: FestivalProgress, stage: number, equipment?: Gear) {
+export function pondRun(
+  seed: number,
+  festival: FestivalProgress,
+  stage: number,
+  equipment?: Gear,
+  options?: { winStreak?: number; assist?: boolean },
+) {
   const level = pondStages[stage - 1]
   if (!level) throw new RangeError('Unknown adventure stage')
   const area = Math.floor((stage - 1) / regionSize)
   const run = makeFishingRun(seed, festival, regions[area].spot, 'bamboo')
   run.stage = stage
   if (equipment) run.gear = equipment
+  run.clawGuard = (equipment?.rodId ?? 0) === 5
   run.limit = level.seconds * 1000
+  if (options?.assist) {
+    run.assistActive = true
+    run.assistBonusMs = 3000
+    run.limit += 3000
+  }
   run.guided = run.anchor = false
   const pool = run.fish
   for (const item of pool) delete item.rare
@@ -208,7 +221,10 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number,
     if (stage === 31) run.fish.push(lane('minnow', 340, 0.0015, 182))
     if (stage >= 41 && !level.boss && stage !== 59) run.fish.push(lane('tire', 413, 0.00108, 218))
     if (stage === 59) run.fish.push({ ...lane('puffer', 340, 0.001, 184), species: 'Jellyfish', lane: 340 })
-    return addPowers(run)
+    if (stage === 60 || stage === 96) alignAbyssOpening(run)
+    addPowers(run)
+    if (options?.winStreak && options.winStreak >= 2) applyTideStreak(run, options.winStreak)
+    return run
   }
   const rows = pondLanes[area]
   if (level.boss) {
@@ -232,7 +248,53 @@ export function pondRun(seed: number, festival: FestivalProgress, stage: number,
       stage === 2 ? lane('bomb', rows.extra, 0.00094, 238) : lane(level.hazard, rows.hazard, 0.00113, 175))
   }
   if (stage === 9) run.fish.find(f => f.kind === 'tire')!.readyAt = 2800
-  return addPowers(run)
+  addPowers(run)
+  if (options?.winStreak && options.winStreak >= 2) applyTideStreak(run, options.winStreak)
+  return run
+}
+
+export function endlessRun(
+  seed: number,
+  festival: FestivalProgress,
+  stage: number,
+  equipment: Gear,
+  options: {
+    wave: number
+    phase: 'build' | 'peak' | 'ease'
+    scale: number
+    slots?: readonly [Slot, Slot]
+    pendingPower?: Slot
+  },
+) {
+  // Never inherit Tide Streak or Calm Water Assist in Endless Abyss.
+  const run = pondRun(seed, festival, stage, equipment)
+  const cappedScale = Math.min(1.15, Math.max(0.5, options.scale))
+  run.endless = true
+  run.endlessWave = options.wave
+  run.endlessPhase = options.phase
+  run.endlessScale = cappedScale
+  run.assistActive = false
+  run.assistCommitted = false
+  run.assistBonusMs = 0
+  run.tideBonusMs = 0
+  run.tideApplied = false
+  run.shield = false
+  run.magnetCasts = 0
+  run.iceUntil = 0
+  run.turboUntil = 0
+  run.pauseUntil = 0
+  run.frenzyUntil = 0
+  run.combo = 0
+  run.bestCombo = 0
+  run.perfects = 0
+  if (options.slots) {
+    run.slots = [options.slots[0], options.slots[1]]
+  }
+  run.pendingPower = options.pendingPower ?? null
+  for (const fish of run.fish) {
+    fish.speed *= cappedScale
+  }
+  return run
 }
 
 const powerKeys = Object.keys(powers) as Power[]
@@ -288,4 +350,47 @@ function addPowers(run: FishingRun) {
       y, center, span, offset, speed: .0018, direction: 1, readyAt: 0 })
   }
   return run
+}
+
+function hasCleanAbyssOpening(run: FishingRun, maxWaitMs = 5800): boolean {
+  const probe: FishingRun = {
+    ...run,
+    slots: [run.slots[0], run.slots[1]],
+    events: [...run.events],
+    fish: run.fish.map(f => ({ ...f })),
+    count: { ...run.count },
+    voyage: run.voyage ? { ...run.voyage, gates: [...run.voyage.gates] } : undefined,
+  }
+  probe.waterScale = 2.0
+  let streak = 0
+  for (let t = 0; t <= maxWaitMs; t += 50) {
+    if (fishingAimTarget(probe, 0, false) === 0) {
+      streak++
+      if (streak >= 4) return true
+    } else {
+      streak = 0
+    }
+    stepFishing(probe, 50)
+  }
+  return false
+}
+
+// Ensure Lantern Maw (ID 60) and Abyss Kraken (ID 96) always expose a clean cast window within the first two flash cycles.
+function alignAbyssOpening(run: FishingRun) {
+  if (hasCleanAbyssOpening(run)) return
+  const boss = run.fish[0]
+  const hazard = run.fish.find(f => !f.species && !f.tool && !f.power)
+  const baseBossOffset = boss.offset
+  const baseHazardOffset = hazard?.offset ?? 0
+  for (let attempt = 1; attempt <= 12; attempt++) {
+    boss.offset = (baseBossOffset + attempt * (Math.PI / 6)) % (2 * Math.PI)
+    boss.x = swimX(boss, 0)
+    boss.direction = Math.cos(boss.offset) >= 0 ? 1 : -1
+    if (hazard) {
+      hazard.offset = (baseHazardOffset + (attempt % 2 ? Math.PI : 0)) % (2 * Math.PI)
+      hazard.x = (hazard.center ?? rodX) + hazard.span * Math.sin(hazard.offset)
+      hazard.direction = Math.cos(hazard.offset) >= 0 ? 1 : -1
+    }
+    if (hasCleanAbyssOpening(run)) return
+  }
 }

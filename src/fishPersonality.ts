@@ -79,6 +79,16 @@ const stageBossProfiles: Record<number, FishPersonality> = {
   96: { style: 11, weight: 0.92, tug: 0.9, dive: 1.12, windup: 1.05, accent: '#76ffe0', audioPitch: 0.58, audioTimbre: 'deep' },
   // Route #12 (stage 100): Golden Leviathan (rehook) — colossal golden apex surges & breaches
   100: { style: 15, weight: 1.0, tug: 1.28, dive: 1.18, windup: 1.18, accent: '#ffd354', audioPitch: 0.54, audioTimbre: 'deep' },
+  // Stage 104: Magma Coelacanth — thermal vent surges with dorsal heat valves
+  104: { style: 16, weight: 0.86, tug: 0.96, dive: 0.72, windup: 0.92, accent: '#ff8f52', audioPitch: 0.68, audioTimbre: 'deep' },
+  // Stage 108: Chrono Nautilus — precision stepped clockwork beat snaps
+  108: { style: 17, weight: 0.82, tug: 1.04, dive: 0.64, windup: 0.94, accent: '#dfbe8d', audioPitch: 0.96, audioTimbre: 'metallic' },
+  // Stage 112: Phantom Manta (rehook) — sweeping mirage glides & wing-tip flex
+  112: { style: 18, weight: 0.84, tug: 1.06, dive: 0.98, windup: 0.98, accent: '#9be7ff', audioPitch: 1.08, audioTimbre: 'bright' },
+  // Stage 116: Tempest Leviathan (rehook) — armored storm-eye surges & rising sails
+  116: { style: 19, weight: 0.94, tug: 1.18, dive: 1.08, windup: 1.06, accent: '#8ad8ff', audioPitch: 0.62, audioTimbre: 'electric' },
+  // Stage 120: Astral Kraken (rehook) — tri-plate starlight citadel & fanned tentacle frenzy
+  120: { style: 20, weight: 1.0, tug: 1.26, dive: 1.16, windup: 1.15, accent: '#d29bff', audioPitch: 0.52, audioTimbre: 'deep' },
 }
 
 const fallbackProfile: FishPersonality = normalProfiles.minnow
@@ -110,8 +120,8 @@ export function fishAudio(run: Pick<FishingRun, 'stage' | 'caught' | 'runaway'>,
   return { weight: profile.weight, pitch: profile.audioPitch, timbre: profile.audioTimbre }
 }
 
-export function grantsArcadeProgress(run: Pick<FishingRun, 'stage' | 'voyage'>): boolean {
-  return !run.stage && !run.voyage
+export function grantsArcadeProgress(run: Pick<FishingRun, 'stage' | 'voyage' | 'endless'>): boolean {
+  return !run.stage && !run.voyage && !run.endless
 }
 
 export function bossCelebrationText(stageName: string): string {

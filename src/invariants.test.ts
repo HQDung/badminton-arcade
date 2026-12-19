@@ -2065,9 +2065,9 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(pullCount(run)).toBe(2)
   })
 
-  it('keeps pond targets, stars, precision rules and every stage definition inside 1..100 (SC8–SC10)', () => {
+  it('keeps pond targets, stars, precision rules and every stage definition inside 1..120 (SC8–SC10)', () => {
     const fresh = { motor: false, album: 0 }
-    for (let stage = 1; stage <= 100; stage++) {
+    for (let stage = 1; stage <= 120; stage++) {
       const run = pondRun(17, fresh, stage)
       expect(run.stage).toBe(stage)
       expect(run.limit).toBeGreaterThan(0)
@@ -2080,7 +2080,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       expect(pondCount(run)).toBeGreaterThanOrEqual(0)
       expect([0, 1, 2, 3]).toContain(pondStars(run))
       if (run.voyage) expect(run.fish.length).toBeGreaterThan(0)
-      if (stage === 100) expect(() => pondRun(17, fresh, stage + 1)).toThrow()
+      if (stage === 120) expect(() => pondRun(17, fresh, stage + 1)).toThrow()
     }
     const run = pondRun(42, fresh, 1)
     run.count.minnow = 2
@@ -2151,20 +2151,21 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
   })
 
   it('keeps the adventure route, rewards and rod progression consistent (SC15–SC18)', () => {
-    expect(areas).toHaveLength(12)
-    expect(adventureRoute).toHaveLength(84)
-    expect(new Set(adventureRoute).size).toBe(84)
+    expect(areas).toHaveLength(15)
+    expect(adventureRoute).toHaveLength(120)
+    expect(new Set(adventureRoute).size).toBe(120)
     for (let index = 0; index < adventureRoute.length; index++) {
       const id = adventureRoute[index]
       expect(id).toBeGreaterThanOrEqual(1)
-      expect(id).toBeLessThanOrEqual(100)
+      expect(id).toBeLessThanOrEqual(120)
       expect(stageNumber(id)).toBe(index + 1)
-      expect(areaOf(id)).toBe(Math.floor(index / 7))
+      expect(areaOf(id)).toBe(Math.floor(index / 8))
     }
     expect(areas[0]).toMatchObject({ spot: 'pond' })
-    expect(stageNumber(8)).toBe(0)
-    expect(rewardStages).toHaveLength(24)
-    expect(new Set(rewardStages).size).toBe(24)
+    expect(stageNumber(8)).toBe(8)
+    expect(stageNumber(121)).toBe(0)
+    expect(rewardStages).toHaveLength(30)
+    expect(new Set(rewardStages).size).toBe(30)
     expect(rods).toHaveLength(6)
     expect(rodCells).toHaveLength(rods.length)
     expect(new Set(rodCells).size).toBe(rods.length)
@@ -2238,7 +2239,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       version: 2,
       fishing: {
         best: -5, curios: -1, festival: { album: -1, motor: false },
-        pond: Array.from({ length: 110 }, (_, i) => [1, 2, 3][i % 3]),
+        pond: Array.from({ length: 130 }, (_, i) => [1, 2, 3][i % 3]),
         ranks: Array.from({ length: 25 }, (_, i) => [0, 1, 2, 3, 9][i % 5]),
         setup: { spot: 'moon', rod: 'laser' },
         photos: { grouper: 'data:image/jpeg;base64,AAAA', whale: 'http://evil', tuna: 7 },
@@ -2249,7 +2250,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(store.read().best).toBe(0)
     expect(store.read().curios).toBe(7)
     expect(store.read().festival).toEqual({ motor: false, album: 31 })
-    expect(store.read().pond).toHaveLength(100)
+    expect(store.read().pond).toHaveLength(120)
     expect(store.read().rodProgress).toBeGreaterThanOrEqual(0)
     expect(store.read().rodProgress).toBeLessThanOrEqual(rewardStages.length)
     expect(store.read().setup).toEqual({ spot: undefined, rod: undefined })

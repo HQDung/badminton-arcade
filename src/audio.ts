@@ -4,7 +4,7 @@ import type { AudioTimbre } from './fishPersonality'
 const masterVolume = 1.15
 
 export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
-  | 'tick' | 'urgent' | 'clear' | 'bossClear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
+  | 'tick' | 'urgent' | 'clear' | 'bossClear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop' | 'armor'
 
 export type RaceSound =
   | 'countdown'
@@ -394,6 +394,10 @@ export function makeCourtAudio() {
           break
         case 'miss':
           layer('noise', at, 0.12, 1200, 350, 0.065)
+          break
+        case 'armor':
+          layer('tone', at, 0.13, 1020, 410, 0.095)
+          layer('noise', at, 0.09, 3400, 1300, 0.075)
           break
       }
     },

@@ -1,13 +1,25 @@
 import { lineLoad, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import { fishPersonality } from './fishPersonality'
 import { pondStages } from './pond.hot'
+import { requiredPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 
 export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number) {
   if (!pass || pass.lost) return null
   const night = run.spot === 'night'
   const struggle = run.phase === 'fight' && time !== 0
-  if (time < pass.updated || time - pass.updated >= 1 / 30 || pass.night !== night || pass.struggle !== struggle) {
+  const cue = struggle ? fishingFightCue(run) : null
+  const valveHeat = run.stage === 104 && run.voyage ? Math.max(0, Math.min(1, run.voyage.heat / 100)) : 0
+  const gearStep = run.stage === 108 ? (run.beats + (cue === 'release' ? 1 : 0)) % 6 : 0
+  const req = run.stage === 120 && run.voyage ? Math.max(1, requiredPull(run)) : 1
+  const platesLeft = run.stage !== 120 ? 3
+    : run.cleanBeats >= 2 ? 0
+    : run.cleanBeats === 1 ? (run.beatPull >= req ? 1 : 2)
+    : (run.beatPull >= req ? 2 : 3)
+  const sailLift = run.stage === 116 ? (run.cleanBeats < 2 ? 0.2 : run.cleanBeats < 3 ? 0.6 : 1) : 0
+  const armSpread = run.stage === 120 ? (run.cleanBeats < 2 ? 0 : run.cleanBeats < 4 ? 0.5 : cue === 'release' ? 1 : 0.8) : 0
+  const poseKey = Math.round(valveHeat * 20) + gearStep * 32 + platesLeft * 256 + Math.round(sailLift * 10) * 1024 + Math.round(armSpread * 10) * 16384
+  if (time < pass.updated || time - pass.updated >= 1 / 30 || pass.night !== night || pass.struggle !== struggle || (pass.poseKey !== undefined && pass.poseKey !== poseKey)) {
     try {
       if (!pass.material.isReady(pass.mesh)) return null
       pass.material.setFloat('clock', time)
@@ -16,12 +28,20 @@ export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number)
       const activeFish = run.caught ?? run.runaway ?? (run.stage && pondStages[run.stage - 1]?.boss ? run.fish[0] : null)
       pass.material.setFloat('bossStyle', activeFish ? fishPersonality(run, activeFish).style : 0)
       const release = struggle && run.voyage && fishingFightCue(run) === 'release'
-      pass.material.setFloat('clampClaws', Number(!!release && run.stage === 52))
-      pass.material.setFloat('tailFlick', release && run.stage === 44 ? (run.motion - run.beatAt) / 130 : 0)
+      const heatClamp = struggle && run.stage === 44 && fishingFightCue(run) === 'pull' ? (run.voyage?.heat ?? 0) / 100 : 0
+      pass.material.setFloat('clampClaws', run.stage === 52 ? Number(!!release) : heatClamp)
+      const tailFlick = release && run.stage === 44 ? (run.motion - run.beatAt) / 130 : run.stage === 4 && struggle ? 0.55 : 0
+      pass.material.setFloat('tailFlick', tailFlick)
+      pass.material.setFloat('valveHeat', valveHeat)
+      pass.material.setFloat('gearStep', gearStep)
+      pass.material.setFloat('platesLeft', platesLeft)
+      pass.material.setFloat('sailLift', sailLift)
+      pass.material.setFloat('armSpread', armSpread)
       pass.scene.render(false)
       pass.updated = time
       pass.night = night
       pass.struggle = struggle
+      pass.poseKey = poseKey
       pass.ready = true
     } catch {
       pass.lost = true

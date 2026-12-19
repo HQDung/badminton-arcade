@@ -3,7 +3,7 @@ import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
 import { pondRun } from './fishing'
 import { pondStages, regionSize } from './pond.hot'
 import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
-import { bossWarning, castFishing, fishingFightCue, releasePercent, stepFishing } from './fishing.hot'
+import { bossWarning, castFishing, fishingFightCue, releasePercent, rodX, rodY, stepFishing, weakpointX } from './fishing.hot'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
 import { makeCourtClock } from './courtClock'
 import { opponentTelegraph, scoreMultiplier, streakLightTier1, streakLightTier2, streakSignTier, streakTierLabel } from './feel'
@@ -249,6 +249,8 @@ describe('fixed bug property — boss release warning and red bar (4943f97)', ()
       const boss = run.fish[0]
       boss.offset = boss.speed = 0
       run.fish = [boss]
+      const tx = weakpointX(run, boss, 320, boss.direction)
+      if (tx !== 320) run.angle = Math.atan2(tx - rodX, boss.y - rodY)
       castFishing(run)
       stepFishing(run, 1000)
       expect(run.phase).toBe('fight')

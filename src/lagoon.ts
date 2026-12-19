@@ -25,7 +25,7 @@ function lagoonGeometry() {
   const colors: number[] = []
   const indices: number[] = []
   function append(p: ArrayLike<number>, n: ArrayLike<number>, ids: ArrayLike<number>,
-    r: number, g: number, b: number, joint: number, x = 0, y = 0, z = 0) {
+    r: number, g: number, b: number, joint: number | ((id: number) => number), x = 0, y = 0, z = 0) {
     const used = new Map<number, number>()
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i]
@@ -36,7 +36,7 @@ function lagoonGeometry() {
         const j = id * 3
         positions.push(p[j] + x, p[j + 1] + y, p[j + 2] + z)
         normals.push(n[j], n[j + 1], n[j + 2])
-        colors.push(r, g, b, joint)
+        colors.push(r, g, b, typeof joint === 'function' ? joint(id) : joint)
       }
       indices.push(vertex)
     }
@@ -80,7 +80,73 @@ export function blockSchool(scene: Scene, material: ShaderMaterial) {
 }
 
 const joints: Record<string, number> = {
-  tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11,
+  tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11, valve: 12,
+}
+
+function coordKey(p: ArrayLike<number>, id: number) {
+  const j = id * 3
+  return `${Math.round(p[j] * 1e5)},${Math.round(p[j + 1] * 1e5)},${Math.round(p[j + 2] * 1e5)}`
+}
+
+// Group cell 61 tentacles by connected components sorted by root X into 4 left-to-right pairs (16..19).
+function mapKrakenArmPairs(asset: Awaited<ReturnType<typeof loadGlb>>) {
+  const adj = new Map<string, Set<string>>()
+  const xByKey = new Map<string, { sum: number; count: number }>()
+  const cx = 4 * (61 % 4)
+  const cy = -4 * Math.floor(61 / 4)
+  for (const part of asset.meshes) {
+    if (!part.getTotalVertices()) continue
+    const surface = part.material as PBRMaterial
+    if (!surface.name.startsWith('arms')) continue
+    const pos = part.getVerticesData('position')!
+    const ids = part.getIndices()!
+    for (let i = 0; i < ids.length; i += 3) {
+      const a = ids[i], b = ids[i + 1], c = ids[i + 2]
+      const cellA = Math.round(pos[a * 3] / 4) - Math.round(pos[a * 3 + 1] / 4) * 4
+      if (cellA !== 61) continue
+      const ks = [coordKey(pos, a), coordKey(pos, b), coordKey(pos, c)]
+      const vs = [a, b, c]
+      for (let u = 0; u < 3; u++) {
+        let set = adj.get(ks[u])
+        if (!set) adj.set(ks[u], set = new Set())
+        for (let w = 0; w < 3; w++) if (u !== w) set.add(ks[w])
+        const localY = pos[vs[u] * 3 + 1] - cy
+        if (Math.abs(localY + 0.12) < 0.25) {
+          const entry = xByKey.get(ks[u]) ?? { sum: 0, count: 0 }
+          entry.sum += pos[vs[u] * 3] - cx
+          entry.count++
+          xByKey.set(ks[u], entry)
+        }
+      }
+    }
+  }
+  const compOf = new Map<string, number>()
+  const comps: { rootX: number; id: number }[] = []
+  for (const start of adj.keys()) {
+    if (compOf.has(start)) continue
+    const id = comps.length
+    const queue = [start]
+    compOf.set(start, id)
+    let sum = 0, count = 0
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head]
+      const rx = xByKey.get(cur)
+      if (rx) { sum += rx.sum; count += rx.count }
+      for (const next of adj.get(cur) ?? []) {
+        if (!compOf.has(next)) {
+          compOf.set(next, id)
+          queue.push(next)
+        }
+      }
+    }
+    comps.push({ rootX: count ? sum / count : 0, id })
+  }
+  comps.sort((a, b) => a.rootX - b.rootX)
+  const pairOfComp = new Map<number, number>()
+  comps.forEach((c, rank) => pairOfComp.set(c.id, 16 + Math.min(3, Math.floor(rank / 2))))
+  const keyToPair = new Map<string, number>()
+  for (const [key, cid] of compOf) keyToPair.set(key, pairOfComp.get(cid) ?? 6)
+  return keyToPair
 }
 
 export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal, url = lagoonUrl) {
@@ -110,12 +176,32 @@ export async function loadVoyage(scene: Scene, material: ShaderMaterial, signal:
   const asset = await loadGlb(scene, voyageUrl, signal)
   try {
     if (signal.aborted || scene.isDisposed) return null
+    const seamMats = Array.from({ length: cells.length }, () => new Map<string, Set<string>>())
+    for (const part of asset.meshes) {
+      if (!part.getTotalVertices()) continue
+      const surface = part.material as PBRMaterial
+      const positions = part.getVerticesData('position')!
+      const indices = part.getIndices()!
+      for (let i = 0; i < indices.length; i++) {
+        const index = indices[i]
+        const cell = Math.round(positions[index * 3] / 4) - Math.round(positions[index * 3 + 1] / 4) * 4
+        if (cell < 52 || cell >= cells.length) continue
+        const key = coordKey(positions, index)
+        let set = seamMats[cell].get(key)
+        if (!set) seamMats[cell].set(key, set = new Set())
+        set.add(surface.name)
+      }
+    }
+    const krakenArms = mapKrakenArmPairs(asset)
     const batches = cells.map(() => lagoonGeometry())
     for (const part of asset.meshes) {
       if (!part.getTotalVertices()) continue
       const surface = part.material as PBRMaterial
       const { r, g, b } = surface.albedoColor
-      const joint = joints[surface.name.split(' ')[0]] ?? 0
+      const matPrefix = surface.name.split(' ')[0]
+      const baseJoint = surface.name === 'gear copper' ? 13
+        : surface.name === 'gear silver' ? 14
+        : (joints[matPrefix] ?? 0)
       const positions = part.getVerticesData('position')!
       const normals = part.getVerticesData('normal')!
       const groups = new Map<number, number[]>()
@@ -130,8 +216,20 @@ export async function loadVoyage(scene: Scene, material: ShaderMaterial, signal:
         if (!group) groups.set(cell, group = [])
         group.push(index)
       }
-      for (const [cell, indices] of groups) {
-        batches[cell].append(positions, normals, indices, r, g, b, joint, -4 * (cell % 4), 4 * Math.floor(cell / 4))
+      for (const [cell, cellIndices] of groups) {
+        const cellJoint = cell === 61 && surface.name === 'snow' ? 15 : baseJoint
+        const lockSeam = cell >= 52 && (cellJoint === 1 || cellJoint === 2 || cellJoint === 6 || cellJoint === 10)
+        const useArmsMap = cell === 61 && matPrefix === 'arms'
+        const seam = lockSeam ? seamMats[cell] : null
+        const jointFor = seam || useArmsMap
+          ? (id: number) => {
+            const key = coordKey(positions, id)
+            if (seam && (seam.get(key)?.size ?? 0) >= 2) return 0
+            if (useArmsMap) return krakenArms.get(key) ?? cellJoint
+            return cellJoint
+          }
+          : cellJoint
+        batches[cell].append(positions, normals, cellIndices, r, g, b, jointFor, -4 * (cell % 4), 4 * Math.floor(cell / 4))
       }
     }
     const models = new Map<string, Mesh>()
@@ -175,7 +273,8 @@ export function configureLagoon(scene: Scene, gear = false) {
   scene.activeCamera = camera
   const material = new ShaderMaterial('Sunset lacquer', scene, lagoonShader, {
     defines: gear ? ['#define GEAR_ATLAS'] : [],
-    attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick', 'bossStyle'],
+    attributes: ['position', 'normal', 'color'],
+    uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick', 'bossStyle', 'valveHeat', 'gearStep', 'platesLeft', 'sailLift', 'armSpread'],
   })
   return material
 }
@@ -346,7 +445,7 @@ export function createLagoon() {
         }
       },
       canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false,
-      lost: false, updated: -Infinity, night: false, struggle: false,
+      lost: false, updated: -Infinity, night: false, struggle: false, poseKey: -1,
       dispose() {
         abort.abort()
         scene.dispose()

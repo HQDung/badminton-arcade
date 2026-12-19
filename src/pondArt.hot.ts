@@ -14,10 +14,11 @@ export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: nu
   ctx.restore()
 }
 
-export function koi(ctx: CanvasRenderingContext2D, direction: number, time: number, unit: number) {
+export function koi(ctx: CanvasRenderingContext2D, direction: number, time: number, unit: number, warn = 0) {
   ctx.save()
   ctx.scale(direction * unit, unit)
-  const wave = Math.sin(time * 6)
+  const wave = Math.sin(time * (warn ? 11 : 6)) * (warn ? 1.45 : 1)
+  if (warn) ctx.rotate(-0.14 * Math.abs(wave))
   ctx.fillStyle = '#39243e'
   ctx.fillRect(-26, -13, 54, 26)
   ctx.fillRect(-19, -19, 36, 38)

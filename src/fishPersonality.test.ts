@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { route } from './adventure'
 import { festivalProgress, makeFishingRun, nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, spotWeather } from './fishing'
-import { castFishing, celebrationMs, fightCycle, landingMs, stepFishing, weathers, type Spot } from './fishing.hot'
+import { castFishing, celebrationMs, fightCycle, fishingFightCue, landingMs, rodX, rodY, stepFishing, weakpointX, weathers, type Spot } from './fishing.hot'
 import { bossCelebrationText, fishAudio, fishPersonality, grantsArcadeProgress } from './fishPersonality'
 import { finishTrip, readJournal } from './fishingJournal'
 import { pondStages, pondStars, regionSize } from './pond.hot'
@@ -10,9 +10,9 @@ import { paintHarbour } from './voxelCatch.hot'
 const fresh = { album: 0, motor: false }
 
 describe('fishPersonality', () => {
-  it('assigns distinct weights and styles across the 12 route bosses and Arcade giants', () => {
+  it('assigns distinct weights and styles across all 30 route bosses and Arcade giants', () => {
     const routeBossStages = route.filter(id => pondStages[id - 1]?.boss)
-    expect(routeBossStages).toEqual([4, 12, 20, 32, 40, 48, 56, 64, 68, 76, 92, 100])
+    expect(routeBossStages).toEqual(Array.from({ length: 30 }, (_, i) => (i + 1) * 4))
     const styles = new Set<number>()
     for (const stage of routeBossStages) {
       const run = pondRun(10, fresh, stage)
@@ -44,10 +44,10 @@ describe('fishPersonality', () => {
     stepFishing(run, run.beatAt - run.motion)
     for (let beat = 0; beat < 2; beat++) {
       const cycle = fightCycle(run)
-      run.held = true
-      stepFishing(run, 850)
-      run.held = false
-      stepFishing(run, cycle - 850)
+      for (let t = 0; t < cycle; t += 10) {
+        run.held = fishingFightCue(run) === 'pull'
+        stepFishing(run, 10)
+      }
     }
     expect(run.phase).toBe('land')
     stepFishing(run, landingMs)
@@ -72,6 +72,8 @@ describe('fishPersonality', () => {
       const boss = run.fish[0]
       boss.offset = boss.speed = 0
       run.fish = [boss]
+      const tx = weakpointX(run, boss, 320, boss.direction)
+      if (tx !== 320) run.angle = Math.atan2(tx - rodX, boss.y - rodY)
       castFishing(run)
       stepFishing(run, 1000)
       expect(run.phase).toBe('fight')
