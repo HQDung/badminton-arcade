@@ -9,7 +9,7 @@ import { recall, tugGoal } from './pond.hot'
 import { speciesList } from './fishingJournal'
 import { gear } from './fishingRods'
 import { pinDuration, useTool } from './voyage.hot'
-import { computePinPlantLayout, pinDropMs } from './fishingArt.hot'
+import { computePinPlantLayout, kelpLineSlack, pinDropMs, sampleKelpCurrent } from './fishingArt.hot'
 
 const fresh = { motor: false, album: 0 }
 
@@ -18,6 +18,39 @@ const staticFish = (kind: Fish['kind'], y: number, x = rodX, direction = 1, spee
 })
 
 describe('Sunset Catch P0/P1/P2 polish', () => {
+  it('uses the fish drift direction before casting and brakes the foam and submerged line at pin impact', () => {
+    const run = pondRun(42, fresh, 30)
+    run.spot = 'pond'
+    expect(run.started).toBe(false)
+    expect(sampleKelpCurrent(run, false)).toEqual({ shift: 0, velocity: 1, visibility: 1 })
+    expect(sampleKelpCurrent(run, true)).toEqual({ shift: 0, velocity: 0, visibility: 1 })
+    const start = Math.PI * 1600
+    run.motion = start
+    const before = { ...sampleKelpCurrent(run, false) }
+    expect(before.velocity).toBeCloseTo(-1)
+    expect(kelpLineSlack(240, before.velocity)).toBeCloseTo(-18)
+    useTool(run, run.fish.find(f => f.tool === 'pin')!)
+    expect(sampleKelpCurrent(run, false)).toEqual(before)
+    expect(sampleKelpCurrent(run, true)).toEqual({ shift: 0, velocity: 0, visibility: 0 })
+    run.motion = start + 300
+    const halfway = { ...sampleKelpCurrent(run, false) }
+    expect(halfway.velocity).toBeCloseTo(Math.cos(run.motion / 1600) / 2)
+    expect(halfway.shift).toBeLessThan(before.shift)
+    expect(Math.abs(kelpLineSlack(240, halfway.velocity))).toBeLessThan(9)
+    run.motion = start + 599
+    expect(sampleKelpCurrent(run, false).velocity).toBeLessThan(0)
+    run.motion = start + 600
+    const landed = { ...sampleKelpCurrent(run, false) }
+    expect(landed.velocity).toBe(0)
+    expect(landed.visibility).toBe(0)
+    run.motion += 900
+    expect(sampleKelpCurrent(run, false)).toEqual(landed)
+    expect(kelpLineSlack(240, landed.velocity)).toBe(0)
+    run.motion = run.voyage!.until + 180
+    expect(sampleKelpCurrent(run, false).velocity).toBeCloseTo(Math.cos(run.motion / 1600))
+    expect(sampleKelpCurrent(pondRun(42, fresh, 62), false)).toEqual({ shift: 0, velocity: 0, visibility: 0 })
+  })
+
   it('runs a zero-timer Stage 1 practice cast and resets cleanly into the real 35s round', () => {
     const run = pondRun(7, fresh, 1)
     run.practice = true
@@ -344,15 +377,19 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
       stripPhase: snapVi.stripPhase,
     })).toEqual({ text: 'Móc ghim để chặn dòng nước', live: false })
 
-    // Planted pin uses pinY, drops over pinDropMs, respects reduced motion, and stays readable above bottom edge
+    // The drop accelerates and the ripple starts on impact.
+    expect(pinDropMs).toBe(600)
     for (const [surface, waterScale, unit] of [[136, 1.0, 2.1], [136, 1.2, 1.64], [136, 1.35, 1.45], [100, 0.85, 1.29]] as const) {
       const start = { ...computePinPlantLayout(200, 210, 0, surface, 384, surface / 136, waterScale, unit, false) }
       const mid = { ...computePinPlantLayout(200, 210, pinDropMs / 2, surface, 384, surface / 136, waterScale, unit, false) }
       const landed = { ...computePinPlantLayout(200, 210, pinDropMs, surface, 384, surface / 136, waterScale, unit, false) }
       const reducedPos = { ...computePinPlantLayout(200, 210, 0, surface, 384, surface / 136, waterScale, unit, true) }
       expect(start.y).toBeLessThan(landed.y)
-      expect(mid.y).toBeGreaterThan(start.y)
-      expect(mid.y).toBeLessThan(landed.y)
+      expect(mid.y - start.y).toBeCloseTo((landed.y - start.y) / 4)
+      expect(mid.rippleProgress).toBe(0)
+      expect(landed.dropProgress).toBe(1)
+      expect(landed.rippleProgress).toBe(0)
+      expect(computePinPlantLayout(200, 210, 675, surface, 384, surface / 136, waterScale, unit, false).rippleProgress).toBeCloseTo(0.1)
       expect(landed.y).toBe(landed.targetY)
       expect(reducedPos.y).toBe(reducedPos.targetY)
       expect(reducedPos.dropProgress).toBe(1)

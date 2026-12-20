@@ -101,7 +101,57 @@ function drawPinBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit
   ctx.restore()
 }
 
-export const pinDropMs = 220
+export const pinDropMs = 600
+const kelpCurrentPeriod = 1600
+const kelpCurrentScratch = { shift: 0, velocity: 0, visibility: 0 }
+
+export function sampleKelpCurrent(run: FishingRun, reduced: boolean) {
+  const out = kelpCurrentScratch
+  out.shift = out.velocity = out.visibility = 0
+  const v = run.voyage
+  if (run.stage !== 30 || v?.tool !== 'pin') return out
+  const t = run.motion
+  const still = v.until > t
+  if (reduced) {
+    out.visibility = still ? 0 : 1
+    return out
+  }
+  const phase = t / kelpCurrentPeriod
+  const start = v.pinStartMs ?? v.until - (v.pinTotalMs ?? 6500)
+  const progress = still ? Math.min(1, Math.max(0, (t - start) / pinDropMs)) : 0
+  const flow = 1 - progress
+  // Integrate cos(phase) with a linear brake so the foam slows without jumping.
+  out.shift = 125 * (still
+    ? flow * Math.sin(phase) + kelpCurrentPeriod / pinDropMs *
+      (Math.cos(start / kelpCurrentPeriod) - Math.cos((start + progress * pinDropMs) / kelpCurrentPeriod))
+    : Math.sin(phase))
+  const restart = !still && v.until > 0 ? Math.min(1, (t - v.until) / 180) : 1
+  out.velocity = flow > 0 && restart > 0 ? Math.cos(phase) * flow * restart : 0
+  out.visibility = Math.min(1, Math.abs(out.velocity) * 2)
+  return out
+}
+
+function drawKelpCurrent(ctx: CanvasRenderingContext2D, surface: number, depth: number, shift: number, velocity: number, visibility: number) {
+  if (visibility <= 0) return
+  ctx.save()
+  ctx.globalAlpha = visibility
+  ctx.fillStyle = '#baf8f4d4'
+  const tail = velocity === 0 ? 0 : Math.sign(velocity) * (18 + 26 * Math.abs(velocity))
+  for (let i = 0; i < 9; i++) {
+    const x = 62 + (i * 173 % 516) + shift
+    const y = surface + depth * (0.12 + i * 0.089)
+    ctx.beginPath()
+    ctx.moveTo(x - tail, y)
+    ctx.quadraticCurveTo(x - tail * 0.2, y - 4, x + (tail < 0 ? -4 : 4), y)
+    ctx.quadraticCurveTo(x, y + 3, x - tail, y)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+export function kelpLineSlack(depth: number, velocity: number) {
+  return Math.min(18, Math.max(0, depth) * 0.075) * velocity
+}
 
 export function computePinPlantLayout(
   pinX: number | undefined,
@@ -126,8 +176,7 @@ export function computePinPlantLayout(
     : targetY
   const age = Math.max(0, ageMs)
   const dropProgress = reduced ? 1 : Math.min(1, age / pinDropMs)
-  const inv = 1 - dropProgress
-  const eased = 1 - inv * inv * inv
+  const eased = dropProgress * dropProgress
   const y = startY + (targetY - startY) * eased
   const x = Math.max(48, Math.min(fishingWidth - 48, pinX ?? rodX))
   const fontPx = Math.max(18, Math.min(26, Math.round(ringRadius * 0.78)))
@@ -161,8 +210,8 @@ function drawPinPlant(ctx: CanvasRenderingContext2D, run: FishingRun, surface: n
   const r = layout.ringRadius
   const ringColor = urgent ? '#ff9a3c' : '#7efce2'
   ctx.save()
-  // Quick drop trail from hook position until pin settles at target depth
-  if (!reduced && layout.dropProgress < 1 && layout.y > layout.startY + 4) {
+  // Trail behind the pin as it falls from the hook position
+  if (!reduced && layout.dropProgress < 1 && layout.y > layout.startY + layout.ringRadius + 4) {
     ctx.strokeStyle = '#9effee88'
     ctx.lineWidth = 3
     ctx.beginPath()
@@ -433,7 +482,6 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
       }
     }
   }
-  const pinStopped30 = run.stage === 30 && run.voyage?.tool === 'pin' && run.voyage.until > run.motion
   if (run.spot === 'river' || run.event === 'current') {
     if (run.spot === 'river') {
       for (let side = -1; side <= 1; side += 2) {
@@ -452,12 +500,13 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
         }
       }
     }
-    ctx.fillStyle = pinStopped30 ? '#3fd9b820' : '#79ddff28'
+    ctx.fillStyle = '#79ddff28'
     ctx.fillRect(0, surface, fishingWidth, height)
-    ctx.fillStyle = pinStopped30 ? '#b9ffe845' : '#dbffff80'
-    for (let i = 0; i < 23; i++) {
-      const flowShift = pinStopped30 ? 0 : time * 190
-      ctx.fillRect((i * 71 + flowShift) % 710 - 70, surface + height * i / 23, pinStopped30 ? 18 + i % 4 * 5 : 28 + i % 5 * 8, 2)
+    if (run.stage !== 30) {
+      ctx.fillStyle = '#dbffff80'
+      for (let i = 0; i < 23; i++) {
+        ctx.fillRect((i * 71 + time * 190) % 710 - 70, surface + height * i / 23, 28 + i % 5 * 8, 2)
+      }
     }
   }
 }
@@ -584,6 +633,10 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (!shore) ctx.drawImage(backdrop, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   }
   const time = reduced ? 0 : run.motion / 1000
+  const kelpPinStage = run.stage === 30
+  // The foam is the only ambient horizontal motion on the pin lesson.
+  const ambientTime = kelpPinStage ? 0 : time
+  const kelpCurrent = sampleKelpCurrent(run, reduced)
   const actors = renderLagoon(lagoon, run, time)
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
@@ -696,8 +749,8 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
   }
   if (!has5aWater) {
-    paintTide(ctx, art.light, surface, waterScale, time, art.voxel, dashX, dashStrength)
-    paintUnderwaterWorld(ctx, run, surface, waterScale, time, reduced, dashX, dashY, dashStrength)
+    paintTide(ctx, art.light, surface, waterScale, ambientTime, art.voxel, dashX, dashStrength)
+    paintUnderwaterWorld(ctx, run, surface, waterScale, ambientTime, reduced || kelpPinStage, dashX, dashY, dashStrength)
   }
   const radius = run.caught ? Math.max(22, fishingRadius(run.caught, run.elapsed)) : 0
   const jokeAge = run.motion - run.feedbackAt
@@ -721,9 +774,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
   ctx.imageSmoothingEnabled = false
-  if (!has5aWater) paintSpot(ctx, run, surface, depth * waterScale, time)
+  if (!has5aWater) paintSpot(ctx, run, surface, depth * waterScale, ambientTime)
   const pinStopped30 = run.stage === 30 && run.voyage?.tool === 'pin' && run.voyage.until > run.motion
-  lightWater(ctx, light, surface, depth * waterScale, time, pinStopped30 ? 0 : run.spot === 'river' ? 1 : 0)
+  lightWater(ctx, light, surface, depth * waterScale, ambientTime, kelpPinStage ? 0 : run.spot === 'river' ? 1 : 0)
   paintArcadeWeather(ctx, run, surface, waterScale, time, reduced)
   zoomShore(ctx, skyScale)
   drawFestivalReaction(ctx, run, skyScale, surface, jokeAge, reduced, run.feedback, false, shore, fishArt, unit, coastAtlas, actors, sprites, seated, atlas, phase5a)
@@ -766,6 +819,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt), art.voxel)
   }
   if (run.voyage) drawCoast(ctx, actors, run, surface, depth * waterScale, reduced, phase5a)
+  if (kelpPinStage) drawKelpCurrent(ctx, surface, depth * waterScale, kelpCurrent.shift, kelpCurrent.velocity, kelpCurrent.visibility)
   if (pinStopped30) drawPinPlant(ctx, run, surface, depth, skyScale, waterScale, unit, reduced)
   const target = run.phase === 'aim' ? fishingAimTarget(run) : -1
   if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit)
@@ -904,21 +958,6 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       drawPinBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
     } else if (run.stage && fish.tool && !reduced) {
       toolHalo(ctx, fish.x, y, unit, time)
-    }
-    if (pinStopped30 && fish.species === 'Seahorse' && !fish.tool && !hidden) {
-      const glowPulse = reduced ? 0 : Math.sin(time * 8) * 1.6 * unit
-      ctx.save()
-      ctx.strokeStyle = '#8effe0'
-      ctx.lineWidth = 2.4 * unit
-      ctx.beginPath()
-      ctx.ellipse(fish.x, y, 22 * unit + glowPulse, 17 * unit + glowPulse, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.strokeStyle = '#fff6b0aa'
-      ctx.lineWidth = 1.2 * unit
-      ctx.beginPath()
-      ctx.ellipse(fish.x, y, 26 * unit + glowPulse, 20 * unit + glowPulse, 0, 0, Math.PI * 2)
-      ctx.stroke()
-      ctx.restore()
     }
     if (run.stage && !fish.power && (hazard || fish.visitor)) {
       itemBadge(ctx, fish.x, y, unit, hazard)
@@ -1316,15 +1355,18 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const entryY = crosses ? surface : tipY
     const drag = submerged && !run.caught && !reduced ? Math.min(18, (pinY - surface) * .08) * sin : 0
     const slack = hand ? 0 : (run.slack - drag) * (1 - Math.min(1, Math.max(0, load))) + (cue ? 3 * load * Math.sin(time * 46) : 0)
+    const waterSlack = kelpPinStage && crosses && run.phase === 'cast'
+      ? kelpLineSlack(pinY - surface, kelpCurrent.velocity)
+      : 0
     if (atlas) {
       if (!beam || !run.caught) {
-        rodLine(ctx, atlas, skin, unit, time, tipX, tipY, pinX, pinY, radius, cue === 'release', entryX, entryY, slack, load)
+        rodLine(ctx, atlas, skin, unit, time, tipX, tipY, pinX, pinY, radius, cue === 'release', entryX, entryY, slack + waterSlack, load)
       }
     } else {
       ctx.beginPath()
       ctx.moveTo(tipX, tipY)
       if (submerged) ctx.lineTo(entryX, entryY)
-      ctx.quadraticCurveTo((entryX + pinX) / 2 + slack, (entryY + pinY) / 2, pinX, pinY)
+      ctx.quadraticCurveTo((entryX + pinX) / 2 + slack + waterSlack, (entryY + pinY) / 2, pinX, pinY)
       strokeLine(ctx, lineColor, pixelUnit)
     }
     if (submerged) {
