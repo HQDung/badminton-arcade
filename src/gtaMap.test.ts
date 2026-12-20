@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
   CITY_WORLD_BOUNDS,
+  computeCityGpsRoute,
   districtForState,
   GRAND_PRIX_BOUNDS,
   playerHeadingDeg,
   projectCityPoint,
   projectCityRect,
   projectGrandPrixTrack,
+  projectRadarEdgeMarker,
+  projectRadarPoint,
   projectRacerProgress,
+  radarNorthMarker,
+  radarPlayerChevronDeg,
   radarWindowFor,
+  radarWorldRotationDeg,
   sampleGrandPrixTrack,
 } from './gtaMap'
+import { joystickWorldMove } from './joystick'
 import { cityStops } from './walkmap'
 
 describe('gtaMap projection', () => {
@@ -133,5 +140,68 @@ describe('districtForState', () => {
     expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: -120, z: 28 } })).toBe('west')
     expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: -58, z: 29 } })).toBe('square')
     expect(districtForState({ stop: 'pho', inHall: false, onDeck: false, pos: { x: -41, z: 26 } })).toBe('street')
+  })
+})
+
+describe('rotating radar projection and GPS route', () => {
+  it('places camera-forward points straight up and camera-right points straight right for any camera yaw', () => {
+    const origin = { x: -10, z: 30 }
+    for (const cameraYaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.7]) {
+      const fwd = joystickWorldMove(0, 1, cameraYaw)
+      const right = joystickWorldMove(1, 0, cameraYaw)
+      const aheadPt = projectRadarPoint({ x: origin.x + fwd.dx * 10, z: origin.z + fwd.dz * 10 }, origin, cameraYaw, 118, 70, 1.4)
+      const rightPt = projectRadarPoint({ x: origin.x + right.dx * 10, z: origin.z + right.dz * 10 }, origin, cameraYaw, 118, 70, 1.4)
+      const centerPt = projectRadarPoint(origin, origin, cameraYaw, 118, 70, 1.4)
+
+      expect(centerPt.x).toBeCloseTo(59, 4)
+      expect(centerPt.y).toBeCloseTo(35, 4)
+      expect(aheadPt.x).toBeCloseTo(59, 4)
+      expect(aheadPt.y).toBeCloseTo(35 - 14, 4)
+      expect(rightPt.x).toBeCloseTo(59 + 14, 4)
+      expect(rightPt.y).toBeCloseTo(35, 4)
+    }
+  })
+
+  it('computes player chevron angle relative to camera heading and world rotation degrees', () => {
+    expect(radarWorldRotationDeg(Math.PI / 2)).toBeCloseTo(90)
+    expect(radarPlayerChevronDeg(0.4, 0.4)).toBeCloseTo(0)
+    // Facing right (+X, yaw = -PI/2) when camera faces -Z (cameraYaw = 0) points +90 deg clockwise.
+    expect(radarPlayerChevronDeg(-Math.PI / 2, 0)).toBeCloseTo(90)
+    // Facing left (-X, yaw = +PI/2) when camera faces -Z points 270 deg.
+    expect(radarPlayerChevronDeg(Math.PI / 2, 0)).toBeCloseTo(270)
+    // Facing toward camera (+Z, yaw = PI) points 180 deg.
+    expect(radarPlayerChevronDeg(Math.PI, 0)).toBeCloseTo(180)
+  })
+
+  it('pins the rotating North (+Z) marker to the radar perimeter on every heading', () => {
+    const inset = 8
+    // cameraYaw = 0 looks -Z, so +Z (North) is directly behind -> bottom center.
+    const southFacing = radarNorthMarker(0, 118, 70, inset)
+    expect(southFacing.x).toBeCloseTo(59)
+    expect(southFacing.y).toBeCloseTo(70 - inset)
+
+    // cameraYaw = PI looks +Z, so +Z is directly ahead -> top center.
+    const northFacing = radarNorthMarker(Math.PI, 118, 70, inset)
+    expect(northFacing.x).toBeCloseTo(59)
+    expect(northFacing.y).toBeCloseTo(inset)
+
+    // cameraYaw = +PI/2 looks -X, so +Z is to the left -> left center.
+    const westFacing = radarNorthMarker(Math.PI / 2, 118, 70, inset)
+    expect(westFacing.x).toBeCloseTo(inset)
+    expect(westFacing.y).toBeCloseTo(35)
+
+    // Degenerate zero ray stays safely inside bounds.
+    const fallback = projectRadarEdgeMarker(0, 0, 118, 70, inset)
+    expect(fallback).toEqual({ x: 59, y: inset })
+  })
+
+  it('builds a multi-leg walkable GPS route from plaza to city stops across the bridge', () => {
+    const from = { x: 0, z: 32 }
+    const to = { x: cityStops.pho.x, z: cityStops.pho.z }
+    const path = computeCityGpsRoute(from, to)
+    expect(path.length).toBeGreaterThan(2)
+    expect(path[0]).toEqual(from)
+    expect(path[path.length - 1].x).toBeCloseTo(to.x, 3)
+    expect(path[path.length - 1].z).toBeCloseTo(to.z, 3)
   })
 })

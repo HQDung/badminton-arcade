@@ -8,6 +8,7 @@ import {
   removeStinger,
   shiftStinger,
   stingerDurationMs,
+  stingerToneFor,
   type GtaStinger,
 } from './gtaStinger'
 
@@ -94,5 +95,14 @@ describe('gtaStinger queue', () => {
     }
     expect(stingerDurationMs(done.kind, false)).toBeGreaterThan(stingerDurationMs(stamp.kind, false))
     expect(stingerDurationMs(matchWin.kind, false)).toBeGreaterThan(stingerDurationMs(matchOut.kind, false))
+  })
+
+  it('maps every stinger kind to its audio and flash tone', () => {
+    expect(stingerToneFor('mission')).toBe('pass')
+    expect(stingerToneFor('questComplete')).toBe('pass')
+    expect(stingerToneFor('matchWin')).toBe('pass')
+    expect(stingerToneFor('raceFinish')).toBe('pass')
+    expect(stingerToneFor('stamp')).toBe('stamp')
+    expect(stingerToneFor('matchOut')).toBe('fail')
   })
 })

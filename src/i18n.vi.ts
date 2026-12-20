@@ -824,8 +824,13 @@ export const vi: Copy = {
   gta: {
     mapTag: 'BĐ',
     trackTag: 'ĐUA',
+    northShort: 'B',
+    interactKey: 'E',
     radarAria: 'Mở bản đồ Phố Bình Minh',
+    radarExpandAria: 'Mở rộng rađa phố',
+    radarShrinkAria: 'Thu gọn rađa phố',
     trackRadarAria: 'Rađa đường đua Grand Prix',
+    boughtFeed: (item: string, price: number) => `Đã mua ${item} · -${price} Xu`,
     legendQuest: 'NV',
     legendCourt: 'SÂN',
     legendRace: 'ĐUA',

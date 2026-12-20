@@ -6,6 +6,8 @@ const masterVolume = 1.15
 export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
   | 'tick' | 'urgent' | 'clear' | 'bossClear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop' | 'armor'
 
+export type StingerSound = 'pass' | 'fail' | 'stamp'
+
 export type RaceSound =
   | 'countdown'
   | 'go'
@@ -523,6 +525,36 @@ export function makeCourtAudio() {
         case 'finish':
           cheer(at, Math.max(2, 7 - Math.max(1, param)))
           break
+      }
+    },
+    stinger(kind: StingerSound) {
+      if (!context || muted || context.state !== 'running') return
+      const at = context.currentTime
+      switch (kind) {
+        case 'pass': {
+          // Warm GTA-inspired synth swell (C major 9 arpeggio + sub pulse).
+          layer('tone', at, 0.55, 130.8, 130.8, 0.085, 0.025)
+          const notes = [261.6, 329.6, 392.0, 493.9, 587.3]
+          for (let i = 0; i < notes.length; i++) {
+            const hz = notes[i]
+            layer('tone', at + i * 0.055, 0.48 - i * 0.03, hz, hz * 1.005, 0.055, 0.015)
+          }
+          break
+        }
+        case 'stamp':
+          layer('tone', at, 0.22, 587.3, 587.3, 0.065, 0.008)
+          layer('tone', at + 0.09, 0.34, 880.0, 884.0, 0.072, 0.01)
+          break
+        case 'fail':
+          // Deep freeze-flash impact thud + low descending drop.
+          layer('tone', at, 0.42, 110.0, 42.0, 0.14, 0.008)
+          layer('noise', at, 0.32, 950, 210, 0.075, 0.01)
+          layer('tone', at + 0.14, 0.46, 220.0, 155.6, 0.075, 0.02)
+          break
+        default: {
+          const _exhaustive: never = kind
+          return _exhaustive
+        }
       }
     },
     setRaceRoll(speed: number, active: boolean, finalStretch = false) {

@@ -12,6 +12,7 @@ import {
   CITY_WORLD_BOUNDS,
   cityStopPoint,
   cityStopZone,
+  computeCityGpsRoute,
   projectCityPoint,
   projectCityRect,
   zoneBlipColor,
@@ -48,7 +49,12 @@ export function GtaCityMap({
   const playerPt = projectCityPoint(player, MAP_W, MAP_H)
   const courtPt = projectCityPoint(CITY_COURT_PIN, MAP_W, MAP_H)
   const fishPt = projectCityPoint(CITY_FISHING_PIN, MAP_W, MAP_H)
-  const selectedPt = projectCityPoint(cityStopPoint(selected), MAP_W, MAP_H)
+  const selectedRoutePoints = computeCityGpsRoute(player, cityStopPoint(selected))
+    .map((pt) => {
+      const p = projectCityPoint(pt, MAP_W, MAP_H)
+      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`
+    })
+    .join(' ')
   const selectedDist = cityMapDistance(player, selected)
   const selectedCopy = text.city.stops[selected]
   const selectedWalkPast = walkPastStops.includes(selected)
@@ -80,14 +86,23 @@ export function GtaCityMap({
           <ellipse cx={arenaCenter.x} cy={arenaCenter.y} rx={arenaRx} ry={arenaRy} fill="#364656" stroke="#7d94aa" strokeWidth="1.4" />
           <ellipse cx={arenaCenter.x} cy={arenaCenter.y} rx={arenaInnerRx} ry={arenaInnerRy} fill="#24303b" stroke="#58c973" strokeWidth="0.9" strokeDasharray="3 2" />
 
-          <line
-            x1={playerPt.x}
-            y1={playerPt.y}
-            x2={selectedPt.x}
-            y2={selectedPt.y}
-            stroke="#f0c048"
-            strokeWidth="2.2"
-            strokeDasharray="4 3"
+          <polyline
+            className="gta-map-gps"
+            points={selectedRoutePoints}
+            fill="none"
+            stroke="#1b0a2c"
+            strokeWidth="4.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            className="gta-map-gps"
+            points={selectedRoutePoints}
+            fill="none"
+            stroke="#b85cff"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
 
           <g

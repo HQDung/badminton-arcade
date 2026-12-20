@@ -39,13 +39,14 @@ type CityUiProps = {
   onEat?: () => void
   onStamps?: () => void
   stamps?: StampBook
+  desktop?: boolean
 }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, desktop = false,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -269,19 +270,23 @@ export function CityUi({
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={openStop}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{info.pill}</span>
-          <span className="city-action-place">{info.label}</span>
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{info.pill}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 
       {pillOpen && npcId && !talkTo && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button"
           onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{text.city.talk}</span>
-          <span className="city-action-place">{info.label}</span>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{text.city.talk}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 

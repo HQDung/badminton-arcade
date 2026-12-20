@@ -20,6 +20,7 @@ import {
   cityZones,
   fishingSpot,
   plaza,
+  route,
   shipDeck,
   singlesGate,
   type CityStop,
@@ -31,6 +32,7 @@ import {
 export type ProjectedPoint = { x: number; y: number }
 export type ProjectedRect = { x: number; y: number; w: number; h: number }
 export type ProjectedPose = { x: number; y: number; angleDeg: number }
+export type RadarPose = { x: number; z: number; yaw: number; cameraYaw: number }
 
 export const CITY_WORLD_BOUNDS: Rect = {
   x0: -174,
@@ -131,6 +133,87 @@ export function radarWindowFor(
 export function playerHeadingDeg(yaw: number): number {
   const deg = (yaw * 180) / Math.PI
   return ((deg % 360) + 360) % 360
+}
+
+/**
+ * Projects a world point onto a camera-up rotating radar centered on `origin`.
+ * Matches `joystickWorldMove` in right-handed Y-up space:
+ * camera forward = (-sin(cameraYaw), -cos(cameraYaw)),
+ * camera right   = (cos(cameraYaw), -sin(cameraYaw)).
+ */
+export function projectRadarPoint(
+  point: Point,
+  origin: Point,
+  cameraYaw: number,
+  width: number,
+  height: number,
+  scale: number,
+): ProjectedPoint {
+  const dx = point.x - origin.x
+  const dz = point.z - origin.z
+  const sin = Math.sin(cameraYaw)
+  const cos = Math.cos(cameraYaw)
+  const right = dx * cos - dz * sin
+  const forward = -dx * sin - dz * cos
+  return {
+    x: width / 2 + right * scale,
+    y: height / 2 - forward * scale,
+  }
+}
+
+/** SVG clockwise rotation (degrees) for the world layer in a camera-up radar. */
+export function radarWorldRotationDeg(cameraYaw: number): number {
+  return (cameraYaw * 180) / Math.PI
+}
+
+/** Clockwise degrees for an upward-pointing player chevron relative to camera heading. */
+export function radarPlayerChevronDeg(playerYaw: number, cameraYaw: number): number {
+  const deg = ((cameraYaw - playerYaw) * 180) / Math.PI
+  return ((deg % 360) + 360) % 360
+}
+
+/**
+ * Intersects a ray from the radar center in screen direction `(dirRight, dirDown)`
+ * with the inset radar border rectangle so perimeter markers glide along the frame.
+ */
+export function projectRadarEdgeMarker(
+  dirRight: number,
+  dirDown: number,
+  width: number,
+  height: number,
+  inset = 8,
+): ProjectedPoint {
+  const cx = width / 2
+  const cy = height / 2
+  const halfW = Math.max(1, cx - inset)
+  const halfH = Math.max(1, cy - inset)
+  if (Math.abs(dirRight) < 1e-6 && Math.abs(dirDown) < 1e-6) {
+    return { x: cx, y: inset }
+  }
+  const tx = Math.abs(dirRight) > 1e-6 ? halfW / Math.abs(dirRight) : Infinity
+  const ty = Math.abs(dirDown) > 1e-6 ? halfH / Math.abs(dirDown) : Infinity
+  const t = Math.min(tx, ty)
+  return {
+    x: cx + dirRight * t,
+    y: cy + dirDown * t,
+  }
+}
+
+/** Perimeter position of the world +Z (North) indicator on a camera-up radar. */
+export function radarNorthMarker(
+  cameraYaw: number,
+  width: number,
+  height: number,
+  inset = 8,
+): ProjectedPoint {
+  return projectRadarEdgeMarker(-Math.sin(cameraYaw), Math.cos(cameraYaw), width, height, inset)
+}
+
+/** Walkable GPS polyline from `from` to `to` across streets, bridge, and gates. */
+export function computeCityGpsRoute(from: Point, to: Point): Point[] {
+  const waypoints = route(from, to, true)
+  if (waypoints.length === 0) return [from, to]
+  return [from, ...waypoints]
 }
 
 export const CITY_STOP_LIST: readonly CityStop[] = Object.keys(cityStops) as CityStop[]
