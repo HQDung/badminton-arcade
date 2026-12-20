@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CITY_STOP_LIST,
   CITY_WORLD_BOUNDS,
+  cityStopPoint,
   clearCityGpsRouteCache,
   computeCityGpsRoute,
   districtForState,
@@ -20,7 +22,30 @@ import {
   trimCityGpsRoute,
 } from './gtaMap'
 import { joystickWorldMove } from './joystick'
-import { cityStops } from './walkmap'
+import { cityStops, cityWalls, route, type Point, type Rect } from './walkmap'
+
+// Slab-method segment/rect intersection for wall-crossing assertions
+// (walkmap's own segmentHits is not exported).
+function segmentCrossesRect(a: Point, b: Point, r: Rect): boolean {
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  let enter = 0
+  let exit = 1
+  for (const [origin, step, low, high] of [
+    [a.x, dx, r.x0, r.x1],
+    [a.z, dz, r.z0, r.z1],
+  ]) {
+    if (Math.abs(step) < 1e-9) {
+      if (origin < low || origin > high) return false
+    } else {
+      const t1 = (low - origin) / step
+      const t2 = (high - origin) / step
+      enter = Math.max(enter, Math.min(t1, t2))
+      exit = Math.min(exit, Math.max(t1, t2))
+    }
+  }
+  return enter < exit
+}
 
 describe('gtaMap projection', () => {
   it('projects right-handed north-up (+Z up, -X right) matching radar orientation', () => {
@@ -242,44 +267,94 @@ describe('rotating radar projection and GPS route', () => {
     expect(path[path.length - 1].z).toBeCloseTo(to.z, 3)
   })
 
-  it('trims a cached GPS polyline as the player walks and invalidates when off-route or across regions', () => {
-    const base: Array<{ x: number; z: number }> = [
-      { x: 0, z: 32 },
-      { x: -10, z: 30 },
-      { x: -20, z: 30 },
-      { x: -41, z: 26 },
-    ]
-    // Stepping 4.4 m aside at spawn stays within threshold and keeps the cached route.
-    const stepped = trimCityGpsRoute(base, { x: -4.4, z: 32 })
-    expect(stepped).not.toBeNull()
-    expect(stepped![0]).toEqual({ x: -4.4, z: 32 })
-    expect(stepped![stepped!.length - 1]).toEqual(base[base.length - 1])
+  it('routes a walkable GPS polyline to all 23 stops from the plaza without cutting through walls', () => {
+    const from = { x: 0, z: 32 }
+    for (const stop of CITY_STOP_LIST) {
+      const to = cityStopPoint(stop)
+      // Pathfinding must succeed: an empty route falls back to a crow-flies line.
+      expect(route(from, to, true).length, `${stop} pathfinding`).toBeGreaterThan(0)
+      const path = computeCityGpsRoute(from, to)
+      const last = path[path.length - 1]
+      expect(Math.hypot(last.x - to.x, last.z - to.z), `${stop} reach`).toBeLessThan(1)
+      for (let i = 0; i < path.length - 1; i++) {
+        for (const wall of cityWalls) {
+          expect(segmentCrossesRect(path[i], path[i + 1], wall), `${stop} segment ${i}`).toBe(false)
+        }
+      }
+    }
+  }, 60000)
 
-    // Advancing past the first segment drops the old start vertex.
-    const mid = trimCityGpsRoute(base, { x: -15, z: 30 })
-    expect(mid).toEqual([
-      { x: -15, z: 30 },
-      { x: -20, z: 30 },
-      { x: -41, z: 26 },
-    ])
+  it('routes a walkable GPS polyline to all 23 stops from the street without cutting through walls', () => {
+    const from = { x: -45, z: 29 }
+    for (const stop of CITY_STOP_LIST) {
+      const to = cityStopPoint(stop)
+      expect(route(from, to, true).length, `${stop} pathfinding`).toBeGreaterThan(0)
+      const path = computeCityGpsRoute(from, to)
+      const last = path[path.length - 1]
+      expect(Math.hypot(last.x - to.x, last.z - to.z), `${stop} reach`).toBeLessThan(1)
+      for (let i = 0; i < path.length - 1; i++) {
+        for (const wall of cityWalls) {
+          expect(segmentCrossesRect(path[i], path[i + 1], wall), `${stop} segment ${i}`).toBe(false)
+        }
+      }
+    }
+  }, 60000)
+
+  it('trims a cached GPS polyline as the player walks and invalidates when off-route, across regions, or through walls', () => {
+    const to = cityStopPoint('am-thuc')
+    clearCityGpsRouteCache()
+    const base = resolveCityGpsRoute({ x: 0, z: 32 }, to)
+    expect(base.length).toBeGreaterThan(2)
+
+    // Walking along the route keeps the cached polyline (trim, no re-solve).
+    const midVertex = base[Math.floor(base.length / 2)]
+    const walked = trimCityGpsRoute(base, midVertex)
+    expect(walked).not.toBeNull()
+    expect(walked![0]).toEqual(midVertex)
+    expect(walked![walked!.length - 1]).toEqual(base[base.length - 1])
+
+    // A walkable sidestep within threshold also keeps the cache.
+    const aside = trimCityGpsRoute(base, { x: 0, z: 36 })
+    expect(aside).not.toBeNull()
+    expect(aside![0]).toEqual({ x: 0, z: 36 })
 
     // Drifting farther than threshold forces recomputation.
     expect(trimCityGpsRoute(base, { x: -10, z: 50 })).toBeNull()
 
-    // Crossing walk region (club vs city-only route) forces recomputation even if geometrically close.
-    const cityOnly = [
-      { x: -20, z: 30 },
-      { x: -41, z: 26 },
-    ]
+    // A city-only polyline seen from the club side forces recomputation even if geometrically close.
+    const cityOnly = base.filter((p) => p.x < -18)
+    expect(cityOnly.length).toBeGreaterThanOrEqual(2)
     expect(trimCityGpsRoute(cityOnly, { x: -15, z: 30 })).toBeNull()
 
-    // resolveCityGpsRoute reuses cache for nearby moves and returns a complete path to the goal.
+    // Wall-crossing joins are rejected even within threshold: standing inside the
+    // hall foyer must re-solve instead of drawing a line through the stadium wall.
+    expect(trimCityGpsRoute(base, { x: -6.3, z: 17.2 }, 20)).toBeNull()
+
+    // Same for a shop interior: inside the grocery, the cached street route to pho
+    // must not be reused (it would cut through the grocery wall).
+    const phoGoal = cityStopPoint('pho')
     clearCityGpsRouteCache()
-    const to = { x: cityStops['am-thuc'].x, z: cityStops['am-thuc'].z }
+    const phoPath = resolveCityGpsRoute({ x: 0, z: 32 }, phoGoal)
+    expect(trimCityGpsRoute(phoPath, { x: -49, z: 19 }, 20)).toBeNull()
+    // An outdoor point on the same street still trims fine.
+    expect(trimCityGpsRoute(phoPath, { x: -45, z: 29 }, 20)).not.toBeNull()
+
+    // Resolving from inside the grocery re-solves out through the doorway, never through a wall.
+    const fromInside = resolveCityGpsRoute({ x: -49, z: 19 }, phoGoal)
+    expect(fromInside[0]).toEqual({ x: -49, z: 19 })
+    expect(fromInside.length).toBeGreaterThan(2)
+    for (let i = 0; i < fromInside.length - 1; i++) {
+      for (const wall of cityWalls) {
+        expect(segmentCrossesRect(fromInside[i], fromInside[i + 1], wall), `interior segment ${i}`).toBe(false)
+      }
+    }
+
+    // resolveCityGpsRoute reuses the cache for nearby moves and returns a complete path to the goal.
+    clearCityGpsRouteCache()
     const first = resolveCityGpsRoute({ x: 0, z: 32 }, to)
-    const second = resolveCityGpsRoute({ x: -4.4, z: 32 }, to)
+    const second = resolveCityGpsRoute({ x: 0, z: 36 }, to)
     expect(first.length).toBeGreaterThan(2)
-    expect(second[0]).toEqual({ x: -4.4, z: 32 })
+    expect(second[0]).toEqual({ x: 0, z: 36 })
     expect(second[second.length - 1].x).toBeCloseTo(to.x, 3)
     expect(second[second.length - 1].z).toBeCloseTo(to.z, 3)
   })

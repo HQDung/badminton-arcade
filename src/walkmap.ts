@@ -605,7 +605,9 @@ function cityRoute(from: Point, to: Point): Point[] {
   // between the west canopy and the nursing home: trips to and from the
   // allotments stay on the ordinary city route instead of trying to cross
   // the closed west stand.
-  const inArenaZone = (point: Point) => point.x >= -73 && point.x <= -36 && point.z >= 29.5 && point.z <= 77.5
+  const inArenaZone = (point: Point) =>
+    point.x >= -73 && point.x <= -36 && point.z >= cityPlayground.z0 && point.z <= 77.5 &&
+    !(point.x <= nursingHome.x1 && point.z <= nursingHome.z1)
   const streetEast: Point = { x: -36.8, z: 30.5 }
   const turnNorth: Point = { x: -55, z: 29.5 }
   const gateIn: Point = { x: -55, z: 38.5 }
@@ -689,6 +691,13 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  return routeWalkable(
+    constrain({ x: from.x, z: from.z }, true),
+    constrain({ x: to.x, z: to.z }, true),
+  )
+}
+
+function routeWalkable(from: Point, to: Point): Point[] {
   // The city is across the footbridge: every trip between club and city passes the gate portal.
   const inCity = (point: Point) => point.x < -18
   const startCity = inCity(from)
@@ -698,11 +707,15 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     if (startCity) {
       const leg = cityRoute(from, cityPortalIn)
       if (!leg.length) return []
-      return [...leg, ...route(cityPortalOut, to, open)]
+      const tail = routeWalkable(cityPortalOut, to)
+      if (!tail.length) return []
+      return [...leg, ...tail]
     }
-    const leg = route(from, cityPortalOut, open)
+    const leg = routeWalkable(from, cityPortalOut)
     if (!leg.length) return []
-    return [...leg, cityPortalIn, ...cityRoute(cityPortalIn, to)]
+    const tail = cityRoute(cityPortalIn, to)
+    if (!tail.length) return []
+    return [...leg, cityPortalIn, ...tail]
   }
   const onBoardingSide = (point: Point) => point.x > coastalBalcony.x1
   const leavesDock = onBoardingSide(to)
@@ -717,7 +730,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     const offShip = fromDeck ? avoidSolids(from, boarding, shipDeck) : [boarding]
     const ontoShip = toDeck ? avoidSolids(boarding, to, shipDeck) : [to]
     if (leavesDock && reachesDock) return [...offShip, ...ontoShip]
-    const shore = route(reachesDock ? pier : from, leavesDock ? pier : to, open)
+    const shore = routeWalkable(reachesDock ? pier : from, leavesDock ? pier : to)
     if (!shore.length) return []
     return leavesDock ? [...shore, boarding, ...ontoShip] : [...offShip, pier, ...shore]
   }
@@ -729,7 +742,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     const portal: Point = { x: forecourt.x1 - 0.35, z: clamp(endBalcony ? to.z : from.z, coastalBalcony.z0 + 0.5, coastalBalcony.z1 - 0.5) }
     const innerStart = startBalcony ? portal : from
     const innerEnd = endBalcony ? portal : to
-    const through = route(innerStart, innerEnd, open)
+    const through = routeWalkable(innerStart, innerEnd)
     if (!through.length) return []
     return [...(startBalcony ? [portal] : []), ...through, ...(endBalcony ? [to] : [])]
   }
@@ -744,8 +757,8 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
       if (from.x < festivalPier.x1 && to.x < festivalPier.x1) return avoidSolids(from, to, festivalPier)
       return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), ...pierRoute(to)]
     }
-    if (startFestival) return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), shore, approach, ...route(approach, to, open)]
-    return [...route(from, approach, open), shore, ...(to.x < festivalPier.x1 ? [pier] : []), ...pierRoute(to)]
+    if (startFestival) return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), shore, approach, ...routeWalkable(approach, to)]
+    return [...routeWalkable(from, approach), shore, ...(to.x < festivalPier.x1 ? [pier] : []), ...pierRoute(to)]
   }
   const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
   const startSide = sideAisle(from)
@@ -768,7 +781,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     }
     const exit = startCorner ? { x: from.x, z: 20.05 } : from
     const entry = endCorner ? { x: to.x, z: 20.05 } : to
-    const through = route(exit, entry, open)
+    const through = routeWalkable(exit, entry)
     if (!through.length) return []
     return [...(startCorner ? [exit] : []), ...through, ...(endCorner ? [to] : [])]
   }
@@ -777,7 +790,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     const entry = (r: Rect) => ({ x: (r.x0 + r.x1) / 2, z: 21.05 })
     const sideExit = startSide ? entry(startSide) : from
     const sideEntry = endSide ? entry(endSide) : to
-    const through = route(sideExit, sideEntry, open)
+    const through = routeWalkable(sideExit, sideEntry)
     if (!through.length) return []
     return [...(startSide ? [sideExit] : []), ...through, ...(endSide ? [to] : [])]
   }
@@ -905,4 +918,25 @@ export function cityDoorwayAt(x: number, z: number): Rect | undefined {
     if (x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1) return entry.doorway
   }
   return undefined
+}
+
+export function isWalkSegmentClear(from: Point, to: Point): boolean {
+  if (insideFoyer(from.x, from.z) !== insideFoyer(to.x, to.z)) return false
+  if (cityDoorwayAt(from.x, from.z) !== cityDoorwayAt(to.x, to.z)) return false
+  const delta = { x: to.x - from.x, z: to.z - from.z }
+  const margin = playerRadius - 0.001
+  for (const { x, z, sin, cos, bounds } of wallBlockers) {
+    const startX = from.x - x
+    const startZ = from.z - z
+    if (segmentHits(
+      { x: cos * startX - sin * startZ, z: sin * startX + cos * startZ },
+      { x: cos * delta.x - sin * delta.z, z: sin * delta.x + cos * delta.z },
+      bounds,
+      margin,
+    ) !== undefined) return false
+  }
+  for (const obstacle of solids.open) {
+    if (segmentHits(from, delta, obstacle, margin) !== undefined) return false
+  }
+  return true
 }

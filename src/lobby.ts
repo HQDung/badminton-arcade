@@ -1120,7 +1120,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
-    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : target
+    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : walk.waypoints[walk.waypoints.length - 1]
     followTrip = true
     finishTrip = finish
   }

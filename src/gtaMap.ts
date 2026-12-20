@@ -20,6 +20,7 @@ import {
   cityZones,
   coastalBalcony,
   fishingSpot,
+  isWalkSegmentClear,
   plaza,
   route,
   shipDeck,
@@ -204,11 +205,23 @@ export function radarNorthMarker(
   return projectRadarEdgeMarker(-Math.sin(cameraYaw), Math.cos(cameraYaw), width, height, inset)
 }
 
-/** Walkable GPS polyline from `from` to `to` across streets, bridge, and gates. */
-export function computeCityGpsRoute(from: Point, to: Point): Point[] {
+function computeWalkableCityRoute(from: Point, to: Point): Point[] {
   const waypoints = route(from, to, true)
   if (waypoints.length === 0) return [from, to]
   return [from, ...waypoints]
+}
+
+function withRouteTip(path: Point[], to: Point): Point[] {
+  const last = path[path.length - 1]
+  if (last && Math.hypot(last.x - to.x, last.z - to.z) > 0.05) {
+    return [...path, to]
+  }
+  return path
+}
+
+/** Walkable GPS polyline from `from` to `to` across streets, bridge, and gates. */
+export function computeCityGpsRoute(from: Point, to: Point): Point[] {
+  return withRouteTip(computeWalkableCityRoute(from, to), to)
 }
 
 const GPS_CACHE_LIMIT = 4
@@ -233,8 +246,8 @@ function gpsWalkRegion(point: Point): 'city' | 'ship' | 'club' {
 
 /**
  * Trims a cached GPS polyline to start at `from` without re-running pathfinding.
- * Returns null when `from` drifts farther than `maxOffRouteM` from the polyline
- * or crosses into a different walk region (e.g. across the river or gangway).
+ * Returns null when `from` drifts farther than `maxOffRouteM` from the polyline,
+ * crosses into a different walk region/enclosure, or is blocked from the join vertex.
  */
 export function trimCityGpsRoute(
   path: readonly Point[],
@@ -264,12 +277,18 @@ export function trimCityGpsRoute(
   }
 
   if (bestDist > maxOffRouteM) return null
+  // Region drift is judged against the nearest point on the polyline, not the
+  // join vertex ahead: walking along a route that crosses a region boundary
+  // (the bridge portal) must keep trimming instead of re-solving every frame.
   if (gpsWalkRegion(from) !== gpsWalkRegion(bestProj)) return null
 
   const tail = path.slice(bestIdx + 1)
   const includeProj =
     bestDist > 0.75 &&
     Math.hypot(bestProj.x - tail[0].x, bestProj.z - tail[0].z) > 0.5
+  const joinVertex = includeProj ? bestProj : tail[0]
+  if (!isWalkSegmentClear(from, joinVertex)) return null
+
   return includeProj ? [from, bestProj, ...tail] : [from, ...tail]
 }
 
@@ -289,13 +308,13 @@ export function resolveCityGpsRoute(
   const idx = gpsRouteCache.findIndex((entry) => entry.goalKey === key)
   if (idx >= 0) {
     const trimmed = trimCityGpsRoute(gpsRouteCache[idx].path, from, maxOffRouteM)
-    if (trimmed) return trimmed
+    if (trimmed) return withRouteTip(trimmed, to)
   }
-  const fresh = computeCityGpsRoute(from, to)
+  const fresh = computeWalkableCityRoute(from, to)
   if (idx >= 0) gpsRouteCache.splice(idx, 1)
   gpsRouteCache.push({ goalKey: key, path: fresh })
   if (gpsRouteCache.length > GPS_CACHE_LIMIT) gpsRouteCache.shift()
-  return fresh
+  return withRouteTip(fresh, to)
 }
 
 export function clearCityGpsRouteCache(): void {
