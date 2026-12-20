@@ -1,24 +1,7 @@
-import { incoming } from './game'
-import type { Feed } from './game'
-
 export type Smash = 'standing' | 'jump' | 'cross'
-
-export const smashLabel: Record<Smash, string> = {
-  standing: 'Standing smash',
-  jump: 'Jump smash',
-  cross: 'Crosscourt smash',
-}
 
 export const highlightDuration = 680
 export const highlightContactAge = 260
-export const highlightsPerRound = 2
-
-export function chooseSmash(feed: Feed): Smash {
-  const approach = incoming(feed, feed.contact - 100)
-  const contact = incoming(feed, feed.contact)
-  if (Math.abs(contact.x - approach.x) > 0.15) return 'cross'
-  return approach.y > 2.14 ? 'jump' : 'standing'
-}
 
 export function smoothStep(value: number) {
   const t = Math.min(1, Math.max(0, value))

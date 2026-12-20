@@ -1495,7 +1495,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : view.cue === 'release' ? copy.boss.coachLetGoNow : copy.boss.coachHoldToFill
   const rescue = view.phase === 'rescue'
   const tugHint = copy.rescue.tapCount(required - view.tugs)
-  const bossRetry = view.beat - 1 > view.cleanBeats || view.slips || view.strained
   const result = stage && view.cue === 'release' ? view.strained ? copy.boss.coachReleaseEarlier : view.grade === 'short' ? copy.boss.coachHoldLonger
     : view.grade === 'perfect' ? copy.boss.coachPerfect : view.grade === 'good' ? copy.boss.coachGood : '' : ''
   const action = result || (view.warning ? (stage?.boss ? copy.boss.coachKeepHolding : copy.boss.coachGetReady) : rescue ? (view.stealing ? copy.rescue.getReady : view.tugs === required ? copy.rescue.recovered : tugHint)

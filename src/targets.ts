@@ -23,18 +23,7 @@ export function makeTargetFeeds(feeds: Feed[]): Feed[] {
   })
 }
 
-export const targetLabel: Record<TargetOutcome, string> = {
-  broken: 'Target broken',
-  bonus: 'Bonus target broken',
-  wrong: 'Wrong direction',
-  graze: 'Glancing hit',
-  early: 'Early',
-  late: 'Late',
-  miss: 'Missed',
-}
-
 export const isGoldTarget = (index: number) => index === 3 || index === 7
-export const isBrokenTarget = (outcome: TargetOutcome) => outcome === 'broken' || outcome === 'bonus'
 
 export function targetChoices(feed: Feed, index: number): TargetChoice[] {
   if (index === 2) return [{ side: 'left', kind: 'regular' }, { side: 'right', kind: 'bonus' }]

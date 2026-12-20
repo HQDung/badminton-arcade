@@ -4,7 +4,6 @@
 import {
   grandPrixPath,
   nextEdgeStuck,
-  pointAt,
   streetHalfWidth,
   trackLength,
   type RockObstacle,
@@ -21,7 +20,6 @@ export const PACE_CLASS_MULTIPLIERS: Record<PaceClass, number> = {
 
 export const BASE_RACE_SPEED = 9
 export const BOOST_MULTIPLIER = 1.35
-export const KITE_MULTIPLIER = 1.35
 export const DRAFT_MULTIPLIER = 1.1
 export const RUMBLE_ZONE_WIDTH = 0.45
 export const RUMBLE_SPEED_FACTOR = 0.7

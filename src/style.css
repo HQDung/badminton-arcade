@@ -981,35 +981,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   color: var(--cream);
   font-weight: 750;
 }
-.shot-review {
-  position: absolute;
-  z-index: 4;
-  left: 10px;
-  right: 10px;
-  max-width: 445px;
-  margin-inline: auto;
-  padding: 11px;
-  border: 1px solid var(--rim);
-  border-radius: 6px;
-  background: var(--panel);
-  top: 10px;
-  pointer-events: none;
-}
-.shot-review h2 { font-size: 16px; margin: 0 0 11px; }
-.shot-review h2 span { font-size: 11px; color: var(--muted); margin-inline-start: 4px; }
-.shot-review p { margin: 4px 0 0; font-size: 13px; font-weight: 750; }
-.shot-review dl { display: flex; gap: 16px; margin: 9px 0 0; font-size: 12px; }
-.shot-review dl div { display: flex; gap: 5px; align-items: baseline; }
-.shot-review dd { margin: 0; color: var(--cream); font-weight: 780; }
-.replay-track { position: relative; height: 6px; border-radius: 6px; background: #526589; }
-.replay-track i { position: absolute; top: -3px; height: 12px; width: 3px; border-radius: 3px; transform: translateX(-50%); }
-.replay-ideal { background: var(--honey); }
-.replay-actual { background: #ffa692; }
-.replay-ideal-text { color: var(--honey); }
-.replay-actual-text { color: #ffa692; }
-.replay-track .replay-head { left: 100%; top: 1px; width: 4px; height: 4px; background: white; }
-.replay-head.replay-moving { animation: review-playhead linear forwards; }
-@keyframes review-playhead { from { left: 0; } to { left: 100%; } }
 
 @media (orientation: landscape) and (max-height: 500px) {
   .arcade {
@@ -1430,11 +1401,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .tap-zone {
   padding-bottom: max(13px, calc(var(--safe-bottom) + 6px));
-}
-.shot-review {
-  top: max(10px, var(--safe-top));
-  left: max(10px, var(--safe-left));
-  right: max(10px, var(--safe-right));
 }
 .lesson-cue.pvp-cue {
   top: max(10px, var(--safe-top));

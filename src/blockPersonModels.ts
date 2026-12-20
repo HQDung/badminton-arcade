@@ -5,9 +5,8 @@ import { loadGlb } from './loadGlb'
 import zinnia from './assets/court/people/block-zinnia.glb?url&no-inline'
 import kiki from './assets/court/people/block-kiki.glb?url&no-inline'
 import bruno from './assets/court/people/block-bruno.glb?url&no-inline'
-import orson from './assets/court/people/block-orson.glb?url&no-inline'
 
-const urls: Record<BlockAsset, string> = { zinnia, kiki, bruno, orson }
+const urls: Record<BlockAsset, string> = { zinnia, kiki, bruno }
 
 const rivalUrls = import.meta.glob<string>('./assets/court/people/rivals/*.glb', {
   eager: true, import: 'default', query: '?url&no-inline',
