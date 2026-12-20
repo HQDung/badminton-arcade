@@ -100,6 +100,28 @@ describe('grand prix track radar projection', () => {
     expect(bad.x).toBeCloseTo(zero.x)
     expect(bad.y).toBeCloseTo(zero.y)
   })
+
+  it('wraps multi-lap race progress onto each lap instead of crawling one lap over the race', () => {
+    const start = projectRacerProgress(0, 118, 70, 1)
+    const lap2Done1 = projectRacerProgress(0.5, 118, 70, 2)
+    expect(Math.hypot(lap2Done1.x - start.x, lap2Done1.y - start.y)).toBeLessThan(0.1)
+
+    const halfLap = projectRacerProgress(0.5, 118, 70, 1)
+    for (const p of [0.25, 0.75]) {
+      const pos = projectRacerProgress(p, 118, 70, 2)
+      expect(Math.hypot(pos.x - halfLap.x, pos.y - halfLap.y)).toBeLessThan(0.1)
+    }
+
+    for (const p of [1 / 3, 2 / 3]) {
+      const pos = projectRacerProgress(p, 118, 70, 3)
+      expect(Math.hypot(pos.x - start.x, pos.y - start.y)).toBeLessThan(0.1)
+    }
+
+    for (const badLaps of [0, -2, Number.NaN]) {
+      const pos = projectRacerProgress(0.5, 118, 70, badLaps)
+      expect(Math.hypot(pos.x - halfLap.x, pos.y - halfLap.y)).toBeLessThan(0.1)
+    }
+  })
 })
 
 describe('districtForState', () => {

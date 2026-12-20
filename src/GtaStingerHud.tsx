@@ -21,7 +21,10 @@ export function GtaStingerBanner({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onDone()
+      if (event.key === 'Escape' && !event.repeat) {
+        event.preventDefault()
+        onDone()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)

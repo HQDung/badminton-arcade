@@ -41,7 +41,7 @@ export function GtaWheel({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === 'Tab') {
         event.preventDefault()
-        onClose()
+        if (!event.repeat) onClose()
       } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
         event.preventDefault()
         setActiveIndex((prev) => (prev + 1) % WHEEL_SLICES.length)

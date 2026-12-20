@@ -138,6 +138,7 @@ export function GtaCityRadar({
 
 export function GtaRaceRadar({
   progress,
+  laps,
   total,
   playerColor,
   boost,
@@ -145,6 +146,7 @@ export function GtaRaceRadar({
   text,
 }: {
   progress: readonly number[]
+  laps: number
   total: number
   playerColor: string
   boost: boolean
@@ -155,7 +157,7 @@ export function GtaRaceRadar({
   const playerProgress = progress[0] ?? 0
   const lapPct = Math.round(Math.min(1, Math.max(0, playerProgress)) * 100)
   const boostPct = boost ? 100 : Math.min(100, xuCount * 10)
-  const playerPose = projectRacerProgress(playerProgress, RADAR_W, RADAR_H)
+  const playerPose = projectRacerProgress(playerProgress, RADAR_W, RADAR_H, laps)
 
   return (
     <div className="gta-radar gta-radar-race" role="img" aria-label={text.gta.trackRadarAria}>
@@ -169,7 +171,7 @@ export function GtaRaceRadar({
           </g>
           {progress.slice(1, total).map((p, idx) => {
             const i = idx + 1
-            const rp = projectRacerProgress(p, RADAR_W, RADAR_H)
+            const rp = projectRacerProgress(p, RADAR_W, RADAR_H, laps)
             return (
               <circle
                 key={i}

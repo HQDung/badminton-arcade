@@ -80,6 +80,7 @@ export function RaceHud({
           <div className="gta-race-tl">
             <GtaRaceRadar
               progress={hud?.progress ?? []}
+              laps={hud?.laps ?? 1}
               total={total}
               playerColor={playerColor}
               boost={boost}

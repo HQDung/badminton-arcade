@@ -3053,6 +3053,18 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   text-shadow: 0 3px 12px rgba(0, 0, 0, 0.85);
 }
 .arcade .gta-stinger-band[data-kind="stamp"] .gta-stinger-title { color: var(--gta-blue); }
+.arcade .gta-stinger-band[data-kind="matchWin"],
+.arcade .gta-stinger-band[data-kind="raceFinish"] {
+  border-top-color: var(--gta-gold);
+  border-bottom-color: var(--gta-gold);
+}
+.arcade .gta-stinger-band[data-kind="matchOut"] {
+  border-top-color: var(--gta-red);
+  border-bottom-color: var(--gta-red);
+}
+.arcade .gta-stinger-band[data-kind="matchOut"] .gta-stinger-title {
+  color: var(--gta-red);
+}
 .arcade .gta-stinger-sub {
   font: 700 13px/1.2 var(--font-display);
   letter-spacing: 0.09em;

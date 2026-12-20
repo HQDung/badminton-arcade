@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
+import { canOpenFishing, requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
 
 const base: ShellState = { walking: true }
 
@@ -55,7 +55,7 @@ describe('shell overlay rules', () => {
   })
 
   it('hides the walking chrome while any overlay is open', () => {
-    for (const flag of ['onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
+    for (const flag of ['onboard', 'menu', 'wheel', 'arcade', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
       const chrome = shellChrome({ ...base, [flag]: true })
       expect(chrome.overlay, flag).not.toBeNull()
       expect(chrome.worldInput, flag).toBe(false)
@@ -139,5 +139,15 @@ describe('shell overlay rules', () => {
     expect(shellChrome({ walking: true, onboard: true, wheel: true }).overlay).toBe('onboard')
     expect(shellChrome({ walking: true, racePaused: true, wheel: true }).overlay).toBe('racePause')
     expect(shellChrome({ walking: true, wheel: true, shop: true, board: true }).overlay).toBe('wheel')
+  })
+
+  it('allows opening fishing only in the clear lobby or while closing the wheel in city view', () => {
+    expect(canOpenFishing(shellChrome(base))).toBe(true)
+    expect(canOpenFishing(shellChrome({ ...base, wheel: true }))).toBe(false)
+    expect(canOpenFishing(shellChrome({ ...base, wheel: true }), { closingWheel: true })).toBe(true)
+    expect(canOpenFishing(shellChrome({ ...base, menu: true }), { closingWheel: true })).toBe(false)
+    expect(canOpenFishing(shellChrome({ ...base, wheel: true, menu: true }), { closingWheel: true })).toBe(false)
+    expect(canOpenFishing(shellChrome({ ...base, raceRunning: true }), { closingWheel: true })).toBe(false)
+    expect(canOpenFishing(shellChrome({ walking: false, wheel: true }), { closingWheel: true })).toBe(false)
   })
 })

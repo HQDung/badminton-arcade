@@ -198,9 +198,11 @@ export function projectRacerProgress(
   progress: number,
   width: number,
   height: number,
+  laps = 1,
 ): ProjectedPose {
   const safe = Number.isFinite(progress) ? progress : 0
-  const wrapped = ((safe % 1) + 1) % 1
+  const lapCount = Number.isFinite(laps) && laps > 0 ? laps : 1
+  const wrapped = (((safe * lapCount) % 1) + 1) % 1
   const total = trackLength(grandPrixPath)
   const sample = pointAt(wrapped * total, grandPrixPath)
   const pt = projectCityPoint(sample, width, height, GRAND_PRIX_BOUNDS)

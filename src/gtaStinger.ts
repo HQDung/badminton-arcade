@@ -5,15 +5,30 @@ export type GtaStingerInput =
   | { kind: 'mission'; title: string; subtitle: string; rewardXu?: number }
   | { kind: 'stamp'; title: string; subtitle: string; rewardXu?: number }
   | { kind: 'questComplete'; title: string; subtitle: string; rewardXu: number }
+  | { kind: 'matchWin'; title: string; subtitle: string; rewardXu?: number }
+  | { kind: 'matchOut'; title: string; subtitle: string; rewardXu?: number }
+  | { kind: 'raceFinish'; title: string; subtitle: string; rewardXu?: number }
 
 export type GtaStinger = GtaStingerInput & { id: number }
 
+export function isFinishStinger(stinger: GtaStinger | undefined): boolean {
+  return stinger !== undefined && (
+    stinger.kind === 'matchWin' || stinger.kind === 'matchOut' || stinger.kind === 'raceFinish'
+  )
+}
+
 export function stingerDurationMs(kind: GtaStinger['kind'], reduced: boolean): number {
-  if (reduced) return kind === 'questComplete' ? 2400 : 1800
   switch (kind) {
-    case 'questComplete': return 3200
-    case 'mission': return 2400
-    case 'stamp': return 2200
+    case 'questComplete': return reduced ? 2400 : 3200
+    case 'mission':
+    case 'matchWin':
+    case 'raceFinish': return reduced ? 1800 : 2400
+    case 'stamp': return reduced ? 1800 : 2200
+    case 'matchOut': return reduced ? 1500 : 2000
+    default: {
+      const _exhaustive: never = kind
+      return _exhaustive
+    }
   }
 }
 

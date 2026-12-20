@@ -136,3 +136,7 @@ export function shellChrome(state: ShellState): ShellChrome {
     raceHud: racing,
   }
 }
+
+export function canOpenFishing(chrome: ShellChrome, options?: { closingWheel?: boolean }): boolean {
+  return chrome.lobby || (options?.closingWheel === true && chrome.city && chrome.overlay === 'wheel')
+}
