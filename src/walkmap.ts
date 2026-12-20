@@ -64,7 +64,10 @@ export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
-export const cityRouteLand: Rect = { x0: -182.0, x1: -20.0, z0: -10.0, z1: 78.0 }
+// Planner bounding rect for city legs. The east edge reaches past the bridge
+// gate (x=-18.8) and its portals (x=-17.6): city trips start from in-city
+// points up to x=-18, and the obstacle prefilter must see the gate furniture.
+export const cityRouteLand: Rect = { x0: -182.0, x1: -16.0, z0: -10.0, z1: 78.0 }
 
 // Terrain surface for the Grand Prix ribbon validator (grandPrix.ts):
 // land plates at y=0, the arena disc, the flat seabed sand bed and the
@@ -306,7 +309,10 @@ export const cityStops = {
   park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0) },
   'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 24.2, 0.8, 0.9) },
   'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9) },
-  bin: { x: -66.0, z: 39.0, bounds: around(-66.0, 39.0, 2.5, 2.5) },
+  // Bin stands in the open yard south of the arena tiers: the old pin sat inside
+  // a tier solid, so the walker was pushed into the park's zone and got the kite
+  // pill instead of Bin's talk pill.
+  bin: { x: -65.5, z: 35.0, bounds: around(-65.5, 35.0, 1.75, 1.5) },
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9) },
   bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8) },
   cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0) },
@@ -611,42 +617,119 @@ function cityRoute(from: Point, to: Point): Point[] {
   const streetEast: Point = { x: -36.8, z: 30.5 }
   const turnNorth: Point = { x: -55, z: 29.5 }
   const gateIn: Point = { x: -55, z: 38.5 }
-  const onBridgeSide = (point: Point) => point.x > cityStreet.x1
   if (inArenaZone(to) && !inArenaZone(from)) {
-    const head = onBridgeSide(from) ? [cityStreetMouth] : avoidSolids(from, cityStreetMouth, cityRouteLand)
-    if (!onBridgeSide(from) && !head.length) return []
+    const head = avoidSolids(from, cityStreetMouth, cityRouteLand)
+    if (!head.length) return []
     const tail = avoidSolids(gateIn, to, cityPlayground)
     return tail.length ? [...head, streetEast, turnNorth, gateIn, ...tail] : []
   }
   if (inArenaZone(from) && !inArenaZone(to)) {
-    const tail = onBridgeSide(to) ? [] : avoidSolids(cityStreetMouth, to, cityRouteLand)
-    if (!onBridgeSide(to) && !tail.length) return []
     const head = avoidSolids(from, gateIn, cityPlayground)
-    return head.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
+    if (!head.length) return []
+    const tail = avoidSolids(cityStreetMouth, to, cityRouteLand)
+    return tail.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
   }
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
   const onBridge = (point: Point) => point.x > cityStreet.x1
   const startBridge = onBridge(from)
   const endBridge = onBridge(to)
-  if (startBridge && endBridge) return [to]
+  if (startBridge && endBridge) return avoidSolids(from, to, cityRouteLand)
   if (startBridge) {
+    const head = avoidSolids(from, cityStreetMouth, cityRouteLand)
+    if (!head.length) return []
     const street = avoidSolids(cityStreetMouth, to, cityRouteLand)
-    return street.length ? [cityStreetMouth, ...street] : []
+    return street.length ? [...head, ...street] : []
   }
   if (endBridge) {
     const street = avoidSolids(from, cityStreetMouth, cityRouteLand)
-    return street.length ? [...street, to] : []
+    if (!street.length) return []
+    const head = avoidSolids(cityStreetMouth, to, cityRouteLand)
+    return head.length ? [...street, ...head] : []
   }
   return avoidSolids(from, to, cityRouteLand)
 }
+
+// Fraction interval [t0, t1] of the segment from->to lying inside rect, or undefined.
+function segmentRectInterval(from: Point, to: Point, rect: Rect): [number, number] | undefined {
+  let t0 = 0
+  let t1 = 1
+  const dx = to.x - from.x
+  const dz = to.z - from.z
+  for (const [origin, step, low, high] of [[from.x, dx, rect.x0, rect.x1], [from.z, dz, rect.z0, rect.z1]] as const) {
+    if (Math.abs(step) < 1e-9) {
+      if (origin < low || origin > high) return undefined
+    } else {
+      const a = (low - origin) / step
+      const b = (high - origin) / step
+      t0 = Math.max(t0, Math.min(a, b))
+      t1 = Math.min(t1, Math.max(a, b))
+      if (t0 > t1) return undefined
+    }
+  }
+  return [t0, t1]
+}
+
+// True when every point of the segment from->to lies inside the union of the
+// walkable regions. Wall strips, rail lines and water gaps belong to no region,
+// so a segment that leaves walkable ground fails here even when it misses every
+// solid - exactly the walks the constrained walker cannot follow.
+export function segmentOnWalkableGround(from: Point, to: Point): boolean {
+  const minX = Math.min(from.x, to.x)
+  const maxX = Math.max(from.x, to.x)
+  const minZ = Math.min(from.z, to.z)
+  const maxZ = Math.max(from.z, to.z)
+  const intervals: [number, number][] = []
+  for (const rect of regions.open) {
+    if (rect.x1 < minX || rect.x0 > maxX || rect.z1 < minZ || rect.z0 > maxZ) continue
+    const interval = segmentRectInterval(from, to, rect)
+    if (interval) intervals.push(interval)
+  }
+  intervals.sort((a, b) => a[0] - b[0])
+  let covered = 0
+  for (const [t0, t1] of intervals) {
+    if (t0 > covered + 1e-6) return false
+    covered = Math.max(covered, t1)
+    if (covered >= 1 - 1e-6) return true
+  }
+  return false
+}
+
+// Centres of every pairwise overlap between walkable regions. Region junctions
+// without nearby obstacles (the back-lane mouths, the pier-bridge overlap) offer
+// no corner nodes, so the pathfinder gets these portals to turn through.
+const regionPortals: Point[] = (() => {
+  const portals: Point[] = []
+  const list = regions.open
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]
+      const b = list[j]
+      const x0 = Math.max(a.x0, b.x0)
+      const x1 = Math.min(a.x1, b.x1)
+      const z0 = Math.max(a.z0, b.z0)
+      const z1 = Math.min(a.z1, b.z1)
+      if (x1 - x0 <= 1e-6 || z1 - z0 <= 1e-6) continue
+      portals.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
+    }
+  }
+  return portals
+})()
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
 function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
   const padding = playerRadius + 0.035
   const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
     && b.x1 + padding >= rect.x0 && b.x0 - padding <= rect.x1)
-  const clear = (a: Point, b: Point) => obstacles.every((obstacle) =>
-    !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
+  const clear = (a: Point, b: Point) => {
+    if (!segmentOnWalkableGround(a, b)) return false
+    const minX = Math.min(a.x, b.x) - playerRadius
+    const maxX = Math.max(a.x, b.x) + playerRadius
+    const minZ = Math.min(a.z, b.z) - playerRadius
+    const maxZ = Math.max(a.z, b.z) + playerRadius
+    return obstacles.every((obstacle) =>
+      obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ ||
+      !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
+  }
   if (clear(from, to)) return [to]
 
   const nodes = [from, to]
@@ -658,6 +741,12 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
         if (point.x === x && point.z === z) nodes.push(point)
       }
     }
+  }
+  for (const portal of regionPortals) {
+    // No rect filter here: portals outside the leg bounding box still anchor
+    // detours, and region coverage in clear() rejects any hop off the ground.
+    const point = constrain({ x: portal.x, z: portal.z }, true)
+    if (point.x === portal.x && point.z === portal.z) nodes.push(point)
   }
   const distances = nodes.map(() => Infinity)
   distances[0] = 0
@@ -920,9 +1009,12 @@ export function cityDoorwayAt(x: number, z: number): Rect | undefined {
   return undefined
 }
 
+// True when the straight walk from->to stays on walkable ground and clear of
+// every wall and solid. Room enclosures are handled by ground coverage itself:
+// a join that leaves a shop through its doorway crosses the doorway region and
+// passes, while a join through a wall crosses ground no region covers and fails.
 export function isWalkSegmentClear(from: Point, to: Point): boolean {
-  if (insideFoyer(from.x, from.z) !== insideFoyer(to.x, to.z)) return false
-  if (cityDoorwayAt(from.x, from.z) !== cityDoorwayAt(to.x, to.z)) return false
+  if (!segmentOnWalkableGround(from, to)) return false
   const delta = { x: to.x - from.x, z: to.z - from.z }
   const margin = playerRadius - 0.001
   for (const { x, z, sin, cos, bounds } of wallBlockers) {

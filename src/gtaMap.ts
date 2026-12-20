@@ -207,13 +207,17 @@ export function radarNorthMarker(
 
 function computeWalkableCityRoute(from: Point, to: Point): Point[] {
   const waypoints = route(from, to, true)
-  if (waypoints.length === 0) return [from, to]
+  // No walkable route means no GPS line: a crow-flies fallback would promise a
+  // walk through walls that the constrained walker cannot follow.
+  if (waypoints.length === 0) return []
   return [from, ...waypoints]
 }
 
 function withRouteTip(path: Point[], to: Point): Point[] {
   const last = path[path.length - 1]
-  if (last && Math.hypot(last.x - to.x, last.z - to.z) > 0.05) {
+  // The tip reaches the raw stop pin only when that last hop is itself walkable;
+  // pins inside furniture (Bà Sáu's bench) keep the line at the walkable goal.
+  if (last && Math.hypot(last.x - to.x, last.z - to.z) > 0.05 && isWalkSegmentClear(last, to)) {
     return [...path, to]
   }
   return path
@@ -230,9 +234,13 @@ const GPS_OFF_ROUTE_THRESHOLD_M = 12
 type GpsCacheEntry = {
   goalKey: string
   path: Point[]
+  from: Point
 }
 
 const gpsRouteCache: GpsCacheEntry[] = []
+
+/** Fresh pathfinding runs, exported so tests can prove cached walks never re-solve. */
+export const gpsRouteStats = { solves: 0 }
 
 function gpsGoalKey(goal: Point): string {
   return `${goal.x.toFixed(2)},${goal.z.toFixed(2)}`
@@ -307,12 +315,20 @@ export function resolveCityGpsRoute(
   const key = gpsGoalKey(to)
   const idx = gpsRouteCache.findIndex((entry) => entry.goalKey === key)
   if (idx >= 0) {
-    const trimmed = trimCityGpsRoute(gpsRouteCache[idx].path, from, maxOffRouteM)
-    if (trimmed) return withRouteTip(trimmed, to)
+    const entry = gpsRouteCache[idx]
+    if (entry.path.length === 0) {
+      // No walkable route exists from a nearby origin; stay quiet until the
+      // player moves on instead of re-solving every frame.
+      if (Math.hypot(from.x - entry.from.x, from.z - entry.from.z) <= maxOffRouteM) return []
+    } else {
+      const trimmed = trimCityGpsRoute(entry.path, from, maxOffRouteM)
+      if (trimmed) return withRouteTip(trimmed, to)
+    }
   }
+  gpsRouteStats.solves += 1
   const fresh = computeWalkableCityRoute(from, to)
   if (idx >= 0) gpsRouteCache.splice(idx, 1)
-  gpsRouteCache.push({ goalKey: key, path: fresh })
+  gpsRouteCache.push({ goalKey: key, path: fresh, from: { x: from.x, z: from.z } })
   if (gpsRouteCache.length > GPS_CACHE_LIMIT) gpsRouteCache.shift()
   return withRouteTip(fresh, to)
 }

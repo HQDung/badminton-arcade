@@ -7,6 +7,7 @@ import {
   computeCityGpsRoute,
   districtForState,
   GRAND_PRIX_BOUNDS,
+  gpsRouteStats,
   playerHeadingDeg,
   projectCityPoint,
   projectCityRect,
@@ -22,7 +23,7 @@ import {
   trimCityGpsRoute,
 } from './gtaMap'
 import { joystickWorldMove } from './joystick'
-import { cityStops, cityWalls, route, type Point, type Rect } from './walkmap'
+import { cityStops, cityWalls, isWalkSegmentClear, route, segmentOnWalkableGround, type Point, type Rect } from './walkmap'
 
 // Slab-method segment/rect intersection for wall-crossing assertions
 // (walkmap's own segmentHits is not exported).
@@ -271,7 +272,7 @@ describe('rotating radar projection and GPS route', () => {
     const from = { x: 0, z: 32 }
     for (const stop of CITY_STOP_LIST) {
       const to = cityStopPoint(stop)
-      // Pathfinding must succeed: an empty route falls back to a crow-flies line.
+      // Pathfinding must succeed: an empty route draws no GPS line at all.
       expect(route(from, to, true).length, `${stop} pathfinding`).toBeGreaterThan(0)
       const path = computeCityGpsRoute(from, to)
       const last = path[path.length - 1]
@@ -357,5 +358,55 @@ describe('rotating radar projection and GPS route', () => {
     expect(second[0]).toEqual({ x: 0, z: 36 })
     expect(second[second.length - 1].x).toBeCloseTo(to.x, 3)
     expect(second[second.length - 1].z).toBeCloseTo(to.z, 3)
+  })
+
+  it('keeps every GPS segment on walkable ground from the plaza, street, pier and back lane', () => {
+    const origins = [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -27, z: 26.66 }, { x: -51, z: 11 }]
+    for (const from of origins) {
+      for (const stop of CITY_STOP_LIST) {
+        const path = computeCityGpsRoute(from, cityStopPoint(stop))
+        expect(path.length, `${stop} from ${from.x},${from.z}`).toBeGreaterThan(1)
+        for (let i = 0; i < path.length - 1; i++) {
+          expect(segmentOnWalkableGround(path[i], path[i + 1]), `${stop} segment ${i} ground from ${from.x},${from.z}`).toBe(true)
+          expect(isWalkSegmentClear(path[i], path[i + 1]), `${stop} segment ${i} clear from ${from.x},${from.z}`).toBe(true)
+        }
+      }
+    }
+  }, 120000)
+
+  it('trims consecutive indoor steps without re-solving in shops, the lobby and the hall foyer', () => {
+    // Grocery interior: ten sidesteps at fixed z must reuse the cached route.
+    const baSau = cityStopPoint('ba-sau')
+    clearCityGpsRouteCache()
+    gpsRouteStats.solves = 0
+    const first = resolveCityGpsRoute({ x: -49, z: 19 }, baSau)
+    expect(first.length).toBeGreaterThan(2)
+    expect(gpsRouteStats.solves).toBe(1)
+    for (let i = 1; i <= 10; i++) {
+      const from = { x: -49 + 0.16 * i, z: 19 }
+      const path = resolveCityGpsRoute(from, baSau)
+      expect(path[0]).toEqual(from)
+      const last = path[path.length - 1]
+      expect(Math.hypot(last.x - baSau.x, last.z - baSau.z)).toBeLessThan(1)
+    }
+    expect(gpsRouteStats.solves).toBe(1)
+
+    // Nursing-home lobby walking east toward the door.
+    clearCityGpsRouteCache()
+    gpsRouteStats.solves = 0
+    resolveCityGpsRoute({ x: -76, z: 25.2 }, cityStopPoint('am-thuc'))
+    for (let i = 1; i <= 10; i++) {
+      resolveCityGpsRoute({ x: -76 + 0.16 * i, z: 25.2 }, cityStopPoint('am-thuc'))
+    }
+    expect(gpsRouteStats.solves).toBeLessThanOrEqual(2)
+
+    // Hall foyer walking north out through the front door.
+    clearCityGpsRouteCache()
+    gpsRouteStats.solves = 0
+    resolveCityGpsRoute({ x: 0, z: 15 }, cityStopPoint('nursing'))
+    for (let i = 1; i <= 10; i++) {
+      resolveCityGpsRoute({ x: 0, z: 15 + 0.16 * i }, cityStopPoint('nursing'))
+    }
+    expect(gpsRouteStats.solves).toBeLessThanOrEqual(2)
   })
 })
