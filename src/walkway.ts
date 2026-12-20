@@ -44,7 +44,7 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {

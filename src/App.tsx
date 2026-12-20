@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
+import { CoinIcon, CloseIcon, MenuIcon, TargetIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
 import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
-import { CourtPane } from './CourtPane'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
-import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
+import { chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
 import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './grip'
 import type { Grip } from './grip'
@@ -30,8 +29,8 @@ import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLoc
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
   advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
-  newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
-  stampsComplete, stampsStorageKey, walletDelta,
+  onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
+  stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
@@ -256,7 +255,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
   const stampRef = useRef(stampBook)
   const [stampsOpen, setStampsOpen] = useState(false)
-  const [racePill, setRacePill] = useState(false)
   const [, setPositionTick] = useState(0)
   const [fullscreen, setFullscreen] = useState<FullscreenState>('off')
   const [fullscreenBlocked, setFullscreenBlocked] = useState(false)
@@ -956,7 +954,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }).then((result) => {
       setRaceRunning(false)
       setGameMenuOpen(false)
-      setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
       const seen = Math.min(2, raceHintSeen + 1)
       setRaceHintSeen(seen)
@@ -1031,7 +1028,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setRaceRecord({ prize, coins: result.coins ?? 0, best: nextBest, newBest, dailyReward, cupChampion, unlockedPace })
     }).catch(() => {
       setRaceRunning(false)
-      setRacePill(false)
       setRaceCard(false)
       controller.current?.setRaceUnderwaterAudio(false)
     })
@@ -1785,7 +1781,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceResult(null)
     setRaceHud(null)
     setRaceRecord(null)
-    setRacePill(false)
     quitGrandPrix()
   }
 

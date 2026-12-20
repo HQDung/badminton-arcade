@@ -15,7 +15,7 @@ import { sailboatX } from './outdoor'
 import { makeStadiumSky, sunDisc } from './sunsetSky'
 import { gymSign } from './gym'
 import { makeFloodlightBeams, makeStadiumBowl, tintMesh } from './stadiumBowl'
-import { color, vector } from './geometry'
+import { color } from './geometry'
 import type { Point } from './game'
 import type { makeGeometry } from './geometry'
 

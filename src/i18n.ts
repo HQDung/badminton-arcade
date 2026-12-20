@@ -56,7 +56,7 @@ const en = {
   lane: { left: 'left', right: 'right', center: 'center' } as Record<Lane, string>,
   side: { left: 'left', right: 'right' } as Record<Side, string>,
 
-  // --- Shot review (miss replay, shot practice) ----------------------------
+  // --- Miss feedback -------------------------------------------------------
   review: {
     reason: {
       position: 'Out of position',
@@ -70,15 +70,6 @@ const en = {
       late: 'Tap sooner, as soon as the ring lights up.',
       untouched: 'When the ring lights up, tap on the side you want to aim at.',
     } as Record<'position' | 'early' | 'late' | 'untouched', string>,
-    missReplay: 'Miss replay',
-    openCornerWinner: 'Open-corner winner',
-    replayLine: (rate: number, rally: number, shot: number) => `×${rate} · Rally ${rally}, shot ${shot}`,
-    idealTap: 'Ideal tap',
-    actualTap: 'Actual tap',
-    noTap: 'No tap',
-    onTime: 'On time',
-    earlyBy: (ms: number) => `Early by ${ms} ms`,
-    lateBy: (ms: number) => `Late by ${ms} ms`,
   },
 
   // --- Match HUD -----------------------------------------------------------
@@ -613,8 +604,6 @@ const en = {
   // --- Bình Minh City ------------------------------------------------------
   city: {
     chipTitle: 'Go to the quest stop',
-    noPath: 'No path there yet',
-    questPill: (name: string, distance: number) => `🎯 ${name} · ${distance} m`,
     shortQuests: {
       bread: 'Buy bánh mì',
       deliver: 'Bring bánh mì to Bà Sáu',
@@ -633,7 +622,6 @@ const en = {
       metres: (distance: number) => `${distance} m`,
       groups: { food: 'Food', shop: 'Shops', play: 'Play', nature: 'Nature', home: 'Home', sport: 'Sport' } as Record<'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport', string>,
     },
-    awake: 'Awake',
     sessionSport: 'Sports area',
     sessionStage: 'Bình Minh Stage',
     xuBalance: (xu: number) => `Xu balance ${xu}`,
@@ -643,8 +631,6 @@ const en = {
     board: 'Notice board',
     wish: 'Make a wish (1 Xu)',
     wishCost: 'Need 1 Xu to drop a wish into the pond.',
-    arcadeAria: 'Arcade games',
-    arcadeTitle: 'Arcade games',
     smashTitle: 'Smash practice',
     smashHint: 'Tap when the ring enters the green zone',
     smashGo: 'Smash!',
@@ -852,7 +838,6 @@ const en = {
     fullChoice: 'Full',
     transitioning: 'Next phase…',
     resumingIn: (sec: number) => `Resuming in ${sec}s…`,
-    liftFinger: 'Release touch to cast',
     phaseCleared: (pts: number) => `Phase clear +${pts}`,
     phaseFailedHeart: 'Missed goal · −1 ♥',
     pause: 'Paused',

@@ -4,13 +4,10 @@ import { gear, rodIndex, rods } from './fishingRods'
 import { fishingShoreScale, fishingSpriteScale, pondRun } from './fishing'
 import {
   castFishing,
-  catchTypes,
   fishingAimTarget,
   fishingFightCue,
   fishingFramePace,
   fishingHeight,
-  fishingLandingPercent,
-  fishingPullGoal,
   fishingWidth,
   isDebris,
   isGiant,
@@ -25,7 +22,7 @@ import {
   type FishingRun,
 } from './fishing.hot'
 import { usePower } from './fishingPowers.hot'
-import { pondCount, pondStages, pondStars, pullCount, regions, tugGoal } from './pond.hot'
+import { pondStages, pondStars, regions, tugGoal } from './pond.hot'
 import { active, missionSide } from './voyage.hot'
 
 export type ProfileId = 'casual' | 'average' | 'averagePower' | 'skilled'

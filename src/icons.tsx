@@ -9,15 +9,6 @@ export function CoinIcon() {
   )
 }
 
-export function QuestIcon() {
-  return (
-    <svg className="ui-icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M3 1.5v13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M4 2.5h9.5L11 5.5l2.5 3H4z" fill="currentColor" />
-    </svg>
-  )
-}
-
 // Chrome icons: inline SVG so buttons never depend on an emoji font. They
 // inherit `currentColor` and the `.ui-icon` size.
 const chrome = { className: 'ui-icon', viewBox: '0 0 16 16', 'aria-hidden': true as const }

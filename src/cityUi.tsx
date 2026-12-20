@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
-import { cityStops, cityZones, type CityStop } from './walkmap'
+import { cityZones, type CityStop } from './walkmap'
 import {
   fishRingProgress, foodItems, groceryItems,
   beatTap, harvestAllowed, itemName, marketItems, npcLine, phoMenu, smashTap, stageBeats, vegetableReward,

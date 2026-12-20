@@ -50,7 +50,6 @@ export function useArcadeHub({
   text = copyFor[defaultLocale],
   onAction,
   onOpenArcade,
-  onClose,
 }: {
   game: GameController | null
   keys: Keys
@@ -60,8 +59,6 @@ export function useArcadeHub({
   /** Called after a gesture so the Menu can get out of the way. */
   onAction?: () => void
   onOpenArcade?: () => void
-  /** Leaves an Arcade page (a game list tap closes the Menu when it is closed). */
-  onClose?: () => void
 }): ArcadeHubView {
   const [page, open] = useState<ArcadePage>(''),
     [pair, setPair] = useState<Pair | null>(null),

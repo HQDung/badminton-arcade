@@ -1,10 +1,8 @@
-import type { CatchKind, FishingEvent, Rod, Spot } from './fishing.hot'
-import type { Power } from './fishingPowers.hot'
+import type { CatchKind, FishingEvent, Spot } from './fishing.hot'
 import { defaultLocale, localeStorageKey, readLocale, type Locale } from './i18n'
 
 export { defaultLocale, localeStorageKey, readLocale, type Locale }
 
-export type MissReason = 'early' | 'late' | 'wide' | 'recalled'
 export type LossReasonKey =
   | 'early'
   | 'late'
@@ -67,7 +65,6 @@ const en = {
     locked: 'Locked',
     clearStageFirst: (stage: number) => `Clear Stage ${stage} first`,
     play: 'Play',
-    bossPrefix: 'Boss · ',
     nextRodMilestone: (rod: string, stage: number) => `Next rod: ${rod} at Stage ${stage}`,
     nextBossMilestone: (boss: string, stage: number) => `Area boss: ${boss} at Stage ${stage}`,
     allRodsUnlocked: 'All cosmetic rods unlocked!',
@@ -76,8 +73,6 @@ const en = {
     dialogAria: 'Adventure rods',
     title: 'Rods',
     stage: (n: number) => `Stage ${n}`,
-    lookOnlyBadge: 'Look only',
-    lookOnlyNote: 'Changes cast animation only — same aim & timing',
     unlockAtStage: (stage: number) => `Clear Stage ${stage}`,
     nextUnlock: (rod: string, stage: number) => `Next unlock: ${rod} · Stage ${stage}`,
     allUnlocked: 'All 6 Adventure rods unlocked',
@@ -151,8 +146,6 @@ const en = {
     returning: 'Returning…',
     waitForRing: 'Aim ahead · Wait for a ring, then tap anywhere',
     cleanPulls: (done: number, total: number) => `${done}/${total} clean pulls`,
-    pullsHeader: (done: number, total: number, lastChance: boolean) =>
-      `${done}/${total} pulls · ${lastChance ? 'Last chance' : '1 retry'}`,
     paused: 'Paused',
     stageLeft: (stage: number, sec: number) => `Stage ${stage} · ${sec}s left`,
     spotLeft: (spot: string, sec: number) => `${spot} · ${sec}s left`,
@@ -250,17 +243,12 @@ const en = {
     coachGood: 'Good!',
     coachWaitGreen: 'WAIT FOR GREEN',
     coachWaitGreenLower: 'Wait for green',
-    coachReleaseOnRed: 'RELEASE ON RED',
     coachHoldUntilRed: 'HOLD UNTIL RED',
     coachHoldUntilRedLower: 'Keep holding until red',
-    coachFinalPull: 'FINAL PULL',
-    coachFinalChance: 'FINAL CHANCE',
     coachHoldOnGreen: 'Hold on green',
     coachHoldOnGreenHooked: 'Hooked! Hold on green',
     coachHoldOnGreenUpper: 'HOLD ON GREEN',
     coachLiftFinger: 'LIFT YOUR FINGER',
-    coachKeepHoldingBar: 'KEEP HOLDING',
-    coachFillBar: 'FILL THE BAR',
     coachLetGoNow: 'Let go now!',
     coachLineStrain: 'Line under strain · let go!',
     coachMoreLine: 'Hold longer · more line needed',
@@ -452,7 +440,6 @@ const vi: typeof en = {
     locked: 'Chưa mở',
     clearStageFirst: (stage: number) => `Qua màn ${stage} để mở`,
     play: 'Vào câu',
-    bossPrefix: 'Boss · ',
     nextRodMilestone: (rod: string, stage: number) => `Cần tiếp theo: ${rod} tại Màn ${stage}`,
     nextBossMilestone: (boss: string, stage: number) => `Boss vùng này: ${boss} tại Màn ${stage}`,
     allRodsUnlocked: 'Đã mở khóa toàn bộ cần ngoại hình!',
@@ -461,8 +448,6 @@ const vi: typeof en = {
     dialogAria: 'Cần câu Phiêu lưu',
     title: 'Cần câu',
     stage: (n: number) => `Màn ${n}`,
-    lookOnlyBadge: 'Chỉ ngoại hình',
-    lookOnlyNote: 'Chỉ đổi dáng cần & hiệu ứng thả — giữ nguyên lực ngắm và nhịp',
     unlockAtStage: (stage: number) => `Qua màn ${stage}`,
     nextUnlock: (rod: string, stage: number) => `Mở tiếp theo: ${rod} · Màn ${stage}`,
     allUnlocked: 'Đã mở đủ 6 cần Phiêu lưu',
@@ -536,8 +521,6 @@ const vi: typeof en = {
     returning: 'Đang thu về…',
     waitForRing: 'Canh trước đầu cá · Đợi vòng sáng rồi chạm',
     cleanPulls: (done: number, total: number) => `${done}/${total} nhịp chuẩn`,
-    pullsHeader: (done: number, total: number, lastChance: boolean) =>
-      `${done}/${total} nhịp · ${lastChance ? 'Cơ hội cuối' : 'Còn 1 lần sửa'}`,
     paused: 'Tạm dừng',
     stageLeft: (stage: number, sec: number) => `Màn ${stage} · Còn ${sec}s`,
     spotLeft: (spot: string, sec: number) => `${spot} · Còn ${sec}s`,
@@ -635,17 +618,12 @@ const vi: typeof en = {
     coachGood: 'Tốt!',
     coachWaitGreen: 'ĐỢI XANH LÁ',
     coachWaitGreenLower: 'Đợi vòng xanh lá',
-    coachReleaseOnRed: 'NHẢ KHI ĐỎ',
     coachHoldUntilRed: 'GIỮ TỚI KHI ĐỎ',
     coachHoldUntilRedLower: 'Giữ tiếp cho tới khi đỏ',
-    coachFinalPull: 'NHỊP CUỐI',
-    coachFinalChance: 'CƠ HỘI CUỐI',
     coachHoldOnGreen: 'Giữ khi xanh lá',
     coachHoldOnGreenHooked: 'Dính rồi! Giữ khi xanh',
     coachHoldOnGreenUpper: 'GIỮ KHI XANH LÁ',
     coachLiftFinger: 'NHẤC NGÓN TAY RA',
-    coachKeepHoldingBar: 'GIỮ ĐỀU TAY',
-    coachFillBar: 'LÀM ĐẦY THANH',
     coachLetGoNow: 'Nhả ngay!',
     coachLineStrain: 'Dây quá căng · nhả ngay!',
     coachMoreLine: 'Giữ lâu hơn · chưa đủ dây',

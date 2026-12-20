@@ -39,7 +39,7 @@ import {
 } from './raceModels'
 import { buildRacerCharacterMeshes, ELDER_LOOKS, lookFromAppearance, type RacerLook } from './raceRacerArt'
 import {
-  applySteadyHands, BELL_RANGE_M, botDesiredLat, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
+  applySteadyHands, BELL_RANGE_M, botDesiredLat, computeTopSpeed, createCarveState,
   decideBotItemUse, DRAFT_BOOST_MS, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
   inTrickZone, isDraftingBehind, isPushOffWindowOpen, KITE_TOW_MS, lanternRows, LANTERN_RESPAWN_MS,
   PEEL_WOBBLE_MS, PUSH_OFF_BOOST_MS, PUSH_OFF_EARLY_WOBBLE_MS, RACER_PROFILES, resetCarveState,
@@ -50,8 +50,8 @@ import {
 } from './raceRules'
 import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } from './raceModes'
 import {
-  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
-  cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
+  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden,
+  cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityWestLand,
   allotmentPlots, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
@@ -715,7 +715,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // Quán phở: tables, stools, a steaming pot and the cook.
   {
-    const room = interiorOf('pho')
     for (const [x, z] of [[-43.6, 19.5], [-39.7, 19.5], [-43.6, 23.0]] as const) {
       block('#a9704a', x, 0.62, z, 1.0, 0.1, 0.8)
       block('#8a5a3b', x, 0.31, z, 0.18, 0.62, 0.18)
@@ -2080,7 +2079,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const b = cityProps.busStop
     const x = (b.x0 + b.x1) / 2
-    const z = (b.z0 + b.z1) / 2
     block(teal, x, 1.32, b.z1, 2.5, 0.14, 0.16)
     for (const side of [-1, 1]) block(teal, x + side * 1.2, 0.75, b.z1, 0.12, 1.5, 0.12)
     block('#dfe8e4', x, 1.02, b.z0 + 0.1, 2.3, 1.1, 0.05)

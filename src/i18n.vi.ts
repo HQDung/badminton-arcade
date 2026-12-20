@@ -27,15 +27,6 @@ export const vi: Copy = {
       late: 'Chạm sớm hơn, ngay khi vòng sáng.',
       untouched: 'Khi vòng sáng lên, chạm về phía bạn muốn nhắm.',
     },
-    missReplay: 'Xem lại pha lỗi',
-    openCornerWinner: 'Điểm góc mở',
-    replayLine: (rate: number, rally: number, shot: number) => `×${rate} · Pha ${rally}, cú ${shot}`,
-    idealTap: 'Chạm chuẩn',
-    actualTap: 'Chạm thực tế',
-    noTap: 'Không chạm',
-    onTime: 'Đúng lúc',
-    earlyBy: (ms: number) => `Sớm ${ms} ms`,
-    lateBy: (ms: number) => `Muộn ${ms} ms`,
   },
 
   hud: {
@@ -562,8 +553,6 @@ export const vi: Copy = {
 
   city: {
     chipTitle: 'Đi tới nơi làm nhiệm vụ',
-    noPath: 'Chưa có đường tới đó',
-    questPill: (name: string, distance: number) => `🎯 ${name} · ${distance} m`,
     shortQuests: {
       bread: 'Mua bánh mì',
       deliver: 'Đưa bánh mì cho Bà Sáu',
@@ -582,7 +571,6 @@ export const vi: Copy = {
       metres: (distance: number) => `${distance} m`,
       groups: { food: 'Ăn uống', shop: 'Mua sắm', play: 'Chơi', nature: 'Thiên nhiên', home: 'Nhà', sport: 'Thể thao' },
     },
-    awake: 'Tỉnh táo',
     sessionSport: 'Khu thể thao',
     sessionStage: 'Sân khấu Bình Minh',
     xuBalance: (xu: number) => `Số Xu ${xu}`,
@@ -592,8 +580,6 @@ export const vi: Copy = {
     board: 'Bảng tin',
     wish: 'Ước nguyện (1 Xu)',
     wishCost: 'Cần 1 Xu để thả xuống hồ.',
-    arcadeAria: 'Trò chơi arcade',
-    arcadeTitle: 'Trò chơi arcade',
     smashTitle: 'Tập đập cầu',
     smashHint: 'Bấm khi vòng vào vùng xanh',
     smashGo: 'Đập!',
@@ -799,7 +785,6 @@ export const vi: Copy = {
     fullChoice: 'Đã đầy',
     transitioning: 'Chuyển pha…',
     resumingIn: (sec: number) => `Tiếp tục sau ${sec}s…`,
-    liftFinger: 'Nhả tay để thả mới',
     phaseCleared: (pts: number) => `Qua pha +${pts}`,
     phaseFailedHeart: 'Hụt mục tiêu · −1 ♥',
     pause: 'Tạm dừng',
