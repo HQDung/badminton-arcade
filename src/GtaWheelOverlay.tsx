@@ -39,6 +39,7 @@ export function GtaWheel({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       if (event.key === 'Escape' || event.key === 'Tab') {
         event.preventDefault()
         if (!event.repeat) onClose()

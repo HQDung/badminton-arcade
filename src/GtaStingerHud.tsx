@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DistrictId } from './gtaMap'
 import { stingerDurationMs, type GtaStinger } from './gtaStinger'
 import type { Copy } from './i18n'
@@ -14,21 +14,30 @@ export function GtaStingerBanner({
   onDone: () => void
   text: Copy
 }) {
+  const doneRef = useRef(onDone)
+  doneRef.current = onDone
+
   useEffect(() => {
-    const id = window.setTimeout(onDone, stingerDurationMs(stinger.kind, reduced))
+    const id = window.setTimeout(() => doneRef.current(), stingerDurationMs(stinger.kind, reduced))
     return () => window.clearTimeout(id)
-  }, [stinger.id, stinger.kind, reduced, onDone])
+  }, [stinger.id, stinger.kind, reduced])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.repeat) {
+      if (
+        event.key === 'Escape' &&
+        !event.repeat &&
+        !event.defaultPrevented &&
+        !document.querySelector('dialog[open]') &&
+        !document.querySelector('.gta-wheel-dim')
+      ) {
         event.preventDefault()
-        onDone()
+        doneRef.current()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onDone])
+  }, [])
 
   return (
     <button

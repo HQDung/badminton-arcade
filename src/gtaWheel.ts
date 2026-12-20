@@ -1,5 +1,6 @@
-// Pure SVG annulus geometry for the 6-slice GTA V radial activity wheel.
+// Pure SVG annulus geometry and action dispatch for the 6-slice GTA V radial activity wheel.
 // Zero DOM, React, or Babylon imports.
+import { canOpenFishing, type ShellChrome } from './shellUi'
 
 export type WheelSliceId = 'quickPlay' | 'race' | 'fishing' | 'map' | 'studio' | 'stamps'
 
@@ -11,6 +12,56 @@ export const WHEEL_SLICES: readonly WheelSliceId[] = [
   'studio',
   'stamps',
 ]
+
+export type WheelSliceActions = {
+  closeWheel: () => void
+  getChrome: () => ShellChrome
+  quickPlay: () => void
+  atRace: boolean
+  openRaceEntry: () => void
+  goToRace: () => void
+  atFishingSpot: boolean
+  openFishingNow: () => void
+  walkToFishing: (onArrive: (arrived: boolean) => void) => void
+  openMap: () => void
+  openStudio: () => void
+  openStamps: () => void
+}
+
+export function dispatchWheelSlice(slice: WheelSliceId, actions: WheelSliceActions): void {
+  actions.closeWheel()
+  switch (slice) {
+    case 'quickPlay':
+      actions.quickPlay()
+      return
+    case 'race':
+      if (actions.atRace) actions.openRaceEntry()
+      else actions.goToRace()
+      return
+    case 'fishing':
+      if (actions.atFishingSpot) {
+        if (canOpenFishing(actions.getChrome(), { closingWheel: true })) actions.openFishingNow()
+      } else {
+        actions.walkToFishing((arrived) => {
+          if (arrived && canOpenFishing(actions.getChrome())) actions.openFishingNow()
+        })
+      }
+      return
+    case 'map':
+      actions.openMap()
+      return
+    case 'studio':
+      actions.openStudio()
+      return
+    case 'stamps':
+      actions.openStamps()
+      return
+    default: {
+      const _exhaustive: never = slice
+      return _exhaustive
+    }
+  }
+}
 
 export type WheelSliceGeometry = {
   path: string

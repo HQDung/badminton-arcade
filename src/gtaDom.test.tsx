@@ -3,11 +3,12 @@ import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GtaRaceRadar } from './GtaRadar'
+import { GtaStingerBanner } from './GtaStingerHud'
 import { GtaWheel } from './GtaWheelOverlay'
 import { newQuest, newStampBook } from './cityGame'
+import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { copyFor } from './i18n'
-import { canOpenFishing, shellChrome } from './shellUi'
-import type { WheelSliceId } from './gtaWheel'
+import { shellChrome } from './shellUi'
 
 const text = copyFor.en
 
@@ -64,6 +65,74 @@ describe('GtaWheel keyboard handling', () => {
   })
 })
 
+describe('GtaStingerBanner keyboard discipline', () => {
+  it('never intercepts Escape while a modal dialog or activity wheel is open', async () => {
+    const onDone = vi.fn()
+    const onWheelClose = vi.fn()
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(
+        <>
+          <dialog open aria-label="Food street" />
+          <GtaStingerBanner
+            stinger={{ id: 1, kind: 'mission', title: 'Mission Passed', subtitle: 'Banh mi' }}
+            reduced={false}
+            onDone={onDone}
+            text={text}
+          />
+        </>,
+      )
+    })
+
+    const escOverDialog = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', cancelable: true, bubbles: true })
+    await act(async () => { window.dispatchEvent(escOverDialog) })
+    expect(escOverDialog.defaultPrevented).toBe(false)
+    expect(onDone).not.toHaveBeenCalled()
+
+    await act(async () => {
+      root!.render(
+        <>
+          <GtaStingerBanner
+            stinger={{ id: 1, kind: 'mission', title: 'Mission Passed', subtitle: 'Banh mi' }}
+            reduced={false}
+            onDone={onDone}
+            text={text}
+          />
+          <GtaWheel
+            player={{ x: 0, z: 32 }}
+            quest={newQuest('2026-12-20')}
+            stamps={newStampBook()}
+            onSelect={vi.fn()}
+            onClose={onWheelClose}
+            text={text}
+          />
+        </>,
+      )
+    })
+
+    const escOverWheel = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', cancelable: true, bubbles: true })
+    await act(async () => { window.dispatchEvent(escOverWheel) })
+    expect(onWheelClose).toHaveBeenCalledTimes(1)
+    expect(onDone).not.toHaveBeenCalled()
+
+    await act(async () => {
+      root!.render(
+        <GtaStingerBanner
+          stinger={{ id: 1, kind: 'mission', title: 'Mission Passed', subtitle: 'Banh mi' }}
+          reduced={false}
+          onDone={onDone}
+          text={text}
+        />,
+      )
+    })
+
+    const escClear = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', cancelable: true, bubbles: true })
+    await act(async () => { window.dispatchEvent(escClear) })
+    expect(escClear.defaultPrevented).toBe(true)
+    expect(onDone).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('wheel-to-fishing flow', () => {
   function Harness({
     atFishingSpot,
@@ -79,22 +148,21 @@ describe('wheel-to-fishing flow', () => {
     const chromeRef = useRef(chrome)
     chromeRef.current = chrome
 
-    function openFishing(options?: { closingWheel?: boolean }) {
-      if (!canOpenFishing(chromeRef.current, options)) return
-      setFishingOpen(true)
-    }
-
-    function goFishing(options?: { closingWheel?: boolean }) {
-      if (atFishingSpot) {
-        openFishing(options)
-        return
-      }
-      onArriveReady?.(() => openFishing())
-    }
-
     function pickWheelSlice(slice: WheelSliceId) {
-      setWheelOpen(false)
-      if (slice === 'fishing') goFishing({ closingWheel: true })
+      dispatchWheelSlice(slice, {
+        closeWheel: () => setWheelOpen(false),
+        getChrome: () => chromeRef.current,
+        quickPlay: () => {},
+        atRace: false,
+        openRaceEntry: () => {},
+        goToRace: () => {},
+        atFishingSpot,
+        openFishingNow: () => setFishingOpen(true),
+        walkToFishing: (onArrive) => onArriveReady?.(() => onArrive(true)),
+        openMap: () => setMenuOpen(true),
+        openStudio: () => {},
+        openStamps: () => {},
+      })
     }
 
     return (
