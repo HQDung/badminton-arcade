@@ -329,6 +329,11 @@ export const cityStops = {
   'cu-che': { x: -66.3, z: 29.7, bounds: around(-66.3, 29.7, 1.9, 0.7) },
 }
 export type CityStop = keyof typeof cityStops
+// Bin's rendered patrol (city.ts pathWalker) stays inside his interaction
+// bounds so the talk pill matches the figure on screen: both endpoints are
+// walkable, resolve to 'bin', and the segment keeps clear of the tier stands
+// and the dome column.
+export const binPatrol = { x0: -67.0, z0: 36.0, x1: -65.4, z1: 34.6 }
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
 // Zone per stop, shared by the place banner, the action bar and the map.
 export const cityZones: Record<CityStop, CityZone> = {

@@ -23,7 +23,7 @@ import {
   trimCityGpsRoute,
 } from './gtaMap'
 import { joystickWorldMove } from './joystick'
-import { cityStops, cityWalls, isWalkSegmentClear, route, segmentOnWalkableGround, type Point, type Rect } from './walkmap'
+import { cityStops, cityWalls, constrain, isWalkSegmentClear, route, segmentOnWalkableGround, type Point, type Rect } from './walkmap'
 
 // Slab-method segment/rect intersection for wall-crossing assertions
 // (walkmap's own segmentHits is not exported).
@@ -408,5 +408,27 @@ describe('rotating radar projection and GPS route', () => {
       resolveCityGpsRoute({ x: 0, z: 15 + 0.16 * i }, cityStopPoint('nursing'))
     }
     expect(gpsRouteStats.solves).toBeLessThanOrEqual(2)
+  })
+
+  it('draws no blocked final hop when the production resolver is called at arrival', () => {
+    for (const stop of CITY_STOP_LIST) {
+      const pin = cityStopPoint(stop)
+      const arrival = constrain({ x: pin.x, z: pin.z }, true)
+      clearCityGpsRouteCache()
+      const path = resolveCityGpsRoute(arrival, pin)
+      expect(path.length, `${stop} arrival path`).toBeGreaterThan(0)
+      expect(path[0]).toEqual(arrival)
+      for (let i = 0; i < path.length - 1; i++) {
+        expect(isWalkSegmentClear(path[i], path[i + 1]), `${stop} arrival segment ${i}`).toBe(true)
+      }
+    }
+    // Stops whose raw pin sits inside furniture get no final hop at all,
+    // on the close-range shortcut as well as on solved routes.
+    for (const stop of ['grocery', 'ba-sau', 'co-lan', 'chu-bay'] as const) {
+      const pin = cityStopPoint(stop)
+      const arrival = constrain({ x: pin.x, z: pin.z }, true)
+      clearCityGpsRouteCache()
+      expect(resolveCityGpsRoute(arrival, pin).length, `${stop} blocked final hop`).toBe(1)
+    }
   })
 })

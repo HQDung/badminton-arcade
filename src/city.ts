@@ -52,7 +52,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, binPatrol, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -861,7 +861,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
   }
 
-  // Chị bán chè pushes her cart along the street; Bin loops around the north park.
+  // Chị bán chè pushes her cart along the street; Bin stretches his legs in
+  // the yard south of the arena tiers, inside his interaction bounds.
   {
     const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
     const cartWood = residentMat('#c98a4b')
@@ -875,7 +876,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       extra.push(mesh)
     }
   }
-  pathWalker(-68, 41, -64, 37, '#8fd0c0', '#3c4148', 0.8, 1.7)
+  pathWalker(binPatrol.x0, binPatrol.z0, binPatrol.x1, binPatrol.z1, '#8fd0c0', '#3c4148', 0.8, 1.7)
 
   // --- Binh Minh Grand Prix: floating ribbon, rails, girders, gantry and sector signs ---
   const gpStats = { slabs: 0, railParts: 0, coins: [] as number[] }

@@ -309,8 +309,10 @@ export function resolveCityGpsRoute(
   to: Point,
   maxOffRouteM = GPS_OFF_ROUTE_THRESHOLD_M,
 ): Point[] {
+  // Close range: draw the hop only when it is itself walkable, so an arrival
+  // next to furniture (Bà Sáu's bench, the bus shelter) shows no line into it.
   if (Math.hypot(from.x - to.x, from.z - to.z) < 0.75) {
-    return [from, to]
+    return isWalkSegmentClear(from, to) ? [from, to] : [from]
   }
   const key = gpsGoalKey(to)
   const idx = gpsRouteCache.findIndex((entry) => entry.goalKey === key)

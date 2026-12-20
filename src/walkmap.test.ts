@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -450,6 +450,25 @@ describe('khu phố Bình Minh', () => {
       const at = walkTrip(from, bin)
       expect(arrivedAt(at, bin), `bin trip from ${from.x},${from.z} must arrive`).toBe(true)
       expect(nearbyCityStop(at), `bin pill from ${from.x},${from.z}`).toBe('bin')
+    }
+  })
+
+  it("keeps Bin's rendered patrol inside his interaction zone", () => {
+    const { bounds } = cityStops.bin
+    const inBounds = (p: Point) => p.x >= bounds.x0 && p.x <= bounds.x1 && p.z >= bounds.z0 && p.z <= bounds.z1
+    const ends = [{ x: binPatrol.x0, z: binPatrol.z0 }, { x: binPatrol.x1, z: binPatrol.z1 }]
+    for (const end of ends) {
+      // Both patrol endpoints are walkable ground that resolves to Bin.
+      expect(constrain({ ...end }, true)).toEqual(end)
+      expect(nearbyCityStop(end)).toBe('bin')
+    }
+    expect(segmentOnWalkableGround(ends[0], ends[1])).toBe(true)
+    // Every point of the patrol stays in bounds and keeps Bin's pill, so the
+    // figure on screen never stands outside his own interaction zone.
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const p = { x: ends[0].x + (ends[1].x - ends[0].x) * t, z: ends[0].z + (ends[1].z - ends[0].z) * t }
+      expect(inBounds(p), `patrol point t=${t.toFixed(2)} in bounds`).toBe(true)
+      expect(nearbyCityStop(p), `patrol pill t=${t.toFixed(2)}`).toBe('bin')
     }
   })
 })
