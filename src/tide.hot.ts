@@ -117,12 +117,14 @@ export function paintUnderwaterWorld(ctx: CanvasRenderingContext2D, run: Fishing
       }
     }
   } else if (spot === 'river' || habitat === 'storm') {
-    ctx.fillStyle = '#9ef5ff26'
     const flowDir = habitat === 'storm' ? -1 : 1
-    for (let i = 0; i < 10; i++) {
-      const y = depth * (0.14 + i * 0.08)
-      const x = ((i * 157 + (reduced ? 0 : time * 145 * flowDir)) % 720 + 720) % 720 - 80
-      ctx.fillRect(x, y, 42 + (i % 3) * 14, 2)
+    if (run.stage !== 30) {
+      ctx.fillStyle = '#9ef5ff26'
+      for (let i = 0; i < 10; i++) {
+        const y = depth * (0.14 + i * 0.08)
+        const x = ((i * 157 + (reduced ? 0 : time * 145 * flowDir)) % 720 + 720) % 720 - 80
+        ctx.fillRect(x, y, 42 + (i % 3) * 14, 2)
+      }
     }
     ctx.strokeStyle = '#11444e94'
     ctx.fillStyle = '#4cb3bd72'
