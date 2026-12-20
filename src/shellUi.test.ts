@@ -6,7 +6,7 @@ const base: ShellState = { walking: true }
 describe('shell overlay rules', () => {
   it('never lets two overlays own the screen at once', () => {
     const flags = [
-      'racePaused', 'raceResult', 'onboard', 'menu', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
+      'racePaused', 'raceResult', 'onboard', 'menu', 'wheel', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
       'nursing', 'fishing', 'shop', 'board',
     ] as const
     const combos: ShellState[] = []
@@ -126,5 +126,18 @@ describe('shell overlay rules', () => {
   it('does not open a race result while the race is still running', () => {
     expect(requestedOverlays({ walking: true, raceResult: true, raceRunning: true })).toEqual([])
     expect(requestedOverlays({ walking: true, raceResult: true })).toEqual(['raceResult'])
+  })
+
+  it('enforces priority rules for the radial activity wheel', () => {
+    const alone = shellChrome({ walking: true, wheel: true })
+    expect(alone.overlay).toBe('wheel')
+    expect(alone.joystick).toBe(false)
+    expect(alone.pill).toBe(false)
+    expect(alone.worldInput).toBe(false)
+    expect(alone.lobby).toBe(false)
+    expect(shellChrome({ walking: true, menu: true, wheel: true }).overlay).toBe('menu')
+    expect(shellChrome({ walking: true, onboard: true, wheel: true }).overlay).toBe('onboard')
+    expect(shellChrome({ walking: true, racePaused: true, wheel: true }).overlay).toBe('racePause')
+    expect(shellChrome({ walking: true, wheel: true, shop: true, board: true }).overlay).toBe('wheel')
   })
 })

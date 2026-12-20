@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
+import { GtaCityRadar } from './GtaRadar'
+import { GtaWheel } from './GtaWheelOverlay'
+import { GtaDistrictBanner, GtaStingerBanner } from './GtaStingerHud'
+import { districtForState, type DistrictId } from './gtaMap'
+import { enqueueStinger, shiftStinger, type GtaStinger, type GtaStingerInput } from './gtaStinger'
+import type { WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
 import { CourtPane } from './CourtPane'
@@ -31,7 +37,7 @@ import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDoc
 import {
   advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
   newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
-  stampsComplete, stampsStorageKey, walletDelta,
+  stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
@@ -256,6 +262,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
   const stampRef = useRef(stampBook)
   const [stampsOpen, setStampsOpen] = useState(false)
+  const [wheelOpen, setWheelOpen] = useState(false)
+  const [stingerQueue, setStingerQueue] = useState<GtaStinger[]>([])
+  const stingerSeq = useRef(0)
+  const [district, setDistrict] = useState<DistrictId>('plaza')
   const [racePill, setRacePill] = useState(false)
   const [, setPositionTick] = useState(0)
   const [fullscreen, setFullscreen] = useState<FullscreenState>('off')
@@ -407,12 +417,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
     onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
-      && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
+      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
     pvp: courtOpen && !(gameMenuOpen && !inRace) && courtMenu.step === 'pvp',
     menu: menuRequested,
+    wheel: wheelOpen,
     wallet: walletOpen,
     stamps: stampsOpen,
     club: clubOpen,
@@ -677,6 +688,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       const code = mapped(keys, 'City', event.code)
       if (code === 'KeyE') {
         if (!event.repeat) document.getElementById('city-action-pill')?.click()
+      } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
+        event.preventDefault()
+        openWheel()
       } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openMenu()
@@ -801,6 +815,54 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setToast({ text, id: toastSeq.current })
   }
 
+  function pushStinger(entry: GtaStingerInput) {
+    stingerSeq.current += 1
+    const item: GtaStinger = { ...entry, id: stingerSeq.current }
+    setStingerQueue((prev) => enqueueStinger(prev, item))
+  }
+
+  const dismissStinger = useCallback(() => {
+    setStingerQueue((prev) => shiftStinger(prev))
+  }, [])
+
+  function openWheel() {
+    dismissCoach()
+    controller.current?.unlockAudio()
+    joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.clearLobbyKeys()
+    controller.current?.setLobbyMove(0, 0)
+    releaseLobbyLook()
+    if (trip) cancelTravel()
+    setWheelOpen(true)
+  }
+
+  function pickWheelSlice(slice: WheelSliceId) {
+    setWheelOpen(false)
+    switch (slice) {
+      case 'quickPlay': goQuickPlay(); break
+      case 'race': if (atWheelchairRace) openRaceEntry(); else goToPlace('race'); break
+      case 'fishing': goFishing(); break
+      case 'map': openMenu('city'); break
+      case 'studio': openStudio(); break
+      case 'stamps': setStampsOpen(true); break
+    }
+  }
+
+  useEffect(() => {
+    if (!walking || raceRunning) return
+    const check = () => {
+      const pos = controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }
+      const next = districtForState({ stop: cityStop, inHall, onDeck, pos })
+      setDistrict((prev) => (prev === next ? prev : next))
+    }
+    check()
+    const id = window.setInterval(check, 600)
+    return () => window.clearInterval(id)
+  }, [walking, raceRunning, cityStop, inHall, onDeck])
+
   // Coach marks: "Drag to walk" (touch only) while the joystick has not been
   // used yet, then "Tap to enter the court" until the context pill is tapped.
   // Opening a sheet, the Menu or starting a trip also retires them. The flag
@@ -840,10 +902,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const text = textNow.current
     if (paid.xu > 0) {
       updateWallet((current) => earn(current, paid.xu))
-      notify(text.city.stamps.full(paid.xu))
+      pushStinger({
+        kind: 'questComplete',
+        title: text.gta.stampEarned,
+        subtitle: text.city.stamps.names[id],
+        rewardXu: paid.xu,
+      })
       tapHaptic([18, 40, 28], settings.current.reduce)
     } else {
-      notify(text.city.stamps.found(text.city.stamps.names[id]))
+      pushStinger({
+        kind: 'stamp',
+        title: text.gta.stampEarned,
+        subtitle: text.city.stamps.names[id],
+      })
     }
     controller.current?.unlockAudio()
     controller.current?.fishingSound('tick')
@@ -1093,10 +1164,22 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (next === cityQuest) return
     setCityQuest(next)
     saveSetting('badminton-arcade.quest', JSON.stringify(next))
+    const copyNow = textNow.current
     if (next.done) {
       updateWallet((current) => earn(current, questRewardXu))
-      notify(textNow.current.city.questCompleteToast(questRewardXu))
+      pushStinger({
+        kind: 'questComplete',
+        title: copyNow.gta.questComplete,
+        subtitle: copyNow.city.shortQuests[step],
+        rewardXu: questRewardXu,
+      })
       tapHaptic([20, 40, 24], settings.current.reduce)
+    } else {
+      pushStinger({
+        kind: 'mission',
+        title: copyNow.gta.missionPassed,
+        subtitle: copyNow.city.shortQuests[step],
+      })
     }
   }
 
@@ -1958,6 +2041,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
   const arcadeOnAction = useCallback(() => arcadeCallbacks.current.onAction(), [])
   const arcadeOnOpen = useCallback(() => arcadeCallbacks.current.onOpenArcade(), [])
+  const getRadarPose = useCallback(() => {
+    const pose = controller.current?.club.getLocalPlayerPose()
+    return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw } : { x: 0, z: 32, yaw: 0 }
+  }, [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
   // screen never fetches its chunk.
@@ -2010,9 +2097,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
   const pillButton = (label: React.ReactNode, extra: string | undefined, onClick: () => void, hint?: string, dataId?: string) => (
-    <button id="city-action-pill" className="action-pill" data-zone={controlZone} data-pill={dataId} type="button" title={hint} onClick={onClick}>
-      <span className="city-action-verb">{label}</span>
-      {extra && <span className="city-action-place">{extra}</span>}
+    <button id="city-action-pill" className="action-pill gta-prompt" data-zone={controlZone} data-pill={dataId} type="button" title={hint} onClick={onClick}>
+      <span className="gta-prompt-main">
+        <span className="city-action-verb">{label}</span>
+        {extra && <span className="city-action-place">{extra}</span>}
+      </span>
+      <span className="gta-keycap" aria-hidden="true">›</span>
     </button>
   )
   let pill: React.ReactNode = null
@@ -2080,9 +2170,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
         {roomChip}
         {!walking && phase !== 'loading' && <header className="masthead">
-          <div className="brand">
-            <span className="brand-icon" aria-hidden="true" />
-            <div><h1>{text.brand.name}</h1><span className="subtitle">{text.brand.subtitle}</span></div>
+          <div className="gta-court-tl">
+            <button type="button" className="gta-sq-btn" onClick={openGameMenu} aria-label={text.settings.open}>
+              {text.gta.pauseShort}
+            </button>
+            <button type="button" className="gta-sq-btn" data-accent={muted ? undefined : 'gold'} onClick={toggleAudio} aria-pressed={!muted} aria-label={text.settings.sound}>
+              {muted ? text.gta.mutedShort : text.gta.sfxShort}
+            </button>
           </div>
           {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
             <div className="score pvp-hud" aria-label={text.hud.matchAria}>
@@ -2104,25 +2198,58 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </div>
           ))}
         </header>}
-        <div className="hud-tools">
-          {chrome.menuButton && (
-            <button ref={gameMenuButton} className="game-menu-button" type="button" aria-label={text.settings.open}
-              aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
-              <MenuIcon />
-            </button>
-          )}
+        {walking && chrome.lobby && !raceRunning && (
+          <GtaCityRadar
+            getPose={getRadarPose}
+            quest={cityQuest}
+            stamps={stampBook}
+            onOpenMap={() => openMenu('city')}
+            text={text}
+          />
+        )}
+        <div className="hud-tools gta-hud-tr">
           {walking && chrome.wallet && !raceRunning && (
-            <div className="coin-hud">
-              <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
-                <CoinIcon />
-                <b>{wallet.xu}</b>
+            <div className="gta-wallet-stack">
+              <button className="wallet-pill gta-cash" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
+                <b>{wallet.xu.toLocaleString()}</b>
+                <small>{'Xu'}</small>
                 {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
               </button>
               {coinDelta && (
-                <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
-                  {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
+                <span key={coinDelta.id} className="wallet-floater gta-delta" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                  {coinDelta.value > 0 ? '+' : ''}{coinDelta.value} {'Xu'}
                 </span>
               )}
+              {chrome.lobby && (() => {
+                const earned = stampBook.collected.length
+                const total = stampIds.length
+                const lit = earned === total ? 5 : earned === 0 ? 0 : Math.max(1, Math.round((earned / total) * 5))
+                return (
+                  <button
+                    type="button"
+                    className="gta-stars"
+                    onClick={() => setStampsOpen(true)}
+                    aria-label={text.gta.starsAria(earned, total)}
+                  >
+                    {[0, 1, 2, 3, 4].map((idx) => (
+                      <span key={idx} className={idx < lit ? 'on' : 'off'} aria-hidden="true">★</span>
+                    ))}
+                  </button>
+                )
+              })()}
+            </div>
+          )}
+          {chrome.menuButton && (
+            <div className="gta-tr-btns">
+              <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
+                aria-haspopup="dialog" aria-expanded={chrome.overlay === 'wheel'} title={text.gta.wheelAria} onClick={openWheel}>
+                <span>{text.gta.wheelButton}</span>
+              </button>
+              <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
+                aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
+                <MenuIcon />
+                <span>{text.gta.menuButton}</span>
+              </button>
             </div>
           )}
         </div>
@@ -2196,22 +2323,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   stamps={stampBook} />}
               </LazyChunk>
             )}
-            {chrome.lobby && !trip && !inHall && !onDeck && (
-              <div className="activities" role="group" aria-label={text.lobby.activities}>
-                {([
-                  ['quick', text.lobby.quickPlay, text.lobby.quickDetail, goQuickPlay],
-                  ['dock', text.lobby.shipCourt, text.lobby.dockDetail, goToShipCourt],
-                  ['fish', text.lobby.fishingSpot, text.lobby.fishDetail, goFishing],
-                  ['race', text.lobby.race, text.lobby.raceDetail, atWheelchairRace ? openRaceEntry : () => goToPlace('race')],
-                ] as const).map(([id, label, detail, activate]) => (
-                  <button key={id} type="button" onClick={activate}>
-                    <span aria-hidden="true" className="activity-icon" data-activity={id} />
-                    <strong>{label}<small>{detail}</small></strong>
-                    <span aria-hidden="true">›</span>
-                  </button>
-                ))}
-              </div>
-            )}
             {pill}
             {coachJoystick && (
               <div className="coach coach-joystick" role="status">
@@ -2226,8 +2337,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             )}
           </div>
         )}
-        {walking && chrome.toast && toast && (
+        {walking && chrome.toast && toast && stingerQueue.length === 0 && (
           <div className="city-toast" role="status" key={toast.id}>{toast.text}</div>
+        )}
+        {walking && chrome.lobby && !raceRunning && (
+          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
+        )}
+        {stingerQueue.length > 0 && !raceRunning && (
+          <GtaStingerBanner stinger={stingerQueue[0]} reduced={reduced} onDone={dismissStinger} text={text} />
+        )}
+        {chrome.overlay === 'wheel' && (
+          <GtaWheel
+            player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}
+            quest={cityQuest}
+            stamps={stampBook}
+            onSelect={pickWheelSlice}
+            onClose={() => setWheelOpen(false)}
+            text={text}
+          />
         )}
         {chrome.racing && (
           <>
@@ -2498,6 +2625,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             onClose={closeMenuSheet}
             onBack={closeTopSheet}
             onResume={resumeMenu}
+            xu={wallet.xu}
+            stampsCount={{ earned: stampBook.collected.length, total: stampIds.length }}
             text={text}
             court={{
               step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
