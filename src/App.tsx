@@ -28,7 +28,7 @@ import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierL
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { cityMapDistance, questTargetStop } from './cityMap'
-import { canOpenFishing, shellChrome } from './shellUi'
+import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { StampsSheet } from './StampsSheet'
 import { CharacterStudio } from './CharacterStudio'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
@@ -246,6 +246,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
   const [studioOpen, setStudioOpen] = useState(false)
+  const studioOpenRef = useRef(studioOpen)
+  studioOpenRef.current = studioOpen
   const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
   const gameRoot = useRef<HTMLDivElement>(null)
   const gameMenuButton = useRef<HTMLButtonElement>(null)
@@ -300,6 +302,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
+  const fishingOpenRef = useRef(fishingOpen)
+  fishingOpenRef.current = fishingOpen
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
@@ -505,7 +509,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onWheelchairRace: setAtWheelchairRace,
         onCityStop: setCityStop,
         onGateApproach: (near) => {
-          if (!near) return
+          if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
           joystickPointer.current = null
           orbitPointer.current = null
           setJoystickKnob({ x: 0, y: 0, active: false })
@@ -760,6 +764,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     courtGesture.current = null
     if (!canSwing || pvp.active || gameMenuOpen) return
     function move(event: KeyboardEvent) {
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
       const code=mapped(keys,'Badminton',event.code)
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (code !== 'ArrowLeft' && code !== 'ArrowRight')) return
@@ -772,6 +777,29 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return () => window.removeEventListener('keydown', move)
   }, [phase, movement, canSwing, pvp.active, gameMenuOpen, keys])
 
+  function clearCityOverlaysForCourt() {
+    setTrip(null)
+    controller.current?.stopLobbyWalk()
+    setWheelOpen(false)
+    setWalletOpen(false)
+    setStampsOpen(false)
+    setClubOpen(false)
+    setNursingOpen(false)
+    setRaceEntryOpen(false)
+    setCityOverlay(null)
+    setGameMenuOpen(false)
+    setHubOpen(false)
+    setCourtMenu((prev) => prev.step === 'closed' ? prev : { ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' })
+    if (fishingOpenRef.current) {
+      controller.current?.setFishingOpen(false)
+      setFishingOpen(false)
+    }
+    if (studioOpenRef.current) {
+      controller.current?.setStudioOpen(false)
+      setStudioOpen(false)
+    }
+  }
+
   function start(
     rival: Opponent,
     { enter = false, teachMovement = enter, ship = soloShipCourt.current, challenge = false, quickPlay = false }:
@@ -781,6 +809,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!game) return
     game.unlockAudio()
     setStingerQueue(clearResultStingers)
+    clearCityOverlaysForCourt()
     setReview(undefined)
     setNewScoreRecord(false)
     setNewStreakRecord(false)
@@ -865,16 +894,26 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     dispatchWheelSlice(slice, {
       closeWheel: () => setWheelOpen(false),
       getChrome: () => chromeRef.current,
-      quickPlay: goQuickPlay,
+      isStudioOpen: () => studioOpenRef.current,
+      atQuickPlay: onDeck || inHall,
+      startQuickPlayNow: () => {
+        setTrip(null)
+        if (inHall && !onDeck) {
+          start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+        } else {
+          start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
+        }
+      },
+      walkToQuickPlay: walkToShipForQuickPlay,
       atRace: atWheelchairRace,
       openRaceEntry,
-      goToRace: () => goToPlace('race'),
+      walkToRace: walkToRaceSpot,
       atFishingSpot,
       openFishingNow,
       walkToFishing: walkToFishingSpot,
       openMap: () => openMenu('city'),
       openStudio,
-      openStamps: () => setStampsOpen(true),
+      openStamps,
     })
   }
 
@@ -1010,6 +1049,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }
 
   function openRaceEntry() {
+    if (trip) cancelTravel()
     controller.current?.setRaceEquippedParts?.(raceParts.equipped)
     setRaceEntryOpen(true)
   }
@@ -1353,18 +1393,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         })
         if (msg.state === 'playing') {
           setStingerQueue(clearResultStingers)
-          setCourtMenu((prev) => ({ ...prev, step: 'closed' }))
-          setGameMenuOpen(false)
-          setHubOpen(false)
+          clearCityOverlaysForCourt()
           setPhase('playing')
         }
         return
       }
       if (msg.type === 'match_start') {
         setStingerQueue(clearResultStingers)
-        setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
-        setGameMenuOpen(false)
-        setHubOpen(false)
+        clearCityOverlaysForCourt()
         setReview(undefined)
         setSwingMiss(undefined)
         setTimingCue('closed')
@@ -1910,7 +1946,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setTrip((current) => current === travel ? null : current)
       // Arriving at the gate opens its sheet from onGateApproach; if the walk
       // stopped just short of that radius, open it here as well.
-      if (arrived) setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) {
+        setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
+      }
     })
   }
 
@@ -2007,6 +2045,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     goQuickPlay()
   }
 
+  function walkToShipForQuickPlay(onArrive: (arrived: boolean) => void) {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace }
+    setTrip(travel)
+    game.walkToShip((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      onArrive(arrived)
+    })
+  }
+
   // Quick Play: one tap from anywhere. On the ship deck it plays straight
   // away, under the stadium roof it enters the court, otherwise it walks to
   // the ship court first and starts when it arrives.
@@ -2023,11 +2073,23 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
       return
     }
-    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace }
+    walkToShipForQuickPlay((arrived) => {
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) {
+        start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+      }
+    })
+  }
+
+  function walkToRaceSpot(onArrive: (arrived: boolean) => void) {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const target = cityStops.race
+    const travel: Travel = { id: 'goto', label: text.city.stops.race.label }
     setTrip(travel)
-    game.walkToShip((arrived) => {
+    game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
-      if (arrived) start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+      onArrive(arrived)
     })
   }
 
@@ -2040,10 +2102,32 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
-      if (!arrived) return
+      if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
       if (place === 'race') openRaceEntry()
     })
   }
+
+  function openWallet() {
+    dismissCoach()
+    if (trip) cancelTravel()
+    setWalletOpen(true)
+  }
+
+  function openStamps() {
+    dismissCoach()
+    if (trip) cancelTravel()
+    setStampsOpen(true)
+  }
+
+  const handleClubSheet = useCallback((open: boolean) => {
+    if (open) {
+      setTrip((current) => {
+        if (current) controller.current?.stopLobbyWalk()
+        return null
+      })
+    }
+    setClubOpen(open)
+  }, [])
 
   function walkToFishingSpot(onArrive: (arrived: boolean) => void) {
     const game = controller.current
@@ -2079,6 +2163,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function openStudio() {
     releaseLobbyLook()
+    if (trip) cancelTravel()
     setGameMenuOpen(false)
     controller.current?.setStudioOpen(true)
     setStudioOpen(true)
@@ -2235,7 +2320,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {clubMounted && (
           <LazyChunk load={loadClubSession} text={text}>
             {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={setClubOpen} chip={!roomChipPeer} />}
+              onSheet={handleClubSheet} chip={!roomChipPeer} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
@@ -2284,7 +2369,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         <div className="hud-tools gta-hud-tr">
           {walking && chrome.wallet && !raceRunning && (
             <div className="gta-wallet-stack">
-              <button className="wallet-pill gta-cash" type="button" onClick={() => setWalletOpen(true)} aria-label={text.wallet.aria(wallet.xu)}>
+              <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <b>{wallet.xu.toLocaleString()}</b>
                 <small>{'Xu'}</small>
                 {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
@@ -2302,7 +2387,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   <button
                     type="button"
                     className="gta-stars"
-                    onClick={() => setStampsOpen(true)}
+                    onClick={openStamps}
                     aria-label={text.gta.starsAria(earned, total)}
                   >
                     {[0, 1, 2, 3, 4].map((idx) => (

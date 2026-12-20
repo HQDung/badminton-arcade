@@ -133,43 +133,69 @@ describe('GtaStingerBanner keyboard discipline', () => {
   })
 })
 
-describe('wheel-to-fishing flow', () => {
+describe('wheel-to-activity flows', () => {
   function Harness({
-    atFishingSpot,
+    atFishingSpot = false,
+    atQuickPlay = false,
+    atRace = false,
     onArriveReady,
   }: {
-    atFishingSpot: boolean
+    atFishingSpot?: boolean
+    atQuickPlay?: boolean
+    atRace?: boolean
     onArriveReady?: (arrive: () => void) => void
   }) {
     const [wheelOpen, setWheelOpen] = useState(true)
     const [menuOpen, setMenuOpen] = useState(false)
+    const [stampsOpen, setStampsOpen] = useState(false)
+    const [walletOpen, setWalletOpen] = useState(false)
+    const [studioOpen, setStudioOpen] = useState(false)
     const [fishingOpen, setFishingOpen] = useState(false)
-    const chrome = shellChrome({ walking: true, wheel: wheelOpen, menu: menuOpen, fishing: fishingOpen })
+    const [raceEntryOpen, setRaceEntryOpen] = useState(false)
+    const [quickStarted, setQuickStarted] = useState(false)
+    const chrome = shellChrome({
+      walking: !quickStarted,
+      wheel: wheelOpen,
+      menu: menuOpen,
+      stamps: stampsOpen,
+      wallet: walletOpen,
+      fishing: fishingOpen,
+      raceEntry: raceEntryOpen,
+    })
     const chromeRef = useRef(chrome)
     chromeRef.current = chrome
+    const studioRef = useRef(studioOpen)
+    studioRef.current = studioOpen
 
     function pickWheelSlice(slice: WheelSliceId) {
       dispatchWheelSlice(slice, {
         closeWheel: () => setWheelOpen(false),
         getChrome: () => chromeRef.current,
-        quickPlay: () => {},
-        atRace: false,
-        openRaceEntry: () => {},
-        goToRace: () => {},
+        isStudioOpen: () => studioRef.current,
+        atQuickPlay,
+        startQuickPlayNow: () => setQuickStarted(true),
+        walkToQuickPlay: (onArrive) => onArriveReady?.(() => onArrive(true)),
+        atRace,
+        openRaceEntry: () => setRaceEntryOpen(true),
+        walkToRace: (onArrive) => onArriveReady?.(() => onArrive(true)),
         atFishingSpot,
         openFishingNow: () => setFishingOpen(true),
         walkToFishing: (onArrive) => onArriveReady?.(() => onArrive(true)),
         openMap: () => setMenuOpen(true),
-        openStudio: () => {},
-        openStamps: () => {},
+        openStudio: () => setStudioOpen(true),
+        openStamps: () => setStampsOpen(true),
       })
     }
 
     return (
       <div>
         <span data-testid="fishing">{String(fishingOpen)}</span>
+        <span data-testid="quick">{String(quickStarted)}</span>
+        <span data-testid="race">{String(raceEntryOpen)}</span>
         <span data-testid="overlay">{String(chrome.overlay)}</span>
         <button type="button" data-testid="open-menu" onClick={() => setMenuOpen(true)}>Menu</button>
+        <button type="button" data-testid="open-stamps" onClick={() => setStampsOpen(true)}>Stamps</button>
+        <button type="button" data-testid="open-wallet" onClick={() => setWalletOpen(true)}>Wallet</button>
         {chrome.overlay === 'wheel' && (
           <GtaWheel
             player={{ x: 0, z: 32 }}
@@ -232,6 +258,55 @@ describe('wheel-to-fishing flow', () => {
     })
     expect(container.querySelector('[data-testid="fishing"]')?.textContent).toBe('false')
     expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('menu')
+  })
+
+  it('blocks Quick Play and Race walk arrivals if Stamps or Wallet took over mid-walk', async () => {
+    let quickArrive: (() => void) | null = null
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(<Harness key="qp" onArriveReady={(fn) => { quickArrive = fn }} />)
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }))
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="open-stamps"]')!.click()
+    })
+    await act(async () => {
+      quickArrive!()
+    })
+    expect(container.querySelector('[data-testid="quick"]')?.textContent).toBe('false')
+    expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('stamps')
+
+    let raceArrive: (() => void) | null = null
+    await act(async () => {
+      root!.render(<Harness key="race" onArriveReady={(fn) => { raceArrive = fn }} />)
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="open-wallet"]')!.click()
+    })
+    await act(async () => {
+      raceArrive!()
+    })
+    expect(container.querySelector('[data-testid="race"]')?.textContent).toBe('false')
+    expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('wallet')
+
+    // Clear lobby arrival succeeds for both.
+    let clearArrive: (() => void) | null = null
+    await act(async () => {
+      root!.render(<Harness key="clear-race" onArriveReady={(fn) => { clearArrive = fn }} />)
+    })
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }))
+    })
+    await act(async () => {
+      clearArrive!()
+    })
+    expect(container.querySelector('[data-testid="race"]')?.textContent).toBe('true')
+    expect(container.querySelector('[data-testid="overlay"]')?.textContent).toBe('raceEntry')
   })
 })
 

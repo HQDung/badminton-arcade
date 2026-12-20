@@ -1,6 +1,6 @@
 // Pure SVG annulus geometry and action dispatch for the 6-slice GTA V radial activity wheel.
 // Zero DOM, React, or Babylon imports.
-import { canOpenFishing, type ShellChrome } from './shellUi'
+import { canCompleteLobbyWalk, canOpenFishing, type ShellChrome } from './shellUi'
 
 export type WheelSliceId = 'quickPlay' | 'race' | 'fishing' | 'map' | 'studio' | 'stamps'
 
@@ -16,10 +16,13 @@ export const WHEEL_SLICES: readonly WheelSliceId[] = [
 export type WheelSliceActions = {
   closeWheel: () => void
   getChrome: () => ShellChrome
-  quickPlay: () => void
+  isStudioOpen?: () => boolean
+  atQuickPlay: boolean
+  startQuickPlayNow: () => void
+  walkToQuickPlay: (onArrive: (arrived: boolean) => void) => void
   atRace: boolean
   openRaceEntry: () => void
-  goToRace: () => void
+  walkToRace: (onArrive: (arrived: boolean) => void) => void
   atFishingSpot: boolean
   openFishingNow: () => void
   walkToFishing: (onArrive: (arrived: boolean) => void) => void
@@ -29,21 +32,33 @@ export type WheelSliceActions = {
 }
 
 export function dispatchWheelSlice(slice: WheelSliceId, actions: WheelSliceActions): void {
+  const studioOpen = () => actions.isStudioOpen?.() ?? false
   actions.closeWheel()
   switch (slice) {
     case 'quickPlay':
-      actions.quickPlay()
+      if (actions.atQuickPlay) {
+        actions.startQuickPlayNow()
+      } else {
+        actions.walkToQuickPlay((arrived) => {
+          if (arrived && canCompleteLobbyWalk(actions.getChrome(), studioOpen())) actions.startQuickPlayNow()
+        })
+      }
       return
     case 'race':
-      if (actions.atRace) actions.openRaceEntry()
-      else actions.goToRace()
+      if (actions.atRace) {
+        actions.openRaceEntry()
+      } else {
+        actions.walkToRace((arrived) => {
+          if (arrived && canCompleteLobbyWalk(actions.getChrome(), studioOpen())) actions.openRaceEntry()
+        })
+      }
       return
     case 'fishing':
       if (actions.atFishingSpot) {
-        if (canOpenFishing(actions.getChrome(), { closingWheel: true })) actions.openFishingNow()
+        if (!studioOpen() && canOpenFishing(actions.getChrome(), { closingWheel: true })) actions.openFishingNow()
       } else {
         actions.walkToFishing((arrived) => {
-          if (arrived && canOpenFishing(actions.getChrome())) actions.openFishingNow()
+          if (arrived && !studioOpen() && canOpenFishing(actions.getChrome())) actions.openFishingNow()
         })
       }
       return

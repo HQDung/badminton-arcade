@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canOpenFishing, requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
+import { canCompleteLobbyWalk, canOpenFishing, requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
 
 const base: ShellState = { walking: true }
 
@@ -149,5 +149,32 @@ describe('shell overlay rules', () => {
     expect(canOpenFishing(shellChrome({ ...base, wheel: true, menu: true }), { closingWheel: true })).toBe(false)
     expect(canOpenFishing(shellChrome({ ...base, raceRunning: true }), { closingWheel: true })).toBe(false)
     expect(canOpenFishing(shellChrome({ walking: false, wheel: true }), { closingWheel: true })).toBe(false)
+  })
+
+  it('never allows city-only overlays to own the screen while off the walking map', () => {
+    const offWalk = shellChrome({
+      walking: false,
+      stamps: true,
+      wallet: true,
+      wheel: true,
+      raceEntry: true,
+      club: true,
+      nursing: true,
+      fishing: true,
+      shop: true,
+      board: true,
+    })
+    expect(offWalk.overlay).toBeNull()
+    expect(offWalk.requested).toEqual([])
+    expect(shellChrome({ walking: false, menu: true, stamps: true, wallet: true }).overlay).toBe('menu')
+  })
+
+  it('allows async lobby walk arrivals only in the clear lobby with Character Studio closed', () => {
+    expect(canCompleteLobbyWalk(shellChrome(base), false)).toBe(true)
+    expect(canCompleteLobbyWalk(shellChrome(base), true)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ ...base, stamps: true }), false)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ ...base, wallet: true }), false)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ ...base, raceRunning: true }), false)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ walking: false }), false)).toBe(false)
   })
 })
