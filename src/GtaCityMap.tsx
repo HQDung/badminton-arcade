@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { QuestState } from './cityGame'
 import { cityMapDistance, questTargetStop, walkPastStops } from './cityMap'
 import {
@@ -12,7 +12,7 @@ import {
   CITY_WORLD_BOUNDS,
   cityStopPoint,
   cityStopZone,
-  computeCityGpsRoute,
+  resolveCityGpsRoute,
   projectCityPoint,
   projectCityRect,
   zoneBlipColor,
@@ -49,12 +49,18 @@ export function GtaCityMap({
   const playerPt = projectCityPoint(player, MAP_W, MAP_H)
   const courtPt = projectCityPoint(CITY_COURT_PIN, MAP_W, MAP_H)
   const fishPt = projectCityPoint(CITY_FISHING_PIN, MAP_W, MAP_H)
-  const selectedRoutePoints = computeCityGpsRoute(player, cityStopPoint(selected))
-    .map((pt) => {
-      const p = projectCityPoint(pt, MAP_W, MAP_H)
-      return `${p.x.toFixed(1)},${p.y.toFixed(1)}`
-    })
-    .join(' ')
+  const roundedPlayerX = Math.round(player.x)
+  const roundedPlayerZ = Math.round(player.z)
+  const selectedRoutePoints = useMemo(
+    () =>
+      resolveCityGpsRoute({ x: roundedPlayerX, z: roundedPlayerZ }, cityStopPoint(selected))
+        .map((pt) => {
+          const p = projectCityPoint(pt, MAP_W, MAP_H)
+          return `${p.x.toFixed(1)},${p.y.toFixed(1)}`
+        })
+        .join(' '),
+    [roundedPlayerX, roundedPlayerZ, selected],
+  )
   const selectedDist = cityMapDistance(player, selected)
   const selectedCopy = text.city.stops[selected]
   const selectedWalkPast = walkPastStops.includes(selected)

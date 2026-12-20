@@ -139,6 +139,7 @@ export type GameController = {
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
   getPlayerPosition: () => { x: number; z: number }
   getCameraHeading: () => number
+  getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1634,6 +1635,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
     getCameraHeading: lobby.getCameraHeading,
+    getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {

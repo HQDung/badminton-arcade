@@ -18,6 +18,7 @@ import {
   cityStreet,
   cityWestLand,
   cityZones,
+  coastalBalcony,
   fishingSpot,
   plaza,
   route,
@@ -86,7 +87,10 @@ export function zoneBlipColor(zone: CityZone): string {
   }
 }
 
-/** Projects world (x = east, z = north) onto north-up SVG coordinates. */
+/**
+ * Projects world (x, z) onto a right-handed top-down north-up SVG frame
+ * (+Z up, -X right), matching the rotating radar when facing +Z (cameraYaw = PI).
+ */
 export function projectCityPoint(
   point: Point,
   width: number,
@@ -95,7 +99,7 @@ export function projectCityPoint(
 ): ProjectedPoint {
   const spanX = bounds.x1 - bounds.x0
   const spanZ = bounds.z1 - bounds.z0
-  const x = spanX > 0 ? ((point.x - bounds.x0) / spanX) * width : 0
+  const x = spanX > 0 ? (1 - (point.x - bounds.x0) / spanX) * width : 0
   const y = spanZ > 0 ? (1 - (point.z - bounds.z0) / spanZ) * height : 0
   return { x, y }
 }
@@ -107,22 +111,13 @@ export function projectCityRect(
   height: number,
   bounds: Rect = CITY_WORLD_BOUNDS,
 ): ProjectedRect {
-  const nw = projectCityPoint({ x: rect.x0, z: rect.z1 }, width, height, bounds)
-  const se = projectCityPoint({ x: rect.x1, z: rect.z0 }, width, height, bounds)
-  return { x: nw.x, y: nw.y, w: se.x - nw.x, h: se.y - nw.y }
-}
-
-/** Player-centered world window for the compact walking radar. */
-export function radarWindowFor(
-  player: Point,
-  halfWidth = 42,
-  halfHeight = 25,
-): Rect {
+  const a = projectCityPoint({ x: rect.x0, z: rect.z0 }, width, height, bounds)
+  const b = projectCityPoint({ x: rect.x1, z: rect.z1 }, width, height, bounds)
   return {
-    x0: player.x - halfWidth,
-    x1: player.x + halfWidth,
-    z0: player.z - halfHeight,
-    z1: player.z + halfHeight,
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    w: Math.abs(b.x - a.x),
+    h: Math.abs(b.y - a.y),
   }
 }
 
@@ -216,6 +211,97 @@ export function computeCityGpsRoute(from: Point, to: Point): Point[] {
   return [from, ...waypoints]
 }
 
+const GPS_CACHE_LIMIT = 4
+const GPS_OFF_ROUTE_THRESHOLD_M = 12
+
+type GpsCacheEntry = {
+  goalKey: string
+  path: Point[]
+}
+
+const gpsRouteCache: GpsCacheEntry[] = []
+
+function gpsGoalKey(goal: Point): string {
+  return `${goal.x.toFixed(2)},${goal.z.toFixed(2)}`
+}
+
+function gpsWalkRegion(point: Point): 'city' | 'ship' | 'club' {
+  if (point.x < -18) return 'city'
+  if (point.x > coastalBalcony.x1) return 'ship'
+  return 'club'
+}
+
+/**
+ * Trims a cached GPS polyline to start at `from` without re-running pathfinding.
+ * Returns null when `from` drifts farther than `maxOffRouteM` from the polyline
+ * or crosses into a different walk region (e.g. across the river or gangway).
+ */
+export function trimCityGpsRoute(
+  path: readonly Point[],
+  from: Point,
+  maxOffRouteM = GPS_OFF_ROUTE_THRESHOLD_M,
+): Point[] | null {
+  if (path.length < 2) return null
+  let bestIdx = 0
+  let bestDist = Infinity
+  let bestProj: Point = path[0]
+
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i]
+    const b = path[i + 1]
+    const abx = b.x - a.x
+    const abz = b.z - a.z
+    const lenSq = abx * abx + abz * abz
+    const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, ((from.x - a.x) * abx + (from.z - a.z) * abz) / lenSq)) : 0
+    const projX = a.x + abx * t
+    const projZ = a.z + abz * t
+    const dist = Math.hypot(from.x - projX, from.z - projZ)
+    if (dist <= bestDist + 1e-4) {
+      bestDist = dist
+      bestIdx = i
+      bestProj = { x: projX, z: projZ }
+    }
+  }
+
+  if (bestDist > maxOffRouteM) return null
+  if (gpsWalkRegion(from) !== gpsWalkRegion(bestProj)) return null
+
+  const tail = path.slice(bestIdx + 1)
+  const includeProj =
+    bestDist > 0.75 &&
+    Math.hypot(bestProj.x - tail[0].x, bestProj.z - tail[0].z) > 0.5
+  return includeProj ? [from, bestProj, ...tail] : [from, ...tail]
+}
+
+/**
+ * Returns a walkable GPS polyline to `to`, reusing and trimming the cached route
+ * for that goal while the player stays within `maxOffRouteM` of the polyline.
+ */
+export function resolveCityGpsRoute(
+  from: Point,
+  to: Point,
+  maxOffRouteM = GPS_OFF_ROUTE_THRESHOLD_M,
+): Point[] {
+  if (Math.hypot(from.x - to.x, from.z - to.z) < 0.75) {
+    return [from, to]
+  }
+  const key = gpsGoalKey(to)
+  const idx = gpsRouteCache.findIndex((entry) => entry.goalKey === key)
+  if (idx >= 0) {
+    const trimmed = trimCityGpsRoute(gpsRouteCache[idx].path, from, maxOffRouteM)
+    if (trimmed) return trimmed
+  }
+  const fresh = computeCityGpsRoute(from, to)
+  if (idx >= 0) gpsRouteCache.splice(idx, 1)
+  gpsRouteCache.push({ goalKey: key, path: fresh })
+  if (gpsRouteCache.length > GPS_CACHE_LIMIT) gpsRouteCache.shift()
+  return fresh
+}
+
+export function clearCityGpsRouteCache(): void {
+  gpsRouteCache.length = 0
+}
+
 export const CITY_STOP_LIST: readonly CityStop[] = Object.keys(cityStops) as CityStop[]
 
 export function cityStopZone(stop: CityStop): CityZone {
@@ -273,7 +359,7 @@ export function projectGrandPrixTrack(
   const startPt = projectCityPoint(startSample, width, height, GRAND_PRIX_BOUNDS)
   return {
     points: coords.join(' '),
-    start: { x: startPt.x, y: startPt.y, angleDeg: playerHeadingDeg(startSample.yaw) },
+    start: { x: startPt.x, y: startPt.y, angleDeg: playerHeadingDeg(-startSample.yaw) },
   }
 }
 
@@ -289,7 +375,7 @@ export function projectRacerProgress(
   const total = trackLength(grandPrixPath)
   const sample = pointAt(wrapped * total, grandPrixPath)
   const pt = projectCityPoint(sample, width, height, GRAND_PRIX_BOUNDS)
-  return { x: pt.x, y: pt.y, angleDeg: playerHeadingDeg(sample.yaw) }
+  return { x: pt.x, y: pt.y, angleDeg: playerHeadingDeg(-sample.yaw) }
 }
 
 // --- District resolution for the bottom-right GTA V fade label -------------

@@ -1,13 +1,13 @@
-// Pure queue and tone helpers for the GTA V stacked notification feed.
+// Pure queue, expiry, and tone helpers for the GTA V stacked notification feed.
 // Zero DOM, React, or Babylon imports.
 
-export type GtaFeedTone = 'info' | 'reward' | 'quest' | 'stamp'
+export type GtaFeedTone = 'info' | 'reward'
 
 export type GtaFeedItem = {
   id: number
-  title?: string
   body: string
   tone: GtaFeedTone
+  expiresAt: number
 }
 
 export const MAX_FEED_ITEMS = 3
@@ -27,11 +27,23 @@ export function pushFeedItem(
   return [...trimmed, next]
 }
 
-export function removeFeedItem(
+export function pruneExpiredFeed(
   items: readonly GtaFeedItem[],
-  id: number,
+  now: number,
 ): GtaFeedItem[] {
-  return items.filter((item) => item.id !== id)
+  return items.filter((item) => item.expiresAt > now)
+}
+
+export function nextFeedExpiryMs(
+  items: readonly GtaFeedItem[],
+  now: number,
+): number | null {
+  if (items.length === 0) return null
+  let soonest = Infinity
+  for (const item of items) {
+    if (item.expiresAt < soonest) soonest = item.expiresAt
+  }
+  return Math.max(0, soonest - now)
 }
 
 export function feedDurationMs(reduced: boolean): number {

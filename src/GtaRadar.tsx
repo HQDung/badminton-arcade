@@ -11,7 +11,7 @@ import {
   CITY_STOP_LIST,
   cityStopPoint,
   cityStopZone,
-  computeCityGpsRoute,
+  resolveCityGpsRoute,
   playerHeadingDeg,
   projectGrandPrixTrack,
   projectRadarEdgeMarker,
@@ -44,6 +44,7 @@ export function GtaCityRadar({
   quest,
   stamps,
   gpsTarget = null,
+  getTripWaypoints,
   expanded = false,
   onToggleExpand,
   onOpenMap,
@@ -53,6 +54,7 @@ export function GtaCityRadar({
   quest: QuestState
   stamps: StampBook
   gpsTarget?: Point | null
+  getTripWaypoints?: () => readonly Point[]
   expanded?: boolean
   onToggleExpand?: () => void
   onOpenMap: () => void
@@ -84,16 +86,15 @@ export function GtaCityRadar({
   const routeGoal = gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
   const isTripRoute = gpsTarget !== null
 
-  // Recompute walkable GPS path on ~1 m grid changes instead of every minor yaw jitter.
-  const roundedX = Math.round(pose.x)
-  const roundedZ = Math.round(pose.z)
-  const goalX = routeGoal ? routeGoal.x : null
-  const goalZ = routeGoal ? routeGoal.z : null
-  const gpsPoints = useMemo(() => {
-    if (goalX === null || goalZ === null) return ''
-    const path = computeCityGpsRoute({ x: roundedX, z: roundedZ }, { x: goalX, z: goalZ })
-    return path.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')
-  }, [roundedX, roundedZ, goalX, goalZ])
+  const liveTripWaypoints = isTripRoute ? getTripWaypoints?.() : undefined
+  const gpsPath = routeGoal
+    ? liveTripWaypoints && liveTripWaypoints.length > 0
+      ? [pose, ...liveTripWaypoints]
+      : resolveCityGpsRoute(pose, routeGoal)
+    : null
+  const gpsPoints = gpsPath
+    ? gpsPath.map((pt) => `${pt.x.toFixed(1)},${pt.z.toFixed(1)}`).join(' ')
+    : ''
 
   const questRatio = quest.done ? 1 : Math.min(1, quest.step / Math.max(1, questSteps.length))
   const stampRatio = Math.min(1, stamps.collected.length / Math.max(1, stampIds.length))

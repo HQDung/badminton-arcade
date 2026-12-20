@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GtaCityMap } from './GtaCityMap'
 import { GtaFeed } from './GtaFeedHud'
 import { GtaCityRadar, GtaRaceRadar } from './GtaRadar'
-import { GtaStingerBanner } from './GtaStingerHud'
+import { CityUi } from './cityUi'
+import { GtaStingerBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaWheel } from './GtaWheelOverlay'
 import { newQuest, newStampBook } from './cityGame'
+import { activeStingerFor, type GtaStinger } from './gtaStinger'
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { copyFor } from './i18n'
 import { shellChrome } from './shellUi'
@@ -417,32 +419,53 @@ describe('GtaCityRadar rotation, FOV cone, GPS route, and expand toggle', () => 
   })
 })
 
-describe('GtaStingerBanner flash and Web Audio chime trigger', () => {
-  it('fires onSound once per stinger id and suppresses flash overlay under reduced motion', async () => {
+describe('GtaStingerHost flash and Web Audio chime trigger', () => {
+  it('fires onSound and flash at most once per stinger id across overlay interruptions', async () => {
     const onSound = vi.fn()
     const onDone = vi.fn()
     root = createRoot(container)
-    const stinger = { id: 10, kind: 'matchOut' as const, title: 'Out', subtitle: '0 points' }
+    const queue: GtaStinger[] = [
+      { id: 7, kind: 'mission', title: 'Mission Passed', subtitle: 'Try street food' },
+    ]
+    const renderWithOverlay = async (overlay: null | 'wheel', reduced = false) => {
+      const active = activeStingerFor(queue, {
+        phase: 'walking',
+        overlay,
+        raceRunning: false,
+        studioOpen: false,
+      })
+      await act(async () => {
+        root!.render(
+          <GtaStingerHost stinger={active} reduced={reduced} onDone={onDone} onSound={onSound} text={text} />,
+        )
+      })
+    }
 
-    await act(async () => {
-      root!.render(<GtaStingerBanner stinger={stinger} reduced={false} onDone={onDone} onSound={onSound} text={text} />)
-    })
+    await renderWithOverlay(null, false)
     expect(onSound).toHaveBeenCalledTimes(1)
-    expect(onSound).toHaveBeenCalledWith('fail')
-    expect(container.querySelector('.gta-stinger-flash[data-tone="fail"]')).not.toBeNull()
+    expect(onSound).toHaveBeenCalledWith('pass')
+    expect(container.querySelector('.gta-stinger-flash[data-tone="pass"]')).not.toBeNull()
 
-    // Re-rendering with the same stinger id must not double-trigger the chime.
-    await act(async () => {
-      root!.render(<GtaStingerBanner stinger={stinger} reduced={true} onDone={onDone} onSound={onSound} text={text} />)
-    })
+    // Interrupt with Tab wheel and return: same stinger id must not replay chime or remount flash.
+    await renderWithOverlay('wheel', false)
+    expect(container.querySelector('.gta-stinger-band')).toBeNull()
+
+    await renderWithOverlay(null, false)
+    expect(container.querySelector('.gta-stinger-band')).not.toBeNull()
     expect(onSound).toHaveBeenCalledTimes(1)
     expect(container.querySelector('.gta-stinger-flash')).toBeNull()
 
-    // Advancing to a new stinger id plays its matching tone.
+    // Second interruption still keeps sound count at 1 and flash suppressed.
+    await renderWithOverlay('wheel', false)
+    await renderWithOverlay(null, false)
+    expect(onSound).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('.gta-stinger-flash')).toBeNull()
+
+    // Advancing to a new stinger id plays its matching tone and flash.
     await act(async () => {
       root!.render(
-        <GtaStingerBanner
-          stinger={{ id: 11, kind: 'raceFinish', title: '1ST / 6', subtitle: '0:42.0', rewardXu: 50 }}
+        <GtaStingerHost
+          stinger={{ id: 11, kind: 'matchOut', title: 'Out', subtitle: '0 points' }}
           reduced={false}
           onDone={onDone}
           onSound={onSound}
@@ -451,40 +474,107 @@ describe('GtaStingerBanner flash and Web Audio chime trigger', () => {
       )
     })
     expect(onSound).toHaveBeenCalledTimes(2)
+    expect(onSound).toHaveBeenLastCalledWith('fail')
+    expect(container.querySelector('.gta-stinger-flash[data-tone="fail"]')).not.toBeNull()
+
+    // Reduced motion suppresses flash for a brand-new stinger id.
+    await act(async () => {
+      root!.render(
+        <GtaStingerHost
+          stinger={{ id: 12, kind: 'raceFinish', title: '1ST / 6', subtitle: '0:42.0', rewardXu: 50 }}
+          reduced={true}
+          onDone={onDone}
+          onSound={onSound}
+          text={text}
+        />,
+      )
+    })
+    expect(onSound).toHaveBeenCalledTimes(3)
     expect(onSound).toHaveBeenLastCalledWith('pass')
-    expect(container.querySelector('.gta-stinger-flash[data-tone="pass"]')).not.toBeNull()
+    expect(container.querySelector('.gta-stinger-flash')).toBeNull()
   })
 })
 
-describe('GtaFeed and GtaCityMap GPS route', () => {
-  it('renders stacked feed cards and expires each item independently', async () => {
+describe('GtaFeed, CityUi bus timer, and GtaCityMap GPS route', () => {
+  it('renders stacked feed cards cleanly and returns null when empty', async () => {
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(
+        <GtaFeed
+          items={[
+            { id: 1, body: 'Bought Bánh mì · -5 Xu', tone: 'info', expiresAt: 5000 },
+            { id: 2, body: 'Harvested greens · +12 Xu', tone: 'reward', expiresAt: 6000 },
+          ]}
+          reduced={false}
+        />,
+      )
+    })
+    const cards = container.querySelectorAll('.gta-feed-card')
+    expect(cards).toHaveLength(2)
+    expect(cards[0].getAttribute('data-tone')).toBe('info')
+    expect(cards[1].getAttribute('data-tone')).toBe('reward')
+
+    await act(async () => {
+      root!.render(<GtaFeed items={[]} reduced={false} />)
+    })
+    expect(container.querySelector('.gta-feed')).toBeNull()
+  })
+
+  it('cancels the delayed bus toast when CityUi hides for race or court entry', async () => {
     vi.useFakeTimers()
     try {
-      const onExpire = vi.fn()
+      const onToast = vi.fn()
       root = createRoot(container)
-      await act(async () => {
-        root!.render(
-          <GtaFeed
-            items={[
-              { id: 1, body: 'Bought Bánh mì · -5 Xu', tone: 'info' },
-              { id: 2, body: 'Harvested greens · +12 Xu', tone: 'reward' },
-            ]}
-            reduced={false}
-            onExpire={onExpire}
-          />,
-        )
-      })
-      const cards = container.querySelectorAll('.gta-feed-card')
-      expect(cards).toHaveLength(2)
-      expect(cards[0].getAttribute('data-tone')).toBe('info')
-      expect(cards[1].getAttribute('data-tone')).toBe('reward')
+      const props = {
+        stop: 'bus' as const,
+        wallet: { xu: 20, spent: 0 },
+        owned: {},
+        quest: newQuest('2026-12-20'),
+        onBuy: vi.fn(),
+        onPho: vi.fn(),
+        onAdvance: vi.fn(),
+        onWish: vi.fn(),
+        onFish: vi.fn(),
+        onToast,
+        visible: true,
+        chrome: true,
+        text,
+      }
+      await act(async () => { root!.render(<CityUi {...props} />) })
+      await act(async () => { container.querySelector<HTMLButtonElement>('#city-action-pill')!.click() })
+      expect(onToast).toHaveBeenCalledTimes(1)
 
+      // Hide CityUi (entering race) before the 3 s bus arrival fires.
+      await act(async () => { root!.render(<CityUi {...props} visible={false} chrome={false} />) })
       await act(async () => { vi.advanceTimersByTime(3500) })
-      expect(onExpire).toHaveBeenCalledWith(1)
-      expect(onExpire).toHaveBeenCalledWith(2)
+      expect(onToast).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('reuses active lobby trip waypoints on the radar without recomputing pathfinding', async () => {
+    root = createRoot(container)
+    const tripWaypoints = [
+      { x: -12, z: 30 },
+      { x: -35, z: 30 },
+      { x: -41, z: 26 },
+    ]
+    await act(async () => {
+      root!.render(
+        <GtaCityRadar
+          getPose={() => ({ x: 0, z: 32, yaw: 0, cameraYaw: 0 })}
+          quest={newQuest('2026-12-20')}
+          stamps={newStampBook()}
+          gpsTarget={{ x: -41, z: 26 }}
+          getTripWaypoints={() => tripWaypoints}
+          onOpenMap={vi.fn()}
+          text={text}
+        />,
+      )
+    })
+    const line = container.querySelector('.gta-radar-gps polyline')
+    expect(line?.getAttribute('points')).toBe('0.0,32.0 -12.0,30.0 -35.0,30.0 -41.0,26.0')
   })
 
   it('draws a multi-waypoint purple GPS route polyline on the full Pause map', async () => {

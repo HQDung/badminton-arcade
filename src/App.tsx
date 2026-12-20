@@ -4,9 +4,9 @@ import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
 import { GtaWheel } from './GtaWheelOverlay'
-import { GtaDistrictBanner, GtaStingerBanner } from './GtaStingerHud'
+import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaFeed } from './GtaFeedHud'
-import { inferFeedTone, pushFeedItem, removeFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'
+import { feedDurationMs, inferFeedTone, nextFeedExpiryMs, pruneExpiredFeed, pushFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'
 import { districtForState, type DistrictId } from './gtaMap'
 import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlockingStinger, removeStinger, type GtaStinger, type GtaStingerInput, type StingerTone } from './gtaStinger'
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
@@ -722,7 +722,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openMenu()
-      } else if (event.code === 'KeyZ' && lobbyMode && !event.repeat) {
+      } else if (!code && event.code === 'KeyZ' && lobbyMode && !event.repeat) {
         event.preventDefault()
         setRadarExpanded((open) => !open)
       } else if (walkKeys.has(code)) {
@@ -877,20 +877,33 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRadarExpanded((open) => !open)
   }, [])
 
-  function notify(message: string, options?: { tone?: GtaFeedTone; title?: string }) {
+  const walkingFeedAllowedRef = useRef(false)
+  walkingFeedAllowedRef.current = phase === 'walking' && !raceRunning
+  const reducedRef = useRef(reduced)
+  reducedRef.current = reduced
+
+  useEffect(() => {
+    if (feed.length === 0) return
+    const delay = nextFeedExpiryMs(feed, Date.now())
+    if (delay === null) return
+    const id = window.setTimeout(() => {
+      setFeed((prev) => pruneExpiredFeed(prev, Date.now()))
+    }, delay)
+    return () => window.clearTimeout(id)
+  }, [feed])
+
+  function notify(message: string, options?: { tone?: GtaFeedTone }) {
+    if (!walkingFeedAllowedRef.current) return
     feedSeq.current += 1
+    const now = Date.now()
     const item: GtaFeedItem = {
       id: feedSeq.current,
       body: message,
-      title: options?.title,
       tone: options?.tone ?? inferFeedTone(message),
+      expiresAt: now + feedDurationMs(reducedRef.current),
     }
-    setFeed((prev) => pushFeedItem(prev, item))
+    setFeed((prev) => pushFeedItem(pruneExpiredFeed(prev, now), item))
   }
-
-  const dismissFeedItem = useCallback((id: number) => {
-    setFeed((prev) => removeFeedItem(prev, id))
-  }, [])
 
   const playStingerSound = useCallback((tone: StingerTone) => {
     controller.current?.stingerSound(tone)
@@ -2234,6 +2247,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
     return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
   }, [])
+  const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
   // screen never fetches its chunk.
@@ -2396,6 +2410,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             quest={cityQuest}
             stamps={stampBook}
             gpsTarget={trip?.target ?? null}
+            getTripWaypoints={getTripWaypoints}
             expanded={radarExpanded}
             onToggleExpand={toggleRadarExpand}
             onOpenMap={() => openMenu('city')}
@@ -2537,20 +2552,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </div>
         )}
         {walking && chrome.toast && feed.length > 0 && activeStinger === null && (
-          <GtaFeed items={feed} reduced={reduced} onExpire={dismissFeedItem} />
+          <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
           <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
         )}
-        {activeStinger && (
-          <GtaStingerBanner
-            stinger={activeStinger}
-            reduced={reduced}
-            onDone={() => dismissStinger(activeStinger.id)}
-            onSound={playStingerSound}
-            text={text}
-          />
-        )}
+        <GtaStingerHost
+          stinger={activeStinger}
+          reduced={reduced}
+          onDone={dismissStinger}
+          onSound={playStingerSound}
+          text={text}
+        />
         {chrome.overlay === 'wheel' && (
           <GtaWheel
             player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}

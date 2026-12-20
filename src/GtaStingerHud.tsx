@@ -6,25 +6,19 @@ import type { Copy } from './i18n'
 export function GtaStingerBanner({
   stinger,
   reduced,
+  suppressFlash = false,
   onDone,
-  onSound,
   text,
 }: {
   stinger: GtaStinger
   reduced: boolean
+  suppressFlash?: boolean
   onDone: () => void
-  onSound?: (tone: StingerTone) => void
   text: Copy
 }) {
   const doneRef = useRef(onDone)
   doneRef.current = onDone
-  const soundRef = useRef(onSound)
-  soundRef.current = onSound
   const tone = stingerToneFor(stinger.kind)
-
-  useEffect(() => {
-    soundRef.current?.(tone)
-  }, [stinger.id, tone])
 
   useEffect(() => {
     const id = window.setTimeout(() => doneRef.current(), stingerDurationMs(stinger.kind, reduced))
@@ -50,7 +44,7 @@ export function GtaStingerBanner({
 
   return (
     <>
-      {!reduced && (
+      {!reduced && !suppressFlash && (
         <div
           key={`flash-${stinger.id}`}
           className="gta-stinger-flash"
@@ -76,6 +70,62 @@ export function GtaStingerBanner({
         )}
       </button>
     </>
+  )
+}
+
+/**
+ * Stays mounted across overlay interruptions so each stinger id fires its
+ * synthesized chime and freeze-flash overlay at most once.
+ */
+export function GtaStingerHost({
+  stinger,
+  reduced,
+  onDone,
+  onSound,
+  text,
+}: {
+  stinger: GtaStinger | null
+  reduced: boolean
+  onDone: (id: number) => void
+  onSound?: (tone: StingerTone) => void
+  text: Copy
+}) {
+  const playedSoundIds = useRef<Set<number>>(new Set())
+  const interruptedIds = useRef<Set<number>>(new Set())
+  const soundRef = useRef(onSound)
+  soundRef.current = onSound
+
+  const stingerId = stinger?.id ?? null
+  const stingerKind = stinger?.kind ?? null
+
+  useEffect(() => {
+    if (stingerId === null || stingerKind === null) return
+    if (!playedSoundIds.current.has(stingerId)) {
+      playedSoundIds.current.add(stingerId)
+      if (playedSoundIds.current.size > 32) {
+        const oldest = playedSoundIds.current.values().next().value
+        if (oldest !== undefined) playedSoundIds.current.delete(oldest)
+      }
+      soundRef.current?.(stingerToneFor(stingerKind))
+    }
+    return () => {
+      interruptedIds.current.add(stingerId)
+      if (interruptedIds.current.size > 32) {
+        const oldest = interruptedIds.current.values().next().value
+        if (oldest !== undefined) interruptedIds.current.delete(oldest)
+      }
+    }
+  }, [stingerId, stingerKind])
+
+  if (!stinger) return null
+  return (
+    <GtaStingerBanner
+      stinger={stinger}
+      reduced={reduced}
+      suppressFlash={interruptedIds.current.has(stinger.id)}
+      onDone={() => onDone(stinger.id)}
+      text={text}
+    />
   )
 }
 

@@ -3056,15 +3056,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   animation: gta-feed-in 180ms ease-out both;
 }
 .arcade .gta-feed .gta-feed-card[data-tone="reward"] { border-left-color: var(--gta-green); }
-.arcade .gta-feed .gta-feed-card[data-tone="quest"] { border-left-color: var(--gta-gold); }
-.arcade .gta-feed .gta-feed-card[data-tone="stamp"] { border-left-color: var(--gta-blue); }
 .arcade .gta-feed .gta-feed-card[data-reduced="true"] { animation: none; }
-.arcade .gta-feed-title {
-  font: 900 10px/1.1 var(--font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--gta-gold);
-}
 .arcade .gta-feed-body {
   color: #eaf2f9;
   overflow-wrap: anywhere;
