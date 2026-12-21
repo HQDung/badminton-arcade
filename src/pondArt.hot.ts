@@ -1,6 +1,6 @@
 import type { PondLight } from './pondLight'
 
-export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: number, height: number, time: number, currentFlow = -1) {
+export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: number, height: number, time: number, currentFlow = -1, reduced = false, lowQuality = false) {
   if (!pass || pass.lost || !pass.program || pass.gl.isContextLost()) return
   if (currentFlow >= 0 && pass.currentLoc && pass.currentValue !== currentFlow) {
     pass.currentValue = currentFlow
@@ -8,8 +8,16 @@ export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: nu
     pass.gl.uniform1f(pass.currentLoc, currentFlow)
     pass.updated = -Infinity
   }
+  const quality=lowQuality ? .35 : 1
+  if (pass.depthValue !== height || pass.qualityValue !== quality) {
+    pass.gl.useProgram(pass.program)
+    pass.gl.uniform1f(pass.depthLoc,height)
+    pass.gl.uniform1f(pass.qualityLoc,quality)
+    pass.depthValue=height;pass.qualityValue=quality;pass.updated=-Infinity
+  }
+  if (reduced) time=0
   // The light field changes slowly. Keep the hook and silhouettes at display rate.
-  if (time - pass.updated >= 1 / 30) {
+  if (time < pass.updated || time - pass.updated >= 1 / 30) {
     pass.gl.useProgram(pass.program)
     pass.gl.uniform1f(pass.time, time)
     pass.gl.drawArrays(pass.gl.TRIANGLES, 0, 3)

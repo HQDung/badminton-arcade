@@ -66,10 +66,9 @@ export function makeFishingLight(voxel = false) {
     ctx.globalCompositeOperation = 'source-over'
   }
   const depth = ctx.createLinearGradient(0, waterline, 0, fishingHeight)
-  depth.addColorStop(0, '#62ffda6b')
-  depth.addColorStop(0.34, '#008fa740')
-  depth.addColorStop(0.78, '#16305e40')
-  depth.addColorStop(1, '#26194588')
+  depth.addColorStop(0, '#51CDBB55')
+  depth.addColorStop(0.45, '#2479A055')
+  depth.addColorStop(1, '#252F6570')
   ctx.fillStyle = depth
   ctx.fillRect(0, waterline, fishingWidth, fishingHeight - waterline)
   // Distant reef silhouettes, branching coral and luminous anemones.

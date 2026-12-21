@@ -5,6 +5,16 @@ export const lagoonShader = {
     attribute vec3 position;
     attribute vec3 normal;
     attribute vec4 color;
+    #ifdef FISH_RIG
+    attribute float fishSegment;
+    uniform vec4 rigPivotAngles[48], rigAxisParents[48];
+    uniform vec3 rigRoots[7];
+    vec3 jointRotate(vec3 v, vec3 axis, float a) {
+      return v*cos(a)+cross(axis,v)*sin(a)+axis*dot(axis,v)*(1.-cos(a));
+    }
+    #else
+    const float fishSegment=0.;
+    #endif
     uniform mat4 worldViewProjection, world;
     uniform float clock, struggle, clampClaws, tailFlick, bossStyle, valveHeat, gearStep, platesLeft, sailLift, armSpread;
     varying vec3 albedo, face;
@@ -44,12 +54,12 @@ export const lagoonShader = {
       float joint = color.a;
       vec3 matColor = color.rgb;
       glow = 0.;
-      if (joint == 1.) {
+      if (fishSegment < .5 && joint == 1.) {
         float sweep = id == 17. && tailFlick > 0. ? sin(tailFlick*3.14159) : beat;
         mat2 tail = turn(sweep*(0.75+(id >= 3. ? struggle*0.35 : 0.)));
         p.xz = tail*(p.xz+vec2(0.7,0.))-vec2(0.7,0.);
         n.xz = tail*n.xz;
-      } else if (joint == 2.) {
+      } else if (fishSegment < .5 && joint == 2.) {
         if (id == 17. && bossStyle == 19.) {
           float w = clamp((p.y - 0.15) / 0.7, 0., 1.);
           p.y += (0.16 * sailLift + (clock > 0. ? 0.04 * beat : 0.)) * w;
@@ -72,7 +82,7 @@ export const lagoonShader = {
         float arm = floor(p.x/0.42+0.5);
         p.y += 0.17*sin(phase+arm*1.8);
         p.x += 0.10*cos(phase+arm);
-      } else if (joint == 7.) {
+      } else if (fishSegment < .5 && joint == 7.) {
         p.x += 0.065*beat;
       } else if (joint == 8.) {
         glow = 0.38+0.26*beat;
@@ -137,7 +147,23 @@ export const lagoonShader = {
         float eyeY = id == 4. ? 0.14 : 0.08;
         p.y = mix(p.y,eyeY,blink*0.88);
       }
-      mat2 yaw = turn(swimming ? 0.21+beat*0.18 : 0.3*sin(phase*0.5));
+      #ifdef FISH_RIG
+      if (fishSegment > .5) {
+        int segment=int(fishSegment+.5);
+        for (int depth=0;depth<4;depth++) {
+          if (segment>0) {
+            vec3 pivot=rigPivotAngles[segment].xyz;
+            p=pivot+jointRotate(p-pivot,rigAxisParents[segment].xyz,rigPivotAngles[segment].w);
+            n=jointRotate(n,rigAxisParents[segment].xyz,rigPivotAngles[segment].w);
+            segment=int(rigAxisParents[segment].w+.5);
+          }
+        }
+        vec3 root=rigRoots[int(id+.5)];
+        p.xy=turn(root.x+root.y)*p.xy;n.xy=turn(root.x+root.y)*n.xy;
+        p.y+=root.z;
+      }
+      #endif
+      mat2 yaw = turn(swimming ? 0.21+(fishSegment > .5 ? 0. : beat*0.18) : 0.3*sin(phase*0.5));
       if (id == 17. && bossStyle >= 16.) {
         yaw = turn(clock > 0. ? 0.16 + beat * 0.10 : 0.0);
       }
@@ -155,7 +181,7 @@ export const lagoonShader = {
         p.xy = turn(clock*2.0)*p.xy;
         n.xy = turn(clock*2.0)*n.xy;
       }
-      if ((id >= 3. && id <= 6.) || id == 17.) {
+      if ((fishSegment < .5 && id >= 3. && id <= 6.) || id == 17.) {
         float tilt = id == 3. || (id == 17. && bossStyle == 3.) ? 0.14*sin(phase*0.5) :
           id == 4. || (id == 17. && bossStyle == 9.) ? -0.19*max(beat,0.) :
           id == 5. || (id == 17. && bossStyle == 5.) ? 0.11*cos(phase) :

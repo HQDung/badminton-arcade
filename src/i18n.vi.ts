@@ -4,6 +4,7 @@
 import type { Copy, Side, Tier } from './i18n'
 
 export const vi: Copy = {
+  catchPopup: { record: 'Kỷ lục mới', cm: 'cm', kg: 'kg' },
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   chunk: {

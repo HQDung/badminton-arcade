@@ -4,7 +4,7 @@ import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 
 // Assets ship gzipped so the download is small on any host; a server that already decodes them is handled too.
-async function fetchGlb(url: string, signal?: AbortSignal) {
+export async function fetchGlb(url: string, signal?: AbortSignal) {
   const response = await fetch(url, signal ? { signal } : undefined)
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`)
   const bytes = new Uint8Array(await response.arrayBuffer())
@@ -13,6 +13,6 @@ async function fetchGlb(url: string, signal?: AbortSignal) {
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
-export async function loadGlb(scene: Scene, url: string, signal?: AbortSignal) {
-  return LoadAssetContainerAsync(await fetchGlb(url, signal), scene, { pluginExtension: '.glb' })
+export async function loadGlb(scene: Scene, url: string, signal?: AbortSignal, bytes?: Uint8Array) {
+  return LoadAssetContainerAsync(bytes ?? await fetchGlb(url, signal), scene, { pluginExtension: '.glb' })
 }

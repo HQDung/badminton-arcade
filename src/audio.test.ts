@@ -78,7 +78,6 @@ it('still opens Web Audio if Safari rejects playback mode', () => {
   audio.unlock()
   expect(opened).toHaveBeenCalledWith('auto')
 })
-
 it('synthesizes pass, stamp, and fail stinger chimes only when unlocked and unmuted', () => {
   const { audio, oscStarts } = setup('Desktop')
   audio.stinger('pass')
@@ -101,4 +100,36 @@ it('synthesizes pass, stamp, and fail stinger chimes only when unlocked and unmu
   audio.stinger('pass')
   audio.stinger('fail')
   expect(oscStarts.mock.calls.length).toBe(beforeMuted)
+})
+
+it('keeps reel and breach sounds silent when muted', () => {
+  const { audio, opened } = setup('Android')
+  audio.setMuted(true)
+  audio.fishing('spool', 0, 1, .85)
+  audio.fishing('ratchet', 0, 1, 1.3)
+  audio.fishing('waterPull')
+  audio.fishing('waterExit')
+  audio.fishing('waterReset')
+  expect(opened).not.toHaveBeenCalled()
+})
+it('ramps the shared water filter to 700Hz and 12kHz in 70ms and resets on cleanup', () => {
+  const ramps: number[][] = []
+  const started = vi.fn()
+  function param() { return { value:20000, setValueAtTime:vi.fn(), setTargetAtTime:vi.fn(), cancelScheduledValues:vi.fn(), exponentialRampToValueAtTime:vi.fn(), linearRampToValueAtTime:(value:number,time:number) => ramps.push([value,time]) } }
+  function node() { const n = { gain:param(), frequency:param(), Q:param(), connect:(_target:unknown) => n, start:started, stop:vi.fn() }; return n }
+  vi.stubGlobal('navigator',{ userAgent:'Android' })
+  vi.stubGlobal('AudioContext',class { currentTime=2; state='running'; sampleRate=100; destination={}; createGain=node; createBiquadFilter=node; createConvolver=node; createOscillator=node; createBufferSource=node; createBuffer() { return {numberOfChannels:1,getChannelData:()=>new Float32Array(100)} } })
+  const audio=makeCourtAudio()
+  audio.unlock()
+  audio.fishing('waterPull')
+  expect(ramps.at(-1)).toEqual([700,2.07])
+  audio.fishing('waterExit')
+  expect(ramps.at(-1)).toEqual([12000,2.07])
+  expect(started).toHaveBeenCalled()
+  started.mockClear()
+  audio.setMuted(true)
+  audio.fishing('waterExit')
+  expect(started).not.toHaveBeenCalled()
+  audio.fishing('waterReset')
+  expect(ramps.at(-1)).toEqual([20000,2.07])
 })
