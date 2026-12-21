@@ -1,11 +1,15 @@
+import { fishMotionProfile, resetFishMotion, stepFishMotion } from './fishMotion.hot'
+import { retainCaughtFish, type FishRigRuntime } from './fishRig'
+import { fishDepthTint } from './tide.hot'
 import { lineLoad, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
 import { fishPersonality } from './fishPersonality'
 import { pondStages } from './pond.hot'
 import { requiredPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 
-export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number) {
+export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number, reduced = false) {
   if (!pass || pass.lost) return null
+  const atlasTime=pass.fishRig ? run.motion/1000 : time
   const night = run.spot === 'night'
   const struggle = run.phase === 'fight' && time !== 0
   const cue = struggle ? fishingFightCue(run) : null
@@ -19,7 +23,7 @@ export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number)
   const sailLift = run.stage === 116 ? (run.cleanBeats < 2 ? 0.2 : run.cleanBeats < 3 ? 0.6 : 1) : 0
   const armSpread = run.stage === 120 ? (run.cleanBeats < 2 ? 0 : run.cleanBeats < 4 ? 0.5 : cue === 'release' ? 1 : 0.8) : 0
   const poseKey = Math.round(valveHeat * 20) + gearStep * 32 + platesLeft * 256 + Math.round(sailLift * 10) * 1024 + Math.round(armSpread * 10) * 16384
-  if (time < pass.updated || time - pass.updated >= 1 / 30 || pass.night !== night || pass.struggle !== struggle || (pass.poseKey !== undefined && pass.poseKey !== poseKey)) {
+  if (atlasTime < pass.updated || atlasTime - pass.updated >= 1 / 30 || (!pass.fishRig && (pass.night !== night || pass.struggle !== struggle || (pass.poseKey !== undefined && pass.poseKey !== poseKey)))) {
     try {
       if (!pass.material.isReady(pass.mesh)) return null
       pass.material.setFloat('clock', time)
@@ -37,8 +41,9 @@ export function renderLagoon(pass: Lagoon | null, run: FishingRun, time: number)
       pass.material.setFloat('platesLeft', platesLeft)
       pass.material.setFloat('sailLift', sailLift)
       pass.material.setFloat('armSpread', armSpread)
-      pass.scene.render(false)
-      pass.updated = time
+      if (pass.fishRig) renderFishRig(pass,run,time,reduced)
+      else pass.scene.render(false)
+      pass.updated = atlasTime
       pass.night = night
       pass.struggle = struggle
       pass.poseKey = poseKey
@@ -82,7 +87,7 @@ export function drawThief(ctx: CanvasRenderingContext2D, pass: Lagoon, width: nu
 }
 
 export function drawActor(ctx: CanvasRenderingContext2D, pass: Lagoon | null, run: FishingRun,
-  fish: Fish, unit: number, time: number) {
+  fish: Fish, unit: number, time: number, lowQuality = false) {
   if (!pass) return false
   const slot = actorCell(run, fish)
   if (slot < 0 || (!pass.loaded && slot > 2)) return false
@@ -96,8 +101,24 @@ export function drawActor(ctx: CanvasRenderingContext2D, pass: Lagoon | null, ru
     ctx.arc(0, 0, (22 + 2 * Math.sin(time * 6)) * unit, 0, 2 * Math.PI)
     ctx.fill()
   }
-  ctx.drawImage(pass.canvas, slot % 4 * 128, Math.floor(slot / 4) * 128, 128, 128,
+  const rig=pass.fishRig
+  const active=rig?.activeReady && rig.activeFish===fish
+  const source=rig ? active ? rig.activeCanvas : rig.canvas : pass.canvas
+  const sourceX=active?0:slot%4*128, sourceY=active?0:Math.floor(slot/4)*128
+  ctx.drawImage(source, sourceX, sourceY, 128, 128,
     -width / 2, -width / 2, width, width)
+  // Re-draw only existing sprite pixels. Exclude the face and boss weak points.
+  if (!lowQuality && slot < 3 && fishDepthTint(fish.y) > 0) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(-width / 2, -width * .03, width * .7, width * .36)
+    ctx.clip()
+    ctx.globalAlpha *= fishDepthTint(fish.y)
+    ctx.filter = 'sepia(1) saturate(2) hue-rotate(155deg)'
+    ctx.drawImage(source, sourceX, sourceY, 128, 128,
+      -width / 2, -width / 2, width, width)
+    ctx.restore()
+  }
   if (slot === 9) {
     const shine = (3 + Math.sin(time * 6) * 2) * unit
     ctx.fillStyle = '#fff6b2'
@@ -106,4 +127,55 @@ export function drawActor(ctx: CanvasRenderingContext2D, pass: Lagoon | null, ru
   }
   ctx.restore()
   return true
+}
+
+const rigKinds = ['minnow','puffer','gold','koi','grouper','tuna','shark'] as const
+function writeRigAngles(runtime:FishRigRuntime, active:boolean) {
+  for (let id=1;id<48;id++) {
+    const cell=runtime.rig.cells[id]
+    if (cell<0) continue
+    const state=active && cell===runtime.activeCell ? runtime.active : runtime.idle[cell]
+    const type=runtime.rig.types[id]
+    runtime.angles[id]=type===1?state.headYaw:type===2?state.bodyYaw:type===3?state.tailYaw:type===4?state.dorsal:state.pectoral
+    runtime.pivotAngles[id*4+3]=runtime.angles[id]
+  }
+  for (let cell=0;cell<7;cell++) {
+    const state=active && cell===runtime.activeCell ? runtime.active : runtime.idle[cell]
+    runtime.roots[cell*3]=state.roll
+    runtime.roots[cell*3+1]=state.pitch
+    runtime.roots[cell*3+2]=state.bounce
+  }
+}
+/** Two snapshots at one atlas tick: idle fish never inherit the hooked fish's pose. */
+export function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boolean) {
+  const runtime=pass.fishRig!
+  if (runtime.owner!==run) {runtime.owner=run;runtime.heldFish=null;runtime.activeFish=null;runtime.heldEvent=-1}
+  if (!run.caught && runtime.activeFish && run.awarded>0 && run.lastCatch===runtime.activeFish.kind && runtime.heldEvent!==run.feedbackAt && run.phase==='aim') retainCaughtFish(runtime,runtime.activeFish,run.feedbackAt)
+  if (run.phase!=='aim' || run.motion-runtime.heldStarted>=2000) runtime.heldFish=null
+  const fish=run.caught ?? runtime.heldFish ?? (run.bossLanded && run.phase==='celebrate' ? run.fish[0] : null)
+  const cell=fish?actorCell(run,fish):-1
+  if (runtime.activeFish!==fish) {
+    runtime.activeFish=fish;runtime.activeCell=cell;runtime.activeStarted=runtime.heldFish===fish?runtime.heldStarted:run.motion
+    resetFishMotion(runtime.active,fishMotionProfile(fish?.kind ?? 'minnow',run.stage),run.motion)
+  }
+  const caught=run.phase==='land' || fish===runtime.heldFish || run.phase==='celebrate'
+  if (caught!==runtime.caught) {runtime.caught=caught;runtime.activeStarted=run.motion}
+  for (let i=0;i<7;i++) stepFishMotion(runtime.idle[i],fishMotionProfile(rigKinds[i]),run.motion,'idle',0,0,run.seed+i,0,reduced)
+  if (fish && cell>=0 && cell<7) {
+    const toward=Math.atan2(run.hookY-fish.y,(run.hookX-fish.x)*fish.direction)/Math.PI
+    stepFishMotion(runtime.active,fishMotionProfile(fish.kind,run.stage),run.motion,caught?'caught':'hooked',run.motion-runtime.activeStarted,lineLoad(run),run.seed,toward,reduced)
+  }
+  writeRigAngles(runtime,false)
+  pass.material.setArray4('rigPivotAngles',runtime.pivotAngles);pass.material.setArray4('rigAxisParents',runtime.axisParents);pass.material.setArray3('rigRoots',runtime.roots)
+  pass.scene.render(false)
+  runtime.context.clearRect(0,0,512,640);runtime.context.drawImage(pass.canvas,0,0)
+  runtime.activeReady=false
+  if (fish && cell>=0 && cell<7) {
+    writeRigAngles(runtime,true)
+    pass.material.setArray4('rigPivotAngles',runtime.pivotAngles);pass.material.setArray4('rigAxisParents',runtime.axisParents);pass.material.setArray3('rigRoots',runtime.roots)
+    pass.scene.render(false)
+    runtime.activeContext.clearRect(0,0,128,128)
+    runtime.activeContext.drawImage(pass.canvas,cell%4*128,Math.floor(cell/4)*128,128,128,0,0,128,128)
+    runtime.activeReady=true
+  }
 }

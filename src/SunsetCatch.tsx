@@ -1,3 +1,8 @@
+import { fishingLayoutTop } from './fishingLayout'
+import { catchPopupActive, finalCatchPopupFor, type FinalCatchPopup } from './catchPopup'
+import { createSplash } from './splash'
+import { createCatchPopupPool, addCatchPopup, choosePopupPosition } from './catchPopup'
+import { drawCatchPopups } from './catchPopup.hot'
 import { activeCoasts, areas, bonusStages, coastRarity, nextAdventure, route, stageNumber, totalBosses, visibleStars } from './adventure'
 import { fishingCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
 import { copyFor } from './i18n'
@@ -46,7 +51,7 @@ import { nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, record
 import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, hasRehookDecoy, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, rodX, stepFishingFrame, twinDecoyX, waterline, type FishingRun } from './fishing.hot'
 import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
 import { bossCelebrationText, fishAudio, grantsArcadeProgress, type AudioTimbre } from './fishPersonality'
-import { projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
+import { tensionPitch, projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
 import { createPhase5aArt, disposePhase5aArt } from './phase5aArt'
 import './fishing.css'
@@ -227,6 +232,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const bossLabelsRef = useRef(bossLabels)
   bossLabelsRef.current = bossLabels
   const soundTimes = useRef<Record<string, number>>({})
+  const reelSound = useEffectEvent((load: number) => {
+    if (!muted) onSound(load > .74 ? 'ratchet' : 'spool', 0, 1, tensionPitch(load))
+  })
   const playSound = useEffectEvent((event: FishingSound, count?: number) => {
     if (event === 'unlock' || event === 'musicOn' || event === 'musicOff') {
       onSound(event, count)
@@ -365,6 +373,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const [records, setRecords] = useState(loadRecords)
   const recordsRef = useRef(records)
   const [photos, setPhotos] = useState(loadPhotos)
+  const finalPopupRef = useRef<FinalCatchPopup | null>(null)
+  const popupStartedRef = useRef(-Infinity)
+  const popupEventRef = useRef(-1)
   const photosRef = useRef(photos)
   const [progress, setProgress] = useState(loadFestival)
   const progressRef = useRef(progress)
@@ -608,6 +619,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     const context = surface?.getContext('2d')
     if (!surface || !context) return
     const inkLayer = stage?.hazard === 'boot' ? document.createElement('canvas').getContext('2d') : null
+    const splash = createSplash()
+    let splashEvent = 0
+    let waterPulling = false
+    const popups = createCatchPopupPool()
+    let slowFrames = 0
+    let lowWaterQuality = false
+    let popupScore = run.score
+    let wasTense = false
     const ctx = context
     let lightReflected: FishingArt['shore'] | undefined
     const light = run.stage && !reduced && !fallback2d
@@ -796,9 +815,21 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         sprites.naturalWidth ? sprites : null, spriteUnit, curArt, shoreLift, pixelUnit, light,
         inkLayer && !inkRec?.isLost() ? inkLayer : null, cleared.current,
         selected.current || run.voyage ? lagoon.current : null, safeCoast, lagoon.current?.atlas,
-        activeLocale === 'vi', phase5a, bossLabelsRef.current)
+        activeLocale === 'vi', phase5a, bossLabelsRef.current, lowWaterQuality, splash)
+      if (splash.event && splash.event !== splashEvent) {
+        splashEvent = splash.event
+        const voice = fishAudio(run)
+        onSound('waterExit', 0, voice.weight, voice.pitch, voice.timbre)
+      }
+      const underwaterPull = !!run.caught && !splash.crossed && (run.phase === 'reel' || run.phase === 'fight' || run.phase === 'land')
+      if (underwaterPull !== waterPulling) {
+        if (underwaterPull || !run.caught) onSound(underwaterPull ? 'waterPull' : 'waterReset')
+        waterPulling = underwaterPull
+      }
+      drawCatchPopups(ctx, popups, run.motion, reduced)
     }
     function resize() {
+      splash.previousY = undefined
       const { clientWidth, clientHeight } = surface!
       if (!clientWidth || !clientHeight) return
       const dpr = Math.min(window.devicePixelRatio, 2)
@@ -817,7 +848,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       const viewHeight = surface!.height / scale
       shoreLift = 68 * pixelUnit
       lightReflected = undefined
-      skyScale = fishingShoreScale(viewHeight - shoreLift)
+      const rect = surface!.getBoundingClientRect()
+      const viewportW = window.innerWidth || clientWidth
+      const layoutTop=fishingLayoutTop(surface!)
+      const viewportH = window.innerHeight || clientHeight + layoutTop
+      const viewportTop = Math.max(0, layoutTop) * pixelUnit
+      skyScale = fishingShoreScale(viewHeight - shoreLift, shoreLift, viewportH > viewportW, viewportTop, viewportH * pixelUnit)
       heightScale = (viewHeight - shoreLift - waterline * skyScale) / (fishingHeight - waterline)
       run.waterScale = heightScale
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
@@ -894,7 +930,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       }
       if (!run.inkLeft) cleared.current = null
       // Slow the entire boss rhythm together, preserving stage budgets and grading.
-      stepFishingFrame(run, clampFrameDelta(last === undefined ? 0 : at - last))
+      if (last !== undefined && at - last > 33) slowFrames++
+      else slowFrames = Math.max(0, slowFrames - 1)
+      if (slowFrames >= 30) lowWaterQuality = true
+      stepFishingFrame(run, clampFrameDelta(last === undefined ? 0 : at - last), reduced)
       last = at
       draw()
       const time = Math.ceil((run.limit - run.elapsed) / 1000)
@@ -917,6 +956,29 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         } else {
           if (run.perfect && run.phase !== 'done') onSound('clean')
           const kind = run.lastCatch
+          if (kind && run.lastSize > 0 && run.score > popupScore && (caught === kind || caught === 'pearl')) {
+            const fishBounds = run.fish.filter(f => f.readyAt === 0).map(f => ({ left: f.x - 48 * spriteUnit, right: f.x + 48 * spriteUnit,
+              top: shoreLift + projectY(f.y, skyScale, heightScale) - 40 * spriteUnit, bottom: shoreLift + projectY(f.y, skyScale, heightScale) + 40 * spriteUnit }))
+            const canvasRect = surface!.getBoundingClientRect()
+            const hudBounds = Array.from(surface!.parentElement?.querySelectorAll<HTMLElement>('.catch-command, .fishing-header, .catch-mission') ?? [])
+              .filter(node => node.getClientRects().length > 0).map(node => {
+                const rect = node.getBoundingClientRect()
+                return { left: (rect.left - canvasRect.left) * pixelUnit, right: (rect.right - canvasRect.left) * pixelUnit,
+                  top: (rect.top - canvasRect.top) * pixelUnit, bottom: (rect.bottom - canvasRect.top) * pixelUnit }
+              })
+            const popupPosition = choosePopupPosition(popups, run.motion, 640, shoreLift + 136 * skyScale + 12, surface!.clientHeight * pixelUnit - 12,
+              [...fishBounds, ...hudBounds, { left: Math.min(320, run.hookX) - 28, right: Math.max(320, run.hookX) + 28, top: shoreLift + 93 * skyScale, bottom: shoreLift + projectY(run.hookY, skyScale, heightScale) + 48 }])
+            popupEventRef.current = run.feedbackAt
+            popupStartedRef.current = run.motion
+            addCatchPopup(popups, { kind, cm: run.lastSize, points: run.score - popupScore, previousRecordCm: recordsRef.current[kind] ?? 0,
+              rarity: kind === 'gold' || isGiant(kind) ? 'rare' : 'common', locale: activeLocale,
+              labels: copyFor[activeLocale].catchPopup, now: run.motion,
+              x: popupPosition.x, y: popupPosition.y })
+            const finalSlot = popups.find(p => p.active && p.started === run.motion)
+            if (run.phase === 'done' && finalSlot) finalPopupRef.current = { run, feedbackAt: run.feedbackAt,
+              text: finalSlot.text, points: finalSlot.points, recordLabel: finalSlot.recordLabel }
+          }
+          popupScore = run.score
           if (arcadeReward && kind && (caught === kind || caught === 'pearl') && run.lastSize > (recordsRef.current[kind] ?? 0)) {
             const next = { ...recordsRef.current, [kind]: run.lastSize }
             recordsRef.current = next
@@ -992,9 +1054,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         vibrate(12)
         onSound('strain')
       }
+      const tense = !reduced && lineLoad(run) > .85
+      if (tense && !wasTense) vibrate(10)
+      wasTense = tense
       if (cue === 'pull' && run.held && !bossWarning(run) && run.motion >= nextClick) {
         const load = lineLoad(run)
-        onSound(load > .74 ? 'ratchet' : 'spool')
+        reelSound(load)
         nextClick = run.motion + 205 - 135 * load
       }
       if ((!previous.strained && run.strained) || (previous.grade !== 'short' && run.releaseGrade === 'short')) onSound('slip')
@@ -1014,7 +1079,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         if (cue === 'pull') nextClick = run.motion + 130
       }
       if (run.cleanBeats > previous.cleanBeats && previous.grade !== 'perfect') onSound('clean')
-      if (previous.rehook < 0 && rehookSeconds(run) > 0) {
+      if (previous.rehook < 0 && rehookSeconds(run) > 0 && (!splash.event || splash.started !== run.motion)) {
         const voice = fishAudio(run, run.fish[0])
         onSound('splash', 0, voice.weight, voice.pitch, voice.timbre)
       }
@@ -1022,7 +1087,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         const voice = fishAudio(run)
         onSound('lift', 0, voice.weight, voice.pitch, voice.timbre)
       }
-      if (hitWater(run) && !previous.impact) {
+      if (hitWater(run) && !previous.impact && !run.caught) {
         const voice = fishAudio(run)
         onSound('splash', 0, voice.weight, voice.pitch, voice.timbre)
       }
@@ -1137,6 +1202,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     window.addEventListener('pageshow', recovery.onPageShow)
     return () => {
       disposed = true
+      onSound('waterReset')
       recovery.dispose()
       surfaceRec.dispose()
       backdropRec.dispose()
@@ -1466,6 +1532,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     ? `✦ ${weatherNames[run.weather]} · Prism fish active here!`
     : `${weatherNames[run.weather]} · Prism needs ${weatherNames[prismWeatherBySpot[run.spot]]}${prismSpot ? ` (active in ${waters[prismSpot]})` : ''}`
   const stars = stage ? pondStars(run) : fishingStars(view.score)
+  const popupActive = catchPopupActive(run.feedbackAt, popupEventRef.current, run.motion, popupStartedRef.current)
+  const finalPopup = finalCatchPopupFor(finalPopupRef.current, run, run.feedbackAt, run.phase === 'done' && !!stage && stars > 0, !!stage?.boss)
   const target = starGoals[Math.min(stars, 2)]
   const done = view.phase === 'done'
   const paused = stage ? false : view.cue || view.phase === 'land' || view.phase === 'splash' || view.phase === 'celebrate' || view.phase === 'rescue'
@@ -1589,7 +1657,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : stage?.boss && (view.phase === 'celebrate' || (view.phase === 'done' && run.bossLanded) || (view.feedback && isGiant(view.feedback))) ? bossCelebrationText(stage.name)
     : view.feedback === 'whale' ? copy.feedback.whale
     : view.feedback === 'armor' ? (uiLang === 'vi' ? 'Giáp đỡ được!' : 'Armor deflected!')
-    : view.feedback ? copy.feedback.caughtCm(copy.speciesNames[view.feedback as keyof typeof copy.speciesNames] ?? catchTypes[view.feedback].label, run.lastSize)
+    : view.feedback ? (popupActive ? copy.speciesNames[view.feedback as keyof typeof copy.speciesNames] ?? catchTypes[view.feedback].label
+      : copy.feedback.caughtCm(copy.speciesNames[view.feedback as keyof typeof copy.speciesNames] ?? catchTypes[view.feedback].label, run.lastSize))
     : view.phase === 'reel' && run.caught ? copy.hud.reelingIn : ''
   const lossTip = done && stage && !stars ? pickLossTip(run, copy) : null
   const stageToolStep = stage?.tool && !stage.boss && view.phase === 'aim'
@@ -1626,11 +1695,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (run.voyage?.rehookUntil && canvas.current) {
       if (frozen.current || lifecycle.hidden || !inGame) return
       const rect = canvas.current.getBoundingClientRect()
-      const pixel = fishingWidth / rect.width
-      const sky = fishingShoreScale((rect.height - 68) * pixel)
+      const pixel = fishingWidth / canvas.current.clientWidth
+      const layoutTop=fishingLayoutTop(canvas.current)
+      const viewportW = window.innerWidth || rect.width
+      const viewportH = window.innerHeight || canvas.current.clientHeight + layoutTop
+      const sky = fishingShoreScale((canvas.current.clientHeight - 68) * pixel, 68 * pixel, viewportH > viewportW, Math.max(0, layoutTop) * pixel, viewportH * pixel)
       const fish = run.fish[0]
       const hooked = tapBoss(run, (event.clientX - rect.left) * pixel - fish.x,
-        (event.clientY - rect.top - 68) * pixel - projectY(fish.y, sky, run.waterScale),
+        ((event.clientY - rect.top) * canvas.current.clientHeight / rect.height - 68) * pixel - projectY(fish.y, sky, run.waterScale),
         pixel * fishingSpriteScale(rect.width, rect.height))
       if (hooked) {
         setView(hud(run))
@@ -1952,7 +2024,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             : view.combo >= 5 ? copy.arcade.comboRow(view.combo) : view.combo > 0 ? copy.arcade.comboToFrenzy(view.combo) : ''}
           {view.combo > 1 && copy.arcade.multiplier(fishingMultiplier(view.combo))}
         </div>}
-        {view.feedback && run.awarded > 0 && run.lastCatch && (view.feedback === run.lastCatch || view.feedback === 'pearl') &&
+        {!popupActive && view.feedback && run.awarded > 0 && run.lastCatch && (view.feedback === run.lastCatch || view.feedback === 'pearl') &&
           <b className="catch-gain" data-perfect={run.perfect} key={view.score} aria-hidden="true">{run.perfect && '✦ '}+{run.awarded}</b>}
         {stage && view.feedback && view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold') &&
           <b className="catch-gain adventure-pop" data-perfect={run.perfect} key={run.feedbackAt} aria-hidden="true">
@@ -2274,6 +2346,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       </div>
     </div>}
     {inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast)) && <div className="fishing-controls">
+      {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
       {!stage && beforeCast && <div className="catch-side-intro">
         <strong>Tap water to cast · {fishingGoal} pts in {fishingTime / 1000}s</strong>
         <small>{waters[run.spot]} · {goal}</small>

@@ -23,6 +23,9 @@ export function createPondLight(spot: Spot, onRestored?: () => void) {
     updated: -Infinity,
     lost: false,
     currentValue: baseCurrent,
+    depthValue: -1, qualityValue: -1,
+    depthLoc: null as WebGLUniformLocation | null,
+    qualityLoc: null as WebGLUniformLocation | null,
     time: null as WebGLUniformLocation | null,
     currentLoc: null as WebGLUniformLocation | null,
     dispose() {},
@@ -52,6 +55,7 @@ export function createPondLight(spot: Spot, onRestored?: () => void) {
   uniform vec3 tint;
   uniform float current;
   uniform float night;
+  uniform float projectedDepth, quality;
   out vec4 light;
   void main() {
     vec2 uv = gl_FragCoord.xy / 256.0;
@@ -65,7 +69,7 @@ export function createPondLight(spot: Spot, onRestored?: () => void) {
     p.x -= current*time*1.7;
     p += 1.7*sin(p.yx*0.84 + time*0.7);
     float cells = abs(sin(p.x+time) + cos(p.y-time*0.6));
-    float glint = 1.0 - smoothstep(0.0, 0.19, cells);
+    float glint = (1.0 - smoothstep(0.0, 0.19, cells))*exp(-pow((z*projectedDepth-80.)/45.,2.))*quality;
     float crest = 1.0 - smoothstep(0.0, 0.009, abs(z-0.015-wave*0.005));
     float sun = exp(-6.0*abs(x-0.72));
     float glow = (0.13*rays + 0.12*glint + 0.28*sun)*uv.y + 0.7*crest;
@@ -102,6 +106,9 @@ export function createPondLight(spot: Spot, onRestored?: () => void) {
     pass.program = program
     pass.texture = texture
     pass.currentLoc = currentLoc
+    pass.depthLoc = gl!.getUniformLocation(program, 'projectedDepth')
+    pass.qualityLoc = gl!.getUniformLocation(program, 'quality')
+    pass.depthValue = pass.qualityValue = -1
     pass.time = gl!.getUniformLocation(program, 'time')
     pass.updated = -Infinity
     pass.lost = false
@@ -141,8 +148,8 @@ export function reflectShore(pass: PondLight, image: HTMLCanvasElement | HTMLIma
   strip.height = 136
   const ctx = strip.getContext('2d')
   if (!ctx) return
-  zoomShore(ctx, skyScale)
-  for (let i = 0; i < 4; i++) ctx.drawImage(image, 0, i * 272, 1280, 272, 0, 0, 640, 136)
+  zoomShore(ctx, skyScale, 136)
+  for (let i = 0; i < 4; i++) ctx.drawImage(image, 0, i * 272, 1280, 272, 0, 0, 640, 136 * skyScale)
   ctx.restore()
   pass.updated = -Infinity
   const { gl } = pass

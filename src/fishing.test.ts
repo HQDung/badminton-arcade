@@ -14,6 +14,23 @@ describe('Sunset Catch', () => {
     expect(fishingShoreScale(1240)).toBe(1.95)
   })
 
+  it('locks portrait waterline to 38% of actual viewport height including canvas offset while preserving landscape', () => {
+    const waterlineY = (cw: number, ch: number, top: number, vw: number, vh: number) => {
+      const pixelUnit = 640 / cw
+      const viewHeight = ch * pixelUnit
+      const shoreLift = 68 * pixelUnit
+      const skyScale = fishingShoreScale(viewHeight - shoreLift, shoreLift, vh > vw, top * pixelUnit, vh * pixelUnit)
+      return top + (shoreLift + 136 * skyScale) / pixelUnit
+    }
+    // Offset portrait canvases (390×844 with 350×696 at top 64; 360×640 with 350×520 at top 64)
+    expect(waterlineY(350, 696, 64, 390, 844)).toBeCloseTo(844 * 0.38, 1)
+    expect(waterlineY(350, 520, 64, 360, 640)).toBeCloseTo(640 * 0.38, 1)
+    // Allows reducing skyScale below base when target < base
+    expect(waterlineY(360, 520, 100, 360, 640)).toBeCloseTo(640 * 0.38, 1)
+    // Landscape stays unchanged
+    expect(waterlineY(844, 390, 0, 844, 390)).toBeCloseTo(152.2, 1)
+  })
+
   it('keeps phone sprites readable and scales larger catches with the available playfield', () => {
     expect(fishingSpriteScale(366, 533)).toBe(1)
     expect(fishingSpriteScale(440, 540)).toBe(1)

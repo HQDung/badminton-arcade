@@ -21,7 +21,7 @@
       1.1774221658706665
     ]
   },
-  "triangles": 26216,
+  "triangles": 25280,
   "cells": [
     "extraTime",
     "shield",
@@ -106,16 +106,6 @@
         0.01,
         0.55,
         0.85
-      ],
-      "metallic": 0,
-      "roughness": 0.8
-    },
-    {
-      "name": "clay",
-      "color": [
-        0.48,
-        0.12,
-        0.04
       ],
       "metallic": 0,
       "roughness": 0.8

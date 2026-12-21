@@ -8,6 +8,7 @@ import {
   fishingAimTarget,
   fishingFightCue,
   fishingFramePace,
+  stepMs,
   fishingHeight,
   fishingLandingPercent,
   fishingPullGoal,
@@ -103,11 +104,11 @@ export const ALL_PROFILE_IDS: readonly ProfileId[] = ['casual', 'average', 'aver
 
 export const DEFAULT_AUDIT_FRESH: FestivalProgress = { album: 0, motor: false }
 
-export function mobilePortraitWaterScale(clientWidth = 366, clientHeight = 700): number {
+export function mobilePortraitWaterScale(clientWidth = 366, clientHeight = 700, canvasTop = 0, viewportHeight = clientHeight): number {
   const pixelUnit = fishingWidth / clientWidth
   const viewHeight = clientHeight * pixelUnit
   const shoreLift = 68 * pixelUnit
-  const skyScale = fishingShoreScale(viewHeight - shoreLift)
+  const skyScale = fishingShoreScale(viewHeight - shoreLift, shoreLift, viewportHeight > clientWidth, canvasTop * pixelUnit, viewportHeight * pixelUnit)
   return (viewHeight - shoreLift - waterline * skyScale) / (fishingHeight - waterline)
 }
 
@@ -518,7 +519,20 @@ export function replayWithRawStepFishing(options: {
           break
       }
     }
-    stepFishing(run, frameDeltaMs * fishingFramePace(run))
+    // Reference playback still calls the raw fixed-step integrator. Consume
+    // real-time hitstop before pacing, stopping at each simulation boundary
+    // so a bite created inside this frame freezes its remaining real delta.
+    let remaining = frameDeltaMs
+    while (remaining > 0) {
+      const stopped = Math.min(remaining, run.biteStopMs ?? 0)
+      run.biteStopMs = (run.biteStopMs ?? 0) - stopped
+      remaining -= stopped
+      if (remaining === 0) break
+      const pace = fishingFramePace(run)
+      const realStep = Math.min(remaining, Math.max(.001, (stepMs - run.carry) / pace))
+      stepFishing(run, realStep * pace, run.endless ? realStep : realStep * pace)
+      remaining -= realStep
+    }
   }
   return run
 }

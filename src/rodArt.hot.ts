@@ -37,26 +37,31 @@ export function craneShiftY(angle: number) {
 }
 
 export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, id: number, size: number, time: number,
-  angle: number, pulling: boolean, extension: number, drop = 0, brace = 0, boom = 0) {
+  angle: number, pulling: boolean, extension: number, drop = 0, brace = 0, boom = 0, flex = 0) {
   ctx.save()
   const u = size / 4
   const x = -rodLayout[id].tipX * u
   const y = rodLayout[id].tipZ * u
   if (id === 4) ctx.rotate(brace * .09 + angle * .12 + .04 * Math.sin(time * 3))
   // Bend the shaft in contiguous slices, leaving the handle fixed.
-  if (id === 0 && drop) {
+  if (id === 0 && (drop || flex)) {
     const left = x - size / 2
     const span = 320 - rodLayout[0].gripX
-    for (let i = 0; i < 32; i++) {
-      const a = left + i * size / 32
-      const b = a + size / 32
+    // Split at the palm and cable anchor as well as regular atlas strips.
+    // Flex is zero outside the shaft, so the grip and both endpoints stay fixed.
+    let a = left
+    for (let i = 0; i < 35 && a < left + size - .00001; i++) {
+      let b = Math.min(left + size, left + (Math.floor((a - left) * 32 / size + .00001) + 1) * size / 32)
+      if (a < -span && b > -span) b = -span
+      if (a < 0 && b > 0) b = 0
       const t = Math.max(0, 1 + a / span)
       const end = Math.max(0, 1 + b / span)
       ctx.save()
-      ctx.translate(a, drop * (t * t - 1))
-      ctx.transform(1, drop * (end * end - t * t) / (b - a), 0, 1, 0, 0)
-      ctx.drawImage(atlas, 256 + i * 4, 128, 4, 128, 0, y - size / 2, b - a + .35, size)
+      ctx.translate(a, drop * (t * t - 1) + bambooFlexY(a, -span, flex))
+      ctx.transform(1, (drop * (end * end - t * t) + bambooFlexY(b, -span, flex) - bambooFlexY(a, -span, flex)) / (b - a), 0, 1, 0, 0)
+      ctx.drawImage(atlas, 256 + (a - left) * 128 / size, 128, (b - a) * 128 / size, 128, 0, y - size / 2, b - a + .35, size)
       ctx.restore()
+      a = b
     }
     ctx.restore()
     return
@@ -185,13 +190,13 @@ export function rodLine(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
     ctx.lineTo(entryX, entryY)
     // Attach the cable at the pink motor housing, above the prize.
     const cableEnd = id === 5 ? y - (pulling ? 24 : 20) * u : y
-    ctx.quadraticCurveTo((entryX + x) / 2 + slack, (entryY + cableEnd) / 2, x, cableEnd)
+    ctx.quadraticCurveTo((entryX + x) / 2 + slack * (1 - Math.min(1, load)) + (pulling ? Math.sin(time * 150) * (.5 + 2.5 * Math.min(1, load)) * u : 0), (entryY + cableEnd) / 2, x, cableEnd)
     ctx.lineCap = 'round'
     ctx.lineWidth = (id === 3 ? 7 - 2 * load : 4) * u
     ctx.strokeStyle = '#392344'
     ctx.stroke()
     ctx.lineWidth -= 2 * u
-    ctx.strokeStyle = release ? '#ff8c73' : lines[id]
+    ctx.strokeStyle = load > .85 ? '#ff725e' : load > .45 ? '#ffc16a' : release ? '#ff8c73' : lines[id]
     ctx.stroke()
     if (id === 1 || id === 5) {
       ctx.lineWidth = u
@@ -314,4 +319,9 @@ export function previewRod(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasEleme
   }
   if (showLine && end > 10) rodEnd(ctx, atlas, id, 0, end, 1.45, time, 0, caught, false, grip)
   rodBody(ctx, atlas, id, beam ? 174 : id === 5 ? 184 : id === 1 ? 172 : 208, time, 0, caught, open)
+}
+
+export function bambooFlexY(x: number, grip: number, flex: number) {
+  if (x <= grip || x >= 0) return 0
+  return flex * Math.sin(Math.PI * (x - grip) / -grip)
 }

@@ -1,3 +1,4 @@
+import anglerUrls from './anglerV7Assets'
 import shoreUrl from './assets/fishing/voxel/shore.svg?no-inline'
 import fishUrl from './assets/fishing/voxel/fish.svg?no-inline'
 import { makeFishingLight } from './fishingArt'
@@ -44,7 +45,18 @@ function makeSea() {
   return sea
 }
 
+async function bakeAngler() {
+  const layers = await Promise.all(anglerUrls.map(bakeAtlas))
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 240 * 11
+  const ctx = canvas.getContext('2d')!
+  layers.forEach((layer, i) => ctx.drawImage(layer, 320, 40, 320, 240, (i % 2) * 320, Math.floor(i / 2) * 240, 320, 240))
+  return canvas
+}
+
 export async function voxelCatch() {
-  const [shore, fish] = await Promise.all([bakeAtlas(shoreUrl), bakeAtlas(fishUrl)])
-  return { shore, fish, light: makeFishingLight(true), sea: makeSea(), voxel: true }
+  const [shore, fish, angler] = await Promise.all([bakeAtlas(shoreUrl), bakeAtlas(fishUrl), bakeAngler().catch(() => undefined)])
+  ;(shore as HTMLCanvasElement & { angler?: HTMLCanvasElement }).angler = angler
+  return { shore, fish, angler, light: makeFishingLight(true), sea: makeSea(), voxel: true }
 }
