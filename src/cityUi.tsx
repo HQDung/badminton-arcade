@@ -3,7 +3,7 @@ import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import type { NightSound } from './audio'
-import { cemeteryKeeper, cemeteryKeeperSpot, cityStops, cityZones, type CityStop, type Point } from './walkmap'
+import { cemeteryKeeper, cemeteryKeeperSpot, cemeteryLand, cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
   cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, floatsAfloat, floatsWait,
   newCemeteryFloats, releaseFloat, type CemeteryFloats,
@@ -124,6 +124,14 @@ export function CityUi({
   const wrongRef = useRef({ seq: 0, grave: -1 })
   // The keeper speaks once per approach: re-armed after the visitor walks away from him.
   const keeperArmed = useRef(true)
+  // The night starts by itself at the gate. Once it has started (or just ended
+  // inside the plot) it stays off until the visitor walks back out to the bridge,
+  // so a win or a loss never restarts on the spot.
+  const autoNightOff = useRef(false)
+  const ownedRef = useRef(owned)
+  ownedRef.current = owned
+  const onUseRef = useRef(onUse)
+  onUseRef.current = onUse
   biteRef.current = bite
   const onNightRef = useRef(onNight)
   onNightRef.current = onNight
@@ -196,6 +204,19 @@ export function CityUi({
         if (ticked !== current) { nightRef.current = ticked; setNight(ticked) }
       }
       const live = nightRef.current
+      // Crossing the gate starts the night by itself: no card, no question.
+      // It stays off until the visitor walks back out to the bridge, so a win
+      // or a loss inside the plot never restarts on the spot.
+      if (at.z > cemeteryLand.z1 + 0.5) autoNightOff.current = false
+      else if (live && live.phase === 'idle' && !autoNightOff.current && at.z <= cemeteryLand.z1 - 0.4) {
+        autoNightOff.current = true
+        const begun = startNight(live, ownedRef.current)
+        if (begun.state !== live) {
+          commitNight(begun.state)
+          for (const id of begun.used) onUseRef.current?.(id)
+          setKeeperOpen(false)
+        }
+      }
       setGraveAt(live ? nightGraveAt(live, at.x, at.z) : -1)
       setAtShrine(cemeteryAtShrine(at.x, at.z))
       setAtKeeper(Math.hypot(at.x - cemeteryKeeper.x, at.z - cemeteryKeeper.z) <= 3.2)
@@ -269,14 +290,6 @@ export function CityUi({
     }, delay)
     return () => window.clearTimeout(id)
   }, [night?.phase])
-
-  // Stepping onto the bridge opens the keeper's card at the bottom of the screen
-  // by itself; walking away (or finishing a night) re-arms it.
-  useEffect(() => {
-    if (!chrome || stop !== 'nghia-trang' || !night || night.phase !== 'idle') { setKeeperOpen(false); return }
-    if (atKeeper && keeperArmed.current && !keeperOpen) { keeperArmed.current = false; setKeeperOpen(true) }
-    if (!atKeeper) { keeperArmed.current = true; setKeeperOpen(false) }
-  }, [chrome, stop, night?.phase, atKeeper])
 
   // The bridge head still lets one lantern go per approach.
   useEffect(() => {

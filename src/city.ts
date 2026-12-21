@@ -5781,11 +5781,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     // The gate fright plays out in front of the eye, not the feet: the face
-    // rushes down the view ray out of the dark while the view strobes black
-    // and red, then both melt away and the lantern light comes back.
+    // rushes down the view ray out of the dark, swelling past the edges of the
+    // screen while the view strobes black and red, then both melt away and the
+    // lantern light comes back.
     if (cemeteryScareAt > 0 && cemeteryScareFace && cemeteryScareFaceMat) {
       const age = (now - cemeteryScareAt) / 1000
-      if (age > 1.7) {
+      const duration = still ? 1.8 : 2.5
+      if (age > duration) {
         cemeteryScareAt = 0
         cemeteryScareDark = 0
         cemeteryScareFace.setEnabled(false)
@@ -5799,27 +5801,29 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const fov = cam ? cam.fov : 0.8
         const aspect = cam ? scene.getEngine().getAspectRatio(cam) : 1.7
         const viewHeight = (d: number) => 2 * Math.tan(fov / 2) * d
-        const strike = Math.min(1, Math.max(0, (age - 0.06) / 0.18))
+        const strike = Math.min(1, Math.max(0, (age - 0.05) / 0.2))
         const rush = strike * strike * (3 - 2 * strike)
-        const dist = 9 - rush * 6.2
-        const jitter = still ? 0 : 0.22 * (1 - rush) + 0.04
+        // It lunges in pulses: the face snaps a step closer, backs off a hair,
+        // then comes again, so the eye never settles on it.
+        const pulse = still ? 0 : Math.max(0, Math.sin(age * 8.6 - 1.1)) * 0.22
+        const dist = 10 - rush * (5.6 + pulse * 2.4)
+        const jitter = still ? 0 : 0.26 * (1 - rush) + 0.05
         cemeteryScareFace.position.set(
           origin.x + dir.x * dist + (still ? 0 : Math.sin(age * 151) * jitter),
           origin.y + dir.y * dist + (still ? 0 : Math.sin(age * 127 + 1.3) * jitter * 0.7),
           origin.z + dir.z * dist,
         )
-        // Size against the view itself, so the fright fills the screen on any
-        // window shape: a small far face that swells to half again the height
-        // of the view as it arrives.
-        cemeteryScareFace.scaling.setAll(viewHeight(dist) * (0.35 + rush * 1.45) / 3.4)
+        // Size against the view itself, so the fright overfills the screen on
+        // any window shape: a small far face that swells past the frame edges.
+        cemeteryScareFace.scaling.setAll(viewHeight(dist) * (0.42 + rush * 2.1) / 3.4)
         cemeteryScareFace.setEnabled(true)
-        // One hard cut in, never a strobe: the face is either not there yet or fully there.
-        const flicker = strike <= 0 ? 0 : 1
-        const fade = age < 0.66 ? 1 : Math.max(0, 1 - (age - 0.66) / 0.9)
-        cemeteryScareFaceMat.alpha = flicker * fade
+        // Hard on/off bursts once it arrives, slowing as it fades.
+        const strobe = still ? 0.8 : age < 1.25 ? (Math.sin(age * 68) > -0.55 ? 1 : 0.06) : 1
+        const fade = age < 1.3 ? 1 : Math.max(0, 1 - (age - 1.3) / (duration - 1.3))
+        cemeteryScareFaceMat.alpha = (strike <= 0 ? 0 : 1) * strobe * fade
         if (cemeteryScareFlash && cemeteryScareFlashMat) {
           const flashDist = 1.5
-          const flashHeight = viewHeight(flashDist) * 1.3
+          const flashHeight = viewHeight(flashDist) * 1.5
           cemeteryScareFlash.position.set(
             origin.x + dir.x * flashDist,
             origin.y + dir.y * flashDist,
@@ -5827,11 +5831,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           )
           cemeteryScareFlash.scaling.set(flashHeight * aspect, flashHeight, 1)
           cemeteryScareFlash.setEnabled(true)
-          // A single white-out that melts away; no repeated flashing.
-          const strobe = age < 0.08 ? 1 : Math.max(0, 0.9 * (1 - (age - 0.08) / 0.9))
-          cemeteryScareFlashMat.alpha = still ? Math.max(0, 0.55 * (1 - age / 1.3)) : strobe
+          // Red-black pulses at the start, then one long red-out that melts.
+          const strobe = still
+            ? Math.max(0, 0.6 * (1 - age / 1.4))
+            : age < 0.7
+              ? (Math.sin(age * 52) > 0 ? 0.95 : 0.12)
+              : Math.max(0, 0.9 * (1 - (age - 0.7) / 1.2))
+          cemeteryScareFlashMat.alpha = strobe
         }
-        cemeteryScareDark = age < 0.42 ? 1 : Math.max(0, 1 - (age - 0.42) / 0.95)
+        cemeteryScareDark = still
+          ? age < 0.3 ? 0.7 : Math.max(0, 0.7 - (age - 0.3))
+          : age < 0.5 ? 1 : Math.max(0, 1 - (age - 0.5) / 0.9)
       }
     }
     // Floating lanterns: each drifts out from the bridge head along the sea

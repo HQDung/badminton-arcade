@@ -1,7 +1,14 @@
-Merge origin/main into feat/cemetery-area
+feat(city): start the night at the gate and make the gate fright bite
 
-Syncs the branch with main's latest: the club character library and the
-spatial music action. Only the asset notes conflicted; both the cemetery
-model notes and the club character table are kept.
+Crossing the cemetery gate now starts the night by itself with the full
+rules: no keeper card and no play-or-not question. The keeper's shop stays
+reachable on purpose through his pill, and the auto start stays off until
+the visitor walks back out to the bridge, so a win or a loss never
+restarts on the spot.
+
+The gate fright is longer and meaner: the face lunges in pulses and
+swells past the edges of the screen, strobing hard before it fades, while
+the view pulses red-black and the lantern light blacks out. Reduced
+motion still gets a calmer version.
 
 Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>
