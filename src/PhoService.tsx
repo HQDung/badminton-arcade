@@ -8,7 +8,7 @@ import { Sheet } from './Sheet'
 import { choosePhoIngredient, isPhoEnter, phoArrow, phoCommand } from './phoInput'
 import {
   advancePhoShift, closePhoShift, discardPhoBowl, nearbyPhoTarget, nextPhoTarget, noodleQuality,
-  phoAverageSatisfaction, phoCoinDelta, phoQueueSlots, phoRecipes, phoShiftMs,
+  phoAverageSatisfaction, phoCoinDelta, phoQueueSlots, phoRecipes,
   startPhoShift, usePhoStation, type PhoShift, type PhoTarget, type PhoToppings,
 } from './phoShift'
 
@@ -26,7 +26,7 @@ type Props = {
   practice: boolean
   onEarn: (coins: number) => void
   onFinish: (shift: PhoShift) => PhoReceipt
-  onExit: () => void
+  onExit: (back?: boolean) => void
   onBlockInput: () => void
 }
 
@@ -43,7 +43,7 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
   const receipt = useRef<PhoReceipt | null>(null)
   const resumeButton = useRef<HTMLButtonElement>(null)
   const restartButton = useRef<HTMLButtonElement>(null)
-  const finished = shift.finished
+  const finished = shift.finished || shift.tutorial === 'ready'
 
   const earnNow = useRef(onEarn)
   earnNow.current = onEarn
@@ -149,7 +149,7 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
 
   function restart(nextLevel = shift.level) {
     if ((!shift.finished && shift.tutorial !== 'ready') || !game.enterPhoShift()) return
-    Object.assign(shift, startPhoShift(false, nextLevel))
+    Object.assign(shift, startPhoShift(shift.tutorial !== null, nextLevel))
     receipt.current = null
     credited.current = 0
     setTicketsOpen(true)
@@ -164,7 +164,7 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
 
   function closeService() {
     if (shift.tutorial || finished) {
-      onExit()
+      onExit(true)
       return
     }
     closePhoShift(shift)
@@ -195,11 +195,8 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
     }
     if (event.repeat) return
     if (command === 'context') {
-      if (shift.tutorial === 'ready') restart()
-      else {
-        const station = currentTarget()
-        if (station !== null) useStation(station)
-      }
+      const station = currentTarget()
+      if (station !== null) useStation(station)
     } else if (command === 'confirm') {
       if (toppings && practiceMatches) useStation('assembly', toppings)
     } else if (command === 'ingredient') {
@@ -231,11 +228,11 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
     }
   }, [game])
 
-  const seconds = shift.closing ? 0 : Math.max(0, Math.ceil((phoShiftMs - shift.elapsed) / 1000))
+  const seconds = shift.closing || shift.level.durationMs === null ? 0 : Math.max(0, Math.ceil((shift.level.durationMs - shift.elapsed) / 1000))
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
   const bowl = shift.bowl
   const orders = shift.customers.flatMap((customer, table) => customer?.phase === 'waiting'
-    ? [{ table, order: customer.order, remaining: Math.ceil(shift.level.patienceMs / 1000 - (shift.elapsed - customer.since) / 1000) }]
+    ? [{ table, order: customer.order, remaining: Math.ceil(shift.level.patienceMs / 1000 - (shift.elapsed - customer.seatedAt!) / 1000) }]
     : [])
   const carried = bowl.stage === 'ready' ? orderLabel(bowl.toppings, copy)
     : bowl.stage === 'assembled' ? copy.assembled
@@ -253,8 +250,7 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
   const hint = next === 'noodles' ? copy.towardNoodles
     : next === 'assembly' ? copy.towardAssembly
       : next === 'broth' ? copy.towardBroth : bowl.stage === 'ready' ? copy.towardTable : null
-  const lesson = shift.tutorial === 'ready' ? copy.lessonReady
-    : next === 'noodles' ? cookingMs === null ? copy.lessonCook : copy.lessonDrain
+  const lesson = next === 'noodles' ? cookingMs === null ? copy.lessonCook : copy.lessonDrain
       : next === 'assembly' ? copy.lessonAssemble : next === 'broth' ? copy.lessonBroth : copy.lessonServe
   const payment = shift.lastPayment && shift.elapsed - shift.lastPayment.at < 1_700 ? shift.lastPayment : null
   const discardable = !shift.tutorial && !shift.closing && bowl.stage !== 'empty' && bowl.stage !== 'cooking'
@@ -263,6 +259,11 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
   const result = receipt.current
   const nextLevel = result?.stars ? phoLevels[shift.level.id] : undefined
   const average = phoAverageSatisfaction(shift)
+  const namedLevel = copy.namedLevel(shift.level.id, copy.levelNames[shift.level.id - 1])
+  const goal = shift.level.mode === 'rush' ? shift.level.thresholds.find((value) => value > shift.completed) ?? shift.level.thresholds[2] : shift.level.target
+  const resultMessage = shift.closing === 'quit' ? copy.endedEarly
+    : shift.closing === 'impatience' ? copy.failedImpatience
+      : result?.stars ? null : copy.missedGoals
 
   return (
     <>
@@ -270,16 +271,17 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
         <>
           <section className="pho-hud" aria-label={copy.orders}>
             <div className="pho-hud-top">
-              {shift.tutorial ? <b>{copy.practice} · {copy.level(shift.level.id)}</b> : <>
-                <span aria-label={copy.time} role="timer">{clock}</span>
+              {shift.tutorial ? <b>{copy.practice}</b> : <>
+                {shift.level.durationMs === null || shift.closing ? <b>{copy.modes[shift.level.mode]}</b> : <span aria-label={copy.time} role="timer">{clock}</span>}
                 <span>{copy.coins} <b>{shift.coins}</b></span>
               </>}
             </div>
             {shift.tutorial ? <p className="pho-lesson">{lesson}</p> : (
-              <div className="pho-aims" aria-label={copy.level(shift.level.id)}>
-                <b>{copy.level(shift.level.id)}</b>
-                <span data-met={shift.completed >= shift.level.served}>{copy.servedProgress(shift.completed, shift.level.served)}</span>
-                <span data-met={average >= shift.level.satisfaction}>{copy.satisfactionProgress(average, shift.level.satisfaction)}</span>
+              <div className="pho-aims">
+                <b>{namedLevel}</b>
+                <span data-met={shift.completed >= goal}>{copy.servedProgress(shift.completed, goal)}</span>
+                {shift.level.mode !== 'rush' && <span>{copy.liveSatisfaction(average)}</span>}
+                {shift.level.impatienceLimit && <span>{copy.impatienceProgress(shift.impatient, shift.level.impatienceLimit)}</span>}
               </div>
             )}
             {!shift.tutorial && <div className="pho-queue-status">
@@ -323,9 +325,6 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
               {payment && <div className="pho-payment" role="status">
                 <b>{copy.paid(payment.coins)}</b> <span>{copy.checkoutPaid}</span>
               </div>}
-              {shift.tutorial === 'ready' && (
-                <button type="button" id="city-action-pill" className="action-pill" onClick={() => restart()}>{copy.openShift} <kbd>{keyboard.confirm}</kbd></button>
-              )}
               {cookingMs !== null && (
 
                 <div className="pho-station" data-quality={noodleQuality(cookingMs)}>
@@ -378,27 +377,32 @@ export function PhoService({ game, text, level, practice, onEarn, onFinish, onEx
           <button type="button" className="city-talk" onClick={closeService}>{shift.tutorial ? copy.leave : copy.closeShift}</button>
         </div>
       </Sheet>
-      <Sheet open={finished && !!result} title={copy.levelResult(shift.level.id)} closeLabel={text.city.close} initialFocus={restartButton} onClose={onExit}>
-        <dl className="pho-results">
-          <div><dt>{copy.completed}</dt><dd>{shift.completed}</dd></div>
-          <div><dt>{copy.failed}</dt><dd>{shift.failed}</dd></div>
-          <div><dt>{copy.satisfaction}</dt><dd>{average}%</dd></div>
-          <div><dt>{copy.coins}</dt><dd>{shift.coins + (result?.bonus ?? 0)}</dd></div>
-        </dl>
-        {result && <>
-          <p className="pho-rating">
-            <strong>{shift.abandoned ? copy.endedEarly : result.stars ? <PhoStars count={result.stars} label={copy.stars(result.stars)} /> : copy.missedGoals}</strong>
-            {result.best > 0 && <span>{copy.bestStars(result.best)}</span>}
-            {result.bonus > 0 && <b>{copy.bonusEarned(result.bonus)}</b>}
-          </p>
-          <div className="pho-sheet-actions" onKeyDown={navigatePhoMenu}>
-            {nextLevel && <button ref={restartButton} data-pho-option type="button" className="primary"
-              onClick={() => restart(nextLevel)}>{copy.nextLevel}</button>}
-            <button ref={nextLevel ? undefined : restartButton} data-pho-option type="button"
-              className={nextLevel ? 'city-talk' : 'primary'} onClick={() => restart()}>{copy.retry}</button>
-            <button data-pho-option type="button" className="city-talk" onClick={onExit}>{copy.leave}</button>
-          </div>
-        </>}
+      <Sheet open={finished && (!!result || shift.tutorial === 'ready')}
+        title={shift.tutorial ? copy.tutorialDone : copy.levelResult(shift.level.id)}
+        closeLabel={text.city.close} initialFocus={restartButton} onClose={() => onExit(true)}>
+        {shift.tutorial ? <p>{copy.lessonReady}</p> : (
+          <dl className="pho-results">
+            <div><dt>{copy.completed}</dt><dd>{shift.completed}</dd></div>
+            <div><dt>{copy.impatient}</dt><dd>{shift.impatient}</dd></div>
+            <div><dt>{copy.satisfaction}</dt><dd>{average}%</dd></div>
+            <div><dt>{copy.coins}</dt><dd>{shift.coins + (result?.bonus ?? 0)}</dd></div>
+          </dl>
+        )}
+        {result && <p className="pho-rating">
+          {resultMessage ? <strong>{resultMessage}</strong> : <PhoStars count={result.stars} label={copy.stars(result.stars)} />}
+          {result.best > 0 && <span>{copy.bestStars(result.best)}</span>}
+          {result.bestScore > 0 && <span>{copy.bestServed(result.bestScore)}</span>}
+          {shift.cancelled > 0 && <span>{copy.cancelled(shift.cancelled)}</span>}
+          {result.bonus > 0 && <b>{copy.bonusEarned(result.bonus)}</b>}
+        </p>}
+        <div className="pho-sheet-actions" onKeyDown={navigatePhoMenu}>
+          {nextLevel && <button ref={restartButton} data-pho-option type="button" className="primary"
+            onClick={() => restart(nextLevel)}>{copy.nextLevel}</button>}
+          <button ref={nextLevel ? undefined : restartButton} data-pho-option type="button"
+            className={nextLevel ? 'city-talk' : 'primary'} onClick={() => restart()}>{copy.retry}</button>
+          <button data-pho-option type="button" className="city-talk" onClick={() => onExit(true)}>{copy.backToLevels}</button>
+          <button data-pho-option type="button" className="city-talk" onClick={() => onExit()}>{copy.leave}</button>
+        </div>
       </Sheet>
     </>
   )

@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { route } from './walkmap'
 import { phoLevels } from './phoLevels'
 
-const stressLevel = { ...phoLevels[0], arrivalMs: 8_000, patienceMs: 46_000 }
-const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel)
+const stressLevel = { ...phoLevels[0], mode: 'timed', target: 99, durationMs: 300_000, spawnMs: [8_000, 8_000], patienceMs: 46_000 } as const
+const fixedRandom = () => 0.5
+const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel, fixedRandom)
 import {
   advancePhoShift, closePhoShift, discardPhoBowl, nearbyPhoTarget, noodleQuality, phoAverageSatisfaction,
-  phoCashier, phoCoinDelta, phoEatMs, phoKitchen, phoQueueSlots, phoShiftMs, phoStart, phoTables,
+  phoCashier, phoCoinDelta, phoEatMs, phoKitchen, phoQueueSlots, phoStart, phoTables,
   startPhoShift as startConfiguredPhoShift, usePhoStation, type PhoShift,
 } from './phoShift'
 
@@ -132,7 +133,7 @@ describe('Cô Mike’s shift', () => {
     advancePhoShift(shift, 2_000)
     const guest = shift.customers[0]!
     advancePhoShift(shift, guest.since + shift.level.patienceMs)
-    expect(shift.failed).toBe(1)
+    expect(shift.impatient).toBe(1)
     expect(shift.departing).toBe(guest)
     expect(guest.phase).toBe('leaving')
     advancePhoShift(shift, shift.trafficUntil)
@@ -142,24 +143,37 @@ describe('Cô Mike’s shift', () => {
 
   it('closes at five minutes and lets a late bowl pay before results', () => {
     const shift = startPhoShift()
-    advancePhoShift(shift, phoShiftMs - 4_300)
+    advancePhoShift(shift, stressLevel.durationMs - 4_300)
     const table = shift.customers.findIndex((guest) => guest?.phase === 'waiting')
     expect(table).toBeGreaterThanOrEqual(0)
     cook(shift, table)
-    advancePhoShift(shift, phoShiftMs - 1)
+    advancePhoShift(shift, stressLevel.durationMs - 1)
     expect(usePhoStation(shift, table)).toBe(true)
     const payment = shift.customers[table]!.due
-    advancePhoShift(shift, phoShiftMs)
-    expect(shift).toMatchObject({ closing: true, finished: false, coins: 0 })
+    advancePhoShift(shift, stressLevel.durationMs)
+    expect(shift).toMatchObject({ closing: 'expiry', finished: false, coins: 0 })
     expect(usePhoStation(shift, 'noodles')).toBe(false)
-    advancePhoShift(shift, phoShiftMs + 60_000)
+    advancePhoShift(shift, stressLevel.durationMs + 60_000)
     expect(shift).toMatchObject({ finished: true, coins: payment, completed: 1 })
     expect(shift.customers).toEqual([null, null, null])
     expect(shift.queue).toEqual([])
-    const failed = shift.failed
+    const impatient = shift.impatient
     closePhoShift(shift)
-    advancePhoShift(shift, phoShiftMs + 120_000)
-    expect(shift).toMatchObject({ coins: payment, failed })
+    advancePhoShift(shift, stressLevel.durationMs + 120_000)
+    expect(shift).toMatchObject({ coins: payment, impatient })
+  })
+
+  it('closes at delivery on the last target bowl and settles it while cancelling other orders', () => {
+    const shift = startConfiguredPhoShift(false, { ...phoLevels[0], mode: 'target', durationMs: null, target: 1,
+      group: [2, 2] }, fixedRandom)
+    advancePhoShift(shift, 5_000)
+    cook(shift, 0)
+    expect(usePhoStation(shift, 0)).toBe(true)
+    expect(shift).toMatchObject({ closing: 'goal', completed: 1, impatient: 0, cancelled: 1, coins: 0 })
+    expect(usePhoStation(shift, 'noodles')).toBe(false)
+    advancePhoShift(shift, 40_000)
+    expect(shift).toMatchObject({ closing: 'goal', finished: true, impatient: 0, cancelled: 1 })
+    expect(shift.coins).toBeGreaterThan(0)
   })
 
   it('drains early close once, keeps presentation stable across time steps, and resets cleanly', () => {
@@ -178,7 +192,7 @@ describe('Cô Mike’s shift', () => {
     expect(stepwise).toEqual(jumped)
     expect(jumped.finished).toBe(true)
     expect(jumped.coins).toBeGreaterThan(0)
-    expect(startPhoShift()).toMatchObject({ completed: 0, failed: 0, coins: 0 })
+    expect(startPhoShift()).toMatchObject({ completed: 0, impatient: 0, coins: 0 })
   })
 
   it('keeps valid interaction points reachable and lets the player discard a carried bowl', () => {

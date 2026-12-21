@@ -32,8 +32,10 @@ type CityUiProps = {
   quest: QuestState
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
-  onPhoShift?: (level: PhoLevel) => void
+  onPhoShift?: (level: PhoLevel | null) => void
   phoStars?: readonly number[]
+  phoScores?: readonly number[]
+  initialPhoLevels?: boolean
   onAdvance: (step: QuestStepId) => void
   onWish: () => void
   onFish: (xu: number) => void
@@ -57,14 +59,15 @@ type CityUiProps = {
 }
 
 export function CityUi({
-  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, phoStars = [], onAdvance, onWish, onFish,
+  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, phoStars = [], phoScores = [], initialPhoLevels = false, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
   text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
-  const [choosingPhoLevel, setChoosingPhoLevel] = useState(false)
+  const [choosingPhoLevel, setChoosingPhoLevel] = useState(initialPhoLevels)
+  const previousStop = useRef(stop)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
@@ -102,6 +105,8 @@ export function CityUi({
   }, [stop, chrome])
 
   useEffect(() => {
+    if (previousStop.current === stop && initialPhoLevels && stop === 'pho') return
+    previousStop.current = stop
     onOverlay(null)
     setChoosingPhoLevel(false)
     setPhoChosen(null); setPhoAte(false)
@@ -323,7 +328,7 @@ export function CityUi({
         initialFocus={stop === 'pho' && onPhoShift ? phoStartButton : undefined}
         badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon /> {wallet.xu} Xu</span>}>
         {pickPhoLevel && onPhoShift ? (
-          <PhoLevelPicker copy={text.phoShift} stars={phoStars} onStart={onPhoShift} />
+          <PhoLevelPicker copy={text.phoShift} stars={phoStars} scores={phoScores} onStart={onPhoShift} />
         ) : <>
           {stop === 'grocery' && (
             <>
@@ -375,7 +380,7 @@ export function CityUi({
           {stop === 'pho' && onPhoShift && (
             <div className="pho-entry">
               <p>{text.phoShift.intro}</p>
-              <button ref={phoStartButton} className="primary" type="button" onClick={() => setChoosingPhoLevel(true)}>{text.phoShift.start} <kbd>{text.phoShift.keys.confirm}</kbd></button>
+              <button ref={phoStartButton} className="primary" type="button" onClick={() => setChoosingPhoLevel(true)}>{text.phoShift.chooseLevel} <kbd>{text.phoShift.keys.confirm}</kbd></button>
             </div>
           )}
 

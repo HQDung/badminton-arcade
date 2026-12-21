@@ -18,27 +18,37 @@ export function PhoStars({ count, label }: { count: number; label: string }) {
   return <span role="img" aria-label={label} className="pho-star-mark">{'★'.repeat(count)}{'☆'.repeat(3 - count)}</span>
 }
 
-export function PhoLevelPicker({ copy, stars, onStart }: {
-  copy: Copy['phoShift']; stars: readonly number[]; onStart: (level: PhoLevel) => void
+export function PhoLevelPicker({ copy, stars, scores, onStart }: {
+  copy: Copy['phoShift']; stars: readonly number[]; scores: readonly number[]; onStart: (level: PhoLevel | null) => void
 }) {
   const preferred = useRef<HTMLButtonElement>(null)
   const lastUnlocked = phoLevels.filter(({ id }) => phoLevelUnlocked(id, stars)).at(-1)?.id
-  useEffect(() => { preferred.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => preferred.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
   return (
     <ol className="pho-levels" onKeyDown={navigatePhoMenu}>
+      <li><button type="button" className="pho-level-card" data-pho-option onClick={() => onStart(null)}>
+        <strong>{copy.tutorial}</strong><span>{copy.tutorialDetails}</span>
+      </button></li>
       {phoLevels.map((level) => {
         const unlocked = phoLevelUnlocked(level.id, stars)
         const best = stars[level.id - 1] ?? 0
+        const score = scores[level.id - 1] ?? 0
         return (
           <li key={level.id}>
             <button type="button" className="pho-level-card" data-pho-option disabled={!unlocked}
               aria-current={level.id === lastUnlocked ? 'step' : undefined}
               ref={level.id === lastUnlocked ? preferred : undefined} onClick={() => onStart(level)}>
-              <strong>{copy.level(level.id)}</strong>
+              <strong>{copy.namedLevel(level.id, copy.levelNames[level.id - 1])}</strong>
               <span className="pho-level-state">{unlocked ? (best ? <PhoStars count={best} label={copy.stars(best)} /> : copy.available) : copy.locked}</span>
-              <span>{copy.objectives(level.served, level.satisfaction)}</span>
+              <span>{copy.modes[level.mode]} · {level.mode === 'rush' ? copy.rushGoals(...level.thresholds) : copy.serveGoal(level.target)}
+                {level.durationMs !== null && ' · ' + copy.limitTime(level.durationMs / 1000)}</span>
               <small>{best ? copy.bonusClaimed(level.bonus) : copy.firstBonus(level.bonus)}</small>
+              {level.impatienceLimit && <span>{copy.impatienceGoal(level.impatienceLimit)}</span>}
+              {score > 0 && <small className="pho-best-score">{copy.bestServed(score)}</small>}
             </button>
           </li>
         )

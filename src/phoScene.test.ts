@@ -17,8 +17,8 @@ import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoCashier, phoCoinDel
 import { route } from './walkmap'
 import { phoLevels } from './phoLevels'
 
-const stressLevel = { ...phoLevels[0], arrivalMs: 8_000, patienceMs: 46_000 }
-const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel)
+const stressLevel = { ...phoLevels[0], mode: 'timed', target: 99, durationMs: 300_000, spawnMs: [8_000, 8_000], patienceMs: 46_000 } as const
+const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel, () => 0.5)
 
 it('walks a voxel customer from the door to a stool, poses them eating and walks them back out', () => {
   const engine = new NullEngine()
@@ -233,7 +233,7 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
     const practice = startPhoShift(true)
     advancePhoShift(practice, 6 * 60_000)
     cookAndServe(practice, 'Enter')
-    expect(practice).toMatchObject({ tutorial: 'ready', coins: 0, completed: 0, failed: 0 })
+    expect(practice).toMatchObject({ tutorial: 'ready', coins: 0, completed: 0, impatient: 0 })
     expect(coin.isEnabled()).toBe(false)
     expect(phoCommand('Enter', false, false, false)).toBe('context')
 

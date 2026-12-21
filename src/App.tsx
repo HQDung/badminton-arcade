@@ -1,5 +1,5 @@
 import type { PhoShift } from './phoShift'
-import { phoLevelUnlocked, type PhoLevel } from './phoLevels'
+import { phoLevels, phoLevelUnlocked, type PhoLevel } from './phoLevels'
 import { readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
 import { isPhoEnter } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
@@ -268,8 +268,9 @@ export function App() {
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
-  const [phoLevel, setPhoLevel] = useState<PhoLevel | null>(null)
-  const phoActive = phoLevel !== null
+  const [phoRun, setPhoRun] = useState<{ level: PhoLevel; tutorial: boolean } | null>(null)
+  const [returnToPhoLevels, setReturnToPhoLevels] = useState(false)
+  const phoActive = phoRun !== null
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
   const [wallet, setWallet] = useState(() => readPhoWallet(readSetting(xuStorageKey)))
   const [owned, setOwned] = useState<Owned>(() => {
@@ -299,6 +300,9 @@ export function App() {
   const [walletOpen, setWalletOpen] = useState(false)
   const [clubOpen, setClubOpen] = useState(false)
   const [cityOverlay, setCityOverlay] = useState<'shop' | 'board' | null>(null)
+  useEffect(() => {
+    if (returnToPhoLevels && cityOverlay !== 'shop') setReturnToPhoLevels(false)
+  }, [returnToPhoLevels, cityOverlay])
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
@@ -612,7 +616,7 @@ export function App() {
   useEffect(() => {
     if (!walking && phoActive) {
       controller.current?.leavePhoShift()
-      setPhoLevel(null)
+      setPhoRun(null)
     }
   }, [walking, phoActive])
 
@@ -907,19 +911,22 @@ export function App() {
     releaseLobbyLook()
   }
 
-  function startPhoService(level: PhoLevel) {
-    if (phoActive || !phoLevelUnlocked(level.id, walletRef.current.phoStars) || !controller.current?.enterPhoShift()) return
+  function startPhoService(level: PhoLevel | null) {
+    if (phoActive || (level && !phoLevelUnlocked(level.id, walletRef.current.phoStars)) || !controller.current?.enterPhoShift()) return
     stopPhoInput()
     controller.current.phoSound('interact')
     finishOnboard()
     setCityOverlay(null)
-    setPhoLevel(level)
+    setReturnToPhoLevels(false)
+    setPhoRun({ level: level ?? phoLevels[0], tutorial: !level })
   }
 
-  function leavePhoService() {
+  function leavePhoService(back = false) {
     stopPhoInput()
     controller.current?.leavePhoShift()
-    setPhoLevel(null)
+    setReturnToPhoLevels(back)
+    if (back) setCityOverlay('shop')
+    setPhoRun(null)
   }
 
   function updateRacePrefs(next: RacePrefs) {
@@ -2212,6 +2219,7 @@ export function App() {
               onOverlay={setCityOverlay}
               onBuy={handleBuyItem}
               onPhoShift={startPhoService} phoStars={wallet.phoStars}
+              phoScores={wallet.phoScores} initialPhoLevels={returnToPhoLevels}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
               onWish={() => { handleSpend(1); awardStamp('wish') }}
@@ -2221,8 +2229,8 @@ export function App() {
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
               stamps={stampBook} />}
-            {phoLevel && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu}
-              level={phoLevel} practice={wallet.phoStars[0] === 0} onFinish={finishPhoLevel}
+            {phoRun && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu}
+              level={phoRun.level} practice={phoRun.tutorial} onFinish={finishPhoLevel}
               onExit={leavePhoService} onBlockInput={stopPhoInput} />}
             {showLobbyChrome && !trip && !inHall && !onDeck && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>
