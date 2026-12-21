@@ -4,6 +4,41 @@ import { encodeAppearance, randomAppearance } from '../characterAppearance'
 import { connectClub } from './clubClient'
 import type { ClubPlayerSnapshot, ClubPose } from './clubProtocol'
 
+it('shares an existing DJ on join, keeps music through pose changes, and removes stopped or departed DJs', async () => {
+  const server = await createPvpServer({ port: 0, host: '127.0.0.1' })
+  const status = vi.fn()
+  const error = vi.fn()
+  const ownMusic = vi.fn()
+  const events = { arrive: vi.fn(), pose: () => undefined, sync: vi.fn(), status, error }
+  let pose: ClubPose | undefined
+  const host = connectClub({ type: 'club_create', name: 'Alex' }, { ...events, pose: () => pose, ownMusic }, server.url)
+  let guest: ReturnType<typeof connectClub> | undefined
+  try {
+    await vi.waitFor(() => expect(status).toHaveBeenCalledOnce())
+    const track = { videoId: 'abcdefghijk', startSec: 70, endSec: 80, title: 'Song', volume: 50, playing: true }
+    host.music(track)
+    await vi.waitFor(() => expect(ownMusic).toHaveBeenCalledWith(expect.objectContaining(track)))
+    const code = status.mock.calls[0][0].code
+    let peers: ClubPlayerSnapshot[] = []
+    guest = connectClub({ type: 'club_join', name: 'Linh', code },
+      { ...events, sync: players => { peers = players } }, server.url)
+    await vi.waitFor(() => expect(peers[0]?.music).toMatchObject(track))
+    guest.music({ ...track, title: 'Second DJ' })
+    await vi.waitFor(() => expect(events.sync.mock.lastCall?.[0][0]?.music?.title).toBe('Second DJ'))
+    pose = { x: 6, z: 32, moving: true, yaw: 0, action: 'idle' }
+    await vi.waitFor(() => expect(peers[0]).toMatchObject({ x: 6, music: track }))
+    host.music(null)
+    await vi.waitFor(() => expect(peers[0].music).toBeNull())
+    guest()
+    await vi.waitFor(() => expect(events.sync.mock.lastCall?.[0]).toEqual([]))
+    expect(error).not.toHaveBeenCalled()
+  } finally {
+    guest?.()
+    host()
+    await server.close()
+  }
+})
+
 it('joins through /ws/club, mirrors movement and juice once per change, and reconnects', async () => {
   const server = await createPvpServer({ port: 0, host: '127.0.0.1' })
   const paths: string[] = []

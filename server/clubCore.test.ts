@@ -31,6 +31,34 @@ function setup() {
 
 afterEach(() => { vi.useRealTimers() })
 
+it('stamps each DJ separately, preserves the beat on gain changes and clears disconnected music immediately', () => {
+  vi.useFakeTimers()
+  const { client, first, join, joined } = setup()
+  const other = client()
+  other.send(join)
+  const track = { type: 'club_music_set', videoId: 'abcdefghijk', startSec: 2, endSec: 5,
+    title: 'Music', volume: 50, playing: true, startedAtMs: 0 }
+  const count = other.messages.length
+  for (const invalid of [{ videoId: '../' }, { volume: 101 }, { startSec: 4 }]) first.send({ ...track, ...invalid })
+  expect(other.messages).toHaveLength(count)
+  const start = Date.now()
+  first.send(track)
+  expect(other.last()).toMatchObject({ type: 'club_player_music', playerId: joined.selfId, music: { startedAtMs: start } })
+  vi.advanceTimersByTime(500)
+  first.send({ ...track, volume: 35 })
+  expect(first.last()).toMatchObject({ music: { startedAtMs: start, volume: 35 } })
+  other.send({ ...track, videoId: 'ABCDEFGHIJK' })
+  const late = client()
+  late.send({ ...join, name: 'Late' })
+  expect(late.last()).toMatchObject({ players: [
+    { music: { startedAtMs: start } }, { music: { startedAtMs: start + 500 } }, { music: null },
+  ] })
+  first.close()
+  expect(late.messages[1]).toMatchObject({ type: 'club_player_music', music: null, playerId: joined.selfId })
+  other.send({ type: 'club_music_stop' })
+  expect(late.last()).toMatchObject({ type: 'club_player_music', music: null })
+})
+
 it('validates room and name, rejects case variants and caps membership at eight', () => {
   const { client, join, first } = setup()
   const guest = client()

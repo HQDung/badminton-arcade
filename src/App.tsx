@@ -2367,7 +2367,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {clubMounted && (
           <LazyChunk load={loadClubSession} text={text}>
             {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={handleClubSheet} chip={!roomChipPeer} />}
+              onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}

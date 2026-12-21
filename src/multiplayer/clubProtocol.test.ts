@@ -4,6 +4,23 @@ import {
   parseClubClientMessage, parseClubServerMessage,
 } from './clubProtocol'
 
+it('validates music both ways and strips sender-supplied clocks and player IDs', () => {
+  const track = { videoId: 'abcdefghijk', title: 'Club', startSec: 70, endSec: 80, playing: true, volume: 50 }
+  const set = { type: 'club_music_set', ...track }
+  expect(parseClubClientMessage(JSON.stringify({ ...set, startedAtMs: 42, playerId: 'other' }))).toEqual(set)
+  expect(parseClubClientMessage(JSON.stringify({ ...set, title: '  Club\n Live  ' })))
+    .toEqual({ ...set, title: 'Club Live' })
+  expect(parseClubClientMessage('{"type":"club_music_stop"}')).toEqual({ type: 'club_music_stop' })
+  const event = { type: 'club_player_music', playerId: 'dj', music: { ...track, startedAtMs: 1234 } }
+  expect(parseClubServerMessage(JSON.stringify(event))).toEqual(event)
+  expect(parseClubServerMessage(JSON.stringify({ ...event, music: track }))).toBeNull()
+  for (const bad of [{ videoId: 'short' }, { videoId: 'abcdefghij!' }, { title: '' }, { playing: 1 },
+    { volume: -1 }, { volume: 101 }, { endSec: 71 }, { startSec: -1 }, { endSec: 1e10 }]) {
+    expect(parseClubClientMessage(JSON.stringify({ ...set, ...bad }))).toBeNull()
+    expect(parseClubServerMessage(JSON.stringify({ ...event, music: { ...event.music, ...bad } }))).toBeNull()
+  }
+})
+
 it('accepts only whole 4 to 6 character codes from the shared alphabet', () => {
   expect(normalizeClubCode(' ab2c ')).toBe('AB2C')
   expect(['ABCD', 'AB2CD', 'ABCD89'].every(isValidClubCode)).toBe(true)

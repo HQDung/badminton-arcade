@@ -1,5 +1,6 @@
 import { normalizePresenceLook } from '../characterAppearance.ts'
 import { ROOM_CODE_ALPHABET } from './protocol.ts'
+import { maxMusicDuration, validateTrimRange, videoIdPattern } from '../musicMath.ts'
 
 export const CLUB_MAX_PLAYERS = 8
 export const CLUB_CODE_MIN = 4
@@ -18,14 +19,21 @@ export const clubErrors = {
 export type ClubPose = {
   x: number; z: number; yaw: number; moving: boolean; action: 'idle' | 'sipJuice'; sipSeq?: number; look?: string | null
 }
-export type ClubPlayerSnapshot = ClubPose & { playerId: string; name: string }
+export type MusicClip = {
+  videoId: string; title: string; startSec: number; endSec: number; volume: number; playing: boolean
+}
+export type ClubMusicState = MusicClip & { startedAtMs: number }
+export type ClubPlayerSnapshot = ClubPose & { playerId: string; name: string; music: ClubMusicState | null }
 export type ClubClientMessage =
   | { type: 'club_create'; name: string }
   | { type: 'club_join'; code: string; name: string; reconnectToken?: string }
   | { type: 'club_leave' }
+  | ({ type: 'club_music_set' } & MusicClip)
+  | { type: 'club_music_stop' }
   | ({ type: 'club_state' } & ClubPose)
 export type ClubServerMessage =
-  | { type: 'club_joined'; code: string; selfId: string; reconnectToken: string; players: ClubPlayerSnapshot[] }
+  | { type: 'club_joined'; code: string; selfId: string; reconnectToken: string; players: ClubPlayerSnapshot[]; serverNow?: number }
+  | { type: 'club_player_music'; playerId: string; music: ClubMusicState | null }
   | { type: 'club_player_joined'; player: ClubPlayerSnapshot }
   | { type: 'club_player_left'; playerId: string }
   | ({ type: 'club_player_state'; playerId: string } & ClubPose)
@@ -55,13 +63,33 @@ function pose(m: Record<string, unknown>): ClubPose | null {
   const look = normalizePresenceLook(m.look)
   return { x, z, yaw, moving, action, sipSeq, ...(look !== undefined && { look }) }
 }
+function clip(m: Record<string, unknown>): MusicClip | null {
+  const { videoId, title, startSec, endSec, volume, playing } = m
+  const cleanTitle = typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : ''
+  if (typeof videoId !== 'string' || !videoIdPattern.test(videoId) ||
+      !cleanTitle || cleanTitle.length > 160 ||
+      typeof startSec !== 'number' || typeof endSec !== 'number' ||
+      !validateTrimRange(startSec, endSec, maxMusicDuration) ||
+      typeof volume !== 'number' || !Number.isInteger(volume) || volume < 0 || volume > 100 ||
+      typeof playing !== 'boolean') return null
+  return { videoId, title: cleanTitle, startSec, endSec, volume, playing }
+}
+
+function validMusic(value: unknown): value is ClubMusicState | null {
+  if (value === null) return true
+  if (!value || typeof value !== 'object') return false
+  const m = value as Record<string, unknown>
+  return Number.isSafeInteger(m.startedAtMs) && Number(m.startedAtMs) >= 0 && !!clip(m)
+}
+
 function player(value: unknown): ClubPlayerSnapshot | null {
   if (!value || typeof value !== 'object') return null
   const m = value as Record<string, unknown>
   if (typeof m.playerId !== 'string' || typeof m.name !== 'string' || !isValidPlayerName(m.name) ||
       m.action === undefined) return null
+  if (m.music !== undefined && !validMusic(m.music)) return null
   const state = pose(m)
-  return state && { ...state, playerId: m.playerId, name: m.name }
+  return state && { ...state, playerId: m.playerId, name: m.name, music: (m.music ?? null) as ClubMusicState | null }
 }
 
 // Keep invalid name/code strings for the engine to return field-specific errors.
@@ -69,6 +97,11 @@ export function parseClubClientMessage(raw: string): ClubClientMessage | null {
   const m = decode(raw)
   const { type, reconnectToken } = m
   if (type === 'club_leave') return { type }
+  if (type === 'club_music_stop') return { type }
+  if (type === 'club_music_set') {
+    const music = clip(m)
+    return music && { type, ...music }
+  }
   if (type === 'club_state') {
     const state = pose(m)
     return state && { type, ...state }
@@ -87,21 +120,21 @@ export function parseClubServerMessage(raw: string): ClubServerMessage | null {
   if (type === 'club_joined' && typeof code === 'string' && isValidClubCode(code) &&
       typeof selfId === 'string' && typeof reconnectToken === 'string' && Array.isArray(players) &&
       players.length <= CLUB_MAX_PLAYERS) {
+    if (m.serverNow !== undefined && (typeof m.serverNow !== 'number' || !Number.isSafeInteger(m.serverNow))) return null
     const snapshots = players.map(player)
-    if (snapshots.every(snapshot => snapshot !== null) && snapshots.some(p => p.playerId === selfId)) {
-      return { type, code, players: snapshots, reconnectToken, selfId }
-    }
+    if (snapshots.every(snapshot => snapshot !== null) && snapshots.some(p => p.playerId === selfId))
+      return { type, code, players: snapshots, reconnectToken, selfId,
+        ...(typeof m.serverNow === 'number' && { serverNow: m.serverNow }) }
   }
-  if (type === 'club_player_joined') {
-    const snapshot = player(m.player)
-    return snapshot && { type, player: snapshot }
-  }
+  if (type === 'club_player_music' && typeof playerId === 'string' && validMusic(m.music))
+    return { type, playerId, music: m.music }
+  const joined = type === 'club_player_joined' ? player(m.player) : null
+  if (joined) return { type: 'club_player_joined', player: joined }
   if (type === 'club_player_left' && typeof playerId === 'string') return { type, playerId }
   if (type === 'club_player_state' && typeof playerId === 'string') {
     const state = pose(m)
     return state && { type, playerId, ...state }
   }
-  // Keep unknown error codes with the server sentence so the client can fall back to it.
   if (type === 'club_error' && typeof code === 'string' && code.length > 0 &&
       typeof m.message === 'string') return { type, code, message: m.message }
   return null
