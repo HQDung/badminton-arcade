@@ -810,6 +810,32 @@ const en = {
     },
   },
 
+  music: {
+    action: 'Play music',
+    muteOthers: 'Mute others',
+    unmuteOthers: 'Unmute others',
+    title: 'Play music',
+    close: 'Close',
+    link: 'YouTube link',
+    placeholder: 'Paste link or video ID',
+    fetch: 'Fetch',
+    loading: 'Loading…',
+    start: 'Start',
+    end: 'End',
+    timeHint: 'mm:ss',
+    loop: (duration: string) => `Loop · ${duration}`,
+    invalidTrim: 'Choose at least 2 seconds within the song, using mm:ss.',
+    volume: 'Volume',
+    muted: 'Sound is off. Turn it on in the game settings to listen.',
+    deviceVolume: 'On iOS, use the device volume. Distant DJs are muted.',
+    play: 'Play',
+    stop: 'Stop',
+    invalidLink: 'Enter a YouTube link or an 11-character video ID.',
+    fetchFailed: 'Could not load this video. Check your connection or try another YouTube link.',
+    remoteFailed: 'A room track could not be played.',
+    unlock: 'Tap to unmute room music',
+  },
+
   // --- Endless Abyss -------------------------------------------------------
   endless: {
     title: 'Endless Abyss',

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { GameController } from './court'
+import { MusicControls, type MusicHandle } from './MusicControls'
 import { connectClub, type ClubFailure, type ClubStatus } from './multiplayer/clubClient'
 import { clubErrorText, copyFor, defaultLocale, type Copy } from './i18n'
 import {
@@ -13,8 +14,9 @@ function savedName() {
   try { return localStorage.getItem(nameKey) ?? '' } catch { return '' }
 }
 
-export function ClubSession({ controller, visible, sheet = false, chip = true, onSheet, text = copyFor[defaultLocale] }: {
-  controller: RefObject<GameController | null>; visible: boolean
+export function ClubSession({ controller, visible, muted = false, sheet = false, chip = true, onSheet,
+  text = copyFor[defaultLocale] }: {
+  controller: RefObject<GameController | null>; visible: boolean; muted?: boolean
   /** The walking HUD may show the room chip (set false while another room owns the chip slot). */
   chip?: boolean
   /** True while the shell lets the club dialog own the screen. */
@@ -25,7 +27,8 @@ export function ClubSession({ controller, visible, sheet = false, chip = true, o
 }) {
   const [invite] = useState(() => new URLSearchParams(location.search).get('club'))
   const nameInput = useRef<HTMLInputElement>(null)
-  const disconnect = useRef<() => void>(undefined)
+  const disconnect = useRef<ReturnType<typeof connectClub> | undefined>(undefined)
+  const music = useRef<MusicHandle>(null)
   const [open, setOpen] = useState(invite !== null)
   const [join, setJoin] = useState(invite !== null)
   const [code, setCode] = useState(normalizeClubCode(invite ?? ''))
@@ -36,7 +39,7 @@ export function ClubSession({ controller, visible, sheet = false, chip = true, o
   const [status, setStatus] = useState<ClubStatus>()
   const [copy, setCopy] = useState('')
 
-  useEffect(() => () => disconnect.current?.(), [])
+  useEffect(() => () => { disconnect.current?.(); music.current?.stop() }, [])
   useEffect(() => { onSheet?.(open) }, [open])
   useEffect(() => () => onSheet?.(false), [])
   // Only the club sheet (not a higher sheet) may show the dialog. An invite
@@ -60,6 +63,8 @@ export function ClubSession({ controller, visible, sheet = false, chip = true, o
   }, [copy])
 
   function leave() {
+    music.current?.stop()
+    music.current?.room([])
     disconnect.current?.()
     disconnect.current = undefined
     setStatus(undefined)
@@ -81,10 +86,14 @@ export function ClubSession({ controller, visible, sheet = false, chip = true, o
       pose: () => controller.current?.club.getLocalPlayerPose(),
       arrive: spot => controller.current?.club.arrive(spot),
       sync: players => controller.current?.club.syncRemotePlayers(players),
+      tracks: players => music.current?.room(players),
+      ownMusic: track => music.current?.acknowledge(track),
       status: next => {
+        if (next.reconnecting) music.current?.stop()
         setStatus(next)
         if (joined) return
         joined = true
+        music.current?.share()
         setCode(next.code)
         setBusy(false)
         setOpen(false)
@@ -93,6 +102,7 @@ export function ClubSession({ controller, visible, sheet = false, chip = true, o
         try { localStorage.setItem(nameKey, display) } catch { /* Storage is optional. */ }
       },
       error: failure => {
+        music.current?.stop()
         setBusy(false)
         setStatus(undefined)
         setError(failure)
@@ -121,6 +131,8 @@ export function ClubSession({ controller, visible, sheet = false, chip = true, o
   const showChip = chip && (visible || open || sheet)
 
   return <>
+    <MusicControls ref={music} controller={controller} visible={visible && !open} muted={muted}
+      send={track => disconnect.current?.music(track)} text={text} />
     {showChip && <div className={`room-chip-wrap${open && sheet ? ' room-chip-quiet' : ''}`}>
       {status ? (
         <button type="button" className="room-chip" data-in-room="true"
