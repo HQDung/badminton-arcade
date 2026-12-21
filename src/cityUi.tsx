@@ -1,52 +1,67 @@
-import { useEffect, useState } from 'react'
-import { arcadeGames, type ArcadeGame } from './ArcadeHub'
+import { useEffect, useRef, useState } from 'react'
+import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
+import { Sheet } from './Sheet'
+import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  anhTiGreetings, fishRingProgress, foodGreetings, foodItems, groceryItems, groupStopsForMap,
-  beatTap, harvestAllowed, marketGreetings, marketItems, npcLine, npcRoster, phoMenu, smashTap, stageBeats, vegetableReward,
-  questChipText, questSteps, randomWish, stampCount, stampLabels, stampOrder,
-  type NpcId, type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId,
-  type ShopItem, type StampId, type Wallet,
+  fishRingProgress, foodItems, groceryItems,
+  beatTap, harvestAllowed, itemName, marketItems, npcLine, phoMenu, smashTap, stageBeats, vegetableReward,
+  questRewardXu, questSteps, randomWish, stampIds, stampsComplete,
+  type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
+  type ShopItem, type StampBook, type StampId, type Wallet,
 } from './cityGame'
-
-const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau']
-const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay'])
+import { shopStops, activityStops, npcStops } from './cityStops'
 
 type CityUiProps = {
   stop: CityStop | null
   wallet: Wallet
   owned: Owned
   quest: QuestState
-  passport: Passport
-  onPlay?: (mode: ArcadeGame) => void
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
   onAdvance: (step: QuestStepId) => void
-  onStamp: (id: StampId) => void
   onWish: () => void
   onFish: (xu: number) => void
-  onNavigate: (stop: CityStop) => boolean
-  hideChrome?: boolean
+  /** Hide the stop pill while the App shows a travel pill instead. */
+  suppressPill?: boolean
+  /** Which city sheet App lets through the one-overlay rule; null means none. */
+  overlay?: 'shop' | 'board' | null
+  onOverlay?: (overlay: 'shop' | 'board' | null) => void
+  /** Walking chrome (banner, toast, pill, minigame HUD) may show; hidden during a race or under a sheet. */
+  chrome?: boolean
+  /** The walking world is showing (no race); a race hides the city UI entirely. */
+  visible?: boolean
+  text?: Copy
+  /** The one top toast (App owns it so stamps, quests and stops share it). */
+  onToast?: (text: string) => void
+  onStamp?: (id: StampId) => void
+  /** A bowl of pho was eaten (stamp 'eat'). */
+  onEat?: () => void
+  onStamps?: () => void
+  stamps?: StampBook
+  desktop?: boolean
 }
 
-export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, onPho, onAdvance, onStamp, onWish, onFish, onNavigate, hideChrome }: CityUiProps) {
+export function CityUi({
+  stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
+  suppressPill = false,
+  overlay = null, onOverlay = () => {}, chrome = true, visible = true,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, desktop = false,
+}: CityUiProps) {
   const [banner, setBanner] = useState(false)
-  const [openSheet, setOpenSheet] = useState(false)
   const [greet, setGreet] = useState(0)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
-  const [awake, setAwake] = useState(false)
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
   const [talkTurn, setTalkTurn] = useState(0)
-  const [boardOpen, setBoardOpen] = useState(false)
-  const [passportOpen, setPassportOpen] = useState(false)
-  const [mapOpen, setMapOpen] = useState(false)
-  const [mapError, setMapError] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const toastSeq = useRef(0)
+  function notify(message: string) {
+    if (onToast) onToast(message)
+    else { toastSeq.current += 1; setLocalToast({ text: message, id: toastSeq.current }) }
+  }
+  const [localToast, setLocalToast] = useState<{ text: string; id: number } | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
-  const [busLine, setBusLine] = useState<string | null>(null)
   const [smash, setSmash] = useState(false)
   const [smashProgress, setSmashProgress] = useState(0)
   const [smashLine, setSmashLine] = useState<string | null>(null)
@@ -59,30 +74,48 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
   const [stageBeatsDone, setStageBeatsDone] = useState(0)
   const [stageLine, setStageLine] = useState<string | null>(null)
   const [stageRound, setStageRound] = useState(0)
+  const dialogueRef = useRef<HTMLDivElement>(null)
+  const smashRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const kiteTimerRef = useRef<number | null>(null)
+  const busTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (!stop || npcStops.has(stop)) { setBanner(false); return }
+    if (!chrome || !stop || npcStops.has(stop)) { setBanner(false); return }
     setBanner(true)
-    const id = window.setTimeout(() => setBanner(false), 2000)
+    const id = window.setTimeout(() => setBanner(false), 1600)
     return () => window.clearTimeout(id)
+  }, [stop, chrome])
+
+  useEffect(() => {
+    onOverlay(null)
+    setPhoChosen(null); setPhoAte(false)
+    setTalkTo(null)
   }, [stop])
 
   useEffect(() => {
-    setOpenSheet(false); setPhoChosen(null); setPhoAte(false)
-    setTalkTo(null); setBoardOpen(false)
-  }, [stop])
+    if (!localToast) return
+    const id = window.setTimeout(() => setLocalToast(null), 1800)
+    return () => window.clearTimeout(id)
+  }, [localToast])
 
   useEffect(() => {
-    if (!awake) return
-    const id = window.setTimeout(() => setAwake(false), 180_000)
-    return () => window.clearTimeout(id)
-  }, [awake])
+    if (visible) return
+    if (busTimerRef.current !== null) {
+      window.clearTimeout(busTimerRef.current)
+      busTimerRef.current = null
+    }
+    if (kiteTimerRef.current !== null) {
+      window.clearTimeout(kiteTimerRef.current)
+      kiteTimerRef.current = null
+      setKite(false)
+    }
+  }, [visible])
 
-  useEffect(() => {
-    if (!toast) return
-    const id = window.setTimeout(() => setToast(null), 2200)
-    return () => window.clearTimeout(id)
-  }, [toast])
+  useEffect(() => () => {
+    if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
+    if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
+  }, [])
 
   useEffect(() => {
     if (!smash) return
@@ -98,83 +131,81 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
     return () => window.clearInterval(id)
   }, [stage, stageRound])
 
+  // The dialogue card and the two mini-games stay out of the modal stack;
+  // they take focus when they appear and Esc closes them like any sheet.
+  useEffect(() => {
+    if (!chrome) return
+    if (talkTo && !smash && !stage) dialogueRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [talkTo, chrome])
+  useEffect(() => {
+    if (chrome && smash && !stage) smashRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [smash, chrome])
+  useEffect(() => {
+    if (chrome && stage) stageRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [stage, chrome])
+  useEffect(() => {
+    if (!chrome) return
+    function key(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (document.querySelector('dialog[open]')) return
+      if (stage) { event.preventDefault(); setStage(false) }
+      else if (smash) { event.preventDefault(); setSmash(false) }
+      else if (talkTo) { event.preventDefault(); setTalkTo(null) }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [chrome, stage, smash, talkTo])
+
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
+    'cu-an': 'cu-an', 'cu-tap': 'cu-tap', 'cu-che': 'cu-che',
   }
-  // Where the current quest step happens; the chip walks there on click.
-  const questTarget = quest.done ? undefined : questSteps[Math.min(quest.step, questSteps.length - 1)].place as CityStop
-  // The quest chip and passport button must stay reachable while just walking.
-  const passportUi = (
-    <>
-      {!hideChrome && !quest.done && (
-        <button className="city-quest-chip" type="button" title="Đi tới nơi làm nhiệm vụ" onClick={() => {
-          if (questTarget && !onNavigate(questTarget)) setToast('Chưa có đường tới đó')
-        }}>{questChipText(quest)} →</button>
-      )}
-      {!hideChrome && (
-        <div className="city-topbar-actions">
-          <button className="city-passport-button" type="button" onClick={() => setPassportOpen(true)} aria-label="Mở sổ Bình Minh">
-            📖 {stampCount(passport)}/8
+  function wish() {
+    if (wallet.xu < 1) { setWishText(text.city.wishCost); return }
+    onWish(); setWishText(randomWish(Date.now(), text))
+  }
+
+  const stampBook = stamps
+  const boardSheet = (
+    <Sheet open={overlay === 'board'} onClose={() => onOverlay(null)} title={text.city.board} closeLabel={text.city.close}
+      badge={<span className="city-xu"><CoinIcon /> {wallet.xu} Xu</span>}>
+      <h3 className="city-sheet-heading">{text.city.questIdle}</h3>
+      <ol className="city-quest-list">
+        {questSteps.map((step, index) => (
+          <li key={step.id} data-state={index < quest.step ? 'done' : index === quest.step ? 'active' : 'todo'}>
+            <span className="city-quest-mark" aria-hidden="true">
+              {index < quest.step ? <CheckIcon /> : index === quest.step ? <PlayIcon /> : <DotIcon />}
+            </span>
+            <span>{text.city.quests[step.id]}</span>
+          </li>
+        ))}
+      </ol>
+      {quest.done && <p className="city-quest-done">{text.city.questDone} · +{questRewardXu} Xu</p>}
+      <div className="city-board-actions">
+        <button className="city-wish mode-secondary" type="button" onClick={wish}>{text.city.wish}</button>
+        {stampBook && onStamps && (
+          <button className="city-stamps-link mode-secondary" type="button" onClick={onStamps} data-complete={stampsComplete(stampBook) || undefined}>
+            <StampIcon />
+            <span>{text.city.stamps.entry}</span>
+            <b>{text.city.stamps.count(stampBook.collected.length, stampIds.length)}</b>
           </button>
-          <button className="city-map-button" type="button" onClick={() => { setMapError(null); setMapOpen(true) }} aria-label="Mở bản đồ Bình Minh">
-            🗺️
-          </button>
-        </div>
-      )}
-      {mapOpen && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Bản đồ Bình Minh">
-          <div id="city-map-sheet" className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>Bản đồ Bình Minh</h2>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setMapOpen(false)}>✕</button>
-            </header>
-            {groupStopsForMap(cityStops, cityZones).map((group) => (
-              <section key={group.zone} className="city-map-group">
-                <h3><span className="city-zone-dot" data-zone={group.zone} aria-hidden="true" />{group.label}</h3>
-                {group.stops.map(({ id, stop: place }) => (
-                  <button key={id} className="city-map-row" type="button" onClick={() => {
-                    const ok = onNavigate(id as CityStop)
-                    if (ok) setMapOpen(false)
-                    else setMapError('Chưa có đường tới đó')
-                  }}>
-                    <span className="city-map-name">{place.label}</span>
-                    <span className="city-map-tag">{place.tagline}</span>
-                    <span aria-hidden="true">›</span>
-                  </button>
-                ))}
-              </section>
-            ))}
-            {mapError && <p className="city-npc-line" role="status">{mapError}</p>}
-          </div>
-        </div>
-      )}
-      {passportOpen && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Sổ Bình Minh">
-          <div id="city-passport-sheet" className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>Sổ Bình Minh</h2>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setPassportOpen(false)}>✕</button>
-            </header>
-            <div className="city-passport-grid">
-              {stampOrder.map((id) => {
-                const on = passport.stamps.includes(id)
-                return <div key={id} className="city-stamp" data-on={on}>{on ? '✓' : '○'}<span>{stampLabels[id]}</span></div>
-              })}
-            </div>
-            <p className="city-npc-line">{stampCount(passport)}/8 tem · sưu tầm đủ nhé.</p>
-          </div>
-        </div>
-      )}
-    </>
+        )}
+      </div>
+      {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
+    </Sheet>
   )
-  if (!stop) return passportUi
-  const info = cityStops[stop]
+  if (!visible) return null
+  if (!stop) return boardSheet
+  const info = text.city.stops[stop]
   const npcId = npcStopMap[stop]
   const zone = cityZones[stop]
   const isShop = shopStops.includes(stop)
   const isActivity = activityStops.includes(stop)
-  const close = () => setOpenSheet(false)
-  const npc = talkTo ? npcRoster.find((entry) => entry.id === talkTo) : undefined
+  const openSheet = overlay === 'shop'
+  const boardOpen = overlay === 'board'
+  const close = () => onOverlay(null)
+  const npc = talkTo ? text.city.npc[talkTo] : undefined
+  const pho = phoChosen ? text.city.pho[phoChosen] : undefined
 
   const productList = (items: readonly ShopItem[]) => (
     <div className="city-product-list">
@@ -183,9 +214,9 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
         return (
           <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
             onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
-            <span className="city-product-name">{item.name}</span>
+            <span className="city-product-name">{itemName(item, text)}</span>
             <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
-            <span className="city-product-price" data-short={!afford}>{afford ? `${item.price} Xu` : 'Thiếu Xu'}</span>
+            <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
           </button>
         )
       })}
@@ -194,38 +225,42 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
 
   function openStop() {
     if (stop === 'garden') {
-      onAdvance('flower'); onStamp('flower'); setToast('Cổ vũ thật nhiệt cho các cụ!')
+      notify(text.city.toast.garden)
     } else if (stop === 'park') {
-      onAdvance('kite'); onStamp('park'); setKite(true); setToast('Diều bay cao!')
-      window.setTimeout(() => setKite(false), 3200)
+      onAdvance('kite'); setKite(true); onStamp?.('kite'); notify(text.city.toast.kite)
+      if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
+      kiteTimerRef.current = window.setTimeout(() => { kiteTimerRef.current = null; setKite(false) }, 3200)
     } else if (stop === 'square') {
-      setBoardOpen(true)
+      onOverlay('board')
     } else if (stop === 'bus') {
-      setBusLine('Chờ xe...')
-      window.setTimeout(() => setBusLine('Xe buýt chạy ngang... rồi dừng. Lên thôi!'), 3000)
+      notify(text.city.toast.busWait)
+      if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
+      busTimerRef.current = window.setTimeout(() => { busTimerRef.current = null; notify(text.city.toast.busArrived) }, 3000)
     } else if (stop === 'san-khau') {
       setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
     } else if (stop === 'the-thao') {
       setSmashLine(null); setSmashProgress(0); setSmash(true)
     } else if (stop === 'vuon-rau') {
-      if (!harvestAllowed(lastHarvest, Date.now())) { setToast('Chờ chút nhé'); return }
+      if (!harvestAllowed(lastHarvest, Date.now())) { notify(text.city.toast.cooldown); return }
       setLastHarvest(Date.now())
+      onAdvance('harvest')
       onFish(vegetableReward)
-      setToast(`Hái được rau +${vegetableReward} Xu`)
+      onStamp?.('flower')
+      notify(text.city.toast.harvest(vegetableReward))
     } else {
-      setOpenSheet(true)
+      onOverlay('shop')
     }
   }
 
   function smashNow() {
-    const result = smashTap(smashProgress, Date.now())
+    const result = smashTap(smashProgress, Date.now(), text)
     setSmashLine(result.line)
-    if (result.hit) onFish(2)
+    if (result.hit) { onAdvance('sport'); onFish(2) }
     setSmashRound((round) => round + 1)
   }
 
   function stageNow() {
-    const result = beatTap(stageProgress, stageHits, Date.now())
+    const result = beatTap(stageProgress, stageHits, Date.now(), text)
     const hits = stageHits + (result.hit ? 1 : 0)
     const earned = stageEarned + result.reward
     setStageLine(result.line)
@@ -237,205 +272,167 @@ export function CityUi({ stop, wallet, owned, quest, passport, onPlay, onBuy, on
     setStageRound((round) => round + 1)
     if (beats >= stageBeats) {
       setStage(false)
-      setToast(`Sân khấu: ${hits}/${stageBeats} nhịp · +${earned} Xu`)
+      onAdvance('stage')
+      notify(text.city.toast.stage(hits, stageBeats, earned))
     }
   }
 
-  function wish() {
-    if (wallet.xu < 1) { setWishText('Cần 1 Xu để thả xuống hồ.'); return }
-    onWish(); onStamp('wish'); setWishText(randomWish(Date.now()))
-  }
+  const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage
 
   return (
     <>
-      <div id="city-place-banner" className="city-place-banner" data-visible={banner} aria-hidden={!banner}>
+      {chrome && !onToast && localToast && <div className="city-toast" role="status" key={localToast.id}>{localToast.text}</div>}
+      <div id="city-place-banner" className="city-place-banner" data-visible={chrome && banner && overlay === null} aria-hidden={!chrome || !banner || overlay !== null}>
         <strong><span className="city-zone-dot" data-zone={zone} aria-hidden="true" />{info.label}</strong>
         <span>{info.tagline}</span>
       </div>
 
-      {!smash && !stage && passportUi}
-      {awake && <div className="city-awake-pill" role="status">Tỉnh táo</div>}
-      {toast && <div className="city-toast" role="status">{toast}</div>}
-      {kite && <div className="city-kite" aria-hidden="true">🪁</div>}
-      {busLine && <div className="city-bus-line" role="status">{busLine}</div>}
-      {smash && <div className="city-session-title" data-game="sport">Khu thể thao</div>}
-      {stage && <div className="city-session-title" data-game="stage">Sân khấu Bình Minh</div>}
-      {isShop || isActivity ? (
-        !openSheet && !boardOpen && (
-          <button id="city-action-pill" className="city-action-bar" data-zone={zone} type="button" onClick={openStop}>
-            <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
+      {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
+      {chrome && smash && <div className="city-session-title" data-game="sport">{text.city.sessionSport}</div>}
+      {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
+
+      {pillOpen && (isShop || isActivity) && (
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
+          <span className="gta-prompt-main">
             <span className="city-action-verb">{info.pill}</span>
             <span className="city-action-place">{info.label}</span>
-          </button>
-        )
-      ) : null}
-
-      {npcId && !talkTo && (
-        <button id="city-action-pill" className="city-action-bar" data-zone={zone} type="button"
-          onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">Nói chuyện</span>
-          <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 
-      {isShop && openSheet && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label={info.label}>
-          <div id="city-shop-sheet" className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>{info.label}</h2>
-              <span className="city-xu" aria-label={`Số Xu ${wallet.xu}`}>{wallet.xu} Xu</span>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={close}>✕</button>
-            </header>
+      {pillOpen && npcId && !talkTo && (
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button"
+          onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{text.city.talk}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
+        </button>
+      )}
 
-            {stop === 'grocery' && (
-              <>
-                <div className="city-product-list">
-                  {groceryItems.map((item) => {
-                    const afford = wallet.xu >= item.price
-                    return (
-                      <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
-                        onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
-                        <span className="city-product-name">{item.name}</span>
-                        <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
-                        <span className="city-product-price" data-short={!afford}>{afford ? `${item.price} Xu` : 'Thiếu Xu'}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-                <p className="city-npc-line">Anh Tí: {anhTiGreetings[greet % anhTiGreetings.length]}</p>
-                <button className="city-talk" type="button" onClick={() => { setTalkTo('anh-ti'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
-              </>
-            )}
+      <Sheet open={isShop && openSheet} onClose={close} title={info.label} closeLabel={text.city.close}
+        badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon /> {wallet.xu} Xu</span>}>
+        {stop === 'grocery' && (
+          <>
+            <div className="city-product-list">
+              {groceryItems.map((item) => {
+                const afford = wallet.xu >= item.price
+                return (
+                  <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
+                    onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
+                    <span className="city-product-name">{itemName(item, text)}</span>
+                    <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
+                    <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <p className="city-npc-line">
+              {text.city.npc['anh-ti'].name}: {text.city.greeting.anhTi[greet % text.city.greeting.anhTi.length]}
+            </p>
+            <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('anh-ti'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
+          </>
+        )}
 
-            {stop === 'pho' && (phoChosen === null ? (
-              <div className="city-product-list">
-                {phoMenu.map((item) => {
-                  const afford = wallet.xu >= item.price
-                  return (
-                    <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
-                      onClick={() => { if (!afford) return; onPho(item.id, item.price); setPhoChosen(item.id) }}>
-                      <span className="city-product-name">{item.name}</span>
-                      <span className="city-product-price" data-short={!afford}>{afford ? `${item.price} Xu` : 'Thiếu Xu'}</span>
-                    </button>
-                  )
-                })}
-              </div>
+        {stop === 'pho' && (phoChosen === null ? (
+          <div className="city-product-list">
+            {phoMenu.map((item) => {
+              const afford = wallet.xu >= item.price
+              return (
+                <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
+                  onClick={() => { if (!afford) return; onPho(item.id, item.price); setPhoChosen(item.id) }}>
+                  <span className="city-product-name">{text.city.pho[item.id].name}</span>
+                  <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
+                </button>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="city-bowl" aria-live="polite">
+            <span className="city-bowl-art" aria-hidden="true">🍜</span>
+            <strong>{pho?.name}</strong>
+            {phoAte ? (
+              <p className="city-npc-line">{pho?.gossip}</p>
             ) : (
-              <div className="city-bowl" aria-live="polite">
-                <span className="city-bowl-art" aria-hidden="true">🍜</span>
-                <strong>{phoMenu.find((item) => item.id === phoChosen)?.name}</strong>
-                {phoAte ? (
-                  <p className="city-npc-line">Ngon! {phoMenu.find((item) => item.id === phoChosen)?.gossip}</p>
-                ) : (
-                  <button className="city-action-pill" type="button" onClick={() => setPhoAte(true)}>Ăn</button>
-                )}
-              </div>
-            ))}
-
-            {stop === 'pho' && (
-              <button className="city-talk" type="button" onClick={() => { setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
-            )}
-
-            {stop === 'cho' && (
-              <>
-                {productList(marketItems)}
-                <p className="city-npc-line">{marketGreetings[greet % marketGreetings.length]}</p>
-              </>
-            )}
-
-            {stop === 'am-thuc' && (
-              <>
-                {productList(foodItems)}
-                <p className="city-npc-line">{foodGreetings[greet % foodGreetings.length]}</p>
-              </>
+              <button className="primary city-eat" type="button" onClick={() => { setPhoAte(true); onEat?.() }}>{text.city.eat}</button>
             )}
           </div>
-        </div>
-      )}
+        ))}
 
-      {boardOpen && (
-        <div className="city-sheet-overlay" role="dialog" aria-modal="true" aria-label="Bảng tin">
-          <div className="city-shop-sheet">
-            <header className="city-sheet-head">
-              <h2>Bảng tin</h2>
-              <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setBoardOpen(false)}>✕</button>
-            </header>
-            <ol className="city-quest-list">
-              {questSteps.map((step, index) => (
-                <li key={step.id} data-state={index < quest.step ? 'done' : index === quest.step ? 'active' : 'todo'}>
-                  {index < quest.step ? '✓' : index === quest.step ? '▶' : '○'} {step.title}
-                </li>
-              ))}
-            </ol>
-            <button className="city-action-pill" type="button" onClick={wish}>Ước nguyện (1 Xu)</button>
-            {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
-            {onPlay && (
-              <section aria-label="Arcade games">
-                <h3>Arcade games</h3>
-                <div className="city-product-list">
-                  {arcadeGames.map(({ mode, label }) => (
-                    <button key={mode} className="city-product" type="button" onClick={() => {
-                      setBoardOpen(false)
-                      onPlay(mode)
-                    }}>
-                      <span className="city-product-name">{label}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-        </div>
-      )}
+        {stop === 'pho' && (
+          <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
+        )}
 
-      {smash && (
-        <div className="city-fish-overlay" role="dialog" aria-label="Tập đập cầu">
+        {stop === 'cho' && (
+          <>
+            {productList(marketItems)}
+            <p className="city-npc-line">{text.city.greeting.market[greet % text.city.greeting.market.length]}</p>
+          </>
+        )}
+
+        {stop === 'am-thuc' && (
+          <>
+            {productList(foodItems)}
+            <p className="city-npc-line">{text.city.greeting.food[greet % text.city.greeting.food.length]}</p>
+          </>
+        )}
+      </Sheet>
+
+      {chrome && smash && (
+        <div ref={smashRef} className="city-fish-overlay" role="dialog" aria-label={text.city.smashTitle}>
           <div className="city-fish-track" aria-hidden="true">
             <span className="city-fish-zone" />
             <span className="city-fish-marker" style={{ left: `${Math.round(smashProgress * 100)}%` }} />
           </div>
-          <p className="city-npc-line">{smashLine ?? 'Bấm khi vòng vào vùng xanh'}</p>
+          <p className="city-npc-line">{smashLine ?? text.city.smashHint}</p>
           <div className="city-dialogue-actions">
-            <button className="city-action-pill" type="button" onClick={smashNow}>Đập!</button>
-            <button className="city-talk" type="button" onClick={() => { setTalkTo('keeper'); setTalkTurn((turn) => turn + 1) }}>Nói chuyện</button>
-            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setSmash(false)}>✕</button>
+            <button className="primary" type="button" onClick={smashNow}>{text.city.smashGo}</button>
+            <button className="city-talk" type="button" onClick={() => { setSmash(false); setTalkTo('keeper'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setSmash(false)}><CloseIcon /></button>
           </div>
         </div>
       )}
 
-      {stage && (
-        <div className="city-fish-overlay" role="dialog" aria-label="Sân khấu Bình Minh">
+      {chrome && stage && (
+        <div ref={stageRef} className="city-fish-overlay" role="dialog" aria-label={text.city.stageTitle}>
           <div className="city-fish-track" aria-hidden="true">
             <span className="city-fish-zone" />
             <span className="city-fish-marker" style={{ left: `${Math.round(stageProgress * 100)}%` }} />
           </div>
-          <p className="city-npc-line">{stageLine ?? `Nhịp ${stageBeatsDone + 1}/${stageBeats} · bấm đúng vùng xanh`}</p>
+          <p className="city-npc-line">{stageLine ?? text.city.stageHint(stageBeatsDone + 1, stageBeats)}</p>
           <div className="city-dialogue-actions">
-            <button className="city-action-pill" type="button" onClick={stageNow}>Theo nhịp</button>
-            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setStage(false)}>✕</button>
+            <button className="primary" type="button" onClick={stageNow}>{text.city.stageGo}</button>
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setStage(false)}><CloseIcon /></button>
           </div>
         </div>
       )}
 
-      {npc && (
-        <div id="city-dialogue-card" className="city-dialogue" role="dialog" aria-modal="false" aria-label={`Nói chuyện với ${npc.name}`}>
+      {chrome && npc && talkTo && !smash && !stage && (
+        <div id="city-dialogue-card" ref={dialogueRef} className="city-dialogue" role="dialog" aria-modal="false" aria-label={text.city.dialogue(npc.name)}>
           <strong>{npc.name}</strong>
-          <p>{npcLine(npc, talkTurn)}</p>
+          <p>{npcLine(talkTo, talkTurn, text)}</p>
           <div className="city-dialogue-actions">
-            {npc.id === 'ba-sau' && !quest.done && questSteps[quest.step]?.id === 'deliver' && (
-              <button className="city-action-pill" type="button" onClick={() => {
+            {talkTo === 'ba-sau' && !quest.done && questSteps[quest.step]?.id === 'deliver' && (
+              <button className="primary" type="button" onClick={() => {
                 onAdvance('deliver')
-                onStamp('visit')
-                setToast('Bà Sáu cảm ơn bánh mì của cháu')
+                notify(text.city.toast.thanks)
                 setTalkTo(null)
-              }}>Đưa bánh mì cho bà</button>
+              }}>{text.city.giveBread}</button>
             )}
-            <button className="city-action-pill" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>Tiếp</button>
-            <button className="city-sheet-close" type="button" aria-label="Đóng" onClick={() => setTalkTo(null)}>✕</button>
+            <button className="primary" type="button" onClick={() => setTalkTurn((turn) => turn + 1)}>{text.city.next}</button>
+            {npc?.action && (
+              <button className="city-talk" type="button" onClick={() => {
+                notify(npc.after ?? '')
+                setTalkTurn((turn) => turn + 1)
+              }}>{npc.action}</button>
+            )}
+            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setTalkTo(null)}><CloseIcon /></button>
           </div>
         </div>
       )}
+      {boardSheet}
     </>
   )
 }

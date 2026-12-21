@@ -2,13 +2,14 @@ import type { Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
 
 // Fallback while Forma loads or WebGL is unavailable. Bake only the current coast. A cell is 32 × 24 blocks, with two animation frames.
-export function bakeCoast(v: Voyage) {
-  const atlas = document.createElement('canvas')
+export function paintCoastAtlas(atlas: HTMLCanvasElement, v: Pick<Voyage, 'coast'>) {
   atlas.width = 256
   atlas.height = 384
   const context = atlas.getContext('2d')
-  if (!context) return null
+  if (!context) return false
   const c = context
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.clearRect(0, 0, 256, 384)
   c.scale(4, 4)
   const ink = '#192448', white = '#fffad4', gold = '#ffc43b', red = '#ff594d', mint = '#7cffe5'
   function box(x: number, y: number, w: number, h: number, color: string) {
@@ -69,10 +70,30 @@ export function bakeCoast(v: Voyage) {
         if (boss) { box(-1, 0, 2, 6, ink); box(-3, 4, 6, 2, ink) }
         break
       case 'Celestial Ray':
+      case 'Phantom Manta':
         box(-15, flap, 14, 1, mint)
         for (let i = 0; i < 5; i++) box(-7 + 2 * i, -10 + i * 2, 4, 20 - i * 4, i % 2 ? '#af7dfa' : '#6362ce')
         box(-5, -4, 14, 8, '#797df0'); eye(4, -3)
         box(-3, -1, 6, 2, gold); box(-1, -3, 2, 6, gold)
+        break
+      case 'Chrono Nautilus':
+        box(-9, -8, 18, 16, '#f6ecc9')
+        box(-6, -5, 11, 10, '#c67c3a')
+        box(-2, -2, 5, 4, '#f6ecc9')
+        box(5 + flap, -1, 4, 3, '#6e83a6')
+        box(8, -2, 5, 5, '#c67c3a'); eye(9, -2)
+        break
+      case 'Magma Coelacanth':
+        box(-12, -5 + flap, 5, 10, '#d87a38')
+        box(-8, -6, 17, 12, '#241e3c')
+        box(-4, -8, 5, 4, '#e68c44')
+        box(6, -4, 6, 8, '#4e5d78'); box(10, -1, 4, 3, '#fff5d6'); eye(8, -3)
+        break
+      case 'Astral Kraken':
+        box(-8, -8, 16, 10, '#6228a8')
+        for (const px of [-6, -1, 4]) box(px, -7, 3, 5, '#fff7dc')
+        for (let i = -3; i <= 3; i++) box(i * 2 + (Math.abs(i) > 1 ? flap : 0), 2, 2, 7, '#a552f0')
+        box(2, -5, 3, 3, '#ffe259'); eye(5, -3)
         break
       default: {
         const flat = name === 'Mudskipper' || name === 'Glacier Halibut' || name === 'Salmon' || name === 'Polar Sturgeon'
@@ -128,5 +149,10 @@ export function bakeCoast(v: Voyage) {
     else creature(row === 3 ? 'Jellyfish' : row === 1 ? v.coast.boss : v.coast.species, frame ? 1 : -1, row === 1)
     c.restore()
   }
-  return atlas
+  return true
+}
+
+export function bakeCoast(v: Pick<Voyage, 'coast'>) {
+  const atlas = document.createElement('canvas')
+  return paintCoastAtlas(atlas, v) ? atlas : null
 }

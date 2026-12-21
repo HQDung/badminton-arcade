@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createPvpServer } from '../../server/roomManager'
+import { encodeAppearance, randomAppearance } from '../characterAppearance'
 import { connectClub } from './clubClient'
 import type { ClubPlayerSnapshot, ClubPose } from './clubProtocol'
 
@@ -33,6 +34,14 @@ it('joins through /ws/club, mirrors movement and juice once per change, and reco
       { timeout: 3000 })
     expect(paths).toEqual(['/ws/club', '/ws/club', '/ws/club'])
     expect(error).not.toHaveBeenCalled()
+
+    const look = encodeAppearance(randomAppearance(() => .6))
+    pose = { ...pose, look }
+    await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ look }))
+    pose = { ...pose, x: 5 }
+    await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ x: 5, look }))
+    pose = { ...pose, look: null }
+    await vi.waitFor(() => expect(received.at(-1)).toMatchObject({ x: 5, look: null }))
   } finally {
     leaveGuest?.()
     leave()
@@ -58,7 +67,7 @@ it('applies three distinct stationary arrivals before the first pose publication
         pose: () => pose,
         sync: players => { if (name === 'Alex') peers = players },
         status: status => { code = status.code; joined() },
-        error: message => { throw new Error(message) },
+        error: failure => { throw new Error(failure.message ?? failure.code ?? 'club error') },
       }, server.url))
       await vi.waitFor(() => expect(joined).toHaveBeenCalled())
     }

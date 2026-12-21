@@ -1,5 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArcadeHub, type ArcadeGame } from './ArcadeHub'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
+import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
+import { MenuSheet, type MenuTab } from './MenuSheet'
+import { GtaCityRadar } from './GtaRadar'
+import { GtaWheel } from './GtaWheelOverlay'
+import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
+import { GtaFeed } from './GtaFeedHud'
+import { feedDurationMs, inferFeedTone, nextFeedExpiryMs, pruneExpiredFeed, pushFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'
+import { districtForState, type DistrictId } from './gtaMap'
+import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlockingStinger, removeStinger, type GtaStinger, type GtaStingerInput, type StingerTone } from './gtaStinger'
+import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
+import { LazyChunk } from './LazyChunk'
+import { Sheet } from './Sheet'
+import { CourtPane } from './CourtPane'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
 import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
@@ -9,22 +22,39 @@ import type { Grip } from './grip'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
 import { canDragCourtX, resolveCourtGesture } from './courtGesture'
-import { Fishing } from './SunsetCatch'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
-import { initialCourtMenu, type CourtMenuState } from './courtMenu'
+import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMenu'
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
-import { CityUi } from './cityUi'
-import { ClubSession } from './ClubSession'
+import { cityStopHasAction } from './cityStops'
+import { cityMapDistance, questTargetStop } from './cityMap'
+import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
+import { StampsSheet } from './StampsSheet'
+import { CharacterStudio } from './CharacterStudio'
+import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
+import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
+import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, collectStamp, createPassport, createWallet, earn, foodItemIds, localDay, newQuest,
-  questRewardXu, resetQuestIfNewDay, spend, walletDelta,
-  type Owned, type Passport, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampId, type Wallet, xuStorageKey,
+  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, marketItems, newQuest,
+  newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
+  stampIds, stampsComplete, stampsStorageKey, walletDelta,
+  type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
-import { formatBestTime, grandPrixBestKey, parseBestTime, racePrizeFor, raceRecorded, raceReward, serializeBestTime, type GrandPrixBest } from './grandPrix'
-import { cityStops, type CityStop } from './walkmap'
+import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { RaceHud, type RaceHudState } from './RaceHud'
+import { RaceEntrySheet } from './RaceEntrySheet'
+import type { RaceResult } from './city'
+import {
+  buyChairPart, checkDailyChallenge, createCupStandings, cupOverallPlace, dailyChallengeFor,
+  FESTIVAL_CUP_RACES, GP_DAILY_KEY, GP_GHOST_KEY, GP_PARTS_KEY, GP_PREFS_KEY, GP_PROGRESS_KEY,
+  isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun, parseRacePrefs, parseRaceProgress,
+  recordCupRace, recordCupWin, serializeChairParts, serializeDailyState, serializeGhostRun,
+  serializeRacePrefs, serializeRaceProgress, toggleChairPart,
+  type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
+} from './raceModes'
+import { cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -79,6 +109,9 @@ const bestStreakKey = 'badminton-arcade.best-streak'
 const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
+const desktopHintKey = 'badminton-arcade.desktopHint'
+const raceHintKey = 'badminton-arcade.raceHint'
+type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
 
 function readSetting(key: string) {
   try {
@@ -101,6 +134,16 @@ function readBestNumber(key: string) {
   if (!raw) return 0
   const parsed = Number.parseInt(raw, 10)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 0
+}
+
+// A light vibration for Xu and stamps; skipped when motion is reduced.
+function tapHaptic(pattern: number | number[], reduced: boolean) {
+  if (reduced) return
+  try {
+    if (typeof navigator.vibrate === 'function') navigator.vibrate(pattern)
+  } catch {
+    // Vibration is optional polish.
+  }
 }
 
 function keepBestNumber(key: string, previous: number, current: number) {
@@ -132,33 +175,32 @@ function useInputMode(): InputMode {
   return mode
 }
 
-function rallyMessage(state: RallyState) {
+function rallyMessage(state: RallyState, text: Copy) {
   const rival = opponentNames[state.opponent]
+  const lane = text.lane[state.receive < 0 ? 'left' : state.receive > 0 ? 'right' : 'center']
   switch (state.phase) {
     case 'incoming':
-      if (state.reply === 'drive') return `Fast drive! · ${state.receive < 0 ? 'left' : state.receive > 0 ? 'right' : 'center'}`
-      if (state.reply === 'short') return `${rival} plays a drop shot!`
-      if (state.reply === 'cross') return `${rival} plays crosscourt · ${state.receive < 0 ? 'left' : state.receive > 0 ? 'right' : 'center'}`
-      if (state.reply === 'lift') return `${rival} plays deep!`
+      if (state.reply === 'drive') return text.rally.drive(lane)
+      if (state.reply === 'short') return text.rally.drop(rival)
+      if (state.reply === 'cross') return text.rally.cross(rival, lane)
+      if (state.reply === 'lift') return text.rally.lift(rival)
       return ''
     case 'return': {
       const gain = state.lastPointsDelta ?? 1
-      if (state.fireSmash) return `FIRE SMASH! +${gain}`
-      if (state.clutchSave) return `Clutch save! +${gain}`
-      if (state.openCorner) return `Perfect · Open corner +${gain}`
-      if (state.perfectCharge > 0) return `Perfect · +${gain}`
-      if (state.depth === 'short') return `Good · Short return +${gain}`
-      return `Good · +${gain}`
+      if (state.fireSmash) return text.rally.fireSmash(gain)
+      if (state.clutchSave) return text.rally.clutch(gain)
+      if (state.openCorner) return text.rally.openCorner(gain)
+      if (state.perfectCharge > 0) return text.rally.perfect(gain)
+      if (state.depth === 'short') return text.rally.shortReturn(gain)
+      return text.rally.good(gain)
     }
     case 'drop': {
-      const reason = reasonLabel(missReason(state))
-      if (state.lives > 0) {
-        return `${reason} · ${state.lives} ${state.lives === 1 ? 'life' : 'lives'} left`
-      }
-      return `${reason} · ${rival} wins the run`
+      const reason = reasonLabel(missReason(state), text)
+      if (state.lives > 0) return text.rally.livesLeft(reason, state.lives)
+      return text.rally.rivalWins(reason, rival)
     }
     case 'finished':
-      return `Run over · ${rival} wins`
+      return text.rally.runOver(rival)
     default:
       return ''
   }
@@ -166,19 +208,81 @@ function rallyMessage(state: RallyState) {
 
 const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxel'
 
-export function App() {
+// Screens the first frame never shows load on demand: the Arcade session,
+// the city UI, the club sheet and Sunset Catch stay out of the entry chunk.
+// Each one is rendered through LazyChunk, which keeps a failed download from
+// blanking the game and can retry it with a fresh lazy component.
+const loadArcadeRuntime = () => import('./ArcadeRuntime')
+const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
+const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
+const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
+const loadFishing = () => import('./SunsetCatch').then((module) => ({ default: module.Fishing }))
+
+export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
+  // One stored choice drives every dictionary lookup below, so a screen never
+  // mixes locales. English is the default (AGENTS.md); Vietnamese loads as its
+  // own chunk and swaps in once it arrives.
+  const [locale, setLocale] = useState<Locale>(() => readLocale(readSetting(localeStorageKey)))
+  const [text, setText] = useState<Copy>(() => copyFor[locale])
+  useEffect(() => {
+    if (localeLoaded(locale)) {
+      if (text !== copyFor[locale]) setText(copyFor[locale])
+      return
+    }
+    let live = true
+    void loadCopy(locale).then((copy) => {
+      if (live) setText(copy)
+    })
+    return () => { live = false }
+  }, [locale])
+  // Only the fishing screen reads the save, so it alone waits for the store.
+  const [fishingSaved, setFishingSaved] = useState(fishingReady === undefined)
+  useEffect(() => {
+    if (!fishingReady) return
+    let live = true
+    void fishingReady.then(() => {
+      if (live) setFishingSaved(true)
+    })
+    return () => { live = false }
+  }, [fishingReady])
   const [keys,setKeys]=useState(bindings)
   const [hubOpen,setHubOpen]=useState(false)
-  const launchArcade = useRef<((game: ArcadeGame) => void) | null>(null)
+  const [studioOpen, setStudioOpen] = useState(false)
+  const studioOpenRef = useRef(studioOpen)
+  studioOpenRef.current = studioOpen
+  const [appearance, setAppearance] = useState(() => readAppearance(readSetting(appearanceKey)))
+  const gameRoot = useRef<HTMLDivElement>(null)
+  const gameMenuButton = useRef<HTMLButtonElement>(null)
+  const [gameMenuOpen, setGameMenuOpen] = useState(false)
+  const menuOpenRef = useRef(false)
+  menuOpenRef.current = gameMenuOpen
+  const [menuTab, setMenuTab] = useState<MenuTab>('play')
+  const lastMenuTab = useRef<MenuTab>('play')
+  const [desktopHint, setDesktopHint] = useState(() => readSetting(desktopHintKey) !== '1')
+  // Stacked GTA V notification feed for walking messages (NPC lines, stops, rewards).
+  const [feed, setFeed] = useState<GtaFeedItem[]>([])
+  const feedSeq = useRef(0)
+  const [radarExpanded, setRadarExpanded] = useState(false)
+  const [onboard, setOnboard] = useState<OnboardStep>(() => readOnboardStep(readSetting(onboardedStorageKey)))
+  const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
+  const stampRef = useRef(stampBook)
+  const [stampsOpen, setStampsOpen] = useState(false)
+  const [wheelOpen, setWheelOpen] = useState(false)
+  const [stingerQueue, setStingerQueue] = useState<GtaStinger[]>([])
+  const stingerSeq = useRef(0)
+  const [district, setDistrict] = useState<DistrictId>('plaza')
+  const [racePill, setRacePill] = useState(false)
+  const [, setPositionTick] = useState(0)
+  const [fullscreen, setFullscreen] = useState<FullscreenState>('off')
+  const [fullscreenBlocked, setFullscreenBlocked] = useState(false)
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
-  const preparing = useRef(false)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
   const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
+  const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinchDistance = useRef(0)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
   const [joystickKnob, setJoystickKnob] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false })
-  const enterButton = useRef<HTMLButtonElement>(null)
-  const courtMenuDialog = useRef<HTMLDivElement>(null)
   const leftButton = useRef<HTMLButtonElement>(null)
   const resultButton = useRef<HTMLButtonElement>(null)
   const finishedAtRef = useRef(0)
@@ -194,14 +298,15 @@ export function App() {
   const [lobbyLook, setLobbyLook] = useState(false)
   const lookRetryAt = useRef(0)
   const lookDenied = useRef(false)
-  const [phase, setPhase] = useState<'loading' | 'preparing' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
-  const [movement, setMovement] = useState(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
+  const [phase, setPhase] = useState<'loading' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
+  const [movement, setMovement] = useState<'drag' | 'swipe'>(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
-  const [trip, setTrip] = useState<'quick' | 'dock' | 'fish' | 'race' | null>(null)
+  const [trip, setTrip] = useState<Travel | null>(null)
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
-  const fishButton = useRef<HTMLButtonElement>(null)
+  const fishingOpenRef = useRef(fishingOpen)
+  fishingOpenRef.current = fishingOpen
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
@@ -226,6 +331,7 @@ export function App() {
       return newQuest(localDay())
     }
   })
+  const cityQuestRef = useRef(cityQuest)
   // One ledger for every Xu change. Earn, spend, shop and quest rewards all go
   // through updateWallet, so two events in the same tick add up instead of
   // overwriting each other. prevXu mirrors the committed balance, hudXu feeds
@@ -235,21 +341,27 @@ export function App() {
   const hudXu = useRef(wallet.xu)
   const [coinDelta, setCoinDelta] = useState<{ value: number; id: number } | null>(null)
   const [walletOpen, setWalletOpen] = useState(false)
-  const [passport, setPassport] = useState<Passport>(() => {
-    try {
-      const raw = readSetting('badminton-arcade.passport')
-      return raw ? createPassport(JSON.parse(raw) as StampId[]) : createPassport()
-    } catch {
-      return createPassport()
-    }
-  })
+  const [clubOpen, setClubOpen] = useState(false)
+  const [cityOverlay, setCityOverlay] = useState<'shop' | 'board' | null>(null)
   const [nursingOpen, setNursingOpen] = useState(false)
   const [atWheelchairRace, setAtWheelchairRace] = useState(false)
   const [raceCard, setRaceCard] = useState(false)
+  const [raceEntryOpen, setRaceEntryOpen] = useState(false)
+  const [raceMode, setRaceMode] = useState<RaceMode>('quick')
+  const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => parseRacePrefs(readSetting(GP_PREFS_KEY)))
+  const [raceProgress, setRaceProgress] = useState(() => parseRaceProgress(readSetting(GP_PROGRESS_KEY)))
+  const [raceGhost, setRaceGhost] = useState(() => parseGhostRun(readSetting(GP_GHOST_KEY)))
+  const [raceDailyState, setRaceDailyState] = useState(() => parseDailyState(readSetting(GP_DAILY_KEY), localDay()))
+  const [raceParts, setRaceParts] = useState(() => parseChairParts(readSetting(GP_PARTS_KEY)))
+  const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
   const [raceRunning, setRaceRunning] = useState(false)
-  const [raceResult, setRaceResult] = useState<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean } | null>(null)
-  const [gpBest, setGpBest] = useState<GrandPrixBest | null>(() => parseBestTime(readSetting(grandPrixBestKey)))
-  const [raceHud, setRaceHud] = useState<{ lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock?: boolean; underwater?: boolean; countdown?: number } | null>(null)
+  const [raceResult, setRaceResult] = useState<RaceResult | null>(null)
+  const [raceHud, setRaceHud] = useState<RaceHudState | null>(null)
+  const [raceRecord, setRaceRecord] = useState<{ prize: number; coins: number; best: GrandPrixBest | null; newBest: boolean; dailyReward?: number; cupChampion?: string | null; unlockedPace?: string | null } | null>(null)
+  // Touch driving hint: shown for the first races, hidden for good once the
+  // second race is done or the player has touched the thumbstick.
+  const [raceHintSeen, setRaceHintSeen] = useState(() => Math.min(2, Math.max(0, Number.parseInt(readSetting(raceHintKey) ?? '0', 10) || 0)))
+  const [raceHintTouched, setRaceHintTouched] = useState(false)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
   const [pvp, setPvp] = useState<PvpState>(initialPvpState)
@@ -279,38 +391,84 @@ export function App() {
   const shownStreak = pvp.active ? pvp.streak : rally?.streak ?? 0
   const shownLives = rally?.lives ?? livesMax
   const shownTier = streakSignTier(shownStreak)
-  const shownTierLabel = streakTierLabel(shownStreak)
+  const shownTierLabel = streakTierLabel(shownStreak, text)
   const shownMultiplier = scoreMultiplier(shownStreak)
-  const challenge = !pvp.active && soloChallenge.current ? chainGoal(review?.bestStreak ?? rally?.bestStreak ?? 0) : undefined
+  const challenge = !pvp.active && soloChallenge.current ? chainGoal(review?.bestStreak ?? rally?.bestStreak ?? 0, text) : undefined
   const quickTarget = !pvp.active ? quickPlayTarget.current : null
   const quickProgress = review?.bestStreak ?? rally?.bestStreak ?? 0
   const highlightWinner = review?.highlight?.winner
   const highlightPoints = highlightWinner?.lastPointsDelta
   const runHighlight = highlightWinner?.fireSmash
-    ? `Fire Smash${highlightPoints !== undefined ? ` · +${highlightPoints}` : ''}`
-    : review?.fireSmashCount ? `Fire Smash ×${review.fireSmashCount}`
-      : highlightWinner ? `${highlightWinner.shot.side === 'left' ? 'Left' : 'Right'} corner winner${highlightPoints !== undefined ? ` · +${highlightPoints}` : ''}`
-        : review?.clutchCount ? 'Last-second save' : undefined
+    ? text.rally.fireHighlight(highlightPoints)
+    : review?.fireSmashCount ? text.rally.fireCountHighlight(review.fireSmashCount)
+      : highlightWinner ? text.rally.cornerHighlight(highlightWinner.shot.side, highlightPoints)
+        : review?.clutchCount ? text.rally.clutchHighlight : undefined
   const brunoOpen = rivalUnlocked('bruno', bestStreak, bestScore)
   const canSwing = phase === 'playing'
   const timingWindow = timingCue !== 'closed'
   const walking = phase === 'walking'
-  const menuOpen = walking && courtMenu.step !== 'closed'
+  const courtOpen = walking && courtMenu.step !== 'closed'
+  const inRace = raceRunning || raceCard
+  // One rule set decides which overlay owns the screen and which lobby
+  // controls may show; nothing below keeps its own visibility formula.
+  // An Arcade session page (a looked-for room, Shared City) keeps the Menu
+  // up by itself on the Arcade tab, so a remote join always lands there.
+  const menuRequested = phase !== 'finished' && phase !== 'failed' && ((gameMenuOpen && !inRace) || (hubOpen && !inRace))
+  const menuTabShown: MenuTab = hubOpen && !gameMenuOpen ? 'arcade' : menuTab
+  const chrome = shellChrome({
+    walking,
+    raceRunning,
+    racePaused: gameMenuOpen && inRace,
+    raceResult: raceCard && raceResult !== null,
+    raceEntry: raceEntryOpen,
+    // First-run welcome: only while simply standing in town — never over a
+    // court, race, trip, minigame or sheet. The stamp sheet can still sit
+    // above it by priority.
+    onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
+      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
+    // The court gate sheet and the Menu share one Sheet; the gate wins while
+    // its step is open, and a self-opened pvp step is the same layer.
+    courtMenu: courtOpen && !(gameMenuOpen && !inRace),
+    pvp: courtOpen && !(gameMenuOpen && !inRace) && courtMenu.step === 'pvp',
+    menu: menuRequested,
+    wheel: wheelOpen,
+    wallet: walletOpen,
+    stamps: stampsOpen,
+    club: clubOpen,
+    nursing: nursingOpen,
+    fishing: fishingOpen,
+    shop: cityOverlay === 'shop',
+    board: cityOverlay === 'board',
+  })
+  const showMenu = chrome.overlay === 'menu'
+  const chromeRef = useRef(chrome)
+  chromeRef.current = chrome
+  const activeStinger = activeStingerFor(stingerQueue, {
+    phase,
+    overlay: chrome.overlay,
+    raceRunning,
+    studioOpen,
+  })
+  const finishStingerActive = activeStinger !== null && isResultBlockingStinger(activeStinger)
+  // The gate sheet shows only the Play pane; the Menu shows the four tabs.
+  const gateOnly = courtOpen && !(gameMenuOpen && !inRace)
+  const menuTabs = !gateOnly
+  const menuVisible = showMenu || chrome.overlay === 'court' || chrome.overlay === 'pvp'
   const missed = review?.miss
   const incoming = !pvp.active && rally?.phase === 'incoming' ? rally : undefined
   const receive = incoming?.receive
   const needsMove = incoming && !guide.inPosition && !guidedReceive(incoming)
-  const moveVerb = movement === 'swipe' ? 'SWIPE' : 'DRAG'
-  const laneHint = receive === 0 ? 'BACK TO CENTER'
-    : receive === -1 ? `⬅ ${moveVerb} LEFT`
-      : `${moveVerb} RIGHT ➔`
+  const moveVerb = movement === 'swipe' ? text.cue.swipe : text.cue.drag
+  const laneHint = receive === 0 ? text.cue.backToCenter
+    : receive === -1 ? text.cue.left(moveVerb)
+      : text.cue.right(moveVerb)
   const moveHint = guide.adjustX ? laneHint : ''
   const moveDir = needsMove && guide.adjustX ? (receive === -1 ? 'left' : receive === 1 ? 'right' : 'center') : undefined
   const breakReason = review?.lastBreakReason ?? (missed ? missReason(missed.drop) : undefined)
   const openCorner = incoming && guide.showCorner ? oppositeSide(incoming.cover) : undefined
-  const cornerHint = openCorner ? `Aim ${openCorner} · Perfect earns bonus points` : ''
+  const cornerHint = openCorner ? text.cue.aimCorner(openCorner) : ''
   const movementCue = needsMove ? moveHint : ''
-  const rallyNotice = !pvp.active && rally ? rallyMessage(rally) : ''
+  const rallyNotice = !pvp.active && rally ? rallyMessage(rally, text) : ''
   const showGesture = guide.positionLesson === 'move'
   const showArenaStreak = pvp.active && shownStreak >= 2
   const perfectCharge = !pvp.active && phase === 'playing' ? (rally?.perfectCharge ?? 0) : 0
@@ -318,17 +476,20 @@ export function App() {
   const showCharge = perfectCharge === 1 || fireReady
   const pvpResult = pvp.lastResult
   const pvpFeedback = pvpResult?.hitter === pvp.role && pvpResult?.nextShot
-    ? pvpResult.quality === 'perfect' ? 'Perfect!' : 'Good hit!'
+    ? pvpResult.quality === 'perfect' ? text.result.feedback.perfect : text.result.feedback.good
     : ''
   const soloAccent = !swingMiss && rally?.phase === 'return' ? returnAccent(rally) : undefined
+  const racePlace = raceResult ? Math.min(6, Math.max(1, raceResult.place)) : 1
+  const playerRaceColor = appearance.original ? '#cbe86b' : (appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor)
+  const dailyChallenge = dailyChallengeFor(localDay())
   const pvpAccent = pvpFeedback ? (pvpResult?.quality === 'perfect' ? 'perfect' : 'good') : undefined
   const hitAccent = timingWindow ? undefined : pvp.active ? pvpAccent : soloAccent
-  const playCue = pvp.active ? timingWindow ? 'TAP!' : pvpFeedback
-    : swingMiss ? reasonLabel(swingMiss)
-    : timingWindow ? (incoming && openingServe(incoming) ? 'TAP TO HIT!' : 'TAP!')
-      : guide.positionLesson === 'confirm' ? 'IN POSITION ✓'
+  const playCue = pvp.active ? timingWindow ? text.cue.tap : pvpFeedback
+    : swingMiss ? reasonLabel(swingMiss, text)
+    : timingWindow ? (incoming && openingServe(incoming) ? text.cue.tapToHit : text.cue.tap)
+      : guide.positionLesson === 'confirm' ? text.cue.inPosition
         : cornerHint || movementCue || rallyNotice ||
-          (incoming && openingServe(incoming) ? 'Tap when the ring lights up' : '')
+          (incoming && openingServe(incoming) ? text.cue.ring : '')
   const cueDir = !pvp.active && !swingMiss && !timingWindow && guide.positionLesson !== 'confirm' && !cornerHint ? moveDir : undefined
 
 
@@ -351,7 +512,7 @@ export function App() {
         onWheelchairRace: setAtWheelchairRace,
         onCityStop: setCityStop,
         onGateApproach: (near) => {
-          if (!near) return
+          if (!near || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
           joystickPointer.current = null
           orbitPointer.current = null
           setJoystickKnob({ x: 0, y: 0, active: false })
@@ -383,6 +544,14 @@ export function App() {
           setNewBruno(rivalUnlocked('bruno', nextStreak.best, nextScore.best) && !brunoBeforeRun.current)
           controller.current?.setBestStreak(nextStreak.best)
           finishedAtRef.current = performance.now()
+          setGameMenuOpen(false)
+          setHubOpen(false)
+          const copyNow = textNow.current
+          pushStinger({
+            kind: nextScore.isNew ? 'matchWin' : 'matchOut',
+            title: nextScore.isNew ? copyNow.gta.newRecord : copyNow.gta.matchOut,
+            subtitle: copyNow.hud.status.points(result.points),
+          })
           setPhase('finished')
         },
       })
@@ -392,11 +561,12 @@ export function App() {
       game.setBestStreak(bestStreakRef.current)
       await game.ready
       if (mounted) {
+        game.setAppearance(appearance)
         if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
         if (catchPreview) {
-          setTrip('fish')
+          setTrip({ id: 'goto', label: text.lobby.fishingSpot, target: fishingSpot })
           game.walkToFishing(arrived => {
             if (!mounted) return
             setTrip(null)
@@ -435,6 +605,49 @@ export function App() {
     return () => media.removeEventListener('change', sync)
   }, [])
 
+  // Follow the browser's real fullscreen element so Esc, the browser's own exit
+  // control and our toggle all leave the menu in the same state.
+  useEffect(() => {
+    const doc = document as FullscreenDocument
+    function sync() {
+      const next = fullscreenState(doc, gameRoot.current)
+      setFullscreen(next)
+      if (next !== 'other') setFullscreenBlocked(false)
+    }
+    function fail() {
+      setFullscreenBlocked(true)
+    }
+    sync()
+    document.addEventListener('fullscreenchange', sync)
+    document.addEventListener('webkitfullscreenchange', sync)
+    document.addEventListener('fullscreenerror', fail)
+    document.addEventListener('webkitfullscreenerror', fail)
+    return () => {
+      document.removeEventListener('fullscreenchange', sync)
+      document.removeEventListener('webkitfullscreenchange', sync)
+      document.removeEventListener('fullscreenerror', fail)
+      document.removeEventListener('webkitfullscreenerror', fail)
+    }
+  }, [])
+
+  // The menu freezes solo play; an online match keeps its server clock, so the
+  // menu blocks local input but says plainly that the match is still running.
+  useEffect(() => {
+    controller.current?.setMenuPaused(gameMenuOpen && !pvp.active)
+    // Esc during a race opens the same sheet as the pause button; only the
+    // sheet's "leave race" action actually quits.
+    if (!raceRunning) return
+    if (gameMenuOpen) {
+      joystickPointer.current = null
+      setJoystickKnob({ x: 0, y: 0, active: false })
+      controller.current?.setRaceSteer(0)
+      controller.current?.setRaceBoost(false)
+      controller.current?.setRacePaused?.(true)
+    } else {
+      controller.current?.setRacePaused?.(false)
+    }
+  }, [gameMenuOpen, pvp.active, phase, raceRunning])
+
   useEffect(() => {
     function change() {
       const surface = canvas.current
@@ -458,8 +671,8 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!walking || menuOpen) releaseLobbyLook()
-  }, [walking, menuOpen])
+    if (!chrome.lobby) releaseLobbyLook()
+  }, [chrome.lobby])
 
   useEffect(() => {
     if (!desktop) return
@@ -470,30 +683,60 @@ export function App() {
 
   useEffect(() => {
     if (phase === 'playing') leftButton.current?.focus({ preventScroll: true })
-    if (phase === 'finished') resultButton.current?.focus({ preventScroll: true })
-  }, [phase])
+    if (phase === 'finished' && !finishStingerActive) {
+      finishedAtRef.current = performance.now()
+      resultButton.current?.focus({ preventScroll: true })
+    }
+  }, [phase, finishStingerActive])
 
   useEffect(() => {
-    if (menuOpen) courtMenuDialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-  }, [menuOpen, courtMenu.step])
-
-  useEffect(() => {
-    if (!walking || menuOpen || fishingOpen || hubOpen) return
+    if (!chrome.worldInput || studioOpen) return
     const surface = canvas.current!
+    const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      if(event.defaultPrevented||document.querySelector('main [role="dialog"]')||event.target instanceof HTMLInputElement)return
-      const code=mapped(keys,raceRunning?'Race':'City',event.code)
+      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.shiftKey && !(raceRunning && (event.code === 'ShiftLeft' || event.code === 'ShiftRight'))) return
+      if (event.defaultPrevented || document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement) return
+      if (raceRunning) {
+        const code = mapped(keys, 'Race', event.code)
+        const activeCode = walkKeys.has(code)
+          ? code
+          : isRaceExtraKey(event.code)
+            ? event.code
+            : isRaceExtraKey(code)
+              ? code
+              : null
+        if (activeCode) {
+          event.preventDefault()
+          controller.current?.setLobbyKey(activeCode, true)
+        }
+        return
+      }
+      if (!lobbyMode && event.code === 'KeyE') return
+      const code = mapped(keys, 'City', event.code)
       if (code === 'KeyE') {
-        if (!event.repeat) (document.getElementById('city-action-pill')??enterButton.current)?.click()
+        if (!event.repeat) document.getElementById('city-action-pill')?.click()
+      } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
+        event.preventDefault()
+        openWheel()
+      } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
+        event.preventDefault()
+        openMenu()
+      } else if (!code && event.code === 'KeyZ' && lobbyMode && !event.repeat) {
+        event.preventDefault()
+        setRadarExpanded((open) => !open)
       } else if (walkKeys.has(code)) {
         event.preventDefault()
         controller.current?.setLobbyKey(code, true)
       }
     }
     function keyUp(event: KeyboardEvent) {
-      const code=mapped(keys,raceRunning?'Race':'City',event.code)
-      if (walkKeys.has(code)) controller.current?.setLobbyKey(code, false)
+      const code = mapped(keys, raceRunning ? 'Race' : 'City', event.code)
+      if (walkKeys.has(code)) {
+        controller.current?.setLobbyKey(code, false)
+      } else if (raceRunning && (isRaceExtraKey(event.code) || isRaceExtraKey(code))) {
+        controller.current?.setLobbyKey(isRaceExtraKey(event.code) ? event.code : code, false)
+      }
     }
     function clear() {
       controller.current?.clearLobbyKeys()
@@ -503,7 +746,7 @@ export function App() {
       setJoystickKnob({ x: 0, y: 0, active: false })
     }
     function wheel(event: WheelEvent) {
-      if (event.ctrlKey) return
+      if (event.ctrlKey || !lobbyMode) return
       event.preventDefault()
       const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? surface.clientHeight : 1
       controller.current?.zoomLobby(event.deltaY * scale)
@@ -521,12 +764,13 @@ export function App() {
       document.removeEventListener('visibilitychange', clear)
       surface.removeEventListener('wheel', wheel)
     }
-  }, [walking, menuOpen, fishingOpen, hubOpen, keys, raceRunning])
+  }, [chrome.worldInput, chrome.lobby, keys, raceRunning, desktop, lobbyLook, studioOpen])
 
   useEffect(() => {
     courtGesture.current = null
-    if (!canSwing || pvp.active) return
+    if (!canSwing || pvp.active || gameMenuOpen) return
     function move(event: KeyboardEvent) {
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
       const code=mapped(keys,'Badminton',event.code)
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
         (code !== 'ArrowLeft' && code !== 'ArrowRight')) return
@@ -537,30 +781,43 @@ export function App() {
     }
     window.addEventListener('keydown', move)
     return () => window.removeEventListener('keydown', move)
-  }, [phase, movement, canSwing, pvp.active, keys])
+  }, [phase, movement, canSwing, pvp.active, gameMenuOpen, keys])
 
-  async function start(
+  function clearCityOverlaysForCourt() {
+    setTrip(null)
+    controller.current?.stopLobbyWalk()
+    setWheelOpen(false)
+    setRadarExpanded(false)
+    setFeed([])
+    setWalletOpen(false)
+    setStampsOpen(false)
+    setClubOpen(false)
+    setNursingOpen(false)
+    setRaceEntryOpen(false)
+    setCityOverlay(null)
+    setGameMenuOpen(false)
+    setHubOpen(false)
+    setCourtMenu((prev) => prev.step === 'closed' ? prev : { ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' })
+    if (fishingOpenRef.current) {
+      controller.current?.setFishingOpen(false)
+      setFishingOpen(false)
+    }
+    if (studioOpenRef.current) {
+      controller.current?.setStudioOpen(false)
+      setStudioOpen(false)
+    }
+  }
+
+  function start(
     rival: Opponent,
     { enter = false, teachMovement = enter, ship = soloShipCourt.current, challenge = false, quickPlay = false }:
       { enter?: boolean; teachMovement?: boolean; ship?: boolean; challenge?: boolean; quickPlay?: boolean } = {},
   ) {
     const game = controller.current
-    if (!game || preparing.current) return
+    if (!game) return
     game.unlockAudio()
-    const pending = game.prepare(rival)
-    if (pending) {
-      preparing.current = true
-      setPhase('preparing')
-      try {
-        await pending
-      } catch {
-        if (controller.current === game) setPhase('failed')
-        return
-      } finally {
-        preparing.current = false
-      }
-      if (controller.current !== game) return
-    }
+    setStingerQueue(clearResultStingers)
+    clearCityOverlaysForCourt()
     setReview(undefined)
     setNewScoreRecord(false)
     setNewStreakRecord(false)
@@ -580,7 +837,7 @@ export function App() {
   }
 
   function retrySolo() {
-    void start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null })
+    start(rivalRef.current, { challenge: soloChallenge.current, quickPlay: quickPlayTarget.current !== null })
   }
 
   function switchGrip() {
@@ -597,9 +854,184 @@ export function App() {
     hudXu.current = wallet.xu
     if (!delta) return
     setCoinDelta({ value: delta, id: Date.now() })
+    if (delta > 0) {
+      controller.current?.fishingSound('clean')
+      tapHaptic(12, settings.current.reduce)
+    }
     const id = window.setTimeout(() => setCoinDelta(null), 900)
     return () => window.clearTimeout(id)
   }, [wallet])
+
+  // Collapse the expanded radar automatically after 4.5 s or whenever leaving lobby free-roam.
+  useEffect(() => {
+    if (!radarExpanded) return
+    if (!chrome.lobby || raceRunning || studioOpen) {
+      setRadarExpanded(false)
+      return
+    }
+    const id = window.setTimeout(() => setRadarExpanded(false), 4500)
+    return () => window.clearTimeout(id)
+  }, [radarExpanded, chrome.lobby, raceRunning, studioOpen])
+
+  const toggleRadarExpand = useCallback(() => {
+    setRadarExpanded((open) => !open)
+  }, [])
+
+  const walkingFeedAllowedRef = useRef(false)
+  walkingFeedAllowedRef.current = phase === 'walking' && !raceRunning
+  const reducedRef = useRef(reduced)
+  reducedRef.current = reduced
+
+  useEffect(() => {
+    if (feed.length === 0) return
+    const delay = nextFeedExpiryMs(feed, Date.now())
+    if (delay === null) return
+    const id = window.setTimeout(() => {
+      setFeed((prev) => pruneExpiredFeed(prev, Date.now()))
+    }, delay)
+    return () => window.clearTimeout(id)
+  }, [feed])
+
+  function notify(message: string, options?: { tone?: GtaFeedTone }) {
+    if (!walkingFeedAllowedRef.current) return
+    feedSeq.current += 1
+    const now = Date.now()
+    const item: GtaFeedItem = {
+      id: feedSeq.current,
+      body: message,
+      tone: options?.tone ?? inferFeedTone(message),
+      expiresAt: now + feedDurationMs(reducedRef.current),
+    }
+    setFeed((prev) => pushFeedItem(pruneExpiredFeed(prev, now), item))
+  }
+
+  const playStingerSound = useCallback((tone: StingerTone) => {
+    controller.current?.stingerSound(tone)
+  }, [])
+
+  function pushStinger(entry: GtaStingerInput) {
+    stingerSeq.current += 1
+    const item: GtaStinger = { ...entry, id: stingerSeq.current }
+    setStingerQueue((prev) => enqueueStinger(prev, item))
+  }
+
+  const dismissStinger = useCallback((id: number) => {
+    setStingerQueue((prev) => removeStinger(prev, id))
+  }, [])
+
+  function openWheel() {
+    dismissCoach()
+    controller.current?.unlockAudio()
+    joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.clearLobbyKeys()
+    controller.current?.setLobbyMove(0, 0)
+    releaseLobbyLook()
+    if (trip) cancelTravel()
+    setWheelOpen(true)
+  }
+
+  function pickWheelSlice(slice: WheelSliceId) {
+    dispatchWheelSlice(slice, {
+      closeWheel: () => setWheelOpen(false),
+      getChrome: () => chromeRef.current,
+      isStudioOpen: () => studioOpenRef.current,
+      atQuickPlay: onDeck || inHall,
+      startQuickPlayNow: () => {
+        setTrip(null)
+        if (inHall && !onDeck) {
+          start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+        } else {
+          start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
+        }
+      },
+      walkToQuickPlay: walkToShipForQuickPlay,
+      atRace: atWheelchairRace,
+      openRaceEntry,
+      walkToRace: walkToRaceSpot,
+      atFishingSpot,
+      openFishingNow,
+      walkToFishing: walkToFishingSpot,
+      openMap: () => openMenu('city'),
+      openStudio,
+      openStamps,
+    })
+  }
+
+  useEffect(() => {
+    if (!walking || raceRunning) return
+    const check = () => {
+      const pos = controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }
+      const next = districtForState({ stop: cityStop, inHall, onDeck, pos })
+      setDistrict((prev) => (prev === next ? prev : next))
+    }
+    check()
+    const id = window.setInterval(check, 600)
+    return () => window.clearInterval(id)
+  }, [walking, raceRunning, cityStop, inHall, onDeck])
+
+  // Coach marks: "Drag to walk" (touch only) while the joystick has not been
+  // used yet, then "Tap to enter the court" until the context pill is tapped.
+  // Opening a sheet, the Menu or starting a trip also retires them. The flag
+  // badminton-arcade.onboarded = 1 is written once, when they are all done.
+  const coachJoystick = onboard === 'joystick' && chrome.overlay === null && chrome.pill && !desktop && !raceRunning
+  const coachPill = onboard === 'pill' && (chrome.overlay === null || chrome.racing) && (chrome.pill || chrome.racing) && phase === 'walking'
+  function finishOnboard() {
+    if (onboard === 'done') return
+    setOnboard('done')
+    saveSetting(onboardedStorageKey, '1')
+  }
+  function dismissCoach() {
+    if (onboard === 'joystick' || onboard === 'pill') finishOnboard()
+  }
+  // A sheet that opens over the untouched welcome (or the player leaves the
+  // walk) retires onboarding for good: it never comes back mid-errand.
+  useEffect(() => {
+    if (onboard === 'welcome' && phase === 'walking' && chrome.overlay !== null && chrome.overlay !== 'onboard') finishOnboard()
+  })
+  useEffect(() => {
+    if (onboard !== 'welcome' && phase !== 'walking' && onboard !== 'done') finishOnboard()
+  }, [onboard, phase])
+  // First trip or race started by any route retires the coach marks.
+  useEffect(() => {
+    if ((coachJoystick || coachPill) && (trip !== null || raceRunning)) finishOnboard()
+  }, [coachJoystick, coachPill, trip, raceRunning])
+
+  // Stamps: collect once, persist, and pay the 50 Xu full-book reward once.
+  function awardStamp(id: StampId, options?: { silent?: boolean }): GtaStingerInput | null {
+    const from = stampRef.current
+    if (from.collected.includes(id)) return null
+    const next = collectStamp(from, id).book
+    const paid = claimStampReward(next)
+    stampRef.current = paid.book
+    setStampBook(paid.book)
+    saveSetting(stampsStorageKey, serializeStampBook(paid.book))
+    const text = textNow.current
+    let stinger: GtaStingerInput
+    if (paid.xu > 0) {
+      updateWallet((current) => earn(current, paid.xu))
+      stinger = {
+        kind: 'questComplete',
+        title: text.gta.stampEarned,
+        subtitle: text.city.stamps.names[id],
+        rewardXu: paid.xu,
+      }
+      tapHaptic([18, 40, 28], settings.current.reduce)
+    } else {
+      stinger = {
+        kind: 'stamp',
+        title: text.gta.stampEarned,
+        subtitle: text.city.stamps.names[id],
+      }
+    }
+    if (!options?.silent) pushStinger(stinger)
+    controller.current?.unlockAudio()
+    return stinger
+  }
+  const textNow = useRef(text)
+  textNow.current = text
 
   function updateWallet(change: (current: Wallet) => Wallet) {
     const next = change(walletRef.current)
@@ -616,8 +1048,10 @@ export function App() {
     updateWallet(() => result.wallet)
     setOwned(result.owned)
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
-    if (item.id === 'banh-mi') advanceCity('bread')
-    grantStamp(foodItemIds.includes(item.id) ? 'eat' : 'shop')
+    notify(textNow.current.gta.boughtFeed(itemName(item, textNow.current), item.price), { tone: 'info' })
+    if (item.id === 'banh-mi-stall') advanceCity('bread')
+    if (marketItems.some((marketItem) => marketItem.id === item.id)) advanceCity('market')
+    awardStamp('shop')
   }
 
   function handleSpend(price: number) {
@@ -631,44 +1065,177 @@ export function App() {
     updateWallet((current) => earn(current, amount))
   }
 
-  function startGrandPrix() {
+  function updateRacePrefs(next: RacePrefs) {
+    setRacePrefs(next)
+    saveSetting(GP_PREFS_KEY, serializeRacePrefs(next))
+  }
+
+  function handleBuyOrEquipPart(id: ChairPartId, price: number) {
+    if (raceParts.owned.includes(id)) {
+      const next = toggleChairPart(raceParts, id)
+      setRaceParts(next)
+      saveSetting(GP_PARTS_KEY, serializeChairParts(next))
+      controller.current?.setRaceEquippedParts?.(next.equipped)
+      return
+    }
+    let purchased = false
+    updateWallet((current) => {
+      const res = spend(current, price)
+      purchased = res.ok
+      return res.wallet
+    })
+    if (!purchased) return
+    const next = buyChairPart(raceParts, id)
+    setRaceParts(next)
+    saveSetting(GP_PARTS_KEY, serializeChairParts(next))
+    controller.current?.setRaceEquippedParts?.(next.equipped)
+  }
+
+  function openRaceEntry() {
+    if (trip) cancelTravel()
+    controller.current?.setRaceEquippedParts?.(raceParts.equipped)
+    setRaceEntryOpen(true)
+  }
+
+  function startGrandPrix(overrideMode?: RaceMode) {
     if (raceRunning) return
+    const activeMode = overrideMode ?? raceMode
+    const activeCup = activeMode === 'cup'
+      ? (cupStandings && cupStandings.raceIndex < 3 ? cupStandings : createCupStandings(6))
+      : null
+    if (activeMode === 'cup' && activeCup) setCupStandings(activeCup)
+    const cupConfig = activeCup ? FESTIVAL_CUP_RACES[activeCup.raceIndex] : null
+
     controller.current?.unlockAudio()
-    advanceCity('race')
-    grantStamp('race')
+    setStingerQueue(clearResultStingers)
+    setRadarExpanded(false)
+    setFeed([])
     controller.current?.setRaceCoinListener(earnXu)
+    setRaceEntryOpen(false)
     setRaceCard(true)
     setRaceResult(null)
+    setRaceRecord(null)
     setRaceHud(null)
+    setRaceHintTouched(false)
     setRaceRunning(true)
-    controller.current?.startWheelchairRace().then((result) => {
+
+    const playerColors = appearance.original
+      ? undefined
+      : { jersey: appearance.dress !== 'none' ? appearance.dressColor : appearance.topColor, skin: appearance.skin }
+
+    controller.current?.startWheelchairRace({
+      mode: activeMode,
+      paceClass: racePrefs.paceClass,
+      laps: cupConfig ? cupConfig.laps : 1,
+      nightLighting: cupConfig?.nightLighting,
+      extraLanterns: cupConfig?.extraLanterns,
+      classicEdge: racePrefs.classicEdge,
+      steadyHands: racePrefs.steadyHands,
+      flyover: !reduced,
+      podium: !reduced && activeMode !== 'timeTrial',
+      ghostSamples: activeMode === 'timeTrial' && racePrefs.showGhost ? (raceGhost?.samples ?? null) : null,
+      equippedParts: raceParts.equipped,
+      playerColors,
+      playerAppearance: appearance,
+      seed: 73129 + (cupConfig?.index ?? 0) * 977,
+    }).then((result) => {
       setRaceRunning(false)
+      setGameMenuOpen(false)
+      setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
+      const seen = Math.min(2, raceHintSeen + 1)
+      setRaceHintSeen(seen)
+      saveSetting(raceHintKey, String(seen))
       if (result.aborted || result.seconds <= 0) {
-        // Quit mid-lap or a failed build: coins already picked up stay
-        // earned, but no placement prize and no best time are recorded.
-        // Close the race card too, so quitting returns straight to the
-        // normal walking view instead of leaving the card on screen.
         setRaceCard(false)
         setRaceResult(null)
         setRaceHud(null)
         return
       }
       setRaceResult(result)
-      const prize = racePrizeFor(result)
+      const prize = racePlacementPayout(result)
       if (prize > 0) earnXu(prize)
-      if (!raceRecorded(result)) return
+      const pushRaceFinish = (rewardXu: number) => {
+        const copyNow = textNow.current
+        const totalRacers = activeMode === 'timeTrial' ? 1 : 6
+        const place = Math.min(totalRacers, Math.max(1, result.place))
+        pushStinger({
+          kind: 'raceFinish',
+          title: totalRacers > 1 ? copyNow.gta.rankOf(place, totalRacers) : copyNow.gta.missionPassed,
+          subtitle: formatRaceClock(result.seconds),
+          rewardXu: rewardXu > 0 ? rewardXu : undefined,
+        })
+        const questStinger = advanceCity('race', { silent: true })
+        if (questStinger) pushStinger({ ...questStinger, blocksResult: true })
+        const stampStinger = awardStamp('race', { silent: true })
+        if (stampStinger) pushStinger({ ...stampStinger, blocksResult: true })
+      }
+      if (!raceRecorded(result)) {
+        pushRaceFinish(prize)
+        return
+      }
+
+      // Daily challenge completion.
+      let dailyReward = 0
+      const today = localDay()
+      const currentDaily = dailyChallengeFor(today)
+      const curDailyState = parseDailyState(readSetting(GP_DAILY_KEY), today)
+      if (!curDailyState.completed && checkDailyChallenge(currentDaily, {
+        place: result.place,
+        xuCount: result.xuCount ?? 0,
+        pinkCarves: result.pinkCarves ?? 0,
+        tricksLanded: result.tricksLanded ?? 0,
+        paceClass: racePrefs.paceClass,
+      })) {
+        dailyReward = currentDaily.rewardXu
+        earnXu(dailyReward)
+        const nextDaily = { day: today, completed: true }
+        setRaceDailyState(nextDaily)
+        saveSetting(GP_DAILY_KEY, serializeDailyState(nextDaily))
+      }
+
+      // Time Trial local ghost.
+      if (activeMode === 'timeTrial' && result.ghostSamples && result.ghostSamples.length > 0) {
+        if (!raceGhost || result.seconds < raceGhost.seconds) {
+          const nextGhost = { seconds: result.seconds, samples: result.ghostSamples }
+          setRaceGhost(nextGhost)
+          saveSetting(GP_GHOST_KEY, serializeGhostRun(nextGhost))
+        }
+      }
+
+      // Festival Cup progression & pace unlock.
+      let cupChampion: string | null = null
+      let unlockedPace: string | null = null
+      if (activeMode === 'cup' && activeCup) {
+        const order = result.order ?? [0, 1, 2, 3, 4, 5]
+        const updatedCup = recordCupRace(activeCup, order)
+        setCupStandings(updatedCup)
+        if (updatedCup.raceIndex >= 3) {
+          const overall = cupOverallPlace(updatedCup.scores, 0)
+          if (overall === 1) {
+            const win = recordCupWin(raceProgress, racePrefs.paceClass)
+            setRaceProgress(win.progress)
+            saveSetting(GP_PROGRESS_KEY, serializeRaceProgress(win.progress))
+            cupChampion = text.race.paces[racePrefs.paceClass]
+            if (win.unlockedClass) unlockedPace = text.race.paces[win.unlockedClass]
+          }
+        }
+      }
+
       const candLap = result.bestLap ?? result.seconds
       const cur = parseBestTime(readSetting(grandPrixBestKey))
       const nextBest = cur
         ? { lap: Math.min(cur.lap, candLap), total: Math.min(cur.total, result.seconds) }
         : { lap: candLap, total: result.seconds }
-      if (!cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total) {
+      const newBest = !cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total
+      if (newBest) {
         saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
-        setGpBest(nextBest)
       }
+      setRaceRecord({ prize, coins: result.coins ?? 0, best: nextBest, newBest, dailyReward, cupChampion, unlockedPace })
+      pushRaceFinish(prize + dailyReward)
     }).catch(() => {
       setRaceRunning(false)
+      setRacePill(false)
       setRaceCard(false)
       controller.current?.setRaceUnderwaterAudio(false)
     })
@@ -683,36 +1250,75 @@ export function App() {
 
   useEffect(() => {
     if (!raceRunning) return
+    const pageHide = (event: PageTransitionEvent) => {
+      if (event.persisted) return
+      controller.current?.setRacePaused?.(false)
+      controller.current?.quitWheelchairRace()
+    }
+    window.addEventListener('pagehide', pageHide)
+    return () => window.removeEventListener('pagehide', pageHide)
+  }, [raceRunning])
+
+  useEffect(() => {
+    if (!raceRunning) return
     const id = window.setInterval(() => {
       const h = controller.current?.raceHud()
       if (h) {
-        setRaceHud({ lap: h.lap, place: h.place, sector: h.sector, progress: [...h.progress], edge: h.edge, rock: h.rock, underwater: h.underwater, countdown: h.countdown })
+        setRaceHud({ ...h, progress: [...h.progress] })
         controller.current?.setRaceUnderwaterAudio(h.underwater)
       }
     }, 120)
-    const onKey = (event: KeyboardEvent) => {
-      if (event.code === 'Escape') quitGrandPrix()
+    // Esc opens the pause sheet on key *release*: a modal dialog shown during
+    // the Esc keydown would swallow the next Esc's cancel in Chromium. A
+    // keydown only arms the release when no sheet is open at that moment.
+    let escArmed = false
+    const onDown = (event: KeyboardEvent) => {
+      escArmed = event.code === 'Escape' && !event.repeat && !event.defaultPrevented &&
+        !document.querySelector('dialog[open]')
     }
-    window.addEventListener('keydown', onKey)
+    const onUp = (event: KeyboardEvent) => {
+      if (event.code !== 'Escape' || !escArmed) return
+      escArmed = false
+      if (document.querySelector('dialog[open]')) return
+      setGameMenuOpen(true)
+    }
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
     return () => {
       window.clearInterval(id)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
+      resetRaceStick()
     }
   }, [raceRunning])
 
-  function grantStamp(id: StampId) {
-    const next = collectStamp(passport, id)
-    if (next === passport) return
-    setPassport(next)
-    saveSetting('badminton-arcade.passport', JSON.stringify(next.stamps))
-  }
-
-  function advanceCity(step: QuestStepId) {
-    const next = advanceQuest(cityQuest, step)
-    if (next === cityQuest) return
+  function advanceCity(step: QuestStepId, options?: { silent?: boolean }): GtaStingerInput | null {
+    const current = cityQuestRef.current
+    const next = advanceQuest(current, step)
+    if (next === current) return null
+    cityQuestRef.current = next
     setCityQuest(next)
     saveSetting('badminton-arcade.quest', JSON.stringify(next))
-    if (next.done) updateWallet((current) => earn(current, questRewardXu))
+    const copyNow = textNow.current
+    let stinger: GtaStingerInput
+    if (next.done) {
+      updateWallet((currentWallet) => earn(currentWallet, questRewardXu))
+      stinger = {
+        kind: 'questComplete',
+        title: copyNow.gta.questComplete,
+        subtitle: copyNow.city.shortQuests[step],
+        rewardXu: questRewardXu,
+      }
+      tapHaptic([20, 40, 24], settings.current.reduce)
+    } else {
+      stinger = {
+        kind: 'mission',
+        title: copyNow.gta.missionPassed,
+        subtitle: copyNow.city.shortQuests[step],
+      }
+    }
+    if (!options?.silent) pushStinger(stinger)
+    return stinger
   }
 
   function updatePvpState(updater: (prev: PvpState) => PvpState) {
@@ -731,13 +1337,13 @@ export function App() {
     const tick = () => {
       const client = pvpClientRef.current
       if (!client) return
-      const label = pvpCountdownLabel(pvp.serverStartAt, client.getServerNow())
+      const label = pvpCountdownLabel(pvp.serverStartAt, client.getServerNow(), text.pvp.start)
       setPvpCountdown(label)
     }
     tick()
     const timer = window.setInterval(tick, 100)
     return () => window.clearInterval(timer)
-  }, [pvp.active, pvp.roomState, pvp.serverStartAt])
+  }, [pvp.active, pvp.roomState, pvp.serverStartAt, text])
 
   function syncPvpCourt(next: PvpState, startNew = false) {
     const client = pvpClientRef.current
@@ -768,7 +1374,11 @@ export function App() {
         return
       }
       if (msg.type === 'error') {
-        setCourtMenu((prev) => ({ ...prev, pvpStatus: 'idle', pvpMessage: msg.message }))
+        setCourtMenu((prev) => ({
+          ...prev,
+          pvpStatus: 'idle',
+          pvpMessage: { kind: 'server', error: { code: msg.code, message: msg.message, reason: msg.reason } },
+        }))
         return
       }
       if (msg.type === 'room_created') {
@@ -827,13 +1437,15 @@ export function App() {
           return next
         })
         if (msg.state === 'playing') {
-          setCourtMenu((prev) => ({ ...prev, step: 'closed' }))
+          setStingerQueue(clearResultStingers)
+          clearCityOverlaysForCourt()
           setPhase('playing')
         }
         return
       }
       if (msg.type === 'match_start') {
-        setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
+        setStingerQueue(clearResultStingers)
+        clearCityOverlaysForCourt()
         setReview(undefined)
         setSwingMiss(undefined)
         setTimingCue('closed')
@@ -881,6 +1493,15 @@ export function App() {
           syncPvpCourt(next, false)
           return next
         })
+        setGameMenuOpen(false)
+        setHubOpen(false)
+        const won = msg.winner === pvpRef.current.role
+        const copyNow = textNow.current
+        pushStinger({
+          kind: won ? 'matchWin' : 'matchOut',
+          title: won ? copyNow.gta.matchWon : copyNow.gta.matchOut,
+          subtitle: copyNow.result.streakLine(msg.streak),
+        })
         setPhase('finished')
       }
     })
@@ -889,6 +1510,7 @@ export function App() {
   }
 
   function returnToHall() {
+    setStingerQueue(clearResultStingers)
     const ship = pvpRef.current.active ? onDeck : soloShipCourt.current
     soloChallenge.current = false
     quickPlayTarget.current = null
@@ -915,7 +1537,8 @@ export function App() {
     setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
   }
 
-  function closeCourtMenu(restoreFocus = false) {
+  // Drop a room that has not started yet; a match in progress keeps running.
+  function dropWaitingRoom() {
     if (pvpRef.current.active && pvpRef.current.roomState !== 'playing') {
       pvpClientRef.current?.leaveRoom()
       pvpClientRef.current?.disconnect()
@@ -924,12 +1547,25 @@ export function App() {
       controller.current?.stopPvp()
       controller.current?.returnToHall('inside')
     }
+  }
+
+  function closeCourtMenu(restoreFocus = false) {
+    dropWaitingRoom()
     setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
-    if (restoreFocus) requestAnimationFrame(() => enterButton.current?.focus({ preventScroll: true }))
+    if (restoreFocus) requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+
+  // The 1v1 room screen lives inside the Menu's Play tab once the Menu is
+  // open; leaving the room there returns to the mode list, not to the walk.
+  function leavePvpRoom() {
+    if (menuOpenRef.current) {
+      dropWaitingRoom()
+      setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' }))
+    } else closeCourtMenu(true)
   }
 
   async function requestCreateRoom() {
-    setCourtMenu((prev) => ({ ...prev, pvpStatus: 'creating', pvpMessage: 'Connecting to the online server…' }))
+    setCourtMenu((prev) => ({ ...prev, pvpStatus: 'creating', pvpMessage: { kind: 'connecting' } }))
     try {
       const client = ensurePvpClient()
       await client.connect()
@@ -938,7 +1574,7 @@ export function App() {
       setCourtMenu((prev) => ({
         ...prev,
         pvpStatus: 'idle',
-        pvpMessage: 'Could not connect to the online server.',
+        pvpMessage: { kind: 'connectFailed' },
       }))
     }
   }
@@ -950,11 +1586,11 @@ export function App() {
         ...prev,
         roomCode: code,
         pvpStatus: 'idle',
-        pvpMessage: 'Enter a 4-character room code (no 0, O, 1, or I).',
+        pvpMessage: { kind: 'invalidCode' },
       }))
       return
     }
-    setCourtMenu((prev) => ({ ...prev, roomCode: code, pvpStatus: 'joining', pvpMessage: `Joining room ${code}…` }))
+    setCourtMenu((prev) => ({ ...prev, roomCode: code, pvpStatus: 'joining', pvpMessage: { kind: 'joining', code } }))
     try {
       const client = ensurePvpClient()
       await client.connect()
@@ -964,7 +1600,7 @@ export function App() {
         ...prev,
         roomCode: code,
         pvpStatus: 'idle',
-        pvpMessage: 'Could not connect to the online server.',
+        pvpMessage: { kind: 'connectFailed' },
       }))
     }
   }
@@ -976,7 +1612,7 @@ export function App() {
       await navigator.clipboard.writeText(inviteUrl)
       updatePvpState((prev) => ({ ...prev, copied: true }))
     } catch {
-      setCourtMenu((prev) => ({ ...prev, pvpMessage: `Invite link: ${inviteUrl}` }))
+      setCourtMenu((prev) => ({ ...prev, pvpMessage: { kind: 'inviteLink', url: inviteUrl } }))
     }
   }
 
@@ -1004,32 +1640,60 @@ export function App() {
   }
 
   function beginJoystick(event: PointerEvent<HTMLDivElement>) {
-    if (!walking || menuOpen || event.button !== 0 || joystickPointer.current) return
+    if (!chrome.worldInput || event.button !== 0 || joystickPointer.current) return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
     const originX = rect.left + rect.width / 2
     const originY = rect.top + rect.height / 2
     joystickPointer.current = { id: event.pointerId, originX, originY }
+    if (trip) { setTrip(null); controller.current?.stopLobbyWalk() }
     const sample = computeJoystick(originX, originY, event.clientX, event.clientY)
+    if (raceRunning) {
+      tapHaptic(8, settings.current.reduce)
+      if (!raceHintTouched) {
+        setRaceHintTouched(true)
+        saveSetting(raceHintKey, '2')
+      }
+    } else if (onboard === 'joystick') setOnboard('pill')
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
-    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
+    if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
+    else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y, true)
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
   }
 
   function moveJoystick(event: PointerEvent<HTMLDivElement>) {
     const stick = joystickPointer.current
-    if (menuOpen || !stick || stick.id !== event.pointerId) return
+    if (!chrome.worldInput || !stick || stick.id !== event.pointerId) return
     const sample = computeJoystick(stick.originX, stick.originY, event.clientX, event.clientY)
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
-    controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
+    if (raceRunning) applyRaceStick(sample.vector.x, sample.vector.y)
+    else controller.current?.setLobbyMove(sample.vector.x, sample.vector.y)
   }
 
   function endJoystick(event: PointerEvent<HTMLDivElement>) {
     if (joystickPointer.current?.id !== event.pointerId) return
     joystickPointer.current = null
     setJoystickKnob({ x: 0, y: 0, active: false })
-    controller.current?.setLobbyMove(0, 0)
+    if (raceRunning) {
+      controller.current?.setRaceSteer(0)
+      controller.current?.setRaceBoost(false)
+    } else controller.current?.setLobbyMove(0, 0)
+  }
+
+  // During a race the same thumbstick steers: sideways is the wheel,
+  // pushed fully up is boost. Phones have no WASD to fall back on.
+  function applyRaceStick(x: number, y: number) {
+    const controls = raceStickControls(x, y)
+    controller.current?.setRaceSteer(controls.steer)
+    controller.current?.setRaceBoost(controls.boost)
+  }
+
+  function resetRaceStick() {
+    joystickPointer.current = null
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.setRaceSteer(0)
+    controller.current?.setRaceBoost(false)
   }
 
   function releaseLobbyLook() {
@@ -1039,7 +1703,7 @@ export function App() {
   }
 
   function requestLobbyLook(surface: HTMLCanvasElement) {
-    if (!shouldRequestLook(inputMode, menuOpen, lobbyLook,
+    if (!shouldRequestLook(inputMode, !chrome.lobby, lobbyLook,
       typeof surface.requestPointerLock === 'function', lookRetryAt.current, performance.now())) return false
     lookDenied.current = false
     try {
@@ -1054,17 +1718,60 @@ export function App() {
     }
   }
 
+  // Two fingers on the canvas pinch the camera; one finger drags to look
+  // around and (with a mouse) taps to walk. The second finger takes the
+  // gesture away from the orbit so pinching never turns the camera.
+  function pinchSpan(): number {
+    const points = [...canvasPointers.current.values()]
+    return points.length === 2 ? Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y) : 0
+  }
+
+  function trackCanvasPointer(event: PointerEvent<HTMLCanvasElement>) {
+    if (event.pointerType !== 'touch') return false
+    canvasPointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (canvasPointers.current.size === 1) return false
+    if (canvasPointers.current.size === 2) {
+      pinchDistance.current = pinchSpan()
+      orbitPointer.current = null
+    }
+    return true
+  }
+
+  function forgetCanvasPointer(event: PointerEvent<HTMLCanvasElement>) {
+    canvasPointers.current.delete(event.pointerId)
+    if (canvasPointers.current.size < 2) pinchDistance.current = 0
+  }
+
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
-    if (!walking || menuOpen || event.button !== 0 || orbitPointer.current) return
+    if (!chrome.worldInput || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
+    if (trackCanvasPointer(event)) {
+      try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic pointers */ }
+      return
+    }
     if (lobbyLook) return
     const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
     orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    orbit.lookRequested = requestLobbyLook(event.currentTarget)
+    if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    const point = canvasPointers.current.get(event.pointerId)
+    if (point) {
+      point.x = event.clientX
+      point.y = event.clientY
+    }
+    if (canvasPointers.current.size >= 2) {
+      event.preventDefault()
+      if (pinchDistance.current > 0) {
+        const span = pinchSpan()
+        const delta = span - pinchDistance.current
+        pinchDistance.current = span
+        if (Math.abs(delta) > 0.5) controller.current?.zoomLobby(-delta * 2.2)
+      }
+      return
+    }
     if (lobbyLook) {
       const look = lookDelta(event.movementX, event.movementY)
       if (look.dx !== 0 || look.dy !== 0) controller.current?.rotateLobby(look.dx, look.dy)
@@ -1081,13 +1788,16 @@ export function App() {
   }
 
   function endLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    const pinching = canvasPointers.current.size >= 2
+    forgetCanvasPointer(event)
+    if (pinching) return
     const orbit = orbitPointer.current
     if (!orbit || orbit.id !== event.pointerId) return
     orbitPointer.current = null
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
-    if (event.pointerType !== 'mouse' || menuOpen || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    if (event.pointerType !== 'mouse' || !chrome.lobby || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
     const y = (event.clientY - rect.top) / rect.height
@@ -1095,11 +1805,12 @@ export function App() {
   }
 
   function cancelLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
+    forgetCanvasPointer(event)
     if (orbitPointer.current?.id === event.pointerId) orbitPointer.current = null
   }
 
   function beginCourtGesture(event: PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || event.button !== 0 || courtGesture.current) return
+    if (!event.isPrimary || event.button !== 0 || courtGesture.current || gameMenuOpen) return
     controller.current?.unlockAudio()
     const { clientX: x, clientY: y, pointerId: id } = event
     courtGesture.current = { id, x, y, lastX: x, maxTravel: 0, draggedX: false }
@@ -1107,6 +1818,7 @@ export function App() {
   }
 
   function moveCourtGesture(event: PointerEvent<HTMLDivElement>) {
+    if (gameMenuOpen) return
     const active = courtGesture.current
     if (!active || active.id !== event.pointerId) return
     const dx = event.clientX - active.x
@@ -1121,6 +1833,10 @@ export function App() {
   }
 
   function endCourtGesture(event: PointerEvent<HTMLDivElement>) {
+    if (gameMenuOpen) {
+      courtGesture.current = null
+      return
+    }
     const active = courtGesture.current
     if (!active || active.id !== event.pointerId) return
     moveCourtGesture(event)
@@ -1141,6 +1857,193 @@ export function App() {
     if (courtGesture.current?.id === event.pointerId) courtGesture.current = null
   }
 
+  function openMenu(tab?: MenuTab) {
+    dismissCoach()
+    controller.current?.unlockAudio()
+    joystickPointer.current = null
+    orbitPointer.current = null
+    canvasPointers.current.clear()
+    setJoystickKnob({ x: 0, y: 0, active: false })
+    controller.current?.clearLobbyKeys()
+    controller.current?.setLobbyMove(0, 0)
+    releaseLobbyLook()
+    if (trip) cancelTravel()
+    const wanted = tab ?? lastMenuTab.current
+    setMenuTab(wanted)
+    setGameMenuOpen(true)
+    if (wanted === 'arcade') {
+      // Nothing to show yet: the Arcade tab is the list; a live room's page
+      // reopens itself from the hub state.
+    } else if (hubOpen) {
+      arcade?.reset()
+    }
+  }
+
+  // The race pause button and Esc during a race open the pause sheet.
+  function openGameMenu() {
+    dismissCoach()
+    if (phase === 'finished' || phase === 'failed') return
+    if (raceRunning || raceCard) {
+      if (!raceRunning) return
+      joystickPointer.current = null
+      setJoystickKnob({ x: 0, y: 0, active: false })
+      controller.current?.setRaceSteer(0)
+      controller.current?.setRaceBoost(false)
+      setGameMenuOpen(true)
+      return
+    }
+    openMenu()
+  }
+
+  // Called from the Menu button: remembers the last tab and hides the
+  // desktop hint for good.
+  function openMenuFromButton() {
+    if (desktopHint) {
+      setDesktopHint(false)
+      saveSetting(desktopHintKey, '1')
+    }
+    openMenu()
+  }
+
+  function closeGameMenu() {
+    setGameMenuOpen(false)
+    setFullscreenBlocked(false)
+    arcade?.reset()
+    setHubOpen(false)
+    if (trip) cancelTravel()
+    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+
+  // Closing the one Menu sheet. At the court gate the sheet only holds the
+  // Play pane, so the gate closes on its own; the Menu closes itself and any
+  // court step or room sheet it carries with it.
+  function closeMenuSheet() {
+    if (courtOpen && !(gameMenuOpen && !inRace)) {
+      closeCourtMenu(true)
+      return
+    }
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    closeGameMenu()
+  }
+
+  // Esc / Back on the one sheet. An Arcade page, a 1v1 room screen or the 1v1
+  // form inside the Menu goes back one step first; the gate closes outright.
+  function closeTopSheet() {
+    if (courtOpen && !(gameMenuOpen && !inRace)) {
+      closeCourtMenu(true)
+      return
+    }
+    if (chrome.overlay === 'menu') {
+      if (menuTabShown === 'arcade' && arcade && arcade.page) { arcade.back(); return }
+      if (menuTabs && menuTabShown === 'play' && courtMenu.step === 'pvp') { leavePvpRoom(); return }
+    }
+    closeMenuSheet()
+  }
+
+  // "Resume" puts the sheet down without dropping a live room (court 1v1 or
+  // an Arcade room): the room keeps its place in the shell and the chip at
+  // the top-left opens it again. A form (no room yet) simply closes as before.
+  function resumeMenu() {
+    const gate = courtOpen && !(gameMenuOpen && !inRace)
+    if (gate) {
+      closeCourtMenu(true)
+    } else {
+      if (courtMenu.step !== 'closed') setCourtMenu((prev) => ({ ...prev, step: 'closed', pvpStatus: 'idle', pvpMessage: '' }))
+      closeGameMenu()
+    }
+    controller.current?.unlockAudio()
+    controller.current?.skipLobbyIntro()
+  }
+
+  function pickMenuTab(tab: MenuTab) {
+    setMenuTab(tab)
+    lastMenuTab.current = tab
+    if (tab !== 'arcade' && hubOpen) {
+      // Leave an Arcade game page behind; a live room keeps syncing in the
+      // background and its card stays at the top of the Arcade tab.
+      arcade?.reset()
+      setHubOpen(false)
+    }
+  }
+
+  // --- Court actions shared by the gate sheet and the Menu's Play tab ------
+  function playAtCourt(rival: 'kiki' | 'bruno', opts: { challenge?: boolean } = {}) {
+    const ship = onDeck
+    closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    start(rival, { enter: !ship && !inHall, ship, challenge: opts.challenge })
+  }
+
+  function challengeAtGate() {
+    closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    start('kiki', { ship: true, challenge: true })
+  }
+
+  function goToCourtGate() {
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'quick', label: text.lobby.courtPlace, target: singlesGate }
+    setTrip(travel)
+    game.walkToStop(singlesGate.x, singlesGate.z, (arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      // Arriving at the gate opens its sheet from onGateApproach; if the walk
+      // stopped just short of that radius, open it here as well.
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) {
+        setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
+      }
+    })
+  }
+
+  function goToShipCourt() {
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'quick', label: text.lobby.shipCourt, target: shipEntry }
+    setTrip(travel)
+    game.walkToShip((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (arrived) setOnDeck(true)
+    })
+  }
+
+  // Leaving from the race pause sheet has to clear the sheet, the card and
+  // the race together so nothing is left behind on the walking view.
+  function leaveRace() {
+    setStingerQueue(clearResultStingers)
+    setGameMenuOpen(false)
+    setRaceCard(false)
+    setRaceResult(null)
+    setRaceHud(null)
+    setRaceRecord(null)
+    setRacePill(false)
+    quitGrandPrix()
+  }
+
+  async function toggleFullscreen() {
+    const root = gameRoot.current
+    if (!root) return
+    const doc = document as FullscreenDocument & { webkitExitFullscreen?: () => Promise<void> }
+    try {
+      if (fullscreen === 'on') {
+        if (document.exitFullscreen) await document.exitFullscreen()
+        else await doc.webkitExitFullscreen?.()
+        return
+      }
+      const element = root as HTMLDivElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+      if (element.requestFullscreen) await element.requestFullscreen({ navigationUI: 'hide' })
+      else if (element.webkitRequestFullscreen) await element.webkitRequestFullscreen()
+      else throw new Error('Fullscreen unsupported')
+    } catch {
+      const state = fullscreenState(doc, root)
+      setFullscreen(state)
+      setFullscreenBlocked(true)
+    }
+  }
+
   function toggleMovement() {
     const next = movement === 'swipe' ? 'drag' : 'swipe'
     saveSetting(movementKey, next)
@@ -1155,6 +2058,18 @@ export function App() {
     setMuted(value)
   }
 
+  useEffect(() => {
+    // Keep assistive tech on the same language as the copy on screen.
+    document.documentElement.lang = locale
+  }, [locale])
+
+  function toggleLocale() {
+    const next: Locale = locale === 'en' ? 'vi' : 'en'
+    saveSetting(localeStorageKey, next)
+    if (localeLoaded(next)) setText(copyFor[next])
+    setLocale(next)
+  }
+
   function toggleMotion() {
     const value = !reduced
     settings.current.reduce = value
@@ -1163,23 +2078,114 @@ export function App() {
     setReduced(value)
   }
 
-  function chooseActivity(id: NonNullable<typeof trip>) {
+  function cancelTravel() {
+    if (!trip) return
+    setTrip(null)
+    controller.current?.stopLobbyWalk()
+  }
+
+  function quickPlayFromSheet() {
+    if (courtMenu.step !== 'closed') closeCourtMenu()
+    if (menuOpenRef.current) closeGameMenu()
+    goQuickPlay()
+  }
+
+  function walkToShipForQuickPlay(onArrive: (arrived: boolean) => void) {
     const game = controller.current
-    if (!game || id === trip) return
-    if (id === 'fish' && atFishingSpot) return openFishing()
-    if (id === 'race' && atWheelchairRace) return startGrandPrix()
-    game.unlockAudio()
-    const travel = id === 'fish' ? game.walkToFishing : id === 'race' ? game.walkToRace : game.walkToShip
-    setTrip(id)
-    travel((arrived) => {
-      setTrip(current => current === id ? null : current)
-      if (arrived && id === 'quick') void start('kiki', { ship: true, teachMovement: true, quickPlay: true })
-      if (arrived && id === 'race') startGrandPrix()
+    if (!game) return
+    if (trip) cancelTravel()
+    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace, target: shipEntry }
+    setTrip(travel)
+    game.walkToShip((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      onArrive(arrived)
     })
   }
 
-  function openFishing() {
-    if (!atFishingSpot || menuOpen) return
+  // Quick Play: one tap from anywhere. On the ship deck it plays straight
+  // away, under the stadium roof it enters the court, otherwise it walks to
+  // the ship court first and starts when it arrives.
+  function goQuickPlay() {
+    const game = controller.current
+    if (!game) return
+    if (onDeck) {
+      setTrip(null)
+      start('kiki', { enter: false, teachMovement: true, ship: true, quickPlay: true })
+      return
+    }
+    if (inHall) {
+      setTrip(null)
+      start('kiki', { enter: true, teachMovement: true, ship: false, quickPlay: true })
+      return
+    }
+    walkToShipForQuickPlay((arrived) => {
+      if (arrived && canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) {
+        start('kiki', { ship: true, teachMovement: true, quickPlay: true })
+      }
+    })
+  }
+
+  function walkToRaceSpot(onArrive: (arrived: boolean) => void) {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const target = cityStops.race
+    const travel: Travel = { id: 'goto', label: text.city.stops.race.label, target }
+    setTrip(travel)
+    game.walkToStop(target.x, target.z, (arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      onArrive(arrived)
+    })
+  }
+
+  function goToPlace(place: CityStop) {
+    const game = controller.current
+    if (!game) return
+    if (trip) cancelTravel()
+    const target = cityStops[place]
+    const travel: Travel = { id: 'goto', label: text.city.stops[place].label, target }
+    setTrip(travel)
+    game.walkToStop(target.x, target.z, (arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      if (!arrived || !canCompleteLobbyWalk(chromeRef.current, studioOpenRef.current)) return
+      if (place === 'race') openRaceEntry()
+    })
+  }
+
+  function openWallet() {
+    dismissCoach()
+    if (trip) cancelTravel()
+    setWalletOpen(true)
+  }
+
+  function openStamps() {
+    dismissCoach()
+    if (trip) cancelTravel()
+    setStampsOpen(true)
+  }
+
+  const handleClubSheet = useCallback((open: boolean) => {
+    if (open) {
+      setTrip((current) => {
+        if (current) controller.current?.stopLobbyWalk()
+        return null
+      })
+    }
+    setClubOpen(open)
+  }, [])
+
+  function walkToFishingSpot(onArrive: (arrived: boolean) => void) {
+    const game = controller.current
+    if (!game) return
+    const travel: Travel = { id: 'fish', label: text.lobby.fishingSpot, target: fishingSpot }
+    setTrip(travel)
+    game.walkToFishing((arrived) => {
+      setTrip((current) => current === travel ? null : current)
+      onArrive(arrived)
+    })
+  }
+
+  function openFishingNow() {
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -1187,62 +2193,276 @@ export function App() {
     setFishingOpen(true)
   }
 
+  function openFishing() {
+    if (!canOpenFishing(chromeRef.current)) return
+    openFishingNow()
+  }
+
   function closeFishing() {
     controller.current?.setFishingOpen(false)
     setFishingOpen(false)
-    requestAnimationFrame(() => fishButton.current?.focus({ preventScroll: true }))
+    // Reaching the fishing spot and giving it a try earns the fish stamp.
+    awardStamp('fish')
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
-  const arcadeController = walking && !menuOpen && !fishingOpen && !raceRunning && !raceCard ? controller.current : null
+  function openStudio() {
+    releaseLobbyLook()
+    if (trip) cancelTravel()
+    setGameMenuOpen(false)
+    controller.current?.setStudioOpen(true)
+    setStudioOpen(true)
+  }
+  function closeStudio() {
+    controller.current?.setStudioOpen(false)
+    setStudioOpen(false)
+    requestAnimationFrame(() => gameMenuButton.current?.focus({ preventScroll: true }))
+  }
+  function saveAppearance(next: Appearance) {
+    saveSetting(appearanceKey, JSON.stringify(next))
+    controller.current?.setAppearance(next)
+    setAppearance(next)
+    closeStudio()
+  }
 
-  return (<>
-    <main inert={fishingOpen||hubOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
+  // The Arcade session lives in a lazy chunk and mounts for the whole walk so
+  // an online Shared City room keeps syncing behind the Menu and other sheets.
+  // The parent keeps the latest view (page, live room) for the chip and sheet.
+  const arcadeController = walking && !raceRunning && !raceCard && !raceEntryOpen ? controller.current : null
+  const [arcade, setArcade] = useState<ArcadeHubView | null>(null)
+  const setArcadeView = useCallback((view: ArcadeHubView) => setArcade(view), [])
+  const arcadeCallbacks = useRef({ onAction: () => {}, onOpenArcade: () => {} })
+  arcadeCallbacks.current = {
+    onAction: () => { if (menuOpenRef.current && !inRace) closeGameMenu() },
+    onOpenArcade: () => {
+      lastMenuTab.current = 'arcade'
+      setMenuTab('arcade')
+      setGameMenuOpen(true)
+    },
+  }
+  const arcadeOnAction = useCallback(() => arcadeCallbacks.current.onAction(), [])
+  const arcadeOnOpen = useCallback(() => arcadeCallbacks.current.onOpenArcade(), [])
+  const getRadarPose = useCallback(() => {
+    const pose = controller.current?.club.getLocalPlayerPose()
+    const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
+    return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
+  }, [])
+  const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
+  // The club session loads on the first walk and then stays mounted, so a
+  // live club room keeps connected through a court match while the loading
+  // screen never fetches its chunk.
+  const [clubMounted, setClubMounted] = useState(false)
+  useEffect(() => {
+    if (walking && !clubMounted) setClubMounted(true)
+  }, [walking, clubMounted])
+  const openArcadePage = (page: ArcadePage) => {
+    arcade?.open(page)
+    setHubOpen(true)
+  }
+  // One room chip at the top-left at a time: the court room wins while it is
+  // live, then the Arcade room, and otherwise the club chip renders itself.
+  const courtRoom = pvp.active && pvp.roomCode ? pvp.roomCode : ''
+  const arcadeRoom = arcade?.room
+  const roomChipPeer = !!courtRoom || !!arcadeRoom
+  const roomChip = chrome.roomChip ? (
+    courtRoom ? (
+      <div className="room-chip-wrap">
+        <button type="button" className="room-chip" data-in-room="true" data-room-kind="court"
+          aria-label={text.pvp.chipAria(courtRoom)} onClick={() => {
+            openMenu('play')
+            setCourtMenu((prev) => prev.step === 'closed' || prev.step === 'mode' ? { ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' } : prev)
+          }}>
+          <span className="room-chip-dot" aria-hidden="true" />
+          <span className="room-chip-name">{text.pvp.chip(courtRoom)}</span>
+        </button>
+      </div>
+    ) : arcadeRoom ? (
+      <div className="room-chip-wrap">
+        <button type="button" className="room-chip" data-in-room="true" data-room-kind={arcadeRoom.kind}
+          aria-label={text.arcade.chipAria(arcadeRoom.code)} onClick={() => {
+            openMenu('arcade')
+            setHubOpen(true)
+            const roomPage = arcadeRoom.kind === 'city' ? 'city' : 'match'
+            if (arcade?.page !== roomPage) arcade?.open(roomPage)
+          }}>
+          <span className="room-chip-dot" aria-hidden="true" />
+          <span className="room-chip-name">{text.arcade.chip(arcadeRoom.code)}</span>
+        </button>
+      </div>
+    ) : null
+  ) : null
+
+  // The one context pill: the stop's own action is rendered by CityUi; every
+  // other moment gets the right action here, so there is never more than one
+  // #city-action-pill in the DOM.
+  const stopHasOwnPill = cityStopHasAction(cityStop) && !trip
+  const questStop = questTargetStop(cityQuest)
+  const questStepId = questSteps[cityQuest.step]?.id
+  const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
+  const pillButton = (label: React.ReactNode, extra: string | undefined, onClick: () => void, hint?: string, dataId?: string) => (
+    <button id="city-action-pill" className="action-pill gta-prompt" data-zone={controlZone} data-pill={dataId} type="button" title={hint} onClick={onClick}>
+      <span className="gta-prompt-main">
+        <span className="city-action-verb">{label}</span>
+        {extra && <span className="city-action-place">{extra}</span>}
+      </span>
+      <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
+    </button>
+  )
+  let pill: React.ReactNode = null
+  if (chrome.pill && !stopHasOwnPill) {
+    if (trip) {
+      pill = pillButton(<><CloseIcon /> {text.lobby.goingTo(trip.label)}</>, undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
+    } else if (atFishingSpot) {
+      pill = pillButton(text.lobby.fish, text.lobby.fishingSpot, () => openFishing())
+    } else if (atStringCounter) {
+      pill = pillButton(grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac, undefined, switchGrip)
+    } else if (atJuiceCounter) {
+      pill = pillButton(text.lobby.juice, undefined, () => {
+        controller.current?.unlockAudio()
+        controller.current?.sipJuice()
+      })
+    } else if (atNursingHome) {
+      pill = pillButton(text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
+        setNursingOpen(true)
+        awardStamp('visit')
+        advanceCity('deliver')
+      }, undefined, 'nursing')
+    } else if (atWheelchairRace) {
+      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
+    } else if (inHall || onDeck) {
+      pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
+    } else if (questStop) {
+      const distance = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
+      pill = pillButton(<><TargetIcon /> {text.city.shortQuests[questStepId]}</>, text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle, 'quest')
+    } else {
+      pill = pillButton(text.lobby.quickPlay, undefined, goQuickPlay, undefined, 'quick')
+    }
+  }
+
+  // Distances in the pill follow the player while walking; the map tab
+  // measures once when opened.
+  useEffect(() => {
+    if (!chrome.pill || !questStop || stopHasOwnPill || trip) return
+    const id = window.setInterval(() => setPositionTick((n) => n + 1), 500)
+    return () => window.clearInterval(id)
+  }, [chrome.pill, questStop, stopHasOwnPill, trip])
+
+  // The desktop hint shows until the first time the Menu opens.
+  useEffect(() => {
+    if (!desktop || !desktopHint || !chrome.lobby) return
+    const id = window.setTimeout(() => {
+      setDesktopHint(false)
+      saveSetting(desktopHintKey, '1')
+    }, 12000)
+    return () => window.clearTimeout(id)
+  }, [desktop, desktopHint, chrome.lobby])
+
+  return (
+    <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
+    <main inert={chrome.overlay === 'fishing' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
+      <h1 className="visually-hidden">{text.brand.name}</h1>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
-        ? `${newScoreRecord ? 'New high score!' : 'Run over!'} ${review?.points ?? rally.points} points.${newStreakRecord ? ' New streak record!' : ''}${newBruno ? ' Bruno unlocked.' : ''}` : ''}</div>
-      {!walking && phase !== 'loading' && <header className="masthead">
-        <div className="brand">
-          <span className="brand-icon" aria-hidden="true" />
-          <div><h1>BADMINTON</h1><span className="subtitle">ARCADE</span></div>
-        </div>
-        {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
-          <div className="score pvp-hud" aria-label="1v1 match status">
-            <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
-            <div className="score-col"><span>PING</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
-            <div className="score-col"><span>OPPONENT</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? 'Online' : 'Disconnected'}</b></div>
-            <div className="score-col"><span>STREAK</span><b className="score-streak">×{pvp.streak}</b></div>
-          </div>
-        ) : (
-          <div className="score solo-score">
-            <div className="score-col solo-points-col"><span>POINTS</span><div className="solo-points-row">
-              <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={`Points: ${shownPoints}`}>{shownPoints}</b>
-              {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
-            </div></div>
-            <div className="score-col"><span>STREAK</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={`Current streak: ${shownStreak}`}>×{shownStreak}</b></div>
-            <div className="score-col"><span>LIVES</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={`Lives remaining: ${shownLives} of ${livesMax}`}>
-              <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
-            </b></div>
-          </div>
-        ))}
-      </header>}
-
-      <section className="arena" aria-label={walking ? '3D badminton club' : '3D badminton court'}>
-        <ClubSession controller={controller} visible={!!arcadeController && !hubOpen && !walletOpen} />
+        ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
+      <section className="arena" aria-label={text.hud.arenaAria(walking)}>
+        {clubMounted && (
+          <LazyChunk load={loadClubSession} text={text}>
+            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+              onSheet={handleClubSheet} chip={!roomChipPeer} />}
+          </LazyChunk>
+        )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
           onPointerUp={endLobbyGesture} onPointerCancel={cancelLobbyGesture} onLostPointerCapture={cancelLobbyGesture} />
-        {walking && (
-          <div className="coin-hud">
-            <button className="wallet-pill" type="button" onClick={() => setWalletOpen(true)} aria-label={`Ví ${wallet.xu} Xu`}>
-              <span aria-hidden="true">🪙</span>
-              <b>{wallet.xu}</b>
-              {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
-            </button>
-            {coinDelta && (
-              <span key={coinDelta.id} className="wallet-floater" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
-                {coinDelta.value > 0 ? '+' : ''}{coinDelta.value}
-              </span>
+        {roomChip}
+        {!walking && phase !== 'loading' && <header className="masthead">
+          <div className="gta-court-tl">
+            {phase !== 'finished' && phase !== 'failed' && (
+              <button type="button" className="gta-sq-btn" onClick={openGameMenu} aria-label={text.settings.open}>
+                {text.gta.pauseShort}
+              </button>
             )}
+            <button type="button" className="gta-sq-btn" data-accent={muted ? undefined : 'gold'} onClick={toggleAudio} aria-pressed={!muted} aria-label={text.settings.sound}>
+              {muted ? text.gta.mutedShort : text.gta.sfxShort}
+            </button>
           </div>
+          {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
+            <div className="score pvp-hud" aria-label={text.hud.matchAria}>
+              <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
+              <div className="score-col"><span>{text.hud.ping}</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
+              <div className="score-col"><span>{text.hud.opponent}</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? text.hud.online : text.hud.disconnected}</b></div>
+              <div className="score-col"><span>{text.hud.streak}</span><b className="score-streak">×{pvp.streak}</b></div>
+            </div>
+          ) : (
+            <div className="score solo-score">
+              <div className="score-col solo-points-col"><span>{text.hud.points}</span><div className="solo-points-row">
+                <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={text.hud.pointsAria(shownPoints)}>{shownPoints}</b>
+                {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
+              </div></div>
+              <div className="score-col"><span>{text.hud.streak}</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={text.hud.streakAria(shownStreak)}>×{shownStreak}</b></div>
+              <div className="score-col"><span>{text.hud.lives}</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={text.hud.livesAria(shownLives, livesMax)}>
+                <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
+              </b></div>
+            </div>
+          ))}
+        </header>}
+        {walking && chrome.lobby && !raceRunning && (
+          <GtaCityRadar
+            getPose={getRadarPose}
+            quest={cityQuest}
+            stamps={stampBook}
+            gpsTarget={trip?.target ?? null}
+            getTripWaypoints={getTripWaypoints}
+            expanded={radarExpanded}
+            onToggleExpand={toggleRadarExpand}
+            onOpenMap={() => openMenu('city')}
+            text={text}
+          />
         )}
+        <div className="hud-tools gta-hud-tr">
+          {walking && chrome.wallet && !raceRunning && (
+            <div className="gta-wallet-stack">
+              <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
+                <b>{wallet.xu.toLocaleString()}</b>
+                <small>{'Xu'}</small>
+                {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
+              </button>
+              {coinDelta && (
+                <span key={coinDelta.id} className="wallet-floater gta-delta" data-sign={coinDelta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                  {coinDelta.value > 0 ? '+' : ''}{coinDelta.value} {'Xu'}
+                </span>
+              )}
+              {chrome.lobby && (() => {
+                const earned = stampBook.collected.length
+                const total = stampIds.length
+                const lit = earned === total ? 5 : earned === 0 ? 0 : Math.max(1, Math.round((earned / total) * 5))
+                return (
+                  <button
+                    type="button"
+                    className="gta-stars"
+                    onClick={openStamps}
+                    aria-label={text.gta.starsAria(earned, total)}
+                  >
+                    {[0, 1, 2, 3, 4].map((idx) => (
+                      <span key={idx} className={idx < lit ? 'on' : 'off'} aria-hidden="true">★</span>
+                    ))}
+                  </button>
+                )
+              })()}
+            </div>
+          )}
+          {chrome.menuButton && (
+            <div className="gta-tr-btns">
+              <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
+                aria-haspopup="dialog" aria-expanded={chrome.overlay === 'wheel'} title={text.gta.wheelAria} onClick={openWheel}>
+                <span>{text.gta.wheelButton}</span>
+              </button>
+              <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
+                aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
+                <MenuIcon />
+                <span>{text.gta.menuButton}</span>
+              </button>
+            </div>
+          )}
+        </div>
         {phase === 'playing' && pvp.active && pvpCountdown && (
           <div className="pvp-countdown" role="status" aria-live="assertive">
             <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
@@ -1251,30 +2471,33 @@ export function App() {
         {phase === 'playing' && <div className="arena-header">
           {!pvp.active ? (
             <div className="arena-status">
-              <span className="tier-badge" data-tier={shownTier} aria-label={`Difficulty tier ${shownTierLabel}`}
-                title={shownTier === 2 ? 'Tighter timing window at ×10 streak' : shownTier === 1 ? 'Points doubled from ×5 streak' : 'Reach ×5 to double points'}>
+              <span className="tier-badge" data-tier={shownTier} aria-label={text.hud.tierAria(shownTierLabel)}
+                title={text.hud.tierTip(shownTier)}>
                 {shownTierLabel}
               </span>
               {quickTarget !== null && <span className="tier-badge">
-                Streak goal · {Math.min(quickProgress, quickTarget)}/{quickTarget}
+                {text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget)}
               </span>}
-              {challenge && <span className="tier-badge">Kiki challenge · {challenge.progress}/{challenge.target}</span>}
+              {challenge && <span className="tier-badge">{text.hud.challenge(challenge.progress, challenge.target)}</span>}
             </div>
           ) : <span />}
           <div className="arena-badges">
-            {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={`Fire Smash charge: ${perfectCharge} out of 3`}>
+            {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={text.hud.chargeAria(perfectCharge)}>
               <span className="charge-icon" aria-hidden="true" /> {perfectCharge}/3
             </span>}
             {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
-              Streak <b>×{shownStreak}</b>
+              {text.hud.arenaStreak} <b>×{shownStreak}</b>
             </span>}
           </div>
         </div>}
-        {walking && !menuOpen && (
-          <div className="lobby">
-            {!desktop && <div
+        {walking && (chrome.city || chrome.joystick) && (
+          <div className="lobby" onClickCapture={(event) => {
+            if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
+          }}>
+            {!desktop && chrome.joystick && <div
               className="virtual-joystick"
               data-active={joystickKnob.active}
+              data-race={raceRunning ? 'true' : undefined}
               aria-hidden="true"
               onPointerDown={beginJoystick}
               onPointerMove={moveJoystick}
@@ -1287,226 +2510,186 @@ export function App() {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && !atFishingSpot && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
-              {lobbyLook ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks'}
+            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+              {text.lobby.hint(lobbyLook)}
             </p>}
-            <CityUi stop={cityStop} wallet={wallet} owned={owned} quest={cityQuest} passport={passport} hideChrome={raceRunning}
-              onPlay={arcadeController ? (mode) => launchArcade.current?.(mode) : undefined}
-              onBuy={handleBuyItem}
-              onPho={(_choice: PhoChoice, price: number) => { handleSpend(price); grantStamp('eat') }}
-              onAdvance={advanceCity}
-              onStamp={grantStamp}
-              onWish={() => handleSpend(1)}
-              onNavigate={(place: CityStop) => controller.current?.walkToCity(cityStops[place].x, cityStops[place].z) ?? false}
-              onFish={(xu: number) => updateWallet((current) => earn(current, xu))} />
-            <div className="lobby-zoom" aria-label="Thu phóng camera">
-              <button className="view-button" type="button" aria-label="Căn lại camera" title="Căn lại camera" onClick={() => controller.current?.resetLobbyCamera()}>↺</button>
-              <button className="view-button" type="button" aria-label="Thu nhỏ" onClick={() => controller.current?.zoomLobby(190)}>−</button>
-              <button className="view-button" type="button" aria-label="Phóng to" onClick={() => controller.current?.zoomLobby(-190)}>+</button>
-            </div>
-            <div className="lobby-controls">
-              {atStringCounter && <button type="button" className="primary" onClick={switchGrip}>
-                {grip === 'lilac' ? 'Use Original Grip' : 'Use Lilac Grip'}
-              </button>}
-              {atJuiceCounter && <button type="button" className="primary" onClick={() => {
-                controller.current?.unlockAudio()
-                controller.current?.sipJuice()
-              }}>
-                Drink Orange Juice
-              </button>}
-              {atNursingHome && <button type="button" className="primary" onClick={() => {
-                setNursingOpen(true)
-                advanceCity('deliver')
-                grantStamp('visit')
-              }}>
-                Thăm viện dưỡng lão
-              </button>}
-              <div className="view-controls">
-                {!inHall && (!onDeck || trip) && <div className="activities" role="group" aria-label="Choose an activity">
-                  {([
-                    ['quick', 'Quick Play', 'Solo vs Kiki'],
-                    ['dock', 'Ship Court', 'Solo or online'],
-                    ['fish', atFishingSpot ? 'Fish' : 'Fishing Spot', atFishingSpot ? 'Play now' : 'Sunset Catch'],
-                    ['race', 'Wheelchair Race', atWheelchairRace ? 'Play now' : 'Grand Prix · Bình Minh'],
-                  ] as const).map(([id, label, detail]) => (
-                    <button key={id} ref={id === 'fish' && atFishingSpot ? fishButton : undefined}
-                      type="button" aria-pressed={trip === id} onClick={() => chooseActivity(id)}>
-                      <span aria-hidden="true" className="activity-icon" data-activity={id} />
-                      <strong>{label}<small>{trip === id ? 'On the way…' : detail}</small></strong>
-                      <span aria-hidden="true">{trip === id ? '✓' : '›'}</span>
-                    </button>
-                  ))}
-                </div>}
-                {(inHall || onDeck) && !trip && <button ref={enterButton} className="primary" type="button" onClick={openCourtMenu}>{onDeck ? 'Enter Ship Court' : 'Enter Court'}</button>}
-              </div>
-            </div>
-            {atNursingHome && nursingOpen && (
-              <div className="nursing-card" role="dialog" aria-label="Viện dưỡng lão Bình Minh">
-                <p className="nursing-kicker">Khu phố Bình Minh</p>
-                <h2>Viện dưỡng lão Bình Minh</h2>
-                <p>34 cụ đang an cư nơi cuối phố. Sân vườn có ghế đá, giàn hoa và một cụ đang ngồi hóng nắng, vẫy tay chào bạn.</p>
-                <ul>
-                  <li>6:00 — Lớp dưỡng sinh ngoài vườn</li>
-                  <li>15:00 — Tiệc trà, nghe nhạc xưa</li>
-                  <li>17:30 — Cả viện ra sân ngắm hoàng hôn</li>
-                </ul>
-                <button type="button" className="primary" onClick={() => setNursingOpen(false)}>Chào các cụ, hẹn gặp lại</button>
+            {walking && (
+              <LazyChunk load={loadCityUi} text={text}>
+                {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
+                  visible={chrome.city}
+                  chrome={chrome.lobby}
+                  suppressPill={trip !== null}
+                  overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
+                  onOverlay={setCityOverlay}
+                  onBuy={handleBuyItem}
+                  onPho={(choice: PhoChoice, price: number) => {
+                    handleSpend(price)
+                    notify(textNow.current.gta.boughtFeed(textNow.current.city.pho[choice].name, price), { tone: 'info' })
+                  }}
+                  onAdvance={advanceCity}
+                  onWish={() => { handleSpend(1); awardStamp('wish') }}
+                  onFish={(xu: number) => updateWallet((current) => earn(current, xu))}
+                  onStamp={awardStamp}
+                  onToast={notify}
+                  onEat={() => awardStamp('eat')}
+                  onStamps={() => setStampsOpen(true)}
+                  stamps={stampBook}
+                  desktop={desktop} />}
+              </LazyChunk>
+            )}
+            {pill}
+            {coachJoystick && (
+              <div className="coach coach-joystick" role="status">
+                <span className="coach-ring" aria-hidden="true" />
+                <span className="coach-tip">{text.onboard.coachJoystick}</span>
               </div>
             )}
-            {raceCard && !raceRunning && raceResult && (
-              <div className="nursing-card race-card" role="dialog" aria-label="Đường đua xe lăn Bình Minh">
-                <p className="nursing-kicker">Sân đua xe lăn Bình Minh · ven biển</p>
-                <h2>Đường đua xe lăn</h2>
-                <p>Bạn về <strong>{['nhất', 'nhì', 'ba'][raceResult.place - 1]}</strong> sau {raceResult.seconds.toFixed(1)} giây cho một vòng Grand Prix từ sân đua ra biển và quay lại. Các cụ vỗ tay rần rần và rủ bạn ở lại ăn chè sen.</p>
-                <p className="race-result-meta">
-                  Vòng nhanh nhất {raceResult.bestLap?.toFixed(1) ?? '—'} giây · Nhặt {raceResult.coins ?? 0} xu ·
-                  Thưởng +{raceReward(raceResult.place, raceResult.coins ?? 0)} Xu
-                  {gpBest ? ` · Kỷ lục: ${formatBestTime(gpBest)}` : ''}
-                </p>
-                <button type="button" className="primary" onClick={startGrandPrix}>Chơi lại</button>
-                <button type="button" className="primary" onClick={() => setRaceCard(false)}>
-                  Cảm ơn các cụ
-                </button>
+            {coachPill && (inHall || onDeck) && (
+              <div className="coach coach-pill" role="status">
+                <span className="coach-tip">{text.onboard.coachPill}</span>
               </div>
-            )}
-            {raceRunning && (
-              <>
-                {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
-                  <div className="race-countdown" role="status" aria-live="assertive">
-                    <span>{raceHud.countdown}</span>
-                    <small>Sẵn sàng...</small>
-                  </div>
-                )}
-                <div className="race-hudbar" role="status">
-                  <span>🏁 Hạng {raceHud?.place ?? 1}/3 · Vòng {raceHud?.lap ?? 1}/1{raceHud?.underwater ? ' · 🌊 Dưới biển' : ''}{raceHud?.rock ? ' · 🪨 Đụng đá!' : raceHud?.edge ? ' · ⚠ Chạm mép!' : ''}</span>
-                  {raceHud && (
-                    <div className="race-progress">
-                      {raceHud.progress.map((p, i) => (
-                        <span key={i} className="race-dot" data-player={i === 0} style={{ left: `${Math.min(100, Math.max(0, p * 100))}%` }} />
-                      ))}
-                    </div>
-                  )}
-                  <button type="button" className="race-quit" onClick={quitGrandPrix} aria-label="Thoát khỏi đường đua">✕ Thoát</button>
-                </div>
-              </>
             )}
           </div>
         )}
-        {menuOpen && (
-          <div ref={courtMenuDialog} className="overlay" role="dialog" aria-modal="true" aria-label="Choose a game mode">
-            <div className="panel court-mode-panel">
-              {courtMenu.step === 'mode' ? (
-                <>
-                  <h2>Enter the Court</h2>
-                  <p>Choose how you want to play.</p>
-                  <div className="mode-actions">
-                    <button className="primary" type="button" onClick={() => {
-                      closeCourtMenu()
-                      void start('kiki', { enter: !onDeck, ship: onDeck })
-                    }}>
-                      Play Kiki
-                    </button>
-                    {onDeck && <button className="mode-secondary" type="button" onClick={() => {
-                      closeCourtMenu()
-                      void start('kiki', { ship: true, challenge: true })
-                    }}>
-                      Kiki Challenge · ×{chainGoal(0).target} streak
-                    </button>}
-                    <button className="mode-secondary" type="button" disabled={!brunoOpen} onClick={() => {
-                      closeCourtMenu()
-                      void start('bruno', { enter: !onDeck, ship: onDeck })
-                    }}>
-                      {brunoOpen ? 'Play Bruno' : 'Play Bruno · Locked'}
-                    </button>
-                    {!brunoOpen && <p className="unlock-hint">
-                      Reach a ×{brunoUnlockStreak} streak or {brunoUnlockScore} points in one run to unlock Bruno.
-                      <span> Best ×{bestStreak} · {bestScore} pts</span>
-                    </p>}
-                    <button className="mode-secondary" type="button" onClick={() => setCourtMenu((prev) => ({
-                      ...prev,
-                      step: 'pvp',
-                      pvpStatus: 'idle',
-                      pvpMessage: '',
-                    }))}>
-                      Play 1v1
-                    </button>
-                    <button className="mode-back" type="button" onClick={() => closeCourtMenu(true)}>Back</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2>Play 1v1</h2>
-                  {pvp.active && pvp.roomCode ? (
-                    <div className="pvp-room-box">
-                      <p className="pvp-room-label">Room Code</p>
-                      <div className="pvp-room-code" aria-label="1v1 room code">{pvp.roomCode}</div>
-                      <button className="mode-secondary" type="button" onClick={copyInviteLink}>
-                        {pvp.copied ? 'Invite Link Copied ✓' : 'Copy Invite Link'}
-                      </button>
-                      <p className="pvp-status" role="status">
-                        {pvp.roomState === 'waiting'
-                          ? 'Waiting for an opponent…'
-                          : pvp.players.find((p) => p.role !== pvp.role)?.ready
-                            ? 'Your opponent is ready!'
-                            : 'Both players are here. Select Ready to start.'}
-                      </p>
-                      {pvp.roomState === 'ready' && (
-                        <button className="primary" type="button" onClick={togglePvpReady}>
-                          {pvp.players.find((p) => p.role === pvp.role)?.ready ? 'Ready ✓' : 'Ready'}
-                        </button>
-                      )}
-                      <div className="mode-actions">
-                        <button className="mode-back" type="button" onClick={() => closeCourtMenu(true)}>Leave Room</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <p>Create a room or enter a code to play with a friend.</p>
-                      <div className="pvp-section">
-                        <button className="primary" type="button" onClick={requestCreateRoom}>
-                          Create Room
-                        </button>
-                      </div>
-                      <form className="pvp-join-form" onSubmit={(event) => {
-                        event.preventDefault()
-                        void requestJoinRoom()
-                      }}>
-                        <label className="room-code-label" htmlFor="room-code-input">Room code</label>
-                        <input
-                          id="room-code-input"
-                          className="room-code-input"
-                          type="text"
-                          inputMode="text"
-                          autoCapitalize="characters"
-                          autoComplete="off"
-                          maxLength={4}
-                          placeholder="AB23"
-                          value={courtMenu.roomCode}
-                          onChange={(event) => setCourtMenu((prev) => ({
-                            ...prev,
-                            roomCode: normalizeRoomCode4(event.target.value),
-                            pvpStatus: 'idle',
-                          }))}
-                        />
-                        <button className="mode-secondary" type="submit">Join Room</button>
-                      </form>
-                      {courtMenu.pvpMessage && (
-                        <p className="pvp-status" role="status" data-status={courtMenu.pvpStatus}>{courtMenu.pvpMessage}</p>
-                      )}
-                      <div className="mode-actions">
-                        <button className="mode-back" type="button" onClick={() => setCourtMenu((prev) => ({
-                          ...prev,
-                          step: 'mode',
-                          pvpStatus: 'idle',
-                          pvpMessage: '',
-                        }))}>Back</button>
-                      </div>
-                    </>
-                  )}
-                </>
-              )}
+        {walking && chrome.toast && feed.length > 0 && activeStinger === null && (
+          <GtaFeed items={feed} reduced={reduced} />
+        )}
+        {walking && chrome.lobby && !raceRunning && (
+          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
+        )}
+        <GtaStingerHost
+          stinger={activeStinger}
+          reduced={reduced}
+          onDone={dismissStinger}
+          onSound={playStingerSound}
+          text={text}
+        />
+        {chrome.overlay === 'wheel' && (
+          <GtaWheel
+            player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}
+            quest={cityQuest}
+            stamps={stampBook}
+            onSelect={pickWheelSlice}
+            onClose={() => setWheelOpen(false)}
+            text={text}
+          />
+        )}
+        {chrome.racing && (
+          <>
+            {raceHud !== null && (raceHud.countdown ?? 0) > 0 && (
+              <div className="race-countdown" role="status" aria-live="assertive">
+                <div className="race-countdown-inner" data-push-open={raceHud.pushOffOpen}>
+                  <small className="race-countdown-kicker">{text.race.kicker}</small>
+                  <span key={raceHud.countdown} className="race-countdown-value">{raceHud.countdown}</span>
+                  <span className="race-countdown-dots" aria-hidden="true">
+                    {[3, 2, 1].map((n) => (
+                      <span key={n} className="race-countdown-dot" data-on={n >= (raceHud.countdown ?? 0)} />
+                    ))}
+                  </span>
+                  <small>{raceHud.pushOffOpen ? text.race.pushOffCue : text.race.countdown}</small>
+                </div>
+              </div>
+            )}
+            <RaceHud
+              text={text}
+              hud={raceHud}
+              hint={!desktop && raceHintSeen < 2 && !raceHintTouched}
+              xu={wallet.xu}
+              delta={coinDelta}
+              playerColor={playerRaceColor}
+              onPause={openGameMenu}
+              onUseItem={() => controller.current?.useRaceItem?.()}
+              onSkipFlyover={() => controller.current?.skipRaceFlyover?.()}
+              onRearView={(down) => controller.current?.setRaceRearView?.(down)}
+            />
+          </>
+        )}
+        {chrome.overlay === 'raceEntry' && (
+          <RaceEntrySheet
+            open
+            text={text}
+            xu={wallet.xu}
+            mode={raceMode}
+            prefs={racePrefs}
+            progress={raceProgress}
+            best={parseBestTime(readSetting(grandPrixBestKey))}
+            ghostSeconds={raceGhost?.seconds ?? null}
+            cupStandings={cupStandings}
+            daily={dailyChallenge}
+            dailyState={raceDailyState}
+            parts={raceParts}
+            onModeChange={(m) => { setRaceMode(m); if (m === 'cup') setCupStandings(createCupStandings(6)) }}
+            onPrefsChange={updateRacePrefs}
+            onBuyOrEquipPart={handleBuyOrEquipPart}
+            onStart={() => startGrandPrix()}
+            onClose={() => setRaceEntryOpen(false)}
+          />
+        )}
+        {chrome.overlay === 'nursing' && (
+          <Sheet open onClose={() => setNursingOpen(false)} title={text.nursing.title} closeLabel={text.nursing.aria}>
+            <p className="nursing-kicker">{text.nursing.kicker}</p>
+            <p>{text.nursing.body}</p>
+            <ul>
+              {text.nursing.schedule.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+            <button type="button" className="primary" onClick={() => setNursingOpen(false)}>{text.nursing.close}</button>
+          </Sheet>
+        )}
+        {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && (
+          <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet">
+            <div className="race-result-place">
+              <span className="race-result-rank">{text.race.rank(racePlace)}</span>
             </div>
-          </div>
+            {raceRecord?.cupChampion && (
+              <p className="race-result-best" role="status">
+                <strong>🏆 {text.race.cupChampion(raceRecord.cupChampion)}</strong>
+                {raceRecord.unlockedPace ? ` · ${text.race.unlockedBanner(raceRecord.unlockedPace)}` : ''}
+              </p>
+            )}
+            {raceRecord && (
+              <dl className="race-result-stats">
+                <div>
+                  <dt>{text.race.time}</dt>
+                  <dd>{formatRaceClock(raceResult.seconds)}</dd>
+                </div>
+                <div>
+                  <dt>{text.race.rewardLabel}</dt>
+                  <dd>{text.race.coins(raceRecord.prize)}</dd>
+                </div>
+                {raceRecord.coins > 0 && (
+                  <div>
+                    <dt>{text.race.pickedUpLabel}</dt>
+                    <dd>{text.race.coins(raceRecord.coins)}</dd>
+                  </div>
+                )}
+                {(raceRecord.dailyReward ?? 0) > 0 && (
+                  <div>
+                    <dt>{text.race.dailyTitle}</dt>
+                    <dd>+{raceRecord.dailyReward} Xu</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {raceMode === 'cup' && cupStandings && (
+              <p className="race-result-best" role="status">
+                {text.race.cupStandingsTitle}: {text.race.cupProgress(Math.min(3, cupStandings.raceIndex), cupStandings.scores[0])}
+              </p>
+            )}
+            {raceRecord?.best && (
+              <p className="race-result-best" role="status">
+                {raceRecord.newBest ? <strong>{text.race.newBest}</strong> : text.race.personalBest(formatRaceClock(raceRecord.best.total))}
+              </p>
+            )}
+            <p className="race-result-desc">{text.race.desc(racePlace)}</p>
+            <div className="race-result-actions">
+              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix() }}>
+                {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
+              </button>
+              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
+                {text.race.thanks}
+              </button>
+            </div>
+          </Sheet>
         )}
         {phase === 'playing' && <div className={`lesson-cue${pvp.active ? ' pvp-cue' : ''}`} role="status">
           {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
@@ -1518,135 +2701,249 @@ export function App() {
           {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}
         </div>}
         {canSwing && <p id="receive-controls" className="visually-hidden">
-          {pvp.active ? 'You move into position automatically. When the ring lights up, tap left or right to aim there.'
-            : 'Swipe or use the left and right arrow keys to change lanes. Tap left or right to hit to that corner.'}
+          {pvp.active ? text.hud.receivePvp : text.hud.receive}
         </p>}
         {canSwing && <div className="tap-zones" onPointerDown={beginCourtGesture} onPointerMove={moveCourtGesture}
           onPointerUp={endCourtGesture} onPointerCancel={cancelCourtGesture} onLostPointerCapture={cancelCourtGesture}>
           {(['left', 'right'] as const).map((side) => (
             <button key={side} ref={side === 'left' ? leftButton : undefined} className="tap-zone" type="button"
-              aria-label={side === 'left' ? 'Hit to the left corner' : 'Hit to the right corner'} aria-describedby="receive-controls"
+              aria-label={side === 'left' ? text.hud.hitLeft : text.hud.hitRight} aria-describedby="receive-controls"
               onClick={(event) => {
                 if (event.detail === 0) {
                   controller.current?.unlockAudio()
                   sendPvpOrAiSwing(side)
                 }
               }}>
-              <span className="tap-label" data-timing={pvp.active || swingMiss ? undefined : timingCue}>Hit <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
+              <span className="tap-label" data-timing={pvp.active || swingMiss ? undefined : timingCue}>{text.hud.hit} <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
             </button>
           ))}
         </div>}
-        {(phase === 'loading' || phase === 'preparing' || phase === 'failed' || phase === 'finished') && (
-          <div className="overlay" onPointerUp={(event) => {
-            if (phase !== 'finished' || pvp.active) return
-            if ((event.target as HTMLElement).closest('button')) return
-            if (canTapRetry(finishedAtRef.current, performance.now())) retrySolo()
-          }}>
-            <div className={`panel${phase === 'finished' ? ' results' : ''}`}>
+        {(phase === 'loading' || phase === 'failed' || (phase === 'finished' && !finishStingerActive)) && (
+          <Sheet open onClose={phase === 'finished' && pvp.active ? returnToHall : () => {}}
+            onCancel={phase === 'finished' && pvp.active ? returnToHall : undefined}
+            title={phase !== 'finished' ? text.result.courtTitle
+              : pvp.active && pvp.matchEnd ? text.result.matchTitle
+                : rally ? text.result.runTitle : text.result.courtTitle}
+            closeLabel={text.result.close}
+            closable={false} placement="center"
+            className={`result-sheet${phase === 'finished' && !pvp.active ? ' solo-result-sheet' : ''}`}>
+            <div className="result-body" onPointerUp={(event) => {
+              if (phase !== 'finished' || pvp.active) return
+              if ((event.target as HTMLElement).closest('button')) return
+              if (canTapRetry(finishedAtRef.current, performance.now())) retrySolo()
+            }}>
               {phase === 'finished' && pvp.active && pvp.matchEnd ? (
                 <>
                   <div className="result-summary">
-                    <h2>{pvp.matchEnd.winner === pvp.role ? 'You win!' : 'You lose!'}</h2>
-                    <p className="total">×{pvp.matchEnd.streak} <span>rally streak</span></p>
+                    <h2>{pvp.matchEnd.winner === pvp.role ? text.result.win : text.result.lose}</h2>
+                    <p className="total result-total">{text.result.streakLine(pvp.matchEnd.streak)}</p>
                     <p className="miss-reason">
                       {pvp.matchEnd.reason === 'disconnect'
-                        ? (pvp.matchEnd.winner === pvp.role ? 'Your opponent left or lost connection.' : 'You lost connection.')
-                        : `${pvp.matchEnd.winner === pvp.role ? 'Your opponent' : 'You'} ${
-                          pvp.lastResult?.quality === 'early' ? 'hit too early.'
-                            : pvp.lastResult?.quality === 'late' ? 'hit too late.' : 'missed the shuttle.'
-                        }`}
+                        ? text.result.disconnect(pvp.matchEnd.winner === pvp.role)
+                        : text.result.missQuality(pvp.matchEnd.winner === pvp.role, pvp.lastResult?.quality ?? '')}
                     </p>
                   </div>
                   <div className="result-actions">
                     <button className="primary" ref={resultButton} onClick={requestPvpRematch}>
-                      {pvp.players.find((p) => p.role === pvp.role)?.rematch ? 'Waiting for your opponent…' : 'Rematch'}
+                      {pvp.players.find((p) => p.role === pvp.role)?.rematch ? text.result.waitingOpponent : text.result.rematch}
                     </button>
-                    <button className="mode-back" onClick={returnToHall}>Back to Lobby</button>
+                    <button className="mode-back" onClick={returnToHall}>{text.result.backToLobby}</button>
                   </div>
                 </>
               ) : phase === 'finished' && rally ? (
                 <>
                   <div className="result-summary solo-result-summary">
-                    <h2>{newScoreRecord ? 'New high score!' : 'Run over!'}</h2>
-                    <p className="total">{review?.points ?? rally.points} <span>points</span></p>
-                    <p className="record">High score <b>{bestScore}</b> {newScoreRecord && <span className="solo-record-badge">New</span>}</p>
-                    {runHighlight && <p className="solo-run-highlight">Run highlight · {runHighlight}</p>}
-                    {newStreakRecord && <p className="solo-streak-record">New streak record!</p>}
+                    <h2>{newScoreRecord ? text.result.newHighScore : text.result.runOver}</h2>
+                    <p className="total result-total">{review?.points ?? rally.points} <span>{text.result.points}</span></p>
+                    <p className="record result-record">{text.result.highScore(bestScore)} {newScoreRecord && <span className="solo-record-badge">{text.result.newBadge}</span>}</p>
+                    {runHighlight && <p className="solo-run-highlight">{text.result.runHighlight(runHighlight)}</p>}
+                    {newStreakRecord && <p className="solo-streak-record">{text.result.newStreakRecord}</p>}
                   </div>
                   <div className="solo-result-details">
                     {review && <div className="round-stats solo-result-stats">
-                      <span>Best streak <b>×{review.bestStreak}</b></span>
-                      <span>Returns <b>{review.returns}</b></span>
-                      <span>Perfect <b>{review.perfectCount}</b></span>
+                      <span>{text.result.bestStreak} <b>×{review.bestStreak}</b></span>
+                      <span>{text.result.returns} <b>{review.returns}</b></span>
+                      <span>{text.result.perfect} <b>{review.perfectCount}</b></span>
                     </div>}
                     {quickTarget !== null && <p className="solo-run-highlight">
                       {quickProgress >= quickTarget
-                        ? `Goal reached · Next: ×${quickPlayGoal(quickPlayBest.current ?? 0)} streak`
-                        : `Streak goal ×${quickTarget} · ${quickTarget - quickProgress} short`}
+                        ? text.result.goalReached(quickPlayGoal(quickPlayBest.current ?? 0))
+                        : text.result.goalShort(quickTarget, quickTarget - quickProgress)}
                     </p>}
                     {challenge && <p className="solo-run-highlight">
-                      Kiki challenge · {challenge.done ? 'Completed' : 'Not completed'} · {challenge.progress}/{challenge.target} streak
+                      {text.result.challengeLine(challenge.done, challenge.progress, challenge.target)}
                     </p>}
-                    {review && <ul className="run-goals" aria-label="Run goals">
-                      {runGoals(review).filter((goal) => goal.id !== 'chain' || (!challenge && quickTarget === null)).map((goal) => (
-                        <li key={goal.id} data-done={goal.done} title={`${goal.label}: ${goal.progress}/${goal.target}`}
-                          aria-label={`${goal.label}: ${goal.done ? 'completed' : 'in progress'}, ${goal.progress} of ${goal.target}`}>
+                    {review && <ul className="run-goals" aria-label={text.result.runGoals}>
+                      {runGoals(review, text).filter((goal) => goal.id !== 'chain' || (!challenge && quickTarget === null)).map((goal) => (
+                        <li key={goal.id} data-done={goal.done} title={text.result.goalTitle(goal.label, goal.progress, goal.target)}
+                          aria-label={text.result.goalAria(goal.label, goal.done, goal.progress, goal.target)}>
                           {goal.done ? '✓' : '○'} {goal.label}
                         </li>
                       ))}
                     </ul>}
-                    {newBruno && <p className="bruno-unlock">BRUNO UNLOCKED · pick him in the court menu</p>}
+                    {newBruno && <p className="bruno-unlock">{text.result.brunoUnlocked}</p>}
                     {breakReason && <p className="miss-reason">
-                      Miss: {missed && missReason(missed.drop) === breakReason
-                        ? <MissFeedback replay={missed} />
-                        : <><strong>{reasonLabel(breakReason)}</strong> · {missTip(breakReason)}</>}
+                      {text.result.miss}{missed && missReason(missed.drop) === breakReason
+                        ? <MissFeedback replay={missed} text={text} />
+                        : <><strong>{reasonLabel(breakReason, text)}</strong> · {missTip(breakReason, text)}</>}
                     </p>}
                     <div className="result-actions">
                       <button className="primary" ref={resultButton}
-                        onClick={retrySolo}>{challenge ? 'Retry Challenge' : 'Play Again'}</button>
-                      <button className="mode-back" onClick={returnToHall}>{soloShipCourt.current ? 'Back to Deck' : 'Back to Club'}</button>
+                        onClick={retrySolo}>{challenge ? text.result.retryChallenge : text.result.playAgain}</button>
+                      <button className="mode-back" onClick={returnToHall}>{soloShipCourt.current ? text.result.backToDeck : text.result.backToClub}</button>
                     </div>
                   </div>
                 </>
               ) : phase === 'failed' ? (
-                <p role="alert">The 3D court couldn't load. Check that WebGL is enabled, then reload the page.</p>
+                <p role="alert" className="result-note">{text.result.loadFailed}</p>
               ) : (
-                <h2 role="status">{phase === 'preparing' ? 'Preparing the court…' : 'Loading the court…'}</h2>
+                <p role="status" className="result-note result-loading">{text.result.loading}</p>
               )}
             </div>
-          </div>
+          </Sheet>
+        )}
+        {chrome.overlay === 'racePause' && (
+          <Sheet open onClose={closeGameMenu} title={text.race.pauseTitle} closeLabel={text.race.close} placement="center">
+            <p>{text.race.paused}</p>
+            <div className="mode-actions">
+              <button className="primary" type="button" onClick={closeGameMenu}>{text.race.resume}</button>
+              <button className="mode-back" type="button" onClick={leaveRace}>{text.race.leave}</button>
+            </div>
+          </Sheet>
+        )}
+        {chrome.overlay === 'stamps' && (
+          <StampsSheet book={stampBook} text={text} onClose={() => setStampsOpen(false)} />
+        )}
+        {chrome.overlay === 'onboard' && (
+          <Sheet open onClose={finishOnboard} title={text.onboard.title} closeLabel={text.onboard.start} placement="center" className="onboard-sheet">
+            <p className="onboard-intro">{text.onboard.intro}</p>
+            <div className="onboard-cards">
+              {(['play', 'city', 'arcade'] as const).map((card, index) => (
+                <div key={card} className="onboard-card" data-card={card}>
+                  <span className="onboard-num" aria-hidden="true">{index + 1}</span>
+                  <div>
+                    <h3>{text.onboard.cards[card].title}</h3>
+                    <p>{text.onboard.cards[card].body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="primary onboard-start" onClick={() => {
+              // Joystick mark first on touch screens, then the pill mark.
+              setOnboard(desktop ? 'pill' : 'joystick')
+            }}>{text.onboard.start}</button>
+          </Sheet>
+        )}
+        {menuVisible && (
+          <MenuSheet
+            open
+            tabs={menuTabs}
+            tab={menuTabShown}
+            onTab={pickMenuTab}
+            onClose={closeMenuSheet}
+            onBack={closeTopSheet}
+            onResume={resumeMenu}
+            xu={wallet.xu}
+            stampsCount={{ earned: stampBook.collected.length, total: stampIds.length }}
+            text={text}
+            court={{
+              step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
+              roomCode: courtMenu.roomCode,
+              pvpStatus: courtMenu.pvpStatus,
+              pvpMessage: courtMenu.pvpMessage ? pvpMessageText(courtMenu.pvpMessage, text) : '',
+              onRoomCode: (roomCode) => setCourtMenu((prev) => ({ ...prev, roomCode, pvpStatus: 'idle' })),
+              place: onDeck ? 'deck' : inHall ? 'gate' : 'far',
+              onQuickPlay: quickPlayFromSheet,
+              onChallenge: challengeAtGate,
+              onBruno: () => playAtCourt('bruno'),
+              onEnterCourt: goToCourtGate,
+              onShipCourt: goToShipCourt,
+              onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
+              onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
+              onLeaveRoom: leavePvpRoom,
+              onCreateRoom: () => void requestCreateRoom(),
+              onJoinRoom: () => void requestJoinRoom(),
+              onCopyInvite: () => void copyInviteLink(),
+              onToggleReady: togglePvpReady,
+              pvp: {
+                active: pvp.active,
+                roomCode: pvp.roomCode,
+                role: pvp.role,
+                roomState: pvp.roomState,
+                players: pvp.players,
+                copied: pvp.copied,
+              },
+              brunoOpen,
+              bestStreak,
+              bestScore,
+            }}
+            city={{
+              player: () => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 },
+              quest: cityQuest,
+              onGo: (place) => { closeMenuSheet(); goToPlace(place) },
+              onCourt: goToCourtGate,
+              onArcade: () => { pickMenuTab('arcade') },
+              onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
+              stamps: stampBook,
+              onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
+            }}
+            arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage } : undefined}
+            settings={{
+              onlineNote: pvp.active && phase === 'playing',
+              movement,
+              onMovement: toggleMovement,
+              muted,
+              onAudio: toggleAudio,
+              reduced,
+              systemReduced,
+              onMotion: toggleMotion,
+              fullscreen,
+              fullscreenBlocked,
+              fullscreenLabel: fullscreenLabel(fullscreen, text),
+              fullscreenMessage: fullscreenMessage(fullscreen, fullscreenBlocked, text),
+              onFullscreen: () => void toggleFullscreen(),
+              locale,
+              localeName: localeNames[locale],
+              onLocale: toggleLocale,
+              onStudio: openStudio,
+              onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
+              keys,
+              onKeys: (value) => { setKeys(value); save('controls.v1', value) },
+              hidden: arcade?.hidden ?? false,
+              onHidden: (on) => arcade?.setHidden(on),
+            }}
+          />
         )}
       </section>
-      <footer className="settings" aria-label="Game settings">
-        <button type="button" onClick={toggleMovement} aria-label={`Movement: ${movement === 'swipe' ? 'swipe between lanes' : 'free drag'}`}>
-          Movement <b>{movement === 'swipe' ? 'Swipe' : 'Drag'}</b>
-        </button>
-        <button type="button" onClick={toggleAudio} aria-pressed={!muted}>Sound <b>{muted ? 'Off' : 'On'}</b></button>
-        <button type="button" onClick={toggleMotion} aria-pressed={!reduced} disabled={systemReduced}
-          title={systemReduced ? 'Off because your device has reduced motion enabled' : undefined}>
-          Effects <b>{reduced ? 'Off' : 'On'}</b>
-        </button>
-      </footer>
 
-      {walletOpen && (
-        <div className="overlay sheet-overlay" role="dialog" aria-modal="true" aria-label="Ví Bình Minh">
-          <div className="panel sheet">
-            <div className="sheet-head">
-              <h2>Ví Bình Minh</h2>
-              <button className="sheet-close" type="button" aria-label="Đóng" onClick={() => setWalletOpen(false)}>✕</button>
-            </div>
-            <p className="wallet-balance">🪙 <b>{wallet.xu}</b> Xu</p>
-            <ul className="wallet-earn">
-              <li>Đua xe lăn, câu cá và thả diều có thưởng Xu.</li>
-              <li>Hoàn thành “Một ngày ở Bình Minh” được 50 Xu.</li>
-              <li>Tiêu Xu ở tạp hoá, quán phở và cà phê.</li>
-            </ul>
-          </div>
-        </div>
+      {chrome.overlay === 'wallet' && (
+        <Sheet open onClose={() => setWalletOpen(false)} title={text.wallet.title} closeLabel={text.wallet.close}
+          badge={<span className="city-xu"><CoinIcon /> {wallet.xu} Xu</span>}>
+          <p className="wallet-balance"><CoinIcon /> <b>{wallet.xu}</b> Xu</p>
+          <ul className="wallet-earn">
+            {text.wallet.earn.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </Sheet>
       )}
 
     </main>
-    {arcadeController && <ArcadeHub launch={launchArcade} game={arcadeController} keys={keys} update={value=>{setKeys(value);save('controls.v1',value)}} lock={setHubOpen}/>}
-    {fishingOpen && controller.current && <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing} onSound={controller.current.fishingSound} reduced={reduced} />}
-  </>)
+    {walking && (
+      <LazyChunk load={loadArcadeRuntime} text={text}>
+        {(ArcadeRuntime) => <ArcadeRuntime game={arcadeController} keys={keys} enabled={arcadeController !== null && !studioOpen}
+          text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
+      </LazyChunk>
+    )}
+    {studioOpen && <CharacterStudio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+    {arcade && (
+      <LazyChunk load={loadArcadeNotice} text={text}>
+        {(ArcadeNotice) => <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />}
+      </LazyChunk>
+    )}
+    {chrome.overlay === 'fishing' && controller.current && fishingSaved && (
+      <LazyChunk load={loadFishing} text={text}>
+        {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
+          onSound={controller.current!.fishingSound} reduced={reduced} />}
+      </LazyChunk>
+    )}
+    </div>)
 }

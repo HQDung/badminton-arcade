@@ -30,11 +30,11 @@ Bản ngày 14/12/2026 có 25 vùng, mỗi vùng 4 màn, 300 sao và 25 cúp. [1
 
 ## Luật nhiệm vụ
 
-Chốt điều kiện tại thời điểm móc chạm cá, cộng tiến độ lúc kéo về. Hiệu ứng hết hạn trên đường về không hủy cú bắt. Màn 74 soi 9,5 giây, màn 82 mở cửa 12 giây. Màn 78 giữ cá đánh dấu đến khi cứu xong mới cho chìa tiếp theo. Màn 86 cần độ lớn dòng ít nhất 0,7 khi nhặt ghim. Màn 98 tính đỉnh cú nhảy vào pha xuống.
+Chốt điều kiện tại thời điểm móc chạm cá, cộng tiến độ lúc kéo về. Hiệu ứng hết hạn trên đường về không hủy cú bắt. Màn 74 soi 9,5 giây. Màn 82 mở cửa 12 giây. Màn 78 giữ cá đánh dấu đến khi cứu xong mới cho chìa tiếp theo. Màn 86 cần độ lớn dòng ít nhất 0,7 khi nhặt ghim. Màn 98 tính đỉnh cú nhảy vào pha xuống.
 
-## 10 vật phẩm
+## 10 dụng cụ nhiệm vụ
 
-Nhặt bằng móc, tự kích hoạt, không thêm nút. Màn bắt buộc dùng vật phẩm cho xuất hiện ngay và thường hồi sau 2,6 giây khi ngắm. Màn 74 và 86 ẩn vật phẩm trong lúc đang dùng, cho xuất hiện lại sau khi hoàn thành một cặp hoặc một lượt ghim thành công, hoặc khi hết hiệu lực. Hiệu ứng cùng loại chỉ làm mới thời hạn. Không áp dụng lên boss.
+Dụng cụ tự kích hoạt khi móc trúng và không chiếm ô [trợ giúp](SUNSET-CATCH.md). Màn bắt buộc dùng vật phẩm cho xuất hiện ngay và thường hồi sau 2,6 giây khi ngắm. Màn 74 và 86 ẩn vật phẩm trong lúc đang dùng, cho xuất hiện lại sau khi hoàn thành một cặp hoặc một lượt ghim thành công, hoặc khi hết hiệu lực. Hiệu ứng cùng loại chỉ làm mới thời hạn. Không áp dụng lên boss.
 
 | Vật phẩm | Hiệu ứng |
 |---|---|

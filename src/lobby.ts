@@ -1,9 +1,13 @@
+import { aimRaceView, raceView } from './raceView.hot'
+import { waitForScene } from './lobbyReady'
+import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
 import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
 import { contactShadow } from './courtFinish'
+import { skyDomeRadius } from './sunsetSky'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
@@ -20,15 +24,21 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point } from './walkmap'
+  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { approachYaw } from './grandPrix'
-import { clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
+import type { RaceResult, RaceStartOptions } from './city'
+import type { ChairPartId } from './raceModes'
+import type { RaceSound } from './audio'
+import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
+
+// Reused each frame for the city doorway pane (no fresh array per frame).
+const doorwayPanes: Rect[] = []
 
 const orbitPitch = 0.48
 const defaultZoom = 6.8
@@ -47,7 +57,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   scene.skipPointerMovePicking = true
   const camera = new FreeCamera('lobby camera', vector(0, 21, 0), scene)
   camera.minZ = 0.1
-  camera.maxZ = 220
+  // Even at the edge of the race course, the far side of the fixed dome must stay visible.
+  camera.maxZ = 2 * skyDomeRadius
   // Yaw controls camera roll at the poles through its up vector, even when looking straight up.
   camera.updateUpVectorFromRotation = true
   const geometry = makeGeometry(scene)
@@ -173,7 +184,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   model.position.z = -athlete.baseZ
   athlete.racket.setEnabled(false)
   const backMount = new TransformNode('lobby back racket socket', scene)
-  backMount.parent = scene.getTransformNodeByName('shoulder rotation')
+  backMount.parent = athlete.shoulders
   backMount.position.set(0.23, -0.20, 0.32)
   backMount.rotation.z = 0.78
   const storedGripMat = paint('lobby stored racket grip', '#475050')
@@ -264,9 +275,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atWheelchairRace = false
   let raceActive = false
   let padSteer = 0
-  let raceCamDist = 7
+  let padBoost = false
+  let raceCamDist = raceCamBack
+  let raceCamY = 0
   let raceCamYaw = 0
   let raceCamInit = false
+  // Eased boost FOV kick (0 on slopes, off with reduced motion/lite).
+  let raceFovKick = 0
+  let raceCamLean = 0
+  let padRearView = false
+  let raceStartClock = 0
+  let raceAudioFn: ((event: RaceSound, param?: number) => void) | undefined
+  let raceRollFn: ((speed: number, active: boolean, finalStretch: boolean) => void) | undefined
   let atSinglesGate = false
   const keys = new Set<string>()
   let moveX = 0
@@ -278,6 +298,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let fishingRoute = false
   let raceRoute = false
   let followTrip = false
+  let finishPoint: Point | undefined
   let turnRate = 0
   let finishTrip: ((arrived: boolean) => void) | undefined
 
@@ -286,6 +307,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     followTrip = false
     turnRate = 0
     finishTrip = undefined
+    finishPoint = undefined
     finish?.(arrived)
   }
   let look = 0
@@ -331,24 +353,24 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
   }
   let gripColor: string | undefined
+  let localLook: string | null = null
   const query = new URLSearchParams(location.search)
-  const compareHuman = import.meta.env.DEV && query.get('lobbyAvatar') === 'human'
   const compareDuck = import.meta.env.DEV && query.get('lobbyAvatar') === 'duck'
   const closeView = import.meta.env.DEV && query.get('lobbyClose') === '1'
   const walkZoom = closeView ? 2.45 : defaultZoom
 
   function walkPose(at: number, moving: boolean) {
-    if (walker) walker.walk(at, moving)
+    if (walker && localLook === null) walker.walk(at, moving)
     else athlete.walk(at, moving)
   }
 
   function showWalker() {
-    model.setEnabled(!walker)
-    walker?.enable(true)
+    model.setEnabled(!walker || localLook !== null)
+    walker?.enable(localLook === null)
   }
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
-    if (!compareHuman && !compareDuck) {
+    if (!compareDuck) {
       if (body === athlete) void import('./racketModel').then(({ loadRacket }) => {
         if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
           recolorStoredRacket = recolor
@@ -369,19 +391,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       })
       return undefined
     }
-    const { makeDuck, makeLobbyHumanPose, makeSling } = await import('./lobbyAvatar')
-    if (compareDuck) {
-      const duck = makeDuck(scene, geometry, anchor)
-      return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
-    }
-    const { loadRiggedAthlete } = await import('./rigged')
-    const human = await loadRiggedAthlete(scene, 'casual2')
-    if (disposed) {
-      human.dispose()
-      throw new Error('Lobby scene closed')
-    }
-    human.attachWalker(anchor, (socket) => makeSling(scene, geometry, socket, false))
-    return { enable: human.enable, walk: makeLobbyHumanPose(human.update) }
+    const { makeDuck } = await import('./lobbyAvatar')
+    const duck = makeDuck(scene, geometry, anchor)
+    return { enable: (on) => duck.root.setEnabled(on), walk: duck.walk }
   }
   let open = false
   let lite = false
@@ -410,9 +422,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setLanternGlow(nightLevel)
     built.setEnabled(true)
     walkway = built
-    await scene.whenReadyAsync()
+    if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
+    await waitForScene(scene)
     if (disposed) return
     open = true
+    dirty = true
+    // Draw the first lobby frame before requesting any decoration model.
     frame()
     void import('./courtProps').then(({ loadCourtProps }) =>
       loadCourtProps(scene, { posts: netPostFallbacks }, architectureChanged)).catch(reportArchitectureError)
@@ -423,11 +438,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return models.loadCourtModules(scene, modules, () => setAtmosphere(nightLevel))
       }).catch(reportArchitectureError)
     }
-    void built.loadDecorations().then(() => {
-      if (!disposed) dirty = true
-    }).catch((error) => {
-      if (!disposed) console.warn('Club decorations unavailable.', error)
-    })
+    // Decoration models stay off the loading critical path: load them in an
+    // idle slot after the first drawn frame and swap them in as they land.
+    const loadDecorations = () => {
+      void built.loadDecorations().then(() => {
+        if (!disposed) dirty = true
+      }).catch((error) => {
+        if (!disposed) console.warn('Club decorations unavailable.', error)
+      })
+    }
+    const idle = (globalThis as {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
+    }).requestIdleCallback
+    if (typeof idle === 'function') idle(loadDecorations, { timeout: 4000 })
+    else window.setTimeout(loadDecorations, 400)
   })
 
   function placePlayer(spot: Point) {
@@ -447,10 +471,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
     const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
     const cameraZoom = zoom + dockFraming * Math.max(0, 8.15 - zoom)
-    camera.fov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
+    const walkFov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
+    // The race camera has its own field of view (capped in portrait, the same
+    // as walking in landscape) and hands the walking value back once it ends.
+    // The race branch below adds the eased boost kick on top of raceFov.
+    if (!raceActive) {
+      raceFovKick = 0
+      camera.fov = walkFov
+    }
     const reach = cameraZoom * Math.cos(orbitPitch)
+    // Inside a shop or the nursing-home lobby its doorway is sealed, the same
+    // way the club foyer seals its door: the camera stays in the room instead
+    // of drifting out through the door and staring at the wall.
+    doorwayPanes.length = 0
+    const doorway = open ? cityDoorwayAt(x, z) : undefined
+    if (doorway) doorwayPanes.push(doorway)
     // Walls pull the camera in at once; it eases back out when the way clears.
-    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open)
+    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, false, doorwayPanes)
     const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
     const rate = clip < camReach ? 10 : 5
     camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
@@ -459,7 +496,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const plazaGateHeight = walkway?.hasPlazaGate
       ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
       : desiredHeight
-    const gateHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    const festivalHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
+    // Hold the camera under the door header of the nursing home or a shop: the
+    // same rule the plaza and festival arches apply to their gates.
+    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, festivalHeight) : festivalHeight
     const height = Math.min(gateHeight, ceilingAtCamera)
     camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
@@ -493,29 +533,58 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
+      const hud = walkway?.raceHud()
       const pose = walkway?.racerPose()
-      if (pose) {
+      if (hud?.flyover) {
+        const t = ((now - raceStartClock) / 3000) * Math.PI * 0.65
+        camera.fov = raceFov(walkFov)
+        camera.position.set(ARENA.x - 10 * Math.cos(t), ARENA.floorTop + 6.5, ARENA.z + 10 * Math.sin(t))
+        const lx = ARENA.x - 0.5 - camera.position.x
+        const ly = ARENA.floorTop + 0.9 - camera.position.y
+        const lz = ARENA.z + 4.5 - camera.position.z
+        camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
+      } else if (hud?.podium) {
+        camera.fov = raceFov(walkFov)
+        camera.position.set(ARENA.x, ARENA.floorTop + 2.35, ARENA.z - 5.4)
+        const lx = ARENA.x - camera.position.x
+        const ly = ARENA.floorTop + 1.4 - camera.position.y
+        const lz = ARENA.z - camera.position.z
+        camera.rotation.set(Math.atan2(ly, Math.hypot(lx, lz)), Math.atan2(-lx, -lz), 0)
+      } else if (pose) {
+        // Boost FOV kick: a small eased widening while boosting on the flat;
+        // never on climbs/dives or with reduced motion / the light tier.
+        const boosting = hud?.boost === true
+        const kick = !lite && boosting && Math.abs(pitchAt(pose.dist)) < 0.08 ? raceFovKickMax : 0
+        raceFovKick += (kick - raceFovKick) * (1 - Math.exp(-frameDt / 0.15))
+        if (Math.abs(kick - raceFovKick) < 0.0005) raceFovKick = kick
+        camera.fov = raceFov(walkFov, raceFovKick)
         // Ease the chase heading through corners instead of snapping to the
-        // polyline yaw, so the view sweeps instead of jerking.
-        if (!raceCamInit) { raceCamYaw = pose.yaw; raceCamInit = true }
-        else raceCamYaw = approachYaw(raceCamYaw, pose.yaw, frameDt)
-        const fx = Math.sin(raceCamYaw)
-        const fz = Math.cos(raceCamYaw)
-        const back = 7
-        // Never park the chase camera inside a tree, stall, house or wall: pull it
-        // in along the line to the chair (snap in, ease back out). Once the deck
-        // has climbed into the sky the camera rides above every rooftop and
-        // canopy, so the ground-level clipping would only squeeze the view.
+        // track yaw, so the view sweeps instead of jerking.
+        aimRaceView(pose.dist, pose.yaw, lite)
+        if (!raceCamInit) { raceCamYaw = raceView.yaw; raceCamY = pose.y + raceCamHeight; raceCamInit = true }
+        else raceCamYaw = approachYaw(raceCamYaw, raceView.yaw, frameDt)
+        const rear = padRearView || keys.has('KeyB') || keys.has('KeyR')
+        const viewYaw = rear ? raceCamYaw + Math.PI : raceCamYaw
+        const fx = Math.sin(viewYaw)
+        const fz = Math.cos(viewYaw)
+        const back = raceCamBack + (boosting && !lite ? 0.4 : 0)
         const clip = pose.y > 6 ? 1 : clipCamera({ x: pose.x, z: pose.z }, { x: -fx * back, z: -fz * back }, true, false, raceCameraBlockers)
-        const target = Math.max(1.6, back * clip - 0.3)
-        raceCamDist = target < raceCamDist ? target : raceCamDist + (target - raceCamDist) * (1 - Math.exp(-frameDt * 5))
+        const target = Math.max(1.1, back * clip - 0.3)
+        raceCamDist += (target - raceCamDist) * (1 - Math.exp(-frameDt * (target < raceCamDist ? 18 : 5)))
         const dist = raceCamDist
-        camera.position.set(pose.x - fx * dist, pose.y + 3.2, pose.z - fz * dist)
-        const lookX = pose.x + fx * 4 - camera.position.x
-        const lookY = pose.y + 1 - camera.position.y
-        const lookZ = pose.z + fz * 4 - camera.position.z
-        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), 0)
-      }
+        const targetY = chaseCamY(pose.dist, dist, pose.y)
+        const rate = targetY > raceCamY ? 18 : 2.5
+        raceCamY += (targetY - raceCamY) * (1 - Math.exp(-frameDt * rate))
+        const sinRoll = Math.sin(pose.roll)
+        const cosRoll = Math.cos(pose.roll)
+        const height = raceCamY - pose.y
+        raceCamLean += ((lite || rear ? 0 : pose.carveLean) - raceCamLean) * Math.min(1, frameDt * 8)
+        camera.position.set(pose.x - fx * dist - fz * sinRoll * height, pose.y + cosRoll * height, pose.z - fz * dist + fx * sinRoll * height)
+        const lookX = pose.x + fx * 10 - fz * sinRoll * 1.1 - camera.position.x
+        const lookY = pose.y + cosRoll * 1.1 + raceView.lift - camera.position.y
+        const lookZ = pose.z + fz * 10 + fx * sinRoll * 1.1 - camera.position.z
+        camera.rotation.set(Math.atan2(lookY, Math.hypot(lookX, lookZ)), Math.atan2(-lookX, -lookZ), -pose.roll - raceCamLean)
+      } else camera.fov = raceFov(walkFov)
     }
     dirty = true
   }
@@ -681,7 +750,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keySteer = Number(keys.has('KeyD') || keys.has('ArrowRight')) -
       Number(keys.has('KeyA') || keys.has('ArrowLeft'))
     walkway?.setSteer(keySteer || padSteer)
-    walkway?.setBoost(keys.has('KeyW') || keys.has('ArrowUp') || keys.has('ShiftLeft') || keys.has('ShiftRight'))
+    // The touch pad must survive the per-frame sync, or a held boost button
+    // would be switched off again by the next frame's keyboard-only check.
+    walkway?.setBoost(boostHeld(
+      keys.has('KeyW') || keys.has('ArrowUp') || keys.has('Space'),
+      padBoost,
+    ))
   }
 
   function setKey(code: string, pressed: boolean) {
@@ -689,7 +763,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (keys.delete(code)) dirty = true
     } else {
       skipIntro()
+      const fresh = !keys.has(code)
       keys.add(code)
+      if (raceActive && fresh) {
+        if (code === 'KeyE' || code === 'ShiftLeft' || code === 'ShiftRight') walkway?.useRaceItem()
+        if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') walkway?.triggerRaceAction()
+      }
     }
     syncRaceKeys()
   }
@@ -731,27 +810,45 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return () => plate.dispose(false, true)
   }
 
-  const club: ClubAvatar[] = []
+  type ClubWalker = ClubAvatar & { applyLook: (look: string | null) => void }
+  const club: ClubWalker[] = []
   // Reuse up to seven rigs, including any still waiting for their GLB.
-  const spare: ClubAvatar[] = []
+  const spare: ClubWalker[] = []
   let localMoving = false
-  function createAvatar(target: ClubPlayerSnapshot): ClubAvatar {
+  function createAvatar(target: ClubPlayerSnapshot): ClubWalker {
     const root = new TransformNode('club walker', scene)
     const skin = new TransformNode('club model', scene)
     skin.parent = root
     const body = makeAthlete(scene, geometry, skin, true)
     skin.position.z = -body.baseZ
     body.racket.setEnabled(false)
-    const shoulders = skin.getChildTransformNodes().find(node => node.name === 'shoulder rotation')
-    if (shoulders) backMount.clone('club racket', shoulders)
+    const storedRacket = backMount.clone('club racket', body.shoulders)
+    let look: string | null = null
+    let alternate: Walker | undefined
     const cup = juiceCup.clone('club juice', root)!
     cup.setEnabled(false)
-    const avatar: ClubAvatar = { root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {} }
+    function showAppearance() {
+      skin.setEnabled(!alternate || look !== null)
+      alternate?.enable(look === null)
+      avatar.walk = alternate && look === null ? alternate.walk : body.walk
+    }
+    const avatar: ClubWalker = {
+      root, cup, target, walk: body.walk, distance: 0, sipStart: -1, removeTag: () => {},
+      applyLook(next) {
+        if (next === look) return
+        look = next
+        const appearance = readAppearance(next)
+        body.setAppearance(appearance)
+        if (storedRacket) storedRacket.position.z = appearance.backpack ? .52 : .32
+        showAppearance()
+        avatar.walk(avatar.distance, avatar.target.moving)
+      },
+    }
+    if (storedRacket) storedRacket.position.z = .32
     void makeWalker(body, root).then(loaded => {
       if (!loaded || disposed) return
-      skin.setEnabled(false)
-      loaded.enable(true)
-      avatar.walk = loaded.walk
+      alternate = loaded
+      showAppearance()
       dirty = true
     }).catch(() => { /* Keep the procedural walker. */ })
     return avatar
@@ -773,6 +870,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       a.removeTag()
       a.root.setEnabled(false)
       a.cup.setEnabled(false)
+      a.applyLook(null)
       spare.push(a)
       club.splice(i, 1)
     }
@@ -795,17 +893,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
       if (!previous || a.target.moving !== p.moving) a.walk(a.distance, p.moving)
       a.target = p
+      a.applyLook(p.look ?? null)
     }
     dirty = true
   }
 
   function getLocalPlayerPose(): ClubPose {
     return { x: player.position.x, z: player.position.z, yaw: player.rotation.y, moving: localMoving,
-      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq }
+      action: sipStartedAt === undefined ? 'idle' : 'sipJuice', sipSeq, look: localLook }
   }
   const social={
     target:()=>remote&&Math.hypot(remote.x-player.position.x,remote.z-player.position.z)<2.1?'Friend':nearby()?.name.slice(9),
-    pose:():Pose=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,action:local.action,seq:local.seq}),
+    pose:():Pose=>({x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,action:local.action,seq:local.seq,look:localLook}),
     perform(a:Gesture|null){
       const now=performance.now()
       if(a&&now-local.since<250&&local.seq)return
@@ -819,7 +918,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     receive(p:Pose|null){
       dirty=true
-      if(!p){peer?.root.setEnabled(false);remote=null;return}
+      if (!p) {
+        peer?.root.setEnabled(false)
+        peer?.body.setAppearance()
+        remote = null
+        return
+      }
       if(!peer){
         const root=new TransformNode('city friend',scene),skin=new TransformNode('friend skin',scene)
         skin.parent=root
@@ -833,6 +937,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if(!remote||peer.seq!==p.seq||!p.action){
         peer.root.rotation.set(0,p.yaw,0);peer.action=p.action;peer.seq=p.seq;peer.since=performance.now()
       }
+      if (p.look !== remote?.look) peer.body.setAppearance(readAppearance(p.look ?? null))
       remote=p
     }
   }
@@ -890,14 +995,21 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkPose(distance, walking)
       detectLocation()
       frame()
-      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : onDeckNow)
+      if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : finishPoint ? Math.hypot(player.position.x - finishPoint.x, player.position.z - finishPoint.z) <= 1.2 : onDeckNow)
     } else if (!settled || raceActive) {
-      if (raceActive) syncRaceKeys()
+      if (raceActive) {
+        syncRaceKeys()
+        // Advance the race before frame() places the cockpit camera, so
+        // camera and chair share one pose per frame (no one-frame lag).
+        walkway?.stepRaceFrame()
+      }
       frame(now)
-    } else if (dirty) {
-      walkPose(distance, false)
+    } else {
+      // Confetti keeps falling behind the result sheet after the race loop ends.
+      if (walkway?.stepRaceFxIdle()) dirty = true
+      if (dirty) walkPose(distance, false)
     }
-    if (!walker && (dirty || (!lite && now - lastExpression >= 40))) {
+    if ((!walker || localLook !== null) && (dirty || (!lite && now - lastExpression >= 40))) {
       lastExpression = now
       athlete.lobbyExpression(now * 0.001, walking, lite)
       dirty = true
@@ -992,12 +1104,23 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function travelTo(target: Point, finish: (arrived: boolean) => void) {
-    if (!open) return finish(false)
+    if (!open) {
+      // Tapped before the walkway finished building (an early Fish / Race /
+      // Ship tap or the ?catch=voxel auto-walk on a cold start): start the
+      // build and take the trip once it opens, instead of dropping the tap.
+      warm()
+      walkwayReady.then(() => {
+        if (!open) return finish(false)
+        travelTo(target, finish)
+      }).catch(() => finish(false))
+      return
+    }
     skipIntro()
     move(target.x, target.z)
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
+    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : walk.waypoints[walk.waypoints.length - 1]
     followTrip = true
     finishTrip = finish
   }
@@ -1013,6 +1136,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setRaceQuality(level: number) {
     raceQuality = level
     walkway?.setUnderwaterQuality(level)
+  }
+
+  function setAppearance(appearance: Appearance) {
+    localLook = encodeAppearance(appearance)
+    athlete.setAppearance(appearance)
+    backMount.position.z = appearance.backpack ? .52 : .32
+    showWalker()
+    dirty = true
   }
 
   function setGripColor(hex?: string) {
@@ -1067,10 +1198,24 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }).catch((error) => {
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
-  }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
+  }).then(() => walkwayReady).then(() => {
+    if (disposed) return
+    // Resolve on the first drawn lobby frame instead of a final
+    // scene.whenReadyAsync(): the walkway await above already gated the
+    // drawable lobby, so in-flight decoration and prop models never hold the
+    // loading screen. Draw once more now that the walker is in place.
+    dirty = true
+    frame()
+  })
 
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
+    // Position on the walk map; the Menu's city map measures distances from it.
+    getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
+    getCameraHeading: (): number => cameraHeading,
+    getWalkWaypoints: (): readonly Point[] => walk.waypoints,
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
+    // Auto-walk to any map point; finish(true) once the player is within a step of it.
+    walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),
     // Auto-walk to a map place; false when no route exists.
     walkToCity(x: number, z: number) {
       move(x, z)
@@ -1080,37 +1225,82 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, setLite, setEffects, setRaceQuality, setGripColor, setAtmosphere, setBestStreak, sipJuice,
-    async startWheelchairRace() {
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, setBestStreak, sipJuice,
+    async startWheelchairRace(opts?: RaceStartOptions): Promise<RaceResult> {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD
       // never pays a placement prize or records a 0-second best time.
-      if (!walkway) return { seconds: 0, place: 1, total: 3, aborted: true }
+      if (!walkway) return { seconds: 0, place: 1, total: 6, aborted: true }
+      const prevNight = nightLevel
+      if (opts?.nightLighting) setAtmosphere(1)
+      raceStartClock = performance.now()
       raceActive = true
       try {
-        return await walkway.startRace()
+        return await walkway.startRace(opts)
       } finally {
         raceActive = false
         padSteer = 0
+        padBoost = false
+        padRearView = false
         raceCamInit = false
+        raceFovKick = 0
+        raceCamLean = 0
+        if (opts?.nightLighting) setAtmosphere(prevNight)
+        if (!disposed) frame()
         dirty = true
       }
     },
     boostWheelchairRace() {
       walkway?.boostRace()
     },
+    triggerRaceAction() {
+      walkway?.triggerRaceAction()
+    },
+    useRaceItem() {
+      walkway?.useRaceItem()
+    },
+    skipRaceFlyover() {
+      walkway?.skipFlyover()
+    },
+    setRaceRearView(down: boolean) {
+      padRearView = down
+      dirty = true
+    },
+    setRaceEquippedParts(parts: readonly ChairPartId[]) {
+      walkway?.setRaceEquippedParts(parts)
+      dirty = true
+    },
+    renderFrozen() {
+      scene.render()
+    },
     quitWheelchairRace() {
       walkway?.quitRace()
+    },
+    setRacePaused(paused: boolean) {
+      walkway?.setRacePaused(paused)
+    },
+    clearRaceFx() {
+      walkway?.clearRaceFx()
+      dirty = true
+    },
+    stepRaceFxIdle() {
+      if (walkway?.stepRaceFxIdle()) dirty = true
     },
     setRaceSteer(value: number) {
       padSteer = Math.max(-1, Math.min(1, value))
       syncRaceKeys()
     },
     setRaceBoost(down: boolean) {
-      walkway?.setBoost(down)
+      padBoost = down
+      syncRaceKeys()
     },
     setRaceCoinListener(fn: ((n: number) => void) | undefined) {
       walkway?.setCoinListener(fn)
+    },
+    setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
+      raceAudioFn = fn
+      raceRollFn = rollFn
+      walkway?.setRaceAudioListener(fn, rollFn)
     },
     raceHud() {
       return walkway?.raceHud() ?? null

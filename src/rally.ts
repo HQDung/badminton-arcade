@@ -1,7 +1,9 @@
 import { approachDistance, flightDistance } from './courtMotion.hot'
+import { copyFor, defaultLocale, type Copy } from './i18n'
 import { scoreMultiplier } from './feel'
 import { dropDuration, hitWindow, isPerfect, judge, makeFeeds, perfectWindow, perfectWindowFor, timingWindowFor } from './game'
 import type { Feed, Point, Shot, Side } from './game'
+import { pressureStreakStart, streakTimingWindows } from './timingWindows'
 
 export const rallyLiftAt = 3
 export const rallySeed = 73129
@@ -10,9 +12,6 @@ export const rallySpeedFloor = 0.53
 export const fireSmashChargeMax = 3
 export const fireSmashHoldMs = 120
 export const fireSmashExtraFlightMs = 250
-export const pressureStreakStart = 10
-export const goodWindowFloor = 100
-export const perfectWindowFloor = 28
 export const clutchZoneRatio = 0.82
 export const livesMax = 3
 export const lifeLossPauseMs = 900
@@ -27,17 +26,6 @@ export function isClutchTiming(feed: Feed, at: number) {
 
 export function rallySpeedScale(stroke: number) {
   return Math.max(rallySpeedFloor, rallySpeedDecay ** Math.max(0, stroke - 1))
-}
-
-export function streakTimingWindows(streak: number) {
-  if (streak < pressureStreakStart) {
-    return { goodWindow: hitWindow, perfectWindow }
-  }
-  const tier = streak - (pressureStreakStart - 1)
-  return {
-    goodWindow: goodWindowFloor + (hitWindow - goodWindowFloor) / (1 + tier / 9),
-    perfectWindow: perfectWindowFloor + (perfectWindow - perfectWindowFloor) / (1 + tier / 7.5),
-  }
 }
 
 export type ReceiveZone = -1 | 0 | 1
@@ -162,18 +150,18 @@ export type RunGoal = {
   done: boolean
 }
 
-export function chainGoal(bestStreak: number): RunGoal {
+export function chainGoal(bestStreak: number, text: Copy = copyFor[defaultLocale]): RunGoal {
   const target = 5
-  return { id: 'chain', label: 'Build a ×5 streak', target, progress: Math.min(target, bestStreak), done: bestStreak >= target }
+  return { id: 'chain', label: text.rally.chainGoal(target), target, progress: Math.min(target, bestStreak), done: bestStreak >= target }
 }
 
-export function runGoals(review: MatchReview): RunGoal[] {
+export function runGoals(review: MatchReview, text: Copy = copyFor[defaultLocale]): RunGoal[] {
   const corners = Math.min(3, review.openCornerCount)
   const fire = Math.min(1, review.fireSmashCount)
   return [
-    { id: 'corners', label: 'Land 3 open-corner winners', target: 3, progress: corners, done: corners >= 3 },
-    chainGoal(review.bestStreak),
-    { id: 'fire', label: 'Unleash a Fire Smash', target: 1, progress: fire, done: fire >= 1 },
+    { id: 'corners', label: text.rally.cornersGoal, target: 3, progress: corners, done: corners >= 3 },
+    chainGoal(review.bestStreak, text),
+    { id: 'fire', label: text.rally.fireGoal, target: 1, progress: fire, done: fire >= 1 },
   ]
 }
 

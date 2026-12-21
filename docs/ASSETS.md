@@ -4,10 +4,10 @@ Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn
 
 | Tên | URL | Giấy phép | Xác minh | Dùng ở đâu |
 |---|---|---|---|---|
-| Quaternius – Ultimate Modular Men (`Casual_2.gltf`) | https://quaternius.com/packs/ultimatemodularcharacters.html | CC0 1.0 (`men-License.txt` trong gói) | 2026-12-01 | `public/assets/athletes/casual2.glb.gz` – mẫu so sánh ở sân trước |
+| Quaternius – Ultimate Modular Men (`Casual_2.gltf`) | https://quaternius.com/packs/ultimatemodularcharacters.html | CC0 1.0 (`men-License.txt` trong gói) | 2026-12-01 | Đã gỡ khỏi repo (xem *Đóng gói và byte*) – mẫu so sánh ở sân trước |
 | Quaternius – Universal Base Characters (Standard, `Superhero_Male_FullBody`) | https://quaternius.itch.io/universal-base-characters | CC0 1.0 (`License_Standard.txt` trong gói) | 2026-12-01 | Chỉ thử nghiệm, không đưa vào repo (xem bên dưới) |
 | ambientCG – Wood Floor 051 | https://ambientcg.com/view?id=WoodFloor051 | CC0 1.0 (trang nguồn) | 2026-12-01 | `src/assets/WoodFloor051.jpg` – sàn gỗ trong nhà |
-| Grab3D – Badminton Racket | https://grab3d.com/models/sports/badminton-racket/ | CC0 1.0 Universal (`LICENSE.txt` trong gói OBJ) | 2026-12-01 | `public/assets/racket.glb.gz` – vợt |
+| Grab3D – Badminton Racket | https://grab3d.com/models/sports/badminton-racket/ | CC0 1.0 Universal (`LICENSE.txt` trong gói OBJ) | 2026-12-01 | Đã gỡ khỏi repo (xem *Đóng gói và byte*) – vợt |
 | Quaternius – Ultimate Nature Pack (`BirchTree_1.fbx`) | https://quaternius.com/packs/ultimatenature.html | CC0 1.0 (trang nguồn) | 2026-12-01 | `src/assets/club/birch.glb` – cây bạch dương sân ngoài |
 | GamePip – Low Poly Street & City Props Pack (`P02_BenchPark`, `P03_LampModern`, `P26_BikeRack`) | https://gamepip.itch.io/low-poly-street-city-props-pack-30-assets-free-cc0 | CC0 1.0 Universal (`LICENSE.txt` trong ZIP của tác giả) | 2026-12-01 | `src/assets/club/` – ghế, đèn và giá xe |
 
@@ -33,14 +33,13 @@ Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn
 
 ## So sánh nhân vật sân trước
 
-- Chạy `npm run dev -- --host 127.0.0.1 --port 4177`. Chọn **Đi dạo** trên cả hai URL. Vịt mặc định ở `/?lobbyClose=1`, mẫu Casual_2 ở `/?lobbyAvatar=human&lobbyClose=1`. Hai tham số so sánh chỉ hoạt động ở chế độ dev. Dùng cùng kích thước cửa sổ, kéo sang bên để kiểm tra quai túi và chân, đi cùng một đường để kiểm dáng bước.
-- Luồng chính chọn vịt: đầu, chân cam và túi đọc được ở khung dọc. Vịt dùng hình học trong repo và dáng đi đơn giản, Mẫu người tái sử dụng rig của VĐV trong trận. Khi xoay ngang, bàn chân mẫu người vẫn xoay lệch và gối gập sâu hơn dáng VĐV đứng thẳng.
+- Chạy `npm run dev -- --host 127.0.0.1 --port 4177`. Chọn **Đi dạo** trên URL `/?lobbyClose=1` và `/?lobbyAvatar=duck&lobbyClose=1`. Hai tham số chỉ hoạt động ở chế độ dev. Dùng cùng kích thước cửa sổ, kéo sang bên để kiểm tra quai túi và chân, đi cùng một đường để kiểm dáng bước.
+- Mẫu người Casual_2 (và `rigged.ts` dùng nó) đã bị gỡ cùng hai file `.glb.gz` bên dưới, nên `?lobbyAvatar=human` không còn. Luồng chính chọn vịt: đầu, chân cam và túi đọc được ở khung dọc; vịt dùng hình học trong repo và dáng đi đơn giản.
 
 ## Đóng gói và byte (đã đo)
 
-- Hai file lưu dạng `.glb.gz` (gzip -9). `rigged.ts` dùng `DecompressionStream` để giải nén. Chế độ so sánh ở sảnh dùng hai mẫu 3D này.
-- Kích thước file nén và thân phản hồi HTTP từ Vite preview, không tính header: casual2 117,636 B; vợt 65,274 B. Sau giải nén, hai file GLB lần lượt là 353,056 B và 114,948 B.
-- Số đo riêng của chunk `rigged` JS ở bản build trước: 47,151 B gzip.
+- Hai file `.glb.gz` (casual2 117,636 B; vợt 65,274 B — sau giải nén 353,056 B và 114,948 B) **đã gỡ khỏi repo** vì máy chủ preview từ chối file `.gz`. Vợt Zinnia Forma (76.616 B) và vịt sảnh dựng bằng hình học vẫn là đường chính; vợt dự phòng dùng hình học trong `athlete.ts`. Khi cần lại bản so sánh, giải nén rồi commit dạng `.glb` thường — `loadGlb` nhận cả hai.
+- `loadGlb` vẫn nhận payload gzip nhờ hai byte đầu `1f 8b`, nên một host tự giải nén (hoặc file nén đặt tên khác) không cần sửa code.
 - Thử cắt tóc/mắt Casual_2 (gzip -9): đủ 119,606 B → bỏ mắt 118,868 B → bỏ tóc 104,162 B → bỏ cả hai 103,355 B. Bỏ tóc chỉ tiết kiệm ~15 KB gzip (66 KB thô) và làm đầu trọc; không đáng kể nên **giữ nguyên, không cắt**.
 
 ### Zinnia, Kiki, Bruno và Orson
@@ -96,7 +95,11 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 
 ### Sunset Catch Voxel
 
-Các màn 17–100 dùng 52 model do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 21 loài, 21 boss và 10 vật phẩm. `voyage.glb` có 1.518.892 byte và 28.714 tam giác. kiểm tra ngày 2026-12-14. Nguồn gồm 13 hàng × 4 cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
+Các màn 17–120 dùng 62 model gốc do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 26 loài, 26 boss và 10 vật phẩm (ô `0..51` từ tuyến 100 màn và ô `52..61` của Pha 5A cho 5 vùng cuối `101–120`). `voyage.glb` có `1.695.400` byte và `32.412` tam giác (`+3.698` tam giác cho ô `52..61`), kiểm tra và duyệt bản `v27` ngày `2026-12-18` (nguồn gốc nội bộ Badminton Arcade do Arcade 3D Artist dựng và Arcade Design duyệt, không dùng tài sản ngoài). Nguồn gồm `16` hàng × `4` cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
+
+- **5 vùng cuối (`src/assets/fishing/phase5a/`, duyệt `v27` ngày `2026-12-18`):**
+  - 5 bộ cảnh tách lớp `volcanic`, `clockwork`, `mirage`, `maelstrom`, `starlight` (`sky.png`, `far.png`, `water.png`, `bottom.png`, `underwater.png`, `effect-0.png`, `effect-1.png`, nguồn `v13`).
+  - Atlas 2D dự phòng khi lỗi/mất WebGL `fallback.png` (`7.406` B, `64×240` cho 10 ô `52..61` × 2 tư thế) và bảng tọa độ mốc `anchors.json` (`1.268` B, nguồn `v16`).
 
 Sunset Catch dùng 16 model gốc của dự án trong `src/assets/fishing/forma/lagoon.forma`. Bản đóng gói `lagoon.glb` có 348.608 byte và 6.340 tam giác, kiểm tra ngày 2026-12-13. Camera trực giao đọc 4 hàng × 4 cột, các tâm cách nhau 4 đơn vị. Tên vật liệu xác định khớp chuyển động trong `src/lagoon.ts`.
 
@@ -108,3 +111,17 @@ Biểu tượng gốc của Badminton Arcade trong `src/assets/activities.svg` g
 ## Skyline Duel — Harbor
 
 Original coastal floor: `src/assets/skyline/forma/harbor.forma`, spec `src/assets/skyline/harbor.json`, packed `harbor.glb` (13,356 bytes, 218 triangles). `src/harbor.ts` projects the front-facing geometry once per game for the two towers. CSS provides a fallback while loading or on failure.
+
+### Sunset Catch · Adventure gear
+
+Ngày 15/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+[gear.forma](../src/assets/fishing/forma/gear.forma) → [spec](../src/assets/fishing/gear.json) → [gear.glb](../src/assets/fishing/gear.glb).
+1.160.940 byte, 26.216 tam giác, 16 vật liệu. Ô 0–5 chứa Extra Time, Shield, Magnet, Fish Freeze, Turbo Reel và Time Freeze. Ô 6–11 là sáu cần câu. Ô 12–17 là sáu đầu móc tương ứng. Ô 18–24 chứa các tư thế của kẹp, bàn tay và ếch.
+Babylon kết xuất hai lượt trên cùng WebGL context thành ảnh 512×1024. Hàng cuối dành cho cột sáng UFO, quầng sáng và cá trong bản xem trước. Khi GLB lỗi, Babylon dùng các khối dự phòng. Khi thiếu WebGL, Canvas vẽ cần và biểu tượng vật phẩm.
+
+### Wheelchair Race · Kart Items, Obstacles & Racers
+
+Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+- [kart-items.forma](../src/assets/race/forma/kart-items.forma) → [spec](../src/assets/race/kart-items.json) → [kart-items.glb](../src/assets/race/kart-items.glb): 177.432 byte, 3.154 tam giác, 13 vật liệu, 14 ô trên lưới 4×4 (`thermos`, `shuttlecock`, `mangoPeel`, `kiteTow`, `bicycleBell`, `xuPouch`, `giftLantern`, `tailwindStrip`, `podium`, `rimGold`, `cushionLotus`, `flagBinhMinh`, `bellBrass`, `obstacle`).
+- [kart-racers.forma](../src/assets/race/forma/kart-racers.forma) → [spec](../src/assets/race/kart-racers.json) → [kart-racers.glb](../src/assets/race/kart-racers.glb): 205.940 byte, 3.774 tam giác, 11 vật liệu, 8 ô trên lưới 4×4 (`chairFrame`, `chairWheel`, `elderCap`, `elderNonLa`, `elderBun`, `elderBeret`, `elderBandana`, `elderScarf`).
+- `src/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.

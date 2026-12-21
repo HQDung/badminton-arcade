@@ -4,25 +4,23 @@
 export type TrackPoint = { x: number; y: number; z: number }
 export type TrackSample = TrackPoint & { yaw: number }
 
-// A two-turn corkscrew over the sea, opened up so its loops clear each
-// other: the deck gains a full 8 m per turn (about 16 m over the spiral),
-// so the upper ribbon passes well above the lower one instead of lying
-// across it and blocking the chase view. The helix is centred on the
+// A single wide turn of corkscrew over the sea, climbing 15 m (two turns
+// made the lap drag). The helix is centred on the
 // one low mountain cone kept from the backdrop (walkway.ts, height 15):
-// the ribbon circles it at radius 20 -> 15 m with its peak below the
-// lowest loop, so the mountain sits inside the spiral as scenery; the
-// exit leaves heading east, ready for the long sea run and the dive.
+// the ribbon circles it at radius 20 -> 15 m, well above the cone, so the
+// mountain sits inside the spiral as scenery; the exit leaves heading
+// east, ready for the long sea run and the dive.
 const skySpiral: TrackPoint[] = (() => {
   const pts: TrackPoint[] = []
-  const turns = 2
-  const steps = 48
+  const turns = 1
+  const steps = 24
   const cx = -120
   const cz = 96
   for (let i = 0; i <= steps; i++) {
     const t = i / steps
     const ang = -Math.PI / 2 + t * Math.PI * 2 * turns
     const r = 20 - 5 * t
-    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 16 * t })
+    pts.push({ x: cx + Math.cos(ang) * r, z: cz + Math.sin(ang) * r, y: 19 + 15 * t })
   }
   return pts
 })()
@@ -36,7 +34,7 @@ export const SEA_Y = -2.1
 // above it on the flat stretch. The bed now spans the whole exploration
 // loop: from the dive east of the northern mountain island (x~48,
 // z~98) west and south to the return run (z~44).
-export const SEABED_RECT = { x0: -42, x1: 52, z0: 40, z1: 104 }
+export const SEABED_RECT = { x0: -66, x1: 52, z0: 40, z1: 104 }
 export const SEABED_TOP = SEA_Y - 5.075
 
 // Stepped beach ramp on the east shoreline where the track climbs out of
@@ -115,7 +113,8 @@ export function validateTrackPath(
   seaLevel: number = SEA_Y,
   opts: { step?: number; halfWidth?: number; clearance?: number; maxGradeDeg?: number; shoreY?: number; carHeight?: number } = {},
 ): TrackValidationError[] {
-  const step = Math.min(0.25, opts.step ?? 0.25)
+  const requestedStep = opts.step ?? 0.25
+  const step = Number.isFinite(requestedStep) && requestedStep > 0 ? Math.min(0.25, requestedStep) : 0.25
   const halfWidth = opts.halfWidth ?? streetHalfWidth
   const clearance = opts.clearance ?? 0.35
   const maxGrade = ((opts.maxGradeDeg ?? 30) * Math.PI) / 180
@@ -182,23 +181,17 @@ export function validateTrackPath(
 // heading north, sweep east over the shore, north over the city, west
 // down the shop street, cross the square and the old garden site, circle
 // the whole city on the sky ribbon - over the back lane, the west park
-// and the pier - climb the sky spiral over the sea, then run BEHIND
-// the northern mountain island: north along the corridor west of the
-// island, east behind it (z > 152), and south around its north-east
-// corner into the east-corridor dive - no sample flies over the water
-// south of the island, so from the pier and the city the ribbon never
-// cuts across the frontal mountain view -
-// then unwinds into a long seabed exploration loop before climbing
-// out at the beach ramp. The homecoming
-// enters the arena from the east (left of the main gate) on its own
-// arrival line (finish gantry), crosses the arena floor and curves north
+// and the pier - climb one turn of the sky spiral over the sea, then drop
+// straight into it just west of the northern mountain island (bank left,
+// bank right, barrel roll), loop the seabed and climb out at the beach
+// ramp. The homecoming enters the arena from the east (left of the main
+// gate) on its own arrival line, crosses the arena floor and curves north
 // to close the loop at the start line. So the finish always arrives from
 // the sea, never across the roofs of the city, while the middle of the
 // lap is the sightseeing pass over the city.
 // The plan view threads only open corridors; every centreline sample clears
 // the buildings, houses, trees and mountain slopes checked in
-// grandPrixLand.test.ts. The underwater stretch stays in the open-water
-// gap east of the northern landforms, under only their flat base skirt.
+// grandPrixLand.test.ts.
 // y is the deck height in metres.
 export const grandPrixPath: readonly TrackPoint[] = [
   // Start line inside the arena on the far (north) side from the main
@@ -212,39 +205,39 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -42.5, z: 73.5, y: 4.2 },
   { x: -39.5, z: 70.5, y: 5.2 },
   { x: -36, z: 64, y: 6.0 },
-  { x: -34.5, z: 58, y: 6.5 },
-  { x: -34, z: 52, y: 6.8 },
-  { x: -34.5, z: 46, y: 7.0 },
-  { x: -36, z: 40, y: 7.0 },
-  { x: -37, z: 35, y: 6.7 },
-  { x: -37.4, z: 33, y: 6.4 },
-  { x: -38.2, z: 31.2, y: 6.1 },
-  { x: -39.8, z: 30, y: 6.2 },
+  { x: -34.5, z: 58, y: 7.3 },
+  { x: -34, z: 52, y: 8.6 },
+  { x: -34.5, z: 46, y: 9.6 },
+  { x: -36, z: 40, y: 10.4 },
+  { x: -37, z: 35, y: 10.8 },
+  { x: -37.4, z: 33, y: 10.7 },
+  { x: -38.2, z: 31.2, y: 10.5 },
+  { x: -39.8, z: 30, y: 10.7 },
   // Shop street, heading west between the shops and the square.
-  { x: -42, z: 29.6, y: 6.8 },
-  { x: -44, z: 28.8, y: 7.4 },
-  { x: -48, z: 28, y: 8.6 },
-  { x: -52, z: 27, y: 9.4 },
-  { x: -56, z: 25.6, y: 10.2 },
+  { x: -42, z: 29.6, y: 11.2 },
+  { x: -44, z: 28.8, y: 11.8 },
+  { x: -48, z: 28, y: 12.6 },
+  { x: -52, z: 27, y: 13.2 },
+  { x: -56, z: 25.6, y: 13.8 },
   // Across the square and the paved old-garden site, then the back lane.
-  { x: -58.5, z: 24.5, y: 11.2 },
-  { x: -59.5, z: 21.5, y: 10.8 },
-  { x: -60.5, z: 18.5, y: 10.3 },
-  { x: -62, z: 16, y: 10.6 },
-  { x: -64, z: 14, y: 11.4 },
-  { x: -67, z: 12.5, y: 12.3 },
-  { x: -70, z: 11.4, y: 13.2 },
-  { x: -73, z: 10.6, y: 14.0 },
-  { x: -76, z: 10.2, y: 14.9 },
+  { x: -58.5, z: 24.5, y: 14.4 },
+  { x: -59.5, z: 21.5, y: 14.5 },
+  { x: -60.5, z: 18.5, y: 14.4 },
+  { x: -62, z: 16, y: 14.8 },
+  { x: -64, z: 14, y: 15.4 },
+  { x: -67, z: 12.5, y: 16.0 },
+  { x: -70, z: 11.4, y: 16.4 },
+  { x: -73, z: 10.6, y: 16.8 },
+  { x: -76, z: 10.2, y: 17.2 },
   // Sweep north-west over the park and the west district.
-  { x: -84, z: 9, y: 14.7 },
-  { x: -93, z: 10, y: 14.1 },
-  { x: -103, z: 13, y: 13.9 },
-  { x: -113, z: 18, y: 13.9 },
-  { x: -122, z: 25, y: 14.1 },
-  { x: -130, z: 33, y: 14.2 },
+  { x: -84, z: 9, y: 17.6 },
+  { x: -93, z: 10, y: 17.2 },
+  { x: -103, z: 13, y: 17.0 },
+  { x: -113, z: 18, y: 17.0 },
+  { x: -122, z: 25, y: 17.2 },
+  { x: -130, z: 33, y: 16.5 },
   // Roller-coaster crests and troughs on the west skyline.
-  { x: -138, z: 43, y: 9.5 },
+  { x: -138, z: 43, y: 10.2 },
   { x: -144, z: 53, y: 14.5 },
   { x: -147, z: 63, y: 10.0 },
   { x: -146, z: 73, y: 14.2 },
@@ -252,69 +245,42 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -134, z: 83, y: 19.0 },
   { x: -126, z: 82, y: 20.0 },
   ...skySpiral,
-  // Behind-island sea run: after the spiral the ribbon turns north
-  // along the corridor WEST of the northern mountain island (footprint
-  // x -57..45, z 90..152), crosses BEHIND it (z > 152) and bends south
-  // around its north-east corner into the east corridor dive. No sample
-  // flies over the water south of the island, so from the city, the
-  // arena and the pier the ribbon never cuts across the frontal
-  // mountain view - the island itself hides the behind leg, and the
-  // west/east legs stay outside its footprint span.
-  { x: -110, z: 83, y: 33.5 },
-  { x: -102, z: 90, y: 31 },
-  { x: -94, z: 100, y: 27.5 },
-  { x: -87, z: 112, y: 23.5 },
-  { x: -80, z: 125, y: 19.5 },
-  { x: -74, z: 138, y: 15.5 },
-  { x: -69, z: 150, y: 11.5 },
-  { x: -66, z: 159, y: 8.5 },
-  { x: -56, z: 164, y: 7 },
-  { x: -38, z: 166, y: 6.2 },
-  { x: -16, z: 167, y: 5.6 },
-  { x: 6, z: 167, y: 5.2 },
-  { x: 28, z: 165, y: 4.9 },
-  { x: 44, z: 162, y: 4.7 },
-  // Right-hand bend around the island's north-east corner, heading
-  // south into the east-corridor dive below.
-  { x: 56, z: 158, y: 4.5 },
-  { x: 63, z: 151, y: 4.15 },
-  { x: 64, z: 142, y: 3.8 },
-  { x: 59, z: 134, y: 3.2 },
-  { x: 51, z: 128, y: 2.2 },
-  // Southbound dive along the east corridor: ~1.4 m of drop per 10 m
-  // (~8 degrees) until the waterline crossing between the y -1.0 and
-  // y -2.5 points, ~1 m east of the island edge, then settling onto
-  // the sand bed. No below-sea sample is ever under a land column.
-  { x: 46.5, z: 126, y: 0.5 },
-  { x: 46.5, z: 116, y: -1.0 },
-  { x: 46, z: 106, y: -2.5 },
-  { x: 47, z: 98, y: -4.0 },
-  { x: 40, z: 90, y: -5.0 },
-  // Long winding seabed exploration: west on the north leg, a wide
-  // hairpin at the west end, back east, south at the far hairpin,
-  // then west along the south leg to the beach ramp climb-out.
-  { x: 28, z: 83, y: -5.7 },
-  { x: 14, z: 79, y: -6.0 },
-  { x: 0, z: 76, y: -6.1 },
-  { x: -14, z: 74.5, y: -6.1 },
-  { x: -21, z: 73, y: -6.0 },
-  // West underwater hairpin as sampled arc points so the heading
-  // reverses evenly over ~14 m instead of snapping at one apex.
-  { x: -26, z: 71.5, y: -5.9 },
-  { x: -29, z: 68.5, y: -5.8 },
-  { x: -28, z: 65, y: -5.8 },
-  { x: -25, z: 62.5, y: -5.9 },
-  { x: -12, z: 62, y: -5.95 },
-  { x: 2, z: 62, y: -6.05 },
-  { x: 14, z: 61.5, y: -6.05 },
-  { x: 26, z: 60, y: -5.95 },
-  { x: 34, z: 56, y: -5.85 },
-  { x: 35, z: 51, y: -5.7 },
-  { x: 29.5, z: 46.5, y: -5.6 },
-  { x: 20, z: 44, y: -5.55 },
-  { x: 9, z: 45, y: -5.5 },
-  { x: -2, z: 47, y: -5.4 },
-  { x: -12, z: 50, y: -5.3 },
+  // Stunt drop: straight off the spiral the ribbon falls east (bank left,
+  // bank right, barrel roll: rollAt) and dives just off the west edge of the
+  // northern mountain island, so no above-sea sample flies over the water
+  // south of the island and the frontal mountain view stays clear.
+  // A wide, gentle sweep north first: room for a slow bank each way.
+  { x: -109, z: 85, y: 32 },
+  { x: -99, z: 94, y: 29.5 },
+  { x: -96, z: 108, y: 27 },
+  { x: -96, z: 124, y: 24.5 },
+  { x: -94, z: 140, y: 22 },
+  // Over the top of the sweep and south again: a long, slow barrel roll.
+  { x: -89, z: 154, y: 19.5 },
+  { x: -79, z: 162, y: 17 },
+  { x: -68, z: 159, y: 14.5 },
+  { x: -62, z: 148, y: 12.5 },
+  { x: -60, z: 133, y: 10 },
+  { x: -60, z: 118, y: 7.5 },
+  { x: -59.5, z: 105, y: 5 },
+  { x: -59, z: 99, y: 3.2 },
+  { x: -58.2, z: 92, y: 0 },
+  { x: -58, z: 85, y: -3.1 },
+  { x: -54, z: 82, y: -4.8 },
+  // Seabed loop: east along the north side, a wide hairpin, then back west
+  // to the beach ramp climb-out.
+  { x: -44, z: 81.5, y: -5.8 },
+  { x: -30, z: 81.5, y: -6.1 },
+  { x: -10, z: 80, y: -6.1 },
+  { x: 8, z: 79, y: -6.05 },
+  { x: 22, z: 77, y: -6.0 },
+  { x: 31, z: 73, y: -5.95 },
+  { x: 35, z: 66, y: -5.85 },
+  { x: 32, z: 59, y: -5.75 },
+  { x: 24, z: 55, y: -5.65 },
+  { x: 11, z: 53, y: -5.55 },
+  { x: -2, z: 52, y: -5.4 },
+  { x: -12, z: 52, y: -5.3 },
   { x: -19, z: 53, y: -5.05 },
   { x: -23, z: 55.5, y: -4.7 },
   // Seabed run west, then climb the stepped beach ramp (BEACH_RAMP below,
@@ -328,15 +294,18 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -31, z: 56.3, y: -1.65 },
   { x: -34, z: 56.2, y: -0.4 },
   { x: -36.8, z: 56.6, y: 0.5 },
-  { x: -40, z: 58, y: 0.5 },
   // Enter the arena from the east (the left side seen from the main
-  // gate) on the arrival line, through the tier gap (crossing the tier
-  // ring at ~21 degrees): west across the arena floor past the finish
-  // line, then a wide floor arc north to the start line.
-  { x: -44, z: 58, y: 0.35 },
-  { x: -48.4, z: 57.6, y: 0.3 },
-  { x: -51.5, z: 58, y: 0.2 },
-  { x: -53.4, z: 59.4, y: 0.1 },
+  // gate) on the arrival line, sweep around the southern bowl floor, and
+  // straighten north into a wide 6-box start/finish straight.
+  { x: -40.0, z: 56.2, y: 0.5 },
+  { x: -44.0, z: 54.2, y: 0.32 },
+  { x: -47.2, z: 50.0, y: 0.18 },
+  { x: -50.8, z: 46.2, y: 0.08 },
+  { x: -55.4, z: 45.8, y: 0.04 },
+  { x: -58.4, z: 49.0, y: 0.02 },
+  { x: -57.2, z: 53.6, y: 0.02 },
+  { x: -55.6, z: 57.8, y: 0.02 },
+  { x: -54.5, z: 60.4, y: 0.01 },
 ]
 
 export function segmentLength(a: TrackPoint, b: TrackPoint): number {
@@ -416,12 +385,26 @@ export function trackLength(points: readonly TrackPoint[] = grandPrixPath): numb
   return total
 }
 
-// Position at arc distance s, wrapping around the closed loop. Pass a module
-// scratch sample as `out` to keep the per-frame drive loop allocation-free.
-export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath, out?: TrackSample): TrackSample {
-  const points = effectivePoints(incoming)
-  const length = trackLength(incoming)
-  const wrapped = length > 0 ? ((s % length) + length) % length : 0
+type ArcTable = { cum: number[]; segs: number[] }
+const arcCache = new WeakMap<readonly TrackPoint[], ArcTable>()
+
+function arcTable(incoming: readonly TrackPoint[]): ArcTable {
+  const cached = arcCache.get(incoming)
+  if (cached) return cached
+  const pts = effectivePoints(incoming)
+  const cum: number[] = [0]
+  const segs: number[] = []
+  for (let i = 0; i < pts.length; i++) {
+    const seg = segmentLength(pts[i], pts[(i + 1) % pts.length])
+    segs.push(seg)
+    cum.push(cum[i] + seg)
+  }
+  const table = { cum, segs }
+  arcCache.set(incoming, table)
+  return table
+}
+
+function walkPointAt(points: readonly TrackPoint[], wrapped: number, out?: TrackSample): TrackSample {
   let walked = 0
   for (let i = 0; i < points.length; i++) {
     const a = points[i]
@@ -446,6 +429,38 @@ export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPa
   return { x: first.x, y: first.y, z: first.z, yaw: 0 }
 }
 
+// Position at arc distance s, wrapping around the closed loop. Pass a module
+// scratch sample as `out` to keep the per-frame drive loop allocation-free.
+export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath, out?: TrackSample): TrackSample {
+  const points = effectivePoints(incoming)
+  const length = trackLength(incoming)
+  const wrapped = length > 0 ? ((s % length) + length) % length : 0
+  const { cum, segs } = arcTable(incoming)
+  if (Number.isNaN(cum[cum.length - 1])) return walkPointAt(points, wrapped, out)
+  let lo = 1
+  let hi = cum.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (cum[mid] >= wrapped) hi = mid
+    else lo = mid + 1
+  }
+  const i = Math.max(0, lo - 1)
+  const a = points[i]
+  const b = points[(i + 1) % points.length]
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const dz = b.z - a.z
+  const seg = segs[i]
+  const walked = cum[i]
+  const t = seg > 0 ? Math.max(0, Math.min(1, (wrapped - walked) / seg)) : 0
+  const x = a.x + dx * t
+  const y = a.y + dy * t
+  const z = a.z + dz * t
+  const yaw = Math.atan2(dx, dz)
+  if (out) { out.x = x; out.y = y; out.z = z; out.yaw = yaw; return out }
+  return { x, y, z, yaw }
+}
+
 // Scratch samples for pitchAt, so the chase camera never allocates per frame.
 const pitchBehind: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 const pitchAhead: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -458,6 +473,59 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
   const rise = ahead.y - behind.y
   const run = Math.hypot(ahead.x - behind.x, ahead.z - behind.z)
   return run > 0 ? Math.atan2(rise, run) : 0
+}
+
+const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+
+// Race camera chases the chair from behind and above, far enough that the
+// chair and the wider 4.8 m road around it read on a phone screen.
+export const raceCamBack = 6.8
+export const raceCamHeight = 3.4
+export const raceCamClearance = 1.6
+
+// Race-only field of view: the walking camera swells to ~1.78 rad in portrait
+// (102°), which shrinks the chair and fish-eyes the road. A race keeps the
+// walking view in landscape and caps it in portrait, leaving a little headroom
+// for the boost kick so the racing FOV never exceeds raceFovMax.
+export const raceFovCap = 0.975
+export const raceFovKickMax = 0.045
+export const raceFovMax = 1.02
+export function raceFov(walkFov: number, kick = 0): number {
+  const capped = Math.min(walkFov, raceFovCap)
+  const extra = Math.max(0, Math.min(raceFovKickMax, kick))
+  return Math.min(raceFovMax, capped + extra)
+}
+
+// Race-camera height at arc distance s: normally chairY + height, but never
+// below the highest deck point between the camera (dist behind the chair)
+// and the chair, plus clearance. Without this, cresting a rise on the
+// roller-coaster sections drops the camera behind the crest and the ribbon
+// itself blocks the chair and the road ahead while diving away.
+export function chaseCamY(
+  s: number,
+  dist: number,
+  chairY: number,
+  points: readonly TrackPoint[] = grandPrixPath,
+  height = raceCamHeight,
+  clearance = raceCamClearance,
+): number {
+  const behind = Math.max(0, dist)
+  const steps = Math.max(1, Math.ceil(behind))
+  let peak = -Infinity
+  for (let i = 0; i <= steps; i++) {
+    const y = pointAt(s - behind + (behind * i) / steps, points, camPeakSample).y
+    if (y > peak) peak = y
+  }
+  return Math.max(chairY + height, peak + clearance)
+}
+
+// Opacity of the ocean surface plane while racing. The chase camera is far
+// enough back to be above water while the chair is still under, for metres on
+// the dive and much longer on the climb up the beach ramp, and the opaque plane
+// would hide the chair and the road. So it is hidden whenever that is so (from
+// below it is back-face culled anyway).
+export function seaSurfaceAlpha(chairY: number, camY: number): number {
+  return chairY < SEA_Y && camY >= SEA_Y ? 0 : 1
 }
 
 export type SectorCheckpoint = { sector: number; at: number }
@@ -501,7 +569,7 @@ export function turnDelta(fromYaw: number, toYaw: number): number {
 // race at once. One exception: a chair stopped on the edge (see
 // edgeTargetFactor) still answers an inward steer, so the player can always
 // pull back in and restart.
-export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 3): number {
+export function driftLat(lat: number, turn: number, steer: number, dt: number, speed = 12, kick = 0.18, steerRate = 3.6): number {
   const escaping = Math.abs(lat) > streetHalfWidth - 0.6 && steer !== 0 && Math.sign(steer) === -Math.sign(lat)
   const pace = escaping ? Math.max(0.4, Math.min(1, speed / 12)) : Math.max(0, Math.min(1, speed / 12))
   return lat - turn * kick * pace + steer * steerRate * dt * pace
@@ -522,9 +590,10 @@ export function finishEta(total: number, speed: number, raceDistance: number, ba
   return t
 }
 
-// The racing ribbon is about 3 m wide, so a racer's centre line leaves the
-// street once its lateral offset passes 1.5 m from the track centre.
-export const streetHalfWidth = 1.5
+// The racing ribbon is 4.8 m wide, so a racer's centre line leaves the
+// street once its lateral offset passes 2.4 m from the track centre.
+export const streetHalfWidth = 2.4
+export const startBeaconOffset = streetHalfWidth + 0.6
 
 export function offStreet(lat: number, halfWidth = streetHalfWidth): boolean {
   return Math.abs(lat) > halfWidth
@@ -549,13 +618,16 @@ export function approachYaw(current: number, target: number, dt: number, rate = 
 // Boulders sitting on the racing line: hitting one stops the chair dead
 // until the player steers around it. Offsets alternate sides (with the odd
 // centred rock) so every lap demands a few overtakes. Positions are lap
-// fractions so they stay spread out if the loop is ever edited.
+// fractions so they stay spread out if the loop is ever edited. None sits
+// just past the splashdown: the view is still settling there.
+export const rockFreeAfterSplash = 20
 export type RockObstacle = { s: number; lat: number }
 
 export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): RockObstacle[] {
   const length = trackLength(points)
-  const lats = [-0.8, 0.85, -0.85, 0, 0.8, -0.8, 0.85, 0, -0.85, 0.8, -0.85]
+  const lats = [-1.2, 1.25, -1.25, 0, 1.2, -1.2, 1.25, 0, -1.25, 1.2, -1.25]
   return lats.map((lat, i) => ({ s: length * (0.07 + 0.08 * i), lat }))
+    .filter(({ s }) => !(pointAt(s, points).y < SEA_Y && pointAt(s - rockFreeAfterSplash, points).y >= SEA_Y))
 }
 
 // Is a racer at wrapped lap distance `wrappedS` and lateral offset `lat`
@@ -564,7 +636,7 @@ export function rockObstacles(points: readonly TrackPoint[] = grandPrixPath): Ro
 export function rockBlocks(wrappedS: number, lat: number, rocks: readonly RockObstacle[], lapLength: number): boolean {
   for (const rock of rocks) {
     const ds = (((wrappedS - rock.s) % lapLength) + lapLength * 1.5) % lapLength - lapLength / 2
-    if (Math.abs(ds) < 1.05 && Math.abs(lat - rock.lat) < 0.95) return true
+    if (Math.abs(ds) < 1.0 && Math.abs(lat - rock.lat) < 0.9) return true
   }
   return false
 }
@@ -583,6 +655,12 @@ export function raceReward(place: number, coins: number): number {
 
 export type RaceOutcome = { seconds: number; place: number; total?: number; coins?: number; aborted?: boolean }
 
+// Placement payout awarded at race finish (pickups are paid live via the coin listener).
+export function racePlacementPayout(result: RaceOutcome): number {
+  if (result.aborted || result.seconds <= 0) return 0
+  return racePrize(result.place)
+}
+
 // A quit mid-lap and a failed walkway build are both aborted: the lobby still
 // answers with place 1 and 0 seconds, but neither pays a placement prize nor
 // records a 0-second best lap.
@@ -600,6 +678,18 @@ export function raceRecorded(result: RaceOutcome): boolean {
 export function countdownSeconds(remainingMs: number, stepMs = 1000): number {
   if (!(remainingMs > 0)) return 0
   return Math.ceil(remainingMs / stepMs)
+}
+
+// Touch stick during a race: pushing sideways steers (analog), pushing
+// fully up boosts. Boost also stays on while either the keyboard or the
+// stick is held.
+export function raceStickControls(x: number, y: number): { steer: number; boost: boolean } {
+  const steer = Math.max(-1, Math.min(1, Number.isFinite(x) ? x : 0))
+  return { steer, boost: Number.isFinite(y) && y >= 0.8 }
+}
+
+export function boostHeld(keyDown: boolean, padDown: boolean): boolean {
+  return keyDown || padDown
 }
 
 export type GrandPrixBest = { lap: number; total: number }
@@ -622,10 +712,91 @@ export function serializeBestTime(best: GrandPrixBest): string {
   return JSON.stringify({ lap: Math.max(0, best.lap), total: Math.max(0, best.total) })
 }
 
+export function formatRaceClock(seconds: number): string {
+  const value = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+  // Round to tenths first so 59.96 carries into 1:00.0 instead of 0:60.0.
+  const tenths = Math.round(value * 10)
+  const minutes = Math.floor(tenths / 600)
+  const rest = tenths % 600
+  return `${minutes}:${String(Math.floor(rest / 10)).padStart(2, '0')}.${rest % 10}`
+}
+
 export function formatBestTime(best: GrandPrixBest | null): string {
   if (!best) return ''
-  const mmss = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`
-  return `Vòng ${mmss(best.lap)} · Tổng ${mmss(best.total)}`
+  return `Vòng ${formatRaceClock(best.lap)} · Tổng ${formatRaceClock(best.total)}`
+}
+
+// The race deadlines that share one clock. Pausing records pausedAt; resuming
+// shifts every deadline forward by the paused span, so pausing never costs or
+// earns race time (same arithmetic the race used before it moved here).
+export type RaceClock = {
+  pausedAt: number
+  lastFrameAt: number
+  raceStartAt: number
+  lapStartAt: number
+  countdownUntil: number
+  boostUntil: number
+  wobbleUntil?: number
+  kiteUntil?: number
+  draftBoostUntil?: number
+}
+
+export function createRaceClock(): RaceClock {
+  return { pausedAt: 0, lastFrameAt: 0, raceStartAt: 0, lapStartAt: 0, countdownUntil: 0, boostUntil: 0, wobbleUntil: 0, kiteUntil: 0, draftBoostUntil: 0 }
+}
+
+export function shiftRaceClock(clock: RaceClock, pausedAt: number, now: number): number {
+  if (!pausedAt) return 0
+  const span = now - pausedAt
+  clock.lastFrameAt = now
+  if (clock.countdownUntil > 0) clock.countdownUntil += span
+  else clock.raceStartAt += span
+  clock.lapStartAt += span
+  if (clock.boostUntil > 0) clock.boostUntil += span
+  if (clock.wobbleUntil && clock.wobbleUntil > 0) clock.wobbleUntil += span
+  if (clock.kiteUntil && clock.kiteUntil > 0) clock.kiteUntil += span
+  if (clock.draftBoostUntil && clock.draftBoostUntil > 0) clock.draftBoostUntil += span
+  return span
 }
 
 export const grandPrixBestKey = bestKey
+
+// Arc distance of the shipped-loop sample nearest to a plan-view point.
+function nearestS(x: number, z: number): number {
+  let best = 0
+  let bestDistance = Infinity
+  const length = trackLength()
+  const sample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
+  for (let s = 0; s < length; s += 0.5) {
+    pointAt(s, grandPrixPath, sample)
+    const d = Math.hypot(sample.x - x, sample.z - z)
+    if (d < bestDistance) { bestDistance = d; best = s }
+  }
+  return best
+}
+
+// Roll of the deck about its own heading (radians) on the drop from the
+// spiral to the sea: bank left, bank right, then a full barrel roll (upside
+// down half way), level again before the splash.
+export const bankRoll = 0.75
+let stunt: { banks: number; flip: number; end: number } | undefined
+export function rollAt(s: number): number {
+  stunt ??= { banks: nearestS(-109, 85), flip: nearestS(-93, 143), end: nearestS(-60, 108) }
+  const length = trackLength()
+  const at = ((s % length) + length) % length
+  if (at <= stunt.banks || at >= stunt.end) return 0
+  if (at < stunt.flip) {
+    const t = (at - stunt.banks) / (stunt.flip - stunt.banks)
+    // One swing each way (negative leans left), faded so the deck never snaps.
+    return -bankRoll * Math.sin(t * Math.PI * 2) * Math.min(1, t * 4, (1 - t) * 4)
+  }
+  // Spin up, hold one steady rate, ease out: the lowest peak spin for the
+  // length, so the roll does not turn the stomach.
+  const t = (at - stunt.flip) / (stunt.end - stunt.flip)
+  const ease = 0.2
+  const rate = 1 / (1 - ease)
+  const turned = t < ease ? rate * t * t / (2 * ease)
+    : t > 1 - ease ? 1 - rate * (1 - t) * (1 - t) / (2 * ease)
+      : rate * (t - ease / 2)
+  return Math.PI * 2 * turned
+}

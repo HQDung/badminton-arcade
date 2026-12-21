@@ -1,0 +1,119 @@
+import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { describe, expect, it, vi } from 'vitest'
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Scene } from '@babylonjs/core/scene'
+import spec from './assets/race/kart-items.json'
+import racerSpec from './assets/race/kart-racers.json'
+import {
+  createProceduralRaceModels,
+  createProceduralRacerModels,
+  KART_MODEL_CELLS,
+  loadRaceModels,
+  loadRacerModels,
+  RACER_MODEL_CELLS,
+} from './raceModels'
+
+describe('Wheelchair Race Forma 3D models (K3 & racers)', () => {
+  it('matches the kart-items Forma spec cells (14 incl. obstacle) and SHA-256 in the packed GLB', async () => {
+    const formaBytes = await readFile('src/assets/race/forma/kart-items.forma')
+    const glbBytes = await readFile('src/assets/race/kart-items.glb')
+    const jsonLen = glbBytes.readUInt32LE(12)
+    const gltf = JSON.parse(glbBytes.subarray(20, 20 + jsonLen).toString('utf8'))
+    const expectedSha = createHash('sha256').update(formaBytes).digest('hex')
+
+    expect(gltf.asset.extras.formaSha256).toBe(expectedSha)
+    expect(gltf.asset.extras.cells).toEqual(spec.cells)
+    expect(spec.cells).toEqual([...KART_MODEL_CELLS])
+    expect(KART_MODEL_CELLS).toContain('obstacle')
+  })
+
+  it('matches the kart-racers Forma spec cells (8) and SHA-256 in the packed GLB', async () => {
+    const formaBytes = await readFile('src/assets/race/forma/kart-racers.forma')
+    const glbBytes = await readFile('src/assets/race/kart-racers.glb')
+    const jsonLen = glbBytes.readUInt32LE(12)
+    const gltf = JSON.parse(glbBytes.subarray(20, 20 + jsonLen).toString('utf8'))
+    const expectedSha = createHash('sha256').update(formaBytes).digest('hex')
+
+    expect(gltf.asset.extras.formaSha256).toBe(expectedSha)
+    expect(gltf.asset.extras.cells).toEqual(racerSpec.cells)
+    expect(racerSpec.cells).toEqual([...RACER_MODEL_CELLS])
+  })
+
+  it('extracts all 14 kart-items Forma cell meshes centered around origin', async () => {
+    const glbBytes = await readFile('src/assets/race/kart-items.glb')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(glbBytes, { status: 200 })))
+
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    try {
+      const { templates, source } = await loadRaceModels(scene, new AbortController().signal, '/mock/kart-items.glb')
+      expect(source).toBe('forma')
+      for (const key of KART_MODEL_CELLS) {
+        const mesh = templates[key]
+        expect(mesh).toBeDefined()
+        expect(mesh.getTotalVertices()).toBeGreaterThan(0)
+        expect(mesh.isEnabled()).toBe(false)
+        mesh.computeWorldMatrix(true)
+        const { centerWorld } = mesh.getBoundingInfo().boundingBox
+        expect(Math.abs(centerWorld.x)).toBeLessThan(1.5)
+        expect(Math.abs(centerWorld.y)).toBeLessThan(1.5)
+        expect(Math.abs(centerWorld.z)).toBeLessThan(1.5)
+      }
+    } finally {
+      engine.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('extracts all 8 kart-racers Forma cells with team sub-meshes on chairFrame and chairWheel', async () => {
+    const glbBytes = await readFile('src/assets/race/kart-racers.glb')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(glbBytes, { status: 200 })))
+
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    try {
+      const { templates, source } = await loadRacerModels(scene, new AbortController().signal, '/mock/kart-racers.glb')
+      expect(source).toBe('forma')
+      for (const key of RACER_MODEL_CELLS) {
+        const part = templates[key]
+        expect(part.base.getTotalVertices()).toBeGreaterThan(0)
+        expect(part.base.isEnabled()).toBe(false)
+      }
+      expect(templates.chairFrame.team?.getTotalVertices()).toBeGreaterThan(0)
+      expect(templates.chairWheel.team?.getTotalVertices()).toBeGreaterThan(0)
+    } finally {
+      engine.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('falls back cleanly to procedural meshes when either GLB fails to load', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    try {
+      const { templates, source } = await loadRaceModels(scene, new AbortController().signal, '/missing/kart-items.glb')
+      expect(source).toBe('fallback')
+      const procedural = createProceduralRaceModels(scene)
+      for (const key of KART_MODEL_CELLS) {
+        expect(templates[key].getTotalVertices()).toBeGreaterThan(0)
+        expect(procedural[key].getTotalVertices()).toBeGreaterThan(0)
+      }
+
+      const racers = await loadRacerModels(scene, new AbortController().signal, '/missing/kart-racers.glb')
+      expect(racers.source).toBe('fallback')
+      const procRacers = createProceduralRacerModels(scene)
+      for (const key of RACER_MODEL_CELLS) {
+        expect(racers.templates[key].base.getTotalVertices()).toBeGreaterThan(0)
+        expect(procRacers[key].base.getTotalVertices()).toBeGreaterThan(0)
+      }
+    } finally {
+      engine.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+})

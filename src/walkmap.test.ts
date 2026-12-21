@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, blockers, cameraCeiling, cityBuildingFootprints, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -21,6 +21,24 @@ function walk(from: Point, goal: Point, open: boolean, path = route(from, goal, 
   }
   return at
 }
+
+// Same stepping the lobby uses for waypoint trips: 60 fps frames at 4x speed
+// until the route runs out. Returns the final position; a stuck walker stops
+// meters short because advanceWalkRoute drops the waypoints after 0.4 s blocked.
+function walkTrip(from: Point, to: Point, maxSeconds = 90) {
+  const at = { ...from }
+  const trip = { waypoints: route(at, to, true), blockedFor: 0 }
+  expect(trip.waypoints.length, 'route must exist').toBeGreaterThan(0)
+  let elapsed = 0
+  while (trip.waypoints.length > 0 && elapsed < maxSeconds) {
+    advanceWalkRoute(at, trip, 1 / 60, true, 4)
+    elapsed += 1 / 60
+  }
+  return at
+}
+
+// The lobby calls a trip arrived within 1.2 m of the final waypoint.
+const arrivedAt = (at: Point, goal: Point) => Math.hypot(at.x - goal.x, at.z - goal.z) <= 1.2
 
 describe('walkmap', () => {
   it.each([-1, 1])('walks across corner %s, reaches the rear rail and returns to the foyer', (side) => {
@@ -323,8 +341,8 @@ describe('khu phố Bình Minh', () => {
     }
   })
 
-  it('registers city buildings as camera blockers and street furniture as solids', () => {
-    for (const rect of cityBuildingFootprints) expect(blockers.open).toContain(rect)
+  it('registers the enterable walls as camera blockers and street furniture as solids', () => {
+    for (const rect of cityEnterables.flatMap(({ walls }) => walls)) expect(blockers.open).toContain(rect)
     for (const rect of citySolids) expect(solids.open).toContain(rect)
   })
 
@@ -342,6 +360,23 @@ describe('khu phố Bình Minh', () => {
       const end = walk(outside, target, true, path)
       expect(Math.hypot(end.x - target.x, end.z - target.z), entry.id).toBeLessThanOrEqual(0.1)
     }
+  })
+
+  it('lets the camera follow the player into the lobby, under its ceiling', () => {
+    const interior = cityEnterables.find((entry) => entry.id === 'nursing')!.interior
+    const centre = { x: (interior.x0 + interior.x1) / 2, z: (interior.z0 + interior.z1) / 2 }
+    // The walls — not the whole footprint — clip the camera, so the shot stays
+    // inside the room instead of being pushed out through the facade.
+    expect(clipCamera(centre, { x: 4, z: 0 }, true)).toBe(1)
+    // And the camera never climbs into the solid upper floors above the lobby.
+    expect(cameraCeiling(centre.x, centre.z, true)).toBeLessThan(3.9)
+  })
+
+  it('seals the nursing doorway for the camera once the player is inside', () => {
+    const nursing = cityEnterables.find((entry) => entry.id === 'nursing')!
+    expect(cityDoorwayAt(nursing.interior.x1 - 2, nursing.door.at)).toBe(nursing.doorway)
+    // Out on the street (and in the doorway itself) the camera is still free.
+    expect(cityDoorwayAt(nursing.outer.x1 + 0.3, nursing.door.at)).toBeUndefined()
   })
 
   it('cannot cross a shop wall away from its door', () => {
@@ -382,6 +417,59 @@ describe('khu phố Bình Minh', () => {
     expect(gate.x).toBeLessThan(-18.5)
     const rail = constrain({ x: -21, z: 24 }, true)
     expect(rail.x).toBeGreaterThan(-18.5)
+  })
+
+  it('walks waypoint trips from the festival pier and the back lane over walkable ground', () => {
+    // Off the bridge onto the pier south edge, Map -> Waypoint to Bà Sáu.
+    const baSau = constrain({ x: cityStops['ba-sau'].x, z: cityStops['ba-sau'].z }, true)
+    const fromPier = walkTrip({ x: -27, z: 26.66 }, baSau)
+    expect(arrivedAt(fromPier, baSau), 'pier trip must arrive').toBe(true)
+    expect(nearbyCityStop(fromPier)).toBe('ba-sau')
+
+    // Back lane behind the shops to the grocery: the planner must turn through
+    // the lane mouths instead of aiming straight at the shop wall.
+    const grocery = constrain({ x: cityStops.grocery.x, z: cityStops.grocery.z }, true)
+    const fromLane = walkTrip({ x: -51, z: 11 }, grocery)
+    expect(arrivedAt(fromLane, grocery), 'back-lane trip must arrive').toBe(true)
+    expect(nearbyCityStop(fromLane)).toBe('grocery')
+
+    // Arena trips from the pier keep to the bridge and the main gate.
+    const race = constrain({ x: cityStops.race.x, z: cityStops.race.z }, true)
+    const toRace = walkTrip({ x: -27, z: 26.66 }, race)
+    expect(arrivedAt(toRace, race), 'pier-to-arena trip must arrive').toBe(true)
+
+    // Due west of the gate but north of it: the rail gap is the only way out.
+    const fromPlazaNorth = walkTrip({ x: -18.5, z: 35 }, baSau)
+    expect(arrivedAt(fromPlazaNorth, baSau), 'plaza-north trip must arrive').toBe(true)
+  })
+
+  it("walks to Bin and shows Bin's pill, not the park's kite pill", () => {
+    const bin = constrain({ x: cityStops.bin.x, z: cityStops.bin.z }, true)
+    expect(nearbyCityStop(bin)).toBe('bin')
+    for (const from of [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -97, z: 25.2 }]) {
+      const at = walkTrip(from, bin)
+      expect(arrivedAt(at, bin), `bin trip from ${from.x},${from.z} must arrive`).toBe(true)
+      expect(nearbyCityStop(at), `bin pill from ${from.x},${from.z}`).toBe('bin')
+    }
+  })
+
+  it("keeps Bin's rendered patrol inside his interaction zone", () => {
+    const { bounds } = cityStops.bin
+    const inBounds = (p: Point) => p.x >= bounds.x0 && p.x <= bounds.x1 && p.z >= bounds.z0 && p.z <= bounds.z1
+    const ends = [{ x: binPatrol.x0, z: binPatrol.z0 }, { x: binPatrol.x1, z: binPatrol.z1 }]
+    for (const end of ends) {
+      // Both patrol endpoints are walkable ground that resolves to Bin.
+      expect(constrain({ ...end }, true)).toEqual(end)
+      expect(nearbyCityStop(end)).toBe('bin')
+    }
+    expect(segmentOnWalkableGround(ends[0], ends[1])).toBe(true)
+    // Every point of the patrol stays in bounds and keeps Bin's pill, so the
+    // figure on screen never stands outside his own interaction zone.
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const p = { x: ends[0].x + (ends[1].x - ends[0].x) * t, z: ends[0].z + (ends[1].z - ends[0].z) * t }
+      expect(inBounds(p), `patrol point t=${t.toFixed(2)} in bounds`).toBe(true)
+      expect(nearbyCityStop(p), `patrol pill t=${t.toFixed(2)}`).toBe('bin')
+    }
   })
 })
 
@@ -460,34 +548,15 @@ it.each([shipEntry, fishingSpot])('reaches the selected activity within four sec
 describe('city stops', () => {
   it('offers an action pill at every stop the map can walk to (C1)', () => {
     for (const id of Object.keys(cityStops) as CityStop[]) {
-      const { bounds } = cityStops[id]
-      // Stop zones may overlap a neighbour, a wall or a counter, so collect
-      // walkable spots inside the bounds that resolve to this stop, nearest
-      // the painted spot first.
-      const spots: Point[] = []
-      for (let i = 0; i <= 20; i++) {
-        for (let j = 0; j <= 20; j++) {
-          const point = {
-            x: bounds.x0 + ((bounds.x1 - bounds.x0) * i) / 20,
-            z: bounds.z0 + ((bounds.z1 - bounds.z0) * j) / 20,
-          }
-          const walkable = constrain({ ...point }, true)
-          if (Math.hypot(walkable.x - point.x, walkable.z - point.z) > 1e-9) continue
-          if (nearbyCityStop(walkable) === id) spots.push(walkable)
-        }
-      }
-      spots.sort((a, b) => Math.hypot(a.x - cityStops[id].x, a.z - cityStops[id].z)
-        - Math.hypot(b.x - cityStops[id].x, b.z - cityStops[id].z))
-      expect(spots.length, `stop ${id} has no walkable action point`).toBeGreaterThan(0)
-      // Walking there on foot keeps the stop's pill on screen.
-      let arrived = false
-      for (const spot of spots.slice(0, 12)) {
-        const at = walk(startOutside, spot, true)
-        if (nearbyCityStop(at) === id) { arrived = true; break }
-      }
-      expect(arrived, `stop ${id} is not reachable on foot`).toBe(true)
+      // The map walks to the painted pin, so the pin itself must be walkable
+      // ground that resolves to this stop - not an alternate spot nearby.
+      const pin = constrain({ x: cityStops[id].x, z: cityStops[id].z }, true)
+      expect(nearbyCityStop(pin), `stop ${id} pin resolves`).toBe(id)
+      const at = walkTrip(startOutside, pin)
+      expect(arrivedAt(at, pin), `stop ${id} is reachable on foot`).toBe(true)
+      expect(nearbyCityStop(at), `stop ${id} pill on arrival`).toBe(id)
     }
     // Routes every stop on foot; under full-suite parallel load this
     // outruns the default 5s test timeout even though it takes ~1s alone.
-  }, 30000)
+  }, 60000)
 })

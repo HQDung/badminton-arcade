@@ -1,7 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, type TrackTerrain } from './grandPrix'
+import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
@@ -50,9 +50,9 @@ export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
 // ellipse stretching from the street gate to the shoreline, with tiered
 // ring stands, a dome canopy over the west tiers, floodlights and an open
 // sea-facing north stand. Its main gate sits square-on to the main street
-// on its south side; the start line is inside the gate, and the
-// arrival/finish line returns from the sea through the east gap - two
-// different lines. The race stop covers the whole yard, shoreline
+// on its south side; the grid doubles as the finish line.
+// The final approach returns from the sea through the east gap.
+// The race stop covers the whole yard, shoreline
 // esplanade included, so stepping into the arena shows the start button.
 export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
 // Shore path along the east edge of the district linking the shop street
@@ -64,7 +64,10 @@ export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
-export const cityRouteLand: Rect = { x0: -182.0, x1: -20.0, z0: -10.0, z1: 78.0 }
+// Planner bounding rect for city legs. The east edge reaches past the bridge
+// gate (x=-18.8) and its portals (x=-17.6): city trips start from in-city
+// points up to x=-18, and the obstacle prefilter must see the gate furniture.
+export const cityRouteLand: Rect = { x0: -182.0, x1: -16.0, z0: -10.0, z1: 78.0 }
 
 // Terrain surface for the Grand Prix ribbon validator (grandPrix.ts):
 // land plates at y=0, the arena disc, the flat seabed sand bed and the
@@ -127,10 +130,11 @@ export const allotmentPlots: Rect[] = [
 export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
 // A park behind the nursing home, reached from the square.
 export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
-// Four storeys, a wide east facade toward the square, and its own garden gate.
+// Two storeys, a wide east facade toward the square, its own garden gate, and
+// a tall, bright lobby where the elders spend the day.
 export const nursingHome = {
   x0: -82.0, x1: -62.9, z0: 21.0, z1: 33.4,
-  doorZ: 28.9, doorHalf: 1.3, floors: 4,
+  doorZ: 28.9, doorHalf: 1.3, floors: 2, lobbyH: 4.2,
 }
 // (Cà phê Sóng was demolished to enlarge the race arena; its land is
 // now part of the arena's south apron and entrance path.)
@@ -199,11 +203,15 @@ export const cityEnterables: CityEnterable[] = [
 ]
 // The apartment block was demolished for the arena; every other building is walls plus an open interior.
 export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls)]
-// Counters and the reception desk inside the enterable buildings.
+// Counters and the reception desk inside the enterable buildings, plus the
+// nursing-home dining table, tea table and Bà Sáu's bench.
 export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
   around(-43.5, 20.8, 1.5, 0.36),
   around(-69.7, 28.9, 0.5, 2.1),
+  around(-76.6, 23.2, 2.35, 0.75),
+  around(-66.3, 31.6, 1.0, 0.85),
+  around(-66.4, 24.2, 1.15, 0.4),
 ]
 // The garden south of the square is gone: its land is now a paved
 // spectator plaza adjoining the square (see city.ts), and the old hedge
@@ -292,28 +300,40 @@ export const raceCameraBlockers: Rect[] = [
   ...marketStalls, ...foodStalls, ...houseSolids,
 ]
 export const cityStops = {
-  nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0), label: 'Viện dưỡng lão', pill: 'Thăm các cụ', tagline: 'Thăm viện' },
-  race: { x: -52, z: 44, bounds: around(-52, 44, 4.0, 3.0), label: 'Sân đua xe lăn', pill: 'Đua xe cùng các cụ', tagline: 'Vào đấu trường là hiện nút đua' },
-  grocery: { x: -48.8, z: 25.4, bounds: around(-48.8, 25.7, 1.1, 0.8), label: 'Tạp hoá', pill: 'Mua đồ', tagline: 'Mua sắm' },
-  pho: { x: -41.5, z: 25.4, bounds: around(-41.5, 25.7, 1.1, 0.8), label: 'Quán phở Cô Ba', pill: 'Gọi phở', tagline: 'Ăn phở' },
-  square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0), label: 'Quảng trường', pill: 'Bảng tin', tagline: 'Một ngày ở Bình Minh' },
-  garden: { x: -58.2, z: 17.5, bounds: around(-58.2, 17.5, 3.5, 3.0), label: 'Quảng trường nhỏ', pill: 'Ngắm cổ vũ', tagline: 'Chỗ đứng xem đua trên trời' },
-  park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0), label: 'Công viên', pill: 'Thả diều', tagline: 'Chơi ở công viên' },
-  'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 24.2, 0.8, 0.9), label: 'Bà Sáu', pill: 'Nói chuyện', tagline: '' },
-  'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9), label: 'Ông Tư', pill: 'Nói chuyện', tagline: '' },
-  bin: { x: -66.0, z: 39.0, bounds: around(-66.0, 39.0, 2.5, 2.5), label: 'Bin', pill: 'Nói chuyện', tagline: '' },
-  'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9), label: 'Chị bán chè', pill: 'Nói chuyện', tagline: '' },
-  bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8), label: 'Bến xe buýt', pill: 'Đợi xe', tagline: 'Xe buýt Bình Minh' },
-  cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0), label: 'Chợ Bình Minh', pill: 'Mua đồ', tagline: 'Chợ đầu phố' },
-  'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2), label: 'Phố ẩm thực', pill: 'Mua ăn', tagline: 'Đồ ăn nóng' },
-  'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0), label: 'Khu thể thao', pill: 'Tập đập cầu', tagline: 'Sân tập ngoài trời' },
-  'vuon-rau': { x: -74.0, z: 73.9, bounds: around(-74.0, 73.9, 1.5, 2.2), label: 'Vườn rau', pill: 'Hái rau', tagline: 'Vườn sau viện' },
-  'khu-dan-cu': { x: -144.0, z: 28.0, bounds: around(-144.0, 28.0, 3.0, 6.0), label: 'Khu dân cư', pill: 'Dạo phố', tagline: 'Nhà dân Bình Minh' },
-  'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0), label: 'Sân khấu', pill: 'Lên sân khấu', tagline: 'Nhạc và khiêu vũ' },
-  'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9), label: 'Cô Lan', pill: 'Nói chuyện', tagline: '' },
-  'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9), label: 'Chú Bảy', pill: 'Nói chuyện', tagline: '' },
+  nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0) },
+  race: { x: -52, z: 44, bounds: around(-52, 44, 4.0, 3.0) },
+  grocery: { x: -48.8, z: 25.4, bounds: around(-48.8, 25.7, 1.1, 0.8) },
+  pho: { x: -41.5, z: 25.4, bounds: around(-41.5, 25.7, 1.1, 0.8) },
+  square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0) },
+  garden: { x: -58.2, z: 17.5, bounds: around(-58.2, 17.5, 3.5, 3.0) },
+  park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0) },
+  'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 24.2, 0.8, 0.9) },
+  'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9) },
+  // Bin stands in the open yard south of the arena tiers: the old pin sat inside
+  // a tier solid, so the walker was pushed into the park's zone and got the kite
+  // pill instead of Bin's talk pill.
+  bin: { x: -65.5, z: 35.0, bounds: around(-65.5, 35.0, 1.75, 1.5) },
+  'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9) },
+  bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8) },
+  cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0) },
+  'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2) },
+  'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0) },
+  'vuon-rau': { x: -74.0, z: 73.9, bounds: around(-74.0, 73.9, 1.5, 2.2) },
+  'khu-dan-cu': { x: -144.0, z: 28.0, bounds: around(-144.0, 28.0, 3.0, 6.0) },
+  'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
+  'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
+  'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
+  // The three corners inside the nursing-home lobby: dining, exercise, tea.
+  'cu-an': { x: -76.6, z: 25.2, bounds: around(-76.6, 25.2, 2.0, 0.9) },
+  'cu-tap': { x: -77.5, z: 30.3, bounds: around(-77.5, 30.3, 2.4, 1.5) },
+  'cu-che': { x: -66.3, z: 29.7, bounds: around(-66.3, 29.7, 1.9, 0.7) },
 }
 export type CityStop = keyof typeof cityStops
+// Bin's rendered patrol (city.ts pathWalker) stays inside his interaction
+// bounds so the talk pill matches the figure on screen: both endpoints are
+// walkable, resolve to 'bin', and the segment keeps clear of the tier stands
+// and the dome column.
+export const binPatrol = { x0: -67.0, z0: 36.0, x1: -65.4, z1: 34.6 }
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
 // Zone per stop, shared by the place banner, the action bar and the map.
 export const cityZones: Record<CityStop, CityZone> = {
@@ -323,6 +343,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   bus: 'home', cho: 'shop', 'am-thuc': 'food',
   'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
   'co-lan': 'home', 'chu-bay': 'home',
+  'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -334,7 +355,7 @@ export const cityBuildingFootprints: Rect[] = [
 // The ribbon floats with no ground supports at all (deep girders under the
 // deck carry it), so nothing stands in a street, square, lane or gate below.
 // Only the two start-gantry posts block walkers.
-const gpSolids: Rect[] = [-2.1, 2.1].map((side) => {
+const gpSolids: Rect[] = [-startBeaconOffset, startBeaconOffset].map((side) => {
   const start = pointAt(0)
   return around(start.x + Math.cos(start.yaw) * side, start.z - Math.sin(start.yaw) * side, 0.2, 0.2)
 })
@@ -521,7 +542,11 @@ export const blockers = {
     { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
     around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
     ...structuralPosts, ...cameraTrees, ...festivalProps, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
-    ...cityBuildingFootprints],
+    // The enterable shops and the nursing home block the camera with their
+    // walls, not with the whole footprint: walking in through the door, the
+    // camera follows the player into the lobby (cameraCeiling keeps it below
+    // the lobby ceiling instead of climbing into the solid upper floors).
+    ...cityWalls],
 }
 // An invisible pane in the doorway: with the player inside, the camera must not drift out through the door and stare at the lintel.
 export const doorPane: Rect = { x0: -doorHalf, x1: doorHalf, z0: wallZ - 0.15, z1: wallZ + 0.15 }
@@ -591,46 +616,125 @@ function cityRoute(from: Point, to: Point): Point[] {
   // between the west canopy and the nursing home: trips to and from the
   // allotments stay on the ordinary city route instead of trying to cross
   // the closed west stand.
-  const inArenaZone = (point: Point) => point.x >= -73 && point.x <= -36 && point.z >= 29.5 && point.z <= 77.5
+  const inArenaZone = (point: Point) =>
+    point.x >= -73 && point.x <= -36 && point.z >= cityPlayground.z0 && point.z <= 77.5 &&
+    !(point.x <= nursingHome.x1 && point.z <= nursingHome.z1)
   const streetEast: Point = { x: -36.8, z: 30.5 }
   const turnNorth: Point = { x: -55, z: 29.5 }
   const gateIn: Point = { x: -55, z: 38.5 }
-  const onBridgeSide = (point: Point) => point.x > cityStreet.x1
   if (inArenaZone(to) && !inArenaZone(from)) {
-    const head = onBridgeSide(from) ? [cityStreetMouth] : avoidSolids(from, cityStreetMouth, cityRouteLand)
-    if (!onBridgeSide(from) && !head.length) return []
+    const head = avoidSolids(from, cityStreetMouth, cityRouteLand)
+    if (!head.length) return []
     const tail = avoidSolids(gateIn, to, cityPlayground)
     return tail.length ? [...head, streetEast, turnNorth, gateIn, ...tail] : []
   }
   if (inArenaZone(from) && !inArenaZone(to)) {
-    const tail = onBridgeSide(to) ? [] : avoidSolids(cityStreetMouth, to, cityRouteLand)
-    if (!onBridgeSide(to) && !tail.length) return []
     const head = avoidSolids(from, gateIn, cityPlayground)
-    return head.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
+    if (!head.length) return []
+    const tail = avoidSolids(cityStreetMouth, to, cityRouteLand)
+    return tail.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
   }
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
   const onBridge = (point: Point) => point.x > cityStreet.x1
   const startBridge = onBridge(from)
   const endBridge = onBridge(to)
-  if (startBridge && endBridge) return [to]
+  if (startBridge && endBridge) return avoidSolids(from, to, cityRouteLand)
   if (startBridge) {
+    const head = avoidSolids(from, cityStreetMouth, cityRouteLand)
+    if (!head.length) return []
     const street = avoidSolids(cityStreetMouth, to, cityRouteLand)
-    return street.length ? [cityStreetMouth, ...street] : []
+    return street.length ? [...head, ...street] : []
   }
   if (endBridge) {
     const street = avoidSolids(from, cityStreetMouth, cityRouteLand)
-    return street.length ? [...street, to] : []
+    if (!street.length) return []
+    const head = avoidSolids(cityStreetMouth, to, cityRouteLand)
+    return head.length ? [...street, ...head] : []
   }
   return avoidSolids(from, to, cityRouteLand)
 }
+
+// Fraction interval [t0, t1] of the segment from->to lying inside rect, or undefined.
+function segmentRectInterval(from: Point, to: Point, rect: Rect): [number, number] | undefined {
+  let t0 = 0
+  let t1 = 1
+  const dx = to.x - from.x
+  const dz = to.z - from.z
+  for (const [origin, step, low, high] of [[from.x, dx, rect.x0, rect.x1], [from.z, dz, rect.z0, rect.z1]] as const) {
+    if (Math.abs(step) < 1e-9) {
+      if (origin < low || origin > high) return undefined
+    } else {
+      const a = (low - origin) / step
+      const b = (high - origin) / step
+      t0 = Math.max(t0, Math.min(a, b))
+      t1 = Math.min(t1, Math.max(a, b))
+      if (t0 > t1) return undefined
+    }
+  }
+  return [t0, t1]
+}
+
+// True when every point of the segment from->to lies inside the union of the
+// walkable regions. Wall strips, rail lines and water gaps belong to no region,
+// so a segment that leaves walkable ground fails here even when it misses every
+// solid - exactly the walks the constrained walker cannot follow.
+export function segmentOnWalkableGround(from: Point, to: Point): boolean {
+  const minX = Math.min(from.x, to.x)
+  const maxX = Math.max(from.x, to.x)
+  const minZ = Math.min(from.z, to.z)
+  const maxZ = Math.max(from.z, to.z)
+  const intervals: [number, number][] = []
+  for (const rect of regions.open) {
+    if (rect.x1 < minX || rect.x0 > maxX || rect.z1 < minZ || rect.z0 > maxZ) continue
+    const interval = segmentRectInterval(from, to, rect)
+    if (interval) intervals.push(interval)
+  }
+  intervals.sort((a, b) => a[0] - b[0])
+  let covered = 0
+  for (const [t0, t1] of intervals) {
+    if (t0 > covered + 1e-6) return false
+    covered = Math.max(covered, t1)
+    if (covered >= 1 - 1e-6) return true
+  }
+  return false
+}
+
+// Centres of every pairwise overlap between walkable regions. Region junctions
+// without nearby obstacles (the back-lane mouths, the pier-bridge overlap) offer
+// no corner nodes, so the pathfinder gets these portals to turn through.
+const regionPortals: Point[] = (() => {
+  const portals: Point[] = []
+  const list = regions.open
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i]
+      const b = list[j]
+      const x0 = Math.max(a.x0, b.x0)
+      const x1 = Math.min(a.x1, b.x1)
+      const z0 = Math.max(a.z0, b.z0)
+      const z1 = Math.min(a.z1, b.z1)
+      if (x1 - x0 <= 1e-6 || z1 - z0 <= 1e-6) continue
+      portals.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
+    }
+  }
+  return portals
+})()
 
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
 function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
   const padding = playerRadius + 0.035
   const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
     && b.x1 + padding >= rect.x0 && b.x0 - padding <= rect.x1)
-  const clear = (a: Point, b: Point) => obstacles.every((obstacle) =>
-    !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
+  const clear = (a: Point, b: Point) => {
+    if (!segmentOnWalkableGround(a, b)) return false
+    const minX = Math.min(a.x, b.x) - playerRadius
+    const maxX = Math.max(a.x, b.x) + playerRadius
+    const minZ = Math.min(a.z, b.z) - playerRadius
+    const maxZ = Math.max(a.z, b.z) + playerRadius
+    return obstacles.every((obstacle) =>
+      obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ ||
+      !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
+  }
   if (clear(from, to)) return [to]
 
   const nodes = [from, to]
@@ -642,6 +746,12 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
         if (point.x === x && point.z === z) nodes.push(point)
       }
     }
+  }
+  for (const portal of regionPortals) {
+    // No rect filter here: portals outside the leg bounding box still anchor
+    // detours, and region coverage in clear() rejects any hop off the ground.
+    const point = constrain({ x: portal.x, z: portal.z }, true)
+    if (point.x === portal.x && point.z === portal.z) nodes.push(point)
   }
   const distances = nodes.map(() => Infinity)
   distances[0] = 0
@@ -675,6 +785,13 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
+  return routeWalkable(
+    constrain({ x: from.x, z: from.z }, true),
+    constrain({ x: to.x, z: to.z }, true),
+  )
+}
+
+function routeWalkable(from: Point, to: Point): Point[] {
   // The city is across the footbridge: every trip between club and city passes the gate portal.
   const inCity = (point: Point) => point.x < -18
   const startCity = inCity(from)
@@ -684,11 +801,15 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     if (startCity) {
       const leg = cityRoute(from, cityPortalIn)
       if (!leg.length) return []
-      return [...leg, ...route(cityPortalOut, to, open)]
+      const tail = routeWalkable(cityPortalOut, to)
+      if (!tail.length) return []
+      return [...leg, ...tail]
     }
-    const leg = route(from, cityPortalOut, open)
+    const leg = routeWalkable(from, cityPortalOut)
     if (!leg.length) return []
-    return [...leg, cityPortalIn, ...cityRoute(cityPortalIn, to)]
+    const tail = cityRoute(cityPortalIn, to)
+    if (!tail.length) return []
+    return [...leg, cityPortalIn, ...tail]
   }
   const onBoardingSide = (point: Point) => point.x > coastalBalcony.x1
   const leavesDock = onBoardingSide(to)
@@ -703,7 +824,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     const offShip = fromDeck ? avoidSolids(from, boarding, shipDeck) : [boarding]
     const ontoShip = toDeck ? avoidSolids(boarding, to, shipDeck) : [to]
     if (leavesDock && reachesDock) return [...offShip, ...ontoShip]
-    const shore = route(reachesDock ? pier : from, leavesDock ? pier : to, open)
+    const shore = routeWalkable(reachesDock ? pier : from, leavesDock ? pier : to)
     if (!shore.length) return []
     return leavesDock ? [...shore, boarding, ...ontoShip] : [...offShip, pier, ...shore]
   }
@@ -715,7 +836,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     const portal: Point = { x: forecourt.x1 - 0.35, z: clamp(endBalcony ? to.z : from.z, coastalBalcony.z0 + 0.5, coastalBalcony.z1 - 0.5) }
     const innerStart = startBalcony ? portal : from
     const innerEnd = endBalcony ? portal : to
-    const through = route(innerStart, innerEnd, open)
+    const through = routeWalkable(innerStart, innerEnd)
     if (!through.length) return []
     return [...(startBalcony ? [portal] : []), ...through, ...(endBalcony ? [to] : [])]
   }
@@ -730,8 +851,8 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
       if (from.x < festivalPier.x1 && to.x < festivalPier.x1) return avoidSolids(from, to, festivalPier)
       return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), ...pierRoute(to)]
     }
-    if (startFestival) return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), shore, approach, ...route(approach, to, open)]
-    return [...route(from, approach, open), shore, ...(to.x < festivalPier.x1 ? [pier] : []), ...pierRoute(to)]
+    if (startFestival) return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), shore, approach, ...routeWalkable(approach, to)]
+    return [...routeWalkable(from, approach), shore, ...(to.x < festivalPier.x1 ? [pier] : []), ...pierRoute(to)]
   }
   const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
   const startSide = sideAisle(from)
@@ -754,7 +875,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     }
     const exit = startCorner ? { x: from.x, z: 20.05 } : from
     const entry = endCorner ? { x: to.x, z: 20.05 } : to
-    const through = route(exit, entry, open)
+    const through = routeWalkable(exit, entry)
     if (!through.length) return []
     return [...(startCorner ? [exit] : []), ...through, ...(endCorner ? [to] : [])]
   }
@@ -763,7 +884,7 @@ export function route(from: Point, to: Point, open: boolean): Point[] {
     const entry = (r: Rect) => ({ x: (r.x0 + r.x1) / 2, z: 21.05 })
     const sideExit = startSide ? entry(startSide) : from
     const sideEntry = endSide ? entry(endSide) : to
-    const through = route(sideExit, sideEntry, open)
+    const through = routeWalkable(sideExit, sideEntry)
     if (!through.length) return []
     return [...(startSide ? [sideExit] : []), ...through, ...(endSide ? [to] : [])]
   }
@@ -873,5 +994,46 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
   if (!open) return Infinity
   const under = (rect: Rect) => x > rect.x0 - 0.4 && x < rect.x1 + 0.4 && z > rect.z0 - 0.4 && z < rect.z1 + 0.4
   if (under(shelter)) return 2.55
-  return under(roof) ? roofHeight - 0.4 : Infinity
+  if (under(roof)) return roofHeight - 0.4
+  // In the shops and the nursing-home lobby the camera stays under the lobby
+  // ceiling, so it never climbs into the solid upper floors and loses the room.
+  for (const { interior, doorway } of cityEnterables) {
+    if (under(interior) || under(doorway)) return nursingHome.lobbyH - 0.35
+  }
+  return Infinity
+}
+
+// The doorway of the enterable city building whose interior holds the point:
+// with the player inside, the camera clips against that door (the same sealed
+// pane the club foyer uses) so it never drifts out and stares at the wall.
+export function cityDoorwayAt(x: number, z: number): Rect | undefined {
+  for (const entry of cityEnterables) {
+    const room = entry.interior
+    if (x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1) return entry.doorway
+  }
+  return undefined
+}
+
+// True when the straight walk from->to stays on walkable ground and clear of
+// every wall and solid. Room enclosures are handled by ground coverage itself:
+// a join that leaves a shop through its doorway crosses the doorway region and
+// passes, while a join through a wall crosses ground no region covers and fails.
+export function isWalkSegmentClear(from: Point, to: Point): boolean {
+  if (!segmentOnWalkableGround(from, to)) return false
+  const delta = { x: to.x - from.x, z: to.z - from.z }
+  const margin = playerRadius - 0.001
+  for (const { x, z, sin, cos, bounds } of wallBlockers) {
+    const startX = from.x - x
+    const startZ = from.z - z
+    if (segmentHits(
+      { x: cos * startX - sin * startZ, z: sin * startX + cos * startZ },
+      { x: cos * delta.x - sin * delta.z, z: sin * delta.x + cos * delta.z },
+      bounds,
+      margin,
+    ) !== undefined) return false
+  }
+  for (const obstacle of solids.open) {
+    if (segmentHits(from, delta, obstacle, margin) !== undefined) return false
+  }
+  return true
 }

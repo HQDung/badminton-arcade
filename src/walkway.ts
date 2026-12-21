@@ -30,7 +30,7 @@ import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunsetPosition } from './sunsetSky'
+import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunDisc } from './sunsetSky'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -48,6 +48,18 @@ import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, bal
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
+  // Block repeated scene-wide material invalidation during construction. Restoring
+  // the caller's setting keeps Babylon's normal dirty-update behavior.
+  const previousBlockMaterialDirtyMechanism = scene.blockMaterialDirtyMechanism
+  scene.blockMaterialDirtyMechanism = true
+  try {
+    return buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded)
+  } finally {
+    scene.blockMaterialDirtyMechanism = previousBlockMaterialDirtyMechanism
+  }
+}
+
+function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
   RegisterThinInstanceMesh()
   const { box, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
@@ -531,15 +543,14 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   oceanMesh.isPickable = false
   oceanMesh.freezeWorldMatrix()
 
-  // Glowing square voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
+  // Glowing octagonal voxel sun low on the coastal horizon with multi-layer orange-gold halo (1 draw call, no fog).
   const sunGlowMat = paint('sunset voxel sun', '#ffffff', 1)
   sunGlowMat.disableLighting = true
   sunGlowMat.fogEnabled = false
-  const { x: sunX, y: sunY, z: sunZ } = sunsetPosition
   const sunParts: Mesh[] = [
-    tint(box('sun core', sunX, sunY, sunZ, 10.5, 10.5, 2.0, sunGlowMat), '#fff9cc'),
-    tint(box('sun inner halo', sunX, sunY, sunZ - 1.5, 15.2, 15.2, 1.4, sunGlowMat), '#ffd066'),
-    tint(box('sun outer halo', sunX, sunY, sunZ - 3, 21.5, 21.5, 1.0, sunGlowMat), '#ff8f45'),
+    tint(sunDisc(scene, 'sun core', 10.5, 2.0, 0, sunGlowMat), '#fff9cc'),
+    tint(sunDisc(scene, 'sun inner halo', 15.2, 1.4, 1.5, sunGlowMat), '#ffd066'),
+    tint(sunDisc(scene, 'sun outer halo', 21.5, 1.0, 3, sunGlowMat), '#ff8f45'),
   ]
   const sunMesh = Mesh.MergeMeshes(sunParts, true, true)!
   sunMesh.name = 'sunset voxel sun'
@@ -586,7 +597,9 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
   // Khu phố Bình Minh: the city district across the footbridge, led by the nursing home.
   const city = makeCity(scene, geometry,
-    (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat))
+    (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
+    (alpha) => { oceanMat.alpha = alpha },
+    fillers)
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -897,15 +910,22 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   )
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
-  const lampsMerged = merge(lamps, glow)
+  // Reserve a negative atlas index for distance-faded plain race markings.
+  for (const part of city.raceTrim) {
+    const uv = part.getVerticesData(VertexBuffer.UV2Kind)!
+    for (let i = 0; i < uv.length; i += 2) uv[i] = -1
+    part.setVerticesData(VertexBuffer.UV2Kind, uv)
+  }
+  const raceTrim = merge(city.raceTrim, solid)
   const fillersMerged = merge(fillers, solid)
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
     (hex, x, y, z, w, h, d, pat) => block(hex, x, y, z, w, h, d, reef, pat),
     seaY,
   )
-  courtyard.villageWindows.push(box('beacon', beacon.x, beacon.y, beacon.z,
-    beacon.width, beacon.height, beacon.width, courtyard.winMat))
+  // A warm daytime beacon between the red bands, below the elevated deck.
+  block('#ffdf82', beacon.x, beacon.y, beacon.z, beacon.width, beacon.height, beacon.width, lamps, 'plain')
+  const lampsMerged = merge(lamps, glow)
   const lighthouse = merge(reef, solid)
   lighthouse.name = 'festival headland lighthouse'
   const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.winMat)
@@ -916,7 +936,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   ]
   const rendered: Mesh[] = [
     skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
-    fillersMerged, lampsMerged, gateSignMesh,
+    raceTrim, fillersMerged, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
@@ -940,16 +960,27 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   }
   // Per-mesh bloom strength: keep the sun from blowing out into a white disc.
   const glowFactors = new Map<AbstractMesh, number>([
-    [sunMesh, 0.3],
+    [sunMesh, 0.22],
     [lampsMerged, 0.5],
     [lanternMesh, 1.0],
     [villageWindowsMerged, 0.8],
     [cityWindowsMerged, 0.75],
   ])
+  function addGlow(mesh: Mesh, factor: number) {
+    glowLayer.addIncludedOnlyMesh(mesh)
+    glowFactors.set(mesh, factor)
+  }
+  addGlow(raceTrim, 0.11)
+  for (const light of city.raceLights) addGlow(light, 0.65)
+  for (const coin of city.coinMeshes) addGlow(coin, 0.55)
   const glowWhite = Color3.White()
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
     const factor = glowFactors.get(mesh) ?? 1
     const emissive = (material as { emissiveColor?: Color3 } | null)?.emissiveColor ?? glowWhite
+    if (mesh === raceTrim) {
+      result.set(factor * 0.8, factor, factor * 0.35, 1)
+      return
+    }
     if (mesh === lampsMerged) {
       result.set(factor, factor * 0.64, factor * 0.24, 1)
       return
@@ -1328,6 +1359,11 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   sunsetKey.orthoBottom = -24
   sunsetKey.shadowMinZ = 1
   sunsetKey.shadowMaxZ = 130
+  for (const racer of city.racers) {
+    for (const mesh of racer.getChildMeshes()) {
+      if (mesh.name !== "racer shadow" && mesh.name !== "racer player ring") shadowGen.addShadowCaster(mesh, false)
+    }
+  }
   shadowGen.addShadowCaster(fillersMerged, false)
   shadowGen.addShadowCaster(shapes.round, false)
   shadowGen.addShadowCaster(shapes.conifer, false)
@@ -1455,6 +1491,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     }
     oceanMat.reflectionTexture = fxState.reflections && enabled ? oceanMirror : null
     for (const mesh of rendered) mesh.setEnabled(enabled)
+    city.raceRoot.setEnabled(enabled)
     skyDome.setNight(currentNight, enabled)
     gateSignMesh.setEnabled(enabled && hasGate)
     showFestival()
@@ -1471,6 +1508,10 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     // Tight ambient contact remains under the longer sunset shadows.
     blobShadowMesh.visibility = shadowsOn ? 0.52 : 1
     leafShadowMesh.setEnabled(enabled && !reduced && !fxState.shadows)
+    // Race particles (boost trails, dust, finish confetti) switch off with the
+    // light tier, same as the other optional effects (bloom is false from
+    // quality level 2 up, and reduced motion always drops them).
+    city.setRaceFxEnabled(enabled && fxState.bloom && !reduced, reduced)
   }
   function relight() {
     const loaded = props.getChildMeshes()
@@ -1489,12 +1530,22 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     setLanternGlow,
     startRace: city.startRace,
     quitRace: city.quitRace,
+    setRacePaused: city.setRacePaused,
     boostRace: city.boostRace,
+    triggerRaceAction: city.triggerRaceAction,
+    useRaceItem: city.useRaceItem,
+    skipFlyover: city.skipFlyover,
     setSteer: city.setSteer,
     setBoost: city.setBoost,
+    setRaceEquippedParts: city.setRaceEquippedParts,
     racerPose: city.racerPose,
+    stepRaceFrame: city.stepRaceFrame,
     setCoinListener: city.setCoinListener,
+    setRaceAudioListener: city.setRaceAudioListener,
     raceHud: city.raceHud,
+    setRaceFxEnabled: city.setRaceFxEnabled,
+    clearRaceFx: city.clearRaceFx,
+    stepRaceFxIdle: city.stepRaceFxIdle,
     setUnderwaterQuality: city.setUnderwaterQuality,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')

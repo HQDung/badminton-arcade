@@ -1,0 +1,82 @@
+import { rewardStages, stageNumber } from './adventure'
+
+export const rods = ['Bamboo Classic', 'Big Crane', 'Grabby Hand', 'Frogzilla', 'Alien Abduction', 'Claw Machine'] as const
+export const rodCells = [6, 7, 8, 9, 10, 11] as const
+// Distinct boss milestones (30 across 120 stages). Star upgrades never count twice.
+export const rodRequirements = [0, 1, 5, 8, 12, 15] as const
+
+export type RodPassiveMeta = {
+  readonly id: number
+  readonly en: { readonly name: string; readonly short: string; readonly role: string; readonly summary: string }
+  readonly vi: { readonly name: string; readonly short: string; readonly role: string; readonly summary: string }
+}
+
+export const rodPassives: readonly RodPassiveMeta[] = [
+  {
+    id: 0,
+    en: { name: 'Bamboo Classic', short: 'Bamboo', role: 'Balanced', summary: 'Baseline balance · No extra bonus' },
+    vi: { name: 'Bamboo Classic', short: 'Cần tre', role: 'Chuẩn', summary: 'Cân bằng chuẩn · Không thưởng thêm' },
+  },
+  {
+    id: 1,
+    en: { name: 'Big Crane', short: 'Crane', role: 'Boss Power', summary: '+15% boss pull · −30% line slip' },
+    vi: { name: 'Big Crane', short: 'Cần cẩu', role: 'Đấu Boss', summary: '+15% lực kéo Boss · −30% tụt dây' },
+  },
+  {
+    id: 2,
+    en: { name: 'Grabby Hand', short: 'Hand', role: 'Precision', summary: '−12% aim sweep speed' },
+    vi: { name: 'Grabby Hand', short: 'Tay gắp', role: 'Ngắm chuẩn', summary: 'Kim quét chậm −12%' },
+  },
+  {
+    id: 3,
+    en: { name: 'Frogzilla', short: 'Frog', role: 'Tempo', summary: '+18% cast & reel speed' },
+    vi: { name: 'Frogzilla', short: 'Cần ếch', role: 'Tốc độ', summary: 'Thả và thu dây nhanh +18%' },
+  },
+  {
+    id: 4,
+    en: { name: 'Alien Abduction', short: 'Alien', role: 'Timer Boost', summary: '+25% timed tool & power duration' },
+    vi: { name: 'Alien Abduction', short: 'UFO', role: 'Kéo giờ đồ', summary: '+25% thời lượng vật phẩm có giờ' },
+  },
+  {
+    id: 5,
+    en: { name: 'Claw Machine', short: 'Claw', role: 'Streak Guard', summary: 'Save 1st miss streak · +6% aim speed' },
+    vi: { name: 'Claw Machine', short: 'Máy gắp', role: 'Giữ chuỗi', summary: 'Giữ chuỗi hụt đầu · quét +6%' },
+  },
+] as const
+
+export function rodPassiveInfo(rodId: number, lang: 'en' | 'vi' = 'en') {
+  return (rodPassives[rodId] ?? rodPassives[0])[lang]
+}
+export function rodIndex(value: unknown, count: number) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < rods.length && count >= rodRequirements[value] ? value : 0
+}
+
+export function rodProgress(pond: readonly number[], legacyCount = 0) {
+  return Math.max(legacyCount, rewardStages.filter(stage => pond[stage - 1]).length)
+}
+
+export function gear(count: number, skin = 0) {
+  const rodId = rodIndex(skin, count)
+  return { count, rodId, rod: rods[rodId], rodCell: rodCells[rodId] }
+}
+export type Gear = ReturnType<typeof gear>
+
+export function nextRod(pond: readonly number[], count: number) {
+  const i = rodRequirements.findIndex(n => n > count)
+  if (i < 0) return 'All Adventure styles unlocked'
+  const needed = rodRequirements[i]
+  const remaining = rewardStages.filter(id => !pond[id - 1])
+  if (!remaining.length) return `${rods[i]} · ${count}/${needed} reward stages`
+  const target = remaining[Math.min(remaining.length - 1, Math.max(0, needed - 1 - count))]
+  const stageNum = stageNumber(target)
+  const base = `${rods[i]} · ${count}/${needed} reward stages`
+  return stageNum > 0 ? `${base} · Stage ${stageNum}` : base
+}
+
+// Legacy rewards and out-of-order badges must use the same count as gear().
+export function rodUnlockStage(pond: readonly number[], count: number, skin: number) {
+  const needed = rodRequirements[skin]
+  if (needed === undefined || count >= needed) return 0
+  const pending = rewardStages.filter(id => !pond[id - 1])
+  return pending[Math.min(pending.length - 1, needed - count - 1)] ?? 0
+}

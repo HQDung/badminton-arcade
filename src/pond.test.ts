@@ -1,19 +1,19 @@
+import { nextAdventure as suggestedStage, route as activeRoute } from './adventure'
+import { usePower } from './fishingPowers.hot'
 import { active } from './voyage.hot'
 import type { FishingRun } from './fishing.hot'
 import { expect, it } from 'vitest'
 import { pondRun } from './fishing'
 import { createFishingStore } from './fishingSave'
-import { rescuePercent, rescueMs, dodgeMs, isDebris, isGiant, castFishing, fishingAimTarget, fishingFightCue, stepFishing, tugRod, stealMs } from './fishing.hot'
-import { suggestedStage, pondStars, recall, pondStages, pullCount, regions } from './pond.hot'
+import { lineLoad, fishingMeterPercent, bossWarning, fightCycle, fishingLeadAngle, releasePercent, rescuePercent, rescueMs, dodgeMs, isDebris, isGiant, castFishing, fishingAimTarget, fishingFightCue, stepFishing, tugRod, stealMs, tapBoss, rehookZone, requiredStagePull, weakpointX, rodX, rodY, splashMs } from './fishing.hot'
+import { isPhase2aSampleBoss, pondStars, recall, pondStages, pullCount, regions, starTime } from './pond.hot'
 
 const fresh = { album: 0, motor: false }
 
-it.each([
-  [3, 366, 405], [7, 405, 443], [9, 444, 474], [15, 444, 493],
-])('opens deeper fish and reward lanes in stage %i', (stage, deep, bonus) => {
+it.each([[3, 366], [7, 405], [9, 444], [15, 444]])('opens deeper fish lanes in stage %i', (stage, deep) => {
   const { fish } = pondRun(1, fresh, stage)
   expect(Math.max(...fish.filter(f => !f.visitor).map(f => f.y))).toBe(deep)
-  expect(fish.find(f => f.visitor)?.y).toBe(bonus)
+  expect(fish.some(f => f.power)).toBe(true)
 })
 
 it('keeps the tutorial bomb between the two pufferfish', () => {
@@ -99,23 +99,37 @@ it('settles the last hooked fish but rejects new casts after time runs out', () 
   expect(castFishing(run)).toBe(false)
 })
 
-it('deducts four seconds for a bomb and gives five for treasure', () => {
+it('deducts four seconds for a bomb and gives five for Extra Time', () => {
   for (const stage of [2, 3]) {
-    const run = pondRun(11, fresh, stage)
-    const item = run.fish.at(-1)!
-    item.offset = item.speed = 0
-    run.fish = [item]
+    const run = aimAt(stage, stage === 2 ? 'bomb' : 'extraTime')
     castFishing(run)
     stepFishing(run, 3000)
     expect(run.limit).toBe(stage === 2 ? 31000 : 45000)
   }
 })
 
+it('allows a 180 ms reaction to the stage 19 aim ring on both phone layouts', () => {
+  let clears = 0
+  for (let seed = 1; seed <= 20; seed++) {
+    const run = pondRun(seed * 7919, fresh, 19)
+    run.waterScale = seed % 2 ? 1.94 : 2.67
+    for (let t = 0; t < 70000 && run.phase !== 'done'; t += 20) {
+      if (run.phase === 'aim' && chooseTarget(run)) {
+        stepFishing(run, 180)
+        castFishing(run)
+      }
+      stepFishing(run, 20)
+    }
+    if (pondStars(run)) clears++
+  }
+  expect(clears).toBeGreaterThanOrEqual(16)
+})
+
 function chooseTarget(run: FishingRun) {
   const level = pondStages[run.stage - 1]
   const v = run.voyage
   const needsTool = v?.tool && !v.marked && (!active(v, run.motion) || run.stage === 38 || run.stage === 50)
-  const perfect = level.metric === 'perfect' || (v?.tool === 'pearl' && run.stage === 66 && !needsTool)
+  const perfect = level.metric === 'perfect' || (v?.tool === 'pearl' && run.stage !== 46 && !needsTool)
   const fish = run.fish[fishingAimTarget(run, 0, perfect)]
   if (!fish) return false
   if (needsTool) return fish.tool === v.tool
@@ -123,7 +137,8 @@ function chooseTarget(run: FishingRun) {
     (level.boss ? isGiant(fish.kind) : ['combo', 'fish', 'perfect', 'task'].includes(level.metric) || fish.kind === level.metric)
 }
 
-it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('clears adventure stage $stage on both phone layouts', ({ level, stage }) => {
+const route = pondStages.map((level, i) => ({ level, stage: i + 1 }))
+it.each(route)('clears adventure stage $stage on both phone layouts', ({ level, stage }) => {
   let best = 0
   for (let seed = 1; seed <= 20; seed++) {
     const run = pondRun(seed * 7919, fresh, stage)
@@ -131,7 +146,9 @@ it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('clears adventu
     run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : seed % 2 ? 2.1 : 2.83
     for (let i = 0; i < 3600 && run.phase !== 'done'; i++) {
       if (run.phase === 'aim') {
-        if (chooseTarget(run)) {
+        if (run.voyage?.rehookUntil) {
+          if (rehookZone(run) === 'valid') tapBoss(run, 0, 0, 1.75)
+        } else if (chooseTarget(run)) {
           castFishing(run)
         }
       }
@@ -161,17 +178,26 @@ it('preserves four-stage saves and later regional stars', async () => {
 
 function aimAt(stage: number, kind: string) {
   const run = pondRun(10, fresh, stage)
-  const item = run.fish.find(f => kind === 'visitor' ? f.visitor : f.kind === kind)!
+  const item = run.fish.find(f => kind === 'visitor' ? !!f.tool : f.power === kind || f.kind === kind)!
+  if (item.power) {
+    run.started = true
+    run.motion = run.elapsed = item.appearsAt!
+  }
+  item.center = 320
   item.offset = item.speed = 0
   run.fish = [item]
+  const tx = weakpointX(run, item, 320, item.direction)
+  if (tx !== 320) run.angle = Math.atan2(tx - rodX, item.y - rodY)
   return run
 }
 
-it('consumes the magnet on the next cast without inflating the perfect zone', () => {
-  const run = aimAt(7, 'visitor')
+it('stores a magnet for two casts without inflating the perfect zone', () => {
+  const run = aimAt(6, 'magnet')
   castFishing(run)
   stepFishing(run, 2100)
-  expect(run.magnet).toBe(true)
+  expect(run.magnet).toBe(false)
+  expect(usePower(run, 0)).toBe(true)
+  expect(run.magnetCasts).toBe(2)
   const fish = pondRun(10, fresh, 1).fish[0]
   fish.center = 360
   fish.offset = fish.speed = 0
@@ -181,6 +207,7 @@ it('consumes the magnet on the next cast without inflating the perfect zone', ()
   castFishing(run)
   stepFishing(run, 1200)
   expect(run.magnet).toBe(false)
+  expect(run.magnetCasts).toBe(1)
   expect(run.perfects).toBe(0)
   expect(run.count.minnow).toBe(1)
 })
@@ -199,10 +226,10 @@ it.each([[5, 'bomb'], [11, 'boot']] as const)('blocks a hazard once in stage %i'
 })
 
 it('gives clock time without a catch or perfect and counts prism fish once', () => {
-  const run = aimAt(6, 'visitor')
+  const run = aimAt(2, 'extraTime')
   castFishing(run)
   stepFishing(run, 2400)
-  expect(run.limit).toBe(47000)
+  expect(run.limit).toBe(40000)
   expect(run.count.minnow).toBe(0)
   expect(run.perfects).toBe(0)
   const rare = pondRun(10, fresh, 6).fish[2]
@@ -214,16 +241,100 @@ it('gives clock time without a catch or perfect and counts prism fish once', () 
   expect(run.rareCaught).toBe(true)
   expect(rare.rare).toBe(false)
   expect(run.perfects).toBe(1)
-  expect(run.limit).toBe(48000)
+  expect(run.limit).toBe(41000)
   expect(run.awarded).toBe(270)
+})
+
+it.each(activeRoute.filter(id => pondStages[id - 1].boss))('resets the hold meter for every boss rhythm in stage %i', id => {
+  const run = aimAt(id, pondStages[id - 1].boss!)
+  castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion)
+  for (let beat = 0; beat < 2; beat++) {
+    expect(run.phase).toBe('fight')
+    expect(run.cleanBeats).toBe(beat)
+    expect(fishingMeterPercent(run)).toBe(0)
+    const hold = run.voyage?.holdMs || pondStages[id - 1].rhythm![beat * 2 + 1] + 800
+    const cycle = fightCycle(run)
+    run.held = true
+    const half = Math.floor(hold / 20) * 10
+    stepFishing(run, half)
+    const expectedHalf = Math.min(100, Math.floor(100 * half / requiredStagePull(run)))
+    expect(fishingMeterPercent(run)).toBeCloseTo(expectedHalf, -1)
+    stepFishing(run, hold - half - 10)
+    expect(bossWarning(run)).toBe(true)
+    expect(fishingMeterPercent(run)).toBe(100)
+    stepFishing(run, 10)
+    expect(fishingFightCue(run)).toBe('release')
+    expect(fishingMeterPercent(run)).toBe(100)
+    run.held = false
+    stepFishing(run, cycle - hold)
+  }
+})
+
+it.each([4, 20, 100])('only fills the boss meter while pulling in stage %i', id => {
+  const run = aimAt(id, pondStages[id - 1].boss!)
+  castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion + 200)
+  expect(fishingMeterPercent(run)).toBe(0)
+  run.held = true
+  stepFishing(run, 200)
+  const earned = fishingMeterPercent(run)
+  expect(earned).toBeGreaterThan(0)
+  run.held = false
+  stepFishing(run, 200)
+  expect(fishingMeterPercent(run)).toBe(earned)
+})
+
+it('waits for the first Koi release without spending the star budget', () => {
+  const run = aimAt(4, 'grouper')
+  castFishing(run)
+  run.held = true
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion + 1210)
+  expect(bossWarning(run)).toBe(false)
+  stepFishing(run, 10)
+  expect(bossWarning(run)).toBe(true)
+  stepFishing(run, 400)
+  expect(bossWarning(run)).toBe(false)
+  expect(fishingFightCue(run)).toBe('release')
+  const elapsed = run.elapsed
+  stepFishing(run, 5000)
+  expect(run.elapsed).toBe(elapsed)
+  expect(run.slips).toBe(0)
+  run.held = false
+  stepFishing(run, 10)
+  expect(run.releaseGrade).toBe('good')
+  stepFishing(run, fightCycle(run) - (run.motion - run.beatAt))
+  expect(run.elapsed - elapsed).toBe(530)
+  expect(run.cleanBeats).toBe(1)
+  run.held = true
+  stepFishing(run, 1270 + 180)
+  expect(releasePercent(run)).toBeCloseTo(51, -1)
+  stepFishing(run, 200)
+  expect(run.slips).toBe(1)
+})
+
+it('keeps the boosted opening sweep in sync with cast prediction', () => {
+  const run = pondRun(1, fresh, 4)
+  const start = run.aimPhase
+  const predicted = fishingLeadAngle(run, 1000)
+  stepFishing(run, 1000)
+  expect(run.aimPhase - start).toBeCloseTo(0.46)
+  expect(run.angle).toBeCloseTo(predicted)
 })
 
 it.each(regions.map((_, i) => (i + 1) * 4))('does not reward holding through red or fighting past the deadline in stage %i', stage => {
   const kind = pondStages[stage - 1].boss!
   const run = aimAt(stage, kind)
   castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion)
+  // Skip Giant Koi's paused beat 0 so beat 1 and beat 2 slip directly within the 28s 3-star budget.
+  if (run.stage === 4) { run.beats = 1; run.cleanBeats = 1 }
   run.held = true
-  stepFishing(run, 6400)
+  for (let i = 0; i < 800 && run.phase === 'fight'; i++) stepFishing(run, 10)
   expect(run.phase).toBe('splash')
   expect(run.slips).toBe(2)
   expect(pondStars(run)).toBe(0)
@@ -252,13 +363,14 @@ it('reserves the third boss star for clean wins and scores time boundaries', () 
 
 it('finishes the route before recommending the lowest-rated stage for replay', () => {
   const stars = pondStages.map(() => 3)
-  expect(suggestedStage(stars)).toBe(100)
+  expect(suggestedStage(stars)).toBe(120)
   stars[1] = 2
   stars[5] = 1
   stars[6] = 1
-  stars[15] = 0
-  expect(suggestedStage(stars)).toBe(16)
-  stars[15] = 3
+  stars[15] = 0 // archived boss
+  stars[13] = 0
+  expect(suggestedStage(stars)).toBe(14)
+  stars[13] = 3
   expect(suggestedStage(stars)).toBe(6)
   stars[5] = stars[6] = 3
   expect(suggestedStage(stars)).toBe(2)
@@ -283,10 +395,14 @@ it.each([dodgeMs, dodgeMs + 10, rescueMs - 10, rescueMs])('ties rescue cues and 
 it('keeps the third-star penalty after re-hooking a boss resets fight lives', () => {
   const run = aimAt(4, 'grouper')
   castFishing(run)
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion)
+  // Skip Giant Koi's paused beat 0 so beat 1 and beat 2 slip directly within the 28s 3-star budget.
+  if (run.stage === 4) { run.beats = 1; run.cleanBeats = 1 }
   run.held = true
-  stepFishing(run, 6400)
+  for (let i = 0; i < 800 && run.phase === 'fight'; i++) stepFishing(run, 10)
   expect(run.lostGrip).toBe(true)
-  stepFishing(run, 5000)
+  stepFishing(run, splashMs + 750)
   run.angle = 0
   expect(castFishing(run)).toBe(true)
   for (let i = 0; i < 400 && run.phase !== 'done'; i++) {
@@ -295,38 +411,49 @@ it('keeps the third-star penalty after re-hooking a boss resets fight lives', ()
   }
   expect(run.slips).toBe(0)
   expect(run.bossLanded).toBe(true)
-  expect(run.limit - run.elapsed).toBeGreaterThanOrEqual(12000)
+  expect(run.limit - run.elapsed).toBeGreaterThanOrEqual(starTime(run, 3) * 1000)
   expect(pondStars(run)).toBe(2)
 })
 
+function playDelayed(run: FishingRun, seed: number) {
+  const level = pondStages[run.stage - 1]
+  run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : 2.83
+  let castAt = -1
+  let changedAt = 0
+  let holding = false
+  for (let t = 0; t < 80000 && run.phase !== 'done'; t += 20) {
+    if (run.phase === 'aim' && run.voyage?.rehookUntil) {
+      if (rehookZone(run) === 'valid' && castAt < 0) castAt = t + 120
+      if (castAt === t) {
+        tapBoss(run, 0, 0, 1.75)
+        castAt = -1
+      }
+    } else if (run.phase === 'aim' && castAt === t) {
+      castFishing(run)
+      castAt = -1
+    } else if (run.phase === 'aim' && castAt < 0 && t % 80 === 0) {
+      if (chooseTarget(run)) {
+        castAt = t + 120
+      }
+    }
+    if (run.phase === 'fight') {
+      const pull = fishingFightCue(run) === 'pull'
+      if (holding !== pull) {
+        holding = pull
+        changedAt = t
+      }
+      if (t >= changedAt + 160) run.held = holding
+    }
+    stepFishing(run, 20)
+  }
+}
+
 // A reproducible timing regression check, not an estimate of human win rates.
-it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('keeps stage $stage playable with delayed input', ({ level, stage }) => {
+it.each(route)('keeps stage $stage playable with delayed input', ({ stage }) => {
   let wins = 0
   for (let seed = 1; seed <= 60; seed++) {
     const run = pondRun(seed * 7919, fresh, stage)
-    run.waterScale = level.coast ? (seed % 2 ? 1.94 : 2.67) : 2.83
-    let castAt = -1
-    let changedAt = 0
-    let holding = false
-    for (let t = 0; t < 80000 && run.phase !== 'done'; t += 20) {
-      if (run.phase === 'aim' && castAt === t) {
-        castFishing(run)
-        castAt = -1
-      } else if (run.phase === 'aim' && castAt < 0 && t % 80 === 0) {
-        if (chooseTarget(run)) {
-          castAt = t + 120
-        }
-      }
-      if (run.phase === 'fight') {
-        const pull = fishingFightCue(run) === 'pull'
-        if (holding !== pull) {
-          holding = pull
-          changedAt = t
-        }
-        if (t >= changedAt + 160) run.held = holding
-      }
-      stepFishing(run, 20)
-    }
+    playDelayed(run, seed)
     if (pondStars(run)) wins++
   }
   expect(wins).toBeGreaterThanOrEqual(30)
@@ -334,22 +461,22 @@ it.each(pondStages.map((level, i) => ({ level, stage: i + 1 })))('keeps stage $s
 
 it.each([16, 64, 68, 100])('restores a %i-stage route and resumes at the right region or star hunt', async count => {
   const stars = Array(count).fill(3)
-  stars[7] = 1
+  if (count < 100) stars[7] = 1
   const store = createFishingStore()
   const raw = JSON.stringify({ version: 1, fishing: { pond: stars, festival: { album: 7, motor: true } } })
   await store.init({ load: async () => raw, save: async () => {} })
   const saved = store.read()
   expect(saved.pond).toEqual([...stars, ...Array(pondStages.length - count).fill(0)])
   expect(saved.festival).toEqual({ album: 7, motor: true })
-  expect(suggestedStage(saved.pond!)).toBe(count === pondStages.length ? 8 : count + 1)
+  expect(suggestedStage(saved.pond!)).toBe(count === pondStages.length ? 100 : count + 1)
 })
 
 it('gives every coast its own species and boss and keeps tools out of boss fights', () => {
-  expect(pondStages).toHaveLength(100)
-  expect(new Set(regions.map(r => r.name)).size).toBe(25)
+  expect(pondStages).toHaveLength(120)
+  expect(new Set(regions.map(r => r.name)).size).toBe(30)
   const extra = pondStages.slice(16)
-  expect(new Set(extra.map(s => s.coast?.species)).size).toBe(21)
-  expect(new Set(extra.filter(s => s.boss).map(s => s.name)).size).toBe(21)
+  expect(new Set(extra.map(s => s.coast?.species)).size).toBe(26)
+  expect(new Set(extra.filter(s => s.boss).map(s => s.name)).size).toBe(26)
   expect(new Set(extra.map(s => s.tool).filter(Boolean)).size).toBe(10)
   for (const [i, stage] of extra.entries()) {
     const run = pondRun(5, fresh, i + 17)
@@ -445,4 +572,37 @@ it.each([17, 18, 19])('keeps resting mudskippers facing their last hop in stage 
   }
   expect(idleTurns).toBe(0)
   expect(movingTurns).toBeGreaterThan(0)
+})
+
+it('recoils only on release and samples the same load independently of frame rate', () => {
+  const run = aimAt(4, 'grouper')
+  castFishing(run)
+  run.held = true
+  stepFishing(run, 1000)
+  stepFishing(run, run.beatAt - run.motion + 1620)
+  expect(lineLoad(run)).toBeGreaterThan(.9)
+  run.held = false
+  run.releasedAt = run.motion
+  const split = { ...run }
+  stepFishing(run, 160)
+  for (let i = 0; i < 10; i++) stepFishing(split, 16)
+  expect(lineLoad(run)).toBeLessThan(0)
+  expect(lineLoad(split)).toBeCloseTo(lineLoad(run))
+})
+
+it('takes up the released line progressively when landing the Koi', () => {
+  const run = aimAt(4, 'grouper')
+  castFishing(run)
+  let before = 0
+  for (let i = 0; i < 750 && run.phase !== 'land'; i++) {
+    const hold = run.phase === 'fight' && fishingFightCue(run) === 'pull'
+    if (run.held && !hold) run.releasedAt = run.motion
+    run.held = hold
+    before = lineLoad(run, 38)
+    stepFishing(run, 10)
+  }
+  expect(run.phase).toBe('land')
+  expect(Math.abs(lineLoad(run, 38) - before)).toBeLessThan(.03)
+  stepFishing(run, 170)
+  expect(lineLoad(run, 40)).toBeCloseTo(.47)
 })

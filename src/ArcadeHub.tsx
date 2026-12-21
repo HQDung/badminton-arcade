@@ -1,119 +1,79 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
-import { npcRoster } from './cityGame'
-import { allowed, defaults, load, mapped, save, type Keys, type Mode } from './controls'
+import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
+import { defaults, load, mapped, save, type Keys } from './controls'
+import { RoomCodeBox, RoomCodeField, roomKindLabel, type RoomKind } from './RoomSheet'
+import { LazyChunk } from './LazyChunk'
 import { gestures, type Gesture, type Pair } from './skyline'
 import './arcadeHub.css'
-const Board = lazy(() => import('./FiveBoard'))
+const loadBoard = () => import('./FiveBoard')
 // On case-insensitive filesystems, an extensionless import can resolve to skyline.ts.
-const Skyline = lazy(() => import('./SkylineRound'))
+const loadSkyline = () => import('./SkylineRound')
+// Labels come from the locale dictionary (arcade.games); only the modes live here.
 export const arcadeGames = [
-  { mode: 'solo', label: 'Skyline · Solo' },
-  { mode: 'duel', label: 'Skyline · 1v1' },
-  { mode: 'board', label: 'Five in a Row' },
+  { mode: 'solo' },
+  { mode: 'duel' },
+  { mode: 'board' },
 ] as const
 export type ArcadeGame = (typeof arcadeGames)[number]['mode']
-type Page = 'home' | 'actions' | 'controls' | 'city' | 'match' | '' | ArcadeGame
-function Settings({ keys, update }: { keys: Keys; update: (value: Keys) => void }) {
-  const [mode, choose] = useState<Mode>('City'),
-    [edit, capture] = useState(''),
-    [swap, conflict] = useState('')
-  function change(code: string, other = '') {
-    const next = { ...keys[mode], [edit]: code }
-    if (other) next[other] = keys[mode][edit]
-    update({ ...keys, [mode]: next })
-    capture('')
-    conflict('')
-  }
-  return (
-    <>
-      <h2>Controls</h2>
-      <div>
-        {(Object.keys(defaults) as Mode[]).map((m) => (
-          <button
-            key={m}
-            aria-pressed={m === mode}
-            onClick={() => {
-              choose(m)
-              capture('')
-              conflict('')
-            }}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-      {Object.keys(defaults[mode]).map((name) => (
-        <button
-          key={name}
-          className="binding"
-          onClick={() => {
-            capture(name)
-            conflict('')
-          }}
-          onKeyDown={(e) => {
-            if (edit !== name || e.code === 'Tab') return
-            e.preventDefault()
-            e.stopPropagation()
-            if (e.code === 'Escape') {
-              capture('')
-              conflict('')
-              return
-            }
-            if (!allowed(e.code) || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
-            const other = Object.keys(keys[mode]).find((k) => k !== name && keys[mode][k] === e.code)
-            if (other) conflict(other)
-            else change(e.code)
-          }}
-        >
-          {name}
-          <kbd>{edit === name ? 'Press key…' : keys[mode][name].replace('Key', '')}</kbd>
-        </button>
-      ))}
-      {swap && (
-        <button onClick={() => change(keys[mode][swap], swap)}>
-          Swap {edit} with {swap}?
-        </button>
-      )}
-      <button
-        onClick={() => {
-          update(defaults)
-          capture('')
-          conflict('')
-        }}
-      >
-        Restore defaults
-      </button>
-    </>
-  )
+export type ArcadePage = 'city' | 'match' | 'duel' | '' | ArcadeGame
+
+// The Arcade session lives for the whole walk, so an online Shared City room
+// keeps syncing behind the Menu and every other sheet. The Menu's Arcade tab
+// renders `pageBody`; the badge notice stays on the walking HUD.
+export type ArcadeHubView = {
+  page: ArcadePage
+  open: (page: ArcadePage) => void
+  back: () => void
+  leave: () => void
+  reset: () => void
+  perform: (a: Gesture) => void
+  hidden: boolean
+  setHidden: (on: boolean) => void
+  pageBody: ReactNode
+  notice: ReactNode
+  title: string
+  pendingRoom: boolean
+  canInviteDuel: boolean
+  sendReady: () => void
+  /** Live Shared City room card shown on the Arcade tab while walking the city. */
+  sessionCard: ReactNode
+  /** The live room (if any) so the Menu sheet can show the shared room header. */
+  room?: { kind: RoomKind; code: string }
 }
-const replies = ['Whoa!', 'Hey!', 'Ouch!', 'Let’s dance!', 'Dizzy!', 'One, two, three…', 'Not cool.']
-export function ArcadeHub({
+
+export function useArcadeHub({
   game,
   keys,
-  update,
-  lock,
-  launch,
+  enabled,
+  text = copyFor[defaultLocale],
+  onAction,
+  onOpenArcade,
+  onClose,
 }: {
-  game: GameController
+  game: GameController | null
   keys: Keys
-  update: (value: Keys) => void
-  lock: (on: boolean) => void
-  launch: React.RefObject<((mode: ArcadeGame) => void) | null>
-}) {
-  const [page, open] = useState<Page>(''),
+  /** True while walking with no race: shortcuts and notices follow the shell. */
+  enabled: boolean
+  text?: Copy
+  /** Called after a gesture so the Menu can get out of the way. */
+  onAction?: () => void
+  onOpenArcade?: () => void
+  /** Leaves an Arcade page (a game list tap closes the Menu when it is closed). */
+  onClose?: () => void
+}): ArcadeHubView {
+  const [page, open] = useState<ArcadePage>(''),
     [pair, setPair] = useState<Pair | null>(null),
     [seat, index] = useState(0)
-  const [status, report] = useState(''),
+  const [status, report] = useState<ArcadeStatus>(''),
     [code, type] = useState(''),
     [target, aim] = useState(''),
     [toast, say] = useState('')
   const [hidden, hide] = useState(() => load('hideGestures', false))
   const muted = useRef(hidden)
   muted.current = hidden
-  const dialog = useRef<HTMLDialogElement>(null),
-    socket = useRef<WebSocket | null>(null),
+  const socket = useRef<WebSocket | null>(null),
     retry = useRef(0),
     offset = useRef(0)
   const room = useRef<Pair | null>(null),
@@ -129,7 +89,7 @@ export function ArcadeHub({
     socket.current = null
     ws?.close()
     room.current = null
-    game.social.receive(null)
+    game?.social.receive(null)
     lastSeq.current = -1
   }
   function leave() {
@@ -138,8 +98,14 @@ export function ArcadeHub({
     report('')
     open('')
   }
+  function reset() {
+    // Session pages (a looked-for room, Shared City) stay open while the Menu
+    // is put down; plain game pages close with it.
+    if (page && page !== 'match' && page !== 'city' && page !== 'duel') open('')
+  }
   function connect(kind: 'city' | 'duel', id = '', token = '', until = 0) {
-    report(token ? 'Reconnecting…' : 'Connecting…')
+    if (!game) return
+    report(token ? { kind: 'reconnecting' } : { kind: 'connecting' })
     const ws = new WebSocket(resolveWsUrl())
     socket.current = ws
     let initial = true
@@ -149,11 +115,20 @@ export function ArcadeHub({
     ws.onmessage = (e) => {
       if (ws !== socket.current) return
       const m = JSON.parse(e.data)
-      if (m.end || m.type === 'error') {
+      const end = typeof m.end === 'string' ? m.end : ''
+      if (end || m.type === 'error') {
         disconnect()
         setPair(null)
-        report(m.end || m.message)
+        report(end
+          ? { kind: 'end', text: end }
+          : {
+              kind: 'error',
+              code: typeof m.code === 'string' ? m.code : '',
+              message: typeof m.message === 'string' ? m.message : '',
+              ...(typeof m.reason === 'string' ? { reason: m.reason } : {}),
+            })
         open(kind)
+        onOpenArcade?.()
         return
       }
       if (m.token) {
@@ -171,16 +146,19 @@ export function ArcadeHub({
       }
       if (m.pose) {
         if (muted.current && ['Middle finger', 'Slap', 'Punch'].includes(m.pose.action)) m.pose.action = null
-        game.social.receive(m.pose)
-        if (m.pose.seq !== lastSeq.current && m.pose.action) say(`Friend · ${m.pose.action}`)
+        game?.social.receive(m.pose)
+        if (m.pose.seq !== lastSeq.current && m.pose.action) say(text.arcade.performed(text.arcade.friend, text.arcade.gestures[m.pose.action] ?? m.pose.action))
         lastSeq.current = m.pose.seq
         return
       }
       if (m.state) {
         const next: Pair = m.state
         if (initial) offset.current = m.now - Date.now()
-        if (next.phase !== 'city' || !next.online.every(Boolean)) game.social.receive(null)
-        if (initial || room.current?.phase !== next.phase) open(next.phase === 'city' ? '' : 'match')
+        if (next.phase !== 'city' || !next.online.every(Boolean)) game?.social.receive(null)
+        if (initial || room.current?.phase !== next.phase) {
+          open(next.phase === 'city' ? '' : 'match')
+          if (next.phase !== 'city') onOpenArcade?.()
+        }
         initial = false
         room.current = next
         setPair(next)
@@ -189,23 +167,19 @@ export function ArcadeHub({
     ws.onclose = () => {
       if (ws !== socket.current) return
       if (token && (!until || Date.now() < until)) {
-        report('Reconnecting…')
+        report({ kind: 'reconnecting' })
         retry.current = window.setTimeout(() => connect(kind, id, token, until || Date.now() + 13000), 700)
       } else {
         disconnect()
         setPair(null)
-        report('Connection lost. Try again.')
+        report({ kind: 'connectionLost' })
         open(kind)
+        onOpenArcade?.()
       }
     }
   }
   useEffect(() => {
-    launch.current = (mode) => open(room.current ? 'home' : mode)
-    return () => {
-      launch.current = null
-    }
-  }, [launch])
-  useEffect(() => {
+    if (!game) return
     const sync = setInterval(() => {
       if (room.current?.phase === 'city') send({ op: 'pose', ...game.social.pose() })
     }, 100)
@@ -219,36 +193,39 @@ export function ArcadeHub({
       clearInterval(focus)
       disconnect()
       game.social.perform(null)
-      lock(false)
     }
   }, [game])
+  // Leaving the walk for a race or a court match drops the Arcade room.
+  // Opening or closing the Menu does not: a live room keeps syncing behind
+  // every sheet and comes back from the chip at the top-left.
+  useEffect(() => {
+    if (!enabled) {
+      disconnect()
+      setPair(null)
+      report('')
+      open('')
+    }
+  }, [enabled])
   useEffect(() => {
     if (toast) {
       const id = setTimeout(() => say(''), 1800)
       return () => clearTimeout(id)
     }
   }, [toast])
-  useEffect(() => {
-    lock(!!page)
-    if (page) {
-      document.exitPointerLock?.()
-      game.clearLobbyKeys()
-      game.setLobbyMove(0, 0)
-      dialog.current?.showModal()
-      dialog.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-    } else dialog.current?.close()
-  }, [page])
   function perform(a: Gesture) {
+    if (!game) return
     const who = game.social.perform(a)
-    say(who ? `${who} · ${replies[gestures.indexOf(a)]}` : a === 'Middle finger' ? '🖕' : a)
-    open('')
+    say(who ? text.arcade.performed(who, text.arcade.reply[gestures.indexOf(a)] ?? text.arcade.gestures[a] ?? a)
+      : a === 'Middle finger' ? '🖕' : text.arcade.gestures[a] ?? a)
+    onAction?.()
   }
-  const npc = npcRoster.find((n) => n.name === target)
+  // Only the Friend target is reachable: the social target names a neighbour
+  // node, and the lobby creates none today.
   function interact() {
-    if (target === 'Friend') open('home')
-    else if (npc) say(`${npc.name}: ${npc.lines[Math.floor(Math.random() * 2)]}`)
+    if (target === 'Friend') onOpenArcade?.()
   }
   useEffect(() => {
+    if (!enabled) return
     function shortcut(e: KeyboardEvent) {
       if (
         page ||
@@ -256,179 +233,185 @@ export function ArcadeHub({
         e.ctrlKey ||
         e.metaKey ||
         e.target instanceof HTMLInputElement ||
-        document.querySelector('main [role="dialog"]')
+        document.querySelector('dialog[open], main [role="dialog"]')
       )
         return
       const key = mapped(keys, 'City', e.code)
-      if (key === 'KeyE' && target && (target === 'Friend' || !document.getElementById('city-action-pill'))) {
-        e.preventDefault()
-        if (!e.repeat) interact()
-        return
-      }
       const action = gestures.find((a) => defaults.City[a] === key)
-      if (key !== 'KeyM' && !action) return
+      if (!action) return
       if (e.code === 'Space' && e.target instanceof HTMLButtonElement && e.target.matches(':focus-visible')) return
       e.preventDefault()
-      if (!e.repeat) {
-        if (action) perform(action)
-        else open('home')
-      }
+      if (!e.repeat) perform(action)
     }
     window.addEventListener('keydown', shortcut, true)
     return () => window.removeEventListener('keydown', shortcut, true)
-  }, [page, keys, game, target])
+  }, [enabled, page, keys, game])
   function back() {
     if (page === 'match' || page === 'city' || page === 'duel') {
       if (pair?.kind === 'city' && pair.phase === 'result') send({ op: 'city' })
       else leave()
-    } else open(page === 'home' || page === 'actions' ? '' : 'home')
+    } else open('')
   }
-  return (
-    <>
-      <div className="hub-launch">
-        <button onClick={() => open('home')}>Arcade</button>
-        <button onClick={() => open('actions')}>Actions</button>
-        <button onClick={() => perform('Jump')}>Jump</button>
+  const statusLine = arcadeStatusText(status, text)
+  const pendingRoom = status !== '' && (status.kind === 'connecting' || status.kind === 'reconnecting')
+  const notice = enabled ? (
+    (toast || target || pair?.phase === 'city') ? (
+      <div className="hub-notice" role="status">
+        {toast ||
+          statusLine ||
+          (target ? (
+            <button onClick={interact}>{target === 'Friend' ? text.arcade.friendInvite : text.arcade.talk(target)}</button>
+          ) : (
+            text.arcade.pairLine(pair?.code ?? '', pair?.online.filter(Boolean).length ?? 0)
+          ))}
+        {pair?.phase === 'city' && pair.invite !== -1 && (
+          <>
+            {pair.invite !== seat && <button onClick={() => send({ op: 'ready' })}>{text.arcade.acceptDuel}</button>}
+            <button onClick={() => send({ op: 'city' })}>
+              {pair.invite === seat ? text.arcade.cancelInvite : text.arcade.decline}
+            </button>
+          </>
+        )}
       </div>
-      {(toast || target || pair?.phase === 'city') && (
-        <div className="hub-notice" role="status">
-          {toast ||
-            status ||
-            (target ? (
-              <button onClick={interact}>{target === 'Friend' ? 'Friend · Invite' : `Talk · ${target}`}</button>
-            ) : (
-              `${pair?.code} · ${pair?.online.filter(Boolean).length}/2`
-            ))}
-          {pair?.phase === 'city' && pair.invite !== -1 && (
-            <>
-              {pair.invite !== seat && <button onClick={() => send({ op: 'ready' })}>Accept duel</button>}
-              <button onClick={() => send({ op: 'city' })}>
-                {pair.invite === seat ? 'Cancel invite' : 'Decline'}
+    ) : null
+  ) : null
+  // A live Shared City room keeps syncing while the player walks; its card
+  // sits at the top of the Arcade tab whenever no other room page is open.
+  const sessionCard = pair ? (
+    <div className="room-live room-panel room-home">
+      <p className="room-intro">{roomKindLabel(pair.kind, text)} · {pair.code} · {seat ? text.arcade.guest : text.arcade.host}</p>
+      <RoomCodeBox code={pair.code} label={text.pvp.roomCode} copyLabel={text.arcade.inviteDuel}
+        disabled={!pair.online[1 - seat]} onCopy={() => { send({ op: 'ready' }); open('') }} />
+      <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
+    </div>
+  ) : null
+  // Board and Skyline are deferred chunks; each page body keeps its own retryable
+  // boundary, so one failed download never blanks the whole Arcade tab.
+  const loadingChunk = <p>{text.arcade.loading}</p>
+  const pageBody = (
+    <div className="arcade-page">
+      {page === 'board' && (
+        <LazyChunk load={loadBoard} fallback={loadingChunk} text={text}>
+          {(Board) => <Board keys={keys} text={text} />}
+        </LazyChunk>
+      )}
+      {page === 'solo' && (
+        <LazyChunk load={loadSkyline} fallback={loadingChunk} text={text}>
+          {(Skyline) => <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} text={text} />}
+        </LazyChunk>
+      )}
+      {(page === 'duel' || page === 'city') && (
+        pair ? (
+          <div className="room-live room-panel">
+            <RoomCodeBox code={pair.code} label={text.pvp.roomCode} copyLabel={text.arcade.inviteDuel}
+              disabled={!pair.online[1 - seat]} onCopy={() => { send({ op: 'ready' }); open('') }} />
+            <p className="pvp-status" role="status">
+              {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+            </p>
+            <button className="mode-back" type="button" onClick={leave}>{text.arcade.leaveRoom}</button>
+          </div>
+        ) : (
+          <div className="room-form room-panel">
+            <p className="room-intro">{statusLine || text.arcade.share}</p>
+            <button className="primary" disabled={pendingRoom} onClick={() => connect(page)}>
+              {text.arcade.createRoom}
+            </button>
+            <form className="room-join" onSubmit={(e) => { e.preventDefault(); if (code.length === 4 && !pendingRoom) connect(page, code) }}>
+              <RoomCodeField label={text.arcade.roomCode} placeholder={text.arcade.roomCode}
+                value={code} onChange={(value) => type(value.toUpperCase().trim())} />
+              <button className="mode-secondary" type="submit" disabled={code.length !== 4 || pendingRoom}>
+                {text.arcade.join}
               </button>
+            </form>
+          </div>
+        )
+      )}
+      {page === 'match' && pair && (
+        <>
+          {pair.phase === 'ready' && (
+            <div className="room-live room-panel">
+              <small>
+                {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+              </small>
+              <p className="room-intro">{text.arcade.duelIntro}</p>
+              <button className="primary" disabled={pair.ready[seat]} onClick={() => send({ op: 'ready' })}>
+                {pair.ready[seat] ? text.arcade.waitingFriend : text.arcade.ready}
+              </button>
+              <button className="mode-back" onClick={leave}>{text.arcade.leaveRoom}</button>
+            </div>
+          )}
+          {pair.phase !== 'ready' && (
+            <>
+              <small>
+                {statusLine || text.arcade.matchLine(pair.code, seat ? text.arcade.guest : text.arcade.host, pair.online.filter(Boolean).length)}
+              </small>
+              <LazyChunk load={loadSkyline} fallback={loadingChunk} text={text}>
+                {(Skyline) => <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} text={text} />}
+              </LazyChunk>
             </>
           )}
-        </div>
+        </>
       )}
-      <dialog
-        ref={dialog}
-        className="hub"
-        aria-label="Bình Minh Arcade"
-        onCancel={(e) => {
-          e.preventDefault()
-          back()
-        }}
-      >
-        <div className="hub-inner">
-          <Suspense fallback={<p>Loading…</p>}>
-            {page === 'home' && (
-              <>
-                <h2>Bình Minh Arcade</h2>
-                {pair ? (
-                  <>
-                    <p>
-                      Shared city · {pair.code} · {seat ? 'Guest' : 'Host'}
-                    </p>
-                    <button
-                      disabled={!pair.online[1 - seat]}
-                      onClick={() => {
-                        send({ op: 'ready' })
-                        open('')
-                      }}
-                    >
-                      Invite to Skyline Duel
-                    </button>
-                    <button onClick={leave}>Leave room</button>
-                  </>
-                ) : (
-                  <>
-                    {arcadeGames.map(({ mode, label }) => (
-                      <button key={mode} onClick={() => open(mode)}>{label}</button>
-                    ))}
-                    <button onClick={() => open('city')}>Shared city</button>
-                  </>
-                )}
-                <button onClick={() => open('controls')}>Keyboard settings</button>
-                <button
-                  aria-pressed={hidden}
-                  onClick={() => {
-                    hide(!hidden)
-                    save('hideGestures', !hidden)
-                  }}
-                >
-                  Hide rude gestures: {hidden ? 'On' : 'Off'}
-                </button>
-              </>
-            )}
-            {page === 'actions' && (
-              <>
-                <h2>{target || 'Actions'}</h2>
-                <div>
-                  {gestures.map((a) => (
-                    <button key={a} onClick={() => perform(a)}>
-                      {a} · {keys.City[a].replace('Key', '')}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  onClick={() => {
-                    game.social.perform(null)
-                    open('')
-                  }}
-                >
-                  Stop
-                </button>
-              </>
-            )}
-            {page === 'controls' && <Settings keys={keys} update={update} />}
-            {page === 'board' && <Board keys={keys} />}
-            {page === 'solo' && <Skyline keys={keys} pair={null} seat={0} send={send} clock={clock} />}
-            {(page === 'duel' || page === 'city') && (
-              <>
-                <h2>{page === 'city' ? 'Shared city' : 'Skyline Duel'}</h2>
-                <p>{status || 'Share a four-character code with a friend.'}</p>
-                <button disabled={status.endsWith('…')} onClick={() => connect(page)}>
-                  Create room
-                </button>
-                <input
-                  placeholder="Room code"
-                  aria-label="Room code"
-                  maxLength={4}
-                  value={code}
-                  onChange={(e) => type(e.target.value.toUpperCase().trim())}
-                />
-                <button disabled={code.length !== 4 || status.endsWith('…')} onClick={() => connect(page, code)}>
-                  Join
-                </button>
-              </>
-            )}
-            {page === 'match' && pair && (
-              <>
-                <small>
-                  {status || `${pair.code} · ${seat ? 'Guest' : 'Host'} · ${pair.online.filter(Boolean).length}/2`}
-                </small>
-                {pair.phase === 'ready' ? (
-                  <>
-                    <h2>Skyline Duel</h2>
-                    <p>20 drops · four seconds each. Center floors to score combos.</p>
-                    <button disabled={pair.ready[seat]} onClick={() => send({ op: 'ready' })}>
-                      {pair.ready[seat] ? 'Waiting for friend…' : 'Ready'}
-                    </button>
-                  </>
-                ) : (
-                  <Skyline keys={keys} pair={pair} seat={seat} send={send} clock={clock} />
-                )}
-              </>
-            )}
-          </Suspense>
-          <button className="hub-back" onClick={back}>
-            {page === 'match' && pair?.phase === 'playing'
-              ? 'Leave & forfeit'
-              : page === 'home'
-                ? 'Close'
-                : 'Back'}
-          </button>
-        </div>
-      </dialog>
-    </>
+    </div>
   )
+  return {
+    page, open, back, leave, reset, perform,
+    hidden,
+    setHidden(on) {
+      hide(on)
+      save('hideGestures', on)
+    },
+    pageBody,
+    notice,
+    title: page === 'board' ? text.arcade.games.board : page === 'solo' ? text.arcade.games.solo
+      : page === 'city' ? text.arcade.sharedCity : page === 'duel' || page === 'match' ? text.arcade.duel : '',
+    room: pair ? { kind: pair.kind === 'city' ? 'city' : 'duel', code: pair.code } : undefined,
+    pendingRoom,
+    sessionCard,
+    canInviteDuel: !!pair && pair.online[1 - seat] === true,
+    sendReady: () => send({ op: 'ready' }),
+  }
+}
+
+// The Arcade tab of the Menu when no game page is open: the game list, the
+// live Shared City room (if any) and the gesture shortcuts.
+export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void }) {
+  if (arcade.page) {
+    return (
+      <>
+        {arcade.page === 'solo' || arcade.page === 'board' ? arcade.sessionCard : null}
+        {arcade.page === 'match' && arcade.canInviteDuel && (
+          <div className="arcade-row">
+            <button type="button" onClick={arcade.sendReady}>{text.arcade.inviteDuel}</button>
+          </div>
+        )}
+        {arcade.pageBody}
+      </>
+    )
+  }
+  return (
+    <div className="arcade-page arcade-home">
+      {arcade.sessionCard}
+      <div className="arcade-list">
+        {arcadeGames.map(({ mode }) => (
+          <button key={mode} type="button" onClick={() => onOpen(mode)}>{text.arcade.games[mode]}</button>
+        ))}
+        <button type="button" onClick={() => onOpen('city')}>{text.arcade.sharedCity}</button>
+      </div>
+      <h3>{text.arcade.actions}</h3>
+      <div className="arcade-gestures">
+        {gestures.map((a) => (
+          <button key={a} type="button" onClick={() => arcade.perform(a)}>
+            {text.arcade.gestures[a] ?? a} · {keys.City[a].replace('Key', '')}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+// Walking-HUD badge for Arcade toasts, friend invites and a live Shared City
+// room. Rendered outside <main>; it has no dialog of its own any more.
+export function ArcadeNotice({ arcade, chrome }: { arcade: ArcadeHubView; chrome?: { lobby: boolean }; text?: Copy }) {
+  return <>{chrome?.lobby ? arcade.notice : null}</>
 }

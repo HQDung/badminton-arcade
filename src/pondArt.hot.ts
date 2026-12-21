@@ -1,9 +1,24 @@
 import type { PondLight } from './pondLight'
 
-export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: number, height: number, time: number) {
-  if (!pass || pass.gl.isContextLost()) return
+export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: number, height: number, time: number, currentFlow = -1, reduced = false, lowQuality = false) {
+  if (!pass || pass.lost || !pass.program || pass.gl.isContextLost()) return
+  if (currentFlow >= 0 && pass.currentLoc && pass.currentValue !== currentFlow) {
+    pass.currentValue = currentFlow
+    pass.gl.useProgram(pass.program)
+    pass.gl.uniform1f(pass.currentLoc, currentFlow)
+    pass.updated = -Infinity
+  }
+  const quality=lowQuality ? .35 : 1
+  if (pass.depthValue !== height || pass.qualityValue !== quality) {
+    pass.gl.useProgram(pass.program)
+    pass.gl.uniform1f(pass.depthLoc,height)
+    pass.gl.uniform1f(pass.qualityLoc,quality)
+    pass.depthValue=height;pass.qualityValue=quality;pass.updated=-Infinity
+  }
+  if (reduced) time=0
   // The light field changes slowly. Keep the hook and silhouettes at display rate.
-  if (time - pass.updated >= 1 / 30) {
+  if (time < pass.updated || time - pass.updated >= 1 / 30) {
+    pass.gl.useProgram(pass.program)
     pass.gl.uniform1f(pass.time, time)
     pass.gl.drawArrays(pass.gl.TRIANGLES, 0, 3)
     pass.updated = time
@@ -14,10 +29,11 @@ export function lightWater(ctx: CanvasRenderingContext2D, pass: PondLight, y: nu
   ctx.restore()
 }
 
-export function koi(ctx: CanvasRenderingContext2D, direction: number, time: number, unit: number) {
+export function koi(ctx: CanvasRenderingContext2D, direction: number, time: number, unit: number, warn = 0) {
   ctx.save()
   ctx.scale(direction * unit, unit)
-  const wave = Math.sin(time * 6)
+  const wave = Math.sin(time * (warn ? 11 : 6)) * (warn ? 1.45 : 1)
+  if (warn) ctx.rotate(-0.14 * Math.abs(wave))
   ctx.fillStyle = '#39243e'
   ctx.fillRect(-26, -13, 54, 26)
   ctx.fillRect(-19, -19, 36, 38)
@@ -144,5 +160,35 @@ export function itemBadge(ctx: CanvasRenderingContext2D, x: number, y: number, u
   ctx.fillRect(-1.4, -4, 2.8, danger ? 5 : 9)
   if (danger) ctx.fillRect(-1.4, 3, 2.8, 2.5)
   else ctx.fillRect(-4.5, -1, 9, 2.8)
+  ctx.restore()
+}
+
+export function powerTag(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, label: string) {
+  ctx.save()
+  ctx.translate(x, y + 24 * unit)
+  ctx.scale(unit, unit)
+  ctx.fillStyle = '#071b2fe6'
+  ctx.strokeStyle = '#9cfce2'
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  ctx.roundRect(-15, -8, 30, 16, 7)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#fff4c2'
+  ctx.font = '800 10px system-ui'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, 0, 0.5)
+  ctx.restore()
+}
+
+export function toolHalo(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number) {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.rotate(time * 1.4)
+  ctx.scale(unit, unit)
+  ctx.strokeStyle = '#ffe27a'
+  ctx.lineWidth = 1.8
+  ctx.strokeRect(-18, -18, 36, 36)
   ctx.restore()
 }

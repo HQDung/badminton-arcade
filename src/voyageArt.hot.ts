@@ -1,25 +1,62 @@
+import { swimTime } from './fishingPowers.hot'
 import { armored, requiredPull, upcomingPull } from './voyageBoss.hot'
 import type { Lagoon } from './lagoon'
 import { voyageColumn } from './lagoon.hot'
-import { fishingRadius, fightCycle, fishingFightCue, type Fish, type FishingRun } from './fishing.hot'
-import { missionSide, lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
+import type { Phase5aArt, Phase5aRegionKey } from './phase5aArt'
+import { fishingRadius, fightCycle, fishingFightCue, hasRehookDecoy, twinDecoyX, type Fish, type FishingRun } from './fishing.hot'
+import { missionSide, lanternCycleMs, lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
 
 type Context = CanvasRenderingContext2D
 
-export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, surface: number, depth: number, reduced: boolean) {
+function isPhase5aHabitat(habitat: string | undefined): habitat is Phase5aRegionKey {
+  return habitat === 'volcanic' || habitat === 'clockwork' || habitat === 'mirage' || habitat === 'maelstrom' || habitat === 'starlight'
+}
+
+function phase5aRow(species: string | undefined) {
+  switch (species) {
+    case 'Cinder Goby': return 0
+    case 'Magma Coelacanth': return 1
+    case 'Brass Boxfish': return 2
+    case 'Chrono Nautilus': return 3
+    case 'Veil Bannerfish': return 4
+    case 'Phantom Manta': return 5
+    case 'Scissor Gar': return 6
+    case 'Tempest Leviathan': return 7
+    case 'Halo Grunt': return 8
+    case 'Astral Kraken': return 9
+    default: return -1
+  }
+}
+
+function phase5aComp(row: number) {
+  switch (row) {
+    case 1: return 1.0155
+    case 3: return 1.0495
+    case 4: return 1.7824
+    case 5: return 1.081
+    case 6: return 1.009
+    case 9: return 1.1943
+    default: return 1
+  }
+}
+
+export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, surface: number, depth: number, reduced: boolean, phase5a: Phase5aArt | null = null) {
   const v = run.voyage!
   const stage = run.stage
   const habitat = v.coast.habitat
   const t = run.motion
   c.save()
   c.translate(0, surface)
-  c.fillStyle = v.coast.tint
-  c.fillRect(0, 0, 640, depth)
+  const has5aWater = isPhase5aHabitat(habitat) && Boolean(phase5a && phase5a.regions[habitat].water.naturalWidth)
+  if (!has5aWater) {
+    c.fillStyle = v.coast.tint
+    c.fillRect(0, 0, 640, depth)
+  }
   const fighting = run.phase === 'fight'
   const next = fighting ? upcomingPull(run) : 0
   const rest = fighting && fishingFightCue(run) === 'release'
   const flow = stage === 32 && run.phase === 'fight' ? (run.beats % 2 ? -1 : 1) : v.tool === 'pin' && v.until > t ? 0 : current(stage, t)
-  if (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset') {
+  if (stage !== 30 && (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset' || habitat === 'clockwork')) {
     c.fillStyle = '#bcfaff88'
     for (let i = 0; i < 12; i++) {
       const x = (i * 131 + (reduced ? 0 : 46 * flow)) % 640
@@ -149,21 +186,30 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
   c.restore()
 }
 
-function drawModel(c: Context, source: HTMLCanvasElement, column: number, row: number, frame: number, offset: number, y: number) {
+function drawModel(c: Context, source: HTMLCanvasElement, column: number, row: number, frame: number, offset: number, y: number,
+  phase5aFallback: HTMLImageElement | null = null, row5a = -1, comp5a = 1) {
   if (column >= 0) {
     c.imageSmoothingEnabled = true
     c.drawImage(source, column * 128, 512, 128, 128, offset - 19, y - 19, 38, 38)
+  } else if (row5a >= 0 && phase5aFallback && phase5aFallback.naturalWidth) {
+    const w = 32 * comp5a
+    const h = 24 * comp5a
+    c.imageSmoothingEnabled = false
+    c.drawImage(phase5aFallback, frame * 32, row5a * 24, 32, 24, offset - w * 0.5, y - h * 0.5, w, h)
   } else {
     c.drawImage(source, frame * 128, row * 96, 128, 96, offset - 16, y - 12, 32, 24)
   }
 }
 
-export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCanvasElement | null, run: FishingRun, f: Fish, unit: number, frame: number) {
+export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCanvasElement | null, run: FishingRun, f: Fish, unit: number, frame: number, reduced = false, phase5a: Phase5aArt | null = null) {
   if (!f.species && !f.tool) return false
   const model = actors?.voyage === run ? actors.canvas : null
-  const source = model ?? atlas
+  const row5a = phase5aRow(f.species)
+  const phase5aFallback = !model && row5a >= 0 && phase5a && phase5a.fallback.naturalWidth ? phase5a.fallback : null
+  const source = model ?? atlas ?? phase5aFallback
   if (!source) return false
   const column = model ? voyageColumn(f) : -1
+  const comp5a = row5a >= 0 ? phase5aComp(row5a) : 1
   const t = run.motion
   const v = run.voyage!
   const boss = f.kind === 'grouper'
@@ -171,53 +217,68 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   const cue = hooked && run.phase === 'fight' ? fishingFightCue(run) : null
   const row = f.tool ? 2 : boss ? 1 : f.species === 'Jellyfish' && run.stage === 59 ? 3 : 0
   const ready = hooked || f === run.runaway || openTarget(run, f, t, f.x)
-  const phase = wave(f, t)
+  const swimming = swimTime(run, t, boss)
+  const phase = wave(f, swimming)
   const radius = fishingRadius(f, run.elapsed)
   const size = unit * (boss ? 3.65 * radius / 43 : f.tool ? 1.8 : 1.82 * radius / (f.species === 'Jellyfish' ? 33 : 30))
   const flip = f.tool ? 1 : f.direction
   c.save()
   c.scale(flip * size, size)
-  if (boss && !hooked && run.stage === 56 && v.rehookUntil > t + 5500) {
-    const flight = (t + 6500 - v.rehookUntil) / 1000
-    c.fillStyle = '#b3f8ff'
-    c.fillRect(-10, 6, 20, 1)
-    c.translate(0, -32 * Math.sin(Math.PI * flight))
-  }
-  if (!f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
+  if (hasRehookDecoy(run) && boss && v.rehookUntil && !f.readyAt) {
+    c.globalAlpha = 0.62
+    const offset = (twinDecoyX(run, f) - f.x) * flip / size
+    drawModel(c, source as HTMLCanvasElement, column, row, frame, offset, 0, phase5aFallback, row5a, comp5a)
+    c.globalAlpha = 1
+  } else if (!(boss && v.rehookUntil && f.readyAt) && !f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 47 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
     if (v.until <= t && (!hooked || boss)) {
       c.globalAlpha = hooked && run.beats % 2 ? 1 : 0.52
       const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size
-      drawModel(c, source, column, row, frame, offset, -9)
+      drawModel(c, source as HTMLCanvasElement, column, row, frame, offset, -9, phase5aFallback, row5a, comp5a)
       c.globalAlpha = hooked && run.beats % 2 ? 0.52 : 1
     }
   }
-  if (boss && (run.stage === 60 || v.coast.habitat === 'abyss') && !hooked && f !== run.runaway && !lanternOpen(t)) {
-    const pulse = t % 3600
-    if (pulse < 140 || (pulse >= 260 && pulse < 440)) {
+  if (boss && (run.stage === 60 || v.coast.habitat === 'abyss') && !hooked && f !== run.runaway && !lanternOpen(t, run.stage)) {
+    const abyssPhase2a = run.stage === 60 || run.stage === 96
+    const pulse = t % (abyssPhase2a ? lanternCycleMs : 3600)
+    const flash1 = pulse < 140
+    const flash2 = abyssPhase2a ? pulse >= 220 && pulse < 380 : pulse >= 260 && pulse < 440
+    if (reduced && abyssPhase2a) {
+      c.fillStyle = '#0c1c30'
+      c.fillRect(-10, -20, 20, 6)
+      c.fillStyle = pulse < 220 ? '#fff7a6' : '#74ffdb'
+      c.fillRect(-8, -19, 6, 4)
+      if (pulse >= 220 && pulse < 440) c.fillRect(2, -19, 6, 4)
+    } else if (flash1 || flash2) {
       c.fillStyle = '#fff7a6'
-      c.fillRect(-3, -3, 6, 6)
-      if (run.stage === 96) {
+      if (run.stage === 60) {
+        c.fillRect(10, -9, 6, 6)
+        c.fillStyle = '#74ffdb'
+        c.fillRect(12, -7, 3, 3)
+      } else if (run.stage === 96) {
+        c.fillRect(-2, -13, 6, 6)
         c.strokeStyle = '#93f6e4'
         c.lineWidth = 1.5
-        const reach = pulse < 140 ? 9 : 16
+        const reach = flash1 ? 9 : 16
         for (let side = -1; side <= 1; side += 2) {
           c.beginPath()
           c.moveTo(0, 5)
           c.quadraticCurveTo(reach * side, 13, reach * side, -4)
           c.stroke()
         }
+      } else {
+        c.fillRect(-3, -3, 6, 6)
       }
     }
     c.restore()
     return true
   }
-  if (row === 3 || (f.species === 'Jellyfish' || f.species === 'Glow Squid') && ready || f.luredUntil && f.luredUntil > t) {
-    c.strokeStyle = row === 3 ? '#ffa9b0' : '#b1fff3'
+  if (row === 3) {
+    c.strokeStyle = '#ffa9b0'
     c.lineWidth = 1
     c.beginPath(); c.arc(0, 0, 13, 0, 2 * Math.PI); c.stroke()
   }
   if (f.species === 'Flying Fish' && (v.charges || run.stage === 53 && !run.started || run.stage === 55 && run.combo >= 4) && !hooked) {
-    const landing = t + (phase < 1500 ? 1500 : 4500) - phase
+    const landing = swimming + (phase < 1500 ? 1500 : 4500) - phase
     const dx = swimX(f, landing) + 42 * current(run.stage, landing) - f.x
     c.fillStyle = '#ffdc85'
     c.fillRect((dx * flip - 16) / size, ((f.lane! - f.y) * run.waterScale + 16) / size, 32 / size, 2)
@@ -247,16 +308,14 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     }
     if (run.stage === 28 && cue) c.scale(cue === 'pull' ? 1.3 : 0.88, 1)
     if (run.stage === 52 && cue) frame = cue === 'release' ? 1 : 0
-    if (run.stage === 44 && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
-    drawModel(c, source, column, row, frame, 0, 0)
+    if ((run.stage === 44 || run.stage === 104) && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
+    drawModel(c, source as HTMLCanvasElement, column, row, frame, 0, 0, phase5aFallback, row5a, comp5a)
   }
+  // Mark special mission credit only. Ordinary availability uses the blocked badge below.
   if (!hooked && !boss && !f.tool && ready && (
-    run.stage === 35 || run.stage === 73 || run.stage === 71 || run.stage === 75 || run.stage === 87 ||
-    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x) ||
-    run.stage === 90 && v.until > t && Math.abs(f.x - 320) >= 166 ||
-    run.stage === 43 || run.stage === 23 || run.stage === 89 && Math.abs(f.x - 320) < 166)) {
-    // Gold denotes a valid objective. The green aim ring is reserved for Perfect.
-    c.strokeStyle = '#ffdf74'
+    run.stage === 66 || run.stage === 73 || run.stage === 75 || (f.luredUntil ?? 0) > t ||
+    (run.stage === 74 || run.stage === 82 || run.stage === 98) && missionSide(run, f, t, f.x))) {
+    c.strokeStyle = run.stage === 66 ? '#9effea' : '#ffdf74'
     c.lineWidth = 1.8
     c.beginPath()
     if (run.stage === 75 || run.stage === 73) {
@@ -267,7 +326,13 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.moveTo(-5, -17)
       c.lineTo(0, -17 + dir * 5)
       c.lineTo(5, -17)
-    } else c.arc(0, 0, 14, 0, Math.PI * 2)
+    } else {
+      c.moveTo(0, -20)
+      c.lineTo(4, -16)
+      c.lineTo(0, -12)
+      c.lineTo(-4, -16)
+      c.closePath()
+    }
     c.stroke()
   }
   if (f.tool === 'pin' && run.stage === 86 && Math.abs(current(run.stage, t)) >= 0.7) {
@@ -299,10 +364,6 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (v.marked === f && !hooked) {
     c.strokeStyle = ready ? '#ffe373' : '#fff5c2'
-    c.lineWidth = 1.6
-    c.beginPath()
-    c.arc(0, 0, 17, 0, Math.PI * 2)
-    c.stroke()
     c.fillStyle = c.strokeStyle
     c.fillRect(-4, -21, 8, 3)
     c.fillRect(-2, -18, 4, 3)
@@ -318,33 +379,33 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
   }
   if (cue && run.stage === 48) c.globalAlpha = 1
   if (cue && armored(run)) {
-    c.strokeStyle = run.stage === 40 ? '#c7faff' : '#ffe483'
-    c.lineWidth = 1.2
-    const plates = run.stage === 80 || run.stage === 68 || v.coast.habitat === 'sunset' ? 2 : v.coast.pulls
+    c.strokeStyle = run.stage === 40 ? '#c7faff' : run.stage === 116 ? '#9de2ff' : run.stage === 120 ? '#e3c8ff' : '#ffe483'
+    c.lineWidth = 1.35
+    const plates = run.stage === 80 || run.stage === 68 || v.coast.habitat === 'sunset' || run.stage === 116 || run.stage === 120 ? 2 : v.coast.pulls
+    const crackRatio = run.stage === 100 || run.stage === 116 || run.stage === 120 ? Math.min(1, run.beatPull / Math.max(1, requiredPull(run))) : 0
     for (let i = run.cleanBeats; i < plates; i++) {
+      const a0 = i * 2 * Math.PI / plates
+      const a1 = (i + 1) * 2 * Math.PI / plates - 0.16
       c.beginPath()
-      c.arc(0, 0, 14, i * 2 * Math.PI / plates, (i + 1) * 2 * Math.PI / plates - 0.16)
+      c.arc(0, 0, 14, a0, a1)
       c.stroke()
+      if ((run.stage === 100 || run.stage === 116 || run.stage === 120) && crackRatio > 0.2) {
+        const mid = (a0 + a1) * 0.5
+        const cx = Math.cos(mid) * 14
+        const cy = Math.sin(mid) * 14
+        c.beginPath()
+        c.moveTo(cx - 2, cy - 2)
+        c.lineTo(cx + 2 * crackRatio, cy + 3 * crackRatio)
+        if (crackRatio > 0.65) {
+          c.moveTo(cx + 2, cy - 3)
+          c.lineTo(cx - 3, cy + 2)
+        }
+        c.stroke()
+      }
     }
   }
   if (cue) {
-    // Keep the pull signal close to the boss, even on short screens.
-    c.strokeStyle = cue === 'release' ? '#ff856d' : '#73ffae'
-    c.lineWidth = 1.3
-    if (cue === 'pull') {
-      c.beginPath()
-      c.arc(0, 0, 16, -Math.PI / 2, Math.min(1, run.beatPull / requiredPull(run)) * Math.PI * 2 - Math.PI / 2)
-      c.stroke()
-    } else if (cue === 'release') {
-      c.fillStyle = '#ff856d'
-      c.fillRect(-6, -15, 12, 2)
-      c.fillRect(-6, -11, 12, 2)
-    }
-    c.fillStyle = cue === 'release' ? '#ff7766' : '#73ffae'
-    if (run.stage === 44 && v.heat > 75) {
-      c.fillStyle = '#ffac56'
-      c.fillRect(-10, -20, v.heat * 0.2, 2)
-    }
+    c.strokeStyle = cue === 'release' ? '#ff856d' : '#ffec97'
     const upcoming = upcomingPull(run)
     if (run.stage === 80 && run.cleanBeats === 1 && upcoming === 2) {
       c.strokeStyle = '#fff0b3'
@@ -363,7 +424,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
       c.quadraticCurveTo(8, 24, 16, 16)
       c.stroke()
     }
-    if ((run.stage === 88 && upcoming >= 3 || run.stage === 100 && upcoming >= 4) && upcoming < v.coast.pulls) {
+    if ((run.stage === 88 && upcoming >= 3 || (run.stage === 100 || run.stage === 120) && upcoming >= 4 || run.stage === 116 && upcoming >= 3) && upcoming < v.coast.pulls) {
       c.strokeStyle = '#ffec97'
       for (let i = 0; i < 2; i++) {
         c.beginPath()
@@ -391,8 +452,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     }
     if (run.stage === 36) { c.fillRect(8, 1, 8, 1); c.fillRect(9, 3, 6, 1) }
     if (run.stage === 40 || run.stage === 64) c.fillRect(-8, (cue === 'pull') === (run.stage === 40) ? -9 : -4, 5, 6)
-    if (run.stage === 48) c.fillRect(run.beats % 2 ? 23 : -7, 7, 15, 2)
-    c.fillRect(-3, -9, 7, 2)
+    if (run.stage === 48 || run.stage === 68) c.fillRect(run.beats % 2 ? 23 : -7, 7, 15, 2)
   }
   if (f.species === 'Lanternfish' || run.stage === 60 || v.coast.habitat === 'abyss' && boss || (run.stage === 68 && run.cleanBeats >= 1 && run.cleanBeats < 4)) {
     const next = run.beatAt - t + (cue && cue !== 'bite' ? fightCycle(run) : 0)

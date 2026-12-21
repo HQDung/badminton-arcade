@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { copyFor } from './i18n'
+import { cityStops } from './walkmap'
 import {
   advanceQuest,
   canAfford,
-  collectStamp,
-  createPassport,
   createWallet,
   currentQuestStep,
   earn,
-  hasStamp,
   newQuest,
-  passportComplete,
   questProgress,
   questRewardXu,
   questSteps,
@@ -17,24 +15,31 @@ import {
   spend,
   buyItem,
   groceryItems,
-  stampCount,
-  stampOrder,
   startsWithXu,
   npcLine,
-  npcRoster,
   questChipText,
   randomWish,
-  wishLines,
   fishZone,
   fishRingProgress,
   walletDelta,
-  groupStopsForMap,
   marketItems,
   foodItems,
   smashTap,
   harvestAllowed,
   beatTap,
   beatFinished,
+  claimStampReward,
+  collectStamp,
+  hasStamp,
+  newStampBook,
+  onboardedStorageKey,
+  parseStampBook,
+  readOnboardStep,
+  serializeStampBook,
+  stampIds,
+  stampRewardXu,
+  stampsComplete,
+  stampsStorageKey,
 } from './cityGame'
 
 describe('Xu wallet', () => {
@@ -70,7 +75,7 @@ describe('quest chain', () => {
   it('advances only in order', () => {
     let quest = newQuest('2026-12-10')
     expect(currentQuestStep(quest)).toBe('bread')
-    quest = advanceQuest(quest, 'flower')
+    quest = advanceQuest(quest, 'race')
     expect(quest.step).toBe(0)
     quest = advanceQuest(quest, 'bread')
     expect(quest.step).toBe(1)
@@ -82,8 +87,14 @@ describe('quest chain', () => {
     for (const step of questSteps) quest = advanceQuest(quest, step.id)
     expect(quest.done).toBe(true)
     expect(currentQuestStep(quest)).toBeUndefined()
-    expect(questProgress(quest)).toBe('✓✓✓✓✓')
+    expect(questProgress(quest)).toBe('✓'.repeat(questSteps.length))
     expect(questRewardXu).toBe(50)
+  })
+
+  it('only sends the player to places that exist on the current map', () => {
+    for (const step of questSteps) expect(cityStops).toHaveProperty(step.place)
+    expect(new Set(questSteps.map((step) => step.place)).size).toBe(questSteps.length)
+    expect(new Set(questSteps.map((step) => step.id)).size).toBe(questSteps.length)
   })
 
   it('resets on a new day', () => {
@@ -95,20 +106,26 @@ describe('quest chain', () => {
 
 describe('people and flavour', () => {
   it('rotates two lines per NPC', () => {
-    const npc = npcRoster[0]
-    expect(npcLine(npc, 0)).toBe(npc.lines[0])
-    expect(npcLine(npc, 1)).toBe(npc.lines[1])
-    expect(npcLine(npc, 2)).toBe(npc.lines[0])
+    const npc = copyFor.en.city.npc['anh-ti']
+    expect(npcLine('anh-ti', 0)).toBe(npc.lines[0])
+    expect(npcLine('anh-ti', 1)).toBe(npc.lines[1])
+    expect(npcLine('anh-ti', 2)).toBe(npc.lines[0])
+    expect(npcLine('anh-ti', 1, copyFor.vi)).toBe(copyFor.vi.city.npc['anh-ti'].lines[1])
   })
 
   it('keeps wishes inside the pool', () => {
-    for (const seed of [-3, 0, 7, 100]) expect(wishLines).toContain(randomWish(seed))
+    for (const seed of [-3, 0, 7, 100]) {
+      expect(copyFor.en.city.wishes).toContain(randomWish(seed))
+      expect(copyFor.vi.city.wishes).toContain(randomWish(seed, copyFor.vi))
+    }
   })
 
   it('shows the current quest step as a chip', () => {
-    expect(questChipText(newQuest('2026-12-10'))).toContain('tạp hoá')
-    const done = { step: 5, done: true, day: '2026-12-10' }
-    expect(questChipText(done)).toContain('Đã xong')
+    expect(questChipText(newQuest('2026-12-10'))).toBe(copyFor.en.city.quests.bread)
+    expect(questChipText(newQuest('2026-12-10'), copyFor.vi)).toContain('phố ẩm thực')
+    const done = { step: questSteps.length, done: true, day: '2026-12-10' }
+    expect(questChipText(done)).toBe(copyFor.en.city.questDone)
+    expect(questChipText(done, copyFor.vi)).toContain('Đã xong')
   })
 })
 
@@ -136,7 +153,8 @@ describe('sports and harvest', () => {
     expect(beatTap(0.1, 0).hit).toBe(false)
     expect(beatTap(0.65, 0)).toMatchObject({ hit: true, reward: 1 })
     expect(beatTap(0.65, 8).reward).toBe(0)
-    expect(beatFinished(6)).toEqual({ total: 6, text: '6/8 nhịp' })
+    expect(beatFinished(6)).toEqual({ total: 6, text: '6/8 beats' })
+    expect(beatFinished(6, copyFor.vi)).toEqual({ total: 6, text: '6/8 nhịp' })
     expect(beatFinished(12).total).toBe(8)
   })
 })
@@ -149,45 +167,6 @@ describe('market and food items', () => {
       expect(item.price).toBeLessThanOrEqual(12)
     }
     expect(new Set(all.map((item) => item.id)).size).toBe(all.length)
-  })
-})
-
-describe('map sheet grouping', () => {
-  it('groups places by zone in a stable order and drops NPC stops', () => {
-    const stops = {
-      grocery: { label: 'Tạp hoá', tagline: 'mua' },
-      pho: { label: 'Phở', tagline: 'ăn' },
-      'ba-sau': { label: 'Bà Sáu', tagline: 'nói' },
-      park: { label: 'Công viên', tagline: 'chơi' },
-      race: { label: 'Đường đua', tagline: 'đua' },
-    }
-    const zones = { grocery: 'shop', pho: 'food', 'ba-sau': 'home', park: 'nature', race: 'sport' }
-    const groups = groupStopsForMap(stops, zones)
-    expect(groups.map((group) => group.zone)).toEqual(['shop', 'food', 'nature', 'sport'])
-    expect(groups[0].stops[0].id).toBe('grocery')
-    expect(groups.some((group) => group.stops.some((entry) => entry.id === 'ba-sau'))).toBe(false)
-  })
-
-  it('omits empty groups', () => {
-    const groups = groupStopsForMap({ grocery: { label: 'A', tagline: '' } }, { grocery: 'shop' })
-    expect(groups).toHaveLength(1)
-  })
-})
-
-describe('stamp passport', () => {
-  it('is idempotent', () => {
-    let passport = createPassport()
-    passport = collectStamp(passport, 'shop')
-    passport = collectStamp(passport, 'shop')
-    expect(stampCount(passport)).toBe(1)
-    expect(hasStamp(passport, 'shop')).toBe(true)
-  })
-
-  it('completes with all 8 stamps and keeps canonical order', () => {
-    let passport = createPassport()
-    for (const id of [...stampOrder].reverse()) passport = collectStamp(passport, id)
-    expect(passportComplete(passport)).toBe(true)
-    expect(passport.stamps).toEqual([...stampOrder])
   })
 })
 
@@ -221,5 +200,54 @@ describe('Xu wallet ledger', () => {
     expect(poor.ok).toBe(false)
     expect(poor.wallet.xu).toBe(1)
     expect(poor.owned).toEqual({})
+  })
+})
+
+describe('Sổ Bình Minh stamp book', () => {
+  it('has eight fixed stamps and stable storage keys', () => {
+    expect(stampIds).toEqual(['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'])
+    expect(new Set(stampIds).size).toBe(8)
+    expect(stampsStorageKey).toBe('badminton-arcade.stamps')
+    expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
+    expect(readOnboardStep(null)).toBe('welcome')
+    expect(readOnboardStep('0')).toBe('welcome')
+    expect(readOnboardStep('1')).toBe('done')
+  })
+
+  it('collects each stamp once, in fixed order, and accepts repeats as no-ops', () => {
+    let book = newStampBook()
+    book = collectStamp(book, 'wish').book
+    const again = collectStamp(book, 'wish')
+    expect(again.added).toBe(false)
+    expect(again.book).toBe(book)
+    book = collectStamp(book, 'shop').book
+    expect(book.collected).toEqual(['shop', 'wish'])
+    expect(hasStamp(book, 'shop')).toBe(true)
+    expect(hasStamp(book, 'eat')).toBe(false)
+    expect(stampsComplete(book)).toBe(false)
+  })
+
+  it('pays the 50 Xu full-book reward exactly once', () => {
+    let book = newStampBook()
+    for (const id of stampIds) book = collectStamp(book, id).book
+    expect(stampsComplete(book)).toBe(true)
+    expect(stampRewardXu).toBe(50)
+    const first = claimStampReward(book)
+    expect(first.xu).toBe(50)
+    expect(first.book.rewarded).toBe(true)
+    const second = claimStampReward(first.book)
+    expect(second.xu).toBe(0)
+    expect(second.book).toBe(first.book)
+    // An incomplete book is never rewarded.
+    expect(claimStampReward(newStampBook())).toEqual({ book: newStampBook(), xu: 0 })
+  })
+
+  it('parses stored data defensively and serializes only known stamps', () => {
+    expect(parseStampBook(null)).toEqual(newStampBook())
+    expect(parseStampBook('not json')).toEqual(newStampBook())
+    expect(parseStampBook('{"collected":["wish","bogus","wish","shop"],"rewarded":true}')).toEqual({ collected: ['shop', 'wish'], rewarded: true })
+    expect(parseStampBook('{"rewarded":"yes"}')).toEqual(newStampBook())
+    const round = parseStampBook(serializeStampBook({ collected: ['wish', 'fish'], rewarded: false }))
+    expect(round).toEqual({ collected: ['fish', 'wish'], rewarded: false })
   })
 })

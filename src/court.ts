@@ -5,6 +5,7 @@ import { flightSpin, stepSea } from './flight.hot'
 import { contactShadow } from './courtFinish'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { rockMooredShip } from './mooredShip.hot'
+import { waitForScene } from './lobbyReady'
 import { makeOceanRippleTexture } from './sunsetSky'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
@@ -26,8 +27,12 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
+import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
-import { makeCourtAudio, type FishingSound } from './audio'
+import type { AudioTimbre } from './fishPersonality'
+import { makeCourtAudio, type FishingSound, type StingerSound } from './audio'
+import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
+import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
 import { color, makeGeometry, vector } from './geometry'
 import { makeGiantShuttle } from './giantShuttle'
@@ -84,7 +89,6 @@ type Callbacks = {
 
 export type GameController = {
   ready: Promise<void>
-  prepare: (opponent: Opponent) => Promise<void> | undefined
   start: (opponent: Opponent, enter: boolean, teachMovement: boolean, quickPlaySeed?: number) => void
   startPvp: (view: PvpCourtView) => void
   updatePvp: (view: PvpCourtView) => void
@@ -93,36 +97,54 @@ export type GameController = {
   unlockAudio: () => void
   returnToHall: (spot?: 'inside' | 'outside') => void
   setGripColor: (hex?: string) => void
+  setAppearance: (appearance: Appearance) => void
+  setStudioOpen: (open: boolean) => void
   setBestStreak: (value: number) => void
   sipJuice: () => void
   walkToShip: (finish: (arrived: boolean) => void) => void
   walkToCity: (x: number, z: number) => boolean
+  walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => void
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
-  fishingSound: (event: FishingSound, count?: number) => void
+  fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
+  stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
   zoomLobby: (delta: number) => void
   resetLobbyCamera: () => void
-  startWheelchairRace: () => Promise<{ seconds: number; place: number; total: number; bestLap?: number; coins?: number; aborted?: boolean }>
+  startWheelchairRace: (opts?: RaceStartOptions) => Promise<RaceResult>
   quitWheelchairRace: () => void
+  setRacePaused?: (paused: boolean) => void
+  clearRaceFx?: () => void
+  stepRaceFxIdle?: () => void
   setRaceUnderwaterAudio: (underwater: boolean) => void
   boostWheelchairRace: () => void
+  triggerRaceAction?: () => void
+  useRaceItem?: () => void
+  skipRaceFlyover?: () => void
+  setRaceRearView?: (down: boolean) => void
+  setRaceEquippedParts?: (parts: readonly ChairPartId[]) => void
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  raceHud: () => { lap: number; place: number; sector: number; progress: number[]; edge: boolean; rock: boolean; underwater: boolean; countdown: number } | null
+  raceHud: () => CityRaceHudState | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
+  stopLobbyWalk: () => void
+  skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
+  getPlayerPosition: () => { x: number; z: number }
+  getCameraHeading: () => number
+  getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
   setReducedMotion: (value: boolean) => void
+  setMenuPaused: (value: boolean) => void
   setMuted: (value: boolean) => void
   dispose: () => void
 }
@@ -426,6 +448,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
     callbacks.onFishingSpot)
+  lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -477,29 +500,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (pvp) pvpRival = rival
     else rivals[opponent] = rival
     return rival
-  }
-
-  const preparedRivals = new Map<Opponent, Promise<void>>()
-  const readyRivals = new Set<Opponent>()
-  function prepare(opponent: Opponent): Promise<void> | undefined {
-    const rival = ensureRival(opponent)
-    if (courtPropsSettled && readyRivals.has(opponent)) return
-    let pending = preparedRivals.get(opponent)
-    if (!pending) {
-      pending = Promise.all([
-        requestCourtProps(),
-        requestRivalKit(rival),
-      ]).then(() => (scene.isDisposed ? undefined : scene.whenReadyAsync())).then(() => {
-        if (!scene.isDisposed) {
-          readyRivals.add(opponent)
-          lobby.warm()
-          venue.loadSailboats()
-          needsRender = true
-        }
-      })
-      preparedRivals.set(opponent, pending)
-    }
-    return pending
   }
 
   let rallyMatch: ReturnType<typeof makeRallyMatch> | undefined
@@ -736,6 +736,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       origin = undefined
       hitStop = undefined
       audio.stopRallyMusic()
+      lobby.warm()
       callbacks.onFinish(rallyMatch.review)
     }
   }
@@ -1150,7 +1151,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   let needsRender = true
   let courtPropsPromise: Promise<void> | undefined
-  let courtPropsSettled = false
   function requestCourtProps() {
     if (courtPropsPromise) return courtPropsPromise
     void import('./amberShuttleModel').then(({ loadAmberShuttle }) => {
@@ -1173,7 +1173,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         if (!scene.isDisposed) return loadRacket(scene, athlete.racketMount, (recolor, readyGlow) => {
           athlete.replaceRacket(recolor, readyGlow)
           needsRender = true
-        }, true)
+        })
       }).catch((error) => {
         if (!scene.isDisposed) console.warn('Forma racket unavailable.', error)
       }),
@@ -1201,7 +1201,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       )
     }
     courtPropsPromise = Promise.all(tasks).then(() => {
-      courtPropsSettled = true
+      if (!scene.isDisposed) venue.loadSailboats()
     })
     return courtPropsPromise
   }
@@ -1210,8 +1210,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     lobbyReady = true
     if (inLobby) lobby.frame()
   }).catch((error) => { console.error('lobby ready failed', error) })
-  const ready = Promise.all([scene.whenReadyAsync(), lobbyReadyPromise]).then(() => undefined)
-  void prepare('kiki')?.catch(() => {})
+  lobby.warm()
+  const drawable = waitForScene(scene)
+  const ready = Promise.all([drawable, lobbyReadyPromise]).then(() => undefined)
 
   // Quality governor: slow frames step the scene down one level at a time (see perf.ts).
   function setQuality(level: number) {
@@ -1239,11 +1240,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     needsRender = true
   })
   resize.observe(canvas)
-  function syncVisibility() {
-    const hidden = document.hidden
+  let menuPaused = false
+  function syncClock() {
+    const hidden = document.hidden || menuPaused
     courtClock.setHidden(hidden, performance.now())
     if (!hidden) needsRender = true
     callbacks.onPaused(hidden)
+  }
+  function syncVisibility() {
+    syncClock()
   }
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
@@ -1370,8 +1375,22 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   let fishingOpen = false
+  let studioOpen = false
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen) return
+    if (document.hidden || fishingOpen || studioOpen) return
+    // The game menu freezes the clock and simulation, but keeps drawing the
+    // last frame so a fullscreen resize never leaves a blank canvas behind it.
+    if (menuPaused) {
+      if (needsRender) {
+        needsRender = false
+        if (inLobby) {
+          if (lobbyReady) lobby.renderFrozen()
+        } else {
+          scene.render()
+        }
+      }
+      return
+    }
     const delta = engine.getDeltaTime()
     if (inLobby) {
       if (lobbyReady && lobby.render(Math.min(delta / 1000, 0.1), performance.now())) governor.frame(delta)
@@ -1441,10 +1460,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
 
   return {
     ready,
-    prepare,
     selectShipCourt,
     walkToShip: lobby.walkToShip,
     walkToCity: lobby.walkToCity,
+    walkToStop: lobby.walkToStop,
     walkToFishing: lobby.walkToFishing,
     walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
@@ -1452,6 +1471,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.stopWalking()
     },
     fishingSound: audio.fishing,
+    stingerSound: audio.stinger,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       resetMotion()
@@ -1468,6 +1488,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       entrance = undefined
       lobby.reset(spot === 'outside' ? startOutside : shipCourt ? shipEntry : startInside)
       selectShipCourt(false)
+      // Draw the outside spawn before queued model loads can delay the next animation frame.
+      if (lobbyReady && spot === 'outside') lobby.render(0, performance.now())
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
       lobby.stopWalking()
@@ -1564,6 +1586,15 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fire.setTrailColor(hex)
       needsRender = true
     },
+    setAppearance(appearance) {
+      athlete.setAppearance(appearance)
+      lobby.setAppearance(appearance)
+      needsRender = true
+    },
+    setStudioOpen(open) {
+      studioOpen = open
+      if (!open) needsRender = true
+    },
     setBestStreak(value) {
       previousBestStreak = Math.max(0, value)
       lobby.setBestStreak(previousBestStreak)
@@ -1579,10 +1610,18 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     resetLobbyCamera: lobby.resetCamera,
     startWheelchairRace: lobby.startWheelchairRace,
     quitWheelchairRace: lobby.quitWheelchairRace,
+    setRacePaused: lobby.setRacePaused,
+    clearRaceFx: lobby.clearRaceFx,
+    stepRaceFxIdle: lobby.stepRaceFxIdle,
     setRaceUnderwaterAudio(underwater) {
       audio.setMuffled(underwater)
     },
     boostWheelchairRace: lobby.boostWheelchairRace,
+    triggerRaceAction: lobby.triggerRaceAction,
+    useRaceItem: lobby.useRaceItem,
+    skipRaceFlyover: lobby.skipRaceFlyover,
+    setRaceRearView: lobby.setRaceRearView,
+    setRaceEquippedParts: lobby.setRaceEquippedParts,
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
@@ -1592,6 +1631,11 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       if (inLobby) lobby.setMove(x, y, skipIntro)
     },
     clearLobbyKeys: lobby.clearKeys,
+    stopLobbyWalk: lobby.stopWalking,
+    skipLobbyIntro: lobby.skipIntro,
+    getPlayerPosition: lobby.getPlayerPosition,
+    getCameraHeading: lobby.getCameraHeading,
+    getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {
@@ -1618,6 +1662,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
         }
       }
       drawRally(timestamp - origin)
+      needsRender = true
+    },
+    setMenuPaused(value) {
+      if (menuPaused === value) return
+      menuPaused = value
+      syncClock()
       needsRender = true
     },
     setReducedMotion(value) {

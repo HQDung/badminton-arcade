@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  approachYaw, countdownSeconds, driftLat, finishEta, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, racePrize, racePrizeFor, raceRecorded, raceReward, rockBlocks, rockObstacles, sectorAt,
-  sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
+  approachYaw, boostHeld, chaseCamY, countdownSeconds, createRaceClock, driftLat, finishEta, formatBestTime, formatRaceClock, grandPrixPath, shiftRaceClock, nextEdgeStuck, offStreet, parseBestTime, pitchAt, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceFov, raceFovCap, raceFovKickMax, raceFovMax, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt, rockBlocks, rockObstacles, sectorAt,
+  seaSurfaceAlpha, sectorCheckpoints, serializeBestTime, slopeFactor, SEA_Y, streetHalfWidth, trackLength, turnDelta, type TrackPoint,
 } from './grandPrix'
 
 const fixture: readonly TrackPoint[] = [
@@ -49,6 +49,74 @@ describe('grand prix track', () => {
     expect(sample.yaw).toBeCloseTo(-Math.PI / 2, 5)
     // First leg heads +z, so yaw is 0.
     expect(pointAt(3, fixture).yaw).toBeCloseTo(0, 5)
+  })
+
+  it('lands exactly on the far waypoint at a segment boundary', () => {
+    const corners: readonly TrackPoint[] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 10 },
+      { x: -6, y: 8, z: 10 },
+      { x: -6, y: 8, z: 0 },
+    ]
+    expect(trackLength(corners)).toBe(40)
+    const second = pointAt(10, corners)
+    expect(second.x).toBe(0)
+    expect(second.y).toBe(0)
+    expect(second.z).toBe(10)
+    expect(second.yaw).toBe(0)
+    const third = pointAt(20, corners)
+    expect(third.x).toBe(-6)
+    expect(third.y).toBe(8)
+    expect(third.z).toBe(10)
+    expect(third.yaw).toBe(-Math.PI / 2)
+    const fourth = pointAt(30, corners)
+    expect(fourth.x).toBe(-6)
+    expect(fourth.y).toBe(8)
+    expect(fourth.z).toBe(0)
+    expect(fourth.yaw).toBe(Math.PI)
+    const closed = pointAt(40, corners)
+    const start = pointAt(0, corners)
+    expect(closed.x).toBe(start.x)
+    expect(closed.y).toBe(start.y)
+    expect(closed.z).toBe(start.z)
+    expect(closed.yaw).toBe(start.yaw)
+  })
+
+  it('steps over repeated waypoints without stalling on zero-length segments', () => {
+    const held: readonly TrackPoint[] = [
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 0, z: 0 },
+      { x: 0, y: 3, z: 4 },
+      { x: 0, y: 3, z: 4 },
+      { x: 0, y: 0, z: 4 },
+    ]
+    expect(trackLength(held)).toBe(12)
+    const start = pointAt(0, held)
+    expect(start.x).toBe(0)
+    expect(start.y).toBe(0)
+    expect(start.z).toBe(0)
+    expect(start.yaw).toBe(0)
+    const top = pointAt(5, held)
+    expect(top.x).toBe(0)
+    expect(top.y).toBe(3)
+    expect(top.z).toBe(4)
+    const past = pointAt(6.5, held)
+    expect(past.x).toBe(0)
+    expect(past.y).toBe(1.5)
+    expect(past.z).toBe(4)
+    const closed = pointAt(12, held)
+    expect(closed.x).toBe(0)
+    expect(closed.y).toBe(0)
+    expect(closed.z).toBe(0)
+  })
+
+  it('holds a single waypoint still', () => {
+    const lone: readonly TrackPoint[] = [{ x: 5, y: 1, z: -3 }]
+    const sample = pointAt(7, lone)
+    expect(sample.x).toBe(5)
+    expect(sample.y).toBe(1)
+    expect(sample.z).toBe(-3)
+    expect(sample.yaw).toBe(0)
   })
 
   it('rounds the shipped loop corners so no step snaps the heading', () => {
@@ -100,12 +168,12 @@ describe('grand prix track', () => {
   })
 
   it('flags a lateral offset past the street edge as off the street', () => {
-    expect(streetHalfWidth).toBe(1.5)
+    expect(streetHalfWidth).toBe(2.4)
     expect(offStreet(0)).toBe(false)
-    expect(offStreet(1.49)).toBe(false)
-    expect(offStreet(-1.49)).toBe(false)
+    expect(offStreet(streetHalfWidth - 0.01)).toBe(false)
+    expect(offStreet(-(streetHalfWidth - 0.01))).toBe(false)
     expect(offStreet(streetHalfWidth)).toBe(false)
-    expect(offStreet(1.51)).toBe(true)
+    expect(offStreet(streetHalfWidth + 0.01)).toBe(true)
     expect(offStreet(-streetHalfWidth - 0.01)).toBe(true)
     expect(offStreet(0.9, 0.8)).toBe(true)
   })
@@ -133,14 +201,14 @@ describe('grand prix track', () => {
 
   it('sticks the chair on the edge line until the player steers back well inside', () => {
     expect(nextEdgeStuck(0, 0, false)).toBe(false)
-    expect(nextEdgeStuck(1.4, 1, false)).toBe(false)
+    expect(nextEdgeStuck(streetHalfWidth - 0.1, 1, false)).toBe(false)
     // Touching the line sticks it, whatever the steer at that moment.
     expect(nextEdgeStuck(streetHalfWidth, 0, false)).toBe(true)
     expect(nextEdgeStuck(streetHalfWidth, 1, false)).toBe(true)
     expect(nextEdgeStuck(-streetHalfWidth, -1, false)).toBe(true)
     // While stuck, only steering back in past the inner band releases it:
     // no steer, steering outward, or still near the edge all stay stuck.
-    expect(nextEdgeStuck(1.2, -1, true)).toBe(true)
+    expect(nextEdgeStuck(streetHalfWidth - 0.3, -1, true)).toBe(true)
     expect(nextEdgeStuck(0.5, 0, true)).toBe(true)
     expect(nextEdgeStuck(0.5, 1, true)).toBe(true)
     expect(nextEdgeStuck(0.5, -1, true)).toBe(false)
@@ -152,9 +220,16 @@ describe('grand prix track', () => {
     // the lateral offset back inside, ready to pull away again.
     expect(driftLat(streetHalfWidth, 0, -1, 0.5, 0)).toBeLessThan(streetHalfWidth)
     expect(driftLat(-streetHalfWidth, 0, 1, 0.5, 0)).toBeGreaterThan(-streetHalfWidth)
-    expect(driftLat(1.2, 0, -1, 0.5, 0)).toBeLessThan(1.2)
+    expect(driftLat(streetHalfWidth - 0.3, 0, -1, 0.5, 0)).toBeLessThan(streetHalfWidth - 0.3)
     // Steering outward on the line does not move a stopped chair.
     expect(driftLat(streetHalfWidth, 0, 1, 0.5, 0)).toBeCloseTo(streetHalfWidth, 6)
+  })
+
+  it('leaves the water entry clear of boulders', () => {
+    for (const { s } of rockObstacles()) {
+      const justSplashed = pointAt(s).y < SEA_Y && pointAt(s - 20).y >= SEA_Y
+      expect(justSplashed, `rock at s=${s.toFixed(0)}`).toBe(false)
+    }
   })
 
   it('scatters boulders along the lap and stops the chair that hits one', () => {
@@ -164,7 +239,7 @@ describe('grand prix track', () => {
     for (const [i, rock] of rocks.entries()) {
       expect(rock.s).toBeGreaterThan(length * 0.03)
       expect(rock.s).toBeLessThan(length * 0.97)
-      expect(Math.abs(rock.lat)).toBeLessThanOrEqual(0.9)
+      expect(Math.abs(rock.lat)).toBeLessThanOrEqual(1.35)
       if (i > 0) expect(rock.s).toBeGreaterThan(rocks[i - 1].s)
     }
     expect(rocks.some((r) => r.lat === 0)).toBe(true)
@@ -336,6 +411,44 @@ describe('Grand Prix result rewards', () => {
   })
 })
 
+describe("chase camera height over crests", () => {
+  it("chases from far enough to see the chair and the road", () => {
+    expect(raceCamBack).toBeGreaterThanOrEqual(6)
+    expect(raceCamHeight).toBeGreaterThanOrEqual(3)
+  })
+
+  it("stays above the highest deck point between camera and chair all lap", () => {
+    const length = trackLength()
+    for (let s = 0; s < length; s += 7) {
+      const chairY = pointAt(s).y + 0.09
+      let peak = -Infinity
+      for (let back = 0; back <= raceCamBack; back++) peak = Math.max(peak, pointAt(s - back).y)
+      expect(chaseCamY(s, raceCamBack, chairY)).toBeGreaterThanOrEqual(peak + raceCamClearance - 1e-6)
+      expect(chaseCamY(s, raceCamBack, chairY)).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-6)
+    }
+  })
+
+  it("rides at chair height plus the offset on flat sections", () => {
+    const flat: readonly TrackPoint[] = [
+      { x: 0, z: 0, y: 2 }, { x: 10, z: 0, y: 2 }, { x: 10, z: 10, y: 2 }, { x: 0, z: 10, y: 2 },
+    ]
+    expect(chaseCamY(3, raceCamBack, 2.09, flat)).toBeCloseTo(2.09 + raceCamHeight)
+  })
+
+  it("lifts over a crest the chair has just crossed", () => {
+    const crested: readonly TrackPoint[] = [
+      { x: 0, z: 0, y: 0 }, { x: 10, z: 0, y: 10 }, { x: 20, z: 0, y: 0 }, { x: 10, z: 10, y: 0 },
+    ]
+    // Chair climbing toward the 10 m peak, cockpit camera just behind it:
+    // the camera must still clear the highest deck between it and the chair.
+    const s = 13
+    const chairY = pointAt(s, crested).y + 0.09
+    let peak = -Infinity
+    for (let back = 0; back <= raceCamBack; back += 0.25) peak = Math.max(peak, pointAt(s - back, crested).y)
+    expect(chaseCamY(s, raceCamBack, chairY, crested)).toBeGreaterThanOrEqual(peak + raceCamClearance - 1e-6)
+  })
+})
+
 describe("Grand Prix start countdown", () => {
   it("counts 3, 2, 1 and releases the chair at zero", () => {
     expect(countdownSeconds(3000)).toBe(3)
@@ -345,5 +458,157 @@ describe("Grand Prix start countdown", () => {
     expect(countdownSeconds(1)).toBe(1)
     expect(countdownSeconds(0)).toBe(0)
     expect(countdownSeconds(-5)).toBe(0)
+  })
+})
+
+describe("Grand Prix touch stick", () => {
+  it("steers analog sideways and boosts only when pushed fully up", () => {
+    expect(raceStickControls(0, 0)).toEqual({ steer: 0, boost: false })
+    expect(raceStickControls(-0.5, 0.2)).toEqual({ steer: -0.5, boost: false })
+    expect(raceStickControls(0.7, 0.79)).toEqual({ steer: 0.7, boost: false })
+    expect(raceStickControls(0.2, 0.8)).toEqual({ steer: 0.2, boost: true })
+    expect(raceStickControls(0, 1)).toEqual({ steer: 0, boost: true })
+    expect(raceStickControls(2, -3)).toEqual({ steer: 1, boost: false })
+    expect(raceStickControls(Number.NaN, Number.NaN)).toEqual({ steer: 0, boost: false })
+  })
+
+  it("keeps boost on while either the keyboard or the pad is held", () => {
+    expect(boostHeld(false, false)).toBe(false)
+    expect(boostHeld(true, false)).toBe(true)
+    expect(boostHeld(false, true)).toBe(true)
+    expect(boostHeld(true, true)).toBe(true)
+  })
+})
+
+describe('sea surface while racing', () => {
+  it('never covers the chair, going in or climbing out', () => {
+    for (let s = 0; s < trackLength(); s += 1) {
+      const chairY = pointAt(s).y + 0.09
+      const camY = chaseCamY(s, raceCamBack, chairY)
+      const covered = chairY < SEA_Y && camY >= SEA_Y && seaSurfaceAlpha(chairY, camY) > 0
+      expect(covered, `s=${s}`).toBe(false)
+    }
+  }, 20_000) // a sweep of the whole lap: slow when the suite is busy
+
+  it('stays opaque above water', () => {
+    expect(seaSurfaceAlpha(0.3, 3.5)).toBe(1)
+  })
+})
+
+describe('stunt run into the sea', () => {
+  const samples = () => {
+    const out = []
+    for (let s = 0; s < trackLength(); s += 0.5) {
+      const chairY = pointAt(s).y + 0.09
+      out.push({ s, chairY, roll: rollAt(s) })
+    }
+    return out
+  }
+
+  it('banks both ways, then turns upside down', () => {
+    const rolls = samples().map((p) => p.roll)
+    expect(Math.min(...rolls)).toBeLessThan(-0.6)
+    expect(rolls.some((r) => r > 0.6 && r < 0.8)).toBe(true)
+    expect(rolls.some((r) => Math.abs(r - Math.PI) < 0.2)).toBe(true)
+  })
+
+  it('takes its time over the two banks', () => {
+    const banked = samples().filter((p) => Math.abs(p.roll) > 0.05 && Math.abs(p.roll) <= 0.8)
+    const lean = (sign: number) => banked.filter((p) => Math.sign(p.roll) === sign && p.roll * sign > 0.4).length * 0.5
+    expect(lean(-1)).toBeGreaterThan(15)
+    expect(lean(1)).toBeGreaterThan(15)
+  })
+
+  it('never snaps', () => {
+    const all = samples()
+    for (let i = 1; i < all.length; i++) {
+      const turn = Math.atan2(Math.sin(all[i].roll - all[i - 1].roll), Math.cos(all[i].roll - all[i - 1].roll))
+      expect(Math.abs(turn), `s=${all[i].s}`).toBeLessThan(0.06) // half a metre of travel
+    }
+  })
+
+  it('keeps chair and camera out of the water while rolled', () => {
+    for (const p of samples()) {
+      if (Math.abs(Math.sin(p.roll / 2)) < 0.02) continue
+      const height = chaseCamY(p.s, raceCamBack, p.chairY) - p.chairY
+      expect(p.chairY, `chair s=${p.s}`).toBeGreaterThan(SEA_Y)
+      expect(p.chairY + height * Math.cos(p.roll), `camera s=${p.s}`).toBeGreaterThan(SEA_Y)
+    }
+  })
+})
+
+describe("Grand Prix field of view", () => {
+  // The walking camera's portrait formula at 390x844 and a small 360x640 phone.
+  const walkFovFor = (aspect: number) => Math.max(0.89, 2 * Math.atan(0.57 / aspect))
+
+  it("caps the swollen portrait view while racing and stays under the hard limit", () => {
+    const walk = walkFovFor(390 / 844)
+    expect(walk).toBeGreaterThan(1.7)
+    expect(raceFov(walk)).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walk)).toBeCloseTo(raceFovCap)
+    expect(raceFov(walk, raceFovKickMax)).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walkFovFor(360 / 640))).toBeLessThanOrEqual(raceFovMax)
+    expect(raceFov(walkFovFor(360 / 640))).toBeLessThan(1.0)
+  })
+
+  it("leaves landscape walking and racing identical", () => {
+    const landscape = walkFovFor(844 / 390)
+    expect(landscape).toBe(0.89)
+    expect(raceFov(landscape)).toBe(landscape)
+    // Even a 1.6 landscape tablet stays well inside the limit and unchanged.
+    const tablet = walkFovFor(1280 / 800)
+    expect(tablet).toBeLessThan(raceFovCap)
+    expect(raceFov(tablet)).toBe(tablet)
+  })
+
+  it("bounds the boost kick to the small allowed window", () => {
+    expect(raceFov(0.9, 0)).toBe(0.9)
+    expect(raceFov(0.9, 0.02)).toBeCloseTo(0.92)
+    expect(raceFov(0.9, 99)).toBeCloseTo(0.9 + raceFovKickMax)
+    expect(raceFov(0.9, -1)).toBe(0.9)
+  })
+})
+
+describe("race pause clock", () => {
+  it("shifts the running deadlines by the paused span without inventing time", () => {
+    const clock = createRaceClock()
+    clock.raceStartAt = 10_000
+    clock.lapStartAt = 10_000
+    clock.lastFrameAt = 12_000
+    clock.boostUntil = 12_400
+    clock.pausedAt = 13_000
+    const span = shiftRaceClock(clock, clock.pausedAt, 13_750)
+    expect(span).toBe(750)
+    expect(clock).toMatchObject({ raceStartAt: 10_750, lapStartAt: 10_750, lastFrameAt: 13_750, boostUntil: 13_150, countdownUntil: 0, pausedAt: 13_000 })
+    // The caller clears pausedAt; a second call with 0 shifts nothing.
+    clock.pausedAt = 0
+    expect(shiftRaceClock(clock, clock.pausedAt, 14_000)).toBe(0)
+    expect(clock.raceStartAt).toBe(10_750)
+  })
+
+  it("moves the countdown instead of the race start during the lights", () => {
+    const clock = createRaceClock()
+    clock.raceStartAt = 10_000
+    clock.lapStartAt = 10_000
+    clock.countdownUntil = 13_000
+    clock.lastFrameAt = 11_000
+    clock.boostUntil = 0
+    expect(shiftRaceClock(clock, 11_000, 12_250)).toBe(1250)
+    expect(clock.countdownUntil).toBe(14_250)
+    expect(clock.raceStartAt).toBe(10_000)
+    expect(clock.lapStartAt).toBe(11_250)
+    expect(clock.lastFrameAt).toBe(12_250)
+    expect(clock.boostUntil).toBe(0)
+  })
+
+  it("formats race clocks as m:ss.s", () => {
+    expect(formatRaceClock(0)).toBe("0:00.0")
+    expect(formatRaceClock(61.2)).toBe("1:01.2")
+    expect(formatRaceClock(123.5)).toBe("2:03.5")
+    expect(formatRaceClock(59.96)).toBe("1:00.0")
+    expect(formatRaceClock(59.94)).toBe("0:59.9")
+    expect(formatRaceClock(119.99)).toBe("2:00.0")
+    expect(formatRaceClock(-3)).toBe("0:00.0")
+    expect(formatRaceClock(Number.NaN)).toBe("0:00.0")
   })
 })

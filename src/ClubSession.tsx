@@ -1,43 +1,58 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { GameController } from './court'
-import { connectClub, type ClubStatus } from './multiplayer/clubClient'
+import { connectClub, type ClubFailure, type ClubStatus } from './multiplayer/clubClient'
+import { clubErrorText, copyFor, defaultLocale, type Copy } from './i18n'
 import {
-  CLUB_MAX_PLAYERS, clubErrors, isValidClubCode, isValidPlayerName, normalizeClubCode, normalizePlayerName,
+  CLUB_MAX_PLAYERS, isValidClubCode, isValidPlayerName, normalizeClubCode, normalizePlayerName,
 } from './multiplayer/clubProtocol'
+import { RoomSheet } from './RoomSheet'
 
 const nameKey = 'badminton-arcade.clubName'
 
-export function ClubSession({ controller, visible }: { controller: RefObject<GameController | null>; visible: boolean }) {
+function savedName() {
+  try { return localStorage.getItem(nameKey) ?? '' } catch { return '' }
+}
+
+export function ClubSession({ controller, visible, sheet = false, chip = true, onSheet, text = copyFor[defaultLocale] }: {
+  controller: RefObject<GameController | null>; visible: boolean
+  /** The walking HUD may show the room chip (set false while another room owns the chip slot). */
+  chip?: boolean
+  /** True while the shell lets the club dialog own the screen. */
+  sheet?: boolean
+  /** True while the club sheet is the one overlay allowed to show. */
+  onSheet?: (open: boolean) => void
+  text?: Copy
+}) {
   const [invite] = useState(() => new URLSearchParams(location.search).get('club'))
-  const dialog = useRef<HTMLDialogElement>(null)
   const nameInput = useRef<HTMLInputElement>(null)
   const disconnect = useRef<() => void>(undefined)
   const [open, setOpen] = useState(invite !== null)
   const [join, setJoin] = useState(invite !== null)
   const [code, setCode] = useState(normalizeClubCode(invite ?? ''))
-  const [name, setName] = useState(() => {
-    try { return localStorage.getItem(nameKey) ?? '' } catch { return '' }
-  })
+  const [name, setName] = useState(savedName)
+  const [saved, setSaved] = useState(savedName)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ClubFailure | null>(null)
   const [status, setStatus] = useState<ClubStatus>()
   const [copy, setCopy] = useState('')
 
   useEffect(() => () => disconnect.current?.(), [])
+  useEffect(() => { onSheet?.(open) }, [open])
+  useEffect(() => () => onSheet?.(false), [])
+  // Only the club sheet (not a higher sheet) may show the dialog. An invite
+  // link waits for the walk view so an early ?club= never blocks loading or
+  // the race. The shared Sheet handles showModal, focus and closing.
   useEffect(() => {
-    if (!open || !visible) return
+    if (!open || !sheet) return
     controller.current?.clearLobbyKeys()
     controller.current?.setLobbyMove(0, 0)
     if (document.pointerLockElement) document.exitPointerLock()
-    dialog.current?.showModal()
-    nameInput.current?.focus({ preventScroll: true })
     if (new URLSearchParams(location.search).has('club')) {
       const url = new URL(location.href)
       url.searchParams.delete('club')
       history.replaceState(history.state, '', url)
     }
-    return () => dialog.current?.close()
-  }, [open, visible, controller])
+  }, [open, sheet, controller])
   useEffect(() => {
     if (!copy) return
     const timer = setTimeout(() => setCopy(''), 2400)
@@ -50,16 +65,16 @@ export function ClubSession({ controller, visible }: { controller: RefObject<Gam
     setStatus(undefined)
     setBusy(false)
     setOpen(false)
-    setError('')
+    setError(null)
     setCopy('')
   }
 
   function submit() {
     const display = normalizePlayerName(name)
-    if (!isValidPlayerName(display)) return setError(clubErrors.INVALID_NAME)
-    if (join && !isValidClubCode(code)) return setError(clubErrors.INVALID_CODE)
+    if (!isValidPlayerName(display)) return setError({ code: 'INVALID_NAME' })
+    if (join && !isValidClubCode(code)) return setError({ code: 'INVALID_CODE' })
     setBusy(true)
-    setError('')
+    setError(null)
     let joined = false
     disconnect.current = connectClub(join ? { type: 'club_join', name: display, code } :
       { type: 'club_create', name: display }, {
@@ -74,12 +89,13 @@ export function ClubSession({ controller, visible }: { controller: RefObject<Gam
         setBusy(false)
         setOpen(false)
         setJoin(true)
+        setSaved(display)
         try { localStorage.setItem(nameKey, display) } catch { /* Storage is optional. */ }
       },
-      error: message => {
+      error: failure => {
         setBusy(false)
         setStatus(undefined)
-        setError(message)
+        setError(failure)
         setOpen(true)
       },
     })
@@ -90,40 +106,67 @@ export function ClubSession({ controller, visible }: { controller: RefObject<Gam
     url.searchParams.set('club', room)
     try {
       await navigator.clipboard.writeText(url.href)
-      setCopy('Invite link copied')
-    } catch { window.prompt('Copy this invite link', url.href) }
+      setCopy(text.club.inviteCopied)
+    } catch { window.prompt(text.club.copyPrompt, url.href) }
   }
 
-  if (!visible) return null
+  // Closing the sheet keeps a live room: the chip at the top-left still shows
+  // it and opens the sheet again. Esc/✕ on the create/join form leaves instead.
+  const close = () => { if (status) setOpen(false); else leave() }
+  // Backdrop clicks are ignored while there are unsaved edits in the form.
+  const dirty = !status && !invite && (name !== saved || code !== '')
+  // While the sheet is open the chip stays in the DOM but yields (quiet), so
+  // the Sheet keeps the same button as its opener and returns focus to it when
+  // the sheet closes; while another sheet or the Menu owns the screen it hides.
+  const showChip = chip && (visible || open || sheet)
+
   return <>
-    <div className="club-pill">
-      {status ? <>
-        <button type="button" aria-label={`Room ${status.code} · ${status.count}/${CLUB_MAX_PLAYERS}. Copy invite link`}
-          disabled={status.reconnecting} onClick={() => copyInvite(status.code)}>
-          {status.reconnecting ? 'Reconnecting…' : <>Room {status.code} · {status.count}/{CLUB_MAX_PLAYERS} ⧉</>}
-          {copy && !status.reconnecting && <span role="status">{copy}</span>}
+    {showChip && <div className={`room-chip-wrap${open && sheet ? ' room-chip-quiet' : ''}`}>
+      {status ? (
+        <button type="button" className="room-chip" data-in-room="true"
+          aria-label={text.club.chipAria(status.code, status.count, CLUB_MAX_PLAYERS)}
+          onClick={() => setOpen(true)}>
+          <span className="room-chip-dot" data-reconnecting={status.reconnecting || undefined} aria-hidden="true" />
+          <span className="room-chip-name">{status.reconnecting ? text.club.reconnecting : text.club.chip(status.code)}</span>
+          {!status.reconnecting && <span className="room-chip-count">{status.count}/{CLUB_MAX_PLAYERS}</span>}
         </button>
-        <button type="button" onClick={leave}>Leave</button>
-      </> : <button type="button" onClick={() => setOpen(true)}>Club room</button>}
-    </div>
-    {open && <dialog ref={dialog} className="club-dialog" role="dialog" aria-label="Club room" onCancel={leave}>
-      <form noValidate onSubmit={event => { event.preventDefault(); if (!busy) submit() }}>
-        <header><strong>Club room</strong><button type="button" onClick={leave} aria-label="Close">×</button></header>
-        <div className="club-tabs">
-          {[false, true].map(mode => <button key={String(mode)} type="button" aria-pressed={join === mode}
-            disabled={busy} onClick={() => { setJoin(mode); setError('') }}>{mode ? 'Join' : 'Create'}</button>)}
-        </div>
-        <label>Display name <small>2–16 characters</small>
-          <input ref={nameInput} required disabled={busy} autoComplete="nickname" value={name}
-            onChange={event => { setName(event.target.value); setError('') }} />
-        </label>
-        {join && <label>Room code <small>4–6 characters</small>
-          <input required disabled={busy} autoCapitalize="characters" spellCheck={false} value={code}
-            onChange={event => { setCode(normalizeClubCode(event.target.value)); setError('') }} />
-        </label>}
-        {error && <div role="alert">{error}</div>}
-        <button className="primary" disabled={busy}>{busy ? 'Connecting…' : join ? 'Join room' : 'Create room'}</button>
-      </form>
-    </dialog>}
+      ) : (
+        <button type="button" className="room-chip" onClick={() => setOpen(true)}>{text.club.open}</button>
+      )}
+    </div>}
+    {open && sheet && (
+      <RoomSheet kind="club" text={text} code={status?.code} count={status ? `${status.count}/${CLUB_MAX_PLAYERS}` : undefined}
+        onClose={close} dismissible={!dirty} initialFocus={nameInput}>
+        {status ? (
+          <div className="room-live">
+            <button type="button" className="mode-secondary room-copy"
+              aria-label={text.club.copyAria(status.code, status.count, CLUB_MAX_PLAYERS)}
+              disabled={status.reconnecting} onClick={() => copyInvite(status.code)}>
+              {status.reconnecting ? text.club.reconnecting
+                : <>{text.club.room} {status.code} · {status.count}/{CLUB_MAX_PLAYERS} ⧉</>}
+              {copy && !status.reconnecting && <span role="status" className="room-copy-status">{copy}</span>}
+            </button>
+            <button type="button" className="mode-back" onClick={leave}>{text.club.leave}</button>
+          </div>
+        ) : (
+          <form className="room-form" noValidate onSubmit={event => { event.preventDefault(); if (!busy) submit() }}>
+            <div className="room-tabs">
+              {[false, true].map(mode => <button key={String(mode)} type="button" aria-pressed={join === mode}
+                disabled={busy} onClick={() => { setJoin(mode); setError(null) }}>{mode ? text.club.join : text.club.create}</button>)}
+            </div>
+            <label className="room-field">{text.club.displayName} <small>{text.club.nameHint}</small>
+              <input ref={nameInput} required disabled={busy} autoComplete="nickname" value={name}
+                onChange={event => { setName(event.target.value); setError(null) }} />
+            </label>
+            {join && <label className="room-field">{text.club.roomCode} <small>{text.club.codeHint}</small>
+              <input required disabled={busy} autoCapitalize="characters" spellCheck={false} value={code}
+                onChange={event => { setCode(normalizeClubCode(event.target.value)); setError(null) }} />
+            </label>}
+            {error && <div role="alert" className="room-alert">{error.code ? clubErrorText(error.code, error.message ?? '', text) : text.club.connectFailed}</div>}
+            <button className="primary" disabled={busy}>{busy ? text.club.connecting : join ? text.club.joinRoom : text.club.createRoom}</button>
+          </form>
+        )}
+      </RoomSheet>
+    )}
   </>
 }

@@ -1,0 +1,1036 @@
+// Typed UI copy for the Badminton Arcade client, one complete dictionary per
+// locale. Pure data and small formatters: no Babylon, DOM or React imports, so
+// the game rules and Vitest read the same strings the screens render.
+//
+// A screen renders one locale only: the player picks it in the game menu and
+// the choice persists under localeStorageKey, like the other
+// badminton-arcade.* settings. English is the default (AGENTS.md).
+import type { Mode } from './controls'
+import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
+import type { CityStop } from './walkmap'
+
+export type Locale = 'en' | 'vi'
+export type Side = 'left' | 'right'
+export type Lane = 'left' | 'right' | 'center'
+export type Tier = 0 | 1 | 2
+export type Place = 1 | 2 | 3
+
+export const locales: readonly Locale[] = ['en', 'vi']
+export const defaultLocale: Locale = 'en'
+export const localeStorageKey = 'badminton-arcade.locale'
+export const localeNames: Record<Locale, string> = { en: 'English', vi: 'Tiếng Việt' }
+
+// Anything but a stored Vietnamese choice falls back to English, so an old or
+// hand-edited value never leaves the UI half translated.
+export function readLocale(raw: string | null | undefined): Locale {
+  return raw === 'vi' ? 'vi' : defaultLocale
+}
+
+// The dictionaries are written as literals for inference; Copy widens the
+// literal strings (and formatter results) so the other locale is not pinned to
+// the English wording.
+type Widen<T> =
+  T extends string ? string :
+  T extends number ? number :
+  T extends boolean ? boolean :
+  T extends (...args: infer A) => infer R ? (...args: A) => Widen<R> :
+  T extends readonly (infer U)[] ? readonly Widen<U>[] :
+  T extends object ? { [K in keyof T]: Widen<T[K]> } :
+  T
+
+export type StopCopy = { label: string; pill: string; tagline: string }
+export type NpcCopy = { name: string; lines: readonly [string, string]; action?: string; after?: string }
+export type PhoCopy = { name: string; gossip: string }
+
+const en = {
+  catchPopup: { record: 'New record', cm: 'cm', kg: 'kg' },
+  brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
+
+  // --- Deferred screens (lazy chunks) --------------------------------------
+  // A screen that cannot download shows this instead of blanking the game. It
+  // is deliberately not the WebGL court message: nothing is wrong with the GPU.
+  chunk: {
+    failed: 'This part of the game did not load. Check your connection, then try again.',
+    retry: 'Retry',
+  },
+
+  lane: { left: 'left', right: 'right', center: 'center' } as Record<Lane, string>,
+  side: { left: 'left', right: 'right' } as Record<Side, string>,
+
+  // --- Shot review (miss replay, shot practice) ----------------------------
+  review: {
+    reason: {
+      position: 'Out of position',
+      early: 'Tapped too early',
+      late: 'Tapped too late',
+      untouched: 'No tap',
+    } as Record<'position' | 'early' | 'late' | 'untouched', string>,
+    tip: {
+      position: 'Swipe left or right to get into the right lane.',
+      early: 'Wait for the ring next to your racket to light up.',
+      late: 'Tap sooner, as soon as the ring lights up.',
+      untouched: 'When the ring lights up, tap on the side you want to aim at.',
+    } as Record<'position' | 'early' | 'late' | 'untouched', string>,
+    missReplay: 'Miss replay',
+    openCornerWinner: 'Open-corner winner',
+    replayLine: (rate: number, rally: number, shot: number) => `×${rate} · Rally ${rally}, shot ${shot}`,
+    idealTap: 'Ideal tap',
+    actualTap: 'Actual tap',
+    noTap: 'No tap',
+    onTime: 'On time',
+    earlyBy: (ms: number) => `Early by ${ms} ms`,
+    lateBy: (ms: number) => `Late by ${ms} ms`,
+  },
+
+  // --- Match HUD -----------------------------------------------------------
+  hud: {
+    matchAria: '1v1 match status',
+    ping: 'PING',
+    opponent: 'OPPONENT',
+    online: 'Online',
+    disconnected: 'Disconnected',
+    points: 'POINTS',
+    streak: 'STREAK',
+    arenaStreak: 'Streak',
+    lives: 'LIVES',
+    pointsAria: (points: number) => `Points: ${points}`,
+    streakAria: (streak: number) => `Current streak: ${streak}`,
+    livesAria: (left: number, max: number) => `Lives remaining: ${left} of ${max}`,
+    tierAria: (label: string) => `Difficulty tier ${label}`,
+    tierTip: (tier: Tier) => tier === 2 ? 'Tighter timing window at ×10 streak'
+      : tier === 1 ? 'Points doubled from ×5 streak' : 'Reach ×5 to double points',
+    streakGoal: (progress: number, target: number) => `Streak goal · ${progress}/${target}`,
+    challenge: (progress: number, target: number) => `Kiki challenge · ${progress}/${target}`,
+    chargeAria: (charge: number) => `Fire Smash charge: ${charge} out of 3`,
+    arenaAria: (lobby: boolean) => lobby ? '3D badminton club' : '3D badminton court',
+    receive: 'Swipe or use the left and right arrow keys to change lanes. Tap left or right to hit to that corner.',
+    receivePvp: 'You move into position automatically. When the ring lights up, tap left or right to aim there.',
+    hit: 'Hit',
+    hitLeft: 'Hit to the left corner',
+    hitRight: 'Hit to the right corner',
+    status: {
+      runOver: 'Run over!',
+      newHighScore: 'New high score!',
+      points: (points: number) => `${points} points.`,
+      newStreakRecord: 'New streak record!',
+      bruno: 'Bruno unlocked.',
+    },
+  },
+
+  // --- Coach cues on the court ---------------------------------------------
+  cue: {
+    tap: 'TAP!',
+    tapToHit: 'TAP TO HIT!',
+    inPosition: 'IN POSITION ✓',
+    ring: 'Tap when the ring lights up',
+    swipe: 'SWIPE',
+    drag: 'DRAG',
+    backToCenter: 'BACK TO CENTER',
+    left: (verb: string) => `⬅ ${verb} LEFT`,
+    right: (verb: string) => `${verb} RIGHT ➔`,
+    aimCorner: (side: Side) => `Aim ${side} · Perfect earns bonus points`,
+  },
+
+  // --- Rally notices, run goals and highlights -----------------------------
+  rally: {
+    drive: (lane: string) => `Fast drive! · ${lane}`,
+    drop: (rival: string) => `${rival} plays a drop shot!`,
+    cross: (rival: string, lane: string) => `${rival} plays crosscourt · ${lane}`,
+    lift: (rival: string) => `${rival} plays deep!`,
+    fireSmash: (gain: number) => `FIRE SMASH! +${gain}`,
+    clutch: (gain: number) => `Clutch save! +${gain}`,
+    openCorner: (gain: number) => `Perfect · Open corner +${gain}`,
+    perfect: (gain: number) => `Perfect · +${gain}`,
+    shortReturn: (gain: number) => `Good · Short return +${gain}`,
+    good: (gain: number) => `Good · +${gain}`,
+    livesLeft: (reason: string, lives: number) => `${reason} · ${lives} ${lives === 1 ? 'life' : 'lives'} left`,
+    rivalWins: (reason: string, rival: string) => `${reason} · ${rival} wins the run`,
+    runOver: (rival: string) => `Run over · ${rival} wins`,
+    tier: { 0: 'Warm-up', 1: 'Flow', 2: 'Pressure' } as Record<Tier, string>,
+    cornersGoal: 'Land 3 open-corner winners',
+    chainGoal: (target: number) => `Build a ×${target} streak`,
+    fireGoal: 'Unleash a Fire Smash',
+    fireHighlight: (points?: number) => `Fire Smash${points !== undefined ? ` · +${points}` : ''}`,
+    fireCountHighlight: (count: number) => `Fire Smash ×${count}`,
+    cornerHighlight: (side: Side | undefined, points?: number) =>
+      `${side === 'left' ? 'Left' : 'Right'} corner winner${points !== undefined ? ` · +${points}` : ''}`,
+    clutchHighlight: 'Last-second save',
+  },
+
+  // --- Results -------------------------------------------------------------
+  result: {
+    win: 'You win!',
+    lose: 'You lose!',
+    streakLine: (streak: number) => `×${streak} rally streak`,
+    disconnect: (won: boolean) => won ? 'Your opponent left or lost connection.' : 'You lost connection.',
+    missQuality: (opponent: boolean, quality: string) =>
+      `${opponent ? 'Your opponent' : 'You'} ${quality === 'early' ? 'hit too early.'
+        : quality === 'late' ? 'hit too late.' : 'missed the shuttle.'}`,
+    rematch: 'Rematch',
+    waitingOpponent: 'Waiting for your opponent…',
+    backToLobby: 'Back to Lobby',
+    newHighScore: 'New high score!',
+    runOver: 'Run over!',
+    points: 'points',
+    highScore: (best: number) => `High score ${best}`,
+    newBadge: 'New',
+    runHighlight: (highlight: string) => `Run highlight · ${highlight}`,
+    newStreakRecord: 'New streak record!',
+    bestStreak: 'Best streak',
+    returns: 'Returns',
+    perfect: 'Perfect',
+    goalReached: (next: number) => `Goal reached · Next: ×${next} streak`,
+    goalShort: (target: number, short: number) => `Streak goal ×${target} · ${short} short`,
+    challengeLine: (done: boolean, progress: number, target: number) =>
+      `Kiki challenge · ${done ? 'Completed' : 'Not completed'} · ${progress}/${target} streak`,
+    runGoals: 'Run goals',
+    goalTitle: (label: string, progress: number, target: number) => `${label}: ${progress}/${target}`,
+    goalAria: (label: string, done: boolean, progress: number, target: number) =>
+      `${label}: ${done ? 'completed' : 'in progress'}, ${progress} of ${target}`,
+    brunoUnlocked: 'BRUNO UNLOCKED · pick him in the court menu',
+    miss: 'Miss: ',
+    retryChallenge: 'Retry Challenge',
+    playAgain: 'Play Again',
+    backToDeck: 'Back to Deck',
+    backToClub: 'Back to Club',
+    loadFailed: "The 3D court couldn't load. Check that WebGL is enabled, then reload the page.",
+    loading: 'Loading the court…',
+    matchTitle: 'Match result',
+    runTitle: 'Run result',
+    courtTitle: 'Court',
+    close: 'Close result',
+    feedback: {
+      perfect: 'Perfect!',
+      good: 'Good hit!',
+    },
+  },
+
+  // --- Court menu ----------------------------------------------------------
+  menu: {
+    aria: 'Choose a game mode',
+    title: 'Enter the Court',
+    intro: 'Choose how you want to play.',
+    playKiki: 'Quick Play · Kiki',
+    challenge: (target: number) => `Kiki Challenge · ×${target} streak`,
+    playBruno: 'Play Bruno',
+    playBrunoLocked: 'Play Bruno · Locked',
+    unlock: (streak: number, score: number) => `Reach a ×${streak} streak or ${score} points in one run to unlock Bruno.`,
+    unlockBest: (streak: number, score: number) => `Best ×${streak} · ${score} pts`,
+    playPvp: 'Court 1v1',
+    back: 'Back',
+    enterCourt: 'Enter Court',
+    enterShipCourt: 'Enter Ship Court',
+    tabs: { play: 'Play', city: 'Map', arcade: 'Arcade', settings: 'Settings' },
+    tabsAria: 'Menu sections',
+  },
+
+  // --- 1v1 rooms -----------------------------------------------------------
+  pvp: {
+    title: 'Court 1v1',
+    chip: (code: string) => `Room ${code}`,
+    chipAria: (code: string) => `Room ${code}. Open room`,
+    roomCode: 'Room Code',
+    roomCodeAria: '1v1 room code',
+    invite: 'Copy Invite Link',
+    copied: 'Invite Link Copied ✓',
+    waiting: 'Waiting for an opponent…',
+    opponentReady: 'Your opponent is ready!',
+    bothHere: 'Both players are here. Select Ready to start.',
+    ready: 'Ready',
+    readyDone: 'Ready ✓',
+    leaveRoom: 'Leave Room',
+    createRoom: 'Create Room',
+    joinRoom: 'Join Room',
+    roomLabel: 'Room code',
+    roomPlaceholder: 'AB23',
+    intro: 'Create a room or enter a code to play with a friend.',
+    connecting: 'Connecting to the online server…',
+    connectFailed: 'Could not connect to the online server.',
+    invalidCode: 'Enter a 4-character room code (no 0, O, 1, or I).',
+    joining: (code: string) => `Joining room ${code}…`,
+    inviteLink: (url: string) => `Invite link: ${url}`,
+    filledIn: (code: string) => `Room code ${code} is filled in. Select Join Room to connect.`,
+    start: 'START!',
+    serverErrors: {
+      rateLimited: 'Too many requests. Try again in a moment.',
+      rateLimitedClosed: 'Too many requests. Connection closed.',
+      roomNotFound: (code: string) => `Room ${code} was not found.`,
+      roomFull: (code: string) => `Room ${code} is full.`,
+      notInRoom: 'You are not in a room.',
+      alreadyInRoom: 'You are already in this room.',
+      notReady: 'The room is not ready.',
+      rematchAfterMatch: 'You can request a rematch once the match ends.',
+    },
+  },
+
+  wallet: {
+    aria: (xu: number) => `Wallet ${xu} Xu`,
+    title: 'Bình Minh Wallet',
+    close: 'Close',
+    earn: [
+      'Racing a wheelchair, fishing and flying kites earn Xu.',
+      'Finishing “A day in Bình Minh” pays 50 Xu.',
+      'Filling all 8 stamps in the Bình Minh Stamp Book pays 50 Xu.',
+      'Spend Xu at the grocery, the pho shop and the cafe.',
+    ],
+  },
+
+  // --- Game menu settings --------------------------------------------------
+  settings: {
+    open: 'Menu',
+    title: 'Menu',
+    close: 'Close menu',
+    onlineNote: 'Online match continues while this menu is open.',
+    characterStudio: 'Character Studio',
+    customize: 'Customize',
+    movement: 'Movement',
+    swipe: 'Swipe',
+    drag: 'Drag',
+    movementAria: (swipe: boolean) => `Movement: ${swipe ? 'swipe between lanes' : 'free drag'}`,
+    sound: 'Sound',
+    effects: 'Effects',
+    on: 'On',
+    off: 'Off',
+    reduced: 'Off because your device has reduced motion enabled',
+    fullscreen: 'Fullscreen',
+    unavailable: 'Unavailable',
+    enterFullscreen: 'Enter Fullscreen',
+    exitFullscreen: 'Exit Fullscreen',
+    fullscreenUnavailable: 'Fullscreen unavailable',
+    fullscreenUnavailableMessage: 'Fullscreen is not available in this browser.',
+    fullscreenBlockedMessage: 'Fullscreen was blocked. Allow it in your browser settings.',
+    resume: 'Resume',
+    language: 'Language',
+    languageAria: (name: string) => `Language: ${name}`,
+    resetCamera: 'Reset camera',
+  },
+
+  studio: {
+    title: 'Character Studio', close: 'Close Character Studio',
+    categoriesAria: 'Character categories',
+    categories: { Face: 'Face', Skin: 'Skin', Hair: 'Hair', Top: 'Top', Bottom: 'Bottom', Shoes: 'Shoes', Dresses: 'Dresses', Accessories: 'Accessories' },
+    optionsAria: (category: string) => `${category} options`, previewAria: 'Character preview',
+    previewInstructions: '3D character. Drag to rotate or use the arrow keys.',
+    loading: 'Loading preview…', unavailable: '3D preview unavailable', original: 'Club original', custom: 'Custom look',
+    front: 'Front', back: 'Back', zoomOut: 'Zoom out', zoomIn: 'Zoom in', gender: 'Gender', genderNames: { male: 'Male', female: 'Female' },
+    eyes: 'Eyes', eyeColor: 'Eye color', mouth: 'Mouth', eyebrows: 'Eyebrows', details: 'Details',
+    freckles: 'Freckles', moustache: 'Moustache', beard: 'Beard', skinTone: 'Skin tone', style: 'Style',
+    hairColor: 'Hair color', primaryColor: 'Primary color', accentColor: 'Accent color', color: 'Color',
+    dressColor: 'Dress color', dressNote: 'A dress temporarily covers your top and bottom selections.',
+    eyewear: 'Eyewear', headwear: 'Headwear', hairAccessories: 'Hair accessories', carry: 'Carry', backpack: 'Backpack',
+    randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
+  },
+
+  // --- Lobby ---------------------------------------------------------------
+  lobby: {
+    hint: (look: boolean) => look ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks',
+    gripOriginal: 'Use Original Grip',
+    gripLilac: 'Use Lilac Grip',
+    juice: 'Drink Orange Juice',
+    fish: 'Fish',
+    fishingSpot: 'Fishing Spot',
+    quickPlay: 'Quick Play',
+    shipCourt: 'Ship Court',
+    goingTo: (place: string) => `On the way to ${place}…`,
+    cancelTravel: 'Stop walking there',
+    courtPlace: 'the court',
+    shipPlace: 'the ship court',
+  },
+
+  nursing: {
+    aria: 'Bình Minh nursing home',
+    kicker: 'Bình Minh district',
+    title: 'Bình Minh Nursing Home',
+    body: '34 elders live at the end of the street. The garden has stone benches, a flower trellis and an elder sitting in the sun, waving hello.',
+    schedule: [
+      '6:00 — Morning exercise in the garden',
+      '15:00 — Tea and old songs',
+      '17:30 — The whole home comes out to watch the sunset',
+    ],
+    close: 'Goodbye, see you soon',
+  },
+
+  race: {
+    aria: 'Bình Minh wheelchair race result',
+    kicker: 'Bình Minh wheelchair race',
+    rank: (place: number) => ['🥇 First place', '🥈 Second place', '🥉 Third place', '4th place', '5th place', '6th place'][Math.max(0, Math.min(5, place - 1))],
+    desc: (place: number) => [
+      'First place! The elders clap and clap.',
+      'Second place — the elders say you race well.',
+      'Third place — podium finish with the elders!',
+      'Fourth place — one clean carve away from the podium.',
+      'Fifth place — keep drafting and carving the corners.',
+      'Sixth place — great finish, next round is yours!',
+    ][Math.max(0, Math.min(5, place - 1))],
+    coins: (coins: number) => `${coins} Xu`,
+    playAgain: 'Race again',
+    nextCupRace: 'Next cup race',
+    thanks: 'Thank the elders',
+    countdown: 'Ready…',
+    pushOffCue: 'Push ↑ on 2!',
+    pushOffGo: 'Push-off surge!',
+    flyoverTitle: 'Bình Minh Grand Prix',
+    flyoverSkip: 'Tap or Space to skip',
+    finalStretch: 'Final stretch!',
+    podiumTitle: 'Arena Podium',
+    trickPrompt: 'Flick ↑ Trick!',
+    trickDone: 'Trick boost!',
+    overtake: 'Overtake!',
+    incoming: 'Shuttle incoming!',
+    rearView: 'Rear',
+    useItem: 'Use item',
+    drafting: 'Drafting',
+    place: (place: number, total = 6) => `Place ${place}/${total}`,
+    lap: (lap: number, laps = 1) => laps > 1 ? `Lap ${lap}/${laps}` : `Lap ${lap}`,
+    hudLabel: 'Race standings',
+    underwater: '🌊 Underwater',
+    rock: '🪨 Hit a rock!',
+    edge: '⚠ Rumble edge',
+    boost: 'Boost',
+    boostReady: 'Carve corners or hit strips to boost',
+    time: 'Time',
+    prize: (xu: number) => `Prize +${xu} Xu`,
+    best: (lap: string, total: string) => `Best lap ${lap} · Total ${total}`,
+    newBest: 'New best time!',
+    rewardLabel: 'Prize',
+    pickedUpLabel: 'Coins picked up',
+    personalBest: (time: string) => `Personal best · ${time}`,
+    quitAria: 'Pause the race',
+    quit: 'Quit',
+    hintSteer: '← → hold corner to carve',
+    hintBoost: '↑ on 2 / crests · E item',
+    pauseTitle: 'Race paused',
+    paused: 'The race is frozen. Continue when you are ready.',
+    resume: 'Keep racing',
+    leave: 'Leave the race',
+    close: 'Close pause menu',
+    entryClose: 'Close race menu',
+    entryTitle: 'Wheelchair Grand Prix',
+    startRace: 'Start race',
+    tabRace: 'Race',
+    tabShop: 'Garage',
+    modeLabel: 'Mode',
+    modes: {
+      quick: 'Quick',
+      cup: 'Cup',
+      timeTrial: 'Time trial',
+    },
+    modeHints: {
+      quick: '1 lap · 6 racers',
+      cup: '3 stages',
+      timeTrial: 'Solo ghost',
+    },
+    cupVariants: {
+      dawn: '1 · Dawn',
+      lanternNight: '2 · Lantern night',
+      seaBreeze: '3 · Sea breeze (2 laps)',
+    },
+    cupProgress: (race: number, points: number) => `Race ${race}/3 · ${points} pts`,
+    cupChampion: (pace: string) => `Festival Cup Champion (${pace})!`,
+    cupStandingsTitle: 'Cup Standings',
+    paceLabel: 'Pace',
+    paces: {
+      stroll: 'Stroll',
+      brisk: 'Brisk',
+      express: 'Express',
+    },
+    paceLocked: 'Win Brisk Cup to unlock Express',
+    unlockedBanner: (pace: string) => `Unlocked ${pace}!`,
+    optionsLabel: 'Options & assists',
+    shopNote: 'Cosmetic gear shown on your chair',
+    ghostToggle: 'Show best-run ghost',
+    classicEdgeToggle: 'Classic stop-dead edge',
+    steadyHandsToggle: 'Steady hands assist',
+    dailyTitle: 'Daily',
+    dailyDone: 'Done',
+    dailyReward: (xu: number) => `+${xu} Xu`,
+    dailyGoals: {
+      finish10Xu: 'Finish a race with 10 Xu',
+      pinkCarves3: 'Land 3 max-charge corner drifts in one race',
+      podiumBrisk: 'Finish top 3 on Brisk or Express',
+      trickClean: 'Land 3 wheelie tricks in one race',
+    },
+    elders: {
+      player: 'You',
+      'cu-tu': 'Ông Tư',
+      'ba-nam': 'Cụ Năm',
+      'ong-sau': 'Bà Sáu',
+      'co-bay': 'Chú Bảy',
+      'chu-tam': 'Cụ Hùng',
+    } as Record<string, string>,
+    items: {
+      thermos: 'Iced tea thermos',
+      thermos3: 'x3 Iced tea thermos',
+      shuttlecock: 'Shuttlecock',
+      mangoPeel: 'Mango peel',
+      kiteTow: 'Kite tow',
+      bicycleBell: 'Bicycle bell',
+      xuPouch: 'Lucky Xu pouch',
+    } as Record<string, string>,
+    parts: {
+      bellBrass: 'Brass bell',
+      cushionLotus: 'Lotus cushion',
+      rimGold: 'Gold wheel rims',
+      flagBinhMinh: 'Bình Minh flag',
+    } as Record<string, string>,
+    buyPart: (price: number) => `Buy ${price} Xu`,
+    equipPart: 'Equip',
+    equippedPart: 'Equipped',
+  },
+
+  // --- First-run welcome & coach marks -------------------------------------
+  onboard: {
+    title: 'Welcome to Bình Minh',
+    intro: 'Three quick ways to begin. You can change your mind any time.',
+    cards: {
+      play: { title: 'Play', body: 'Tap Quick Play to head to the court and start a rally.' },
+      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.' },
+      arcade: { title: 'Arcade', body: 'Open the Menu for Skyline, Five in a Row, gestures and 1v1 rooms.' },
+    },
+    start: 'Start exploring',
+    coachJoystick: 'Drag to walk',
+    coachPill: 'Tap to enter the court',
+  },
+
+  // --- Arcade hub ----------------------------------------------------------
+  arcade: {
+    aria: 'Bình Minh Arcade',
+    title: 'Bình Minh Arcade',
+    actions: 'Gestures',
+    friend: 'Friend',
+    friendInvite: 'Friend · Invite',
+    talk: (name: string) => `Talk · ${name}`,
+    pairLine: (code: string, online: number) => `${code} · ${online}/2`,
+    matchLine: (code: string, role: string, online: number) => `${code} · ${role} · ${online}/2`,
+    acceptDuel: 'Accept duel',
+    cancelInvite: 'Cancel invite',
+    decline: 'Decline',
+    loading: 'Loading…',
+    host: 'Host',
+    guest: 'Guest',
+    sharedCity: 'Shared City',
+    inviteDuel: 'Invite to Skyline Duel',
+    leaveRoom: 'Leave room',
+    hideRude: (on: boolean) => `Hide rude gestures: ${on ? 'On' : 'Off'}`,
+    controls: 'Controls',
+    pressKey: 'Press key…',
+    swap: (a: string, b: string) => `Swap ${a} with ${b}?`,
+    restore: 'Restore defaults',
+    modes: { City: 'City', Race: 'Race', Badminton: 'Badminton', Skyline: 'Skyline', Board: 'Board' } as Record<Mode, string>,
+    bindings: {
+      Forward: 'Forward', Back: 'Back', Left: 'Left', Right: 'Right', Interact: 'Interact',
+      Jump: 'Jump', Punch: 'Punch', Slap: 'Slap', Dance: 'Dance', Spin: 'Spin',
+      'Push-up': 'Push-up', 'Middle finger': 'Middle finger', Arcade: 'Arcade',
+      Boost: 'Boost', Drop: 'Drop', Up: 'Up', Down: 'Down', Place: 'Place', Undo: 'Undo',
+    } as Record<string, string>,
+    gestures: {
+      Jump: 'Jump', Punch: 'Punch', Slap: 'Slap', Dance: 'Dance', Spin: 'Spin',
+      'Push-up': 'Push-up', 'Middle finger': 'Middle finger',
+    } as Record<string, string>,
+    stop: 'Stop',
+    share: 'Share a four-character code with a friend.',
+    chip: (code: string) => `Room ${code}`,
+    chipAria: (code: string) => `Room ${code}. Open room`,
+    createRoom: 'Create room',
+    join: 'Join',
+    roomCode: 'Room code',
+    connecting: 'Connecting…',
+    reconnecting: 'Reconnecting…',
+    connectionLost: 'Connection lost. Try again.',
+    serverEnd: {
+      'Check room code and game type': 'Check room code and game type',
+      'Room full or expired': 'Room full or expired',
+      'Opponent left · win by forfeit': 'Opponent left · win by forfeit',
+      'Opponent disconnected · win by forfeit': 'Opponent disconnected · win by forfeit',
+      'Room closed': 'Room closed',
+    },
+    duel: 'Skyline Duel',
+    duelIntro: '20 drops · four seconds each. Center floors to score combos.',
+    waitingFriend: 'Waiting for friend…',
+    ready: 'Ready',
+    leaveForfeit: 'Leave & forfeit',
+    close: 'Close',
+    back: 'Back',
+    reply: ['Whoa!', 'Hey!', 'Ouch!', 'Let’s dance!', 'Dizzy!', 'One, two, three…', 'Not cool.'],
+    performed: (who: string, reply: string) => `${who} · ${reply}`,
+    games: { solo: 'Skyline Solo', duel: 'Skyline 1v1', board: 'Five in a Row' } as Record<'solo' | 'duel' | 'board', string>,
+    five: {
+      title: 'Five in a Row',
+      intro: 'Black opens. Connect five or more stones in any direction.',
+      practice: 'Practice · both sides',
+      resume: 'Resume practice',
+      vsComputer: 'Vs computer',
+      black: 'Black',
+      white: 'White',
+      levels: { Practice: 'Practice', Easy: 'Easy', Normal: 'Normal', Hard: 'Hard' } as Record<string, string>,
+      wins: (side: string) => `${side} wins!`,
+      draw: 'Draw',
+      thinking: 'Thinking…',
+      toPlay: (side: string) => `${side} to play`,
+      boardAria: (row: number, column: number) => `Board, row ${row}, column ${column}`,
+      stone: (row: number, column: number, state: string) => `${row},${column} ${state}`,
+      stones: { empty: 'empty', black: 'black', white: 'white' } as Record<string, string>,
+      place: 'Place',
+      undo: 'Undo',
+      zoom: 'Zoom',
+      fit: 'Fit board',
+      restart: 'Restart',
+      modes: 'Back to modes',
+    },
+    skyline: {
+      you: 'You',
+      rival: 'Rival',
+      stack: (name: string, score: number) => `${name} · ${score}`,
+      stackLine: (last: string, centers: number) => `${last} · ${centers} perfect`,
+      ready: 'Ready',
+      miss: 'Miss',
+      perfect: (points: number) => `Perfect +${points}`,
+      built: (points: number) => `Built +${points}`,
+      hostWins: 'Host wins',
+      guestWins: 'Guest wins',
+      draw: 'Draw',
+      duelRound: (round: number, total: number) => `Skyline Duel · Round ${round}/${total}`,
+      soloLine: (lives: number, floors: number) => `${lives} lives · ${floors} floors`,
+      gameOver: (best: number) => `Game over · Best ${best}`,
+      waitingReconnect: 'Waiting for reconnect',
+      waitingFloor: 'Waiting for next floor',
+      readyIn: (seconds: number) => `Ready ${seconds}`,
+      bestValue: (best: number) => `Best ${best}`,
+      wind: (right: boolean) => `Wind ${right ? '→' : '←'}`,
+      dropFloor: 'Drop floor',
+      drop: (key: string) => `Drop · ${key}`,
+      waiting: 'Waiting…',
+      rematch: 'Rematch',
+      replay: 'Replay',
+    },
+  },
+
+  // --- Bình Minh City ------------------------------------------------------
+  city: {
+    chipTitle: 'Go to the quest stop',
+    noPath: 'No path there yet',
+    questPill: (name: string, distance: number) => `🎯 ${name} · ${distance} m`,
+    shortQuests: {
+      bread: 'Buy bánh mì',
+      deliver: 'Bring bánh mì to Bà Sáu',
+      kite: 'Fly a kite',
+      harvest: 'Harvest vegetables',
+      stage: 'Keep the beat',
+      market: 'Shop at the market',
+      sport: 'Smash the shuttle',
+      race: 'Race a wheelchair',
+    } as Record<QuestStepId, string>,
+    map: {
+      pinCourt: 'Badminton court',
+      pinArcade: 'Bình Minh Arcade',
+      pinBoard: 'Notice board',
+      walkPast: 'stroll past',
+      metres: (distance: number) => `${distance} m`,
+      groups: { food: 'Food', shop: 'Shops', play: 'Play', nature: 'Nature', home: 'Home', sport: 'Sport' } as Record<'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport', string>,
+    },
+    awake: 'Awake',
+    sessionSport: 'Sports area',
+    sessionStage: 'Bình Minh Stage',
+    xuBalance: (xu: number) => `Xu balance ${xu}`,
+    price: (price: number) => `${price} Xu`,
+    notEnough: 'Not enough Xu',
+    talk: 'Talk',
+    board: 'Notice board',
+    wish: 'Make a wish (1 Xu)',
+    wishCost: 'Need 1 Xu to drop a wish into the pond.',
+    arcadeAria: 'Arcade games',
+    arcadeTitle: 'Arcade games',
+    smashTitle: 'Smash practice',
+    smashHint: 'Tap when the ring enters the green zone',
+    smashGo: 'Smash!',
+    stageTitle: 'Bình Minh Stage',
+    stageHint: (beat: number, total: number) => `Beat ${beat}/${total} · tap inside the green zone`,
+    stageGo: 'On the beat',
+    dialogue: (name: string) => `Talk to ${name}`,
+    giveBread: 'Give Bà Sáu the bánh mì',
+    eat: 'Eat',
+    next: 'Next',
+    close: 'Close',
+    toast: {
+      garden: 'Cheer loudly for the elders!',
+      kite: 'The kite flies high!',
+      busWait: 'Waiting for the bus…',
+      busArrived: 'The bus rolls past… and stops. Get on!',
+      cooldown: 'Wait a moment',
+      harvest: (xu: number) => `Harvested vegetables +${xu} Xu`,
+      stage: (hits: number, total: number, xu: number) => `Stage: ${hits}/${total} beats · +${xu} Xu`,
+      thanks: 'Bà Sáu says thanks for the bánh mì',
+    },
+    stamps: {
+      entry: 'Stamp Book',
+      title: 'Bình Minh Stamp Book',
+      count: (have: number, total: number) => `${have}/${total} stamps`,
+      hint: 'Try every corner of town to fill the book.',
+      reward: (xu: number) => `Fill all 8 stamps for ${xu} Xu.`,
+      rewarded: (xu: number) => `Reward received: ${xu} Xu`,
+      names: { shop: 'Shop', eat: 'Eat', visit: 'Visit', race: 'Race', flower: 'Flower', kite: 'Kite', fish: 'Fish', wish: 'Wish' } as Record<string, string>,
+      found: (name: string) => `New stamp: ${name}`,
+      full: (xu: number) => `Stamp Book complete! +${xu} Xu`,
+      slotAria: (name: string, got: boolean) => `${name}: ${got ? 'stamped' : 'not yet'}`,
+    },
+    questCompleteToast: (xu: number) => `A day in Bình Minh complete · +${xu} Xu`,
+    questDone: 'A day in Bình Minh complete',
+    questIdle: 'A day in Bình Minh',
+    beats: (hits: number, total: number) => `${hits}/${total} beats`,
+    stops: {
+      nursing: { label: 'Nursing home', pill: 'Visit the elders', tagline: 'Visit the home' },
+      race: { label: 'Wheelchair race track', pill: 'Race with the elders', tagline: 'Start a race at the arena' },
+      grocery: { label: 'Grocery', pill: 'Buy goods', tagline: 'Shopping' },
+      pho: { label: 'Cô Ba’s pho shop', pill: 'Order pho', tagline: 'Eat pho' },
+      square: { label: 'Square', pill: 'Notice board', tagline: 'A day in Bình Minh' },
+      garden: { label: 'Little square', pill: 'Cheer the race', tagline: 'A spot to watch the sky race' },
+      park: { label: 'Park', pill: 'Fly a kite', tagline: 'Play in the park' },
+      'ba-sau': { label: 'Bà Sáu', pill: 'Talk', tagline: '' },
+      'ong-tu': { label: 'Ông Tư', pill: 'Talk', tagline: '' },
+      bin: { label: 'Bin', pill: 'Talk', tagline: '' },
+      'chi-che': { label: 'Chị bán chè', pill: 'Talk', tagline: '' },
+      bus: { label: 'Bus stop', pill: 'Wait for the bus', tagline: 'Bình Minh bus' },
+      cho: { label: 'Bình Minh market', pill: 'Buy goods', tagline: 'Market at the top of the street' },
+      'am-thuc': { label: 'Food street', pill: 'Buy food', tagline: 'Hot food' },
+      'the-thao': { label: 'Sports area', pill: 'Practise smashes', tagline: 'Outdoor practice court' },
+      'vuon-rau': { label: 'Vegetable garden', pill: 'Harvest vegetables', tagline: 'Garden behind the home' },
+      'khu-dan-cu': { label: 'Neighbourhood', pill: 'Walk the street', tagline: 'Bình Minh houses' },
+      'san-khau': { label: 'Stage', pill: 'Go on stage', tagline: 'Music and dancing' },
+      'co-lan': { label: 'Cô Lan', pill: 'Talk', tagline: '' },
+      'chu-bay': { label: 'Chú Bảy', pill: 'Talk', tagline: '' },
+      'cu-an': { label: 'Dining table', pill: 'Pull up a chair', tagline: 'Lunch at the home' },
+      'cu-tap': { label: 'Tai chi corner', pill: 'Join the stretches', tagline: 'Morning exercise' },
+      'cu-che': { label: 'Tea corner', pill: 'Hear the gossip', tagline: 'Tea and news' },
+    } as Record<CityStop, StopCopy>,
+    items: {
+      'nuoc-cam': 'Orange juice',
+      'banh-mi': 'Bánh mì',
+      grip: 'Badminton grip',
+      'keo-ba': 'Sweets for grandma',
+      'cam-sanh': 'Sành oranges',
+      'xoai': 'Mangoes',
+      'hoa-cuc': 'Chrysanthemums',
+      'keo-dua': 'Coconut candy',
+      'banh-mi-stall': 'Bánh mì',
+      che: 'Chè',
+      'nuoc-mia': 'Sugarcane juice',
+    } as Record<string, string>,
+    pho: {
+      bo: { name: 'Beef pho', gossip: 'Cô Ba: the beef is fresh today.' },
+      ga: { name: 'Chicken pho', gossip: 'Cô Ba: free-range chicken, you know.' },
+      'dac-biet': { name: 'Special pho', gossip: 'Cô Ba: the special bowl really fills you up.' },
+    } as Record<PhoChoice, PhoCopy>,
+    npc: {
+      'anh-ti': { name: 'Anh Tí', lines: ['Buy anything you like, as long as you have Xu.', 'The bánh mì is fresh out of the oven.'] },
+      'co-ba': { name: 'Cô Ba', lines: ['The pho is piping hot, eat it while it is.', 'Everyone praised the broth today.'] },
+      may: { name: 'Mây', lines: ['Sit here and watch the street, it is lovely.', 'Iced milk coffee, just how you like it?'] },
+      'ba-sau': { name: 'Bà Sáu', lines: ['The bánh mì smells lovely, thank you dear.', 'I used to be good at badminton too.'] },
+      'cu-hung': { name: 'Cụ Hùng', lines: ['Sitting in the sun is all the fun I need.', 'Have you heard the story about Ông Tư?'] },
+      'ong-tu': { name: 'Ông Tư', lines: ['Check! ... Ah, you got away.', 'Play a round of chess with me?'] },
+      bin: { name: 'Bin', lines: ['Help me kick the ball!', 'I am the fastest runner in the neighbourhood.'] },
+      'chi-che': { name: 'Chị bán chè', lines: ['Lotus chè is refreshing, come and have some.', 'My cart goes slowly, keep up.'] },
+      keeper: { name: 'Anh Tuấn', lines: ['Time the smash right and it flies far.', 'Join me for table tennis when you are free.'] },
+      'co-lan': { name: 'Cô Lan', lines: ['This neighbourhood is lively every afternoon.', 'Come by my house for tea.'] },
+      'chu-bay': { name: 'Chú Bảy', lines: ['I just fixed the roof again.', 'My cat has run off again.'] },
+      'cu-an': {
+        name: 'Cụ Bảy',
+        lines: ['Slurp! Seven bowls in and I am still hungry.', 'Somebody sneaked the last dumpling. I saw nothing.'],
+        action: 'Slurp along',
+        after: 'Bảy slurps in perfect rhythm and the whole table joins in.',
+      },
+      'cu-tap': {
+        name: 'Cụ Chín',
+        lines: ['Breathe in... now push the air, very slowly.', 'My knees are still holding. Tai chi works miracles.'],
+        action: 'Copy the pose',
+        after: 'You push the air slowly. Chín nods: not bad for a beginner.',
+      },
+      'cu-che': {
+        name: 'Cụ Năm',
+        lines: ['Did you hear about Ông Tư and his chess piece?', 'Pull up a stool: the tea is hot and the news is hotter.'],
+        action: 'Lean in for the scoop',
+        after: 'Năm lowers her voice: and then he... no, not yet.',
+      },
+    } as Record<NpcId, NpcCopy>,
+    quests: {
+      bread: 'Buy a bánh mì on the food street',
+      deliver: 'Bring the bánh mì to Bà Sáu',
+      kite: 'Fly a kite in the park',
+      harvest: 'Harvest vegetables in the garden',
+      stage: 'Keep the beat on stage',
+      market: 'Shop at Bình Minh market',
+      sport: 'Smash the shuttle in the sports area',
+      race: 'Race a wheelchair with the elders',
+    } as Record<QuestStepId, string>,
+    greeting: {
+      anhTi: ['You again! What are you buying today?', 'Spend your Bình Minh Xu, or save them up.', 'Cô Ba just cooked pho, it smells wonderful.'],
+      market: ['The morning market is so lively!', 'The sành oranges were just picked.'],
+      food: ['Have you eaten yet, dear?', 'Sugarcane juice is so cooling, drink up.'],
+    },
+    wishes: [
+      'I wish tomorrow were as lovely as today.',
+      'I wish Cô Ba would talk a little less... no, keep talking.',
+      'I wish Sóng the cat would sit still.',
+      'I wish the Xu in my pocket would multiply.',
+    ],
+    smash: ['Sweet smash!', 'What a powerful smash!', 'Right on the drop point!'],
+    smashMiss: 'Missed, try again!',
+    crowd: ['The crowd claps!', 'Wonderful!', 'Keep going!'],
+    beatMiss: 'Off the beat!',
+  },
+
+  // --- Club rooms ----------------------------------------------------------
+  club: {
+    room: 'Club Room',
+    open: 'Club Room',
+    copyAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Copy invite link`,
+    reconnecting: 'Reconnecting…',
+    chip: (code: string) => `Room ${code}`,
+    chipAria: (code: string, count: number, max: number) => `Room ${code} · ${count}/${max}. Open room`,
+    inviteCopied: 'Invite link copied',
+    copyPrompt: 'Copy this invite link',
+    leave: 'Leave',
+    close: 'Close',
+    join: 'Join',
+    create: 'Create',
+    displayName: 'Display name',
+    nameHint: '2–16 characters',
+    roomCode: 'Room code',
+    codeHint: '4–6 characters',
+    joinRoom: 'Join room',
+    createRoom: 'Create room',
+    connecting: 'Connecting…',
+    connectFailed: 'Cannot connect to the club. Try again.',
+    errors: {
+      INVALID_NAME: 'Enter a display name with 2 to 16 characters.',
+      INVALID_CODE: 'Enter a 4 to 6 character room code (no I, O, 0 or 1).',
+      NAME_TAKEN: 'That name is taken. Try another.',
+      ROOM_FULL: 'This room is full (8/8).',
+      ROOM_NOT_FOUND: 'Room not found. Check the code or create a room.',
+      RATE_LIMITED: 'Too many requests. Try again shortly.',
+    },
+  },
+
+  // --- Endless Abyss -------------------------------------------------------
+  endless: {
+    title: 'Endless Abyss',
+    lockedCta: 'Clear 120 to unlock',
+    lockedHint: 'Clear Stage 120 with at least 1★ to unlock Endless Abyss.',
+    thisWeek: 'This week',
+    weekLabel: (week: string) => `Week ${week}`,
+    resetAt: (localTime: string) => `Resets ${localTime} (local)`,
+    rulesNote: 'Assist off · No stars',
+    personalBest: 'Personal best',
+    weeklyBest: 'Weekly best',
+    noRecord: '—',
+    bestLine: (score: number, wave: number) => `${score} · W${wave}`,
+    rodHeading: 'Select unlocked rod (locked for run)',
+    lockedRod: 'Locked rod',
+    start: 'Start',
+    close: 'Close',
+    wave: (n: number) => `Wave ${n}`,
+    waveCompact: (n: number) => `W${n}`,
+    score: (n: number | string) => `Score ${n}`,
+    scoreAria: (n: number) => `Score ${n}`,
+    heartsAria: (left: number, max: number) => `${left} of ${max} hearts`,
+    newRecordBadge: 'NEW BEST!',
+    phaseNames: {
+      build: 'Build',
+      peak: 'Peak',
+      ease: 'Ease',
+      rest: 'Rest',
+    },
+    phaseShort: (idx: number, total: number) => `${idx}/${total}`,
+    restCountdown: (sec: string) => `Rest · ${sec}s`,
+    restNext: (region: string, boss: string) => `Next: ${region} · ${boss}`,
+    recoverChoice: 'Recover +1',
+    refillChoice: 'Refill',
+    fullChoice: 'Full',
+    transitioning: 'Next phase…',
+    resumingIn: (sec: number) => `Resuming in ${sec}s…`,
+    liftFinger: 'Release touch to cast',
+    phaseCleared: (pts: number) => `Phase clear +${pts}`,
+    phaseFailedHeart: 'Missed goal · −1 ♥',
+    pause: 'Paused',
+    weekCodeLabel: 'Week code',
+    endRun: 'End run',
+    endRunConfirm: 'Confirm end run?',
+    endRunCancel: 'Keep playing',
+    continueBtn: 'Continue',
+    runOver: 'Run over',
+    waveReached: 'Wave reached',
+    wavesCompleted: 'Full 3-phase waves',
+    bossesDefeated: 'Bosses defeated',
+    stopReasonLabel: 'Reason',
+    stopReasons: {
+      hearts: 'Out of hearts',
+      ended: 'Ended run',
+    },
+    rodUsed: 'Rod',
+    newBadge: 'New!',
+    notSaved: 'Not saved',
+    retrySave: 'Retry save',
+    retry: 'Retry',
+    changeRod: 'Change rod',
+    home: 'Home',
+    weekRolledOver: 'A new week started. Confirm setup for the new week.',
+  },
+
+  // --- GTA V shell HUD, map, wheel, and stingers ---------------------------
+  gta: {
+    mapTag: 'MAP',
+    trackTag: 'TRACK',
+    northShort: 'N',
+    interactKey: 'E',
+    radarAria: 'Open full Bình Minh City map',
+    radarExpandAria: 'Expand city radar',
+    radarShrinkAria: 'Collapse city radar',
+    trackRadarAria: 'Grand Prix track radar',
+    boughtFeed: (item: string, price: number) => `Bought ${item} · -${price} Xu`,
+    legendQuest: 'QUEST',
+    legendCourt: 'COURT',
+    legendRace: 'RACE',
+    waypointCta: 'Waypoint',
+    selectedLabel: 'Selected',
+    activeQuestTag: 'ACTIVE QUEST',
+    tapBlipHint: 'Tap a blip to set a waypoint',
+    resumeHint: 'ESC · Resume',
+    pauseHeading: 'Bình Minh City',
+    mapAria: 'Interactive Bình Minh City 2D map',
+    playerMarkerAria: 'Your position',
+    courtPinLabel: 'Badminton Singles Gate',
+    wheelButton: 'Wheel',
+    wheelAria: 'Open quick activity wheel',
+    menuButton: 'Menu',
+    starsAria: (earned: number, total: number) => `City rank: ${earned} of ${total} stamps`,
+    wheelTitle: 'Activity Wheel',
+    wheelHint: 'Tap a slice to go · ESC to close',
+    wheelCloseAria: 'Close activity wheel',
+    slices: {
+      quickPlay: { label: 'Quick Play', kicker: 'COURT', ready: 'Ship Court · Instant' },
+      race: { label: 'Race', kicker: 'GRAND PRIX', ready: 'Start line' },
+      fishing: { label: 'Fishing', kicker: 'SUNSET CATCH', ready: 'Harbor Pier' },
+      map: { label: 'City Map', kicker: 'GPS', ready: '23 stops' },
+      studio: { label: 'Studio', kicker: 'AVATAR', ready: 'Outfit & gear' },
+      stamps: { label: 'Stamps', kicker: 'CITY RANK', ready: 'View stamp book' },
+    },
+    wheelQuestCount: (step: number, total: number) => `${step}/${total} quest`,
+    wheelQuestDone: 'Quest complete',
+    missionPassed: 'Mission Passed',
+    stampEarned: 'Stamp Earned',
+    questComplete: 'Quest Complete',
+    matchWon: 'Match Won',
+    matchOut: 'Out',
+    newRecord: 'New Record',
+    tapToSkip: 'Tap anywhere to skip',
+    districts: {
+      ship: { name: 'Ship Court', sub: 'Harbor Deck' },
+      club: { name: 'Badminton Club', sub: 'Indoor Arena' },
+      plaza: { name: 'Club Plaza', sub: 'Waterfront' },
+      street: { name: 'Bình Minh Street', sub: 'Coastal District' },
+      square: { name: 'Bình Minh Square', sub: 'Town Center' },
+      arena: { name: 'Grand Prix Arena', sub: 'Circuit Bowl' },
+      west: { name: 'West Quarter', sub: 'Market & Stage' },
+    },
+    pauseShort: 'Pause',
+    sfxShort: 'SFX',
+    mutedShort: 'Mute',
+    rearShort: 'Rear',
+    boostLabel: 'BOOST',
+    boostReady: 'READY',
+    boostActive: 'ACTIVE',
+    rankOf: (place: number, total: number) => {
+      const ord = place === 1 ? '1ST' : place === 2 ? '2ND' : place === 3 ? '3RD' : `${place}TH`
+      return `${ord} / ${total}`
+    },
+    rankOrdinal: (place: number) => (place === 1 ? '1ST' : place === 2 ? '2ND' : place === 3 ? '3RD' : `${place}TH`),
+    lapLabel: (lap: number, total: number) => `LAP ${lap}/${total}`,
+  },
+}
+
+export type Copy = Widen<typeof en>
+
+// English ships in the entry chunk; Vietnamese lives in i18n.vi.ts and is
+// registered only when the player picks it, so English-only visitors never
+// download the other dictionary.
+let vietnamese: Copy | undefined
+export const copyFor: Record<Locale, Copy> = { en, vi: en }
+
+export function localeLoaded(locale: Locale): boolean {
+  return locale === defaultLocale || vietnamese !== undefined
+}
+
+export function registerCopy(locale: Locale, copy: Copy) {
+  if (locale !== 'vi') return
+  vietnamese = copy
+  copyFor.vi = copy
+}
+
+export async function loadCopy(locale: Locale): Promise<Copy> {
+  if (locale === defaultLocale) return en
+  if (!vietnamese) {
+    const { vi } = await import('./i18n.vi')
+    registerCopy('vi', vi)
+  }
+  return vietnamese!
+}
+
+export type PvpServerError = {
+  code: string
+  message: string
+  reason?: string
+}
+
+// Server errors are stored by code and rendered in the active locale. Unknown
+// codes and free-form parser text keep the server's English sentence.
+export function pvpServerErrorText(error: PvpServerError, text: Copy = copyFor[defaultLocale]): string {
+  const copy = text.pvp.serverErrors
+  switch (error.code) {
+    case 'rate_limited': {
+      const closed = error.reason !== undefined
+        ? error.reason === 'closed'
+        : error.message === en.pvp.serverErrors.rateLimitedClosed
+      return closed ? copy.rateLimitedClosed : copy.rateLimited
+    }
+    case 'room_not_found':
+    case 'room_full': {
+      const roomCode = /^Room ([A-Z0-9]{1,8}) (?:was not found|is full)\.$/.exec(error.message)?.[1]
+      if (!roomCode) return error.message
+      return error.code === 'room_not_found' ? copy.roomNotFound(roomCode) : copy.roomFull(roomCode)
+    }
+    case 'not_in_room':
+      return copy.notInRoom
+    case 'already_in_room':
+      return copy.alreadyInRoom
+    case 'invalid_state': {
+      const rematch = error.reason !== undefined
+        ? error.reason === 'rematch'
+        : error.message === en.pvp.serverErrors.rematchAfterMatch
+      return rematch ? copy.rematchAfterMatch : copy.notReady
+    }
+    default:
+      return error.message
+  }
+}
+
+export function arcadeEndText(end: string, text: Copy = copyFor[defaultLocale]): string {
+  const copy = text.arcade.serverEnd as Record<string, string>
+  return Object.hasOwn(copy, end) ? copy[end] : end
+}
+
+export type ArcadeStatus =
+  | ''
+  | { kind: 'connecting' | 'reconnecting' | 'connectionLost' }
+  | { kind: 'end'; text: string }
+  | { kind: 'error'; code: string; message: string; reason?: string }
+
+export function arcadeStatusText(status: ArcadeStatus, text: Copy = copyFor[defaultLocale]): string {
+  if (!status) return ''
+  if (status.kind === 'end') return arcadeEndText(status.text, text)
+  if (status.kind === 'error') return pvpServerErrorText(status, text)
+  return text.arcade[status.kind]
+}
+
+export function clubErrorText(code: string, fallback: string, text: Copy = copyFor[defaultLocale]): string {
+  const copy = text.club.errors as Record<string, string>
+  return Object.hasOwn(copy, code) ? copy[code] : fallback
+}

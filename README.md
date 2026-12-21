@@ -86,7 +86,7 @@ Mở URL Vite hiển thị (mặc định `http://localhost:5173/`). Chơi đơn
 
 - `?quality=1` .. `3`: Ép mức hạ chất lượng đồ họa của performance governor.
 - `?courtArchitecture=original`: Dùng kiến trúc sân dựng bằng code thay cho model Forma.
-- `?lobbyAvatar=human` / `?lobbyAvatar=duck` và `?lobbyClose=1`: Chỉ hoạt động ở `npm run dev` để so sánh nhân vật sảnh (`docs/ASSETS.md`).
+- `?lobbyAvatar=duck` và `?lobbyClose=1`: Chỉ hoạt động ở `npm run dev` để so sánh nhân vật sảnh (`docs/ASSETS.md`).
 
 ## Cấu trúc thư mục
 
@@ -100,13 +100,13 @@ badminton-arcade/
 │   ├── ASSETS.md             # Nguồn asset CC0, ghi chú đóng gói & điều khoản nhân vật
 │   ├── QA-MOC-3.md           # Kịch bản QA deterministic qua browser console
 │   └── FORMA-STEP-*.md       # Tài liệu đối chiếu & kiểm thử pipeline Forma
-├── public/                   # Asset tĩnh (.glb.gz, favicon)
+├── public/                   # Favicon
 ├── scripts/                  # Script Python/Node xử lý model Forma & Plumberry
 └── src/
     ├── App.tsx, ShotReview.tsx, style.css   # Giao diện React & HUD tiếng Việt
     ├── game.ts, rally.ts, feel.ts, stroke.ts, walkmap.ts, outdoor.ts, gripQuest.ts, joystick.ts, courtGesture.ts, courtClock.ts, perf.ts
     │                                        # Logic thuần (không phụ thuộc Babylon/DOM)
-    ├── court.ts, lobby.ts, gym.ts, venue.ts, courtyard.ts, walkway.ts, sunsetSky.ts, courtArchitecture.ts, athlete.ts, rigged.ts, shuttle.ts, shuttleFire.ts, audio.ts
+    ├── court.ts, lobby.ts, gym.ts, venue.ts, courtyard.ts, walkway.ts, sunsetSky.ts, courtArchitecture.ts, athlete.ts, shuttle.ts, shuttleFire.ts, audio.ts
     │                                        # Lớp dựng cảnh & vòng lặp Babylon.js
     ├── *.hot.ts                             # Code chạy mỗi frame (bị cấm cấp phát bởi hot.test.ts)
     └── *.test.ts                            # Bộ kiểm thử Vitest (gồm hot.test.ts & stroke.test.ts)
