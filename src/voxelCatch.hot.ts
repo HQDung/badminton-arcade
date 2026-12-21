@@ -1,7 +1,7 @@
 import { fishingWidth, rodX, type FishingRun } from './fishing.hot'
 
 export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, time: number, skyScale: number,
-  shoreLift: number, surface: number, jokeAge: number, reduced: boolean, gripX = 264) {
+  shoreLift: number, surface: number, jokeAge: number, reduced: boolean, gripX = 264, corgi?: HTMLCanvasElement) {
   ctx.fillStyle = '#fff5bd'
   for (let i = 0; i < 14; i++) {
     const x = (19 + i * 113) % fishingWidth
@@ -33,33 +33,26 @@ export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, tim
   ctx.save()
   ctx.translate(Math.min(53 * zoom, space / 2), surface - (16 + jump) * artScale)
   ctx.scale(catScale, Math.min(catScale, artScale))
-  const wag = Math.round(5 * Math.sin(time * 3))
-  ctx.fillStyle = '#49304a'
-  ctx.fillRect(-21, -9, 20, 9)
-  ctx.fillRect(-24, -21 + wag, 9, 16 - wag)
-  ctx.fillRect(-9, -25, 33, 25)
-  ctx.fillRect(-3, -40, 31, 24)
-  ctx.fillRect(-3, -46, 8, 8)
-  ctx.fillRect(20, -46, 8, 8)
-  ctx.fillStyle = '#f89646'
-  ctx.fillRect(-21, -19 + wag, 4, 15 - wag)
-  ctx.fillRect(-19, -7, 16, 5)
-  ctx.fillRect(-6, -22, 27, 19)
-  ctx.fillRect(0, -37, 25, 19)
-  ctx.fillRect(0, -43, 4, 7)
-  ctx.fillRect(21, -43, 4, 7)
-  ctx.fillStyle = '#ffedbe'
-  ctx.fillRect(9, -27, 16, 8)
-  ctx.fillRect(10, -17, 9, 14)
-  ctx.fillRect(-5, -6, 9, 4)
-  ctx.fillRect(15, -6, 9, 4)
-  ctx.fillStyle = '#392540'
-  const eye = time % 3.4 > 3.25 ? 2 : 6
-  ctx.fillRect(7, -32, 4, eye)
-  ctx.fillRect(20, -32, 4, eye)
-  ctx.fillRect(14, -26, 4, 3)
-  ctx.fillStyle = '#ee5463'
-  ctx.fillRect(0, -18, 21, 4)
+  if (corgi) ctx.drawImage(corgi, -31, -52, 62, 52)
+  else {
+    // Short-legged, upright-eared corgi fallback, anchored on the same boards.
+    ctx.fillStyle = '#e9a34e'
+    ctx.fillRect(-24,-25,43,19)
+    ctx.fillRect(0,-40,25,30)
+    ctx.fillRect(0,-49,7,12)
+    ctx.fillRect(18,-49,7,12)
+    ctx.fillRect(-21,-9,9,9)
+    ctx.fillRect(9,-9,9,9)
+    ctx.fillStyle = '#fff0cd'
+    ctx.fillRect(7,-27,19,12)
+    ctx.fillRect(9,-16,9,12)
+    ctx.fillStyle = '#30243f'
+    ctx.fillRect(5,-33,4,4)
+    ctx.fillRect(20,-33,4,4)
+    ctx.fillRect(15,-25,5,3)
+    ctx.fillStyle = '#ff7899'
+    ctx.fillRect(16,-21,5,7)
+  }
   ctx.restore()
   if (cheering && jokeAge < 640) {
     const size = Math.max(0, 8 * (1 - t))

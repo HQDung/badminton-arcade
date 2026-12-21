@@ -1,3 +1,4 @@
+import { sunsetText } from './sunsetLocale'
 import { stageNumber } from './adventure'
 import { rodPassiveInfo } from './fishingRods'
 import type { Slot } from './fishingPowers.hot'
@@ -381,25 +382,25 @@ export function adventureHudSnapshot(run: FishingRun, lang: FishingLang = curren
   }
 
   const phaseIndex: 1 | 2 | 3 = run.cleanBeats < 2 ? 1 : run.cleanBeats < 4 ? 2 : 3
-  const stageGoalText = run.stage === 30 ? t.stage30Goal : (stage?.goal ?? '')
+  const stageGoalText = run.stage === 30 ? t.stage30Goal : sunsetText(stage?.goal ?? '', lang)
   const stripGoal = stage?.boss
     ? t.pulls(run.cleanBeats, pulls)
     : `${stageGoalText} · ${pondCount(run)}/${stage?.target ?? 0}`
   let stripPhase = ''
   if (run.stage === 100) {
-    stripPhase = `${stage?.name} · ${t.phases100[phaseIndex - 1]}`
+    stripPhase = `${sunsetText(stage?.name ?? '', lang)} · ${t.phases100[phaseIndex - 1]}`
   } else if (run.stage === 120) {
-    stripPhase = `${stage?.name} · ${t.phases120[phaseIndex - 1]}`
+    stripPhase = `${sunsetText(stage?.name ?? '', lang)} · ${t.phases120[phaseIndex - 1]}`
   } else if (stage?.boss) {
     const p = v ? translateBossPhase(bossPhase(run), lang) : ''
-    stripPhase = p ? `${stage.name} · ${p}` : stage.name
+    stripPhase = p ? `${sunsetText(stage.name, lang)} · ${p}` : sunsetText(stage.name, lang)
   } else if (stage) {
-    stripPhase = run.endless ? stage.name : `${stageNumber(run.stage)}. ${stage.name}`
+    stripPhase = run.endless ? sunsetText(stage.name, lang) : `${stageNumber(run.stage)}. ${sunsetText(stage.name, lang)}`
   }
 
   const icon = tone === 'release' ? '✋' : tone === 'hold' || tone === 'warn' ? '✊' : tone === 'tap' || tone === 'rescue' ? '👆' : '🎣'
   const beat = run.beats + 1
-  const subText = secondary || (stage?.boss ? `${stage.name} · ${beat}` : stageGoalText)
+  const subText = secondary || (stage?.boss ? `${sunsetText(stage.name, lang)} · ${beat}` : stageGoalText)
 
   return {
     lang,

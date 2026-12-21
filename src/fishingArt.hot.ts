@@ -282,7 +282,7 @@ function loaded(image: Atlas) {
   return 'naturalWidth' in image ? image.naturalWidth : image.width
 }
 
-export type FishingArt = { light: HTMLCanvasElement; shore: Atlas; sea: Atlas; fish: Atlas; voxel?: boolean; angler?: HTMLCanvasElement }
+export type FishingArt = { light: HTMLCanvasElement; shore: Atlas; sea: Atlas; fish: Atlas; voxel?: boolean; angler?: HTMLCanvasElement; corgi?: HTMLCanvasElement }
 const atlasRows = { minnow: 0, puffer: 1, gold: 2, boot: 3, grouper: 4, balloon: 5, tuna: 6, whale: 7, shark: 8 }
 
 function paintAtlasFish(ctx: CanvasRenderingContext2D, art: FishingArt, kind: Fish['kind'],
@@ -864,7 +864,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       brace, seated ? undefined : rig?.gripX, celebrating, jokeAge, has5aSky, art.angler, reduced, actors, lowQuality)
     ctx.restore()
   }
-  if (art.voxel && !has5aSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX)
+  if (art.voxel && !has5aSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX, art.corgi)
   if (!has5aSky && loaded(art.light)) {
     zoomShore(ctx, skyScale)
     ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
@@ -1615,7 +1615,7 @@ function paintCrane(ctx: CanvasRenderingContext2D, x: number, y: number, scale: 
 
 // Crop just the head so limbs can move independently of the seated sprite.
 function anglerHead(ctx: CanvasRenderingContext2D, shore: Atlas | null, voxel = false) {
-  const v7 = (shore as (Atlas & { angler?: HTMLCanvasElement }) | null)?.angler
+  const v7 = (shore as (Atlas & { angler?: HTMLCanvasElement; corgi?: HTMLCanvasElement }) | null)?.angler
   if (v7) {
     ctx.drawImage(v7, 96, 6 * 240 + 66, 118, 74, -30, -46, 59, 37)
   } else if (shore) {

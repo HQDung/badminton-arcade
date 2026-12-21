@@ -23,6 +23,9 @@ export type SpeciesGuideEntry = {
 }
 
 const en = {
+  preparing: 'Preparing the fishing spot…',
+  undiscoveredCoast: 'Undiscovered coast',
+  revealCoastStage: 'Clear this stage to reveal the species.',
   tagline: 'One tap to cast · Hold & release to land giants',
   buttons: {
     play: 'Play',
@@ -328,7 +331,7 @@ const en = {
       wrongTarget: 'Check the mission bar at the top — only the required species or lit ring counts.',
       bossShort: 'Hold through the green ring until it fills before lifting your finger.',
       bossLate: 'Watch the amber flash and ring near the boss — let go immediately when it turns red.',
-      bossRehook: 'Follow the rising bubbles when the boss dives, then tap the glowing ring within 5s.',
+      bossRehook: 'Follow the rising bubbles when the boss dives, then tap the glowing ring within 5s. With twins, choose the ringed fish, not the pale decoy.',
     } as Record<Exclude<LossReasonKey, 'fallback'>, string>,
     newSpeciesTitle: 'New species discovered!',
   },
@@ -408,6 +411,9 @@ const en = {
 }
 
 const vi: typeof en = {
+  preparing: 'Đang chuẩn bị hồ câu…',
+  undiscoveredCoast: 'Vùng biển chưa khám phá',
+  revealCoastStage: 'Vượt màn này để khám phá loài cá.',
   tagline: 'Chạm một nhịp để câu · Giữ–nhả thắng cá khổng lồ',
   buttons: {
     play: 'Chơi',
@@ -713,7 +719,7 @@ const vi: typeof en = {
       wrongTarget: 'Xem dòng nhiệm vụ ở trên cùng — chỉ cá đúng loại hoặc đúng vòng điều kiện mới tính.',
       bossShort: 'Giữ đến khi vòng xanh quanh boss đầy hẳn rồi mới nhấc tay.',
       bossLate: 'Canh nhịp chớp vàng và vòng đỏ ngay cạnh boss — nhả tay ngay khi đổi đỏ.',
-      bossRehook: 'Nhìn bọt nổi lúc boss lặn để đón điểm trồi, rồi chạm thẳng vào vòng trong 5s.',
+      bossRehook: 'Nhìn bọt nổi lúc boss lặn để đón điểm trồi, rồi chạm thẳng vào vòng trong 5s. Khi có hai cá, chọn cá có vòng sáng, bỏ qua cá mồi nhạt màu.',
     },
     newSpeciesTitle: 'Phát hiện loài mới!',
   },

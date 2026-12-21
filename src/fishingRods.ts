@@ -72,3 +72,11 @@ export function nextRod(pond: readonly number[], count: number) {
   const base = `${rods[i]} · ${count}/${needed} reward stages`
   return stageNum > 0 ? `${base} · Stage ${stageNum}` : base
 }
+
+// Legacy rewards and out-of-order badges must use the same count as gear().
+export function rodUnlockStage(pond: readonly number[], count: number, skin: number) {
+  const needed = rodRequirements[skin]
+  if (needed === undefined || count >= needed) return 0
+  const pending = rewardStages.filter(id => !pond[id - 1])
+  return pending[Math.min(pending.length - 1, needed - count - 1)] ?? 0
+}

@@ -467,6 +467,7 @@ export function createLagoon(onRestore?: () => void) {
       scene: Scene
       material: ShaderMaterial
       mesh: Mesh
+      assetFailed?: boolean
       loaded: boolean
       ready: boolean
       lost: boolean
@@ -489,13 +490,14 @@ export function createLagoon(onRestore?: () => void) {
         } else if (run.voyage && !loading) {
           loading = true
           void loadVoyage(scene, material, abort.signal).then(result => {
-            if (!result || abort.signal.aborted) return
+            if (abort.signal.aborted) return
+            if (!result) { pass.assetFailed = true; return }
             models = result
             if (current) pass.select(current)
-          }).catch(() => { loading = false })
+          }).catch(() => { loading = false; pass.assetFailed = true })
         }
       },
-      canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false,
+      canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false, assetFailed: false,
       lost: false, updated: -Infinity, night: false, struggle: false, poseKey: -1,
       dispose() {
         pass.onRestore = undefined
@@ -529,13 +531,14 @@ export function createLagoon(onRestore?: () => void) {
         return await loadSchool(scene,material,abort.signal,lagoonUrl,{table,forma})
       } catch { return loadSchool(scene,material,abort.signal) }
     })().then(mesh => {
-      if (!mesh || abort.signal.aborted) return
+      if (abort.signal.aborted) return
+      if (!mesh) { pass.assetFailed = true; return }
       pass.mesh.dispose()
       pass.mesh = mesh
       if (mesh.metadata?.fishRig) pass.fishRig=createFishRigRuntime(mesh.metadata.fishRig,idleCanvas,activeCanvas)
       pass.loaded = true
       pass.updated = -Infinity
-    }).catch(() => { /* Keep the procedural school and Canvas items. */ })
+    }).catch(() => { pass.assetFailed = true })
     return pass
   } catch (error) {
     engine.dispose()
