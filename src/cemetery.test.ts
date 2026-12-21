@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { copyFor } from './i18n'
 import {
   cemeteryAtShrine, cemeteryFloatGap, cemeteryFloatLife, cemeteryFloatMax, cemeteryFloatNear,
-  cemeteryFloatReach, cemeteryGateCrossed, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
+  cemeteryFloatReach, cemeteryGateCrossed, cemeteryGateEntered, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryGraveAt, cemeteryIncenseMask, cemeteryLine, cemeteryMistAlpha,
   cemeteryMistFar, cemeteryMistNear, cemeteryPlantReach, cemeteryPlantedFromMask, cemeteryReward,
   cemeteryRewardXu, cemeteryRites, cemeteryRitualGraves, cemeteryShroudAlpha, cemeteryShroudFar, cemeteryShroudNear,
   floatDrift, floatFade, floatsAfloat, floatsWait,
@@ -192,6 +192,14 @@ describe('gloom that settles as you cross the bridge', () => {
     expect(cemeteryGateCrossed(inside, inside - 4, x)).toBe(false)
     // Squeezing past the gate posts, outside the gate mouth, is not a crossing.
     expect(cemeteryGateCrossed(outside, inside, cemeteryGateX + cemeteryGateHalf + 2)).toBe(false)
+  })
+
+  it('marks the step in for the UI fright on the same line, whatever the lane', () => {
+    const outside = cemeteryLand.z1 + 1
+    const inside = cemeteryLand.z1 - 0.6
+    expect(cemeteryGateEntered(outside, inside)).toBe(true)
+    expect(cemeteryGateEntered(inside, outside)).toBe(false)
+    expect(cemeteryGateEntered(inside, inside - 4)).toBe(false)
   })
 })
 

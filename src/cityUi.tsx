@@ -3,13 +3,14 @@ import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import type { NightSound } from './audio'
-import { cemeteryKeeper, cemeteryKeeperSpot, cemeteryLand, cityStops, cityZones, type CityStop, type Point } from './walkmap'
+import { cemeteryKeeperSpot, cemeteryLand, cityStops, cityZones, type CityStop, type Point } from './walkmap'
 import {
-  cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, floatsAfloat, floatsWait,
+  cemeteryAtShrine, cemeteryFloatMax, cemeteryFloatNear, cemeteryGateEntered, floatsAfloat, floatsWait,
   newCemeteryFloats, releaseFloat, type CemeteryFloats,
 } from './cemetery'
+import { paintCemeteryFace } from './cemeteryFace'
 import {
-  abandonPrayer, acceptJob, cemeteryNightGraves, keeperItems, startNight, lightGrave, newNight, nightEmber, nightGraveAt, nightKeep, nightReward,
+  abandonPrayer, cemeteryNightGraves, startNight, lightGrave, newNight, nightEmber, nightGraveAt, nightKeep, nightReward,
   nightSmoke, prayGrave, takeNightIncense, tickNight, touchByGhost, useTalisman, wipeGrave, type NightState,
 } from './cemeteryNight'
 import {
@@ -109,8 +110,6 @@ export function CityUi({
   const keptRef = useRef<number[]>([])
   const [graveAt, setGraveAt] = useState(-1)
   const [atShrine, setAtShrine] = useState(false)
-  const [atKeeper, setAtKeeper] = useState(false)
-  const [keeperOpen, setKeeperOpen] = useState(false)
   const [inSmoke, setInSmoke] = useState(false)
   const [charmHold, setCharmHold] = useState(0)
   const [bite, setBite] = useState(0)
@@ -122,8 +121,12 @@ export function CityUi({
   const prayTimer = useRef(0)
   const [prayHold, setPrayHold] = useState(0)
   const wrongRef = useRef({ seq: 0, grave: -1 })
-  // The keeper speaks once per approach: re-armed after the visitor walks away from him.
-  const keeperArmed = useRef(true)
+  // The gate fright: a full-screen face once per walk in. The count remounts
+  // the overlay so its animation replays on every scare, and the arm latch
+  // keeps the graves quiet until the visitor walks back out to the bridge.
+  const [fright, setFright] = useState(0)
+  const frightArmed = useRef(true)
+  const gatePrevZ = useRef<number | undefined>(undefined)
   // The night starts by itself at the gate. Once it has started (or just ended
   // inside the plot) it stays off until the visitor walks back out to the bridge,
   // so a win or a loss never restarts on the spot.
@@ -174,21 +177,30 @@ export function CityUi({
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
     setNight(stop === 'nghia-trang' ? newNight(keptRef.current) : null)
-    setKeeperOpen(false)
     setBite(0)
     setGraveAt(-1)
     setAtShrine(false)
-    setAtKeeper(false)
     setFloats(newCemeteryFloats())
     setFloatReady(true)
     setFloatNear(false)
+    // A new stop starts a fresh crossing: the fright is armed again.
+    setFright(0)
+    frightArmed.current = true
+    gatePrevZ.current = undefined
   }, [stop])
+
+  // The fright clears itself; the CSS animation runs for about two seconds.
+  useEffect(() => {
+    if (!fright) return
+    const id = window.setTimeout(() => setFright(0), 2400)
+    return () => window.clearTimeout(id)
+  }, [fright])
 
   // The night clock and the prompt both read where the visitor stands: the
   // keeper, the bowl, a grave, the bridge head. Nothing here is modal.
   useEffect(() => {
     if (!chrome || stop !== 'nghia-trang') {
-      setGraveAt(-1); setAtShrine(false); setAtKeeper(false); setFloatNear(false)
+      setGraveAt(-1); setAtShrine(false); setFloatNear(false)
       return
     }
     let last = Date.now()
@@ -204,6 +216,16 @@ export function CityUi({
         if (ticked !== current) { nightRef.current = ticked; setNight(ticked) }
       }
       const live = nightRef.current
+      // The fright at the gate: the moment the visitor steps in from the
+      // bridge, a face fills the screen. It arms again only after they walk
+      // back out, so the graves stay quiet while the night goes on.
+      const prevZ = gatePrevZ.current
+      gatePrevZ.current = at.z
+      if (at.z > cemeteryLand.z1 + 0.5) frightArmed.current = true
+      else if (frightArmed.current && prevZ !== undefined && cemeteryGateEntered(prevZ, at.z)) {
+        frightArmed.current = false
+        setFright((count) => count + 1)
+      }
       // Crossing the gate starts the night by itself: no card, no question.
       // It stays off until the visitor walks back out to the bridge, so a win
       // or a loss inside the plot never restarts on the spot.
@@ -214,12 +236,10 @@ export function CityUi({
         if (begun.state !== live) {
           commitNight(begun.state)
           for (const id of begun.used) onUseRef.current?.(id)
-          setKeeperOpen(false)
         }
       }
       setGraveAt(live ? nightGraveAt(live, at.x, at.z) : -1)
       setAtShrine(cemeteryAtShrine(at.x, at.z))
-      setAtKeeper(Math.hypot(at.x - cemeteryKeeper.x, at.z - cemeteryKeeper.z) <= 3.2)
       setInSmoke(live ? nightSmoke(live, at.x, at.z) : false)
       setFloatNear(cemeteryFloatNear(at.x, at.z))
       const afloat = floatsAfloat(floats, now)
@@ -476,17 +496,6 @@ export function CityUi({
     setNight(next)
   }
 
-  function acceptNow() {
-    const live = nightRef.current
-    if (!live) return
-    const begun = startNight(live, owned)
-    if (begun.state === live) return
-    commitNight(begun.state)
-    for (const id of begun.used) onUse?.(id)
-    setKeeperOpen(false)
-    keeperArmed.current = false
-  }
-
   // The one action pill: its verb follows whatever the visitor stands at.
   function nightAction(): { label: string; run: () => void; disabled?: boolean; hold?: boolean } | null {
     const live = night
@@ -633,13 +642,6 @@ export function CityUi({
           )}
         </>
       )}
-      {pillOpen && stop === 'nghia-trang' && night && night.phase === 'idle' && atKeeper && !keeperOpen && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
-          onClick={() => setKeeperOpen(true)}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{text.city.cemetery.night.talk}</span>
-        </button>
-      )}
       {pillOpen && stop === 'nghia-trang' && (() => {
         const action = nightAction()
         if (action) {
@@ -660,41 +662,15 @@ export function CityUi({
             </button>
           )
         }
-        // Quick Play between the graves: one tap walks to the keeper so the
-        // night can start without hunting for the bridge.
-        return night && night.phase === 'idle' && !atKeeper && !keeperOpen && onQuickPlay && (
+        // Quick Play before the gate: one tap walks in, where the night starts
+        // and the fright plays by itself.
+        return night && night.phase === 'idle' && onQuickPlay && (
           <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={onQuickPlay}>
             <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
             <span className="city-action-verb">{text.lobby.cemeteryPlay}</span>
           </button>
         )
       })()}
-      {chrome && stop === 'nghia-trang' && keeperOpen && night && night.phase === 'idle' && (
-        <div id="city-dialogue-card" className="city-dialogue" role="dialog" aria-modal="false" aria-label={text.city.dialogue(text.city.cemetery.night.keeper)}>
-          <strong>{text.city.cemetery.night.keeper}</strong>
-          <ul className="night-guide">
-            {text.city.cemetery.night.guide.map((line) => <li key={line}>{line}</li>)}
-          </ul>
-          <div className="night-shop" role="group" aria-label={text.city.cemetery.night.keeper}>
-            {keeperItems.map((item) => {
-              const afford = wallet.xu >= item.price
-              return (
-                <button key={item.id} className="night-item" type="button" disabled={!afford} aria-disabled={!afford}
-                  onClick={() => onBuy(item)}>
-                  <span>{itemName(item, text)}{(owned[item.id] ?? 0) > 0 && <b> {text.city.cemetery.night.stock(owned[item.id])}</b>}</span>
-                  <small>{afford ? text.city.price(item.price) : text.city.notEnough}</small>
-                  <small>{text.city.cemetery.night.perks[item.id]}</small>
-                </button>
-              )
-            })}
-          </div>
-          <p className="night-hint">{text.city.cemetery.night.shopHint}</p>
-          <div className="city-dialogue-actions">
-            <button className="primary" type="button" onClick={acceptNow}>{text.city.cemetery.night.begin}</button>
-            <button className="city-talk" type="button" onClick={() => setKeeperOpen(false)}>{text.city.cemetery.night.later}</button>
-          </div>
-        </div>
-      )}
 
       {pillOpen && (isShop || isActivity) && (
         <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
@@ -837,7 +813,28 @@ export function CityUi({
           </div>
         </div>
       )}
+      {fright > 0 && <GateFright key={fright} />}
       {boardSheet}
     </>
+  )
+}
+
+// The gate fright: the keeper's face painted on a canvas stretched over the
+// whole window, animated by CSS. It is decoration, so it never takes a click.
+function GateFright() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    try {
+      const ctx = canvas.current?.getContext('2d')
+      if (ctx) paintCemeteryFace(ctx, 512)
+    } catch {
+      // A headless test render has no 2D canvas; the overlay is decoration only.
+    }
+  }, [])
+  return (
+    <div className="cemetery-fright" aria-hidden="true">
+      <span className="cemetery-fright-flash" />
+      <canvas ref={canvas} width={512} height={512} />
+    </div>
   )
 }

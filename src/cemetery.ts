@@ -111,6 +111,13 @@ export function cemeteryGateCrossed(prevZ: number, z: number, x: number): boolea
   return Math.abs(x - cemeteryGateX) <= cemeteryGateHalf + 0.6 && prevZ > line && z <= line
 }
 
+// The same step in for the UI fright: x does not matter there, only the frame
+// that crosses the line, so the full-screen face and the night start together.
+export function cemeteryGateEntered(prevZ: number, z: number): boolean {
+  const line = cemeteryLand.z1 - cemeteryGateStep
+  return prevZ > line && z <= line
+}
+
 // How deep the gloom of the plot lies, 0..1. It starts at the city foot of the
 // bridge and closes in across the span, full by the gate, so the colours sink
 // as the visitor walks in and lift again as soon as they step back off the

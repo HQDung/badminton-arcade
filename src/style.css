@@ -2359,6 +2359,73 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @keyframes night-pulse { to { transform: scale(1.15); } }
 .arcade[data-reduced="true"] .night-charm, .arcade[data-reduced="true"] .night-ember span { animation: none; }
 .night-vignette { position: absolute; inset: 0; z-index: 7; pointer-events: none; background: radial-gradient(ellipse at center, transparent 45%, #000 100%); transition: opacity 0.6s; }
+/* The fright at the cemetery gate: the keeper's face across the whole window,
+   strobing out of the dark over a red-black flash, then melting away. */
+.cemetery-fright {
+  position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none;
+  background: #000; animation: cemetery-fright-out 2.4s linear forwards;
+}
+.cemetery-fright-flash {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, #96041038 0%, #58000ab8 42%, #120003f5 78%, #000 100%);
+  animation: cemetery-fright-flash 2.4s linear forwards;
+}
+.cemetery-fright canvas {
+  position: absolute; inset: -25%; width: 150%; height: 150%;
+  filter: contrast(1.25) saturate(0.55) brightness(1.08);
+  transform-origin: 50% 46%;
+  animation: cemetery-fright-face 2.4s steps(1, end) forwards;
+}
+@keyframes cemetery-fright-out {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes cemetery-fright-face {
+  0% { opacity: 0; transform: scale(0.32) rotate(-2deg); }
+  6% { opacity: 0; transform: scale(0.4) rotate(-2deg); }
+  10% { opacity: 1; transform: scale(0.55) rotate(1deg); }
+  16% { opacity: 1; transform: scale(0.72) rotate(-1deg); }
+  20% { opacity: 0.1; transform: scale(0.78); }
+  24% { opacity: 1; transform: scale(0.9); }
+  30% { opacity: 0.15; transform: scale(0.95); }
+  34% { opacity: 1; transform: scale(1.15); }
+  42% { opacity: 1; transform: scale(1.28); }
+  46% { opacity: 0.05; transform: scale(1.4); }
+  50% { opacity: 1; transform: scale(1.6); }
+  60% { opacity: 0.9; transform: scale(1.72); }
+  64% { opacity: 0.1; transform: scale(1.85); }
+  68% { opacity: 1; transform: scale(2); }
+  78% { opacity: 1; transform: scale(2.2); }
+  86% { opacity: 0.5; transform: scale(2.4); }
+  100% { opacity: 0; transform: scale(2.9); }
+}
+@keyframes cemetery-fright-flash {
+  0% { opacity: 0; }
+  4% { opacity: 1; }
+  8% { opacity: 0.15; }
+  12% { opacity: 0.95; }
+  18% { opacity: 0.2; }
+  24% { opacity: 0.9; }
+  34% { opacity: 0.25; }
+  42% { opacity: 0.8; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cemetery-fright { animation-duration: 1.8s; }
+  .cemetery-fright-flash { animation: cemetery-fright-flash-calm 1.8s ease-out forwards; }
+  .cemetery-fright canvas { animation: cemetery-fright-face-calm 1.8s ease-out forwards; }
+}
+@keyframes cemetery-fright-face-calm {
+  0% { opacity: 0; transform: scale(0.6); }
+  20% { opacity: 0.95; transform: scale(1.1); }
+  70% { opacity: 0.9; transform: scale(1.5); }
+  100% { opacity: 0; transform: scale(1.7); }
+}
+@keyframes cemetery-fright-flash-calm {
+  0% { opacity: 0; }
+  15% { opacity: 0.7; }
+  100% { opacity: 0; }
+}
 .night-guide { margin: 6px 0 10px; padding-left: 18px; font-size: 14px; line-height: 1.45; color: #d9e8dd; }
 .night-guide li + li { margin-top: 4px; }
 .action-pill[data-hold] { background-image: linear-gradient(90deg, #ffe08a calc(var(--hold, 0) * 100%), transparent 0); background-repeat: no-repeat; }

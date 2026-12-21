@@ -54,7 +54,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cemeteryKeeperSpot, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cemeteryGateIn, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -2162,14 +2162,15 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  // Quick Play for the cemetery night: walk to the footbridge; the keeper waits beyond the gate.
+  // Quick Play for the cemetery night: walk through the gate; the night and the
+  // fright start by themselves on the step in.
   function goCemeteryBridge() {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
-    const travel: Travel = { id: 'goto', label: text.lobby.cemeteryPlay, target: cemeteryKeeperSpot }
+    const travel: Travel = { id: 'goto', label: text.lobby.cemeteryPlay, target: cemeteryGateIn }
     setTrip(travel)
-    game.walkToStop(cemeteryKeeperSpot.x, cemeteryKeeperSpot.z, () => {
+    game.walkToStop(cemeteryGateIn.x, cemeteryGateIn.z, () => {
       setTrip((current) => current === travel ? null : current)
     })
   }
