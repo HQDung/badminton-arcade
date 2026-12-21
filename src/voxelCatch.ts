@@ -1,4 +1,4 @@
-import corgiUrl from './assets/fishing/voxel/corgi.svg?no-inline'
+import corgiUrl from './assets/fishing/voxel/corgi-248.png?no-inline'
 import anglerUrls from './anglerV7Assets'
 import shoreUrl from './assets/fishing/voxel/shore.svg?no-inline'
 import fishUrl from './assets/fishing/voxel/fish.svg?no-inline'
