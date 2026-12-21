@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
+import { canCompleteLobbyWalk, canOpenFishing, requestedOverlays, shellChrome, type ShellOverlay, type ShellState } from './shellUi'
 
 const base: ShellState = { walking: true }
 
 describe('shell overlay rules', () => {
   it('never lets two overlays own the screen at once', () => {
     const flags = [
-      'racePaused', 'raceResult', 'onboard', 'menu', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
+      'racePaused', 'raceResult', 'onboard', 'menu', 'wheel', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
       'nursing', 'fishing', 'shop', 'board',
     ] as const
     const combos: ShellState[] = []
@@ -55,7 +55,7 @@ describe('shell overlay rules', () => {
   })
 
   it('hides the walking chrome while any overlay is open', () => {
-    for (const flag of ['onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
+    for (const flag of ['onboard', 'menu', 'wheel', 'arcade', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp', 'nursing', 'fishing', 'shop', 'board'] as const) {
       const chrome = shellChrome({ ...base, [flag]: true })
       expect(chrome.overlay, flag).not.toBeNull()
       expect(chrome.worldInput, flag).toBe(false)
@@ -126,5 +126,55 @@ describe('shell overlay rules', () => {
   it('does not open a race result while the race is still running', () => {
     expect(requestedOverlays({ walking: true, raceResult: true, raceRunning: true })).toEqual([])
     expect(requestedOverlays({ walking: true, raceResult: true })).toEqual(['raceResult'])
+  })
+
+  it('enforces priority rules for the radial activity wheel', () => {
+    const alone = shellChrome({ walking: true, wheel: true })
+    expect(alone.overlay).toBe('wheel')
+    expect(alone.joystick).toBe(false)
+    expect(alone.pill).toBe(false)
+    expect(alone.worldInput).toBe(false)
+    expect(alone.lobby).toBe(false)
+    expect(shellChrome({ walking: true, menu: true, wheel: true }).overlay).toBe('menu')
+    expect(shellChrome({ walking: true, onboard: true, wheel: true }).overlay).toBe('onboard')
+    expect(shellChrome({ walking: true, racePaused: true, wheel: true }).overlay).toBe('racePause')
+    expect(shellChrome({ walking: true, wheel: true, shop: true, board: true }).overlay).toBe('wheel')
+  })
+
+  it('allows opening fishing only in the clear lobby or while closing the wheel in city view', () => {
+    expect(canOpenFishing(shellChrome(base))).toBe(true)
+    expect(canOpenFishing(shellChrome({ ...base, wheel: true }))).toBe(false)
+    expect(canOpenFishing(shellChrome({ ...base, wheel: true }), { closingWheel: true })).toBe(true)
+    expect(canOpenFishing(shellChrome({ ...base, menu: true }), { closingWheel: true })).toBe(false)
+    expect(canOpenFishing(shellChrome({ ...base, wheel: true, menu: true }), { closingWheel: true })).toBe(false)
+    expect(canOpenFishing(shellChrome({ ...base, raceRunning: true }), { closingWheel: true })).toBe(false)
+    expect(canOpenFishing(shellChrome({ walking: false, wheel: true }), { closingWheel: true })).toBe(false)
+  })
+
+  it('never allows city-only overlays to own the screen while off the walking map', () => {
+    const offWalk = shellChrome({
+      walking: false,
+      stamps: true,
+      wallet: true,
+      wheel: true,
+      raceEntry: true,
+      club: true,
+      nursing: true,
+      fishing: true,
+      shop: true,
+      board: true,
+    })
+    expect(offWalk.overlay).toBeNull()
+    expect(offWalk.requested).toEqual([])
+    expect(shellChrome({ walking: false, menu: true, stamps: true, wallet: true }).overlay).toBe('menu')
+  })
+
+  it('allows async lobby walk arrivals only in the clear lobby with Character Studio closed', () => {
+    expect(canCompleteLobbyWalk(shellChrome(base), false)).toBe(true)
+    expect(canCompleteLobbyWalk(shellChrome(base), true)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ ...base, stamps: true }), false)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ ...base, wallet: true }), false)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ ...base, raceRunning: true }), false)).toBe(false)
+    expect(canCompleteLobbyWalk(shellChrome({ walking: false }), false)).toBe(false)
   })
 })
