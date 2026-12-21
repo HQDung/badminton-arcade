@@ -1,3 +1,4 @@
+import { isPhoEnter } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
 import { Sheet } from './Sheet'
@@ -137,15 +138,24 @@ export function CityUi({
   useEffect(() => {
     if (!chrome) return
     function key(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      if (document.querySelector('dialog[open]')) return
+      if (event.defaultPrevented) return
+      if (stop === 'pho' && isPhoEnter(event.code) && (overlay === 'shop' || talkTo === 'co-ba')) {
+        if (event.repeat) event.preventDefault()
+        else if (talkTo === 'co-ba' && !document.querySelector('dialog[open]')
+          && !(event.target instanceof HTMLElement && event.target.closest('button, input, a[href]'))) {
+          event.preventDefault()
+          setTalkTurn(turn => turn + 1)
+        }
+        return
+      }
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
       if (stage) { event.preventDefault(); setStage(false) }
       else if (smash) { event.preventDefault(); setSmash(false) }
       else if (talkTo) { event.preventDefault(); setTalkTo(null) }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [chrome, stage, smash, talkTo])
+  }, [chrome, stage, smash, stop, overlay, talkTo])
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
@@ -281,10 +291,11 @@ export function CityUi({
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={openStop}>
+        <button id="city-action-pill" className="action-pill" data-zone={zone} data-pho-entry={stop === 'pho' || undefined} type="button" onClick={openStop}>
           <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
           <span className="city-action-verb">{info.pill}</span>
           <span className="city-action-place">{info.label}</span>
+          {stop === 'pho' && <kbd>{text.phoShift.keys.context}</kbd>}
         </button>
       )}
 
@@ -350,7 +361,7 @@ export function CityUi({
         {stop === 'pho' && onPhoShift && (
           <div className="pho-entry">
             <p>{text.phoShift.intro}</p>
-            <button ref={phoStartButton} className="primary" type="button" onClick={onPhoShift}>{text.phoShift.start}</button>
+            <button ref={phoStartButton} className="primary" type="button" onClick={onPhoShift}>{text.phoShift.start} <kbd>{text.phoShift.keys.confirm}</kbd></button>
           </div>
         )}
 

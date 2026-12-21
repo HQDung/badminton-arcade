@@ -397,7 +397,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // --- Shops along the street ---
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {
     grocery: { body: '#a8c9a0', trim: teal, sign: 'TẠP HOÁ', accent: '#d9efb0' },
-    pho: { body: '#d9a27c', trim: '#7c3f2c', sign: 'QUÁN PHỞ CÔ BA', accent: '#ffe1b3' },
+    pho: { body: '#d9a27c', trim: '#7c3f2c', sign: 'QUÁN PHỞ CÔ MIKE', accent: '#ffe1b3' },
   }
   const phoFurniture: Mesh[] = []
   const phoBlock: Block = (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, phoFurniture)
@@ -712,8 +712,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const phoGuests = hues.map((shirt) => residentPose(person(phoCashier.x, phoCashier.z, shirt, '#3c4148')))
   const coins = Array.from({ length: 3 }, () => phoPart('floating service Xu', phoCashier.x, 2, phoCashier.z, 0.18, 0.23, 0.06, coinMat))
   const phoHost = person(-39.49, 24.28, '#d9a27c', '#f2e6cf', Math.PI * -0.75)
-  const hostApron = paint('Cô Ba apron', '#7f3934')
-  phoPart('Cô Ba apron', 0, 0.83, 0.179, 0.46, 0.62, 0.04, hostApron, phoHost)
+  const hostApron = paint('Cô Mike apron', '#7f3934')
+  phoPart('Cô Mike apron', 0, 0.83, 0.179, 0.46, 0.62, 0.04, hostApron, phoHost)
   const { x: cashierX, z: cashierZ } = phoCashierCounter
   phoBlock('#844c3c', cashierX, 0.52, cashierZ, 0.64, 1.04, 0.79)
   phoBlock('#e5bed0', cashierX, 1.08, cashierZ, 0.73, 0.11, 0.88)

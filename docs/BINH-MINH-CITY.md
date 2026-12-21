@@ -10,7 +10,7 @@
 
 - `src/city.ts` (~889 lines): paved district across the footbridge — street with
   crosswalk, back/east lanes, laundry lines, bridge with lamps, `KHU PHỐ BÌNH MINH` gate.
-- 4 buildings: Tạp hoá, Quán phở Cô Ba, chung cư Sông Xanh (solid), Cà phê Sóng.
+- 4 buildings: Tạp hoá, Quán phở Cô Mike, chung cư Sông Xanh (solid), Cà phê Sóng.
   Grocery/phở/cafe are hollow & enterable with simple interiors, shopkeeper/cook/barista
   standing still, 1 walker pacing inside each.
 - Viện dưỡng lão Bình Minh (landmark, enterable lobby, ~8 static residents, 2 indoor walkers),
@@ -35,7 +35,7 @@ is home; the city is where the day happens.
 | Place | What you do there | Reward / funny beat |
 |---|---|---|
 | Tạp hoá (grocery) | Buy with **Xu Bình Minh**: nước cam, bánh mì, grip cầu lông, kẹo cho bà | Shopkeeper remembers you: rotating 1-line greetings, bulk-buy joke |
-| Quán phở Cô Ba | Order: phở bò / gà / đặc biệt (pick a topping card → steam bowl appears → "Ăn" tap) while seated | Steam puff + "Ngon!" bubble; Cô Ba gossip line changes per order |
+| Quán phở Cô Mike | Order: phở bò / gà / đặc biệt (pick a topping card → steam bowl appears → "Ăn" tap) while seated | Steam puff + "Ngon!" bubble; Cô Mike gossip line changes per order |
 | Cà phê Sóng | Order nước / cà phê sữa; sip tap; window seat with laptop people + shop cat that follows you 5 steps | +1 temporary "Tỉnh táo" (3 min, shown as tiny pill) — cosmetic only |
 | Quảng trường (square) | Notice board = **quest board** (see §5); fountain: toss a Xu, make a wish (random funny wish text) | Wish text pool, coin plip, splash blocks |
 | Vườn + đường đua xe lăn | Existing race, now with Xu prize + rematch; flower beds you can pick 1 flower/day | Crowd cheer bubbles during race; flowers feed the nursing-home quest |
@@ -54,7 +54,7 @@ Roster of ~12 using the existing `person()` builder (shirt/pants/skin/hair param
 Each NPC: name, 1-line personality, fixed waypoint loop (extend today's `walker`
 from 1-axis pacing to a small waypoint list), chat lines (2 rotating), a home place.
 
-- **Cô Ba** (phở) — gossips about whoever you ordered for.
+- **Cô Mike** (phở) — gossips about whoever you ordered for.
 - **Anh Tí** (tạp hoá) — sells you things, comments on your Xu balance.
 - **Cà phê Sóng barista "Mây"** + 2 seated students (laptop, headphones), shop cat.
 - **Ông Tư** (chess, north park) — waiting for an opponent; your tap = you "moved".

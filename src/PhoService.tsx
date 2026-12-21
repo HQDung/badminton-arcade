@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { Sheet } from './Sheet'
-import { choosePhoIngredient, phoArrow, phoCommand } from './phoInput'
+import { choosePhoIngredient, isPhoEnter, phoArrow, phoCommand } from './phoInput'
 import {
   advancePhoShift, closePhoShift, discardPhoBowl, nearbyPhoTarget, nextPhoTarget, noodleQuality,
   phoAverageSatisfaction, phoCoinDelta, phoPatienceMs, phoQueueSlots, phoRecipes, phoShiftMs,
@@ -163,6 +163,10 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
     && toppings.onions === practiceOrder.onions && toppings.extra === practiceOrder.extra)
 
   const keyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.repeat && isPhoEnter(event.code)) {
+      event.preventDefault()
+      return
+    }
     if (paused || finished || document.hidden || event.defaultPrevented || event.isComposing
       || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
     const element = event.target instanceof HTMLElement ? event.target : null
@@ -184,7 +188,6 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
       }
     } else if (command === 'confirm') {
       if (toppings && practiceMatches) useStation('assembly', toppings)
-      else if (shift.tutorial === 'ready') restart()
     } else if (command === 'ingredient') {
       setToppings((selection) => selection && choosePhoIngredient(selection, event.code))
     } else if (command === 'discard') {

@@ -10,6 +10,10 @@ export function phoArrow(code: string) {
   }
 }
 
+export function isPhoEnter(code: string) {
+  return code === 'Enter' || code === 'NumpadEnter'
+}
+
 type PhoCommand = 'walk' | 'context' | 'confirm' | 'ingredient' | 'discard' | 'orders' | 'escape'
 
 export function phoCommand(code: string, assembly: boolean, nativeButton: boolean, modal: boolean): PhoCommand | null {
@@ -17,15 +21,14 @@ export function phoCommand(code: string, assembly: boolean, nativeButton: boolea
   if (code === 'Escape') return 'escape'
   if (code === 'KeyQ') return 'discard'
   if (assembly) {
-    if (code === 'Enter' || code === 'NumpadEnter') return 'confirm'
+    if (isPhoEnter(code)) return 'confirm'
     if (/^(Digit|Numpad)[1-5]$/.test(code)) return 'ingredient'
     return null
   }
   if (phoArrow(code)) return 'walk'
   if (code === 'Tab') return 'orders'
-  if (nativeButton) return null
-  if (code === 'Space') return 'context'
-  if (code === 'Enter' || code === 'NumpadEnter') return 'confirm'
+  if (isPhoEnter(code)) return 'context'
+  if (code === 'Space' && !nativeButton) return 'context'
   return null
 }
 

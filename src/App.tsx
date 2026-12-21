@@ -1,3 +1,4 @@
+import { isPhoEnter } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import { ArcadeNotice, useArcadeHub, type ArcadePage } from './ArcadeHub'
@@ -658,10 +659,13 @@ export function App() {
       }
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
-      if (code === 'KeyE' || (event.code === 'Space' && phoShopNear.current
-        && !(event.target instanceof HTMLElement && event.target.closest('button, input, a[href]')))) {
-        if (event.code === 'Space') event.preventDefault()
-        if (!event.repeat) document.getElementById('city-action-pill')?.click()
+      const phoPill = phoShopNear.current && (event.code === 'Space' || isPhoEnter(event.code))
+        ? document.querySelector<HTMLButtonElement>('#city-action-pill[data-pho-entry]') : null
+      const focusedControl = event.target instanceof HTMLElement ? event.target.closest('button, input, a[href]') : null
+      const openPho = phoPill && (!focusedControl || (isPhoEnter(event.code) && focusedControl === phoPill))
+      if (openPho || code === 'KeyE') {
+        if (openPho) event.preventDefault()
+        if (!event.repeat) (phoPill ?? document.getElementById('city-action-pill'))?.click()
       } else if (code === 'KeyM' && lobbyMode && !phoActive && !event.repeat) {
         event.preventDefault()
         openMenu()

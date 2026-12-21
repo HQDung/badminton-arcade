@@ -152,7 +152,7 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
       { key: 'ArrowUp', x: 0, y: 1 }, { key: 'ArrowDown', x: 0, y: -1 },
       { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowRight', x: 1, y: 0 },
     ]
-    function cookAndServe(shift: PhoShift) {
+    function cookAndServe(shift: PhoShift, interaction: 'Enter' | 'Space') {
       let position = phoStart
       let menu: PhoToppings | null = null
       const targetNow = () => nearbyPhoTarget(position.x, position.z, shift)
@@ -198,18 +198,18 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
 
       expect(nextPhoTarget(shift)).toBe('noodles')
       walkTo('noodles')
-      press('Space')
+      press(interaction)
       expect(strainer.isEnabled()).toBe(true)
       const bubble = scene.getMeshByName('boiling water bubble')!
       expect(bubble.isEnabled()).toBe(true)
       advancePhoShift(shift, shift.elapsed + 3_600)
-      press('Space')
+      press(interaction)
       expect(bubble.isEnabled()).toBe(false)
       expect(shift.bowl).toMatchObject({ quality: 'perfect' })
       expect(city.phoCarry.isEnabled()).toBe(true)
       expect(broth.isEnabled()).toBe(false)
       walkTo('assembly')
-      press('Space')
+      press(interaction)
       press('Digit1')
       if (shift.tutorial) {
         press('Digit4')
@@ -217,10 +217,10 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
       }
       press('Enter')
       walkTo('broth')
-      press('Space')
+      press(interaction)
       expect(broth.isEnabled()).toBe(true)
       walkTo(0)
-      press('Space')
+      press(interaction)
       expect(shift.customers[0]?.phase).toBe('eating')
       expect(city.phoCarry.isEnabled()).toBe(false)
       expect(usePhoStation(shift, 0)).toBe(false)
@@ -228,14 +228,14 @@ it('runs practice and a paid shift using screen-relative keyboard actions in the
 
     const practice = startPhoShift(true)
     advancePhoShift(practice, 6 * 60_000)
-    cookAndServe(practice)
+    cookAndServe(practice, 'Enter')
     expect(practice).toMatchObject({ tutorial: 'ready', coins: 0, completed: 0, failed: 0 })
     expect(coin.isEnabled()).toBe(false)
-    expect(phoCommand('Enter', false, false, false)).toBe('confirm')
+    expect(phoCommand('Enter', false, false, false)).toBe('context')
 
     const shift = startPhoShift()
     advancePhoShift(shift, 0)
-    cookAndServe(shift)
+    cookAndServe(shift, 'Space')
     expect(shift.coins).toBe(0)
     const guest = shift.customers[0]!
     advancePhoShift(shift, shift.elapsed + phoEatMs(guest.id))
@@ -291,7 +291,8 @@ it('keeps kitchen shortcuts scoped to world, assembly and native dialog focus', 
   expect(phoCommand('ArrowUp', false, false, false)).toBe('walk')
   expect(phoCommand('ArrowUp', true, false, false)).toBeNull()
   expect(phoCommand('Space', false, true, false)).toBeNull()
-  expect(phoCommand('Enter', false, true, false)).toBeNull()
+  expect(phoCommand('Enter', false, true, false)).toBe('context')
+  expect(phoCommand('NumpadEnter', false, false, false)).toBe('context')
   expect(phoCommand('Enter', true, true, false)).toBe('confirm')
   expect(phoCommand('Enter', true, true, true)).toBeNull()
   expect(phoCommand('Tab', true, true, false)).toBeNull()

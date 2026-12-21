@@ -15,7 +15,7 @@ function cook(shift: PhoShift, table: number, drainAfter = 3_600, correct = true
   expect(usePhoStation(shift, 'broth')).toBe(true)
 }
 
-describe('Cô Ba’s shift', () => {
+describe('Cô Mike’s shift', () => {
   it('keeps four distinct queue slots, three tables, and seats the oldest queued guest first', () => {
     const shift = startPhoShift()
     advancePhoShift(shift, 41_500)
