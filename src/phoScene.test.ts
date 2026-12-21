@@ -8,10 +8,12 @@ import { Scene } from '@babylonjs/core/scene'
 import { expect, it, vi } from 'vitest'
 import { makeCity } from './city'
 import { makeGeometry } from './geometry'
+import { choosePhoIngredient, phoCommand } from './phoInput'
+import { joystickWorldMove } from './joystick'
 import { posePhoCustomer } from './phoScene.hot'
-import { constrainLobbyWalk, framePhoCamera, phoViewLayer } from './phoView.hot'
-import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoEntrance, phoKitchen, phoRoom, phoStart, phoTables,
-  phoWalkMs, startPhoShift, usePhoStation, type PhoCustomer, type PhoShift, type PhoTarget } from './phoShift'
+import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
+import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoCashier, phoCoinDelta, phoEatMs, phoEntrance, phoKitchen,
+  phoRoom, phoStart, phoTables, startPhoShift, usePhoStation, type PhoShift, type PhoTarget, type PhoToppings } from './phoShift'
 import { route } from './walkmap'
 
 it('walks a voxel customer from the door to a stool, poses them eating and walks them back out', () => {
@@ -27,33 +29,44 @@ it('walks a voxel customer from the door to a stool, poses them eating and walks
       return mesh
     }
     const resident = { root, legs: [limb(), limb()], shoes: [limb(), limb()], arm: limb() }
-    const table = phoTables[1]
-    const customer: PhoCustomer = { phase: 'entering', since: 0, order: { recipe: 'nam', onions: false, extra: true } }
-
-    posePhoCustomer(resident, table, customer, 0)
+    const shift = startPhoShift()
+    advancePhoShift(shift, 0)
+    const customer = shift.customers[0]!
+    const seatTime = customer.since
+    posePhoCustomer(resident, customer, 0)
     expect(root.position.x).toBe(phoEntrance.x)
     expect(root.position.z).toBe(phoEntrance.z)
-    posePhoCustomer(resident, table, customer, phoWalkMs / 2)
+    posePhoCustomer(resident, customer, seatTime / 2)
     expect(root.position.z).toBeLessThan(phoEntrance.z)
-    expect(root.position.z).toBeGreaterThan(table.z)
+    expect(root.position.z).toBeGreaterThan(phoTables[0].z)
 
-    customer.phase = 'waiting'
-    posePhoCustomer(resident, table, customer, phoWalkMs)
-    expect(root.position.x).toBeCloseTo(table.x - 0.75)
-    expect(root.position.z).toBeCloseTo(table.z)
+    advancePhoShift(shift, seatTime)
+    posePhoCustomer(resident, customer, seatTime)
+    expect(root.position.x).toBeCloseTo(phoTables[0].x - 0.75)
+    expect(root.position.z).toBeCloseTo(phoTables[0].z)
     expect(root.position.y).toBeLessThan(0)
     expect(resident.legs[0].rotation.x).toBeCloseTo(-Math.PI / 2)
 
-    customer.phase = 'eating'
-    customer.since = phoWalkMs
-    posePhoCustomer(resident, table, customer, phoWalkMs + 300)
+    usePhoStation(shift, 'noodles')
+    advancePhoShift(shift, seatTime + 3_500)
+    usePhoStation(shift, 'noodles')
+    usePhoStation(shift, 'assembly', customer.order)
+    usePhoStation(shift, 'broth')
+    usePhoStation(shift, 0)
+    posePhoCustomer(resident, customer, shift.elapsed + 300)
     expect(resident.arm.position.z).toBeGreaterThan(0)
 
-    customer.phase = 'leaving'
-    posePhoCustomer(resident, table, customer, phoWalkMs * 2)
+    advancePhoShift(shift, shift.elapsed + phoEatMs(customer.id))
+    if (customer.phase === 'awaiting-checkout') advancePhoShift(shift, shift.trafficUntil)
+    expect(customer.phase).toBe('checkout')
+    posePhoCustomer(resident, customer, customer.motion!.end)
+    expect(root.position.x).toBeCloseTo(phoCashier.x)
+    expect(root.position.z).toBeCloseTo(phoCashier.z)
+    expect(resident.arm.position.z).toBe(0)
+    advancePhoShift(shift, shift.trafficUntil)
+    posePhoCustomer(resident, customer, customer.motion!.end)
     expect(root.position.x).toBeCloseTo(phoEntrance.x)
     expect(root.position.z).toBeCloseTo(phoEntrance.z)
-    expect(resident.arm.position.z).toBe(0)
   } finally {
     scene.dispose()
     engine.dispose()
@@ -96,7 +109,7 @@ it.each([[390, 844], [360, 640], [1440, 900]])('fits the restaurant inside its g
   }
 })
 
-it('runs the physical practice bowl and a paid service through the actual city scene', () => {
+it('runs practice and a paid shift using screen-relative keyboard actions in the actual city scene', () => {
   vi.stubGlobal('OffscreenCanvas', class {
     getContext() {
       return {
@@ -135,50 +148,131 @@ it('runs the physical practice bowl and a paid service through the actual city s
     expect(cutaway.getChildMeshes().every(mesh => !!(mesh.layerMask & phoViewLayer))).toBe(true)
     expect(broth.layerMask & phoViewLayer).toBe(phoViewLayer)
 
+    const arrows = [
+      { key: 'ArrowUp', x: 0, y: 1 }, { key: 'ArrowDown', x: 0, y: -1 },
+      { key: 'ArrowLeft', x: -1, y: 0 }, { key: 'ArrowRight', x: 1, y: 0 },
+    ]
     function cookAndServe(shift: PhoShift) {
       let position = phoStart
-      function walkAndUse(target: PhoTarget) {
+      let menu: PhoToppings | null = null
+      const targetNow = () => nearbyPhoTarget(position.x, position.z, shift)
+      function press(key: string) {
+        const command = phoCommand(key, menu !== null, false, false)
+        if (command === 'context') {
+          const target = targetNow()
+          expect(target).not.toBeNull()
+          if (target === 'assembly') menu = { recipe: 'tai', onions: true, extra: false }
+          else expect(usePhoStation(shift, target!)).toBe(true)
+        } else if (command === 'ingredient') {
+          menu = choosePhoIngredient(menu!, key)
+        } else if (command === 'confirm' && menu) {
+          expect(usePhoStation(shift, 'assembly', menu)).toBe(true)
+          menu = null
+        }
+        city.showPhoShift(shift, false, targetNow())
+      }
+      function walkTo(target: PhoTarget) {
         const station = typeof target === 'number' ? phoTables[target] : phoKitchen.find((item) => item.id === target)!
         const point = { x: station.x + (typeof target === 'number' ? -1.22 : 1.07), z: station.z }
-        expect(route(position, point, true).at(-1)).toEqual(point)
-        position = point
-        expect(nearbyPhoTarget(point.x, point.z)).toBe(target)
-        const coins = usePhoStation(shift, target, shift.customers[0]?.order)
-        city.showPhoShift(shift)
-        return coins
+        const waypoints = route(position, point, true)
+        expect(waypoints.at(-1)).toEqual(point)
+        for (const goal of waypoints) {
+          const gap = () => Math.hypot(position.x - goal.x, position.z - goal.z)
+          for (let frame = 0; frame < 300 && gap() > 0.17; frame++) {
+            const candidates = arrows.map((key) => {
+              expect(phoCommand(key.key, false, false, false)).toBe('walk')
+              const vector = joystickWorldMove(key.x, key.y, phoYaw)
+              const next = constrainLobbyWalk({
+                x: position.x + vector.dx * 0.085,
+                z: position.z + vector.dz * 0.085,
+              }, true, true)
+              return { next, distance: Math.hypot(next.x - goal.x, next.z - goal.z) }
+            }).sort((a, b) => a.distance - b.distance)
+            position = candidates[0].next
+            advancePhoShift(shift, shift.elapsed + 30)
+          }
+          expect(gap()).toBeLessThanOrEqual(0.17)
+        }
+        expect(targetNow()).toBe(target)
       }
+
       expect(nextPhoTarget(shift)).toBe('noodles')
-      walkAndUse('noodles')
+      walkTo('noodles')
+      press('Space')
       expect(strainer.isEnabled()).toBe(true)
       const bubble = scene.getMeshByName('boiling water bubble')!
       expect(bubble.isEnabled()).toBe(true)
       advancePhoShift(shift, shift.elapsed + 3_600)
-      walkAndUse('noodles')
+      press('Space')
       expect(bubble.isEnabled()).toBe(false)
       expect(shift.bowl).toMatchObject({ quality: 'perfect' })
       expect(city.phoCarry.isEnabled()).toBe(true)
       expect(broth.isEnabled()).toBe(false)
-      walkAndUse('assembly')
-      walkAndUse('broth')
+      walkTo('assembly')
+      press('Space')
+      press('Digit1')
+      if (shift.tutorial) {
+        press('Digit4')
+        press('Digit5')
+      }
+      press('Enter')
+      walkTo('broth')
+      press('Space')
       expect(broth.isEnabled()).toBe(true)
-      const payment = walkAndUse(0)
+      walkTo(0)
+      press('Space')
       expect(shift.customers[0]?.phase).toBe('eating')
       expect(city.phoCarry.isEnabled()).toBe(false)
-      expect(walkAndUse(0)).toBe(0)
-      return payment
+      expect(usePhoStation(shift, 0)).toBe(false)
     }
+
     const practice = startPhoShift(true)
     advancePhoShift(practice, 6 * 60_000)
-    expect(cookAndServe(practice)).toBe(0)
+    cookAndServe(practice)
     expect(practice).toMatchObject({ tutorial: 'ready', coins: 0, completed: 0, failed: 0 })
     expect(coin.isEnabled()).toBe(false)
+    expect(phoCommand('Enter', false, false, false)).toBe('confirm')
 
     const shift = startPhoShift()
     advancePhoShift(shift, 0)
-    const payment = cookAndServe(shift)
+    cookAndServe(shift)
+    expect(shift.coins).toBe(0)
+    const guest = shift.customers[0]!
+    advancePhoShift(shift, shift.elapsed + phoEatMs(guest.id))
+    expect(shift.departing?.phase).toBe('checkout')
+    expect(shift.coins).toBe(0)
+    advancePhoShift(shift, shift.trafficUntil)
+    city.showPhoShift(shift)
+    const payment = phoCoinDelta(shift, 0)
     expect(payment).toBeGreaterThan(0)
-    expect(shift.coins).toBe(payment)
+    expect(phoCoinDelta(shift, payment)).toBe(0)
     expect(coin.isEnabled()).toBe(true)
+    expect(coin.layerMask & phoViewLayer).toBe(phoViewLayer)
+    const guests = scene.transformNodes.filter((node) => node.name === 'city resident'
+      && node.getChildMeshes().some((mesh) => mesh.layerMask & phoViewLayer))
+    expect(guests).toHaveLength(9)
+    expect(guests.every((guest) => guest.getChildMeshes().every((mesh) => mesh.layerMask & phoViewLayer))).toBe(true)
+
+    const line = startPhoShift()
+    advancePhoShift(line, 41_700)
+    usePhoStation(line, 'noodles')
+    advancePhoShift(line, 45_300)
+    usePhoStation(line, 'noodles')
+    usePhoStation(line, 'assembly', line.customers[0]!.order)
+    usePhoStation(line, 'broth')
+    usePhoStation(line, 0)
+    for (let time = 45_300; time <= 64_000; time += 100) {
+      advancePhoShift(line, time)
+      city.showPhoShift(line)
+      const visible = guests.filter((guest) => guest.isEnabled())
+      for (let i = 0; i < visible.length; i++) {
+        for (let j = i + 1; j < visible.length; j++) {
+          const a = visible[i].position
+          const b = visible[j].position
+          expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.71)
+        }
+      }
+    }
 
     city.showPhoShift(null)
     city.setPhoRoomActive(false)
@@ -192,3 +286,17 @@ it('runs the physical practice bowl and a paid service through the actual city s
     vi.unstubAllGlobals()
   }
 }, 20_000)
+
+it('keeps kitchen shortcuts scoped to world, assembly and native dialog focus', () => {
+  expect(phoCommand('ArrowUp', false, false, false)).toBe('walk')
+  expect(phoCommand('ArrowUp', true, false, false)).toBeNull()
+  expect(phoCommand('Space', false, true, false)).toBeNull()
+  expect(phoCommand('Enter', false, true, false)).toBeNull()
+  expect(phoCommand('Enter', true, true, false)).toBe('confirm')
+  expect(phoCommand('Enter', true, true, true)).toBeNull()
+  expect(phoCommand('Tab', true, true, false)).toBeNull()
+  expect(phoCommand('Tab', false, false, false)).toBe('orders')
+  expect(phoCommand('KeyQ', false, false, false)).toBe('discard')
+  expect(phoCommand('Escape', true, true, false)).toBe('escape')
+  expect(phoCommand('Escape', true, true, true)).toBeNull()
+})

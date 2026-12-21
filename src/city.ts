@@ -1,6 +1,6 @@
 import { phoViewLayer } from './phoView.hot'
-import { nextPhoTarget, phoKitchen, phoRoom, phoTables, type PhoShift } from './phoShift'
-import { posePhoCustomer, resetPhoHost, stepPhoKitchen, stepPhoServiceEffect } from './phoScene.hot'
+import { nextPhoTarget, phoCashier, phoCashierCounter, phoKitchen, phoQueueSlots, phoRoom, phoTables, type PhoShift, type PhoTarget } from './phoShift'
+import { posePhoCustomer, resetPhoHost, stepPhoCheckoutEffect, stepPhoKitchen, stepPhoServiceEffect } from './phoScene.hot'
 import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './raceView.hot'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -663,19 +663,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     phoBlock('#e9c682', x - 0.02, 0.86, z - 0.20, 0.14, 0.14, 0.12)
     const number = gymSign(scene, geometry, String(i + 1), '#ffe1b3', x + 0.15, 1.00, z + 0.25, 0.36, 0.30, 0.43)
     signs.push(number)
-    const root = person(x - 0.75, z, ['#9ec5ca', '#d8a777', '#a5b88c'][i], '#3c4148')
-    root.setEnabled(false)
-    const parts = root.getChildMeshes()
-    const legs = parts.filter((mesh) => mesh.name.endsWith(' leg'))
-    const shoes = parts.filter((mesh) => mesh.name.endsWith(' shoe'))
-    const arm = parts.find((mesh) => mesh.name === 'resident right arm')!
     const meal = phoBowl()
     meal.root.position.set(x - 0.24, 0.77, z)
-    const coins = Array.from({ length: 3 }, () => phoPart('floating service Xu', x, 2.0, z, 0.18, 0.23, 0.06, coinMat))
     const reaction = phoPart('customer reaction', x, 2.0, z, 0.18, 0.18, 0.08, serveMat)
     const guide = phoPart('table service spot', x - 1.22, 0.09, z, 0.78, 0.015, 0.78, guideMat)
     guide.visibility = 0.65
-    return { root, legs, shoes, arm, meal, coins, reaction, guide }
+    return { meal, reaction, guide }
   })
   const steam = phoKitchen.filter(({ id }) => id !== 'assembly').map(({ x, z }) => ({
     x, z, wisps: Array.from({ length: 5 }, () => phoPart('kitchen steam', x, 1.61, z, 0.13, 0.13, 0.13, steamMat)),
@@ -708,14 +701,29 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     lamp(x + 0.8, z)
     return guide
   })
-  const phoHost = person(-43.15, 22.6, '#d9a27c', '#f2e6cf', Math.PI / 2)
+  function residentPose(root: TransformNode) {
+    const parts = root.getChildMeshes()
+    return { root, legs: parts.filter((mesh) => mesh.name.endsWith(' leg')),
+      shoes: parts.filter((mesh) => mesh.name.endsWith(' shoe')),
+      arm: parts.find((mesh) => mesh.name === 'resident right arm')! }
+  }
+
+  const hues = ['#9ec5ca', '#d8a777', '#a5b88c', '#d199a3', '#a7a4d2', '#bba682', '#7eaaa2', '#e0ae67']
+  const phoGuests = hues.map((shirt) => residentPose(person(phoCashier.x, phoCashier.z, shirt, '#3c4148')))
+  const coins = Array.from({ length: 3 }, () => phoPart('floating service Xu', phoCashier.x, 2, phoCashier.z, 0.18, 0.23, 0.06, coinMat))
+  const phoHost = person(-39.49, 24.28, '#d9a27c', '#f2e6cf', Math.PI * -0.75)
   const hostApron = paint('Cô Ba apron', '#7f3934')
   phoPart('Cô Ba apron', 0, 0.83, 0.179, 0.46, 0.62, 0.04, hostApron, phoHost)
+  const { x: cashierX, z: cashierZ } = phoCashierCounter
+  phoBlock('#844c3c', cashierX, 0.52, cashierZ, 0.64, 1.04, 0.79)
+  phoBlock('#e5bed0', cashierX, 1.08, cashierZ, 0.73, 0.11, 0.88)
+  phoBlock('#535555', cashierX + 0.07, 1.23, cashierZ - 0.17, 0.37, 0.24, 0.31)
+  phoBlock('#a5b88c', cashierX - 0.056, 1.29, cashierZ - 0.17, 0.17, 0.095, 0.22)
+  phoBlock('#ffe2ad', cashierX - 0.11, 1.16, cashierZ + 0.21, 0.22, 0.055, 0.18)
+  for (const slot of phoQueueSlots) phoBlock('#b88765', slot.x, 0.092, slot.z, 0.45, 0.016, 0.41)
   lamp(-41.5, 22.6)
-  for (const z of [14.05, 22.8]) {
-    phoBlock('#7d4539', -43.48, 0.32, z, 0.53, 0.64, 0.79)
-    phoBlock('#e9dec7', -43.48, 0.67, z, 0.56, 0.08, 0.82)
-  }
+  phoBlock('#7d4539', -43.48, 0.32, 14.05, 0.53, 0.64, 0.79)
+  phoBlock('#e9dec7', -43.48, 0.67, 14.05, 0.56, 0.08, 0.82)
 
   for (let i = phoMeshesStart; i < scene.meshes.length; i++) {
     scene.meshes[i].layerMask |= phoViewLayer
@@ -729,12 +737,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     extra.push(phoFurnitureMesh)
   }
 
-  const hostParts = phoHost.getChildMeshes()
-  const hostPose = { root: phoHost, legs: hostParts.filter((mesh) => mesh.name.endsWith(' leg')),
-    shoes: hostParts.filter((mesh) => mesh.name.endsWith(' shoe')),
-    arm: hostParts.find((mesh) => mesh.name === 'resident right arm')! }
+  const hostPose = residentPose(phoHost)
 
-  function showPhoShift(shift: PhoShift | null, reduced = false) {
+  function showPhoShift(shift: PhoShift | null, reduced = false, near: PhoTarget | null = null) {
     const bowl = shift?.bowl
     const assembled = bowl?.stage === 'assembled' || bowl?.stage === 'ready'
     phoCarry.setEnabled(bowl?.stage === 'noodles' || assembled)
@@ -742,22 +747,33 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     carry.beef.setEnabled(assembled)
     carry.scallions.setEnabled(assembled && bowl.toppings.onions)
     const next = shift ? nextPhoTarget(shift) : null
-    for (let i = 0; i < guides.length; i++) guides[i].setEnabled(phoKitchen[i].id === next)
+    for (let i = 0; i < guides.length; i++) {
+      const target = phoKitchen[i].id
+      guides[i].setEnabled(target === (near ?? next))
+      guides[i].visibility = target === near ? 0.92 : 0.45
+    }
     stepPhoKitchen(steam, phoBubbles, strainer, shift, reduced)
+    for (let i = 0; i < phoGuests.length; i++) {
+      const guest = shift?.customers.find((guest) => guest?.slot === i)
+        ?? shift?.queue.find((guest) => guest.slot === i)
+        ?? (shift?.departing?.slot === i ? shift.departing : null)
+      const actor = phoGuests[i]
+      actor.root.setEnabled(!!guest && !shift?.tutorial)
+      if (guest && shift && !shift.tutorial) posePhoCustomer(actor, guest, shift.elapsed, reduced)
+    }
     for (let i = 0; i < phoResidents.length; i++) {
       const resident = phoResidents[i]
       const data = shift?.customers[i] ?? null
-      const hostAtTable = i === 0 && shift?.tutorial
-      resident.root.setEnabled(data !== null && !hostAtTable)
-      resident.guide.setEnabled(next === i || (next === null && bowl?.stage === 'ready' && data?.phase === 'waiting'))
+      resident.guide.setEnabled((near ?? next) === i || (near === null && next === null && bowl?.stage === 'ready' && data?.phase === 'waiting'))
+      resident.guide.visibility = near === i ? 0.92 : 0.45
       resident.meal.root.setEnabled(data?.phase === 'eating')
-      if (data && shift) posePhoCustomer(hostAtTable ? hostPose : resident, phoTables[i], data, shift.elapsed, reduced)
-      stepPhoServiceEffect(resident.coins, resident.reaction, phoTables[i], shift, i, reduced)
+      stepPhoServiceEffect(resident.reaction, phoTables[i], shift, i, reduced)
       resident.reaction.material = shift?.lastServe && shift.lastServe.score < 72 ? retryMat : serveMat
     }
-    if (!shift?.tutorial) {
-      resetPhoHost(hostPose)
-    }
+    stepPhoCheckoutEffect(coins, shift, reduced)
+    const practiceGuest = shift?.tutorial ? shift.customers[0] : null
+    if (practiceGuest && shift) posePhoCustomer(hostPose, practiceGuest, shift.elapsed, reduced)
+    else resetPhoHost(hostPose)
   }
   showPhoShift(null)
 

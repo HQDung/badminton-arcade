@@ -630,12 +630,15 @@ export function App() {
     if (phase === 'finished') resultButton.current?.focus({ preventScroll: true })
   }, [phase])
 
+  const phoShopNear = useRef(false)
+  phoShopNear.current = cityStop === 'pho' && trip === null
+
   useEffect(() => {
     if (!chrome.worldInput || studioOpen) return
     const surface = canvas.current!
     const lobbyMode = chrome.lobby
     function keyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
+      if (phoActive || event.altKey || event.ctrlKey || event.metaKey) return
       if (event.shiftKey && !(raceRunning && (event.code === 'ShiftLeft' || event.code === 'ShiftRight'))) return
       if (event.defaultPrevented || document.querySelector('dialog[open]') || event.target instanceof HTMLInputElement) return
       if (raceRunning) {
@@ -655,7 +658,9 @@ export function App() {
       }
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
-      if (code === 'KeyE') {
+      if (code === 'KeyE' || (event.code === 'Space' && phoShopNear.current
+        && !(event.target instanceof HTMLElement && event.target.closest('button, input, a[href]')))) {
+        if (event.code === 'Space') event.preventDefault()
         if (!event.repeat) document.getElementById('city-action-pill')?.click()
       } else if (code === 'KeyM' && lobbyMode && !phoActive && !event.repeat) {
         event.preventDefault()
@@ -666,6 +671,7 @@ export function App() {
       }
     }
     function keyUp(event: KeyboardEvent) {
+      if (phoActive) return
       const code = mapped(keys, raceRunning ? 'Race' : 'City', event.code)
       if (walkKeys.has(code)) {
         controller.current?.setLobbyKey(code, false)

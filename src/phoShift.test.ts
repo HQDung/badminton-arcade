@@ -1,89 +1,195 @@
 import { describe, expect, it } from 'vitest'
 import { route } from './walkmap'
 import {
-  advancePhoShift, nearbyPhoTarget, noodleQuality, phoAverageSatisfaction, phoKitchen, phoPatienceMs,
-  phoShiftMs, phoStart, phoTables, phoWalkMs, startPhoShift, usePhoStation,
+  advancePhoShift, closePhoShift, discardPhoBowl, nearbyPhoTarget, noodleQuality, phoAverageSatisfaction,
+  phoCashier, phoCoinDelta, phoEatMs, phoKitchen, phoPatienceMs, phoQueueSlots, phoShiftMs, phoStart, phoTables,
+  startPhoShift, usePhoStation, type PhoShift,
 } from './phoShift'
 
+function cook(shift: PhoShift, table: number, drainAfter = 3_600, correct = true) {
+  const order = shift.customers[table]!.order
+  expect(usePhoStation(shift, 'noodles')).toBe(true)
+  advancePhoShift(shift, shift.elapsed + drainAfter)
+  expect(usePhoStation(shift, 'noodles')).toBe(true)
+  expect(usePhoStation(shift, 'assembly', correct ? order : { recipe: order.recipe === 'tai' ? 'nam' : 'tai', onions: !order.onions, extra: !order.extra })).toBe(true)
+  expect(usePhoStation(shift, 'broth')).toBe(true)
+}
+
 describe('Cô Ba’s shift', () => {
-  it('admits up to three orders periodically and frees abandoned tables after the customer walks out', () => {
+  it('keeps four distinct queue slots, three tables, and seats the oldest queued guest first', () => {
     const shift = startPhoShift()
-    advancePhoShift(shift, 0)
-    expect(shift.customers[0]?.phase).toBe('entering')
-    advancePhoShift(shift, 13_000)
-    advancePhoShift(shift, 26_000)
-    expect(shift.customers.filter(Boolean)).toHaveLength(3)
-    advancePhoShift(shift, 40_000)
-    expect(shift.customers.map((customer) => customer?.order)).toEqual([
-      { recipe: 'tai', onions: true, extra: false },
-      { recipe: 'nam', onions: false, extra: false },
-      { recipe: 'taiNam', onions: true, extra: true },
-    ])
-    advancePhoShift(shift, phoWalkMs + phoPatienceMs)
-    expect(shift.failed).toBe(1)
-    expect(shift.customers[0]?.phase).toBe('leaving')
-    advancePhoShift(shift, 2 * phoWalkMs + phoPatienceMs)
-    expect(shift.customers[0]?.phase).toBe('entering')
-    expect(shift.arrivals).toBe(4)
+    advancePhoShift(shift, 41_500)
+    expect(shift.customers.map((guest) => guest?.id)).toEqual([0, 1, 2])
+    expect(shift.queue.map((guest) => guest.id)).toEqual([3, 4, 5])
+    cook(shift, 0)
+    expect(usePhoStation(shift, 0)).toBe(true)
+    advancePhoShift(shift, 50_000)
+    expect(shift.queue.map((guest) => guest.id)).toEqual([3, 4, 5, 6])
+    expect(shift.queue.map((guest) => guest.position)).toEqual(phoQueueSlots)
+
+    let seenOldest = false
+    for (let time = 50_000; time <= 80_000; time += 100) {
+      advancePhoShift(shift, time)
+      const guests = [...shift.customers, ...shift.queue, shift.departing].filter(Boolean)
+      expect(shift.queue.length).toBeLessThanOrEqual(4)
+      expect(new Set(guests.map((guest) => guest!.slot)).size).toBe(guests.length)
+      const firstFromLine = shift.customers.find((guest) => guest && guest.id >= 3)
+      if (firstFromLine && !seenOldest) {
+        expect(firstFromLine.id).toBe(3)
+        seenOldest = true
+      }
+    }
+    expect(seenOldest).toBe(true)
   })
 
   it('uses the exact noodle timing window', () => {
     expect([2_999, 3_000, 5_000, 5_001].map(noodleQuality)).toEqual([
       'undercooked', 'perfect', 'perfect', 'overcooked',
     ])
+    expect([0, 1, 2, 3].map(phoEatMs)).toEqual([5000, 6000, 7000, 8000])
   })
 
-  it('requires all three stations, consumes each bowl once and scores wait, toppings and cooking', () => {
-    function serve({ elapsed, drained, correct }: { elapsed: number; drained: number; correct: boolean }) {
+  it('scores the bowl at service and pays it exactly once after eating and reaching the cashier', () => {
+    const shift = startPhoShift()
+    advancePhoShift(shift, 2_000)
+    expect(usePhoStation(shift, 'broth')).toBe(false)
+    cook(shift, 0)
+    expect(usePhoStation(shift, 1)).toBe(false)
+    expect(usePhoStation(shift, 0)).toBe(true)
+    expect(usePhoStation(shift, 0)).toBe(false)
+    expect(shift.lastPayment).toBeNull()
+    expect(shift.coins).toBe(0)
+    const guest = shift.customers[0]!
+    const payment = guest.due
+    expect(payment).toBeGreaterThan(0)
+    const finishedEating = shift.elapsed + phoEatMs(guest.id)
+    advancePhoShift(shift, finishedEating - 1)
+    expect(guest.phase).toBe('eating')
+    advancePhoShift(shift, finishedEating)
+    expect(shift.departing).toBe(guest)
+    expect(guest.phase).toBe('checkout')
+    expect(guest.position).toEqual(phoCashier)
+    advancePhoShift(shift, shift.trafficUntil - 1)
+    expect(shift.coins).toBe(0)
+    advancePhoShift(shift, shift.trafficUntil)
+    expect(shift.coins).toBe(payment)
+    expect(phoCoinDelta(shift, 0)).toBe(payment)
+    expect(phoCoinDelta(shift, payment)).toBe(0)
+    expect(guest.phase).toBe('leaving')
+    advancePhoShift(shift, 70_000)
+    expect(shift.coins).toBe(payment)
+    expect(shift.completed).toBe(1)
+  })
+
+  it('serializes the cashier and credits each of two ready guests once', () => {
+    const shift = startPhoShift()
+    advancePhoShift(shift, 19_500)
+    cook(shift, 0)
+    usePhoStation(shift, 0)
+    const first = shift.customers[0]!
+    cook(shift, 1, 0)
+    usePhoStation(shift, 1)
+    const second = shift.customers[1]!
+    const total = first.due + second.due
+    advancePhoShift(shift, first.since + phoEatMs(first.id))
+    expect(shift.departing).toBe(first)
+    advancePhoShift(shift, second.since + phoEatMs(second.id))
+    expect(shift.departing).toBe(first)
+    expect(second.phase).toBe('awaiting-checkout')
+    advancePhoShift(shift, shift.trafficUntil)
+    expect(shift.lastPayment?.guest).toBe(first.id)
+    advancePhoShift(shift, shift.trafficUntil)
+    expect(shift.departing).toBe(second)
+    advancePhoShift(shift, shift.trafficUntil)
+    expect(shift.lastPayment?.guest).toBe(second.id)
+    expect(shift.coins).toBe(total)
+    advancePhoShift(shift, 120_000)
+    expect(shift.coins).toBe(total)
+  })
+
+  it('retains the accuracy, timing and waiting factors in satisfaction', () => {
+    function serve(drain: number, delay: number, correct: boolean) {
       const shift = startPhoShift()
-      advancePhoShift(shift, 0)
-      expect(usePhoStation(shift, 'broth')).toBe(0)
-      expect(shift.bowl.stage).toBe('empty')
-      usePhoStation(shift, 'noodles')
-      advancePhoShift(shift, drained)
-      usePhoStation(shift, 'noodles')
-      usePhoStation(shift, 'assembly', { recipe: correct ? 'tai' : 'nam', onions: correct, extra: !correct })
-      expect(usePhoStation(shift, 0)).toBe(0)
-      usePhoStation(shift, 'broth')
-      expect(usePhoStation(shift, 1)).toBe(0)
-      advancePhoShift(shift, elapsed)
-      const payment = usePhoStation(shift, 0)
-      expect(payment).toBeGreaterThan(0)
-      expect(usePhoStation(shift, 0)).toBe(0)
-      expect(shift.coins).toBe(payment)
-      expect(shift.completed).toBe(1)
-      expect(shift.customers[0]?.phase).toBe('eating')
-      advancePhoShift(shift, elapsed + 4_000)
-      expect(shift.customers[0]?.phase).toBe('leaving')
+      advancePhoShift(shift, 2_000)
+      cook(shift, 0, drain, correct)
+      advancePhoShift(shift, shift.elapsed + delay)
+      expect(usePhoStation(shift, 0)).toBe(true)
       return phoAverageSatisfaction(shift)
     }
 
-    const best = serve({ elapsed: 7_000, drained: 3_600, correct: true })
-    expect(best).toBeGreaterThan(serve({ elapsed: 12_000, drained: 3_600, correct: true }))
-    expect(best).toBeGreaterThan(serve({ elapsed: 7_000, drained: 3_600, correct: false }))
-    expect(best).toBeGreaterThan(serve({ elapsed: 7_000, drained: 5_200, correct: true }))
+    const best = serve(3600, 0, true)
+    expect(best).toBeGreaterThan(serve(3600, 6000, true))
+    expect(best).toBeGreaterThan(serve(3600, 0, false))
+    expect(best).toBeGreaterThan(serve(5200, 0, true))
   })
 
-  it('settles pending orders only once and blocks actions after five minutes', () => {
+  it('sends expired orders out without collecting money', () => {
     const shift = startPhoShift()
-    advancePhoShift(shift, 0)
-    usePhoStation(shift, 'noodles')
-    advancePhoShift(shift, phoShiftMs)
-    advancePhoShift(shift, phoShiftMs + 5_000)
-    expect(shift.customers).toEqual([null, null, null])
+    advancePhoShift(shift, 2_000)
+    const guest = shift.customers[0]!
+    advancePhoShift(shift, guest.since + phoPatienceMs)
     expect(shift.failed).toBe(1)
-    usePhoStation(shift, 'noodles')
-    expect(shift.bowl.stage).toBe('empty')
-    expect(shift.elapsed).toBe(phoShiftMs)
+    expect(shift.departing).toBe(guest)
+    expect(guest.phase).toBe('leaving')
+    advancePhoShift(shift, shift.trafficUntil)
+    expect(shift.coins).toBe(0)
+    expect(shift.lastPayment).toBeNull()
+  })
+
+  it('closes at five minutes and lets a late bowl pay before results', () => {
+    const shift = startPhoShift()
+    advancePhoShift(shift, phoShiftMs - 4_300)
+    const table = shift.customers.findIndex((guest) => guest?.phase === 'waiting')
+    expect(table).toBeGreaterThanOrEqual(0)
+    cook(shift, table)
+    advancePhoShift(shift, phoShiftMs - 1)
+    expect(usePhoStation(shift, table)).toBe(true)
+    const payment = shift.customers[table]!.due
+    advancePhoShift(shift, phoShiftMs)
+    expect(shift).toMatchObject({ closing: true, finished: false, coins: 0 })
+    expect(usePhoStation(shift, 'noodles')).toBe(false)
+    advancePhoShift(shift, phoShiftMs + 60_000)
+    expect(shift).toMatchObject({ finished: true, coins: payment, completed: 1 })
+    expect(shift.customers).toEqual([null, null, null])
+    expect(shift.queue).toEqual([])
+    const failed = shift.failed
+    closePhoShift(shift)
+    advancePhoShift(shift, phoShiftMs + 120_000)
+    expect(shift).toMatchObject({ coins: payment, failed })
+  })
+
+  it('drains early close once, keeps presentation stable across time steps, and resets cleanly', () => {
+    function startPaidMeal() {
+      const shift = startPhoShift()
+      advancePhoShift(shift, 2_000)
+      cook(shift, 0)
+      usePhoStation(shift, 0)
+      closePhoShift(shift)
+      return shift
+    }
+    const stepwise = startPaidMeal()
+    const jumped = startPaidMeal()
+    for (let time = stepwise.elapsed; time <= 45_000; time += 50) advancePhoShift(stepwise, time)
+    advancePhoShift(jumped, 45_000)
+    expect(stepwise).toEqual(jumped)
+    expect(jumped.finished).toBe(true)
+    expect(jumped.coins).toBeGreaterThan(0)
     expect(startPhoShift()).toMatchObject({ completed: 0, failed: 0, coins: 0 })
   })
 
-  it('keeps every interaction point reachable with the existing walking map', () => {
+  it('keeps valid interaction points reachable and lets the player discard a carried bowl', () => {
     const stations = phoKitchen.map(({ id, x, z }) => ({ target: id, x: x + 1.07, z }))
     const tables = phoTables.map(({ x, z }, index) => ({ target: index, x: x - 1.22, z }))
+    const shift = startPhoShift()
     for (const { target, x, z } of [...stations, ...tables]) {
       expect(nearbyPhoTarget(x, z)).toBe(target)
+      expect(nearbyPhoTarget(x, z, shift)).toBe(target === 'noodles' ? target : null)
       expect(route(phoStart, { x, z }, true).at(-1)).toEqual({ x, z })
     }
+    expect(discardPhoBowl(shift)).toBe(false)
+    advancePhoShift(shift, 2_000)
+    cook(shift, 0)
+    expect(discardPhoBowl(shift)).toBe(true)
+    expect(shift.bowl.stage).toBe('empty')
   })
 })

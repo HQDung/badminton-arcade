@@ -1,6 +1,6 @@
 import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
 import { Camera } from '@babylonjs/core/Cameras/camera'
-import { phoStart, type PhoShift } from './phoShift'
+import { nearbyPhoTarget, phoStart, type PhoShift } from './phoShift'
 import { aimRaceView, raceView } from './raceView.hot'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
@@ -1275,7 +1275,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function showPhoShift(shift: PhoShift | null) {
-    walkway?.showPhoShift(shift, reduceShipMotion)
+    const { x, z } = player.position
+    const near = shift ? nearbyPhoTarget(x, z, shift) : null
+    walkway?.showPhoShift(shift, reduceShipMotion, near)
     dirty = true
   }
 

@@ -2436,3 +2436,28 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 .pho-walk-hint { bottom: calc(var(--safe-bottom) + 17px); max-width: min(190px, calc(100% - 140px)); }
 .pho-payment { bottom: calc(var(--safe-bottom) + 100px); }
 .pho-payment b { color: #ffd18e; margin-right: 5px; }
+
+.pho-queue-status { display: flex; justify-content: space-between; gap: 5px; margin: 3px 0; color: #f7dbad; }
+.pho-ticket-toggle {
+  display: flex; align-items: center; gap: 5px;
+  border: 0; padding: 4px 0; background: none; color: inherit;
+  font: 700 12px/1.2 system-ui, sans-serif; pointer-events: auto;
+}
+.pho-hud kbd, .pho-station kbd, .pho-walk-hint kbd, .pho-discard kbd, .lobby .action-pill kbd {
+  display: inline-block; flex: none; border-radius: 4px; padding: 2px 4px;
+  background: #997b5740; color: inherit; font: 700 10px/1.2 system-ui, sans-serif;
+}
+.pho-discard {
+  position: absolute; z-index: 7; right: max(12px, var(--safe-right)); bottom: calc(var(--safe-bottom) + 70px);
+  min-height: 34px; border: 1px solid #ffc77c66; border-radius: 10px; padding: 3px 8px;
+  background: #241912ef; color: #fff1db; pointer-events: auto; font: 700 12px/1.15 system-ui, sans-serif;
+}
+.lobby:has(form.pho-station) .pho-discard { bottom: calc(var(--safe-bottom) + 263px); }
+.pho-station label kbd { margin-left: auto; }
+.pho-payment {
+  left: max(12px, var(--safe-left)); right: auto; bottom: calc(var(--safe-bottom) + 132px);
+  max-width: calc(50% - 18px); pointer-events: none;
+}
+@media (pointer: coarse) {
+  .pho-hud kbd, .pho-station kbd, .pho-walk-hint kbd, .pho-discard kbd, .lobby .action-pill kbd { display: none; }
+}

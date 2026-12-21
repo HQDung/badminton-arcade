@@ -84,6 +84,7 @@ export function CityUi({
   const [stageBeatsDone, setStageBeatsDone] = useState(0)
   const [stageLine, setStageLine] = useState<string | null>(null)
   const [stageRound, setStageRound] = useState(0)
+  const phoStartButton = useRef<HTMLButtonElement>(null)
   const dialogueRef = useRef<HTMLDivElement>(null)
   const smashRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -297,6 +298,7 @@ export function CityUi({
       )}
 
       <Sheet open={isShop && openSheet} onClose={close} title={info.label} closeLabel={text.city.close}
+        initialFocus={stop === 'pho' && onPhoShift ? phoStartButton : undefined}
         badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon /> {wallet.xu} Xu</span>}>
         {stop === 'grocery' && (
           <>
@@ -348,7 +350,7 @@ export function CityUi({
         {stop === 'pho' && onPhoShift && (
           <div className="pho-entry">
             <p>{text.phoShift.intro}</p>
-            <button className="primary" type="button" onClick={onPhoShift}>{text.phoShift.start}</button>
+            <button ref={phoStartButton} className="primary" type="button" onClick={onPhoShift}>{text.phoShift.start}</button>
           </div>
         )}
 

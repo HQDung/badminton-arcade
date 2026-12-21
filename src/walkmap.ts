@@ -1,4 +1,4 @@
-import { phoKitchen, phoRoom, phoTables } from './phoShift'
+import { phoCashierCounter, phoKitchen, phoRoom, phoTables } from './phoShift'
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
@@ -207,6 +207,7 @@ export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
   ...phoKitchen.map(({ x, z }) => around(x, z, 0.46, 0.67)),
   ...phoTables.map(({ x, z }) => around(x, z, 0.5, 0.43)),
+  around(phoCashierCounter.x, phoCashierCounter.z, 0.34, 0.42),
   around(-69.7, 28.9, 0.5, 2.1),
   around(-76.6, 23.2, 2.35, 0.75),
   around(-66.3, 31.6, 1.0, 0.85),
