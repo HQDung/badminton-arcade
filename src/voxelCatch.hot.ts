@@ -26,14 +26,21 @@ export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, tim
   // The larger rigs move the angler to the left. Keep the cat by the pier post.
   const artScale = Math.min(1.95, skyScale)
   const zoom = Math.max(1, artScale)
-  const space = rodX + (gripX - 56 - rodX) * zoom
+  const padding = gripX === 233 && zoom > 1.5 ? 45 : 56
+  const space = rodX + (gripX - padding - rodX) * zoom
   const catScale = space < 28 ? 0 : Math.min(zoom, (space - 4) / 62)
+  const corgiShift = gripX === 233 ? 5 * Math.min(1, Math.max(0, (zoom - 1.85) / .1)) : 0
   const t = Math.min(1, Math.max(0, jokeAge / 640))
   const jump = cheering ? 23 * Math.sin(Math.PI * t) : 0
   ctx.save()
-  ctx.translate(Math.min(53 * zoom, space / 2), surface - (16 + jump) * artScale)
-  ctx.scale(catScale, Math.min(catScale, artScale))
-  if (corgi) ctx.drawImage(corgi, -31, -52, 62, 52)
+  ctx.translate(Math.min(53 * zoom, space / 2) - corgiShift, surface - (16 + jump) * artScale)
+  ctx.scale(catScale, catScale)
+  if (jump < .001) {
+    ctx.fillStyle = '#553d38'
+    ctx.fillRect(-21, 0, 12, 1.5)
+    ctx.fillRect(9, 0, 12, 1.5)
+  }
+  if (corgi) ctx.drawImage(corgi, -31, -51, 62, 52)
   else {
     // Short-legged, upright-eared corgi fallback, anchored on the same boards.
     ctx.fillStyle = '#e9a34e'
@@ -59,7 +66,7 @@ export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, tim
     for (let i = 0; i < 14; i++) {
       const angle = i * 2.4
       ctx.fillStyle = i % 2 ? '#fff9b7' : '#ffb54b'
-      ctx.fillRect(rodX + Math.cos(angle) * t * 90, surface + t * (100 * t - 130 + Math.sin(angle) * 60), size, size)
+      ctx.fillRect(rodX - corgiShift + Math.cos(angle) * t * 90, surface + t * (100 * t - 130 + Math.sin(angle) * 60), size, size)
     }
   }
 }

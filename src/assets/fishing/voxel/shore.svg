@@ -45,26 +45,22 @@
   <path fill="#382a51" d="M533 105h89v4h-6v5h-74v-4h-9zm20-10h46v10h-46zm9-7h27v7h-27zm10-19h3v20h-3z"/>
   <path fill="#ffca69" d="M557 98h6v4h-6zm10 0h6v4h-6zm10 0h6v4h-6zm10 0h6v4h-6z"/>
   <path fill="#ed5958" d="M575 69h17v7h-17zm-33 41h74v3h-74z"/>
-  <use href="#pine" transform="translate(131 122) scale(1.9)"/><use href="#pine" transform="translate(166 122) scale(1.25)"/>
+  <g id="distant-pines" fill="#3d5262"><path d="M96 107V80h11V61h12V38h21v21h10v18h9v30z"/><path fill="#536b72" d="M133 110V89h7V76h9V64h13v12h8v13h9v21z"/></g>
   <!-- Lantern kiosk and a timber pier -->
   <path fill="#442942" d="M0 43h100v84H0z"/>
-  <path fill="#ae5044" d="M0 49h91v68H0z"/>
-  <path fill="#ffb752" d="M10 65h72v33H10z"/>
-  <path fill="#ffe997" d="M15 67h27v28H15zm34 0h27v28H49z"/>
-  <path fill="#582939" d="M42 64h6v34h-6zM0 81h85v4H0zm0 17h94v8H0z"/>
+  <path fill="#635469" d="M0 49h91v68H0z"/>
+  <path fill="#515569" d="M10 65h72v33H10z"/>
+  <path fill="#596878" d="M15 67h61v28H15z"/>
+  <path fill="#514255" d="M0 98h94v8H0z"/>
   <path fill="#18364c" d="M0 16h72v9h18v10h17v9h12v10H0z"/>
   <path fill="#22757a" d="M0 19h71v8h18v10h17v8H0z"/>
   <path fill="#63b7a1" d="M0 16h72v4H0zm72 9h18v4H72zm18 10h17v4H90z"/>
   <path fill="#ffaf66" d="M0 46h119v4H0z"/>
-  <use href="#lamp" x="91" y="56"/>
+  <use href="#lamp" x="111" y="55"/>
   <path fill="#4e3347" d="M109 98h103v6H109z"/>
   <use href="#post" x="115" y="91"/><use href="#post" x="188" y="91"/>
   <path fill="#ffca78" d="M0 120h292v6H0z"/>
   <path fill="url(#boards)" d="M0 126h292v10H0z"/>
-  <path fill="#213751" d="M137 102h28v20h-28z"/>
-  <path fill="#528c99" d="M140 106h14v14h-14z"/>
-  <path fill="#ffe6af" d="M135 101h32v5h-32zm22-7h7v7h-7z"/>
-  <path fill="#ee513f" d="M157 89h7v6h-7z"/>
   <!-- Row 4 stays separate for the splash and slip animations. -->
   <g transform="translate(0 544)">
     <path fill="#30243f" d="M217 66h37v17h4v6h11v11h-13v20h-38V95h-5V71h4z"/>
