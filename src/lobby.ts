@@ -1,4 +1,4 @@
-import { constrainLobbyWalk, framePhoCamera, phoYaw } from './phoView.hot'
+import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
 import { Camera } from '@babylonjs/core/Cameras/camera'
 import { phoStart, type PhoShift } from './phoShift'
 import { aimRaceView, raceView } from './raceView.hot'
@@ -14,6 +14,7 @@ import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
+import { Color4 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
@@ -63,6 +64,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   camera.maxZ = 2 * skyDomeRadius
   // Yaw controls camera roll at the poles through its up vector, even when looking straight up.
   camera.updateUpVectorFromRotation = true
+  const phoCamera = new FreeCamera('pho restaurant camera', vector(0, 0, 0), scene)
+  phoCamera.mode = Camera.ORTHOGRAPHIC_CAMERA
+  phoCamera.layerMask = phoViewLayer
+  phoCamera.minZ = 0.1
+  phoCamera.maxZ = 48
+  scene.activeCamera = camera
+  const phoBackground = new Color4(0.16, 0.17, 0.18, 1)
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
   const architecture = makeCourtArchitecture(geometry)
@@ -242,6 +250,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     box('marker w', -0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
     box('marker e', 0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
   ], true, true)!
+  marker.layerMask |= phoViewLayer
   marker.name = 'walk destination'
   marker.material = markerMat
   marker.isPickable = false
@@ -378,6 +387,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function showWalker() {
     model.setEnabled(!walker || localLook !== null)
     walker?.enable(localLook === null)
+    if (phoReturn) markPhoPlayer()
   }
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
@@ -395,6 +405,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       void import('./tunModel').then(({ loadTun }) => {
         if (!scene.isDisposed) return loadTun(scene, body, () => {
           body.walk(body === athlete ? distance : 0, false)
+          if (body === athlete && phoReturn) markPhoPlayer()
           dirty = true
         })
       }).catch((error) => {
@@ -462,13 +473,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function frame(now = performance.now()) {
-    const aspect = engine.getAspectRatio(camera)
     if (phoReturn) {
-      framePhoCamera(camera, aspect)
+      framePhoCamera(phoCamera, engine.getAspectRatio(phoCamera))
       settled = true
       dirty = true
       return
     }
+    const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
     const outside = !insideFoyer(x, z)
@@ -677,12 +688,13 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function tap(x: number, y: number) {
     skipIntro()
-    const viewMatrix = camera.getViewMatrix()
-    const projection = camera.getProjectionMatrix()
+    const active = phoReturn ? phoCamera : camera
+    const viewMatrix = active.getViewMatrix()
+    const projection = active.getProjectionMatrix()
     const near = Vector3.Unproject(vector(x, y, 0), 1, 1, identity, viewMatrix, projection)
     const far = Vector3.Unproject(vector(x, y, 1), 1, 1, identity, viewMatrix, projection)
     const ray = far.subtract(near)
-    if (open && Math.abs(ray.z) > 0.001 && (inHall ? ray.z > 0 : ray.z < 0)) {
+    if (open && !phoReturn && Math.abs(ray.z) > 0.001 && (inHall ? ray.z > 0 : ray.z < 0)) {
       const fraction = (wallZ - near.z) / ray.z
       const height = near.y + ray.y * fraction
       if (fraction > 0 && Math.abs(near.x + ray.x * fraction) <= doorHalf && height >= 0 && height < 2.6) {
@@ -692,7 +704,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     if (ray.y >= 0) return
-    if (inHall && ray.z < 0) {
+    if (!phoReturn && inHall && ray.z < 0) {
       const fraction = (gateZ - near.z) / ray.z
       const gateX = near.x + ray.x * fraction
       const gateY = near.y + ray.y * fraction
@@ -702,7 +714,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     let hit = -near.y / ray.y
-    if (open) {
+    if (open && !phoReturn) {
       const deckHit = (shipDeckY - near.y) / ray.y
       const deckX = near.x + ray.x * deckHit
       const deckZ = near.z + ray.z * deckHit
@@ -1080,8 +1092,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if(neighbor){if(!reactNpc(neighbor,reaction,(now-reacted)/1000))neighbor=undefined;dirty=true}
     if (!dirty) return false
     dirty = false
-    scene.render()
-    requestVisibleArchitecture()
+    renderLobbyScene()
+    if (!phoReturn) requestVisibleArchitecture()
     return true
   }
 
@@ -1195,6 +1207,27 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  function markPhoPlayer() {
+    for (const mesh of player.getChildMeshes()) mesh.layerMask |= phoViewLayer
+  }
+
+  function renderLobbyScene() {
+    if (!phoReturn) {
+      scene.render()
+      return
+    }
+    const background = scene.clearColor
+    scene.clearColor = phoBackground
+    try {
+      scene.render()
+    } finally {
+      scene.clearColor = background
+    }
+  }
+
+  const phoResize = engine.onResizeObservable.add(() => { if (phoReturn) frame() })
+  scene.onDisposeObservable.addOnce(() => engine.onResizeObservable.remove(phoResize))
+
   function enterPhoShift() {
     if (!walkway || !open) return false
     stopWalking()
@@ -1202,7 +1235,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       skipIntro()
       phoReturn = { x: player.position.x, z: player.position.z, yaw: player.rotation.y, heading: cameraHeading,
         look, zoom, racket: backMount.isEnabled(false) }
-      camera.mode = Camera.ORTHOGRAPHIC_CAMERA
+      scene.activeCamera = phoCamera
+      markPhoPlayer()
       backMount.setEnabled(false)
       phoApron.setEnabled(true)
       walkway.setPhoRoomActive(true)
@@ -1220,7 +1254,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const previous = phoReturn
     if (!previous) return
     phoReturn = null
-    camera.mode = Camera.PERSPECTIVE_CAMERA
+    scene.activeCamera = camera
     backMount.setEnabled(previous.racket)
     phoApron.setEnabled(false)
     walkway?.showPhoShift(null)
@@ -1321,7 +1355,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     },
     renderFrozen() {
-      scene.render()
+      renderLobbyScene()
     },
     quitWheelchairRace() {
       walkway?.quitRace()

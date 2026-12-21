@@ -1,3 +1,4 @@
+import { phoViewLayer } from './phoView.hot'
 import { nextPhoTarget, phoKitchen, phoRoom, phoTables, type PhoShift } from './phoShift'
 import { posePhoCustomer, resetPhoHost, stepPhoKitchen, stepPhoServiceEffect } from './phoScene.hot'
 import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './raceView.hot'
@@ -398,6 +399,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     grocery: { body: '#a8c9a0', trim: teal, sign: 'TẠP HOÁ', accent: '#d9efb0' },
     pho: { body: '#d9a27c', trim: '#7c3f2c', sign: 'QUÁN PHỞ CÔ BA', accent: '#ffe1b3' },
   }
+  const phoFurniture: Mesh[] = []
+  const phoBlock: Block = (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, phoFurniture)
   const phoExterior = new TransformNode('pho street exterior', scene)
   const phoExteriorParts: Mesh[] = []
   const phoCutaway = new TransformNode('pho cutaway walls', scene)
@@ -418,7 +421,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const shell = cityEnterables.find((entry) => entry.id === building.id)
     if (shell) {
       // Hollow shop: floor, walls around a door gap, and a ceiling under the roof.
-      block('#d8c8a8', cx, 0.04, cz, width - 0.2, 0.08, depth - 0.2)
+      const floor = isPho ? phoBlock : block
+      floor('#d8c8a8', cx, 0.04, cz, width - 0.2, 0.08, depth - 0.2)
       exterior(style.body, cx, building.height - 0.14, cz, width, 0.28, depth)
       for (const wall of shell.walls) {
         exterior(style.body, (wall.x0 + wall.x1) / 2, building.height / 2, (wall.z0 + wall.z1) / 2,
@@ -432,7 +436,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const doorZ = door.side === 'east' || door.side === 'west' ? door.at : cz
       exterior(style.trim, doorX, 2.72, doorZ, door.side === 'east' || door.side === 'west' ? wallThickness : door.width, 0.36,
         door.side === 'east' || door.side === 'west' ? door.width : wallThickness)
-      block('#8a6b4f', doorX, 0.06, doorZ, door.side === 'east' || door.side === 'west' ? 0.8 : door.width - 0.3, 0.02,
+      floor('#8a6b4f', doorX, 0.06, doorZ, door.side === 'east' || door.side === 'west' ? 0.8 : door.width - 0.3, 0.02,
         door.side === 'east' || door.side === 'west' ? door.width - 0.3 : 0.8)
     } else {
       exterior(style.body, cx, building.height / 2, cz, width, building.height, depth)
@@ -478,10 +482,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     if (back) block('#9d5144', x, 0.29, z, wall.x1 - wall.x0 + 0.01, 0.55, wall.z1 - wall.z0 + 0.01, phoCutawayParts)
   }
   const menuBoard = gymSign(scene, geometry, 'PHỞ TÁI · PHỞ NẠM · PHỞ TÁI NẠM', '#ffe6b8', -41.47, 1.66, 13.32, 4.7, 0.47)
+  menuBoard.layerMask |= phoViewLayer
   menuBoard.parent = phoCutaway
   signs.push(menuBoard)
   const cutawayMesh = Mesh.MergeMeshes(phoCutawayParts, true)
   if (cutawayMesh) {
+    cutawayMesh.layerMask |= phoViewLayer
     cutawayMesh.parent = phoCutaway
     cutawayMesh.isPickable = false
     extra.push(cutawayMesh)
@@ -606,6 +612,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   }
 
   // Reuse the shop's voxel pots, counter and bowls for both sides of service.
+  const phoMeshesStart = scene.meshes.length
   const phoIvory = residentMat('#fff0d4')
   const phoSteel = residentMat('#a5babb')
   const phoDarkSteel = residentMat('#657778')
@@ -640,20 +647,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   carry.root.scaling.setAll(1.33)
   const phoCarry = carry.root
   const phoResidents = phoTables.map(({ x, z }, i) => {
-    block('#bbcac5', x, 0.72, z, 1.0, 0.10, 0.86)
+    phoBlock('#bbcac5', x, 0.72, z, 1.0, 0.10, 0.86)
     for (const dx of [-0.38, 0.38]) {
-      for (const dz of [-0.31, 0.31]) block('#677b7c', x + dx, 0.34, z + dz, 0.085, 0.68, 0.085)
+      for (const dz of [-0.31, 0.31]) phoBlock('#677b7c', x + dx, 0.34, z + dz, 0.085, 0.68, 0.085)
     }
     for (const [dx, dz] of [[-0.75, 0], [0, 0.65]]) {
-      block('#c84639', x + dx, 0.46, z + dz, 0.42, 0.08, 0.43)
+      phoBlock('#c84639', x + dx, 0.46, z + dz, 0.42, 0.08, 0.43)
       for (const leg of [-0.14, 0.14]) {
-        block('#a6332e', x + dx + leg, 0.22, z + dz, 0.075, 0.44, 0.29)
+        phoBlock('#a6332e', x + dx + leg, 0.22, z + dz, 0.075, 0.44, 0.29)
       }
     }
-    block('#efe3cb', x + 0.15, 0.785, z - 0.19, 0.51, 0.035, 0.28)
-    block('#ab4936', x + 0.28, 0.91, z - 0.19, 0.115, 0.23, 0.12)
-    block('#744536', x + 0.42, 0.9, z - 0.19, 0.105, 0.21, 0.12)
-    block('#e9c682', x - 0.02, 0.86, z - 0.20, 0.14, 0.14, 0.12)
+    phoBlock('#efe3cb', x + 0.15, 0.785, z - 0.19, 0.51, 0.035, 0.28)
+    phoBlock('#ab4936', x + 0.28, 0.91, z - 0.19, 0.115, 0.23, 0.12)
+    phoBlock('#744536', x + 0.42, 0.9, z - 0.19, 0.105, 0.21, 0.12)
+    phoBlock('#e9c682', x - 0.02, 0.86, z - 0.20, 0.14, 0.14, 0.12)
     const number = gymSign(scene, geometry, String(i + 1), '#ffe1b3', x + 0.15, 1.00, z + 0.25, 0.36, 0.30, 0.43)
     signs.push(number)
     const root = person(x - 0.75, z, ['#9ec5ca', '#d8a777', '#a5b88c'][i], '#3c4148')
@@ -683,20 +690,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const guides = phoKitchen.map(({ id, x, z }) => {
     const guide = phoPart('kitchen station spot', x + 1.07, 0.09, z, 0.75, 0.015, 0.75, guideMat)
     guide.visibility = 0.65
-    block('#b4c3c1', x, 1.02, z, 0.92, 0.1, 1.34)
-    block('#6c807e', x, 0.5, z, 0.82, 1, 1.23)
+    phoBlock('#b4c3c1', x, 1.02, z, 0.92, 0.1, 1.34)
+    phoBlock('#6c807e', x, 0.5, z, 0.82, 1, 1.23)
     if (id === 'assembly') {
       for (const [offset, tint] of [[-0.46, '#cf846b'], [-0.15, '#9f5d49'], [0.15, '#7f9453'], [0.46, '#f4dfae']] as const) {
-        block('#e8e2d2', x, 1.12, z + offset, 0.68, 0.10, 0.28)
-        for (const dx of [-0.18, 0, 0.18]) block(tint, x + dx, 1.18, z + offset, 0.15, 0.06, 0.21)
+        phoBlock('#e8e2d2', x, 1.12, z + offset, 0.68, 0.10, 0.28)
+        for (const dx of [-0.18, 0, 0.18]) phoBlock(tint, x + dx, 1.18, z + offset, 0.15, 0.06, 0.21)
       }
     } else {
-      block('#657778', x, 1.12, z, 0.71, 0.10, 0.74)
-      block('#a5babb', x, 1.31, z, 0.66, 0.40, 0.69)
-      block('#dae1d6', x, 1.51, z, 0.76, 0.09, 0.77)
-      block(id === 'broth' ? '#b47943' : '#739f9c', x, 1.558, z, 0.59, 0.016, 0.61)
-      for (const side of [-1, 1]) block('#657778', x, 1.36, z + side * 0.4, 0.31, 0.09, 0.18)
-      if (id === 'broth') block('#e2e1c7', x - 0.14, 1.64, z + 0.13, 0.07, 0.07, 0.61).rotation.y = 0.6
+      phoBlock('#657778', x, 1.12, z, 0.71, 0.10, 0.74)
+      phoBlock('#a5babb', x, 1.31, z, 0.66, 0.40, 0.69)
+      phoBlock('#dae1d6', x, 1.51, z, 0.76, 0.09, 0.77)
+      phoBlock(id === 'broth' ? '#b47943' : '#739f9c', x, 1.558, z, 0.59, 0.016, 0.61)
+      for (const side of [-1, 1]) phoBlock('#657778', x, 1.36, z + side * 0.4, 0.31, 0.09, 0.18)
+      if (id === 'broth') phoBlock('#e2e1c7', x - 0.14, 1.64, z + 0.13, 0.07, 0.07, 0.61).rotation.y = 0.6
     }
     lamp(x + 0.8, z)
     return guide
@@ -706,8 +713,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   phoPart('Cô Ba apron', 0, 0.83, 0.179, 0.46, 0.62, 0.04, hostApron, phoHost)
   lamp(-41.5, 22.6)
   for (const z of [14.05, 22.8]) {
-    block('#7d4539', -43.48, 0.32, z, 0.53, 0.64, 0.79)
-    block('#e9dec7', -43.48, 0.67, z, 0.56, 0.08, 0.82)
+    phoBlock('#7d4539', -43.48, 0.32, z, 0.53, 0.64, 0.79)
+    phoBlock('#e9dec7', -43.48, 0.67, z, 0.56, 0.08, 0.82)
+  }
+
+  for (let i = phoMeshesStart; i < scene.meshes.length; i++) {
+    scene.meshes[i].layerMask |= phoViewLayer
+  }
+  const phoFurnitureMesh = Mesh.MergeMeshes(phoFurniture, true)
+  if (phoFurnitureMesh) {
+    phoFurnitureMesh.name = 'pho floor and furniture'
+    phoFurnitureMesh.layerMask |= phoViewLayer
+    phoFurnitureMesh.isPickable = false
+    phoFurnitureMesh.freezeWorldMatrix()
+    extra.push(phoFurnitureMesh)
   }
 
   const hostParts = phoHost.getChildMeshes()

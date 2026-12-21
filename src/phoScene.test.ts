@@ -9,8 +9,8 @@ import { expect, it, vi } from 'vitest'
 import { makeCity } from './city'
 import { makeGeometry } from './geometry'
 import { posePhoCustomer } from './phoScene.hot'
-import { constrainLobbyWalk, framePhoCamera } from './phoView.hot'
-import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoEntrance, phoKitchen, phoStart, phoTables,
+import { constrainLobbyWalk, framePhoCamera, phoViewLayer } from './phoView.hot'
+import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoEntrance, phoKitchen, phoRoom, phoStart, phoTables,
   phoWalkMs, startPhoShift, usePhoStation, type PhoCustomer, type PhoShift, type PhoTarget } from './phoShift'
 import { route } from './walkmap'
 
@@ -60,7 +60,7 @@ it('walks a voxel customer from the door to a stool, poses them eating and walks
   }
 })
 
-it.each([[390, 844], [360, 640], [1440, 900]])('frames all service points at %d by %d', (width, height) => {
+it.each([[390, 844], [360, 640], [1440, 900]])('fits the restaurant inside its gameplay region at %d by %d', (width, height) => {
   const engine = new NullEngine()
   const scene = new Scene(engine)
   scene.useRightHandedSystem = true
@@ -70,16 +70,25 @@ it.each([[390, 844], [360, 640], [1440, 900]])('frames all service points at %d 
     framePhoCamera(camera, width / height)
     const viewProjection = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true))
     const viewport = new Viewport(0, 0, width, height)
-    for (const { x, z } of [phoStart, ...phoKitchen, ...phoTables]) {
-      for (const y of [0, 1.8]) {
-        const screen = Vector3.Project(new Vector3(x, y, z), Matrix.Identity(), viewProjection, viewport)
-        expect(screen.x).toBeGreaterThan(width * 0.05)
-        expect(screen.x).toBeLessThan(width * 0.95)
-        expect(screen.y).toBeGreaterThan(height * 0.24)
-        expect(screen.y).toBeLessThan(height * 0.78)
-        expect(screen.z).toBeGreaterThan(0)
-        expect(screen.z).toBeLessThan(1)
-      }
+    const project = (x: number, y: number, z: number) =>
+      Vector3.Project(new Vector3(x, y, z), Matrix.Identity(), viewProjection, viewport)
+    const corners = [phoRoom.x0, phoRoom.x1].flatMap(x =>
+      [0, 2.7].flatMap(y => [phoRoom.z0, phoRoom.z1].map(z => project(x, y, z))))
+    const top = height * (width / height < 0.82 ? 0.25 : 0.07)
+    const bottom = height * (width / height < 0.82 ? 0.87 : 0.91)
+    const xs = corners.map(point => point.x)
+    const ys = corners.map(point => point.y)
+    const fill = Math.max((Math.max(...xs) - Math.min(...xs)) / width,
+      (Math.max(...ys) - Math.min(...ys)) / (bottom - top))
+    expect(fill).toBeGreaterThanOrEqual(0.85)
+    expect(fill).toBeLessThanOrEqual(0.90)
+    for (const point of corners) {
+      expect(point.x).toBeGreaterThan(0)
+      expect(point.x).toBeLessThan(width)
+      expect(point.y).toBeGreaterThan(top)
+      expect(point.y).toBeLessThan(bottom)
+      expect(point.z).toBeGreaterThan(0)
+      expect(point.z).toBeLessThan(1)
     }
   } finally {
     scene.dispose()
@@ -108,6 +117,11 @@ it('runs the physical practice bowl and a paid service through the actual city s
       return mesh
     })
     const exterior = scene.getTransformNodeByName('pho street exterior')!
+    expect(exterior.getChildMeshes().every(mesh => !(mesh.layerMask & phoViewLayer))).toBe(true)
+    expect(city.ground.layerMask & phoViewLayer).toBe(0)
+    const furniture = scene.getMeshByName('pho floor and furniture')!
+    expect(furniture.layerMask & phoViewLayer).toBe(phoViewLayer)
+    expect(furniture.layerMask & 0x0fffffff).not.toBe(0)
     const cutaway = scene.getTransformNodeByName('pho cutaway walls')!
     const strainer = scene.getTransformNodeByName('voxel noodle strainer')!
     const coin = scene.getMeshByName('floating service Xu')!
@@ -118,6 +132,8 @@ it('runs the physical practice bowl and a paid service through the actual city s
     expect(constrainLobbyWalk({ x: phoEntrance.x, z: phoEntrance.z + 2 }, true, true).z).toBeLessThan(phoEntrance.z)
     expect(exterior.isEnabled()).toBe(false)
     expect(cutaway.isEnabled()).toBe(true)
+    expect(cutaway.getChildMeshes().every(mesh => !!(mesh.layerMask & phoViewLayer))).toBe(true)
+    expect(broth.layerMask & phoViewLayer).toBe(phoViewLayer)
 
     function cookAndServe(shift: PhoShift) {
       let position = phoStart
