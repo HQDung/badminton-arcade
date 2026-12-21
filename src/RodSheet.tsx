@@ -2,7 +2,7 @@ import { previewRod } from './rodArt.hot'
 import { rewardStages, stageNumber } from './adventure'
 import { fishingCopy, type Locale } from './fishingI18n'
 import { useEffect, useRef, useState } from 'react'
-import { nextRod, rods, rodCells, rodPassiveInfo, rodRequirements, type Gear } from './fishingRods'
+import { nextRod, rodUnlockStage, rods, rodCells, rodPassiveInfo, rodRequirements, type Gear } from './fishingRods'
 
 export function GearIcon({ cell: i, atlas, fallback }: { cell: number, atlas: string, fallback: string }) {
   return <i aria-hidden="true" className="gear-icon"
@@ -21,7 +21,7 @@ export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, 
   const canvas = useRef<HTMLCanvasElement>(null)
   const activeInfo = rodPassiveInfo(skin, locale)
   const nextIdx = rodRequirements.findIndex(req => equipped.count < req)
-  const nextStage = nextIdx >= 0 ? stageNumber(rewardStages[rodRequirements[nextIdx] - 1]) : 0
+  const nextStage = nextIdx >= 0 ? rodUnlockStage(badges, equipped.count, nextIdx) : 0
   useEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx || !image) return
@@ -58,7 +58,7 @@ export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, 
     </div>
     <div className="rod-grid">{rods.map((name, i) => {
       const unlocked = equipped.count >= rodRequirements[i]
-      const unlockStage = i > 0 ? stageNumber(rewardStages[rodRequirements[i] - 1]) : 1
+      const unlockStage = i > 0 ? rodUnlockStage(badges, equipped.count, i) : 1
       const info = rodPassiveInfo(i, locale)
       return <button key={name} aria-pressed={skin === i} disabled={!unlocked}
         aria-label={!unlocked ? copy.rods.lockedAria(i + 1, unlockStage) : `${name} · ${info.role}`} onClick={() => choose(i)}>

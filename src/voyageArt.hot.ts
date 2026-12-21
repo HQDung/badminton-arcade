@@ -229,7 +229,7 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     const offset = (twinDecoyX(run, f) - f.x) * flip / size
     drawModel(c, source as HTMLCanvasElement, column, row, frame, offset, 0, phase5aFallback, row5a, comp5a)
     c.globalAlpha = 1
-  } else if (!(boss && v.rehookUntil && f.readyAt) && !f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 48 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
+  } else if (!(boss && v.rehookUntil && f.readyAt) && !f.tool && f !== run.runaway && (run.stage >= 45 && run.stage <= 47 || run.stage === 66 || v.coast.habitat === 'moon' && !boss)) {
     if (v.until <= t && (!hooked || boss)) {
       c.globalAlpha = hooked && run.beats % 2 ? 1 : 0.52
       const offset = hooked ? 30 : (320 - f.x) * 2 * flip / size

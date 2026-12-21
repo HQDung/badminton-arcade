@@ -1,3 +1,4 @@
+import corgiUrl from './assets/fishing/voxel/corgi.svg?no-inline'
 import anglerUrls from './anglerV7Assets'
 import shoreUrl from './assets/fishing/voxel/shore.svg?no-inline'
 import fishUrl from './assets/fishing/voxel/fish.svg?no-inline'
@@ -56,7 +57,7 @@ async function bakeAngler() {
 }
 
 export async function voxelCatch() {
-  const [shore, fish, angler] = await Promise.all([bakeAtlas(shoreUrl), bakeAtlas(fishUrl), bakeAngler().catch(() => undefined)])
+  const [shore, fish, angler, corgi] = await Promise.all([bakeAtlas(shoreUrl), bakeAtlas(fishUrl), bakeAngler().catch(() => undefined), bakeAtlas(corgiUrl).catch(() => undefined)])
   ;(shore as HTMLCanvasElement & { angler?: HTMLCanvasElement }).angler = angler
-  return { shore, fish, angler, light: makeFishingLight(true), sea: makeSea(), voxel: true }
+  return { shore, fish, angler, corgi, light: makeFishingLight(true), sea: makeSea(), voxel: true }
 }
