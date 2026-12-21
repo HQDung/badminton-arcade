@@ -879,8 +879,13 @@ const en = {
   gta: {
     mapTag: 'MAP',
     trackTag: 'TRACK',
+    northShort: 'N',
+    interactKey: 'E',
     radarAria: 'Open full Bình Minh City map',
+    radarExpandAria: 'Expand city radar',
+    radarShrinkAria: 'Collapse city radar',
     trackRadarAria: 'Grand Prix track radar',
+    boughtFeed: (item: string, price: number) => `Bought ${item} · -${price} Xu`,
     legendQuest: 'QUEST',
     legendCourt: 'COURT',
     legendRace: 'RACE',

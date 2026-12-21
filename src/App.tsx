@@ -4,9 +4,11 @@ import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
 import { GtaWheel } from './GtaWheelOverlay'
-import { GtaDistrictBanner, GtaStingerBanner } from './GtaStingerHud'
+import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
+import { GtaFeed } from './GtaFeedHud'
+import { feedDurationMs, inferFeedTone, nextFeedExpiryMs, pruneExpiredFeed, pushFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'
 import { districtForState, type DistrictId } from './gtaMap'
-import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlockingStinger, removeStinger, type GtaStinger, type GtaStingerInput } from './gtaStinger'
+import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlockingStinger, removeStinger, type GtaStinger, type GtaStingerInput, type StingerTone } from './gtaStinger'
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
@@ -35,7 +37,7 @@ import { appearanceKey, readAppearance, type Appearance } from './characterAppea
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
+  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, marketItems, newQuest,
   newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
   stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
@@ -52,7 +54,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cityStops, cityZones as cityZonesOf, singlesGate, type CityStop } from './walkmap'
+import { cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -109,7 +111,7 @@ const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft'
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const desktopHintKey = 'badminton-arcade.desktopHint'
 const raceHintKey = 'badminton-arcade.raceHint'
-type Travel = { id: 'quick' | 'goto' | 'fish'; label: string }
+type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
 
 function readSetting(key: string) {
   try {
@@ -257,9 +259,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [menuTab, setMenuTab] = useState<MenuTab>('play')
   const lastMenuTab = useRef<MenuTab>('play')
   const [desktopHint, setDesktopHint] = useState(() => readSetting(desktopHintKey) !== '1')
-  // One top toast for the whole walking HUD (city stops, stamps, quest reward).
-  const [toast, setToast] = useState<{ text: string; id: number } | null>(null)
-  const toastSeq = useRef(0)
+  // Stacked GTA V notification feed for walking messages (NPC lines, stops, rewards).
+  const [feed, setFeed] = useState<GtaFeedItem[]>([])
+  const feedSeq = useRef(0)
+  const [radarExpanded, setRadarExpanded] = useState(false)
   const [onboard, setOnboard] = useState<OnboardStep>(() => readOnboardStep(readSetting(onboardedStorageKey)))
   const [stampBook, setStampBook] = useState<StampBook>(() => parseStampBook(readSetting(stampsStorageKey)))
   const stampRef = useRef(stampBook)
@@ -563,7 +566,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         game.returnToHall('outside')
         setPhase('walking')
         if (catchPreview) {
-          setTrip({ id: 'goto', label: text.lobby.fishingSpot })
+          setTrip({ id: 'goto', label: text.lobby.fishingSpot, target: fishingSpot })
           game.walkToFishing(arrived => {
             if (!mounted) return
             setTrip(null)
@@ -719,6 +722,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       } else if (code === 'KeyM' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openMenu()
+      } else if (!code && event.code === 'KeyZ' && lobbyMode && !event.repeat) {
+        event.preventDefault()
+        setRadarExpanded((open) => !open)
       } else if (walkKeys.has(code)) {
         event.preventDefault()
         controller.current?.setLobbyKey(code, true)
@@ -781,6 +787,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setTrip(null)
     controller.current?.stopLobbyWalk()
     setWheelOpen(false)
+    setRadarExpanded(false)
+    setFeed([])
     setWalletOpen(false)
     setStampsOpen(false)
     setClubOpen(false)
@@ -854,17 +862,52 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     return () => window.clearTimeout(id)
   }, [wallet])
 
-  // One top toast, 1.8 s, shared by every walking message.
+  // Collapse the expanded radar automatically after 4.5 s or whenever leaving lobby free-roam.
   useEffect(() => {
-    if (!toast) return
-    const id = window.setTimeout(() => setToast(null), 1800)
+    if (!radarExpanded) return
+    if (!chrome.lobby || raceRunning || studioOpen) {
+      setRadarExpanded(false)
+      return
+    }
+    const id = window.setTimeout(() => setRadarExpanded(false), 4500)
     return () => window.clearTimeout(id)
-  }, [toast])
+  }, [radarExpanded, chrome.lobby, raceRunning, studioOpen])
 
-  function notify(text: string) {
-    toastSeq.current += 1
-    setToast({ text, id: toastSeq.current })
+  const toggleRadarExpand = useCallback(() => {
+    setRadarExpanded((open) => !open)
+  }, [])
+
+  const walkingFeedAllowedRef = useRef(false)
+  walkingFeedAllowedRef.current = phase === 'walking' && !raceRunning
+  const reducedRef = useRef(reduced)
+  reducedRef.current = reduced
+
+  useEffect(() => {
+    if (feed.length === 0) return
+    const delay = nextFeedExpiryMs(feed, Date.now())
+    if (delay === null) return
+    const id = window.setTimeout(() => {
+      setFeed((prev) => pruneExpiredFeed(prev, Date.now()))
+    }, delay)
+    return () => window.clearTimeout(id)
+  }, [feed])
+
+  function notify(message: string, options?: { tone?: GtaFeedTone }) {
+    if (!walkingFeedAllowedRef.current) return
+    feedSeq.current += 1
+    const now = Date.now()
+    const item: GtaFeedItem = {
+      id: feedSeq.current,
+      body: message,
+      tone: options?.tone ?? inferFeedTone(message),
+      expiresAt: now + feedDurationMs(reducedRef.current),
+    }
+    setFeed((prev) => pushFeedItem(pruneExpiredFeed(prev, now), item))
   }
+
+  const playStingerSound = useCallback((tone: StingerTone) => {
+    controller.current?.stingerSound(tone)
+  }, [])
 
   function pushStinger(entry: GtaStingerInput) {
     stingerSeq.current += 1
@@ -985,7 +1028,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     }
     if (!options?.silent) pushStinger(stinger)
     controller.current?.unlockAudio()
-    controller.current?.fishingSound('tick')
     return stinger
   }
   const textNow = useRef(text)
@@ -1006,6 +1048,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     updateWallet(() => result.wallet)
     setOwned(result.owned)
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
+    notify(textNow.current.gta.boughtFeed(itemName(item, textNow.current), item.price), { tone: 'info' })
     if (item.id === 'banh-mi-stall') advanceCity('bread')
     if (marketItems.some((marketItem) => marketItem.id === item.id)) advanceCity('market')
     awardStamp('shop')
@@ -1065,6 +1108,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
     controller.current?.unlockAudio()
     setStingerQueue(clearResultStingers)
+    setRadarExpanded(false)
+    setFeed([])
     controller.current?.setRaceCoinListener(earnXu)
     setRaceEntryOpen(false)
     setRaceCard(true)
@@ -1940,7 +1985,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (menuOpenRef.current) closeGameMenu()
     const game = controller.current
     if (!game) return
-    const travel: Travel = { id: 'quick', label: text.lobby.courtPlace }
+    const travel: Travel = { id: 'quick', label: text.lobby.courtPlace, target: singlesGate }
     setTrip(travel)
     game.walkToStop(singlesGate.x, singlesGate.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -1957,7 +2002,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (menuOpenRef.current) closeGameMenu()
     const game = controller.current
     if (!game) return
-    const travel: Travel = { id: 'quick', label: text.lobby.shipCourt }
+    const travel: Travel = { id: 'quick', label: text.lobby.shipCourt, target: shipEntry }
     setTrip(travel)
     game.walkToShip((arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2049,7 +2094,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
-    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace }
+    const travel: Travel = { id: 'quick', label: text.lobby.shipPlace, target: shipEntry }
     setTrip(travel)
     game.walkToShip((arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2085,7 +2130,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!game) return
     if (trip) cancelTravel()
     const target = cityStops.race
-    const travel: Travel = { id: 'goto', label: text.city.stops.race.label }
+    const travel: Travel = { id: 'goto', label: text.city.stops.race.label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2098,7 +2143,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!game) return
     if (trip) cancelTravel()
     const target = cityStops[place]
-    const travel: Travel = { id: 'goto', label: text.city.stops[place].label }
+    const travel: Travel = { id: 'goto', label: text.city.stops[place].label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2132,7 +2177,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   function walkToFishingSpot(onArrive: (arrived: boolean) => void) {
     const game = controller.current
     if (!game) return
-    const travel: Travel = { id: 'fish', label: text.lobby.fishingSpot }
+    const travel: Travel = { id: 'fish', label: text.lobby.fishingSpot, target: fishingSpot }
     setTrip(travel)
     game.walkToFishing((arrived) => {
       setTrip((current) => current === travel ? null : current)
@@ -2199,8 +2244,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const arcadeOnOpen = useCallback(() => arcadeCallbacks.current.onOpenArcade(), [])
   const getRadarPose = useCallback(() => {
     const pose = controller.current?.club.getLocalPlayerPose()
-    return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw } : { x: 0, z: 32, yaw: 0 }
+    const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
+    return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
   }, [])
+  const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
   // screen never fetches its chunk.
@@ -2258,7 +2305,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         <span className="city-action-verb">{label}</span>
         {extra && <span className="city-action-place">{extra}</span>}
       </span>
-      <span className="gta-keycap" aria-hidden="true">›</span>
+      <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
     </button>
   )
   let pill: React.ReactNode = null
@@ -2312,7 +2359,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
-    <main inert={chrome.overlay === 'fishing' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking}>
+    <main inert={chrome.overlay === 'fishing' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
       <h1 className="visually-hidden">{text.brand.name}</h1>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
@@ -2362,6 +2409,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             getPose={getRadarPose}
             quest={cityQuest}
             stamps={stampBook}
+            gpsTarget={trip?.target ?? null}
+            getTripWaypoints={getTripWaypoints}
+            expanded={radarExpanded}
+            onToggleExpand={toggleRadarExpand}
             onOpenMap={() => openMenu('city')}
             text={text}
           />
@@ -2471,7 +2522,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
-                  onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
+                  onPho={(choice: PhoChoice, price: number) => {
+                    handleSpend(price)
+                    notify(textNow.current.gta.boughtFeed(textNow.current.city.pho[choice].name, price), { tone: 'info' })
+                  }}
                   onAdvance={advanceCity}
                   onWish={() => { handleSpend(1); awardStamp('wish') }}
                   onFish={(xu: number) => updateWallet((current) => earn(current, xu))}
@@ -2479,7 +2533,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   onToast={notify}
                   onEat={() => awardStamp('eat')}
                   onStamps={() => setStampsOpen(true)}
-                  stamps={stampBook} />}
+                  stamps={stampBook}
+                  desktop={desktop} />}
               </LazyChunk>
             )}
             {pill}
@@ -2496,20 +2551,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             )}
           </div>
         )}
-        {walking && chrome.toast && toast && activeStinger === null && (
-          <div className="city-toast" role="status" key={toast.id}>{toast.text}</div>
+        {walking && chrome.toast && feed.length > 0 && activeStinger === null && (
+          <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
           <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
         )}
-        {activeStinger && (
-          <GtaStingerBanner
-            stinger={activeStinger}
-            reduced={reduced}
-            onDone={() => dismissStinger(activeStinger.id)}
-            text={text}
-          />
-        )}
+        <GtaStingerHost
+          stinger={activeStinger}
+          reduced={reduced}
+          onDone={dismissStinger}
+          onSound={playStingerSound}
+          text={text}
+        />
         {chrome.overlay === 'wheel' && (
           <GtaWheel
             player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}

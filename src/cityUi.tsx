@@ -39,13 +39,14 @@ type CityUiProps = {
   onEat?: () => void
   onStamps?: () => void
   stamps?: StampBook
+  desktop?: boolean
 }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, desktop = false,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -76,6 +77,8 @@ export function CityUi({
   const dialogueRef = useRef<HTMLDivElement>(null)
   const smashRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const kiteTimerRef = useRef<number | null>(null)
+  const busTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     if (!chrome || !stop || npcStops.has(stop)) { setBanner(false); return }
@@ -95,6 +98,24 @@ export function CityUi({
     const id = window.setTimeout(() => setLocalToast(null), 1800)
     return () => window.clearTimeout(id)
   }, [localToast])
+
+  useEffect(() => {
+    if (visible) return
+    if (busTimerRef.current !== null) {
+      window.clearTimeout(busTimerRef.current)
+      busTimerRef.current = null
+    }
+    if (kiteTimerRef.current !== null) {
+      window.clearTimeout(kiteTimerRef.current)
+      kiteTimerRef.current = null
+      setKite(false)
+    }
+  }, [visible])
+
+  useEffect(() => () => {
+    if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
+    if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
+  }, [])
 
   useEffect(() => {
     if (!smash) return
@@ -207,12 +228,14 @@ export function CityUi({
       notify(text.city.toast.garden)
     } else if (stop === 'park') {
       onAdvance('kite'); setKite(true); onStamp?.('kite'); notify(text.city.toast.kite)
-      window.setTimeout(() => setKite(false), 3200)
+      if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
+      kiteTimerRef.current = window.setTimeout(() => { kiteTimerRef.current = null; setKite(false) }, 3200)
     } else if (stop === 'square') {
       onOverlay('board')
     } else if (stop === 'bus') {
       notify(text.city.toast.busWait)
-      window.setTimeout(() => notify(text.city.toast.busArrived), 3000)
+      if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
+      busTimerRef.current = window.setTimeout(() => { busTimerRef.current = null; notify(text.city.toast.busArrived) }, 3000)
     } else if (stop === 'san-khau') {
       setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
     } else if (stop === 'the-thao') {
@@ -269,19 +292,23 @@ export function CityUi({
       {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={openStop}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{info.pill}</span>
-          <span className="city-action-place">{info.label}</span>
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{info.pill}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 
       {pillOpen && npcId && !talkTo && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button"
           onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{text.city.talk}</span>
-          <span className="city-action-place">{info.label}</span>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{text.city.talk}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 

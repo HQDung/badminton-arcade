@@ -12,6 +12,23 @@ export type GtaStingerInput =
 
 export type GtaStinger = GtaStingerInput & { id: number }
 
+export type StingerTone = 'pass' | 'fail' | 'stamp'
+
+export function stingerToneFor(kind: GtaStinger['kind']): StingerTone {
+  switch (kind) {
+    case 'matchOut': return 'fail'
+    case 'stamp': return 'stamp'
+    case 'mission':
+    case 'questComplete':
+    case 'matchWin':
+    case 'raceFinish': return 'pass'
+    default: {
+      const _exhaustive: never = kind
+      return _exhaustive
+    }
+  }
+}
+
 export type StingerShellState = {
   phase: 'loading' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'
   overlay: ShellOverlay | null

@@ -1120,7 +1120,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
-    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : target
+    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : walk.waypoints[walk.waypoints.length - 1]
     followTrip = true
     finishTrip = finish
   }
@@ -1211,6 +1211,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
+    getCameraHeading: (): number => cameraHeading,
+    getWalkWaypoints: (): readonly Point[] => walk.waypoints,
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),

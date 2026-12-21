@@ -1,30 +1,94 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CITY_STOP_LIST,
   CITY_WORLD_BOUNDS,
+  cityStopPoint,
+  clearCityGpsRouteCache,
+  computeCityGpsRoute,
   districtForState,
   GRAND_PRIX_BOUNDS,
+  gpsRouteStats,
   playerHeadingDeg,
   projectCityPoint,
   projectCityRect,
   projectGrandPrixTrack,
+  projectRadarEdgeMarker,
+  projectRadarPoint,
   projectRacerProgress,
-  radarWindowFor,
+  radarNorthMarker,
+  radarPlayerChevronDeg,
+  radarWorldRotationDeg,
+  resolveCityGpsRoute,
   sampleGrandPrixTrack,
+  trimCityGpsRoute,
 } from './gtaMap'
-import { cityStops } from './walkmap'
+import { joystickWorldMove } from './joystick'
+import { cityStops, cityWalls, constrain, isWalkSegmentClear, route, segmentOnWalkableGround, type Point, type Rect } from './walkmap'
+
+// Slab-method segment/rect intersection for wall-crossing assertions
+// (walkmap's own segmentHits is not exported).
+function segmentCrossesRect(a: Point, b: Point, r: Rect): boolean {
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  let enter = 0
+  let exit = 1
+  for (const [origin, step, low, high] of [
+    [a.x, dx, r.x0, r.x1],
+    [a.z, dz, r.z0, r.z1],
+  ]) {
+    if (Math.abs(step) < 1e-9) {
+      if (origin < low || origin > high) return false
+    } else {
+      const t1 = (low - origin) / step
+      const t2 = (high - origin) / step
+      enter = Math.max(enter, Math.min(t1, t2))
+      exit = Math.min(exit, Math.max(t1, t2))
+    }
+  }
+  return enter < exit
+}
 
 describe('gtaMap projection', () => {
-  it('projects north-up with east increasing x and north decreasing y', () => {
-    const sw = projectCityPoint({ x: CITY_WORLD_BOUNDS.x0, z: CITY_WORLD_BOUNDS.z0 }, 300, 186)
-    const ne = projectCityPoint({ x: CITY_WORLD_BOUNDS.x1, z: CITY_WORLD_BOUNDS.z1 }, 300, 186)
-    expect(sw.x).toBeCloseTo(0)
-    expect(sw.y).toBeCloseTo(186)
-    expect(ne.x).toBeCloseTo(300)
-    expect(ne.y).toBeCloseTo(0)
+  it('projects right-handed north-up (+Z up, -X right) matching radar orientation', () => {
+    const minCorner = projectCityPoint({ x: CITY_WORLD_BOUNDS.x0, z: CITY_WORLD_BOUNDS.z0 }, 300, 186)
+    const maxCorner = projectCityPoint({ x: CITY_WORLD_BOUNDS.x1, z: CITY_WORLD_BOUNDS.z1 }, 300, 186)
+    expect(minCorner.x).toBeCloseTo(300)
+    expect(minCorner.y).toBeCloseTo(186)
+    expect(maxCorner.x).toBeCloseTo(0)
+    expect(maxCorner.y).toBeCloseTo(0)
 
     const rect = projectCityRect({ x0: -60, x1: -40, z0: 20, z1: 40 }, 300, 186)
     expect(rect.w).toBeGreaterThan(0)
     expect(rect.h).toBeGreaterThan(0)
+
+    // Facing +Z (cameraYaw = PI), joystick right moves toward -X: both radar and Pause map shift +dx.
+    const origin = { x: -45, z: 29 }
+    const rightStep = joystickWorldMove(1, 0, Math.PI)
+    const target = { x: origin.x + rightStep.dx * 10, z: origin.z + rightStep.dz * 10 }
+    const radarA = projectRadarPoint(origin, origin, Math.PI, 118, 70, 1.4)
+    const radarB = projectRadarPoint(target, origin, Math.PI, 118, 70, 1.4)
+    const mapA = projectCityPoint(origin, 300, 186)
+    const mapB = projectCityPoint(target, 300, 186)
+    expect(radarB.x - radarA.x).toBeGreaterThan(0)
+    expect(mapB.x - mapA.x).toBeGreaterThan(0)
+
+    // Landmark triangle winding matches the rotating radar across all camera yaws (no mirror reflection).
+    const winding = (a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) =>
+      Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x))
+    const mapSign = winding(
+      projectCityPoint(cityStops.pho, 300, 186),
+      projectCityPoint(cityStops.race, 300, 186),
+      projectCityPoint(cityStops['the-thao'], 300, 186),
+    )
+    expect(mapSign).not.toBe(0)
+    for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const radarSign = winding(
+        projectRadarPoint(cityStops.pho, origin, yaw, 118, 70, 1.4),
+        projectRadarPoint(cityStops.race, origin, yaw, 118, 70, 1.4),
+        projectRadarPoint(cityStops['the-thao'], origin, yaw, 118, 70, 1.4),
+      )
+      expect(radarSign).toBe(mapSign)
+    }
   })
 
   it('keeps all 23 city stops strictly inside the full map frame', () => {
@@ -37,14 +101,6 @@ describe('gtaMap projection', () => {
       expect(p.y, `${id}.y`).toBeGreaterThan(0)
       expect(p.y, `${id}.y`).toBeLessThan(186)
     }
-  })
-
-  it('centers the local radar window on the player with exact half-extents', () => {
-    const win = radarWindowFor({ x: -45, z: 29 }, 42, 25)
-    expect((win.x0 + win.x1) / 2).toBeCloseTo(-45)
-    expect((win.z0 + win.z1) / 2).toBeCloseTo(29)
-    expect(win.x1 - win.x0).toBeCloseTo(84)
-    expect(win.z1 - win.z0).toBeCloseTo(50)
   })
 
   it('maps Babylon yaw forward=(sin, cos) to compass degrees', () => {
@@ -122,6 +178,20 @@ describe('grand prix track radar projection', () => {
       expect(Math.hypot(pos.x - halfLap.x, pos.y - halfLap.y)).toBeLessThan(0.1)
     }
   })
+
+  it('aligns the racer chevron angle with the projected track tangent in right-handed space', () => {
+    for (const p of [0, 0.25, 0.5, 0.75]) {
+      const cur = projectRacerProgress(p, 240, 240, 1)
+      const next = projectRacerProgress(p + 0.002, 240, 240, 1)
+      const tx = next.x - cur.x
+      const ty = next.y - cur.y
+      const len = Math.hypot(tx, ty)
+      const rad = (cur.angleDeg * Math.PI) / 180
+      // Upward SVG chevron (0, -1) rotated clockwise by angleDeg points to (sin, -cos).
+      const dot = (Math.sin(rad) * tx + -Math.cos(rad) * ty) / len
+      expect(dot, `progress ${p}`).toBeGreaterThan(0.95)
+    }
+  })
 })
 
 describe('districtForState', () => {
@@ -133,5 +203,232 @@ describe('districtForState', () => {
     expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: -120, z: 28 } })).toBe('west')
     expect(districtForState({ stop: null, inHall: false, onDeck: false, pos: { x: -58, z: 29 } })).toBe('square')
     expect(districtForState({ stop: 'pho', inHall: false, onDeck: false, pos: { x: -41, z: 26 } })).toBe('street')
+  })
+})
+
+describe('rotating radar projection and GPS route', () => {
+  it('places camera-forward points straight up and camera-right points straight right for any camera yaw', () => {
+    const origin = { x: -10, z: 30 }
+    for (const cameraYaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.7]) {
+      const fwd = joystickWorldMove(0, 1, cameraYaw)
+      const right = joystickWorldMove(1, 0, cameraYaw)
+      const aheadPt = projectRadarPoint({ x: origin.x + fwd.dx * 10, z: origin.z + fwd.dz * 10 }, origin, cameraYaw, 118, 70, 1.4)
+      const rightPt = projectRadarPoint({ x: origin.x + right.dx * 10, z: origin.z + right.dz * 10 }, origin, cameraYaw, 118, 70, 1.4)
+      const centerPt = projectRadarPoint(origin, origin, cameraYaw, 118, 70, 1.4)
+
+      expect(centerPt.x).toBeCloseTo(59, 4)
+      expect(centerPt.y).toBeCloseTo(35, 4)
+      expect(aheadPt.x).toBeCloseTo(59, 4)
+      expect(aheadPt.y).toBeCloseTo(35 - 14, 4)
+      expect(rightPt.x).toBeCloseTo(59 + 14, 4)
+      expect(rightPt.y).toBeCloseTo(35, 4)
+    }
+  })
+
+  it('computes player chevron angle relative to camera heading and world rotation degrees', () => {
+    expect(radarWorldRotationDeg(Math.PI / 2)).toBeCloseTo(90)
+    expect(radarPlayerChevronDeg(0.4, 0.4)).toBeCloseTo(0)
+    // Facing right (+X, yaw = -PI/2) when camera faces -Z (cameraYaw = 0) points +90 deg clockwise.
+    expect(radarPlayerChevronDeg(-Math.PI / 2, 0)).toBeCloseTo(90)
+    // Facing left (-X, yaw = +PI/2) when camera faces -Z points 270 deg.
+    expect(radarPlayerChevronDeg(Math.PI / 2, 0)).toBeCloseTo(270)
+    // Facing toward camera (+Z, yaw = PI) points 180 deg.
+    expect(radarPlayerChevronDeg(Math.PI, 0)).toBeCloseTo(180)
+  })
+
+  it('pins the rotating North (+Z) marker to the radar perimeter on every heading', () => {
+    const inset = 8
+    // cameraYaw = 0 looks -Z, so +Z (North) is directly behind -> bottom center.
+    const southFacing = radarNorthMarker(0, 118, 70, inset)
+    expect(southFacing.x).toBeCloseTo(59)
+    expect(southFacing.y).toBeCloseTo(70 - inset)
+
+    // cameraYaw = PI looks +Z, so +Z is directly ahead -> top center.
+    const northFacing = radarNorthMarker(Math.PI, 118, 70, inset)
+    expect(northFacing.x).toBeCloseTo(59)
+    expect(northFacing.y).toBeCloseTo(inset)
+
+    // cameraYaw = +PI/2 looks -X, so +Z is to the left -> left center.
+    const westFacing = radarNorthMarker(Math.PI / 2, 118, 70, inset)
+    expect(westFacing.x).toBeCloseTo(inset)
+    expect(westFacing.y).toBeCloseTo(35)
+
+    // Degenerate zero ray stays safely inside bounds.
+    const fallback = projectRadarEdgeMarker(0, 0, 118, 70, inset)
+    expect(fallback).toEqual({ x: 59, y: inset })
+  })
+
+  it('builds a multi-leg walkable GPS route from plaza to city stops across the bridge', () => {
+    const from = { x: 0, z: 32 }
+    const to = { x: cityStops.pho.x, z: cityStops.pho.z }
+    const path = computeCityGpsRoute(from, to)
+    expect(path.length).toBeGreaterThan(2)
+    expect(path[0]).toEqual(from)
+    expect(path[path.length - 1].x).toBeCloseTo(to.x, 3)
+    expect(path[path.length - 1].z).toBeCloseTo(to.z, 3)
+  })
+
+  it('routes a walkable GPS polyline to all 23 stops from the plaza without cutting through walls', () => {
+    const from = { x: 0, z: 32 }
+    for (const stop of CITY_STOP_LIST) {
+      const to = cityStopPoint(stop)
+      // Pathfinding must succeed: an empty route draws no GPS line at all.
+      expect(route(from, to, true).length, `${stop} pathfinding`).toBeGreaterThan(0)
+      const path = computeCityGpsRoute(from, to)
+      const last = path[path.length - 1]
+      expect(Math.hypot(last.x - to.x, last.z - to.z), `${stop} reach`).toBeLessThan(1)
+      for (let i = 0; i < path.length - 1; i++) {
+        for (const wall of cityWalls) {
+          expect(segmentCrossesRect(path[i], path[i + 1], wall), `${stop} segment ${i}`).toBe(false)
+        }
+      }
+    }
+  }, 60000)
+
+  it('routes a walkable GPS polyline to all 23 stops from the street without cutting through walls', () => {
+    const from = { x: -45, z: 29 }
+    for (const stop of CITY_STOP_LIST) {
+      const to = cityStopPoint(stop)
+      expect(route(from, to, true).length, `${stop} pathfinding`).toBeGreaterThan(0)
+      const path = computeCityGpsRoute(from, to)
+      const last = path[path.length - 1]
+      expect(Math.hypot(last.x - to.x, last.z - to.z), `${stop} reach`).toBeLessThan(1)
+      for (let i = 0; i < path.length - 1; i++) {
+        for (const wall of cityWalls) {
+          expect(segmentCrossesRect(path[i], path[i + 1], wall), `${stop} segment ${i}`).toBe(false)
+        }
+      }
+    }
+  }, 60000)
+
+  it('trims a cached GPS polyline as the player walks and invalidates when off-route, across regions, or through walls', () => {
+    const to = cityStopPoint('am-thuc')
+    clearCityGpsRouteCache()
+    const base = resolveCityGpsRoute({ x: 0, z: 32 }, to)
+    expect(base.length).toBeGreaterThan(2)
+
+    // Walking along the route keeps the cached polyline (trim, no re-solve).
+    const midVertex = base[Math.floor(base.length / 2)]
+    const walked = trimCityGpsRoute(base, midVertex)
+    expect(walked).not.toBeNull()
+    expect(walked![0]).toEqual(midVertex)
+    expect(walked![walked!.length - 1]).toEqual(base[base.length - 1])
+
+    // A walkable sidestep within threshold also keeps the cache.
+    const aside = trimCityGpsRoute(base, { x: 0, z: 36 })
+    expect(aside).not.toBeNull()
+    expect(aside![0]).toEqual({ x: 0, z: 36 })
+
+    // Drifting farther than threshold forces recomputation.
+    expect(trimCityGpsRoute(base, { x: -10, z: 50 })).toBeNull()
+
+    // A city-only polyline seen from the club side forces recomputation even if geometrically close.
+    const cityOnly = base.filter((p) => p.x < -18)
+    expect(cityOnly.length).toBeGreaterThanOrEqual(2)
+    expect(trimCityGpsRoute(cityOnly, { x: -15, z: 30 })).toBeNull()
+
+    // Wall-crossing joins are rejected even within threshold: standing inside the
+    // hall foyer must re-solve instead of drawing a line through the stadium wall.
+    expect(trimCityGpsRoute(base, { x: -6.3, z: 17.2 }, 20)).toBeNull()
+
+    // Same for a shop interior: inside the grocery, the cached street route to pho
+    // must not be reused (it would cut through the grocery wall).
+    const phoGoal = cityStopPoint('pho')
+    clearCityGpsRouteCache()
+    const phoPath = resolveCityGpsRoute({ x: 0, z: 32 }, phoGoal)
+    expect(trimCityGpsRoute(phoPath, { x: -49, z: 19 }, 20)).toBeNull()
+    // An outdoor point on the same street still trims fine.
+    expect(trimCityGpsRoute(phoPath, { x: -45, z: 29 }, 20)).not.toBeNull()
+
+    // Resolving from inside the grocery re-solves out through the doorway, never through a wall.
+    const fromInside = resolveCityGpsRoute({ x: -49, z: 19 }, phoGoal)
+    expect(fromInside[0]).toEqual({ x: -49, z: 19 })
+    expect(fromInside.length).toBeGreaterThan(2)
+    for (let i = 0; i < fromInside.length - 1; i++) {
+      for (const wall of cityWalls) {
+        expect(segmentCrossesRect(fromInside[i], fromInside[i + 1], wall), `interior segment ${i}`).toBe(false)
+      }
+    }
+
+    // resolveCityGpsRoute reuses the cache for nearby moves and returns a complete path to the goal.
+    clearCityGpsRouteCache()
+    const first = resolveCityGpsRoute({ x: 0, z: 32 }, to)
+    const second = resolveCityGpsRoute({ x: 0, z: 36 }, to)
+    expect(first.length).toBeGreaterThan(2)
+    expect(second[0]).toEqual({ x: 0, z: 36 })
+    expect(second[second.length - 1].x).toBeCloseTo(to.x, 3)
+    expect(second[second.length - 1].z).toBeCloseTo(to.z, 3)
+  })
+
+  it('keeps every GPS segment on walkable ground from the plaza, street, pier and back lane', () => {
+    const origins = [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -27, z: 26.66 }, { x: -51, z: 11 }]
+    for (const from of origins) {
+      for (const stop of CITY_STOP_LIST) {
+        const path = computeCityGpsRoute(from, cityStopPoint(stop))
+        expect(path.length, `${stop} from ${from.x},${from.z}`).toBeGreaterThan(1)
+        for (let i = 0; i < path.length - 1; i++) {
+          expect(segmentOnWalkableGround(path[i], path[i + 1]), `${stop} segment ${i} ground from ${from.x},${from.z}`).toBe(true)
+          expect(isWalkSegmentClear(path[i], path[i + 1]), `${stop} segment ${i} clear from ${from.x},${from.z}`).toBe(true)
+        }
+      }
+    }
+  }, 120000)
+
+  it('trims consecutive indoor steps without re-solving in shops, the lobby and the hall foyer', () => {
+    // Grocery interior: ten sidesteps at fixed z must reuse the cached route.
+    const baSau = cityStopPoint('ba-sau')
+    clearCityGpsRouteCache()
+    gpsRouteStats.solves = 0
+    const first = resolveCityGpsRoute({ x: -49, z: 19 }, baSau)
+    expect(first.length).toBeGreaterThan(2)
+    expect(gpsRouteStats.solves).toBe(1)
+    for (let i = 1; i <= 10; i++) {
+      const from = { x: -49 + 0.16 * i, z: 19 }
+      const path = resolveCityGpsRoute(from, baSau)
+      expect(path[0]).toEqual(from)
+      const last = path[path.length - 1]
+      expect(Math.hypot(last.x - baSau.x, last.z - baSau.z)).toBeLessThan(1)
+    }
+    expect(gpsRouteStats.solves).toBe(1)
+
+    // Nursing-home lobby walking east toward the door.
+    clearCityGpsRouteCache()
+    gpsRouteStats.solves = 0
+    resolveCityGpsRoute({ x: -76, z: 25.2 }, cityStopPoint('am-thuc'))
+    for (let i = 1; i <= 10; i++) {
+      resolveCityGpsRoute({ x: -76 + 0.16 * i, z: 25.2 }, cityStopPoint('am-thuc'))
+    }
+    expect(gpsRouteStats.solves).toBeLessThanOrEqual(2)
+
+    // Hall foyer walking north out through the front door.
+    clearCityGpsRouteCache()
+    gpsRouteStats.solves = 0
+    resolveCityGpsRoute({ x: 0, z: 15 }, cityStopPoint('nursing'))
+    for (let i = 1; i <= 10; i++) {
+      resolveCityGpsRoute({ x: 0, z: 15 + 0.16 * i }, cityStopPoint('nursing'))
+    }
+    expect(gpsRouteStats.solves).toBeLessThanOrEqual(2)
+  })
+
+  it('draws no blocked final hop when the production resolver is called at arrival', () => {
+    for (const stop of CITY_STOP_LIST) {
+      const pin = cityStopPoint(stop)
+      const arrival = constrain({ x: pin.x, z: pin.z }, true)
+      clearCityGpsRouteCache()
+      const path = resolveCityGpsRoute(arrival, pin)
+      expect(path.length, `${stop} arrival path`).toBeGreaterThan(0)
+      expect(path[0]).toEqual(arrival)
+      for (let i = 0; i < path.length - 1; i++) {
+        expect(isWalkSegmentClear(path[i], path[i + 1]), `${stop} arrival segment ${i}`).toBe(true)
+      }
+    }
+    // Stops whose raw pin sits inside furniture get no final hop at all,
+    // on the close-range shortcut as well as on solved routes.
+    for (const stop of ['grocery', 'ba-sau', 'co-lan', 'chu-bay'] as const) {
+      const pin = cityStopPoint(stop)
+      const arrival = constrain({ x: pin.x, z: pin.z }, true)
+      clearCityGpsRouteCache()
+      expect(resolveCityGpsRoute(arrival, pin).length, `${stop} blocked final hop`).toBe(1)
+    }
   })
 })

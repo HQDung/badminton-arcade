@@ -2416,22 +2416,73 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   overflow: hidden;
   pointer-events: auto;
   touch-action: manipulation;
+  transition: width 160ms ease, border-color 140ms ease;
 }
-.arcade .gta-radar-city:active {
-  border-color: var(--gta-gold);
+.arcade[data-reduced="true"] .gta-radar { transition: none; }
+.arcade .gta-radar-city[data-expanded="true"] {
+  z-index: calc(var(--z-hud) + 1);
+  width: 190px;
+  border-color: rgba(184, 92, 255, 0.78);
+}
+.arcade .gta-radar-frame {
+  position: relative;
+  display: block;
+}
+.arcade .gta-radar-city .gta-radar-map:active {
+  outline: 1px solid var(--gta-gold);
 }
 .arcade .gta-radar-map {
   position: relative;
   display: block;
   width: 100%;
   height: 70px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
   background: #142b3e;
   overflow: hidden;
+  cursor: pointer;
+  transition: height 160ms ease;
+}
+.arcade[data-reduced="true"] .gta-radar-map { transition: none; }
+.arcade .gta-radar-city[data-expanded="true"] .gta-radar-map {
+  height: 118px;
+}
+.arcade .gta-radar-zoom {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 0;
+  background: rgba(8, 11, 16, 0.88);
+  color: #eef4fa;
+  font: 900 13px/1 var(--font-display);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.arcade .gta-radar-zoom:active,
+.arcade .gta-radar-zoom[aria-pressed="true"] {
+  border-color: #c97dff;
+  color: #d9a3ff;
 }
 .arcade .gta-radar-svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+.arcade .gta-radar-race .gta-radar-map {
+  cursor: default;
+}
+.arcade .gta-radar-north text {
+  font-family: var(--font-display);
+  pointer-events: none;
 }
 .arcade .gta-radar-tag {
   position: absolute;
@@ -2475,6 +2526,12 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   .arcade[data-lobby="true"] .gta-radar-city .gta-radar-map {
     height: 90px;
   }
+  .arcade[data-lobby="true"] .gta-radar-city[data-expanded="true"] {
+    width: 240px;
+  }
+  .arcade[data-lobby="true"] .gta-radar-city[data-expanded="true"] .gta-radar-map {
+    height: 148px;
+  }
 }
 
 /* Keep live room chip cleanly below the radar on mobile. */
@@ -2483,8 +2540,12 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   left: max(12px, var(--safe-left));
   max-width: calc(100% - 170px - var(--safe-left) - var(--safe-right));
 }
+.arcade[data-radar-expanded="true"] .room-chip-wrap {
+  top: calc(var(--hud-top) + 136px);
+}
 @media (min-width: 741px) and (hover: hover) and (pointer: fine) {
-  .arcade[data-lobby="true"] .room-chip-wrap {
+  .arcade[data-lobby="true"] .room-chip-wrap,
+  .arcade[data-lobby="true"][data-radar-expanded="true"] .room-chip-wrap {
     top: var(--hud-top);
   }
 }
@@ -2630,7 +2691,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border-color: #eaffef;
 }
 
-/* Action pill restyled as GTA V interaction prompt plate. */
+/* Action pill restyled as GTA V dark help box (zone-accented left bar + keycap). */
 .arcade .action-pill.gta-prompt {
   display: flex;
   align-items: center;
@@ -2644,11 +2705,18 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-left: 3px solid var(--gta-gold);
   border-radius: 0;
-  background: rgba(11, 15, 21, 0.92);
+  background: rgba(9, 13, 19, 0.92);
   color: var(--gta-white);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.58);
   text-align: left;
 }
+.arcade .action-pill.gta-prompt[data-zone="sport"] { border-left-color: var(--gta-green); }
+.arcade .action-pill.gta-prompt[data-zone="food"] { border-left-color: #e69156; }
+.arcade .action-pill.gta-prompt[data-zone="shop"] { border-left-color: var(--gta-blue); }
+.arcade .action-pill.gta-prompt[data-zone="play"] { border-left-color: #b85cff; }
+.arcade .action-pill.gta-prompt[data-zone="nature"] { border-left-color: #7cd89a; }
+.arcade .action-pill.gta-prompt[data-zone="home"] { border-left-color: #d9e4ee; }
+.arcade .action-pill.gta-prompt[data-pill="trip"] { border-left-color: #b85cff; }
 .arcade .action-pill.gta-prompt:active {
   background: var(--gta-raised);
   border-color: var(--gta-gold);
@@ -2682,9 +2750,26 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   min-width: 24px;
   height: 22px;
   padding: 0 6px;
+  border: 1px solid rgba(8, 11, 16, 0.35);
   background: #eef4fa;
   color: #0b0f15;
-  font: 900 13px/1 var(--font-display);
+  font: 900 12px/1 var(--font-display);
+  letter-spacing: 0.04em;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+@media (min-width: 741px) and (hover: hover) and (pointer: fine) {
+  /* Classic GTA V top-left black help box on desktop. */
+  .arcade[data-lobby="true"] .action-pill.gta-prompt {
+    left: max(14px, var(--safe-left));
+    right: auto;
+    top: calc(var(--hud-top) + 2px);
+    bottom: auto;
+    width: min(268px, calc(100% - 260px));
+    transform: none;
+  }
+  .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .action-pill.gta-prompt {
+    top: calc(var(--hud-top) + 46px);
+  }
 }
 .arcade .lobby-hint {
   border-radius: 0;
@@ -2906,6 +2991,18 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border-left: 3px solid var(--gta-gold);
   background: rgba(240, 192, 72, 0.14);
 }
+.arcade .city-place-banner {
+  border-radius: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-top: 2px solid var(--gta-gold);
+  background: rgba(9, 13, 19, 0.92);
+  color: var(--gta-white);
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+.arcade .arena:has(.gta-feed) .city-place-banner {
+  top: calc(max(12px, var(--safe-top)) + 52px);
+}
 .arcade .city-toast {
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-left: 3px solid var(--gta-gold);
@@ -2915,10 +3012,82 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+/* GTA V stacked notification feed */
+.arcade .gta-feed {
+  position: absolute;
+  z-index: var(--z-banner);
+  top: calc(var(--hud-top) + 88px);
+  left: max(12px, var(--safe-left));
+  width: min(214px, calc(100% - 170px - var(--safe-left) - var(--safe-right)));
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+.arcade[data-radar-expanded="true"] .gta-feed {
+  top: calc(var(--hud-top) + 138px);
+}
+.arcade .arena:has(.room-chip-wrap) .gta-feed {
+  top: calc(var(--hud-top) + 132px);
+}
+.arcade[data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed {
+  top: calc(var(--hud-top) + 182px);
+}
+.arcade .gta-feed .gta-feed-card.city-toast {
+  position: static;
+  transform: none;
+  left: auto;
+  top: auto;
+  max-width: 100%;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-left: 3px solid #c9d7e6;
+  border-radius: 0;
+  background: rgba(8, 12, 18, 0.92);
+  color: var(--gta-white);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  font: 700 11.5px/1.25 system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  animation: gta-feed-in 180ms ease-out both;
+}
+.arcade .gta-feed .gta-feed-card[data-tone="reward"] { border-left-color: var(--gta-green); }
+.arcade .gta-feed .gta-feed-card[data-reduced="true"] { animation: none; }
+.arcade .gta-feed-body {
+  color: #eaf2f9;
+  overflow-wrap: anywhere;
+}
+@keyframes gta-feed-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (min-width: 741px) and (hover: hover) and (pointer: fine) {
+  .arcade[data-lobby="true"] .gta-feed,
+  .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .gta-feed {
+    top: auto;
+    bottom: calc(max(14px, var(--safe-bottom)) + 114px);
+    left: max(14px, var(--safe-left));
+    width: 240px;
+  }
+  .arcade[data-lobby="true"][data-radar-expanded="true"] .gta-feed,
+  .arcade[data-lobby="true"][data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed {
+    top: auto;
+    bottom: calc(max(14px, var(--safe-bottom)) + 174px);
+  }
+}
 @media (max-width: 380px) {
   .arcade .gta-radar { width: 108px; }
   .arcade .gta-radar-map { height: 64px; }
+  .arcade .gta-radar-city[data-expanded="true"] { width: 172px; }
+  .arcade .gta-radar-city[data-expanded="true"] .gta-radar-map { height: 106px; }
   .arcade .room-chip-wrap { top: calc(var(--hud-top) + 80px); }
+  .arcade[data-radar-expanded="true"] .room-chip-wrap { top: calc(var(--hud-top) + 124px); }
+  .arcade .gta-feed { top: calc(var(--hud-top) + 82px); width: min(192px, calc(100% - 156px)); }
+  .arcade[data-radar-expanded="true"] .gta-feed { top: calc(var(--hud-top) + 126px); }
   .arcade .wallet-pill.gta-cash { font-size: 22px; }
   .arcade .gta-sq-btn { padding: 0 7px; font-size: 11px; height: 32px; }
   .arcade .game-menu-button.gta-sq-btn { height: 32px; }
@@ -3015,6 +3184,26 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   text-transform: uppercase;
 }
 .arcade[data-reduced="true"] .gta-wheel-slice path { transition: none; }
+
+/* Full-screen freeze-flash pulse behind GTA stinger bands (off under reduced motion). */
+.arcade .gta-stinger-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  pointer-events: none;
+  background: radial-gradient(circle at center, rgba(240, 192, 72, 0.14) 22%, rgba(240, 192, 72, 0.42) 100%);
+  animation: gta-flash-out 520ms ease-out both;
+}
+.arcade .gta-stinger-flash[data-tone="stamp"] {
+  background: radial-gradient(circle at center, rgba(79, 168, 232, 0.12) 22%, rgba(79, 168, 232, 0.36) 100%);
+}
+.arcade .gta-stinger-flash[data-tone="fail"] {
+  background: radial-gradient(circle at center, rgba(16, 6, 8, 0.26) 24%, rgba(224, 82, 82, 0.5) 100%);
+}
+@keyframes gta-flash-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
 
 /* Cinematic full-width horizontal stinger band */
 .arcade .gta-stinger-band {

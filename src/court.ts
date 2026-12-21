@@ -30,7 +30,7 @@ import { makeAthlete } from './athlete'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
 import type { AudioTimbre } from './fishPersonality'
-import { makeCourtAudio, type FishingSound } from './audio'
+import { makeCourtAudio, type FishingSound, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
@@ -108,6 +108,7 @@ export type GameController = {
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
+  stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
   rotateLobby: (dx: number, dy: number) => void
@@ -137,6 +138,8 @@ export type GameController = {
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
   getPlayerPosition: () => { x: number; z: number }
+  getCameraHeading: () => number
+  getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
   dragReceiver: (fraction: number) => void
   swing: (side: Side, timestamp?: number) => void
@@ -1468,6 +1471,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.stopWalking()
     },
     fishingSound: audio.fishing,
+    stingerSound: audio.stinger,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
       resetMotion()
@@ -1630,6 +1634,8 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopLobbyWalk: lobby.stopWalking,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    getCameraHeading: lobby.getCameraHeading,
+    getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,
     club: lobby,
     stepReceiver(direction) {
