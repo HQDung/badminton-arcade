@@ -824,6 +824,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   type ClubWalker = ClubAvatar & { applyLook: (look: string | null) => void }
   const club: ClubWalker[] = []
+
+  let removeMusicTag: (() => void) | undefined
+  function setLocalMusic(playing: boolean) {
+    if (!!removeMusicTag === playing) return
+    removeMusicTag?.()
+    removeMusicTag = playing ? nameTag(player, '♪ DJ') : undefined
+    dirty = true
+  }
+
+  function getPlayerPositions() {
+    const remotes = new Map<string, Vector3>()
+    for (const a of club) remotes.set(a.target.playerId, a.root.position)
+    return { self: player.position, remotes }
+  }
   // Reuse up to seven rigs, including any still waiting for their GLB.
   const spare: ClubWalker[] = []
   let localMoving = false
@@ -896,8 +910,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         a.root.setEnabled(true)
         a.distance = 0
         a.sipStart = -1
-        a.removeTag = nameTag(a.root, p.name)
         club.push(a)
+      }
+      if (!previous || !!a.target.music?.playing !== !!p.music?.playing) {
+        if (previous) a.removeTag()
+        a.removeTag = nameTag(a.root, p.music?.playing ? `♪ ${p.name}` : p.name)
       }
       if (p.action === 'sipJuice' && (previous !== p.action || a.target.sipSeq !== p.sipSeq)) {
         a.sipStart = performance.now()
@@ -1252,7 +1269,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   })
 
-  return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
+  return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
     // Put the walker back on the map at a spot, e.g. the cemetery bridge foot.

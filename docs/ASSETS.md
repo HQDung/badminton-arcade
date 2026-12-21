@@ -135,3 +135,18 @@ Ngày 17/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - [spirit-charm.forma](../src/assets/cemetery/forma/spirit-charm.forma) → [spec](../src/assets/cemetery/spirit-charm.json) → [spirit-charm.glb](../src/assets/cemetery/spirit-charm.glb): 13.744 byte, 238 tam giác, 3 vật liệu. Lá bùa lơ lửng cạnh người chơi trong đêm.
 - `src/cemeteryModels.ts` nạp bốn GLB; khi tải lỗi trả về `null` và `city.ts` giữ vật dựng bằng khối Babylon (ông Từ, nén nhang, bóng ma phẳng). Bùa không có bản dự phòng 3D, giao diện vẫn có nút bùa.
 - Ảnh trên bia là canvas (giao diện/hiệu ứng), không phải model.
+### Thư viện nhân vật CLB: Ninja Lead và Chó Vàng
+
+Hai nhân vật gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma và bàn giao ngày 21/12/2026. Asset thuộc dự án, không dùng nguồn hoặc giấy phép bên ngoài. **Hiện chỉ nằm trong thư viện asset, chưa được spawn vào cảnh CLB hay gọi từ `lobby.ts` / `App.tsx`.**
+
+| Nhân vật | Forma | GLB | Byte GLB | Tam giác | Khớp | Kiểm tra |
+| --- | --- | --- | ---: | ---: | ---: | --- |
+| Ninja Lead | `src/assets/club/forma/ninja-lead.forma` | `src/assets/club/ninja-lead.glb` | 90.780 | 5.412 | 12 | 21/12/2026 |
+| Chó Vàng | `src/assets/club/forma/vietnamese-dog.forma` | `src/assets/club/vietnamese-dog.glb` | 64.476 | 3.448 | 19 | 21/12/2026 |
+
+- Spec đi kèm: `src/assets/club/ninja-lead.json` và `src/assets/club/vietnamese-dog.json`, ghi SHA-256 của GLB/Forma, kích thước, bounds, thứ tự node và hierarchy.
+- Cả hai GLB dùng vertex color `COLOR_0`, không có texture hay material rời. Hướng mặt mặc định là `+Z`, trục lên `+Y`, gốc đặt ở mặt đất.
+- Ninja Lead: `Chassis`, `Steering`, `WheelFront`, `WheelRear`, `SignalLeft`, `SignalRight`, `Skirt`, `Torso`, `Head`, `HoodTail`, `SleeveL`, `SleeveR`.
+- Chó Vàng: `Body`, `Neck`, `Head`, `Jaw`, `EarL`, `EarR`, `Tail`, `LegFL`, `LegFR`, `LegBL`, `LegBR`, `ShinFL`, `PawFL`, `ShinFR`, `PawFR`, `ShinBL`, `PawBL`, `ShinBR`, `PawBR`.
+- Loader dùng chung: `src/clubCharacterLibrary.ts`, có fallback hình học Babylon khi GLB lỗi hoặc chưa tải xong. Helper chuyển động thuần nằm ở `src/ninjaLeadMotion.ts` và `src/villageDogMotion.ts`; phần cập nhật transform mỗi frame nằm trong `src/clubCharacterRig.hot.ts`.
+- `node scripts/verify-forma-models.mjs` chỉ kiểm tra các model tĩnh đã có trong danh sách. Hai model khớp động này được kiểm tra riêng bằng `src/clubCharacterLibrary.test.ts` (SHA-256, byte, hierarchy, NullEngine load và fallback), nên không thêm vào danh sách kiểm tra tĩnh.

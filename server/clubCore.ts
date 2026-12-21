@@ -1,7 +1,7 @@
 import { ROOM_CODE_ALPHABET } from '../src/multiplayer/protocol.ts'
 import {
   CLUB_GRACE_MS, CLUB_MAX_PLAYERS, clubErrors, isValidClubCode, isValidPlayerName,
-  parseClubClientMessage, type ClubPlayerSnapshot, type ClubServerMessage,
+  parseClubClientMessage, type ClubMusicState, type ClubPlayerSnapshot, type ClubServerMessage,
 } from '../src/multiplayer/clubProtocol.ts'
 import type { PvpSocket } from './roomCore.ts'
 
@@ -64,6 +64,14 @@ export class ClubRoomEngine {
     }
   }
 
+  private music(member: Member, music: ClubMusicState | null) {
+    if (!music && !member.player.music) return
+    member.player.music = music
+    const update = { type: 'club_player_music', playerId: member.player.playerId, music } as const
+    this.broadcast(member, update)
+    send(member.socket, update)
+  }
+
   private remove(member: Member) {
     const room = this.rooms.get(member.code)!
     if (member.socket) this.connections.delete(member.socket)
@@ -89,6 +97,14 @@ export class ClubRoomEngine {
     const current = this.connections.get(socket)
     if (current) {
       if (msg.type === 'club_leave') this.remove(current)
+      if (msg.type === 'club_music_stop') this.music(current, null)
+      if (msg.type === 'club_music_set') {
+        const { type, ...track } = msg
+        const old = current.player.music
+        // A volume adjustment must not restart the loop for everyone.
+        const same = old?.videoId === track.videoId && old.startSec === track.startSec && old.endSec === track.endSec
+        this.music(current, track.playing ? { ...track, startedAtMs: same ? old.startedAtMs : now } : null)
+      }
       if (msg.type === 'club_state') {
         const { type, ...state } = msg
         Object.assign(current.player, state)
@@ -119,14 +135,14 @@ export class ClubRoomEngine {
       if (room.size >= CLUB_MAX_PLAYERS) return error(socket, 'ROOM_FULL')
       member = {
         code, token: crypto.randomUUID(),
-        player: { playerId: crypto.randomUUID(), name, ...arrival(room), yaw: 0, moving: false, action: 'idle' },
+        player: { playerId: crypto.randomUUID(), name, ...arrival(room), yaw: 0, moving: false, action: 'idle', music: null },
       }
       room.add(member)
       this.broadcast(member, { type: 'club_player_joined', player: member.player })
     }
     member.socket = socket
     this.connections.set(socket, member)
-    send(socket, { type: 'club_joined', code, selfId: member.player.playerId,
+    send(socket, { type: 'club_joined', code, selfId: member.player.playerId, serverNow: now,
       reconnectToken: member.token, players: [...room].map(m => m.player) })
   }
 
@@ -135,9 +151,10 @@ export class ClubRoomEngine {
     if (!member) return
     this.connections.delete(socket)
     member.socket = undefined
+    this.music(member, null)
     member.player.moving = false
     member.player.action = 'idle'
-    const { name, ...state } = member.player
+    const { name, music, ...state } = member.player
     this.broadcast(member, { type: 'club_player_state', ...state })
     member.expiry = setTimeout(() => this.remove(member), CLUB_GRACE_MS)
   }

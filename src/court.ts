@@ -139,7 +139,8 @@ export type GameController = {
   stopLobbyWalk: () => void
   skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
-  club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' | 'setLocalAction'>
+  club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
+    'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
   placePlayerAt?: (spot: { x: number; z: number }) => void
   setCemeteryNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) => void

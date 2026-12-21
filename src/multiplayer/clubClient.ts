@@ -1,6 +1,7 @@
 import { resolveWsUrl } from './client'
 import {
   CLUB_GRACE_MS, parseClubServerMessage, type ClubClientMessage, type ClubPlayerSnapshot, type ClubPose,
+  type ClubMusicState, type MusicClip,
 } from './clubProtocol'
 
 type Request = Extract<ClubClientMessage, { type: 'club_create' | 'club_join' }>
@@ -10,6 +11,8 @@ type Events = {
   pose: () => ClubPose | undefined
   arrive: (spot: ClubPose) => void
   sync: (players: ClubPlayerSnapshot[]) => void
+  tracks?: (players: ClubPlayerSnapshot[]) => void
+  ownMusic?: (music: ClubMusicState | null) => void
   status: (status: ClubStatus) => void
   error: (failure: ClubFailure) => void
 }
@@ -21,6 +24,17 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
   let tick: ReturnType<typeof setInterval> | undefined
   let session: ClubStatus | undefined
   let players: ClubPlayerSnapshot[] = []
+  let selfId = ''
+  let clockOffset = 0
+
+  function music(track: MusicClip | null) {
+    if (!session || session.reconnecting || socket?.readyState !== 1) return
+    socket.send(JSON.stringify(track ? { ...track, type: 'club_music_set' } : { type: 'club_music_stop' }))
+  }
+
+  function localTime(track: ClubMusicState | null) {
+    return track && { ...track, startedAtMs: track.startedAtMs + clockOffset }
+  }
 
   function leave() {
     clearInterval(tick)
@@ -30,6 +44,7 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
     socket?.close()
     socket = undefined
     if (session) events.sync([])
+    events.tracks?.([])
     session = undefined
   }
 
@@ -46,7 +61,9 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
       ws = new WebSocket(url)
     } catch { fail(); return }
     socket = ws
+    let sentAt = 0
     ws.onopen = () => {
+      sentAt = Date.now()
       if (socket === ws) ws.send(JSON.stringify(request))
     }
     ws.onclose = () => {
@@ -54,6 +71,8 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
       clearInterval(tick)
       if (!session) return fail()
       if (!session.reconnecting) {
+        events.tracks?.([])
+        events.ownMusic?.(null)
         session = { ...session, reconnecting: true }
         events.status(session)
         deadline = setTimeout(fail, CLUB_GRACE_MS)
@@ -71,7 +90,9 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
         if (!session) events.arrive(m.players.find(p => p.playerId === m.selfId)!)
         request = { type: 'club_join', code: m.code, name: request.name, reconnectToken: m.reconnectToken }
         session = { code: m.code, count: m.players.length, reconnecting: false }
-        players = m.players.filter(p => p.playerId !== m.selfId)
+        selfId = m.selfId
+        clockOffset = Math.round((sentAt + Date.now()) / 2) - (m.serverNow ?? Date.now())
+        players = m.players.filter(p => p.playerId !== selfId).map(p => ({ ...p, music: localTime(p.music) }))
         let last: ClubPose | undefined
         function publish() {
           const p = events.pose()
@@ -84,7 +105,14 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
         publish()
         tick = setInterval(publish, 83)
       } else if (!session) return
-      else if (m.type === 'club_player_state') {
+      else if (m.type === 'club_player_music') {
+        const track = localTime(m.music)
+        if (m.playerId === selfId) return events.ownMusic?.(track)
+        players = players.map(p => p.playerId === m.playerId ? { ...p, music: track } : p)
+        events.sync(players)
+        events.tracks?.(players)
+        return
+      } else if (m.type === 'club_player_state') {
         const index = players.findIndex(p => p.playerId === m.playerId)
         if (index < 0) return
         const { type, ...state } = m
@@ -94,11 +122,12 @@ export function connectClub(request: Request, events: Events, endpoint = resolve
       } else if (m.type === 'club_player_joined') players.push(m.player)
       else players = players.filter(p => p.playerId !== m.playerId)
       events.sync(players)
+      events.tracks?.(players)
       session = { ...session, count: players.length + 1 }
       events.status(session)
     }
   }
   deadline = setTimeout(fail, 8000)
   open()
-  return leave
+  return Object.assign(leave, { music })
 }
