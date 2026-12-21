@@ -13,8 +13,12 @@ import { joystickWorldMove } from './joystick'
 import { posePhoCustomer } from './phoScene.hot'
 import { constrainLobbyWalk, framePhoCamera, phoViewLayer, phoYaw } from './phoView.hot'
 import { advancePhoShift, nearbyPhoTarget, nextPhoTarget, phoCashier, phoCoinDelta, phoEatMs, phoEntrance, phoKitchen,
-  phoRoom, phoStart, phoTables, startPhoShift, usePhoStation, type PhoShift, type PhoTarget, type PhoToppings } from './phoShift'
+  phoRoom, phoStart, phoTables, startPhoShift as startConfiguredPhoShift, usePhoStation, type PhoShift, type PhoTarget, type PhoToppings } from './phoShift'
 import { route } from './walkmap'
+import { phoLevels } from './phoLevels'
+
+const stressLevel = { ...phoLevels[0], arrivalMs: 8_000, patienceMs: 46_000 }
+const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel)
 
 it('walks a voxel customer from the door to a stool, poses them eating and walks them back out', () => {
   const engine = new NullEngine()

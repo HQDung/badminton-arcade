@@ -1,7 +1,8 @@
+import { phoLevels, type PhoLevel } from './phoLevels'
+
 export const phoShiftMs = 5 * 60_000
 export const perfectNoodlesFrom = 3_000
 export const perfectNoodlesUntil = 5_000
-export const phoPatienceMs = 46_000
 
 export const phoRoom = { x0: -44.6, x1: -38.4, z0: 13, z1: 24.9 }
 export const phoEntrance = { x: -41.5, z: 24.45 }
@@ -16,7 +17,6 @@ export const phoQueueSlots = [
 type Point = { x: number; z: number }
 export type PhoMotion = { points: readonly Point[]; start: number; end: number; distance: number }
 const guestWalkSpeed = 2.9
-const arrivalsEvery = 8_000
 const checkoutMs = 900
 
 // Shared by the furniture, walk-map colliders, and proximity interactions.
@@ -53,6 +53,7 @@ export type PhoCustomer = {
 }
 
 export type PhoShift = {
+  level: PhoLevel
   elapsed: number
   tutorial: 'practice' | 'ready' | null
   lastServe: { table: number; score: number; at: number } | null
@@ -64,6 +65,7 @@ export type PhoShift = {
   departing: PhoCustomer | null
   trafficUntil: number
   closing: boolean
+  abandoned: boolean
   finished: boolean
   bowl: PhoBowl
   completed: number
@@ -87,16 +89,16 @@ function makeGuest(id: number, slot: number, position: Point, since: number): Ph
     phase: 'entering', since, position, motion: null, due: 0 }
 }
 
-export function startPhoShift(tutorial = false): PhoShift {
+export function startPhoShift(tutorial = false, level = phoLevels[0]): PhoShift {
   const host = tutorial ? makeGuest(0, 0, phoSeat(0), 0) : null
   if (host) {
     host.phase = 'waiting'
     host.order = { recipe: 'tai', onions: false, extra: true }
   }
   return {
-    elapsed: 0, nextArrival: 0, arrivals: 0, tutorial: tutorial ? 'practice' : null,
+    level, elapsed: 0, nextArrival: 0, arrivals: 0, tutorial: tutorial ? 'practice' : null,
     lastServe: null, lastPayment: null, customers: [host, null, null], queue: [], departing: null,
-    trafficUntil: 0, closing: false, finished: false, bowl: { stage: 'empty' }, completed: 0, failed: 0, satisfaction: 0, coins: 0,
+    trafficUntil: 0, closing: false, abandoned: false, finished: false, bowl: { stage: 'empty' }, completed: 0, failed: 0, satisfaction: 0, coins: 0,
   }
 }
 
@@ -133,6 +135,7 @@ function openGuestSlot(shift: PhoShift): number {
 export function closePhoShift(shift: PhoShift) {
   if (shift.closing || shift.tutorial) return
   shift.closing = true
+  shift.abandoned = shift.elapsed < phoShiftMs
   shift.bowl = { stage: 'empty' }
   shift.failed += shift.queue.length
   for (const guest of shift.customers) {
@@ -154,7 +157,7 @@ function stepCustomers(shift: PhoShift) {
   if (now === phoShiftMs) closePhoShift(shift)
   for (const guest of shift.customers) {
     if (guest?.phase === 'entering' && now >= guest.since) guest.phase = 'waiting'
-    if (guest?.phase === 'waiting' && now >= guest.since + phoPatienceMs) {
+    if (guest?.phase === 'waiting' && now >= guest.since + shift.level.patienceMs) {
       guest.phase = 'expired'
       shift.failed++
     }
@@ -211,7 +214,7 @@ function stepCustomers(shift: PhoShift) {
     return
   }
   if (now < shift.nextArrival || now >= phoShiftMs - 18_000) return
-  shift.nextArrival = now + arrivalsEvery
+  shift.nextArrival = now + shift.level.arrivalMs
   if (table < 0 && shift.queue.length >= phoQueueSlots.length) return
   const slot = openGuestSlot(shift)
   if (slot < 0) return
@@ -234,7 +237,7 @@ function nextGuestEvent(shift: PhoShift) {
     next = Math.min(next, Math.max(traffic, shift.nextArrival))
   }
   for (const guest of shift.customers) {
-    if (guest?.phase === 'waiting') next = Math.min(next, guest.since + phoPatienceMs)
+    if (guest?.phase === 'waiting') next = Math.min(next, guest.since + shift.level.patienceMs)
     if (guest?.phase === 'eating') next = Math.min(next, guest.since + phoEatMs(guest.id))
   }
   return next
@@ -337,7 +340,7 @@ export function usePhoStation(shift: PhoShift, target: PhoTarget, toppings?: Pho
       + (order.onions === bowl.toppings.onions ? 8 : 0)
       + (order.extra === bowl.toppings.extra ? 8 : 0)
     const quality = bowl.quality === 'perfect' ? 30 : bowl.quality === 'undercooked' ? 10 : 5
-    const wait = shift.tutorial ? 20 : 20 * (1 - (shift.elapsed - customer.since) / phoPatienceMs)
+    const wait = shift.tutorial ? 20 : 20 * (1 - (shift.elapsed - customer.since) / shift.level.patienceMs)
     const score = Math.round(accuracy + quality + wait)
     const coins = Math.max(1, Math.round(score / 10))
     customer.phase = 'eating'

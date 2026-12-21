@@ -39,3 +39,18 @@ export function choosePhoIngredient(toppings: PhoToppings, code: string): PhoTop
   if (number === 5) return { ...toppings, extra: !toppings.extra }
   return toppings
 }
+
+type PhoMenuIntent =
+  | { kind: 'focus' | 'activate'; index: number }
+  | { kind: 'suppress' }
+
+export function phoMenuIntent(code: string, repeat: boolean, focused: number, count: number): PhoMenuIntent | null {
+  if (!count) return null
+  if (isPhoEnter(code)) {
+    if (repeat) return { kind: 'suppress' }
+    return { kind: 'activate', index: Math.max(0, focused) }
+  }
+  const direction = code === 'ArrowUp' || code === 'ArrowLeft' ? -1 : code === 'ArrowDown' || code === 'ArrowRight' ? 1 : 0
+  if (!direction) return null
+  return { kind: 'focus', index: focused < 0 ? (direction < 0 ? count - 1 : 0) : (focused + direction + count) % count }
+}

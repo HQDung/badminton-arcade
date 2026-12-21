@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { route } from './walkmap'
+import { phoLevels } from './phoLevels'
+
+const stressLevel = { ...phoLevels[0], arrivalMs: 8_000, patienceMs: 46_000 }
+const startPhoShift = (tutorial = false) => startConfiguredPhoShift(tutorial, stressLevel)
 import {
   advancePhoShift, closePhoShift, discardPhoBowl, nearbyPhoTarget, noodleQuality, phoAverageSatisfaction,
-  phoCashier, phoCoinDelta, phoEatMs, phoKitchen, phoPatienceMs, phoQueueSlots, phoShiftMs, phoStart, phoTables,
-  startPhoShift, usePhoStation, type PhoShift,
+  phoCashier, phoCoinDelta, phoEatMs, phoKitchen, phoQueueSlots, phoShiftMs, phoStart, phoTables,
+  startPhoShift as startConfiguredPhoShift, usePhoStation, type PhoShift,
 } from './phoShift'
 
 function cook(shift: PhoShift, table: number, drainAfter = 3_600, correct = true) {
@@ -127,7 +131,7 @@ describe('Cô Mike’s shift', () => {
     const shift = startPhoShift()
     advancePhoShift(shift, 2_000)
     const guest = shift.customers[0]!
-    advancePhoShift(shift, guest.since + phoPatienceMs)
+    advancePhoShift(shift, guest.since + shift.level.patienceMs)
     expect(shift.failed).toBe(1)
     expect(shift.departing).toBe(guest)
     expect(guest.phase).toBe('leaving')

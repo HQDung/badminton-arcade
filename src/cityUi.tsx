@@ -1,3 +1,5 @@
+import { PhoLevelPicker } from './PhoLevelPicker'
+import type { PhoLevel } from './phoLevels'
 import { isPhoEnter } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
@@ -30,7 +32,8 @@ type CityUiProps = {
   quest: QuestState
   onBuy: (item: ShopItem) => void
   onPho: (choice: PhoChoice, price: number) => void
-  onPhoShift?: () => void
+  onPhoShift?: (level: PhoLevel) => void
+  phoStars?: readonly number[]
   onAdvance: (step: QuestStepId) => void
   onWish: () => void
   onFish: (xu: number) => void
@@ -54,13 +57,14 @@ type CityUiProps = {
 }
 
 export function CityUi({
-  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, onAdvance, onWish, onFish,
+  stop, wallet, owned, quest, onBuy, onPho, onPhoShift, phoStars = [], onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
   text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
+  const [choosingPhoLevel, setChoosingPhoLevel] = useState(false)
   const [phoChosen, setPhoChosen] = useState<PhoChoice | null>(null)
   const [phoAte, setPhoAte] = useState(false)
   const [talkTo, setTalkTo] = useState<NpcId | null>(null)
@@ -99,6 +103,7 @@ export function CityUi({
 
   useEffect(() => {
     onOverlay(null)
+    setChoosingPhoLevel(false)
     setPhoChosen(null); setPhoAte(false)
     setTalkTo(null)
   }, [stop])
@@ -204,7 +209,12 @@ export function CityUi({
   const isActivity = activityStops.includes(stop)
   const openSheet = overlay === 'shop'
   const boardOpen = overlay === 'board'
-  const close = () => onOverlay(null)
+  const close = () => { setChoosingPhoLevel(false); onOverlay(null) }
+  const pickPhoLevel = stop === 'pho' && choosingPhoLevel && !!onPhoShift
+  function backToPhoMenu() {
+    setChoosingPhoLevel(false)
+    requestAnimationFrame(() => phoStartButton.current?.focus({ preventScroll: true }))
+  }
   const npc = talkTo ? text.city.npc[talkTo] : undefined
   const pho = phoChosen ? text.city.pho[phoChosen] : undefined
 
@@ -308,80 +318,85 @@ export function CityUi({
         </button>
       )}
 
-      <Sheet open={isShop && openSheet} onClose={close} title={info.label} closeLabel={text.city.close}
+      <Sheet open={isShop && openSheet} onClose={close} onBack={pickPhoLevel ? backToPhoMenu : undefined}
+        title={pickPhoLevel ? text.phoShift.chooseLevel : info.label} closeLabel={text.city.close} backLabel={text.phoShift.levelBack}
         initialFocus={stop === 'pho' && onPhoShift ? phoStartButton : undefined}
         badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon /> {wallet.xu} Xu</span>}>
-        {stop === 'grocery' && (
-          <>
+        {pickPhoLevel && onPhoShift ? (
+          <PhoLevelPicker copy={text.phoShift} stars={phoStars} onStart={onPhoShift} />
+        ) : <>
+          {stop === 'grocery' && (
+            <>
+              <div className="city-product-list">
+                {groceryItems.map((item) => {
+                  const afford = wallet.xu >= item.price
+                  return (
+                    <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
+                      onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
+                      <span className="city-product-name">{itemName(item, text)}</span>
+                      <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
+                      <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="city-npc-line">
+                {text.city.npc['anh-ti'].name}: {text.city.greeting.anhTi[greet % text.city.greeting.anhTi.length]}
+              </p>
+              <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('anh-ti'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
+            </>
+          )}
+
+          {stop === 'pho' && (phoChosen === null ? (
             <div className="city-product-list">
-              {groceryItems.map((item) => {
+              {phoMenu.map((item) => {
                 const afford = wallet.xu >= item.price
                 return (
                   <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
-                    onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
-                    <span className="city-product-name">{itemName(item, text)}</span>
-                    <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
+                    onClick={() => { if (!afford) return; onPho(item.id, item.price); setPhoChosen(item.id) }}>
+                    <span className="city-product-name">{text.city.pho[item.id].name}</span>
                     <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
                   </button>
                 )
               })}
             </div>
-            <p className="city-npc-line">
-              {text.city.npc['anh-ti'].name}: {text.city.greeting.anhTi[greet % text.city.greeting.anhTi.length]}
-            </p>
-            <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('anh-ti'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
-          </>
-        )}
+          ) : (
+            <div className="city-bowl" aria-live="polite">
+              <span className="city-bowl-art" aria-hidden="true">🍜</span>
+              <strong>{pho?.name}</strong>
+              {phoAte ? (
+                <p className="city-npc-line">{pho?.gossip}</p>
+              ) : (
+                <button className="primary city-eat" type="button" onClick={() => { setPhoAte(true); onEat?.() }}>{text.city.eat}</button>
+              )}
+            </div>
+          ))}
 
-        {stop === 'pho' && (phoChosen === null ? (
-          <div className="city-product-list">
-            {phoMenu.map((item) => {
-              const afford = wallet.xu >= item.price
-              return (
-                <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
-                  onClick={() => { if (!afford) return; onPho(item.id, item.price); setPhoChosen(item.id) }}>
-                  <span className="city-product-name">{text.city.pho[item.id].name}</span>
-                  <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
-                </button>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="city-bowl" aria-live="polite">
-            <span className="city-bowl-art" aria-hidden="true">🍜</span>
-            <strong>{pho?.name}</strong>
-            {phoAte ? (
-              <p className="city-npc-line">{pho?.gossip}</p>
-            ) : (
-              <button className="primary city-eat" type="button" onClick={() => { setPhoAte(true); onEat?.() }}>{text.city.eat}</button>
-            )}
-          </div>
-        ))}
+          {stop === 'pho' && onPhoShift && (
+            <div className="pho-entry">
+              <p>{text.phoShift.intro}</p>
+              <button ref={phoStartButton} className="primary" type="button" onClick={() => setChoosingPhoLevel(true)}>{text.phoShift.start} <kbd>{text.phoShift.keys.confirm}</kbd></button>
+            </div>
+          )}
 
-        {stop === 'pho' && onPhoShift && (
-          <div className="pho-entry">
-            <p>{text.phoShift.intro}</p>
-            <button ref={phoStartButton} className="primary" type="button" onClick={onPhoShift}>{text.phoShift.start} <kbd>{text.phoShift.keys.confirm}</kbd></button>
-          </div>
-        )}
+          {stop === 'pho' && (
+            <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
+          )}
 
-        {stop === 'pho' && (
-          <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
-        )}
+          {stop === 'cho' && (
+            <>
+              {productList(marketItems)}
+              <p className="city-npc-line">{text.city.greeting.market[greet % text.city.greeting.market.length]}</p>
+            </>
+          )}
 
-        {stop === 'cho' && (
-          <>
-            {productList(marketItems)}
-            <p className="city-npc-line">{text.city.greeting.market[greet % text.city.greeting.market.length]}</p>
-          </>
-        )}
-
-        {stop === 'am-thuc' && (
-          <>
-            {productList(foodItems)}
-            <p className="city-npc-line">{text.city.greeting.food[greet % text.city.greeting.food.length]}</p>
-          </>
-        )}
+          {stop === 'am-thuc' && (
+            <>
+              {productList(foodItems)}
+              <p className="city-npc-line">{text.city.greeting.food[greet % text.city.greeting.food.length]}</p>
+            </>
+          )}
+        </>}
       </Sheet>
 
       {chrome && smash && (

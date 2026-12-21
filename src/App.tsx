@@ -1,3 +1,6 @@
+import type { PhoShift } from './phoShift'
+import { phoLevelUnlocked, type PhoLevel } from './phoLevels'
+import { readPhoWallet, settlePhoLevel, type CityWallet } from './phoWallet'
 import { isPhoEnter } from './phoInput'
 import { useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
@@ -32,7 +35,7 @@ import { appearanceKey, readAppearance, type Appearance } from './characterAppea
 import { copyFor, defaultLocale, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, localDay, marketItems, newQuest,
+  advanceQuest, buyItem, claimStampReward, collectStamp, earn, localDay, marketItems, newQuest,
   newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
   stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
@@ -265,12 +268,10 @@ export function App() {
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
-  const [phoActive, setPhoActive] = useState(false)
+  const [phoLevel, setPhoLevel] = useState<PhoLevel | null>(null)
+  const phoActive = phoLevel !== null
   const [cityStop, setCityStop] = useState<CityStop | null>(null)
-  const [wallet, setWallet] = useState<Wallet>(() => {
-    const saved = readSetting(xuStorageKey)
-    return createWallet(saved === null ? undefined : Number(saved))
-  })
+  const [wallet, setWallet] = useState(() => readPhoWallet(readSetting(xuStorageKey)))
   const [owned, setOwned] = useState<Owned>(() => {
     try {
       const raw = readSetting('badminton-arcade.owned')
@@ -611,7 +612,7 @@ export function App() {
   useEffect(() => {
     if (!walking && phoActive) {
       controller.current?.leavePhoShift()
-      setPhoActive(false)
+      setPhoLevel(null)
     }
   }, [walking, phoActive])
 
@@ -855,13 +856,24 @@ export function App() {
   const textNow = useRef(text)
   textNow.current = text
 
-  function updateWallet(change: (current: Wallet) => Wallet) {
-    const next = change(walletRef.current)
-    if (next.xu === walletRef.current.xu) return
+  function commitWallet(next: CityWallet) {
+    if (next === walletRef.current) return
+    saveSetting(xuStorageKey, JSON.stringify(next))
     walletRef.current = next
     prevXu.current = next.xu
     setWallet(next)
-    saveSetting(xuStorageKey, String(next.xu))
+  }
+
+  function updateWallet(change: (current: Wallet) => Wallet) {
+    const current = walletRef.current
+    const { xu } = change(current)
+    if (xu !== current.xu) commitWallet({ ...current, xu })
+  }
+
+  function finishPhoLevel(shift: PhoShift) {
+    const result = settlePhoLevel(walletRef.current, shift)
+    commitWallet(result.profile)
+    return result.receipt
   }
 
   function handleBuyItem(item: ShopItem) {
@@ -895,19 +907,19 @@ export function App() {
     releaseLobbyLook()
   }
 
-  function startPhoService() {
-    if (phoActive || !controller.current?.enterPhoShift()) return
+  function startPhoService(level: PhoLevel) {
+    if (phoActive || !phoLevelUnlocked(level.id, walletRef.current.phoStars) || !controller.current?.enterPhoShift()) return
     stopPhoInput()
     controller.current.phoSound('interact')
     finishOnboard()
     setCityOverlay(null)
-    setPhoActive(true)
+    setPhoLevel(level)
   }
 
   function leavePhoService() {
     stopPhoInput()
     controller.current?.leavePhoShift()
-    setPhoActive(false)
+    setPhoLevel(null)
   }
 
   function updateRacePrefs(next: RacePrefs) {
@@ -2199,7 +2211,7 @@ export function App() {
               overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
               onOverlay={setCityOverlay}
               onBuy={handleBuyItem}
-              onPhoShift={startPhoService}
+              onPhoShift={startPhoService} phoStars={wallet.phoStars}
               onPho={(_choice: PhoChoice, price: number) => { handleSpend(price) }}
               onAdvance={advanceCity}
               onWish={() => { handleSpend(1); awardStamp('wish') }}
@@ -2209,7 +2221,8 @@ export function App() {
               onEat={() => awardStamp('eat')}
               onStamps={() => setStampsOpen(true)}
               stamps={stampBook} />}
-            {phoActive && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu}
+            {phoLevel && controller.current && <PhoService game={controller.current} text={text} onEarn={earnXu}
+              level={phoLevel} practice={wallet.phoStars[0] === 0} onFinish={finishPhoLevel}
               onExit={leavePhoService} onBlockInput={stopPhoInput} />}
             {showLobbyChrome && !trip && !inHall && !onDeck && (
               <div className="activities" role="group" aria-label={text.lobby.activities}>

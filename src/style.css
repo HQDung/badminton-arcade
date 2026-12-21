@@ -2461,3 +2461,22 @@ form.pho-station { bottom: calc(var(--safe-bottom) + 14px); width: 184px; pointe
 @media (pointer: coarse) {
   .pho-hud kbd, .pho-station kbd, .pho-walk-hint kbd, .pho-discard kbd, .lobby .action-pill kbd { display: none; }
 }
+
+.pho-levels { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pho-level-card {
+  display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; width: 100%;
+  min-height: 56px; padding: 8px 10px; border: 1px solid #e5b67866; border-radius: 9px;
+  background: #fff0d817; color: inherit; text-align: left; font: inherit;
+}
+.pho-level-card > span { font-size: 13px; }
+.pho-level-card > small { text-align: right; color: #ffda9c; }
+.pho-level-state { font-weight: 700; justify-self: end; color: #ffda9c; }
+.pho-level-card:disabled { opacity: 0.66; }
+.pho-level-card:focus-visible { outline: 2px solid #ffd18e; outline-offset: 1px; background: #f7c27530; }
+
+.pho-aims { display: flex; flex-wrap: wrap; gap: 2px 8px; color: #f4dbb3; margin-top: 5px; font-size: 11px; }
+.pho-aims span[data-met="true"] { color: #bee1a2; }
+.pho-rating { display: grid; gap: 3px; margin: 0 0 12px; }
+.pho-rating b, .pho-star-mark { color: #ffd18e; }
+.pho-rating span { font-size: 13px; }
+.pho-rating .pho-star-mark { font-size: 22px; letter-spacing: 2px; }
