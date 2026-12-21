@@ -344,7 +344,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   block('#4c5657', -113, 0.012, 29, 114, 0.02, 6.5)
   block('#4c5657', -122, 0.012, 47, 96, 0.02, 4.5)
   for (const [x, z, name, accent] of [
-    [-101, 44, 'CHỢ', '#ffd479'],
+    [-117, 36.5, 'CHỢ', '#ffd479'],
     [-101, 26, 'PHỐ ẨM THỰC', '#ff9a3c'],
     [-110, 50.8, 'HỒ CÔNG VIÊN', '#7ad0ff'],
     [-145, 29, 'BẾN TÀU', '#7ee08a'],
@@ -367,7 +367,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         block(['#ff9a3c', '#d34b3f', '#ffe08a', '#9fd06b', '#f2a7c3'][pile], cx - 0.6 + pile * 0.3, 1.02, cz - 0.2, 0.18, 0.18, 0.18)
       }
     }
-    person(-95, 33.2, '#a8c9a0', '#3c4148', 0)
+    person(-115, 33.2, '#a8c9a0', '#3c4148', 0)
     for (const [index, rect] of foodStalls.entries()) {
       const cx = (rect.x0 + rect.x1) / 2
       const cz = (rect.z0 + rect.z1) / 2

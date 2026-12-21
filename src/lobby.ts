@@ -1032,6 +1032,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {

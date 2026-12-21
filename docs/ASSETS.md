@@ -141,3 +141,20 @@ Hai nhân vật gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng 
 - Chó Vàng: `Body`, `Neck`, `Head`, `Jaw`, `EarL`, `EarR`, `Tail`, `LegFL`, `LegFR`, `LegBL`, `LegBR`, `ShinFL`, `PawFL`, `ShinFR`, `PawFR`, `ShinBL`, `PawBL`, `ShinBR`, `PawBR`.
 - Loader dùng chung: `src/clubCharacterLibrary.ts`, có fallback hình học Babylon khi GLB lỗi hoặc chưa tải xong. Helper chuyển động thuần nằm ở `src/ninjaLeadMotion.ts` và `src/villageDogMotion.ts`; phần cập nhật transform mỗi frame nằm trong `src/clubCharacterRig.hot.ts`.
 - `node scripts/verify-forma-models.mjs` chỉ kiểm tra các model tĩnh đã có trong danh sách. Hai model khớp động này được kiểm tra riêng bằng `src/clubCharacterLibrary.test.ts` (SHA-256, byte, hierarchy, NullEngine load và fallback), nên không thêm vào danh sách kiểm tra tĩnh.
+
+### Sân khấu concert chữ T và ca sĩ
+
+Bộ đôi gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma và bàn giao ngày 21/12/2026. Asset thuộc dự án, không dùng nguồn hoặc giấy phép bên ngoài.
+
+| Asset | Forma | GLB | Byte GLB | Tam giác | Khớp |
+| --- | --- | --- | ---: | ---: | ---: |
+| Ca sĩ | `src/assets/concert/forma/singer.forma` | `src/assets/concert/singer.glb` | 96.728 | 6.012 | 11 |
+| Sân khấu chữ T | `src/assets/concert/forma/stage.forma` | `src/assets/concert/stage.glb` | 122.504 | 6.948 | 12 |
+
+- Spec đi kèm: `src/assets/concert/singer.json`, `src/assets/concert/stage.json`, ghi SHA-256, kích thước, bounds, node và hierarchy.
+- Cả hai dùng vertex color `COLOR_0`, không texture, không material rời. Hướng mặt `+Z`, trục lên `+Y`.
+- Ca sĩ: `Pelvis`, `Torso`, `Head`, `NeckRibbon`, `ArmL`, `ForearmL`, `ArmR`, `ForearmR`, `Mic`, `LegL`, `LegR`.
+- Sân khấu: `Stage`, `LedCenter`, `LedLeft`, `LedRight`, `LedLower`, `LedHeader`, `DeckTrimLed`, `SpeakerL`, `SpeakerR`, `LightRigL`, `LightRigR`, `LightRigTop`.
+- Sân khấu đặt tại `(-97, 0, 38.58)`, scale `1.65 × 1.95 × 1.20`, cao `15.06 m`, rộng `20.92 m`, sâu `11.73 m`, quay mặt về phía nam. Sàn chính chiếm `x=-105.745..-88.255, z=38.94..44.4455`; catwalk `x=-99.2275..-94.7725, z=32.7145..38.94`. Đuôi sân khấu dừng trước đại lộ trên `z=44.75`; đuôi sân cách đại lộ `0.30 m`, mũi catwalk cách đường chính `0.46 m`. Ca sĩ giữ scale `1×`, đứng trên mặt sàn ở `y=1.6575`, catwalk `z=35.22`.
+- Loader và fallback nằm trong `src/concertStage.ts`; chuyển động mỗi frame nằm trong `src/concert.hot.ts`; toán nhịp, đèn và đám đông thuần nằm trong `src/concertMath.ts`.
+- `node scripts/verify-forma-models.mjs` kiểm tra riêng hai GLB khớp động này bằng SHA-256, kích thước, danh sách node, tam giác và bounds.

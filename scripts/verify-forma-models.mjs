@@ -19,6 +19,8 @@ const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club
 models.push('skyline/harbor')
 models.push('race/kart-items')
 models.push('race/kart-racers')
+models.push('concert/singer')
+models.push('concert/stage')
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {
@@ -115,9 +117,56 @@ async function inspect(path, spec, name) {
   }
 }
 
+
+async function inspectConcert(path, spec, name) {
+  const scene = new Scene(engine)
+  scene.useRightHandedSystem = true
+  try {
+    const bytes = await readFile(path)
+    const forma = await readFile(join(repoAssets, name.replace(/\/[^/]+$/, ''), spec.forma))
+    const digest = value => createHash('sha256').update(value).digest('hex')
+    assert.equal(bytes.length, spec.glbBytes, `${name} GLB bytes`)
+    assert.equal(forma.length, spec.formaBytes, `${name} Forma bytes`)
+    assert.equal(digest(bytes), spec.glbSha256, `${name} GLB SHA-256`)
+    assert.equal(digest(forma), spec.formaSha256, `${name} Forma SHA-256`)
+    const jsonLength = bytes.readUInt32LE(12)
+    const raw = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
+    assert.equal(raw.materials, undefined, `${name} raw materials`)
+    assert.equal(raw.textures, undefined, `${name} raw textures`)
+    for (const mesh of raw.meshes) {
+      for (const primitive of mesh.primitives) assert.ok(primitive.attributes.COLOR_0 !== undefined, `${name} vertex colours`)
+    }
+    const asset = await LoadAssetContainerAsync(bytes, scene, { pluginExtension: '.glb' })
+    asset.addAllToScene()
+    assert.equal(asset.textures.length, 0, `${name} textures`)
+    const meshes = asset.meshes.filter(mesh => mesh.getTotalVertices())
+    const names = meshes.map(mesh => mesh.name).sort()
+    assert.deepEqual(names, [...spec.nodeNames].sort(), `${name} nodes`)
+    let triangles = 0
+    for (const mesh of meshes) {
+      const indices = mesh.getIndices()
+      assert.ok(indices, `${name}/${mesh.name} indices`)
+      assert.equal(indices.length % 3, 0, `${name}/${mesh.name} triangles`)
+      triangles += indices.length / 3
+    }
+    assert.equal(triangles, spec.triangles, `${name} triangle count`)
+    const { min, max } = asset.rootNodes[0].getHierarchyBoundingVectors(true)
+    near(min.asArray(), spec.bounds.min, `${name} minimum`)
+    near(max.asArray(), spec.bounds.max, `${name} maximum`)
+    return { bytes: bytes.length, triangles }
+  } finally {
+    scene.dispose()
+  }
+}
+
 try {
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
+    if (name.startsWith('concert/')) {
+      const result = await inspectConcert(join(assets, name + '.glb'), spec, name)
+      console.log(name, result.bytes, 'bytes;', result.triangles, 'triangles;', spec.nodeNames.length, 'nodes')
+      continue
+    }
     if (name === 'fishing/lagoon') {
       const rigBytes = await readFile(join(repoAssets, 'fishing/lagoon.rig.json'))
       const rig = JSON.parse(rigBytes)

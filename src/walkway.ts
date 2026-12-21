@@ -26,6 +26,7 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { makeConcertStage } from './concertStage'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
@@ -600,6 +601,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
     (alpha) => { oceanMat.alpha = alpha },
     fillers)
+  const concert = makeConcertStage(scene, geometry)
+  scene.onDisposeObservable.addOnce(() => concert.dispose())
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -1502,6 +1505,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     for (const { root } of visitorNodes) root.setEnabled(enabled)
+    concert.setEnabled(enabled)
+    concert.setLite(reduced)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
     blobShadowMesh.setEnabled(enabled)
@@ -1591,6 +1596,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
         await loadEntryModules(scene, stallModules[stall], onLoaded, props)
         if (!scene.isDisposed) relight()
       }
+    },
+    animateConcert(now: number, x: number, z: number, still: boolean) {
+      return concert.update(now, x, z, still)
     },
     animateFestival(now: number, x: number, z: number, still: boolean) {
       const visible = x < -14 && z > 25 && z < 36

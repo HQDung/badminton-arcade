@@ -1,6 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
+import { concertSolids } from './concertLayout'
 import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -112,10 +113,10 @@ export const pierRails: Rect[] = [
 ]
 // Market stalls on the west street and food stalls beside the market on the
 // north kerb (shared by city.ts geometry and citySolids so the visuals and
-// blockers cannot drift). The food stalls used to stand on the north avenue;
-// that avenue is now inside the oval stadium, so they moved out to the market.
+// blockers cannot drift). The market row moved west of the concert stage so
+// the T-catwalk opposite "Mua bánh mì" keeps a clean sightline from the street.
 export const marketStalls: Rect[] = [
-  around(-95, 34, 1.4, 1.0), around(-99, 34, 1.4, 1.0), around(-103, 34, 1.4, 1.0), around(-107, 34, 1.4, 1.0),
+  around(-115, 34, 1.4, 1.0), around(-119, 34, 1.4, 1.0), around(-123, 34, 1.4, 1.0), around(-127, 34, 1.4, 1.0),
 ]
 export const foodStalls: Rect[] = [
   around(-93, 23.2, 1.0, 1.4), around(-97, 23.2, 1.0, 1.4), around(-101, 23.2, 1.0, 1.4),
@@ -315,7 +316,7 @@ export const cityStops = {
   bin: { x: -65.5, z: 35.0, bounds: around(-65.5, 35.0, 1.75, 1.5) },
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9) },
   bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8) },
-  cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0) },
+  cho: { x: -117.0, z: 29.0, bounds: { x0: -128.0, x1: -111.0, z0: 26.0, z1: 34.0 } },
   'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2) },
   'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0) },
   'vuon-rau': { x: -74.0, z: 73.9, bounds: around(-74.0, 73.9, 1.5, 2.2) },
@@ -367,7 +368,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
-  cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
+  cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls, ...concertSolids,
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids,
 ]
 
