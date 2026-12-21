@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hitWindow, isPerfect, judge, makeFeeds, missAt, perfectWindow, perfectWindowFor, summarize, timingWindowFor } from './game'
 import type { Feed, Side } from './game'
 import { judgeTarget, makeTargetFeeds, targetChoices, targetMedal } from './targets'
-import { clutchZoneRatio, contactSpacing, fireSmashExtraFlightMs, fireSmashHoldMs, goodWindowFloor, isClutchTiming, livesMax,
-  baseline, lineCallAt, makeRallyMatch, missReason, perfectWindowFloor, predictionFloorPoint, pressureStreakStart, quickPlayGoal, rallyContact, rallyShuttle,
+import { clutchZoneRatio, contactSpacing, fireSmashExtraFlightMs, fireSmashHoldMs, isClutchTiming, livesMax,
+  baseline, lineCallAt, makeRallyMatch, missReason, predictionFloorPoint, quickPlayGoal, rallyContact, rallyShuttle,
   rallySpeedFloor, rallySpeedScale, receiveDepth, receiveSpacing, receiveX, releaseAt, returnArc, returnLaunchAt, returnProgress,
-  singlesSideline, streakTimingWindows, swingRecoveryMs } from './rally'
+  singlesSideline, swingRecoveryMs } from './rally'
+import { goodWindowFloor, perfectWindowFloor, pressureStreakStart, shooterPerfectWindowMs, streakTimingWindows } from './timingWindows'
 import { makeCourtClock } from './courtClock'
 import { canDragCourtX, courtSwipeAxes, courtSwipeDirection, courtTapSlop, resolveCourtGesture } from './courtGesture'
 import { canTapRetry, isPressureRimActive, nearMissFreezeMs, nearMissFreezeRemaining, opponentTelegraph,
@@ -34,20 +35,52 @@ import { approachDistance, bounceHeight, flightDistance, netWave, readyDip, reco
 import { buoyLift, leafProgress } from './seaBreeze.hot'
 import { canLockLobby, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import {
-  ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, boostHeld,
-  chaseCamY, countdownSeconds, driftLat, formatBestTime, grandPrixPath, nextEdgeStuck, offStreet, parseBestTime,
-  pitchAt, pointAt, raceCamHeight, racePrize, racePrizeFor, raceRecorded, raceReward, raceStickControls, rollAt,
-  rockBlocks, rockObstacles, seaSurfaceAlpha, sectorAt, sectorCheckpoints, serializeBestTime, slopeFactor, streetHalfWidth,
+  ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, boostHeld, bankRoll,
+  chaseCamY, countdownSeconds, driftLat, formatBestTime, formatRaceClock, grandPrixPath, nextEdgeStuck, offStreet,
+  parseBestTime, pitchAt, pointAt, raceCamBack, raceCamHeight, raceFov, raceFovCap, raceFovKickMax, raceFovMax, racePrize,
+  racePrizeFor, raceRecorded, raceReward, raceStickControls, rockBlocks, rockFreeAfterSplash, rockObstacles, rollAt,
+  seaSurfaceAlpha, sectorAt, sectorCheckpoints, serializeBestTime, slopeFactor, startBeaconOffset, streetHalfWidth,
   trackLength, turnDelta,
 } from './grandPrix'
 import type { TrackPoint } from './grandPrix'
 import {
-  advanceQuest, beatFinished, beatTap, buyItem, canAfford, createWallet, currentQuestStep, earn, fishRingProgress,
-  fishZone, harvestAllowed, harvestCooldownMs, localDay, newQuest, npcLine, questProgress, questSteps,
-  randomWish, resetQuestIfNewDay, smashTap, spend, stageBeats, stageMaxReward, walletDelta,
+  advanceQuest, beatFinished, beatTap, buyItem, canAfford, claimStampReward, collectStamp, createWallet,
+  currentQuestStep, earn, fishRingProgress, fishZone, groceryItems, hasStamp, harvestAllowed, harvestCooldownMs,
+  itemName, localDay, newQuest, newStampBook, npcLine, onboardedStorageKey, parseStampBook, questChipText,
+  questProgress, questSteps, randomWish, readOnboardStep, resetQuestIfNewDay, serializeStampBook, smashTap, spend,
+  stageBeats, stageMaxReward, stampIds, stampRewardXu, stampsComplete, stampsStorageKey, vegetableReward, walletDelta,
 } from './cityGame'
 import type { NpcId } from './cityGame'
-import { copyFor, locales } from './i18n'
+import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop, walkPastStops } from './cityMap'
+import { activityStops, cityStopHasAction, npcStops, shopStops } from './cityStops'
+import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from './fishPersonality'
+import {
+  allowsHairAccessory, appearanceKey, availableStyles, changeGender, clearIncompatibleHairAccessory, colorPalettes,
+  compatibleHair, defaults as appearanceDefaults, encodeAppearance, genders, normalizeAppearance, normalizePresenceLook,
+  randomAppearance, readAppearance, selectClothingStyle, styleId, styles,
+} from './characterAppearance'
+import type { Appearance, ColorField, StyleField } from './characterAppearance'
+import { applySteadyHands, BASE_RACE_SPEED, BELL_RANGE_M, BOOST_MULTIPLIER, CARVE_BOOST_MS, CARVE_ENGAGE_SEC,
+  CARVE_LEVEL_SEC, CARVE_MIN_SPEED, CARVE_STEER_THRESHOLD, computeTopSpeed, createCarveState, decideBotItemUse,
+  DRAFT_MULTIPLIER, DRAFT_REQUIRED_SEC, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut, inTrickZone,
+  isCatchUpItem, isDraftingBehind, isInRumbleZone, isPushOffWindowOpen, lanternRows, nextRaceSeed, PACE_CLASS_MULTIPLIERS,
+  PUSH_OFF_WINDOW, RACER_PROFILES, resolveChairContact, ROCK_SPEED_FACTOR, rollRaceItem, rubberBandFactor, RUMBLE_SPEED_FACTOR,
+  seabedShortcutRange, stepCarve, stepDraft, stepEdgeRule, tailwindStrips, trickZones, wrappedDist, XU_SPEED_CAP,
+} from './raceRules'
+import {
+  buyChairPart, CHAIR_PARTS, checkDailyChallenge, CUP_POINTS, createCupStandings, cupOverallPlace,
+  cupPointsForPlace, dailyChallengeFor, defaultChairParts, defaultRacePrefs, defaultRaceProgress, FESTIVAL_CUP_RACES,
+  GHOST_INTERVAL_SEC, isPaceUnlocked, isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun,
+  parseRacePrefs, parseRaceProgress, recordCupRace, recordCupWin, sampleGhostAt, serializeChairParts,
+  serializeDailyState, serializeGhostRun, serializeRacePrefs, serializeRaceProgress, toggleChairPart,
+} from './raceModes'
+import { fullscreenLabel, fullscreenMessage, fullscreenState } from './fullscreen'
+import { requestedOverlays, shellChrome } from './shellUi'
+import type { ShellState } from './shellUi'
+import {
+  arcadeEndText, arcadeStatusText, clubErrorText, copyFor, defaultLocale, localeLoaded, localeNames,
+  localeStorageKey, locales, pvpServerErrorText, readLocale,
+} from './i18n'
 import { boardFor, choose, count as fiveCount, size as fiveSize, validHistory, winning } from './five'
 import { floorWidth, land, newTower, position as skylinePosition, roundMs, verdict, wind } from './skyline'
 import {
@@ -66,14 +99,16 @@ import {
   hookEntry, hookRadius, isGiant, orderProgress, orderTarget, puffedAt, stepFishing,
 } from './fishing.hot'
 import { makeFishingRun, pondRun, readFestival } from './fishing'
-import { pondCount, pondStars, precisionStars, pullCount, starTime } from './pond.hot'
+import { powerAvailable, powers, swimTime, takePower, usePower } from './fishingPowers.hot'
+import { pondCount, pondStages, pondStars, precisionStars, pullCount, starTime } from './pond.hot'
 import { fishLanded, finishTrip, objectives, readJournal, spots as journalSpots } from './fishingJournal'
 import { gear, rodCells, rodIndex, rodProgress, rodRequirements, rods } from './fishingRods'
 import {
   areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
 } from './adventure'
 import { createFishingStore } from './fishingSave'
-import { trackGroundHeight, trackTerrain } from './walkmap'
+import { cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
+import type { CityStop } from './walkmap'
 
 // Same LCG family as makeFeeds, so every seeded run is reproducible.
 const seeded = (seed: number) => {
@@ -1987,6 +2022,99 @@ describe('implicit invariants — PvP room engine state machine (server/roomCore
       vi.clearAllTimers()
     }
   })
+
+  it('keeps the PvP server\'s timing windows identical to the solo curve (C20 resolved)', () => {
+    vi.useFakeTimers()
+    // Exact parity with zero compensation: zero-length flights keep contactAt at 0,
+    // so deadlineAt - contactAt is the shared good window itself with no float drift.
+    let now = 0
+    const exact = new PvpRoomEngine({
+      now: () => now, countdownMs: 0, firstShotFlightMs: 0, baseShotFlightMs: 0, minShotFlightMs: 0,
+      reconnectGraceMs: 400, networkCompensationMs: 0,
+    })
+    try {
+      const host = fakeClient()
+      const guest = fakeClient()
+      host.send(exact, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      guest.send(exact, { type: 'join_room', roomCode: code })
+      host.send(exact, { type: 'ready', ready: true })
+      guest.send(exact, { type: 'ready', ready: true })
+      let shot: NextShot = host.last('match_start').firstShot
+      for (let streak = 1; streak <= 11; streak++) {
+        now = shot.contactAt
+        const hitter = shot.targetPlayer === 'host' ? host : guest
+        hitter.send(exact, { type: 'swing', shotId: shot.shotId, side: 'left', clientAt: now })
+        const result = host.last('shot_result')
+        expect(result.quality).toBe('perfect')
+        expect(result.nextShot).not.toBeNull()
+        shot = result.nextShot
+      }
+      expect(shot.shotId).toBe(12)
+      const solo11 = streakTimingWindows(11)
+      // Closed-form values pin R10 independently of the shared implementation.
+      expect(solo11.goodWindow).toBeCloseTo(100 + 70 / (1 + 2 / 9), 12)
+      expect(solo11.perfectWindow).toBeCloseTo(28 + 17 / (1 + 2 / 7.5), 12)
+      expect(shot.deadlineAt - shot.contactAt).toBe(solo11.goodWindow)
+      expect(shot.perfectWindowMs).toBe(shooterPerfectWindowMs(solo11.perfectWindow, 0))
+      const tierOne = streakTimingWindows(10)
+      expect(tierOne.goodWindow).toBeCloseTo(163, 12)
+      expect(tierOne.perfectWindow).toBeCloseTo(43, 12)
+    } finally {
+      exact.dispose()
+      vi.clearAllTimers()
+    }
+
+    // With compensation, the server reports the rounded perfect boundary it grades against.
+    // At streak 20 the curve is 34.8919..., so round (70 with compensation) and floor (69) differ.
+    now = 1000
+    const compensated = new PvpRoomEngine({
+      now: () => now, countdownMs: 0, firstShotFlightMs: 1000,
+      reconnectGraceMs: 400, networkCompensationMs: 100,
+    })
+    try {
+      const host = fakeClient()
+      const guest = fakeClient()
+      host.send(compensated, { type: 'create_room' })
+      const code = host.last('room_created').roomCode
+      guest.send(compensated, { type: 'join_room', roomCode: code })
+      host.send(compensated, { type: 'ready', ready: true })
+      guest.send(compensated, { type: 'ready', ready: true })
+      let shot: NextShot = host.last('match_start').firstShot
+      for (let streak = 1; streak <= 20; streak++) {
+        now = shot.contactAt
+        const hitter = shot.targetPlayer === 'host' ? host : guest
+        hitter.send(compensated, { type: 'swing', shotId: shot.shotId, side: 'left', clientAt: now })
+        const result = host.last('shot_result')
+        expect(result.quality).toBe('perfect')
+        shot = result.nextShot
+      }
+      expect(shot.shotId).toBe(21)
+      const solo20 = streakTimingWindows(20)
+      const compensation = 35
+      const expectedPerfect = Math.max(0, Math.round(solo20.perfectWindow + compensation))
+      expect(expectedPerfect).toBe(70)
+      expect(shot.perfectWindowMs).toBe(expectedPerfect)
+      expect(shot.deadlineAt - shot.contactAt).toBeCloseTo(solo20.goodWindow + 100, 9)
+
+      // Swinging at the posted window grades perfect; one ms beyond grades good.
+      now = shot.contactAt + expectedPerfect
+      const hitter = shot.targetPlayer === 'host' ? host : guest
+      hitter.send(compensated, { type: 'swing', shotId: shot.shotId, side: 'left', clientAt: now })
+      const atWindow = host.last('shot_result')
+      expect(atWindow).toMatchObject({ shotId: 21, quality: 'perfect', streak: 21 })
+      const next: NextShot = atWindow.nextShot
+      const nextPerfect = Math.max(0, Math.round(streakTimingWindows(21).perfectWindow + compensation))
+      expect(next.perfectWindowMs).toBe(nextPerfect)
+      now = next.contactAt + nextPerfect + 1
+      const nextHitter = next.targetPlayer === 'host' ? host : guest
+      nextHitter.send(compensated, { type: 'swing', shotId: next.shotId, side: 'left', clientAt: now })
+      expect(host.last('shot_result')).toMatchObject({ shotId: 22, quality: 'good' })
+    } finally {
+      compensated.dispose()
+      vi.clearAllTimers()
+    }
+  })
 })
 
 describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot.ts, fishing.ts, pond.hot.ts, fishingCharms.ts, fishingJournal.ts, fishingSave.ts, adventure.ts)', () => {
@@ -2065,9 +2193,9 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(pullCount(run)).toBe(2)
   })
 
-  it('keeps pond targets, stars, precision rules and every stage definition inside 1..100 (SC8–SC10)', () => {
+  it('keeps pond targets, stars, precision rules and every stage definition inside 1..120 (SC8–SC10)', () => {
     const fresh = { motor: false, album: 0 }
-    for (let stage = 1; stage <= 100; stage++) {
+    for (let stage = 1; stage <= 120; stage++) {
       const run = pondRun(17, fresh, stage)
       expect(run.stage).toBe(stage)
       expect(run.limit).toBeGreaterThan(0)
@@ -2080,7 +2208,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       expect(pondCount(run)).toBeGreaterThanOrEqual(0)
       expect([0, 1, 2, 3]).toContain(pondStars(run))
       if (run.voyage) expect(run.fish.length).toBeGreaterThan(0)
-      if (stage === 100) expect(() => pondRun(17, fresh, stage + 1)).toThrow()
+      if (stage === 120) expect(() => pondRun(17, fresh, stage + 1)).toThrow()
     }
     const run = pondRun(42, fresh, 1)
     run.count.minnow = 2
@@ -2151,20 +2279,21 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
   })
 
   it('keeps the adventure route, rewards and rod progression consistent (SC15–SC18)', () => {
-    expect(areas).toHaveLength(12)
-    expect(adventureRoute).toHaveLength(84)
-    expect(new Set(adventureRoute).size).toBe(84)
+    expect(areas).toHaveLength(15)
+    expect(adventureRoute).toHaveLength(120)
+    expect(new Set(adventureRoute).size).toBe(120)
     for (let index = 0; index < adventureRoute.length; index++) {
       const id = adventureRoute[index]
       expect(id).toBeGreaterThanOrEqual(1)
-      expect(id).toBeLessThanOrEqual(100)
+      expect(id).toBeLessThanOrEqual(120)
       expect(stageNumber(id)).toBe(index + 1)
-      expect(areaOf(id)).toBe(Math.floor(index / 7))
+      expect(areaOf(id)).toBe(Math.floor(index / 8))
     }
     expect(areas[0]).toMatchObject({ spot: 'pond' })
-    expect(stageNumber(8)).toBe(0)
-    expect(rewardStages).toHaveLength(24)
-    expect(new Set(rewardStages).size).toBe(24)
+    expect(stageNumber(8)).toBe(8)
+    expect(stageNumber(121)).toBe(0)
+    expect(rewardStages).toHaveLength(30)
+    expect(new Set(rewardStages).size).toBe(30)
     expect(rods).toHaveLength(6)
     expect(rodCells).toHaveLength(rods.length)
     expect(new Set(rodCells).size).toBe(rods.length)
@@ -2238,7 +2367,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
       version: 2,
       fishing: {
         best: -5, curios: -1, festival: { album: -1, motor: false },
-        pond: Array.from({ length: 110 }, (_, i) => [1, 2, 3][i % 3]),
+        pond: Array.from({ length: 130 }, (_, i) => [1, 2, 3][i % 3]),
         ranks: Array.from({ length: 25 }, (_, i) => [0, 1, 2, 3, 9][i % 5]),
         setup: { spot: 'moon', rod: 'laser' },
         photos: { grouper: 'data:image/jpeg;base64,AAAA', whale: 'http://evil', tuna: 7 },
@@ -2249,7 +2378,7 @@ describe('implicit invariants — Sunset Catch, adventure and saves (fishing.hot
     expect(store.read().best).toBe(0)
     expect(store.read().curios).toBe(7)
     expect(store.read().festival).toEqual({ motor: false, album: 31 })
-    expect(store.read().pond).toHaveLength(100)
+    expect(store.read().pond).toHaveLength(120)
     expect(store.read().rodProgress).toBeGreaterThanOrEqual(0)
     expect(store.read().rodProgress).toBeLessThanOrEqual(rewardStages.length)
     expect(store.read().setup).toEqual({ spot: undefined, rod: undefined })
@@ -2536,5 +2665,1580 @@ describe('implicit invariants — generated rally feeds, quick play and line cal
     expect(lineCallAt({ x: 2.59, y: 0, z: 6.68 })).toEqual({ end: 'near', inside: false })
     expect(lineCallAt({ x: 0, y: 0, z: 7.1 })).toEqual({ end: 'near', inside: false })
     expect(lineCallAt({ x: 0, y: 0, z: -6.68 })).toEqual({ end: 'far', inside: true })
+  })
+})
+
+
+
+describe('implicit invariants — post-pin wheelchair race rules (src/raceRules.ts)', () => {
+  it('keeps top speed inside its bounds, never stacks boost with kite or draft, and honours the stuck overrides (RR1)', () => {
+    const random = seeded(0x7721)
+    for (let i = 0; i < 500; i++) {
+      const p = {
+        slope: 0.6 + random() * 0.9,
+        xuCount: random() * 40 - 5,
+        paceClass: (['stroll', 'brisk', 'express'] as const)[Math.floor(random() * 3)],
+        boosting: random() < 0.5,
+        kiteTow: random() < 0.5,
+        drafting: random() < 0.5,
+        rumbleEdge: random() < 0.2,
+        wobble: random() < 0.2,
+      }
+      const speed = computeTopSpeed(p)
+      expect(speed).toBeGreaterThan(0)
+      expect(speed).toBeLessThanOrEqual(BASE_RACE_SPEED * 1.5 * 1.1 * PACE_CLASS_MULTIPLIERS.express * BOOST_MULTIPLIER + 1e-9)
+      expect(computeTopSpeed({ ...p, xuCount: 99 })).toBeGreaterThanOrEqual(speed - 1e-9)
+      const plain = computeTopSpeed({ ...p, boosting: false, kiteTow: false, drafting: false, rumbleEdge: false, wobble: false })
+      expect(computeTopSpeed({ ...p, boosting: true, kiteTow: true, drafting: true, rumbleEdge: false, wobble: false })).toBeCloseTo(plain * BOOST_MULTIPLIER, 9)
+      expect(computeTopSpeed({ ...p, boosting: false, kiteTow: false, drafting: true, rumbleEdge: false, wobble: false })).toBeCloseTo(plain * DRAFT_MULTIPLIER, 9)
+      expect(computeTopSpeed({ ...p, boosting: false, kiteTow: false, drafting: false, rumbleEdge: true, wobble: false })).toBeCloseTo(plain * RUMBLE_SPEED_FACTOR, 9)
+      expect(computeTopSpeed({ ...p, boosting: false, kiteTow: false, drafting: false, rumbleEdge: false, wobble: true })).toBeCloseTo(plain * ROCK_SPEED_FACTOR, 9)
+    }
+    expect(computeTopSpeed({ slope: 1, xuCount: 0, classicStuck: true })).toBe(0)
+    expect(computeTopSpeed({ slope: 1, xuCount: 0, classicStuck: true, boosting: true })).toBe(0)
+    expect(computeTopSpeed({ slope: 1, xuCount: -4 })).toBeCloseTo(BASE_RACE_SPEED, 9)
+    expect(computeTopSpeed({ slope: 1, xuCount: XU_SPEED_CAP })).toBeCloseTo(BASE_RACE_SPEED * 1.1, 9)
+    expect(computeTopSpeed({ slope: 1, xuCount: 99 })).toBeCloseTo(BASE_RACE_SPEED * 1.1, 9)
+    expect(computeTopSpeed({ slope: 1, xuCount: 0, paceClass: 'express' })).toBeCloseTo(BASE_RACE_SPEED * PACE_CLASS_MULTIPLIERS.express, 9)
+    // Pin: a negative slope outside the 0.6..1.5 domain turns the speed negative.
+    expect(computeTopSpeed({ slope: -1, xuCount: 0 })).toBeCloseTo(-BASE_RACE_SPEED, 9)
+    expect(Number.isNaN(computeTopSpeed({ slope: Number.NaN, xuCount: 0 }))).toBe(true)
+  })
+
+  it('keeps boost deadlines inside [now, now + maxAhead], never shortens them and pins a NaN duration (RR2)', () => {
+    const random = seeded(0x7722)
+    for (let i = 0; i < 300; i++) {
+      const now = random() * 100_000
+      const current = random() < 0.4 ? now - random() * 2000 : now + random() * 8000
+      const duration = random() * 6000 - 500
+      const maxAhead = 4500
+      const next = extendBoostUntil(current, now, duration, maxAhead)
+      expect(next).toBeGreaterThanOrEqual(now - 1e-9)
+      expect(next).toBeLessThanOrEqual(now + maxAhead + 1e-9)
+      expect(extendBoostUntil(current, now, duration + 50, maxAhead)).toBeGreaterThanOrEqual(next - 1e-9)
+      const once = extendBoostUntil(current, now, 1000, maxAhead)
+      const twice = extendBoostUntil(once, now, 1000, maxAhead)
+      expect(twice).toBeGreaterThanOrEqual(once)
+      expect(twice).toBeLessThanOrEqual(now + maxAhead + 1e-9)
+    }
+    expect(extendBoostUntil(0, 1000, 1000)).toBe(2000)
+    expect(extendBoostUntil(4000, 1000, 800)).toBe(4800)
+    expect(extendBoostUntil(9000, 1000, 1000)).toBe(5500)
+    expect(extendBoostUntil(1000, 1000, -500)).toBe(1000)
+    expect(Number.isNaN(extendBoostUntil(0, 1000, Number.NaN))).toBe(true)
+  })
+
+  it('gives exactly one push-off outcome, matches the boost window and wobbles only on an early press (RR3)', () => {
+    expect(PUSH_OFF_WINDOW.maxMs - PUSH_OFF_WINDOW.minMs).toBe(250)
+    expect(isPushOffWindowOpen(PUSH_OFF_WINDOW.minMs)).toBe(true)
+    expect(isPushOffWindowOpen(PUSH_OFF_WINDOW.maxMs)).toBe(true)
+    expect(isPushOffWindowOpen(PUSH_OFF_WINDOW.minMs - 1)).toBe(false)
+    expect(isPushOffWindowOpen(PUSH_OFF_WINDOW.maxMs + 1)).toBe(false)
+    for (const remaining of [-Infinity, -1, 0, 0.5, 1, PUSH_OFF_WINDOW.minMs - 1, PUSH_OFF_WINDOW.minMs, 1500, PUSH_OFF_WINDOW.maxMs, PUSH_OFF_WINDOW.maxMs + 1, 3000, Infinity, Number.NaN]) {
+      const outcome = evaluatePushOff(remaining)
+      expect(['boost', 'wobble', 'none']).toContain(outcome)
+      expect(outcome === 'boost').toBe(isPushOffWindowOpen(remaining))
+      if (outcome === 'wobble') expect(remaining).toBeGreaterThan(PUSH_OFF_WINDOW.maxMs)
+      if (outcome === 'boost') expect(remaining >= PUSH_OFF_WINDOW.minMs && remaining <= PUSH_OFF_WINDOW.maxMs).toBe(true)
+    }
+    expect(evaluatePushOff(Number.NaN)).toBe('none')
+    expect(evaluatePushOff(Infinity)).toBe('none')
+  })
+
+  it('charges carve level by hold time, releases exactly CARVE_BOOST_MS[level] and cancels only a built charge (RR4)', () => {
+    for (const level of [0, 1, 2, 3] as const) {
+      const c = createCarveState()
+      stepCarve(c, { steer: 0.8, speed: 9, dt: 0.5, onEdge: false, hitRock: false })
+      expect(c.active).toBe(true)
+      expect(c.level).toBe(0)
+      expect(c.sign).toBe(1)
+      if (level > 0) {
+        stepCarve(c, { steer: 0.8, speed: 9, dt: CARVE_LEVEL_SEC[level - 1] + 1e-9, onEdge: false, hitRock: false })
+        expect(c.level).toBe(level)
+      }
+      const release = stepCarve(c, { steer: 0, speed: 9, dt: 0.016, onEdge: false, hitRock: false })
+      expect(release.releasedLevel).toBe(level)
+      expect(release.boostMs).toBe(CARVE_BOOST_MS[level])
+      expect(release.canceled).toBe(false)
+      expect(c.active).toBe(false)
+      expect(c.level).toBe(0)
+      expect(c.chargeTime).toBe(0)
+      expect(c.holdTime).toBe(0)
+      expect(c.sign).toBe(0)
+    }
+    // Reaching a threshold exactly already grants that level; the levels never skip.
+    const edge = createCarveState()
+    stepCarve(edge, { steer: -0.8, speed: 9, dt: 0.4, onEdge: false, hitRock: false })
+    expect(edge.active).toBe(true)
+    expect(edge.level).toBe(0)
+    for (const [index, level] of ([1, 2, 3] as const).entries()) {
+      const from = index === 0 ? 0 : CARVE_LEVEL_SEC[index - 1]
+      stepCarve(edge, { steer: -0.8, speed: 9, dt: CARVE_LEVEL_SEC[index] - from, onEdge: false, hitRock: false })
+      expect(edge.level).toBe(level)
+    }
+    // Counter-steering releases the full charge and restarts the hold in the new direction.
+    const flip = stepCarve(edge, { steer: 0.8, speed: 9, dt: 0.02, onEdge: false, hitRock: false })
+    expect(flip.releasedLevel).toBe(3)
+    expect(flip.boostMs).toBe(CARVE_BOOST_MS[3])
+    expect(edge.sign).toBe(1)
+    expect(edge.active).toBe(false)
+    expect(edge.holdTime).toBe(0.02)
+    // The 0.35 s engage gate: shorter steer bursts never activate.
+    const gate = createCarveState()
+    expect(stepCarve(gate, { steer: CARVE_STEER_THRESHOLD, speed: 9, dt: 0.1, onEdge: false, hitRock: false }).boostMs).toBe(0)
+    expect(gate.active).toBe(false)
+    expect(stepCarve(gate, { steer: CARVE_STEER_THRESHOLD, speed: 9, dt: CARVE_ENGAGE_SEC, onEdge: false, hitRock: false }).boostMs).toBe(0)
+    expect(gate.active).toBe(true)
+    // Hysteresis between the release and engage thresholds keeps the charge alive.
+    const hold = createCarveState()
+    stepCarve(hold, { steer: 0.9, speed: 9, dt: 0.4, onEdge: false, hitRock: false })
+    expect(hold.active).toBe(true)
+    stepCarve(hold, { steer: 0.9, speed: 9, dt: CARVE_LEVEL_SEC[0] + 1e-9, onEdge: false, hitRock: false })
+    expect(hold.level).toBe(1)
+    expect(stepCarve(hold, { steer: 0.5, speed: 9, dt: 0.1, onEdge: false, hitRock: false })).toEqual({ boostMs: 0, releasedLevel: 0, canceled: false })
+    expect(hold.active).toBe(true)
+    expect(hold.level).toBe(1)
+    // Cancellation on an edge, a rock, slow speed or steady hands keeps no boost.
+    for (const input of [
+      { steer: 0.8, speed: 9, dt: 0.02, onEdge: true, hitRock: false },
+      { steer: 0.8, speed: 9, dt: 0.02, onEdge: false, hitRock: true },
+      { steer: 0.8, speed: CARVE_MIN_SPEED, dt: 0.02, onEdge: false, hitRock: false },
+      { steer: 0.8, speed: 9, dt: 0.02, onEdge: false, hitRock: false, steadyHands: true },
+    ]) {
+      const c = createCarveState()
+      stepCarve(c, { steer: 0.8, speed: 9, dt: 0.4, onEdge: false, hitRock: false })
+      stepCarve(c, { steer: 0.8, speed: 9, dt: 0.7, onEdge: false, hitRock: false })
+      expect(c.level).toBe(1)
+      expect(stepCarve(c, input)).toEqual({ boostMs: 0, releasedLevel: 0, canceled: true })
+      expect(c.active).toBe(false)
+      expect(c.level).toBe(0)
+    }
+    // Pin: dt is assumed non-negative; a negative step rewinds charge and hold.
+    const rewind = createCarveState()
+    stepCarve(rewind, { steer: 0.8, speed: 9, dt: 0.4, onEdge: false, hitRock: false })
+    stepCarve(rewind, { steer: 0.8, speed: 9, dt: CARVE_LEVEL_SEC[0], onEdge: false, hitRock: false })
+    expect(rewind.level).toBe(1)
+    stepCarve(rewind, { steer: 0.8, speed: 9, dt: -1, onEdge: false, hitRock: false })
+    expect(rewind.chargeTime).toBeLessThan(0)
+    expect(rewind.level).toBe(0)
+  })
+
+  it('keeps the soft edge rolling, locks classic edges only at the kerb and wraps signed distances inside ±half a lap (RR5–RR6)', () => {
+    for (let lat = -3; lat <= 3; lat += 0.1) {
+      for (const steer of [-1, -0.3, 0, 0.3, 1]) {
+        const soft = stepEdgeRule(lat, steer, false, false)
+        expect(soft.stuck).toBe(false)
+        expect(soft.rumble).toBe(isInRumbleZone(lat))
+        const classic = stepEdgeRule(lat, steer, true, false)
+        expect(classic.stuck).toBe(nextEdgeStuck(lat, steer, false))
+        expect(classic.rumble).toBe(!classic.stuck && isInRumbleZone(lat))
+        expect(classic.stuck && classic.rumble).toBe(false)
+        if (classic.stuck) expect(Math.abs(lat)).toBeGreaterThanOrEqual(streetHalfWidth - 1e-6)
+      }
+    }
+    expect(isInRumbleZone(streetHalfWidth)).toBe(true)
+    expect(isInRumbleZone(streetHalfWidth - 0.45)).toBe(false)
+    expect(isInRumbleZone(-streetHalfWidth)).toBe(isInRumbleZone(streetHalfWidth))
+    expect(isInRumbleZone(0)).toBe(false)
+    for (const lapLength of [12, 100, 749.27]) {
+      for (const [a, b] of [[0, 0], [1, 2], [lapLength - 1, 1], [-5, 7], [100, -100]]) {
+        const d = wrappedDist(a, b, lapLength)
+        expect(d).toBeGreaterThanOrEqual(-lapLength / 2 - 1e-9)
+        expect(d).toBeLessThan(lapLength / 2 + 1e-9)
+        expect(wrappedDist(a + lapLength, b, lapLength)).toBeCloseTo(d, 6)
+        expect(wrappedDist(b, a, lapLength)).toBeCloseTo(-d, 6)
+      }
+    }
+    expect(wrappedDist(0, 0, 100)).toBe(0)
+    expect(wrappedDist(100, 0, 100)).toBe(0)
+    // Pin: a zero lap length has no shortest wrap.
+    expect(Number.isNaN(wrappedDist(1, 2, 0))).toBe(true)
+  })
+
+  it('pulls steady hands inside the street and away from rocks without overshooting (RR7)', () => {
+    const length = trackLength(grandPrixPath)
+    const rocks = rockObstacles(grandPrixPath)
+    const random = seeded(0x7727)
+    for (let i = 0; i < 300; i++) {
+      const lat = (random() - 0.5) * 6
+      const s = random() * length
+      const dt = random() * 0.1
+      const next = applySteadyHands(lat, s, rocks, length, dt)
+      expect(next).toBeGreaterThanOrEqual(-streetHalfWidth - 1e-9)
+      expect(next).toBeLessThanOrEqual(streetHalfWidth + 1e-9)
+      expect(Math.abs(next)).toBeLessThanOrEqual(Math.max(Math.abs(lat), streetHalfWidth - 0.55) + 1e-9)
+    }
+    expect(applySteadyHands(0.7, 0, [], length, 0)).toBe(0.7)
+    expect(applySteadyHands(0.7, 0, rocks, length, 0)).toBe(0.7)
+    expect(applySteadyHands(3, 0, [], length, 0)).toBe(streetHalfWidth)
+    expect(applySteadyHands(2.2, 0, [], length, 0.1)).toBeLessThan(2.2)
+    expect(applySteadyHands(-2.2, 0, [], length, 0.1)).toBeGreaterThan(-2.2)
+    const rock = rocks[0]
+    const cleared = applySteadyHands(rock.lat, rock.s - 3, rocks, length, 1)
+    expect(Math.abs(cleared - rock.lat)).toBeGreaterThan(0.9)
+  })
+
+  it('places every tailwind strip, trick zone, lantern row and the seabed shortcut in order inside one lap (RR8)', () => {
+    const length = trackLength(grandPrixPath)
+    const strips = tailwindStrips(grandPrixPath)
+    const zones = trickZones(grandPrixPath)
+    const rows = lanternRows(grandPrixPath)
+    const shortcut = seabedShortcutRange(grandPrixPath)
+    expect(strips).toHaveLength(3)
+    expect(zones).toHaveLength(5)
+    expect(rows).toHaveLength(4)
+    for (const strip of strips) {
+      expect(strip.s).toBeGreaterThan(0)
+      expect(strip.s).toBeLessThan(length)
+      expect(strip.halfLen).toBeGreaterThan(0)
+      expect(strip.halfWidth).toBeGreaterThan(0)
+      expect(strip.halfWidth).toBeLessThan(streetHalfWidth)
+      expect(hitsTailwindStrip(strip.s, strip.lat, strips, length)).toBe(strips.indexOf(strip))
+      expect(hitsTailwindStrip(strip.s, strip.lat + strip.halfWidth + 0.05, strips, length)).toBe(-1)
+      expect(hitsTailwindStrip(strip.s + strip.halfLen + 0.05, strip.lat, strips, length)).toBe(-1)
+      expect(hitsTailwindStrip(strip.s + length, strip.lat, strips, length)).toBe(strips.indexOf(strip))
+    }
+    for (let i = 1; i < strips.length; i++) {
+      expect(wrappedDist(strips[i].s, strips[i - 1].s, length)).toBeGreaterThan(strips[i].halfLen + strips[i - 1].halfLen)
+    }
+    for (let i = 0; i < zones.length; i++) {
+      const zone = zones[i]
+      expect(zone.s).toBeGreaterThan(0)
+      expect(zone.s).toBeLessThan(length)
+      expect(zone.halfLen).toBeGreaterThan(0)
+      expect(['crest', 'splash']).toContain(zone.label)
+      expect(inTrickZone(zone.s, zones, length)).toBe(i)
+      expect(inTrickZone(zone.s + length, zones, length)).toBe(i)
+      const outside = zone.s + zone.halfLen + 0.01
+      const expected = zones.findIndex((z) => Math.abs(wrappedDist(outside, z.s, length)) <= z.halfLen)
+      expect(inTrickZone(outside, zones, length)).toBe(expected)
+      if (i > 0) expect(zone.s).toBeGreaterThan(zones[i - 1].s)
+    }
+    expect(inTrickZone(-1, [], length)).toBe(-1)
+    for (const row of rows) {
+      expect(row.s).toBeGreaterThan(0)
+      expect(row.s).toBeLessThan(length)
+      for (const lat of row.lats) expect(Math.abs(lat)).toBeLessThan(streetHalfWidth)
+      for (let i = 1; i < row.lats.length; i++) expect(row.lats[i]).toBeGreaterThan(row.lats[i - 1])
+    }
+    expect(shortcut.startS).toBeGreaterThan(0)
+    expect(shortcut.startS).toBeLessThan(shortcut.endS)
+    expect(shortcut.endS).toBeLessThan(length)
+    expect(shortcut.minLat).toBeGreaterThan(0)
+    const mid = (shortcut.startS + shortcut.endS) / 2
+    expect(inSeabedShortcut(mid, shortcut.minLat, true, shortcut)).toBe(true)
+    expect(inSeabedShortcut(mid, shortcut.minLat - 0.01, true, shortcut)).toBe(false)
+    expect(inSeabedShortcut(mid, shortcut.minLat, false, shortcut)).toBe(false)
+    expect(inSeabedShortcut(shortcut.startS - 0.01, shortcut.minLat, true, shortcut)).toBe(false)
+    expect(inSeabedShortcut(shortcut.endS + 0.01, shortcut.minLat, true, shortcut)).toBe(false)
+  })
+
+  it('keeps rivals, drafting, contact and item rolls deterministic and inside their contracts (RR9–RR12)', () => {
+    expect(RACER_PROFILES).toHaveLength(6)
+    expect(RACER_PROFILES.map((r) => r.index)).toEqual([0, 1, 2, 3, 4, 5])
+    expect(new Set(RACER_PROFILES.map((r) => r.id)).size).toBe(6)
+    expect(new Set(RACER_PROFILES.map((r) => r.number)).size).toBe(6)
+    for (const p of RACER_PROFILES) {
+      expect(p.baseSpeed).toBeGreaterThan(0)
+      expect(Math.abs(p.preferredLat)).toBeLessThan(streetHalfWidth)
+      expect(p.weight).toBeGreaterThan(0)
+    }
+    for (const gap of [-100, -25.0001, -25, -1, 0, 1, 25, 25.0001, 100]) {
+      const factor = rubberBandFactor(gap, 0)
+      expect([0.96, 1, 1.04]).toContain(factor)
+      if (gap > 25) expect(factor).toBe(0.96)
+      if (gap < -25) expect(factor).toBe(1.04)
+      expect(rubberBandFactor(-gap, 0)).toBeCloseTo(factor === 1 ? 1 : 2 - factor, 9)
+    }
+    expect(rubberBandFactor(Number.NaN, 0)).toBe(1)
+
+    const pack = [{ total: 0, lat: 0 }, { total: 4, lat: 0.2 }]
+    expect(isDraftingBehind(0, 0, pack, 0)).toBe(true)
+    expect(isDraftingBehind(0, 0, [{ total: 0, lat: 0 }, { total: 1.4, lat: 0 }], 0)).toBe(false)
+    expect(isDraftingBehind(0, 0, [{ total: 0, lat: 0 }, { total: 8.1, lat: 0 }], 0)).toBe(false)
+    expect(isDraftingBehind(0, 0, [{ total: 0, lat: 0 }, { total: 4, lat: 0.8 }], 0)).toBe(false)
+    expect(isDraftingBehind(0, 0, [{ total: 0, lat: 0 }], 0)).toBe(false)
+    expect(stepDraft(0, false, 0.25)).toEqual({ nextTimer: 0, triggered: false })
+    expect(stepDraft(1, false, 0.25)).toEqual({ nextTimer: 0.625, triggered: false })
+    let timer = 0
+    let triggeredAt = 0
+    for (let i = 1; i <= 5; i++) {
+      const step = stepDraft(timer, true, 0.25)
+      timer = step.nextTimer
+      if (step.triggered) triggeredAt = i
+    }
+    expect(triggeredAt).toBe(5)
+    expect(timer).toBe(0)
+    expect(DRAFT_REQUIRED_SEC).toBe(1.2)
+    expect(stepDraft(DRAFT_REQUIRED_SEC, true, 0)).toEqual({ nextTimer: 0, triggered: true })
+    // Pin: a NaN timer never reaches the threshold again.
+    expect(stepDraft(Number.NaN, true, 0.1).nextTimer).toBeNaN()
+
+    const random = seeded(0x7729)
+    for (let trial = 0; trial < 100; trial++) {
+      const chairs = Array.from({ length: 2 + Math.floor(random() * 4) }, () => ({
+        total: random() * 30,
+        lat: (random() - 0.5) * 4.8,
+        speed: random() * 12,
+        weight: 0.5 + random() * 1.5,
+      }))
+      const before = chairs.map((c) => ({ total: c.total, speed: c.speed }))
+      resolveChairContact(chairs)
+      for (let i = 0; i < chairs.length; i++) {
+        expect(chairs[i].total).toBe(before[i].total)
+        expect(chairs[i].speed).toBe(before[i].speed)
+        expect(chairs[i].lat).toBeGreaterThanOrEqual(-streetHalfWidth - 1e-9)
+        expect(chairs[i].lat).toBeLessThanOrEqual(streetHalfWidth + 1e-9)
+      }
+    }
+    const equal = [{ total: 40, lat: 0, speed: 9, weight: 1 }, { total: 40.4, lat: 0, speed: 9.5, weight: 1 }]
+    const speeds = equal.map((c) => c.speed)
+    expect(resolveChairContact(equal)).toBe(true)
+    expect(Math.abs(equal[0].lat - equal[1].lat)).toBeGreaterThan(0.25)
+    expect(equal.map((c) => c.speed)).toEqual(speeds)
+    expect(equal[0].lat + equal[1].lat).toBeCloseTo(0, 9)
+    expect(resolveChairContact([{ total: 0, lat: 0, speed: 9 }, { total: 5, lat: 0, speed: 9 }])).toBe(false)
+    // Pin: one pass does not separate a three-chair pile-up.
+    const pile = [0, 0, 0].map(() => ({ total: 0, lat: 0, speed: 9, weight: 1 }))
+    expect(resolveChairContact(pile)).toBe(true)
+    expect(Math.abs(pile[0].lat - pile[1].lat)).toBeLessThan(0.7)
+
+    expect(Number.isInteger(nextRaceSeed(0))).toBe(true)
+    expect(nextRaceSeed(0) >>> 0).toBe(nextRaceSeed(0))
+    const seeds = new Set<number>()
+    let seed = 0
+    for (let i = 0; i < 500; i++) {
+      seeds.add(seed)
+      seed = nextRaceSeed(seed)
+    }
+    expect(seeds.size).toBe(500)
+
+    const items = new Set<string>()
+    seed = 0x1234
+    for (let i = 0; i < 300; i++) {
+      const place = 1 + Math.floor(random() * 6)
+      const lap = random() < 0.2 ? 0.85 + random() * 0.15 : random() * 0.85
+      const rolled = rollRaceItem(seed, place, 6, lap)
+      expect(rolled.nextSeed).toBe(nextRaceSeed(seed))
+      expect(['thermos', 'thermos3', 'shuttlecock', 'mangoPeel', 'kiteTow', 'bicycleBell', 'xuPouch']).toContain(rolled.item)
+      if (place === 1) expect(isCatchUpItem(rolled.item)).toBe(rolled.item === 'thermos')
+      if (place === 1) expect(rolled.item).not.toBe('kiteTow')
+      if (lap >= 0.85) expect(rolled.item).not.toBe('kiteTow')
+      items.add(rolled.item)
+      seed = rolled.nextSeed
+    }
+    expect(items.size).toBeGreaterThan(5)
+    let lastCatchUp = 0
+    let midCatchUp = 0
+    let rolls = 0
+    seed = 0x5511
+    for (let i = 0; i < 2000; i++) {
+      const last = rollRaceItem(seed, 6, 6, 0.4)
+      seed = last.nextSeed
+      if (isCatchUpItem(last.item)) lastCatchUp++
+      const mid = rollRaceItem(seed, 3 + (i % 3), 6, 0.4)
+      seed = mid.nextSeed
+      if (isCatchUpItem(mid.item)) midCatchUp++
+      rolls++
+    }
+    expect(lastCatchUp / rolls).toBeGreaterThan(0.75)
+    expect(midCatchUp / rolls).toBeGreaterThan(0.55)
+    // Pin: a NaN place falls through to the 3rd–5th table.
+    expect(rollRaceItem(1, Number.NaN, 6, 0.4).item).not.toBe('kiteTow')
+
+    const botPack = [{ total: 50, lat: 0 }, { total: 44, lat: 0 }, { total: 48, lat: 0.1 }]
+    expect(decideBotItemUse(null, 1, botPack, 750, false, false)).toBe(false)
+    expect(decideBotItemUse('thermos', 1, botPack, 750, false, false)).toBe(false)
+    expect(decideBotItemUse('thermos', 1, botPack, 750, false, true)).toBe(true)
+    expect(decideBotItemUse('shuttlecock', 1, botPack, 750, false, false)).toBe(true)
+    expect(decideBotItemUse('mangoPeel', 0, botPack, 750, false, false)).toBe(true)
+    expect(decideBotItemUse('bicycleBell', 2, botPack, 750, false, false)).toBe(true)
+    expect(decideBotItemUse('bicycleBell', 0, botPack, 750, true, false)).toBe(true)
+    expect(decideBotItemUse('xuPouch', 9, botPack, 750, false, false)).toBe(false)
+    expect(BELL_RANGE_M).toBe(4)
+    expect(XU_SPEED_CAP).toBe(10)
+  })
+})
+
+
+
+describe('implicit invariants — post-pin race modes and progress saves (src/raceModes.ts)', () => {
+  it('clamps whole places into the 6-place table and pins a NaN place indexing the array (RM1)', () => {
+    expect([...CUP_POINTS]).toEqual([10, 8, 6, 4, 3, 2])
+    expect(CUP_POINTS).toHaveLength(6)
+    expect(FESTIVAL_CUP_RACES).toHaveLength(3)
+    expect(FESTIVAL_CUP_RACES.map((race) => race.index)).toEqual([0, 1, 2])
+    expect(new Set(FESTIVAL_CUP_RACES.map((race) => race.variant)).size).toBe(3)
+    for (const race of FESTIVAL_CUP_RACES) expect(race.laps).toBeGreaterThanOrEqual(1)
+    for (let place = 1; place <= 6; place++) expect(cupPointsForPlace(place)).toBe(CUP_POINTS[place - 1])
+    expect(cupPointsForPlace(0)).toBe(CUP_POINTS[0])
+    expect(cupPointsForPlace(-7)).toBe(CUP_POINTS[0])
+    expect(cupPointsForPlace(7)).toBe(CUP_POINTS[5])
+    expect(cupPointsForPlace(2.9)).toBe(CUP_POINTS[1])
+    expect(cupPointsForPlace(Infinity)).toBe(CUP_POINTS[5])
+    expect(cupPointsForPlace(-Infinity)).toBe(CUP_POINTS[0])
+    // Pin: NaN escapes the clamp and indexes the table with NaN.
+    expect(cupPointsForPlace(Number.NaN)).toBeUndefined()
+  })
+
+  it('keeps cup standings additive and immutable, and pins an order that is not a permutation (RM2)', () => {
+    const random = seeded(0x7723)
+    for (let trial = 0; trial < 40; trial++) {
+      let standings = createCupStandings(6)
+      for (let race = 0; race < 3; race++) {
+        const before = standings
+        const snapshot = [...before.scores]
+        const order = [0, 1, 2, 3, 4, 5]
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(random() * (i + 1))
+          ;[order[i], order[j]] = [order[j], order[i]]
+        }
+        const next = recordCupRace(standings, order)
+        expect(standings.scores).toEqual(snapshot)
+        expect(before.raceIndex).toBe(race)
+        expect(next.raceIndex).toBe(race + 1)
+        let gained = 0
+        for (let i = 0; i < order.length; i++) {
+          gained += CUP_POINTS[i]
+          expect(next.scores[order[i]]).toBe(snapshot[order[i]] + CUP_POINTS[i])
+        }
+        expect(next.scores.reduce((a, b) => a + b, 0)).toBe(snapshot.reduce((a, b) => a + b, 0) + gained)
+        expect(Math.max(...next.scores)).toBeLessThanOrEqual(30)
+        expect(next.scores.every((score) => Number.isInteger(score) && score >= 0)).toBe(true)
+        standings = next
+      }
+      expect(standings.raceIndex).toBe(3)
+      expect(cupOverallPlace(standings.scores, 0)).toBeGreaterThanOrEqual(1)
+      expect(cupOverallPlace(standings.scores, 0)).toBeLessThanOrEqual(6)
+      let leader = 0
+      for (let i = 0; i < 6; i++) if (standings.scores[i] > standings.scores[leader]) leader = i
+      expect(cupOverallPlace(standings.scores, leader)).toBe(1)
+      for (let i = 0; i < 6; i++) {
+        for (let j = 0; j < 6; j++) {
+          if (standings.scores[j] > standings.scores[i]) expect(cupOverallPlace(standings.scores, i)).toBeGreaterThanOrEqual(cupOverallPlace(standings.scores, j) + 1)
+        }
+      }
+    }
+    expect(createCupStandings(6)).toEqual({ raceIndex: 0, scores: [0, 0, 0, 0, 0, 0] })
+    expect(cupOverallPlace([10, 10, 5], 0)).toBe(1)
+    expect(cupOverallPlace([10, 12, 5], 0)).toBe(2)
+    expect(cupOverallPlace([], 0)).toBe(1)
+    // Pin: the engine trusts `order` as a permutation; a duplicated racer is paid for every place it takes.
+    expect(recordCupRace(createCupStandings(3), [0, 0, 0]).scores).toEqual([24, 0, 0])
+    // Pin: entries past the field are clamped to the last place and still pay that racer.
+    expect(recordCupRace(createCupStandings(2), [1, 0, 0, 0, 0, 0, 0]).scores).toEqual([25, 10])
+  })
+
+  it('normalizes race progress to a canonical locked-first list and unlocks only the next pace class (RM3)', () => {
+    expect(createCupStandings(6)).toEqual({ raceIndex: 0, scores: [0, 0, 0, 0, 0, 0] })
+    expect(defaultRaceProgress()).toEqual({ unlocked: ['stroll', 'brisk'], cupWins: { stroll: 0, brisk: 0, express: 0 } })
+    for (const raw of [null, undefined, '', '{bad', 'null', '{"unlocked":"express"}', '{"unlocked":[]}', '{"cupWins":{"brisk":-1}}']) {
+      const p = parseRaceProgress(raw)
+      expect(p.unlocked).toEqual(['stroll', 'brisk'])
+      expect(isPaceUnlocked(p, 'stroll')).toBe(true)
+      expect(isPaceUnlocked(p, 'brisk')).toBe(true)
+      expect(isPaceUnlocked(p, 'express')).toBe(false)
+      expect(p.cupWins).toEqual({ stroll: 0, brisk: 0, express: 0 })
+    }
+    expect(parseRaceProgress('{"unlocked":["express"],"cupWins":{"brisk":1}}').unlocked).toEqual(['stroll', 'brisk', 'express'])
+    expect(parseRaceProgress('{"unlocked":["express"],"cupWins":{"brisk":0}}').unlocked).toEqual(['stroll', 'brisk', 'express'])
+    expect(parseRaceProgress('{"unlocked":[],"cupWins":{"brisk":0,"stroll":4}}').unlocked).toEqual(['stroll', 'brisk'])
+    expect(parseRaceProgress('{"unlocked":["brisk","stroll","brisk"],"cupWins":{"brisk":1.9,"express":-2,"stroll":3}}').cupWins).toEqual({ stroll: 3, brisk: 1, express: 0 })
+    for (const pace of ['stroll', 'brisk', 'express'] as const) {
+      const start = defaultRaceProgress()
+      const won = recordCupWin(start, pace)
+      expect(won.progress.cupWins[pace]).toBe(start.cupWins[pace] + 1)
+      for (const c of start.unlocked) expect(won.progress.unlocked.includes(c)).toBe(true)
+      if (won.unlockedClass) {
+        expect(won.progress.unlocked.includes(won.unlockedClass)).toBe(true)
+        expect(start.unlocked.includes(won.unlockedClass)).toBe(false)
+      }
+      expect(parseRaceProgress(serializeRaceProgress(won.progress))).toEqual(won.progress)
+      expect(isPaceUnlocked(won.progress, pace)).toBe(won.progress.unlocked.includes(pace))
+    }
+    expect(recordCupWin({ unlocked: ['stroll'], cupWins: { stroll: 0, brisk: 0, express: 0 } }, 'stroll').unlockedClass).toBe('brisk')
+    expect(recordCupWin(defaultRaceProgress(), 'stroll').unlockedClass).toBeNull()
+    expect(recordCupWin({ unlocked: ['stroll', 'brisk'], cupWins: { stroll: 0, brisk: 0, express: 0 } }, 'brisk').unlockedClass).toBe('express')
+    expect(recordCupWin({ unlocked: ['stroll', 'brisk', 'express'], cupWins: { stroll: 0, brisk: 0, express: 0 } }, 'brisk').unlockedClass).toBeNull()
+    // Pin: recordCupRace keeps counting past the three-race cup.
+    expect(recordCupRace({ raceIndex: 3, scores: [0, 0] }, [0, 1]).raceIndex).toBe(4)
+  })
+
+  it('parses every preference field strictly and pins a saved pace class the progress has not unlocked (RM4)', () => {
+    expect(defaultRacePrefs()).toEqual({ paceClass: 'brisk', classicEdge: false, steadyHands: false, showGhost: true })
+    expect(parseRacePrefs(null)).toEqual(defaultRacePrefs())
+    expect(parseRacePrefs('not json')).toEqual(defaultRacePrefs())
+    expect(parseRacePrefs('{"paceClass":"express","classicEdge":true,"steadyHands":1,"showGhost":false}')).toEqual({ paceClass: 'express', classicEdge: true, steadyHands: false, showGhost: false })
+    expect(parseRacePrefs('{"paceClass":"fast"}').paceClass).toBe('brisk')
+    expect(parseRacePrefs('{"showGhost":0}').showGhost).toBe(true)
+    const valid = { paceClass: 'stroll' as const, classicEdge: true, steadyHands: true, showGhost: false }
+    expect(parseRacePrefs(serializeRacePrefs(valid))).toEqual(valid)
+    // Pin: the parser does not cross-check progression, so a saved/foreign
+    // prefs value can select Express while it is still locked; the entry sheet
+    // disables the pill but the race still starts with the saved class.
+    const express = parseRacePrefs('{"paceClass":"express"}')
+    expect(express.paceClass).toBe('express')
+    expect(isPaceUnlocked(defaultRaceProgress(), express.paceClass)).toBe(false)
+  })
+
+  it('parses only positive finite ghost runs, interpolates as a convex blend and pins NaN, overshoot and short-rounding edges (RM5)', () => {
+    const run = { seconds: 45.2, samples: [[0, 0], [0.9, 0.2], [1.8, 0.4], [2.7, 0]] as [number, number][] }
+    expect(GHOST_INTERVAL_SEC).toBe(0.1)
+    expect(parseGhostRun(null)).toBeNull()
+    expect(parseGhostRun('corrupt')).toBeNull()
+    expect(parseGhostRun('{"seconds":0,"samples":[[0,0]]}')).toBeNull()
+    expect(parseGhostRun('{"seconds":-1,"samples":[[0,0]]}')).toBeNull()
+    expect(parseGhostRun('{"seconds":1,"samples":[]}')).toBeNull()
+    expect(parseGhostRun('{"seconds":1,"samples":[null]}')).toBeNull()
+    expect(parseGhostRun('{"seconds":1,"samples":[[0,0],[1e999,1]]}')).toBeNull()
+    expect(parseGhostRun('{"seconds":1e999,"samples":[[0,0]]}')).toBeNull()
+    expect(parseGhostRun('{"seconds":1,"samples":[["bad",0]]}')).toBeNull()
+    const parsed = parseGhostRun(serializeGhostRun(run))!
+    expect(parsed).toEqual(run)
+    expect(sampleGhostAt(null, 1)).toBeNull()
+    expect(sampleGhostAt({ seconds: 1, samples: [] }, 1)).toBeNull()
+    for (let i = 0; i < parsed.samples.length - 1; i++) {
+      const [s0, l0] = parsed.samples[i]
+      const [s1, l1] = parsed.samples[i + 1]
+      for (const frac of [0, 0.25, 0.5, 0.99, 1]) {
+        const sample = sampleGhostAt(parsed, (i + frac) * GHOST_INTERVAL_SEC)!
+        expect(sample.s).toBeCloseTo(s0 + (s1 - s0) * frac, 9)
+        expect(sample.lat).toBeCloseTo(l0 + (l1 - l0) * frac, 9)
+        expect(sample.s).toBeGreaterThanOrEqual(Math.min(s0, s1) - 1e-9)
+        expect(sample.s).toBeLessThanOrEqual(Math.max(s0, s1) + 1e-9)
+      }
+    }
+    expect(sampleGhostAt(parsed, -5)).toEqual({ s: 0, lat: 0 })
+    expect(sampleGhostAt(parsed, 99)).toEqual({ s: 2.7, lat: 0 })
+    expect(sampleGhostAt(parsed, Infinity)).toEqual({ s: 2.7, lat: 0 })
+    // Pin: a NaN elapsed time indexes the sample array with NaN and throws.
+    expect(() => sampleGhostAt(parsed, Number.NaN)).toThrow(TypeError)
+    // Pin: a run shorter than 0.05 s serializes its seconds as 0, which no longer parses.
+    expect(serializeGhostRun({ seconds: 0.04, samples: [[0, 0]] })).toBe('{"seconds":0,"samples":[[0,0]]}')
+    expect(parseGhostRun(serializeGhostRun({ seconds: 0.04, samples: [[0, 0]] }))).toBeNull()
+    // Pin: sample entries are coerced with Number(), so nulls and numeric strings pass.
+    expect(parseGhostRun('{"seconds":1,"samples":[[null,"1.5"]]}')).toEqual({ seconds: 1, samples: [[0, 1.5]] })
+  })
+
+  it('chooses a deterministic daily challenge and state, checks only the active day and pins an unknown id and damaged reward (RM6)', () => {
+    for (const day of ['2026-12-19', '2026-12-20', '2027-01-01', 'x', '']) {
+      const c = dailyChallengeFor(day)
+      expect(c.day).toBe(day)
+      expect(dailyChallengeFor(day)).toEqual(c)
+      expect(['finish10Xu', 'pinkCarves3', 'podiumBrisk', 'trickClean']).toContain(c.id)
+      expect(c.rewardXu).toBeGreaterThanOrEqual(20)
+      expect(c.rewardXu).toBeLessThanOrEqual(25)
+    }
+    expect(parseDailyState('{"day":"2026-12-19","completed":true}', '2026-12-19')).toEqual({ day: '2026-12-19', completed: true })
+    expect(parseDailyState('{"day":"2026-12-18","completed":true}', '2026-12-19')).toEqual({ day: '2026-12-19', completed: false })
+    expect(parseDailyState('{"day":"2026-12-19","completed":1}', '2026-12-19').completed).toBe(false)
+    expect(parseDailyState('bad', '2026-12-19')).toEqual({ day: '2026-12-19', completed: false })
+    expect(parseDailyState(serializeDailyState({ day: '2026-12-19', completed: true }), '2026-12-19')).toEqual({ day: '2026-12-19', completed: true })
+    expect(parseDailyState(serializeDailyState({ day: '2026-12-19', completed: true }), '2026-12-20')).toEqual({ day: '2026-12-20', completed: false })
+    const telemetry = { place: 2, xuCount: 10, pinkCarves: 0, tricksLanded: 0, paceClass: 'brisk' as const }
+    const challenge = { day: '2026-12-19', id: 'finish10Xu' as const, rewardXu: 25 }
+    expect(checkDailyChallenge(challenge, telemetry)).toBe(true)
+    expect(checkDailyChallenge(challenge, { ...telemetry, xuCount: 9 })).toBe(false)
+    expect(checkDailyChallenge(challenge, { ...telemetry, aborted: true })).toBe(false)
+    expect(checkDailyChallenge({ ...challenge, id: 'pinkCarves3' }, { ...telemetry, pinkCarves: 2 })).toBe(false)
+    expect(checkDailyChallenge({ ...challenge, id: 'pinkCarves3' }, { ...telemetry, pinkCarves: 3 })).toBe(true)
+    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 3, paceClass: 'express' })).toBe(true)
+    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 3, paceClass: 'stroll' })).toBe(false)
+    expect(checkDailyChallenge({ ...challenge, id: 'podiumBrisk' }, { ...telemetry, place: 4, paceClass: 'brisk' })).toBe(false)
+    expect(checkDailyChallenge({ ...challenge, id: 'trickClean' }, { ...telemetry, tricksLanded: 3 })).toBe(true)
+    expect(checkDailyChallenge({ ...challenge, id: 'trickClean' }, { ...telemetry, tricksLanded: 2 })).toBe(false)
+    // Pin: an unknown id falls out of the switch as undefined despite the boolean type.
+    expect(checkDailyChallenge({ ...challenge, id: 'unknown' as never }, telemetry)).toBeUndefined()
+  })
+
+  it('keeps chair parts valid, equipped inside owned, and pins buy-on-owned toggling and external order (RM7)', () => {
+    expect(new Set(CHAIR_PARTS.map((p) => p.id)).size).toBe(CHAIR_PARTS.length)
+    for (const part of CHAIR_PARTS) expect(part.price).toBeGreaterThan(0)
+    for (const raw of [null, undefined, '', 'bad', '{"owned":"rimGold","equipped":[1]}', '{}']) expect(parseChairParts(raw)).toEqual(defaultChairParts())
+    const parsed = parseChairParts('{"owned":["rimGold","fake","rimGold","bellBrass"],"equipped":["bellBrass","fake","bellBrass"]}')
+    expect(parsed).toEqual({ owned: ['rimGold', 'bellBrass'], equipped: ['bellBrass'] })
+    for (const id of parsed.owned) expect(CHAIR_PARTS.some((part) => part.id === id)).toBe(true)
+    for (const id of parsed.equipped) expect(parsed.owned.includes(id)).toBe(true)
+    expect(new Set(parsed.owned).size).toBe(parsed.owned.length)
+    expect(new Set(parsed.equipped).size).toBe(parsed.equipped.length)
+    expect(parseChairParts(serializeChairParts(parsed))).toEqual(parsed)
+    let parts = defaultChairParts()
+    expect(toggleChairPart(parts, 'rimGold')).toBe(parts)
+    const bought = buyChairPart(parts, 'rimGold')
+    expect(bought).toEqual({ owned: ['rimGold'], equipped: ['rimGold'] })
+    expect(toggleChairPart(bought, 'rimGold')).toEqual({ owned: ['rimGold'], equipped: [] })
+    expect(bought).toEqual({ owned: ['rimGold'], equipped: ['rimGold'] })
+    expect(toggleChairPart(bought, 'rimGold').equipped).toEqual([])
+    expect(toggleChairPart(toggleChairPart(bought, 'rimGold'), 'rimGold')).toEqual(bought)
+    expect(parseChairParts(serializeChairParts(buyChairPart(bought, 'bellBrass')))).toEqual(buyChairPart(bought, 'bellBrass'))
+    // Pin: buying an owned part toggles its equipment instead of being a no-op.
+    expect(buyChairPart(bought, 'rimGold')).toEqual({ owned: ['rimGold'], equipped: [] })
+    // Pin: toggle trusts its id argument and records an unknown equipment id.
+    const forged = { owned: ['forged'], equipped: [] } as unknown as typeof parts
+    expect(toggleChairPart(forged, 'forged' as never)).toEqual({ owned: ['forged'], equipped: ['forged'] })
+    parts = bought
+    expect(parts).toEqual({ owned: ['rimGold'], equipped: ['rimGold'] })
+    for (const code of ['Space', 'KeyE', 'ShiftLeft', 'ShiftRight', 'KeyB', 'KeyR']) expect(isRaceExtraKey(code)).toBe(true)
+    expect(isRaceExtraKey('KeyM')).toBe(false)
+    expect(isRaceExtraKey('Escape')).toBe(false)
+  })
+})
+
+
+
+describe('implicit invariants — post-pin lobby shell overlay arbitration (src/shellUi.ts)', () => {
+  const flags = ['racePaused', 'raceResult', 'raceEntry', 'onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'pvp', 'courtMenu', 'nursing', 'fishing', 'shop', 'board'] as const
+  const priority = ['racePause', 'raceResult', 'raceEntry', 'onboard', 'menu', 'arcade', 'wallet', 'stamps', 'club', 'pvp', 'court', 'nursing', 'fishing', 'shop', 'board']
+
+  it('shows at most one overlay, always one that was requested, and hides every world control while it is up (SU1–SU2)', () => {
+    const random = seeded(0x5101)
+    for (let trial = 0; trial < 500; trial++) {
+      const state: ShellState = { walking: random() < 0.8, raceRunning: random() < 0.3 }
+      for (const flag of flags) state[flag] = random() < 0.35
+      const requested = requestedOverlays(state)
+      const chrome = shellChrome(state)
+      expect(chrome.requested).toEqual(requested)
+      expect(chrome.visible.length).toBeLessThanOrEqual(1)
+      expect(chrome.visible).toEqual(chrome.overlay ? [chrome.overlay] : [])
+      expect(chrome.overlay === null).toBe(requested.length === 0)
+      expect(new Set(requested).size).toBe(requested.length)
+      if (chrome.overlay !== null) expect(requested).toContain(chrome.overlay)
+      for (let i = 1; i < requested.length; i++) {
+        expect(priority.indexOf(requested[i - 1])).toBeLessThan(priority.indexOf(requested[i]))
+      }
+      for (const key of ['lobby', 'racing', 'joystick', 'wallet', 'menuButton', 'pill', 'roomChip', 'banner', 'toast', 'worldInput', 'raceHud'] as const) {
+        if (chrome.overlay !== null) expect(chrome[key]).toBe(false)
+      }
+      expect(chrome.city).toBe(state.walking && !state.raceRunning)
+      expect(chrome.racing).toBe(state.walking && state.raceRunning === true && chrome.overlay === null)
+      if (chrome.overlay === null) {
+        expect(chrome.lobby).toBe(state.walking && !state.raceRunning)
+        expect(chrome.joystick).toBe(state.walking)
+        expect(chrome.wallet).toBe(state.walking)
+        expect(chrome.worldInput).toBe(state.walking)
+        expect(chrome.pill).toBe(chrome.lobby)
+        expect(chrome.menuButton).toBe(chrome.lobby)
+        expect(chrome.roomChip).toBe(chrome.lobby)
+        expect(chrome.banner).toBe(chrome.lobby)
+        expect(chrome.toast).toBe(chrome.lobby)
+        expect(chrome.raceHud).toBe(chrome.racing)
+      }
+    }
+  })
+
+  it('pins the shell counterexamples: the welcome wins over an open sheet, racing hides the result card, and overlays do not require walking (SU3)', () => {
+    const both = shellChrome({ walking: true, onboard: true, menu: true, wallet: true })
+    expect(both.requested).toEqual(['onboard', 'menu', 'wallet'])
+    expect(both.overlay).toBe('onboard')
+    expect(requestedOverlays({ walking: true, raceResult: true, raceRunning: true })).toEqual([])
+    expect(shellChrome({ walking: true, raceResult: true, raceRunning: true }).overlay).toBeNull()
+    expect(shellChrome({ walking: true, racePaused: true, raceResult: true, onboard: true }).overlay).toBe('racePause')
+    expect(shellChrome({ walking: false, menu: true }).overlay).toBe('menu')
+    expect(shellChrome({ walking: false, menu: true }).lobby).toBe(false)
+    expect(shellChrome({ walking: true, pvp: true, courtMenu: true }).requested).toEqual(['pvp'])
+    expect(shellChrome({ walking: true, raceRunning: true }).pill).toBe(false)
+    expect(shellChrome({ walking: true, raceRunning: true }).joystick).toBe(true)
+    expect(shellChrome({ walking: true, raceRunning: true }).wallet).toBe(true)
+    expect(shellChrome({ walking: true, raceRunning: true }).raceHud).toBe(true)
+    expect(shellChrome({ walking: true, raceRunning: true }).worldInput).toBe(true)
+    expect(shellChrome({ walking: true, raceRunning: true, racePaused: true }).worldInput).toBe(false)
+    expect(shellChrome({ walking: true, stamps: true, wallet: true }).overlay).toBe('wallet')
+    expect(shellChrome({ walking: true, shop: true, board: true }).overlay).toBe('shop')
+  })
+})
+
+describe('implicit invariants — post-pin fullscreen state machine (src/fullscreen.ts)', () => {
+  it('decides supported, off, on and other from the real element and reports failures in both locales (FS1)', () => {
+    const root = { id: 'root' }
+    const video = { id: 'video' }
+    const docs = [
+      {}, { fullscreenEnabled: false }, { webkitFullscreenEnabled: false },
+      { fullscreenEnabled: true }, { webkitFullscreenEnabled: true },
+      { fullscreenEnabled: false, webkitFullscreenEnabled: true },
+    ]
+    for (const doc of docs) {
+      for (const element of [undefined, null, root, video]) {
+        for (const r of [root, null]) {
+          const d = { ...doc, ...(element === undefined ? {} : { fullscreenElement: element }) }
+          const state = fullscreenState(d, r)
+          const supported = doc.fullscreenEnabled === true || doc.webkitFullscreenEnabled === true
+          expect(['unsupported', 'off', 'on', 'other']).toContain(state)
+          if (!supported) expect(state).toBe('unsupported')
+          if (state === 'on') {
+            expect(supported).toBe(true)
+            expect(r).toBe(root)
+            expect(element).toBe(root)
+          }
+          if (supported && (element === null || element === undefined)) expect(state).toBe('off')
+          if (supported && element !== null && element !== undefined) expect(state).toBe(r === root && element === root ? 'on' : 'other')
+          if (state === 'other') expect(element).not.toBeNull()
+          if (state === 'on') expect(element).toBe(r)
+        }
+      }
+    }
+    expect(fullscreenState({ fullscreenEnabled: true, webkitFullscreenElement: root }, root)).toBe('on')
+    expect(fullscreenState({ webkitFullscreenEnabled: true, fullscreenElement: root }, root)).toBe('on')
+    for (const state of ['unsupported', 'off', 'on', 'other'] as const) {
+      for (const text of [copyFor.en, copyFor.vi]) {
+        expect(fullscreenLabel(state, text).length).toBeGreaterThan(0)
+        expect(fullscreenMessage(state, false, text)).toBe(state === 'unsupported' ? text.settings.fullscreenUnavailableMessage : '')
+        expect(fullscreenMessage(state, true, text).length).toBeGreaterThan(0)
+      }
+    }
+    const en = copyFor.en
+    const vi = copyFor.vi
+    expect(fullscreenLabel('unsupported', en)).toBe(en.settings.fullscreenUnavailable)
+    expect(fullscreenLabel('off', en)).toBe(en.settings.enterFullscreen)
+    expect(fullscreenLabel('other', en)).toBe(en.settings.enterFullscreen)
+    expect(fullscreenLabel('on', en)).toBe(en.settings.exitFullscreen)
+    expect(fullscreenLabel('on', vi)).toBe(vi.settings.exitFullscreen)
+    expect(fullscreenLabel('unsupported', vi)).toBe(vi.settings.fullscreenUnavailable)
+    expect(fullscreenMessage('off', true, en)).toBe(en.settings.fullscreenBlockedMessage)
+    expect(fullscreenMessage('on', true, vi)).toBe(vi.settings.fullscreenBlockedMessage)
+    // Pin: the enabled flag outranks a live fullscreen element; a browser
+    // without the flag while something is fullscreen reads as unsupported.
+    expect(fullscreenState({ fullscreenEnabled: false, fullscreenElement: root }, root)).toBe('unsupported')
+    // Pin: a null root can never be "on", even when the document is fullscreen.
+    expect(fullscreenState({ fullscreenEnabled: true, fullscreenElement: root }, null)).toBe('other')
+    // Pin: a refusal after fullscreen is already on still shows the blocked note.
+    expect(fullscreenMessage('on', true, en)).toBe(en.settings.fullscreenBlockedMessage)
+  })
+})
+
+describe('implicit invariants — post-pin city map and stop actions (src/cityMap.ts, src/cityStops.ts)', () => {
+  it('lists every stop once by its own zone, measures rounded metres and marks a walk-past stop (CM1)', () => {
+    const groups = cityMapGroups
+    expect(groups.map((g) => g.id)).toEqual(['food', 'shop', 'play', 'nature', 'home', 'sport'])
+    const listed = groups.flatMap((g) => g.stops)
+    const everyStop = Object.keys(cityStops) as CityStop[]
+    expect(listed).toHaveLength(everyStop.length)
+    expect(new Set(listed).size).toBe(listed.length)
+    expect([...listed].sort()).toEqual([...everyStop].sort())
+    for (const group of groups) for (const stop of group.stops) expect(cityZones[stop]).toBe(group.id)
+    expect(walkPastStops).toEqual(['khu-dan-cu'])
+    const quest = newQuest('2026-12-19')
+    const marks = questMarks(quest)
+    const rows = cityMapRows({ x: -144, z: 28 }, quest)
+    expect(rows.map((g) => g.id)).toEqual(groups.map((g) => g.id))
+    expect(rows.flatMap((g) => g.rows)).toHaveLength(everyStop.length)
+    for (const row of rows.flatMap((g) => g.rows)) {
+      expect(row.zone).toBe(cityZones[row.stop])
+      expect(row.x).toBe(cityStops[row.stop].x)
+      expect(row.z).toBe(cityStops[row.stop].z)
+      expect(Number.isInteger(row.distance)).toBe(true)
+      expect(row.distance).toBeGreaterThanOrEqual(0)
+      expect(row.mark).toBe(marks[row.stop])
+      expect(row.walkPast).toBe(walkPastStops.includes(row.stop))
+      expect(cityMapDistance({ x: row.x + 3, z: row.z + 4 }, row.stop)).toBe(5)
+    }
+    expect(cityMapDistance({ x: 0, z: 0 }, 'pho')).toBe(Math.round(Math.hypot(cityStops.pho.x, cityStops.pho.z)))
+    expect(cityMapDistance({ x: cityStops.pho.x, z: cityStops.pho.z }, 'pho')).toBe(0)
+    // Pin: rounding means every point within 0.5 m reads as 0 m away.
+    expect(cityMapDistance({ x: cityStops.pho.x + 0.4, z: cityStops.pho.z }, 'pho')).toBe(0)
+  })
+
+  it('marks exactly the finished steps and the current stop, and pins the complete-but-not-done step 8 and a negative step (CM2)', () => {
+    const places = questSteps.map((step) => step.place as CityStop)
+    expect(new Set(places).size).toBe(questSteps.length)
+    for (const place of places) expect(cityStops[place]).toBeDefined()
+    for (let step = 0; step <= questSteps.length; step++) {
+      for (const done of [false, true]) {
+        const quest = { step, done, day: '2026-12-19' }
+        const marks = questMarks(quest)
+        const entries = Object.entries(marks) as [CityStop, 'done' | 'active'][]
+        expect(entries.filter(([, mark]) => mark === 'done')).toHaveLength(Math.min(step, questSteps.length))
+        const active = entries.filter(([, mark]) => mark === 'active')
+        if (!done && step < questSteps.length) {
+          expect(active).toEqual([[places[step], 'active']])
+          expect(questTargetStop(quest)).toBe(places[step])
+        } else expect(active).toEqual([])
+        for (const [place, mark] of entries) {
+          const index = places.indexOf(place)
+          expect(index).toBeGreaterThanOrEqual(0)
+          if (mark === 'done') expect(index).toBeLessThan(step)
+          else expect(index).toBe(step)
+        }
+        if (done) expect(questTargetStop(quest)).toBeUndefined()
+      }
+    }
+    const fresh = newQuest('2026-12-19')
+    expect(questTargetStop(fresh)).toBe(places[0])
+    for (let step = 0; step < questSteps.length; step++) expect(questTargetStop({ step, done: false, day: 'x' })).toBe(places[step])
+    const finished = { step: questSteps.length, done: true, day: '2026-12-19' }
+    expect(questTargetStop(finished)).toBeUndefined()
+    // Pin: step 8 with done still false is unreachable through advanceQuest,
+    // but the map marks all 8 done while the target pill points at the last stop.
+    const malformed = { step: questSteps.length, done: false, day: '2026-12-19' }
+    const malformedMarks = Object.values(questMarks(malformed))
+    expect(malformedMarks).toHaveLength(questSteps.length)
+    expect(malformedMarks.every((mark) => mark === 'done')).toBe(true)
+    expect(questTargetStop(malformed)).toBe(places[places.length - 1])
+    // Pin: a negative step marks nothing and has no target.
+    const negative = { step: -1, done: false, day: '2026-12-19' }
+    expect(questMarks(negative)).toEqual({})
+    expect(questTargetStop(negative)).toBeUndefined()
+  })
+
+  it('gives the 20 shop, activity and NPC stops their own pill, plus the cemetery, and leaves exactly three stops to the App (CS1)', () => {
+    const everyStop = Object.keys(cityStops) as CityStop[]
+    // The cemetery owns its pill too: its actions only exist at the bowl, the
+    // graves and the bridge-head lantern, so CityUi renders them there.
+    const cemeteryStop: CityStop = 'nghia-trang'
+    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop]
+    expect(new Set(listed).size).toBe(listed.length)
+    expect(listed).toHaveLength(21)
+    for (const stop of listed) expect(cityStops[stop]).toBeDefined()
+    for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
+    expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['khu-dan-cu', 'nursing', 'race'])
+    expect(cityStopHasAction(null)).toBe(false)
+    for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
+    for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])
+    expect(listed.sort()).toEqual([...listed].sort())
+    // Pin: the helper only checks the three lists; an unknown id cast to a stop reads as no action.
+    expect(cityStopHasAction('unknown' as CityStop)).toBe(false)
+  })
+})
+
+
+
+describe('implicit invariants — post-pin fish personality profiles (src/fishPersonality.ts)', () => {
+  it('returns one bounded immutable profile per kind, reads caught or runaway when no fish is passed, and keeps boss stages specific (FP1–FP2)', () => {
+    const kinds = ['minnow', 'puffer', 'gold', 'grouper', 'balloon', 'tuna', 'whale', 'shark', 'boot', 'can', 'tire', 'bomb', 'shield'] as const
+    for (const kind of kinds) {
+      const a = fishPersonality({ stage: 0 }, { kind })
+      const b = fishPersonality({ stage: 0 }, { kind })
+      expect(a).toBe(b)
+      expect(a.weight).toBeGreaterThan(0)
+      expect(a.weight).toBeLessThanOrEqual(1)
+      expect(a.audioPitch).toBeGreaterThan(0)
+      expect(a.audioPitch).toBeLessThanOrEqual(1.5)
+      expect(['deep', 'bright', 'electric', 'metallic']).toContain(a.audioTimbre)
+      expect(a.accent).toMatch(/^#[0-9a-f]{6}$/)
+      expect(a.tug).toBeGreaterThan(0)
+      expect(a.dive).toBeGreaterThan(0)
+      expect(a.windup).toBeGreaterThan(0)
+      expect(Number.isInteger(a.style)).toBe(true)
+    }
+    expect(fishPersonality({ stage: 0 }, null)).toBe(fishPersonality({ stage: 0 }, { kind: 'minnow' }))
+    expect(fishPersonality({ stage: 0 })).toBe(fishPersonality({ stage: 0 }, null))
+    const caughtFish = { kind: 'whale' as const, x: 0, y: 0, span: 0, speed: 0, offset: 0, direction: 1, readyAt: 0 }
+    const runawayFish = { kind: 'minnow' as const, x: 0, y: 0, span: 0, speed: 0, offset: 0, direction: 1, readyAt: 0 }
+    const run = { stage: 0, caught: caughtFish, runaway: runawayFish }
+    expect(fishWeight(run)).toBe(fishPersonality(run, run.caught).weight)
+    expect(fishWeight({ stage: 0, caught: null, runaway: null })).toBe(fishPersonality({ stage: 0 }, null).weight)
+    const audio = fishAudio(run)
+    expect(audio).toEqual({ weight: fishPersonality(run, run.caught).weight, pitch: fishPersonality(run, run.caught).audioPitch, timbre: fishPersonality(run, run.caught).audioTimbre })
+    for (const stage of [4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100]) {
+      for (const kind of ['grouper', 'tuna', 'shark'] as const) {
+        const boss = fishPersonality({ stage }, { kind })
+        expect(boss.weight).toBeGreaterThanOrEqual(0.58)
+        expect(fishPersonality({ stage }, { kind })).toBe(boss)
+        expect(fishPersonality({ stage: stage + 1 }, { kind })).toBe(fishPersonality({ stage: 0 }, { kind }))
+      }
+    }
+    const koi = fishPersonality({ stage: 4 }, { kind: 'grouper' })
+    expect(fishPersonality({ stage: 5 }, { kind: 'grouper' })).not.toBe(koi)
+    expect(fishPersonality({ stage: 0 }, { kind: 'grouper' })).not.toBe(koi)
+    // Pin: the stage lookup does not check the giant's kind; a shark at stage 4
+    // reads the Giant Koi profile instead of the shark's own.
+    expect(fishPersonality({ stage: 4 }, { kind: 'shark' })).toBe(koi)
+    expect(fishPersonality({ stage: 0 }, { kind: 'shark' })).not.toBe(koi)
+    // Pin: a non-giant fish on a boss stage keeps its own kind profile.
+    expect(fishPersonality({ stage: 4 }, { kind: 'minnow' })).toBe(fishPersonality({ stage: 0 }, { kind: 'minnow' }))
+    // Every adventure stage keeps its fish and gives each one a bounded profile.
+    for (let stage = 1; stage <= pondStages.length; stage++) {
+      const pond = pondRun(73129, { album: 0, motor: false }, stage)
+      expect(pond.fish.length).toBeGreaterThan(0)
+      expect(pond.limit).toBe(pondStages[stage - 1].seconds * 1000)
+      for (const fish of pond.fish) {
+        const profile = fishPersonality(pond, fish)
+        expect(profile.weight).toBeGreaterThan(0)
+        expect(profile.weight).toBeLessThanOrEqual(1)
+        expect(fishPersonality(pond, fish)).toBe(profile)
+      }
+    }
+    for (const stage of [101, 120]) {
+      const pond = pondRun(10, { album: 0, motor: false }, stage)
+      expect(pond.stage).toBe(stage)
+      expect(pond.limit).toBe(pondStages[stage - 1].seconds * 1000)
+    }
+    expect(() => pondRun(10, { album: 0, motor: false }, pondStages.length + 1)).toThrow(RangeError)
+    expect(() => pondRun(10, { album: 0, motor: false }, 0)).toThrow(RangeError)
+  })
+
+  it('grants Arcade progress only outside adventure stages and voyages, and formats the boss landing line (FP3)', () => {
+    expect(grantsArcadeProgress({ stage: 0 })).toBe(true)
+    for (const stage of [1, 2, 4, 59, 100]) expect(grantsArcadeProgress({ stage })).toBe(false)
+    expect(grantsArcadeProgress({ stage: 0, voyage: {} as never })).toBe(false)
+    expect(bossCelebrationText('Giant Koi')).toBe('Giant Koi · Landed!')
+    expect(bossCelebrationText('River Beast')).toBe('River Beast · Landed!')
+    expect(bossCelebrationText('River Beast')).not.toContain('cm')
+    for (const stage of [4, 12]) {
+      const pond = pondRun(10, { album: 0, motor: false }, stage)
+      expect(grantsArcadeProgress(pond)).toBe(false)
+      expect(pond.fish[0].kind).toBe(pondStages[stage - 1].boss)
+      expect(fishPersonality(pond, pond.fish[0])).toBe(fishPersonality({ stage }, { kind: pond.fish[0].kind }))
+    }
+  })
+})
+
+describe('implicit invariants — post-pin character appearance rules (src/characterAppearance.ts)', () => {
+  const styleIdsOf = (field: StyleField): readonly string[] => (styles[field] as readonly string[]).map(styleId)
+  const colorHexesOf = (field: ColorField): readonly string[] => (colorPalettes[field] as readonly (readonly [string, string])[]).map(([, hex]) => hex)
+
+  it('keeps the defaults, style ids and palettes valid, and normalizes anything malformed back to the defaults (CA1–CA2)', () => {
+    expect(appearanceKey).toBe('badminton-arcade.character.v1')
+    expect(genders).toEqual(['Male', 'Female'])
+    expect(appearanceDefaults.version).toBe(1)
+    expect(appearanceDefaults.original).toBe(true)
+    expect(appearanceDefaults.gender).toBe('male')
+    expect(normalizeAppearance(null)).toBe(appearanceDefaults)
+    expect(normalizeAppearance(undefined)).toBe(appearanceDefaults)
+    expect(normalizeAppearance({ ...appearanceDefaults, original: true, gender: 'female' })).toBe(appearanceDefaults)
+    expect(normalizeAppearance({ ...appearanceDefaults, version: 2 })).toBe(appearanceDefaults)
+    expect(normalizeAppearance({ ...appearanceDefaults, original: false, version: 2 })).toBe(appearanceDefaults)
+    expect(readAppearance(null)).toBe(appearanceDefaults)
+    expect(readAppearance('{"version":1,"original":false')).toBe(appearanceDefaults)
+    expect(readAppearance('x'.repeat(1025))).toBe(appearanceDefaults)
+    expect(readAppearance('null')).toBe(appearanceDefaults)
+    for (const field of Object.keys(styles) as StyleField[]) {
+      const ids = styleIdsOf(field)
+      expect(new Set(ids).size).toBe(ids.length)
+      expect(ids).toContain(appearanceDefaults[field])
+    }
+    for (const field of Object.keys(colorPalettes) as ColorField[]) {
+      expect(colorHexesOf(field)).toContain(appearanceDefaults[field])
+      expect(new Set(colorHexesOf(field)).size).toBe(colorHexesOf(field).length)
+    }
+    for (const gender of ['male', 'female'] as const) {
+      for (const field of Object.keys(styles) as StyleField[]) {
+        const available = availableStyles(field, gender).map(styleId)
+        for (const id of available) expect(styleIdsOf(field)).toContain(id)
+        if (field === 'dress') expect(available.length === 0).toBe(gender === 'male')
+        expect(available).not.toContain('wrap-top')
+      }
+      expect(availableStyles('hair', gender).map(styleId)).toContain(compatibleHair('nonsense', gender))
+    }
+    const normalized = normalizeAppearance({
+      version: 1, original: false, gender: 'female', eyes: 'wink', top: 'blouse', bottom: 'skirt',
+      dress: 'summer-dress', hair: 'long', hairAccessory: 'ribbon', headwear: 'cap', hairColor: '#A55239',
+      skin: '#nothex', freckles: true,
+    })
+    expect(normalized.original).toBe(false)
+    expect(normalized.gender).toBe('female')
+    expect(normalized.eyes).toBe('wink')
+    expect(normalized.top).toBe('blouse')
+    expect(normalized.bottom).toBe('skirt')
+    expect(normalized.dress).toBe('summer-dress')
+    expect(normalized.hair).toBe('long')
+    expect(normalized.hairAccessory).toBe('none')
+    expect(normalized.headwear).toBe('cap')
+    expect(normalized.hairColor).toBe('#a55239')
+    expect(normalized.skin).toBe(appearanceDefaults.skin)
+    expect(normalized.freckles).toBe(true)
+    expect(normalized.moustache).toBe(false)
+    expect(normalizeAppearance({ version: 1, original: false, gender: 'male', bottom: 'skirt', top: 'blouse', dress: 'summer-dress', hair: 'bob' })).toMatchObject({
+      gender: 'male', bottom: 'cargo-pants', top: 'varsity-jacket', dress: 'none', hair: 'short',
+    })
+    // Pin: an older look with a hidden top still normalizes and round-trips,
+    // although the studio no longer offers that top in the option list.
+    const hidden = normalizeAppearance({ version: 1, original: false, gender: 'female', top: 'cardigan' })
+    expect(hidden.top).toBe('cardigan')
+    expect(availableStyles('top', 'female').map(styleId)).not.toContain('cardigan')
+    expect(normalizeAppearance(JSON.parse(JSON.stringify(hidden)))).toEqual(hidden)
+  })
+
+  it('keeps hair and hair accessories compatible with the gender, hair and headwear, and pins unknown accessories (CA3)', () => {
+    for (const gender of ['male', 'female'] as const) {
+      const male = gender === 'male'
+      for (const id of [undefined, null, 3, 'curly', 'bald', 'bob', 'long', 'short', 'unknown']) {
+        expect(availableStyles('hair', gender).map(styleId)).toContain(compatibleHair(id, gender))
+      }
+      expect(compatibleHair('curly', gender)).toBe(male ? 'short-curly' : 'long-curly')
+      for (const hair of availableStyles('hair', gender).map(styleId)) {
+        for (const headwear of styleIdsOf('headwear')) {
+          for (const accessory of ['none', 'ribbon', 'hair-clip', 'earrings'] as const) {
+            const allowed = allowsHairAccessory(accessory, { gender, hair, headwear })
+            if (accessory === 'none') expect(allowed).toBe(true)
+            else if (male) expect(allowed).toBe(false)
+            else if ((accessory === 'ribbon' || accessory === 'hair-clip') && (hair === 'bald' || headwear !== 'none')) expect(allowed).toBe(false)
+            else if (accessory === 'earrings' && headwear === 'headphones') expect(allowed).toBe(false)
+            else expect(allowed).toBe(true)
+            const look: Appearance = { ...appearanceDefaults, original: false, gender, hair, headwear, hairAccessory: accessory }
+            const cleaned = clearIncompatibleHairAccessory(look)
+            expect(cleaned.hairAccessory).toBe(allowed ? accessory : 'none')
+            if (allowed) expect(cleaned).toBe(look)
+          }
+        }
+      }
+    }
+    expect(allowsHairAccessory('crown', { gender: 'female', hair: 'long', headwear: 'none' })).toBe(false)
+  })
+
+  it('clears the dress when choosing clothes, changes gender to valid clothes and randomizes to self-normalizing looks (CA4–CA5)', () => {
+    for (const gender of ['male', 'female'] as const) {
+      for (const field of ['top', 'bottom'] as const) {
+        for (const value of availableStyles(field, gender).map(styleId)) {
+          const source: Appearance = { ...appearanceDefaults, original: false, gender, dress: gender === 'female' ? 'summer-dress' : 'none', hairAccessory: 'none' }
+          const next = selectClothingStyle(source, field, value)
+          expect(next[field]).toBe(value)
+          expect(next.dress).toBe('none')
+          expect(next.original).toBe(false)
+          expect(next.gender).toBe(gender)
+          expect(next.hairAccessory).toBe(source.hairAccessory)
+          expect(next).not.toBe(source)
+        }
+      }
+    }
+    for (const from of ['male', 'female'] as const) {
+      for (const to of ['male', 'female'] as const) {
+        const female = from === 'female'
+        const source: Appearance = {
+          ...appearanceDefaults, original: false, gender: from,
+          top: female ? 'blouse' : 'varsity-jacket', bottom: female ? 'skirt' : 'cargo-pants',
+          shoes: female ? 'heels' : 'high-tops', dress: 'none', hair: female ? 'long' : 'short',
+          hairAccessory: female ? 'earrings' : 'none', headwear: 'none',
+        }
+        const changed = changeGender(source, to)
+        if (from === to) expect(changed).toBe(source)
+        expect(changed.gender).toBe(to)
+        expect(changed.original).toBe(false)
+        for (const field of ['top', 'bottom', 'shoes'] as const) expect(availableStyles(field, to).map(styleId)).toContain(changed[field])
+        expect(changed.dress).toBe('none')
+        expect(availableStyles('hair', to).map(styleId)).toContain(changed.hair)
+        expect(allowsHairAccessory(changed.hairAccessory, changed)).toBe(true)
+      }
+    }
+    expect(changeGender(appearanceDefaults, 'male')).toBe(appearanceDefaults)
+    expect(changeGender(appearanceDefaults, 'female')).toMatchObject({
+      original: false, gender: 'female', top: 'badminton-jersey', bottom: 'skirt', shoes: 'strap-flats', hair: 'bob', hairAccessory: 'none',
+    })
+    expect(changeGender({ ...appearanceDefaults, original: false, gender: 'female', dress: 'summer-dress' }, 'male').dress).toBe('none')
+    const random = seeded(0xca11)
+    for (let i = 0; i < 200; i++) {
+      const gender = random() < 0.5 ? 'male' : 'female'
+      const look = randomAppearance(() => random(), gender)
+      expect(look.original).toBe(false)
+      expect(look.gender).toBe(gender)
+      for (const field of Object.keys(styles) as StyleField[]) {
+        expect(styleIdsOf(field)).toContain(look[field])
+        if (field === 'dress' && gender === 'male') expect(look.dress).toBe('none')
+      }
+      expect(allowsHairAccessory(look.hairAccessory, look)).toBe(true)
+      expect(normalizeAppearance(JSON.parse(JSON.stringify(look)))).toEqual(look)
+      const encoded = encodeAppearance(look)!
+      expect(encoded.length).toBeLessThanOrEqual(1024)
+      expect(normalizePresenceLook(encoded)).toBe(encodeAppearance(normalizeAppearance(look)))
+    }
+    // Pin: randomAppearance trusts random() to stay below 1; 1 indexes past the palette.
+    expect(() => randomAppearance(() => 1)).toThrow(TypeError)
+    expect(randomAppearance(() => 0, 'female').gender).toBe('female')
+  })
+
+  it('round-trips a presence look as a bounded JSON string, restores the original on null, and pins non-string values (CA6)', () => {
+    expect(encodeAppearance(appearanceDefaults)).toBeNull()
+    expect(normalizePresenceLook(undefined)).toBeUndefined()
+    expect(normalizePresenceLook(null)).toBeNull()
+    expect(normalizePresenceLook(42)).toBeNull()
+    expect(normalizePresenceLook({ version: 1, original: false })).toBeNull()
+    expect(normalizePresenceLook(JSON.stringify({ version: 1, original: true }))).toBeNull()
+    for (const len of [0, 1, 37, 200, 1024, 1025, 2000]) expect(normalizePresenceLook('x'.repeat(len))).toBeNull()
+    const look: Appearance = {
+      ...appearanceDefaults, original: false, gender: 'female', top: 'blouse', bottom: 'skirt', hair: 'long',
+      hairAccessory: 'ribbon', headwear: 'none', freckles: true,
+    }
+    expect(normalizeAppearance(look)).toEqual(look)
+    const encoded = encodeAppearance(look)!
+    expect(typeof encoded).toBe('string')
+    expect(encoded.length).toBeLessThanOrEqual(1024)
+    expect(normalizePresenceLook(encoded)).toBe(encodeAppearance(normalizeAppearance(look)))
+    expect(normalizePresenceLook(normalizePresenceLook(encoded))).toBe(normalizePresenceLook(encoded))
+    expect(readAppearance(encoded)).toEqual(look)
+    expect(readAppearance(encodeAppearance(appearanceDefaults))).toBe(appearanceDefaults)
+    // The longest legal labels still fit the 1024-character presence bound.
+    const longest: Appearance = {
+      ...appearanceDefaults, original: false, gender: 'female', eyes: 'classic', mouth: 'neutral', eyebrows: 'straight',
+      hair: 'long-straight', top: 'badminton-jersey', bottom: 'flared-trousers', shoes: 'sports-shoes',
+      eyewear: 'sunglasses', headwear: 'sports-headband', dress: 'sports-dress', hairAccessory: 'hair-clip',
+      skin: '#ffdec4', hairColor: '#b5b9c5', eyeColor: '#36252d', topColor: '#507d75', trimColor: '#e7a94e',
+      dressColor: '#c45054', dressTrimColor: '#e7a94e', bottomColor: '#212b45', shoeColor: '#eee3cd',
+      freckles: true, moustache: true, beard: true, backpack: true,
+    }
+    const longestJson = encodeAppearance(normalizeAppearance(longest))!
+    expect(longestJson.length).toBeLessThanOrEqual(1024)
+    expect(normalizePresenceLook(longestJson)).toBe(longestJson)
+    // Pin: any non-string wire value wipes the look; there is no way to tell a corrupt field from null.
+    expect(normalizePresenceLook('not json')).toBeNull()
+    expect(normalizePresenceLook(true)).toBeNull()
+  })
+})
+
+
+
+describe('implicit invariants — post-pin stamp book, onboarding and city copy (src/cityGame.ts)', () => {
+  it('collects each of the 9 stamps once in canonical order and pays the full-book reward exactly once (CG14)', () => {
+    expect(stampIds).toHaveLength(9)
+    expect(new Set(stampIds).size).toBe(9)
+    expect(stampRewardXu).toBe(50)
+    expect(stampsStorageKey).toBe('badminton-arcade.stamps')
+    let book = newStampBook()
+    expect(book).toEqual({ collected: [], rewarded: false })
+    expect(stampsComplete(book)).toBe(false)
+    expect(claimStampReward(book)).toEqual({ book, xu: 0 })
+    const random = seeded(0x57a3)
+    const order = [...stampIds].sort(() => random() - 0.5)
+    for (let i = 0; i < order.length; i++) {
+      const res = collectStamp(book, order[i])
+      expect(res.added).toBe(true)
+      expect(res.book.collected).toEqual(stampIds.filter((id) => order.slice(0, i + 1).includes(id)))
+      expect(res.book.collected).toHaveLength(i + 1)
+      expect(new Set(res.book.collected).size).toBe(i + 1)
+      expect(hasStamp(res.book, order[i])).toBe(true)
+      expect(res.book.rewarded).toBe(false)
+      expect(res.book).not.toBe(book)
+      book = res.book
+      expect(collectStamp(book, order[i])).toEqual({ book, added: false })
+      expect(hasStamp(book, order[i])).toBe(true)
+    }
+    expect(stampsComplete(book)).toBe(true)
+    const paid = claimStampReward(book)
+    expect(paid.xu).toBe(stampRewardXu)
+    expect(paid.book.rewarded).toBe(true)
+    expect(paid.book.collected).toEqual(stampIds)
+    expect(paid.book).not.toBe(book)
+    expect(claimStampReward(paid.book)).toEqual({ book: paid.book, xu: 0 })
+    expect(parseStampBook(serializeStampBook(paid.book))).toEqual(paid.book)
+    expect(parseStampBook(null)).toEqual(newStampBook())
+    expect(parseStampBook('bad')).toEqual(newStampBook())
+    expect(parseStampBook('{"collected":["shop","shop","fake",1],"rewarded":1}')).toEqual({ collected: ['shop'], rewarded: false })
+    expect(parseStampBook('{"collected":"shop"}')).toEqual(newStampBook())
+    expect(parseStampBook('null')).toEqual(newStampBook())
+    expect(serializeStampBook({ collected: ['wish', 'shop'], rewarded: true })).toBe('{"collected":["shop","wish"],"rewarded":true}')
+    // Pin: collectStamp trusts its id and stores an unknown stamp; serialize drops it again.
+    const forged = collectStamp(newStampBook(), 'forged' as never)
+    expect(forged.added).toBe(true)
+    expect(serializeStampBook(forged.book)).toBe('{"collected":[],"rewarded":false}')
+    // Pin: a damaged save that claims the reward before the stamps are all
+    // collected is kept as rewarded and never pays again once they are.
+    const damaged = parseStampBook('{"collected":[],"rewarded":true}')
+    expect(damaged).toEqual({ collected: [], rewarded: true })
+    let repaired = damaged
+    for (const id of stampIds) repaired = collectStamp(repaired, id).book
+    expect(stampsComplete(repaired)).toBe(true)
+    expect(claimStampReward(repaired).xu).toBe(0)
+  })
+
+  it('shows the welcome until the stored flag is exactly "1", and keeps every item name and quest chip localized (CG15–CG16)', () => {
+    expect(onboardedStorageKey).toBe('badminton-arcade.onboarded')
+    expect(readOnboardStep('1')).toBe('done')
+    for (const raw of [null, undefined, '', '0', 'true', 'done', 'yes', ' 1']) expect(readOnboardStep(raw)).toBe('welcome')
+    for (const text of [copyFor.en, copyFor.vi]) {
+      for (const item of groceryItems) {
+        expect(itemName(item, text)).toBe((text.city.items as Record<string, string>)[item.id])
+        expect(itemName(item, text)).not.toBe('')
+      }
+      expect(itemName({ id: 'unknown-item', price: 1 }, text)).toBe('unknown-item')
+    }
+    expect(copyFor.vi.city.items['nuoc-cam']).not.toBe(copyFor.en.city.items['nuoc-cam'])
+    for (let step = 0; step < questSteps.length; step++) {
+      const state = { step, done: false, day: '2026-12-19' }
+      expect(questChipText(state, copyFor.en)).toBe(copyFor.en.city.quests[questSteps[step].id])
+      expect(questChipText(state, copyFor.vi)).toBe(copyFor.vi.city.quests[questSteps[step].id])
+      expect(questChipText(state, copyFor.en)).not.toBe('')
+    }
+    expect(questChipText({ step: 8, done: true, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questDone)
+    expect(questChipText({ step: 99, done: false, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questIdle)
+    expect(questChipText({ step: 99, done: false, day: 'x' }, copyFor.vi)).toBe(copyFor.vi.city.questIdle)
+  })
+
+  it('keeps the timing ring within [0, 1], the smash and beat taps in their zone and the harvest cooldown inclusive (CG9–CG13 refresh)', () => {
+    for (const [elapsed, duration] of [[0, 1600], [400, 1600], [880, 1600], [1280, 1600], [1600, 1600], [4000, 1600], [-50, 1600], [NaN, 1600]] as const) {
+      const progress = fishRingProgress(elapsed, duration)
+      if (Number.isNaN(elapsed)) expect(Number.isNaN(progress)).toBe(true)
+      else {
+        expect(progress).toBeGreaterThanOrEqual(0)
+        expect(progress).toBeLessThanOrEqual(1)
+      }
+      if (!Number.isNaN(elapsed)) {
+        const hit = smashTap(progress, 1, copyFor.en)
+        expect(hit.hit).toBe(progress >= fishZone.start && progress <= fishZone.end)
+        expect(hit.line.length).toBeGreaterThan(0)
+        const beat = beatTap(progress, 0, 0, copyFor.en)
+        expect(beat.hit).toBe(hit.hit)
+        expect(beat.reward).toBe(beat.hit ? 1 : 0)
+        expect(beat.line.length).toBeGreaterThan(0)
+      }
+    }
+    expect(smashTap(fishZone.start, 0, copyFor.vi).hit).toBe(true)
+    expect(smashTap(fishZone.end, 0, copyFor.vi).hit).toBe(true)
+    expect(beatTap(fishZone.start, stageBeats, 0, copyFor.en)).toMatchObject({ hit: true, reward: 0 })
+    expect(beatTap(fishZone.start, stageBeats - 1, 0, copyFor.en)).toMatchObject({ hit: true, reward: 1 })
+    expect(beatFinished(3, copyFor.en)).toEqual({ total: 3, text: copyFor.en.city.beats(3, stageBeats) })
+    expect(beatFinished(12, copyFor.en)).toEqual({ total: stageBeats, text: copyFor.en.city.beats(12, stageBeats) })
+    expect(harvestCooldownMs).toBe(5000)
+    expect(harvestAllowed(1000, 1000 + harvestCooldownMs)).toBe(true)
+    expect(harvestAllowed(1000, 1000 + harvestCooldownMs - 1)).toBe(false)
+    expect(harvestAllowed(1000, 500)).toBe(false)
+    expect(vegetableReward).toBeGreaterThan(0)
+    // Pin: non-finite seeds and turns index the text pool with NaN and return undefined.
+    expect(npcLine('anh-ti', Number.NaN)).toBeUndefined()
+    expect(randomWish(Number.NaN)).toBeUndefined()
+  })
+})
+
+
+
+function copyShape(value: unknown, path = ''): string[] {
+  if (typeof value === 'function') return [`${path}: function`]
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return [`${path}: ${typeof value}`]
+  if (Array.isArray(value)) return [`${path}: array`, ...copyShape(value[0], `${path}[]`)]
+  if (value && typeof value === 'object') {
+    return Object.entries(value).flatMap(([key, child]) => copyShape(child, path ? `${path}.${key}` : key))
+  }
+  return [`${path}: ${typeof value}`]
+}
+
+describe('implicit invariants — post-pin locale copy and fallback (src/i18n.ts)', () => {
+  it('falls back to English for any locale other than "vi" and keeps the same keys in both dictionaries (LO1)', () => {
+    expect(readLocale('vi')).toBe('vi')
+    for (const raw of [null, undefined, '', 'en', 'VI', 'vi-VN', 'fr']) expect(readLocale(raw)).toBe('en')
+    expect(locales).toEqual(['en', 'vi'])
+    expect(defaultLocale).toBe('en')
+    expect(localeStorageKey).toBe('badminton-arcade.locale')
+    expect(localeNames.en).toBe('English')
+    expect(localeNames.vi).toBe('Tiếng Việt')
+    expect(localeLoaded('en')).toBe(true)
+    expect(copyShape(copyFor.vi).sort()).toEqual(copyShape(copyFor.en).sort())
+    expect(copyFor.vi.settings.sound).not.toBe(copyFor.en.settings.sound)
+  })
+
+  it('maps every server error code to the active locale and keeps unknown codes and prototype keys as the server sentence (LO2)', () => {
+    const en = copyFor.en
+    const vi = copyFor.vi
+    for (const text of [en, vi]) {
+      expect(pvpServerErrorText({ code: 'rate_limited', reason: 'closed', message: 'x' }, text)).toBe(text.pvp.serverErrors.rateLimitedClosed)
+      expect(pvpServerErrorText({ code: 'rate_limited', reason: 'retry', message: 'x' }, text)).toBe(text.pvp.serverErrors.rateLimited)
+      expect(pvpServerErrorText({ code: 'rate_limited', message: en.pvp.serverErrors.rateLimitedClosed }, text)).toBe(text.pvp.serverErrors.rateLimitedClosed)
+      expect(pvpServerErrorText({ code: 'rate_limited', message: 'other' }, text)).toBe(text.pvp.serverErrors.rateLimited)
+      expect(pvpServerErrorText({ code: 'room_not_found', message: 'Room AB23 was not found.' }, text)).toBe(text.pvp.serverErrors.roomNotFound('AB23'))
+      expect(pvpServerErrorText({ code: 'room_full', message: 'Room AB23 is full.' }, text)).toBe(text.pvp.serverErrors.roomFull('AB23'))
+      expect(pvpServerErrorText({ code: 'room_not_found', message: 'Different wording' }, text)).toBe('Different wording')
+      expect(pvpServerErrorText({ code: 'room_full', message: 'Room abc is full.' }, text)).toBe('Room abc is full.')
+      expect(pvpServerErrorText({ code: 'not_in_room', message: 'x' }, text)).toBe(text.pvp.serverErrors.notInRoom)
+      expect(pvpServerErrorText({ code: 'already_in_room', message: 'x' }, text)).toBe(text.pvp.serverErrors.alreadyInRoom)
+      expect(pvpServerErrorText({ code: 'invalid_state', reason: 'not_ready', message: 'x' }, text)).toBe(text.pvp.serverErrors.notReady)
+      expect(pvpServerErrorText({ code: 'invalid_state', reason: 'rematch', message: 'x' }, text)).toBe(text.pvp.serverErrors.rematchAfterMatch)
+      expect(pvpServerErrorText({ code: 'invalid_state', message: en.pvp.serverErrors.rematchAfterMatch }, text)).toBe(text.pvp.serverErrors.rematchAfterMatch)
+      expect(pvpServerErrorText({ code: 'invalid_state', message: 'x' }, text)).toBe(text.pvp.serverErrors.notReady)
+      expect(pvpServerErrorText({ code: 'invalid_payload', message: 'Bad JSON' }, text)).toBe('Bad JSON')
+      expect(pvpServerErrorText({ code: 'toString', message: 'server text' }, text)).toBe('server text')
+    }
+    expect(en.pvp.serverErrors.rateLimitedClosed).toBe('Too many requests. Connection closed.')
+    expect(en.pvp.serverErrors.rematchAfterMatch).toBe('You can request a rematch once the match ends.')
+    // Pin: the old-server sentence fallback compares only the English copy,
+    // so a Vietnamese sentence (or changed wording) falls back to the first variant.
+    expect(pvpServerErrorText({ code: 'rate_limited', message: vi.pvp.serverErrors.rateLimitedClosed }, en)).toBe(en.pvp.serverErrors.rateLimited)
+    expect(pvpServerErrorText({ code: 'invalid_state', message: vi.pvp.serverErrors.rematchAfterMatch }, en)).toBe(en.pvp.serverErrors.notReady)
+    // Pin: an unknown reason on an invalid state reads as not-ready.
+    expect(pvpServerErrorText({ code: 'invalid_state', reason: 'other', message: 'x' }, en)).toBe(en.pvp.serverErrors.notReady)
+  })
+
+  it('localizes known club errors and end sentences, and never looks up inherited object keys (LO3)', () => {
+    for (const text of [copyFor.en, copyFor.vi]) {
+      const clubCopy = text.club.errors as Record<string, string>
+      for (const code of Object.keys(clubErrors)) expect(clubErrorText(code, 'fallback', text)).toBe(clubCopy[code])
+      expect(clubErrorText('UNKNOWN', 'fallback', text)).toBe('fallback')
+      expect(clubErrorText('toString', 'fallback', text)).toBe('fallback')
+      expect(clubErrorText('__proto__', 'fallback', text)).toBe('fallback')
+      const ends = text.arcade.serverEnd as Record<string, string>
+      for (const end of Object.keys(ends)) expect(arcadeEndText(end, text)).toBe(ends[end])
+      expect(arcadeEndText('Some new server sentence', text)).toBe('Some new server sentence')
+      expect(arcadeEndText('toString', text)).toBe('toString')
+      expect(arcadeEndText('__proto__', text)).toBe('__proto__')
+      expect(arcadeStatusText('', text)).toBe('')
+      expect(arcadeStatusText({ kind: 'connecting' }, text)).toBe(text.arcade.connecting)
+      expect(arcadeStatusText({ kind: 'reconnecting' }, text)).toBe(text.arcade.reconnecting)
+      expect(arcadeStatusText({ kind: 'connectionLost' }, text)).toBe(text.arcade.connectionLost)
+      expect(arcadeStatusText({ kind: 'end', text: 'Room full or expired' }, text)).toBe(ends['Room full or expired'])
+      expect(arcadeStatusText({ kind: 'end', text: 'toString' }, text)).toBe('toString')
+      expect(arcadeStatusText({ kind: 'error', code: 'already_in_room', message: 'x' }, text)).toBe(text.pvp.serverErrors.alreadyInRoom)
+    }
+    const en = copyFor.en
+    expect(arcadeStatusText({ kind: 'error', code: 'invalid_state', reason: 'rematch', message: 'x' }, en)).toBe(en.pvp.serverErrors.rematchAfterMatch)
+    expect(arcadeStatusText({ kind: 'error', code: 'custom_code', message: 'Server sentence' }, en)).toBe('Server sentence')
+  })
+
+  it('keeps Vietnamese copy out of the entry bundle until it is loaded, then registers it once (LO4)', async () => {
+    vi.resetModules()
+    const fresh = await import('./i18n')
+    expect(fresh.localeLoaded('en')).toBe(true)
+    expect(fresh.localeLoaded('vi')).toBe(false)
+    expect(fresh.copyFor.vi).toBe(fresh.copyFor.en)
+    expect(fresh.readLocale('vi')).toBe('vi')
+    const loaded = await fresh.loadCopy('vi')
+    expect(fresh.localeLoaded('vi')).toBe(true)
+    expect(fresh.copyFor.vi).toBe(loaded)
+    expect(loaded.settings.sound).not.toBe(fresh.copyFor.en.settings.sound)
+    expect(await fresh.loadCopy('vi')).toBe(loaded)
+    expect(await fresh.loadCopy('en')).toBe(fresh.copyFor.en)
+    const before = fresh.copyFor.en
+    fresh.registerCopy('en', loaded)
+    expect(fresh.copyFor.en).toBe(before)
+  })
+})
+
+describe('implicit invariants — post-pin protocol: error reasons and presence looks (multiplayer/protocol.ts, clubProtocol.ts)', () => {
+  it('accepts only string error reasons, keeps the localized copy on every reason and bounds presence looks on the wire (MP11–MP12)', () => {
+    const cases = [
+      { type: 'error', code: 'rate_limited', reason: 'closed', message: 'Too many requests. Connection closed.' },
+      { type: 'error', code: 'invalid_state', reason: 'not_ready', message: 'The room is not ready.' },
+      { type: 'error', code: 'invalid_state', reason: 'rematch', message: 'You can request a rematch once the match ends.' },
+    ]
+    for (const error of cases) {
+      const parsed = parseServerMessage(error)
+      expect(parsed.ok).toBe(true)
+      if (parsed.ok && parsed.value.type === 'error') {
+        expect(parsed.value.reason).toBe(error.reason)
+        const expected = error.reason === 'closed' ? copyFor.en.pvp.serverErrors.rateLimitedClosed
+          : error.reason === 'not_ready' ? copyFor.en.pvp.serverErrors.notReady
+          : copyFor.en.pvp.serverErrors.rematchAfterMatch
+        expect(pvpServerErrorText(parsed.value, copyFor.en)).toBe(expected)
+        expect(pvpServerErrorText(parsed.value, copyFor.vi)).toBe(
+          error.reason === 'closed' ? copyFor.vi.pvp.serverErrors.rateLimitedClosed
+            : error.reason === 'not_ready' ? copyFor.vi.pvp.serverErrors.notReady
+            : copyFor.vi.pvp.serverErrors.rematchAfterMatch)
+      }
+    }
+    const noReason = parseServerMessage({ type: 'error', code: 'room_full', message: 'Room AB23 is full.' })
+    expect(noReason).toEqual({ ok: true, value: { type: 'error', code: 'room_full', message: 'Room AB23 is full.' } })
+    if (noReason.ok && noReason.value.type === 'error') expect('reason' in noReason.value).toBe(false)
+    expect(parseServerMessage({ type: 'error', code: 'rate_limited', reason: 2, message: 'x' }).ok).toBe(false)
+    expect(parseServerMessage({ type: 'error', code: 'rate_limited', message: 'x' }).ok).toBe(true)
+    expect(parseServerMessage({ type: 'error', code: 'rate_limited', reason: null, message: 'x' }).ok).toBe(false)
+
+    const pose = { x: 1, z: 2, yaw: 0, moving: false, action: 'idle' }
+    const state = { type: 'club_state', ...pose }
+    const without = parseClubClientMessage(JSON.stringify(state))
+    expect(without).toEqual(state)
+    if (without) expect('look' in without).toBe(false)
+    expect(parseClubClientMessage(JSON.stringify({ ...state, look: null }))).toMatchObject({ type: 'club_state', look: null })
+    expect(parseClubClientMessage(JSON.stringify({ ...state, look: 42 }))).toMatchObject({ type: 'club_state', look: null })
+    expect(parseClubClientMessage(JSON.stringify({ ...state, look: 'not json' }))).toMatchObject({ type: 'club_state', look: null })
+    const look = JSON.stringify({ version: 1, original: false, gender: 'female', eyes: 'wink', hair: 'long', top: 'blouse', bottom: 'skirt', shoes: 'sneakers', dress: 'none', hairColor: '#a55239' })
+    const withLook = parseClubClientMessage(JSON.stringify({ ...state, look }))
+    expect(withLook).toMatchObject({ type: 'club_state' })
+    if (withLook && withLook.type === 'club_state') {
+      expect(typeof withLook.look).toBe('string')
+      expect(JSON.parse(withLook.look!).eyes).toBe('wink')
+      expect(JSON.parse(withLook.look!).hairColor).toBe('#a55239')
+      expect(withLook.look!.length).toBeLessThanOrEqual(1024)
+      expect(parseClubClientMessage(JSON.stringify({ ...state, look: withLook.look }))).toEqual(withLook)
+    }
+    const relayed = parseClubServerMessage(JSON.stringify({ type: 'club_player_state', playerId: 'p1', ...pose, look }))
+    expect(relayed).toMatchObject({ type: 'club_player_state', playerId: 'p1' })
+    if (relayed && relayed.type === 'club_player_state') {
+      expect(typeof relayed.look).toBe('string')
+      expect(parseClubServerMessage(JSON.stringify({ type: 'club_player_state', playerId: 'p1', ...pose, look: relayed.look }))).toEqual(relayed)
+    }
+    expect(parseClubServerMessage(JSON.stringify({ type: 'club_player_state', playerId: 'p1', ...pose, look: 42 }))).toMatchObject({ look: null })
+    const joined = parseClubServerMessage(JSON.stringify({ type: 'club_player_joined', player: { ...pose, playerId: 'p1', name: 'Lan', look } }))
+    expect(joined).toMatchObject({ type: 'club_player_joined', player: { playerId: 'p1', name: 'Lan' } })
+    if (joined && joined.type === 'club_player_joined') expect(typeof joined.player.look).toBe('string')
+    const joinedBad = parseClubServerMessage(JSON.stringify({ type: 'club_player_joined', player: { ...pose, playerId: 'p1', name: 'Lan', look: 42 } }))
+    expect(joinedBad).toMatchObject({ type: 'club_player_joined', player: { look: null } })
+  })
+})
+
+
+
+describe('implicit invariants — post-pin Grand Prix camera, FOV, ocean surface and clock (src/grandPrix.ts)', () => {
+  it('keeps the race camera behind and above the chair, caps the race FOV and hides the ocean only while the chair is under (GP3b, GP15)', () => {
+    expect(raceCamBack).toBeGreaterThanOrEqual(6)
+    expect(raceCamHeight).toBeGreaterThanOrEqual(3)
+    expect(bankRoll).toBeGreaterThan(0)
+    expect(bankRoll).toBeLessThanOrEqual(Math.PI / 2)
+    expect(startBeaconOffset).toBe(streetHalfWidth + 0.6)
+    expect(rockFreeAfterSplash).toBe(20)
+    expect(raceFovCap).toBeLessThan(raceFovMax)
+    expect(raceFovCap + raceFovKickMax).toBeCloseTo(raceFovMax, 9)
+    const random = seeded(0x6f01)
+    for (let i = 0; i < 200; i++) {
+      const walkFov = random() * 2.4
+      const kick = random() * 0.2 - 0.02
+      const fov = raceFov(walkFov, kick)
+      expect(fov).toBeLessThanOrEqual(raceFovMax + 1e-12)
+      expect(fov).toBeGreaterThanOrEqual(Math.min(walkFov, raceFovCap) - 1e-12)
+      expect(raceFov(walkFov, 0)).toBeCloseTo(Math.min(walkFov, raceFovCap), 9)
+      expect(raceFov(walkFov, 1)).toBeCloseTo(Math.min(raceFovMax, Math.min(walkFov, raceFovCap) + raceFovKickMax), 9)
+    }
+    expect(raceFov(2, 1)).toBe(raceFovMax)
+    expect(raceFov(0.9, -1)).toBeCloseTo(0.9, 9)
+    expect(raceFov(0.9, 0.1)).toBeCloseTo(0.945, 9)
+    expect(Number.isNaN(raceFov(Number.NaN, 0))).toBe(true)
+
+    const length = trackLength(grandPrixPath)
+    let sawHidden = false
+    let sawShown = false
+    for (let s = 0; s < length; s += 0.25) {
+      const chairY = pointAt(s).y + 0.09
+      const camY = chaseCamY(s, raceCamBack, chairY)
+      const alpha = seaSurfaceAlpha(chairY, camY)
+      expect([0, 1]).toContain(alpha)
+      expect(alpha).toBe(chairY < SEA_Y && camY >= SEA_Y ? 0 : 1)
+      if (chairY < SEA_Y && camY >= SEA_Y) { expect(alpha).toBe(0); sawHidden = true }
+      if (chairY >= SEA_Y) { expect(alpha).toBe(1); sawShown = true }
+      expect(camY).toBeGreaterThanOrEqual(chairY + raceCamHeight - 1e-9)
+    }
+    expect(sawHidden).toBe(true)
+    expect(sawShown).toBe(true)
+    expect(seaSurfaceAlpha(SEA_Y - 0.1, SEA_Y + 1)).toBe(0)
+    expect(seaSurfaceAlpha(SEA_Y - 0.1, SEA_Y - 0.1)).toBe(1)
+    expect(seaSurfaceAlpha(SEA_Y, SEA_Y + 1)).toBe(1)
+    expect(seaSurfaceAlpha(SEA_Y + 1, SEA_Y + 1)).toBe(1)
+    // Pin: the launch beacons are the only GP ground solids and sit off the kerb.
+    expect(startBeaconOffset - 0.2).toBeGreaterThan(streetHalfWidth)
+  })
+
+  it('formats the race clock with a tenths carry, pins the old 0:60.0 witness and keeps the best-time line readable (GP16; C21 resolved)', () => {
+    const old = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, '0')}`
+    expect(old(59.96)).toBe('0:60.0')
+    expect(formatRaceClock(59.96)).toBe('1:00.0')
+    expect(formatRaceClock(59.94)).toBe('0:59.9')
+    expect(formatRaceClock(59.99)).toBe('1:00.0')
+    expect(formatRaceClock(60)).toBe('1:00.0')
+    expect(formatRaceClock(119.99)).toBe('2:00.0')
+    expect(formatRaceClock(61.2)).toBe('1:01.2')
+    expect(formatRaceClock(123.5)).toBe('2:03.5')
+    for (let tenths = 0; tenths <= 7200; tenths++) {
+      const seconds = tenths / 10
+      const text = formatRaceClock(seconds)
+      expect(text).toMatch(/^\d+:\d\d\.\d$/)
+      const [minutes, rest] = text.split(':')
+      expect(Number(rest)).toBeLessThan(60)
+      expect(Number(rest)).toBeGreaterThanOrEqual(0)
+      expect(Number(minutes) * 60 + Number(rest)).toBeCloseTo(seconds, 9)
+    }
+    for (const raw of [-1, -0.04, Number.NaN, -Infinity, Infinity]) expect(formatRaceClock(raw)).toBe('0:00.0')
+    expect(formatBestTime({ lap: 59.96, total: 119.99 })).toBe('Vòng 1:00.0 · Tổng 2:00.0')
+    expect(formatBestTime(null)).toBe('')
+  })
+})
+
+describe('implicit invariants — post-pin city enterable roof ceiling and door clip (src/walkmap.ts)', () => {
+  it('caps the follow camera under every enterable roof and clips the camera only inside the room it is in (W16–W17)', () => {
+    expect(cityEnterables.length).toBeGreaterThanOrEqual(3)
+    for (const entry of cityEnterables) {
+      const x = (entry.interior.x0 + entry.interior.x1) / 2
+      const z = (entry.interior.z0 + entry.interior.z1) / 2
+      expect(x).toBeGreaterThan(entry.interior.x0)
+      expect(x).toBeLessThan(entry.interior.x1)
+      expect(z).toBeGreaterThan(entry.interior.z0)
+      expect(z).toBeLessThan(entry.interior.z1)
+      expect(cameraCeiling(x, z, true)).toBe(4.2 - 0.35)
+      expect(cameraCeiling(x, z, true)).toBeGreaterThan(2.55)
+      for (const height of [1, 2.15, 3.4, 6, 12]) {
+        const gate = cityGateCameraHeight(x, z, 0, 0, height)
+        expect(Number.isFinite(gate)).toBe(true)
+        expect(gate).toBeLessThanOrEqual(height + 1e-12)
+        expect(gate).toBeGreaterThanOrEqual(Math.min(height, 2.15) - 1e-12)
+        if (height <= 2.15) expect(gate).toBe(height)
+      }
+      expect(cityDoorwayAt(x, z)).toBe(entry.doorway)
+      expect(cityDoorwayAt(entry.interior.x0, z)).toBeUndefined()
+      expect(cityDoorwayAt(entry.interior.x0 + 1e-6, z)).toBe(entry.doorway)
+      expect(cityDoorwayAt(entry.interior.x1 - 1e-6, z)).toBe(entry.doorway)
+      expect(cityDoorwayAt(entry.interior.x1, z)).toBeUndefined()
+    }
+    expect(cameraCeiling(0, 0, true)).toBe(Infinity)
+    expect(cameraCeiling(0, 0, false)).toBe(Infinity)
+    expect(cameraCeiling(-200, 0, true)).toBe(Infinity)
+    expect(cityDoorwayAt(0, 0)).toBeUndefined()
+    expect(cityGateCameraHeight(0, 0, 0, 0, 5)).toBe(5)
+    expect(cityGateCameraHeight(0, 0, 0, 0, 1)).toBe(1)
+    // Pin: the doorway clip only looks strictly inside the room, so a player
+    // standing on the doorway threshold itself gets no sealed pane.
+    const door = cityEnterables[0].doorway
+    expect(cityDoorwayAt((door.x0 + door.x1) / 2, (door.z0 + door.z1) / 2)).toBeUndefined()
+  })
+})
+
+
+
+describe('implicit invariants — post-pin fishing powers and frozen swim time (src/fishingPowers.hot.ts)', () => {
+  it('takes a pickup only when visible with a free slot, holds at most two slots and freezes the swim phase at thaw (SC22–SC23)', () => {
+    const keys = Object.keys(powers) as (keyof typeof powers)[]
+    expect(keys).toHaveLength(6)
+    const cells = keys.map((key) => powers[key].cell)
+    expect(new Set(cells).size).toBe(keys.length)
+    expect(cells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < 6)).toBe(true)
+    for (const key of keys) {
+      expect(powers[key].unlock).toBeGreaterThanOrEqual(1)
+      expect(powers[key].hint.length).toBeGreaterThan(0)
+    }
+    type Pickup = { kind: 'shield'; visitor: true; power: keyof typeof powers; appearsAt: number; radius: number; x: number; y: number; span: number; offset: number; speed: number; direction: number; readyAt: number }
+    const pickup = (power: keyof typeof powers, appearsAt = 0): Pickup => ({ kind: 'shield', visitor: true, power, appearsAt, radius: 19, x: 0, y: 0, span: 0, offset: 0, speed: 0, direction: 1, readyAt: 0 })
+    for (const stage of [1, 4, 10, 40, 100]) {
+      const run = pondRun(10, { album: 0, motor: false }, stage)
+      const fish = pickup('shield', 5000)
+      expect(powerAvailable(run, fish, 5000)).toBe(false)
+      run.started = true
+      run.phase = 'cast'
+      run.castElapsed = 4999
+      expect(powerAvailable(run, fish, 4999)).toBe(false)
+      expect(powerAvailable(run, fish, 5000)).toBe(true)
+      expect(takePower(run, fish)).toBe(false)
+      run.castElapsed = 5000
+      expect(takePower(run, fish)).toBe(true)
+      expect(run.feedback).toBe('power')
+      expect(fish.readyAt).toBe(Infinity)
+      expect(run.slots).toEqual(['shield', null])
+      expect(takePower(run, pickup('turbo', 0))).toBe(true)
+      expect(run.slots).toEqual(['shield', 'turbo'])
+      expect(takePower(run, pickup('magnet', 0))).toBe(false)
+      expect(run.slots).toEqual(['shield', 'turbo'])
+      expect(usePower(run, 0)).toBe(true)
+      expect(run.shield).toBe(true)
+      expect(run.slots).toEqual([null, 'turbo'])
+      expect(usePower(run, 1)).toBe(true)
+      expect(run.turboUntil).toBe(run.motion + 5000)
+      expect(run.slots).toEqual([null, null])
+      expect(usePower(run, 0)).toBe(false)
+      expect(takePower(run, pickup('magnet', 0))).toBe(true)
+      expect(usePower(run, 0)).toBe(true)
+      expect(run.magnetCasts).toBe(2)
+      expect(takePower(run, pickup('timeFreeze', 0))).toBe(true)
+      expect(usePower(run, 0)).toBe(true)
+      expect(run.pauseUntil).toBe(run.motion + 5000)
+      // Practice runs never pick up powers; neither does free fishing (stage 0).
+      const practice = { ...run, practice: true, slots: [null, null] as [null, null] }
+      expect(powerAvailable(practice, pickup('turbo'), 0)).toBe(false)
+      expect(takePower(practice, pickup('turbo'))).toBe(false)
+      const free = { ...run, stage: 0, slots: [null, null] as [null, null] }
+      expect(takePower(free, pickup('turbo'))).toBe(false)
+      // A used fish-freeze stops the swim phase for four seconds and then
+      // resumes it continuously; a boss slows to 65% instead of stopping.
+      expect(takePower(run, pickup('fishFreeze', 0))).toBe(true)
+      expect(usePower(run, 0)).toBe(true)
+      const until = run.iceUntil
+      expect(until).toBe(run.motion + 4000)
+      for (const boss of [false, true]) {
+        const factor = boss ? 0.65 : 1
+        expect(swimTime(run, until - 5000, boss)).toBeCloseTo(until - 5000, 9)
+        expect(swimTime(run, until - 4000, boss)).toBeCloseTo(until - 4000, 9)
+        expect(swimTime(run, until, boss)).toBeCloseTo(until - 4000 * factor, 9)
+        expect(swimTime(run, until + 2000, boss)).toBeCloseTo(until + 2000 - 4000 * factor, 9)
+        if (boss) expect(swimTime(run, until - 2000, boss)).toBeCloseTo(until - 2000 - 2000 * factor, 9)
+        else expect(swimTime(run, until - 2000, boss)).toBeCloseTo(until - 4000, 9)
+        let last = -Infinity
+        for (let motion = until - 6000; motion <= until + 4000; motion += 250) {
+          const time = swimTime(run, motion, boss)
+          expect(time).toBeGreaterThanOrEqual(last - 1e-9)
+          last = time
+        }
+      }
+      expect(swimTime({ ...run, iceUntil: 0 }, 5000, false)).toBe(5000)
+      expect(swimTime({ ...run, iceUntil: 0 }, 5000, true)).toBe(5000)
+    }
   })
 })

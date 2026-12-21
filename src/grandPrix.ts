@@ -385,12 +385,26 @@ export function trackLength(points: readonly TrackPoint[] = grandPrixPath): numb
   return total
 }
 
-// Position at arc distance s, wrapping around the closed loop. Pass a module
-// scratch sample as `out` to keep the per-frame drive loop allocation-free.
-export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath, out?: TrackSample): TrackSample {
-  const points = effectivePoints(incoming)
-  const length = trackLength(incoming)
-  const wrapped = length > 0 ? ((s % length) + length) % length : 0
+type ArcTable = { cum: number[]; segs: number[] }
+const arcCache = new WeakMap<readonly TrackPoint[], ArcTable>()
+
+function arcTable(incoming: readonly TrackPoint[]): ArcTable {
+  const cached = arcCache.get(incoming)
+  if (cached) return cached
+  const pts = effectivePoints(incoming)
+  const cum: number[] = [0]
+  const segs: number[] = []
+  for (let i = 0; i < pts.length; i++) {
+    const seg = segmentLength(pts[i], pts[(i + 1) % pts.length])
+    segs.push(seg)
+    cum.push(cum[i] + seg)
+  }
+  const table = { cum, segs }
+  arcCache.set(incoming, table)
+  return table
+}
+
+function walkPointAt(points: readonly TrackPoint[], wrapped: number, out?: TrackSample): TrackSample {
   let walked = 0
   for (let i = 0; i < points.length; i++) {
     const a = points[i]
@@ -413,6 +427,38 @@ export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPa
   const first = points[0]
   if (out) { out.x = first.x; out.y = first.y; out.z = first.z; out.yaw = 0; return out }
   return { x: first.x, y: first.y, z: first.z, yaw: 0 }
+}
+
+// Position at arc distance s, wrapping around the closed loop. Pass a module
+// scratch sample as `out` to keep the per-frame drive loop allocation-free.
+export function pointAt(s: number, incoming: readonly TrackPoint[] = grandPrixPath, out?: TrackSample): TrackSample {
+  const points = effectivePoints(incoming)
+  const length = trackLength(incoming)
+  const wrapped = length > 0 ? ((s % length) + length) % length : 0
+  const { cum, segs } = arcTable(incoming)
+  if (Number.isNaN(cum[cum.length - 1])) return walkPointAt(points, wrapped, out)
+  let lo = 1
+  let hi = cum.length - 1
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (cum[mid] >= wrapped) hi = mid
+    else lo = mid + 1
+  }
+  const i = Math.max(0, lo - 1)
+  const a = points[i]
+  const b = points[(i + 1) % points.length]
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const dz = b.z - a.z
+  const seg = segs[i]
+  const walked = cum[i]
+  const t = seg > 0 ? Math.max(0, Math.min(1, (wrapped - walked) / seg)) : 0
+  const x = a.x + dx * t
+  const y = a.y + dy * t
+  const z = a.z + dz * t
+  const yaw = Math.atan2(dx, dz)
+  if (out) { out.x = x; out.y = y; out.z = z; out.yaw = yaw; return out }
+  return { x, y, z, yaw }
 }
 
 // Scratch samples for pitchAt, so the chase camera never allocates per frame.
@@ -668,7 +714,11 @@ export function serializeBestTime(best: GrandPrixBest): string {
 
 export function formatRaceClock(seconds: number): string {
   const value = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
-  return `${Math.floor(value / 60)}:${(value % 60).toFixed(1).padStart(4, '0')}`
+  // Round to tenths first so 59.96 carries into 1:00.0 instead of 0:60.0.
+  const tenths = Math.round(value * 10)
+  const minutes = Math.floor(tenths / 600)
+  const rest = tenths % 600
+  return `${minutes}:${String(Math.floor(rest / 10)).padStart(2, '0')}.${rest % 10}`
 }
 
 export function formatBestTime(best: GrandPrixBest | null): string {

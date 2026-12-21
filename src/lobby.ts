@@ -1,4 +1,5 @@
 import { aimRaceView, raceView } from './raceView.hot'
+import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { animate,reactNpc,type Actor } from './social.hot'
@@ -434,9 +435,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setEnabled(true)
     walkway = built
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
-    await scene.whenReadyAsync()
+    await waitForScene(scene)
     if (disposed) return
     open = true
+    dirty = true
+    // Draw the first lobby frame before requesting any decoration model.
     frame()
     void import('./courtProps').then(({ loadCourtProps }) =>
       loadCourtProps(scene, { posts: netPostFallbacks }, architectureChanged)).catch(reportArchitectureError)
@@ -447,11 +450,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         return models.loadCourtModules(scene, modules, () => setAtmosphere(nightLevel))
       }).catch(reportArchitectureError)
     }
-    void built.loadDecorations().then(() => {
-      if (!disposed) dirty = true
-    }).catch((error) => {
-      if (!disposed) console.warn('Club decorations unavailable.', error)
-    })
+    // Decoration models stay off the loading critical path: load them in an
+    // idle slot after the first drawn frame and swap them in as they land.
+    const loadDecorations = () => {
+      void built.loadDecorations().then(() => {
+        if (!disposed) dirty = true
+      }).catch((error) => {
+        if (!disposed) console.warn('Club decorations unavailable.', error)
+      })
+    }
+    const idle = (globalThis as {
+      requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
+    }).requestIdleCallback
+    if (typeof idle === 'function') idle(loadDecorations, { timeout: 4000 })
+    else window.setTimeout(loadDecorations, 400)
   })
 
   function placePlayer(spot: Point) {
@@ -1122,7 +1134,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     if (!walk.waypoints.length) return finish(false)
     fishingRoute = target === fishingSpot
     raceRoute = target === cityStops.race
-    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : target
+    finishPoint = fishingRoute || raceRoute || target === shipEntry ? undefined : walk.waypoints[walk.waypoints.length - 1]
     followTrip = true
     finishTrip = finish
   }
@@ -1230,7 +1242,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }).catch((error) => {
     if (!disposed) console.warn('Lobby avatar unavailable.', error)
-  }).then(() => walkwayReady).then(() => disposed ? undefined : scene.whenReadyAsync())
+  }).then(() => walkwayReady).then(() => {
+    if (disposed) return
+    // Resolve on the first drawn lobby frame instead of a final
+    // scene.whenReadyAsync(): the walkway await above already gated the
+    // drawable lobby, so in-flight decoration and prop models never hold the
+    // loading screen. Draw once more now that the walker is in place.
+    dirty = true
+    frame()
+  })
 
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction,
     // Position on the walk map; the Menu's city map measures distances from it.
@@ -1241,6 +1261,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       detectLocation()
       frame()
     },
+    getCameraHeading: (): number => cameraHeading,
+    getWalkWaypoints: (): readonly Point[] => walk.waypoints,
     walkToShip: travelTo.bind(null, shipEntry), walkToFishing: travelTo.bind(null, fishingSpot), walkToRace: travelTo.bind(null, cityStops.race),
     // Auto-walk to any map point; finish(true) once the player is within a step of it.
     walkToStop: (x: number, z: number, finish: (arrived: boolean) => void) => travelTo({ x, z }, finish),

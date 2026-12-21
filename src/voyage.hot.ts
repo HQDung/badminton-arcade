@@ -22,9 +22,16 @@ export type Voyage = {
   gates: number[]
   saved: boolean
   pins: number
+  pinX?: number
+  pinY?: number
+  pinStartMs?: number
+  pinTotalMs?: number
   errors: number
   rehookUntil: number
   landingAt?: number
+  rehookPickReal?: boolean
+  decoyHitAt?: number
+  decoyX?: number
   diveX?: number
   diveY?: number
   resumePull?: boolean
@@ -60,6 +67,8 @@ export function swimX(f: Fish, t: number) {
     case 'Cod': return 320 + f.span * Math.asin(Math.sin(phase)) * 2 / Math.PI
     case 'Sun Skipper':
     case 'Meteor Fish': phase += Math.sin(u * Math.PI / 1500) * 0.25; break
+    case 'Brass Boxfish': return 320 + f.span * Math.asin(Math.sin(phase)) * 2 / Math.PI
+    case 'Scissor Gar': phase += Math.sin(u * Math.PI / 1500) * 0.2; break
     case 'Salmon': phase += 0.2 * Math.sin(t / 390); break
   }
   return 320 + f.span * Math.sin(phase)
@@ -69,6 +78,10 @@ export function swimX(f: Fish, t: number) {
 // stays reachable throughout the sweep, even when the fish turns.
 export function bossSwimX(run: FishingRun, f: Fish, t: number) {
   const x = swimX(f, t)
+  if ((run.stage === 48 || run.stage === 68 || run.stage === 112 || run.stage === 120) && run.voyage?.rehookUntil) {
+    const side = run.voyage.side || (f.x < 320 ? -1 : 1)
+    return 320 + side * (88 + Math.abs(x - 320) * 0.62)
+  }
   if (run.stage !== 92 || !run.voyage!.side) return x
   return 320 + (run.voyage!.side === 1 ? -1 : 1) * (24 + Math.abs(x - 320) * 0.72)
 }
@@ -83,6 +96,10 @@ export function swimY(f: Fish, t: number) {
     case 'Fan Butterfly': return base + 16 * Math.sin(t / 630)
     case 'Glow Squid': return base - 17 * Math.sin(u * Math.PI / 1500)
     case 'Sun Skipper': return base - 27 * Math.max(0, Math.sin(u * Math.PI / 1500))
+    case 'Cinder Goby': return base - 14 * Math.max(0, Math.sin(u * Math.PI / 1500))
+    case 'Brass Boxfish': return base + 10 * Math.sin(t / 700)
+    case 'Veil Bannerfish': return base + 16 * Math.sin(t / 580 + f.offset)
+    case 'Halo Grunt': return base + 12 * Math.sin(t / 720 + f.offset)
     case 'Mudskipper': return base - 15 * Math.max(0, Math.sin(Math.min(1, u / 300) * Math.PI))
     case 'Clownfish': return base + 23 * Math.tanh(5 * Math.sin(f.offset + t * f.speed * 0.55))
     case 'Jellyfish': return base + 12 * Math.sin(u * Math.PI / 1500)
@@ -93,7 +110,12 @@ export function swimY(f: Fish, t: number) {
   }
 }
 
-export function lanternOpen(t: number) {
+export const lanternCycleMs = 3200
+export function lanternOpen(t: number, stage = 0) {
+  if (stage === 60 || stage === 96) {
+    const phase = t % lanternCycleMs
+    return phase >= 440 && phase < 2360
+  }
   return t % 3600 >= 440 && t % 3600 < 2130
 }
 
@@ -106,6 +128,8 @@ export function missionSide(run: FishingRun, f: Fish, t: number, x: number) {
     case 71: return side !== v.side ? side : 0
     case 74: return v.until > t && v.firstCatch !== f ? 1 : 0
     case 75: return run.fish[Math.floor(t / 4000) % 4] === f ? 1 : 0
+    case 38:
+    case 50:
     case 78:
     case 79: return v.marked === f ? 1 : 0
     case 82: return Math.abs(x - 320) >= 96 && v.gates[side - 1] > t && v.side !== side ? side : 0
@@ -128,7 +152,7 @@ export function missionSide(run: FishingRun, f: Fish, t: number, x: number) {
 export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
   if (!f.species) return true
   if (f.kind === 'grouper') {
-    if (run.stage === 60 || run.voyage?.coast.habitat === 'abyss') return lanternOpen(t)
+    if (run.stage === 60 || run.voyage?.coast.habitat === 'abyss') return lanternOpen(t, run.stage)
     if (run.stage === 56 && run.voyage!.rehookUntil) return t >= (run.voyage!.landingAt ?? run.voyage!.rehookUntil - 5500)
     return true
   }
@@ -140,7 +164,7 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
     case 'Reed Barb': return Math.abs(x - 320) < 166 || (f.luredUntil ?? 0) > t
     case 'Rust Snapper': return u > 750
     case 'Fan Butterfly': return Math.abs(x - 320) < 166 || v.until > t
-    case 'Glow Squid': return u > 800 || active(v, t)
+    case 'Glow Squid': return u > 650 || active(v, t)
     case 'Prism Dart': return Math.abs(x - 320) < 148 || v.gates[x < 320 ? 0 : 1] > t
     case 'Mudskipper': return u >= 300 && (Math.abs(x - 320) < 157 || (f.luredUntil ?? 0) > t)
     case 'Seahorse': return Math.abs(x - 320) < 224 || active(v, t)
@@ -154,20 +178,26 @@ export function openTarget(run: FishingRun, f: Fish, t: number, x: number) {
       return Math.abs(x - 320) < 115 || v.gates[gate] > t
     }
     case 'Hermit Crab': return u > 600
-    case 'Flying Fish': return u >= 1300 && u < 2950
+    case 'Flying Fish': return u >= 1100 && u < 2950
     case 'Lanternfish': return u > 480 || active(v, t)
     default: return true
   }
 }
 
+export function toolDuration(run: FishingRun, tool: Tool) {
+  const base = run.stage === 66 ? 7000 : run.stage === 74 ? 9500 : run.stage === 82 ? 12000 : run.stage === 30 ? pinDuration : tools[tool][2]
+  if (base <= 10) return base
+  return run.stage && run.gear?.rodId === 4 ? Math.round(base * 1.25) : base
+}
+
 export function useTool(run: FishingRun, item: Fish) {
   const v = run.voyage!
   const tool = v.tool!
-  const duration = run.stage === 74 ? 9500 : run.stage === 82 ? 12000 : run.stage === 30 ? pinDuration : tools[tool][2]
+  const duration = toolDuration(run, tool)
   const t = run.motion
   const previousExpiry = v.until
   if (duration > 10) v.until = t + duration
-  else v.charges = duration
+  else v.charges = tool === 'knot' && run.gear?.rodId === 5 && v.saved ? 0 : duration
   if (run.stage === 74) {
     if (t >= previousExpiry) v.firstCatch = undefined
     else v.until = previousExpiry
@@ -181,9 +211,9 @@ export function useTool(run: FishingRun, item: Fish) {
       v.gates[0] = v.gates[1] = 0
     } else if (v.gates[gate] > t) gate = 1 - gate
     if (v.gates[gate] <= t) {
-      v.gates[gate] = tool === 'key' ? Infinity : t + duration
-      if (run.stage === 78) {
-        // Reserve this chest until its fish is landed, even after a miss.
+      v.gates[gate] = tool === 'key' || run.stage === 38 ? Infinity : t + duration
+      if (run.stage === 38 || run.stage === 50 || run.stage === 78) {
+        // Reserve this gate/chest until its marked fish is landed, even after a miss.
         let best = Infinity
         for (const fish of run.fish) {
           if (!fish.species) continue
@@ -206,7 +236,13 @@ export function useTool(run: FishingRun, item: Fish) {
     }
   }
   if (run.stage === 62) v.pinStart = v.progress
-  if (run.stage === 30) v.pins--
+  if (run.stage === 30) {
+    v.pins--
+    v.pinX = Math.max(48, Math.min(592, item.x))
+    v.pinY = item.y
+    v.pinStartMs = t
+    v.pinTotalMs = duration
+  }
   item.readyAt = v.pins === 0 || v.marked ? Infinity : t + (run.stage === 30 ? duration : 2600)
   if (run.stage === 74 || run.stage === 86) item.readyAt = Math.max(item.readyAt, v.until)
   run.feedback = 'tool'
@@ -284,11 +320,11 @@ export function recordCatch(run: FishingRun, f: Fish) {
       if (v.pending) v.progress++
       return
   }
-  if (run.stage === 78 || run.stage === 79) {
+  if (run.stage === 38 || run.stage === 50 || run.stage === 78 || run.stage === 79) {
     if (v.marked !== f) return
     v.progress++
     v.marked = undefined
-    if (run.stage === 78) {
+    if (run.stage === 38 || run.stage === 50 || run.stage === 78) {
       for (const item of run.fish) if (item.tool) item.readyAt = run.motion + 250
     } else markSurfacing(run, f)
     return

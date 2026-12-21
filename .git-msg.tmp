@@ -1,0 +1,18 @@
+Merge origin/main into feat/cemetery-area
+
+Brings the branch up to the latest main: the GTA shell, the one context
+pill, the fishing personality audio, the lobby camera helpers and the
+split Vietnamese dictionary.
+
+Conflicts kept both sides: the cemetery exports and imports stay next to
+main's new ones, awardStamp keeps main's stinger signature (the cemetery
+calls it silently), the lobby keeps placePlayerAt beside the camera
+heading and waypoints, and the court keeps both the night and stinger
+sounds.
+
+The lobby activities picker gives way to main's context pill. Inside the
+cemetery the action pill now falls back to Quick Play, which walks the
+visitor straight to the keeper so the night can start without hunting
+for the bridge.
+
+Co-authored-by: OpenBot <335604065+openbotgit[bot]@users.noreply.github.com>

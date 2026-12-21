@@ -1,8 +1,8 @@
-import { CoinIcon } from './icons'
+import { GtaRaceRadar } from './GtaRadar'
 import type { Copy } from './i18n'
 import type { CityRaceHudState } from './city'
 import { formatRaceClock } from './grandPrix'
-import { RACER_PROFILES, type RaceItemId } from './raceRules'
+import type { RaceItemId } from './raceRules'
 
 export type RaceHudState = CityRaceHudState
 
@@ -43,8 +43,10 @@ export function RaceHud({
   onRearView,
 }: RaceHudProps) {
   const boost = hud?.boost === true
+  const boostStatus = boost ? text.gta.boostActive : text.gta.boostReady
   const boostLabel = boost ? text.race.boost : text.race.boostReady
   const xuPips = Math.min(10, Math.max(0, hud?.xuCount ?? 0))
+  const litSegments = boost ? 6 : Math.round((xuPips / 10) * 6)
   const total = hud?.total ?? 6
   const item = hud?.item ?? null
   const itemTitle = item ? text.race.items[item] ?? item : text.race.useItem
@@ -60,51 +62,71 @@ export function RaceHud({
           : ''
 
   const liveClock = hud && !hud.countdown && !hud.flyover
-    ? (hud.laps > 1 ? `${text.race.lap(hud.lap, hud.laps)} · ${formatRaceClock(hud.elapsedSec)}` : formatRaceClock(hud.elapsedSec))
+    ? formatRaceClock(hud.elapsedSec)
+    : ''
+  const lapText = hud && !hud.countdown && !hud.flyover && hud.laps > 1
+    ? text.gta.lapLabel(hud.lap, hud.laps)
     : ''
   const hudAria = hud && !hud.countdown && !hud.flyover
-    ? `${text.race.hudLabel}: ${total > 1 ? `${text.race.place(hud.place, total)}, ` : ''}${liveClock}`
+    ? `${text.race.hudLabel}: ${total > 1 ? `${text.race.place(hud.place, total)}, ` : ''}${lapText ? `${lapText} · ` : ''}${liveClock}`
     : text.race.hudLabel
+
+  const showLiveChrome = !hud?.flyover && !hud?.podium
 
   return (
     <>
-      <div className="race-hud" role="status" aria-label={hudAria}>
-        <div className="race-hudbar">
-          <strong className="race-place">
-            {liveClock}
-          </strong>
-          <div className="race-progress" aria-hidden="true">
-            {hud?.progress.slice(0, total).map((p, i) => (
-              <span
-                key={i}
-                className="race-dot"
-                data-player={i === 0}
-                style={{
-                  left: `${Math.min(100, Math.max(0, p * 100))}%`,
-                  background: i === 0 ? playerColor : (RACER_PROFILES[i]?.jersey ?? '#ffffff'),
-                }}
-              />
-            ))}
+      <div className="race-hud gta-race-hud" role="status" aria-label={hudAria}>
+        {showLiveChrome && (
+          <div className="gta-race-tl">
+            <GtaRaceRadar
+              progress={hud?.progress ?? []}
+              laps={hud?.laps ?? 1}
+              total={total}
+              playerColor={playerColor}
+              boost={boost}
+              xuCount={xuPips}
+              text={text}
+            />
+            <button
+              type="button"
+              className="race-quit gta-sq-btn"
+              onClick={onPause}
+              aria-label={text.race.quitAria}
+              title={text.race.pauseTitle}
+            >
+              {text.gta.pauseShort}
+            </button>
           </div>
-          <span className="race-boost" data-on={boost} role="img" aria-label={boostLabel} title={boostLabel}>
-            <svg width="17" height="21" viewBox="0 0 16 20" aria-hidden="true"><path fill="currentColor" d="M9 0 1 12h6l-1 8 9-13H9z" /></svg>
-          </span>
-          <span className="race-wallet" aria-label={text.wallet.aria(xu)}>
-            <CoinIcon />{xu}
-            <span className="race-xu-pips" aria-hidden="true" title={`${xuPips}/10`}>
-              {Array.from({ length: 10 }, (_, idx) => (
-                <span key={idx} className="race-xu-pip" data-on={idx < xuPips} />
-              ))}
+        )}
+
+        <div className="gta-race-telem">
+          {hud && !hud.countdown && !hud.flyover && total > 1 && (
+            <div key={hud.place} className="gta-race-pos" aria-hidden="true">
+              <strong style={{ color: playerColor }}>{text.gta.rankOrdinal(hud.place)}</strong>
+              <span>/ {total}</span>
+            </div>
+          )}
+          {(lapText || liveClock) && (
+            <div className="gta-race-clock">
+              {lapText && <span className="gta-race-lap">{lapText}</span>}
+              {liveClock && <span className="gta-race-time">{liveClock}</span>}
+            </div>
+          )}
+          <div className="gta-race-wallet" aria-label={text.wallet.aria(xu)}>
+            <span className="gta-race-cash">
+              <b>{xu.toLocaleString()}</b>
+              <small>{'Xu'}</small>
             </span>
-            {delta && <span key={delta.id} className="wallet-floater" data-sign="up">+{delta.value}</span>}
-          </span>
-          <button type="button" className="race-quit" onClick={onPause} aria-label={text.race.quitAria}>
-            <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path fill="currentColor" d="M2 1h4v16H2zm8 0h4v16h-4z" /></svg>
-          </button>
+            {delta && (
+              <span key={delta.id} className="wallet-floater gta-delta" data-sign={delta.value > 0 ? 'up' : 'down'} aria-live="polite">
+                {delta.value > 0 ? '+' : ''}{delta.value} {'Xu'}
+              </span>
+            )}
+          </div>
         </div>
 
         {(hud?.guide || hud?.underwater || hud?.rock || hud?.edge || hud?.finalStretch || hud?.trickOpen || hud?.drafting || calloutLabel || hud?.podium) && (
-          <div className="race-pills">
+          <div className="race-pills gta-race-pills">
             {hud?.podium && <span className="race-pill" data-kind="podium">{text.race.podiumTitle}</span>}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
             {hud?.trickOpen && <span className="race-pill" data-kind="trick">{text.race.trickPrompt}</span>}
@@ -119,68 +141,74 @@ export function RaceHud({
       </div>
 
       {hud?.flyover && (
-        <div className="race-flyover" onClick={onSkipFlyover}>
+        <div className="race-flyover gta-race-flyover" onClick={onSkipFlyover}>
           <strong>{text.race.flyoverTitle}</strong>
-          <button type="button" className="race-flyover-skip" onClick={onSkipFlyover}>
+          <button type="button" className="race-flyover-skip gta-cta" onClick={onSkipFlyover}>
             {text.race.flyoverSkip}
           </button>
         </div>
       )}
 
-      {!hud?.flyover && !hud?.podium && (
-        <>
-          <button
-            type="button"
-            className="race-item-slot"
-            data-ready={Boolean(item && !hud?.itemSpinning)}
-            data-spin={hud?.itemSpinning === true}
-            onClick={onUseItem}
-            disabled={!item}
-            aria-label={itemTitle}
-            title={itemTitle}
-          >
-            <span className="race-item-icon" aria-hidden="true">
-              {item ? ITEM_EMOJI[item] : '🏮'}
-            </span>
-            {item && (hud?.itemCharges ?? 1) > 1 && (
-              <span className="race-item-count">×{hud?.itemCharges}</span>
-            )}
-          </button>
+      {showLiveChrome && (
+        <div className="gta-race-br">
+          <div className="gta-race-item-row">
+            <button
+              type="button"
+              className="race-rear-btn gta-sq-btn"
+              onPointerDown={() => onRearView(true)}
+              onPointerUp={() => onRearView(false)}
+              onPointerCancel={() => onRearView(false)}
+              onPointerLeave={() => onRearView(false)}
+              aria-label={text.race.rearView}
+              title={text.race.rearView}
+            >
+              {text.gta.rearShort}
+            </button>
 
-          <button
-            type="button"
-            className="race-rear-btn"
-            onPointerDown={() => onRearView(true)}
-            onPointerUp={() => onRearView(false)}
-            onPointerCancel={() => onRearView(false)}
-            onPointerLeave={() => onRearView(false)}
-            aria-label={text.race.rearView}
-            title={text.race.rearView}
-          >
-            ↺
-          </button>
-        </>
-      )}
+            <button
+              type="button"
+              className="race-item-slot gta-race-item"
+              data-ready={Boolean(item && !hud?.itemSpinning)}
+              data-spin={hud?.itemSpinning === true}
+              onClick={onUseItem}
+              disabled={!item}
+              aria-label={itemTitle}
+              title={itemTitle}
+            >
+              <span className="race-item-icon" aria-hidden="true">
+                {item ? ITEM_EMOJI[item] : '🏮'}
+              </span>
+              {item && (hud?.itemCharges ?? 1) > 1 && (
+                <span className="race-item-count">×{hud?.itemCharges}</span>
+              )}
+            </button>
+          </div>
 
-      {hud && !hud.countdown && !hud.flyover && total > 1 && (
-        <div
-          key={hud.place}
-          className="race-big-place"
-          style={{ color: playerColor }}
-          aria-hidden="true"
-        >
-          {hud.place}
+          <div className="gta-race-boost" data-on={boost} role="img" aria-label={boostLabel} title={boostLabel}>
+            <div className="gta-race-boost-top">
+              <span>{text.gta.boostLabel}</span>
+              <span className="gta-race-boost-state">{boostStatus}</span>
+            </div>
+            <div className="gta-boost-segs" aria-hidden="true">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <span
+                  key={i}
+                  data-state={boost ? 'hi' : i < litSegments ? (i >= 4 ? 'hi' : 'on') : undefined}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       )}
 
       {hud?.incomingThreat && (
-        <div className="race-incoming-warn" role="alert">
+        <div className="race-incoming-warn gta-race-warn" role="alert">
           <span>▲ {text.race.incoming}</span>
         </div>
       )}
 
       {hint && (
-        <div className="race-stick-hint" role="note">
+        <div className="race-stick-hint gta-race-hint" role="note">
           {text.race.hintSteer} · {text.race.hintBoost}
         </div>
       )}

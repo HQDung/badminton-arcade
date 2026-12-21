@@ -8,6 +8,7 @@ export type ShellOverlay =
   | 'raceEntry'
   | 'onboard'
   | 'menu'
+  | 'wheel'
   | 'arcade'
   | 'wallet'
   | 'stamps'
@@ -29,6 +30,7 @@ export type ShellState = {
   courtMenu?: boolean
   pvp?: boolean
   menu?: boolean
+  wheel?: boolean
   arcade?: boolean
   wallet?: boolean
   stamps?: boolean
@@ -73,6 +75,7 @@ const priority: readonly ShellOverlay[] = [
   'raceEntry',
   'onboard',
   'menu',
+  'wheel',
   'arcade',
   'wallet',
   'stamps',
@@ -89,20 +92,21 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   const open: ShellOverlay[] = []
   if (state.racePaused) open.push('racePause')
   if (state.raceResult && !state.raceRunning) open.push('raceResult')
-  if (state.raceEntry && !state.raceRunning) open.push('raceEntry')
+  if (state.walking && state.raceEntry && !state.raceRunning) open.push('raceEntry')
   // The first-run welcome only appears while walking with nothing else open.
   if (state.onboard && !state.racePaused && !state.raceResult && !state.raceEntry) open.push('onboard')
   if (state.menu) open.push('menu')
+  if (state.walking && state.wheel) open.push('wheel')
   if (state.arcade) open.push('arcade')
-  if (state.wallet) open.push('wallet')
-  if (state.stamps) open.push('stamps')
-  if (state.club) open.push('club')
+  if (state.walking && state.wallet) open.push('wallet')
+  if (state.walking && state.stamps) open.push('stamps')
+  if (state.walking && state.club) open.push('club')
   if (state.pvp) open.push('pvp')
   else if (state.courtMenu) open.push('court')
-  if (state.nursing) open.push('nursing')
-  if (state.fishing) open.push('fishing')
-  if (state.shop) open.push('shop')
-  if (state.board) open.push('board')
+  if (state.walking && state.nursing) open.push('nursing')
+  if (state.walking && state.fishing) open.push('fishing')
+  if (state.walking && state.shop) open.push('shop')
+  if (state.walking && state.board) open.push('board')
   return open
 }
 
@@ -131,4 +135,12 @@ export function shellChrome(state: ShellState): ShellChrome {
     worldInput: walking && clear,
     raceHud: racing,
   }
+}
+
+export function canCompleteLobbyWalk(chrome: ShellChrome, studioOpen = false): boolean {
+  return chrome.lobby && !studioOpen
+}
+
+export function canOpenFishing(chrome: ShellChrome, options?: { closingWheel?: boolean }): boolean {
+  return chrome.lobby || (options?.closingWheel === true && chrome.city && chrome.overlay === 'wheel')
 }

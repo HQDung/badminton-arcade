@@ -4,6 +4,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
+import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -16,7 +17,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { loadCemeteryModel } from './cemeteryModels'
 import type { Scene } from '@babylonjs/core/scene'
-import type { BlockPattern } from './blockStyle'
+import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { copyFor, defaultLocale } from './i18n'
@@ -59,9 +60,109 @@ import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
   allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel, cemeteryColumbarium, cemeteryCross, cemeteryFences, cemeteryFloatEnd, cemeteryFloatStart, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryKeeper, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks, cemeteryPool, cemeteryRitualGraves, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
+  binPatrol,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
+
+type RibbonBatch = {
+  // Plain number arrays, exactly the arrays CreateBox hands the box path:
+  // positions and normals keep double precision through the merge, and tint()
+  // rounds colours and UV2 through a Float32Array, which the flush repeats.
+  positions: number[]
+  uvs: number[]
+  uv2: number[]
+  colors: number[]
+  indices: number[]
+  parts: number
+}
+
+const ribbonBatch = (): RibbonBatch => ({
+  positions: [],
+  uvs: [],
+  uv2: [],
+  colors: [],
+  indices: [],
+  parts: 0,
+})
+
+type RibbonPart = (hex: string, side: number, lift: number, w: number, h: number, d: number, along: number,
+  step: number, start: Quaternion, end: Quaternion, a: TrackSample, b: TrackSample) => void
+
+function makeRibbonDirect(scene: Scene, block: Block, deckInto: Mesh[], trimInto: Mesh[]) {
+  const template = block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain')
+  const boxPositions = template.getVerticesData('position')!.slice()
+  const boxUvs = template.getVerticesData('uv')!.slice()
+  const boxIndices = template.getIndices()!.slice()
+  const boxVertexCount = boxPositions.length / 3
+  const boxIndexCount = boxIndices.length
+  template.dispose()
+  const pattern = patternIndex('plain')
+  const deck = ribbonBatch()
+  const trim = ribbonBatch()
+  const local = new Vector3()
+  const from = new Vector3()
+  const to = new Vector3()
+  const warped = new Vector3()
+
+  const part: RibbonPart = (hex, side, lift, w, h, d, along, step, start, end, a, b) => {
+    const batch = hex === '#d3f65a' ? trim : deck
+    const color = Color3.FromHexString(hex)
+    const base = batch.parts * boxVertexCount
+    const { positions, colors, uvs, uv2 } = batch
+    for (let v = 0; v < boxVertexCount; v++) {
+      const px = boxPositions[v * 3] * w
+      const py = boxPositions[v * 3 + 1] * h
+      const pz = boxPositions[v * 3 + 2] * d
+      const t = 0.5 + (pz + along) / step
+      local.set(side + px, lift + py, 0)
+      local.applyRotationQuaternionToRef(start, from)
+      from.addInPlaceFromFloats(a.x, a.y, a.z)
+      local.applyRotationQuaternionToRef(end, to)
+      to.addInPlaceFromFloats(b.x, b.y, b.z)
+      Vector3.LerpToRef(from, to, t, warped)
+      const at = base + v
+      positions[at * 3] = warped.x
+      positions[at * 3 + 1] = warped.y
+      positions[at * 3 + 2] = warped.z
+      colors[at * 4] = color.r
+      colors[at * 4 + 1] = color.g
+      colors[at * 4 + 2] = color.b
+      colors[at * 4 + 3] = 1
+      uvs[at * 2] = boxUvs[v * 2]
+      uvs[at * 2 + 1] = boxUvs[v * 2 + 1]
+      uv2[at * 2] = pattern
+      uv2[at * 2 + 1] = 0
+    }
+    const indices = batch.indices
+    const indexBase = batch.parts * boxIndexCount
+    for (let i = 0; i < boxIndexCount; i++) indices[indexBase + i] = boxIndices[i] + base
+    batch.parts++
+  }
+
+  const flush = (batch: RibbonBatch, into: Mesh[]) => {
+    if (!batch.parts) return
+    const { positions, indices, uvs, uv2, colors } = batch
+    const normals: number[] = new Array(positions.length)
+    VertexData.ComputeNormals(positions, indices, normals)
+    const mesh = new Mesh('walkway block', scene)
+    mesh.setVerticesData('position', positions)
+    mesh.setVerticesData('normal', normals)
+    mesh.setVerticesData('uv', uvs)
+    mesh.setVerticesData('uv2', new Float32Array(uv2))
+    mesh.setVerticesData('color', new Float32Array(colors))
+    mesh.setIndices(indices)
+    into.push(mesh)
+  }
+
+  return {
+    part,
+    flush: () => {
+      flush(trim, trimInto)
+      flush(deck, deckInto)
+    },
+  }
+}
 
 // Scratch samples and quaternions for the per-frame drive loop: posing six
 // racers must not allocate.
@@ -152,9 +253,59 @@ const water = '#79c1cd'
 // Local heading axis of a deck segment: what the stunt roll turns about.
 const alongDeck = new Vector3(0, 0, 1)
 
-export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block,
+function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
+  const unit = CreateBoxVertexData({ size: 1 })
+  let data = ribbonBatch()
+  let normals: number[] = []
+  function flush() {
+    if (!into || !data.parts) return
+    const mesh = new Mesh('walkway block', scene)
+    mesh.setVerticesData('position', data.positions)
+    mesh.setVerticesData('normal', normals)
+    mesh.setVerticesData('uv', data.uvs)
+    mesh.setVerticesData('uv2', new Float32Array(data.uv2))
+    mesh.setVerticesData('color', new Float32Array(data.colors))
+    mesh.setIndices(data.indices)
+    into.push(mesh)
+    data = ribbonBatch()
+    normals = []
+  }
+  const meshBlock: Block = (...args) => {
+    flush()
+    return create(...args)
+  }
+  function block(hex: string, x: number, y: number, z: number, w: number, h: number, d: number, target?: Mesh[], pat?: BlockPattern): void {
+    if (!into || target) {
+      create(hex, x, y, z, w, h, d, target, pat)
+      return
+    }
+    const color = Color3.FromHexString(hex)
+    const pattern = patternIndex(pat ?? blockPattern(hex))
+    const base = data.positions.length / 3
+    const p = unit.positions!
+    const n = unit.normals!
+    const uv = unit.uvs!
+    const indices = unit.indices!
+    for (let i = 0; i < p.length; i += 3) {
+      data.positions.push(p[i] * (w || 1) + Math.fround(x), p[i + 1] * (h || 1) + Math.fround(y), p[i + 2] * (d || 1) + Math.fround(z))
+      normals.push(n[i], n[i + 1], n[i + 2])
+      data.colors.push(color.r, color.g, color.b, 1)
+      data.uv2.push(pattern, 0)
+    }
+    for (let i = 0; i < uv.length; i++) data.uvs.push(uv[i])
+    for (let i = 0; i < indices.length; i++) data.indices.push(base + indices[i])
+    data.parts++
+  }
+  return { block, meshBlock, flush }
+}
+
+export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, createBlock: Block,
   // Sets the opacity of the ocean surface plane (built in walkway.ts).
-  onSeaSurfaceAlpha?: (alpha: number) => void) {
+  onSeaSurfaceAlpha?: (alpha: number) => void,
+  // The batch `block` appends to when no destination is given: the ribbon
+  // pushes its prebuilt vertex batches there instead of thousands of boxes.
+  blockBatch?: Mesh[]) {
+  const { block, meshBlock, flush } = staticCityBlocks(scene, createBlock, blockBatch)
   const { paint } = geometry
   // Declared before the first person() call below: the interiors block that defines it
   // runs later, and a const there hit the temporal dead zone.
@@ -708,9 +859,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (let tier = 0; tier < 4; tier++) {
         block('#d0c7b4', cx, 7.36 + tier * 0.42, cemeteryChapel.z1 - 0.1, cw - tier * 3.0, 0.44, 0.5)
       }
-      const roofN = block('#7c6b57', cx, 7.5, cz - cd / 4, cw + 0.9, 0.28, cd / 2 + 0.6)
+      const roofN = meshBlock('#7c6b57', cx, 7.5, cz - cd / 4, cw + 0.9, 0.28, cd / 2 + 0.6)
       roofN.rotation.x = -0.36
-      const roofS = block('#6f5f4d', cx, 7.5, cz + cd / 4, cw + 0.9, 0.28, cd / 2 + 0.6)
+      const roofS = meshBlock('#6f5f4d', cx, 7.5, cz + cd / 4, cw + 0.9, 0.28, cd / 2 + 0.6)
       roofS.rotation.x = 0.36
       block('#5c4d3d', cx, 8.34, cz, cw + 1.0, 0.22, 0.3)
       block(bronze, cx, 9.06, cz, 0.16, 1.5, 0.16)
@@ -732,9 +883,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         block(marble, tx + side * (tw / 2 - 0.25), 1.5, northFace - 0.02, 0.28, 2.8, 0.24)
         block(marble, tx + side * 0.9, 2.86, northFace - 0.02, 0.34, 0.2, 0.24)
       }
-      const tRoofN = block('#7c6b57', tx, 2.9, tz - td / 4, tw + 0.5, 0.18, td / 2 + 0.4)
+      const tRoofN = meshBlock('#7c6b57', tx, 2.9, tz - td / 4, tw + 0.5, 0.18, td / 2 + 0.4)
       tRoofN.rotation.x = -0.4
-      const tRoofS = block('#6f5f4d', tx, 2.9, tz + td / 4, tw + 0.5, 0.18, td / 2 + 0.4)
+      const tRoofS = meshBlock('#6f5f4d', tx, 2.9, tz + td / 4, tw + 0.5, 0.18, td / 2 + 0.4)
       tRoofS.rotation.x = 0.4
       block(bronze, tx, 3.5, tz, 0.12, 0.6, 0.12)
       block(bronze, tx, 3.66, tz, 0.5, 0.1, 0.1)
@@ -754,7 +905,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         block('#b3ad9d', grave.x, 0.71, grave.z - 1.45, 0.5, 1.38, 0.3)
         block(marble, grave.x, 1.46, grave.z - 1.45, 0.62, 0.14, 0.4)
       } else {
-        const stoneMesh = block('#b9b3a2', grave.x, 0.55, grave.z - 1.45, 0.92, 0.98, 0.2)
+        const stoneMesh = meshBlock('#b9b3a2', grave.x, 0.55, grave.z - 1.45, 0.92, 0.98, 0.2)
         stoneMesh.rotation.x = lean
         block(marble, grave.x, 1.08, grave.z - 1.45, 1.04, 0.12, 0.28)
       }
@@ -797,7 +948,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (const lantern of cemeteryLanterns) {
         block('#23262a', lantern.x, 0.8, lantern.z, 0.09, 1.6, 0.09)
         block('#3a3d42', lantern.x, 1.6, lantern.z, 0.32, 0.08, 0.32)
-        const glass = block('#e9d3a2', lantern.x, 1.84, lantern.z, 0.32, 0.42, 0.32)
+        const glass = meshBlock('#e9d3a2', lantern.x, 1.84, lantern.z, 0.32, 0.42, 0.32)
         glass.material = glassMat
         block('#2a2d31', lantern.x, 2.08, lantern.z, 0.44, 0.08, 0.44)
         const flameMat = geometry.paint(`cemetery lantern flame ${lantern.x} ${lantern.z}`, '#ffd27a', 1.6)
@@ -845,7 +996,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const head = geometry.ball('cemetery angel head', sx, 2.78, sz, 0.3, 0.34, 0.3, angelMat, 12)
         head.isPickable = false
         for (const side of [-1, 1]) {
-          const wing = block('#d6cfbf', sx + side * 0.52, 2.1, sz - 0.14, 0.12, 1.0, 0.52)
+          const wing = meshBlock('#d6cfbf', sx + side * 0.52, 2.1, sz - 0.14, 0.12, 1.0, 0.52)
           wing.material = wingMat
           wing.rotation.z = side * 0.36
         }
@@ -1692,7 +1843,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     elders.push({ root, armL, armR, head, kind, yaw, phase, speed })
     return root
   }
-  const lamp = (x: number, z: number, y = 3.4) => block(lit, x, y, z, 0.34, 0.16, 0.34, windows)
+  const lamp = (x: number, z: number, y = 3.4) => meshBlock(lit, x, y, z, 0.34, 0.16, 0.34, windows)
 
   // Tạp hoá: shelves of goods, crates and a shopkeeper behind the counter.
   {
@@ -1872,7 +2023,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
   }
 
-  // Chị bán chè pushes her cart along the street; Bin loops around the north park.
+  // Chị bán chè pushes her cart along the street; Bin stretches his legs in
+  // the yard south of the arena tiers, inside his interaction bounds.
   {
     const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
     const cartWood = residentMat('#c98a4b')
@@ -1886,7 +2038,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       extra.push(mesh)
     }
   }
-  pathWalker(-68, 41, -64, 37, '#8fd0c0', '#3c4148', 0.8, 1.7)
+  pathWalker(binPatrol.x0, binPatrol.z0, binPatrol.x1, binPatrol.z1, '#8fd0c0', '#3c4148', 0.8, 1.7)
 
   // --- Binh Minh Grand Prix: floating ribbon, rails, girders, gantry and sector signs ---
   const gpStats = { slabs: 0, railParts: 0, coins: [] as number[] }
@@ -1916,6 +2068,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const length = trackLength()
     let slabs = 0
     let railParts = 0
+    const directRibbon = blockBatch === undefined ? undefined : makeRibbonDirect(scene, meshBlock, blockBatch, raceTrim)
     // Each slab is a true 3 m ribbon segment pitched along the deck, so the
     // road never bulges sideways into a building, tree or hedge on diagonals.
     const deckQuat = (yaw: number, pitch: number, roll = 0) =>
@@ -1933,7 +2086,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const start = deckQuat(a.yaw, pitchAt(s), rollAt(s))
       const end = deckQuat(b.yaw, pitchAt(s + step), rollAt(s + step))
       const part = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
-        const mesh = block(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
+        if (directRibbon) {
+          directRibbon.part(hex, side, lift, w, h, d, along, step, start, end, a, b)
+          return
+        }
+        const mesh = meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
         const positions = mesh.getVerticesData('position')!
         for (let i = 0; i < positions.length; i += 3) {
           const t = 0.5 + (positions[i + 2] + along) / step
@@ -1986,6 +2143,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       s += step
     }
+    flush()
+    if (directRibbon) directRibbon.flush()
     // No ground pillars anywhere: the girder ribbon floats over streets,
     // squares, the lake and the sea, leaving every walkway below clear.
     // The final approach is marked with short paired strips, not a second finish.
@@ -1995,7 +2154,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const quat = deckQuat(at.yaw, pitchAt(s))
       for (const side of [-1.95, 1.95]) {
         const off = new Vector3(side, 0.125, 0).applyRotationQuaternion(quat)
-        block('#ff6f8f', at.x + off.x, at.y + off.y, at.z + off.z, 0.22, 0.03, 1, undefined, 'plain').rotationQuaternion = quat
+        meshBlock('#ff6f8f', at.x + off.x, at.y + off.y, at.z + off.z, 0.22, 0.03, 1, undefined, 'plain').rotationQuaternion = quat
       }
     }
     const lineMarker = (s: number, name: string, accent: string) => {
@@ -2006,7 +2165,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         for (let row = 0; row < 2; row++) {
           const off = new Vector3((i - 5.5) * 0.4, 0.14, (row - 0.5) * 0.4).applyRotationQuaternion(surface)
           const color = (i + row) % 2 ? '#f4efe3' : '#13252a'
-          block(color, at.x + off.x, at.y + off.y, at.z + off.z, 0.4, 0.04, 0.4, undefined, 'plain').rotationQuaternion = surface
+          meshBlock(color, at.x + off.x, at.y + off.y, at.z + off.z, 0.4, 0.04, 0.4, undefined, 'plain').rotationQuaternion = surface
         }
       }
       const glow = paint(`gp ${name} glow`, accent, 0.75)
@@ -2048,7 +2207,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const lat = gridLats[i]
       const grid = (l: number, lift: number, w: number, h: number, d: number, along = 0) => {
         const off = new Vector3(l, lift, along).applyRotationQuaternion(quat)
-        block('#f4efe3', at.x + off.x, at.y + off.y, at.z + off.z, w, h, d).rotationQuaternion = quat
+        meshBlock('#f4efe3', at.x + off.x, at.y + off.y, at.z + off.z, w, h, d).rotationQuaternion = quat
       }
       for (const side of [-0.54, 0.54]) grid(lat + side, 0.106, 0.07, 0.012, 1.4)
       for (const front of [-0.7, 0.7]) grid(lat, 0.106, 1.15, 0.012, 0.07, front)
@@ -2066,7 +2225,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const gantryHalf = streetHalfWidth + 0.85
       const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
         const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
-        block(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
+        meshBlock(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
       }
       for (const side of [-gantryHalf, gantryHalf]) {
         gantry('#26343a', side, 2.45, 0.22, 4.9, 0.22)
@@ -2101,7 +2260,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const mark = pointAt(at)
         const tilt = deckQuat(mark.yaw, pitchAt(at), rollAt(at))
         const off = new Vector3(rock.lat, 0.135, 0).applyRotationQuaternion(tilt)
-        block('#ff7435', mark.x + off.x, mark.y + off.y, mark.z + off.z, 0.9, 0.025, 0.28, undefined, 'plain').rotationQuaternion = tilt
+        meshBlock('#ff7435', mark.x + off.x, mark.y + off.y, mark.z + off.z, 0.9, 0.025, 0.28, undefined, 'plain').rotationQuaternion = tilt
       }
     }
     // Coin pickups along the racing line; per-coin meshes so GP3 can hide collected ones.
@@ -2150,7 +2309,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let x = SEABED_RECT.x0 + 1.5; x < SEABED_RECT.x1; x += 2.2) {
       const span = bedD * (0.24 + 0.14 * Math.cos(x))
       const z = bedCz + Math.sin(x * 2.3) * (bedD - span - 2) / 2
-      block('#c6ae80', x, sandTop + 0.008, z, 0.27, 0.02, span, undefined, 'plain').rotation.y = Math.sin(x) * 0.06
+      meshBlock('#c6ae80', x, sandTop + 0.008, z, 0.27, 0.02, span, undefined, 'plain').rotation.y = Math.sin(x) * 0.06
     }
     // Stepped beach ramp: 1 m voxel steps from the seabed toe up to the
     // quay top (y=0 at the land edge), the corridor the climb-out deck
@@ -2176,14 +2335,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const x = SEABED_RECT.x0 + 2 + scatterRnd(i, 1) * (bedW - 4)
       const z = SEABED_RECT.z0 + 2 + scatterRnd(i, 2) * (bedD - 4)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.9)) continue
-      const rock = block(i % 3 ? '#8a8378' : '#6f6a61', x, sandTop + 0.22, z, 0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.6)
+      const rock = meshBlock(i % 3 ? '#8a8378' : '#6f6a61', x, sandTop + 0.22, z, 0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.6)
       rock.rotation.y = scatterRnd(i, 6) * Math.PI
     }
     for (let i = 0; i < 14; i++) {
       const x = SEABED_RECT.x0 + 3 + scatterRnd(i + 40, 1) * (bedW - 6)
       const z = SEABED_RECT.z0 + 3 + scatterRnd(i + 40, 2) * (bedD - 6)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.6)) continue
-      const shell = block(i % 2 ? '#f4efe3' : '#f2c4ce', x, sandTop + 0.05, z, 0.24, 0.09, 0.2)
+      const shell = meshBlock(i % 2 ? '#f4efe3' : '#f2c4ce', x, sandTop + 0.05, z, 0.24, 0.09, 0.2)
       shell.rotation.y = scatterRnd(i + 40, 3) * Math.PI
     }
     for (let i = 0; i < 6; i++) {
@@ -2192,7 +2351,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (!clearOfTrack(x, z, streetHalfWidth + 1.8)) continue
       block('#ff8c42', x, sandTop + 0.06, z, 0.3, 0.1, 0.3)
       for (const a of [0.4, 2.5, 4.6]) {
-        const arm = block('#ffa53c', x + Math.cos(a) * 0.34, sandTop + 0.05, z + Math.sin(a) * 0.34, 0.42, 0.08, 0.16)
+        const arm = meshBlock('#ffa53c', x + Math.cos(a) * 0.34, sandTop + 0.05, z + Math.sin(a) * 0.34, 0.42, 0.08, 0.16)
         arm.rotation.y = -a
       }
     }
@@ -2355,7 +2514,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       addPart(-1.5, 0.85, 0, 0.7, 0.65, 0.14, -0.45)
       addPart(1.5, 0.85, 0, 0.7, 0.65, 0.14, 0.45)
       for (let i = 0; i < 7; i++) {
-        const link = block('#565c64', 9.2 + i * 0.42, sandTop + 0.09, 56.6 - i * 0.16, 0.24, 0.12, 0.24)
+        const link = meshBlock('#565c64', 9.2 + i * 0.42, sandTop + 0.09, 56.6 - i * 0.16, 0.24, 0.12, 0.24)
         link.rotation.y = i * 0.8
       }
     }
@@ -2390,7 +2549,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       // Fallen column drums on the sand beside the platform.
       for (let i = 0; i < 3; i++) {
-        const drum = block(stoneDark, ruinX - 1 + i * 1.1, sandTop + 0.45, ruinZ + 4.6 - i * 0.5, 0.85, 0.85, 0.85)
+        const drum = meshBlock(stoneDark, ruinX - 1 + i * 1.1, sandTop + 0.45, ruinZ + 4.6 - i * 0.5, 0.85, 0.85, 0.85)
         drum.rotation.y = i * 0.7
       }
       // Glowing lantern blocks on the platform corners.
@@ -2487,16 +2646,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         uwGodrays.push(ray)
       }
     }
-    // Route validator at load: log every error and mark it with a red
-    // debug block so a bad spline edit is visible in-game, not just in
-    // tests. The shipped loop reports zero errors.
-    {
+    if (import.meta.env.DEV) {
       const errors = validateTrackPath(grandPrixPath, trackTerrain)
       if (errors.length) {
         console.warn(`Grand Prix track validation: ${errors.length} error(s)`)
         for (const e of errors.slice(0, 40)) {
           console.warn(`  ${e.message}`)
-          const marker = block('#ff2a2a', e.x, e.y + 0.5, e.z, 0.7, 0.7, 0.7)
+          const marker = meshBlock('#ff2a2a', e.x, e.y + 0.5, e.z, 0.7, 0.7, 0.7)
           marker.isPickable = false
         }
       }
@@ -2840,7 +2996,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#f0c8a0', x, 1.44, z, 0.4, 0.42, 0.38)
     block('#dcdcdc', x, 1.66, z, 0.44, 0.2, 0.42)
     block('#dcdcdc', x - 0.05, 1.55, z - 0.24, 0.3, 0.3, 0.24)
-    block('#f0c8a0', x + 0.42, 1.12, z - 0.06, 0.16, 0.62, 0.16).rotation.z = -0.85
+    meshBlock('#f0c8a0', x + 0.42, 1.12, z - 0.06, 0.16, 0.62, 0.16).rotation.z = -0.85
     block('#f0c8a0', x - 0.4, 0.95, z, 0.16, 0.5, 0.16)
     block('#7c5a3c', x - 0.46, 0.5, z + 0.06, 0.06, 1.0, 0.06)
     block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
@@ -2917,7 +3073,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const ringRZ = ringRX * (floorRZ / floorRX)
       for (let seg = 0; seg < 24; seg++) {
         const th = (seg / 24) * Math.PI * 2
-        const tick = block('#f4efe3', ellipseX(th, ringRX), 0.05, ellipseZ(th, ringRZ), segLen, 0.02, 0.18)
+        const tick = meshBlock('#f4efe3', ellipseX(th, ringRX), 0.05, ellipseZ(th, ringRZ), segLen, 0.02, 0.18)
         tick.rotation.y = ellipseYaw(th, ringRX, ringRZ)
       }
     }
@@ -2933,7 +3089,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const th = (deg * Math.PI) / 180
       const wx = ellipseX(th, 15)
       const wz = ellipseZ(th, 18.5)
-      const wall = block('#6d675e', wx, 0.3, wz, 2.1, 0.6, 0.5)
+      const wall = meshBlock('#6d675e', wx, 0.3, wz, 2.1, 0.6, 0.5)
       wall.rotation.y = ellipseYaw(th, 15, 18.5)
       block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
     }
@@ -2955,7 +3111,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           ellipseZ(th1, rz) - ellipseZ(th0, rz),
         ) * 0.94
         const thm = ((deg + 5) * Math.PI) / 180
-        const tier = block('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 1.3)
+        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 1.3)
         tier.rotation.y = ellipseYaw(thm, rx, rz)
       }
     }
@@ -2988,7 +3144,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const x = ellipseX(a, rx), z = ellipseZ(a, rz)
         const dx = ellipseX(b, rx) - x, dz = ellipseZ(b, rz) - z
         const dy = roofY(i + 1) - roofY(i)
-        const mesh = block(color, x + dx / 2, roofY(i) + dy / 2 - drop, z + dz / 2,
+        const mesh = meshBlock(color, x + dx / 2, roofY(i) + dy / 2 - drop, z + dz / 2,
           Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
         mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
       }
@@ -3018,11 +3174,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const ux = nx / nl
       const uz = nz / nl
       const aim = Math.atan2(nx, nz)
-      const head = block('#3c4148', lx + ux * 0.16, 8.1, lz + uz * 0.16, 1.7, 0.75, 0.24)
+      const head = meshBlock('#3c4148', lx + ux * 0.16, 8.1, lz + uz * 0.16, 1.7, 0.75, 0.24)
       head.rotation.y = aim
       for (let lamp = 0; lamp < 4; lamp++) {
         const off = -0.58 + lamp * 0.39
-        const bulb = block(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
+        const bulb = meshBlock(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
         bulb.rotation.y = aim
       }
     }
@@ -3118,6 +3274,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(leafMid, tree.x, 2.92 * s, tree.z, 1.65 * s, 0.66 * s, 1.65 * s)
     block(leafLight, tree.x, 3.45 * s, tree.z, 1.0 * s, 0.5 * s, 1.0 * s)
   }
+
+  flush()
 
   // --- Dynamic racers: the player and two residents race the Grand Prix loop ---
   const materials = new Map<string, StandardMaterial>()
@@ -3561,17 +3719,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
   rebuildRaceModelProps()
-  void loadRaceModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
-    if (scene.isDisposed || source !== 'forma') return
-    raceTemplates = templates
-    rebuildRaceModelProps()
-  }).catch(() => {})
-  void loadRacerModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
-    if (scene.isDisposed || source !== 'forma') return
-    racerTemplates = templates
-    for (const slot of racerSlots) populateRacerVisuals(slot)
-    rebuildGhostVisuals()
-  }).catch(() => {})
+  // Draw the procedural racers first so GLB parsing cannot hold up scene readiness.
+  scene.onAfterRenderObservable.addOnce(() => {
+    void loadRaceModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
+      if (scene.isDisposed || source !== 'forma') return
+      raceTemplates = templates
+      rebuildRaceModelProps()
+    }).catch(() => {})
+    void loadRacerModels(scene, raceModelsAbort.signal).then(({ templates, source }) => {
+      if (scene.isDisposed || source !== 'forma') return
+      racerTemplates = templates
+      for (const slot of racerSlots) populateRacerVisuals(slot)
+      rebuildGhostVisuals()
+    }).catch(() => {})
+  })
 
   // Race state.
   let raceMode: RaceMode = 'quick'

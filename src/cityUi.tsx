@@ -20,19 +20,7 @@ import {
   type ShopItem, type StampBook, type StampId, type Wallet,
 } from './cityGame'
 
-const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
-const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau']
-const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay', 'cu-an', 'cu-tap', 'cu-che'])
-
-// True when this stop's own action pill is supplied by CityUi; everywhere else
-// (nursing home, race track, the stroll-by neighbourhood stop, open street)
-// App renders the one context pill.
-export function cityStopHasAction(stop: CityStop | null): boolean {
-  // The cemetery only ever offers actions right at its objects (bowl, graves,
-  // bridge-head lantern), so it owns the bottom pill while the visitor is in
-  // the plot; the generic quest/quick pill stays out of the way.
-  return stop !== null && (shopStops.includes(stop) || activityStops.includes(stop) || npcStops.has(stop) || stop === 'nghia-trang')
-}
+import { shopStops, activityStops, npcStops } from './cityStops'
 
 type CityUiProps = {
   stop: CityStop | null
@@ -56,7 +44,7 @@ type CityUiProps = {
   text?: Copy
   /** The one top toast (App owns it so stamps, quests and stops share it). */
   onToast?: (text: string) => void
-  onStamp?: (id: StampId, quiet?: boolean) => void
+  onStamp?: (id: StampId, options?: { silent?: boolean }) => void
   /** A bowl of pho was eaten (stamp 'eat'). */
   onEat?: () => void
   onStamps?: () => void
@@ -77,13 +65,16 @@ type CityUiProps = {
   onUse?: (itemId: string) => void
   /** Plays one of the night's sound cues. */
   onSound?: (event: NightSound) => void
+  /** One-tap walk to the keeper for the cemetery night. */
+  onQuickPlay?: () => void
+  desktop?: boolean
 }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
-  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat, onNight, onTouch, onPlace, onSound, onUse,
+  text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, player, onIncense, onFloat, onNight, onTouch, onPlace, onSound, onUse, onQuickPlay, desktop = false,
 }: CityUiProps) {
   const [banner, setBanner] = useState(false)
   const [greet, setGreet] = useState(0)
@@ -155,6 +146,8 @@ export function CityUi({
   const dialogueRef = useRef<HTMLDivElement>(null)
   const smashRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  const kiteTimerRef = useRef<number | null>(null)
+  const busTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     // The cemetery has no entry banner: its distant cloud mantle and the
@@ -262,7 +255,7 @@ export function CityUi({
     keptRef.current = nightKeep(night)
     if (night.phase === 'won') {
       const xu = nightReward(night)
-      onAdvance('cemetery'); onFish(xu); onStamp?.('ghost', true)
+      onAdvance('cemetery'); onFish(xu); onStamp?.('ghost', { silent: true })
       notify(text.city.cemetery.night.won(xu))
       onSoundRef.current?.('dawn')
     } else {
@@ -300,6 +293,24 @@ export function CityUi({
     const id = window.setTimeout(() => setLocalToast(null), 1800)
     return () => window.clearTimeout(id)
   }, [localToast])
+
+  useEffect(() => {
+    if (visible) return
+    if (busTimerRef.current !== null) {
+      window.clearTimeout(busTimerRef.current)
+      busTimerRef.current = null
+    }
+    if (kiteTimerRef.current !== null) {
+      window.clearTimeout(kiteTimerRef.current)
+      kiteTimerRef.current = null
+      setKite(false)
+    }
+  }, [visible])
+
+  useEffect(() => () => {
+    if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
+    if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
+  }, [])
 
   useEffect(() => {
     if (!smash) return
@@ -412,12 +423,14 @@ export function CityUi({
       notify(text.city.toast.garden)
     } else if (stop === 'park') {
       onAdvance('kite'); setKite(true); onStamp?.('kite'); notify(text.city.toast.kite)
-      window.setTimeout(() => setKite(false), 3200)
+      if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
+      kiteTimerRef.current = window.setTimeout(() => { kiteTimerRef.current = null; setKite(false) }, 3200)
     } else if (stop === 'square') {
       onOverlay('board')
     } else if (stop === 'bus') {
       notify(text.city.toast.busWait)
-      window.setTimeout(() => notify(text.city.toast.busArrived), 3000)
+      if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
+      busTimerRef.current = window.setTimeout(() => { busTimerRef.current = null; notify(text.city.toast.busArrived) }, 3000)
     } else if (stop === 'san-khau') {
       setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
     } else if (stop === 'the-thao') {
@@ -616,20 +629,30 @@ export function CityUi({
       )}
       {pillOpen && stop === 'nghia-trang' && (() => {
         const action = nightAction()
-        return action && (
-          <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
-            data-hold={action.hold ? '' : undefined} style={action.hold ? { ['--hold' as string]: prayHold } : undefined}
-            disabled={action.disabled} aria-disabled={action.disabled}
-            onPointerDown={action.hold ? () => prayDown(graveAt) : undefined}
-            onPointerUp={action.hold ? prayUp : undefined}
-            onPointerLeave={action.hold ? prayUp : undefined}
-            onPointerCancel={action.hold ? prayUp : undefined}
-            onClick={(event) => {
-              // Keyboard activation (no pointer) completes the prayer at once, so it stays reachable.
-              if (!action.hold || event.detail === 0) action.run()
-            }}>
+        if (action) {
+          return (
+            <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
+              data-hold={action.hold ? '' : undefined} style={action.hold ? { ['--hold' as string]: prayHold } : undefined}
+              disabled={action.disabled} aria-disabled={action.disabled}
+              onPointerDown={action.hold ? () => prayDown(graveAt) : undefined}
+              onPointerUp={action.hold ? prayUp : undefined}
+              onPointerLeave={action.hold ? prayUp : undefined}
+              onPointerCancel={action.hold ? prayUp : undefined}
+              onClick={(event) => {
+                // Keyboard activation (no pointer) completes the prayer at once, so it stays reachable.
+                if (!action.hold || event.detail === 0) action.run()
+              }}>
+              <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
+              <span className="city-action-verb">{action.label}</span>
+            </button>
+          )
+        }
+        // Quick Play between the graves: one tap walks to the keeper so the
+        // night can start without hunting for the bridge.
+        return night && night.phase === 'idle' && !atKeeper && !keeperOpen && onQuickPlay && (
+          <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={onQuickPlay}>
             <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-            <span className="city-action-verb">{action.label}</span>
+            <span className="city-action-verb">{text.lobby.cemeteryPlay}</span>
           </button>
         )
       })()}
@@ -661,19 +684,23 @@ export function CityUi({
       )}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button" onClick={openStop}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{info.pill}</span>
-          <span className="city-action-place">{info.label}</span>
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{info.pill}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 
       {pillOpen && npcId && !talkTo && (
-        <button id="city-action-pill" className="action-pill" data-zone={zone} type="button"
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button"
           onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
-          <span className="city-zone-dot" data-zone={zone} aria-hidden="true" />
-          <span className="city-action-verb">{text.city.talk}</span>
-          <span className="city-action-place">{info.label}</span>
+          <span className="gta-prompt-main">
+            <span className="city-action-verb">{text.city.talk}</span>
+            <span className="city-action-place">{info.label}</span>
+          </span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
 

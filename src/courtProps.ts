@@ -1,8 +1,7 @@
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import { loadGlb } from './loadGlb'
 import postModel from './assets/court/architecture/gear-post.glb?url&no-inline'
 
 type Placement = { x: number; y: number; z: number; rotation?: number }
@@ -14,7 +13,7 @@ type CourtPropFallbacks = {
 export async function loadCourtProps(scene: Scene, fallback: CourtPropFallbacks, onLoaded: () => void) {
   if (scene.isDisposed) return
   async function replace(name: string, url: string, placements: Placement[], originals: Mesh[]) {
-    const asset = await LoadAssetContainerAsync(url, scene, { pluginExtension: '.glb' })
+    const asset = await loadGlb(scene, url)
     if (scene.isDisposed) {
       asset.dispose()
       return

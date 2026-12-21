@@ -1,9 +1,12 @@
 import { fishingMusic } from './fishingMusic'
+import type { AudioTimbre } from './fishPersonality'
 
 const masterVolume = 1.15
 
-export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
-  | 'tick' | 'urgent' | 'clear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
+export type FishingSound = 'waterPull' | 'waterExit' | 'waterReset' | 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
+  | 'tick' | 'urgent' | 'clear' | 'bossClear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop' | 'armor'
+
+export type StingerSound = 'pass' | 'fail' | 'stamp'
 
 export type RaceSound =
   | 'countdown'
@@ -246,13 +249,41 @@ export function makeCourtAudio() {
       layer('noise', at, 0.08, 2100, 720, 0.065)
       layer('tone', at, 0.085, 128, 55, 0.075)
     },
-    fishing(event: FishingSound, count = 0) {
+    fishing(event: FishingSound, count = 0, weight = 0.5, voicePitch = 1, timbre: AudioTimbre = 'bright') {
+      if (event === 'waterPull' || event === 'waterExit' || event === 'waterReset') {
+        if (context && muffleFilter) {
+          const frequency = muffleFilter.frequency
+          frequency.cancelScheduledValues(context.currentTime)
+          frequency.setValueAtTime(frequency.value, context.currentTime)
+          frequency.linearRampToValueAtTime(event === 'waterPull' ? 700 : event === 'waterExit' ? 12000 : muffled ? 550 : 20000, context.currentTime + .07)
+        }
+        if (event !== 'waterExit') return
+        event = 'splash'
+      }
       if (event === 'unlock') return unlock()
       if (event === 'musicOff') return setBacking(false)
       if (event === 'musicOn') return setBacking(true)
       if (event === 'cast') unlock()
       if (!context || muted) return
       const at = context.currentTime
+      const clampedWeight = Math.max(0, Math.min(1, weight))
+      const clampedVoice = Math.max(0.45, Math.min(1.65, voicePitch))
+      const pitch = (1.14 - 0.38 * clampedWeight) * clampedVoice
+      const timbreVoice = (startAt: number, dur: number, fromHz: number, toHz: number, gain: number) => {
+        if (timbre === 'deep') {
+          layer('tone', startAt, dur * 1.15, fromHz * 0.58, toHz * 0.52, gain * 0.85, 0.018)
+          layer('noise', startAt, dur * 0.75, 680, 240, gain * 0.42)
+        } else if (timbre === 'electric') {
+          layer('tone', startAt, dur * 0.48, fromHz * 1.08, toHz * 1.32, gain * 0.78)
+          layer('tone', startAt + 0.055, dur * 0.55, fromHz * 1.32, toHz * 0.9, gain * 0.62)
+        } else if (timbre === 'metallic') {
+          layer('tone', startAt, dur * 0.92, fromHz * 1.12, fromHz * 1.11, gain * 0.68)
+          layer('tone', startAt + 0.014, dur * 1.06, fromHz * 1.59, fromHz * 1.57, gain * 0.5)
+        } else {
+          layer('tone', startAt, dur * 0.86, fromHz, toHz * 1.06, gain * 0.82)
+          layer('tone', startAt + 0.036, dur * 0.68, fromHz * 1.5, toHz * 1.5, gain * 0.42)
+        }
+      }
       switch (event) {
         case 'cheer':
           cheer(at + 0.1, count)
@@ -262,11 +293,13 @@ export function makeCourtAudio() {
           layer('noise', at + 0.11, 0.11, 1900, 560, 0.075)
           break
         case 'bite':
-          layer('noise', at, 0.15, 1400, 480, 0.11)
-          layer('tone', at + 0.04, 0.19, 210, 490, 0.085)
+          layer('noise', at, 0.15 + 0.07 * clampedWeight, 1400 * pitch, 440 * pitch, 0.09 + 0.03 * clampedWeight)
+          timbreVoice(at + 0.025, 0.2, 220 * pitch, 480 * pitch, 0.075)
+          if (clampedWeight >= 0.55) layer('tone', at, 0.22, 130 * pitch, 62 * pitch, 0.05 + 0.05 * clampedWeight)
           break
         case 'thrash':
-          layer('noise', at, 0.23, 2400, 490, 0.15)
+          layer('noise', at, 0.2 + 0.08 * clampedWeight, 2200 * pitch, 440 * pitch, 0.12 + 0.04 * clampedWeight)
+          timbreVoice(at, 0.21, 180 * pitch, 95 * pitch, 0.07 + 0.03 * clampedWeight)
           break
         case 'steal':
           for (let i = 0; i < 5; i++) layer('tone', at + i * 0.09, 0.11, 740 - 90 * i, 430 - 60 * i, 0.075)
@@ -287,6 +320,25 @@ export function makeCourtAudio() {
             layer('tone', at + 0.12 + i * 0.095, 0.26, hz, hz, 0.065)
           }
           break
+        case 'bossClear': {
+          const step = timbre === 'deep' ? 0.105 : timbre === 'electric' ? 0.068 : 0.085
+          const scale = 0.78 + 0.35 * clampedVoice
+          layer('noise', at, 0.2, 2000 * pitch, 480 * pitch, 0.095)
+          timbreVoice(at, 0.24, 155 * pitch, 78 * pitch, 0.07 + 0.04 * clampedWeight)
+          for (const [i, hz] of [392, 523, 659, 784, 1046].entries()) {
+            const noteHz = hz * scale
+            if (timbre === 'metallic') {
+              layer('tone', at + 0.08 + i * step, 0.34, noteHz, noteHz * 1.414, 0.055)
+            } else if (timbre === 'electric') {
+              layer('tone', at + 0.08 + i * step, 0.18, noteHz * 0.96, noteHz * 1.12, 0.065)
+            } else if (timbre === 'deep') {
+              layer('tone', at + 0.08 + i * step, 0.38, noteHz * 0.75, noteHz * 0.75, 0.07)
+            } else {
+              layer('tone', at + 0.08 + i * step, 0.32, noteHz, noteHz * 1.01, 0.068)
+            }
+          }
+          break
+        }
         case 'timeout':
           layer('tone', at, 0.23, 392, 330, 0.065)
           layer('tone', at + 0.22, 0.38, 294, 196, 0.06)
@@ -324,16 +376,16 @@ export function makeCourtAudio() {
           layer('tone', at + 0.09, 0.17, 880, 1320, 0.065)
           break
         case 'lift':
-          layer('tone', at + 0.32, 0.24, 1046, 1568, 0.055)
-          layer('tone', at, 0.26, 350, 880, 0.07)
-          layer('noise', at + 0.19, 0.16, 1900, 700, 0.09)
+          layer('tone', at + 0.32, 0.24, 1046 * (0.85 + 0.2 * pitch), 1568 * (0.85 + 0.2 * pitch), 0.055)
+          layer('tone', at, 0.26 + 0.08 * weight, 350 * pitch, 880 * pitch, 0.07 + 0.04 * weight)
+          layer('noise', at + 0.16, 0.18 + 0.08 * weight, 1900, 620, 0.09 + 0.05 * weight)
           break
         case 'ratchet':
-          layer('tone', at, .062, 490, 830, .04, .008)
+          layer('tone', at, .062, 490 * pitch, 830 * pitch, .04, .008)
           layer('noise', at, .035, 2350, 850, .045)
           break
         case 'spool':
-          layer('noise', at, .045, 1550, 470, .04)
+          layer('noise', at, .045, 1550 * pitch, 470 * pitch, .04)
           break
         case 'slip':
           layer('noise', at, .18, 3100, 330, .08)
@@ -346,16 +398,20 @@ export function makeCourtAudio() {
           layer('tone', at, 0.27, 245, 870, 0.09, 0.04)
           break
         case 'splash':
-          layer('tone', at, 0.38, 830, 160, 0.09)
-          layer('noise', at + 0.38, 0.32, 2800, 420, 0.2)
-          layer('tone', at + 0.5, 0.18, 340, 105, 0.1)
+          layer('tone', at, 0.38 + 0.08 * weight, 830 * pitch, 145 * pitch, 0.09 + 0.04 * weight)
+          layer('noise', at + 0.38, 0.32 + 0.1 * weight, 2800 * pitch, 380 * pitch, 0.2 + 0.06 * weight)
+          layer('tone', at + 0.5, 0.18, 340 * pitch, 95 * pitch, 0.1 + 0.04 * weight)
           break
         case 'catch':
-          layer('tone', at, 0.12, 525, 735, 0.08)
-          layer('tone', at + 0.1, 0.16, 785, 1045, 0.075)
+          timbreVoice(at, 0.14, 480 * pitch, 680 * pitch, 0.068 + 0.02 * clampedWeight)
+          layer('tone', at + 0.09, 0.16, 720 * pitch, 960 * pitch, 0.06)
           break
         case 'miss':
           layer('noise', at, 0.12, 1200, 350, 0.065)
+          break
+        case 'armor':
+          layer('tone', at, 0.13, 1020, 410, 0.095)
+          layer('noise', at, 0.09, 3400, 1300, 0.075)
           break
       }
     },
@@ -521,6 +577,36 @@ export function makeCourtAudio() {
         case 'finish':
           cheer(at, Math.max(2, 7 - Math.max(1, param)))
           break
+      }
+    },
+    stinger(kind: StingerSound) {
+      if (!context || muted || context.state !== 'running') return
+      const at = context.currentTime
+      switch (kind) {
+        case 'pass': {
+          // Warm GTA-inspired synth swell (C major 9 arpeggio + sub pulse).
+          layer('tone', at, 0.55, 130.8, 130.8, 0.085, 0.025)
+          const notes = [261.6, 329.6, 392.0, 493.9, 587.3]
+          for (let i = 0; i < notes.length; i++) {
+            const hz = notes[i]
+            layer('tone', at + i * 0.055, 0.48 - i * 0.03, hz, hz * 1.005, 0.055, 0.015)
+          }
+          break
+        }
+        case 'stamp':
+          layer('tone', at, 0.22, 587.3, 587.3, 0.065, 0.008)
+          layer('tone', at + 0.09, 0.34, 880.0, 884.0, 0.072, 0.01)
+          break
+        case 'fail':
+          // Deep freeze-flash impact thud + low descending drop.
+          layer('tone', at, 0.42, 110.0, 42.0, 0.14, 0.008)
+          layer('noise', at, 0.32, 950, 210, 0.075, 0.01)
+          layer('tone', at + 0.14, 0.46, 220.0, 155.6, 0.075, 0.02)
+          break
+        default: {
+          const _exhaustive: never = kind
+          return _exhaustive
+        }
       }
     },
     setRaceRoll(speed: number, active: boolean, finalStretch = false) {

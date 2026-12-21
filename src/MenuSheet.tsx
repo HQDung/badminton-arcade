@@ -1,15 +1,22 @@
 import { useState } from 'react'
 import { Sheet } from './Sheet'
+import { LazyChunk } from './LazyChunk'
 import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
-import { ArcadeHome, type ArcadeHubView, type ArcadePage } from './ArcadeHub'
+import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
+import { GtaCityMap } from './GtaCityMap'
 import { CheckIcon, PlayIcon, StampIcon } from './icons'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
 import type { FullscreenState } from './fullscreen'
 import type { Copy, Locale } from './i18n'
+
+// The Arcade tab is the only screen that renders ArcadeHome, so its module
+// (and CSS) loads when the tab first opens instead of with the entry. LazyChunk
+// keeps a failed download to a retryable notice instead of a blank sheet.
+const loadArcadeHome = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeHome }))
 
 export type MenuTab = 'play' | 'city' | 'arcade' | 'settings'
 
@@ -25,6 +32,8 @@ export type MenuSheetProps = {
   /** Esc or Back: steps back one layer (an Arcade page, the 1v1 form) before closing. */
   onBack?: () => void
   onResume: () => void
+  xu?: number
+  stampsCount?: { earned: number; total: number }
   court?: Omit<CourtPaneProps, 'text'>
   city?: {
     player: () => Point
@@ -64,7 +73,7 @@ export type MenuSheetProps = {
   text: Copy
 }
 
-const tabsList: readonly MenuTab[] = ['play', 'city', 'arcade', 'settings']
+const tabsList: readonly MenuTab[] = ['city', 'play', 'arcade', 'settings']
 
 export function MenuSheet(p: MenuSheetProps) {
   const { text } = p
@@ -79,7 +88,7 @@ export function MenuSheet(p: MenuSheetProps) {
   const roomCode = roomKind === 'court' ? (p.court?.pvp.active ? p.court.pvp.roomCode : '')
     : roomKind ? p.arcade?.view.room?.code : ''
   const heading = roomKind ? roomHeading(roomKind, text, roomCode || undefined) : undefined
-  const title = heading ? heading.title : subPage ? (p.arcade?.view.title || text.settings.title) : p.tabs ? text.settings.title : text.menu.title
+  const title = heading ? heading.title : subPage ? (p.arcade?.view.title || text.settings.title) : p.tabs ? text.gta.pauseHeading : text.menu.title
   // The 1v1 room form/screen is a child layer too: Back (or Esc) leaves the
   // room and returns to the mode list instead of closing the whole Menu.
   const childLayer = !!subPage || (p.tabs && p.tab === 'play' && p.court?.step === 'pvp')
@@ -90,12 +99,24 @@ export function MenuSheet(p: MenuSheetProps) {
   // Inside a live room the room's own action (Ready) is the lime primary;
   // Resume only puts the sheet down, so it reads as a quiet secondary there.
   const roomLive = roomKind === 'court' ? !!p.court?.pvp.active : !!roomKind && !!p.arcade?.view.room
+  // Held in a local so the retryable lazy section below can read it from its
+  // render callback.
+  const arcade = p.arcade
   return (
     <Sheet open={p.open} onClose={p.onClose} onCancel={p.onBack ?? p.onClose}
       onBack={childLayer ? (p.onBack ?? p.onClose) : undefined} title={title}
-      badge={heading?.badge}
+      badge={heading?.badge ?? (p.tabs && !subPage && p.xu !== undefined ? (
+        <span className="gta-pause-stats">
+          <span className="gta-pause-xu">{p.xu.toLocaleString()} {'Xu'}</span>
+          {p.stampsCount && (
+            <span className="gta-pause-stamps" aria-label={text.gta.starsAria(p.stampsCount.earned, p.stampsCount.total)}>
+              ★ {p.stampsCount.earned}/{p.stampsCount.total}
+            </span>
+          )}
+        </span>
+      ) : undefined)}
       backLabel={text.menu.back} closeLabel={p.tabs ? text.settings.close : text.menu.back}
-      placement="center" className="menu-sheet">
+      placement="center" className="menu-sheet gta-pause-sheet">
       {p.tabs && (
         <div className="menu-tabs" role="tablist" aria-label={text.menu.tabsAria}>
           {tabsList.map((id) => (
@@ -113,8 +134,10 @@ export function MenuSheet(p: MenuSheetProps) {
             onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
             stamps={p.city.stamps} onStamps={p.city.onStamps} />
         )}
-        {p.tabs && p.tab === 'arcade' && p.arcade && (
-          <ArcadeHome arcade={p.arcade.view} keys={p.arcade.keys} text={text} onOpen={p.arcade.onOpen} />
+        {p.tabs && p.tab === 'arcade' && arcade && (
+          <LazyChunk load={loadArcadeHome} fallback={<p>{text.arcade.loading}</p>} text={text}>
+            {(ArcadeHome) => <ArcadeHome arcade={arcade.view} keys={arcade.keys} text={text} onOpen={arcade.onOpen} />}
+          </LazyChunk>
         )}
         {p.tabs && p.tab === 'settings' && p.settings && <SettingsPane s={p.settings} text={text} />}
       </div>
@@ -122,6 +145,12 @@ export function MenuSheet(p: MenuSheetProps) {
         <button type="button" className={`${roomLive ? 'mode-secondary' : 'primary'} menu-resume`} onClick={p.onResume}>
           {text.settings.resume}
         </button>
+      )}
+      {p.tabs && (
+        <div className="gta-pause-foot" aria-hidden="true">
+          <span>{text.gta.tapBlipHint}</span>
+          <span>{text.gta.resumeHint}</span>
+        </div>
       )}
     </Sheet>
   )
@@ -139,7 +168,8 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, st
   onStamps: () => void
 }) {
   // Distances are measured once each time the pane mounts (i.e. when the tab opens).
-  const [rows] = useState(() => cityMapRows(player(), quest))
+  const [playerPos] = useState(() => player())
+  const [rows] = useState(() => cityMapRows(playerPos, quest))
   const target = questTargetStop(quest)
   const map = text.city.map
   const total = stampIds.length
@@ -147,6 +177,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, st
   const questTotal = 8
   return (
     <div className="city-map">
+      <GtaCityMap player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} text={text} />
       <div className="city-map-pins">
         <button type="button" className="city-map-pin" onClick={onCourt}>
           <span className="city-zone-dot" data-zone="sport" aria-hidden="true" />{map.pinCourt}

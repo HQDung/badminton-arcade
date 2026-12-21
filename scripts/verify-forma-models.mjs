@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -118,6 +119,16 @@ async function inspect(path, spec, name) {
 try {
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
+    if (name === 'fishing/lagoon') {
+      const rigBytes = await readFile(join(repoAssets, 'fishing/lagoon.rig.json'))
+      const rig = JSON.parse(rigBytes)
+      const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+      assert.equal(digest(await readFile(join(assets, name + '.glb'))), rig.glbSha256)
+      assert.equal(digest(await readFile(join(repoAssets, 'fishing/forma/lagoon.forma'))), rig.formaSha256)
+      assert.equal(digest(rigBytes), spec.rigSha256)
+      assert.equal(spec.glbSha256, rig.glbSha256)
+      assert.equal(spec.formaSha256, rig.formaSha256)
+    }
     const result = await inspect(join(assets, name + '.glb'), spec, name)
     if (reference && previousModels.includes(name)) {
       const old = await inspect(join(reference, name + '.glb'), spec, name)

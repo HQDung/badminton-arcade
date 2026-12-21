@@ -146,7 +146,7 @@ it('freezes the stage clock and frenzy while aim, catches and motion continue', 
 })
 
 it('holds both fish coordinates, thaws smoothly and only slows a boss', () => {
-  const run = stage(15)
+  const run = stage(17)
   run.started = true
   stepFishing(run, 1370)
   const before = run.fish.filter(f => f.species).map(f => [f.x, f.y])
@@ -157,8 +157,8 @@ it('holds both fish coordinates, thaws smoothly and only slows a boss', () => {
   expect(run.elapsed).toBe(5370)
   stepFishing(run, 10)
   expect(Math.abs(run.fish[0].x - before[0][0])).toBeLessThan(6)
-  const slow = stage(21)
-  const normal = stage(21)
+  const slow = stage(20)
+  const normal = stage(20)
   slow.started = normal.started = true
   slow.slots[0] = 'fishFreeze'
   usePower(slow, 0)
@@ -168,7 +168,7 @@ it('holds both fish coordinates, thaws smoothly and only slows a boss', () => {
 })
 
 it('spends magnet charges on exactly the next two casts, including recalls', () => {
-  const run = stage(12)
+  const run = stage(14)
   const fish = run.fish[0]
   const base = hookRadius(run, fish, 0)
   run.started = true
@@ -183,7 +183,7 @@ it('spends magnet charges on exactly the next two casts, including recalls', () 
 })
 
 it('triples the reel distance mid-pull and expires after five seconds', () => {
-  const run = stage(12)
+  const run = stage(14)
   run.started = true
   run.slots[0] = 'turbo'
   run.phase = 'reel'

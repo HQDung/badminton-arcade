@@ -95,7 +95,11 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 
 ### Sunset Catch Voxel
 
-Các màn 17–100 dùng 52 model do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 21 loài, 21 boss và 10 vật phẩm. `voyage.glb` có 1.518.892 byte và 28.714 tam giác. kiểm tra ngày 2026-12-14. Nguồn gồm 13 hàng × 4 cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
+Các màn 17–120 dùng 62 model gốc do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 26 loài, 26 boss và 10 vật phẩm (ô `0..51` từ tuyến 100 màn và ô `52..61` của Pha 5A cho 5 vùng cuối `101–120`). `voyage.glb` có `1.695.400` byte và `32.412` tam giác (`+3.698` tam giác cho ô `52..61`), kiểm tra và duyệt bản `v27` ngày `2026-12-18` (nguồn gốc nội bộ Badminton Arcade do Arcade 3D Artist dựng và Arcade Design duyệt, không dùng tài sản ngoài). Nguồn gồm `16` hàng × `4` cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
+
+- **5 vùng cuối (`src/assets/fishing/phase5a/`, duyệt `v27` ngày `2026-12-18`):**
+  - 5 bộ cảnh tách lớp `volcanic`, `clockwork`, `mirage`, `maelstrom`, `starlight` (`sky.png`, `far.png`, `water.png`, `bottom.png`, `underwater.png`, `effect-0.png`, `effect-1.png`, nguồn `v13`).
+  - Atlas 2D dự phòng khi lỗi/mất WebGL `fallback.png` (`7.406` B, `64×240` cho 10 ô `52..61` × 2 tư thế) và bảng tọa độ mốc `anchors.json` (`1.268` B, nguồn `v16`).
 
 Sunset Catch dùng 16 model gốc của dự án trong `src/assets/fishing/forma/lagoon.forma`. Bản đóng gói `lagoon.glb` có 348.608 byte và 6.340 tam giác, kiểm tra ngày 2026-12-13. Camera trực giao đọc 4 hàng × 4 cột, các tâm cách nhau 4 đơn vị. Tên vật liệu xác định khớp chuyển động trong `src/lagoon.ts`.
 

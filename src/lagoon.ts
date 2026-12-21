@@ -1,3 +1,4 @@
+import { bakeCabinV7 } from './cabinV7'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
@@ -9,7 +10,8 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Scene } from '@babylonjs/core/scene'
-import { loadGlb } from './loadGlb'
+import { createFishRigRuntime, resolveFishRig, type FishRigRuntime, type FishRigTable, type RigPrimitive } from './fishRig'
+import { fetchGlb, loadGlb } from './loadGlb'
 import { voyageColumn } from './lagoon.hot'
 import voyageUrl from './assets/fishing/voyage.glb?url'
 import { cells } from './assets/fishing/voyage.json'
@@ -24,19 +26,23 @@ function lagoonGeometry() {
   const normals: number[] = []
   const colors: number[] = []
   const indices: number[] = []
+  const segments: number[] = []
   function append(p: ArrayLike<number>, n: ArrayLike<number>, ids: ArrayLike<number>,
-    r: number, g: number, b: number, joint: number, x = 0, y = 0, z = 0) {
+    r: number, g: number, b: number, joint: number | ((id: number) => number), x = 0, y = 0, z = 0, assignment?: readonly number[]) {
     const used = new Map<number, number>()
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i]
-      let vertex = used.get(id)
+      const segment=assignment?.[Math.floor(i/3)] ?? 0
+      const key=id*48+segment
+      let vertex = used.get(key)
       if (vertex === undefined) {
         vertex = positions.length / 3
-        used.set(id, vertex)
+        used.set(key, vertex)
+        segments.push(segment)
         const j = id * 3
         positions.push(p[j] + x, p[j + 1] + y, p[j + 2] + z)
         normals.push(n[j], n[j + 1], n[j + 2])
-        colors.push(r, g, b, joint)
+        colors.push(r, g, b, typeof joint === 'function' ? joint(id) : joint)
       }
       indices.push(vertex)
     }
@@ -50,6 +56,7 @@ function lagoonGeometry() {
     data.colors = colors
     data.indices = indices
     data.applyToMesh(mesh)
+    mesh.setVerticesData('fishSegment', segments, false, 1)
     mesh.material = material
     mesh.isPickable = false
     mesh.freezeWorldMatrix()
@@ -80,22 +87,107 @@ export function blockSchool(scene: Scene, material: ShaderMaterial) {
 }
 
 const joints: Record<string, number> = {
-  tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11,
+  tail: 1, fin: 2, lid: 3, spark: 4, hands: 5, arms: 6, eyes: 7, disco: 8, midnight: 9, pearl: 9, wing: 10, pincer: 11, valve: 12,
 }
 
-export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal, url = lagoonUrl) {
-  const asset = await loadGlb(scene, url, signal)
+function coordKey(p: ArrayLike<number>, id: number) {
+  const j = id * 3
+  return `${Math.round(p[j] * 1e5)},${Math.round(p[j + 1] * 1e5)},${Math.round(p[j + 2] * 1e5)}`
+}
+
+// Group cell 61 tentacles by connected components sorted by root X into 4 left-to-right pairs (16..19).
+function mapKrakenArmPairs(asset: Awaited<ReturnType<typeof loadGlb>>) {
+  const adj = new Map<string, Set<string>>()
+  const xByKey = new Map<string, { sum: number; count: number }>()
+  const cx = 4 * (61 % 4)
+  const cy = -4 * Math.floor(61 / 4)
+  for (const part of asset.meshes) {
+    if (!part.getTotalVertices()) continue
+    const surface = part.material as PBRMaterial
+    if (!surface.name.startsWith('arms')) continue
+    const pos = part.getVerticesData('position')!
+    const ids = part.getIndices()!
+    for (let i = 0; i < ids.length; i += 3) {
+      const a = ids[i], b = ids[i + 1], c = ids[i + 2]
+      const cellA = Math.round(pos[a * 3] / 4) - Math.round(pos[a * 3 + 1] / 4) * 4
+      if (cellA !== 61) continue
+      const ks = [coordKey(pos, a), coordKey(pos, b), coordKey(pos, c)]
+      const vs = [a, b, c]
+      for (let u = 0; u < 3; u++) {
+        let set = adj.get(ks[u])
+        if (!set) adj.set(ks[u], set = new Set())
+        for (let w = 0; w < 3; w++) if (u !== w) set.add(ks[w])
+        const localY = pos[vs[u] * 3 + 1] - cy
+        if (Math.abs(localY + 0.12) < 0.25) {
+          const entry = xByKey.get(ks[u]) ?? { sum: 0, count: 0 }
+          entry.sum += pos[vs[u] * 3] - cx
+          entry.count++
+          xByKey.set(ks[u], entry)
+        }
+      }
+    }
+  }
+  const compOf = new Map<string, number>()
+  const comps: { rootX: number; id: number }[] = []
+  for (const start of adj.keys()) {
+    if (compOf.has(start)) continue
+    const id = comps.length
+    const queue = [start]
+    compOf.set(start, id)
+    let sum = 0, count = 0
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head]
+      const rx = xByKey.get(cur)
+      if (rx) { sum += rx.sum; count += rx.count }
+      for (const next of adj.get(cur) ?? []) {
+        if (!compOf.has(next)) {
+          compOf.set(next, id)
+          queue.push(next)
+        }
+      }
+    }
+    comps.push({ rootX: count ? sum / count : 0, id })
+  }
+  comps.sort((a, b) => a.rootX - b.rootX)
+  const pairOfComp = new Map<number, number>()
+  comps.forEach((c, rank) => pairOfComp.set(c.id, 16 + Math.min(3, Math.floor(rank / 2))))
+  const keyToPair = new Map<string, number>()
+  for (const [key, cid] of compOf) keyToPair.set(key, pairOfComp.get(cid) ?? 6)
+  return keyToPair
+}
+
+export async function loadSchool(scene: Scene, material: ShaderMaterial, signal: AbortSignal, url = lagoonUrl, rigSource?: {table:FishRigTable;forma:string}) {
+  const bytes=rigSource ? await fetchGlb(url,signal) : undefined
+  const asset = await loadGlb(scene, url, signal, bytes)
   try {
     if (signal.aborted || scene.isDisposed) return null
     const batch = lagoonGeometry()
+    const primitives:RigPrimitive[]=[]
+    const keys=new Map<Mesh,string>()
+    for (const part of asset.meshes) {
+      if (!part.getTotalVertices()) continue
+      const pointers=part._internalMetadata?.gltf?.pointers as string[] | undefined
+      const pointer=pointers?.find(p=>/^\/meshes\/\d+\/primitives\/\d+$/.test(p))
+      if (!pointer) continue
+      const fields=pointer.split('/')
+      primitives.push({mesh:Number(fields[2]),primitive:Number(fields[4]),material:part.material!.name,positions:part.getVerticesData('position')!,indices:part.getIndices()!})
+      keys.set(part as Mesh, fields[2]+'/'+fields[4])
+    }
+    const rig=rigSource && bytes && primitives.length===asset.meshes.filter(p=>p.getTotalVertices()).length
+      ? await resolveFishRig(rigSource.table,bytes,rigSource.forma,primitives) : null
+    if (rig) {
+      material.setDefine('FISH_RIG',true)
+
+    }
     for (const part of asset.meshes) {
       if (!part.getTotalVertices()) continue
       const surface = part.material as PBRMaterial
       const color = surface.albedoColor
       batch.append(part.getVerticesData('position')!, part.getVerticesData('normal')!, part.getIndices()!,
-        color.r, color.g, color.b, joints[surface.name.split(' ')[0]] ?? 0)
+        color.r, color.g, color.b, joints[surface.name.split(' ')[0]] ?? 0, 0, 0, 0, rig?.triangles.get(keys.get(part as Mesh) ?? ''))
     }
     const mesh = batch.build(scene, material)
+    if (rig) mesh.metadata={fishRig:rig}
     // Reuse the GLTF loader's winding convention in our right-handed scene.
     mesh.sideOrientation = Material.CounterClockWiseSideOrientation
     return mesh
@@ -110,12 +202,32 @@ export async function loadVoyage(scene: Scene, material: ShaderMaterial, signal:
   const asset = await loadGlb(scene, voyageUrl, signal)
   try {
     if (signal.aborted || scene.isDisposed) return null
+    const seamMats = Array.from({ length: cells.length }, () => new Map<string, Set<string>>())
+    for (const part of asset.meshes) {
+      if (!part.getTotalVertices()) continue
+      const surface = part.material as PBRMaterial
+      const positions = part.getVerticesData('position')!
+      const indices = part.getIndices()!
+      for (let i = 0; i < indices.length; i++) {
+        const index = indices[i]
+        const cell = Math.round(positions[index * 3] / 4) - Math.round(positions[index * 3 + 1] / 4) * 4
+        if (cell < 52 || cell >= cells.length) continue
+        const key = coordKey(positions, index)
+        let set = seamMats[cell].get(key)
+        if (!set) seamMats[cell].set(key, set = new Set())
+        set.add(surface.name)
+      }
+    }
+    const krakenArms = mapKrakenArmPairs(asset)
     const batches = cells.map(() => lagoonGeometry())
     for (const part of asset.meshes) {
       if (!part.getTotalVertices()) continue
       const surface = part.material as PBRMaterial
       const { r, g, b } = surface.albedoColor
-      const joint = joints[surface.name.split(' ')[0]] ?? 0
+      const matPrefix = surface.name.split(' ')[0]
+      const baseJoint = surface.name === 'gear copper' ? 13
+        : surface.name === 'gear silver' ? 14
+        : (joints[matPrefix] ?? 0)
       const positions = part.getVerticesData('position')!
       const normals = part.getVerticesData('normal')!
       const groups = new Map<number, number[]>()
@@ -130,8 +242,20 @@ export async function loadVoyage(scene: Scene, material: ShaderMaterial, signal:
         if (!group) groups.set(cell, group = [])
         group.push(index)
       }
-      for (const [cell, indices] of groups) {
-        batches[cell].append(positions, normals, indices, r, g, b, joint, -4 * (cell % 4), 4 * Math.floor(cell / 4))
+      for (const [cell, cellIndices] of groups) {
+        const cellJoint = cell === 61 && surface.name === 'snow' ? 15 : baseJoint
+        const lockSeam = cell >= 52 && (cellJoint === 1 || cellJoint === 2 || cellJoint === 6 || cellJoint === 10)
+        const useArmsMap = cell === 61 && matPrefix === 'arms'
+        const seam = lockSeam ? seamMats[cell] : null
+        const jointFor = seam || useArmsMap
+          ? (id: number) => {
+            const key = coordKey(positions, id)
+            if (seam && (seam.get(key)?.size ?? 0) >= 2) return 0
+            if (useArmsMap) return krakenArms.get(key) ?? cellJoint
+            return cellJoint
+          }
+          : cellJoint
+        batches[cell].append(positions, normals, cellIndices, r, g, b, jointFor, -4 * (cell % 4), 4 * Math.floor(cell / 4))
       }
     }
     const models = new Map<string, Mesh>()
@@ -175,7 +299,8 @@ export function configureLagoon(scene: Scene, gear = false) {
   scene.activeCamera = camera
   const material = new ShaderMaterial('Sunset lacquer', scene, lagoonShader, {
     defines: gear ? ['#define GEAR_ATLAS'] : [],
-    attributes: ['position', 'normal', 'color'], uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick'],
+    attributes: ['position', 'normal', 'color', 'fishSegment'],
+    uniforms: ['worldViewProjection', 'world', 'clock', 'night', 'struggle', 'clampClaws', 'tailFlick', 'bossStyle', 'valveHeat', 'gearStep', 'platesLeft', 'sailLift', 'armSpread', 'rigPivotAngles', 'rigAxisParents', 'rigRoots'],
   })
   return material
 }
@@ -218,6 +343,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
     if (signal.aborted) return
     let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
     if (signal.aborted) return
+    const cabinModelLoaded = !!mesh
     if (!mesh) {
       const batch = lagoonGeometry()
       for (let i = 0; i < 25; i++) {
@@ -289,19 +415,22 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
       mesh = batch.build(scene, material)
     }
     await material.forceCompilationAsync(mesh)
-    if (signal.aborted) return
+    if (signal.aborted || pass.lost) return
     const atlas = document.createElement('canvas')
     atlas.width = 512
     atlas.height = 8 * 128
     const ctx = atlas.getContext('2d')!
     for (let row = 0; row < 7; row += 5) {
+      if (signal.aborted || pass.lost) return
       scene.activeCamera!.orthoTop = 8 - row * 4
       scene.activeCamera!.orthoBottom = -12 - row * 4
       scene.render(false)
       ctx.drawImage(pass.canvas, 0, row * 128)
     }
+    if (signal.aborted || pass.lost) return
     pass.updated = -Infinity
     pass.scene.render(false)
+    if (cabinModelLoaded) await bakeCabinV7(atlas, signal).catch(() => undefined)
     bakeTractorLight(ctx)
     ctx.drawImage(pass.canvas, 0, 0, 128, 128, 256, 7 * 128, 128, 128)
     return atlas
@@ -310,7 +439,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
   }
 }
 
-export function createLagoon() {
+export function createLagoon(onRestore?: () => void) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 640
@@ -323,12 +452,34 @@ export function createLagoon() {
     const scene = new Scene(engine)
     const material = configureLagoon(scene)
     const abort = new AbortController()
+    const idleCanvas=document.createElement('canvas');idleCanvas.width=512;idleCanvas.height=640
+    const activeCanvas=document.createElement('canvas');activeCanvas.width=activeCanvas.height=128
     let models: Map<string, Mesh> | null = null
     let loading = false
-    let current: FishingRun
-    const pass = {
-      atlas: undefined as HTMLCanvasElement | undefined,
-      voyage: null as FishingRun | null,
+    let current: FishingRun | undefined
+    const pass: {
+      fishRig?: FishRigRuntime
+      atlas: HTMLCanvasElement | undefined
+      voyage: FishingRun | null
+      onRestore?: () => void
+      select(run: FishingRun): void
+      canvas: HTMLCanvasElement
+      scene: Scene
+      material: ShaderMaterial
+      mesh: Mesh
+      assetFailed?: boolean
+      loaded: boolean
+      ready: boolean
+      lost: boolean
+      updated: number
+      night: boolean
+      struggle: boolean
+      poseKey: number
+      dispose(): void
+    } = {
+      atlas: undefined,
+      voyage: null,
+      onRestore,
       select(run: FishingRun) {
         current = run
         pass.voyage = null
@@ -339,29 +490,55 @@ export function createLagoon() {
         } else if (run.voyage && !loading) {
           loading = true
           void loadVoyage(scene, material, abort.signal).then(result => {
-            if (!result || abort.signal.aborted) return
+            if (abort.signal.aborted) return
+            if (!result) { pass.assetFailed = true; return }
             models = result
-            pass.select(current)
-          }).catch(() => { loading = false })
+            if (current) pass.select(current)
+          }).catch(() => { loading = false; pass.assetFailed = true })
         }
       },
-      canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false,
-      lost: false, updated: -Infinity, night: false, struggle: false,
+      canvas, scene, material, mesh: blockSchool(scene, material), loaded: false, ready: false, assetFailed: false,
+      lost: false, updated: -Infinity, night: false, struggle: false, poseKey: -1,
       dispose() {
+        pass.onRestore = undefined
+        lostObs.remove()
+        restoredObs.remove()
         abort.abort()
         scene.dispose()
         engine.dispose()
       },
     }
-    engine.onContextLostObservable.add(() => { pass.lost = true })
-    engine.onContextRestoredObservable.add(() => { pass.lost = false; pass.updated = -Infinity })
-    void loadSchool(scene, material, abort.signal).then(mesh => {
-      if (!mesh || abort.signal.aborted) return
+    const lostObs = engine.onContextLostObservable.add(() => {
+      pass.lost = true
+      pass.ready = false
+      pass.updated = -Infinity
+    })
+    const restoredObs = engine.onContextRestoredObservable.add(() => {
+      pass.lost = false
+      pass.ready = false
+      pass.updated = -Infinity
+      pass.poseKey = -1
+      if (current) pass.select(current)
+      pass.onRestore?.()
+    })
+    const rigModules=import.meta.glob('./assets/fishing/lagoon.rig.json', {import:'default'})
+    const rigModule=rigModules['./assets/fishing/lagoon.rig.json']
+    void (async () => {
+      if (!rigModule) return loadSchool(scene,material,abort.signal)
+      try {
+        const table=await rigModule() as FishRigTable
+        const {default:forma}=await import('./assets/fishing/forma/lagoon.forma?raw')
+        return await loadSchool(scene,material,abort.signal,lagoonUrl,{table,forma})
+      } catch { return loadSchool(scene,material,abort.signal) }
+    })().then(mesh => {
+      if (abort.signal.aborted) return
+      if (!mesh) { pass.assetFailed = true; return }
       pass.mesh.dispose()
       pass.mesh = mesh
+      if (mesh.metadata?.fishRig) pass.fishRig=createFishRigRuntime(mesh.metadata.fishRig,idleCanvas,activeCanvas)
       pass.loaded = true
       pass.updated = -Infinity
-    }).catch(() => { /* Keep the procedural school and Canvas items. */ })
+    }).catch(() => { pass.assetFailed = true })
     return pass
   } catch (error) {
     engine.dispose()

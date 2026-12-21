@@ -4,8 +4,6 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
-import { GLTFLoaderAnimationStartMode } from '@babylonjs/loaders/glTF/glTFFileLoader'
-import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 
 export function embeddedCharacter(encoded?: string) {
   let bytes: Promise<Uint8Array> | undefined
@@ -19,6 +17,12 @@ export function embeddedCharacter(encoded?: string) {
   return async (scene: Scene) => {
     const data = await (bytes ??= decode())
     if (scene.isDisposed) throw new Error('Scene closed')
+    // The glTF loader stays off the court/lobby load path until a licensed
+    // character model is actually requested.
+    const [{ GLTFLoaderAnimationStartMode }] = await Promise.all([
+      import('@babylonjs/loaders/glTF/glTFFileLoader'),
+      import('@babylonjs/loaders/glTF/2.0/glTFLoader'),
+    ])
     const body = await LoadAssetContainerAsync(data, scene, {
       pluginExtension: '.glb',
       pluginOptions: { gltf: { animationStartMode: GLTFLoaderAnimationStartMode.NONE } },
