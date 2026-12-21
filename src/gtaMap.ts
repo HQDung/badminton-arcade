@@ -3,6 +3,7 @@
 // Zero DOM, React, or Babylon imports.
 import { ARENA, grandPrixPath, pointAt, trackLength } from './grandPrix'
 import {
+  cemeteryIsland,
   cityBackLane,
   cityBridge,
   cityBuildingFootprints,
@@ -37,9 +38,9 @@ export type ProjectedPose = { x: number; y: number; angleDeg: number }
 export type RadarPose = { x: number; z: number; yaw: number; cameraYaw: number }
 
 export const CITY_WORLD_BOUNDS: Rect = {
-  x0: -174,
+  x0: -178,
   x1: 42,
-  z0: -14,
+  z0: -60,
   z1: 82,
 }
 
@@ -50,6 +51,7 @@ export const CITY_MAP_LANDMARKS: readonly Rect[] = [
   cityPlayground,
   plaza,
   shipDeck,
+  cemeteryIsland,
 ]
 
 export const CITY_MAP_ROADS: readonly Rect[] = [

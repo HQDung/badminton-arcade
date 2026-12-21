@@ -1132,7 +1132,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const faceTex = new DynamicTexture('cemetery scare face', { width: 512, height: 512 }, scene, true)
       faceTex.hasAlpha = true
       const ctx = faceTex.getContext() as unknown as CanvasRenderingContext2D
-      paintCemeteryFace(ctx, 512)
+      paintCemeteryFace(ctx)
       faceTex.update()
       const faceMat = geometry.paint('cemetery scare face', '#ffffff')
       faceMat.disableLighting = true

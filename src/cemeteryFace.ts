@@ -1,13 +1,10 @@
 // The keeper's face at the gate, drawn once and shared by both frights: the
 // 3D billboard in the scene and the full-screen overlay in the city UI.
-// Everything is laid out on a 512 grid and scaled to the canvas handed in.
+// Everything is laid out on a fixed 512 grid; the overlay stretches it by CSS.
 
 export const cemeteryFaceSize = 512
 
-export function paintCemeteryFace(ctx: CanvasRenderingContext2D, size = cemeteryFaceSize): void {
-  const k = size / cemeteryFaceSize
-  ctx.save()
-  ctx.scale(k, k)
+export function paintCemeteryFace(ctx: CanvasRenderingContext2D): void {
   ctx.clearRect(0, 0, 512, 512)
   // A cold grave-light behind the head, then a gaunt face: wide brow,
   // hollow cheeks, a long chin, black eye pits and a screaming mouth.
@@ -113,5 +110,4 @@ export function paintCemeteryFace(ctx: CanvasRenderingContext2D, size = cemetery
     ctx.bezierCurveTo(sx - 8, 292, sx + 10, 318, sx - 2, 344)
     ctx.stroke()
   }
-  ctx.restore()
 }

@@ -822,19 +822,24 @@ export function CityUi({
 // The gate fright: the keeper's face painted on a canvas stretched over the
 // whole window, animated by CSS. It is decoration, so it never takes a click.
 function GateFright() {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    try {
-      const ctx = canvas.current?.getContext('2d')
-      if (ctx) paintCemeteryFace(ctx, 512)
-    } catch {
-      // A headless test render has no 2D canvas; the overlay is decoration only.
-    }
-  }, [])
   return (
     <div className="cemetery-fright" aria-hidden="true">
       <span className="cemetery-fright-flash" />
-      <canvas ref={canvas} width={512} height={512} />
+      <canvas
+        width={512}
+        height={512}
+        ref={(node) => {
+          // A callback ref paints once on mount without adding a hook after the
+          // component's early returns; a headless render simply has no 2D canvas.
+          if (!node) return
+          try {
+            const ctx = node.getContext('2d')
+            if (ctx) paintCemeteryFace(ctx)
+          } catch {
+            // Decoration only: a test render without canvas keeps the overlay empty.
+          }
+        }}
+      />
     </div>
   )
 }

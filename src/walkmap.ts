@@ -859,7 +859,7 @@ function cityRoute(from: Point, to: Point): Point[] {
   const northRouteLand: Rect = { ...cityRouteLand, z0: cityWestLand.z0 }
   if (inCemeteryZone(to) && !inCemeteryZone(from)) {
     const head = onBridge(from)
-      ? [cityStreetMouth, ...avoidSolids(cityStreetMouth, bridgeNorth, northRouteLand)]
+      ? [...avoidSolids(from, cityStreetMouth, cityRouteLand), ...avoidSolids(cityStreetMouth, bridgeNorth, northRouteLand)]
       : avoidSolids(from, bridgeNorth, northRouteLand)
     const tail = avoidSolids(cemeteryGateIn, to, cemeteryIsland)
     return head.length && tail.length ? [...head, cemeteryGateIn, ...tail] : []
@@ -867,7 +867,7 @@ function cityRoute(from: Point, to: Point): Point[] {
   if (inCemeteryZone(from) && !inCemeteryZone(to)) {
     const head = avoidSolids(from, cemeteryGateIn, cemeteryIsland)
     const tail = onBridge(to)
-      ? avoidSolids(bridgeNorth, cityStreetMouth, northRouteLand)
+      ? [...avoidSolids(bridgeNorth, cityStreetMouth, northRouteLand), ...avoidSolids(cityStreetMouth, to, cityRouteLand)]
       : avoidSolids(bridgeNorth, to, northRouteLand)
     return head.length && tail.length ? [...head, bridgeNorth, ...tail] : []
   }
