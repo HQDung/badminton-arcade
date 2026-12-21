@@ -12,7 +12,7 @@ export const fishingTime = 45_000
 export const waterline = 136
 export const rodX = 320
 export const rodY = 97
-const stepMs = 10
+export const stepMs = 10
 const castSpeed = 0.42
 export const lessonHoldMs = 1600
 export const stumbleMs = 1800
@@ -132,6 +132,9 @@ export type FishingRun = {
   aimPhase: number
   waterScale: number
   distance: number
+  biteStopMs?: number
+  biteEffectMs?: number
+  biteFlash?: boolean
   hookedAt?: number
   castElapsed: number
   hookX: number
@@ -434,6 +437,9 @@ export function tapBoss(run: FishingRun, dx: number, dy: number, unit: number) {
   run.hookX = boss.x
   run.hookY = boss.y
   run.hookedAt = run.motion
+  run.biteStopMs = isGiant(boss.kind) ? 110 : 70
+  run.biteEffectMs = 0
+  run.biteFlash = true
   run.caught = boss
   run.held = false
   run.lastOutcome = 'rehook'
@@ -1701,6 +1707,9 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       }
       run.distance += (out - run.distance) * first
       run.hookedAt = run.motion
+      run.biteStopMs = isGiant(hooked.kind) ? 110 : 70
+      run.biteEffectMs = 0
+      run.biteFlash = true
       run.caught = hooked
       run.puffed = puffedAt(hooked, run.castElapsed)
       if (isGiant(hooked.kind)) {
@@ -1817,9 +1826,31 @@ export function fishingFramePace(run: FishingRun) {
   return run.endless ? Math.min(1.15, base * (run.endlessScale ?? 1)) : base
 }
 
-export function stepFishingFrame(run: FishingRun, delta: number) {
-  const pace = fishingFramePace(run)
-  stepFishing(run, delta * pace, run.endless ? delta : delta * pace)
+export function stepFishingFrame(run: FishingRun, delta: number, reduced = false) {
+  let left = Math.max(0, delta)
+  // Advance in real-time slices, stopping at the first simulation step that bites.
+  // Carry stays in simulation units and is never charged during the freeze.
+  run.biteFlash = run.biteEffectMs === 0 && (run.biteStopMs ?? 0) > 0
+  while (left > 0) {
+    if ((run.biteStopMs ?? 0) > 0) {
+      if (reduced) {
+        run.biteStopMs = 0
+        run.biteFlash = true
+      } else {
+        const frozen = Math.min(left, run.biteStopMs!)
+        run.biteStopMs! -= frozen
+        run.biteEffectMs = (run.biteEffectMs ?? 0) + frozen
+        left -= frozen
+        if (!left) return
+      }
+    }
+    const pace = fishingFramePace(run)
+    const slice = Math.min(left, Math.max(.001, (stepMs - run.carry) / pace))
+    if (run.biteEffectMs !== undefined) run.biteEffectMs += slice
+    stepFishing(run, slice * pace, run.endless ? slice : slice * pace)
+    left -= slice
+    if (reduced && (run.biteStopMs ?? 0) > 0) run.biteStopMs = 0
+  }
 }
 
 // Presentation only. Delays sample the same motion clock even after a dropped frame.

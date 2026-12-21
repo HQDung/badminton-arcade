@@ -4,11 +4,20 @@ import { stageNumber } from './adventure'
 import { powers, type Power, type Slot } from './fishingPowers.hot'
 import { markSurfacing, swimX } from './voyage.hot'
 import { pondStages, regions, regionSize } from './pond.hot'
-import { fishingAimTarget, fishingEvents, fishingTime, stepFishing, weathers, type Rod, type Spot, type Weather, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
+import { fishingAimTarget, fishingEvents, fishingTime, stepFishing, weathers, type Rod, type Spot, type Weather, fishingGoal, fishingHeight, fishingWidth, rodX, rodY, waterline, giantBits, orders, type FestivalProgress, type CatchKind, type Fish, type FishingRun } from './fishing.hot'
 
-// Share extra portrait height with the pier. Keep the sunset inside the crop.
-export function fishingShoreScale(availableHeight: number) {
-  return Math.min(1.95, availableHeight / fishingHeight)
+// Share extra portrait height with the pier. Target 38% of the actual viewport height on portrait screens.
+export function fishingShoreScale(
+  availableHeight: number,
+  shoreLift = 0,
+  portrait = false,
+  viewportTop = 0,
+  viewportHeight = availableHeight + shoreLift + viewportTop,
+) {
+  const base = Math.min(1.95, availableHeight / fishingHeight)
+  if (!portrait) return base
+  const target = (viewportHeight * 0.38 - viewportTop - shoreLift) / waterline
+  return Math.max(0.45, target)
 }
 
 // Keep the phone sprite size, then scale with the shorter constrained dimension.

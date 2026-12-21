@@ -3,13 +3,14 @@ import { fishingHeight, fishingWidth, waterline, type FishingRun } from './fishi
 const tau = Math.PI * 2
 
 export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElement, surface: number,
-  scale: number, time: number, voxel = false, dashX = -999, dashStrength = 0) {
+  scale: number, time: number, voxel = false, dashX = -999, dashStrength = 0, reduced = false, lowQuality = false) {
+  if (reduced) { time = 0; dashStrength = 0 }
   const depth = fishingHeight - waterline
   ctx.drawImage(light, 0, waterline, fishingWidth, depth, 0, surface, fishingWidth, depth * scale)
   ctx.save()
   ctx.translate(0, surface)
   // Split light shafts refract together, narrowing and fading into deep water.
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (lowQuality || reduced ? 3 : 9); i++) {
     const x = 44 + i * 71 + Math.sin(time * 0.65 + i) * 12
     const reach = (128 + i * 67 % 210) * scale
     const drift = (x - 492) * 0.32 + Math.sin(time * 0.72 + i) * 21
@@ -20,15 +21,21 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
     ctx.lineTo(x + drift, reach)
     ctx.fill()
   }
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < (lowQuality || reduced ? 6 : 22); i++) {
     const wave = Math.sin(i * 13 + time * 1.9)
     const x = 492 + (27 + i * 1.5) * Math.sin(i * 7.4 + time * 0.49)
     ctx.fillStyle = i % 3 ? '#ffefa478' : '#fffbdaba'
     ctx.fillRect(x, (3 + i * 2.7 + wave) * scale, 14 + 11 * wave, 1.7)
   }
-  ctx.fillStyle = '#d4fff4c2'
-  ctx.fillRect(0, 0, fishingWidth, 2)
-  for (let i = 0; i < 28; i++) {
+  // Double crest follows the surface across x; time is in seconds.
+  for (let x = 0; x < fishingWidth; x += lowQuality ? 16 : 8) {
+    const wave = Math.sin(x * tau / 160 + time * 1.1) * 2
+    ctx.fillStyle = '#FFE2A1'
+    ctx.fillRect(x, wave, lowQuality ? 16 : 8, 1)
+    ctx.fillStyle = '#B9FFEC'
+    ctx.fillRect(x, wave + 2, lowQuality ? 16 : 8, 1)
+  }
+  for (let i = 0; i < (reduced ? 0 : lowQuality ? 8 : 28); i++) {
     const phase = (i * 0.618 + time * (0.036 + i % 4 * 0.012)) % 1
     const x = (i * 137 + 29) % fishingWidth + Math.sin(i + time * 1.5) * 6
     const y = depth * scale * (1 - phase)
@@ -347,4 +354,10 @@ export function paintArcadeWeather(ctx: CanvasRenderingContext2D, run: FishingRu
     }
   }
   ctx.restore()
+}
+
+/** Presentation-only mix, never affects fish positions or contrast of the head. */
+export function fishDepthTint(y: number, lowQuality = false) {
+  if (lowQuality) return 0
+  return Math.min(.14, Math.max(0, (y - waterline) / (fishingHeight - waterline) * .14))
 }

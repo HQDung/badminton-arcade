@@ -43,6 +43,7 @@ export type NpcCopy = { name: string; lines: readonly [string, string]; action?:
 export type PhoCopy = { name: string; gossip: string }
 
 const en = {
+  catchPopup: { record: 'New record', cm: 'cm', kg: 'kg' },
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   // --- Deferred screens (lazy chunks) --------------------------------------

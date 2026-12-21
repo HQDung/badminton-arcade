@@ -1,8 +1,10 @@
 """Export and pack the documented Forma models, keeping the asset subdirectories."""
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copytree
 from subprocess import run
 import sys
+import hashlib
+import json
 from tempfile import TemporaryDirectory
 
 REPO = Path(__file__).resolve().parents[1]
@@ -16,6 +18,19 @@ def export(output: Path):
     with TemporaryDirectory() as work:
         work = Path(work)
         for area, name in MODELS:
+            if area == 'fishing' and name == 'lagoon':
+                rebuild = work / 'fish-rig-rebuild'
+                copytree(REPO / 'scripts' / 'fish-rig-rebuild', rebuild)
+                # Always use the canonical source, never an unchecked bundled copy.
+                source = REPO / 'src/assets/fishing/forma/lagoon.forma'
+                copyfile(source, rebuild / 'reference/lagoon.forma')
+                run(['sh', str(rebuild / 'rebuild.sh')], check=True)
+                candidate = rebuild / 'six-tail-candidate.glb'
+                table = json.loads((REPO / 'src/assets/fishing/lagoon.rig.json').read_text())
+                assert hashlib.sha256(source.read_bytes()).hexdigest() == table['formaSha256']
+                assert hashlib.sha256(candidate.read_bytes()).hexdigest() == table['glbSha256']
+                copyfile(candidate, work / 'lagoon.glb')
+                continue
             source = REPO / "src" / "assets" / area / "forma" / f"{name}.forma"
             raw = work / f"{name}.raw.glb"
             packed = work / f"{name}.glb"

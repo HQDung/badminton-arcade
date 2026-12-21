@@ -3,7 +3,7 @@ import type { AudioTimbre } from './fishPersonality'
 
 const masterVolume = 1.15
 
-export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
+export type FishingSound = 'waterPull' | 'waterExit' | 'waterReset' | 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
   | 'tick' | 'urgent' | 'clear' | 'bossClear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop' | 'armor'
 
 export type RaceSound =
@@ -246,6 +246,16 @@ export function makeCourtAudio() {
       layer('tone', at, 0.085, 128, 55, 0.075)
     },
     fishing(event: FishingSound, count = 0, weight = 0.5, voicePitch = 1, timbre: AudioTimbre = 'bright') {
+      if (event === 'waterPull' || event === 'waterExit' || event === 'waterReset') {
+        if (context && muffleFilter) {
+          const frequency = muffleFilter.frequency
+          frequency.cancelScheduledValues(context.currentTime)
+          frequency.setValueAtTime(frequency.value, context.currentTime)
+          frequency.linearRampToValueAtTime(event === 'waterPull' ? 700 : event === 'waterExit' ? 12000 : muffled ? 550 : 20000, context.currentTime + .07)
+        }
+        if (event !== 'waterExit') return
+        event = 'splash'
+      }
       if (event === 'unlock') return unlock()
       if (event === 'musicOff') return setBacking(false)
       if (event === 'musicOn') return setBacking(true)
@@ -367,11 +377,11 @@ export function makeCourtAudio() {
           layer('noise', at + 0.16, 0.18 + 0.08 * weight, 1900, 620, 0.09 + 0.05 * weight)
           break
         case 'ratchet':
-          layer('tone', at, .062, 490, 830, .04, .008)
+          layer('tone', at, .062, 490 * pitch, 830 * pitch, .04, .008)
           layer('noise', at, .035, 2350, 850, .045)
           break
         case 'spool':
-          layer('noise', at, .045, 1550, 470, .04)
+          layer('noise', at, .045, 1550 * pitch, 470 * pitch, .04)
           break
         case 'slip':
           layer('noise', at, .18, 3100, 330, .08)
