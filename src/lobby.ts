@@ -1,3 +1,5 @@
+import { constrainLobbyWalk, framePhoCamera, phoYaw } from './phoView.hot'
+import { Camera } from '@babylonjs/core/Cameras/camera'
 import { phoStart, type PhoShift } from './phoShift'
 import { aimRaceView, raceView } from './raceView.hot'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
@@ -201,6 +203,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     mesh.parent = backMount
     mesh.isPickable = false
   }
+  const phoApron = new TransformNode('pho service apron', scene)
+  phoApron.parent = athlete.shoulders
+  const apronCloth = paint('pho apron cloth', '#a1473a')
+  const apronTrim = paint('pho apron strap', '#e3b78c')
+  box('apron bib', 0, 0.249, -0.174, 0.34, 0.38, 0.034, apronCloth).parent = phoApron
+  box('apron pocket', 0, 0.139, -0.197, 0.22, 0.1, 0.014, apronTrim).parent = phoApron
+  for (const x of [-0.12, 0.12]) box('apron strap', x, 0.456, -0.162, 0.037, 0.14, 0.021, apronTrim).parent = phoApron
+  phoApron.setEnabled(false)
   let recolorStoredRacket: ((hex?: string) => void) | undefined
 
   const fishingWood = paint('fishing rod wood', '#aa6b44', 0.2)
@@ -295,6 +305,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let distance = 0
   let heading = 0
   let cameraHeading = 0
+  let phoReturn: { x: number; z: number; yaw: number; heading: number; look: number; zoom: number; racket: boolean } | null = null
   let fishingRoute = false
   let raceRoute = false
   let followTrip = false
@@ -452,6 +463,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function frame(now = performance.now()) {
     const aspect = engine.getAspectRatio(camera)
+    if (phoReturn) {
+      framePhoCamera(camera, aspect)
+      settled = true
+      dirty = true
+      return
+    }
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
     const outside = !insideFoyer(x, z)
@@ -627,6 +644,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function reset(spot = startOutside) {
+    restorePhoView()
     showWalker()
     stopWalking()
     look = 0
@@ -698,11 +716,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         rampZ >= shipGangway.z0 && rampZ <= shipGangway.z1) hit = rampHit
     }
     const point = near.addInPlace(ray.scaleInPlace(hit))
-    const target = constrain({ x: point.x, z: point.z }, open)
+    const target = constrainLobbyWalk(point, open, phoReturn !== null)
     move(target.x, target.z)
   }
 
   function rotate(dx: number, dy: number) {
+    if (phoReturn) return
     skipIntro()
     followTrip = false
     turnRate = 0
@@ -712,12 +731,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function zoomCamera(delta: number) {
+    if (phoReturn) return
     skipIntro()
     zoom = clamp(zoom * Math.exp(delta * 0.0015), closeView ? 2.15 : 4.2, 9.2)
     frame()
   }
 
   function resetCamera() {
+    if (phoReturn) return
     skipIntro()
     followTrip = !!finishTrip
     turnRate = 0
@@ -950,10 +971,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
         const step = frameDt * walkSpeed * move.speed
         const { x, z } = player.position
-        let next = constrain({ x: x + move.dx * step, z: z + move.dz * step }, open)
+        let next = constrainLobbyWalk({ x: x + move.dx * step, z: z + move.dz * step }, open, phoReturn !== null)
         if (step > 0.0001 && Math.hypot(next.x - x, next.z - z) < step * 0.15) {
-          const slideX = constrain({ x: x + move.dx * step, z }, open)
-          const slideZ = constrain({ x, z: z + move.dz * step }, open)
+          const slideX = constrainLobbyWalk({ x: x + move.dx * step, z }, open, phoReturn !== null)
+          const slideZ = constrainLobbyWalk({ x, z: z + move.dz * step }, open, phoReturn !== null)
           const dxDist = Math.hypot(slideX.x - x, slideX.z - z)
           const dzDist = Math.hypot(slideZ.x - x, slideZ.z - z)
           if (Math.max(dxDist, dzDist) > Math.hypot(next.x - x, next.z - z)) {
@@ -1177,27 +1198,50 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function enterPhoShift() {
     if (!walkway || !open) return false
     stopWalking()
-    skipIntro()
+    if (!phoReturn) {
+      skipIntro()
+      phoReturn = { x: player.position.x, z: player.position.z, yaw: player.rotation.y, heading: cameraHeading,
+        look, zoom, racket: backMount.isEnabled(false) }
+      camera.mode = Camera.ORTHOGRAPHIC_CAMERA
+      backMount.setEnabled(false)
+      phoApron.setEnabled(true)
+      walkway.setPhoRoomActive(true)
+    }
     placePlayer(phoStart)
-    look = 0
+    cameraHeading = phoYaw
     walkway.phoCarry.parent = player
-    walkway.phoCarry.position.set(0.24, 1.02, -0.42)
+    walkway.phoCarry.position.set(0.19, 1.04, -0.43)
     detectLocation()
     frame()
-    dirty = true
     return true
   }
 
+  function restorePhoView() {
+    const previous = phoReturn
+    if (!previous) return
+    phoReturn = null
+    camera.mode = Camera.PERSPECTIVE_CAMERA
+    backMount.setEnabled(previous.racket)
+    phoApron.setEnabled(false)
+    walkway?.showPhoShift(null)
+    walkway?.setPhoRoomActive(false)
+    placePlayer(previous)
+    player.rotation.y = heading = previous.yaw
+    cameraHeading = previous.heading
+    look = previous.look
+    zoom = previous.zoom
+  }
+
   function leavePhoShift() {
+    if (!phoReturn) return
     stopWalking()
-    placePlayer(cityStops.pho)
+    restorePhoView()
     detectLocation()
     frame()
-    dirty = true
   }
 
   function showPhoShift(shift: PhoShift | null) {
-    walkway?.showPhoShift(shift)
+    walkway?.showPhoShift(shift, reduceShipMotion)
     dirty = true
   }
 

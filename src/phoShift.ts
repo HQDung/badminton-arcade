@@ -4,6 +4,7 @@ export const perfectNoodlesUntil = 5_000
 export const phoPatienceMs = 46_000
 export const phoWalkMs = 2_400
 
+export const phoRoom = { x0: -44.6, x1: -38.4, z0: 13, z1: 24.9 }
 export const phoEntrance = { x: -41.5, z: 24.45 }
 export const phoStart = { x: -41.5, z: 23.15 }
 
@@ -37,6 +38,8 @@ export type PhoCustomer = {
 
 export type PhoShift = {
   elapsed: number
+  tutorial: 'practice' | 'ready' | null
+  lastServe: { table: number; coins: number; score: number; at: number } | null
   nextArrival: number
   arrivals: number
   customers: (PhoCustomer | null)[]
@@ -49,14 +52,20 @@ export type PhoShift = {
 
 const recipes: readonly PhoRecipe[] = ['tai', 'nam', 'taiNam']
 
-export function startPhoShift(): PhoShift {
+export function startPhoShift(tutorial = false): PhoShift {
   return {
-    elapsed: 0, nextArrival: 0, arrivals: 0, customers: [null, null, null],
+    elapsed: 0, nextArrival: 0, arrivals: 0,
+    tutorial: tutorial ? 'practice' : null, lastServe: null,
+    customers: [tutorial ? { order: { recipe: 'tai', onions: false, extra: true }, phase: 'waiting', since: 0 } : null, null, null],
     bowl: { stage: 'empty' }, completed: 0, failed: 0, satisfaction: 0, coins: 0,
   }
 }
 
 export function advancePhoShift(shift: PhoShift, elapsed: number) {
+  if (shift.tutorial) {
+    shift.elapsed = Math.max(shift.elapsed, elapsed)
+    return
+  }
   if (shift.elapsed >= phoShiftMs) return
   shift.elapsed = Math.min(phoShiftMs, Math.max(shift.elapsed, elapsed))
   const ended = shift.elapsed === phoShiftMs
@@ -93,7 +102,7 @@ export function advancePhoShift(shift: PhoShift, elapsed: number) {
   const id = shift.arrivals++
   shift.customers[table] = {
     phase: 'entering', since: shift.elapsed,
-    order: { recipe: recipes[id % recipes.length], onions: id % 3 !== 1, extra: id % 4 >= 2 },
+    order: { recipe: recipes[id % recipes.length], onions: id % 5 !== 1, extra: id % 4 >= 2 },
   }
   shift.nextArrival = shift.elapsed + 13_000
 }
@@ -117,13 +126,27 @@ export function nearbyPhoTarget(x: number, z: number): PhoTarget | null {
   return nearest
 }
 
+export function nextPhoTarget(shift: PhoShift): PhoTarget | null {
+  if (shift.tutorial === 'ready') return null
+  switch (shift.bowl.stage) {
+    case 'empty':
+    case 'cooking': return 'noodles'
+    case 'noodles': return 'assembly'
+    case 'assembled': return 'broth'
+    case 'ready': {
+      const table = shift.customers.findIndex((customer) => customer?.phase === 'waiting')
+      return shift.tutorial && table >= 0 ? table : null
+    }
+  }
+}
+
 export function noodleQuality(ms: number): PhoQuality {
   if (ms < perfectNoodlesFrom) return 'undercooked'
   return ms <= perfectNoodlesUntil ? 'perfect' : 'overcooked'
 }
 
 export function usePhoStation(shift: PhoShift, target: PhoTarget, toppings?: PhoToppings): number {
-  if (shift.elapsed >= phoShiftMs) return 0
+  if (shift.tutorial === 'ready' || (!shift.tutorial && shift.elapsed >= phoShiftMs)) return 0
   const bowl = shift.bowl
   if (target === 'noodles' && bowl.stage === 'empty') {
     shift.bowl = { stage: 'cooking', since: shift.elapsed }
@@ -141,15 +164,20 @@ export function usePhoStation(shift: PhoShift, target: PhoTarget, toppings?: Pho
       + (order.onions === bowl.toppings.onions ? 8 : 0)
       + (order.extra === bowl.toppings.extra ? 8 : 0)
     const quality = bowl.quality === 'perfect' ? 30 : bowl.quality === 'undercooked' ? 10 : 5
-    const wait = 20 * (1 - (shift.elapsed - customer.since) / phoPatienceMs)
+    const wait = shift.tutorial ? 20 : 20 * (1 - (shift.elapsed - customer.since) / phoPatienceMs)
     const score = Math.round(accuracy + quality + wait)
     const coins = Math.max(1, Math.round(score / 10))
-    shift.completed++
-    shift.satisfaction += score
-    shift.coins += coins
     customer.phase = 'eating'
     customer.since = shift.elapsed
     shift.bowl = { stage: 'empty' }
+    shift.lastServe = { table: target, coins: shift.tutorial ? 0 : coins, score, at: shift.elapsed }
+    if (shift.tutorial) {
+      shift.tutorial = 'ready'
+      return 0
+    }
+    shift.completed++
+    shift.satisfaction += score
+    shift.coins += coins
     return coins
   }
   return 0

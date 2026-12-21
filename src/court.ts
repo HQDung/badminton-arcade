@@ -29,7 +29,7 @@ import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeo
 import { makeAthlete } from './athlete'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
-import { makeCourtAudio, type FishingSound } from './audio'
+import { makeCourtAudio, type FishingSound, type PhoSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
@@ -107,6 +107,7 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  phoSound: (event: PhoSound) => void
   fishingSound: (event: FishingSound, count?: number) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -1498,6 +1499,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
+    phoSound: audio.pho,
     fishingSound: audio.fishing,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {

@@ -1,4 +1,4 @@
-import { phoKitchen, phoTables } from './phoShift'
+import { phoKitchen, phoRoom, phoTables } from './phoShift'
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
@@ -140,7 +140,7 @@ export const nursingHome = {
 // land, closer to the nursing home in the middle of the district.)
 export const cityBuildings = [
   { id: 'grocery', x0: -52.4, x1: -45.2, z0: 13.0, z1: 24.9, height: 4.9 },
-  { id: 'pho', x0: -44.6, x1: -38.4, z0: 13.0, z1: 24.9, height: 5.5 },
+  { id: 'pho', ...phoRoom, height: 5.5 },
 ] as const
 // A back lane behind the shops turns the district into a loop instead of a single corridor.
 export const cityBackLane: Rect = { x0: -70.0, x1: -37.2, z0: 9.6, z1: 12.8 }

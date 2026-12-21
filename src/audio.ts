@@ -5,6 +5,8 @@ const masterVolume = 1.15
 export type FishingSound = 'ratchet' | 'spool' | 'slip' | 'unlock' | 'musicOn' | 'musicOff' | 'cheer' | 'cast' | 'catch' | 'miss' | 'reel' | 'strain' | 'splash' | 'bite' | 'thrash' | 'lift' | 'clean'
   | 'tick' | 'urgent' | 'clear' | 'timeout' | 'blast' | 'ink' | 'steal' | 'tug' | 'recover' | 'kick' | 'hat' | 'inflate' | 'pop'
 
+export type PhoSound = 'interact' | 'boil' | 'drain' | 'broth' | 'serve' | 'pay'
+
 export type RaceSound =
   | 'countdown'
   | 'go'
@@ -243,6 +245,33 @@ export function makeCourtAudio() {
       const at = context.currentTime
       layer('noise', at, 0.08, 2100, 720, 0.065)
       layer('tone', at, 0.085, 128, 55, 0.075)
+    },
+    pho(event: PhoSound) {
+      unlock()
+      if (!context || muted) return
+      const at = context.currentTime
+      switch (event) {
+        case 'interact':
+          layer('tone', at, 0.09, 780, 560, 0.055)
+          break
+        case 'boil':
+          for (let i = 0; i < 4; i++) layer('noise', at + i * 0.075, 0.09, 650 + i * 190, 420, 0.065)
+          break
+        case 'drain':
+          layer('noise', at, 0.24, 2200, 690, 0.085)
+          layer('tone', at, 0.095, 950, 620, 0.055)
+          break
+        case 'broth':
+          layer('noise', at, 0.29, 1450, 460, 0.09)
+          break
+        case 'serve':
+          layer('tone', at, 0.13, 1260, 820, 0.08)
+          break
+        case 'pay':
+          layer('tone', at + 0.12, 0.11, 1047, 1047, 0.08)
+          layer('tone', at + 0.22, 0.16, 1568, 1568, 0.075)
+          break
+      }
     },
     fishing(event: FishingSound, count = 0) {
       if (event === 'unlock') return unlock()

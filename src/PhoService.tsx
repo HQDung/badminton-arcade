@@ -3,7 +3,7 @@ import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { Sheet } from './Sheet'
 import {
-  advancePhoShift, nearbyPhoTarget, noodleQuality, phoAverageSatisfaction, phoPatienceMs, phoShiftMs,
+  advancePhoShift, nearbyPhoTarget, nextPhoTarget, noodleQuality, phoAverageSatisfaction, phoPatienceMs, phoShiftMs,
   startPhoShift, usePhoStation, type PhoTarget, type PhoToppings,
 } from './phoShift'
 
@@ -24,13 +24,13 @@ type Props = {
 
 export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) {
   const copy = text.phoShift
-  const [shift] = useState(startPhoShift)
+  const [shift] = useState(() => startPhoShift(true))
   const [paused, setPaused] = useState(false)
   const [target, setTarget] = useState<PhoTarget | null>(null)
   const [toppings, setToppings] = useState<PhoToppings | null>(null)
   const [, render] = useState(0)
   const lastTick = useRef<number | null>(null)
-  const finished = shift.elapsed === phoShiftMs
+  const finished = !shift.tutorial && shift.elapsed === phoShiftMs
 
   function advance() {
     const now = performance.now()
@@ -105,10 +105,19 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
     advance()
     if (station === 'assembly' && shift.bowl.stage === 'noodles' && !selection) {
       setToppings(defaultToppings)
+      game.phoSound('interact')
       return
     }
+    const before = shift.bowl.stage
     const coins = usePhoStation(shift, station, selection)
-    if (coins) onEarn(coins)
+    if (before !== shift.bowl.stage) {
+      game.phoSound(station === 'noodles' ? (before === 'empty' ? 'boil' : 'drain')
+        : station === 'broth' ? 'broth' : typeof station === 'number' ? 'serve' : 'interact')
+    }
+    if (coins) {
+      onEarn(coins)
+      game.phoSound('pay')
+    }
     setToppings(null)
     game.showPhoShift(shift)
     render((count) => count + 1)
@@ -117,6 +126,7 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
   function discard() {
     if (paused || finished || currentTarget() !== 'broth') return
     shift.bowl = { stage: 'empty' }
+    game.phoSound('interact')
     game.showPhoShift(shift)
     render((count) => count + 1)
   }
@@ -129,14 +139,15 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
     setTarget(null)
     setPaused(false)
     game.showPhoShift(shift)
+    game.phoSound('interact')
     render((count) => count + 1)
   }
 
-  const seconds = Math.ceil((phoShiftMs - shift.elapsed) / 1000)
+  const seconds = Math.max(0, Math.ceil((phoShiftMs - shift.elapsed) / 1000))
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
   const bowl = shift.bowl
   const orders = shift.customers.flatMap((customer, table) => customer?.phase === 'waiting'
-    ? [{ table, order: customer.order, remaining: Math.ceil((phoPatienceMs - shift.elapsed + customer.since) / 1000) }]
+    ? [{ table, order: customer.order, remaining: Math.ceil(phoPatienceMs / 1000 - (shift.elapsed - customer.since) / 1000) }]
     : [])
   const carried = bowl.stage === 'ready' ? orderLabel(bowl.toppings, copy)
     : bowl.stage === 'assembled' ? copy.assembled
@@ -150,25 +161,51 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
         : typeof target === 'number' && bowl.stage === 'ready' && shift.customers[target]?.phase === 'waiting'
           ? copy.serve(target + 1) : null
 
+  const next = nextPhoTarget(shift)
+  const hint = next === 'noodles' ? copy.towardNoodles
+    : next === 'assembly' ? copy.towardAssembly
+      : next === 'broth' ? copy.towardBroth : bowl.stage === 'ready' ? copy.towardTable : null
+  const lesson = shift.tutorial === 'ready' ? copy.lessonReady
+    : next === 'noodles' ? cookingMs === null ? copy.lessonCook : copy.lessonDrain
+      : next === 'assembly' ? copy.lessonAssemble : next === 'broth' ? copy.lessonBroth : copy.lessonServe
+  const serve = shift.lastServe && shift.elapsed - shift.lastServe.at < 1_450 ? shift.lastServe : null
+  const practiceOrder = shift.tutorial ? shift.customers[0]?.order : undefined
+  const practiceMatches = !practiceOrder || (toppings?.recipe === practiceOrder.recipe
+    && toppings.onions === practiceOrder.onions && toppings.extra === practiceOrder.extra)
+
   return (
     <>
       {!finished && (
         <>
           <section className="pho-hud" aria-label={copy.orders}>
             <div className="pho-hud-top">
-              <span aria-label={copy.time} role="timer">{clock}</span>
-              <span>{copy.coins} <b>{shift.coins}</b></span>
+              {shift.tutorial ? <b>{copy.practice}</b> : <>
+                <span aria-label={copy.time} role="timer">{clock}</span>
+                <span>{copy.coins} <b>{shift.coins}</b></span>
+              </>}
             </div>
-            <ul className="pho-orders">
-              {orders.length === 0 && <li>{copy.noOrders}</li>}
-              {orders.map(({ table, order, remaining }) => (
-                <li key={table}>
-                  <span><b>{copy.table(table + 1)}</b><small>{copy.patience(remaining)}</small></span>
-                  <span>{orderLabel(order, copy)}</span>
-                  <progress max={phoPatienceMs / 1000} value={remaining} aria-label={copy.patience(remaining)} />
-                </li>
-              ))}
-            </ul>
+            {shift.tutorial && <p className="pho-lesson">{lesson}</p>}
+            {shift.tutorial !== 'ready' && (
+              <ul className="pho-orders">
+                {orders.length === 0 && <li>{copy.noOrders}</li>}
+                {orders.map(({ table, order, remaining }) => (
+                  <li key={table} data-urgent={!shift.tutorial && remaining <= 12}>
+                    <span className="pho-order-meta">
+                      <b>{copy.table(table + 1)}</b>
+                      <small>{shift.tutorial ? copy.practiceOrder : copy.patience(remaining)}</small>
+                    </span>
+                    <span className="pho-order-recipe">{copy.recipes[order.recipe]}</span>
+                    {(!order.onions || order.extra) && (
+                      <span className="pho-order-modifiers">
+                        {!order.onions && <small>{copy.noOnions}</small>}
+                        {order.extra && <small>{copy.extraNoodles}</small>}
+                      </span>
+                    )}
+                    {!shift.tutorial && <progress max={phoPatienceMs / 1000} value={remaining} aria-label={copy.patience(remaining)} />}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="pho-carry">{copy.carried} <b>{carried}</b>
               {'quality' in bowl && <span> · {copy.quality[bowl.quality]}</span>}
             </div>
@@ -178,10 +215,21 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
           </button>
           {!paused && (
             <>
-              {target === 'noodles' && cookingMs !== null && (
+              {serve && !shift.tutorial && <div className="pho-payment" role="status">
+                <b>{copy.paid(serve.coins)}</b> <span>{copy.rating(serve.score)}</span>
+              </div>}
+              {shift.tutorial === 'ready' && (
+                <button type="button" id="city-action-pill" className="action-pill" onClick={restart}>{copy.openShift}</button>
+              )}
+              {cookingMs !== null && (
+
                 <div className="pho-station" data-quality={noodleQuality(cookingMs)}>
                   <b>{copy.quality[noodleQuality(cookingMs)]}</b>
                   <span>{copy.cookTime((cookingMs / 1000).toFixed(1))}</span>
+                  <div className="pho-cook-meter" role="meter" aria-label={copy.cookProgress}
+                    aria-valuemin={0} aria-valuemax={7} aria-valuenow={Math.min(7, cookingMs / 1000)}>
+                    <i style={{ left: `${Math.min(100, cookingMs / 70)}%` }} />
+                  </div>
                 </div>
               )}
               {target === 'assembly' && toppings && (
@@ -203,14 +251,16 @@ export function PhoService({ game, text, onEarn, onExit, onBlockInput }: Props) 
                         onChange={(event) => setToppings({ ...toppings, extra: event.target.checked })} /> {copy.extraNoodles}
                     </label>
                   </fieldset>
-                  <button className="primary" type="submit">{copy.addToppings}</button>
+                  <button className="primary" type="submit" disabled={!practiceMatches}>{copy.addToppings}</button>
                 </form>
               )}
               {action && target !== null && !toppings && (
                 <button type="button" id="city-action-pill" className="action-pill" onClick={() => useStation(target)}>{action}</button>
               )}
-              {target === 'broth' && !action && (bowl.stage === 'ready' || bowl.stage === 'noodles') && (
+              {target === 'broth' && !action && !shift.tutorial && (bowl.stage === 'ready' || bowl.stage === 'noodles') ? (
                 <button type="button" id="city-action-pill" className="action-pill" onClick={discard}>{copy.discard}</button>
+              ) : hint && !action && !toppings && shift.tutorial !== 'ready' && (
+                <div className="pho-walk-hint">{hint}</div>
               )}
             </>
           )}

@@ -608,7 +608,10 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (!walking && phoActive) setPhoActive(false)
+    if (!walking && phoActive) {
+      controller.current?.leavePhoShift()
+      setPhoActive(false)
+    }
   }, [walking, phoActive])
 
   useEffect(() => {
@@ -885,6 +888,7 @@ export function App() {
   function startPhoService() {
     if (phoActive || !controller.current?.enterPhoShift()) return
     stopPhoInput()
+    controller.current.phoSound('interact')
     finishOnboard()
     setCityOverlay(null)
     setPhoActive(true)

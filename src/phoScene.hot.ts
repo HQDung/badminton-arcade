@@ -1,26 +1,12 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { phoEntrance, phoWalkMs, type PhoCustomer } from './phoShift'
+import { phoEntrance, phoKitchen, phoWalkMs, type PhoCustomer, type PhoShift } from './phoShift'
 
 type PhoResident = { root: TransformNode; legs: AbstractMesh[]; shoes: AbstractMesh[]; arm: AbstractMesh }
+type SteamVent = { x: number; z: number; wisps: AbstractMesh[] }
+type Table = { x: number; z: number }
 
-export function posePhoCustomer(resident: PhoResident, table: { x: number; z: number }, customer: PhoCustomer, elapsed: number) {
-  const age = elapsed - customer.since
-  const seated = customer.phase === 'waiting' || customer.phase === 'eating'
-  const leaving = customer.phase === 'leaving'
-  const seatX = table.x - 0.75
-  const aisleLength = phoEntrance.z - table.z
-  const pathLength = aisleLength + seatX - phoEntrance.x
-  const progress = Math.min(1, age / phoWalkMs)
-  const distance = seated ? pathLength : (leaving ? 1 - progress : progress) * pathLength
-  const x = phoEntrance.x + Math.max(0, distance - aisleLength)
-  const z = phoEntrance.z - Math.min(distance, aisleLength)
-  const step = Math.sin(age / 85)
-  const lift = customer.phase === 'eating' ? (1 + Math.sin(age / 235)) * 0.5 : 0
-  resident.root.position.set(x, seated ? -0.22 : Math.abs(step) * 0.045, z)
-  resident.root.rotation.y = distance >= aisleLength
-    ? (leaving ? -Math.PI / 2 : Math.PI / 2)
-    : (leaving ? 0 : Math.PI)
+function poseLimbs(resident: PhoResident, seated: boolean, step: number, lift: number) {
   for (let i = 0; i < resident.legs.length; i++) {
     const stride = step * (i === 0 ? 1 : -1)
     const leg = resident.legs[i]
@@ -34,4 +20,79 @@ export function posePhoCustomer(resident: PhoResident, table: { x: number; z: nu
   resident.arm.rotation.x = -lift * 1.5
   resident.arm.position.y = 0.96 + lift * 0.23
   resident.arm.position.z = lift * 0.16
+}
+
+export function resetPhoHost(resident: PhoResident) {
+  resident.root.position.set(-43.15, 0, 22.6)
+  resident.root.rotation.y = Math.PI / 2
+  poseLimbs(resident, false, 0, 0)
+}
+
+export function posePhoCustomer(resident: PhoResident, table: Table, customer: PhoCustomer, elapsed: number, reduced = false) {
+  const age = elapsed - customer.since
+  const seated = customer.phase === 'waiting' || customer.phase === 'eating'
+  const leaving = customer.phase === 'leaving'
+  const seatX = table.x - 0.75
+  const aisleLength = phoEntrance.z - table.z
+  const pathLength = aisleLength + seatX - phoEntrance.x
+  const progress = Math.min(1, age / phoWalkMs)
+  const distance = seated ? pathLength : (leaving ? 1 - progress : progress) * pathLength
+  const x = phoEntrance.x + Math.max(0, distance - aisleLength)
+  const z = phoEntrance.z - Math.min(distance, aisleLength)
+  const step = reduced ? 0 : Math.sin(age / 85)
+  const lift = customer.phase === 'eating' ? (reduced ? 0.45 : (1 + Math.sin(age / 235)) * 0.5) : 0
+  resident.root.position.set(x, seated ? -0.22 : Math.abs(step) * 0.045, z)
+  resident.root.rotation.y = distance >= aisleLength
+    ? (leaving ? -Math.PI / 2 : Math.PI / 2)
+    : (leaving ? 0 : Math.PI)
+  poseLimbs(resident, seated, step, lift)
+}
+
+export function stepPhoKitchen(vents: SteamVent[], bubbles: AbstractMesh[], strainer: TransformNode, shift: PhoShift | null, reduced: boolean) {
+  const active = shift !== null
+  const elapsed = shift?.elapsed ?? 0
+  const cooking = shift?.bowl.stage === 'cooking'
+  for (let i = 0; i < vents.length; i++) {
+    const vent = vents[i]
+    const rate = i === 0 && cooking ? 0.00125 : 0.00062
+    for (let j = 0; j < vent.wisps.length; j++) {
+      const mesh = vent.wisps[j]
+      const p = ((reduced ? 0 : elapsed * rate) + j / vent.wisps.length) % 1
+      mesh.setEnabled(active && (!reduced || j < 2))
+      mesh.position.set(vent.x + Math.sin(j * 4.1 + p) * p * 0.29, 1.60 + p * 0.67, vent.z + Math.cos(j * 3.4) * p * 0.29)
+      mesh.scaling.setAll(0.7 + 1.15 * p)
+      mesh.visibility = (1 - p) * (i === 0 && !cooking ? 0.29 : 0.60)
+    }
+  }
+  for (let i = 0; i < bubbles.length; i++) {
+    const bubble = bubbles[i]
+    const t = ((reduced ? 0 : elapsed / 510) + i * 0.31) % 1
+    bubble.setEnabled(active && cooking && (!reduced || i === 0))
+    bubble.position.set(phoKitchen[0].x + Math.sin(i * 2.3) * 0.20, 1.55 + t * 0.12,
+      phoKitchen[0].z + Math.cos(i * 2.3) * 0.20)
+    bubble.scaling.setAll(0.67 + t * 0.8)
+  }
+  strainer.setEnabled(active)
+  strainer.position.set(phoKitchen[0].x + (cooking ? 0 : 0.11),
+    cooking ? 1.53 + (reduced ? 0 : Math.sin(elapsed / 130) * 0.035) : 1.72, phoKitchen[0].z)
+  strainer.rotation.z = cooking ? 0 : -0.34
+}
+
+export function stepPhoServiceEffect(coins: AbstractMesh[], reaction: AbstractMesh, table: Table,
+  shift: PhoShift | null, index: number, reduced: boolean) {
+  const event = shift?.lastServe
+  const age = shift && event?.table === index ? shift.elapsed - event.at : Infinity
+  const active = age < 1450
+  const progress = active && !reduced ? age / 1450 : 0
+  reaction.setEnabled(active)
+  reaction.position.set(table.x - 0.82, 1.78 + progress * 0.64, table.z)
+  reaction.rotation.z = Math.PI * 0.25
+  reaction.visibility = 1 - progress
+  for (let i = 0; i < coins.length; i++) {
+    const coin = coins[i]
+    coin.setEnabled(active && (event?.coins ?? 0) > 0 && (!reduced || i === 0))
+    coin.position.set(table.x + (i - 1) * 0.23, 1.02 + progress * 1.43 + i * 0.15, table.z)
+    coin.rotation.y = progress * 6 + i * 0.4
+    coin.visibility = 1 - progress * 0.95
+  }
 }

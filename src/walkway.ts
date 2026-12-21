@@ -1517,6 +1517,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
     setLanternGlow,
     phoCarry: city.phoCarry,
     showPhoShift: city.showPhoShift,
+    setPhoRoomActive: city.setPhoRoomActive,
     startRace: city.startRace,
     quitRace: city.quitRace,
     setRacePaused: city.setRacePaused,
