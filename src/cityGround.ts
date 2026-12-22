@@ -6,7 +6,7 @@ import {
   aisleEndZ, allotmentPlots, cemeteryBamboo, cemeteryBanyan, cemeteryBridge, cemeteryGateX, cemeteryGraves, cemeteryHallSolid,
   cemeteryIsland, cemeteryPond, cemeterySpots, cityBridge, cityBuildings, cityLand, cityNorthLand, cityNorthYard, cityPlayground,
   cityWestLand, coastalBalcony, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck,
-  plaza, shipDeck, shipGangway, type Point, type Rect,
+  plaza, shipDeck, stadiumLawn, shipGangway, type Point, type Rect,
 } from './walkmap'
 
 export type GroundKind =
@@ -36,7 +36,7 @@ export const cityGround: readonly Ground[] = [
   ...of('grass', box({ x0: -26, x1: -20.6, z0: -12, z1: 41 })),
   ...of('paving', box(cityLand), box(cityNorthLand), box(cityWestLand), box(cityPlayground), box({ ...plaza, z0: aisleEndZ })),
   // Lawns: before the club, and behind the nursing home.
-  ...of('grass', around(-9.3, 28.5, 6.4, 3.8), around(9.3, 28.5, 6.4, 3.8), box({ ...cityNorthYard, x1: nursingHome.x1 })),
+  ...of('grass', around(-9.3, 28.5, 6.4, 3.8), around(9.3, 28.5, 6.4, 3.8), box({ ...cityNorthYard, x1: nursingHome.x1 }), box(stadiumLawn)),
   ...of('water', box(parkLake)),
   ...of('court', around(-140, 55, 4, 4)),
   ...of('soil', ...allotmentPlots.map(box)),

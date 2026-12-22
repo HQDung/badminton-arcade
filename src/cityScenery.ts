@@ -41,12 +41,12 @@ const bowl = { x: (west.x + east.x) / 2, y: (west.y + east.y) / 2, rx: (west.x -
 const ring = (k: number, paint: string, dy = 0) => `<ellipse cx="${n(bowl.x)}" cy="${n(bowl.y + dy)}" rx="${n(bowl.rx * k)}" ry="${n(bowl.ry * k)}" ${paint}/>`
 const onRing = (k: number, turn: number) => ({ x: bowl.x + Math.cos(turn) * bowl.rx * k, y: bowl.y + Math.sin(turn) * bowl.ry * k })
 const shirts = ['#e8513a', '#ffcf4d', '#3f7fb0', '#fff', '#6cbb6d', '#f08c9c']
-const crowd = [0.95, 0.875].map((k, row) => Array.from({ length: 64 }, (_, i) => {
-  const turn = (i + row * 0.5) * Math.PI / 32
+const crowd = [0.95, 0.865].map((k, row) => Array.from({ length: 44 }, (_, i) => {
+  const turn = (i + row * 0.5) * Math.PI / 22
   // The way in, on the side of the square.
   if (turn > 1.3 && turn < 1.84) return ''
   const { x, y } = onRing(k, turn)
-  return `<circle cx="${n(x)}" cy="${n(y - 5)}" r="4.6" fill="${shirts[(i * 5 + row) % 6]}"/>`
+  return `<circle cx="${n(x)}" cy="${n(y - 5)}" r="4.2" fill="${shirts[(i * 5 + row) % 6]}"/>`
 }).join('')).join('')
 const arena = ring(1, 'fill="#1d2b36" opacity=".2"', 14) + ring(1, 'fill="#c79a63"', 8) + ring(1, 'fill="#ffe9bd"')
   + ring(0.915, 'fill="none" stroke="#e6c48c" stroke-width="3"') + crowd
@@ -93,15 +93,16 @@ export const stillScenery = `<defs><radialGradient id="city-atlas-sea" cx=".5" c
   + darkTree(cemeteryBanyan.x, cemeteryBanyan.z, 1) + darkTree(cemeterySpots.grove.x, cemeterySpots.grove.z, 0.9) + darkTree(-108, -88, 0.8) + darkTree(-150, -90, 0.7) + darkTree(-172, -24, 0.6)
   // The lawns before the club, the park, and green corners out of everyone's way.
   + ([[-13, 31], [-6, 26.5], [13, 31], [6, 26.5], [-23, 38], [-23, 20], [-23, 10], [-23, -2], [-79, 44], [-65, 35],
-    [-39, 74], [-41, 66], [-80, 66], [-105, 75], [-118, 75], [-131, 74], [-146, 73], [-162, 74], [-164, 62], [-165, 48], [-165, 14], [-162, -5], [-145, -6],
+    [-39, 75], [-39, 68], [-38.5, 58], [-39, 46], [-48, 76], [-80, 66], [-105, 75], [-118, 75], [-131, 74], [-146, 73], [-162, 74], [-164, 62], [-165, 48], [-165, 14], [-162, -5], [-145, -6],
     [-125, 10], [-112, 0], [-96, -5], [-84, 8], [-72, 6], [-49, 5], [-39, 4], [-120, 30], [-125, 45]] as const).map(([x, z], i) => planted(x, z, 0.42 + (i % 3) * 0.07)).join('')
+  + cityProps.trees.map(({ x, z, size }) => planted(x, z, size * 0.7)).join('')
   + cityProps.lamps.map((lamp) => put(onSheet(lamp), 1, '<circle cy="-24" r="10" fill="#ffe27a" opacity=".45"/><path d="M0 2V-22" stroke="#2f5a55" stroke-width="3"/><circle cy="-24" r="4.5" fill="#fff3b0"/>')).join('')
   + put({ x: 330, y: 955 }, 1, reef)
   + `<g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5">${[[40, 60], [150, 120], [30, 210], [110, 260], [210, 40], [60, 800], [190, 840], [420, 830], [520, 900], [90, 980], [230, 1000], [470, 1000], [540, 800]].map(([x, y]) => wave(x, y)).join('')}</g>`
 
 // --- What moves. CSS does the moving, so it stops for reduced motion. ---
 const person = (shirt: string, hat: string) => `<ellipse cy="1" rx="8" ry="3.5" fill="#1d2b36" opacity=".25"/><g class="city-atlas-step"><path d="M-5-2h4v-8h-4zM1-2h4v-8h-4z" fill="#2b3a48"/><path d="M-7-9h14v-13h-14z" fill="${shirt}"/><path d="M-6-22h12v-11h-12z" fill="#f2c79c"/><path d="M-7-32h14v-5h-14z" fill="${hat}"/></g>`
-const racer = (color: string) => `<g><circle r="9" fill="#1d2b36"/><circle r="6" fill="#dfe6e8"/><path d="M-6-22h12v18h-12z" fill="${color}"/><circle cy="-27" r="6.5" fill="#f2c79c"/><path d="M-7-28a7 7 0 0 1 14 0z" fill="${shade(color, 0.7)}"/></g>`
+const racer = (color: string) => `<g transform="scale(.8)"><circle r="9" fill="#1d2b36"/><circle r="6" fill="#dfe6e8"/><path d="M-6-22h12v18h-12z" fill="${color}"/><circle cy="-27" r="6.5" fill="#f2c79c"/><path d="M-7-28a7 7 0 0 1 14 0z" fill="${shade(color, 0.7)}"/></g>`
 const follow = (kind: string, path: string, seconds: number, late: number, art: string) => `<g class="city-atlas-${kind}" style="offset-path:path('${path}');animation-duration:${seconds}s;animation-delay:${late}s">${art}</g>`
 const walkOf = (from: PlaceId, to: PlaceId) => {
   const points = walkPoints[walks.findIndex(([a, b]) => a === from && b === to)]

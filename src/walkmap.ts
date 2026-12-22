@@ -1,7 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
-import { BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
+import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
@@ -59,6 +59,13 @@ export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
 // to the arena's south-east gate. Without this strip in the walkable
 // regions the route to the race stops dead behind the cafe, because the
 // plan-view path threads land no region covers.
+// Degrees round the bowl (0 = east, 90 = north) left open in the rim and the
+// stands: the departing ribbon, the main gate and the arriving ribbon.
+export function arenaGap(deg: number): boolean {
+  return (deg >= 60 && deg <= 110) || (deg >= 240 && deg <= 290) || deg <= 20 || deg >= 330
+}
+// The stadium's green west side, open to walk on.
+export const stadiumLawn: Rect = { x0: -73.0, x1: -66.2, z0: 46.6, z1: 69.4 }
 export const cityStadiumApproach: Rect = { x0: -38.8, x1: -36.5, z0: 32.5, z1: 55.0 }
 export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
@@ -429,16 +436,20 @@ export const cityProps = {
     around(-72.5, 36.0, 1.0, 0.28), around(-76.5, 44.5, 1.0, 0.28),
     // Sea-view benches on the shoreline esplanade behind the open north stand.
     around(-64, 76.6, 1.0, 0.28), around(-46, 76.6, 1.0, 0.28),
+    // Beside the forecourt beds.
+    around(-63.4, 39.4, 1.0, 0.28), around(-46.2, 39.4, 1.0, 0.28),
   ],
   planters: [
     around(-43.1, 25.55, 0.8, 0.42), around(-52.6, 26.3, 0.42, 0.8),
     around(-62.2, 30.6, 0.5, 0.5),
     around(-62.4, 13.45, 0.28, 0.28), around(-54.1, 13.45, 0.28, 0.28),
+    // Two rows lining the walk up to the arena gate.
+    ...[34.4, 37].flatMap((z) => [around(-59.2, z, 0.9, 0.42), around(-50.8, z, 0.9, 0.42)]),
   ],
-  // All street/square trees on the arena side were cleared: they stood
-  // over the entrance path and the sightline from the street and square
-  // to the arena, hiding the stands behind foliage.
-  trees: [] as { kind: 'round' | 'conifer' | 'slender'; x: number; z: number; size: number }[],
+  // Trees stand on the stadium's west lawn only: on the street side they hid
+  // the stands from the entrance path.
+  trees: [[-70.4, 48.5, 0.68], [-68.2, 52.4, 0.58], [-71, 56.6, 0.72], [-68, 61, 0.6], [-70.4, 65, 0.68], [-67.8, 67.6, 0.55]]
+    .map(([x, z, size]) => ({ x, z, size })),
   busStop: around(-39.3, 32.1, 1.35, 0.5),
   scooter: around(-44.6, 32.15, 0.42, 0.85),
   hydrant: around(-40.7, 25.5, 0.18, 0.18),
@@ -451,44 +462,37 @@ export const cityProps = {
   // its posts stood across the straight entrance path from the street
   // to the arena's main gate.
   pergola: [],
-  // Finish-line scoreboard inside the stadium, near its south-west corner.
-  scoreboard: around(-58, 44, 1.35, 0.12),
+  // Scoreboard and prize board on the forecourt, either side of the main gate.
+  scoreboard: around(-60.4, 39.2, 1.35, 0.12),
+  prizeBoard: around(-49.6, 39.2, 1.3, 0.12),
   // Main gate on the south side of the arena, square-on to the main
   // street: walkers turn 90 degrees north off the street and enter
   // straight through it.
-  playgroundGate: [around(-57.6, 37.8, 0.2, 0.2), around(-52.4, 37.8, 0.2, 0.2)],
-  // Dome-canopy columns down the west side of the oval arena stands
-  // (centre (-55, 55), canopy radii 18.9 x 22.5 m). The north side stays
-  // open to the sea and carries the departing race ribbon, so it has no
-  // columns or canopy.
-  stadiumColumns: [
-    around(-64.45, 74.49, 0.22, 0.22), around(-71.37, 66.25, 0.22, 0.22),
-    around(-73.9, 55, 0.22, 0.22), around(-71.37, 43.75, 0.22, 0.22),
-    around(-64.45, 35.51, 0.22, 0.22),
-  ],
-  // Tiered oval-stand footprints around the arena (centre (-55, 55),
-  // mid-tier radii 16.6 x 20.1 m): approximate solids per 15-degree
-  // segment, leaving gaps for the main gate (south), the arrival line
-  // (east) and the departure/start line (north).
+  playgroundGate: [around(-57.6, 40.6, 0.2, 0.2), around(-52.4, 40.6, 0.2, 0.2)],
+  // Dome-canopy columns down the west side of the oval arena stands. The
+  // north side stays open to the sea and carries the departing race ribbon,
+  // so it has no columns or canopy.
+  stadiumColumns: [120, 150, 180, 210, 240].map((deg) => {
+    const th = (deg * Math.PI) / 180
+    return around(ARENA.x + Math.cos(th) * (ARENA.foundationRx + 0.3), ARENA.z + Math.sin(th) * (ARENA.foundationRz + 0.3), 0.22, 0.22)
+  }),
+  // Tiered oval-stand footprints around the arena: approximate solids per
+  // 15-degree segment, leaving gaps for the main gate (south), the arrival
+  // line (east) and the departure/start line (north).
   // The crowd stands on the tiers; walkers keep to the bowl floor.
   arenaTiers: (() => {
     const tiers: Rect[] = []
-    const rx = 16.6
-    const rz = 20.1
-    const halfAlong = 2.2
+    const rx = ARENA.floorRx + 1.6
+    const rz = ARENA.floorRz + 1.6
+    const halfAlong = 1.5
     const halfDepth = 0.7
-    for (let k = 0; k < 24; k++) {
-      const deg = k * 15
-      if (deg >= 60 && deg <= 95) continue // departure/start-line gap (north)
-      if (deg >= 250 && deg <= 290) continue // main-gate gap (south)
-      if (deg <= 20 || deg >= 340) continue // arrival-line gap (east)
+    for (let deg = 0; deg < 360; deg += 15) {
+      if (arenaGap(deg)) continue
       const th = ((deg + 7.5) * Math.PI) / 180
-      const cx = -55 + Math.cos(th) * rx
-      const cz = 55 + Math.sin(th) * rz
       const yaw = Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
       const hx = Math.abs(Math.cos(yaw)) * halfAlong + Math.abs(Math.sin(yaw)) * halfDepth
       const hz = Math.abs(Math.sin(yaw)) * halfAlong + Math.abs(Math.cos(yaw)) * halfDepth
-      tiers.push(around(cx, cz, hx, hz))
+      tiers.push(around(ARENA.x + Math.cos(th) * rx, ARENA.z + Math.sin(th) * rz, hx, hz))
     }
     return tiers
   })(),
@@ -580,7 +584,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
-  cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
+  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,

@@ -58,7 +58,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
+  allotmentPlots, arenaGap, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, stadiumLawn, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
 
@@ -1914,14 +1914,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
 
-  // Finish-line scoreboard, read from the stadium side.
+  // Finish-line scoreboard, read on the way to the gate.
   {
     const board = cityProps.scoreboard
     const x = (board.x0 + board.x1) / 2
     const z = (board.z0 + board.z1) / 2
     block('#6b4b32', x, 0.7, z, board.x1 - board.x0, 1.4, 0.12)
-    block('#f2e6cf', x, 0.92, z + 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
-    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z + 0.09, 2.3, 0.34, 0))
+    block('#f2e6cf', x, 0.92, z - 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
+    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z - 0.09, 2.3, 0.34, Math.PI))
   }
 
   // --- Two residents already waiting for the race ---
@@ -1950,9 +1950,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     extra.push(...root.getChildMeshes() as Mesh[])
     return root
   }
-  staticWheelchair(-62, 51, '#d97b5a', Math.PI / 2)
-  staticWheelchair(-62, 53.5, '#5f8fc4', Math.PI / 2)
-  staticWheelchair(-62, 56, '#b76f8a', Math.PI / 2)
+  staticWheelchair(-61.1, 53, '#d97b5a', Math.PI / 2)
+  staticWheelchair(-61.1, 55, '#5f8fc4', Math.PI / 2)
+  staticWheelchair(-61, 57, '#b76f8a', Math.PI / 2)
 
   // A resident out for some sun in the square, waving.
   {
@@ -1990,10 +1990,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
 
-  // --- Oval race arena using the full seaside plot ---
-  // The plot between the nursing home and the grocery runs down to the
-  // shoreline, so the bowl is an oval that uses that extra coastal depth:
-  // it stretches from the main-street gate to the sea edge. A stone
+  // --- Oval race arena ---
+  // A small oval bowl drawn close round the start/finish loop, on the plot
+  // between the nursing home and the grocery. A stone
   // foundation carries a dark oval floor with painted rings and a lit rim,
   // three tier rings with crowd, a dome canopy over the west tiers on
   // columns, floodlights, an open sea-facing north stand, and a shoreline
@@ -2001,12 +2000,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // the final approach enters through the east gap and rejoins the grid.
   // The whole yard is the race stop.
   {
-    const arenaX = -55
-    const arenaZ = 55
-    const arenaRX = 18.4
-    const arenaRZ = 22
-    const floorRX = 14.2
-    const floorRZ = 17.8
+    const { x: arenaX, z: arenaZ, foundationRx: arenaRX, foundationRz: arenaRZ, floorRx: floorRX, floorRz: floorRZ } = ARENA
     const ellipseX = (th: number, rx: number) => arenaX + Math.cos(th) * rx
     const ellipseZ = (th: number, rz: number) => arenaZ + Math.sin(th) * rz
     const ellipseYaw = (th: number, rx: number, rz: number) => Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
@@ -2027,7 +2021,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     bowlFloor.isPickable = false
 
     // Painted rings on the oval floor: centre circle and an outer ring.
-    for (const [ringRX, segLen] of [[3.4, 1.1], [10.8, 1.9]] as const) {
+    for (const [ringRX, segLen] of [[2.2, 0.55], [6.9, 1.2]] as const) {
       const ringRZ = ringRX * (floorRZ / floorRX)
       for (let seg = 0; seg < 24; seg++) {
         const th = (seg / 24) * Math.PI * 2
@@ -2039,29 +2033,27 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Low rim wall with a glowing light on every segment (skipped where
     // the race lines and the main gate pass through): east arrival gap,
     // north departure gap and the south gate.
-    const inGap = (deg: number) =>
-      (deg >= 250 && deg <= 290) || (deg >= 60 && deg <= 95) || deg <= 20 || deg >= 340
     for (let seg = 0; seg < 36; seg++) {
       const deg = seg * 10
-      if (inGap(deg)) continue
+      if (arenaGap(deg)) continue
       const th = (deg * Math.PI) / 180
-      const wx = ellipseX(th, 15)
-      const wz = ellipseZ(th, 18.5)
-      const wall = meshBlock('#6d675e', wx, 0.3, wz, 2.1, 0.6, 0.5)
-      wall.rotation.y = ellipseYaw(th, 15, 18.5)
+      const wx = ellipseX(th, floorRX + 0.4)
+      const wz = ellipseZ(th, floorRZ + 0.4)
+      const wall = meshBlock('#6d675e', wx, 0.3, wz, 1.4, 0.6, 0.3)
+      wall.rotation.y = ellipseYaw(th, floorRX + 0.4, floorRZ + 0.4)
       block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
     }
 
     // Three concentric oval tier rings with gaps for the race lines and gate.
     const tierRings = [
-      { rx: 15.4, rz: 18.9, h: 0.55 },
-      { rx: 16.6, rz: 20.1, h: 1.1 },
-      { rx: 17.8, rz: 21.3, h: 1.65 },
+      { rx: floorRX + 0.8, rz: floorRZ + 0.8, h: 0.55 },
+      { rx: floorRX + 1.6, rz: floorRZ + 1.6, h: 1.1 },
+      { rx: floorRX + 2.4, rz: floorRZ + 2.4, h: 1.65 },
     ]
     for (const { rx, rz, h } of tierRings) {
       for (let seg = 0; seg < 36; seg++) {
         const deg = seg * 10
-        if (inGap(deg)) continue
+        if (arenaGap(deg)) continue
         const th0 = (deg * Math.PI) / 180
         const th1 = ((deg + 10) * Math.PI) / 180
         const segLen = Math.hypot(
@@ -2069,7 +2061,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           ellipseZ(th1, rz) - ellipseZ(th0, rz),
         ) * 0.94
         const thm = ((deg + 5) * Math.PI) / 180
-        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 1.3)
+        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 0.86)
         tier.rotation.y = ellipseYaw(thm, rx, rz)
       }
     }
@@ -2078,7 +2070,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const crowdShirts = ['#d97b5a', '#5f8fc4', '#b76f8a', '#cbe86b', '#e8a7b8', '#8fd0c0', '#e6c08b', '#a8c9a0']
     for (let n = 0; n < 22; n++) {
       const deg = (n * 47) % 360
-      if (inGap(deg)) continue
+      if (arenaGap(deg)) continue
       const th = (deg * Math.PI) / 180
       const tier = tierRings[n % 3]
       const figure = person(ellipseX(th, tier.rx), ellipseZ(th, tier.rz),
@@ -2087,7 +2079,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
 
     // Each four-panel bay lands on one of the five collision columns.
-    const roofY = (i: number) => 7.7 + 0.8 * Math.sin(i * Math.PI / 16)
+    const roofY = (i: number) => 5.6 + 0.7 * Math.sin(i * Math.PI / 16)
     cityProps.stadiumColumns.forEach((col, i) => {
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
@@ -2106,28 +2098,28 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
         mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
       }
-      panel('#9fc6bd', 18.9, 22.5, 0, 0.24, 3.6)
-      panel(teal, 17.25, 20.85, 0.18, 0.32, 0.3)
-      if (i % 2 === 0) panel('#ffe3aa', 17.22, 20.82, 0.39, 0.11, 0.2, true)
+      panel('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7)
+      panel(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)
+      if (i % 2 === 0) panel('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, true)
     }
     // Stadium name on the open north rim, read from inside the bowl against
     // the sea; board and posts sit west of the departing race ribbon.
-    for (const side of [-1, 1]) block('#6d675e', arenaX - 2 + side * 4, 2.6, 74.8, 0.32, 5.2, 0.32)
+    for (const side of [-1, 1]) block('#6d675e', -61.4 + side * 3, 3.2, 70.1, 0.28, 6.4, 0.28)
     for (const facing of [-1, 1]) {
-      const board = gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', arenaX - 2, 5.4, 74.6 + facing * 0.02, 8, 0.9, facing < 0 ? Math.PI : 0)
+      const board = gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', -61.4, 6.6, 70 + facing * 0.02, 6.4, 0.72, facing < 0 ? Math.PI : 0)
       board.material!.backFaceCulling = true
       signs.push(board)
     }
 
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
-    for (const deg of [150, 210, 300, 315]) {
+    for (const deg of [150, 210, 315]) {
       const th = (deg * Math.PI) / 180
-      const lx = ellipseX(th, 21.7)
-      const lz = ellipseZ(th, 24.7)
+      const lx = ellipseX(th, arenaRX + 2)
+      const lz = ellipseZ(th, arenaRZ + 2)
       block('#6d675e', lx, 4, lz, 0.24, 8, 0.24)
-      const nx = -Math.cos(th) * 21.7
-      const nz = -Math.sin(th) * 24.7
+      const nx = -Math.cos(th) * (arenaRX + 2)
+      const nz = -Math.sin(th) * (arenaRZ + 2)
       const nl = Math.hypot(nx, nz)
       const ux = nx / nl
       const uz = nz / nl
@@ -2164,12 +2156,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
     // Prize board by the scoreboard, on two posts with a little roof.
     {
-      const bx = -57
-      const bz = 47.5
+      const bx = (cityProps.prizeBoard.x0 + cityProps.prizeBoard.x1) / 2
+      const bz = (cityProps.prizeBoard.z0 + cityProps.prizeBoard.z1) / 2
       for (const side of [-1, 1]) block('#6b4b32', bx + side * 1.1, 0.95, bz, 0.16, 1.9, 0.16)
       block('#8a5a3b', bx, 1.35, bz, 2.6, 1.3, 0.1)
-      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz + 0.08, 2.4, 0.6, 0))
+      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz - 0.08, 2.4, 0.6, Math.PI))
       block(teal, bx, 2.12, bz, 2.9, 0.12, 0.5)
+    }
+
+    // The lawn along the west stands, edged and dotted with flowers.
+    {
+      const { x0, x1, z0, z1 } = stadiumLawn
+      block('#7fa862', (x0 + x1) / 2, 0.006, (z0 + z1) / 2, x1 - x0, 0.012, z1 - z0)
+      block('#8fb872', (x0 + x1) / 2, 0.01, (z0 + z1) / 2, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
+      for (let n = 0; n < 26; n++) {
+        const fx = x0 + 0.7 + ((n * n * 1.37 + n * 2.1) % (x1 - x0 - 1.4))
+        const fz = z0 + 0.7 + ((n * 5.17) % (z1 - z0 - 1.4))
+        block(['#f2a7c3', '#ffe08a', '#f4efe3'][n % 3], fx, 0.12, fz, 0.16, 0.12, 0.16)
+      }
     }
   }
 

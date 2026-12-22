@@ -29,8 +29,8 @@ const across: readonly Knot[] = [
   [-58.4, 452], [-53, 420], [-48.8, 388], [-41.5, 296], [-36.4, 254], [-31, 236], [-25, 203], [-19, 188], [0, 126], [19, 64], [33, 38], [50, 0],
 ]
 const down: readonly Knot[] = [
-  [-106, 1030], [-100, 990], [-58, 922], [-46, 888], [-18, 808], [-10, 776], [-2, 752], [9.6, 716], [13, 694], [19, 648], [25, 584],
-  [30.2, 524], [34, 468], [40, 398], [47, 336], [60, 222], [72.5, 122], [78, 78], [90, 0],
+  [-106, 1030], [-100, 990], [-58, 922], [-46, 888], [-18, 808], [-10, 776], [-2, 752], [9.6, 716], [13, 690], [19, 630], [25, 546],
+  [30.2, 474], [34, 412], [40, 340], [47, 286], [60, 206], [72.5, 118], [78, 78], [90, 0],
 ]
 function along(knots: readonly Knot[], value: number): number {
   let i = 1
@@ -41,7 +41,7 @@ function along(knots: readonly Knot[], value: number): number {
 
 export const onSheet = ({ x, z }: Point): { x: number; y: number } => ({ x: along(across, x), y: along(down, z) })
 
-const sizes: Partial<Record<PlaceId, number>> = { court: 0.8, nursing: 0.78, race: 1.05, garden: 0.66, pho: 0.62, 'nghia-trang': 0.64, cho: 0.56, 'am-thuc': 0.56, 'khu-dan-cu': 0.52, ship: 0.56, fish: 0.5 }
+const sizes: Partial<Record<PlaceId, number>> = { court: 0.8, nursing: 0.78, race: 0.76, garden: 0.66, pho: 0.62, 'nghia-trang': 0.64, cho: 0.56, 'am-thuc': 0.56, 'khu-dan-cu': 0.52, ship: 0.56, fish: 0.5 }
 
 const place = (id: PlaceId, x: number, z: number, name: readonly [number, number] = [0, 0], inside?: readonly CityStop[]): Place => (
   { id, at: { x, z }, ...onSheet({ x, z }), size: sizes[id] ?? 0.58, name, inside }
@@ -51,7 +51,7 @@ export const places: readonly Place[] = [
   place('vuon-rau', -75, 72.5, [0, -76]),
   place('san-khau', -90, 60, [-10, 4]),
   place('the-thao', -140, 55, [8, 0]),
-  place('race', -51.3, 55, [0, -4]),
+  place('race', -50.2, 54, [0, -4]),
   place('park', -71, 39.5, [4, 0], ['bin', 'ong-tu']),
   place('khu-dan-cu', -150, 28, [-30, -90], ['co-lan', 'chu-bay']),
   place('bus', -39.3, 33.2, [8, -88]),

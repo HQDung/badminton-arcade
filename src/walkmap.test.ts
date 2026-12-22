@@ -257,9 +257,8 @@ describe('walkmap', () => {
   })
 
   it('clips the Grand Prix chase camera against market stalls', () => {
-    // District trees were cleared for the arena sightlines; the camera
-    // blockers now come from the market stalls instead.
-    expect(cityProps.trees).toHaveLength(0)
+    // Trees keep to the stadium's west side, off the entrance path and its sightline.
+    for (const tree of cityProps.trees) expect(tree.x).toBeLessThan(-66)
     const stall = marketStalls[0]
     const from = { x: (stall.x0 + stall.x1) / 2 - 3, z: (stall.z0 + stall.z1) / 2 }
     const delta = { x: 6, z: 0 }
