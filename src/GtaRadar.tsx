@@ -1,13 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
 import { questTargetStop } from './cityMap'
+import { cityGround, type GroundKind } from './cityGround'
 import {
-  CITY_ARENA_ELLIPSE,
   CITY_COURT_PIN,
   CITY_FISHING_PIN,
-  CITY_MAP_BUILDINGS,
-  CITY_MAP_LANDMARKS,
-  CITY_MAP_ROADS,
   CITY_STOP_LIST,
   cityStopPoint,
   cityStopZone,
@@ -38,6 +35,14 @@ function angleDiffDeg(a: number, b: number): number {
   const diff = Math.abs(playerHeadingDeg(a) - playerHeadingDeg(b))
   return Math.min(diff, 360 - diff)
 }
+
+// The same ground as the city map, in the radar's own dim colours.
+const groundTint: Record<GroundKind, string> = {
+  paving: '#4a5563', grass: '#3f6447', water: '#1d4a68', deck: '#8a6a4c', court: '#3d7a63', soil: '#5a4636',
+  night: '#25342f', nightWalk: '#56615c', thicket: '#1b2b24', arena: '#2b333c', stands: '#6d7680', building: '#1b242d', home: '#1b242d',
+  house: '#1b242d', roof: '#7a463b', shop: '#1b242d', stall: '#8a5560', food: '#8a7140', ship: '#aab4bd', stone: '#6d7680',
+}
+const ground = cityGround.map(({ kind, shape }) => ({ kind, points: shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ') }))
 
 export function GtaCityRadar({
   getPose,
@@ -152,33 +157,7 @@ export function GtaCityRadar({
             </defs>
             <rect x="0" y="0" width={w} height={h} fill="#142b3e" />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
-              {CITY_MAP_LANDMARKS.map((rect, i) => (
-                <rect key={`l-${i}`} x={rect.x0} y={rect.z0} width={rect.x1 - rect.x0} height={rect.z1 - rect.z0} fill="#283440" />
-              ))}
-              {CITY_MAP_ROADS.map((rect, i) => (
-                <rect key={`r-${i}`} x={rect.x0} y={rect.z0} width={rect.x1 - rect.x0} height={rect.z1 - rect.z0} fill="#5b6d7f" />
-              ))}
-              {CITY_MAP_BUILDINGS.map((rect, i) => (
-                <rect
-                  key={`b-${i}`}
-                  x={rect.x0}
-                  y={rect.z0}
-                  width={rect.x1 - rect.x0}
-                  height={rect.z1 - rect.z0}
-                  fill="#1b242d"
-                  stroke="#425263"
-                  strokeWidth={0.55 / scale}
-                />
-              ))}
-              <ellipse
-                cx={CITY_ARENA_ELLIPSE.x}
-                cy={CITY_ARENA_ELLIPSE.z}
-                rx={CITY_ARENA_ELLIPSE.rx}
-                ry={CITY_ARENA_ELLIPSE.rz}
-                fill="#324150"
-                stroke="#7e94a8"
-                strokeWidth={0.95 / scale}
-              />
+              {ground.map(({ kind, points }, i) => <polygon key={i} points={points} fill={groundTint[kind]} />)}
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline

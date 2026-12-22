@@ -843,14 +843,22 @@ function cityRoute(from: Point, to: Point): Point[] {
   const turnNorth: Point = { x: -55, z: 29.5 }
   const gateIn: Point = { x: -55, z: 38.5 }
   if (inArenaZone(to) && !inArenaZone(from)) {
-    const head = avoidSolids(from, cityStreetMouth, cityRouteLand)
+    // Only a trip off the bridge comes by the street mouth; from the west it
+    // would be a run past the gate and back.
+    const head = from.x > cityStreet.x1
+      ? [...avoidSolids(from, cityStreetMouth, cityRouteLand), turnNorth]
+      : avoidSolids(from, turnNorth, cityRouteLand)
     if (!head.length) return []
     const tail = avoidSolids(gateIn, to, cityPlayground)
-    return tail.length ? [...head, turnNorth, gateIn, ...tail] : []
+    return tail.length ? [...head, gateIn, ...tail] : []
   }
   if (inArenaZone(from) && !inArenaZone(to)) {
     const head = avoidSolids(from, gateIn, cityPlayground)
     if (!head.length) return []
+    if (to.x <= cityStreet.x1) {
+      const tail = avoidSolids(turnNorth, to, cityRouteLand)
+      return tail.length ? [...head, turnNorth, ...tail] : []
+    }
     const tail = avoidSolids(cityStreetMouth, to, cityRouteLand)
     return tail.length ? [...head, turnNorth, cityStreetMouth, ...tail] : []
   }

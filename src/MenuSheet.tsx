@@ -4,9 +4,8 @@ import { LazyChunk } from './LazyChunk'
 import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
-import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
 import { CityAtlas } from './CityAtlas'
-import { CheckIcon, PlayIcon, StampIcon } from './icons'
+import { StampIcon } from './icons'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
@@ -175,8 +174,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
 }) {
   // Distances are measured once each time the pane mounts (i.e. when the tab opens).
   const [playerPos] = useState(() => player())
-  const [rows] = useState(() => cityMapRows(playerPos, quest))
-  const target = questTargetStop(quest)
   const map = text.city.map
   const total = stampIds.length
   const complete = stampsComplete(stamps)
@@ -218,35 +215,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
           {stamps.collected.length}/{total}
         </span>
       </button>
-      {rows.map((group) => (
-        <section key={group.id} className="city-map-group">
-          <h3>{map.groups[group.id]}</h3>
-          <div className="city-map-rows">
-            {group.rows.map((row) => {
-              const info = text.city.stops[row.stop]
-              const walkPast = row.walkPast || walkPastStops.includes(row.stop)
-              const tag = walkPast ? `${info.label} · ${map.walkPast}` : info.label
-              return (
-                <button
-                  key={row.stop}
-                  type="button"
-                  className="city-map-row"
-                  data-walk-past={walkPast || undefined}
-                  data-current={row.stop === target && !quest.done ? true : undefined}
-                  disabled={walkPast}
-                  onClick={() => { if (!walkPast) onGo(row.stop) }}
-                >
-                  <span className="city-zone-dot" data-zone={row.zone} aria-hidden="true" />
-                  <span className="city-map-name">{tag}</span>
-                  {row.mark === 'done' && <span className="city-map-mark" aria-hidden="true"><CheckIcon /></span>}
-                  {row.mark === 'active' && <span className="city-map-mark" data-active="true" aria-hidden="true"><PlayIcon /></span>}
-                  <span className="city-map-sub">{map.metres(row.distance)}</span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ))}
     </div>
   )
 }

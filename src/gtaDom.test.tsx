@@ -591,9 +591,15 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     const tap = (selector: string) => act(async () => {
       container.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
+    const listed = () => container.querySelectorAll('.city-map-row').length
+    expect(listed()).toBe(0)
+    await tap('[data-place="am-thuc"]')
+    expect(listed()).toBe(3)
+    await tap('[data-place="bus"]')
+    expect(listed()).toBe(0)
     await tap('[data-place="nursing"]')
-    await tap('.city-atlas-inside button:nth-child(2)')
-    await tap('.city-atlas-go')
+    expect(listed()).toBe(4)
+    await tap('.city-map-row')
     expect(onGo).toHaveBeenLastCalledWith('ba-sau')
     await tap('[data-place="ship"]')
     await tap('.city-atlas-go')

@@ -1624,15 +1624,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   text-align: left;
 }
 .city-map-pin:active { background: #234849; }
-.city-map-group { display: flex; flex-direction: column; }
-.city-map-group h3 {
-  margin: 2px 0 4px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #a9bbb4;
-  font-weight: 800;
-}
 .city-map-rows { display: flex; flex-direction: column; }
 .city-map-row {
   display: flex; align-items: center; gap: 10px;
@@ -1645,8 +1636,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .city-map-row:hover { background: #ffffff0c; }
 .city-map-row:active { background: #1b3839; }
-.city-map-row[data-walk-past] { color: #a9bbb4; font-weight: 600; }
-.city-map-row:disabled { opacity: 1; cursor: default; }
 .city-map-row[data-current] { background: #d3f65a14; }
 .city-map-name { flex: 1; min-width: 0; }
 .city-map-mark { color: #7ee08a; font-size: 13px; }
@@ -2888,27 +2877,50 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 /* Interactive 2D Binh Minh City Pause Map */
 .arcade .city-atlas { display: flex; flex-direction: column; background: #2b7d9c; }
-.arcade .city-atlas > svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.city-atlas-sheet { display: grid; }
+.arcade .city-atlas-sheet > svg { grid-area: 1 / 1; display: block; width: 100%; height: auto; touch-action: manipulation; }
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
-  .arcade .city-atlas > svg { width: 60%; flex: none; }
-  .arcade .city-atlas-card { top: 0; bottom: auto; flex: 1; grid-template-columns: 1fr auto; border-radius: 0 0 0 18px; }
+  .arcade .city-atlas-sheet { width: 60%; flex: none; }
+  .arcade .city-atlas-side { display: flex; flex-direction: column; flex: 1; min-width: 0; position: sticky; top: 0; }
+  .arcade .city-atlas-card { position: static; grid-template-columns: 1fr auto; border-radius: 0 0 0 18px; }
   .arcade .city-atlas-card > svg { display: none; }
+  .arcade .city-atlas-card .city-atlas-info strong { font-size: 13px; }
 }
-.city-atlas-land { fill: #9fce84; stroke: #e8d9a8; stroke-width: 14; }
-.city-atlas-night { fill: #41594f; stroke: #e8d9a8; stroke-width: 10; }
-.city-atlas-bridge { stroke: #c98a55; stroke-width: 18; }
-.city-atlas-road { fill: none; stroke: #f3e3bd; stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; }
-.city-atlas-route { stroke: #e8513a; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 2 20; }
+.city-atlas-route { fill: none; stroke: #e8513a; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 16; animation: city-atlas-lead .9s linear infinite; }
+.city-atlas-route[data-edge] { stroke: #fff; stroke-width: 15; }
+.city-atlas-stroll, .city-atlas-lap { offset-rotate: 0deg; animation: city-atlas-follow 20s linear infinite; }
+.city-atlas-stroll { animation-direction: alternate; }
+.city-atlas-step { animation: city-atlas-step .5s ease-in-out infinite alternate; }
+.city-atlas-bob { animation: city-atlas-bob 3s ease-in-out infinite alternate; }
+.city-atlas-ghost { animation: city-atlas-ghost 3.4s ease-in-out infinite alternate; }
+.city-atlas-drift { animation: city-atlas-drift 22s ease-in-out infinite alternate; }
+.city-atlas-smoke { opacity: 0; animation: city-atlas-smoke 3s linear infinite; }
+.city-atlas-sway, .city-atlas-spray { transform-box: fill-box; transform-origin: 0 50%; animation: city-atlas-sway 1.1s ease-in-out infinite alternate; }
+.city-atlas-spray { transform-origin: 50% 100%; }
+.city-atlas-air { pointer-events: none; }
+@keyframes city-atlas-lead { to { stroke-dashoffset: -17; } }
+@keyframes city-atlas-follow { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes city-atlas-step { to { transform: translateY(-3px); } }
+@keyframes city-atlas-bob { from { transform: translateY(-3px) rotate(-2.5deg); } to { transform: translateY(4px) rotate(2.5deg); } }
+@keyframes city-atlas-ghost { from { transform: translate(-8px, 5px); opacity: .45; } to { transform: translate(9px, -8px); opacity: .95; } }
+@keyframes city-atlas-drift { from { transform: translateX(-22px); } to { transform: translateX(26px); } }
+@keyframes city-atlas-smoke { 0% { transform: translateY(6px) scale(.5); opacity: 0; } 30% { opacity: .75; } 100% { transform: translate(8px, -34px) scale(1.5); opacity: 0; } }
+@keyframes city-atlas-sway { from { transform: scaleX(1); } to { transform: scale(.78, .92); } }
+@keyframes city-atlas-hop { 50% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .city-atlas-sheet * { animation: none !important; }
+}
 .city-atlas-place, .city-atlas-name { cursor: pointer; outline: none; }
 .city-atlas-place > ellipse { fill: #fff; opacity: 0; }
 .city-atlas-place:focus-visible > ellipse { opacity: .35; }
 .city-atlas-place[aria-pressed="true"] > ellipse { opacity: .55; }
+.city-atlas-place[aria-pressed="true"] .city-atlas-art { animation: city-atlas-hop .45s ease-out; }
 .city-atlas-name text, .city-atlas-quest { font: 800 25px/1 var(--font-display); fill: #fff; paint-order: stroke; stroke: #14293a; stroke-width: 7px; stroke-linejoin: round; }
 .city-atlas-quest { font-size: 46px; fill: #ffd84d; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
-.city-atlas-me circle { fill: #fff; stroke: #e8513a; stroke-width: 7; }
-.city-atlas-me path { fill: #1d2b36; }
+.city-atlas-me circle { fill: #e8513a; stroke: #fff; stroke-width: 5; }
+.city-atlas-me circle[data-halo] { fill: #e8513a44; stroke: none; }
 .arcade .city-atlas-card {
   position: sticky; bottom: 0; z-index: 2;
   display: grid; grid-template-columns: 68px 1fr auto; align-items: center; gap: 8px 10px;
@@ -2919,9 +2931,10 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-atlas-info strong { font: 800 18px/1.15 var(--font-display); }
 .city-atlas-info span { font: 700 12px/1.4 var(--font-display); opacity: .65; }
 .arcade .city-atlas-go { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: #e8513a; color: #fff; display: grid; place-items: center; box-shadow: 0 4px 0 #a83526; }
-.city-atlas-inside { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
-.arcade .city-atlas-inside button { min-height: 40px; padding: 0 12px; border: 2px solid #1d2b3633; border-radius: 999px; background: #fff; color: #1d2b36; font: 700 13px/1 var(--font-display); }
-.arcade .city-atlas-inside button[aria-pressed="true"] { border-color: #e8513a; background: #ffe4dc; }
+/* In portrait the card sticks to the whole map, so its column stays out of the layout. */
+.city-atlas-side { display: contents; }
+.city-atlas .city-map-rows { background: #0d1f2b; }
+.city-atlas .city-map-row { min-height: 48px; padding: 0 14px; }
 .arcade .city-map-row,
 .arcade .city-map-pin,
 .arcade .city-day-card,

@@ -1,30 +1,16 @@
 // Pure 2D north-up projection and district lookup for the GTA V radar,
 // full interactive Binh Minh City pause map, and Grand Prix track radar.
 // Zero DOM, React, or Babylon imports.
-import { ARENA, grandPrixPath, pointAt, trackLength } from './grandPrix'
+import { grandPrixPath, pointAt, trackLength } from './grandPrix'
 import {
-  cemeteryIsland,
-  cityBackLane,
-  cityBridge,
-  cityBuildingFootprints,
-  cityEastLane,
-  cityGarden,
-  cityLand,
-  cityLanding,
-  cityNorthLand,
   cityPlayground,
-  citySquare,
-  cityStadiumApproach,
   cityStops,
-  cityStreet,
-  cityWestLand,
   cityZones,
   coastalBalcony,
   fishingSpot,
   isWalkSegmentClear,
   plaza,
   route,
-  shipDeck,
   singlesGate,
   type CityStop,
   type CityZone,
@@ -42,38 +28,6 @@ export const CITY_WORLD_BOUNDS: Rect = {
   x1: 42,
   z0: -102,
   z1: 82,
-}
-
-export const CITY_MAP_LANDMARKS: readonly Rect[] = [
-  cityWestLand,
-  cityLand,
-  cityNorthLand,
-  cityPlayground,
-  plaza,
-  shipDeck,
-  cemeteryIsland,
-]
-
-export const CITY_MAP_ROADS: readonly Rect[] = [
-  cityBridge,
-  cityLanding,
-  cityStreet,
-  citySquare,
-  cityGarden,
-  cityBackLane,
-  cityEastLane,
-  cityStadiumApproach,
-]
-
-export const CITY_MAP_BUILDINGS: readonly Rect[] = cityBuildingFootprints
-
-export const CITY_ARENA_ELLIPSE = {
-  x: ARENA.x,
-  z: ARENA.z,
-  rx: ARENA.foundationRx,
-  rz: ARENA.foundationRz,
-  innerRx: ARENA.floorRx,
-  innerRz: ARENA.floorRz,
 }
 
 export const CITY_COURT_PIN: Point = { x: singlesGate.x, z: singlesGate.z }

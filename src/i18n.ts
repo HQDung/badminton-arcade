@@ -628,12 +628,10 @@ const en = {
       pinCourt: 'Badminton court',
       pinArcade: 'Bình Minh Arcade',
       pinBoard: 'Notice board',
-      walkPast: 'stroll past',
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing' },
       // Shorter names for under the pictures, where neighbours are close.
-      short: { race: 'Race track', cho: 'Market', 'khu-dan-cu': 'Homes', pho: 'Pho shop' } as Partial<Record<string, string>>,
-      groups: { food: 'Food', shop: 'Shops', play: 'Play', nature: 'Nature', home: 'Home', sport: 'Sport' } as Record<'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport', string>,
+      short: { race: 'Race track', cho: 'Market', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', 'am-thuc': 'Food', 'the-thao': 'Sports', 'vuon-rau': 'Vegetables', court: 'Court', ship: 'Ship' } as Partial<Record<string, string>>,
     },
     awake: 'Awake',
     sessionSport: 'Sports area',
