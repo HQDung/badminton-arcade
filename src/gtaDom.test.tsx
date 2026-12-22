@@ -2,7 +2,7 @@
 import { act, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GtaCityMap } from './GtaCityMap'
+import { CityAtlas } from './CityAtlas'
 import { GtaFeed } from './GtaFeedHud'
 import { GtaCityRadar, GtaRaceRadar } from './GtaRadar'
 import { CityUi } from './cityUi'
@@ -495,7 +495,7 @@ describe('GtaStingerHost flash and Web Audio chime trigger', () => {
   })
 })
 
-describe('GtaFeed, CityUi bus timer, and GtaCityMap GPS route', () => {
+describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
   it('renders stacked feed cards cleanly and returns null when empty', async () => {
     root = createRoot(container)
     await act(async () => {
@@ -577,21 +577,32 @@ describe('GtaFeed, CityUi bus timer, and GtaCityMap GPS route', () => {
     expect(line?.getAttribute('points')).toBe('0.0,32.0 -12.0,30.0 -35.0,30.0 -41.0,26.0')
   })
 
-  it('draws a multi-waypoint purple GPS route polyline on the full Pause map', async () => {
+  it('names every place on the city atlas and walks to the one picked', async () => {
+    const onGo = vi.fn()
+    const onShip = vi.fn()
     root = createRoot(container)
     await act(async () => {
       root!.render(
-        <GtaCityMap
-          player={{ x: 0, z: 32 }}
-          quest={newQuest('2026-12-20')}
-          onGo={vi.fn()}
-          onCourt={vi.fn()}
-          text={text}
-        />,
+        <CityAtlas player={{ x: 0, z: 32 }} quest={newQuest('2026-12-20')}
+          onGo={onGo} onCourt={vi.fn()} onShip={onShip} onFish={vi.fn()} text={text} />,
       )
     })
-    const gpsLines = container.querySelectorAll('.gta-map-gps')
-    expect(gpsLines).toHaveLength(2)
-    expect((gpsLines[1].getAttribute('points') ?? '').split(' ').length).toBeGreaterThan(2)
+    expect(container.querySelectorAll('.city-atlas-name')).toHaveLength(container.querySelectorAll('.city-atlas-place').length)
+    const tap = (selector: string) => act(async () => {
+      container.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    })
+    const listed = () => container.querySelectorAll('.city-map-row').length
+    expect(listed()).toBe(0)
+    await tap('[data-place="am-thuc"]')
+    expect(listed()).toBe(3)
+    await tap('[data-place="bus"]')
+    expect(listed()).toBe(0)
+    await tap('[data-place="nursing"]')
+    expect(listed()).toBe(4)
+    await tap('.city-map-row')
+    expect(onGo).toHaveBeenLastCalledWith('ba-sau')
+    await tap('[data-place="ship"]')
+    await tap('.city-atlas-go')
+    expect(onShip).toHaveBeenCalledTimes(1)
   })
 })

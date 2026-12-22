@@ -133,6 +133,9 @@ export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof m
 }
 
 // Crisp 128x128 pixel-art sunset cobblestone/brick paving texture (NEAREST_SAMPLINGMODE).
+// Where a spot on the ground falls on the paver texture, the same everywhere.
+export const plazaPaverUv = (x: number, z: number): [number, number] => [(x + 16.7) / 3.34, (z - 19.7) * 6 / 19.6]
+
 export function makePlazaPaverTexture(scene: Scene, uScale = 10, vScale = 6) {
   const size = 128
   const tex = new DynamicTexture('sunset pixel pavers 128', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)

@@ -3479,11 +3479,13 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(questTargetStop(negative)).toBeUndefined()
   })
 
-  it('gives the 20 shop, activity and NPC stops their own pill and leaves exactly three stops to the App (CS1)', () => {
+  it('gives the 20 shop, activity and NPC stops their own pill, plus the cemetery, and leaves exactly three stops to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
-    const listed = [...shopStops, ...activityStops, ...npcStops]
+    // In the cemetery the things themselves are touched, so no pill goes there.
+    const cemeteryStop: CityStop = 'nghia-trang'
+    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop]
     expect(new Set(listed).size).toBe(listed.length)
-    expect(listed).toHaveLength(20)
+    expect(listed).toHaveLength(21)
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])

@@ -43,8 +43,10 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
   vi.stubGlobal('OffscreenCanvas', class {
     getContext() {
       return {
-        fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fillText() {},
+        fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
+        moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {},
         measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }),
+        createLinearGradient: () => ({ addColorStop() {} }),
       }
     }
   })
@@ -68,7 +70,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     const vertices = lane.getVerticesData('position')!
     const highest = Math.max(...vertices.filter((_, i) => i % 3 === 1))
     expect(normals.some((n, i) => i % 3 === 1 && n > 0.9 && vertices[i] === highest)).toBe(true)
-    const roof = scene.meshes.filter(m => m.name === '#9fc6bd' && m.position.y > 7)
+    const roof = scene.meshes.filter(m => m.name === '#9fc6bd' && m.position.y > 5)
     expect(roof).toHaveLength(16)
     for (const [i, panel] of roof.entries()) {
       panel.computeWorldMatrix(true)

@@ -56,7 +56,8 @@ export const BEACH_RAMP_EMERGE_X = BEACH_RAMP.x1 - ((SEA_Y - SEABED_TOP) / (0 - 
 
 // Oval arena (city.ts): bowl floor ellipse inside a wider foundation
 // ellipse; tops are the cylinder top heights in city.ts.
-export const ARENA = { x: -55, z: 55, floorRx: 14.2, floorRz: 17.8, foundationRx: 18.4, foundationRz: 22, floorTop: 0.02, foundationTop: -0.05 }
+// The bowl hugs the start/finish loop below, so most of the plot stays open ground.
+export const ARENA = { x: -53.2, z: 54, floorRx: 9, floorRz: 11.2, foundationRx: 11.7, foundationRz: 14, floorTop: 0.02, foundationTop: -0.05 }
 
 // Arena surface height at a point (floor top inside the bowl ellipse,
 // foundation top inside the foundation ellipse), or -Infinity outside.

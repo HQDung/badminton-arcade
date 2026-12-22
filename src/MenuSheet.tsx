@@ -4,9 +4,8 @@ import { LazyChunk } from './LazyChunk'
 import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
-import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
-import { GtaCityMap } from './GtaCityMap'
-import { CheckIcon, PlayIcon, StampIcon } from './icons'
+import { CityAtlas } from './CityAtlas'
+import { StampIcon } from './icons'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
@@ -40,6 +39,8 @@ export type MenuSheetProps = {
     quest: QuestState
     onGo: (place: CityStop) => void
     onCourt: () => void
+    onShip: () => void
+    onFish: () => void
     onArcade: () => void
     onBoard: () => void
     stamps: StampBook
@@ -55,6 +56,8 @@ export type MenuSheetProps = {
     reduced: boolean
     systemReduced: boolean
     onMotion: () => void
+    softFrights: boolean
+    onFrights: () => void
     fullscreen: FullscreenState
     fullscreenBlocked: boolean
     fullscreenLabel: string
@@ -131,7 +134,7 @@ export function MenuSheet(p: MenuSheetProps) {
         {(!p.tabs || p.tab === 'play') && p.court && <CourtPane {...p.court} text={text} />}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
-            onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
+            onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
             stamps={p.city.stamps} onStamps={p.city.onStamps} />
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
@@ -156,12 +159,14 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, stamps, onStamps }: {
+function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps }: {
   text: Copy
   quest: QuestState
   player: () => Point
   onGo: (place: CityStop) => void
   onCourt: () => void
+  onShip: () => void
+  onFish: () => void
   onArcade: () => void
   onBoard: () => void
   stamps: StampBook
@@ -169,15 +174,13 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, st
 }) {
   // Distances are measured once each time the pane mounts (i.e. when the tab opens).
   const [playerPos] = useState(() => player())
-  const [rows] = useState(() => cityMapRows(playerPos, quest))
-  const target = questTargetStop(quest)
   const map = text.city.map
   const total = stampIds.length
   const complete = stampsComplete(stamps)
   const questTotal = 8
   return (
     <div className="city-map">
-      <GtaCityMap player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} text={text} />
+      <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
       <div className="city-map-pins">
         <button type="button" className="city-map-pin" onClick={onCourt}>
           <span className="city-zone-dot" data-zone="sport" aria-hidden="true" />{map.pinCourt}
@@ -212,35 +215,6 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, st
           {stamps.collected.length}/{total}
         </span>
       </button>
-      {rows.map((group) => (
-        <section key={group.id} className="city-map-group">
-          <h3>{map.groups[group.id]}</h3>
-          <div className="city-map-rows">
-            {group.rows.map((row) => {
-              const info = text.city.stops[row.stop]
-              const walkPast = row.walkPast || walkPastStops.includes(row.stop)
-              const tag = walkPast ? `${info.label} · ${map.walkPast}` : info.label
-              return (
-                <button
-                  key={row.stop}
-                  type="button"
-                  className="city-map-row"
-                  data-walk-past={walkPast || undefined}
-                  data-current={row.stop === target && !quest.done ? true : undefined}
-                  disabled={walkPast}
-                  onClick={() => { if (!walkPast) onGo(row.stop) }}
-                >
-                  <span className="city-zone-dot" data-zone={row.zone} aria-hidden="true" />
-                  <span className="city-map-name">{tag}</span>
-                  {row.mark === 'done' && <span className="city-map-mark" aria-hidden="true"><CheckIcon /></span>}
-                  {row.mark === 'active' && <span className="city-map-mark" data-active="true" aria-hidden="true"><PlayIcon /></span>}
-                  <span className="city-map-sub">{map.metres(row.distance)}</span>
-                </button>
-              )
-            })}
-          </div>
-        </section>
-      ))}
     </div>
   )
 }
@@ -251,6 +225,7 @@ function SettingsPane({ s, text }: { s: NonNullable<MenuSheetProps['settings']>;
     { key: 'movement', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
     { key: 'sound', label: text.settings.sound, value: s.muted ? text.settings.off : text.settings.on, onClick: s.onAudio, pressed: !s.muted },
     { key: 'effects', label: text.settings.effects, value: s.reduced ? text.settings.off : text.settings.on, onClick: s.onMotion, pressed: !s.reduced, disabled: s.systemReduced, note: s.systemReduced ? text.settings.reduced : undefined },
+    { key: 'frights', label: text.settings.frights, value: s.softFrights ? text.settings.frightsSoft : text.settings.frightsFull, onClick: s.onFrights },
     {
       key: 'fullscreen', label: text.settings.fullscreen,
       value: s.fullscreen === 'on' ? text.settings.on : s.fullscreen === 'unsupported' ? text.settings.unavailable : text.settings.off,

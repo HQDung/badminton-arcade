@@ -19,6 +19,7 @@ const models = [...previousModels, 'court/shuttle', 'court/zinnia-racket', 'club
 models.push('skyline/harbor')
 models.push('race/kart-items')
 models.push('race/kart-racers')
+for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

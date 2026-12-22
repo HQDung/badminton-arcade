@@ -8,16 +8,22 @@ import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
-import { makePlazaPaverTexture } from './sunsetSky'
+import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
+import { makeCemeteryVeil } from './cemeteryVeil'
+import { makeCemeteryStage } from './cemeteryStage'
+import { makePlazaPaverTexture, plazaPaverUv } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
   driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
@@ -50,9 +56,10 @@ import {
 } from './raceRules'
 import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } from './raceModes'
 import {
-  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
+  cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, binPatrol, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness,
+  allotmentPlots, arenaGap, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, stadiumLawn, trackTerrain, wallThickness, walkSurfaceY,
+  binPatrol,
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
@@ -312,37 +319,42 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const landDepth = cityLand.z1 - cityLand.z0
   const landX = (cityLand.x0 + cityLand.x1) / 2
   const landZ = (cityLand.z0 + cityLand.z1) / 2
-  const groundMat = paint('city pavement', '#ffffff')
-  groundMat.diffuseTexture = makePlazaPaverTexture(scene, 15, 17)
+  // One paving for the whole city, the club plaza's own: same tint, same brick
+  // size, laid out in world space so it runs unbroken from plate to plate.
+  const groundMat = paint('city pavement', '#dcd5cc')
+  groundMat.diffuseTexture = makePlazaPaverTexture(scene, 1, 1)
   groundMat.specularColor = Color3.Black()
+  const pave = (mesh: Mesh, cx: number, cz: number) => {
+    const at = mesh.getVerticesData(VertexBuffer.PositionKind)!
+    const uvs: number[] = []
+    for (let i = 0; i < at.length; i += 3) uvs.push(...plazaPaverUv(at[i] + cx, at[i + 2] + cz))
+    mesh.setVerticesData(VertexBuffer.UVKind, uvs)
+    mesh.material = groundMat
+  }
   const ground = CreateGround('city pavement', { width: landWidth, height: landDepth }, scene)
   ground.position.set(landX, 0.001, landZ)
-  ground.material = groundMat
+  pave(ground, landX, landZ)
   ground.isPickable = false
   ground.freezeWorldMatrix()
-  block(stone, landX, -0.34, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
+  block(stone, landX, -0.36, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
   block('#8f8375', landX, -0.7, landZ, landWidth + 0.5, 0.06, landDepth + 0.5)
 
-  // Expansion shell (P2a): pavement plates for the new west and north land.
-  for (const rect of [cityWestLand, cityNorthLand]) {
+  // Expansion shell (P2a): pavement plates for the new west and north land,
+  // plus the cemetery island plate south across the sea channel.
+  for (const rect of [cityWestLand, cityNorthLand, cemeteryIsland]) {
     const width = rect.x1 - rect.x0
     const depth = rect.z1 - rect.z0
     const cx = (rect.x0 + rect.x1) / 2
     const cz = (rect.z0 + rect.z1) / 2
     const plate = CreateGround('city expansion pavement', { width, height: depth }, scene)
     plate.position.set(cx, 0.001, cz)
-    plate.material = groundMat
+    pave(plate, cx, cz)
     plate.isPickable = false
     plate.freezeWorldMatrix()
-    block(stone, cx, -0.34, cz, width + 0.5, 0.68, depth + 0.5)
+    block(stone, cx, -0.36, cz, width + 0.5, 0.68, depth + 0.5)
   }
 
-  // Roads on the new land: the main street runs west and the upper avenue
-  // stops at the stadium's west edge. The old north avenue and the tail of
-  // the upper avenue ran through the plot the oval stadium now fills, so
-  // they were removed; their food stalls moved to the market kerb.
-  block('#4c5657', -113, 0.012, 29, 114, 0.02, 6.5)
-  block('#4c5657', -122, 0.012, 47, 96, 0.02, 4.5)
+  // The west land is on foot like the rest of the city: no roads, only signs.
   for (const [x, z, name, accent] of [
     [-101, 44, 'CHỢ', '#ffd479'],
     [-101, 26, 'PHỐ ẨM THỰC', '#ff9a3c'],
@@ -480,16 +492,157 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
   }
 
+  // Cemetery state, animated by animateCemetery near the return: the banks of
+  // mist over the walks, the oil lanterns, the incense smoke and the soft
+  // spirit at the chapel. No chase and no panel: everything answers in place.
+  const cemeteryMistMeshes: Mesh[] = []
+  const cemeteryMistBase: [number, number, number, number][] = []
+  const cemeteryPoolMeshes: Mesh[] = []
+  const cemeteryPoolBase: [number, number][] = []
+  const cemeteryShroudMeshes: Mesh[] = []
+  const cemeteryShroudBase: [number, number, number, number, number][] = []
+  let cemeterySkyVeil: Mesh | undefined
+  let cemeterySkyMat: StandardMaterial | undefined
+  let cemeteryLight: PointLight | undefined
+  // The island's scenery and its ghosts live in their own module.
+  const cemeteryStage = makeCemeteryStage(scene, geometry)
+  let cemeteryActive = false
+  let cemeteryFrameAt = 0
+  // Nghĩa trang Bình Minh is built by cemeteryStage; the city adds
+  // the weather round it: mist, a cloud ring and a night sky.
+  {
+    // Soft cloud sprite shared by the island's shroud and the mist over the
+    // walks: one feathered puff texture so the banks read as vapour instead
+    // of solid shapes.
+    const mistTexture = new DynamicTexture('cemetery mist puff', { width: 128, height: 128 }, scene, true)
+    mistTexture.hasAlpha = true
+    {
+      const ctx = mistTexture.getContext()
+      ctx.clearRect(0, 0, 128, 128)
+      const lobe = (cx: number, cy: number, r: number, core: string, mid: string, edge: string) => {
+        const g = ctx.createRadialGradient(cx, cy, r * 0.04, cx, cy, r)
+        g.addColorStop(0, core)
+        g.addColorStop(0.46, mid)
+        g.addColorStop(0.8, edge)
+        g.addColorStop(1, 'rgba(170, 190, 205, 0)')
+        ctx.fillStyle = g
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      lobe(64, 60, 58, 'rgba(247,244,235,1)', 'rgba(228,236,238,0.82)', 'rgba(188,204,214,0.34)')
+      lobe(43, 47, 32, 'rgba(250,247,240,0.92)', 'rgba(235,241,242,0.6)', 'rgba(200,214,222,0.2)')
+      lobe(84, 52, 33, 'rgba(238,243,244,0.88)', 'rgba(222,232,236,0.56)', 'rgba(190,206,216,0.2)')
+      lobe(62, 84, 34, 'rgba(186,203,214,0.6)', 'rgba(184,202,214,0.42)', 'rgba(176,196,210,0.16)')
+      mistTexture.update()
+    }
+    const cloudMistMat = (name: string, tone = '#ffffff') => {
+      // Unlit vapour: the emissive white lets the soft sprite show at its own
+      // colour whatever the hour, while the scene lights (and the gloom) only
+      // touch the solid world around it.
+      const mat = geometry.paint(name, tone, 1)
+      mat.disableLighting = true
+      mat.diffuseTexture = mistTexture
+      mat.useAlphaFromDiffuseTexture = true
+      mat.backFaceCulling = false
+      mat.alpha = 1
+      return mat
+    }
+
+    // A ring of cloud bank wrapping the island: seen from across the channel
+    // it reads as mist around the whole land, with the bridge mouth open.
+    // The billboards drift slowly in animateCemetery from anywhere in town.
+    const shroudMat = cloudMistMat('cemetery shroud mist')
+    for (const [index, cloud] of cemeteryShroudClouds.entries()) {
+      const mesh = CreatePlane(`cemetery shroud ${index}`, { width: cloud.w, height: cloud.h }, scene)
+      mesh.position.set(cloud.x, cloud.y, cloud.z)
+      mesh.material = shroudMat
+      mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
+      mesh.isPickable = false
+      mesh.visibility = 0
+      mesh.setEnabled(false)
+      extra.push(mesh)
+      cemeteryShroudMeshes.push(mesh)
+      cemeteryShroudBase.push([cloud.x, cloud.z, cloud.y, cloud.weight, index * 1.37])
+    }
+
+    // Banks of mist across the walks ahead: broad soft puffs that fill the
+    // distance and melt to nothing as the visitor comes near (the fade is run
+    // by animateCemetery from cemeteryMistAlpha).
+    const mistMat = cloudMistMat('cemetery mist bank', '#8d9cbc')
+    for (const [index, bank] of cemeteryMistBanks.entries()) {
+      for (let puff = 0; puff < 5; puff++) {
+        const k = (puff - 2) / 2
+        const mx = bank.x + k * bank.rx * 0.78
+        const mz = bank.z + k * bank.rz * 0.16
+        const my = 1.75 + (puff % 2) * 0.55
+        const mesh = CreatePlane(`cemetery mist ${index} ${puff}`, {
+          width: bank.rx * 0.92, height: 4.4 + (puff % 2) * 0.8,
+        }, scene)
+        mesh.position.set(mx, my, mz)
+        mesh.material = mistMat
+        mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
+        mesh.isPickable = false
+        mesh.visibility = 0
+        extra.push(mesh)
+        cemeteryMistMeshes.push(mesh)
+        cemeteryMistBase.push([mx, mz, my, puff === 2 ? 1 : 0.8])
+      }
+    }
+    // Low pools of ground mist over the lawns.
+    const poolMistMat = cloudMistMat('cemetery mist pool', '#8d9cbc')
+    for (const [index, pool] of cemeteryFogPools.entries()) {
+      for (let puff = 0; puff < 2; puff++) {
+        const px = pool.x + puff * 0.6
+        const pz = pool.z + puff * 0.3
+        const mesh = CreatePlane(`cemetery fog pool ${index} ${puff}`, {
+          width: pool.rx * (puff ? 2.0 : 2.3), height: puff ? 1.5 : 1.8,
+        }, scene)
+        mesh.position.set(px, puff ? 0.72 : 0.82, pz)
+        mesh.material = poolMistMat
+        mesh.billboardMode = Mesh.BILLBOARDMODE_ALL
+        mesh.isPickable = false
+        mesh.visibility = 0
+        extra.push(mesh)
+        cemeteryPoolMeshes.push(mesh)
+        cemeteryPoolBase.push([px, pz])
+      }
+    }
+
+    // A dark overcast veil that closes over the sky when the plot turns
+    // gloomy: a back-faced dome drawn just after the opaque world so it tints
+    // only the sky, never the buildings, trees or the visitor.
+    {
+      const veilMat = geometry.paint('cemetery sky veil', '#0c161e', 0.4)
+      veilMat.diffuseColor = Color3.Black()
+      veilMat.emissiveColor = Color3.FromHexString('#0c161e')
+      veilMat.specularColor = Color3.Black()
+      veilMat.disableLighting = true
+      veilMat.backFaceCulling = false
+      veilMat.disableDepthWrite = true
+      veilMat.fogEnabled = false
+      veilMat.alpha = 0
+      const veil = geometry.ball('cemetery sky veil', 0, 2, 0, 700, 700, 700, veilMat, 16)
+      veil.isPickable = false
+      veil.infiniteDistance = true
+      veil.alphaIndex = 0
+      veil.setEnabled(false)
+      extra.push(veil)
+      cemeterySkyVeil = veil
+      cemeterySkyMat = veilMat
+    }
+
+    // A warm lantern light that follows the visitor along the walks.
+    cemeteryLight = new PointLight('cemetery lantern light', new Vector3(cemeteryGateX, 3, -30), scene)
+    cemeteryLight.diffuse = Color3.FromHexString('#ffd9a4')
+    cemeteryLight.intensity = 0
+    cemeteryLight.range = 12
+    cemeteryLight.setEnabled(false)
+  }
+
   // The district is pedestrian: no asphalt road with lane markings. The
   // pavement plate underneath runs unbroken from the square to the bridge.
 
-  // Back lane behind the shops and the east lane that closes the loop to the bridge landing.
-  for (const lane of [cityBackLane, cityEastLane]) {
-    const laneX = (lane.x0 + lane.x1) / 2
-    const laneZ = (lane.z0 + lane.z1) / 2
-    block('#cbbfa6', laneX, 0.008, laneZ, lane.x1 - lane.x0, 0.016, lane.z1 - lane.z0)
-    block('#bdb098', laneX, 0.012, laneZ, lane.x1 - lane.x0 - 0.2, 0.008, lane.z1 - lane.z0 - 0.2)
-  }
   // Laundry lines and crates give the back lane a lived-in feel.
   for (const [x, z] of [[-63.5, 10.8], [-50.4, 10.2], [-40.2, 11.2]] as const) {
     block(timber, x, 1.5, z, 0.12, 3.0, 0.12)
@@ -1583,19 +1736,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(elderObserver))
 
   // --- The square: paving, gateway, fountain, notice board and pergola ---
-  const squareX = (citySquare.x0 + citySquare.x1) / 2
-  const squareZ = (citySquare.z0 + citySquare.z1) / 2
-  const squareW = citySquare.x1 - citySquare.x0
-  const squareD = citySquare.z1 - citySquare.z0
-  block('#dbcdb3', squareX, 0.004, squareZ, squareW, 0.008, squareD)
-  block('#cdbfa4', squareX, 0.007, squareZ, squareW - 0.35, 0.004, squareD - 0.35)
-  for (let z = citySquare.z0 + 0.7; z < citySquare.z1 - 0.2; z += 1.25) {
-    block('#e4d8c2', squareX, 0.011, z, squareW - 0.5, 0.004, 0.07)
-  }
-  for (let x = citySquare.x0 + 0.7; x < citySquare.x1 - 0.2; x += 1.25) {
-    block('#e4d8c2', x, 0.011, squareZ, 0.07, 0.004, squareD - 0.5)
-  }
-
   // Gateway from the street: two stone piers facing the shops.
   for (const z of [cityProps.squareGate[0].z0 + 0.2, cityProps.squareGate[1].z0 + 0.2]) {
     block(stone, -53.95, 0.75, z, 0.34, 1.5, 0.34)
@@ -1758,16 +1898,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // facing the track overhead and flower planters along the back lane.
   // (The race arena itself stands on the seaside land, below.)
   {
-    const plazaX = (cityGarden.x0 + cityGarden.x1) / 2
-    const plazaZ = (cityGarden.z0 + cityGarden.z1) / 2
-    const plazaW = cityGarden.x1 - cityGarden.x0
-    const plazaD = cityGarden.z1 - cityGarden.z0
-    block('#d9c9a8', plazaX, 0.004, plazaZ, plazaW, 0.008, plazaD)
-    block('#cbb894', plazaX, 0.008, plazaZ, plazaW - 0.3, 0.006, plazaD - 0.3)
-    // Paved apron strips where the lawn used to run.
-    for (const z of [cityGarden.z0 + 1.2, plazaZ, cityGarden.z1 - 1.2]) {
-      block('#e2d4b8', plazaX, 0.012, z, plazaW - 0.6, 0.005, 0.7)
-    }
     // Benches angled up toward the ribbon, and flower planters at the edges.
     for (const [bx, bz] of [[-60.5, 16], [-56.5, 19], [-61, 20.5], [-55.5, 14.5]] as const) {
       block('#a9704a', bx, 0.42, bz, 1.8, 0.13, 0.55)
@@ -1784,14 +1914,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
 
-  // Finish-line scoreboard, read from the stadium side.
+  // Finish-line scoreboard, read on the way to the gate.
   {
     const board = cityProps.scoreboard
     const x = (board.x0 + board.x1) / 2
     const z = (board.z0 + board.z1) / 2
     block('#6b4b32', x, 0.7, z, board.x1 - board.x0, 1.4, 0.12)
-    block('#f2e6cf', x, 0.92, z + 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
-    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z + 0.09, 2.3, 0.34, 0))
+    block('#f2e6cf', x, 0.92, z - 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
+    signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z - 0.09, 2.3, 0.34, Math.PI))
   }
 
   // --- Two residents already waiting for the race ---
@@ -1820,9 +1950,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     extra.push(...root.getChildMeshes() as Mesh[])
     return root
   }
-  staticWheelchair(-62, 51, '#d97b5a', Math.PI / 2)
-  staticWheelchair(-62, 53.5, '#5f8fc4', Math.PI / 2)
-  staticWheelchair(-62, 56, '#b76f8a', Math.PI / 2)
+  staticWheelchair(-61.1, 53, '#d97b5a', Math.PI / 2)
+  staticWheelchair(-61.1, 55, '#5f8fc4', Math.PI / 2)
+  staticWheelchair(-61, 57, '#b76f8a', Math.PI / 2)
 
   // A resident out for some sun in the square, waving.
   {
@@ -1842,9 +1972,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // --- North park behind the nursing home ---
   {
-    const yardX = (cityNorthYard.x0 + cityNorthYard.x1) / 2
+    // The lawn stops in line with the home's front, clear of the walk to the arena.
+    const yardX = (cityNorthYard.x0 + citySquare.x0) / 2
     const yardZ = (cityNorthYard.z0 + cityNorthYard.z1) / 2
-    const yardW = cityNorthYard.x1 - cityNorthYard.x0
+    const yardW = citySquare.x0 - cityNorthYard.x0
     const yardD = cityNorthYard.z1 - cityNorthYard.z0
     block('#7fa862', yardX, 0.006, yardZ, yardW, 0.012, yardD)
     block('#8fb872', yardX, 0.01, yardZ, yardW - 0.4, 0.008, yardD - 0.4)
@@ -1859,10 +1990,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
   }
 
-  // --- Oval race arena using the full seaside plot ---
-  // The plot between the nursing home and the grocery runs down to the
-  // shoreline, so the bowl is an oval that uses that extra coastal depth:
-  // it stretches from the main-street gate to the sea edge. A stone
+  // --- Oval race arena ---
+  // A small oval bowl drawn close round the start/finish loop, on the plot
+  // between the nursing home and the grocery. A stone
   // foundation carries a dark oval floor with painted rings and a lit rim,
   // three tier rings with crowd, a dome canopy over the west tiers on
   // columns, floodlights, an open sea-facing north stand, and a shoreline
@@ -1870,12 +2000,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // the final approach enters through the east gap and rejoins the grid.
   // The whole yard is the race stop.
   {
-    const arenaX = -55
-    const arenaZ = 55
-    const arenaRX = 18.4
-    const arenaRZ = 22
-    const floorRX = 14.2
-    const floorRZ = 17.8
+    const { x: arenaX, z: arenaZ, foundationRx: arenaRX, foundationRz: arenaRZ, floorRx: floorRX, floorRz: floorRZ } = ARENA
     const ellipseX = (th: number, rx: number) => arenaX + Math.cos(th) * rx
     const ellipseZ = (th: number, rz: number) => arenaZ + Math.sin(th) * rz
     const ellipseYaw = (th: number, rx: number, rz: number) => Math.atan2(-rz * Math.cos(th), -rx * Math.sin(th))
@@ -1883,17 +2008,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const pz = (cityPlayground.z0 + cityPlayground.z1) / 2
     const pw = cityPlayground.x1 - cityPlayground.x0
     const pd = cityPlayground.z1 - cityPlayground.z0
-    block('#cbb894', px, -0.04, pz, pw, 0.02, pd)
-
-    // Entrance path on foot: a wide paved strip running straight north
-    // from the main street (square-on, at the old apartment frontage)
-    // through the main gate on the arena's south side — turn 90 degrees
-    // left off the bridge-to-nursing-home street and walk straight in.
-    // Direction signs beside the path show the way in.
-    {
-      block('#d9c9a8', -55, 0.02, 32.6, 5, 0.015, 9.2)
-      block('#cbb894', -55, 0.028, 32.6, 4.4, 0.008, 8.8)
-    }
 
     const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
     foundation.scaling.z = arenaRZ / arenaRX
@@ -1907,7 +2021,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     bowlFloor.isPickable = false
 
     // Painted rings on the oval floor: centre circle and an outer ring.
-    for (const [ringRX, segLen] of [[3.4, 1.1], [10.8, 1.9]] as const) {
+    for (const [ringRX, segLen] of [[2.2, 0.55], [6.9, 1.2]] as const) {
       const ringRZ = ringRX * (floorRZ / floorRX)
       for (let seg = 0; seg < 24; seg++) {
         const th = (seg / 24) * Math.PI * 2
@@ -1919,29 +2033,27 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Low rim wall with a glowing light on every segment (skipped where
     // the race lines and the main gate pass through): east arrival gap,
     // north departure gap and the south gate.
-    const inGap = (deg: number) =>
-      (deg >= 250 && deg <= 290) || (deg >= 60 && deg <= 95) || deg <= 20 || deg >= 340
     for (let seg = 0; seg < 36; seg++) {
       const deg = seg * 10
-      if (inGap(deg)) continue
+      if (arenaGap(deg)) continue
       const th = (deg * Math.PI) / 180
-      const wx = ellipseX(th, 15)
-      const wz = ellipseZ(th, 18.5)
-      const wall = meshBlock('#6d675e', wx, 0.3, wz, 2.1, 0.6, 0.5)
-      wall.rotation.y = ellipseYaw(th, 15, 18.5)
+      const wx = ellipseX(th, floorRX + 0.4)
+      const wz = ellipseZ(th, floorRZ + 0.4)
+      const wall = meshBlock('#6d675e', wx, 0.3, wz, 1.4, 0.6, 0.3)
+      wall.rotation.y = ellipseYaw(th, floorRX + 0.4, floorRZ + 0.4)
       block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
     }
 
     // Three concentric oval tier rings with gaps for the race lines and gate.
     const tierRings = [
-      { rx: 15.4, rz: 18.9, h: 0.55 },
-      { rx: 16.6, rz: 20.1, h: 1.1 },
-      { rx: 17.8, rz: 21.3, h: 1.65 },
+      { rx: floorRX + 0.8, rz: floorRZ + 0.8, h: 0.55 },
+      { rx: floorRX + 1.6, rz: floorRZ + 1.6, h: 1.1 },
+      { rx: floorRX + 2.4, rz: floorRZ + 2.4, h: 1.65 },
     ]
     for (const { rx, rz, h } of tierRings) {
       for (let seg = 0; seg < 36; seg++) {
         const deg = seg * 10
-        if (inGap(deg)) continue
+        if (arenaGap(deg)) continue
         const th0 = (deg * Math.PI) / 180
         const th1 = ((deg + 10) * Math.PI) / 180
         const segLen = Math.hypot(
@@ -1949,7 +2061,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           ellipseZ(th1, rz) - ellipseZ(th0, rz),
         ) * 0.94
         const thm = ((deg + 5) * Math.PI) / 180
-        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 1.3)
+        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 0.86)
         tier.rotation.y = ellipseYaw(thm, rx, rz)
       }
     }
@@ -1958,7 +2070,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const crowdShirts = ['#d97b5a', '#5f8fc4', '#b76f8a', '#cbe86b', '#e8a7b8', '#8fd0c0', '#e6c08b', '#a8c9a0']
     for (let n = 0; n < 22; n++) {
       const deg = (n * 47) % 360
-      if (inGap(deg)) continue
+      if (arenaGap(deg)) continue
       const th = (deg * Math.PI) / 180
       const tier = tierRings[n % 3]
       const figure = person(ellipseX(th, tier.rx), ellipseZ(th, tier.rz),
@@ -1967,7 +2079,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
 
     // Each four-panel bay lands on one of the five collision columns.
-    const roofY = (i: number) => 7.7 + 0.8 * Math.sin(i * Math.PI / 16)
+    const roofY = (i: number) => 5.6 + 0.7 * Math.sin(i * Math.PI / 16)
     cityProps.stadiumColumns.forEach((col, i) => {
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
@@ -1986,28 +2098,28 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
         mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
       }
-      panel('#9fc6bd', 18.9, 22.5, 0, 0.24, 3.6)
-      panel(teal, 17.25, 20.85, 0.18, 0.32, 0.3)
-      if (i % 2 === 0) panel('#ffe3aa', 17.22, 20.82, 0.39, 0.11, 0.2, true)
+      panel('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7)
+      panel(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)
+      if (i % 2 === 0) panel('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, true)
     }
     // Stadium name on the open north rim, read from inside the bowl against
     // the sea; board and posts sit west of the departing race ribbon.
-    for (const side of [-1, 1]) block('#6d675e', arenaX - 2 + side * 4, 2.6, 74.8, 0.32, 5.2, 0.32)
+    for (const side of [-1, 1]) block('#6d675e', -61.4 + side * 3, 3.2, 70.1, 0.28, 6.4, 0.28)
     for (const facing of [-1, 1]) {
-      const board = gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', arenaX - 2, 5.4, 74.6 + facing * 0.02, 8, 0.9, facing < 0 ? Math.PI : 0)
+      const board = gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', -61.4, 6.6, 70 + facing * 0.02, 6.4, 0.72, facing < 0 ? Math.PI : 0)
       board.material!.backFaceCulling = true
       signs.push(board)
     }
 
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
-    for (const deg of [150, 210, 300, 315]) {
+    for (const deg of [150, 210, 315]) {
       const th = (deg * Math.PI) / 180
-      const lx = ellipseX(th, 21.7)
-      const lz = ellipseZ(th, 24.7)
+      const lx = ellipseX(th, arenaRX + 2)
+      const lz = ellipseZ(th, arenaRZ + 2)
       block('#6d675e', lx, 4, lz, 0.24, 8, 0.24)
-      const nx = -Math.cos(th) * 21.7
-      const nz = -Math.sin(th) * 24.7
+      const nx = -Math.cos(th) * (arenaRX + 2)
+      const nz = -Math.sin(th) * (arenaRZ + 2)
       const nl = Math.hypot(nx, nz)
       const ux = nx / nl
       const uz = nz / nl
@@ -2021,9 +2133,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
 
-    // Shoreline esplanade behind the open north stand: a pale stone band at
-    // the sea edge, lamps and the sea-view benches added in cityProps.
-    block('#d9c9a8', -55, 0.025, 76.3, 33, 0.012, 2.1)
+    // Shoreline esplanade behind the open north stand: lamps and the sea-view benches added in cityProps.
     for (const x of [-70, -55, -40]) {
       block(teal, x, 1.55, 77.1, 0.14, 3.1, 0.14)
       block(lit, x, 2.98, 77.1, 0.3, 0.3, 0.3, windows)
@@ -2046,12 +2156,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
     // Prize board by the scoreboard, on two posts with a little roof.
     {
-      const bx = -57
-      const bz = 47.5
+      const bx = (cityProps.prizeBoard.x0 + cityProps.prizeBoard.x1) / 2
+      const bz = (cityProps.prizeBoard.z0 + cityProps.prizeBoard.z1) / 2
       for (const side of [-1, 1]) block('#6b4b32', bx + side * 1.1, 0.95, bz, 0.16, 1.9, 0.16)
       block('#8a5a3b', bx, 1.35, bz, 2.6, 1.3, 0.1)
-      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz + 0.08, 2.4, 0.6, 0))
+      signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz - 0.08, 2.4, 0.6, Math.PI))
       block(teal, bx, 2.12, bz, 2.9, 0.12, 0.5)
+    }
+
+    // The lawn along the west stands, edged and dotted with flowers.
+    {
+      const { x0, x1, z0, z1 } = stadiumLawn
+      block('#7fa862', (x0 + x1) / 2, 0.006, (z0 + z1) / 2, x1 - x0, 0.012, z1 - z0)
+      block('#8fb872', (x0 + x1) / 2, 0.01, (z0 + z1) / 2, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
+      for (let n = 0; n < 26; n++) {
+        const fx = x0 + 0.7 + ((n * n * 1.37 + n * 2.1) % (x1 - x0 - 1.4))
+        const fz = z0 + 0.7 + ((n * 5.17) % (z1 - z0 - 1.4))
+        block(['#f2a7c3', '#ffe08a', '#f4efe3'][n % 3], fx, 0.12, fz, 0.16, 0.12, 0.16)
+      }
     }
   }
 
@@ -4087,36 +4209,124 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return racePromise
   }
 
-  return {
-    ground,
-    windows,
-    signs,
-    extra,
-    raceTrim,
-    raceLights,
-    coinMeshes,
-    racers,
-    raceRoot,
-    landing: cityLanding,
-    startRace,
-    quitRace,
-    setRacePaused,
-    boostRace,
-    triggerRaceAction,
-    useRaceItem,
-    skipFlyover,
-    setSteer,
-    setBoost,
-    setRaceEquippedParts: applyEquippedParts,
-    racerPose,
-    stepRaceFrame,
-    setCoinListener,
-    setRaceAudioListener,
-    raceHud,
-    setUnderwaterQuality,
-    setRaceFxEnabled,
-    clearRaceFx: clearRaceParticles,
-    stepRaceFxIdle,
-    grandPrix: gpStats,
+  // The cemetery's per-frame life: the fog closes in and the gloom settles as
+  // the visitor walks in, banks of mist hang over the walks ahead and melt away
+  // as they come near, the oil lanterns gutter, and the stage plays whatever
+  // was touched.
+  let cemeteryFogAt = 0
+  const cemeteryVeil = makeCemeteryVeil(scene)
+  const cemeteryGloomSky = Color3.FromHexString('#232d47')
+  // How solid the ring of cloud round the island can read from afar.
+  const cemeteryShroudOpacity = 0.6
+  let cemeteryShroudOn = false
+  function liftCemetery() {
+    cemeteryVeil.lift()
+    cemeterySkyVeil?.setEnabled(false)
   }
+  function animateCemetery(now: number, x: number, z: number, still: boolean) {
+    const inZone = x >= cemeteryZone.x0 && x <= cemeteryZone.x1 && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
+    const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
+    cemeteryFogAt = now
+
+    // The plot sags into a cold dusk as the visitor crosses the bridge, and
+    // lifts again as they step off it back to the city.
+    cemeteryVeil.step(dt, inZone, cemeteryGloom(x, z), still)
+    const atmosphereActive = cemeteryVeil.held
+    const gloomNow = cemeteryVeil.gloom
+
+    // The overcast veil tinting the sky above the plot while the gloom holds.
+    if (cemeterySkyVeil && cemeterySkyMat) {
+      const veilOn = gloomNow > 0.002
+      if (veilOn) {
+        cemeterySkyMat.emissiveColor.copyFrom(cemeteryGloomSky)
+        cemeterySkyMat.alpha = Math.min(0.82, gloomNow * 0.8)
+        if (!cemeterySkyVeil.isEnabled()) cemeterySkyVeil.setEnabled(true)
+      } else if (cemeterySkyVeil.isEnabled()) {
+        cemeterySkyMat.alpha = 0
+        cemeterySkyVeil.setEnabled(false)
+      }
+    }
+
+    // The ring of cloud round the island: always drifting whenever the plot
+    // can be seen from the city side, and parting cloud by cloud as the
+    // visitor walks up to each puff, so the way onto the bridge and through
+    // the gate never sits behind a wall of mist.
+    const shroudInRange = x >= cemeteryIsland.x0 - 70 && x <= cemeteryIsland.x1 + 70
+      && z >= cemeteryIsland.z0 - 50 && z <= cemeteryIsland.z1 + 80
+    let shroudDrawn = false
+    if (shroudInRange) {
+      const st = now * 0.001
+      for (let i = 0; i < cemeteryShroudMeshes.length; i++) {
+        const base = cemeteryShroudBase[i]
+        const mesh = cemeteryShroudMeshes[i]
+        const phase = base[4]
+        const cx = base[0] + (still ? 0 : Math.sin(st * 0.11 + phase) * 1.5)
+        const cz = base[1] + (still ? 0 : Math.cos(st * 0.09 + phase * 1.3) * 0.9)
+        mesh.position.set(cx, base[2] + (still ? 0 : Math.sin(st * 0.24 + phase) * 0.26), cz)
+        const alpha = base[3] * cemeteryShroudOpacity * cemeteryShroudAlpha(Math.hypot(x - cx, z - cz))
+        mesh.visibility = alpha
+        const on = alpha > 0.004
+        if (on !== mesh.isEnabled()) mesh.setEnabled(on)
+        if (on) shroudDrawn = true
+      }
+    } else if (cemeteryShroudOn) {
+      for (const mesh of cemeteryShroudMeshes) mesh.setEnabled(false)
+    }
+    cemeteryShroudOn = shroudDrawn
+
+    const visible = x >= cemeteryIsland.x0 - 10 && x <= cemeteryIsland.x1 + 10
+      && z >= cemeteryIsland.z0 - 10 && z <= cemeteryIsland.z1 + 10
+    const haunting = cemeteryStage.animate(now, x, z, visible)
+    if (!visible) {
+      // Park every animated cemetery mesh once the visitor is well clear, so
+      // the transparent mist and smoke cost nothing from across the channel.
+      if (cemeteryActive) {
+        for (const mesh of [...cemeteryMistMeshes, ...cemeteryPoolMeshes]) mesh.setEnabled(false)
+        cemeteryLight?.setEnabled(false)
+        cemeteryActive = false
+      }
+      return atmosphereActive || haunting || (shroudDrawn && !still)
+    }
+    const shroudMoving = shroudDrawn && !still
+    if (now - cemeteryFrameAt < 33) return atmosphereActive || haunting || shroudMoving
+    cemeteryFrameAt = now
+    cemeteryActive = true
+    const t = now * 0.001
+
+    // Banks of mist: each puff fills the view from far off and dissolves as
+    // the visitor closes within cemeteryMistNear metres, with the wind sliding
+    // the whole bank slowly across the walk.
+    for (let i = 0; i < cemeteryMistMeshes.length; i++) {
+      const base = cemeteryMistBase[i]
+      const drift = still ? 0 : Math.sin(t * 0.18 + i * 0.9) * 0.5
+      const mx = base[0] + drift
+      const mz = base[1] + (still ? 0 : Math.cos(t * 0.14 + i * 1.4) * 0.3)
+      const mesh = cemeteryMistMeshes[i]
+      mesh.position.set(mx, base[2] + (still ? 0 : Math.sin(t * 0.4 + i) * 0.08), mz)
+      const alpha = base[3] * cemeteryMistAlpha(Math.hypot(x - mx, z - mz))
+      mesh.visibility = alpha
+      mesh.setEnabled(alpha > 0.004)
+    }
+    // Low pools of ground mist over the lawns, sliding with the wind.
+    for (let i = 0; i < cemeteryPoolMeshes.length; i++) {
+      const base = cemeteryPoolBase[i]
+      const mesh = cemeteryPoolMeshes[i]
+      mesh.position.x = base[0] + (still ? 0 : Math.sin(t * 0.21 + i * 0.7) * 0.42)
+      mesh.position.z = base[1] + (still ? 0 : Math.cos(t * 0.17 + i * 1.3) * 0.34)
+      const alpha = 0.12 * cemeteryMistAlpha(Math.hypot(x - mesh.position.x, z - mesh.position.z), 3.5, 12)
+      mesh.visibility = alpha
+      mesh.setEnabled(alpha > 0.004)
+    }
+    // A warm lantern light that follows the visitor along the walks.
+    if (cemeteryLight) {
+      cemeteryLight.setEnabled(visible)
+      if (visible) {
+        cemeteryLight.position.set(x, 3.1, z)
+        cemeteryLight.intensity = (still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23))
+      }
+    }
+    return visible || atmosphereActive || haunting || shroudMoving
+  }
+
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

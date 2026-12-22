@@ -3,6 +3,7 @@ import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from 
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
+import { CemeteryOverlay } from './CemeteryOverlay'
 import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaFeed } from './GtaFeedHud'
 import { feedDurationMs, inferFeedTone, nextFeedExpiryMs, pruneExpiredFeed, pushFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'
@@ -317,6 +318,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   })
   const [muted, setMuted] = useState(settings.current.mute)
   const [reduced, setReduced] = useState(settings.current.reduce)
+  const [softFrights, setSoftFrights] = useState(() => readSetting('badminton-arcade.soft-frights') === 'true')
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
   const inputMode = useInputMode()
   const desktop = inputMode === 'desktop'
@@ -1769,6 +1771,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (canvasPointers.current.size < 2) pinchDistance.current = 0
   }
 
+  function canvasPoint(event: PointerEvent<HTMLCanvasElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
+  }
+
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     if (!chrome.worldInput || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
@@ -1824,7 +1831,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
-    if (event.pointerType !== 'mouse' || !chrome.lobby || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    // A finger walks with the stick, so a tap only means a touch in the cemetery.
+    if (event.pointerType !== 'mouse') {
+      const { x, y } = canvasPoint(event)
+      if (haunted && chrome.lobby && orbit.travel <= 6) controller.current?.cemetery?.()?.tap(x, y)
+      return
+    }
+    if (!chrome.lobby || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
     const y = (event.clientY - rect.top) / rect.height
@@ -2274,6 +2287,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
     return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
   }, [])
+  // Inside the cemetery the whole HUD stays; the radar also marks the ghost.
+  const haunted = walking && !raceRunning && cityStop === 'nghia-trang'
+  const getBlip = useCallback(() => {
+    const ghost = controller.current?.cemetery?.()?.state
+    return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
+  }, [])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
@@ -2440,6 +2459,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             getTripWaypoints={getTripWaypoints}
             expanded={radarExpanded}
             onToggleExpand={toggleRadarExpand}
+            haunted={haunted}
+            getBlip={getBlip}
             onOpenMap={() => openMenu('city')}
             text={text}
           />
@@ -2584,6 +2605,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && chrome.lobby && !raceRunning && (
           <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
         )}
+        {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
+          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -2918,6 +2941,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 quest: cityQuest,
                 onGo: (place) => { closeMenuSheet(); goToPlace(place) },
                 onCourt: goToCourtGate,
+                onShip: goToShipCourt,
+                onFish: () => {
+                  closeMenuSheet()
+                  if (trip) cancelTravel()
+                  walkToFishingSpot(() => {})
+                },
                 onArcade: () => { pickMenuTab('arcade') },
                 onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
                 stamps: stampBook,
@@ -2933,6 +2962,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 reduced,
                 systemReduced,
                 onMotion: toggleMotion,
+                softFrights,
+                onFrights: () => setSoftFrights((soft) => {
+                  saveSetting('badminton-arcade.soft-frights', String(!soft))
+                  return !soft
+                }),
                 fullscreen,
                 fullscreenBlocked,
                 fullscreenLabel: fullscreenLabel(fullscreen, text),
