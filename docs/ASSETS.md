@@ -138,6 +138,22 @@ Ngày 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - `src/cemeteryModels.ts` nạp sáu GLB khi người chơi bước vào đảo lần đầu; khi tải lỗi trả về `null` và `src/cemeteryStage.ts` giữ thân dựng bằng khối Babylon.
 - Cảnh đảo (cổng tam quan, ao sen, mộ, từ đường, cây) sinh bằng mã trong `src/cemeteryScenery.ts`, không có file tải thêm.
 
+#### Mười hai vong (sáu ở khu sâu, sáu ở khu trước)
+
+Cùng ngày, cùng công cụ, dựng nội bộ. Bố cục khối ở `src/cemeterySpiritParts.ts`; `src/cemeterySpiritStage.ts` giữ thân dựng bằng khối khi GLB không tải được. Kiến trúc và tiểu cảnh khu sâu (đình, gác chuông, giếng, rừng tre, bến đò, cây gạo, tháp mộ, cổng mặt trăng, bia rùa, miếu) sinh bằng mã trong `src/cemeteryScenery.ts` và `src/cemeteryDeepScenery.ts`.
+- [do.forma](../src/assets/cemetery/forma/do.forma) → [spec](../src/assets/cemetery/do.json) → [do.glb](../src/assets/cemetery/do.glb): 49.764 byte, 810 tam giác. Ông Lái Đò trên thuyền, nón rộng, sào dài.
+- [chuong.forma](../src/assets/cemetery/forma/chuong.forma) → [spec](../src/assets/cemetery/chuong.json) → [chuong.glb](../src/assets/cemetery/chuong.glb): 54.332 byte, 910 tam giác. Người Gác Chuông lùn, vai rộng, ôm chày.
+- [giay.forma](../src/assets/cemetery/forma/giay.forma) → [spec](../src/assets/cemetery/giay.json) → [giay.glb](../src/assets/cemetery/giay.glb): 56.736 byte, 964 tam giác. Người Giấy phẳng, tay dang ngang.
+- [non.forma](../src/assets/cemetery/forma/non.forma) → [spec](../src/assets/cemetery/non.json) → [non.glb](../src/assets/cemetery/non.glb): 56.248 byte, 928 tam giác. Nón Cao mảnh, cao vống, tay chạm đất.
+- [gieng.forma](../src/assets/cemetery/forma/gieng.forma) → [spec](../src/assets/cemetery/gieng.json) → [gieng.glb](../src/assets/cemetery/gieng.glb): 82.296 byte, 1.382 tam giác. Người Dưới Giếng bò bốn chi, tay dài.
+- [domdom.forma](../src/assets/cemetery/forma/domdom.forma) → [spec](../src/assets/cemetery/domdom.json) → [domdom.glb](../src/assets/cemetery/domdom.glb): 149.672 byte, 2.512 tam giác. Đom Đóm Người, chỉ gồm các đốm sáng.
+- [trang.forma](../src/assets/cemetery/forma/trang.forma) → [spec](../src/assets/cemetery/trang.json) → [trang.glb](../src/assets/cemetery/trang.glb): 92.860 byte, 1.550 tam giác. Áo Trắng, váy dài lê đất, tay áo quá gối.
+- [bong.forma](../src/assets/cemetery/forma/bong.forma) → [spec](../src/assets/cemetery/bong.json) → [bong.glb](../src/assets/cemetery/bong.glb): 62.256 byte, 996 tam giác. Bóng Mình, phẳng và tối, cầm vợt.
+- [em.forma](../src/assets/cemetery/forma/em.forma) → [spec](../src/assets/cemetery/em.json) → [em.glb](../src/assets/cemetery/em.glb): 86.352 byte, 1.448 tam giác. Em Trốn Tìm nhỏ, đầu to hai búi tóc, cầm chong chóng.
+- [nhang.forma](../src/assets/cemetery/forma/nhang.forma) → [spec](../src/assets/cemetery/nhang.json) → [nhang.glb](../src/assets/cemetery/nhang.glb): 85.156 byte, 1.456 tam giác. Bà Hàng Nhang gánh hai thúng nhang.
+- [thay.forma](../src/assets/cemetery/forma/thay.forma) → [spec](../src/assets/cemetery/thay.json) → [thay.glb](../src/assets/cemetery/thay.glb): 74.040 byte, 1.258 tam giác. Thầy Đồ ngồi sau bàn viết, cuộn giấy dài.
+- [ruoc.forma](../src/assets/cemetery/forma/ruoc.forma) → [spec](../src/assets/cemetery/ruoc.json) → [ruoc.glb](../src/assets/cemetery/ruoc.glb): 102.628 byte, 1.800 tam giác. Đám Rước Đèn, bốn người nối đuôi, đèn cá chép.
+
 ### Thư viện nhân vật CLB: Ninja Lead và Chó Vàng
 
 Hai nhân vật gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma và bàn giao ngày 21/12/2026. Asset thuộc dự án, không dùng nguồn hoặc giấy phép bên ngoài. **Hiện chỉ nằm trong thư viện asset, chưa được spawn vào cảnh CLB hay gọi từ `lobby.ts` / `App.tsx`.**

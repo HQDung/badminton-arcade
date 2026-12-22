@@ -1,6 +1,6 @@
-// The cemetery island in 3D: the Đông Dương scenery and the six ghosts that
-// wander out to follow and tease the visitor. ./cemeteryGhosts decides who
-// comes when; this module only gives them bodies. Nothing here loads React.
+// The cemetery island in 3D: the Đông Dương scenery, the six ghosts that
+// wander out to follow and tease the visitor, and the quiet spirits of the
+// deep yard. ./cemeteryGhosts and ./cemeterySpirits decide who comes when; this module only gives them bodies. Nothing here loads React.
 import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -11,16 +11,22 @@ import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Scene } from '@babylonjs/core/scene'
 import { cemeteryGloom } from './cemetery'
-import { cemeteryGate } from './walkmap'
+import { cemeteryDeep, cemeteryGate } from './walkmap'
 import { ghostCast, ghostIds, makeGhosts, blankPose, blankVisitor, paradeSeconds, type GhostEvent, type GhostId } from './cemeteryGhosts'
 import { ghostGroups, ghostModels, ghostSpread, type GhostGroup } from './cemeteryGhostParts'
 import { loadCemeteryModel } from './cemeteryModels'
+import { makeSpirits, type SpiritEvent } from './cemeterySpirits'
+import { makeSpiritStage } from './cemeterySpiritStage'
 import { buildCemeteryScenery, type Soup } from './cemeteryScenery'
 import { lightIsland, moveParade, moveVisit, recordTrail, type GhostRig, type Trail } from './cemeteryStage.hot'
 import type { makeGeometry } from './geometry'
 
 export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof makeGeometry>) {
-  let listener: ((event: GhostEvent) => void) | undefined
+  let listener: ((event: GhostEvent | SpiritEvent) => void) | undefined
+  const spirits = makeSpirits((event) => listener?.(event))
+  const spiritStage = makeSpiritStage(scene, geometry)
+  let soft = false
+  // Where the visitor was last seen.
   const ghosts = makeGhosts((event) => listener?.(event))
   const { state } = ghosts
   const visitor = blankVisitor()
@@ -51,6 +57,8 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
   const built = buildCemeteryScenery()
   const stone = scenery('island', built.lit, false).material as StandardMaterial
   scenery('lamps', built.glow, true)
+  scenery('deep yard', built.deep, false).material = stone
+  scenery('deep yard lamps', built.deepGlow, true)
   const gateMeshes = [scenery('gate', built.gate, false), scenery('gate lamps', built.gateGlow, true)]
   gateMeshes[0].material = stone
   lightIsland(stone.diffuseColor, stone.emissiveColor, 0)
@@ -183,23 +191,32 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     visitor,
     // Which way the visitor faces (radians about +y, 0 toward +z).
     face(yaw: number) { heading = yaw },
-    setListener(next: ((event: GhostEvent) => void) | undefined) { listener = next },
-    setOptions(options: { soft: boolean; paused: boolean }) { ghosts.setSoft(options.soft); paused = options.paused },
-    // A tap on the ghost in sight sets off its trick.
+    spirits: spirits.state,
+    setListener(next: ((event: GhostEvent | SpiritEvent) => void) | undefined) { listener = next },
+    setOptions(options: { soft: boolean; paused: boolean }) { spirits.setSoft(options.soft); soft = options.soft; ghosts.setSoft(soft); paused = options.paused },
+    // A tap on the ghost or spirit in sight sets off its trick.
     tap(nx: number, ny: number): boolean {
-      if (!ghosts.offers() || !rigs[state.who]) return false
-      const at = onScreen(rigs[state.who])
-      if (!at || Math.hypot((nx - at.x) * at.aspect, ny - at.y) > 0.09) return false
-      return ghosts.poke()
+      const hit = (at: { x: number; y: number; aspect: number } | undefined) =>
+        !!at && Math.hypot((nx - at.x) * at.aspect, ny - at.y) <= 0.09
+      if (ghosts.offers() && rigs[state.who] && hit(onScreen(rigs[state.who]))) return ghosts.poke()
+      return spirits.offers() && hit(spiritStage.onScreen(spirits.state)) && spirits.poke()
     },
-    offer: () => ghosts.offers(),
-    act: () => { ghosts.poke() },
+    // Whether there is anyone to poke, and poking them.
+    offer: (): boolean => spirits.offers() || ghosts.offers(),
+    act: () => { if (!spirits.poke()) ghosts.poke() },
     // `near` is false when the island is out of sight. Returns whether anything moves.
     animate(now: number, x: number, z: number, near: boolean): boolean {
       const dt = Math.min(0.1, Math.max(0, (now - lastAt) / 1000))
       lastAt = now
+      ghosts.setHeld(spirits.state.waiting || spirits.state.who >= 0)
       ghosts.tick(now, x, z, paused)
-      lightIsland(stone.diffuseColor, stone.emissiveColor, cemeteryGloom(x, z))
+      const lens = scene.activeCamera?.position
+      spirits.tick(dt, x, z, lens ? x - lens.x : 0, lens ? z - lens.z : -1, paused, state.who >= 0 || state.parade > 0)
+      const deep = z < cemeteryDeep.z1
+      // The deep yard's places are only built and moved while it can be seen.
+      const dim = near && state.inside ? spiritStage.animate(spirits.state, now / 1000, x, z, soft) : 0
+      if (!state.inside) spiritStage.hide()
+      lightIsland(stone.diffuseColor, stone.emissiveColor, cemeteryGloom(x, z) + dim * 0.9)
       // Just inside the gate the camera hangs outside it: let the visitor show through.
       const eye = scene.activeCamera?.position.z
       const veiled = z < cemeteryGate.z + 1 && eye !== undefined && eye > cemeteryGate.z - 1.5
@@ -210,6 +227,8 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
         return false
       }
       if (paused) return false
+      // Out back something is always adrift, and a spirit blips like a ghost.
+      const spirit = spirits.state.who >= 0 || deep
       if (!rigs.length) for (const id of ghostIds) rigs.push(build(id))
       recordTrail(trail, x, z)
       const t = now / 1000
@@ -220,7 +239,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       }
       if (state.who < 0) {
         if (shown >= 0 || parading) { hide(); return true }
-        return false
+        return spirit
       }
       const rig = rigs[state.who]
       const fresh = shown !== state.who

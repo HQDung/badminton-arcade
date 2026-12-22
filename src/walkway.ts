@@ -1596,6 +1596,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     animateCemetery(now: number, x: number, z: number, still: boolean) {
       return city.animateCemetery(now, x, z, still)
     },
+    liftCemetery() {
+      city.liftCemetery()
+    },
     rebaseCemeteryFog() {
       city.rebaseCemeteryFog()
     },

@@ -1243,6 +1243,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     Color3.LerpToRef(rimBaseColor, gloomRim, g * 0.8, lighting.rim.diffuse)
   }
 
+  // Off to a match from the island: its dusk stays behind.
+  function liftCemetery() {
+    applyCemeteryGloom(0)
+    walkway?.liftCemetery()
+  }
+
   function setBestStreak(value: number) {
     drawGateRecord(value)
     dirty = true
@@ -1302,7 +1308,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     reduceShipMotion = value
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
     async startWheelchairRace(opts?: RaceStartOptions): Promise<RaceResult> {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD

@@ -68,11 +68,11 @@ export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
 // gate (x=-18.8) and its portals (x=-17.6): city trips start from in-city
 // points up to x=-18, and the obstacle prefilter must see the gate furniture.
 // The south edge reaches the cemetery island, which sits across the channel.
-export const cityRouteLand: Rect = { x0: -182.0, x1: -16.0, z0: -60.0, z1: 78.0 }
+export const cityRouteLand: Rect = { x0: -182.0, x1: -16.0, z0: -102.0, z1: 78.0 }
 // Reserved cemetery island: a separate land parcel south of the west land
 // across a narrow sea channel, reached only by the footbridge at its north
 // edge (see cemeteryLand below).
-export const cemeteryIsland: Rect = { x0: -178.0, x1: -102.0, z0: -60.0, z1: -16.0 }
+export const cemeteryIsland: Rect = { x0: -178.0, x1: -102.0, z0: -100.0, z1: -16.0 }
 export const cemeteryBridge: Rect = { x0: -142.3, x1: -137.7, z0: -17.0, z1: -9.0 }
 export const cemeteryBridgeRails: Rect[] = [
   around(cemeteryBridge.x0 + 0.15, -13, 0.15, 4),
@@ -143,8 +143,11 @@ export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3
 // from the three-arch gate, round a lotus pond, to the ancestral house. Tiled
 // graves fill both sides, an old banyan stands to the east and bamboo behind.
 export const cemeteryLand: Rect = { x0: -176.0, x1: -104.0, z0: -58.0, z1: -18.0 }
-// The whole walled plot is the stop zone: the 3D fog and the HUD key off it.
-export const cemeteryZone: Rect = { x0: -175.5, x1: -104.5, z0: -57.5, z1: -17.5 }
+// Every step of the island counts as the cemetery, right up to its walls and the
+// strip outside them: the fog, the light, the ghosts and the HUD key off this.
+export const cemeteryZone: Rect = cemeteryIsland
+// The deep yard behind the ancestral house, where the quiet spirits are.
+export const cemeteryDeep: Rect = { x0: -176.0, x1: -104.0, z0: -98.0, z1: -58.0 }
 // The cemetery stop also covers the footbridge.
 export const cemeteryStopZone: Rect = { x0: cemeteryZone.x0, x1: cemeteryZone.x1, z0: cemeteryZone.z0, z1: -9.0 }
 export const cemeteryGateX = -140.0
@@ -160,9 +163,66 @@ export const cemeteryGatePosts: Rect[] = [-4.7, -1.95, 1.95, 4.7].map((x) => aro
 export const cemeteryFences: Rect[] = [
   { x0: -176.0, x1: cemeteryGateX - cemeteryGate.half, z0: -18.06, z1: -17.94 },
   { x0: cemeteryGateX + cemeteryGate.half, x1: -104.0, z0: -18.06, z1: -17.94 },
-  { x0: -176.0, x1: -104.0, z0: -58.06, z1: -57.94 },
-  { x0: -176.06, x1: -175.94, z0: -58.0, z1: -18.0 },
-  { x0: -104.06, x1: -103.94, z0: -58.0, z1: -18.0 },
+  // The back wall of the front plot, open behind the ancestral house.
+  { x0: -176.0, x1: cemeteryGateX - 4, z0: -58.06, z1: -57.94 },
+  { x0: cemeteryGateX + 4, x1: -104.0, z0: -58.06, z1: -57.94 },
+  { x0: -176.0, x1: -104.0, z0: -98.06, z1: -97.94 },
+  { x0: -176.06, x1: -175.94, z0: -98.0, z1: -18.0 },
+  { x0: -104.06, x1: -103.94, z0: -98.0, z1: -18.0 },
+]
+// Where each quiet spirit is met.
+export const cemeterySpots = {
+  ferry: { x: cemeteryGateX + 20, z: -91 },
+  bell: { x: cemeteryGateX - 20, z: -90 },
+  pavilion: { x: cemeteryGateX, z: -76 },
+  grove: { x: cemeteryGateX + 25, z: -72 },
+  well: { x: cemeteryGateX - 24, z: -70 },
+  fireflies: { x: cemeteryGateX - 30, z: -82 },
+} as const
+// The three grove lamps and the lamp adrift at the landing.
+export const cemeteryGroveLamps: readonly Point[] = [[-3.2, 2.4], [3, 1.2], [-0.6, -3.4]]
+  .map(([dx, dz]) => ({ x: cemeterySpots.grove.x + dx, z: cemeterySpots.grove.z + dz }))
+export const cemeteryFerryLamp: Point = { x: cemeterySpots.ferry.x - 2.4, z: cemeterySpots.ferry.z + 1.4 }
+// What stands between the places of the deep yard. Offsets from the gate's axis.
+const deepAt = (list: readonly (readonly [number, number])[]): readonly Point[] => list.map(([dx, z]) => ({ x: cemeteryGateX + dx, z }))
+export const cemeteryDeepDress = {
+  burner: deepAt([[0, -66]])[0],
+  // The kapok with red blossom closing the long view, and the willow by the water.
+  kapok: deepAt([[1.5, -91]])[0],
+  willow: deepAt([[30, -92.5]])[0],
+  // A round moon gate across the way to the ferry.
+  moonGate: { ...deepAt([[10, -83.5]])[0], half: 1.6, reach: 5 },
+  stele: deepAt([[-28, -92]])[0],
+  drum: deepAt([[-14.5, -91.5]])[0],
+  horse: deepAt([[-6.4, -74.6]])[0],
+  shrine: deepAt([[31.5, -85]])[0],
+  deadTree: deepAt([[-31, -73]])[0],
+  dogs: deepAt([[-3.4, -72.4], [3.4, -72.4]]),
+  stupas: deepAt([[-9.5, -61.6], [-14.5, -62], [-19.5, -61.4], [-31.5, -62]]),
+  graves: deepAt([[10, -62], [15, -61.8], [20, -62], [25, -61.8], [-33, -86], [-11, -73.5], [-15.5, -75]]),
+  mounds: deepAt([[-7.5, -92.5], [-10.8, -93.5], [-4.6, -86.5], [-13, -86.8], [6.8, -88.5], [-24.5, -94.5]]),
+  palms: deepAt([[-6.5, -60], [6.5, -60], [-33.5, -95.5], [33.5, -95.5], [33, -61], [-10, -95.5], [11, -95.5]]),
+  frangipani: deepAt([[-26, -76.5], [13, -77], [-33, -78], [31, -65.5]]),
+  bananas: deepAt([[-20, -73.5], [-28.5, -66.5], [33.5, -81], [6.5, -95.5]]),
+} as const
+export const cemeteryDeepSolids: Rect[] = [
+  around(cemeteryDeepDress.burner.x, cemeteryDeepDress.burner.z, 0.75, 0.75),
+  around(cemeteryDeepDress.kapok.x, cemeteryDeepDress.kapok.z, 1.1, 1.1),
+  around(cemeteryDeepDress.willow.x, cemeteryDeepDress.willow.z, 0.5, 0.5),
+  ...[-1, 1].map((side) => around(cemeteryDeepDress.moonGate.x + side * 3.3, cemeteryDeepDress.moonGate.z, 1.7, 0.25)),
+  around(cemeteryDeepDress.stele.x, cemeteryDeepDress.stele.z, 0.9, 1.2),
+  around(cemeteryDeepDress.drum.x, cemeteryDeepDress.drum.z, 0.8, 0.6),
+  around(cemeteryDeepDress.horse.x, cemeteryDeepDress.horse.z, 0.5, 0.9),
+  around(cemeteryDeepDress.shrine.x, cemeteryDeepDress.shrine.z, 1.3, 1.1),
+  around(cemeteryDeepDress.deadTree.x, cemeteryDeepDress.deadTree.z, 0.5, 0.5),
+  ...cemeteryDeepDress.dogs.map(({ x, z }) => around(x, z, 0.4, 0.5)),
+  ...cemeteryDeepDress.mounds.map(({ x, z }) => around(x, z, 0.8, 0.9)),
+  ...cemeteryDeepDress.stupas.map(({ x, z }) => around(x, z, 1, 1)),
+  ...cemeteryDeepDress.graves.map(({ x, z }) => around(x, z, 1.2, 1.4)),
+  // The bell's four posts, the well and the back wall of the pavilion.
+  ...[-1.6, 1.6].flatMap((dx) => [-1.2, 1.2].map((dz) => around(cemeterySpots.bell.x + dx, cemeterySpots.bell.z + dz, 0.2, 0.2))),
+  around(cemeterySpots.well.x, cemeterySpots.well.z, 1.2, 1.2),
+  around(cemeterySpots.pavilion.x, cemeterySpots.pavilion.z - 3.2, 3.6, 0.3),
 ]
 // The lotus pond in the middle of the walk; three rects make it round enough.
 export const cemeteryPond = { x: cemeteryGateX, z: -31.8, rx: 5.4, rz: 5.8 }
@@ -187,6 +247,9 @@ export const cemeteryGraveSolids: Rect[] = cemeteryGraves.map(({ x, z }) => arou
 // The old banyan with its red sash, and the little shrine beside it.
 export const cemeteryBanyan: Point = { x: cemeteryGateX + 20.5, z: -42.6 }
 export const cemeteryShrine: Point = { x: cemeteryGateX + 17, z: -39.8 }
+// A stone lamp among the graves, and the headstone a child hides behind.
+export const cemeteryGraveLamp: Point = { x: cemeteryGateX - 23.25, z: -35 }
+export const cemeteryChild: Point = { x: cemeteryGateX - 13.4, z: -25 }
 // Silk lanterns on bent iron posts; `side` points the arm toward the walk.
 export const cemeteryLanterns: readonly { x: number; z: number; side: 1 | -1 }[] = ([
   [2.6, -22.6], [10.2, -30.5], [10.2, -37.4], [7.9, -44], [13, -49],
@@ -238,20 +301,29 @@ export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
   { x: -100.4, z: -39.5, y: 3.0, w: 16, h: 7.6, weight: 0.95 },
   { x: -99.2, z: -48.5, y: 4.5, w: 17, h: 8.2, weight: 0.85 },
   { x: -100.6, z: -56.5, y: 3.1, w: 15, h: 7.2, weight: 0.90 },
-  // Seaward end, behind the house.
-  { x: -170.5, z: -61.5, y: 3.4, w: 16, h: 7.8, weight: 0.90 },
-  { x: -159.5, z: -62.2, y: 4.7, w: 18, h: 8.6, weight: 0.85 },
-  { x: -148.5, z: -61.4, y: 3.0, w: 15, h: 7.4, weight: 0.90 },
-  { x: -137.5, z: -62.6, y: 5.2, w: 18, h: 8.6, weight: 0.85 },
-  { x: -126.5, z: -61.5, y: 3.3, w: 15, h: 7.5, weight: 0.90 },
-  { x: -115.5, z: -62.3, y: 4.8, w: 17, h: 8.4, weight: 0.85 },
-  { x: -106.5, z: -61.2, y: 3.2, w: 14, h: 7.2, weight: 0.90 },
+  // The flanks of the deep yard.
+  { x: -179.6, z: -65.5, y: 3.0, w: 16, h: 7.6, weight: 0.9 },
+  { x: -180.8, z: -75.0, y: 4.4, w: 17, h: 8.2, weight: 0.9 },
+  { x: -179.4, z: -85.0, y: 3.1, w: 15, h: 7.4, weight: 0.9 },
+  { x: -180.2, z: -95.0, y: 4.2, w: 16, h: 8, weight: 0.9 },
+  { x: -100.4, z: -65.5, y: 3.0, w: 16, h: 7.6, weight: 0.9 },
+  { x: -99.2, z: -75.0, y: 4.4, w: 17, h: 8.2, weight: 0.9 },
+  { x: -100.6, z: -85.0, y: 3.1, w: 15, h: 7.4, weight: 0.9 },
+  { x: -99.8, z: -95.0, y: 4.2, w: 16, h: 8, weight: 0.9 },
+  // Seaward end, behind the deep yard.
+  { x: -170.5, z: -101.5, y: 3.4, w: 16, h: 7.8, weight: 0.90 },
+  { x: -159.5, z: -102.2, y: 4.7, w: 18, h: 8.6, weight: 0.85 },
+  { x: -148.5, z: -101.4, y: 3.0, w: 15, h: 7.4, weight: 0.90 },
+  { x: -137.5, z: -102.6, y: 5.2, w: 18, h: 8.6, weight: 0.85 },
+  { x: -126.5, z: -101.5, y: 3.3, w: 15, h: 7.5, weight: 0.90 },
+  { x: -115.5, z: -102.3, y: 4.8, w: 17, h: 8.4, weight: 0.85 },
+  { x: -106.5, z: -101.2, y: 3.2, w: 14, h: 7.2, weight: 0.90 },
   // Light crowns and high wisps so the ring reads as a cloud bank, not a wall.
-  { x: -175.5, z: -62.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
-  { x: -104.5, z: -62.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
-  { x: -140.0, z: -64.5, y: 6.6, w: 26, h: 9.5, weight: 0.80 },
-  { x: -163.0, z: -60.8, y: 5.8, w: 15, h: 7.0, weight: 0.75 },
-  { x: -117.0, z: -60.8, y: 5.9, w: 15, h: 7.0, weight: 0.75 },
+  { x: -175.5, z: -102.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
+  { x: -104.5, z: -102.5, y: 5.6, w: 17, h: 8.0, weight: 0.80 },
+  { x: -140.0, z: -104.5, y: 6.6, w: 26, h: 9.5, weight: 0.80 },
+  { x: -163.0, z: -100.8, y: 5.8, w: 15, h: 7.0, weight: 0.75 },
+  { x: -117.0, z: -100.8, y: 5.9, w: 15, h: 7.0, weight: 0.75 },
   { x: -174.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
   { x: -105.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
 ]
@@ -499,7 +571,7 @@ export const citySolids: Rect[] = [
   cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
   cityProps.scoreboard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
   parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
-  ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn,
+  ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,
   ...[...cemeteryBananas, ...cemeteryPalms, ...cemeteryFrangipani].map(({ x, z }) => around(x, z, 0.3, 0.3)),
   ...cemeteryLanterns.map(({ x, z }) => around(x, z, 0.16, 0.16)),

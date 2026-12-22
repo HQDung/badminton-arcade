@@ -20,6 +20,7 @@ import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
+import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
@@ -4247,78 +4248,33 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // the visitor walks in, banks of mist hang over the walks ahead and melt away
   // as they come near, the oil lanterns gutter, and the stage plays whatever
   // was touched.
-  let cemeteryFog = 0
   let cemeteryFogAt = 0
-  // The untouched city fog while the plot is under its spell. It is captured
-  // before the first change and restored exactly once both the haze and the
-  // gloom have lifted, so stepping off the bridge gives the city back as it
-  // was.
-  let cemeteryFogBase: Color3 | undefined
-  let cemeteryFogBaseDensity = 0.0044
-  const cemeteryFogTint = Color3.FromHexString('#9fb4be')
-  const cemeteryHazeDensity = 0.024
-  const cemeteryFogMix = new Color3()
-  // The gloom that settles over the plot: a cold dusk tint and a thicker
-  // haze, eased in as the visitor crosses the bridge (see cemeteryGloom).
-  let cemeteryGloomNow = 0
-  const cemeteryGloomTint = Color3.FromHexString('#3a4660')
-  const cemeteryGloomDensity = 0.022
+  const cemeteryVeil = makeCemeteryVeil(scene)
   const cemeteryGloomSky = Color3.FromHexString('#232d47')
   // How solid the ring of cloud round the island can read from afar.
   const cemeteryShroudOpacity = 0.6
   let cemeteryShroudOn = false
-  function rebaseCemeteryFog() {
-    // The city atmosphere changed (day/dusk/night) while the plot was veiled:
-    // take the fresh base so the veil keeps tinting the right fog and hands
-    // the new one back on the way out.
-    if (!cemeteryFogBase) return
-    cemeteryFogBase.copyFrom(scene.fogColor)
-    cemeteryFogBaseDensity = scene.fogDensity
+  function liftCemetery() {
+    cemeteryVeil.lift()
+    cemeterySkyVeil?.setEnabled(false)
   }
   function animateCemetery(now: number, x: number, z: number, still: boolean) {
     const inZone = x >= cemeteryZone.x0 && x <= cemeteryZone.x1 && z >= cemeteryZone.z0 && z <= cemeteryZone.z1
-    const fogTarget = inZone ? 1 : 0
     const dt = cemeteryFogAt ? Math.min(0.1, Math.max(0.001, (now - cemeteryFogAt) / 1000)) : 0.016
     cemeteryFogAt = now
 
-    // Gloom: the plot sags into a cold dusk as the visitor crosses the
-    // bridge, and lifts again as soon as they step off it back to the city.
-    const gloomTarget = cemeteryGloom(x, z)
-    const atmosphereActive = fogTarget > 0 || cemeteryFog > 0 || gloomTarget > 0 || cemeteryGloomNow > 0 || cemeteryFogBase !== undefined
-    if (atmosphereActive) {
-      if (!cemeteryFogBase) {
-        cemeteryFogBase = scene.fogColor.clone()
-        cemeteryFogBaseDensity = scene.fogDensity
-      }
-      if (still) {
-        cemeteryFog = fogTarget
-        cemeteryGloomNow = gloomTarget
-      } else {
-        cemeteryFog += (fogTarget - cemeteryFog) * Math.min(1, dt * 2.2)
-        if (Math.abs(fogTarget - cemeteryFog) < 0.002) cemeteryFog = fogTarget
-        cemeteryGloomNow += (gloomTarget - cemeteryGloomNow) * Math.min(1, dt * 2.2)
-        if (Math.abs(gloomTarget - cemeteryGloomNow) < 0.002) cemeteryGloomNow = gloomTarget
-      }
-      // Mist over the walks first, then the cold dusk over the whole plot;
-      // both are measured from the stored city fog, never from the last frame.
-      Color3.LerpToRef(cemeteryFogBase, cemeteryFogTint, cemeteryFog * 0.9, cemeteryFogMix)
-      let density = cemeteryFogBaseDensity + (cemeteryHazeDensity - cemeteryFogBaseDensity) * cemeteryFog
-      Color3.LerpToRef(cemeteryFogMix, cemeteryGloomTint, cemeteryGloomNow * 0.72, scene.fogColor)
-      density += (cemeteryGloomDensity - density) * cemeteryGloomNow * 0.8
-      scene.fogDensity = density
-      if (fogTarget === 0 && cemeteryFog === 0 && gloomTarget === 0 && cemeteryGloomNow === 0) {
-        scene.fogColor.copyFrom(cemeteryFogBase)
-        scene.fogDensity = cemeteryFogBaseDensity
-        cemeteryFogBase = undefined
-      }
-    }
+    // The plot sags into a cold dusk as the visitor crosses the bridge, and
+    // lifts again as they step off it back to the city.
+    cemeteryVeil.step(dt, inZone, cemeteryGloom(x, z), still)
+    const atmosphereActive = cemeteryVeil.held
+    const gloomNow = cemeteryVeil.gloom
 
     // The overcast veil tinting the sky above the plot while the gloom holds.
     if (cemeterySkyVeil && cemeterySkyMat) {
-      const veilOn = cemeteryGloomNow > 0.002
+      const veilOn = gloomNow > 0.002
       if (veilOn) {
         cemeterySkyMat.emissiveColor.copyFrom(cemeteryGloomSky)
-        cemeterySkyMat.alpha = Math.min(0.82, cemeteryGloomNow * 0.8)
+        cemeterySkyMat.alpha = Math.min(0.82, gloomNow * 0.8)
         if (!cemeterySkyVeil.isEnabled()) cemeterySkyVeil.setEnabled(true)
       } else if (cemeterySkyVeil.isEnabled()) {
         cemeterySkyMat.alpha = 0
@@ -4407,5 +4363,5 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     return visible || atmosphereActive || haunting || shroudMoving
   }
 
-  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog, cemetery: cemeteryStage, grandPrix: gpStats }
+  return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog: cemeteryVeil.rebase, liftCemetery, cemetery: cemeteryStage, grandPrix: gpStats }
 }

@@ -2,16 +2,17 @@
 // book of ghosts met, a wordless hand button to poke the ghost in sight (for keyboards and screen
 // readers). Nothing else covers the view; the ghosts live in the scene.
 import { useEffect, useState } from 'react'
-import { ghostIds, type GhostEvent, type GhostId } from './cemeteryGhosts'
-import { GhostBook } from './GhostBook'
+import { ghostIds, type GhostEvent } from './cemeteryGhosts'
+import { spiritIds, type SpiritEvent } from './cemeterySpirits'
+import { GhostBook, type MetId } from './GhostBook'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
 
 const metKey = 'badminton-arcade.ghosts-met'
-function readMet(): GhostId[] {
+function readMet(): MetId[] {
   try {
     const saved = (localStorage.getItem(metKey) ?? '').split(',')
-    return ghostIds.filter((id) => saved.includes(id))
+    return [...ghostIds, ...spiritIds].filter((id) => saved.includes(id))
   } catch { return [] }
 }
 
@@ -35,7 +36,7 @@ export function CemeteryOverlay({ controller, inside, active, paused, soft, desk
 
   // The scene is built after this mounts, so the hook-up is checked as it goes.
   useEffect(() => {
-    const listener = (event: GhostEvent) => {
+    const listener = (event: GhostEvent | SpiritEvent) => {
       if (event.type === 'sound') controller.current?.nightSound?.(event.name)
       else if (event.type === 'ambience') controller.current?.nightAmbience?.(event.level)
       else setMet((known) => known.includes(event.id) ? known : [...known, event.id])

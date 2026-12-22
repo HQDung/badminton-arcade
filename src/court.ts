@@ -1500,6 +1500,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
       lobby.stopWalking()
+      lobby.liftCemetery()
       inLobby = false
       pvpView = undefined
       void requestCourtProps()
@@ -1521,6 +1522,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     startPvp(view) {
       resetMotion()
       lobby.stopWalking()
+      lobby.liftCemetery()
       inLobby = false
       entrance = undefined
       origin = undefined

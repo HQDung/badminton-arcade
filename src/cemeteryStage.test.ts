@@ -10,8 +10,9 @@ vi.mock('@babylonjs/core/Loading/sceneLoader', () => ({
 
 import { ghostIds } from './cemeteryGhosts'
 import { makeCemeteryStage } from './cemeteryStage'
+import { spiritIds } from './cemeterySpirits'
 import { makeGeometry } from './geometry'
-import { cemeteryGateX } from './walkmap'
+import { cemeteryGateX, cemeterySpots, cemeteryUrn } from './walkmap'
 
 function walk() {
   const engine = new NullEngine()
@@ -21,7 +22,7 @@ function walk() {
   scene.activeCamera = camera
   const stage = makeCemeteryStage(scene, makeGeometry(scene))
   let now = 1000
-  const run = (seconds: number, x = cemeteryGateX, z = -24) => {
+  const run = (seconds: number, x = cemeteryGateX, z = -21) => {
     for (let i = 0; i < seconds * 20; i++) stage.animate(now += 50, x, z, true)
   }
   const ghost = (id: string) => scene.getTransformNodeByName(`ghost ${id}`)!
@@ -60,6 +61,29 @@ describe('cemetery stage', () => {
     camera.position.z = -26
     run(0.1, cemeteryGateX, -34)
     expect(gate.visibility).toBe(1)
+    engine.dispose()
+  })
+})
+
+describe('the quiet spirits on stage', () => {
+  it('shows the bell keeper to one who comes near, and hides him from one who has left', () => {
+    const { engine, scene, stage, run } = walk()
+    const { x, z } = cemeterySpots.bell
+    run(2, x, z + 3)
+    expect(stage.spirits.who).toBe(spiritIds.indexOf('chuong'))
+    const keeper = scene.getTransformNodeByName('spirit chuong')!
+    expect(keeper.isEnabled()).toBe(true)
+    expect(stage.offer()).toBe(true)
+    run(0.1, 0, 0)
+    expect(keeper.isEnabled()).toBe(false)
+    engine.dispose()
+  })
+
+  it('keeps pranksters away while a spirit is out', () => {
+    const { engine, stage, run } = walk()
+    run(9, cemeteryUrn.x1 + 1, cemeteryUrn.z1 + 1.5)
+    expect(stage.spirits.who).toBe(spiritIds.indexOf('nhang'))
+    expect(stage.state.who).toBe(-1)
     engine.dispose()
   })
 })

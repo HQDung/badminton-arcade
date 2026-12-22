@@ -40,7 +40,7 @@ export type RadarPose = { x: number; z: number; yaw: number; cameraYaw: number }
 export const CITY_WORLD_BOUNDS: Rect = {
   x0: -178,
   x1: 42,
-  z0: -60,
+  z0: -102,
   z1: 82,
 }
 

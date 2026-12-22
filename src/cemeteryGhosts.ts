@@ -68,6 +68,8 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
   let gateArmed = true
   let prevZ: number | undefined
   let soft = false
+  let deep = false
+  let held = false
 
   const sound = (name: GhostSound) => emit({ type: 'sound', name })
   const draw = () => {
@@ -95,6 +97,8 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
       return
     }
     if (state.who < 0) {
+      // The pranksters keep to the front plot; the deep yard is for quiet ones.
+      if (deep || held) return
       wait -= dt
       if (wait > 0) return
       if (seen < ghostIds.length) summon()
@@ -125,6 +129,8 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
   return {
     state,
     setSoft(value: boolean) { soft = value },
+    // While a quiet spirit is being called or is here, no prankster cuts in.
+    setHeld(value: boolean) { held = value },
     // Something to poke: a ghost in sight that has not started its trick.
     offers(): boolean {
       return state.inside && state.who >= 0 && state.t < APPEAR + FOLLOW
@@ -159,6 +165,7 @@ export function makeGhosts(emit: (event: GhostEvent) => void, random: () => numb
         if (state.who < 0 && !state.parade) wait = Math.min(wait, 1)
       }
       prevZ = z
+      deep = z < cemeteryLand.z0
       if (inside) advance(dt)
     },
   }

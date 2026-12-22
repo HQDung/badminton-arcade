@@ -7,7 +7,7 @@ import {
 import {
   cemeteryFences, cemeteryFogPools, cemeteryGate, cemeteryGateHalf, cemeteryGateIn, cemeteryGatePosts, cemeteryGateX,
   cemeteryGraveSolids, cemeteryGraves, cemeteryHall, cemeteryHallSolid, cemeteryIsland, cemeteryLand,
-  cemeteryMistBanks, cemeteryPond, cemeteryPondSolids, cemeteryShroudClouds, cemeteryUrn, cemeteryZone, citySolids, walkSpeed,
+  cemeteryMistBanks, cemeteryPond, cemeteryPondSolids, cemeteryShroudClouds, cemeteryUrn, cemeteryZone, citySolids, nearbyCityStop, walkSpeed,
 } from './walkmap'
 import type { Rect } from './walkmap'
 
@@ -24,10 +24,6 @@ describe('cemetery island layout', () => {
     expect(cemeteryLand.x1).toBeLessThanOrEqual(cemeteryIsland.x1)
     expect(cemeteryLand.z0).toBeGreaterThanOrEqual(cemeteryIsland.z0)
     expect(cemeteryLand.z1).toBeLessThanOrEqual(cemeteryIsland.z1)
-    // The stop zone hugs the inside of the wall and reaches the gate.
-    expect(cemeteryZone.x0).toBeGreaterThan(cemeteryLand.x0)
-    expect(cemeteryZone.z0).toBeGreaterThan(cemeteryLand.z0)
-    expect(cemeteryZone.z1).toBeGreaterThanOrEqual(cemeteryLand.z1)
     for (const fence of cemeteryFences) expect(citySolids).toContain(fence)
     expect(cemeteryFences.some((f) => cemeteryGateX >= f.x0 && cemeteryGateX <= f.x1
       && cemeteryLand.z1 >= f.z0 && cemeteryLand.z1 <= f.z1)).toBe(false)
@@ -91,6 +87,13 @@ describe('gloom that settles as you cross the bridge', () => {
     expect(walk).toBeCloseTo(1, 5)
     expect(house).toBeCloseTo(1, 5)
     expect(mid).toBeLessThan(1)
+    // Nowhere on the island, pressed to a wall or outside it, does it lift.
+    const { x0, x1, z0, z1 } = cemeteryIsland
+    for (let z = z0; z <= z1; z += 0.5) for (const x of [x0, x0 + 2.4, x1 - 2.4, x1]) {
+      expect(cemeteryGloom(x, z), `${x} ${z}`).toBeGreaterThan(0.95)
+      expect(nearbyCityStop({ x, z }), `${x} ${z}`).toBe('nghia-trang')
+    }
+    for (let x = x0; x <= x1; x += 0.5) for (const z of [z0, z0 + 2.4, z1]) expect(cemeteryGloom(x, z), `${x} ${z}`).toBeGreaterThan(0.95)
     // Off the bridge sideways, and over on the city land, there is no gloom.
     expect(cemeteryGloom(-60, -20)).toBe(0)
     expect(cemeteryGloom(-130, -13)).toBe(0)
