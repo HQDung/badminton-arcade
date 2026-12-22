@@ -97,7 +97,7 @@ export function GtaCityRadar({
   const cx = w / 2
   const cy = h / 2
   const scale = expanded ? EXPANDED_SCALE : COMPACT_SCALE
-  const targetStop = haunted ? null : questTargetStop(quest)
+  const targetStop = questTargetStop(quest)
   const routeGoal = gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
   const isTripRoute = gpsTarget !== null
 
@@ -199,7 +199,7 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
-              {!haunted && CITY_STOP_LIST.map((stop) => {
+              {CITY_STOP_LIST.map((stop) => {
                 if (stop === targetStop && !isTripRoute) return null
                 const pt = cityStopPoint(stop)
                 return (
@@ -252,12 +252,12 @@ export function GtaCityRadar({
             })()}
 
             {/* Rotating North compass badge pinned to the radar perimeter */}
-            {!haunted && <g className="gta-radar-north" transform={`translate(${north.x.toFixed(1)}, ${north.y.toFixed(1)})`}>
+            <g className="gta-radar-north" transform={`translate(${north.x.toFixed(1)}, ${north.y.toFixed(1)})`}>
               <circle cx="0" cy="0" r="6" fill="rgba(8, 11, 16, 0.88)" stroke="rgba(255, 255, 255, 0.35)" strokeWidth="0.8" />
               <text x="0" y="3" textAnchor="middle" fill="#ffffff" fontSize="8" fontWeight="900">
                 {text.gta.northShort}
               </text>
-            </g>}
+            </g>
 
             {/* Centered player arrow relative to camera heading */}
             <g
@@ -267,7 +267,7 @@ export function GtaCityRadar({
               <polygon points="0,-5.5 4,4.2 0,2.2 -4,4.2" fill="#ffffff" stroke="#080b10" strokeWidth="1" />
             </g>
           </svg>
-          {!haunted && <span className="gta-radar-tag">{text.gta.mapTag}</span>}
+          <span className="gta-radar-tag">{text.gta.mapTag}</span>
         </button>
         {onToggleExpand && (
           <button
@@ -281,14 +281,14 @@ export function GtaCityRadar({
           </button>
         )}
       </div>
-      {!haunted && <div className="gta-radar-bars" aria-hidden="true">
+      <div className="gta-radar-bars" aria-hidden="true">
         <span className="gta-bar-track">
           <span className="gta-bar-fill gta-bar-green" style={{ width: `${Math.round(questRatio * 100)}%` }} />
         </span>
         <span className="gta-bar-track">
           <span className="gta-bar-fill gta-bar-gold" style={{ width: `${Math.round(stampRatio * 100)}%` }} />
         </span>
-      </div>}
+      </div>
     </div>
   )
 }

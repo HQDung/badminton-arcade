@@ -29,7 +29,7 @@ import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, 
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
-import { cemeteryCloseFov, cemeteryGloom } from './cemetery'
+import { cemeteryGloom } from './cemetery'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
@@ -179,8 +179,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   const player = new TransformNode('lobby player', scene)
   const model = new TransformNode('lobby player model', scene)
+  // The cemetery's ghosts lift, turn and rock the visitor through this node.
+  const haunted=new TransformNode('ghost prank',scene)
+  haunted.parent=player
   const pivot=new TransformNode('action pivot',scene)
-  pivot.parent=player
+  pivot.parent=haunted
   model.parent = pivot
   const athlete = makeAthlete(scene, geometry, model, true)
   model.position.z = -athlete.baseZ
@@ -412,9 +415,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const groundBaseColor = lighting.ambient.groundColor.clone()
   const rimBaseColor = lighting.rim.diffuse.clone()
   let gloomApplied = -1
-  // The cemetery's close view: how far the eye has moved in, and to where.
-  let closeUp = 0
-  let closeSpot: ReturnType<typeof import('./walkway').buildWalkway>['cemetery']['focus']
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
@@ -546,26 +546,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       const base = Math.atan2(targetY - followY, reach * camReach * shipClip + 1.5 * wide)
       camera.rotation.set(walkElevation(base, look), cameraHeading, 0)
     }
-    // Standing still at one of the cemetery's places brings the eye up to it.
-    // Walking lets go at once, and the heading is kept so forward stays forward.
-    const close = raceActive ? undefined : walkway?.cemetery.focus
-    if (close) closeSpot = close
-    closeUp = close ? Math.min(1, closeUp + frameDt * (lite ? 60 : 1.7)) : Math.max(0, closeUp - frameDt * 3)
-    if (closeUp > 0 && closeSpot?.eye && closeSpot.look) {
-      const { eye, look: target } = closeSpot
-      const k = closeUp * closeUp * (3 - 2 * closeUp)
-      camera.position.set(camera.position.x + (eye.x - camera.position.x) * k, camera.position.y + (eye.y - camera.position.y) * k, camera.position.z + (eye.z - camera.position.z) * k)
-      const sightX = target.x - eye.x
-      const sightZ = target.z - eye.z
-      const heading = Math.atan2(-sightX, -sightZ)
-      const turnBy = Math.atan2(Math.sin(heading - camera.rotation.y), Math.cos(heading - camera.rotation.y))
-      const tilt = Math.atan2(target.y - eye.y, Math.hypot(sightX, sightZ))
-      camera.rotation.set(camera.rotation.x + (tilt - camera.rotation.x) * k, camera.rotation.y + turnBy * k, 0)
-      camera.fov = walkFov + (cemeteryCloseFov(aspect) - walkFov) * k
-      if (closeUp === 1) cameraHeading = heading
-      settled = settled && (close ? closeUp === 1 : false)
-    }
-    if (pivot.isEnabled() !== closeUp < 0.45) pivot.setEnabled(closeUp < 0.45)
     // During a Grand Prix race the camera chases the player's wheelchair.
     if (raceActive) {
       const hud = walkway?.raceHud()
@@ -705,7 +685,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   function tap(x: number, y: number) {
     skipIntro()
-    if (walkway?.cemetery.tap(x, y)) return
+    // Poking a ghost takes nothing from the controls: the click still walks there.
+    walkway?.cemetery.tap(x, y)
     const viewMatrix = camera.getViewMatrix()
     const projection = camera.getProjectionMatrix()
     const near = Vector3.Unproject(vector(x, y, 0), 1, 1, identity, viewMatrix, projection)
@@ -1069,9 +1050,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
-    if (open && walkway) dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    if (open && walkway) {
+      const ghosts = walkway.cemetery
+      // The walker faces -z at rotation 0; the ghosts count from +z.
+      ghosts.face(player.rotation.y + Math.PI)
+      dirty = walkway.animateCemetery(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+      const { x, y, roll, spin } = ghosts.visitor
+      haunted.position.x = -x
+      haunted.position.y = y
+      haunted.rotation.y = spin
+      haunted.rotation.z = roll
+    }
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
-    if (closeUp !== (walkway?.cemetery.focus ? 1 : 0)) frame(now)
     applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {

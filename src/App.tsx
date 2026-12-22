@@ -279,7 +279,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean; grip: boolean } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
   const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
   const pinchDistance = useRef(0)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
@@ -1757,13 +1757,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (lobbyLook) return
-    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false, grip: false }
+    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
     orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    if (haunted) {
-      const { x, y } = canvasPoint(event)
-      orbit.grip = controller.current?.cemetery?.()?.grab(x, y) ?? false
-    } else if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
+    if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
@@ -1792,10 +1789,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const dx = event.clientX - orbit.lastX
     const dy = event.clientY - orbit.lastY
     orbit.travel += Math.hypot(dx, dy)
-    if (orbit.grip) {
-      const { x, y } = canvasPoint(event)
-      if (orbit.travel > 6) controller.current?.cemetery?.()?.drag(x, y)
-    } else if (orbit.travel > 6) controller.current?.rotateLobby(dx, dy)
+    if (orbit.travel > 6) controller.current?.rotateLobby(dx, dy)
     orbit.lastX = event.clientX
     orbit.lastY = event.clientY
   }
@@ -1810,7 +1804,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
-    if (orbit.grip) controller.current?.cemetery?.()?.release()
     // A finger walks with the stick, so a tap only means a touch in the cemetery.
     if (event.pointerType !== 'mouse') {
       const { x, y } = canvasPoint(event)
@@ -1826,10 +1819,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function cancelLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     forgetCanvasPointer(event)
-    if (orbitPointer.current?.id === event.pointerId) {
-      if (orbitPointer.current.grip) controller.current?.cemetery?.()?.release()
-      orbitPointer.current = null
-    }
+    if (orbitPointer.current?.id === event.pointerId) orbitPointer.current = null
   }
 
   function beginCourtGesture(event: PointerEvent<HTMLDivElement>) {
@@ -2270,14 +2260,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
     return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
   }, [])
-  // Inside the cemetery the HUD shrinks to the radar, the menu and the stick.
+  // Inside the cemetery the whole HUD stays; the radar also marks the ghost.
   const haunted = walking && !raceRunning && cityStop === 'nghia-trang'
   const getBlip = useCallback(() => {
-    const haunt = controller.current?.cemetery?.()?.haunt.state
-    return haunt?.blip ? { x: haunt.blipX, z: haunt.blipZ } : null
+    const ghost = controller.current?.cemetery?.()?.state
+    return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
-  // Things are clicked there, so the pointer comes free on the way in.
-  useEffect(() => { if (haunted) releaseLobbyLook() }, [haunted])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
@@ -2397,7 +2385,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
         {clubMounted && (
           <LazyChunk load={loadClubSession} text={text}>
-            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby && !haunted} sheet={chrome.overlay === 'club'} text={text}
+            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
               onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} />}
           </LazyChunk>
         )}
@@ -2451,7 +2439,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           />
         )}
         <div className="hud-tools gta-hud-tr">
-          {walking && chrome.wallet && !raceRunning && !haunted && (
+          {walking && chrome.wallet && !raceRunning && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <b>{wallet.xu.toLocaleString()}</b>
@@ -2484,14 +2472,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           )}
           {chrome.menuButton && (
             <div className="gta-tr-btns">
-              {!haunted && <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
+              <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
                 aria-haspopup="dialog" aria-expanded={chrome.overlay === 'wheel'} title={text.gta.wheelAria} onClick={openWheel}>
                 <span>{text.gta.wheelButton}</span>
-              </button>}
+              </button>
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
                 <MenuIcon />
-                {!haunted && <span>{text.gta.menuButton}</span>}
+                <span>{text.gta.menuButton}</span>
               </button>
             </div>
           )}
@@ -2543,7 +2531,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && desktopHint && chrome.lobby && !menuVisible && !haunted && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
             {walking && (
@@ -2588,10 +2576,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
-          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !haunted} text={text} />
+          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
-          paused={chrome.overlay !== null} soft={softFrights} reduced={reduced} desktop={desktop} text={text} />}
+          paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -2917,6 +2905,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               quest: cityQuest,
               onGo: (place) => { closeMenuSheet(); goToPlace(place) },
               onCourt: goToCourtGate,
+              onShip: goToShipCourt,
+              onFish: () => {
+                closeMenuSheet()
+                if (trip) cancelTravel()
+                walkToFishingSpot(() => {})
+              },
               onArcade: () => { pickMenuTab('arcade') },
               onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
               stamps: stampBook,

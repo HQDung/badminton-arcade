@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bản đồ Bình Minh</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0d2233;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#1d2b36}
+#app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;background:#2b7d9c}
+#map{flex:1;min-height:0}
+#map svg{width:100%;height:100%;display:block;touch-action:manipulation}
+.place{cursor:pointer;outline:none}
+.place text{font-weight:800;font-size:25px;fill:#fff;paint-order:stroke;stroke:#14293a;stroke-width:7px;stroke-linejoin:round}
+.place .pad{fill:#fff;opacity:0}
+.place[aria-pressed=true] .pad{opacity:.55}
+.place:focus-visible .pad{opacity:.35}
+.place[aria-pressed=true] .art{animation:bob .9s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-9px)}}
+#me{transition:transform .9s cubic-bezier(.4,0,.2,1);pointer-events:none}
+#card{display:flex;gap:12px;align-items:center;background:#fff8ea;border-radius:22px 22px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}
+#pic{width:92px;height:84px;flex:none;border-radius:16px;background:#bfe3ec}
+#info{flex:1;min-width:0}
+#info h1{font-size:20px;line-height:1.2}
+#go{flex:none;width:68px;height:68px;border-radius:50%;border:0;background:#e8513a;color:#fff;box-shadow:0 5px 0 #a83526;cursor:pointer}
+#go:active{transform:translateY(4px);box-shadow:0 1px 0 #a83526}
+@media (orientation:landscape) and (max-height:600px){#app{flex-direction:row;max-width:none}#card{flex-direction:column;justify-content:center;width:200px;border-radius:22px 0 0 22px;text-align:center}#info{flex:none}}
+@media (prefers-reduced-motion:reduce){.place .art{animation:none!important}#me{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+  <div id="card">
+    <svg id="pic" viewBox="-95 -105 190 160" aria-hidden="true"></svg>
+    <div id="info" aria-live="polite"><h1></h1></div>
+    <button id="go" type="button" aria-label="Đi tới"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+  </div>
+</div>
+<script>
+// Isometric blocks: x to the right-down, y to the left-down, z up.
+const iso=(x,y,z)=>[(x-y)*.87,(x+y)*.5-z]
+const poly=(pts,fill,extra='')=>`<polygon points="${pts.map(p=>iso(...p).map(n=>n.toFixed(1)).join(',')).join(' ')}" fill="${fill}" ${extra}/>`
+const shade=(hex,k)=>'#'+[1,3,5].map(i=>Math.round(Math.min(255,parseInt(hex.slice(i,i+2),16)*k)).toString(16).padStart(2,'0')).join('')
+const box=(x,y,z,w,d,h,c)=>poly([[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]],shade(c,.82))+poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],shade(c,.66))+poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],c)
+const roof=(x,y,z,w,d,h,c)=>{const m=y+d/2;return poly([[x,y,z],[x+w,y,z],[x+w,m,z+h],[x,m,z+h]],shade(c,1.1))+poly([[x+w,y,z],[x+w,m,z+h],[x+w,y+d,z]],shade(c,.7))+poly([[x,y+d,z],[x+w,y+d,z],[x+w,m,z+h],[x,m,z+h]],c)}
+const house=(x,y,w,d,h,wall,top)=>box(x,y,0,w,d,h,wall)+roof(x-4,y-4,h,w+8,d+8,h*.6,top)+box(x+w*.38,y+d,0,w*.24,2,h*.6,'#6b4a35')
+const dot=(x,y,z,r,c)=>{const p=iso(x,y,z);return `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${c}"/>`}
+const line=(a,b,c,w=3)=>{const p=iso(...a),q=iso(...b);return `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`}
+const tree=(x,y,s=1)=>box(x-4,y-4,0,8,8,18*s,'#8a5f3c')+box(x-14*s,y-14*s,18*s,28*s,28*s,22*s,'#4f9a5b')+box(x-8*s,y-8*s,40*s,16*s,16*s,10*s,'#6cbb6d')
+const lamp=(x,y,z,c)=>line([x,y,z+14],[x,y,z+4],'#33261f',2)+dot(x,y,z,8,c)
+const ground=(c,s=58)=>box(-s,-s,-8,s*2,s*2,8,c)
+
+const art={
+ court:()=>ground('#d7c49a')+box(-40,-52,0,80,104,3,'#2f9e6a')+line([-40,0,3],[40,0,3],'#fff',2)+line([0,-52,3],[0,52,3],'#fff',2)+line([-34,-46,3],[34,-46,3],'#fff',2)+line([-34,46,3],[34,46,3],'#fff',2)+box(-44,-2,3,3,3,28,'#333')+box(41,-2,3,3,3,28,'#333')+poly([[-42,0,16],[42,0,16],[42,0,30],[-42,0,30]],'#ffffffaa','stroke="#fff"')+dot(10,26,46,9,'#fff')+line([10,26,46],[20,26,66],'#fff',9),
+ ship:()=>ground('#2b7d9c')+box(-58,-22,-4,104,44,22,'#f4efe3')+poly([[46,-22,18],[70,0,18],[46,22,18]],'#f4efe3')+poly([[46,22,-4],[70,0,-4],[70,0,18],[46,22,18]],'#c9c2b2')+box(-44,-14,18,42,28,22,'#e8513a')+box(-36,-10,40,22,20,12,'#fff')+box(14,-3,18,6,6,58,'#7a5a3c')+poly([[20,0,74],[52,0,62],[20,0,50]],'#ffcf4d'),
+ fish:()=>ground('#2b7d9c')+box(-58,-18,0,86,36,8,'#a9764a')+box(-52,-14,8,14,14,16,'#4f86c6')+line([2,0,8],[52,0,70],'#5b3a26',5)+line([52,0,70],[58,14,4],'#fff',1.5)+dot(58,14,2,7,'#e8513a')+box(28,28,0,26,10,8,'#ff8f4f')+poly([[28,33,4],[16,26,10],[16,40,0]],'#ff8f4f')+dot(48,38,7,2,'#222'),
+ pho:()=>ground('#c9a77d')+house(-40,-34,70,56,42,'#ffe3b0','#b9452f')+box(-14,30,0,34,24,12,'#8a5f3c')+box(-10,32,12,26,20,12,'#f7f7f2')+box(-6,35,22,18,14,3,'#d98b3a')+line([-2,42,30],[-6,42,48],'#fff',4)+line([10,42,30],[14,42,50],'#fff',4)+lamp(36,30,34,'#e8513a'),
+ grocery:()=>ground('#c9a77d')+house(-42,-36,74,54,42,'#cfe8f0','#3f7fb0')+[0,1,2,3,4,5].map(i=>box(-44+i*13,18,28,13,16,6,i%2?'#fff':'#e8513a')).join('')+box(-36,32,0,18,18,16,'#c8913f')+box(-10,36,0,18,18,12,'#c8913f')+dot(-27,41,22,6,'#f08c2e')+dot(-1,45,18,6,'#6cbb6d'),
+ bus:()=>ground('#9aa7ae')+box(-48,-44,0,4,4,36,'#555')+box(8,-44,0,4,4,36,'#555')+box(-54,-50,36,74,22,6,'#3f7fb0')+box(-42,-8,8,92,40,38,'#ffc23d')+[0,1,2,3].map(i=>box(-34+i*21,32,26,15,2,14,'#cbeaf5')).join('')+dot(-22,34,8,11,'#26313c')+dot(28,34,8,11,'#26313c')+dot(-22,34,8,4,'#cfd6da')+dot(28,34,8,4,'#cfd6da'),
+ square:()=>ground('#e3d3ad')+box(-32,-6,0,6,6,26,'#7a5a3c')+box(34,-6,0,6,6,26,'#7a5a3c')+box(-38,-8,24,84,10,46,'#8a5f3c')+box(-30,2,32,28,2,30,'#fff')+box(6,2,40,32,2,22,'#ffe28a')+box(-28,3,52,22,2,4,'#e8513a')+dot(-40,34,10,9,'#e8513a')+dot(36,36,10,9,'#3f7fb0'),
+ fountain:()=>ground('#e3d3ad')+box(-36,-36,0,72,72,12,'#b9c3c7')+box(-28,-28,12,56,56,2,'#5cc3e0')+box(-7,-7,12,14,14,26,'#dfe6e8')+line([0,0,38],[-18,0,54],'#bdeeff',5)+line([0,0,38],[18,0,54],'#bdeeff',5)+line([0,0,38],[0,0,66],'#bdeeff',6)+tree(-46,40,.7)+tree(44,-42,.7),
+ nursing:()=>ground('#c9d8a8')+house(-46,-34,88,52,52,'#fdf6e8','#d9704a')+[0,1,2].map(i=>box(-36+i*28,18,30,14,2,14,'#8fd0e8')).join('')+`<path transform="translate(${iso(-2,18,82)})" d="M0 12C-20-2-12-20 0-8C12-20 20-2 0 12Z" fill="#e8513a" stroke="#fff" stroke-width="3"/>`,
+ race:()=>ground('#8cbf6e')+`<ellipse cx="0" cy="0" rx="82" ry="44" fill="none" stroke="#c4684a" stroke-width="20"/><ellipse cx="0" cy="0" rx="82" ry="44" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 8"/>`+box(-12,-6,8,22,18,6,'#3f7fb0')+box(-12,-6,14,4,18,20,'#3f7fb0')+`<circle cx="-12" cy="6" r="14" fill="none" stroke="#1d2b36" stroke-width="5"/><circle cx="16" cy="10" r="6" fill="#1d2b36"/>`+box(36,-52,0,4,4,48,'#555')+poly([[40,-50,48],[68,-50,42],[40,-50,32]],'#e8513a'),
+ park:()=>ground('#8cbf6e')+tree(-28,-22,1.2)+tree(32,-34,.9)+tree(-36,32,.8)+line([20,30,0],[30,-10,88],'#fff',1.5)+`<path transform="translate(${iso(30,-10,96)})" d="M0-22L18 0 0 22-18 0Z" fill="#e8513a" stroke="#fff" stroke-width="3"/>`+dot(20,30,14,8,'#f2c79c')+box(14,24,0,12,12,10,'#3f7fb0'),
+ food:()=>ground('#b9a48a')+[[-34,-22,'#e8513a'],[26,-30,'#2f9e6a'],[-2,28,'#ffc23d']].map(([x,y,c])=>box(x-15,y-12,6,30,24,18,'#d8b98a')+dot(x-9,y+13,6,6,'#26313c')+dot(x+9,y+13,6,6,'#26313c')+line([x,y,24],[x,y,52],'#666',3)+roof(x-20,y-20,50,40,40,16,c)).join(''),
+ market:()=>ground('#d0b78f')+box(-46,-34,0,6,6,40,'#8a5f3c')+box(40,-34,0,6,6,40,'#8a5f3c')+roof(-54,-44,42,108,70,34,'#c4563d')+box(-42,8,0,84,22,18,'#8a5f3c')+[['#f08c2e',-30],['#6cbb6d',-6],['#e8513a',18],['#ffd84d',34]].map(([c,x])=>dot(x,20,24,8,c)+dot(x+7,14,24,8,c)).join('')+box(-46,30,0,6,6,40,'#8a5f3c')+box(40,30,0,6,6,40,'#8a5f3c'),
+ sport:()=>ground('#d7c49a')+box(-44,-44,0,88,88,3,'#e0875a')+line([0,-44,3],[0,44,3],'#fff',2)+box(-46,-2,3,4,4,44,'#333')+box(42,-2,3,4,4,44,'#333')+poly([[-42,0,24],[42,0,24],[42,0,46],[-42,0,46]],'#ffffff88','stroke="#fff" stroke-width="3"')+dot(-8,32,30,10,'#fff')+line([-8,32,30],[-20,32,54],'#fff',11)+line([14,30,3],[34,30,26],'#3f7fb0',5)+`<ellipse cx="${iso(42,30,36)[0]}" cy="${iso(42,30,36)[1]}" rx="9" ry="12" fill="none" stroke="#3f7fb0" stroke-width="4"/>`,
+ veg:()=>ground('#9a6b45')+[-38,-10,18].map(y=>box(-48,y,0,96,18,6,'#7a5033')+[-36,-12,12,36].map(x=>box(x-8,y+3,6,16,12,12,y===-10?'#f08c2e':'#6cbb6d')).join('')).join('')+box(36,42,0,5,5,40,'#8a5f3c')+box(26,42,28,26,5,5,'#8a5f3c')+dot(38,45,46,10,'#f2c79c')+box(30,38,48,18,14,6,'#d8b24a'),
+ homes:()=>ground('#c9d8a8')+house(-52,-44,40,34,30,'#ffd9d0','#b9452f')+house(12,-36,40,34,30,'#d9ecff','#3f7fb0')+house(-22,18,40,34,30,'#fff0b8','#2f9e6a'),
+ stage:()=>ground('#5a4a78')+box(-52,-30,0,104,66,16,'#8a5f3c')+box(-52,-36,16,104,6,58,'#7b2f8f')+box(-52,-30,16,16,4,58,'#c4563d')+box(36,-30,16,16,4,58,'#c4563d')+poly([[-40,-20,78],[-4,14,17],[24,10,17]],'#fff3a055')+poly([[40,-20,78],[-20,10,17],[10,18,17]],'#9fe8ff55')+dot(0,4,40,9,'#f2c79c')+box(-6,-2,16,12,12,18,'#e8513a')+`<text x="24" y="-44" font-size="28" fill="#ffd84d">♪</text>`,
+ grave:()=>ground('#3f5f4b')+[-40,-14,14,40].map(x=>box(x-5,2,0,10,12,44,'#d3a55c')).join('')+box(-48,0,44,96,16,8,'#d3a55c')+roof(-60,-10,52,120,36,22,'#a9533a')+box(-18,2,66,36,12,16,'#d3a55c')+roof(-30,-6,82,60,28,18,'#a9533a')+lamp(-27,16,30,'#ff7a3c')+lamp(27,16,30,'#ffb545')+box(-44,36,0,18,8,22,'#949e98')+box(28,38,0,18,8,22,'#949e98')+dot(46,-4,100,12,'#fff6c8'),
+}
+// id, name, centre. North is up, as on the radar.
+const places=[
+ ['veg','Vườn rau',330,120],['stage','Sân khấu',520,100],['sport','Khu thể thao',690,155],
+ ['race','Đua xe lăn',160,235],['park','Công viên',335,285],['homes','Khu dân cư',690,335],
+ ['bus','Bến xe',92,395],['nursing','Viện dưỡng lão',350,445],['market','Chợ',560,330],
+ ['pho','Quán phở',130,545],['grocery','Tạp hoá',300,610],['square','Bảng tin',450,570],['food','Phố ẩm thực',600,490],['fountain','Quảng trường nhỏ',455,725],
+ ['court','Sân cầu lông',250,790],['ship','Boong tàu',95,700],['fish','Câu cá',95,865],['grave','Nghĩa trang',665,745],
+]
+for(const p of places)p[3]=Math.round(p[3]*1.33)
+const by=Object.fromEntries(places.map(p=>[p[0],p]))
+const road=(...ids)=>`<path d="M${ids.map(i=>by[i][2]+' '+(by[i][3]+22)).join(' L')}" fill="none" stroke="#f3e3bd" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>`
+let svg=`<svg viewBox="0 0 790 1270" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Bản đồ Bình Minh">
+<g transform="scale(1 1.33)"><path d="M40 190Q120 30 420 40T770 120Q800 300 760 420T600 640Q560 800 440 830T220 870Q170 700 60 610T40 190Z" fill="#9fce84" stroke="#e8d9a8" stroke-width="14"/>
+<rect x="560" y="660" width="215" height="185" rx="50" fill="#41594f" stroke="#e8d9a8" stroke-width="10"/>
+<path d="M600 530L655 690" stroke="#8a5f3c" stroke-width="24"/><path d="M600 530L655 690" stroke="#c98a55" stroke-width="14" stroke-dasharray="6 5"/></g>`
++road('court','grocery','square','food','market','homes','sport','stage','veg','park','race','bus','pho','grocery')+road('park','nursing','square','fountain','court')+road('nursing','market')
++[[235,110],[200,380],[455,200],[610,235],[240,490],[700,480],[520,650],[80,290]].map(([x,y])=>`<g transform="translate(${x} ${Math.round(y*1.33)}) scale(.55)">${tree(0,0)}</g>`).join('')
+for(const [id,name,x,y] of [...places].sort((a,b)=>a[3]-b[3]))
+ svg+=`<g class="place" data-id="${id}" tabindex="0" role="button" aria-label="${name}" aria-pressed="false" transform="translate(${x} ${y})"><ellipse class="pad" cy="4" rx="96" ry="72"/><g class="art" transform="scale(.82)">${art[id]()}</g></g>`
+// Names go on top of every picture so no roof can cover them.
+for(const [id,name,x,y] of places) svg+=`<g class="place" data-label="${id}" transform="translate(${x} ${y})"><text y="72" text-anchor="middle">${name}</text></g>`
+svg+=`<g id="me"><circle r="21" fill="#fff" stroke="#e8513a" stroke-width="7"/><path d="M0-11L9 9 0 4-9 9Z" fill="#1d2b36"/></g></svg>`
+map.innerHTML=svg
+let chosen,here='court'
+const at=id=>`translate(${by[id][2]+52}px,${by[id][3]-38}px)`
+function choose(id){
+ chosen=id
+ for(const g of document.querySelectorAll('[data-id]'))g.setAttribute('aria-pressed',g.dataset.id===id)
+ pic.innerHTML=art[id]()
+ info.firstChild.textContent=by[id][1]
+ go.style.visibility=id===here?'hidden':'visible'
+}
+map.addEventListener('click',e=>{const g=e.target.closest('.place');if(g)choose(g.dataset.id||g.dataset.label)})
+map.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('[data-id]');if(g){e.preventDefault();choose(g.dataset.id)}}})
+go.onclick=()=>{here=chosen;me.style.transform=at(here);go.style.visibility='hidden'}
+me.style.transform=at(here)
+choose('grave')
+</script>
+</body>
+</html>

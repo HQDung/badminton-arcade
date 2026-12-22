@@ -1,6 +1,6 @@
 import { fishingMusic } from './fishingMusic'
 import type { AudioTimbre } from './fishPersonality'
-import type { HauntSound } from './cemeteryHaunt'
+import type { GhostSound } from './cemeteryGhosts'
 
 const masterVolume = 1.15
 
@@ -415,7 +415,7 @@ export function makeCourtAudio() {
           break
       }
     },
-    night(event: HauntSound) {
+    night(event: GhostSound) {
       if (!context || muted || context.state !== 'running') return
       const at = context.currentTime
       switch (event) {

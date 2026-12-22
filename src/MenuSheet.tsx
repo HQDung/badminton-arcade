@@ -5,7 +5,7 @@ import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './CourtPane'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { cityMapRows, questTargetStop, walkPastStops } from './cityMap'
-import { GtaCityMap } from './GtaCityMap'
+import { CityAtlas } from './CityAtlas'
 import { CheckIcon, PlayIcon, StampIcon } from './icons'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import type { CityStop, Point } from './walkmap'
@@ -40,6 +40,8 @@ export type MenuSheetProps = {
     quest: QuestState
     onGo: (place: CityStop) => void
     onCourt: () => void
+    onShip: () => void
+    onFish: () => void
     onArcade: () => void
     onBoard: () => void
     stamps: StampBook
@@ -133,7 +135,7 @@ export function MenuSheet(p: MenuSheetProps) {
         {(!p.tabs || p.tab === 'play') && p.court && <CourtPane {...p.court} text={text} />}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
-            onCourt={p.city.onCourt} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
+            onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
             stamps={p.city.stamps} onStamps={p.city.onStamps} />
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
@@ -158,12 +160,14 @@ export function MenuSheet(p: MenuSheetProps) {
   )
 }
 
-function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, stamps, onStamps }: {
+function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArcade, onBoard, stamps, onStamps }: {
   text: Copy
   quest: QuestState
   player: () => Point
   onGo: (place: CityStop) => void
   onCourt: () => void
+  onShip: () => void
+  onFish: () => void
   onArcade: () => void
   onBoard: () => void
   stamps: StampBook
@@ -179,7 +183,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onArcade, onBoard, st
   const questTotal = 8
   return (
     <div className="city-map">
-      <GtaCityMap player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} text={text} />
+      <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />
       <div className="city-map-pins">
         <button type="button" className="city-map-pin" onClick={onCourt}>
           <span className="city-zone-dot" data-zone="sport" aria-hidden="true" />{map.pinCourt}

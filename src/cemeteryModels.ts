@@ -1,32 +1,25 @@
-// Forma 3D models for the cemetery. Each one replaces its block stand-in in
-// cemeteryStage.ts once the GLB arrives; if it is missing, slow or broken the
-// loader resolves to null and the stand-in simply stays.
+// Forma 3D models of the six cemetery ghosts. Each replaces its block stand-in
+// in cemeteryStage.ts once the GLB arrives; if it is missing, slow or broken
+// the loader resolves to null and the stand-in simply stays.
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import { ghostIds, type GhostId } from './cemeteryGhosts'
 
-export const cemeteryModelNames = [
-  'gravekeeper', 'restless-ghost', 'paper-doll', 'lantern-child', 'drift-lantern',
-  'water-hand', 'ancestor-altar', 'veiled-mirror', 'moss-stele', 'banana-tree',
-] as const
-export type CemeteryModelName = (typeof cemeteryModelNames)[number]
+export const cemeteryModelNames = ghostIds
 
 // Written out per file so the bundler can see every asset.
-export const cemeteryModelUrls: Record<CemeteryModelName, string> = {
-  gravekeeper: new URL('./assets/cemetery/gravekeeper.glb', import.meta.url).href,
-  'restless-ghost': new URL('./assets/cemetery/restless-ghost.glb', import.meta.url).href,
-  'paper-doll': new URL('./assets/cemetery/paper-doll.glb', import.meta.url).href,
-  'lantern-child': new URL('./assets/cemetery/lantern-child.glb', import.meta.url).href,
-  'drift-lantern': new URL('./assets/cemetery/drift-lantern.glb', import.meta.url).href,
-  'water-hand': new URL('./assets/cemetery/water-hand.glb', import.meta.url).href,
-  'ancestor-altar': new URL('./assets/cemetery/ancestor-altar.glb', import.meta.url).href,
-  'veiled-mirror': new URL('./assets/cemetery/veiled-mirror.glb', import.meta.url).href,
-  'moss-stele': new URL('./assets/cemetery/moss-stele.glb', import.meta.url).href,
-  'banana-tree': new URL('./assets/cemetery/banana-tree.glb', import.meta.url).href,
+export const cemeteryModelUrls: Record<GhostId, string> = {
+  phong: new URL('./assets/cemetery/phong.glb', import.meta.url).href,
+  dinh: new URL('./assets/cemetery/dinh.glb', import.meta.url).href,
+  nhai: new URL('./assets/cemetery/nhai.glb', import.meta.url).href,
+  luoi: new URL('./assets/cemetery/luoi.glb', import.meta.url).href,
+  chui: new URL('./assets/cemetery/chui.glb', import.meta.url).href,
+  den: new URL('./assets/cemetery/den.glb', import.meta.url).href,
 }
 
-export async function loadCemeteryModel(scene: Scene, name: CemeteryModelName): Promise<AssetContainer | null> {
+export async function loadCemeteryModel(scene: Scene, name: GhostId): Promise<AssetContainer | null> {
   try {
     const asset = await LoadAssetContainerAsync(cemeteryModelUrls[name], scene, { pluginExtension: '.glb' })
     if (scene.isDisposed) {

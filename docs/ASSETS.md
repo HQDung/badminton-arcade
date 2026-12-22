@@ -128,20 +128,15 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 
 ### Đảo nghĩa trang · Đi dạo và bị hù
 
-Ngày 17/12 và 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
-- [gravekeeper.forma](../src/assets/cemetery/forma/gravekeeper.forma) → [spec](../src/assets/cemetery/gravekeeper.json) → [gravekeeper.glb](../src/assets/cemetery/gravekeeper.glb): 42.972 byte, 754 tam giác, 7 vật liệu. Ông Từ đứng trên cầu, cao 1,9 m.
-- [restless-ghost.forma](../src/assets/cemetery/forma/restless-ghost.forma) → [spec](../src/assets/cemetery/restless-ghost.json) → [restless-ghost.glb](../src/assets/cemetery/restless-ghost.glb): 31.012 byte, 560 tam giác, 2 vật liệu. Bóng đi quanh người chơi, ứng với chấm đỏ trên radar.
-- [paper-doll.forma](../src/assets/cemetery/forma/paper-doll.forma) → [spec](../src/assets/cemetery/paper-doll.json) → [paper-doll.glb](../src/assets/cemetery/paper-doll.glb): 46.644 byte, 876 tam giác, 7 vật liệu. Hình nhân giấy ở vườn chuối và sau cột bàn thờ.
-- [lantern-child.forma](../src/assets/cemetery/forma/lantern-child.forma) → [spec](../src/assets/cemetery/lantern-child.json) → [lantern-child.glb](../src/assets/cemetery/lantern-child.glb): 13.736 byte, 230 tam giác, 3 vật liệu. Đứa bé cầm đèn, ngồi quay lưng ở bến nước.
-- [drift-lantern.forma](../src/assets/cemetery/forma/drift-lantern.forma) → [spec](../src/assets/cemetery/drift-lantern.json) → [drift-lantern.glb](../src/assets/cemetery/drift-lantern.glb): 11.496 byte, 184 tam giác, 3 vật liệu. Lồng đèn trôi ra biển.
-- [water-hand.forma](../src/assets/cemetery/forma/water-hand.forma) → [spec](../src/assets/cemetery/water-hand.json) → [water-hand.glb](../src/assets/cemetery/water-hand.glb): 19.588 byte, 336 tam giác, 3 vật liệu. Bàn tay ngoi lên mặt nước.
-- [ancestor-altar.forma](../src/assets/cemetery/forma/ancestor-altar.forma) → [spec](../src/assets/cemetery/ancestor-altar.json) → [ancestor-altar.glb](../src/assets/cemetery/ancestor-altar.glb): 55.920 byte, 1.068 tam giác, 8 vật liệu. Bàn thờ trong nhà ba gian.
-- [veiled-mirror.forma](../src/assets/cemetery/forma/veiled-mirror.forma) → [spec](../src/assets/cemetery/veiled-mirror.json) → [veiled-mirror.glb](../src/assets/cemetery/veiled-mirror.glb): 12.716 byte, 194 tam giác, 4 vật liệu. Khung gương đứng; tấm khăn là chín dải Babylon để kéo lên được.
-- [moss-stele.forma](../src/assets/cemetery/forma/moss-stele.forma) → [spec](../src/assets/cemetery/moss-stele.json) → [moss-stele.glb](../src/assets/cemetery/moss-stele.glb): 30.300 byte, 568 tam giác, 6 vật liệu. Bia đá; lớp rêu là canvas để lau được.
-- [banana-tree.forma](../src/assets/cemetery/forma/banana-tree.forma) → [spec](../src/assets/cemetery/banana-tree.json) → [banana-tree.glb](../src/assets/cemetery/banana-tree.glb): 54.652 byte, 992 tam giác, 5 vật liệu. Cây chuối trong vườn.
-- `src/cemeteryModels.ts` nạp mười GLB khi người chơi tới gần đảo lần đầu; khi tải lỗi trả về `null` và `src/cemeteryStage.ts` giữ vật dựng bằng khối Babylon (`src/cemeteryParts.ts`).
-- Ba ảnh hù là lớp hiệu ứng, tự vẽ trên canvas 200×200, nền trong suốt, hiện mờ chồng lên cảnh và trọn mặt ở mọi khổ; không dùng ảnh người thật hay nguồn ngoài: [rush.png](../src/assets/cemetery/scares/rush.png) (39.180 byte), [stare.png](../src/assets/cemetery/scares/stare.png) (23.781 byte), [wake.png](../src/assets/cemetery/scares/wake.png) (21.087 byte). Chỉ tải khi bước vào đảo.
-- Mặt người trong ảnh thờ, trên bia và trong đá là canvas 12×12, không phải model.
+Ngày 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Sáu con ma của đảo nghĩa trang; bố cục khối dùng chung ở `src/cemeteryGhostParts.ts`. Trong file Forma và GLB, mỗi nhóm cử động đặt cách nhau 2,5 m theo trục x để phép hợp khối không nuốt mặt; khi nạp game ghép lại.
+- [phong.forma](../src/assets/cemetery/forma/phong.forma) → [spec](../src/assets/cemetery/phong.json) → [phong.glb](../src/assets/cemetery/phong.glb): 103.500 byte, 1.790 tam giác, 14 vật liệu. Phồng, trắng: vươn cao rồi ngoạm đầu.
+- [dinh.forma](../src/assets/cemetery/forma/dinh.forma) → [spec](../src/assets/cemetery/dinh.json) → [dinh.glb](../src/assets/cemetery/dinh.glb): 108.204 byte, 1.872 tam giác, 15 vật liệu. Dính, hồng cam, có nơ: nhảy lên đầu bịt mắt.
+- [nhai.forma](../src/assets/cemetery/forma/nhai.forma) → [spec](../src/assets/cemetery/nhai.json) → [nhai.glb](../src/assets/cemetery/nhai.glb): 121.656 byte, 2.138 tam giác, 20 vật liệu. Nhái, tím, băng đô và vợt: bị nhìn thì hoá bia mộ.
+- [luoi.forma](../src/assets/cemetery/forma/luoi.forma) → [spec](../src/assets/cemetery/luoi.json) → [luoi.glb](../src/assets/cemetery/luoi.glb): 108.948 byte, 1.872 tam giác, 15 vật liệu. Lưỡi, xanh bạc hà: thè lưỡi liếm.
+- [chui.forma](../src/assets/cemetery/forma/chui.forma) → [spec](../src/assets/cemetery/chui.json) → [chui.glb](../src/assets/cemetery/chui.glb): 129.048 byte, 2.228 tam giác, 18 vật liệu. Chũi, vàng, có mầm lá: chui đất rồi đội người chơi lên.
+- [den.forma](../src/assets/cemetery/forma/den.forma) → [spec](../src/assets/cemetery/den.json) → [den.glb](../src/assets/cemetery/den.glb): 40.276 byte, 628 tam giác, 11 vật liệu. Đèn, lồng lụa trên cột: giả làm cột đèn rồi tắt, ló mặt.
+- `src/cemeteryModels.ts` nạp sáu GLB khi người chơi bước vào đảo lần đầu; khi tải lỗi trả về `null` và `src/cemeteryStage.ts` giữ thân dựng bằng khối Babylon.
+- Cảnh đảo (cổng tam quan, ao sen, mộ, từ đường, cây) sinh bằng mã trong `src/cemeteryScenery.ts`, không có file tải thêm.
 
 ### Thư viện nhân vật CLB: Ninja Lead và Chó Vàng
 

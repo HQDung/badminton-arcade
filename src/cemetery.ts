@@ -1,6 +1,6 @@
 // Pure rules for the cemetery's air: how the mist parts, how the gloom settles
 // over the bridge and when the visitor steps through the gate. No Babylon or
-// DOM imports. The frights themselves live in ./cemeteryHaunt.
+// DOM imports. The ghosts themselves live in ./cemeteryGhosts.
 import { cemeteryBridge, cemeteryGateHalf, cemeteryGateX, cemeteryLand, cemeteryZone } from './walkmap'
 
 // How much of a mist bank is drawn at `distance` metres: nothing within
@@ -47,11 +47,4 @@ export function cemeteryGloom(x: number, z: number): number {
   if (!onBridge && !inside) return 0
   const k = Math.max(0, Math.min(1, (cemeteryGloomFoot - z) / (cemeteryGloomFoot - cemeteryGloomDeep)))
   return k * k * (3 - 2 * k)
-}
-
-// The close view at a cemetery place: wide enough that a portrait phone still
-// sees everything there that can be touched, and tighter on a wide screen, where
-// the same view would leave the thing tiny in the middle.
-export function cemeteryCloseFov(aspect: number): number {
-  return Math.max(0.86, Math.min(1.2, 2 * Math.atan(0.315 / aspect)))
 }

@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails,
-  cemeteryFences, cemeteryFogPools, cemeteryGateIn, cemeteryGateX, cemeteryGraveStones,
-  cemeteryHouse, cemeteryHouseSolids, cemeteryIsland, cemeteryLand, cemeteryMirror, cemeteryMossStone, cemeteryLanterns, cemeteryMistBanks,
-  cemeteryStatues, cemeteryStele,
+  cemeteryBridge, cemeteryBridgeRails, cemeteryFences, cemeteryFogPools, cemeteryGateIn, cemeteryGateX,
+  cemeteryGraveSolids, cemeteryHallSolid, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMistBanks,
+  cemeteryPondSolids, cemeteryUrn,
   cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand,
   nearbyCityStop, parkLake, pierDeck, regions, route,
 } from './walkmap'
 import type { Rect } from './walkmap'
-import { cemeterySpots } from './cemeteryStage'
 
 const inPlot = (rect: Rect) => rect.x0 > cemeteryLand.x0 && rect.x1 < cemeteryLand.x1
   && rect.z0 > cemeteryLand.z0 && rect.z1 < cemeteryLand.z1
@@ -87,44 +85,17 @@ describe('city expansion shell', () => {
     expect(route({ x: -20, z: 29 }, { x: -65, z: 27 }, true).length).toBeGreaterThan(0)
   })
 
-  it('lays out one open avenue up to the old house, with the other places off it', () => {
-    // The avenue runs straight from the gate to the house, wide and clear.
-    expect(cemeteryAvenue.x0).toBeLessThan(cemeteryGateX)
-    expect(cemeteryAvenue.x1).toBeGreaterThan(cemeteryGateX)
-    expect(cemeteryAvenue.x1 - cemeteryAvenue.x0).toBeGreaterThanOrEqual(6)
-    expect(cemeteryHouse.z1).toBe(cemeteryAvenue.z0)
-    expect(cemeteryHouse.z0).toBeGreaterThan(cemeteryLand.z0)
-    expect(cemeteryHouse.x0).toBeGreaterThan(cemeteryLand.x0)
-    expect(cemeteryHouse.x1).toBeLessThan(cemeteryLand.x1)
-    for (const tomb of [...cemeteryHouseSolids, cemeteryMirror, cemeteryMossStone]) {
-      expect(inPlot(tomb), JSON.stringify(tomb)).toBe(true)
-      expect(citySolids).toContain(tomb)
-    }
-    // Graves and street furniture stand back off the avenue, never in it.
-    const inAvenue = (rect: Rect) => rect.x1 > cemeteryAvenue.x0 && rect.x0 < cemeteryAvenue.x1
-      && rect.z1 > cemeteryAvenue.z0 && rect.z0 < cemeteryAvenue.z1
-    for (const stone of cemeteryGraveStones) expect(inAvenue(stone)).toBe(false)
-    for (const bench of [...cemeteryBenches, ...cemeteryStatues]) expect(inAvenue(bench)).toBe(false)
-    // The old stone with the bowl stays inside the plot, by the gate walk.
-    expect(inPlot(cemeteryStele)).toBe(true)
-    expect(citySolids).toContain(cemeteryStele)
-    expect(cemeteryBowl.x).toBeGreaterThan(cemeteryStele.x1)
-    expect(cemeteryBowl.z).toBeGreaterThan(cemeteryStele.z0)
-    expect(cemeteryBowl.z).toBeLessThan(cemeteryStele.z1)
-  })
-
-  it('routes from the gate down the avenue and across the lawns without cutting through a wall', () => {
+  it('routes from the gate round the pond and across the lawns without cutting through a wall', () => {
     const probes = [
       { x: cemeteryGateIn.x, z: cemeteryGateIn.z },
-      { x: cemeteryBowl.x, z: cemeteryBowl.z + 1.6 },
-      { x: -140.0, z: -46.9 }, // house steps, south of the reflecting pool
-      { x: -161.0, z: -33.0 }, // west end of the cross walk
-      { x: -119.0, z: -33.0 }, // east end of the cross walk
-      { x: -168.0, z: -21.0 }, // north-west corner of the lawns
-      { x: -112.0, z: -21.0 }, // north-east corner of the lawns
-      { x: -170.5, z: -48.0 }, // south-west corner
-      { x: -109.5, z: -48.0 }, // south-east corner
-      ...cemeterySpots.map(({ x, z }) => ({ x, z })), // every place that can be stood at
+      { x: -140.0, z: -25.0 }, // the stop, before the pond
+      { x: -140.0, z: -40.4 }, // the tiled court behind the pond
+      { x: -147.0, z: -32.0 }, // west of the pond
+      { x: -133.0, z: -32.0 }, // east of the pond
+      { x: -168.0, z: -20.0 }, // north-west corner of the lawns
+      { x: -112.0, z: -20.0 }, // north-east corner of the lawns
+      { x: -163.0, z: -47.0 }, // south-west, by the bamboo
+      { x: -117.0, z: -47.0 }, // south-east, by the bananas
     ]
     for (const probe of probes) {
       expect(blocked(probe.x, probe.z), `probe ${JSON.stringify(probe)} sits in a solid`).toBe(false)

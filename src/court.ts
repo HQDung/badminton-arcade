@@ -27,7 +27,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
-import type { HauntSound } from './cemeteryHaunt'
+import type { GhostSound } from './cemeteryGhosts'
 import type { CemeteryStage } from './cemeteryStage'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
@@ -110,7 +110,7 @@ export type GameController = {
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
-  nightSound?: (event: HauntSound) => void
+  nightSound?: (event: GhostSound) => void
   nightAmbience?: (level: number) => void
   /** The cemetery's touchable stage, once the city has been built. */
   cemetery?: () => CemeteryStage | undefined

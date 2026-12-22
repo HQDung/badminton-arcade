@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cemeteryBridge, cemeteryBridgeFoot, cemeteryKeeper, cityStops, nearbyCityStop, route, walkSurfaceY } from './walkmap'
+import { cemeteryBridge, cemeteryBridgeFoot, cityStops, route } from './walkmap'
 
 describe('route to the cemetery bridge foot', () => {
   const starts = [
@@ -16,18 +16,5 @@ describe('route to the cemetery bridge foot', () => {
   }
   it('knows the food street is on the way', () => {
     expect(cityStops['am-thuc'].x).toBeLessThan(0)
-  })
-
-  it('puts Keeper Từ on the footbridge', () => {
-    const { x0, x1, z0, z1 } = cemeteryBridge
-    expect(cemeteryKeeper.x).toBeGreaterThan(x0)
-    expect(cemeteryKeeper.x).toBeLessThan(x1)
-    expect(cemeteryKeeper.z).toBeGreaterThan(z0)
-    expect(cemeteryKeeper.z).toBeLessThan(z1)
-    expect(walkSurfaceY(cemeteryKeeper.x, cemeteryKeeper.z)).toBeGreaterThan(0)
-    // The stop covers the bridge so the frights start out on the planks.
-    expect(nearbyCityStop(cemeteryKeeper)).toBe('nghia-trang')
-    // The middle of the planks stays clear of him for the walker.
-    expect(Math.abs(cemeteryKeeper.x - (x0 + x1) / 2)).toBeGreaterThan(0.8)
   })
 })

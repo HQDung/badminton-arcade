@@ -1,133 +1,70 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   cemeteryGateCrossed, cemeteryGloom, cemeteryGloomDeep, cemeteryGloomFoot, cemeteryMistAlpha,
   cemeteryMistFar, cemeteryMistNear, cemeteryShroudAlpha, cemeteryShroudFar, cemeteryShroudNear,
 } from './cemetery'
 import {
-  cemeteryAvenue, cemeteryBananaGarden, cemeteryBananas, cemeteryBenches, cemeteryCross, cemeteryFences, cemeteryFogPools,
-  cemeteryForecourt, cemeteryGateHalf, cemeteryGateIn, cemeteryGatePosts, cemeteryGateX, cemeteryGraveStones,
-  cemeteryGraves, cemeteryHouse, cemeteryHouseSolids, cemeteryIsland, cemeteryLand, cemeteryLawns, cemeteryMirror,
-  cemeteryMistBanks, cemeteryMossStone, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees,
-  cemeteryZone, citySolids, walkSpeed,
+  cemeteryFences, cemeteryFogPools, cemeteryGate, cemeteryGateHalf, cemeteryGateIn, cemeteryGatePosts, cemeteryGateX,
+  cemeteryGraveSolids, cemeteryGraves, cemeteryHall, cemeteryHallSolid, cemeteryIsland, cemeteryLand,
+  cemeteryMistBanks, cemeteryPond, cemeteryPondSolids, cemeteryShroudClouds, cemeteryUrn, cemeteryZone, citySolids, walkSpeed,
 } from './walkmap'
 import type { Rect } from './walkmap'
 
 const distTo = (x: number, z: number, rect: Rect) =>
   Math.hypot(Math.max(rect.x0 - x, 0, x - rect.x1), Math.max(rect.z0 - z, 0, z - rect.z1))
-const inside = (rect: Rect, land: Rect = cemeteryLand) => rect.x0 > land.x0 && rect.x1 < land.x1
-  && rect.z0 > land.z0 && rect.z1 < land.z1
-const overlap = (a: Rect, b: Rect) => a.x1 > b.x0 && a.x0 < b.x1 && a.z1 > b.z0 && a.z0 < b.z1
+const inside = (rect: Rect) => rect.x0 > cemeteryLand.x0 && rect.x1 < cemeteryLand.x1
+  && rect.z0 > cemeteryLand.z0 && rect.z1 < cemeteryLand.z1
 
-describe('cemetery garden layout', () => {
-  it('is a large balustraded plot that fills its own island', () => {
+describe('cemetery island layout', () => {
+  it('is a large walled plot that fills its own island, open only at the gate', () => {
     expect(cemeteryLand.x1 - cemeteryLand.x0).toBeGreaterThanOrEqual(70)
     expect(cemeteryLand.z1 - cemeteryLand.z0).toBeGreaterThanOrEqual(40)
-    expect(cemeteryIsland.x1 - cemeteryIsland.x0).toBeGreaterThan(cemeteryLand.x1 - cemeteryLand.x0)
     expect(cemeteryLand.x0).toBeGreaterThanOrEqual(cemeteryIsland.x0)
     expect(cemeteryLand.x1).toBeLessThanOrEqual(cemeteryIsland.x1)
     expect(cemeteryLand.z0).toBeGreaterThanOrEqual(cemeteryIsland.z0)
     expect(cemeteryLand.z1).toBeLessThanOrEqual(cemeteryIsland.z1)
-    // The stop zone hugs the inside of the balustrade and reaches the gate.
+    // The stop zone hugs the inside of the wall and reaches the gate.
     expect(cemeteryZone.x0).toBeGreaterThan(cemeteryLand.x0)
-    expect(cemeteryZone.x1).toBeLessThan(cemeteryLand.x1)
     expect(cemeteryZone.z0).toBeGreaterThan(cemeteryLand.z0)
     expect(cemeteryZone.z1).toBeGreaterThanOrEqual(cemeteryLand.z1)
     for (const fence of cemeteryFences) expect(citySolids).toContain(fence)
-    // Only the gate gap opens the north rail, square-on to the bridge.
     expect(cemeteryFences.some((f) => cemeteryGateX >= f.x0 && cemeteryGateX <= f.x1
       && cemeteryLand.z1 >= f.z0 && cemeteryLand.z1 <= f.z1)).toBe(false)
     for (const post of cemeteryGatePosts) {
       expect(citySolids).toContain(post)
-      expect((post.z0 + post.z1) / 2).toBe(cemeteryLand.z1)
+      expect((post.z0 + post.z1) / 2).toBeCloseTo(cemeteryGate.z, 6)
     }
   })
 
-  it('runs one straight avenue from the gate to the old house', () => {
-    expect(cemeteryAvenue.x0).toBeLessThan(cemeteryGateX)
-    expect(cemeteryAvenue.x1).toBeGreaterThan(cemeteryGateX)
-    expect(cemeteryAvenue.x1 - cemeteryAvenue.x0).toBeGreaterThanOrEqual(6)
-    // Gate, forecourt, avenue and house share the same axis end to end.
-    expect(cemeteryForecourt.z1).toBe(cemeteryLand.z1)
-    expect(cemeteryAvenue.z1).toBe(cemeteryForecourt.z1)
-    expect(cemeteryHouse.z1).toBe(cemeteryAvenue.z0)
-    expect(cemeteryHouse.x0).toBeLessThan(cemeteryGateX)
-    expect(cemeteryHouse.x1).toBeGreaterThan(cemeteryGateX)
-    // The cross walk meets the avenue from balustrade to balustrade.
-    expect(cemeteryCross.x0).toBeGreaterThan(cemeteryLand.x0)
-    expect(cemeteryCross.x1).toBeLessThan(cemeteryLand.x1)
-    expect(cemeteryCross.z0).toBeGreaterThan(cemeteryAvenue.z0)
-    expect(cemeteryCross.z1).toBeLessThan(cemeteryAvenue.z1)
-  })
-
-  it('keeps the avenue itself free of anything that could hide the view', () => {
-    const onAvenue = (rect: Rect) => overlap(rect, cemeteryAvenue)
-    for (const stone of cemeteryGraveStones) expect(onAvenue(stone)).toBe(false)
-    for (const bench of cemeteryBenches) expect(onAvenue(bench)).toBe(false)
-    for (const tomb of [...cemeteryHouseSolids, ...cemeteryStatues, cemeteryMirror, cemeteryMossStone]) expect(onAvenue(tomb)).toBe(false)
-    for (const tree of cemeteryTrees) {
-      expect(tree.x < cemeteryAvenue.x0 || tree.x > cemeteryAvenue.x1).toBe(true)
-    }
-    // Only the low reflecting pool sits on the axis, and it never rises above
-    // the eye: tested here so the plan cannot be filled with walls again.
-    const blocking = citySolids.filter((rect) => onAvenue(rect))
-    for (const rect of blocking) expect(rect).toEqual(expect.objectContaining({ x0: expect.any(Number) }))
-    expect(blocking.length).toBeLessThanOrEqual(1)
-  })
-
-  it('sets the graves in low ranks across the open lawns', () => {
-    expect(cemeteryGraves.length).toBeGreaterThanOrEqual(40)
-    for (const grave of cemeteryGraves) {
-      expect(grave.x).toBeGreaterThanOrEqual(cemeteryLand.x0 + 1)
-      expect(grave.x).toBeLessThanOrEqual(cemeteryLand.x1 - 1)
-      expect(grave.z).toBeGreaterThanOrEqual(cemeteryLand.z0 + 1)
-      expect(grave.z).toBeLessThanOrEqual(cemeteryLand.z1 - 1)
-      // Every grave stands on a lawn, never on the walks.
-      expect(cemeteryLawns.some((lawn) => grave.x > lawn.x0 && grave.x < lawn.x1
-        && grave.z > lawn.z0 && grave.z < lawn.z1)).toBe(true)
-      expect(cemeteryAvenue.x0 > grave.x || cemeteryAvenue.x1 < grave.x).toBe(true)
-    }
-  })
-
-  it('stands the house, the mirror and the mossy stone inside the plot as solids', () => {
-    for (const solid of [...cemeteryHouseSolids, cemeteryMirror, cemeteryMossStone]) {
+  it('reads on one axis: gate, lotus pond, incense urn, ancestral house', () => {
+    expect(cemeteryPond.x).toBe(cemeteryGateX)
+    expect(cemeteryHall.x).toBe(cemeteryGateX)
+    expect(cemeteryGate.z).toBeGreaterThan(cemeteryPond.z + cemeteryPond.rz)
+    expect(cemeteryPond.z - cemeteryPond.rz).toBeGreaterThan(cemeteryUrn.z1)
+    expect(cemeteryUrn.z0).toBeGreaterThan(cemeteryHallSolid.z1)
+    for (const solid of [...cemeteryPondSolids, cemeteryUrn, cemeteryHallSolid]) {
       expect(inside(solid), JSON.stringify(solid)).toBe(true)
       expect(citySolids).toContain(solid)
     }
-    for (const bench of cemeteryBenches) {
-      expect(inside(bench)).toBe(true)
-      expect(citySolids).toContain(bench)
-    }
-    for (const statue of cemeteryStatues) {
-      expect(inside(statue)).toBe(true)
-      expect(citySolids).toContain(statue)
-    }
-    expect(inside(cemeteryStele)).toBe(true)
-    for (const stone of cemeteryGraveStones) expect(inside(stone)).toBe(true)
-    for (const tree of cemeteryTrees) {
-      expect(tree.x).toBeGreaterThan(cemeteryLand.x0)
-      expect(tree.x).toBeLessThan(cemeteryLand.x1)
-      expect(tree.z).toBeGreaterThan(cemeteryLand.z0)
-      expect(tree.z).toBeLessThan(cemeteryLand.z1)
-    }
   })
 
-  it('keeps the banana garden to its own corner, with the path down its middle open', () => {
-    const middle = (cemeteryBananaGarden.z0 + cemeteryBananaGarden.z1) / 2
-    for (const tree of cemeteryBananas) {
-      expect(tree.x > cemeteryBananaGarden.x0 && tree.x < cemeteryBananaGarden.x1).toBe(true)
-      expect(tree.z > cemeteryBananaGarden.z0 && tree.z < cemeteryBananaGarden.z1).toBe(true)
-      expect(Math.abs(tree.z - middle)).toBeGreaterThan(1.2)
+  it('sets the graves in ranks, clear of the walk round the pond', () => {
+    expect(cemeteryGraves.length).toBeGreaterThanOrEqual(30)
+    for (const solid of cemeteryGraveSolids) {
+      expect(inside(solid), JSON.stringify(solid)).toBe(true)
+      expect(citySolids).toContain(solid)
     }
-    expect(cemeteryGraveStones.some((stone) => overlap(stone, cemeteryBananaGarden))).toBe(false)
+    for (const { x, z } of cemeteryGraves) {
+      expect(Math.hypot((x - cemeteryPond.x) / cemeteryPond.rx, (z - cemeteryPond.z) / cemeteryPond.rz), `${x}, ${z}`).toBeGreaterThan(1.8)
+    }
   })
 
   it('keeps the walk from the bridge into the plot clear', () => {
     expect(cemeteryGateIn.x).toBe(cemeteryGateX)
     expect(cemeteryGateIn.z).toBeLessThan(cemeteryLand.z1)
-    expect(cemeteryGateIn.z).toBeGreaterThan(cemeteryForecourt.z0)
-    // The gate walk is clear down to the avenue and the cross walk.
-    for (const rect of citySolids) {
-      expect(distTo(cemeteryGateX, cemeteryGateIn.z, rect), JSON.stringify(rect)).toBeGreaterThan(0.3)
+    for (let z = cemeteryGateIn.z; z >= -25; z -= 0.25) {
+      for (const rect of citySolids) expect(distTo(cemeteryGateX, z, rect), JSON.stringify(rect)).toBeGreaterThan(0.3)
     }
     expect(walkSpeed).toBeGreaterThan(0)
   })
@@ -148,10 +85,10 @@ describe('gloom that settles as you cross the bridge', () => {
     expect(bridgeHigh).toBeGreaterThan(mid)
     expect(cemeteryGloom(-140, cemeteryGloomDeep)).toBeCloseTo(1, 5)
     const gate = cemeteryGloom(-140, cemeteryZone.z1 - 1)
-    const avenue = cemeteryGloom(-140, (cemeteryAvenue.z0 + cemeteryAvenue.z1) / 2)
-    const house = cemeteryGloom(-140, cemeteryHouse.z1 - 1)
+    const walk = cemeteryGloom(-140, cemeteryPond.z)
+    const house = cemeteryGloom(-140, cemeteryHallSolid.z1 + 1)
     expect(gate).toBeCloseTo(1, 5)
-    expect(avenue).toBeCloseTo(1, 5)
+    expect(walk).toBeCloseTo(1, 5)
     expect(house).toBeCloseTo(1, 5)
     expect(mid).toBeLessThan(1)
     // Off the bridge sideways, and over on the city land, there is no gloom.
@@ -207,10 +144,9 @@ describe('mist that parts as you walk', () => {
       expect(bank.z).toBeGreaterThan(cemeteryLand.z0)
       expect(bank.z).toBeLessThan(cemeteryLand.z1)
     }
-    // At least one bank sits on the avenue beyond the gate, so the view down
-    // the axis reads as mist that the visitor then walks into.
-    expect(cemeteryMistBanks.some((bank) => bank.x > cemeteryAvenue.x0 && bank.x < cemeteryAvenue.x1
-      && bank.z < cemeteryAvenue.z1 - 3 && bank.z > cemeteryHouse.z1)).toBe(true)
+    // At least one bank sits on the axis beyond the gate, so the view down it
+    // reads as mist that the visitor then walks into.
+    expect(cemeteryMistBanks.some((bank) => bank.x === cemeteryGateX && bank.z < cemeteryGate.z - 3 && bank.z > cemeteryHall.z)).toBe(true)
     for (const pool of cemeteryFogPools) {
       expect(pool.x).toBeGreaterThan(cemeteryLand.x0)
       expect(pool.x).toBeLessThan(cemeteryLand.x1)
@@ -260,5 +196,16 @@ describe('cloud mantle round the distant cemetery', () => {
       if (cloud.z <= cemeteryIsland.z1) continue
       expect(Math.abs(cloud.x - cemeteryGateX) - cloud.w / 2, JSON.stringify(cloud)).toBeGreaterThanOrEqual(6 - 1e-9)
     }
+  })
+})
+
+describe('cemetery controls', () => {
+  const source = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8')
+
+  it('steers exactly as the rest of the city does: mouse look and click-to-walk stay on', () => {
+    const app = source('./App.tsx')
+    expect(app).not.toMatch(/haunted[^\n]*(requestLobbyLook|releaseLobbyLook)/)
+    // A click that pokes a ghost still walks there.
+    expect(source('./lobby.ts')).not.toMatch(/cemetery\.tap\(x, y\)\) return/)
   })
 })

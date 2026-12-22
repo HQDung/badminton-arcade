@@ -20,7 +20,7 @@ import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
-import { buildCemeteryMasonry, makeCemeteryStage } from './cemeteryStage'
+import { makeCemeteryStage } from './cemeteryStage'
 import { makePlazaPaverTexture } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
@@ -56,7 +56,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryCross, cemeteryFences, cemeteryFogPools, cemeteryForecourt, cemeteryGatePosts, cemeteryGateX, cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMistBanks, cemeteryPool, cemeteryShroudClouds, cemeteryStatues, cemeteryStele, cemeteryTrees, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
+  allotmentPlots, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
 
@@ -497,258 +497,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const cemeteryShroudBase: [number, number, number, number, number][] = []
   let cemeterySkyVeil: Mesh | undefined
   let cemeterySkyMat: StandardMaterial | undefined
-  const cemeteryFlames: Mesh[] = []
-  const cemeteryFlameMats: StandardMaterial[] = []
-  const cemeteryLanternBase: [number, number][] = []
   let cemeteryLight: PointLight | undefined
-  // The six places and the scare director live in their own module.
+  // The island's scenery and its ghosts live in their own module.
   const cemeteryStage = makeCemeteryStage(scene, geometry)
   let cemeteryActive = false
   let cemeteryFrameAt = 0
-  // Nghĩa trang Bình Minh: a formal garden cemetery on its own island, read on
-  // one wide axis from the bridge gate to the old house. Broad gravel walks, open
-  // lawns and low headstones keep the view clear; cypress
-  // stand back along the balustraded edge. Banks of mist lie over the
-  // walks ahead and thin away as the visitor reaches them.
+  // Nghĩa trang Bình Minh is built by cemeteryStage; the city adds the path to
+  // its bridge and the weather round it: mist, a cloud ring and a night sky.
   {
-    const landX = (cemeteryLand.x0 + cemeteryLand.x1) / 2
-    const landZ = (cemeteryLand.z0 + cemeteryLand.z1) / 2
-    const landW = cemeteryLand.x1 - cemeteryLand.x0
-    const landD = cemeteryLand.z1 - cemeteryLand.z0
-    const pale = '#d9d1bd'
-    const limestone = '#c3baa6'
-    const granite = '#a29c8e'
-    const marble = '#e9e3d4'
-    const bronze = '#5f6357'
-    const gravel = '#c8bba0'
-    const gravelEdge = '#a99b80'
-    const lawnGreen = '#5c6b4a'
-    const lawnDark = '#4e5c3e'
-    const cypress = '#2d4634'
-    const cypressDark = '#233729'
-    const iron = '#23272d'
-
-    // Lawn over the whole island, a shade darker under the balustrade.
-    block(lawnGreen, landX, 0.012, landZ, landW, 0.018, landD)
-    block(lawnDark, landX, 0.021, landZ, landW - 1.2, 0.008, landD - 1.2)
-
-    // Gravel walks: the gate forecourt, the long avenue and the cross walk.
-    for (const walk of [cemeteryForecourt, cemeteryAvenue, cemeteryCross]) {
-      const cx = (walk.x0 + walk.x1) / 2
-      const cz = (walk.z0 + walk.z1) / 2
-      const w = walk.x1 - walk.x0
-      const d = walk.z1 - walk.z0
-      const alongX = w >= d
-      const length = alongX ? w : d
-      block(gravelEdge, cx, 0.028, cz, w + 0.5, 0.016, d + 0.5)
-      block(gravel, cx, 0.038, cz, w, 0.02, d)
-      for (let band = 0; band < Math.floor(length / 2.4); band++) {
-        const along = -length / 2 + 1.2 + band * 2.4
-        block(band % 2 ? '#cfc3aa' : '#c1b498', alongX ? cx + along : cx, 0.052, alongX ? cz : cz + along,
-          alongX ? 1.2 : w - 0.2, 0.006, alongX ? d - 0.2 : 1.2)
-      }
-    }
-    // House apron, wider than the avenue so the front reads grand.
-    block(gravelEdge, -140, 0.028, -47.3, 17.4, 0.016, 3.4)
-    block(gravel, -140, 0.038, -47.3, 16.8, 0.02, 3.0)
-
-    // The reflecting pool down the middle of the avenue: a low stone kerb and
-    // still water that mirrors the house, never blocking the eye.
-    {
-      const px = (cemeteryPool.x0 + cemeteryPool.x1) / 2
-      const pz = (cemeteryPool.z0 + cemeteryPool.z1) / 2
-      const pw = cemeteryPool.x1 - cemeteryPool.x0
-      const pd = cemeteryPool.z1 - cemeteryPool.z0
-      block('#b3aa96', px, 0.2, pz, pw + 0.7, 0.4, pd + 0.7)
-      block('#d4ccba', px, 0.41, pz, pw + 0.9, 0.08, pd + 0.9)
-      const surface = CreateGround('cemetery pool water', { width: pw, height: pd }, scene)
-      surface.position.set(px, 0.4, pz)
-      const waterMat = geometry.paint('cemetery pool water', '#5f8f95', 0.55)
-      waterMat.alpha = 0.88
-      surface.material = waterMat
-      surface.isPickable = false
-    }
-
-    // Approach path on the west-land shore and the footbridge over the channel.
     block('#c9bb9c', cemeteryGateX, 0.03, -3, 3.2, 0.02, 14)
-    {
-      const bridgeX = (cemeteryBridge.x0 + cemeteryBridge.x1) / 2
-      const bridgeZ = (cemeteryBridge.z0 + cemeteryBridge.z1) / 2
-      const bridgeLen = cemeteryBridge.z1 - cemeteryBridge.z0
-      block('#b78351', bridgeX, 0.03, bridgeZ, cemeteryBridge.x1 - cemeteryBridge.x0, 0.06, bridgeLen)
-      for (let plank = 0; plank < 8; plank++) {
-        block('#8a5a3b', bridgeX, 0.065, cemeteryBridge.z0 + 0.5 + plank, cemeteryBridge.x1 - cemeteryBridge.x0, 0.012, 0.08)
-      }
-      for (const pileX of [cemeteryBridge.x0 + 0.3, cemeteryBridge.x1 - 0.3]) {
-        for (const pileZ of [cemeteryBridge.z0 + 1, bridgeZ, cemeteryBridge.z1 - 1]) {
-          block('#5d4029', pileX, -0.5, pileZ, 0.22, 1.1, 0.22)
-        }
-      }
-      for (const rail of cemeteryBridgeRails) {
-        const railX = (rail.x0 + rail.x1) / 2
-        block('#6d6a63', railX, 0.95, bridgeZ, 0.08, 0.08, bridgeLen)
-        for (let post = 0; post <= 4; post++) {
-          block('#8a5a3b', railX, 0.48, cemeteryBridge.z0 + (bridgeLen * post) / 4, 0.14, 0.95, 0.14)
-        }
-      }
-    }
-
-    // The balustrade: a low stone rail on square piers with clipped laurels,
-    // open only at the bridge gate. Low enough to see the sea over it.
-    for (const fence of cemeteryFences) {
-      const cx = (fence.x0 + fence.x1) / 2
-      const cz = (fence.z0 + fence.z1) / 2
-      const w = fence.x1 - fence.x0
-      const d = fence.z1 - fence.z0
-      const alongX = w >= d
-      const length = alongX ? w : d
-      block('#a59d8a', cx, 0.3, cz, w, 0.6, d)
-      block(marble, cx, 0.65, cz, w + 0.16, 0.12, d + 0.16)
-      const piers = Math.max(2, Math.round(length / 4))
-      for (let i = 0; i <= piers; i++) {
-        const t = i / piers
-        const px = alongX ? fence.x0 + w * t : cx
-        const pz = alongX ? cz : fence.z0 + d * t
-        block(limestone, px, 0.62, pz, 0.46, 1.24, 0.46)
-        block(marble, px, 1.3, pz, 0.6, 0.16, 0.6)
-        block(cypressDark, px, 1.48, pz, 0.3, 0.34, 0.3)
-      }
-    }
-
-    // The gate: tall stone piers under a small tiled roof, and the iron leaves
-    // standing open along the inside of the balustrade.
-    for (const post of cemeteryGatePosts) {
-      const px = (post.x0 + post.x1) / 2
-      const pz = (post.z0 + post.z1) / 2
-      block('#7f7869', px, 0.24, pz, 1.2, 0.48, 1.2)
-      block(limestone, px, 1.9, pz, 0.9, 3.0, 0.9)
-      block(marble, px, 3.5, pz, 1.2, 0.28, 1.2)
-      block(granite, px, 3.74, pz, 0.55, 0.24, 0.55)
-    }
-    block(marble, cemeteryGateX, 3.52, cemeteryLand.z1 - 0.06, 8.3, 0.52, 0.22)
-    for (let tier = 0; tier < 4; tier++) {
-      block(tier % 2 ? '#4a2a24' : '#5c342b', cemeteryGateX, 4.0 + tier * 0.24, cemeteryLand.z1, 10 - tier * 1.2, 0.24, 1.9 - tier * 0.4)
-    }
-    for (const side of [-1, 1]) {
-      block('#5c342b', cemeteryGateX + side * 5.0, 4.25, cemeteryLand.z1, 0.4, 0.4, 1.3)
-      block('#5c342b', cemeteryGateX + side * 5.25, 4.55, cemeteryLand.z1, 0.3, 0.4, 0.9)
-    }
-    for (const side of [-1, 1]) {
-      const leafX = cemeteryGateX + side * 3.78
-      for (const lz of [-18.5, -19.4, -20.3, -21.2, -22.1]) {
-        block(iron, leafX, 1.05, lz, 0.06, 1.9, 0.06)
-        block('#3a4048', leafX, 2.06, lz, 0.12, 0.16, 0.03)
-      }
-      block(iron, leafX, 0.22, -20.3, 0.07, 0.08, 3.8)
-      block(iron, leafX, 1.94, -20.3, 0.07, 0.08, 3.8)
-    }
-
-    // The three-bay house, the mirror shelter, the mossy stone's plot, the
-    // banana garden's ground and the water steps.
-    buildCemeteryMasonry(block)
-
-    // Graves: low mounds and knee-high stones in ranks across the four lawns.
-    let graveIndex = 0
-    for (const grave of cemeteryGraves) {
-      const lean = ((graveIndex % 3) - 1) * 0.05
-      block('#8e8a7b', grave.x, 0.045, grave.z, 1.9, 0.05, 2.9)
-      block('#6d7a5a', grave.x, 0.09, grave.z, 1.62, 0.1, 2.5)
-      const variant = graveIndex % 3
-      if (variant === 1) {
-        block(granite, grave.x, 0.56, grave.z - 1.45, 0.62, 1.12, 0.2)
-        block('#6b3d31', grave.x, 1.17, grave.z - 1.45, 0.92, 0.12, 0.42)
-        block('#5c342b', grave.x, 1.28, grave.z - 1.45, 0.6, 0.12, 0.26)
-      } else if (variant === 2) {
-        block('#b3ad9d', grave.x, 0.71, grave.z - 1.45, 0.5, 1.38, 0.3)
-        block(marble, grave.x, 1.46, grave.z - 1.45, 0.62, 0.14, 0.4)
-      } else {
-        const stoneMesh = meshBlock('#b9b3a2', grave.x, 0.55, grave.z - 1.45, 0.92, 0.98, 0.2)
-        stoneMesh.rotation.x = lean
-        block(marble, grave.x, 1.08, grave.z - 1.45, 1.04, 0.12, 0.28)
-      }
-      if (graveIndex % 4 === 0) {
-        block('#c7b26a', grave.x - 0.55, 0.18, grave.z + 1.6, 0.22, 0.3, 0.22)
-        block('#e7d8a8', grave.x - 0.55, 0.37, grave.z + 1.6, 0.18, 0.14, 0.18)
-      }
-      if (graveIndex % 5 === 1) {
-        block('#8f8a7d', grave.x + 0.62, 0.2, grave.z - 0.2, 0.3, 0.4, 0.42)
-      }
-      graveIndex++
-    }
-
-    // The old stone beside the gate walk, with the bowl of lit incense at its
-    // foot.
-    {
-      const sx = (cemeteryStele.x0 + cemeteryStele.x1) / 2
-      const sz = (cemeteryStele.z0 + cemeteryStele.z1) / 2
-      block('#7a7466', sx, 0.16, sz, 2.4, 0.32, 1.5)
-      block('#a9a294', sx, 0.94, sz + 0.1, 1.3, 1.5, 0.4)
-      block('#c6bfaf', sx, 1.76, sz + 0.1, 1.5, 0.24, 0.55)
-      block('#6f6455', cemeteryBowl.x, 0.5, cemeteryBowl.z, 0.9, 0.44, 0.62)
-      block('#3f3a33', cemeteryBowl.x, 0.73, cemeteryBowl.z, 0.7, 0.06, 0.46)
-      const emberMat = geometry.paint('cemetery shrine ember', '#ffb45e', 1.8)
-      emberMat.disableLighting = true
-      for (const side of [-0.16, 0.03, 0.2]) {
-        block('#d8c9a6', cemeteryBowl.x + side, 0.92, cemeteryBowl.z, 0.035, 0.4, 0.035)
-        const ember = geometry.ball('cemetery shrine ember', cemeteryBowl.x + side, 1.13, cemeteryBowl.z, 0.05, 0.07, 0.05, emberMat, 6)
-        ember.isPickable = false
-        extra.push(ember)
-      }
-    }
-
-    // Oil lanterns along the walks: an iron post, a glass head and a flame
-    // that gutters as the visitor walks up.
-    {
-      const glassMat = geometry.paint('cemetery lantern glass', '#e9d3a2', 0.5)
-      glassMat.alpha = 0.42
-      glassMat.disableLighting = true
-      for (const lantern of cemeteryLanterns) {
-        block('#23262a', lantern.x, 0.8, lantern.z, 0.09, 1.6, 0.09)
-        block('#3a3d42', lantern.x, 1.6, lantern.z, 0.32, 0.08, 0.32)
-        const glass = meshBlock('#e9d3a2', lantern.x, 1.84, lantern.z, 0.32, 0.42, 0.32)
-        glass.material = glassMat
-        block('#2a2d31', lantern.x, 2.08, lantern.z, 0.44, 0.08, 0.44)
-        const flameMat = geometry.paint(`cemetery lantern flame ${lantern.x} ${lantern.z}`, '#ffd27a', 1.6)
-        const flame = geometry.ball(`cemetery lantern flame ${lantern.x} ${lantern.z}`, lantern.x, 1.86, lantern.z, 0.16, 0.28, 0.16, flameMat, 8)
-        flame.isPickable = false
-        extra.push(flame)
-        cemeteryFlames.push(flame)
-        cemeteryFlameMats.push(flameMat)
-        cemeteryLanternBase.push([lantern.x, lantern.z])
-      }
-    }
-
-    // Cypress held back along the balustrade and the house corners.
-    for (const tree of cemeteryTrees) {
-      block('#4a3a2c', tree.x, 1.2, tree.z, 0.36, 2.4, 0.36)
-      block(cypress, tree.x, 3.2, tree.z, 1.8, 1.5, 1.8)
-      block(cypressDark, tree.x, 4.4, tree.z, 1.3, 1.3, 1.3)
-      block(cypress, tree.x, 5.5, tree.z, 0.7, 1.1, 0.7)
-    }
-
-    // Stone benches just off the walks.
-    for (const bench of cemeteryBenches) {
-      const bx = (bench.x0 + bench.x1) / 2
-      const bz = (bench.z0 + bench.z1) / 2
-      const alongX = bench.x1 - bench.x0 >= bench.z1 - bench.z0
-      block('#8e8577', bx, 0.42, bz, alongX ? 1.7 : 0.5, 0.14, alongX ? 0.5 : 1.7)
-      block('#6f685b', bx, 0.71, bz, alongX ? 1.7 : 0.16, 0.5, alongX ? 0.16 : 1.7)
-      for (const side of [-1, 1]) {
-        block('#6f685b', bx + (alongX ? side * 0.62 : 0), 0.22, bz + (alongX ? 0 : side * 0.62), alongX ? 0.24 : 0.5, 0.44, alongX ? 0.5 : 0.24)
-      }
-    }
-
-    // Stone lamp pillars flanking the house steps.
-    for (const pillar of cemeteryStatues) {
-      const sx = (pillar.x0 + pillar.x1) / 2
-      const sz = (pillar.z0 + pillar.z1) / 2
-      block('#6d6a60', sx, 0.15, sz, 0.9, 0.3, 0.9)
-      block('#7a837f', sx, 0.85, sz, 0.42, 1.2, 0.42)
-      block('#7a837f', sx, 1.5, sz, 0.8, 0.12, 0.8)
-      block('#ffb85c', sx, 1.74, sz, 0.4, 0.36, 0.4, windows)
-      block('#5b6461', sx, 1.98, sz, 0.9, 0.14, 0.9)
-      block('#5b6461', sx, 2.12, sz, 0.5, 0.16, 0.5)
-    }
 
     // Soft cloud sprite shared by the island's shroud and the mist over the
     // walks: one feathered puff texture so the banks read as vapour instead
@@ -775,11 +532,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       lobe(62, 84, 34, 'rgba(186,203,214,0.6)', 'rgba(184,202,214,0.42)', 'rgba(176,196,210,0.16)')
       mistTexture.update()
     }
-    const cloudMistMat = (name: string) => {
+    const cloudMistMat = (name: string, tone = '#ffffff') => {
       // Unlit vapour: the emissive white lets the soft sprite show at its own
       // colour whatever the hour, while the scene lights (and the gloom) only
       // touch the solid world around it.
-      const mat = geometry.paint(name, '#ffffff', 1)
+      const mat = geometry.paint(name, tone, 1)
       mat.disableLighting = true
       mat.diffuseTexture = mistTexture
       mat.useAlphaFromDiffuseTexture = true
@@ -808,7 +565,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Banks of mist across the walks ahead: broad soft puffs that fill the
     // distance and melt to nothing as the visitor comes near (the fade is run
     // by animateCemetery from cemeteryMistAlpha).
-    const mistMat = cloudMistMat('cemetery mist bank')
+    const mistMat = cloudMistMat('cemetery mist bank', '#8d9cbc')
     for (const [index, bank] of cemeteryMistBanks.entries()) {
       for (let puff = 0; puff < 5; puff++) {
         const k = (puff - 2) / 2
@@ -829,7 +586,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     // Low pools of ground mist over the lawns.
-    const poolMistMat = cloudMistMat('cemetery mist pool')
+    const poolMistMat = cloudMistMat('cemetery mist pool', '#8d9cbc')
     for (const [index, pool] of cemeteryFogPools.entries()) {
       for (let puff = 0; puff < 2; puff++) {
         const px = pool.x + puff * 0.6
@@ -871,7 +628,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       cemeterySkyMat = veilMat
     }
 
-    // A warm lantern light that follows the visitor down the avenue.
+    // A warm lantern light that follows the visitor along the walks.
     cemeteryLight = new PointLight('cemetery lantern light', new Vector3(cemeteryGateX, 3, -30), scene)
     cemeteryLight.diffuse = Color3.FromHexString('#ffd9a4')
     cemeteryLight.intensity = 0
@@ -4504,9 +4261,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // The gloom that settles over the plot: a cold dusk tint and a thicker
   // haze, eased in as the visitor crosses the bridge (see cemeteryGloom).
   let cemeteryGloomNow = 0
-  const cemeteryGloomTint = Color3.FromHexString('#0c161d')
-  const cemeteryGloomDensity = 0.038
-  const cemeteryGloomSky = Color3.FromHexString('#0d1822')
+  const cemeteryGloomTint = Color3.FromHexString('#3a4660')
+  const cemeteryGloomDensity = 0.022
+  const cemeteryGloomSky = Color3.FromHexString('#232d47')
   // How solid the ring of cloud round the island can read from afar.
   const cemeteryShroudOpacity = 0.6
   let cemeteryShroudOn = false
@@ -4598,7 +4355,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
     const visible = x >= cemeteryIsland.x0 - 10 && x <= cemeteryIsland.x1 + 10
       && z >= cemeteryIsland.z0 - 10 && z <= cemeteryIsland.z1 + 10
-    cemeteryStage.animate(now, x, z, visible, still)
+    const haunting = cemeteryStage.animate(now, x, z, visible)
     if (!visible) {
       // Park every animated cemetery mesh once the visitor is well clear, so
       // the transparent mist and smoke cost nothing from across the channel.
@@ -4607,10 +4364,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         cemeteryLight?.setEnabled(false)
         cemeteryActive = false
       }
-      return atmosphereActive || (shroudDrawn && !still)
+      return atmosphereActive || haunting || (shroudDrawn && !still)
     }
     const shroudMoving = shroudDrawn && !still
-    if (now - cemeteryFrameAt < 33) return atmosphereActive || shroudMoving
+    if (now - cemeteryFrameAt < 33) return atmosphereActive || haunting || shroudMoving
     cemeteryFrameAt = now
     cemeteryActive = true
     const t = now * 0.001
@@ -4639,28 +4396,15 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       mesh.visibility = alpha
       mesh.setEnabled(alpha > 0.004)
     }
-    // Oil lanterns: the flame tilts and dies as the visitor walks up and
-    // flares back once they walk away; it flickers the rest of the time.
-    for (let i = 0; i < cemeteryFlames.length; i++) {
-      const base = cemeteryLanternBase[i]
-      const lit = still ? 1 : Math.max(0, Math.min(1, (Math.hypot(x - base[0], z - base[1]) - 1.8) / 2.2))
-      const flame = cemeteryFlames[i]
-      const flicker = still ? 1 : 0.86 + 0.14 * Math.sin(now / 74 + i * 1.9) + 0.06 * Math.sin(now / 23 + i)
-      flame.setEnabled(lit > 0.02)
-      flame.scaling.set(0.62 + lit * 0.38, Math.max(0.06, lit) * (0.72 + lit * 0.28) * flicker, 0.62 + lit * 0.38)
-      flame.rotation.z = still ? 0 : (1 - lit) * (i % 2 ? 0.46 : -0.46) * (0.6 + 0.4 * Math.sin(now / 190 + i))
-      const glow = (0.16 + lit * 0.9) * flicker
-      cemeteryFlameMats[i].emissiveColor.set(glow, glow * 0.58, glow * 0.22)
-    }
-    // A warm lantern light that follows the visitor down the avenue.
+    // A warm lantern light that follows the visitor along the walks.
     if (cemeteryLight) {
       cemeteryLight.setEnabled(visible)
       if (visible) {
         cemeteryLight.position.set(x, 3.1, z)
-        cemeteryLight.intensity = (still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23)) * (1 - cemeteryStage.dark * 0.97)
+        cemeteryLight.intensity = (still ? 0.62 : 0.6 + 0.16 * Math.sin(now / 80) + 0.07 * Math.sin(now / 23))
       }
     }
-    return visible || atmosphereActive || shroudMoving
+    return visible || atmosphereActive || haunting || shroudMoving
   }
 
   return { ground, windows, signs, extra, raceTrim, raceLights, coinMeshes, racers, raceRoot, landing: cityLanding, startRace, quitRace, setRacePaused, boostRace, triggerRaceAction, useRaceItem, skipFlyover, setSteer, setBoost, setRaceEquippedParts: applyEquippedParts, racerPose, stepRaceFrame, setCoinListener, setRaceAudioListener, raceHud, setUnderwaterQuality, setRaceFxEnabled, clearRaceFx: clearRaceParticles, stepRaceFxIdle, animateCemetery, rebaseCemeteryFog, cemetery: cemeteryStage, grandPrix: gpStats }
