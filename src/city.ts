@@ -14,6 +14,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
@@ -22,7 +23,7 @@ import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
-import { makePlazaPaverTexture } from './sunsetSky'
+import { makePlazaPaverTexture, plazaPaverUv } from './sunsetSky'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
   driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
@@ -55,7 +56,7 @@ import {
 } from './raceRules'
 import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } from './raceModes'
 import {
-  cityBackLane, cityBridge, cityBuildings, cityEastLane, cityEnterables, cityGarden, cityGate,
+  cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
   allotmentPlots, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
@@ -318,15 +319,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const landDepth = cityLand.z1 - cityLand.z0
   const landX = (cityLand.x0 + cityLand.x1) / 2
   const landZ = (cityLand.z0 + cityLand.z1) / 2
-  const groundMat = paint('city pavement', '#ffffff')
-  groundMat.diffuseTexture = makePlazaPaverTexture(scene, 15, 17)
+  // One paving for the whole city, the club plaza's own: same tint, same brick
+  // size, laid out in world space so it runs unbroken from plate to plate.
+  const groundMat = paint('city pavement', '#dcd5cc')
+  groundMat.diffuseTexture = makePlazaPaverTexture(scene, 1, 1)
   groundMat.specularColor = Color3.Black()
+  const pave = (mesh: Mesh, cx: number, cz: number) => {
+    const at = mesh.getVerticesData(VertexBuffer.PositionKind)!
+    const uvs: number[] = []
+    for (let i = 0; i < at.length; i += 3) uvs.push(...plazaPaverUv(at[i] + cx, at[i + 2] + cz))
+    mesh.setVerticesData(VertexBuffer.UVKind, uvs)
+    mesh.material = groundMat
+  }
   const ground = CreateGround('city pavement', { width: landWidth, height: landDepth }, scene)
   ground.position.set(landX, 0.001, landZ)
-  ground.material = groundMat
+  pave(ground, landX, landZ)
   ground.isPickable = false
   ground.freezeWorldMatrix()
-  block(stone, landX, -0.34, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
+  block(stone, landX, -0.36, landZ, landWidth + 0.5, 0.68, landDepth + 0.5)
   block('#8f8375', landX, -0.7, landZ, landWidth + 0.5, 0.06, landDepth + 0.5)
 
   // Expansion shell (P2a): pavement plates for the new west and north land,
@@ -338,18 +348,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const cz = (rect.z0 + rect.z1) / 2
     const plate = CreateGround('city expansion pavement', { width, height: depth }, scene)
     plate.position.set(cx, 0.001, cz)
-    plate.material = groundMat
+    pave(plate, cx, cz)
     plate.isPickable = false
     plate.freezeWorldMatrix()
-    block(stone, cx, -0.34, cz, width + 0.5, 0.68, depth + 0.5)
+    block(stone, cx, -0.36, cz, width + 0.5, 0.68, depth + 0.5)
   }
 
-  // Roads on the new land: the main street runs west and the upper avenue
-  // stops at the stadium's west edge. The old north avenue and the tail of
-  // the upper avenue ran through the plot the oval stadium now fills, so
-  // they were removed; their food stalls moved to the market kerb.
-  block('#4c5657', -113, 0.012, 29, 114, 0.02, 6.5)
-  block('#4c5657', -122, 0.012, 47, 96, 0.02, 4.5)
+  // The west land is on foot like the rest of the city: no roads, only signs.
   for (const [x, z, name, accent] of [
     [-101, 44, 'CHỢ', '#ffd479'],
     [-101, 26, 'PHỐ ẨM THỰC', '#ff9a3c'],
@@ -503,11 +508,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const cemeteryStage = makeCemeteryStage(scene, geometry)
   let cemeteryActive = false
   let cemeteryFrameAt = 0
-  // Nghĩa trang Bình Minh is built by cemeteryStage; the city adds the path to
-  // its bridge and the weather round it: mist, a cloud ring and a night sky.
+  // Nghĩa trang Bình Minh is built by cemeteryStage; the city adds
+  // the weather round it: mist, a cloud ring and a night sky.
   {
-    block('#c9bb9c', cemeteryGateX, 0.03, -3, 3.2, 0.02, 14)
-
     // Soft cloud sprite shared by the island's shroud and the mist over the
     // walks: one feathered puff texture so the banks read as vapour instead
     // of solid shapes.
@@ -640,13 +643,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // The district is pedestrian: no asphalt road with lane markings. The
   // pavement plate underneath runs unbroken from the square to the bridge.
 
-  // Back lane behind the shops and the east lane that closes the loop to the bridge landing.
-  for (const lane of [cityBackLane, cityEastLane]) {
-    const laneX = (lane.x0 + lane.x1) / 2
-    const laneZ = (lane.z0 + lane.z1) / 2
-    block('#cbbfa6', laneX, 0.008, laneZ, lane.x1 - lane.x0, 0.016, lane.z1 - lane.z0)
-    block('#bdb098', laneX, 0.012, laneZ, lane.x1 - lane.x0 - 0.2, 0.008, lane.z1 - lane.z0 - 0.2)
-  }
   // Laundry lines and crates give the back lane a lived-in feel.
   for (const [x, z] of [[-63.5, 10.8], [-50.4, 10.2], [-40.2, 11.2]] as const) {
     block(timber, x, 1.5, z, 0.12, 3.0, 0.12)
@@ -1740,19 +1736,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(elderObserver))
 
   // --- The square: paving, gateway, fountain, notice board and pergola ---
-  const squareX = (citySquare.x0 + citySquare.x1) / 2
-  const squareZ = (citySquare.z0 + citySquare.z1) / 2
-  const squareW = citySquare.x1 - citySquare.x0
-  const squareD = citySquare.z1 - citySquare.z0
-  block('#dbcdb3', squareX, 0.004, squareZ, squareW, 0.008, squareD)
-  block('#cdbfa4', squareX, 0.007, squareZ, squareW - 0.35, 0.004, squareD - 0.35)
-  for (let z = citySquare.z0 + 0.7; z < citySquare.z1 - 0.2; z += 1.25) {
-    block('#e4d8c2', squareX, 0.011, z, squareW - 0.5, 0.004, 0.07)
-  }
-  for (let x = citySquare.x0 + 0.7; x < citySquare.x1 - 0.2; x += 1.25) {
-    block('#e4d8c2', x, 0.011, squareZ, 0.07, 0.004, squareD - 0.5)
-  }
-
   // Gateway from the street: two stone piers facing the shops.
   for (const z of [cityProps.squareGate[0].z0 + 0.2, cityProps.squareGate[1].z0 + 0.2]) {
     block(stone, -53.95, 0.75, z, 0.34, 1.5, 0.34)
@@ -1915,16 +1898,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // facing the track overhead and flower planters along the back lane.
   // (The race arena itself stands on the seaside land, below.)
   {
-    const plazaX = (cityGarden.x0 + cityGarden.x1) / 2
-    const plazaZ = (cityGarden.z0 + cityGarden.z1) / 2
-    const plazaW = cityGarden.x1 - cityGarden.x0
-    const plazaD = cityGarden.z1 - cityGarden.z0
-    block('#d9c9a8', plazaX, 0.004, plazaZ, plazaW, 0.008, plazaD)
-    block('#cbb894', plazaX, 0.008, plazaZ, plazaW - 0.3, 0.006, plazaD - 0.3)
-    // Paved apron strips where the lawn used to run.
-    for (const z of [cityGarden.z0 + 1.2, plazaZ, cityGarden.z1 - 1.2]) {
-      block('#e2d4b8', plazaX, 0.012, z, plazaW - 0.6, 0.005, 0.7)
-    }
     // Benches angled up toward the ribbon, and flower planters at the edges.
     for (const [bx, bz] of [[-60.5, 16], [-56.5, 19], [-61, 20.5], [-55.5, 14.5]] as const) {
       block('#a9704a', bx, 0.42, bz, 1.8, 0.13, 0.55)
@@ -1999,9 +1972,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // --- North park behind the nursing home ---
   {
-    const yardX = (cityNorthYard.x0 + cityNorthYard.x1) / 2
+    // The lawn stops in line with the home's front, clear of the walk to the arena.
+    const yardX = (cityNorthYard.x0 + citySquare.x0) / 2
     const yardZ = (cityNorthYard.z0 + cityNorthYard.z1) / 2
-    const yardW = cityNorthYard.x1 - cityNorthYard.x0
+    const yardW = citySquare.x0 - cityNorthYard.x0
     const yardD = cityNorthYard.z1 - cityNorthYard.z0
     block('#7fa862', yardX, 0.006, yardZ, yardW, 0.012, yardD)
     block('#8fb872', yardX, 0.01, yardZ, yardW - 0.4, 0.008, yardD - 0.4)
@@ -2040,17 +2014,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const pz = (cityPlayground.z0 + cityPlayground.z1) / 2
     const pw = cityPlayground.x1 - cityPlayground.x0
     const pd = cityPlayground.z1 - cityPlayground.z0
-    block('#cbb894', px, -0.04, pz, pw, 0.02, pd)
-
-    // Entrance path on foot: a wide paved strip running straight north
-    // from the main street (square-on, at the old apartment frontage)
-    // through the main gate on the arena's south side — turn 90 degrees
-    // left off the bridge-to-nursing-home street and walk straight in.
-    // Direction signs beside the path show the way in.
-    {
-      block('#d9c9a8', -55, 0.02, 32.6, 5, 0.015, 9.2)
-      block('#cbb894', -55, 0.028, 32.6, 4.4, 0.008, 8.8)
-    }
 
     const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
     foundation.scaling.z = arenaRZ / arenaRX
@@ -2178,9 +2141,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
 
-    // Shoreline esplanade behind the open north stand: a pale stone band at
-    // the sea edge, lamps and the sea-view benches added in cityProps.
-    block('#d9c9a8', -55, 0.025, 76.3, 33, 0.012, 2.1)
+    // Shoreline esplanade behind the open north stand: lamps and the sea-view benches added in cityProps.
     for (const x of [-70, -55, -40]) {
       block(teal, x, 1.55, 77.1, 0.14, 3.1, 0.14)
       block(lit, x, 2.98, 77.1, 0.3, 0.3, 0.3, windows)

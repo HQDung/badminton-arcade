@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -559,4 +559,23 @@ describe('city stops', () => {
     // Routes every stop on foot; under full-suite parallel load this
     // outruns the default 5s test timeout even though it takes ~1s alone.
   }, 60000)
+})
+
+describe('the walk over the fishing bridge', () => {
+  it('keeps to the middle of the bridge both ways, wherever the trip leads', () => {
+    const middle = (cityBridge.z0 + cityBridge.z1) / 2
+    for (const id of ['race', 'cho', 'nghia-trang', 'ba-sau', 'nursing', 'square', 'khu-dan-cu'] as CityStop[]) {
+      const stop = cityStops[id]
+      for (const path of [[startOutside, ...route(startOutside, stop, true)], [stop, ...route(stop, startOutside, true)]]) {
+        for (let i = 1; i < path.length; i++) {
+          const [a, b] = [path[i - 1], path[i]]
+          const [low, high] = [Math.max(cityBridge.x0, Math.min(a.x, b.x)), Math.min(-18.6, Math.max(a.x, b.x))]
+          // Straight legs: the middle at both ends is the middle all along.
+          if (low < high) for (const x of [low, high]) {
+            expect(Math.abs(a.z + (b.z - a.z) * (x - a.x) / (b.x - a.x) - middle), `${stop.x} ${stop.z} at ${x}`).toBeLessThan(0.05)
+          }
+        }
+      }
+    }
+  })
 })

@@ -807,9 +807,10 @@ export function constrain(point: Point, open: boolean) {
 const courtyardEntry = { x: 0, z: forecourt.z0 + 0.03 }
 const foyerEntry = { x: 0, z: 18.65 }
 // Two points either side of the bridge gate: club at x > -18, city at x < -18.
-const cityPortalOut: Point = { x: -16.3, z: 29.2 }
-const cityPortalIn: Point = { x: -18.6, z: 29.2 }
-const cityStreetMouth: Point = { x: -38.4, z: 29.0 }
+// The bridge, the fishing pier and its gate all lie on one line; the walk keeps to it.
+const cityPortalOut: Point = { x: -16.3, z: festivalZ }
+const cityPortalIn: Point = { x: -18.6, z: festivalZ }
+const cityStreetMouth: Point = { x: -38.4, z: festivalZ }
 
 // Within the district the street, square and garden form one route, so the bridge gets a straight run
 // and the shops, fountain and hedges are avoided as ordinary solids.
@@ -826,20 +827,19 @@ function cityRoute(from: Point, to: Point): Point[] {
   const inArenaZone = (point: Point) =>
     point.x >= -73 && point.x <= -36 && point.z >= cityPlayground.z0 && point.z <= 77.5 &&
     !(point.x <= nursingHome.x1 && point.z <= nursingHome.z1)
-  const streetEast: Point = { x: -36.8, z: 30.5 }
   const turnNorth: Point = { x: -55, z: 29.5 }
   const gateIn: Point = { x: -55, z: 38.5 }
   if (inArenaZone(to) && !inArenaZone(from)) {
     const head = avoidSolids(from, cityStreetMouth, cityRouteLand)
     if (!head.length) return []
     const tail = avoidSolids(gateIn, to, cityPlayground)
-    return tail.length ? [...head, streetEast, turnNorth, gateIn, ...tail] : []
+    return tail.length ? [...head, turnNorth, gateIn, ...tail] : []
   }
   if (inArenaZone(from) && !inArenaZone(to)) {
     const head = avoidSolids(from, gateIn, cityPlayground)
     if (!head.length) return []
     const tail = avoidSolids(cityStreetMouth, to, cityRouteLand)
-    return tail.length ? [...head, turnNorth, streetEast, cityStreetMouth, ...tail] : []
+    return tail.length ? [...head, turnNorth, cityStreetMouth, ...tail] : []
   }
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
   // Trips to/from the cemetery island chain to the bridge foot on the west

@@ -30,7 +30,7 @@ import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunDisc } from './sunsetSky'
+import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -175,7 +175,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const replaySign = gymSign(scene, geometry, 'Highlights', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
-  const paverTex = makePlazaPaverTexture(scene, 10, 6)
+  const paverTex = makePlazaPaverTexture(scene, 1, 1)
   const paverMat = paint('sunset plaza pavers', '#dcd5cc')
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
@@ -196,7 +196,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     for (const [x, z] of [[left, front], [right, front], [left, backLeft], [right, backRight]]) {
       positions.push(x, -0.001, z)
       normals.push(0, 1, 0)
-      uvs.push((x + 16.7) / 33.4, (z - 19.7) / 19.6)
+      uvs.push(...plazaPaverUv(x, z))
     }
     indices.push(first + 3, first + 1, first, first + 2, first + 3, first)
   }
