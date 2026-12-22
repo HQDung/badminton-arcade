@@ -2,7 +2,7 @@ import type { Gear } from './fishingRods'
 import { fishPersonality } from './fishPersonality'
 import { awardComboPower, powerAvailable, takePower, swimTime, type Power, type Slot } from './fishingPowers.hot'
 import { needsRecast, preparePull, requiredPull, tickLine } from './voyageBoss.hot'
-import { active, bossSwimX, toolDuration, current, isPinActive, isPinStage, missionSide, openTarget, pinFishLayerY, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
+import { active, bellStageX, bossSwimX, toolDuration, current, hasLuredFish, isBellStage, isFlagStage, isFloatStage, isKeyOrbStage, isKnotStage, isLensStage, isPinActive, isPinStage, isSinkerStage, missionSide, openTarget, pinFishLayerY, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
 import { pondCount, pondStages, pondStars, tugGoal, pullCount } from './pond.hot'
 export const fishingWidth = 640
@@ -610,6 +610,7 @@ function fishX(run: FishingRun, fish: Fish, motion: number) {
   if (fish.species) {
     if (fish.kind === 'grouper') return bossSwimX(run, fish, motion)
     const x = swimX(fish, motion)
+    if (isBellStage(run.stage)) return bellStageX(run.stage, fish, x, now, toolDuration(run, 'bell'))
     if ((fish.luredUntil ?? 0) > now) return rodX + (x - rodX) * 0.45
     if (fish.species === 'Salmon' || fish.species === 'Seahorse' || fish.species === 'Flying Fish' || fish.species === 'Gale Mackerel' || fish.species === 'Sun Skipper' || fish.species === 'Brass Boxfish' || run.stage === 67) {
       const v = run.voyage!
@@ -1128,7 +1129,28 @@ function finishCatch(run: FishingRun, fish: Fish) {
   const afterCount = run.stage ? pondCount(run) : 0
   if (run.stage && !fish.visitor && !isGiant(fish.kind) && !isDebris(fish.kind)) {
     run.lastCatchCredited = afterCount > beforeCount
-    if (!run.lastCatchCredited) run.statWrongTarget++
+    if (!run.lastCatchCredited) {
+      run.statWrongTarget++
+      const v = run.voyage
+      if (v && isFloatStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isKeyOrbStage(run.stage)) {
+        const locked = run.stage === 82
+          ? v.gates[0] <= run.motion && v.gates[1] <= run.motion
+          : !v.marked
+        if (locked) v.warnToolAt = run.motion
+      } else if (v && isBellStage(run.stage) && !hasLuredFish(run, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isLensStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isKnotStage(run.stage) && !v.charges && !v.saved) {
+        v.warnToolAt = run.motion
+      } else if (v && isSinkerStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isFlagStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      }
+    }
   } else {
     run.lastCatchCredited = true
   }
@@ -1142,6 +1164,9 @@ function finishCatch(run: FishingRun, fish: Fish) {
     }
   }
   fish.readyAt = fish.visitor ? Infinity : run.motion + (run.stage && ingredient ? 3300 : ingredient && run.elapsed < run.frenzyUntil ? 800 : catchTypes[fish.kind].rest)
+  if (run.stage === 74 && run.voyage?.firstCatch === fish) {
+    fish.readyAt = Math.max(fish.readyAt, run.voyage.until)
+  }
   fish.offset += 2.4
   fish.x = fishX(run, fish, run.motion)
   run.feedback = fish.kind

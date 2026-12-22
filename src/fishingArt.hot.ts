@@ -2,8 +2,8 @@ import { startSplash, type Splash } from './splash'
 import { splashCrossed, updateSplash, drawSplash } from './splash.hot'
 import { craneShiftX, craneShiftY, catchLift, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
 import { powers } from './fishingPowers.hot'
-import { current, isPearlLit, isPearlStage, isPinActive, isPinPeak, isPinStage, lanternOpen, pearlWarnMs, pinFishLayerY, pinWarnMs } from './voyage.hot'
-import { drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
+import { active, bellPulseMs, current, floatDepthY, hasLuredFish, isBellStage, isFlagStage, isFloatLit, isFloatStage, isKeyOrbStage, isKnotStage, isLensStage, isPearlLit, isPearlStage, isPinActive, isPinPeak, isPinStage, isSinkerStage, lanternOpen, pearlWarnMs, pinFishLayerY, pinWarnMs, toolBarWarnMs, toolWarnMs, unlockGuideMs } from './voyage.hot'
+import { chestMouthX, chestMouthY, drawBellRootsForeground, drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
 import type { Lagoon } from './lagoon'
 import { drawActor, drawThief, renderLagoon } from './lagoon.hot'
 import { swimWake, itemBadge, lightWater, koi, riverBeast, powerTag, toolHalo } from './pondArt.hot'
@@ -75,6 +75,693 @@ const pearlTimerFonts = [
   '800 14px system-ui',
   '800 15px system-ui',
 ] as const
+
+function drawToolBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number, reduced: boolean, warnFlash: boolean) {
+  const pulse = reduced ? 0 : Math.sin(time * (warnFlash ? 16 : 5.4))
+  const bob = reduced ? 0 : Math.sin(time * (warnFlash ? 14 : 4.5)) * 3.5 * unit
+  const outerColor = warnFlash ? '#ff6f2d88' : '#ffdf7455'
+  const mainColor = warnFlash ? '#ffb347' : '#fff2a6'
+  ctx.save()
+  ctx.fillStyle = warnFlash ? '#ff9b4238' : '#fff2a634'
+  ctx.beginPath()
+  ctx.arc(x, y, (warnFlash ? 32 : 29) * unit + pulse * 3 * unit, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = outerColor
+  ctx.lineWidth = (warnFlash ? 5.5 : 4) * unit
+  ctx.beginPath()
+  ctx.arc(x, y, (warnFlash ? 26 : 23) * unit + pulse * 2.2 * unit, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = mainColor
+  ctx.lineWidth = (warnFlash ? 2.6 : 2.1) * unit
+  ctx.beginPath()
+  ctx.arc(x, y, (warnFlash ? 21 : 18.5) * unit + pulse * 1.1 * unit, 0, Math.PI * 2)
+  ctx.stroke()
+  const arrowY = y - (30 + (warnFlash ? 3 : 0)) * unit + bob
+  ctx.fillStyle = mainColor
+  ctx.strokeStyle = '#14233b'
+  ctx.lineWidth = 1.6 * unit
+  ctx.beginPath()
+  ctx.moveTo(x, arrowY + 10 * unit)
+  ctx.lineTo(x - 8 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x - 3 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x - 3 * unit, arrowY - 12 * unit)
+  ctx.lineTo(x + 3 * unit, arrowY - 12 * unit)
+  ctx.lineTo(x + 3 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x + 8 * unit, arrowY - 2 * unit)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawFloatVeil(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, depth: number, skyScale: number, waterScale: number, unit: number) {
+  const v = run.voyage
+  if (!v || !isFloatStage(run.stage)) return
+  const lit = isFloatLit(run, run.motion)
+  const waterBottom = surface + depth * waterScale
+  const topY = projectY(194, skyScale, waterScale)
+  const fullDarkY = projectY(226, skyScale, waterScale)
+  ctx.save()
+  if (!lit) {
+    const grad = typeof ctx.createLinearGradient === 'function' ? ctx.createLinearGradient(0, topY, 0, fullDarkY) : null
+    if (grad) {
+      grad.addColorStop(0, 'rgba(4, 10, 26, 0.08)')
+      grad.addColorStop(1, 'rgba(4, 10, 26, 0.66)')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, topY, fishingWidth, Math.max(0, fullDarkY - topY))
+    } else {
+      ctx.fillStyle = 'rgba(4, 10, 26, 0.34)'
+      ctx.fillRect(0, topY, fishingWidth, Math.max(0, fullDarkY - topY))
+    }
+    ctx.fillStyle = 'rgba(3, 8, 22, 0.68)'
+    ctx.fillRect(0, fullDarkY, fishingWidth, Math.max(0, waterBottom - fullDarkY))
+    ctx.restore()
+    return
+  }
+  if (run.stage === 58) {
+    // Exact scoring threshold in voyage.hot.ts recordCatch: f.y >= 320.
+    const splitY = projectY(floatDepthY, skyScale, waterScale)
+    ctx.fillStyle = 'rgba(4, 10, 26, 0.34)'
+    ctx.fillRect(0, surface, fishingWidth, Math.max(0, splitY - surface))
+    ctx.strokeStyle = '#ffdf74dd'
+    ctx.lineWidth = 2.2
+    ctx.setLineDash(pinLayerDash)
+    ctx.beginPath()
+    ctx.moveTo(0, splitY)
+    ctx.lineTo(fishingWidth, splitY)
+    ctx.stroke()
+    ctx.setLineDash(dashNone)
+    ctx.fillStyle = '#fff2a6'
+    ctx.strokeStyle = '#14233b'
+    ctx.lineWidth = 1.4
+    for (let i = 0; i < 3; i++) {
+      const cx = (120 + i * 200)
+      ctx.beginPath()
+      ctx.moveTo(cx, splitY + 12 * unit)
+      ctx.lineTo(cx - 6 * unit, splitY + 3 * unit)
+      ctx.lineTo(cx + 6 * unit, splitY + 3 * unit)
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+function drawFloatCharges(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || !isFloatStage(run.stage) || !isFloatLit(run, run.motion)) return
+  const total = 2
+  const left = Math.min(total, Math.max(0, v.charges))
+  const r = 6 * unit
+  const gap = 18 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  const pillW = 20 * unit + gap * total
+  const pillH = 22 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x, y, pillW, pillH, 10 * unit)
+  ctx.fill()
+  for (let i = 0; i < total; i++) {
+    const cx = x + 16 * unit + i * gap
+    const cy = y + pillH * 0.5
+    ctx.beginPath()
+    ctx.arc(cx, cy, r, 0, Math.PI * 2)
+    if (i < left) {
+      ctx.fillStyle = '#ffdf74'
+      ctx.fill()
+      ctx.strokeStyle = '#fff9d6'
+      ctx.lineWidth = 1.6 * unit
+      ctx.stroke()
+    } else {
+      ctx.fillStyle = '#1e354d'
+      ctx.fill()
+      ctx.strokeStyle = '#6c8aa3'
+      ctx.lineWidth = 1.4 * unit
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+function drawUnlockGuide(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, depth: number, skyScale: number, waterScale: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || !isKeyOrbStage(run.stage) || v.unlockAt === undefined || v.unlockX === undefined || v.unlockY === undefined) return
+  const age = run.motion - v.unlockAt
+  if (age < 0 || age >= unlockGuideMs) return
+  let tx = 0
+  let ty = 0
+  if (run.stage === 82 && v.unlockGate !== undefined) {
+    tx = v.unlockGate ? 520 : 120
+    ty = 300
+  } else if (v.marked) {
+    tx = v.marked.x
+    ty = v.marked.y
+  } else return
+  const fromChest = v.tool === 'key' && v.unlockGate !== undefined
+  const sx = fromChest ? chestMouthX(v.unlockGate!) : v.unlockX
+  const sy = fromChest ? chestMouthY(surface, depth * waterScale) : projectY(v.unlockY, skyScale, waterScale)
+  const ex = tx
+  const ey = projectY(ty, skyScale, waterScale)
+  const p = reduced ? 0.5 : age / unlockGuideMs
+  ctx.save()
+  ctx.globalAlpha = reduced ? 0.72 : Math.max(0, 1 - p * p)
+  ctx.strokeStyle = '#ffdf74aa'
+  ctx.lineWidth = 5 * unit
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(sx, sy)
+  ctx.lineTo(sx + (ex - sx) * (reduced ? 1 : Math.min(1, p * 2.2)), sy + (ey - sy) * (reduced ? 1 : Math.min(1, p * 2.2)))
+  ctx.stroke()
+  ctx.strokeStyle = '#fff9d6'
+  ctx.lineWidth = 2.2 * unit
+  ctx.stroke()
+  ctx.restore()
+}
+
+const gateSecLabels = ['0s', '1s', '2s', '3s', '4s', '5s', '6s', '7s', '8s', '9s', '10s', '11s', '12s']
+const bellSecLabels = ['0s', '1s', '2s', '3s', '4s'] as const
+const lensSecLabels = ['0s', '1s', '2s', '3s', '4s', '5s'] as const
+const countOfTwoLabels = ['0/2', '1/2', '2/2'] as const
+const badgeFonts = [
+  '800 10px system-ui',
+  '800 12px system-ui',
+  '800 13px system-ui',
+] as const
+
+function drawBellPulse(ctx: CanvasRenderingContext2D, run: FishingRun, skyScale: number, waterScale: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || !isBellStage(run.stage) || v.bellPulseAt === undefined || v.bellPulseX === undefined || v.bellPulseY === undefined) return
+  const age = run.motion - v.bellPulseAt
+  if (age < 0 || age >= bellPulseMs) return
+  const x = v.bellPulseX
+  const y = projectY(v.bellPulseY, skyScale, waterScale)
+  const p = reduced ? 0.35 : age / bellPulseMs
+  ctx.save()
+  ctx.globalAlpha = reduced ? 0.65 : Math.max(0, 1 - p)
+  ctx.strokeStyle = '#fff2a6'
+  ctx.lineWidth = (2.8 - p * 1.4) * unit
+  ctx.beginPath()
+  ctx.arc(x, y, (18 + p * 68) * unit, 0, Math.PI * 2)
+  ctx.stroke()
+  if (p > 0.16) {
+    const p2 = (p - 0.16) / 0.84
+    ctx.strokeStyle = '#ffdf74cc'
+    ctx.lineWidth = (2.2 - p2 * 1.2) * unit
+    ctx.beginPath()
+    ctx.arc(x, y, (12 + p2 * 44) * unit, 0, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
+function drawBellTimer(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || !isBellStage(run.stage)) return
+  const t = run.motion
+  let maxUntil = 0
+  for (let i = 0; i < run.fish.length; i++) {
+    const f = run.fish[i]
+    if (f.species && (f.luredUntil ?? 0) > maxUntil) maxUntil = f.luredUntil!
+  }
+  const left = maxUntil - t
+  if (left <= 0) return
+  const total = 4000
+  const ratio = Math.max(0, Math.min(1, left / total))
+  const urgent = left <= toolBarWarnMs
+  const barW = 96 * unit
+  const barH = 7 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 32 * unit, barH + 6 * unit, 6 * unit)
+  ctx.fill()
+  ctx.fillStyle = '#1e354d'
+  ctx.fillRect(x, y, barW, barH)
+  ctx.fillStyle = urgent ? '#ff9a3c' : '#fff2a6'
+  ctx.fillRect(x, y, barW * ratio, barH)
+  const sec = Math.min(4, Math.max(0, Math.ceil(left / 1000)))
+  const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
+  ctx.font = pearlTimerFonts[fi]
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = urgent ? '#ffd0a1' : '#fff8d4'
+  ctx.fillText(bellSecLabels[sec], x + barW + 6 * unit, y + barH * 0.5 + 0.5)
+  ctx.restore()
+}
+
+function drawLensOverlay(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, depth: number, waterScale: number, unit: number) {
+  const v = run.voyage
+  if (!v || !isLensStage(run.stage) || v.until <= run.motion) return
+  const left = Math.max(0, v.until - run.motion)
+  const total = 5000
+  const ratio = Math.max(0, Math.min(1, left / total))
+  const urgent = left <= toolBarWarnMs
+  ctx.save()
+  // Light translucent lens filter + crisp thin edge (keeps water fully readable).
+  ctx.fillStyle = 'rgba(148, 240, 255, 0.08)'
+  ctx.fillRect(0, surface, fishingWidth, depth * waterScale)
+  ctx.strokeStyle = urgent ? '#ff9a3c88' : '#b2f7ff88'
+  ctx.lineWidth = 2.4 * unit
+  ctx.strokeRect(2 * unit, surface + 2 * unit, fishingWidth - 4 * unit, depth * waterScale - 4 * unit)
+  const barW = 96 * unit
+  const barH = 7 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 32 * unit, barH + 6 * unit, 6 * unit)
+  ctx.fill()
+  ctx.fillStyle = '#1e354d'
+  ctx.fillRect(x, y, barW, barH)
+  ctx.fillStyle = urgent ? '#ff9a3c' : '#9cf2ff'
+  ctx.fillRect(x, y, barW * ratio, barH)
+  const sec = Math.min(5, Math.max(0, Math.ceil(left / 1000)))
+  const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
+  ctx.font = pearlTimerFonts[fi]
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = urgent ? '#ffd0a1' : '#e6fbff'
+  ctx.fillText(lensSecLabels[sec], x + barW + 6 * unit, y + barH * 0.5 + 0.5)
+  ctx.restore()
+}
+
+function drawKnotBadge(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || !isKnotStage(run.stage) || (!v.charges && !v.saved)) return
+  const guardOn = v.charges > 0
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, 52 * unit, 20 * unit, 10 * unit)
+  ctx.fill()
+  ctx.fillStyle = guardOn ? '#fff2a6' : '#586f86'
+  ctx.strokeStyle = guardOn ? '#ffdf74' : '#3d5266'
+  ctx.lineWidth = 1.6 * unit
+  ctx.beginPath()
+  ctx.arc(x + 9 * unit, y + 7 * unit, 5.5 * unit, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.font = badgeFonts[fi]
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = guardOn ? '#fff8d4' : '#9bb0c4'
+  ctx.fillText(guardOn ? '1×' : '✓', x + 21 * unit, y + 7.5 * unit)
+  ctx.restore()
+}
+
+function drawSinkerIndicator(ctx: CanvasRenderingContext2D, run: FishingRun, hookX: number, hookY: number, surface: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || !isSinkerStage(run.stage)) return
+  if (v.charges > 0 || v.powered) {
+    // Subtle amber speed-weight chevrons around the hook while sinker is active.
+    const shift = reduced ? 0 : (run.motion % 420) / 420 * 5 * unit
+    ctx.save()
+    ctx.strokeStyle = '#ffbf5e'
+    ctx.lineWidth = 2 * unit
+    ctx.lineCap = 'round'
+    for (let k = 0; k < 2; k++) {
+      const cy = hookY - (8 + k * 7) * unit + shift
+      ctx.beginPath()
+      ctx.moveTo(hookX - 6 * unit, cy - 3 * unit)
+      ctx.lineTo(hookX, cy + 2 * unit)
+      ctx.lineTo(hookX + 6 * unit, cy - 3 * unit)
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  if (run.stage === 42 && v.charges > 0) {
+    const x = 18 * unit
+    const y = surface + 10 * unit
+    ctx.save()
+    ctx.fillStyle = '#07182ccc'
+    ctx.beginPath()
+    ctx.roundRect(x - 3 * unit, y - 3 * unit, 28 * unit, 18 * unit, 9 * unit)
+    ctx.fill()
+    ctx.fillStyle = '#ffb347'
+    ctx.strokeStyle = '#fff2a6'
+    ctx.lineWidth = 1.6 * unit
+    ctx.beginPath()
+    ctx.arc(x + 11 * unit, y + 6 * unit, 5 * unit, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    ctx.restore()
+  }
+}
+
+function drawFlagCharges(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || !isFlagStage(run.stage) || v.charges <= 0) return
+  const total = 2
+  const charges = Math.max(0, Math.min(total, v.charges))
+  const r = 5.5 * unit
+  const gap = 15 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 4 * unit, y - 3 * unit, total * gap + 10 * unit, r * 2 + 8 * unit, 10 * unit)
+  ctx.fill()
+  for (let i = 0; i < total; i++) {
+    ctx.beginPath()
+    ctx.arc(x + r + 3 * unit + i * gap, y + r + 1 * unit, r, 0, Math.PI * 2)
+    if (i < charges) {
+      ctx.fillStyle = '#fff2a6'
+      ctx.fill()
+      ctx.strokeStyle = '#ffdf74'
+      ctx.lineWidth = 1.6 * unit
+      ctx.stroke()
+    } else {
+      ctx.fillStyle = '#1e354d'
+      ctx.fill()
+      ctx.strokeStyle = '#6c8aa3'
+      ctx.lineWidth = 1.4 * unit
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+function drawFlashTimer(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || run.stage !== 35) return
+  const t = run.motion
+  const phase = t % 3000
+  const open = phase < 1500 && Math.floor(t / 3000) !== v.lastFlash
+  const ratio = open ? Math.max(0, Math.min(1, (1500 - phase) / 1500)) : 0
+  const barW = 88 * unit
+  const barH = 7 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 18 * unit, barH + 6 * unit, 6 * unit)
+  ctx.fill()
+  ctx.fillStyle = '#1e354d'
+  ctx.fillRect(x, y, barW, barH)
+  ctx.fillStyle = open ? (ratio < 0.3 ? '#ff9a3c' : '#fff2a6') : '#5d7388'
+  ctx.fillRect(x, y, open ? barW * ratio : barW * 0.16, barH)
+  // Small lightning bolt icon to the right of the bar.
+  const bx = x + barW + 7 * unit
+  const by = y + barH * 0.5
+  ctx.fillStyle = open ? '#fff2a6' : '#7a90a6'
+  ctx.beginPath()
+  ctx.moveTo(bx + 1.5 * unit, by - 5 * unit)
+  ctx.lineTo(bx - 3 * unit, by + 0.5 * unit)
+  ctx.lineTo(bx + 0.5 * unit, by + 0.5 * unit)
+  ctx.lineTo(bx - 1.5 * unit, by + 5 * unit)
+  ctx.lineTo(bx + 3 * unit, by - 0.5 * unit)
+  ctx.lineTo(bx - 0.5 * unit, by - 0.5 * unit)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawMoonTimer(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  if (!run.voyage || run.stage !== 75) return
+  const phase = run.motion % 4000
+  const left = 4000 - phase
+  const ratio = Math.max(0, Math.min(1, left / 4000))
+  const urgent = phase >= 3200
+  const barW = 86 * unit
+  const barH = 7 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 22 * unit, barH + 6 * unit, 6 * unit)
+  ctx.fill()
+  ctx.fillStyle = '#1e354d'
+  ctx.fillRect(x, y, barW, barH)
+  ctx.fillStyle = urgent ? '#ff9a3c' : '#fff2a6'
+  ctx.fillRect(x, y, barW * ratio, barH)
+  const mx = x + barW + 10 * unit
+  const my = y + barH * 0.5
+  ctx.fillStyle = urgent ? '#ffb347' : '#fff2a6'
+  ctx.beginPath()
+  ctx.arc(mx, my, 4.5 * unit, 0.35, Math.PI * 1.65)
+  ctx.arc(mx + 2 * unit, my - 1 * unit, 3.6 * unit, Math.PI * 1.48, 0.65, true)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
+
+function drawTideCurrent(ctx: CanvasRenderingContext2D, surface: number, depth: number, flow: number, time: number, reduced: boolean) {
+  const absFlow = Math.abs(flow)
+  if (absFlow <= 0.12) return
+  const dir = flow >= 0 ? 1 : -1
+  ctx.save()
+  ctx.fillStyle = '#d8f6ff55'
+  ctx.strokeStyle = '#d8f6ffaa'
+  ctx.lineWidth = 1.3
+  for (let i = 0; i < 12; i++) {
+    const lane = i % 4
+    const y = surface + 32 + lane * ((depth - 64) / 3)
+    const speed = reduced ? 0 : time * (36 + absFlow * 48) * dir
+    const raw = (i * 113 + speed) % 660
+    const x = raw < 0 ? raw + 660 : raw - 10
+    const r = 2.4 + (i % 3) * 1.1
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    // Short wake + crisp directional chevron showing horizontal drift.
+    ctx.beginPath()
+    ctx.moveTo(x - dir * (r + 2), y)
+    ctx.lineTo(x - dir * (r + 11 + absFlow * 10), y)
+    ctx.stroke()
+    if (i % 2 === 0) {
+      const ax = x + dir * (r + 5)
+      ctx.beginPath()
+      ctx.moveTo(ax - dir * 4, y - 3.5)
+      ctx.lineTo(ax + dir * 2, y)
+      ctx.lineTo(ax - dir * 4, y + 3.5)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+function isRainChannelStage(stage: number) {
+  return stage >= 33 && stage <= 36
+}
+
+function rainChannelLightningActive(run: FishingRun) {
+  const v = run.voyage
+  if (!v || !isRainChannelStage(run.stage)) return false
+  const t = run.motion
+  if (run.stage === 35) return t % 3000 < 1500 && Math.floor(t / 3000) !== v.lastFlash
+  if (run.stage === 36 && run.phase === 'fight') return run.cleanBeats >= 2 && t - run.beatAt < 280
+  return t % 3000 < 280
+}
+
+function drawRainChannelSky(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, shoreLift: number, reduced: boolean) {
+  if (!isRainChannelStage(run.stage)) return
+  const top = -shoreLift
+  const totalH = surface + shoreLift
+  const t = reduced ? 0 : run.motion
+  ctx.save()
+  // Overcast slate-blue storm sky replacing the sunny river sky above the waterline.
+  const grad = typeof ctx.createLinearGradient === 'function' ? ctx.createLinearGradient(0, top, 0, surface) : null
+  if (grad) {
+    grad.addColorStop(0, '#1e2c3f')
+    grad.addColorStop(0.55, '#334860')
+    grad.addColorStop(1, '#496176')
+    ctx.fillStyle = grad
+  } else {
+    ctx.fillStyle = '#2d4157'
+  }
+  ctx.fillRect(0, top, fishingWidth, totalH)
+  for (let i = 0; i < 6; i++) {
+    const cx = (i * 128 + t * 0.012 * (i % 2 ? 0.8 : 1.1)) % 760 - 60
+    const cy = top + totalH * (0.34 + (i % 3 - 1) * 0.035)
+    const rx = 65 + (i % 3) * 12
+    ctx.fillStyle = '#526a7c'
+    for (let j = 0; j < 4; j++) {
+      ctx.beginPath()
+      ctx.ellipse(cx + (j - 1.5) * rx * 0.42, cy - 9 - (j % 2) * 7, rx * 0.34, 17 + (j % 2) * 5, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.fillStyle = '#1b293b'
+    ctx.beginPath()
+    ctx.ellipse(cx, cy + 5, rx, 15, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#b9d5e633'
+    ctx.lineWidth = 1
+    for (let j = 0; j < 3; j++) {
+      const x = cx + (j - 1) * 32
+      ctx.beginPath()
+      ctx.moveTo(x, cy + 20)
+      ctx.lineTo(x - 13, surface - 2)
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
+}
+
+function drawRainChannelLightning(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, shoreLift: number, reduced: boolean) {
+  if (!rainChannelLightningActive(run)) return
+  const t = run.motion
+  const cycle = t % 3000
+  const burst = run.stage === 35 ? cycle < 320 : true
+  const flashAlpha = reduced ? 0 : run.stage === 35 ? (burst ? (1 - cycle / 320) * 0.22 : 0) : 0.18
+  const boltIndex = Math.floor(t / 3000) % 3
+  const boltX = reduced ? 445 : boltIndex === 0 ? 340 : boltIndex === 1 ? 445 : 535
+  const startY = -shoreLift + (surface + shoreLift) * 0.36
+  const mid1Y = startY + (surface - startY) * 0.32
+  const mid2Y = startY + (surface - startY) * 0.68
+  const jag = reduced ? 0 : (Math.floor(t / 70) % 2 ? 4 : -4)
+  ctx.save()
+  if (flashAlpha > 0) {
+    ctx.globalAlpha = flashAlpha
+    ctx.fillStyle = '#d7f0ff'
+    ctx.fillRect(0, -shoreLift, fishingWidth, surface + shoreLift)
+    ctx.globalAlpha = 1
+  }
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  if (reduced) {
+    ctx.strokeStyle = '#fff5b8aa'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(boltX, startY)
+    ctx.lineTo(boltX, surface)
+    ctx.stroke()
+  } else {
+    ctx.fillStyle = '#d7f5ff88'
+    ctx.beginPath()
+    ctx.ellipse(boltX, startY, 18, 7, 0, 0, Math.PI * 2)
+    ctx.fill()
+    if (burst && cycle < 320) {
+      ctx.strokeStyle = '#e8ffffbb'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(boltX - 12 + jag, mid1Y)
+      ctx.lineTo(boltX - 28, mid1Y + 16)
+      ctx.lineTo(boltX - 33, mid2Y)
+      ctx.stroke()
+    }
+    // Outer blue/gold glow
+    ctx.strokeStyle = burst ? '#9eeeffcc' : '#ffea9877'
+    ctx.lineWidth = burst ? 9 : 4.5
+    ctx.beginPath()
+    ctx.moveTo(boltX, startY)
+    ctx.lineTo(boltX + 8, startY + (surface - startY) * 0.16)
+    ctx.lineTo(boltX - 12 + jag, mid1Y)
+    ctx.lineTo(boltX + 10 - jag, mid2Y)
+    ctx.lineTo(boltX + 6, startY + (surface - startY) * 0.84)
+    ctx.lineTo(boltX, surface)
+    ctx.stroke()
+    // Hot white core
+    ctx.strokeStyle = burst ? '#ffffff' : '#fff7ccdd'
+    ctx.lineWidth = burst ? 3.2 : 1.8
+    ctx.beginPath()
+    ctx.moveTo(boltX, startY)
+    ctx.lineTo(boltX + 8, startY + (surface - startY) * 0.16)
+    ctx.lineTo(boltX - 12 + jag, mid1Y)
+    ctx.lineTo(boltX + 10 - jag, mid2Y)
+    ctx.lineTo(boltX + 6, startY + (surface - startY) * 0.84)
+    ctx.lineTo(boltX, surface)
+    ctx.stroke()
+    // Impact splash sparks on the waterline
+    ctx.strokeStyle = burst ? '#fff8c4' : '#ffe896aa'
+    ctx.lineWidth = burst ? 2 : 1.3
+    const sr = burst ? 13 : 7
+    for (let i = -2; i <= 2; i++) {
+      if (i === 0) continue
+      ctx.beginPath()
+      ctx.moveTo(boltX, surface)
+      ctx.lineTo(boltX + i * sr * 0.65, surface - Math.abs(3 - Math.abs(i)) * (burst ? 4.5 : 2.5))
+      ctx.stroke()
+    }
+    ctx.fillStyle = burst ? '#e8fbff88' : '#ffefaa55'
+    ctx.beginPath()
+    ctx.ellipse(boltX, surface + 1, burst ? 18 : 10, burst ? 4.5 : 2.5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function drawSplitQuotaBadge(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || (run.stage !== 87 && run.stage !== 98)) return
+  const c1 = Math.max(0, Math.min(2, v.side))
+  const c2 = Math.max(0, Math.min(2, v.progress - v.side))
+  let active1 = false
+  let active2 = false
+  if (run.stage === 87) {
+    const flow = current(run.stage, run.motion)
+    active1 = flow < -0.12 && c1 < 2
+    active2 = flow > 0.12 && c2 < 2
+  } else {
+    active1 = c1 < 2
+    active2 = c2 < 2
+  }
+  const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  const h = 19 * unit
+  const halfW = 46 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, halfW * 2 + 12 * unit, h + 6 * unit, 9 * unit)
+  ctx.fill()
+  ctx.font = badgeFonts[fi]
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  const arrow1 = run.stage === 87 ? '◀ ' : '▲ '
+  const arrow2 = run.stage === 87 ? '▶ ' : '▼ '
+  const label1 = c1 >= 2 ? arrow1 + '✓' : arrow1 + countOfTwoLabels[c1]
+  const label2 = c2 >= 2 ? arrow2 + '✓' : arrow2 + countOfTwoLabels[c2]
+  ctx.fillStyle = c1 >= 2 ? '#8ca8bd' : active1 ? '#fff2a6' : '#a8bfd4'
+  ctx.fillText(label1, x + 4 * unit, y + h * 0.5 + 0.5)
+  ctx.fillStyle = c2 >= 2 ? '#8ca8bd' : active2 ? '#fff2a6' : '#a8bfd4'
+  ctx.fillText(label2, x + halfW + 8 * unit, y + h * 0.5 + 0.5)
+  ctx.restore()
+}
+
+function drawGateTimer(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number) {
+  const v = run.voyage
+  if (!v || run.stage !== 82) return
+  const t = run.motion
+  const activeGate = v.gates[0] > t && v.side !== 1 ? v.gates[0] : v.gates[1] > t && v.side !== 2 ? v.gates[1] : 0
+  if (!activeGate || !Number.isFinite(activeGate)) return
+  const left = Math.max(0, activeGate - t)
+  const total = 12000
+  const ratio = Math.max(0, Math.min(1, left / total))
+  const barW = 112 * unit
+  const barH = 7 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 38 * unit, barH + 6 * unit, 6 * unit)
+  ctx.fill()
+  ctx.fillStyle = '#1e354d'
+  ctx.fillRect(x, y, barW, barH)
+  ctx.fillStyle = left <= 2000 ? '#ff9a3c' : '#8ef0ff'
+  ctx.fillRect(x, y, barW * ratio, barH)
+  const sec = Math.min(12, Math.max(0, Math.ceil(left / 1000)))
+  const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
+  ctx.font = pearlTimerFonts[fi]
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = left <= 2000 ? '#ffd0a1' : '#e6fbff'
+  ctx.fillText(gateSecLabels[sec], x + barW + 6 * unit, y + barH * 0.5 + 0.5)
+  ctx.restore()
+}
 
 function drawPearlBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number, reduced: boolean) {
   const pulse = reduced ? 0 : Math.sin(time * 5.2)
@@ -975,7 +1662,18 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   const time = reduced ? 0 : run.motion / 1000
   const kelpPinStage = isPinStage(run.stage)
   const pearlStage = isPearlStage(run.stage)
+  const floatStage = isFloatStage(run.stage)
+  const keyOrbStage = isKeyOrbStage(run.stage)
+  const bellStage = isBellStage(run.stage)
+  const lensStage = isLensStage(run.stage)
+  const knotStage = isKnotStage(run.stage)
+  const sinkerStage = isSinkerStage(run.stage)
+  const flagStage = isFlagStage(run.stage)
   const pearlLit = pearlStage && isPearlLit(run, run.motion)
+  const floatLit = floatStage && isFloatLit(run, run.motion)
+  const bellLit = bellStage && hasLuredFish(run, run.motion)
+  const toolActive = run.voyage ? active(run.voyage, run.motion) : false
+  const openGate82 = run.stage === 82 && Boolean(run.voyage && (run.voyage.gates[0] > run.motion || run.voyage.gates[1] > run.motion))
   // The foam is the only ambient horizontal motion on the pin lesson.
   const ambientTime = kelpPinStage ? 0 : time
   const kelpCurrent = sampleKelpCurrent(run, reduced)
@@ -1107,15 +1805,17 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.drawImage(layers5a.sky, 0, 0, fishingWidth, surface)
     if (layers5a.far.naturalWidth) ctx.drawImage(layers5a.far, 0, 0, fishingWidth, surface)
   }
+  const rainSky = isRainChannelStage(run.stage)
+  if (rainSky) drawRainChannelSky(ctx, run, surface, shoreLift, reduced)
   if (shore) {
     const craneHere = run.phase !== 'splash' && craneUnlocked(run) && !(run.phase === 'celebrate' && run.feedback === 'whale')
     zoomShore(ctx, skyScale)
     paintShore(ctx, shore, run, skyScale, craneHere, seated || run.phase === 'splash' || craneUnlocked(run),
-      brace, seated ? undefined : rig?.gripX, celebrating, jokeAge, has5aSky, art.angler, reduced, actors, lowQuality)
+      brace, seated ? undefined : rig?.gripX, celebrating, jokeAge, has5aSky || rainSky, art.angler, reduced, actors, lowQuality)
     ctx.restore()
   }
-  if (art.voxel && !has5aSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX, art.corgi)
-  if (!has5aSky && loaded(art.light)) {
+  if (art.voxel && !has5aSky && !rainSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX, art.corgi)
+  if (!has5aSky && !rainSky && loaded(art.light)) {
     zoomShore(ctx, skyScale)
     ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
     ctx.restore()
@@ -1174,7 +1874,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     drawPinDeflectBurst(ctx, run, skyScale, waterScale, unit, reduced)
   }
   const target = run.phase === 'aim' ? fishingAimTarget(run) : -1
-  if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit)
+  if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit, surface)
   for (let i = 0; i < run.fish.length; i++) {
     const fish = run.fish[i]
     if (!fishAvailable(run, fish, i) || fish === run.caught) continue
@@ -1188,8 +1888,55 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const kick = !reduced && run.motion - (fish.scatterAt ?? -Infinity) < 400
     const pulse = kick ? Math.sin(beat * 3) : fin
     const swimFrame = pulse < 0 ? 1 : 0
+    // Visual-only escape leap from the opened chest mouth for marked fish on key stages (50 & 78).
+    let drawX = fish.x
+    let drawY = y
+    let escapeScale = 1
+    const cv = run.voyage
+    if (!reduced && cv && cv.tool === 'key' && cv.marked === fish && cv.unlockAt !== undefined && cv.unlockGate !== undefined) {
+      const escapeAge = run.motion - cv.unlockAt
+      if (escapeAge >= 0 && escapeAge < 500) {
+        const p = escapeAge / 500
+        const e = 1 - (1 - p) * (1 - p) * (1 - p)
+        const sx = chestMouthX(cv.unlockGate)
+        const sy = chestMouthY(surface, depth * waterScale)
+        const cx = sx + (fish.x - sx) * 0.45
+        const cy = Math.min(sy, y) - 52 * unit
+        const inv = 1 - e
+        drawX = inv * inv * sx + 2 * inv * e * cx + e * e * fish.x
+        drawY = inv * inv * sy + 2 * inv * e * cy + e * e * y
+        escapeScale = 0.42 + 0.58 * e
+        ctx.save()
+        ctx.globalAlpha = Math.max(0, (1 - p * 0.85) * 0.88)
+        ctx.strokeStyle = '#ffdf74aa'
+        ctx.lineWidth = 4.2 * unit
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        ctx.moveTo(sx, sy)
+        ctx.quadraticCurveTo(sx + (drawX - sx) * 0.5, Math.min(sy, drawY) - 24 * unit * (1 - p * 0.5), drawX, drawY)
+        ctx.stroke()
+        ctx.strokeStyle = '#fff9d6'
+        ctx.lineWidth = 1.8 * unit
+        ctx.stroke()
+        ctx.fillStyle = '#fff7d488'
+        ctx.strokeStyle = '#fff9d6cc'
+        ctx.lineWidth = 1.2 * unit
+        for (let b = 1; b <= 5; b++) {
+          const bp = e * b / 6
+          const binv = 1 - bp
+          const bx = binv * binv * sx + 2 * binv * bp * cx + bp * bp * fish.x
+          const by = binv * binv * sy + 2 * binv * bp * cy + bp * bp * y
+          ctx.beginPath()
+          ctx.arc(bx, by, (2 + b * 0.45) * unit, 0, Math.PI * 2)
+          ctx.fill()
+          ctx.stroke()
+        }
+        ctx.restore()
+      }
+    }
     ctx.save()
-    ctx.translate(fish.x, y)
+    ctx.translate(drawX, drawY)
+    if (escapeScale !== 1) ctx.scale(escapeScale, escapeScale)
     const hidden = (run.stage === 60 || run.voyage?.coast.habitat === 'abyss') && fish.kind === 'grouper' && !lanternOpen(run.motion, run.stage)
     if (run.stage && !hidden) {
       if (swimming && !fish.visitor && !reduced) {
@@ -1312,6 +2059,27 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       drawPinBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash, peak)
     } else if (pearlStage && fish.tool === 'pearl' && !pearlLit) {
       drawPearlBeacon(ctx, fish.x, y, unit, time, reduced)
+    } else if (floatStage && fish.tool === 'float' && !floatLit) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (keyOrbStage && (fish.tool === 'key' || fish.tool === 'orb') && (run.stage === 82 ? !openGate82 : !run.voyage?.marked)) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (bellStage && fish.tool === 'bell' && !bellLit) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (lensStage && fish.tool === 'lens' && !toolActive) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (knotStage && fish.tool === 'knot' && run.voyage && !run.voyage.charges && !run.voyage.saved) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (sinkerStage && fish.tool === 'sinker' && !toolActive) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    } else if (flagStage && fish.tool === 'flag' && !toolActive) {
+      const warnFlash = run.voyage?.warnToolAt !== undefined && run.motion - run.voyage.warnToolAt < toolWarnMs
+      drawToolBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
     } else if (run.stage && fish.tool && !reduced) {
       toolHalo(ctx, fish.x, y, unit, time)
     }
@@ -1418,6 +2186,31 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     drawPearlVeil(ctx, run, surface, depth, skyScale, waterScale, reduced)
     drawPearlTimer(ctx, run, surface, unit, reduced)
   }
+  if (floatStage) {
+    drawFloatVeil(ctx, run, surface, depth, skyScale, waterScale, unit)
+    drawFloatCharges(ctx, run, surface, unit)
+  }
+  if (keyOrbStage) {
+    drawUnlockGuide(ctx, run, surface, depth, skyScale, waterScale, unit, reduced)
+    drawGateTimer(ctx, run, surface, unit)
+  }
+  if (bellStage) {
+    drawBellRootsForeground(ctx, run, surface, depth * waterScale, reduced)
+    drawBellPulse(ctx, run, skyScale, waterScale, unit, reduced)
+    drawBellTimer(ctx, run, surface, unit)
+  }
+  if (rainSky) drawRainChannelLightning(ctx, run, surface, shoreLift, reduced)
+  if (lensStage) drawLensOverlay(ctx, run, surface, depth, waterScale, unit)
+  if (knotStage) drawKnotBadge(ctx, run, surface, unit)
+  if (sinkerStage) drawSinkerIndicator(ctx, run, hookX, hookY, surface, unit, reduced)
+  if (flagStage) drawFlagCharges(ctx, run, surface, unit)
+  if (run.stage === 35) drawFlashTimer(ctx, run, surface, unit)
+  if (run.stage === 75) drawMoonTimer(ctx, run, surface, unit)
+  if (run.stage === 87) {
+    drawTideCurrent(ctx, surface, depth * waterScale, current(run.stage, run.motion), time, reduced)
+    drawSplitQuotaBadge(ctx, run, surface, unit)
+  }
+  if (run.stage === 98) drawSplitQuotaBadge(ctx, run, surface, unit)
 
   const armorAge = run.motion - (run.armorAt ?? -Infinity)
   if (armorAge >= 0 && armorAge < 550 && run.armorX !== undefined && run.armorY !== undefined) {

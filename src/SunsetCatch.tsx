@@ -51,7 +51,7 @@ import seaUrl from './assets/fishing/v4b/sea.png'
 import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist, tideStreakInfo } from './fishingRetention'
+import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist } from './fishingRetention'
 import { nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, recordsEvent, spotWeather, weatherNames, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, hasRehookDecoy, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, rodX, stepFishingFrame, twinDecoyX, waterline, type FishingRun } from './fishing.hot'
 import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, formatWrongTargetMessage, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
@@ -149,6 +149,69 @@ function trophyPortrait(pass: Lagoon | null, run: FishingRun) {
     ctx.drawImage(pass.canvas, slot % 4 * 128, Math.floor(slot / 4) * 128, 128, 128, 0, 0, 128, 128)
     return photo.toDataURL()
   } catch { return '' }
+}
+
+type DiscoveredFish = {
+  name: string
+  frames: readonly string[]
+  kind?: string
+}
+
+function speciesFrames(pass: Lagoon | null, coastAtlas: HTMLCanvasElement | null, run: FishingRun, boss: boolean): readonly string[] {
+  if (!run.voyage) return []
+  const fish = run.fish.find(item => (boss ? isGiant(item.kind) : Boolean(item.species) && !item.tool))
+  if (pass?.ready && !pass.lost && pass.voyage === run && fish) {
+    const slot = 16 + voyageColumn(fish)
+    if (slot >= 16) {
+      try {
+        const photo = document.createElement('canvas')
+        photo.width = photo.height = 128
+        const ctx = photo.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(pass.canvas, slot % 4 * 128, Math.floor(slot / 4) * 128, 128, 128, 0, 0, 128, 128)
+          return [photo.toDataURL()]
+        }
+      } catch { /* fall back to coast atlas */ }
+    }
+  }
+  if (coastAtlas && coastAtlas.width >= 256 && coastAtlas.height >= 384) {
+    const row = boss ? 1 : 0
+    const out: string[] = []
+    try {
+      for (let frame = 0; frame < 2; frame++) {
+        const photo = document.createElement('canvas')
+        photo.width = 128
+        photo.height = 96
+        const ctx = photo.getContext('2d')
+        if (!ctx) break
+        ctx.drawImage(coastAtlas, frame * 128, row * 96, 128, 96, 0, 0, 128, 96)
+        out.push(photo.toDataURL())
+      }
+      if (out.length) return out
+    } catch { /* ignore */ }
+  }
+  return []
+}
+
+function SpeciesDiscovery({ discovered, title, reduced }: { discovered: DiscoveredFish; title: string; reduced: boolean }) {
+  const [frame, setFrame] = useState(0)
+  useEffect(() => {
+    if (reduced || discovered.frames.length < 2) return
+    const id = window.setInterval(() => setFrame(current => (current + 1) % discovered.frames.length), 320)
+    return () => window.clearInterval(id)
+  }, [reduced, discovered.frames])
+  const src = discovered.frames[frame % Math.max(1, discovered.frames.length)]
+  return (
+    <div className="species-discovery" data-kind={discovered.kind} role="status">
+      <small>{title}</small>
+      <div className="species-discovery-row">
+        {src ? <img className="species-sprite" src={src} alt="" />
+          : discovered.kind ? <i className="catch-icon species-sprite-icon" aria-hidden="true" />
+          : null}
+        <strong>{discovered.name}</strong>
+      </div>
+    </div>
+  )
 }
 
 function hitWater(run: FishingRun) {
@@ -256,7 +319,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const practiceDone = useRef((() => {
     try { return localStorage.getItem(practiceStorageKey) === '1' } catch { return false }
   })())
-  const [discovered, setDiscovered] = useState<{ name: string; region: string; cue: string } | null>(null)
+  const [discovered, setDiscovered] = useState<DiscoveredFish | null>(null)
   const [suspended, setSuspended] = useState(lifecycle.hidden)
   useEffect(() => {
     const update = () => setSuspended(lifecycle.hidden)
@@ -1225,14 +1288,15 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           if (earnedStars) vibrate([18, 45, 30])
         } else fishingStore.update({ journal, best: Math.max(readBest(), run.score) })
         if (run.stage && pondStars(run) > 0 && !badges[run.stage - 1] && stage?.coast) {
-          const g = copy.coastalGuide[stage.coast.species]
-          if (g) setDiscovered({ name: sunsetText(stage.coast.species, activeLocale), region: g.region, cue: g.cue })
+          setDiscovered({
+            name: sunsetText(stage.coast.species, activeLocale),
+            frames: speciesFrames(lagoon.current, coastAtlas && !coastRec?.isLost() ? coastAtlas : null, run, Boolean(stage.boss)),
+          })
         } else {
           const freshSpecies = speciesList.find(kind => !(previousBook.counts[kind] ?? 0) && (journal.counts[kind] ?? 0) > 0)
           if (freshSpecies) {
-            const g = copy.speciesGuide[freshSpecies]
             const name = copy.speciesNames[freshSpecies]
-            if (g && name) setDiscovered({ name, region: g.region, cue: g.cue })
+            if (name) setDiscovered({ name, frames: [], kind: freshSpecies })
           }
         }
         setTrophy(run.bossLanded ? trophyPortrait(lagoon.current, run) : '')
@@ -1850,7 +1914,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const assistEligibleHere = Boolean(stage && !isEndless && retention.failStage === run.stage && retention.failStreak >= ASSIST_FAIL_THRESHOLD)
   const showPreCastAssist = Boolean(adventurePlay && beforeCast && !isEndless && (assistEligibleHere || run.assistActive))
   const coach = done && stage && !isEndless && !stars ? nearMissCoach(run, equipped.count, equipped.rodId, uiLang) : null
-  const tideInfo = stage && !isEndless && retention.winStreak > 0 ? tideStreakInfo(retention.winStreak, uiLang) : null
   const rodShortName = adventureRodLabel(activeGear.rodId, uiLang)
   const hasRodEffects = Boolean(adv?.assistActive || view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
     (stage?.tool && (view.remaining > 0 || run.stage === 30)))
@@ -2279,7 +2342,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {uiLang === 'vi' ? 'Trợ lực Nước Êm · Tối đa 2★' : 'Calm Water Assist · Max 2★'}
             {badges[run.stage - 1] === 3 ? (uiLang === 'vi' ? ' · Kỷ lục 3★ giữ nguyên' : ' · 3★ best preserved') : ''}
           </small>}
-          {tideInfo && <small className="catch-tide-tag">{tideInfo.label} · {tideInfo.nextLabel}</small>}
           {!stars && assistEligibleHere && retention.assistEnabled && <small className="catch-assist-ready">
             {uiLang === 'vi' ? '💧 Trợ lực Nước Êm sẵn sàng cho lượt sau (Tối đa 2★)' : '💧 Calm Water Assist ready next try (Max 2★)'}
           </small>}
@@ -2296,11 +2358,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             </button>}
           </div>}
           {!stars && lossTip && <p className="loss-tip"><strong>{copy.result.tipLabel}:</strong> {lossTip}</p>}
-          {stars > 0 && discovered && <div className="species-discovery">
-            <small>{copy.result.newSpeciesTitle}</small>
-            <strong>{discovered.name} · {sunsetText(discovered.region, activeLocale)}</strong>
-            <span>{sunsetText(discovered.cue, activeLocale)}</span>
-          </div>}
+          {stars > 0 && discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{copy.rods.unlockedBanner(rods[i])}</strong>)}
@@ -2326,11 +2384,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
                 <i className="catch-icon" />×{run.count[kind]}
               </span>)}
           </div>
-          {discovered && <div className="species-discovery">
-            <small>{copy.result.newSpeciesTitle}</small>
-            <strong>{discovered.name} · {sunsetText(discovered.region, activeLocale)}</strong>
-            <span>{sunsetText(discovered.cue, activeLocale)}</span>
-          </div>}
+          {discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {unlocked.length > 0 && <strong className="catch-reward">{unlocked.join(' + ')} unlocked!</strong>}
           <details className="catch-details">
             <summary>{copy.result.details}</summary>

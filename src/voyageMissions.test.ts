@@ -111,7 +111,7 @@ it('requires peak flow, then a fish, and counts both current directions independ
   pin.land(3900, 200)
   expect(pin.v.progress).toBe(1)
   const tide = mission(87)
-  for (const t of [0, 1000, 2000, 3000, 6200, 7500]) tide.land(t, 200)
+  for (const t of [0, 1000, 2000, 3000, 9000, 10500]) tide.land(t, 200)
   expect(tide.v.progress).toBe(4)
 })
 
