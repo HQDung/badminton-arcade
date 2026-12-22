@@ -2592,7 +2592,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           text={text}
         />
         {chrome.overlay === 'wheel' && (
-          <LazyChunk load={loadGtaWheel} text={text}>
+          <LazyChunk load={loadGtaWheel} text={text} onDismiss={() => setWheelOpen(false)}>
             {(Wheel) => <Wheel
               player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}
               quest={cityQuest}
@@ -2636,7 +2636,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </>
         )}
         {chrome.overlay === 'raceEntry' && (
-          <LazyChunk load={loadRaceEntrySheet} text={text}>
+          <LazyChunk load={loadRaceEntrySheet} text={text} onDismiss={() => setRaceEntryOpen(false)}>
             {(RaceEntry) => <RaceEntry
               open
               text={text}
@@ -2845,7 +2845,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </Sheet>
         )}
         {chrome.overlay === 'stamps' && (
-          <LazyChunk load={loadStampsSheet} text={text}>
+          <LazyChunk load={loadStampsSheet} text={text} onDismiss={() => setStampsOpen(false)}>
             {(Stamps) => <Stamps book={stampBook} text={text} onClose={() => setStampsOpen(false)} />}
           </LazyChunk>
         )}
@@ -2870,7 +2870,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </Sheet>
         )}
         {menuVisible && (
-          <LazyChunk load={loadMenuSheet} text={text}>
+          <LazyChunk load={loadMenuSheet} text={text} onDismiss={closeMenuSheet}>
             {(Menu) => <Menu
               open
               tabs={menuTabs}
@@ -2971,7 +2971,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       </LazyChunk>
     )}
     {studioOpen && (
-      <LazyChunk load={loadCharacterStudio} text={text}>
+      <LazyChunk load={loadCharacterStudio} text={text} onDismiss={closeStudio}>
         {(Studio) => <Studio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
       </LazyChunk>
     )}
