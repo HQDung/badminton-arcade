@@ -2,7 +2,7 @@ import type { Gear } from './fishingRods'
 import { fishPersonality } from './fishPersonality'
 import { awardComboPower, powerAvailable, takePower, swimTime, type Power, type Slot } from './fishingPowers.hot'
 import { needsRecast, preparePull, requiredPull, tickLine } from './voyageBoss.hot'
-import { active, bossSwimX, toolDuration, current, missionSide, openTarget, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
+import { active, bossSwimX, toolDuration, current, isPinActive, isPinStage, missionSide, openTarget, pinFishLayerY, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
 import { pondCount, pondStages, pondStars, tugGoal, pullCount } from './pond.hot'
 export const fishingWidth = 640
@@ -461,6 +461,7 @@ export function castFishing(run: FishingRun) {
   if (v) {
     v.powered = v.charges > 0 && v.tool !== 'knot'
     if (v.powered) v.charges--
+    v.pinDeflected = false
   }
   run.perfect = false
   run.reelSpeed = 0
@@ -740,7 +741,9 @@ export function fishingAimTarget(run: FishingRun, delay = 0, perfectOnly = false
   const elapsed = run.elapsed + (run.started ? Math.max(0, wait - frozen) : 0)
   const vx = Math.sin(angle)
   const vy = Math.cos(angle)
-  const limit = Math.min((fishingHeight - 10 - rodY) / vy, 309 / Math.max(0.01, Math.abs(vx)))
+  const pinLocked = isPinStage(run.stage) && !isPinActive(run, start)
+  const rawLimit = Math.min((fishingHeight - 10 - rodY) / vy, 309 / Math.max(0.01, Math.abs(vx)))
+  const limit = pinLocked ? Math.min(rawLimit, (pinFishLayerY - rodY) / vy) : rawLimit
   const remaining = run.limit - elapsed + Math.max(0, frozen - wait)
   const stride = castStride(run)
   let first = Infinity
@@ -749,6 +752,7 @@ export function fishingAimTarget(run: FishingRun, delay = 0, perfectOnly = false
     const fish = run.fish[i]
     if (!unlocked(run, fish, start, elapsed) || (!run.stage && isGiant(fish.kind) && elapsed < 8000 && !run.count.minnow) ||
       (!run.stage && i === 7 && !run.lateSchool && elapsed < 30_000) || fish.readyAt > start) continue
+    if (pinLocked && !fish.tool && (fish.lane ?? fish.y) >= pinFishLayerY) continue
     const radius = hookRadius(run, fish, elapsed)
     const radiusY = radius / run.waterScale
     const lane = fish.lane ?? fish.y
@@ -1536,6 +1540,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
 
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
+  const pinLocked = isPinStage(run.stage) && !isPinActive(run, run.motion)
   const out = casting ? Math.min(run.distance + castStride(run), (fishingHeight - 10 - rodY) / cos, 309 / Math.max(0.01, Math.abs(sin))) : run.distance
   if (casting && run.waterHitAt === -Infinity && rodY + out * cos >= waterline) {
     run.waterHitAt = run.motion
@@ -1572,6 +1577,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       fish.y += Math.max(-0.38, Math.min(0.38, targetY - fish.y))
     }
     if (casting && fish.readyAt === 0) {
+      if (pinLocked && !fish.tool && (fish.lane ?? fish.y) >= pinFishLayerY) continue
       const radius = hookRadius(run, fish, run.castElapsed)
       deepest = Math.max(deepest, fish.y + radius / run.waterScale)
       if (fish.species && !openTarget(run, fish, run.motion, fish.x)) continue
@@ -1715,14 +1721,25 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       if (isGiant(hooked.kind)) {
         startFight(run, hooked)
       } else run.phase = 'reel'
+    } else if (pinLocked && voyage && casting && rodY + out * cos >= pinFishLayerY) {
+      const deflectDist = Math.min(out, Math.max(0, (pinFishLayerY - rodY) / cos))
+      run.distance = deflectDist
+      voyage.pinDeflected = true
+      voyage.pinDeflectAt = run.motion
+      voyage.pinDeflectX = rodX + sin * deflectDist
+      voyage.pinDeflectY = rodY + cos * deflectDist
+      voyage.pinDeflectDir = current(run.stage, run.motion) >= 0 ? 1 : -1
+      voyage.powered = false
+      run.lastCatchCredited = false
+      run.phase = 'reel'
     } else {
       run.distance = out
-      if (!casting || rodY + out * cos >= deepest || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
+      if (!casting || (!pinLocked && rodY + out * cos >= deepest) || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
     }
   } else if (run.phase === 'reel') {
     const caught = run.caught
     const rodReel = adventureRodId(run) === 3 ? 1.18 : 1
-    let pull = (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
+    let pull = voyage?.pinDeflected ? 1.85 : (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
     run.magnet = false
     if (run.stage) {
       // Ease into the return stroke. Larger catches fight against the reel.
@@ -1732,6 +1749,11 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
     run.distance = Math.max(0, run.distance - delta * (run.stage ? run.reelSpeed : pull) * (run.motion <= run.turboUntil ? 3 : run.elapsed < run.frenzyUntil ? 2 : 1))
     if (run.distance === 0) {
       if (run.feedback === 'armor') {
+        run.phase = run.elapsed >= run.limit ? 'done' : 'aim'
+      } else if (!caught && voyage?.pinDeflected) {
+        voyage.pinDeflected = false
+        run.recalled = false
+        run.missReason = null
         run.phase = run.elapsed >= run.limit ? 'done' : 'aim'
       } else {
         run.feedbackAt = run.motion

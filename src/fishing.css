@@ -898,9 +898,10 @@ html:has(.fishing) { overflow: hidden; }
   min-height: 260px;
 }
 .fishing[data-adventure-play="true"] .catch-hud {
-  height: 68px;
+  height: auto;
+  min-height: 68px;
   box-sizing: border-box;
-  padding: 6px 10px;
+  padding: 6px 10px 8px;
   overflow: hidden;
   grid-template-rows: auto auto;
   align-content: start;
@@ -934,11 +935,18 @@ html:has(.fishing) { overflow: hidden; }
   border-color: #fff6c9;
 }
 .fishing[data-adventure-play="true"] .catch-mission {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-height: 16px;
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.22;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+}
+.fishing[data-adventure-play="true"] .catch-mission[data-dive=true] {
+  text-align: center;
 }
 .fishing[data-adventure-play="true"] .catch-dock {
   position: relative;
@@ -1663,3 +1671,6 @@ html:has(.fishing) { overflow: hidden; }
 .map-milestone small { color: #9cf0dc; font-size: 11px; font-weight: 700; }
 .species-cue { color: #cbe6ee !important; font-size: 11px; line-height: 1.25; margin-top: 2px; }
 .adventure-pop { color: #8dffcf; }
+@media (orientation:landscape) and (min-width:1000px) {
+ .fishing[data-adventure-play="true"] {grid-template-columns:minmax(0, min(78vw, calc((100dvh - 24px)*640/520))) minmax(190px,260px)}
+}

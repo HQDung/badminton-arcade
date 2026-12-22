@@ -2,7 +2,7 @@ import { startSplash, type Splash } from './splash'
 import { splashCrossed, updateSplash, drawSplash } from './splash.hot'
 import { craneShiftX, craneShiftY, catchLift, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
 import { powers } from './fishingPowers.hot'
-import { lanternOpen } from './voyage.hot'
+import { current, isPearlLit, isPearlStage, isPinActive, isPinPeak, isPinStage, lanternOpen, pearlWarnMs, pinFishLayerY, pinWarnMs } from './voyage.hot'
 import { drawCoast, drawFloat, drawVoyageActor } from './voyageArt.hot'
 import type { Lagoon } from './lagoon'
 import { drawActor, drawThief, renderLagoon } from './lagoon.hot'
@@ -69,22 +69,161 @@ const pinLayoutScratch = {
 const defaultBossLabels = ['HOLD', 'LET GO!', 'TAP THE BOSS!'] as const
 const defaultBossLabelsVi = ['GIỮ', 'NHẢ!', 'CHẠM BOSS!'] as const
 
-function drawPinBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number, reduced: boolean, warnFlash: boolean) {
-  const pulse = reduced ? 0 : Math.sin(time * (warnFlash ? 16 : 6))
-  const bob = reduced ? 0 : Math.sin(time * (warnFlash ? 14 : 5)) * 4 * unit
-  const radius = (warnFlash ? 28 : 24) * unit + pulse * (warnFlash ? 5 : 2.5) * unit
-  const color = warnFlash ? '#ffb347' : '#fff08a'
+const pinLayerDash = [10, 8]
+const pearlTimerFonts = [
+  '800 13px system-ui',
+  '800 14px system-ui',
+  '800 15px system-ui',
+] as const
+
+function drawPearlBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number, reduced: boolean) {
+  const pulse = reduced ? 0 : Math.sin(time * 5.2)
+  const bob = reduced ? 0 : Math.sin(time * 4.4) * 3.5 * unit
   ctx.save()
-  ctx.strokeStyle = warnFlash ? '#ff6f2d88' : '#7efce266'
-  ctx.lineWidth = (warnFlash ? 6 : 4) * unit
+  // Soft pearlescent radial glow
+  ctx.fillStyle = '#fff5c838'
+  ctx.beginPath()
+  ctx.arc(x, y, (30 + pulse * 3) * unit, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = '#9effea99'
+  ctx.lineWidth = 4 * unit
+  ctx.beginPath()
+  ctx.arc(x, y, (24 + pulse * 2.5) * unit, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = '#fff7c4'
+  ctx.lineWidth = 2.2 * unit
+  ctx.beginPath()
+  ctx.arc(x, y, (19 + pulse * 1.2) * unit, 0, Math.PI * 2)
+  ctx.stroke()
+  // Clear downward arrow beacon (stays visible in reduced motion)
+  const arrowY = y - 30 * unit + bob
+  ctx.fillStyle = '#fff7c4'
+  ctx.strokeStyle = '#14233b'
+  ctx.lineWidth = 1.6 * unit
+  ctx.beginPath()
+  ctx.moveTo(x, arrowY + 10 * unit)
+  ctx.lineTo(x - 8 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x - 3 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x - 3 * unit, arrowY - 12 * unit)
+  ctx.lineTo(x + 3 * unit, arrowY - 12 * unit)
+  ctx.lineTo(x + 3 * unit, arrowY - 2 * unit)
+  ctx.lineTo(x + 8 * unit, arrowY - 2 * unit)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawPearlVeil(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, depth: number, skyScale: number, waterScale: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || !isPearlStage(run.stage)) return
+  const t = run.motion
+  const lit = isPearlLit(run, t)
+  const waterBottom = surface + depth * waterScale
+  const topY = projectY(194, skyScale, waterScale)
+  const fullDarkY = projectY(226, skyScale, waterScale)
+  ctx.save()
+  if (!lit) {
+    // Dark veil (~70%) over the fish layer while keeping silhouettes faintly visible.
+    const grad = typeof ctx.createLinearGradient === 'function' ? ctx.createLinearGradient(0, topY, 0, fullDarkY) : null
+    if (grad) {
+      grad.addColorStop(0, 'rgba(4, 10, 26, 0.08)')
+      grad.addColorStop(1, 'rgba(4, 10, 26, 0.70)')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, topY, fishingWidth, Math.max(0, fullDarkY - topY))
+    } else {
+      ctx.fillStyle = 'rgba(4, 10, 26, 0.35)'
+      ctx.fillRect(0, topY, fishingWidth, Math.max(0, fullDarkY - topY))
+    }
+    ctx.fillStyle = 'rgba(3, 8, 22, 0.74)'
+    ctx.fillRect(0, fullDarkY, fishingWidth, Math.max(0, waterBottom - fullDarkY))
+    ctx.restore()
+    return
+  }
+  const left = Math.max(0, v.until - t)
+  const age = Math.max(0, t - (v.pearlStartMs ?? t))
+  if (age < 650) {
+    if (reduced) {
+      ctx.fillStyle = 'rgba(255, 248, 204, 0.14)'
+      ctx.fillRect(0, surface, fishingWidth, Math.max(0, waterBottom - surface))
+    } else {
+      const p = age / 650
+      const fx = v.pearlX ?? rodX
+      const fy = projectY(v.pearlY ?? 177, skyScale, waterScale)
+      const grad = typeof ctx.createRadialGradient === 'function' ? ctx.createRadialGradient(fx, fy, 12, fx, fy, 90 + p * 520) : null
+      if (grad) {
+        grad.addColorStop(0, 'rgba(255, 252, 220, 0.55)')
+        grad.addColorStop(0.45, 'rgba(150, 255, 232, 0.28)')
+        grad.addColorStop(1, 'rgba(150, 255, 232, 0)')
+        ctx.globalAlpha = 1 - p
+        ctx.fillStyle = grad
+        ctx.fillRect(0, surface, fishingWidth, Math.max(0, waterBottom - surface))
+        ctx.globalAlpha = 1
+      }
+    }
+  }
+  // Gentle fade-in warning during the last ~2 seconds before the pearl light goes out
+  if (left <= pearlWarnMs) {
+    const fade = (1 - left / pearlWarnMs) * 0.30
+    ctx.fillStyle = 'rgba(4, 10, 26, 1)'
+    ctx.globalAlpha = fade
+    ctx.fillRect(0, fullDarkY, fishingWidth, Math.max(0, waterBottom - fullDarkY))
+    ctx.globalAlpha = 1
+  }
+  ctx.restore()
+}
+
+function drawPearlTimer(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || !isPearlStage(run.stage) || !isPearlLit(run, run.motion)) return
+  const left = Math.max(0, v.until - run.motion)
+  const total = v.pearlTotalMs && v.pearlTotalMs > 0 ? v.pearlTotalMs : 5000
+  const ratio = Math.max(0, Math.min(1, left / total))
+  const urgent = left <= pearlWarnMs
+  const pulse = urgent && !reduced ? 0.72 + 0.28 * Math.sin(run.motion / 90) : 1
+  const barW = 136 * unit
+  const barH = 7 * unit
+  const x = 18 * unit
+  const y = surface + 10 * unit
+  ctx.save()
+  ctx.fillStyle = '#07182ccc'
+  ctx.beginPath()
+  ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 38 * unit, barH + 6 * unit, 6 * unit)
+  ctx.fill()
+  ctx.fillStyle = '#1e354d'
+  ctx.fillRect(x, y, barW, barH)
+  ctx.globalAlpha = pulse
+  ctx.fillStyle = urgent ? '#ff9a3c' : '#fff09c'
+  ctx.fillRect(x, y, barW * ratio, barH)
+  ctx.globalAlpha = 1
+  const sec = Math.min(10, Math.max(0, Math.ceil(left / 1000)))
+  const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
+  ctx.font = pearlTimerFonts[fi]
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = urgent ? '#ffd0a1' : '#fff8d4'
+  ctx.fillText(pinSecLabels[sec], x + barW + 6 * unit, y + barH * 0.5 + 0.5)
+  ctx.restore()
+}
+
+function drawPinBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, time: number, reduced: boolean, warnFlash: boolean, peak = true) {
+  const pulse = reduced ? 0 : Math.sin(time * (warnFlash ? 16 : peak ? 6 : 3.5))
+  const bob = reduced ? 0 : Math.sin(time * (warnFlash ? 14 : peak ? 5 : 3)) * (peak ? 4 : 2) * unit
+  const radius = (warnFlash ? 28 : peak ? 24 : 20) * unit + pulse * (warnFlash ? 5 : peak ? 2.5 : 1) * unit
+  const color = warnFlash ? '#ffb347' : peak ? '#fff08a' : '#8cb6d9'
+  ctx.save()
+  ctx.strokeStyle = warnFlash ? '#ff6f2d88' : peak ? '#7efce266' : '#5f87ab44'
+  ctx.lineWidth = (warnFlash ? 6 : peak ? 4 : 2.5) * unit
   ctx.beginPath()
   ctx.arc(x, y, radius, 0, Math.PI * 2)
   ctx.stroke()
   ctx.strokeStyle = color
-  ctx.lineWidth = (warnFlash ? 2.8 : 2) * unit
+  ctx.lineWidth = (warnFlash ? 2.8 : peak ? 2 : 1.5) * unit
+  if (!peak && !warnFlash) ctx.setLineDash(dashOpen)
   ctx.beginPath()
-  ctx.arc(x, y, (warnFlash ? 22 : 19) * unit + pulse * unit, 0, Math.PI * 2)
+  ctx.arc(x, y, (warnFlash ? 22 : peak ? 19 : 17) * unit + pulse * unit, 0, Math.PI * 2)
   ctx.stroke()
+  ctx.setLineDash(dashNone)
   const arrowY = y - (30 + (warnFlash ? 3 : 0)) * unit + bob
   ctx.fillStyle = color
   ctx.strokeStyle = '#14233b'
@@ -103,6 +242,58 @@ function drawPinBeacon(ctx: CanvasRenderingContext2D, x: number, y: number, unit
   ctx.restore()
 }
 
+function drawPinRejectFeedback(ctx: CanvasRenderingContext2D, run: FishingRun, skyScale: number, waterScale: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || v.pinRejectAt === undefined) return
+  const age = run.motion - v.pinRejectAt
+  if (age < 0 || age >= 900) return
+  const p = age / 900
+  const x = v.pinRejectX ?? rodX
+  const y = projectY(v.pinRejectY ?? 177, skyScale, waterScale)
+  const r = (18 + (reduced ? 0 : p * 22)) * unit
+  ctx.save()
+  ctx.globalAlpha = 1 - p
+  ctx.strokeStyle = '#ff9a52'
+  ctx.lineWidth = 3 * unit
+  ctx.beginPath()
+  ctx.arc(x, y, r, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = '#ffcf99'
+  ctx.lineWidth = 2.6 * unit
+  const s = 9 * unit
+  ctx.beginPath()
+  ctx.moveTo(x - s, y - s)
+  ctx.lineTo(x + s, y + s)
+  ctx.moveTo(x + s, y - s)
+  ctx.lineTo(x - s, y + s)
+  ctx.stroke()
+  ctx.restore()
+}
+
+function drawPinDeflectBurst(ctx: CanvasRenderingContext2D, run: FishingRun, skyScale: number, waterScale: number, unit: number, reduced: boolean) {
+  const v = run.voyage
+  if (!v || v.pinDeflectAt === undefined) return
+  const age = run.motion - v.pinDeflectAt
+  if (age < 0 || age >= 550) return
+  const p = age / 550
+  const dir = v.pinDeflectDir ?? 1
+  const x = (v.pinDeflectX ?? rodX) + (reduced ? dir * 12 * unit : dir * p * 54 * unit)
+  const y = projectY(v.pinDeflectY ?? pinFishLayerY, skyScale, waterScale)
+  ctx.save()
+  ctx.globalAlpha = 1 - p
+  ctx.strokeStyle = '#c8fff5'
+  ctx.lineWidth = 2.6 * unit
+  for (let i = 0; i < 3; i++) {
+    const oy = (i - 1) * 7 * unit
+    const len = (18 + i * 8) * unit
+    ctx.beginPath()
+    ctx.moveTo(x - dir * len * 0.5, y + oy)
+    ctx.lineTo(x + dir * len * 0.5, y + oy)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
+
 export const pinDropMs = 600
 const kelpCurrentPeriod = 1600
 const kelpCurrentScratch = { shift: 0, velocity: 0, visibility: 0 }
@@ -111,42 +302,99 @@ export function sampleKelpCurrent(run: FishingRun, reduced: boolean) {
   const out = kelpCurrentScratch
   out.shift = out.velocity = out.visibility = 0
   const v = run.voyage
-  if (run.stage !== 30 || v?.tool !== 'pin') return out
+  if (!isPinStage(run.stage) || v?.tool !== 'pin') return out
   const t = run.motion
   const still = v.until > t
+  const left = still ? v.until - t : 0
   if (reduced) {
-    out.visibility = still ? 0 : 1
+    out.visibility = still ? (left <= pinWarnMs ? 0.65 : 0) : 1
+    out.velocity = 0
     return out
   }
   const phase = t / kelpCurrentPeriod
   const start = v.pinStartMs ?? v.until - (v.pinTotalMs ?? 6500)
   const progress = still ? Math.min(1, Math.max(0, (t - start) / pinDropMs)) : 0
   const flow = 1 - progress
+  const baseFlow = run.stage === 62 ? current(run.stage, t) : Math.cos(phase)
   // Integrate cos(phase) with a linear brake so the foam slows without jumping.
   out.shift = 125 * (still
     ? flow * Math.sin(phase) + kelpCurrentPeriod / pinDropMs *
       (Math.cos(start / kelpCurrentPeriod) - Math.cos((start + progress * pinDropMs) / kelpCurrentPeriod))
     : Math.sin(phase))
   const restart = !still && v.until > 0 ? Math.min(1, (t - v.until) / 180) : 1
-  out.velocity = flow > 0 && restart > 0 ? Math.cos(phase) * flow * restart : 0
+  if (still && left <= pinWarnMs) {
+    // Visual shiver during the final second before expiry; catch rules remain open until t >= v.until.
+    const warn = 1 - left / pinWarnMs
+    const shiver = Math.sin(t / 50) * 0.3 + 0.7
+    out.velocity = (baseFlow === 0 ? 1 : Math.sign(baseFlow)) * (0.5 + 0.5 * warn) * shiver
+    out.visibility = 0.55 + 0.45 * warn
+    out.shift += Math.sin(t / 40) * (5 + 9 * warn)
+    return out
+  }
+  if (run.stage === 62) {
+    out.velocity = flow > 0 && restart > 0 ? baseFlow * flow * restart : 0
+    out.shift = still ? (t - start) * -0.09 * flow : (t * -0.09) % 516
+  } else {
+    out.velocity = flow > 0 && restart > 0 ? baseFlow * flow * restart : 0
+  }
   out.visibility = Math.min(1, Math.abs(out.velocity) * 2)
   return out
 }
 
-function drawKelpCurrent(ctx: CanvasRenderingContext2D, surface: number, depth: number, shift: number, velocity: number, visibility: number) {
-  if (visibility <= 0) return
+function drawKelpCurrent(ctx: CanvasRenderingContext2D, surface: number, depth: number, shift: number, velocity: number, visibility: number, fishLayerOffset = 0, pinActive = false, stormStage = false, stormPeak = false, warning = false, time = 0, reduced = false) {
   ctx.save()
-  ctx.globalAlpha = visibility
-  ctx.fillStyle = '#baf8f4d4'
-  const tail = velocity === 0 ? 0 : Math.sign(velocity) * (18 + 26 * Math.abs(velocity))
-  for (let i = 0; i < 9; i++) {
-    const x = 62 + (i * 173 % 516) + shift
-    const y = surface + depth * (0.12 + i * 0.089)
+  const layerTop = fishLayerOffset > 0 ? surface + fishLayerOffset : surface + depth * 0.12
+  if (!pinActive && fishLayerOffset > 0) {
+    ctx.strokeStyle = stormPeak ? '#ffe9a45c' : '#baf8f43d'
+    ctx.lineWidth = 1
+    ctx.setLineDash(pinLayerDash)
     ctx.beginPath()
-    ctx.moveTo(x - tail, y)
-    ctx.quadraticCurveTo(x - tail * 0.2, y - 4, x + (tail < 0 ? -4 : 4), y)
-    ctx.quadraticCurveTo(x, y + 3, x - tail, y)
-    ctx.fill()
+    ctx.moveTo(0, layerTop)
+    ctx.lineTo(fishingWidth, layerTop)
+    ctx.stroke()
+    ctx.setLineDash(dashNone)
+  }
+  const still = pinActive && !warning && visibility <= 0
+  const strong = stormStage && stormPeak && !warning
+  const count = still ? 6 : warning ? 12 : stormStage ? (strong ? 18 : 8) : 14
+  const dir = velocity === 0 ? (shift >= 0 ? 1 : -1) : Math.sign(velocity)
+  const startY = layerTop + 6
+  const spanY = Math.max(1, surface + depth - startY - 8)
+  ctx.globalAlpha *= still ? 0.34 : Math.max(0, Math.min(1, visibility)) * (stormStage && !strong && !warning ? 0.65 : 1)
+  ctx.lineCap = 'round'
+  for (let i = 0; i < count; i++) {
+    const motion = reduced || still ? 0 : shift * (warning ? 1 : strong ? 1.85 : stormStage ? 0.55 : 1.4)
+    let x = (i * 137 + 19 + motion) % fishingWidth
+    if (x < 0) x += fishingWidth
+    const y = ((i * 83 + 11 - (still && !reduced ? time * 0.025 : 0)) % spanY + spanY) % spanY + startY + (warning && !reduced ? Math.sin(time * 0.004 + i) * 2 : 0)
+    const radius = still ? 2.8 + (i % 4) * 0.55 : warning ? 4.2 + (i % 4) * 0.8 : strong ? 5.2 + (i % 4) : stormStage ? 3.2 + (i % 4) * 0.53 : 4.6 + (i % 4) * 0.9
+    const fill = warning ? 'rgba(255,195,105,0.32)' : strong ? 'rgba(255,245,175,0.36)' : 'rgba(186,248,255,0.26)'
+    const rim = warning ? '#ffbe5c' : strong ? '#fff7bd' : still ? '#c8fbff' : '#d8feff'
+    if (!still) {
+      ctx.strokeStyle = warning ? 'rgba(255,184,77,0.28)' : 'rgba(216,254,255,0.24)'
+      ctx.lineWidth = strong ? 3 : 2
+      ctx.beginPath()
+      ctx.moveTo(x - dir * (strong ? 24 + i % 11 : 16 + i % 11), y)
+      ctx.lineTo(x, y)
+      ctx.stroke()
+    }
+    const tails = still ? 0 : strong ? 3 : stormStage && !warning ? 1 : 2
+    for (let j = 0; j <= tails; j++) {
+      const r = radius * (j === 0 ? 1 : j === 1 ? 0.62 : j === 2 ? 0.38 : 0.24)
+      const bx = x - dir * radius * (j === 0 ? 0 : j === 1 ? 2.1 : j === 2 ? 3.8 : 5.2)
+      const by = y + (j ? Math.sin(i * 2 + j) * 2 : 0)
+      ctx.fillStyle = fill
+      ctx.strokeStyle = rim
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.ellipse(bx, by, r * (j === 0 && !still ? 1.15 : 1), r, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(bx - r * 0.3, by - r * 0.35, r * 0.28, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
   ctx.restore()
 }
@@ -203,7 +451,7 @@ function drawPinPlant(ctx: CanvasRenderingContext2D, run: FishingRun, surface: n
   const left = Math.max(0, v.until - run.motion)
   const total = v.pinTotalMs && v.pinTotalMs > 0 ? v.pinTotalMs : 6500
   const ratio = Math.max(0, Math.min(1, left / total))
-  const urgent = left <= 2000
+  const urgent = left <= pinWarnMs
   const age = Math.max(0, run.motion - (v.pinStartMs ?? v.until - total))
   const layout = computePinPlantLayout(v.pinX, v.pinY, age, surface, depth, skyScale, waterScale, unit, reduced)
   const shake = urgent && !reduced ? Math.sin(run.motion / 38) * 2.2 : 0
@@ -725,7 +973,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (!shore) ctx.drawImage(backdrop, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
   }
   const time = reduced ? 0 : run.motion / 1000
-  const kelpPinStage = run.stage === 30
+  const kelpPinStage = isPinStage(run.stage)
+  const pearlStage = isPearlStage(run.stage)
+  const pearlLit = pearlStage && isPearlLit(run, run.motion)
   // The foam is the only ambient horizontal motion on the pin lesson.
   const ambientTime = kelpPinStage ? 0 : time
   const kelpCurrent = sampleKelpCurrent(run, reduced)
@@ -872,7 +1122,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
   }
   ctx.imageSmoothingEnabled = false
   if (!has5aWater) paintSpot(ctx, run, surface, depth * waterScale, ambientTime)
-  const pinStopped30 = run.stage === 30 && run.voyage?.tool === 'pin' && run.voyage.until > run.motion
+  const pinStopped30 = kelpPinStage && isPinActive(run, run.motion)
   lightWater(ctx, light, surface, depth * waterScale, ambientTime, kelpPinStage ? 0 : run.spot === 'river' ? 1 : 0, reduced, lowQuality)
   paintArcadeWeather(ctx, run, surface, waterScale, time, reduced)
   if (splash) { updateSplash(splash, run.motion); drawSplash(ctx, splash, run.motion, surface) }
@@ -917,8 +1167,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt), art.voxel)
   }
   if (run.voyage) drawCoast(ctx, actors, run, surface, depth * waterScale, reduced, phase5a)
-  if (kelpPinStage) drawKelpCurrent(ctx, surface, depth * waterScale, kelpCurrent.shift, kelpCurrent.velocity, kelpCurrent.visibility)
+  if (kelpPinStage) drawKelpCurrent(ctx, surface, depth * waterScale, kelpCurrent.shift, kelpCurrent.velocity, kelpCurrent.visibility, projectY(pinFishLayerY, skyScale, waterScale) - surface, pinStopped30, run.stage === 86, run.stage === 86 && isPinPeak(run.stage, run.motion), pinStopped30 && (run.voyage?.until ?? 0) - run.motion <= pinWarnMs, run.motion, reduced)
   if (pinStopped30) drawPinPlant(ctx, run, surface, depth, skyScale, waterScale, unit, reduced)
+  if (kelpPinStage) {
+    drawPinRejectFeedback(ctx, run, skyScale, waterScale, unit, reduced)
+    drawPinDeflectBurst(ctx, run, skyScale, waterScale, unit, reduced)
+  }
   const target = run.phase === 'aim' ? fishingAimTarget(run) : -1
   if (run.voyage) drawFloat(ctx, run, hookX, hookY, unit)
   for (let i = 0; i < run.fish.length; i++) {
@@ -1051,9 +1305,13 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (run.stage && fish.power) {
       powerTag(ctx, fish.x, y, unit, powerTagText[fish.power])
     }
-    if (run.stage === 30 && fish.tool === 'pin' && !pinStopped30) {
-      const warnFlash = !run.lastCatchCredited && run.feedback === 'minnow' && run.motion - run.feedbackAt < 1800
-      drawPinBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash)
+    if (kelpPinStage && fish.tool === 'pin' && !pinStopped30) {
+      const deflectAge = run.voyage?.pinDeflectAt !== undefined ? run.motion - run.voyage.pinDeflectAt : Infinity
+      const warnFlash = deflectAge < 1800 || (!run.lastCatchCredited && run.feedback === 'minnow' && run.motion - run.feedbackAt < 1800)
+      const peak = run.stage !== 86 || isPinPeak(run.stage, run.motion)
+      drawPinBeacon(ctx, fish.x, y, unit, time, reduced, warnFlash, peak)
+    } else if (pearlStage && fish.tool === 'pearl' && !pearlLit) {
+      drawPearlBeacon(ctx, fish.x, y, unit, time, reduced)
     } else if (run.stage && fish.tool && !reduced) {
       toolHalo(ctx, fish.x, y, unit, time)
     }
@@ -1127,9 +1385,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fill()
       ctx.restore()
     } else if (target === i && (!hidden || run.stage === 60 || run.stage === 96) && !run.voyage?.rehookUntil) {
-      const perfect = run.stage && !fish.visitor && swimming && !isGiant(fish.kind) && fishingAimTarget(run, 0, true) === i
+      const pinTarget = kelpPinStage && fish.tool === 'pin'
+      const pinPeakOk = !pinTarget || run.stage !== 86 || isPinPeak(run.stage, run.motion)
+      const perfect = (pinTarget && pinPeakOk) || (run.stage && !fish.visitor && swimming && !isGiant(fish.kind) && fishingAimTarget(run, 0, true) === i)
       const dangerTarget = isDebris(fish.kind) || (run.stage === 31 && !fish.species && !fish.power) || (run.stage === 59 && fish.species === 'Jellyfish')
-      ctx.strokeStyle = dangerTarget ? '#ff8e7a' : perfect ? '#73ffae' : '#fff0b6'
+      ctx.strokeStyle = dangerTarget ? '#ff8e7a' : pinTarget && !pinPeakOk ? '#8cb6d9' : perfect ? '#73ffae' : '#fff0b6'
       ctx.lineWidth = 1.5 * pixelUnit
       ctx.beginPath()
       const ring = run.stage ? Math.max((fish.species ? 15 : 19) * unit, hookRadius(run, fish, run.elapsed)) : size
@@ -1152,6 +1412,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       }
       ctx.stroke()
     }
+  }
+
+  if (pearlStage) {
+    drawPearlVeil(ctx, run, surface, depth, skyScale, waterScale, reduced)
+    drawPearlTimer(ctx, run, surface, unit, reduced)
   }
 
   const armorAge = run.motion - (run.armorAt ?? -Infinity)
@@ -1453,8 +1718,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     const entryY = crosses ? surface : tipY
     const drag = submerged && !run.caught && !reduced ? Math.min(18, (pinY - surface) * .08) * sin : 0
     const slack = hand ? 0 : (run.slack - drag) * (1 - Math.min(1, Math.max(0, load))) + (cue ? 3 * load * Math.sin(time * 46) : 0)
-    const waterSlack = kelpPinStage && crosses && run.phase === 'cast'
-      ? kelpLineSlack(pinY - surface, kelpCurrent.velocity)
+    const deflectAge = kelpPinStage && run.voyage?.pinDeflectAt !== undefined ? run.motion - run.voyage.pinDeflectAt : Infinity
+    const deflectPush = deflectAge >= 0 && deflectAge < 480
+      ? (run.voyage?.pinDeflectDir ?? 1) * (reduced ? 34 : 68) * unit * Math.sin(Math.min(1, deflectAge / 480) * Math.PI)
+      : 0
+    const waterSlack = kelpPinStage && crosses && (run.phase === 'cast' || run.voyage?.pinDeflected || deflectPush !== 0)
+      ? kelpLineSlack(pinY - surface, kelpCurrent.velocity) + deflectPush
       : 0
     if (atlas) {
       if (!beam || !run.caught) {
