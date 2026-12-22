@@ -5,6 +5,11 @@ import { tools, type Coast, type Tool } from './voyage'
 export const pinDuration = 6500
 export const pinWarnMs = 1000
 export const pearlWarnMs = 2000
+export const unlockGuideMs = 850
+export const toolWarnMs = 1800
+export const toolBarWarnMs = 1500
+export const bellPulseMs = 550
+export const floatDepthY = 320
 export const pinPeakThreshold = 0.7
 export const pinFishLayerY = 233
 
@@ -14,6 +19,42 @@ export function isPinStage(stage: number) {
 
 export function isPearlStage(stage: number) {
   return stage === 46 || stage === 66 || stage === 74 || stage === 110
+}
+
+export function isFloatStage(stage: number) {
+  return stage === 26 || stage === 58 || stage === 94 || stage === 102
+}
+
+export function isKeyOrbStage(stage: number) {
+  return stage === 38 || stage === 50 || stage === 78 || stage === 82
+}
+
+export function isBellStage(stage: number) {
+  return stage === 18 || stage === 70
+}
+
+export function isLensStage(stage: number) {
+  return stage === 22 || stage === 90 || stage === 118
+}
+
+export function isKnotStage(stage: number) {
+  return stage === 34
+}
+
+export function isSinkerStage(stage: number) {
+  return stage === 42 || stage === 98
+}
+
+export function isFlagStage(stage: number) {
+  return stage === 54 || stage === 114
+}
+
+export function hasLuredFish(run: FishingRun, time = run.motion) {
+  for (let i = 0; i < run.fish.length; i++) {
+    const f = run.fish[i]
+    if (f.species && (f.luredUntil ?? 0) > time) return true
+  }
+  return false
 }
 
 export type Voyage = {
@@ -51,6 +92,14 @@ export type Voyage = {
   pearlTotalMs?: number
   pearlX?: number
   pearlY?: number
+  unlockAt?: number
+  unlockGate?: number
+  unlockX?: number
+  unlockY?: number
+  bellPulseAt?: number
+  bellPulseX?: number
+  bellPulseY?: number
+  warnToolAt?: number
   errors: number
   rehookUntil: number
   landingAt?: number
@@ -83,7 +132,33 @@ export function isPearlLit(run: FishingRun, time = run.motion) {
   return run.voyage?.tool === 'pearl' && run.voyage.until > time
 }
 
+export function isFloatLit(run: FishingRun, time = run.motion) {
+  return run.voyage?.tool === 'float' && active(run.voyage, time)
+}
+
+export function bellStageX(stage: number, f: Fish, baseX: number, now: number, duration: number) {
+  const bank = Math.sin(f.offset) < 0 ? -1 : 1
+  const minOff = stage === 70 ? 176 : 168
+  const maxOff = 264
+  const norm = Math.max(-1, Math.min(1, (baseX - 320) / Math.max(1, f.span)))
+  const rootX = 320 + bank * (minOff + (0.5 + 0.5 * norm) * (maxOff - minOff))
+  const openX = 320 + Math.max(-112, Math.min(112, (baseX - 320) * 0.42))
+  const until = f.luredUntil
+  if (until !== undefined && until > now) {
+    const p = Math.max(0, Math.min(1, (now - (until - duration)) / 420))
+    const s = p * p * (3 - 2 * p)
+    return rootX + (openX - rootX) * s
+  }
+  if (until !== undefined && now >= until && now < until + 520) {
+    const p = (now - until) / 520
+    const s = p * p * (3 - 2 * p)
+    return openX + (rootX - openX) * s
+  }
+  return rootX
+}
+
 export function current(stage: number, t: number) {
+  if (stage === 87) return Math.sin(t / 2400)
   if (stage === 67) return Math.sin(t / 1700) * (1 + Math.floor(t / 4500) % 3) / 3
   if (stage >= 53 && stage <= 55) return Math.sin(t / (stage === 55 ? 1650 : 1150))
   if (stage >= 61 && stage <= 63) return -0.65 + 0.35 * Math.sin(t / 800)
@@ -255,6 +330,11 @@ export function useTool(run: FishingRun, item: Fish) {
     } else if (v.gates[gate] > t) gate = 1 - gate
     if (v.gates[gate] <= t) {
       v.gates[gate] = tool === 'key' || run.stage === 38 ? Infinity : t + duration
+      v.unlockAt = t
+      v.unlockGate = gate
+      v.unlockX = tool === 'key' ? (gate ? 526 : 114) : (gate ? 520 : 120)
+      v.unlockY = tool === 'key' ? 360 : 280
+      v.warnToolAt = undefined
       if (run.stage === 38 || run.stage === 50 || run.stage === 78) {
         // Reserve this gate/chest until its marked fish is landed, even after a miss.
         let best = Infinity
@@ -269,6 +349,10 @@ export function useTool(run: FishingRun, item: Fish) {
       } else if (run.stage !== 82) v.progress++
     }
   } else if (tool === 'bell') {
+    v.bellPulseAt = t
+    v.bellPulseX = item.x
+    v.bellPulseY = item.y
+    v.warnToolAt = undefined
     for (let n = 0; n < 2; n++) {
       let nearest: Fish | undefined
       for (const f of run.fish) {
@@ -286,6 +370,9 @@ export function useTool(run: FishingRun, item: Fish) {
     v.pinStartMs = t
     v.pinTotalMs = duration
     v.pinRejectAt = undefined
+  }
+  if (isFloatStage(run.stage) || isLensStage(run.stage) || isKnotStage(run.stage) || isSinkerStage(run.stage) || isFlagStage(run.stage)) {
+    v.warnToolAt = undefined
   }
   if (isPearlStage(run.stage) && (run.stage !== 74 || t >= previousExpiry)) {
     v.pearlStartMs = t
@@ -348,8 +435,12 @@ export function recordCatch(run: FishingRun, f: Fish) {
       return
     case 74:
       if (!v.pending) return
-      if (!v.firstCatch) v.firstCatch = f
-      else {
+      if (!v.firstCatch) {
+        v.firstCatch = f
+        f.readyAt = Math.max(f.readyAt, v.until)
+      } else {
+        const first = v.firstCatch
+        first.readyAt = Math.min(first.readyAt, run.motion + 1200)
         v.progress++
         v.firstCatch = undefined
         v.until = 0

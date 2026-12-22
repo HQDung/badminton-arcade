@@ -1636,17 +1636,43 @@ html:has(.fishing) { overflow: hidden; }
 .loss-tip strong { color: var(--honey); }
 .species-discovery {
   display: grid;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: 12px;
+  justify-items: center;
+  justify-self: center;
+  gap: 4px;
+  padding: 8px 16px 10px;
+  border-radius: 14px;
   background: #12454e;
   border: 1px solid #79f1d088;
-  text-align: left;
-  font-size: 13px;
+  text-align: center;
 }
-.species-discovery small { color: var(--foam); font-weight: 800; }
-.species-discovery strong { color: var(--honey); }
-.species-discovery span { color: var(--cream); font-size: 12px; line-height: 1.3; }
+.species-discovery small { color: var(--foam); font-weight: 800; font-size: 12px; }
+.species-discovery-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.species-discovery strong { color: var(--honey); font-size: 16px; line-height: 1.2; }
+.species-sprite {
+  width: 56px;
+  height: 42px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+}
+.species-sprite-icon {
+  width: 56px;
+  height: 42px;
+  flex: 0 0 auto;
+}
+.fishing[data-reduced="false"] .species-sprite,
+.fishing[data-reduced="false"] .species-sprite-icon {
+  animation: species-swim 1.2s ease-in-out infinite;
+}
+@keyframes species-swim {
+  0%, 100% { transform: translateY(-2px) rotate(-4deg); }
+  50% { transform: translateY(2px) rotate(4deg); }
+}
 .rod-cosmetic-badge {
   padding: 2px 7px;
   border-radius: 9px;
