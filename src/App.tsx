@@ -19,7 +19,7 @@ import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './grip'
 import type { Grip } from './grip'
 import { MissFeedback, missTip, reasonLabel } from './ShotReview'
 import type { Side } from './game'
-import { canDragCourtX, resolveCourtGesture } from './courtGesture'
+import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
@@ -1875,7 +1875,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!pvpRef.current.active && movement === 'swipe' && outcome.x) controller.current?.stepReceiver(outcome.x)
       return
     }
-    if (outcome.kind === 'cancel' || active.draggedX) return
+    if (!courtReleaseSwings(dx, dy, active.maxTravel, active.draggedX)) return
     const bounds = event.currentTarget.getBoundingClientRect()
     sendPvpOrAiSwing(active.x < bounds.left + bounds.width / 2 ? 'left' : 'right', event.timeStamp)
   }
