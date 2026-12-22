@@ -38,3 +38,21 @@ export function resolveCourtGesture(dx: number, dy: number, maxTravel = Math.hyp
   const swipe = courtSwipeAxes(dx, dy)
   return swipe ? { kind: 'swipe', ...swipe } : { kind: 'cancel' }
 }
+
+/**
+ * Decides what a released court gesture does. `resolveCourtGesture` keeps its contract
+ * (taps, lane swipes, everything else cancels); this only answers whether the release
+ * swings, so a cancel is no longer silently nothing.
+ *
+ * A swipe that never reached `courtSwipeMinDistance` is a short flick, and on a phone a
+ * quick flick is the swing input: it swings, like a tap does. A swipe that did reach the
+ * lane-step minimum but is vertical or axis-ambiguous still cancels safely (auto-depth
+ * handles Z; never a whiff), and a drag that already moved the receiver never also swings.
+ */
+export function courtReleaseSwings(dx: number, dy: number, maxTravel = Math.hypot(dx, dy), draggedX = false) {
+  const outcome = resolveCourtGesture(dx, dy, maxTravel)
+  if (outcome.kind === 'swipe') return false
+  if (draggedX) return false
+  if (outcome.kind === 'tap') return true
+  return Math.max(maxTravel, Math.hypot(dx, dy)) < courtSwipeMinDistance
+}

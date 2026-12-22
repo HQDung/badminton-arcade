@@ -307,14 +307,25 @@ export const cityStops = {
   square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0) },
   garden: { x: -58.2, z: 17.5, bounds: around(-58.2, 17.5, 3.5, 3.0) },
   park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0) },
-  'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 24.2, 0.8, 0.9) },
+  // Bà Sáu sits on her bench, so the pin stays on the seat and the walker
+  // stops on the lobby floor in front of it. The bounds reach that floor: they
+  // used to stop 0.2 m past the bench, which is narrower than one walker step
+  // (0.285 m), so a player walking up to her could pass straight over her zone
+  // without the talk pill ever appearing.
+  'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 23.3, 1.1, 1.2) },
   'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9) },
   // Bin stands in the open yard south of the arena tiers: the old pin sat inside
   // a tier solid, so the walker was pushed into the park's zone and got the kite
   // pill instead of Bin's talk pill.
   bin: { x: -65.5, z: 35.0, bounds: around(-65.5, 35.0, 1.75, 1.5) },
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9) },
-  bus: { x: -39.3, z: 32.1, bounds: around(-39.3, 32.1, 1.4, 0.8) },
+  // The bus stop pin and zone used to sit inside the shelter's collision box,
+  // so the only standable points that resolved to 'bus' were the two
+  // zero-width lines on the shelter's pushed-out boundary: the player had to
+  // shove into the bench to see the pill, and one step short of it nothing at
+  // all resolved (the next zone north is the arena yard). Both now sit on the
+  // walkable kerb in front of the shelter.
+  bus: { x: -39.3, z: 33.2, bounds: around(-39.3, 32.8, 1.4, 0.9) },
   cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0) },
   'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2) },
   'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0) },
@@ -422,6 +433,8 @@ export function setFestivalCrane(unlocked: boolean) {
   const index = solids.open.indexOf(craneFootprint)
   if (unlocked && index < 0) solids.open.push(craneFootprint)
   if (!unlocked && index >= 0) solids.open.splice(index, 1)
+  // The pathfinder caches its portal nodes against the solids list.
+  portalNodeCache = undefined
 }
 export const nearFishingSpot = ({ x, z }: Point) => Math.hypot(x - fishingSpot.x, z - fishingSpot.z) < 1.25
 export const shipMooring = { x: 32.6, z: 31 }
@@ -654,49 +667,71 @@ function cityRoute(from: Point, to: Point): Point[] {
   return avoidSolids(from, to, cityRouteLand)
 }
 
-// Fraction interval [t0, t1] of the segment from->to lying inside rect, or undefined.
-function segmentRectInterval(from: Point, to: Point, rect: Rect): [number, number] | undefined {
-  let t0 = 0
-  let t1 = 1
-  const dx = to.x - from.x
-  const dz = to.z - from.z
-  for (const [origin, step, low, high] of [[from.x, dx, rect.x0, rect.x1], [from.z, dz, rect.z0, rect.z1]] as const) {
-    if (Math.abs(step) < 1e-9) {
-      if (origin < low || origin > high) return undefined
-    } else {
-      const a = (low - origin) / step
-      const b = (high - origin) / step
-      t0 = Math.max(t0, Math.min(a, b))
-      t1 = Math.min(t1, Math.max(a, b))
-      if (t0 > t1) return undefined
-    }
-  }
-  return [t0, t1]
-}
+// Scratch for the region intervals of one segment. route() asks this question
+// tens of thousands of times per solve, so the answer must not allocate or sort:
+// a segment touches at most one interval per walkable region. `regions` is
+// exported, so the scratch grows to match it rather than silently dropping the
+// intervals past a length it captured at load.
+let intervalStart = new Float64Array(0)
+let intervalEnd = new Float64Array(0)
 
 // True when every point of the segment from->to lies inside the union of the
 // walkable regions. Wall strips, rail lines and water gaps belong to no region,
 // so a segment that leaves walkable ground fails here even when it misses every
 // solid - exactly the walks the constrained walker cannot follow.
+// Coverage is the longest prefix [0, covered] the intervals can reach, by
+// repeatedly taking the furthest end among the intervals that start inside it:
+// the same answer as sorting them and merging, without the sort.
 export function segmentOnWalkableGround(from: Point, to: Point): boolean {
+  // A position that is not a number describes no walk. The sorted version read
+  // it as a failed segment; a NaN component must not slip through as "the axis
+  // that does not move is inside".
+  if (!Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) return false
   const minX = Math.min(from.x, to.x)
   const maxX = Math.max(from.x, to.x)
   const minZ = Math.min(from.z, to.z)
   const maxZ = Math.max(from.z, to.z)
-  const intervals: [number, number][] = []
-  for (const rect of regions.open) {
-    if (rect.x1 < minX || rect.x0 > maxX || rect.z1 < minZ || rect.z0 > maxZ) continue
-    const interval = segmentRectInterval(from, to, rect)
-    if (interval) intervals.push(interval)
+  const dx = to.x - from.x
+  const dz = to.z - from.z
+  const list = regions.open
+  if (intervalStart.length < list.length) {
+    intervalStart = new Float64Array(list.length)
+    intervalEnd = new Float64Array(list.length)
   }
-  intervals.sort((a, b) => a[0] - b[0])
+  let count = 0
+  for (let i = 0; i < list.length; i++) {
+    const rect = list[i]
+    if (rect.x1 < minX || rect.x0 > maxX || rect.z1 < minZ || rect.z0 > maxZ) continue
+    let t0 = 0
+    let t1 = 1
+    if (dx < -1e-9 || dx > 1e-9) {
+      const a = (rect.x0 - from.x) / dx
+      const b = (rect.x1 - from.x) / dx
+      t0 = Math.max(t0, Math.min(a, b))
+      t1 = Math.min(t1, Math.max(a, b))
+    } else if (from.x < rect.x0 || from.x > rect.x1) continue
+    if (dz < -1e-9 || dz > 1e-9) {
+      const a = (rect.z0 - from.z) / dz
+      const b = (rect.z1 - from.z) / dz
+      t0 = Math.max(t0, Math.min(a, b))
+      t1 = Math.min(t1, Math.max(a, b))
+    } else if (from.z < rect.z0 || from.z > rect.z1) continue
+    if (t0 > t1) continue
+    intervalStart[count] = t0
+    intervalEnd[count] = t1
+    count++
+  }
   let covered = 0
-  for (const [t0, t1] of intervals) {
-    if (t0 > covered + 1e-6) return false
-    covered = Math.max(covered, t1)
+  for (;;) {
+    let reach = covered
+    for (let i = 0; i < count; i++) {
+      if (intervalStart[i] > covered + 1e-6) continue
+      if (intervalEnd[i] > reach) reach = intervalEnd[i]
+    }
+    if (reach <= covered) return covered >= 1 - 1e-6
+    covered = reach
     if (covered >= 1 - 1e-6) return true
   }
-  return false
 }
 
 // Centres of every pairwise overlap between walkable regions. Region junctions
@@ -720,6 +755,25 @@ const regionPortals: Point[] = (() => {
   return portals
 })()
 
+// The portal nodes depend only on the walkable regions and the solids, and the
+// solids change with setFestivalCrane() alone: snap them once instead of
+// re-snapping every portal on every leg of every route.
+let portalNodeCache: Point[] | undefined
+
+function portalNodes(): Point[] {
+  if (!portalNodeCache) {
+    const nodes: Point[] = []
+    for (const portal of regionPortals) {
+      // No rect filter here: portals outside the leg bounding box still anchor
+      // detours, and region coverage in clear() rejects any hop off the ground.
+      const point = constrain({ x: portal.x, z: portal.z }, true)
+      if (point.x === portal.x && point.z === portal.z) nodes.push(point)
+    }
+    portalNodeCache = nodes
+  }
+  return portalNodeCache
+}
+
 // Shortest visible path around the expanded obstacle corners within either walkable rectangle.
 function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
   const padding = playerRadius + 0.035
@@ -731,52 +785,66 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
     const maxX = Math.max(a.x, b.x) + playerRadius
     const minZ = Math.min(a.z, b.z) - playerRadius
     const maxZ = Math.max(a.z, b.z) + playerRadius
-    return obstacles.every((obstacle) =>
-      obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ ||
-      !segmentHits(a, { x: b.x - a.x, z: b.z - a.z }, obstacle, playerRadius - 0.001))
+    const deltaX = b.x - a.x
+    const deltaZ = b.z - a.z
+    for (let i = 0; i < obstacles.length; i++) {
+      const obstacle = obstacles[i]
+      if (obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ) continue
+      const hit = segmentHits(a, { x: deltaX, z: deltaZ }, obstacle, playerRadius - 0.001)
+      // A leg that starts inside the halo reports 0, and 0 has always read as
+      // clear here: a player wedged against furniture keeps a way out instead of
+      // being told there is no route at all. Keep the escape.
+      if (hit !== undefined && hit !== 0) return false
+    }
+    return true
   }
   if (clear(from, to)) return [to]
 
-  const nodes = [from, to]
-  for (const b of obstacles) {
-    for (const x of [b.x0 - padding, b.x1 + padding]) {
-      for (const z of [b.z0 - padding, b.z1 + padding]) {
-        if (x < rect.x0 || x > rect.x1 || z < rect.z0 || z > rect.z1) continue
+  const nodes: Point[] = [from, to]
+  for (let i = 0; i < obstacles.length; i++) {
+    const b = obstacles[i]
+    for (let sx = 0; sx < 2; sx++) {
+      const x = sx === 0 ? b.x0 - padding : b.x1 + padding
+      if (x < rect.x0 || x > rect.x1) continue
+      for (let sz = 0; sz < 2; sz++) {
+        const z = sz === 0 ? b.z0 - padding : b.z1 + padding
+        if (z < rect.z0 || z > rect.z1) continue
         const point = constrain({ x, z }, true)
         if (point.x === x && point.z === z) nodes.push(point)
       }
     }
   }
-  for (const portal of regionPortals) {
-    // No rect filter here: portals outside the leg bounding box still anchor
-    // detours, and region coverage in clear() rejects any hop off the ground.
-    const point = constrain({ x: portal.x, z: portal.z }, true)
-    if (point.x === portal.x && point.z === portal.z) nodes.push(point)
-  }
-  const distances = nodes.map(() => Infinity)
+  const portals = portalNodes()
+  for (let i = 0; i < portals.length; i++) nodes.push(portals[i])
+
+  const total = nodes.length
+  const distances = new Float64Array(total).fill(Infinity)
   distances[0] = 0
-  const previous = nodes.map(() => 0)
-  const visited = new Set<number>()
-  while (visited.size < nodes.length) {
+  const previous = new Int32Array(total)
+  const visited = new Uint8Array(total)
+  let settled = 0
+  while (settled < total) {
     let current = -1
     let best = Infinity
-    distances.forEach((distance, i) => {
-      if (distance < best && !visited.has(i)) {
+    for (let i = 0; i < total; i++) {
+      if (visited[i] === 0 && distances[i] < best) {
         current = i
-        best = distance
+        best = distances[i]
       }
-    })
+    }
     if (current < 0) return []
     if (current === 1) break
-    visited.add(current)
-    nodes.forEach((node, i) => {
-      if (visited.has(i)) return
-      const a = nodes[current]
+    visited[current] = 1
+    settled++
+    const a = nodes[current]
+    for (let i = 0; i < total; i++) {
+      if (visited[i] !== 0) continue
+      const node = nodes[i]
       const distance = best + Math.hypot(node.x - a.x, node.z - a.z)
-      if (distance >= distances[i] || !clear(a, node)) return
+      if (distance >= distances[i] || !clear(a, node)) continue
       distances[i] = distance
       previous[i] = current
-    })
+    }
   }
   const path = [to]
   for (let index = previous[1]; index !== 0; index = previous[index]) path.unshift(nodes[index])
@@ -785,10 +853,15 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
-  return routeWalkable(
+  const path = routeWalkable(
     constrain({ x: from.x, z: from.z }, true),
     constrain({ x: to.x, z: to.z }, true),
   )
+  // The legs reuse shared points: the two gate posts are module constants and
+  // the portal nodes are cached across calls. Hand out fresh waypoints so a
+  // caller that edits one cannot move the world for every later route.
+  for (let i = 0; i < path.length; i++) path[i] = { x: path[i].x, z: path[i].z }
+  return path
 }
 
 function routeWalkable(from: Point, to: Point): Point[] {

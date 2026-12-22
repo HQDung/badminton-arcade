@@ -4,11 +4,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
@@ -228,26 +226,4 @@ export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
     tex.vOffset = Math.sin(t * 1.4) * 0.08
   }
   return { texture: tex, update }
-}
-
-// Applies warm honey-gold emissive glow to all `lantern_core` materials on loaded Forma GLB models.
-export function boostLanternMaterials(meshes: readonly AbstractMesh[], nightFactor = 0) {
-  const warm = Color3.FromHexString('#ffca57')
-  const bright = Color3.FromHexString('#ffe282')
-  const emissive = Color3.Lerp(warm, bright, Math.max(0, Math.min(1, nightFactor))).scale(1.1 + nightFactor * 0.45)
-  const seen = new Set<unknown>()
-  for (const mesh of meshes) {
-    const mat = mesh.material
-    if (!mat || seen.has(mat)) continue
-    seen.add(mat)
-    if (!mat.name.toLowerCase().includes('lantern_core')) continue
-    if (mat instanceof PBRMaterial) {
-      mat.emissiveColor = emissive.clone()
-      mat.emissiveIntensity = 1.45 + nightFactor * 0.45
-      mat.unlit = false
-    } else if (mat instanceof StandardMaterial) {
-      mat.emissiveColor = emissive.clone()
-      mat.disableLighting = true
-    }
-  }
 }

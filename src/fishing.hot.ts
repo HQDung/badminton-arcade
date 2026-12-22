@@ -1044,7 +1044,11 @@ function finishCatch(run: FishingRun, fish: Fish) {
     run.event = null
     fish.readyAt = Infinity
     run.caught = null
+    const gripping = run.held
     resetLine(run)
+    // The finger that reeled the crab in is still on the rod: keep the hold so
+    // the rescue can tug without waiting for a press that cannot happen.
+    if (run.phase === 'rescue') run.held = gripping
     return
   }
   if (run.stage && isGiant(fish.kind)) {
@@ -1153,7 +1157,12 @@ function finishCatch(run: FishingRun, fish: Fish) {
   run.feedbackAt = run.motion
   run.caught = null
   run.phase = run.feedback === 'octopus' ? 'rescue' : isGiant(fish.kind) ? 'celebrate' : run.elapsed >= run.limit ? 'done' : 'aim'
+  const gripping = run.held
   resetLine(run)
+  // A lost lure hands the rod back to a player who never lifted their finger.
+  // Without the hold the tug loop never starts, because a fresh press needs the
+  // pointer to go up first and it is already down.
+  if (run.phase === 'rescue') run.held = gripping
 }
 
 function updateFight(run: FishingRun, delta: number) {
@@ -1477,8 +1486,10 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
         }
       } else run.rescueHoldMs = 0
     } else run.rescueHoldMs = 0
-    if (run.stage && run.tugs < tugGoal(run) && run.motion - run.feedbackAt >= stealMs + rescueMs) {
-      run.limit = Math.max(run.elapsed, run.limit - 3000)
+    if (run.tugs < tugGoal(run) && run.motion - run.feedbackAt >= stealMs + rescueMs) {
+      // The thief gives up and sprays ink. Adventure runs and free trips get the
+      // same deadline; without it a free trip can wait in 'rescue' forever.
+      run.limit = Math.max(run.elapsed, run.limit - (run.stage ? 3000 : 2000))
       run.phase = 'aim'
       run.feedback = null
       sprayInk(run)
