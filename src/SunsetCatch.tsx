@@ -1,3 +1,4 @@
+import { cancelFishingHold } from './fishingInput'
 import { preparationComplete } from './fishingPreparation'
 import lagoonAssetUrl from './assets/fishing/lagoon.glb?url'
 import voyageAssetUrl from './assets/fishing/voyage.glb?url'
@@ -53,7 +54,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExt
 import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist, tideStreakInfo } from './fishingRetention'
 import { nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, recordsEvent, spotWeather, weatherNames, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, hasRehookDecoy, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, rodX, stepFishingFrame, twinDecoyX, waterline, type FishingRun } from './fishing.hot'
-import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
+import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, formatWrongTargetMessage, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
 import { bossCelebrationText, fishAudio, grantsArcadeProgress, type AudioTimbre } from './fishPersonality'
 import { tensionPitch, projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
@@ -289,8 +290,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   function togglePause() {
     const resuming = frozen.current
     if (!resuming && holding.current === 'keyboard') keyBlockedRef.current = true
-    release()
-    run.held = false
+    cancelInput()
     setEndlessPauseConfirm(false)
     if (resuming) {
       if (endlessRef.current && !endlessRef.current.stopReason) {
@@ -504,6 +504,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     }, snap ?? adventureHudSnapshot(run, currentFishingLang()))
   }
 
+  function cancelInput() {
+    wipe.current.id = -1
+    holding.current = null
+    cancelFishingHold(run)
+    awaitFingerLiftRef.current = false
+    syncHudDom()
+  }
+
   function release() {
     wipe.current.id = -1
     holding.current = null
@@ -563,7 +571,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
 
   const menuOpen = useEffectEvent(() => choosing || collection || editing || Boolean(endlessPrep))
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (editing || endlessPrep || lifecycle.hidden || event.target instanceof HTMLSelectElement) return
+    if (editing || endlessPrep || lifecycle.hidden || (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)))) return
     if (event.code === 'Escape') {
       event.preventDefault()
       if (event.repeat) return
@@ -572,6 +580,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       else if (home) close()
       else if (resting || (endlessRef.current && !endlessRef.current.stopReason) || (view.started && view.phase !== 'done')) togglePause()
       else goHome()
+    } else if ((event.code === 'Digit1' || event.code === 'Digit2') && inGame && !resting) {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      event.preventDefault()
+      const index = event.code === 'Digit1' ? 0 : 1
+      if (readyRunRef.current !== run || frozen.current || !usePower(run, index)) return
+      setView(hud(run)); syncHudDom(); onSound('clean'); vibrate(15)
     } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && inGame && !resting && hasRehookDecoy(run) && run.voyage?.rehookUntil && run.motion >= run.voyage.landingAt!) {
       event.preventDefault()
       if (event.repeat) return
@@ -616,7 +630,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       awaitFingerLiftRef.current = false
       if (holding.current !== 'keyboard') return
     } else {
-      awaitFingerLiftRef.current = false
+      cancelInput()
+      if (event.type === 'blur' && inGame && view.started && run.phase !== 'done' && !frozen.current) togglePause()
+      return
     }
     release()
   })
@@ -1638,12 +1654,16 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : run.stage === 98 ? copy.hud.waveCount(!!view.remaining, v.side, v.progress - v.side)
     : run.stage === 67 && v.progress ? copy.hud.firstStreakSaved(run.combo) : ''
   const wrongTargetMsg = stage && !view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold')
-    ? (run.stage === 30 ? copy.hud.hookPinFirst
-      : stage.metric === 'perfect' ? copy.hud.caughtNeedPerfect
-      : run.stage === 35 ? copy.hud.caughtNeedLit
-      : run.stage === 78 || run.stage === 79 ? copy.hud.caughtNeedMarked
-      : stage.tool ? (stage.tool === 'pearl' && run.stage !== 46 ? copy.hud.caughtNeedPearlPerfect : copy.hud.caughtNeedTool(sunsetText(tools[stage.tool][0], activeLocale)))
-      : copy.hud.caughtWrongTarget(sunsetText(stage.goal, activeLocale)))
+    ? formatWrongTargetMessage({
+        stageNum: run.stage,
+        metric: stage.metric,
+        tool: stage.tool,
+        goalText: sunsetText(stage.goal, activeLocale),
+        toolName: stage.tool ? sunsetText(tools[stage.tool][0], activeLocale) : '',
+        pearlLit: view.remaining > 0,
+        hasFirstCatch: Boolean(v?.firstCatch),
+        hud: copy.hud,
+      })
     : ''
   const message = view.rehook ? rehookHint
     : view.stealing ? stage ? copy.rescue.stealingStage : copy.rescue.stealingArcade
@@ -1669,6 +1689,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : view.feedback === 'tool' && run.stage === 30 ? (run.voyage?.pins === 0
         ? copy.hud.lastPinActivated(Math.max(0, stage.target - pondCount(run)))
         : copy.feedback.currentStopped)
+    : view.feedback === 'tool' && run.stage === 74 ? copy.hud.moonLit
     : view.feedback === 'tool' ? sunsetText(tools[stage.tool!][1], activeLocale) + '!'
     : view.feedback === 'minnow' && stage?.coast?.species === 'Jellyfish' ? copy.feedback.photoCaptured
     : view.feedback === 'minnow' && run.stage === 30 && view.credited && stage ? formatStage30CatchMessage(
@@ -1748,7 +1769,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       const viewportH = window.innerHeight || canvas.current.clientHeight + layoutTop
       const sky = fishingShoreScale((canvas.current.clientHeight - 68) * pixel, 68 * pixel, viewportH > viewportW, Math.max(0, layoutTop) * pixel, viewportH * pixel)
       const fish = run.fish[0]
-      const hooked = tapBoss(run, (event.clientX - rect.left) * pixel - fish.x,
+      const hooked = tapBoss(run, (event.clientX - rect.left) * canvas.current.clientWidth / rect.width * pixel - fish.x,
         ((event.clientY - rect.top) * canvas.current.clientHeight / rect.height - 68) * pixel - projectY(fish.y, sky, run.waterScale),
         pixel * fishingSpriteScale(rect.width, rect.height))
       if (hooked) {
@@ -1802,6 +1823,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
 
   function pointerRelease(event: React.PointerEvent<HTMLElement>) {
+    if (event.type !== 'pointerup') {
+      if (holding.current === event.pointerId || wipe.current.id === event.pointerId) cancelInput()
+      return
+    }
     awaitFingerLiftRef.current = false
     if (wipe.current.id === event.pointerId) {
       wipe.current.id = -1

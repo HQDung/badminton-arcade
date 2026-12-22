@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { makeCourtAudio } from './audio'
 import { localeStorageKey, readLocale, type Locale } from './fishingI18n'
 import { loadCopy, localeLoaded } from './i18n'
-import { playablesSession, type Playables } from './fishingPlatform'
+import { combineFishingLifecycle, playablesSession, type Playables } from './fishingPlatform'
 import { fishingStore, webStorage, youtubeStorage } from './fishingSave'
 import { pondStages } from './pond.hot'
 import { Fishing } from './SunsetCatch'
@@ -43,7 +43,8 @@ async function start() {
   if (youtube && !sdk) throw new Error('YouTube SDK unavailable')
   sdk?.game.firstFrameReady()
   const session = sdk && playablesSession(sdk.system, audio.setMuted)
-  const lifecycle = session?.lifecycle ?? document
+  const combined = session && combineFishingLifecycle(session.lifecycle, document)
+  const lifecycle = combined?.lifecycle ?? document
   const storage = sdk
     ? youtubeStorage(sdk.game)
     : testConfig.testMode

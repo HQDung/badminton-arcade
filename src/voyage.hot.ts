@@ -3,6 +3,19 @@ import type { Fish, FishingRun } from './fishing.hot'
 import { tools, type Coast, type Tool } from './voyage'
 
 export const pinDuration = 6500
+export const pinWarnMs = 1000
+export const pearlWarnMs = 2000
+export const pinPeakThreshold = 0.7
+export const pinFishLayerY = 233
+
+export function isPinStage(stage: number) {
+  return stage === 30 || stage === 62 || stage === 86 || stage === 106
+}
+
+export function isPearlStage(stage: number) {
+  return stage === 46 || stage === 66 || stage === 74 || stage === 110
+}
+
 export type Voyage = {
   coast: Coast
   tool?: Tool
@@ -26,6 +39,18 @@ export type Voyage = {
   pinY?: number
   pinStartMs?: number
   pinTotalMs?: number
+  pinRejectAt?: number
+  pinRejectX?: number
+  pinRejectY?: number
+  pinDeflectAt?: number
+  pinDeflectX?: number
+  pinDeflectY?: number
+  pinDeflectDir?: number
+  pinDeflected?: boolean
+  pearlStartMs?: number
+  pearlTotalMs?: number
+  pearlX?: number
+  pearlY?: number
   errors: number
   rehookUntil: number
   landingAt?: number
@@ -44,6 +69,18 @@ export type Voyage = {
 
 export function active(v: Voyage, time: number) {
   return v.until > time || v.charges > 0 || v.powered
+}
+
+export function isPinActive(run: FishingRun, time = run.motion) {
+  return run.voyage?.tool === 'pin' && run.voyage.until > time
+}
+
+export function isPinPeak(stage: number, time: number) {
+  return Math.abs(current(stage, time)) >= pinPeakThreshold
+}
+
+export function isPearlLit(run: FishingRun, time = run.motion) {
+  return run.voyage?.tool === 'pearl' && run.voyage.until > time
 }
 
 export function current(stage: number, t: number) {
@@ -202,7 +239,13 @@ export function useTool(run: FishingRun, item: Fish) {
     if (t >= previousExpiry) v.firstCatch = undefined
     else v.until = previousExpiry
   }
-  if (run.stage === 86 && Math.abs(current(run.stage, t)) < 0.7) v.until = previousExpiry
+  const pinActivated = run.stage !== 86 || Math.abs(current(run.stage, t)) >= pinPeakThreshold
+  if (run.stage === 86 && !pinActivated) {
+    v.until = previousExpiry
+    v.pinRejectAt = t
+    v.pinRejectX = item.x
+    v.pinRejectY = item.y
+  }
   if (tool === 'knot') v.progress = run.combo
   if (tool === 'orb' || tool === 'key') {
     let gate = item.x < 320 ? 0 : 1
@@ -236,12 +279,19 @@ export function useTool(run: FishingRun, item: Fish) {
     }
   }
   if (run.stage === 62) v.pinStart = v.progress
-  if (run.stage === 30) {
-    v.pins--
+  if (run.stage === 30) v.pins--
+  if (isPinStage(run.stage) && pinActivated) {
     v.pinX = Math.max(48, Math.min(592, item.x))
     v.pinY = item.y
     v.pinStartMs = t
     v.pinTotalMs = duration
+    v.pinRejectAt = undefined
+  }
+  if (isPearlStage(run.stage) && (run.stage !== 74 || t >= previousExpiry)) {
+    v.pearlStartMs = t
+    v.pearlTotalMs = duration
+    v.pearlX = Math.max(48, Math.min(592, item.x))
+    v.pearlY = item.y
   }
   item.readyAt = v.pins === 0 || v.marked ? Infinity : t + (run.stage === 30 ? duration : 2600)
   if (run.stage === 74 || run.stage === 86) item.readyAt = Math.max(item.readyAt, v.until)

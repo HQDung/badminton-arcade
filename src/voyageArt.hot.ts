@@ -4,9 +4,11 @@ import type { Lagoon } from './lagoon'
 import { voyageColumn } from './lagoon.hot'
 import type { Phase5aArt, Phase5aRegionKey } from './phase5aArt'
 import { fishingRadius, fightCycle, fishingFightCue, hasRehookDecoy, twinDecoyX, type Fish, type FishingRun } from './fishing.hot'
-import { missionSide, lanternCycleMs, lanternOpen, active, current, openTarget, swimX, wave } from './voyage.hot'
+import { missionSide, lanternCycleMs, lanternOpen, active, current, isPinPeak, isPinStage, openTarget, swimX, wave } from './voyage.hot'
 
 type Context = CanvasRenderingContext2D
+const nonPeakDash = [4, 4]
+const noDash: number[] = []
 
 function isPhase5aHabitat(habitat: string | undefined): habitat is Phase5aRegionKey {
   return habitat === 'volcanic' || habitat === 'clockwork' || habitat === 'mirage' || habitat === 'maelstrom' || habitat === 'starlight'
@@ -56,7 +58,7 @@ export function drawCoast(c: Context, actors: Lagoon | null, run: FishingRun, su
   const next = fighting ? upcomingPull(run) : 0
   const rest = fighting && fishingFightCue(run) === 'release'
   const flow = stage === 32 && run.phase === 'fight' ? (run.beats % 2 ? -1 : 1) : v.tool === 'pin' && v.until > t ? 0 : current(stage, t)
-  if (stage !== 30 && (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset' || habitat === 'clockwork')) {
+  if (!isPinStage(stage) && (stage >= 29 && stage <= 32 || stage >= 53 && stage <= 56 || stage >= 61 && stage <= 64 || stage === 67 || habitat === 'storm' || habitat === 'sunset' || habitat === 'clockwork')) {
     c.fillStyle = '#bcfaff88'
     for (let i = 0; i < 12; i++) {
       const x = (i * 131 + (reduced ? 0 : 46 * flow)) % 640
@@ -291,6 +293,8 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     c.fillStyle = v.until > t ? '#a5ffeb99' : '#fe846f'
     for (let i = -2; i <= 2; i++) c.fillRect(i * 5, -5 + i % 2 * 3, 3, 14)
   }
+  if (run.stage === 74 && v.firstCatch === f && !hooked) c.globalAlpha = 0.42
+  if (run.stage === 86 && f.tool === 'pin' && !isPinPeak(run.stage, t)) c.globalAlpha = 0.68
   if (!model && f.species === 'Hermit Crab' && !ready) {
     c.globalAlpha = 1
     c.fillStyle = '#994d42'; c.fillRect(-7,-4,14,10)
@@ -311,6 +315,24 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     if ((run.stage === 44 || run.stage === 104) && cue === 'release') frame = Math.floor((t - run.beatAt) / 130) % 2
     drawModel(c, source as HTMLCanvasElement, column, row, frame, 0, 0, phase5aFallback, row5a, comp5a)
   }
+  if (run.stage === 74 && v.firstCatch === f && !hooked) {
+    c.globalAlpha = 1
+    c.fillStyle = '#153a4d'
+    c.strokeStyle = '#9ee8d8'
+    c.lineWidth = 1.5
+    c.beginPath()
+    c.arc(0, -17, 7, 0, Math.PI * 2)
+    c.fill()
+    c.stroke()
+    c.strokeStyle = '#a4ffcf'
+    c.lineWidth = 2
+    c.beginPath()
+    c.moveTo(-3.5, -17)
+    c.lineTo(-1, -14.5)
+    c.lineTo(4, -19.5)
+    c.stroke()
+  }
+  if (run.stage === 86 && f.tool === 'pin') c.globalAlpha = 1
   // Mark special mission credit only. Ordinary availability uses the blocked badge below.
   if (!hooked && !boss && !f.tool && ready && (
     run.stage === 66 || run.stage === 73 || run.stage === 75 || (f.luredUntil ?? 0) > t ||
@@ -335,12 +357,32 @@ export function drawVoyageActor(c: Context, actors: Lagoon | null, atlas: HTMLCa
     }
     c.stroke()
   }
-  if (f.tool === 'pin' && run.stage === 86 && Math.abs(current(run.stage, t)) >= 0.7) {
-    c.strokeStyle = '#ffe577'
-    c.lineWidth = 2
-    c.beginPath()
-    c.arc(0, 0, 17, 0, Math.PI * 2)
-    c.stroke()
+  if (f.tool === 'pin' && run.stage === 86) {
+    if (isPinPeak(run.stage, t)) {
+      const pulse = reduced ? 0 : Math.sin(t / 90) * 2
+      c.strokeStyle = '#fff59c'
+      c.lineWidth = 2.6
+      c.beginPath()
+      c.arc(0, 0, 17 + pulse, 0, Math.PI * 2)
+      c.stroke()
+      c.strokeStyle = '#ffdf5e'
+      c.lineWidth = 1.8
+      for (let r = 0; r < 4; r++) {
+        const a = r * Math.PI / 2 + Math.PI / 4
+        c.beginPath()
+        c.moveTo(Math.cos(a) * 19, Math.sin(a) * 19)
+        c.lineTo(Math.cos(a) * (24 + pulse), Math.sin(a) * (24 + pulse))
+        c.stroke()
+      }
+    } else {
+      c.strokeStyle = '#8cb6d9aa'
+      c.lineWidth = 1.4
+      c.setLineDash(nonPeakDash)
+      c.beginPath()
+      c.arc(0, 0, 15, 0, Math.PI * 2)
+      c.stroke()
+      c.setLineDash(noDash)
+    }
   }
   if (!hooked && (run.stage === 50 && f.tool || run.stage === 70 && f.tool)) {
     const left = f.x < 320

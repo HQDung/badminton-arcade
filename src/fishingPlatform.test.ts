@@ -30,3 +30,13 @@ it('respects host mute, player mute and pause independently', () => {
   session.dispose()
   expect(unsubscribe).toHaveBeenCalledTimes(3)
 })
+
+it('requires both document and platform pause owners to resume', async()=>{
+ const {combineFishingLifecycle}=await import('./fishingPlatform')
+ const a=Object.assign(new EventTarget(),{hidden:false}),b=Object.assign(new EventTarget(),{hidden:false})
+ const combined=combineFishingLifecycle(a,b)
+ a.hidden=true;a.dispatchEvent(new Event('visibilitychange'));b.hidden=true;b.dispatchEvent(new Event('visibilitychange'))
+ a.hidden=false;a.dispatchEvent(new Event('visibilitychange'));expect(combined.lifecycle.hidden).toBe(true)
+ b.hidden=false;b.dispatchEvent(new Event('visibilitychange'));expect(combined.lifecycle.hidden).toBe(false)
+ combined.dispose()
+})
