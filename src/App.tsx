@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
-import { MenuSheet, type MenuTab } from './MenuSheet'
+import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
-import { GtaWheel } from './GtaWheelOverlay'
 import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaFeed } from './GtaFeedHud'
 import { feedDurationMs, inferFeedTone, nextFeedExpiryMs, pruneExpiredFeed, pushFeedItem, type GtaFeedItem, type GtaFeedTone } from './gtaFeed'
@@ -12,7 +11,6 @@ import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlocking
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
-import { CourtPane } from './CourtPane'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
 import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
@@ -31,8 +29,6 @@ import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
-import { StampsSheet } from './StampsSheet'
-import { CharacterStudio } from './CharacterStudio'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
@@ -43,8 +39,7 @@ import {
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
-import { RaceHud, type RaceHudState } from './RaceHud'
-import { RaceEntrySheet } from './RaceEntrySheet'
+import type { RaceHudState } from './RaceHud'
 import type { RaceResult } from './city'
 import {
   buyChairPart, checkDailyChallenge, createCupStandings, cupOverallPlace, dailyChallengeFor,
@@ -217,6 +212,36 @@ const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default
 const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
 const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
 const loadFishing = () => import('./SunsetCatch').then((module) => ({ default: module.Fishing }))
+// The same rule covers the panels a tap opens: menu, stamps, studio, wheel,
+// race sheet and race HUD. None of them can appear on the first frame, so none
+// of them belongs in the startup download. They are fetched in one idle slot
+// once the lobby is playable, so the first tap still finds them ready.
+const loadMenuSheet = () => import('./MenuSheet').then((module) => ({ default: module.MenuSheet }))
+const loadStampsSheet = () => import('./StampsSheet').then((module) => ({ default: module.StampsSheet }))
+const loadCharacterStudio = () => import('./CharacterStudio').then((module) => ({ default: module.CharacterStudio }))
+const loadGtaWheel = () => import('./GtaWheelOverlay').then((module) => ({ default: module.GtaWheel }))
+const loadRaceHud = () => import('./RaceHud').then((module) => ({ default: module.RaceHud }))
+const loadRaceEntrySheet = () => import('./RaceEntrySheet').then((module) => ({ default: module.RaceEntrySheet }))
+
+let screensWarmed = false
+// Called once the player can move: warm the tapped panels during the first idle
+// slot so the startup download stays lean without costing a tap a round trip.
+function warmDeferredScreens() {
+  if (screensWarmed) return
+  screensWarmed = true
+  const load = () => {
+    void Promise.all([
+      loadMenuSheet(), loadStampsSheet(), loadCharacterStudio(), loadGtaWheel(), loadRaceHud(), loadRaceEntrySheet(),
+    ]).catch(() => {
+      // A failed warmup is not a failure: LazyChunk retries it on the tap.
+    })
+  }
+  const idle = (globalThis as {
+    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
+  }).requestIdleCallback
+  if (typeof idle === 'function') idle(load, { timeout: 3000 })
+  else window.setTimeout(load, 600)
+}
 
 export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One stored choice drives every dictionary lookup below, so a screen never
@@ -565,6 +590,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         if (gripRef.current === 'lilac') game.setGripColor(lilacGrip)
         game.returnToHall('outside')
         setPhase('walking')
+        // The player can move now: fetch the tapped panels in an idle slot.
+        warmDeferredScreens()
         if (catchPreview) {
           setTrip({ id: 'goto', label: text.lobby.fishingSpot, target: fishingSpot })
           game.walkToFishing(arrived => {
@@ -2565,14 +2592,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           text={text}
         />
         {chrome.overlay === 'wheel' && (
-          <GtaWheel
-            player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}
-            quest={cityQuest}
-            stamps={stampBook}
-            onSelect={pickWheelSlice}
-            onClose={() => setWheelOpen(false)}
-            text={text}
-          />
+          <LazyChunk load={loadGtaWheel} text={text}>
+            {(Wheel) => <Wheel
+              player={controller.current?.getPlayerPosition() ?? { x: 0, z: 32 }}
+              quest={cityQuest}
+              stamps={stampBook}
+              onSelect={pickWheelSlice}
+              onClose={() => setWheelOpen(false)}
+              text={text}
+            />}
+          </LazyChunk>
         )}
         {chrome.racing && (
           <>
@@ -2590,40 +2619,44 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 </div>
               </div>
             )}
-            <RaceHud
-              text={text}
-              hud={raceHud}
-              hint={!desktop && raceHintSeen < 2 && !raceHintTouched}
-              xu={wallet.xu}
-              delta={coinDelta}
-              playerColor={playerRaceColor}
-              onPause={openGameMenu}
-              onUseItem={() => controller.current?.useRaceItem?.()}
-              onSkipFlyover={() => controller.current?.skipRaceFlyover?.()}
-              onRearView={(down) => controller.current?.setRaceRearView?.(down)}
-            />
+            <LazyChunk load={loadRaceHud} text={text}>
+              {(Hud) => <Hud
+                text={text}
+                hud={raceHud}
+                hint={!desktop && raceHintSeen < 2 && !raceHintTouched}
+                xu={wallet.xu}
+                delta={coinDelta}
+                playerColor={playerRaceColor}
+                onPause={openGameMenu}
+                onUseItem={() => controller.current?.useRaceItem?.()}
+                onSkipFlyover={() => controller.current?.skipRaceFlyover?.()}
+                onRearView={(down) => controller.current?.setRaceRearView?.(down)}
+              />}
+            </LazyChunk>
           </>
         )}
         {chrome.overlay === 'raceEntry' && (
-          <RaceEntrySheet
-            open
-            text={text}
-            xu={wallet.xu}
-            mode={raceMode}
-            prefs={racePrefs}
-            progress={raceProgress}
-            best={parseBestTime(readSetting(grandPrixBestKey))}
-            ghostSeconds={raceGhost?.seconds ?? null}
-            cupStandings={cupStandings}
-            daily={dailyChallenge}
-            dailyState={raceDailyState}
-            parts={raceParts}
-            onModeChange={(m) => { setRaceMode(m); if (m === 'cup') setCupStandings(createCupStandings(6)) }}
-            onPrefsChange={updateRacePrefs}
-            onBuyOrEquipPart={handleBuyOrEquipPart}
-            onStart={() => startGrandPrix()}
-            onClose={() => setRaceEntryOpen(false)}
-          />
+          <LazyChunk load={loadRaceEntrySheet} text={text}>
+            {(RaceEntry) => <RaceEntry
+              open
+              text={text}
+              xu={wallet.xu}
+              mode={raceMode}
+              prefs={racePrefs}
+              progress={raceProgress}
+              best={parseBestTime(readSetting(grandPrixBestKey))}
+              ghostSeconds={raceGhost?.seconds ?? null}
+              cupStandings={cupStandings}
+              daily={dailyChallenge}
+              dailyState={raceDailyState}
+              parts={raceParts}
+              onModeChange={(m) => { setRaceMode(m); if (m === 'cup') setCupStandings(createCupStandings(6)) }}
+              onPrefsChange={updateRacePrefs}
+              onBuyOrEquipPart={handleBuyOrEquipPart}
+              onStart={() => startGrandPrix()}
+              onClose={() => setRaceEntryOpen(false)}
+            />}
+          </LazyChunk>
         )}
         {chrome.overlay === 'nursing' && (
           <Sheet open onClose={() => setNursingOpen(false)} title={text.nursing.title} closeLabel={text.nursing.aria}>
@@ -2812,7 +2845,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </Sheet>
         )}
         {chrome.overlay === 'stamps' && (
-          <StampsSheet book={stampBook} text={text} onClose={() => setStampsOpen(false)} />
+          <LazyChunk load={loadStampsSheet} text={text}>
+            {(Stamps) => <Stamps book={stampBook} text={text} onClose={() => setStampsOpen(false)} />}
+          </LazyChunk>
         )}
         {chrome.overlay === 'onboard' && (
           <Sheet open onClose={finishOnboard} title={text.onboard.title} closeLabel={text.onboard.start} placement="center" className="onboard-sheet">
@@ -2835,84 +2870,86 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </Sheet>
         )}
         {menuVisible && (
-          <MenuSheet
-            open
-            tabs={menuTabs}
-            tab={menuTabShown}
-            onTab={pickMenuTab}
-            onClose={closeMenuSheet}
-            onBack={closeTopSheet}
-            onResume={resumeMenu}
-            xu={wallet.xu}
-            stampsCount={{ earned: stampBook.collected.length, total: stampIds.length }}
-            text={text}
-            court={{
-              step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
-              roomCode: courtMenu.roomCode,
-              pvpStatus: courtMenu.pvpStatus,
-              pvpMessage: courtMenu.pvpMessage ? pvpMessageText(courtMenu.pvpMessage, text) : '',
-              onRoomCode: (roomCode) => setCourtMenu((prev) => ({ ...prev, roomCode, pvpStatus: 'idle' })),
-              place: onDeck ? 'deck' : inHall ? 'gate' : 'far',
-              onQuickPlay: quickPlayFromSheet,
-              onChallenge: challengeAtGate,
-              onBruno: () => playAtCourt('bruno'),
-              onEnterCourt: goToCourtGate,
-              onShipCourt: goToShipCourt,
-              onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
-              onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
-              onLeaveRoom: leavePvpRoom,
-              onCreateRoom: () => void requestCreateRoom(),
-              onJoinRoom: () => void requestJoinRoom(),
-              onCopyInvite: () => void copyInviteLink(),
-              onToggleReady: togglePvpReady,
-              pvp: {
-                active: pvp.active,
-                roomCode: pvp.roomCode,
-                role: pvp.role,
-                roomState: pvp.roomState,
-                players: pvp.players,
-                copied: pvp.copied,
-              },
-              brunoOpen,
-              bestStreak,
-              bestScore,
-            }}
-            city={{
-              player: () => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 },
-              quest: cityQuest,
-              onGo: (place) => { closeMenuSheet(); goToPlace(place) },
-              onCourt: goToCourtGate,
-              onArcade: () => { pickMenuTab('arcade') },
-              onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
-              stamps: stampBook,
-              onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
-            }}
-            arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage } : undefined}
-            settings={{
-              onlineNote: pvp.active && phase === 'playing',
-              movement,
-              onMovement: toggleMovement,
-              muted,
-              onAudio: toggleAudio,
-              reduced,
-              systemReduced,
-              onMotion: toggleMotion,
-              fullscreen,
-              fullscreenBlocked,
-              fullscreenLabel: fullscreenLabel(fullscreen, text),
-              fullscreenMessage: fullscreenMessage(fullscreen, fullscreenBlocked, text),
-              onFullscreen: () => void toggleFullscreen(),
-              locale,
-              localeName: localeNames[locale],
-              onLocale: toggleLocale,
-              onStudio: openStudio,
-              onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
-              keys,
-              onKeys: (value) => { setKeys(value); save('controls.v1', value) },
-              hidden: arcade?.hidden ?? false,
-              onHidden: (on) => arcade?.setHidden(on),
-            }}
-          />
+          <LazyChunk load={loadMenuSheet} text={text}>
+            {(Menu) => <Menu
+              open
+              tabs={menuTabs}
+              tab={menuTabShown}
+              onTab={pickMenuTab}
+              onClose={closeMenuSheet}
+              onBack={closeTopSheet}
+              onResume={resumeMenu}
+              xu={wallet.xu}
+              stampsCount={{ earned: stampBook.collected.length, total: stampIds.length }}
+              text={text}
+              court={{
+                step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
+                roomCode: courtMenu.roomCode,
+                pvpStatus: courtMenu.pvpStatus,
+                pvpMessage: courtMenu.pvpMessage ? pvpMessageText(courtMenu.pvpMessage, text) : '',
+                onRoomCode: (roomCode) => setCourtMenu((prev) => ({ ...prev, roomCode, pvpStatus: 'idle' })),
+                place: onDeck ? 'deck' : inHall ? 'gate' : 'far',
+                onQuickPlay: quickPlayFromSheet,
+                onChallenge: challengeAtGate,
+                onBruno: () => playAtCourt('bruno'),
+                onEnterCourt: goToCourtGate,
+                onShipCourt: goToShipCourt,
+                onPvp: () => setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' })),
+                onBackMode: () => setCourtMenu((prev) => ({ ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' })),
+                onLeaveRoom: leavePvpRoom,
+                onCreateRoom: () => void requestCreateRoom(),
+                onJoinRoom: () => void requestJoinRoom(),
+                onCopyInvite: () => void copyInviteLink(),
+                onToggleReady: togglePvpReady,
+                pvp: {
+                  active: pvp.active,
+                  roomCode: pvp.roomCode,
+                  role: pvp.role,
+                  roomState: pvp.roomState,
+                  players: pvp.players,
+                  copied: pvp.copied,
+                },
+                brunoOpen,
+                bestStreak,
+                bestScore,
+              }}
+              city={{
+                player: () => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 },
+                quest: cityQuest,
+                onGo: (place) => { closeMenuSheet(); goToPlace(place) },
+                onCourt: goToCourtGate,
+                onArcade: () => { pickMenuTab('arcade') },
+                onBoard: () => { closeMenuSheet(); setCityOverlay('board') },
+                stamps: stampBook,
+                onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
+              }}
+              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage } : undefined}
+              settings={{
+                onlineNote: pvp.active && phase === 'playing',
+                movement,
+                onMovement: toggleMovement,
+                muted,
+                onAudio: toggleAudio,
+                reduced,
+                systemReduced,
+                onMotion: toggleMotion,
+                fullscreen,
+                fullscreenBlocked,
+                fullscreenLabel: fullscreenLabel(fullscreen, text),
+                fullscreenMessage: fullscreenMessage(fullscreen, fullscreenBlocked, text),
+                onFullscreen: () => void toggleFullscreen(),
+                locale,
+                localeName: localeNames[locale],
+                onLocale: toggleLocale,
+                onStudio: openStudio,
+                onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
+                keys,
+                onKeys: (value) => { setKeys(value); save('controls.v1', value) },
+                hidden: arcade?.hidden ?? false,
+                onHidden: (on) => arcade?.setHidden(on),
+              }}
+            />}
+          </LazyChunk>
         )}
       </section>
 
@@ -2933,7 +2970,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           text={text} onAction={arcadeOnAction} onOpenArcade={arcadeOnOpen} onView={setArcadeView} />}
       </LazyChunk>
     )}
-    {studioOpen && <CharacterStudio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+    {studioOpen && (
+      <LazyChunk load={loadCharacterStudio} text={text}>
+        {(Studio) => <Studio saved={appearance} reduced={reduced} text={text} onSave={saveAppearance} onCancel={closeStudio} />}
+      </LazyChunk>
+    )}
     {arcade && (
       <LazyChunk load={loadArcadeNotice} text={text}>
         {(ArcadeNotice) => <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />}
