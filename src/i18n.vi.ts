@@ -10,6 +10,7 @@ export const vi: Copy = {
   chunk: {
     failed: 'Phần này của trò chơi chưa tải được. Kiểm tra kết nối rồi thử lại.',
     retry: 'Thử lại',
+    dismiss: 'Về lại trò chơi',
   },
 
   lane: { left: 'trái', right: 'phải', center: 'giữa' },

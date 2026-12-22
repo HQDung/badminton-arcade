@@ -52,6 +52,7 @@ const en = {
   chunk: {
     failed: 'This part of the game did not load. Check your connection, then try again.',
     retry: 'Retry',
+    dismiss: 'Back to the game',
   },
 
   lane: { left: 'left', right: 'right', center: 'center' } as Record<Lane, string>,

@@ -538,11 +538,28 @@ export function sectorCheckpoints(points: readonly TrackPoint[] = grandPrixPath,
 }
 
 // Which sector a wrapped arc distance is in, for lap/sector timing.
+//
+// A checkpoint's own distance must report its own sector, and it does not
+// survive plain arithmetic: `at` is length * sector / sectors, so
+// (at / length) * sectors lands a fraction of an ulp under the whole number
+// (384.70681911595854 on a 769.41 m lap reads back as sector 0 of 2), and the
+// ((s % length) + length) % length wrap spends another two bits of the same
+// precision every time it runs, even for an s already inside the lap. Every
+// sector boundary was therefore timed one sector late. Wrap without touching
+// an in-range s, then treat a distance within `boundaryEpsilon` sectors of a
+// boundary as sitting on it. The epsilon is a billionth of a sector (under a
+// micrometre of arc here), far below the 0.25 m the track is sampled at.
+// A non-finite distance reads as the start line rather than poisoning the HUD
+// index, and `sectors = 0` still answers -1 (pinned by invariants.test.ts C17).
 export function sectorAt(s: number, points: readonly TrackPoint[] = grandPrixPath, sectors = 1): number {
   const length = trackLength(points)
   if (length <= 0) return 0
-  const wrapped = ((s % length) + length) % length
-  return Math.min(sectors - 1, Math.floor((wrapped / length) * sectors))
+  const wrapped = Number.isFinite(s) ? (s >= 0 && s < length ? s : ((s % length) + length) % length) : 0
+  const scaled = (wrapped / length) * sectors
+  const nearest = Math.round(scaled)
+  const boundaryEpsilon = 1e-9
+  const index = Math.abs(scaled - nearest) < boundaryEpsilon ? nearest : Math.floor(scaled)
+  return Math.min(sectors - 1, index)
 }
 
 // Speed multiplier from a height change over one step: downhill is faster,

@@ -2,7 +2,7 @@ import type { Gear } from './fishingRods'
 import { fishPersonality } from './fishPersonality'
 import { awardComboPower, powerAvailable, takePower, swimTime, type Power, type Slot } from './fishingPowers.hot'
 import { needsRecast, preparePull, requiredPull, tickLine } from './voyageBoss.hot'
-import { active, bossSwimX, toolDuration, current, missionSide, openTarget, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
+import { active, bellStageX, bossSwimX, toolDuration, current, hasLuredFish, isBellStage, isFlagStage, isFloatStage, isKeyOrbStage, isKnotStage, isLensStage, isPinActive, isPinStage, isSinkerStage, missionSide, openTarget, pinFishLayerY, recordCatch, swimX, swimY, useTool, type Voyage } from './voyage.hot'
 import type { Tool } from './voyage'
 import { pondCount, pondStages, pondStars, tugGoal, pullCount } from './pond.hot'
 export const fishingWidth = 640
@@ -461,6 +461,7 @@ export function castFishing(run: FishingRun) {
   if (v) {
     v.powered = v.charges > 0 && v.tool !== 'knot'
     if (v.powered) v.charges--
+    v.pinDeflected = false
   }
   run.perfect = false
   run.reelSpeed = 0
@@ -609,6 +610,7 @@ function fishX(run: FishingRun, fish: Fish, motion: number) {
   if (fish.species) {
     if (fish.kind === 'grouper') return bossSwimX(run, fish, motion)
     const x = swimX(fish, motion)
+    if (isBellStage(run.stage)) return bellStageX(run.stage, fish, x, now, toolDuration(run, 'bell'))
     if ((fish.luredUntil ?? 0) > now) return rodX + (x - rodX) * 0.45
     if (fish.species === 'Salmon' || fish.species === 'Seahorse' || fish.species === 'Flying Fish' || fish.species === 'Gale Mackerel' || fish.species === 'Sun Skipper' || fish.species === 'Brass Boxfish' || run.stage === 67) {
       const v = run.voyage!
@@ -740,7 +742,9 @@ export function fishingAimTarget(run: FishingRun, delay = 0, perfectOnly = false
   const elapsed = run.elapsed + (run.started ? Math.max(0, wait - frozen) : 0)
   const vx = Math.sin(angle)
   const vy = Math.cos(angle)
-  const limit = Math.min((fishingHeight - 10 - rodY) / vy, 309 / Math.max(0.01, Math.abs(vx)))
+  const pinLocked = isPinStage(run.stage) && !isPinActive(run, start)
+  const rawLimit = Math.min((fishingHeight - 10 - rodY) / vy, 309 / Math.max(0.01, Math.abs(vx)))
+  const limit = pinLocked ? Math.min(rawLimit, (pinFishLayerY - rodY) / vy) : rawLimit
   const remaining = run.limit - elapsed + Math.max(0, frozen - wait)
   const stride = castStride(run)
   let first = Infinity
@@ -749,6 +753,7 @@ export function fishingAimTarget(run: FishingRun, delay = 0, perfectOnly = false
     const fish = run.fish[i]
     if (!unlocked(run, fish, start, elapsed) || (!run.stage && isGiant(fish.kind) && elapsed < 8000 && !run.count.minnow) ||
       (!run.stage && i === 7 && !run.lateSchool && elapsed < 30_000) || fish.readyAt > start) continue
+    if (pinLocked && !fish.tool && (fish.lane ?? fish.y) >= pinFishLayerY) continue
     const radius = hookRadius(run, fish, elapsed)
     const radiusY = radius / run.waterScale
     const lane = fish.lane ?? fish.y
@@ -1040,7 +1045,11 @@ function finishCatch(run: FishingRun, fish: Fish) {
     run.event = null
     fish.readyAt = Infinity
     run.caught = null
+    const gripping = run.held
     resetLine(run)
+    // The finger that reeled the crab in is still on the rod: keep the hold so
+    // the rescue can tug without waiting for a press that cannot happen.
+    if (run.phase === 'rescue') run.held = gripping
     return
   }
   if (run.stage && isGiant(fish.kind)) {
@@ -1120,7 +1129,28 @@ function finishCatch(run: FishingRun, fish: Fish) {
   const afterCount = run.stage ? pondCount(run) : 0
   if (run.stage && !fish.visitor && !isGiant(fish.kind) && !isDebris(fish.kind)) {
     run.lastCatchCredited = afterCount > beforeCount
-    if (!run.lastCatchCredited) run.statWrongTarget++
+    if (!run.lastCatchCredited) {
+      run.statWrongTarget++
+      const v = run.voyage
+      if (v && isFloatStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isKeyOrbStage(run.stage)) {
+        const locked = run.stage === 82
+          ? v.gates[0] <= run.motion && v.gates[1] <= run.motion
+          : !v.marked
+        if (locked) v.warnToolAt = run.motion
+      } else if (v && isBellStage(run.stage) && !hasLuredFish(run, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isLensStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isKnotStage(run.stage) && !v.charges && !v.saved) {
+        v.warnToolAt = run.motion
+      } else if (v && isSinkerStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      } else if (v && isFlagStage(run.stage) && !active(v, run.motion)) {
+        v.warnToolAt = run.motion
+      }
+    }
   } else {
     run.lastCatchCredited = true
   }
@@ -1134,6 +1164,9 @@ function finishCatch(run: FishingRun, fish: Fish) {
     }
   }
   fish.readyAt = fish.visitor ? Infinity : run.motion + (run.stage && ingredient ? 3300 : ingredient && run.elapsed < run.frenzyUntil ? 800 : catchTypes[fish.kind].rest)
+  if (run.stage === 74 && run.voyage?.firstCatch === fish) {
+    fish.readyAt = Math.max(fish.readyAt, run.voyage.until)
+  }
   fish.offset += 2.4
   fish.x = fishX(run, fish, run.motion)
   run.feedback = fish.kind
@@ -1149,7 +1182,12 @@ function finishCatch(run: FishingRun, fish: Fish) {
   run.feedbackAt = run.motion
   run.caught = null
   run.phase = run.feedback === 'octopus' ? 'rescue' : isGiant(fish.kind) ? 'celebrate' : run.elapsed >= run.limit ? 'done' : 'aim'
+  const gripping = run.held
   resetLine(run)
+  // A lost lure hands the rod back to a player who never lifted their finger.
+  // Without the hold the tug loop never starts, because a fresh press needs the
+  // pointer to go up first and it is already down.
+  if (run.phase === 'rescue') run.held = gripping
 }
 
 function updateFight(run: FishingRun, delta: number) {
@@ -1473,8 +1511,10 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
         }
       } else run.rescueHoldMs = 0
     } else run.rescueHoldMs = 0
-    if (run.stage && run.tugs < tugGoal(run) && run.motion - run.feedbackAt >= stealMs + rescueMs) {
-      run.limit = Math.max(run.elapsed, run.limit - 3000)
+    if (run.tugs < tugGoal(run) && run.motion - run.feedbackAt >= stealMs + rescueMs) {
+      // The thief gives up and sprays ink. Adventure runs and free trips get the
+      // same deadline; without it a free trip can wait in 'rescue' forever.
+      run.limit = Math.max(run.elapsed, run.limit - (run.stage ? 3000 : 2000))
       run.phase = 'aim'
       run.feedback = null
       sprayInk(run)
@@ -1536,6 +1576,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
 
   const sin = Math.sin(run.angle)
   const cos = Math.cos(run.angle)
+  const pinLocked = isPinStage(run.stage) && !isPinActive(run, run.motion)
   const out = casting ? Math.min(run.distance + castStride(run), (fishingHeight - 10 - rodY) / cos, 309 / Math.max(0.01, Math.abs(sin))) : run.distance
   if (casting && run.waterHitAt === -Infinity && rodY + out * cos >= waterline) {
     run.waterHitAt = run.motion
@@ -1572,6 +1613,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       fish.y += Math.max(-0.38, Math.min(0.38, targetY - fish.y))
     }
     if (casting && fish.readyAt === 0) {
+      if (pinLocked && !fish.tool && (fish.lane ?? fish.y) >= pinFishLayerY) continue
       const radius = hookRadius(run, fish, run.castElapsed)
       deepest = Math.max(deepest, fish.y + radius / run.waterScale)
       if (fish.species && !openTarget(run, fish, run.motion, fish.x)) continue
@@ -1715,14 +1757,25 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       if (isGiant(hooked.kind)) {
         startFight(run, hooked)
       } else run.phase = 'reel'
+    } else if (pinLocked && voyage && casting && rodY + out * cos >= pinFishLayerY) {
+      const deflectDist = Math.min(out, Math.max(0, (pinFishLayerY - rodY) / cos))
+      run.distance = deflectDist
+      voyage.pinDeflected = true
+      voyage.pinDeflectAt = run.motion
+      voyage.pinDeflectX = rodX + sin * deflectDist
+      voyage.pinDeflectY = rodY + cos * deflectDist
+      voyage.pinDeflectDir = current(run.stage, run.motion) >= 0 ? 1 : -1
+      voyage.powered = false
+      run.lastCatchCredited = false
+      run.phase = 'reel'
     } else {
       run.distance = out
-      if (!casting || rodY + out * cos >= deepest || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
+      if (!casting || (!pinLocked && rodY + out * cos >= deepest) || out * cos >= fishingHeight - 10 - rodY - 0.01 || out * Math.abs(sin) >= 308.99) run.phase = 'reel'
     }
   } else if (run.phase === 'reel') {
     const caught = run.caught
     const rodReel = adventureRodId(run) === 3 ? 1.18 : 1
-    let pull = (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
+    let pull = voyage?.pinDeflected ? 1.85 : (caught ? catchTypes[caught.kind].pull * (run.puffed ? 0.48 : 1) * (run.rod === 'motor' ? 1.25 : 1) : 0.92) * rodReel
     run.magnet = false
     if (run.stage) {
       // Ease into the return stroke. Larger catches fight against the reel.
@@ -1732,6 +1785,11 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
     run.distance = Math.max(0, run.distance - delta * (run.stage ? run.reelSpeed : pull) * (run.motion <= run.turboUntil ? 3 : run.elapsed < run.frenzyUntil ? 2 : 1))
     if (run.distance === 0) {
       if (run.feedback === 'armor') {
+        run.phase = run.elapsed >= run.limit ? 'done' : 'aim'
+      } else if (!caught && voyage?.pinDeflected) {
+        voyage.pinDeflected = false
+        run.recalled = false
+        run.missReason = null
         run.phase = run.elapsed >= run.limit ? 'done' : 'aim'
       } else {
         run.feedbackAt = run.motion

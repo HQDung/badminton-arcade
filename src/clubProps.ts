@@ -2,7 +2,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from './loadGlb'
-import { boostLanternMaterials } from './sunsetSky'
+import { boostLanternMaterials } from './lanternGlow'
 import { balconyOffset, plaza, scenery, type Point, type Rect } from './walkmap'
 
 const center = ({ x0, x1, z0, z1 }: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })

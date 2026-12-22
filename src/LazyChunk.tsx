@@ -17,6 +17,8 @@ export type ChunkLoader<P> = () => Promise<{ default: ComponentType<P> }>
 type ChunkBoundaryProps = {
   text: Copy
   onRetry: () => void
+  /** Present when the owner is an overlay that hid the rest of the game. */
+  onDismiss?: () => void
   children: ReactNode
 }
 
@@ -38,10 +40,17 @@ class ChunkBoundary extends Component<ChunkBoundaryProps, ChunkBoundaryState> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    // An overlay that failed to load has already hidden the controls it would
+    // have closed with (its close button, its Escape listener), so Retry alone
+    // would leave the player with no way back. Dismiss belongs to the owner.
+    const { text, onDismiss } = this.props
     return (
       <div className="chunk-error" role="alert">
-        <p>{this.props.text.chunk.failed}</p>
-        <button type="button" className="mode-secondary" onClick={this.retry}>{this.props.text.chunk.retry}</button>
+        <p>{text.chunk.failed}</p>
+        <button type="button" className="mode-secondary" onClick={this.retry}>{text.chunk.retry}</button>
+        {onDismiss && (
+          <button type="button" className="mode-secondary" onClick={onDismiss}>{text.chunk.dismiss}</button>
+        )}
       </div>
     )
   }
@@ -49,10 +58,12 @@ class ChunkBoundary extends Component<ChunkBoundaryProps, ChunkBoundaryState> {
 
 // Loaders are module-level constants, so the lazy component is built once per
 // section and replaced only by Retry.
-export function LazyChunk<P extends object>({ load, fallback = null, text, children }: {
+export function LazyChunk<P extends object>({ load, fallback = null, text, onDismiss, children }: {
   load: ChunkLoader<P>
   fallback?: ReactNode
   text: Copy
+  /** Closes the overlay this chunk renders, when it is one. */
+  onDismiss?: () => void
   /** Renders the current lazy component; a new one arrives after Retry. */
   children: (Chunk: ComponentType<P>) => ReactNode
 }) {
@@ -64,7 +75,7 @@ export function LazyChunk<P extends object>({ load, fallback = null, text, child
   }, [load])
   const Chunk = state.Component
   return (
-    <ChunkBoundary text={text} onRetry={retry}>
+    <ChunkBoundary text={text} onRetry={retry} onDismiss={onDismiss}>
       <Suspense fallback={fallback}>
         {children(Chunk)}
       </Suspense>
