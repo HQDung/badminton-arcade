@@ -16,8 +16,11 @@ import { cityEnterables, cityStops, nearbyCityStop, startOutside } from './walkm
 
 // The robot pathfinds 775 trips (ten anchors to every stop, both directions of
 // every stop-to-stop GPS line, every interior round trip, out of every doorway),
-// walks ~24k standable grid cells and roams 26 anchors. Well under the CI bar.
-const robotBudgetMs = 55_000
+// walks ~24k standable grid cells and roams 26 anchors. It takes ~15 s on an
+// idle machine, and vitest runs it beside the rest of the suite, so this bar is
+// deliberately generous: it catches a route() that has gone an order of
+// magnitude slower, not a busy laptop. The test timeout below is the hang guard.
+const robotBudgetMs = 180_000
 
 describe('robot walker', () => {
   it(

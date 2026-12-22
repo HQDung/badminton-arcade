@@ -669,9 +669,11 @@ function cityRoute(from: Point, to: Point): Point[] {
 
 // Scratch for the region intervals of one segment. route() asks this question
 // tens of thousands of times per solve, so the answer must not allocate or sort:
-// a segment touches at most one interval per walkable region.
-const intervalStart = new Float64Array(regions.open.length)
-const intervalEnd = new Float64Array(regions.open.length)
+// a segment touches at most one interval per walkable region. `regions` is
+// exported, so the scratch grows to match it rather than silently dropping the
+// intervals past a length it captured at load.
+let intervalStart = new Float64Array(0)
+let intervalEnd = new Float64Array(0)
 
 // True when every point of the segment from->to lies inside the union of the
 // walkable regions. Wall strips, rail lines and water gaps belong to no region,
@@ -681,6 +683,10 @@ const intervalEnd = new Float64Array(regions.open.length)
 // repeatedly taking the furthest end among the intervals that start inside it:
 // the same answer as sorting them and merging, without the sort.
 export function segmentOnWalkableGround(from: Point, to: Point): boolean {
+  // A position that is not a number describes no walk. The sorted version read
+  // it as a failed segment; a NaN component must not slip through as "the axis
+  // that does not move is inside".
+  if (!Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) return false
   const minX = Math.min(from.x, to.x)
   const maxX = Math.max(from.x, to.x)
   const minZ = Math.min(from.z, to.z)
@@ -688,6 +694,10 @@ export function segmentOnWalkableGround(from: Point, to: Point): boolean {
   const dx = to.x - from.x
   const dz = to.z - from.z
   const list = regions.open
+  if (intervalStart.length < list.length) {
+    intervalStart = new Float64Array(list.length)
+    intervalEnd = new Float64Array(list.length)
+  }
   let count = 0
   for (let i = 0; i < list.length; i++) {
     const rect = list[i]
@@ -780,7 +790,11 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
     for (let i = 0; i < obstacles.length; i++) {
       const obstacle = obstacles[i]
       if (obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ) continue
-      if (segmentHits(a, { x: deltaX, z: deltaZ }, obstacle, playerRadius - 0.001) !== undefined) return false
+      const hit = segmentHits(a, { x: deltaX, z: deltaZ }, obstacle, playerRadius - 0.001)
+      // A leg that starts inside the halo reports 0, and 0 has always read as
+      // clear here: a player wedged against furniture keeps a way out instead of
+      // being told there is no route at all. Keep the escape.
+      if (hit !== undefined && hit !== 0) return false
     }
     return true
   }
@@ -839,10 +853,15 @@ function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
 
 export function route(from: Point, to: Point, open: boolean): Point[] {
   if (!open) return [to]
-  return routeWalkable(
+  const path = routeWalkable(
     constrain({ x: from.x, z: from.z }, true),
     constrain({ x: to.x, z: to.z }, true),
   )
+  // The legs reuse shared points: the two gate posts are module constants and
+  // the portal nodes are cached across calls. Hand out fresh waypoints so a
+  // caller that edits one cannot move the world for every later route.
+  for (let i = 0; i < path.length; i++) path[i] = { x: path[i].x, z: path[i].z }
+  return path
 }
 
 function routeWalkable(from: Point, to: Point): Point[] {

@@ -106,12 +106,15 @@ describe('robot fishing: recovery and fail states', () => {
       run.held = held
       castFishing(run)
       let frames = 0
+      // The finger stays where the player left it: a held press is never
+      // re-pressed, because a real pointer cannot press while it is down.
+      // Re-assigning run.held here would undo the resetLine() the rescue
+      // depends on and hide the hang this test exists to catch.
       while (frames < 2000 && run.phase !== 'aim' && run.phase !== 'done') {
-        run.held = held
         stepFishingFrame(run, robotFrameMs)
         frames++
       }
-      expect(run.phase, `rescue never ended with held=${held}`).toBe('aim')
+      expect(run.phase, `rescue never ended with held=${held} after ${frames} frames`).toBe('aim')
       expect(castFishing(run), `aim refused a cast after the rescue (held=${held})`).toBe(true)
     }
   })

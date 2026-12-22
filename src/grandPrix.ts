@@ -550,7 +550,7 @@ export function sectorCheckpoints(points: readonly TrackPoint[] = grandPrixPath,
 // boundary as sitting on it. The epsilon is a billionth of a sector (under a
 // micrometre of arc here), far below the 0.25 m the track is sampled at.
 // A non-finite distance reads as the start line rather than poisoning the HUD
-// index; `sectors <= 0` still answers -1 (pinned by invariants.test.ts C17).
+// index, and `sectors = 0` still answers -1 (pinned by invariants.test.ts C17).
 export function sectorAt(s: number, points: readonly TrackPoint[] = grandPrixPath, sectors = 1): number {
   const length = trackLength(points)
   if (length <= 0) return 0
