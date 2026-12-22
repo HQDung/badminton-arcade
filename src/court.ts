@@ -520,16 +520,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const courtNow = () => courtClock.at(performance.now())
   let entrance: { started: number; lastStep: number; applause: boolean } | undefined
   let receiverTarget = 0
-  // The incoming contact the court renders, carried into the athlete's own root space.
-  const renderedContact = Vector3.Zero()
-  // The contact rally.ts renders for this feed, in the athlete's root space: a side lane is
-  // lane * 2.25 at 4.55 + depth, not the lane-less 0.78 / 4.55 a Feed alone describes.
-  function incomingTrack(state: RallyState) {
-    if (state.phase !== 'incoming') return undefined
-    const contact = incomingContact(state)
-    return renderedContact.set(contact.x - player.position.x, contact.y, contact.z - player.position.z)
-  }
-
   function depthTarget(now: number) {
     if (origin !== undefined && rallyMatch) {
       return autoDepthTarget(rallyMatch.state, now - origin)
@@ -843,8 +833,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     if (running) athlete.walk(receiverDistance, true, Math.abs(x) > Math.abs(z) ? Math.sign(x) : 0)
     else athlete.pose(state.phase === 'incoming' ? at - feed.contact : -1000, whiffing ? whiff : returned,
       whiffing ? whiffAge : age, whiffing ? undefined : strokeContact, !reducedMotion && state.phase === 'return' && state.fireSmash ? 'jump' : 'standing', feed,
-      firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : !reducedMotion && state.phase === 'incoming' ? readyDip(feed.start - at, at) : 0, whiffing, balance, isMissMood, clutchLunge,
-      incomingTrack(state))
+      firstServe ? smooth(Math.max(0, Math.min(1, (at - state.readyAt - 230) / 620))) : !reducedMotion && state.phase === 'incoming' ? readyDip(feed.start - at, at) : 0, whiffing, balance, isMissMood, clutchLunge)
     const lookX = (point.x - player.position.x) * 0.12
     const lookY = -(point.y - 1.55) * 0.14
     athlete.setExpression(isMissMood ? 'miss' : isFireMood ? 'fire' : 'normal', lookX, lookY, at, reducedMotion)

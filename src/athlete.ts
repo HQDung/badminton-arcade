@@ -35,19 +35,6 @@ export type RigSource = {
 }
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
-// A Feed carries no lane, so it can only describe the legacy centred contact (x 0.78, z 4.55).
-// Shift that path onto the contact the court actually renders (rally.ts incomingPoint, x lane * 2.25,
-// z 4.55 + depth) so the rig tracks the shuttle instead of a centred stand-in.
-export function trackedPoint(feed: Feed, at: number, track?: Point): Point {
-  const point = incoming(feed, at)
-  if (!track) return point
-  const arrival = incoming(feed, feed.contact)
-  point.x += track.x - arrival.x
-  point.y += track.y - arrival.y
-  point.z += track.z - arrival.z
-  return point
-}
-
 export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root?: TransformNode, blockFox = false) {
   const { ball, beam, blockBeam, box, paint } = geometry
   const form = blockFox ? box : ball
@@ -326,18 +313,18 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     return source
   }
 
-  function trackShuttle(feed: Feed, age: number, window: number, track?: Point) {
-    return trackedPoint(feed, feed.contact + Math.max(-window, Math.min(age, window)), track)
+  function trackShuttle(feed: Feed, age: number, window: number) {
+    return incoming(feed, feed.contact + Math.max(-window, Math.min(age, window)))
   }
 
-  function plantFoot(feed: Feed, age: number, window: number, lead: boolean, out: Vector3, track?: Point) {
+  function plantFoot(feed: Feed, age: number, window: number, lead: boolean, out: Vector3) {
     // Sample the same approach path at each footfall. The foot holds its target until the next step.
     const stride = 200
     const cycle = age + window + 640 + (lead ? 0 : stride * 0.5)
     const elapsed = ((cycle % stride) + stride) % stride
     const start = age - elapsed
-    const from = trackShuttle(feed, start, window, track)
-    const to = trackShuttle(feed, start + stride, window, track)
+    const from = trackShuttle(feed, start, window)
+    const to = trackShuttle(feed, start + stride, window)
     const fromWeight = travelWeight(start, window)
     const toWeight = travelWeight(start + stride, window)
     const slide = phaseBetween(elapsed, 0, stride * 0.58)
@@ -350,7 +337,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const footfall = Vector3.Zero()
 
   function pose(beforeContact: number, shot?: Shot, sinceShot = 0, contact?: ContactPose,
-    prepare?: Smash, feed?: Feed, ready = 0, whiff = false, balance = 0, slumped = false, lunge = 0, track?: Point) {
+    prepare?: Smash, feed?: Feed, ready = 0, whiff = false, balance = 0, slumped = false, lunge = 0) {
     const striking = whiff || (shot !== undefined && shot.timing !== 'miss')
     const window = feed ? timingWindowFor(feed) : hitWindow
     const hit = shot?.timing === 'hit'
@@ -360,9 +347,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     const recover = whiff ? phaseBetween(sinceShot, 86, swingRecoveryMs) : strokeRecover
     const turn = 1 - recover
     const direction = shot?.side === 'left' ? -1 : 1
-    const tracking = hit && feed && !root
-      ? trackShuttle(feed, impactTime, window, track)
-      : contact?.cork ?? track
+    const tracking = hit && feed && !root ? trackShuttle(feed, impactTime, window) : contact?.cork
     const offsetX = tracking ? (root ? tracking.x * 0.35 : tracking.x - 0.58) : 0
     const offsetZ = tracking ? tracking.z + 0.28 - baseZ : 0
     const shiftX = (offsetX - (hit ? 0.10 * swing : 0)) * turn
@@ -392,7 +377,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
 
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const isLead = side === 1
-      if (hit && feed && !root) plantFoot(feed, impactTime, window, isLead, footfall, track)
+      if (hit && feed && !root) plantFoot(feed, impactTime, window, isLead, footfall)
       else footfall.setAll(0)
       const resetStep = hit ? phaseBetween(recover, isLead ? 0.2 : 0, isLead ? 1 : 0.8) : 0
       const advanceStep = hit && isLead ? swing : 0
