@@ -14,9 +14,11 @@ describe('CityUi render', () => {
         const html = renderToString(
           <CityUi stop={stop} wallet={{ xu: 20 }} owned={{}} quest={newQuest('2026-12-17')}
             onBuy={() => {}} onPho={() => {}} onAdvance={() => {}} onWish={() => {}} onFish={() => {}}
-            text={copyFor[locale]} player={() => ({ x: 0, z: 0 })} />,
+            text={copyFor[locale]} />,
         )
         expect(typeof html, String(stop)).toBe('string')
+        // Nothing is written on screen in the cemetery.
+        if (stop === 'nghia-trang') expect(html.replace(/<[^>]*>/g, '').trim()).toBe('')
       }
     })
   }
@@ -26,7 +28,7 @@ describe('CityUi hooks', () => {
   it('declares every hook before its early returns, so walking into a stop never changes the hook count', () => {
     const source = readFileSync(fileURLToPath(new URL('./cityUi.tsx', import.meta.url)), 'utf8')
     const start = source.indexOf('export function CityUi(')
-    const early = source.indexOf('if (!visible) return null', start)
+    const early = source.indexOf('if (!visible ||', start)
     expect(start).toBeGreaterThan(-1)
     expect(early).toBeGreaterThan(start)
     const after = source.slice(early)

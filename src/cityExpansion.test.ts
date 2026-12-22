@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails, cemeteryChapel,
-  cemeteryColumbarium, cemeteryFences, cemeteryFogPools, cemeteryGateIn, cemeteryGateX, cemeteryGraveStones,
-  cemeteryGraves, cemeteryIsland, cemeteryLand, cemeteryLanterns, cemeteryMausoleums, cemeteryMistBanks,
+  cemeteryAvenue, cemeteryBenches, cemeteryBowl, cemeteryBridge, cemeteryBridgeRails,
+  cemeteryFences, cemeteryFogPools, cemeteryGateIn, cemeteryGateX, cemeteryGraveStones,
+  cemeteryHouse, cemeteryHouseSolids, cemeteryIsland, cemeteryLand, cemeteryMirror, cemeteryMossStone, cemeteryLanterns, cemeteryMistBanks,
   cemeteryStatues, cemeteryStele,
   cityNorthLand, cityRouteLand, citySolids, cityStops, cityWestLand,
   nearbyCityStop, parkLake, pierDeck, regions, route,
 } from './walkmap'
 import type { Rect } from './walkmap'
+import { cemeterySpots } from './cemeteryStage'
 
 const inPlot = (rect: Rect) => rect.x0 > cemeteryLand.x0 && rect.x1 < cemeteryLand.x1
   && rect.z0 > cemeteryLand.z0 && rect.z1 < cemeteryLand.z1
@@ -86,17 +87,16 @@ describe('city expansion shell', () => {
     expect(route({ x: -20, z: 29 }, { x: -65, z: 27 }, true).length).toBeGreaterThan(0)
   })
 
-  it('lays out one open avenue, a chapel and the tombs along the edge', () => {
-    // The avenue runs straight from the gate to the chapel, wide and clear.
+  it('lays out one open avenue up to the old house, with the other places off it', () => {
+    // The avenue runs straight from the gate to the house, wide and clear.
     expect(cemeteryAvenue.x0).toBeLessThan(cemeteryGateX)
     expect(cemeteryAvenue.x1).toBeGreaterThan(cemeteryGateX)
     expect(cemeteryAvenue.x1 - cemeteryAvenue.x0).toBeGreaterThanOrEqual(6)
-    expect(cemeteryChapel.z1).toBe(cemeteryAvenue.z0)
-    expect(cemeteryChapel.z0).toBe(cemeteryLand.z0)
-    expect(cemeteryChapel.x0).toBeGreaterThan(cemeteryLand.x0)
-    expect(cemeteryChapel.x1).toBeLessThan(cemeteryLand.x1)
-    expect(citySolids).toContain(cemeteryChapel)
-    for (const tomb of [...cemeteryMausoleums, ...cemeteryColumbarium]) {
+    expect(cemeteryHouse.z1).toBe(cemeteryAvenue.z0)
+    expect(cemeteryHouse.z0).toBeGreaterThan(cemeteryLand.z0)
+    expect(cemeteryHouse.x0).toBeGreaterThan(cemeteryLand.x0)
+    expect(cemeteryHouse.x1).toBeLessThan(cemeteryLand.x1)
+    for (const tomb of [...cemeteryHouseSolids, cemeteryMirror, cemeteryMossStone]) {
       expect(inPlot(tomb), JSON.stringify(tomb)).toBe(true)
       expect(citySolids).toContain(tomb)
     }
@@ -117,14 +117,14 @@ describe('city expansion shell', () => {
     const probes = [
       { x: cemeteryGateIn.x, z: cemeteryGateIn.z },
       { x: cemeteryBowl.x, z: cemeteryBowl.z + 1.6 },
-      { x: -140.0, z: -46.9 }, // chapel steps, south of the reflecting pool
+      { x: -140.0, z: -46.9 }, // house steps, south of the reflecting pool
       { x: -161.0, z: -33.0 }, // west end of the cross walk
       { x: -119.0, z: -33.0 }, // east end of the cross walk
       { x: -168.0, z: -21.0 }, // north-west corner of the lawns
       { x: -112.0, z: -21.0 }, // north-east corner of the lawns
-      { x: -170.5, z: -48.0 }, // south-west corner, before the columbarium
-      { x: -109.5, z: -48.0 }, // south-east corner, before the columbarium
-      ...cemeteryGraves.filter(({ ritual }) => ritual).map((grave) => ({ x: grave.x, z: grave.z - 2.2 })),
+      { x: -170.5, z: -48.0 }, // south-west corner
+      { x: -109.5, z: -48.0 }, // south-east corner
+      ...cemeterySpots.map(({ x, z }) => ({ x, z })), // every place that can be stood at
     ]
     for (const probe of probes) {
       expect(blocked(probe.x, probe.z), `probe ${JSON.stringify(probe)} sits in a solid`).toBe(false)

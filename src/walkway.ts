@@ -1547,10 +1547,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     clearRaceFx: city.clearRaceFx,
     stepRaceFxIdle: city.stepRaceFxIdle,
     setUnderwaterQuality: city.setUnderwaterQuality,
-    setCemeteryIncense: city.setCemeteryIncense,
-    setCemeteryNight: city.setCemeteryNight,
-    setCemeteryTouchListener: city.setCemeteryTouchListener,
-    releaseCemeteryFloat: city.releaseCemeteryFloat,
+    cemetery: city.cemetery,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return

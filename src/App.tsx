@@ -3,6 +3,7 @@ import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from 
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { MenuSheet, type MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
+import { CemeteryOverlay } from './CemeteryOverlay'
 import { GtaWheel } from './GtaWheelOverlay'
 import { GtaDistrictBanner, GtaStingerHost } from './GtaStingerHud'
 import { GtaFeed } from './GtaFeedHud'
@@ -54,7 +55,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cemeteryGateIn, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -278,7 +279,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const controller = useRef<GameController | null>(null)
   const joystickPointer = useRef<{ id: number; originX: number; originY: number } | null>(null)
-  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean } | null>(null)
+  const orbitPointer = useRef<{ id: number; lastX: number; lastY: number; travel: number; lookRequested: boolean; grip: boolean } | null>(null)
   const canvasPointers = useRef(new Map<number, { x: number; y: number }>())
   const pinchDistance = useRef(0)
   const courtGesture = useRef<{ id: number; x: number; y: number; lastX: number; maxTravel: number; draggedX: boolean } | null>(null)
@@ -292,6 +293,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   })
   const [muted, setMuted] = useState(settings.current.mute)
   const [reduced, setReduced] = useState(settings.current.reduce)
+  const [softFrights, setSoftFrights] = useState(() => readSetting('badminton-arcade.soft-frights') === 'true')
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
   const inputMode = useInputMode()
   const desktop = inputMode === 'desktop'
@@ -1000,8 +1002,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   }, [coachJoystick, coachPill, trip, raceRunning])
 
   // Stamps: collect once, persist, and pay the 50 Xu full-book reward once.
-  // `silent` still collects and pays but skips the stinger (the cemetery
-  // already answers in the scene itself).
   function awardStamp(id: StampId, options?: { silent?: boolean }): GtaStingerInput | null {
     const from = stampRef.current
     if (from.collected.includes(id)) return null
@@ -1042,14 +1042,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     prevXu.current = next.xu
     setWallet(next)
     saveSetting(xuStorageKey, String(next.xu))
-  }
-
-  function handleUseItem(id: string) {
-    setOwned((current) => {
-      const next = { ...current, [id]: Math.max(0, (current[id] ?? 0) - 1) }
-      saveSetting('badminton-arcade.owned', JSON.stringify(next))
-      return next
-    })
   }
 
   function handleBuyItem(item: ShopItem) {
@@ -1752,6 +1744,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (canvasPointers.current.size < 2) pinchDistance.current = 0
   }
 
+  function canvasPoint(event: PointerEvent<HTMLCanvasElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
+  }
+
   function beginLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     if (!chrome.worldInput || event.button !== 0 || orbitPointer.current) return
     event.preventDefault()
@@ -1760,10 +1757,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       return
     }
     if (lobbyLook) return
-    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false }
+    const orbit = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0, lookRequested: false, grip: false }
     orbitPointer.current = orbit
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic QA pointers may not be active in browser */ }
-    if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
+    if (haunted) {
+      const { x, y } = canvasPoint(event)
+      orbit.grip = controller.current?.cemetery?.()?.grab(x, y) ?? false
+    } else if (event.pointerType === 'mouse') orbit.lookRequested = requestLobbyLook(event.currentTarget)
   }
 
   function moveLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
@@ -1792,7 +1792,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const dx = event.clientX - orbit.lastX
     const dy = event.clientY - orbit.lastY
     orbit.travel += Math.hypot(dx, dy)
-    if (orbit.travel > 6) controller.current?.rotateLobby(dx, dy)
+    if (orbit.grip) {
+      const { x, y } = canvasPoint(event)
+      if (orbit.travel > 6) controller.current?.cemetery?.()?.drag(x, y)
+    } else if (orbit.travel > 6) controller.current?.rotateLobby(dx, dy)
     orbit.lastX = event.clientX
     orbit.lastY = event.clientY
   }
@@ -1807,7 +1810,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // Only a lock that was actually requested and has not failed takes the click:
     // otherwise this click walks the avatar, as it always did.
     if (lookTakesClick(lobbyLook, orbit.lookRequested, lookDenied.current)) return
-    if (event.pointerType !== 'mouse' || !chrome.lobby || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
+    if (orbit.grip) controller.current?.cemetery?.()?.release()
+    // A finger walks with the stick, so a tap only means a touch in the cemetery.
+    if (event.pointerType !== 'mouse') {
+      const { x, y } = canvasPoint(event)
+      if (haunted && chrome.lobby && orbit.travel <= 6) controller.current?.cemetery?.()?.tap(x, y)
+      return
+    }
+    if (!chrome.lobby || orbit.travel + Math.hypot(event.clientX - orbit.lastX, event.clientY - orbit.lastY) > 6) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - rect.left) / rect.width
     const y = (event.clientY - rect.top) / rect.height
@@ -1816,7 +1826,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function cancelLobbyGesture(event: PointerEvent<HTMLCanvasElement>) {
     forgetCanvasPointer(event)
-    if (orbitPointer.current?.id === event.pointerId) orbitPointer.current = null
+    if (orbitPointer.current?.id === event.pointerId) {
+      if (orbitPointer.current.grip) controller.current?.cemetery?.()?.release()
+      orbitPointer.current = null
+    }
   }
 
   function beginCourtGesture(event: PointerEvent<HTMLDivElement>) {
@@ -2162,19 +2175,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  // Quick Play for the cemetery night: walk through the gate; the night and the
-  // fright start by themselves on the step in.
-  function goCemeteryBridge() {
-    const game = controller.current
-    if (!game) return
-    if (trip) cancelTravel()
-    const travel: Travel = { id: 'goto', label: text.lobby.cemeteryPlay, target: cemeteryGateIn }
-    setTrip(travel)
-    game.walkToStop(cemeteryGateIn.x, cemeteryGateIn.z, () => {
-      setTrip((current) => current === travel ? null : current)
-    })
-  }
-
   function openWallet() {
     dismissCoach()
     if (trip) cancelTravel()
@@ -2270,6 +2270,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const cameraYaw = controller.current?.getCameraHeading() ?? pose?.yaw ?? 0
     return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw, cameraYaw } : { x: 0, z: 32, yaw: 0, cameraYaw: 0 }
   }, [])
+  // Inside the cemetery the HUD shrinks to the radar, the menu and the stick.
+  const haunted = walking && !raceRunning && cityStop === 'nghia-trang'
+  const getBlip = useCallback(() => {
+    const haunt = controller.current?.cemetery?.()?.haunt.state
+    return haunt?.blip ? { x: haunt.blipX, z: haunt.blipZ } : null
+  }, [])
+  // Things are clicked there, so the pointer comes free on the way in.
+  useEffect(() => { if (haunted) releaseLobbyLook() }, [haunted])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
@@ -2389,7 +2397,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <section className="arena" aria-label={text.hud.arenaAria(walking)}>
         {clubMounted && (
           <LazyChunk load={loadClubSession} text={text}>
-            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
+            {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby && !haunted} sheet={chrome.overlay === 'club'} text={text}
               onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} />}
           </LazyChunk>
         )}
@@ -2436,12 +2444,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             getTripWaypoints={getTripWaypoints}
             expanded={radarExpanded}
             onToggleExpand={toggleRadarExpand}
+            haunted={haunted}
+            getBlip={getBlip}
             onOpenMap={() => openMenu('city')}
             text={text}
           />
         )}
         <div className="hud-tools gta-hud-tr">
-          {walking && chrome.wallet && !raceRunning && (
+          {walking && chrome.wallet && !raceRunning && !haunted && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
                 <b>{wallet.xu.toLocaleString()}</b>
@@ -2474,14 +2484,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           )}
           {chrome.menuButton && (
             <div className="gta-tr-btns">
-              <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
+              {!haunted && <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
                 aria-haspopup="dialog" aria-expanded={chrome.overlay === 'wheel'} title={text.gta.wheelAria} onClick={openWheel}>
                 <span>{text.gta.wheelButton}</span>
-              </button>
+              </button>}
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
                 <MenuIcon />
-                <span>{text.gta.menuButton}</span>
+                {!haunted && <span>{text.gta.menuButton}</span>}
               </button>
             </div>
           )}
@@ -2533,7 +2543,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 style={{ transform: `translate(${joystickKnob.x}px, ${joystickKnob.y}px)` }}
               />
             </div>}
-            {desktop && desktopHint && chrome.lobby && !menuVisible && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
+            {desktop && desktopHint && chrome.lobby && !menuVisible && !haunted && <p className="lobby-hint" role="status" data-locked={lobbyLook}>
               {text.lobby.hint(lobbyLook)}
             </p>}
             {walking && (
@@ -2557,15 +2567,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   onEat={() => awardStamp('eat')}
                   onStamps={() => setStampsOpen(true)}
                   stamps={stampBook}
-                  player={() => controller.current?.getPlayerPosition() ?? { x: 0, z: 0 }}
-                  onIncense={(mask: number) => { controller.current?.setCemeteryIncense?.(mask) }}
-                  onNight={(fx) => { controller.current?.setCemeteryNight?.(fx) }}
-                  onTouch={(fn) => { controller.current?.setCemeteryTouchListener?.(fn) }}
-                  onPlace={(spot) => { controller.current?.placePlayerAt?.(spot) }}
-                  onSound={(event) => { controller.current?.nightSound?.(event) }}
-                  onUse={handleUseItem}
-                  onFloat={() => { controller.current?.releaseCemeteryFloat?.() }}
-                  onQuickPlay={goCemeteryBridge}
                   desktop={desktop} />}
               </LazyChunk>
             )}
@@ -2587,8 +2588,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <GtaFeed items={feed} reduced={reduced} />
         )}
         {walking && chrome.lobby && !raceRunning && (
-          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip} text={text} />
+          <GtaDistrictBanner district={district} visible={chrome.lobby && !trip && !haunted} text={text} />
         )}
+        {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
+          paused={chrome.overlay !== null} soft={softFrights} reduced={reduced} desktop={desktop} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}
@@ -2929,6 +2932,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               reduced,
               systemReduced,
               onMotion: toggleMotion,
+              softFrights,
+              onFrights: () => setSoftFrights((soft) => {
+                saveSetting('badminton-arcade.soft-frights', String(!soft))
+                return !soft
+              }),
               fullscreen,
               fullscreenBlocked,
               fullscreenLabel: fullscreenLabel(fullscreen, text),

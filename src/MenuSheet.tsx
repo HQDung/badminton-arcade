@@ -55,6 +55,8 @@ export type MenuSheetProps = {
     reduced: boolean
     systemReduced: boolean
     onMotion: () => void
+    softFrights: boolean
+    onFrights: () => void
     fullscreen: FullscreenState
     fullscreenBlocked: boolean
     fullscreenLabel: string
@@ -251,6 +253,7 @@ function SettingsPane({ s, text }: { s: NonNullable<MenuSheetProps['settings']>;
     { key: 'movement', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
     { key: 'sound', label: text.settings.sound, value: s.muted ? text.settings.off : text.settings.on, onClick: s.onAudio, pressed: !s.muted },
     { key: 'effects', label: text.settings.effects, value: s.reduced ? text.settings.off : text.settings.on, onClick: s.onMotion, pressed: !s.reduced, disabled: s.systemReduced, note: s.systemReduced ? text.settings.reduced : undefined },
+    { key: 'frights', label: text.settings.frights, value: s.softFrights ? text.settings.frightsSoft : text.settings.frightsFull, onClick: s.onFrights },
     {
       key: 'fullscreen', label: text.settings.fullscreen,
       value: s.fullscreen === 'on' ? text.settings.on : s.fullscreen === 'unsupported' ? text.settings.unavailable : text.settings.off,

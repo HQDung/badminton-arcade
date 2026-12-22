@@ -9,6 +9,7 @@ vi.mock('@babylonjs/core/Loading/sceneLoader', () => ({
   LoadAssetContainerAsync: vi.fn(async () => { throw new Error('GLB missing') }),
 }))
 
+import { cemeteryPropNames } from './cemeteryParts'
 import { cemeteryModelNames, cemeteryModelUrls, loadCemeteryModel } from './cemeteryModels'
 
 const assets = fileURLToPath(new URL('./assets/cemetery/', import.meta.url))
@@ -20,9 +21,9 @@ function glbJson(path: string) {
   return JSON.parse(bytes.toString('utf8', 20, 20 + size))
 }
 
-describe('cemetery night Forma models', () => {
+describe('cemetery Forma models', () => {
   it('ships an editable source, a model spec and an exported GLB for every model', () => {
-    expect(cemeteryModelNames).toEqual(['gravekeeper', 'incense-stick', 'restless-ghost', 'spirit-charm'])
+    expect(cemeteryModelNames).toEqual(['gravekeeper', 'restless-ghost', ...cemeteryPropNames])
     for (const name of cemeteryModelNames) {
       for (const file of [`forma/${name}.forma`, `${name}.json`, `${name}.glb`]) {
         expect(existsSync(join(assets, file)), `${name}: ${file}`).toBe(true)
@@ -45,12 +46,13 @@ describe('cemetery night Forma models', () => {
     }
   })
 
-  it('makes each model readable at play size: the keeper is human height, the stick is the tallest, the charm the smallest', () => {
+  it('makes each model readable at play size: people are people, and the altar stands at hand height', () => {
     const height = (name: string) => JSON.parse(readFileSync(join(assets, `${name}.json`), 'utf8')).bounds.max[1]
     expect(height('gravekeeper')).toBeGreaterThan(1.6)
     expect(height('gravekeeper')).toBeLessThan(2.2)
-    expect(height('incense-stick')).toBeGreaterThan(height('restless-ghost'))
-    expect(height('spirit-charm')).toBeLessThan(0.6)
+    expect(height('lantern-child')).toBeLessThan(height('gravekeeper'))
+    expect(height('veiled-mirror')).toBeGreaterThan(2.2)
+    expect(height('drift-lantern')).toBeLessThan(0.8)
   })
 
   it('resolves to null instead of throwing when a GLB cannot load, so the stand-in stays', async () => {

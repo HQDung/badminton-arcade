@@ -126,15 +126,23 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - [kart-racers.forma](../src/assets/race/forma/kart-racers.forma) → [spec](../src/assets/race/kart-racers.json) → [kart-racers.glb](../src/assets/race/kart-racers.glb): 205.940 byte, 3.774 tam giác, 11 vật liệu, 8 ô trên lưới 4×4 (`chairFrame`, `chairWheel`, `elderCap`, `elderNonLa`, `elderBun`, `elderBeret`, `elderBandana`, `elderScarf`).
 - `src/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.
 
-### Cemetery Night · Gravekeeper, incense stick, restless ghost, spirit charm
+### Đảo nghĩa trang · Đi dạo và bị hù
 
-Ngày 17/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
-- [gravekeeper.forma](../src/assets/cemetery/forma/gravekeeper.forma) → [spec](../src/assets/cemetery/gravekeeper.json) → [gravekeeper.glb](../src/assets/cemetery/gravekeeper.glb): 42.972 byte, 754 tam giác, 7 vật liệu. Ông Từ đứng cạnh cổng, cao 1,9 m.
-- [incense-stick.forma](../src/assets/cemetery/forma/incense-stick.forma) → [spec](../src/assets/cemetery/incense-stick.json) → [incense-stick.glb](../src/assets/cemetery/incense-stick.glb): 26.932 byte, 418 tam giác, 3 vật liệu. Nén nhang lớn 4,4 m, game co trục Z theo thời gian còn lại.
-- [restless-ghost.forma](../src/assets/cemetery/forma/restless-ghost.forma) → [spec](../src/assets/cemetery/restless-ghost.json) → [restless-ghost.glb](../src/assets/cemetery/restless-ghost.glb): 31.012 byte, 560 tam giác, 2 vật liệu. Mắt và miệng rỗng ở cả hai mặt; gắn vào hai mộ "dữ".
-- [spirit-charm.forma](../src/assets/cemetery/forma/spirit-charm.forma) → [spec](../src/assets/cemetery/spirit-charm.json) → [spirit-charm.glb](../src/assets/cemetery/spirit-charm.glb): 13.744 byte, 238 tam giác, 3 vật liệu. Lá bùa lơ lửng cạnh người chơi trong đêm.
-- `src/cemeteryModels.ts` nạp bốn GLB; khi tải lỗi trả về `null` và `city.ts` giữ vật dựng bằng khối Babylon (ông Từ, nén nhang, bóng ma phẳng). Bùa không có bản dự phòng 3D, giao diện vẫn có nút bùa.
-- Ảnh trên bia là canvas (giao diện/hiệu ứng), không phải model.
+Ngày 17/12 và 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
+- [gravekeeper.forma](../src/assets/cemetery/forma/gravekeeper.forma) → [spec](../src/assets/cemetery/gravekeeper.json) → [gravekeeper.glb](../src/assets/cemetery/gravekeeper.glb): 42.972 byte, 754 tam giác, 7 vật liệu. Ông Từ đứng trên cầu, cao 1,9 m.
+- [restless-ghost.forma](../src/assets/cemetery/forma/restless-ghost.forma) → [spec](../src/assets/cemetery/restless-ghost.json) → [restless-ghost.glb](../src/assets/cemetery/restless-ghost.glb): 31.012 byte, 560 tam giác, 2 vật liệu. Bóng đi quanh người chơi, ứng với chấm đỏ trên radar.
+- [paper-doll.forma](../src/assets/cemetery/forma/paper-doll.forma) → [spec](../src/assets/cemetery/paper-doll.json) → [paper-doll.glb](../src/assets/cemetery/paper-doll.glb): 46.644 byte, 876 tam giác, 7 vật liệu. Hình nhân giấy ở vườn chuối và sau cột bàn thờ.
+- [lantern-child.forma](../src/assets/cemetery/forma/lantern-child.forma) → [spec](../src/assets/cemetery/lantern-child.json) → [lantern-child.glb](../src/assets/cemetery/lantern-child.glb): 13.736 byte, 230 tam giác, 3 vật liệu. Đứa bé cầm đèn, ngồi quay lưng ở bến nước.
+- [drift-lantern.forma](../src/assets/cemetery/forma/drift-lantern.forma) → [spec](../src/assets/cemetery/drift-lantern.json) → [drift-lantern.glb](../src/assets/cemetery/drift-lantern.glb): 11.496 byte, 184 tam giác, 3 vật liệu. Lồng đèn trôi ra biển.
+- [water-hand.forma](../src/assets/cemetery/forma/water-hand.forma) → [spec](../src/assets/cemetery/water-hand.json) → [water-hand.glb](../src/assets/cemetery/water-hand.glb): 19.588 byte, 336 tam giác, 3 vật liệu. Bàn tay ngoi lên mặt nước.
+- [ancestor-altar.forma](../src/assets/cemetery/forma/ancestor-altar.forma) → [spec](../src/assets/cemetery/ancestor-altar.json) → [ancestor-altar.glb](../src/assets/cemetery/ancestor-altar.glb): 55.920 byte, 1.068 tam giác, 8 vật liệu. Bàn thờ trong nhà ba gian.
+- [veiled-mirror.forma](../src/assets/cemetery/forma/veiled-mirror.forma) → [spec](../src/assets/cemetery/veiled-mirror.json) → [veiled-mirror.glb](../src/assets/cemetery/veiled-mirror.glb): 12.716 byte, 194 tam giác, 4 vật liệu. Khung gương đứng; tấm khăn là chín dải Babylon để kéo lên được.
+- [moss-stele.forma](../src/assets/cemetery/forma/moss-stele.forma) → [spec](../src/assets/cemetery/moss-stele.json) → [moss-stele.glb](../src/assets/cemetery/moss-stele.glb): 30.300 byte, 568 tam giác, 6 vật liệu. Bia đá; lớp rêu là canvas để lau được.
+- [banana-tree.forma](../src/assets/cemetery/forma/banana-tree.forma) → [spec](../src/assets/cemetery/banana-tree.json) → [banana-tree.glb](../src/assets/cemetery/banana-tree.glb): 54.652 byte, 992 tam giác, 5 vật liệu. Cây chuối trong vườn.
+- `src/cemeteryModels.ts` nạp mười GLB khi người chơi tới gần đảo lần đầu; khi tải lỗi trả về `null` và `src/cemeteryStage.ts` giữ vật dựng bằng khối Babylon (`src/cemeteryParts.ts`).
+- Ba ảnh hù là lớp hiệu ứng, tự vẽ trên canvas 200×200, nền trong suốt, hiện mờ chồng lên cảnh và trọn mặt ở mọi khổ; không dùng ảnh người thật hay nguồn ngoài: [rush.png](../src/assets/cemetery/scares/rush.png) (39.180 byte), [stare.png](../src/assets/cemetery/scares/stare.png) (23.781 byte), [wake.png](../src/assets/cemetery/scares/wake.png) (21.087 byte). Chỉ tải khi bước vào đảo.
+- Mặt người trong ảnh thờ, trên bia và trong đá là canvas 12×12, không phải model.
+
 ### Thư viện nhân vật CLB: Ninja Lead và Chó Vàng
 
 Hai nhân vật gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma và bàn giao ngày 21/12/2026. Asset thuộc dự án, không dùng nguồn hoặc giấy phép bên ngoài. **Hiện chỉ nằm trong thư viện asset, chưa được spawn vào cảnh CLB hay gọi từ `lobby.ts` / `App.tsx`.**

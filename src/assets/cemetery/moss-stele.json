@@ -1,0 +1,101 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.949999988079071,
+      0,
+      -0.17499999701976776
+    ],
+    "max": [
+      0.949999988079071,
+      2.2799999713897705,
+      0.7749999761581421
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 568,
+  "materials": [
+    {
+      "name": "stele stone",
+      "color": [
+        0.478,
+        0.514,
+        0.498
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stele face",
+      "color": [
+        0.412,
+        0.447,
+        0.431
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stele base",
+      "color": [
+        0.357,
+        0.392,
+        0.38
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stele niche",
+      "color": [
+        0.169,
+        0.188,
+        0.176
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stele stick",
+      "color": [
+        0.231,
+        0.165,
+        0.133
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "stele glow ember",
+      "color": [
+        0.824,
+        0.271,
+        0.18
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

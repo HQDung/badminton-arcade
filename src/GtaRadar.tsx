@@ -48,6 +48,8 @@ export function GtaCityRadar({
   expanded = false,
   onToggleExpand,
   onOpenMap,
+  haunted = false,
+  getBlip,
   text,
 }: {
   getPose: () => RadarPose
@@ -58,8 +60,21 @@ export function GtaCityRadar({
   expanded?: boolean
   onToggleExpand?: () => void
   onOpenMap: () => void
+  /** In the cemetery the radar shows only the visitor, and what is near them. */
+  haunted?: boolean
+  /** Something close by, in metres from the visitor; drawn as a red dot. */
+  getBlip?: () => Point | null
   text: Copy
 }) {
+  const [blip, setBlip] = useState<Point | null>(null)
+  useEffect(() => {
+    if (!haunted || !getBlip) { setBlip(null); return }
+    const id = window.setInterval(() => {
+      const next = getBlip()
+      setBlip((prev) => prev?.x === next?.x && prev?.z === next?.z ? prev : next)
+    }, 120)
+    return () => window.clearInterval(id)
+  }, [haunted, getBlip])
   const [pose, setPose] = useState<RadarPose>(() => getPose())
   const fovGradId = useId()
 
@@ -82,7 +97,7 @@ export function GtaCityRadar({
   const cx = w / 2
   const cy = h / 2
   const scale = expanded ? EXPANDED_SCALE : COMPACT_SCALE
-  const targetStop = questTargetStop(quest)
+  const targetStop = haunted ? null : questTargetStop(quest)
   const routeGoal = gpsTarget ?? (targetStop ? cityStopPoint(targetStop) : null)
   const isTripRoute = gpsTarget !== null
 
@@ -184,7 +199,7 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
-              {CITY_STOP_LIST.map((stop) => {
+              {!haunted && CITY_STOP_LIST.map((stop) => {
                 if (stop === targetStop && !isTripRoute) return null
                 const pt = cityStopPoint(stop)
                 return (
@@ -229,13 +244,20 @@ export function GtaCityRadar({
               </g>
             )}
 
+            {blip && (() => {
+              const at = projectRadarPoint({ x: pose.x + blip.x, z: pose.z + blip.z }, pose, pose.cameraYaw, w, h, scale)
+              const x = Math.max(6, Math.min(w - 6, at.x))
+              const y = Math.max(6, Math.min(h - 6, at.y))
+              return <rect className="gta-radar-blip" x={x - 4} y={y - 4} width="8" height="8" fill="#e05252" />
+            })()}
+
             {/* Rotating North compass badge pinned to the radar perimeter */}
-            <g className="gta-radar-north" transform={`translate(${north.x.toFixed(1)}, ${north.y.toFixed(1)})`}>
+            {!haunted && <g className="gta-radar-north" transform={`translate(${north.x.toFixed(1)}, ${north.y.toFixed(1)})`}>
               <circle cx="0" cy="0" r="6" fill="rgba(8, 11, 16, 0.88)" stroke="rgba(255, 255, 255, 0.35)" strokeWidth="0.8" />
               <text x="0" y="3" textAnchor="middle" fill="#ffffff" fontSize="8" fontWeight="900">
                 {text.gta.northShort}
               </text>
-            </g>
+            </g>}
 
             {/* Centered player arrow relative to camera heading */}
             <g
@@ -245,7 +267,7 @@ export function GtaCityRadar({
               <polygon points="0,-5.5 4,4.2 0,2.2 -4,4.2" fill="#ffffff" stroke="#080b10" strokeWidth="1" />
             </g>
           </svg>
-          <span className="gta-radar-tag">{text.gta.mapTag}</span>
+          {!haunted && <span className="gta-radar-tag">{text.gta.mapTag}</span>}
         </button>
         {onToggleExpand && (
           <button
@@ -259,14 +281,14 @@ export function GtaCityRadar({
           </button>
         )}
       </div>
-      <div className="gta-radar-bars" aria-hidden="true">
+      {!haunted && <div className="gta-radar-bars" aria-hidden="true">
         <span className="gta-bar-track">
           <span className="gta-bar-fill gta-bar-green" style={{ width: `${Math.round(questRatio * 100)}%` }} />
         </span>
         <span className="gta-bar-track">
           <span className="gta-bar-fill gta-bar-gold" style={{ width: `${Math.round(stampRatio * 100)}%` }} />
         </span>
-      </div>
+      </div>}
     </div>
   )
 }

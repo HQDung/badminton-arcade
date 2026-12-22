@@ -1,5 +1,7 @@
 # Đêm Nghĩa Trang — Design (Cemetery Night)
 
+> **Đã thay thế ngày 22/12/2026.** Nghĩa trang giờ chỉ để đi dạo, chạm và bị hù, không còn nhiệm vụ. Xem bản mẫu `docs/superpowers/specs/2026-12-22-dem-nghia-trang-prototype.html`.
+
 Status: approved by owner 2026-12-17 · Branch: `feat/cemetery-area` (PR 48) · Date: 2026-12-17
 
 ## 1. Intent

@@ -1,0 +1,91 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.9500000476837158,
+      -0.009999999776482582,
+      -1.9256999492645264
+    ],
+    "max": [
+      1.8519999980926514,
+      3.759999990463257,
+      1.9500000476837158
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 992,
+  "materials": [
+    {
+      "name": "trunk",
+      "color": [
+        0.365,
+        0.435,
+        0.271
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "trunk dark",
+      "color": [
+        0.302,
+        0.373,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "leaf",
+      "color": [
+        0.278,
+        0.478,
+        0.263
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "leaf dark",
+      "color": [
+        0.235,
+        0.42,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "husk",
+      "color": [
+        0.478,
+        0.416,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

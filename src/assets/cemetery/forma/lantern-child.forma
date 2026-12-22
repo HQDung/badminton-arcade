@@ -1,0 +1,16 @@
+# A child who never turns round; the lantern is a separate model.
+# Front is -Y in Forma, Z up, feet at z=0. Same layout as src/cemeteryParts.ts.
+child_coat = box(0.62,0.36,0.3,at=(0,0,0.27))
+  | add(box(0.5,0.3,0.56,at=(0,0,0.65)))
+  | add(box(0.15,0.18,0.5,at=(-0.33,-0.04,0.68)))
+  | add(box(0.15,0.18,0.5,at=(0.33,-0.04,0.68)))
+  | mat("child coat", color=(0.114,0.173,0.2), metallic=0, roughness=0.9)
+child_dark = box(0.16,0.24,0.14,at=(-0.13,0,0.06))
+  | add(box(0.16,0.24,0.14,at=(0.13,0,0.06)))
+  | add(box(0.5,0.44,0.5,at=(0,0,1.18)))
+  | mat("child dark", color=(0.059,0.082,0.09), metallic=0, roughness=0.9)
+child_hair = box(0.18,0.18,0.2,at=(-0.29,0.02,1.5))
+  | add(box(0.18,0.18,0.2,at=(0.29,0.02,1.5)))
+  | add(box(0.56,0.46,0.54,at=(0,0.05,1.26)))
+  | mat("child hair", color=(0.043,0.059,0.067), metallic=0, roughness=0.9)
+lantern_child = child_coat | add(child_dark) | add(child_hair)

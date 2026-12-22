@@ -3481,8 +3481,7 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
 
   it('gives the 20 shop, activity and NPC stops their own pill, plus the cemetery, and leaves exactly three stops to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
-    // The cemetery owns its pill too: its actions only exist at the bowl, the
-    // graves and the bridge-head lantern, so CityUi renders them there.
+    // In the cemetery the things themselves are touched, so no pill goes there.
     const cemeteryStop: CityStop = 'nghia-trang'
     const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop]
     expect(new Set(listed).size).toBe(listed.length)
@@ -3777,9 +3776,9 @@ describe('implicit invariants — post-pin character appearance rules (src/chara
 
 
 describe('implicit invariants — post-pin stamp book, onboarding and city copy (src/cityGame.ts)', () => {
-  it('collects each of the 9 stamps once in canonical order and pays the full-book reward exactly once (CG14)', () => {
-    expect(stampIds).toHaveLength(9)
-    expect(new Set(stampIds).size).toBe(9)
+  it('collects each of the 8 stamps once in canonical order and pays the full-book reward exactly once (CG14)', () => {
+    expect(stampIds).toHaveLength(8)
+    expect(new Set(stampIds).size).toBe(8)
     expect(stampRewardXu).toBe(50)
     expect(stampsStorageKey).toBe('badminton-arcade.stamps')
     let book = newStampBook()

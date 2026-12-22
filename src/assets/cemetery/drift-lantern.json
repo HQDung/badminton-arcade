@@ -12,14 +12,14 @@
   ],
   "bounds": {
     "min": [
-      -0.07000000029802322,
-      0.0,
-      -0.00800000037997961
+      -0.23999999463558197,
+      0,
+      -0.23999999463558197
     ],
     "max": [
-      0.07000000029802322,
-      0.4860000014305115,
-      0.00800000037997961
+      0.23999999463558197,
+      0.4699999988079071,
+      0.23999999463558197
     ]
   },
   "sceneOrigin": [
@@ -27,43 +27,43 @@
     0,
     0
   ],
-  "triangles": 238,
+  "triangles": 184,
   "materials": [
     {
-      "name": "charm yellow paper",
+      "name": "lotus glow paper",
       "color": [
-        0.93,
-        0.78,
-        0.3
+        1,
+        0.612,
+        0.753
       ],
       "metallic": 0,
       "roughness": 0.9
     },
     {
-      "name": "charm red seal",
+      "name": "lotus rim",
       "color": [
-        0.72,
-        0.1,
-        0.08
+        0.561,
+        0.122,
+        0.294
       ],
       "metallic": 0,
-      "roughness": 0.8
+      "roughness": 0.9
     },
     {
-      "name": "charm cord",
+      "name": "lotus glow flame",
       "color": [
-        0.55,
-        0.12,
-        0.08
+        1,
+        0.941,
+        0.753
       ],
       "metallic": 0,
       "roughness": 0.9
     }
   ],
   "anchors": {
-    "cord": [
+    "feet": [
       0,
-      0.48,
+      0,
       0
     ]
   },

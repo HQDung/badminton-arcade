@@ -1,5 +1,7 @@
 # Đêm Nghĩa Trang Implementation Plan
 
+> **Đã thay thế ngày 22/12/2026.** Nghĩa trang giờ chỉ để đi dạo, chạm và bị hù, không còn nhiệm vụ. Xem bản mẫu `docs/superpowers/specs/2026-12-22-dem-nghia-trang-prototype.html`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox syntax.
 
 **Goal:** Turn the PR 48 cemetery into a timed "siêu độ vong hồn" night round with a gatekeeper, talisman, grave reactions and full-frame scares.

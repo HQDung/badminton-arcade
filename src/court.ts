@@ -27,10 +27,12 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
+import type { HauntSound } from './cemeteryHaunt'
+import type { CemeteryStage } from './cemeteryStage'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
 import type { AudioTimbre } from './fishPersonality'
-import { makeCourtAudio, type FishingSound, type NightSound, type StingerSound } from './audio'
+import { makeCourtAudio, type FishingSound, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
@@ -108,7 +110,10 @@ export type GameController = {
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
-  nightSound?: (event: NightSound) => void
+  nightSound?: (event: HauntSound) => void
+  nightAmbience?: (level: number) => void
+  /** The cemetery's touchable stage, once the city has been built. */
+  cemetery?: () => CemeteryStage | undefined
   stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -130,8 +135,6 @@ export type GameController = {
   setRaceSteer: (value: number) => void
   setRaceBoost: (down: boolean) => void
   setRaceCoinListener: (fn: ((n: number) => void) | undefined) => void
-  setCemeteryIncense?: (mask: number) => void
-  releaseCemeteryFloat?: () => void
   raceHud: () => CityRaceHudState | null
   setLobbyKey: (code: string, pressed: boolean) => void
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
@@ -142,9 +145,6 @@ export type GameController = {
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
     'setLocalAction' | 'getPlayerPositions' | 'setLocalMusic'>
   getPlayerPosition: () => { x: number; z: number }
-  placePlayerAt?: (spot: { x: number; z: number }) => void
-  setCemeteryNight?: (fx: { ember: number; hurt: number; steps: readonly number[]; active: boolean; charm: boolean; phase: string; wrongSeq: number; wrongGrave: number }) => void
-  setCemeteryTouchListener?: (fn: ((grave: number) => void) | undefined) => void
   getCameraHeading: () => number
   getWalkWaypoints: () => readonly { x: number; z: number }[]
   stepReceiver: (direction: -1 | 1) => void
@@ -1478,7 +1478,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.stopWalking()
     },
     fishingSound: audio.fishing,
-    nightSound: audio.night,
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,
     returnToHall(spot = 'inside') {
@@ -1633,8 +1632,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     setRaceSteer: lobby.setRaceSteer,
     setRaceBoost: lobby.setRaceBoost,
     setRaceCoinListener: lobby.setRaceCoinListener,
-    setCemeteryIncense: lobby.setCemeteryIncense,
-    releaseCemeteryFloat: lobby.releaseCemeteryFloat,
     raceHud: lobby.raceHud,
     setLobbyKey: lobby.setKey,
     setLobbyMove(x, y, skipIntro) {
@@ -1644,9 +1641,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopLobbyWalk: lobby.stopWalking,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
-    placePlayerAt: lobby.placePlayerAt,
-    setCemeteryNight: lobby.setCemeteryNight,
-    setCemeteryTouchListener: lobby.setCemeteryTouchListener,
+    nightSound: audio.night,
+    nightAmbience: audio.nightAmbience,
+    cemetery: lobby.cemetery,
     getCameraHeading: lobby.getCameraHeading,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,

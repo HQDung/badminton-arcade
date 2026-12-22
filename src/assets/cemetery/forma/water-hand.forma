@@ -1,0 +1,17 @@
+# The hand that comes up where the water is touched.
+# Front is -Y in Forma, Z up, feet at z=0. Same layout as src/cemeteryParts.ts.
+drowned_skin = box(0.27,0.13,0.24,at=(0,0,0.71))
+  | add(box(0.054,0.08,0.22,at=(0,0,0)) | rot(12,0,0) | move(-0.034,-0.02,0.92))
+  | add(box(0.054,0.08,0.22,at=(0,0,0)) | rot(12,0,0) | move(0.106,-0.02,0.89))
+  | add(box(0.07,0.09,0.18,at=(0,0,0)) | rot(0,28,0) | move(0.17,-0.02,0.74))
+  | mat("drowned skin", color=(0.725,0.796,0.769), metallic=0, roughness=0.9)
+drowned_shade = box(0.17,0.15,0.62,at=(0,0,0.3))
+  | add(box(0.054,0.08,0.22,at=(0,0,0)) | rot(12,0,0) | move(-0.104,-0.02,0.89))
+  | add(box(0.054,0.08,0.22,at=(0,0,0)) | rot(12,0,0) | move(0.036,-0.02,0.92))
+  | mat("drowned shade", color=(0.561,0.647,0.635), metallic=0, roughness=0.9)
+drowned_nail = box(0.04,0.02,0.05,at=(-0.104,-0.085,0.98))
+  | add(box(0.04,0.02,0.05,at=(-0.034,-0.085,1.01)))
+  | add(box(0.04,0.02,0.05,at=(0.036,-0.085,1.01)))
+  | add(box(0.04,0.02,0.05,at=(0.106,-0.085,0.98)))
+  | mat("drowned nail", color=(0.373,0.455,0.447), metallic=0, roughness=0.9)
+water_hand = drowned_skin | add(drowned_shade) | add(drowned_nail)
