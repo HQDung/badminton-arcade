@@ -593,8 +593,8 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     })
     const listed = () => container.querySelectorAll('.city-map-row').length
     expect(listed()).toBe(0)
-    await tap('[data-place="am-thuc"]')
-    expect(listed()).toBe(3)
+    await tap('[data-place="grocery"]')
+    expect(listed()).toBe(4)
     await tap('[data-place="bus"]')
     expect(listed()).toBe(0)
     await tap('[data-place="nursing"]')

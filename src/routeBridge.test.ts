@@ -14,7 +14,4 @@ describe('route to the cemetery bridge foot', () => {
       expect(Math.hypot(path[path.length - 1].x - cemeteryBridgeFoot.x, path[path.length - 1].z - cemeteryBridgeFoot.z)).toBeLessThan(1.5)
     })
   }
-  it('knows the food street is on the way', () => {
-    expect(cityStops['am-thuc'].x).toBeLessThan(0)
-  })
 })

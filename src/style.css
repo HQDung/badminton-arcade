@@ -1242,33 +1242,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-dialogue p { margin: 6px 0 10px; font-size: 14px; line-height: 1.45; color: #d9e8dd; }
 .city-dialogue-actions { display: flex; align-items: center; gap: 8px; }
 .city-dialogue-actions .city-action-pill { position: static; transform: none; box-shadow: none; }
-.city-fish-overlay {
-  position: absolute;
-  z-index: 9;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  width: min(100% - 24px, 400px);
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid #59766a;
-  background: #132526f5;
-}
-.city-fish-track {
-  position: relative;
-  width: 100%;
-  height: 12px;
-  border-radius: 999px;
-  background: #0e1f20;
-  border: 1px solid #ffffff1f;
-  overflow: hidden;
-}
-.city-fish-zone { position: absolute; top: 0; bottom: 0; left: 55%; width: 25%; background: #d3f65a66; border-inline: 1px solid var(--lime); }
-.city-fish-marker { position: absolute; top: -3px; bottom: -3px; width: 4px; border-radius: 3px; background: #ffdc79; transform: translateX(-50%); }
-.city-fish-overlay .city-npc-line { margin: 0; text-align: center; }
 
 /* --- Persistent coin HUD --- */
 .coin-hud { position: relative; display: flex; align-items: center; }
@@ -1321,19 +1294,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-place-banner strong { display: inline-flex; align-items: center; gap: 6px; }
 .city-action-verb { font-weight: 850; color: var(--lime); }
 .city-action-place { font-size: 12px; color: var(--muted); }
-.city-session-title {
-  position: absolute;
-  z-index: 6;
-  top: 64px;
-  left: 12px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: #7ad0ff;
-  color: #08181a;
-  font-size: 12px;
-  font-weight: 850;
-  letter-spacing: 0.02em;
-}
 /* Solo score remains compact at phone widths; the 1v1 HUD is unchanged. */
 .solo-score { min-width: 0; gap: 8px; padding: 4px 7px; }
 .solo-score .score-col { min-width: 0; }
@@ -1414,10 +1374,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arena-header {
   inset: calc(var(--hud-top) + 10px) max(10px, var(--safe-right)) auto max(10px, var(--safe-left));
 }
-.city-session-title {
-  top: calc(max(12px, var(--safe-top)) + 52px);
-  left: calc(max(12px, var(--safe-left)) + 44px);
-}
 .city-place-banner {
   top: calc(max(12px, var(--safe-top)) + 52px);
 }
@@ -1440,8 +1396,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   top: max(10px, var(--safe-top));
   left: max(10px, var(--safe-left));
 }
-.city-dialogue,
-.city-fish-overlay {
+.city-dialogue {
   bottom: calc(var(--safe-bottom) + 12px);
 }
 @media (max-width: 740px) {
@@ -2461,6 +2416,14 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border-color: #c97dff;
   color: #d9a3ff;
 }
+/* The living sea on the corner map. */
+.gta-radar-sail { animation: gta-radar-sail 24s ease-in-out infinite alternate; }
+.gta-radar-fish { animation: gta-radar-fish 7s ease-in-out infinite; }
+.gta-radar-wave { animation: gta-radar-wave 4s ease-in-out infinite; }
+@keyframes gta-radar-sail { from { transform: translateX(-9px); } to { transform: translateX(9px); } }
+@keyframes gta-radar-fish { 0%, 100% { transform: translate(-3px, 0); opacity: .3; } 50% { transform: translate(3px, 1.5px); opacity: 1; } }
+@keyframes gta-radar-wave { 0%, 100% { opacity: .1; } 50% { opacity: .75; } }
+.arcade[data-reduced="true"] .gta-radar-world * { animation: none; }
 .arcade .gta-radar-svg {
   display: block;
   width: 100%;
@@ -2889,8 +2852,14 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .city-atlas-route { fill: none; stroke: #e8513a; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 16; animation: city-atlas-lead .9s linear infinite; }
 .city-atlas-route[data-edge] { stroke: #fff; stroke-width: 15; }
-.city-atlas-stroll, .city-atlas-lap { offset-rotate: 0deg; animation: city-atlas-follow 20s linear infinite; }
+.city-atlas-stroll, .city-atlas-lap, .city-atlas-cruise, .city-atlas-swim { offset-rotate: 0deg; animation: city-atlas-follow 20s linear infinite; }
 .city-atlas-stroll { animation-direction: alternate; }
+/* Boats sail out of the sheet and come back in; shoals fade at both ends. */
+.city-atlas-swim { animation-name: city-atlas-follow, city-atlas-dive; }
+.city-atlas-wave { animation: city-atlas-wave 4s ease-in-out infinite; }
+.city-atlas-leap { animation: city-atlas-leap 4.6s linear infinite; }
+.city-atlas-splash { transform-box: fill-box; transform-origin: 50% 50%; animation: city-atlas-splash 4.6s linear infinite; }
+.city-atlas-paddle { animation: city-atlas-drift 9s ease-in-out infinite alternate; }
 .city-atlas-step { animation: city-atlas-step .5s ease-in-out infinite alternate; }
 .city-atlas-bob { animation: city-atlas-bob 3s ease-in-out infinite alternate; }
 .city-atlas-ghost { animation: city-atlas-ghost 3.4s ease-in-out infinite alternate; }
@@ -2901,6 +2870,10 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-atlas-air { pointer-events: none; }
 @keyframes city-atlas-lead { to { stroke-dashoffset: -17; } }
 @keyframes city-atlas-follow { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@keyframes city-atlas-dive { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
+@keyframes city-atlas-wave { 0%, 100% { transform: translateX(-9px); opacity: .1; } 50% { transform: translateX(9px); opacity: .7; } }
+@keyframes city-atlas-leap { 0%, 58% { transform: translate(24px, 14px) rotate(55deg); opacity: 0; } 62% { opacity: 1; } 74% { transform: translate(0, -34px) rotate(0deg); } 87% { opacity: 1; } 91%, 100% { transform: translate(-24px, 14px) rotate(-60deg); opacity: 0; } }
+@keyframes city-atlas-splash { 0%, 87% { transform: translate(-24px, 12px) scale(.2); opacity: 0; } 91% { opacity: .9; } 100% { transform: translate(-24px, 12px) scale(1.3); opacity: 0; } }
 @keyframes city-atlas-step { to { transform: translateY(-3px); } }
 @keyframes city-atlas-bob { from { transform: translateY(-3px) rotate(-2.5deg); } to { transform: translateY(4px) rotate(2.5deg); } }
 @keyframes city-atlas-ghost { from { transform: translate(-8px, 5px); opacity: .45; } to { transform: translate(9px, -8px); opacity: .95; } }
@@ -2909,7 +2882,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @keyframes city-atlas-sway { from { transform: scaleX(1); } to { transform: scale(.78, .92); } }
 @keyframes city-atlas-hop { 50% { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) {
-  .city-atlas-sheet * { animation: none !important; }
+  .city-atlas-sheet *, .gta-radar-world * { animation: none !important; }
 }
 .city-atlas-place, .city-atlas-name { cursor: pointer; outline: none; }
 .city-atlas-place > ellipse { fill: #fff; opacity: 0; }

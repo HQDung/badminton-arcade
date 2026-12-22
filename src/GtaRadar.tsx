@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
 import { questTargetStop } from './cityMap'
-import { cityGround, type GroundKind } from './cityGround'
+import { cityGround, type Ground, type GroundKind } from './cityGround'
 import {
   CITY_COURT_PIN,
   CITY_FISHING_PIN,
@@ -36,13 +36,27 @@ function angleDiffDeg(a: number, b: number): number {
   return Math.min(diff, 360 - diff)
 }
 
-// The same ground as the city map, in the radar's own dim colours.
+// The same ground, lots and living sea as the city map, drawn small.
 const groundTint: Record<GroundKind, string> = {
-  paving: '#4a5563', grass: '#3f6447', water: '#1d4a68', deck: '#8a6a4c', court: '#3d7a63', soil: '#5a4636',
-  night: '#25342f', nightWalk: '#56615c', thicket: '#1b2b24', arena: '#2b333c', stands: '#6d7680', building: '#1b242d', home: '#1b242d',
-  house: '#1b242d', roof: '#7a463b', shop: '#1b242d', stall: '#8a5560', food: '#8a7140', ship: '#aab4bd', stone: '#6d7680',
+  paving: '#e9bd88', street: '#f4f7f9', play: '#f3a48c', shopping: '#f6cf62', care: '#bfa4ee', living: '#93b2f0', seaside: '#84c86b', beach: '#ffe3a0', free: '#fff6e4',
+  grass: '#79bd63', water: '#2f9fc4', deck: '#b27a48',
+  night: '#35564b', nightWalk: '#8d968c', thicket: '#1f3d35', arena: '#d8694c', stands: '#ffe9bd', building: '#b9aaa2', home: '#d9584a',
+  house: '#b05a45', roof: '#a9533a', shop: '#b9452f', ship: '#f8f3e8', stone: '#c3cbc4',
 }
-const ground = cityGround.map(({ kind, shape }) => ({ kind, points: shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ') }))
+const radarPolygon = ({ kind, shape }: Ground, paint = `fill="${groundTint[kind]}"`) => `<polygon points="${shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ')}" ${paint}/>`
+const shore = cityGround.filter(({ kind }) => kind === 'paving' || kind === 'night')
+const radarBoat = (x: number, z: number, sail: string, late: number) => `<g transform="translate(${x} ${z})"><g class="gta-radar-sail" style="animation-delay:-${late}s"><path d="M-7 3Q-14 5-18 9M-7-3Q-14-5-18-9" fill="none" stroke="#fff" stroke-width=".8" opacity=".6"/><path d="M-7-3H4L9 0 4 3H-7Z" fill="#fff8ea" stroke="#7a4a2c" stroke-width=".8"/><path d="M-3-2.2L3 0-3 2.2Z" fill="${sail}"/></g></g>`
+const radarFish = (x: number, z: number, color: string, late: number) => `<g transform="translate(${x} ${z})"><g class="gta-radar-fish" style="animation-delay:-${late}s"><path d="M5 0Q1-3.4-3 0-0.0 3.4 5 0Z" fill="${color}"/><path d="M-2 0L-6-2.4V2.4Z" fill="${color}"/></g></g>`
+const radarWave = (x: number, z: number, late: number) => `<path class="gta-radar-wave" style="animation-delay:-${late}s" d="M${x} ${z}q2.5-3 5 0t5 0" fill="none" stroke="#fff" stroke-width="1"/>`
+// Built once: the group is moved as a whole, so its animations never restart.
+const radarWorld = shore.map((piece) => radarPolygon(piece, 'fill="#8fe6df" stroke="#8fe6df" stroke-width="11" stroke-linejoin="round" opacity=".55"')).join('')
+  + shore.map((piece) => radarPolygon(piece, 'fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"')).join('')
+  + cityGround.map((piece) => radarPolygon(piece)).join('')
+  + ([[-28, 60], [-10, 58], [20, 56], [-28, -8], [-60, -24], [-80, -40], [-95, -20], [-45, -45], [-60, 92], [-100, 92], [-140, 94], [-184, 60], [-186, 10], [-186, -40], [46, 10], [44, 50], [-31, 14], [-30, 46]] as const).map(([x, z], i) => radarWave(x, z, (i * 0.7) % 4)).join('')
+  + radarBoat(-30, 74, '#e8513a', 0) + radarBoat(-70, -30, '#ffcf4d', 5) + radarBoat(-120, 98, '#3f7fb0', 9) + radarBoat(-192, 25, '#e8513a', 3)
+  + radarFish(-30.5, 18, '#ff8f4f', 0) + radarFish(-31, 42, '#ffd84d', 2) + radarFish(-50, -18, '#ff8f4f', 1) + radarFish(-88, -22, '#f59ab5', 3) + radarFish(-60, 86, '#ffd84d', 2) + radarFish(-110, 86, '#ff8f4f', 4) + radarFish(-182, 40, '#f59ab5', 1)
+
+const radarWorldMarkup = { __html: radarWorld }
 
 export function GtaCityRadar({
   getPose,
@@ -155,9 +169,9 @@ export function GtaCityRadar({
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <rect x="0" y="0" width={w} height={h} fill="#142b3e" />
+            <rect x="0" y="0" width={w} height={h} fill="#2596b8" />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
-              {ground.map(({ kind, points }, i) => <polygon key={i} points={points} fill={groundTint[kind]} />)}
+              <g dangerouslySetInnerHTML={radarWorldMarkup} />
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline

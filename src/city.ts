@@ -23,7 +23,8 @@ import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
-import { makePlazaPaverTexture, plazaPaverUv } from './sunsetSky'
+import { makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
+import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout } from './cityPlan'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
   driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
@@ -57,8 +58,8 @@ import {
 import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } from './raceModes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
-  cityLand, cityLanding, cityNorthLand, cityNorthYard, cityPlayground, cityProps, citySquare, cityStreet, cityWestLand,
-  allotmentPlots, arenaGap, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, foodStalls, houseSolids, marketStalls, nursingHome, parkLake, pierDeck, pierRails, stadiumLawn, trackTerrain, wallThickness, walkSurfaceY,
+  cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
+  arenaGap, cityKitePark, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, houseSolids, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
 
@@ -298,6 +299,9 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
   return { block, meshBlock, flush }
 }
 
+type Rest<F extends (...args: never[]) => unknown> = Parameters<F> extends [unknown, unknown, ...infer R] ? R : never
+type Rest3<F extends (...args: never[]) => unknown> = Parameters<F> extends [unknown, unknown, unknown, ...infer R] ? R : never
+
 export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>, createBlock: Block,
   // Sets the opacity of the ocean surface plane (built in walkway.ts).
   onSeaSurfaceAlpha?: (alpha: number) => void,
@@ -354,47 +358,65 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(stone, cx, -0.36, cz, width + 0.5, 0.68, depth + 0.5)
   }
 
-  // The west land is on foot like the rest of the city: no roads, only signs.
-  for (const [x, z, name, accent] of [
-    [-101, 44, 'CHỢ', '#ffd479'],
-    [-101, 26, 'PHỐ ẨM THỰC', '#ff9a3c'],
-    [-110, 50.8, 'HỒ CÔNG VIÊN', '#7ad0ff'],
-    [-145, 29, 'BẾN TÀU', '#7ee08a'],
-  ] as const) {
-    signs.push(gymSign(scene, geometry, name, accent, x, 2.6, z, 2.6, 0.6))
-    block('#8d9aa8', x - 1.2, 1.05, z, 0.16, 2.1, 0.16)
-    block('#8d9aa8', x + 1.2, 1.05, z, 0.16, 2.1, 0.16)
-  }
-
-  // P3a wave 1 visuals: market and food stalls, vendors and string lights.
+  // Streets: smooth grey slabs with a pale kerb, so the ways through the city
+  // stand out from the brick paving round them. One mesh for all of them.
   {
-    for (const [index, rect] of marketStalls.entries()) {
+    const streetMat = paint('city street', '#d5dade')
+    streetMat.diffuseTexture = makeStreetTexture(scene)
+    streetMat.specularColor = Color3.Black()
+    const plates: Mesh[] = []
+    const slab = (mesh: Mesh, cx: number, y: number, cz: number) => {
+      const at = mesh.getVerticesData(VertexBuffer.PositionKind)!
+      const uvs: number[] = []
+      for (let i = 0; i < at.length; i += 3) uvs.push((at[i] + cx) / 4, (at[i + 2] + cz) / 4)
+      mesh.setVerticesData(VertexBuffer.UVKind, uvs)
+      mesh.position.set(cx, y, cz)
+      plates.push(mesh)
+    }
+    const kerb = '#eef0ec'
+    const streets = [...cityLanes.map((rect) => ({ rect, y: 0.008 })), ...cityAvenues.map((rect) => ({ rect, y: 0.012 }))]
+    const inside = (x: number, z: number, but: number) => streets.some(({ rect }, i) => i !== but && x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1)
+      || Math.hypot(x - cityRoundabout.x, z - cityRoundabout.z) < cityRoundabout.r
+    // A kerb runs along each side and breaks wherever another street opens.
+    const edge = (alongX: boolean, side: number, from: number, to: number, but: number) => {
+      let start = from
+      const lay = (end: number) => {
+        if (end - start > 0.3) block(kerb, alongX ? (start + end) / 2 : side, 0.009, alongX ? side : (start + end) / 2, alongX ? end - start : 0.22, 0.018, alongX ? 0.22 : end - start, undefined, 'plain')
+      }
+      for (let at = from; at <= to; at += 0.2) if (alongX ? inside(at, side, but) : inside(side, at, but)) { lay(at); start = at + 0.2 }
+      lay(to)
+    }
+    for (const [i, { rect, y }] of streets.entries()) {
+      const width = rect.x1 - rect.x0
+      const depth = rect.z1 - rect.z0
+      slab(CreateGround('city street', { width, height: depth }, scene), (rect.x0 + rect.x1) / 2, y, (rect.z0 + rect.z1) / 2)
+      if (width > depth) for (const z of [rect.z0, rect.z1]) edge(true, z, rect.x0, rect.x1, i)
+      else for (const x of [rect.x0, rect.x1]) edge(false, x, rect.z0, rect.z1, i)
+    }
+    const round = CreateCylinder('city roundabout', { diameter: cityRoundabout.r * 2, height: 0.01, tessellation: 48 }, scene)
+    slab(round, cityRoundabout.x, 0.011, cityRoundabout.z)
+    const merged = Mesh.MergeMeshes(plates, true, true)!
+    merged.name = 'city streets'
+    merged.material = streetMat
+    merged.isPickable = false
+    merged.freezeWorldMatrix()
+
+    // Every free lot is marked by a thin border on the ground, nothing more.
+    for (const { rect, free } of cityLots) {
+      if (!free) continue
       const cx = (rect.x0 + rect.x1) / 2
       const cz = (rect.z0 + rect.z1) / 2
-      for (const dx of [-1.1, 1.1]) block('#8a5a3b', cx + dx, 0.7, cz, 0.14, 1.4, 0.14)
-      block('#a9704a', cx, 0.9, cz, 2.2, 0.12, 1.6)
-      block(index % 2 ? '#e46f6f' : '#7ad0ff', cx, 1.7, cz, 2.4, 0.14, 1.9)
-      for (let crate = 0; crate < 2; crate++) block('#c98a4b', cx - 0.6 + crate * 1.2, 0.3, cz + 0.7, 0.5, 0.5, 0.5)
-      for (let pile = 0; pile < 5; pile++) {
-        block(['#ff9a3c', '#d34b3f', '#ffe08a', '#9fd06b', '#f2a7c3'][pile], cx - 0.6 + pile * 0.3, 1.02, cz - 0.2, 0.18, 0.18, 0.18)
-      }
+      for (const z of [rect.z0, rect.z1]) block('#f4ead6', cx, 0.007, z, rect.x1 - rect.x0, 0.014, 0.14, undefined, 'plain')
+      for (const x of [rect.x0, rect.x1]) block('#f4ead6', x, 0.007, cz, 0.14, 0.014, rect.z1 - rect.z0, undefined, 'plain')
     }
-    person(-95, 33.2, '#a8c9a0', '#3c4148', 0)
-    for (const [index, rect] of foodStalls.entries()) {
-      const cx = (rect.x0 + rect.x1) / 2
-      const cz = (rect.z0 + rect.z1) / 2
-      block('#8a5a3b', cx, 0.65, cz, 2.0, 0.1, 2.2)
-      block('#6d675e', cx, 0.35, cz, 1.8, 0.6, 2.0)
-      block('#e8b23f', cx, 1.5, cz, 2.2, 0.12, 2.4)
-      if (index === 0) for (let roll = 0; roll < 4; roll++) block('#f2e6cf', cx - 0.5 + roll * 0.34, 0.85, cz - 0.4, 0.26, 0.18, 0.5)
-      if (index === 1) for (const pot of [-0.5, 0, 0.5]) block('#9aa3a0', cx + pot, 0.85, cz, 0.34, 0.3, 0.34)
-      if (index === 2) {
-        block('#6d6a63', cx + 0.5, 0.8, cz, 0.4, 0.5, 0.4)
-        block('#d3f65a', cx + 0.5, 1.1, cz, 0.2, 0.2, 0.2)
-      }
-      for (const stool of [-0.7, 0.7]) block('#5d4029', cx + stool, 0.22, cz - 1.4, 0.3, 0.44, 0.3)
+    // The beach: sand down to the little pier, with two parasols.
+    block('#ecd6a2', (cityBeach.x0 - 1.2 + cityBeach.x1) / 2, 0.006, (cityBeach.z0 + cityBeach.z1) / 2, cityBeach.x1 - cityBeach.x0 + 1.2, 0.012, cityBeach.z1 - cityBeach.z0, undefined, 'plain')
+    for (const [x, z, hex] of [[-150, 45.5, '#e8513a'], [-156, 37, '#3f8fc0']] as const) {
+      block('#f4efe3', x, 1.1, z, 0.1, 2.2, 0.1)
+      block(hex, x, 2.2, z, 2.4, 0.14, 2.4)
+      block('#fff8e8', x, 2.32, z, 1.3, 0.12, 1.3)
+      block('#fff8e8', x + 1.1, 0.03, z, 0.9, 0.04, 2)
     }
-    person(-94.5, 21.9, '#e6c08b', '#4b5f7d', Math.PI / 2)
   }
 
   // P3b: park lake with ducks and picnic, plus the small pier and its boat.
@@ -412,13 +434,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block('#e8b23f', lakeX + dx, 0.18, lakeZ + dz - 0.28, 0.16, 0.16, 0.16)
       block('#f4efe3', lakeX + dx, 0.28, lakeZ + dz - 0.2, 0.14, 0.18, 0.14)
     }
-    for (const [bx, bz] of [[-99, 54], [-121, 62]] as const) {
+    for (const [bx, bz] of [[-110.8, 60], [-110.8, 66]] as const) {
       block('#8a5a3b', bx, 0.28, bz, 1.6, 0.12, 0.4)
       block('#8a5a3b', bx, 0.5, bz - 0.16, 1.6, 0.3, 0.1)
       for (const seat of [-0.6, 0.6]) block('#5d4029', bx + seat, 0.14, bz, 0.12, 0.28, 0.36)
     }
-    block('#d34b3f', -110, 0.02, 58, 2.0, 0.02, 1.6)
-    block('#a9704a', -109.2, 0.18, 58.5, 0.5, 0.28, 0.4)
+    block('#d34b3f', -134, 0.02, 63, 2.0, 0.02, 1.6)
+    block('#a9704a', -133.4, 0.18, 63.5, 0.5, 0.28, 0.4)
     const px = (pierDeck.x0 + pierDeck.x1) / 2
     const pz = (pierDeck.z0 + pierDeck.z1) / 2
     block('#b78351', px, 0.04, pz, pierDeck.x1 - pierDeck.x0, 0.08, pierDeck.z1 - pierDeck.z0)
@@ -436,34 +458,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     signs.push(gymSign(scene, geometry, 'BẾN TÀU NHỎ', '#7ee08a', -172, 2.2, 41, 2.4, 0.6, Math.PI / 2))
   }
 
-  // P4a: sports corner (half-court, ping-pong, keeper) and allotment gardens.
-  {
-    block('#5f8f6a', -140, 0.02, 55, 8, 0.02, 8)
-    for (const z of [51.5, 58.5]) block('#f4efe3', -140, 0.03, z, 8, 0.012, 0.08)
-    for (const x of [-143.8, -136.2]) block('#f4efe3', x, 0.03, 55, 0.08, 0.012, 7)
-    block('#f4efe3', -140, 0.03, 55, 0.08, 0.012, 7)
-    for (const side of [-1, 1]) block('#6d6a63', -140 + side * 4, 1.1, 55, 0.14, 2.2, 0.14)
-    block('#e8e2d2', -140, 1.3, 55, 8, 0.9, 0.04)
-    block('#8a5a3b', -140, 0.35, 50, 2.0, 0.14, 0.4)
-    block('#3f6b8a', -132, 0.7, 55, 2.6, 0.1, 1.5)
-    block('#e8e2d2', -132, 0.76, 55, 2.6, 0.02, 0.05)
-    for (const dx of [-1.1, 1.1]) for (const dz of [-0.6, 0.6]) block('#5d4029', -132 + dx, 0.35, 55 + dz, 0.1, 0.7, 0.1)
-    block('#d34b3f', -133.4, 0.82, 55.5, 0.3, 0.05, 0.4)
-    block('#d34b3f', -130.6, 0.82, 54.5, 0.3, 0.05, 0.4)
-    person(-137, 52.5, '#a8c9a0', '#3c4148', 0)
-    for (const plot of allotmentPlots) {
-      const cx = (plot.x0 + plot.x1) / 2
-      const cz = (plot.z0 + plot.z1) / 2
-      block('#6b4b32', cx, 0.08, cz, plot.x1 - plot.x0, 0.16, plot.z1 - plot.z0)
-      for (let i = -2; i <= 2; i++) block('#7ee08a', cx + i * 0.9, 0.2, cz, 0.2, 0.18, 0.2)
-    }
-    // Water tap at the south edge of the vegetable garden (the old spot sat
-    // under the stadium's new north-west terraces).
-    block('#8d9aa8', -76.5, 0.2, 68.6, 0.4, 0.4, 0.4)
-    block('#7ad0ff', -76.5, 0.45, 68.6, 0.3, 0.1, 0.1)
-  }
-
-  // P4b: residential lane houses and the event stage by the lake.
+  // P4b: residential lane houses.
   {
     const plaster = ['#e8d9b8', '#d9c3a0', '#cfd9c2']
     for (const [index, rect] of houseSolids.entries()) {
@@ -471,25 +466,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cz = (rect.z0 + rect.z1) / 2
       block(plaster[index % plaster.length], cx, 1.5, cz, 5, 3.0, 4.5)
       block('#b05a45', cx, 3.15, cz, 5.4, 0.3, 4.9)
-      block('#5d3829', cx + 1.8, 3.6, cz - 1.2, 0.5, 1.2, 0.5)
-      block('#6b4b32', cx, 0.8, cz + 2.30, 1.0, 1.6, 0.1)
-      block('#9ec6e0', cx - 1.5, 1.9, cz + 2.30, 0.9, 0.9, 0.08)
-      block('#8d9aa8', cx + 2.6, 0.3, cz + 2.6, 0.18, 0.6, 0.18)
-      block('#d34b3f', cx + 2.6, 0.7, cz + 2.6, 0.22, 0.22, 0.22)
+      block('#5d3829', cx + 1.8, 3.6, cz + 1.2, 0.5, 1.2, 0.5)
+      block('#6b4b32', cx, 0.8, cz - 2.30, 1.0, 1.6, 0.1)
+      block('#9ec6e0', cx - 1.5, 1.9, cz - 2.30, 0.9, 0.9, 0.08)
+      block('#8d9aa8', cx + 2.6, 0.3, cz - 2.6, 0.18, 0.6, 0.18)
+      block('#d34b3f', cx + 2.6, 0.7, cz - 2.6, 0.22, 0.22, 0.22)
     }
-    person(-147, 24.8, '#d9a27c', '#4b5f7d', 0)
-    person(-147, 31.8, '#e6c08b', '#3c4148', 0)
-    block('#6b4b32', -90, 0.25, 60, 8, 0.5, 4)
-    block('#5d4029', -90, 0.6, 61.8, 8, 0.2, 0.4)
-    block('#a9704a', -90, 1.4, 62.2, 8, 2.4, 0.3)
-    signs.push(gymSign(scene, geometry, 'SÂN KHẤU BÌNH MINH', '#ffdc79', -90, 2.9, 62.1, 4.2, 0.7))
-    for (const side of [-1, 1]) {
-      block('#3c4148', -90 + side * 4.4, 1.0, 60.5, 0.8, 2.0, 0.8)
-      block('#6d6a63', -90 + side * 4.4, 2.0, 60.5, 0.5, 0.4, 0.5)
-    }
-    for (const z of [57.2, 56.0]) block('#8a5a3b', -90, 0.3, z, 5, 0.12, 0.4)
-    person(-91.5, 60.2, '#e8a7b8', '#3c4148', Math.PI)
-    person(-88.5, 60.2, '#8fd0c0', '#4b5f7d', Math.PI)
+    person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
+    person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
   }
 
   // Cemetery state, animated by animateCemetery near the return: the banks of
@@ -642,18 +626,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // The district is pedestrian: no asphalt road with lane markings. The
   // pavement plate underneath runs unbroken from the square to the bridge.
-
-  // Laundry lines and crates give the back lane a lived-in feel.
-  for (const [x, z] of [[-63.5, 10.8], [-50.4, 10.2], [-40.2, 11.2]] as const) {
-    block(timber, x, 1.5, z, 0.12, 3.0, 0.12)
-    block(timber, x + 2.2, 1.5, z, 0.12, 3.0, 0.12)
-    block('#d8d2c4', x + 1.1, 2.86, z, 2.3, 0.05, 0.05)
-    for (let cloth = 0; cloth < 4; cloth++) {
-      block(['#e8d27a', '#cfe2f3', '#f2a7c3', '#d9efb0'][cloth], x + 0.4 + cloth * 0.5, 2.45, z, 0.34, 0.72, 0.04)
-    }
-    block('#b06a4a', x + 1.5, 0.22, z + 0.35, 0.55, 0.44, 0.55)
-    block('#8a5a3b', x + 1.5, 0.48, z + 0.35, 0.6, 0.1, 0.6)
-  }
 
   // Footbridge over the water, with plank decking, pilings and open railings.
   // The festival fishing pier and its approach already own this stretch of
@@ -894,110 +866,121 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // the south-west, a tai chi mat in the north-west, a tea-and-gossip corner in
   // the north-east and the reception desk by the door.
   {
-    // Reception desk by the door: clipboard, phone and a reading poster.
-    block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
-    block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
-    block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
-    block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
-    block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
-    for (let paper = 0; paper < 3; paper++) {
-      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
+    // The room is measured from where it was first laid out; this carries it
+    // to where the home stands now.
+    const dx = nursingHome.x1 + 62.9
+    const dz = nursingHome.z0 - 21
+    const room = {
+      block: (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[]) => block(hex, x + dx, y, z + dz, w, h, d, into),
+      lamp: (x: number, z: number, y?: number) => lamp(x + dx, z + dz, y),
+      person: (x: number, z: number, ...look: Rest<typeof person>) => person(x + dx, z + dz, ...look),
+      elder: (x: number, z: number, ...look: Rest<typeof elder>) => elder(x + dx, z + dz, ...look),
+      walker: (x: number, z0: number, z1: number, ...look: Rest3<typeof walker>) => walker(x + dx, z0 + dz, z1 + dz, ...look),
     }
-    lamp(-68.2, 26.4, 3.1)
-    lamp(-68.2, 30.8, 3.1)
-    lamp(-75.6, 28.6, 3.1)
+    // Reception desk by the door: clipboard, phone and a reading poster.
+    room.block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
+    room.block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
+    room.block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
+    room.block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
+    room.block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
+    for (let paper = 0; paper < 3; paper++) {
+      room.block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
+    }
+    room.lamp(-68.2, 26.4, 3.1)
+    room.lamp(-68.2, 30.8, 3.1)
+    room.lamp(-75.6, 28.6, 3.1)
 
     // Dining hall (south-west): one long table, two benches, bowls, chopsticks
     // and a steaming pot of soup.
-    block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
-    for (const z of [22.68, 23.72]) block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
+    room.block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
+    for (const z of [22.68, 23.72]) room.block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
     for (const x of [-78.5, -74.7]) {
-      for (const z of [22.85, 23.55]) block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
+      for (const z of [22.85, 23.55]) room.block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
     }
     for (const [x, z, hex] of [[-78.0, 23.15, '#f4efe3'], [-77.3, 23.3, '#f2e6cf'], [-76.5, 23.1, '#f4efe3'],
       [-75.7, 23.3, '#f2e6cf'], [-75.0, 23.15, '#f4efe3']] as const) {
-      block(hex, x, 1.1, z, 0.3, 0.1, 0.3)
-      block('#d9a27c', x, 1.17, z, 0.24, 0.06, 0.24)
-      block('#3c4148', x + 0.22, 1.13, z, 0.04, 0.03, 0.26)
+      room.block(hex, x, 1.1, z, 0.3, 0.1, 0.3)
+      room.block('#d9a27c', x, 1.17, z, 0.24, 0.06, 0.24)
+      room.block('#3c4148', x + 0.22, 1.13, z, 0.04, 0.03, 0.26)
     }
-    block('#f2e6cf', -76.4, 1.11, 22.95, 0.9, 0.08, 0.62)
-    block('#d9a27c', -76.4, 1.18, 22.95, 0.74, 0.08, 0.5)
-    block('#9aa3a0', -78.9, 1.3, 23.2, 0.5, 0.34, 0.5)
-    block('#f4efe3', -78.9, 1.48, 23.2, 0.26, 0.12, 0.26)
-    block('#cfe2f3', -78.9, 1.7, 23.2, 0.18, 0.3, 0.18, windows)
+    room.block('#f2e6cf', -76.4, 1.11, 22.95, 0.9, 0.08, 0.62)
+    room.block('#d9a27c', -76.4, 1.18, 22.95, 0.74, 0.08, 0.5)
+    room.block('#9aa3a0', -78.9, 1.3, 23.2, 0.5, 0.34, 0.5)
+    room.block('#f4efe3', -78.9, 1.48, 23.2, 0.26, 0.12, 0.26)
+    room.block('#cfe2f3', -78.9, 1.7, 23.2, 0.18, 0.3, 0.18, windows)
 
     // Tai chi mat (north-west): painted mat, a chalkboard of poses, little
     // dumbbells and a boombox on a stool playing the tai-chi tape.
-    block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
-    block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
-    block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
-    block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
-    block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
+    room.block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
+    room.block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
+    room.block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
+    room.block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
+    room.block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
     for (const z of [29.4, 31.2]) {
-      block('#3c4148', -74.9, 0.14, z, 0.14, 0.14, 0.14)
-      block('#6d675e', -75.04, 0.16, z, 0.1, 0.1, 0.1)
-      block('#6d675e', -74.76, 0.16, z, 0.1, 0.1, 0.1)
+      room.block('#3c4148', -74.9, 0.14, z, 0.14, 0.14, 0.14)
+      room.block('#6d675e', -75.04, 0.16, z, 0.1, 0.1, 0.1)
+      room.block('#6d675e', -74.76, 0.16, z, 0.1, 0.1, 0.1)
     }
-    block('#5d4029', -80.6, 0.28, 31.8, 0.36, 0.56, 0.36)
-    block('#2f3a44', -80.6, 0.66, 31.8, 0.78, 0.42, 0.3)
-    block('#d3f65a', -80.6, 0.66, 31.64, 0.56, 0.26, 0.02)
-    for (const side of [-1, 1]) block('#cfe2f3', -80.6 + side * 0.28, 0.66, 31.62, 0.2, 0.2, 0.02)
+    room.block('#5d4029', -80.6, 0.28, 31.8, 0.36, 0.56, 0.36)
+    room.block('#2f3a44', -80.6, 0.66, 31.8, 0.78, 0.42, 0.3)
+    room.block('#d3f65a', -80.6, 0.66, 31.64, 0.56, 0.26, 0.02)
+    for (const side of [-1, 1]) room.block('#cfe2f3', -80.6 + side * 0.28, 0.66, 31.62, 0.2, 0.2, 0.02)
 
     // Tea and gossip corner (north-east): low table, four stools, a teapot, tiny
     // cups and a little radio.
-    block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
-    block('#8a5a3b', -66.3, 0.3, 31.6, 0.2, 0.6, 0.2)
+    room.block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
+    room.block('#8a5a3b', -66.3, 0.3, 31.6, 0.2, 0.6, 0.2)
     for (const [x, z] of [[-66.3, 30.72], [-66.3, 32.48], [-67.32, 31.6], [-65.28, 31.6]] as const) {
-      block('#5d4029', x, 0.26, z, 0.34, 0.52, 0.34)
+      room.block('#5d4029', x, 0.26, z, 0.34, 0.52, 0.34)
     }
-    block('#f2e6cf', -66.9, 0.73, 31.6, 0.34, 0.12, 0.34)
-    block('#d9a27c', -66.9, 0.84, 31.6, 0.2, 0.1, 0.2)
+    room.block('#f2e6cf', -66.9, 0.73, 31.6, 0.34, 0.12, 0.34)
+    room.block('#d9a27c', -66.9, 0.84, 31.6, 0.2, 0.1, 0.2)
     for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) {
-      block('#f4efe3', x, 0.73, z, 0.16, 0.1, 0.16)
+      room.block('#f4efe3', x, 0.73, z, 0.16, 0.1, 0.16)
     }
-    block('#6d675e', -66.3, 0.86, 32.5, 0.52, 0.42, 0.24)
-    block('#2f3a44', -66.3, 0.88, 32.37, 0.36, 0.26, 0.04)
+    room.block('#6d675e', -66.3, 0.86, 32.5, 0.52, 0.42, 0.24)
+    room.block('#2f3a44', -66.3, 0.88, 32.37, 0.36, 0.26, 0.04)
 
     // Bà Sáu's bench in the south-east corner: where the bánh mì arrives.
-    block('#a9704a', -66.4, 0.46, 24.2, 2.2, 0.12, 0.6)
-    block('#a9704a', -66.4, 0.78, 24.47, 2.2, 0.44, 0.1)
-    for (const side of [-1, 1]) block('#5d4029', -66.4 + side * 0.85, 0.22, 24.2, 0.14, 0.44, 0.5)
+    room.block('#a9704a', -66.4, 0.46, 24.2, 2.2, 0.12, 0.6)
+    room.block('#a9704a', -66.4, 0.78, 24.47, 2.2, 0.44, 0.1)
+    for (const side of [-1, 1]) room.block('#5d4029', -66.4 + side * 0.85, 0.22, 24.2, 0.14, 0.44, 0.5)
 
     // Potted plants and the bookshelf along the walls.
     for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.6]] as const) {
-      block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
-      block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
-      block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
+      room.block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
+      room.block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
+      room.block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
     }
-    block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
+    room.block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
     for (let shelf = 0; shelf < 4; shelf++) {
-      block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
+      room.block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
       for (let book = 0; book < 8; book++) {
-        block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][book % 4],
+        room.block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][book % 4],
           -81.44, 0.55 + shelf * 0.5, 26.5 + book * 0.4, 0.14, 0.3, 0.18)
       }
     }
 
     // The elders: a noisy dining table, a tai chi class, a gossip ring, a tea
     // pourer, a fan-waver, a cheer leader and Bà Sáu waiting for her bánh mì.
-    elder(-78.1, 22.9, 0.12, '#b76f8a', '#5a4a63', '#dcdcdc', '#d8a878', 'eat', 0.2, 2.4)
-    elder(-77.0, 22.9, -0.05, '#5f8fc4', '#3c4148', '#e8e8e8', '#c98a55', 'eat', 1.6, 2.8)
-    elder(-75.8, 23.5, Math.PI + 0.1, '#d97b5a', '#4b5f7d', '#dcdcdc', '#e8b98f', 'eat', 2.7, 2.2)
-    elder(-77.9, 23.6, Math.PI - 0.12, '#cbe86b', '#3c4148', '#f0f0f0', '#d8a878', 'gossip', 0.9, 1.7)
-    elder(-78.6, 30.0, Math.PI / 2, '#d3e6ef', '#3c3f6b', '#f3f3f3', '#e8b98f', 'tai-chi', 0.0, 1.1)
-    elder(-77.4, 31.1, Math.PI / 2, '#f2c6a0', '#5f4a7a', '#dcdcdc', '#c98a55', 'tai-chi', 1.2, 1.1)
-    elder(-76.4, 29.9, Math.PI / 2, '#a8d5c8', '#3c4148', '#e6e6e6', '#d8a878', 'tai-chi', 2.3, 1.1)
-    elder(-75.1, 31.0, 0.25, '#e9a97c', '#2f4a6b', '#dcdcdc', '#e8b98f', 'squat', 0.6, 1.9)
-    elder(-66.9, 30.9, 0, '#b7d7a8', '#4a3b5c', '#f0f0f0', '#c98a55', 'pour', 0.4, 1.5)
-    elder(-67.4, 31.75, Math.PI / 2, '#f0b9c9', '#3c4148', '#dcdcdc', '#d8a878', 'gossip', 1.1, 1.4)
-    elder(-65.3, 31.5, -Math.PI / 2, '#c9b6e4', '#5a4a63', '#e8e8e8', '#e8b98f', 'fan', 0.3, 1.3)
-    elder(-66.4, 30.95, Math.PI, '#f2d38a', '#3c4148', '#dcdcdc', '#c98a55', 'cheer', 2.0, 3.3)
-    elder(-70.9, 26.2, Math.PI / 2, '#a8c9a0', '#4b5f7d', '#e0e0e0', '#d8a878', 'gossip', 2.6, 1.2)
-    person(-66.6, 24.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
+    room.elder(-78.1, 22.9, 0.12, '#b76f8a', '#5a4a63', '#dcdcdc', '#d8a878', 'eat', 0.2, 2.4)
+    room.elder(-77.0, 22.9, -0.05, '#5f8fc4', '#3c4148', '#e8e8e8', '#c98a55', 'eat', 1.6, 2.8)
+    room.elder(-75.8, 23.5, Math.PI + 0.1, '#d97b5a', '#4b5f7d', '#dcdcdc', '#e8b98f', 'eat', 2.7, 2.2)
+    room.elder(-77.9, 23.6, Math.PI - 0.12, '#cbe86b', '#3c4148', '#f0f0f0', '#d8a878', 'gossip', 0.9, 1.7)
+    room.elder(-78.6, 30.0, Math.PI / 2, '#d3e6ef', '#3c3f6b', '#f3f3f3', '#e8b98f', 'tai-chi', 0.0, 1.1)
+    room.elder(-77.4, 31.1, Math.PI / 2, '#f2c6a0', '#5f4a7a', '#dcdcdc', '#c98a55', 'tai-chi', 1.2, 1.1)
+    room.elder(-76.4, 29.9, Math.PI / 2, '#a8d5c8', '#3c4148', '#e6e6e6', '#d8a878', 'tai-chi', 2.3, 1.1)
+    room.elder(-75.1, 31.0, 0.25, '#e9a97c', '#2f4a6b', '#dcdcdc', '#e8b98f', 'squat', 0.6, 1.9)
+    room.elder(-66.9, 30.9, 0, '#b7d7a8', '#4a3b5c', '#f0f0f0', '#c98a55', 'pour', 0.4, 1.5)
+    room.elder(-67.4, 31.75, Math.PI / 2, '#f0b9c9', '#3c4148', '#dcdcdc', '#d8a878', 'gossip', 1.1, 1.4)
+    room.elder(-65.3, 31.5, -Math.PI / 2, '#c9b6e4', '#5a4a63', '#e8e8e8', '#e8b98f', 'fan', 0.3, 1.3)
+    room.elder(-66.4, 30.95, Math.PI, '#f2d38a', '#3c4148', '#dcdcdc', '#c98a55', 'cheer', 2.0, 3.3)
+    room.elder(-70.9, 26.2, Math.PI / 2, '#a8c9a0', '#4b5f7d', '#e0e0e0', '#d8a878', 'gossip', 2.6, 1.2)
+    room.person(-66.6, 24.2, '#b76f8a', '#5a4a63', Math.PI / 2, '#d8a878', '#dcdcdc')
 
     // One resident shoves a zimmer frame around the room, two more stroll and
     // one keeps looping between the desk and the bookshelves.
-    const zimmer = walker(-72.6, 25.2, 31.0, '#e8d27a', '#3c4148', 0.3, 0.0)
+    const zimmer = room.walker(-72.6, 25.2, 31.0, '#e8d27a', '#3c4148', 0.3, 0.0)
     for (const side of [-1, 1]) {
       const post = geometry.box('zimmer frame', side * 0.32, 0.5, 0.42, 0.05, 1.0, 0.05, residentMat('#cfe2f3'))
       post.parent = zimmer
@@ -1009,13 +992,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const zimmerBar = geometry.box('zimmer frame', 0, 0.98, 0.42, 0.69, 0.05, 0.05, residentMat('#cfe2f3'))
     zimmerBar.parent = zimmer
     extra.push(zimmerBar)
-    walker(-68.0, 22.6, 31.8, '#cbe86b', '#3c4148', 0.34, 0.9)
-    walker(-64.3, 23.0, 31.4, '#cfe2f3', '#5a4a63', 0.28, 2.7)
-    walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
+    room.walker(-68.0, 22.6, 31.8, '#cbe86b', '#3c4148', 0.34, 0.9)
+    room.walker(-64.3, 23.0, 31.4, '#cfe2f3', '#5a4a63', 0.28, 2.7)
+    room.walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
   }
 
-  // Chị bán chè pushes her cart along the street; Bin stretches his legs in
-  // the yard south of the arena tiers, inside his interaction bounds.
+  // Chị bán chè pushes her cart along the street; Bin runs about on the kite field.
   {
     const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
     const cartWood = residentMat('#c98a4b')
@@ -1735,17 +1717,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   })
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(elderObserver))
 
-  // --- The square: paving, gateway, fountain, notice board and pergola ---
-  // Gateway from the street: two stone piers facing the shops.
-  for (const z of [cityProps.squareGate[0].z0 + 0.2, cityProps.squareGate[1].z0 + 0.2]) {
-    block(stone, -53.95, 0.75, z, 0.34, 1.5, 0.34)
-    block(ochre, -53.95, 1.72, z, 0.28, 0.5, 0.28)
-  }
-
+  // --- The round square: fountain, notice board and flag ---
   // Fountain: a chunky stone basin with a tiered centre and a slim water jet.
   {
-    const fx = -58.6
-    const fz = 26.4
+    const fx = cityRoundabout.x
+    const fz = cityRoundabout.z
     const basin = '#c6b79f'
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2
@@ -1777,9 +1753,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     block(teal, x, 1.86, z, b.x1 - b.x0 + 0.14, 0.1, 0.24)
   }
-
-  // (The square pergola that stood here was removed so the entrance
-  // path from the street to the arena gate runs straight.)
 
   // Flagpole with a small pennant.
   block('#ded6c6', cityProps.flag.x0 + 0.16, 2.05, cityProps.flag.z0 + 0.16, 0.09, 4.1, 0.09)
@@ -1892,28 +1865,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(leafLight, faceX + 0.95, 1.0, z, 0.44, 0.34, 0.44)
   }
 
-  // --- Open plaza: the old garden site, opened up to the square ---
-  // The garden, its hedges and the residents' painted loop are gone. In
-  // their place is a plain paved terrace under the sky ribbon: benches
-  // facing the track overhead and flower planters along the back lane.
-  // (The race arena itself stands on the seaside land, below.)
-  {
-    // Benches angled up toward the ribbon, and flower planters at the edges.
-    for (const [bx, bz] of [[-60.5, 16], [-56.5, 19], [-61, 20.5], [-55.5, 14.5]] as const) {
-      block('#a9704a', bx, 0.42, bz, 1.8, 0.13, 0.55)
-      block('#a9704a', bx, 0.8, bz - 0.28, 1.8, 0.5, 0.1)
-      for (const side of [-1, 1]) block('#5d4029', bx + side * 0.7, 0.2, bz, 0.14, 0.4, 0.45)
-    }
-    for (const [x, z, tint] of [
-      [-62.3, 13.8, '#f2957f'], [-54.2, 13.8, '#ffe08a'], [-62.3, 21.2, '#f2a7c3'], [-54.2, 21.2, '#d9efb0'],
-      [-60.5, 13.4, '#ffe08a'], [-56.5, 21.4, '#f2957f'],
-    ] as const) {
-      block('#8a5a3b', x, 0.18, z, 0.7, 0.36, 0.7)
-      block(leafMid, x, 0.48, z, 0.6, 0.3, 0.6)
-      block(tint, x, 0.72, z, 0.4, 0.2, 0.4)
-    }
-  }
-
   // Finish-line scoreboard, read on the way to the gate.
   {
     const board = cityProps.scoreboard
@@ -1956,8 +1907,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // A resident out for some sun in the square, waving.
   {
-    const x = -60.0
-    const z = 24.6
+    const x = -66.6
+    const z = 27
     block('#5a4a63', x, 0.34, z, 0.5, 0.68, 0.34)
     block('#b76f8a', x, 0.92, z, 0.58, 0.62, 0.4)
     block('#f0c8a0', x, 1.12, z, 0.16, 0.5, 0.16)
@@ -1970,29 +1921,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
   }
 
-  // --- North park behind the nursing home ---
+  // --- The kite field ---
   {
-    // The lawn stops in line with the home's front, clear of the walk to the arena.
-    const yardX = (cityNorthYard.x0 + citySquare.x0) / 2
-    const yardZ = (cityNorthYard.z0 + cityNorthYard.z1) / 2
-    const yardW = citySquare.x0 - cityNorthYard.x0
-    const yardD = cityNorthYard.z1 - cityNorthYard.z0
-    block('#7fa862', yardX, 0.006, yardZ, yardW, 0.012, yardD)
-    block('#8fb872', yardX, 0.01, yardZ, yardW - 0.4, 0.008, yardD - 0.4)
-    // (The park path, flower beds and pavilion that stood here were
-    // cleared when the race arena moved onto this land.)
-    // A low pond with a stone rim in the north-west corner.
-    block('#8f8375', -74.5, 0.12, 40.5, 5.2, 0.24, 3.6)
-    block(water, -74.5, 0.2, 40.5, 4.8, 0.06, 3.2)
-    block('#bfe9ef', -74.5, 0.24, 40.5, 4.4, 0.02, 2.8)
-    for (const [x, z] of [[-76.6, 39.1], [-72.4, 39.1], [-76.6, 41.9], [-72.4, 41.9]] as const) {
-      block('#a99a80', x, 0.2, z, 0.5, 0.4, 0.5)
+    const { x0, x1, z0, z1 } = cityKitePark
+    const x = (x0 + x1) / 2
+    const z = (z0 + z1) / 2
+    block('#7fa862', x, 0.006, z, x1 - x0, 0.012, z1 - z0)
+    block('#8fb872', x, 0.01, z, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
+    for (let i = 0; i < 40; i++) {
+      block(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.1, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), 0.16, 0.12, 0.16)
     }
   }
 
   // --- Oval race arena ---
   // A small oval bowl drawn close round the start/finish loop, on the plot
-  // between the nursing home and the grocery. A stone
+  // north of the shops. A stone
   // foundation carries a dark oval floor with painted rings and a lit rim,
   // three tier rings with crowd, a dome canopy over the west tiers on
   // columns, floodlights, an open sea-facing north stand, and a shoreline
@@ -2102,15 +2045,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       panel(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)
       if (i % 2 === 0) panel('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, true)
     }
-    // Stadium name on the open north rim, read from inside the bowl against
-    // the sea; board and posts sit west of the departing race ribbon.
-    for (const side of [-1, 1]) block('#6d675e', -61.4 + side * 3, 3.2, 70.1, 0.28, 6.4, 0.28)
-    for (const facing of [-1, 1]) {
-      const board = gymSign(scene, geometry, 'SÂN ĐUA XE LĂN BÌNH MINH', '#ffe6b8', -61.4, 6.6, 70 + facing * 0.02, 6.4, 0.72, facing < 0 ? Math.PI : 0)
-      board.material!.backFaceCulling = true
-      signs.push(board)
-    }
-
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
     for (const deg of [150, 210, 315]) {
@@ -2131,12 +2065,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         const bulb = meshBlock(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
         bulb.rotation.y = aim
       }
-    }
-
-    // Shoreline esplanade behind the open north stand: lamps and the sea-view benches added in cityProps.
-    for (const x of [-70, -55, -40]) {
-      block(teal, x, 1.55, 77.1, 0.14, 3.1, 0.14)
-      block(lit, x, 2.98, 77.1, 0.3, 0.3, 0.3, windows)
     }
 
     // Main gate on the south side, square-on to the main street: two
@@ -2164,17 +2092,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block(teal, bx, 2.12, bz, 2.9, 0.12, 0.5)
     }
 
-    // The lawn along the west stands, edged and dotted with flowers.
-    {
-      const { x0, x1, z0, z1 } = stadiumLawn
-      block('#7fa862', (x0 + x1) / 2, 0.006, (z0 + z1) / 2, x1 - x0, 0.012, z1 - z0)
-      block('#8fb872', (x0 + x1) / 2, 0.01, (z0 + z1) / 2, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
-      for (let n = 0; n < 26; n++) {
-        const fx = x0 + 0.7 + ((n * n * 1.37 + n * 2.1) % (x1 - x0 - 1.4))
-        const fz = z0 + 0.7 + ((n * 5.17) % (z1 - z0 - 1.4))
-        block(['#f2a7c3', '#ffe08a', '#f4efe3'][n % 3], fx, 0.12, fz, 0.16, 0.12, 0.16)
-      }
-    }
   }
 
   // --- Street furniture ---

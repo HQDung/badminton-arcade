@@ -136,6 +136,25 @@ export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof m
 // Where a spot on the ground falls on the paver texture, the same everywhere.
 export const plazaPaverUv = (x: number, z: number): [number, number] => [(x + 16.7) / 3.34, (z - 19.7) * 6 / 19.6]
 
+// Large smooth slabs in cool greys for the city's streets: four metres a tile.
+export function makeStreetTexture(scene: Scene) {
+  const size = 128
+  const tex = new DynamicTexture('city street slabs 128', { width: size, height: size }, scene, true)
+  const ctx = tex.getContext()
+  ctx.fillStyle = '#7d858c'
+  ctx.fillRect(0, 0, size, size)
+  const greys = ['#a4acb3', '#9ba4ab', '#adb4ba', '#a0a8af']
+  for (let row = 0; row < 4; row++) for (let col = -1; col < 2; col++) {
+    ctx.fillStyle = greys[(row * 3 + col + 4) % greys.length]
+    ctx.fillRect(col * 64 + (row % 2) * 32 + 1, row * 32 + 1, 62, 30)
+  }
+  tex.wrapU = Texture.WRAP_ADDRESSMODE
+  tex.wrapV = Texture.WRAP_ADDRESSMODE
+  tex.anisotropicFilteringLevel = 4
+  tex.update()
+  return tex
+}
+
 export function makePlazaPaverTexture(scene: Scene, uScale = 10, vScale = 6) {
   const size = 128
   const tex = new DynamicTexture('sunset pixel pavers 128', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)

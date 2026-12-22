@@ -4,8 +4,7 @@ import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
 import {
-  fishRingProgress, foodItems, groceryItems,
-  beatTap, harvestAllowed, itemName, marketItems, npcLine, phoMenu, smashTap, stageBeats, vegetableReward,
+  groceryItems, itemName, npcLine, phoMenu,
   questRewardXu, questSteps, randomWish, stampIds, stampsComplete,
   type NpcId, type Owned, type PhoChoice, type QuestState, type QuestStepId,
   type ShopItem, type StampBook, type StampId, type Wallet,
@@ -21,7 +20,6 @@ type CityUiProps = {
   onPho: (choice: PhoChoice, price: number) => void
   onAdvance: (step: QuestStepId) => void
   onWish: () => void
-  onFish: (xu: number) => void
   /** Hide the stop pill while the App shows a travel pill instead. */
   suppressPill?: boolean
   /** Which city sheet App lets through the one-overlay rule; null means none. */
@@ -43,7 +41,7 @@ type CityUiProps = {
 }
 
 export function CityUi({
-  stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish, onFish,
+  stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish,
   suppressPill = false,
   overlay = null, onOverlay = () => {}, chrome = true, visible = true,
   text = copyFor[defaultLocale], onToast, onStamp, onEat, onStamps, stamps, desktop = false,
@@ -62,21 +60,7 @@ export function CityUi({
   const [localToast, setLocalToast] = useState<{ text: string; id: number } | null>(null)
   const [kite, setKite] = useState(false)
   const [wishText, setWishText] = useState<string | null>(null)
-  const [smash, setSmash] = useState(false)
-  const [smashProgress, setSmashProgress] = useState(0)
-  const [smashLine, setSmashLine] = useState<string | null>(null)
-  const [smashRound, setSmashRound] = useState(0)
-  const [lastHarvest, setLastHarvest] = useState(0)
-  const [stage, setStage] = useState(false)
-  const [stageProgress, setStageProgress] = useState(0)
-  const [stageHits, setStageHits] = useState(0)
-  const [stageEarned, setStageEarned] = useState(0)
-  const [stageBeatsDone, setStageBeatsDone] = useState(0)
-  const [stageLine, setStageLine] = useState<string | null>(null)
-  const [stageRound, setStageRound] = useState(0)
   const dialogueRef = useRef<HTMLDivElement>(null)
-  const smashRef = useRef<HTMLDivElement>(null)
-  const stageRef = useRef<HTMLDivElement>(null)
   const kiteTimerRef = useRef<number | null>(null)
   const busTimerRef = useRef<number | null>(null)
 
@@ -118,44 +102,22 @@ export function CityUi({
     if (kiteTimerRef.current !== null) window.clearTimeout(kiteTimerRef.current)
   }, [])
 
-  useEffect(() => {
-    if (!smash) return
-    const startedAt = performance.now()
-    const id = window.setInterval(() => setSmashProgress(fishRingProgress(performance.now() - startedAt)), 50)
-    return () => window.clearInterval(id)
-  }, [smash, smashRound])
-
-  useEffect(() => {
-    if (!stage) return
-    const startedAt = performance.now()
-    const id = window.setInterval(() => setStageProgress(fishRingProgress(performance.now() - startedAt)), 50)
-    return () => window.clearInterval(id)
-  }, [stage, stageRound])
-
-  // The dialogue card and the two mini-games stay out of the modal stack;
-  // they take focus when they appear and Esc closes them like any sheet.
+  // The dialogue card stays out of the modal stack; it takes focus when it
+  // appears and Esc closes it like any sheet.
   useEffect(() => {
     if (!chrome) return
-    if (talkTo && !smash && !stage) dialogueRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    if (talkTo) dialogueRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
   }, [talkTo, chrome])
-  useEffect(() => {
-    if (chrome && smash && !stage) smashRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-  }, [smash, chrome])
-  useEffect(() => {
-    if (chrome && stage) stageRef.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
-  }, [stage, chrome])
   useEffect(() => {
     if (!chrome) return
     function key(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (document.querySelector('dialog[open]')) return
-      if (stage) { event.preventDefault(); setStage(false) }
-      else if (smash) { event.preventDefault(); setSmash(false) }
-      else if (talkTo) { event.preventDefault(); setTalkTo(null) }
+      if (talkTo) { event.preventDefault(); setTalkTo(null) }
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [chrome, stage, smash, talkTo])
+  }, [chrome, talkTo])
 
   const npcStopMap: Partial<Record<CityStop, NpcId>> = {
     'ba-sau': 'ba-sau', 'ong-tu': 'ong-tu', bin: 'bin', 'chi-che': 'chi-che', 'co-lan': 'co-lan', 'chu-bay': 'chu-bay',
@@ -238,48 +200,12 @@ export function CityUi({
       notify(text.city.toast.busWait)
       if (busTimerRef.current !== null) window.clearTimeout(busTimerRef.current)
       busTimerRef.current = window.setTimeout(() => { busTimerRef.current = null; notify(text.city.toast.busArrived) }, 3000)
-    } else if (stop === 'san-khau') {
-      setStageHits(0); setStageEarned(0); setStageBeatsDone(0); setStageLine(null); setStageProgress(0); setStage(true)
-    } else if (stop === 'the-thao') {
-      setSmashLine(null); setSmashProgress(0); setSmash(true)
-    } else if (stop === 'vuon-rau') {
-      if (!harvestAllowed(lastHarvest, Date.now())) { notify(text.city.toast.cooldown); return }
-      setLastHarvest(Date.now())
-      onAdvance('harvest')
-      onFish(vegetableReward)
-      onStamp?.('flower')
-      notify(text.city.toast.harvest(vegetableReward))
     } else {
       onOverlay('shop')
     }
   }
 
-  function smashNow() {
-    const result = smashTap(smashProgress, Date.now(), text)
-    setSmashLine(result.line)
-    if (result.hit) { onAdvance('sport'); onFish(2) }
-    setSmashRound((round) => round + 1)
-  }
-
-  function stageNow() {
-    const result = beatTap(stageProgress, stageHits, Date.now(), text)
-    const hits = stageHits + (result.hit ? 1 : 0)
-    const earned = stageEarned + result.reward
-    setStageLine(result.line)
-    setStageHits(hits)
-    setStageEarned(earned)
-    if (result.reward) onFish(result.reward)
-    const beats = stageBeatsDone + 1
-    setStageBeatsDone(beats)
-    setStageRound((round) => round + 1)
-    if (beats >= stageBeats) {
-      setStage(false)
-      onAdvance('stage')
-      notify(text.city.toast.stage(hits, stageBeats, earned))
-    }
-  }
-
-  const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen && !smash && !stage
+  const pillOpen = chrome && !suppressPill && !openSheet && !boardOpen
 
   return (
     <>
@@ -290,8 +216,6 @@ export function CityUi({
       </div>
 
       {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
-      {chrome && smash && <div className="city-session-title" data-game="sport">{text.city.sessionSport}</div>}
-      {chrome && stage && <div className="city-session-title" data-game="stage">{text.city.sessionStage}</div>}
 
       {pillOpen && (isShop || isActivity) && (
         <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
@@ -367,51 +291,9 @@ export function CityUi({
           <button className="city-talk" type="button" onClick={() => { onOverlay(null); setTalkTo('co-ba'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
         )}
 
-        {stop === 'cho' && (
-          <>
-            {productList(marketItems)}
-            <p className="city-npc-line">{text.city.greeting.market[greet % text.city.greeting.market.length]}</p>
-          </>
-        )}
-
-        {stop === 'am-thuc' && (
-          <>
-            {productList(foodItems)}
-            <p className="city-npc-line">{text.city.greeting.food[greet % text.city.greeting.food.length]}</p>
-          </>
-        )}
       </Sheet>
 
-      {chrome && smash && (
-        <div ref={smashRef} className="city-fish-overlay" role="dialog" aria-label={text.city.smashTitle}>
-          <div className="city-fish-track" aria-hidden="true">
-            <span className="city-fish-zone" />
-            <span className="city-fish-marker" style={{ left: `${Math.round(smashProgress * 100)}%` }} />
-          </div>
-          <p className="city-npc-line">{smashLine ?? text.city.smashHint}</p>
-          <div className="city-dialogue-actions">
-            <button className="primary" type="button" onClick={smashNow}>{text.city.smashGo}</button>
-            <button className="city-talk" type="button" onClick={() => { setSmash(false); setTalkTo('keeper'); setTalkTurn((turn) => turn + 1) }}>{text.city.talk}</button>
-            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setSmash(false)}><CloseIcon /></button>
-          </div>
-        </div>
-      )}
-
-      {chrome && stage && (
-        <div ref={stageRef} className="city-fish-overlay" role="dialog" aria-label={text.city.stageTitle}>
-          <div className="city-fish-track" aria-hidden="true">
-            <span className="city-fish-zone" />
-            <span className="city-fish-marker" style={{ left: `${Math.round(stageProgress * 100)}%` }} />
-          </div>
-          <p className="city-npc-line">{stageLine ?? text.city.stageHint(stageBeatsDone + 1, stageBeats)}</p>
-          <div className="city-dialogue-actions">
-            <button className="primary" type="button" onClick={stageNow}>{text.city.stageGo}</button>
-            <button className="city-sheet-close" type="button" aria-label={text.city.close} onClick={() => setStage(false)}><CloseIcon /></button>
-          </div>
-        </div>
-      )}
-
-      {chrome && npc && talkTo && !smash && !stage && (
+      {chrome && npc && talkTo && (
         <div id="city-dialogue-card" ref={dialogueRef} className="city-dialogue" role="dialog" aria-modal="false" aria-label={text.city.dialogue(npc.name)}>
           <strong>{npc.name}</strong>
           <p>{npcLine(talkTo, talkTurn, text)}</p>
