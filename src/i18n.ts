@@ -72,7 +72,7 @@ const en = {
       'Three perfect hits in a row load the Fire Smash.',
       'Swipe left or right to change lanes.',
       'Tap when the ring lights up.',
-      'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.',
+      'Walk the streets, meet the neighbours and fill the Stamp Book.',
     ],
   },
 
@@ -291,7 +291,7 @@ const en = {
     earn: [
       'Racing a wheelchair, fishing and flying kites earn Xu.',
       'Finishing “A day in Bình Minh” pays 50 Xu.',
-      'Filling all 8 stamps in the Bình Minh Stamp Book pays 50 Xu.',
+      'Filling all 7 stamps in the Bình Minh Stamp Book pays 50 Xu.',
       'Spend Xu at the grocery, the pho shop and the cafe.',
     ],
   },
@@ -508,7 +508,7 @@ const en = {
     intro: 'Three quick ways to begin. You can change your mind any time.',
     cards: {
       play: { title: 'Play', body: 'Tap Quick Play to head to the court and start a rally.' },
-      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.' },
+      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and collect 7 stamps in the Stamp Book.' },
       arcade: { title: 'Arcade', body: 'Open the Menu for Skyline, Five in a Row, gestures and 1v1 rooms.' },
     },
     start: 'Start exploring',
@@ -676,7 +676,7 @@ const en = {
       title: 'Bình Minh Stamp Book',
       count: (have: number, total: number) => `${have}/${total} stamps`,
       hint: 'Try every corner of town to fill the book.',
-      reward: (xu: number) => `Fill all 8 stamps for ${xu} Xu.`,
+      reward: (xu: number) => `Fill all 7 stamps for ${xu} Xu.`,
       rewarded: (xu: number) => `Reward received: ${xu} Xu`,
       names: { shop: 'Shop', eat: 'Eat', visit: 'Visit', race: 'Race', kite: 'Kite', fish: 'Fish', wish: 'Wish' } as Record<string, string>,
       found: (name: string) => `New stamp: ${name}`,

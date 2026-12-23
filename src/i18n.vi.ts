@@ -26,7 +26,7 @@ export const vi: Copy = {
       'Ba cú đánh hoàn hảo liên tiếp sẽ nạp Fire Smash.',
       'Vuốt trái hoặc phải để đổi làn.',
       'Chạm khi vòng sáng lên.',
-      'Dạo phố, gặp hàng xóm và sưu tầm 8 tem trong Sổ Bình Minh.',
+      'Dạo phố, gặp hàng xóm và lấp đầy Sổ Bình Minh.',
     ],
   },
 
@@ -240,7 +240,7 @@ export const vi: Copy = {
     earn: [
       'Đua xe lăn, câu cá và thả diều có thưởng Xu.',
       'Hoàn thành “Một ngày ở Bình Minh” được 50 Xu.',
-      'Đủ 8 tem Sổ Bình Minh được 50 Xu.',
+      'Đủ 7 tem Sổ Bình Minh được 50 Xu.',
       'Tiêu Xu ở tạp hoá, quán phở và cà phê.',
     ],
   },
@@ -454,7 +454,7 @@ export const vi: Copy = {
     intro: 'Ba cách bắt đầu thật nhanh. Lúc nào đổi ý cũng được.',
     cards: {
       play: { title: 'Chơi', body: 'Chạm Chơi nhanh để tới sân và vào trận ngay.' },
-      city: { title: 'Phố', body: 'Dạo phố, gặp hàng xóm và sưu tầm 8 tem trong Sổ Bình Minh.' },
+      city: { title: 'Phố', body: 'Dạo phố, gặp hàng xóm và sưu tầm 7 tem trong Sổ Bình Minh.' },
       arcade: { title: 'Arcade', body: 'Mở Menu để chơi Skyline, Cờ năm quân, Cử chỉ và phòng 1v1.' },
     },
     start: 'Khám phá thôi',
@@ -620,7 +620,7 @@ export const vi: Copy = {
       title: 'Sổ Bình Minh',
       count: (have: number, total: number) => `${have}/${total} tem`,
       hint: 'Ghé mỗi góc phố để đầy sổ tem nhé.',
-      reward: (xu: number) => `Đủ 8 tem nhận ${xu} Xu.`,
+      reward: (xu: number) => `Đủ 7 tem nhận ${xu} Xu.`,
       rewarded: (xu: number) => `Đã nhận thưởng ${xu} Xu`,
       names: { shop: 'Mua sắm', eat: 'Ăn uống', visit: 'Thăm viện', race: 'Đua xe', kite: 'Thả diều', fish: 'Câu cá', wish: 'Ước nguyện' },
       found: (name: string) => `Tem mới: ${name}`,
