@@ -805,3 +805,27 @@ export type FishingCopy = typeof en
 export function fishingCopy(locale: Locale): FishingCopy {
   return locale === 'vi' ? vi : en
 }
+
+export function landscapePanelCopy(lang: 'en' | 'vi') {
+  return lang === 'vi'
+    ? {
+        goalLabel: 'Mục tiêu',
+        emptySlot: 'Ô trống',
+        slotItem: 'Vật phẩm',
+        slotReady: 'Sẵn sàng',
+        slotLocked: 'Khóa',
+        shortcutCast: 'Thả / Thu',
+        shortcutUse: 'Dùng',
+        pendingHint: '1 vật phẩm chờ nạp vào ô trống',
+      }
+    : {
+        goalLabel: 'Goal',
+        emptySlot: 'Empty slot',
+        slotItem: 'Item',
+        slotReady: 'Ready',
+        slotLocked: 'Locked',
+        shortcutCast: 'Cast / Reel',
+        shortcutUse: 'Use',
+        pendingHint: '1 power-up queued for next empty slot',
+      }
+}

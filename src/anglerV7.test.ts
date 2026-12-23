@@ -73,5 +73,7 @@ it('replaces only the illustrated catch, retaining the raised hand and fallback 
  const fallback=await readFile(new URL('./assets/fishing/voxel/angler-v7-6-0.svg',import.meta.url),'utf8')
  expect(empty).not.toContain('fill="#82e5cf"')
  expect(fallback).toContain('fill="#82e5cf"')
- expect(empty).toContain('M225 94 L211 91 L205 83')
+ expect(empty).toContain('id="arm-lift"')
+ expect(empty).toContain('M224 90H219L209 80H203V86H209L218 98H224Z')
+ expect(fallback).not.toContain('M196 72h3v4h-3z')
 })

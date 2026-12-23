@@ -478,6 +478,7 @@ export function castFishing(run: FishingRun) {
   run.recalled = false
   run.missReason = null
   run.missTargetDir = 0
+  run.awarded = 0
   run.lastCatchCredited = true
   run.castAt = run.motion
   run.waterHitAt = -Infinity
@@ -1794,6 +1795,7 @@ function updateFishing(run: FishingRun, delta: number, clockDelta = delta) {
       } else {
         run.feedbackAt = run.motion
         run.feedback = caught?.kind ?? 'miss'
+        if (!caught) run.awarded = 0
         if (caught) finishCatch(run, caught)
         else if (run.practice) {
           run.recalled = false

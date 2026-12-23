@@ -1291,8 +1291,100 @@ function shoreLayer(ctx: CanvasRenderingContext2D, image: Atlas, row: number, sc
   ctx.drawImage(image, 0, row * 272, 1280, 272, x, y, 640, 136 * scale)
 }
 
-export function anglerV7Pose(run: FishingRun) {
-  if (run.phase === 'celebrate' || run.phase === 'done' && run.bossLanded || run.phase==='aim' && run.awarded>0 && run.lastCatchCredited && run.motion-run.feedbackAt<2000) return 5
+export const catchPoseDurationMs = 1050
+export const catchPoseReducedMs = 650
+
+const catchDropTargetX = [182, 190, 198, 206, 212, 224] as const
+const catchDropStartX = [193, 196, 200, 205, 209, 215] as const
+const catchDropStartY = [78, 80, 79, 81, 82, 81] as const
+const catchDropStartMs = [90, 90, 90, 140, 140, 140] as const
+const catchDropPeak = [8, 10, 6, 7, 9, 5] as const
+const catchDropEndMs = [510, 530, 550, 520, 540, 555] as const
+const catchStreakX = [188, 183] as const
+const catchStreakY = [76, 79] as const
+const catchBoundBottom = [9, 15, 13] as const
+
+function isValidCatchFeedback(run: FishingRun) {
+  if (run.feedback === 'practice') return true
+  if (run.feedback === null) return false
+  return Object.hasOwn(catchTypes, run.feedback) && catchTypes[run.feedback as keyof typeof catchTypes].points > 0
+}
+
+export function catchPoseElapsed(run: FishingRun, reduced = false) {
+  if (run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) {
+    return Math.max(0, run.motion - run.feedbackAt)
+  }
+  if (run.phase === 'aim' && run.lastCatchCredited && (run.awarded > 0 || run.feedback === 'practice') && isValidCatchFeedback(run)) {
+    const age = run.motion - run.feedbackAt
+    const limit = reduced ? catchPoseReducedMs : catchPoseDurationMs
+    if (age >= 0 && age < limit) return age
+  }
+  return -1
+}
+
+export function catchFishAngleDeg(ageMs: number, reduced = false) {
+  if (reduced || ageMs <= 0 || ageMs >= 640) return 0
+  if (ageMs < 100) return (ageMs / 100) * -5
+  if (ageMs < 240) return -5 + ((ageMs - 100) / 140) * 7
+  if (ageMs < 420) return 2 + ((ageMs - 240) / 180) * -4
+  return -2 + ((ageMs - 420) / 220) * 2
+}
+
+function drawCatchPoseWater(ctx: CanvasRenderingContext2D, run: FishingRun, scale: number, grip = 264, actors: Lagoon | null = null) {
+  const poseAge = catchPoseElapsed(run, false)
+  if (poseAge < 0 || poseAge >= 560) return
+  const held = actors?.fishRig?.activeReady ? actors.fishRig.heldFish : null
+  if (!held || isGiant(held.kind)) return
+  const size = grip < 215 ? .77 : grip < 250 ? .9 : 1
+  const bob = catchBodyBob(poseAge, false)
+  ctx.save()
+  ctx.translate(grip - 264 * size, 120 * scale * (1 - size))
+  ctx.scale(size, size)
+  // Two 3x1 bright step streaks right next to the tail, fading out after 100ms
+  if (poseAge >= 90 && poseAge < 190) {
+    const sp = (poseAge - 90) / 100
+    ctx.globalAlpha = 1 - sp
+    ctx.fillStyle = '#F3FFFF'
+    for (let i = 0; i < 2; i++) {
+      ctx.fillRect(catchStreakX[i] - sp * 4, (catchStreakY[i] + bob - sp * 2) * scale, 3, 1 * scale)
+    }
+  }
+  // Six 3x3 square droplets in 2 staggered clusters (90ms tail, 140ms belly), gone before 560ms
+  for (let i = 0; i < 6; i++) {
+    const t0 = catchDropStartMs[i]
+    const t1 = catchDropEndMs[i]
+    if (poseAge < t0 || poseAge >= t1) continue
+    const p = (poseAge - t0) / (t1 - t0)
+    const sx = catchDropStartX[i]
+    const tx = catchDropTargetX[i]
+    const sy = catchDropStartY[i] + bob
+    const ty = tx < 0 || tx > 296 ? 136 : 120
+    const dx = sx + (tx - sx) * p
+    const dy = (sy + (ty - sy) * p * p - catchDropPeak[i] * 4 * p * (1 - p)) * scale
+    ctx.globalAlpha = p > 0.78 ? (1 - p) / 0.22 : 1
+    ctx.fillStyle = '#23657C'
+    ctx.fillRect(dx, dy, 3, 3 * scale)
+    ctx.fillStyle = '#A8F0FA'
+    ctx.fillRect(dx + 0.5, dy + 0.5 * scale, 2, 2 * scale)
+    ctx.fillStyle = '#F3FFFF'
+    ctx.fillRect(dx + 0.5, dy + 0.5 * scale, 1, 1 * scale)
+  }
+  ctx.restore()
+}
+
+export function catchBodyBob(ageMs: number, reduced = false) {
+  if (reduced || ageMs < 0 || ageMs >= 120) return 0
+  return Math.sin((ageMs / 120) * Math.PI) * 2
+}
+
+export function catchLowerOffset(ageMs: number, reduced = false) {
+  if (reduced || ageMs < 900) return 0
+  const p = Math.min(1, Math.max(0, (ageMs - 900) / 150))
+  return p * p * (3 - 2 * p) * 10
+}
+
+export function anglerV7Pose(run: FishingRun, reduced = false) {
+  if (catchPoseElapsed(run, reduced) >= 0) return 5
   if (run.feedback === 'miss' && run.motion - run.feedbackAt < 900) return 4
   if ((run.biteEffectMs ?? Infinity) < 150) return 1
   if (run.phase === 'fight') return lineLoad(run) > .55 ? 2 : 3
@@ -1346,17 +1438,69 @@ function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: FishingRun
     ctx.translate(grip - 264 * size, 120 * scale * (1 - size) - hop)
     ctx.scale(size, size)
     if (angler) {
-      const pose = anglerV7Pose(run)
+      const pose = anglerV7Pose(run, reduced)
       const row = pose * 3
-      const held=run.phase==='aim' && actors?.fishRig?.activeReady ? actors.fishRig.heldFish : null
-      drawAnglerLayer(ctx, angler, !reduced && pose === 0 && run.motion % 3600 < 110 ? 18 : !reduced && pose === 1 ? 19 : held && pose===5 ? 20 : row, scale)
-      if (held && pose===5) {
+      const poseAge = pose === 5 ? catchPoseElapsed(run, reduced) : -1
+      const heldCandidate = run.phase === 'aim' && actors?.fishRig?.activeReady ? actors.fishRig.heldFish : null
+      const held = heldCandidate && !isGiant(heldCandidate.kind) ? heldCandidate : null
+      const bodyBob = pose === 5 ? catchBodyBob(poseAge, reduced) : 0
+      if (bodyBob !== 0) {
         ctx.save()
-        ctx.translate(201,82*scale)
-        ctx.scale(1,scale)
-        drawActor(ctx,actors,run,held,.24,0,lowQuality)
-        ctx.restore()
+        ctx.translate(0, bodyBob * scale)
       }
+      const anglerLayer = !reduced && pose === 0 && run.motion % 3600 < 110 ? 18 : !reduced && pose === 1 ? 19 : held && pose === 5 ? 20 : pose === 5 && run.phase === 'aim' ? 0 : row
+      drawAnglerLayer(ctx, angler, anglerLayer, scale)
+      if (held && pose === 5 && poseAge >= 0) {
+        // Palm pivot (207,81) on the continuous diagonal arm; compensate shore zoom and angler scale.
+        const gripX = 207
+        const gripY = 81
+        const artScale = shoreArtScale(scale)
+        const zoomX = Math.max(1, artScale) * size
+        const zoomY = artScale * size
+        const slotIdx = held.kind === 'puffer' ? 1 : held.kind === 'gold' ? 2 : 0
+        const bellyOffset = catchBoundBottom[slotIdx]
+        const angleRad = catchFishAngleDeg(poseAge, reduced) * Math.PI / 180
+        ctx.save()
+        ctx.translate(gripX, gripY * scale)
+        ctx.scale(1 / zoomX, scale / zoomY)
+        ctx.rotate(angleRad)
+        // Rest fish belly squarely on the palm (x=207, y=81) instead of touching only the snout.
+        ctx.translate(2, 1 - bellyOffset)
+        const savedDir = held.direction
+        held.direction = 1
+        const drew = drawActor(ctx, actors, run, held, 1, 0, lowQuality)
+        held.direction = savedDir
+        if (!drew) {
+          ctx.fillStyle = '#82e5cf'
+          ctx.strokeStyle = '#30243f'
+          ctx.lineWidth = 1.2
+          ctx.beginPath()
+          ctx.moveTo(-22, -6); ctx.lineTo(-12, -1); ctx.lineTo(-1, -5)
+          ctx.lineTo(8, 1); ctx.lineTo(-1, 7); ctx.lineTo(-12, 3); ctx.lineTo(-22, 8)
+          ctx.closePath(); ctx.fill(); ctx.stroke()
+        }
+        ctx.restore()
+        // 3 warm-gold star glints (180-720ms) for rare fish or combo >= 3; 1 static mark if reduced.
+        if (held.rare || run.combo >= 3) {
+          if (reduced) {
+            ctx.fillStyle = '#ffdf74'
+            ctx.fillRect(gripX - 20, (gripY - 14) * scale, 4, 4 * scale)
+          } else if (poseAge >= 180 && poseAge < 720) {
+            const sp = (poseAge - 180) / 540
+            ctx.save()
+            ctx.globalAlpha = Math.sin(sp * Math.PI)
+            ctx.fillStyle = '#fff2a6'
+            for (let i = 0; i < 3; i++) {
+              const gx = gripX - 18 - i * 11
+              const gy = (gripY - 14 - (i % 2) * 7 - sp * 5) * scale
+              ctx.fillRect(gx - 2, gy, 5, 1.5 * scale)
+              ctx.fillRect(gx, gy - 2 * scale, 1.5, 5 * scale)
+            }
+            ctx.restore()
+          }
+        }
+      }
+      if (bodyBob !== 0) ctx.restore()
       ctx.save()
       anglerV7Pivot(ctx, scale, 93, anglerV7Arm(run, reduced))
       drawAnglerLayer(ctx, angler, row + 1, scale)
@@ -1478,7 +1622,7 @@ function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: numb
   } else if (run.spot === 'pond') {
     ctx.fillStyle = '#28784958'
     ctx.fillRect(0, surface, fishingWidth, height)
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const x = i < 4 ? 35 + i * 45 : 595 - (i - 4) * 41
       const y = surface + 6 + (i % 3) * 6 + 2 * Math.sin(i + time)
       ctx.fillStyle = i % 2 ? '#3b8752' : '#83be59'
@@ -1815,6 +1959,11 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.restore()
   }
   if (art.voxel && !has5aSky && !rainSky) paintHarbour(ctx, run, time, skyScale, shoreLift, surface, jokeAge, reduced, seated ? 245 : rig?.gripX, art.corgi)
+  if (shore && art.angler && !seated && run.phase === 'aim' && !reduced && !craneUnlocked(run)) {
+    zoomShore(ctx, skyScale)
+    drawCatchPoseWater(ctx, run, skyScale, rig?.gripX, actors)
+    ctx.restore()
+  }
   if (!has5aSky && !rainSky && loaded(art.light)) {
     zoomShore(ctx, skyScale)
     ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
@@ -2269,7 +2418,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.beginPath()
     ctx.ellipse(rodX, surface, (8 + progress * 42) * unit, (2 + progress * 9) * unit, 0, 0, Math.PI * 2)
     ctx.stroke()
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const dx = (i % 2 ? -1 : 1) * (8 + i * 5) * progress
       const dy = progress * (progress * 104 - 89 - i % 3 * 15)
       ctx.fillStyle = i % 3 || !run.perfect ? '#b4fff1' : '#ffdc6e'
@@ -2617,7 +2766,7 @@ export function drawFestivalPhoto(ctx: CanvasRenderingContext2D, backdrop: HTMLC
     paintHarbour(ctx, run, 0, 1, 0, waterline, 430, true)
     if (kind !== 'whale') {
       ctx.fillStyle = '#ffd87a'
-      for (let i = 0; i < 8; i++) ctx.fillRect(264 + i * 7, 91 - i * 4, 8, 5)
+      for (let i = 0; i < 10; i++) ctx.fillRect(264 + i * 7, 91 - i * 4, 8, 5)
       ctx.fillStyle = '#fff0b6'
       ctx.fillRect(319, 63, 3, 94)
     }
