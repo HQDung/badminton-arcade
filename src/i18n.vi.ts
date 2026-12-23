@@ -13,6 +13,23 @@ export const vi: Copy = {
     dismiss: 'Về lại trò chơi',
   },
 
+  splash: {
+    loadingLabel: 'ĐANG TẢI',
+    stage: { chunk: 'Đang tải thành phố', warm: 'Đang dựng sân' },
+    slides: {
+      plaza: { kicker: 'QUẢNG TRƯỜNG', title: 'Bình Minh lúc hoàng hôn' },
+      pier: { kicker: 'SUNSET CATCH', title: 'Bến cảng' },
+      court: { kicker: 'SÂN TÀU', title: 'Giao cầu đầu tiên' },
+    },
+    tipLabel: 'MẸO',
+    hints: [
+      'Ba cú đánh hoàn hảo liên tiếp sẽ nạp Fire Smash.',
+      'Vuốt trái hoặc phải để đổi làn.',
+      'Chạm khi vòng sáng lên.',
+      'Dạo phố, gặp hàng xóm và sưu tầm 8 tem trong Sổ Bình Minh.',
+    ],
+  },
+
   lane: { left: 'trái', right: 'phải', center: 'giữa' },
   side: { left: 'trái', right: 'phải' },
 
@@ -150,7 +167,6 @@ export const vi: Copy = {
     backToDeck: 'Về sân trên tàu',
     backToClub: 'Về câu lạc bộ',
     loadFailed: 'Không tải được sân 3D. Hãy kiểm tra WebGL rồi tải lại trang.',
-    loading: 'Đang tải sân…',
     matchTitle: 'Kết quả trận đấu',
     runTitle: 'Kết quả lượt chơi',
     courtTitle: 'Sân cầu lông',

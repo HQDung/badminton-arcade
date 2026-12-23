@@ -12,6 +12,8 @@ import { activeStingerFor, clearResultStingers, enqueueStinger, isResultBlocking
 import { dispatchWheelSlice, type WheelSliceId } from './gtaWheel'
 import { LazyChunk } from './LazyChunk'
 import { Sheet } from './Sheet'
+import { SplashScreen } from './SplashScreen'
+import type { SplashStage } from './bootSplash'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
 import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
@@ -326,6 +328,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const lookRetryAt = useRef(0)
   const lookDenied = useRef(false)
   const [phase, setPhase] = useState<'loading' | 'entering' | 'walking' | 'playing' | 'finished' | 'failed'>('loading')
+  const [bootStage, setBootStage] = useState<SplashStage>('chunk')
   const [movement, setMovement] = useState<'drag' | 'swipe'>(() => readSetting(movementKey) === 'drag' ? 'drag' : 'swipe')
   const [inHall, setInHall] = useState(false)
   const [trip, setTrip] = useState<Travel | null>(null)
@@ -582,6 +585,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           setPhase('finished')
         },
       })
+      // The court module is down and the engine is up: the splash stops saying
+      // it is still downloading the city.
+      if (mounted) setBootStage('warm')
       controller.current = game
       game.setMuted(settings.current.mute)
       game.setReducedMotion(settings.current.reduce)
@@ -2772,12 +2778,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </button>
           ))}
         </div>}
-        {(phase === 'loading' || phase === 'failed' || (phase === 'finished' && !finishStingerActive)) && (
+        {phase === 'loading' && <SplashScreen text={text} stage={bootStage} reduced={reduced} />}
+        {(phase === 'failed' || (phase === 'finished' && !finishStingerActive)) && (
           <Sheet open onClose={phase === 'finished' && pvp.active ? returnToHall : () => {}}
             onCancel={phase === 'finished' && pvp.active ? returnToHall : undefined}
-            title={phase !== 'finished' ? text.result.courtTitle
-              : pvp.active && pvp.matchEnd ? text.result.matchTitle
-                : rally ? text.result.runTitle : text.result.courtTitle}
+            title={pvp.active && pvp.matchEnd ? text.result.matchTitle
+              : rally ? text.result.runTitle : text.result.courtTitle}
             closeLabel={text.result.close}
             closable={false} placement="center"
             className={`result-sheet${phase === 'finished' && !pvp.active ? ' solo-result-sheet' : ''}`}>
@@ -2850,9 +2856,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 </>
               ) : phase === 'failed' ? (
                 <p role="alert" className="result-note">{text.result.loadFailed}</p>
-              ) : (
-                <p role="status" className="result-note result-loading">{text.result.loading}</p>
-              )}
+              ) : null}
             </div>
           </Sheet>
         )}
