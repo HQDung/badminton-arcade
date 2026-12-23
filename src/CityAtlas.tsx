@@ -81,9 +81,8 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
             }}>
             <circle r="34" />
             <g className="city-atlas-art">
-              <ellipse cy="17" rx="27" ry="14" data-edge />
-              <ellipse cy="13" rx="27" ry="14" />
-              <image href={placeItem(item.id)} x="-26" y="-34" width="52" height="52" />
+              <ellipse cy="12" rx="35" ry="21" />
+              <image href={placeItem(item.id)} x="-34" y="-36" width="68" height="68" />
             </g>
           </g>
         ))}
@@ -93,12 +92,12 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
           <circle r="11" />
         </g>
         {/* Over everything else, and held inside the sheet. */}
-        <text className="city-atlas-name" x={Math.min(sheetSize.w - 90, Math.max(90, place.mark.x))} y={place.mark.y + 62} textAnchor="middle" aria-hidden="true">{shortName(place.id)}</text>
+        <text className="city-atlas-name" x={Math.min(sheetSize.w - 90, Math.max(90, place.mark.x))} y={place.mark.y + 56} textAnchor="middle" aria-hidden="true">{shortName(place.id)}</text>
       </svg>
       </div>
       <div className="city-atlas-side">
       <div className="city-atlas-card">
-        <img src={placeItem(place.id)} width="56" height="56" alt="" />
+        <img src={placeItem(place.id)} width="64" height="64" alt="" />
         <div className="city-atlas-info" aria-live="polite">
           <strong>{shortName(chosen)}</strong>
           <span>{text.city.map.metres(distance)}</span>

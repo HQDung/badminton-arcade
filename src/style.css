@@ -2868,11 +2868,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-atlas-place { cursor: pointer; outline: none; }
 .city-atlas-place > circle { fill: #fff; opacity: 0; }
 .city-atlas-place:focus-visible > circle { opacity: .6; }
-.city-atlas-art { transition: scale .18s ease-out; }
-.city-atlas-art ellipse { fill: #fffaf2; }
-.city-atlas-art ellipse[data-edge] { fill: #b9aca4; }
-.city-atlas-place[aria-pressed="true"] ellipse:not([data-edge]) { fill: #ffe08a; }
-.city-atlas-place[aria-pressed="true"] .city-atlas-art { scale: 1.24; }
+.city-atlas-art ellipse { fill: #ffd84a; opacity: 0; transition: opacity .18s ease-out; }
+.city-atlas-place[aria-pressed="true"] ellipse { opacity: 1; }
 .city-atlas-name { font: 800 27px/1 var(--font-display); fill: #1d2b36; paint-order: stroke; stroke: #fff; stroke-width: 8px; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-quest { fill: #ffd23d; stroke: #1d2b36; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
@@ -2880,10 +2877,10 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-atlas-me circle[data-halo] { fill: #8b3ff044; stroke: none; }
 .arcade .city-atlas-card {
   position: sticky; bottom: 0; z-index: 2;
-  display: grid; grid-template-columns: 60px 1fr auto; align-items: center; gap: 8px 12px;
+  display: grid; grid-template-columns: 66px 1fr auto; align-items: center; gap: 8px 12px;
   padding: 10px; background: #fff8ea; color: #1d2b36; border-radius: 18px 18px 0 0;
 }
-.arcade .city-atlas-card > img { width: 60px; height: 60px; }
+.arcade .city-atlas-card > img { width: 66px; height: 66px; }
 .city-atlas-info { display: flex; flex-direction: column; min-width: 0; }
 .city-atlas-info strong { font: 800 18px/1.15 var(--font-display); }
 .city-atlas-info span { font: 700 12px/1.4 var(--font-display); opacity: .65; }

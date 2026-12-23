@@ -18,8 +18,10 @@ const v = (p: V) => new Vector3(p[0], p[1], p[2])
 export function paint<T extends Mesh>(mesh: T, colour: string, at: V = [0, 0, 0], turn: V = [0, 0, 0]): T {
   const material = new StandardMaterial(colour, scene)
   material.diffuseColor = Color3.FromHexString(colour)
-  material.specularColor = new Color3(.1, .1, .1)
-  material.specularPower = 40
+  // A little light of its own keeps the shaded side in colour, not grey.
+  material.emissiveColor = material.diffuseColor.scale(.09)
+  material.specularColor = new Color3(.22, .22, .2)
+  material.specularPower = 48
   mesh.material = material
   mesh.position = v(at)
   mesh.rotation = v(turn)

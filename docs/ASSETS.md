@@ -128,7 +128,7 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 
 ### Bản đồ thành phố · Vật thể 3D
 
-Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản ngoài. 13 ảnh WebP 192 × 192 ở `src/assets/map/`, tổng 74.418 byte, mỗi nơi trên bản đồ một ảnh, cùng góc máy và ánh sáng. Nguồn và cách vẽ lại: [scripts/map-items](../scripts/map-items/README.md).
+Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản ngoài. 13 ảnh WebP 192 × 192 ở `src/assets/map/`, tổng 88.838 byte, mỗi nơi trên bản đồ một tiểu cảnh trên cùng một kiểu đế, cùng góc máy và ánh sáng. Nguồn và cách vẽ lại: [scripts/map-items](../scripts/map-items/README.md).
 
 ### Đảo nghĩa trang · Đi dạo và bị hù
 
