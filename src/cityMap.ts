@@ -9,12 +9,12 @@ export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'spo
 // Group order is fixed, not sorted by distance, so the list stays where the
 // player last saw it.
 export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityStop[] }[] = [
-  { id: 'food', stops: ['pho', 'chi-che', 'am-thuc', 'cu-an'] },
-  { id: 'shop', stops: ['grocery', 'cho'] },
-  { id: 'play', stops: ['square', 'san-khau', 'bin', 'ong-tu'] },
-  { id: 'nature', stops: ['garden', 'park', 'vuon-rau', 'nghia-trang'] },
+  { id: 'food', stops: ['pho', 'chi-che', 'cu-an'] },
+  { id: 'shop', stops: ['grocery'] },
+  { id: 'play', stops: ['square', 'bin', 'ong-tu'] },
+  { id: 'nature', stops: ['garden', 'park', 'nghia-trang'] },
   { id: 'home', stops: ['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'] },
-  { id: 'sport', stops: ['race', 'the-thao', 'cu-tap'] },
+  { id: 'sport', stops: ['race', 'cu-tap'] },
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.

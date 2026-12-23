@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, marketStalls, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -256,11 +256,11 @@ describe('walkmap', () => {
     expect(clipCamera({ x: 15.2, z: 26 }, { x: 3.8, z: 0 }, true)).toBeGreaterThan(0.75)
   })
 
-  it('clips the Grand Prix chase camera against market stalls', () => {
+  it('clips the Grand Prix chase camera against the houses', () => {
     // Trees keep to the stadium's west side, off the entrance path and its sightline.
     for (const tree of cityProps.trees) expect(tree.x).toBeLessThan(-66)
-    const stall = marketStalls[0]
-    const from = { x: (stall.x0 + stall.x1) / 2 - 3, z: (stall.z0 + stall.z1) / 2 }
+    const house = houseSolids[0]
+    const from = { x: house.x0 - 1.6, z: (house.z0 + house.z1) / 2 }
     const delta = { x: 6, z: 0 }
     expect(clipCamera(from, delta, true)).toBe(1)
     expect(clipCamera(from, delta, true, false, raceCameraBlockers)).toBeLessThan(0.6)
@@ -563,7 +563,7 @@ describe('city stops', () => {
 describe('the walk over the fishing bridge', () => {
   it('keeps to the middle of the bridge both ways, wherever the trip leads', () => {
     const middle = (cityBridge.z0 + cityBridge.z1) / 2
-    for (const id of ['race', 'cho', 'nghia-trang', 'ba-sau', 'nursing', 'square', 'khu-dan-cu'] as CityStop[]) {
+    for (const id of ['race', 'nghia-trang', 'ba-sau', 'nursing', 'square', 'khu-dan-cu'] as CityStop[]) {
       const stop = cityStops[id]
       for (const path of [[startOutside, ...route(startOutside, stop, true)], [stop, ...route(stop, startOutside, true)]]) {
         for (let i = 1; i < path.length; i++) {

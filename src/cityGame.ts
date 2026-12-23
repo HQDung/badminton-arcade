@@ -62,34 +62,16 @@ export const phoMenu: readonly { id: PhoChoice; price: number }[] = [
   { id: 'dac-biet', price: 15 },
 ]
 
-export const marketItems: readonly ShopItem[] = [
-  { id: 'cam-sanh', price: 5 },
-  { id: 'xoai', price: 8 },
-  { id: 'hoa-cuc', price: 6 },
-  { id: 'keo-dua', price: 12 },
-]
-
-export const foodItems: readonly ShopItem[] = [
-  { id: 'banh-mi-stall', price: 10 },
-  { id: 'che', price: 8 },
-  { id: 'nuoc-mia', price: 6 },
-]
-
 // --- Quest chain ---------------------------------------------------------
 // Every step names a stop that exists on the current map (walkmap cityStops)
 // and an action that stop actually triggers: buy the bread, deliver it, fly
-// the kite, harvest, finish the stage rhythm, shop at the market, land a
-// smash and start the Grand Prix.
-export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'harvest' | 'stage' | 'market' | 'sport' | 'race'
+// the kite and start the Grand Prix.
+export type QuestStepId = 'bread' | 'deliver' | 'kite' | 'race'
 
 export const questSteps = [
-  { id: 'bread', place: 'am-thuc' },
+  { id: 'bread', place: 'grocery' },
   { id: 'deliver', place: 'ba-sau' },
   { id: 'kite', place: 'park' },
-  { id: 'harvest', place: 'vuon-rau' },
-  { id: 'stage', place: 'san-khau' },
-  { id: 'market', place: 'cho' },
-  { id: 'sport', place: 'the-thao' },
   { id: 'race', place: 'race' },
 ] as const satisfies readonly { id: QuestStepId; place: string }[]
 
@@ -119,6 +101,23 @@ export function resetQuestIfNewDay(state: QuestState, day: string): QuestState {
   return state.day === day ? state : newQuest(day)
 }
 
+// The first chain ran through four more places. Its saves carry no chain
+// number, so their step is found again by counting the steps that were kept.
+const questChain = 2
+const firstChain = ['bread', 'deliver', 'kite', 'harvest', 'stage', 'market', 'sport', 'race']
+
+export function serializeQuest(state: QuestState): string {
+  return JSON.stringify({ ...state, chain: questChain })
+}
+
+export function restoreQuest(raw: string, day: string): QuestState {
+  const saved = JSON.parse(raw) as QuestState & { chain?: number }
+  const step = saved.chain === questChain
+    ? saved.step
+    : firstChain.slice(0, saved.step).filter((id) => questSteps.some((kept) => kept.id === id)).length
+  return resetQuestIfNewDay({ step, done: saved.done, day: saved.day }, day)
+}
+
 export function questChipText(state: QuestState, text: Copy = copyFor[defaultLocale]): string {
   if (state.done) return text.city.questDone
   const step = questSteps[state.step]
@@ -126,44 +125,10 @@ export function questChipText(state: QuestState, text: Copy = copyFor[defaultLoc
 }
 
 // --- People --------------------------------------------------------------
-export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'keeper' | 'co-lan' | 'chu-bay' | 'cu-an' | 'cu-tap' | 'cu-che'
+export type NpcId = 'anh-ti' | 'co-ba' | 'may' | 'ba-sau' | 'cu-hung' | 'ong-tu' | 'bin' | 'chi-che' | 'co-lan' | 'chu-bay' | 'cu-an' | 'cu-tap' | 'cu-che'
 
 export function npcLine(npc: NpcId, turn: number, text: Copy = copyFor[defaultLocale]): string {
   return text.city.npc[npc].lines[Math.abs(Math.floor(turn)) % 2]
-}
-
-// Smash practice reuses the fishing timing window.
-export function smashTap(progress: number, seed = 0, text: Copy = copyFor[defaultLocale]): { hit: boolean; line: string } {
-  const inZone = progress >= fishZone.start && progress <= fishZone.end
-  return inZone
-    ? { hit: true, line: text.city.smash[Math.abs(Math.floor(seed)) % text.city.smash.length] }
-    : { hit: false, line: text.city.smashMiss }
-}
-
-// Event-stage rhythm: 8 beats, at most 8 Xu.
-export const stageBeats = 8
-export const stageMaxReward = 8
-
-export function beatTap(progress: number, hits: number, seed = 0, text: Copy = copyFor[defaultLocale]): { hit: boolean; line: string; reward: number } {
-  const inZone = progress >= fishZone.start && progress <= fishZone.end
-  if (!inZone) return { hit: false, line: text.city.beatMiss, reward: 0 }
-  return {
-    hit: true,
-    line: text.city.crowd[Math.abs(Math.floor(seed)) % text.city.crowd.length],
-    reward: hits < stageMaxReward ? 1 : 0,
-  }
-}
-
-export function beatFinished(hits: number, text: Copy = copyFor[defaultLocale]): { total: number; text: string } {
-  return { total: Math.min(hits, stageMaxReward), text: text.city.beats(hits, stageBeats) }
-}
-
-// Allotment harvest reward with a cooldown so it cannot be spam-farmed.
-export const vegetableReward = 3
-export const harvestCooldownMs = 5_000
-
-export function harvestAllowed(lastAt: number, now: number, cooldownMs = harvestCooldownMs): boolean {
-  return now - lastAt >= cooldownMs
 }
 
 // --- Stamp book ("Sổ Bình Minh") -----------------------------------------
@@ -171,7 +136,7 @@ export function harvestAllowed(lastAt: number, now: number, cooldownMs = harvest
 // fixed so the grid never jumps, and the full-book reward is claimed once.
 export const stampsStorageKey = 'badminton-arcade.stamps'
 export const stampRewardXu = 50
-export const stampIds = ['shop', 'eat', 'visit', 'race', 'flower', 'kite', 'fish', 'wish'] as const
+export const stampIds = ['shop', 'eat', 'visit', 'race', 'kite', 'fish', 'wish'] as const
 export type StampId = (typeof stampIds)[number]
 export type StampBook = { collected: StampId[]; rewarded: boolean }
 
@@ -225,15 +190,6 @@ export type OnboardStep = 'welcome' | 'joystick' | 'pill' | 'done'
 
 export function readOnboardStep(raw: string | null | undefined): OnboardStep {
   return raw === '1' ? 'done' : 'welcome'
-}
-
-// --- Shared timing ring --------------------------------------------------
-// The green window sits between 55% and 80% of the sweep; the smash and
-// stage sessions reuse it.
-export const fishZone = { start: 0.55, end: 0.8 }
-
-export function fishRingProgress(elapsedMs: number, durationMs = 1600): number {
-  return Math.max(0, Math.min(1, elapsedMs / durationMs))
 }
 
 export function randomWish(seed: number, text: Copy = copyFor[defaultLocale]): string {

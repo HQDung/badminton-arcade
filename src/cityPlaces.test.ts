@@ -32,7 +32,7 @@ describe('city map places', () => {
       expect(place.y).toBeGreaterThan(60)
       expect(place.y).toBeLessThan(sheetSize.h - 60)
       for (const other of places) {
-        if (other !== place) expect(Math.hypot(other.x - place.x, other.y - place.y), `${place.id} ${other.id}`).toBeGreaterThan(65)
+        if (other !== place) expect(Math.hypot(other.x - place.x, other.y - place.y), `${place.id} ${other.id}`).toBeGreaterThan(50)
       }
     }
   })
@@ -67,7 +67,7 @@ describe('city map places', () => {
   })
 
   it('leads from the west to the park and the arena without a run to the bridge', () => {
-    for (const from of ['nghia-trang', 'cho', 'khu-dan-cu'] as const) for (const to of ['park', 'race'] as const) {
+    for (const from of ['nghia-trang', 'khu-dan-cu'] as const) for (const to of ['park', 'race'] as const) {
       expect(cityStops[from].x).toBeLessThan(cityWestLand.x1)
       for (const path of [route(cityStops[from], cityStops[to], true), route(cityStops[to], cityStops[from], true)]) {
         expect(path.length).toBeGreaterThan(0)

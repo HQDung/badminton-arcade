@@ -177,7 +177,7 @@ function CityMapPane({ text, quest, player, onGo, onCourt, onShip, onFish, onArc
   const map = text.city.map
   const total = stampIds.length
   const complete = stampsComplete(stamps)
-  const questTotal = 8
+  const questTotal = questSteps.length
   return (
     <div className="city-map">
       <CityAtlas player={playerPos} quest={quest} onGo={onGo} onCourt={onCourt} onShip={onShip} onFish={onFish} text={text} />

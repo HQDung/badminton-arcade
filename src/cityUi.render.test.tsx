@@ -13,7 +13,7 @@ describe('CityUi render', () => {
       for (const stop of [null, ...(Object.keys(cityStops) as CityStop[])]) {
         const html = renderToString(
           <CityUi stop={stop} wallet={{ xu: 20 }} owned={{}} quest={newQuest('2026-12-17')}
-            onBuy={() => {}} onPho={() => {}} onAdvance={() => {}} onWish={() => {}} onFish={() => {}}
+            onBuy={() => {}} onPho={() => {}} onAdvance={() => {}} onWish={() => {}}
             text={copyFor[locale]} />,
         )
         expect(typeof html, String(stop)).toBe('string')

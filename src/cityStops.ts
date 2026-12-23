@@ -1,7 +1,7 @@
 import type { CityStop } from './walkmap'
 
-export const shopStops: readonly CityStop[] = ['grocery', 'pho', 'cho', 'am-thuc']
-export const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus', 'the-thao', 'vuon-rau', 'san-khau']
+export const shopStops: readonly CityStop[] = ['grocery', 'pho']
+export const activityStops: readonly CityStop[] = ['garden', 'park', 'square', 'bus']
 export const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che', 'co-lan', 'chu-bay', 'cu-an', 'cu-tap', 'cu-che'])
 
 // True when this stop's own action pill is supplied by CityUi; everywhere else

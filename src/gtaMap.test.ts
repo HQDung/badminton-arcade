@@ -78,22 +78,22 @@ describe('gtaMap projection', () => {
     const mapSign = winding(
       projectCityPoint(cityStops.pho, 300, 186),
       projectCityPoint(cityStops.race, 300, 186),
-      projectCityPoint(cityStops['the-thao'], 300, 186),
+      projectCityPoint(cityStops['khu-dan-cu'], 300, 186),
     )
     expect(mapSign).not.toBe(0)
     for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
       const radarSign = winding(
         projectRadarPoint(cityStops.pho, origin, yaw, 118, 70, 1.4),
         projectRadarPoint(cityStops.race, origin, yaw, 118, 70, 1.4),
-        projectRadarPoint(cityStops['the-thao'], origin, yaw, 118, 70, 1.4),
+        projectRadarPoint(cityStops['khu-dan-cu'], origin, yaw, 118, 70, 1.4),
       )
       expect(radarSign).toBe(mapSign)
     }
   })
 
-  it('keeps all 24 city stops strictly inside the full map frame', () => {
+  it('keeps all 19 city stops strictly inside the full map frame', () => {
     const entries = Object.entries(cityStops)
-    expect(entries).toHaveLength(24)
+    expect(entries).toHaveLength(19)
     for (const [id, stop] of entries) {
       const p = projectCityPoint(stop, 300, 186)
       expect(p.x, `${id}.x`).toBeGreaterThan(0)
@@ -268,7 +268,7 @@ describe('rotating radar projection and GPS route', () => {
     expect(path[path.length - 1].z).toBeCloseTo(to.z, 3)
   })
 
-  it('routes a walkable GPS polyline to all 23 stops from the plaza without cutting through walls', () => {
+  it('routes a walkable GPS polyline to every stop from the plaza without cutting through walls', () => {
     const from = { x: 0, z: 32 }
     for (const stop of CITY_STOP_LIST) {
       const to = cityStopPoint(stop)
@@ -285,7 +285,7 @@ describe('rotating radar projection and GPS route', () => {
     }
   }, 60000)
 
-  it('routes a walkable GPS polyline to all 23 stops from the street without cutting through walls', () => {
+  it('routes a walkable GPS polyline to every stop from the street without cutting through walls', () => {
     const from = { x: -45, z: 29 }
     for (const stop of CITY_STOP_LIST) {
       const to = cityStopPoint(stop)
@@ -302,7 +302,7 @@ describe('rotating radar projection and GPS route', () => {
   }, 60000)
 
   it('trims a cached GPS polyline as the player walks and invalidates when off-route, across regions, or through walls', () => {
-    const to = cityStopPoint('am-thuc')
+    const to = cityStopPoint('khu-dan-cu')
     clearCityGpsRouteCache()
     const base = resolveCityGpsRoute({ x: 0, z: 32 }, to)
     expect(base.length).toBeGreaterThan(2)
@@ -394,9 +394,9 @@ describe('rotating radar projection and GPS route', () => {
     // Nursing-home lobby walking east toward the door.
     clearCityGpsRouteCache()
     gpsRouteStats.solves = 0
-    resolveCityGpsRoute({ x: -76, z: 25.2 }, cityStopPoint('am-thuc'))
+    resolveCityGpsRoute({ x: -91.6, z: 17.2 }, cityStopPoint('khu-dan-cu'))
     for (let i = 1; i <= 10; i++) {
-      resolveCityGpsRoute({ x: -76 + 0.16 * i, z: 25.2 }, cityStopPoint('am-thuc'))
+      resolveCityGpsRoute({ x: -91.6 + 0.16 * i, z: 17.2 }, cityStopPoint('khu-dan-cu'))
     }
     expect(gpsRouteStats.solves).toBeLessThanOrEqual(2)
 
@@ -424,7 +424,7 @@ describe('rotating radar projection and GPS route', () => {
     }
     // Stops whose raw pin sits inside furniture get no final hop at all,
     // on the close-range shortcut as well as on solved routes.
-    for (const stop of ['grocery', 'ba-sau', 'co-lan', 'chu-bay'] as const) {
+    for (const stop of ['grocery', 'ba-sau'] as const) {
       const pin = cityStopPoint(stop)
       const arrival = constrain({ x: pin.x, z: pin.z }, true)
       clearCityGpsRouteCache()

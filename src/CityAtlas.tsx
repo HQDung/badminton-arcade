@@ -2,7 +2,7 @@
 // every place stands, and one arrow that walks you there by the road it shows.
 import { useMemo, useState } from 'react'
 import { cityMapDistance, questMarks, questTargetStop } from './cityMap'
-import { foodItems, groceryItems, itemName, marketItems, phoMenu, type QuestState } from './cityGame'
+import { groceryItems, itemName, phoMenu, type QuestState } from './cityGame'
 import { CheckIcon, PlayIcon } from './icons'
 import { placeArt, placeGround } from './cityPlaceArt'
 import { nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, type Place, type PlaceId } from './cityPlaces'
@@ -12,7 +12,6 @@ import type { Copy } from './i18n'
 import { cityZones, type CityStop, type Point } from './walkmap'
 
 // What the stalls and shops sell, listed when their place is tapped.
-const goods = { 'am-thuc': foodItems, cho: marketItems, grocery: groceryItems }
 const at = (id: PlaceId) => places.find((place) => place.id === id)!
 // Far to near, so a picture lower on the sheet overlaps the one behind it.
 const drawOrder = [...places].sort((a, b) => a.y - b.y)
@@ -57,8 +56,8 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
   const xu = (price: number) => `${price} Xu`
   const sold = place.id === 'pho'
     ? phoMenu.map(({ id, price }) => ({ id, stop: 'pho' as CityStop, name: text.city.pho[id].name, note: xu(price), mark: undefined }))
-    : place.id === 'am-thuc' || place.id === 'cho' || place.id === 'grocery'
-      ? goods[place.id].map((item) => ({ id: item.id, stop: place.id as CityStop, name: itemName(item, text), note: xu(item.price), mark: undefined }))
+    : place.id === 'grocery'
+      ? groceryItems.map((item) => ({ id: item.id, stop: place.id as CityStop, name: itemName(item, text), note: xu(item.price), mark: undefined }))
       : []
   const rows = [
     ...(place.inside ?? []).map((stop) => ({ id: stop, stop, name: nameOf(stop), note: text.city.map.metres(cityMapDistance(player, stop)), mark: marks[stop] })),

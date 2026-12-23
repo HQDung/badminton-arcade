@@ -37,15 +37,9 @@ export const sideAisles: Rect[] = [
 export const cityGate = { x: -(plaza.x1 - 0.18), z0: 27.3, z1: 31.1 }
 export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 28.9, z1: 31.5 }
 export const cityLanding: Rect = { x0: -40.4, x1: -36.6, z0: 25.2, z1: 33.4 }
-export const cityStreet: Rect = { x0: -53.9, x1: -37.2, z0: 24.9, z1: 33.1 }
-// The nursing home closes the street; a paved square runs the full width of its facade.
-export const citySquare: Rect = { x0: -62.9, x1: -53.9, z0: 22.2, z1: 33.1 }
-// A paved open plaza south of the square (formerly the walled garden;
-// the garden was removed and its land opened up to the square).
-export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
+export const cityStreet: Rect = { x0: -56, x1: -37.2, z0: 24.9, z1: 33.1 }
 // The oval Grand Prix arena on the former apartment land between the
-// nursing home (west) and the grocery (south-east), in the middle of the
-// district. The plot runs right down to the sea on its north and east
+// first avenue (west) and the shop street (south). The plot runs right down to the sea on its north and east
 // sides, so the stadium uses that extra coastal depth: the bowl is an
 // ellipse stretching from the street gate to the shoreline, with tiered
 // ring stands, a dome canopy over the west tiers, floodlights and an open
@@ -54,7 +48,7 @@ export const cityGarden: Rect = { x0: -62.9, x1: -53.6, z0: 12.8, z1: 22.2 }
 // The final approach returns from the sea through the east gap.
 // The race stop covers the whole yard, shoreline
 // esplanade included, so stepping into the arena shows the start button.
-export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
+export const cityPlayground: Rect = { x0: -68.0, x1: -36.5, z0: 33.0, z1: 77.5 }
 // Shore path along the east edge of the district linking the shop street
 // to the arena's south-east gate. Without this strip in the walkable
 // regions the route to the race stops dead behind the cafe, because the
@@ -64,10 +58,9 @@ export const cityPlayground: Rect = { x0: -74.0, x1: -36.5, z0: 33.0, z1: 77.5 }
 export function arenaGap(deg: number): boolean {
   return (deg >= 60 && deg <= 110) || (deg >= 240 && deg <= 290) || deg <= 20 || deg >= 330
 }
-// The stadium's green west side, open to walk on.
-export const stadiumLawn: Rect = { x0: -73.0, x1: -66.2, z0: 46.6, z1: 69.4 }
 export const cityStadiumApproach: Rect = { x0: -38.8, x1: -36.5, z0: 32.5, z1: 55.0 }
-export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -2.0, z1: 64.0 }
+// Its south shore runs level with the west land's.
+export const cityLand: Rect = { x0: -82.0, x1: -36.4, z0: -10.0, z1: 64.0 }
 // Expansion shell (P2a): additive land west and north of the original district.
 export const cityWestLand: Rect = { x0: -170.0, x1: -53.9, z0: -10.0, z1: 78.0 }
 export const cityNorthLand: Rect = { x0: -82.0, x1: -36.4, z0: 64.0, z1: 78.0 }
@@ -122,30 +115,18 @@ export const trackTerrain: TrackTerrain = {
   },
 }
 // Park lake (non-walkable water) and the small pier deck (walkable, extends west over water).
-export const parkLake: Rect = { x0: -120.0, x1: -100.0, z0: 52.0, z1: 68.0 }
+export const parkLake: Rect = { x0: -131.4, x1: -113.4, z0: 58.0, z1: 69.4 }
 export const pierDeck: Rect = { x0: -178.0, x1: -170.0, z0: 38.0, z1: 44.0 }
 export const pierRails: Rect[] = [
   { x0: -178.0, x1: -170.0, z0: 37.6, z1: 38.0 },
   { x0: -178.0, x1: -170.0, z0: 44.0, z1: 44.4 },
 ]
-// Market stalls on the west street and food stalls beside the market on the
-// north kerb (shared by city.ts geometry and citySolids so the visuals and
-// blockers cannot drift). The food stalls used to stand on the north avenue;
-// that avenue is now inside the oval stadium, so they moved out to the market.
-export const marketStalls: Rect[] = [
-  around(-95, 34, 1.4, 1.0), around(-99, 34, 1.4, 1.0), around(-103, 34, 1.4, 1.0), around(-107, 34, 1.4, 1.0),
-]
-export const foodStalls: Rect[] = [
-  around(-93, 23.2, 1.0, 1.4), around(-97, 23.2, 1.0, 1.4), around(-101, 23.2, 1.0, 1.4),
-]
-// Allotment beds; the gaps between rows stay walkable. The east column moved
-// one metre west so the stadium's north-west terraces clear it.
-export const allotmentPlots: Rect[] = [
-  around(-78, 70, 3, 0.7), around(-78, 72.5, 3, 0.7), around(-78, 75, 3, 0.7),
-  around(-72, 70, 3, 0.7), around(-72, 72.5, 3, 0.7), around(-72, 75, 3, 0.7),
-]
-// Residential lane house fronts.
-export const houseSolids: Rect[] = [around(-150, 20, 3, 2.5), around(-150, 28, 3, 2.5), around(-150, 36, 3, 2.5)]
+// Three homes in a row on their lot by the lake, facing the avenue.
+export const cityHomesLot: Rect = { x0: -136.4, x1: -108.4, z0: 33.2, z1: 49.8 }
+export const houseSolids: Rect[] = [around(-112.6, 43, 3, 2.5), around(-119.8, 43, 3, 2.5), around(-127, 43, 3, 2.5)]
+// The lighthouse on its rocks, by the beach.
+export const cityLighthouse: Point = { x: -156, z: 64 }
+export const cityLighthouseSolid: Rect = around(cityLighthouse.x, cityLighthouse.z, 4, 6.4)
 // Nghĩa trang Bình Minh: a walled Vietnamese burial island, read on one axis
 // from the three-arch gate, round a lotus pond, to the ancestral house. Tiled
 // graves fill both sides, an old banyan stands to the east and bamboo behind.
@@ -334,13 +315,13 @@ export const cemeteryShroudClouds: readonly CemeteryShroudCloud[] = [
   { x: -174.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
   { x: -105.5, z: -17.6, y: 5.3, w: 13, h: 6.0, weight: 0.70 },
 ]
-// A park behind the nursing home, reached from the square.
-export const cityNorthYard: Rect = { x0: -82.0, x1: -53.9, z0: 33.1, z1: 45.4 }
-// Two storeys, a wide east facade toward the square, its own garden gate, and
-// a tall, bright lobby where the elders spend the day.
+// The green field for kites in the city's south-west corner.
+export const cityKitePark: Rect = { x0: -168.8, x1: -143.6, z0: -3.6, z1: 25.6 }
+// Two storeys, a wide east facade toward the avenue, and a tall, bright lobby
+// where the elders spend the day.
 export const nursingHome = {
-  x0: -82.0, x1: -62.9, z0: 21.0, z1: 33.4,
-  doorZ: 28.9, doorHalf: 1.3, floors: 2, lobbyH: 4.2,
+  x0: -97.6, x1: -78.5, z0: 13.0, z1: 25.4,
+  doorZ: 20.9, doorHalf: 1.3, floors: 2, lobbyH: 4.2,
 }
 // (Cà phê Sóng was demolished to enlarge the race arena; its land is
 // now part of the arena's south apron and entrance path.)
@@ -352,6 +333,8 @@ export const cityBuildings = [
 ] as const
 // A back lane behind the shops turns the district into a loop instead of a single corridor.
 export const cityBackLane: Rect = { x0: -70.0, x1: -37.2, z0: 9.6, z1: 12.8 }
+// The seaside yard behind the shops, out to the city's south-east corner.
+export const citySeaYard: Rect = { x0: -56, x1: -37.2, z0: -9.4, z1: 9.6 }
 export const cityEastLane: Rect = { x0: -37.6, x1: -36.5, z0: 6.0, z1: 25.6 }
 
 // --- Enterable buildings ---
@@ -414,10 +397,10 @@ export const cityWalls: Rect[] = [...cityEnterables.flatMap(({ walls }) => walls
 export const cityInteriorSolids: Rect[] = [
   around(-50.6, 20.8, 1.2, 0.36),
   around(-43.5, 20.8, 1.5, 0.36),
-  around(-69.7, 28.9, 0.5, 2.1),
-  around(-76.6, 23.2, 2.35, 0.75),
-  around(-66.3, 31.6, 1.0, 0.85),
-  around(-66.4, 24.2, 1.15, 0.4),
+  around(-85.3, 20.9, 0.5, 2.1),
+  around(-92.2, 15.2, 2.35, 0.75),
+  around(-81.9, 23.6, 1.0, 0.85),
+  around(-82, 16.2, 1.15, 0.4),
 ]
 // The garden south of the square is gone: its land is now a paved
 // spectator plaza adjoining the square (see city.ts), and the old hedge
@@ -427,41 +410,34 @@ export const cityGardenHedges: Rect[] = []
 export const cityProps = {
   lamps: [
     { x: -40.1, z: 25.7 }, { x: -40.1, z: 32.3 }, { x: -49.0, z: 25.7 }, { x: -49.0, z: 32.3 },
-    { x: -62.0, z: 23.2 }, { x: -54.5, z: 23.2 }, { x: -62.0, z: 32.4 }, { x: -57.5, z: 32.4 },
   ],
   benches: [
     around(-46.5, 26.3, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
-    around(-61.2, 25.3, 0.9, 0.3), around(-56.1, 26.3, 0.9, 0.3),
-    around(-61.0, 13.45, 0.9, 0.26),
-    around(-72.5, 36.0, 1.0, 0.28), around(-76.5, 44.5, 1.0, 0.28),
+    // Round the fountain.
+    around(-75.5, 33.1, 0.9, 0.28), around(-75.5, 25.2, 0.9, 0.28),
+    // By the lake and on the beach.
+    around(-118, 56.4, 1.0, 0.28), around(-127, 56.4, 1.0, 0.28), around(-164, 47.5, 1.0, 0.28),
     // Sea-view benches on the shoreline esplanade behind the open north stand.
     around(-64, 76.6, 1.0, 0.28), around(-46, 76.6, 1.0, 0.28),
     // Beside the forecourt beds.
     around(-63.4, 39.4, 1.0, 0.28), around(-46.2, 39.4, 1.0, 0.28),
+    // Looking out to sea from the yard behind the shops.
+    around(-49.5, -7.6, 1.0, 0.28), around(-42, -7.6, 1.0, 0.28),
   ],
   planters: [
-    around(-43.1, 25.55, 0.8, 0.42), around(-52.6, 26.3, 0.42, 0.8),
-    around(-62.2, 30.6, 0.5, 0.5),
-    around(-62.4, 13.45, 0.28, 0.28), around(-54.1, 13.45, 0.28, 0.28),
+    around(-45, 25.55, 0.8, 0.42), around(-66.5, 25.2, 0.8, 0.42),
     // Two rows lining the walk up to the arena gate.
     ...[34.4, 37].flatMap((z) => [around(-59.2, z, 0.9, 0.42), around(-50.8, z, 0.9, 0.42)]),
   ],
-  // Trees stand on the stadium's west lawn only: on the street side they hid
-  // the stands from the entrance path.
-  trees: [[-70.4, 48.5, 0.68], [-68.2, 52.4, 0.58], [-71, 56.6, 0.72], [-68, 61, 0.6], [-70.4, 65, 0.68], [-67.8, 67.6, 0.55]]
+  // Trees stand only on the kite field and by the homes.
+  trees: [[-165, 21.5, 0.9], [-147, 22, 0.75], [-165.5, 1, 0.8], [-146.5, 0.5, 0.9], [-133.5, 46.5, 0.8]]
     .map(([x, z, size]) => ({ x, z, size })),
   busStop: around(-39.3, 32.1, 1.35, 0.5),
   scooter: around(-44.6, 32.15, 0.42, 0.85),
   hydrant: around(-40.7, 25.5, 0.18, 0.18),
-  flag: around(-61.6, 23.3, 0.16, 0.16),
-  fountain: around(-58.6, 26.4, 1.55, 1.55),
-  noticeBoard: around(-60.7, 32.55, 1.15, 0.22),
-  // Gateway from the street into the nursing-home square and its little garden.
-  squareGate: [around(-53.95, 25.1, 0.2, 0.2), around(-53.95, 32.85, 0.2, 0.2)],
-  // The shade pergola in the square's north-east corner was removed:
-  // its posts stood across the straight entrance path from the street
-  // to the arena's main gate.
-  pergola: [],
+  flag: around(-73.9, 33.4, 0.16, 0.16),
+  fountain: around(-71, 29.15, 1.55, 1.55),
+  noticeBoard: around(-66.6, 33.1, 1.15, 0.22),
   // Scoreboard and prize board on the forecourt, either side of the main gate.
   scoreboard: around(-60.4, 39.2, 1.35, 0.12),
   prizeBoard: around(-49.6, 39.2, 1.3, 0.12),
@@ -500,27 +476,24 @@ export const cityProps = {
 // Tall street furniture the Grand Prix chase camera must not pass through.
 export const raceCameraBlockers: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.3, 0.3)),
-  ...marketStalls, ...foodStalls, ...houseSolids,
+  ...houseSolids,
 ]
 export const cityStops = {
-  nursing: { x: -62.35, z: 28.9, bounds: around(-62.9, 28.9, 0.7, 2.0) },
+  nursing: { x: -77.95, z: 20.9, bounds: around(-78.5, 20.9, 0.7, 2.0) },
   race: { x: -52, z: 44, bounds: around(-52, 44, 4.0, 3.0) },
   grocery: { x: -48.8, z: 25.4, bounds: around(-48.8, 25.7, 1.1, 0.8) },
   pho: { x: -41.5, z: 25.4, bounds: around(-41.5, 25.7, 1.1, 0.8) },
-  square: { x: -58.6, z: 29.5, bounds: around(-58.6, 29.5, 2.0, 1.0) },
-  garden: { x: -58.2, z: 17.5, bounds: around(-58.2, 17.5, 3.5, 3.0) },
-  park: { x: -70.0, z: 38.0, bounds: around(-70.0, 38.0, 3.0, 2.0) },
+  square: { x: -67.6, z: 31.4, bounds: around(-67.6, 30.4, 2.0, 2.2) },
+  garden: { x: -156, z: 56.4, bounds: around(-156, 56, 4.5, 1.6) },
+  park: { x: -156, z: 14, bounds: around(-156, 11, 11, 12) },
   // Bà Sáu sits on her bench, so the pin stays on the seat and the walker
   // stops on the lobby floor in front of it. The bounds reach that floor: they
   // used to stop 0.2 m past the bench, which is narrower than one walker step
   // (0.285 m), so a player walking up to her could pass straight over her zone
   // without the talk pill ever appearing.
-  'ba-sau': { x: -66.6, z: 24.2, bounds: around(-66.6, 23.3, 1.1, 1.2) },
-  'ong-tu': { x: -73.0, z: 38.0, bounds: around(-73.0, 38.0, 0.9, 0.9) },
-  // Bin stands in the open yard south of the arena tiers: the old pin sat inside
-  // a tier solid, so the walker was pushed into the park's zone and got the kite
-  // pill instead of Bin's talk pill.
-  bin: { x: -65.5, z: 35.0, bounds: around(-65.5, 35.0, 1.75, 1.5) },
+  'ba-sau': { x: -82.2, z: 16.1, bounds: around(-82.2, 15.3, 1.1, 1.2) },
+  'ong-tu': { x: -162, z: 8, bounds: around(-162, 8, 1.1, 1.1) },
+  bin: { x: -149, z: 18, bounds: around(-149, 18, 1.75, 1.5) },
   'chi-che': { x: -46.0, z: 29.0, bounds: around(-46.0, 29.0, 7.5, 0.9) },
   // The bus stop pin and zone used to sit inside the shelter's collision box,
   // so the only standable points that resolved to 'bus' were the two
@@ -529,36 +502,29 @@ export const cityStops = {
   // all resolved (the next zone north is the arena yard). Both now sit on the
   // walkable kerb in front of the shelter.
   bus: { x: -39.3, z: 33.2, bounds: around(-39.3, 32.8, 1.4, 0.9) },
-  cho: { x: -101.0, z: 29.0, bounds: around(-101.0, 29.0, 6.0, 3.0) },
-  'am-thuc': { x: -97.0, z: 25.2, bounds: around(-97.0, 25.2, 4.0, 1.2) },
-  'the-thao': { x: -140.0, z: 55.0, bounds: around(-140.0, 55.0, 5.0, 4.0) },
-  'vuon-rau': { x: -74.0, z: 73.9, bounds: around(-74.0, 73.9, 1.5, 2.2) },
-  'khu-dan-cu': { x: -144.0, z: 28.0, bounds: around(-144.0, 28.0, 3.0, 6.0) },
-  'san-khau': { x: -90.0, z: 60.0, bounds: around(-90.0, 60.0, 4.0, 4.0) },
-  'co-lan': { x: -147.0, z: 26.0, bounds: around(-147.0, 26.0, 0.9, 0.9) },
-  'chu-bay': { x: -147.0, z: 34.0, bounds: around(-147.0, 34.0, 0.9, 0.9) },
+  'khu-dan-cu': { x: -122.4, z: 36.4, bounds: around(-122.4, 36, 13, 2.6) },
+  'co-lan': { x: -116.2, z: 38.2, bounds: around(-116.2, 38.2, 0.9, 0.9) },
+  'chu-bay': { x: -123.4, z: 38.2, bounds: around(-123.4, 38.2, 0.9, 0.9) },
   // The whole walled plot is the stop zone (like the race yard), so the fog
   // overlay and the whispers stay up anywhere inside the fence.
   'nghia-trang': { x: -140.0, z: -25.0, bounds: cemeteryStopZone },
   // The three corners inside the nursing-home lobby: dining, exercise, tea.
-  'cu-an': { x: -76.6, z: 25.2, bounds: around(-76.6, 25.2, 2.0, 0.9) },
-  'cu-tap': { x: -77.5, z: 30.3, bounds: around(-77.5, 30.3, 2.4, 1.5) },
-  'cu-che': { x: -66.3, z: 29.7, bounds: around(-66.3, 29.7, 1.9, 0.7) },
+  'cu-an': { x: -92.2, z: 17.2, bounds: around(-92.2, 17.2, 2.0, 0.9) },
+  'cu-tap': { x: -93.1, z: 22.3, bounds: around(-93.1, 22.3, 2.4, 1.5) },
+  'cu-che': { x: -81.9, z: 21.7, bounds: around(-81.9, 21.7, 1.9, 0.7) },
 }
 export type CityStop = keyof typeof cityStops
 // Bin's rendered patrol (city.ts pathWalker) stays inside his interaction
-// bounds so the talk pill matches the figure on screen: both endpoints are
-// walkable, resolve to 'bin', and the segment keeps clear of the tier stands
-// and the dome column.
-export const binPatrol = { x0: -67.0, z0: 36.0, x1: -65.4, z1: 34.6 }
+// bounds so the talk pill matches the figure on screen.
+export const binPatrol = { x0: -150.4, z0: 19, x1: -147.8, z1: 17 }
 export type CityZone = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
 // Zone per stop, shared by the place banner, the action bar and the map.
 export const cityZones: Record<CityStop, CityZone> = {
   nursing: 'home', race: 'sport', grocery: 'shop', pho: 'food',
   square: 'play', garden: 'nature', park: 'nature',
   'ba-sau': 'home', 'ong-tu': 'play', bin: 'play', 'chi-che': 'food',
-  bus: 'home', cho: 'shop', 'am-thuc': 'food',
-  'the-thao': 'sport', 'vuon-rau': 'nature', 'khu-dan-cu': 'home', 'san-khau': 'play',
+  bus: 'home',
+  'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home',
 }
@@ -583,9 +549,9 @@ export const citySolids: Rect[] = [
   ...cityProps.benches, ...cityProps.planters,
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
-  cityProps.fountain, cityProps.noticeBoard, ...cityProps.squareGate, ...cityProps.pergola,
-  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...marketStalls, ...foodStalls,
-  parkLake, ...pierRails, ...allotmentPlots, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
+  cityProps.fountain, cityProps.noticeBoard,
+  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids,
+  parkLake, cityLighthouseSolid, ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,
   ...[...cemeteryBananas, ...cemeteryPalms, ...cemeteryFrangipani].map(({ x, z }) => around(x, z, 0.3, 0.3)),
@@ -606,8 +572,8 @@ const cityStopIds = (Object.keys(cityStops) as CityStop[]).sort((a, b) => {
 export function nearbyCityStop(point: Point): CityStop | undefined {
   const { nursing } = cityStops
   if (point.x >= nursingHome.x1 - 0.6 && Math.hypot(point.x - nursing.x, point.z - nursing.z) <= 1.7) return 'nursing'
-  // Named stops win over the wide stadium yard, so the park, the vegetable
-  // garden and the people standing in them keep their own action pill.
+  // Named stops win over the wide stadium yard, so the bus
+  // stop and the people standing about keep their own action pill.
   for (const id of cityStopIds) {
     if (id === 'nursing' || id === 'race') continue
     const { bounds } = cityStops[id]
@@ -673,7 +639,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, citySquare, cityGarden, cityBackLane, cityEastLane, cityNorthYard, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -837,13 +803,9 @@ function cityRoute(from: Point, to: Point): Point[] {
   // street) onto the bowl floor. A straight visibility line to the
   // arena cuts across regions and solids no walker can pass, so the
   // portals keep every leg on walkable ground.
-  // The yard and its esplanade, but not the vegetable garden squeezed
-  // between the west canopy and the nursing home: trips to and from the
-  // allotments stay on the ordinary city route instead of trying to cross
-  // the closed west stand.
+  // The yard and its esplanade.
   const inArenaZone = (point: Point) =>
-    point.x >= -73 && point.x <= -36 && point.z >= cityPlayground.z0 && point.z <= 77.5 &&
-    !(point.x <= nursingHome.x1 && point.z <= nursingHome.z1)
+    point.x >= cityPlayground.x0 && point.x <= -36 && point.z >= cityPlayground.z0 && point.z <= 77.5
   const turnNorth: Point = { x: -55, z: 29.5 }
   const gateIn: Point = { x: -55, z: 38.5 }
   if (inArenaZone(to) && !inArenaZone(from)) {

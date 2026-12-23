@@ -34,8 +34,8 @@ import { appearanceKey, readAppearance, type Appearance } from './characterAppea
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
 import {
-  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, marketItems, newQuest,
-  newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
+  advanceQuest, buyItem, claimStampReward, collectStamp, createWallet, earn, itemName, localDay, newQuest,
+  newStampBook, onboardedStorageKey, parseStampBook, questRewardXu, questSteps, readOnboardStep, restoreQuest, serializeQuest, serializeStampBook, spend,
   stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
@@ -353,7 +353,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [cityQuest, setCityQuest] = useState<QuestState>(() => {
     try {
       const raw = readSetting('badminton-arcade.quest')
-      return raw ? resetQuestIfNewDay(JSON.parse(raw) as QuestState, localDay()) : newQuest(localDay())
+      return raw ? restoreQuest(raw, localDay()) : newQuest(localDay())
     } catch {
       return newQuest(localDay())
     }
@@ -1078,8 +1078,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setOwned(result.owned)
     saveSetting('badminton-arcade.owned', JSON.stringify(result.owned))
     notify(textNow.current.gta.boughtFeed(itemName(item, textNow.current), item.price), { tone: 'info' })
-    if (item.id === 'banh-mi-stall') advanceCity('bread')
-    if (marketItems.some((marketItem) => marketItem.id === item.id)) advanceCity('market')
+    if (item.id === 'banh-mi') advanceCity('bread')
     awardStamp('shop')
   }
 
@@ -1327,7 +1326,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (next === current) return null
     cityQuestRef.current = next
     setCityQuest(next)
-    saveSetting('badminton-arcade.quest', JSON.stringify(next))
+    saveSetting('badminton-arcade.quest', serializeQuest(next))
     const copyNow = textNow.current
     let stinger: GtaStingerInput
     if (next.done) {
@@ -2576,7 +2575,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   }}
                   onAdvance={advanceCity}
                   onWish={() => { handleSpend(1); awardStamp('wish') }}
-                  onFish={(xu: number) => updateWallet((current) => earn(current, xu))}
                   onStamp={awardStamp}
                   onToast={notify}
                   onEat={() => awardStamp('eat')}

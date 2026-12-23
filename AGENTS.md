@@ -51,6 +51,16 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 - Rigid block character arms (Zinnia, Kiki, Bruno, procedural athletes): **never stretch `arm.scaling.y`**; rotate the shoulder cleanly and lean torso if needed (verified by `src/stroke.test.ts`).
 - Every lazily loaded 3D asset (`.glb`, `.glb.gz`, Forma stall/architecture modules, Plumberry characters) **must keep a procedural Babylon fallback** so the game still works if an asset is missing or slow to load.
 
+### D. City Lots: Where New Places Go
+`src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
+- **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.
+- **Lot 14 is reserved for the concert stage** (PR 73): column B, row N2, `x -102.6..-74.6`, `z 55.2..71.4`, centre `(-88.6, 63.3)`, front facing south. No other feature may use it.
+- **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
+- **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
+- **Show it on both maps:** add the place to `src/cityPlaces.ts` and `src/cityPlaceArt.ts` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).
+- **Resolving conflicts:** the layout on `main` wins. A branch cut before the grid still has old coordinates; move its feature to a lot even where Git reports no conflict. Do not bring back the removed stage (`san-khau`), sports corner (`the-thao`), vegetable garden (`vuon-rau`), market (`cho`) or food street (`am-thuc`), nor their stops, solids or tests.
+- **For PR 73:** the stage was centred on `(-97, 38.58)`, now free lots 6 and 7. `concertSolids` and `concertAudience` hold hard-coded coordinates, so they must move with `concertStageAnchor`. Drop that branch's changes to the market and food street.
+
 ## 4. 3D Assets & Licensing Boundaries
 
 - **Every new creature, boss and item in any game must use Forma 3D as its primary in-game model.** Include editable `.forma`, model spec, exported `.glb`, runtime mapping and coverage tests in the same change. Sprites and procedural substitutes are allowed only for fallback, UI and effects. Follow the [Forma checklist](src/assets/fishing/README.md).
