@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { Copy } from './i18n'
 import { splashSlides, splashSlideIndex, splashTipIndex, type SplashStage } from './bootSplash'
 
@@ -279,6 +279,12 @@ export function SplashScreen({ text, stage, reduced }: {
 }) {
   const tips = text.splash.hints
   const [shown, setShown] = useState({ slide: 0, tip: 0 })
+  const self = useRef<HTMLDivElement>(null)
+
+  // The screen this replaced was a <dialog>, so a screen reader entered the
+  // boot through a named modal. Keep that: focus the splash once, so the status
+  // line is announced instead of leaving the reader outside a covered page.
+  useEffect(() => { self.current?.focus({ preventScroll: true }) }, [])
 
   useEffect(() => {
     if (reduced) return
@@ -300,7 +306,8 @@ export function SplashScreen({ text, stage, reduced }: {
   const tip = tips[shown.tip] ?? ''
 
   return (
-    <div className="gta-splash" data-stage={stage} data-live={!reduced}>
+    <div className="gta-splash" data-stage={stage} ref={self} tabIndex={-1}
+      role="dialog" aria-modal="true" aria-labelledby="splash-brand">
       <div className="splash-posters" aria-hidden="true">
         {splashSlides.map((id) => {
           const Poster = posters[id]
@@ -314,7 +321,7 @@ export function SplashScreen({ text, stage, reduced }: {
       <div className="splash-grain" aria-hidden="true" />
       <div className="splash-vignette" aria-hidden="true" />
       <div className="splash-frame" aria-hidden="true" />
-      <div className="splash-brand">
+      <div className="splash-brand" id="splash-brand">
         <p className="splash-brand-name">{text.brand.name}</p>
         <p className="splash-brand-sub">{text.brand.subtitle}</p>
       </div>

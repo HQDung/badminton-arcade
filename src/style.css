@@ -3817,6 +3817,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   font-family: var(--font-display);
   animation: splash-fade-in 480ms ease-out both;
 }
+/* Focused once on mount so a screen reader enters the boot the way it entered
+   the dialog this replaced. It is a whole-screen surface, never a control. */
+.arcade .gta-splash:focus { outline: none; }
 .arcade .splash-posters,
 .arcade .splash-art,
 .arcade .splash-poster { position: absolute; inset: 0; }
@@ -3880,7 +3883,11 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   position: absolute;
   left: 24px;
   right: 24px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 118px);
+  /* The foot is 98.4-110.4px tall on a phone, so this clears it by more than
+     the 10px the entrance animation travels. A smaller gap puts the title's ink
+     inside the foot on the first frames of every poster change: measured at
+     320x568, 360x640, 390x844 and 414x896. */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 130px);
   display: grid;
   gap: 6px;
   animation: splash-caption-in 540ms ease-out both;
@@ -3945,6 +3952,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   margin: 0;
   color: #aebccb;
   font: 500 11.5px/1.35 system-ui, sans-serif;
+  /* Two lines reserved: without it the strip changes height as the tips rotate
+     and a two-line tip lifts its edge into the caption above. */
+  min-height: calc(2 * 1.35em);
 }
 .arcade .splash-tip-label {
   flex: none;
@@ -3986,7 +3996,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 @media (max-height: 640px) {
   .arcade .splash-brand { top: calc(env(safe-area-inset-top, 0px) + 18px); }
-  .arcade .splash-caption { bottom: calc(env(safe-area-inset-bottom, 0px) + 104px); }
   .arcade .splash-title { font-size: clamp(22px, 5vw, 30px); }
   .arcade .splash-foot { gap: 7px; padding-top: 14px; }
 }
