@@ -11,6 +11,8 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
 import { makeConcertStage } from './concertStage'
+import { concertStageAnchor } from './concertLayout'
+import { makeSeeThrough } from './seeThrough'
 
 type Spec = {
   glb: string
@@ -41,6 +43,28 @@ describe('concert asset pair', () => {
     expect(spec.materials).toBe(0)
     expect(spec.triangles).toBeGreaterThan(1000)
     for (const name of spec.nodeNames) expect(forma.toString('utf8')).toContain(name)
+  })
+
+  it('fades the whole stage, screens and beams when it hides the walker', async () => {
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    const effect = makeSeeThrough(scene)
+    const handle = makeConcertStage(scene, makeGeometry(scene), {
+      stageBytes: new Uint8Array(readFileSync('src/assets/concert/stage.glb')),
+      singerBytes: new Uint8Array(readFileSync('src/assets/concert/singer.glb')),
+      loader,
+    })
+    await handle.ready
+    const { x } = concertStageAnchor
+    const ghosts = () => scene.meshes.filter(mesh => mesh.isEnabled() && mesh.name.endsWith(' see-through')).map(mesh => mesh.name.replace(' see-through', ''))
+    // In front of the stage nothing is in the way.
+    effect.step({ x, y: 4.4, z: 60 }, { x, y: 0, z: 54 }, true, 1 / 60)
+    expect(ghosts()).toEqual([])
+    effect.step({ x: x + 8, y: 4.4, z: 74 }, { x: x + 8, y: 0, z: 62 }, true, 1 / 60)
+    expect(ghosts()).toEqual(expect.arrayContaining(['Stage', 'LedCenter', 'LedHeader', 'SpeakerL', 'LightRigTop']))
+    expect(ghosts().some(name => name.includes('beam'))).toBe(false)
+    engine.dispose()
   })
 
   it('loads the real stage and singer and swaps both fallbacks', async () => {

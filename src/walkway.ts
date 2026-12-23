@@ -40,13 +40,15 @@ import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { makeBlockAtlas } from './blockAtlas'
 import { attachBlockMaterial } from './blockMaterial'
+import { adoptThings, dimGlow, setGhostMaker } from './seeThrough'
+import { blockBounds, groupBlocks } from './sceneObjects'
 import type { ShaderFx } from './perf'
 import { stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, cityEnterables, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -68,6 +70,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const blockAtlas = makeBlockAtlas(scene)
   attachBlockMaterial(solid, blockAtlas)
   const glow = paint('walkway glow', '#ffffff', 1)
+  setGhostMaker(solid, () => {
+    const ghost = paint('walkway see-through', '#ffffff')
+    attachBlockMaterial(ghost, blockAtlas)
+    return ghost
+  })
   const fillers: Mesh[] = []
   const lamps: Mesh[] = []
   const props = new TransformNode('club decorations', scene)
@@ -911,6 +918,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     part.setVerticesData(VertexBuffer.UV2Kind, uv)
   }
   const raceTrim = merge(city.raceTrim, solid)
+  // Lamp heads, lit windows and signs belong to the posts and houses they sit on.
+  const things = groupBlocks(blockBounds([...fillers, ...lamps, ...city.windows, ...city.signs, ...courtyard.villageWindows]),
+    undefined, cityEnterables.map(({ outer }) => outer))
   const fillersMerged = merge(fillers, solid)
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
@@ -981,6 +991,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
     result.set(emissive.r * factor, emissive.g * factor, emissive.b * factor, 1)
   }
+  dimGlow(scene, glowLayer, [lanternMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged],
+    (mesh, result) => glowLayer.customEmissiveColorSelector(mesh, mesh.subMeshes[0], mesh.material!, result))
 
   const lite: Mesh[] = []
 
@@ -1366,6 +1378,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) shadowGen.addShadowCaster(mesh, false)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
+  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
+  for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
+  for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)
 
   // Mirror the scenery. The water material handles the sun glint at every quality level.

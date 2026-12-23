@@ -1292,6 +1292,15 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
   return Infinity
 }
 
+// Whether the walker is in a room with a roof over it. The camera then comes
+// closer and stays under the ceiling (`cameraCeiling`), so the room keeps its
+// roof. Every building in `cityEnterables` counts by itself.
+export function inRoofedRoom(x: number, z: number) {
+  const within = (rect: Rect) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1
+  for (const { interior, doorway } of cityEnterables) if (within(interior) || within(doorway)) return true
+  return false
+}
+
 // The doorway of the enterable city building whose interior holds the point:
 // with the player inside, the camera clips against that door (the same sealed
 // pane the club foyer uses) so it never drifts out and stares at the wall.

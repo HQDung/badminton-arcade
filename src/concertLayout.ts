@@ -28,6 +28,12 @@ export const concertSolids: Rect[] = [
   // T-catwalk: walkers may stand at its tip but not inside the deck.
   { x0: concertStageAnchor.x - catwalkHalfWidth, x1: concertStageAnchor.x + catwalkHalfWidth, z0: concertStageBounds.z0, z1: deckJoinZ },
 ]
+// What fades when the stage hides the walker (seeThrough.ts): the set with its
+// screens and lights as one, and the low catwalk. Six numbers a box.
+export const concertThings = [
+  concertStageBounds.x0, 0, deckJoinZ, concertStageBounds.x1, concertStageSize.height, concertStageBounds.z1,
+  concertSolids[1].x0, 0, concertSolids[1].z0, concertSolids[1].x1, 0.9 * concertStageScale.y, concertSolids[1].z1,
+]
 export type ConcertAudienceMember = {
   x: number; z: number; phase: number; yaw: number; scale: number; body: 0 | 1 | 2; stick: 0 | 1 | 2
 }
