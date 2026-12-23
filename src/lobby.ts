@@ -25,9 +25,9 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
+  cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { cemeteryGloom } from './cemetery'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
@@ -36,11 +36,11 @@ import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCam
 import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import type { RaceSound } from './audio'
-import { cityGateCameraHeight, clipShipRig, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { adoptThings, makeSeeThrough } from './seeThrough'
+import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
 
-// Reused each frame for the city doorway pane (no fresh array per frame).
-const doorwayPanes: Rect[] = []
 
 const orbitPitch = 0.48
 const defaultZoom = 6.8
@@ -65,6 +65,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   camera.updateUpVectorFromRotation = true
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
+  const seeThrough = makeSeeThrough(scene)
   const architecture = makeCourtArchitecture(geometry)
   const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
   makeStadiumBowl(scene, geometry, architecture, false)
@@ -176,6 +177,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const mesh = meshes.length > 1 ? Mesh.MergeMeshes(meshes, true) : meshes[0]
     mesh?.freezeWorldMatrix()
   }
+  // The hall goes piece by piece, so it stays a hall around the walker.
+  const hall = scene.meshes.filter((mesh) => mesh.isWorldMatrixFrozen && mesh.material && mesh.name !== 'net')
+  adoptThings(scene, hall, groupBlocks(blockBounds(hall), 4))
 
   const player = new TransformNode('lobby player', scene)
   const model = new TransformNode('lobby player model', scene)
@@ -419,9 +423,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
+  let introActive = false
   const walk = { waypoints: [] as Point[], blockedFor: 0 }
   let frameDt = 0
   let snap = true
+  // How much of its usual distance the camera keeps in a room with a roof.
+  const roofedReach = 0.72
   let camReach = 1
   let camHeight = 0
   let settled = true
@@ -482,6 +489,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
+    introActive = intro.active
     const outside = !insideFoyer(x, z)
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
@@ -497,27 +505,17 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.fov = walkFov
     }
     const reach = cameraZoom * Math.cos(orbitPitch)
-    // Inside a shop or the nursing-home lobby its doorway is sealed, the same
-    // way the club foyer seals its door: the camera stays in the room instead
-    // of drifting out through the door and staring at the wall.
-    doorwayPanes.length = 0
-    const doorway = open ? cityDoorwayAt(x, z) : undefined
-    if (doorway) doorwayPanes.push(doorway)
-    // Walls pull the camera in at once; it eases back out when the way clears.
-    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, false, doorwayPanes)
-    const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
-    const rate = clip < camReach ? 10 : 5
-    camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
-    const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const desiredHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
-    const plazaGateHeight = walkway?.hasPlazaGate
-      ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
-      : desiredHeight
-    // Hold the camera under the door header of the nursing home or a shop: the
-    // same rule the plaza arch applies to its gate.
-    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
-    const height = Math.min(gateHeight, ceilingAtCamera)
-    camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
+    // Walls and gates turn see-through (seeThrough.ts), so they do not move the
+    // camera. In a room with a roof it comes closer and stays under the ceiling,
+    // which keeps the roof in the picture. The closed hall, before the outside
+    // is built, still holds the camera indoors.
+    const roofed = open && inRoofedRoom(x, z)
+    const clip = open ? (roofed ? roofedReach : 1) : clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, false)
+    const eased = camReach + (clip - camReach) * (1 - Math.exp(-frameDt * 5))
+    camReach = snap ? clip : open ? eased : Math.min(clip, eased)
+    const freeHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
+    const height = roofed ? Math.min(freeHeight, cameraCeiling(x, z, true)) : freeHeight
+    camHeight = snap ? height : camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
     const offsetX = dx * reach * camReach
@@ -1065,6 +1063,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
     applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
+    // Whatever stands between the camera and the walker turns see-through.
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))

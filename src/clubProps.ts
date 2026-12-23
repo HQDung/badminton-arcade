@@ -2,6 +2,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from './loadGlb'
+import { adoptThings } from './seeThrough'
 import { boostLanternMaterials } from './lanternGlow'
 import { balconyOffset, plaza, scenery, type Point, type Rect } from './walkmap'
 
@@ -40,6 +41,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
         const group = new TransformNode(`${name} model`, scene)
         group.parent = anchor
         group.position.copyFromFloats(-(spot.baseX ?? mid.x), -min.y, -mid.z)
+        const model: AbstractMesh[] = []
         const entries = asset.instantiateModelsToScene((node) => `${name} ${node}`, false)
         for (const node of entries.rootNodes) {
           node.parent = group
@@ -52,8 +54,10 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
             mesh.isPickable = false
             mesh.computeWorldMatrix(true)
             mesh.freezeWorldMatrix()
+            model.push(mesh)
           }
         }
+        adoptThings(scene, model)
       }
     } catch (error) {
       asset.dispose()

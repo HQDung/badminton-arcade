@@ -13,10 +13,11 @@ import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { applyConcertPose } from './concert.hot'
 import type { ConcertMode } from './concertMath'
 import {
-  concertAudience as audienceLayout, concertSinger, concertStageAnchor, concertStageScale,
+  concertAudience as audienceLayout, concertSinger, concertStageAnchor, concertStageScale, concertThings,
   type ConcertAudienceMember,
 } from './concertLayout'
 import type { makeGeometry } from './geometry'
+import { adoptThings, refreshThings, setGhostMaker } from './seeThrough'
 
 export type ConcertSingerRig = { root: TransformNode; joints: Record<string, TransformNode | undefined> }
 export type ConcertLed = { node: TransformNode; material: StandardMaterial; channel: number }
@@ -229,6 +230,10 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     makeBeam(scene, root, 1, 4.1, 6.5, -3.5, 6.5),
     makeBeam(scene, root, 2, 0, 7.35, -4, 7.35),
   ]
+  // The stage fades as a whole when it hides the walker; its beams just go.
+  for (const beam of beams) setGhostMaker(beam.material, () => undefined)
+  adoptThings(scene, [...stageFallback.root.getChildMeshes(), ...beams.flatMap((beam) => beam.pivot.getChildMeshes())],
+    Float32Array.from(concertThings))
   const materials: StandardMaterial[] = [vertex, stageVertex]
   for (const led of leds) materials.push(led.material)
   for (const beam of beams) materials.push(beam.material)
@@ -339,6 +344,8 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
       assets.push(asset)
       stageFallback.root.setEnabled(false)
       stageModelRoot.setEnabled(true)
+      adoptThings(scene, asset.meshes.filter((mesh) => mesh.getTotalVertices() > 0), Float32Array.from(concertThings))
+      refreshThings(scene)
       return true
     } catch (error) {
       asset?.dispose()
