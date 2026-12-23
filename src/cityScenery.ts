@@ -2,7 +2,7 @@
 // sea, the walks, the race bowl, trees, graves, boats and passers-by. SVG
 // markup built once, all of it written here. No DOM or Babylon.
 import { cityGround, type Ground, type GroundKind } from './cityGround'
-import { cityBeach, freeLots } from './cityPlan'
+import { cityBeach, cityRoundabout, freeLots } from './cityPlan'
 import { shade, treeArt } from './cityPlaceArt'
 import { onSheet, placePoint, sheetSize, type PlaceId } from './cityPlaces'
 import { ARENA } from './grandPrix'
@@ -32,7 +32,6 @@ const walks: readonly (readonly [PlaceId, PlaceId])[] = [
   ['khu-dan-cu', 'garden'], ['park', 'nghia-trang'],
 ]
 const walkPoints = walks.map(([from, to]) => drawn(computeCityGpsRoute(placePoint(from), placePoint(to))))
-const paths = (paint: string) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round" ${paint}>${walkPoints.slice(0, 2).map((points) => `<polyline points="${points}"/>`).join('')}</g>`
 
 // --- The race bowl: stands with a crowd, a floor with lanes. ---
 const west = onSheet({ x: ARENA.x - ARENA.foundationRx, z: ARENA.z + ARENA.foundationRz })
@@ -91,7 +90,7 @@ const lotArt = fields.map(([kind, fill, ink]) => polygons(pieces(kind), soft(ink
       + `<circle cx="${n(x)}" cy="${n(y)}" r="15" fill="${freeInk[area]}"/><text x="${n(x)}" y="${n(y + 6)}" text-anchor="middle" fill="#fff" style="font:800 17px var(--font-display)">${free}</text>`
   }).join('')
 const dash = (a: Point, b: Point) => `<polyline points="${drawn([a, b])}"/>`
-const centreLine = `<g fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="13 11">${dash({ x: -38, z: 29.15 }, { x: -64, z: 29.15 })}${dash({ x: -78, z: 29.15 }, { x: -169, z: 29.15 })}${dash({ x: -71, z: 36 }, { x: -71, z: 76 })}${dash({ x: -71, z: 22 }, { x: -71, z: -8 })}${dash({ x: -140, z: 76 }, { x: -140, z: -9 })}</g>`
+const centreLine = `<g fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="13 11">${dash({ x: -38, z: cityRoundabout.z }, { x: -64, z: cityRoundabout.z })}${dash({ x: -78, z: cityRoundabout.z }, { x: -169, z: cityRoundabout.z })}${dash({ x: -71, z: 36 }, { x: -71, z: 76 })}${dash({ x: -71, z: 22 }, { x: -71, z: -8 })}${dash({ x: -140, z: 76 }, { x: -140, z: -9 })}</g>`
 const parasol = (color: string) => `<g><ellipse cx="4" cy="3" rx="16" ry="6" fill="#1d2b36" opacity=".18"/><path d="M0 2V-26" stroke="#8a5a35" stroke-width="3"/><path d="M-19-22A19 14 0 0 1 19-22Z" fill="${color}"/><path d="M-6-22A7 14 0 0 1 6-22Z" fill="#fff"/></g>`
 
 // What never moves; drawn once on a sheet of its own.
@@ -99,12 +98,12 @@ export const stillScenery = `<defs><radialGradient id="city-atlas-sea" cx=".5" c
 <rect width="${sheetSize.w}" height="${sheetSize.h}" fill="url(#city-atlas-sea)"/>`
   + polygons(shores, `${soft('#7ee0dc', 74)} opacity=".35"`, 10) + polygons(shores, `${soft('#a5f0e4', 44)} opacity=".5"`, 12) + polygons(shores, soft('#fff', 26), 14)
   + polygons([...land, ...quay], soft('#a8693f', 16), 16) + polygons([...land, ...quay], soft('#c98a55', 16), 8)
-  + polygons(land, soft('#ffe7b3', 18)) + polygons(land, soft('#f6c78f', 4))
+  + polygons(land, soft('#f4ece5', 18)) + polygons(land, soft('#dbd1cb', 4))
   + polygons(night, soft('#1b2a2b', 14), 16) + polygons(night, soft('#6d8179', 14)) + polygons(night, soft('#35564b', 2))
   + lotArt
-  + polygons(pieces('street'), soft('#8b97a1', 9), 1) + polygons(pieces('street'), soft('#eef2f4', 6)) + polygons(pieces('street'), soft('#b9c4cc', 1)) + centreLine
   + polygons(lawns, soft('#5da552', 8), 3) + polygons(lawns, soft('#84cb6a', 8))
-  + paths('stroke="#d99b62" stroke-width="19"') + paths('stroke="#fff3d6" stroke-width="14"')
+  // Over the lawns: the street from the bridge to the club gate crosses one.
+  + polygons(pieces('street'), soft('#8f858b', 9), 1) + polygons(pieces('street'), soft('#fbf7ef', 6)) + polygons(pieces('street'), soft('#5f5a65', 1)) + centreLine
   + polygons(pieces('deck'), soft('#8a5a35', 3), 5) + polygons(pieces('deck'), soft('#d19a62', 3))
   + arena
   + polygons(pieces('nightWalk'), soft('#8d968c', 2))
@@ -154,7 +153,7 @@ export const livingScenery = waves
   + put({ x: 110, y: 950 }, 1.1, whale) + put({ x: 250, y: 850 }, 0.9, basket) + put({ x: 465, y: 905 }, 0.75, basket)
   + leap(70, 190, '#ff8f4f', 0) + leap(390, 1030, '#ffd84d', 1.7) + leap(610, 46, '#8fe0dc', 2.9) + leap(200, 980, '#f59ab5', 3.6) + ducks + flags
   + shirts.slice(0, 3).map((color, i) => follow('lap', lap, 15 + i, -i * 4 - 1, racer(color))).join('')
-  + follow('stroll', street({ x: -40, z: 30.4 }, { x: -64, z: 30.4 }), 19, -3, cyclo) + follow('stroll', street({ x: -140, z: 74 }, { x: -140, z: -6 }), 34, -12, cyclo)
+  + follow('stroll', street({ x: -40, z: 31.4 }, { x: -64, z: 31.4 }), 19, -3, cyclo) + follow('stroll', street({ x: -140, z: 74 }, { x: -140, z: -6 }), 34, -12, cyclo)
   + follow('stroll', walkOf('court', 'fish'), 16, -4, person('#f08c9c', '#6b3f2a')) + follow('stroll', walkOf('fish', 'square'), 20, -9, person('#ffcf4d', '#33261f'))
   + follow('stroll', walkOf('square', 'khu-dan-cu'), 22, -6, person('#3f7fb0', '#d8b24a')) + follow('stroll', walkOf('nursing', 'park'), 26, -8, person('#7b4fa0', '#33261f'))
   + follow('stroll', street({ x: -76, z: 52.5 }, { x: -136, z: 52.5 }), 21, -2, person('#6cbb6d', '#e8513a')) + follow('stroll', street({ x: -76, z: 9.8 }, { x: -136, z: 9.8 }), 24, -15, person('#e8513a', '#d8b24a'))

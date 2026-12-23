@@ -38,7 +38,7 @@ function angleDiffDeg(a: number, b: number): number {
 
 // The same ground, lots and living sea as the city map, drawn small.
 const groundTint: Record<GroundKind, string> = {
-  paving: '#e9bd88', street: '#f4f7f9', play: '#f3a48c', shopping: '#f6cf62', care: '#bfa4ee', living: '#93b2f0', seaside: '#84c86b', beach: '#ffe3a0', free: '#fff6e4',
+  paving: '#d8cec9', street: '#5b5761', play: '#f3a48c', shopping: '#f6cf62', care: '#bfa4ee', living: '#93b2f0', seaside: '#84c86b', beach: '#ffe3a0', free: '#fff6e4',
   grass: '#79bd63', water: '#2f9fc4', deck: '#b27a48',
   night: '#35564b', nightWalk: '#8d968c', thicket: '#1f3d35', arena: '#d8694c', stands: '#ffe9bd', building: '#b9aaa2', home: '#d9584a',
   house: '#b05a45', roof: '#a9533a', shop: '#b9452f', ship: '#f8f3e8', stone: '#c3cbc4',

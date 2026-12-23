@@ -1,17 +1,17 @@
 // The plan of Bình Minh City: a grid of streets and the lots between them. The
 // 3D city, the city map and the corner radar are all drawn from this one list.
 // Empty lots carry a number and stay free for what comes next. No DOM or Babylon.
-import { cityHomesLot, cityKitePark, type Rect } from './walkmap'
+import { cityHomesLot, cityKitePark, festivalZ, type Rect } from './walkmap'
 
 export type CityArea = 'play' | 'shop' | 'care' | 'home' | 'sea'
 export type CityLot = { rect: Rect; area: CityArea; free?: number }
 
 const strip = (x0: number, x1: number, z0: number, z1: number): Rect => ({ x0, x1, z0, z1 })
 
-// The wide avenue from the bridge to the beach, the round square on it, and the
+// The wide avenue from the bridge to the beach, on the bridge's centre line, the round square on it, and the
 // two avenues crossing it, one of which runs on to the cemetery bridge.
-export const cityAvenue: Rect = strip(-170, -36.9, 26.9, 31.4)
-export const cityRoundabout = { x: -71, z: 29.15, r: 6.4 }
+export const cityAvenue: Rect = strip(-170, -36.9, festivalZ - 2.25, festivalZ + 2.25)
+export const cityRoundabout = { x: -71, z: festivalZ, r: 6.4 }
 export const cityAvenues: readonly Rect[] = [
   cityAvenue, strip(-73.2, -68.8, -9, 77.2), strip(-142.2, -137.8, -10, 77.2),
   strip(-142.2, -68.8, 72.8, 77.2), strip(-142.2, -68.8, -9.2, -5),
@@ -19,8 +19,12 @@ export const cityAvenues: readonly Rect[] = [
 export const cityLanes: readonly Rect[] = [
   strip(-107.1, -103.9, -5, 72.8), strip(-170, -73.2, 51, 54), strip(-142.2, -36.6, 8.3, 11.3),
   // The ways up to the race gate, the nursing-home door and the lighthouse.
-  strip(-57, -53, 31.4, 41), strip(-76.4, -73.2, 19.3, 22.5), strip(-157.4, -154.6, 54, 57),
+  strip(-57, -53, cityAvenue.z1, 41), strip(-76.4, -73.2, 19.3, 22.5), strip(-157.4, -154.6, 54, 57),
 ]
+
+// On the club side of the bridge: straight on from its foot to the way in to the gate.
+export const clubSpine: Rect = strip(-1.8, 1.8, 19.8, 39.2)
+export const clubLink: Rect = strip(-16.5, clubSpine.x0, festivalZ - 1.3, festivalZ + 1.3)
 
 const columns = { A: [-67.6, -37.5], B: [-102.6, -74.6], C: [-136.4, -108.4], D: [-168.8, -143.6] } as const
 const rows = { N2: [55.2, 71.4], N1: [33.2, 49.8], S1: [12.6, 25.6], S2: [-3.6, 7] } as const

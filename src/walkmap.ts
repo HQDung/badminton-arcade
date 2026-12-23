@@ -34,8 +34,11 @@ export const sideAisles: Rect[] = [
 ]
 // --- Khu phố Bình Minh: the city district across the footbridge on the landward (west) side. ---
 // The gate is a gap in the plaza's left rail: the player leaves the club under the "KHU PHỐ" arch.
-export const cityGate = { x: -(plaza.x1 - 0.18), z0: 27.3, z1: 31.1 }
-export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: 28.9, z1: 31.5 }
+// The bridge, the fishing pier and the city's main avenue share this centre line.
+export const festivalZ = 30.2
+// The opening in the plaza rail, as wide as the bridge.
+export const cityGate = { x: -(plaza.x1 - 0.18), z0: festivalZ - 1.3, z1: festivalZ + 1.3 }
+export const cityBridge: Rect = { x0: -36.9, x1: -16.2, z0: festivalZ - 1.3, z1: festivalZ + 1.3 }
 export const cityLanding: Rect = { x0: -40.4, x1: -36.6, z0: 25.2, z1: 33.4 }
 export const cityStreet: Rect = { x0: -56, x1: -37.2, z0: 24.9, z1: 33.1 }
 // The oval Grand Prix arena on the former apartment land between the
@@ -409,10 +412,10 @@ export const cityInteriorSolids: Rect[] = [
 export const cityGardenHedges: Rect[] = []
 export const cityProps = {
   lamps: [
-    { x: -40.1, z: 25.7 }, { x: -40.1, z: 32.3 }, { x: -49.0, z: 25.7 }, { x: -49.0, z: 32.3 },
+    { x: -40.1, z: 25.7 }, { x: -40.1, z: 33 }, { x: -49.0, z: 25.7 }, { x: -49.0, z: 33 },
   ],
   benches: [
-    around(-46.5, 26.3, 1.0, 0.28), around(-47.6, 31.9, 1.0, 0.28),
+    around(-46.5, 26.3, 1.0, 0.28), around(-47.6, 32.95, 1.0, 0.28),
     // Round the fountain.
     around(-75.5, 33.1, 0.9, 0.28), around(-75.5, 25.2, 0.9, 0.28),
     // By the lake and on the beach.
@@ -432,11 +435,11 @@ export const cityProps = {
   // Trees stand only on the kite field and by the homes.
   trees: [[-165, 21.5, 0.9], [-147, 22, 0.75], [-165.5, 1, 0.8], [-146.5, 0.5, 0.9], [-133.5, 46.5, 0.8]]
     .map(([x, z, size]) => ({ x, z, size })),
-  busStop: around(-39.3, 32.1, 1.35, 0.5),
-  scooter: around(-44.6, 32.15, 0.42, 0.85),
+  busStop: around(-39.3, 33.15, 1.35, 0.5),
+  scooter: around(-44.6, 33.4, 0.42, 0.85),
   hydrant: around(-40.7, 25.5, 0.18, 0.18),
   flag: around(-73.9, 33.4, 0.16, 0.16),
-  fountain: around(-71, 29.15, 1.55, 1.55),
+  fountain: around(-71, festivalZ, 1.55, 1.55),
   noticeBoard: around(-66.6, 33.1, 1.15, 0.22),
   // Scoreboard and prize board on the forecourt, either side of the main gate.
   scoreboard: around(-60.4, 39.2, 1.35, 0.12),
@@ -501,7 +504,7 @@ export const cityStops = {
   // shove into the bench to see the pill, and one step short of it nothing at
   // all resolved (the next zone north is the arena yard). Both now sit on the
   // walkable kerb in front of the shelter.
-  bus: { x: -39.3, z: 33.2, bounds: around(-39.3, 32.8, 1.4, 0.9) },
+  bus: { x: -39.3, z: 32.2, bounds: around(-39.3, 32.6, 1.4, 0.9) },
   'khu-dan-cu': { x: -122.4, z: 36.4, bounds: around(-122.4, 36, 13, 2.6) },
   'co-lan': { x: -116.2, z: 38.2, bounds: around(-116.2, 38.2, 0.9, 0.9) },
   'chu-bay': { x: -123.4, z: 38.2, bounds: around(-123.4, 38.2, 0.9, 0.9) },
@@ -594,13 +597,11 @@ const cornerLimit = (x: number) => Math.max(stadiumShoulderZ,
 export const balconyOffset = plaza.x1 - 17
 export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35 + balconyOffset, z0: 27.6, z1: 34.4 }
 export const coastalLookout: Point = { x: 19.6 + balconyOffset, z: 31.0 }
-export const festivalZ = 30.2
 export const festivalWalk: Rect = { x0: -25.2, x1: -18.1, z0: festivalZ - 1.3, z1: festivalZ + 1.3 }
 export const festivalPier: Rect = { x0: -30.75, x1: -25.1, z0: 25.45, z1: 34.95 }
 export const fishingSpot: Point = { x: -29.45, z: festivalZ }
 export const festivalProps = [
   around(-27.1, 26, 0.99, 0.36),
-  around(-18, 28.62, 0.28, 0.225), around(-18, 31.78, 0.28, 0.225),
   around(-30.28, 26.8, 0.32, 0.30), around(-29.35, 27.61, 0.29, 0.38),
   around(-27.1, 33.315, 1.05, 0.615),
 ]
@@ -658,7 +659,7 @@ export type ClubStop = keyof typeof clubStops
 export type CourtyardStop = Stall | ClubStop
 export const courtyardStops = { ...stalls, ...clubStops }
 export const courtyardStopIds = Object.keys(courtyardStops) as CourtyardStop[]
-const lampSpots = [{ x: -5.65, z: 29.1 }, { x: 5.65, z: 29.1 }, { x: -14.8, z: 34 }, { x: 14.8, z: 34 }]
+const lampSpots = [{ x: -5.65, z: 28.5 }, { x: 5.65, z: 29.1 }, { x: -14.8, z: 34 }, { x: 14.8, z: 34 }]
 
 export const scenery = {
   columns: [around(-3.2, 13.6, 0.26, 0.26), around(3.2, 13.6, 0.26, 0.26)],
@@ -670,7 +671,8 @@ export const scenery = {
     [shelter.z0 + 0.2, shelter.z1 - 0.2].map((z) => around(x, z, 0.12, 0.12))),
   lamps: lampSpots.map(({ x, z }) => around(x, z, 0.18, 0.18)),
   planters: [around(-8.85, 25.25, 0.87, 1.14), around(8.7, 27.0, 1.12, 0.66)],
-  flowerBeds: [around(-3.65, 31.25, 1.13, 1.34), around(3.61, 31, 1.09, 1.37),
+  // The first bed and the lamp beside it stand clear of the street from the bridge.
+  flowerBeds: [around(-3.65, 32.4, 1.13, 0.75), around(3.61, 31, 1.09, 1.37),
     around(-5.1, 27.65, 0.94, 0.48), around(5.5, 27.64, 0.94, 0.53)],
   bike: around(-14.6, 25.65, 1.02, 0.69),
   trees: [

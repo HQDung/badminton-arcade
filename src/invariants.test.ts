@@ -27,7 +27,7 @@ import type { HotParticle } from './voxelParticles.hot'
 import { computeJoystick, joystickWorldMove } from './joystick'
 import { lilacGrip, readGrip, trailPaletteForGrip } from './grip'
 import { aimGiantShuttle } from './giantShuttle.hot'
-import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { cameraBlend, presentationAge, smoothStep } from './highlight'
 import { strokePhases } from './stroke'
@@ -2395,7 +2395,7 @@ describe('implicit invariants — input, camera gates and animation helpers', ()
       const dx = (random() - 0.5) * 30
       const dz = (random() - 0.5) * 30
       const height = random() * 6
-      for (const value of [plazaGateCameraHeight(x, z, dx, dz, height), festivalGateCameraHeight(x, z, dx, dz, height)]) {
+      for (const value of [plazaGateCameraHeight(x, z, dx, dz, height)]) {
         expect(Number.isFinite(value)).toBe(true)
         expect(value).toBeGreaterThanOrEqual(Math.min(height, 2.15) - 1e-9)
         expect(value).toBeLessThanOrEqual(height + 1e-9)

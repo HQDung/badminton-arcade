@@ -13,7 +13,8 @@ import {
   runGoals, type IncomingRally, type MatchReview,
 } from './rally'
 import { copyFor, defaultLocale } from './i18n'
-import { festivalGateCameraHeight, plazaGateCameraHeight } from './walkCamera.hot'
+import { cityAvenue, clubLink } from './cityPlan'
+import { plazaGateCameraHeight } from './walkCamera.hot'
 import {
   advanceWalkRoute, blockers, cityBridge, cityGate, cityLanding, cityStreet, cityStops, coastalBalcony, constrain,
   dockSurfaceY, festivalPier, festivalWalk, festivalZ, gangwayEndX, gangwayStartX, gangwaySlope, plaza, route, shipDeck,
@@ -797,13 +798,12 @@ describe('fixed bug property — blocked tap-to-walk routes stall and clear (966
   })
 })
 
-describe('fixed bug property — follow camera lowers under plaza and festival arches (d418442)', () => {
-  it('pulls the camera to 2.15 m only while the sightline crosses a plaza or festival arch, stays continuous and unchanged outside the envelope (seed 0x6a7e, 200 trials)', () => {
+describe('fixed bug property — follow camera lowers under the plaza arch (d418442)', () => {
+  it('pulls the camera to 2.15 m only while the sightline crosses the plaza arch, stays continuous and unchanged outside the envelope (seed 0x6a7e, 200 trials)', () => {
     const next = seeded(0x6a7e)
     const plazaGateZ = 26.6
     const floor = 2.15
     let plazaCrossings = 0
-    let festivalCrossings = 0
     let clearCases = 0
     for (let trial = 0; trial < 200; trial++) {
       const height = 1.4 + next() * 4.8
@@ -819,18 +819,6 @@ describe('fixed bug property — follow camera lowers under plaza and festival a
         const dx = (sideways - x) / t
         expect(plazaGateCameraHeight(x, z, dx, dz, height)).toBeCloseTo(low, 9)
         plazaCrossings++
-      }
-
-      // Same for the festival arch at x = -18, centred on festivalZ.
-      {
-        const x = -24 + next() * 4
-        const t = 0.15 + next() * 0.7
-        const dx = (-18 - x) / t
-        const sideways = (next() * 2 - 1) * 1.9
-        const z = festivalZ + (next() * 2 - 1) * 1.2
-        const dz = (festivalZ + sideways - z) / t
-        expect(festivalGateCameraHeight(x, z, dx, dz, height)).toBeCloseTo(low, 9)
-        festivalCrossings++
       }
 
       // Clear sightlines stay at the requested height.
@@ -852,12 +840,6 @@ describe('fixed bug property — follow camera lowers under plaza and festival a
           const dx = (sideways - x) / t
           expect(plazaGateCameraHeight(x, z, dx, dz, height)).toBe(height)
         }
-        // Festival sightline stays west of the arch plane.
-        const fx = -26 + next() * 2.5
-        const fdx = (next() * 2 - 1) * 2
-        const fz = festivalZ + (next() * 2 - 1) * 1.2
-        const fdz = (next() * 2 - 1) * 1.2
-        expect(festivalGateCameraHeight(fx, fz, fdx, fdz, height)).toBe(height)
         clearCases++
       }
 
@@ -871,15 +853,6 @@ describe('fixed bug property — follow camera lowers under plaza and festival a
         expect(result).toBeLessThanOrEqual(height + 1e-12)
         expect(result).toBeGreaterThanOrEqual(low - 1e-12)
         expect(plazaGateCameraHeight(x, z, dx, dz, 1.8)).toBe(1.8)
-
-        const fx = -28 + next() * 16
-        const fz = 24 + next() * 12
-        const fdx = (next() * 2 - 1) * 10
-        const fdz = (next() * 2 - 1) * 6
-        const fresult = festivalGateCameraHeight(fx, fz, fdx, fdz, height)
-        expect(fresult).toBeLessThanOrEqual(height + 1e-12)
-        expect(fresult).toBeGreaterThanOrEqual(low - 1e-12)
-        expect(festivalGateCameraHeight(fx, fz, fdx, fdz, 2)).toBe(2)
       }
 
       // Continuity: a tiny change in the camera offset changes the height only slightly.
@@ -893,18 +866,9 @@ describe('fixed bug property — follow camera lowers under plaza and festival a
         const a = plazaGateCameraHeight(x, z, dx, dz, height)
         const b = plazaGateCameraHeight(x, z, dx + eps, dz + eps, height)
         expect(Math.abs(a - b)).toBeLessThan(0.02)
-
-        let fdx = (next() * 2 - 1) * 8
-        if (Math.abs(fdx) < 0.3) fdx = fdx < 0 ? -0.3 : 0.3
-        const fdz = (next() * 2 - 1) * 5
-        const fz = festivalZ + (next() * 2 - 1) * 1.2
-        const fa = festivalGateCameraHeight(x, fz, fdx, fdz, height)
-        const fb = festivalGateCameraHeight(x, fz, fdx + eps, fdz + eps, height)
-        expect(Math.abs(fa - fb)).toBeLessThan(0.02)
       }
     }
     expect(plazaCrossings).toBe(200)
-    expect(festivalCrossings).toBe(200)
     expect(clearCases).toBe(200)
   })
 })
@@ -969,13 +933,18 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
   })
 })
 
-describe('fixed bug property — city bridge aligned with festival walk and gate (85acb76)', () => {
-  it('centres the bridge on the festival walk, keeps its full width walkable, and leaves the gate rail opening clear (seed 0x85ac, 120 trials)', () => {
+describe('fixed bug property — city bridge aligned with festival walk and avenue (85acb76)', () => {
+  it('centres the bridge on the festival walk, keeps its full width walkable, and leaves the rail opening clear (seed 0x85ac, 120 trials)', () => {
     const next = seeded(0x85ac)
     expect(cityBridge.z0).toBeCloseTo(festivalWalk.z0, 9)
     expect(cityBridge.z1).toBeCloseTo(festivalWalk.z1, 9)
     expect((cityBridge.z0 + cityBridge.z1) / 2).toBeCloseTo(festivalZ, 9)
     expect((festivalPier.z0 + festivalPier.z1) / 2).toBeCloseTo(festivalZ, 9)
+    expect((cityAvenue.z0 + cityAvenue.z1) / 2).toBeCloseTo(festivalZ, 9)
+    // On the club side the street carries straight on, with nothing standing on it.
+    expect([clubLink.z0, clubLink.z1]).toEqual([cityBridge.z0, cityBridge.z1])
+    expect(solids.open.filter((solid) => solid.x0 < clubLink.x1 && solid.x1 > clubLink.x0 && solid.z0 < clubLink.z1 && solid.z1 > clubLink.z0)).toEqual([])
+    expect([cityGate.z0, cityGate.z1]).toEqual([cityBridge.z0, cityBridge.z1])
     expect(cityBridge.x0).toBeLessThanOrEqual(cityLanding.x1)
     expect(cityBridge.x0).toBeLessThanOrEqual(festivalPier.x0)
     expect(cityBridge.x1).toBeGreaterThanOrEqual(festivalWalk.x0)
@@ -987,7 +956,7 @@ describe('fixed bug property — city bridge aligned with festival walk and gate
     expect(railBlocksBridge).toBe(false)
 
     for (let trial = 0; trial < 120; trial++) {
-      // The open span before the festival gate props: every strip point and centre-line point stays exact.
+      // Every strip point and centre-line point stays exact.
       const x = cityBridge.x0 + 0.05 + next() * (-19.6 - (cityBridge.x0 + 0.05))
       const z = cityBridge.z0 + next() * (cityBridge.z1 - cityBridge.z0)
       expect(constrain({ x, z }, true), `bridge strip point ${x.toFixed(2)},${z.toFixed(2)}`).toEqual({ x, z })

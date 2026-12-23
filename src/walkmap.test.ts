@@ -521,9 +521,9 @@ describe('west festival pier', () => {
 
   it('keeps the mouth clear and only blocks the crane footprint when it is visible', () => {
     expect(constrain({ x: -18, z: 30.2 }, true)).toEqual({ x: -18, z: 30.2 })
-    for (const point of [{ x: -18, z: 28.57 }, { x: -18, z: 31.83 }, { x: -27, z: 33.35 }]) {
-      expect(constrain({ ...point }, true)).not.toEqual(point)
-    }
+    // No gate stands here any more: the bridge is clear from edge to edge.
+    for (const point of [{ x: -18, z: 28.95 }, { x: -18, z: 31.45 }]) expect(constrain({ ...point }, true)).toEqual(point)
+    expect(constrain({ x: -27, z: 33.35 }, true)).not.toEqual({ x: -27, z: 33.35 })
     const crane = { x: -29.8, z: 33.4 }
     try {
       setFestivalCrane(false)
