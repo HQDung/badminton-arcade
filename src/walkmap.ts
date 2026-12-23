@@ -520,8 +520,8 @@ export const cityStops = {
   'cu-an': { x: -92.2, z: 17.2, bounds: around(-92.2, 17.2, 2.0, 0.9) },
   'cu-tap': { x: -93.1, z: 22.3, bounds: around(-93.1, 22.3, 2.4, 1.5) },
   'cu-che': { x: -81.9, z: 21.7, bounds: around(-81.9, 21.7, 1.9, 0.7) },
-  // In front of the safari's ticket desk, on its landing over the water.
-  safari: { ...safariDesk, bounds: around(safariDesk.x, safariDesk.z, 3.4, 2.2) },
+  // The safari's landing over the water, so nobody walks past the ticket desk to the boom.
+  safari: { ...safariDesk, bounds: { x0: safariLanding.x0 - 1, x1: safariLanding.x1 - 0.8, z0: safariBooth.z + safariBooth.halfZ, z1: safariLanding.z1 } },
 }
 export type CityStop = keyof typeof cityStops
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   canStep, enterLand, groundY, habitatAt, habitats, habitatShares, landRoute, nearestRoad, onSafari, safariBooth, safariBridge,
-  safariCityFoot, safariDesk, safariGateX, safariIsland, safariLand, safariMiddleX, safariMiddleZ, settleOnLand, stepOnLand, wadeY, type LandPoint,
+  safariBoomX, safariCityFoot, safariDesk, safariGateX, safariIsland, safariLand, safariLanding, safariMiddleX, safariMiddleZ, settleOnLand, stepOnLand, wadeY, type LandPoint,
 } from './safariLand'
+import { nearbyCityStop } from './walkmap'
 
 const along = (way: LandPoint[], from: LandPoint) => {
   const at = { ...from }
@@ -91,4 +92,11 @@ describe('the safari island', () => {
       }
     }
   })
+})
+
+it('meets everyone who walks to the bridge at the ticket desk', () => {
+  for (let z = safariBridge.z0 + 0.4; z < safariBridge.z1; z += 0.5) {
+    for (let x = safariLanding.x1 - 1; x > safariBoomX; x -= 0.5) expect(nearbyCityStop({ x, z }), `${x}, ${z}`).toBe('safari')
+  }
+  expect(nearbyCityStop({ x: safariGateX - 5, z: safariBridge.z0 + 2 })).not.toBe('safari')
 })

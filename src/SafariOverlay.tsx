@@ -117,8 +117,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       const { visitor } = safari
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       const next = {
-        // At the desk's window the one action is the desk itself.
-        acts: active && out && (visitor.car || !atDesk) ? safariActs(safari).join() : '',
+        acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
         hunted: active && visitor.hunted,
         waiting: (visitor.car?.shockIn ?? 0) > 0,
@@ -129,7 +128,16 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     const id = window.setInterval(look, 200)
     return () => window.clearInterval(id)
   }, [controller, active, atDesk])
-  useEffect(() => { if (!atDesk || !active) setDeskOpen(false) }, [atDesk, active])
+  // Without a ticket the desk opens by itself, once each time someone comes up to it.
+  useEffect(() => {
+    if (!atDesk || !active) { setDeskOpen(false); return }
+    if (hasTicket(passNow.current, localDay())) return
+    const game = controller.current
+    game?.stopLobbyWalk()
+    game?.clearLobbyKeys()
+    game?.setLobbyMove(0, 0)
+    setDeskOpen(true)
+  }, [atDesk, active, controller])
   useEffect(() => {
     if (!photo) return
     const id = window.setTimeout(() => setPhoto(''), 6000)
