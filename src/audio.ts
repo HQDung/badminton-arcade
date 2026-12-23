@@ -1,5 +1,6 @@
 import { fishingMusic } from './fishingMusic'
 import type { AudioTimbre } from './fishPersonality'
+import type { GhostSound } from './cemeteryGhosts'
 
 const masterVolume = 1.15
 
@@ -98,6 +99,7 @@ export function makeCourtAudio() {
     rollLoop = { osc, gain, filter }
   }
 
+  let dread: GainNode | undefined
   function makeMusic() {
     if (!context || music) return
     const gain = context.createGain()
@@ -412,6 +414,84 @@ export function makeCourtAudio() {
           layer('noise', at, 0.09, 3400, 1300, 0.075)
           break
       }
+    },
+    night(event: GhostSound) {
+      if (!context || muted || context.state !== 'running') return
+      const at = context.currentTime
+      switch (event) {
+        case 'sting':
+          // A low swell, not a shriek: it rises instead of hitting at once.
+          layer('noise', at, 0.8, 900, 300, 0.07, 0.12)
+          layer('tone', at, 0.9, 330, 196, 0.07, 0.1)
+          layer('tone', at, 1, 74, 46, 0.14, 0.08)
+          break
+        case 'heart':
+          for (const beat of [0, 0.24, 0.95, 1.19]) layer('tone', at + beat, 0.16, 62, 40, 0.16, 0.02)
+          break
+        case 'creak':
+          layer('tone', at, 0.5, 170, 95, 0.09, 0.05)
+          layer('tone', at + 0.2, 0.35, 210, 120, 0.06, 0.04)
+          break
+        case 'mumble':
+          for (let i = 0; i < 5; i++) layer('tone', at + i * 0.17, 0.15, 120 + (i * 13) % 30, 96, 0.1, 0.02)
+          break
+        case 'giggle':
+          for (let i = 0; i < 5; i++) layer('tone', at + i * 0.13, 0.09, 880 - i * 40, 700 - i * 40, 0.07, 0.006)
+          break
+        case 'drip':
+          layer('tone', at, 0.09, 900, 1500, 0.13, 0.003)
+          break
+        case 'knock':
+          for (let i = 0; i < 3; i++) { layer('noise', at + i * 0.3, 0.09, 420, 180, 0.3, 0.002); layer('tone', at + i * 0.3, 0.1, 130, 70, 0.26, 0.002) }
+          break
+        case 'call':
+          layer('tone', at, 0.7, 392, 330, 0.07, 0.14)
+          layer('tone', at + 0.5, 1, 330, 262, 0.07, 0.2)
+          break
+        case 'rustle':
+          layer('noise', at, 0.5, 2100, 1300, 0.2, 0.06)
+          layer('noise', at + 0.25, 0.4, 1500, 2300, 0.15, 0.05)
+          break
+        case 'snuff':
+          layer('noise', at, 0.3, 700, 240, 0.24, 0.02)
+          break
+        case 'flame':
+          layer('noise', at, 0.35, 1200, 2600, 0.12, 0.08)
+          break
+        case 'bell':
+          layer('tone', at, 2, 523, 520, 0.12, 0.004)
+          layer('tone', at, 1.4, 1387, 1380, 0.05, 0.004)
+          break
+        case 'clink':
+          layer('tone', at, 0.08, 1900, 1500, 0.12, 0.002)
+          layer('tone', at + 0.12, 0.08, 1700, 1300, 0.1, 0.002)
+          break
+        case 'wipe':
+          layer('noise', at, 0.16, 2600, 1500, 0.08, 0.02)
+          break
+        case 'splash':
+          layer('noise', at, 0.5, 900, 260, 0.24, 0.02)
+          break
+      }
+    },
+    // The cemetery's undertone: two low tones that beat against each other.
+    // Level 0 falls away fast, because the silence is what comes before a fright.
+    nightAmbience(level: number) {
+      if (!context || context.state !== 'running') return
+      if (!dread && level > 0 && !muted) {
+        const gain = context.createGain()
+        gain.gain.value = 0
+        gain.connect(master)
+        for (const frequency of [55, 58.3, 82]) {
+          const tone = context.createOscillator()
+          tone.type = 'triangle'
+          tone.frequency.value = frequency
+          tone.connect(gain)
+          tone.start()
+        }
+        dread = gain
+      }
+      dread?.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.09, context.currentTime, level > 0 ? 0.6 : 0.09)
     },
     swing(strength: number, perfect: boolean) {
       if (!context) return

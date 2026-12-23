@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
+import { concertLot, freeLots } from './cityPlan'
 import {
-  concertAudience, concertSolids, concertStageAnchor, concertStageBounds, concertSinger,
+  concertAudience, concertSolids, concertStageAnchor, concertStageBounds, concertStageLot, concertSinger,
 } from './concertLayout'
-import { citySolids, cityStops, constrain, foodStalls, isWalkSegmentClear, marketStalls, nearbyCityStop, parkLake, type Rect } from './walkmap'
+import { citySolids, constrain, isWalkSegmentClear, parkLake, type Rect } from './walkmap'
 
 function intersects(a: Rect, b: Rect) {
   return a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
@@ -11,14 +12,15 @@ function inside(rect: Rect, x: number, z: number, pad = 0) {
   return x > rect.x0 - pad && x < rect.x1 + pad && z > rect.z0 - pad && z < rect.z1 + pad
 }
 
-it('stands directly opposite Mua bánh mì, clear of the street, stalls and lake', () => {
-  expect(concertStageAnchor.x).toBe(cityStops['am-thuc'].x)
-  expect(concertStageBounds.z0).toBeGreaterThan(32.4)
-  expect(concertStageBounds.z1).toBeLessThan(44.7)
+it('fits completely inside Lot 14 (B/N2) clear of streets and the lake', () => {
+  expect(concertStageLot).toEqual(concertLot)
+  expect(freeLots.some(lot => intersects(lot.rect, concertStageLot))).toBe(false)
+  expect(concertStageBounds.x0).toBeGreaterThan(concertStageLot.x0)
+  expect(concertStageBounds.x1).toBeLessThan(concertStageLot.x1)
+  expect(concertStageBounds.z0).toBeGreaterThan(concertStageLot.z0)
+  expect(concertStageBounds.z1).toBeLessThan(concertStageLot.z1)
   expect(concertStageBounds.x1 - concertStageBounds.x0).toBeCloseTo(20.922, 3)
   expect(concertStageBounds.z1 - concertStageBounds.z0).toBeCloseTo(11.7311, 3)
-  expect(concertStageBounds.z1).toBeLessThan(parkLake.z0)
-  for (const rect of [...foodStalls, ...marketStalls]) expect(intersects(concertStageBounds, rect)).toBe(false)
   expect(intersects(concertStageBounds, parkLake)).toBe(false)
 })
 
@@ -35,34 +37,31 @@ it('adds a T-shaped collision footprint that keeps walkers off the deck', () => 
   expect(pushed.x !== concertStageAnchor.x || pushed.z !== concertStageAnchor.z).toBe(true)
 })
 
-it('extends the market trigger across all relocated counter fronts', () => {
-  expect(cityStops.cho.x).toBe(-117)
-  expect(cityStops.cho.bounds).toEqual({ x0: -128, x1: -111, z0: 26, z1: 34 })
-  for (const x of [-115, -119, -123, -127]) expect(nearbyCityStop({ x, z: 32.5 })).toBe('cho')
-  expect(nearbyCityStop({ x: -127, z: 29 })).toBe('cho')
-  expect(nearbyCityStop({ x: -97, z: 29 })).not.toBe('cho')
-})
-
-it('places the singer on the catwalk facing the street', () => {
+it('places the singer on the catwalk facing south', () => {
   expect(concertSinger.x).toBe(concertStageAnchor.x)
   expect(concertSinger.z).toBeGreaterThan(concertStageBounds.z0)
   expect(concertSinger.z).toBeLessThan(concertStageBounds.z1)
   expect(concertSinger.y).toBeCloseTo(1.6575, 4)
-  expect(concertSinger.z).toBeCloseTo(35.22, 4)
+  expect(concertSinger.z).toBeCloseTo(61.54, 4)
   expect(concertSinger.yaw).toBe(Math.PI)
 })
 
-it('keeps both road edges walkable across the full stage frontage', () => {
-  for (const z of [32.25, 44.75]) {
-    expect(isWalkSegmentClear({ x: -110, z }, { x: -84, z }), `z=${z}`).toBe(true)
+it('keeps all surrounding streets around Lot 14 walkable', () => {
+  for (const z of [52.5, 54, 72.8, 75]) {
+    expect(isWalkSegmentClear({ x: -103.5, z }, { x: -73.5, z }), `z=${z}`).toBe(true)
+  }
+  for (const x of [-105.5, -71]) {
+    expect(isWalkSegmentClear({ x, z: 54 }, { x, z: 73 }), `x=${x}`).toBe(true)
   }
 })
 
-it('keeps the crowd outside the stage and market solids', () => {
+it('keeps the crowd inside Lot 14 and outside the stage solids', () => {
   expect(concertAudience.length).toBeGreaterThanOrEqual(24)
   for (const member of concertAudience) {
-    for (const solid of [...concertSolids, ...marketStalls, ...foodStalls]) expect(inside(solid, member.x, member.z, 0.28)).toBe(false)
-    expect(member.z).toBeGreaterThan(32.25 + 0.28)
-    expect(member.z).toBeLessThan(44.75 - 0.28)
+    for (const solid of concertSolids) expect(inside(solid, member.x, member.z, 0.28)).toBe(false)
+    expect(member.x).toBeGreaterThan(concertStageLot.x0 + 0.5)
+    expect(member.x).toBeLessThan(concertStageLot.x1 - 0.5)
+    expect(member.z).toBeGreaterThan(concertStageLot.z0 + 0.5)
+    expect(member.z).toBeLessThan(concertStageLot.z1 - 0.5)
   }
 })

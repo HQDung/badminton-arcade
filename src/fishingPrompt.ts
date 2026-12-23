@@ -502,6 +502,39 @@ export function formatStage30CatchMessage(
   return perfect ? perfectSpeciesText(label) : label
 }
 
+export function formatWrongTargetMessage(input: {
+  stageNum: number
+  metric: string
+  tool?: string
+  goalText: string
+  toolName: string
+  pearlLit: boolean
+  hasFirstCatch: boolean
+  hud: {
+    hookPinFirst: string
+    caughtNeedPerfect: string
+    caughtNeedLit: string
+    caughtNeedMarked: string
+    caughtNeedPearlPerfect: string
+    caughtNeedTool: (tool: string) => string
+    caughtWrongTarget: (goal: string) => string
+    moonNeedOneMore: string
+  }
+}): string {
+  if (input.stageNum === 30) return input.hud.hookPinFirst
+  if (input.stageNum === 74 && input.pearlLit && input.hasFirstCatch) return input.hud.moonNeedOneMore
+  if (input.metric === 'perfect') return input.hud.caughtNeedPerfect
+  if (input.stageNum === 35) return input.hud.caughtNeedLit
+  if (input.stageNum === 78 || input.stageNum === 79) return input.hud.caughtNeedMarked
+  if (input.tool) {
+    if (input.tool === 'pearl' && input.stageNum !== 46 && input.stageNum !== 74) {
+      return input.hud.caughtNeedPearlPerfect
+    }
+    return input.hud.caughtNeedTool(input.toolName)
+  }
+  return input.hud.caughtWrongTarget(input.goalText)
+}
+
 export function formatStagePinBadge(
   pins: number,
   remainingSec: number,

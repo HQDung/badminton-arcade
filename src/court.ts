@@ -27,6 +27,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeople'
 import { makeAthlete } from './athlete'
+import type { GhostSound } from './cemeteryGhosts'
+import type { CemeteryStage } from './cemeteryStage'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
 import type { AudioTimbre } from './fishPersonality'
@@ -110,6 +112,10 @@ export type GameController = {
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
+  nightSound?: (event: GhostSound) => void
+  nightAmbience?: (level: number) => void
+  /** The cemetery's touchable stage, once the city has been built. */
+  cemetery?: () => CemeteryStage | undefined
   stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -1504,6 +1510,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     start(opponent, enter, teachMovement, quickPlaySeed) {
       lobby.stopWalking()
+      lobby.liftCemetery()
       inLobby = false
       concertAudio.setActive(false)
       pvpView = undefined
@@ -1526,6 +1533,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     startPvp(view) {
       resetMotion()
       lobby.stopWalking()
+      lobby.liftCemetery()
       inLobby = false
       concertAudio.setActive(false)
       entrance = undefined
@@ -1647,6 +1655,9 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     stopLobbyWalk: lobby.stopWalking,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
+    nightSound: audio.night,
+    nightAmbience: audio.nightAmbience,
+    cemetery: lobby.cemetery,
     getCameraHeading: lobby.getCameraHeading,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,

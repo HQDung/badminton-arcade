@@ -42,3 +42,11 @@ export function playablesSession(system: Playables['system'], setMuted: (muted: 
     dispose() { for (const unsubscribe of unsubscribers) unsubscribe() },
   }
 }
+
+/** All pause owners must release before simulation may resume. */
+export function combineFishingLifecycle(a: FishingLifecycle,b: FishingLifecycle) {
+  const lifecycle=Object.assign(new EventTarget(),{hidden:a.hidden||b.hidden})
+  function update(){const hidden=a.hidden||b.hidden;if(hidden===lifecycle.hidden)return;lifecycle.hidden=hidden;lifecycle.dispatchEvent(new Event('visibilitychange'))}
+  a.addEventListener('visibilitychange',update);b.addEventListener('visibilitychange',update)
+  return {lifecycle,dispose(){a.removeEventListener('visibilitychange',update);b.removeEventListener('visibilitychange',update)}}
+}

@@ -4,11 +4,9 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
-import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
@@ -135,63 +133,44 @@ export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof m
 }
 
 // Crisp 128x128 pixel-art sunset cobblestone/brick paving texture (NEAREST_SAMPLINGMODE).
-export function makePlazaPaverTexture(scene: Scene, uScale = 10, vScale = 6) {
-  const size = 128
-  const tex = new DynamicTexture('sunset pixel pavers 128', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
+// Where a spot on the ground falls on the paver texture, the same everywhere.
+export const plazaPaverUv = (x: number, z: number): [number, number] => [(x + 16.7) / 3.34, (z - 19.7) * 6 / 19.6]
+
+// The bridge to the city and its fishing pier: weathered grey-brown timber, between
+// the light stone and the charcoal of the streets.
+export const deckColors = { light: '#94847c', dark: '#857670', frame: '#655954', post: '#574c48' }
+
+// Square slabs, a shade apart from each other, with a thin joint between them.
+function slabTexture(scene: Scene, name: string, joint: string, shades: readonly string[], cols: number, rows: number, stagger: boolean) {
+  const size = 256
+  const tex = new DynamicTexture(name, { width: size, height: size }, scene, true)
   const ctx = tex.getContext()
-  // Warm terracotta mortar/grout base
-  ctx.fillStyle = '#9a7259'
+  ctx.fillStyle = joint
   ctx.fillRect(0, 0, size, size)
-
-  const shades = ['#e3ae80', '#d89d70', '#ce9066', '#ebb98c', '#dc9e72', '#d2956b']
-  const highlights = ['#e6b68d', '#ddab82', '#d6a27a', '#ebbe96', '#e0af87', '#d8a67e']
-  const lowlights = ['#b67b55', '#aa704d', '#a26746', '#be835c', '#b07550', '#a76c4a']
-  const rows = 8
-  const rowH = size / rows // 16px per course
-
+  const w = size / cols
+  const h = size / rows
   for (let row = 0; row < rows; row++) {
-    const y = row * rowH
-    const offset = (row % 2) * 16
-    const cols = 4
-    const colW = size / cols // 32px per brick
-    for (let col = -1; col <= cols; col++) {
-      const x = col * colW + offset
-      const seed = ((row * 31 + (col + 4) * 17) & 0xff) % shades.length
-      const bx = x + 1
-      const by = y + 1
-      const bw = colW - 2
-      const bh = rowH - 2
-      ctx.fillStyle = shades[seed]
-      ctx.fillRect(bx, by, bw, bh)
-      // Top & left sunlit bevel (1px pixel-art edge)
-      ctx.fillStyle = highlights[seed]
-      ctx.fillRect(bx, by, bw, 2)
-      ctx.fillRect(bx, by, 2, bh - 1)
-      // Bottom & right warm shade edge
-      ctx.fillStyle = lowlights[seed]
-      ctx.fillRect(bx, by + bh - 2, bw, 2)
-      ctx.fillRect(bx + bw - 2, by + 1, 2, bh - 1)
-      // Subtle internal stone speckles
-      ctx.fillStyle = highlights[(seed + 2) % highlights.length]
-      ctx.fillRect(bx + 5 + (seed % 7) * 2, by + 4 + (row % 3) * 2, 3, 2)
-      ctx.fillStyle = lowlights[(seed + 3) % lowlights.length]
-      ctx.fillRect(bx + 14 + (seed % 5) * 2, by + 7 + (col % 2) * 2, 3, 2)
-      // Occasional subtle moss pixel accents along mortar edges
-      if ((row * 7 + col * 13) % 11 === 0) {
-        ctx.fillStyle = '#5c7d42'
-        ctx.fillRect(bx, by + bh, 5, 1)
-        ctx.fillStyle = '#73964d'
-        ctx.fillRect(bx + 1, by + bh - 1, 3, 1)
-      }
+    const shift = stagger && row % 2 ? w / 2 : 0
+    // The slab that runs off the right edge comes back in on the left, so the tile repeats.
+    for (let col = shift ? -1 : 0; col < cols; col++) {
+      ctx.fillStyle = shades[(((col + cols) % cols) * 3 + row * 5) % shades.length]
+      ctx.fillRect(col * w + shift + 1, row * h + 1, w - 2, h - 2)
     }
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE
   tex.wrapV = Texture.WRAP_ADDRESSMODE
-  tex.uScale = uScale
-  tex.vScale = vScale
+  tex.anisotropicFilteringLevel = 4
   tex.update()
   return tex
 }
+
+// The city's floor: a light warm-grey stone everywhere, and dark charcoal slabs
+// on the streets. The sunset light is strongly orange, so both are painted
+// bluer here than they look on the ground. The streets tile every four metres.
+export const makePlazaPaverTexture = (scene: Scene) =>
+  slabTexture(scene, 'plaza stone slabs', '#aab1cf', ['#ccd3f1', '#c4cbe9', '#d3daf8', '#c8cfed'], 4, 4, false)
+export const makeStreetTexture = (scene: Scene) =>
+  slabTexture(scene, 'city street slabs', '#403e4e', ['#5a5868', '#535161', '#615f6f', '#575565'], 2, 4, true)
 
 // Animated 64x64 pixel-art deep sunset ocean ripple texture (NEAREST_SAMPLINGMODE).
 export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
@@ -228,26 +207,4 @@ export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
     tex.vOffset = Math.sin(t * 1.4) * 0.08
   }
   return { texture: tex, update }
-}
-
-// Applies warm honey-gold emissive glow to all `lantern_core` materials on loaded Forma GLB models.
-export function boostLanternMaterials(meshes: readonly AbstractMesh[], nightFactor = 0) {
-  const warm = Color3.FromHexString('#ffca57')
-  const bright = Color3.FromHexString('#ffe282')
-  const emissive = Color3.Lerp(warm, bright, Math.max(0, Math.min(1, nightFactor))).scale(1.1 + nightFactor * 0.45)
-  const seen = new Set<unknown>()
-  for (const mesh of meshes) {
-    const mat = mesh.material
-    if (!mat || seen.has(mat)) continue
-    seen.add(mat)
-    if (!mat.name.toLowerCase().includes('lantern_core')) continue
-    if (mat instanceof PBRMaterial) {
-      mat.emissiveColor = emissive.clone()
-      mat.emissiveIntensity = 1.45 + nightFactor * 0.45
-      mat.unlit = false
-    } else if (mat instanceof StandardMaterial) {
-      mat.emissiveColor = emissive.clone()
-      mat.disableLighting = true
-    }
-  }
 }

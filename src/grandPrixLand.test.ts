@@ -48,6 +48,16 @@ describe('Grand Prix ground footprint', () => {
     expect(covered(start.x + Math.cos(start.yaw) * startBeaconOffset, start.z - Math.sin(start.yaw) * startBeaconOffset)).toBe(true)
   })
 
+  it('drives through the bowl without touching the stands, boards or gate', () => {
+    const length = trackLength(grandPrixPath)
+    const solids = [...cityProps.arenaTiers, ...cityProps.stadiumColumns, ...cityProps.playgroundGate, cityProps.scoreboard, cityProps.prizeBoard]
+    for (let s = 0; s < length; s += 0.5) {
+      const p = pointAt(s, grandPrixPath)
+      if (p.y > 3) continue
+      for (const r of solids) expect(rectDist(p.x, p.z, r), `solid by the line at s=${s} (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`).toBeGreaterThan(2.2)
+    }
+  })
+
   const rectDist = (x: number, z: number, r: Rect) => {
     const dx = Math.max(r.x0 - x, 0, x - r.x1)
     const dz = Math.max(r.z0 - z, 0, z - r.z1)
@@ -136,12 +146,12 @@ describe('Grand Prix ground footprint', () => {
     const length = trackLength(grandPrixPath)
     for (let s = 0; s < length; s += 2) {
       const p = pointAt(s, grandPrixPath)
-      // Samples inside the arena platform disc (centre (-55, 52)) ride on
+      // Samples inside the arena platform disc (centred near (-53, 54)) ride on
       // the stadium floor over the city land plates; the backdrop cells
       // under the plates there are buried and their top faces are culled
       // from above, so the ribbon on the platform is exempt like the
       // flat-skirt seabed stretch below.
-      if (Math.hypot(p.x + 55, p.z - 52) <= 15.5) continue
+      if (Math.hypot(p.x + 53.2, p.z - 54) <= 15.5) continue
       const surf = surfaceAt(p.x, p.z)
       // Girder underside rides about 0.9 m below deck centre height.
       // Where the backdrop surface is only its flat base skirt (no island

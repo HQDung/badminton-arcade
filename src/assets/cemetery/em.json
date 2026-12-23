@@ -1,0 +1,161 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.23499999940395355,
+      0,
+      -0.25
+    ],
+    "max": [
+      5.329999923706055,
+      1.524999976158142,
+      0.2199999988079071
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1448,
+  "materials": [
+    {
+      "name": "body skin",
+      "color": [
+        0.718,
+        0.769,
+        0.749
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body dress",
+      "color": [
+        0.722,
+        0.263,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body trim",
+      "color": [
+        0.878,
+        0.741,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms dress",
+      "color": [
+        0.722,
+        0.263,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms skin",
+      "color": [
+        0.718,
+        0.769,
+        0.749
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms stick",
+      "color": [
+        0.541,
+        0.416,
+        0.282
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms paper",
+      "color": [
+        0.91,
+        0.878,
+        0.8
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms trim",
+      "color": [
+        0.878,
+        0.741,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head skin",
+      "color": [
+        0.718,
+        0.769,
+        0.749
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head hair",
+      "color": [
+        0.102,
+        0.11,
+        0.141
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head dress",
+      "color": [
+        0.722,
+        0.263,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head eye",
+      "color": [
+        0.875,
+        0.965,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

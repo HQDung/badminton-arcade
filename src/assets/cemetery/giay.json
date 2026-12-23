@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.3100000023841858,
+      0,
+      -0.04500000178813934
+    ],
+    "max": [
+      5.25,
+      2.2100000381469727,
+      0.054999999701976776
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 964,
+  "materials": [
+    {
+      "name": "body paper",
+      "color": [
+        0.933,
+        0.902,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body red",
+      "color": [
+        0.812,
+        0.263,
+        0.176
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body gold",
+      "color": [
+        0.827,
+        0.647,
+        0.302
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms paper",
+      "color": [
+        0.933,
+        0.902,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms red",
+      "color": [
+        0.812,
+        0.263,
+        0.176
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms gold",
+      "color": [
+        0.827,
+        0.647,
+        0.302
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head paper",
+      "color": [
+        0.933,
+        0.902,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head ink",
+      "color": [
+        0.09,
+        0.094,
+        0.11
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head red",
+      "color": [
+        0.812,
+        0.263,
+        0.176
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

@@ -19,8 +19,10 @@ describe('Grand Prix wallet ledger (K0)', () => {
     vi.stubGlobal('OffscreenCanvas', class {
       getContext() {
         return {
-          fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fillText() {},
+          fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
+          moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {},
           measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }),
+          createLinearGradient: () => ({ addColorStop() {} }),
         }
       }
     })

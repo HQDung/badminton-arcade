@@ -150,8 +150,9 @@ function writeRigAngles(runtime:FishRigRuntime, active:boolean) {
 export function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boolean) {
   const runtime=pass.fishRig!
   if (runtime.owner!==run) {runtime.owner=run;runtime.heldFish=null;runtime.activeFish=null;runtime.heldEvent=-1}
-  if (!run.caught && runtime.activeFish && run.awarded>0 && run.lastCatch===runtime.activeFish.kind && runtime.heldEvent!==run.feedbackAt && run.phase==='aim') retainCaughtFish(runtime,runtime.activeFish,run.feedbackAt)
-  if (run.phase!=='aim' || run.motion-runtime.heldStarted>=2000) runtime.heldFish=null
+  const validHold=run.lastCatchCredited && (run.awarded>0 || run.feedback==='practice') && (run.feedback==='practice' || (run.lastCatch!==null && (run.feedback===null || run.feedback===run.lastCatch)))
+  if (!run.caught && runtime.activeFish && validHold && runtime.heldEvent!==run.feedbackAt && run.phase==='aim') retainCaughtFish(runtime,runtime.activeFish,run.feedbackAt)
+  if (run.phase!=='aim' || !validHold || run.motion-runtime.heldStarted>=2000) runtime.heldFish=null
   const fish=run.caught ?? runtime.heldFish ?? (run.bossLanded && run.phase==='celebrate' ? run.fish[0] : null)
   const cell=fish?actorCell(run,fish):-1
   if (runtime.activeFish!==fish) {
@@ -164,6 +165,7 @@ export function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boo
   if (fish && cell>=0 && cell<7) {
     const toward=Math.atan2(run.hookY-fish.y,(run.hookX-fish.x)*fish.direction)/Math.PI
     stepFishMotion(runtime.active,fishMotionProfile(fish.kind,run.stage),run.motion,caught?'caught':'hooked',run.motion-runtime.activeStarted,lineLoad(run),run.seed,toward,reduced)
+    if (run.phase==='aim' && fish===runtime.heldFish) {runtime.active.roll=0;runtime.active.pitch=0;runtime.active.bounce=0}
   }
   writeRigAngles(runtime,false)
   pass.material.setArray4('rigPivotAngles',runtime.pivotAngles);pass.material.setArray4('rigAxisParents',runtime.axisParents);pass.material.setArray3('rigRoots',runtime.roots)

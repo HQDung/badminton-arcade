@@ -54,7 +54,7 @@ describe('concert asset pair', () => {
       loader,
     })
     await expect(handle.ready).resolves.toEqual({ stage: true, singer: true })
-    expect(handle.root.position.z).toBeCloseTo(38.58)
+    expect(handle.root.position.z).toBeCloseTo(64.9)
     expect(handle.root.scaling.x).toBeCloseTo(1.65)
     expect(handle.root.scaling.y).toBeCloseTo(1.95)
     expect(handle.root.scaling.z).toBeCloseTo(1.2)
@@ -63,7 +63,7 @@ describe('concert asset pair', () => {
     expect(stageBox.max.x - stageBox.min.x).toBeCloseTo(20.922, 3)
     expect(stageBox.max.z - stageBox.min.z).toBeCloseTo(11.7311, 3)
     expect(handle.singer.root.getAbsolutePosition().y).toBeCloseTo(1.6575, 4)
-    expect(handle.singer.root.getAbsolutePosition().z).toBeCloseTo(35.22, 4)
+    expect(handle.singer.root.getAbsolutePosition().z).toBeCloseTo(61.54, 4)
     expect(handle.singer.root.scaling.y).toBeCloseTo(1 / 1.95)
     expect(scene.getTransformNodeByName('concert stage fallback')!.isEnabled()).toBe(false)
     expect(scene.getTransformNodeByName('concert stage glb')!.isEnabled()).toBe(true)

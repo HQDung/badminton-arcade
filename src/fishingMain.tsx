@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client'
 import { makeCourtAudio } from './audio'
 import { localeStorageKey, readLocale, type Locale } from './fishingI18n'
 import { loadCopy, localeLoaded } from './i18n'
-import { playablesSession, type Playables } from './fishingPlatform'
-import { fishingStore, webStorage, youtubeStorage } from './fishingSave'
+import { combineFishingLifecycle, playablesSession, type Playables } from './fishingPlatform'
+import { cloudStorage, fishingStore, webStorage, youtubeStorage, type CloudConflict } from './fishingSave'
+import { FishingCloudPanel } from './FishingCloudPanel'
 import { pondStages } from './pond.hot'
 import { Fishing } from './SunsetCatch'
 
@@ -39,16 +40,24 @@ const testConfig = parseTestConfig()
 if (testConfig.lang) document.documentElement.lang = testConfig.lang
 const reduced = testConfig.reducedOverride ?? matchMedia('(prefers-reduced-motion: reduce)').matches
 
+let pendingCloudConflict: CloudConflict | null = null
+const cloudConflictListeners = new Set<(conflict: CloudConflict | null) => void>()
+function setPendingCloudConflict(conflict: CloudConflict | null) {
+  pendingCloudConflict = conflict
+  for (const listener of cloudConflictListeners) listener(conflict)
+}
+
 async function start() {
   if (youtube && !sdk) throw new Error('YouTube SDK unavailable')
   sdk?.game.firstFrameReady()
   const session = sdk && playablesSession(sdk.system, audio.setMuted)
-  const lifecycle = session?.lifecycle ?? document
+  const combined = session && combineFishingLifecycle(session.lifecycle, document)
+  const lifecycle = combined?.lifecycle ?? document
   const storage = sdk
     ? youtubeStorage(sdk.game)
     : testConfig.testMode
       ? { load: webStorage.load, save: async () => {} }
-      : webStorage
+      : cloudStorage({ onConflict: setPendingCloudConflict })
   await fishingStore.init(storage)
   if (!sdk && !testConfig.testMode) window.addEventListener('pagehide', fishingStore.flush)
   if (!youtube && params?.has('frames')) {
@@ -94,18 +103,37 @@ async function start() {
       setLocale(next)
       try { localStorage.setItem(localeStorageKey, next) } catch { /* Ignore storage restrictions. */ }
     }
-    return <Fishing
-      lifecycle={lifecycle}
-      muted={muted}
-      onToggleAudio={toggle}
-      onSound={audio.fishing}
-      reduced={reduced}
-      locale={locale}
-      onToggleLocale={toggleLocale}
-      initialStage={testConfig.initialStage}
-      initialSeed={testConfig.initialSeed}
-      fallback2d={testConfig.fallback2d}
-    />
+    const [conflict, setConflict] = useState<CloudConflict | null>(() => pendingCloudConflict)
+    const [restoreKey, setRestoreKey] = useState(0)
+    useEffect(() => {
+      const listener = (next: CloudConflict | null) => setConflict(next)
+      cloudConflictListeners.add(listener)
+      return () => { cloudConflictListeners.delete(listener) }
+    }, [])
+    return <>
+      <Fishing
+        key={restoreKey}
+        lifecycle={lifecycle}
+        muted={muted}
+        onToggleAudio={toggle}
+        onSound={audio.fishing}
+        reduced={reduced}
+        locale={locale}
+        onToggleLocale={toggleLocale}
+        initialStage={testConfig.initialStage}
+        initialSeed={testConfig.initialSeed}
+        fallback2d={testConfig.fallback2d}
+      />
+      {!sdk && !testConfig.testMode && (
+        <FishingCloudPanel
+          locale={locale}
+          conflict={conflict}
+          onConflict={setPendingCloudConflict}
+          onClearConflict={() => setPendingCloudConflict(null)}
+          onRestored={() => setRestoreKey(k => k + 1)}
+        />
+      )}
+    </>
   }
   root.render(<Standalone />)
 }

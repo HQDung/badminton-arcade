@@ -31,7 +31,8 @@ import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { boostLanternMaterials, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, sunDisc } from './sunsetSky'
+import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
+import { boostLanternMaterials } from './lanternGlow'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -107,6 +108,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const centre = (r: Rect) => ({ x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2, hx: (r.x1 - r.x0) / 2, hz: (r.z1 - r.z0) / 2 })
 
   const teal = '#587e78'
+  // Railings match the city's floor: a warm grey stone foot under charcoal metal.
+  const railStone = '#a49a9b'
+  const railMetal = '#403b42'
   const edge = '#284c53'
   function profile(x: number, y: number, z: number, width: number, height: number, depth: number, axis: 'x' | 'y' | 'z') {
     // The model is extruded along local Y. Align it to the original frame or rail span.
@@ -176,12 +180,12 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const replaySign = gymSign(scene, geometry, 'Highlights', '#b8d6c7', replay.x, 1.72, replayFace, 2.15, 0.99)
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
-  const paverTex = makePlazaPaverTexture(scene, 10, 6)
+  const paverTex = makePlazaPaverTexture(scene)
   const paverMat = paint('sunset plaza pavers', '#dcd5cc')
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
 
-  // The stone spine reaches the court gate. Plaza pavers use the crisp 128x128 pixel-art atlas.
+  // The stone spine reaches the court gate. The plaza shares the city's light stone slabs.
   const plot = centre(plaza)
   block('#e3c19a', 0, -0.018, 14.52, 2.08, 0.032, 10.42)
   block('#d1ab85', 0, -0.015, 8.47, 2.08, 0.032, 1.9)
@@ -197,7 +201,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     for (const [x, z] of [[left, front], [right, front], [left, backLeft], [right, backRight]]) {
       positions.push(x, -0.001, z)
       normals.push(0, 1, 0)
-      uvs.push((x + 16.7) / 33.4, (z - 19.7) / 19.6)
+      uvs.push(...plazaPaverUv(x, z))
     }
     indices.push(first + 3, first + 1, first, first + 2, first + 3, first)
   }
@@ -223,15 +227,19 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   plazaFloor.material = paverMat
   plazaFloor.isPickable = false
   plazaFloor.freezeWorldMatrix()
-  // Warm sunlit stone spine accents & planted grass island pads (merged into fillers = 0 extra draw calls).
-  block('#cf9c74', 0, 0.002, 29.5, 3.6, 0.016, 19.4)
-  // Inlaid sandstone borders stop short of the terrace court.
+  // The way in from the sea is laid with the city's streets (city.ts). Its inlaid
+  // sandstone borders stop short of the terrace court, and open for the street
+  // that comes in from the bridge.
   for (const side of [-1, 1]) {
     const x = side * 1.64
-    block('#995e46', x, 0.011, 28.3, 0.19, 0.008, 10.4, fillers, 'plain')
-    block('#f3c58b', x, 0.016, 28.3, 0.09, 0.004, 10.4, fillers, 'plain')
+    const runs = side < 0 ? [[23.1, festivalWalk.z0], [festivalWalk.z1, 33.5]] : [[23.1, 33.5]]
+    for (const [from, to] of runs) {
+      block('#995e46', x, 0.011, (from + to) / 2, 0.19, 0.008, to - from, fillers, 'plain')
+      block('#f3c58b', x, 0.016, (from + to) / 2, 0.09, 0.004, to - from, fillers, 'plain')
+    }
     for (let i = 0; i < 9; i++) {
       const z = 23.5 + i * 1.2
+      if (!runs.some(([from, to]) => z > from && z < to)) continue
       block('#ffe1ac', x, 0.019, z, 0.21, 0.006, 0.21, fillers, 'plain').rotation.y = Math.PI / 4
       block(i % 2 ? '#428e89' : '#c45c45', x, 0.023, z, 0.13, 0.005, 0.13, fillers, 'plain').rotation.y = Math.PI / 4
     }
@@ -266,22 +274,22 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const sideRail = (x: number, from: number, to: number) => {
     const z = (from + to) / 2
     const depth = to - from
-    block('#c9b48b', x, 0.30, z, 0.35, 0.6, depth)
+    block(railStone, x, 0.30, z, 0.35, 0.6, depth)
     profile(x, 1.16, z, 0.115, 0.11, depth, 'z')
     for (let postZ = from + 0.45; postZ < to; postZ += 1.19) {
-      block(teal, x, 0.87, postZ, 0.12, 0.56, 0.10)
+      block(railMetal, x, 0.87, postZ, 0.12, 0.56, 0.10)
     }
   }
   const rightRailX = plaza.x1 - 0.18
-  // Left railing splits around the city gate opening and its "KHU PHỐ" arch.
+  // The left railing opens for the bridge to the city.
   sideRail(-rightRailX, aisleEndZ, Math.min(cityGate.z0, festivalWalk.z0))
   sideRail(-rightRailX, Math.max(cityGate.z1, festivalWalk.z1), plaza.z1)
   sideRail(rightRailX, aisleEndZ, 27.4)
   sideRail(rightRailX, 34.6, plaza.z1)
-  block('#8d6447', -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
-  block('#9e6b48', -28, -0.02, festivalZ, 6, 0.16, 10)
+  block(deckColors.frame, -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
+  block(deckColors.frame, -28, -0.02, festivalZ, 6, 0.16, 10)
   for (let x = -30.85; x < -18.15; x += 0.3) {
-    block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
+    block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
   }
   // Leave a gap where the footbridge crosses the pier, in addition to the
   // festival-walk opening, so the path to the city is not fenced off.
@@ -289,9 +297,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   sideRail(-31, 31.5, 35.2)
   sideRail(-25, 25.2, 28.9)
   sideRail(-25, 31.5, 35.2)
-  for (const z of [25.2, 35.2]) block('#ab7b56', -28, 0.64, z, 6, 0.16, 0.16)
+  for (const z of [25.2, 35.2]) block(railMetal, -28, 0.64, z, 6, 0.16, 0.16)
   // Only the far edge keeps a rail: the near edge is the way in from the pier.
-  block('#ab7b56', -22, 0.66, festivalWalk.z1, 6, 0.14, 0.12)
+  block(railMetal, -22, 0.66, festivalWalk.z1, 6, 0.14, 0.12)
   const dockDetails = new TransformNode('festival dock details', scene)
   const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
     const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
@@ -392,22 +400,6 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   scene.onDisposeObservable.addOnce(() => window.removeEventListener(fishingPhotosEvent, onFestivalPhotos))
   window.addEventListener(festivalReturnEvent, onFestivalReturn)
   scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalReturnEvent, onFestivalReturn))
-  const festivalGate: Mesh[] = []
-  // Fish-mouth portal, with the low jaw painted onto the deck.
-  for (const side of [-1, 1]) {
-    block('#187a7a', -18, 1.23, festivalZ + side * 1.63, 0.65, 2.46, 0.36, festivalGate)
-    block('#ffd881', -17.61, 2.33, festivalZ + side * 1.63, 0.18, 0.32, 0.32, festivalGate)
-    block('#fff3ce', -17.98, 2.81, festivalZ + side * 0.74, 0.4, 0.25, 0.24, festivalGate)
-    for (const face of [-1, 1]) {
-      block('#ef684e', -18 + face * 0.35, 2.67, festivalZ + side * 1.3, 0.16, 0.29, 0.42, festivalGate)
-      block('#ffe7b4', -18 + face * 0.37, 3.35, festivalZ + side * 1.26, 0.2, 0.32, 0.33, festivalGate)
-      block('#253344', -18 + face * 0.5, 3.35, festivalZ + side * 1.26, 0.095, 0.13, 0.12, festivalGate)
-    }
-  }
-  block('#319d93', -18, 3.08, festivalZ, 0.74, 0.36, 3.25, festivalGate)
-  block('#ef684e', -18, 2.89, festivalZ, 0.76, 0.16, 2.72, festivalGate)
-  block('#278e89', -18, 3.29, festivalZ, 0.61, 0.24, 2.38, festivalGate)
-  block('#ef8b73', -18, 0.067, festivalZ, 0.6, 0.012, 2.56, festivalGate)
   const festivalAnglers: Mesh[] = []
   // Fishing bench, grill and dockside crane.
   block('#765038', -29.8, 0.47, 27.15, 0.65, 0.18, 2.2, festivalAnglers)
@@ -440,7 +432,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
   for (const x of [-30.65, -25.45]) for (const z of [25.55, festivalZ, 34.85]) {
-    block('#775337', x, foundationY / 2, z, 0.38, -foundationY, 0.38)
+    block(deckColors.post, x, foundationY / 2, z, 0.38, -foundationY, 0.38)
   }
 
   // Coastal lookout balcony extending out over the ocean on the right side.
@@ -474,9 +466,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
   for (const bz of [27.3, 34.7]) {
-    block('#c9b48b', 19.3 + balconyOffset, 0.32, bz, 5.2, 0.64, 0.30)
+    block(railStone, 19.3 + balconyOffset, 0.32, bz, 5.2, 0.64, 0.30)
     profile(19.3 + balconyOffset, 1.16, bz, 5.2, 0.11, 0.11, 'x')
-    for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) block(teal, x, 0.87, bz, 0.10, 0.56, 0.11)
+    for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) block(railMetal, x, 0.87, bz, 0.10, 0.56, 0.11)
   }
   // Cute voxel lookout telescope mounted on the balcony edge facing the ocean & mountains.
   block('#284c53', 21.25 + balconyOffset, 0.62, 33.5, 0.14, 1.24, 0.14)
@@ -575,18 +567,18 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const side of [-1, 1]) {
     sideRail(side * (stadiumHalfWidth - 0.075), aisleEndZ, stadiumSideStart)
     const x = side * (stadiumHalfWidth + endRailWidth / 2)
-    block('#c9b48b', x, 0.3, aisleEndZ, endRailWidth, 0.6, 0.2)
+    block(railStone, x, 0.3, aisleEndZ, endRailWidth, 0.6, 0.2)
     profile(x, 1.16, aisleEndZ, endRailWidth, 0.11, 0.115, 'x')
     for (let postX = stadiumHalfWidth; postX < rightRailX; postX += 1.19) {
-      block(teal, side * postX, 0.87, aisleEndZ, 0.10, 0.56, 0.12)
+      block(railMetal, side * postX, 0.87, aisleEndZ, 0.10, 0.56, 0.12)
     }
   }
   const railZ = plaza.z1 - 0.18
-  block('#d5b990', 0, 0.31, railZ, plot.hx * 2, 0.62, 0.35)
+  block(railStone, 0, 0.31, railZ, plot.hx * 2, 0.62, 0.35)
   profile(0, 1.20, railZ, plot.hx * 2, 0.11, 0.11, 'x')
   for (let i = -20; i <= 20; i++) {
     const pier = i % 5 === 0
-    block(pier ? '#c7a780' : teal, i * (plot.hx - 0.35) / 20, pier ? 0.69 : 0.91, railZ,
+    block(pier ? '#b8aeae' : railMetal, i * (plot.hx - 0.35) / 20, pier ? 0.69 : 0.91, railZ,
       pier ? 0.34 : 0.1, pier ? 1.38 : 0.58, pier ? 0.35 : 0.09)
   }
   const stallParts: Record<StallFallback, Mesh[]> = { juice: [], strings: [], stringMachine: [] }
@@ -898,7 +890,6 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     ],
   }
   const festivalModels = [
-    { name: 'gate', x: -18, y: 0, z: festivalZ, url: new URL('./assets/festival/gate.glb', import.meta.url).href, fallback: merge(festivalGate, solid) },
     { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
     { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
     { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
@@ -1170,7 +1161,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     { x: -1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
     { x: 1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
   ]
-  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,170,60', 0.5), true), lanternGlowSpots))
+  rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,170,60', 0.3), true), lanternGlowSpots))
 
   // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
   const butterflyMesh = shape('walkway voxel butterflies', [
@@ -1419,7 +1410,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   let craneUnlocked = false
   function showFestival() {
     dockDetails.setEnabled(enabled)
-    fallbackRod.setEnabled(!festivalModels[1].model)
+    fallbackRod.setEnabled(!festivalModels[0].model)
     for (const piece of festivalModels) {
       const visible = enabled && (piece.name !== 'crane' || craneUnlocked)
       piece.fallback.setEnabled(visible && !piece.model)
@@ -1552,6 +1543,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     clearRaceFx: city.clearRaceFx,
     stepRaceFxIdle: city.stepRaceFxIdle,
     setUnderwaterQuality: city.setUnderwaterQuality,
+    cemetery: city.cemetery,
     async loadDecorations() {
       const { loadClubProps, loadSunsetSailboats } = await import('./clubProps')
       if (scene.isDisposed) return
@@ -1602,6 +1594,15 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     },
     setConcertShowMode(mode: 'show' | 'idle') {
       concert.setShowMode(mode)
+    },
+    animateCemetery(now: number, x: number, z: number, still: boolean) {
+      return city.animateCemetery(now, x, z, still)
+    },
+    liftCemetery() {
+      city.liftCemetery()
+    },
+    rebaseCemeteryFog() {
+      city.rebaseCemeteryFog()
     },
     animateFestival(now: number, x: number, z: number, still: boolean) {
       const visible = x < -14 && z > 25 && z < 36

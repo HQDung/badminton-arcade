@@ -103,7 +103,7 @@ export const viStages: Record<string, string> = {
   "Sailfin": "Cá vây buồm",
   "Wind Flag": "Cờ gió",
   "Forecast catches": "Cá câu theo dự báo",
-  "Hook + Wind Flag · See two landing forecasts": "Móc câu + Cờ gió · Xem 2 dự báo điểm rơi",
+  "Hook + Wind Flag · See two landing forecasts": "Móc Cờ gió, ngắm đón cá chuồn tại điểm đáp vàng",
   "Lead the landing in a crosswind.": "Ngắm đón điểm rơi khi có gió ngang.",
   "Watch for a double flash in the dark.": "Chú ý 2 tia sáng lóe trong bóng tối.",
   "Midnight Trench": "Vực nửa đêm",

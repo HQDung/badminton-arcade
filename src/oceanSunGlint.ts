@@ -106,12 +106,11 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
     color.rgb = mix(color.rgb, foamColor, (0.68 * crest + 0.85 * foam) * surfDetail);
   }
 
-  // Broken rings around the pier pilings and the lighthouse reef.
+  // Broken rings around the pier pilings.
   vec2 pile = vec2(oceanXZ.x < -28.0 ? -30.65 : -25.45,
     30.2 + 4.65 * clamp(floor((oceanXZ.y - 30.2) / 4.65 + 0.5), -1.0, 1.0));
   float pierEdge = length(oceanPixel - pile) - 0.24;
-  float reefEdge = length((oceanPixel - vec2(-62.0, 17.0)) * vec2(1.0, 0.56)) - 4.5;
-  float edge = min(pierEdge, reefEdge);
+  float edge = pierEdge;
   if (edge > 0.0 && edge < 1.8) {
     float ripple = sin(8.0 * edge - 2.4 * oceanTime + oceanCross);
     float bubbles = smoothstep(0.3, 0.95, ripple) * (1.0 - smoothstep(0.0, 1.8, edge));

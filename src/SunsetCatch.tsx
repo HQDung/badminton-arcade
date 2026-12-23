@@ -1,3 +1,4 @@
+import { cancelFishingHold } from './fishingInput'
 import { preparationComplete } from './fishingPreparation'
 import lagoonAssetUrl from './assets/fishing/lagoon.glb?url'
 import voyageAssetUrl from './assets/fishing/voyage.glb?url'
@@ -8,7 +9,7 @@ import { createSplash } from './splash'
 import { createCatchPopupPool, addCatchPopup, choosePopupPosition } from './catchPopup'
 import { drawCatchPopups } from './catchPopup.hot'
 import { activeCoasts, areas, bonusStages, coastRarity, nextAdventure, route, stageNumber, totalBosses, visibleStars } from './adventure'
-import { fishingCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
+import { fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
 import { copyFor } from './i18n'
 import { isoWeekInfo, isEndlessUnlocked } from './endlessSchedule'
 import {
@@ -50,10 +51,10 @@ import seaUrl from './assets/fishing/v4b/sea.png'
 import fishUrl from './assets/fishing/v4b/fish.png'
 import spritesUrl from './assets/fishing/sunset-catch.png'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist, tideStreakInfo } from './fishingRetention'
+import { ASSIST_FAIL_THRESHOLD, clearFailStreakForStageChange, isAssistEligible, nearMissCoach, readRetentionState, resolveAdventureOutcome, setRunAssist } from './fishingRetention'
 import { nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, recordsEvent, spotWeather, weatherNames, fishingShoreScale, fishingSpriteScale, festivalProgress, festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent, makeFishingRun, takeFestivalReturn } from './fishing'
 import { lineLoad, tapBoss, bossWarning, releasePercent, rescuePercent, rescueMs, dodgeMs, wipeInk, eventSeconds, type Rod, type Spot, orders, fishingStars, starGoals, fishingMultiplier, frenzySeconds, orderBonus, orderProgress, orderTarget, impactMs, stealingRod, biteMs, castFishing, tugRod, catchTypes, fishingFightCue, fishingMeterPercent, fishingPullGoal, giantBits, hasRehookDecoy, isGiant, fishingGoal, giantAvailable, fishingHeight, fishingTime, fishingWidth, rodX, stepFishingFrame, twinDecoyX, waterline, type FishingRun } from './fishing.hot'
-import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
+import { adventureHudSnapshot, adventureRodLabel, adventureSwitchTargetLabel, adventureUiLabels, canCommandBarAct, clampFrameDelta, currentFishingLang, formatStage30CatchMessage, formatStagePinBadge, formatWrongTargetMessage, resolveAdventureMissionDisplay, syncAdventureCommandDom, type AdventureHudSnapshot } from './fishingPrompt'
 import { bossCelebrationText, fishAudio, grantsArcadeProgress, type AudioTimbre } from './fishPersonality'
 import { tensionPitch, projectY, drawFestivalPhoto, drawFishing, type FishingArt } from './fishingArt.hot'
 import { makeFishingBackdrop, makeFishingLight } from './fishingArt'
@@ -105,7 +106,7 @@ const loadCurios = () => fishingStore.read().curios
 const loadPhotos = () => fishingStore.read().photos
 const kinds = ['minnow', 'puffer', 'gold'] as const
 
-function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
+function ResultPoints({ score, reduced, locale = 'en' }: { score: number; reduced: boolean; locale?: 'en' | 'vi' }) {
   const [points, setPoints] = useState(reduced ? score : 0)
   useEffect(() => {
     if (reduced || !score) return
@@ -117,7 +118,7 @@ function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
     }, 30)
     return () => clearInterval(timer)
   }, [score, reduced])
-  return <strong className="catch-total" aria-label={score + ' points'}>{points} pts</strong>
+  return <strong className="catch-total" aria-label={score + (locale === 'vi' ? ' điểm' : ' points')}>{points} {locale === 'vi' ? 'điểm' : 'pts'}</strong>
 }
 
 function CoastPortrait({ id }: { id: number }) {
@@ -148,6 +149,69 @@ function trophyPortrait(pass: Lagoon | null, run: FishingRun) {
     ctx.drawImage(pass.canvas, slot % 4 * 128, Math.floor(slot / 4) * 128, 128, 128, 0, 0, 128, 128)
     return photo.toDataURL()
   } catch { return '' }
+}
+
+type DiscoveredFish = {
+  name: string
+  frames: readonly string[]
+  kind?: string
+}
+
+function speciesFrames(pass: Lagoon | null, coastAtlas: HTMLCanvasElement | null, run: FishingRun, boss: boolean): readonly string[] {
+  if (!run.voyage) return []
+  const fish = run.fish.find(item => (boss ? isGiant(item.kind) : Boolean(item.species) && !item.tool))
+  if (pass?.ready && !pass.lost && pass.voyage === run && fish) {
+    const slot = 16 + voyageColumn(fish)
+    if (slot >= 16) {
+      try {
+        const photo = document.createElement('canvas')
+        photo.width = photo.height = 128
+        const ctx = photo.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(pass.canvas, slot % 4 * 128, Math.floor(slot / 4) * 128, 128, 128, 0, 0, 128, 128)
+          return [photo.toDataURL()]
+        }
+      } catch { /* fall back to coast atlas */ }
+    }
+  }
+  if (coastAtlas && coastAtlas.width >= 256 && coastAtlas.height >= 384) {
+    const row = boss ? 1 : 0
+    const out: string[] = []
+    try {
+      for (let frame = 0; frame < 2; frame++) {
+        const photo = document.createElement('canvas')
+        photo.width = 128
+        photo.height = 96
+        const ctx = photo.getContext('2d')
+        if (!ctx) break
+        ctx.drawImage(coastAtlas, frame * 128, row * 96, 128, 96, 0, 0, 128, 96)
+        out.push(photo.toDataURL())
+      }
+      if (out.length) return out
+    } catch { /* ignore */ }
+  }
+  return []
+}
+
+function SpeciesDiscovery({ discovered, title, reduced }: { discovered: DiscoveredFish; title: string; reduced: boolean }) {
+  const [frame, setFrame] = useState(0)
+  useEffect(() => {
+    if (reduced || discovered.frames.length < 2) return
+    const id = window.setInterval(() => setFrame(current => (current + 1) % discovered.frames.length), 320)
+    return () => window.clearInterval(id)
+  }, [reduced, discovered.frames])
+  const src = discovered.frames[frame % Math.max(1, discovered.frames.length)]
+  return (
+    <div className="species-discovery" data-kind={discovered.kind} role="status">
+      <small>{title}</small>
+      <div className="species-discovery-row">
+        {src ? <img className="species-sprite" src={src} alt="" />
+          : discovered.kind ? <i className="catch-icon species-sprite-icon" aria-hidden="true" />
+          : null}
+        <strong>{discovered.name}</strong>
+      </div>
+    </div>
+  )
 }
 
 function hitWater(run: FishingRun) {
@@ -255,7 +319,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const practiceDone = useRef((() => {
     try { return localStorage.getItem(practiceStorageKey) === '1' } catch { return false }
   })())
-  const [discovered, setDiscovered] = useState<{ name: string; region: string; cue: string } | null>(null)
+  const [discovered, setDiscovered] = useState<DiscoveredFish | null>(null)
   const [suspended, setSuspended] = useState(lifecycle.hidden)
   useEffect(() => {
     const update = () => setSuspended(lifecycle.hidden)
@@ -289,8 +353,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   function togglePause() {
     const resuming = frozen.current
     if (!resuming && holding.current === 'keyboard') keyBlockedRef.current = true
-    release()
-    run.held = false
+    cancelInput()
     setEndlessPauseConfirm(false)
     if (resuming) {
       if (endlessRef.current && !endlessRef.current.stopReason) {
@@ -305,6 +368,18 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     frozen.current = !resuming
     setResting(frozen.current)
   }
+  const [wideLandscape, setWideLandscape] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(orientation: landscape) and (min-width: 620px)').matches
+  })
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(orientation: landscape) and (min-width: 620px)')
+    const onChange = () => setWideLandscape(mq.matches)
+    onChange()
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
   const [voxel, setVoxel] = useState(true)
   const selected = useRef(voxel)
   const readyRunRef = useRef<FishingRun | null>(null)
@@ -504,6 +579,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     }, snap ?? adventureHudSnapshot(run, currentFishingLang()))
   }
 
+  function cancelInput() {
+    wipe.current.id = -1
+    holding.current = null
+    cancelFishingHold(run)
+    awaitFingerLiftRef.current = false
+    syncHudDom()
+  }
+
   function release() {
     wipe.current.id = -1
     holding.current = null
@@ -563,7 +646,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
 
   const menuOpen = useEffectEvent(() => choosing || collection || editing || Boolean(endlessPrep))
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
-    if (editing || endlessPrep || lifecycle.hidden || event.target instanceof HTMLSelectElement) return
+    if (editing || endlessPrep || lifecycle.hidden || (event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)))) return
     if (event.code === 'Escape') {
       event.preventDefault()
       if (event.repeat) return
@@ -572,6 +655,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       else if (home) close()
       else if (resting || (endlessRef.current && !endlessRef.current.stopReason) || (view.started && view.phase !== 'done')) togglePause()
       else goHome()
+    } else if ((event.code === 'Digit1' || event.code === 'Digit2') && inGame && !resting) {
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      event.preventDefault()
+      const index = event.code === 'Digit1' ? 0 : 1
+      if (readyRunRef.current !== run || frozen.current || !usePower(run, index)) return
+      setView(hud(run)); syncHudDom(); onSound('clean'); vibrate(15)
     } else if ((event.code === 'ArrowLeft' || event.code === 'ArrowRight') && inGame && !resting && hasRehookDecoy(run) && run.voyage?.rehookUntil && run.motion >= run.voyage.landingAt!) {
       event.preventDefault()
       if (event.repeat) return
@@ -616,7 +705,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       awaitFingerLiftRef.current = false
       if (holding.current !== 'keyboard') return
     } else {
-      awaitFingerLiftRef.current = false
+      cancelInput()
+      if (event.type === 'blur' && inGame && view.started && run.phase !== 'done' && !frozen.current) togglePause()
+      return
     }
     release()
   })
@@ -1209,14 +1300,15 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           if (earnedStars) vibrate([18, 45, 30])
         } else fishingStore.update({ journal, best: Math.max(readBest(), run.score) })
         if (run.stage && pondStars(run) > 0 && !badges[run.stage - 1] && stage?.coast) {
-          const g = copy.coastalGuide[stage.coast.species]
-          if (g) setDiscovered({ name: sunsetText(stage.coast.species, activeLocale), region: g.region, cue: g.cue })
+          setDiscovered({
+            name: sunsetText(stage.coast.species, activeLocale),
+            frames: speciesFrames(lagoon.current, coastAtlas && !coastRec?.isLost() ? coastAtlas : null, run, Boolean(stage.boss)),
+          })
         } else {
           const freshSpecies = speciesList.find(kind => !(previousBook.counts[kind] ?? 0) && (journal.counts[kind] ?? 0) > 0)
           if (freshSpecies) {
-            const g = copy.speciesGuide[freshSpecies]
             const name = copy.speciesNames[freshSpecies]
-            if (g && name) setDiscovered({ name, region: g.region, cue: g.cue })
+            if (name) setDiscovered({ name, frames: [], kind: freshSpecies })
           }
         }
         setTrophy(run.bossLanded ? trophyPortrait(lagoon.current, run) : '')
@@ -1227,10 +1319,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         const earned = after.filter((task, i) => task.done && !before[i].done).length
         setReward([
           stageNumber(run.stage) === route.length && run.bossLanded && !badges[run.stage - 1] && 'All ' + areas.length + ' chapters cleared!',
-          run.rareCaught && 'Prism fish +150 pts',
+          run.rareCaught && (activeLocale === 'vi' ? 'Cá lăng kính +150 điểm' : 'Prism fish +150 pts'),
           run.stage && progressRef.current.motor && !run.festival.motor && 'Motor reel unlocked in Arcade',
           run.bossLanded && !badges[run.stage - 1] && (activeLocale === 'vi' ? 'Cúp ' + sunsetText(stage.name, activeLocale) : sunsetText(stage.name, activeLocale) + ' trophy'),
-          earned && (after.every(task => task.done) ? waters[run.spot] + ' mastered!' : '+' + earned + ' route ★'),
+          earned && (after.every(task => task.done) ? sunsetText(waters[run.spot], activeLocale) + (activeLocale === 'vi' ? ' hoàn tất!' : ' mastered!') : '+' + earned + (activeLocale === 'vi' ? ' ★ hành trình' : ' route ★')),
           journal.medals > previousBook.medals && (activeLocale === 'vi' ? 'Đã nhận huy chương ngày!' : 'Daily medal earned!'),
         ].filter(Boolean).join(' · '))
       } else recovery.setFrameHandle(requestAnimationFrame(frame))
@@ -1569,14 +1661,18 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     setView(hud(next))
   }
 
-  const tasks = stage ? [] : objectives(book, day, run.spot)
-  const daily = objectives(book, day)
+  const tasks = stage ? [] : objectives(book, day, run.spot, activeLocale)
+  const daily = objectives(book, day, undefined, activeLocale)
   const goal = tasks.find(task => !task.done)?.text ?? copy.arcade.mastered
   const prismReady = !stage && prismConditionMet(run)
   const prismSpot = !stage && !prismReady ? spots.find(place => spotWeather(run.seed, place) === prismWeatherBySpot[place]) : undefined
+  const activeWeatherName = sunsetText(weatherNames[run.weather], activeLocale)
+  const neededWeatherName = sunsetText(weatherNames[prismWeatherBySpot[run.spot]], activeLocale)
   const weatherHint = stage ? '' : prismReady
-    ? `✦ ${weatherNames[run.weather]} · Prism fish active here!`
-    : `${weatherNames[run.weather]} · Prism needs ${weatherNames[prismWeatherBySpot[run.spot]]}${prismSpot ? ` (active in ${waters[prismSpot]})` : ''}`
+    ? (activeLocale === 'vi' ? `✦ ${activeWeatherName} · Cá lăng kính đang xuất hiện!` : `✦ ${activeWeatherName} · Prism fish active here!`)
+    : (activeLocale === 'vi'
+      ? `${activeWeatherName} · Cá lăng kính cần ${neededWeatherName}${prismSpot ? ` (đang có ở ${sunsetText(waters[prismSpot], activeLocale)})` : ''}`
+      : `${activeWeatherName} · Prism needs ${neededWeatherName}${prismSpot ? ` (active in ${waters[prismSpot]})` : ''}`)
   const stars = stage ? pondStars(run) : fishingStars(view.score)
   const popupActive = catchPopupActive(run.feedbackAt, popupEventRef.current, run.motion, popupStartedRef.current)
   const finalPopup = finalCatchPopupFor(finalPopupRef.current, run, run.feedbackAt, run.phase === 'done' && !!stage && stars > 0, !!stage?.boss)
@@ -1638,12 +1734,16 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : run.stage === 98 ? copy.hud.waveCount(!!view.remaining, v.side, v.progress - v.side)
     : run.stage === 67 && v.progress ? copy.hud.firstStreakSaved(run.combo) : ''
   const wrongTargetMsg = stage && !view.credited && (view.feedback === 'minnow' || view.feedback === 'puffer' || view.feedback === 'gold')
-    ? (run.stage === 30 ? copy.hud.hookPinFirst
-      : stage.metric === 'perfect' ? copy.hud.caughtNeedPerfect
-      : run.stage === 35 ? copy.hud.caughtNeedLit
-      : run.stage === 78 || run.stage === 79 ? copy.hud.caughtNeedMarked
-      : stage.tool ? (stage.tool === 'pearl' && run.stage !== 46 ? copy.hud.caughtNeedPearlPerfect : copy.hud.caughtNeedTool(sunsetText(tools[stage.tool][0], activeLocale)))
-      : copy.hud.caughtWrongTarget(sunsetText(stage.goal, activeLocale)))
+    ? formatWrongTargetMessage({
+        stageNum: run.stage,
+        metric: stage.metric,
+        tool: stage.tool,
+        goalText: sunsetText(stage.goal, activeLocale),
+        toolName: stage.tool ? sunsetText(tools[stage.tool][0], activeLocale) : '',
+        pearlLit: view.remaining > 0,
+        hasFirstCatch: Boolean(v?.firstCatch),
+        hud: copy.hud,
+      })
     : ''
   const message = view.rehook ? rehookHint
     : view.stealing ? stage ? copy.rescue.stealingStage : copy.rescue.stealingArcade
@@ -1669,6 +1769,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     : view.feedback === 'tool' && run.stage === 30 ? (run.voyage?.pins === 0
         ? copy.hud.lastPinActivated(Math.max(0, stage.target - pondCount(run)))
         : copy.feedback.currentStopped)
+    : view.feedback === 'tool' && run.stage === 74 ? copy.hud.moonLit
     : view.feedback === 'tool' ? sunsetText(tools[stage.tool!][1], activeLocale) + '!'
     : view.feedback === 'minnow' && stage?.coast?.species === 'Jellyfish' ? copy.feedback.photoCaptured
     : view.feedback === 'minnow' && run.stage === 30 && view.credited && stage ? formatStage30CatchMessage(
@@ -1748,7 +1849,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       const viewportH = window.innerHeight || canvas.current.clientHeight + layoutTop
       const sky = fishingShoreScale((canvas.current.clientHeight - 68) * pixel, 68 * pixel, viewportH > viewportW, Math.max(0, layoutTop) * pixel, viewportH * pixel)
       const fish = run.fish[0]
-      const hooked = tapBoss(run, (event.clientX - rect.left) * pixel - fish.x,
+      const hooked = tapBoss(run, (event.clientX - rect.left) * canvas.current.clientWidth / rect.width * pixel - fish.x,
         ((event.clientY - rect.top) * canvas.current.clientHeight / rect.height - 68) * pixel - projectY(fish.y, sky, run.waterScale),
         pixel * fishingSpriteScale(rect.width, rect.height))
       if (hooked) {
@@ -1802,6 +1903,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
 
   function pointerRelease(event: React.PointerEvent<HTMLElement>) {
+    if (event.type !== 'pointerup') {
+      if (holding.current === event.pointerId || wipe.current.id === event.pointerId) cancelInput()
+      return
+    }
     awaitFingerLiftRef.current = false
     if (wipe.current.id === event.pointerId) {
       wipe.current.id = -1
@@ -1825,7 +1930,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const assistEligibleHere = Boolean(stage && !isEndless && retention.failStage === run.stage && retention.failStreak >= ASSIST_FAIL_THRESHOLD)
   const showPreCastAssist = Boolean(adventurePlay && beforeCast && !isEndless && (assistEligibleHere || run.assistActive))
   const coach = done && stage && !isEndless && !stars ? nearMissCoach(run, equipped.count, equipped.rodId, uiLang) : null
-  const tideInfo = stage && !isEndless && retention.winStreak > 0 ? tideStreakInfo(retention.winStreak, uiLang) : null
   const rodShortName = adventureRodLabel(activeGear.rodId, uiLang)
   const hasRodEffects = Boolean(adv?.assistActive || view.shield || view.magnet > 0 || view.ice > 0 || view.turbo > 0 || view.freeze > 0 ||
     (stage?.tool && (view.remaining > 0 || run.stage === 30)))
@@ -1870,6 +1974,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const endlessRecoverOpen = Boolean(endlessState && canRecoverHeart(endlessState))
   const endlessRefillPower = endlessState ? refillPowerForNextBuild(endlessState, progressRef.current, equipped.count, endlessState.slots) : null
   const endlessRefillOpen = Boolean(endlessState && canRefillSlot(endlessState, progressRef.current, equipped.count))
+  const panelCopy = landscapePanelCopy(uiLang)
+  const rodMeta = rodPassiveInfo(activeGear.rodId, uiLang)
+  const useSidePanel = Boolean(adventurePlay && wideLandscape)
+  useEffect(() => {
+    if (!useSidePanel) return
+    syncHudDom()
+  }, [useSidePanel])
   const rodSlotNode = adventurePlay && <div className="catch-rod-slot" data-rod-id={activeGear.rodId} data-claw-guard={Boolean(adv?.clawGuard)} data-has-effects={(!beforeCast || isEndless) && hasRodEffects ? 'true' : undefined}>
     {adv?.clawGuard && <span className="catch-claw-guard"
       aria-label={uiLang === 'vi' ? 'Bảo hiểm Claw Machine đang bật' : 'Claw Machine guard active'}
@@ -1903,10 +2014,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           : <span>{view.remaining}{tools[stage.tool][2] > 10 ? 's' : '×'}</span>)}
       </span>
     </div>}
+    {useSidePanel && <small className="catch-rod-summary">{rodMeta.summary}</small>}
   </div>
-  return <section inert={suspended} ref={menu} className="fishing" data-screen={collection ? 'journal' : screen} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
-    {rodSlotNode}
-    <header className="fishing-header">
+  const headerNode = <header className="fishing-header">
       <h1 id="fishing-title">{collection ? copy.journal.title : choosing ? copy.map.title : home ? 'Sunset Catch' : isEndless ? te.title : stage ? regionName : copy.arcade.title}</h1>
       {(home || choosing) && !collection && <button className="view-button rod-summary" onClick={() => edit(true)}>
         <GearIcon cell={equipped.rodCell} atlas={atlas} fallback="🎣"/> {copy.buttons.rods}
@@ -1933,36 +2043,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         : inGame && !resting && ((isEndless && !endlessEnded) || (view.started && !done)) ? <button className="view-button catch-pause-btn" aria-label={copy.buttons.pause} onClick={togglePause}>{adventurePlay ? 'Ⅱ' : copy.buttons.pause}</button>
         : <button className="view-button" onClick={goHome}>{copy.buttons.home}</button>}
     </header>
-    <div className="fishing-scene">
-      {preparing && <div role="status" className="catch-preparing" style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', background: '#30283f', color: '#fff4d0', pointerEvents: 'none' }}>
-        {copy.preparing}
-      </div>}
-      <button ref={castButton} aria-hidden={disabled} type="button" className="fishing-water" aria-label={castLabel}
-        disabled={disabled}
-        aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !(stage && !view.practice && run.stage > 1 && view.phase === 'cast') && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
-        {...waterInput}
-        onClick={event => {
-          // Safari can require a trusted click after touch pointerdown.
-          playSound('unlock')
-          if (event.detail !== 0) return
-          press('keyboard')
-          release()
-        }}>
-        <canvas ref={canvas} aria-hidden="true" />
-      </button>
-      {/* Let a real tap activate the iOS switch. The button remains the keyboard and VoiceOver control. */}
-      {useSwitch && !reduced && !disabled && <>
-        <input id={switchId} type="checkbox" tabIndex={-1} aria-hidden="true" className="fishing-haptic" {...{ switch: '' }} />
-        <label ref={tapSwitch} htmlFor={switchId} aria-hidden="true" className="fishing-water"
-          {...waterInput} onClick={event => { if (event.isTrusted) playSound('unlock') }} />
-      </>}
-      {home && !collection && <FishingHome badges={badges} legacyBadges={legacyBadges} play={selectStage} openMap={() => setScreen('map')}
-        journal={setJournalPage} daily={daily.filter(task => task.done).length} winStreak={retention.winStreak}
-        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} standalone={!onClose} />}
-      {choosing && <FishingMap legacyRodCount={equipped.count} badges={badges} legacyBadges={legacyBadges} play={selectStage} stage={run.stage}
-        winStreak={retention.winStreak} assistEnabled={retention.assistEnabled} onToggleAssist={toggleAssist}
-        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} />}
-      {((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting)) && <>
+  const hudNode = (((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting))) && (
+    <div className="catch-hud-wrap" data-side={useSidePanel || undefined}>
+
         {isEndless && endlessState ? (
           <div className="catch-hud endless-hud" data-endless="true" data-phase={endlessState.phase}>
             <div className="endless-hud-row1">
@@ -2016,6 +2099,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>
         ) : (
         <div className="catch-hud" data-frenzy={view.frenzy > 0} data-practice={view.practice}>
+          {useSidePanel && <div className="catch-side-goal-head">
+            <span className="catch-side-goal-label">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              </svg>
+              {panelCopy.goalLabel}
+            </span>
+          </div>}
           {stage && adv ? <div className="catch-score pond-score" data-kind={stage.metric}>
             {!stage.coast && kinds.some(kind => kind === stage.metric) && <i className="catch-icon" />}
             {view.practice ? <b><span className="practice-pill">{copy.practice.badge}</span></b>
@@ -2029,7 +2120,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               <progress aria-label={stageGoalText} value={pondCount(run)} max={stage.target} />
             </>}
           </div> : <div className="catch-score">
-            <div>{starRow} {view.shield && <span aria-label={copy.hud.shieldReady}>🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : 'pts'}</div>
+            <div>{starRow} {view.shield && <span aria-label={copy.hud.shieldReady}>🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : (uiLang === 'vi' ? 'điểm' : 'pts')}</div>
             <progress aria-label="Score toward star goal" value={Math.min(view.score, target)} max={target} />
           </div>}
           {view.practice ? <strong className="catch-clock" data-frozen="true" role="timer" aria-label={copy.practice.noTimerAria}>∞</strong>
@@ -2037,8 +2128,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               data-low={!paused && view.time <= 10} data-final={!paused && view.time <= 5} key={view.time}>
               {paused && <small aria-label="Paused">Ⅱ </small>}{Math.floor(view.time / 60)}:{String(view.time % 60).padStart(2, '0')}
             </strong>}
-          {stage && adv && adventureMission ? <span ref={adventureMission.live ? stripPhaseRef : null} className="catch-mission" data-dive={!!(adventureMission.live ? adv.rehook : view.rehook)} role="status">
-            {adventureMission.text}
+          {stage && adv && adventureMission ? <span ref={adventureMission.live ? stripPhaseRef : null} className="catch-mission" data-dive={!!(adventureMission.live ? adv.rehook : view.rehook)} data-has-icon={useSidePanel || undefined} role="status">
+            {useSidePanel && <span className="catch-rule-icon" aria-hidden="true">{run.stage === 35 ? "⚡" : "ℹ"}</span>}{adventureMission.text}
           </span>
           : rescue ? <span className="visually-hidden" role="status">{message}</span> : view.cue ? <span className="visually-hidden" role="status">{action}</span>
           : message ? <span className="catch-mission" data-dive={!!view.rehook} role="status">{message}</span>
@@ -2046,10 +2137,193 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {orderCount === orderGoal ? copy.arcade.missionComplete : <>
               {run.order !== 'combo' && <i className="catch-icon" />}
               {copy.arcade.missions[run.order]} {orderCount}/{orderGoal}
-            </>} · +{orderBonus} pts
+            </>} · +{orderBonus} {uiLang === 'vi' ? 'điểm' : 'pts'}
           </span>}
         </div>
         )}
+    </div>
+  )
+  const assistNode = showPreCastAssist && <div className="catch-assist-banner" data-active={run.assistActive} role="region"
+      aria-label={uiLang === 'vi' ? 'Trợ lực Nước Êm' : 'Calm Water Assist'}>
+      <span>{run.assistActive
+        ? (uiLang === 'vi' ? '💧 Trợ lực Nước Êm · Tối đa 2★' : '💧 Calm Water Assist · Max 2★')
+        : (uiLang === 'vi' ? 'Trợ lực đã tắt · Mở 3★' : 'Assist Off · 3★ OK')}</span>
+      <button type="button" className="view-button catch-assist-btn" onClick={toggleAssist}>
+        {run.assistActive ? (uiLang === 'vi' ? 'Tắt' : 'Turn off') : (uiLang === 'vi' ? 'Bật' : 'Turn on')}
+      </button>
+    </div>
+  const endlessRestNode = endlessInRest && endlessState && (
+      <div className="endless-rest-dock" role="region" aria-label={te.phaseNames.rest}>
+        <div className="endless-rest-timer">
+          <span>{te.restCountdown((endlessState.restLeftMs / 1000).toFixed(1))}</span>
+          <progress value={endlessState.restLeftMs} max={endlessState.restDurationMs} aria-label={te.phaseNames.rest} />
+        </div>
+        <div className="endless-rest-actions">
+          <button
+            type="button"
+            className="primary endless-rest-btn"
+            disabled={!endlessRecoverOpen || endlessState.restChoiceMade}
+            onClick={() => handleEndlessRestChoice('recover')}
+          >
+            ♥ {te.recoverChoice} {!endlessRecoverOpen && <small>({te.fullChoice})</small>}
+          </button>
+          <button
+            type="button"
+            className="view-button endless-rest-btn"
+            disabled={!endlessRefillOpen || endlessState.restChoiceMade}
+            onClick={() => handleEndlessRestChoice('refill')}
+          >
+            {endlessRefillPower ? powers[endlessRefillPower].icon : '◇'} {te.refillChoice} {!endlessRefillOpen && <small>({te.fullChoice})</small>}
+          </button>
+        </div>
+      </div>
+    )
+  const portraitDockNode = adventurePlay && !endlessInRest && adv && <div className="catch-dock" data-pending-power={view.pendingPower ?? ''}>
+      {view.pendingPower && <span className="catch-pending-badge"
+        aria-label={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}
+        title={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}>+1</span>}
+      {([0, 1] as const).map(index => {
+        const key = index ? view.right : view.left
+        const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
+        const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
+        const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
+        return <button key={index} type="button" className="catch-item-slot" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
+          aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
+          onClick={() => {
+            if (readyRunRef.current !== run || frozen.current || lifecycle.hidden || !usePower(run, index)) return
+            setView(hud(run))
+            syncHudDom()
+            onSound('clean')
+            vibrate(15)
+            castButton.current?.focus({ preventScroll: true })
+          }}>
+          {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : <span aria-hidden="true">◇</span>}
+        </button>
+      })}
+      <div ref={cmdBoxRef} className="catch-command" data-tone={adv.tone} data-valid={adv.inValidZone} role="status" aria-live="polite">
+        <div ref={cmdSubRef} className="catch-command-sub" data-subtone={adv.secondaryTone}>
+          <span ref={cmdHotRef} className="catch-hot-icon" aria-hidden="true" hidden={!adv.hot}>{adv.hot ? '🌡️' : ''}</span>
+          <span ref={cmdSubTextRef}>{adv.subText}</span>
+        </div>
+        <div ref={cmdMainRef} className="catch-command-main" data-tone={adv.tone}
+          data-rehook={adv.rehook !== 0} data-can-act={adv.canAct}
+          onPointerDown={commandPointerDown}
+          onPointerUp={pointerRelease}
+          onPointerCancel={pointerRelease}
+          onLostPointerCapture={pointerRelease}>
+          <span ref={cmdIconRef} className="catch-cmd-icon" aria-hidden="true">{adv.icon}</span>
+          <strong ref={cmdActionRef}>{adv.action}</strong>
+          <div className="catch-command-bar" aria-hidden="true">
+            <div ref={cmdFillRef} className="catch-command-fill" style={{ width: adv.meterPercent + '%' }} />
+            <div ref={cmdSlipRef} className="catch-command-slip" hidden={adv.slippedPercent <= 0}
+              style={{ left: adv.meterPercent + '%', width: adv.slippedPercent + '%' }} />
+            <span ref={cmdNotchRef} className="catch-command-notch" hidden={adv.meterMarkerPercent <= 0}
+              style={{ left: adv.meterMarkerPercent + '%' }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  const sideItemsNode = adventurePlay && !endlessInRest && adv && (
+    <div className="catch-items-group" data-pending-power={view.pendingPower ?? ''}>
+      {view.pendingPower && <span className="catch-pending-badge"
+        aria-label={panelCopy.pendingHint}
+        title={panelCopy.pendingHint}>+1</span>}
+      <div className="catch-items-grid">
+        {([0, 1] as const).map(index => {
+          const key = index ? view.right : view.left
+          const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
+          const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
+          const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
+          const statusText = !item ? panelCopy.slotItem : !phaseEligible ? panelCopy.slotLocked : panelCopy.slotReady
+          return <button key={index} type="button" className="catch-item-slot catch-item-slot-wide" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
+            aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
+            onClick={() => {
+              if (readyRunRef.current !== run || frozen.current || lifecycle.hidden || !usePower(run, index)) return
+              setView(hud(run))
+              syncHudDom()
+              onSound('clean')
+              vibrate(15)
+              castButton.current?.focus({ preventScroll: true })
+            }}>
+            <span className="catch-item-key" aria-hidden="true">[{index + 1}]</span>
+            {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : (
+              <svg className="catch-empty-bag" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 8h12l1.2 12H4.8L6 8z" />
+                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+              </svg>
+            )}
+            <span className="catch-item-copy">
+              <strong>{item ? item.name : panelCopy.emptySlot}</strong>
+              <small>{statusText}</small>
+            </span>
+          </button>
+        })}
+      </div>
+      <div className="catch-key-strip" aria-hidden="true">
+        <span><kbd>Space</kbd> {panelCopy.shortcutCast}</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> {panelCopy.shortcutUse}</span>
+      </div>
+    </div>
+  )
+  const sideCommandNode = adventurePlay && !endlessInRest && adv && (
+    <div className="catch-side-footer">
+      <div ref={cmdBoxRef} className="catch-command" data-tone={adv.tone} data-valid={adv.inValidZone} role="status" aria-live="polite">
+        <div ref={cmdSubRef} className="catch-command-sub" data-subtone={adv.secondaryTone}>
+          <span ref={cmdHotRef} className="catch-hot-icon" aria-hidden="true" hidden={!adv.hot}>{adv.hot ? '🌡️' : ''}</span>
+          <span ref={cmdSubTextRef}>{adv.subText}</span>
+        </div>
+        <div ref={cmdMainRef} className="catch-command-main" data-tone={adv.tone}
+          data-rehook={adv.rehook !== 0} data-can-act={adv.canAct}
+          onPointerDown={commandPointerDown}
+          onPointerUp={pointerRelease}
+          onPointerCancel={pointerRelease}
+          onLostPointerCapture={pointerRelease}>
+          <span ref={cmdIconRef} className="catch-cmd-icon" aria-hidden="true">{adv.icon}</span>
+          <strong ref={cmdActionRef}>{adv.action}</strong>
+          <div className="catch-command-bar" aria-hidden="true">
+            <div ref={cmdFillRef} className="catch-command-fill" style={{ width: adv.meterPercent + '%' }} />
+            <div ref={cmdSlipRef} className="catch-command-slip" hidden={adv.slippedPercent <= 0}
+              style={{ left: adv.meterPercent + '%', width: adv.slippedPercent + '%' }} />
+            <span ref={cmdNotchRef} className="catch-command-notch" hidden={adv.meterMarkerPercent <= 0}
+              style={{ left: adv.meterMarkerPercent + '%' }} />
+          </div>
+        </div>
+      </div>
+
+    </div>
+  )
+  const sceneNode = (
+    <div className="fishing-scene">
+      {preparing && <div role="status" className="catch-preparing" style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', background: '#30283f', color: '#fff4d0', pointerEvents: 'none' }}>
+        {copy.preparing}
+      </div>}
+      <button ref={castButton} aria-hidden={disabled} type="button" className="fishing-water" aria-label={castLabel}
+        disabled={disabled}
+        aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !(stage && !view.practice && run.stage > 1 && view.phase === 'cast') && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
+        {...waterInput}
+        onClick={event => {
+          // Safari can require a trusted click after touch pointerdown.
+          playSound('unlock')
+          if (event.detail !== 0) return
+          press('keyboard')
+          release()
+        }}>
+        <canvas ref={canvas} aria-hidden="true" />
+      </button>
+      {/* Let a real tap activate the iOS switch. The button remains the keyboard and VoiceOver control. */}
+      {useSwitch && !reduced && !disabled && <>
+        <input id={switchId} type="checkbox" tabIndex={-1} aria-hidden="true" className="fishing-haptic" {...{ switch: '' }} />
+        <label ref={tapSwitch} htmlFor={switchId} aria-hidden="true" className="fishing-water"
+          {...waterInput} onClick={event => { if (event.isTrusted) playSound('unlock') }} />
+      </>}
+      {home && !collection && <FishingHome badges={badges} legacyBadges={legacyBadges} play={selectStage} openMap={() => setScreen('map')}
+        journal={setJournalPage} daily={daily.filter(task => task.done).length} winStreak={retention.winStreak}
+        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} standalone={!onClose} />}
+      {choosing && <FishingMap legacyRodCount={equipped.count} badges={badges} legacyBadges={legacyBadges} play={selectStage} stage={run.stage}
+        winStreak={retention.winStreak} assistEnabled={retention.assistEnabled} onToggleAssist={toggleAssist}
+        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} />}
+      {!useSidePanel && hudNode}
+      {((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting)) && <>
         {inGame && !done && !resting && stage && !isEndless && (view.practice
           ? <span className="water-hint" data-practice="true">{view.phase === 'cast' ? copy.practice.waterCast : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.waterAim}</span>
           : beforeCast && view.feedback === 'practice' && <span key="practice-done" className="water-hint" data-practice="true">{copy.practice.done}</span>)}
@@ -2063,10 +2337,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               <b>{catchTypes[kind].points}</b>
             </li>)}
           </ul>
-          <small>{waters[run.spot]} · {goal}</small>
+          <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
           <div className="catch-weather" data-prism={prismReady}>
             <span>{weatherHint}</span>
-            <button className="view-button" type="button" onClick={() => retry(true)}>New weather</button>
+            <button className="view-button" type="button" onClick={() => retry(true)}>{uiLang === 'vi' ? 'Đổi thời tiết' : 'New weather'}</button>
           </div>
           <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>{copy.arcade.dailyTasks(daily.filter(task => task.done).length)}</button>
         </div>}
@@ -2114,9 +2388,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>
         ) : (
         <div className="pond-result">
-          <small>{stage ? copy.hud.stageLeft(stageNumber(run.stage), view.time) : copy.hud.spotLeft(waters[run.spot], view.time)}</small>
+          <small>{stage ? copy.hud.stageLeft(stageNumber(run.stage), view.time) : copy.hud.spotLeft(sunsetText(waters[run.spot], activeLocale), view.time)}</small>
           <h2>{copy.hud.paused}</h2>
-          <strong>{stage ? stageProgress : view.score + ' pts'}</strong>
+          <strong>{stage ? stageProgress : view.score + (uiLang === 'vi' ? ' điểm' : ' pts')}</strong>
           {stage && run.stage === 30 && <p className="pin-stage-rule">{stageTipText}</p>}
           {stage && <details className="catch-details">
             <summary>{copy.hud.tipsAndRods}</summary>
@@ -2179,8 +2453,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             <h3>{copy.journal.fishingTour(spots.flatMap(place => objectives(book, day, place)).filter(task => task.done).length, 12)}</h3>
             <small>{copy.journal.tourHint}</small>
             {spots.map(place => <div key={place}>
-              <b>{waters[place]}</b>
-              {objectives(book, day, place).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
+              <b>{sunsetText(waters[place], activeLocale)}</b>
+              {objectives(book, day, place, activeLocale).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
             </div>)}
           </section>}
           {journalPage === 'Fish' && <>
@@ -2254,7 +2528,6 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {uiLang === 'vi' ? 'Trợ lực Nước Êm · Tối đa 2★' : 'Calm Water Assist · Max 2★'}
             {badges[run.stage - 1] === 3 ? (uiLang === 'vi' ? ' · Kỷ lục 3★ giữ nguyên' : ' · 3★ best preserved') : ''}
           </small>}
-          {tideInfo && <small className="catch-tide-tag">{tideInfo.label} · {tideInfo.nextLabel}</small>}
           {!stars && assistEligibleHere && retention.assistEnabled && <small className="catch-assist-ready">
             {uiLang === 'vi' ? '💧 Trợ lực Nước Êm sẵn sàng cho lượt sau (Tối đa 2★)' : '💧 Calm Water Assist ready next try (Max 2★)'}
           </small>}
@@ -2271,15 +2544,11 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             </button>}
           </div>}
           {!stars && lossTip && <p className="loss-tip"><strong>{copy.result.tipLabel}:</strong> {lossTip}</p>}
-          {stars > 0 && discovered && <div className="species-discovery">
-            <small>{copy.result.newSpeciesTitle}</small>
-            <strong>{discovered.name} · {sunsetText(discovered.region, activeLocale)}</strong>
-            <span>{sunsetText(discovered.cue, activeLocale)}</span>
-          </div>}
+          {stars > 0 && discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{copy.rods.unlockedBanner(rods[i])}</strong>)}
-          <small>{nextRod(badges, equipped.count)}</small>
+          <small>{nextRod(badges, equipped.count, activeLocale)}</small>
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
             {!!stars && <strong>{stageProgress}</strong>}
@@ -2294,119 +2563,69 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         </div> : <>
           <h2>{view.score > best ? copy.result.newBest : [copy.result.timesUp, copy.result.goalReached, copy.result.greatCatch, copy.result.perfect][stars]}</h2>
           {stars > 0 && starRow}
-          <ResultPoints score={view.score} reduced={reduced || suspended} />
+          <ResultPoints score={view.score} reduced={reduced || suspended} locale={activeLocale} />
           <div className="catch-haul">
             {haulKinds.filter(kind => run.count[kind]).map(kind =>
               <span key={kind} data-kind={kind} aria-label={(copy.speciesNames[kind] ?? catchTypes[kind].label) + ' × ' + run.count[kind]}>
                 <i className="catch-icon" />×{run.count[kind]}
               </span>)}
           </div>
-          {discovered && <div className="species-discovery">
-            <small>{copy.result.newSpeciesTitle}</small>
-            <strong>{discovered.name} · {sunsetText(discovered.region, activeLocale)}</strong>
-            <span>{sunsetText(discovered.cue, activeLocale)}</span>
-          </div>}
+          {discovered && <SpeciesDiscovery discovered={discovered} title={copy.result.newSpeciesTitle} reduced={reduced || suspended} />}
           {unlocked.length > 0 && <strong className="catch-reward">{unlocked.join(' + ')} unlocked!</strong>}
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
             {reward && <strong className="catch-reward">{reward}</strong>}
             {stars < 3 && <small>{copy.result.ptsToNextStar(target - view.score)}</small>}
-            <small>{waters[run.spot]} · {goal}</small>
+            <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
             {dailyHint}
           </details>
         </>}
       </div>}
     </div>
-    {showPreCastAssist && <div className="catch-assist-banner" data-active={run.assistActive} role="region"
-      aria-label={uiLang === 'vi' ? 'Trợ lực Nước Êm' : 'Calm Water Assist'}>
-      <span>{run.assistActive
-        ? (uiLang === 'vi' ? '💧 Trợ lực Nước Êm · Tối đa 2★' : '💧 Calm Water Assist · Max 2★')
-        : (uiLang === 'vi' ? 'Trợ lực đã tắt · Mở 3★' : 'Assist Off · 3★ OK')}</span>
-      <button type="button" className="view-button catch-assist-btn" onClick={toggleAssist}>
-        {run.assistActive ? (uiLang === 'vi' ? 'Tắt' : 'Turn off') : (uiLang === 'vi' ? 'Bật' : 'Turn on')}
-      </button>
-    </div>}
-    {endlessInRest && endlessState && (
-      <div className="endless-rest-dock" role="region" aria-label={te.phaseNames.rest}>
-        <div className="endless-rest-timer">
-          <span>{te.restCountdown((endlessState.restLeftMs / 1000).toFixed(1))}</span>
-          <progress value={endlessState.restLeftMs} max={endlessState.restDurationMs} aria-label={te.phaseNames.rest} />
-        </div>
-        <div className="endless-rest-actions">
-          <button
-            type="button"
-            className="primary endless-rest-btn"
-            disabled={!endlessRecoverOpen || endlessState.restChoiceMade}
-            onClick={() => handleEndlessRestChoice('recover')}
-          >
-            ♥ {te.recoverChoice} {!endlessRecoverOpen && <small>({te.fullChoice})</small>}
-          </button>
-          <button
-            type="button"
-            className="view-button endless-rest-btn"
-            disabled={!endlessRefillOpen || endlessState.restChoiceMade}
-            onClick={() => handleEndlessRestChoice('refill')}
-          >
-            {endlessRefillPower ? powers[endlessRefillPower].icon : '◇'} {te.refillChoice} {!endlessRefillOpen && <small>({te.fullChoice})</small>}
-          </button>
-        </div>
-      </div>
-    )}
-    {adventurePlay && !endlessInRest && adv && <div className="catch-dock" data-pending-power={view.pendingPower ?? ''}>
-      {view.pendingPower && <span className="catch-pending-badge"
-        aria-label={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}
-        title={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}>+1</span>}
-      {([0, 1] as const).map(index => {
-        const key = index ? view.right : view.left
-        const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
-        const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
-        const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
-        return <button key={index} type="button" className="catch-item-slot" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
-          aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
-          onClick={() => {
-            if (readyRunRef.current !== run || frozen.current || lifecycle.hidden || !usePower(run, index)) return
-            setView(hud(run))
-            syncHudDom()
-            onSound('clean')
-            vibrate(15)
-            castButton.current?.focus({ preventScroll: true })
-          }}>
-          {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : <span aria-hidden="true">◇</span>}
-        </button>
-      })}
-      <div ref={cmdBoxRef} className="catch-command" data-tone={adv.tone} data-valid={adv.inValidZone} role="status" aria-live="polite">
-        <div ref={cmdSubRef} className="catch-command-sub" data-subtone={adv.secondaryTone}>
-          <span ref={cmdHotRef} className="catch-hot-icon" aria-hidden="true" hidden={!adv.hot}>{adv.hot ? '🌡️' : ''}</span>
-          <span ref={cmdSubTextRef}>{adv.subText}</span>
-        </div>
-        <div ref={cmdMainRef} className="catch-command-main" data-tone={adv.tone}
-          data-rehook={adv.rehook !== 0} data-can-act={adv.canAct}
-          onPointerDown={commandPointerDown}
-          onPointerUp={pointerRelease}
-          onPointerCancel={pointerRelease}
-          onLostPointerCapture={pointerRelease}>
-          <span ref={cmdIconRef} className="catch-cmd-icon" aria-hidden="true">{adv.icon}</span>
-          <strong ref={cmdActionRef}>{adv.action}</strong>
-          <div className="catch-command-bar" aria-hidden="true">
-            <div ref={cmdFillRef} className="catch-command-fill" style={{ width: adv.meterPercent + '%' }} />
-            <div ref={cmdSlipRef} className="catch-command-slip" hidden={adv.slippedPercent <= 0}
-              style={{ left: adv.meterPercent + '%', width: adv.slippedPercent + '%' }} />
-            <span ref={cmdNotchRef} className="catch-command-notch" hidden={adv.meterMarkerPercent <= 0}
-              style={{ left: adv.meterMarkerPercent + '%' }} />
+  )
+  return <section inert={suspended} ref={menu} className="fishing" data-screen={collection ? 'journal' : screen} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
+    {sceneNode}
+    {useSidePanel ? (
+      <aside className="catch-side-panel" aria-label={panelCopy.goalLabel}>
+        {headerNode}
+        <div className="catch-side-scroll">
+          <div className="catch-side-scroll-inner">
+            {hudNode}
+            {assistNode}
+            {rodSlotNode}
+            {endlessInRest ? endlessRestNode : sideItemsNode}
           </div>
         </div>
-      </div>
-    </div>}
-    {inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast)) && <div className="fishing-controls">
+        {sideCommandNode}
+      </aside>
+    ) : <>
+      {rodSlotNode}
+      {headerNode}
+      {assistNode}
+      {endlessRestNode}
+      {portraitDockNode}
+    </>}
+    {((inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast))) || (!inGame && home && !collection && !editing && !endlessPrep)) && <div className="fishing-controls" data-home-panel={!inGame || undefined}>
+      {!inGame && <div className="catch-home-side-panel">
+        <p className="catch-home-side-lead">{uiLang === 'vi' ? 'Tiến độ & Phím tắt' : 'Progress & Shortcuts'}</p>
+        <div className="catch-home-side-stats">
+          <span>{uiLang === 'vi' ? 'Nhiệm vụ ngày' : 'Daily tasks'}: <b>{daily.filter(task => task.done).length}/3</b></span>
+          <span>{uiLang === 'vi' ? 'Ngôi sao hành trình' : 'Route stars'}: <b>{visible.reduce((sum, n) => sum + n, 0)}/{route.length * 3}</b></span>
+        </div>
+        <div className="catch-key-strip" aria-hidden="true">
+          <span><kbd>Space</kbd> {panelCopy.shortcutCast}</span>
+          <span><kbd>1</kbd> <kbd>2</kbd> {panelCopy.shortcutUse}</span>
+        </div>
+      </div>}
       {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
       {!stage && beforeCast && <div className="catch-side-intro">
-        <strong>Tap water to cast · {fishingGoal} pts in {fishingTime / 1000}s</strong>
-        <small>{waters[run.spot]} · {goal}</small>
+        <strong>{copy.arcade.introTitle(fishingGoal, fishingTime / 1000)}</strong>
+        <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
         <div className="catch-weather" data-prism={prismReady}>
           <span>{weatherHint}</span>
-          <button className="view-button" type="button" onClick={() => retry(true)}>New weather</button>
+          <button className="view-button" type="button" onClick={() => retry(true)}>{uiLang === 'vi' ? 'Đổi thời tiết' : 'New weather'}</button>
         </div>
-        <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>Daily tasks · {daily.filter(task => task.done).length}/3</button>
+        <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>{copy.arcade.dailyTasks(daily.filter(task => task.done).length)}</button>
       </div>}
       {!stage && beforeCast && <div className="catch-setup">
         <select aria-label={copy.arcade.spotAria} value={run.spot} onChange={e => configure(e.target.value as Spot, run.rod)}>

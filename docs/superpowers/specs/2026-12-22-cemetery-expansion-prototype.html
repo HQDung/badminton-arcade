@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Nghĩa trang mở rộng: mười hai vong</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Noto+Serif+Display:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--night:#121826;--slate:#222b3d;--mist:#9fb3b0;--paper:#e9e2cf;--amber:#ffb45c;--red:#d4604c}
+*{box-sizing:border-box;min-width:0;margin:0}
+body{background:var(--night);color:var(--paper);font:400 14px/1.4 "Be Vietnam Pro",system-ui,sans-serif;overflow:hidden}
+main{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px}
+h1{font:600 19px/1.2 "Noto Serif Display",serif}
+button{font:inherit;color:inherit;background:var(--slate);border:1px solid #ffffff1f;border-radius:10px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:1px}
+.tabs{display:flex;gap:6px;flex:none;white-space:nowrap}.tabs button{padding:8px 14px;min-height:40px}
+button[aria-pressed=true]{background:var(--paper);color:var(--night)}
+#stage{position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#flash{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 45%,#05070d 100%);opacity:.55}
+#card{position:absolute;left:12px;bottom:12px;width:min(300px,calc(100% - 24px));background:#121826e0;border:1px solid #ffffff1f;border-radius:14px;padding:12px}
+#card h2{font:600 24px/1.2 "Noto Serif Display",serif}
+#kind{display:inline-flex;align-items:center;gap:6px;margin:4px 0 8px;color:var(--mist)}
+#kind i{width:9px;height:9px;border-radius:50%;background:var(--mist)}
+#kind[data-s="1"]{color:var(--red)}#kind[data-s="1"] i{background:var(--red)}
+#steps{display:flex;align-items:center;gap:6px;margin:6px 0 8px}
+#steps figure{width:72px;text-align:center;font-size:11px;color:var(--mist)}
+#steps svg{width:42px;height:42px;background:var(--slate);border-radius:10px;padding:7px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#steps b{color:var(--mist);margin-top:-16px}
+#go{width:100%;min-height:42px;margin-top:8px;background:var(--amber);color:var(--night);font-weight:600}
+#cast{display:flex;gap:6px;overflow-x:auto;padding:8px 10px max(8px,env(safe-area-inset-bottom))}
+#cast button{flex:0 0 76px;height:88px;padding:4px 2px;display:grid;justify-items:center;align-content:space-between;font-size:11px;position:relative}
+#cast i{display:block;border-radius:6px;background:#56647f}#cast img{display:block;width:52px;height:60px;object-fit:contain}
+#cast button[data-s="1"]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--red)}
+#cast[data-dark] img{filter:brightness(0)}
+#plan{position:absolute;inset:0;background:var(--night);display:none;place-items:center;padding:8px}
+#plan svg{width:100%;height:100%;max-width:640px}
+#plan text{fill:var(--paper);font:600 13px "Be Vietnam Pro",sans-serif;text-anchor:middle}
+body[data-view=map] #plan{display:grid}body[data-view=map] #card,body[data-view=map] #cast{visibility:hidden}
+@media(max-width:560px){.tabs button{padding:8px 9px;font-size:13px}#card #line{margin-top:2px}h1{font-size:14px}#card{padding:10px}#card h2{font-size:20px}#card p{font-size:13px}#steps figure{width:62px}#steps svg{width:36px;height:36px}}
+@media(max-height:560px) and (orientation:landscape){#card{top:8px;bottom:8px;overflow:auto;width:260px}#cast button{height:64px;flex-basis:62px}#cast img{width:34px;height:36px}}
+</style></head><body data-view="ghost">
+<main>
+<header><h1>Mười hai vong</h1>
+<div class="tabs"><button id="vGhost" aria-pressed="true">Vong</button><button id="vBook" aria-pressed="false">Chưa gặp</button><button id="vMap" aria-pressed="false">Bản đồ</button></div></header>
+<div id="stage"><canvas id="c" aria-label="Cảnh xem thử vong đang chọn"></canvas><div id="flash"></div>
+<section id="card"><h2 id="name"></h2><span id="kind"><i></i><span></span></span><div id="steps"></div><p id="line"></p><button id="go">Gọi ra thử</button></section>
+<div id="plan"></div></div>
+<nav id="cast" aria-label="Bộ sưu tập"></nav>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script>
+{
+const T=THREE,PI=Math.PI,$=s=>document.querySelector(s);
+const cl=x=>Math.max(0,Math.min(1,x)),mix=(a,b,k)=>a+(b-a)*k,sm=(t,a,b)=>{const k=cl((t-a)/(b-a));return k*k*(3-2*k)};
+const hue=c=>new T.Color(c).convertSRGBToLinear();
+
+// ---- soft-edged blocks, the look already approved for the island
+const geos={};
+function soft(w,h,d){const key=w+'|'+h+'|'+d;if(geos[key])return geos[key];const r=Math.min(.08,Math.min(w,h,d)*.3),g=new T.BoxGeometry(w,h,d,4,4,4),p=g.attributes.position,v=new T.Vector3(),c=new T.Vector3(),half=[w/2,h/2,d/2];
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);['x','y','z'].forEach((a,j)=>{const lim=half[j]-r;c[a]=Math.max(-lim,Math.min(lim,v[a]))});v.sub(c).normalize().multiplyScalar(r).add(c);p.setXYZ(i,v.x,v.y,v.z)}
+ g.computeVertexNormals();return geos[key]=g}
+const M=(c,o=1,g=0)=>new T.MeshLambertMaterial({color:hue(c),transparent:o<1,opacity:o,emissive:hue(c),emissiveIntensity:g,depthWrite:o>.6});
+const mats={};const mat=(c,o=1,g=0)=>mats[c+o+g]||(mats[c+o+g]=M(c,o,g));
+const box=(p,c,x,y,z,w,h,d,o=1,g=0)=>{const m=new T.Mesh(soft(w,h,d),mat(c,o,g));m.position.set(x,y,z);m.castShadow=o>.6&&g<.4;m.receiveShadow=true;p.add(m);return m};
+const grp=(p,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+
+// ---- human-shaped spirits: tall, quiet, no cartoon faces
+function figure(p,o){const g=grp(p),k={g};const a=o.a??1,skin=o.skin||'#c9d3d2',robe=o.robe,trim=o.trim||robe;
+ if(!o.noLegs){for(const s of[-1,1])box(g,o.legs||robe,s*.11,.42,0,.17,.84,.2,a)}
+ else for(let i=0;i<5;i++)box(g,robe,0,.14+i*.15,0,.66-i*.045,.17,.42-i*.02,a*(.25+i*.18));
+ box(g,robe,0,.98,0,.46,.5,.28,a);box(g,trim,0,1.19,0,.5,.12,.3,a);box(g,robe,0,.68,0,.54,.3,.32,a);
+ k.arms=[-1,1].map(s=>{const q=grp(g,s*.32,1.2,0);box(q,robe,0,-.24,0,.14,.52,.17,a);box(q,trim,0,-.5,0,.18,.14,.2,a);box(q,skin,0,-.65,0,.09,.2,.11,a);return q});
+ const h=k.head=grp(g,0,1.47,0);box(h,skin,0,0,0,.34,.38,.32,a);
+ if(o.eyes)k.eyes=[-1,1].map(s=>box(h,o.eyes,s*.075,.02,.166,.06,.035,.02,1,1));
+ if(o.hair){box(h,o.hair,0,.19,-.02,.4,.12,.38,a);box(h,o.hair,0,-.16,-.19,.42,.78,.1,a);for(const s of[-1,1])box(h,o.hair,s*.19,-.2,.03,.08,.76,.28,a);if(o.veil)box(h,o.hair,o.veil,-.12,.175,.2,.66,.04,a)}
+ if(o.hat){for(let i=0;i<4;i++)box(h,o.hat,0,.2+i*.07,0,.86-i*.2,.08,.86-i*.2,a)}
+ if(o.scarf){box(h,o.scarf,0,.2,0,.42,.14,.4,a);box(h,o.scarf,0,.02,-.19,.4,.34,.08,a)}
+ if(o.beard){box(h,o.beard,0,-.22,.15,.2,.26,.06,a)}
+ return k}
+const shadow=(p,o={})=>figure(p,{robe:'#181e30',skin:'#181e30',legs:'#181e30',a:.86,eyes:'#cfe3ff',...o});
+
+// ---- places: each spirit is met somewhere of its own
+const stone='#7f8a86',moss='#4c6350',wood='#4a3a30',tile='#7a4038',ochre='#a98a5c',dark='#161c24';
+const lantern=(p,x,z,on=true)=>{box(p,'#2a3038',x,.75,z,.09,1.5,.09);const l=box(p,on?'#ff9a4a':'#3a3f46',x,1.62,z,.28,.34,.28,1,on?.9:0);box(p,'#2a3038',x,1.84,z,.4,.08,.4);return l};
+const roof=(p,x,y,z,w,d)=>{box(p,'#4d2b28',x,y,z,w,.12,d);box(p,tile,x,y+.18,z,w*.82,.26,d*.82);box(p,tile,x,y+.42,z,w*.55,.24,d*.55);box(p,'#4d2b28',x,y+.6,z,w*.5,.1,d*.14);for(const s of[-1,1]){const e=box(p,'#4d2b28',x+s*w*.53,y+.14,z,.34,.11,d*.9);e.rotation.z=s*.5}};
+const water=(p,x,z,w,d)=>box(p,'#1d3a48',x,-.02,z,w,.08,d,1,.12);
+const grave=(p,x,z,s=1)=>{box(p,moss,x,.06,z,.9*s,.14,.55*s);box(p,stone,x,.45*s,z,.66*s,.72*s,.18);box(p,tile,x,.86*s,z,.82*s,.12,.3)};
+const places={
+ ferry:['Bến đò cũ',p=>{water(p,0,-3.4,14,4);for(let i=0;i<7;i++)box(p,wood,.0,.06,-.5-i*.34,1.4,.1,.28);for(const x of[-.75,.75])for(const z of[-.6,-2.7])box(p,wood,x,.4,z,.14,.9,.14);box(p,wood,1.9,.18,-2.6,.9,.3,2);box(p,'#5c4a3a',1.9,.34,-2.6,.7,.06,1.8);for(const[x,z]of[[-2,-2.2],[-2.8,-3.6],[2.9,-4]]){box(p,'#ffd9a0',x,.12,z,.28,.16,.28,1,.9);box(p,'#d4604c',x,.05,z,.44,.06,.44)}lantern(p,-1.3,-.4)}],
+ well:['Giếng cổ',p=>{for(let i=0;i<12;i++){const a=i/12*PI*2;for(let k=0;k<2;k++)box(p,k?stone:moss,Math.cos(a)*.95,.16+k*.28,-2+Math.sin(a)*.95,.5,.3,.5)}water(p,0,-2,1.5,1.5).position.y=.2;for(const s of[-1,1])box(p,wood,s*1.3,1,-2,.16,2,.16);roof(p,0,2.1,-2,3,1.4);box(p,'#8a7a60',0,1.5,-2,.04,.9,.04)}],
+ bell:['Gác chuông',p=>{box(p,stone,0,.14,-3,3.4,.28,2.8);for(const x of[-1.3,1.3])for(const z of[-4,-2])box(p,'#6d3129',x,1.6,z,.22,2.9,.22);box(p,wood,0,3,-3,3,.18,2.4);box(p,'#8f7a48',0,2.3,-3,.75,.9,.75);box(p,'#6e5c34',0,1.82,-3,.95,.14,.95);box(p,wood,0,2.85,-3,.1,.3,.1);roof(p,0,3.25,-3,4,3.2);lantern(p,-2.3,-1.6)}],
+ grove:['Rừng tre',p=>{let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<46;i++){const x=(r()<.5?-1:1)*(1.3+r()*3.6),z=-r()*7,h=3+r()*2;const c=box(p,i%3?'#5f7a48':'#4d663c',x,h/2,z,.1,h,.1);c.rotation.z=(r()-.5)*.12;for(let k=0;k<3;k++)box(p,'#6f8a52',x+(r()-.5)*.6,h-k*.5,z,.5,.06,.16)}lantern(p,-1,-4,false);lantern(p,1,-2,false)}],
+ pavilion:['Đình hoang',p=>{box(p,stone,0,.12,-3,4.4,.24,3);for(const x of[-1.9,-.65,.65,1.9])box(p,'#6d3129',x,1.3,-2,.2,2.2,.2);box(p,ochre,0,1.3,-4.3,4.2,2.2,.2);box(p,dark,0,1.1,-4.18,1.2,1.7,.06);roof(p,0,2.6,-3,5.4,3.6);for(const x of[-1.4,1.4]){box(p,'#e9e2cf',x,.82,-3.4,.34,.7,.14);box(p,'#e9e2cf',x,1.34,-3.4,.24,.28,.2);box(p,'#d4604c',x,.98,-3.31,.36,.1,.04);for(const s of[-1,1])box(p,'#1a1a1a',x+s*.05,1.38,-3.29,.04,.03,.02)}}],
+ bridge:['Cầu đá qua ao sen',p=>{water(p,-3,-2.4,4.4,5.6);water(p,3,-2.4,4.4,5.6);for(let i=0;i<13;i++){const z=.4-i*.45,y=.12+Math.sin(i/12*PI)*.34;box(p,stone,0,y,z,1.6,.16,.44);if(i%3===0)for(const s of[-1,1]){box(p,stone,s*.82,y+.36,z,.14,.7,.14);box(p,'#a9b0a8',s*.82,y+.76,z,.22,.16,.22)}}for(let i=0;i<9;i++){const s=i%2?1:-1,x=s*(1.6+(i*7%5)*.5),z=-.5-(i*3%8)*.55;box(p,'#3f6b4a',x,.04,z,.6,.04,.5);if(i%3===0)box(p,'#e6a8b4',x,.16,z,.2,.18,.2)}}],
+ steles:['Vườn bia cổ',p=>{for(let r=0;r<3;r++)for(const x of[-2.6,-1.3,1.3,2.6])grave(p,x,-1.4-r*1.5,.9+((r+x*3|0)&1)*.2);lantern(p,0,-5)}],
+ banyan:['Gốc đa thắt khăn đỏ',p=>{box(p,'#4a4036',0,1.4,-3.4,1.1,2.8,1);box(p,'#d4604c',0,1.25,-3.4,1.18,.24,1.08);for(let i=0;i<9;i++){const x=(i-4)*.38;box(p,'#3d352d',x,1.6-(i%3)*.2,-3+(i%2)*.3,.06,2.2,.06)}for(let i=0;i<16;i++)box(p,i%2?'#3f5a3e':'#4c6a48',Math.cos(i*2.4)*(1+i%4*.5),3.2+(i%3)*.3,-3.4+Math.sin(i*2.4)*1.2,1.4,.6,1.2);box(p,ochre,1.8,.5,-2.6,.7,.8,.5);roof(p,1.8,1,-2.6,1,.8);box(p,'#ffb45c',1.8,.55,-2.33,.2,.24,.04,1,.9)}],
+ urn:['Đỉnh nhang',p=>{box(p,stone,0,.14,-2.6,2.2,.28,1.6);box(p,'#8f7a48',0,.66,-2.6,1.2,.6,.8);box(p,'#6e5c34',0,1,-2.6,1.4,.12,.95);for(let i=0;i<7;i++){box(p,'#8a4a3a',-.36+i*.12,1.3,-2.6,.025,.5,.025);box(p,'#ffb45c',-.36+i*.12,1.57,-2.6,.04,.05,.04,1,1)}lantern(p,-1.8,-2.2);lantern(p,1.8,-2.2)}]};
+
+// ---- the gestures the player uses, drawn instead of written
+const ico={
+ walk:['Đi tới','<circle cx="14" cy="4" r="2.5"/><path d="M13 8l-3 7 4 3 1 8M10 15l-4 9M13 9l5 5 4 1"/>'],
+ slow:['Đi thật chậm','<circle cx="14" cy="14" r="11"/><circle cx="14" cy="10" r="4"/><path d="M14 16v3"/>'],
+ still:['Đứng yên','<circle cx="14" cy="5" r="3"/><path d="M14 9v10M14 19l-3 7M14 19l3 7M9 12h10"/>'],
+ look:['Ngoái nhìn lại','<path d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14z"/><circle cx="14" cy="14" r="3"/>'],
+ away:['Quay mặt đi','<path d="M3 14s4-7 11-7 11 7 11 7-4 7-11 7S3 14 3 14zM5 24L23 4"/>'],
+ tap:['Chạm vào','<path d="M10 16V7a2 2 0 014 0v7l6 1c2 .4 3 2 2.500 4l-1.500 6h-8l-6-8c1-2 3-1 3-1z"/>'],
+ three:['Ba lần','<path d="M8 6v16M14 6v16M20 6v16"/>'],
+ circle:['Đi vòng quanh','<path d="M23 14a9 9 0 11-3-6.700M21 3v5h-5"/>'],
+ follow:['Đi theo sau','<circle cx="20" cy="7" r="2.500"/><circle cx="8" cy="17" r="2.500"/><path d="M20 10v8M8 20v6M12 14l4-3M16 11h-4M16 11v4"/>'],
+ off:['Tắt đèn','<path d="M9 5h10v12H9zM14 17v9M9 26h10M4 24L24 4"/>'],
+ light:['Thắp đèn','<path d="M9 9h10v10H9zM14 19v7M14 2v3M4 6l3 3M24 6l-3 3"/>'],
+ book:['Đã gặp 8 vong','<path d="M5 5h8l1 2 1-2h8v18h-8l-1 2-1-2H5zM14 7v16"/>']};
+
+// name, startle?, place, gestures, one line, how it is built
+const cast=[
+ ['Áo Trắng',1,'bridge',['walk','away','look'],'Đứng giữa ao. Đi qua cầu, đừng nhìn, rồi ngoái lại: cô ở ngay sau lưng.',p=>figure(p,{robe:'#e8eef0',noLegs:1,hair:'#0d1016',veil:-.04,a:.92}),'behind'],
+ ['Ông Lái Đò',0,'ferry',['tap','still'],'Thả một ngọn hoa đăng rồi đứng đợi. Con đò tự cập bến.',p=>figure(p,{robe:'#4d5560',noLegs:1,hat:'#a8946a',skin:'#8f9a98',beard:'#cfd4d0',a:.85}),'calm'],
+ ['Bóng Mình',1,'steles',['light','still'],'Đứng yên dưới đèn. Bóng của bạn không nằm yên nữa, nó đứng dậy.',p=>shadow(p,{a:.9}),'rise'],
+ ['Người Gác Chuông',0,'bell',['tap','three'],'Gõ chuông đúng ba tiếng. Tiếng thứ tư không phải của bạn.',p=>figure(p,{robe:'#6b4a30',trim:'#b08a4a',skin:'#9aa6a4',scarf:'#3a2a20',beard:'#d8d8d0',a:.8}),'calm'],
+ ['Em Trốn Tìm',0,'steles',['look','tap','three'],'Một bóng nhỏ ló sau bia. Tìm đủ ba chỗ nấp.',p=>{const k=shadow(p,{a:.7});k.g.scale.setScalar(.6);return k},'peek'],
+ ['Người Giấy',1,'pavilion',['walk','away','look'],'Vào đình rồi quay đi. Lúc nhìn lại, người giấy đã đứng sát bên.',p=>{const k=figure(p,{robe:'#e9e2cf',trim:'#d4604c',legs:'#e9e2cf',skin:'#f2ecdc',eyes:'#1a1a1a',a:1});for(const s of[-1,1])box(k.head,'#d4604c',s*.11,-.07,.166,.07,.07,.02);return k},'snap'],
+ ['Bà Hàng Nhang',0,'urn',['tap','still'],'Thắp nhang, đứng chờ khói thẳng. Bà ngồi xuống cạnh đỉnh.',p=>{const k=figure(p,{robe:'#5a4a55',legs:'#2a2630',hat:'#b7a378',skin:'#a9b4b0',a:.82});k.g.rotation.x=.12;return k},'calm'],
+ ['Nón Cao',1,'grove',['off','still'],'Tắt hết đèn trong rừng tre. Bóng đội nón cứ cao dần lên.',p=>shadow(p,{hat:'#181e30'}),'tall'],
+ ['Người Dưới Giếng',1,'well',['walk','tap','look'],'Chạm thành giếng rồi cúi nhìn. Có người trèo lên.',p=>figure(p,{robe:'#24404a',noLegs:1,skin:'#8fb0b4',hair:'#08141a',veil:.02,a:.9}),'climb'],
+ ['Đom Đóm Người',0,'grove',['follow','slow'],'Đi theo đàn đom đóm, chạy là tan. Cuối đường chúng ghép thành người.',p=>{const k=figure(p,{robe:'#c9e070',skin:'#e8f5a0',noLegs:1,a:.34});for(let i=0;i<34;i++)box(k.g,'#e8ff8a',Math.sin(i*2.4)*.34,.2+i*.042,Math.cos(i*3.7)*.2,.045,.045,.045,1,1);return k},'calm'],
+ ['Thầy Đồ',0,'banyan',['circle','three','still'],'Đi ba vòng gốc đa rồi đứng lại. Thầy đang viết trên khoảng không.',p=>{const k=figure(p,{robe:'#2f4a6a',trim:'#c9a35a',legs:'#e9e2cf',scarf:'#16202e',beard:'#e8e8e0',skin:'#b4bdb8',a:.85});box(k.arms[1],'#e9e2cf',0,-.8,.04,.03,.3,.03);return k},'calm'],
+ ['Đám Rước Đèn',0,'bridge',['book','tap','still'],'Gặp đủ tám vong rồi đánh chuông: cả đoàn đi qua cầu, không ai nhìn bạn.',p=>{const k={g:grp(p),arms:[]};for(let i=0;i<5;i++){const f=shadow(k.g,{a:.6,hat:i%2?'#0a0d16':0,eyes:0});f.g.position.set((i%2-.5)*.5,0,-i*.8);box(f.arms[1],'#ff9a4a',.05,-.8,.12,.24,.3,.24,1,1);f.arms[1].rotation.x=-.5;if(!i)k.head=f.head}return k},'parade']];
+
+const gl=new T.WebGLRenderer({canvas:$('#c'),antialias:true,alpha:true});gl.setPixelRatio(Math.min(2,devicePixelRatio||1));gl.outputEncoding=T.sRGBEncoding;gl.shadowMap.enabled=true;
+const scene=new T.Scene();scene.background=hue('#2a3348');scene.fog=new T.Fog(hue('#2a3348'),9,24);
+const cam=new T.PerspectiveCamera(40,1,.1,60);
+const sky=new T.HemisphereLight(hue('#b9cdf0'),hue('#48505c'),.75);scene.add(sky);
+const moon=new T.DirectionalLight(hue('#dfe6ff'),.7);moon.position.set(-4,8,5);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);Object.assign(moon.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(moon);
+const warm=new T.PointLight(hue('#ffb45c'),1.1,9,1.6);warm.position.set(-1.6,2,0);scene.add(warm);
+const rim=new T.PointLight(hue('#8fb4ff'),0,5,1.4);scene.add(rim);
+const ground=new T.Mesh(new T.PlaneGeometry(60,60),mat('#34463c'));ground.rotation.x=-PI/2;ground.position.y=-.08;ground.receiveShadow=true;scene.add(ground);
+
+// the visitor stays the club's own block figure, sharp edges and all
+const me=new T.Group();scene.add(me);{const cube=new T.BoxGeometry(1,1,1),b=(c,x,y,z,w,h,d)=>{const m=new T.Mesh(cube,mat(c));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;me.add(m)};
+ for(const s of[-1,1]){b('#26354f',s*.13,.3,0,.19,.42,.23);b('#f4f6f8',s*.13,.06,-.03,.21,.12,.33);b('#2ba6a4',s*.34,.8,0,.15,.24,.19);b('#e9b48c',s*.34,.57,0,.13,.28,.15)}b('#2ba6a4',0,.82,0,.5,.6,.3);b('#e9b48c',0,1.36,0,.48,.46,.44);b('#5a3428',0,1.62,0,.54,.18,.52);b('#5a3428',0,1.42,.2,.52,.4,.12);b('#e0483e',0,1.5,0,.52,.08,.48)}
+
+let pick=0,set=null,spirit=null,time=0,called=-1,yaw=0;
+function load(i){pick=i;if(set)scene.remove(set);set=new T.Group();scene.add(set);const c=cast[i];places[c[2]][1](set);spirit=c[5](set);called=-1;
+ $('#name').textContent=c[0];$('#kind').dataset.s=c[1];$('#kind span').textContent=(c[1]?'Giật mình':'Lặng lẽ')+', ở '+places[c[2]][0].toLowerCase();
+ $('#steps').innerHTML=c[3].map(k=>`<figure><svg viewBox="0 0 28 28">${ico[k][1]}</svg><figcaption>${ico[k][0]}</figcaption></figure>`).join('<b>›</b>');
+ $('#line').textContent=c[4];[...$('#cast').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i))}
+
+let audio;function sting(hard){try{audio=audio||new AudioContext();const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain();o.type=hard?'sawtooth':'sine';o.frequency.setValueAtTime(hard?190:520,t);o.frequency.exponentialRampToValueAtTime(hard?55:780,t+.7);g.gain.setValueAtTime(hard?.16:.06,t);g.gain.exponentialRampToValueAtTime(.001,t+1);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+1)}catch{}}
+
+// where the spirit stands, waiting and when called
+function move(t){const c=cast[pick],kind=c[6],s=spirit.g,u=called<0?-1:t-called;const bob=Math.sin(t*1.6)*.04;
+ let x=.55,y=bob,z=-1.9,dark=0,face=0,size=kind==='peek'?.6:1,show=1;
+ if(spirit.head)spirit.head.rotation.set(0,Math.sin(t*.5)*.22,Math.sin(t*.37)*.05);
+ if(kind==='peek'){x=.75+Math.sin(t*.9)*.3;z=-1.05}
+ if(kind==='climb'){x=0;z=-2;y=-1.25+bob}
+ if(u>=0&&u<6){const a=sm(u,0,.25),back=sm(u,4.6,5.8);
+  if(kind==='behind'){dark=a*(1-back);if(u>.5){x=mix(.6,x,back);z=mix(.75,z,back);face=0}show=u>.25&&u<.5?0:1}
+  if(kind==='snap'){dark=a*(1-back);const n=u<1?0:u<1.8?1:2;x=mix([.55,-.9,.5][n],x,back);z=mix([-1.9,-1,-.15][n],z,back);if(n===2&&spirit.head)spirit.head.rotation.z=.6*(1-back);show=(u>.85&&u<1)||(u>1.65&&u<1.8)?0:1}
+  if(kind==='rise'){dark=.6*(1-back);const up=sm(u,.5,2.2)*(1-back);size=1+.35*up;s.scale.y=mix(.06,1,up);z=mix(-.6,z,back);x=.7}
+  if(kind==='tall'){dark=a*(1-back);const up=sm(u,.6,3)*(1-back);s.scale.y=1+1.3*up;z=mix(z,-1,up)}
+  if(kind==='climb'){dark=a*(1-back);const up=sm(u,.4,2.4)*(1-back),jump=sm(u,2.6,2.8)*(1-back);y=mix(mix(-1.25,-.2,up),.3,jump);z=mix(-2,-.9,jump);spirit.arms.forEach(q=>q.rotation.x=-2.3*up)}
+  if(kind==='calm'){face=Math.sin(sm(u,.6,1.6)*PI)*0;if(spirit.head)spirit.head.rotation.x=.4*Math.sin(sm(u,1.4,3)*PI);x=mix(x,.3,sm(u,0,2)*(1-back));y+=.1*sm(u,0,2)*(1-back)}
+  if(kind==='peek'){x=mix(1.3,-1.2,sm(u,1,1.4))+2.2*sm(u,2.6,3);z=-1.6;show=(u>.8&&u<1.2)||(u>2.4&&u<2.9)?0:1}
+  if(kind==='parade'){x=mix(-3.4,3.4,u/6);z=-1.9;face=PI/2}
+ }
+ if(!['rise','tall'].includes(kind)||u<0||u>=6)s.scale.setScalar(size);else{s.scale.x=s.scale.z=kind==='rise'?size:1}
+ s.position.set(x,y,z);s.rotation.y=face;rim.position.set(x+.5,2.3,z+1.1);rim.intensity=dark*3.2;s.visible=!!show;
+ sky.intensity=.75*(1-.7*dark);moon.intensity=.7*(1-.65*dark);warm.intensity=1.1*(1-dark*(.6+.4*Math.abs(Math.sin(t*23))));$('#flash').style.opacity=.55+.4*dark;
+ return u>=0&&u<1&&c[1]?Math.sin(u*60)*.05*(1-u):0}
+
+function frame(ms){time=ms/1000;const shake=move(time),a=cam.aspect,far=a<.8?7:5.4;
+ me.position.set(-.7,0,.1);cam.position.set(Math.sin(yaw)*far+shake,2.35+shake,Math.cos(yaw)*far-.6);cam.lookAt(0,a<.8?.55:.8,-1.3);
+ gl.render(scene,cam);requestAnimationFrame(frame)}
+function size(){const w=$('#stage').clientWidth,h=$('#stage').clientHeight;gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=w/h<.8?52:38;if(w/h<.8)cam.setViewOffset(w,h,0,h*.12,w,h);else cam.setViewOffset(w,h,w>700?-110:0,0,w,h);cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe($('#stage'));size();
+
+// portraits for the collection, each spirit shot alone
+{const pics=new T.Scene();pics.add(new T.HemisphereLight(hue('#e8f0ff'),hue('#667088'),1.1));const eye=new T.PerspectiveCamera(30,52/60,.1,30);eye.position.set(0,1.1,4.2);eye.lookAt(0,.95,0);gl.setPixelRatio(1);gl.setSize(156,180,false);gl.setClearColor(0,0);
+ $('#cast').innerHTML=cast.map((c,i)=>{const g=new T.Group();pics.add(g);const k=c[5](g);if(c[6]==='parade')k.g.rotation.y=.9;gl.render(pics,eye);const url=$('#c').toDataURL();pics.remove(g);return `<button type="button" data-s="${c[1]}"><i><img alt="" src="${url}"></i><span>${c[0].split(' ').slice(-2).join(' ')}</span></button>`}).join('');gl.setPixelRatio(Math.min(2,devicePixelRatio||1));size()}
+[...$('#cast').children].forEach((b,i)=>{b.title=cast[i][0];b.onclick=()=>load(i)});
+$('#go').onclick=()=>{called=time;sting(cast[pick][1])};
+let drag=null;$('#c').onpointerdown=e=>drag=e.clientX;addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(drag===null)return;yaw=Math.max(-.6,Math.min(.6,yaw-(e.clientX-drag)*.005));drag=e.clientX});
+
+// ---- the island plan: today's plot, and the deeper yard behind the ancestral house
+const spot=(x,y,label,fresh)=>`<circle cx="${x}" cy="${y}" r="9" fill="${fresh?'#ffb45c':'#9fb3b0'}"/><text x="${x}" y="${y+27}">${label}</text>`;
+$('#plan').innerHTML=`<svg viewBox="0 0 400 560" role="img" aria-label="Bản đồ đảo nghĩa trang sau khi mở rộng">
+<rect x="20" y="14" width="360" height="262" rx="26" fill="#27392f" stroke="#ffb45c" stroke-dasharray="7 6" stroke-width="2"/>
+<rect x="20" y="284" width="360" height="232" rx="26" fill="#2e4136" stroke="#9fb3b0" stroke-width="2"/>
+<path d="M200 560V90M200 205H70M200 205H330M200 90L90 70M200 90L310 70" stroke="#8a8574" stroke-width="9" fill="none" stroke-linecap="round"/>
+<ellipse cx="200" cy="420" rx="42" ry="34" fill="#1d3a48"/><rect x="20" y="24" width="120" height="30" fill="#1d3a48"/>
+<rect x="166" y="296" width="68" height="34" fill="#7a4038"/><rect x="174" y="500" width="52" height="14" fill="#7a4038"/>
+<text x="200" y="348">Nhà thờ tổ</text><text x="200" y="545">Cổng tam quan</text>
+${spot(200,420,'Cầu sen',1)}${spot(312,356,'Gốc đa',0)}${spot(88,356,'Bia cổ',0)}${spot(252,372,'Đỉnh nhang',0)}
+${spot(200,205,'Đình hoang',1)}${spot(70,205,'Rừng tre',1)}${spot(330,205,'Giếng cổ',1)}${spot(310,70,'Gác chuông',1)}${spot(90,70,'Bến đò',1)}
+<text x="200" y="36" style="fill:#ffb45c">Khu sâu (mới)</text></svg>`;
+const view=v=>{document.body.dataset.view=v==='map'?'map':'ghost';$('#cast').toggleAttribute('data-dark',v==='book');for(const[id,k]of[['vGhost','ghost'],['vBook','book'],['vMap','map']])$('#'+id).setAttribute('aria-pressed',k===v)};
+$('#vGhost').onclick=()=>view('ghost');$('#vBook').onclick=()=>view('book');$('#vMap').onclick=()=>view('map');
+load(0);requestAnimationFrame(frame);
+window.demo={load,view,call:s=>{called=time-s}};
+}
+</script></body></html>

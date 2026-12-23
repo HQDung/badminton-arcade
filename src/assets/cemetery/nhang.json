@@ -1,0 +1,131 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.25,
+      0,
+      -0.36000001430511475
+    ],
+    "max": [
+      5.190000057220459,
+      1.5399999618530273,
+      0.36000001430511475
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1456,
+  "materials": [
+    {
+      "name": "body skirt",
+      "color": [
+        0.18,
+        0.165,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body blouse",
+      "color": [
+        0.416,
+        0.29,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms wood",
+      "color": [
+        0.416,
+        0.298,
+        0.204
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms blouse",
+      "color": [
+        0.416,
+        0.29,
+        0.361
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms basket",
+      "color": [
+        0.647,
+        0.518,
+        0.314
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms stick",
+      "color": [
+        0.69,
+        0.235,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms ember",
+      "color": [
+        1,
+        0.541,
+        0.282
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head skin",
+      "color": [
+        0.663,
+        0.698,
+        0.659
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head scarf",
+      "color": [
+        0.549,
+        0.506,
+        0.455
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

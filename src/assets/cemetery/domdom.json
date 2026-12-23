@@ -1,0 +1,91 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.3174999952316284,
+      0.14249999821186066,
+      -0.2175000011920929
+    ],
+    "max": [
+      5.239999771118164,
+      1.9900000095367432,
+      0.2175000011920929
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2512,
+  "materials": [
+    {
+      "name": "body faint",
+      "color": [
+        0.718,
+        0.851,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body glow",
+      "color": [
+        0.902,
+        1,
+        0.549
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms faint",
+      "color": [
+        0.718,
+        0.851,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms glow",
+      "color": [
+        0.902,
+        1,
+        0.549
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head glow",
+      "color": [
+        0.902,
+        1,
+        0.549
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

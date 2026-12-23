@@ -1,12 +1,12 @@
 import type { BlockPattern } from './blockStyle'
+import { cityLighthouse } from './walkmap'
 
 // The east face looks back toward the fishing pier. Heights are relative to sea level.
 export function buildCoastalLight(
   block: (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, pattern: BlockPattern) => void,
   seaY: number,
 ) {
-  const x = -62
-  const z = 17
+  const { x, z } = cityLighthouse
   const stone = '#695e66'
   const cap = '#314151'
   const red = '#df5946'

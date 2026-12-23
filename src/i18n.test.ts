@@ -2,12 +2,12 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { copyFor, defaultLocale, localeNames, localeStorageKey, locales, readLocale, type Copy } from './i18n'
 import { defaults } from './controls'
-import { foodItems, groceryItems, marketItems, phoMenu, questSteps, type NpcId } from './cityGame'
+import { groceryItems, phoMenu, questSteps, type NpcId } from './cityGame'
 import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
 
 const screenSources = import.meta.glob('./*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './CourtPane.tsx', './RoomSheet.tsx', './FiveBoard.tsx', './SkylineRound.tsx', './RaceHud.tsx', './LazyChunk.tsx', './GtaRadar.tsx', './GtaCityMap.tsx', './GtaWheelOverlay.tsx', './GtaStingerHud.tsx', './GtaFeedHud.tsx']
+const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './CourtPane.tsx', './RoomSheet.tsx', './FiveBoard.tsx', './SkylineRound.tsx', './RaceHud.tsx', './LazyChunk.tsx', './SplashScreen.tsx', './GtaRadar.tsx', './CityAtlas.tsx', './GhostBook.tsx', './CemeteryOverlay.tsx', './GtaWheelOverlay.tsx', './GtaStingerHud.tsx', './GtaFeedHud.tsx']
 
 // Paths plus the kind of each value, so a key added to one dictionary cannot
 // be forgotten in the other.
@@ -110,7 +110,7 @@ describe('city content coverage', () => {
   })
 
   it('names every shop item and pho bowl', () => {
-    for (const item of [...groceryItems, ...marketItems, ...foodItems]) {
+    for (const item of groceryItems) {
       expect(copyFor.en.city.items[item.id], item.id).toBeTruthy()
       expect(copyFor.vi.city.items[item.id], item.id).toBeTruthy()
     }

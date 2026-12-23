@@ -1,0 +1,101 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.4699999988079071,
+      0,
+      -0.7900000214576721
+    ],
+    "max": [
+      5.21999979019165,
+      1.059999942779541,
+      1.100000023841858
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1382,
+  "materials": [
+    {
+      "name": "body cloth",
+      "color": [
+        0.173,
+        0.298,
+        0.337
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body skin",
+      "color": [
+        0.561,
+        0.69,
+        0.706
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms skin",
+      "color": [
+        0.561,
+        0.69,
+        0.706
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head skin",
+      "color": [
+        0.561,
+        0.69,
+        0.706
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head hair",
+      "color": [
+        0.043,
+        0.102,
+        0.125
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "head eye",
+      "color": [
+        0.875,
+        0.965,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

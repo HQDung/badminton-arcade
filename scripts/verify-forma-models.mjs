@@ -21,6 +21,7 @@ models.push('race/kart-items')
 models.push('race/kart-racers')
 models.push('concert/singer')
 models.push('concert/stage')
+for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

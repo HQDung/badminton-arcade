@@ -177,9 +177,10 @@ const en = {
     pinProgress: (n: number) => `This pin · ${n} caught`,
     nextBankRight: 'Next · Right bank',
     nextBankLeft: 'Next · Left bank',
-    moonNeedOneMore: 'One more · Catch a different fish',
+    moonNeedOneMore: '1/2 caught · Catch a different fish!',
     moonNeedTwo: 'Catch two fish in the light',
     moonNeedPearl: 'Hook a pearl to light the water',
+    moonLit: 'Lake lit! Catch 2 different fish',
     crescentPrompt: 'Follow the crescent · Circle marks next',
     chestOpen: 'Chest open · Catch the marked fish',
     chestNeedKey: 'Hook a key to open a chest',
@@ -565,9 +566,10 @@ const vi: typeof en = {
     pinProgress: (n: number) => `Ghim này · Đã bắt ${n}`,
     nextBankRight: 'Tiếp · Bờ phải',
     nextBankLeft: 'Tiếp · Bờ trái',
-    moonNeedOneMore: 'Thêm 1 con nữa · Chọn con khác',
+    moonNeedOneMore: 'Đã bắt 1/2 · Bắt con cá khác!',
     moonNeedTwo: 'Bắt 2 cá trong vùng sáng',
     moonNeedPearl: 'Câu ngọc trai để soi sáng nước',
+    moonLit: 'Hồ sáng lên! Bắt 2 cá khác nhau',
     crescentPrompt: 'Theo dấu trăng khuyết · Vòng báo cá tiếp theo',
     chestOpen: 'Rương mở · Bắt con cá có dấu',
     chestNeedKey: 'Câu chìa khóa để mở rương',
@@ -802,4 +804,28 @@ export type FishingCopy = typeof en
 
 export function fishingCopy(locale: Locale): FishingCopy {
   return locale === 'vi' ? vi : en
+}
+
+export function landscapePanelCopy(lang: 'en' | 'vi') {
+  return lang === 'vi'
+    ? {
+        goalLabel: 'Mục tiêu',
+        emptySlot: 'Ô trống',
+        slotItem: 'Vật phẩm',
+        slotReady: 'Sẵn sàng',
+        slotLocked: 'Khóa',
+        shortcutCast: 'Thả / Thu',
+        shortcutUse: 'Dùng',
+        pendingHint: '1 vật phẩm chờ nạp vào ô trống',
+      }
+    : {
+        goalLabel: 'Goal',
+        emptySlot: 'Empty slot',
+        slotItem: 'Item',
+        slotReady: 'Ready',
+        slotLocked: 'Locked',
+        shortcutCast: 'Cast / Reel',
+        shortcutUse: 'Use',
+        pendingHint: '1 power-up queued for next empty slot',
+      }
 }

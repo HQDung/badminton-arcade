@@ -48,7 +48,7 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     expect(kelpLineSlack(240, landed.velocity)).toBe(0)
     run.motion = run.voyage!.until + 180
     expect(sampleKelpCurrent(run, false).velocity).toBeCloseTo(Math.cos(run.motion / 1600))
-    expect(sampleKelpCurrent(pondRun(42, fresh, 62), false)).toEqual({ shift: 0, velocity: 0, visibility: 0 })
+    expect(sampleKelpCurrent(pondRun(42, fresh, 62), false).velocity).toBeLessThan(0)
   })
 
   it('runs a zero-timer Stage 1 practice cast and resets cleanly into the real 35s round', () => {
@@ -414,14 +414,26 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     useTool(bonusRun, bonusPin)
     expect(bonusRun.voyage!.pinTotalMs).toBe(Math.round(pinDuration * 1.25))
 
-    // Stage 26 (Glow Float), 62 (Aurora pin), and 86 (Storm anchor) do not receive ID 30 pinX/pinTotalMs
-    for (const other of [26, 62, 86]) {
-      const otherRun = pondRun(42, fresh, other)
-      const tool = otherRun.fish.find(f => f.tool)!
-      useTool(otherRun, tool)
-      expect(otherRun.voyage!.pinTotalMs).toBeUndefined()
-      expect(otherRun.voyage!.pinX).toBeUndefined()
-    }
+    // Stage 26 (Glow Float) does not receive pinX/pinTotalMs; all Pin stages (30/62/86/106) do when activated
+    const floatRun = pondRun(42, fresh, 26)
+    useTool(floatRun, floatRun.fish.find(f => f.tool)!)
+    expect(floatRun.voyage!.pinTotalMs).toBeUndefined()
+    expect(floatRun.voyage!.pinX).toBeUndefined()
+
+    const auroraRun = pondRun(42, fresh, 62)
+    useTool(auroraRun, auroraRun.fish.find(f => f.tool)!)
+    expect(auroraRun.voyage!.pinTotalMs).toBe(4000)
+    expect(auroraRun.voyage!.pinX).toBeDefined()
+
+    const stormRun = pondRun(42, fresh, 86)
+    stormRun.motion = 0
+    useTool(stormRun, stormRun.fish.find(f => f.tool)!)
+    expect(stormRun.voyage!.pinTotalMs).toBeUndefined()
+    expect(stormRun.voyage!.pinRejectAt).toBe(0)
+    stormRun.motion = 2800
+    useTool(stormRun, stormRun.fish.find(f => f.tool)!)
+    expect(stormRun.voyage!.pinTotalMs).toBe(4000)
+    expect(stormRun.voyage!.pinX).toBeDefined()
 
     // Contact-time credit: hooking seahorse while pin is active still credits even if reeled in after pin expires
     const creditRun = pondRun(42, fresh, 30)
@@ -446,9 +458,10 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     expect(creditRun.voyage!.progress).toBe(1)
     expect(creditRun.lastCatchCredited).toBe(true)
 
-    // Hooking seahorse outside active pin sets lastCatchCredited = false (triggers hookPinFirst + beacon warn flash)
+    // Casting into deep fish layer without active pin deflects hook back without hooking fish or breaking combo
     const missRun = pondRun(42, fresh, 30)
     missRun.started = true
+    missRun.combo = 2
     const missPin = missRun.fish.find(f => f.tool === 'pin')!
     const missSeahorse = missRun.fish.find(f => f.species === 'Seahorse')!
     missPin.readyAt = 99999
@@ -463,8 +476,9 @@ describe('Sunset Catch P0/P1/P2 polish', () => {
     missRun.angle = 0
     castFishing(missRun)
     stepFishing(missRun, 2500)
-    expect(missRun.feedback).toBe('minnow')
+    expect(missRun.voyage!.pinDeflectAt).toBeDefined()
     expect(missRun.voyage!.progress).toBe(0)
+    expect(missRun.combo).toBe(2)
     expect(missRun.lastCatchCredited).toBe(false)
   })
 })

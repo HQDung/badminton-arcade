@@ -1,0 +1,221 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.49000000953674316,
+      0,
+      -1.225000023841858
+    ],
+    "max": [
+      23.100000381469727,
+      1.774999976158142,
+      0.5224999785423279
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2228,
+  "materials": [
+    {
+      "name": "body skin",
+      "color": [
+        0.949,
+        0.812,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body shade",
+      "color": [
+        0.839,
+        0.651,
+        0.251
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "arms skin",
+      "color": [
+        0.949,
+        0.812,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "jaw skin",
+      "color": [
+        0.949,
+        0.812,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "mouth mouth",
+      "color": [
+        0.49,
+        0.153,
+        0.251
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "mouth tooth",
+      "color": [
+        1,
+        0.98,
+        0.941
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top skin",
+      "color": [
+        0.949,
+        0.812,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top blush",
+      "color": [
+        1,
+        0.612,
+        0.612
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "mouthtop mouth",
+      "color": [
+        0.49,
+        0.153,
+        0.251
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "mouthtop tooth",
+      "color": [
+        1,
+        0.98,
+        0.941
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes ink",
+      "color": [
+        0.09,
+        0.133,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "eyes shine",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "smile ink",
+      "color": [
+        0.09,
+        0.133,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top stem",
+      "color": [
+        0.373,
+        0.694,
+        0.518
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "top leaf",
+      "color": [
+        0.498,
+        0.827,
+        0.624
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "disguise earth",
+      "color": [
+        0.659,
+        0.482,
+        0.333
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "disguise peek",
+      "color": [
+        1,
+        0.965,
+        0.863
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "disguise ink",
+      "color": [
+        0.09,
+        0.133,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

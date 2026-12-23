@@ -19,8 +19,10 @@ export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, tim
     ctx.fillRect(x - 5, y + flap, 6, 3)
     ctx.fillRect(x + 6, y + flap, 6, 3)
   }
-  const cheering = !reduced && ((jokeAge >= 0 && jokeAge < 640 &&
-    (run.feedback === 'gold' || run.feedback === 'minnow' || run.feedback === 'puffer')) ||
+  const creditedCatch = Boolean(run.awarded > 0 && run.lastCatchCredited) ||
+    (run.phase === 'aim' && run.lastCatchCredited && run.feedback === 'practice') ||
+    run.feedback === 'gold' || run.feedback === 'minnow' || run.feedback === 'puffer'
+  const cheering = !reduced && ((jokeAge >= 0 && jokeAge < 640 && creditedCatch) ||
     ((run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) && jokeAge >= 0 && jokeAge < 1400))
   // The pier cat watches the line and jumps when a fish lands.
   // The larger rigs move the angler to the left. Keep the cat by the pier post.

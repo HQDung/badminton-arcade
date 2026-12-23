@@ -27,7 +27,7 @@ import type { HotParticle } from './voxelParticles.hot'
 import { computeJoystick, joystickWorldMove } from './joystick'
 import { lilacGrip, readGrip, trailPaletteForGrip } from './grip'
 import { aimGiantShuttle } from './giantShuttle.hot'
-import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { cameraBlend, presentationAge, smoothStep } from './highlight'
 import { strokePhases } from './stroke'
@@ -44,11 +44,11 @@ import {
 } from './grandPrix'
 import type { TrackPoint } from './grandPrix'
 import {
-  advanceQuest, beatFinished, beatTap, buyItem, canAfford, claimStampReward, collectStamp, createWallet,
-  currentQuestStep, earn, fishRingProgress, fishZone, groceryItems, hasStamp, harvestAllowed, harvestCooldownMs,
+  advanceQuest, buyItem, canAfford, claimStampReward, collectStamp, createWallet,
+  currentQuestStep, earn, groceryItems, hasStamp,
   itemName, localDay, newQuest, newStampBook, npcLine, onboardedStorageKey, parseStampBook, questChipText,
-  questProgress, questSteps, randomWish, readOnboardStep, resetQuestIfNewDay, serializeStampBook, smashTap, spend,
-  stageBeats, stageMaxReward, stampIds, stampRewardXu, stampsComplete, stampsStorageKey, vegetableReward, walletDelta,
+  questProgress, questSteps, randomWish, readOnboardStep, resetQuestIfNewDay, serializeStampBook, spend,
+  stampIds, stampRewardXu, stampsComplete, stampsStorageKey, walletDelta,
 } from './cityGame'
 import type { NpcId } from './cityGame'
 import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop, walkPastStops } from './cityMap'
@@ -107,7 +107,7 @@ import {
   areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
 } from './adventure'
 import { createFishingStore } from './fishingSave'
-import { cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
+import { cityArrival, cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
 import type { CityStop } from './walkmap'
 
 // Same LCG family as makeFeeds, so every seeded run is reproducible.
@@ -1263,70 +1263,23 @@ describe('implicit invariants — Binh Minh City pure rules (src/cityGame.ts)', 
     expect(localDay(new Date(2026, 0, 5))).toBe('2026-01-05')
   })
 
-  it('clamps the timing ring, rewards only zone taps and cooldown harvests, and keeps text pools finite (CG9–CG13)', () => {
-    expect(fishZone.start).toBeLessThan(fishZone.end)
-    expect(fishZone.start).toBeGreaterThanOrEqual(0)
-    expect(fishZone.end).toBeLessThanOrEqual(1)
-    let previous = -1
-    for (let elapsed = 0; elapsed <= 2000; elapsed += 20) {
-      const progress = fishRingProgress(elapsed)
-      expect(progress).toBeGreaterThanOrEqual(0)
-      expect(progress).toBeLessThanOrEqual(1)
-      expect(progress).toBeGreaterThanOrEqual(previous)
-      previous = progress
-    }
-    expect(fishRingProgress(-100)).toBe(0)
-    expect(fishRingProgress(99999)).toBe(1)
-    expect(fishRingProgress(500, 1000)).toBe(0.5)
-    const inside = (fishZone.start + fishZone.end) / 2
+  it('keeps text pools finite (CG9–CG13)', () => {
     for (const locale of locales) {
       const text = copyFor[locale]
-      for (const progress of [-0.1, fishZone.start - 0.001, fishZone.end + 0.001, 2, NaN]) {
-        expect(smashTap(progress, 4, text)).toEqual({ hit: false, line: text.city.smashMiss })
-        expect(beatTap(progress, 0, 4, text)).toMatchObject({ hit: false, reward: 0 })
-      }
-      for (let seed = -5; seed <= 20; seed++) {
-        const smashed = smashTap(inside, seed, text)
-        expect(smashed.hit).toBe(true)
-        expect(text.city.smash).toContain(smashed.line)
-        for (let hits = 0; hits <= 8; hits++) {
-          const beat = beatTap(inside, hits, seed, text)
-          expect(beat.hit).toBe(true)
-          expect(text.city.crowd).toContain(beat.line)
-          expect(beat.reward).toBe(hits < stageMaxReward ? 1 : 0)
-        }
-        expect(smashTap(fishZone.start, seed, text).hit).toBe(true)
-        expect(smashTap(fishZone.end, seed, text).hit).toBe(true)
-      }
-      for (let hits = 0; hits <= stageBeats; hits++) {
-        const finished = beatFinished(hits, text)
-        expect(finished.total).toBe(hits)
-        expect(finished.text).toBe(text.city.beats(hits, stageBeats))
-      }
       for (const npc of Object.keys(text.city.npc) as NpcId[]) {
         for (let turn = -3; turn <= 8; turn++) expect(text.city.npc[npc].lines).toContain(npcLine(npc, turn, text))
       }
       for (let seed = -4; seed <= 20; seed++) expect(text.city.wishes).toContain(randomWish(seed, text))
     }
-    expect(harvestAllowed(0, harvestCooldownMs - 1)).toBe(false)
-    expect(harvestAllowed(0, harvestCooldownMs)).toBe(true)
-    expect(harvestAllowed(1000, 900)).toBe(false)
-    expect(harvestAllowed(0, 3000, 3000)).toBe(true)
-    expect(harvestAllowed(0, 2999.9, 3000)).toBe(false)
   })
 
   it('counterexample: fractional price splits canAfford and spend; non-finite seeds return undefined lines; out-of-range counts lie (C11, C12)', () => {
     const wallet = { xu: 4 }
     expect(canAfford(wallet, 4.9)).toBe(false)
     expect(spend(wallet, 4.9)).toEqual({ wallet: { xu: 0 }, ok: true })
-    expect(beatFinished(10, copyFor.en)).toEqual({ total: stageMaxReward, text: `10/${stageBeats} beats` })
-    expect(beatFinished(10, copyFor.vi)).toEqual({ total: stageMaxReward, text: `10/${stageBeats} nhịp` })
     expect(questProgress({ step: 99, done: false, day: '2026-12-15' })).toBe('✓'.repeat(questSteps.length))
-    expect(fishRingProgress(0, 0)).toBeNaN()
     expect(createWallet(NaN).xu).toBeNaN()
     for (const text of [copyFor.en, copyFor.vi]) {
-      expect(smashTap((fishZone.start + fishZone.end) / 2, NaN, text)).toEqual({ hit: true, line: undefined })
-      expect(beatTap((fishZone.start + fishZone.end) / 2, 0, NaN, text).line).toBeUndefined()
       expect(npcLine('anh-ti', NaN, text)).toBeUndefined()
       expect(randomWish(NaN, text)).toBeUndefined()
     }
@@ -2442,7 +2395,7 @@ describe('implicit invariants — input, camera gates and animation helpers', ()
       const dx = (random() - 0.5) * 30
       const dz = (random() - 0.5) * 30
       const height = random() * 6
-      for (const value of [plazaGateCameraHeight(x, z, dx, dz, height), festivalGateCameraHeight(x, z, dx, dz, height)]) {
+      for (const value of [plazaGateCameraHeight(x, z, dx, dz, height)]) {
         expect(Number.isFinite(value)).toBe(true)
         expect(value).toBeGreaterThanOrEqual(Math.min(height, 2.15) - 1e-9)
         expect(value).toBeLessThanOrEqual(height + 1e-9)
@@ -3429,7 +3382,9 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
       expect(row.distance).toBeGreaterThanOrEqual(0)
       expect(row.mark).toBe(marks[row.stop])
       expect(row.walkPast).toBe(walkPastStops.includes(row.stop))
-      expect(cityMapDistance({ x: row.x + 3, z: row.z + 4 }, row.stop)).toBe(5)
+      // Measured to where the map walks a visitor, which for the cemetery is its bridge.
+      const end = cityArrival(row.stop)
+      expect(cityMapDistance({ x: end.x + 3, z: end.z + 4 }, row.stop)).toBe(5)
     }
     expect(cityMapDistance({ x: 0, z: 0 }, 'pho')).toBe(Math.round(Math.hypot(cityStops.pho.x, cityStops.pho.z)))
     expect(cityMapDistance({ x: cityStops.pho.x, z: cityStops.pho.z }, 'pho')).toBe(0)
@@ -3479,11 +3434,13 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(questTargetStop(negative)).toBeUndefined()
   })
 
-  it('gives the 20 shop, activity and NPC stops their own pill and leaves exactly three stops to the App (CS1)', () => {
+  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery, and leaves exactly three stops to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
-    const listed = [...shopStops, ...activityStops, ...npcStops]
+    // In the cemetery the things themselves are touched, so no pill goes there.
+    const cemeteryStop: CityStop = 'nghia-trang'
+    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop]
     expect(new Set(listed).size).toBe(listed.length)
-    expect(listed).toHaveLength(20)
+    expect(listed).toHaveLength(16)
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
@@ -3774,9 +3731,9 @@ describe('implicit invariants — post-pin character appearance rules (src/chara
 
 
 describe('implicit invariants — post-pin stamp book, onboarding and city copy (src/cityGame.ts)', () => {
-  it('collects each of the 8 stamps once in canonical order and pays the full-book reward exactly once (CG14)', () => {
-    expect(stampIds).toHaveLength(8)
-    expect(new Set(stampIds).size).toBe(8)
+  it('collects each of the 7 stamps once in canonical order and pays the full-book reward exactly once (CG14)', () => {
+    expect(stampIds).toHaveLength(7)
+    expect(new Set(stampIds).size).toBe(7)
     expect(stampRewardXu).toBe(50)
     expect(stampsStorageKey).toBe('badminton-arcade.stamps')
     let book = newStampBook()
@@ -3844,40 +3801,12 @@ describe('implicit invariants — post-pin stamp book, onboarding and city copy 
       expect(questChipText(state, copyFor.vi)).toBe(copyFor.vi.city.quests[questSteps[step].id])
       expect(questChipText(state, copyFor.en)).not.toBe('')
     }
-    expect(questChipText({ step: 8, done: true, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questDone)
+    expect(questChipText({ step: questSteps.length, done: true, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questDone)
     expect(questChipText({ step: 99, done: false, day: 'x' }, copyFor.en)).toBe(copyFor.en.city.questIdle)
     expect(questChipText({ step: 99, done: false, day: 'x' }, copyFor.vi)).toBe(copyFor.vi.city.questIdle)
   })
 
-  it('keeps the timing ring within [0, 1], the smash and beat taps in their zone and the harvest cooldown inclusive (CG9–CG13 refresh)', () => {
-    for (const [elapsed, duration] of [[0, 1600], [400, 1600], [880, 1600], [1280, 1600], [1600, 1600], [4000, 1600], [-50, 1600], [NaN, 1600]] as const) {
-      const progress = fishRingProgress(elapsed, duration)
-      if (Number.isNaN(elapsed)) expect(Number.isNaN(progress)).toBe(true)
-      else {
-        expect(progress).toBeGreaterThanOrEqual(0)
-        expect(progress).toBeLessThanOrEqual(1)
-      }
-      if (!Number.isNaN(elapsed)) {
-        const hit = smashTap(progress, 1, copyFor.en)
-        expect(hit.hit).toBe(progress >= fishZone.start && progress <= fishZone.end)
-        expect(hit.line.length).toBeGreaterThan(0)
-        const beat = beatTap(progress, 0, 0, copyFor.en)
-        expect(beat.hit).toBe(hit.hit)
-        expect(beat.reward).toBe(beat.hit ? 1 : 0)
-        expect(beat.line.length).toBeGreaterThan(0)
-      }
-    }
-    expect(smashTap(fishZone.start, 0, copyFor.vi).hit).toBe(true)
-    expect(smashTap(fishZone.end, 0, copyFor.vi).hit).toBe(true)
-    expect(beatTap(fishZone.start, stageBeats, 0, copyFor.en)).toMatchObject({ hit: true, reward: 0 })
-    expect(beatTap(fishZone.start, stageBeats - 1, 0, copyFor.en)).toMatchObject({ hit: true, reward: 1 })
-    expect(beatFinished(3, copyFor.en)).toEqual({ total: 3, text: copyFor.en.city.beats(3, stageBeats) })
-    expect(beatFinished(12, copyFor.en)).toEqual({ total: stageBeats, text: copyFor.en.city.beats(12, stageBeats) })
-    expect(harvestCooldownMs).toBe(5000)
-    expect(harvestAllowed(1000, 1000 + harvestCooldownMs)).toBe(true)
-    expect(harvestAllowed(1000, 1000 + harvestCooldownMs - 1)).toBe(false)
-    expect(harvestAllowed(1000, 500)).toBe(false)
-    expect(vegetableReward).toBeGreaterThan(0)
+  it('keeps NPC lines undefined for a non-finite turn (CG9–CG13 refresh)', () => {
     // Pin: non-finite seeds and turns index the text pool with NaN and return undefined.
     expect(npcLine('anh-ti', Number.NaN)).toBeUndefined()
     expect(randomWish(Number.NaN)).toBeUndefined()

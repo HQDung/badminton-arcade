@@ -61,16 +61,17 @@ export function gear(count: number, skin = 0) {
 }
 export type Gear = ReturnType<typeof gear>
 
-export function nextRod(pond: readonly number[], count: number) {
+export function nextRod(pond: readonly number[], count: number, lang: 'en' | 'vi' = 'en') {
   const i = rodRequirements.findIndex(n => n > count)
-  if (i < 0) return 'All Adventure styles unlocked'
+  if (i < 0) return lang === 'vi' ? 'Đã mở toàn bộ cần Phiêu lưu' : 'All Adventure styles unlocked'
   const needed = rodRequirements[i]
   const remaining = rewardStages.filter(id => !pond[id - 1])
-  if (!remaining.length) return `${rods[i]} · ${count}/${needed} reward stages`
+  const unit = lang === 'vi' ? 'màn thưởng' : 'reward stages'
+  const base = `${rods[i]} · ${count}/${needed} ${unit}`
+  if (!remaining.length) return base
   const target = remaining[Math.min(remaining.length - 1, Math.max(0, needed - 1 - count))]
   const stageNum = stageNumber(target)
-  const base = `${rods[i]} · ${count}/${needed} reward stages`
-  return stageNum > 0 ? `${base} · Stage ${stageNum}` : base
+  return stageNum > 0 ? `${base} · ${lang === 'vi' ? 'Màn' : 'Stage'} ${stageNum}` : base
 }
 
 // Legacy rewards and out-of-order badges must use the same count as gear().

@@ -1,16 +1,11 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
 import { questTargetStop } from './cityMap'
+import { placeInk } from './cityPlaceArt'
+import { places } from './cityPlaces'
+import { cityGround, type Ground, type GroundKind } from './cityGround'
 import {
-  CITY_ARENA_ELLIPSE,
-  CITY_COURT_PIN,
-  CITY_FISHING_PIN,
-  CITY_MAP_BUILDINGS,
-  CITY_MAP_LANDMARKS,
-  CITY_MAP_ROADS,
-  CITY_STOP_LIST,
   cityStopPoint,
-  cityStopZone,
   resolveCityGpsRoute,
   playerHeadingDeg,
   projectGrandPrixTrack,
@@ -20,7 +15,6 @@ import {
   radarNorthMarker,
   radarPlayerChevronDeg,
   radarWorldRotationDeg,
-  zoneBlipColor,
   type RadarPose,
 } from './gtaMap'
 import type { Copy } from './i18n'
@@ -39,6 +33,28 @@ function angleDiffDeg(a: number, b: number): number {
   return Math.min(diff, 360 - diff)
 }
 
+// The same ground, lots and living sea as the city map, drawn small.
+const groundTint: Record<GroundKind, string> = {
+  paving: '#e3dad4', street: '#6a6470', play: '#f6cdbf', shopping: '#f6dfa6', care: '#d9cdf0', living: '#c6d5f2', seaside: '#b4dba0', beach: '#f7e4b4', free: '#eee8e2',
+  grass: '#a5d391', water: '#63c3d1', deck: '#c49a70',
+  night: '#3d6153', nightWalk: '#86988c', thicket: '#27463c', arena: '#dd7a63', stands: '#fbf6f0', building: '#cbbfb8', home: '#d98a78',
+  house: '#c98c78', roof: '#c98c78', shop: '#cf9a5c', ship: '#c79a6c', stone: '#9fb0a6',
+}
+const radarPolygon = ({ kind, shape }: Ground, paint = `fill="${groundTint[kind]}"`) => `<polygon points="${shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ')}" ${paint}/>`
+const shore = cityGround.filter(({ kind }) => kind === 'paving' || kind === 'night')
+const radarBoat = (x: number, z: number, sail: string, late: number) => `<g transform="translate(${x} ${z})"><g class="gta-radar-sail" style="animation-delay:-${late}s"><path d="M-7 3Q-14 5-18 9M-7-3Q-14-5-18-9" fill="none" stroke="#fff" stroke-width=".8" opacity=".6"/><path d="M-7-3H4L9 0 4 3H-7Z" fill="#fff8ea" stroke="#7a4a2c" stroke-width=".8"/><path d="M-3-2.2L3 0-3 2.2Z" fill="${sail}"/></g></g>`
+const radarFish = (x: number, z: number, color: string, late: number) => `<g transform="translate(${x} ${z})"><g class="gta-radar-fish" style="animation-delay:-${late}s"><path d="M5 0Q1-3.4-3 0-0.0 3.4 5 0Z" fill="${color}"/><path d="M-2 0L-6-2.4V2.4Z" fill="${color}"/></g></g>`
+const radarWave = (x: number, z: number, late: number) => `<path class="gta-radar-wave" style="animation-delay:-${late}s" d="M${x} ${z}q2.5-3 5 0t5 0" fill="none" stroke="#fff" stroke-width="1"/>`
+// Built once: the group is moved as a whole, so its animations never restart.
+const radarWorld = shore.map((piece) => radarPolygon(piece, 'fill="#8fe6df" stroke="#8fe6df" stroke-width="11" stroke-linejoin="round" opacity=".55"')).join('')
+  + shore.map((piece) => radarPolygon(piece, 'fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"')).join('')
+  + cityGround.map((piece) => radarPolygon(piece)).join('')
+  + ([[-28, 60], [-10, 58], [20, 56], [-28, -8], [-60, -24], [-80, -40], [-95, -20], [-45, -45], [-60, 92], [-100, 92], [-140, 94], [-184, 60], [-186, 10], [-186, -40], [46, 10], [44, 50], [-31, 14], [-30, 46]] as const).map(([x, z], i) => radarWave(x, z, (i * 0.7) % 4)).join('')
+  + radarBoat(-30, 74, '#e0573f', 0) + radarBoat(-70, -30, '#f0b840', 5)
+  + radarFish(-30.5, 18, '#ffb27a', 0) + radarFish(-50, -18, '#ffb27a', 1) + radarFish(-60, 86, '#ffe08a', 2)
+
+const radarWorldMarkup = { __html: radarWorld }
+
 export function GtaCityRadar({
   getPose,
   quest,
@@ -48,6 +64,8 @@ export function GtaCityRadar({
   expanded = false,
   onToggleExpand,
   onOpenMap,
+  haunted = false,
+  getBlip,
   text,
 }: {
   getPose: () => RadarPose
@@ -58,8 +76,21 @@ export function GtaCityRadar({
   expanded?: boolean
   onToggleExpand?: () => void
   onOpenMap: () => void
+  /** In the cemetery the radar shows only the visitor, and what is near them. */
+  haunted?: boolean
+  /** Something close by, in metres from the visitor; drawn as a red dot. */
+  getBlip?: () => Point | null
   text: Copy
 }) {
+  const [blip, setBlip] = useState<Point | null>(null)
+  useEffect(() => {
+    if (!haunted || !getBlip) { setBlip(null); return }
+    const id = window.setInterval(() => {
+      const next = getBlip()
+      setBlip((prev) => prev?.x === next?.x && prev?.z === next?.z ? prev : next)
+    }, 120)
+    return () => window.clearInterval(id)
+  }, [haunted, getBlip])
   const [pose, setPose] = useState<RadarPose>(() => getPose())
   const fovGradId = useId()
 
@@ -135,35 +166,9 @@ export function GtaCityRadar({
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <rect x="0" y="0" width={w} height={h} fill="#142b3e" />
+            <rect x="0" y="0" width={w} height={h} fill="#3ba3bd" />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
-              {CITY_MAP_LANDMARKS.map((rect, i) => (
-                <rect key={`l-${i}`} x={rect.x0} y={rect.z0} width={rect.x1 - rect.x0} height={rect.z1 - rect.z0} fill="#283440" />
-              ))}
-              {CITY_MAP_ROADS.map((rect, i) => (
-                <rect key={`r-${i}`} x={rect.x0} y={rect.z0} width={rect.x1 - rect.x0} height={rect.z1 - rect.z0} fill="#5b6d7f" />
-              ))}
-              {CITY_MAP_BUILDINGS.map((rect, i) => (
-                <rect
-                  key={`b-${i}`}
-                  x={rect.x0}
-                  y={rect.z0}
-                  width={rect.x1 - rect.x0}
-                  height={rect.z1 - rect.z0}
-                  fill="#1b242d"
-                  stroke="#425263"
-                  strokeWidth={0.55 / scale}
-                />
-              ))}
-              <ellipse
-                cx={CITY_ARENA_ELLIPSE.x}
-                cy={CITY_ARENA_ELLIPSE.z}
-                rx={CITY_ARENA_ELLIPSE.rx}
-                ry={CITY_ARENA_ELLIPSE.rz}
-                fill="#324150"
-                stroke="#7e94a8"
-                strokeWidth={0.95 / scale}
-              />
+              <g dangerouslySetInnerHTML={radarWorldMarkup} />
               {gpsPoints && (
                 <g className="gta-radar-gps">
                   <polyline
@@ -184,23 +189,9 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
-              {CITY_STOP_LIST.map((stop) => {
-                if (stop === targetStop && !isTripRoute) return null
-                const pt = cityStopPoint(stop)
-                return (
-                  <circle
-                    key={stop}
-                    cx={pt.x}
-                    cy={pt.z}
-                    r={2.1 / scale}
-                    fill={zoneBlipColor(cityStopZone(stop))}
-                    stroke="#090d12"
-                    strokeWidth={0.65 / scale}
-                  />
-                )
-              })}
-              <circle cx={CITY_COURT_PIN.x} cy={CITY_COURT_PIN.z} r={2.6 / scale} fill="#4fa8e8" stroke="#090d12" strokeWidth={0.75 / scale} />
-              <circle cx={CITY_FISHING_PIN.x} cy={CITY_FISHING_PIN.z} r={2.3 / scale} fill="#7ad0ff" stroke="#090d12" strokeWidth={0.75 / scale} />
+              {places.map(({ id, at }) => (
+                <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />
+              ))}
             </g>
 
             {/* Camera field-of-view cone pointing straight ahead (up) */}
@@ -228,6 +219,13 @@ export function GtaCityRadar({
                 />
               </g>
             )}
+
+            {blip && (() => {
+              const at = projectRadarPoint({ x: pose.x + blip.x, z: pose.z + blip.z }, pose, pose.cameraYaw, w, h, scale)
+              const x = Math.max(6, Math.min(w - 6, at.x))
+              const y = Math.max(6, Math.min(h - 6, at.y))
+              return <rect className="gta-radar-blip" x={x - 4} y={y - 4} width="8" height="8" fill="#e05252" />
+            })()}
 
             {/* Rotating North compass badge pinned to the radar perimeter */}
             <g className="gta-radar-north" transform={`translate(${north.x.toFixed(1)}, ${north.y.toFixed(1)})`}>

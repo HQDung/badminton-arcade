@@ -2,7 +2,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from './loadGlb'
-import { boostLanternMaterials } from './sunsetSky'
+import { boostLanternMaterials } from './lanternGlow'
 import { balconyOffset, plaza, scenery, type Point, type Rect } from './walkmap'
 
 const center = ({ x0, x1, z0, z1 }: Rect) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 })
@@ -91,7 +91,8 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     ...center(rect),
     height: 0.78,
     lift: 0.16,
-    turn: index < 2 ? Math.PI / 2 : 0,
+    // Only the second bed runs along the way in; the first lies beside the street from the bridge.
+    turn: index === 1 ? Math.PI / 2 : 0,
   }))
 
   const results = await Promise.allSettled([
