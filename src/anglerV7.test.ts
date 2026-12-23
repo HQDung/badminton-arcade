@@ -11,6 +11,14 @@ it('selects idle, bite, struggle, advantage, miss and celebration poses', () => 
   run.feedbackAt = run.motion
   expect(anglerV7Pose(run)).toBe(4)
   run.phase = 'celebrate'
+  run.feedback = 'whale'
+  run.bossLanded = true
+  expect(anglerV7Pose(run)).toBe(0)
+  expect(anglerV7Pose(run, true)).toBe(0)
+  run.phase = 'aim'
+  run.feedback = 'minnow'
+  run.lastCatchCredited = true
+  run.awarded = 10
   expect(anglerV7Pose(run)).toBe(5)
 })
 it('stops independent limb motion under reduced motion', async () => {
@@ -76,4 +84,21 @@ it('replaces only the illustrated catch, retaining the raised hand and fallback 
  expect(empty).toContain('id="arm-lift"')
  expect(empty).toContain('M224 90H219L209 80H203V86H209L218 98H224Z')
  expect(fallback).not.toContain('M196 72h3v4h-3z')
+})
+
+it('shows furrowed brow, clenched teeth, bent knees lean, and two-handed rod grip in heavy pull', async () => {
+ const { readFile } = await import('node:fs/promises')
+ const body2 = await readFile(new URL('./assets/fishing/voxel/angler-v7-2-0.svg', import.meta.url), 'utf8')
+ const arm2 = await readFile(new URL('./assets/fishing/voxel/angler-v7-2-1.svg', import.meta.url), 'utf8')
+ const arm3 = await readFile(new URL('./assets/fishing/voxel/angler-v7-3-1.svg', import.meta.url), 'utf8')
+ expect(body2).toContain('scale(0.96 0.85)')
+ expect(body2).toContain('rotate(-14 238 110)')
+ expect(body2).toContain('fill="#ffffff"')
+ expect(body2).toContain('M244 72l5 2M252 72l-2 2')
+ expect(arm2).toContain('M227 92 L242 92 L258 92')
+ expect(arm2).not.toContain('M225 90')
+ expect(arm2).toContain('x="255" y="89"')
+ expect(arm2).toContain('x="261" y="90"')
+ expect(arm3).toContain('x="254" y="89"')
+ expect(arm3).toContain('x="261" y="90"')
 })

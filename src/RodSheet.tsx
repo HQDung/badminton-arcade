@@ -73,7 +73,7 @@ export function RodSheet({ badges, equipped, atlas, stage, close, apply, image, 
       {nextIdx >= 0 ? copy.rods.nextUnlock(rods[nextIdx], nextStage) : copy.rods.allUnlocked}
     </small>
     <footer>
-      <small>{activeInfo.role} · {nextRod(badges, equipped.count)}</small>
+      <small>{activeInfo.role} · {nextRod(badges, equipped.count, locale)}</small>
       <button className="primary" onClick={() => apply(skin)}>{copy.buttons.equip}</button>
     </footer>
   </dialog>

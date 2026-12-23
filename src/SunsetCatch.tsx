@@ -106,7 +106,7 @@ const loadCurios = () => fishingStore.read().curios
 const loadPhotos = () => fishingStore.read().photos
 const kinds = ['minnow', 'puffer', 'gold'] as const
 
-function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
+function ResultPoints({ score, reduced, locale = 'en' }: { score: number; reduced: boolean; locale?: 'en' | 'vi' }) {
   const [points, setPoints] = useState(reduced ? score : 0)
   useEffect(() => {
     if (reduced || !score) return
@@ -118,7 +118,7 @@ function ResultPoints({ score, reduced }: { score: number; reduced: boolean }) {
     }, 30)
     return () => clearInterval(timer)
   }, [score, reduced])
-  return <strong className="catch-total" aria-label={score + ' points'}>{points} pts</strong>
+  return <strong className="catch-total" aria-label={score + (locale === 'vi' ? ' điểm' : ' points')}>{points} {locale === 'vi' ? 'điểm' : 'pts'}</strong>
 }
 
 function CoastPortrait({ id }: { id: number }) {
@@ -1319,10 +1319,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         const earned = after.filter((task, i) => task.done && !before[i].done).length
         setReward([
           stageNumber(run.stage) === route.length && run.bossLanded && !badges[run.stage - 1] && 'All ' + areas.length + ' chapters cleared!',
-          run.rareCaught && 'Prism fish +150 pts',
+          run.rareCaught && (activeLocale === 'vi' ? 'Cá lăng kính +150 điểm' : 'Prism fish +150 pts'),
           run.stage && progressRef.current.motor && !run.festival.motor && 'Motor reel unlocked in Arcade',
           run.bossLanded && !badges[run.stage - 1] && (activeLocale === 'vi' ? 'Cúp ' + sunsetText(stage.name, activeLocale) : sunsetText(stage.name, activeLocale) + ' trophy'),
-          earned && (after.every(task => task.done) ? waters[run.spot] + ' mastered!' : '+' + earned + ' route ★'),
+          earned && (after.every(task => task.done) ? sunsetText(waters[run.spot], activeLocale) + (activeLocale === 'vi' ? ' hoàn tất!' : ' mastered!') : '+' + earned + (activeLocale === 'vi' ? ' ★ hành trình' : ' route ★')),
           journal.medals > previousBook.medals && (activeLocale === 'vi' ? 'Đã nhận huy chương ngày!' : 'Daily medal earned!'),
         ].filter(Boolean).join(' · '))
       } else recovery.setFrameHandle(requestAnimationFrame(frame))
@@ -1661,14 +1661,18 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     setView(hud(next))
   }
 
-  const tasks = stage ? [] : objectives(book, day, run.spot)
-  const daily = objectives(book, day)
+  const tasks = stage ? [] : objectives(book, day, run.spot, activeLocale)
+  const daily = objectives(book, day, undefined, activeLocale)
   const goal = tasks.find(task => !task.done)?.text ?? copy.arcade.mastered
   const prismReady = !stage && prismConditionMet(run)
   const prismSpot = !stage && !prismReady ? spots.find(place => spotWeather(run.seed, place) === prismWeatherBySpot[place]) : undefined
+  const activeWeatherName = sunsetText(weatherNames[run.weather], activeLocale)
+  const neededWeatherName = sunsetText(weatherNames[prismWeatherBySpot[run.spot]], activeLocale)
   const weatherHint = stage ? '' : prismReady
-    ? `✦ ${weatherNames[run.weather]} · Prism fish active here!`
-    : `${weatherNames[run.weather]} · Prism needs ${weatherNames[prismWeatherBySpot[run.spot]]}${prismSpot ? ` (active in ${waters[prismSpot]})` : ''}`
+    ? (activeLocale === 'vi' ? `✦ ${activeWeatherName} · Cá lăng kính đang xuất hiện!` : `✦ ${activeWeatherName} · Prism fish active here!`)
+    : (activeLocale === 'vi'
+      ? `${activeWeatherName} · Cá lăng kính cần ${neededWeatherName}${prismSpot ? ` (đang có ở ${sunsetText(waters[prismSpot], activeLocale)})` : ''}`
+      : `${activeWeatherName} · Prism needs ${neededWeatherName}${prismSpot ? ` (active in ${waters[prismSpot]})` : ''}`)
   const stars = stage ? pondStars(run) : fishingStars(view.score)
   const popupActive = catchPopupActive(run.feedbackAt, popupEventRef.current, run.motion, popupStartedRef.current)
   const finalPopup = finalCatchPopupFor(finalPopupRef.current, run, run.feedbackAt, run.phase === 'done' && !!stage && stars > 0, !!stage?.boss)
@@ -2116,7 +2120,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               <progress aria-label={stageGoalText} value={pondCount(run)} max={stage.target} />
             </>}
           </div> : <div className="catch-score">
-            <div>{starRow} {view.shield && <span aria-label={copy.hud.shieldReady}>🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : 'pts'}</div>
+            <div>{starRow} {view.shield && <span aria-label={copy.hud.shieldReady}>🛡️</span>} <b>{view.score}</b> {stars < 3 ? '/ ' + target : (uiLang === 'vi' ? 'điểm' : 'pts')}</div>
             <progress aria-label="Score toward star goal" value={Math.min(view.score, target)} max={target} />
           </div>}
           {view.practice ? <strong className="catch-clock" data-frozen="true" role="timer" aria-label={copy.practice.noTimerAria}>∞</strong>
@@ -2133,7 +2137,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             {orderCount === orderGoal ? copy.arcade.missionComplete : <>
               {run.order !== 'combo' && <i className="catch-icon" />}
               {copy.arcade.missions[run.order]} {orderCount}/{orderGoal}
-            </>} · +{orderBonus} pts
+            </>} · +{orderBonus} {uiLang === 'vi' ? 'điểm' : 'pts'}
           </span>}
         </div>
         )}
@@ -2333,10 +2337,10 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               <b>{catchTypes[kind].points}</b>
             </li>)}
           </ul>
-          <small>{waters[run.spot]} · {goal}</small>
+          <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
           <div className="catch-weather" data-prism={prismReady}>
             <span>{weatherHint}</span>
-            <button className="view-button" type="button" onClick={() => retry(true)}>New weather</button>
+            <button className="view-button" type="button" onClick={() => retry(true)}>{uiLang === 'vi' ? 'Đổi thời tiết' : 'New weather'}</button>
           </div>
           <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>{copy.arcade.dailyTasks(daily.filter(task => task.done).length)}</button>
         </div>}
@@ -2384,9 +2388,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>
         ) : (
         <div className="pond-result">
-          <small>{stage ? copy.hud.stageLeft(stageNumber(run.stage), view.time) : copy.hud.spotLeft(waters[run.spot], view.time)}</small>
+          <small>{stage ? copy.hud.stageLeft(stageNumber(run.stage), view.time) : copy.hud.spotLeft(sunsetText(waters[run.spot], activeLocale), view.time)}</small>
           <h2>{copy.hud.paused}</h2>
-          <strong>{stage ? stageProgress : view.score + ' pts'}</strong>
+          <strong>{stage ? stageProgress : view.score + (uiLang === 'vi' ? ' điểm' : ' pts')}</strong>
           {stage && run.stage === 30 && <p className="pin-stage-rule">{stageTipText}</p>}
           {stage && <details className="catch-details">
             <summary>{copy.hud.tipsAndRods}</summary>
@@ -2449,8 +2453,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             <h3>{copy.journal.fishingTour(spots.flatMap(place => objectives(book, day, place)).filter(task => task.done).length, 12)}</h3>
             <small>{copy.journal.tourHint}</small>
             {spots.map(place => <div key={place}>
-              <b>{waters[place]}</b>
-              {objectives(book, day, place).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
+              <b>{sunsetText(waters[place], activeLocale)}</b>
+              {objectives(book, day, place, activeLocale).map(task => <span key={task.metric} data-earned={task.done}>{task.done && '★ '}{task.text}</span>)}
             </div>)}
           </section>}
           {journalPage === 'Fish' && <>
@@ -2544,7 +2548,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           {stars > 0 && !nextStage && <strong>{copy.result.allStarsEarned(route.length * 3)}</strong>}
           {stars > 0 && run.gear && rodRequirements.map((needed, i) => needed > run.gear!.count && needed <= equipped.count &&
             <strong className="catch-reward" role="status" key={rods[i]}>{copy.rods.unlockedBanner(rods[i])}</strong>)}
-          <small>{nextRod(badges, equipped.count)}</small>
+          <small>{nextRod(badges, equipped.count, activeLocale)}</small>
           <details className="catch-details">
             <summary>{copy.result.details}</summary>
             {!!stars && <strong>{stageProgress}</strong>}
@@ -2559,7 +2563,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         </div> : <>
           <h2>{view.score > best ? copy.result.newBest : [copy.result.timesUp, copy.result.goalReached, copy.result.greatCatch, copy.result.perfect][stars]}</h2>
           {stars > 0 && starRow}
-          <ResultPoints score={view.score} reduced={reduced || suspended} />
+          <ResultPoints score={view.score} reduced={reduced || suspended} locale={activeLocale} />
           <div className="catch-haul">
             {haulKinds.filter(kind => run.count[kind]).map(kind =>
               <span key={kind} data-kind={kind} aria-label={(copy.speciesNames[kind] ?? catchTypes[kind].label) + ' × ' + run.count[kind]}>
@@ -2572,7 +2576,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             <summary>{copy.result.details}</summary>
             {reward && <strong className="catch-reward">{reward}</strong>}
             {stars < 3 && <small>{copy.result.ptsToNextStar(target - view.score)}</small>}
-            <small>{waters[run.spot]} · {goal}</small>
+            <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
             {dailyHint}
           </details>
         </>}
@@ -2580,36 +2584,48 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     </div>
   )
   return <section inert={suspended} ref={menu} className="fishing" data-screen={collection ? 'journal' : screen} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
-    {useSidePanel ? <>
-      {sceneNode}
+    {sceneNode}
+    {useSidePanel ? (
       <aside className="catch-side-panel" aria-label={panelCopy.goalLabel}>
         {headerNode}
         <div className="catch-side-scroll">
-          {hudNode}
-          {assistNode}
-          {rodSlotNode}
-          {endlessInRest ? endlessRestNode : sideItemsNode}
+          <div className="catch-side-scroll-inner">
+            {hudNode}
+            {assistNode}
+            {rodSlotNode}
+            {endlessInRest ? endlessRestNode : sideItemsNode}
+          </div>
         </div>
         {sideCommandNode}
       </aside>
-    </> : <>
+    ) : <>
       {rodSlotNode}
       {headerNode}
-      {sceneNode}
       {assistNode}
       {endlessRestNode}
       {portraitDockNode}
     </>}
-    {inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast)) && <div className="fishing-controls">
+    {((inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast))) || (!inGame && home && !collection && !editing && !endlessPrep)) && <div className="fishing-controls" data-home-panel={!inGame || undefined}>
+      {!inGame && <div className="catch-home-side-panel">
+        <p className="catch-home-side-lead">{uiLang === 'vi' ? 'Tiến độ & Phím tắt' : 'Progress & Shortcuts'}</p>
+        <div className="catch-home-side-stats">
+          <span>{uiLang === 'vi' ? 'Nhiệm vụ ngày' : 'Daily tasks'}: <b>{daily.filter(task => task.done).length}/3</b></span>
+          <span>{uiLang === 'vi' ? 'Ngôi sao hành trình' : 'Route stars'}: <b>{visible.reduce((sum, n) => sum + n, 0)}/{route.length * 3}</b></span>
+        </div>
+        <div className="catch-key-strip" aria-hidden="true">
+          <span><kbd>Space</kbd> {panelCopy.shortcutCast}</span>
+          <span><kbd>1</kbd> <kbd>2</kbd> {panelCopy.shortcutUse}</span>
+        </div>
+      </div>}
       {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
       {!stage && beforeCast && <div className="catch-side-intro">
-        <strong>Tap water to cast · {fishingGoal} pts in {fishingTime / 1000}s</strong>
-        <small>{waters[run.spot]} · {goal}</small>
+        <strong>{copy.arcade.introTitle(fishingGoal, fishingTime / 1000)}</strong>
+        <small>{sunsetText(waters[run.spot], activeLocale)} · {goal}</small>
         <div className="catch-weather" data-prism={prismReady}>
           <span>{weatherHint}</span>
-          <button className="view-button" type="button" onClick={() => retry(true)}>New weather</button>
+          <button className="view-button" type="button" onClick={() => retry(true)}>{uiLang === 'vi' ? 'Đổi thời tiết' : 'New weather'}</button>
         </div>
-        <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>Daily tasks · {daily.filter(task => task.done).length}/3</button>
+        <button className="view-button" type="button" onClick={() => setJournalPage('Daily')}>{copy.arcade.dailyTasks(daily.filter(task => task.done).length)}</button>
       </div>}
       {!stage && beforeCast && <div className="catch-setup">
         <select aria-label={copy.arcade.spotAria} value={run.spot} onChange={e => configure(e.target.value as Spot, run.rod)}>

@@ -1291,6 +1291,90 @@ function shoreLayer(ctx: CanvasRenderingContext2D, image: Atlas, row: number, sc
   ctx.drawImage(image, 0, row * 272, 1280, 272, x, y, 640, 136 * scale)
 }
 
+const farPeakX = [278, 294, 314, 336, 360, 442, 466, 492, 520, 550, 582, 610] as const
+const farPeakW = [22, 26, 28, 30, 28, 30, 32, 34, 36, 38, 34, 30] as const
+const farPeakH = [24, 34, 42, 36, 26, 22, 32, 44, 48, 38, 30, 24] as const
+
+const midTerraceX = [454, 476, 504, 536, 568, 598] as const
+const midTerraceW = [26, 32, 38, 36, 36, 42] as const
+const midTerraceH = [12, 18, 24, 28, 22, 30] as const
+
+const shoreTreeX = [24, 486, 556, 612] as const
+const shoreTreeY = [102, 108, 102, 100] as const
+const shoreTreeW = [34, 30, 38, 32] as const
+const shoreTreeH = [22, 20, 26, 24] as const
+
+function paintLayeredShoreDepth(ctx: CanvasRenderingContext2D, scale: number, time: number, reduced: boolean) {
+  // Layer 1: pale distant mountain silhouettes with warm sunset rim light.
+  ctx.save()
+  ctx.globalAlpha = 0.72
+  for (let i = 0; i < farPeakX.length; i++) {
+    const px = farPeakX[i]
+    const pw = farPeakW[i]
+    const ph = farPeakH[i]
+    const py = 128 - ph
+    ctx.fillStyle = i % 2 === 0 ? '#8c6b94' : '#7b5c86'
+    ctx.fillRect(px, py * scale, pw, ph * scale)
+    ctx.fillStyle = '#d89b82'
+    ctx.fillRect(px, py * scale, 3, ph * scale)
+    ctx.fillRect(px, py * scale, pw * 0.45, 2 * scale)
+  }
+  ctx.restore()
+
+  // Layer 2: mid-ground terraced cliffs and flat-topped voxel trees on the far bank.
+  for (let i = 0; i < midTerraceX.length; i++) {
+    const tx = midTerraceX[i]
+    const tw = midTerraceW[i]
+    const th = midTerraceH[i]
+    const ty = 132 - th
+    ctx.fillStyle = '#5e4658'
+    ctx.fillRect(tx, ty * scale, tw, th * scale)
+    ctx.fillStyle = '#8b6255'
+    ctx.fillRect(tx, ty * scale, Math.max(4, tw * 0.25), th * scale)
+    ctx.fillStyle = '#758b4e'
+    ctx.fillRect(tx, ty * scale, tw, 4 * scale)
+    ctx.fillStyle = '#b9bb65'
+    ctx.fillRect(tx, ty * scale, tw * 0.55, 1.5 * scale)
+  }
+
+  for (let i = 0; i < shoreTreeX.length; i++) {
+    const cx = shoreTreeX[i]
+    const cy = shoreTreeY[i]
+    const cw = shoreTreeW[i]
+    const ch = shoreTreeH[i]
+    // Trunk
+    ctx.fillStyle = '#4a353e'
+    ctx.fillRect(cx + cw * 0.42, (cy + 6) * scale, 5, (ch - 2) * scale)
+    // Main flat canopy & sunlit upper edge
+    ctx.fillStyle = '#496744'
+    ctx.fillRect(cx, cy * scale, cw, 9 * scale)
+    ctx.fillStyle = '#6f8a4b'
+    ctx.fillRect(cx + 3, (cy - 5) * scale, cw - 6, 7 * scale)
+    ctx.fillStyle = '#c2bc62'
+    ctx.fillRect(cx + 3, (cy - 5) * scale, cw * 0.55, 2 * scale)
+    ctx.fillRect(cx, cy * scale, 5, 4 * scale)
+  }
+
+  // Layer 3: foreground reeds and sunset water-edge reflection shimmer.
+  ctx.fillStyle = '#334d42'
+  ctx.fillRect(4, 114 * scale, 5, 20 * scale)
+  ctx.fillRect(11, 118 * scale, 4, 16 * scale)
+  ctx.fillRect(18, 120 * scale, 4, 14 * scale)
+  ctx.fillStyle = '#5c7c4e'
+  ctx.fillRect(4, 114 * scale, 2, 10 * scale)
+  ctx.fillRect(11, 118 * scale, 2, 8 * scale)
+
+  const shimmer = reduced ? 0 : Math.sin(time * 2.4) * 3
+  ctx.save()
+  ctx.globalAlpha = 0.34
+  ctx.fillStyle = '#ffd588'
+  ctx.fillRect(458 + shimmer, 133 * scale, 52, 2 * scale)
+  ctx.fillRect(532 - shimmer * 0.7, 133 * scale, 64, 2 * scale)
+  ctx.fillStyle = '#fff1b8'
+  ctx.fillRect(408 + shimmer * 0.5, 134 * scale, 28, 1.5 * scale)
+  ctx.restore()
+}
+
 export const catchPoseDurationMs = 1050
 export const catchPoseReducedMs = 650
 
@@ -1311,9 +1395,6 @@ function isValidCatchFeedback(run: FishingRun) {
 }
 
 export function catchPoseElapsed(run: FishingRun, reduced = false) {
-  if (run.phase === 'celebrate' || (run.phase === 'done' && run.bossLanded)) {
-    return Math.max(0, run.motion - run.feedbackAt)
-  }
   if (run.phase === 'aim' && run.lastCatchCredited && (run.awarded > 0 || run.feedback === 'practice') && isValidCatchFeedback(run)) {
     const age = run.motion - run.feedbackAt
     const limit = reduced ? catchPoseReducedMs : catchPoseDurationMs
@@ -1423,6 +1504,7 @@ function paintShore(ctx: CanvasRenderingContext2D, image: Atlas, run: FishingRun
     shoreLayer(ctx, image, 1, scale)
     shoreLayer(ctx, image, 2, scale)
     shoreLayer(ctx, image, 3, scale)
+    paintLayeredShoreDepth(ctx, scale, reduced ? 0 : run.motion / 1000, reduced)
   }
   const hop = celebrating ? Math.abs(Math.sin(Math.max(0, jokeAge) / 180)) * 9 * scale : 0
   if (crane) {
