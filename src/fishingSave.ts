@@ -44,7 +44,29 @@ export interface SaveStorage {
 }
 
 export const saveKey = 'badminton-arcade.fishing-save'
+export const cloudMetaKey = 'badminton-arcade.fishing-cloud'
+export const defaultPagesApiBase = 'https://badminton-arcade.badminton-arcade.workers.dev'
 const legacyPrefix = 'badminton-arcade.fishing-'
+
+export interface CloudMeta {
+  code: string
+  revision: number
+  dirty?: boolean
+  updatedAt?: number
+}
+
+export interface CloudConflict {
+  serverSaveJson: string
+  serverRevision: number
+  serverUpdatedAt: number
+}
+
+export interface CloudStorageOptions {
+  apiBase?: string
+  fetchImpl?: typeof fetch
+  local?: SaveStorage
+  onConflict?: (conflict: CloudConflict) => void
+}
 
 function parseEndlessRecord(raw: unknown): EndlessRecord | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
@@ -222,6 +244,187 @@ export function youtubeStorage(game: { loadData(): Promise<string>, saveData(dat
     load: () => game.loadData(),
     save: data => game.saveData(data),
   }
+}
+
+export function resolveCloudApiBase(override?: string): string {
+  if (override !== undefined) return override.replace(/\/+$/, '')
+  const envBase = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_FISHING_API_BASE
+  if (envBase) return envBase.replace(/\/+$/, '')
+  if (typeof location !== 'undefined' && location.hostname.endsWith('.github.io')) {
+    return defaultPagesApiBase
+  }
+  return ''
+}
+
+export function readCloudMeta(): CloudMeta | null {
+  try {
+    const raw = localStorage.getItem(cloudMetaKey)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CloudMeta>
+    if (
+      typeof parsed?.code !== 'string' || !parsed.code ||
+      !Number.isInteger(parsed.revision) || (parsed.revision as number) < 1
+    ) {
+      return null
+    }
+    return {
+      code: parsed.code,
+      revision: parsed.revision as number,
+      ...(parsed.dirty ? { dirty: true } : {}),
+      ...(typeof parsed.updatedAt === 'number' ? { updatedAt: parsed.updatedAt } : {}),
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeCloudMeta(meta: CloudMeta): void {
+  try {
+    localStorage.setItem(cloudMetaKey, JSON.stringify(meta))
+  } catch { /* Ignore storage quota/restriction errors. */ }
+}
+
+export function clearCloudMeta(): void {
+  try {
+    localStorage.removeItem(cloudMetaKey)
+  } catch { /* Ignore storage restriction errors. */ }
+}
+
+export function cloudStorage(options: CloudStorageOptions = {}): SaveStorage {
+  const local = options.local ?? webStorage
+  const fetcher = options.fetchImpl ?? globalThis.fetch
+  const base = resolveCloudApiBase(options.apiBase)
+
+  return {
+    async load() {
+      const localData = await local.load()
+      const meta = readCloudMeta()
+      if (!meta || !fetcher) return localData
+
+      try {
+        const res = await fetcher(`${base}/api/fishing/cloud/load`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: meta.code }),
+        })
+        if (!res.ok) return localData
+        const payload = await res.json() as { saveJson?: unknown; revision?: unknown; updatedAt?: unknown }
+        if (
+          typeof payload.saveJson !== 'string' ||
+          !Number.isInteger(payload.revision) ||
+          (payload.revision as number) < 1
+        ) {
+          return localData
+        }
+        // Validate save format before touching localStorage.
+        decode(payload.saveJson)
+        if (meta.dirty && localData !== null) {
+          return localData
+        }
+        const serverRevision = payload.revision as number
+        const updatedAt = typeof payload.updatedAt === 'number' ? payload.updatedAt : undefined
+        if (serverRevision > meta.revision || localData === null) {
+          await local.save(payload.saveJson)
+          writeCloudMeta({ code: meta.code, revision: serverRevision, dirty: false, updatedAt })
+          return payload.saveJson
+        }
+        return localData
+      } catch {
+        return localData
+      }
+    },
+
+    async save(data: string) {
+      await local.save(data)
+      const meta = readCloudMeta()
+      if (!meta || !fetcher) return
+
+      writeCloudMeta({ ...meta, dirty: true })
+      try {
+        const res = await fetcher(`${base}/api/fishing/cloud/save`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: meta.code,
+            saveJson: data,
+            expectedRevision: meta.revision,
+          }),
+        })
+        if (res.ok) {
+          const payload = await res.json() as { revision?: unknown; updatedAt?: unknown }
+          if (Number.isInteger(payload.revision) && (payload.revision as number) >= 1) {
+            writeCloudMeta({
+              code: meta.code,
+              revision: payload.revision as number,
+              dirty: false,
+              updatedAt: typeof payload.updatedAt === 'number' ? payload.updatedAt : undefined,
+            })
+          }
+          return
+        }
+        if (res.status === 409) {
+          const payload = await res.json() as { saveJson?: unknown; revision?: unknown; updatedAt?: unknown }
+          if (
+            typeof payload.saveJson === 'string' &&
+            Number.isInteger(payload.revision) &&
+            typeof payload.updatedAt === 'number'
+          ) {
+            options.onConflict?.({
+              serverSaveJson: payload.saveJson,
+              serverRevision: payload.revision as number,
+              serverUpdatedAt: payload.updatedAt,
+            })
+          }
+        }
+      } catch {
+        // Keep local save and dirty flag; next save/sync retries cleanly when online.
+      }
+    },
+  }
+}
+
+export async function createCloudBackup(options: Pick<CloudStorageOptions, 'apiBase' | 'fetchImpl' | 'local'> = {}): Promise<{ code: string; revision: number; updatedAt: number }> {
+  const local = options.local ?? webStorage
+  const fetcher = options.fetchImpl ?? globalThis.fetch
+  const base = resolveCloudApiBase(options.apiBase)
+  const saveJson = (await local.load()) ?? encode(fishingStore.read())
+  const res = await fetcher(`${base}/api/fishing/cloud/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ saveJson }),
+  })
+  const payload = await res.json() as { code?: string; revision?: number; updatedAt?: number; error?: string }
+  if (!res.ok || !payload.code || !payload.revision) {
+    throw new Error(payload.error ?? `Cloud backup failed (${res.status})`)
+  }
+  const updatedAt = payload.updatedAt ?? Date.now()
+  writeCloudMeta({ code: payload.code, revision: payload.revision, dirty: false, updatedAt })
+  return { code: payload.code, revision: payload.revision, updatedAt }
+}
+
+export async function restoreCloudBackup(
+  code: string,
+  options: Pick<CloudStorageOptions, 'apiBase' | 'fetchImpl' | 'local' | 'onConflict'> = {},
+): Promise<{ saveJson: string; revision: number; updatedAt: number }> {
+  const local = options.local ?? webStorage
+  const fetcher = options.fetchImpl ?? globalThis.fetch
+  const base = resolveCloudApiBase(options.apiBase)
+  const res = await fetcher(`${base}/api/fishing/cloud/load`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  })
+  const payload = await res.json() as { saveJson?: string; revision?: number; updatedAt?: number; error?: string }
+  if (!res.ok || typeof payload.saveJson !== 'string' || !Number.isInteger(payload.revision)) {
+    throw new Error(payload.error ?? `Cloud restore failed (${res.status})`)
+  }
+  decode(payload.saveJson)
+  const revision = payload.revision as number
+  const updatedAt = payload.updatedAt ?? Date.now()
+  await local.save(payload.saveJson)
+  writeCloudMeta({ code: code.trim().toUpperCase(), revision, dirty: false, updatedAt })
+  await fishingStore.init(cloudStorage({ ...options, local }))
+  return { saveJson: payload.saveJson, revision, updatedAt }
 }
 
 export function createFishingStore() {

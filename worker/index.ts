@@ -1,5 +1,6 @@
 import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
 import { ClubRoomEngine } from '../server/clubCore.ts'
+import { handleFishingCloudRequest, type D1Database } from './fishingCloud.ts'
 
 type CfWebSocket = WebSocket & {
   accept(): void
@@ -26,6 +27,8 @@ type AssetFetcher = {
 export type WorkerEnv = {
   ASSETS: AssetFetcher
   PVP_LOBBY: DurableObjectNamespace
+  FISHING_DB?: D1Database
+  ALLOWED_ORIGINS?: string
 }
 
 declare const WebSocketPair: {
@@ -94,6 +97,10 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/health') {
       return Response.json({ ok: true })
+    }
+
+    if (url.pathname.startsWith('/api/fishing/cloud')) {
+      return handleFishingCloudRequest(request, env)
     }
 
     if (url.pathname === '/ws' || url.pathname === '/ws/club') {
