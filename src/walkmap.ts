@@ -1,6 +1,7 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
+import { concertSolids } from './concertLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -561,7 +562,7 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids,
+  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids,
   parkLake, cityLighthouseSolid, ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,

@@ -405,6 +405,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
   let nightLevel = 0
+  let concertShowMode: 'show' | 'idle' = 'show'
   // Atmosphere values as set for the current night level; the cemetery gloom
   // scales them down and restores them exactly when the visitor walks out.
   let sunBase = lighting.sun.intensity
@@ -435,6 +436,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setUnderwaterQuality(raceQuality)
     built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
+    built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
@@ -1048,6 +1050,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway) {
       const ghosts = walkway.cemetery
@@ -1308,6 +1311,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concertShowMode = mode
+      walkway?.setConcertShowMode(mode)
+      dirty = true
+    },
     async startWheelchairRace(opts?: RaceStartOptions): Promise<RaceResult> {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD

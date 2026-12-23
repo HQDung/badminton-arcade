@@ -1,6 +1,7 @@
 // What lies on the ground of the whole world, seen from above and drawn from
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
+import { concertSolids } from './concertLayout'
 import { ARENA } from './grandPrix'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import {
@@ -50,7 +51,7 @@ export const cityGround: readonly Ground[] = [
   ...of('arena', oval(ARENA.x, ARENA.z, ARENA.floorRx, ARENA.floorRz)),
   ...of('deck', box(cityBridge), box(festivalWalk), box(festivalPier), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
-  ...of('building', stadium),
+  ...of('building', stadium, ...concertSolids.map(box)),
   ...of('home', box(nursingHome)),
   ...of('shop', ...cityBuildings.map(box)),
   ...of('house', ...houseSolids.map(box)),
