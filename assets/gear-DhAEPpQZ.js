@@ -1,1 +1,0 @@
-var e=new URL(`gear-DYMGFUFr.glb`,import.meta.url).href;export{e as default};

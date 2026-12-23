@@ -1,0 +1,1 @@
+var e=new URL(`gear-CPH408pV.glb`,import.meta.url).href;export{e as default};
