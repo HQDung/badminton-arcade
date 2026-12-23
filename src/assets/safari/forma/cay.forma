@@ -1,0 +1,24 @@
+# Safari "cay": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_c79a68_0 = box(0.2,0.18,0.5) | bevel(all, 0.04) | move(0,0,0.37)
+body_c79a68_1 = box(0.2,0.24,0.18) | bevel(all, 0.04) | move(0,-0.16,0.495)
+body_c79a68_2 = box(0.056,0.07,0.063) | bevel(all, 0.017) | move(-0.084,-0.11,0.603)
+body_c79a68_3 = box(0.056,0.07,0.063) | bevel(all, 0.017) | move(0.084,-0.11,0.603)
+body_c79a68_4 = box(0.09,0.09,0.2) | bevel(all, 0.027) | move(0,0.14,0.47)
+body_c79a68 = body_c79a68_0 | add(body_c79a68_1) | add(body_c79a68_2) | add(body_c79a68_3) | add(body_c79a68_4)
+  | mat("body #c79a68", color=(0.78,0.604,0.408), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.034,0.032) | bevel(all, 0.01) | move(-0.1,-0.222,0.522)
+body_1d1712_1 = box(0.05,0.034,0.032) | bevel(all, 0.01) | move(0.1,-0.222,0.522)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_4a372a_0 = box(0.16,0.053,0.09) | bevel(all, 0.016) | move(0,-0.325,0.463)
+body_4a372a = body_4a372a_0
+  | mat("body #4a372a", color=(0.29,0.216,0.165), metallic=0, roughness=0.9)
+one_c79a68_0 = box(0.08,0.08,0.12) | bevel(all, 0.024) | move(12.06,0,0.06)
+one_c79a68 = one_c79a68_0
+  | mat("one #c79a68", color=(0.78,0.604,0.408), metallic=0, roughness=0.9)
+two_c79a68_0 = box(0.08,0.08,0.12) | bevel(all, 0.024) | move(23.94,0,0.06)
+two_c79a68 = two_c79a68_0
+  | mat("two #c79a68", color=(0.78,0.604,0.408), metallic=0, roughness=0.9)
+model = body_c79a68 | add(body_1d1712) | add(body_4a372a) | add(one_c79a68) | add(two_c79a68)

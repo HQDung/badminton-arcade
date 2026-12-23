@@ -1,0 +1,111 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.1299999952316284,
+      0.47999998927116394,
+      -2.049999952316284
+    ],
+    "max": [
+      1.1299999952316284,
+      2.859999895095825,
+      2.049999952316284
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1946,
+  "materials": [
+    {
+      "name": "body #e0a23c",
+      "color": [
+        0.878,
+        0.635,
+        0.235
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #f6efdc",
+      "color": [
+        0.965,
+        0.937,
+        0.863
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #2b2624",
+      "color": [
+        0.169,
+        0.149,
+        0.141
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #6b4a33",
+      "color": [
+        0.42,
+        0.29,
+        0.2
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #ffe9bf",
+      "color": [
+        1,
+        0.914,
+        0.749
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #2f5d3a",
+      "color": [
+        0.184,
+        0.365,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #3a332d",
+      "color": [
+        0.227,
+        0.2,
+        0.176
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

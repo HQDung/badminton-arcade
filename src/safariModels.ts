@@ -1,0 +1,120 @@
+// Forma 3D models of the safari's animals, cars and goods. Each replaces its block
+// stand-in on the stage once its GLB arrives; if one is missing, slow or broken the
+// stand-in simply stays.
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
+import type { AssetContainer } from '@babylonjs/core/assetContainer'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
+import type { Scene } from '@babylonjs/core/scene'
+import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import { animalIds, animalKinds, carIds, type AnimalId, type CarId } from './safariKinds'
+import { habitatIds } from './safariLand'
+import { jeepPaint, modelSpread, parkedJeepPaint, type Shape } from './safariParts'
+import type { SafariStage } from './safariStage'
+
+export const safariModelNames = [...animalIds, ...carIds, 'goods'] as const
+export type SafariModel = typeof safariModelNames[number]
+
+// Written out per file so the bundler can see every asset.
+export const safariModelUrls: Record<SafariModel, string> = {
+  buggy: new URL('./assets/safari/buggy.glb', import.meta.url).href,
+  canhcut: new URL('./assets/safari/canhcut.glb', import.meta.url).href,
+  casau: new URL('./assets/safari/casau.glb', import.meta.url).href,
+  cay: new URL('./assets/safari/cay.glb', import.meta.url).href,
+  cuu: new URL('./assets/safari/cuu.glb', import.meta.url).href,
+  dadieu: new URL('./assets/safari/dadieu.glb', import.meta.url).href,
+  denui: new URL('./assets/safari/denui.glb', import.meta.url).href,
+  gaunau: new URL('./assets/safari/gaunau.glb', import.meta.url).href,
+  gautrang: new URL('./assets/safari/gautrang.glb', import.meta.url).href,
+  gautruc: new URL('./assets/safari/gautruc.glb', import.meta.url).href,
+  goods: new URL('./assets/safari/goods.glb', import.meta.url).href,
+  hama: new URL('./assets/safari/hama.glb', import.meta.url).href,
+  heovoi: new URL('./assets/safari/heovoi.glb', import.meta.url).href,
+  ho: new URL('./assets/safari/ho.glb', import.meta.url).href,
+  honghac: new URL('./assets/safari/honghac.glb', import.meta.url).href,
+  huou: new URL('./assets/safari/huou.glb', import.meta.url).href,
+  jeep: new URL('./assets/safari/jeep.glb', import.meta.url).href,
+  khi: new URL('./assets/safari/khi.glb', import.meta.url).href,
+  lacda: new URL('./assets/safari/lacda.glb', import.meta.url).href,
+  nai: new URL('./assets/safari/nai.glb', import.meta.url).href,
+  sutu: new URL('./assets/safari/sutu.glb', import.meta.url).href,
+  tegiac: new URL('./assets/safari/tegiac.glb', import.meta.url).href,
+  trau: new URL('./assets/safari/trau.glb', import.meta.url).href,
+  truck: new URL('./assets/safari/truck.glb', import.meta.url).href,
+  vang: new URL('./assets/safari/vang.glb', import.meta.url).href,
+  voi: new URL('./assets/safari/voi.glb', import.meta.url).href,
+  volt: new URL('./assets/safari/volt.glb', import.meta.url).href,
+}
+
+// The model's surfaces by group, each moved back to its own origin. Colours go into
+// the corners, so a whole herd is drawn with one material.
+export function groupShapes(asset: AssetContainer, groups: readonly string[], recolor: (hex: string) => string = (hex) => hex): Shape[] {
+  const shapes = groups.map((): Shape => ({ positions: [], normals: [], colors: [], indices: [] }))
+  const point = new Vector3()
+  for (const mesh of asset.meshes) {
+    const positions = mesh.getVerticesData('position')
+    const normals = mesh.getVerticesData('normal')
+    const indices = mesh.getIndices()
+    if (!positions || !normals || !indices || !mesh.material) continue
+    const [group, hex] = mesh.material.name.split(' ')
+    const place = groups.indexOf(group)
+    if (place < 0) throw new Error(`Unknown part ${mesh.material.name}`)
+    const shape = shapes[place]
+    const world = mesh.computeWorldMatrix(true)
+    const { r, g, b } = (mesh.material as PBRMaterial).albedoColor
+    const other = recolor(hex)
+    const tint = other === hex ? [r, g, b] : [1, 3, 5].map((i) => parseInt(other.slice(i, i + 2), 16) / 255)
+    // Every surface lists all corners of the model; only its own are taken along.
+    const kept = new Map<number, number>()
+    const corner = (from: number) => {
+      const known = kept.get(from)
+      if (known !== undefined) return known
+      const made = shape.positions.length / 3
+      kept.set(from, made)
+      const i = from * 3
+      Vector3.TransformCoordinatesFromFloatsToRef(positions[i], positions[i + 1], positions[i + 2], world, point)
+      shape.positions.push(point.x - place * modelSpread, point.y, point.z)
+      Vector3.TransformNormalFromFloatsToRef(normals[i], normals[i + 1], normals[i + 2], world, point)
+      shape.normals.push(point.x, point.y, point.z)
+      shape.colors.push(tint[0], tint[1], tint[2], 1)
+      return made
+    }
+    // glTF winds its faces the other way round from the blocks.
+    for (let i = 0; i < indices.length; i += 3) shape.indices.push(corner(indices[i]), corner(indices[i + 2]), corner(indices[i + 1]))
+  }
+  return shapes
+}
+
+async function load(scene: Scene, name: SafariModel): Promise<AssetContainer | null> {
+  try {
+    const asset = await LoadAssetContainerAsync(safariModelUrls[name], scene, { pluginExtension: '.glb' })
+    if (!scene.isDisposed) return asset
+    asset.dispose()
+  } catch { /* The blocks stay. */ }
+  return null
+}
+
+const legs = ['body', 'one', 'two'] as const
+// One after another, the first habitat's animals first, so the walk stays smooth.
+export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressAnimal' | 'dressCar' | 'dressGood'>) {
+  const order = [...animalIds].sort((a, b) => habitatIds.indexOf(animalKinds[a].home) - habitatIds.indexOf(animalKinds[b].home))
+  for (const name of [...carIds, ...order, 'goods'] as SafariModel[]) {
+    const asset = await load(scene, name)
+    if (scene.isDisposed) return
+    if (!asset) continue
+    try {
+      if (name === 'goods') {
+        const goods = ['fruit', 'fish', 'air', 'zebra', 'shoes']
+        const shapes = groupShapes(asset, goods)
+        for (const id of ['fruit', 'fish', 'zebra'] as const) stage.dressGood(id, shapes[goods.indexOf(id)])
+      } else if ((carIds as readonly string[]).includes(name)) {
+        stage.dressCar(name as CarId, groupShapes(asset, ['body'])[0])
+        if (name === 'jeep') stage.dressCar('parked', groupShapes(asset, ['body'], (hex) => hex === jeepPaint ? parkedJeepPaint : hex)[0])
+      } else stage.dressAnimal(name as AnimalId, groupShapes(asset, legs) as [Shape, Shape, Shape])
+    } catch (error) {
+      console.warn(`Safari model ${name} unusable.`, error)
+    } finally {
+      asset.dispose()
+    }
+  }
+}

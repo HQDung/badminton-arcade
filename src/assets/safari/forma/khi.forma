@@ -1,0 +1,28 @@
+# Safari "khi": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_8a5a35_0 = box(0.36,0.5,0.42) | bevel(all, 0.072) | move(0,0,0.57)
+body_8a5a35_1 = box(0.4,0.32,0.38) | bevel(all, 0.072) | move(0,-0.36,0.675)
+body_8a5a35 = body_8a5a35_0 | add(body_8a5a35_1)
+  | mat("body #8a5a35", color=(0.541,0.353,0.208), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.045,0.068) | bevel(all, 0.013) | move(-0.2,-0.426,0.732)
+body_1d1712_1 = box(0.05,0.045,0.068) | bevel(all, 0.013) | move(0.2,-0.426,0.732)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_e8bd94_0 = box(0.112,0.07,0.133) | bevel(all, 0.021) | move(-0.168,-0.27,0.903)
+body_e8bd94_1 = box(0.112,0.07,0.133) | bevel(all, 0.021) | move(0.168,-0.27,0.903)
+body_e8bd94_2 = box(0.32,0.07,0.19) | bevel(all, 0.021) | move(0,-0.564,0.607)
+body_e8bd94 = body_e8bd94_0 | add(body_e8bd94_1) | add(body_e8bd94_2)
+  | mat("body #e8bd94", color=(0.91,0.741,0.58), metallic=0, roughness=0.9)
+body_7a4d2c_0 = box(0.08,0.08,0.75) | bevel(all, 0.024) | rot(28.648,0,0) | move(0,0.36,0.85)
+body_7a4d2c = body_7a4d2c_0
+  | mat("body #7a4d2c", color=(0.478,0.302,0.173), metallic=0, roughness=0.9)
+one_7a4d2c_0 = box(0.13,0.13,0.36) | bevel(all, 0.039) | move(11.885,0.185,0.18)
+one_7a4d2c_1 = box(0.13,0.13,0.36) | bevel(all, 0.039) | move(12.115,-0.185,0.18)
+one_7a4d2c = one_7a4d2c_0 | add(one_7a4d2c_1)
+  | mat("one #7a4d2c", color=(0.478,0.302,0.173), metallic=0, roughness=0.9)
+two_7a4d2c_0 = box(0.13,0.13,0.36) | bevel(all, 0.039) | move(23.885,-0.185,0.18)
+two_7a4d2c_1 = box(0.13,0.13,0.36) | bevel(all, 0.039) | move(24.115,0.185,0.18)
+two_7a4d2c = two_7a4d2c_0 | add(two_7a4d2c_1)
+  | mat("two #7a4d2c", color=(0.478,0.302,0.173), metallic=0, roughness=0.9)
+model = body_8a5a35 | add(body_1d1712) | add(body_e8bd94) | add(body_7a4d2c) | add(one_7a4d2c) | add(two_7a4d2c)

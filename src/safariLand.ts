@@ -169,6 +169,24 @@ const trunkKey = (x: number, z: number) => Math.floor((x - safariIsland.x0) / tr
 
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]
 
+// Which points of a line lie within 14 m or so of a spot.
+function lookup(line: readonly LandPoint[]) {
+  const side = 14
+  const cells = new Map<number, number[]>()
+  const none: number[] = []
+  line.forEach((p, i) => {
+    for (let a = -1; a <= 1; a++) {
+      for (let b = -1; b <= 1; b++) {
+        const key = (Math.floor(p.x / side) + a) * 4096 + Math.floor(p.z / side) + b
+        const cell = cells.get(key)
+        if (cell) cell.push(i)
+        else cells.set(key, [i])
+      }
+    }
+  })
+  return (x: number, z: number) => cells.get(Math.floor(x / side) * 4096 + Math.floor(z / side)) ?? none
+}
+
 function build(): Land {
   const cols = 200
   const rows = 156
@@ -210,6 +228,8 @@ function build(): Land {
     return { ...p, y: sum / (2 * around + 1) }
   })
 
+  const roadNear = lookup(road)
+  const brookNear = lookup(brook)
   const heights = new Float32Array(width * (rows + 1))
   const colors = new Float32Array(width * (rows + 1) * 3)
   const soil = plan.map(({ color }) => rgb(color))
@@ -240,7 +260,7 @@ function build(): Land {
       if (h < 1.7 && id !== 'tuyet' && id !== 'dam') blend(sand, smooth(1.7, 1, h))
       let near = Infinity
       let bend = 0
-      for (let r = 0; r < road.length; r++) {
+      for (const r of roadNear(wx, wz)) {
         const d = (road[r].x - wx) ** 2 + (road[r].z - wz) ** 2
         if (d < near) { near = d; bend = r }
       }
@@ -249,9 +269,9 @@ function build(): Land {
       if (h > 1) blend(dirt, 0.45 * smooth(6.5, 2.5, near))
       let bank = Infinity
       let level = 0
-      for (const b of brook) {
-        const d = Math.hypot(b.x - wx, b.z - wz)
-        if (d < bank) { bank = d; level = b.y }
+      for (const r of brookNear(wx, wz)) {
+        const d = Math.hypot(brook[r].x - wx, brook[r].z - wz)
+        if (d < bank) { bank = d; level = brook[r].y }
       }
       if (!inSafariLake(wx, wz, 0.8)) h = mix(level - 0.45, h, smooth(1.6, 6.5, bank))
       const off = Math.abs(wz - safariMiddleZ)
@@ -539,6 +559,17 @@ export const enterLand = (to: LandPoint): LandPoint[] => {
   return way.length ? [{ ...gateIn }, ...way] : []
 }
 export const leaveLand = (from: LandPoint): LandPoint[] => landRoute(from, gateIn)
+
+// Where a line of sight first meets the land, the bridge or the landing.
+export function hitLand(x: number, y: number, z: number, dx: number, dy: number, dz: number): LandPoint | null {
+  const long = Math.hypot(dx, dy, dz) || 1
+  for (let far = 1; far < 150; far += 0.5) {
+    const k = far / long
+    const at = { x: x + dx * k, z: z + dz * k }
+    if (at.x < safariLanding.x1 && onSafari(at.x, at.z) && y + dy * k <= groundY(at.x, at.z)) return at
+  }
+  return null
+}
 
 // --- Seen from above, for the maps. None of it needs the land to be built. ---
 const edgeAt = (x: number, z: number) => (Math.abs(x / halfX) ** 3.4 + Math.abs(z / halfZ) ** 3.4) ** (1 / 3.4)

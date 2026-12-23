@@ -11,7 +11,7 @@ import type { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
 import { blockBounds, boxStride, clusterThings, groupBlocks } from './sceneObjects'
-import { placeThings, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
+import { hidesAny, placeThings, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
 
 const uniforms = Array.from({ length: slots }, (_, i) => [`seeSides${i}`, `seeSpan${i}`])
 const names = uniforms.flat()
@@ -117,15 +117,52 @@ function twin(source: Material): Material | undefined {
   }
 }
 
-type Adopted = { mesh: AbstractMesh; ghost?: Mesh }
+// Scenery laid out anew round the walker brings its copies and the outline of each.
+type Layout = { mesh: Mesh; copies: Float32Array; things: Float32Array<ArrayBuffer> }
+type Adopted = { mesh: AbstractMesh; ghost?: Mesh; layout?: Layout }
 type Source = { meshes: AbstractMesh[]; things: Float32Array<ArrayBuffer> }
 type Glow = { mesh: Mesh; layer: GlowLayer; colorOf: (mesh: Mesh, result: Color4) => void; color: Color4; dimmed?: ShaderMaterial }
-type System = { glows: Glow[]; adopted: Adopted[]; sources: Source[]; ghosts: Map<Material, Material | undefined>; stale: boolean }
+type System = { glows: Glow[]; adopted: Adopted[]; sources: Source[]; ghosts: Map<Material, Material | undefined>; stale: boolean; layouts: Layout[]; near?: { x: number; z: number } }
 const systems = new WeakMap<Scene, System>()
 
-export function setThings(things: Float32Array<ArrayBuffer>) {
+export function setThings(things: Float32Array<ArrayBuffer>, alone: Float32Array<ArrayBuffer> = new Float32Array(0)) {
   // `hit` is looked up by cluster number, which is a place in the full list.
-  placeThings(clusterThings(things), new Uint8Array(things.length / boxStride))
+  const count = things.length / boxStride
+  const made = clusterThings(things)
+  const more = alone.length / boxStride
+  if (!more) return placeThings(made, new Uint8Array(count))
+  // These fade one by one, however close they stand: a wood would go as a whole.
+  const join = (a: Int32Array, from: number) => Int32Array.from([...a, ...Array.from({ length: more }, (_, i) => from + i)])
+  placeThings({
+    things: Float32Array.from([...made.things, ...alone]), cluster: join(made.cluster, count), first: join(made.first, made.links.length + 1), links: join(made.links, count),
+  }, new Uint8Array(count + more))
+}
+
+// Plants in a land too large to draw whole are laid out again as the walker goes,
+// only those nearby. They join here, and `layAround` follows every new layout.
+export function adoptLayouts(scene: Scene, layouts: Layout[]) {
+  const system = systems.get(scene)
+  if (!system) return
+  for (const layout of layouts) {
+    const material = layout.mesh.material!
+    if (!material.pluginManager?.getPlugin('SeeThrough')) new SeeThrough(material, false)
+    system.adopted.push({ mesh: layout.mesh, layout })
+    system.layouts.push(layout)
+  }
+}
+// `near` also leaves out whatever stands far from there; without it the list is
+// the whole city again.
+export function layAround(scene: Scene, near?: { x: number; z: number }) {
+  const system = systems.get(scene)
+  if (!system) return
+  system.near = near
+  system.stale = true
+  for (const { layout, ghost } of system.adopted) if (layout && ghost) copyLayout(layout, ghost)
+}
+function copyLayout({ mesh, copies }: Layout, ghost: Mesh) {
+  if (!ghost.hasThinInstances) ghost.thinInstanceSetBuffer('matrix', copies, 16, false)
+  ghost.thinInstanceCount = mesh.thinInstanceCount
+  ghost.thinInstanceBufferUpdated('matrix')
 }
 
 // Hands static scenery over to the effect, before it is first drawn. Does
@@ -155,6 +192,13 @@ export function refreshThings(scene: Scene) {
 function gatherThings(system: System) {
   system.stale = false
   const live = system.sources.filter(({ meshes }) => meshes.some((mesh) => !mesh.isDisposed() && mesh.isEnabled()))
+  const { near } = system
+  if (near) {
+    const reach = 60
+    const close = live.flatMap(({ things }) => Array.from({ length: things.length / boxStride }, (_, i) => things.subarray(i * boxStride, (i + 1) * boxStride)))
+      .filter((box) => box[0] < near.x + reach && box[3] > near.x - reach && box[2] < near.z + reach && box[5] > near.z - reach)
+    return setThings(Float32Array.from(close.flatMap((box) => [...box])), Float32Array.from(system.layouts.flatMap(({ things }) => [...things])))
+  }
   const all = new Float32Array(live.reduce((total, { things }) => total + things.length, 0))
   let at = 0
   for (const { things } of live) {
@@ -164,7 +208,7 @@ function gatherThings(system: System) {
   setThings(all)
 }
 
-function makeGhost(system: System, mesh: AbstractMesh): Mesh | undefined {
+function makeGhost(system: System, mesh: AbstractMesh, layout?: Layout): Mesh | undefined {
   const source = mesh.material
   if (!source || !mesh.geometry) return
   if (!system.ghosts.has(source)) {
@@ -185,7 +229,8 @@ function makeGhost(system: System, mesh: AbstractMesh): Mesh | undefined {
   const ghost = new Mesh(`${mesh.name} see-through`, mesh.getScene())
   mesh.geometry.applyToMesh(ghost)
   ghost.material = material
-  if (mesh.hasThinInstances) {
+  if (layout) copyLayout(layout, ghost)
+  else if (mesh.hasThinInstances) {
     const copies = (mesh as Mesh).thinInstanceGetWorldMatrices()
     const data = new Float32Array(copies.length * 16)
     copies.forEach((copy, i) => copy.copyToArray(data, i * 16))
@@ -257,7 +302,7 @@ function stepGlow(glow: Glow) {
 }
 
 export function makeSeeThrough(scene: Scene) {
-  const system: System = { glows: [], adopted: [], sources: [], ghosts: new Map(), stale: false }
+  const system: System = { glows: [], adopted: [], sources: [], ghosts: new Map(), stale: false, layouts: [] }
   systems.set(scene, system)
   seeThrough.count = 0
   setThings(new Float32Array(0))
@@ -272,10 +317,13 @@ export function makeSeeThrough(scene: Scene) {
         const { mesh } = item
         let show = false
         if (seeThrough.count && !mesh.isDisposed() && mesh.isEnabled()) {
-          const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox
-          show = touchesHidden(low.x, low.y, low.z, high.x, high.y, high.z)
+          if (item.layout) show = hidesAny(item.layout.things)
+          else {
+            const { minimumWorld: low, maximumWorld: high } = mesh.getBoundingInfo().boundingBox
+            show = touchesHidden(low.x, low.y, low.z, high.x, high.y, high.z)
+          }
         }
-        if (show && !item.ghost) item.ghost = makeGhost(system, mesh)
+        if (show && !item.ghost) item.ghost = makeGhost(system, mesh, item.layout)
         const ghost = item.ghost
         if (!ghost) continue
         if (ghost.isEnabled() !== show) ghost.setEnabled(show)

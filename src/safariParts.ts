@@ -1,6 +1,6 @@
 // The shapes of everything on the safari island: animals, cars, goods, plants and
 // buildings, as soft-edged blocks. The Forma models of the animals, cars and goods
-// are written from these same lists (scripts/make-safari-forma.ts), and the blocks
+// are written from these same lists (scripts/make-safari-forma.mjs), and the blocks
 // themselves stand in until a model arrives. Pure geometry: no DOM or Babylon.
 //
 // Animals and cars face +z, feet and wheels on y = 0.
@@ -127,9 +127,10 @@ function jeep(paint: string): Part[] {
 const buggy = '#d8492f'
 const white = '#f4f1e8'
 const teal = '#3fa7a0'
+export const jeepPaint = '#e0a23c'
 export const parkedJeepPaint = '#7c8f5a'
 export const carParts: Record<CarId | 'parked', Part[]> = {
-  jeep: jeep('#e0a23c'),
+  jeep: jeep(jeepPaint),
   parked: jeep(parkedJeepPaint),
   buggy: [
     ...rows([buggy, 0, 0.8, -0.1, 1.5, 0.42, 3.2], [buggy, 0, 1.02, 1.15, 1.1, 0.3, 1.3, { turn: [0.18, 0, 0] }], [dark, 0, 1.15, -0.25, 1.3, 0.35, 0.7], [dark, 0, 1.55, -0.6, 1.3, 0.75, 0.2],
@@ -195,7 +196,7 @@ export const floraParts: Record<FloraId, Part[]> = {
 // Half the width and the height a plant takes up, for the see-through effect.
 export const floraBounds = (id: FloraId): readonly [number, number] => floraParts[id].reduce<[number, number]>(([wide, high], { at, size, shape }) => (
   shape === 'leaf' ? [Math.max(wide, size[0] * 0.8), Math.max(high, at[1] + size[1] * 0.6)]
-    : [Math.max(wide, Math.max(Math.abs(at[0]) + size[0] / 2, Math.abs(at[2]) + size[2] / 2) * 0.85), Math.max(high, at[1] + size[1] / 2)]
+    : [Math.max(wide, Math.max(Math.abs(at[0]) + size[0] / 2, Math.abs(at[2]) + size[2] / 2)), Math.max(high, at[1] + size[1] / 2)]
 ), [0, 0])
 // Too low to hide anyone.
 export const lowFlora: readonly FloraId[] = ['co', 'lau', 'duongxi']
@@ -361,6 +362,8 @@ function roof(w: number, h: number, d: number): Raw {
   return { p, n, i }
 }
 
+// How far apart the groups of a Forma model stand along x.
+export const modelSpread = 12
 export const softEdge = ({ size: [w, h, d] }: Part, soft: number) => Math.min(soft, Math.min(w, h, d) * 0.3)
 // `posts` draws every tall square block as a tapered post, as plants want.
 export function buildShape(parts: readonly Part[], soft = 0.07, posts = false): Shape {

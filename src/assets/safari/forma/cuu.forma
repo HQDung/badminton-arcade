@@ -1,0 +1,24 @@
+# Safari "cuu": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_fbf5e6_0 = box(0.75,1,0.7) | bevel(all, 0.15) | move(0,0,0.71)
+body_fbf5e6 = body_fbf5e6_0
+  | mat("body #fbf5e6", color=(0.984,0.961,0.902), metallic=0, roughness=0.9)
+body_3a332f_0 = box(0.32,0.4,0.36) | bevel(all, 0.096) | move(0,-0.65,0.885)
+body_3a332f_1 = box(0.09,0.07,0.126) | bevel(all, 0.021) | move(-0.134,-0.52,1.101)
+body_3a332f_2 = box(0.09,0.07,0.126) | bevel(all, 0.021) | move(0.134,-0.52,1.101)
+body_3a332f = body_3a332f_0 | add(body_3a332f_1) | add(body_3a332f_2)
+  | mat("body #3a332f", color=(0.227,0.2,0.184), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.056,0.065) | bevel(all, 0.015) | move(-0.16,-0.72,0.939)
+body_1d1712_1 = box(0.05,0.056,0.065) | bevel(all, 0.015) | move(0.16,-0.72,0.939)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+one_3a332f_0 = box(0.14,0.14,0.36) | bevel(all, 0.042) | move(11.695,0.43,0.18)
+one_3a332f_1 = box(0.14,0.14,0.36) | bevel(all, 0.042) | move(12.305,-0.43,0.18)
+one_3a332f = one_3a332f_0 | add(one_3a332f_1)
+  | mat("one #3a332f", color=(0.227,0.2,0.184), metallic=0, roughness=0.9)
+two_3a332f_0 = box(0.14,0.14,0.36) | bevel(all, 0.042) | move(23.695,-0.43,0.18)
+two_3a332f_1 = box(0.14,0.14,0.36) | bevel(all, 0.042) | move(24.305,0.43,0.18)
+two_3a332f = two_3a332f_0 | add(two_3a332f_1)
+  | mat("two #3a332f", color=(0.227,0.2,0.184), metallic=0, roughness=0.9)
+model = body_fbf5e6 | add(body_3a332f) | add(body_1d1712) | add(one_3a332f) | add(two_3a332f)
