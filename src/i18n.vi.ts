@@ -26,7 +26,7 @@ export const vi: Copy = {
       'Ba cú đánh hoàn hảo liên tiếp sẽ nạp Fire Smash.',
       'Vuốt trái hoặc phải để đổi làn.',
       'Chạm khi vòng sáng lên.',
-      'Dạo phố, gặp hàng xóm và sưu tầm 8 tem trong Sổ Bình Minh.',
+      'Dạo phố, gặp hàng xóm và lấp đầy Sổ Bình Minh.',
     ],
   },
 

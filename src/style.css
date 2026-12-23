@@ -3954,16 +3954,33 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-/* A phone turns the poster into the room. A wide screen cannot: the same art
-   blown up to fill 1400px reads as a mistake, so it becomes a poster card on
-   the right and the words move into the dark column on the left. */
-@media (min-width: 900px) {
+/* Portrait screens wider than a phone have the same problem in the other
+   direction: covering 768x1024 draws the art at 2.06x. Cap the art column at
+   the width it was drawn for and let the dark background letterbox it, instead
+   of zooming until the shapes stop reading. Phones stay full-bleed. The card
+   layout below overrides every property here, so the two never combine. */
+@media (min-width: 488px) and (max-width: 899px) {
+  .arcade .splash-posters {
+    left: 50%;
+    right: auto;
+    width: min(100%, 488px);
+    transform: translateX(-50%);
+  }
+}
+/* A phone turns the poster into the room. Anything wider cannot: the art is
+   drawn for 390x844, so covering a landscape phone blows it up 2.2x and turns
+   the palm trunk into a column behind the caption (measured at 844x390 and
+   899x400). Those screens get the poster card on the right and the words in
+   the dark column on the left, same as a desktop. */
+@media (min-width: 900px), (min-aspect-ratio: 3/2) {
   .arcade .gta-splash { background: radial-gradient(120% 92% at 76% 48%, #1a2230 0%, #070a10 72%); }
   .arcade .splash-posters {
     left: 58%;
     right: 0;
     top: 0;
     bottom: 0;
+    width: auto;
+    transform: none;
     box-shadow: inset 24px 0 48px rgba(3, 6, 10, 0.75);
   }
   .arcade .splash-brand { left: 56px; right: auto; top: 60px; }
@@ -3987,8 +4004,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   .arcade .splash-brand { top: calc(env(safe-area-inset-top, 0px) + 18px); }
   .arcade .splash-title { font-size: clamp(22px, 5vw, 30px); }
   .arcade .splash-foot { gap: 7px; padding-top: 14px; }
-}
-.arcade[data-reduced="true"] .gta-splash,
+}.arcade[data-reduced="true"] .gta-splash,
 .arcade[data-reduced="true"] .splash-art,
 .arcade[data-reduced="true"] .splash-poster,
 .arcade[data-reduced="true"] .splash-bar-fill,

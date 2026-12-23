@@ -72,7 +72,7 @@ const en = {
       'Three perfect hits in a row load the Fire Smash.',
       'Swipe left or right to change lanes.',
       'Tap when the ring lights up.',
-      'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.',
+      'Walk the streets, meet the neighbours and fill the Stamp Book.',
     ],
   },
 
