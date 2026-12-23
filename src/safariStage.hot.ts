@@ -6,6 +6,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { airStride, airTable, weatherOf, weatherShare, weatherStride, weatherTable } from './safariAir'
 import { groundY, habitatShares } from './safariLand'
+import { bendTrunk, trunkLinks, writeTrunk } from './safariSpray.hot'
 import type { Animal, CarState, Decoy, Morsel, Safari } from './safariSim'
 
 const habitats = weatherOf.length
@@ -149,6 +150,8 @@ export type Herd = {
   legs: readonly [Mesh, Mesh]
   bodyAt: Float32Array
   legsAt: readonly [Float32Array, Float32Array]
+  trunk: Mesh | null
+  trunkAt: Float32Array
   // The same animals once more, see-through, for those that stand in the way.
   glass: Herd | null
 }
@@ -169,6 +172,10 @@ function writeAnimal(a: Animal, herd: Herd, n: number, time: number) {
   const x = a.x
   const y = a.y + hop + a.rear * 0.5
   const z = a.z
+  if (herd.trunk) {
+    bendTrunk(x, y, z, a.yaw, size, a.lift, Math.sin(time * 1.3 + a.index * 2))
+    writeTrunk(herd.trunkAt, n, a.yaw, size)
+  }
   const at = n * 16
   // Three axes: to the side, up and forward, tipped back when it rears.
   const ux = -sy * sp * size
@@ -261,10 +268,12 @@ export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3
     show(herd.body, n)
     show(herd.legs[0], n)
     show(herd.legs[1], n)
+    if (herd.trunk) show(herd.trunk, n * trunkLinks)
     if (!glass) continue
     show(glass.body, g)
     show(glass.legs[0], g)
     show(glass.legs[1], g)
+    if (glass.trunk) show(glass.trunk, g * trunkLinks)
   }
   for (let i = 0; i < cars.length; i++) {
     if (shadows < shadowMost && Math.hypot(cars[i].x - eyeX, cars[i].z - eyeZ) < 70) writeShadow(shadows++, cars[i].x, cars[i].z, 1.4, 2.5, cars[i].yaw)
@@ -283,14 +292,15 @@ export function show(mesh: Mesh, n: number) {
 
 // --- cars and loose things ---
 export type CarModel = { state: CarState; root: TransformNode; wheels: readonly TransformNode[]; scars: readonly Mesh[]; lamp: Mesh | null }
-export function drawCar(model: CarModel, time: number, dt: number) {
+// `worn` is 1 for a car that has taken all it can: it sits askew and shudders.
+export function drawCar(model: CarModel, worn: number, time: number, dt: number) {
   const { state, root, wheels, scars, lamp } = model
   root.position.x = state.x
   root.position.y = state.y
   root.position.z = state.z
   root.rotation.x = -state.pitch
   root.rotation.y = state.yaw
-  root.rotation.z = Math.sin(time * 40) * state.shake * 0.05
+  root.rotation.z = Math.sin(time * 40) * state.shake * 0.05 + (worn >= 1 ? 0.045 + Math.sin(time * 31) * 0.008 : 0)
   for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += state.speed * dt / 0.46
   for (let i = 0; i < scars.length; i++) if (scars[i].isEnabled(false) !== i < state.scars) scars[i].setEnabled(i < state.scars)
   // The coil on the roof shrinks when spent and grows back as it charges.

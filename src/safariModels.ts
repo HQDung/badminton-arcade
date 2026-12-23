@@ -9,7 +9,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import { animalIds, animalKinds, carIds, type AnimalId, type CarId } from './safariKinds'
 import { habitatIds } from './safariLand'
-import { jeepPaint, modelSpread, parkedJeepPaint, type Shape } from './safariParts'
+import { groupsOf, jeepPaint, modelSpread, parkedJeepPaint, type Shape } from './safariParts'
 import type { SafariStage } from './safariStage'
 
 export const safariModelNames = [...animalIds, ...carIds, 'goods'] as const
@@ -94,7 +94,6 @@ async function load(scene: Scene, name: SafariModel): Promise<AssetContainer | n
   return null
 }
 
-const legs = ['body', 'one', 'two'] as const
 // One after another, the first habitat's animals first, so the walk stays smooth.
 export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressAnimal' | 'dressCar' | 'dressGood'>) {
   const order = [...animalIds].sort((a, b) => habitatIds.indexOf(animalKinds[a].home) - habitatIds.indexOf(animalKinds[b].home))
@@ -110,7 +109,7 @@ export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressA
       } else if ((carIds as readonly string[]).includes(name)) {
         stage.dressCar(name as CarId, groupShapes(asset, ['body'])[0])
         if (name === 'jeep') stage.dressCar('parked', groupShapes(asset, ['body'], (hex) => hex === jeepPaint ? parkedJeepPaint : hex)[0])
-      } else stage.dressAnimal(name as AnimalId, groupShapes(asset, legs) as [Shape, Shape, Shape])
+      } else stage.dressAnimal(name as AnimalId, groupShapes(asset, groupsOf(name as AnimalId)))
     } catch (error) {
       console.warn(`Safari model ${name} unusable.`, error)
     } finally {

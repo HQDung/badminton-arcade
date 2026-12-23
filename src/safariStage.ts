@@ -3,6 +3,9 @@
 // what moves is worked out in safariSim.ts and drawn by safariStage.hot.ts.
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Material } from '@babylonjs/core/Materials/material'
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture'
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { Effect } from '@babylonjs/core/Materials/effect'
 import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -20,11 +23,12 @@ import {
   type LandPoint,
 } from './safariLand'
 import {
-  animalParts, boothParts, buildShape, carParts, carSoftness, floraBounds, floraParts, gateParts, goodParts, goodSoftness, heightOf, hipOf, hutParts,
+  animalParts, boothParts, buildShape, carParts, carSoftness, floraBounds, floraParts, gateParts, goodParts, goodSoftness, heightOf, groupParts, groupsOf, hipOf, hutParts,
   lionRockParts, lowFlora, softnessOf, type Part, type Shape,
 } from './safariParts'
-import { makeSafari, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
+import { makeSafari, wear, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
 import { adoptLayouts, adoptThings, layAround } from './seeThrough'
+import { addDrop, addSoft, dropColors, dropMatrices, softColors, softMatrices, stepDrops, stepSofts, trunkLinks } from './safariSpray.hot'
 import {
   addPuff, airNow, drawAnimals, glassMost, drawCar, drawDecoy, drawMorsel, drawn, flakeColors, flakeMatrices, flakeMost, markMost, marksAt, puffColors, puffMatrices,
   puffMost, shadowMost, shadowsAt, show, stepAir, stepPuffs, stepWeather, type CarModel, type Herd,
@@ -57,8 +61,13 @@ void main() {
   gl_FragColor = vec4(mix(low, top, smoothstep(0.02, 0.62, height)), strength);
 }`
 
-const puffLooks: Record<PuffLook, readonly [string, number]> = {
-  dust: ['#d8b27a', 2], snow: ['#ffffff', 2], spark: ['#ffd76a', 9], water: ['#8fd4ea', 9], heart: ['#ef4c5b', 0], smoke: ['#6d6762', -1], shock: ['#a8f1ff', 0],
+const puffLooks: Partial<Record<PuffLook, readonly [string, number]>> = {
+  dust: ['#d8b27a', 2], snow: ['#ffffff', 2], spark: ['#ffd76a', 9], heart: ['#ef4c5b', 0], shock: ['#a8f1ff', 0],
+}
+
+// Soft rounds: colour, how much they swell, how thick, how far they turn pale.
+const softLooks: Partial<Record<PuffLook, readonly [string, number, number, number]>> = {
+  smoke: ['#2b2826', 4.6, 0.85, 0.75], steam: ['#f3f6f7', 4.2, 0.5, 0], mist: ['#e6f5fc', 4, 0.3, 0],
 }
 
 type Paint = (name: string, hex: string, glow?: number) => StandardMaterial
@@ -328,10 +337,13 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   const herds = animalIds.map((id): Herd => {
     const { count, size } = animalKinds[id]
     const pieces = animalShapes(id)
+    const link = pieces[3]
     const make = (most: number, material: Material, glass: Herd | null): Herd => {
       const at = [0, 1, 2].map(() => new Float32Array(most * 16))
-      const [body, one, two] = pieces.map((shape, i) => crowd(`safari ${id} ${['body', 'legs', 'other legs'][i]}`, shape, material, at[i]))
-      return { first, count, hip: hipOf(id), tall: heightOf(id), wide: animalParts[id][0].size[0] * 0.62, size, body, legs: [one, two], bodyAt: at[0], legsAt: [at[1], at[2]], glass }
+      const [body, one, two] = pieces.slice(0, 3).map((shape, i) => crowd(`safari ${id} ${['body', 'legs', 'other legs'][i]}`, shape, material, at[i]))
+      const trunkAt = new Float32Array(link ? most * trunkLinks * 16 : 0)
+      const trunk = link ? crowd(`safari ${id} trunk`, link, material, trunkAt) : null
+      return { first, count, hip: hipOf(id), tall: heightOf(id), wide: animalParts[id][0].size[0] * 0.62, size, body, legs: [one, two], bodyAt: at[0], legsAt: [at[1], at[2]], trunk, trunkAt, glass }
     }
     const herd = make(count, furPaint, make(glassMost, glassPaint, null))
     first += count
@@ -349,8 +361,29 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   const markMesh = crowd('safari hunting mark', buildShape([slab('#e0362c', 0, 0.42, 0, 0.17, 0.62, 0.17), slab('#e0362c', 0, 0, 0, 0.17, 0.17, 0.17)], 0.03), lit, marksAt)
   const puffMesh = crowd('safari puff', cube, lit, puffMatrices, puffColors)
   const flakeMesh = crowd('safari weather', cube, lit, flakeMatrices, flakeColors)
+  // Drops and soft rounds are see-through, and leave the depth alone.
+  const dropPaint = paint('safari drops', '#ffffff', 1)
+  const softPaint = paint('safari smoke', '#ffffff', 1)
+  for (const one of [dropPaint, softPaint]) {
+    one.disableLighting = true
+    one.disableDepthWrite = true
+    one.backFaceCulling = false
+  }
+  softPaint.opacityTexture = softRound(scene)
+  const dropMesh = crowd('safari drop', bead(), dropPaint, dropMatrices, dropColors)
+  const softMesh = crowd('safari smoke', { positions: [-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], normals: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], colors: Array(16).fill(1), indices: [0, 2, 1, 0, 3, 2] }, softPaint, softMatrices, softColors)
+  softMesh.setVerticesData(VertexBuffer.UVKind, [0, 0, 1, 0, 1, 1, 0, 1])
+  for (const mesh of [dropMesh, softMesh]) mesh.hasVertexAlpha = true
+  const softs = new Map(Object.entries(softLooks).map(([look, [hex, ...rest]]) => [look as PuffLook, [...rgb(hex), ...rest]]))
   const tones = new Map(Object.entries(puffLooks).map(([look, [hex, weight]]) => [look as PuffLook, [...rgb(hex), weight]]))
   safari.puff = (look, x, y, z, vx, vy, vz, size, life) => {
+    if (look === 'water') { addDrop(x, y, z, vx, vy, vz, size, life, 1); return }
+    const round = softs.get(look)
+    if (round) {
+      const [r, g, b, swell, alpha, pale] = round
+      addSoft(x, y, z, vx, vy, vz, size, size * swell, life, r, g, b, alpha, pale)
+      return
+    }
     const [r, g, b, weight] = tones.get(look)!
     addPuff(r, g, b, x, y, z, vx, vy, vz, size, life, weight)
   }
@@ -470,8 +503,8 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     root.setEnabled(near)
     if (near) return
     for (const { mesh } of beds) show(mesh, 0)
-    for (const herd of herds) for (const one of [herd, herd.glass!]) for (const mesh of [one.body, ...one.legs]) show(mesh, 0)
-    for (const mesh of [shadowMesh, markMesh, puffMesh, flakeMesh]) show(mesh, 0)
+    for (const herd of herds) for (const one of [herd, herd.glass!]) for (const mesh of [one.body, ...one.legs, ...one.trunk ? [one.trunk] : []]) show(mesh, 0)
+    for (const mesh of [shadowMesh, markMesh, puffMesh, flakeMesh, dropMesh, softMesh]) show(mesh, 0)
     middle.x = Infinity
     if (laid) layAround(scene)
     laid = false
@@ -489,9 +522,9 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     // Day turned to night under the island's sky.
     rebase() { if (held) cityFog.copyFrom(scene.fogColor) },
     // Swaps the block shapes of an animal, car or good for its Forma model.
-    dressAnimal(id: AnimalId, shapes: readonly [Shape, Shape, Shape]) {
+    dressAnimal(id: AnimalId, shapes: readonly Shape[]) {
       const herd = herds[animalIds.indexOf(id)]
-      for (const one of [herd, herd.glass!]) [one.body, ...one.legs].forEach((mesh, i) => fill(mesh, shapes[i]))
+      for (const one of [herd, herd.glass!]) [one.body, ...one.legs, ...one.trunk ? [one.trunk] : []].forEach((mesh, i) => fill(mesh, shapes[i]))
       changed()
     },
     dressCar(id: CarId | 'parked', shape: Shape) {
@@ -521,7 +554,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
       for (const state of safari.cars) {
         let model = models.get(state)
         if (!model) models.set(state, model = carModel(state))
-        drawCar(model, safari.time, dt)
+        drawCar(model, wear(state), safari.time, dt)
       }
       if (models.size > safari.cars.length) {
         for (const [state, model] of models) {
@@ -545,6 +578,16 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
       safari.decoys.forEach((q, i) => drawDecoy(decoys[i], q, safari.time))
       if (stepPuffs(dt)) puffMesh.thinInstanceBufferUpdated('color')
       show(puffMesh, puffMost)
+      // They shine by themselves, so the night has to dim them.
+      const lightness = 1 - night * 0.6
+      dropPaint.emissiveColor.set(lightness, lightness, lightness)
+      softPaint.emissiveColor.set(lightness, lightness, lightness)
+      const drops = stepDrops(dt)
+      show(dropMesh, drops)
+      if (drops) dropMesh.thinInstanceBufferUpdated('color')
+      const rounds = stepSofts(dt, eye)
+      show(softMesh, rounds)
+      if (rounds) softMesh.thinInstanceBufferUpdated('color')
       const flakes = on > 0.5 ? still0 ? 90 : lite ? 240 : flakeMost : 0
       if (flakes && stepWeather(flakes, x, y, z, safari.time, dt)) flakeMesh.thinInstanceBufferUpdated('color')
       show(flakeMesh, flakes)
@@ -563,7 +606,44 @@ export function fill(mesh: Mesh, { positions, normals, colors, indices }: Shape)
 }
 
 // The body, then the two pairs of legs that swing against each other.
-export const animalShapes = (id: AnimalId): Shape[] => [undefined, 1, -1].map((leg) => buildShape(animalParts[id].filter((part) => part.leg === leg), softnessOf(id)))
+export const animalShapes = (id: AnimalId): Shape[] => groupsOf(id).map((group) => buildShape(groupParts(id, group), softnessOf(id)))
+
+// A small round drop, one across.
+function bead(): Shape {
+  const shape: Shape = { positions: [], normals: [], colors: [], indices: [] }
+  for (let j = 0; j <= 4; j++) {
+    for (let i = 0; i <= 6; i++) {
+      const a = i / 3 * Math.PI
+      const b = j / 4 * Math.PI
+      const at = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]
+      shape.positions.push(...at.map((n) => n / 2))
+      shape.normals.push(...at)
+      shape.colors.push(1, 1, 1, 1)
+      if (j < 4 && i < 6) shape.indices.push(j * 7 + i, j * 7 + i + 1, j * 7 + i + 7, j * 7 + i + 1, j * 7 + i + 8, j * 7 + i + 7)
+    }
+  }
+  return shape
+}
+
+// A billow with a ragged, soft edge.
+function softRound(scene: Scene): RawTexture {
+  const side = 64
+  const data = new Uint8Array(side * side * 4).fill(255)
+  for (let j = 0; j < side; j++) {
+    for (let i = 0; i < side; i++) {
+      const x = (i + 0.5) / side * 2 - 1
+      const y = (j + 0.5) / side * 2 - 1
+      const a = Math.atan2(y, x)
+      const edge = 0.86 + 0.07 * Math.sin(a * 5 + 1) + 0.05 * Math.sin(a * 8)
+      const k = Math.max(0, 1 - Math.hypot(x, y) / edge)
+      const lumps = 0.86 + 0.14 * Math.sin(x * 7 + 2) * Math.cos(y * 6)
+      data[(j * side + i) * 4 + 3] = Math.round(255 * k * k * (3 - 2 * k) * lumps)
+    }
+  }
+  const texture = RawTexture.CreateRGBATexture(data, side, side, scene, false, false, Texture.BILINEAR_SAMPLINGMODE)
+  texture.hasAlpha = true
+  return texture
+}
 
 function wheel(): Shape {
   const shape = buildShape([{ color: '#2b2624', at: [0, 0, 0], size: [wheelRadius * 2 / 1.12, 0.34, wheelRadius * 2 / 1.12], shape: 'post', top: 1 }, { color: '#cfc4b2', at: [0, 0.02, 0], size: [0.42, 0.34, 0.42], shape: 'post', top: 1 }])

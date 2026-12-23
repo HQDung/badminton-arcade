@@ -7,8 +7,8 @@ import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { CoinIcon } from './icons'
 import { cars, emptyBag, goodIds, goods, hasTicket, orderCost, passStorageKey, readPass, rideBars, rideIds, takeOrder, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
-import { safariBoomX, setSafariOpen } from './safariLand'
-import { giveRide, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOut, throwFood, type Safari } from './safariSim'
+import { safariBoomX, safariLand, setSafariOpen } from './safariLand'
+import { giveRide, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOut, throwFood, wear, type Safari } from './safariSim'
 import { Sheet } from './Sheet'
 
 const shopPictures: Record<RideId | GoodId, string> = {
@@ -42,6 +42,28 @@ const art = {
   shock: line(<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="currentColor" />),
   pet: line(<path d="M12 20S4 15 4 9.5A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 20 9.5C20 15 12 20 12 20z" />),
   photo: line(<><path d="M3 8h4l2-3h6l2 3h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></>),
+}
+
+const wrenchArt = line(<path d="M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.3 4.8L8 17.5a2 2 0 0 1-3-3l8.3-8z" />)
+
+// How whole the visitor's car is, out of five, and the way to the nearest hut that
+// mends it: degrees clockwise from straight ahead on the screen.
+export function carHealth(safari: Safari, heading: number): { left: number; turn: number } | null {
+  const { car } = safari.visitor
+  if (!car || !car.scars) return null
+  let near = Infinity
+  let turn = 0
+  for (const { stop } of safariLand().huts) {
+    const dx = stop.x - car.x
+    const dz = stop.z - car.z
+    const d = Math.hypot(dx, dz)
+    if (d >= near) continue
+    near = d
+    const ahead = -dx * Math.sin(heading) - dz * Math.cos(heading)
+    const right = dx * Math.cos(heading) - dz * Math.sin(heading)
+    turn = Math.round(Math.atan2(right, ahead) * 18 / Math.PI) * 10
+  }
+  return { left: Math.max(0, Math.ceil(5 * (1 - wear(car)))), turn }
 }
 
 type Act = keyof typeof art
@@ -88,7 +110,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
-  const [view, setView] = useState({ acts: '', bag: '', hunted: false, waiting: false })
+  const [view, setView] = useState({ acts: '', bag: '', hunted: false, waiting: false, left: 5, turn: 0 })
   const [photo, setPhoto] = useState('')
   const dressed = useRef<Safari | null>(null)
 
@@ -116,13 +138,16 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       if (goodIds.some((id) => safari.bag[id] !== passNow.current.bag[id])) keep({ ...passNow.current, bag: { ...safari.bag } })
       const { visitor } = safari
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
+      const health = active ? carHealth(safari, game?.getCameraHeading() ?? 0) : null
       const next = {
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
         hunted: active && visitor.hunted,
         waiting: (visitor.car?.shockIn ?? 0) > 0,
+        left: health?.left ?? 5,
+        turn: health?.turn ?? 0,
       }
-      setView((now) => now.acts === next.acts && now.bag === next.bag && now.hunted === next.hunted && now.waiting === next.waiting ? now : next)
+      setView((now) => now.acts === next.acts && now.bag === next.bag && now.hunted === next.hunted && now.waiting === next.waiting && now.left === next.left && now.turn === next.turn ? now : next)
     }
     look()
     const id = window.setInterval(look, 200)
@@ -234,6 +259,13 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
               {desktop && <kbd aria-hidden="true">{keyOf[what]?.replace('Key', '').replace('Space', '␣')}</kbd>}
             </button>
           ))}
+        </div>
+      )}
+      {view.left < 5 && (
+        <div className="safari-health" data-left={view.left} role="img" title={copy.repair} aria-label={`${copy.condition(view.left)}. ${copy.repair}`}>
+          {art.getIn}
+          <span>{[1, 2, 3, 4, 5].map((i) => <i key={i} data-on={i <= view.left} />)}</span>
+          {view.left <= 2 && <b>{wrenchArt}<svg viewBox="0 0 24 24" width="20" height="20" style={{ rotate: `${view.turn}deg` }} aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" /></svg></b>}
         </div>
       )}
       {photo && (

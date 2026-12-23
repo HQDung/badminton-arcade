@@ -4026,6 +4026,22 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   to { transform: translateX(0); }
 }
 
+/* Safari: how whole the car is, above the joystick, and where to have it mended. */
+.safari-health {
+  position: absolute; z-index: 9; left: max(14px, var(--safe-left, 0px)); bottom: calc(max(14px, var(--safe-bottom)) + 120px);
+  display: grid; grid-template-columns: 26px 62px; align-items: center; gap: 4px 8px; padding: 7px 10px; border-radius: 14px; border: 1px solid #ffffff38;
+  background: #1a2a22e0; color: #fff6df; pointer-events: none;
+}
+.safari-health span { display: flex; gap: 3px; }
+.safari-health i { flex: 1; height: 9px; border-radius: 3px; background: #ffffff2b; }
+.safari-health i[data-on="true"] { background: #8fdc6a; }
+.safari-health[data-left="2"] i[data-on="true"], .safari-health[data-left="1"] i[data-on="true"] { background: #ffb338; }
+.safari-health[data-left="0"] { border-color: #ff6b57; color: #ffb3a6; }
+.safari-health[data-left="0"] i { background: #ff6b57; animation: safari-chase 0.5s ease-in-out infinite alternate; }
+.safari-health b { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; color: #ffdc79; }
+.safari-health b svg:last-child { transition: rotate 0.2s linear; }
+.arcade[data-reduced="true"] .safari-health i { animation: none; }
+
 /* Safari: picture buttons by the thumb, above the action button and clear of the joystick. */
 .safari-acts {
   position: absolute; z-index: 9; pointer-events: none;

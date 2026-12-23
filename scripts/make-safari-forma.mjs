@@ -12,7 +12,7 @@ import { promisify } from 'node:util'
 // The game's modules leave out the extension.
 registerHooks({ resolve: (path, context, next) => next(/^\.\.?\/[^.]+$/.test(path) ? `${path}.ts` : path, context) })
 const { animalIds, carIds, goodIds } = await import('../src/safariKinds.ts')
-const { animalParts, carParts, goodParts, softnessOf, carSoftness, goodSoftness, softEdge, modelSpread } = await import('../src/safariParts.ts')
+const { groupParts, groupsOf, carParts, goodParts, softnessOf, carSoftness, goodSoftness, softEdge, modelSpread } = await import('../src/safariParts.ts')
 
 const run = promisify(execFile)
 const repo = fileURLToPath(new URL('..', import.meta.url))
@@ -22,7 +22,7 @@ const rgb = (hex) => [1, 3, 5].map((i) => Number((parseInt(hex.slice(i, i + 2), 
 
 // Each group stands apart along x, so that no surface inside another is lost.
 const models = {
-  ...Object.fromEntries(animalIds.map((id) => [id, [['body', undefined], ['one', 1], ['two', -1]].map(([group, leg]) => [group, animalParts[id].filter((part) => part.leg === leg), softnessOf(id)])])),
+  ...Object.fromEntries(animalIds.map((id) => [id, groupsOf(id).map((group) => [group, groupParts(id, group), softnessOf(id)])])),
   ...Object.fromEntries(carIds.map((id) => [id, [['body', carParts[id], carSoftness(id)]]])),
   goods: goodIds.map((id) => [id, goodParts[id], goodSoftness(id)]),
 }

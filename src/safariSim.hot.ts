@@ -5,6 +5,7 @@
 // a car it scratches the paint.
 import { cars, type AnimalKind } from './safariKinds'
 import { groundY, inSafariLake, nearestRoad, safariGateX, safariLake, safariLand, safariMiddleZ, safariSwamp, stepOnLand } from './safariLand'
+import { bendTrunk, dropWeight, trunkTip } from './safariSpray.hot'
 import type { Animal, CarState, Safari } from './safariSim'
 
 const dry = 0.9 - 2.3
@@ -77,6 +78,77 @@ function attackCar(safari: Safari, a: Animal, car: CarState, dx: number, dz: num
   }
 }
 
+// Up goes the trunk; once it points at the visitor it blows, in gushes, so that the
+// water comes down on them. A scratched car is washed clean by it.
+const lifting = 0.7
+const blowing = 1.9
+function blow(safari: Safari, a: Animal, car: CarState | null, dx: number, dz: number, d: number, dt: number) {
+  const aim = Math.atan2(dx, dz)
+  a.yaw = turnTo(a.yaw, aim, dt * 3)
+  const off = Math.abs(Math.atan2(Math.sin(aim - a.yaw), Math.cos(aim - a.yaw)))
+  const before = a.spray
+  if (before < lifting || off < 0.3) a.spray += dt
+  if (a.spray < lifting || off >= 0.3) return
+  if (before < lifting) safari.sound('spray')
+  bendTrunk(a.x, a.y, a.z, a.yaw, a.kind.size, a.lift, 0)
+  const x = trunkTip[0]
+  const y = trunkTip[1]
+  const z = trunkTip[2]
+  const range = Math.max(1.6, d - Math.hypot(x - a.x, z - a.z))
+  const flight = 0.4 + range * 0.045
+  const drops = Math.floor(dt * 130 + chance(safari))
+  const goal = groundY(a.x + dx, a.z + dz) + (car ? 1.7 : 1.2)
+  const gush = 1 + 0.07 * Math.sin(a.spray * 17)
+  const ahead = range / flight * gush
+  const up = (goal - y) / flight + dropWeight * flight / 2
+  for (let i = 0; i < drops; i++) {
+    const late = chance(safari) * dt
+    const vx = dx / d * ahead + (chance(safari) - 0.5) * 1.1
+    const vy = up + (chance(safari) - 0.5) * 1.1
+    const vz = dz / d * ahead + (chance(safari) - 0.5) * 1.1
+    safari.puff('water', x + vx * late, y + vy * late, z + vz * late, vx, vy, vz, 0.05 + chance(safari) * 0.07, flight * (0.96 + chance(safari) * 0.1))
+  }
+  if (chance(safari) < dt * 9) safari.puff('mist', x + dx / d * 0.4, y, z + dz / d * 0.4, dx / d * ahead * 0.6, up * 0.5, dz / d * ahead * 0.6, 0.25, 0.7)
+  if (car && car.scars > 0 && a.spray > lifting + flight) {
+    // Hot metal hisses.
+    if (car.scars >= cars[car.id === 'parked' ? 'jeep' : car.id].armour * 0.5 && chance(safari) < dt * 14) {
+      safari.puff('steam', car.x + Math.sin(car.yaw) * 1.4, car.y + 1.5, car.z + Math.cos(car.yaw) * 1.4, 0, 1.8, 0, 0.45, 1.6)
+    }
+    car.scars = Math.max(0, car.scars - dt * 11)
+    if (!car.scars) safari.sound('mend')
+  }
+  if (a.spray > lifting + blowing) {
+    a.spray = 0
+    a.cool = 18
+  }
+}
+
+// Under the bonnet: a little steam when half worn, thick smoke and coughs when done for.
+function fume(safari: Safari, car: CarState, dt: number) {
+  const share = car.scars / cars[car.id === 'parked' ? 'jeep' : car.id].armour
+  if (share < 0.5) return
+  const x = car.x + Math.sin(car.yaw) * 1.55
+  const y = car.y + 1.35
+  const z = car.z + Math.cos(car.yaw) * 1.55
+  const vx = Math.sin(car.yaw) * car.speed * 0.5
+  const vz = Math.cos(car.yaw) * car.speed * 0.5
+  if (share < 1) {
+    if (chance(safari) < dt * 7) safari.puff('steam', x, y, z, vx + chance(safari) - 0.5, 1.5, vz + chance(safari) - 0.5, 0.28, 1.5)
+    return
+  }
+  if (chance(safari) < dt * 17) {
+    safari.puff('smoke', x + (chance(safari) - 0.5) * 0.7, y, z + (chance(safari) - 0.5) * 0.7, vx + chance(safari) - 0.5, 1.9 + chance(safari) * 0.7, vz + chance(safari) - 0.5, 0.42, 2.3 + chance(safari) * 0.7)
+  }
+  car.cough -= dt
+  if (car.cough > 0) return
+  car.cough = 1.6 + chance(safari) * 1.6
+  car.shake = 0.8
+  car.speed *= 0.55
+  if (car === safari.visitor.car) safari.sound('cough')
+  for (let i = 0; i < 5; i++) safari.puff('smoke', x, y, z, vx + (chance(safari) - 0.5) * 3, 2.4 + chance(safari), vz + (chance(safari) - 0.5) * 3, 0.5, 1.8)
+  burst(safari, 'spark', 4, x, y, z, 3, 3, 0.07, 0.5)
+}
+
 function toss(safari: Safari, a: Animal, dx: number, dz: number, d: number) {
   const { visitor } = safari
   visitor.inAir = true
@@ -130,6 +202,7 @@ function think(safari: Safari, a: Animal, dt: number) {
     return
   }
 
+  let blew = false
   let pace = 0
   let gx = a.goalX
   let gz = a.goalZ
@@ -248,20 +321,9 @@ function think(safari: Safari, a: Animal, dt: number) {
       a.race = 0
       a.cool = 16
     }
-  } else if (kind.sprays && d < 13 && (a.cool <= 0 || (a.cool <= 4 && car !== null && car.scars > 0))) {
-    a.yaw = turnTo(a.yaw, Math.atan2(dx, dz), dt * 3)
-    a.spray += dt
-    for (let i = 0; i < 3; i++) {
-      safari.puff('water', a.x + dx / d * 3, a.y + 2.6, a.z + dz / d * 3, dx * 0.95 + (chance(safari) - 0.5) * 2, 4 + chance(safari), dz * 0.95 + (chance(safari) - 0.5) * 2, 0.16, 1.1)
-    }
-    if (a.spray > 2.2) {
-      a.spray = 0
-      a.cool = 18
-      if (car && car.scars) {
-        car.scars = 0
-        safari.sound('mend')
-      }
-    }
+  } else if (kind.sprays && (a.spray > 0 ? d < 18 : d < 13 && (a.cool <= 0 || (a.cool <= 4 && car !== null && car.scars > 0)))) {
+    blow(safari, a, car, dx, dz, d, dt)
+    blew = true
     a.goalX = gx = a.x
     a.goalZ = gz = a.z
   } else if (kind.follows && !car && d < 11 && a.cool <= 0) {
@@ -282,7 +344,9 @@ function think(safari: Safari, a: Animal, dt: number) {
     a.timer = 1.6
     a.jump = 0.35
   }
-  if (pace === 0 && a.mode === 'idle' && a.spray === 0 && a.rear < 0.3) {
+  if (!blew) a.spray = 0
+  a.lift += ((blew ? 1 : 0) - a.lift) * Math.min(1, dt * 5)
+  if (pace === 0 && a.mode === 'idle' && !blew && a.rear < 0.3) {
     if (a.timer < 0) {
       a.timer = 4 + chance(safari) * 7
       const angle = chance(safari) * 6.3
@@ -335,12 +399,10 @@ function roll(safari: Safari, car: CarState, dt: number) {
     car.pushX *= ease
     car.pushZ *= ease
   }
+  if (car.scars && Math.hypot(car.x - visitor.x, car.z - visitor.z) < thinks) fume(safari, car, dt)
   if (car === visitor.car) {
     const limping = car.scars >= rules.armour
     const top = rules.speed * (limping ? 0.45 : 1)
-    if (limping && chance(safari) < dt * 9) {
-      safari.puff('smoke', car.x + Math.sin(car.yaw) * 1.7, car.y + 1.6, car.z + Math.cos(car.yaw) * 1.7, chance(safari) - 0.5, 1.6, chance(safari) - 0.5, 0.3, 1.1)
-    }
     const { huts, road } = safariLand()
     if (car.scars && Math.abs(car.speed) < 1) {
       for (let i = 0; i < huts.length; i++) {

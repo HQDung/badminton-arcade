@@ -719,6 +719,8 @@ const en = {
       getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
       fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal', photo: 'Take a photo',
       keep: 'Save the photo',
+      condition: (left: number) => `Car condition ${left}/5`,
+      repair: 'Stop by a hut, or let an elephant wash the car',
     },
     ghostBook: {
       title: 'Ghosts met',

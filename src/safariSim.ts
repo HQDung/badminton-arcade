@@ -16,18 +16,18 @@ export type Animal = {
   timer: number; cool: number; tame: number
   // For the drawing: step, stride, hop, rearing up, fur on end.
   phase: number; stride: number; jump: number; rear: number; puff: number
-  claw: number; bite: number; spray: number; race: number
+  claw: number; bite: number; spray: number; lift: number; race: number
   host: CarState | null; seat: number; place: number
 }
 export type CarState = {
   id: CarId | 'parked'
   x: number; y: number; z: number; yaw: number; pitch: number
-  speed: number; scars: number; shake: number; pushX: number; pushZ: number; riders: number; shockIn: number
+  speed: number; scars: number; shake: number; pushX: number; pushZ: number; riders: number; shockIn: number; cough: number
 }
 export type Morsel = { on: boolean; down: boolean; fish: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; life: number }
 export type Decoy = { on: boolean; x: number; z: number; yaw: number; life: number; hit: number }
-export type SafariSound = 'growl' | 'snap' | 'scratch' | 'bump' | 'bonk' | 'toss' | 'horn' | 'shock' | 'inflate' | 'love' | 'mend' | 'monkey'
-export type PuffLook = 'dust' | 'snow' | 'spark' | 'water' | 'heart' | 'smoke' | 'shock'
+export type SafariSound = 'growl' | 'snap' | 'scratch' | 'bump' | 'bonk' | 'toss' | 'horn' | 'shock' | 'inflate' | 'love' | 'mend' | 'monkey' | 'spray' | 'cough'
+export type PuffLook = 'dust' | 'snow' | 'spark' | 'water' | 'heart' | 'smoke' | 'steam' | 'mist' | 'shock'
 export type Safari = {
   animals: Animal[]
   cars: CarState[]
@@ -51,7 +51,9 @@ export { stepSafari }
 
 const nothing = () => {}
 const car = (id: CarState['id'], x: number, z: number, yaw: number): CarState =>
-  ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, shake: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0 })
+  ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, shake: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0, cough: 0 })
+// How worn a car is: 0 as new, 1 and more limping and smoking.
+export const wear = ({ id, scars }: CarState) => scars / carRules(id).armour
 export const carRules = (id: CarState['id']) => cars[id === 'parked' ? 'jeep' : id]
 
 export function makeSafari(seed = 11): Safari {
@@ -83,7 +85,7 @@ export function makeSafari(seed = 11): Safari {
       safari.animals.push({
         id, kind, index, x, y: groundY(x, z), z, yaw: chance(safari) * 6.3, homeX: x, homeZ: z, goalX: x, goalZ: z,
         mode: 'idle', timer: chance(safari) * 5, cool: 0, tame: 0, phase: chance(safari) * 6, stride: 0, jump: 0, rear: 0, puff: 0,
-        claw: 0, bite: 0, spray: 0, race: 0, host: null, seat: 0, place: -1,
+        claw: 0, bite: 0, spray: 0, lift: 0, race: 0, host: null, seat: 0, place: -1,
       })
     }
   }

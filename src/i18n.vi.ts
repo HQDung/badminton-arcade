@@ -663,6 +663,8 @@ export const vi: Copy = {
       getIn: 'Lên xe', getOut: 'Xuống xe', halt: 'Dừng xe', drive: 'Cho xe tự lái', horn: 'Bấm còi',
       fruit: 'Ném trái cây', fish: 'Ném cá', zebra: 'Đặt ngựa vằn bơm hơi', shock: 'Chích điện cù lét', pet: 'Vuốt ve con thú', photo: 'Chụp ảnh',
       keep: 'Lưu ảnh',
+      condition: (left: number) => `Tình trạng xe ${left}/5`,
+      repair: 'Dừng cạnh chòi, hoặc để voi phun nước rửa xe',
     },
     ghostBook: {
       title: 'Ma đã gặp',

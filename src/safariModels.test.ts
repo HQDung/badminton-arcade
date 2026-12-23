@@ -4,9 +4,9 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import { afterAll, describe, expect, it } from 'vitest'
-import { animalIds, carIds, goodIds, type AnimalId, type CarId } from './safariKinds'
+import { animalIds, carIds, goodIds, type CarId } from './safariKinds'
 import { groupShapes, safariModelNames, safariModelUrls } from './safariModels'
-import { animalParts, buildShape, carParts, floraParts, goodParts, softnessOf, type Shape } from './safariParts'
+import { animalParts, buildShape, carParts, floraParts, goodParts, groupParts, groupsOf, softnessOf, type Shape } from './safariParts'
 
 const file = (name: string) => `src/assets/safari/${name}`
 const box = ({ positions }: Shape) => [0, 1, 2].flatMap((axis) => {
@@ -61,8 +61,8 @@ describe('safari Forma models', () => {
     }
     for (const name of animalIds) {
       const asset = await load(name)
-      groupShapes(asset, ['body', 'one', 'two']).forEach((shape, i) => (
-        same(shape, buildShape(animalParts[name as AnimalId].filter(({ leg }) => leg === [undefined, 1, -1][i]), softnessOf(name)), `${name} ${i}`)))
+      groupShapes(asset, groupsOf(name)).forEach((shape, i) => (
+        same(shape, buildShape(groupParts(name, groupsOf(name)[i]), softnessOf(name)), `${name} ${i}`)))
       asset.dispose()
     }
     for (const name of carIds) {

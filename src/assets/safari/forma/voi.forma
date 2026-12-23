@@ -4,8 +4,7 @@
 body_8d9399_0 = box(1.7,2.7,1.7) | bevel(all, 0.3) | move(0,0,2.2)
 body_8d9399_1 = box(1.15,0.95,1.15) | bevel(all, 0.285) | move(0,-1.775,2.625)
 body_8d9399_2 = box(0.09,0.09,1) | bevel(all, 0.027) | move(0,1.4,2.5)
-body_8d9399_3 = box(0.34,0.34,1.6) | bevel(all, 0.102) | move(0,-2.3,1.75)
-body_8d9399 = body_8d9399_0 | add(body_8d9399_1) | add(body_8d9399_2) | add(body_8d9399_3)
+body_8d9399 = body_8d9399_0 | add(body_8d9399_1) | add(body_8d9399_2)
   | mat("body #8d9399", color=(0.553,0.576,0.6), metallic=0, roughness=0.9)
 body_1d1712_0 = box(0.05,0.133,0.207) | bevel(all, 0.015) | move(-0.575,-1.873,2.797)
 body_1d1712_1 = box(0.05,0.133,0.207) | bevel(all, 0.015) | move(0.575,-1.873,2.797)
@@ -27,4 +26,7 @@ two_8d9399_0 = box(0.55,0.55,1.35) | bevel(all, 0.165) | move(23.425,-1.075,0.67
 two_8d9399_1 = box(0.55,0.55,1.35) | bevel(all, 0.165) | move(24.575,1.075,0.675)
 two_8d9399 = two_8d9399_0 | add(two_8d9399_1)
   | mat("two #8d9399", color=(0.553,0.576,0.6), metallic=0, roughness=0.9)
-model = body_8d9399 | add(body_1d1712) | add(body_7d838a) | add(body_f6efdc) | add(one_8d9399) | add(two_8d9399)
+trunk_8d9399_0 = box(0.36,0.36,0.68) | bevel(all, 0.108) | move(36,0,-0.27)
+trunk_8d9399 = trunk_8d9399_0
+  | mat("trunk #8d9399", color=(0.553,0.576,0.6), metallic=0, roughness=0.9)
+model = body_8d9399 | add(body_1d1712) | add(body_7d838a) | add(body_f6efdc) | add(one_8d9399) | add(two_8d9399) | add(trunk_8d9399)

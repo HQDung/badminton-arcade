@@ -16,6 +16,8 @@ export type Part = {
   turn?: Vec
   // 1 and -1 are the two pairs of legs, which swing against each other.
   leg?: 1 | -1
+  // One link of the elephant's trunk, hanging from its joint at 0; three make the trunk.
+  trunk?: true
   shape?: 'box' | 'post' | 'leaf' | 'roof'
   // A post's width at the top against its foot.
   top?: number
@@ -68,7 +70,7 @@ const stripes = (color: string, count: number, w: number, h: number, long: numbe
 export const animalParts: Record<AnimalId, Part[]> = {
   voi: beast({ coat: '#8d9399', body: [1.7, 1.7, 2.7], leg: [1.35, 0.55], skull: [1.15, 1.15, 0.95], earless: true, tailLong: 1, extra: rows(
     ['#7d838a', -0.95, 2.65, 1.55, 0.75, 1.15, 0.12, { turn: [0, 0.35, 0] }], ['#7d838a', 0.95, 2.65, 1.55, 0.75, 1.15, 0.12, { turn: [0, -0.35, 0] }],
-    ['#8d9399', 0, 1.75, 2.3, 0.34, 1.6, 0.34], ['#f6efdc', -0.38, 2, 2.45, 0.12, 0.12, 0.7], ['#f6efdc', 0.38, 2, 2.45, 0.12, 0.12, 0.7]) }),
+    ['#8d9399', 0, -0.27, 0, 0.36, 0.68, 0.36, { trunk: true }], ['#f6efdc', -0.38, 2, 2.45, 0.12, 0.12, 0.7], ['#f6efdc', 0.38, 2, 2.45, 0.12, 0.12, 0.7]) }),
   huou: beast({ coat: '#e2a24b', limbs: '#b9783a', body: [0.8, 0.95, 1.6], leg: [2, 0.22], rise: 2.1, lean: 0.5, skull: [0.38, 0.38, 0.72], nose: '#f1cf96', tailLong: 0.8, extra: rows(
     ['#9c5a2c', 0.41, 2.6, 0.3, 0.03, 0.4, 0.4], ['#9c5a2c', -0.41, 2.5, -0.3, 0.03, 0.4, 0.4], ['#9c5a2c', 0.41, 2.45, -0.45, 0.03, 0.3, 0.3], ['#9c5a2c', -0.41, 2.6, 0.4, 0.03, 0.3, 0.3],
     ['#5b3a26', -0.1, 4.98, 1.35, 0.06, 0.28, 0.06], ['#5b3a26', 0.1, 4.98, 1.35, 0.06, 0.28, 0.06]) }),
@@ -106,6 +108,12 @@ export const animalParts: Record<AnimalId, Part[]> = {
     extra: rows(['#cfc6b4', -0.55, 1.75, 0.9, 0.7, 0.12, 0.14, { turn: [0, 0, -0.25] }], ['#cfc6b4', 0.55, 1.75, 0.9, 0.7, 0.12, 0.14, { turn: [0, 0, 0.25] }]) }),
   cuu: beast({ coat: '#fbf5e6', limbs: '#3a332f', head: '#3a332f', body: [0.75, 0.7, 1], leg: [0.36, 0.14], skull: [0.32, 0.36, 0.4] }),
 }
+// The parts of an animal that move as one: its body, the two leg pairs and, for the
+// elephant, a link of the trunk.
+export const animalGroups = ['body', 'one', 'two', 'trunk'] as const
+export const groupParts = (id: AnimalId, group: typeof animalGroups[number]): Part[] =>
+  animalParts[id].filter(({ leg, trunk }) => group === 'trunk' ? trunk : !trunk && leg === (group === 'body' ? undefined : group === 'one' ? 1 : -1))
+export const groupsOf = (id: AnimalId) => animalGroups.filter((group) => groupParts(id, group).length)
 // The leg pairs hang from here.
 export const hipOf = (id: AnimalId): number => Math.max(...animalParts[id].filter(({ leg }) => leg).map(({ size }) => size[1])) + 0.05
 export const heightOf = (id: AnimalId): number => Math.max(...animalParts[id].map(({ at, size }) => at[1] + size[1] / 2))
