@@ -9,7 +9,7 @@ import { createSplash } from './splash'
 import { createCatchPopupPool, addCatchPopup, choosePopupPosition } from './catchPopup'
 import { drawCatchPopups } from './catchPopup.hot'
 import { activeCoasts, areas, bonusStages, coastRarity, nextAdventure, route, stageNumber, totalBosses, visibleStars } from './adventure'
-import { fishingCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
+import { fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
 import { copyFor } from './i18n'
 import { isoWeekInfo, isEndlessUnlocked } from './endlessSchedule'
 import {
@@ -368,6 +368,18 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     frozen.current = !resuming
     setResting(frozen.current)
   }
+  const [wideLandscape, setWideLandscape] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(orientation: landscape) and (min-width: 620px)').matches
+  })
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia('(orientation: landscape) and (min-width: 620px)')
+    const onChange = () => setWideLandscape(mq.matches)
+    onChange()
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
   const [voxel, setVoxel] = useState(true)
   const selected = useRef(voxel)
   const readyRunRef = useRef<FishingRun | null>(null)
@@ -1958,6 +1970,13 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const endlessRecoverOpen = Boolean(endlessState && canRecoverHeart(endlessState))
   const endlessRefillPower = endlessState ? refillPowerForNextBuild(endlessState, progressRef.current, equipped.count, endlessState.slots) : null
   const endlessRefillOpen = Boolean(endlessState && canRefillSlot(endlessState, progressRef.current, equipped.count))
+  const panelCopy = landscapePanelCopy(uiLang)
+  const rodMeta = rodPassiveInfo(activeGear.rodId, uiLang)
+  const useSidePanel = Boolean(adventurePlay && wideLandscape)
+  useEffect(() => {
+    if (!useSidePanel) return
+    syncHudDom()
+  }, [useSidePanel])
   const rodSlotNode = adventurePlay && <div className="catch-rod-slot" data-rod-id={activeGear.rodId} data-claw-guard={Boolean(adv?.clawGuard)} data-has-effects={(!beforeCast || isEndless) && hasRodEffects ? 'true' : undefined}>
     {adv?.clawGuard && <span className="catch-claw-guard"
       aria-label={uiLang === 'vi' ? 'Bảo hiểm Claw Machine đang bật' : 'Claw Machine guard active'}
@@ -1991,10 +2010,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           : <span>{view.remaining}{tools[stage.tool][2] > 10 ? 's' : '×'}</span>)}
       </span>
     </div>}
+    {useSidePanel && <small className="catch-rod-summary">{rodMeta.summary}</small>}
   </div>
-  return <section inert={suspended} ref={menu} className="fishing" data-screen={collection ? 'journal' : screen} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
-    {rodSlotNode}
-    <header className="fishing-header">
+  const headerNode = <header className="fishing-header">
       <h1 id="fishing-title">{collection ? copy.journal.title : choosing ? copy.map.title : home ? 'Sunset Catch' : isEndless ? te.title : stage ? regionName : copy.arcade.title}</h1>
       {(home || choosing) && !collection && <button className="view-button rod-summary" onClick={() => edit(true)}>
         <GearIcon cell={equipped.rodCell} atlas={atlas} fallback="🎣"/> {copy.buttons.rods}
@@ -2021,36 +2039,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         : inGame && !resting && ((isEndless && !endlessEnded) || (view.started && !done)) ? <button className="view-button catch-pause-btn" aria-label={copy.buttons.pause} onClick={togglePause}>{adventurePlay ? 'Ⅱ' : copy.buttons.pause}</button>
         : <button className="view-button" onClick={goHome}>{copy.buttons.home}</button>}
     </header>
-    <div className="fishing-scene">
-      {preparing && <div role="status" className="catch-preparing" style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', background: '#30283f', color: '#fff4d0', pointerEvents: 'none' }}>
-        {copy.preparing}
-      </div>}
-      <button ref={castButton} aria-hidden={disabled} type="button" className="fishing-water" aria-label={castLabel}
-        disabled={disabled}
-        aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !(stage && !view.practice && run.stage > 1 && view.phase === 'cast') && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
-        {...waterInput}
-        onClick={event => {
-          // Safari can require a trusted click after touch pointerdown.
-          playSound('unlock')
-          if (event.detail !== 0) return
-          press('keyboard')
-          release()
-        }}>
-        <canvas ref={canvas} aria-hidden="true" />
-      </button>
-      {/* Let a real tap activate the iOS switch. The button remains the keyboard and VoiceOver control. */}
-      {useSwitch && !reduced && !disabled && <>
-        <input id={switchId} type="checkbox" tabIndex={-1} aria-hidden="true" className="fishing-haptic" {...{ switch: '' }} />
-        <label ref={tapSwitch} htmlFor={switchId} aria-hidden="true" className="fishing-water"
-          {...waterInput} onClick={event => { if (event.isTrusted) playSound('unlock') }} />
-      </>}
-      {home && !collection && <FishingHome badges={badges} legacyBadges={legacyBadges} play={selectStage} openMap={() => setScreen('map')}
-        journal={setJournalPage} daily={daily.filter(task => task.done).length} winStreak={retention.winStreak}
-        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} standalone={!onClose} />}
-      {choosing && <FishingMap legacyRodCount={equipped.count} badges={badges} legacyBadges={legacyBadges} play={selectStage} stage={run.stage}
-        winStreak={retention.winStreak} assistEnabled={retention.assistEnabled} onToggleAssist={toggleAssist}
-        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} />}
-      {((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting)) && <>
+  const hudNode = (((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting))) && (
+    <div className="catch-hud-wrap" data-side={useSidePanel || undefined}>
+
         {isEndless && endlessState ? (
           <div className="catch-hud endless-hud" data-endless="true" data-phase={endlessState.phase}>
             <div className="endless-hud-row1">
@@ -2104,6 +2095,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </div>
         ) : (
         <div className="catch-hud" data-frenzy={view.frenzy > 0} data-practice={view.practice}>
+          {useSidePanel && <div className="catch-side-goal-head">
+            <span className="catch-side-goal-label">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              </svg>
+              {panelCopy.goalLabel}
+            </span>
+          </div>}
           {stage && adv ? <div className="catch-score pond-score" data-kind={stage.metric}>
             {!stage.coast && kinds.some(kind => kind === stage.metric) && <i className="catch-icon" />}
             {view.practice ? <b><span className="practice-pill">{copy.practice.badge}</span></b>
@@ -2125,8 +2124,8 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
               data-low={!paused && view.time <= 10} data-final={!paused && view.time <= 5} key={view.time}>
               {paused && <small aria-label="Paused">Ⅱ </small>}{Math.floor(view.time / 60)}:{String(view.time % 60).padStart(2, '0')}
             </strong>}
-          {stage && adv && adventureMission ? <span ref={adventureMission.live ? stripPhaseRef : null} className="catch-mission" data-dive={!!(adventureMission.live ? adv.rehook : view.rehook)} role="status">
-            {adventureMission.text}
+          {stage && adv && adventureMission ? <span ref={adventureMission.live ? stripPhaseRef : null} className="catch-mission" data-dive={!!(adventureMission.live ? adv.rehook : view.rehook)} data-has-icon={useSidePanel || undefined} role="status">
+            {useSidePanel && <span className="catch-rule-icon" aria-hidden="true">{run.stage === 35 ? "⚡" : "ℹ"}</span>}{adventureMission.text}
           </span>
           : rescue ? <span className="visually-hidden" role="status">{message}</span> : view.cue ? <span className="visually-hidden" role="status">{action}</span>
           : message ? <span className="catch-mission" data-dive={!!view.rehook} role="status">{message}</span>
@@ -2138,6 +2137,189 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </span>}
         </div>
         )}
+    </div>
+  )
+  const assistNode = showPreCastAssist && <div className="catch-assist-banner" data-active={run.assistActive} role="region"
+      aria-label={uiLang === 'vi' ? 'Trợ lực Nước Êm' : 'Calm Water Assist'}>
+      <span>{run.assistActive
+        ? (uiLang === 'vi' ? '💧 Trợ lực Nước Êm · Tối đa 2★' : '💧 Calm Water Assist · Max 2★')
+        : (uiLang === 'vi' ? 'Trợ lực đã tắt · Mở 3★' : 'Assist Off · 3★ OK')}</span>
+      <button type="button" className="view-button catch-assist-btn" onClick={toggleAssist}>
+        {run.assistActive ? (uiLang === 'vi' ? 'Tắt' : 'Turn off') : (uiLang === 'vi' ? 'Bật' : 'Turn on')}
+      </button>
+    </div>
+  const endlessRestNode = endlessInRest && endlessState && (
+      <div className="endless-rest-dock" role="region" aria-label={te.phaseNames.rest}>
+        <div className="endless-rest-timer">
+          <span>{te.restCountdown((endlessState.restLeftMs / 1000).toFixed(1))}</span>
+          <progress value={endlessState.restLeftMs} max={endlessState.restDurationMs} aria-label={te.phaseNames.rest} />
+        </div>
+        <div className="endless-rest-actions">
+          <button
+            type="button"
+            className="primary endless-rest-btn"
+            disabled={!endlessRecoverOpen || endlessState.restChoiceMade}
+            onClick={() => handleEndlessRestChoice('recover')}
+          >
+            ♥ {te.recoverChoice} {!endlessRecoverOpen && <small>({te.fullChoice})</small>}
+          </button>
+          <button
+            type="button"
+            className="view-button endless-rest-btn"
+            disabled={!endlessRefillOpen || endlessState.restChoiceMade}
+            onClick={() => handleEndlessRestChoice('refill')}
+          >
+            {endlessRefillPower ? powers[endlessRefillPower].icon : '◇'} {te.refillChoice} {!endlessRefillOpen && <small>({te.fullChoice})</small>}
+          </button>
+        </div>
+      </div>
+    )
+  const portraitDockNode = adventurePlay && !endlessInRest && adv && <div className="catch-dock" data-pending-power={view.pendingPower ?? ''}>
+      {view.pendingPower && <span className="catch-pending-badge"
+        aria-label={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}
+        title={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}>+1</span>}
+      {([0, 1] as const).map(index => {
+        const key = index ? view.right : view.left
+        const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
+        const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
+        const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
+        return <button key={index} type="button" className="catch-item-slot" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
+          aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
+          onClick={() => {
+            if (readyRunRef.current !== run || frozen.current || lifecycle.hidden || !usePower(run, index)) return
+            setView(hud(run))
+            syncHudDom()
+            onSound('clean')
+            vibrate(15)
+            castButton.current?.focus({ preventScroll: true })
+          }}>
+          {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : <span aria-hidden="true">◇</span>}
+        </button>
+      })}
+      <div ref={cmdBoxRef} className="catch-command" data-tone={adv.tone} data-valid={adv.inValidZone} role="status" aria-live="polite">
+        <div ref={cmdSubRef} className="catch-command-sub" data-subtone={adv.secondaryTone}>
+          <span ref={cmdHotRef} className="catch-hot-icon" aria-hidden="true" hidden={!adv.hot}>{adv.hot ? '🌡️' : ''}</span>
+          <span ref={cmdSubTextRef}>{adv.subText}</span>
+        </div>
+        <div ref={cmdMainRef} className="catch-command-main" data-tone={adv.tone}
+          data-rehook={adv.rehook !== 0} data-can-act={adv.canAct}
+          onPointerDown={commandPointerDown}
+          onPointerUp={pointerRelease}
+          onPointerCancel={pointerRelease}
+          onLostPointerCapture={pointerRelease}>
+          <span ref={cmdIconRef} className="catch-cmd-icon" aria-hidden="true">{adv.icon}</span>
+          <strong ref={cmdActionRef}>{adv.action}</strong>
+          <div className="catch-command-bar" aria-hidden="true">
+            <div ref={cmdFillRef} className="catch-command-fill" style={{ width: adv.meterPercent + '%' }} />
+            <div ref={cmdSlipRef} className="catch-command-slip" hidden={adv.slippedPercent <= 0}
+              style={{ left: adv.meterPercent + '%', width: adv.slippedPercent + '%' }} />
+            <span ref={cmdNotchRef} className="catch-command-notch" hidden={adv.meterMarkerPercent <= 0}
+              style={{ left: adv.meterMarkerPercent + '%' }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  const sideItemsNode = adventurePlay && !endlessInRest && adv && (
+    <div className="catch-items-group" data-pending-power={view.pendingPower ?? ''}>
+      {view.pendingPower && <span className="catch-pending-badge"
+        aria-label={panelCopy.pendingHint}
+        title={panelCopy.pendingHint}>+1</span>}
+      <div className="catch-items-grid">
+        {([0, 1] as const).map(index => {
+          const key = index ? view.right : view.left
+          const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
+          const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
+          const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
+          const statusText = !item ? panelCopy.slotItem : !phaseEligible ? panelCopy.slotLocked : panelCopy.slotReady
+          return <button key={index} type="button" className="catch-item-slot catch-item-slot-wide" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
+            aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
+            onClick={() => {
+              if (readyRunRef.current !== run || frozen.current || lifecycle.hidden || !usePower(run, index)) return
+              setView(hud(run))
+              syncHudDom()
+              onSound('clean')
+              vibrate(15)
+              castButton.current?.focus({ preventScroll: true })
+            }}>
+            <span className="catch-item-key" aria-hidden="true">[{index + 1}]</span>
+            {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : (
+              <svg className="catch-empty-bag" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M6 8h12l1.2 12H4.8L6 8z" />
+                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+              </svg>
+            )}
+            <span className="catch-item-copy">
+              <strong>{item ? item.name : panelCopy.emptySlot}</strong>
+              <small>{statusText}</small>
+            </span>
+          </button>
+        })}
+      </div>
+      <div className="catch-key-strip" aria-hidden="true">
+        <span><kbd>Space</kbd> {panelCopy.shortcutCast}</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> {panelCopy.shortcutUse}</span>
+      </div>
+    </div>
+  )
+  const sideCommandNode = adventurePlay && !endlessInRest && adv && (
+    <div className="catch-side-footer">
+      <div ref={cmdBoxRef} className="catch-command" data-tone={adv.tone} data-valid={adv.inValidZone} role="status" aria-live="polite">
+        <div ref={cmdSubRef} className="catch-command-sub" data-subtone={adv.secondaryTone}>
+          <span ref={cmdHotRef} className="catch-hot-icon" aria-hidden="true" hidden={!adv.hot}>{adv.hot ? '🌡️' : ''}</span>
+          <span ref={cmdSubTextRef}>{adv.subText}</span>
+        </div>
+        <div ref={cmdMainRef} className="catch-command-main" data-tone={adv.tone}
+          data-rehook={adv.rehook !== 0} data-can-act={adv.canAct}
+          onPointerDown={commandPointerDown}
+          onPointerUp={pointerRelease}
+          onPointerCancel={pointerRelease}
+          onLostPointerCapture={pointerRelease}>
+          <span ref={cmdIconRef} className="catch-cmd-icon" aria-hidden="true">{adv.icon}</span>
+          <strong ref={cmdActionRef}>{adv.action}</strong>
+          <div className="catch-command-bar" aria-hidden="true">
+            <div ref={cmdFillRef} className="catch-command-fill" style={{ width: adv.meterPercent + '%' }} />
+            <div ref={cmdSlipRef} className="catch-command-slip" hidden={adv.slippedPercent <= 0}
+              style={{ left: adv.meterPercent + '%', width: adv.slippedPercent + '%' }} />
+            <span ref={cmdNotchRef} className="catch-command-notch" hidden={adv.meterMarkerPercent <= 0}
+              style={{ left: adv.meterMarkerPercent + '%' }} />
+          </div>
+        </div>
+      </div>
+
+    </div>
+  )
+  const sceneNode = (
+    <div className="fishing-scene">
+      {preparing && <div role="status" className="catch-preparing" style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', background: '#30283f', color: '#fff4d0', pointerEvents: 'none' }}>
+        {copy.preparing}
+      </div>}
+      <button ref={castButton} aria-hidden={disabled} type="button" className="fishing-water" aria-label={castLabel}
+        disabled={disabled}
+        aria-disabled={adv ? !adv.canAct : (view.phase !== 'aim' && !(stage && !view.practice && run.stage > 1 && view.phase === 'cast') && view.phase !== 'fight' && (!rescue || view.stealing || view.tugs === required))}
+        {...waterInput}
+        onClick={event => {
+          // Safari can require a trusted click after touch pointerdown.
+          playSound('unlock')
+          if (event.detail !== 0) return
+          press('keyboard')
+          release()
+        }}>
+        <canvas ref={canvas} aria-hidden="true" />
+      </button>
+      {/* Let a real tap activate the iOS switch. The button remains the keyboard and VoiceOver control. */}
+      {useSwitch && !reduced && !disabled && <>
+        <input id={switchId} type="checkbox" tabIndex={-1} aria-hidden="true" className="fishing-haptic" {...{ switch: '' }} />
+        <label ref={tapSwitch} htmlFor={switchId} aria-hidden="true" className="fishing-water"
+          {...waterInput} onClick={event => { if (event.isTrusted) playSound('unlock') }} />
+      </>}
+      {home && !collection && <FishingHome badges={badges} legacyBadges={legacyBadges} play={selectStage} openMap={() => setScreen('map')}
+        journal={setJournalPage} daily={daily.filter(task => task.done).length} winStreak={retention.winStreak}
+        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} standalone={!onClose} />}
+      {choosing && <FishingMap legacyRodCount={equipped.count} badges={badges} legacyBadges={legacyBadges} play={selectStage} stage={run.stage}
+        winStreak={retention.winStreak} assistEnabled={retention.assistEnabled} onToggleAssist={toggleAssist}
+        endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} />}
+      {!useSidePanel && hudNode}
+      {((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting)) && <>
         {inGame && !done && !resting && stage && !isEndless && (view.practice
           ? <span className="water-hint" data-practice="true">{view.phase === 'cast' ? copy.practice.waterCast : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.waterAim}</span>
           : beforeCast && view.feedback === 'practice' && <span key="practice-done" className="water-hint" data-practice="true">{copy.practice.done}</span>)}
@@ -2396,86 +2578,28 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         </>}
       </div>}
     </div>
-    {showPreCastAssist && <div className="catch-assist-banner" data-active={run.assistActive} role="region"
-      aria-label={uiLang === 'vi' ? 'Trợ lực Nước Êm' : 'Calm Water Assist'}>
-      <span>{run.assistActive
-        ? (uiLang === 'vi' ? '💧 Trợ lực Nước Êm · Tối đa 2★' : '💧 Calm Water Assist · Max 2★')
-        : (uiLang === 'vi' ? 'Trợ lực đã tắt · Mở 3★' : 'Assist Off · 3★ OK')}</span>
-      <button type="button" className="view-button catch-assist-btn" onClick={toggleAssist}>
-        {run.assistActive ? (uiLang === 'vi' ? 'Tắt' : 'Turn off') : (uiLang === 'vi' ? 'Bật' : 'Turn on')}
-      </button>
-    </div>}
-    {endlessInRest && endlessState && (
-      <div className="endless-rest-dock" role="region" aria-label={te.phaseNames.rest}>
-        <div className="endless-rest-timer">
-          <span>{te.restCountdown((endlessState.restLeftMs / 1000).toFixed(1))}</span>
-          <progress value={endlessState.restLeftMs} max={endlessState.restDurationMs} aria-label={te.phaseNames.rest} />
+  )
+  return <section inert={suspended} ref={menu} className="fishing" data-screen={collection ? 'journal' : screen} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
+    {useSidePanel ? <>
+      {sceneNode}
+      <aside className="catch-side-panel" aria-label={panelCopy.goalLabel}>
+        {headerNode}
+        <div className="catch-side-scroll">
+          {hudNode}
+          {assistNode}
+          {rodSlotNode}
+          {endlessInRest ? endlessRestNode : sideItemsNode}
         </div>
-        <div className="endless-rest-actions">
-          <button
-            type="button"
-            className="primary endless-rest-btn"
-            disabled={!endlessRecoverOpen || endlessState.restChoiceMade}
-            onClick={() => handleEndlessRestChoice('recover')}
-          >
-            ♥ {te.recoverChoice} {!endlessRecoverOpen && <small>({te.fullChoice})</small>}
-          </button>
-          <button
-            type="button"
-            className="view-button endless-rest-btn"
-            disabled={!endlessRefillOpen || endlessState.restChoiceMade}
-            onClick={() => handleEndlessRestChoice('refill')}
-          >
-            {endlessRefillPower ? powers[endlessRefillPower].icon : '◇'} {te.refillChoice} {!endlessRefillOpen && <small>({te.fullChoice})</small>}
-          </button>
-        </div>
-      </div>
-    )}
-    {adventurePlay && !endlessInRest && adv && <div className="catch-dock" data-pending-power={view.pendingPower ?? ''}>
-      {view.pendingPower && <span className="catch-pending-badge"
-        aria-label={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}
-        title={uiLang === 'vi' ? '1 vật phẩm chờ nạp vào ô trống' : '1 power-up queued for next empty slot'}>+1</span>}
-      {([0, 1] as const).map(index => {
-        const key = index ? view.right : view.left
-        const item = key && { ...powers[key], ...sunsetPower(key, activeLocale) }
-        const phaseEligible = !key || !run.endless || eligibleSlotPower(run, key)
-        const slotDisabled = !item || !phaseEligible || Boolean(isEndless && endlessState && (endlessState.transitionMs > 0 || endlessState.resumeDelayMs > 0))
-        return <button key={index} type="button" className="catch-item-slot" data-slot={index} data-locked-phase={Boolean(item && !phaseEligible) || undefined} disabled={slotDisabled}
-          aria-label={item ? (uiLang === 'vi' ? 'Dùng ' + item.name : 'Use ' + item.name + ' · ' + item.hint) : (uiLang === 'vi' ? 'Ô trống ' + (index + 1) : 'Empty slot ' + (index + 1))}
-          onClick={() => {
-            if (readyRunRef.current !== run || frozen.current || lifecycle.hidden || !usePower(run, index)) return
-            setView(hud(run))
-            syncHudDom()
-            onSound('clean')
-            vibrate(15)
-            castButton.current?.focus({ preventScroll: true })
-          }}>
-          {item ? <GearIcon cell={item.cell} atlas={atlas} fallback={item.icon} /> : <span aria-hidden="true">◇</span>}
-        </button>
-      })}
-      <div ref={cmdBoxRef} className="catch-command" data-tone={adv.tone} data-valid={adv.inValidZone} role="status" aria-live="polite">
-        <div ref={cmdSubRef} className="catch-command-sub" data-subtone={adv.secondaryTone}>
-          <span ref={cmdHotRef} className="catch-hot-icon" aria-hidden="true" hidden={!adv.hot}>{adv.hot ? '🌡️' : ''}</span>
-          <span ref={cmdSubTextRef}>{adv.subText}</span>
-        </div>
-        <div ref={cmdMainRef} className="catch-command-main" data-tone={adv.tone}
-          data-rehook={adv.rehook !== 0} data-can-act={adv.canAct}
-          onPointerDown={commandPointerDown}
-          onPointerUp={pointerRelease}
-          onPointerCancel={pointerRelease}
-          onLostPointerCapture={pointerRelease}>
-          <span ref={cmdIconRef} className="catch-cmd-icon" aria-hidden="true">{adv.icon}</span>
-          <strong ref={cmdActionRef}>{adv.action}</strong>
-          <div className="catch-command-bar" aria-hidden="true">
-            <div ref={cmdFillRef} className="catch-command-fill" style={{ width: adv.meterPercent + '%' }} />
-            <div ref={cmdSlipRef} className="catch-command-slip" hidden={adv.slippedPercent <= 0}
-              style={{ left: adv.meterPercent + '%', width: adv.slippedPercent + '%' }} />
-            <span ref={cmdNotchRef} className="catch-command-notch" hidden={adv.meterMarkerPercent <= 0}
-              style={{ left: adv.meterMarkerPercent + '%' }} />
-          </div>
-        </div>
-      </div>
-    </div>}
+        {sideCommandNode}
+      </aside>
+    </> : <>
+      {rodSlotNode}
+      {headerNode}
+      {sceneNode}
+      {assistNode}
+      {endlessRestNode}
+      {portraitDockNode}
+    </>}
     {inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast)) && <div className="fishing-controls">
       {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
       {!stage && beforeCast && <div className="catch-side-intro">
