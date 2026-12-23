@@ -1,0 +1,130 @@
+// Who lives on the safari island, and what the ticket desk sells. Plain numbers:
+// metres, metres per second, seconds and Xu. No DOM or Babylon.
+import type { HabitatId } from './safariLand'
+
+export const animalIds = ['voi', 'huou', 'vang', 'dadieu', 'sutu', 'tegiac', 'hama', 'honghac', 'casau', 'khi', 'ho', 'heovoi', 'gautruc', 'nai', 'canhcut', 'gautrang', 'denui', 'gaunau', 'lacda', 'cay', 'trau', 'cuu'] as const
+export type AnimalId = typeof animalIds[number]
+export type AnimalKind = {
+  count: number
+  home: HabitatId
+  walk: number
+  run: number
+  // Runs off when a walker comes this close.
+  shy: number
+  size: number
+  // Hunts visitors, and only ever tosses them in the air.
+  fierce?: boolean
+  // Charges and bumps instead of clawing.
+  rams?: boolean
+  swims?: boolean
+  // Falls in behind a walker.
+  follows?: boolean
+  // Rides on the roof of a car.
+  rides?: boolean
+  // Runs along beside a car.
+  races?: boolean
+  // Sprays water, which washes a car clean.
+  sprays?: boolean
+}
+const herd = (count: number) => Math.round(count * 1.5 * 1.45)
+const kind = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind> = {}): AnimalKind =>
+  ({ count: herd(count), home, walk, run, shy: 0, size: 1, ...more })
+
+export const animalKinds: Record<AnimalId, AnimalKind> = {
+  voi: kind(7, 'savan', 1.1, 3.6, { size: 1.25, sprays: true }),
+  huou: kind(8, 'savan', 1.2, 5.5, { shy: 4, size: 1.1 }),
+  vang: kind(16, 'savan', 1.3, 6.3, { shy: 8 }),
+  dadieu: kind(6, 'savan', 1.5, 9.4, { shy: 6, races: true }),
+  sutu: kind(5, 'savan', 1.1, 4.7, { size: 1.15, fierce: true }),
+  tegiac: kind(3, 'savan', 1, 4.9, { size: 1.15, fierce: true, rams: true }),
+  hama: kind(7, 'ho', 0.7, 2, { size: 1.2, swims: true }),
+  honghac: kind(28, 'ho', 0.7, 5, { shy: 7, swims: true }),
+  casau: kind(8, 'dam', 0.6, 4.5, { size: 1.2, fierce: true, swims: true }),
+  khi: kind(14, 'rung', 1.8, 5.6, { shy: 3, rides: true }),
+  ho: kind(4, 'rung', 1.1, 4.8, { size: 1.15, fierce: true }),
+  heovoi: kind(5, 'rung', 0.9, 4, { shy: 7 }),
+  gautruc: kind(7, 'tre', 0.6, 2.6),
+  nai: kind(10, 'tre', 1.2, 6.5, { shy: 9 }),
+  canhcut: kind(20, 'tuyet', 0.8, 2.6, { follows: true }),
+  gautrang: kind(4, 'tuyet', 1, 4.6, { size: 1.2, fierce: true }),
+  denui: kind(11, 'nui', 1.3, 6, { shy: 9 }),
+  gaunau: kind(3, 'nui', 1, 4.6, { size: 1.2, fierce: true }),
+  lacda: kind(8, 'samac', 1, 4.6, { shy: 3 }),
+  cay: kind(14, 'samac', 1.2, 4.5, { shy: 6 }),
+  trau: kind(7, 'ruong', 0.8, 3.4),
+  cuu: kind(12, 'ruong', 0.9, 4.4, { shy: 6 }),
+}
+
+export const carIds = ['jeep', 'buggy', 'truck', 'volt'] as const
+export type CarId = typeof carIds[number]
+export type RideId = 'foot' | CarId
+export const rideIds: readonly RideId[] = ['foot', ...carIds]
+export type Car = {
+  cost: number
+  speed: number
+  // Scratches it takes before it limps. An elephant's shower or a stop by a hut mends it.
+  armour: number
+  // Height of the roof, where the monkeys sit.
+  roof: number
+  turn: number
+  // The driver can be seen.
+  open: boolean
+  // Front and back wheels: size against a normal one, and how far from the middle.
+  wheels: readonly [number, number, number, number]
+  track: number
+  shock?: boolean
+}
+export const cars: Record<CarId, Car> = {
+  jeep: { cost: 60, speed: 9, armour: 6, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
+  buggy: { cost: 130, speed: 13.5, armour: 3, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
+  truck: { cost: 240, speed: 8, armour: Infinity, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
+  volt: { cost: 320, speed: 11, armour: 5, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
+}
+export const wheelRadius = 0.46
+// Out of five, for the desk's picture bars: speed, and safety from predators.
+export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], jeep: [3, 3], buggy: [5, 1], truck: [2, 5], volt: [4, 3] }
+
+export const goodIds = ['fruit', 'fish', 'air', 'zebra', 'shoes'] as const
+export type GoodId = typeof goodIds[number]
+export const goods: Record<GoodId, { cost: number; gives: number; max: number }> = {
+  fruit: { cost: 15, gives: 5, max: 4 },
+  fish: { cost: 25, gives: 3, max: 4 },
+  air: { cost: 35, gives: 3, max: 2 },
+  zebra: { cost: 50, gives: 1, max: 3 },
+  shoes: { cost: 60, gives: 1, max: 1 },
+}
+export const entryCost = 20
+
+export type Bag = Record<GoodId, number>
+export const emptyBag = (): Bag => ({ fruit: 0, fish: 0, air: 0, zebra: 0, shoes: 0 })
+// What a visitor owns: a ticket good for one day, cars and shoes for good, and
+// whatever is left of the rest.
+export type Pass = { day: string; ride: RideId; cars: readonly CarId[]; bag: Bag }
+export const emptyPass = (): Pass => ({ day: '', ride: 'foot', cars: [], bag: emptyBag() })
+export type Order = { ride: RideId; packs: Bag }
+export const hasTicket = (pass: Pass, day: string) => pass.day === day
+export function orderCost({ ride, packs }: Order, pass: Pass, day: string): number {
+  return (hasTicket(pass, day) ? 0 : entryCost) + (ride === 'foot' || pass.cars.includes(ride) ? 0 : cars[ride].cost)
+    + goodIds.reduce((sum, id) => sum + goods[id].cost * packs[id], 0)
+}
+export function takeOrder({ ride, packs }: Order, pass: Pass, day: string): Pass {
+  const bag = { ...pass.bag }
+  for (const id of goodIds) bag[id] += packs[id] * goods[id].gives
+  return { day, ride, cars: ride === 'foot' || pass.cars.includes(ride) ? pass.cars : [...pass.cars, ride], bag }
+}
+export const passStorageKey = 'badminton-arcade.safari-pass'
+// Anything missing or odd in the saved text counts as not owned.
+export function readPass(raw: string | null | undefined): Pass {
+  const pass = emptyPass()
+  try {
+    const saved = JSON.parse(raw ?? '') as Partial<Pass> | null
+    if (typeof saved?.day === 'string') pass.day = saved.day
+    if (Array.isArray(saved?.cars)) pass.cars = carIds.filter((id) => saved.cars!.includes(id))
+    if (saved?.ride && (pass.cars as readonly string[]).includes(saved.ride)) pass.ride = saved.ride
+    for (const id of goodIds) {
+      const left = Number(saved?.bag?.[id])
+      if (Number.isFinite(left) && left > 0) pass.bag[id] = Math.min(99, Math.floor(left))
+    }
+  } catch { /* a first visit */ }
+  return pass
+}

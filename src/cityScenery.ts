@@ -14,7 +14,7 @@ const drawn = (shape: readonly Point[]) => shape.map((point) => {
 }).join(' ')
 const pieces = (...kinds: GroundKind[]) => cityGround.filter(({ kind }) => kinds.includes(kind))
 const polygons = (list: readonly Ground[], paint: string, dy = 0) => (
-  `<g ${paint}${dy ? ` transform="translate(0 ${dy})"` : ''}>${list.map(({ shape }) => `<polygon points="${drawn(shape)}"/>`).join('')}</g>`
+  `<g ${paint}${dy ? ` transform="translate(0 ${dy})"` : ''}>${list.map(({ shape, color }) => `<polygon points="${drawn(shape)}"${color ? ` fill="${color}"` : ''}/>`).join('')}</g>`
 )
 // The stroke in the fill's own colour rounds the corners.
 const soft = (color: string, edge: number) => `fill="${color}" stroke="${color}" stroke-width="${edge}" stroke-linejoin="round"`
@@ -26,7 +26,8 @@ const at = (x: number, z: number, art: string) => {
 const land = pieces('paving')
 const quay = pieces('grass').slice(0, 1)
 const night = pieces('night')
-const shores = [...land, ...quay, ...night]
+const safari = pieces('safari')
+const shores = [...land, ...quay, ...night, ...safari]
 
 // --- The lots, in the pale colour of their area; the free ones stay blank. ---
 const lots = ([
@@ -58,9 +59,10 @@ export const stillScenery = `<defs><radialGradient id="city-atlas-sea" cx=".5" c
   + polygons(shores, `${soft('#8fe0df', 46)} opacity=".45"`)
   + polygons([...land, ...quay], soft('#a99c95', 12), 8) + polygons(land, soft('#e3dad4', 12)) + polygons(quay, soft('#a5d391', 12))
   + polygons(night, soft('#1b2a2b', 12), 8) + polygons(night, soft('#3d6153', 12))
+  + polygons(safari, soft('#b98f55', 4), 6) + polygons(safari, soft('#e8cf94', 4)) + polygons(pieces('habitat'), 'opacity=".9"')
   + hall + lots + polygons(pieces('grass').slice(1), soft('#a5d391', 4))
   + polygons(pieces('street'), soft('#fbf8f5', 7)) + laneLines('#fbf8f5', 16) + polygons(pieces('street'), soft('#6a6470', 1)) + laneLines('#6a6470', 10) + lines
-  + polygons(pieces('deck'), soft('#c49a70', 2))
+  + polygons(pieces('deck'), soft('#c49a70', 2)) + polygons(pieces('track'), 'fill="#a9714a"')
   + polygons(pieces('water'), soft('#fbf8f5', 6)) + polygons(pieces('water'), soft('#63c3d1', 1))
   + polygons(pieces('nightWalk'), soft('#86988c', 1)) + polygons(pieces('thicket'), soft('#27463c', 6)) + polygons(pieces('stone'), 'fill="#9fb0a6" opacity=".4"')
   + arena + trees

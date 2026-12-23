@@ -1,11 +1,12 @@
 // The places shown on the city map, and the sheet it is drawn on. The sheet is
 // the real world from above, north up, in its own proportions: every point goes
-// through onSheet(). Only the cemetery island, which holds a single place, is
-// drawn a little shorter than it is. No DOM or Babylon.
+// through onSheet(). Two islands are drawn smaller than they are: the cemetery a
+// little, and the safari, which is far bigger than the city, a good deal. No DOM or Babylon.
+import { safariGateX, safariLanding, safariMiddleZ } from './safariLand'
 import { cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish'
-  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang'>
+  | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari'>
 
 export type Place = {
   id: PlaceId
@@ -20,7 +21,7 @@ export type Place = {
   inside?: readonly CityStop[]
 }
 
-export const sheetSize = { w: 840, h: 800 }
+export const sheetSize = { w: 1024, h: 800 }
 
 type Knot = readonly [world: number, sheet: number]
 // West is to the right when north is up, as on the radar.
@@ -33,7 +34,13 @@ function along(knots: readonly Knot[], value: number): number {
   return a[1] + (b[1] - a[1]) * (value - a[0]) / (b[0] - a[0])
 }
 
-export const onSheet = ({ x, z }: Point): { x: number; y: number } => ({ x: along(across, x), y: along(down, z) })
+// West of the landing the sheet shrinks evenly round the bridge's own line.
+const westEnd = safariLanding.x0
+const westScale = 0.24
+export const onSheet = ({ x, z }: Point): { x: number; y: number } => (x >= westEnd ? { x: along(across, x), y: along(down, z) } : {
+  x: along(across, westEnd) + (x > safariGateX ? (westEnd - x) * 0.8 : (westEnd - safariGateX) * 0.8 + (safariGateX - x) * westScale),
+  y: along(down, safariMiddleZ) - (z - safariMiddleZ) * westScale,
+})
 
 const place = (id: PlaceId, x: number, z: number, mark: readonly [x: number, y: number], inside?: readonly CityStop[]): Place => (
   { id, at: { x, z }, ...onSheet({ x, z }), mark: { x: mark[0], y: mark[1] }, inside }
@@ -54,6 +61,7 @@ export const places: readonly Place[] = [
   place('nursing', -88, 19.5, [498, south], ['ba-sau', 'cu-an', 'cu-tap', 'cu-che']),
   place('park', -156, 11, [748, 350], ['bin', 'ong-tu']),
   place('court', 0, 2, [170, 400]),
+  place('safari', cityStops.safari.x, cityStops.safari.z, [836, street]),
   place('nghia-trang', cityStops['nghia-trang'].x, -21.5, [688, 535]),
 ]
 
@@ -86,13 +94,13 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
 const roads: readonly Line[] = [
   ...lanes, [498, 302, 498, 326],
-  [50, street, 800, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
+  [50, street, 850, street], [433, 42, 688, 42], [433, 151, 800, 151], [305, 356, 688, 356], [433, 436, 688, 436],
   [433, 42, 433, 436], [560, 42, 560, 436], [688, 42, 688, 660], [170, 215, 170, street],
 ]
 const between = (v: number, a: number, b: number) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b))
