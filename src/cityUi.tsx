@@ -66,7 +66,7 @@ export function CityUi({
 
   useEffect(() => {
     // No entry banner for the cemetery: the air itself is the greeting.
-    if (!chrome || !stop || npcStops.has(stop) || stop === 'nghia-trang') { setBanner(false); return }
+    if (!chrome || !stop || npcStops.has(stop) || stop === 'nghia-trang' || stop === 'safari') { setBanner(false); return }
     setBanner(true)
     const id = window.setTimeout(() => setBanner(false), 1600)
     return () => window.clearTimeout(id)
@@ -157,8 +157,8 @@ export function CityUi({
       {wishText && <p className="city-npc-line" aria-live="polite">{wishText}</p>}
     </Sheet>
   )
-  // The cemetery has no panels at all; CemeteryOverlay takes over there.
-  if (!visible || stop === 'nghia-trang') return null
+  // The cemetery and the safari's desk have their own layers.
+  if (!visible || stop === 'nghia-trang' || stop === 'safari') return null
   if (!stop) return boardSheet
   const info = text.city.stops[stop]
   const npcId = npcStopMap[stop]

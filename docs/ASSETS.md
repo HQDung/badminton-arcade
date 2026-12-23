@@ -196,3 +196,42 @@ Bộ đôi gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma
 - [thien-ly-oi-j97.mp3](../src/assets/concert/audio/thien-ly-oi-j97.mp3): 729.645 byte, MP3 64 kbps / 48 kHz stereo, clip 30 giây của "Thiên Lý Ơi" (J97). Nguồn: file âm thanh do chủ dự án trực tiếp cung cấp để nhúng vào bản dựng sân khấu concert; quyền nhúng/giấy phép thuộc phạm vi sử dụng nội bộ/chủ dự án cung cấp (không phải CC0 công khai — cần thay bằng nhạc có giấy phép phân phối công khai nếu phát hành thương mại); ngày xác minh: `2026-12-23`.
 - Danh sách phát và công thức giảm âm theo khoảng cách nằm ở `src/concertPlaylist.ts`; thêm bài mới chỉ cần thêm một mục vào `concertPlaylist`.
 - Trình phát không gian nằm ở `src/concertAudio.ts`: tự phát trong sân ngoài trời, mở khoá bằng thao tác đầu tiên nếu trình duyệt chặn autoplay, giảm dần từ `14 m` (100%) tới `48 m` (im lặng), và tạm dừng khi vào trận hoặc chuyển tab.
+
+### Đảo safari
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/safari/forma/<tên>.forma`, spec ở `src/assets/safari/<tên>.json`, model ở `src/assets/safari/<tên>.glb`.
+
+| Asset | Tên | Byte GLB | Tam giác |
+| --- | --- | ---: | ---: |
+| Voi | `voi` | 41.784 | 672 |
+| Hươu cao cổ | `huou` | 70.940 | 1170 |
+| Ngựa vằn | `vang` | 113.832 | 1838 |
+| Đà điểu | `dadieu` | 31.848 | 516 |
+| Sư tử | `sutu` | 37.736 | 614 |
+| Tê giác | `tegiac` | 42.120 | 688 |
+| Hà mã | `hama` | 38.664 | 626 |
+| Hồng hạc | `honghac` | 26.892 | 430 |
+| Cá sấu | `casau` | 40.128 | 642 |
+| Khỉ | `khi` | 39.528 | 646 |
+| Hổ | `ho` | 106.092 | 1688 |
+| Heo vòi | `heovoi` | 38.756 | 632 |
+| Gấu trúc | `gautruc` | 44.140 | 718 |
+| Nai | `nai` | 46.368 | 750 |
+| Chim cánh cụt | `canhcut` | 37.064 | 604 |
+| Gấu trắng | `gautrang` | 35.520 | 578 |
+| Dê núi | `denui` | 42.312 | 684 |
+| Gấu nâu | `gaunau` | 35.800 | 578 |
+| Lạc đà | `lacda` | 48.100 | 806 |
+| Cầy meerkat | `cay` | 31.400 | 512 |
+| Trâu | `trau` | 48.284 | 790 |
+| Cừu | `cuu` | 31.484 | 506 |
+| Xe jeep | `jeep` | 115.928 | 1946 |
+| Xe địa hình | `buggy` | 71.064 | 1174 |
+| Xe tải vằn | `truck` | 171.604 | 2934 |
+| Xe Volt | `volt` | 57.072 | 926 |
+| Đạo cụ: trái cây, cá, còi hơi, ngựa vằn bơm hơi, giày | `goods` | 185.328 | 3152 |
+
+- `node scripts/make-safari-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ các khối trong `src/safariParts.ts`; muốn đổi hình thì sửa file đó. Xuất và kiểm tra chung vẫn dùng `scripts/export-forma-models.py` và `scripts/verify-forma-models.mjs`.
+- Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân), đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
+- Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
+- Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) chụp từ chính các khối này. Ảnh trên bản đồ là `src/assets/map/safari.webp`.

@@ -41,9 +41,9 @@ describe('robot walker', () => {
   it('covers the whole slice, not one happy path', () => {
     // The coverage contract: these counts are what "the whole surface" means
     // for this slice, so narrowing a sweep has to change this test on purpose.
-    expect(cityStopIds.length).toBeGreaterThanOrEqual(19)
+    expect(cityStopIds.length).toBeGreaterThanOrEqual(20)
     expect(anchorOrigins.length).toBeGreaterThanOrEqual(10)
-    expect(cityStopIds.length * (cityStopIds.length - 1)).toBe(342)
+    expect(cityStopIds.length * (cityStopIds.length - 1)).toBe(380)
     expect(cityEnterables.length).toBe(3)
   })
 

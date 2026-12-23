@@ -91,9 +91,9 @@ describe('gtaMap projection', () => {
     }
   })
 
-  it('keeps all 19 city stops strictly inside the full map frame', () => {
+  it('keeps all 20 city stops strictly inside the full map frame', () => {
     const entries = Object.entries(cityStops)
-    expect(entries).toHaveLength(19)
+    expect(entries).toHaveLength(20)
     for (const [id, stop] of entries) {
       const p = projectCityPoint(stop, 300, 186)
       expect(p.x, `${id}.x`).toBeGreaterThan(0)

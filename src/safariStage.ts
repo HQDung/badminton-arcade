@@ -144,14 +144,13 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
       for (let k = 0; k < across; k++) {
         const q = i * (across + 1) + k
         const next = (i + 1) % count * (across + 1) + k
-        shape.indices.push(q, next, q + 1, q + 1, next, next + 1)
+        shape.indices.push(q, q + 1, next, q + 1, next + 1, next)
       }
     }
     return still(solid(name, shape, material), 0, 0, 0)
   }
   const roadPaint = paint('safari road', '#ffffff')
   roadPaint.zOffset = -2
-  roadPaint.backFaceCulling = false
   ribbon('safari road', land.road, true, -3.1, 3.1, 0.07, '#cfa467', false, roadPaint)
   for (const side of [-1, 1]) ribbon('safari wheel tracks', land.road, true, side * 1.25 - 0.36, side * 1.25 + 0.36, 0.11, '#b58a52', false, roadPaint)
 

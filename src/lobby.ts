@@ -1046,7 +1046,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         dirty = true
         void import('./safariModels').then(({ dressSafari }) => { if (island && !disposed) return dressSafari(scene, island) }).catch(reportArchitectureError)
       }).catch((error) => {
-        islandAsked = false
+        window.setTimeout(() => { islandAsked = false }, 5000)
         reportArchitectureError(error)
       })
     }

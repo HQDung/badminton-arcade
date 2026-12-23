@@ -4025,3 +4025,57 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   from { transform: translateX(-26px); }
   to { transform: translateX(0); }
 }
+
+/* Safari: picture buttons in the thumb's corner, clear of the joystick. */
+.safari-acts {
+  position: absolute; z-index: 9; pointer-events: none;
+  right: max(12px, var(--safe-right, 0px)); bottom: max(14px, var(--safe-bottom));
+  display: flex; flex-flow: row-reverse wrap-reverse; justify-content: flex-start; gap: 8px; width: 172px;
+}
+.arcade .safari-acts button {
+  position: relative; width: 52px; height: 52px; padding: 0; pointer-events: auto; display: grid; place-items: center;
+  border: 1px solid #ffffff38; border-radius: 14px; background: #1a2a22e0; color: #fff6df; touch-action: manipulation;
+}
+.arcade .safari-acts button:first-child { width: 64px; height: 64px; border-radius: 20px; }
+.arcade .safari-acts button[data-act="getIn"], .arcade .safari-acts button[data-act="getOut"] { background: var(--lime); border-color: transparent; color: #182512; }
+.arcade .safari-acts button[data-act="pet"] { color: #ff9db0; }
+.arcade .safari-acts button[data-act="shock"] { color: #7fe3ff; }
+.arcade .safari-acts button:active { transform: scale(0.94); }
+.arcade .safari-acts button:disabled { opacity: 0.45; }
+.safari-acts b {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; padding: 3px 5px; border-radius: 999px;
+  background: #ffdc79; color: #2a1c08; font: 800 12px/1.1 var(--font-display); text-align: center;
+}
+.safari-acts kbd { position: absolute; left: 5px; bottom: 3px; font: 700 10px/1 ui-monospace, monospace; opacity: 0.7; }
+.safari-chase { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 55%, #c8321e66 100%); animation: safari-chase 0.8s ease-in-out infinite alternate; }
+@keyframes safari-chase { from { opacity: 0.55; } }
+.arcade[data-reduced="true"] .safari-chase { animation: none; }
+.safari-photo { position: absolute; z-index: 9; left: 50%; top: calc(max(12px, var(--safe-top)) + 60px); translate: -50% 0; rotate: -3deg; padding: 6px 6px 18px; background: #fffdf5; pointer-events: auto; box-shadow: 0 8px 24px #0007; }
+.safari-photo img { display: block; width: 96px; height: 128px; object-fit: cover; }
+
+.safari-desk h3 { margin: 4px 0 8px; font-size: 14px; }
+.safari-rides { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 3px 3px 10px; margin-bottom: 8px; }
+.safari-rides label {
+  position: relative; scroll-snap-align: start; display: grid; align-content: start; gap: 5px; padding: 8px 10px 10px; cursor: pointer;
+  border: 1px solid #ffffff1f; border-radius: 14px; background: #0e1f20; color: #eef7ee; font-size: 13px;
+}
+.safari-rides label:has(:checked) { outline: 2px solid var(--lime); background: #17302a; }
+.safari-rides label:has(:focus-visible) { outline: 3px solid #fff; }
+.safari-rides input { position: absolute; opacity: 0; pointer-events: none; }
+.safari-rides img { width: 100%; height: auto; }
+.safari-desk em { display: inline-flex; align-items: center; gap: 4px; font: 800 13px/1 ui-monospace, monospace; color: var(--lime); }
+.safari-desk small { font-size: 12px; line-height: 1.35; color: #cfe0d6; }
+.safari-bar { display: flex; align-items: center; gap: 3px; }
+.safari-bar svg { width: 16px; height: 16px; margin-right: 3px; }
+.safari-bar i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff24; }
+.safari-bar i[data-on="true"] { background: var(--lime); }
+.safari-goods { flex: none; display: grid; gap: 6px; margin-bottom: 12px; }
+.safari-goods article { display: grid; grid-template-columns: 60px 1fr auto auto; align-items: center; gap: 10px; min-height: 56px; padding: 4px 8px; border: 1px solid #ffffff1f; border-radius: 12px; background: #0e1f20; color: #eef7ee; font-size: 13px; }
+.safari-goods img { width: 60px; height: auto; }
+.safari-goods div { display: grid; gap: 2px; min-width: 0; }
+.safari-count { display: flex; align-items: center; }
+.safari-count output { min-width: 18px; text-align: center; font-weight: 800; }
+.arcade .safari-count button { width: 40px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font-size: 20px; }
+.arcade .safari-count button:disabled { opacity: 0.3; }
+.arcade .safari-enter { position: sticky; bottom: 0; width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--lime); color: #182512; font-size: 16px; font-weight: 850; }
+.arcade .safari-enter:disabled { background: #3a4a44; color: #ffb8ae; }

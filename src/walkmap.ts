@@ -867,7 +867,8 @@ function cityRoute(from: Point, to: Point): Point[] {
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
   // Trips to/from the safari go by the end of the avenue, and over the island by
   // its own ground.
-  const outWest = (point: Point) => point.x < safariCityFoot.x
+  // The fishing pier next to its landing is the city's.
+  const outWest = (point: Point) => point.x < safariGateX || (point.x < safariCityFoot.x && point.z < safariLanding.z1 + 0.8)
   if (outWest(from) || outWest(to)) {
     const head = outWest(from) ? [] : cityRoute(from, safariCityFoot)
     if (!outWest(from) && !head.length) return []

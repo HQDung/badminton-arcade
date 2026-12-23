@@ -30,6 +30,7 @@ import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMe
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
+import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
@@ -2322,6 +2323,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const ghost = controller.current?.cemetery?.()?.state
     return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
+  const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
@@ -2635,6 +2637,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
+        {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} keyTaken={cityKeyTaken} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}

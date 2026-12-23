@@ -9,6 +9,6 @@ export const npcStops = new Set<CityStop>(['ba-sau', 'ong-tu', 'bin', 'chi-che',
 // App renders the one context pill.
 export function cityStopHasAction(stop: CityStop | null): boolean {
   // In the cemetery the things themselves are touched (CemeteryOverlay), so the
-  // generic quest/quick pill stays out of the way.
-  return stop !== null && (shopStops.includes(stop) || activityStops.includes(stop) || npcStops.has(stop) || stop === 'nghia-trang')
+  // generic quest/quick pill stays out of the way. SafariOverlay has the ticket desk's.
+  return stop !== null && (shopStops.includes(stop) || activityStops.includes(stop) || npcStops.has(stop) || stop === 'nghia-trang' || stop === 'safari')
 }

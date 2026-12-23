@@ -1,6 +1,7 @@
 import { fishingMusic } from './fishingMusic'
 import type { AudioTimbre } from './fishPersonality'
 import type { GhostSound } from './cemeteryGhosts'
+import type { SafariSound } from './safariSim'
 
 const masterVolume = 1.15
 
@@ -412,6 +413,52 @@ export function makeCourtAudio() {
         case 'armor':
           layer('tone', at, 0.13, 1020, 410, 0.095)
           layer('noise', at, 0.09, 3400, 1300, 0.075)
+          break
+      }
+    },
+    safari(event: SafariSound) {
+      if (!context || muted || context.state !== 'running') return
+      const at = context.currentTime
+      switch (event) {
+        case 'growl':
+          layer('noise', at, 0.7, 420, 160, 0.2, 0.08)
+          layer('tone', at, 0.7, 105, 62, 0.16, 0.06)
+          break
+        case 'snap':
+          layer('noise', at, 0.07, 1900, 500, 0.22, 0.002)
+          break
+        case 'scratch':
+          for (let i = 0; i < 3; i++) layer('noise', at + i * 0.06, 0.12, 3400 - i * 300, 1500, 0.12, 0.01)
+          break
+        case 'bump':
+          layer('noise', at, 0.2, 300, 90, 0.3, 0.002)
+          layer('tone', at, 0.22, 120, 48, 0.24, 0.002)
+          break
+        case 'bonk':
+          layer('tone', at, 0.16, 520, 210, 0.16, 0.002)
+          break
+        case 'toss':
+          layer('tone', at, 0.55, 260, 980, 0.12, 0.02)
+          break
+        case 'horn':
+          for (const beat of [0, 0.24]) { layer('tone', at + beat, 0.18, 392, 388, 0.13, 0.01); layer('tone', at + beat, 0.18, 494, 489, 0.1, 0.01) }
+          break
+        case 'shock':
+          for (let i = 0; i < 6; i++) layer('noise', at + i * 0.05, 0.05, 5200 - i * 400, 2400, 0.12, 0.002)
+          layer('tone', at, 0.4, 900, 120, 0.09, 0.004)
+          break
+        case 'inflate':
+          layer('noise', at, 0.6, 1400, 3200, 0.1, 0.05)
+          layer('tone', at + 0.5, 0.12, 300, 700, 0.08, 0.01)
+          break
+        case 'love':
+          for (let i = 0; i < 3; i++) layer('tone', at + i * 0.1, 0.16, [659, 784, 1047][i], [659, 784, 1047][i], 0.07, 0.01)
+          break
+        case 'mend':
+          for (let i = 0; i < 4; i++) layer('tone', at + i * 0.07, 0.14, 520 + i * 130, 560 + i * 130, 0.06, 0.006)
+          break
+        case 'monkey':
+          for (let i = 0; i < 4; i++) layer('tone', at + i * 0.11, 0.08, 620 + (i % 2) * 260, 880 + (i % 2) * 180, 0.07, 0.006)
           break
       }
     },
