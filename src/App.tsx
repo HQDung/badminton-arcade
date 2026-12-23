@@ -2323,6 +2323,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const ghost = controller.current?.cemetery?.()?.state
     return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
+  const [safariPill, setSafariPill] = useState(false)
   const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
@@ -2372,7 +2373,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // The one context pill: the stop's own action is rendered by CityUi; every
   // other moment gets the right action here, so there is never more than one
   // #city-action-pill in the DOM.
-  const stopHasOwnPill = cityStopHasAction(cityStop) && !trip
+  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
@@ -2638,7 +2639,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
-          desktop={desktop} wallet={wallet} onSpend={handleSpend} keyTaken={cityKeyTaken} text={text} />}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}

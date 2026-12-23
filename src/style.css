@@ -4026,18 +4026,18 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   to { transform: translateX(0); }
 }
 
-/* Safari: picture buttons in the thumb's corner, clear of the joystick. */
+/* Safari: picture buttons by the thumb, above the action button and clear of the joystick. */
 .safari-acts {
   position: absolute; z-index: 9; pointer-events: none;
-  right: max(12px, var(--safe-right, 0px)); bottom: max(14px, var(--safe-bottom));
+  right: max(12px, var(--safe-right, 0px)); bottom: calc(max(14px, var(--safe-bottom)) + 100px);
   display: flex; flex-flow: row-reverse wrap-reverse; justify-content: flex-start; gap: 8px; width: 172px;
 }
 .arcade .safari-acts button {
   position: relative; width: 52px; height: 52px; padding: 0; pointer-events: auto; display: grid; place-items: center;
   border: 1px solid #ffffff38; border-radius: 14px; background: #1a2a22e0; color: #fff6df; touch-action: manipulation;
 }
-.arcade .safari-acts button:first-child { width: 64px; height: 64px; border-radius: 20px; }
-.arcade .safari-acts button[data-act="getIn"], .arcade .safari-acts button[data-act="getOut"] { background: var(--lime); border-color: transparent; color: #182512; }
+.safari-pill { pointer-events: auto; }
+.safari-pill svg { width: 28px; height: 28px; }
 .arcade .safari-acts button[data-act="pet"] { color: #ff9db0; }
 .arcade .safari-acts button[data-act="shock"] { color: #7fe3ff; }
 .arcade .safari-acts button:active { transform: scale(0.94); }

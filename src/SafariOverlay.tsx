@@ -70,7 +70,7 @@ function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
 }
 
-export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, keyTaken, text }: {
+export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onSpend, onPill, keyTaken, text }: {
   controller: { readonly current: GameController | null }
   atDesk: boolean
   // False while a trip, a sheet, a race or a match owns the screen.
@@ -78,6 +78,8 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   desktop: boolean
   wallet: Wallet
   onSpend: (xu: number) => void
+  // Told when getting in or out of a car takes the place of the App's action button.
+  onPill: (taken: boolean) => void
   // Keys the player has given to walking or the city's own actions.
   keyTaken: (code: string) => boolean
   text: Copy
@@ -193,19 +195,30 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const left: Partial<Record<Act, number>> = { fruit: bag.fruit, fish: bag.fish, zebra: bag.zebra, horn: view.acts.includes('getOut') ? undefined : bag.air }
   const acts = view.acts ? view.acts.split(',') as Act[] : []
   const main = acts[0] === 'getIn' || acts[0] === 'getOut' ? acts[0] : null
+  const taken = main !== null
+  useEffect(() => {
+    onPill(taken)
+    return () => onPill(false)
+  }, [taken, onPill])
   return (
     <>
       {view.hunted && <div className="safari-chase" aria-hidden="true" />}
       {atDesk && active && !main && (
-        <button id="city-action-pill" className="action-pill gta-prompt" type="button" aria-haspopup="dialog" onClick={() => setDeskOpen(true)}>
+        <button id="city-action-pill" className="action-pill gta-prompt safari-pill" type="button" aria-haspopup="dialog" onClick={() => setDeskOpen(true)}>
           <span className="gta-prompt-main"><span className="city-action-verb">{text.city.stops.safari.pill}</span></span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
+        </button>
+      )}
+      {main && (
+        <button id="city-action-pill" className="action-pill gta-prompt safari-pill" type="button" aria-label={copy[main]} title={copy[main]} onClick={() => act(main)}>
+          <span className="gta-prompt-main">{art[main]}</span>
           <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
         </button>
       )}
       {acts.length > 0 && (
         <div className="safari-acts" role="group" aria-label={copy.actions}>
-          {acts.map((what) => (
-            <button key={what === 'drive' ? 'halt' : what} id={what === main ? 'city-action-pill' : undefined} type="button" data-act={what}
+          {acts.filter((what) => what !== main).map((what) => (
+            <button key={what === 'drive' ? 'halt' : what} type="button" data-act={what}
               aria-label={left[what] === undefined ? copy[what] : `${copy[what]}, ${left[what]}`} title={copy[what]}
               disabled={what === 'shock' && view.waiting} onClick={() => act(what)}>
               {art[what]}
