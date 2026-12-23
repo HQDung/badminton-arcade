@@ -7,6 +7,7 @@
 // badminton-arcade.* settings. English is the default (AGENTS.md).
 import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
+import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
 
 export type Locale = 'en' | 'vi'
@@ -53,6 +54,26 @@ const en = {
     failed: 'This part of the game did not load. Check your connection, then try again.',
     retry: 'Retry',
     dismiss: 'Back to the game',
+  },
+
+  // --- Boot splash ----------------------------------------------------------
+  // The screen that holds the first paint while the 3D world builds up: a
+  // poster slideshow, the label of the step that is running, and one tip.
+  splash: {
+    loadingLabel: 'LOADING',
+    stage: { chunk: 'Downloading the city', warm: 'Setting the court' } as Record<SplashStage, string>,
+    slides: {
+      plaza: { kicker: 'PLAZA', title: 'Bình Minh at dusk' },
+      pier: { kicker: 'SUNSET CATCH', title: 'Harbor Pier' },
+      court: { kicker: 'SHIP COURT', title: 'First serve' },
+    },
+    tipLabel: 'TIP',
+    hints: [
+      'Three perfect hits in a row load the Fire Smash.',
+      'Swipe left or right to change lanes.',
+      'Tap when the ring lights up.',
+      'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.',
+    ],
   },
 
   lane: { left: 'left', right: 'right', center: 'center' } as Record<Lane, string>,
@@ -195,7 +216,6 @@ const en = {
     backToDeck: 'Back to Deck',
     backToClub: 'Back to Club',
     loadFailed: "The 3D court couldn't load. Check that WebGL is enabled, then reload the page.",
-    loading: 'Loading the court…',
     matchTitle: 'Match result',
     runTitle: 'Run result',
     courtTitle: 'Court',
