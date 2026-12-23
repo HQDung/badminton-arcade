@@ -1,7 +1,7 @@
 // Per frame: how each quiet spirit holds itself through its visit. Where it
 // stands comes from the rules; this gives it its own way of moving. No allocations.
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
-import { EMERGE, FOLLOWING, LEAVING, spiritFade, TRICK, type Spirits } from './cemeterySpirits'
+import { EMERGE, FOLLOWING, LEAVING, spiritFade, TRICK, type SpiritVisit } from './cemeterySpirits'
 
 export type SpiritRig = { kind: number; emerge: number; trick: number; startle: boolean; root: TransformNode; arms: TransformNode; head: TransformNode }
 
@@ -15,7 +15,7 @@ const steps = (t: number, rate: number, high: number) => Math.abs(Math.sin(t * r
 // Order as spiritIds: ferryman, bell keeper, paper, tall hat, well, fireflies,
 // white dress, shadow, child, incense seller, scholar, lantern walk.
 // Returns how much the island's light drops for a sudden one, 0..1.
-export function moveSpirit(rig: SpiritRig, state: Spirits['state'], soft: boolean): number {
+export function moveSpirit(rig: SpiritRig, state: SpiritVisit, soft: boolean): number {
   const t = state.t
   const kind = rig.kind
   const p = state.p

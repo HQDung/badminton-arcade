@@ -1,20 +1,18 @@
-// The city map in the Menu sheet: the real ground from above, a picture where
-// every place stands, and one arrow that walks you there by the road it shows.
+// The city map in the Menu sheet: the real ground from above, a small 3D item where every
+// place stands, and one arrow that walks you there by the road it shows. Only the
+// place picked is named.
 import { useMemo, useState } from 'react'
 import { cityMapDistance, questMarks, questTargetStop } from './cityMap'
 import { groceryItems, itemName, phoMenu, type QuestState } from './cityGame'
 import { CheckIcon, PlayIcon } from './icons'
-import { placeArt, placeGround } from './cityPlaceArt'
-import { nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, type Place, type PlaceId } from './cityPlaces'
-import { airScenery, drawn, livingScenery, stillScenery } from './cityScenery'
-import { computeCityGpsRoute } from './gtaMap'
+import { placeItem } from './cityPlaceArt'
+import { nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, streetWay, type PlaceId } from './cityPlaces'
+import { livingScenery, stillScenery } from './cityScenery'
 import type { Copy } from './i18n'
 import { cityZones, type CityStop, type Point } from './walkmap'
 
 // What the stalls and shops sell, listed when their place is tapped.
 const at = (id: PlaceId) => places.find((place) => place.id === id)!
-// Far to near, so a picture lower on the sheet overlaps the one behind it.
-const drawOrder = [...places].sort((a, b) => a.y - b.y)
 
 export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }: {
   player: Point
@@ -33,12 +31,13 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
   // The list under the map waits for a tap, then shows only what that place holds.
   const [opened, setOpened] = useState(false)
   const pick = (id: PlaceId) => { setPicked({ place: id }); setOpened(true) }
-  const nameOf = (id: PlaceId) => (
+  const nameOf = (id: PlaceId | CityStop) => (
     id === 'court' || id === 'ship' || id === 'fish' ? text.city.map.places[id] : text.city.stops[id].label
   )
+  // Short enough for one line, the same on the map and on its card.
+  const shortName = (id: PlaceId | CityStop) => text.city.map.short[id] ?? nameOf(id)
   const place = at(picked.place)
   const chosen = picked.stop ?? picked.place
-  const art = (id: PlaceId) => placeArt[id as keyof typeof placeArt]
   const go = () => {
     if (chosen === 'court') onCourt()
     else if (chosen === 'ship') onShip()
@@ -46,7 +45,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
     else onGo(chosen)
   }
   const me = onSheet(player)
-  const path = useMemo(() => drawn(computeCityGpsRoute(player, placePoint(chosen))), [player, chosen])
+  const path = useMemo(() => streetWay(onSheet(player), place).map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '), [player, place])
   const goal = target ? placeOfStop(target) : undefined
   const to = chosen === 'court' || chosen === 'ship' || chosen === 'fish' ? placePoint(chosen) : null
   const distance = to
@@ -63,48 +62,44 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
     ...(place.inside ?? []).map((stop) => ({ id: stop, stop, name: nameOf(stop), note: text.city.map.metres(cityMapDistance(player, stop)), mark: marks[stop] })),
     ...sold,
   ]
-  const label = (item: Place) => (
-    <g key={item.id} className="city-atlas-name" transform={`translate(${item.x} ${item.y})`} onClick={() => pick(item.id)}>
-      <text x={item.name[0]} y={18 + 56 * Math.min(item.size, 0.8) + item.name[1]} textAnchor="middle">{text.city.map.short[item.id] ?? nameOf(item.id)}</text>
-    </g>
-  )
-
   return (
     <div className="city-atlas">
       <div className="city-atlas-sheet">
       <svg viewBox={`0 0 ${sheetSize.w} ${sheetSize.h}`} aria-hidden="true" dangerouslySetInnerHTML={{ __html: stillScenery }} />
       <svg viewBox={`0 0 ${sheetSize.w} ${sheetSize.h}`} role="group" aria-label={text.gta.mapAria}>
         <g aria-hidden="true" dangerouslySetInnerHTML={{ __html: livingScenery }} />
-        {path && <polyline className="city-atlas-route" data-edge points={path} aria-hidden="true" />}
-        {path && <polyline className="city-atlas-route" points={path} aria-hidden="true" />}
-        {drawOrder.map((item) => (
+        <polyline className="city-atlas-route" data-edge points={path} aria-hidden="true" />
+        <polyline className="city-atlas-route" points={path} aria-hidden="true" />
+        {places.map((item) => (
           <g key={item.id} className="city-atlas-place" data-place={item.id} role="button" tabIndex={0} aria-label={nameOf(item.id)}
-            aria-pressed={item.id === place.id} transform={`translate(${item.x} ${item.y})`}
+            aria-pressed={item.id === place.id} transform={`translate(${item.mark.x} ${item.mark.y})`}
             onClick={() => pick(item.id)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter' && event.key !== ' ') return
               event.preventDefault()
               pick(item.id)
             }}>
-            <ellipse cy="4" rx={92 * item.size} ry={56 * item.size} />
-            <g transform={`scale(${item.size})`}><g className="city-atlas-art" dangerouslySetInnerHTML={{ __html: art(item.id) }} /></g>
+            <circle r="34" />
+            <g className="city-atlas-art">
+              <ellipse cy="12" rx="35" ry="21" />
+              <image href={placeItem(item.id)} x="-34" y="-36" width="68" height="68" />
+            </g>
           </g>
         ))}
-        <g className="city-atlas-air" aria-hidden="true" dangerouslySetInnerHTML={{ __html: airScenery }} />
-        {/* Names go over every picture so no roof can cover them. */}
-        {places.map(label)}
-        {goal && <text className="city-atlas-quest" x={goal.x - 44} y={goal.y - 18} aria-hidden="true">★</text>}
+        {goal && <path className="city-atlas-quest" transform={`translate(${goal.mark.x + 24} ${goal.mark.y - 24})`} d="M0-15L4.4-5.3 14.3-4.6 6.8 2.1 9 12.1 0 6.8-9 12.1-6.8 2.1-14.3-4.6-4.4-5.3Z" aria-hidden="true" />}
         <g className="city-atlas-me" role="img" aria-label={text.gta.playerMarkerAria} transform={`translate(${me.x.toFixed(1)} ${me.y.toFixed(1)})`}>
-          <circle r="26" data-halo />
-          <circle r="12" />
+          <circle r="24" data-halo />
+          <circle r="11" />
         </g>
+        {/* Over everything else, and held inside the sheet. */}
+        <text className="city-atlas-name" x={Math.min(sheetSize.w - 90, Math.max(90, place.mark.x))} y={place.mark.y + 56} textAnchor="middle" aria-hidden="true">{shortName(place.id)}</text>
       </svg>
       </div>
       <div className="city-atlas-side">
       <div className="city-atlas-card">
-        <svg viewBox="-95 -105 190 160" aria-hidden="true" dangerouslySetInnerHTML={{ __html: placeGround(place.id as keyof typeof placeArt) + art(place.id) }} />
+        <img src={placeItem(place.id)} width="64" height="64" alt="" />
         <div className="city-atlas-info" aria-live="polite">
-          <strong>{nameOf(chosen)}</strong>
+          <strong>{shortName(chosen)}</strong>
           <span>{text.city.map.metres(distance)}</span>
         </div>
         <button type="button" className="city-atlas-go" aria-label={text.gta.waypointCta} onClick={go}>

@@ -52,7 +52,7 @@ import {
   serializeRacePrefs, serializeRaceProgress, toggleChairPart,
   type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
 } from './raceModes'
-import { cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
 import {
@@ -2187,7 +2187,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const game = controller.current
     if (!game) return
     if (trip) cancelTravel()
-    const target = cityStops[place]
+    if (place === 'nghia-trang' && cityStop === place) return
+    const target = cityArrival(place)
     const travel: Travel = { id: 'goto', label: text.city.stops[place].label, target }
     setTrip(travel)
     game.walkToStop(target.x, target.z, (arrived) => {

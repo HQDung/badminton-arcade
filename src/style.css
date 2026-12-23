@@ -2845,60 +2845,41 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
   .arcade .city-atlas-sheet { width: 60%; flex: none; }
   .arcade .city-atlas-side { display: flex; flex-direction: column; flex: 1; min-width: 0; position: sticky; top: 0; }
-  .arcade .city-atlas-card { position: static; grid-template-columns: 1fr auto; border-radius: 0 0 0 18px; }
-  .arcade .city-atlas-card > svg { display: none; }
+  .arcade .city-atlas .city-atlas-card { position: static; grid-template-columns: 1fr auto; border-radius: 0 0 0 18px; }
+  .arcade .city-atlas-card > img { display: none; }
   .arcade .city-atlas-card .city-atlas-info strong { font-size: 13px; }
 }
-.city-atlas-route { fill: none; stroke: #e8513a; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 16; animation: city-atlas-lead .9s linear infinite; }
-.city-atlas-route[data-edge] { stroke: #fff; stroke-width: 15; }
-.city-atlas-stroll, .city-atlas-lap, .city-atlas-cruise, .city-atlas-swim { offset-rotate: 0deg; animation: city-atlas-follow 20s linear infinite; }
-.city-atlas-stroll { animation-direction: alternate; }
+.city-atlas-route { fill: none; stroke: #8b3ff0; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 15; animation: city-atlas-lead .9s linear infinite; pointer-events: none; }
+.city-atlas-route[data-edge] { stroke: #fff; stroke-width: 14; stroke-dasharray: none; animation: none; }
+.city-atlas-cruise, .city-atlas-swim { offset-rotate: 0deg; animation: city-atlas-follow 20s linear infinite; }
 /* Boats sail out of the sheet and come back in; shoals fade at both ends. */
 .city-atlas-swim { animation-name: city-atlas-follow, city-atlas-dive; }
 .city-atlas-wave { animation: city-atlas-wave 4s ease-in-out infinite; }
-.city-atlas-leap { animation: city-atlas-leap 4.6s linear infinite; }
-.city-atlas-splash { transform-box: fill-box; transform-origin: 50% 50%; animation: city-atlas-splash 4.6s linear infinite; }
-.city-atlas-paddle { animation: city-atlas-drift 9s ease-in-out infinite alternate; }
-.city-atlas-step { animation: city-atlas-step .5s ease-in-out infinite alternate; }
 .city-atlas-bob { animation: city-atlas-bob 3s ease-in-out infinite alternate; }
-.city-atlas-ghost { animation: city-atlas-ghost 3.4s ease-in-out infinite alternate; }
-.city-atlas-drift { animation: city-atlas-drift 22s ease-in-out infinite alternate; }
-.city-atlas-smoke { opacity: 0; animation: city-atlas-smoke 3s linear infinite; }
-.city-atlas-sway, .city-atlas-spray { transform-box: fill-box; transform-origin: 0 50%; animation: city-atlas-sway 1.1s ease-in-out infinite alternate; }
-.city-atlas-spray { transform-origin: 50% 100%; }
-.city-atlas-air { pointer-events: none; }
-@keyframes city-atlas-lead { to { stroke-dashoffset: -17; } }
+@keyframes city-atlas-lead { to { stroke-dashoffset: -16; } }
 @keyframes city-atlas-follow { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @keyframes city-atlas-dive { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
 @keyframes city-atlas-wave { 0%, 100% { transform: translateX(-9px); opacity: .1; } 50% { transform: translateX(9px); opacity: .7; } }
-@keyframes city-atlas-leap { 0%, 58% { transform: translate(24px, 14px) rotate(55deg); opacity: 0; } 62% { opacity: 1; } 74% { transform: translate(0, -34px) rotate(0deg); } 87% { opacity: 1; } 91%, 100% { transform: translate(-24px, 14px) rotate(-60deg); opacity: 0; } }
-@keyframes city-atlas-splash { 0%, 87% { transform: translate(-24px, 12px) scale(.2); opacity: 0; } 91% { opacity: .9; } 100% { transform: translate(-24px, 12px) scale(1.3); opacity: 0; } }
-@keyframes city-atlas-step { to { transform: translateY(-3px); } }
 @keyframes city-atlas-bob { from { transform: translateY(-3px) rotate(-2.5deg); } to { transform: translateY(4px) rotate(2.5deg); } }
-@keyframes city-atlas-ghost { from { transform: translate(-8px, 5px); opacity: .45; } to { transform: translate(9px, -8px); opacity: .95; } }
-@keyframes city-atlas-drift { from { transform: translateX(-22px); } to { transform: translateX(26px); } }
-@keyframes city-atlas-smoke { 0% { transform: translateY(6px) scale(.5); opacity: 0; } 30% { opacity: .75; } 100% { transform: translate(8px, -34px) scale(1.5); opacity: 0; } }
-@keyframes city-atlas-sway { from { transform: scaleX(1); } to { transform: scale(.78, .92); } }
-@keyframes city-atlas-hop { 50% { transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) {
   .city-atlas-sheet *, .gta-radar-world * { animation: none !important; }
 }
-.city-atlas-place, .city-atlas-name { cursor: pointer; outline: none; }
-.city-atlas-place > ellipse { fill: #fff; opacity: 0; }
-.city-atlas-place:focus-visible > ellipse { opacity: .35; }
-.city-atlas-place[aria-pressed="true"] > ellipse { opacity: .55; }
-.city-atlas-place[aria-pressed="true"] .city-atlas-art { animation: city-atlas-hop .45s ease-out; }
-.city-atlas-name text, .city-atlas-quest { font: 800 25px/1 var(--font-display); fill: #fff; paint-order: stroke; stroke: #14293a; stroke-width: 7px; stroke-linejoin: round; }
-.city-atlas-quest { font-size: 46px; fill: #ffd84d; pointer-events: none; }
+.city-atlas-place { cursor: pointer; outline: none; }
+.city-atlas-place > circle { fill: #fff; opacity: 0; }
+.city-atlas-place:focus-visible > circle { opacity: .6; }
+.city-atlas-art ellipse { fill: #ffd84a; opacity: 0; transition: opacity .18s ease-out; }
+.city-atlas-place[aria-pressed="true"] ellipse { opacity: 1; }
+.city-atlas-name { font: 800 27px/1 var(--font-display); fill: #1d2b36; paint-order: stroke; stroke: #fff; stroke-width: 8px; stroke-linejoin: round; pointer-events: none; }
+.city-atlas-quest { fill: #ffd23d; stroke: #1d2b36; stroke-width: 3; stroke-linejoin: round; pointer-events: none; }
 .city-atlas-me { pointer-events: none; }
-.city-atlas-me circle { fill: #e8513a; stroke: #fff; stroke-width: 5; }
-.city-atlas-me circle[data-halo] { fill: #e8513a44; stroke: none; }
+.city-atlas-me circle { fill: #8b3ff0; stroke: #fff; stroke-width: 5; }
+.city-atlas-me circle[data-halo] { fill: #8b3ff044; stroke: none; }
 .arcade .city-atlas-card {
   position: sticky; bottom: 0; z-index: 2;
-  display: grid; grid-template-columns: 68px 1fr auto; align-items: center; gap: 8px 10px;
+  display: grid; grid-template-columns: 66px 1fr auto; align-items: center; gap: 8px 12px;
   padding: 10px; background: #fff8ea; color: #1d2b36; border-radius: 18px 18px 0 0;
 }
-.arcade .city-atlas-card > svg { width: 68px; height: 60px; background: #bfe3ec; border-radius: 12px; }
+.arcade .city-atlas-card > img { width: 66px; height: 66px; }
 .city-atlas-info { display: flex; flex-direction: column; min-width: 0; }
 .city-atlas-info strong { font: 800 18px/1.15 var(--font-display); }
 .city-atlas-info span { font: 700 12px/1.4 var(--font-display); opacity: .65; }

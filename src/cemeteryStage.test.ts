@@ -70,7 +70,7 @@ describe('the quiet spirits on stage', () => {
     const { engine, scene, stage, run } = walk()
     const { x, z } = cemeterySpots.bell
     run(2, x, z + 3)
-    expect(stage.spirits.who).toBe(spiritIds.indexOf('chuong'))
+    expect(stage.spirits[spiritIds.indexOf('chuong')].on).toBe(true)
     const keeper = scene.getTransformNodeByName('spirit chuong')!
     expect(keeper.isEnabled()).toBe(true)
     expect(stage.offer()).toBe(true)
@@ -79,11 +79,15 @@ describe('the quiet spirits on stage', () => {
     engine.dispose()
   })
 
-  it('keeps pranksters away while a spirit is out', () => {
-    const { engine, stage, run } = walk()
-    run(9, cemeteryUrn.x1 + 1, cemeteryUrn.z1 + 1.5)
-    expect(stage.spirits.who).toBe(spiritIds.indexOf('nhang'))
-    expect(stage.state.who).toBe(-1)
+  it('shows several at once, a prankster among them', () => {
+    const { engine, scene, stage, run, ghost } = walk()
+    run(5, cemeteryUrn.x1 + 1, cemeteryUrn.z1 + 4)
+    for (const id of ['nhang', 'trang'] as const) {
+      expect(stage.spirits[spiritIds.indexOf(id)].on, id).toBe(true)
+      expect(scene.getTransformNodeByName(`spirit ${id}`)!.isEnabled(), id).toBe(true)
+    }
+    expect(stage.state.who).toBeGreaterThanOrEqual(0)
+    expect(ghost(ghostIds[stage.state.who]).isEnabled()).toBe(true)
     engine.dispose()
   })
 })

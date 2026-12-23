@@ -91,7 +91,8 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     ...center(rect),
     height: 0.78,
     lift: 0.16,
-    turn: index < 2 ? Math.PI / 2 : 0,
+    // Only the second bed runs along the way in; the first lies beside the street from the bridge.
+    turn: index === 1 ? Math.PI / 2 : 0,
   }))
 
   const results = await Promise.allSettled([

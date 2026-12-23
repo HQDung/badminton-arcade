@@ -1,13 +1,11 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { questSteps, stampIds, type QuestState, type StampBook } from './cityGame'
 import { questTargetStop } from './cityMap'
+import { placeInk } from './cityPlaceArt'
+import { places } from './cityPlaces'
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import {
-  CITY_COURT_PIN,
-  CITY_FISHING_PIN,
-  CITY_STOP_LIST,
   cityStopPoint,
-  cityStopZone,
   resolveCityGpsRoute,
   playerHeadingDeg,
   projectGrandPrixTrack,
@@ -17,7 +15,6 @@ import {
   radarNorthMarker,
   radarPlayerChevronDeg,
   radarWorldRotationDeg,
-  zoneBlipColor,
   type RadarPose,
 } from './gtaMap'
 import type { Copy } from './i18n'
@@ -38,10 +35,10 @@ function angleDiffDeg(a: number, b: number): number {
 
 // The same ground, lots and living sea as the city map, drawn small.
 const groundTint: Record<GroundKind, string> = {
-  paving: '#e9bd88', street: '#f4f7f9', play: '#f3a48c', shopping: '#f6cf62', care: '#bfa4ee', living: '#93b2f0', seaside: '#84c86b', beach: '#ffe3a0', free: '#fff6e4',
-  grass: '#79bd63', water: '#2f9fc4', deck: '#b27a48',
-  night: '#35564b', nightWalk: '#8d968c', thicket: '#1f3d35', arena: '#d8694c', stands: '#ffe9bd', building: '#b9aaa2', home: '#d9584a',
-  house: '#b05a45', roof: '#a9533a', shop: '#b9452f', ship: '#f8f3e8', stone: '#c3cbc4',
+  paving: '#e3dad4', street: '#6a6470', play: '#f6cdbf', shopping: '#f6dfa6', care: '#d9cdf0', living: '#c6d5f2', seaside: '#b4dba0', beach: '#f7e4b4', free: '#eee8e2',
+  grass: '#a5d391', water: '#63c3d1', deck: '#c49a70',
+  night: '#3d6153', nightWalk: '#86988c', thicket: '#27463c', arena: '#dd7a63', stands: '#fbf6f0', building: '#cbbfb8', home: '#d98a78',
+  house: '#c98c78', roof: '#c98c78', shop: '#cf9a5c', ship: '#c79a6c', stone: '#9fb0a6',
 }
 const radarPolygon = ({ kind, shape }: Ground, paint = `fill="${groundTint[kind]}"`) => `<polygon points="${shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ')}" ${paint}/>`
 const shore = cityGround.filter(({ kind }) => kind === 'paving' || kind === 'night')
@@ -53,8 +50,8 @@ const radarWorld = shore.map((piece) => radarPolygon(piece, 'fill="#8fe6df" stro
   + shore.map((piece) => radarPolygon(piece, 'fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"')).join('')
   + cityGround.map((piece) => radarPolygon(piece)).join('')
   + ([[-28, 60], [-10, 58], [20, 56], [-28, -8], [-60, -24], [-80, -40], [-95, -20], [-45, -45], [-60, 92], [-100, 92], [-140, 94], [-184, 60], [-186, 10], [-186, -40], [46, 10], [44, 50], [-31, 14], [-30, 46]] as const).map(([x, z], i) => radarWave(x, z, (i * 0.7) % 4)).join('')
-  + radarBoat(-30, 74, '#e8513a', 0) + radarBoat(-70, -30, '#ffcf4d', 5) + radarBoat(-120, 98, '#3f7fb0', 9) + radarBoat(-192, 25, '#e8513a', 3)
-  + radarFish(-30.5, 18, '#ff8f4f', 0) + radarFish(-31, 42, '#ffd84d', 2) + radarFish(-50, -18, '#ff8f4f', 1) + radarFish(-88, -22, '#f59ab5', 3) + radarFish(-60, 86, '#ffd84d', 2) + radarFish(-110, 86, '#ff8f4f', 4) + radarFish(-182, 40, '#f59ab5', 1)
+  + radarBoat(-30, 74, '#e0573f', 0) + radarBoat(-70, -30, '#f0b840', 5)
+  + radarFish(-30.5, 18, '#ffb27a', 0) + radarFish(-50, -18, '#ffb27a', 1) + radarFish(-60, 86, '#ffe08a', 2)
 
 const radarWorldMarkup = { __html: radarWorld }
 
@@ -169,7 +166,7 @@ export function GtaCityRadar({
                 <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
               </linearGradient>
             </defs>
-            <rect x="0" y="0" width={w} height={h} fill="#2596b8" />
+            <rect x="0" y="0" width={w} height={h} fill="#3ba3bd" />
             <g className="gta-radar-world" data-world-deg={worldDeg.toFixed(1)} transform={worldTransform}>
               <g dangerouslySetInnerHTML={radarWorldMarkup} />
               {gpsPoints && (
@@ -192,23 +189,9 @@ export function GtaCityRadar({
                   />
                 </g>
               )}
-              {CITY_STOP_LIST.map((stop) => {
-                if (stop === targetStop && !isTripRoute) return null
-                const pt = cityStopPoint(stop)
-                return (
-                  <circle
-                    key={stop}
-                    cx={pt.x}
-                    cy={pt.z}
-                    r={2.1 / scale}
-                    fill={zoneBlipColor(cityStopZone(stop))}
-                    stroke="#090d12"
-                    strokeWidth={0.65 / scale}
-                  />
-                )
-              })}
-              <circle cx={CITY_COURT_PIN.x} cy={CITY_COURT_PIN.z} r={2.6 / scale} fill="#4fa8e8" stroke="#090d12" strokeWidth={0.75 / scale} />
-              <circle cx={CITY_FISHING_PIN.x} cy={CITY_FISHING_PIN.z} r={2.3 / scale} fill="#7ad0ff" stroke="#090d12" strokeWidth={0.75 / scale} />
+              {places.map(({ id, at }) => (
+                <circle key={id} cx={at.x} cy={at.z} r={3.1 / scale} fill={placeInk[id]} stroke="#fff" strokeWidth={1.1 / scale} />
+              ))}
             </g>
 
             {/* Camera field-of-view cone pointing straight ahead (up) */}

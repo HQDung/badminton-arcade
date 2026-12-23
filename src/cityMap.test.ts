@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop } from './cityMap'
 import { newQuest, questSteps } from './cityGame'
-import { cityStops, type CityStop } from './walkmap'
+import { cemeteryBridge, cityArrival, cityStops, nearbyCityStop, route, type CityStop } from './walkmap'
 
 describe('Bình Minh City map', () => {
   it('lists every city stop once, in the fixed six-group order', () => {
@@ -26,6 +26,19 @@ describe('Bình Minh City map', () => {
     const home = { x: cityStops.pho.x, z: cityStops.pho.z }
     expect(cityMapDistance(home, 'pho')).toBe(0)
     expect(Number.isInteger(cityMapDistance({ x: 1, z: 2 }, 'pho'))).toBe(true)
+  })
+
+  it('walks a visitor to the city end of the cemetery bridge, never onto it', () => {
+    const end = cityArrival('nghia-trang')
+    expect(end.z).toBeGreaterThan(cemeteryBridge.z1)
+    expect(nearbyCityStop(end)).not.toBe('nghia-trang')
+    for (const from of [{ x: 0, z: 20 }, cityStops.garden, cityStops.race, cityStops.park]) {
+      const path = route(from, end, true)
+      expect(path.length).toBeGreaterThan(0)
+      for (const { z } of path) expect(z).toBeGreaterThan(cemeteryBridge.z1)
+    }
+    expect(cityMapDistance(cityStops['nghia-trang'], 'nghia-trang')).toBe(0)
+    for (const stop of Object.keys(cityStops) as CityStop[]) if (stop !== 'nghia-trang') expect(cityArrival(stop)).toBe(cityStops[stop])
   })
 
   it('marks done and current quest stops, and only those', () => {

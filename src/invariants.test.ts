@@ -27,7 +27,7 @@ import type { HotParticle } from './voxelParticles.hot'
 import { computeJoystick, joystickWorldMove } from './joystick'
 import { lilacGrip, readGrip, trailPaletteForGrip } from './grip'
 import { aimGiantShuttle } from './giantShuttle.hot'
-import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import { tripTurnRate } from './lobbyCamera.hot'
 import { cameraBlend, presentationAge, smoothStep } from './highlight'
 import { strokePhases } from './stroke'
@@ -107,7 +107,7 @@ import {
   areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
 } from './adventure'
 import { createFishingStore } from './fishingSave'
-import { cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
+import { cityArrival, cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
 import type { CityStop } from './walkmap'
 
 // Same LCG family as makeFeeds, so every seeded run is reproducible.
@@ -2395,7 +2395,7 @@ describe('implicit invariants — input, camera gates and animation helpers', ()
       const dx = (random() - 0.5) * 30
       const dz = (random() - 0.5) * 30
       const height = random() * 6
-      for (const value of [plazaGateCameraHeight(x, z, dx, dz, height), festivalGateCameraHeight(x, z, dx, dz, height)]) {
+      for (const value of [plazaGateCameraHeight(x, z, dx, dz, height)]) {
         expect(Number.isFinite(value)).toBe(true)
         expect(value).toBeGreaterThanOrEqual(Math.min(height, 2.15) - 1e-9)
         expect(value).toBeLessThanOrEqual(height + 1e-9)
@@ -3382,7 +3382,9 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
       expect(row.distance).toBeGreaterThanOrEqual(0)
       expect(row.mark).toBe(marks[row.stop])
       expect(row.walkPast).toBe(walkPastStops.includes(row.stop))
-      expect(cityMapDistance({ x: row.x + 3, z: row.z + 4 }, row.stop)).toBe(5)
+      // Measured to where the map walks a visitor, which for the cemetery is its bridge.
+      const end = cityArrival(row.stop)
+      expect(cityMapDistance({ x: end.x + 3, z: end.z + 4 }, row.stop)).toBe(5)
     }
     expect(cityMapDistance({ x: 0, z: 0 }, 'pho')).toBe(Math.round(Math.hypot(cityStops.pho.x, cityStops.pho.z)))
     expect(cityMapDistance({ x: cityStops.pho.x, z: cityStops.pho.z }, 'pho')).toBe(0)

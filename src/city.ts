@@ -23,8 +23,8 @@ import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
 import { makeCemeteryStage } from './cemeteryStage'
-import { makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
-import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout } from './cityPlan'
+import { deckColors, makePlazaPaverTexture, makeStreetTexture, plazaPaverUv } from './sunsetSky'
+import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
   driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
@@ -241,6 +241,7 @@ const plaster = '#efe0c0'
 const plasterWarm = '#f3d9a4'
 const ochre = '#c98a55'
 const teal = '#2f6f6c'
+const railMetal = '#403b42'
 const timber = '#8a5a3b'
 const stone = '#b9ad9d'
 const charcoal = '#3c4148'
@@ -323,10 +324,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const landDepth = cityLand.z1 - cityLand.z0
   const landX = (cityLand.x0 + cityLand.x1) / 2
   const landZ = (cityLand.z0 + cityLand.z1) / 2
-  // One paving for the whole city, the club plaza's own: same tint, same brick
+  // One paving for the whole city, the club plaza's own: same tint, same slab
   // size, laid out in world space so it runs unbroken from plate to plate.
   const groundMat = paint('city pavement', '#dcd5cc')
-  groundMat.diffuseTexture = makePlazaPaverTexture(scene, 1, 1)
+  groundMat.diffuseTexture = makePlazaPaverTexture(scene)
   groundMat.specularColor = Color3.Black()
   const pave = (mesh: Mesh, cx: number, cz: number) => {
     const at = mesh.getVerticesData(VertexBuffer.PositionKind)!
@@ -358,8 +359,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(stone, cx, -0.36, cz, width + 0.5, 0.68, depth + 0.5)
   }
 
-  // Streets: smooth grey slabs with a pale kerb, so the ways through the city
-  // stand out from the brick paving round them. One mesh for all of them.
+  // Streets: dark charcoal slabs with a pale kerb, so the ways through the city
+  // stand out from the light stone round them. One mesh for all of them.
   {
     const streetMat = paint('city street', '#d5dade')
     streetMat.diffuseTexture = makeStreetTexture(scene)
@@ -374,14 +375,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       plates.push(mesh)
     }
     const kerb = '#eef0ec'
-    const streets = [...cityLanes.map((rect) => ({ rect, y: 0.008 })), ...cityAvenues.map((rect) => ({ rect, y: 0.012 }))]
+    const streets = [...cityLanes.map((rect) => ({ rect, y: 0.008 })), ...cityAvenues.map((rect) => ({ rect, y: 0.012 })),
+      // The club's own two lie over its lawn, so they sit a little higher.
+      { rect: clubSpine, y: 0.008 }, { rect: clubLink, y: 0.034 }]
     const inside = (x: number, z: number, but: number) => streets.some(({ rect }, i) => i !== but && x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1)
       || Math.hypot(x - cityRoundabout.x, z - cityRoundabout.z) < cityRoundabout.r
     // A kerb runs along each side and breaks wherever another street opens.
     const edge = (alongX: boolean, side: number, from: number, to: number, but: number) => {
       let start = from
       const lay = (end: number) => {
-        if (end - start > 0.3) block(kerb, alongX ? (start + end) / 2 : side, 0.009, alongX ? side : (start + end) / 2, alongX ? end - start : 0.22, 0.018, alongX ? 0.22 : end - start, undefined, 'plain')
+        if (end - start > 0.3) block(kerb, alongX ? (start + end) / 2 : side, streets[but].y > 0.02 ? 0.031 : 0.009, alongX ? side : (start + end) / 2, alongX ? end - start : 0.22, 0.018, alongX ? 0.22 : end - start, undefined, 'plain')
       }
       for (let at = from; at <= to; at += 0.2) if (alongX ? inside(at, side, but) : inside(side, at, but)) { lay(at); start = at + 0.2 }
       lay(to)
@@ -390,6 +393,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const width = rect.x1 - rect.x0
       const depth = rect.z1 - rect.z0
       slab(CreateGround('city street', { width, height: depth }, scene), (rect.x0 + rect.x1) / 2, y, (rect.z0 + rect.z1) / 2)
+      // The way in to the gate has its own inlaid borders.
+      if (rect === clubSpine) continue
       if (width > depth) for (const z of [rect.z0, rect.z1]) edge(true, z, rect.x0, rect.x1, i)
       else for (const x of [rect.x0, rect.x1]) edge(false, x, rect.z0, rect.z1, i)
     }
@@ -406,8 +411,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (!free) continue
       const cx = (rect.x0 + rect.x1) / 2
       const cz = (rect.z0 + rect.z1) / 2
-      for (const z of [rect.z0, rect.z1]) block('#f4ead6', cx, 0.007, z, rect.x1 - rect.x0, 0.014, 0.14, undefined, 'plain')
-      for (const x of [rect.x0, rect.x1]) block('#f4ead6', x, 0.007, cz, 0.14, 0.014, rect.z1 - rect.z0, undefined, 'plain')
+      for (const z of [rect.z0, rect.z1]) block('#8c8189', cx, 0.007, z, rect.x1 - rect.x0, 0.014, 0.16, undefined, 'plain')
+      for (const x of [rect.x0, rect.x1]) block('#8c8189', x, 0.007, cz, 0.16, 0.014, rect.z1 - rect.z0, undefined, 'plain')
     }
     // The beach: sand down to the little pier, with two parasols.
     block('#ecd6a2', (cityBeach.x0 - 1.2 + cityBeach.x1) / 2, 0.006, (cityBeach.z0 + cityBeach.z1) / 2, cityBeach.x1 - cityBeach.x0 + 1.2, 0.012, cityBeach.z1 - cityBeach.z0, undefined, 'plain')
@@ -639,20 +644,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const spanX = (spanX0 + spanX1) / 2
     // Same deck height and plank palette as the fishing pier, so the two
     // surfaces meet flush instead of stepping at the seam.
-    block('#9e6b48', spanX, -0.02, bridgeZ, spanW + 0.4, 0.16, bridgeWidth + 0.3)
+    block(deckColors.frame, spanX, -0.02, bridgeZ, spanW + 0.4, 0.16, bridgeWidth + 0.3)
     for (let x = spanX0 + 0.4; x < spanX1; x += 0.3) {
-      block(Math.round(x * 10) % 2 ? '#c49868' : '#b28157', x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
+      block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
     for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-      block('#c9b48b', spanX, 1.02, z, spanW, 0.1, 0.11)
-      block('#8c6b51', spanX, 0.5, z, spanW, 0.09, 0.09)
+      block(railMetal, spanX, 1.02, z, spanW, 0.1, 0.11)
+      block(railMetal, spanX, 0.5, z, spanW, 0.09, 0.09)
       for (let x = spanX0 + 0.5; x <= spanX1 - 0.3; x += 1.35) {
-        block(teal, x, 0.55, z, 0.1, 1.0, 0.1)
+        block(railMetal, x, 0.55, z, 0.1, 1.0, 0.1)
       }
     }
     for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
       for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
-        block('#6f5a48', x, -0.52, z, 0.3, 1.25, 0.3)
+        block(deckColors.post, x, -0.52, z, 0.3, 1.25, 0.3)
       }
     }
   }
@@ -661,10 +666,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block(teal, x, 1.55, z, 0.12, 1.15, 0.12)
     block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
   }
-
-  // The festival gate is the one gate into the fishing walk: the old stone
-  // "KHU PHỐ BÌNH MINH" arch beside it was removed so the entrance reads as
-  // one structure instead of two stacked gates.
 
   // --- Shops along the street ---
   const palette: Record<string, { body: string; trim: string; sign: string; accent: string }> = {

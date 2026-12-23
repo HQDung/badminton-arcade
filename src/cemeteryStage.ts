@@ -191,7 +191,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     visitor,
     // Which way the visitor faces (radians about +y, 0 toward +z).
     face(yaw: number) { heading = yaw },
-    spirits: spirits.state,
+    spirits: spirits.visits,
     setListener(next: ((event: GhostEvent | SpiritEvent) => void) | undefined) { listener = next },
     setOptions(options: { soft: boolean; paused: boolean }) { spirits.setSoft(options.soft); soft = options.soft; ghosts.setSoft(soft); paused = options.paused },
     // A tap on the ghost or spirit in sight sets off its trick.
@@ -199,7 +199,8 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       const hit = (at: { x: number; y: number; aspect: number } | undefined) =>
         !!at && Math.hypot((nx - at.x) * at.aspect, ny - at.y) <= 0.09
       if (ghosts.offers() && rigs[state.who] && hit(onScreen(rigs[state.who]))) return ghosts.poke()
-      return spirits.offers() && hit(spiritStage.onScreen(spirits.state)) && spirits.poke()
+      for (const visit of spirits.visits) if (visit.on && hit(spiritStage.onScreen(visit)) && spirits.poke(visit)) return true
+      return false
     },
     // Whether there is anyone to poke, and poking them.
     offer: (): boolean => spirits.offers() || ghosts.offers(),
@@ -208,13 +209,12 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     animate(now: number, x: number, z: number, near: boolean): boolean {
       const dt = Math.min(0.1, Math.max(0, (now - lastAt) / 1000))
       lastAt = now
-      ghosts.setHeld(spirits.state.waiting || spirits.state.who >= 0)
       ghosts.tick(now, x, z, paused)
       const lens = scene.activeCamera?.position
-      spirits.tick(dt, x, z, lens ? x - lens.x : 0, lens ? z - lens.z : -1, paused, state.who >= 0 || state.parade > 0)
+      spirits.tick(dt, x, z, lens ? x - lens.x : 0, lens ? z - lens.z : -1, paused)
       const deep = z < cemeteryDeep.z1
       // The deep yard's places are only built and moved while it can be seen.
-      const dim = near && state.inside ? spiritStage.animate(spirits.state, now / 1000, x, z, soft) : 0
+      const dim = near && state.inside ? spiritStage.animate(spirits.visits, now / 1000, x, z, soft) : 0
       if (!state.inside) spiritStage.hide()
       lightIsland(stone.diffuseColor, stone.emissiveColor, cemeteryGloom(x, z) + dim * 0.9)
       // Just inside the gate the camera hangs outside it: let the visitor show through.
@@ -228,7 +228,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       }
       if (paused) return false
       // Out back something is always adrift, and a spirit blips like a ghost.
-      const spirit = spirits.state.who >= 0 || deep
+      const spirit = deep || spirits.visits.some((visit) => visit.on)
       if (!rigs.length) for (const id of ghostIds) rigs.push(build(id))
       recordTrail(trail, x, z)
       const t = now / 1000

@@ -36,7 +36,7 @@ import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCam
 import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import type { RaceSound } from './audio'
-import { cityGateCameraHeight, clipShipRig, festivalGateCameraHeight, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { cityGateCameraHeight, clipShipRig, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
 import type { EntryModule } from './entryModuleModels'
 
 // Reused each frame for the city doorway pane (no fresh array per frame).
@@ -511,10 +511,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const plazaGateHeight = walkway?.hasPlazaGate
       ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
       : desiredHeight
-    const festivalHeight = walkway && open ? festivalGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
     // Hold the camera under the door header of the nursing home or a shop: the
-    // same rule the plaza and festival arches apply to their gates.
-    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, festivalHeight) : festivalHeight
+    // same rule the plaza arch applies to its gate.
+    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
     const height = Math.min(gateHeight, ceilingAtCamera)
     camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
