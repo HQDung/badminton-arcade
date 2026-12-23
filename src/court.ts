@@ -40,6 +40,8 @@ import { drawGiantShuttle } from './giantShuttle.hot'
 import { makeStadiumLighting } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
+import { createConcertAudio } from './concertAudio'
+import { concertStageAnchor } from './concertLayout'
 import { shipEntry, startInside, startOutside } from './walkmap'
 import { timingWindowFor } from './game'
 import type { Shot, Side } from './game'
@@ -450,6 +452,13 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
     callbacks.onFishingSpot)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
+  const concertAudio = createConcertAudio({
+    getDistanceMeters: () => {
+      const point = lobby.getPlayerPosition()
+      return Math.hypot(point.x - concertStageAnchor.x, point.z - concertStageAnchor.z)
+    },
+    onShowMode: mode => lobby.setConcertShowMode(mode),
+  })
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -1478,6 +1487,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       resetMotion()
       lobby.warm()
       inLobby = true
+      concertAudio.setActive(true)
       origin = undefined
       pvpView = undefined
       hitStop = undefined
@@ -1495,6 +1505,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     start(opponent, enter, teachMovement, quickPlaySeed) {
       lobby.stopWalking()
       inLobby = false
+      concertAudio.setActive(false)
       pvpView = undefined
       void requestCourtProps()
       entrance = undefined
@@ -1516,6 +1527,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       resetMotion()
       lobby.stopWalking()
       inLobby = false
+      concertAudio.setActive(false)
       entrance = undefined
       origin = undefined
       hitStop = undefined
@@ -1690,12 +1702,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     setMuted(value) {
       audio.setMuted(value)
+      concertAudio.setMuted(value)
       if (!value && origin !== undefined) audio.unlock()
     },
     dispose() {
       document.removeEventListener('visibilitychange', syncVisibility)
       resize.disconnect()
       lobby.dispose()
+      concertAudio.dispose()
       audio.dispose()
       engine.dispose()
     },

@@ -158,3 +158,9 @@ Bộ đôi gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma
 - Sân khấu đặt tại `(-97, 0, 38.58)`, scale `1.65 × 1.95 × 1.20`, cao `15.06 m`, rộng `20.92 m`, sâu `11.73 m`, quay mặt về phía nam. Sàn chính chiếm `x=-105.745..-88.255, z=38.94..44.4455`; catwalk `x=-99.2275..-94.7725, z=32.7145..38.94`. Đuôi sân khấu dừng trước đại lộ trên `z=44.75`; đuôi sân cách đại lộ `0.30 m`, mũi catwalk cách đường chính `0.46 m`. Ca sĩ giữ scale `1×`, đứng trên mặt sàn ở `y=1.6575`, catwalk `z=35.22`.
 - Loader và fallback nằm trong `src/concertStage.ts`; chuyển động mỗi frame nằm trong `src/concert.hot.ts`; toán nhịp, đèn và đám đông thuần nằm trong `src/concertMath.ts`.
 - `node scripts/verify-forma-models.mjs` kiểm tra riêng hai GLB khớp động này bằng SHA-256, kích thước, danh sách node, tam giác và bounds.
+
+### Nhạc sân khấu concert
+
+- [thien-ly-oi-j97.mp3](../src/assets/concert/audio/thien-ly-oi-j97.mp3): 729.645 byte, MP3 64 kbps / 48 kHz stereo, clip 30 giây của "Thiên Lý Ơi" (J97). Nguồn: file âm thanh do chủ dự án trực tiếp cung cấp để nhúng vào bản dựng sân khấu concert; quyền nhúng/giấy phép thuộc phạm vi sử dụng nội bộ/chủ dự án cung cấp (không phải CC0 công khai — cần thay bằng nhạc có giấy phép phân phối công khai nếu phát hành thương mại); ngày xác minh: `2026-12-23`.
+- Danh sách phát và công thức giảm âm theo khoảng cách nằm ở `src/concertPlaylist.ts`; thêm bài mới chỉ cần thêm một mục vào `concertPlaylist`.
+- Trình phát không gian nằm ở `src/concertAudio.ts`: tự phát trong sân ngoài trời, mở khoá bằng thao tác đầu tiên nếu trình duyệt chặn autoplay, giảm dần từ `14 m` (100%) tới `48 m` (im lặng), và tạm dừng khi vào trận hoặc chuyển tab.

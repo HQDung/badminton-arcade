@@ -400,6 +400,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
   let nightLevel = 0
+  let concertShowMode: 'show' | 'idle' = 'show'
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
@@ -420,6 +421,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setUnderwaterQuality(raceQuality)
     built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
+    built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
@@ -1244,6 +1246,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
     zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, setBestStreak, sipJuice,
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concertShowMode = mode
+      walkway?.setConcertShowMode(mode)
+      dirty = true
+    },
     async startWheelchairRace(opts?: RaceStartOptions): Promise<RaceResult> {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD

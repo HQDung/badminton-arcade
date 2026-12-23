@@ -1600,6 +1600,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     animateConcert(now: number, x: number, z: number, still: boolean) {
       return concert.update(now, x, z, still)
     },
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concert.setShowMode(mode)
+    },
     animateFestival(now: number, x: number, z: number, still: boolean) {
       const visible = x < -14 && z > 25 && z < 36
       if (!visible && !dockActive) return false
