@@ -214,7 +214,30 @@ const loadArcadeRuntime = () => import('./ArcadeRuntime')
 const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
 const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
 const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
-const loadFishing = () => import('./SunsetCatch').then((module) => ({ default: module.Fishing }))
+const loadFishing = () => Promise.all([
+  import('./SunsetCatch'),
+  import('./FishingCloudPanel'),
+  import('./fishingSave'),
+]).then(([{ Fishing }, { FishingCloudPanel }, { cloudStorage, fishingStore }]) => ({
+  default: function FishingWithCloud(props: Parameters<typeof Fishing>[0] & { locale: Locale }) {
+    const [conflict, setConflict] = useState<import('./fishingSave').CloudConflict | null>(null)
+    const [restoreKey, setRestoreKey] = useState(0)
+    useEffect(() => {
+      void fishingStore.init(cloudStorage({ onConflict: setConflict })).catch(() => { /* keep local state */ })
+    }, [])
+    const { locale: fishingLocale, ...fishingProps } = props
+    return <>
+      <Fishing key={restoreKey} {...fishingProps} />
+      <FishingCloudPanel
+        locale={fishingLocale}
+        conflict={conflict}
+        onConflict={setConflict}
+        onClearConflict={() => setConflict(null)}
+        onRestored={() => setRestoreKey(k => k + 1)}
+      />
+    </>
+  },
+}))
 // The same rule covers the panels a tap opens: menu, stamps, studio, wheel,
 // race sheet and race HUD. None of them can appear on the first frame, so none
 // of them belongs in the startup download. They are fetched in one idle slot
@@ -3020,7 +3043,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     {chrome.overlay === 'fishing' && controller.current && fishingSaved && (
       <LazyChunk load={loadFishing} text={text}>
         {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
-          onSound={controller.current!.fishingSound} reduced={reduced} />}
+          onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} />}
       </LazyChunk>
     )}
     </div>)
