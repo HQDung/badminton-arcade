@@ -3793,6 +3793,15 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   z-index: 40;
   overflow: hidden;
   isolation: isolate;
+  /* A native <dialog> brings its own margin, border, padding and fit-content
+     sizing; clear them so it fills the screen like the div it replaced. */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
   background: #05070b;
   color: var(--gta-white);
   font-family: var(--font-display);
@@ -3801,6 +3810,9 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 /* Focused once on mount so a screen reader enters the boot the way it entered
    the dialog this replaced. It is a whole-screen surface, never a control. */
 .arcade .gta-splash:focus { outline: none; }
+/* The splash paints its own background, so the modal backdrop must not darken
+   the page behind it while the screen fades in. */
+.arcade .gta-splash::backdrop { background: transparent; }
 .arcade .splash-posters,
 .arcade .splash-art,
 .arcade .splash-poster { position: absolute; inset: 0; }

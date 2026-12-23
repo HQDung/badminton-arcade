@@ -279,12 +279,31 @@ export function SplashScreen({ text, stage, reduced }: {
 }) {
   const tips = text.splash.hints
   const [shown, setShown] = useState({ slide: 0, tip: 0 })
-  const self = useRef<HTMLDivElement>(null)
+  const self = useRef<HTMLDialogElement>(null)
 
-  // The screen this replaced was a <dialog>, so a screen reader entered the
-  // boot through a named modal. Keep that: focus the splash once, so the status
-  // line is announced instead of leaving the reader outside a covered page.
-  useEffect(() => { self.current?.focus({ preventScroll: true }) }, [])
+  // A native modal dialog, the same frame every other sheet in the game uses:
+  // the top layer, the inert background and the focus trap come from the
+  // browser instead of being implied by aria-modal. Boot cannot be cancelled,
+  // so Esc is swallowed rather than closing the screen, and focus is not
+  // returned anywhere on the way out because the lobby takes over.
+  useEffect(() => {
+    const element = self.current
+    if (!element) return
+    if (!element.open) {
+      try {
+        element.showModal()
+      } catch {
+        element.setAttribute('open', '')
+      }
+    }
+    element.focus({ preventScroll: true })
+    const onCancel = (event: Event) => event.preventDefault()
+    element.addEventListener('cancel', onCancel)
+    return () => {
+      element.removeEventListener('cancel', onCancel)
+      if (element.open) element.close()
+    }
+  }, [])
 
   useEffect(() => {
     if (reduced) return
@@ -306,7 +325,7 @@ export function SplashScreen({ text, stage, reduced }: {
   const tip = tips[shown.tip] ?? ''
 
   return (
-    <div className="gta-splash" data-stage={stage} ref={self} tabIndex={-1}
+    <dialog className="gta-splash" data-stage={stage} ref={self} tabIndex={-1}
       role="dialog" aria-modal="true" aria-labelledby="splash-brand">
       <div className="splash-posters" aria-hidden="true">
         {splashSlides.map((id) => {
@@ -342,6 +361,6 @@ export function SplashScreen({ text, stage, reduced }: {
           {tip}
         </p>
       </div>
-    </div>
+    </dialog>
   )
 }

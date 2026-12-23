@@ -120,6 +120,10 @@ describe('boot splash screen', () => {
   it('enters the boot the way the dialog it replaced did: named, modal and focused', async () => {
     await mount()
     const splash = container.querySelector('.gta-splash')!
+    // A real <dialog>, opened as a modal, so the browser supplies the top layer,
+    // the inert background and the focus trap instead of aria-modal implying them.
+    expect(splash.tagName).toBe('DIALOG')
+    expect(splash.hasAttribute('open')).toBe(true)
     expect(splash.getAttribute('role')).toBe('dialog')
     expect(splash.getAttribute('aria-modal')).toBe('true')
     const nameId = splash.getAttribute('aria-labelledby')!
@@ -129,6 +133,24 @@ describe('boot splash screen', () => {
     // A covered page with nothing tabbable must still hand the reader a target.
     expect(document.activeElement).toBe(splash)
     expect(splash.getAttribute('tabindex')).toBe('-1')
+  })
+
+  it('swallows Escape, because a boot in progress cannot be cancelled', async () => {
+    await mount()
+    const splash = container.querySelector('.gta-splash')!
+    const cancel = new Event('cancel', { cancelable: true })
+    splash.dispatchEvent(cancel)
+    expect(cancel.defaultPrevented).toBe(true)
+    expect(splash.hasAttribute('open')).toBe(true)
+  })
+
+  it('closes the dialog when the boot ends and the screen unmounts', async () => {
+    await mount()
+    const splash = container.querySelector('.gta-splash') as HTMLDialogElement
+    const closed = vi.spyOn(splash, 'close')
+    await act(async () => { root!.unmount() })
+    root = null
+    expect(closed).toHaveBeenCalled()
   })
 
   it('clears its poll when the screen unmounts, so a finished boot leaves no timer', async () => {
