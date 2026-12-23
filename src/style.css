@@ -2839,8 +2839,12 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 /* Interactive 2D Binh Minh City Pause Map */
 .arcade .city-atlas { display: flex; flex-direction: column; background: #2b7d9c; }
-.city-atlas-sheet { display: grid; }
-.arcade .city-atlas-sheet > svg { grid-area: 1 / 1; display: block; width: 100%; height: auto; touch-action: manipulation; }
+.city-atlas-sheet { display: grid; position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
+.city-atlas-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.arcade .city-atlas-zoom button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: #1d2b36d9; color: #fff; touch-action: manipulation; }
+.arcade .city-atlas-zoom button[aria-pressed="true"] { background: #8b3ff0; }
+.city-atlas-animal[data-met="false"] { filter: brightness(0) opacity(.45); }
+.arcade .city-atlas-sheet > svg { grid-area: 1 / 1; display: block; width: 100%; height: auto; touch-action: none; }
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
   .arcade .city-atlas-sheet { width: 60%; flex: none; }
@@ -4026,6 +4030,56 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   to { transform: translateX(0); }
 }
 
+/* Safari: the island's map, and the album of rare animals under it. */
+.safari-map svg[role="img"] { display: block; flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 220px; border-radius: 16px; background: #3d8fb4; }
+.safari-map image, .safari-album img { filter: drop-shadow(0 2px 2px #0007); }
+.safari-map image[data-met="false"], .safari-album li[data-met="false"] img { filter: brightness(0) opacity(0.55); }
+.safari-map-me path { fill: #ef3f36; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
+.safari-map-me [data-halo] { fill: #ffffff66; animation: safari-chase 0.9s ease-in-out infinite alternate; }
+.arcade[data-reduced="true"] .safari-map-me [data-halo] { animation: none; }
+.safari-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.safari-album li { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 96px; padding: 6px 2px; border-radius: 12px; background: #ffffff14; font-size: 11px; line-height: 1.2; text-align: center; }
+.safari-album li[data-met="true"] { background: #ffffff2b; }
+.safari-album li[data-met="false"] img { filter: brightness(0) invert(1) opacity(0.22); }
+
+.safari-album li[data-rare="true"] { box-shadow: inset 0 0 0 1.5px #ffd35a99; }
+/* Slim bars in the top corner, under the map and the club's button. */
+.safari-notes {
+  position: absolute; z-index: 9; left: max(12px, var(--safe-left, 0px)); top: calc(max(12px, var(--safe-top)) + 136px);
+  display: grid; justify-items: start; gap: 8px; pointer-events: none;
+}
+/* Another car on the way: swap, or not. */
+.safari-offer {
+  display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 8px; border-radius: 16px; border: 1px solid #ffffff38; background: #1a2a22f0; color: #fff6df;
+  pointer-events: auto; animation: safari-offer 0.22s ease-out;
+}
+.safari-offer img { width: 58px; height: 36px; object-fit: contain; }
+/* The parked jeeps are green. */
+.safari-offer img[data-parked] { filter: hue-rotate(48deg) saturate(0.45); }
+.safari-offer > span { display: grid; gap: 6px; }
+.safari-offer strong { font: 800 14px/1 var(--font-display); white-space: nowrap; }
+.safari-offer-left { display: flex; gap: 2px; }
+.safari-offer-left i { width: 11px; height: 5px; border-radius: 2px; background: #ffffff2b; }
+.safari-offer-left i[data-on="true"] { background: #8fdc6a; }
+.arcade .safari-offer button {
+  position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: #ffffff1f; color: #fff6df; touch-action: manipulation;
+}
+.arcade .safari-offer button[data-yes] { background: #ffdc79; color: #2a1c08; }
+.arcade .safari-offer button:active { transform: scale(0.94); }
+.safari-offer kbd { position: absolute; left: 5px; bottom: 3px; font: 700 10px/1 ui-monospace, monospace; opacity: 0.7; }
+@keyframes safari-offer { from { opacity: 0; translate: -14px 0; } }
+.arcade[data-reduced="true"] .safari-offer { animation: none; }
+/* The animal just met. */
+.safari-found {
+  display: flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 12px 0 6px; border-radius: 12px; border: 1px solid #ffffff38; background: #1a2a22e0; color: #fff6df; pointer-events: none; animation: safari-found 2.6s ease both;
+}
+.safari-found img { width: 34px; height: 34px; }
+.safari-found[data-rare="true"] { border-color: #ffd35a; color: #ffd35a; }
+.safari-found b { font: 800 13px/1 ui-monospace, monospace; }
+@keyframes safari-found { 0%, 100% { opacity: 0; translate: -14px 0; } 10%, 88% { opacity: 1; translate: 0 0; } }
+.arcade[data-reduced="true"] .safari-found { animation: none; }
+
 /* Safari: how whole the car is, above the joystick, and where to have it mended. */
 .safari-health {
   position: absolute; z-index: 9; left: max(14px, var(--safe-left, 0px)); bottom: calc(max(14px, var(--safe-bottom)) + 120px);
@@ -4066,8 +4120,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .safari-chase { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 55%, #c8321e66 100%); animation: safari-chase 0.8s ease-in-out infinite alternate; }
 @keyframes safari-chase { from { opacity: 0.55; } }
 .arcade[data-reduced="true"] .safari-chase { animation: none; }
-.safari-photo { position: absolute; z-index: 9; left: 50%; top: calc(max(12px, var(--safe-top)) + 60px); translate: -50% 0; rotate: -3deg; padding: 6px 6px 18px; background: #fffdf5; pointer-events: auto; box-shadow: 0 8px 24px #0007; }
-.safari-photo img { display: block; width: 96px; height: 128px; object-fit: cover; }
 
 .safari-desk h3 { margin: 4px 0 8px; font-size: 14px; }
 .safari-rides { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 3px 3px 10px; margin-bottom: 8px; }
@@ -4076,6 +4128,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   border: 1px solid #ffffff1f; border-radius: 14px; background: #0e1f20; color: #eef7ee; font-size: 13px;
 }
 .safari-rides label:has(:checked) { outline: 2px solid var(--lime); background: #17302a; }
+.safari-rides label[data-using] em { justify-self: start; padding: 4px 7px; border-radius: 8px; background: var(--lime); color: #10201c; }
+.safari-rides label[data-using] em svg { width: 13px; height: 13px; }
 .safari-rides label:has(:focus-visible) { outline: 3px solid #fff; }
 .safari-rides input { position: absolute; opacity: 0; pointer-events: none; }
 .safari-rides img { width: 100%; height: auto; }

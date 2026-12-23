@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { animalIds, animalKinds, cars, emptyBag, emptyPass, entryCost, orderCost, readPass, takeOrder, type RideId } from './safariKinds'
 import { groundY, habitatAt, nearestRoad, safariGateX, safariLand, safariMiddleZ, setSafariOpen, stepOnLand, wadeY } from './safariLand'
-import { giveRide, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOut, stepSafari, throwFood, type Safari } from './safariSim'
-import { canStand } from './safariSim.hot'
+import { answerOffer, endTrip, giveRide, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, type Safari } from './safariSim'
+import { canStand, waterY } from './safariSim.hot'
 
 const run = (safari: Safari, seconds: number, each?: () => void, dt = 1 / 30) => {
   for (let t = 0; t < seconds; t += dt) {
@@ -13,9 +13,17 @@ const run = (safari: Safari, seconds: number, each?: () => void, dt = 1 / 30) =>
 // Puts the visitor beside one animal, on foot or in a car, everyone else asleep.
 function meet(id: Safari['animals'][number]['id'], ride: RideId = 'foot', gap = 6) {
   const safari = makeSafari()
-  // One with open ground on the side where the visitor will stand.
-  const animal = safari.animals.find((a) => a.id === id
-    && [0, 1, 2, 3, 4].every((k) => canStand(a.kind, a.x + gap * k / 4, a.z) && Math.abs(groundY(a.x + gap * k / 4, a.z) - a.y) < 1.5))!
+  // One with open ground on the side where the visitor will stand, or brought to such a
+  // place close by when its kind lives on a slope.
+  const open = (kind: Safari['animals'][number]['kind'], x: number, z: number) =>
+    [0, 1, 2, 3, 4].every((k) => canStand(kind, x + gap * k / 4, z) && Math.abs(groundY(x + gap * k / 4, z) - groundY(x, z)) < 1.5)
+  const all = safari.animals.filter((a) => a.id === id)
+  let animal = all.find((a) => open(a.kind, a.x, a.z))
+  for (let k = 1; !animal && k < 4000; k++) {
+    const x = all[0].homeX + Math.cos(k) * k * 0.03, z = all[0].homeZ + Math.sin(k) * k * 0.03
+    if (habitatAt(x, z) === all[0].kind.home && open(all[0].kind, x, z)) animal = Object.assign(all[0], { x, z, y: groundY(x, z), homeX: x, homeZ: z, goalX: x, goalZ: z })
+  }
+  if (!animal) throw new Error(`no open ground for ${id}`)
   safari.animals = [animal]
   safari.visitor.x = animal.x + gap
   safari.visitor.z = animal.z
@@ -210,5 +218,238 @@ describe('life on the safari', () => {
     const car = { x: -178, z: safariMiddleZ }
     for (let i = 0; i < 90; i++) stepOnLand(car, 0.2, 0, true)
     expect(car.x).toBeLessThan(-171)
+  })
+})
+
+describe('what each animal does by itself', () => {
+  // Alone with a visitor who stands still beside it, ready to begin.
+  const alone = (id: Safari['animals'][number]['id'], gap: number, ride: RideId = 'foot') => {
+    const met = meet(id, ride, gap)
+    met.animal.wait = 0
+    met.animal.cool = 0
+    return met
+  }
+
+  it('gives every plant eater or friend a trick or a habit of its own', () => {
+    for (const id of animalIds) {
+      const { trick, rides, races, sprays, follows, rams, bank } = animalKinds[id]
+      expect(trick || rides || races || sprays || follows || rams || bank, id).toBeTruthy()
+    }
+  })
+
+  it('keeps crocodiles in the swamp or on its edge, even on a hunt', () => {
+    const wet = (a: Safari['animals'][number]) => groundY(a.x, a.z) - waterY(a.x, a.z)
+    for (const a of makeSafari().animals) if (a.id === 'casau') expect(wet(a)).toBeLessThan(0.13)
+    const { safari, animal } = alone('casau', 4)
+    run(safari, 20, () => {
+      Object.assign(safari.visitor, { x: safari.visitor.x + 0.05 })
+      expect(wet(animal)).toBeLessThan(0.13)
+    })
+  })
+
+  it('curls the pangolin into a ball that a kick sends rolling', () => {
+    const { safari, animal } = alone('tete', 4)
+    run(safari, 1)
+    expect(animal.tuck).toBeGreaterThan(0.9)
+    const from = { x: animal.x, z: animal.z }
+    Object.assign(safari.visitor, { x: animal.x + 1, z: animal.z })
+    run(safari, 2)
+    expect(Math.hypot(animal.x - from.x, animal.z - from.z)).toBeGreaterThan(2)
+    expect(animal.over).not.toBe(0)
+    Object.assign(safari.visitor, { x: animal.x + 40 })
+    run(safari, 6)
+    expect(animal.tuck).toBeLessThan(0.1)
+  })
+
+  it('lets a shy saola come only to someone who stands still', () => {
+    const { safari, animal } = alone('saola', 11)
+    let near = Infinity
+    run(safari, 12, () => { near = Math.min(near, Math.hypot(animal.x - safari.visitor.x, animal.z - safari.visitor.z)) })
+    expect(near).toBeLessThan(3)
+    expect(safari.met.has('saola')).toBe(true)
+    const second = alone('saola', 7)
+    run(second.safari, 1, () => { second.safari.visitor.x += second.safari.visitor.x > second.animal.x ? 0.05 : -0.05 })
+    expect(second.animal.mode).toBe('flee')
+  })
+
+  it('has the kangaroo bounce a walker up, harmlessly', () => {
+    const { safari } = alone('chuottui', 5)
+    let up = false
+    run(safari, 8, () => { up ||= safari.visitor.inAir })
+    expect(up).toBe(true)
+    run(safari, 3)
+    expect(safari.visitor.inAir).toBe(false)
+  })
+
+  it('has the langur bring one piece of fruit, then wait a good while', () => {
+    const { safari, animal } = alone('vooc', 5)
+    run(safari, 10)
+    expect(safari.bag.fruit).toBe(1)
+    expect(animal.wait).toBeGreaterThan(40)
+  })
+
+  it('turns a predator belly up only after it was fed', () => {
+    const { safari, animal } = alone('hotrang', 6)
+    Object.assign(animal, { cool: 60 })
+    run(safari, 1)
+    expect(animal.over).toBe(0)
+    animal.tame = 25
+    animal.wait = 0
+    run(safari, 1.5)
+    expect(animal.over).toBeGreaterThan(2.5)
+  })
+
+  it('puts every kind into the album once a visitor is near, on foot or in a car', () => {
+    const safari = makeSafari()
+    const everyone = safari.animals
+    giveRide(safari, 'truck')
+    const truck = safari.own!
+    for (const car of [null, truck]) {
+      for (const id of animalIds) {
+        const animal = everyone.find((a) => a.id === id)!
+        safari.animals = [animal]
+        safari.met.clear()
+        safari.visitor.car = car
+        for (const at of [safari.visitor, truck]) Object.assign(at, { x: animal.x + 30, z: animal.z })
+        stepSafari(safari, 1 / 30)
+        expect(safari.met.size, id).toBe(0)
+        for (const at of [safari.visitor, truck]) Object.assign(at, { x: animal.x + 15, z: animal.z })
+        stepSafari(safari, 1 / 30)
+        expect([...safari.met], id).toEqual([id])
+      }
+    }
+  })
+
+  it('ends every trick with the animal back on its feet', () => {
+    for (const id of animalIds) {
+      if (!animalKinds[id].trick) continue
+      const { safari, animal } = alone(id, Math.max(3, animalKinds[id].shy + 1.5))
+      if (animalKinds[id].fierce) Object.assign(animal, { tame: 40, cool: 60 })
+      let began = false
+      run(safari, 12, () => { began ||= animal.act > 0 || animal.wait > 1 })
+      expect(began, id).toBe(true)
+      safari.visitor.x += 60
+      run(safari, 3)
+      expect([animal.act, animal.over, Math.round(animal.tuck), Math.round(animal.rear)].map(Math.abs), id).toEqual([0, 0, 0, 0])
+    }
+  })
+})
+
+it('drives itself round without jerking the wheel or the speed, worn or not', () => {
+  for (const scars of [0, 9]) {
+    const safari = makeSafari()
+    safari.animals.length = 0
+    giveRide(safari, 'jeep')
+    const car = safari.own!
+    const { road } = safariLand()
+    Object.assign(car, { x: road[20].x, z: road[20].z, y: groundY(road[20].x, road[20].z), yaw: Math.atan2(road[22].x - road[20].x, road[22].z - road[20].z) })
+    stepIn(safari, car)
+    let { yaw, speed } = car
+    let rate = 0
+    let kicks = 0
+    let off = 0
+    for (let i = 0; i < 60 * 90; i++) {
+      car.scars = scars
+      stepSafari(safari, 1 / 60)
+      const now = (car.yaw - yaw) * 60
+      if (i > 120) {
+        if (Math.abs(now - rate) > 0.15) kicks++
+        expect(Math.abs(car.speed - speed)).toBeLessThan(0.3)
+        const bend = road[nearestRoad(car.x, car.z)]
+        off = Math.max(off, Math.hypot(bend.x - car.x, bend.z - car.z))
+      }
+      rate = now
+      yaw = car.yaw
+      speed = car.speed
+    }
+    expect(kicks).toBeLessThan(5)
+    expect(off).toBeLessThan(6)
+  }
+})
+
+describe('another car on the way', () => {
+  // Drives itself towards the first hut and its parked jeep.
+  const driving = () => {
+    const safari = makeSafari()
+    safari.animals.length = 0
+    giveRide(safari, 'truck')
+    const own = safari.own!
+    const parked = safari.cars[0]
+    const { road } = safariLand()
+    const at = nearestRoad(parked.x, parked.z) + road.length - 14
+    const [a, b] = [road[at % road.length], road[(at + 2) % road.length]]
+    Object.assign(own, { x: a.x, z: a.z, y: groundY(a.x, a.z), yaw: Math.atan2(b.x - a.x, b.z - a.z) })
+    stepIn(safari, own)
+    const go = (seconds: number, until = () => false) => {
+      let frames = 0
+      for (; frames < seconds * 60 && !until(); frames++) {
+        stepSafari(safari, 1 / 60)
+        if (frames % 12 === 0) stepOffer(safari)
+      }
+      return frames / 60
+    }
+    return { safari, own, parked, go }
+  }
+
+  it('asks early enough to answer, once each time it comes by, and then lets go', () => {
+    const { safari, own, parked, go } = driving()
+    go(20, () => safari.offer !== null)
+    expect(safari.offer).toBe(parked)
+    expect(Math.hypot(own.x - parked.x, own.z - parked.z)).toBeGreaterThan(15)
+    expect(go(20, () => safari.offer === null)).toBeGreaterThan(2.5)
+    // Not again while it is still near.
+    for (let i = 0; i < 10; i++) stepOffer(safari)
+    expect(safari.offer).toBeNull()
+    expect(safari.visitor.car).toBe(own)
+  })
+
+  it('pulls up and swaps on yes, drives on by itself, and does not ask to swap back', () => {
+    const { safari, own, parked, go } = driving()
+    go(20, () => safari.offer !== null)
+    answerOffer(safari, true)
+    expect(safari.offer).toBeNull()
+    expect(safari.visitor.car).toBe(own)
+    expect(go(9, () => safari.visitor.car === parked)).toBeLessThan(8.5)
+    expect(safari.visitor.car).toBe(parked)
+    expect(safari.drive.auto).toBe(true)
+    expect(safari.cars).toContain(own)
+    go(1)
+    expect(safari.offer).toBeNull()
+  })
+
+  it('stays in the car on no, and when the visitor steers away after a yes', () => {
+    const no = driving()
+    no.go(20, () => no.safari.offer !== null)
+    answerOffer(no.safari, false)
+    no.go(5)
+    expect(no.safari.visitor.car).toBe(no.own)
+    expect(no.safari.offer).toBeNull()
+    const away = driving()
+    away.go(20, () => away.safari.offer !== null)
+    answerOffer(away.safari, true)
+    Object.assign(away.safari.drive, { steer: 0, gas: -1 })
+    away.go(3)
+    expect(away.safari.swapTo).toBeNull()
+    expect(away.safari.visitor.car).toBe(away.own)
+  })
+
+  it('never asks on foot or at the ticket desk, and ends the trip in any car', () => {
+    const safari = makeSafari()
+    const [parked] = safari.cars
+    Object.assign(safari.visitor, { x: parked.x + 6, z: parked.z })
+    stepOffer(safari)
+    expect(safari.offer).toBeNull()
+    giveRide(safari, 'jeep')
+    const home = { x: parked.x, z: parked.z }
+    Object.assign(parked, { x: -183, z: 30.2, scars: 3 })
+    stepIn(safari, safari.own!)
+    stepOffer(safari)
+    expect(safari.offer).toBeNull()
+    stepOut(safari)
+    stepIn(safari, parked)
+    endTrip(safari)
+    expect(safari.visitor.car).toBeNull()
+    expect(safari.own).toBeNull()
+    expect(parked).toMatchObject({ ...home, scars: 0 })
   })
 })

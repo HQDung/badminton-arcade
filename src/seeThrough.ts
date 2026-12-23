@@ -159,6 +159,19 @@ export function layAround(scene: Scene, near?: { x: number; z: number }) {
   system.stale = true
   for (const { layout, ghost } of system.adopted) if (layout && ghost) copyLayout(layout, ghost)
 }
+// The twins of scenery laid out anew, made ahead of the first time one is needed.
+export function layoutGhosts(scene: Scene) {
+  const system = systems.get(scene)
+  if (!system) return []
+  return system.adopted.flatMap((item) => {
+    if (!item.layout) return []
+    if (!item.ghost) {
+      item.ghost = makeGhost(system, item.mesh, item.layout)
+      item.ghost?.setEnabled(false)
+    }
+    return item.ghost ?? []
+  })
+}
 function copyLayout({ mesh, copies }: Layout, ghost: Mesh) {
   if (!ghost.hasThinInstances) ghost.thinInstanceSetBuffer('matrix', copies, 16, false)
   ghost.thinInstanceCount = mesh.thinInstanceCount

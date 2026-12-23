@@ -5,6 +5,7 @@
 // A screen renders one locale only: the player picks it in the game menu and
 // the choice persists under localeStorageKey, like the other
 // badminton-arcade.* settings. English is the default (AGENTS.md).
+import type { AnimalId } from './safariKinds'
 import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
 import type { SplashStage } from './bootSplash'
@@ -644,6 +645,7 @@ const en = {
       pinCourt: 'Badminton court',
       pinArcade: 'Bình Minh Arcade',
       pinBoard: 'Notice board',
+      whole: 'Whole map', closer: 'Zoom in', further: 'Zoom out',
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing' },
       // Shorter names for under the pictures, where neighbours are close.
@@ -691,7 +693,7 @@ const en = {
     safari: {
       desk: 'Ticket desk',
       close: 'Close',
-      rides: 'Your ride',
+      rides: 'Your ride, for one trip',
       goods: 'For the trip',
       speed: 'Speed',
       safety: 'Safety',
@@ -700,6 +702,7 @@ const en = {
       more: (name: string) => `One more: ${name}`,
       less: (name: string) => `One less: ${name}`,
       enter: (xu: number) => xu ? `Go in, ${xu} Xu` : 'Go in',
+      using: 'In use', keepOn: 'Keep it and go in', swap: (name: string) => `Switch to ${name}, free`, pay: (xu: number) => `Pay ${xu} Xu and go in`,
       short: (xu: number) => `${xu} Xu more needed`,
       ride: {
         foot: { name: 'On foot', note: 'Hide in the parked jeeps' },
@@ -716,9 +719,15 @@ const en = {
         shoes: { name: 'Running shoes', note: 'Faster on foot' },
       },
       actions: 'Safari',
+      swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',
       getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
-      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal', photo: 'Take a photo',
-      keep: 'Save the photo',
+      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal',
+      map: 'Island map', album: 'Animals met', unknown: 'Not met yet',
+      found: (met: number, all: number) => `${met} of ${all} kinds of animals met`,
+      animal: {
+        voi: 'Elephant', huou: 'Giraffe', vang: 'Zebra', dadieu: 'Ostrich', sutu: 'Lion', tegiac: 'Rhino', hama: 'Hippo', honghac: 'Flamingo', casau: 'Crocodile', khi: 'Monkey', ho: 'Tiger', heovoi: 'Tapir', gautruc: 'Panda', nai: 'Deer', canhcut: 'Penguin', gautrang: 'Polar bear', denui: 'Mountain goat', gaunau: 'Brown bear', lacda: 'Camel', cay: 'Meerkat', trau: 'Buffalo', cuu: 'Sheep',
+        saola: 'Saola', vooc: 'Red-shanked douc', tete: 'Pangolin', gaudo: 'Red panda', hotrang: 'White tiger', cong: 'Peacock', chuottui: 'Kangaroo', ruabien: 'Sea turtle', haicau: 'Seal', rongdat: 'Komodo dragon', ruadat: 'Giant tortoise', okapi: 'Okapi', baotuyet: 'Snow leopard',
+      } as Record<AnimalId, string>,
       condition: (left: number) => `Car condition ${left}/5`,
       repair: 'Stop by a hut, or let an elephant wash the car',
     },
@@ -777,7 +786,7 @@ const en = {
       'chi-che': { label: 'Chị bán chè', pill: 'Talk', tagline: '' },
       bus: { label: 'Bus stop', pill: 'Wait for the bus', tagline: 'Bình Minh bus' },
       'nghia-trang': { label: 'Cemetery', pill: 'Cemetery', tagline: 'A burial island lost in fog across the bridge' },
-      safari: { label: 'Safari Island', pill: 'Ticket desk', tagline: 'Nine wild habitats across the bridge' },
+      safari: { label: 'Safari Island', pill: 'Ticket desk', tagline: 'Fifteen wild habitats across the bridge' },
       'khu-dan-cu': { label: 'Neighbourhood', pill: 'Walk the street', tagline: 'Bình Minh houses' },
       'co-lan': { label: 'Cô Lan', pill: 'Talk', tagline: '' },
       'chu-bay': { label: 'Chú Bảy', pill: 'Talk', tagline: '' },

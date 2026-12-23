@@ -1,8 +1,9 @@
 // The places shown on the city map, and the sheet it is drawn on. The sheet is
 // the real world from above, north up, in its own proportions: every point goes
-// through onSheet(). Two islands are drawn smaller than they are: the cemetery a
-// little, and the safari, which is far bigger than the city, a good deal. No DOM or Babylon.
-import { safariGateX, safariLanding, safariMiddleZ } from './safariLand'
+// through onSheet(). Only the cemetery is drawn a little smaller than it is. The
+// safari, far bigger than the city, lies beyond the city's own part of the sheet
+// (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
+import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
 import { cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish'
@@ -34,14 +35,38 @@ function along(knots: readonly Knot[], value: number): number {
   return a[1] + (b[1] - a[1]) * (value - a[0]) / (b[0] - a[0])
 }
 
-// West of the landing the sheet shrinks evenly round the bridge's own line.
+// West of the landing: the scale the city has from east to west, halved, so that
+// the island takes a quarter of the area it really has.
 const westEnd = safariLanding.x0
-const westScale = 0.24
+const westScale = (across[0][1] - across[1][1]) / (across[1][0] - across[0][0]) / 2
 export const onSheet = ({ x, z }: Point): { x: number; y: number } => (x >= westEnd ? { x: along(across, x), y: along(down, z) } : {
-  x: along(across, westEnd) + (x > safariGateX ? (westEnd - x) * 0.8 : (westEnd - safariGateX) * 0.8 + (safariGateX - x) * westScale),
+  x: along(across, westEnd) + (westEnd - x) * westScale,
   y: along(down, safariMiddleZ) - (z - safariMiddleZ) * westScale,
 })
+const farCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z1 })
+const nearCorner = onSheet({ x: safariIsland.x0, z: safariIsland.z0 })
+// With a strip of sea below the cemetery.
+export const sheetWorld = { x: 0, y: farCorner.y, w: farCorner.x, h: Math.max(sheetSize.h + 70, nearCorner.y) - farCorner.y }
 
+// The part of the sheet in the window, always in the window's own proportions.
+export type SheetView = { x: number; y: number; w: number }
+const windowShape = sheetSize.h / sheetSize.w
+export const viewHeight = (view: SheetView) => view.w * windowShape
+// The city, with the near shore of the safari at its edge.
+export const cityView: SheetView = { x: 0, y: -61, w: 1180 }
+export const worldView = (): SheetView => fitView({ x: 0, y: 0, w: Infinity })
+const hold = (from: number, size: number, start: number, length: number) => (
+  size >= length ? start + (length - size) / 2 : Math.min(start + length - size, Math.max(start, from))
+)
+export function fitView({ x, y, w }: SheetView): SheetView {
+  const wide = Math.min(Math.max(w, 380), Math.max(sheetWorld.w, sheetWorld.h / windowShape))
+  return { x: hold(x, wide, sheetWorld.x, sheetWorld.w), y: hold(y, wide * windowShape, sheetWorld.y, sheetWorld.h), w: wide }
+}
+// `k` times as much in the window, with the point under (`atX`, `atY`), 0 to 1, staying there.
+export const zoomView = (view: SheetView, k: number, atX = 0.5, atY = 0.5): SheetView => {
+  const { w } = fitView({ ...view, w: view.w * k })
+  return fitView({ x: view.x + (view.w - w) * atX, y: view.y + (view.w - w) * windowShape * atY, w })
+}
 const place = (id: PlaceId, x: number, z: number, mark: readonly [x: number, y: number], inside?: readonly CityStop[]): Place => (
   { id, at: { x, z }, ...onSheet({ x, z }), mark: { x: mark[0], y: mark[1] }, inside }
 )

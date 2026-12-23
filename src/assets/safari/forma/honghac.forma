@@ -1,22 +1,22 @@
 # Safari "honghac": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
 # Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
 # "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
-body_ff9aa2_0 = box(0.32,0.6,0.34) | bevel(all, 0.064) | move(0,0,1.12)
-body_ff9aa2_1 = box(0.105,0.119,0.818) | bevel(all, 0.032) | rot(9.09,0,0) | move(0,-0.31,1.563)
-body_ff9aa2_2 = box(0.17,0.2,0.18) | bevel(all, 0.051) | move(0,-0.47,1.955)
+body_ff9aa2_0 = box(0.32,0.6,0.34) | bevel(all, 0.093) | move(0,0,1.12)
+body_ff9aa2_1 = box(0.105,0.119,0.818) | bevel(all, 0.038) | rot(9.09,0,0) | move(0,-0.31,1.563)
+body_ff9aa2_2 = box(0.17,0.2,0.18) | bevel(all, 0.061) | move(0,-0.47,1.955)
 body_ff9aa2 = body_ff9aa2_0 | add(body_ff9aa2_1) | add(body_ff9aa2_2)
   | mat("body #ff9aa2", color=(1,0.604,0.635), metallic=0, roughness=0.9)
-body_1d1712_0 = box(0.05,0.028,0.032) | bevel(all, 0.008) | move(-0.085,-0.53,1.982)
-body_1d1712_1 = box(0.05,0.028,0.032) | bevel(all, 0.008) | move(0.085,-0.53,1.982)
+body_1d1712_0 = box(0.05,0.028,0.032) | bevel(all, 0.01) | move(-0.085,-0.53,1.982)
+body_1d1712_1 = box(0.05,0.028,0.032) | bevel(all, 0.01) | move(0.085,-0.53,1.982)
 body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
   | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
-body_2a2523_0 = box(0.136,0.044,0.09) | bevel(all, 0.013) | move(0,-0.616,1.923)
+body_2a2523_0 = box(0.136,0.044,0.09) | bevel(all, 0.016) | move(0,-0.616,1.923)
 body_2a2523 = body_2a2523_0
   | mat("body #2a2523", color=(0.165,0.145,0.137), metallic=0, roughness=0.9)
-one_e8707c_0 = box(0.06,0.06,0.95) | bevel(all, 0.018) | move(12.13,0,0.475)
+one_e8707c_0 = box(0.06,0.06,0.95) | bevel(all, 0.022) | move(12.13,0,0.475)
 one_e8707c = one_e8707c_0
   | mat("one #e8707c", color=(0.91,0.439,0.486), metallic=0, roughness=0.9)
-two_e8707c_0 = box(0.06,0.06,0.95) | bevel(all, 0.018) | move(23.87,0,0.475)
+two_e8707c_0 = box(0.06,0.06,0.95) | bevel(all, 0.022) | move(23.87,0,0.475)
 two_e8707c = two_e8707c_0
   | mat("two #e8707c", color=(0.91,0.439,0.486), metallic=0, roughness=0.9)
 model = body_ff9aa2 | add(body_1d1712) | add(body_2a2523) | add(one_e8707c) | add(two_e8707c)

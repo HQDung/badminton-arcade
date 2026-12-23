@@ -16,19 +16,28 @@ export type Animal = {
   timer: number; cool: number; tame: number
   // For the drawing: step, stride, hop, rearing up, fur on end.
   phase: number; stride: number; jump: number; rear: number; puff: number
-  claw: number; bite: number; spray: number; lift: number; race: number
+  claw: number; bite: number; spray: number; lift: number;
+  // Its own trick: seconds in, seconds until the next, how far it is turned over,
+  // how tightly it is tucked in, how high it leaps, and where a kick sends it.
+  act: number; wait: number; over: number; tuck: number; up: number; pushX: number; pushZ: number; race: number
   host: CarState | null; seat: number; place: number
 }
 export type CarState = {
   id: CarId | 'parked'
   x: number; y: number; z: number; yaw: number; pitch: number
-  speed: number; scars: number; shake: number; pushX: number; pushZ: number; riders: number; shockIn: number; cough: number
+  speed: number; scars: number; pushX: number; pushZ: number; riders: number; shockIn: number; cough: number
+  // How fast it is turning, eased so that nothing on screen jerks.
+  spin: number
+  // Its wheels are in water.
+  wet: boolean
 }
 export type Morsel = { on: boolean; down: boolean; fish: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; life: number }
 export type Decoy = { on: boolean; x: number; z: number; yaw: number; life: number; hit: number }
-export type SafariSound = 'growl' | 'snap' | 'scratch' | 'bump' | 'bonk' | 'toss' | 'horn' | 'shock' | 'inflate' | 'love' | 'mend' | 'monkey' | 'spray' | 'cough'
+export type SafariSound = 'growl' | 'snap' | 'scratch' | 'bump' | 'bonk' | 'toss' | 'horn' | 'shock' | 'inflate' | 'love' | 'mend' | 'monkey' | 'spray' | 'cough' | 'splash' | 'boing' | 'found'
 export type PuffLook = 'dust' | 'snow' | 'spark' | 'water' | 'heart' | 'smoke' | 'steam' | 'mist' | 'shock'
 export type Safari = {
+  // Every kind of animal this visitor has come close to.
+  met: Set<AnimalId>
   animals: Animal[]
   cars: CarState[]
   own: CarState | null
@@ -36,11 +45,17 @@ export type Safari = {
   decoys: Decoy[]
   bag: Bag
   // The person. Their steps are taken by the lobby; being tossed or driven by the safari.
-  visitor: { x: number; y: number; z: number; yaw: number; car: CarState | null; inAir: boolean; rise: number; fallX: number; fallZ: number; spin: number; hunted: boolean }
+  visitor: { x: number; y: number; z: number; yaw: number; car: CarState | null; inAir: boolean; rise: number; fallX: number; fallZ: number; spin: number; hunted: boolean; calm: number; lastX: number; lastZ: number }
   // Where they last walked, for the penguins behind them.
   trail: { x: Float32Array; z: Float32Array; head: number; count: number }
   line: Animal[]
   drive: { steer: number; gas: number; auto: boolean; idle: number; goal: boolean; goalX: number; goalZ: number }
+  // Another car on the way that the visitor is asked about, since when, those already
+  // answered, and the one they are pulling up to.
+  offer: CarState | null
+  offeredAt: number
+  hushed: Set<CarState>
+  swapTo: CarState | null
   time: number
   seed: number
   // How far from the visitor animals think and are drawn.
@@ -51,21 +66,21 @@ export { stepSafari }
 
 const nothing = () => {}
 const car = (id: CarState['id'], x: number, z: number, yaw: number): CarState =>
-  ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, shake: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0, cough: 0 })
+  ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0, cough: 0, spin: 0, wet: false })
 // How worn a car is: 0 as new, 1 and more limping and smoking.
 export const wear = ({ id, scars }: CarState) => scars / carRules(id).armour
 export const carRules = (id: CarState['id']) => cars[id === 'parked' ? 'jeep' : id]
 
 export function makeSafari(seed = 11): Safari {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
     bag: emptyBag(),
-    visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false },
+    visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false, calm: 0, lastX: 0, lastZ: 0 },
     trail: { x: new Float32Array(180), z: new Float32Array(180), head: 0, count: 0 }, line: [],
     drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0 },
-    time: 0, seed, sound: nothing, puff: nothing,
+    time: 0, met: new Set(), seed, sound: nothing, puff: nothing,
   }
   const { road } = safariLand()
   for (const id of animalIds) {
@@ -85,7 +100,7 @@ export function makeSafari(seed = 11): Safari {
       safari.animals.push({
         id, kind, index, x, y: groundY(x, z), z, yaw: chance(safari) * 6.3, homeX: x, homeZ: z, goalX: x, goalZ: z,
         mode: 'idle', timer: chance(safari) * 5, cool: 0, tame: 0, phase: chance(safari) * 6, stride: 0, jump: 0, rear: 0, puff: 0,
-        claw: 0, bite: 0, spray: 0, lift: 0, race: 0, host: null, seat: 0, place: -1,
+        claw: 0, bite: 0, spray: 0, lift: 0, act: 0, wait: 1 + index % 5 * 1.5, over: 0, tuck: 0, up: 0, pushX: 0, pushZ: 0, race: 0, host: null, seat: 0, place: -1,
       })
     }
   }
@@ -147,6 +162,84 @@ export function stepOut(safari: Safari): boolean {
   visitor.y = groundY(visitor.x, visitor.z)
   visitor.yaw = from.yaw
   return true
+}
+
+// --- another car on the way ---
+// Asked about from afar, as a car drives past in a moment, and once each time one comes by.
+const offerReach = 22
+const offerEnds = 30
+const askAgain = 55
+const offerSeconds = 9
+const pullUp = 4
+const swapSeconds = 8
+
+// Runs a few times a second. Keeps `offer` up to date and finishes a swap.
+export function stepOffer(safari: Safari) {
+  const { visitor, drive, hushed } = safari
+  const from = visitor.car
+  if (!from || from.x > safariGateX) {
+    safari.offer = safari.swapTo = null
+    return
+  }
+  const away = (one: CarState) => Math.hypot(one.x - from.x, one.z - from.z)
+  for (const one of hushed) if (one !== from && away(one) > askAgain) hushed.delete(one)
+  const { swapTo } = safari
+  if (swapTo) {
+    const late = safari.time - safari.offeredAt > swapSeconds
+    if (away(swapTo) < pullUp || (away(swapTo) < offerEnds && late)) changeCar(safari, swapTo)
+    // Steering away, or something in between, leaves them in the car they have.
+    else if (!drive.goal) {
+      if (away(swapTo) < pullUp * 2.2 && drive.idle > 0) changeCar(safari, swapTo)
+      else safari.swapTo = null
+    }
+    return
+  }
+  const { offer } = safari
+  if (offer && safari.cars.includes(offer) && offer !== from && away(offer) < offerEnds && safari.time - safari.offeredAt < offerSeconds) return
+  if (offer) hushed.add(offer)
+  safari.offer = null
+  let near = offerReach
+  for (const one of safari.cars) {
+    if (one === from || hushed.has(one) || away(one) >= near) continue
+    near = away(one)
+    safari.offer = one
+    safari.offeredAt = safari.time
+  }
+}
+export function answerOffer(safari: Safari, yes: boolean) {
+  const { offer, drive } = safari
+  if (!offer) return
+  safari.hushed.add(offer)
+  safari.offer = null
+  if (!yes) return
+  safari.swapTo = offer
+  safari.offeredAt = safari.time
+  // As after a tap on the ground: the car pulls up there by itself.
+  Object.assign(drive, { goal: true, goalX: offer.x, goalZ: offer.z, idle: 9 })
+}
+function changeCar(safari: Safari, into: CarState) {
+  const { visitor, drive } = safari
+  const from = visitor.car!
+  const { auto } = safari.drive
+  safari.swapTo = null
+  // Neither of the two is asked about again until they have driven off.
+  safari.hushed.add(from).add(into)
+  from.speed = from.spin = 0
+  visitor.car = null
+  stepIn(safari, into)
+  drive.auto = auto
+  Object.assign(visitor, { x: into.x, y: into.y, z: into.z, yaw: into.yaw })
+  for (let i = 0; i < 6; i++) safari.puff('dust', into.x, into.y + 0.4, into.z, Math.cos(i) * 2, 1.4, Math.sin(i) * 2, 0.26, 0.8)
+  safari.sound('boing')
+}
+
+// The trip is over: out of whatever car it was, and every parked car back at its hut.
+export function endTrip(safari: Safari) {
+  stepOut(safari)
+  giveRide(safari, 'foot')
+  safari.offer = safari.swapTo = null
+  safari.hushed.clear()
+  safariLand().huts.forEach((hut, i) => Object.assign(safari.cars[i], car('parked', hut.car.x, hut.car.z, hut.yaw)))
 }
 
 export function throwFood(safari: Safari, fish: boolean): boolean {

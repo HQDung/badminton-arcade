@@ -39,7 +39,7 @@ const groundTint: Record<GroundKind, string> = {
   grass: '#a5d391', water: '#63c3d1', deck: '#c49a70',
   night: '#3d6153', nightWalk: '#86988c', thicket: '#27463c', arena: '#dd7a63', stands: '#fbf6f0', building: '#cbbfb8', home: '#d98a78',
   house: '#c98c78', roof: '#c98c78', shop: '#cf9a5c', ship: '#c79a6c', stone: '#9fb0a6',
-  safari: '#e8cf94', habitat: '#8fae5a', track: '#a9714a',
+  safari: '#e8cf94', habitat: '#8fae5a', creek: '#63c3d1', track: '#a9714a',
 }
 const radarPolygon = ({ kind, shape, color }: Ground, paint = `fill="${color ?? groundTint[kind]}"`) => `<polygon points="${shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ')}" ${paint}/>`
 const shore = cityGround.filter(({ kind }) => kind === 'paving' || kind === 'night' || kind === 'safari')

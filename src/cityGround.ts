@@ -3,7 +3,7 @@
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import { concertSolids } from './concertLayout'
 import { ARENA } from './grandPrix'
-import { habitatOutline, habitats, roadLine, safariBridge, safariLake, safariLanding, safariOutline } from './safariLand'
+import { creekLines, habitatOutline, habitats, lakeLine, roadLine, safariBridge, safariLake, safariLanding, safariOutline, safariPier } from './safariLand'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import {
   aisleEndZ, cemeteryBamboo, cemeteryBanyan, cemeteryBridge, cemeteryGateX, cemeteryGraves, cemeteryHallSolid,
@@ -15,7 +15,7 @@ import {
 export type GroundKind =
   | 'street' | 'beach' | 'play' | 'shopping' | 'care' | 'living' | 'seaside' | 'free' | 'paving' | 'grass' | 'water' | 'deck' | 'night' | 'nightWalk' | 'thicket'
   | 'arena' | 'stands' | 'building' | 'home' | 'house' | 'roof' | 'shop' | 'ship' | 'stone'
-  | 'safari' | 'habitat' | 'track'
+  | 'safari' | 'habitat' | 'creek' | 'track'
 // A habitat brings its own colour.
 export type Ground = { kind: GroundKind; shape: readonly Point[]; color?: string }
 
@@ -43,7 +43,20 @@ const side = (off: number) => lap.map((p, i): Point => {
   const long = Math.hypot(b.x - a.x, b.z - a.z)
   return { x: p.x - (b.z - a.z) / long * off, z: p.z + (b.x - a.x) / long * off }
 })
+const spur = lakeLine(9)
+const spurSide = (off: number) => spur.map(({ x, z }): Point => ({ x, z: z + off }))
 const [outer, inner] = [side(3.6), side(-3.6)]
+
+// A creek as a ribbon, from its spring to its mouth.
+const river = (line: readonly Point[]): Point[] => {
+  const bank = (off: number) => line.map((p, i): Point => {
+    const a = line[Math.max(0, i - 1)]
+    const b = line[Math.min(line.length - 1, i + 1)]
+    const long = Math.hypot(b.x - a.x, b.z - a.z)
+    return { x: p.x - (b.z - a.z) / long * off, z: p.z + (b.x - a.x) / long * off }
+  })
+  return [...bank(2.2), ...bank(-2.2).reverse()]
+}
 
 const areaKind = { play: 'play', shop: 'shopping', care: 'care', home: 'living', sea: 'seaside' } as const
 
@@ -78,7 +91,8 @@ export const cityGround: readonly Ground[] = [
   ...of('deck', box(cemeteryBridge)),
   ...of('safari', safariOutline()),
   ...habitats.map(({ id, color }): Ground => ({ kind: 'habitat', shape: habitatOutline(id), color })),
+  ...of('creek', ...creekLines(9).map(river)),
   ...of('water', oval(safariLake.x, safariLake.z, safariLake.rx, safariLake.rz)),
-  ...of('track', [...outer, outer[0], inner[0], ...[...inner].reverse()]),
-  ...of('deck', box(safariBridge), box(safariLanding)),
+  ...of('track', [...outer, outer[0], inner[0], ...[...inner].reverse()], [...spurSide(2.6), ...spurSide(-2.6).reverse()]),
+  ...of('deck', box(safariBridge), box(safariLanding), box({ x0: safariPier.x0, x1: safariPier.x1, z0: safariPier.z - 1.5, z1: safariPier.z + 1.5 })),
 ]

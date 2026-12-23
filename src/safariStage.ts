@@ -19,15 +19,15 @@ import type { Scene } from '@babylonjs/core/scene'
 import { rgb } from './safariAir'
 import { animalIds, animalKinds, cars as carRules, wheelRadius, type AnimalId, type CarId } from './safariKinds'
 import {
-  groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLake, safariLand, safariLanding, safariMiddleZ, safariOpen, safariSwamp,
+  groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLake, safariLava, safariPier, safariLand, safariLanding, safariMiddleZ, safariOpen, safariSwamp,
   type LandPoint,
 } from './safariLand'
 import {
   animalParts, boothParts, buildShape, carParts, carSoftness, floraBounds, floraParts, gateParts, goodParts, goodSoftness, heightOf, groupParts, groupsOf, hipOf, hutParts,
   lionRockParts, lowFlora, softnessOf, type Part, type Shape,
 } from './safariParts'
-import { makeSafari, wear, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
-import { adoptLayouts, adoptThings, layAround } from './seeThrough'
+import { makeSafari, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
+import { adoptLayouts, adoptThings, layAround, layoutGhosts } from './seeThrough'
 import { addDrop, addSoft, dropColors, dropMatrices, softColors, softMatrices, stepDrops, stepSofts, trunkLinks } from './safariSpray.hot'
 import {
   addPuff, airNow, drawAnimals, glassMost, drawCar, drawDecoy, drawMorsel, drawn, flakeColors, flakeMatrices, flakeMost, markMost, marksAt, puffColors, puffMatrices,
@@ -130,6 +130,19 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   }
 
   // --- the road and the creek, as ribbons laid on the land ---
+  // Raised where the land bulges on the way to the next points of the ribbon, or it
+  // would stick out through the road.
+  function overGround(x: number, z: number, ax: number, az: number) {
+    const here = groundY(x, z)
+    let more = 0
+    for (let i = -1; i <= 1; i++) for (let k = -1; k <= 1; k++) {
+      const dx = ax * 2 * i + az * 1.55 * k
+      const dz = az * 2 * i - ax * 1.55 * k
+      for (const part of [0.25, 0.5, 0.75]) more = Math.max(more, groundY(x + dx * part, z + dz * part) - mixed(here, groundY(x + dx, z + dz), part))
+    }
+    return here + more
+  }
+  const mixed = (a: number, b: number, k: number) => a + (b - a) * k
   function ribbon(name: string, line: readonly (LandPoint & { y: number })[], closed: boolean, from: number, to: number, lift: number, color: string, level: boolean, material: Material) {
     const shape: Shape = { positions: [], normals: [], colors: [], indices: [] }
     const across = level ? 1 : 4
@@ -143,7 +156,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
         const off = from + (to - from) * k / across
         const x = line[i].x + (b.z - a.z) / long * off
         const z = line[i].z - (b.x - a.x) / long * off
-        shape.positions.push(x, (level ? line[i].y : groundY(x, z)) + lift, z)
+        shape.positions.push(x, (level ? line[i].y : overGround(x, z, (b.x - a.x) / long, (b.z - a.z) / long)) + lift, z)
         shape.normals.push(0, 1, 0)
         shape.colors.push(...tint, 1)
       }
@@ -160,8 +173,11 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   }
   const roadPaint = paint('safari road', '#ffffff')
   roadPaint.zOffset = -2
+  const trackPaint = paint('safari wheel tracks', '#ffffff')
+  trackPaint.zOffset = -4
   ribbon('safari road', land.road, true, -3.1, 3.1, 0.07, '#cfa467', false, roadPaint)
-  for (const side of [-1, 1]) ribbon('safari wheel tracks', land.road, true, side * 1.25 - 0.36, side * 1.25 + 0.36, 0.11, '#b58a52', false, roadPaint)
+  ribbon('safari lake road', land.lakeWay, false, -2.2, 2.2, 0.06, '#cfa467', false, roadPaint)
+  for (const side of [-1, 1]) ribbon('safari wheel tracks', land.road, true, side * 1.25 - 0.36, side * 1.25 + 0.36, 0.11, '#b58a52', false, trackPaint)
 
   // --- water: the lake, the swamp, the creek, and more sea round the city's own ---
   const waterPaint = paint('safari water', '#ffffff', 0.12)
@@ -180,7 +196,13 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   }
   disc('safari lake', safariLake.x, safariLake.y, safariLake.z, safariLake.rx * 1.12, safariLake.rz * 1.12, '#5fb6cc')
   disc('safari swamp', safariSwamp.x, safariSwamp.y, safariSwamp.z, safariSwamp.rx, safariSwamp.rz, '#6f8f5e')
-  ribbon('safari creek', land.brook, false, -1.9, 1.9, 0, '#79c4d6', true, waterPaint)
+  for (const brook of land.brooks) ribbon('safari creek', brook, false, -1.9, 1.9, 0, '#79c4d6', true, waterPaint)
+  const lavaPaint = paint('safari lava', '#ffffff', 1)
+  lavaPaint.disableLighting = true
+  const lava = (y: number, r: number, color: string) => { const mesh = disc('safari lava', safariLava.x, y, safariLava.z, r, r, color); mesh.material = lavaPaint }
+  lava(safariLava.y, safariLava.r * 1.25, '#e2491b')
+  lava(safariLava.y + 0.06, safariLava.r * 0.7, '#ff8a2b')
+  lava(safariLava.y + 0.12, safariLava.r * 0.34, '#ffd35a')
   if (sea) {
     // The same ripples as the city's sea (560 by 340 m round -80, 30), carried on
     // past its edges with the same picture coordinates, so no seam shows.
@@ -208,9 +230,11 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   const buildPaint = paint('safari timber', '#ffffff')
   const slab = (color: string, x: number, y: number, z: number, w: number, h: number, d: number): Part => ({ color, at: [x, y, z], size: [w, h, d] })
   const floor: Part[] = []
-  const middleX = (safariLanding.x0 + safariLanding.x1) / 2
+  // The planks stop where the city's own ground begins.
+  const landingEnd = safariLanding.x1 - 0.2
+  const middleX = (safariLanding.x0 + landingEnd) / 2
   const middleZ = (safariLanding.z0 + safariLanding.z1) / 2
-  const wide = safariLanding.x1 - safariLanding.x0
+  const wide = landingEnd - safariLanding.x0
   const deep = safariLanding.z1 - safariLanding.z0
   for (let i = 0; i < 12; i++) floor.push(slab(i % 2 ? '#b98a5c' : '#a97b4f', safariLanding.x0 + (i + 0.5) * wide / 12 - middleX, -0.13, 0, wide / 12, 0.26, deep))
   for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) floor.push(slab('#6f4c32', x * (wide / 2 - 0.6), -1.6, z * (deep / 2 - 0.6), 0.5, 3, 0.5))
@@ -239,12 +263,28 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   still(solid('safari bridge', buildShape(planks, 0.03), buildPaint), (safariGateX + safariLanding.x0) / 2, 0, safariMiddleZ)
   for (const side of [-1, 1]) rail(safariGateX, safariMiddleZ + side * mouth, safariLanding.x0, safariMiddleZ + side * mouth)
 
+  // The pier on the lake: a walk, then a square end with a rail round it.
+  const pier = safariPier
+  const boards: Part[] = []
+  for (let x = pier.x0; x < pier.x1 - 0.1; x += 0.6) boards.push(slab(Math.round(x / 0.6) % 2 ? '#b98a5c' : '#a97b4f', x + 0.3 - pier.x0, -0.1, 0, 0.56, 0.2, (x < pier.endX ? pier.endHalf : pier.half) * 2))
+  for (let x = pier.x0 + 0.5; x < pier.x1 - 4; x += 5) for (const side of [-1, 1]) boards.push(slab('#6f4c32', x - pier.x0, -1.1, side * ((x < pier.endX ? pier.endHalf : pier.half) - 0.25), 0.35, 2.2, 0.35))
+  const pierDeck = still(solid('safari pier', buildShape(boards, 0.03), buildPaint), pier.x0, pier.y, pier.z)
+  const from = rails.length
+  for (const side of [-1, 1]) {
+    rail(pier.x0, pier.z + side * pier.endHalf, pier.endX, pier.z + side * pier.endHalf)
+    rail(pier.endX, pier.z + side * pier.endHalf, pier.endX, pier.z + side * pier.half)
+    rail(pier.endX, pier.z + side * pier.half, pier.x1 - 5, pier.z + side * pier.half)
+  }
+  rail(pier.x0, pier.z - pier.endHalf, pier.x0, pier.z + pier.endHalf)
+  for (const mesh of rails.slice(from)) { mesh.unfreezeWorldMatrix(); mesh.position.y = pier.y; mesh.freezeWorldMatrix() }
+
   const built = [
+    pierDeck,
     ...rails,
-    still(solid('safari gate', buildShape(gateParts, 0.09), buildPaint), safariGateX - 14, groundY(safariGateX - 14, safariMiddleZ), safariMiddleZ),
-    still(solid('safari desk', buildShape(boothParts, 0.09), buildPaint), safariBooth.x, 0, safariBooth.z),
-    still(solid('safari lion rock', buildShape(lionRockParts, 0.4), buildPaint), lionRock.x, groundY(lionRock.x, lionRock.z) - 0.3, lionRock.z, 0.6),
-    ...land.huts.map((hut) => still(solid('safari hut', buildShape(hutParts, 0.06), buildPaint), hut.x, hut.y, hut.z, hut.yaw)),
+    still(solid('safari gate', buildShape(gateParts, 0.14), buildPaint), safariGateX - 14, groundY(safariGateX - 14, safariMiddleZ), safariMiddleZ),
+    still(solid('safari desk', buildShape(boothParts, 0.14), buildPaint), safariBooth.x, 0, safariBooth.z),
+    still(solid('safari lion rock', buildShape(lionRockParts, 0.6), buildPaint), lionRock.x, groundY(lionRock.x, lionRock.z) - 0.3, lionRock.z, 0.6),
+    ...land.huts.map((hut) => still(solid('safari hut', buildShape(hutParts, 0.1), buildPaint), hut.x, hut.y, hut.z, hut.yaw)),
   ]
   // The boom goes up once a ticket is bought.
   const boom = solid('safari boom', buildShape([
@@ -259,7 +299,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   const grassPaint = paint('safari grass', '#ffffff')
   const beds = land.plants.map((plant) => {
     const low = lowFlora.includes(plant.kind)
-    const mesh = solid(`safari ${plant.kind}`, buildShape(floraParts[plant.kind], 0.07, true), low ? grassPaint : floraPaint, null)
+    const mesh = solid(`safari ${plant.kind}`, buildShape(floraParts[plant.kind], 0.24, true), low ? grassPaint : floraPaint, null)
     const copies = new Float32Array(plant.count * 16)
     mesh.alwaysSelectAsActiveMesh = true
     mesh.thinInstanceSetBuffer('matrix', copies, 16, false)
@@ -338,12 +378,13 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     const { count, size } = animalKinds[id]
     const pieces = animalShapes(id)
     const link = pieces[3]
+    const links = groupsOf(id).includes('trunk') ? trunkLinks : link ? 1 : 0
     const make = (most: number, material: Material, glass: Herd | null): Herd => {
       const at = [0, 1, 2].map(() => new Float32Array(most * 16))
       const [body, one, two] = pieces.slice(0, 3).map((shape, i) => crowd(`safari ${id} ${['body', 'legs', 'other legs'][i]}`, shape, material, at[i]))
-      const trunkAt = new Float32Array(link ? most * trunkLinks * 16 : 0)
+      const trunkAt = new Float32Array(most * links * 16)
       const trunk = link ? crowd(`safari ${id} trunk`, link, material, trunkAt) : null
-      return { first, count, hip: hipOf(id), tall: heightOf(id), wide: animalParts[id][0].size[0] * 0.62, size, body, legs: [one, two], bodyAt: at[0], legsAt: [at[1], at[2]], trunk, trunkAt, glass }
+      return { first, count, hip: hipOf(id), tall: heightOf(id), wide: animalParts[id][0].size[0] * 0.62, size, body, legs: [one, two], bodyAt: at[0], legsAt: [at[1], at[2]], trunk, trunkAt, links, glass }
     }
     const herd = make(count, furPaint, make(glassMost, glassPaint, null))
     first += count
@@ -510,8 +551,23 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     laid = false
   }
 
+  // Builds every shader of the island one after another while the visitor is still
+  // on the way, so that nothing halts when a new kind of thing first comes in sight.
+  async function warm() {
+    const ready = new Set<string>()
+    for (const mesh of [...scene.meshes.filter(({ name }) => name.startsWith('safari ')), ...layoutGhosts(scene)]) {
+      const { material } = mesh
+      if (!(mesh instanceof Mesh) || !material || mesh.getTotalVertices() === 0) continue
+      const kind = [material.uniqueId, mesh.hasThinInstances, mesh.receiveShadows, mesh.hasVertexAlpha, ...mesh.getVerticesDataKinds()].join()
+      if (ready.has(kind)) continue
+      ready.add(kind)
+      if (scene.isDisposed || mesh.isDisposed()) return
+      await material.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances })
+    }
+  }
+
   return {
-    root, safari, herds, furPaint,
+    root, safari, herds, furPaint, warm,
     // 0 in the city, 1 on the island: how much of the light is the island's.
     get on() { return on },
     airNow,
@@ -554,7 +610,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
       for (const state of safari.cars) {
         let model = models.get(state)
         if (!model) models.set(state, model = carModel(state))
-        drawCar(model, wear(state), safari.time, dt)
+        drawCar(model, safari.time, dt)
       }
       if (models.size > safari.cars.length) {
         for (const [state, model] of models) {

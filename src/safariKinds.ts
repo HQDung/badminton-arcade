@@ -2,8 +2,11 @@
 // metres, metres per second, seconds and Xu. No DOM or Babylon.
 import type { HabitatId } from './safariLand'
 
-export const animalIds = ['voi', 'huou', 'vang', 'dadieu', 'sutu', 'tegiac', 'hama', 'honghac', 'casau', 'khi', 'ho', 'heovoi', 'gautruc', 'nai', 'canhcut', 'gautrang', 'denui', 'gaunau', 'lacda', 'cay', 'trau', 'cuu'] as const
+export const animalIds = ['voi', 'huou', 'vang', 'dadieu', 'sutu', 'tegiac', 'hama', 'honghac', 'casau', 'khi', 'ho', 'heovoi', 'gautruc', 'nai', 'canhcut', 'gautrang', 'denui', 'gaunau', 'lacda', 'cay', 'trau', 'cuu',
+  'saola', 'vooc', 'tete', 'gaudo', 'hotrang', 'cong', 'chuottui', 'ruabien', 'haicau', 'rongdat', 'ruadat', 'okapi', 'baotuyet'] as const
 export type AnimalId = typeof animalIds[number]
+// What each does by itself when a visitor is near; predators only once fed.
+export type Trick = 'greet' | 'splash' | 'dance' | 'sniff' | 'roll' | 'leap' | 'stand' | 'snow' | 'spit' | 'curl' | 'hide' | 'fan' | 'box' | 'gift' | 'clap' | 'dig'
 export type AnimalKind = {
   count: number
   home: HabitatId
@@ -16,7 +19,16 @@ export type AnimalKind = {
   fierce?: boolean
   // Charges and bumps instead of clawing.
   rams?: boolean
+  trick?: Trick
+  // One of the few of its kind, marked on the island's map.
+  rare?: boolean
+  // Comes up only to a walker who stands still.
+  curious?: boolean
+  // Gets about in hops.
+  hops?: boolean
   swims?: boolean
+  // Keeps to the water and its edge.
+  bank?: boolean
   // Falls in behind a walker.
   follows?: boolean
   // Rides on the roof of a car.
@@ -29,30 +41,57 @@ export type AnimalKind = {
 const herd = (count: number) => Math.round(count * 1.5 * 1.45)
 const kind = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind> = {}): AnimalKind =>
   ({ count: herd(count), home, walk, run, shy: 0, size: 1, ...more })
+const rare = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind>): AnimalKind =>
+  ({ ...kind(0, home, walk, run, more), count, rare: true })
 
 export const animalKinds: Record<AnimalId, AnimalKind> = {
   voi: kind(7, 'savan', 1.1, 3.6, { size: 1.25, sprays: true }),
-  huou: kind(8, 'savan', 1.2, 5.5, { shy: 4, size: 1.1 }),
-  vang: kind(16, 'savan', 1.3, 6.3, { shy: 8 }),
+  huou: kind(8, 'savan', 1.2, 5.5, { shy: 4, size: 1.1, trick: 'greet' }),
+  vang: kind(16, 'savan', 1.3, 6.3, { shy: 8, races: true }),
   dadieu: kind(6, 'savan', 1.5, 9.4, { shy: 6, races: true }),
-  sutu: kind(5, 'savan', 1.1, 4.7, { size: 1.15, fierce: true }),
+  sutu: kind(5, 'savan', 1.1, 4.7, { size: 1.15, fierce: true, trick: 'roll' }),
   tegiac: kind(3, 'savan', 1, 4.9, { size: 1.15, fierce: true, rams: true }),
-  hama: kind(7, 'ho', 0.7, 2, { size: 1.2, swims: true }),
-  honghac: kind(28, 'ho', 0.7, 5, { shy: 7, swims: true }),
-  casau: kind(8, 'dam', 0.6, 4.5, { size: 1.2, fierce: true, swims: true }),
+  hama: kind(7, 'ho', 0.7, 2, { size: 1.2, swims: true, trick: 'splash' }),
+  honghac: kind(28, 'ho', 0.7, 5, { shy: 7, swims: true, trick: 'dance' }),
+  casau: kind(8, 'dam', 0.6, 4.5, { size: 1.2, fierce: true, swims: true, bank: true }),
   khi: kind(14, 'rung', 1.8, 5.6, { shy: 3, rides: true }),
-  ho: kind(4, 'rung', 1.1, 4.8, { size: 1.15, fierce: true }),
-  heovoi: kind(5, 'rung', 0.9, 4, { shy: 7 }),
-  gautruc: kind(7, 'tre', 0.6, 2.6),
-  nai: kind(10, 'tre', 1.2, 6.5, { shy: 9 }),
+  ho: kind(4, 'rung', 1.1, 4.8, { size: 1.15, fierce: true, trick: 'roll' }),
+  heovoi: kind(5, 'rung', 0.9, 4, { shy: 7, trick: 'sniff' }),
+  gautruc: kind(7, 'tre', 0.6, 2.6, { trick: 'roll' }),
+  nai: kind(10, 'tre', 1.2, 6.5, { shy: 9, trick: 'leap' }),
   canhcut: kind(20, 'tuyet', 0.8, 2.6, { follows: true }),
-  gautrang: kind(4, 'tuyet', 1, 4.6, { size: 1.2, fierce: true }),
-  denui: kind(11, 'nui', 1.3, 6, { shy: 9 }),
-  gaunau: kind(3, 'nui', 1, 4.6, { size: 1.2, fierce: true }),
-  lacda: kind(8, 'samac', 1, 4.6, { shy: 3 }),
-  cay: kind(14, 'samac', 1.2, 4.5, { shy: 6 }),
-  trau: kind(7, 'ruong', 0.8, 3.4),
-  cuu: kind(12, 'ruong', 0.9, 4.4, { shy: 6 }),
+  gautrang: kind(4, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, trick: 'snow' }),
+  denui: kind(11, 'nui', 1.3, 6, { shy: 9, trick: 'leap' }),
+  gaunau: kind(3, 'nui', 1, 4.6, { size: 1.2, fierce: true, trick: 'stand' }),
+  lacda: kind(8, 'samac', 1, 4.6, { shy: 3, trick: 'spit' }),
+  cay: kind(14, 'samac', 1.2, 4.5, { shy: 6, trick: 'stand' }),
+  trau: kind(7, 'ruong', 0.8, 3.4, { trick: 'greet' }),
+  cuu: kind(12, 'ruong', 0.9, 4.4, { shy: 6, trick: 'leap' }),
+  saola: rare(3, 'may', 1, 6, { shy: 9, curious: true, trick: 'greet' }),
+  vooc: rare(9, 'may', 1.6, 5.4, { shy: 2, trick: 'gift' }),
+  tete: rare(6, 'may', 0.7, 2, { trick: 'curl' }),
+  gaudo: rare(8, 'thu', 0.9, 4, { trick: 'stand' }),
+  hotrang: rare(2, 'thu', 1.1, 4.8, { size: 1.2, fierce: true, trick: 'roll' }),
+  cong: rare(7, 'thu', 0.8, 3.6, { trick: 'fan' }),
+  chuottui: rare(12, 'uc', 1.8, 7, { hops: true, trick: 'box' }),
+  ruabien: rare(7, 'bien', 0.4, 1.2, { swims: true, trick: 'dig' }),
+  haicau: rare(9, 'bien', 0.8, 2.6, { swims: true, trick: 'clap' }),
+  rongdat: rare(4, 'lua', 0.8, 4.4, { size: 1.15, fierce: true, trick: 'roll' }),
+  ruadat: rare(5, 'lua', 0.3, 0.6, { size: 1.2, trick: 'hide' }),
+  okapi: rare(6, 'dem', 1.1, 5.6, { shy: 8, curious: true, trick: 'greet' }),
+  baotuyet: rare(2, 'nui', 1.2, 5, { fierce: true, trick: 'roll' }),
+}
+export const rareIds = ['saola', 'vooc', 'tete', 'gaudo', 'hotrang', 'cong', 'chuottui', 'ruabien', 'haicau', 'rongdat', 'ruadat', 'okapi', 'baotuyet'] as const satisfies readonly AnimalId[]
+// Everyone in the album, the rare ones first.
+export const albumIds: readonly AnimalId[] = [...rareIds, ...animalIds.filter((id) => !animalKinds[id].rare)]
+// How near a visitor has to come for an animal to go into it.
+export const meetReach = 18
+export const metStorageKey = 'badminton-arcade.safari-met'
+export function readMet(raw: string | null | undefined): AnimalId[] {
+  try {
+    const saved: unknown = JSON.parse(raw ?? '')
+    return Array.isArray(saved) ? albumIds.filter((id) => saved.includes(id)) : []
+  } catch { return [] }
 }
 
 export const carIds = ['jeep', 'buggy', 'truck', 'volt'] as const
@@ -97,8 +136,9 @@ export const entryCost = 20
 
 export type Bag = Record<GoodId, number>
 export const emptyBag = (): Bag => ({ fruit: 0, fish: 0, air: 0, zebra: 0, shoes: 0 })
-// What a visitor owns: a ticket good for one day, cars and shoes for good, and
-// whatever is left of the rest.
+// What a visitor holds for one trip: a ticket, good for the day at most, the cars
+// they paid for and whatever is left of the goods. All of it is used up when they
+// come back over the bridge from a trip round the island.
 export type Pass = { day: string; ride: RideId; cars: readonly CarId[]; bag: Bag }
 export const emptyPass = (): Pass => ({ day: '', ride: 'foot', cars: [], bag: emptyBag() })
 export type Order = { ride: RideId; packs: Bag }

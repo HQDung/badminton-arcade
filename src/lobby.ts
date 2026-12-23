@@ -1045,6 +1045,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         island.setStill(reduceShipMotion)
         dirty = true
         void import('./safariModels').then(({ dressSafari }) => { if (island && !disposed) return dressSafari(scene, island) }).catch(reportArchitectureError)
+        void island.warm().catch(reportArchitectureError)
       }).catch((error) => {
         window.setTimeout(() => { islandAsked = false }, 5000)
         reportArchitectureError(error)
@@ -1069,7 +1070,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       player.rotation.y = heading = visitor.yaw + Math.PI
       if (visitor.car && now - turnedAt > 1400) {
         const turn = Math.atan2(Math.sin(player.rotation.y - cameraHeading), Math.cos(player.rotation.y - cameraHeading))
-        cameraHeading += clamp(turn, -frameDt * 1.6, frameDt * 1.6)
+        // Swings round after the car, softly.
+        cameraHeading += clamp(turn * (1 - Math.exp(-frameDt * 2.2)), -frameDt * 1.6, frameDt * 1.6)
       }
       walkPose(distance, false)
       detectLocation()

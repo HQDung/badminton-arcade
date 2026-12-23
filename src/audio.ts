@@ -457,6 +457,17 @@ export function makeCourtAudio() {
         case 'mend':
           for (let i = 0; i < 4; i++) layer('tone', at + i * 0.07, 0.14, 520 + i * 130, 560 + i * 130, 0.06, 0.006)
           break
+        case 'splash':
+          layer('noise', at, 0.35, 900, 2400, 0.16, 0.01)
+          layer('noise', at + 0.12, 0.4, 2600, 900, 0.09, 0.03)
+          break
+        case 'boing':
+          layer('tone', at, 0.22, 190, 520, 0.13, 0.005)
+          layer('tone', at + 0.14, 0.2, 480, 240, 0.08, 0.005)
+          break
+        case 'found':
+          for (let i = 0; i < 5; i++) layer('tone', at + i * 0.09, 0.3, [523, 659, 784, 1047, 1319][i], [523, 659, 784, 1047, 1319][i], 0.07, 0.01)
+          break
         case 'spray':
           // A breath in, then the gush.
           layer('noise', at, 0.25, 500, 1100, 0.07, 0.1)

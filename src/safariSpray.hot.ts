@@ -68,6 +68,34 @@ export function writeTrunk(out: Float32Array, n: number, yaw: number, size: numb
   }
 }
 
+// The peacock's tail, folded low behind it at 0 and spread upright at 1.
+export function writeFan(out: Float32Array, n: number, x: number, y: number, z: number, yaw: number, size: number, open: number) {
+  const sy = Math.sin(yaw)
+  const cy = Math.cos(yaw)
+  const back = 1.45 - 1.2 * open
+  const wide = size * (0.22 + 0.93 * open)
+  const tall = size * (0.6 + 0.55 * open)
+  const sb = Math.sin(back)
+  const cb = Math.cos(back)
+  const at = n * 16
+  out[at] = cy * wide
+  out[at + 1] = 0
+  out[at + 2] = -sy * wide
+  out[at + 3] = 0
+  out[at + 4] = -sy * sb * tall
+  out[at + 5] = cb * tall
+  out[at + 6] = -cy * sb * tall
+  out[at + 7] = 0
+  out[at + 8] = sy * cb * size
+  out[at + 9] = sb * size
+  out[at + 10] = cy * cb * size
+  out[at + 11] = 0
+  out[at + 12] = x - sy * 0.3 * size
+  out[at + 13] = y + 0.6 * size
+  out[at + 14] = z - cy * 0.3 * size
+  out[at + 15] = 1
+}
+
 // --- drops of water, drawn out along their way; each breaks up where it lands ---
 export const dropMost = 640
 export const dropWeight = 9.8

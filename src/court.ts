@@ -120,8 +120,6 @@ export type GameController = {
   /** The safari's animals, cars and visitor, once someone has walked near it. */
   safari?: () => Safari | undefined
   safariSound?: (name: SafariSound) => void
-  /** The next frame as a picture, without the buttons. */
-  photograph?: () => Promise<Blob | null>
   stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -1666,10 +1664,6 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     cemetery: lobby.cemetery,
     safari: lobby.safari,
     safariSound: audio.safari,
-    photograph: () => new Promise((done) => {
-      const shown = scene.activeCamera?.getScene() ?? scene
-      shown.onAfterRenderObservable.addOnce(() => canvas.toBlob(done, 'image/jpeg', 0.9))
-    }),
     getCameraHeading: lobby.getCameraHeading,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,

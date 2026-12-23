@@ -432,3 +432,10 @@ describe('rotating radar projection and GPS route', () => {
     }
   })
 })
+
+it('searches for the way to a city stop only once during a whole drive on the safari', () => {
+  clearCityGpsRouteCache()
+  const before = gpsRouteStats.solves
+  for (let x = -260; x > -760; x -= 5) expect(resolveCityGpsRoute({ x, z: 60 }, cityStops.bus).length).toBeGreaterThan(1)
+  expect(gpsRouteStats.solves - before).toBe(1)
+})

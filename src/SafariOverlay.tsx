@@ -5,10 +5,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { canAfford, localDay, type Wallet } from './cityGame'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
-import { CoinIcon } from './icons'
-import { cars, emptyBag, goodIds, goods, hasTicket, orderCost, passStorageKey, readPass, rideBars, rideIds, takeOrder, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
-import { safariBoomX, safariLand, setSafariOpen } from './safariLand'
-import { giveRide, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOut, throwFood, wear, type Safari } from './safariSim'
+import { CheckIcon, CoinIcon } from './icons'
+import { albumIds, animalKinds, cars, emptyBag, emptyPass, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
+import { backAtDesk, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
+import { answerOffer, endTrip, giveRide, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, type CarState, type Safari } from './safariSim'
+import { SafariMap } from './SafariMap'
+import { animalPictures } from './safariPictures'
 import { Sheet } from './Sheet'
 
 const shopPictures: Record<RideId | GoodId, string> = {
@@ -41,11 +43,12 @@ const art = {
   zebra: line(<path d="M5 20v-8c0-2 1-3 3-3h5l2-5 4 2 1 3-3.5 1L15 14v6M8.5 9v4M11.5 9v4M8 20v-4h4M16.5 4.5V2.5" />),
   shock: line(<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="currentColor" />),
   pet: line(<path d="M12 20S4 15 4 9.5A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 20 9.5C20 15 12 20 12 20z" />),
-  photo: line(<><path d="M3 8h4l2-3h6l2 3h4v11H3z" /><circle cx="12" cy="13" r="3.5" /></>),
+  map: line(<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />),
 }
 
 const wrenchArt = line(<path d="M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2.6a4 4 0 0 1-5.3 4.8L8 17.5a2 2 0 0 1-3-3l8.3-8z" />)
 
+const carLeft = (car: CarState) => Math.max(0, Math.ceil(5 * (1 - wear(car))))
 // How whole the visitor's car is, out of five, and the way to the nearest hut that
 // mends it: degrees clockwise from straight ahead on the screen.
 export function carHealth(safari: Safari, heading: number): { left: number; turn: number } | null {
@@ -63,11 +66,12 @@ export function carHealth(safari: Safari, heading: number): { left: number; turn
     const right = dx * Math.cos(heading) - dz * Math.sin(heading)
     turn = Math.round(Math.atan2(right, ahead) * 18 / Math.PI) * 10
   }
-  return { left: Math.max(0, Math.ceil(5 * (1 - wear(car)))), turn }
+  return { left: carLeft(car), turn }
 }
 
 type Act = keyof typeof art
-const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', pet: 'KeyQ', photo: 'KeyP' }
+const offerKeys = { yes: 'KeyY', no: 'KeyX' }
+const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', pet: 'KeyQ', map: 'KeyN' }
 
 // What the visitor can do at this moment, main action first.
 export function safariActs(safari: Safari): Act[] {
@@ -84,9 +88,12 @@ export function safariActs(safari: Safari): Act[] {
     if (bag.air) acts.push('horn')
   }
   for (const id of ['fruit', 'fish', 'zebra'] as const) if (bag[id]) acts.push(id)
-  acts.push('photo')
+  acts.push('map')
   return acts
 }
+
+// Whether someone at the desk came on foot from the city's side.
+export const opensAtDesk = (visitor: Safari['visitor'] | undefined) => !visitor || (!visitor.car && visitor.x > safariBooth.x)
 
 function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
@@ -110,14 +117,32 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const [pass, setPass] = useState(loadPass)
   const passNow = useRef(pass)
   const [deskOpen, setDeskOpen] = useState(false)
-  const [view, setView] = useState({ acts: '', bag: '', hunted: false, waiting: false, left: 5, turn: 0 })
-  const [photo, setPhoto] = useState('')
+  const [mapOpen, setMapOpen] = useState(false)
+  const [met, setMet] = useState<readonly AnimalId[]>(() => { try { return readMet(localStorage.getItem(metStorageKey)) } catch { return [] } })
+  const metNow = useRef(met)
+  const [found, setFound] = useState<AnimalId | null>(null)
+  const roamed = useRef(new Set<number>())
+  const [view, setView] = useState({ acts: '', bag: '', hunted: false, waiting: false, left: 5, turn: 0, offer: '' as CarState['id'] | '', offerLeft: 0 })
   const dressed = useRef<Safari | null>(null)
+  // Bought before the island was there: they are put in their car once it is.
+  const boards = useRef(false)
 
   const keep = (next: Pass) => {
     passNow.current = next
     setPass(next)
     try { localStorage.setItem(passStorageKey, JSON.stringify(next)) } catch { /* the pass lasts this visit only */ }
+  }
+
+  // Hands a newly built island what the visitor already has, once. Never after they
+  // have bought something there, or it would take them out of their car again.
+  const dress = (safari: Safari, paid: boolean) => {
+    dressed.current = safari
+    safari.sound = (name) => controller.current?.safariSound?.(name)
+    Object.assign(safari.bag, passNow.current.bag)
+    for (const id of metNow.current) safari.met.add(id)
+    if (paid) giveRide(safari, passNow.current.ride)
+    if (boards.current && safari.own) stepIn(safari, safari.own)
+    boards.current = false
   }
 
   // The island is built when someone first walks west, so it is looked for as it goes.
@@ -129,14 +154,32 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       // A ticket that runs out at midnight never locks anyone in.
       if (paid || !safari || safari.visitor.x > safariBoomX) setSafariOpen(paid)
       if (!safari) return
-      if (dressed.current !== safari) {
-        dressed.current = safari
-        safari.sound = (name) => controller.current?.safariSound?.(name)
-        Object.assign(safari.bag, passNow.current.bag)
-        if (paid) giveRide(safari, passNow.current.ride)
+      if (dressed.current !== safari) dress(safari, paid)
+      if (safari.met.size > metNow.current.length) {
+        const next = [...safari.met] as AnimalId[]
+        metNow.current = next
+        setMet(next)
+        setFound(next[next.length - 1])
+        try { localStorage.setItem(metStorageKey, JSON.stringify(next)) } catch { /* the album lasts this visit only */ }
       }
       if (goodIds.some((id) => safari.bag[id] !== passNow.current.bag[id])) keep({ ...passNow.current, bag: { ...safari.bag } })
       const { visitor } = safari
+      if (visitor.x < safariGateX) roamed.current.add(roadPart(visitor.x, visitor.z))
+      else if (backAtDesk(visitor.x) && tripDone(roamed.current)) {
+        // The trip is over: ticket, car and goods are used up, and the desk offers the next.
+        roamed.current.clear()
+        keep(emptyPass())
+        Object.assign(safari.bag, emptyBag())
+        endTrip(safari)
+        setSafariOpen(false)
+        if (active) {
+          game?.stopLobbyWalk()
+          game?.clearLobbyKeys()
+          game?.setLobbyMove(0, 0)
+          setDeskOpen(true)
+        }
+      }
+      if (active) stepOffer(safari)
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
       const health = active ? carHealth(safari, game?.getCameraHeading() ?? 0) : null
       const next = {
@@ -146,28 +189,32 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
         waiting: (visitor.car?.shockIn ?? 0) > 0,
         left: health?.left ?? 5,
         turn: health?.turn ?? 0,
+        offer: (active && safari.offer?.id) || '' as const,
+        offerLeft: safari.offer ? carLeft(safari.offer) : 0,
       }
-      setView((now) => now.acts === next.acts && now.bag === next.bag && now.hunted === next.hunted && now.waiting === next.waiting && now.left === next.left && now.turn === next.turn ? now : next)
+      setView((now) => now.acts === next.acts && now.bag === next.bag && now.hunted === next.hunted && now.waiting === next.waiting && now.left === next.left && now.turn === next.turn && now.offer === next.offer && now.offerLeft === next.offerLeft ? now : next)
     }
     look()
     const id = window.setInterval(look, 200)
     return () => window.clearInterval(id)
   }, [controller, active, atDesk])
-  // Without a ticket the desk opens by itself, once each time someone comes up to it.
+  // The desk opens by itself each time someone walks up from the city, to choose a
+  // ride again even with a ticket. On the way back from the island only the unpaid see it.
   useEffect(() => {
     if (!atDesk || !active) { setDeskOpen(false); return }
-    if (hasTicket(passNow.current, localDay())) return
     const game = controller.current
+    if (hasTicket(passNow.current, localDay()) && !opensAtDesk(game?.safari?.()?.visitor)) return
     game?.stopLobbyWalk()
     game?.clearLobbyKeys()
     game?.setLobbyMove(0, 0)
     setDeskOpen(true)
   }, [atDesk, active, controller])
+  // The one just met shows for a moment.
   useEffect(() => {
-    if (!photo) return
-    const id = window.setTimeout(() => setPhoto(''), 6000)
-    return () => { window.clearTimeout(id); URL.revokeObjectURL(photo) }
-  }, [photo])
+    if (!found) return
+    const id = window.setTimeout(() => setFound(null), 2600)
+    return () => window.clearTimeout(id)
+  }, [found])
 
   const act = (what: Act) => {
     const game = controller.current
@@ -185,8 +232,17 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     else if (what === 'zebra') setDecoy(safari)
     else if (what === 'shock') shock(safari)
     else if (what === 'pet') pet(safari)
-    else void game.photograph?.().then((shot) => { if (shot) setPhoto(URL.createObjectURL(shot)) })
+    else setMapOpen(true)
   }
+  const answer = (yes: boolean) => {
+    const safari = controller.current?.safari?.()
+    if (!safari?.offer) return
+    controller.current?.unlockAudio()
+    answerOffer(safari, yes)
+    setView((now) => ({ ...now, offer: '' }))
+  }
+  const answerNow = useRef(answer)
+  answerNow.current = answer
   const actNow = useRef(act)
   actNow.current = act
 
@@ -199,6 +255,11 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       const { target } = event
       if (target instanceof HTMLInputElement || (event.code === 'Space' && target instanceof HTMLButtonElement)) return
       const safari = controller.current?.safari?.()
+      if (safari?.offer && (event.code === offerKeys.yes || event.code === offerKeys.no)) {
+        event.preventDefault()
+        answerNow.current(event.code === offerKeys.yes)
+        return
+      }
       const what = safari && safariActs(safari).find((one) => keyOf[one] === event.code)
       if (!what) return
       event.preventDefault()
@@ -212,14 +273,17 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     const safari = controller.current?.safari?.()
     const day = localDay()
     const cost = orderCost(order, passNow.current, day)
-    if (!safari || !canAfford(wallet, cost)) return
+    if (!canAfford(wallet, cost)) return
+    if (safari && dressed.current !== safari) dress(safari, false)
     onSpend(cost)
     const next = takeOrder(order, passNow.current, day)
     keep(next)
-    Object.assign(safari.bag, next.bag)
     setSafariOpen(true)
-    giveRide(safari, next.ride)
-    if (safari.own) stepIn(safari, safari.own)
+    if (safari) {
+      Object.assign(safari.bag, next.bag)
+      giveRide(safari, next.ride)
+      if (safari.own) stepIn(safari, safari.own)
+    } else boards.current = true
     controller.current?.unlockAudio()
     setDeskOpen(false)
   }
@@ -268,13 +332,43 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
           {view.left <= 2 && <b>{wrenchArt}<svg viewBox="0 0 24 24" width="20" height="20" style={{ rotate: `${view.turn}deg` }} aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="currentColor" /></svg></b>}
         </div>
       )}
-      {photo && (
-        <a className="safari-photo" href={photo} download="safari.jpg" aria-label={copy.keep} title={copy.keep}>
-          <img src={photo} alt="" />
-        </a>
-      )}
+      <div className="safari-notes">
+        {view.offer && (
+          <CarOffer id={view.offer} left={view.offerLeft} desktop={desktop} onAnswer={answer} text={text} />
+        )}
+        {found && active && (
+          <div key={found} className="safari-found" data-rare={animalKinds[found].rare} role="status">
+            <img src={animalPictures[found]} alt={copy.animal[found]} width="34" height="34" />
+            <b aria-hidden="true">{met.length}/{albumIds.length}</b>
+          </div>
+        )}
+      </div>
+      {mapOpen && dressed.current && <SafariMap safari={dressed.current} met={met} onClose={() => setMapOpen(false)} text={text} />}
       {deskOpen && <SafariDesk pass={pass} wallet={wallet} onBuy={buy} onClose={() => setDeskOpen(false)} text={text} />}
     </>
+  )
+}
+
+// Another car is close: its picture, how whole it is, and yes or no.
+export function CarOffer({ id, left, desktop, onAnswer, text }: { id: CarState['id']; left: number; desktop: boolean; onAnswer: (yes: boolean) => void; text: Copy }) {
+  const copy = text.city.safari
+  const ride = id === 'parked' ? 'jeep' : id
+  return (
+    <div className="safari-offer" role="group" aria-label={copy.swapAsk(copy.ride[ride].name)}>
+      <img src={shopPictures[ride]} alt="" width="58" height="36" data-parked={id === 'parked' || undefined} />
+      <span role="status">
+        <strong>{copy.swapCar}</strong>
+        <span className="safari-offer-left" role="img" aria-label={copy.condition(left)}>{[1, 2, 3, 4, 5].map((i) => <i key={i} data-on={i <= left} />)}</span>
+      </span>
+      <button type="button" data-yes aria-label={copy.swapAsk(copy.ride[ride].name)} aria-keyshortcuts="Y" onClick={() => onAnswer(true)}>
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l5 5L19.5 7" /></svg>
+        {desktop && <kbd aria-hidden="true">Y</kbd>}
+      </button>
+      <button type="button" aria-label={copy.stay} aria-keyshortcuts="X" onClick={() => onAnswer(false)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        {desktop && <kbd aria-hidden="true">X</kbd>}
+      </button>
+    </div>
   )
 }
 
@@ -290,6 +384,10 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
   const [packs, setPacks] = useState<Bag>(emptyBag)
   const cost = orderCost({ ride, packs }, pass, localDay())
   const enough = canAfford(wallet, cost)
+  // Someone with today's ticket keeps their ride, swaps it for one they own, or pays for more.
+  const inside = hasTicket(pass, localDay())
+  const rides = inside ? [pass.ride, ...rideIds.filter((id) => id !== pass.ride)] : rideIds
+  const enter = !inside ? copy.enter(cost) : cost ? copy.pay(cost) : ride === pass.ride ? copy.keepOn : copy.swap(copy.ride[ride].name)
   const most = (id: GoodId) => id === 'shoes' && pass.bag.shoes ? 0 : goods[id].max
   const change = (id: GoodId, by: number) => setPacks((now) => ({ ...now, [id]: Math.max(0, Math.min(most(id), now[id] + by)) }))
   const bar = (label: string, picture: ReactNode, full: number) => (
@@ -300,12 +398,12 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
       badge={<span className="city-xu"><CoinIcon /> {wallet.xu}</span>}>
       <h3>{copy.rides}</h3>
       <div className="safari-rides" role="radiogroup" aria-label={copy.rides}>
-        {rideIds.map((id) => (
-          <label key={id}>
+        {rides.map((id) => (
+          <label key={id} data-using={(inside && id === pass.ride) || undefined}>
             <input type="radio" name="safari-ride" checked={ride === id} onChange={() => setRide(id)} />
             <img src={shopPictures[id]} alt="" width="144" height="90" />
             <b>{copy.ride[id].name}</b>
-            <em>{id === 'foot' ? copy.free : pass.cars.includes(id) ? copy.owned : <><CoinIcon /> {cars[id].cost}</>}</em>
+            <em>{inside && id === pass.ride ? <><CheckIcon /> {copy.using}</> : id === 'foot' ? copy.free : pass.cars.includes(id) ? copy.owned : <><CoinIcon /> {cars[id].cost}</>}</em>
             {bar(copy.speed, speedArt, rideBars[id][0])}
             {bar(copy.safety, shieldArt, rideBars[id][1])}
             <small>{copy.ride[id].note}</small>
@@ -328,7 +426,7 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
         ))}
       </div>
       <button className="safari-enter" type="button" disabled={!enough} onClick={() => onBuy({ ride, packs })}>
-        {enough ? copy.enter(cost) : copy.short(cost - wallet.xu)}
+        {enough ? enter : copy.short(cost - wallet.xu)}
       </button>
     </Sheet>
   )

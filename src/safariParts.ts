@@ -18,6 +18,8 @@ export type Part = {
   leg?: 1 | -1
   // One link of the elephant's trunk, hanging from its joint at 0; three make the trunk.
   trunk?: true
+  // The peacock's fan, open, standing on its root at 0.
+  fan?: true
   shape?: 'box' | 'post' | 'leaf' | 'roof'
   // A post's width at the top against its foot.
   top?: number
@@ -107,17 +109,50 @@ export const animalParts: Record<AnimalId, Part[]> = {
   trau: beast({ coat: '#4b4a4d', body: [0.95, 0.92, 1.7], leg: [0.62, 0.27], skull: [0.5, 0.5, 0.66], nose: '#6b686b', tailLong: 0.7,
     extra: rows(['#cfc6b4', -0.55, 1.75, 0.9, 0.7, 0.12, 0.14, { turn: [0, 0, -0.25] }], ['#cfc6b4', 0.55, 1.75, 0.9, 0.7, 0.12, 0.14, { turn: [0, 0, 0.25] }]) }),
   cuu: beast({ coat: '#fbf5e6', limbs: '#3a332f', head: '#3a332f', body: [0.75, 0.7, 1], leg: [0.36, 0.14], skull: [0.32, 0.36, 0.4] }),
+  saola: beast({ coat: '#7d5233', limbs: '#4c3325', body: [0.5, 0.56, 1.1], leg: [0.72, 0.14], rise: 0.35, lean: 0.2, skull: [0.27, 0.3, 0.46], nose: '#f4ead8', tailLong: 0.25, tail: '#f4ead8', extra: rows(
+    ['#2b211c', -0.08, 2.02, 0.62, 0.05, 0.85, 0.05, { turn: [-0.55, 0, 0] }], ['#2b211c', 0.08, 2.02, 0.62, 0.05, 0.85, 0.05, { turn: [-0.55, 0, 0] }],
+    ['#f4ead8', 0.145, 1.53, 0.98, 0.02, 0.05, 0.22], ['#f4ead8', -0.145, 1.53, 0.98, 0.02, 0.05, 0.22]) }),
+  vooc: beast({ coat: '#8d9095', limbs: '#a8432c', head: '#e9b27a', body: [0.36, 0.44, 0.48], leg: [0.4, 0.13], skull: [0.36, 0.36, 0.28], ears: '#3a3738', extra: rows(
+    ['#f7f4ea', 0, 0.86, 0.5, 0.3, 0.16, 0.1], ['#3a3738', 0, 1.13, 0.3, 0.38, 0.12, 0.26], ['#f7f4ea', 0, 0.9, -0.4, 0.07, 0.95, 0.07, { turn: [0.5, 0, 0] }]) }),
+  tete: beast({ coat: '#9b7449', limbs: '#7b5a39', head: '#b99468', body: [0.5, 0.42, 0.8], leg: [0.2, 0.16], skull: [0.24, 0.22, 0.42], earless: true, extra: rows(
+    ['#b38a58', 0, 0.62, 0.22, 0.44, 0.06, 0.24], ['#b38a58', 0, 0.64, -0.06, 0.44, 0.06, 0.24], ['#b38a58', 0, 0.62, -0.32, 0.4, 0.06, 0.2], ['#8a6640', 0, 0.3, -0.72, 0.34, 0.18, 0.7], ['#b38a58', 0, 0.41, -0.7, 0.26, 0.05, 0.5]) }),
+  gaudo: beast({ coat: '#c4552a', limbs: '#33231f', head: '#d8693a', ears: '#fff3e2', nose: '#fff3e2', body: [0.46, 0.42, 0.74], leg: [0.26, 0.17], skull: [0.44, 0.36, 0.32], extra: rows(
+    ['#c4552a', 0, 0.55, -0.62, 0.24, 0.24, 0.56], ['#f0a566', 0, 0.55, -0.56, 0.26, 0.26, 0.12], ['#f0a566', 0, 0.55, -0.8, 0.25, 0.25, 0.1]) }),
+  hotrang: beast({ coat: '#fbf8f1', ears: '#8b7568', tail: '#8b7568', body: [0.68, 0.66, 1.6], leg: [0.66, 0.24], skull: [0.56, 0.52, 0.5], nose: '#f3b7b0', tailLong: 0.85, extra: stripes('#8b7568', 5, 0.68, 0.66, 1.6, 1) }),
+  cong: beast({ coat: '#1f62b8', limbs: '#8d7a62', neck: '#2476cf', head: '#2476cf', biped: true, body: [0.36, 0.36, 0.62], leg: [0.42, 0.07], rise: 0.5, lean: 0.12, earless: true, skull: [0.17, 0.18, 0.2], nose: '#d9cdb4', extra: rows(
+    ['#7fe0d0', 0, 1.36, 0.42, 0.04, 0.2, 0.14], ['#1f8f6a', 0, 0.55, -0.75, 0.26, 0.12, 1],
+    ['#1f8f6a', 0, 0.62, 0, 0.5, 1.2, 0.06, { fan: true }], ['#1f8f6a', 0.42, 0.5, 0.01, 0.4, 1.15, 0.06, { fan: true, turn: [0, 0, -0.55] }], ['#1f8f6a', -0.42, 0.5, 0.01, 0.4, 1.15, 0.06, { fan: true, turn: [0, 0, 0.55] }],
+    ['#2aa87a', 0.62, 0.22, 0.02, 0.34, 1, 0.06, { fan: true, turn: [0, 0, -1.1] }], ['#2aa87a', -0.62, 0.22, 0.02, 0.34, 1, 0.06, { fan: true, turn: [0, 0, 1.1] }],
+    ['#f2c14a', 0, 1.02, 0.05, 0.2, 0.2, 0.05, { fan: true }], ['#f2c14a', 0.64, 0.82, 0.05, 0.18, 0.18, 0.05, { fan: true }], ['#f2c14a', -0.64, 0.82, 0.05, 0.18, 0.18, 0.05, { fan: true }], ['#f2c14a', 0.94, 0.36, 0.05, 0.17, 0.17, 0.05, { fan: true }], ['#f2c14a', -0.94, 0.36, 0.05, 0.17, 0.17, 0.05, { fan: true }],
+    ['#2350c9', 0, 1.02, 0.08, 0.1, 0.1, 0.04, { fan: true }], ['#2350c9', 0.64, 0.82, 0.08, 0.09, 0.09, 0.04, { fan: true }], ['#2350c9', -0.64, 0.82, 0.08, 0.09, 0.09, 0.04, { fan: true }]) }),
+  chuottui: beast({ coat: '#b97845', limbs: '#a4663a', biped: true, body: [0.52, 0.86, 0.5], leg: [0.42, 0.18], rise: 0.22, lean: 0.06, skull: [0.27, 0.28, 0.42], nose: '#e8c49b', extra: rows(
+    ['#e8c49b', 0, 0.8, 0.23, 0.34, 0.6, 0.08], ['#a4663a', 0, 0.36, -0.62, 0.2, 0.2, 0.95, { turn: [0.25, 0, 0] }], ['#a4663a', -0.2, 0.98, 0.36, 0.1, 0.1, 0.34], ['#a4663a', 0.2, 0.98, 0.36, 0.1, 0.1, 0.34],
+    ['#a4663a', -0.09, 1.78, 0.28, 0.09, 0.3, 0.06], ['#a4663a', 0.09, 1.78, 0.28, 0.09, 0.3, 0.06]) }),
+  ruabien: beast({ coat: '#3f7f63', limbs: '#6fa27a', head: '#6fa27a', body: [1, 0.36, 1.15], leg: [0.12, 0.3], skull: [0.3, 0.26, 0.36], earless: true, extra: rows(
+    ['#57987a', 0, 0.52, 0, 0.7, 0.16, 0.8], ['#e9dfb6', 0, 0.16, 0, 0.86, 0.1, 1], ['#6fa27a', -0.72, 0.2, 0.36, 0.62, 0.08, 0.3], ['#6fa27a', 0.72, 0.2, 0.36, 0.62, 0.08, 0.3]) }),
+  haicau: beast({ coat: '#76808c', limbs: '#5d6672', body: [0.62, 0.52, 1.2], leg: [0.14, 0.24], rise: 0.28, lean: 0.1, skull: [0.4, 0.38, 0.4], nose: '#c9cfd6', earless: true, extra: rows(
+    ['#5d6672', 0, 0.3, -0.85, 0.36, 0.2, 0.6], ['#5d6672', -0.2, 0.26, -1.2, 0.26, 0.08, 0.3], ['#5d6672', 0.2, 0.26, -1.2, 0.26, 0.08, 0.3], ['#c9cfd6', 0, 0.3, 0.2, 0.5, 0.24, 0.7]) }),
+  rongdat: beast({ coat: '#77684f', limbs: '#5f523e', body: [0.62, 0.42, 1.6], leg: [0.32, 0.22], skull: [0.36, 0.28, 0.72], earless: true, extra: rows(
+    ['#6c5e47', 0, 0.46, -1.45, 0.32, 0.26, 1.4], ['#5f523e', 0, 0.77, 0, 0.16, 0.08, 1.4], ['#e8604a', 0, 0.56, 1.72, 0.07, 0.03, 0.4]) }),
+  ruadat: beast({ coat: '#5c5442', limbs: '#8b8168', head: '#8b8168', body: [1.05, 0.56, 1.3], leg: [0.34, 0.3], rise: 0.12, lean: 0.12, skull: [0.27, 0.26, 0.36], earless: true, extra: rows(
+    ['#716750', 0, 0.98, 0, 0.8, 0.26, 0.98], ['#83785f', 0, 1.14, 0, 0.46, 0.14, 0.56], ['#4b4435', 0, 0.42, 0, 1.12, 0.12, 1.36]) }),
+  okapi: beast({ coat: '#6b3826', limbs: '#f3ece0', neck: '#6b3826', head: '#6b3826', body: [0.6, 0.7, 1.3], leg: [0.95, 0.18], rise: 0.75, lean: 0.4, skull: [0.32, 0.34, 0.6], nose: '#2a2320', tailLong: 0.5, extra: rows(
+    ...[-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [0.75, 0.5].map((y): Row => ['#33211b', x * 0.21, y, z * 0.56, 0.2, 0.1, 0.2, { leg: (x * z) as 1 | -1 }]))),
+    ['#f3ece0', 0, 1.16, -0.58, 0.62, 0.08, 0.2], ['#f3ece0', 0, 1.36, -0.58, 0.62, 0.08, 0.2]) }),
+  baotuyet: beast({ coat: '#d9dce0', body: [0.6, 0.56, 1.4], leg: [0.5, 0.24], skull: [0.46, 0.44, 0.42], nose: '#ffffff', extra: rows(
+    ['#d9dce0', 0, 0.78, -1.15, 0.2, 0.2, 1, { turn: [-0.35, 0, 0] }], ['#5b6068', 0.3, 0.92, 0.3, 0.03, 0.16, 0.2], ['#5b6068', -0.3, 0.84, 0.1, 0.03, 0.16, 0.2], ['#5b6068', 0.3, 0.8, -0.2, 0.03, 0.16, 0.2], ['#5b6068', -0.3, 0.92, -0.4, 0.03, 0.16, 0.2],
+    ['#5b6068', 0.12, 1.07, 0.2, 0.18, 0.03, 0.18], ['#5b6068', -0.12, 1.07, -0.2, 0.18, 0.03, 0.18], ['#5b6068', 0, 0.98, -1.56, 0.22, 0.22, 0.14, { turn: [-0.35, 0, 0] }]) }),
 }
-// The parts of an animal that move as one: its body, the two leg pairs and, for the
-// elephant, a link of the trunk.
-export const animalGroups = ['body', 'one', 'two', 'trunk'] as const
+// The parts of an animal that move as one: its body, the two leg pairs and, for some,
+// a link of the trunk or a fan.
+export const animalGroups = ['body', 'one', 'two', 'trunk', 'fan'] as const
 export const groupParts = (id: AnimalId, group: typeof animalGroups[number]): Part[] =>
-  animalParts[id].filter(({ leg, trunk }) => group === 'trunk' ? trunk : !trunk && leg === (group === 'body' ? undefined : group === 'one' ? 1 : -1))
+  animalParts[id].filter(({ leg, trunk, fan }) => group === 'trunk' ? trunk : group === 'fan' ? fan : !trunk && !fan && leg === (group === 'body' ? undefined : group === 'one' ? 1 : -1))
 export const groupsOf = (id: AnimalId) => animalGroups.filter((group) => groupParts(id, group).length)
 // The leg pairs hang from here.
 export const hipOf = (id: AnimalId): number => Math.max(...animalParts[id].filter(({ leg }) => leg).map(({ size }) => size[1])) + 0.05
-export const heightOf = (id: AnimalId): number => Math.max(...animalParts[id].map(({ at, size }) => at[1] + size[1] / 2))
-export const softnessOf = (id: AnimalId): number => Math.min(0.3, animalParts[id][0].size[0] * 0.2)
+export const heightOf = (id: AnimalId): number => Math.max(...animalParts[id].filter(({ fan }) => !fan).map(({ at, size }) => at[1] + size[1] / 2))
+export const softnessOf = (id: AnimalId): number => Math.min(0.4, animalParts[id][0].size[0] * 0.29)
 
 // --- cars ------------------------------------------------------------------
 const bar = '#3a332d'
@@ -159,7 +194,7 @@ export const carParts: Record<CarId | 'parked', Part[]> = {
     ...[0, 1, 2].map((i) => part('#c98a4a', 0, 2.38 + i * 0.13, -0.45, 0.62 - i * 0.12, 0.09, 0.62 - i * 0.12)), part('#ffe25e', 0, 2.86, -0.45, 0.34, 0.34, 0.34),
   ],
 }
-export const carSoftness = (id: CarId | 'parked') => id === 'volt' ? 0.16 : 0.1
+export const carSoftness = (id: CarId | 'parked') => id === 'volt' ? 0.22 : 0.15
 export const driverSeat = { y: 0.72, z: 0.35 }
 export const carRoof = (id: CarId) => cars[id].roof
 
@@ -174,7 +209,7 @@ export const goodParts: Record<GoodId, Part[]> = {
   ],
   shoes: [-0.22, 0.22].flatMap((x) => rows(['#ffffff', x, 0.06, 0, 0.3, 0.12, 0.85], ['#3f7bb8', x, 0.22, -0.08, 0.28, 0.22, 0.62], ['#3f7bb8', x, 0.38, -0.26, 0.26, 0.26, 0.28], ['#f6d36b', x, 0.24, 0.06, 0.3, 0.06, 0.3])),
 }
-export const goodSoftness = (id: GoodId) => id === 'zebra' ? 0.22 : 0.08
+export const goodSoftness = (id: GoodId) => id === 'zebra' ? 0.28 : 0.12
 
 // --- plants and rocks --------------------------------------------------------
 const leaves = (colors: readonly string[], count: number, y: number, long: number, wide: number, rise: number, droop: number, from = 0): Part[] =>
@@ -183,11 +218,15 @@ export const floraParts: Record<FloraId, Part[]> = {
   acacia: rows(['#6f4d31', 0, 1.7, 0, 0.36, 3.4, 0.36], ['#6f4d31', 0.62, 2.9, 0, 0.2, 1.7, 0.2, { turn: [0, 0, -0.8] }], ['#6f4d31', -0.5, 3, 0.2, 0.17, 1.4, 0.17, { turn: [0, 0, 0.75] }],
     ['#7f9139', 0, 3.8, 0, 4.2, 0.6, 3.4], ['#8f9f42', 0.5, 4.2, 0.3, 3, 0.55, 2.6], ['#9dac4c', -1.1, 4, -0.5, 2, 0.5, 1.8]),
   co: [...leaves(['#e8cb74', '#d2ab4e', '#c89d43'], 6, 0, 0.42, 0.1, 0.95, 0.35), ...leaves(['#e8cb74'], 3, 0, 0.2, 0.09, 0.95, 0.2, 0.5)],
-  ghe: rows(['#b0623c', 0, 0.5, 0, 1, 1, 0.9], ['#c2714a', 0.1, 1.3, 0, 0.6, 0.9, 0.5]),
+  // Grey boulders in the grass.
+  ghe: [...rows(['#8d8b86', 0, 0.42, 0, 1.5, 0.95, 1.2, { turn: [0, 0.3, 0.08] }], ['#a5a39d', 0.72, 0.28, 0.42, 0.8, 0.62, 0.72, { turn: [0, -0.4, 0] }], ['#7b7974', -0.7, 0.2, 0.4, 0.6, 0.44, 0.55, { turn: [0, 0.6, 0] }]),
+    ...leaves(['#c9a84a', '#b0963f'], 5, 0, 0.95, 0.1, 0.55, 0.3)],
   lau: [...leaves(['#5d8a3c', '#7ba34a'], 5, 0, 0.4, 0.11, 1.7, 0.5), ...rows(['#5d8a3c', 0, 0.6, 0, 0.05, 1.3, 0.05], ['#7a4d2c', 0, 1.3, 0, 0.13, 0.34, 0.13])],
   xrong: rows(['#4f8a4c', 0, 1.2, 0, 0.52, 2.4, 0.52, { top: 0.86 }], ['#5a9756', 0.5, 1.25, 0, 0.7, 0.3, 0.3], ['#5a9756', 0.78, 1.7, 0, 0.32, 1, 0.32, { top: 0.86 }],
     ['#5a9756', -0.42, 0.95, 0, 0.55, 0.28, 0.28], ['#5a9756', -0.64, 1.3, 0, 0.29, 0.8, 0.29, { top: 0.86 }], ['#f07f8f', 0, 2.48, 0, 0.3, 0.2, 0.3]),
-  da: rows(['#c8804a', 0, 0.8, 0, 2.4, 1.6, 1.9], ['#d99257', 0.2, 2, 0.1, 1.5, 1, 1.2]),
+  // Sandstone in clear bands, wider above than at its worn foot.
+  da: rows(['#a8623a', 0, 0.35, 0, 1.9, 0.7, 1.5], ['#e2b07c', 0, 0.85, 0, 2.15, 0.34, 1.75], ['#bf7645', 0.05, 1.25, 0, 2, 0.5, 1.6], ['#e8bd8b', 0, 1.64, 0.02, 2.3, 0.3, 1.85], ['#b56c40', 0.15, 2.05, 0.04, 1.6, 0.56, 1.3], ['#e2b07c', 0.1, 2.46, 0.05, 1.8, 0.28, 1.45],
+    ['#bf7645', 1.35, 0.2, 0.7, 0.6, 0.4, 0.55], ['#a8623a', -1.2, 0.16, -0.75, 0.45, 0.32, 0.45]),
   duoc: rows(['#5c4633', 0, 1.7, 0, 0.32, 2.4, 0.32], ['#5c4633', 0.5, 0.5, 0, 0.14, 1.4, 0.14, { turn: [0, 0, 0.6] }], ['#5c4633', -0.5, 0.5, 0.1, 0.14, 1.4, 0.14, { turn: [0, 0, -0.6] }],
     ['#5c4633', 0, 0.5, 0.5, 0.14, 1.4, 0.14, { turn: [-0.6, 0, 0] }], ['#4c6e34', 0, 3.3, 0, 2.5, 1.3, 2.3], ['#5f8440', 0.5, 4, 0.2, 1.5, 0.9, 1.5], ['#567a3a', -0.9, 3.7, -0.4, 1.2, 0.9, 1.2]),
   rung: rows(['#5a3f2a', 0, 2.8, 0, 0.56, 5.6, 0.56], ['#2c662f', 0, 5.6, 0, 3.6, 1.9, 3.4], ['#3b7d38', 0.5, 7, 0.3, 2.5, 1.5, 2.5], ['#4c9245', -1.3, 5, 0.8, 1.7, 1.3, 1.6], ['#35722f', 1.4, 5.1, -0.8, 1.6, 1.2, 1.6]),
@@ -199,6 +238,16 @@ export const floraParts: Record<FloraId, Part[]> = {
   tangda: rows(['#867b6f', 0, 0.8, 0, 2, 1.6, 1.7, { turn: [0, 0.3, 0] }], ['#a1968a', 0.4, 1.7, 0, 1.1, 0.9, 1]),
   thongnui: rows(['#5a4331', 0, 0.7, 0, 0.34, 1.4, 0.34], ['#55713f', 0, 2, 0, 2.2, 1.3, 2.2], ['#638149', 0, 3.2, 0, 1.4, 1.2, 1.4]),
   cau: [...rows(['#8a6a48', 0, 2.6, 0, 0.28, 5.2, 0.28], ['#a98a5e', 0, 5.15, 0, 0.34, 0.4, 0.34]), ...leaves(['#5e9a3f', '#6dab49'], 8, 5.3, 2, 0.5, 1.1, 1.75), ...leaves(['#7dbb57'], 4, 5.35, 1.3, 0.4, 1.3, 1, 0.4)],
+  phong: rows(['#6b4630', 0, 1.7, 0, 0.42, 3.4, 0.42], ['#6b4630', 0.5, 2.9, 0, 0.2, 1.4, 0.2, { turn: [0, 0, -0.7] }], ['#d9582b', 0, 4.1, 0, 3, 1.7, 2.8], ['#ee8a34', 0.6, 5.2, 0.3, 2, 1.3, 2], ['#f3b340', -0.9, 4.7, -0.5, 1.5, 1.2, 1.5]),
+  mo: rows(['#4a4336', 0, 2.4, 0, 0.7, 4.8, 0.7], ['#6f9a58', 0.06, 1.4, 0.05, 0.78, 1.1, 0.78], ['#4a4336', 0.8, 3.7, 0, 0.26, 2, 0.26, { turn: [0, 0, -0.9] }],
+    ['#4f7f57', 0, 5.1, 0, 3.4, 1.2, 3], ['#649468', 1.4, 4.6, 0.3, 1.8, 0.9, 1.7], ['#7fae7c', -0.6, 5.9, 0.2, 2, 0.9, 1.9], ['#8fb587', -1.3, 4.1, 0.9, 0.1, 1.3, 0.1], ['#8fb587', 1.7, 3.7, -0.4, 0.1, 1.2, 0.1]),
+  baobab: rows(['#a5745a', 0, 2.2, 0, 2.1, 4.4, 2, { top: 0.72 }], ['#a5745a', 0.9, 4.7, 0, 0.4, 1.7, 0.4, { turn: [0, 0, -0.7] }], ['#a5745a', -0.9, 4.7, 0.2, 0.4, 1.7, 0.4, { turn: [0, 0, 0.7] }],
+    ['#7f9450', 1.6, 5.4, 0, 1.9, 0.6, 1.7], ['#90a45a', -1.6, 5.4, 0.2, 1.9, 0.6, 1.7], ['#869b54', 0, 5.7, -0.5, 1.6, 0.6, 1.5]),
+  bui: leaves(['#c9b264', '#b39c50', '#d8c67c'], 8, 0, 0.45, 0.08, 0.6, 0.45),
+  nam: rows(['#d9d2ee', 0, 1.2, 0, 0.42, 2.4, 0.42], ['#3fd8e6', 0, 2.6, 0, 2, 0.6, 2], ['#8df3f2', 0, 3, 0, 1.3, 0.4, 1.3], ['#d9d2ee', 0.9, 0.5, 0.4, 0.2, 1, 0.2], ['#c069f0', 0.9, 1.1, 0.4, 0.9, 0.34, 0.9], ['#f2b7ff', 0.9, 1.32, 0.4, 0.5, 0.2, 0.5]),
+  vo: rows(['#f39a7c', 0, 0.1, 0, 0.62, 0.14, 0.16], ['#f39a7c', 0, 0.1, 0, 0.16, 0.14, 0.62], ['#fff1df', 0.6, 0.12, 0.4, 0.26, 0.2, 0.22]),
+  bazan: rows(['#3b3539', 0, 1.1, 0, 0.9, 2.2, 0.9], ['#4a4247', 0.8, 0.8, 0.2, 0.8, 1.6, 0.8], ['#322c30', -0.7, 0.6, 0.4, 0.8, 1.2, 0.8], ['#ff7a3a', 0.4, 0.12, 0.55, 0.7, 0.1, 0.12]),
+  chay: rows(['#2b2527', 0, 1.6, 0, 0.32, 3.2, 0.32], ['#2b2527', 0.4, 2.5, 0, 0.14, 1.2, 0.14, { turn: [0, 0, -0.8] }], ['#2b2527', -0.35, 2, 0.1, 0.13, 1, 0.13, { turn: [0, 0, 0.8] }], ['#ff8a45', 0, 0.35, 0.17, 0.1, 0.4, 0.03]),
   rom: rows(['#e3bf5c', 0, 0.7, 0, 1.7, 1.4, 1.7, { shape: 'post', top: 0.86 }], ['#eccb70', 0, 1.75, 0, 1.5, 0.8, 1.5, { shape: 'post', top: 0.12 }], ['#8a6a48', 0, 2.2, 0, 0.1, 0.6, 0.1]),
 }
 // Half the width and the height a plant takes up, for the see-through effect.
@@ -207,7 +256,7 @@ export const floraBounds = (id: FloraId): readonly [number, number] => floraPart
     : [Math.max(wide, Math.max(Math.abs(at[0]) + size[0] / 2, Math.abs(at[2]) + size[2] / 2)), Math.max(high, at[1] + size[1] / 2)]
 ), [0, 0])
 // Too low to hide anyone.
-export const lowFlora: readonly FloraId[] = ['co', 'lau', 'duongxi']
+export const lowFlora: readonly FloraId[] = ['co', 'lau', 'duongxi', 'bui', 'vo']
 
 // --- buildings, each round its own origin -------------------------------------
 const wood = '#7a5233'
@@ -288,7 +337,7 @@ function post(w: number, h: number, top: number): Raw {
   const p: number[] = []
   const n: number[] = []
   const i: number[] = []
-  const sides = 8
+  const sides = 10
   for (let s = 0; s < sides; s++) {
     const a = (s + 0.5) / sides * 2 * Math.PI
     const x = Math.cos(a)
@@ -372,7 +421,7 @@ function roof(w: number, h: number, d: number): Raw {
 
 // How far apart the groups of a Forma model stand along x.
 export const modelSpread = 12
-export const softEdge = ({ size: [w, h, d] }: Part, soft: number) => Math.min(soft, Math.min(w, h, d) * 0.3)
+export const softEdge = ({ size: [w, h, d] }: Part, soft: number) => Math.min(soft, Math.min(w, h, d) * 0.36)
 // `posts` draws every tall square block as a tapered post, as plants want.
 export function buildShape(parts: readonly Part[], soft = 0.07, posts = false): Shape {
   const shape: Shape = { positions: [], normals: [], colors: [], indices: [] }

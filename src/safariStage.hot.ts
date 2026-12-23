@@ -6,7 +6,7 @@ import type { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { airStride, airTable, weatherOf, weatherShare, weatherStride, weatherTable } from './safariAir'
 import { groundY, habitatShares } from './safariLand'
-import { bendTrunk, trunkLinks, writeTrunk } from './safariSpray.hot'
+import { bendTrunk, writeFan, writeTrunk } from './safariSpray.hot'
 import type { Animal, CarState, Decoy, Morsel, Safari } from './safariSim'
 
 const habitats = weatherOf.length
@@ -150,8 +150,10 @@ export type Herd = {
   legs: readonly [Mesh, Mesh]
   bodyAt: Float32Array
   legsAt: readonly [Float32Array, Float32Array]
+  // A trunk in three links, or a fan in one.
   trunk: Mesh | null
   trunkAt: Float32Array
+  links: number
   // The same animals once more, see-through, for those that stand in the way.
   glass: Herd | null
 }
@@ -167,42 +169,68 @@ function writeAnimal(a: Animal, herd: Herd, n: number, time: number) {
   const hop = a.jump > 0 ? Math.sin(a.jump * 9) ** 2 * 0.35 : 0
   const sy = Math.sin(a.yaw)
   const cy = Math.cos(a.yaw)
-  const sp = Math.sin(a.rear * 0.8)
-  const cp = Math.cos(a.rear * 0.8)
-  const x = a.x
-  const y = a.y + hop + a.rear * 0.5
-  const z = a.z
-  if (herd.trunk) {
+  // A ball rolls head over heels; the others turn over sideways.
+  const ball = a.kind.trick === 'curl'
+  const tilt = a.rear * 0.8 - (ball ? a.over : 0)
+  const sp = Math.sin(tilt)
+  const cp = Math.cos(tilt)
+  const so = ball ? 0 : Math.sin(a.over)
+  const co = ball ? 1 : Math.cos(a.over)
+  const heart = a.over ? Math.min(herd.tall * 0.5, herd.hip + 0.3) * size : 0
+  const tucked = a.tuck
+  let x = a.x
+  let y = a.y + hop + Math.max(0, a.rear) * 0.5 + a.up - tucked * herd.hip * size * (ball ? 0.35 : 0.72)
+  let z = a.z
+  if (herd.links === 1) writeFan(herd.trunkAt, n, x, y, z, a.yaw, size, a.lift)
+  else if (herd.trunk) {
     bendTrunk(x, y, z, a.yaw, size, a.lift, Math.sin(time * 1.3 + a.index * 2))
     writeTrunk(herd.trunkAt, n, a.yaw, size)
   }
   const at = n * 16
   // Three axes: to the side, up and forward, tipped back when it rears.
-  const ux = -sy * sp * size
-  const uy = cp * size
-  const uz = -cy * sp * size
-  const fx = sy * cp * size
-  const fy = sp * size
-  const fz = cy * cp * size
+  const tx = -sy * sp
+  const ty = cp
+  const tz = -cy * sp
+  const ex = cy * co + tx * so
+  const ey = ty * so
+  const ez = -sy * co + tz * so
+  const upX = tx * co - cy * so
+  const upY = ty * co
+  const upZ = tz * co + sy * so
+  // Turned round its middle, not its feet.
+  x -= upX * heart
+  y += (1 - upY) * heart
+  z -= upZ * heart
+  const tall = size * (ball ? 1 + tucked * 0.25 : 1)
+  const ux = upX * tall
+  const uy = upY * tall
+  const uz = upZ * tall
+  const long = size * (ball ? 1 - tucked * 0.42 : 1)
+  const fx = sy * cp * long
+  const fy = sp * long
+  const fz = cy * cp * long
   for (let part = 0; part < 3; part++) {
     const out = part === 0 ? herd.bodyAt : herd.legsAt[part - 1]
     // Legs lean from the hip: the lower the point, the further it swings.
     const swing = part === 0 ? 0 : Math.sin(a.phase) * a.stride * (part === 1 ? 1 : -1)
-    out[at] = cy * size
-    out[at + 1] = 0
-    out[at + 2] = -sy * size
+    // Tucked in, the legs are drawn up into the body.
+    const leg = part === 0 ? 1 : 1 - tucked * 0.9
+    out[at] = ex * size
+    out[at + 1] = ey * size
+    out[at + 2] = ez * size
     out[at + 3] = 0
-    out[at + 4] = ux - fx * swing
-    out[at + 5] = uy - fy * swing
-    out[at + 6] = uz - fz * swing
+    out[at + 4] = ux * leg - fx * swing
+    out[at + 5] = uy * leg - fy * swing
+    out[at + 6] = uz * leg - fz * swing
     out[at + 7] = 0
     out[at + 8] = fx
     out[at + 9] = fy
     out[at + 10] = fz
     out[at + 11] = 0
-    out[at + 12] = x + fx * swing * herd.hip
-    out[at + 13] = y + fy * swing * herd.hip
-    out[at + 14] = z + fz * swing * herd.hip
+    const rise = (1 - leg) * herd.hip
+    out[at + 12] = x + fx * swing * herd.hip + ux * rise
+    out[at + 13] = y + fy * swing * herd.hip + uy * rise
+    out[at + 14] = z + fz * swing * herd.hip + uz * rise
     out[at + 15] = 1
   }
 }
@@ -268,12 +296,12 @@ export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3
     show(herd.body, n)
     show(herd.legs[0], n)
     show(herd.legs[1], n)
-    if (herd.trunk) show(herd.trunk, n * trunkLinks)
+    if (herd.trunk) show(herd.trunk, n * herd.links)
     if (!glass) continue
     show(glass.body, g)
     show(glass.legs[0], g)
     show(glass.legs[1], g)
-    if (glass.trunk) show(glass.trunk, g * trunkLinks)
+    if (glass.trunk) show(glass.trunk, g * herd.links)
   }
   for (let i = 0; i < cars.length; i++) {
     if (shadows < shadowMost && Math.hypot(cars[i].x - eyeX, cars[i].z - eyeZ) < 70) writeShadow(shadows++, cars[i].x, cars[i].z, 1.4, 2.5, cars[i].yaw)
@@ -292,15 +320,13 @@ export function show(mesh: Mesh, n: number) {
 
 // --- cars and loose things ---
 export type CarModel = { state: CarState; root: TransformNode; wheels: readonly TransformNode[]; scars: readonly Mesh[]; lamp: Mesh | null }
-// `worn` is 1 for a car that has taken all it can: it sits askew and shudders.
-export function drawCar(model: CarModel, worn: number, time: number, dt: number) {
+export function drawCar(model: CarModel, time: number, dt: number) {
   const { state, root, wheels, scars, lamp } = model
   root.position.x = state.x
   root.position.y = state.y
   root.position.z = state.z
   root.rotation.x = -state.pitch
   root.rotation.y = state.yaw
-  root.rotation.z = Math.sin(time * 40) * state.shake * 0.05 + (worn >= 1 ? 0.045 + Math.sin(time * 31) * 0.008 : 0)
   for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += state.speed * dt / 0.46
   for (let i = 0; i < scars.length; i++) if (scars[i].isEnabled(false) !== i < state.scars) scars[i].setEnabled(i < state.scars)
   // The coil on the roof shrinks when spent and grows back as it charges.
