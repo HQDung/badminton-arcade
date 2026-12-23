@@ -3834,8 +3834,16 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   width: 100%;
   height: 100%;
   transform-origin: 50% 46%;
+  /* The drift belongs to the poster, not to the active flag. Gating the
+     animation on data-active removed it the instant a poster began fading out,
+     which snapped its scale from 1.08 back to 1 in a single frame while the
+     poster was still fully opaque (measured at the 5.2s and 10.4s boundaries).
+     Pausing instead freezes the zoom where it stands, so an outgoing poster
+     keeps its framing for the whole 900ms crossfade. */
+  animation: splash-drift 13s ease-out both;
+  animation-play-state: paused;
 }
-.arcade .splash-art[data-active="true"] .splash-poster { animation: splash-drift 13s ease-out both; }
+.arcade .splash-art[data-active="true"] .splash-poster { animation-play-state: running; }
 .arcade .splash-grain {
   position: absolute;
   inset: 0;
@@ -4001,7 +4009,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .arcade[data-reduced="true"] .gta-splash,
 .arcade[data-reduced="true"] .splash-art,
-.arcade[data-reduced="true"] .splash-art[data-active="true"] .splash-poster,
+.arcade[data-reduced="true"] .splash-poster,
 .arcade[data-reduced="true"] .splash-bar-fill,
 .arcade[data-reduced="true"] .splash-caption { animation: none; transition: none; }
 @keyframes splash-fade-in {
