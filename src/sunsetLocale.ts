@@ -13,6 +13,7 @@ const vi: Record<string,string> = {
  'See two landing forecasts':'Xem hai dự báo vị trí hạ cánh',
 
  "Lotus Pond":"Ao sen", "Sunset Sea":"Biển hoàng hôn", "Wild River":"Sông hoang", "Night Bay":"Vịnh đêm",
+ "Clear Sky":"Trời quang", "Tailwind":"Gió thuận", "Rain Shower":"Mưa rào", "Silver Mist":"Sương bạc",
  'Mirror Lake':'Hồ Gương','Twin Carp':'Cá chép song sinh',
  'Mudskipper':'Cá thòi lòi','Clownfish':'Cá hề','Jellyfish':'Sứa','Seahorse':'Cá ngựa','Catfish':'Cá trê','Cod':'Cá tuyết','Red Shrimp':'Tôm đỏ','Discus':'Cá đĩa','Hermit Crab':'Ốc mượn hồn','Lanternfish':'Cá đèn lồng','Flying Fish':'Cá chuồn','Prism Dart':'Cá phi tiêu lăng kính','Salmon':'Cá hồi','Meteor Fish':'Cá sao băng','Reed Barb':'Cá ngạnh lau','Fan Butterfly':'Cá bướm quạt','Sun Skipper':'Cá nhảy nắng',
  'Tap the glowing twin.':'Chạm cá song sinh có vòng sáng, bỏ qua cá mồi nhạt màu.',

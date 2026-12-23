@@ -151,6 +151,14 @@ export function FishingMap({ badges, legacyBadges, legacyRodCount = 0, play, sta
   function syncArea() {
     const node = river.current
     if (!node) return
+    if (node.scrollTop <= 2) {
+      setArea(regions.length - 1)
+      return
+    }
+    if (node.scrollTop + node.clientHeight >= node.scrollHeight - 2) {
+      setArea(0)
+      return
+    }
     const middle = node.scrollTop + node.clientHeight / 2
     let y = 0
     for (let i = 0; i < node.children.length; i++) {
@@ -175,6 +183,7 @@ export function FishingMap({ badges, legacyBadges, legacyRodCount = 0, play, sta
     <div className="pond-regions">
       <select aria-label={copy.map.jumpAria} value={area} onChange={event => {
         const index = Number(event.target.value)
+        setArea(index)
         const block = index === 0 ? 'end' : index === regions.length - 1 ? 'start' : 'center'
         river.current?.children[regions.length - 1 - index].scrollIntoView({ block })
       }}>

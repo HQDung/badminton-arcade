@@ -13,6 +13,7 @@ const routes: Record<Spot, Goal[]> = {
   night: [['gold', 1], ['gold', 2], ['score', 1200]],
 }
 const labels = { fish: 'Fish', score: 'Points', combo: 'In a row', minnow: 'Striped fish', puffer: 'Pufferfish', gold: 'Golden fish' }
+const labelsVi: Record<Metric, string> = { fish: 'Cá', score: 'Điểm', combo: 'Liên tiếp', minnow: 'Cá sọc', puffer: 'Cá nóc', gold: 'Cá vàng' }
 export interface Journal {
   counts: Partial<Record<Species, number>>
   marks: number[]
@@ -43,12 +44,13 @@ function dailyGoals(day: number): Goal[] {
   return [['fish', 5 + day % 4], day % 2 ? ['puffer', 2] : ['minnow', 4], ['score', 600 + day % 3 * 100]]
 }
 
-export function objectives(book: Journal, day: number, spot?: Spot) {
+export function objectives(book: Journal, day: number, spot?: Spot, locale: 'en' | 'vi' = 'en') {
   const goals = spot ? routes[spot] : dailyGoals(day)
+  const dict = locale === 'vi' ? labelsVi : labels
   return goals.map(([metric, target], i) => {
     const index = spot ? spots.indexOf(spot) * 3 + i : i
     const value = spot ? book.marks[index] : book.day === day ? book.daily[i] : 0
-    return { metric, index, target, value: Math.min(value, target), done: value >= target, text: labels[metric] + ' ' + Math.min(value, target) + '/' + target }
+    return { metric, index, target, value: Math.min(value, target), done: value >= target, text: dict[metric] + ' ' + Math.min(value, target) + '/' + target }
   })
 }
 
