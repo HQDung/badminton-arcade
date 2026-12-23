@@ -8,7 +8,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadCemeteryModel } from './cemeteryModels'
 import { spiritGroups, spiritModels, type SpiritGroup } from './cemeterySpiritParts'
-import { spiritCast, spiritIds, type SpiritId, type Spirits } from './cemeterySpirits'
+import { spiritCast, spiritIds, type SpiritId, type SpiritVisit } from './cemeterySpirits'
 import { moveSpirit, type SpiritRig } from './cemeterySpiritStage.hot'
 import type { makeGeometry } from './geometry'
 import { cemeteryChild, cemeteryFerryLamp, cemeteryGraveLamp, cemeteryGroveLamps, cemeterySpots, type Point } from './walkmap'
@@ -126,32 +126,36 @@ export function makeSpiritStage(scene: Scene, geometry: ReturnType<typeof makeGe
 
   return {
     hide,
-    // Where the visiting spirit falls on the canvas, as fractions of it.
-    onScreen(state: Spirits['state']) {
+    // Where a visiting spirit falls on the canvas, as fractions of it.
+    onScreen(state: SpiritVisit) {
       const camera = scene.activeCamera
-      if (!camera || state.who < 0) return undefined
+      if (!camera || !state.on) return undefined
       const engine = scene.getEngine()
       const [w, h] = [engine.getRenderWidth(), engine.getRenderHeight()]
       const point = Vector3.Project(new Vector3(state.x, 1, state.z), Matrix.IdentityReadOnly, scene.getTransformMatrix(), camera.viewport.toGlobal(w, h))
       return point.z < 0 || point.z > 1 ? undefined : { x: point.x / w, y: point.y / h, aspect: w / h }
     },
     // Returns how much the light drops for a sudden visitor, 0..1.
-    animate(state: Spirits['state'], seconds: number, x: number, z: number, soft: boolean): number {
+    animate(visits: readonly SpiritVisit[], seconds: number, x: number, z: number, soft: boolean): number {
       if (!rigs.length) for (const id of spiritIds) rigs.push(build(id))
-      const who = state.who < 0 ? undefined : spiritIds[state.who]
-      const away = (id: SpiritId) => who === id || state.resting[spiritIds.indexOf(id)]
+      const here = (id: SpiritId) => visits[spiritIds.indexOf(id)].on
+      const away = (id: SpiritId) => here(id) || visits[spiritIds.indexOf(id)].resting
       float.position.y = Math.sin(seconds * 2) * 0.03
       // The bell swings by itself, and the lamps go out for the tall one.
-      bell.rotation.x = who === 'chuong' ? Math.sin(seconds * 5) * 0.2 : 0
-      for (const flame of flames) show(flame, who !== 'non')
-      show(graveFlame, who !== 'bong' || Math.sin(seconds * 23) > -0.3)
+      bell.rotation.x = here('chuong') ? Math.sin(seconds * 5) * 0.2 : 0
+      for (const flame of flames) show(flame, !here('non'))
+      show(graveFlame, !here('bong') || Math.sin(seconds * 23) > -0.3)
       show(peep, !away('em'))
       peep.position.x = cemeteryChild.x + Math.sin(seconds * 1.4) * 0.16
       peep.rotation.y = Math.atan2(x - cemeteryChild.x, z - cemeteryChild.z)
       show(swarm, !away('domdom'))
       swarm.rotation.y = seconds * 0.6
-      for (let i = 0; i < rigs.length; i++) show(rigs[i].root, i === state.who)
-      return state.who >= 0 ? moveSpirit(rigs[state.who], state, soft) : 0
+      let dim = 0
+      for (let i = 0; i < rigs.length; i++) {
+        show(rigs[i].root, visits[i].on)
+        if (visits[i].on) dim = Math.max(dim, moveSpirit(rigs[i], visits[i], soft))
+      }
+      return dim
     },
   }
 }
