@@ -1,0 +1,167 @@
+// One item per place, each a single thing with few parts and few colours, so it
+// still reads at 40 px. +x is right, +y up, +z towards the viewer.
+import { arc, ball, bend, block, ring, rod, turned, type V } from './shapes'
+
+const white = '#fffaf0', red = '#e8503a', dark = '#3a3440', wood = '#b9793f', gold = '#ffc23d'
+const { PI, sin, cos } = Math
+
+// A pitched roof: a block whose top is drawn in to a ridge along x.
+const roof = (w: number, h: number, d: number, colour: string, at: V, round = .1) =>
+  block([w, h, d], colour, at, undefined, round, (p) => { p.z *= 1 - .9 * (p.y / h + .5); p.x *= 1 - .08 * (p.y / h + .5) })
+
+export const items: Record<string, () => void> = {
+  // A fat shuttlecock, tipped over.
+  court() {
+    const tilt: V = [-.3, 0, -.5]
+    const lift = (y: number): V => [sin(.5) * y, cos(.5) * y * .955, -y * .26]
+    ball([1.15, 1.05, 1.15], '#f2e2c4', lift(-.62), tilt)
+    turned([[.57, -.16], [.6, -.1], [.6, .1], [.57, .16]], red, lift(-.5), tilt)
+    const skirt = turned(arc(24, (t) => [.5 + .56 * t, t * 1.75, 0]).map(([r, y]) => [r, y] as const), white, lift(-.36), tilt)
+    bend(skirt, (p) => { const a = Math.atan2(p.z, p.x), k = 1 + .07 * cos(a * 10) * (p.y / 1.75); p.x *= k; p.z *= k; p.y += .16 * (p.y / 1.75) ** 4 * cos(a * 10) })
+    for (const y of [.55, 1.05]) turned([[.51 + .32 * y, y - .06], [.57 + .32 * y, y], [.53 + .32 * y, y + .06]], '#3fae8b', lift(-.36), tilt)
+  },
+  // A stout liner.
+  ship() {
+    block([3.3, 1, 1.35], red, [0, 0, 0], undefined, .16, (p) => { const t = p.x / 1.65; p.z *= 1 - .75 * Math.max(0, t) ** 2.2; p.x += .3 * Math.max(0, t) * (p.y + .5); p.z *= .8 + .2 * (p.y + .5); p.y += .16 * Math.max(0, t) ** 2 })
+    block([2.9, .2, 1.3], white, [-.1, .5, 0], undefined, .09, (p) => { const t = p.x / 1.45; p.z *= 1 - .6 * Math.max(0, t) ** 2.2 })
+    block([1.9, .62, .95], white, [-.35, .9, 0], undefined, .14)
+    block([1.25, .5, .8], white, [-.4, 1.4, 0], undefined, .14)
+    for (const x of [-.95, -.4, .15]) ball([.3, .3, .1], '#3f8fc0', [x, .92, .47])
+    turned([[0, 0], [.3, 0], [.3, .8], [0, .8]], gold, [-.45, 1.6, 0], [0, 0, .12])
+    turned([[.31, .52], [.34, .54], [.34, .8], [.3, .84], [0, .84]], dark, [-.45, 1.6, 0], [0, 0, .12])
+  },
+  // A round goldfish.
+  fish() {
+    const o = '#ff8a35', fin = '#ffb13d'
+    ball([2.5, 1.85, 1.3], o, [0, 0, 0])
+    ball([1.5, .9, 1.2], '#ffe0b0', [.25, -.42, .06])
+    for (const s of [1, -1]) ball([1.15, .62, .3], fin, [-1.5, .36 * s, 0], [0, 0, -.75 * s])
+    ball([1.05, .75, .24], fin, [-.15, .95, 0], [0, 0, -.35])
+    ball([.62, .4, .2], fin, [-.1, -.2, .72], [.3, .3, -.6])
+    ball([.5, .5, .24], '#ffffff', [.72, .22, .5], [0, .5, 0])
+    ball([.28, .3, .16], dark, [.8, .23, .61], [0, .5, 0])
+  },
+  // Noodle soup and chopsticks.
+  pho() {
+    turned([[0, -.75], [.62, -.75], [.66, -.55], [1.05, -.3], [1.42, .15], [1.58, .62], [1.5, .66], [1.42, .5], [1, .1], [0, .1]], '#3f7fc0')
+    ring(3.06, .16, white, [0, .64, 0])
+    turned([[0, .5], [1.45, .5]], '#e9a94e')
+    for (const [x, z, s] of [[-.45, .25, 1.1], [.2, .5, .9], [-.15, -.4, 1], [.35, 0, .75]]) for (const k of [1, .68, .36]) ring(s * k, .15, '#fff0c4', [x, .6 + .1 * (1 - k), z])
+    for (const [x, z, t] of [[.85, .3, .2], [.75, -.35, -.3]]) ball([.72, .16, .5], '#c25b48', [x, .64, z], [0, t, .1])
+    for (const [x, z] of [[-.95, .55], [.35, .98], [-.85, -.4], [0, .05]]) ball([.3, .14, .24], '#58b35a', [x, .72, z])
+    for (const z of [-.42, -.12]) rod([[-.5, .75, z], [1.35, 2.05, z - .5]], .075, '#8a4a2c')
+  },
+  // A little shop under a striped awning.
+  grocery() {
+    block([2.5, 1.7, 1.5], '#fff0d2', [0, 0, -.2], undefined, .1)
+    block([2.75, .22, 1.7], '#2f8f7f', [0, .95, -.2], undefined, .09)
+    for (let i = 0; i < 6; i++) block([.47, .14, 1.1], i % 2 ? white : '#36a08d', [-1.15 + i * .46, .48, .84], [.5, 0, 0], .06)
+    block([1.05, 1, .1], '#7fc7d9', [-.55, -.25, .55], undefined, .05)
+    block([.62, 1.25, .1], '#8a5a38', [.7, -.2, .55], undefined, .05)
+    block([1.3, .42, .55], wood, [-.5, -.68, .98], undefined, .07)
+    for (const [x, c] of [[-.92, '#ff9a2e'], [-.5, '#6cc05c'], [-.08, red]] as const) ball(.44, c, [x, -.42, 1])
+  },
+  // A city bus.
+  bus() {
+    block([3, 1.45, 1.35], gold, [0, .2, 0], undefined, .26)
+    block([3.04, .2, 1.39], white, [0, -.18, 0], undefined, .09)
+    block([2.55, .2, 1.05], white, [0, .95, 0], undefined, .1)
+    for (const x of [-1.05, -.38, .29]) block([.56, .52, .1], '#4b8fb5', [x, .42, .66], undefined, .05)
+    block([.42, .95, .1], '#4b8fb5', [1, .2, .66], undefined, .05)
+    block([.1, .62, 1.05], '#4b8fb5', [1.49, .42, 0], undefined, .05)
+    for (const z of [-.42, .42]) ball([.1, .2, .24], '#fff6cf', [1.52, -.22, z])
+    for (const x of [-.85, .85]) for (const z of [-.6, .62]) {
+      turned([[0, -.13], [.3, -.13], [.36, -.06], [.36, .06], [.3, .13], [0, .13]], dark, [x, -.55, z], [PI / 2, 0, 0])
+      turned([[0, -.15], [.15, -.15], [.15, .15], [0, .15]], '#dfe3e6', [x, -.55, z], [PI / 2, 0, 0])
+    }
+  },
+  // A fountain in two tiers.
+  square() {
+    const stone = '#efe4d2', water = '#4cc3e6'
+    turned([[0, -.9], [1.55, -.9], [1.62, -.8], [1.62, -.35], [1.55, -.26], [1.38, -.26], [1.32, -.34], [1.32, -.5], [0, -.5]], stone)
+    turned([[0, -.4], [1.34, -.4]], water)
+    turned([[.36, -.5], [.24, -.2], [.2, .3], [.3, .45], [.78, .62], [.86, .74], [.76, .78], [0, .7]], stone)
+    turned([[0, .75], [.76, .75]], water)
+    turned([[0, .7], [.17, .7], [.13, 1.1], [0, 1.1]], stone)
+    for (let i = 0; i < 6; i++) { const a = i * PI / 3 + .3; rod(arc(16, (t) => [cos(a) * t * 1.05, 1.12 + 1.5 * t - 2.95 * t * t, sin(a) * t * 1.05]), .085, '#a9ecff') }
+    ball(.36, '#d8f7ff', [0, 1.3, 0])
+  },
+  // A big chequered flag.
+  race() {
+    rod([[-1.2, -1.75, 0], [-1.2, 1.5, 0]], .1, '#8d8791')
+    ball(.38, gold, [-1.2, 1.6, 0])
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4; j++) {
+      const x0 = -.86 + i * .52
+      block([.53, .48, .14], (i + j) % 2 ? white : dark, [x0, 1.18 - j * .47, 0], undefined, .02, (p) => {
+        const t = (p.x + x0 + 1.12) / 2.6
+        p.z += .3 * sin(t * 6.5); p.y += .13 * sin(t * 6.5 + .6) - .1 * t
+      })
+    }
+  },
+  // A home with a heart over its door.
+  nursing() {
+    block([2.3, 1.5, 1.7], white, [0, -.4, 0], undefined, .1)
+    // The gable faces the viewer.
+    block([2.9, 1.25, 2.1], '#9a78d6', [0, .9, 0], undefined, .1, (p) => { p.x *= 1 - .93 * (p.y / 1.25 + .5) })
+    block([.6, .9, .1], '#8a5a38', [0, -.7, .87], undefined, .05)
+    for (const x of [-.78, .78]) block([.42, .5, .1], '#7fc7d9', [x, -.38, .87], undefined, .05)
+    for (const s of [-1, 1]) ball([.5, .82, .3], red, [.16 * s, .74, 1.06], [0, 0, -.68 * s])
+  },
+  // Two tall, narrow town houses, side by side.
+  'khu-dan-cu'() {
+    for (const [x, h, wall, top] of [[-.68, 2.1, '#ffd98f', '#d8573f'], [.68, 2.75, '#8fc4e8', '#3f6fb5']] as const) {
+      block([1.3, h, 1.4], wall, [x, h / 2 - 1.4, 0], undefined, .08)
+      roof(1.5, .75, 1.75, top, [x, h - 1.08, 0])
+      block([.42, .72, .1], '#8a5a38', [x - .28, -1, .7], undefined, .05)
+      block([.36, .4, .1], white, [x + .3, -.9, .7], undefined, .05)
+      for (let y = -.1; y < h - 1.6; y += .68) {
+        for (const k of [-.29, .29]) block([.36, .42, .1], white, [x + k, y, .7], undefined, .05)
+      }
+    }
+  },
+  // The lighthouse, red and white.
+  garden() {
+    turned([[0, -1.75], [1, -1.75], [1.05, -1.65], [.95, -1.4], [0, -1.4]], '#a99a8c')
+    const r = (y: number) => .8 - .11 * (y + 1.4)
+    for (let i = 0; i < 4; i++) { const y = -1.4 + i * .58; turned([[0, y], [r(y), y], [r(y + .58), y + .58], [0, y + .58]], i % 2 ? white : red) }
+    turned([[0, .92], [.72, .92], [.76, 1], [.72, 1.08], [0, 1.08]], dark)
+    turned([[0, 1.08], [.4, 1.08], [.4, 1.55], [0, 1.55]], '#ffe27a')
+    turned([[.58, 1.5], [.56, 1.6], [.3, 1.9], [0, 2.02]], red)
+    ball(.2, gold, [0, 2.05, 0])
+  },
+  // A kite with bows on its tail.
+  park() {
+    const corner = [[0, 1.5], [1.05, .45], [0, -1.15], [-1.05, .45]] as const
+    const colours = ['#ffcf45', red, '#ffcf45', red]
+    const at = (x: number, y: number): V => [x * cos(.45) + y * sin(.45) + .3, y * cos(.45) - x * sin(.45) + .4, 0]
+    const middle = at(0, .45)
+    corner.forEach((a, i) => {
+      const b = corner[(i + 1) % 4], p = at(...a), q = at(...b)
+      // One quarter of the kite, drawn from a flat block.
+      block([2, 2, .16], colours[i], [0, 0, 0], undefined, .05, (o) => {
+        const s = (o.x + 1) / 2, t = (o.y + 1) / 2, k = Math.max(s, t) || 1, sum = s + t || 1
+        const [u, w] = [s / sum * k, t / sum * k]
+        o.x = middle[0] + (p[0] - middle[0]) * u + (q[0] - middle[0]) * w
+        o.y = middle[1] + (p[1] - middle[1]) * u + (q[1] - middle[1]) * w
+      })
+      rod([middle, p].map((c) => [c[0], c[1], .1]) as V[], .05, white)
+    })
+    const end = at(0, -1.15)
+    const tail = arc(24, (t) => [end[0] - .15 - 1.15 * t, end[1] - .95 * t + .22 * sin(t * 7), 0])
+    rod(tail, .06, dark)
+    for (const [i, c] of [[8, '#3f9fd8'], [16, '#58b35a'], [24, '#3f9fd8']] as const) for (const s of [-1, 1]) ball([.36, .26, .16], c, [tail[i][0] + .1 * s, tail[i][1] + .15 * s, .06], [0, 0, 1])
+  },
+  // A friendly ghost with a red lantern.
+  'nghia-trang'() {
+    const body = turned([[0, 1.45], ...arc(16, (t) => [1.02 * sin(t * PI / 2), .45 + cos(t * PI / 2), 0]).map(([r, y]) => [r, y] as const), ...arc(16, (t) => [1.02 + .16 * t, .45 - 1.75 * t, 0]).map(([r, y]) => [r, y] as const)], '#f3f6ff')
+    bend(body, (p) => { const a = Math.atan2(p.z, p.x), k = Math.max(0, (.45 - p.y) / 1.75); p.y -= .17 * k ** 3 * cos(a * 7); const s = 1 + .07 * k * k * cos(a * 7); p.x *= s; p.z *= s })
+    for (const x of [-.12, .62]) ball([.3, .44, .14], dark, [x, .52, x > 0 ? .8 : 1], [0, x > 0 ? .62 : 0, 0])
+    ball([.24, .2, .12], '#c96a7c', [.27, .17, 1.01], [0, .3, 0])
+    for (const [x, z] of [[-.42, .93], [.85, .6]]) ball([.26, .15, .08], '#ffb7c0', [x, .22, z], [0, x > 0 ? 1 : -.4, 0])
+    ball([.62, .38, .42], '#f3f6ff', [1.12, -.15, .45], [0, 0, .3])
+    rod([[1.4, -.05, .5], [1.75, .1, .5]], .05, wood)
+    rod([[1.75, .1, .5], [1.75, -.2, .5]], .03, dark)
+    ball([.72, .82, .72], '#ff5a3c', [1.75, -.6, .5])
+    for (const y of [-.2, -1]) turned([[0, -.06], [.22, -.06], [.22, .06], [0, .06]], gold, [1.75, y, .5])
+  },
+}

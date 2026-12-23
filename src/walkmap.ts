@@ -517,6 +517,14 @@ export const cityStops = {
   'cu-che': { x: -81.9, z: 21.7, bounds: around(-81.9, 21.7, 1.9, 0.7) },
 }
 export type CityStop = keyof typeof cityStops
+
+// Where the map walks a visitor to. For the cemetery that is the city end of its
+// footbridge: going in is left to them.
+export function cityArrival(stop: CityStop): Point {
+  return stop === 'nghia-trang' ? cemeteryBridgeFoot : cityStops[stop]
+}
+// On the island or its bridge already, so there is nowhere left to walk them.
+export const atCemetery = ({ x, z }: Point): boolean => inRect(x, z, cemeteryStopZone)
 // Bin's rendered patrol (city.ts pathWalker) stays inside his interaction
 // bounds so the talk pill matches the figure on screen.
 export const binPatrol = { x0: -150.4, z0: 19, x1: -147.8, z1: 17 }

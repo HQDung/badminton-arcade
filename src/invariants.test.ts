@@ -107,7 +107,7 @@ import {
   areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
 } from './adventure'
 import { createFishingStore } from './fishingSave'
-import { cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
+import { cityArrival, cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
 import type { CityStop } from './walkmap'
 
 // Same LCG family as makeFeeds, so every seeded run is reproducible.
@@ -3382,7 +3382,9 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
       expect(row.distance).toBeGreaterThanOrEqual(0)
       expect(row.mark).toBe(marks[row.stop])
       expect(row.walkPast).toBe(walkPastStops.includes(row.stop))
-      expect(cityMapDistance({ x: row.x + 3, z: row.z + 4 }, row.stop)).toBe(5)
+      // Measured to where the map walks a visitor, which for the cemetery is its bridge.
+      const end = cityArrival(row.stop)
+      expect(cityMapDistance({ x: end.x + 3, z: end.z + 4 }, row.stop)).toBe(5)
     }
     expect(cityMapDistance({ x: 0, z: 0 }, 'pho')).toBe(Math.round(Math.hypot(cityStops.pho.x, cityStops.pho.z)))
     expect(cityMapDistance({ x: cityStops.pho.x, z: cityStops.pho.z }, 'pho')).toBe(0)

@@ -126,6 +126,10 @@ Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài s�
 - [kart-racers.forma](../src/assets/race/forma/kart-racers.forma) → [spec](../src/assets/race/kart-racers.json) → [kart-racers.glb](../src/assets/race/kart-racers.glb): 205.940 byte, 3.774 tam giác, 11 vật liệu, 8 ô trên lưới 4×4 (`chairFrame`, `chairWheel`, `elderCap`, `elderNonLa`, `elderBun`, `elderBeret`, `elderBandana`, `elderScarf`).
 - `src/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.
 
+### Bản đồ thành phố · Vật thể 3D
+
+Ngày 23/12/2026, dựng nội bộ bằng Babylon.js, không dùng tài sản ngoài. 13 ảnh WebP 192 × 192 ở `src/assets/map/`, tổng 74.418 byte, mỗi nơi trên bản đồ một ảnh, cùng góc máy và ánh sáng. Nguồn và cách vẽ lại: [scripts/map-items](../scripts/map-items/README.md).
+
 ### Đảo nghĩa trang · Đi dạo và bị hù
 
 Ngày 22/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài. Sáu con ma của đảo nghĩa trang; bố cục khối dùng chung ở `src/cemeteryGhostParts.ts`. Trong file Forma và GLB, mỗi nhóm cử động đặt cách nhau 2,5 m theo trục x để phép hợp khối không nuốt mặt; khi nạp game ghép lại.

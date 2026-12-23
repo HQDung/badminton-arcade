@@ -1,7 +1,7 @@
 // Pure data for the "Bình Minh City" map in the Menu sheet: the 21 city
 // stops in six fixed groups, straight-line distances from the player and
 // the quest marker (✓ done / ▶ current) for each stop. No DOM or Babylon.
-import { cityStops, cityZones, type CityStop, type CityZone, type Point } from './walkmap'
+import { atCemetery, cityArrival, cityStops, cityZones, type CityStop, type CityZone, type Point } from './walkmap'
 import { questSteps, type QuestState } from './cityGame'
 
 export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'sport'
@@ -35,7 +35,8 @@ export type CityMapRow = {
 export type CityMapGroup = { id: CityMapGroupId; rows: CityMapRow[] }
 
 export function cityMapDistance(from: Point, stop: CityStop): number {
-  const to = cityStops[stop]
+  if (stop === 'nghia-trang' && atCemetery(from)) return 0
+  const to = cityArrival(stop)
   return Math.round(Math.hypot(from.x - to.x, from.z - to.z))
 }
 

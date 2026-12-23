@@ -577,7 +577,7 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     expect(line?.getAttribute('points')).toBe('0.0,32.0 -12.0,30.0 -35.0,30.0 -41.0,26.0')
   })
 
-  it('names every place on the city atlas and walks to the one picked', async () => {
+  it('names only the place picked on the city atlas, and walks to it', async () => {
     const onGo = vi.fn()
     const onShip = vi.fn()
     root = createRoot(container)
@@ -587,7 +587,8 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
           onGo={onGo} onCourt={vi.fn()} onShip={onShip} onFish={vi.fn()} text={text} />,
       )
     })
-    expect(container.querySelectorAll('.city-atlas-name')).toHaveLength(container.querySelectorAll('.city-atlas-place').length)
+    expect(container.querySelectorAll('.city-atlas-name')).toHaveLength(1)
+    for (const place of container.querySelectorAll('.city-atlas-place')) expect(place.getAttribute('aria-label')).toBeTruthy()
     const tap = (selector: string) => act(async () => {
       container.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })

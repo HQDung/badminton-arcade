@@ -57,7 +57,7 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 - **Lot 14 is reserved for the concert stage** (PR 73): column B, row N2, `x -102.6..-74.6`, `z 55.2..71.4`, centre `(-88.6, 63.3)`, front facing south. No other feature may use it.
 - **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
 - **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
-- **Show it on both maps:** add the place to `src/cityPlaces.ts` and `src/cityPlaceArt.ts` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).
+- **Show it on both maps:** add the place and its lane to `src/cityPlaces.ts`, its colour to `src/cityPlaceArt.ts`, and a 3D item from `scripts/map-items` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).
 - **Resolving conflicts:** the layout on `main` wins. A branch cut before the grid still has old coordinates; move its feature to a lot even where Git reports no conflict. Do not bring back the removed stage (`san-khau`), sports corner (`the-thao`), vegetable garden (`vuon-rau`), market (`cho`) or food street (`am-thuc`), nor their stops, solids or tests.
 - **For PR 73:** the stage was centred on `(-97, 38.58)`, now free lots 6 and 7. `concertSolids` and `concertAudience` hold hard-coded coordinates, so they must move with `concertStageAnchor`. Drop that branch's changes to the market and food street.
 
