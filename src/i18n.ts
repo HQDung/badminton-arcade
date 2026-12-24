@@ -10,6 +10,7 @@ import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
 import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
+import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en'
 
 export type Locale = 'en' | 'vi'
 export type Side = 'left' | 'right'
@@ -45,7 +46,7 @@ export type NpcCopy = { name: string; lines: readonly [string, string]; action?:
 export type PhoCopy = { name: string; gossip: string }
 
 const en = {
-  catchPopup: { record: 'New record', cm: 'cm', kg: 'kg' },
+  catchPopup: catchPopupEn,
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   // --- Deferred screens (lazy chunks) --------------------------------------
@@ -911,69 +912,7 @@ const en = {
   },
 
   // --- Endless Abyss -------------------------------------------------------
-  endless: {
-    title: 'Endless Abyss',
-    lockedCta: 'Clear 120 to unlock',
-    lockedHint: 'Clear Stage 120 with at least 1★ to unlock Endless Abyss.',
-    thisWeek: 'This week',
-    weekLabel: (week: string) => `Week ${week}`,
-    resetAt: (localTime: string) => `Resets ${localTime} (local)`,
-    rulesNote: 'Assist off · No stars',
-    personalBest: 'Personal best',
-    weeklyBest: 'Weekly best',
-    noRecord: '—',
-    bestLine: (score: number, wave: number) => `${score} · W${wave}`,
-    rodHeading: 'Select unlocked rod (locked for run)',
-    lockedRod: 'Locked rod',
-    start: 'Start',
-    close: 'Close',
-    wave: (n: number) => `Wave ${n}`,
-    waveCompact: (n: number) => `W${n}`,
-    score: (n: number | string) => `Score ${n}`,
-    scoreAria: (n: number) => `Score ${n}`,
-    heartsAria: (left: number, max: number) => `${left} of ${max} hearts`,
-    newRecordBadge: 'NEW BEST!',
-    phaseNames: {
-      build: 'Build',
-      peak: 'Peak',
-      ease: 'Ease',
-      rest: 'Rest',
-    },
-    phaseShort: (idx: number, total: number) => `${idx}/${total}`,
-    restCountdown: (sec: string) => `Rest · ${sec}s`,
-    restNext: (region: string, boss: string) => `Next: ${region} · ${boss}`,
-    recoverChoice: 'Recover +1',
-    refillChoice: 'Refill',
-    fullChoice: 'Full',
-    transitioning: 'Next phase…',
-    resumingIn: (sec: number) => `Resuming in ${sec}s…`,
-    liftFinger: 'Release touch to cast',
-    phaseCleared: (pts: number) => `Phase clear +${pts}`,
-    phaseFailedHeart: 'Missed goal · −1 ♥',
-    pause: 'Paused',
-    weekCodeLabel: 'Week code',
-    endRun: 'End run',
-    endRunConfirm: 'Confirm end run?',
-    endRunCancel: 'Keep playing',
-    continueBtn: 'Continue',
-    runOver: 'Run over',
-    waveReached: 'Wave reached',
-    wavesCompleted: 'Full 3-phase waves',
-    bossesDefeated: 'Bosses defeated',
-    stopReasonLabel: 'Reason',
-    stopReasons: {
-      hearts: 'Out of hearts',
-      ended: 'Ended run',
-    },
-    rodUsed: 'Rod',
-    newBadge: 'New!',
-    notSaved: 'Not saved',
-    retrySave: 'Retry save',
-    retry: 'Retry',
-    changeRod: 'Change rod',
-    home: 'Home',
-    weekRolledOver: 'A new week started. Confirm setup for the new week.',
-  },
+  endless: endlessEn,
 
   // --- GTA V shell HUD, map, wheel, and stingers ---------------------------
   gta: {

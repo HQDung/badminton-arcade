@@ -16,7 +16,7 @@ async function createAuditVite() {
     logLevel: 'silent',
     optimizeDeps: { noDiscovery: true },
   })
-  const mod = await vite.ssrLoadModule('/src/difficultyAudit.ts')
+  const mod = await vite.ssrLoadModule('/src/games/sunset-catch/testing/difficultyAudit.ts')
   return { vite, mod }
 }
 

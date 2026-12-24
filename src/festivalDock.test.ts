@@ -1,7 +1,6 @@
-import { fishingStore, webStorage } from './fishingSave'
+import { fishingStore, recordsEvent, webStorage } from './games/sunset-catch'
 import { buildAquarium } from './aquarium'
 import { makeGeometry } from './geometry'
-import { recordsEvent } from './fishing'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
