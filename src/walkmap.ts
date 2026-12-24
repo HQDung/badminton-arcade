@@ -1,6 +1,11 @@
 // Pure walking rules for the lobby: where the player may stand, what blocks them, and how far the camera may back off.
+import {
+  enterLand, groundY, landRoute, leaveLand, onSafari, safariBoomX, safariBooth, safariBridge, safariCityFoot, safariDesk, safariGateX, safariIsland,
+  safariLanding, safariMiddleZ, safariOpen, settleOnLand, stepOnLand,
+} from './safariLand'
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
+import { concertSolids } from './concertLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
@@ -515,6 +520,8 @@ export const cityStops = {
   'cu-an': { x: -92.2, z: 17.2, bounds: around(-92.2, 17.2, 2.0, 0.9) },
   'cu-tap': { x: -93.1, z: 22.3, bounds: around(-93.1, 22.3, 2.4, 1.5) },
   'cu-che': { x: -81.9, z: 21.7, bounds: around(-81.9, 21.7, 1.9, 0.7) },
+  // The safari's landing over the water, so nobody walks past the ticket desk to the boom.
+  safari: { ...safariDesk, bounds: { x0: safariLanding.x0 - 1, x1: safariLanding.x1 - 0.8, z0: safariBooth.z + safariBooth.halfZ, z1: safariLanding.z1 } },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -537,7 +544,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   bus: 'home',
   'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
-  'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home',
+  'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
@@ -561,8 +568,8 @@ export const citySolids: Rect[] = [
   ...cityProps.trees.map(({ x, z }) => around(x, z, 0.24, 0.24)),
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
-  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids,
-  parkLake, cityLighthouseSolid, ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
+  cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids,
+  parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,
   ...[...cemeteryBananas, ...cemeteryPalms, ...cemeteryFrangipani].map(({ x, z }) => around(x, z, 0.3, 0.3)),
@@ -636,6 +643,7 @@ export const dockSurfaceY = 0.062
 export const gangwaySlope = (shipDeckY - dockSurfaceY) / (gangwayEndX - gangwayStartX)
 
 export function walkSurfaceY(x: number, z: number) {
+  if (x < safariGateX) return groundY(x, z)
   if (x >= shipDeck.x0 && x <= shipDeck.x1 && z >= shipDeck.z0 && z <= shipDeck.z1) return shipDeckY
   if (x >= shipGangway.x0 && x <= shipGangway.x1 && z >= shipGangway.z0 && z <= shipGangway.z1) {
     return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
@@ -648,7 +656,7 @@ export function walkSurfaceY(x: number, z: number) {
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -794,7 +802,19 @@ export function constrain(point: Point, open: boolean) {
     for (const rect of solids[key]) pushOut(point, rect)
   }
   toRegion(point, regions[key])
+  if (open && point.x < safariGateX) settleOnLand(point)
   return point
+}
+
+// One step from where the walker stands. The safari's hills, water and trunks
+// decide there, since rectangles cannot describe them.
+export function walkStep(from: Point, x: number, z: number, open: boolean): Point {
+  if (!open || !onSafari(from.x, from.z)) return constrain({ x, z }, open)
+  const next = { x: from.x, z: from.z }
+  // Off the landing's east side is the city again.
+  if (x > safariLanding.x1 - 0.4) return constrain({ x, z }, open)
+  stepOnLand(next, x - from.x, z - from.z, false)
+  return next
 }
 
 const courtyardEntry = { x: 0, z: forecourt.z0 + 0.03 }
@@ -804,6 +824,12 @@ const foyerEntry = { x: 0, z: 18.65 }
 const cityPortalOut: Point = { x: -16.3, z: festivalZ }
 const cityPortalIn: Point = { x: -18.6, z: festivalZ }
 const cityStreetMouth: Point = { x: -38.4, z: festivalZ }
+
+// Across the landing and the bridge, which lie on one line; the desk is off it.
+function safariDeckRoute(from: Point, to: Point): Point[] {
+  const line = (x: number): Point => ({ x: clamp(x, safariBridge.x0, safariCityFoot.x), z: safariMiddleZ })
+  return [line(from.x), line(to.x), to]
+}
 
 // Within the district the street, square and garden form one route, so the bridge gets a straight run
 // and the shops, fountain and hedges are avoided as ordinary solids.
@@ -839,6 +865,28 @@ function cityRoute(from: Point, to: Point): Point[] {
     return tail.length ? [...head, turnNorth, cityStreetMouth, ...tail] : []
   }
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
+  // Trips to/from the safari go by the end of the avenue, and over the island by
+  // its own ground.
+  // The fishing pier next to its landing is the city's.
+  const outWest = (point: Point) => point.x < safariGateX || (point.x < safariCityFoot.x && point.z < safariLanding.z1 + 0.8)
+  if (outWest(from) || outWest(to)) {
+    const head = outWest(from) ? [] : cityRoute(from, safariCityFoot)
+    if (!outWest(from) && !head.length) return []
+    const tail = outWest(to) ? [] : cityRoute(safariCityFoot, to)
+    if (!outWest(to) && !tail.length) return []
+    const start = outWest(from) ? from : safariCityFoot
+    const end = outWest(to) ? to : safariCityFoot
+    let middle: Point[]
+    if (start.x < safariGateX && end.x < safariGateX) middle = landRoute(start, end)
+    else if (start.x < safariGateX) {
+      const out = leaveLand(start)
+      middle = out.length ? [...out, ...safariDeckRoute(out[out.length - 1], end)] : []
+    } else if (end.x < safariGateX) {
+      const mouth = { x: safariGateX + 1, z: safariMiddleZ }
+      middle = safariOpen() ? [...safariDeckRoute(start, mouth), ...enterLand(end)] : safariDeckRoute(start, { x: safariBoomX + 0.4, z: safariMiddleZ })
+    } else middle = safariDeckRoute(start, end)
+    return middle.length ? [...head, ...middle, ...tail] : []
+  }
   // Trips to/from the cemetery island chain to the bridge foot on the west
   // land, then straight over the footbridge and through the cemetery gate.
   // The island is inside the routing bounds, but a plain visibility line
@@ -1220,7 +1268,7 @@ export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedF
     }
     const duration = Math.min(remaining, 0.1, left / walkSpeed)
     const step = duration * walkSpeed
-    const next = constrain({ x: at.x + dx / left * step, z: at.z + dz / left * step }, open)
+    const next = walkStep(at, at.x + dx / left * step, at.z + dz / left * step, open)
     const traveled = Math.hypot(next.x - at.x, next.z - at.z)
     at.x = next.x
     at.z = next.z
@@ -1289,6 +1337,15 @@ export function cameraCeiling(x: number, z: number, open: boolean) {
     if (under(interior) || under(doorway)) return nursingHome.lobbyH - 0.35
   }
   return Infinity
+}
+
+// Whether the walker is in a room with a roof over it. The camera then comes
+// closer and stays under the ceiling (`cameraCeiling`), so the room keeps its
+// roof. Every building in `cityEnterables` counts by itself.
+export function inRoofedRoom(x: number, z: number) {
+  const within = (rect: Rect) => x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1
+  for (const { interior, doorway } of cityEnterables) if (within(interior) || within(doorway)) return true
+  return false
 }
 
 // The doorway of the enterable city building whose interior holds the point:

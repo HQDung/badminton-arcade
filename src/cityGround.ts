@@ -1,7 +1,9 @@
 // What lies on the ground of the whole world, seen from above and drawn from
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
+import { concertSolids } from './concertLayout'
 import { ARENA } from './grandPrix'
+import { creekLines, habitatOutline, habitats, lakeLine, roadLine, safariBridge, safariLake, safariLanding, safariOutline, safariPier } from './safariLand'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import {
   aisleEndZ, cemeteryBamboo, cemeteryBanyan, cemeteryBridge, cemeteryGateX, cemeteryGraves, cemeteryHallSolid,
@@ -13,7 +15,9 @@ import {
 export type GroundKind =
   | 'street' | 'beach' | 'play' | 'shopping' | 'care' | 'living' | 'seaside' | 'free' | 'paving' | 'grass' | 'water' | 'deck' | 'night' | 'nightWalk' | 'thicket'
   | 'arena' | 'stands' | 'building' | 'home' | 'house' | 'roof' | 'shop' | 'ship' | 'stone'
-export type Ground = { kind: GroundKind; shape: readonly Point[] }
+  | 'safari' | 'habitat' | 'creek' | 'track'
+// A habitat brings its own colour.
+export type Ground = { kind: GroundKind; shape: readonly Point[]; color?: string }
 
 const box = ({ x0, x1, z0, z1 }: Rect): Point[] => [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]
 const around = (x: number, z: number, hx: number, hz: number) => box({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz })
@@ -30,6 +34,29 @@ const stadium: Point[] = [
 ]
 const { x0, x1, z0, z1 } = shipDeck
 const bow = (x0 + x1) / 2
+
+// The safari's road, as one ribbon: out along one side and back along the other.
+const lap = roadLine(9)
+const side = (off: number) => lap.map((p, i): Point => {
+  const a = lap[(i + lap.length - 1) % lap.length]
+  const b = lap[(i + 1) % lap.length]
+  const long = Math.hypot(b.x - a.x, b.z - a.z)
+  return { x: p.x - (b.z - a.z) / long * off, z: p.z + (b.x - a.x) / long * off }
+})
+const spur = lakeLine(9)
+const spurSide = (off: number) => spur.map(({ x, z }): Point => ({ x, z: z + off }))
+const [outer, inner] = [side(3.6), side(-3.6)]
+
+// A creek as a ribbon, from its spring to its mouth.
+const river = (line: readonly Point[]): Point[] => {
+  const bank = (off: number) => line.map((p, i): Point => {
+    const a = line[Math.max(0, i - 1)]
+    const b = line[Math.min(line.length - 1, i + 1)]
+    const long = Math.hypot(b.x - a.x, b.z - a.z)
+    return { x: p.x - (b.z - a.z) / long * off, z: p.z + (b.x - a.x) / long * off }
+  })
+  return [...bank(2.2), ...bank(-2.2).reverse()]
+}
 
 const areaKind = { play: 'play', shop: 'shopping', care: 'care', home: 'living', sea: 'seaside' } as const
 
@@ -50,7 +77,7 @@ export const cityGround: readonly Ground[] = [
   ...of('arena', oval(ARENA.x, ARENA.z, ARENA.floorRx, ARENA.floorRz)),
   ...of('deck', box(cityBridge), box(festivalWalk), box(festivalPier), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
-  ...of('building', stadium),
+  ...of('building', stadium, ...concertSolids.map(box)),
   ...of('home', box(nursingHome)),
   ...of('shop', ...cityBuildings.map(box)),
   ...of('house', ...houseSolids.map(box)),
@@ -62,4 +89,10 @@ export const cityGround: readonly Ground[] = [
   ...of('thicket', box(cemeteryBamboo), oval(cemeteryBanyan.x, cemeteryBanyan.z, 5, 5), oval(cemeterySpots.grove.x, cemeterySpots.grove.z, 7, 7)),
   ...of('roof', box(cemeteryHallSolid), around(cemeterySpots.pavilion.x, cemeterySpots.pavilion.z, 3, 2.4), around(cemeterySpots.bell.x, cemeterySpots.bell.z, 2.4, 2.4)),
   ...of('deck', box(cemeteryBridge)),
+  ...of('safari', safariOutline()),
+  ...habitats.map(({ id, color }): Ground => ({ kind: 'habitat', shape: habitatOutline(id), color })),
+  ...of('creek', ...creekLines(9).map(river)),
+  ...of('water', oval(safariLake.x, safariLake.z, safariLake.rx, safariLake.rz)),
+  ...of('track', [...outer, outer[0], inner[0], ...[...inner].reverse()], [...spurSide(2.6), ...spurSide(-2.6).reverse()]),
+  ...of('deck', box(safariBridge), box(safariLanding), box({ x0: safariPier.x0, x1: safariPier.x1, z0: safariPier.z - 1.5, z1: safariPier.z + 1.5 })),
 ]

@@ -7,8 +7,8 @@ describe('Bình Minh City map', () => {
   it('lists every city stop once, in the fixed six-group order', () => {
     expect(cityMapGroups.map((g) => g.id)).toEqual(['food', 'shop', 'play', 'nature', 'home', 'sport'])
     const listed = cityMapGroups.flatMap((g) => g.stops)
-    expect(listed).toHaveLength(19)
-    expect(new Set(listed).size).toBe(19)
+    expect(listed).toHaveLength(20)
+    expect(new Set(listed).size).toBe(20)
     expect([...listed].sort()).toEqual((Object.keys(cityStops) as CityStop[]).sort())
   })
 
@@ -16,7 +16,7 @@ describe('Bình Minh City map', () => {
     expect(cityMapGroups[0].stops).toEqual(['pho', 'chi-che', 'cu-an'])
     expect(cityMapGroups[1].stops).toEqual(['grocery'])
     expect(cityMapGroups[2].stops).toEqual(['square', 'bin', 'ong-tu'])
-    expect(cityMapGroups[3].stops).toEqual(['garden', 'park', 'nghia-trang'])
+    expect(cityMapGroups[3].stops).toEqual(['garden', 'park', 'nghia-trang', 'safari'])
     expect(cityMapGroups[4].stops).toEqual(['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'])
     expect(cityMapGroups[5].stops).toEqual(['race', 'cu-tap'])
   })

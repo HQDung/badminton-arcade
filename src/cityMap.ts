@@ -12,7 +12,7 @@ export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityS
   { id: 'food', stops: ['pho', 'chi-che', 'cu-an'] },
   { id: 'shop', stops: ['grocery'] },
   { id: 'play', stops: ['square', 'bin', 'ong-tu'] },
-  { id: 'nature', stops: ['garden', 'park', 'nghia-trang'] },
+  { id: 'nature', stops: ['garden', 'park', 'nghia-trang', 'safari'] },
   { id: 'home', stops: ['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'] },
   { id: 'sport', stops: ['race', 'cu-tap'] },
 ]

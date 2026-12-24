@@ -1,0 +1,31 @@
+# Safari "vooc": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_8d9095_0 = box(0.36,0.48,0.44) | bevel(all, 0.104) | move(0,0,0.62)
+body_8d9095 = body_8d9095_0
+  | mat("body #8d9095", color=(0.553,0.565,0.584), metallic=0, roughness=0.9)
+body_e9b27a_0 = box(0.36,0.28,0.36) | bevel(all, 0.101) | move(0,-0.33,0.73)
+body_e9b27a = body_e9b27a_0
+  | mat("body #e9b27a", color=(0.914,0.698,0.478), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.039,0.065) | bevel(all, 0.014) | move(-0.18,-0.394,0.784)
+body_1d1712_1 = box(0.05,0.039,0.065) | bevel(all, 0.014) | move(0.18,-0.394,0.784)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_3a3738_0 = box(0.101,0.07,0.126) | bevel(all, 0.025) | move(-0.151,-0.26,0.946)
+body_3a3738_1 = box(0.101,0.07,0.126) | bevel(all, 0.025) | move(0.151,-0.26,0.946)
+body_3a3738_2 = box(0.38,0.26,0.12) | bevel(all, 0.043) | move(0,-0.3,1.13)
+body_3a3738 = body_3a3738_0 | add(body_3a3738_1) | add(body_3a3738_2)
+  | mat("body #3a3738", color=(0.227,0.216,0.22), metallic=0, roughness=0.9)
+body_f7f4ea_0 = box(0.3,0.1,0.16) | bevel(all, 0.036) | move(0,-0.5,0.86)
+body_f7f4ea_1 = box(0.07,0.07,0.95) | bevel(all, 0.025) | rot(28.648,0,0) | move(0,0.4,0.9)
+body_f7f4ea = body_f7f4ea_0 | add(body_f7f4ea_1)
+  | mat("body #f7f4ea", color=(0.969,0.957,0.918), metallic=0, roughness=0.9)
+one_a8432c_0 = box(0.13,0.13,0.4) | bevel(all, 0.047) | move(11.885,0.175,0.2)
+one_a8432c_1 = box(0.13,0.13,0.4) | bevel(all, 0.047) | move(12.115,-0.175,0.2)
+one_a8432c = one_a8432c_0 | add(one_a8432c_1)
+  | mat("one #a8432c", color=(0.659,0.263,0.173), metallic=0, roughness=0.9)
+two_a8432c_0 = box(0.13,0.13,0.4) | bevel(all, 0.047) | move(23.885,-0.175,0.2)
+two_a8432c_1 = box(0.13,0.13,0.4) | bevel(all, 0.047) | move(24.115,0.175,0.2)
+two_a8432c = two_a8432c_0 | add(two_a8432c_1)
+  | mat("two #a8432c", color=(0.659,0.263,0.173), metallic=0, roughness=0.9)
+model = body_8d9095 | add(body_e9b27a) | add(body_1d1712) | add(body_3a3738) | add(body_f7f4ea) | add(one_a8432c) | add(two_a8432c)

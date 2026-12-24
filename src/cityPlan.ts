@@ -44,18 +44,18 @@ const free = [
   ...lots('A', 'S1', 'shop', 4, 2), ...lots('A', 'S2', 'shop', 3),
   ...lots('B', 'N1', 'play', 2), ...lots('B', 'S2', 'care', 2),
   ...lots('C', 'S1', 'home', 2), ...lots('C', 'S2', 'home', 2),
-  // Kept clear for the concert stage.
-  ...lots('B', 'N2', 'play', 1),
 ].map((lot, i): CityLot => ({ ...lot, free: i + 1 }))
 
 const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
 )
 export const cityBeach: Rect = block('D', 'N1')
+export const concertLot: Rect = block('B', 'N2')
 export const cityLots: readonly CityLot[] = [
   { rect: strip(-67.6, -37.5, 33.2, 76.8), area: 'play' },
   { rect: strip(-52.9, -37.5, 12.6, 25.6), area: 'shop' },
   { rect: block('B', 'S1'), area: 'care' },
+  { rect: concertLot, area: 'play' },
   { rect: block('C', 'N2'), area: 'home' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
   ...free,

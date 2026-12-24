@@ -51,6 +51,12 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 - Rigid block character arms (Zinnia, Kiki, Bruno, procedural athletes): **never stretch `arm.scaling.y`**; rotate the shoulder cleanly and lean torso if needed (verified by `src/stroke.test.ts`).
 - Every lazily loaded 3D asset (`.glb`, `.glb.gz`, Forma stall/architecture modules, Plumberry characters) **must keep a procedural Babylon fallback** so the game still works if an asset is missing or slow to load.
 
+### See-Through Scenery & Camera (one rule for every object)
+- **Whatever stands between the camera and the walker turns see-through as a whole**, together with everything attached to it: banner, sign, lamp, flags, awning. This is one shared effect (`src/seeThrough.ts`, `src/seeThrough.hot.ts`, `src/sceneObjects.ts`); never write a special case for a single gate or building.
+- **New static scenery in the lobby scene must join it:** blocks merged in `walkway.ts`/`city.ts`, props in `clubProps.ts` and modules loaded by `loadStaticModules` join by themselves; anything else calls `adoptThings(scene, meshes)` before it is first drawn.
+- **Gates, walls and canopies never move the camera.** The angle and distance stay as the player set them.
+- **Rooms with a roof keep their roof.** In every building of `cityEnterables` (`inRoofedRoom`) the camera comes closer and stays under the ceiling, while the walls around still turn see-through. Add new rooms to `cityEnterables`; do not write a camera rule for one room.
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.

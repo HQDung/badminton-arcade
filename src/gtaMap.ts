@@ -1,6 +1,7 @@
 // Pure 2D north-up projection and district lookup for the GTA V radar,
 // full interactive Binh Minh City pause map, and Grand Prix track radar.
 // Zero DOM, React, or Babylon imports.
+import { safariGateX, safariMiddleZ } from './safariLand'
 import { grandPrixPath, pointAt, trackLength } from './grandPrix'
 import {
   cityPlayground,
@@ -261,10 +262,13 @@ export function trimCityGpsRoute(
  * for that goal while the player stays within `maxOffRouteM` of the polyline.
  */
 export function resolveCityGpsRoute(
-  from: Point,
+  start: Point,
   to: Point,
   maxOffRouteM = GPS_OFF_ROUTE_THRESHOLD_M,
 ): Point[] {
+  // From the safari every way into the city starts at the bridge. Searching from
+  // the visitor instead would halt the game again every few metres of their drive.
+  const from = start.x < safariGateX ? { x: safariGateX + 1, z: safariMiddleZ } : start
   // Close range: draw the hop only when it is itself walkable, so an arrival
   // next to furniture (Bà Sáu's bench, the bus shelter) shows no line into it.
   if (Math.hypot(from.x - to.x, from.z - to.z) < 0.75) {

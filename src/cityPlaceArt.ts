@@ -5,7 +5,7 @@ import type { PlaceId } from './cityPlaces'
 export const placeInk: Record<PlaceId, string> = {
   court: '#1f8f76', ship: '#2f6fa8', fish: '#2f6fa8', bus: '#5d6b7d', square: '#5d6b7d',
   race: '#e0573f', pho: '#d98a1f', grocery: '#d98a1f', nursing: '#8661c4', 'khu-dan-cu': '#4a72c4',
-  garden: '#3f9150', park: '#3f9150', 'nghia-trang': '#24453b',
+  garden: '#3f9150', park: '#3f9150', 'nghia-trang': '#24453b', safari: '#c4512d',
 }
 
 const pictures = import.meta.glob<string>('./assets/map/*.webp', { eager: true, query: '?url', import: 'default' })

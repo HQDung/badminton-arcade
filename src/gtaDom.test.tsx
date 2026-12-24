@@ -605,5 +605,11 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     await tap('[data-place="ship"]')
     await tap('.city-atlas-go')
     expect(onShip).toHaveBeenCalledTimes(1)
+    // The whole world: the places that would pile up go.
+    await tap('.city-atlas-zoom button')
+    expect(container.querySelectorAll('.city-atlas-animal').length).toBeGreaterThan(14)
+    expect(container.querySelectorAll('.city-atlas-place').length).toBeLessThan(5)
+    await tap('.city-atlas-zoom button')
+    expect(container.querySelectorAll('.city-atlas-place').length).toBeGreaterThan(12)
   })
 })

@@ -31,6 +31,7 @@ import { RegisterThinInstanceMesh } from '@babylonjs/core/Meshes/thinInstanceMes
 import type { Scene } from '@babylonjs/core/scene'
 import { makeCourtyard, type StallFallback } from './courtyard'
 import { makeCity } from './city'
+import { makeConcertStage } from './concertStage'
 import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
@@ -44,13 +45,15 @@ import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { makeBlockAtlas } from './blockAtlas'
 import { attachBlockMaterial } from './blockMaterial'
+import { adoptThings, dimGlow, setGhostMaker } from './seeThrough'
+import { blockBounds, groupBlocks } from './sceneObjects'
 import type { ShaderFx } from './perf'
 import { stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, cityEnterables, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -72,6 +75,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const blockAtlas = makeBlockAtlas(scene)
   attachBlockMaterial(solid, blockAtlas)
   const glow = paint('walkway glow', '#ffffff', 1)
+  setGhostMaker(solid, () => {
+    const ghost = paint('walkway see-through', '#ffffff')
+    attachBlockMaterial(ghost, blockAtlas)
+    return ghost
+  })
   const fillers: Mesh[] = []
   const lamps: Mesh[] = []
   const props = new TransformNode('club decorations', scene)
@@ -597,6 +605,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
     (alpha) => { oceanMat.alpha = alpha },
     fillers)
+  const concert = makeConcertStage(scene, geometry)
+  scene.onDisposeObservable.addOnce(() => concert.dispose())
 
   // Foyer furniture.
   for (const column of scenery.columns) {
@@ -913,6 +923,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     part.setVerticesData(VertexBuffer.UV2Kind, uv)
   }
   const raceTrim = merge(city.raceTrim, solid)
+  // Lamp heads, lit windows and signs belong to the posts and houses they sit on.
+  const things = groupBlocks(blockBounds([...fillers, ...lamps, ...city.windows, ...city.signs, ...courtyard.villageWindows]),
+    undefined, cityEnterables.map(({ outer }) => outer))
   const fillersMerged = merge(fillers, solid)
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
@@ -983,6 +996,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
     result.set(emissive.r * factor, emissive.g * factor, emissive.b * factor, 1)
   }
+  dimGlow(scene, glowLayer, [lanternMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged],
+    (mesh, result) => glowLayer.customEmissiveColorSelector(mesh, mesh.subMeshes[0], mesh.material!, result))
 
   const lite: Mesh[] = []
 
@@ -1368,6 +1383,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) shadowGen.addShadowCaster(mesh, false)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
+  adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
+  for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
+  for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)
 
   // Mirror the scenery. The water material handles the sun glint at every quality level.
@@ -1498,6 +1516,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     props.setEnabled(enabled)
     courtyard.demo.setEnabled(enabled)
     for (const { root } of visitorNodes) root.setEnabled(enabled)
+    concert.setEnabled(enabled)
+    concert.setLite(reduced)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
     blobShadowMesh.setEnabled(enabled)
@@ -1518,7 +1538,30 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
   apply()
+  // Far in the west the sky would run into the safari island, so it goes along with
+  // the walker (`share` 1) instead of standing over the club (0).
+  let skyAt = 0
+  let skyX = 0
+  let skyZ = 0
+  function followSky(x: number, z: number, share: number, hidden: boolean) {
+    skyDome.mesh.setEnabled(enabled && !hidden)
+    sunMesh.setEnabled(enabled && !hidden)
+    if (!share && !skyAt) return
+    if (share === skyAt && Math.hypot(x - skyX, z - skyZ) < 0.01) return
+    skyAt = share
+    skyX = x
+    skyZ = z
+    for (const mesh of [skyDome.mesh, skyDome.stars]) {
+      mesh.unfreezeWorldMatrix()
+      mesh.position.set(x * share, 0, z * share)
+      if (mesh === skyDome.mesh) mesh.scaling.setAll(1 + 0.75 * share)
+      mesh.freezeWorldMatrix()
+    }
+  }
+
   return {
+    followSky,
+    oceanMat,
     get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,
@@ -1588,6 +1631,12 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
         await loadEntryModules(scene, stallModules[stall], onLoaded, props)
         if (!scene.isDisposed) relight()
       }
+    },
+    animateConcert(now: number, x: number, z: number, still: boolean) {
+      return concert.update(now, x, z, still)
+    },
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concert.setShowMode(mode)
     },
     animateCemetery(now: number, x: number, z: number, still: boolean) {
       return city.animateCemetery(now, x, z, still)
