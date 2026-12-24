@@ -18,10 +18,9 @@ export function makeTouch(swipes: boolean): Touch {
   let finger: number | null = null
   let held = false
   let swiped = false
-  let startX = 0
-  let startY = 0
   let startAt = 0
-  let anchorAt = 0
+  // Where the finger has been: the last place before the window, and those within it.
+  let trail: { x: number; y: number; at: number }[] = []
   function release() {
     finger = null
     held = false
@@ -32,23 +31,18 @@ export function makeTouch(swipes: boolean): Touch {
       if (finger !== null) return
       finger = id
       swiped = false
-      startX = x
-      startY = y
-      startAt = anchorAt = at
+      startAt = at
+      trail = [{ x, y, at }]
       held = !swipes
     },
     move(id, x, y, at) {
       if (!swipes || id !== finger || swiped) return null
       // Measured over the last moments only: a flick counts even out of a hold,
       // while a finger that slowly drifts goes on holding.
-      if (at - anchorAt > swipeMs) {
-        startX = x
-        startY = y
-        anchorAt = at
-        return null
-      }
-      const dx = x - startX
-      const dy = y - startY
+      while (trail.length > 1 && trail[1].at <= at - swipeMs) trail.shift()
+      const dx = x - trail[0].x
+      const dy = y - trail[0].y
+      trail.push({ x, y, at })
       if (Math.hypot(dx, dy) <= swipePx) return null
       swiped = true
       held = false

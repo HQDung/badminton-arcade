@@ -97,7 +97,8 @@ export function makeCues(play: (event: FilmSetSound) => void) {
       over = true
       return
     }
-    over = false
+    // A new round counts its looks afresh, as its picture does.
+    if (over) { over = false; looks = 0; phase = 'away' }
     const now = state.watch.phase
     if (now !== phase) {
       if (now === 'warn') play(round === 'classroom' ? 'chalkStop' : 'keys')

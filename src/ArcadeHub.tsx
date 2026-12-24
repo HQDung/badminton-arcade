@@ -233,7 +233,7 @@ export function useArcadeHub({
         e.ctrlKey ||
         e.metaKey ||
         e.target instanceof HTMLInputElement ||
-        document.querySelector('dialog[open], main [role="dialog"]')
+        document.querySelector('dialog[open], main [role="dialog"], .film-set')
       )
         return
       const key = mapped(keys, 'City', e.code)

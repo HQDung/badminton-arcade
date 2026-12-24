@@ -177,6 +177,15 @@ describe('the film set screen', () => {
     expect(stage.dispose).toHaveBeenCalledTimes(1)
   })
 
+  it('lets the space bar press the close button when that has the focus', async () => {
+    await toClassroom()
+    const event = new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true })
+    await act(async () => { container.querySelector('button')!.dispatchEvent(event) })
+    await frame()
+    expect(event.defaultPrevented).toBe(false)
+    expect(room().asleep).toBe(false)
+  })
+
   it('goes back to town when the phone cannot draw it', async () => {
     stage.fail = true
     await open()

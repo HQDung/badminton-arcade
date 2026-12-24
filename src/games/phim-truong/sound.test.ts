@@ -48,6 +48,24 @@ describe('the sounds of the show', () => {
     expect(heard.filter((event) => event === 'sneeze')).toHaveLength(2)
   })
 
+  it('counts the looks afresh in every round, as the picture does', () => {
+    const heard: FilmSetSound[] = []
+    const cue = makeCues((event) => heard.push(event))
+    const state = makeMuseum(1)
+    const looks = (count: number) => {
+      for (let look = 0; look < count; look++) for (const phase of ['away', 'look'] as const) {
+        state.watch.phase = phase
+        for (let t = 0; t < 1000; t += 50) cue('museum', state, 50)
+      }
+    }
+    looks(2)
+    cue('museum', { ...state, status: 'caught' }, 50)
+    looks(2)
+    expect(heard).not.toContain('sneeze')
+    looks(1)
+    expect(heard).toContain('sneeze')
+  })
+
   it('tells a drop and the end of a round once each', () => {
     for (const [status, sound] of [['won', 'win'], ['caught', 'caught'], ['late', 'caught']] as const) {
       const heard: FilmSetSound[] = []

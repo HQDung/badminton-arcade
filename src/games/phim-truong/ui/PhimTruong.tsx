@@ -162,6 +162,7 @@ export default function PhimTruong({ text, reduced, look, onReward, onSound, onC
         event.preventDefault()
         calls.current.onClose()
       } else if (event.code === 'Space') {
+        if (event.target instanceof HTMLButtonElement) return
         event.preventDefault()
         if (!event.repeat) press(spaceBar, 0, 0, event.timeStamp)
       } else if (arrows[event.code]) {

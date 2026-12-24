@@ -22,7 +22,7 @@ export const passageMs: Record<PassageId, number> = { intro: 3800, pit: 2400, en
 
 export type Guest = { node: TransformNode; x: number; y: number; z: number; beat: number }
 export type Piece = { mesh: InstancedMesh; x: number; y: number; z: number; spin: number }
-export type PassageParts = { impostor: Impostor; guests: readonly Guest[]; pieces: readonly Piece[]; door: TransformNode; last: number }
+export type PassageParts = { impostor: Impostor; guests: readonly Guest[]; pieces: readonly Piece[] }
 
 const party = ['#e5533d', '#f2c14e', '#4fae7a', '#4f86c6', '#f28ca6']
 // The same scatter every time.
@@ -81,11 +81,9 @@ export function buildPassage(engine: AbstractEngine, id: PassageId, look: Appear
   const impostor = makeImpostor(scene, blocks, look)
   let guests: Guest[] = []
   let pieces: Piece[] = []
-  let door = impostor.root
   if (id === 'intro') {
     blocks.prop('street', null, [...ground('#c9a78c', '#bd9a80'), ['#c25f56', 0, 3, 2.1, 12, 6, 0.2], ['#9b4748', 0, 0.35, 1.98, 12, 0.7, 0.1], ['#f4d9b0', 0, 5.4, 1.98, 12, 0.2, 0.14]])
-    door = blocks.prop('studio door', null, studio.studioDoor, 'studioDoor')
-    door.position.z = 1.9
+    blocks.prop('studio door', null, studio.studioDoor, 'studioDoor').position.z = 1.9
     guests = [standing(0, 1.9, 0.7), standing(1, 2.7, 0.7), standing(2, 3.5, 0.7)]
     impostor.wear(0, true)
     impostor.cap.setEnabled(true)
@@ -116,7 +114,7 @@ export function buildPassage(engine: AbstractEngine, id: PassageId, look: Appear
   void dressProps(blocks, 'studio')
   void dressProps(blocks, 'wardrobe')
 
-  const parts: PassageParts = { impostor, guests, pieces, door, last: 0 }
+  const parts: PassageParts = { impostor, guests, pieces }
   const drawPassage = id === 'intro' ? drawIntro : id === 'pit' ? drawPit : drawEnd
   let from = -1
   return {
@@ -124,7 +122,6 @@ export function buildPassage(engine: AbstractEngine, id: PassageId, look: Appear
     draw(seconds, reduced) {
       if (from < 0) from = seconds
       drawPassage(parts, seconds - from, reduced)
-      parts.last = seconds - from
       scene.render()
     },
     dispose() { scene.dispose() },

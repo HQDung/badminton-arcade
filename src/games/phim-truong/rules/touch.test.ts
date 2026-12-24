@@ -40,7 +40,7 @@ it('takes a flick straight out of a hold, but not a slow drift', () => {
   const touch = makeTouch(true)
   touch.down(1, 0, 0, 0)
   touch.tick(200)
-  for (let at = 250; at <= 1000; at += 50) expect(touch.move(1, at / 10, 0, at)).toBe(null)
+  for (let at = 50; at <= 1000; at += 50) expect(touch.move(1, at / 10, 0, at)).toBe(null)
   expect(touch.held).toBe(true)
   touch.move(1, 101, 0, 1300)
   expect(touch.move(1, 101, -30, 1380)).toBe('up')
@@ -62,5 +62,17 @@ it('names the four ways of a swipe, once each press', () => {
     touch.down(1, 0, 0, 0)
     expect(touch.move(1, x, y, 50)).toBe(pose)
     expect(touch.move(1, x * 2, y * 2, 60)).toBe(null)
+  }
+})
+
+it('never loses a short flick, whenever in a hold it comes', () => {
+  for (let start = 0; start < 600; start += 7) for (const [length, ms] of [[30, 80], [40, 100], [50, 120]]) {
+    const touch = makeTouch(true)
+    touch.down(1, 0, 0, 0)
+    // The thumb trembles, then flicks.
+    for (let at = 8; at < start; at += 8) touch.move(1, at % 3, 0, at)
+    let pose = null
+    for (let t = 8; t <= ms + 8; t += 8) pose ??= touch.move(1, 0, -length * Math.min(1, t / ms), start + t)
+    expect([start, length, pose]).toEqual([start, length, 'up'])
   }
 })

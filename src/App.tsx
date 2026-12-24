@@ -2431,7 +2431,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   return (
     <div ref={gameRoot} className="game-root" data-fullscreen={fullscreen}>
-    <main inert={chrome.overlay === 'fishing' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
+    <main inert={chrome.overlay === 'fishing' || chrome.overlay === 'filmSet' || studioOpen} className="arcade" data-reduced={reduced} data-lobby={walking} data-radar-expanded={radarExpanded || undefined}>
       <h1 className="visually-hidden">{text.brand.name}</h1>
       <div className="visually-hidden" role="status">{phase === 'finished' && !pvp.active && rally
         ? `${newScoreRecord ? text.hud.status.newHighScore : text.hud.status.runOver} ${text.hud.status.points(review?.points ?? rally.points)}${newStreakRecord ? ' ' + text.hud.status.newStreakRecord : ''}${newBruno ? ' ' + text.hud.status.bruno : ''}` : ''}</div>
