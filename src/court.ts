@@ -112,6 +112,7 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
+  setFilmSetOpen: (open: boolean) => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
   nightSound?: (event: GhostSound) => void
   nightAmbience?: (level: number) => void
@@ -1397,9 +1398,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   }
 
   let fishingOpen = false
+  let filmSetOpen = false
   let studioOpen = false
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen || studioOpen) return
+    if (document.hidden || fishingOpen || filmSetOpen || studioOpen) return
     // The game menu freezes the clock and simulation, but keeps drawing the
     // last frame so a fullscreen resize never leaves a blank canvas behind it.
     if (menuPaused) {
@@ -1490,6 +1492,10 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     walkToRace: lobby.walkToRace,
     setFishingOpen(open) {
       fishingOpen = open
+      lobby.stopWalking()
+    },
+    setFilmSetOpen(open) {
+      filmSetOpen = open
       lobby.stopWalking()
     },
     fishingSound: audio.fishing,

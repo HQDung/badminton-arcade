@@ -7,7 +7,7 @@ describe('shell overlay rules', () => {
   it('never lets two overlays own the screen at once', () => {
     const flags = [
       'racePaused', 'raceResult', 'onboard', 'menu', 'wheel', 'wallet', 'stamps', 'club', 'courtMenu', 'pvp',
-      'nursing', 'fishing', 'shop', 'board',
+      'nursing', 'fishing', 'filmSet', 'shop', 'board',
     ] as const
     const combos: ShellState[] = []
     for (let a = 0; a < flags.length; a++) {
@@ -35,6 +35,8 @@ describe('shell overlay rules', () => {
     expect(shellChrome({ ...base, menu: true, arcade: true }).overlay).toBe('menu')
     expect(shellChrome({ ...base, arcade: true, wallet: true }).overlay).toBe('arcade')
     expect(shellChrome({ ...base, wallet: true, nursing: true, board: true }).overlay).toBe('wallet')
+    expect(shellChrome({ ...base, filmSet: true, shop: true }).overlay).toBe('filmSet')
+    expect(shellChrome({ walking: false, filmSet: true }).overlay).toBe(null)
     const mixed = shellChrome({ ...base, board: true, shop: true })
     expect(mixed.requested).toEqual(['shop', 'board'])
     expect(mixed.overlay).toBe('shop')

@@ -33,6 +33,7 @@ import { cityStopHasAction } from './cityStops'
 import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
+import { loadPhimTruong } from './games/phim-truong'
 import { loadSunsetCatch } from './games/sunset-catch'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
@@ -207,6 +208,8 @@ function rallyMessage(state: RallyState, text: Copy) {
 }
 
 const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxel'
+// The film studio has no building in town yet: `?phim-truong` opens it.
+const filmSetPreview = new URLSearchParams(location.search).has('phim-truong')
 
 // Screens the first frame never shows load on demand: the Arcade session,
 // the city UI, the club sheet and Sunset Catch stay out of the entry chunk.
@@ -339,6 +342,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
   fishingOpenRef.current = fishingOpen
+  const [filmSetOpen, setFilmSetOpen] = useState(false)
+  const filmSetOpenRef = useRef(filmSetOpen)
+  filmSetOpenRef.current = filmSetOpen
   const [atStringCounter, setAtStringCounter] = useState(false)
   const [atJuiceCounter, setAtJuiceCounter] = useState(false)
   const [atNursingHome, setAtNursingHome] = useState(false)
@@ -457,7 +463,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
     onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
-      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
+      && !wheelOpen && !walletOpen && !stampsOpen && !clubOpen && !nursingOpen && !fishingOpen && !filmSetOpen && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
@@ -469,6 +475,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     club: clubOpen,
     nursing: nursingOpen,
     fishing: fishingOpen,
+    filmSet: filmSetOpen,
     shop: cityOverlay === 'shop',
     board: cityOverlay === 'board',
   })
@@ -602,7 +609,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         setPhase('walking')
         // The player can move now: fetch the tapped panels in an idle slot.
         warmDeferredScreens()
-        if (catchPreview) {
+        if (filmSetPreview) {
+          game.setFilmSetOpen(true)
+          setFilmSetOpen(true)
+        } else if (catchPreview) {
           setTrip({ id: 'goto', label: text.lobby.fishingSpot, target: fishingSpot })
           game.walkToFishing(arrived => {
             if (!mounted) return
@@ -839,6 +849,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.setFishingOpen(false)
       setFishingOpen(false)
     }
+    if (filmSetOpenRef.current) closeFilmSet()
     if (studioOpenRef.current) {
       controller.current?.setStudioOpen(false)
       setStudioOpen(false)
@@ -2254,6 +2265,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }
 
+  function closeFilmSet() {
+    controller.current?.setFilmSetOpen(false)
+    setFilmSetOpen(false)
+  }
+
   function openStudio() {
     releaseLobbyLook()
     if (trip) cancelTravel()
@@ -3027,6 +3043,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       <LazyChunk load={loadFishing} text={text}>
         {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
           onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} />}
+      </LazyChunk>
+    )}
+    {chrome.overlay === 'filmSet' && (
+      <LazyChunk load={loadPhimTruong} text={text} onDismiss={closeFilmSet}>
+        {(FilmSet) => <FilmSet text={text} reduced={reduced} look={appearance} onReward={earnXu} onClose={closeFilmSet} />}
       </LazyChunk>
     )}
     </div>)

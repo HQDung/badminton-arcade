@@ -857,6 +857,11 @@ export const vi: Copy = {
 
   endless: endlessVi,
 
+  filmSet: {
+    game: 'Phim trường: giữ để ngủ, thả khi thầy quay lại',
+    close: 'Rời phim trường',
+    left: (count: number) => `Còn ${count} thí sinh`,
+  },
   gta: {
     mapTag: 'BĐ',
     trackTag: 'ĐUA',

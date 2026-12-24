@@ -917,6 +917,11 @@ const en = {
   endless: endlessEn,
 
   // --- GTA V shell HUD, map, wheel, and stingers ---------------------------
+  filmSet: {
+    game: 'Film studio: hold to sleep, let go when the teacher turns',
+    close: 'Leave the film studio',
+    left: (count: number) => `${count} contestants left`,
+  },
   gta: {
     mapTag: 'MAP',
     trackTag: 'TRACK',
