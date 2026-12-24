@@ -2,7 +2,7 @@
 // same shares as the ground, so nothing switches at a line. Pure data.
 import { habitatIds, type HabitatId } from './safariLand'
 
-export const weatherIds = ['dust', 'fly', 'sand', 'rain', 'snow', 'ash', 'glow'] as const
+export const weatherIds = ['dust', 'fly', 'sand', 'rain', 'snow', 'ash', 'glow', 'petal'] as const
 export type WeatherId = typeof weatherIds[number]
 
 // Top of the sky, horizon, sunlight, how strong it is, light from the sky, haze,
@@ -10,7 +10,7 @@ export type WeatherId = typeof weatherIds[number]
 type Air = readonly [string, string, string, number, number, number, WeatherId, number]
 const airs: Record<HabitatId, Air> = {
   savan: ['#4f9cc4', '#f6cf9d', '#ffdfae', 1.15, 0.95, 0.0028, 'dust', 0.12],
-  ho: ['#68b4d4', '#ffe0c4', '#ffe9c4', 1.1, 1, 0.0032, 'fly', 0.1],
+  hoa: ['#58b4ea', '#ffe6ee', '#fff2d2', 1.25, 1.05, 0.003, 'petal', 0.35],
   samac: ['#3f98d6', '#ffdc93', '#fff0bd', 1.4, 1, 0.0075, 'sand', 0.9],
   dam: ['#64796c', '#a3b293', '#d5dbae', 0.5, 0.85, 0.019, 'fly', 0.55],
   rung: ['#405a64', '#8aa19c', '#c4d8d0', 0.45, 0.78, 0.0105, 'rain', 1],
@@ -38,6 +38,7 @@ const kinds: Record<WeatherId, readonly [number, number, number, number, number,
   rain: [1.2, -19, 0, 0.03, 0.8, 0.03, '#bcd9e2', 1.1, 0, 17],
   glow: [0.2, 0.25, 0.1, 0.1, 0.1, 0.1, '#7ff5ff', 6, 1.5, 5],
   snow: [1.1, -1.9, 0.5, 0.11, 0.11, 0.11, '#ffffff', 7, 1, 13],
+  petal: [1, -0.9, 0.5, 0.12, 0.03, 0.12, '#ffc4da', 8, 1.4, 13],
   ash: [0.8, -1.1, 0.4, 0.1, 0.03, 0.1, '#d8cfca', 9, 1.3, 13],
 }
 export const weatherStride = 12

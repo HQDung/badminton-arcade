@@ -2,7 +2,7 @@
 // land it crosses: sand ripples, logs over mud, cobbles, ice, leaves. The water of a
 // creek is a sheet cut by the land itself, so its shore follows the banks. No Babylon.
 import { rgb } from './safariAir'
-import { groundY, inSafariLake, noise, safariGateX, safariLand, safariSwamp, streamY, surfaceAt, type Bend, type LandPoint, type Stream } from './safariLand'
+import { groundY, noise, safariGateX, safariLand, safariSwamp, streamY, surfaceAt, type Bend, type LandPoint, type Stream } from './safariLand'
 import type { Shape } from './safariParts'
 import { ford, surfaces, type SurfaceId } from './safariSurface'
 
@@ -59,6 +59,7 @@ const across = [-1.35, -1.12, -0.94, -0.76, -0.56, -0.34, -0.11, 0.11, 0.34, 0.5
 const tints = surfaces.map(({ color, worn, loose }) => [color, worn, loose].map(rgb))
 const paint = Object.fromEntries(Object.entries({
   log: '#8a6440', log2: '#75522f', clod: '#57402b', ripple: '#f6d9a2', shell: '#fff4e4', wet: '#b99a70', root: '#5f4228', litter: '#6f8a3a',
+  petal: '#ff9dc0', petal2: '#fff4f8',
   basalt: '#37333a', ember: '#ff7a2e', cap: '#79e0d2', night: '#46506a',
   drift: '#ffffff', ice: '#a9d3ea', pebble: '#b5ac98', pebble2: '#7f7867', stone: '#b99868',
 }).map(([name, hex]) => [name, rgb(hex)])) as Record<string, Rgb>
@@ -160,6 +161,9 @@ export function* roadPieces(): Pieces {
     const either = (a: string, b: string) => random() < 0.5 ? a : b
     if (id === 'earth') {
       if (some(0.35)) drop('stone', edge(), 0.3 + random() * 0.3, 0.16, 0.3)
+    } else if (id === 'meadow') {
+      // Petals blown over it.
+      if (some(0.6)) drop(either('petal', 'petal2'), spread(6.4), 0.2, 0.03, 0.15, undefined, 0.7, 0.08)
     } else if (id === 'sand') {
       // Ripples blown across the way.
       if (i % 2 === 0) drop('ripple', spread(3), 2.2 + random() * 2.2, 0.09, 0.34, (random() - 0.5) * 0.3, 0.55)
@@ -253,9 +257,9 @@ export function* creekPieces(): Pieces {
       const along = (x - p.x) * p.ax + (z - p.z) * p.az
       const side = (x - p.x) * p.az - (z - p.z) * p.ax
       const y = streamY(p, x, z) - 2.3
-      // It rises from the ground at its spring, and is lost in the lake or the sea.
+      // It rises from the ground at its spring, and is lost in the swamp or the sea.
       const spring = i || along > 0 ? clamp((i * 2 + along) / 5) : 0
-      const lost = inSafariLake(x, z, 1.02) ? 0 : clamp((sea * 2 + 9 - i * 2 - along) / 14) * clamp((groundY(x, z) + 3.7) / 0.7) * clamp((p.half + 3.4 - Math.abs(side)) / 1.6)
+      const lost = clamp((((x - safariSwamp.x) / safariSwamp.rx) ** 2 + ((z - safariSwamp.z) / safariSwamp.rz) ** 2 - 0.72) / 0.2) * clamp((sea * 2 + 9 - i * 2 - along) / 14) * clamp((groundY(x, z) + 3.7) / 0.7) * clamp((p.half + 3.4 - Math.abs(side)) / 1.6)
       return { y: y + 0.02, u: side / 5, v: (i * 2 + along) / 9, fade: spring * lost }
     }, shoal, deep, 1)
     yield shape
@@ -288,7 +292,7 @@ export function* stonePieces(): Pieces {
       if (!clear || random() < 0.3) continue
       const x = p.x + (next.z - p.z) / long * off
       const z = p.z - (next.x - p.x) / long * off
-      if (groundY(x, z) < -2.6 || inSafariLake(x, z, 1.1)) continue
+      if (groundY(x, z) < -2.6) continue
       lay(shape, tint < 0.5 ? paint.pebble : paint.pebble2, x, -0.08, z, big, big * 0.7 + 0.12, big * 0.85, turn, 0.62)
     }
   }

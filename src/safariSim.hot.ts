@@ -4,7 +4,7 @@
 // Nobody is ever hurt. A predator that catches a walker tosses them in the air; at
 // a car it scratches the paint. A car sends the gentle ones flying the same way.
 import { cars, meetReach, type AnimalKind } from './safariKinds'
-import { creekY, groundY, inLava, inSafariLake, nearestRoad, onPier, safariGateX, safariLake, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
+import { creekY, groundY, inLava, nearestRoad, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
 import { surfaces } from './safariSurface'
 import { bendTrunk, dropWeight, trunkTip } from './safariSpray.hot'
 import type { Animal, CarState, Safari } from './safariSim'
@@ -19,18 +19,17 @@ export function chance(safari: Safari): number {
   safari.seed = safari.seed * 16807 % 2147483647
   return safari.seed / 2147483647
 }
-// How high the water stands here: the lake, the swamp or the sea.
+// How high the water stands here: the swamp or the sea.
 export function waterY(x: number, z: number): number {
-  if (inSafariLake(x, z, 1.1)) return safariLake.y
   return ((x - safariSwamp.x) / safariSwamp.rx) ** 2 + ((z - safariSwamp.z) / safariSwamp.rz) ** 2 < 1 ? safariSwamp.y : seaLevel
 }
 export function canStand(kind: AnimalKind, x: number, z: number): boolean {
   if (x > safariGateX - 2) return false
-  if (onPier(x, z) || inLava(x, z)) return false
+  if (inLava(x, z)) return false
   const y = groundY(x, z)
   if (kind.bank && y > waterY(x, z) + 0.12) return false
   // Only those of the mountain go up to its very top.
-  return y > (kind.swims ? -3 : dry) && y < (kind.home === 'tuyet' ? high + 8 : high) && (kind.swims === true || !inSafariLake(x, z, 1.05))
+  return y > (kind.swims ? -3 : dry) && y < (kind.home === 'tuyet' ? high + 8 : high)
 }
 function turnTo(from: number, to: number, most: number): number {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from))

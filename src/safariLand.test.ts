@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  backAtGate, canStep, creekY, roadPart, tripDone, enterLand, groundY, habitatAt, habitats, habitatShares, landRoute, nearestRoad, onPier, onSafari, safariBooth, safariBridge,
-  safariBoomX, safariCityFoot, safariDesk, safariGateX, safariIsland, safariLake, safariLand, safariLanding, safariLava, safariPier, safariMiddleX, safariMiddleZ, safariSwamp, surfaceAt, settleOnLand, soilY, stepOnLand, wadeY, type LandPoint,
+  backAtGate, canStep, creekY, roadPart, tripDone, enterLand, groundY, habitatAt, habitats, habitatShares, landRoute, nearestRoad, onSafari, safariBooth, safariBridge,
+  safariBoomX, safariCityFoot, safariDesk, safariGateX, safariIsland, safariLand, safariLanding, safariLava, safariMiddleX, safariMiddleZ, safariSwamp, surfaceAt, settleOnLand, soilY, stepOnLand, wadeY, type LandPoint,
 } from './safariLand'
 import { surfaces } from './safariSurface'
 import { nearbyCityStop } from './walkmap'
@@ -52,7 +52,7 @@ describe('the safari island', () => {
       expect(canStep(b.x, b.z, a.x, a.z, true), `bend ${i} back`).toBe(true)
     }
     expect(lap).toBeGreaterThan(1300)
-    expect(lap).toBeLessThan(1700)
+    expect(lap).toBeLessThan(1800)
   })
 
   it('lets a walker reach every habitat from the bridge, over dry ground', () => {
@@ -65,26 +65,6 @@ describe('the safari island', () => {
     }
     const back = habitats[6]
     expect(along(landRoute(settleOnLand({ ...back }), { x: safariGateX - 5, z: safariMiddleZ }), settleOnLand({ ...back })).x).toBeGreaterThan(safariGateX - 8)
-  })
-
-  it('leads off the road to a pier over the lake, for walkers only', () => {
-    const { lakeWay, road } = safariLand()
-    const first = road[nearestRoad(lakeWay[0].x, lakeWay[0].z)]
-    expect(Math.hypot(first.x - lakeWay[0].x, first.z - lakeWay[0].z)).toBeLessThan(4)
-    for (let i = 1; i < lakeWay.length - 2; i++) expect(canStep(lakeWay[i - 1].x, lakeWay[i - 1].z, lakeWay[i].x, lakeWay[i].z, true), `bend ${i}`).toBe(true)
-    const end = { x: safariPier.x0 + 3, z: safariPier.z + 2 }
-    expect(soilY(end.x, end.z)).toBeLessThan(safariLake.y - 0.5)
-    const out = along(enterLand(end), safariCityFoot)
-    expect(Math.hypot(out.x - end.x, out.z - end.z)).toBeLessThan(1)
-    expect(groundY(out.x, out.z)).toBe(safariPier.y)
-    const back = along(landRoute(out, { ...road[40] }), out)
-    expect(Math.hypot(back.x - road[40].x, back.z - road[40].z)).toBeLessThan(1)
-    const car = { x: safariPier.x1 + 2, z: safariPier.z }
-    for (let k = 0; k < 200; k++) stepOnLand(car, -0.2, 0, true)
-    expect(car.x).toBeGreaterThan(safariPier.x1 - 6)
-    const walker = { ...end }
-    for (let k = 0; k < 200; k++) stepOnLand(walker, 0, 0.2, false)
-    expect(onPier(walker.x, walker.z)).toBe(true)
   })
 
   it('keeps the ground out of the planks of the bridge and the landing', () => {
@@ -109,8 +89,10 @@ describe('the safari island', () => {
     // Every kind of ground has a stretch of its own.
     const under = new Set(road.map(({ x, z }) => surfaces[surfaceAt(x, z)].id))
     expect([...under].sort()).toEqual(surfaces.map(({ id }) => id).sort())
-    // They all end in the lake or the sea.
-    for (const brook of brooks) { const { x, z } = brook[brook.length - 1]; expect(groundY(x, z)).toBeLessThan(-1.5) }
+    // It goes through the middle of the island as well.
+    expect(along('hoa').length).toBeGreaterThan(50)
+    // They all end in the swamp or the sea.
+    for (const brook of brooks) { const { x, z } = brook[brook.length - 1]; expect(groundY(x, z)).toBeLessThan(safariSwamp.y - 0.2) }
     // Never long on the level, and never too steep.
     let flat = 0
     road.forEach(({ x, z, y }, i) => {

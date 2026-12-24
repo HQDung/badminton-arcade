@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cityGround } from './cityGround'
 import { placeInk, placeItem } from './cityPlaceArt'
 import { cityView, fitView, nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, sheetWorld, streetWay, viewHeight, wayEnd, worldView, zoomView } from './cityPlaces'
-import { safariIsland, safariLake, safariOutline } from './safariLand'
+import { habitats, safariIsland, safariOutline } from './safariLand'
 import { cityStops, cityWestLand, regions, route, type CityStop, type Point } from './walkmap'
 
 // Even-odd test: is a point on this piece of ground?
@@ -72,7 +72,7 @@ describe('city map places', () => {
     expect(viewHeight(cityView) + cityView.y).toBeGreaterThan(sheetSize.h)
     const shore = safariOutline().map(onSheet).filter(({ x, y }) => x < cityView.x + cityView.w - 60 && y > cityView.y && y < cityView.y + viewHeight(cityView))
     expect(shore.length).toBeGreaterThan(2)
-    const me = onSheet(safariLake), view = fitView({ x: me.x - 700, y: me.y - 500, w: 1400 })
+    const me = onSheet(habitats[1]), view = fitView({ x: me.x - 700, y: me.y - 500, w: 1400 })
     const all = worldView()
     expect(all.w).toBeGreaterThanOrEqual(sheetWorld.w)
     expect(viewHeight(all)).toBeGreaterThanOrEqual(sheetWorld.h)

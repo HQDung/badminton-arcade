@@ -495,8 +495,7 @@ export function sweepSafari(report: RobotReport) {
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (reached.has(key(ix + a, iz + b))) return true
     return false
   }
-  // The middle of the lake is water.
-  const places = [...habitats.filter(({ id }) => id !== 'ho').map(({ id, x, z }) => ({ name: id as string, x, z })), ...safariLand().road.filter((_, i) => i % 6 === 0).map(({ x, z }) => ({ name: 'road', x, z }))]
+  const places = [...habitats.map(({ id, x, z }) => ({ name: id as string, x, z })), ...safariLand().road.filter((_, i) => i % 6 === 0).map(({ x, z }) => ({ name: 'road', x, z }))]
   for (const place of places) {
     if (near(place)) continue
     addFinding(report, { robot: report.robot, kind: 'unreachable-ground', detail: `safari ${place.name} ${pointLabel(place)} cannot be walked to from the bridge`, at: place, meta: { place: place.name } })

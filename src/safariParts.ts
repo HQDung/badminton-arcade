@@ -241,6 +241,11 @@ export const floraParts: Record<FloraId, Part[]> = {
     ['#4f7f57', 0, 5.1, 0, 3.4, 1.2, 3], ['#649468', 1.4, 4.6, 0.3, 1.8, 0.9, 1.7], ['#7fae7c', -0.6, 5.9, 0.2, 2, 0.9, 1.9], ['#8fb587', -1.3, 4.1, 0.9, 0.1, 1.3, 0.1], ['#8fb587', 1.7, 3.7, -0.4, 0.1, 1.2, 0.1]),
   baobab: rows(['#a5745a', 0, 2.2, 0, 2.1, 4.4, 2, { top: 0.72 }], ['#a5745a', 0.9, 4.7, 0, 0.4, 1.7, 0.4, { turn: [0, 0, -0.7] }], ['#a5745a', -0.9, 4.7, 0.2, 0.4, 1.7, 0.4, { turn: [0, 0, 0.7] }],
     ['#7f9450', 1.6, 5.4, 0, 1.9, 0.6, 1.7], ['#90a45a', -1.6, 5.4, 0.2, 1.9, 0.6, 1.7], ['#869b54', 0, 5.7, -0.5, 1.6, 0.6, 1.5]),
+  hoa: [...leaves(['#5fa83f', '#76bb4c'], 5, 0, 0.42, 0.12, 0.5, 0.35),
+    ...[['#ff7fae', 0, 0.78, 0], ['#ffffff', 0.34, 0.6, 0.18], ['#ffd34d', -0.3, 0.66, 0.24], ['#ff5d6c', 0.06, 0.56, -0.36]].flatMap(([color, x, y, z]) => (
+      rows(['#5fa83f', x as number, (y as number) / 2, z as number, 0.05, y as number, 0.05], [color as string, x as number, y as number, z as number, 0.32, 0.12, 0.32], ['#ffe9a0', x as number, (y as number) + 0.08, z as number, 0.13, 0.08, 0.13])))],
+  oaihuong: [...leaves(['#7fa06a', '#6c935c'], 5, 0, 0.4, 0.09, 0.55, 0.3), ...[[0, 0.95, 0], [0.24, 0.8, 0.12], [-0.22, 0.84, 0.14], [0.05, 0.76, -0.26], [-0.18, 0.72, -0.2]].map(([x, y, z], i) => part(i % 2 ? '#a77be6' : '#8a5fd3', x, y, z, 0.13, 0.5, 0.13))],
+  anhdao: rows(['#6b4a3a', 0, 1.4, 0, 0.36, 2.8, 0.36], ['#6b4a3a', 0.6, 2.7, 0, 0.18, 1.4, 0.18, { turn: [0, 0, -0.8] }], ['#ffb3cf', 0, 3.5, 0, 3, 1.2, 2.7], ['#ffc9dd', 0.7, 4.3, 0.3, 1.9, 0.9, 1.8], ['#ff9dc0', -1, 3.9, -0.4, 1.6, 0.9, 1.5]),
   bui: leaves(['#c9b264', '#b39c50', '#d8c67c'], 8, 0, 0.45, 0.08, 0.6, 0.45),
   nam: rows(['#d9d2ee', 0, 1.2, 0, 0.42, 2.4, 0.42], ['#3fd8e6', 0, 2.6, 0, 2, 0.6, 2], ['#8df3f2', 0, 3, 0, 1.3, 0.4, 1.3], ['#d9d2ee', 0.9, 0.5, 0.4, 0.2, 1, 0.2], ['#c069f0', 0.9, 1.1, 0.4, 0.9, 0.34, 0.9], ['#f2b7ff', 0.9, 1.32, 0.4, 0.5, 0.2, 0.5]),
   vo: rows(['#f39a7c', 0, 0.1, 0, 0.62, 0.14, 0.16], ['#f39a7c', 0, 0.1, 0, 0.16, 0.14, 0.62], ['#fff1df', 0.6, 0.12, 0.4, 0.26, 0.2, 0.22]),
@@ -253,7 +258,7 @@ export const floraBounds = (id: FloraId): readonly [number, number] => floraPart
     : [Math.max(wide, Math.max(Math.abs(at[0]) + size[0] / 2, Math.abs(at[2]) + size[2] / 2)), Math.max(high, at[1] + size[1] / 2)]
 ), [0, 0])
 // Too low to hide anyone.
-export const lowFlora: readonly FloraId[] = ['co', 'lau', 'duongxi', 'bui', 'vo']
+export const lowFlora: readonly FloraId[] = ['co', 'lau', 'duongxi', 'bui', 'vo', 'hoa', 'oaihuong']
 
 // --- buildings, each round its own origin -------------------------------------
 const wood = '#7a5233'

@@ -3,7 +3,7 @@
 import type { HabitatId } from './safariLand'
 
 export type Spray = 'dust' | 'sand' | 'mud' | 'ash' | 'leaf' | 'snow'
-export type SurfaceId = 'earth' | 'sand' | 'shore' | 'mud' | 'forest' | 'ash' | 'glow' | 'snow' | 'ford'
+export type SurfaceId = 'earth' | 'sand' | 'shore' | 'mud' | 'forest' | 'ash' | 'glow' | 'snow' | 'ford' | 'meadow'
 export type Surface = {
   id: SurfaceId
   // The road, where it is trodden hard, and where it lies loose or grown over.
@@ -21,6 +21,7 @@ export const surfaces: readonly Surface[] = [
   { id: 'ash', color: '#4b4549', worn: '#2f2b30', loose: '#5b5358', pace: 0.74, spray: 'ash' },
   { id: 'glow', color: '#56607a', worn: '#3d465e', loose: '#4d6b70', pace: 0.9, spray: 'ash' },
   { id: 'snow', color: '#e6eef3', worn: '#b7c9d6', loose: '#f4f8fa', pace: 0.7, spray: 'snow' },
+  { id: 'meadow', color: '#c2a066', worn: '#a07c4c', loose: '#93ad55', pace: 1, spray: 'dust' },
   { id: 'ford', color: '#8d8672', worn: '#7a735f', loose: '#989079', pace: 0.5, spray: 'mud' },
 ]
 const at = (id: SurfaceId) => surfaces.findIndex((one) => one.id === id)
@@ -29,7 +30,7 @@ export const mud = at('mud')
 export const ford = at('ford')
 export const shore = at('shore')
 const byHabitat: Record<HabitatId, SurfaceId> = {
-  savan: 'earth', ho: 'earth', samac: 'sand', dam: 'mud', rung: 'forest', dem: 'glow', tuyet: 'snow', bien: 'shore',
+  savan: 'earth', hoa: 'meadow', samac: 'sand', dam: 'mud', rung: 'forest', dem: 'glow', tuyet: 'snow', bien: 'shore',
   lua: 'ash',
 }
 export const surfaceOf = (id: HabitatId): number => at(byHabitat[id])
