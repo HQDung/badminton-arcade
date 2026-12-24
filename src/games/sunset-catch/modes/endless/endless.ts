@@ -13,9 +13,9 @@ import {
 import type { EndlessRecord } from '../../save/fishingSave'
 
 export const ENDLESS_MAX_HEARTS = 3
-export const ENDLESS_BUILD_POINTS = 100
-export const ENDLESS_PEAK_POINTS = 300
-export const ENDLESS_EASE_POINTS = 100
+const ENDLESS_BUILD_POINTS = 100
+const ENDLESS_PEAK_POINTS = 300
+const ENDLESS_EASE_POINTS = 100
 export const ENDLESS_TRANSITION_MS = 600
 export const ENDLESS_REST_MS = 4000
 export const ENDLESS_REST_FULL_MS = 1000
@@ -81,7 +81,7 @@ export function createEndlessSession(
   }
 }
 
-export function endlessPhaseStageAndScale(plan: EndlessWavePlan, phase: EndlessPlayPhase): { stage: number; scale: number } {
+function endlessPhaseStageAndScale(plan: EndlessWavePlan, phase: EndlessPlayPhase): { stage: number; scale: number } {
   switch (phase) {
     case 'build': return { stage: plan.buildStageId, scale: plan.waveScale }
     case 'peak': return { stage: plan.peakBossId, scale: plan.waveScale }

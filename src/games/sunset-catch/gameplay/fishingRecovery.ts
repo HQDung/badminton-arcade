@@ -52,7 +52,7 @@ export function ensureSurfaceTransform(ctx: CanvasRenderingContext2D, expectedSc
   return false
 }
 
-export type RecoveryControllerOptions = {
+type RecoveryControllerOptions = {
   isHidden: () => boolean
   isDone: () => boolean
   resetClock: () => void

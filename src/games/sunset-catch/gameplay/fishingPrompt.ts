@@ -20,7 +20,7 @@ import { bossPhase } from '../modes/voyage/voyageBoss.hot'
 
 export type FishingLang = 'en' | 'vi'
 
-export type CommandTone = 'aim' | 'hold' | 'warn' | 'release' | 'tap' | 'wait' | 'rescue' | 'done'
+type CommandTone = 'aim' | 'hold' | 'warn' | 'release' | 'tap' | 'wait' | 'rescue' | 'done'
 
 export function clampFrameDelta(delta: number): number {
   return Math.min(50, Math.max(0, delta))
@@ -452,7 +452,7 @@ export function adventureUiLabels(lang: FishingLang = currentFishingLang()) {
   return copy[lang]
 }
 
-export type AdventureMissionInput = {
+type AdventureMissionInput = {
   practice: boolean
   practiceText: string
   practiceDone: boolean

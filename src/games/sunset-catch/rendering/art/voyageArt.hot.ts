@@ -16,7 +16,7 @@ const chestSplitSy = 57
 const chestLidDestH = chestSplitSy * chestSpriteScale
 const chestBodyDestY = 108 - chestLidDestH
 const chestBodyDestH = (128 - chestSplitSy) * chestSpriteScale
-export const chestCenterX = 114
+const chestCenterX = 114
 export const chestMouthOffset = chestBodyDestY
 
 export function chestMouthX(side: number) {

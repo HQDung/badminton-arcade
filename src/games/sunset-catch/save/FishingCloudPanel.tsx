@@ -14,7 +14,7 @@ import {
 } from './fishingSave'
 import type { Locale } from '../i18n/fishingI18n'
 
-export interface SaveSummary {
+interface SaveSummary {
   best: number
   fishCount: number
 }
@@ -47,7 +47,7 @@ export function summarizeSaveJson(raw: string | null | undefined): SaveSummary {
   }
 }
 
-export function summarizeCurrentSave(): SaveSummary {
+function summarizeCurrentSave(): SaveSummary {
   const state = fishingStore.read()
   let fishCount = 0
   if (state.records && typeof state.records === 'object') {
@@ -152,7 +152,7 @@ export function cloudErrorMessage(err: unknown, locale: Locale): string {
   return t.errGeneric
 }
 
-export interface FishingCloudPanelProps {
+interface FishingCloudPanelProps {
   locale: Locale
   conflict: CloudConflict | null
   onConflict?: (conflict: CloudConflict) => void

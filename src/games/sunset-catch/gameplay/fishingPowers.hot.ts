@@ -20,15 +20,15 @@ const perfectOrder: readonly SlotPower[] = ['fishFreeze', 'magnet', 'timeFreeze'
 const bossOrder: readonly SlotPower[] = ['timeFreeze', 'fishFreeze', 'shield', 'magnet', 'turbo']
 const defaultOrder: readonly SlotPower[] = ['magnet', 'turbo', 'fishFreeze', 'shield', 'timeFreeze']
 
-export function freezeDuration(run: FishingRun) {
+function freezeDuration(run: FishingRun) {
   return run.stage && run.gear?.rodId === 4 ? 5000 : 4000
 }
 
-export function turboDuration(run: FishingRun) {
+function turboDuration(run: FishingRun) {
   return run.stage && run.gear?.rodId === 4 ? 6250 : 5000
 }
 
-export function timeFreezeDuration(run: FishingRun) {
+function timeFreezeDuration(run: FishingRun) {
   return run.stage && run.gear?.rodId === 4 ? 6250 : 5000
 }
 

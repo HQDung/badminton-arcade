@@ -24,7 +24,7 @@ export type LossReasonKey =
   | 'bossRehook'
   | 'fallback'
 
-export type SpeciesGuideEntry = {
+type SpeciesGuideEntry = {
   region: string
   cue: string
 }

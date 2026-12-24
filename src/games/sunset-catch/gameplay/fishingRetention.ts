@@ -4,19 +4,19 @@ import { fishingLandingPercent, type FishingRun } from './fishing.hot'
 import type { FishingLang } from './fishingPrompt'
 import { pondCount, pondStages, pondStars } from '../modes/pond/pond.hot'
 
-export const DEFAULT_ASSIST_ENABLED = true
+const DEFAULT_ASSIST_ENABLED = true
 export const ASSIST_FAIL_THRESHOLD = 3
-export const ASSIST_EXTRA_MS = 3000
-export const TIDE_EXTRA_MS = 3000
+const ASSIST_EXTRA_MS = 3000
+const TIDE_EXTRA_MS = 3000
 
-export type RetentionFields = {
+type RetentionFields = {
   winStreak?: number
   failStage?: number
   failStreak?: number
   assistEnabled?: boolean
 }
 
-export type RetentionState = {
+type RetentionState = {
   winStreak: number
   failStage: number
   failStreak: number
@@ -116,7 +116,7 @@ export function applyTideStreak(run: FishingRun, winStreak: number): void {
   }
 }
 
-export type TideStreakInfo = {
+type TideStreakInfo = {
   streak: number
   shield: boolean
   magnet: boolean
@@ -194,7 +194,7 @@ export function adventureProgressRatio(run: FishingRun): number {
   return Math.max(0, Math.min(1, count / Math.max(1, level.target)))
 }
 
-export type NearMissReason =
+type NearMissReason =
   | 'rehookTimeout'
   | 'decoy'
   | 'claw'
@@ -211,7 +211,7 @@ export type NearMissReason =
   | 'tool'
   | 'clock'
 
-export type NearMissCoachAdvice = {
+type NearMissCoachAdvice = {
   progressPct: number
   reason: NearMissReason
   cause: string

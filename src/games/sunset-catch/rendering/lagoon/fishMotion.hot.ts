@@ -1,6 +1,6 @@
 /** Radians, seconds and normalized body lengths. State belongs to one fish. */
-export type FishMotionPhase = 'idle' | 'hooked' | 'caught'
-export type FishMotionProfile = {
+type FishMotionPhase = 'idle' | 'hooked' | 'caught'
+type FishMotionProfile = {
   hz: number; amp: number; lag: number; hookHz: number; hookAmp: number
   head: number; body: number; tail: number; fins: number; bounce: number; rodBend: number
 }

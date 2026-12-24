@@ -1,16 +1,16 @@
 import { areas } from '../pond/adventure'
 import { pondStages } from '../pond/pond.hot'
 
-export const ENDLESS_VERSION = 'EA1'
-export const ENDLESS_CHAPTERS = 15
-export const ENDLESS_BLOCK_WAVES = 30
-export const ENDLESS_MAX_PACE_SCALE = 1.15
+const ENDLESS_VERSION = 'EA1'
+const ENDLESS_CHAPTERS = 15
+const ENDLESS_BLOCK_WAVES = 30
+const ENDLESS_MAX_PACE_SCALE = 1.15
 export const ENDLESS_EASE_SCALE = 0.9
 
 export type EndlessPlayPhase = 'build' | 'peak' | 'ease'
 export type EndlessPhase = EndlessPlayPhase | 'rest'
 
-export type IsoWeekInfo = {
+type IsoWeekInfo = {
   isoYear: number
   isoWeek: number
   weekLabel: string // YYYY-Www
@@ -132,7 +132,7 @@ export function makeXorshift32(seed: number): () => number {
 /**
  * Fisher-Yates shuffle on a copy of an ascending ID list.
  */
-export function shuffleIds(ids: readonly number[], seedInput: string): number[] {
+function shuffleIds(ids: readonly number[], seedInput: string): number[] {
   const out = ids.slice()
   const next = makeXorshift32(fnv1a32(seedInput))
   for (let i = out.length - 1; i > 0; i--) {

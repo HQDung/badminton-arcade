@@ -10,7 +10,7 @@ export const toolWarnMs = 1800
 export const toolBarWarnMs = 1500
 export const bellPulseMs = 550
 export const floatDepthY = 320
-export const pinPeakThreshold = 0.7
+const pinPeakThreshold = 0.7
 export const pinFishLayerY = 233
 
 export function isPinStage(stage: number) {

@@ -1,4 +1,4 @@
-export interface Particle { x: number; y: number; vx: number; vy: number; size: number; landed: boolean; rippleAt: number }
+interface Particle { x: number; y: number; vx: number; vy: number; size: number; landed: boolean; rippleAt: number }
 export interface Splash { tracked?: object | null; previousY?: number; crossed?: boolean; event?: number; particles: Particle[]; count: number; started: number; originX: number; reduced: boolean; active: boolean }
 export function createSplash(): Splash {
   return { particles: Array.from({ length: 28 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, size: 0, landed: false, rippleAt: -1 })), count: 0, started: 0, originX: 0, reduced: false, active: false }

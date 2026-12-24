@@ -14,7 +14,7 @@ export const rodX = 320
 export const rodY = 97
 export const stepMs = 10
 const castSpeed = 0.42
-export const lessonHoldMs = 1600
+const lessonHoldMs = 1600
 export const stumbleMs = 1800
 export const impactMs = stumbleMs + 450
 export const splashMs = impactMs + 1550
@@ -85,7 +85,7 @@ export type Spot = 'sea' | 'pond' | 'river' | 'night'
 export const weathers = ['clear', 'breeze', 'rain', 'mist'] as const
 export type Weather = typeof weathers[number]
 export type Fish = { power?: Power; appearsAt?: number; radius?: number; species?: string; lane?: number; tool?: Tool; luredUntil?: number; rare?: boolean; unlock?: number; visitor?: boolean; cm?: number; kind: CatchKind; x: number; y: number; center?: number; span: number; speed: number; offset: number; direction: number; readyAt: number; scatterAt?: number; scatterSide?: number }
-export type FestivalReturn = 'cheer' | 'splash'
+type FestivalReturn = 'cheer' | 'splash'
 
 export type FishingRun = {
   endless?: boolean
@@ -241,7 +241,7 @@ export const struggleMs = 2100
 export const escapeMs = 1200
 export const returnMs = 1000
 export const diveMs = struggleMs + escapeMs + returnMs
-export const tapMs = 5000
+const tapMs = 5000
 
 function startFight(run: FishingRun, hooked: Fish) {
   const voyage = run.voyage
@@ -598,7 +598,7 @@ export function hookRadius(run: FishingRun, fish: Fish, elapsed: number) {
   return radius
 }
 
-export function fishDirectionAt(run: FishingRun, fish: Fish, t: number) {
+function fishDirectionAt(run: FishingRun, fish: Fish, t: number) {
   const x0 = fishX(run, fish, t)
   const x1 = fishX(run, fish, t + stepMs)
   const dx = x1 - x0

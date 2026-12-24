@@ -1,13 +1,13 @@
 import { fishMotionProfile, resetFishMotion, type FishMotionState } from './fishMotion.hot'
 import type { Fish } from '../../gameplay/fishing.hot'
 
-export const fishRigLimit = 48
-export type RigGroup = { segment: 'head' | 'body' | 'tail' | 'finDorsal' | 'finPectoral'; parent: string | null;
+const fishRigLimit = 48
+type RigGroup = { segment: 'head' | 'body' | 'tail' | 'finDorsal' | 'finPectoral'; parent: string | null;
   pivotForma: [number,number,number]; axisForma: [number,number,number]; side?: 'near' | 'far' | 'center';
   triangles: { mesh:number; primitive:number; material:string; ranges:[number,number][] }[] }
 export type FishRigTable = { schemaVersion:1; formaSha256:string; glbSha256:string; cells:Record<string,{groups:Record<string,RigGroup>}> }
 export type RigPrimitive = { mesh:number; primitive:number; material:string; indices:ArrayLike<number>; positions:ArrayLike<number> }
-export type ResolvedFishRig = { pivots:number[]; axes:number[]; parents:number[]; types:number[]; cells:number[]; triangles:Map<string,number[]> }
+type ResolvedFishRig = { pivots:number[]; axes:number[]; parents:number[]; types:number[]; cells:number[]; triangles:Map<string,number[]> }
 const supported = [0,1,2,4,5,6]
 const types = ['head','body','tail','finDorsal','finPectoral']
 export async function sha256(bytes: Uint8Array) {

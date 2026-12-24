@@ -46,7 +46,7 @@ export const areaOf = (id: number) => {
 // Each Boss is one rod milestone (30 milestones across 120 stages).
 export const rewardStages = route.filter(id => Boolean(pondStages[id - 1]?.boss))
 export const activeCoasts = route.filter(id => id > 16 && id % regionSize === 1)
-export type CoastRarity = 'Common' | 'Rare' | 'Legendary'
+type CoastRarity = 'Common' | 'Rare' | 'Legendary'
 
 // Tiered by progression across the active coastal stages (Common / Rare / Legendary).
 export function coastRarity(id: number): CoastRarity {

@@ -5,13 +5,13 @@ export const rodCells = [6, 7, 8, 9, 10, 11] as const
 // Distinct boss milestones (30 across 120 stages). Star upgrades never count twice.
 export const rodRequirements = [0, 1, 5, 8, 12, 15] as const
 
-export type RodPassiveMeta = {
+type RodPassiveMeta = {
   readonly id: number
   readonly en: { readonly name: string; readonly short: string; readonly role: string; readonly summary: string }
   readonly vi: { readonly name: string; readonly short: string; readonly role: string; readonly summary: string }
 }
 
-export const rodPassives: readonly RodPassiveMeta[] = [
+const rodPassives: readonly RodPassiveMeta[] = [
   {
     id: 0,
     en: { name: 'Bamboo Classic', short: 'Bamboo', role: 'Balanced', summary: 'Baseline balance · No extra bonus' },

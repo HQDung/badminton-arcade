@@ -2,7 +2,7 @@ import type { CatchKind, Fish, FishingRun } from './fishing.hot'
 
 export type AudioTimbre = 'deep' | 'bright' | 'electric' | 'metallic'
 
-export type FishPersonality = {
+type FishPersonality = {
   readonly style: number
   readonly weight: number
   readonly tug: number

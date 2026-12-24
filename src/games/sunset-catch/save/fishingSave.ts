@@ -18,7 +18,7 @@ export interface EndlessBestSave {
   weekly?: EndlessRecord[]
 }
 
-export interface FishingSave {
+interface FishingSave {
   rodSkin?: number
   rodProgress?: number
   legacyAdventure?: { pond: number[] }
@@ -45,7 +45,7 @@ export interface SaveStorage {
 
 export const saveKey = 'badminton-arcade.fishing-save'
 export const cloudMetaKey = 'badminton-arcade.fishing-cloud'
-export const defaultPagesApiBase = 'https://badminton-arcade.badminton-arcade.workers.dev'
+const defaultPagesApiBase = 'https://badminton-arcade.badminton-arcade.workers.dev'
 const legacyPrefix = 'badminton-arcade.fishing-'
 
 export interface CloudMeta {
@@ -61,7 +61,7 @@ export interface CloudConflict {
   serverUpdatedAt: number
 }
 
-export interface CloudStorageOptions {
+interface CloudStorageOptions {
   apiBase?: string
   fetchImpl?: typeof fetch
   local?: SaveStorage
@@ -89,7 +89,7 @@ function parseEndlessRecord(raw: unknown): EndlessRecord | undefined {
   }
 }
 
-export function isBetterEndlessRecord(candidate: EndlessRecord, existing?: EndlessRecord): boolean {
+function isBetterEndlessRecord(candidate: EndlessRecord, existing?: EndlessRecord): boolean {
   if (!existing) return true
   if (candidate.score !== existing.score) return candidate.score > existing.score
   if (candidate.wave !== existing.wave) return candidate.wave > existing.wave

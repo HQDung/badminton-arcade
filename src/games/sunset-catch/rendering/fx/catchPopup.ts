@@ -48,7 +48,7 @@ export function addCatchPopup(pool: CatchPopupPool, event: CatchPopupEvent): voi
 
 function kindHasWeight(kind: string) { return Object.hasOwn(maxWeight, kind) }
 
-export type PopupBounds = { left: number; top: number; right: number; bottom: number }
+type PopupBounds = { left: number; top: number; right: number; bottom: number }
 /** Scores the entire 900ms flight, including the three-slot stack. */
 export function choosePopupPosition(pool: CatchPopupPool, now: number, width: number, top: number, bottom: number, obstacles: readonly PopupBounds[]) {
   let best = { x: width - 16, y: top + 160 }, score = Infinity

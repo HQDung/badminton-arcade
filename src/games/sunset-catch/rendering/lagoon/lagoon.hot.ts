@@ -147,7 +147,7 @@ function writeRigAngles(runtime:FishRigRuntime, active:boolean) {
   }
 }
 /** Two snapshots at one atlas tick: idle fish never inherit the hooked fish's pose. */
-export function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boolean) {
+function renderFishRig(pass:Lagoon,run:FishingRun,time:number,reduced:boolean) {
   const runtime=pass.fishRig!
   if (runtime.owner!==run) {runtime.owner=run;runtime.heldFish=null;runtime.activeFish=null;runtime.heldEvent=-1}
   const validHold=run.lastCatchCredited && (run.awarded>0 || run.feedback==='practice') && (run.feedback==='practice' || (run.lastCatch!==null && (run.feedback===null || run.feedback===run.lastCatch)))
