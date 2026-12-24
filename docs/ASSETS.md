@@ -57,8 +57,16 @@ Tải ZIP từ tác giả, rồi chạy `python3 scripts/prepare-zinnia.py /path
 ### Tũn
 
 - Nhân vật gốc của Badminton Arcade. Arcade Design thiết kế, Arcade 3D Artist dựng và bàn giao ngày 2026-12-10. Asset thuộc dự án, không sử dụng nguồn hoặc giấy phép Plumberry.
-- `src/assets/court/people/tun.glb` (8.724 B, 588 tam giác tính cả ba nét mặt, 9 vật liệu) nạp khi vào sảnh hoặc trận. Tái tạo bằng `python3 scripts/build-tun.py`.
-- `src/assets/court/people/forma/tun.forma` là hình tĩnh của nét mặt thường. GLB chứa khớp tay chân, `socket_hand_r` cho vợt và ba nét mặt dưới node `head`.
+- Dáng mịn thay bản hộp từ 2026-12-24, giữ màu và trang phục. Hình lấy từ mẫu chủ dự án đã duyệt.
+- `src/assets/court/people/tun.glb` nạp khi vào sảnh hoặc trận. Tái tạo bằng `node scripts/build-tun.mjs`, không cần gói ngoài.
+- Thân là một bề mặt liền theo 12 xương (`bone_*`, có đầu gối), game đặt xương trong `src/tunSkin.hot.ts`. GLB vẫn chứa khớp tay chân, `socket_hand_r` cho vợt, `eye_L`/`eye_R` để chớp mắt và ba nét mặt dưới node `head`.
+- Forma không hòa được các khối thành một bề mặt, nên hình được tính bằng `scripts/smooth-solid.mjs`. `src/assets/court/people/forma/tun.forma` chỉ còn là hình tĩnh của bản hộp cũ.
+
+### Cảnh quảng trường dáng mịn
+
+- `src/assets/club/smooth/` có cây, cổng gỗ, đèn đá, bồn hoa, quầy nước và ghế, dựng ngày 2026-12-24 từ mẫu chủ dự án đã duyệt. Asset thuộc dự án. Màu nằm trong đỉnh, `lantern_core` là phần đèn phát sáng.
+- `node scripts/pack-smooth-props.mjs props.json` rút gọn và đóng gói từ dữ liệu xuất ra ở trang mẫu.
+- Các bản Forma cùng tên trong `src/assets/club/` vẫn giữ nguyên để đối chiếu và quay lại khi cần.
 
 ### Solo AI rivals
 

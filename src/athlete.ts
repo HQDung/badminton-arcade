@@ -16,6 +16,7 @@ import { swingRecoveryMs } from './rally'
 import type { Smash } from './highlight'
 import type { TunRig } from './tunModel'
 import { poseTunArm, poseTunLeg } from './tunPose.hot'
+import { poseTunSkin, strollTunArms } from './tunSkin.hot'
 import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './stroke'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
@@ -241,7 +242,9 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (tun) {
       Quaternion.FromEulerAnglesToRef(shoulders.rotation.x, shoulders.rotation.y, shoulders.rotation.z, tunTorso)
       poseTunArm(tun.arm, shoulder, solvedElbow, wrist.position, tunTorso, poseRotation)
-      tun.offArm.rotation.copyFrom(offArm.rotation)
+      if (tun.offArm.rotationQuaternion) {
+        Quaternion.FromEulerAnglesToRef(offArm.rotation.x, offArm.rotation.y, offArm.rotation.z, tun.offArm.rotationQuaternion)
+      } else tun.offArm.rotation.copyFrom(offArm.rotation)
     }
   }
 
@@ -432,14 +435,17 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     }
     orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
     placeArm()
+    if (tun?.offLower && !cosmetics && !action && !racket.isEnabled(false)) strollTunArms(tun.arm, tun.offArm, tun.offLower, offArm.rotation.x)
     if (raisedFinger) {
       raisedFinger.setEnabled(action === 'Middle finger')
       raisedFinger.position.copyFrom(wrist.position).addInPlaceFromFloats(0,.11,0)
     }
+    // The authored body is slim: its feet belong under its hips.
+    const stance = tun && !cosmetics ? 0.088 : 0.15
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : 0
       const strideOffset = side * swing * 0.26
-      foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
+      foot.position.set(side * stance + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
       contactShadow.position.set(foot.position.x, 0.017, foot.position.z - 0.055)
       const spread = 1 - footLift * 2
@@ -470,6 +476,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   function refreshAppearance() {
     if (tun) {
       tun.body.setEnabled(!cosmetics)
+      tun.skin?.root.setEnabled(!cosmetics)
       for (const { leg } of tun.legs) leg.setEnabled(!cosmetics)
     }
     // The authored shoulder and bone lengths only fit the authored body.
@@ -583,6 +590,21 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     for (const { leg } of rig.legs) {
       leg.parent = pelvis
       leg.position.y -= restPelvis
+    }
+    const skin = rig.skin
+    if (skin) {
+      skin.root.parent = root ?? null
+      skin.shoes = legs.map(({ foot }) => foot)
+      const chain = new Set<TransformNode>()
+      const climb = (node: TransformNode | null) => {
+        if (!node || chain.has(node)) return
+        climb(node.parent as TransformNode | null)
+        chain.add(node)
+      }
+      for (const node of [...skin.joints, ...skin.shoes]) climb(node)
+      skin.chain = [...chain]
+      const follow = scene.onBeforeRenderObservable.add(() => poseTunSkin(skin))
+      skin.root.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(follow))
     }
     refreshAppearance()
     rig.setMood(lastMood)

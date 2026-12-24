@@ -100,15 +100,15 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
   }))
 
   const results = await Promise.allSettled([
-    placeModel('coastal tree', new URL('./assets/club/coastal-tree.glb', import.meta.url).href, treeSpots, true)
+    placeModel('coastal tree', new URL('./assets/club/smooth/coastal-tree.glb', import.meta.url).href, treeSpots, true)
       .then(callbacks.replaceTrees),
-    placeModel('stone lantern', new URL('./assets/club/stone-lantern.glb', import.meta.url).href, lanternSpots, true)
+    placeModel('stone lantern', new URL('./assets/club/smooth/stone-lantern.glb', import.meta.url).href, lanternSpots, true)
       .then(() => callbacks.replaceLanterns?.()),
-    placeModel('badminton gate', new URL('./assets/club/badminton-gate.glb', import.meta.url).href, [
+    placeModel('badminton gate', new URL('./assets/club/smooth/badminton-gate.glb', import.meta.url).href, [
       // Prominent wooden badminton archway on the open central stone spine (inner clearance ~2.36m x 2.54m).
       { x: 0, z: 26.6, height: 3.48, lift: 0, turn: 0 },
     ], true).then(() => callbacks.onGate?.()),
-    placeModel('voxel flowerbed', new URL('./assets/club/voxel-flowerbed.glb', import.meta.url).href, flowerBedSpots)
+    placeModel('voxel flowerbed', new URL('./assets/club/smooth/voxel-flowerbed.glb', import.meta.url).href, flowerBedSpots)
       .then(() => callbacks.replaceFlowerBeds?.()),
     placeModel('bike rack', new URL('./assets/club/bike-rack.glb', import.meta.url).href, [
       { ...center(scenery.bike), height: 0.55 },

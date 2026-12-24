@@ -4,7 +4,6 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder'
-import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
@@ -31,7 +30,7 @@ import {
   seaSurfaceAlpha, sectorAt, slopeFactor, startBeaconOffset, streetHalfWidth, trackLength, turnDelta, validateTrackPath,
 } from './grandPrix'
 import type { TrackSample } from './grandPrix'
-import type { makeGeometry } from './geometry'
+import { easedBoxData, squareBlock, type makeGeometry } from './geometry'
 import type { RaceSound } from './audio'
 import type { Appearance } from './characterAppearance'
 import {
@@ -90,7 +89,7 @@ type RibbonPart = (hex: string, side: number, lift: number, w: number, h: number
   step: number, start: Quaternion, end: Quaternion, a: TrackSample, b: TrackSample) => void
 
 function makeRibbonDirect(scene: Scene, block: Block, deckInto: Mesh[], trimInto: Mesh[]) {
-  const template = block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain')
+  const template = squareBlock(block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain'), 1, 1, 1)
   const boxPositions = template.getVerticesData('position')!.slice()
   const boxUvs = template.getVerticesData('uv')!.slice()
   const boxIndices = template.getIndices()!.slice()
@@ -255,7 +254,6 @@ const water = '#79c1cd'
 const alongDeck = new Vector3(0, 0, 1)
 
 function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
-  const unit = CreateBoxVertexData({ size: 1 })
   let data = ribbonBatch()
   let normals: number[] = []
   function flush() {
@@ -283,12 +281,9 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
     const color = Color3.FromHexString(hex)
     const pattern = patternIndex(pat ?? blockPattern(hex))
     const base = data.positions.length / 3
-    const p = unit.positions!
-    const n = unit.normals!
-    const uv = unit.uvs!
-    const indices = unit.indices!
+    const { positions: p, normals: n, uvs: uv, indices } = easedBoxData(w, h, d)
     for (let i = 0; i < p.length; i += 3) {
-      data.positions.push(p[i] * (w || 1) + Math.fround(x), p[i + 1] * (h || 1) + Math.fround(y), p[i + 2] * (d || 1) + Math.fround(z))
+      data.positions.push(p[i] + Math.fround(x), p[i + 1] + Math.fround(y), p[i + 2] + Math.fround(z))
       normals.push(n[i], n[i + 1], n[i + 2])
       data.colors.push(color.r, color.g, color.b, 1)
       data.uv2.push(pattern, 0)
@@ -1060,7 +1055,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           directRibbon.part(hex, side, lift, w, h, d, along, step, start, end, a, b)
           return
         }
-        const mesh = meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
+        const mesh = squareBlock(meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain'), w, h, d)
         const positions = mesh.getVerticesData('position')!
         for (let i = 0; i < positions.length; i += 3) {
           const t = 0.5 + (positions[i + 2] + along) / step

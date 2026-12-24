@@ -1009,28 +1009,30 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   const vBox = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     box('voxel foliage', x, y, z, w, h, d, solid)
+  const crown = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+    geometry.ball('foliage', x, y, z, w * 1.14, h * 1.75, d * 1.14, solid, 7)
   const shapes = {
     round: shape('round tree', [
       [vBox(0, 1.25, 0, 0.36, 2.5, 0.36), '#6b4531', 'log'],
-      [vBox(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
-      [vBox(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
-      [vBox(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
-      [vBox(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
+      [crown(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
+      [crown(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
+      [crown(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
+      [crown(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
     ]),
     conifer: shape('conifer', [
       [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#4f3526', 'log'],
-      [vBox(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
-      [vBox(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
-      [vBox(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
-      [vBox(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
-      [vBox(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
+      [crown(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
+      [crown(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
+      [crown(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
+      [crown(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
+      [crown(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
     ]),
     slender: shape('slender tree', [
       [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#4f3526', 'log'],
-      [vBox(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
-      [vBox(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
-      [vBox(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
-      [vBox(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
+      [crown(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
+      [crown(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
+      [crown(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
+      [crown(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
     ]),
   }
   const place = (mesh: Mesh, items: { x: number; y?: number; z: number; scale: number[]; turn?: number }[], ground = false) => {
