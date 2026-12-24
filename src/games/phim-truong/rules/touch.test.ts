@@ -34,7 +34,26 @@ it('tells a swipe from a hold by 24 px within 200 ms', () => {
   touch.down(1, 0, 0, 1000)
   touch.tick(1200)
   expect(touch.held).toBe(true)
-  expect(touch.move(1, 40, 0, 1210)).toBe(null)
+})
+
+it('takes a flick straight out of a hold, but not a slow drift', () => {
+  const touch = makeTouch(true)
+  touch.down(1, 0, 0, 0)
+  touch.tick(200)
+  for (let at = 250; at <= 1000; at += 50) expect(touch.move(1, at / 10, 0, at)).toBe(null)
+  expect(touch.held).toBe(true)
+  touch.move(1, 101, 0, 1300)
+  expect(touch.move(1, 101, -30, 1380)).toBe('up')
+  expect(touch.held).toBe(false)
+  touch.tick(3000)
+  expect(touch.held).toBe(false)
+})
+
+it('has no swipes where poses do not count', () => {
+  const touch = makeTouch(false)
+  touch.down(1, 0, 0, 0)
+  expect(touch.move(1, 0, -80, 60)).toBe(null)
+  expect(touch.held).toBe(true)
 })
 
 it('names the four ways of a swipe, once each press', () => {
