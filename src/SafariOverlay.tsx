@@ -6,7 +6,7 @@ import { canAfford, localDay, type Wallet } from './cityGame'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
-import { albumIds, animalKinds, cars, emptyBag, emptyPass, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
+import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
 import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
 import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
@@ -200,11 +200,11 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       const home = active && backAtGate(visitor.x, visitor.z) && tripDone(roamed.current)
       headHome(safari, home && visitor.car !== null)
       if (home && (!visitor.car || offBridge(visitor.x))) {
-        // The trip is over: ticket, car and goods are used up. The visitor is put at the
+        // The trip is over: ticket and goods are used up, the cars are kept. The visitor is put at the
         // desk, which opens by itself and offers the next.
         roamed.current.clear()
         last.current = null
-        keep(emptyPass())
+        keep(afterTrip(passNow.current))
         Object.assign(safari.bag, emptyBag())
         endTrip(safari)
         setSafariOpen(false)

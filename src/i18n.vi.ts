@@ -637,7 +637,7 @@ export const vi: Copy = {
     safari: {
       desk: 'Quầy vé',
       close: 'Đóng',
-      rides: 'Phương tiện, cho một chuyến',
+      rides: 'Phương tiện, mua một lần',
       goods: 'Đồ mang theo',
       speed: 'Tốc độ',
       safety: 'An toàn',

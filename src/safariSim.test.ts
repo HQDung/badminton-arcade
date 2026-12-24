@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, orderCost, readPass, takeOrder, type RideId } from './safariKinds'
+import { afterTrip, animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, goodIds, goods, orderCost, readPass, takeOrder, type RideId } from './safariKinds'
 import { groundY, habitatAt, habitats, nearestRoad, safariGateX, safariLand, safariMiddleZ, backAtGate, offBridge, roadPart, tripDone, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
 import { ford, surfaces } from './safariSurface'
 import { answerOffer, endTrip, giveRide, headHome, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, wear, type Safari } from './safariSim'
@@ -41,9 +41,24 @@ function meet(id: Safari['animals'][number]['id'], ride: RideId = 'foot', gap = 
 }
 
 describe('the safari ticket desk', () => {
+  it('sells cars for less than 100 coins, and what every trip needs for next to nothing', () => {
+    for (const id of carIds) expect(cars[id].cost, id).toBeLessThan(100)
+    expect(entryCost).toBeLessThanOrEqual(10)
+    for (const id of goodIds) expect(goods[id].cost, id).toBeLessThanOrEqual(10)
+  })
+
+  it('keeps the cars after a trip, and uses up the ticket and the goods', () => {
+    const pass = takeOrder({ ride: 'volt', packs: { ...emptyBag(), fruit: 1, shoes: 1 } }, emptyPass(), 'a')
+    const after = afterTrip(pass)
+    expect(after).toEqual({ day: '', ride: 'volt', cars: ['volt'], bag: emptyBag() })
+    expect(orderCost({ ride: 'volt', packs: emptyBag() }, after, 'a')).toBe(entryCost)
+    expect(orderCost({ ride: 'jeep', packs: emptyBag() }, after, 'a')).toBe(entryCost + cars.jeep.cost)
+    expect(readPass(JSON.stringify(after))).toEqual(after)
+  })
+
   it('charges the ticket once a day and a car once ever', () => {
     const order = { ride: 'volt' as const, packs: { ...emptyBag(), fruit: 2, shoes: 1 } }
-    expect(orderCost(order, emptyPass(), 'a')).toBe(entryCost + 320 + 30 + 60)
+    expect(orderCost(order, emptyPass(), 'a')).toBe(entryCost + cars.volt.cost + 2 * goods.fruit.cost + goods.shoes.cost)
     const pass = takeOrder(order, emptyPass(), 'a')
     expect(pass.bag).toMatchObject({ fruit: 10, shoes: 1 })
     expect(orderCost({ ride: 'volt', packs: emptyBag() }, pass, 'a')).toBe(0)

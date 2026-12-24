@@ -6,7 +6,7 @@ import { localDay } from './cityGame'
 import { cityStopHasAction } from './cityStops'
 import { copyFor } from './i18n'
 import { vi as viCopy } from './i18n.vi'
-import { albumIds, animalIds, animalKinds, emptyPass, goodIds, rareIds, readMet, rideIds } from './safariKinds'
+import { albumIds, animalIds, animalKinds, emptyPass, entryCost, goodIds, rareIds, readMet, rideIds } from './safariKinds'
 import { safariLand, safariLanding } from './safariLand'
 import { onIslandSheet, rareSpots, SafariMap } from './SafariMap'
 import { giveRide, makeSafari, stepIn, stepOut } from './safariSim'
@@ -25,8 +25,8 @@ it('offers every ride and good, in both languages, each with a picture', () => {
 })
 
 it('keeps the door shut to anyone short of the ticket, and lets a holder in for free', () => {
-  expect(desk(5)).toContain(copyFor.en.city.safari.short(15))
-  expect(desk(20)).toContain(copyFor.en.city.safari.enter(20))
+  expect(desk(entryCost - 3)).toContain(copyFor.en.city.safari.short(3))
+  expect(desk(entryCost)).toContain(copyFor.en.city.safari.enter(entryCost))
   expect(desk(0, { ...emptyPass(), day: localDay() })).toContain(copyFor.en.city.safari.keepOn)
 })
 
@@ -40,7 +40,7 @@ it('shows a ticket holder the ride in use first, and keeps it unless they choose
   // Yesterday's ticket is not a ticket: the car is still owned, the way in is not.
   const late = desk(100, { ...emptyPass(), day: 'x', ride: 'buggy', cars: ['buggy'] }, viCopy)
   expect(late).not.toContain('data-using')
-  expect(late).toContain(copy.enter(20))
+  expect(late).toContain(copy.enter(entryCost))
 })
 
 it('shows only what can be done now', () => {
