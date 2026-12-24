@@ -8,6 +8,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { CourtArchitecture } from './courtArchitecture'
 import { color, vector, type makeGeometry } from './geometry'
+import { move } from './itemShapes'
+import { fanPieces } from './peopleShapes'
 import { floodlightAnchors, stadiumArchBase, stadiumArchScale, stadiumDoorHalf, stadiumFront, stadiumWalls } from './stadiumLayout'
 
 export function tintMesh(mesh: Mesh, hex: string) {
@@ -18,7 +20,7 @@ export function tintMesh(mesh: Mesh, hex: string) {
   return mesh
 }
 
-export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: ReturnType<typeof makeGeometry>,
+export function makeStadiumBowl(scene: Scene, { paint, box, figure }: ReturnType<typeof makeGeometry>,
   architecture: CourtArchitecture, withCrowd: boolean) {
   const existing = new Set(scene.meshes)
   const tread = paint('terrace risers', '#dadad4')
@@ -40,9 +42,9 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
   pixels.update()
   outerShell.diffuseTexture = pixels
   const crowdPalette = ['#63869c', '#bb995e', '#69957c', '#b77b86', '#c7c0b3', '#8b80a7']
-  const crowdShirtMaterial = paint('crowd shirts', '#ffffff', 0.05)
-  const crowdClothes = crowdPalette.map((hex, i) => paint(`crowd sleeve ${i}`, hex, 0.05))
-  const crowdFaces = paint('crowd faces', '#dfb28c')
+  const crowdMaterial = paint('crowd', '#ffffff', 0.05)
+  const crowdHair = ['#3a2a22', '#241d1f', '#6b4630', '#8a6a48', '#59504c']
+  const crowdSize = 0.62
 
   const galleryAudience: { x: number; y: number; z: number; yaw: number; variant: number }[] = []
 
@@ -77,20 +79,21 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
 
   const fans: { x: number; head: Mesh; arms: TransformNode[] }[] = []
   const groups: { pivot: TransformNode; seed: number }[] = []
-  function addCrowd(pivot: TransformNode, faces: Mesh[], shirts: Mesh[], seed: number) {
-    for (const meshes of [faces, shirts]) {
-      const merged = Mesh.MergeMeshes(meshes, true)
-      if (merged) merged.parent = pivot
-    }
+  function addCrowd(pivot: TransformNode, people: Mesh[], seed: number) {
+    const merged = Mesh.MergeMeshes(people, true)
+    if (merged) merged.parent = pivot
     groups.push({ pivot, seed })
   }
 
-  function addSpectator(faces: Mesh[], shirts: Mesh[], x: number, top: number, z: number, colorIndex: number) {
-    shirts.push(tintMesh(
-      soft('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial, undefined, 0.1),
-      crowdPalette[colorIndex % crowdPalette.length],
-    ))
-    faces.push(soft('spectator head', x, top + 0.47, z - 0.07, 0.175, 0.2, 0.17, crowdFaces, undefined, 0.05))
+  const lookOf = (colorIndex: number, seed: number) =>
+    fanPieces({ shirt: crowdPalette[colorIndex % crowdPalette.length], hair: crowdHair[Math.abs(Math.round(seed * 7)) % crowdHair.length] })
+  function addSpectator(people: Mesh[], x: number, top: number, z: number, colorIndex: number) {
+    const { head, body, arm } = lookOf(colorIndex, x * 5 + z * 3 + colorIndex)
+    const reach = 0.1 * Math.sin(x * 9 + z * 5)
+    people.push(figure('spectator', move([
+      ...body, ...move(head, 0, 0.68, 0.01, reach * 2),
+      ...move(arm(-1), -0.2, 0.42, 0), ...move(arm(1), 0.2, 0.42, 0),
+    ], x, top + 0.075, z - 0.08, reach, crowdSize), crowdMaterial))
   }
 
   // Rear lower & upper stepped bowls (7 blocks across, pitch 2.57 m) + top arched facade.
@@ -98,8 +101,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
     const center = (block - 3) * 2.57
     const pivot = withCrowd ? new TransformNode('spectator block', scene) : undefined
     if (pivot) pivot.position.x = center
-    const faces: Mesh[] = []
-    const shirts: Mesh[] = []
+    const people: Mesh[] = []
     for (let row = 0; row < 4; row++) {
       const z = -9.55 - row * 0.72
       const height = 0.55 + row * 0.58
@@ -112,29 +114,26 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
         if (!pivot) continue
         const shirtIndex = (block * 5 + seat * 3 + row * 2) % crowdPalette.length
         if (row === 0 && seat === 1) {
-          const top = height + offset
-          const jacket = crowdClothes[shirtIndex]
-          shirts.push(tintMesh(
-            soft('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial, undefined, 0.1),
-            crowdPalette[shirtIndex],
-          ))
-          const head = soft('front row head', x, top + 0.47, z - 0.07, 0.175, 0.2, 0.17, crowdFaces)
+          const top = height + offset + 0.075
+          const look = lookOf(shirtIndex, block)
+          people.push(figure('front row body', move(look.body, x, top, z - 0.08, 0, crowdSize), crowdMaterial))
+          const head = figure('front row head', move(look.head, 0, 0, 0, 0, crowdSize), crowdMaterial)
+          head.position.set(x, top + 0.68 * crowdSize, z - 0.074)
           head.parent = pivot
-          const arms = [-1, 1].map((side) => {
+          const arms = ([-1, 1] as const).map((side) => {
             const arm = new TransformNode('front row hands', scene)
             arm.parent = pivot
-            arm.position.set(x + side * 0.132, top + 0.33, z - 0.055)
-            blockBeam('front row sleeve', vector(0, 0, 0), vector(0, -0.11, 0.09), 0.06, jacket).parent = arm
-            soft('front row hand', 0, -0.105, 0.096, 0.052, 0.055, 0.052, crowdFaces).parent = arm
+            arm.position.set(x + side * 0.2 * crowdSize, top + 0.42 * crowdSize, z - 0.08)
+            figure('front row arm', move(look.arm(side), 0, 0, 0, 0, crowdSize), crowdMaterial).parent = arm
             return arm
           })
           fans.push({ x: center + x, head, arms })
         } else {
-          addSpectator(faces, shirts, x, height + offset, z, shirtIndex)
+          addSpectator(people, x, height + offset, z, shirtIndex)
         }
       }
     }
-    if (pivot) addCrowd(pivot, faces, shirts, block * 1.63)
+    if (pivot) addCrowd(pivot, people, block * 1.63)
     for (let row = 0; row < 5; row++) {
       const z = -14.35 - row * 0.77
       const top = 3.53 + row * 0.56
@@ -152,8 +151,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
   for (const side of [-1, 1]) {
     const pivot = withCrowd ? new TransformNode('side spectator block', scene) : undefined
     if (pivot) pivot.position.x = side * 5.25
-    const faces: Mesh[] = []
-    const shirts: Mesh[] = []
+    const people: Mesh[] = []
     const rotation = -side * Math.PI / 2
     const cornerYaw = -side * Math.PI / 4
 
@@ -166,7 +164,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
           const y = top + (seat % 3) * 0.025
           const z = -4.3 + seat * 0.63 + row * 0.17
           architecture.spectatorSeat(x + side * 0.025, y, z - 0.08, rotation)
-          if (pivot) addSpectator(faces, shirts, side * row * 0.82, y, z, seat * 3 + row * 2 + (side < 0 ? 1 : 4))
+          if (pivot) addSpectator(people, side * row * 0.82, y, z, seat * 3 + row * 2 + (side < 0 ? 1 : 4))
         }
       }
       // 45°-chamfered lower corner steps bridging rear and side stands.
@@ -185,7 +183,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: R
         }
       }
     }
-    if (pivot) addCrowd(pivot, faces, shirts, side < 0 ? 2.4 : 5.6)
+    if (pivot) addCrowd(pivot, people, side < 0 ? 2.4 : 5.6)
 
     for (let row = 0; row < 5; row++) {
       const x = side * (9.2 + row * 0.77)

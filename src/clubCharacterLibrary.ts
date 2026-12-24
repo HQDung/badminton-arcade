@@ -33,12 +33,12 @@ export type ClubCharacterHandle = {
 
 export const clubCharacterAssets = {
   ninjaLead: {
-    url: new URL('./assets/club/ninja-lead.glb', import.meta.url).href,
+    url: new URL('./assets/club/soft/ninja-lead.glb', import.meta.url).href,
     nodes: ['Chassis', 'Steering', 'WheelFront', 'WheelRear', 'SignalLeft', 'SignalRight',
       'Skirt', 'Torso', 'Head', 'HoodTail', 'SleeveL', 'SleeveR'],
   },
   villageDog: {
-    url: new URL('./assets/club/vietnamese-dog.glb', import.meta.url).href,
+    url: new URL('./assets/club/soft/vietnamese-dog.glb', import.meta.url).href,
     nodes: ['Body', 'Neck', 'Head', 'Jaw', 'EarL', 'EarR', 'Tail', 'LegFL', 'LegFR', 'LegBL', 'LegBR',
       'ShinFL', 'PawFL', 'ShinFR', 'PawFR', 'ShinBL', 'PawBL', 'ShinBR', 'PawBR'],
   },

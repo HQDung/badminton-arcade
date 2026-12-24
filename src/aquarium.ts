@@ -2,13 +2,15 @@ import { giantBits, isGiant, loadFestival, loadRecords, recordsEvent, type FishR
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { makeGeometry } from './geometry'
+import { fish as reefFish, kelp, move } from './itemShapes'
+import { shade } from './peopleShapes'
 
 const colors = {
   minnow: '#9feade', puffer: '#ff7543', gold: '#ffd445', grouper: '#aa7051',
   balloon: '#fcb57e', tuna: '#6387d7', shark: '#c479f5', whale: '#4697b8',
 }
 
-export function buildAquarium(parent: TransformNode, { box, paint }: ReturnType<typeof makeGeometry>,
+export function buildAquarium(parent: TransformNode, { box, item, paint }: ReturnType<typeof makeGeometry>,
   tint: (mesh: Mesh, hex: string) => Mesh) {
   const scene = parent.getScene()
   const frame = paint('aquarium frame', '#ffffff', 0.25)
@@ -26,8 +28,7 @@ export function buildAquarium(parent: TransformNode, { box, paint }: ReturnType<
   for (const side of [-1, 1]) {
     parts.push(part('#17435b', side * 0.94, 0.57, 0, 0.06, 0.65, 0.69))
     for (let i = 0; i < 4; i++) {
-      const h = 0.09 + (i % 3) * 0.08
-      parts.push(part(i % 2 ? '#76d787' : '#38b196', side * (0.82 - i * 0.07), 0.3 + h / 2, -0.18, 0.05, h, 0.06))
+      parts.push(item('aquarium weed', move(kelp(1, i % 2 ? '#76d787' : '#38b196', i), 0, 0, 0, i, 0.13 + (i % 3) * 0.1), side * (0.8 - i * 0.11), 0.3, -0.16, frame))
     }
   }
   const tank = Mesh.MergeMeshes(parts, true)!
@@ -49,14 +50,9 @@ export function buildAquarium(parent: TransformNode, { box, paint }: ReturnType<
       if (present.has(kind) || !(records[kind] || (isGiant(kind) && (album & giantBits[kind])))) continue
       present.add(kind)
       const color = colors[kind]
-      const h = kind === 'puffer' || kind === 'balloon' ? 0.14 : 0.09
-      const fish = Mesh.MergeMeshes([
-        part(color, 0, 0, 0, 0.19, h, 0.075),
-        part(color, -0.115, 0, 0, 0.05, 0.06, 0.04),
-        part(color, -0.15, 0, 0, 0.035, 0.12, 0.04),
-        part(kind === 'shark' ? color : '#ffefbd', -0.01, h / 2, 0, 0.06, 0.055, 0.04),
-        part('#102038', 0.055, 0.014, 0, 0.028, 0.028, 0.08),
-      ], true)!
+      const plump = kind === 'puffer' || kind === 'balloon'
+      const fin = kind === 'shark' || kind === 'whale' ? shade(color, 0.85) : '#ffefbd'
+      const fish = item('aquarium fish', move(reefFish(color, fin), 0, 0, 0, Math.PI / 2, plump ? 0.21 : 0.29), 0, 0, 0, frame)
       fish.name = 'aquarium ' + kind
       fish.parent = tank
       fish.isPickable = false

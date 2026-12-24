@@ -1,73 +1,19 @@
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
-import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import type { Scene } from '@babylonjs/core/scene'
+import { cubeAt, cubeIndices, easedBoxData } from './boxShapes'
 import { attachFlatTone } from './flatTone'
 import { leafClumpData, softBoxData, type Bend } from './softShapes'
+import type { Piece } from './peopleShapes'
+import { roundBlockData, roundKind, type Shape } from './roundShapes'
 
 export const vector = (x: number, y: number, z: number) => new Vector3(x, y, z)
 export const color = Color3.FromHexString
-
-// A box whose edges are eased: each face shrinks inside its outline, and strips join the
-// faces. The flat light turns each strip into a clean cut, for the same 24 vertices.
-const cube = CreateBoxVertexData({ size: 2 })
-const cubeAt = Array.from(cube.positions!)
-const cubeNormals = Array.from(cube.normals!)
-const cubeUvs = Array.from(cube.uvs!)
-const cubeIndices = Array.from(cube.indices!)
-const easedIndices = (() => {
-  const at = (i: number) => cubeAt.slice(i * 3, i * 3 + 3)
-  const indices = cubeIndices.slice()
-  const [a, b, c] = indices.map(at)
-  const cross = (p: number[], q: number[], r: number[]) => {
-    const u = q.map((v, k) => v - p[k])
-    const w = r.map((v, k) => v - p[k])
-    return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
-  }
-  const along = (p: number[], q: number[]) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
-  const winding = Math.sign(along(cross(a, b, c), cubeNormals.slice(indices[0] * 3, indices[0] * 3 + 3)))
-  const inset = (i: number) => at(i).map((v, k) => cubeNormals[i * 3 + k] ? v : v * 0.8)
-  const add = (i: number, j: number, k: number) => {
-    const [p, q, r] = [i, j, k].map(inset)
-    const outward = along(cross(p, q, r), p.map((v, n) => v + q[n] + r[n]))
-    indices.push(i, ...(Math.sign(outward) === winding ? [j, k] : [k, j]))
-  }
-  const same = (i: number, j: number) => at(i).every((v, k) => v === at(j)[k])
-  const twin = (i: number, face: number) => [0, 1, 2, 3].map((k) => face * 4 + k).find((j) => same(i, j))
-  for (let face = 0; face < 6; face++) for (let other = face + 1; other < 6; other++) {
-    const shared = [0, 1, 2, 3].map((k) => face * 4 + k).filter((i) => twin(i, other) !== undefined)
-    if (shared.length !== 2) continue
-    const [i, j] = shared
-    add(i, j, twin(j, other)!)
-    add(i, twin(j, other)!, twin(i, other)!)
-  }
-  for (let i = 0; i < 24; i++) {
-    const corner = Array.from({ length: 24 }, (_, j) => j).filter((j) => same(i, j))
-    if (corner[0] === i) add(corner[0], corner[1], corner[2])
-  }
-  return indices
-})()
-const widestEase = 0.075
-// Lines, trims and thin plates stay plain: their edges are too small to see.
-const thinnestEased = 0.1
-
-/** Corner positions and triangles of a box with eased edges, before it is placed. */
-export function easedBoxData(width: number, height: number, depth: number) {
-  const size = [width || 1, height || 1, depth || 1]
-  const least = Math.min(...size)
-  const ease = least < thinnestEased ? 0 : Math.min(widestEase, least * 0.3)
-  return {
-    positions: cubeAt.map((v, i) => v * (size[i % 3] / 2 - (cubeNormals[i] ? 0 : ease))),
-    normals: cubeNormals,
-    uvs: cubeUvs,
-    indices: ease ? easedIndices : cubeIndices,
-  }
-}
 
 /** Gives a block its square corners back, for pieces that must meet without a groove. */
 export function squareBlock(mesh: Mesh, width: number, height: number, depth: number) {
@@ -87,6 +33,8 @@ function easedBox(name: string, width: number, height: number, depth: number, sc
   data.applyToMesh(mesh)
   return mesh
 }
+
+export { easedBoxData }
 
 /** Colour, centre, size and an optional lean sideways. */
 export type FigurePart = readonly [hex: string, x: number, y: number, z: number, width: number, height: number, depth: number, lean?: number]
@@ -108,6 +56,35 @@ export function makeGeometry(scene: Scene) {
     return mesh
   }
 
+  /** Any shape made of plain numbers, as one mesh. */
+  function shaped(name: string, x: number, y: number, z: number, { positions, normals, uvs, indices }: Shape, material: StandardMaterial) {
+    const mesh = new Mesh(name, scene)
+    const data = new VertexData()
+    Object.assign(data, { positions, normals, uvs, indices })
+    data.applyToMesh(mesh)
+    mesh.position.set(x, y, z)
+    mesh.material = material
+    return mesh
+  }
+
+  /** One item of the static world in one mesh: its colours, and the plain block pattern, sit in the corners. */
+  function item(name: string, pieces: readonly Piece[], x: number, y: number, z: number, material: StandardMaterial) {
+    const mesh = figure(name, pieces, material)
+    const count = mesh.getTotalVertices()
+    mesh.setVerticesData('uv', new Float32Array(count * 2))
+    mesh.setVerticesData('uv2', new Float32Array(count * 2))
+    mesh.position.set(x, y, z)
+    return mesh
+  }
+
+  /** A block that is round when its size says so: posts, rails, tins, pots, cups and lamps. */
+  function prop(name: string, x: number, y: number, z: number,
+    width: number, height: number, depth: number, material: StandardMaterial) {
+    const kind = roundKind(width, height, depth)
+    return kind ? shaped(name, x, y, z, roundBlockData(kind, width, height, depth), material)
+      : box(name, x, y, z, width, height, depth, material)
+  }
+
   /** A rounded piece of a person or an animal; `bend` rounds it together with its neighbours. */
   function soft(name: string, x: number, y: number, z: number,
     width: number, height: number, depth: number, material: StandardMaterial, bend?: Bend, step?: number) {
@@ -126,9 +103,18 @@ export function makeGeometry(scene: Scene) {
   }
 
   /** A whole figure in one mesh, so one person costs one draw call. Colours sit in the corners. */
-  function figure(name: string, parts: readonly FigurePart[], material: StandardMaterial, step?: number) {
+  function figure(name: string, parts: readonly (FigurePart | Piece)[], material: StandardMaterial, step?: number) {
     const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = []
-    for (const [hex, x, y, z, width, height, depth, lean = 0] of parts) {
+    for (const part of parts) {
+      if ('shape' in part) {
+        const { r, g, b } = color(part.hex), base = positions.length / 3, { shape } = part
+        for (const v of shape.positions) positions.push(v)
+        for (const v of shape.normals) normals.push(v)
+        for (let i = 0; i < shape.positions.length; i += 3) colors.push(r, g, b, 1)
+        for (const index of shape.indices) indices.push(base + index)
+        continue
+      }
+      const [hex, x, y, z, width, height, depth, lean = 0] = part
       const shape = softBoxData([0, 0, 0, width, height, depth], undefined, step)
       const { r, g, b } = color(hex)
       const base = positions.length / 3
@@ -186,5 +172,5 @@ export function makeGeometry(scene: Scene) {
     return mesh
   }
 
-  return { paint, box, soft, figure, leaves, ball, beam, blockBeam }
+  return { paint, box, prop, shaped, item, soft, figure, leaves, ball, beam, blockBeam }
 }

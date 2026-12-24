@@ -11,9 +11,11 @@ export function read(file) {
     for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) out.push(bin[get](from + i * stride + k * step))
     return out
   }
-  const nodes = doc.nodes.map((node) => ({ ...node, pieces: (doc.meshes[node.mesh]?.primitives ?? []).flatMap((p) => {
+  const nodes = doc.nodes.map((node) => ({ ...node, pieces: (doc.meshes[node.mesh]?.primitives ?? []).flatMap((p, primitive) => {
     const at = values(p.attributes.POSITION), order = p.indices === undefined ? at.map((_, i) => i).slice(0, at.length / 3) : values(p.indices)
-    return pieces(at, order).map((piece) => ({ ...piece, material: p.material }))
+    const paint = p.attributes.COLOR_0 === undefined ? undefined : values(p.attributes.COLOR_0)
+    // Every face remembers where it came from, and its own colour when the corners carry one.
+    return pieces(at, order).map((piece) => ({ ...piece, material: p.material, primitive, mesh: node.mesh, paint: paint && piece.from.map((i) => paint.slice(order[i * 3] * 4, order[i * 3] * 4 + 4)) }))
   }) }))
   return { doc, nodes }
 }
@@ -31,9 +33,9 @@ function pieces(at, order) {
   for (let i = 0; i < id.length; i += 3) {
     const root = find(id[i])
     if (!groups.has(root)) groups.set(root, [])
-    if (id[i] !== id[i + 1] && id[i + 1] !== id[i + 2] && id[i] !== id[i + 2]) groups.get(root).push([id[i], id[i + 1], id[i + 2]])
+    if (id[i] !== id[i + 1] && id[i + 1] !== id[i + 2] && id[i] !== id[i + 2]) groups.get(root).push([id[i], id[i + 1], id[i + 2], i / 3])
   }
-  return [...groups.values()].map((faces) => ({ faces: faces.map((f) => f.map((i) => points[i])) }))
+  return [...groups.values()].map((faces) => ({ faces: faces.map((f) => f.slice(0, 3).map((i) => points[i])), from: faces.map((f) => f[3]) }))
 }
 
 /** The box a piece is: { centre, axes, half }, or undefined when it is not one. */

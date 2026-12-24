@@ -1,7 +1,11 @@
-// The cemetery island as soft-edged blocks: a tam quan gate, a lotus pond, tiled
+// The cemetery island in smooth shapes: a tam quan gate, a lotus pond, tiled
 // graves, a banyan and the ancestral house, poured into two triangle soups (lit
 // and glowing) with a colour per vertex. Pure geometry: no Babylon or DOM.
 import { cemeteryColors as C, silks } from './cemeteryColors'
+import { blossom, censer, guardian, lotus, pad, rootedTrunk, silkLantern } from './cemeteryShapes'
+import { bar as limb, pebble, spun } from './itemShapes'
+import type { Piece } from './peopleShapes'
+import { loftData, sidesFor, turnedData, type Ring, type Shape } from './roundShapes'
 import { dressDeepYard } from './cemeteryDeepScenery'
 import {
   cemeteryBamboo, cemeteryBananas, cemeteryDeep, cemeteryDeepDress, cemeterySpots, cemeteryBanyan, cemeteryBridge, cemeteryBridgeRails, cemeteryFences,
@@ -63,110 +67,126 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     }
     const tint = () => 0.93 + rnd() * 0.14
 
-    // A block with softened edges; `soft` 0 leaves it sharp.
+    // Any set of triangles with its own normals: rounded where the normals run on.
+    const pour = (soup: Soup, points: readonly Vec[], normals: readonly (readonly number[])[], triangles: readonly number[], color: Vec, shade: number, fresh = true) => {
+      const { blocks } = soup, start = soup.positions.length / 3
+      if (fresh || !blocks.length) blocks.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity)
+      soup.about = undefined
+      const box = blocks.length - 6
+      points.forEach((p, i) => {
+        for (let k = 0; k < 3; k++) {
+          blocks[box + k] = Math.min(blocks[box + k], p[k])
+          blocks[box + 3 + k] = Math.max(blocks[box + 3 + k], p[k])
+        }
+        soup.positions.push(p[0], p[1], p[2])
+        soup.normals.push(normals[i][0], normals[i][1], normals[i][2])
+        soup.colors.push(color[0] * shade, color[1] * shade, color[2] * shade, 1)
+      })
+      for (let i = 0; i < triangles.length; i += 3) {
+        const [a, b, c] = [triangles[i], triangles[i + 1], triangles[i + 2]], [p, q, r] = [points[a], points[b], points[c]]
+        const u = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], v = [r[0] - p[0], r[1] - p[1], r[2] - p[2]]
+        const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        const along = n.reduce((sum, k, j) => sum + k * (normals[a][j] + normals[b][j] + normals[c][j]), 0)
+        // Babylon's front faces wind against their normal.
+        if (along > 0) soup.indices.push(start + a, start + c, start + b)
+        else soup.indices.push(start + a, start + b, start + c)
+      }
+    }
+    const facing = (n: readonly number[]): Vec => [n[0] * cy + n[2] * sy, n[1], -n[0] * sy + n[2] * cy]
+    const solid = (shape: Shape, x: number, y: number, z: number, color: Vec, shade: number, light = false, fresh = true, lean = 0) => {
+      const { positions: p, normals: n } = shape, points: Vec[] = [], normals: Vec[] = []
+      for (let i = 0; i < p.length; i += 3) {
+        points.push(world(x + p[i] - p[i + 1] * lean, y + p[i + 1], z + p[i + 2]))
+        normals.push(facing([n[i], n[i + 1], n[i + 2]]))
+      }
+      pour(light ? glow : lit, points, normals, shape.indices, color, shade, fresh)
+    }
+    // One thing made of pieces.
+    const put = (pieces: readonly Piece[], x = 0, y = 0, z = 0, turn = 0, size = 1, light = false) => {
+      const c = Math.cos(turn), s = Math.sin(turn), shade = light ? 1 : tint()
+      pieces.forEach(({ hex, shape: { positions, normals, uvs, indices } }, i) => {
+        const swing = (list: readonly number[], by: number) => { const out: number[] = []; for (let k = 0; k < list.length; k += 3) out.push((list[k] * c + list[k + 2] * s) * by, list[k + 1] * by, (list[k + 2] * c - list[k] * s) * by); return out }
+        solid({ positions: swing(positions, size), normals: swing(normals, 1), uvs, indices }, x, y, z, rgb(hex), shade, light, i === 0)
+      })
+    }
+
+    // A box with rounded edges; `soft` 0 leaves it sharp.
     const block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number,
       { rz = 0, rx = 0, soft = 0.07, light = false }: { rz?: number; rx?: number; soft?: number; light?: boolean } = {}) => {
-      const soup = light ? glow : lit
-      const color = rgb(hex)
-      const shade = light ? 1 : tint()
-      const half = [w / 2, h / 2, d / 2]
-      const b = Math.min(soft, Math.min(w, h, d) * 0.3)
-      const cz = Math.cos(rz)
-      const sz = Math.sin(rz)
-      const cx = Math.cos(rx)
-      const sx = Math.sin(rx)
-      const at = (lx: number, ly: number, lz: number) => {
-        const ax = lx * cz - ly * sz
-        const ay = lx * sz + ly * cz
-        return world(x + ax, y + ay * cx - lz * sx, z + ay * sx + lz * cx)
+      const half = [w / 2, h / 2, d / 2], b = Math.min(soft, Math.min(w, h, d) * 0.3)
+      const [cz, sz, cx, sx] = [Math.cos(rz), Math.sin(rz), Math.cos(rx), Math.sin(rx)]
+      const turn = ([lx, ly, lz]: readonly number[]) => { const ax = lx * cz - ly * sz, ay = lx * sz + ly * cz; return [ax, ay * cx - lz * sx, ay * sx + lz * cx] }
+      const points: Vec[] = [], normals: Vec[] = [], triangles: number[] = []
+      // A corner has one point on each of the three faces that meet there.
+      const id = (s: readonly number[], axis: number) => ((s[0] > 0 ? 4 : 0) + (s[1] > 0 ? 2 : 0) + (s[2] > 0 ? 1 : 0)) * 3 + axis
+      for (const a of [-1, 1]) for (const c of [-1, 1]) for (const e of [-1, 1]) for (let axis = 0; axis < 3; axis++) {
+        const s = [a, c, e], p = turn(s.map((v, k) => v * (half[k] - (k === axis ? 0 : b))))
+        points.push(world(x + p[0], y + p[1], z + p[2]))
+        normals.push(facing(turn(s.map((v, k) => k === axis ? v : 0))))
       }
-      const centre = world(x, y, z)
-      // Three points per corner: one on each of the faces that meet there.
-      const corner = (s: number[], axis: number) => {
-        const p = [0, 1, 2].map((k) => s[k] * (half[k] - (k === axis ? 0 : b)))
-        return at(p[0], p[1], p[2])
-      }
+      const quad = (q: number[]) => triangles.push(q[0], q[1], q[2], q[0], q[2], q[3])
+      const corner = (axis: number, side: number, p: number, q: number) => { const s = [0, 0, 0]; s[axis] = side; s[(axis + 1) % 3] = p; s[(axis + 2) % 3] = q; return s }
       for (let axis = 0; axis < 3; axis++) {
-        const [i, j] = [(axis + 1) % 3, (axis + 2) % 3]
-        for (const side of [-1, 1]) {
-          face(soup, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => {
-            const s = [0, 0, 0]
-            s[axis] = side
-            s[i] = p
-            s[j] = q
-            return corner(s, axis)
-          }), color, shade, centre)
-        }
-        if (b <= 0.001) continue
-        // The bevel strips running along this axis.
-        for (const p of [-1, 1]) {
-          for (const q of [-1, 1]) {
-            const ends = [-1, 1].map((end) => {
-              const s = [0, 0, 0]
-              s[axis] = end
-              s[i] = p
-              s[j] = q
-              return [corner(s, i), corner(s, j)]
-            })
-            face(soup, [ends[0][0], ends[0][1], ends[1][1], ends[1][0]], color, shade, centre)
-          }
+        for (const side of [-1, 1]) quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => id(corner(axis, side, p, q), axis)))
+        if (b > 0.001) for (const p of [-1, 1]) for (const q of [-1, 1]) {
+          const [s, t] = [corner(axis, -1, p, q), corner(axis, 1, p, q)], [i, j] = [(axis + 1) % 3, (axis + 2) % 3]
+          quad([id(s, i), id(s, j), id(t, j), id(t, i)])
         }
       }
-      if (b > 0.001) {
-        for (const a of [-1, 1]) for (const c of [-1, 1]) for (const e of [-1, 1]) {
-          face(soup, [0, 1, 2].map((axis) => corner([a, c, e], axis)), color, shade, centre)
-        }
-      }
+      if (b > 0.001) for (let k = 0; k < 24; k += 3) triangles.push(k, k + 1, k + 2)
+      pour(light ? glow : lit, points, normals, triangles, rgb(hex), light ? 1 : tint())
     }
-    // A tapered prism standing on its base: trunks, posts, cones.
+    // A tapered post standing on its base; four sides or fewer stay a pyramid.
     const post = (hex: string, x: number, y: number, z: number, top: number, bottom: number, high: number, sides = 8, lean = 0, light = false) => {
-      const soup = light ? glow : lit
-      const color = rgb(hex)
-      const shade = light ? 1 : tint()
-      const ring = (r: number, up: number) => Array.from({ length: sides }, (_, i) => {
-        const a = (i / sides) * Math.PI * 2 + Math.PI / sides
-        return world(x - up * lean + Math.cos(a) * r, y + up, z + Math.sin(a) * r)
-      })
-      const low = ring(bottom, 0)
-      const up = ring(top, high)
-      const centre = world(x - (high / 2) * lean, y + high / 2, z)
-      for (let i = 0; i < sides; i++) {
-        const j = (i + 1) % sides
-        face(soup, top > 0.001 ? [low[i], low[j], up[j], up[i]] : [low[i], low[j], up[j]], color, shade, centre)
+      const color = rgb(hex), shade = light ? 1 : tint(), wide = Math.max(top, bottom)
+      if (sides < 5) {
+        const ring = (r: number, up: number) => Array.from({ length: sides }, (_, i) => {
+          const a = (i / sides) * Math.PI * 2 + Math.PI / sides
+          return world(x - up * lean + Math.cos(a) * r, y + up, z + Math.sin(a) * r)
+        })
+        const low = ring(bottom, 0), up = ring(top, high), centre = world(x - (high / 2) * lean, y + high / 2, z)
+        for (let i = 0; i < sides; i++) {
+          const j = (i + 1) % sides
+          face(light ? glow : lit, top > 0.001 ? [low[i], low[j], up[j], up[i]] : [low[i], low[j], up[j]], color, shade, centre)
+        }
+        if (top > 0.001) face(light ? glow : lit, up, color, shade, centre)
+        return
       }
-      if (top > 0.001) face(soup, up, color, shade, centre)
+      const lip = Math.min(top, high) * 0.14
+      const profile: [number, number][] = wide < 0.12 || top < 0.001 ? [[bottom, 0], [top, high], [0, high]] : [[bottom, 0], [top, high - lip], [top - lip, high], [0, high]]
+      solid(turnedData(profile, sidesFor(wide)), x, y, z, color, shade, light, true, lean)
     }
-    // A thick bar from one point to another: ridges, branches, rails.
-    const bar = (hex: string, from: Vec, to: Vec, thick: number) => {
-      const color = rgb(hex)
-      const shade = tint()
-      const d = [to[0] - from[0], to[1] - from[1], to[2] - from[2]]
-      const long = Math.hypot(d[0], d[1], d[2])
-      const side = Math.hypot(d[0], d[2]) > 1e-4 ? [-d[2] / Math.hypot(d[0], d[2]), 0, d[0] / Math.hypot(d[0], d[2])] : [1, 0, 0]
-      const up = [(side[1] * d[2] - side[2] * d[1]) / long, (side[2] * d[0] - side[0] * d[2]) / long, (side[0] * d[1] - side[1] * d[0]) / long]
-      const end = (p: Vec) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => world(
-        p[0] + (side[0] * a + up[0] * b) * thick / 2, p[1] + (side[1] * a + up[1] * b) * thick / 2, p[2] + (side[2] * a + up[2] * b) * thick / 2))
-      const a = end(from)
-      const b = end(to)
-      const centre = world((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2)
-      for (let i = 0; i < 4; i++) face(lit, [a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]], color, shade, centre)
-      face(lit, a, color, shade, centre)
-      face(lit, b, color, shade, centre)
+    // A round bar from one point to another: ridges, branches, rails.
+    const bar = (hex: string, from: Vec, to: Vec, thick: number, end = thick) => {
+      solid(loftData([[...from, thick / 2], [...to, end / 2]], { sides: thick < 0.08 ? 6 : thick < 0.24 ? 8 : 10, ends: 0.5 }), 0, 0, 0, rgb(hex), tint())
     }
-    // A long pointed leaf, seen from both sides.
+    // A pointed leaf that bends over, a little folded along its rib, seen from both sides.
     const leaf = (hex: string, x: number, y: number, z: number, angle: number, long: number, wide: number, rise: number, droop: number) => {
-      const color = rgb(hex)
-      const shade = tint()
-      const point = (k: number, across: number): Vec => {
-        const reach = long * k
-        const h = y + rise * k - droop * k * k
-        return world(x + Math.cos(angle) * reach - Math.sin(angle) * across, h, z + Math.sin(angle) * reach + Math.cos(angle) * across)
+      const color = rgb(hex), shade = tint(), rows = long > 0.7 ? 5 : 3, [c, s] = [Math.cos(angle), Math.sin(angle)]
+      const points: Vec[] = [], normals: Vec[] = [], triangles: number[] = []
+      for (let j = 0; j <= rows; j++) {
+        const k = j / rows, half = wide / 2 * Math.sin(Math.PI * Math.min(1, 0.1 + k * 0.9)) ** 0.8, slope = (rise - 2 * droop * k) / long, n = Math.hypot(slope, 1)
+        for (const e of [-1, 1]) {
+          points.push(world(x + c * long * k - s * half * e, y + rise * k - droop * k * k, z + s * long * k + c * half * e))
+          normals.push(facing([(-slope * c - s * e * 0.35) / n, 1 / n, (-slope * s + c * e * 0.35) / n]))
+        }
+        if (j) triangles.push(j * 2 - 2, j * 2 - 1, j * 2 + 1, j * 2 - 2, j * 2 + 1, j * 2)
       }
-      const shape = [point(0, 0), point(0.45, wide / 2), point(1, 0), point(0.45, -wide / 2)]
-      face(lit, shape, color, shade, world(x, y - 50, z))
-      face(lit, shape, color, shade * 0.8, world(x, y + 50, z))
+      pour(lit, points, normals, triangles, color, shade)
+      pour(lit, points, normals.map((n) => n.map((v) => -v)), triangles, color, shade * 0.85, false)
     }
-    return { world, face, block, post, bar, leaf }
+    // A flat band along a path in the wall's own plane, with rounded edges: arches and frames.
+    const band = (hex: string, path: readonly (readonly [number, number])[], z: number, wide: number, deep: number) => {
+      const points: Vec[] = [], normals: Vec[] = [], triangles: number[] = [], e = Math.min(wide, deep) * 0.18, [w, d] = [wide / 2, deep / 2]
+      const ring: (readonly [number, number, number, number])[] = [[w, d - e, 1, 0], [w - e, d, 0, 1], [e - w, d, 0, 1], [-w, d - e, -1, 0], [-w, e - d, -1, 0], [e - w, -d, 0, -1], [w - e, -d, 0, -1], [w, e - d, 1, 0]]
+      path.forEach(([px, py], i) => {
+        const [a, b] = [path[Math.max(0, i - 1)], path[Math.min(path.length - 1, i + 1)]], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, [nx, ny] = [(b[1] - a[1]) / long, (a[0] - b[0]) / long]
+        for (const [across, out, u, v] of ring) { points.push(world(px + nx * across, py + ny * across, z + out)); normals.push(facing([nx * u, ny * u, v])) }
+        if (i) for (let k = 0; k < 8; k++) { const [p, q] = [(i - 1) * 8 + k, (i - 1) * 8 + (k + 1) % 8]; triangles.push(p, q, q + 8, p, q + 8, p + 8) }
+      })
+      pour(lit, points, normals, triangles, rgb(hex), tint())
+    }
+    return { world, face, pour, put, block, post, bar, leaf, band }
   }
   type Pen = ReturnType<typeof pen>
 
@@ -178,60 +198,74 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     const hd = (t: number) => d / 2 + (0.06 - d / 2) * t
     const height = (u: number, t: number) => y + high * (0.5 * t + 0.5 * t * t) + sweep * Math.abs(u) ** 7 * (1 - t) ** 2
     const tile = rgb(C.tile)
-    const slope = (span: number, at: (u: number, t: number) => Vec) => {
-      const cols = Math.max(4, Math.round(span / 0.45))
-      const rows = 5
-      const inside = p.world(0, y - 4, 0)
-      for (let i = 0; i < cols; i++) {
-        for (let j = 0; j < rows; j++) {
-          const [u0, u1, t0, t1] = [(i / cols) * 2 - 1, ((i + 1) / cols) * 2 - 1, j / rows, (j + 1) / rows]
-          p.face(lit, [at(u0, t0), at(u1, t0), at(u1, t1), at(u0, t1)], tile, (i % 2 ? 1.08 : 0.86) * (j % 2 ? 1 : 0.94), inside)
+    // Round tiles run up the slope; every course laps over the one below it.
+    const slope = (span: number, at: (u: number, t: number) => Vec, out: Vec) => {
+      const cols = Math.max(4, Math.round(span / 0.4)), steps = cols * 4, rows = 5
+      for (let j = 0; j < rows; j++) {
+        const points: Vec[] = [], triangles: number[] = []
+        for (const [t, lift] of [[j / rows, 0], [j / rows, 0.07], [(j + 1) / rows, 0.01]] as const) for (let i = 0; i <= steps; i++) {
+          const [px, py, pz] = at((i / steps) * 2 - 1, t)
+          points.push([px, py + lift + Math.abs(Math.sin((i / 4) * Math.PI)) * 0.06 * (lift ? 1 : 0.4), pz])
         }
+        const normals = points.map((_, k): Vec => {
+          const i = k % (steps + 1), row = (steps + 1) * 1, top = row * 2, [a, b] = [points[row + Math.max(0, i - 1)], points[row + Math.min(steps, i + 1)]], [c, d] = [points[row + i], points[top + i]]
+          if (k < row) return out
+          const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - c[0], d[1] - c[1], d[2] - c[2]]
+          let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+          const long = Math.hypot(n[0], n[1], n[2]) || 1, way = n[1] < 0 ? -1 : 1
+          n = n.map((q) => (q / long) * way)
+          return [n[0], n[1], n[2]]
+        })
+        for (let r = 0; r < 2; r++) for (let i = 0; i < steps; i++) { const a = r * (steps + 1) + i, b = a + steps + 1; triangles.push(a, a + 1, b + 1, a, b + 1, b) }
+        p.pour(lit, points, normals, triangles, tile, j % 2 ? 1 : 0.94, j === 0)
       }
     }
+    const [o] = [p.world(0, 0, 0)], way = (x: number, z: number): Vec => { const q = p.world(x, 0, z), long = Math.hypot(q[0] - o[0], q[2] - o[2]); return [(q[0] - o[0]) / long, 0, (q[2] - o[2]) / long] }
     for (const e of [-1, 1]) {
-      slope(w, (u, t) => p.world(u * hw(t), height(u, t), e * hd(t)))
-      slope(d, (u, t) => p.world(e * hw(t), height(u, t), u * hd(t)))
+      slope(w, (u, t) => p.world(u * hw(t), height(u, t), e * hd(t)), way(0, e))
+      slope(d, (u, t) => p.world(e * hw(t), height(u, t), u * hd(t)), way(e, 0))
     }
     p.block(C.ridge, 0, y - 0.04, 0, w - 0.5, 0.16, d - 0.5, { soft: 0 })
     for (const q of [-1, 1]) {
       for (const e of [-1, 1]) {
-        const line: Vec[] = [1, 0.66, 0.33, 0].map((t) => [q * hw(t), height(1, t) + 0.09, e * hd(t)] as Vec)
-        const end = line[3]
-        line.push([end[0] + q * 0.25, end[1] + 0.16, end[2] + e * 0.2], [end[0] + q * 0.36, end[1] + 0.46, end[2] + e * 0.28])
-        for (let i = 0; i < line.length - 1; i++) p.bar(C.ridge, line[i], line[i + 1], 0.18)
-        p.block(C.gold, line[5][0], line[5][1], line[5][2], 0.2, 0.2, 0.2)
+        const line: Ring[] = [1, 0.75, 0.5, 0.25, 0].map((t): Ring => [q * hw(t), height(1, t) + 0.09, e * hd(t), 0.1])
+        const end = line[4]
+        line.push([end[0] + q * 0.22, end[1] + 0.13, end[2] + e * 0.17, 0.09], [end[0] + q * 0.36, end[1] + 0.32, end[2] + e * 0.28, 0.065], [end[0] + q * 0.37, end[1] + 0.52, end[2] + e * 0.29, 0.025])
+        p.put([limb(C.ridge, line, { sides: 8 }), pebble(C.gold, end[0] + q * 0.36, end[1] + 0.56, end[2] + e * 0.28, 0.13, 0.13, 0.13, undefined, 8)])
       }
     }
     const h = top / 2
-    const ridge: Vec[] = [[-h - 0.3, high + 0.6, 0], [-h - 0.1, high + 0.16, 0], [-h * 0.5, high + 0.05, 0], [h * 0.5, high + 0.05, 0], [h + 0.1, high + 0.16, 0], [h + 0.3, high + 0.6, 0]]
-      .map(([x, yy, z]) => [x, y + yy, z] as Vec)
-    for (let i = 0; i < ridge.length - 1; i++) p.bar(C.ridge, ridge[i], ridge[i + 1], 0.28)
-    p.block(C.gold, 0, y + high + 0.38, 0, 0.36, 0.36, 0.3)
-    p.post(C.gold, 0, y + high + 0.55, 0, 0, 0.09, 0.34, 4)
+    p.put([
+      limb(C.ridge, ([[-h - 0.34, 0.72, 0.03], [-h - 0.3, 0.5, 0.08], [-h - 0.1, 0.18, 0.13], [-h * 0.5, 0.05, 0.14], [0, 0.04, 0.14], [h * 0.5, 0.05, 0.14], [h + 0.1, 0.18, 0.13], [h + 0.3, 0.5, 0.08], [h + 0.34, 0.72, 0.03]] as const).map(([x, up, r]): Ring => [x, y + high + up, 0, r]), { sides: 10 }),
+      spun(C.gold, [[0, 0.1], [0.1, 0.12], [0.07, 0.2], [0.17, 0.32], [0.18, 0.42], [0.1, 0.54], [0.05, 0.62], [0.03, 0.78], [0, 0.9]], 0, y + high, 0, 12),
+    ])
   }
 
   // A round-headed opening drawn on a wall face at depth z.
   const arch = (p: Pen, x: number, y: number, z: number, w: number, h: number, frame: string, fill: string | undefined, light = false) => {
     const r = w / 2
     const spring = y + h - r
-    for (const side of [-1, 1]) p.block(frame, x + side * (r + 0.08), (y + spring) / 2, z, 0.18, spring - y, 0.16, { soft: 0.03 })
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 6) * Math.PI
-      p.block(frame, x - Math.cos(a) * (r + 0.08), spring + Math.sin(a) * (r + 0.08), z, 0.18, (Math.PI * (r + 0.08)) / 6 + 0.06, 0.16, { rz: -a, soft: 0.03 })
-    }
+    const mid = r + 0.08, turns = Math.max(10, Math.round(r * 14))
+    const round = Array.from({ length: turns + 1 }, (_, i) => [x - Math.cos((i / turns) * Math.PI) * mid, spring + Math.sin((i / turns) * Math.PI) * mid] as const)
+    p.band(frame, [[x - mid, y], ...round, [x + mid, y]], z, 0.18, 0.16)
     if (!fill) return
     p.block(fill, x, (y + spring) / 2, z - 0.04, w, spring - y, 0.04, { soft: 0, light })
-    const dome: Vec[] = Array.from({ length: 9 }, (_, i) => p.world(x - Math.cos((i / 8) * Math.PI) * r, spring + Math.sin((i / 8) * Math.PI) * r, z - 0.02))
+    const dome: Vec[] = Array.from({ length: 21 }, (_, i) => p.world(x - Math.cos((i / 20) * Math.PI) * r, spring + Math.sin((i / 20) * Math.PI) * r, z - 0.02))
     p.face(light ? glow : lit, dome, rgb(fill), 1, p.world(x, spring, z - 1))
   }
 
   const lantern = (p: Pen, hex: string, x: number, y: number, z: number, s = 1) => {
-    p.block(C.iron, x, y + 0.42 * s, z, 0.03, 0.4 * s, 0.03, { soft: 0 })
-    p.block(C.wood, x, y + 0.25 * s, z, 0.24 * s, 0.07 * s, 0.24 * s, { soft: 0.02 })
-    p.block(hex, x, y, z, 0.54 * s, 0.44 * s, 0.54 * s, { soft: 0.14 * s, light: true })
-    p.block(C.wood, x, y - 0.25 * s, z, 0.22 * s, 0.07 * s, 0.22 * s, { soft: 0.02 })
-    p.post(C.gold, x, y - 0.55 * s, z, 0.06 * s, 0, 0.27 * s, 4)
+    const { frame, silk } = silkLantern(hex, C.wood, C.gold, C.iron)
+    p.put(frame, x, y, z, 0, s)
+    p.put(silk, x, y, z, 0, s, true)
+  }
+
+  // A mass of leaves: a body, lobes round it, and pointed leaves that break its outline.
+  const foliage = (p: Pen, hex: string, x: number, y: number, z: number, r: number, h: number, seed: number) => {
+    const pieces = [pebble(hex, 0, 0, 0, r * 1.7, h * 1.6, r * 1.7, undefined, 10)]
+    for (let i = 0; i < 5; i++) { const a = i * 1.26 + seed, up = i % 2 ? 0.28 : -0.1; pieces.push(pebble(hex, Math.cos(a) * r * 0.58, up * h, Math.sin(a) * r * 0.58, r * (0.95 + (i % 3) * 0.1), h * 1.05, r * 0.95, undefined, 7)) }
+    p.put(pieces, x, y, z)
+    for (let i = 0; i < 7; i++) { const a = i * 2.4 + seed, e = 0.75 + (i % 3) * 0.1; p.leaf(hex, x + Math.cos(a) * r * e, y + h * (0.45 - (i % 4) * 0.25), z + Math.sin(a) * r * e, a, r * 0.42, r * 0.2, r * 0.12, r * 0.22) }
   }
 
   // Ground: a lawn slab, paved walks and the tiled court before the house.
@@ -280,14 +314,14 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       if (e < 1.75 || (Math.abs(x - cemeteryGateX) < 8.4 && z < -38) || (Math.abs(x - cemeteryGateX) < 3.2 && z > -24)) continue
       const b = pen(x, z, rnd() * 6, 0.7 + rnd() * 0.8)
       for (let j = 0; j < 3; j++) b.leaf(i % 3 ? C.leaf2 : C.leaf3, 0, 0, 0, j * 2.1, 0.22, 0.09, 0.42, 0.16)
-      if (i % 9 === 0) b.block(C.flower, 0.24, 0.06, 0.1, 0.16, 0.08, 0.16, { soft: 0.02 })
+      if (i % 9 === 0) b.put(blossom(C.flower, C.gold), 0.24, 0.03, 0.1, 0, 0.55)
     }
   }
 
   // The lotus pond: still water, a stone kerb, pads, blooms and floating lamps.
   {
     const g = pen(cemeteryPond.x, cemeteryPond.z)
-    const disc: Vec[] = Array.from({ length: 40 }, (_, i) => g.world(Math.cos((i / 40) * Math.PI * 2) * cemeteryPond.rx, 0.06, Math.sin((i / 40) * Math.PI * 2) * cemeteryPond.rz))
+    const disc: Vec[] = Array.from({ length: 72 }, (_, i) => g.world(Math.cos((i / 72) * Math.PI * 2) * cemeteryPond.rx, 0.06, Math.sin((i / 72) * Math.PI * 2) * cemeteryPond.rz))
     g.face(lit, disc, rgb(C.water), 1, g.world(0, -5, 0))
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * Math.PI * 2
@@ -298,13 +332,11 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       const a = i * 2.4
       const r = 0.16 + 0.7 * Math.sqrt(rnd())
       const b = pen(cemeteryPond.x + Math.cos(a) * cemeteryPond.rx * r, cemeteryPond.z + Math.sin(a) * cemeteryPond.rz * r, rnd() * 6, 0.8 + rnd() * 0.5)
-      b.post(i & 1 ? '#538760' : '#6e9f6d', 0, 0.075 + i * 0.0006, 0, 0.52, 0.52, 0.02, 7)
-      if (i % 3 === 0) {
-        for (let k = 0; k < 6; k++) b.leaf(i % 2 ? C.petal : C.petal2, 0.05, 0.12, 0, k * 1.05, 0.36, 0.18, 0.34, 0.1)
-        b.block(C.gold, 0.05, 0.24, 0, 0.14, 0.14, 0.14, { soft: 0.03 })
-      } else if (i % 7 === 1) {
-        for (let k = 0; k < 5; k++) b.leaf('#a5543f', 0.05, 0.1, 0, k * 1.26, 0.34, 0.2, 0.12, 0.02)
-        b.block(silks[i % 3], 0.05, 0.24, 0, 0.24, 0.24, 0.24, { soft: 0.06, light: true })
+      b.put(pad(i & 1 ? '#538760' : '#6e9f6d'), 0, 0.075 + i * 0.0006)
+      if (i % 3 === 0) b.put(lotus(i % 2 ? C.petal : C.petal2, i % 2 ? C.petal2 : C.petal, C.gold), 0.05, 0.1)
+      else if (i % 7 === 1) {
+        b.put(lotus('#a5543f', '#c46a4c', C.gold), 0.05, 0.08, 0, 0, 0.85)
+        b.put([pebble(silks[i % 3], 0, 0, 0, 0.22, 0.26, 0.22)], 0.05, 0.27, 0, 0, 1, true)
       }
     }
   }
@@ -348,15 +380,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       const s = pen(cemeteryGateX + q * 6.2, cemeteryGate.z + 1.5)
       s.block(C.stone, 0, 0.3, 0, 1, 0.6, 1.1)
       s.block(C.stone2, 0, 0.66, 0, 1.12, 0.12, 1.22)
-      s.block(C.stone2, 0, 1.05, -0.12, 0.6, 0.72, 0.68, { soft: 0.14 })
-      for (const e of [-1, 1]) {
-        s.block(C.stone2, e * 0.18, 0.95, 0.32, 0.18, 0.48, 0.2)
-        s.block(C.stone, e * 0.22, 1.9, 0.1, 0.16, 0.2, 0.1)
-        s.block(C.iron, e * 0.12, 1.68, 0.45, 0.07, 0.09, 0.04, { soft: 0 })
-      }
-      s.block(C.stone, 0, 1.62, 0.02, 0.7, 0.66, 0.52, { soft: 0.16 })
-      s.block(C.stone2, 0, 1.6, 0.22, 0.52, 0.48, 0.44, { soft: 0.12 })
-      s.block(C.stone, 0, 1.5, 0.48, 0.26, 0.18, 0.14)
+      s.put(guardian(C.stone2, C.stone, C.iron), 0, 0.72, -0.05, 0, 0.95)
     }
   }
 
@@ -412,14 +436,14 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     u.block('#86663f', 0, 0.46, 0, 1.4, 0.36, 0.9)
     u.block('#9d784c', 0, 0.78, 0, 1.2, 0.34, 0.76)
     u.block(C.gold, 0, 0.99, 0, 1.42, 0.1, 0.98, { soft: 0.02 })
-    u.block('#7a9a93', 0, 1.18, 0, 0.5, 0.34, 0.5, { soft: 0.1 })
+    u.put(censer('#7a9a93'), 0, 1.03, 0, 0, 1.15)
     for (const x of [-0.12, 0, 0.12]) {
       u.block('#a03a30', x, 1.52, x * 0.5, 0.03, 0.5, 0.03, { rz: -x, soft: 0 })
       u.block('#ff7a3c', x * 1.4, 1.78, x * 0.5, 0.06, 0.06, 0.06, { soft: 0, light: true })
     }
     for (const x of [-0.52, 0.52]) {
-      u.block(C.red, x, 1.22, 0, 0.1, 0.36, 0.1, { soft: 0.02 })
-      u.block('#ffcf70', x, 1.49, 0, 0.1, 0.18, 0.1, { soft: 0.03, light: true })
+      u.post(C.red, x, 1.03, 0, 0.045, 0.05, 0.38, 8)
+      u.put([spun('#ffcf70', [[0, 0], [0.03, 0.03], [0.035, 0.07], [0.012, 0.15], [0, 0.18]])], x, 1.42, 0, 0, 1, true)
     }
   }
 
@@ -433,46 +457,42 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     for (const q of [-1, 1]) {
       b.block(wall, q * 1.08, 0.3, 0.05, 0.26, 0.52, 2.6)
       b.block(C.stone2, q * 1.08, 0.4, 1.36, 0.36, 0.66, 0.36)
-      b.block(C.stone2, q * 1.08, 0.82, 1.36, 0.3, 0.2, 0.3)
+      b.put([spun(C.stone2, [[0, 0], [0.13, 0], [0.09, 0.05], [0.15, 0.14], [0.12, 0.24], [0, 0.32]])], q * 1.08, 0.72, 1.36)
     }
     b.block(C.stone2, 0, 0.2, 0.15, 1.3, 0.24, 1.95)
-    b.block(mosaic, 0, 0.42, 0.15, 1.1, 0.4, 1.76, { soft: 0.12 })
-    for (let i = 0; i < 6; i++) b.block(i & 1 ? C.trim : '#e9dec0', (i & 1 ? 0.22 : -0.22), 0.63, -0.4 + i * 0.22, 0.14, 0.02, 0.14, { soft: 0 })
+    b.put([limb(mosaic, [[0, 0.36, -0.62, 0.54, 0.26], [0, 0.36, 0.92, 0.54, 0.26]], { sides: 18, square: 2.8, ends: 0.55 })])
+    for (let i = 0; i < 6; i++) b.put(blossom(i & 1 ? C.trim : '#e9dec0', C.gold), i & 1 ? 0.17 : -0.17, 0.6, -0.4 + i * 0.22, i, 0.6)
     b.block(C.stone2, 0, 1.05, -1.1, 1, 1.3, 0.26, { soft: 0.1 })
     b.block(C.red, 0, 1.08, -0.95, 0.52, 0.92, 0.04, { soft: 0 })
     for (let i = 0; i < 3; i++) b.block(C.gold, 0, 0.82 + i * 0.26, -0.92, 0.18, 0.15, 0.02, { soft: 0 })
     for (const e of [-1, 1]) b.block(C.tile, 0, 1.84, -1.1 + e * 0.2, 1.56, 0.12, 0.5, { rx: e * 0.45, soft: 0.03 })
     b.block(C.ridge, 0, 1.98, -1.1, 1.66, 0.14, 0.14, { soft: 0.04 })
-    for (const q of [-1, 1]) b.block(C.gold, q * 0.82, 2.06, -1.1, 0.14, 0.16, 0.14, { soft: 0.03 })
-    b.block('#7a9a93', 0, 0.24, 1.28, 0.4, 0.32, 0.4, { soft: 0.1 })
+    for (const q of [-1, 1]) b.put([pebble(C.gold, 0, 0, 0, 0.16, 0.18, 0.16)], q * 0.82, 2.07, -1.1)
+    b.put(censer('#7a9a93'), 0, 0.1, 1.28)
     if (k % 2 === 0) {
       b.block('#a03a30', 0.04, 0.54, 1.28, 0.025, 0.4, 0.025, { soft: 0 })
       b.block('#ff7a3c', 0.04, 0.76, 1.28, 0.055, 0.055, 0.055, { soft: 0, light: true })
     }
-    for (const q of [-1, 1]) b.block(q > 0 ? '#e8cf95' : '#e8b0a8', q * 0.5, 0.2, 1.42, 0.2, 0.16, 0.2, { soft: 0.05 })
+    for (const q of [-1, 1]) b.put(blossom(q > 0 ? '#e8cf95' : '#e8b0a8', C.gold, 7), q * 0.5, 0.13, 1.42, 0, 0.9)
   })
 
   // The banyan: a fluted trunk, hanging roots, a red sash, and its shrine.
   {
     const b = pen(cemeteryBanyan.x, cemeteryBanyan.z, 0.2, 1.15)
-    for (const [x, z, w, h, lean] of [[0, 0, 1.7, 4.6, 0], [-0.7, 0.4, 0.9, 4.4, 0.1], [0.75, 0.35, 1, 4.5, -0.1], [0.3, -0.7, 1, 4.4, -0.05], [-0.45, -0.6, 0.8, 4.2, 0.08]] as const) {
-      b.post(C.bark, x, 0, z, w * 0.36, w * 0.56, h, 7, lean)
-    }
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2
-      b.bar(C.bark, [Math.cos(a) * 0.7, 0.5, Math.sin(a) * 0.7], [Math.cos(a) * 2.3, 0.04, Math.sin(a) * 2.3], 0.42)
-    }
-    b.block(C.red, 0, 1.75, 0, 2.5, 0.3, 2.4, { soft: 0.06 })
+    b.put(rootedTrunk(C.bark, [[0, 0, 0, 1.15], [0, 0.7, 0, 0.88], [0.05, 2.2, 0, 0.72], [0, 4.6, 0, 0.6]], 10, 2.3, 0.3))
+    // Younger trunks grown from hanging roots lean in on the old one.
+    for (const [x, z, r] of [[-0.72, 0.42, 0.36], [0.78, 0.36, 0.4], [0.32, -0.74, 0.38], [-0.5, -0.62, 0.32]] as const) b.put([limb(C.bark, [[x * 1.25, 0, z * 1.25, r * 1.35], [x, 1.5, z, r], [x * 0.8, 3.2, z * 0.8, r * 0.85], [x * 1.1, 4.7, z * 1.1, r * 0.8]], { sides: 11, ends: 0 })])
+    b.put([spun(C.red, [[0.6, 0], [1.16, 0], [1.2, 0.04], [1.2, 0.22], [1.15, 0.27], [0.6, 0.27]], 0, 1.62, 0, 28), limb(C.red, [[0.3, 1.78, 1.18, 0.13, 0.05], [0.36, 1.3, 1.3, 0.12, 0.025], [0.42, 0.9, 1.34, 0.14, 0.015]], { sides: 7 }), pebble(C.red, 0.3, 1.78, 1.2, 0.3, 0.24, 0.16)])
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.3
-      b.bar(C.bark, [Math.cos(a) * 0.5, 3.6, Math.sin(a) * 0.5], [Math.cos(a) * 2.7, 5.2, Math.sin(a) * 2.7], 0.34)
+      b.put([limb(C.bark, [[Math.cos(a) * 0.4, 3.4, Math.sin(a) * 0.4, 0.3], [Math.cos(a) * 1.4, 4.5, Math.sin(a) * 1.4, 0.22], [Math.cos(a + 0.12) * 2.9, 5.3, Math.sin(a + 0.12) * 2.9, 0.12]], { sides: 9 })])
     }
     for (let i = 0; i < 42; i++) {
       const a = i * 2.4
       const q = 0.4 + Math.sqrt(i) * 0.64
       const h = 5.2 + Math.max(0, 2.1 - q * 0.5) + (i % 3) * 0.16
-      b.block([C.leaf, C.leaf2, C.leaf, C.leaf3][i % 4], Math.cos(a) * q, h, Math.sin(a) * q, 2.2, 1.1, 2.2, { rz: Math.sin(i) * 0.1, soft: 0.28 })
-      if (i > 10 && i % 2) b.block('#77664f', Math.cos(a) * q * 0.9, 3.7 - (i % 5) * 0.22, Math.sin(a) * q * 0.9, 0.06, 2.4 + (i % 5) * 0.5, 0.06, { soft: 0 })
+      foliage(b, [C.leaf, C.leaf2, C.leaf, C.leaf3][i % 4], Math.cos(a) * q, h, Math.sin(a) * q, 1.2, 0.68, i)
+      if (i > 10 && i % 2) { const long = 1.2 + (i % 5) * 0.25, [rx, ry, rz] = [Math.cos(a) * q * 0.9, 3.7 - (i % 5) * 0.22, Math.sin(a) * q * 0.9]; b.put([limb('#77664f', [[rx, ry + long, rz, 0.045], [rx + Math.sin(i) * 0.08, ry, rz + 0.05, 0.035], [rx, ry - long, rz, 0.012]], { sides: 6 })]) }
     }
     for (const [x, z, c] of [[-2.2, 1.6, 0], [1.8, 2.2, 1], [2.9, -0.2, 2], [-2.9, -0.6, 1]] as const) lantern(b, silks[c], x, 3.2, z, 1.05)
     const s = pen(cemeteryShrine.x, cemeteryShrine.z, 0.5, 0.9)
@@ -486,32 +506,29 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
   // Areca palms, frangipani, bamboo and bananas.
   ;[...cemeteryPalms, ...cemeteryDeepDress.palms].forEach(({ x, z }, k) => {
     const b = pen(x, z, k * 1.7)
-    b.post('#9aa08f', 0, 0, 0, 0.15, 0.23, 6.2, 7)
-    for (let i = 1; i < 11; i++) b.post('#828775', 0, i * 0.55, 0, 0.225 - i * 0.007, 0.228 - i * 0.007, 0.05, 7)
-    b.block(C.leaf3, 0, 6.55, 0, 0.32, 0.9, 0.32, { soft: 0.1 })
+    b.put([
+      spun('#9aa08f', [[0, 0], [0.27, 0], [0.2, 0.4], ...Array.from({ length: 11 }, (_, i) => { const y = 0.8 + i * 0.48, r = 0.195 - i * 0.0045; return [[r, y - 0.05], [r + 0.022, y], [r, y + 0.05]] as [number, number][] }).flat(), [0.14, 6.1], [0, 6.1]], 0, 0, 0, 11),
+      spun(C.leaf3, [[0, 6.05], [0.17, 6.08], [0.2, 6.35], [0.14, 6.75], [0.07, 7.0], [0, 7.02]], 0, 0, 0, 11),
+      ...Array.from({ length: 11 }, (_, i) => pebble(C.gold, Math.cos(i * 2.4) * 0.25, 6.04 - (i % 4) * 0.1, Math.sin(i * 2.4) * 0.25, 0.13, 0.17, 0.13, undefined, 7)),
+    ])
     for (let i = 0; i < 9; i++) {
-      for (let j = 1; j <= 4; j++) {
-        const a = (i / 9) * Math.PI * 2
-        b.leaf(i % 2 ? C.leaf2 : C.leaf3, Math.cos(a) * j * 0.42, 6.8 + [0.35, 0.5, 0.42, 0.14][j - 1] - 0.2, Math.sin(a) * j * 0.42, a + (j % 2 ? 0.7 : -0.7), 0.8, 0.26, 0.02, 0.22)
-      }
-      b.bar(C.leaf, [0, 6.8, 0], [Math.cos((i / 9) * Math.PI * 2) * 1.9, 6.95, Math.sin((i / 9) * Math.PI * 2) * 1.9], 0.07)
+      const a = (i / 9) * Math.PI * 2, [c, s] = [Math.cos(a), Math.sin(a)], top = 0.5 + (i % 2) * 0.35
+      // The rib rises, then bows over; leaflets hang in pairs along it.
+      const rib = (k: number): Vec => [c * 2.35 * k, 6.75 + top * 2.2 * k - (1.25 + top) * 1.45 * k * k, s * 2.35 * k]
+      b.put([limb(C.leaf, [0, 0.33, 0.66, 1].map((k): Ring => [...rib(k), 0.045 - k * 0.035]), { sides: 6 })])
+      for (let j = 0; j < 11; j++) for (const side of [-1, 1]) { const k = 0.14 + j * 0.082, [lx, ly, lz] = rib(k); b.leaf(i % 2 ? C.leaf2 : C.leaf3, lx, ly, lz, a + side * (1.15 - k * 0.55), 0.62 - Math.abs(k - 0.45) * 0.5, 0.1, 0.06, 0.26) }
     }
-    for (let i = 0; i < 6; i++) b.block(C.gold, Math.cos(i) * 0.24, 6.1 - (i % 3) * 0.13, Math.sin(i) * 0.24, 0.17, 0.2, 0.17, { soft: 0.05 })
   })
   ;[...cemeteryFrangipani, ...cemeteryDeepDress.frangipani].forEach(({ x, z }, k) => {
     const b = pen(x, z, k * 2.1, 1.05)
-    b.post('#a09683', 0, 0, 0, 0.18, 0.28, 1.9, 7)
-    for (const [dx, dy, dz] of [[-1.1, 3.2, 0.2], [1.2, 3.3, -0.2], [0.1, 3.6, 0.9], [0.2, 3.5, -1]] as const) b.bar('#a09683', [0, 1.8, 0], [dx, dy, dz], 0.26)
+    b.put([limb('#a09683', [[0, 0, 0, 0.32], [0.03, 0.5, 0, 0.22], [0, 1.95, 0, 0.18]], { sides: 11, ends: 0 }),
+      ...([[-1.1, 3.2, 0.2], [1.2, 3.3, -0.2], [0.1, 3.6, 0.9], [0.2, 3.5, -1]] as const).map(([dx, dy, dz]) => limb('#a09683', [[0, 1.7, 0, 0.16], [dx * 0.55, 2.35, dz * 0.55, 0.13], [dx, dy, dz, 0.07]], { sides: 9 }))])
     for (let i = 0; i < 13; i++) {
       const a = i * 2.4
       const q = 0.35 + Math.sqrt(i) * 0.48
       const [fx, fy, fz] = [Math.cos(a) * q, 3.95 - q * q * 0.2, Math.sin(a) * q]
-      b.block(i % 2 ? C.leaf : C.leaf2, fx, fy - 0.14, fz, 1, 0.55, 1, { soft: 0.18 })
-      for (let j = 0; j < 2; j++) {
-        const c = j * 2.6 + i
-        b.block(C.flower, fx + Math.cos(c) * 0.26, fy + 0.18, fz + Math.sin(c) * 0.26, 0.26, 0.08, 0.26, { soft: 0.02 })
-        b.block('#f0c25a', fx + Math.cos(c) * 0.26, fy + 0.23, fz + Math.sin(c) * 0.26, 0.09, 0.03, 0.09, { soft: 0 })
-      }
+      foliage(b, i % 2 ? C.leaf : C.leaf2, fx, fy - 0.14, fz, 0.56, 0.34, i)
+      for (let j = 0; j < 2; j++) b.put(blossom(C.flower, '#f0c25a'), fx + Math.cos(j * 2.6 + i) * 0.27, fy + 0.13, fz + Math.sin(j * 2.6 + i) * 0.27, i, 0.95)
     }
   })
   for (let i = 0; i < 40; i++) {
@@ -526,7 +543,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
   }
   ;[...cemeteryBananas, ...cemeteryDeepDress.bananas].forEach(({ x, z }, k) => {
     const b = pen(x, z, k * 1.3)
-    b.post('#97a666', 0, 0, 0, 0.18, 0.26, 2.4, 7)
+    b.put([limb('#97a666', [[0, 0, 0, 0.28], [0, 0.5, 0, 0.21], [0, 2.5, 0, 0.12]], { sides: 11, ends: 0 })])
     for (let i = 0; i < 8; i++) b.leaf(i % 2 ? C.leaf2 : C.leaf3, 0, 2.3, 0, i * 2.4, 2.1, 0.66, 1.9 - (i % 3) * 0.4, 2.2)
   })
 
@@ -535,9 +552,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     const b = pen(x, z, side > 0 ? 0 : Math.PI)
     b.post(C.stone, 0, 0, 0, 0.24, 0.3, 0.22, 8)
     b.post(C.iron, 0, 0.2, 0, 0.05, 0.07, 2.2, 6)
-    b.bar(C.iron, [0, 2.36, 0], [0.2, 2.66, 0], 0.09)
-    b.bar(C.iron, [0.2, 2.66, 0], [0.56, 2.6, 0], 0.09)
-    b.block(C.gold, 0, 2.42, 0, 0.14, 0.14, 0.14)
+    b.put([limb(C.iron, [[0, 2.36, 0, 0.05], [0.06, 2.6, 0, 0.045], [0.26, 2.76, 0, 0.042], [0.48, 2.72, 0, 0.04], [0.58, 2.6, 0, 0.03]], { sides: 8, smooth: 3 }), pebble(C.gold, 0, 2.42, 0, 0.17, 0.15, 0.17)])
     lantern(b, silks[(k >> 1) % 3], 0.58, 2.02, 0, 1.15)
   })
 
@@ -556,7 +571,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       const x = -long / 2 + (long * i) / piers
       p.block(C.wall2, x, 0.78, 0, 0.62, 1.55, 0.62)
       p.block(C.trim, x, 1.6, 0, 0.82, 0.14, 0.82)
-      p.block(C.stone2, x, 1.86, 0, 0.4, 0.4, 0.4, { soft: 0.12 })
+      p.put([spun(C.stone2, [[0, 0], [0.2, 0], [0.13, 0.06], [0.22, 0.2], [0.17, 0.36], [0.05, 0.46], [0, 0.48]])], x, 1.66, 0)
     }
   }
 
@@ -568,11 +583,11 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     for (let i = 0; i < n; i++) g.block(i % 3 ? '#76503a' : '#654432', 0, -0.01, z0 + ((i + 0.5) * (z1 - z0)) / n, cemeteryBridge.x1 - cemeteryBridge.x0, 0.12, 0.42, { soft: 0.03 })
     for (const rail of cemeteryBridgeRails) {
       const x = (rail.x0 + rail.x1) / 2 - cemeteryGateX
-      for (const y of [0.56, 0.98]) g.block('#ad3f2e', x, y, (z0 + z1) / 2, y > 0.6 ? 0.16 : 0.1, y > 0.6 ? 0.14 : 0.1, z1 - z0, { soft: 0.04 })
+      for (const y of [0.56, 0.98]) g.bar('#ad3f2e', [x, y, z0], [x, y, z1], y > 0.6 ? 0.15 : 0.1)
       for (let i = 0; i <= 4; i++) {
         const z = z0 + ((z1 - z0) * i) / 4
-        g.block(C.red, x, 0.56, z, 0.22, 1.16, 0.22)
-        g.block(C.gold, x, 1.24, z, 0.26, 0.2, 0.26)
+        g.post(C.red, x, -0.02, z, 0.11, 0.12, 1.16, 8)
+        g.put([spun(C.gold, [[0, 0], [0.13, 0], [0.14, 0.03], [0.07, 0.07], [0.13, 0.17], [0.09, 0.26], [0.02, 0.33], [0, 0.34]])], x, 1.12, z)
         g.post(C.wood, x, -1.1, z, 0.12, 0.12, 1.1, 6)
       }
     }
@@ -612,9 +627,8 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     hall.block('#171c22', 0, 1.2, -3.05, 1.6, 2.2, 0.08, { soft: 0 })
     roof(hall, 2.9, 8, 4.6, 3, 0.7)
     for (const x of [-2.3, 2.3]) {
-      hall.block('#eee6d2', x, 0.9, -2.9, 0.4, 0.9, 0.08, { soft: 0.01 })
-      hall.block('#eee6d2', x, 1.55, -2.9, 0.32, 0.34, 0.08, { soft: 0.01 })
-      hall.block(C.red, x, 1.15, -2.84, 0.44, 0.1, 0.03, { soft: 0 })
+      hall.put([limb('#eee6d2', [[0, 0.42, 0, 0.24, 0.05], [0, 0.95, 0, 0.18, 0.05], [0, 1.32, 0, 0.13, 0.04]], { sides: 12 }), pebble('#eee6d2', 0, 1.54, 0, 0.32, 0.36, 0.12), limb(C.red, [[-0.2, 1.08, 0.05, 0.03], [0.2, 1.08, 0.05, 0.03]], { sides: 6 }),
+        ...[-1, 1].flatMap((e) => [limb('#eee6d2', [[e * 0.13, 1.24, 0, 0.055, 0.03], [e * 0.32, 0.98, 0, 0.045, 0.025]], { sides: 7 }), pebble('#17181c', e * 0.065, 1.56, 0.055, 0.035, 0.045, 0.02, undefined, 6)])], x, 0, -2.9)
     }
 
     // The bell tower; the bell itself swings, so the stage hangs it.

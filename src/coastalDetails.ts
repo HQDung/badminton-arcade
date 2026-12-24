@@ -1,10 +1,15 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { stadiumArchBase, stadiumArchScale, stadiumFront, stadiumWalls } from './stadiumLayout'
 import { roof, roofHeight, scenery } from './walkmap'
+import * as items from './itemShapes'
+import { drumData, placed, ringData } from './roundShapes'
+import type { Piece } from './peopleShapes'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => Mesh
 
-export function dressCoast(block: Block, light: Block) {
+type Put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void
+
+export function dressCoast(block: Block, light: Block, put: Put) {
   // Trim follows the actual faceted rim, including the change in arch height.
   for (const wall of stadiumWalls) {
     if (!wall.front) continue
@@ -36,13 +41,16 @@ export function dressCoast(block: Block, light: Block) {
   const face = stadiumFront + 0.4
   block('#284f59', 0, 8.14, face, 2.65, 0.28, 0.23)
   block('#dc8055', 0, 8.32, face, 2.65, 0.1, 0.32)
-  block('#d98750', 0, 7.99, face + 0.12, 1.68, 1.63, 0.18)
-  block('#203e50', 0, 7.99, face + 0.23, 1.49, 1.44, 0.12)
-  for (const side of [-1, 0, 1]) {
-    block('#fff1cc', side * 0.36, 8.2, face + 0.32, 0.21, 0.73, 0.09).rotation.z = -side * 0.38
-  }
-  light('#ffd067', 0, 7.85, face + 0.39, 0.73, 0.15, 0.08)
-  block('#f48154', 0, 7.65, face + 0.32, 0.46, 0.25, 0.09)
+  // The crest: an enamel roundel with a shuttle on it.
+  const front: readonly [number, number, number] = [Math.PI / 2, 0, 0]
+  put([
+    { hex: '#d98750', shape: placed(drumData(1.7, 0.2, 1.7, 32), 0, 0, 0, front) },
+    { hex: '#203e50', shape: placed(drumData(1.46, 0.16, 1.46, 32), 0, 0, 0.08, front) },
+    ...[-2, -1, 0, 1, 2].map((i) => items.bar('#fff1cc', [[i * 0.05, -0.2, 0.2, 0.05, 0.03], [i * 0.13, 0.2, 0.2, 0.085, 0.03], [i * 0.17, 0.44 - Math.abs(i) * 0.03, 0.2, 0.06, 0.02]], { sides: 8 })),
+    items.bar('#f48154', [[-0.19, -0.2, 0.2, 0.05], [0.19, -0.2, 0.2, 0.05]], { sides: 8 }),
+    items.pebble('#fff1cc', 0, -0.33, 0.2, 0.4, 0.32, 0.22),
+  ], 0, 7.99, face + 0.12)
+  light('#ffd067', 0, 7.85, face + 0.39, 0.5, 0.05, 0.05)
 
   // Tiled eaves and brass bands around the existing entrance pillars.
   for (const side of [-1, 1]) {
@@ -55,11 +63,13 @@ export function dressCoast(block: Block, light: Block) {
 
   // Painted life rings on the seaward railing, timber bollards and rope wraps.
   for (const z of [26.5, 33.9]) {
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6
-      block(i % 3 ? '#f45434' : '#fff4cf', -30.81, 0.85 + 0.32 * Math.cos(a), z + 0.32 * Math.sin(a),
-        0.14, 0.16, 0.19).rotation.x = a
-    }
+    put([
+      { hex: '#fff4cf', shape: placed(ringData(0.31, 0.085, 28, 10), 0, 0, 0, [0, 0, Math.PI / 2]) },
+      ...[0, 1, 2, 3].map((i): Piece => {
+        const at = (t: number): readonly [number, number, number, number] => { const a = i * Math.PI / 2 + t; return [0, Math.cos(a) * 0.31, Math.sin(a) * 0.31, 0.09] }
+        return items.bar('#f45434', [at(-0.3), at(0), at(0.3)], { sides: 12, ends: 0 })
+      }),
+    ], -30.81, 0.85, z)
     const end = z < 30 ? 25.2 : 35.2
     for (const x of [-30.95, -25.08]) {
       block('#684639', x, 0.7, end, 0.29, 1.38, 0.29)
@@ -72,12 +82,7 @@ export function dressCoast(block: Block, light: Block) {
 
   // Resting gulls with folded wings, on the roof and rail.
   for (const [x, y, z, side] of [[-1.94, roofHeight + 0.27, 22.45, 1], [-31, 1.215, 31.82, -1], [-31, 1.215, 32.42, 1]]) {
-    block('#f9aa49', x, y + 0.055, z, 0.1, 0.11, 0.12)
-    block('#fff5dd', x, y + 0.17, z, 0.22, 0.17, 0.39)
-    block('#a4b4c5', x, y + 0.18, z - side * 0.08, 0.26, 0.12, 0.31)
-    block('#fff7dd', x, y + 0.3, z + side * 0.14, 0.18, 0.18, 0.18)
-    block('#373443', x, y + 0.32, z + side * 0.17, 0.19, 0.035, 0.035)
-    block('#fda52f', x, y + 0.28, z + side * 0.27, 0.09, 0.07, 0.11)
+    put(items.gull(), x, y, z, side > 0 ? 0 : Math.PI)
   }
 
   for (const bed of scenery.flowerBeds) {

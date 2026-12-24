@@ -2,7 +2,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from './loadGlb'
-import postModel from './assets/court/architecture/gear-post.glb?url&no-inline'
+import postModel from './assets/court/soft/gear-post.glb?url&no-inline'
 
 type Placement = { x: number; y: number; z: number; rotation?: number }
 

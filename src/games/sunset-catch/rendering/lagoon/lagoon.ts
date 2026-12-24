@@ -13,10 +13,10 @@ import { Scene } from '@babylonjs/core/scene'
 import { createFishRigRuntime, resolveFishRig, type FishRigRuntime, type FishRigTable, type RigPrimitive } from './fishRig'
 import { fetchGlb, loadGlb } from '../../../../loadGlb'
 import { voyageColumn } from './lagoon.hot'
-import voyageUrl from '../../../../assets/fishing/voyage.glb?url'
+import voyageUrl from '../../../../assets/fishing/soft/voyage.glb?url'
 import { cells } from '../../../../assets/fishing/voyage.json'
 import type { FishingRun } from '../../gameplay/fishing.hot'
-import lagoonUrl from '../../../../assets/fishing/lagoon.glb?url'
+import lagoonUrl from '../../../../assets/fishing/soft/lagoon.glb?url'
 import { lagoonShader } from './lagoonShader'
 
 // A right-handed 16 x 20 orthographic stage. The source GLB shares
@@ -339,7 +339,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
   const scene = new Scene(pass.scene.getEngine())
   try {
     const material = configureLagoon(scene, true)
-    const { default: url } = await import('../../../../assets/fishing/gear.glb?url')
+    const { default: url } = await import('../../../../assets/fishing/soft/gear.glb?url')
     if (signal.aborted) return
     let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
     if (signal.aborted) return
@@ -521,8 +521,8 @@ export function createLagoon(onRestore?: () => void) {
       if (current) pass.select(current)
       pass.onRestore?.()
     })
-    const rigModules=import.meta.glob('../../../../assets/fishing/lagoon.rig.json', {import:'default'})
-    const rigModule=rigModules['../../../../assets/fishing/lagoon.rig.json']
+    const rigModules=import.meta.glob('../../../../assets/fishing/soft/lagoon.rig.json', {import:'default'})
+    const rigModule=rigModules['../../../../assets/fishing/soft/lagoon.rig.json']
     void (async () => {
       if (!rigModule) return loadSchool(scene,material,abort.signal)
       try {

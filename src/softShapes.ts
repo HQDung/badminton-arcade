@@ -85,7 +85,7 @@ function smoothNormals(p: readonly number[], indices: readonly number[]) {
 export function leafClumpData(width: number, height: number, depth: number) {
   const size = [width, height, depth]
   const least = Math.min(...size)
-  const steps = size.map((v) => Math.max(2, Math.min(6, Math.round(v / least * 2))))
+  const steps = size.map((v) => Math.max(4, Math.min(8, Math.round(v / least * 4))))
   const positions: number[] = []
   const indices: number[] = []
   const known = new Map<string, number>()
@@ -94,9 +94,9 @@ export function leafClumpData(width: number, height: number, depth: number) {
     const key = p.map((v) => v.toFixed(3)).join()
     const had = known.get(key)
     if (had !== undefined) return had
-    const e = 2.7
+    const e = 2.3
     const pull = Math.max(...p.map(Math.abs)) / p.reduce((sum, v) => sum + Math.abs(v) ** e, 0) ** (1 / e)
-    const lump = 1.1 + Math.sin(p[0] * 9.1 + p[1] * 17.3 + p[2] * 23.9 + seed) * 0.085
+    const lump = 1.1 + Math.sin(p[0] * 4.7 + p[1] * 3.1 + seed) * 0.05 + Math.sin(p[2] * 5.3 - p[1] * 4.1 + seed * 1.7) * 0.05
     const made = positions.push(...p.map((v, k) => v * pull * lump * size[k] / 2)) / 3 - 1
     known.set(key, made)
     return made

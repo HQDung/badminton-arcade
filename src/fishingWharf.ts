@@ -4,10 +4,14 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { deckColors } from './sunsetSky'
 import type { Rect } from './walkmap'
 import { baitHut, wharfBoat, wharfBridge, wharfDeck, wharfGate, wharfJetty, wharfLamps, wharfTable } from './wharfLayout'
+import * as items from './itemShapes'
+import type { Piece } from './peopleShapes'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => Mesh
 
-export function buildFishingWharf(block: Block, glow: Block, seaY: number) {
+type Put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void
+
+export function buildFishingWharf(block: Block, glow: Block, put: Put, seaY: number) {
   const metal = '#403b42'
   const red = '#c8452f'
   const cream = '#fff0d2'
@@ -68,11 +72,7 @@ export function buildFishingWharf(block: Block, glow: Block, seaY: number) {
   block('#a93522', -71, 3.56, wharfGate.z, 6.6, 0.16, 0.52)
   block(red, -71, 2.8, wharfGate.z, 4.7, 0.16, 0.2)
   // A fish hangs from it: no words needed.
-  block('#f0b03f', -71, 2.35, wharfGate.z, 0.95, 0.42, 0.16)
-  block('#ffd27a', -70.95, 2.24, wharfGate.z, 0.75, 0.16, 0.18)
-  block('#e0862f', -71.62, 2.35, wharfGate.z, 0.2, 0.56, 0.12)
-  block('#e0862f', -70.98, 2.62, wharfGate.z, 0.36, 0.14, 0.1)
-  block('#2b2a33', -70.7, 2.43, wharfGate.z, 0.09, 0.09, 0.19)
+  put(items.move(items.fish('#f0b03f', '#e0862f', '#ffd27a'), 0, 0, 0, Math.PI / 2, 1.15), -71, 2.36, wharfGate.z)
   for (const dx of [-0.3, 0.3]) block(metal, -71 + dx, 2.68, wharfGate.z, 0.03, 0.22, 0.03)
 
   // The bait hut looks north, at whoever comes over the bridge.
@@ -91,16 +91,21 @@ export function buildFishingWharf(block: Block, glow: Block, seaY: number) {
     // Rods on the back wall, and tubs of bait on the counter.
     for (let i = 0; i < 5; i++) block(['#d9a05a', '#c8452f', '#f0d9a0', '#5fa8a0', '#d9a05a'][i], x - 1.5 + i * 0.75, 1.75, z - 0.2, 0.06, 1.15, 0.06)
     for (let i = 0; i < 4; i++) {
-      block('#7a8f92', x - 1.5 + i, 1.28, front - 0.02, 0.42, 0.24, 0.34)
-      block(['#f0a03f', '#d9685a', '#8ec07a', '#f3dc8a'][i], x - 1.5 + i, 1.42, front - 0.02, 0.34, 0.06, 0.26)
+      put(items.bucket(0.17, 0.24, '#7a8f92', '#dfe6e4', ['#f0a03f', '#d9685a', '#8ec07a', '#f3dc8a'][i]), x - 1.5 + i, 1.16, front - 0.02)
     }
-    // A stepped roof, and a striped awning over the counter.
-    for (let i = 0; i < 4; i++) block(i % 2 ? '#b93f2b' : red, x, 2.88 + i * 0.22, z, w + 0.7 - i * 0.5, 0.22, d + 0.7 - i * 0.9)
+    // A pitched roof with a round ridge, and a striped awning over the counter.
+    const slope = Math.atan2(0.85, d / 2 + 0.35), long = Math.hypot(0.85, d / 2 + 0.35)
+    for (const side of [-1, 1]) for (let i = 0; i < 8; i++) {
+      block(i % 2 ? '#b93f2b' : red, x + (i - 3.5) * (w + 0.7) / 8, 3.2, z + side * (d / 4 + 0.17), (w + 0.7) / 8, 0.12, long).rotation.x = side * slope
+    }
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) block('#5f8f8a', x + side * (w / 2 - 0.1), 2.8 + i * 0.2, z, 0.16, 0.2, d * (0.92 - i * 0.24))
+    put([items.bar('#a93522', [[-w / 2 - 0.4, 0, 0, 0.09], [w / 2 + 0.4, 0, 0, 0.09]])], x, 3.66, z)
     for (let i = 0; i < 8; i++) block(i % 2 ? cream : red, x - w / 2 + (i + 0.5) * w / 8, 2.42, front + 0.42, w / 8, 0.1, 0.95)
     for (let i = 0; i < 8; i++) block(i % 2 ? cream : red, x - w / 2 + (i + 0.5) * w / 8, 2.3, front + 0.88, w / 8, 0.22, 0.06)
     // Crates and a barrel by the wall.
     block('#a77b4e', baitHut.x1 + 0.35, 0.32, z + 0.9, 0.6, 0.52, 0.6)
     block('#7fb6c4', baitHut.x1 + 0.35, 0.6, z + 0.9, 0.46, 0.06, 0.46)
+    put(items.barrel(0.28, 0.7), baitHut.x1 + 0.4, 0.06, z + 0.1)
     glow('#ffdf9a', x, 2.2, front + 0.2, 0.26, 0.2, 0.26)
   }
 
@@ -113,10 +118,10 @@ export function buildFishingWharf(block: Block, glow: Block, seaY: number) {
       block('#b5814f', x, 0.5, z + side * 1.3, 3, 0.12, 0.44)
       for (const end of [-1, 1]) block(timber, x + end * 1.2, 0.25, z + side * 1.3, 0.14, 0.42, 0.36)
     }
-    block('#f6efdc', x - 0.7, 0.95, z, 0.6, 0.05, 0.36)
-    block('#e8876a', x - 0.7, 1, z, 0.42, 0.07, 0.15)
-    block('#58888c', x + 0.6, 1.05, z + 0.2, 0.2, 0.26, 0.2)
-    block('#f0b03f', x + 1, 1, z - 0.2, 0.16, 0.18, 0.16)
+    put(items.platter(0.32), x - 0.7, 0.92, z)
+    put(items.teapot(0.12, '#58888c', '#3f6a6e'), x + 0.6, 0.92, z + 0.2, 0.7)
+    put(items.cup(0.06, '#f0b03f'), x + 1, 0.92, z - 0.2)
+    put(items.cup(0.06, '#fff0d2'), x + 0.25, 0.92, z - 0.25)
   }
 
   // Lamps at the corners, and one at the end of the jetty.
@@ -129,19 +134,10 @@ export function buildFishingWharf(block: Block, glow: Block, seaY: number) {
   // A rowing boat tied up on the west side.
   {
     const { x, z } = wharfBoat
-    const y = seaY + 0.12
-    block('#7a5233', x, y - 0.08, z, 1.1, 0.16, 3.6)
-    for (const side of [-1, 1]) {
-      block(cream, x + side * 0.62, y + 0.16, z, 0.16, 0.42, 3.4)
-      block('#2f6fa8', x + side * 0.66, y + 0.4, z, 0.2, 0.12, 3.5)
-      block(cream, x, y + 0.16, z + side * 1.86, 0.9, 0.42, 0.3)
-      block('#2f6fa8', x, y + 0.4, z + side * 1.92, 0.96, 0.12, 0.34)
-      block(cream, x, y + 0.22, z + side * 2.12, 0.46, 0.34, 0.26)
-      block('#c08a55', x, y + 0.26, z + side * 0.75, 1.12, 0.08, 0.34)
-    }
-    block('#d9a56c', x + 0.2, y + 0.5, z, 0.08, 0.06, 2.6)
+    put(items.rowBoat(1.5, 4.4, 0.62), x, seaY - 0.1, z)
+    put(items.oar(2.7), x + 0.22, seaY + 0.42, z, 0.08)
     // Bollard and rope.
     block(timber, wharfDeck.x0 + 0.1, 0.32, z + 1, 0.24, 0.55, 0.24)
-    block('#e8d8b0', wharfDeck.x0 - 0.5, 0.05, z + 1, 1, 0.05, 0.05)
+    put([items.bar('#e8d8b0', [[0.6, 0.42, 0, 0.025], [0.05, 0.12, 0, 0.025], [-0.5, 0.05, 0, 0.025]], { sides: 6 })], wharfDeck.x0 - 0.5, 0, z + 1)
   }
 }

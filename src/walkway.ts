@@ -57,6 +57,9 @@ import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
 import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 import { buildFishingWharf } from './fishingWharf'
+import * as items from './itemShapes'
+import * as scenes from './sceneryShapes'
+import type { Piece } from './peopleShapes'
 import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
@@ -74,16 +77,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
 function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
   RegisterThinInstanceMesh()
-  const { box, leaves: leafClump, paint } = geometry
+  const { box, prop, leaves: leafClump, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
   const blockAtlas = makeBlockAtlas(scene)
   attachBlockMaterial(solid, blockAtlas)
-  attachFlatTone(solid, { facets: true })
+  attachFlatTone(solid)
   const glow = paint('walkway glow', '#ffffff', 1)
   setGhostMaker(solid, () => {
     const ghost = paint('walkway see-through', '#ffffff')
     attachBlockMaterial(ghost, blockAtlas)
-    attachFlatTone(ghost, { facets: true })
+    attachFlatTone(ghost)
     return ghost
   })
   const fillers: Mesh[] = []
@@ -119,8 +122,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     return mesh
   }
   const block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into = fillers, pat?: BlockPattern) => {
-    const shape = !pat && isLeafClump(hex, w, h, d) ? leafClump : box
+    const shape = !pat && isLeafClump(hex, w, h, d) ? leafClump : prop
     const mesh = tint(shape('walkway block', x, y, z, w, h, d, solid), hex, pat)
+    into.push(mesh)
+    return mesh
+  }
+  // Things with a shape of their own, in the same batches as the blocks.
+  const put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0, into = fillers) => {
+    const mesh = geometry.item('walkway block', yaw ? items.move(pieces, 0, 0, 0, yaw) : pieces, x, y, z, solid)
     into.push(mesh)
     return mesh
   }
@@ -413,36 +422,19 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Fishing bench, grill and dockside crane.
   block('#765038', -29.8, 0.47, 27.15, 0.65, 0.18, 2.2, festivalAnglers)
   for (const z of [26.45, 27.85]) {
-    block('#35696b', -29.8, 0.75, z, 0.38, 0.52, 0.42, festivalAnglers)
-    block('#d9a778', -29.8, 1.11, z, 0.31, 0.31, 0.31, festivalAnglers)
-    block('#edcf79', -29.8, 1.29, z, 0.47, 0.11, 0.51, festivalAnglers)
+    put(items.angler(z < 27 ? '#35696b' : '#b85842', z), -29.8, 0.08, z, -Math.PI / 2, festivalAnglers)
   }
-  block('#ede5c9', -29.47, 0.94, 27.85, 0.04, 0.38, 0.42, festivalAnglers)
   const festivalGrill: Mesh[] = []
-  block('#b85842', -27, 0.6, 33.35, 1.65, 1.08, 0.92, festivalGrill)
-  block('#37383d', -27, 1.18, 33.35, 1.72, 0.14, 0.99, festivalGrill)
-  for (let i = 0; i < 6; i++) block('#e39a61', -27.6 + i * 0.23, 1.26, 33.35, 0.055, 0.03, 0.78, festivalGrill)
-  block('#ffd36e', -27.1, 1.28, 33.35, 0.84, 0.07, 0.27, festivalGrill)
-  block('#ffe6bb', -26.95, 1.25, 34.12, 0.32, 0.44, 0.3, festivalGrill)
-  block('#fff5e4', -26.95, 1.61, 34.12, 0.36, 0.3, 0.34, festivalGrill)
-  block('#fff5e4', -26.63, 1.32, 33.87, 0.2, 0.05, 0.2, festivalGrill)
-  const crane = [
-    tint(box('festival crane chassis', -29.8, 0.43, 33.4, 1.35, 0.52, 0.84, solid), '#e6a949'),
-    tint(box('festival crane cab', -29.45, 0.85, 33.4, 0.48, 0.48, 0.67, solid), '#315762'),
-    tint(box('festival crane boom', -29.72, 1.27, 33.4, 0.22, 1.68, 0.22, solid), '#d18b37'),
-    tint(box('festival crane arm', -30.12, 2.17, 33.4, 1.2, 0.21, 0.19, solid), '#efba55'),
-    tint(box('festival crane cable', -30.65, 1.81, 33.4, 0.04, 0.64, 0.04, solid), '#55413b'),
-    tint(box('festival crane bobber', -30.65, 1.46, 33.4, 0.26, 0.25, 0.26, solid), '#ef684e'),
-  ]
-  for (const dx of [-0.43, 0.43]) for (const dz of [-0.42, 0.42]) {
-    crane.push(tint(box('festival crane wheel', -29.8 + dx, 0.23, 33.4 + dz, 0.31, 0.33, 0.18, solid), '#253344'))
-  }
+  put(items.barbecue(), -27, 0, 33.35, 0, festivalGrill)
+  put(items.cook(), -27.1, 0, 34.12, Math.PI, festivalGrill)
+  const crane = [put(items.dockCrane(), -29.66, 0, 33.4, 0, [])]
 
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
   buildFishingWharf(
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw),
     seaY,
   )
 
@@ -597,7 +589,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const courtyard = makeCourtyard(scene, geometry,
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, courtyardParts),
     (mesh, hex) => { courtyardParts.push(tint(mesh, hex)) },
-    (stall) => { courtyardParts = stall ? stallParts[stall] : fillers })
+    (stall) => { courtyardParts = stall ? stallParts[stall] : fillers },
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw, courtyardParts))
 
   // Khu phố Bình Minh: the city district across the footbridge, led by the nursing home.
   const city = makeCity(scene, geometry,
@@ -902,8 +895,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   const festivalModels = [
     { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/soft/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
-    { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
-    { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
+    { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/soft/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
+    { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/soft/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
   ].map(piece => {
     piece.fallback.name = `festival ${piece.name} fallback`
     piece.fallback.unfreezeWorldMatrix()
@@ -915,6 +908,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   dressCoast(
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, fillers, 'plain'),
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw),
   )
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
@@ -932,10 +926,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
     (hex, x, y, z, w, h, d, pat) => block(hex, x, y, z, w, h, d, reef, pat),
+    (pieces, x, y, z) => put(pieces, x, y, z, 0, reef),
     seaY,
   )
   // A warm daytime beacon between the red bands, below the elevated deck.
-  block('#ffdf82', beacon.x, beacon.y, beacon.z, beacon.width, beacon.height, beacon.width, lamps, 'plain')
+  put([items.spun('#ffdf82', [[0, 0], [0.86, 0], [0.96, 0.12], [0.96, 0.88], [0.86, 1], [0, 1]].map(([r, y]) => [r * beacon.width / 1.92, y * beacon.height] as const))], beacon.x, beacon.y - beacon.height / 2, beacon.z, 0, lamps)
   const lampsMerged = merge(lamps, glow)
   const lighthouse = merge(reef, solid)
   lighthouse.name = 'festival headland lighthouse'
@@ -1014,31 +1009,25 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   const vBox = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     box('voxel foliage', x, y, z, w, h, d, solid)
-  const crown = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-    geometry.ball('foliage', x, y, z, w * 1.14, h * 1.75, d * 1.14, solid, 7)
+  // One mesh of real shapes; `flutter` marks the parts the wind or a wing beat moves.
+  const pieced = (name: string, still: readonly Piece[], moving: readonly Piece[] = [], flutter = 0) => {
+    const parts = [geometry.item(name, still, 0, 0, 0, solid)]
+    if (moving.length) {
+      const mesh = geometry.item(name, moving, 0, 0, 0, solid)
+      const uv2 = mesh.getVerticesData(VertexBuffer.UV2Kind)!
+      for (let i = 1; i < uv2.length; i += 2) uv2[i] = flutter
+      mesh.setVerticesData(VertexBuffer.UV2Kind, uv2)
+      parts.push(mesh)
+    }
+    const mesh = parts.length > 1 ? Mesh.MergeMeshes(parts, true)! : parts[0]
+    mesh.name = name
+    mesh.isPickable = false
+    return mesh
+  }
   const shapes = {
-    round: shape('round tree', [
-      [vBox(0, 1.25, 0, 0.36, 2.5, 0.36), '#6b4531', 'log'],
-      [crown(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
-      [crown(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
-      [crown(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
-      [crown(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
-    ]),
-    conifer: shape('conifer', [
-      [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#4f3526', 'log'],
-      [crown(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
-      [crown(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
-      [crown(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
-      [crown(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
-      [crown(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
-    ]),
-    slender: shape('slender tree', [
-      [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#4f3526', 'log'],
-      [crown(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
-      [crown(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
-      [crown(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
-      [crown(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
-    ]),
+    round: pieced('round tree', scenes.roundTree()),
+    conifer: pieced('conifer', scenes.conifer()),
+    slender: pieced('slender tree', scenes.slenderTree()),
   }
   const place = (mesh: Mesh, items: { x: number; y?: number; z: number; scale: number[]; turn?: number }[], ground = false) => {
     const data = new Float32Array(items.length * 16)
@@ -1085,11 +1074,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
 
   // Small tufts outside the planters, independent of the loaded flower models.
-  const sedge = shape('plaza border sedge', [
-    [vBox(0, 0.09, 0, 0.09, 0.18, 0.09), '#94b94e', 'plain'],
-    [vBox(-0.09, 0.055, 0.04, 0.1, 0.11, 0.09), '#58873c', 'plain'],
-    [vBox(0.08, 0.065, -0.03, 0.08, 0.13, 0.08), '#c6cf63', 'plain'],
-  ])
+  const sedge = pieced('plaza border sedge', scenes.tuft())
   const tufts = scenery.flowerBeds.flatMap((bed, i) => {
     const { x, z, hx, hz } = centre(bed)
     return Array.from({ length: 10 }, (_, j) => {
@@ -1225,12 +1210,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   ]
   rendered.push(place(quad('lantern honey glow pools', radial('lantern honey glow', '255,170,60', 0.3), true), lanternGlowSpots))
 
-  // 6 tiny voxel butterflies fluttering around the flower beds — 1 draw call via thinInstances.
-  const butterflyMesh = shape('walkway voxel butterflies', [
-    [vBox(0, 0, 0, 0.04, 0.03, 0.11), '#2a2a30'],
-    [vBox(-0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a', 'plain', -2],
-    [vBox(0.07, 0.015, 0, 0.11, 0.02, 0.09), '#ffe47a', 'plain', -2],
-  ])
+  // Small butterflies fluttering around the flower beds — 1 draw call via thinInstances.
+  const butterflyMesh = pieced('walkway butterflies', scenes.butterflyBody(), scenes.butterflyWings(), -2)
   const butterflyAnchors = scenery.flowerBeds.flatMap((bed, idx) => {
     const { x, z } = centre(bed)
     return idx < 2 ? [{ x, z, seed: idx * 2 }, { x: x + 0.35, z: z - 0.3, seed: idx * 2 + 1 }] : [{ x, z, seed: idx + 3 }]
@@ -1264,27 +1245,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   updateButterflies(0)
   lite.push(butterflyMesh)
 
-  // 3 detailed stepped voxel sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
-  const sailboatMesh = shape('walkway voxel sailboats', [
-    // Stepped hull (keel, body, bow prow, cream gunwale)
-    [vBox(0, 0.16, 0, 2.6, 0.32, 0.96), '#5e3322'],
-    [vBox(0, 0.44, 0, 3.3, 0.36, 1.28), '#a35836'],
-    [vBox(1.82, 0.52, 0, 0.55, 0.28, 0.76), '#a35836'],
-    [vBox(0, 0.68, 0, 3.1, 0.12, 1.14), '#f0cfa0'],
-    // Mast + boom + tiny stern lantern
-    [vBox(-0.1, 2.25, 0, 0.18, 3.1, 0.18), '#4a2f22'],
-    [vBox(0.55, 1.15, 0, 1.55, 0.12, 0.12), '#6b4430'],
-    [vBox(-1.35, 0.92, 0, 0.18, 0.22, 0.18), '#ffca5c'],
-    // Multi-stepped voxel mainsail
-    [vBox(0.52, 1.48, 0, 1.45, 0.56, 0.14), '#fff5e1'],
-    [vBox(0.36, 2.04, 0, 1.12, 0.56, 0.14), '#ffe9c4'],
-    [vBox(0.22, 2.58, 0, 0.78, 0.54, 0.14), '#ffdcb0'],
-    [vBox(0.10, 3.06, 0, 0.44, 0.44, 0.14), '#fff5e1'],
-    // Front jib sail + pennant
-    [vBox(-0.56, 1.72, 0, 0.74, 1.12, 0.12), '#fff0d4'],
-    [vBox(-0.36, 2.48, 0, 0.38, 0.56, 0.12), '#ffe6bf'],
-    [vBox(-0.42, 3.68, 0, 0.62, 0.24, 0.10), '#e0584d'],
-  ])
+  // Three sailboats drifting on the coastal waters flanking the plaza — 1 draw call via thinInstances.
+  const sailboatMesh = pieced('walkway sailboats', scenes.sailboat())
   const boatRoutes = [
     { z: 66, baseX: -20, speed: 0.45, scale: 1.25 },
     { z: 78, baseX: 10, speed: -0.36, scale: 1.4 },
@@ -1330,32 +1292,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     lite.push(mesh)
     return { mesh, anchors, data }
   }
-  const buoys = driftBatch(shape('harbour channel markers', [
-    [vBox(0, 0, 0, 0.66, 0.36, 0.66), '#293d50', 'plain'],
-    [vBox(0, 0.25, 0, 0.54, 0.24, 0.54), '#fa523b', 'plain'],
-    [vBox(0, 0.46, 0, 0.38, 0.19, 0.38), '#fff5cd', 'plain'],
-    [vBox(0, 0.67, 0, 0.28, 0.24, 0.28), '#fa523b', 'plain'],
-    [vBox(0, 0.92, 0, 0.09, 0.30, 0.09), '#384858', 'plain'],
-    [vBox(0, 1.1, 0, 0.19, 0.14, 0.19), '#ffcb56', 'plain'],
-  ]), [{ x: -36, z: 26 }, { x: -40, z: 34 }, { x: -48, z: 29 }, { x: 42, z: 23 }, { x: 44, z: 36 }])
-  const petals = driftBatch(shape('windblown petals', [
-    [vBox(0, 0, 0, 0.13, 0.035, 0.085), '#ffc153', 'plain'],
-    [vBox(0.07, 0.02, 0, 0.065, 0.03, 0.05), '#ef8241', 'plain'],
-  ]), [...scenery.trees.slice(0, 5), ...scenery.flowerBeds.flatMap(bed => [
+  const buoys = driftBatch(pieced('harbour channel markers', scenes.buoy()), [{ x: -36, z: 26 }, { x: -40, z: 34 }, { x: -48, z: 29 }, { x: 42, z: 23 }, { x: 44, z: 36 }])
+  const petals = driftBatch(pieced('windblown petals', scenes.petal()), [...scenery.trees.slice(0, 5), ...scenery.flowerBeds.flatMap(bed => [
     { x: bed.x0 - 0.6, z: bed.z0 }, { x: bed.x0, z: bed.z1 },
   ])])
   stepSeaBreeze(0, seaY, buoys, petals)
 
   // Both flocks share one wing rig and one dynamic instance buffer.
-  const birdMesh = shape('walkway voxel birds', [
-    [vBox(0, 0, 0, 0.18, 0.15, 0.46), '#f7fafc'],
-    [vBox(0, 0.08, -0.19, 0.16, 0.15, 0.17), '#fff5dd'],
-    [vBox(-0.69, 0.10, 0.045, 0.2, 0.065, 0.14), '#39405a', 'plain', -1],
-    [vBox(0.69, 0.10, 0.045, 0.2, 0.065, 0.14), '#39405a', 'plain', -1],
-    [vBox(-0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5', 'plain', -1],
-    [vBox(0.34, 0.04, 0, 0.52, 0.06, 0.18), '#e6f0f5', 'plain', -1],
-    [vBox(0, 0.06, -0.3, 0.08, 0.06, 0.10), '#f2a649'],
-  ])
+  const birdMesh = pieced('walkway birds', scenes.flyingGull(), scenes.gullWings(), -1)
   const birdMatrices = new Float32Array(8 * 16)
   birdMesh.alwaysSelectAsActiveMesh = true
   birdMesh.thinInstanceSetBuffer('matrix', birdMatrices, 16, false)

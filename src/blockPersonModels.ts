@@ -10,8 +10,7 @@ import orson from './assets/court/people/soft/block-orson.glb?url&no-inline'
 
 const urls: Record<BlockAsset, string> = { zinnia, kiki, bruno, orson }
 
-// The rivals' rackets are the Forma ones; their bodies are sculpted.
-const rivalUrls = import.meta.glob<string>(['./assets/court/people/soft/*.glb', './assets/court/people/rivals/*-racket.glb'], {
+const rivalUrls = import.meta.glob<string>('./assets/court/people/soft/*.glb', {
   eager: true, import: 'default', query: '?url&no-inline',
 })
 
@@ -20,7 +19,7 @@ export function loadBlockPerson(scene: Scene, { name, socket, fallback }: BlockM
 }
 
 export function loadRivalPart(scene: Scene, { name, socket, fallback }: RivalPartMount, onLoaded: () => void) {
-  return mountBlockModel(scene, name, rivalUrls[`./assets/court/people/${name.endsWith('racket') ? 'rivals' : 'soft'}/${name}.glb`], socket, fallback, onLoaded)
+  return mountBlockModel(scene, name, rivalUrls[`./assets/court/people/soft/${name}.glb`], socket, fallback, onLoaded)
 }
 
 async function mountBlockModel(scene: Scene, name: string, url: string, socket: TransformNode,

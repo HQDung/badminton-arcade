@@ -12,7 +12,7 @@ import type { Scene } from '@babylonjs/core/scene'
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
 
 export function sunDisc(scene: Scene, name: string, diameter: number, height: number, depth: number, material: StandardMaterial) {
-  const disc = CreateCylinder(name, { diameter, height, tessellation: 8 }, scene)
+  const disc = CreateCylinder(name, { diameter, height, tessellation: 64 }, scene)
   disc.rotation.set(Math.PI / 2, 0, Math.PI / 8)
   disc.position.set(sunsetPosition.x, sunsetPosition.y, sunsetPosition.z - depth)
   disc.material = material
@@ -37,7 +37,7 @@ class SunsetHaze extends MaterialPluginBase {
         color.rgb += vec3(0.19, 0.20, 0.11) * halo * halo * halo;
         // Broken ribbons of high cloud catch the last light above the mountains.
         // Snap cloud bands in world space to match the stepped shoreline silhouettes.
-        vec2 wind = floor(skyRay.xz / max(0.08, skyRay.y) * 24.0) / 24.0;
+        vec2 wind = skyRay.xz / max(0.08, skyRay.y);
         float variation = sin(wind.x * 2.7 + sin(wind.y * 1.9)) + sin(wind.y * 6.0 - wind.x);
         float wisps = smoothstep(1.1, 1.95, variation + 0.18 * sin(wind.y * 31.0));
         wisps *= smoothstep(0.10, 0.25, skyRay.y) * (1.0 - smoothstep(0.39, 0.66, skyRay.y));
@@ -180,29 +180,27 @@ export const makePlazaPaverTexture = (scene: Scene) =>
 export const makeStreetTexture = (scene: Scene) =>
   slabTexture(scene, 'city street slabs', '#403e4e', ['#5a5868', '#535161', '#615f6f', '#575565'], 2, 4, true)
 
-// Animated 64x64 pixel-art deep sunset ocean ripple texture (NEAREST_SAMPLINGMODE).
+// Soft drawn-out strokes of light and shade on the deep sunset sea; the texture repeats without a seam.
 export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
-  const size = 64
-  const tex = new DynamicTexture('sunset ocean ripples', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
+  const size = 256
+  const tex = new DynamicTexture('sunset ocean ripples', { width: size, height: size }, scene, true, Texture.TRILINEAR_SAMPLINGMODE)
   const ctx = tex.getContext()
   ctx.fillStyle = '#19446e'
   ctx.fillRect(0, 0, size, size)
-  // Subtle horizontal voxel wave bands
-  for (let i = 0; i < 42; i++) {
-    const x = (i * 19 + 5) % size
-    const y = (i * 11 + 3) % size
-    const w = 6 + (i % 4) * 3
-    ctx.fillStyle = i % 3 === 0 ? '#21688a' : i % 3 === 1 ? '#20345b' : '#137f99'
-    ctx.fillRect(x, y, w, 2)
-    if (x + w > size) ctx.fillRect(0, y, x + w - size, 2)
+  // A stroke is a lens: broad in the middle, drawn to a point at both ends, a little bent.
+  const stroke = (x: number, y: number, long: number, wide: number, bend: number, hex: string) => {
+    ctx.fillStyle = hex
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+      ctx.beginPath()
+      ctx.moveTo(x + dx, y + dy)
+      ctx.quadraticCurveTo(x + dx + long / 2, y + dy + bend - wide, x + dx + long, y + dy)
+      ctx.quadraticCurveTo(x + dx + long / 2, y + dy + bend + wide, x + dx, y + dy)
+      ctx.fill()
+    }
   }
+  for (let i = 0; i < 46; i++) stroke((i * 76 + 20) % size, (i * 44 + 12) % size, 50 + (i % 5) * 18, 6 + (i % 3) * 2, Math.sin(i * 2.3) * 9, i % 3 === 0 ? '#1f5f84' : i % 3 === 1 ? '#1c3a63' : '#17698a')
   // Bright crests that catch the sun glint in the water material
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 23 + 9) % (size - 4)
-    const y = (i * 17 + 7) % (size - 2)
-    ctx.fillStyle = i % 2 === 0 ? '#39969e' : '#58b7b6'
-    ctx.fillRect(x, y, 3, 1)
-  }
+  for (let i = 0; i < 15; i++) stroke((i * 92 + 36) % size, (i * 68 + 28) % size, 24 + (i % 4) * 8, 2.6, Math.sin(i * 1.7) * 6, i % 2 === 0 ? '#39969e' : '#4aa7ac')
   tex.wrapU = Texture.WRAP_ADDRESSMODE
   tex.wrapV = Texture.WRAP_ADDRESSMODE
   tex.uScale = uScale

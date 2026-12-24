@@ -112,7 +112,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
     ], true).then(() => callbacks.onGate?.()),
     placeModel('voxel flowerbed', new URL('./assets/club/flat/voxel-flowerbed.glb', import.meta.url).href, flowerBedSpots)
       .then(() => callbacks.replaceFlowerBeds?.()),
-    placeModel('bike rack', new URL('./assets/club/bike-rack.glb', import.meta.url).href, [
+    placeModel('bike rack', new URL('./assets/club/soft/bike-rack.glb', import.meta.url).href, [
       { ...center(scenery.bike), height: 0.55 },
     ]),
   ])
@@ -124,7 +124,7 @@ export async function loadClubProps(scene: Scene, root: TransformNode, callbacks
 
 // Shared loader for the Forma sunset-sailboat.glb (used in both plaza coastal waters and court horizon ocean).
 export async function loadSunsetSailboats(scene: Scene, count: number, parent?: TransformNode) {
-  const url = new URL('./assets/club/sunset-sailboat.glb', import.meta.url).href
+  const url = new URL('./assets/club/soft/sunset-sailboat.glb', import.meta.url).href
   const asset = await loadGlb(scene, url)
   if (scene.isDisposed) {
     asset.dispose()

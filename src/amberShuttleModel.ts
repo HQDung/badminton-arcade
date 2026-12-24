@@ -1,7 +1,7 @@
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import url from './assets/court/amber-shuttle.glb?url&no-inline'
+import url from './assets/court/soft/amber-shuttle.glb?url&no-inline'
 import type { makeGiantShuttle } from './giantShuttle'
 import { loadGlb } from './loadGlb'
 

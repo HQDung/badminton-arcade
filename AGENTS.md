@@ -57,6 +57,16 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 - **Gates, walls and canopies never move the camera.** The angle and distance stay as the player set them.
 - **Rooms with a roof keep their roof.** In every building of `cityEnterables` (`inRoofedRoom`) the camera comes closer and stays under the ceiling, while the walls around still turn see-through. Add new rooms to `cityEnterables`; do not write a camera rule for one room.
 
+### The Look (one style for every object, read `docs/LOOK.md` first)
+Every feature that adds or changes anything visible in 3D must follow [docs/LOOK.md](docs/LOOK.md). In short:
+- **Real, smooth shapes.** Shape each thing as what it is, however small. No voxels, stacked boxes, stepped roofs or box-shaped plants, animals, fruit or tools. A box with eased edges is only for things that are boxes in life.
+- **One light.** Call `flatWorld()` before a scene makes materials, and make materials with `geometry.paint`. No new lit shader, gloss, rim light or pixel texture.
+- **The game's own colours**, natural proportions, and the same HUD, controls, layout, sizes and collision as before.
+- **Reuse first:** `src/itemShapes.ts`, `src/sceneryShapes.ts`, `src/peopleShapes.ts`, `src/roundShapes.ts`; model files come from `scripts/soft/` and load from a `soft/` folder.
+- **Look at it close up** in the running game, day and night, beside the old version or the approved sample, before reporting it done. Say what is still in the old style.
+- `src/look.test.ts` must pass. Lower its counts when you replace boxes; never raise them to get a change through.
+- **Write new rules down:** when the owner gives a new rule or a fix teaches one, add it to `docs/LOOK.md` or this file in the same change.
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.
@@ -69,7 +79,7 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 
 ## 4. 3D Assets & Licensing Boundaries
 
-- **Every new creature, boss and item in any game must use Forma 3D as its primary in-game model.** Include editable `.forma`, model spec, exported `.glb`, runtime mapping and coverage tests in the same change. Sprites and procedural substitutes are allowed only for fallback, UI and effects. Follow the [Forma checklist](src/assets/fishing/README.md).
+- **Every new creature, boss and item in any game must use Forma 3D as its primary in-game model.** Include editable `.forma`, model spec, exported `.glb`, runtime mapping and coverage tests in the same change. Sprites and procedural substitutes are allowed only for fallback, UI and effects. Follow the [Forma checklist](src/assets/fishing/README.md). The model the game loads is the smooth one made from that source by `scripts/soft/` and kept in `soft/` (see [docs/LOOK.md](docs/LOOK.md), section 5).
 
 - **Never commit Plumberry Plains Vol. 2 source files or generated modules:**  
   `src/zinnia.generated.ts`, `src/kiki.generated.ts`, `src/bruno.generated.ts`, and `src/orson.generated.ts` are intentionally `.gitignore`d per `TERMS.md` (see `docs/ASSETS.md`).

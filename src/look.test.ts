@@ -1,0 +1,96 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import * as items from './itemShapes'
+import { fanPieces, personPieces, type Piece } from './peopleShapes'
+import * as scenes from './sceneryShapes'
+
+// The rules of docs/LOOK.md that a machine can check.
+const root = import.meta.dirname
+const sources = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts') && !file.includes('.test.') && !file.includes('.tmp.'))
+  .map((file) => ({ file: file.replaceAll('\\', '/'), text: readFileSync(join(root, file), 'utf8') }))
+const using = (pattern: RegExp) => sources.filter(({ text }) => pattern.test(text)).map(({ file }) => file).sort()
+
+// Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
+const boxes: Record<string, number> = {
+  'athlete.ts': 5,
+  'blockPeople.ts': 27,
+  'cemeteryDeepScenery.ts': 46,
+  'cemeteryGhostParts.ts': 52,
+  'cemeteryScenery.ts': 82,
+  'cemeterySpiritParts.ts': 151,
+  'city.ts': 208,
+  'cityGround.ts': 28,
+  'cityPlan.ts': 5,
+  'cityScenery.ts': 20,
+  'coastalDetails.ts': 10,
+  'concertStage.ts': 12,
+  'courtArchitecture.ts': 18,
+  'courtyard.ts': 43,
+  'fishingWharf.ts': 32,
+  'games/sunset-catch/rendering/art/voyageArt.ts': 103,
+  'games/sunset-catch/rendering/lagoon/lagoon.ts': 7,
+  'lobby.ts': 28,
+  'lobbyAvatar.ts': 5,
+  'mooredShip.ts': 19,
+  'officials.ts': 10,
+  'safariStage.ts': 16,
+  'stadiumBowl.ts': 26,
+  'venue.ts': 7,
+  'voxelAppearance.ts': 267,
+  'walkway.ts': 123,
+}
+
+const flat = (made: readonly Piece[] | Record<string, unknown>): Piece[] => Array.isArray(made) ? made : Object.values(made).flatMap((part) => typeof part === 'function' ? [...part(1), ...part(-1)] : part as Piece[])
+const shapes: [string, readonly Piece[]][] = [
+  ['person', personPieces({ shirt: '#5c9a92', pants: '#3c4148' })], ['fan', flat(fanPieces({ shirt: '#5c9a92' }))],
+  ['bottle', items.bottle(0.07, 0.3, '#eb8533')], ['teapot', items.teapot(0.1)], ['scooter', items.scooter()], ['duck', items.lakeDuck()], ['fish', items.fish('#eb8533')], ['boulder', items.boulder(1, 1, 1, '#6d675e')],
+  ['round tree', scenes.roundTree()], ['conifer', scenes.conifer()], ['slender tree', scenes.slenderTree()], ['tuft', scenes.tuft()], ['flower', scenes.flower('#e88bc4')], ['sailboat', scenes.sailboat()],
+  ['buoy', scenes.buoy()], ['gull', [...scenes.flyingGull(), ...scenes.gullWings()]], ['butterfly', [...scenes.butterflyBody(), ...scenes.butterflyWings()]], ['lighthouse', scenes.lighthouseTower()],
+  ['roof', scenes.hipRoof(5, 4, 1.3, '#b85c48')], ['bicycle', scenes.bicycle('#57a895')], ['orange', scenes.orangeHalf()], ['spool', scenes.spool(0.3, 0.2, '#e5bd61')],
+]
+
+describe('the look (docs/LOOK.md)', () => {
+  it('adds no boxes where a real shape belongs', () => {
+    for (const { file, text } of sources) {
+      const count = text.match(/\b(?:block|box|vBox|soft|cube|slab)\(/g)?.length ?? 0
+      if (count > 4) expect(count, `${file}: use itemShapes, sceneryShapes or peopleShapes instead of more boxes`).toBeLessThanOrEqual(boxes[file] ?? 4)
+    }
+  })
+
+  it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {
+    expect(using(/new ShaderMaterial\(/)).toEqual(['court.ts', 'games/sunset-catch/rendering/lagoon/lagoon.ts', 'safariStage.ts', 'seeThrough.ts', 'shuttleFire.ts'])
+    expect(using(/\bCreateBox\(/)).toEqual(['raceModels.ts'])
+    for (const file of ['court.ts', 'lobby.ts', 'characterPreview.ts']) expect(sources.find((source) => source.file === file)!.text).toContain('flatWorld()')
+  })
+
+  it('loads smooth models: new ones come from a soft folder', () => {
+    const old = sources.flatMap(({ file, text }) => [...text.matchAll(/new URL\('([^']+\.glb(?:\.gz)?)'/g)].filter(([, url]) => !/\/(?:soft|flat)\//.test(url)).map(([, url]) => `${file} ${url.split('/assets/')[1]}`)).sort()
+    // Still to be remade; take a name away once its smooth model is in.
+    expect(old).toEqual(['buggy', 'jeep', 'truck'].map((name) => `safariModels.ts safari/${name}.glb`))
+  })
+
+  it.each(shapes)('%s is a clean solid', (_, pieces) => {
+    expect(pieces.length).toBeGreaterThan(0)
+    for (const { hex, shape: { positions, normals, indices } } of pieces) {
+      expect(hex).toMatch(/^#[0-9a-f]{6}$/i)
+      expect(normals.length).toBe(positions.length)
+      expect([...positions, ...normals].every(Number.isFinite)).toBe(true)
+      expect(Math.max(...indices)).toBeLessThan(positions.length / 3)
+      // Faces wind clockwise as seen from outside, so they agree with their normals.
+      let agree = 0, faces = 0
+      for (let i = 0; i < indices.length; i += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => indices[i + k] * 3), u = [0, 1, 2].map((k) => positions[b + k] - positions[a + k]), v = [0, 1, 2].map((k) => positions[c + k] - positions[a + k])
+        const face = [u[2] * v[1] - u[1] * v[2], u[0] * v[2] - u[2] * v[0], u[1] * v[0] - u[0] * v[1]]
+        if (Math.hypot(...face) < 1e-9) continue
+        const along = face.reduce((sum, x, k) => sum + x * (normals[a + k] + normals[b + k] + normals[c + k]), 0) / Math.hypot(...face)
+        // The narrow rim of a sheet borrows the normals of its faces.
+        if (Math.abs(along) < 1.2) continue
+        faces++
+        if (along > 0) agree++
+      }
+      // A piece wound the wrong way scores near 0; pointed sheet ends cost a few faces.
+      expect(agree / faces).toBeGreaterThan(0.9)
+    }
+  })
+})

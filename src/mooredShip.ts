@@ -6,7 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { makeGeometry } from './geometry'
-import shipUrl from './assets/club/wooden-court-ship.glb?url&no-inline'
+import shipUrl from './assets/club/soft/wooden-court-ship.glb?url&no-inline'
 
 // Meters below the asset's deck pivot, shared by the lobby and match.
 export const shipWaterline = -2.84
@@ -116,21 +116,6 @@ export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnTy
   fallback.parent = root
   fallback.isPickable = false
 
-  // Light oak caps trace the sloped ends against the darker seawall.
-  const endCaps = [
-    [12.65, 0.64, 9.1, 0.9], [13.45, 0.81, 8, 0.9], [14.25, 0.97, 6.6, 0.9],
-      [15.05, 1.12, 5.1, 0.9], [15.85, 1.27, 3.5, 0.9], [16.6, 1.43, 1.9, 0.8],
-      [17.18, 1.68, 1, 0.65], [17.65, 1.94, 0.55, 0.55],
-    [-14.65, 1.13, 4, 0.7], [-15.4, 1.37, 2.9, 0.7], [-16.2, 1.61, 1.9, 0.7],
-      [-17, 1.87, 1, 0.7], [-17.6, 2.15, 0.6, 0.58], [-18.1, 2.43, 0.35, 0.58],
-  ].map(([z, y, width, depth]) => box('oak cap', 0, y + 0.035, z, width + 0.06, 0.09, depth, endOak))
-  const endTrim = Mesh.MergeMeshes(endCaps)!
-  endTrim.name = 'ship end trim'
-  endTrim.parent = root
-  endTrim.isPickable = false
-  // The simplified hull has a different stepped profile.
-  endTrim.setEnabled(false)
-
   const lifetime = new AbortController()
   scene.onDisposeObservable.addOnce(() => lifetime.abort())
   afterFirstPaint(scene, () => {
@@ -149,7 +134,6 @@ export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnTy
         const lamp = asset.materials.find((material) => material.name === 'lantern_core') as PBRMaterial | undefined
         lamp?.emissiveColor.copyFromFloats(1, 0.53, 0.15)
         fallback.setEnabled(false)
-        endTrim.setEnabled(true)
         changed()
       }).catch((error) => {
         if (!scene.isDisposed && !lifetime.signal.aborted) console.warn('Forma moored ship unavailable.', error)

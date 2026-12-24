@@ -31,7 +31,7 @@ export const safariModelUrls: Record<SafariModel, string> = {
   gaunau: new URL('./assets/safari/soft/gaunau.glb', import.meta.url).href,
   gautrang: new URL('./assets/safari/soft/gautrang.glb', import.meta.url).href,
   gautruc: new URL('./assets/safari/soft/gautruc.glb', import.meta.url).href,
-  goods: new URL('./assets/safari/goods.glb', import.meta.url).href,
+  goods: new URL('./assets/safari/soft/goods.glb', import.meta.url).href,
   haicau: new URL('./assets/safari/soft/haicau.glb', import.meta.url).href,
   hama: new URL('./assets/safari/soft/hama.glb', import.meta.url).href,
   heovoi: new URL('./assets/safari/soft/heovoi.glb', import.meta.url).href,
@@ -55,7 +55,7 @@ export const safariModelUrls: Record<SafariModel, string> = {
   truck: new URL('./assets/safari/truck.glb', import.meta.url).href,
   vang: new URL('./assets/safari/soft/vang.glb', import.meta.url).href,
   voi: new URL('./assets/safari/soft/voi.glb', import.meta.url).href,
-  volt: new URL('./assets/safari/volt.glb', import.meta.url).href,
+  volt: new URL('./assets/safari/soft/volt.glb', import.meta.url).href,
   vooc: new URL('./assets/safari/soft/vooc.glb', import.meta.url).href,
 }
 

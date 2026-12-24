@@ -14,7 +14,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { fxUniforms } from './shaderFx.hot'
 
 type Look = {
-  /** Light each face as one flat plane, so eased edges read as clean cuts. */
+  /** Light each face as one flat plane: rock, hills and water. Everything else is lit smoothly. */
   facets?: boolean
   /** Colours are already linear, as in the authored models. */
   linear?: boolean
@@ -40,7 +40,7 @@ class FlatTone extends MaterialPluginBase {
   constructor(material: Material, look: Look) {
     // Each look is a set of defines, so materials never share the wrong compiled shader.
     super(material, 'FlatTone', 210, {
-      FLAT_ON: false, FLAT_BAKED: false, FLAT_FACETS: false, FLAT_LINEAR: false, FLAT_CARDS: false, FLAT_FIGURE: false, FLAT_SWAY: 0,
+      FLAT_ON: false, FLAT_BAKED: false, FLAT_FACETS: false, FLAT_SMOOTH: false, FLAT_LINEAR: false, FLAT_CARDS: false, FLAT_FIGURE: false, FLAT_SWAY: 0,
     })
     this.look = look
     this._enable(true)
@@ -56,6 +56,7 @@ class FlatTone extends MaterialPluginBase {
       && !ownLight.some((name) => material.pluginManager?.getPlugin(name))
     defines.FLAT_BAKED = authored
     defines.FLAT_FACETS = facets ?? !figure
+    defines.FLAT_SMOOTH = !facets
     defines.FLAT_LINEAR = authored || !!linear
     defines.FLAT_CARDS = !!cards
     defines.FLAT_FIGURE = figure
@@ -132,6 +133,12 @@ class FlatTone extends MaterialPluginBase {
 #ifdef FLAT_FACETS
   face = normalize(cross(dFdx(vPositionW), dFdy(vPositionW)));
   if (dot(face, vEyePosition.xyz - vPositionW) < 0.0) face = -face;
+#ifdef FLAT_SMOOTH
+  // Round things and eased edges follow their own normals. A normal that disagrees with its
+  // face, as on a sheet seen from behind, gives way to the face.
+  vec3 soft = dot(normalW, face) < 0.0 ? -normalW : normalW;
+  face = normalize(mix(face, soft, smoothstep(0.25, 0.55, dot(face, soft))));
+#endif
 #endif
   // The sunset stands behind the club, so shapes are lit from the walker's side, as in the
   // approved sample. The real sun only casts the shadows, on faces that can see it.
@@ -221,7 +228,7 @@ function propMaterial(scene: Scene, name: string) {
   const had = made.get(name)
   if (had) return had
   const leaves = name === 'flat_leaves'
-  const material = flatTone(scene, name, leaves ? { linear: true, cards: true, sway: 0.3 } : { linear: true, facets: true })
+  const material = flatTone(scene, name, leaves ? { linear: true, cards: true, sway: 0.3 } : { linear: true })
   material.backFaceCulling = false
   if (leaves) {
     material.diffuseTexture = sprig(scene)

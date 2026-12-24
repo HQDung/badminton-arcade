@@ -1,7 +1,8 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from './peopleShapes'
+import { loftData } from './roundShapes'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
@@ -53,8 +54,8 @@ export type ConcertHandle = {
   dispose: () => void
 }
 
-const stageUrl = new URL('./assets/concert/stage.glb', import.meta.url).href
-const singerUrl = new URL('./assets/concert/singer.glb', import.meta.url).href
+const stageUrl = new URL('./assets/concert/soft/stage.glb', import.meta.url).href
+const singerUrl = new URL('./assets/concert/soft/singer.glb', import.meta.url).href
 const singerNodes = ['Pelvis', 'Torso', 'Head', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
 const ledNames = ['LedCenter', 'LedLeft', 'LedRight', 'LedLower', 'LedHeader', 'DeckTrimLed']
 
@@ -285,21 +286,17 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     audienceParts.push({ mesh, matrices, members, kind })
   }
   // One small mesh for all bodies of a colour: white takes the shirt's colour, grey a dark shade of it.
-  const body = (name: string, material: StandardMaterial) => geometry.figure(name, [
-    ['#4a4a5c', -0.09, -0.22, 0, 0.16, 0.46, 0.2],
-    ['#4a4a5c', 0.09, -0.22, 0, 0.16, 0.46, 0.2],
-    ['#ffffff', 0, 0.18, 0, 0.38, 0.54, 0.25],
-    ['#ffffff', -0.23, 0.17, 0.02, 0.12, 0.46, 0.14, -0.14],
-    ['#ffffff', 0.23, 0.17, 0.02, 0.12, 0.46, 0.14, 0.14],
-  ], material, 0.12)
-  const head = (name: string, material: StandardMaterial) => geometry.figure(name, [
-    ['#ffffff', 0, 0, 0, 0.27, 0.31, 0.27],
-    ['#4a3230', 0, 0.075, -0.03, 0.3, 0.22, 0.29],
-  ], material, 0.08)
+  // The crowd stands on y = -0.45 with its shoulders at 0.35; heads sit on their own, to nod and turn.
+  const fan = { shirt: '#ffffff', pants: '#4a4a5c', skin: '#ffffff', hair: '#4a3230', shoes: '#33333f', far: true }
+  const sized = (pieces: Piece[], size: number, y: number): Piece[] => pieces.map(({ hex, shape }) => (
+    { hex, shape: { ...shape, positions: shape.positions.map((v, i) => v * size + (i % 3 === 1 ? y : 0)) } }))
+  const body = (name: string, material: StandardMaterial) => geometry.figure(name, sized([
+    ...legPieces(fan), ...torsoPieces(fan),
+    ...[-1, 1].flatMap((side) => movedPieces(armPieces(fan, side as 1 | -1, 0.2, 0.9), side * shoulder.x, shoulder.y, 0)),
+  ], 0.72, -0.47), material)
+  const head = (name: string, material: StandardMaterial) => geometry.figure(name, sized(headPieces(fan), 0.78, 0), material)
   const stick = (name: string, material: StandardMaterial) => {
-    const mesh = CreateBox(name, { width: 0.035, height: 0.38, depth: 0.035 }, scene)
-    mesh.material = material
-    return mesh
+    return geometry.shaped(name, 0, 0, 0, loftData([[0, -0.19, 0, 0.017], [0, 0.19, 0, 0.024]], { sides: 6 }), material)
   }
   for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, body, bodyMaterials[i], bodyFilters[i]!, 'body')
   crowdPart('concert crowd heads', head, headMaterial, audienceLayout, 'head')
