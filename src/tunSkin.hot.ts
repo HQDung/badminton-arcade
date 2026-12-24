@@ -94,4 +94,3 @@ export function strollTunArms(arm: TunArm, offArm: TransformNode, offLower: Tran
   hang(offArm, offLower, -1, swing)
   hang(arm.upper, arm.lower, 1, swing)
 }
-
