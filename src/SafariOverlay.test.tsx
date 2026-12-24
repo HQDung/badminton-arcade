@@ -128,27 +128,33 @@ describe('the one bar about cars', () => {
     expect(bar({ offer: 'jeep', offerLeft: 5, desktop: true }).match(/<kbd/g)).toHaveLength(2)
   })
 
-  it('tells the visitor to get out of a broken car, then where the next one is', () => {
+  it('leads the visitor from a broken car to another one, which still drives on', () => {
     const safari = makeSafari()
     giveRide(safari, 'jeep')
     const car = safari.own!
     const { car: parked, stop } = safariLand().huts[3]
     Object.assign(car, { x: stop.x + 40, z: stop.z, scars: 6 })
     stepIn(safari, car)
-    expect(safariActs(safari)).not.toContain('halt')
+    expect(safariActs(safari)).toContain('halt')
     const broken = carNote(safari, 0, car)
     expect(broken).toMatchObject({ car: 'jeep', state: 'broken', left: 0 })
+    expect(Math.abs(broken.metres - Math.hypot(parked.x - car.x, parked.z - car.z))).toBeLessThan(3)
     for (const text of [copyFor.en, viCopy]) {
       const html = bar({ note: broken, text })
       expect(html).toContain(text.city.safari.broken)
+      expect(html.replaceAll('<!-- -->', '')).toContain(`${broken.metres} m`)
       // The way out is the one button by the thumb.
       expect(html).not.toContain('<button')
     }
+    expect(bar({ note: broken, offer: 'jeep', offerLeft: 5 }).match(/<button/g), 'swap at once').toHaveLength(2)
     stepOut(safari)
-    const next = carNote(safari, 0, car)
-    expect(next).toMatchObject({ car: 'parked', state: 'spare', left: 5 })
-    expect(Math.abs(next.metres - Math.hypot(parked.x - safari.visitor.x, parked.z - safari.visitor.z))).toBeLessThan(3)
-    expect(bar({ note: next })).toContain(`${next.metres} m away`)
+    // Beside it the bar tells the same as in it, and so it does when the car is only worn.
+    expect(carNote(safari, 0, car)).toMatchObject({ car: 'jeep', state: 'broken', left: 0 })
+    car.scars = 4
+    expect(carNote(safari, 0, car)).toMatchObject({ car: 'jeep', state: 'ok', left: 2 })
+    stepIn(safari, car)
+    expect(carNote(safari, 0, car)).toMatchObject({ car: 'jeep', state: 'ok', left: 2 })
+    stepOut(safari)
     expect(carNote(safari, 0, null).car).toBe('')
   })
 })

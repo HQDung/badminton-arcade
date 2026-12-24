@@ -4076,9 +4076,8 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .safari-car[data-left="1"] > img + .safari-car-left i[data-on="true"], .safari-car[data-left="2"] > img + .safari-car-left i[data-on="true"] { background: #ffb338; }
 .safari-car button ~ .safari-car-left i[data-on="true"] { background: #8fdc6a !important; }
 .safari-car[data-state="broken"] { border-color: #ff6b57; }
-.safari-car[data-state="broken"] b svg { width: 20px; height: 20px; }
-.safari-car[data-state="broken"] i { background: #ff6b57; }
-.safari-car[data-state="broken"] img { filter: grayscale(0.7) brightness(0.8); }
+.safari-car[data-state="broken"] > img:first-of-type + .safari-car-left i { background: #ff6b57; }
+.safari-car[data-state="broken"] > img:first-of-type { filter: grayscale(0.7) brightness(0.8); }
 /* The animal just met. */
 .safari-found {
   display: flex; align-items: center; gap: 8px;

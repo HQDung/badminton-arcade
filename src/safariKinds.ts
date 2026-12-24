@@ -101,8 +101,10 @@ export const rideIds: readonly RideId[] = ['foot', ...carIds]
 export type Car = {
   cost: number
   speed: number
-  // Scratches it takes before it limps. An elephant's shower or a stop by a hut mends it.
+  // Scratches it takes before it limps: the dearer the car, the more. An elephant's shower or a stop by a hut mends it.
   armour: number
+  // What is left of its speed then. The two dearest hardly slow down.
+  limp: number
   // Height of the roof, where the monkeys sit.
   roof: number
   turn: number
@@ -114,14 +116,14 @@ export type Car = {
   shock?: boolean
 }
 export const cars: Record<CarId, Car> = {
-  jeep: { cost: 60, speed: 9, armour: 6, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
-  buggy: { cost: 130, speed: 13.5, armour: 3, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
-  truck: { cost: 240, speed: 8, armour: Infinity, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
-  volt: { cost: 320, speed: 11, armour: 5, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
+  jeep: { cost: 60, speed: 9, armour: 6, limp: 0.4, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
+  buggy: { cost: 130, speed: 13.5, armour: 10, limp: 0.4, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
+  truck: { cost: 240, speed: 10.5, armour: 45, limp: 0.85, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
+  volt: { cost: 320, speed: 12.5, armour: 70, limp: 0.9, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
 }
 export const wheelRadius = 0.46
 // Out of five, for the desk's picture bars: speed, and safety from predators.
-export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], jeep: [3, 3], buggy: [5, 1], truck: [2, 5], volt: [4, 3] }
+export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0], jeep: [2, 2], buggy: [5, 3], truck: [3, 4], volt: [4, 5] }
 
 export const goodIds = ['fruit', 'fish', 'air', 'zebra', 'shoes'] as const
 export type GoodId = typeof goodIds[number]

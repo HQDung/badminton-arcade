@@ -52,7 +52,8 @@ export type Safari = {
   // Where they last walked, for the penguins behind them.
   trail: { x: Float32Array; z: Float32Array; head: number; count: number }
   line: Animal[]
-  drive: { steer: number; gas: number; auto: boolean; idle: number; goal: boolean; goalX: number; goalZ: number }
+  // `home`: the lap is done, so out through the gate and over the bridge.
+  drive: { steer: number; gas: number; auto: boolean; idle: number; goal: boolean; goalX: number; goalZ: number; home: boolean }
   // Another car on the way that the visitor is asked about, since when, those already
   // answered, and the one they are pulling up to.
   offer: CarState | null
@@ -90,7 +91,7 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
     bag: emptyBag(),
     visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false, calm: 0, lastX: 0, lastZ: 0 },
     trail: { x: new Float32Array(180), z: new Float32Array(180), head: 0, count: 0 }, line: [],
-    drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0 },
+    drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false },
     time: 0, met: new Set(), seed, sound: nothing, puff: nothing,
   }
   const { road, lakeWay } = safariLand()
@@ -271,8 +272,7 @@ const swapSeconds = 8
 export function stepOffer(safari: Safari) {
   const { visitor, drive, hushed } = safari
   const from = visitor.car
-  // Out of a car that has broken down one gets on foot.
-  if (!from || from.x > safariGateX || brokenDown(from)) {
+  if (!from || from.x > safariGateX || drive.home) {
     safari.offer = safari.swapTo = null
     return
   }
@@ -328,11 +328,19 @@ function changeCar(safari: Safari, into: CarState) {
   safari.sound('boing')
 }
 
+// At the gate after a lap the car goes on over the bridge by itself, unless it is steered
+// or stopped on the way.
+export function headHome({ drive }: Safari, home: boolean) {
+  if (home && !drive.home) Object.assign(drive, { auto: true, goal: false })
+  drive.home = home
+}
+
 // The trip is over: out of whatever car it was, and every parked car back at its hut.
 export function endTrip(safari: Safari) {
   stepOut(safari)
   giveRide(safari, 'foot')
   safari.offer = safari.swapTo = null
+  safari.drive.home = false
   safari.hushed.clear()
   safariLand().huts.forEach((hut, i) => Object.assign(safari.cars[i], car('parked', hut.car.x, hut.car.z, hut.yaw)))
 }

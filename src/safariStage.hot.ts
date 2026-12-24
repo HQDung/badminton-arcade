@@ -4,6 +4,7 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { cars } from './safariKinds'
 import { airStride, airTable, weatherOf, weatherShare, weatherStride, weatherTable } from './safariAir'
 import { groundY, habitatShares } from './safariLand'
 import { bendTrunk, writeFan, writeTrunk } from './safariSpray.hot'
@@ -334,7 +335,9 @@ export function drawCar(model: CarModel, time: number, dt: number) {
   root.rotation.x = -state.pitch
   root.rotation.y = state.yaw
   for (let i = 0; i < wheels.length; i++) wheels[i].rotation.x += state.speed * dt / 0.46
-  for (let i = 0; i < scars.length; i++) if (scars[i].isEnabled(false) !== i < state.scars) scars[i].setEnabled(i < state.scars)
+  // Half of the marks by the time it limps, whatever it can take.
+  const marks = state.scars / cars[state.id === 'parked' ? 'jeep' : state.id].armour * scars.length / 2
+  for (let i = 0; i < scars.length; i++) if (scars[i].isEnabled(false) !== i < marks) scars[i].setEnabled(i < marks)
   // The coil on the roof shrinks when spent and grows back as it charges.
   if (lamp) lamp.scaling.setAll(state.shockIn > 0 ? 0.45 + 0.4 * (1 - state.shockIn / 7) : 1 + 0.08 * Math.sin(time * 6))
 }

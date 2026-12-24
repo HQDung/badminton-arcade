@@ -7,8 +7,8 @@ import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { albumIds, animalKinds, cars, emptyBag, emptyPass, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
-import { backAtGate, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
-import { answerOffer, endTrip, giveRide, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
+import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
+import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
 import { animalPictures } from './safariPictures'
 import { Sheet } from './Sheet'
@@ -51,22 +51,23 @@ const wrenchArt = line(<path d="M14.5 6.5a4 4 0 0 1 5-3.8l-2.6 2.6 1.8 1.8 2.6-2
 
 const carLeft = (car: CarState) => Math.max(0, Math.ceil(5 * (1 - wear(car))))
 type Note = {
-  // The car the visitor is in, or after a breakdown the nearest one that still runs.
+  // The car the visitor is in, or got out of.
   car: CarState['id'] | ''
   // How whole it is, out of five.
   left: number
-  // Whether `car` is broken down, in good order, or the one to walk to.
-  state: 'ok' | 'broken' | 'spare'
-  // The way to the hut that mends it, or to the spare car: degrees clockwise from
+  state: 'ok' | 'broken'
+  // The way to the hut that mends it, or to another car that runs: degrees clockwise from
   // straight ahead on the screen, and metres.
   turn: number
   metres: number
 }
 const noNote: Note = { car: '', left: 5, state: 'ok', turn: 0, metres: 0 }
-// What the bar in the corner tells about cars. `lost` is the car that broke down.
-export function carNote(safari: Safari, heading: number, lost: CarState | null): Note {
-  const { car } = safari.visitor
-  const from = car ?? safari.visitor
+// What the bar in the corner tells about the car the visitor is in or, on foot, the one
+// they got out of (`last`): the same car in the same state, in it and beside it.
+export function carNote(safari: Safari, heading: number, last: CarState | null): Note {
+  const car = safari.visitor.car ?? last
+  if (!car) return noNote
+  const from = safari.visitor.car ?? safari.visitor
   const way = (x: number, z: number) => {
     const dx = x - from.x
     const dz = z - from.z
@@ -74,16 +75,15 @@ export function carNote(safari: Safari, heading: number, lost: CarState | null):
     const right = dx * Math.cos(heading) - dz * Math.sin(heading)
     return { turn: Math.round(Math.atan2(right, ahead) * 18 / Math.PI) * 10, metres: Math.round(Math.hypot(dx, dz) / 5) * 5 }
   }
-  if (car) {
-    if (brokenDown(car)) return { ...noNote, car: car.id, left: 0, state: 'broken' }
-    const left = carLeft(car)
-    if (left > 2) return { ...noNote, car: car.id, left }
-    const far = ({ stop }: { stop: { x: number; z: number } }) => Math.hypot(stop.x - car.x, stop.z - car.z)
-    const { stop } = safariLand().huts.reduce((a, b) => far(b) < far(a) ? b : a)
-    return { car: car.id, left, state: 'ok', ...way(stop.x, stop.z) }
+  if (brokenDown(car)) {
+    const next = spareCar(safari)
+    return { ...noNote, car: car.id, left: 0, state: 'broken', ...next && way(next.x, next.z) }
   }
-  const spare = lost && brokenDown(lost) ? spareCar(safari) : null
-  return spare ? { car: spare.id, left: carLeft(spare), state: 'spare', ...way(spare.x, spare.z) } : noNote
+  const left = carLeft(car)
+  if (left > 2) return { ...noNote, car: car.id, left }
+  const far = ({ stop }: { stop: { x: number; z: number } }) => Math.hypot(stop.x - from.x, stop.z - from.z)
+  const { stop } = safariLand().huts.reduce((a, b) => far(b) < far(a) ? b : a)
+  return { car: car.id, left, state: 'ok', ...way(stop.x, stop.z) }
 }
 
 type Act = Exclude<keyof typeof art, 'bag'>
@@ -97,9 +97,7 @@ export function safariActs(safari: Safari): Act[] {
   const acts: Act[] = []
   const { car } = visitor
   if (car) {
-    acts.push('getOut')
-    if (!brokenDown(car)) acts.push(drive.auto ? 'halt' : 'drive')
-    acts.push('horn')
+    acts.push('getOut', drive.auto ? 'halt' : 'drive', 'horn')
     if (car.id !== 'parked' && cars[car.id].shock) acts.push('shock')
   } else {
     if (nearCar(safari)) acts.push('getIn')
@@ -151,7 +149,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const metNow = useRef(met)
   const [found, setFound] = useState<AnimalId | null>(null)
   // The car that broke down, until the visitor is in another one.
-  const lost = useRef<CarState | null>(null)
+  const last = useRef<CarState | null>(null)
   const roamed = useRef(new Set<number>())
   const [view, setView] = useState({ acts: '', bag: '', hunted: false, waiting: false, ...noNote, offer: '' as CarState['id'] | '', offerLeft: 0 })
   const dressed = useRef<Safari | null>(null)
@@ -196,11 +194,13 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       if (goodIds.some((id) => safari.bag[id] !== passNow.current.bag[id])) keep({ ...passNow.current, bag: { ...safari.bag } })
       const { visitor } = safari
       if (visitor.x < safariGateX) roamed.current.add(roadPart(visitor.x, visitor.z))
-      if (active && backAtGate(visitor.x, visitor.z) && tripDone(roamed.current)) {
+      const home = active && backAtGate(visitor.x, visitor.z) && tripDone(roamed.current)
+      headHome(safari, home && visitor.car !== null)
+      if (home && (!visitor.car || offBridge(visitor.x))) {
         // The trip is over: ticket, car and goods are used up. The visitor is put at the
         // desk, which opens by itself and offers the next.
         roamed.current.clear()
-        lost.current = null
+        last.current = null
         keep(emptyPass())
         Object.assign(safari.bag, emptyBag())
         endTrip(safari)
@@ -212,13 +212,13 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       }
       if (active) stepOffer(safari)
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null
-      if (visitor.car) lost.current = brokenDown(visitor.car) ? visitor.car : null
+      if (visitor.car) last.current = visitor.car
       const next = {
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
         hunted: active && visitor.hunted,
         waiting: (visitor.car?.shockIn ?? 0) > 0,
-        ...active ? carNote(safari, game?.getCameraHeading() ?? 0, lost.current) : noNote,
+        ...active ? carNote(safari, game?.getCameraHeading() ?? 0, last.current) : noNote,
         offer: (active && safari.offer?.id) || '' as const,
         offerLeft: safari.offer ? carLeft(safari.offer) : 0,
       }
@@ -367,7 +367,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       {acts.length > 0 && (
         <div className="safari-acts" role="group" aria-label={copy.actions}>
           {main && (
-            <button id="city-action-pill" type="button" data-main data-urgent={view.state === 'broken' || undefined} aria-label={copy[main]} title={copy[main]} onClick={() => act(main)}>
+            <button id="city-action-pill" type="button" data-main data-urgent={(main === 'getOut' && view.state === 'broken') || undefined} aria-label={copy[main]} title={copy[main]} onClick={() => act(main)}>
               {art[main]}
               {desktop && <kbd aria-hidden="true">E</kbd>}
             </button>
@@ -395,7 +395,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
 }
 
 // One slim bar for everything about cars: the one the visitor is in and how whole it is,
-// another one close by to swap for, and the way out and on once it has broken down.
+// another one close by to swap for, and the way to one once it has broken down.
 export function CarBar({ note, offer, offerLeft, desktop, onAnswer, text }: {
   note: Note
   offer: CarState['id'] | ''
@@ -418,12 +418,11 @@ export function CarBar({ note, offer, offerLeft, desktop, onAnswer, text }: {
   const swap = offer && copy.swapAsk(copy.ride[offer === 'parked' ? 'jeep' : offer].name)
   return (
     <div className="safari-car" role="group" data-state={state} data-left={left}>
-      <span className="visually-hidden" role="status">{state === 'broken' ? copy.broken : state === 'spare' ? copy.spare(metres) : swap ? copy.swapCar : left <= 2 ? copy.repair : ''}</span>
+      <span className="visually-hidden" role="status">{swap ? copy.swapCar : state === 'broken' ? copy.broken : left <= 2 ? copy.repair : ''}</span>
       {picture(car, left)}
-      {state === 'spare' && <b aria-hidden="true">{arrow}{metres} m</b>}
-      {state === 'broken' && <b title={copy.broken} aria-hidden="true">{art.getOut}</b>}
+      {state === 'broken' && !swap && <b title={copy.broken} aria-hidden="true">{arrow}{metres} m</b>}
       {state === 'ok' && !swap && left <= 2 && <b title={copy.repair} aria-hidden="true">{wrenchArt}{arrow}</b>}
-      {state === 'ok' && swap && (
+      {swap && (
         <>
           <button type="button" data-yes aria-label={swap} aria-keyshortcuts="Y" onClick={() => onAnswer(true)}>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></svg>
