@@ -45,6 +45,8 @@ import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { makeBlockAtlas } from './blockAtlas'
 import { attachBlockMaterial } from './blockMaterial'
+import { attachFlatTone, flatTone } from './flatTone'
+import { clubLink } from './cityPlan'
 import { adoptThings, dimGlow, setGhostMaker } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { ShaderFx } from './perf'
@@ -76,10 +78,12 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const solid = paint('walkway solid', '#ffffff')
   const blockAtlas = makeBlockAtlas(scene)
   attachBlockMaterial(solid, blockAtlas)
+  attachFlatTone(solid, scene, { facets: true })
   const glow = paint('walkway glow', '#ffffff', 1)
   setGhostMaker(solid, () => {
     const ghost = paint('walkway see-through', '#ffffff')
     attachBlockMaterial(ghost, blockAtlas)
+    attachFlatTone(ghost, scene, { facets: true })
     return ghost
   })
   const fillers: Mesh[] = []
@@ -195,7 +199,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
   const paverTex = makePlazaPaverTexture(scene)
-  const paverMat = paint('sunset plaza pavers', '#dcd5cc')
+  const paverMat = attachFlatTone(paint('sunset plaza pavers', '#ffffff'), scene)
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
 
@@ -1009,28 +1013,30 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   const vBox = (x: number, y: number, z: number, w: number, h: number, d: number) =>
     box('voxel foliage', x, y, z, w, h, d, solid)
+  const crown = (x: number, y: number, z: number, w: number, h: number, d: number) =>
+    geometry.ball('foliage', x, y, z, w * 1.14, h * 1.75, d * 1.14, solid, 7)
   const shapes = {
     round: shape('round tree', [
       [vBox(0, 1.25, 0, 0.36, 2.5, 0.36), '#6b4531', 'log'],
-      [vBox(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
-      [vBox(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
-      [vBox(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
-      [vBox(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
+      [crown(0, 2.18, 0, 2.32, 0.52, 2.32), '#375c32'],
+      [crown(0, 2.66, 0, 2.15, 0.64, 2.15), '#558241'],
+      [crown(-0.18, 3.16, 0.12, 1.65, 0.62, 1.65), '#759e48'],
+      [crown(0.18, 3.60, -0.10, 1.04, 0.48, 1.04), '#9eb856'],
     ]),
     conifer: shape('conifer', [
       [vBox(0, 0.45, 0, 0.28, 0.9, 0.28), '#4f3526', 'log'],
-      [vBox(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
-      [vBox(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
-      [vBox(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
-      [vBox(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
-      [vBox(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
+      [crown(0, 1.25, 0, 1.92, 0.56, 1.92), '#214d36'],
+      [crown(0, 1.72, 0, 1.68, 0.52, 1.68), '#2d6644'],
+      [crown(0, 2.24, 0, 1.36, 0.64, 1.36), '#3b7b4e'],
+      [crown(0, 2.94, 0, 0.90, 0.68, 0.90), '#519156'],
+      [crown(0, 3.54, 0, 0.46, 0.52, 0.46), '#7aa654'],
     ]),
     slender: shape('slender tree', [
       [vBox(0, 0.4, 0, 0.26, 0.8, 0.26), '#4f3526', 'log'],
-      [vBox(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
-      [vBox(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
-      [vBox(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
-      [vBox(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
+      [crown(0, 1.55, 0, 1.12, 1.25, 1.12), '#2c5b37'],
+      [crown(0, 2.55, 0, 1.02, 1.15, 1.02), '#457d44'],
+      [crown(0, 3.58, 0, 0.80, 1.05, 0.80), '#62944c'],
+      [crown(0, 4.40, 0, 0.50, 0.62, 0.50), '#89ad54'],
     ]),
   }
   const place = (mesh: Mesh, items: { x: number; y?: number; z: number; scale: number[]; turn?: number }[], ground = false) => {
@@ -1095,6 +1101,47 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     })
   })
   lite.push(place(sedge, tufts))
+
+  // Tall grass on the two lawns, clear of everything that stands there and of the street.
+  const grass = new Mesh('lawn grass', scene)
+  {
+    let seed = 73129
+    const next = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 }
+    const taken = [...scenery.benches, ...scenery.chairs, ...scenery.flowerBeds, ...scenery.planters, ...scenery.lamps, ...scenery.shelterPosts, scenery.bike, clubLink]
+    const at: number[] = []
+    const up: number[] = []
+    const tint: number[] = []
+    const order: number[] = []
+    for (let i = 0; i < 9000; i++) {
+      const x = (i % 2 ? 1 : -1) * (3.3 + next() * 12)
+      const z = 25.15 + next() * 6.7
+      if (taken.some((r) => x > r.x0 - 0.22 && x < r.x1 + 0.22 && z > r.z0 - 0.22 && z < r.z1 + 0.22)) continue
+      const turn = next() * Math.PI
+      const height = 0.16 + next() * 0.24
+      const width = 0.03 + next() * 0.028
+      const first = at.length / 3
+      at.push(x - Math.cos(turn) * width, 0, z - Math.sin(turn) * width, x + Math.cos(turn) * width, 0, z + Math.sin(turn) * width,
+        x + (next() - 0.5) * 0.14, height, z + (next() - 0.5) * 0.14)
+      const light = 0.75 + next() * 0.35
+      for (const v of [0.5, 0.5, 1.15]) {
+        up.push(0, 1, 0)
+        tint.push(0.3 * v * light, 0.46 * v * light * (v > 1 ? 1 : 0.8), 0.13 * v * light, 1)
+      }
+      order.push(first, first + 1, first + 2)
+    }
+    grass.setVerticesData(VertexBuffer.PositionKind, at)
+    grass.setVerticesData(VertexBuffer.NormalKind, up)
+    grass.setVerticesData(VertexBuffer.ColorKind, tint)
+    grass.setIndices(order)
+    grass.material = flatTone(scene, 'lawn grass', { linear: true, sway: 1 })
+    grass.material.backFaceCulling = false
+    grass.hasVertexAlpha = false
+    grass.position.y = 0.02
+    grass.isPickable = false
+    grass.receiveShadows = true
+    grass.freezeWorldMatrix()
+    adoptThings(scene, [grass], new Float32Array(0))
+  }
 
   function radial(name: string, rgb: string, alpha: number) {
     const texture = new DynamicTexture(name, { width: 64, height: 64 }, scene, true)
@@ -1518,6 +1565,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     concert.setLite(reduced)
     if (reduced) animateVisitors(0, false)
     for (const mesh of lite) mesh.setEnabled(enabled && !reduced)
+    grass.setEnabled(enabled && fxState.bloom)
     blobShadowMesh.setEnabled(enabled)
     // Tight ambient contact remains under the longer sunset shadows.
     blobShadowMesh.visibility = shadowsOn ? 0.52 : 1

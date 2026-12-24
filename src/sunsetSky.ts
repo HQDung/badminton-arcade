@@ -140,11 +140,11 @@ export const plazaPaverUv = (x: number, z: number): [number, number] => [(x + 16
 // the light stone and the charcoal of the streets.
 export const deckColors = { light: '#94847c', dark: '#857670', frame: '#655954', post: '#574c48' }
 
-// Square slabs, a shade apart from each other, with a thin joint between them.
+// Slabs with worn round corners, a shade apart from each other, with a thin joint between them.
 function slabTexture(scene: Scene, name: string, joint: string, shades: readonly string[], cols: number, rows: number, stagger: boolean) {
-  const size = 256
+  const size = 512
   const tex = new DynamicTexture(name, { width: size, height: size }, scene, true)
-  const ctx = tex.getContext()
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D
   ctx.fillStyle = joint
   ctx.fillRect(0, 0, size, size)
   const w = size / cols
@@ -154,7 +154,15 @@ function slabTexture(scene: Scene, name: string, joint: string, shades: readonly
     // The slab that runs off the right edge comes back in on the left, so the tile repeats.
     for (let col = shift ? -1 : 0; col < cols; col++) {
       ctx.fillStyle = shades[(((col + cols) % cols) * 3 + row * 5) % shades.length]
-      ctx.fillRect(col * w + shift + 1, row * h + 1, w - 2, h - 2)
+      const x = col * w + shift + 3
+      const y = row * h + 3
+      if (!ctx.roundRect) {
+        ctx.fillRect(x, y, w - 6, h - 6)
+        continue
+      }
+      ctx.beginPath()
+      ctx.roundRect(x, y, w - 6, h - 6, 13)
+      ctx.fill()
     }
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE
@@ -168,7 +176,7 @@ function slabTexture(scene: Scene, name: string, joint: string, shades: readonly
 // on the streets. The sunset light is strongly orange, so both are painted
 // bluer here than they look on the ground. The streets tile every four metres.
 export const makePlazaPaverTexture = (scene: Scene) =>
-  slabTexture(scene, 'plaza stone slabs', '#aab1cf', ['#ccd3f1', '#c4cbe9', '#d3daf8', '#c8cfed'], 4, 4, false)
+  slabTexture(scene, 'plaza stone slabs', '#8b8a89', ['#b4b5b2', '#adafac', '#bcbdb9', '#b1b2af'], 4, 4, false)
 export const makeStreetTexture = (scene: Scene) =>
   slabTexture(scene, 'city street slabs', '#403e4e', ['#5a5868', '#535161', '#615f6f', '#575565'], 2, 4, true)
 

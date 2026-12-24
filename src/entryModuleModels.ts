@@ -6,13 +6,13 @@ import { loadStaticModules } from './staticModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import profile from './assets/club/entry-mullion.glb?url&no-inline'
 import planter from './assets/club/club-planter.glb?url&no-inline'
-import bench from './assets/club/club-bench.glb?url&no-inline'
+import bench from './assets/club/flat/club-bench.glb?url&no-inline'
 import gate from './assets/club/singles-gate.glb?url&no-inline'
 import sign from './assets/court/architecture/sign-frame.glb?url&no-inline'
 
 import stringCounter from './assets/club/string-counter.glb?url&no-inline'
 import stringMachine from './assets/club/string-machine.glb?url&no-inline'
-import juiceStand from './assets/club/juice-stand.glb?url&no-inline'
+import juiceStand from './assets/club/flat/juice-stand.glb?url&no-inline'
 
 const urls = { profile, planter, bench, gate, sign, juiceStand, stringCounter, stringMachine }
 export type EntryModule = {

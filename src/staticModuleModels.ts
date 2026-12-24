@@ -6,6 +6,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Light } from '@babylonjs/core/Lights/light'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from './loadGlb'
+import { paintFlatProps } from './flatTone'
 import { groupBlocks } from './sceneObjects'
 import { adoptThings, refreshThings } from './seeThrough'
 import type { StaticPlacement } from './staticPlacement'
@@ -90,6 +91,7 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
     }
 
     try {
+      paintFlatProps(scene, asset.meshes as Mesh[])
       const sources: Mesh[] = []
       for (const node of asset.rootNodes) {
         for (const mesh of node.getChildMeshes()) {
