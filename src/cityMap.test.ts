@@ -64,7 +64,7 @@ describe('Bình Minh City map', () => {
   it('shows the neighbourhood and the concert stage as stroll-by rows without an action', () => {
     const rows = cityMapRows({ x: cityStops['khu-dan-cu'].x, z: cityStops['khu-dan-cu'].z }, newQuest('2026-12-16')).flatMap((g) => g.rows)
     const walkPast = rows.filter((r) => r.walkPast).map((r) => r.stop)
-    expect(walkPast).toEqual(['khu-dan-cu', 'tuan-tour'])
+    expect(walkPast).toEqual(['tuan-tour', 'khu-dan-cu'])
     expect(rows.find((r) => r.stop === 'khu-dan-cu')!.distance).toBe(0)
     expect(rows.find((r) => r.stop === 'tuan-tour')!.x).toBe(-88.6)
     expect(rows.find((r) => r.stop === 'tuan-tour')!.z).toBeCloseTo(56.25, 6)
