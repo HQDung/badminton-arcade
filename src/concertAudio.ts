@@ -225,6 +225,30 @@ export function createConcertAudio(options: ConcertAudioOptions): ConcertAudioHa
     void attemptPlay()
   }
 
+  // A missing or unplayable track is skipped so the rest of the playlist keeps
+  // playing; when every track has failed the stage simply stays quiet.
+  const failedUrls = new Set<string>()
+  function handleError() {
+    if (disposed || !active || playlist.length < 2) return
+    const failed = playlist[trackIndex]?.url
+    if (failed) failedUrls.add(failed)
+    if (failedUrls.size >= playlist.length) {
+      playing = false
+      return
+    }
+    let index = trackIndex
+    for (let step = 0; step < playlist.length; step++) {
+      index = nextConcertTrackIndex(index, playlist.length)
+      if (failedUrls.has(playlist[index]!.url)) continue
+      trackIndex = index
+      media.src = playlist[trackIndex]!.url
+      media.load?.()
+      void attemptPlay()
+      return
+    }
+    playing = false
+  }
+
   function handleVisibility() {
     if (disposed) return
     if (visibilitySource?.visibilityState === 'hidden') {
@@ -236,6 +260,7 @@ export function createConcertAudio(options: ConcertAudioOptions): ConcertAudioHa
   }
 
   media.addEventListener('ended', handleEnded)
+  media.addEventListener('error', handleError)
   visibilitySource?.addEventListener('visibilitychange', handleVisibility)
   media.loop = playlist.length === 1
   applyMute()
@@ -272,6 +297,7 @@ export function createConcertAudio(options: ConcertAudioOptions): ConcertAudioHa
       removeGestureListeners()
       visibilitySource?.removeEventListener('visibilitychange', handleVisibility)
       media.removeEventListener('ended', handleEnded)
+      media.removeEventListener('error', handleError)
       try {
         media.pause()
         media.removeAttribute('src')

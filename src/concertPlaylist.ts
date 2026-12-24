@@ -10,9 +10,30 @@ export type ConcertTrack = {
 }
 
 const thienLyUrl = new URL('./assets/concert/audio/thien-ly-oi-j97.mp3', import.meta.url).href
+const songGioUrl = new URL('./assets/concert/audio/song-gio.mp3', import.meta.url).href
+const bacPhanUrl = new URL('./assets/concert/audio/bac-phan.mp3', import.meta.url).href
+const hongNhanUrl = new URL('./assets/concert/audio/hong-nhan.mp3', import.meta.url).href
 
 // Add a track by appending one entry; playback order follows this array.
 export const concertPlaylist: readonly ConcertTrack[] = Object.freeze([
+  Object.freeze({
+    id: 'hong-nhan',
+    title: 'Hồng Nhan',
+    artist: 'J97',
+    url: hongNhanUrl,
+  }),
+  Object.freeze({
+    id: 'bac-phan',
+    title: 'Bạc Phận',
+    artist: 'J97',
+    url: bacPhanUrl,
+  }),
+  Object.freeze({
+    id: 'song-gio',
+    title: 'Sóng Gió',
+    artist: 'J97',
+    url: songGioUrl,
+  }),
   Object.freeze({
     id: 'thien-ly-oi',
     title: 'Thiên Lý Ơi',

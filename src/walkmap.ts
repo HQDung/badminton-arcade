@@ -522,6 +522,8 @@ export const cityStops = {
   'cu-che': { x: -81.9, z: 21.7, bounds: around(-81.9, 21.7, 1.9, 0.7) },
   // The safari's landing over the water, so nobody walks past the ticket desk to the boom.
   safari: { ...safariDesk, bounds: { x0: safariLanding.x0 - 1, x1: safariLanding.x1 - 0.8, z0: safariBooth.z + safariBooth.halfZ, z1: safariLanding.z1 } },
+  // The apron in front of the concert stage (Tuấn Tour), clear of the catwalk solid.
+  'tuan-tour': { x: -88.6, z: 56.25, bounds: around(-88.6, 56.25, 2.4, 0.75) },
 }
 export type CityStop = keyof typeof cityStops
 
@@ -545,6 +547,7 @@ export const cityZones: Record<CityStop, CityZone> = {
   'khu-dan-cu': 'home',
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
+  'tuan-tour': 'play',
 }
 
 // Building footprints and street furniture the player can bump into in the city.

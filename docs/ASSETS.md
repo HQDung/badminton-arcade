@@ -187,14 +187,17 @@ Bộ đôi gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma
 - Cả hai dùng vertex color `COLOR_0`, không texture, không material rời. Hướng mặt `+Z`, trục lên `+Y`.
 - Ca sĩ: `Pelvis`, `Torso`, `Head`, `NeckRibbon`, `ArmL`, `ForearmL`, `ArmR`, `ForearmR`, `Mic`, `LegL`, `LegR`.
 - Sân khấu: `Stage`, `LedCenter`, `LedLeft`, `LedRight`, `LedLower`, `LedHeader`, `DeckTrimLed`, `SpeakerL`, `SpeakerR`, `LightRigL`, `LightRigR`, `LightRigTop`.
-- Sân khấu đặt trên lô 14 (`B/N2`, `x=-102.6..-74.6, z=55.2..71.4`) tại `(-88.6, 0, 64.9)`, scale `1.65 × 1.95 × 1.20`, cao `15.06 m`, rộng `20.92 m`, sâu `11.73 m`, quay mặt về phía nam. Ca sĩ giữ scale `1×`, đứng trên mặt sàn ở `y=1.6575`, catwalk `z=61.54`.
+- Sân khấu đặt trên lô 14 (`B/N2`, `x=-102.6..-74.6, z=55.2..71.4`) tại `(-88.6, 0, 64.2)`, scale `2.145 × 2.925 × 1.391` (yêu cầu ×1.5 mọi trục; chiều cao đủ ×1.5 lên `22.59 m`, còn chiều ngang/sâu bị giới hạn bởi lô 14: rộng `27.20 m`, sâu `13.60 m`, chừa `0.4 m` sát mép lô và `2.2 m` sân trước catwalk cho khán giả), quay mặt về phía nam. Ca sĩ giữ scale `1×`, đứng trên mặt sàn ở `y=2.4863`, catwalk `z=60.305`.
 - Loader và fallback nằm trong `src/concertStage.ts`; chuyển động mỗi frame nằm trong `src/concert.hot.ts`; toán nhịp, đèn và đám đông thuần nằm trong `src/concertMath.ts`.
 - `node scripts/verify-forma-models.mjs` kiểm tra riêng hai GLB khớp động này bằng SHA-256, kích thước, danh sách node, tam giác và bounds.
 
 ### Nhạc sân khấu concert
 
 - [thien-ly-oi-j97.mp3](../src/assets/concert/audio/thien-ly-oi-j97.mp3): 729.645 byte, MP3 64 kbps / 48 kHz stereo, clip 30 giây của "Thiên Lý Ơi" (J97). Nguồn: file âm thanh do chủ dự án trực tiếp cung cấp để nhúng vào bản dựng sân khấu concert; quyền nhúng/giấy phép thuộc phạm vi sử dụng nội bộ/chủ dự án cung cấp (không phải CC0 công khai — cần thay bằng nhạc có giấy phép phân phối công khai nếu phát hành thương mại); ngày xác minh: `2026-12-23`.
-- Danh sách phát và công thức giảm âm theo khoảng cách nằm ở `src/concertPlaylist.ts`; thêm bài mới chỉ cần thêm một mục vào `concertPlaylist`.
+- [song-gio.mp3](../src/assets/concert/audio/song-gio.mp3): ~673 KB, "Sóng Gió" (J97). Nguồn: file do chủ dự án thêm vào thư mục nhạc sân khấu; giấy phép theo phạm vi chủ dự án cung cấp; ngày xác minh: `2026-12-24`.
+- [bac-phan.mp3](../src/assets/concert/audio/bac-phan.mp3): ~266 KB, "Bạc Phận" (J97). Nguồn: file do chủ dự án thêm vào thư mục nhạc sân khấu; giấy phép theo phạm vi chủ dự án cung cấp; ngày xác minh: `2026-12-24`.
+- [hong-nhan.mp3](../src/assets/concert/audio/hong-nhan.mp3): ~360 KB, "Hồng Nhan" (J97). Nguồn: file do chủ dự án thêm vào thư mục nhạc sân khấu; giấy phép theo phạm vi chủ dự án cung cấp; ngày xác minh: `2026-12-24`.
+- Danh sách phát và công thức giảm âm theo khoảng cách nằm ở `src/concertPlaylist.ts`; thứ tự phát hiện tại: "Hồng Nhan" → "Bạc Phận" → "Sóng Gió" → "Thiên Lý Ơi", hết bài tự chuyển bài và quay vòng; bài lỗi/thiếu file được bỏ qua. Đổi thứ tự chỉ cần đổi thứ tự các mục trong `concertPlaylist`.
 - Trình phát không gian nằm ở `src/concertAudio.ts`: tự phát trong sân ngoài trời, mở khoá bằng thao tác đầu tiên nếu trình duyệt chặn autoplay, giảm dần từ `14 m` (100%) tới `48 m` (im lặng), và tạm dừng khi vào trận hoặc chuyển tab.
 
 ### Đảo safari

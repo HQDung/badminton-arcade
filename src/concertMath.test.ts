@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { concertSinger, concertSolids, concertStageBounds } from './concertLayout'
 import {
-  concertBeat, concertVisible, fillAudiencePose, fillBeamPose, fillLedColor, fillLedPose, fillSingerPose,
-  type AudiencePose, type BeamPose, type LedColor, type LedPose, type SingerPose,
+  concertBeat, concertFireworkAlpha, concertFireworkEmitters, concertFireworkSparks, concertVisible, fillAudiencePose,
+  fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
+  type AudiencePose, type BeamPose, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
 } from './concertMath'
 
 const singer: SingerPose = {
@@ -67,9 +69,62 @@ describe('concert choreography', () => {
     }
   })
 
-  it('only marks the concert block visible near the market street', () => {
-    expect(concertVisible(-97, 42)).toBe(true)
+  it('only marks the concert block visible near the stage on Lot 14', () => {
+    expect(concertVisible(-88.6, 64.2)).toBe(true)
+    expect(concertVisible(-97, 60)).toBe(true)
     expect(concertVisible(-97, 25)).toBe(false)
     expect(concertVisible(0, 32)).toBe(false)
+  })
+})
+
+describe('stage fireworks', () => {
+  const pose: FireworkSparkPose = { x: 0, y: 0, z: 0, scale: 0 }
+
+  it('puts spark fountains at the corners of the stage deck and catwalk tip', () => {
+    const deck = concertSolids[0]!
+    const catwalk = concertSolids[1]!
+    expect(concertFireworkEmitters.length).toBe(6)
+    for (const emitter of concertFireworkEmitters) {
+      expect(emitter.y).toBeCloseTo(concertSinger.y + 0.06, 4)
+      expect(emitter.x).toBeGreaterThanOrEqual(concertStageBounds.x0)
+      expect(emitter.x).toBeLessThanOrEqual(concertStageBounds.x1)
+      expect(emitter.z).toBeGreaterThanOrEqual(concertStageBounds.z0)
+      expect(emitter.z).toBeLessThanOrEqual(concertStageBounds.z1)
+    }
+    const xs = concertFireworkEmitters.map(emitter => emitter.x)
+    expect(Math.min(...xs)).toBeLessThan(deck.x0 + 1)
+    expect(Math.max(...xs)).toBeGreaterThan(deck.x1 - 1)
+    expect(concertFireworkEmitters.some(emitter => emitter.z < deck.z0 + 1)).toBe(true)
+    expect(concertFireworkEmitters.some(emitter => emitter.z > deck.z1 - 1)).toBe(true)
+    expect(concertFireworkEmitters.some(emitter => Math.abs(emitter.z - catwalk.z0) < 1)).toBe(true)
+  })
+
+  it('shoots sparks up in a narrow column, tallest near the stage and fading out', () => {
+    let highest = -Infinity
+    let lowest = Infinity
+    let lit = 0
+    for (let index = 0; index < concertFireworkSparks; index++) {
+      fillFireworkSpark(pose, 2000, index)
+      expect(Number.isFinite(pose.x + pose.y + pose.z + pose.scale)).toBe(true)
+      expect(pose.y).toBeGreaterThanOrEqual(concertSinger.y)
+      expect(pose.y).toBeLessThan(concertSinger.y + 26)
+      expect(Math.abs(pose.x - concertStageBounds.x0)).toBeLessThan(concertStageBounds.x1 - concertStageBounds.x0 + 8)
+      if (pose.scale > 0) lit++
+      highest = Math.max(highest, pose.y)
+      lowest = Math.min(lowest, pose.y)
+    }
+    expect(lit).toBeGreaterThan(0)
+    expect(highest).toBeGreaterThan(concertSinger.y + 4)
+    expect(lowest).toBeLessThan(concertSinger.y + 3)
+  })
+
+  it('lights the fountains through the show and hides them for idle or reduced motion', () => {
+    expect(concertFireworkAlpha(900)).toBeGreaterThan(0)
+    expect(concertFireworkAlpha(900, 'idle')).toBe(0)
+    expect(concertFireworkAlpha(900, 'show', true)).toBe(0)
+    fillFireworkSpark(pose, 900, 0, 'idle')
+    expect(pose.scale).toBe(0)
+    fillFireworkSpark(pose, 900, 0, 'show', true)
+    expect(pose.scale).toBe(0)
   })
 })

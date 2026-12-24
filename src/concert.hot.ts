@@ -3,10 +3,10 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import {
-  fillAudiencePose, fillBeamPose, fillLedColor, fillLedPose, fillSingerPose,
-  type AudiencePose, type BeamPose, type ConcertMode, type LedColor, type LedPose, type SingerPose,
+  concertFireworkAlpha, fillAudiencePose, fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
+  type AudiencePose, type BeamPose, type ConcertMode, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
 } from './concertMath'
-import type { ConcertBeam, ConcertLed, ConcertSingerRig, ConcertAudiencePart } from './concertStage'
+import type { ConcertBeam, ConcertLed, ConcertSingerRig, ConcertAudiencePart, ConcertFirework } from './concertStage'
 
 const singerPose: SingerPose = {
   pelvisY: 0, torsoX: 0, torsoY: 0, torsoZ: 0, headX: 0, headY: 0, headZ: 0,
@@ -17,11 +17,15 @@ const ledPose: LedPose = { center: 0, left: 0, right: 0, lower: 0, header: 0, tr
 const ledColor: LedColor = { r: 0, g: 0, b: 0 }
 const beamPose: BeamPose = { yaw: 0, pitch: 0, alpha: 0, heat: 0 }
 const audiencePose: AudiencePose = { bob: 0, sway: 0, stick: 0, glow: 0 }
+const fireworkPose: FireworkSparkPose = { x: 0, y: 0, z: 0, scale: 0 }
 const jointRotation = new Quaternion()
 const partQuat = new Quaternion()
 const partScale = new Vector3(1, 1, 1)
 const partPos = new Vector3(0, 0, 0)
 const partMatrix = Matrix.Identity()
+const fireworkQuat = new Quaternion()
+const fireworkScale = new Vector3(1, 1, 1)
+const fireworkPos = new Vector3(0, 0, 0)
 
 function rotateJoint(node: TransformNode | undefined, x: number, y: number, z: number) {
   if (!node) return
@@ -107,10 +111,31 @@ export function applyConcertAudience(parts: readonly ConcertAudiencePart[], now:
   }
 }
 
+export function applyConcertFireworks(fireworks: readonly ConcertFirework[], now: number, mode: ConcertMode, reduced: boolean) {
+  for (let f = 0; f < fireworks.length; f++) {
+    const firework = fireworks[f]!
+    if (!firework.mesh.isEnabled()) continue
+    const alpha = concertFireworkAlpha(now, mode, reduced)
+    firework.material.alpha = alpha
+    if (alpha <= 0) continue
+    const sparks = firework.matrices.length / 16
+    for (let i = 0; i < sparks; i++) {
+      fillFireworkSpark(fireworkPose, now, i, mode, reduced)
+      const scale = fireworkPose.scale
+      fireworkScale.set(scale, scale, scale)
+      fireworkPos.set(fireworkPose.x, fireworkPose.y, fireworkPose.z)
+      Matrix.ComposeToRef(fireworkScale, fireworkQuat, fireworkPos, partMatrix)
+      partMatrix.copyToArray(firework.matrices, i * 16)
+    }
+    firework.mesh.thinInstanceBufferUpdated('matrix')
+  }
+}
+
 export function applyConcertPose(rig: ConcertSingerRig, leds: readonly ConcertLed[], beams: readonly ConcertBeam[],
-  audience: readonly ConcertAudiencePart[], now: number, mode: ConcertMode, reduced: boolean) {
+  audience: readonly ConcertAudiencePart[], fireworks: readonly ConcertFirework[], now: number, mode: ConcertMode, reduced: boolean) {
   applyConcertSinger(rig, now, mode, reduced)
   applyConcertLeds(leds, now, mode, reduced)
   applyConcertBeams(beams, now, mode, reduced)
   applyConcertAudience(audience, now, mode, reduced)
+  applyConcertFireworks(fireworks, now, mode, reduced)
 }

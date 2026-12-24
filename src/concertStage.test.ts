@@ -11,7 +11,8 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
 import { makeConcertStage } from './concertStage'
-import { concertStageAnchor } from './concertLayout'
+import { concertFireworkSparks } from './concertMath'
+import { concertAudience, concertSinger, concertStageAnchor, concertStageScale, concertStageSize } from './concertLayout'
 import { makeSeeThrough } from './seeThrough'
 
 type Spec = {
@@ -58,8 +59,8 @@ describe('concert asset pair', () => {
     await handle.ready
     const { x } = concertStageAnchor
     const ghosts = () => scene.meshes.filter(mesh => mesh.isEnabled() && mesh.name.endsWith(' see-through')).map(mesh => mesh.name.replace(' see-through', ''))
-    // In front of the stage nothing is in the way.
-    effect.step({ x, y: 4.4, z: 60 }, { x, y: 0, z: 54 }, true, 1 / 60)
+    // In front of the stage, on the apron, nothing is in the way.
+    effect.step({ x, y: 4.4, z: 52 }, { x, y: 0, z: 47 }, true, 1 / 60)
     expect(ghosts()).toEqual([])
     effect.step({ x: x + 8, y: 4.4, z: 74 }, { x: x + 8, y: 0, z: 62 }, true, 1 / 60)
     expect(ghosts()).toEqual(expect.arrayContaining(['Stage', 'LedCenter', 'LedHeader', 'SpeakerL', 'LightRigTop']))
@@ -78,17 +79,17 @@ describe('concert asset pair', () => {
       loader,
     })
     await expect(handle.ready).resolves.toEqual({ stage: true, singer: true })
-    expect(handle.root.position.z).toBeCloseTo(64.9)
-    expect(handle.root.scaling.x).toBeCloseTo(1.65)
-    expect(handle.root.scaling.y).toBeCloseTo(1.95)
-    expect(handle.root.scaling.z).toBeCloseTo(1.2)
+    expect(handle.root.position.z).toBeCloseTo(concertStageAnchor.z)
+    expect(handle.root.scaling.x).toBeCloseTo(concertStageScale.x)
+    expect(handle.root.scaling.y).toBeCloseTo(concertStageScale.y)
+    expect(handle.root.scaling.z).toBeCloseTo(concertStageScale.z)
     const stageBox = scene.getTransformNodeByName('concert stage glb')!.getHierarchyBoundingVectors(true)
-    expect(stageBox.max.y - stageBox.min.y).toBeCloseTo(15.0618, 3)
-    expect(stageBox.max.x - stageBox.min.x).toBeCloseTo(20.922, 3)
-    expect(stageBox.max.z - stageBox.min.z).toBeCloseTo(11.7311, 3)
-    expect(handle.singer.root.getAbsolutePosition().y).toBeCloseTo(1.6575, 4)
-    expect(handle.singer.root.getAbsolutePosition().z).toBeCloseTo(61.54, 4)
-    expect(handle.singer.root.scaling.y).toBeCloseTo(1 / 1.95)
+    expect(stageBox.max.y - stageBox.min.y).toBeCloseTo(concertStageSize.height, 3)
+    expect(stageBox.max.x - stageBox.min.x).toBeCloseTo(concertStageSize.width, 3)
+    expect(stageBox.max.z - stageBox.min.z).toBeCloseTo(concertStageSize.depth, 3)
+    expect(handle.singer.root.getAbsolutePosition().y).toBeCloseTo(concertSinger.y, 4)
+    expect(handle.singer.root.getAbsolutePosition().z).toBeCloseTo(concertSinger.z, 3)
+    expect(handle.singer.root.scaling.y).toBeCloseTo(1 / concertStageScale.y)
     expect(scene.getTransformNodeByName('concert stage fallback')!.isEnabled()).toBe(false)
     expect(scene.getTransformNodeByName('concert stage glb')!.isEnabled()).toBe(true)
     expect(scene.getTransformNodeByName('concert singer fallback')!.isEnabled()).toBe(false)
@@ -113,8 +114,10 @@ describe('concert asset pair', () => {
     expect(darkest).toBeGreaterThanOrEqual(0.16)
     expect(scene.getMeshByName('LedCenter')!.parent?.name).toBe('concert led wall')
     expect(scene.getTransformNodeByName('concert led wall')!.rotation.y).toBeCloseTo(Math.PI)
-    expect((scene.getMeshByName('concert crowd heads') as Mesh).thinInstanceCount).toBe(24)
+    expect((scene.getMeshByName('concert crowd heads') as Mesh).thinInstanceCount).toBe(concertAudience.length)
+    expect((scene.getMeshByName('concert fireworks') as Mesh).thinInstanceCount).toBe(concertFireworkSparks)
     expect(handle.update(1000, -97, 42, false)).toBe(true)
+    expect(handle.update(1000, -88.6, 56.5, false)).toBe(true)
     expect(handle.update(1000, 0, 32, false)).toBe(false)
     handle.setLite(true)
     expect(scene.getTransformNodeByName('concert beam pivot 0')!.isEnabled()).toBe(false)
@@ -148,6 +151,49 @@ describe('concert asset pair', () => {
     warn.mockRestore()
   })
 
+  it('keeps the show animating at the catwalk in both show and idle modes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    const geometry = makeGeometry(scene)
+    const handle = makeConcertStage(scene, geometry, {
+      loader: async () => { throw new Error('simulated asset failure') },
+    })
+    await handle.ready
+    const { x } = concertStageAnchor
+    const pose = () => {
+      const head = handle.singer.joints.Head
+      const arm = handle.singer.joints.ArmL
+      const leg = handle.singer.joints.LegL
+      return [head?.rotation.x ?? 0, head?.rotation.y ?? 0, arm?.rotation.z ?? 0, arm?.rotation.x ?? 0, leg?.rotation.x ?? 0]
+    }
+    for (const mode of ['show', 'idle'] as const) {
+      handle.setShowMode(mode)
+      // Standing at the catwalk tip, facing the stage: the show must move.
+      expect(handle.update(1000, x, 56.5, false)).toBe(true)
+      const first = pose()
+      expect(handle.update(1500, x, 56.5, false)).toBe(true)
+      const second = pose()
+      expect(first.some((value, i) => Math.abs(value - second[i]!) > 1e-4), mode).toBe(true)
+      // Far down the street the idle stage still drifts, never freezing.
+      expect(handle.update(2000, x, 25, false)).toBe(true)
+      const farFirst = pose()
+      expect(handle.update(2600, x, 25, false)).toBe(true)
+      const farSecond = pose()
+      expect(farFirst.some((value, i) => Math.abs(value - farSecond[i]!) > 1e-5), `${mode} far`).toBe(true)
+    }
+    const fireworkMaterial = scene.getMeshByName('concert fireworks')!.material as StandardMaterial
+    handle.setShowMode('show')
+    expect(handle.update(1000, x, 56.5, false)).toBe(true)
+    expect(fireworkMaterial.alpha).toBeGreaterThan(0)
+    expect(handle.update(1000, x, 56.5, true)).toBe(true)
+    expect(fireworkMaterial.alpha).toBe(0)
+    handle.dispose()
+    scene.dispose()
+    engine.dispose()
+    warn.mockRestore()
+  })
+
   it('disposes containers rejected for missing required nodes', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const engine = new NullEngine()
@@ -165,7 +211,7 @@ describe('concert asset pair', () => {
       },
     })
     await expect(handle.ready).resolves.toEqual({ stage: false, singer: false })
-    expect(scene.meshes.length).toBe(baselineMeshes + 40)
+    expect(scene.meshes.length).toBe(baselineMeshes + 41)
     handle.dispose()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(scene.meshes.length).toBe(baselineMeshes)

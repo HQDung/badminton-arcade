@@ -1,7 +1,7 @@
 // What lies on the ground of the whole world, seen from above and drawn from
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
-import { concertSolids } from './concertLayout'
+import { concertSolids, concertStageBounds } from './concertLayout'
 import { ARENA } from './grandPrix'
 import { creekLines, habitatOutline, habitats, lakeLine, roadLine, safariBridge, safariLake, safariLanding, safariOutline, safariPier } from './safariLand'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
@@ -15,7 +15,7 @@ import {
 export type GroundKind =
   | 'street' | 'beach' | 'play' | 'shopping' | 'care' | 'living' | 'seaside' | 'free' | 'paving' | 'grass' | 'water' | 'deck' | 'night' | 'nightWalk' | 'thicket'
   | 'arena' | 'stands' | 'building' | 'home' | 'house' | 'roof' | 'shop' | 'ship' | 'stone'
-  | 'safari' | 'habitat' | 'creek' | 'track'
+  | 'safari' | 'habitat' | 'creek' | 'track' | 'stage'
 // A habitat brings its own colour.
 export type Ground = { kind: GroundKind; shape: readonly Point[]; color?: string }
 
@@ -78,6 +78,7 @@ export const cityGround: readonly Ground[] = [
   ...of('deck', box(cityBridge), box(festivalWalk), box(festivalPier), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
   ...of('building', stadium, ...concertSolids.map(box)),
+  ...of('stage', box(concertStageBounds)),
   ...of('home', box(nursingHome)),
   ...of('shop', ...cityBuildings.map(box)),
   ...of('house', ...houseSolids.map(box)),
