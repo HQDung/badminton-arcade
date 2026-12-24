@@ -186,6 +186,8 @@ Bộ đôi gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma
 - Spec đi kèm: `src/assets/concert/singer.json`, `src/assets/concert/stage.json`, ghi SHA-256, kích thước, bounds, node và hierarchy.
 - Cả hai dùng vertex color `COLOR_0`, không texture, không material rời. Hướng mặt `+Z`, trục lên `+Y`.
 - Ca sĩ: `Pelvis`, `Torso`, `Head`, `NeckRibbon`, `ArmL`, `ForearmL`, `ArmR`, `ForearmR`, `Mic`, `LegL`, `LegR`.
+- `NeckRibbon` gắn cố định vào `Torso` (không còn điều khiển xoay riêng mỗi khung hình), nên dải tóc/khăn đỏ đứng yên cùng thân.
+- Bốn chùm đèn của sân khấu bắt đúng từ 4 đèn thật trên giàn `LightRigTop` theo toạ độ local của model sân khấu (cặp trong `x=±0.79, y=7.461`, cặp ngoài `x=±4.06, y=5.988`, mặt kính `z=-3.918`), giữ dáng vòm trong cao ngoài thấp; đầu dưới chùm đèn dừng đúng mặt sàn `y=0.85` và bán kính chùm tại sàn phủ tới các góc main deck và mũi catwalk.
 - Sân khấu: `Stage`, `LedCenter`, `LedLeft`, `LedRight`, `LedLower`, `LedHeader`, `DeckTrimLed`, `SpeakerL`, `SpeakerR`, `LightRigL`, `LightRigR`, `LightRigTop`.
 - Sân khấu đặt trên lô 14 (`B/N2`, `x=-102.6..-74.6, z=55.2..71.4`) tại `(-88.6, 0, 64.2)`, scale `2.145 × 2.925 × 1.391` (yêu cầu ×1.5 mọi trục; chiều cao đủ ×1.5 lên `22.59 m`, còn chiều ngang/sâu bị giới hạn bởi lô 14: rộng `27.20 m`, sâu `13.60 m`, chừa `0.4 m` sát mép lô và `2.2 m` sân trước catwalk cho khán giả), quay mặt về phía nam. Ca sĩ giữ scale `1×`, đứng trên mặt sàn ở `y=2.4863`, catwalk `z=60.305`.
 - Loader và fallback nằm trong `src/concertStage.ts`; chuyển động mỗi frame nằm trong `src/concert.hot.ts`; toán nhịp, đèn và đám đông thuần nằm trong `src/concertMath.ts`.

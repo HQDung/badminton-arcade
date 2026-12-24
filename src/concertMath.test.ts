@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { concertSinger, concertSolids, concertStageBounds } from './concertLayout'
+import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids, concertStageBounds } from './concertLayout'
 import {
-  concertBeat, concertFireworkAlpha, concertFireworkEmitters, concertFireworkSparks, concertVisible, fillAudiencePose,
-  fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
-  type AudiencePose, type BeamPose, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
+  concertBeamFloorRadius, concertBeat, concertFireworkAlpha, concertFireworkEmitters, concertFireworkSparks, concertVisible,
+  fillAudiencePose, fillBeamPose, fillFireworkSpark, fillLedColor, fillLedPose, fillSingerPose,
+  type AudiencePose, type BeamPose, type ConcertMode, type FireworkSparkPose, type LedColor, type LedPose, type SingerPose,
 } from './concertMath'
 
 const singer: SingerPose = {
   pelvisY: 0, torsoX: 0, torsoY: 0, torsoZ: 0, headX: 0, headY: 0, headZ: 0,
   armLX: 0, armLZ: 0, forearmLX: 0, armRX: 0, armRZ: 0, forearmRX: 0,
-  legLX: 0, legRX: 0, ribbonX: 0, ribbonY: 0, ribbonZ: 0, micX: 0,
+  legLX: 0, legRX: 0, micX: 0,
 }
 const led: LedPose = { center: 0, left: 0, right: 0, lower: 0, header: 0, trim: 0 }
 const color: LedColor = { r: 0, g: 0, b: 0 }
-const beam: BeamPose = { yaw: 0, pitch: 0, alpha: 0, heat: 0 }
+const beam: BeamPose = { yaw: 0, pitch: 0, length: 1, alpha: 0, heat: 0 }
 const audience: AudiencePose = { bob: 0, sway: 0, stick: 0, glow: 0 }
 
 describe('concert choreography', () => {
@@ -74,6 +74,64 @@ describe('concert choreography', () => {
     expect(concertVisible(-97, 60)).toBe(true)
     expect(concertVisible(-97, 25)).toBe(false)
     expect(concertVisible(0, 32)).toBe(false)
+  })
+})
+
+describe('stage light beams', () => {
+  const pose: BeamPose = { yaw: 0, pitch: 0, length: 1, alpha: 0, heat: 0 }
+  function floorPoint(index: number, now: number, mode: ConcertMode = 'show', reducedMotion = false) {
+    fillBeamPose(pose, now, index, mode, reducedMotion)
+    const fixture = concertBeamFixtures[index]!
+    return {
+      x: fixture.x + pose.length * -Math.sin(pose.pitch) * Math.sin(pose.yaw),
+      y: fixture.y - pose.length * Math.cos(pose.pitch),
+      z: fixture.z + pose.length * -Math.sin(pose.pitch) * Math.cos(pose.yaw),
+    }
+  }
+
+  it('stops every beam base exactly on the deck in show, idle and reduced motion', () => {
+    for (const mode of ['show', 'idle'] as const) {
+      for (const reducedMotion of [false, true]) {
+        for (let index = 0; index < concertBeamFixtures.length; index++) {
+          const fixture = concertBeamFixtures[index]!
+          for (const now of [0, 900, 2500, 4000, 6100]) {
+            const point = floorPoint(index, now, mode, reducedMotion)
+            expect(Number.isFinite(point.x + point.y + point.z)).toBe(true)
+            expect(point.y).toBeCloseTo(concertDeckTopY, 5)
+            expect(pose.length).toBeGreaterThan(fixture.y - concertDeckTopY)
+          }
+        }
+      }
+    }
+  })
+
+  it('mirrors the left and right beams and reaches every deck corner and catwalk tip', () => {
+    for (let now = 0; now <= 5000; now += 250) {
+      for (const [left, right] of [[0, 1], [2, 3]] as const) {
+        const a = floorPoint(left, now)
+        const b = floorPoint(right, now)
+        expect(a.x).toBeCloseTo(-b.x, 6)
+        expect(a.z).toBeCloseTo(b.z, 6)
+      }
+    }
+    const corners = [
+      { name: 'main deck back left', x: -5.3, z: -4.8 },
+      { name: 'main deck back right', x: 5.3, z: -4.8 },
+      { name: 'main deck front left', x: -5.3, z: -0.3 },
+      { name: 'main deck front right', x: 5.3, z: -0.3 },
+      { name: 'catwalk tip left', x: -1.35, z: 4.8 },
+      { name: 'catwalk tip right', x: 1.35, z: 4.8 },
+    ]
+    for (const corner of corners) {
+      let closest = Infinity
+      for (let now = 0; now <= 7000; now += 50) {
+        for (let index = 0; index < concertBeamFixtures.length; index++) {
+          const point = floorPoint(index, now)
+          closest = Math.min(closest, Math.hypot(point.x - corner.x, point.z - corner.z) - concertBeamFloorRadius)
+        }
+      }
+      expect(closest, corner.name).toBeLessThanOrEqual(0.5)
+    }
   })
 })
 
