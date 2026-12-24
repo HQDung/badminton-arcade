@@ -1037,80 +1037,121 @@ function portalNodes(): Point[] {
   return portalNodeCache
 }
 
-// Shortest visible path around the expanded obstacle corners within either walkable rectangle.
-function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
+// The corners a walk can turn at within one rectangle. Nothing in them moves, so
+// they are worked out once, and which corner sees which is remembered as it is asked.
+type Corners = { obstacles: Rect[]; nodes: Point[]; sees: Int8Array }
+const cornerCache = new Map<string, Corners>()
+function cornersIn(rect: Rect): Corners {
+  const key = `${rect.x0},${rect.x1},${rect.z0},${rect.z1},${solids.open.length}`
+  const known = cornerCache.get(key)
+  if (known) return known
   const padding = playerRadius + 0.035
   const obstacles = solids.open.filter((b) => b.z1 + padding >= rect.z0 && b.z0 - padding <= rect.z1
     && b.x1 + padding >= rect.x0 && b.x0 - padding <= rect.x1)
-  const clear = (a: Point, b: Point) => {
-    if (!segmentOnWalkableGround(a, b)) return false
-    const minX = Math.min(a.x, b.x) - playerRadius
-    const maxX = Math.max(a.x, b.x) + playerRadius
-    const minZ = Math.min(a.z, b.z) - playerRadius
-    const maxZ = Math.max(a.z, b.z) + playerRadius
-    const deltaX = b.x - a.x
-    const deltaZ = b.z - a.z
-    for (let i = 0; i < obstacles.length; i++) {
-      const obstacle = obstacles[i]
-      if (obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ) continue
-      const hit = segmentHits(a, { x: deltaX, z: deltaZ }, obstacle, playerRadius - 0.001)
-      // A leg that starts inside the halo reports 0, and 0 has always read as
-      // clear here: a player wedged against furniture keeps a way out instead of
-      // being told there is no route at all. Keep the escape.
-      if (hit !== undefined && hit !== 0) return false
-    }
-    return true
-  }
-  if (clear(from, to)) return [to]
-
-  const nodes: Point[] = [from, to]
-  for (let i = 0; i < obstacles.length; i++) {
-    const b = obstacles[i]
-    for (let sx = 0; sx < 2; sx++) {
-      const x = sx === 0 ? b.x0 - padding : b.x1 + padding
+  const nodes: Point[] = []
+  for (const b of obstacles) {
+    for (const x of [b.x0 - padding, b.x1 + padding]) {
       if (x < rect.x0 || x > rect.x1) continue
-      for (let sz = 0; sz < 2; sz++) {
-        const z = sz === 0 ? b.z0 - padding : b.z1 + padding
+      for (const z of [b.z0 - padding, b.z1 + padding]) {
         if (z < rect.z0 || z > rect.z1) continue
         const point = constrain({ x, z }, true)
         if (point.x === x && point.z === z) nodes.push(point)
       }
     }
   }
-  const portals = portalNodes()
-  for (let i = 0; i < portals.length; i++) nodes.push(portals[i])
+  nodes.push(...portalNodes())
+  const corners = { obstacles, nodes, sees: new Int8Array(nodes.length * nodes.length) }
+  cornerCache.set(key, corners)
+  return corners
+}
 
-  const total = nodes.length
-  const distances = new Float64Array(total).fill(Infinity)
-  distances[0] = 0
-  const previous = new Int32Array(total)
-  const visited = new Uint8Array(total)
-  let settled = 0
-  while (settled < total) {
-    let current = -1
-    let best = Infinity
-    for (let i = 0; i < total; i++) {
-      if (visited[i] === 0 && distances[i] < best) {
-        current = i
-        best = distances[i]
+function clearLeg(a: Point, b: Point, obstacles: readonly Rect[]): boolean {
+  const minX = Math.min(a.x, b.x) - playerRadius
+  const maxX = Math.max(a.x, b.x) + playerRadius
+  const minZ = Math.min(a.z, b.z) - playerRadius
+  const maxZ = Math.max(a.z, b.z) + playerRadius
+  const delta = { x: b.x - a.x, z: b.z - a.z }
+  for (let i = 0; i < obstacles.length; i++) {
+    const obstacle = obstacles[i]
+    if (obstacle.x1 < minX || obstacle.x0 > maxX || obstacle.z1 < minZ || obstacle.z0 > maxZ) continue
+    const hit = segmentHits(a, delta, obstacle, playerRadius - 0.001)
+    // A leg that starts inside the halo reports 0, and 0 has always read as
+    // clear here: a player wedged against furniture keeps a way out instead of
+    // being told there is no route at all. Keep the escape.
+    if (hit !== undefined && hit !== 0) return false
+  }
+  return segmentOnWalkableGround(a, b)
+}
+
+// Shortest visible path around the expanded obstacle corners within either walkable rectangle.
+// Legs are tried from the most promising on, and only looked at once they are the best left:
+// checking them all took long enough to halt the game at the start of a walk.
+function avoidSolids(from: Point, to: Point, rect: Rect): Point[] {
+  const { obstacles, nodes, sees } = cornersIn(rect)
+  if (clearLeg(from, to, obstacles)) return [to]
+  const count = nodes.length
+  const start = count
+  const goal = count + 1
+  const at = (i: number) => i === start ? from : i === goal ? to : nodes[i]
+  const clear = (a: number, b: number) => {
+    if (a >= count || b >= count) return clearLeg(at(a), at(b), obstacles)
+    const known = sees[a * count + b]
+    if (known) return known > 0
+    const open = clearLeg(nodes[a], nodes[b], obstacles)
+    sees[a * count + b] = open ? 1 : -1
+    return open
+  }
+  const previous = new Int32Array(count + 2)
+  const settled = new Uint8Array(count + 2)
+  // A binary heap of legs: least length so far plus the straight line left comes first.
+  const heap: { rank: number; length: number; from: number; to: number }[] = []
+  const push = (leg: typeof heap[number]) => {
+    let i = heap.length
+    while (i > 0) {
+      const up = (i - 1) >> 1
+      if (heap[up].rank <= leg.rank) break
+      heap[i] = heap[up]
+      i = up
+    }
+    heap[i] = leg
+  }
+  const pop = () => {
+    const top = heap[0]
+    const last = heap.pop()!
+    if (heap.length) {
+      let i = 0
+      for (;;) {
+        let child = i * 2 + 1
+        if (child >= heap.length) break
+        if (child + 1 < heap.length && heap[child + 1].rank < heap[child].rank) child++
+        if (heap[child].rank >= last.rank) break
+        heap[i] = heap[child]
+        i = child
       }
+      heap[i] = last
     }
-    if (current < 0) return []
-    if (current === 1) break
-    visited[current] = 1
-    settled++
-    const a = nodes[current]
-    for (let i = 0; i < total; i++) {
-      if (visited[i] !== 0) continue
-      const node = nodes[i]
-      const distance = best + Math.hypot(node.x - a.x, node.z - a.z)
-      if (distance >= distances[i] || !clear(a, node)) continue
-      distances[i] = distance
-      previous[i] = current
+    return top
+  }
+  let current = start
+  let length = 0
+  while (current !== goal) {
+    settled[current] = 1
+    const a = at(current)
+    for (let i = 0; i < count + 2; i++) {
+      if (settled[i]) continue
+      const node = at(i)
+      const far = length + Math.hypot(node.x - a.x, node.z - a.z)
+      push({ rank: far + Math.hypot(to.x - node.x, to.z - node.z), length: far, from: current, to: i })
     }
+    let leg = heap.length ? pop() : undefined
+    while (leg && (settled[leg.to] || !clear(leg.from, leg.to))) leg = heap.length ? pop() : undefined
+    if (!leg) return []
+    previous[leg.to] = leg.from
+    current = leg.to
+    length = leg.length
   }
   const path = [to]
-  for (let index = previous[1]; index !== 0; index = previous[index]) path.unshift(nodes[index])
+  for (let index = previous[goal]; index !== start; index = previous[index]) path.unshift(nodes[index])
   return path
 }
 
@@ -1285,9 +1326,11 @@ export function advanceWalkRoute(at: Point, walk: { waypoints: Point[]; blockedF
 function segmentHits(from: Point, delta: Point, rect: Rect, margin: number) {
   let enter = 0
   let exit = 1
-  for (const [origin, step, low, high] of [[from.x, delta.x, rect.x0, rect.x1], [from.z, delta.z, rect.z0, rect.z1]]) {
-    const lo = low - margin
-    const hi = high + margin
+  for (let axis = 0; axis < 2; axis++) {
+    const origin = axis ? from.z : from.x
+    const step = axis ? delta.z : delta.x
+    const lo = (axis ? rect.z0 : rect.x0) - margin
+    const hi = (axis ? rect.z1 : rect.x1) + margin
     if (Math.abs(step) < 1e-9) {
       if (origin < lo || origin > hi) return undefined
     } else {

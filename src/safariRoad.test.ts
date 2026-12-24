@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { groundY, safariLand, safariSwamp } from './safariLand'
-import { creekShapes, creekStones, roadShapes, swampShape, type WaterShape } from './safariRoad'
+import { creekShapes, creekStones, roadShapes, swampShape, type MappedShape } from './safariRoad'
 
 // How far each corner of the water that can be seen stands over the ground.
-const depths = ({ positions, colors, indices }: WaterShape) => [...new Set(indices)].filter((i) => colors[i * 4 + 3] > 0.3)
+const depths = ({ positions, colors, indices }: MappedShape) => [...new Set(indices)].filter((i) => colors[i * 4 + 3] > 0.3)
   .map((i) => ({ y: positions[i * 3 + 1], depth: positions[i * 3 + 1] - groundY(positions[i * 3], positions[i * 3 + 2]) }))
 
 describe('the running water', () => {

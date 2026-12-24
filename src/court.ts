@@ -146,6 +146,8 @@ export type GameController = {
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
   stopLobbyWalk: () => void
+  /** Ends a safari trip: the visitor is put at the ticket desk. */
+  leaveSafari?: () => void
   skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
@@ -1657,6 +1659,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     clearLobbyKeys: lobby.clearKeys,
     stopLobbyWalk: lobby.stopWalking,
+    leaveSafari: lobby.leaveSafari,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
     nightSound: audio.night,

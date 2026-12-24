@@ -37,10 +37,10 @@ import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
-import { adoptThings, makeSeeThrough } from './seeThrough'
+import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
 import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
-import { groundY, hitLand, onSafari, safariGateX } from './safariLand'
+import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
 import type { SafariStage } from './safariStage'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
@@ -473,9 +473,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     // Decoration models stay off the loading critical path: load them in an
     // idle slot after the first drawn frame and swap them in as they land.
+    // The shaders for see-through scenery are built then too, before anyone walks
+    // behind a building, and again for whatever the decorations bring.
     const loadDecorations = () => {
+      void warmGhosts(scene).catch(reportArchitectureError)
       void built.loadDecorations().then(() => {
-        if (!disposed) dirty = true
+        if (disposed) return
+        dirty = true
+        return warmGhosts(scene)
       }).catch((error) => {
         if (!disposed) console.warn('Club decorations unavailable.', error)
       })
@@ -676,6 +681,16 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     walkPose(0, false)
     detectLocation()
     frame()
+  }
+
+  // The safari trip is over: from the island's gate straight to the ticket desk.
+  function leaveSafari() {
+    leaveRide()
+    stopWalking()
+    placePlayer(safariDesk)
+    walkPose(0, false)
+    detectLocation()
+    dirty = true
   }
 
   // Out of the car, or down from a tumble, wherever that was.
@@ -1462,7 +1477,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     island?.setStill(value)
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
     setConcertShowMode(mode: 'show' | 'idle') {
       concertShowMode = mode
       walkway?.setConcertShowMode(mode)

@@ -6,7 +6,7 @@ import { groundY, inSafariLake, noise, safariGateX, safariLand, safariSwamp, str
 import type { Shape } from './safariParts'
 import { ford, surfaces, type SurfaceId } from './safariSurface'
 
-export type WaterShape = Shape & { uvs: number[] }
+export type MappedShape = Shape & { uvs: number[] }
 const mix = (a: number, b: number, k: number) => a + (b - a) * k
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const empty = (): Shape => ({ positions: [], normals: [], colors: [], indices: [] })
@@ -53,18 +53,25 @@ function finer(line: readonly Bend[]): LandPoint[] {
   })
 }
 
-// Across the road: from the grass at one side, over both ruts, to the grass at the other.
-const across = [-3.7, -2.9, -1.85, -1.6, -0.95, -0.7, 0.7, 0.95, 1.6, 1.85, 2.9, 3.7]
-const kindOf = [3, 0, 0, 1, 1, 2, 2, 1, 1, 0, 0, 3]
-const tints = surfaces.map(({ color, rut, middle }) => [color, rut, middle].map(rgb))
+// Across the road, from the wild ground at one side to that at the other, in shares of
+// half its width.
+const across = [-1.35, -1.12, -0.94, -0.76, -0.56, -0.34, -0.11, 0.11, 0.34, 0.56, 0.76, 0.94, 1.12, 1.35]
+const tints = surfaces.map(({ color, worn, loose }) => [color, worn, loose].map(rgb))
 const paint = Object.fromEntries(Object.entries({
   log: '#8a6440', log2: '#75522f', clod: '#57402b', ripple: '#f6d9a2', shell: '#fff4e4', wet: '#b99a70', root: '#5f4228', litter: '#6f8a3a', slab: '#8f957f', moss: '#6e9a4c',
   clay: '#d07a50', crack: '#8c4024', basalt: '#37333a', ember: '#ff7a2e', cap: '#79e0d2', night: '#46506a', red: '#d2512c', gold: '#efb23e', brown: '#8f5a2c', cane: '#d3cf86', green: '#8fb050',
   drift: '#ffffff', ice: '#a9d3ea', cobble: '#aaa196', cobble2: '#82796f', grass: '#7fae3e', straw: '#d8c063', pebble: '#b5ac98', pebble2: '#7f7867', stone: '#b99868',
 }).map(([name, hex]) => [name, rgb(hex)])) as Record<string, Rgb>
 
+// The grain of earth lies over everything alike, wherever it is.
+export const grainUvs = (positions: readonly number[]) => {
+  const uvs: number[] = []
+  for (let i = 0; i < positions.length; i += 3) uvs.push(positions[i] / 3.1, positions[i + 2] / 3.1)
+  return uvs
+}
+
 // The road in stretches, so only those in view are drawn.
-export function roadShapes(): Shape[] {
+export function roadShapes(): MappedShape[] {
   const { road, colors, cols, x0, z0, cell, cellZ } = safariLand()
   const line = finer(road)
   const n = line.length
@@ -81,7 +88,7 @@ export function roadShapes(): Shape[] {
     }
     return out
   })
-  const shapes: Shape[] = []
+  const shapes: MappedShape[] = []
   const long = 60
   const place = (i: number, off: number) => {
     const a = line[(i + n - 1) % n]
@@ -94,18 +101,29 @@ export function roadShapes(): Shape[] {
     const count = Math.min(long, n - from)
     for (let s = 0; s <= count; s++) {
       const i = (from + s) % n
-      across.forEach((at, k) => {
-        const side = kindOf[k] === 3
-        const off = at + (side || Math.abs(at) > 2 ? (noise(line[i].x * 0.6 + at, line[i].z * 0.6) - 0.5) * 1.3 : 0)
-        const { x, z } = place(i, off)
-        // The land bulges between its own corners; the road stays just over it, and the
-        // ruts are pressed into it.
+      // Now wider, now narrower, and never the same on both sides.
+      const { x: mx, z: mz } = line[i]
+      const wide = 2.9 + (noise(mx * 0.07, mz * 0.07) - 0.5) * 1.3
+      const drift = (noise(mx * 0.05 + 60, mz * 0.05) - 0.5) * 0.7
+      across.forEach((at) => {
+        const rim = Math.abs(at)
+        const { x, z } = place(i, at * wide + drift * rim + (rim > 0.7 ? (noise(mx * 0.55 + at * 9, mz * 0.55) - 0.5) * 0.9 : 0))
+        // The land bulges between its own corners; the road stays just over it.
         let y = groundY(x, z)
-        for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) y = Math.max(y, (groundY(x + dx, z + dz) + groundY(x - dx, z - dz)) / 2, groundY(x, z))
-        shape.positions.push(x, y + (side ? 0.015 : kindOf[k] === 1 ? 0.045 : 0.085), z)
+        for (const [dx, dz] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]]) y = Math.max(y, (groundY(x + dx, z + dz) + groundY(x - dx, z - dz)) / 2)
+        const lumps = noise(x * 0.85, z * 0.85)
+        shape.positions.push(x, y + (rim > 1.2 ? 0.012 : 0.045 + lumps * 0.05), z)
         shape.normals.push(...upright(x, z))
-        const spot = 0.9 + noise(x * 1.1, z * 1.1) * 0.14 + noise(x * 0.23, z * 0.23) * 0.08
-        for (let c = 0; c < 3; c++) shape.colors.push(Math.min(1, side ? soil(x, z, c) : blended[i][kindOf[k]][c] * spot))
+        // Trodden darker here and there, loose and pale elsewhere, and grown over from
+        // its edges in patches.
+        const worn = clamp((noise(x * 0.33 + 7, z * 0.33) - 0.35) * 1.7) * (1 - rim * 0.45)
+        const loose = clamp((noise(x * 0.5 + 90, z * 0.5) - 0.62) * 3)
+        const wild = clamp((rim - 0.62) / 0.5 + (noise(x * 0.75, z * 0.75 + 40) - 0.5) * 1.1 * clamp(rim * 1.6))
+        const spot = 0.9 + lumps * 0.12 + noise(x * 2.3, z * 2.3) * 0.08
+        for (let c = 0; c < 3; c++) {
+          const bare = mix(mix(blended[i][0][c], blended[i][1][c], worn * 0.75), blended[i][2][c], loose * 0.5)
+          shape.colors.push(Math.min(1, mix(bare * spot, soil(x, z, c), rim > 1.2 ? 1 : wild)))
+        }
         shape.colors.push(1)
       })
       if (s === count) break
@@ -115,7 +133,7 @@ export function roadShapes(): Shape[] {
       }
     }
     for (let s = 0; s < count; s++) dress(shape, from + s)
-    shapes.push(shape)
+    shapes.push({ ...shape, uvs: grainUvs(shape.positions) })
   }
   return shapes
 
@@ -184,7 +202,7 @@ const sheet = 1.1
 
 // A sheet of water over a grid, drawn only where the land is under it. It turns clear
 // towards its shore and pale with foam along it.
-function water(shape: WaterShape, step: number, x0: number, z0: number, x1: number, z1: number,
+function water(shape: MappedShape, step: number, x0: number, z0: number, x1: number, z1: number,
   at: (x: number, z: number) => { y: number; u: number; v: number; fade: number } | null, shore: Rgb, middle: Rgb, froth: number) {
   const cols = Math.ceil((x1 - x0) / step)
   const rows = Math.ceil((z1 - z0) / step)
@@ -222,9 +240,9 @@ function shoreOf(line: readonly Stream[]): number {
   return at < 0 ? line.length + 20 : at
 }
 // One sheet for each creek. `u` runs across it and `v` down it, for the ripples.
-export function creekShapes(): WaterShape[] {
+export function creekShapes(): MappedShape[] {
   return safariLand().brooks.map((line) => {
-    const shape: WaterShape = { ...empty(), uvs: [] }
+    const shape: MappedShape = { ...empty(), uvs: [] }
     const xs = line.map(({ x }) => x)
     const zs = line.map(({ z }) => z)
     const reach = 8
@@ -250,8 +268,8 @@ export function creekShapes(): WaterShape[] {
     return shape
   })
 }
-export function swampShape(): WaterShape {
-  const shape: WaterShape = { ...empty(), uvs: [] }
+export function swampShape(): MappedShape {
+  const shape: MappedShape = { ...empty(), uvs: [] }
   const { x, z, rx, rz, y } = safariSwamp
   water(shape, 1.9, x - rx, z - rz, x + rx, z + rz, (px, pz) => {
     const out = ((px - x) / rx) ** 2 + ((pz - z) / rz) ** 2

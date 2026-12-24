@@ -7,7 +7,7 @@ import type { GameController } from './court'
 import type { Copy } from './i18n'
 import { CheckIcon, CoinIcon } from './icons'
 import { albumIds, animalKinds, cars, emptyBag, emptyPass, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
-import { backAtDesk, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
+import { backAtGate, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
 import { answerOffer, endTrip, giveRide, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, type CarState, type Safari } from './safariSim'
 import { SafariMap } from './SafariMap'
 import { animalPictures } from './safariPictures'
@@ -166,19 +166,18 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       if (goodIds.some((id) => safari.bag[id] !== passNow.current.bag[id])) keep({ ...passNow.current, bag: { ...safari.bag } })
       const { visitor } = safari
       if (visitor.x < safariGateX) roamed.current.add(roadPart(visitor.x, visitor.z))
-      else if (backAtDesk(visitor.x) && tripDone(roamed.current)) {
-        // The trip is over: ticket, car and goods are used up, and the desk offers the next.
+      if (active && backAtGate(visitor.x, visitor.z) && tripDone(roamed.current)) {
+        // The trip is over: ticket, car and goods are used up. The visitor is put at the
+        // desk, which opens by itself and offers the next.
         roamed.current.clear()
         keep(emptyPass())
         Object.assign(safari.bag, emptyBag())
         endTrip(safari)
         setSafariOpen(false)
-        if (active) {
-          game?.stopLobbyWalk()
-          game?.clearLobbyKeys()
-          game?.setLobbyMove(0, 0)
-          setDeskOpen(true)
-        }
+        game?.clearLobbyKeys()
+        game?.setLobbyMove(0, 0)
+        game?.leaveSafari?.()
+        return
       }
       if (active) stepOffer(safari)
       const out = visitor.x < safariBoomX || visitor.car !== null || nearCar(safari) !== null

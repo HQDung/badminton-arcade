@@ -26,9 +26,9 @@ import {
   animalParts, boothParts, buildShape, carParts, carSoftness, floraBounds, floraParts, gateParts, goodParts, goodSoftness, heightOf, groupParts, groupsOf, hipOf, hutParts,
   lionRockParts, lowFlora, softnessOf, type Part, type Shape,
 } from './safariParts'
-import { creekShapes, creekStones, roadShapes, swampShape, type WaterShape } from './safariRoad'
+import { creekShapes, creekStones, grainUvs, roadShapes, swampShape, type MappedShape } from './safariRoad'
 import { makeSafari, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
-import { adoptLayouts, adoptThings, layAround, layoutGhosts } from './seeThrough'
+import { adoptLayouts, adoptThings, layAround, layoutGhosts, warmShaders } from './seeThrough'
 import { addDrop, addSoft, dropColors, dropMatrices, softColors, softMatrices, stepDrops, stepSofts, trunkLinks } from './safariSpray.hot'
 import {
   addPuff, airNow, drawAnimals, glassMost, drawCar, drawDecoy, drawMorsel, drawn, flakeColors, flakeMatrices, flakeMost, markMost, marksAt, puffColors, puffMatrices,
@@ -94,8 +94,17 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     return mesh
   }
 
+  const mapped = (name: string, shape: MappedShape, material: Material) => {
+    const mesh = solid(name, shape, material)
+    mesh.setVerticesData(VertexBuffer.UVKind, shape.uvs)
+    return still(mesh, 0, 0, 0)
+  }
+  const grainy = (name: string, shape: Shape, material: Material) => mapped(name, { ...shape, uvs: grainUvs(shape.positions) }, material)
+
   // --- land, in tiles, so only those in view are drawn ---
   const groundPaint = paint('safari ground', '#ffffff')
+  const grain = grained(scene)
+  groundPaint.diffuseTexture = grain
   const { cols, rows, x0, z0, cell, cellZ, heights, colors } = land
   const high = (i: number, j: number) => heights[Math.max(0, Math.min(rows, j)) * (cols + 1) + Math.max(0, Math.min(cols, i))]
   const tile = 26
@@ -126,7 +135,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
           shape.indices.push(q, q + 1, down, down + 1, down, q + 1)
         }
       }
-      still(solid('safari ground', shape, groundPaint), 0, 0, 0)
+      grainy('safari ground', shape, groundPaint)
     }
   }
 
@@ -174,7 +183,8 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   }
   const roadPaint = paint('safari road', '#ffffff')
   roadPaint.zOffset = -2
-  for (const shape of roadShapes()) still(solid('safari road', shape, roadPaint), 0, 0, 0)
+  roadPaint.diffuseTexture = grain
+  for (const shape of roadShapes()) mapped('safari road', shape, roadPaint)
   ribbon('safari lake road', land.lakeWay, false, -2.2, 2.2, 0.06, '#cfa467', false, roadPaint)
 
   // --- water: the lake, the swamp, the creeks, and more sea round the city's own ---
@@ -193,11 +203,10 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     return still(solid(name, shape, waterPaint), 0, 0, 0)
   }
   disc('safari lake', safariLake.x, safariLake.y, safariLake.z, safariLake.rx * 1.12, safariLake.rz * 1.12, '#5fb6cc')
-  const flowing = (name: string, shape: WaterShape, material: Material) => {
-    const mesh = solid(name, shape, material)
-    mesh.setVerticesData(VertexBuffer.UVKind, shape.uvs)
+  const flowing = (name: string, shape: MappedShape, material: Material) => {
+    const mesh = mapped(name, shape, material)
     mesh.hasVertexAlpha = true
-    return still(mesh, 0, 0, 0)
+    return mesh
   }
   const bogPaint = paint('safari bog', '#ffffff', 0.1)
   flowing('safari swamp', swampShape(), bogPaint)
@@ -208,7 +217,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   const ripples = rippled(scene)
   creekPaint.diffuseTexture = ripples
   for (const shape of creekShapes()) flowing('safari creek', shape, creekPaint)
-  still(solid('safari creek stones', creekStones(), groundPaint), 0, 0, 0)
+  grainy('safari creek stones', creekStones(), groundPaint)
   const lavaPaint = paint('safari lava', '#ffffff', 1)
   lavaPaint.disableLighting = true
   const lava = (y: number, r: number, color: string) => { const mesh = disc('safari lava', safariLava.x, y, safariLava.z, r, r, color); mesh.material = lavaPaint }
@@ -566,24 +575,9 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   // Builds every shader of the island one after another while the visitor is still
   // on the way, so that nothing halts when a new kind of thing first comes in sight.
   async function warm() {
-    const ready = new Set<string>()
-    for (const mesh of [...scene.meshes.filter(({ name }) => name.startsWith('safari ')), ...layoutGhosts(scene, 'safari ')]) {
-      const { material } = mesh
-      if (!(mesh instanceof Mesh) || !material || mesh.getTotalVertices() === 0) continue
-      const kind = [material.uniqueId, mesh.hasThinInstances, mesh.receiveShadows, mesh.hasVertexAlpha, ...mesh.getVerticesDataKinds()].join()
-      if (ready.has(kind)) continue
-      ready.add(kind)
-      if (scene.isDisposed || mesh.isDisposed()) return
-      await material.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances })
-      if (!material.needDepthPrePass) continue
-      // See-through things are drawn once more, for depth alone, by a shader of its own.
-      const engine = scene.getEngine()
-      const colored = engine.getColorWrite()
-      engine.setColorWrite(false)
-      const depth = material.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances })
-      engine.setColorWrite(colored)
-      await depth
-    }
+    const own = scene.meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.name.startsWith('safari '))
+    await warmShaders(scene, [...own, ...layoutGhosts(scene, 'safari ')], new Set(),
+      (mesh) => [mesh.material!.uniqueId, mesh.hasThinInstances, mesh.receiveShadows, mesh.hasVertexAlpha, ...mesh.getVerticesDataKinds()].join())
   }
 
   return {
@@ -700,6 +694,34 @@ function bead(): Shape {
     }
   }
   return shape
+}
+
+// Fine earth: soft blotches, grit and a few small stones; it repeats both ways.
+function grained(scene: Scene): RawTexture {
+  const side = 256
+  const light = new Float32Array(side * side).fill(0.93)
+  let seed = 41
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const dab = (x: number, y: number, r: number, by: number, hard: number) => {
+    for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) {
+      const k = 1 - Math.hypot(i - x, j - y) / r
+      if (k > 0) light[((j + side) % side) * side + (i + side) % side] += by * Math.min(1, k * hard)
+    }
+  }
+  for (let n = 0; n < 130; n++) dab(random() * side, random() * side, 10 + random() * 26, (random() - 0.55) * 0.09, 1.4)
+  for (let n = 0; n < 2600; n++) dab(random() * side, random() * side, 0.9 + random() * 1.5, (random() - 0.6) * 0.17, 2)
+  // Each stone with its shadow.
+  for (let n = 0; n < 150; n++) {
+    const [x, y, r] = [random() * side, random() * side, 1.6 + random() * 2.8]
+    dab(x + 1.2, y + 1.4, r, -0.2, 3)
+    dab(x, y, r, 0.22, 3)
+  }
+  const data = new Uint8Array(side * side * 4).fill(255)
+  for (let i = 0; i < light.length; i++) data.fill(Math.round(255 * Math.max(0.5, Math.min(1, light[i]))), i * 4, i * 4 + 3)
+  const texture = RawTexture.CreateRGBATexture(data, side, side, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE)
+  texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE
+  texture.anisotropicFilteringLevel = 4
+  return texture
 }
 
 // Light threads drawn out along the stream; it repeats both ways.

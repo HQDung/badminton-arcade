@@ -7,6 +7,7 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh'
 import type { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
 import { Color4 } from '@babylonjs/core/Maths/math.color'
 import type { Scene } from '@babylonjs/core/scene'
@@ -122,7 +123,7 @@ type Layout = { mesh: Mesh; copies: Float32Array; things: Float32Array<ArrayBuff
 type Adopted = { mesh: AbstractMesh; ghost?: Mesh; layout?: Layout }
 type Source = { meshes: AbstractMesh[]; things: Float32Array<ArrayBuffer> }
 type Glow = { mesh: Mesh; layer: GlowLayer; colorOf: (mesh: Mesh, result: Color4) => void; color: Color4; dimmed?: ShaderMaterial }
-type System = { glows: Glow[]; adopted: Adopted[]; sources: Source[]; ghosts: Map<Material, Material | undefined>; stale: boolean; layouts: Layout[]; near?: { x: number; z: number } }
+type System = { glows: Glow[]; adopted: Adopted[]; sources: Source[]; ghosts: Map<Material, Material | undefined>; stale: boolean; layouts: Layout[]; warmed: Set<string>; near?: { x: number; z: number } }
 const systems = new WeakMap<Scene, System>()
 
 export function setThings(things: Float32Array<ArrayBuffer>, alone: Float32Array<ArrayBuffer> = new Float32Array(0)) {
@@ -176,6 +177,48 @@ export function layoutGhosts(scene: Scene, start: string) {
     }
     return item.ghost ?? []
   })
+}
+// Building a shader halts the game, and a blended thing needs two. Called when there is
+// time for it, one after the other, so that none is left for the moment the walker
+// first steps behind something. Looks that share a shader are built once.
+const lookOf = (mesh: Mesh) => {
+  const { material } = mesh
+  const maps = material instanceof StandardMaterial ? [!!material.diffuseTexture, !!material.emissiveTexture, material.disableLighting]
+    : material instanceof PBRMaterial ? [!!material.albedoTexture] : [material!.uniqueId]
+  return [material!.getClassName(), ...maps, material!.fogEnabled, mesh.receiveShadows, mesh.hasThinInstances, mesh.hasVertexAlpha, ...mesh.getVerticesDataKinds()].join()
+}
+export async function warmShaders(scene: Scene, meshes: readonly Mesh[], done = new Set<string>(), look = lookOf) {
+  for (const mesh of meshes) {
+    const { material } = mesh
+    if (!material || !mesh.getTotalVertices()) continue
+    const kind = look(mesh)
+    if (done.has(kind)) continue
+    done.add(kind)
+    if (scene.isDisposed || mesh.isDisposed()) return
+    await buildShader(mesh, material, true)
+    // See-through things are drawn once more, for depth alone, by a shader of its own.
+    if (material.needDepthPrePass) await buildShader(mesh, material, false)
+  }
+}
+// Babylon's own way to do this tries again later on, when colour is written once more,
+// and so may never get to the shader for depth alone.
+async function buildShader(mesh: Mesh, material: Material, colored: boolean) {
+  const engine = mesh.getEngine()
+  for (let tries = 0; tries < 300 && !mesh.isDisposed(); tries++) {
+    const before = engine.getColorWrite()
+    engine.setColorWrite(colored)
+    const ready = material.isReadyForSubMesh(mesh, new SubMesh(0, 0, 0, 0, 0, mesh, undefined, false, false), mesh.hasThinInstances)
+    engine.setColorWrite(before)
+    // Each has a frame to itself.
+    await new Promise((resolve) => setTimeout(resolve, 16))
+    if (ready) return
+  }
+}
+export async function warmGhosts(scene: Scene) {
+  const system = systems.get(scene)
+  if (!system) return
+  await warmShaders(scene, layoutGhosts(scene, ''), system.warmed)
+  for (const glow of system.glows) if (!glow.dimmed && !scene.isDisposed) await dimmedOf(glow).forceCompilationAsync(glow.mesh)
 }
 function copyLayout({ mesh, copies }: Layout, ghost: Mesh) {
   if (!ghost.hasThinInstances) ghost.thinInstanceSetBuffer('matrix', copies, 16, false)
@@ -297,6 +340,13 @@ export function dimGlow(scene: Scene, layer: GlowLayer, meshes: Mesh[], colorOf:
   if (system) for (const mesh of meshes) system.glows.push({ mesh, layer, colorOf, color: new Color4() })
 }
 
+function dimmedOf(glow: Glow) {
+  return glow.dimmed ??= new ShaderMaterial('dimmed glow', glow.mesh.getScene(), { vertexSource: glowVertex, fragmentSource: glowFragment }, {
+    attributes: ['position'],
+    uniforms: ['world', 'viewProjection', 'glow', 'count', 'sides', 'spans'],
+  })
+}
+
 function stepGlow(glow: Glow) {
   const on = seeThrough.count > 0
   if (!on) {
@@ -304,23 +354,20 @@ function stepGlow(glow: Glow) {
     return
   }
   const { sides, spans } = seeThrough
-  glow.dimmed ??= new ShaderMaterial('dimmed glow', glow.mesh.getScene(), { vertexSource: glowVertex, fragmentSource: glowFragment }, {
-    attributes: ['position'],
-    uniforms: ['world', 'viewProjection', 'glow', 'count', 'sides', 'spans'],
-  })
+  const dimmed = dimmedOf(glow)
   glow.colorOf(glow.mesh, glow.color)
-  glow.dimmed.backFaceCulling = glow.mesh.material?.backFaceCulling ?? true
-  glow.dimmed.sideOrientation = glow.mesh.material?.sideOrientation ?? null
-  glow.dimmed.setColor4('glow', glow.color)
-  glow.dimmed.setFloat('count', seeThrough.count)
+  dimmed.backFaceCulling = glow.mesh.material?.backFaceCulling ?? true
+  dimmed.sideOrientation = glow.mesh.material?.sideOrientation ?? null
+  dimmed.setColor4('glow', glow.color)
+  dimmed.setFloat('count', seeThrough.count)
   // Kept by reference; the engine takes typed arrays here as well.
-  glow.dimmed.setArray4('sides', sides as unknown as number[])
-  glow.dimmed.setArray4('spans', spans as unknown as number[])
-  glow.layer.setMaterialForRendering(glow.mesh, glow.dimmed)
+  dimmed.setArray4('sides', sides as unknown as number[])
+  dimmed.setArray4('spans', spans as unknown as number[])
+  glow.layer.setMaterialForRendering(glow.mesh, dimmed)
 }
 
 export function makeSeeThrough(scene: Scene) {
-  const system: System = { glows: [], adopted: [], sources: [], ghosts: new Map(), stale: false, layouts: [] }
+  const system: System = { glows: [], adopted: [], sources: [], ghosts: new Map(), stale: false, layouts: [], warmed: new Set() }
   systems.set(scene, system)
   seeThrough.count = 0
   setThings(new Float32Array(0))
