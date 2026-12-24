@@ -3,6 +3,8 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
 import type { Material } from '@babylonjs/core/Materials/material'
 import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines'
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase'
+import { RegisterMaterialPlugin } from '@babylonjs/core/Materials/materialPluginManager'
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer'
@@ -24,30 +26,40 @@ type Look = {
   sway?: number
 }
 
+// Surfaces that draw their own light keep it: the sea and its glitter, and the sky.
+const ownLight = ['OceanSunGlint', 'SunsetHaze']
+// People and animals are rounded and always face the viewer's light, wherever they are painted.
+const figures = /animals|duck|resident|racer|fox|kiki|bruno|orson|zinnia|rabbit|bear|penguin|tun |hair|skin|fur|jersey|sleeve|shorts|people|crowd|guest|singer|dog|cat|soft/i
+
 /** Flat colour under one warm light and one clear, slightly violet shadow. */
 class FlatTone extends MaterialPluginBase {
-  private readonly sun: DirectionalLight | undefined
-  private readonly sky: HemisphericLight | undefined
+  private sun: DirectionalLight | undefined
+  private sky: HemisphericLight | undefined
+  look: Look
 
-  private readonly look: Look
-
-  constructor(material: StandardMaterial, scene: Scene, look: Look) {
+  constructor(material: Material, look: Look) {
     // Each look is a set of defines, so materials never share the wrong compiled shader.
-    super(material, 'FlatTone', 210, { FLAT_FACETS: false, FLAT_LINEAR: false, FLAT_CARDS: false, FLAT_FIGURE: false, FLAT_SWAY: 0 })
+    super(material, 'FlatTone', 210, {
+      FLAT_ON: false, FLAT_BAKED: false, FLAT_FACETS: false, FLAT_LINEAR: false, FLAT_CARDS: false, FLAT_FIGURE: false, FLAT_SWAY: 0,
+    })
     this.look = look
-    this.sun = scene.lights.find((light): light is DirectionalLight => light instanceof DirectionalLight)
-    this.sky = this.sun && scene.lights.find((light): light is HemisphericLight => light instanceof HemisphericLight)
     this._enable(true)
   }
 
   getClassName() { return 'FlatTone' }
 
   prepareDefines(defines: MaterialDefines) {
-    defines.FLAT_FACETS = !!this.look.facets
-    defines.FLAT_LINEAR = !!this.look.linear
-    defines.FLAT_CARDS = !!this.look.cards
-    defines.FLAT_FIGURE = !!this.look.figure
-    defines.FLAT_SWAY = !this.look.sway ? 0 : this.look.sway >= 1 ? 2 : 1
+    const material = this._material
+    const { facets, linear, cards, figure = figures.test(material.name), sway } = this.look
+    const authored = material instanceof PBRMaterial
+    defines.FLAT_ON = !(authored ? material.unlit : (material as StandardMaterial).disableLighting)
+      && !ownLight.some((name) => material.pluginManager?.getPlugin(name))
+    defines.FLAT_BAKED = authored
+    defines.FLAT_FACETS = facets ?? !figure
+    defines.FLAT_LINEAR = authored || !!linear
+    defines.FLAT_CARDS = !!cards
+    defines.FLAT_FIGURE = figure
+    defines.FLAT_SWAY = !sway ? 0 : sway >= 1 ? 2 : 1
   }
 
   getUniforms() {
@@ -62,7 +74,9 @@ class FlatTone extends MaterialPluginBase {
   }
 
   // Evening, night and the cemetery's gloom dim everything together.
-  bindForSubMesh(buffer: UniformBuffer) {
+  bindForSubMesh(buffer: UniformBuffer, scene: Scene) {
+    this.sun ??= scene.lights.find((light): light is DirectionalLight => light instanceof DirectionalLight)
+    this.sky ??= scene.lights.find((light): light is HemisphericLight => light instanceof HemisphericLight)
     const { sun, sky } = this
     if (!sun || !sky) {
       buffer.updateFloat3('toneLight', 1, 1, 1)
@@ -97,8 +111,14 @@ class FlatTone extends MaterialPluginBase {
     }
     return {
       CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
+#ifdef FLAT_ON
 {
+#ifdef FLAT_BAKED
+  vec3 ink = albedoOpacityOut.surfaceAlbedo;
+  vec3 glow = finalEmissive;
+#else
   vec3 ink = vDiffuseColor.rgb;
+  vec3 glow = pow(max(emissiveColor, vec3(0.0)), vec3(2.2));
 #ifndef FLAT_CARDS
   ink *= baseColor.rgb;
 #elif defined(VERTEXCOLOR)
@@ -106,6 +126,7 @@ class FlatTone extends MaterialPluginBase {
 #endif
 #ifndef FLAT_LINEAR
   ink = pow(max(ink, vec3(0.0)), vec3(2.2));
+#endif
 #endif
   vec3 face = normalW;
 #ifdef FLAT_FACETS
@@ -120,19 +141,46 @@ class FlatTone extends MaterialPluginBase {
   key = vec3(toEye.x, 0.0, toEye.z) * 0.75 + vec3(-toEye.z, 0.0, toEye.x) * 0.5 + vec3(0.0, 0.62, 0.0);
 #endif
   float away = smoothstep(0.55, -0.45, dot(face, normalize(key)));
-  float shade = clamp((1.0 - aggShadow) * numLights / 0.7, 0.0, 1.0) * smoothstep(0.0, 0.3, dot(face, normalize(toneSun)));
+  float shade = numLights < 0.5 ? 0.0 : clamp((1.0 - aggShadow) * numLights / 0.7, 0.0, 1.0) * smoothstep(0.0, 0.3, dot(face, normalize(toneSun)));
   vec3 lit = ink * vec3(1.12, 0.97, 0.92);
   vec3 dim = ink * vec3(0.4, 0.36, 0.56) + vec3(0.004, 0.003, 0.012);
   vec3 tone = mix(lit, dim, max(away, shade)) * toneLight;
-  tone = mix(tone, vec3(0.93, 0.46, 0.23) * toneLight, smoothstep(30.0, 170.0, length(vEyePosition.xyz - vPositionW)) * 0.45);
-  color.rgb = pow(clamp(tone, 0.0, 1.0), vec3(1.0 / 2.2));
-}`,
+  // Lamps, neon and screens shine through any shade.
+  tone = max(tone, glow);
+  float haze = smoothstep(30.0, 170.0, length(vEyePosition.xyz - vPositionW)) * 0.45;
+#ifdef FOG
+  haze = max(haze, 1.0 - CalcFogFactor());
+  tone = mix(tone, pow(vFogColor, vec3(2.2)), haze);
+#else
+  tone = mix(tone, vec3(0.93, 0.46, 0.23) * toneLight, haze);
+#endif
+  tone = pow(clamp(tone, 0.0, 1.0), vec3(1.0 / 2.2));
+#ifdef FLAT_BAKED
+  finalColor.rgb = tone;
+#else
+  color.rgb = tone;
+#endif
+}
+#endif`,
     }
   }
 }
 
-export function attachFlatTone(material: StandardMaterial, scene: Scene, look: Look = {}) {
-  new FlatTone(material, scene, look)
+/** Every material made from now on takes the flat light, in every scene. */
+export function flatWorld() {
+  RegisterMaterialPlugin('FlatTone', (material) => (
+    // Shaders written for one surface are told apart by their class: they have no diffuse light to replace.
+    /^(StandardMaterial|PBRMaterial)$/.test(material.getClassName()) ? new FlatTone(material, {}) : null
+  ))
+}
+
+export function attachFlatTone<T extends Material>(material: T, look: Look = {}): T {
+  const had = material.pluginManager?.getPlugin<FlatTone>('FlatTone')
+  if (had) {
+    if (JSON.stringify(had.look) === JSON.stringify(look)) return material
+    had.look = look
+    had.markAllDefinesAsDirty()
+  } else new FlatTone(material, look)
   return material
 }
 
@@ -140,7 +188,7 @@ export function flatTone(scene: Scene, name: string, look: Look = {}) {
   const material = new StandardMaterial(name, scene)
   material.diffuseColor = Color3.White()
   material.specularColor = Color3.Black()
-  return attachFlatTone(material, scene, look)
+  return attachFlatTone(material, look)
 }
 
 // A drawn sprig: a few pointed leaves around a middle.

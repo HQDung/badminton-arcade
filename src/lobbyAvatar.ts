@@ -12,7 +12,7 @@ type Geometry = ReturnType<typeof makeGeometry>
 // The back face is +Z in both avatars. This closed strap lies over the shoulder
 // and meets the bag at both ends. Coordinates belong to the moving upper body.
 export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNode, duck: boolean) {
-  const { blockBeam, box, paint } = geometry
+  const { blockBeam, box, soft, paint } = geometry
   const fabric = paint('sling canvas', '#263b46')
   const band = paint('sling webbing', '#45636b')
   const trim = paint('sling zipper', '#f3ba67')
@@ -29,8 +29,8 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
   const shoulderX = -0.14
   const front = -0.15
   const back = 0.08
-  box('sling bag', bagX, bagY, bagZ, duck ? 0.40 : 0.31, 0.38, 0.19, fabric).parent = anchor
-  box('sling front pocket', bagX + 0.014, bagY - 0.046, bagZ + 0.075, duck ? 0.32 : 0.25, 0.24, 0.09, band).parent = anchor
+  soft('sling bag', bagX, bagY, bagZ, duck ? 0.40 : 0.31, 0.38, 0.19, fabric).parent = anchor
+  soft('sling front pocket', bagX + 0.014, bagY - 0.046, bagZ + 0.075, duck ? 0.32 : 0.25, 0.24, 0.09, band).parent = anchor
   blockBeam('zipper pull', vector(bagX + 0.09, bagY + 0.086, bagZ + 0.098),
     vector(bagX + 0.045, bagY + 0.021, bagZ + 0.125), 0.026, trim).parent = anchor
   const path = duck ? [
@@ -165,5 +165,14 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
     poseDuck(rig, distance, moving, bounce, seconds, detail)
   }
   walk(0, false)
+  // The blocks stand in until the sculpted duck arrives, and stay if it never does.
+  if (typeof document !== 'undefined') {
+    void import('./softDuck').then(({ mountSoftDuck }) => mountSoftDuck(scene, { shell, neck, eyes, feet }, {
+      colors: { feathers, cream, orange, ivory, accent, bill: orange, shade: '#ae4d2c', dark: '#2d252e', straw: '#ffd078' },
+      hat: visitorColors && (seed === 1 ? 'hat-cap' : seed === 3 ? 'hat-straw' : 'hat-beanie'),
+    })).catch((error) => {
+      if (!scene.isDisposed) console.warn('Sculpted duck unavailable.', error)
+    })
+  }
   return { root, walk }
 }

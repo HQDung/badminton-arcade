@@ -7,6 +7,8 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import type { Scene } from '@babylonjs/core/scene'
+import { attachFlatTone } from './flatTone'
+import { leafClumpData, softBoxData, type Bend } from './softShapes'
 
 export const vector = (x: number, y: number, z: number) => new Vector3(x, y, z)
 export const color = Color3.FromHexString
@@ -86,6 +88,9 @@ function easedBox(name: string, width: number, height: number, depth: number, sc
   return mesh
 }
 
+/** Colour, centre, size and an optional lean sideways. */
+export type FigurePart = readonly [hex: string, x: number, y: number, z: number, width: number, height: number, depth: number, lean?: number]
+
 export function makeGeometry(scene: Scene) {
   function paint(name: string, hex: string, glow = 0) {
     const material = new StandardMaterial(name, scene)
@@ -98,6 +103,59 @@ export function makeGeometry(scene: Scene) {
   function box(name: string, x: number, y: number, z: number,
     width: number, height: number, depth: number, material: StandardMaterial) {
     const mesh = easedBox(name, width, height, depth, scene)
+    mesh.position.set(x, y, z)
+    mesh.material = material
+    return mesh
+  }
+
+  /** A rounded piece of a person or an animal; `bend` rounds it together with its neighbours. */
+  function soft(name: string, x: number, y: number, z: number,
+    width: number, height: number, depth: number, material: StandardMaterial, bend?: Bend, step?: number) {
+    const { positions, normals, indices } = softBoxData([0, 0, 0, width, height, depth],
+      bend && { ...bend, centre: [bend.centre[0] - x, bend.centre[1] - y, bend.centre[2] - z] }, step)
+    const data = new VertexData()
+    data.positions = positions
+    data.normals = normals
+    data.uvs = new Array<number>(positions.length / 3 * 2).fill(0)
+    data.indices = indices
+    const mesh = new Mesh(name, scene)
+    data.applyToMesh(mesh)
+    mesh.position.set(x, y, z)
+    mesh.material = attachFlatTone(material, { figure: true })
+    return mesh
+  }
+
+  /** A whole figure in one mesh, so one person costs one draw call. Colours sit in the corners. */
+  function figure(name: string, parts: readonly FigurePart[], material: StandardMaterial, step?: number) {
+    const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = []
+    for (const [hex, x, y, z, width, height, depth, lean = 0] of parts) {
+      const shape = softBoxData([0, 0, 0, width, height, depth], undefined, step)
+      const { r, g, b } = color(hex)
+      const base = positions.length / 3
+      const cos = Math.cos(lean), sin = Math.sin(lean)
+      const { positions: p, normals: n } = shape
+      for (let i = 0; i < p.length; i += 3) {
+        positions.push(x + p[i] * cos - p[i + 1] * sin, y + p[i] * sin + p[i + 1] * cos, z + p[i + 2])
+        normals.push(n[i] * cos - n[i + 1] * sin, n[i] * sin + n[i + 1] * cos, n[i + 2])
+        colors.push(r, g, b, 1)
+      }
+      for (const index of shape.indices) indices.push(base + index)
+    }
+    const data = new VertexData()
+    Object.assign(data, { positions, normals, colors, indices })
+    const mesh = new Mesh(name, scene)
+    data.applyToMesh(mesh)
+    mesh.material = material
+    return mesh
+  }
+
+  /** A bush or a tree crown in the place of a green block. */
+  function leaves(name: string, x: number, y: number, z: number,
+    width: number, height: number, depth: number, material: StandardMaterial) {
+    const mesh = new Mesh(name, scene)
+    const data = new VertexData()
+    Object.assign(data, leafClumpData(width, height, depth))
+    data.applyToMesh(mesh)
     mesh.position.set(x, y, z)
     mesh.material = material
     return mesh
@@ -128,5 +186,5 @@ export function makeGeometry(scene: Scene) {
     return mesh
   }
 
-  return { paint, box, ball, beam, blockBeam }
+  return { paint, box, soft, figure, leaves, ball, beam, blockBeam }
 }

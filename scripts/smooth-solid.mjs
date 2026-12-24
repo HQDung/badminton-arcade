@@ -137,7 +137,7 @@ export {
 };
 
 /** Merge vertices while the surface moves less than `slack` metres. Normals come from the field, or are blended with the colours when there is none. */
-export function simplify({ positions: p, indices, normals, colors }, f, slack) {
+export function simplify({ positions: p, indices, normals, colors, labels }, f, slack) {
   const own = f ? null : { n: Float64Array.from(normals), c: Float64Array.from(colors) }
   const n = p.length / 3, at = Float64Array.from(p), q = new Float64Array(n * 10), faces = [], around = Array.from({ length: n }, () => new Set()), stamp = new Uint32Array(n), alive = new Uint8Array(n).fill(1)
   const plane = (a, b, c, out) => {
@@ -146,10 +146,23 @@ export function simplify({ positions: p, indices, normals, colors }, f, slack) {
   }
   const m = [0, 0, 0], w = [0, 0, 0]
   for (let i = 0; i < indices.length; i += 3) {
-    const t = [indices[i], indices[i + 1], indices[i + 2]]; if (!plane(...t, m)) continue
+    const t = [indices[i], indices[i + 1], indices[i + 2]]; if (labels) t.label = labels[i / 3]; if (!plane(...t, m)) continue
     const d = -(m[0] * at[t[0] * 3] + m[1] * at[t[0] * 3 + 1] + m[2] * at[t[0] * 3 + 2]), k = [m[0] * m[0], m[0] * m[1], m[0] * m[2], m[0] * d, m[1] * m[1], m[1] * m[2], m[1] * d, m[2] * m[2], m[2] * d, d * d]
     for (const v of t) { around[v].add(faces.length); for (let j = 0; j < 10; j++) q[v * 10 + j] += k[j] }
     faces.push(t)
+  }
+  // The line between two colours holds its course: moving off it costs as much as leaving the surface.
+  if (labels) {
+    const seen = new Map()
+    for (const t of faces) for (let i = 0; i < 3; i++) {
+      const a = t[i], b = t[(i + 1) % 3], key = Math.min(a, b) * n + Math.max(a, b), other = seen.get(key)
+      if (!other) { seen.set(key, t); continue }
+      if (other.label === t.label) continue
+      plane(...t, m)
+      const e = [0, 1, 2].map(k => at[b * 3 + k] - at[a * 3 + k]), l = Math.hypot(...e) || 1, u = [m[1] * e[2] - m[2] * e[1], m[2] * e[0] - m[0] * e[2], m[0] * e[1] - m[1] * e[0]].map(v => v / l)
+      const d = -(u[0] * at[a * 3] + u[1] * at[a * 3 + 1] + u[2] * at[a * 3 + 2]), k = [u[0] * u[0], u[0] * u[1], u[0] * u[2], u[0] * d, u[1] * u[1], u[1] * u[2], u[1] * d, u[2] * u[2], u[2] * d, d * d]
+      for (const v of [a, b]) for (let j = 0; j < 10; j++) q[v * 10 + j] += k[j]
+    }
   }
   const heap = []
   const push = e => { let i = heap.push(e) - 1; while (i) { const u = (i - 1) >> 1; if (heap[u].cost <= e.cost) break; heap[i] = heap[u]; i = u } heap[i] = e }
@@ -178,8 +191,8 @@ export function simplify({ positions: p, indices, normals, colors }, f, slack) {
     around[b].clear(); alive[b] = 0; stamp[a]++; for (let j = 0; j < 10; j++) q[a * 10 + j] += q[b * 10 + j]
     for (const v of ring(a)) offer(a, v)
   }
-  const ids = new Int32Array(n).fill(-1), out = { positions: [], normals: [], indices: [], colors: [] }, h = .0006
-  for (const t of faces) if (t) for (const v of t) {
+  const ids = new Int32Array(n).fill(-1), out = { positions: [], normals: [], indices: [], colors: [], ...(labels && { labels: [] }) }, h = .0006
+  for (const t of faces) if (t) for (const v of (labels && out.labels.push(t.label), t)) {
     if (ids[v] < 0) {
       ids[v] = out.positions.length / 3; const x = at[v * 3], y = at[v * 3 + 1], z = at[v * 3 + 2]
       const g = own ? [own.n[v * 3], own.n[v * 3 + 1], own.n[v * 3 + 2]] : [f(x + h, y, z) - f(x - h, y, z), f(x, y + h, z) - f(x, y - h, z), f(x, y, z + h) - f(x, y, z - h)], l = Math.hypot(...g) || 1

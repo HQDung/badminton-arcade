@@ -2,6 +2,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
+import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -273,10 +274,9 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   })
 
   const audienceParts: ConcertAudiencePart[] = []
-  function crowdPart(name: string, width: number, height: number, depth: number, material: StandardMaterial,
+  function crowdPart(name: string, shape: (name: string, material: StandardMaterial) => Mesh, material: StandardMaterial,
     members: readonly ConcertAudienceMember[], kind: ConcertAudiencePart['kind']) {
-    const mesh = CreateBox(name, { width, height, depth }, scene)
-    mesh.material = material
+    const mesh = shape(name, material)
     mesh.isPickable = false
     mesh.alwaysSelectAsActiveMesh = true
     mesh.parent = audienceRoot
@@ -284,9 +284,26 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false)
     audienceParts.push({ mesh, matrices, members, kind })
   }
-  for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, 0.46, 0.9, 0.3, bodyMaterials[i], bodyFilters[i]!, 'body')
-  crowdPart('concert crowd heads', 0.24, 0.26, 0.24, headMaterial, audienceLayout, 'head')
-  for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, 0.035, 0.38, 0.035, stickMaterials[i], stickFilters[i]!, 'stick')
+  // One small mesh for all bodies of a colour: white takes the shirt's colour, grey a dark shade of it.
+  const body = (name: string, material: StandardMaterial) => geometry.figure(name, [
+    ['#4a4a5c', -0.09, -0.22, 0, 0.16, 0.46, 0.2],
+    ['#4a4a5c', 0.09, -0.22, 0, 0.16, 0.46, 0.2],
+    ['#ffffff', 0, 0.18, 0, 0.38, 0.54, 0.25],
+    ['#ffffff', -0.23, 0.17, 0.02, 0.12, 0.46, 0.14, -0.14],
+    ['#ffffff', 0.23, 0.17, 0.02, 0.12, 0.46, 0.14, 0.14],
+  ], material, 0.12)
+  const head = (name: string, material: StandardMaterial) => geometry.figure(name, [
+    ['#ffffff', 0, 0, 0, 0.27, 0.31, 0.27],
+    ['#4a3230', 0, 0.075, -0.03, 0.3, 0.22, 0.29],
+  ], material, 0.08)
+  const stick = (name: string, material: StandardMaterial) => {
+    const mesh = CreateBox(name, { width: 0.035, height: 0.38, depth: 0.035 }, scene)
+    mesh.material = material
+    return mesh
+  }
+  for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, body, bodyMaterials[i], bodyFilters[i]!, 'body')
+  crowdPart('concert crowd heads', head, headMaterial, audienceLayout, 'head')
+  for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, stick, stickMaterials[i], stickFilters[i]!, 'stick')
 
   // Cold spark fountains at the corners of the stage, drawn as one thin-instance mesh.
   const fireworkMaterial = new StandardMaterial('concert fireworks glow', scene)
@@ -298,7 +315,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   fireworkMaterial.backFaceCulling = false
   fireworkMaterial.disableDepthWrite = true
   materials.push(fireworkMaterial)
-  const fireworkMesh = CreateBox('concert fireworks', { size: 0.5 }, scene)
+  const fireworkMesh = CreatePolyhedron('concert fireworks', { type: 1, size: 0.07 }, scene)
   fireworkMesh.material = fireworkMaterial
   fireworkMesh.isPickable = false
   fireworkMesh.alwaysSelectAsActiveMesh = true

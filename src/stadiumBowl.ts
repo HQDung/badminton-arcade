@@ -18,7 +18,7 @@ export function tintMesh(mesh: Mesh, hex: string) {
   return mesh
 }
 
-export function makeStadiumBowl(scene: Scene, { paint, box, blockBeam }: ReturnType<typeof makeGeometry>,
+export function makeStadiumBowl(scene: Scene, { paint, box, soft, blockBeam }: ReturnType<typeof makeGeometry>,
   architecture: CourtArchitecture, withCrowd: boolean) {
   const existing = new Set(scene.meshes)
   const tread = paint('terrace risers', '#dadad4')
@@ -87,10 +87,10 @@ export function makeStadiumBowl(scene: Scene, { paint, box, blockBeam }: ReturnT
 
   function addSpectator(faces: Mesh[], shirts: Mesh[], x: number, top: number, z: number, colorIndex: number) {
     shirts.push(tintMesh(
-      box('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial),
+      soft('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial, undefined, 0.1),
       crowdPalette[colorIndex % crowdPalette.length],
     ))
-    faces.push(box('spectator head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces))
+    faces.push(soft('spectator head', x, top + 0.47, z - 0.07, 0.175, 0.2, 0.17, crowdFaces, undefined, 0.05))
   }
 
   // Rear lower & upper stepped bowls (7 blocks across, pitch 2.57 m) + top arched facade.
@@ -115,17 +115,17 @@ export function makeStadiumBowl(scene: Scene, { paint, box, blockBeam }: ReturnT
           const top = height + offset
           const jacket = crowdClothes[shirtIndex]
           shirts.push(tintMesh(
-            box('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial),
+            soft('spectator jacket', x, top + 0.245, z - 0.08, 0.29, 0.37, 0.22, crowdShirtMaterial, undefined, 0.1),
             crowdPalette[shirtIndex],
           ))
-          const head = box('front row head', x, top + 0.47, z - 0.07, 0.166, 0.19, 0.16, crowdFaces)
+          const head = soft('front row head', x, top + 0.47, z - 0.07, 0.175, 0.2, 0.17, crowdFaces)
           head.parent = pivot
           const arms = [-1, 1].map((side) => {
             const arm = new TransformNode('front row hands', scene)
             arm.parent = pivot
             arm.position.set(x + side * 0.132, top + 0.33, z - 0.055)
             blockBeam('front row sleeve', vector(0, 0, 0), vector(0, -0.11, 0.09), 0.06, jacket).parent = arm
-            box('front row hand', 0, -0.105, 0.096, 0.052, 0.055, 0.052, crowdFaces).parent = arm
+            soft('front row hand', 0, -0.105, 0.096, 0.052, 0.055, 0.052, crowdFaces).parent = arm
             return arm
           })
           fans.push({ x: center + x, head, arms })

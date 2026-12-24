@@ -20,7 +20,7 @@ import type { Point } from './game'
 import type { makeGeometry } from './geometry'
 
 export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
-  const { paint, box, ball, blockBeam, beam } = geometry
+  const { paint, box, soft, ball, blockBeam, beam } = geometry
   const originalRoots = new Set(scene.rootNodes)
   const stadium = new TransformNode('stadium scenery', scene)
   const { fans, groups, galleryAudience } = makeStadiumBowl(scene, geometry, architecture, true)
@@ -148,7 +148,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
+  gymSign(scene, geometry, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
 
   // Camera-facing Minecraft Streak LED sign + 2 flanking blocky light columns (STREAK 5+ / 10+).
   const streakTexture = new DynamicTexture('streak led texture', { width: 512, height: 96 }, scene, true)
@@ -328,8 +328,8 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
 
   // The upper galleries stay populated when the governor turns off animated spectators.
   const visitorMaterial = paint('upper gallery crowd', '#ffffff', 0.05)
-  const jacket = box('gallery jacket source', 0, 0.217, -0.045, 0.245, 0.33, 0.20, visitorMaterial)
-  const head = box('gallery head source', 0, 0.445, -0.04, 0.145, 0.155, 0.14, visitorMaterial)
+  const jacket = soft('gallery jacket source', 0, 0.217, -0.045, 0.245, 0.33, 0.20, visitorMaterial)
+  const head = soft('gallery head source', 0, 0.445, -0.04, 0.145, 0.155, 0.14, visitorMaterial)
   const galleryCrowd = Mesh.MergeMeshes([jacket, head], true)!
   galleryCrowd.name = 'upper gallery audience'
   galleryCrowd.isPickable = false

@@ -42,7 +42,7 @@ import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
-import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
+import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
 import { makeBlockAtlas } from './blockAtlas'
 import { attachBlockMaterial } from './blockMaterial'
 import { attachFlatTone, flatTone } from './flatTone'
@@ -74,16 +74,16 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
 
 function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
   RegisterThinInstanceMesh()
-  const { box, paint } = geometry
+  const { box, leaves: leafClump, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
   const blockAtlas = makeBlockAtlas(scene)
   attachBlockMaterial(solid, blockAtlas)
-  attachFlatTone(solid, scene, { facets: true })
+  attachFlatTone(solid, { facets: true })
   const glow = paint('walkway glow', '#ffffff', 1)
   setGhostMaker(solid, () => {
     const ghost = paint('walkway see-through', '#ffffff')
     attachBlockMaterial(ghost, blockAtlas)
-    attachFlatTone(ghost, scene, { facets: true })
+    attachFlatTone(ghost, { facets: true })
     return ghost
   })
   const fillers: Mesh[] = []
@@ -119,7 +119,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     return mesh
   }
   const block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into = fillers, pat?: BlockPattern) => {
-    const mesh = tint(box('walkway block', x, y, z, w, h, d, solid), hex, pat)
+    const shape = !pat && isLeafClump(hex, w, h, d) ? leafClump : box
+    const mesh = tint(shape('walkway block', x, y, z, w, h, d, solid), hex, pat)
     into.push(mesh)
     return mesh
   }
@@ -199,7 +200,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // High-res 128x128 Sunset Resort pixel-art cobblestone/brick paving texture (NEAREST_SAMPLINGMODE, 1 draw call).
   const paverTex = makePlazaPaverTexture(scene)
-  const paverMat = attachFlatTone(paint('sunset plaza pavers', '#ffffff'), scene)
+  const paverMat = attachFlatTone(paint('sunset plaza pavers', '#ffffff'))
   paverMat.diffuseTexture = paverTex
   paverMat.specularColor = Color3.Black()
 
@@ -900,7 +901,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     ],
   }
   const festivalModels = [
-    { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
+    { name: 'anglers', x: -29.8, y: dockSurfaceY, z: 27.15, url: new URL('./assets/festival/soft/anglers.glb', import.meta.url).href, fallback: merge(festivalAnglers, solid) },
     { name: 'grill', x: -27, y: dockSurfaceY, z: 33.35, url: new URL('./assets/festival/grill.glb', import.meta.url).href, fallback: merge(festivalGrill, solid) },
     { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
   ].map(piece => {

@@ -7,7 +7,7 @@ import type { LineEnd, RallyResult } from './rally'
 import type { StaticPlacement } from './staticPlacement'
 import { sceneOrigin as umpireOrigin } from './assets/court/umpire-chair.json'
 
-export function makeOfficials(scene: Scene, { paint, box, blockBeam }: ReturnType<typeof makeGeometry>) {
+export function makeOfficials(scene: Scene, { paint, box, soft, blockBeam }: ReturnType<typeof makeGeometry>) {
   const root = new TransformNode('court officials', scene)
   const umpire = new TransformNode('umpire seat position', scene)
   umpire.parent = root
@@ -32,12 +32,12 @@ export function makeOfficials(scene: Scene, { paint, box, blockBeam }: ReturnTyp
       box('line chair back', 0, 0.66, -0.18, 0.39, 0.43, 0.06, chair),
     ]
     for (const mesh of chairFallback) mesh.parent = base
-    box('line judge torso', 0, 0.63, 0, 0.33, 0.42, 0.23, blazer).parent = base
+    soft('line judge torso', 0, 0.63, 0, 0.33, 0.42, 0.23, blazer).parent = base
     const head = new TransformNode('line judge head', scene)
     head.parent = base
     head.position.set(0, 0.91, 0)
-    box('line judge face', 0, 0.075, 0, 0.22, 0.25, 0.21, skin).parent = head
-    box('line judge cap', 0, 0.167, 0.012, 0.24, 0.12, 0.23, cap).parent = head
+    soft('line judge face', 0, 0.075, 0, 0.22, 0.25, 0.21, skin).parent = head
+    soft('line judge cap', 0, 0.167, 0.012, 0.24, 0.12, 0.23, cap).parent = head
     box('line judge cap brim', 0, 0.135, 0.11, 0.186, 0.018, 0.09, cap).parent = head
     const arms = [-1, 1].map((side) => {
       blockBeam('line judge thigh', vector(side * 0.09, 0.48, 0), vector(side * 0.10, 0.42, 0.29), 0.125, pants).parent = base
@@ -46,7 +46,7 @@ export function makeOfficials(scene: Scene, { paint, box, blockBeam }: ReturnTyp
       arm.parent = base
       arm.position.set(side * 0.157, 0.74, 0)
       blockBeam('line judge sleeve', vector(0, 0, 0), vector(side * 0.045, -0.22, 0.075), 0.099, blazer).parent = arm
-      box('line judge hand', side * 0.045, -0.225, 0.075, 0.081, 0.084, 0.075, skin).parent = arm
+      soft('line judge hand', side * 0.045, -0.225, 0.075, 0.081, 0.084, 0.075, skin).parent = arm
       return arm
     })
     const flag = box('line judge signal', 0, -0.274, 0.125, 0.24, 0.17, 0.025, flagCloth)

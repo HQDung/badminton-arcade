@@ -1,11 +1,11 @@
 // The quiet spirits in 3D, and what marks their places while they are away: the
 // floating lamp, the bell, the grove lamps, a peeping child, fireflies.
-import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
+import { softBoxData } from './softShapes'
 import { loadCemeteryModel } from './cemeteryModels'
 import { spiritGroups, spiritModels, type SpiritGroup } from './cemeterySpiritParts'
 import { spiritCast, spiritIds, type SpiritId, type SpiritVisit } from './cemeterySpirits'
@@ -32,12 +32,11 @@ export function makeSpiritStage(scene: Scene, geometry: ReturnType<typeof makeGe
     const normals: number[] = []
     const indices: number[] = []
     for (const [x, y, z, w, h, d] of list) {
-      const data = CreateBoxVertexData({ width: w, height: h, depth: d })
-      data.transform(Matrix.Translation(x, y, z))
+      const data = softBoxData([x, y, z, w, h, d])
       const base = positions.length / 3
-      for (const value of data.positions!) positions.push(value)
-      for (const value of data.normals!) normals.push(value)
-      for (const value of data.indices!) indices.push(base + value)
+      for (const value of data.positions) positions.push(value)
+      for (const value of data.normals) normals.push(value)
+      for (const value of data.indices) indices.push(base + value)
     }
     const mesh = new Mesh(name, scene)
     const data = new VertexData()

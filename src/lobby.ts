@@ -1,3 +1,4 @@
+import { flatWorld } from './flatTone'
 import { aimRaceView, raceView } from './raceView.hot'
 import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
@@ -57,6 +58,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   onJuiceCounter?: (near: boolean) => void, onNursingHome?: (near: boolean) => void,
   onWheelchairRace?: (near: boolean) => void, onGateApproach?: (near: boolean) => void, onDeck?: (on: boolean) => void,
   onCityStop?: (stop: CityStop | null) => void, onFishingSpot?: (near: boolean) => void) {
+  flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true

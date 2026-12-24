@@ -37,9 +37,9 @@ export type RigSource = {
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
 export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root?: TransformNode, blockFox = false) {
-  const { ball, beam, blockBeam, box, paint } = geometry
-  const form = blockFox ? box : ball
-  const limb = blockFox ? blockBeam : beam
+  const { ball, beam, box, soft, paint } = geometry
+  const form = blockFox ? soft : ball
+  const limb = beam
   const meshesBefore = scene.meshes.length
   const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132', blockFox ? 0.08 : 0)
   const trim = paint('jersey piping', '#ffca80', 0.14)

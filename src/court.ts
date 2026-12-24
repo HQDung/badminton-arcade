@@ -1,3 +1,4 @@
+import { flatWorld } from './flatTone'
 import { PointLight } from '@babylonjs/core/Lights/pointLight'
 import { bounceHeight, flagWind, frameMotion, netWave, readyDip, recoil } from './courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
@@ -176,6 +177,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const engine = new Engine(canvas, true, {
     powerPreference: 'high-performance', adaptToDeviceRatio: false, canvasTabIndex: -1,
   })
+  flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true

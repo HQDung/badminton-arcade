@@ -1,7 +1,6 @@
 // The cemetery island in 3D: the Đông Dương scenery, the six ghosts that
 // wander out to follow and tease the visitor, and the quiet spirits of the
 // deep yard. ./cemeteryGhosts and ./cemeterySpirits decide who comes when; this module only gives them bodies. Nothing here loads React.
-import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -10,6 +9,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Scene } from '@babylonjs/core/scene'
+import { softBoxData } from './softShapes'
 import { cemeteryGloom } from './cemetery'
 import { cemeteryDeep } from './walkmap'
 import { groupBlocks } from './sceneObjects'
@@ -126,12 +126,11 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       const indices: number[] = []
       for (const [group, colour, x, y, z, w, h, d] of model.parts) {
         if (`${group} ${colour}` !== label) continue
-        const data = CreateBoxVertexData({ width: w, height: h, depth: d })
-        data.transform(Matrix.Translation(x, y, z))
+        const data = softBoxData([x, y, z, w, h, d])
         const base = positions.length / 3
-        for (const value of data.positions!) positions.push(value)
-        for (const value of data.normals!) normals.push(value)
-        for (const value of data.indices!) indices.push(base + value)
+        for (const value of data.positions) positions.push(value)
+        for (const value of data.normals) normals.push(value)
+        for (const value of data.indices) indices.push(base + value)
       }
       const mesh = new Mesh(`ghost ${id} stand ${label}`, scene)
       const data = new VertexData()

@@ -31,7 +31,7 @@ export function blockMount(scene: Scene, name: BlockAsset, parent: TransformNode
   return { name, socket, fallback }
 }
 
-export function makeBlockHead(scene: Scene, { box, paint }: Geometry, kind: Species, parent: TransformNode,
+export function makeBlockHead(scene: Scene, { soft: box, paint }: Geometry, kind: Species, parent: TransformNode,
   x: number, y: number, z: number) {
   const mount = blockMount(scene, kind, parent, x, y, z)
   if (kind === 'zinnia' || kind === 'kiki') mount.socket.scaling.setAll(1.08)
@@ -96,7 +96,7 @@ export function makeBlockHead(scene: Scene, { box, paint }: Geometry, kind: Spec
   return mount
 }
 
-export function makeFoxTail(scene: Scene, { box, paint }: Geometry, pelvis: TransformNode) {
+export function makeFoxTail(scene: Scene, { soft: box, paint }: Geometry, pelvis: TransformNode) {
   const coat = paint('fox tail russet', '#bb602c')
   const tip = paint('fox tail cream', '#ead6b1')
   const tail = new TransformNode('Zinnia tail pivot', scene)
@@ -117,7 +117,7 @@ export type RivalPartMount = {
 }
 
 export function makeBlockRival(scene: Scene, geometry: Geometry, parent: TransformNode, kind: Opponent, useRivalKit = false) {
-  const { box, paint } = geometry
+  const { soft: box, paint } = geometry
   const bear = kind === 'bruno'
   const kit = paint(`${kind} square jersey`, bear ? '#84638c' : '#427c8c', 0.08)
   const trim = paint(`${kind} kit accent`, bear ? '#e4b061' : '#dae6ae', 0.12)
@@ -135,7 +135,7 @@ export function makeBlockRival(scene: Scene, geometry: Geometry, parent: Transfo
   chest.parent = root
   const collar = box('rival collar block', 0, chestY + 0.266, 0.012, width * 0.48, 0.046, 0.245, trim)
   collar.parent = root
-  box('square rival shorts', 0, chestY - 0.342, 0, width * 0.88, 0.22, 0.245, pants).parent = root
+  box('square rival shorts', 0, chestY - 0.342, 0, width * 1.06, 0.22, 0.29, pants).parent = root
   const head = makeBlockHead(scene, geometry, kind, root, 0, chestY + 0.43, 0.02)
   const parts: RivalPartMount[] = []
   if (useRivalKit) {
@@ -187,6 +187,8 @@ export function makeBlockRival(scene: Scene, geometry: Geometry, parent: Transfo
     const leg = box('square rival leg', 0, 0.32, 0, 0.112, 0.55, 0.13, fur)
     const shoe = box('square rival shoe', 0, 0.065, 0.052, 0.17, 0.13, 0.27, trim)
     leg.parent = shoe.parent = foot
+    // Each leg of the shorts swings with its own leg.
+    box('rival shorts leg', 0, chestY - 0.46, 0, width * 0.54, 0.24, 0.25, pants).parent = foot
     if (useRivalKit) parts.push({ name: `${kind}-leg`, socket: foot, fallback: [leg, shoe] })
     return foot
   })
@@ -219,7 +221,7 @@ export function makeBlockRival(scene: Scene, geometry: Geometry, parent: Transfo
 }
 
 export function makeBlockOrson(scene: Scene, geometry: Geometry, parent: TransformNode) {
-  const { box, paint } = geometry
+  const { soft: box, paint } = geometry
   const jacket = paint('Orson graphite coat', '#2c4253')
   const panel = paint('Orson bib', '#e4e5d4')
   const bill = paint('Orson feet', '#b87939')

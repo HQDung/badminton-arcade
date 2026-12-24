@@ -69,6 +69,22 @@ Tải ZIP từ tác giả, rồi chạy `python3 scripts/prepare-zinnia.py /path
 - `node scripts/pack-flat-props.mjs props.json` rút gọn và đóng gói từ dữ liệu xuất ra ở trang mẫu.
 - Các bản Forma cùng tên trong `src/assets/club/` vẫn giữ nguyên để đối chiếu và quay lại khi cần.
 
+### Người và con vật bo tròn
+
+Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay giấy phép bên ngoài. Hình được tính bằng mã vì Forma không hòa được các khối thành một bề mặt. Bản Forma cùng tên vẫn giữ nguyên để đối chiếu.
+
+| Thư mục | Nội dung | GLB | Byte | Tạo lại |
+| --- | --- | --- | --- | --- |
+| `src/assets/club/soft/` | vịt ở quảng trường | 1 | 90.184 | `node scripts/soft/ducks.mjs` |
+| `src/assets/safari/soft/` | 35 loài safari | 35 | 2.075.484 | `node scripts/soft/animals.mjs [tên ...]` |
+| `src/assets/court/people/soft/` | đầu Zinnia, Kiki, Bruno, Orson; thân Kiki và Bruno | 13 | 339.616 | `node scripts/soft/people.mjs` |
+| `src/assets/cemetery/soft/` | hồn ma và linh vật nghĩa trang | 18 | 883.244 | `node scripts/soft/cemetery.mjs` |
+| `src/assets/festival/soft/` | hai cần thủ | 1 | 81.920 | `node scripts/soft/cemetery.mjs` |
+
+- Nghĩa trang và cần thủ đọc bố cục từ chính bản Forma, nên muốn đổi hình thì sửa `.forma` rồi chạy lại.
+- Tên vật liệu, nhóm chuyển động và vị trí khớp giữ như bản Forma. Thiếu GLB thì khối Babylon ở lại thay chỗ.
+- Cư dân, khán giả, tay đua, quần áo và tóc tự chọn được bo tròn lúc chạy bằng `src/softShapes.ts`.
+
 ### Solo AI rivals
 
 Kiki and Bruno use original Forma pieces by Arcade 3D Artist. The checked-in

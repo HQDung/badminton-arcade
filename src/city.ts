@@ -16,7 +16,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
-import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
+import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
 import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
@@ -31,7 +31,8 @@ import {
 } from './grandPrix'
 import type { TrackSample } from './grandPrix'
 import { attachFlatTone } from './flatTone'
-import { easedBoxData, squareBlock, type makeGeometry } from './geometry'
+import { easedBoxData, squareBlock, type FigurePart, type makeGeometry } from './geometry'
+import { leafClumpData } from './softShapes'
 import type { RaceSound } from './audio'
 import type { Appearance } from './characterAppearance'
 import {
@@ -282,7 +283,8 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
     const color = Color3.FromHexString(hex)
     const pattern = patternIndex(pat ?? blockPattern(hex))
     const base = data.positions.length / 3
-    const { positions: p, normals: n, uvs: uv, indices } = easedBoxData(w, h, d)
+    const { positions: p, normals: n, uvs: uv, indices } = !pat && isLeafClump(hex, w, h, d)
+      ? leafClumpData(w, h, d) : easedBoxData(w, h, d)
     for (let i = 0; i < p.length; i += 3) {
       data.positions.push(p[i] + Math.fround(x), p[i + 1] + Math.fround(y), p[i + 2] + Math.fround(z))
       normals.push(n[i], n[i + 1], n[i + 2])
@@ -310,6 +312,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Declared before the first person() call below: the interiors block that defines it
   // runs later, and a const there hit the temporal dead zone.
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
+  // Whole people carry their colours in their corners and share this one.
+  const residents = residentMat('#ffffff')
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
@@ -322,7 +326,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const landZ = (cityLand.z0 + cityLand.z1) / 2
   // One paving for the whole city, the club plaza's own: same tint, same slab
   // size, laid out in world space so it runs unbroken from plate to plate.
-  const groundMat = attachFlatTone(paint('city pavement', '#ffffff'), scene)
+  const groundMat = attachFlatTone(paint('city pavement', '#ffffff'))
   groundMat.diffuseTexture = makePlazaPaverTexture(scene)
   groundMat.specularColor = Color3.Black()
   const pave = (mesh: Mesh, cx: number, cz: number) => {
@@ -358,7 +362,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Streets: dark charcoal slabs with a pale kerb, so the ways through the city
   // stand out from the light stone round them. One mesh for all of them.
   {
-    const streetMat = attachFlatTone(paint('city street', '#d5dade'), scene)
+    const streetMat = attachFlatTone(paint('city street', '#d5dade'))
     streetMat.diffuseTexture = makeStreetTexture(scene)
     streetMat.specularColor = Color3.Black()
     const plates: Mesh[] = []
@@ -724,20 +728,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const walkers: { root: TransformNode; x0: number; x1: number; z0: number; z1: number; speed: number; phase: number }[] = []
   function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
     const root = new TransformNode('city resident', scene)
-    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
-      const mesh = geometry.box('resident part', px, py, pz, w, h, d, residentMat(hex))
-      mesh.parent = root
-      return mesh
-    }
-    part(pants, -0.14, 0.38, 0, 0.22, 0.76, 0.28)
-    part(pants, 0.14, 0.38, 0, 0.22, 0.76, 0.28)
-    part('#3c4148', -0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
-    part('#3c4148', 0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
-    part(shirt, 0, 1.02, 0, 0.56, 0.56, 0.32)
-    part(skinTone, -0.35, 0.96, 0, 0.16, 0.5, 0.18)
-    part(skinTone, 0.35, 0.96, 0, 0.16, 0.5, 0.18)
-    part(skinTone, 0, 1.48, 0, 0.4, 0.4, 0.36)
-    part(hairTone, 0, 1.68, -0.02, 0.42, 0.12, 0.38)
+    geometry.figure('resident part', [
+      ...[-1, 1].flatMap((side): FigurePart[] => [
+        [pants, side * 0.115, 0.42, 0, 0.2, 0.8, 0.24],
+        ['#3c4148', side * 0.12, 0.065, 0.045, 0.19, 0.13, 0.34],
+        // A short sleeve over an arm that hangs a little away from the body.
+        [shirt, side * 0.285, 1.13, 0, 0.17, 0.3, 0.2, side * 0.16],
+        [skinTone, side * 0.325, 0.91, 0.01, 0.115, 0.44, 0.13, side * 0.09],
+        ['#2b2e33', side * 0.075, 1.515, 0.168, 0.036, 0.055, 0.03],
+      ]),
+      [shirt, 0, 1.02, 0, 0.47, 0.62, 0.29],
+      [skinTone, 0, 1.33, 0, 0.14, 0.16, 0.14],
+      [skinTone, 0, 1.5, 0, 0.35, 0.39, 0.35],
+      [hairTone, 0, 1.605, -0.035, 0.385, 0.27, 0.37],
+    ], residents).parent = root
     root.position.set(x, 0, z)
     root.rotation.y = yaw
     extra.push(...root.getChildMeshes() as Mesh[])
@@ -764,32 +768,38 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function elder(x: number, z: number, yaw: number, shirt: string, pants: string, hairTone: string, skinTone: string,
     kind: ElderPose, phase = 0, speed = 1) {
     const root = new TransformNode('city elder', scene)
-    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number, into: TransformNode = root) => {
-      const mesh = geometry.box('elder part', px, py, pz, w, h, d, residentMat(hex))
+    const part = (into: TransformNode, parts: readonly FigurePart[]) => {
+      const mesh = geometry.figure('elder part', parts, residents)
       mesh.parent = into
       extra.push(mesh)
-      return mesh
     }
-    part(pants, -0.13, 0.34, 0, 0.2, 0.68, 0.26)
-    part(pants, 0.13, 0.34, 0, 0.2, 0.68, 0.26)
-    part('#3c4148', -0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
-    part('#3c4148', 0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
-    part(shirt, 0, 0.92, -0.02, 0.5, 0.52, 0.3)
+    part(root, [
+      [pants, -0.12, 0.37, 0, 0.2, 0.72, 0.25],
+      [pants, 0.12, 0.37, 0, 0.2, 0.72, 0.25],
+      ['#3c4148', -0.13, 0.07, 0.05, 0.22, 0.14, 0.32],
+      ['#3c4148', 0.13, 0.07, 0.05, 0.22, 0.14, 0.32],
+      [shirt, 0, 0.92, -0.02, 0.48, 0.58, 0.31],
+      [skinTone, 0, 1.23, -0.03, 0.14, 0.16, 0.14],
+    ])
     const head = new TransformNode('elder head', scene)
     head.parent = root
     head.position.set(0, 1.35, -0.04)
-    part(skinTone, 0, 0.12, 0, 0.36, 0.36, 0.33, head)
-    part(hairTone, 0, 0.3, 0.02, 0.39, 0.14, 0.37, head)
-    part(hairTone, 0, 0.42, -0.1, 0.16, 0.14, 0.16, head)
-    part('#c98a55', 0.11, 0.44, -0.1, 0.22, 0.03, 0.03, head)
-    part('#2b2e33', -0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
-    part('#2b2e33', 0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    part(head, [
+      [skinTone, 0, 0.12, 0, 0.36, 0.36, 0.33],
+      [hairTone, 0, 0.235, -0.04, 0.4, 0.26, 0.37],
+      [hairTone, 0, 0.42, -0.1, 0.16, 0.14, 0.16],
+      ['#c98a55', 0.11, 0.44, -0.1, 0.22, 0.03, 0.03],
+      ['#2b2e33', -0.09, 0.14, 0.171, 0.11, 0.06, 0.02],
+      ['#2b2e33', 0.09, 0.14, 0.171, 0.11, 0.06, 0.02],
+    ])
     const arm = (side: 1 | -1) => {
       const node = new TransformNode('elder arm', scene)
       node.parent = root
       node.position.set(side * 0.32, 1.12, -0.02)
-      part(shirt, 0, -0.13, 0, 0.14, 0.3, 0.17, node)
-      part(skinTone, 0, -0.4, 0.03, 0.13, 0.26, 0.14, node)
+      part(node, [
+        [shirt, 0, -0.13, 0, 0.14, 0.3, 0.17],
+        [skinTone, 0, -0.4, 0.03, 0.13, 0.26, 0.14],
+      ])
       return node
     }
     const armL = arm(-1)
@@ -1871,24 +1881,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // --- Two residents already waiting for the race ---
   function staticWheelchair(x: number, z: number, jersey: string, yaw: number) {
     const root = new TransformNode('resident wheelchair', scene)
-    const mat = (hex: string) => paint(`resident ${hex}`, hex)
-    const at = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
-      const mesh = geometry.box('resident part', px, py, pz, w, h, d, mat(hex))
-      mesh.parent = root
-      return mesh
-    }
-    at(charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
-    at(charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
-    at('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
-    at('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
-    at('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
-    at('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
-    at('#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
-    at(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26)
-    at('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
-    at('#eceae2', 0, 1.16, 0.1, 0.3, 0.12, 0.28)
-    at('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
-    at('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    geometry.figure('resident part', [
+      [charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66],
+      [charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66],
+      ['#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22],
+      ['#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22],
+      ['#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44],
+      ['#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42],
+      ['#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10],
+      [jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26],
+      ['#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26],
+      ['#eceae2', 0, 1.16, 0.1, 0.3, 0.12, 0.28],
+      ['#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12],
+      ['#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12],
+    ], residents).parent = root
     root.position.set(x, 0, z)
     root.rotation.y = yaw
     extra.push(...root.getChildMeshes() as Mesh[])
@@ -1900,18 +1906,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // A resident out for some sun in the square, waving.
   {
-    const x = -66.6
-    const z = 27
-    block('#5a4a63', x, 0.34, z, 0.5, 0.68, 0.34)
-    block('#b76f8a', x, 0.92, z, 0.58, 0.62, 0.4)
-    block('#f0c8a0', x, 1.12, z, 0.16, 0.5, 0.16)
-    block('#f0c8a0', x, 1.44, z, 0.4, 0.42, 0.38)
-    block('#dcdcdc', x, 1.66, z, 0.44, 0.2, 0.42)
-    block('#dcdcdc', x - 0.05, 1.55, z - 0.24, 0.3, 0.3, 0.24)
-    meshBlock('#f0c8a0', x + 0.42, 1.12, z - 0.06, 0.16, 0.62, 0.16).rotation.z = -0.85
-    block('#f0c8a0', x - 0.4, 0.95, z, 0.16, 0.5, 0.16)
-    block('#7c5a3c', x - 0.46, 0.5, z + 0.06, 0.06, 1.0, 0.06)
-    block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
+    const waving = geometry.figure('resident part', [
+      ['#5a4a63', -0.12, 0.36, 0, 0.22, 0.72, 0.3],
+      ['#5a4a63', 0.12, 0.36, 0, 0.22, 0.72, 0.3],
+      ['#3c4148', -0.12, 0.065, 0.05, 0.19, 0.13, 0.32],
+      ['#3c4148', 0.12, 0.065, 0.05, 0.19, 0.13, 0.32],
+      ['#b76f8a', 0, 0.95, 0, 0.5, 0.64, 0.34],
+      ['#f0c8a0', 0, 1.26, 0, 0.14, 0.16, 0.14],
+      ['#f0c8a0', 0, 1.44, 0, 0.36, 0.38, 0.35],
+      ['#2b2e33', -0.08, 1.45, 0.168, 0.036, 0.05, 0.03],
+      ['#2b2e33', 0.08, 1.45, 0.168, 0.036, 0.05, 0.03],
+      ['#dcdcdc', 0, 1.555, -0.035, 0.4, 0.26, 0.38],
+      ['#dcdcdc', 0, 1.6, -0.24, 0.2, 0.2, 0.18],
+      ['#f0c8a0', 0.4, 1.2, 0, 0.125, 0.56, 0.14, -0.85],
+      ['#f0c8a0', -0.33, 0.93, 0.02, 0.125, 0.52, 0.14, -0.1],
+      ['#7c5a3c', -0.4, 0.5, 0.06, 0.05, 1, 0.05],
+    ], residents)
+    waving.position.set(-66.6, 0, 27)
+    extra.push(waving)
   }
 
   // --- The kite field ---
@@ -2427,7 +2439,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const gBody = geometry.box('ghost body', 0, 0.78, 0.04, 0.38, 0.4, 0.24, ghostMat)
     gBody.parent = ghostRoot
     gBody.isPickable = false
-    const gHead = geometry.box('ghost head', 0, 1.15, 0.06, 0.28, 0.28, 0.26, ghostMat)
+    const gHead = geometry.soft('ghost head', 0, 1.15, 0.06, 0.28, 0.28, 0.26, ghostMat)
     gHead.parent = ghostRoot
     gHead.isPickable = false
   }

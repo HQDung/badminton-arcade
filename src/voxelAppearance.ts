@@ -3,6 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { color, type makeGeometry } from './geometry'
+import { bendRound } from './softShapes'
 import type { Appearance } from './characterAppearance'
 
 type Box = [x: number, y: number, z: number, width: number, height: number, depth: number]
@@ -38,12 +39,15 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   }
   function group(name: string, parent: TransformNode, draw: (add: AddBox) => void) {
     const batches = new Map<StandardMaterial, Mesh[]>()
-    draw((mat, shape) => {
-      const mesh = geometry.box(name, ...shape, mat)
+    const shapes: [StandardMaterial, Box][] = []
+    draw((mat, shape) => shapes.push([mat, shape]))
+    const bend = shapes.length ? bendRound(shapes.map(([, shape]) => shape), name === 'cosmetic head' ? 'ball' : 'column', name === 'cosmetic head' ? 2.15 : undefined) : undefined
+    for (const [mat, shape] of shapes) {
+      const mesh = geometry.soft(name, ...shape, mat, bend)
       const batch = batches.get(mat)
       if (batch) batch.push(mesh)
       else batches.set(mat, [mesh])
-    })
+    }
     const node = new TransformNode(name, scene)
     for (const meshes of batches.values()) {
       const mesh = meshes.length === 1 ? meshes[0] : Mesh.MergeMeshes(meshes, true)!
