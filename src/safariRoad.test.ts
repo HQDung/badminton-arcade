@@ -13,7 +13,7 @@ describe('the running water', () => {
     expect(creeks).toHaveLength(safariLand().brooks.length)
     for (const shape of creeks) {
       const wet = depths(shape).filter(({ y }) => y > -1.7)
-      expect(wet.length).toBeGreaterThan(300)
+      expect(wet.length).toBeGreaterThan(150)
       expect(Math.max(...wet.map(({ depth }) => depth))).toBeLessThan(1.5)
       expect(wet.filter(({ depth }) => depth < -0.02).length).toBe(0)
     }
@@ -33,7 +33,7 @@ describe('the running water', () => {
 
 it('lays the road and its stones on the ground, in stretches small enough to leave out', () => {
   const stretches = roadShapes()
-  expect(stretches.length).toBeGreaterThan(30)
+  expect(stretches.length).toBeGreaterThan(20)
   for (const { positions, normals, colors, indices } of [...stretches, creekStones()]) {
     expect(positions.length).toBe(normals.length)
     expect(positions.length / 3).toBe(colors.length / 4)

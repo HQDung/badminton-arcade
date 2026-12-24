@@ -6,7 +6,7 @@ import { cityRoundabout } from './cityPlan'
 import { lanes, onSheet } from './cityPlaces'
 import { ARENA } from './grandPrix'
 import { animalIds, animalKinds, type AnimalId } from './safariKinds'
-import { habitats, safariBooth, safariGateX, safariLake, safariLand, safariLava, safariMiddleZ, safariSwamp, type FloraId } from './safariLand'
+import { habitats, safariBooth, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, type FloraId } from './safariLand'
 import { animalPictures } from './safariPictures'
 import { cityProps, type Point } from './walkmap'
 
@@ -87,8 +87,9 @@ export const livingScenery = waves
 // --- The safari: its real trees and rocks where
 // they stand, the swamp, the crater, the huts, and who lives in each habitat. ---
 const crowns: Partial<Record<FloraId, readonly [color: string, size: number]>> = {
-  acacia: ['#7f9139', 11], baobab: ['#8a9a4c', 14], rung: ['#2f6f33', 12], duoc: ['#4c6e34', 9], tre: ['#7fae4a', 8], thong: ['#3f6b58', 10], thongnui: ['#3f6b45', 10], cau: ['#5f9a4a', 9],
-  phong: ['#cf6a2f', 11], xrong: ['#4f8a4c', 6], da: ['#c8804a', 8], tangda: ['#867b6f', 9], bang: ['#dff3f8', 8], nam: ['#6fd6d0', 7], ghe: ['#8d8b86', 6], rom: ['#e2bd58', 7], mo: ['#b5532f', 10],
+  acacia: ['#7f9139', 11], baobab: ['#8a9a4c', 14], rung: ['#2f6f33', 12], duoc: ['#4c6e34', 9], tre: ['#7fae4a', 8], thong: ['#3f6b58', 10], cau: ['#5f9a4a', 9],
+  xrong: ['#4f8a4c', 6], da: ['#c8804a', 8], tangda: ['#867b6f', 9], bang: ['#dff3f8', 8], nam: ['#6fd6d0', 7], ghe: ['#8d8b86', 6], mo: ['#4f7f57', 10],
+  hoa: ['#ff8fb8', 5], oaihuong: ['#9a6fe0', 5], anhdao: ['#ffb3cf', 9],
 }
 const perMetre = onSheet({ x: safariGateX - 1, z: 0 }).x - onSheet({ x: safariGateX, z: 0 }).x
 // The size of everything drawn on it, from the same scale.
@@ -116,7 +117,6 @@ export function islandScenery(met: readonly AnimalId[]): string {
     }).join('')}</g>`
   }).join('')
     + pool({ ...safariLava, rx: safariLava.r * 1.9, rz: safariLava.r * 1.9 }, 'fill="#2e2629"') + pool({ ...safariLava, rx: safariLava.r, rz: safariLava.r }, 'fill="#ff7a2b"')
-    + pool({ x: safariLake.x, z: safariLake.z, rx: safariLake.rx * 0.6, rz: safariLake.rz * 0.6 }, 'fill="#4aa9c0" opacity=".5"')
     + huts.map(({ x, z }) => at(x, z, `<path transform="scale(${n(2.4 * big)})" d="M-13 2L0-12 13 2H9v10H-9V2z" fill="#7a4d2c" stroke="#fff1cf" stroke-width="2.5"/>`)).join('')
     + at(safariGateX - 14, safariMiddleZ, '<path d="M-5-30h10v60h-10z" fill="#8b5a33" stroke="#fff1cf" stroke-width="3"/>')
     + at(safariBooth.x, safariBooth.z, '<rect x="-8" y="-7" width="16" height="14" rx="3" fill="#d8492f" stroke="#fff" stroke-width="2"/>')

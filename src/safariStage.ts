@@ -19,7 +19,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { rgb } from './safariAir'
 import { animalIds, animalKinds, cars as carRules, wheelRadius, type AnimalId, type CarId } from './safariKinds'
 import {
-  groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLake, safariLava, safariPier, safariLand, safariLanding, safariMiddleZ, safariOpen,
+  groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLava, safariLand, safariLanding, safariMiddleZ, safariOpen,
   layLand, type LandPoint, type Plant,
 } from './safariLand'
 import {
@@ -221,10 +221,9 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
   roadPaint.diffuseTexture = grain
   yield
   for (const shape of roadPieces()) { if (shape) mapped('safari road', shape, roadPaint); yield }
-  yield* ribbon('safari lake road', land.lakeWay, false, -2.2, 2.2, 0.06, '#cfa467', false, roadPaint)
 
   yield
-  // --- water: the lake, the swamp, the creeks, and more sea round the city's own ---
+  // --- water: the swamp, the creeks, and more sea round the city's own ---
   const waterPaint = paint('safari water', '#ffffff', 0.12)
   waterPaint.backFaceCulling = false
   waterPaint.alpha = 0.82
@@ -239,7 +238,6 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     }
     return still(solid(name, shape, waterPaint), 0, 0, 0)
   }
-  disc('safari lake', safariLake.x, safariLake.y, safariLake.z, safariLake.rx * 1.12, safariLake.rz * 1.12, '#5fb6cc')
   const flowing = (name: string, shape: MappedShape, material: Material) => {
     const mesh = mapped(name, shape, material)
     mesh.hasVertexAlpha = true
@@ -324,24 +322,8 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
   for (const side of [-1, 1]) rail(safariGateX, safariMiddleZ + side * mouth, safariLanding.x0, safariMiddleZ + side * mouth)
 
   yield
-  // The pier on the lake: a walk, then a square end with a rail round it.
-  const pier = safariPier
-  const boards: Part[] = []
-  for (let x = pier.x0; x < pier.x1 - 0.1; x += 0.6) boards.push(slab(Math.round(x / 0.6) % 2 ? '#b98a5c' : '#a97b4f', x + 0.3 - pier.x0, -0.1, 0, 0.56, 0.2, (x < pier.endX ? pier.endHalf : pier.half) * 2))
-  for (let x = pier.x0 + 0.5; x < pier.x1 - 4; x += 5) for (const side of [-1, 1]) boards.push(slab('#6f4c32', x - pier.x0, -1.1, side * ((x < pier.endX ? pier.endHalf : pier.half) - 0.25), 0.35, 2.2, 0.35))
-  const pierDeck = still(solid('safari pier', buildShape(boards, 0.03), buildPaint), pier.x0, pier.y, pier.z)
-  const from = rails.length
-  for (const side of [-1, 1]) {
-    rail(pier.x0, pier.z + side * pier.endHalf, pier.endX, pier.z + side * pier.endHalf)
-    rail(pier.endX, pier.z + side * pier.endHalf, pier.endX, pier.z + side * pier.half)
-    rail(pier.endX, pier.z + side * pier.half, pier.x1 - 5, pier.z + side * pier.half)
-  }
-  rail(pier.x0, pier.z - pier.endHalf, pier.x0, pier.z + pier.endHalf)
-  for (const mesh of rails.slice(from)) { mesh.unfreezeWorldMatrix(); mesh.position.y = pier.y; mesh.freezeWorldMatrix() }
-
   yield
   const built = [
-    pierDeck,
     ...rails,
     still(solid('safari gate', buildShape(gateParts, 0.14), buildPaint), safariGateX - 14, groundY(safariGateX - 14, safariMiddleZ), safariMiddleZ),
     still(solid('safari desk', buildShape(boothParts, 0.14), buildPaint), safariBooth.x, 0, safariBooth.z),

@@ -2,7 +2,7 @@
 // land it crosses: sand ripples, logs over mud, cobbles, ice, leaves. The water of a
 // creek is a sheet cut by the land itself, so its shore follows the banks. No Babylon.
 import { rgb } from './safariAir'
-import { groundY, inSafariLake, noise, safariGateX, safariLand, safariSwamp, streamY, surfaceAt, type Bend, type LandPoint, type Stream } from './safariLand'
+import { groundY, noise, safariGateX, safariLand, safariSwamp, streamY, surfaceAt, type Bend, type LandPoint, type Stream } from './safariLand'
 import type { Shape } from './safariParts'
 import { ford, surfaces, type SurfaceId } from './safariSurface'
 
@@ -58,9 +58,10 @@ function finer(line: readonly Bend[]): LandPoint[] {
 const across = [-1.35, -1.12, -0.94, -0.76, -0.56, -0.34, -0.11, 0.11, 0.34, 0.56, 0.76, 0.94, 1.12, 1.35]
 const tints = surfaces.map(({ color, worn, loose }) => [color, worn, loose].map(rgb))
 const paint = Object.fromEntries(Object.entries({
-  log: '#8a6440', log2: '#75522f', clod: '#57402b', ripple: '#f6d9a2', shell: '#fff4e4', wet: '#b99a70', root: '#5f4228', litter: '#6f8a3a', slab: '#8f957f', moss: '#6e9a4c',
-  clay: '#d07a50', crack: '#8c4024', basalt: '#37333a', ember: '#ff7a2e', cap: '#79e0d2', night: '#46506a', red: '#d2512c', gold: '#efb23e', brown: '#8f5a2c', cane: '#d3cf86', green: '#8fb050',
-  drift: '#ffffff', ice: '#a9d3ea', cobble: '#aaa196', cobble2: '#82796f', grass: '#7fae3e', straw: '#d8c063', pebble: '#b5ac98', pebble2: '#7f7867', stone: '#b99868',
+  log: '#8a6440', log2: '#75522f', clod: '#57402b', ripple: '#f6d9a2', shell: '#fff4e4', wet: '#b99a70', root: '#5f4228', litter: '#6f8a3a',
+  petal: '#ff9dc0', petal2: '#fff4f8',
+  basalt: '#37333a', ember: '#ff7a2e', cap: '#79e0d2', night: '#46506a',
+  drift: '#ffffff', ice: '#a9d3ea', pebble: '#b5ac98', pebble2: '#7f7867', stone: '#b99868',
 }).map(([name, hex]) => [name, rgb(hex)])) as Record<string, Rgb>
 
 // The grain of earth lies over everything alike, wherever it is.
@@ -160,6 +161,9 @@ export function* roadPieces(): Pieces {
     const either = (a: string, b: string) => random() < 0.5 ? a : b
     if (id === 'earth') {
       if (some(0.35)) drop('stone', edge(), 0.3 + random() * 0.3, 0.16, 0.3)
+    } else if (id === 'meadow') {
+      // Petals blown over it.
+      if (some(0.6)) drop(either('petal', 'petal2'), spread(6.4), 0.2, 0.03, 0.15, undefined, 0.7, 0.08)
     } else if (id === 'sand') {
       // Ripples blown across the way.
       if (i % 2 === 0) drop('ripple', spread(3), 2.2 + random() * 2.2, 0.09, 0.34, (random() - 0.5) * 0.3, 0.55)
@@ -174,30 +178,15 @@ export function* roadPieces(): Pieces {
     } else if (id === 'forest') {
       if (i % 9 === 0) drop('root', spread(2), 3 + random() * 2.4, 0.13, 0.22, (random() - 0.5) * 0.9, 0.6)
       if (some(0.5)) drop(either('litter', 'root'), spread(), 0.36, 0.05, 0.24, undefined, 0.7, 0.07)
-    } else if (id === 'moss') {
-      if (i % 3 === 0) drop(either('slab', 'moss'), spread(4.4), 0.9 + random() * 0.6, 0.11, 0.7 + random() * 0.4, (random() - 0.5) * 0.5, 0.86)
-      if (some(0.35)) drop('moss', edge(), 0.7, 0.2, 0.6, undefined, 0.6)
-    } else if (id === 'red') {
-      if (some(0.4)) drop(either('clay', 'crack'), spread(), 0.7 + random() * 0.8, 0.05, 0.5 + random() * 0.5, undefined, 0.85, 0.06)
     } else if (id === 'ash') {
       if (some(0.75)) drop('basalt', spread(6.6), 0.5 + random() * 0.8, 0.09 + random() * 0.09, 0.5 + random() * 0.6, undefined, 0.85)
       if (some(0.16)) drop('ember', spread(6), 0.12, 0.05, 0.8 + random() * 1.2, undefined, 0.5, 0.08)
     } else if (id === 'glow') {
       if (some(0.3)) drop('cap', edge(), 0.2, 0.18, 0.2, undefined, 0.6)
       if (some(0.3)) drop('night', spread(), 0.6, 0.07, 0.5)
-    } else if (id === 'leaves') {
-      for (let k = 0; k < 3; k++) drop(['red', 'gold', 'brown', 'gold'][Math.floor(random() * 4)], spread(7), 0.3, 0.04, 0.42, undefined, 0.5, 0.07)
-    } else if (id === 'bamboo') {
-      if (some(0.6)) drop(either('cane', 'green'), spread(), 0.09, 0.07, 0.7 + random() * 0.9, undefined, 0.8, 0.07)
     } else if (id === 'snow') {
       if (some(0.8)) drop('drift', edge(), 1 + random(), 0.22 + random() * 0.2, 0.9 + random() * 0.6, undefined, 0.6, 0)
       if (some(0.14)) drop('ice', spread(3.4), 1.3 + random() * 1.1, 0.03, 1 + random(), undefined, 0.85, 0.075)
-    } else if (id === 'stone') {
-      for (let k = 0; k < 2; k++) drop(either('cobble', 'cobble2'), spread(6.2), 0.5 + random() * 0.55, 0.08 + random() * 0.07, 0.45 + random() * 0.4, undefined, 0.84)
-      if (some(0.25)) drop('cobble2', edge(), 0.7 + random() * 0.5, 0.5, 0.7, undefined, 0.65, 0)
-    } else if (id === 'paddy') {
-      if (some(0.7)) drop(either('grass', 'straw'), spread(1), 0.14, 0.2, 0.5, undefined, 0.3)
-      if (some(0.6)) drop('grass', edge(), 0.3, 0.34, 0.4, undefined, 0.3, 0)
     }
     if (under[i % n] === ford) for (let k = 0; k < 3; k++) drop(either('pebble', 'pebble2'), spread(7), 0.35 + random() * 0.35, 0.14, 0.3 + random() * 0.3, undefined, 0.6, 0.02)
   }
@@ -268,9 +257,9 @@ export function* creekPieces(): Pieces {
       const along = (x - p.x) * p.ax + (z - p.z) * p.az
       const side = (x - p.x) * p.az - (z - p.z) * p.ax
       const y = streamY(p, x, z) - 2.3
-      // It rises from the ground at its spring, and is lost in the lake or the sea.
+      // It rises from the ground at its spring, and is lost in the swamp or the sea.
       const spring = i || along > 0 ? clamp((i * 2 + along) / 5) : 0
-      const lost = inSafariLake(x, z, 1.02) ? 0 : clamp((sea * 2 + 9 - i * 2 - along) / 14) * clamp((groundY(x, z) + 3.7) / 0.7) * clamp((p.half + 3.4 - Math.abs(side)) / 1.6)
+      const lost = clamp((((x - safariSwamp.x) / safariSwamp.rx) ** 2 + ((z - safariSwamp.z) / safariSwamp.rz) ** 2 - 0.72) / 0.2) * clamp((sea * 2 + 9 - i * 2 - along) / 14) * clamp((groundY(x, z) + 3.7) / 0.7) * clamp((p.half + 3.4 - Math.abs(side)) / 1.6)
       return { y: y + 0.02, u: side / 5, v: (i * 2 + along) / 9, fade: spring * lost }
     }, shoal, deep, 1)
     yield shape
@@ -303,7 +292,7 @@ export function* stonePieces(): Pieces {
       if (!clear || random() < 0.3) continue
       const x = p.x + (next.z - p.z) / long * off
       const z = p.z - (next.x - p.x) / long * off
-      if (groundY(x, z) < -2.6 || inSafariLake(x, z, 1.1)) continue
+      if (groundY(x, z) < -2.6) continue
       lay(shape, tint < 0.5 ? paint.pebble : paint.pebble2, x, -0.08, z, big, big * 0.7 + 0.12, big * 0.85, turn, 0.62)
     }
   }

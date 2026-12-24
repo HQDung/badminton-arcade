@@ -81,9 +81,12 @@ function useSheetView() {
     box: [view.x, view.y, view.w, viewHeight(view)].map((v) => v.toFixed(1)).join(' '),
     zoom: (k: number) => setView((now) => zoomView(now, k)),
     // The whole world, and back to the city.
-    home: () => setView((now) => (now.w > cityView.w * 1.6 ? cityView : worldView())),
+    home: () => setView((now) => (now.w > cityView.w * wideFrom ? cityView : worldView())),
   }
 }
+
+// From so many times the city's view on it is the whole world: places would pile up.
+const wideFrom = 1.3
 
 export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }: {
   player: Point
@@ -119,7 +122,7 @@ export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }
   const { view, box, sheet, steer, zoom, home } = useSheetView()
   // Items and the visitor keep their size on screen once more than the city shows.
   const grown = Math.max(1, view.w / cityView.w)
-  const crowded = grown > 1.6
+  const crowded = grown > wideFrom
   const island = useMemo(() => islandScenery(loadMet()), [])
   const out = player.x < safariGateX
   const back = useMemo(() => (out ? leaveLand(player) : []), [out, player])

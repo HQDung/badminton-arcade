@@ -94,9 +94,9 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
     drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false },
     time: 0, met: new Set(), seed, sound: nothing, puff: nothing,
   }
-  const { road, lakeWay } = safariLand()
+  const { road } = safariLand()
   const ways = new Map<HabitatId, { x: number; z: number }[]>()
-  for (const p of [...road, ...lakeWay]) {
+  for (const p of road) {
     const id = habitatAt(p.x, p.z)
     const way = ways.get(id)
     if (way) way.push(p)
@@ -125,7 +125,7 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
       }
       for (let tries = 0; !settled && tries < 200; tries++) {
         const angle = chance(safari) * 2 * Math.PI
-        const far = Math.sqrt(chance(safari)) * (tries < 60 ? 61 : 101)
+        const far = Math.sqrt(chance(safari)) * (tries < 60 ? 45 : 74)
         x = home.x + Math.cos(angle) * far
         z = home.z + Math.sin(angle) * far
         const bend = road[nearestRoad(x, z)]
@@ -145,12 +145,12 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
 
 // Where few or none of a habitat's own are gentle, others that like it there come over.
 const guests: Partial<Record<HabitatId, readonly AnimalId[]>> = {
-  dam: ['honghac', 'hama'], bien: ['honghac'], dem: ['heovoi', 'nai'], thu: ['nai', 'cuu'], uc: ['lacda', 'dadieu'], lua: ['cay', 'lacda'], nui: ['cuu'],
+  dam: ['honghac'], dem: ['heovoi', 'nai'], lua: ['cay', 'lacda'],
 }
 // Company all along the road and on both sides of it: wherever a stretch is empty, one
 // that lives far off in the wild moves there.
 function lineRoad(safari: Safari) {
-  const { road, lakeWay } = safariLand()
+  const { road } = safariLand()
   const sight = 22
   // Those who live out of sight of the road, by kind.
   const spare = new Map<AnimalId, Animal[]>()
@@ -159,7 +159,7 @@ function lineRoad(safari: Safari) {
     const bend = road[nearestRoad(a.x, a.z)]
     const d = Math.hypot(bend.x - a.x, bend.z - a.z)
     if (d < sight) close.push(a)
-    else if (!a.kind.fierce && d > 22 && lakeWay.every((p) => Math.hypot(p.x - a.x, p.z - a.z) > 14)) spare.set(a.id, [...spare.get(a.id) ?? [], a])
+    else if (!a.kind.fierce) spare.set(a.id, [...spare.get(a.id) ?? [], a])
   }
   // Every few metres is close enough.
   for (let i = 0; i < road.length; i += 4) {

@@ -1,21 +1,21 @@
-// The safari island's land: its shape and height, its fifteen habitats, the road
-// round them, the way out over the lake, the creek, every plant and hut, and where a walker or a car can
+// The safari island's land: its shape and height, its nine habitats, the road
+// round and through them, the creeks, every plant and hut, and where a walker or a car can
 // go. Built once, the first time anything asks for the island. No DOM or Babylon.
 //
-// The plan below is written at size 1 round the middle of its eastern half and set down
+// The plan below is written at size 1 and set down
 // in the world by `size`, `middleX` and `middleZ`.
 import { earth, ford, mud, shore, surfaceOf } from './safariSurface'
 
 export type LandPoint = { x: number; z: number }
-export type HabitatId = 'savan' | 'ho' | 'samac' | 'dam' | 'rung' | 'tre' | 'tuyet' | 'nui' | 'ruong' | 'bien' | 'may' | 'uc' | 'lua' | 'dem' | 'thu'
-export type FloraId = 'acacia' | 'co' | 'ghe' | 'lau' | 'xrong' | 'da' | 'duoc' | 'rung' | 'duongxi' | 'tre' | 'thong' | 'bang' | 'tangda' | 'thongnui' | 'cau' | 'rom' | 'phong' | 'mo' | 'baobab' | 'bui' | 'nam' | 'vo' | 'bazan' | 'chay'
+export type HabitatId = 'savan' | 'hoa' | 'samac' | 'dam' | 'rung' | 'dem' | 'tuyet' | 'bien' | 'lua'
+export type FloraId = 'acacia' | 'co' | 'ghe' | 'lau' | 'xrong' | 'da' | 'duoc' | 'rung' | 'duongxi' | 'tre' | 'thong' | 'bang' | 'tangda' | 'cau' | 'mo' | 'baobab' | 'bui' | 'nam' | 'vo' | 'bazan' | 'chay' | 'hoa' | 'oaihuong' | 'anhdao'
 
-const size = 1.45
+const size = 1.05
 // From the bridge back to the plan's own zero, then the outline's middle and halves.
 const bridgeX = 180
-const edgeX = -100
+const edgeX = 0
 const edgeZ = 25
-const halfX = 280
+const halfX = 180
 const halfZ = 185
 const bridgeLength = 60
 // The bridge leaves the end of the city's avenue, on its centre line.
@@ -64,80 +64,61 @@ const rough = (x: number, z: number) =>
 const ridge = (x: number, z: number) => (1 - Math.abs(2 * noise(x * 0.024 + 3, z * 0.024 + 11) - 1)) ** 1.7 * (0.55 + 0.45 * noise(x * 0.011 + 30, z * 0.011))
   + 0.12 * noise(x * 0.09, z * 0.09 + 20)
 // How high they stand in each habitat, in the plan's own measure.
-const hills: Partial<Record<HabitatId, number>> = { savan: 10, samac: 9, rung: 12, tre: 13, tuyet: 17, ruong: 5, may: 11, uc: 14, lua: 7, dem: 13, thu: 15, nui: 5 }
+const hills: Partial<Record<HabitatId, number>> = { savan: 10, samac: 9, rung: 12, dem: 13, tuyet: 12, lua: 7 }
 export type Habitat = { id: HabitatId; x: number; z: number; spread: number; color: string; height: (x: number, z: number) => number }
-const volcano = { x: -308, z: -90 }
+const volcano = { x: 102, z: -124 }
 // In plan coordinates.
 const plan: readonly Habitat[] = [
   { id: 'savan', x: 82, z: 28, spread: 1.25, color: '#d9b45a', height: (x, z) => mix(base, 1.4 + rough(x * 0.032, z * 0.032) * 7.5, smooth(152, 108, x)) },
-  { id: 'ho', x: 0, z: 12, spread: 0.92, color: '#8fae5a', height: () => 2.3 },
+  { id: 'hoa', x: 0, z: 8, spread: 0.98, color: '#7fbf4e', height: (x, z) => 2.4 + rough(x * 0.045, z * 0.045 + 4) * 6 },
   { id: 'samac', x: 78, z: 104, spread: 1, color: '#efc987', height: (x, z) => 2.6 + 6 * Math.abs(Math.sin(x * 0.05 + z * 0.028 + rough(x * 0.02, z * 0.02) * 4)) ** 1.6 },
   { id: 'dam', x: -28, z: 100, spread: 0.95, color: '#6e8449', height: (x, z) => 0.15 + rough(x * 0.07, z * 0.07) * 2 },
   { id: 'rung', x: -122, z: 78, spread: 1.05, color: '#3f7d3c', height: (x, z) => 3 + rough(x * 0.03, z * 0.03) * 7 },
-  { id: 'tre', x: -122, z: -14, spread: 0.95, color: '#7fae52', height: (x, z) => 3 + rough(x * 0.035 + 3, z * 0.035) * 11 },
-  { id: 'tuyet', x: -116, z: -100, spread: 1.05, color: '#dde8ee', height: (x, z) => 6 + rough(x * 0.03, z * 0.03 + 7) * 10 },
-  { id: 'nui', x: -10, z: -104, spread: 1.05, color: '#9a8f82', height: (x, z) => {
+  { id: 'dem', x: -122, z: -14, spread: 1, color: '#35586a', height: (x, z) => 3 + rough(x * 0.035, z * 0.035 + 2) * 6 },
+  // The snow lies round the mountain, which rises out of its eastern side.
+  { id: 'tuyet', x: -62, z: -106, spread: 1.45, color: '#dde8ee', height: (x, z) => {
     const d = Math.hypot(x + 8, (z + 112) * 1.15)
-    return 5 + 42 * Math.exp(-d * d / 1300) * (0.75 + rough(x * 0.06, z * 0.06) * 0.6) * Math.sqrt(size)
-      + 20 * Math.exp(-((x - 34) ** 2 + (z + 122) ** 2) / 420)
-  } },
-  { id: 'ruong', x: 100, z: -88, spread: 1.05, color: '#8fbf4a', height: (x, z) => {
-    const d = Math.hypot(x - 104, z + 104)
-    const q = 20 * Math.exp(-d * d / 1900) + rough(x * 0.02, z * 0.02) * 4
-    return 2.4 + Math.floor(q / 1.5) * 1.5 + 0.4 * smooth(0.75, 1, q / 1.5 % 1)
+    return 5 + rough(x * 0.03, z * 0.03 + 7) * 9 + 40 * Math.exp(-d * d / 1300) * (0.75 + rough(x * 0.06, z * 0.06) * 0.6) * Math.sqrt(size)
+      + 18 * Math.exp(-((x - 34) ** 2 + (z + 122) ** 2) / 420)
   } },
   { id: 'bien', x: 22, z: 172, spread: 1, color: '#f1dba6', height: (x, z) => 1.5 + rough(x * 0.05, z * 0.05) * 1.7 },
-  { id: 'may', x: -212, z: 98, spread: 1, color: '#5a8a62', height: (x, z) => 5 + rough(x * 0.032 + 5, z * 0.032) * 15 },
-  { id: 'uc', x: -300, z: 60, spread: 1, color: '#c8643a', height: (x, z) => 2 + rough(x * 0.026, z * 0.026) * 8
-    + 11 * smooth(20, 7, Math.hypot((x + 270) * 0.8, z - 40)) },
-  { id: 'lua', x: -300, z: -50, spread: 1, color: '#4c4246', height: (x, z) => {
+  { id: 'lua', x: 100, z: -88, spread: 1.05, color: '#4c4246', height: (x, z) => {
     const d = Math.hypot(x - volcano.x, z - volcano.z)
     return 4 + rough(x * 0.05, z * 0.05) * 3 + 40 * Math.exp(-d * d / 800) - 24 * Math.exp(-d * d / 70)
   } },
-  { id: 'dem', x: -212, z: -112, spread: 1, color: '#35586a', height: (x, z) => 3 + rough(x * 0.035, z * 0.035 + 2) * 6 },
-  { id: 'thu', x: -212, z: -14, spread: 1, color: '#c08a3e', height: (x, z) => 3.5 + rough(x * 0.03 + 8, z * 0.03) * 9 },
 ]
 export const habitatIds: readonly HabitatId[] = plan.map(({ id }) => id)
 const toWorld = (x: number, z: number): LandPoint => ({ x: x * size + safariMiddleX, z: z * size + safariMiddleZ })
 export const habitats = plan.map(({ id, x, z, color }) => ({ id, color, ...toWorld(x, z) }))
 
 // Round the island the long way, up and down: over the dunes, along the tide line,
-// winding through the swamp, down to the western beach, up the volcano's side, down to
-// two northern coves, over the mountain between them and the rice hill, and by a last cove.
+// winding through the swamp and the jungle, down to the western beach, up through the night
+// forest and the snow,
+// down to a northern cove, over the mountain, round the flower fields in the middle, along the volcano's side and by a last cove.
 const loop: readonly (readonly [number, number])[] = [[156, 0], [122, 16], [92, 42], [106, 72], [78, 92], [94, 120], [70, 148], [46, 184], [14, 194], [-10, 172], [-6, 146], [8, 122], [2, 94], [-18, 82], [-34, 98], [-42, 122], [-62, 118], [-76, 98], [-104, 104],
-  [-146, 104], [-190, 112], [-236, 92], [-276, 104], [-318, 88], [-350, 52], [-350, 18], [-328, -18], [-304, -50], [-272, -68], [-250, -100], [-226, -134], [-194, -132], [-180, -96], [-204, -52], [-244, -22], [-222, 22], [-176, 16], [-134, 44], [-104, 18], [-146, -16], [-122, -52], [-146, -92], [-108, -116], [-76, -100], [-60, -122], [-34, -145], [-4, -143], [24, -134], [38, -112], [28, -90], [4, -78], [-14, -62], [-8, -44], [16, -44], [40, -58], [62, -76], [84, -100], [112, -104], [138, -84], [146, -40]]
+  [-142, 108], [-164, 84], [-160, 54], [-134, 44], [-104, 18], [-146, -16], [-122, -52], [-146, -92], [-108, -116], [-76, -100], [-60, -122], [-34, -145], [-4, -143], [24, -134], [38, -112], [28, -90], [4, -78], [-16, -60], [-24, -36], [-38, -10], [-30, 20], [-6, 36], [22, 28], [32, 0], [32, -30], [48, -58], [82, -86], [110, -90], [138, -76], [146, -40]]
 // Where the shore comes down to the road, with a beach of its own.
-const coves: readonly (readonly [number, number, number])[] = [[-353, 35, 34], [-211, -137, 30], [-36, -147, 26], [139, -82, 24]]
+const coves: readonly (readonly [number, number, number])[] = [[-172, 68, 26], [-36, -147, 26], [141, -76, 24]]
 const inCove = (x: number, z: number) => {
   let most = 0
   for (const [cx, cz, r] of coves) most = Math.max(most, smooth(r, r * 0.45, Math.hypot(x - cx, z - cz)))
   return most
 }
-// Off the road by the lion rock, down to the pier on the lake.
-const lakeWay: readonly (readonly [number, number])[] = [[93, 40], [80, 32], [60, 26], [46, 16], [36, 12]]
-// The creek from the mountain to the lake, the jungle's river and the cloud forest's to
-// the southern sea, the snow's to the northern one, and the rice hill's to the eastern.
+// The creek from the mountain through the flower fields to the swamp, the jungle's river to the southern sea, the
+// snow's to the northern one, and the volcano's to the eastern.
 const creeks: readonly (readonly (readonly [number, number])[])[] = [
-  [[11, -83], [10, -75], [5, -62], [3, -52], [8, -38], [2, -20], [0, 0]],
-  [[-150, 40], [-166, 64], [-160, 88], [-172, 112], [-164, 138], [-170, 164], [-162, 196], [-158, 236]],
+  [[8, -65], [4, -58], [3, -52], [8, -38], [2, -20], [-3, 0], [-9, 16], [-12, 36], [-19, 56], [-27, 80]],
+  [[-142, 26], [-148, 52], [-134, 78], [-140, 108], [-128, 136], [-136, 164], [-128, 196], [-124, 236]],
   [[-108, -80], [-132, -73], [-153, -82], [-165, -100], [-157, -126], [-161, -150], [-155, -190]],
-  [[-250, 34], [-262, 56], [-250, 80], [-260, 104], [-248, 132], [-256, 164], [-246, 232]],
   [[78, -58], [100, -66], [122, -56], [146, -62], [162, -60], [177, -66]],
 ]
 // Half the width of the water along a creek, wider towards its mouth and never even.
 const creekHalf = (x: number, z: number, part: number) => 2.5 + part * 1.3 + (noise(x * 0.09, z * 0.09) - 0.5) * 1.6
-const lake = { x: 0, z: 12, rx: 33, rz: 21, y: 1.3 }
-export const safariLake = { ...toWorld(lake.x, lake.z), rx: lake.rx * size, rz: lake.rz * size, y: lake.y - base }
-// The pier over the lake, for walkers: a walk and a wide end among the hippos.
-const pierY = lake.y - base + 0.55
-const pierZ = safariLake.z
-export const safariPier = { x0: safariLake.x + 4, x1: toWorld(35, 0).x, z: pierZ, y: pierY, half: 1.5, endX: safariLake.x + 13, endHalf: 5 }
-export const onPier = (x: number, z: number) => x > safariPier.x0 && x < safariPier.x1
-  && Math.abs(z - pierZ) < (x < safariPier.endX ? safariPier.endHalf : safariPier.half)
 // The crater's glowing lake.
 export const safariLava = { ...toWorld(volcano.x, volcano.z), r: 6.5 * size, y: 24.2 - base }
 export const inLava = (x: number, z: number) => Math.hypot(x - safariLava.x, z - safariLava.z) < safariLava.r
-export const safariSwamp = { ...toWorld(-28, 102), rx: 46 * size, rz: 30 * size, y: 1.12 - base }
+const swampY = 1.12
+export const safariSwamp = { ...toWorld(-28, 102), rx: 46 * size, rz: 30 * size, y: swampY - base }
 
 // How much each habitat counts at a world position; they add up to 1. Returns the
 // strongest. The same shares colour the ground, light the sky and choose the weather.
@@ -159,9 +140,6 @@ export function habitatShares(worldX: number, worldZ: number, out: Float32Array 
 }
 const scratch = new Float32Array(plan.length)
 export const habitatAt = (x: number, z: number): HabitatId => plan[habitatShares(x, z, scratch)].id
-
-export const inSafariLake = (x: number, z: number, grow = 1) =>
-  ((x - safariLake.x) / (safariLake.rx * grow)) ** 2 + ((z - safariLake.z) / (safariLake.rz * grow)) ** 2 < 1
 
 // A smooth line through the points, sampled at even steps.
 function trace(points: readonly (readonly [number, number])[], closed: boolean, step: number): LandPoint[] {
@@ -208,7 +186,7 @@ export type Trunk = LandPoint & { r: number }
 type Land = {
   cols: number; rows: number; x0: number; z0: number; cell: number; cellZ: number
   heights: Float32Array; colors: Float32Array
-  road: Bend[]; lakeWay: Bend[]; brooks: Stream[][]; plants: Plant[]; huts: Hut[]
+  road: Bend[]; brooks: Stream[][]; plants: Plant[]; huts: Hut[]
   // Trunks, posts and rocks by 8 m square, for walkers and cars to go round.
   trunks: Map<number, Trunk[]>
   // Every creek as one list, and which of its points lie near a spot.
@@ -217,13 +195,13 @@ type Land = {
 
 // kind, habitat, how many, how wide its trunk is for a walker (0: soft).
 const flora: readonly (readonly [FloraId, HabitatId, number, number])[] = [
-  ['acacia', 'savan', 120, 0.35], ['co', 'savan', 900, 0], ['ghe', 'savan', 26, 0.6], ['lau', 'ho', 520, 0],
+  ['acacia', 'savan', 120, 0.35], ['co', 'savan', 900, 0], ['ghe', 'savan', 26, 0.6], ['lau', 'dam', 260, 0],
+  ['hoa', 'hoa', 640, 0], ['oaihuong', 'hoa', 420, 0], ['anhdao', 'hoa', 46, 0.4],
   ['xrong', 'samac', 80, 0.45], ['da', 'samac', 36, 1.15], ['duoc', 'dam', 210, 0.45], ['rung', 'rung', 560, 0.4],
-  ['duongxi', 'rung', 420, 0], ['tre', 'tre', 620, 0.3], ['thong', 'tuyet', 210, 0.35], ['bang', 'tuyet', 44, 0.9],
-  ['tangda', 'nui', 170, 1], ['thongnui', 'nui', 90, 0.35], ['cau', 'ruong', 70, 0.3], ['rom', 'ruong', 50, 0.9],
-  ['cau', 'bien', 90, 0.3], ['vo', 'bien', 130, 0], ['mo', 'may', 260, 0.5], ['duongxi', 'may', 300, 0],
-  ['baobab', 'uc', 45, 1.3], ['bui', 'uc', 420, 0], ['ghe', 'uc', 24, 0.6], ['bazan', 'lua', 150, 0.9], ['chay', 'lua', 90, 0.3],
-  ['nam', 'dem', 230, 0.4], ['duongxi', 'dem', 220, 0], ['phong', 'thu', 330, 0.4], ['co', 'thu', 260, 0],
+  ['duongxi', 'rung', 420, 0], ['tre', 'rung', 150, 0.3], ['thong', 'tuyet', 280, 0.35], ['bang', 'tuyet', 60, 0.9],
+  ['tangda', 'tuyet', 130, 1], ['cau', 'bien', 90, 0.3], ['vo', 'bien', 130, 0],
+  ['bazan', 'lua', 150, 0.9], ['chay', 'lua', 90, 0.3],
+  ['baobab', 'savan', 16, 1.3], ['bui', 'samac', 150, 0], ['mo', 'rung', 60, 0.5], ['nam', 'dem', 230, 0.4], ['duongxi', 'dem', 220, 0],
 ]
 const trunkCell = 8
 const trunkKey = (x: number, z: number) => Math.floor((x - safariIsland.x0) / trunkCell) * 1000 + Math.floor((z - safariIsland.z0) / trunkCell)
@@ -257,12 +235,12 @@ const fordDeep = 0.32
 
 // Stops for breath at every `yield`, so the work can be spread over many frames.
 function* build(): Generator<undefined, Land> {
-  const cols = 312
-  const rows = 206
+  const cols = 152
+  const rows = 150
   const width = cols + 1
   const { x0, z0 } = safariIsland
   // One line of the grid runs exactly along the head of the bridge.
-  const shoreCol = 298
+  const shoreCol = 139
   const cell = (safariGateX - x0) / shoreCol
   const cellZ = 2 * halfZ * reach * size / rows
   const shares = new Float32Array(plan.length)
@@ -271,21 +249,20 @@ function* build(): Generator<undefined, Land> {
   // Height in the plan's own measure, before the road and the creek are laid.
   const raw = (x: number, z: number) => {
     share(x, z)
-    // The lake, the creeks' mouths and the bridge keep their low ground.
-    const lift = ridge(x, z) * smooth(150, 112, x) * smooth(36, 88, Math.hypot(x - lake.x, z - lake.z))
+    // The fields in the middle and the bridge keep their low ground.
+    const lift = ridge(x, z) * smooth(150, 112, x) * smooth(36, 88, Math.hypot(x, z - 8))
     let h = 0
     for (let i = 0; i < plan.length; i++) if (shares[i] > 0.004) h += shares[i] * (plan[i].height(x, z) + (rise[i] ? rise[i] * lift : 0))
     h = mix(h, 0.95 + rough(x * 0.08, z * 0.08) * 0.5, inCove(x, z))
     const edge = edgeAt(x, z)
-    const q = ((x - lake.x) / lake.rx) ** 2 + ((z - lake.z) / lake.rz) ** 2
-    return mix(mix(h, -0.6, smooth(1.35, 0.55, q)), -4, smooth(0.93, 1.02, edge))
+    return mix(h, -4, smooth(0.93, 1.02, edge))
   }
   const rawAt = (p: LandPoint) => raw((p.x - safariMiddleX) / size, (p.z - safariMiddleZ) / size)
 
-  // Every creek runs down all the way, to the lake or the sea.
+  // Every creek runs down all the way, to the swamp or the sea.
   const brookOf = (creek: typeof creeks[number], i: number) => {
     let water = 99
-    const mouth = i ? 0.24 : lake.y
+    const mouth = i ? 0.24 : swampY
     const points = trace(creek, false, 2)
     // Always under the land a little further down, so it reaches the sea before the shore falls away.
     const land = points.map(rawAt)
@@ -351,8 +328,10 @@ function* build(): Generator<undefined, Land> {
       const { y, half } = stream[at]
       // The creek runs level over the road and drops off its lower edge.
       for (let k = Math.max(0, at - 3); k <= Math.min(stream.length - 1, at + 3); k++) stream[k].y = y
-      for (let k = Math.max(1, at - 5); k <= Math.min(stream.length - 2, at + 5); k++) stream[k].slope = (stream[k + 1].y - stream[k - 1].y) / 4
-      for (let k = -40; k <= 40; k++) {
+      // Above it the creek comes down no steeper than the land does beside the road.
+      for (let k = at - 4; k >= 0; k--) stream[k].y = Math.min(stream[k].y, y + (at - 3 - k) * 0.5)
+      for (let k = Math.max(1, at - 12); k <= Math.min(stream.length - 2, at + 5); k++) stream[k].slope = (stream[k + 1].y - stream[k - 1].y) / 4
+      for (let k = -60; k <= 60; k++) {
         const q = (i + k + n) % n
         const out = Math.max(0, Math.abs(k) * 2 - half * 0.8)
         const low = y - fordDeep
@@ -362,27 +341,13 @@ function* build(): Generator<undefined, Land> {
   }
   yield
   const road = line.map((p, i) => ({ ...p, y: gentle[i] }))
-  const around = Math.round(9 * Math.sqrt(size))
-
-  const bends = trace(lakeWay, false, 2)
-  const wayY = bends.map((p, i) => i ? Math.max(pierY + base + 0.12, rawAt(p)) : road[nearest(road, p.x, p.z)].y)
-  const way = bends.map((p, i) => {
-    let sum = 0
-    let count = 0
-    // Fewer to either side near the ends, which keep their own height.
-    const span = Math.min(around, i, bends.length - 1 - i)
-    for (let j = i - span; j <= i + span; j++) { sum += wayY[j]; count++ }
-    return { ...p, y: sum / count }
-  })
-  const tracks = [...road, ...way]
-  const roadNear = lookup(tracks)
+  const roadNear = lookup(road)
   const brookNear = lookup(brook)
   yield
   const heights = new Float32Array(width * (rows + 1))
   const colors = new Float32Array(width * (rows + 1) * 3)
   const soil = plan.map(({ color }) => rgb(color))
-  const [sand, rock, snow, dirt, pebble] = ['#f0d49c', '#8d8378', '#f5f8f8', '#c9a368', '#a39a82'].map(rgb)
-  const rice = ['#7fb544', '#d8c653', '#9ccb58'].map(rgb)
+  const [sand, rock, dirt, pebble] = ['#f0d49c', '#8d8378', '#c9a368', '#a39a82'].map(rgb)
   const c = [0, 0, 0]
   const blend = (to: readonly number[], k: number) => { for (let q = 0; q < 3; q++) c[q] = mix(c[q], to[q], k) }
   for (let j = 0; j <= rows; j++) {
@@ -403,16 +368,15 @@ function* build(): Generator<undefined, Land> {
         for (let k = 0; k < 3; k++) c[k] += soil[b][k] * w
       }
       for (let k = 0; k < 3; k++) c[k] /= sum
-      if (id === 'ruong' && h > 3.4) blend(rice[Math.round((h - 2.4) / 1.5) % 3], 0.75)
-      if (id === 'nui' && h > 17) blend(rock, 0.6)
-      if (id === 'nui' && h > 27 * Math.sqrt(size)) blend(snow, 1)
+      // Bare rock on the mountain's flanks, snow again on its top.
+      if (id === 'tuyet') blend(rock, 0.75 * smooth(15, 18, h) * smooth(28, 24, h))
       const cove = inCove(x, z)
       if (cove) blend(sand, cove * 0.9)
       if (h < 1.7 && id !== 'tuyet' && id !== 'dam') blend(sand, smooth(1.7, 1, h))
       let near = Infinity
       let bend = 0
       for (const r of roadNear(wx, wz)) {
-        const d = (tracks[r].x - wx) ** 2 + (tracks[r].z - wz) ** 2
+        const d = (road[r].x - wx) ** 2 + (road[r].z - wz) ** 2
         if (d < near) { near = d; bend = r }
       }
       near = Math.sqrt(near)
@@ -422,7 +386,7 @@ function* build(): Generator<undefined, Land> {
         const d = Math.hypot(brook[r].x - wx, brook[r].z - wz)
         if (d < bank) { bank = d; stream = r }
       }
-      if (bank < 20 && !inSafariLake(wx, wz, 0.8)) {
+      if (bank < 20) {
         // A bed that is deepest in the middle, a bank just over the water, and then the
         // land as it was.
         const { half } = brook[stream]
@@ -433,7 +397,7 @@ function* build(): Generator<undefined, Land> {
         h = mix(h, mix(bed, h, smooth(half + 1.6, half + 9, bank)), smooth(-1.6, 0.4, h))
         blend(pebble, 0.75 * smooth(half + 3.6, half + 0.4, bank))
       }
-      h = mix(tracks[bend].y, h, smooth(4.2, 13, near))
+      h = mix(road[bend].y, h, smooth(4.2, 13, near))
       if (h > 1) blend(dirt, 0.25 * smooth(6.5, 2.5, near))
       const off = Math.abs(wz - safariMiddleZ)
       // Level with the bridge up to its head; past it the shore drops away, so the
@@ -445,7 +409,7 @@ function* build(): Generator<undefined, Land> {
       for (let k = 0; k < 3; k++) colors[q * 3 + k] = Math.min(1, c[k] * shade)
     }
   }
-  const land: Land = { cols, rows, x0, z0, cell, cellZ, heights, colors, road, lakeWay: way, brooks, plants: [], huts: [], trunks: new Map(), creek: brook, creekNear: brookNear }
+  const land: Land = { cols, rows, x0, z0, cell, cellZ, heights, colors, road, brooks, plants: [], huts: [], trunks: new Map(), creek: brook, creekNear: brookNear }
   made = land
 
   // Trunks leave a walker room between them, so no clump makes a wall.
@@ -455,7 +419,7 @@ function* build(): Generator<undefined, Land> {
     }
     return false
   }
-  const nearRoad = (x: number, z: number, far: number) => roadNear(x, z).some((i) => Math.hypot(tracks[i].x - x, tracks[i].z - z) < far)
+  const nearRoad = (x: number, z: number, far: number) => roadNear(x, z).some((i) => Math.hypot(road[i].x - x, road[i].z - z) < far)
   let seed = 7
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
   const block = (x: number, z: number, r: number) => {
@@ -464,7 +428,7 @@ function* build(): Generator<undefined, Land> {
     if (list) list.push({ x, z, r })
     else land.trunks.set(key, [{ x, z, r }])
   }
-  for (const f of [0.05, 0.14, 0.235, 0.32, 0.41, 0.5, 0.585, 0.67, 0.75, 0.84, 0.94]) {
+  for (const f of [0.07, 0.23, 0.39, 0.56, 0.73, 0.9]) {
     const i = Math.round(f * road.length)
     const p = road[i]
     const b = road[(i + 1) % road.length]
@@ -481,7 +445,7 @@ function* build(): Generator<undefined, Land> {
 
   for (const [kind, home, amount, trunk] of flora) {
     const middle = habitats.find(({ id }) => id === home)!
-    const count = Math.round(amount * 2)
+    const count = Math.round(amount * 1.05)
     const data = new Float32Array(count * 6)
     let n = 0
     for (let t = 0; t < count * 12 && n < count; t++) {
@@ -491,9 +455,12 @@ function* build(): Generator<undefined, Land> {
       const x = middle.x + Math.cos(angle) * far
       const z = middle.z + Math.sin(angle) * far
       const y = groundY(x, z)
-      if (y < 0.7 - base || y > 30 - base || habitatAt(x, z) !== home || inSafariLake(x, z, home === 'ho' ? 1 : 1.15)
-        || (Math.abs(z - safariMiddleZ) < 12 && x > safariGateX - 45) || nearRoad(x, z, 5.5) || brookNear(x, z).some((i) => Math.hypot(brook[i].x - x, brook[i].z - z) < brook[i].half + 0.8) || onPier(x, z) || Math.hypot(x - safariLava.x, z - safariLava.z) < safariLava.r + 5
+      if (y < 0.7 - base || y > 30 - base || habitatAt(x, z) !== home
+        || (Math.abs(z - safariMiddleZ) < 12 && x > safariGateX - 45) || nearRoad(x, z, 5.5) || brookNear(x, z).some((i) => Math.hypot(brook[i].x - x, brook[i].z - z) < brook[i].half + 0.8) || Math.hypot(x - safariLava.x, z - safariLava.z) < safariLava.r + 5
         || land.huts.some((hut) => Math.hypot(hut.x - x, hut.z - z) < 5) || Math.hypot(lionRock.x - x, lionRock.z - z) < 6) continue
+      // Flowers of a kind stand together, in long drifts.
+      const drift = kind === 'hoa' ? noise(x * 0.05, z * 0.09) : kind === 'oaihuong' ? 1 - noise(x * 0.05, z * 0.09) : 1
+      if (drift < 0.5) continue
       const grown = 0.75 + random() * 0.6
       if (trunk && crowded(x, z, trunk * grown)) continue
       data.set([x, y - 0.08, z, grown, grown * (0.85 + random() * 0.35), random() * 2 * Math.PI], n * 6)
@@ -545,11 +512,10 @@ const onDeck = (x: number, z: number) =>
 // On the island, its bridge or the landing with the ticket desk.
 export const onSafari = (x: number, z: number) => x < safariLanding.x1 && (x < safariGateX || onDeck(x, z))
 
-// The ground, or the bridge or pier over it.
+// The ground, or the bridge over it.
 export function groundY(x: number, z: number): number {
   if (x > safariGateX - 1 && (onDeck(x, z) || x > safariGateX + 1)) return 0
-  const y = soilY(x, z)
-  return y < pierY && onPier(x, z) ? pierY : y
+  return soilY(x, z)
 }
 // The height of the drawn ground, triangle by triangle, so feet and wheels touch it.
 export function soilY(x: number, z: number): number {
@@ -626,7 +592,7 @@ export function canStep(fromX: number, fromZ: number, x: number, z: number, whee
     if (wheels && x > safariLanding.x1 - 1.6) return false
     return Math.abs(x - safariBooth.x) > safariBooth.halfX + room || Math.abs(z - safariBooth.z) > safariBooth.halfZ + room
   }
-  if (inLava(x, z) || (wheels && onPier(x, z) && soilY(x, z) < pierY - 0.1)) return false
+  if (inLava(x, z)) return false
   const to = groundY(x, z)
   const from = groundY(fromX, fromZ)
   if (to < wadeY && !(to > from)) return false
@@ -722,17 +688,6 @@ function besideTrunk(point: LandPoint): LandPoint {
 // The way over the island on foot, found on the height grid and then straightened.
 export function landRoute(from: LandPoint, to: LandPoint): LandPoint[] {
   if (clearWalk(from, to)) return [{ x: to.x, z: to.z }]
-  // Off or on to the pier by its foot.
-  const foot = { x: safariPier.x1 + 0.6, z: pierZ }
-  const inner = { x: safariPier.x1 - 3, z: pierZ }
-  const wet = (p: LandPoint) => onPier(p.x, p.z) && soilY(p.x, p.z) < pierY - 0.1
-  const out = wet(from)
-  if (out || wet(to)) {
-    const middle = out && wet(to) ? [] : landRoute(out ? foot : from, out ? to : foot)
-    if (!middle.length) return out && wet(to) ? [{ x: safariPier.endX, z: pierZ }, { x: to.x, z: to.z }] : []
-    const deck = { x: Math.max(safariPier.endX, Math.min(inner.x, (out ? from : to).x)), z: pierZ }
-    return out ? [deck, inner, foot, ...middle] : [...middle, inner, deck, { x: to.x, z: to.z }]
-  }
   const { cols, rows, x0, z0, cell, cellZ, heights } = safariLand()
   const width = cols + 1
   const node = ({ x, z }: LandPoint) => clamp(Math.round((z - z0) / cellZ), 0, rows) * width + clamp(Math.round((x - x0) / cell), 0, cols)
@@ -841,7 +796,7 @@ function rays(x: number, z: number, count: number, far: number, inside: (x: numb
     return toWorld(x + Math.cos(angle) * low, z + Math.sin(angle) * low)
   })
 }
-export const safariOutline = (): LandPoint[] => rays(edgeX, edgeZ, 96, 340, (x, z) => edgeAt(x, z) < 0.97)
+export const safariOutline = (): LandPoint[] => rays(edgeX, edgeZ, 96, 260, (x, z) => edgeAt(x, z) < 0.97)
 export const habitatOutline = (id: HabitatId): LandPoint[] => {
   const { x, z } = plan.find((habitat) => habitat.id === id)!
   return rays(x, z, 28, 110, (px, pz) => {
@@ -849,6 +804,5 @@ export const habitatOutline = (id: HabitatId): LandPoint[] => {
     return edgeAt(px, pz) < 0.955 && habitatAt(at.x, at.z) === id
   })
 }
-export const lakeLine = (step: number): LandPoint[] => trace(lakeWay, false, step)
 export const roadLine = (step: number): LandPoint[] => trace(loop, true, step)
 export const creekLines = (step: number): LandPoint[][] => creeks.map((creek) => trace(creek, false, step).filter(({ x, z }) => edgeAt((x - safariMiddleX) / size, (z - safariMiddleZ) / size) < 0.97))
