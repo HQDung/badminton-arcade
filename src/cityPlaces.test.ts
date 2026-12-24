@@ -87,6 +87,24 @@ describe('city map places', () => {
     expect(near.y + viewHeight(near) * 0.7).toBeCloseTo(view.y + viewHeight(view) * 0.7, 3)
   })
 
+  it('marks the Tuấn Tour concert stage on Lot 14 with its own item, colour and footprint', () => {
+    const place = places.find((entry) => entry.id === 'tuan-tour')!
+    expect(place, 'tuan-tour place').toBeDefined()
+    expect(placeOfStop('tuan-tour')).toBe(place)
+    expect(place.at.x).toBeCloseTo(-88.6, 6)
+    expect(place.at.z).toBeCloseTo(63.3, 6)
+    // The stop pin sits on the walkable apron in front of the catwalk, inside Lot 14.
+    const pin = cityStops['tuan-tour']
+    expect(pin.x).toBeCloseTo(-88.6, 6)
+    expect(pin.z).toBeGreaterThan(55.2)
+    expect(pin.z).toBeLessThan(59)
+    expect(placeItem('tuan-tour')).toContain('tuan-tour')
+    expect(placeInk['tuan-tour']).toMatch(/^#/)
+    // Its footprint is drawn on both maps (city atlas and radar).
+    const footprint = cityGround.filter(({ kind, shape }) => kind === 'stage' && covers(shape, place.at))
+    expect(footprint.length).toBeGreaterThan(0)
+  })
+
   it('has ground drawn under everywhere one can walk', () => {
     for (const { x0, x1, z0, z1 } of regions.open) {
       const middle = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 }

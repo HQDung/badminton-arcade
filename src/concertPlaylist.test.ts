@@ -5,14 +5,19 @@ import {
 } from './concertPlaylist'
 
 describe('concert playlist', () => {
-  it('starts with the J97 track and stays easy to extend', () => {
-    expect(concertPlaylist.length).toBeGreaterThanOrEqual(1)
+  it('plays the bundled tracks in the defined order and stays easy to extend', () => {
+    expect(concertPlaylist.map(track => track.id)).toEqual(['hong-nhan', 'bac-phan', 'song-gio', 'thien-ly-oi'])
     const first = concertPlaylist[0]!
-    expect(first.id).toBe('thien-ly-oi')
-    expect(first.title).toBe('Thiên Lý Ơi')
+    expect(first.id).toBe('hong-nhan')
+    expect(first.title).toBe('Hồng Nhan')
     expect(first.artist).toBe('J97')
-    expect(first.url).toContain('thien-ly-oi-j97.mp3')
+    expect(first.url).toContain('hong-nhan.mp3')
+    expect(concertPlaylist[1]!.url).toContain('bac-phan.mp3')
+    expect(concertPlaylist[2]!.url).toContain('song-gio.mp3')
+    expect(concertPlaylist[3]!.url).toContain('thien-ly-oi-j97.mp3')
+    expect(new Set(concertPlaylist.map(track => track.url)).size).toBe(concertPlaylist.length)
     expect(Object.isFrozen(concertPlaylist)).toBe(true)
+    for (const track of concertPlaylist) expect(Object.isFrozen(track)).toBe(true)
   })
 })
 

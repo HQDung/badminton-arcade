@@ -11,10 +11,10 @@ import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { applyConcertPose } from './concert.hot'
-import type { ConcertMode } from './concertMath'
+import { concertFireworkSparks, type ConcertMode } from './concertMath'
 import {
-  concertAudience as audienceLayout, concertSinger, concertStageAnchor, concertStageScale, concertThings,
-  type ConcertAudienceMember,
+  concertAudience as audienceLayout, concertSinger, concertStageAnchor, concertStageReach, concertStageScale,
+  concertStageShowRadius, concertThings, type ConcertAudienceMember,
 } from './concertLayout'
 import type { makeGeometry } from './geometry'
 import { adoptThings, refreshThings, setGhostMaker } from './seeThrough'
@@ -27,6 +27,11 @@ export type ConcertAudiencePart = {
   matrices: Float32Array
   members: readonly ConcertAudienceMember[]
   kind: 'body' | 'head' | 'stick'
+}
+export type ConcertFirework = {
+  mesh: Mesh
+  material: StandardMaterial
+  matrices: Float32Array
 }
 export type ConcertAssetLoader = (scene: Scene, url: string, bytes?: Uint8Array) => Promise<AssetContainer>
 
@@ -206,6 +211,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   root.rotation.y = concertStageAnchor.yaw
   root.scaling.set(concertStageScale.x, concertStageScale.y, concertStageScale.z)
   const audienceRoot = new TransformNode('concert audience', scene)
+  const fireworkRoot = new TransformNode('concert fireworks', scene)
   const stageFallback = fallbackStage(scene, geometry, root)
   const singerRoot = new TransformNode('concert singer', scene)
   singerRoot.parent = root
@@ -283,7 +289,26 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   crowdPart('concert crowd heads', 0.24, 0.26, 0.24, headMaterial, audienceLayout, 'head')
   for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, 0.035, 0.38, 0.035, stickMaterials[i], stickFilters[i]!, 'stick')
 
-  applyConcertPose(singer, leds, beams, audienceParts, 0, 'idle', false)
+  // Cold spark fountains at the corners of the stage, drawn as one thin-instance mesh.
+  const fireworkMaterial = new StandardMaterial('concert fireworks glow', scene)
+  fireworkMaterial.disableLighting = true
+  fireworkMaterial.emissiveColor = Color3.FromHexString('#fff1c9')
+  fireworkMaterial.diffuseColor = Color3.Black()
+  fireworkMaterial.alpha = 0
+  fireworkMaterial.alphaMode = Constants.ALPHA_ADD
+  fireworkMaterial.backFaceCulling = false
+  fireworkMaterial.disableDepthWrite = true
+  materials.push(fireworkMaterial)
+  const fireworkMesh = CreateBox('concert fireworks', { size: 0.5 }, scene)
+  fireworkMesh.material = fireworkMaterial
+  fireworkMesh.isPickable = false
+  fireworkMesh.alwaysSelectAsActiveMesh = true
+  fireworkMesh.parent = fireworkRoot
+  const fireworkMatrices = new Float32Array(concertFireworkSparks * 16)
+  fireworkMesh.thinInstanceSetBuffer('matrix', fireworkMatrices, 16, false)
+  const fireworks: ConcertFirework[] = [{ mesh: fireworkMesh, material: fireworkMaterial, matrices: fireworkMatrices }]
+
+  applyConcertPose(singer, leds, beams, audienceParts, fireworks, 0, 'idle', false)
   let enabled = true
   let reduced = false
   let mode: ConcertMode = 'show'
@@ -389,9 +414,12 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   const ready = Promise.all([loadStage(), loadSinger()]).then(([stage, voice]) => ({ stage, singer: voice }))
   function update(now: number, x: number, z: number, isReduced: boolean) {
     if (!enabled || disposed) return false
-    if (x > -80 || x < -114 || z < 28 || z > 52) return false
+    if (x < concertStageReach.x0 || x > concertStageReach.x1 || z < concertStageReach.z0 || z > concertStageReach.z1) return false
     reduced = isReduced
-    applyConcertPose(singer, leds, beams, audienceParts, now, mode, reduced)
+    // Up at the stage the show keeps full energy even when the audio is idle or
+    // muted; 'idle' only calms a distant stage down.
+    const near = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) <= concertStageShowRadius
+    applyConcertPose(singer, leds, beams, audienceParts, fireworks, now, mode === 'idle' && near ? 'show' : mode, reduced)
     return true
   }
   return {
@@ -404,6 +432,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
       enabled = on
       root.setEnabled(on)
       audienceRoot.setEnabled(on)
+      fireworkRoot.setEnabled(on)
     },
     setLite(value: boolean) {
       reduced = value
@@ -414,6 +443,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
       for (const asset of assets) asset.dispose()
       for (const material of materials) material.dispose()
       audienceRoot.dispose(false, true)
+      fireworkRoot.dispose(false, true)
       root.dispose(false, true)
     },
   }

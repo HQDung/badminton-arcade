@@ -242,16 +242,15 @@ describe('createConcertAudio', () => {
     expect(h.player.isPlaying()).toBe(true)
   })
 
-  it('loops the single bundled track seamlessly', async () => {
-    const h = setup()
+  it('loops a single track seamlessly', async () => {
+    const h = setup({ playlist: [concertPlaylist[0]!] })
     await flush()
-    expect(concertPlaylist).toHaveLength(1)
     expect(h.media.loop).toBe(true)
   })
 
   it('advances to the next track when a multi-track playlist ends', async () => {
     const playlist = [
-      ...concertPlaylist,
+      { id: 'first', title: 'First', artist: 'Test', url: '/first.mp3' },
       { id: 'second', title: 'Second', artist: 'Test', url: '/second.mp3' },
     ]
     const h = setup({ playlist })
@@ -262,6 +261,40 @@ describe('createConcertAudio', () => {
     expect(h.player.currentTrackIndex()).toBe(1)
     expect(h.media.src).toBe('/second.mp3')
     expect(h.player.isPlaying()).toBe(true)
+    h.media.dispatch('ended')
+    await flush()
+    expect(h.player.currentTrackIndex()).toBe(0)
+    expect(h.media.src).toBe('/first.mp3')
+    expect(h.player.isPlaying()).toBe(true)
+  })
+
+  it('skips a missing or unplayable track and keeps playing the rest', async () => {
+    const playlist = [
+      { id: 'one', title: 'One', artist: 'Test', url: '/one.mp3' },
+      { id: 'two', title: 'Two', artist: 'Test', url: '/two.mp3' },
+    ]
+    const h = setup({ playlist })
+    await flush()
+    h.media.dispatch('error')
+    await flush()
+    expect(h.player.currentTrackIndex()).toBe(1)
+    expect(h.media.src).toBe('/two.mp3')
+    expect(h.player.isPlaying()).toBe(true)
+  })
+
+  it('stays quiet when every track has failed', async () => {
+    const playlist = [
+      { id: 'one', title: 'One', artist: 'Test', url: '/one.mp3' },
+      { id: 'two', title: 'Two', artist: 'Test', url: '/two.mp3' },
+    ]
+    const h = setup({ playlist })
+    await flush()
+    h.media.dispatch('error')
+    await flush()
+    expect(h.player.currentTrackIndex()).toBe(1)
+    h.media.dispatch('error')
+    await flush()
+    expect(h.player.isPlaying()).toBe(false)
   })
 
   it('disposes timers, listeners, nodes and the context', async () => {
@@ -273,6 +306,7 @@ describe('createConcertAudio', () => {
     expect(h.media.src).toBe('')
     expect(h.target.listenerCount('visibilitychange')).toBe(0)
     expect(h.media.listenerCount('ended')).toBe(0)
+    expect(h.media.listenerCount('error')).toBe(0)
     expect(h.context.sources[0]!.disconnect).toHaveBeenCalled()
     expect(h.context.gains[0]!.disconnect).toHaveBeenCalled()
     expect(h.context.gains[1]!.disconnect).toHaveBeenCalled()

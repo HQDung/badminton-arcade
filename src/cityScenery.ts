@@ -39,6 +39,8 @@ const lots = ([
 
 // --- The club hall; every other building is shown by its item. ---
 const hall = polygons(pieces('building'), 'fill="#2a2430" opacity=".18"', 5) + polygons(pieces('building'), soft('#f3eeea', 2))
+// --- The concert stage lot, in the pink of Tuấn Tour. ---
+const stageLot = polygons(pieces('stage'), 'fill="#2a2430" opacity=".18"', 5) + polygons(pieces('stage'), soft('#f4a7ce', 2))
 
 // --- A lane from every item to its street, so each place hangs on one network. ---
 const laneLines = (color: string, width: number) => `<g fill="none" stroke="${color}" stroke-width="${width}">${lanes.map(([x0, y0, x1, y1]) => `<path d="M${x0} ${y0}L${x1} ${y1}"/>`).join('')}</g>`
@@ -63,7 +65,7 @@ export const stillScenery = `<defs><radialGradient id="city-atlas-sea" cx=".5" c
   + polygons([...land, ...quay], soft('#a99c95', 12), 8) + polygons(land, soft('#e3dad4', 12)) + polygons(quay, soft('#a5d391', 12))
   + polygons(night, soft('#1b2a2b', 12), 8) + polygons(night, soft('#3d6153', 12))
   + polygons(safari, soft('#b98f55', 4), 6) + polygons(safari, soft('#e8cf94', 4)) + polygons(pieces('habitat'), 'opacity=".9"') + polygons(pieces('creek'), soft('#63c3d1', 1))
-  + hall + lots + polygons(pieces('grass').slice(1), soft('#a5d391', 4))
+  + hall + lots + stageLot + polygons(pieces('grass').slice(1), soft('#a5d391', 4))
   + polygons(pieces('street'), soft('#fbf8f5', 7)) + laneLines('#fbf8f5', 16) + polygons(pieces('street'), soft('#6a6470', 1)) + laneLines('#6a6470', 10) + lines
   + polygons(pieces('deck'), soft('#c49a70', 2)) + polygons(pieces('track'), 'fill="#a9714a"')
   + polygons(pieces('water'), soft('#fbf8f5', 6)) + polygons(pieces('water'), soft('#63c3d1', 1))
