@@ -8,9 +8,11 @@ import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from
 import {
   aisleEndZ, cemeteryBamboo, cemeteryBanyan, cemeteryBridge, cemeteryGateX, cemeteryGraves, cemeteryHallSolid,
   cemeteryIsland, cemeteryPond, cemeterySpots, cityBridge, cityBuildings, cityLand, cityNorthLand, cityPlayground,
-  cityWestLand, coastalBalcony, festivalPier, festivalWalk, houseSolids, nursingHome, parkLake, pierDeck,
+  cityWestLand, coastalBalcony, houseSolids, nursingHome, parkLake, pierDeck,
   plaza, shipDeck, shipGangway, type Point, type Rect,
 } from './walkmap'
+
+import { baitHut, wharfBridge, wharfDeck, wharfJetty } from './wharfLayout'
 
 export type GroundKind =
   | 'street' | 'beach' | 'play' | 'shopping' | 'care' | 'living' | 'seaside' | 'free' | 'paving' | 'grass' | 'water' | 'deck' | 'night' | 'nightWalk' | 'thicket'
@@ -60,7 +62,7 @@ const areaKind = { play: 'play', shop: 'shopping', care: 'care', home: 'living',
 
 // Bottom to top.
 export const cityGround: readonly Ground[] = [
-  // The green quay the fishing walk crosses, between the channel and the plaza.
+  // The green quay under the bridge, between the channel and the plaza.
   ...of('grass', box({ x0: -26, x1: -20.6, z0: -12, z1: 41 })),
   ...of('paving', box(cityLand), box(cityNorthLand), box(cityWestLand), box(cityPlayground), box({ ...plaza, z0: aisleEndZ })),
   // The lots, each in the colour of its area; the free ones stay blank.
@@ -73,12 +75,12 @@ export const cityGround: readonly Ground[] = [
   ...of('water', box(parkLake)),
   ...of('stands', oval(ARENA.x, ARENA.z, ARENA.foundationRx, ARENA.foundationRz)),
   ...of('arena', oval(ARENA.x, ARENA.z, ARENA.floorRx, ARENA.floorRz)),
-  ...of('deck', box(cityBridge), box(festivalWalk), box(festivalPier), box(pierDeck), box(coastalBalcony), box(shipGangway)),
+  ...of('deck', box(cityBridge), box(wharfBridge), box(wharfDeck), box(wharfJetty), box(pierDeck), box(coastalBalcony), box(shipGangway)),
   ...of('ship', [{ x: x0, z: z0 }, { x: bow, z: z0 - 5 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]),
   ...of('building', stadium, ...concertSolids.map(box)),
   ...of('stage', box(concertStageBounds)),
   ...of('home', box(nursingHome)),
-  ...of('shop', ...cityBuildings.map(box)),
+  ...of('shop', ...cityBuildings.map(box), box(baitHut)),
   ...of('house', ...houseSolids.map(box)),
   ...of('night', box(cemeteryIsland)),
   ...of('nightWalk', around(cemeteryGateX, -37, 2, 19), oval(cemeteryPond.x, cemeteryPond.z, cemeteryPond.rx + 3, cemeteryPond.rz + 3),

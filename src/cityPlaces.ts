@@ -4,7 +4,7 @@
 // safari, far bigger than the city, lies beyond the city's own part of the sheet
 // (`sheetSize`), at a quarter of its true area; `sheetWorld` holds both. No DOM or Babylon.
 import { safariIsland, safariLanding, safariMiddleZ } from './safariLand'
-import { cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
+import { cemeteryIsland, cityArrival, cityStops, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 
 export type PlaceId = 'court' | 'ship' | 'fish'
   | Extract<CityStop, 'race' | 'garden' | 'park' | 'khu-dan-cu' | 'bus' | 'nursing' | 'pho' | 'grocery' | 'square' | 'nghia-trang' | 'safari' | 'tuan-tour'>
@@ -79,7 +79,8 @@ export const places: readonly Place[] = [
   place('khu-dan-cu', -122, 42, [624, north], ['co-lan', 'chu-bay']),
   place('bus', -41.5, 39, [326, north]),
   place('ship', 32.6, 31, [50, street]),
-  place('fish', -28, 30.2, [270, street]),
+  // The wharf, beyond the south end of the avenue.
+  place('fish', -71, -30, [433, 530]),
   place('square', -71, 30.2, [433, street], ['chi-che']),
   place('pho', -41, 18, [331, south]),
   place('grocery', -49.3, 18, [390, south]),
@@ -121,7 +122,7 @@ type Spot = { x: number; y: number }
 type Line = readonly [x0: number, y0: number, x1: number, y1: number]
 // From each place's item to its street.
 export const lanes: readonly Line[] = [
-  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151]] as const)
+  ...([['bus', street], ['khu-dan-cu', street], ['pho', street], ['grocery', street], ['park', street], ['garden', 151], ['race', street], ['court', street], ['safari', street], ['tuan-tour', 151], ['fish', 436]] as const)
     .map(([id, y]): Line => { const { mark } = places.find((place) => place.id === id)!; return [mark.x, mark.y + 13, mark.x, y] }),
   [498, 302, 433, 302],
 ]
@@ -151,7 +152,8 @@ export const wayEnd = ({ id, mark }: Place): Spot => (
 // is drawn for a visitor already at the cemetery.
 export function streetWay(from: Spot, to: Place): Spot[] {
   const goal = wayEnd(to)
-  if (to.id === 'nghia-trang' && from.y > goal.y) return [from]
+  // The fishing wharf is as far south, but across the water from it.
+  if (to.id === 'nghia-trang' && from.y > goal.y && from.x > onSheet({ x: cemeteryIsland.x1, z: 0 }).x) return [from]
   const spots: Spot[] = [nearestOn(from), nearestOn(goal)]
   const add = (x: number, y: number) => { if (!spots.some((s) => s.x === x && s.y === y)) spots.push({ x, y }) }
   for (const a of roads) {

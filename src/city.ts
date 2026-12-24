@@ -59,7 +59,7 @@ import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type RaceMode } fr
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
-  arenaGap, cityKitePark, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, festivalPier, festivalWalk, houseSolids, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
+  arenaGap, cityKitePark, cemeteryFogPools, cemeteryGateX, cemeteryIsland, cemeteryMistBanks, cemeteryShroudClouds, cemeteryZone, houseSolids, nursingHome, parkLake, pierDeck, pierRails, trackTerrain, wallThickness, walkSurfaceY,
   binPatrol,
 } from './walkmap'
 
@@ -633,17 +633,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // pavement plate underneath runs unbroken from the square to the bridge.
 
   // Footbridge over the water, with plank decking, pilings and open railings.
-  // The festival fishing pier and its approach already own this stretch of
-  // water, so the bridge is only built on the open water either side of them:
-  // walkers cross the fishing ground on its own deck instead of a new one.
   const bridgeZ = (cityBridge.z0 + cityBridge.z1) / 2
   const bridgeWidth = cityBridge.z1 - cityBridge.z0
-  const bridgeSpans = [[cityBridge.x0, festivalPier.x0], [festivalWalk.x1, cityBridge.x1]] as const
-  for (const [spanX0, spanX1] of bridgeSpans) {
+  {
+    const { x0: spanX0, x1: spanX1 } = cityBridge
     const spanW = spanX1 - spanX0
     const spanX = (spanX0 + spanX1) / 2
-    // Same deck height and plank palette as the fishing pier, so the two
-    // surfaces meet flush instead of stepping at the seam.
+    // Same deck height and plank palette as the fishing wharf.
     block(deckColors.frame, spanX, -0.02, bridgeZ, spanW + 0.4, 0.16, bridgeWidth + 0.3)
     for (let x = spanX0 + 0.4; x < spanX1; x += 0.3) {
       block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)

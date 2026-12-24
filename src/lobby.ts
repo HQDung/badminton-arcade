@@ -509,7 +509,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
-    const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
+    const dockFraming = fishingRoute && !lite ? clamp((-z - 20) / 8, 0, 1) : 0
     // A little further back from a car, eased in and out.
     reachWide += ((island?.safari.visitor.car ? 1.42 : 1) - reachWide) * (1 - Math.exp(-frameDt * 4))
     const cameraZoom = (zoom + dockFraming * Math.max(0, 8.15 - zoom)) * reachWide

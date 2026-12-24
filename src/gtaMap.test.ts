@@ -360,8 +360,8 @@ describe('rotating radar projection and GPS route', () => {
     expect(second[second.length - 1].z).toBeCloseTo(to.z, 3)
   })
 
-  it('keeps every GPS segment on walkable ground from the plaza, street, pier and back lane', () => {
-    const origins = [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -27, z: 26.66 }, { x: -51, z: 11 }]
+  it('keeps every GPS segment on walkable ground from the plaza, street, wharf and back lane', () => {
+    const origins = [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -80, z: -26 }, { x: -51, z: 11 }]
     for (const from of origins) {
       for (const stop of CITY_STOP_LIST) {
         const path = computeCityGpsRoute(from, cityStopPoint(stop))

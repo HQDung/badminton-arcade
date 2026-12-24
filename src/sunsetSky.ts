@@ -136,7 +136,7 @@ export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof m
 // Where a spot on the ground falls on the paver texture, the same everywhere.
 export const plazaPaverUv = (x: number, z: number): [number, number] => [(x + 16.7) / 3.34, (z - 19.7) * 6 / 19.6]
 
-// The bridge to the city and its fishing pier: weathered grey-brown timber, between
+// The bridge to the city and the fishing wharf: weathered grey-brown timber, between
 // the light stone and the charcoal of the streets.
 export const deckColors = { light: '#94847c', dark: '#857670', frame: '#655954', post: '#574c48' }
 
