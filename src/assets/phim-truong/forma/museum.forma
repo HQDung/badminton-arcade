@@ -100,10 +100,10 @@ statueRight_4f86c6_0 = box(0.18,0.32,0.06) | bevel(all, 0.013) | move(36.13,0.42
 statueRight_4f86c6 = statueRight_4f86c6_0
   | mat("statueRight #4f86c6", color=(0.31,0.525,0.776), metallic=0, roughness=0.9)
 plinth_b9a98c_0 = box(1,0.8,0.12) | bevel(all, 0.026) | move(48,0,0.06)
-plinth_b9a98c_1 = box(0.94,0.76,0.08) | bevel(all, 0.018) | move(48,0,0.52)
+plinth_b9a98c_1 = box(0.94,0.76,0.08) | bevel(all, 0.018) | move(48,0,1.26)
 plinth_b9a98c = plinth_b9a98c_0 | add(plinth_b9a98c_1)
   | mat("plinth #b9a98c", color=(0.725,0.663,0.549), metallic=0, roughness=0.9)
-plinth_d8cbb0_0 = box(0.84,0.66,0.38) | bevel(all, 0.035) | move(48,0,0.3)
+plinth_d8cbb0_0 = box(0.84,0.66,1.12) | bevel(all, 0.035) | move(48,0,0.67)
 plinth_d8cbb0 = plinth_d8cbb0_0
   | mat("plinth #d8cbb0", color=(0.847,0.796,0.69), metallic=0, roughness=0.9)
 arrow_e5352b_0 = box(0.08,0.05,0.2) | bevel(all, 0.011) | move(60,0,-0.05)

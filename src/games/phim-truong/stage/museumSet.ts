@@ -11,7 +11,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import type { Appearance } from '../../../characterAppearance'
-import { hallLength, type Museum } from '../rules/museum'
+import { hallLength, statueGap, type Museum } from '../rules/museum'
 import { makeBlocks } from './blocks'
 import { makeImpostor, type Impostor } from './impostor'
 import { dressProps } from './models'
@@ -46,14 +46,16 @@ export type MuseumParts = {
 
 const statueModels = { up: 'statueUp', down: 'statueDown', left: 'statueLeft', right: 'statueRight' } as const
 export const statueZ = 1.25
+// High enough for a statue to show over the head of whoever stands before it.
+const plinthTop = 1.3
 export const railLength = 1.7
 
 export function buildMuseumSet(engine: AbstractEngine, state: Museum, look: Appearance | undefined): SetView {
   const scene = new Scene(engine)
   scene.useRightHandedSystem = true
   scene.clearColor = new Color4(0.2, 0.17, 0.27, 1)
-  const camera = new FreeCamera('visitor', new Vector3(0, 2.15, -7), scene)
-  camera.setTarget(new Vector3(0, 1.75, 1))
+  const camera = new FreeCamera('visitor', new Vector3(0, 2.6, -7), scene)
+  camera.setTarget(new Vector3(0, 2.3, 1))
   camera.fov = 0.86
   camera.minZ = 0.1
   camera.maxZ = 40
@@ -73,18 +75,21 @@ export function buildMuseumSet(engine: AbstractEngine, state: Museum, look: Appe
   for (let x = -hallLength - 6; x <= 6; x++) for (let z = -5; z <= 2; z++) {
     hall.push([(x + z) % 2 ? '#cbb9a6' : '#b9a591', x, -0.05, z, 1, 0.1, 1])
   }
-  for (let i = 0; i <= state.statues.length; i++) {
-    const x = -i * 2.4
+  // Between the statues, a pillar and a picture by turns.
+  for (let i = 0; i <= state.statues.length; i += 2) {
+    const x = -i * statueGap
     hall.push(['#d8cbb0', x, 2.6, 2.6, 0.34, 5.2, 0.34], ['#b9a98c', x, 0.12, 2.6, 0.5, 0.24, 0.5], ['#b9a98c', x, 5, 2.6, 0.54, 0.22, 0.5])
   }
   prop('hall', null, hall)
   const pictures = ['paintingDuck', 'paintingNoodles', 'paintingSlipper'] as const
   const statues = state.statues.map(({ x, pose }, i) => {
     prop(`plinth ${i}`, null, museum.plinth, 'plinth').position.set(-x, 0, statueZ)
-    const picture = pictures[i % pictures.length]
-    prop(picture, null, museum[picture], picture).position.set(-x, 3.5, 2.8)
+    if (i % 2 === 0) {
+      const picture = pictures[(i / 2) % pictures.length]
+      prop(picture, null, museum[picture], picture).position.set(-x - statueGap / 2, 2.7, 2.8)
+    }
     const statue = prop(`statue ${i}`, null, museum[statueModels[pose]], statueModels[pose])
-    statue.position.set(-x, 0.56, statueZ)
+    statue.position.set(-x, plinthTop, statueZ)
     return statue
   })
   prop('exit', null, museum.exit, 'exit').position.set(-hallLength - 0.9, 0, 1.5)

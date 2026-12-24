@@ -86,8 +86,8 @@ export function expose(d: Disguise): boolean                 // true nếu vừa
 export type RoundStatus = 'playing' | 'won' | 'caught' | 'late'  // đặt ở disguise.ts
 ```
 
-- [ ] **Bước 1: Tạo nhánh** từ `origin/main` mới nhất: `git fetch origin && git switch -c feat/phim-truong origin/main`. Hai tài liệu trong `docs/superpowers/` chưa commit sẽ đi theo sang nhánh mới. Không đụng tới `.claude/`.
-- [ ] **Bước 2: Viết test**
+- [x] **Bước 1: Tạo nhánh** từ `origin/main` mới nhất: `git fetch origin && git switch -c feat/phim-truong origin/main`. Hai tài liệu trong `docs/superpowers/` chưa commit sẽ đi theo sang nhánh mới. Không đụng tới `.claude/`.
+- [x] **Bước 2: Viết test**
 ```ts
 it('runs away, warn, look in order for the times of the level', () => {
   for (const [level, warn, look, away] of [[0, 900, 1200, [3000, 5000]], [1, 600, 1800, [2000, 4000]]] as const) {
@@ -116,10 +116,10 @@ it('drops one layer at a time, with 1.5 s of safety between', () => {
   expect(mended(1)).toBe(2); expect(mended(3)).toBe(3)
 })
 ```
-- [ ] **Bước 3:** Chạy `npx vitest run src/games/phim-truong` → FAIL vì chưa có module.
-- [ ] **Bước 4:** Viết bốn tệp. Số giữa hai mức là nội suy tuyến tính theo `level`. Số ngẫu nhiên lấy từ `watch.seed` (mulberry32, ghi lại vào state). `stepWatch` mang phần thời gian dư sang pha kế tiếp để không lệch theo tốc độ khung hình.
-- [ ] **Bước 5:** Chạy lại, cùng `npx vitest run src/hot.test.ts` → PASS.
-- [ ] **Bước 6:** Commit cả hai tài liệu và mã: `feat(phim-truong): the watcher's rhythm and the three disguises`.
+- [x] **Bước 3:** Chạy `npx vitest run src/games/phim-truong` → FAIL vì chưa có module.
+- [x] **Bước 4:** Viết bốn tệp. Số giữa hai mức là nội suy tuyến tính theo `level`. Số ngẫu nhiên lấy từ `watch.seed` (mulberry32, ghi lại vào state). `stepWatch` mang phần thời gian dư sang pha kế tiếp để không lệch theo tốc độ khung hình.
+- [x] **Bước 5:** Chạy lại, cùng `npx vitest run src/hot.test.ts` → PASS.
+- [x] **Bước 6:** Commit cả hai tài liệu và mã: `feat(phim-truong): the watcher's rhythm and the three disguises`.
 
 ### Task 2: Luật Lớp học
 
@@ -136,7 +136,7 @@ export function stepClassroom(state: Classroom, deltaMs: number, held: boolean):
 ```
 `bubble` chạy từ 0 đến 1. `dropped` chỉ đúng trong khung hình vừa rơi một lớp.
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 ```ts
 it('is won by a pupil who sleeps only while the teacher is away', () => {
   for (let seed = 1; seed <= 50; seed++) {
@@ -151,9 +151,9 @@ it('fills faster the longer one sleep lasts', () => { /* watch ép ở 'away' v�
 it('halves the bubble when a layer drops', () => { /* bubble 0.6, watch 'look' với sinceLook 150, held: layers 2, dropped true, streak 0, bubble 0.3 (toBeCloseTo, 2 chữ số) */ })
 it('stands still once the round is over', () => { /* sau 'won', thêm 5 giây giữ: state không đổi */ })
 ```
-- [ ] **Bước 2:** Chạy → FAIL.
-- [ ] **Bước 3:** Viết `stepClassroom`. `level` đi từ 0 đến 0.5 theo thời gian đã qua. Mỗi giây ngủ tăng `0.03 * (1 + min(1, streak / 2000))`; thả ra thì `streak` về 0 còn `bubble` giữ nguyên. Thứ tự xét trong một bước: bị thấy → bị tóm; bong bóng đầy → qua; hết giờ → trễ. Rơi một lớp thì `bubble` còn một nửa và `streak` về 0.
-- [ ] **Bước 4:** Chạy → PASS. Commit `feat(phim-truong): the classroom round's rules`.
+- [x] **Bước 2:** Chạy → FAIL.
+- [x] **Bước 3:** Viết `stepClassroom`. `level` đi từ 0 đến 0.5 theo thời gian đã qua. Mỗi giây ngủ tăng `0.03 * (1 + min(1, streak / 2000))`; thả ra thì `streak` về 0 còn `bubble` giữ nguyên. Thứ tự xét trong một bước: bị thấy → bị tóm; bong bóng đầy → qua; hết giờ → trễ. Rơi một lớp thì `bubble` còn một nửa và `streak` về 0.
+- [x] **Bước 4:** Chạy → PASS. Commit `feat(phim-truong): the classroom round's rules`.
 
 ### Task 3: Bản chơi thử Lớp học
 
@@ -186,7 +186,7 @@ export const loadPhimTruong = () => import('./ui/PhimTruong')   // default expor
 export type PhimTruongProps = { text: Copy; reduced: boolean; look?: Appearance; onReward(xu: number): void; onClose(): void }
 ```
 
-- [ ] **Bước 1: Viết test cho `touch`**
+- [x] **Bước 1: Viết test cho `touch`**
 ```ts
 it('keeps holding when a second finger comes and goes', () => {
   const touch = makeTouch(false)
@@ -208,15 +208,15 @@ it('tells a swipe from a hold by 24 px within 200 ms', () => {
   expect(touch.move(1, 40, 0, 1210)).toBe(null)
 })
 ```
-- [ ] **Bước 2:** Chạy → FAIL, viết `touch.ts`, chạy → PASS.
-- [ ] **Bước 3: Viết test cho sân khấu** (`stage.test.ts`, dùng `NullEngine`): dựng cảnh Lớp học, vẽ đủ ba pha của người canh, ngủ và thức, không lỗi; `impostor.wear(2)` ẩn đúng `moustache`, `wear(1)` ẩn thêm `wig`, `wear(0)` ẩn cả ba; `dispose()` trả `engine.scenes.length` về 0.
-- [ ] **Bước 4:** Viết `stage`, `impostor`, `classroomSet` bằng khối từ `makeGeometry` và `makeAthlete` (ẩn vợt). Camera từ bục giảng nhìn xuống, người chơi ở giữa nửa dưới màn hình, vai thầy ở tiền cảnh phía trên. Bong bóng ở mũi có đường kính theo `bubble`; đồng hồ treo tường quay theo `timeLeft`. `warn`: vai thầy khựng, đầu nghiêng. `look`: thầy quay hẳn lại. `mountStage` bỏ qua khung hình khi `document.hidden` và giới hạn mỗi bước ở 100 ms.
-- [ ] **Bước 5: Viết test cho lớp phủ** (`happy-dom`, giả `mountStage` bằng `vi.mock`): nút thoát gọi `onClose` một lần; `pointercancel` và `visibilitychange` đều nhả tay; nếu `mountStage` ném lỗi thì gọi `onClose`; phần tử hiển thị không có chữ nào ngoài con số; mọi nút có `aria-label`.
-- [ ] **Bước 6:** Viết `PhimTruong.tsx`. Cả màn hình là vùng chạm (`touch-action: none`). Phím cách thay cho giữ, bốn phím mũi tên thay cho vuốt. Bàn tay mờ minh họa hiện đến khi người chơi giữ và thả đúng một lần. Thắng hay thua ở bản thử này đều chơi lại sau 1,5 giây.
-- [ ] **Bước 7: Nối vào game.** Thêm overlay `'filmSet'` ngay sau `'fishing'` trong `src/shellUi.ts`, và thêm vào danh sách cờ trong `src/shellUi.test.ts`. Thêm `setFilmSetOpen(open: boolean): void` vào `GameController`, dừng vòng lặp vẽ như `setFishingOpen`. Trong `App.tsx`, thêm `filmSetOpen` ở mọi nơi có `fishingOpen` (điều kiện `onboard`, chỗ đóng tất cả, lúc vẽ), bọc bằng `LazyChunk` với `onDismiss` là hàm đóng. Khi đường dẫn có `?phim-truong` và sảnh đã sẵn sàng thì mở đúng một lần. Thêm nhóm chữ `filmSet: { game, close, left }` vào cả hai ngôn ngữ.
-- [ ] **Bước 8:** Chạy `npm test`, `npm run build`, `git diff --check` → đều qua.
-- [ ] **Bước 9:** Mở bản thử ở 390 × 844, chơi thắng một lần và thua một lần, chụp ảnh ba pha của thầy. Commit `feat(phim-truong): a first playable classroom`.
-- [ ] **Bước 10: DỪNG, đưa chủ dự án chơi thử.** Hỏi một câu: có buồn cười và muốn chơi lại không? Chỉnh nhịp và động tác ở đây đến khi được đồng ý rồi mới sang Task 4.
+- [x] **Bước 2:** Chạy → FAIL, viết `touch.ts`, chạy → PASS.
+- [x] **Bước 3: Viết test cho sân khấu** (`stage.test.ts`, dùng `NullEngine`): dựng cảnh Lớp học, vẽ đủ ba pha của người canh, ngủ và thức, không lỗi; `impostor.wear(2)` ẩn đúng `moustache`, `wear(1)` ẩn thêm `wig`, `wear(0)` ẩn cả ba; `dispose()` trả `engine.scenes.length` về 0.
+- [x] **Bước 4:** Viết `stage`, `impostor`, `classroomSet` bằng khối từ `makeGeometry` và `makeAthlete` (ẩn vợt). Camera từ bục giảng nhìn xuống, người chơi ở giữa nửa dưới màn hình, vai thầy ở tiền cảnh phía trên. Bong bóng ở mũi có đường kính theo `bubble`; đồng hồ treo tường quay theo `timeLeft`. `warn`: vai thầy khựng, đầu nghiêng. `look`: thầy quay hẳn lại. `mountStage` bỏ qua khung hình khi `document.hidden` và giới hạn mỗi bước ở 100 ms.
+- [x] **Bước 5: Viết test cho lớp phủ** (`happy-dom`, giả `mountStage` bằng `vi.mock`): nút thoát gọi `onClose` một lần; `pointercancel` và `visibilitychange` đều nhả tay; nếu `mountStage` ném lỗi thì gọi `onClose`; phần tử hiển thị không có chữ nào ngoài con số; mọi nút có `aria-label`.
+- [x] **Bước 6:** Viết `PhimTruong.tsx`. Cả màn hình là vùng chạm (`touch-action: none`). Phím cách thay cho giữ, bốn phím mũi tên thay cho vuốt. Bàn tay mờ minh họa hiện đến khi người chơi giữ và thả đúng một lần. Thắng hay thua ở bản thử này đều chơi lại sau 1,5 giây.
+- [x] **Bước 7: Nối vào game.** Thêm overlay `'filmSet'` ngay sau `'fishing'` trong `src/shellUi.ts`, và thêm vào danh sách cờ trong `src/shellUi.test.ts`. Thêm `setFilmSetOpen(open: boolean): void` vào `GameController`, dừng vòng lặp vẽ như `setFishingOpen`. Trong `App.tsx`, thêm `filmSetOpen` ở mọi nơi có `fishingOpen` (điều kiện `onboard`, chỗ đóng tất cả, lúc vẽ), bọc bằng `LazyChunk` với `onDismiss` là hàm đóng. Khi đường dẫn có `?phim-truong` và sảnh đã sẵn sàng thì mở đúng một lần. Thêm nhóm chữ `filmSet: { game, close, left }` vào cả hai ngôn ngữ.
+- [x] **Bước 8:** Chạy `npm test`, `npm run build`, `git diff --check` → đều qua.
+- [x] **Bước 9:** Mở bản thử ở 390 × 844, chơi thắng một lần và thua một lần, chụp ảnh ba pha của thầy. Commit `feat(phim-truong): a first playable classroom`.
+- [x] **Bước 10: DỪNG, đưa chủ dự án chơi thử.** Hỏi một câu: có buồn cười và muốn chơi lại không? Chỉnh nhịp và động tác ở đây đến khi được đồng ý rồi mới sang Task 4.
 
 ### Task 4: Lớp học hoàn chỉnh
 
@@ -230,11 +230,11 @@ export function loadSetModels(scene: Scene, set: 'classroom' | 'museum'): Promis
 ```
 `GameController.filmSetSound` có cùng kiểu với `createFilmSetPlayer(core)`. `PhimTruongProps` thêm `onSound(event: FilmSetSound): void`.
 
-- [ ] **Bước 1:** Viết test: mỗi tiếng gọi `core.layer` ít nhất một lần khi có `AudioContext` và không ném lỗi khi chưa có; GLB hỏng thì khối dự phòng vẫn hiện, GLB nạp được thì khối bị ẩn. Chạy → FAIL.
-- [ ] **Bước 2:** Dựng model Forma: bàn ghế, bảng, đồng hồ, thầy giáo, bộ ria, tóc giả, áo khoác, ổ bánh mì. Làm viền mềm nhẹ, đặt cạnh nhân vật để so. Đăng ký `phim-truong/classroom` trong cả hai script xuất và xác minh, ghi nguồn và dung lượng vào `docs/ASSETS.md`.
-- [ ] **Bước 3:** Thêm các trò gây cười: tờ giấy dính má, sách cầm ngược khi bật dậy, bạn bên cạnh ngáy, bánh mì lòi ra khi rơi một lớp. Bốn đến sáu thí sinh máy ngủ và thức lệch nhịp nhau. Phấn kêu ở `away`, im ở `warn`.
-- [ ] **Bước 4:** Khi `reduced` đúng: bỏ rung và nảy, giữ nguyên nhịp. Thêm test: cùng seed thì trạng thái luật giống hệt ở cả hai chế độ.
-- [ ] **Bước 5:** Chạy `python3 scripts/export-forma-models.py src/assets`, `node scripts/verify-forma-models.mjs`, `npm test`, `npm run build` → đều qua. Commit `feat(phim-truong): the classroom with its models, sounds and gags`.
+- [x] **Bước 1:** Viết test: mỗi tiếng gọi `core.layer` ít nhất một lần khi có `AudioContext` và không ném lỗi khi chưa có; GLB hỏng thì khối dự phòng vẫn hiện, GLB nạp được thì khối bị ẩn. Chạy → FAIL.
+- [x] **Bước 2:** Dựng model Forma: bàn ghế, bảng, đồng hồ, thầy giáo, bộ ria, tóc giả, áo khoác, ổ bánh mì. Làm viền mềm nhẹ, đặt cạnh nhân vật để so. Đăng ký `phim-truong/classroom` trong cả hai script xuất và xác minh, ghi nguồn và dung lượng vào `docs/ASSETS.md`.
+- [x] **Bước 3:** Thêm các trò gây cười: tờ giấy dính má, sách cầm ngược khi bật dậy, bạn bên cạnh ngáy, bánh mì lòi ra khi rơi một lớp. Bốn đến sáu thí sinh máy ngủ và thức lệch nhịp nhau. Phấn kêu ở `away`, im ở `warn`.
+- [x] **Bước 4:** Khi `reduced` đúng: bỏ rung và nảy, giữ nguyên nhịp. Thêm test: cùng seed thì trạng thái luật giống hệt ở cả hai chế độ.
+- [x] **Bước 5:** Chạy `python3 scripts/export-forma-models.py src/assets`, `node scripts/verify-forma-models.mjs`, `npm test`, `npm run build` → đều qua. Commit `feat(phim-truong): the classroom with its models, sounds and gags`.
 
 ### Task 5: Bảo tàng
 
@@ -253,7 +253,7 @@ export function nearestStatue(state: Museum): number                            
 export function buildMuseumSet(engine: AbstractEngine, state: Museum, look: Appearance | undefined): SetView
 ```
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 ```ts
 it('sets a statue every 3 units, and all four poses in every hall', () => { /* seed 1..50: 8 tượng, x = 1.5 + 3i, đủ 4 dáng, hai tượng kề nhau khác dáng */ })
 it('is won by a visitor who walks unseen and copies the nearest statue', () => { /* seed 1..50, held khi 'away', tạo dáng 300 ms sau khi 'warn': 'won', layers 3 */ })
@@ -261,10 +261,10 @@ it('drops a layer for walking, for the wrong pose and for no pose under the torc
 it('forgets the pose on the next step', () => { /* strikePose rồi giữ một bước: pose là null */ })
 it('ignores a pose while walking and after the end', () => { /* pose vẫn null */ })
 ```
-- [ ] **Bước 2:** Chạy → FAIL. Viết luật với `level` từ 0.5 đến 1. Chạy → PASS.
-- [ ] **Bước 3:** Dựng cảnh nhìn ngang hành lang, camera trượt theo `x`. Bốn dáng: `up` giơ hai tay, `down` cúi người, `left` dang tay, `right` co một chân. Bệ của tượng gần nhất hiện bóng mờ của dáng cần làm. `warn`: tiếng chìa khóa và vệt đèn ló ở góc tường. `look`: bảo vệ rọi đèn, dí mũi so ảnh với tượng. Tượng thật thỉnh thoảng hắt hơi. Người chơi phủ bột trắng.
-- [ ] **Bước 4:** Thêm test sân khấu: bốn dáng cho bốn tư thế khác nhau, không đổi `scaling` của tay; `dispose()` sạch. Thêm bàn tay minh họa vuốt, theo hướng của tượng gần nhất.
-- [ ] **Bước 5:** Xuất và xác minh model như Task 4, chạy toàn bộ kiểm tra. Chơi thử ở 390 × 844 và chụp ảnh từng dáng. Commit `feat(phim-truong): the museum round`.
+- [x] **Bước 2:** Chạy → FAIL. Viết luật với `level` từ 0.5 đến 1. Chạy → PASS.
+- [x] **Bước 3:** Dựng cảnh nhìn ngang hành lang, camera trượt theo `x`. Bốn dáng: `up` giơ hai tay, `down` cúi người, `left` dang tay, `right` co một chân. Bệ của tượng gần nhất hiện bóng mờ của dáng cần làm. `warn`: tiếng chìa khóa và vệt đèn ló ở góc tường. `look`: bảo vệ rọi đèn, dí mũi so ảnh với tượng. Tượng thật thỉnh thoảng hắt hơi. Người chơi phủ bột trắng.
+- [x] **Bước 4:** Thêm test sân khấu: bốn dáng cho bốn tư thế khác nhau, không đổi `scaling` của tay; `dispose()` sạch. Thêm bàn tay minh họa vuốt, theo hướng của tượng gần nhất.
+- [x] **Bước 5:** Xuất và xác minh model như Task 4, chạy toàn bộ kiểm tra. Chơi thử ở 390 × 844 và chụp ảnh từng dáng. Commit `feat(phim-truong): the museum round`.
 
 ### Task 6: Nối thành một buổi diễn
 
@@ -284,7 +284,7 @@ export function readCleared(raw: string | null): readonly RoundId[]
 export function buildPassage(engine: AbstractEngine, scene: 'intro' | 'pit' | 'end', look: Appearance | undefined): SetView
 ```
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 ```ts
 it('plays intro, classroom, museum, end', () => { /* thắng cả hai: đúng thứ tự; left giảm sau mỗi vòng, luôn >= 1 */ })
 it('sends the caught and the late to the pit, then back to the same round with 3 layers', () => { /* cả hai status, cả hai vòng */ })
@@ -295,17 +295,17 @@ it('reads broken saves as nothing cleared', () => {
   expect(readCleared('["classroom","lab","classroom"]')).toEqual(['classroom'])
 })
 ```
-- [ ] **Bước 2:** Chạy → FAIL, viết `show.ts`, chạy → PASS.
-- [ ] **Bước 3:** Dựng ba đoạn chuyển, mỗi đoạn tối đa 4 giây, chạm để bỏ qua sau 400 ms: mở màn (đi nhầm cửa, bị tròng đồ ngủ, tự viết số), bể bóng (sàn mở, rơi tõm), kết (cả nhóm nhảy quanh ổ bánh mì). Khi `reduced`, cú rơi thay bằng chuyển mờ.
-- [ ] **Bước 4:** Nối lớp phủ theo `Show`. Gọi `touch.release()` mỗi lần đổi cảnh. Thưởng cộng qua `earnXu` đúng một lần cho mỗi lần qua vòng, kể cả khi thoát ngay sau đó. Thêm test cho hai điều này.
-- [ ] **Bước 5:** Chạy toàn bộ kiểm tra. Commit `feat(phim-truong): the whole show, from the wrong door to the ball pit`.
+- [x] **Bước 2:** Chạy → FAIL, viết `show.ts`, chạy → PASS.
+- [x] **Bước 3:** Dựng ba đoạn chuyển, mỗi đoạn tối đa 4 giây, chạm để bỏ qua sau 400 ms: mở màn (đi nhầm cửa, bị tròng đồ ngủ, tự viết số), bể bóng (sàn mở, rơi tõm), kết (cả nhóm nhảy quanh ổ bánh mì). Khi `reduced`, cú rơi thay bằng chuyển mờ.
+- [x] **Bước 4:** Nối lớp phủ theo `Show`. Gọi `touch.release()` mỗi lần đổi cảnh. Thưởng cộng qua `earnXu` đúng một lần cho mỗi lần qua vòng, kể cả khi thoát ngay sau đó. Thêm test cho hai điều này.
+- [x] **Bước 5:** Chạy toàn bộ kiểm tra. Commit `feat(phim-truong): the whole show, from the wrong door to the ball pit`.
 
 ### Task 7: Kiểm tra cuối
 
-- [ ] **Bước 1:** Chạy `npm test`, `npm run build`, `git diff --check`, `node scripts/verify-forma-models.mjs`; ghi kết quả thật.
-- [ ] **Bước 2:** Chơi hết buổi diễn ở 390 × 844 và 360 × 640, rồi một cỡ máy tính bằng phím. Thử: tắt tiếng, giảm chuyển động, chặn tải GLB, chuyển tab giữa vòng, thoát giữa vòng rồi đi lại ngoài phố.
-- [ ] **Bước 3:** Đo thời gian khung hình p95 ở cả hai vòng, ghi rõ đo trên máy nào.
-- [ ] **Bước 4:** Gửi ảnh và đường dẫn chạy thử cho chủ dự án. Không đẩy lên hay mở PR khi chưa được yêu cầu.
+- [x] **Bước 1:** Chạy `npm test`, `npm run build`, `git diff --check`, `node scripts/verify-forma-models.mjs`; ghi kết quả thật.
+- [x] **Bước 2:** Chơi hết buổi diễn ở 390 × 844 và 360 × 640, rồi một cỡ máy tính bằng phím. Thử: tắt tiếng, giảm chuyển động, chặn tải GLB, chuyển tab giữa vòng, thoát giữa vòng rồi đi lại ngoài phố.
+- [x] **Bước 3:** Đo thời gian khung hình p95 ở cả hai vòng, ghi rõ đo trên máy nào.
+- [x] **Bước 4:** Gửi ảnh và đường dẫn chạy thử cho chủ dự án. Không đẩy lên hay mở PR khi chưa được yêu cầu.
 
 ## Chỗ khác với bản thiết kế
 

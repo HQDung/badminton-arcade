@@ -253,3 +253,16 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
 - Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) chụp từ chính các khối này. Ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) cũng vậy. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
+
+### Phim trường
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 24/12/2026, không dùng nguồn hay giấy phép bên ngoài. Hình khối được khai báo một lần trong `src/games/phim-truong/stage/parts.ts`: trò chơi dựng khối tạm từ đó, còn `node scripts/make-phim-truong-forma.mjs` viết ra nguồn `.forma`, spec `.json` và model `.glb` trong `src/assets/phim-truong/`. Khi thiếu hoặc hỏng một file GLB, khối tạm được giữ nguyên.
+
+| Asset | Tên | Byte GLB | Tam giác |
+| --- | --- | ---: | ---: |
+| Đồ hóa trang, bánh mì, mũ giao hàng, sách | `wardrobe` | 95.332 | 1574 |
+| Thầy giáo, học sinh, bàn, đồng hồ | `classroom` | 249.416 | 4000 |
+| Tượng, bệ, bảo vệ, tranh, cửa ra | `museum` | 399.372 | 6648 |
+| Cửa phim trường, bàn tiệc, ổ bánh mì lớn, khách | `studio` | 152.444 | 2482 |
+
+Âm thanh của phim trường được tổng hợp ngay trong máy (`src/games/phim-truong/sound.ts`), không có file âm thanh.

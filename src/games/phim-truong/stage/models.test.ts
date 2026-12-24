@@ -42,6 +42,18 @@ describe('the show’s Forma models', () => {
     }
   })
 
+  it('leaves alone whatever else hangs on a prop', async () => {
+    const blocks = makeBlocks(scene)
+    const torch = blocks.prop('torch arm', null, modelParts.museum.torchArm, 'torchArm')
+    const [stand] = torch.getChildMeshes()
+    const beam = blocks.geometry.box('beam', 0, 0, 0, 1, 1, 1, blocks.geometry.paint('beam', '#ffffff'))
+    beam.parent = torch
+    await dressProps(blocks, 'museum', () => load('museum'))
+    expect(beam.isDisposed()).toBe(false)
+    expect(stand.isDisposed()).toBe(true)
+    torch.dispose()
+  })
+
   it('keeps the blocks when a model is missing or broken', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const blocks = makeBlocks(scene)

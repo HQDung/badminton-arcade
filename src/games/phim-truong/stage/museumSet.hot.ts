@@ -38,21 +38,21 @@ export function drawMuseum(parts: MuseumParts, state: Museum, seconds: number, r
   const statue = state.statues[near]
   const right = state.pose === statue.pose
   arrow.position.x = matched.position.x = -statue.x
-  arrow.position.y = matched.position.y = 0.32
-  arrow.position.z = matched.position.z = statueZ - 0.4
+  arrow.position.y = matched.position.y = 3.82
+  arrow.position.z = matched.position.z = statueZ - 0.2
   arrow.rotation.z = statue.pose === 'up' ? 0 : statue.pose === 'down' ? Math.PI : statue.pose === 'left' ? -Math.PI / 2 : Math.PI / 2
-  arrow.scaling.setAll(phase === 'away' || reduced ? 1.15 : 1.5 + 0.25 * Math.sin(seconds * 18))
+  arrow.scaling.setAll(phase === 'away' || reduced ? 1.4 : 1.75 + 0.25 * Math.sin(seconds * 18))
   arrow.setEnabled(playing && !right)
   matched.scaling.setAll(1.4)
   matched.setEnabled(playing && right)
 
   // Away he is off the picture; the warning brings his torch and half his nose.
-  const gap = phase === 'look' ? 1.28 : phase === 'warn' ? 1.95 : 3.6
+  const gap = phase === 'look' ? 1.28 : phase === 'warn' ? 1.72 : 3.6
   guard.position.x = ease(guard.position.x, x - gap, phase === 'away' ? 3.5 : 11, delta)
   if (Math.abs(guard.position.x - x) > 6) guard.position.x = x - gap
   guard.position.y = phase === 'away' && !reduced ? 0.05 * Math.abs(Math.sin(seconds * 8)) : 0
-  guard.position.z = -0.75
-  guard.rotation.y = ease(guard.rotation.y, phase === 'away' ? 1.4 : -2.0, 14, delta)
+  guard.position.z = 0.15
+  guard.rotation.y = ease(guard.rotation.y, phase === 'away' ? 1.4 : -1.1, 14, delta)
   parts.guardHead.rotation.y = phase === 'look' && !reduced ? 0.28 * Math.sin(seconds * 5) : 0
   parts.guardHead.rotation.z = ease(parts.guardHead.rotation.z, phase === 'look' ? 0.2 : 0, 10, delta)
   parts.torchArm.rotation.y = phase === 'look' && !reduced ? 0.12 * Math.sin(seconds * 3.4) : 0
@@ -72,7 +72,7 @@ export function drawMuseum(parts: MuseumParts, state: Museum, seconds: number, r
   }
 
   parts.camera.position.x = parts.overhead.position.x = ease(parts.camera.position.x, x - 0.25, 7, delta)
-  parts.overhead.position.y = 4.35
+  parts.overhead.position.y = 5.05
   parts.overhead.position.z = 0.9
   parts.hand.rotation.z = 2 * Math.PI * (1 - state.timeLeft / museumMs)
   parts.marker.position.x = railLength * (0.5 - state.x / hallLength)

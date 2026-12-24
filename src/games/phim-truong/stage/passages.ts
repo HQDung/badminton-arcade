@@ -62,7 +62,7 @@ export function buildPassage(engine: AbstractEngine, id: PassageId, look: Appear
   const { studio, classroom, museum } = modelParts
   const ground = (light: string, dark: string): Block[] => Array.from({ length: 100 }, (_, i) => {
     const [x, z] = [i % 10 - 4.5, Math.floor(i / 10) - 4]
-    return [(i + Math.floor(i / 10)) % 2 ? light : dark, x, -0.05, z, 1, 0.1, 1]
+    return [(i % 10 + Math.floor(i / 10)) % 2 ? light : dark, x, -0.05, z, 1, 0.1, 1]
   })
   const guest = (group: ModelGroup, shape: readonly Block[], x: number, y: number, z: number, beat: number): Guest => {
     const node = blocks.prop(group, null, shape, group)
@@ -106,7 +106,7 @@ export function buildPassage(engine: AbstractEngine, id: PassageId, look: Appear
     blocks.prop('teacher head', teacher.node, classroom.teacherHead, 'teacherHead').position.y = 1.42
     const guard = guest('guard', museum.guard, -1.05, 0, 1.75, 1.7)
     blocks.prop('guard head', guard.node, museum.guardHead, 'guardHead').position.y = 1.42
-    guests = [teacher, guard, standing(0, 1.75, -0.2), standing(1, -1.75, -0.2), standing(2, 0, 2)]
+    guests = [teacher, guard, standing(0, 1.2, -0.75), standing(1, -1.2, -0.75), standing(2, 0, 2)]
     pieces = throwPieces(blocks, 70, false)
     impostor.wear(1, true)
     impostor.root.position.z = -1.1

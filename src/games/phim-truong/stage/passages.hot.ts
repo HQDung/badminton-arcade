@@ -48,7 +48,7 @@ export function drawPit({ impostor, guests, pieces }: PassageParts, t: number, r
   const land = 0.45
   const { root, athlete, hinge } = impostor
   const after = Math.max(0, t - land)
-  root.position.y = t < land ? (reduced ? -0.75 : -0.75 + 5.5 * (1 - (t / land) * (t / land))) : -0.75 - (reduced ? 0 : 0.5 * Math.exp(-3 * after) * Math.sin(after * 9))
+  root.position.y = t < land ? (reduced ? -0.3 : -0.3 + 5.5 * (1 - (t / land) * (t / land))) : -0.3 - (reduced ? 0 : 0.5 * Math.exp(-3 * after) * Math.sin(after * 9))
   hinge.rotation.z = reduced ? 0 : t < land ? 0.7 : 0.16 * Math.sin(after * 4)
   athlete.walk(0, false, 0, t < 1.5 ? 'Statue up' : '')
   impostor.bread.setEnabled(t > 1.2)
