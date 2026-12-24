@@ -44,6 +44,7 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLan
 import type { SafariStage } from './safariStage'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
+import { onFoot } from './safariSim.hot'
 
 
 const orbitPitch = 0.48
@@ -1148,9 +1149,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
   // Longer strides on the island, and a run when something is after the visitor.
   function pace() {
-    if (!island || player.position.x > safariGateX) return 1
-    const { visitor, bag } = island.safari
-    return (visitor.hunted ? 5.2 : 3.6) / walkSpeed * (bag.shoes ? 1.38 : 1)
+    if (!island) return 1
+    return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
   }
 
   let lastExpression = -Infinity

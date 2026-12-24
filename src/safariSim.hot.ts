@@ -3,56 +3,65 @@
 //
 // Nobody is ever hurt. A predator that catches a walker tosses them in the air; at
 // a car it scratches the paint. A car sends the gentle ones flying the same way.
-import { cars, meetReach, type AnimalKind } from './safariKinds'
-import { creekY, groundY, inLava, nearestRoad, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
+import { cars, footPace, meetReach } from './safariKinds'
+import { creekY, groundY, nearestRoad, safariBoomX, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
 import { surfaces } from './safariSurface'
 import { bendTrunk, dropWeight, trunkTip } from './safariSpray.hot'
+import { aim, caught, crash, seated, strike, usual, wearOut } from './safariAttack.hot'
+import { burst, canStand, chance, turnTo, waterY } from './safariTools.hot'
 import type { Animal, CarState, Safari } from './safariSim'
 
-const dry = 0.9 - 2.3
-const high = 26 - 2.3
-const thinks = 95
-const seaLevel = -2.1
-export const walkingRun = 5.2
+export { canStand, chance, waterY }
 
-export function chance(safari: Safari): number {
-  safari.seed = safari.seed * 16807 % 2147483647
-  return safari.seed / 2147483647
+const thinks = 95
+// How fast the visitor goes on foot: longer strides on the island, a run when something
+// is after them, and in running shoes much faster, on the bridge as well. 0: as in the city.
+export function onFoot(safari: Safari, x: number): number {
+  const shod = safari.worn && safari.bag.shoes > 0
+  if (x > safariGateX) return shod && x < safariBoomX ? footPace.shoes : 0
+  return safari.visitor.hunted ? (shod ? footPace.shoesRun : footPace.run) : shod ? footPace.shoes : footPace.walk
 }
-// How high the water stands here: the swamp or the sea.
-export function waterY(x: number, z: number): number {
-  return ((x - safariSwamp.x) / safariSwamp.rx) ** 2 + ((z - safariSwamp.z) / safariSwamp.rz) ** 2 < 1 ? safariSwamp.y : seaLevel
-}
-export function canStand(kind: AnimalKind, x: number, z: number): boolean {
-  if (x > safariGateX - 2) return false
-  if (inLava(x, z)) return false
-  const y = groundY(x, z)
-  if (kind.bank && y > waterY(x, z) + 0.12) return false
-  // Only those of the mountain go up to its very top.
-  return y > (kind.swims ? -3 : dry) && y < (kind.home === 'tuyet' ? high + 8 : high)
-}
-function turnTo(from: number, to: number, most: number): number {
-  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from))
-  return from + Math.max(-most, Math.min(most, d))
+
+
+// Off the roof of a car, to its side: the monkeys hop, a big cat goes flying.
+function letGo(safari: Safari, a: Animal, host: CarState) {
+  host.riders--
+  a.host = null
+  a.x += Math.cos(host.yaw) * 2.4
+  a.z -= Math.sin(host.yaw) * 2.4
+  a.mode = 'flee'
+  a.timer = 2
+  a.jump = 0.6
+  if (!a.kind.fierce) return
+  a.inAir = true
+  a.rise = 4
+  a.fallX = Math.cos(host.yaw) * 4
+  a.fallZ = -Math.sin(host.yaw) * 4
+  a.rear = 0
+  safari.sound('toss')
 }
 
 export function scare(safari: Safari, x: number, z: number, reach: number, fierceFor: number, calm: number, hop: number, puff: number) {
   const { animals } = safari
   for (let i = 0; i < animals.length; i++) {
     const a = animals[i]
-    if (a.mode === 'ride' || Math.hypot(a.x - x, a.z - z) > reach) continue
+    if (Math.hypot(a.x - x, a.z - z) > reach) continue
+    if (a.mode === 'ride') {
+      // A tiger lets go of the roof; the monkeys do not mind.
+      if (a.kind.fierce) {
+        letGo(safari, a, a.host!)
+        a.timer = fierceFor
+        a.cool = calm
+        a.puff = puff
+      }
+      continue
+    }
+    a.move = 0
     a.mode = 'flee'
     a.timer = a.kind.fierce ? fierceFor : 2.4
     if (a.kind.fierce) a.cool = calm
     a.jump = hop
     a.puff = puff
-  }
-}
-
-function burst(safari: Safari, look: 'dust' | 'spark' | 'heart', count: number, x: number, y: number, z: number, wide: number, rise: number, size: number, life: number) {
-  for (let i = 0; i < count; i++) {
-    safari.puff(look, x + (chance(safari) - 0.5) * 0.6, y, z + (chance(safari) - 0.5) * 0.6,
-      (chance(safari) - 0.5) * wide, rise * (0.4 + chance(safari) * 0.8), (chance(safari) - 0.5) * wide, size, life)
   }
 }
 
@@ -80,7 +89,7 @@ function attackCar(safari: Safari, a: Animal, car: CarState, dx: number, dz: num
     a.claw += dt
     if (a.claw < 0.55) return
     a.claw = 0
-    car.scars = Math.min(cars[car.id === 'parked' ? 'jeep' : car.id].armour * 2, car.scars + 1)
+    wearOut(car, 1)
     safari.sound('scratch')
     burst(safari, 'spark', 4, (a.x + car.x) / 2, a.y + 1.1, (a.z + car.z) / 2, 4, 3, 0.08, 0.5)
   }
@@ -222,6 +231,66 @@ function fly(safari: Safari, a: Animal, dt: number) {
 function standing(a: Animal): number {
   const ground = groundY(a.x, a.z)
   return a.kind.swims ? Math.max(ground, waterY(a.x, a.z) - (a.id === 'honghac' ? 0.6 : 0.5)) : ground
+}
+
+// Every so often, in every habitat, one gentle animal comes over by itself: to a walker,
+// or to the side of the road ahead of a car.
+function callOver(safari: Safari, dt: number) {
+  const { visitor, animals } = safari
+  safari.callIn -= dt
+  if (safari.callIn > 0) return
+  safari.callIn = 1.5
+  if (visitor.x > safariGateX - 12 || visitor.inAir) return
+  const { car } = visitor
+  const driven = car !== null && Math.abs(car.speed) > 3
+  let best = -1
+  let near = 36
+  for (let i = 0; i < animals.length; i++) {
+    const a = animals[i]
+    if (a.mode === 'visit') return
+    if (a.kind.fierce || a.kind.run < 1 || a.mode !== 'idle' || a.inAir || a.act > 0 || a.tame > 0 || a.place >= 0) continue
+    const dx = a.x - visitor.x
+    const dz = a.z - visitor.z
+    const d = Math.hypot(dx, dz)
+    if (d < 6 || d >= near || (driven && dx * Math.sin(car.yaw) + dz * Math.cos(car.yaw) < 12)) continue
+    near = d
+    best = i
+  }
+  if (best < 0) return
+  animals[best].mode = 'visit'
+  animals[best].timer = 11
+  safari.callIn = 9 + chance(safari) * 6
+}
+// On its way over. Returns false once it is there, and then does what its kind does.
+const meeting = { x: 0, z: 0 }
+function visit(safari: Safari, a: Animal, car: CarState | null, dx: number, dz: number, d: number): boolean {
+  const speed = car ? Math.abs(car.speed) : 0
+  const room = (car ? 3.6 : 2) + a.kind.size * 0.5
+  if (car && speed > 3) {
+    // Beside the road, where the car will be when it gets there.
+    const sin = Math.sin(car.yaw)
+    const cos = Math.cos(car.yaw)
+    const side = -dx * cos + dz * sin < 0 ? -1 : 1
+    meeting.x = car.x + sin * speed + cos * side * (room + 0.8)
+    meeting.z = car.z + cos * speed - sin * side * (room + 0.8)
+  } else {
+    meeting.x = a.x + dx / d * (d - room)
+    meeting.z = a.z + dz / d * (d - room)
+  }
+  if (d > room + (speed > 3 ? 4 : 0.7)) {
+    if (a.timer < 0 || d > 48) a.mode = 'idle'
+    return a.timer >= 0 && d <= 48
+  }
+  a.mode = 'idle'
+  a.timer = 5
+  a.goalX = a.x
+  a.goalZ = a.z
+  a.tame = 7
+  a.wait = 0
+  a.jump = 0.6
+  burst(safari, 'heart', 4, a.x, a.y + 1.7, a.z, 0.4, 1.1, 0.2, 1.2)
+  safari.sound('love')
+  return false
 }
 
 // Each kind's own trick, done for a visitor who is near. Returns false when it is
@@ -403,14 +472,21 @@ function think(safari: Safari, a: Animal, dt: number) {
     a.yaw = host.yaw + Math.sin(safari.time * 3 + a.index)
     a.phase = safari.time * 9
     a.stride = 0.3
+    if (kind.fierce && a.timer > 0 && host === car) {
+      a.yaw = host.yaw + Math.sin(safari.time * 2) * 0.4
+      a.rear = 0.12 + 0.12 * Math.sin(safari.time * 14)
+      // Swerving shakes it off.
+      if (Math.abs(host.spin) > 0.7) a.timer -= dt * 4
+      a.claw += dt
+      if (a.claw > 0.9) {
+        a.claw = 0
+        wearOut(host, 1)
+        safari.sound('scratch')
+        burst(safari, 'spark', 4, a.x, a.y, a.z, 4, 3, 0.08, 0.5)
+      }
+    }
     if (a.timer > 0 && host === car) return
-    host.riders--
-    a.host = null
-    a.x += Math.cos(host.yaw) * 2.4
-    a.z -= Math.sin(host.yaw) * 2.4
-    a.mode = 'flee'
-    a.timer = 2
-    a.jump = 0.6
+    letGo(safari, a, host)
     return
   }
   if (car && !a.inAir && d < 5) knock(safari, a, car)
@@ -500,6 +576,10 @@ function think(safari: Safari, a: Animal, dt: number) {
       a.goalX = a.x
       a.goalZ = a.z
     }
+  } else if (a.mode === 'visit' && !visitor.inAir && visit(safari, a, car, dx, dz, d)) {
+    gx = meeting.x
+    gz = meeting.z
+    pace = Math.max(3.4, Math.min(7, kind.run * 1.5))
   } else if (kind.trick !== undefined && a.mode !== 'hunt' && perform(safari, a, car, dx, dz, d, dt)) {
     blew = true
     gx = a.goalX
@@ -517,7 +597,21 @@ function think(safari: Safari, a: Animal, dt: number) {
       pace = car ? kind.run * 1.68 : kind.run
       gx = mx
       gz = mz
-      if (a.timer < 0 || d > 34 || Math.hypot(a.x - a.homeX, a.z - a.homeZ) > 100 || mx > safariGateX - 6) {
+      // Busy with an attack of its own, it sees that through.
+      const own = visitor.inAir || mx > safariGateX - 6 ? usual : strike(safari, a, car, dx, dz, d, dt)
+      if (own === seated) return
+      if (own === caught) {
+        pace = 0
+        toss(safari, a, dx, dz, d)
+      } else if (own === crash) {
+        pace = 0
+        attackCar(safari, a, car!, dx, dz, d, dt)
+      } else if (own !== usual) {
+        pace = own
+        gx = aim.x
+        gz = aim.z
+        near = 0.3
+      } else if (a.timer < 0 || d > 34 || Math.hypot(a.x - a.homeX, a.z - a.homeZ) > 100 || mx > safariGateX - 6) {
         a.mode = 'idle'
         a.cool = 8
         a.goalX = a.homeX
@@ -577,6 +671,7 @@ function think(safari: Safari, a: Animal, dt: number) {
     a.timer = 1.6
     a.jump = 0.35
   }
+  if (a.mode !== 'hunt') a.move = 0
   if (!blew) a.spray = 0
   if (kind.trick !== undefined && a.mode !== 'idle') a.act = 0
   a.lift += ((blew ? 1 : 0) - a.lift) * Math.min(1, dt * 5)
@@ -629,6 +724,9 @@ function roll(safari: Safari, car: CarState, dt: number) {
   const { visitor, drive } = safari
   const rules = cars[car.id === 'parked' ? 'jeep' : car.id]
   car.shockIn = Math.max(0, car.shockIn - dt)
+  car.frost = Math.max(0, car.frost - dt)
+  car.yaw += car.whirl * dt
+  car.whirl *= Math.exp(-2.4 * dt)
   if (Math.abs(car.pushX) + Math.abs(car.pushZ) > 0.2) {
     stepOnLand(car, car.pushX * dt, car.pushZ * dt, true)
     const ease = Math.exp(-4.4 * dt)
@@ -699,7 +797,8 @@ function roll(safari: Safari, car: CarState, dt: number) {
     }
     // Mud, snow, stones and water hold it back.
     const under = surfaces[surfaceAt(car.x, car.z)]
-    want *= under.pace
+    want *= under.pace * car.grip
+    car.grip = 1
     car.spin += (turn - car.spin) * Math.min(1, dt * 9)
     car.yaw += car.spin * dt
     car.speed += (want - car.speed) * Math.min(1, dt * 1.8)
@@ -761,6 +860,10 @@ export function stepSafari(safari: Safari, dt: number) {
     }
   }
   visitor.calm = Math.hypot(visitor.x - visitor.lastX, visitor.z - visitor.lastZ) < 0.3 * dt ? visitor.calm + dt : 0
+  // Running shoes kick up dust.
+  if (safari.worn && safari.bag.shoes && !visitor.car && !visitor.inAir && visitor.calm === 0 && chance(safari) < dt * 16) {
+    safari.puff('dust', visitor.x, visitor.y + 0.12, visitor.z, (chance(safari) - 0.5) * 1.2, 0.9, (chance(safari) - 0.5) * 1.2, 0.2, 0.6)
+  }
   visitor.lastX = visitor.x
   visitor.lastZ = visitor.z
   // The volcano smokes for anyone who can see it.
@@ -778,10 +881,11 @@ export function stepSafari(safari: Safari, dt: number) {
     }
   }
   line.length = kept
+  callOver(safari, dt)
   let hunted = false
   for (let i = 0; i < animals.length; i++) {
     think(safari, animals[i], dt)
-    if (animals[i].mode === 'hunt') hunted = true
+    if (animals[i].mode === 'hunt' || (animals[i].mode === 'ride' && animals[i].kind.fierce)) hunted = true
   }
   visitor.hunted = hunted
   for (let i = 0; i < food.length; i++) {

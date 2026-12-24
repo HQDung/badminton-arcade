@@ -7,6 +7,7 @@ export const animalIds = ['voi', 'huou', 'vang', 'dadieu', 'sutu', 'tegiac', 'ha
 export type AnimalId = typeof animalIds[number]
 // What each does by itself when a visitor is near; predators only once fed.
 export type Trick = 'greet' | 'splash' | 'dance' | 'sniff' | 'roll' | 'leap' | 'stand' | 'snow' | 'spit' | 'curl' | 'hide' | 'fan' | 'box' | 'gift' | 'clap' | 'dig'
+export type Attack = 'pack' | 'roof' | 'pounce' | 'snowball' | 'hug' | 'drag' | 'tail' | 'ram'
 export type AnimalKind = {
   count: number
   home: HabitatId
@@ -17,6 +18,8 @@ export type AnimalKind = {
   size: number
   // Hunts visitors, and only ever tosses them in the air.
   fierce?: boolean
+  // A way of its own to go for a visitor, between clawing.
+  attack?: Attack
   // Charges and bumps instead of clawing.
   rams?: boolean
   trick?: Trick
@@ -49,20 +52,20 @@ export const animalKinds: Record<AnimalId, AnimalKind> = {
   huou: kind(8, 'savan', 1.2, 5.5, { shy: 4, size: 1.1, trick: 'greet' }),
   vang: kind(16, 'savan', 1.3, 6.3, { shy: 8, races: true }),
   dadieu: kind(6, 'savan', 1.5, 9.4, { shy: 6, races: true }),
-  sutu: kind(5, 'savan', 1.1, 4.7, { size: 1.15, fierce: true, trick: 'roll' }),
-  tegiac: kind(3, 'savan', 1, 4.9, { size: 1.15, fierce: true, rams: true }),
+  sutu: kind(5, 'savan', 1.1, 4.7, { size: 1.15, fierce: true, attack: 'pack', trick: 'roll' }),
+  tegiac: kind(3, 'savan', 1, 4.9, { size: 1.15, fierce: true, attack: 'ram', rams: true }),
   hama: kind(7, 'dam', 0.7, 2, { size: 1.2, swims: true, trick: 'splash' }),
   honghac: kind(22, 'bien', 0.7, 5, { shy: 7, swims: true, trick: 'dance' }),
-  casau: kind(8, 'dam', 0.6, 4.5, { size: 1.2, fierce: true, swims: true, bank: true }),
+  casau: kind(8, 'dam', 0.6, 4.5, { size: 1.2, fierce: true, attack: 'drag', swims: true, bank: true }),
   khi: kind(14, 'rung', 1.8, 5.6, { shy: 3, rides: true }),
-  ho: kind(4, 'rung', 1.1, 4.8, { size: 1.15, fierce: true, trick: 'roll' }),
+  ho: kind(4, 'rung', 1.1, 4.8, { size: 1.15, fierce: true, attack: 'roof', trick: 'roll' }),
   heovoi: kind(8, 'rung', 0.9, 4, { shy: 7, trick: 'sniff' }),
   gautruc: kind(7, 'rung', 0.6, 2.6, { trick: 'roll' }),
   nai: kind(14, 'hoa', 1.2, 6.5, { shy: 9, trick: 'leap' }),
   canhcut: kind(20, 'tuyet', 0.8, 2.6, { follows: true, trick: 'leap' }),
-  gautrang: kind(4, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, trick: 'snow' }),
+  gautrang: kind(4, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, attack: 'snowball', trick: 'snow' }),
   denui: kind(16, 'tuyet', 1.3, 6, { shy: 9, trick: 'leap' }),
-  gaunau: kind(3, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, trick: 'stand' }),
+  gaunau: kind(3, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, attack: 'hug', trick: 'stand' }),
   lacda: kind(8, 'samac', 1, 4.6, { shy: 3, trick: 'spit' }),
   cay: kind(14, 'samac', 1.2, 4.5, { shy: 6, trick: 'stand' }),
   trau: kind(7, 'dam', 0.8, 3.4, { trick: 'greet' }),
@@ -71,19 +74,21 @@ export const animalKinds: Record<AnimalId, AnimalKind> = {
   vooc: rare(9, 'rung', 1.6, 5.4, { shy: 2, trick: 'gift' }),
   tete: rare(6, 'dem', 0.7, 2, { trick: 'curl' }),
   gaudo: rare(8, 'rung', 0.9, 4, { trick: 'stand' }),
-  hotrang: rare(2, 'tuyet', 1.1, 4.8, { size: 1.2, fierce: true, trick: 'roll' }),
+  hotrang: rare(2, 'tuyet', 1.1, 4.8, { size: 1.2, fierce: true, attack: 'roof', trick: 'roll' }),
   cong: rare(9, 'hoa', 0.8, 3.6, { trick: 'fan' }),
   chuottui: rare(16, 'samac', 1.8, 7, { hops: true, races: true, trick: 'box' }),
   ruabien: rare(7, 'bien', 0.4, 1.2, { swims: true, trick: 'dig' }),
   haicau: rare(9, 'bien', 0.8, 2.6, { swims: true, trick: 'clap' }),
-  rongdat: rare(4, 'lua', 0.8, 4.4, { size: 1.15, fierce: true, trick: 'roll' }),
+  rongdat: rare(4, 'lua', 0.8, 4.4, { size: 1.15, fierce: true, attack: 'tail', trick: 'roll' }),
   ruadat: rare(9, 'lua', 0.3, 0.6, { size: 1.2, trick: 'hide' }),
   okapi: rare(10, 'dem', 1.1, 5.6, { shy: 8, curious: true, trick: 'greet' }),
-  baotuyet: rare(2, 'tuyet', 1.2, 5, { fierce: true, trick: 'roll' }),
+  baotuyet: rare(2, 'tuyet', 1.2, 5, { fierce: true, attack: 'pounce', trick: 'roll' }),
 }
 export const rareIds = ['saola', 'vooc', 'tete', 'gaudo', 'hotrang', 'cong', 'chuottui', 'ruabien', 'haicau', 'rongdat', 'ruadat', 'okapi', 'baotuyet'] as const satisfies readonly AnimalId[]
 // Everyone in the album, the rare ones first.
 export const albumIds: readonly AnimalId[] = [...rareIds, ...animalIds.filter((id) => !animalKinds[id].rare)]
+// Metres a second on foot: walking, chased, and the same in running shoes.
+export const footPace = { walk: 3.6, run: 5.2, shoes: 6.8, shoesRun: 8 }
 // How near a visitor has to come for an animal to go into it.
 export const meetReach = 18
 export const metStorageKey = 'badminton-arcade.safari-met'

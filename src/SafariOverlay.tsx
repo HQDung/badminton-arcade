@@ -43,6 +43,7 @@ const art = {
   zebra: line(<path d="M5 20v-8c0-2 1-3 3-3h5l2-5 4 2 1 3-3.5 1L15 14v6M8.5 9v4M11.5 9v4M8 20v-4h4M16.5 4.5V2.5" />),
   shock: line(<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z" fill="currentColor" />),
   pet: line(<path d="M12 20S4 15 4 9.5A4.2 4.2 0 0 1 12 7.5 4.2 4.2 0 0 1 20 9.5C20 15 12 20 12 20z" />),
+  shoes: line(<path d="M3 7v9.5h18c0-3-2.5-3.6-5-4.4-2.6-.9-3.6-3-4.6-5.1-2 1.6-5.4 1.6-8.4 0zM3 19.5h18M12.5 9.5l-1.8 1M14.2 11.4l-1.6 1.2" />),
   bag: line(<path d="M8.5 9C5 11.5 3.8 14.5 3.8 17c0 3 2.7 4 8.2 4s8.2-1 8.2-4c0-2.5-1.2-5.5-4.7-8M7.5 9h9M9 9L7.3 4.3l2.5 1.2L12 3.8l2.2 1.7 2.5-1.2L15 9" />),
   map: line(<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />),
 }
@@ -88,7 +89,7 @@ export function carNote(safari: Safari, heading: number, last: CarState | null):
 
 type Act = Exclude<keyof typeof art, 'bag'>
 const offerKeys = { yes: 'KeyY', no: 'KeyX' }
-const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', pet: 'KeyQ', map: 'KeyN' }
+const keyOf: Partial<Record<Act, string>> = { getIn: 'KeyE', getOut: 'KeyE', halt: 'Space', drive: 'Space', horn: 'KeyH', fruit: 'KeyF', fish: 'KeyG', zebra: 'KeyT', shock: 'KeyR', pet: 'KeyQ', map: 'KeyN', shoes: 'KeyC' }
 
 // What the visitor can do at this moment, main action first.
 export function safariActs(safari: Safari): Act[] {
@@ -103,19 +104,21 @@ export function safariActs(safari: Safari): Act[] {
     if (nearCar(safari)) acts.push('getIn')
     if (petTarget(safari)) acts.push('pet')
     if (bag.air) acts.push('horn')
+    if (bag.shoes) acts.push('shoes')
   }
   for (const id of ['fruit', 'fish', 'zebra'] as const) if (bag[id]) acts.push(id)
   acts.push('map')
   return acts
 }
 
-// Only what matters at this moment has a button of its own; the rest waits in the bag.
+// Only what matters at this moment has a button of its own, and the running shoes; the
+// rest waits in the bag.
 export function layActs(acts: readonly Act[], hunted: boolean, waiting: boolean): { main: Act | null; now: Act | null; bag: Act[] } {
   const main = acts.find((what) => what === 'getIn' || what === 'getOut') ?? null
   const has = (what: Act) => acts.includes(what)
   const now = hunted && has('shock') && !waiting ? 'shock' : hunted && has('horn') ? 'horn'
     : acts.find((what) => what === 'pet' || what === 'halt' || what === 'drive') ?? null
-  return { main, now, bag: acts.filter((what) => what !== main && what !== now) }
+  return { main, now, bag: acts.filter((what) => what !== main && what !== now && what !== 'shoes') }
 }
 
 // The desk opens by itself once on every arrival, with a ticket or without, on foot or
@@ -151,7 +154,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   // The car that broke down, until the visitor is in another one.
   const last = useRef<CarState | null>(null)
   const roamed = useRef(new Set<number>())
-  const [view, setView] = useState({ acts: '', bag: '', hunted: false, waiting: false, ...noNote, offer: '' as CarState['id'] | '', offerLeft: 0 })
+  const [view, setView] = useState({ acts: '', bag: '', hunted: false, frost: false, worn: true, waiting: false, ...noNote, offer: '' as CarState['id'] | '', offerLeft: 0 })
   const dressed = useRef<Safari | null>(null)
   // Bought before the island was there: they are put in their car once it is.
   const boards = useRef(false)
@@ -217,6 +220,8 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
         acts: active && out ? safariActs(safari).join() : '',
         bag: goodIds.map((id) => safari.bag[id]).join(),
         hunted: active && visitor.hunted,
+        worn: safari.worn,
+        frost: active && (visitor.car?.frost ?? 0) > 0,
         waiting: (visitor.car?.shockIn ?? 0) > 0,
         ...active ? carNote(safari, game?.getCameraHeading() ?? 0, last.current) : noNote,
         offer: (active && safari.offer?.id) || '' as const,
@@ -269,6 +274,10 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     else if (what === 'zebra') setDecoy(safari)
     else if (what === 'shock') shock(safari)
     else if (what === 'pet') pet(safari)
+    else if (what === 'shoes') {
+      safari.worn = !safari.worn
+      setView((now) => ({ ...now, worn: safari.worn }))
+    }
     else {
       setBagOpen(false)
       setMapOpen(true)
@@ -335,7 +344,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   const { main, now, bag: packed } = layActs(acts, view.hunted, view.waiting)
   const button = (what: Act) => (
     <button key={what === 'drive' ? 'halt' : what} type="button" data-act={what}
-      aria-label={left[what] === undefined ? copy[what] : `${copy[what]}, ${left[what]}`} title={copy[what]}
+      aria-label={left[what] === undefined ? copy[what] : `${copy[what]}, ${left[what]}`} title={copy[what]} aria-pressed={what === 'shoes' ? view.worn : undefined}
       disabled={what === 'shock' && view.waiting} onClick={() => { setUsed(used + 1); act(what) }}>
       {art[what]}
       {left[what] !== undefined && <b aria-hidden="true">{left[what]}</b>}
@@ -357,6 +366,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
   }, [taken, onPill])
   return (
     <>
+      {view.frost && <div className="safari-frost" aria-hidden="true" />}
       {view.hunted && <div className="safari-chase" aria-hidden="true" />}
       {atDesk && active && !main && (
         <button id="city-action-pill" className="action-pill gta-prompt safari-pill" type="button" aria-haspopup="dialog" onClick={() => setDeskOpen(true)}>
@@ -373,6 +383,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
             </button>
           )}
           {now && button(now)}
+          {acts.includes('shoes') && button('shoes')}
           <button type="button" data-bag aria-label={copy.bag} title={copy.bag} aria-expanded={bagOpen} onClick={() => setBagOpen(!bagOpen)}>{art.bag}</button>
           {bagOpen && <div className="safari-bag">{packed.map(button)}</div>}
         </div>

@@ -51,6 +51,11 @@ it('shows only what can be done now', () => {
   safari.bag.fruit = 2
   safari.bag.air = 1
   expect(safariActs(safari)).toEqual(['horn', 'fruit', 'map'])
+  // Running shoes always have a button of their own on foot, never in the bag.
+  safari.bag.shoes = 1
+  expect(safariActs(safari)).toEqual(['horn', 'shoes', 'fruit', 'map'])
+  expect(layActs(safariActs(safari), false, false)).toEqual({ main: null, now: null, bag: ['horn', 'fruit', 'map'] })
+  expect(layActs(safariActs(safari), true, false).now).toBe('horn')
   giveRide(safari, 'volt')
   stepIn(safari, safari.own!)
   expect(safariActs(safari)).toEqual(['getOut', 'halt', 'horn', 'shock', 'fruit', 'map'])
