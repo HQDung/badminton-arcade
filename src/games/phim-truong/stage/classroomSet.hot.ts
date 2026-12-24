@@ -55,6 +55,12 @@ export function drawClassroom(parts: ClassroomParts, state: Classroom, seconds: 
   parts.hole.setEnabled(state.status === 'caught' || state.status === 'late')
   stepLoose(impostor.loose, delta)
 
+  // Awake again he is all attention, with the book the wrong way up.
+  if (asleep) parts.slept += delta
+  const groggy = !asleep && parts.slept > 0.5
+  parts.book.setEnabled(groggy && playing)
+  parts.page.setEnabled(groggy)
+
   // Awake, he hides the bubble: it shrinks behind his ear until he nods off again.
   const size = (0.14 + 0.72 * state.bubble) * (asleep ? 1 : 0.5)
   parts.puff = ease(parts.puff, size, 12, delta)

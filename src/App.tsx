@@ -3047,7 +3047,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {chrome.overlay === 'filmSet' && (
       <LazyChunk load={loadPhimTruong} text={text} onDismiss={closeFilmSet}>
-        {(FilmSet) => <FilmSet text={text} reduced={reduced} look={appearance} onReward={earnXu} onClose={closeFilmSet} />}
+        {(FilmSet) => <FilmSet text={text} reduced={reduced} look={appearance} onReward={earnXu} onSound={controller.current!.filmSetSound} onClose={closeFilmSet} />}
       </LazyChunk>
     )}
     </div>)

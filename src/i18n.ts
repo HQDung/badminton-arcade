@@ -918,7 +918,7 @@ const en = {
 
   // --- GTA V shell HUD, map, wheel, and stingers ---------------------------
   filmSet: {
-    game: 'Film studio: hold to sleep, let go when the teacher turns',
+    game: 'Film studio: hold to sleep or sneak on, let go when somebody looks, and swipe or use the arrows to pose like the nearest statue',
     close: 'Leave the film studio',
     left: (count: number) => `${count} contestants left`,
   },

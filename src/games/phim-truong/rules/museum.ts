@@ -40,6 +40,9 @@ export function makeMuseum(seed: number, layers?: number): Museum {
   }
 }
 
+// Posing stops him in his tracks.
 export function strikePose(state: Museum, pose: Pose): void {
-  if (state.status === 'playing' && !state.walking) state.pose = pose
+  if (state.status !== 'playing') return
+  state.walking = false
+  state.pose = pose
 }

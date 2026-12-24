@@ -32,6 +32,7 @@ import type { CemeteryStage } from './cemeteryStage'
 import type { Safari, SafariSound } from './safariSim'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
+import type { FilmSetSound } from './games/phim-truong/sound'
 import type { AudioTimbre, FishingSound } from './games/sunset-catch'
 import { makeCourtAudio, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
@@ -113,6 +114,7 @@ export type GameController = {
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
   setFilmSetOpen: (open: boolean) => void
+  filmSetSound: (event: FilmSetSound | 'unlock') => void
   fishingSound: (event: FishingSound, count?: number, weight?: number, pitch?: number, timbre?: AudioTimbre) => void
   nightSound?: (event: GhostSound) => void
   nightAmbience?: (level: number) => void
@@ -1498,6 +1500,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       filmSetOpen = open
       lobby.stopWalking()
     },
+    filmSetSound: audio.filmSet,
     fishingSound: audio.fishing,
     stingerSound: audio.stinger,
     unlockAudio: audio.unlock,

@@ -1,0 +1,331 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -1.0499999523162842,
+      -0.36000001430511475,
+      -0.6000000238418579
+    ],
+    "max": [
+      60.3650016784668,
+      4.370238780975342,
+      0.6000000238418579
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2482,
+  "materials": [
+    {
+      "name": "studioDoor #5a3348",
+      "color": [
+        0.353,
+        0.2,
+        0.282
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "studioDoor #2a1d28",
+      "color": [
+        0.165,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "studioDoor #26222c",
+      "color": [
+        0.149,
+        0.133,
+        0.173
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "studioDoor #fffdf5",
+      "color": [
+        1,
+        0.992,
+        0.961
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "loaf #c98436",
+      "color": [
+        0.788,
+        0.518,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "loaf #f0c878",
+      "color": [
+        0.941,
+        0.784,
+        0.471
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "loaf #7fae5a",
+      "color": [
+        0.498,
+        0.682,
+        0.353
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "loaf #e5533d",
+      "color": [
+        0.898,
+        0.325,
+        0.239
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "table #fff1dc",
+      "color": [
+        1,
+        0.945,
+        0.863
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "table #e58a5a",
+      "color": [
+        0.898,
+        0.541,
+        0.353
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "table #8a5a36",
+      "color": [
+        0.541,
+        0.353,
+        0.212
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest0 #dfeaf4",
+      "color": [
+        0.875,
+        0.918,
+        0.957
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest0 #7fa9d8",
+      "color": [
+        0.498,
+        0.663,
+        0.847
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest0 #e6b48c",
+      "color": [
+        0.902,
+        0.706,
+        0.549
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest0 #2b2230",
+      "color": [
+        0.169,
+        0.133,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest0 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest0 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest1 #dfeaf4",
+      "color": [
+        0.875,
+        0.918,
+        0.957
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest1 #7fa9d8",
+      "color": [
+        0.498,
+        0.663,
+        0.847
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest1 #b97a52",
+      "color": [
+        0.725,
+        0.478,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest1 #4a2c1e",
+      "color": [
+        0.29,
+        0.173,
+        0.118
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest1 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest1 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest2 #dfeaf4",
+      "color": [
+        0.875,
+        0.918,
+        0.957
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest2 #7fa9d8",
+      "color": [
+        0.498,
+        0.663,
+        0.847
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest2 #efc4a0",
+      "color": [
+        0.937,
+        0.769,
+        0.627
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest2 #8a4b2a",
+      "color": [
+        0.541,
+        0.294,
+        0.165
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest2 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "guest2 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "origin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

@@ -2,14 +2,15 @@
 import type { AudioCore } from '../../audioEngine'
 import type { Classroom } from './rules/classroom'
 import type { Museum } from './rules/museum'
-import type { RoundId } from './rules/show'
+import type { PassageId, RoundId } from './rules/show'
 import type { WatchPhase } from './rules/watch'
 
 export const filmSetSounds = ['chalk', 'chalkStop', 'look', 'drop', 'caught', 'win', 'snore', 'keys', 'steps', 'sneeze', 'pop', 'splash'] as const
 export type FilmSetSound = typeof filmSetSounds[number]
 
 export function createFilmSetPlayer(core: AudioCore) {
-  return function play(event: FilmSetSound): void {
+  return function play(event: FilmSetSound | 'unlock'): void {
+    if (event === 'unlock') return core.unlock()
     const context = core.getContext()
     if (!context || core.isMuted()) return
     const at = context.currentTime
@@ -63,6 +64,14 @@ export function createFilmSetPlayer(core: AudioCore) {
         break
     }
   }
+}
+
+// What is heard in a passage, and how many ms into it: his disguise landing on him,
+// the ball pit, the party.
+export const passageSounds: Record<PassageId, readonly (readonly [at: number, sound: FilmSetSound])[]> = {
+  intro: [[1550, 'pop'], [1800, 'pop'], [2050, 'pop']],
+  pit: [[450, 'splash']],
+  end: [[0, 'win'], [1600, 'pop'], [2100, 'pop']],
 }
 
 // How often each running noise comes, and when in a look a statue sneezes.

@@ -23,6 +23,7 @@ models.push('concert/singer')
 models.push('concert/stage')
 for (const name of ['phong', 'dinh', 'nhai', 'luoi', 'chui', 'den', 'do', 'chuong', 'giay', 'non', 'gieng', 'domdom', 'trang', 'bong', 'em', 'nhang', 'thay', 'ruoc']) models.push('cemetery/' + name)
 for (const name of 'buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau truck vang voi volt'.split(' ')) models.push('safari/' + name)
+for (const name of ['wardrobe', 'classroom', 'museum', 'studio']) models.push('phim-truong/' + name)
 const engine = new NullEngine()
 
 function near(actual, expected, label, tolerance = 0.00001) {

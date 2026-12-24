@@ -1,0 +1,591 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.4300000071525574,
+      -0.5299999713897705,
+      -0.8399999737739563
+    ],
+    "max": [
+      108.36499786376953,
+      1.3899999856948853,
+      0.20999999344348907
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 4000,
+  "materials": [
+    {
+      "name": "desk #c98f55",
+      "color": [
+        0.788,
+        0.561,
+        0.333
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "desk #a8713f",
+      "color": [
+        0.659,
+        0.443,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "desk #6d7f8c",
+      "color": [
+        0.427,
+        0.498,
+        0.549
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #3c4a63",
+      "color": [
+        0.235,
+        0.29,
+        0.388
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #7b4f3a",
+      "color": [
+        0.482,
+        0.31,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #fff8ea",
+      "color": [
+        1,
+        0.973,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #c0392b",
+      "color": [
+        0.753,
+        0.224,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #e2ac84",
+      "color": [
+        0.886,
+        0.675,
+        0.518
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #fffdf5",
+      "color": [
+        1,
+        0.992,
+        0.961
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #ef8354",
+      "color": [
+        0.937,
+        0.514,
+        0.329
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacher #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #e2ac84",
+      "color": [
+        0.886,
+        0.675,
+        0.518
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #8d8a86",
+      "color": [
+        0.553,
+        0.541,
+        0.525
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #fdfdfd",
+      "color": [
+        0.992,
+        0.992,
+        0.992
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #2c2a33",
+      "color": [
+        0.173,
+        0.165,
+        0.2
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #d2946c",
+      "color": [
+        0.824,
+        0.58,
+        0.424
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "teacherHead #a04a3a",
+      "color": [
+        0.627,
+        0.29,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "chalkArm #7b4f3a",
+      "color": [
+        0.482,
+        0.31,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "chalkArm #e2ac84",
+      "color": [
+        0.886,
+        0.675,
+        0.518
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "chalkArm #fffdf2",
+      "color": [
+        1,
+        0.992,
+        0.949
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "clock #7a4a2b",
+      "color": [
+        0.478,
+        0.29,
+        0.169
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "clock #fffdf5",
+      "color": [
+        1,
+        0.992,
+        0.961
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "clock #d0432f",
+      "color": [
+        0.816,
+        0.263,
+        0.184
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "clock #51606b",
+      "color": [
+        0.318,
+        0.376,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil0 #f7f3ea",
+      "color": [
+        0.969,
+        0.953,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil0 #e0523f",
+      "color": [
+        0.878,
+        0.322,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil0 #e6b48c",
+      "color": [
+        0.902,
+        0.706,
+        0.549
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil0 #2b2230",
+      "color": [
+        0.169,
+        0.133,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil0 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil0 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil1 #f7f3ea",
+      "color": [
+        0.969,
+        0.953,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil1 #e0523f",
+      "color": [
+        0.878,
+        0.322,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil1 #b97a52",
+      "color": [
+        0.725,
+        0.478,
+        0.322
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil1 #4a2c1e",
+      "color": [
+        0.29,
+        0.173,
+        0.118
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil1 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil1 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil2 #f7f3ea",
+      "color": [
+        0.969,
+        0.953,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil2 #e0523f",
+      "color": [
+        0.878,
+        0.322,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil2 #d99f77",
+      "color": [
+        0.851,
+        0.624,
+        0.467
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil2 #1f2430",
+      "color": [
+        0.122,
+        0.141,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil2 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil2 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil3 #f7f3ea",
+      "color": [
+        0.969,
+        0.953,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil3 #e0523f",
+      "color": [
+        0.878,
+        0.322,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil3 #c98a63",
+      "color": [
+        0.788,
+        0.541,
+        0.388
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil3 #6b3a22",
+      "color": [
+        0.42,
+        0.227,
+        0.133
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil3 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil3 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil4 #f7f3ea",
+      "color": [
+        0.969,
+        0.953,
+        0.918
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil4 #e0523f",
+      "color": [
+        0.878,
+        0.322,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil4 #efc4a0",
+      "color": [
+        0.937,
+        0.769,
+        0.627
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil4 #2b2230",
+      "color": [
+        0.169,
+        0.133,
+        0.188
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil4 #251d28",
+      "color": [
+        0.145,
+        0.114,
+        0.157
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "pupil4 #b4583f",
+      "color": [
+        0.706,
+        0.345,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "origin": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

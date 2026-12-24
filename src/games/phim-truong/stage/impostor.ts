@@ -1,33 +1,17 @@
 // The baker's delivery boy among the contestants: the player's own figure, with a
 // moustache, a wig and pyjamas over it, and a loaf that will not stay hidden.
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from '../../../athlete'
 import type { Appearance } from '../../../characterAppearance'
 import { disguiseLayers } from '../rules/disguise'
-import type { Block, Blocks } from './blocks'
+import type { Blocks } from './blocks'
+import { modelParts } from './parts'
 
 const hipHeight = 0.9
-const curl = '#e9b93f'
-const stripe = '#7fa9d8'
-const pyjama = '#dfeaf4'
-const pieces: Record<typeof disguiseLayers[number], { at: readonly [number, number, number]; blocks: readonly Block[] }> = {
-  moustache: { at: [0, 0.645, -0.25], blocks: [
-    ['#2a1d18', 0.062, 0, 0, 0.13, 0.05, 0.05, 0.3], ['#2a1d18', -0.062, 0, 0, 0.13, 0.05, 0.05, -0.3],
-    ['#2a1d18', 0.13, 0.035, 0, 0.05, 0.05, 0.045, 0.8], ['#2a1d18', -0.13, 0.035, 0, 0.05, 0.05, 0.045, -0.8],
-  ] },
-  wig: { at: [0, 0.731, -0.038], blocks: [
-    [curl, 0, 0.22, 0.02, 0.5, 0.14, 0.44], [curl, 0.02, 0.32, 0.02, 0.32, 0.1, 0.3],
-    [curl, 0.25, 0.04, 0.05, 0.09, 0.34, 0.32], [curl, -0.25, 0.04, 0.05, 0.09, 0.34, 0.32],
-    [curl, 0.12, 0.155, -0.2, 0.2, 0.08, 0.07], [curl, -0.14, 0.165, -0.2, 0.16, 0.06, 0.07],
-  ] },
-  coat: { at: [0, 0.26, 0], blocks: [
-    [pyjama, 0, 0, 0, 0.62, 0.56, 0.4], [stripe, 0.2, 0, 0, 0.07, 0.565, 0.41], [stripe, -0.2, 0, 0, 0.07, 0.565, 0.41],
-    ['#fff8e6', 0, 0.02, -0.205, 0.24, 0.24, 0.02],
-    // A seven, drawn by hand and in a hurry.
-    ['#d0432f', 0.005, 0.085, -0.22, 0.13, 0.032, 0.012, 0.16], ['#d0432f', 0.012, 0, -0.22, 0.032, 0.17, 0.012, -0.32],
-  ] },
-}
+const places = { moustache: [0, 0.645, -0.25], wig: [0, 0.731, -0.038], coat: [0, 0.26, 0] } as const
 
 export type LoosePiece = { node: TransformNode; worn: TransformNode; up: number; side: number }
 export type Impostor = {
@@ -36,11 +20,13 @@ export type Impostor = {
   hinge: TransformNode
   athlete: ReturnType<typeof makeAthlete>
   loose: readonly LoosePiece[]
-  // Takes off what has dropped, and sends it flying.
-  wear(layers: number): void
+  cap: TransformNode
+  bread: TransformNode
+  // Takes off what has dropped, and sends it flying unless it is done quietly.
+  wear(layers: number, quietly?: boolean): void
 }
 
-export function makeImpostor(scene: Scene, { geometry, prop }: Blocks, look: Appearance | undefined): Impostor {
+export function makeImpostor(scene: Scene, { geometry, prop }: Blocks, look: Appearance | undefined, powdered = false): Impostor {
   const root = new TransformNode('impostor', scene)
   const hinge = new TransformNode('impostor hips', scene)
   hinge.parent = root
@@ -52,27 +38,35 @@ export function makeImpostor(scene: Scene, { geometry, prop }: Blocks, look: App
   athlete.setAppearance(look)
   athlete.racket.setEnabled(false)
   athlete.walk(0, false)
+  if (powdered) {
+    // Flour, by the smell of it.
+    const white = Color3.FromHexString('#f1ece1')
+    for (const material of new Set(body.getChildMeshes().map((mesh) => mesh.material as StandardMaterial | null))) {
+      if (!material?.diffuseColor || material.alpha < 1) continue
+      Color3.LerpToRef(material.diffuseColor, white, 0.72, material.diffuseColor)
+      Color3.LerpToRef(material.emissiveColor, white, 0.12, material.emissiveColor)
+    }
+  }
 
-  const bread = prop('bread', athlete.shoulders, [
-    ['#c98436', 0.13, 0.5, -0.2, 0.11, 0.34, 0.1, 0.35], ['#f0c878', 0.1, 0.5, -0.255, 0.09, 0.03, 0.02, 0.8],
-    ['#f0c878', 0.14, 0.59, -0.255, 0.09, 0.03, 0.02, 0.8],
-  ])
+  const { wardrobe } = modelParts
+  const bread = prop('bread', athlete.shoulders, wardrobe.bread, 'bread')
+  const cap = prop('cap', athlete.shoulders, wardrobe.cap, 'cap')
+  cap.position.fromArray(places.wig)
   const loose = disguiseLayers.map((name, i): LoosePiece => {
-    const { at, blocks } = pieces[name]
-    const worn = prop(name, athlete.shoulders, blocks)
-    worn.position.set(...at)
+    const worn = prop(name, athlete.shoulders, wardrobe[name], name)
+    worn.position.fromArray(places[name])
     // The fox's muzzle sticks out further than a face does.
     if (name === 'moustache' && (!look || look.original)) worn.position.z -= 0.075
-    const node = prop(`loose ${name}`, null, blocks)
+    const node = prop(`loose ${name}`, null, wardrobe[name], name)
     node.setEnabled(false)
     return { node, worn, up: 0, side: i % 2 ? -1 : 1 }
   })
   let wearing: number = disguiseLayers.length
-  function wear(layers: number) {
+  function wear(layers: number, quietly = false) {
     if (layers === wearing) return
     loose.forEach((piece, i) => {
       const on = i >= disguiseLayers.length - layers
-      if (!on && piece.worn.isEnabled()) {
+      if (!on && piece.worn.isEnabled() && !quietly) {
         piece.node.position.copyFrom(piece.worn.getAbsolutePosition())
         piece.node.rotation.setAll(0)
         piece.up = 3.2
@@ -84,5 +78,6 @@ export function makeImpostor(scene: Scene, { geometry, prop }: Blocks, look: App
     wearing = layers
   }
   bread.setEnabled(false)
-  return { root, hinge, athlete, loose, wear }
+  cap.setEnabled(false)
+  return { root, hinge, athlete, loose, cap, bread, wear }
 }

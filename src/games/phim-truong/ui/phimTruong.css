@@ -82,12 +82,12 @@
   transform-origin: 19px 12px;
 }
 
-.film-set-hand[data-press='true'] circle {
+.film-set-hand[data-hint='press'] circle {
   opacity: 1;
   animation: film-set-press 1s ease-out infinite;
 }
 
-.film-set-hand[data-press='false'] {
+.film-set-hand[data-hint='lift'] {
   transform: translateY(-26px) rotate(8deg);
 }
 
@@ -96,7 +96,27 @@
   to { transform: scale(1.9); opacity: 0; }
 }
 
+/* Swipes: the finger goes down on the spot and slides off the way he should pose. */
+.film-set-hand[data-hint='up'] { --slide: 0, -56px; }
+.film-set-hand[data-hint='down'] { --slide: 0, 40px; }
+.film-set-hand[data-hint='left'] { --slide: -64px, 0; }
+.film-set-hand[data-hint='right'] { --slide: 64px, 0; }
+
+.film-set-hand:is([data-hint='up'], [data-hint='down'], [data-hint='left'], [data-hint='right']) {
+  animation: film-set-swipe 700ms ease-in-out infinite;
+}
+
+@keyframes film-set-swipe {
+  0%, 15% { transform: translate(0, 0); opacity: 1; }
+  75% { transform: translate(var(--slide)); opacity: 1; }
+  100% { transform: translate(var(--slide)); opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .film-set-hand { transition: none; }
-  .film-set-hand[data-press='true'] circle { animation: none; }
+  .film-set-hand[data-hint='press'] circle { animation: none; }
+  .film-set-hand:is([data-hint='up'], [data-hint='down'], [data-hint='left'], [data-hint='right']) {
+    transform: translate(var(--slide));
+    animation: none;
+  }
 }

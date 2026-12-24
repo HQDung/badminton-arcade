@@ -858,7 +858,7 @@ export const vi: Copy = {
   endless: endlessVi,
 
   filmSet: {
-    game: 'Phim trường: giữ để ngủ, thả khi thầy quay lại',
+    game: 'Phim trường: giữ để ngủ hoặc rón rén đi, thả khi có người nhìn, vuốt hoặc bấm phím mũi tên để tạo dáng giống bức tượng gần nhất',
     close: 'Rời phim trường',
     left: (count: number) => `Còn ${count} thí sinh`,
   },

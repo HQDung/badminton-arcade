@@ -59,17 +59,16 @@ describe('the museum round', () => {
     }
   })
 
-  it('forgets the pose on the next step, and takes none while walking or after the end', () => {
+  it('forgets the pose on the next step, stops to strike one, and takes none after the end', () => {
     const state = makeMuseum(1)
     strikePose(state, 'up')
     expect(state.pose).toBe('up')
     stepMuseum(state, 16, true)
     expect(state.pose).toBe(null)
     strikePose(state, 'up')
-    expect(state.pose).toBe(null)
-    stepMuseum(state, 16, false)
+    expect(state).toMatchObject({ pose: 'up', walking: false })
     state.status = 'won'
-    strikePose(state, 'up')
-    expect(state.pose).toBe(null)
+    strikePose(state, 'down')
+    expect(state.pose).toBe('up')
   })
 })

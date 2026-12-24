@@ -2,7 +2,10 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeClassroom } from '../rules/classroom'
+import { makeMuseum, poses } from '../rules/museum'
 import { buildClassroomSet } from './classroomSet'
+import { buildMuseumSet } from './museumSet'
+import { buildPassage, passageMs } from './passages'
 import { makeStage, type SetView } from './stage'
 
 let engine: NullEngine
@@ -94,5 +97,77 @@ describe('the classroom set', () => {
     state.bubble = 0.9
     for (let i = 0; i < 60; i++) set.draw(1 + i / 60, false)
     expect(bubble()).toBeGreaterThan(small * 1.4)
+  })
+})
+
+describe('the museum set', () => {
+  it('draws every phase and every end, and leaves nothing behind', () => {
+    const state = makeMuseum(1)
+    const set = buildMuseumSet(engine, state, undefined)
+    let t = 0
+    for (const phase of ['away', 'warn', 'look'] as const) for (const pose of [null, ...poses]) {
+      Object.assign(state, { pose, walking: pose === null, x: state.x + 1 })
+      state.watch.phase = phase
+      set.draw(t += 0.1, false)
+      set.draw(t += 0.1, true)
+    }
+    for (const status of ['won', 'caught', 'late'] as const) {
+      state.status = status
+      set.draw(t += 0.1, false)
+    }
+    set.dispose()
+    expect(engine.scenes).toHaveLength(0)
+  })
+
+  it('brings the guard in only for a look, and points the arrow the way to swipe', () => {
+    const state = makeMuseum(1)
+    const set = buildMuseumSet(engine, state, undefined)
+    const guard = set.scene.getTransformNodeByName('guard')!
+    const arrow = set.scene.getTransformNodeByName('arrow')!
+    let t = 0
+    const settle = () => { for (let i = 0; i < 60; i++) set.draw(t += 1 / 60, false) }
+    const gap = () => Math.abs(guard.position.x + state.x)
+    settle()
+    expect(gap()).toBeGreaterThan(2.2)
+    state.watch.phase = 'warn'
+    settle()
+    const peeking = gap()
+    expect(peeking).toBeLessThan(2.2)
+    state.watch.phase = 'look'
+    settle()
+    expect(gap()).toBeLessThan(peeking)
+    // Screen left is +x.
+    const ways = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] }
+    for (const { x, pose } of state.statues) {
+      state.x = x
+      set.draw(t += 0.01, false)
+      expect(arrow.position.x).toBeCloseTo(-x)
+      expect(-Math.sin(arrow.rotation.z)).toBeCloseTo(ways[pose][0])
+      expect(Math.cos(arrow.rotation.z)).toBeCloseTo(ways[pose][1])
+    }
+  })
+})
+
+describe('the passages', () => {
+  it('last at most four seconds, draw throughout, and leave nothing behind', () => {
+    for (const id of ['intro', 'pit', 'end'] as const) {
+      expect(passageMs[id]).toBeLessThanOrEqual(4000)
+      for (const reduced of [false, true]) {
+        const set = buildPassage(engine, id, undefined)
+        for (let t = 5; t <= 5 + passageMs[id] / 1000; t += 0.05) set.draw(t, reduced)
+        set.dispose()
+        expect(engine.scenes).toHaveLength(0)
+      }
+    }
+  })
+
+  it('has him in full disguise by the end of the first one', () => {
+    const set = buildPassage(engine, 'intro', undefined)
+    const worn = () => ['moustache', 'wig', 'coat'].map((name) => set.scene.getTransformNodeByName(name)!.isEnabled())
+    set.draw(0, false)
+    expect(worn()).toEqual([false, false, false])
+    for (let t = 0; t <= passageMs.intro / 1000; t += 0.05) set.draw(t, false)
+    expect(worn()).toEqual([true, true, true])
+    set.dispose()
   })
 })

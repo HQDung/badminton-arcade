@@ -1,4 +1,5 @@
 import { createAudioCore } from './audioEngine'
+import { createFilmSetPlayer } from './games/phim-truong/sound'
 import { createFishingPlayer, type AudioTimbre, type FishingSound } from './games/sunset-catch'
 import type { GhostSound } from './cemeteryGhosts'
 import type { SafariSound } from './safariSim'
@@ -30,6 +31,7 @@ export type RaceSound =
 export function makeCourtAudio() {
   const core = createAudioCore()
   const fishing = createFishingPlayer(core)
+  const filmSet = createFilmSetPlayer(core)
 
   let music: { gain: GainNode; filter: BiquadFilterNode; low: OscillatorNode; fifth: OscillatorNode } | undefined
   let musicLevel = 0
@@ -89,6 +91,7 @@ export function makeCourtAudio() {
     fishing(event: FishingSound, count = 0, weight = 0.5, voicePitch = 1, timbre: AudioTimbre = 'bright') {
       fishing(event, count, weight, voicePitch, timbre)
     },
+    filmSet,
     safari(event: SafariSound) {
       const context = core.getContext()
       if (!context || core.isMuted() || context.state !== 'running') return

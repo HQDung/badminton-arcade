@@ -19,6 +19,9 @@ for _name in ("phong", "dinh", "nhai", "luoi", "chui", "den", "do", "chuong", "g
 # Written by scripts/make-safari-forma.mjs.
 for _name in "buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau truck vang voi volt".split():
     MODELS.append(("safari", _name))
+# Written by scripts/make-phim-truong-forma.mjs.
+for _name in "wardrobe classroom museum studio".split():
+    MODELS.append(("phim-truong", _name))
 
 
 def export(output: Path):

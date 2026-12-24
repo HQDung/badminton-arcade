@@ -1,38 +1,51 @@
-// Blocks for the sets: everything that moves as one is merged by colour, so a
-// whole prop costs a draw call or two.
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+// Props for the sets. The colours sit in the corners, so a prop is one mesh and
+// everything shares one material; a Forma model takes the blocks' place later.
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from '../../../geometry'
-
-// Place, size, and a lean around z where a block is not level.
-export type Block = readonly [hex: string, x: number, y: number, z: number, w: number, h: number, d: number, lean?: number]
+import type { Shape } from '../../../safariParts'
+import type { Block, ModelGroup } from './parts'
 
 export function makeBlocks(scene: Scene) {
   const geometry = makeGeometry(scene)
-  const paints = new Map<string, StandardMaterial>()
-  function paint(hex: string) {
-    let material = paints.get(hex)
-    if (!material) paints.set(hex, material = geometry.paint(`set ${hex}`, hex, 0.12))
-    return material
-  }
-  function prop(name: string, parent: TransformNode | null, blocks: readonly Block[]): TransformNode {
+  const material = geometry.paint('set', '#ffffff', 0.12)
+  const props = new Map<string, TransformNode[]>()
+
+  function prop(name: string, parent: TransformNode | null, blocks: readonly Block[], model?: ModelGroup): TransformNode {
     const node = new TransformNode(name, scene)
-    const byColour = new Map<string, Mesh[]>()
-    for (const [hex, x, y, z, w, h, d, lean = 0] of blocks) {
-      const mesh = geometry.box(name, x, y, z, w, h, d, paint(hex))
+    const meshes = blocks.map(([hex, x, y, z, w, h, d, lean = 0]) => {
+      const mesh = geometry.box(name, x, y, z, w, h, d, material)
       mesh.rotation.z = lean
-      byColour.set(hex, [...byColour.get(hex) ?? [], mesh])
-    }
-    for (const meshes of byColour.values()) {
-      const mesh = meshes.length === 1 ? meshes[0] : Mesh.MergeMeshes(meshes, true)!
-      mesh.parent = node
-      mesh.isPickable = false
-    }
+      const { r, g, b } = Color3.FromHexString(hex)
+      mesh.setVerticesData(VertexBuffer.ColorKind, Array.from({ length: mesh.getTotalVertices() }, () => [r, g, b, 1]).flat())
+      return mesh
+    })
+    const mesh = meshes.length === 1 ? meshes[0] : Mesh.MergeMeshes(meshes, true)!
+    mesh.name = name
+    mesh.parent = node
+    mesh.isPickable = false
     node.parent = parent
+    if (model) props.set(model, [...props.get(model) ?? [], node])
     return node
   }
-  return { geometry, paint, prop }
+
+  function dress(model: string, { positions, normals, colors, indices }: Shape) {
+    const data = new VertexData()
+    Object.assign(data, { positions, normals, colors, indices })
+    for (const node of props.get(model) ?? []) {
+      if (node.isDisposed()) continue
+      const mesh = new Mesh(node.name, scene)
+      data.applyToMesh(mesh)
+      mesh.material = material
+      mesh.isPickable = false
+      for (const child of node.getChildMeshes(true)) child.dispose()
+      mesh.parent = node
+    }
+  }
+  return { scene, geometry, prop, dress }
 }
 export type Blocks = ReturnType<typeof makeBlocks>

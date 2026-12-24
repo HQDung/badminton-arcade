@@ -415,9 +415,20 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     shoulders.rotation.set(0, lateral * -0.45, lateral * -0.21)
     const swing = moving ? Math.cos(stride) : 0
     if (foxTail) foxTail.rotation.y = 0.11 + swing * 0.18
-    offArm.rotation.x = swing * 0.5
+    offArm.rotation.set(swing * 0.5, 0, 0)
+    if (action === 'Statue down') shoulders.rotation.x = -1.15
     locateShoulder()
     wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.15, -0.34, swing * 0.13 - 0.05)
+    if (action === 'Statue up') {
+      offArm.rotation.x = 2.6
+      wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.1, 0.5, -0.02)
+    } else if (action === 'Statue left') {
+      offArm.rotation.z = -1.2
+      wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.51, 0.04, -0.05)
+    } else if (action === 'Statue right') {
+      offArm.rotation.z = -0.7
+      wristGoal.copyFrom(shoulder).addInPlaceFromFloats(0.42, -0.2, -0.1)
+    }
     const reachOut = Math.sin(Math.min(1,time/.65)*Math.PI)
     if(action==='Punch') wristGoal.addInPlaceFromFloats(0,.36*reachOut,-.62*reachOut)
     if(action==='Slap') wristGoal.addInPlaceFromFloats(.58*Math.sin(time*9)*reachOut,.44*reachOut,-.45*reachOut)
@@ -437,7 +448,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       raisedFinger.position.copyFrom(wrist.position).addInPlaceFromFloats(0,.11,0)
     }
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
-      const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : 0
+      const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : action === 'Statue right' && side === 1 ? 0.42 : 0
       const strideOffset = side * swing * 0.26
       foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
