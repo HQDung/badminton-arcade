@@ -41,7 +41,7 @@ export type AnimalKind = {
   // Sprays water, which washes a car clean.
   sprays?: boolean
 }
-const herd = (count: number) => Math.round(count * 1.35)
+const herd = (count: number) => Math.round(count * 1.05)
 const kind = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind> = {}): AnimalKind =>
   ({ count: herd(count), home, walk, run, shy: 0, size: 1, ...more })
 const rare = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind>): AnimalKind =>

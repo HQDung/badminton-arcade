@@ -286,7 +286,8 @@ function visit(safari: Safari, a: Animal, car: CarState | null, dx: number, dz: 
   a.goalX = a.x
   a.goalZ = a.z
   a.tame = 7
-  a.wait = 0
+  // One with a gift has to find the next first.
+  if (a.kind.trick !== 'gift') a.wait = 0
   a.jump = 0.6
   burst(safari, 'heart', 4, a.x, a.y + 1.7, a.z, 0.4, 1.1, 0.2, 1.2)
   safari.sound('love')
