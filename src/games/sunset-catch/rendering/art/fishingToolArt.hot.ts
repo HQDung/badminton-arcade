@@ -1198,4 +1198,3 @@ export function drawPinPlant(ctx: CanvasRenderingContext2D, run: FishingRun, sur
   ctx.fillText(pinSecLabels[sec], x, y + 1)
   ctx.restore()
 }
-

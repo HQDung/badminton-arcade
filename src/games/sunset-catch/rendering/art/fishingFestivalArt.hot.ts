@@ -391,4 +391,3 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
     } else if (airborneCrane) paintCrane(ctx, rodX + arc * 218, rodY * scale - lift, scale)
   }
 }
-
