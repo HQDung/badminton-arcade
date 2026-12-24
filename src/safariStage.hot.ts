@@ -87,7 +87,7 @@ export function stepWeather(count: number, x: number, y: number, z: number, time
     // They shrink away at the end instead of blinking out.
     const size = row >= 0 ? Math.min(1, flake[p + 3] * 2.5) : 0
     if (size) place(flakeMatrices, i * 16, flake[p], flake[p + 1], flake[p + 2], weatherTable[row + 3] * size, weatherTable[row + 4] * size, weatherTable[row + 5] * size)
-    else place(flakeMatrices, i * 16, 0, -99, 0, 0, 0, 0)
+    else if (flakeMatrices[i * 16 + 13] !== -99) place(flakeMatrices, i * 16, 0, -99, 0, 0, 0, 0)
   }
   return painted
 }
@@ -268,9 +268,13 @@ function inTheWay(a: Animal, herd: Herd, eye: Vector3, x: number, y: number, z: 
   return a.y + herd.tall * herd.size > eye.y + (y + 0.3 - eye.y) * Math.max(0, along) - 0.4
 }
 
-// The visitor stands at x, y, z; the camera looks from `eye`.
-export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3, eyeX: number, y: number, eyeZ: number, reach: number) {
+// The visitor stands at x, y, z; the camera looks from `eye`, turned by `yaw`, and sees
+// `wide` metres to each side for every metre ahead. What it cannot see is left out.
+export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3, eyeX: number, y: number, eyeZ: number, reach: number, yaw: number, wide: number) {
   const { animals, cars, time } = safari
+  const sin = Math.sin(yaw)
+  const cos = Math.cos(yaw)
+  const spare = 7 + wide * Math.max(0, eye.y - y)
   let shadows = 0
   let marks = 0
   for (let h = 0; h < herds.length; h++) {
@@ -282,6 +286,8 @@ export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3
       const a = animals[i]
       const d = Math.hypot(a.x - eyeX, a.z - eyeZ)
       if (d > reach) continue
+      const ahead = (eye.x - a.x) * sin + (eye.z - a.z) * cos
+      if (ahead < -spare || Math.abs((a.x - eye.x) * cos - (a.z - eye.z) * sin) > Math.max(0, ahead) * wide + spare) continue
       if (glass && g < glassMost && d < 20 && a.mode !== 'hunt' && inTheWay(a, herd, eye, eyeX, y, eyeZ)) writeAnimal(a, glass, g++, time)
       else writeAnimal(a, herd, n++, time)
       if (d < 60 && shadows < shadowMost && a.mode !== 'ride') writeShadow(shadows++, a.x, a.z, herd.wide * herd.size, herd.wide * herd.size * 1.7, a.yaw)

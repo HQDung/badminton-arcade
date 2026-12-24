@@ -255,7 +255,8 @@ const bankClimb = 0.23
 // How deep a car wades where the road crosses a creek.
 const fordDeep = 0.32
 
-function build(): Land {
+// Stops for breath at every `yield`, so the work can be spread over many frames.
+function* build(): Generator<undefined, Land> {
   const cols = 312
   const rows = 206
   const width = cols + 1
@@ -282,7 +283,7 @@ function build(): Land {
   const rawAt = (p: LandPoint) => raw((p.x - safariMiddleX) / size, (p.z - safariMiddleZ) / size)
 
   // Every creek runs down all the way, to the lake or the sea.
-  const brooks = creeks.map((creek, i) => {
+  const brookOf = (creek: typeof creeks[number], i: number) => {
     let water = 99
     const mouth = i ? 0.24 : lake.y
     const points = trace(creek, false, 2)
@@ -305,11 +306,14 @@ function build(): Land {
         ax: (points[b].x - points[a].x) / long, az: (points[b].z - points[a].z) / long, slope: (calm[b] - calm[a]) / long,
       }
     })
-  })
+  }
+  const brooks: Stream[][] = []
+  for (const [i, creek] of creeks.entries()) { brooks.push(brookOf(creek, i)); yield }
   const brook = brooks.flat()
   // The road follows the land, up and down, wades where it is wet, and is only evened
   // out as far as a car can climb it with ease.
   const line = trace(loop, true, 2)
+  yield
   const steep = line.map((p) => {
     const swampy = inSwamp(p.x, p.z)
     let y = Math.max(1.5, rawAt(p))
@@ -337,6 +341,7 @@ function build(): Land {
   const gentle = even(eases(cut.map((y, i) => mix(y, fill[i], 0.5 * (1 - coveAt(line[i].x, line[i].z)))), -1), 4)
   // Where it meets a creek it goes down one bank, through the water and up the other.
   for (const stream of brooks) {
+    yield
     const far = line.map((p) => {
       const at = nearest(stream, p.x, p.z)
       return { at, d: Math.hypot(stream[at].x - p.x, stream[at].z - p.z) }
@@ -355,6 +360,7 @@ function build(): Land {
       }
     })
   }
+  yield
   const road = line.map((p, i) => ({ ...p, y: gentle[i] }))
   const around = Math.round(9 * Math.sqrt(size))
 
@@ -371,6 +377,7 @@ function build(): Land {
   const tracks = [...road, ...way]
   const roadNear = lookup(tracks)
   const brookNear = lookup(brook)
+  yield
   const heights = new Float32Array(width * (rows + 1))
   const colors = new Float32Array(width * (rows + 1) * 3)
   const soil = plan.map(({ color }) => rgb(color))
@@ -379,6 +386,7 @@ function build(): Land {
   const c = [0, 0, 0]
   const blend = (to: readonly number[], k: number) => { for (let q = 0; q < 3; q++) c[q] = mix(c[q], to[q], k) }
   for (let j = 0; j <= rows; j++) {
+    yield
     for (let i = 0; i <= cols; i++) {
       const q = j * width + i
       const wx = x0 + i * cell
@@ -477,6 +485,7 @@ function build(): Land {
     const data = new Float32Array(count * 6)
     let n = 0
     for (let t = 0; t < count * 12 && n < count; t++) {
+      if (t % 100 === 0) yield
       const angle = random() * 2 * Math.PI
       const far = Math.sqrt(random()) * 78 * size
       const x = middle.x + Math.cos(angle) * far
@@ -498,7 +507,26 @@ function build(): Land {
 export const lionRock = toWorld(62, 8)
 
 let made: Land | undefined
-export const safariLand = (): Land => made ?? build()
+let ready = false
+let laying: Generator<undefined, Land> | undefined
+let busy = false
+// Does the next small piece of work on the land. Returns whether all of it is there.
+export function layLand(): boolean {
+  if (ready || busy) return ready
+  laying ??= build()
+  busy = true
+  try {
+    ready = laying.next().done === true
+  } finally {
+    busy = false
+  }
+  return ready
+}
+// Whoever needs the land before then gets the rest of it at once.
+export function safariLand(): Land {
+  if (!ready && !busy) while (!layLand());
+  return made!
+}
 
 export const nearestRoad = (x: number, z: number): number => nearest(safariLand().road, x, z)
 function nearest(road: readonly LandPoint[], x: number, z: number): number {

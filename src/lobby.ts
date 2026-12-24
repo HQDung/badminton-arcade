@@ -301,7 +301,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let raceAudioFn: ((event: RaceSound, param?: number) => void) | undefined
   let raceRollFn: ((speed: number, active: boolean, finalStretch: boolean) => void) | undefined
   let atSinglesGate = false
-  // The safari island, built the first time the visitor walks west.
+  // The safari island, built in the background once the city stands.
   let island: SafariStage | undefined
   let islandAsked = false
   let reachWide = 1
@@ -476,6 +476,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // The shaders for see-through scenery are built then too, before anyone walks
     // behind a building, and again for whatever the decorations bring.
     const loadDecorations = () => {
+      askIsland()
       void warmGhosts(scene).catch(reportArchitectureError)
       void built.loadDecorations().then(() => {
         if (disposed) return
@@ -1045,27 +1046,43 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     return true
   }
 
+  // Gets the island ready long before anyone can run there: as soon as the city
+  // stands, a few milliseconds in each frame, then its shaders and its models.
+  function askIsland() {
+    if (islandAsked || !walkway || disposed || scene.isDisposed) return
+    islandAsked = true
+    const { oceanMat } = walkway
+    // A share of what a frame takes on this device, so slow ones get there in time too,
+    // and more of it once the visitor is on the way.
+    const pause = async () => {
+      const asked = performance.now()
+      await new Promise((resolve) => { window.setTimeout(resolve, 12) })
+      if (disposed || scene.isDisposed) return null
+      return clamp((performance.now() - asked) * (player.position.x < -40 ? 1.5 : 0.5), 6, 60)
+    }
+    void import('./safariStage').then(async ({ raiseSafariStage }) => {
+      const stage = await raiseSafariStage([scene, paint, oceanMat, architectureChanged], pause)
+      if (!stage) return
+      island = stage
+      island.setLite(lite)
+      island.setStill(reduceShipMotion)
+      dirty = true
+      await stage.warm()
+      const { dressSafari } = await import('./safariModels')
+      if (await pause() !== null) await dressSafari(scene, stage)
+    }).catch((error) => {
+      // Whatever is there by then stays; without an island it is tried again.
+      if (!island) window.setTimeout(() => { islandAsked = false }, 5000)
+      reportArchitectureError(error)
+    })
+  }
+
   // Runs after it: the island takes its own step, then puts the visitor where a
   // car or a tumble has taken them.
   function stepIsland(riding: boolean, now: number) {
     const { x } = player.position
     if (!open || !walkway) return
-    if (x < -70 && !islandAsked) {
-      islandAsked = true
-      const { oceanMat } = walkway
-      void import('./safariStage').then(({ buildSafariStage }) => {
-        if (disposed || scene.isDisposed) return
-        island = buildSafariStage(scene, paint, oceanMat, architectureChanged)
-        island.setLite(lite)
-        island.setStill(reduceShipMotion)
-        dirty = true
-        void import('./safariModels').then(({ dressSafari }) => { if (island && !disposed) return dressSafari(scene, island) }).catch(reportArchitectureError)
-        void island.warm().catch(reportArchitectureError)
-      }).catch((error) => {
-        window.setTimeout(() => { islandAsked = false }, 5000)
-        reportArchitectureError(error)
-      })
-    }
+    if (x < -70) askIsland()
     if (!island) return
     const { safari } = island
     const { visitor } = safari
@@ -1075,7 +1092,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       visitor.z = player.position.z
       visitor.yaw = player.rotation.y + Math.PI
     }
-    if (island.step(player.position.x, player.position.y, player.position.z, camera.position, nightLevel, raceActive ? 0 : frameDt)) dirty = true
+    if (island.step(player.position.x, player.position.y, player.position.z, camera.position, nightLevel, raceActive ? 0 : frameDt,
+      camera.rotation.y, Math.tan(camera.fov / 2) * engine.getAspectRatio(camera))) dirty = true
     const carried = visitor.car !== null || visitor.inAir
     if (carried || riding) {
       const seat = visitor.car ? 0.72 : 0

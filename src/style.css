@@ -4048,27 +4048,37 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   position: absolute; z-index: 9; left: max(12px, var(--safe-left, 0px)); top: calc(max(12px, var(--safe-top)) + 136px);
   display: grid; justify-items: start; gap: 8px; pointer-events: none;
 }
-/* Another car on the way: swap, or not. */
-.safari-offer {
-  display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 8px; border-radius: 16px; border: 1px solid #ffffff38; background: #1a2a22f0; color: #fff6df;
-  pointer-events: auto; animation: safari-offer 0.22s ease-out;
+/* The visitor's car, and another one on the way: swap, or not. */
+.safari-car {
+  position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 3px 0 6px; border-radius: 12px; border: 1px solid #ffffff38; background: #1a2a22e0; color: #fff6df;
+  pointer-events: auto; animation: safari-car-in 0.22s ease-out;
 }
-.safari-offer img { width: 58px; height: 36px; object-fit: contain; }
+.safari-car img { width: 38px; height: 24px; object-fit: contain; }
 /* The parked jeeps are green. */
-.safari-offer img[data-parked] { filter: hue-rotate(48deg) saturate(0.45); }
-.safari-offer > span { display: grid; gap: 6px; }
-.safari-offer strong { font: 800 14px/1 var(--font-display); white-space: nowrap; }
-.safari-offer-left { display: flex; gap: 2px; }
-.safari-offer-left i { width: 11px; height: 5px; border-radius: 2px; background: #ffffff2b; }
-.safari-offer-left i[data-on="true"] { background: #8fdc6a; }
-.arcade .safari-offer button {
-  position: relative; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: #ffffff1f; color: #fff6df; touch-action: manipulation;
+.safari-car img[data-parked] { filter: hue-rotate(48deg) saturate(0.45); }
+/* How whole it is, as a small gauge on end. */
+.safari-car-left { display: flex; flex-direction: column-reverse; gap: 1.5px; }
+.safari-car-left i { width: 8px; height: 3px; border-radius: 1px; background: #ffffff2b; }
+.safari-car-left i[data-on="true"] { background: #8fdc6a; }
+.arcade .safari-car button {
+  position: relative; width: 34px; height: 28px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: #ffffff1f; color: #fff6df; touch-action: manipulation;
 }
-.arcade .safari-offer button[data-yes] { background: #ffdc79; color: #2a1c08; }
-.arcade .safari-offer button:active { transform: scale(0.94); }
-.safari-offer kbd { position: absolute; left: 5px; bottom: 3px; font: 700 10px/1 ui-monospace, monospace; opacity: 0.7; }
-@keyframes safari-offer { from { opacity: 0; translate: -14px 0; } }
-.arcade[data-reduced="true"] .safari-offer { animation: none; }
+/* Small to look at, still 40 by 44 for a thumb. */
+.arcade .safari-car button::before { content: ''; position: absolute; inset: -8px -3px; }
+.arcade .safari-car button[data-yes] { background: #ffdc79; color: #2a1c08; }
+.arcade .safari-car button:active { transform: scale(0.94); }
+.safari-car kbd { position: absolute; left: 3px; bottom: 2px; font: 700 8px/1 ui-monospace, monospace; opacity: 0.7; }
+@keyframes safari-car-in { from { opacity: 0; translate: -14px 0; } }
+.arcade[data-reduced="true"] .safari-car { animation: none; }
+.safari-car b { display: flex; align-items: center; gap: 4px; padding-right: 5px; font: 800 12px/1 ui-monospace, monospace; color: #ffdc79; }
+.safari-car b svg { width: 16px; height: 16px; transition: rotate 0.2s linear; }
+.safari-car button svg { max-width: 20px; max-height: 20px; }
+.safari-car[data-left="1"] > img + .safari-car-left i[data-on="true"], .safari-car[data-left="2"] > img + .safari-car-left i[data-on="true"] { background: #ffb338; }
+.safari-car button ~ .safari-car-left i[data-on="true"] { background: #8fdc6a !important; }
+.safari-car[data-state="broken"] { border-color: #ff6b57; }
+.safari-car[data-state="broken"] b svg { width: 20px; height: 20px; }
+.safari-car[data-state="broken"] i { background: #ff6b57; }
+.safari-car[data-state="broken"] img { filter: grayscale(0.7) brightness(0.8); }
 /* The animal just met. */
 .safari-found {
   display: flex; align-items: center; gap: 8px;
@@ -4080,34 +4090,25 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 @keyframes safari-found { 0%, 100% { opacity: 0; translate: -14px 0; } 10%, 88% { opacity: 1; translate: 0 0; } }
 .arcade[data-reduced="true"] .safari-found { animation: none; }
 
-/* Safari: how whole the car is, above the joystick, and where to have it mended. */
-.safari-health {
-  position: absolute; z-index: 9; left: max(14px, var(--safe-left, 0px)); bottom: calc(max(14px, var(--safe-bottom)) + 120px);
-  display: grid; grid-template-columns: 26px 62px; align-items: center; gap: 4px 8px; padding: 7px 10px; border-radius: 14px; border: 1px solid #ffffff38;
-  background: #1a2a22e0; color: #fff6df; pointer-events: none;
-}
-.safari-health span { display: flex; gap: 3px; }
-.safari-health i { flex: 1; height: 9px; border-radius: 3px; background: #ffffff2b; }
-.safari-health i[data-on="true"] { background: #8fdc6a; }
-.safari-health[data-left="2"] i[data-on="true"], .safari-health[data-left="1"] i[data-on="true"] { background: #ffb338; }
-.safari-health[data-left="0"] { border-color: #ff6b57; color: #ffb3a6; }
-.safari-health[data-left="0"] i { background: #ff6b57; animation: safari-chase 0.5s ease-in-out infinite alternate; }
-.safari-health b { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; color: #ffdc79; }
-.safari-health b svg:last-child { transition: rotate 0.2s linear; }
-.arcade[data-reduced="true"] .safari-health i { animation: none; }
-
-/* Safari: picture buttons by the thumb, above the action button and clear of the joystick. */
+/* Safari: one short row by the thumb, clear of the joystick. The bag opens over it. */
 .safari-acts {
   position: absolute; z-index: 9; pointer-events: none;
-  right: max(12px, var(--safe-right, 0px)); bottom: calc(max(14px, var(--safe-bottom)) + 100px);
-  display: flex; flex-flow: row-reverse wrap-reverse; justify-content: flex-start; gap: 8px; width: 172px;
+  right: max(12px, var(--safe-right, 0px)); bottom: max(50px, calc(var(--safe-bottom) + 46px));
+  display: flex; flex-direction: row-reverse; gap: 8px;
 }
+.safari-bag { position: absolute; right: 0; bottom: 60px; display: flex; flex-flow: row-reverse wrap-reverse; gap: 8px; width: 172px; animation: safari-bag 0.14s ease-out; }
+/* On a low screen in one line, or it would reach the buttons above. */
+@media (max-height: 480px) { .safari-bag { flex-flow: row-reverse; width: auto; } }
+@keyframes safari-bag { from { opacity: 0; translate: 0 8px; } }
+.arcade[data-reduced="true"] .safari-bag { animation: none; }
 .arcade .safari-acts button {
   position: relative; width: 52px; height: 52px; padding: 0; pointer-events: auto; display: grid; place-items: center;
   border: 1px solid #ffffff38; border-radius: 14px; background: #1a2a22e0; color: #fff6df; touch-action: manipulation;
 }
 .safari-pill { pointer-events: auto; }
-.safari-pill svg { width: 28px; height: 28px; }
+.arcade .safari-acts button[data-main] { width: 60px; border-color: #ffdc79; }
+.arcade .safari-acts button[data-urgent] { background: #ffdc79; color: #2a1c08; }
+.arcade .safari-acts button[aria-expanded="true"] { background: #fff6df; color: #1a2a22; }
 .arcade .safari-acts button[data-act="pet"] { color: #ff9db0; }
 .arcade .safari-acts button[data-act="shock"] { color: #7fe3ff; }
 .arcade .safari-acts button:active { transform: scale(0.94); }

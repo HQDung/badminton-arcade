@@ -70,8 +70,16 @@ export const grainUvs = (positions: readonly number[]) => {
   return uvs
 }
 
+// Shapes that take long are made a piece at a time: `undefined` is only a pause.
+type Pieces = Generator<MappedShape | undefined, void>
+const all = (pieces: Pieces) => [...pieces].filter((shape) => shape !== undefined)
+export const roadShapes = () => all(roadPieces())
+export const creekShapes = () => all(creekPieces())
+export const swampShape = () => all(swampPieces())[0]
+export const creekStones = () => all(stonePieces())[0]
+
 // The road in stretches, so only those in view are drawn.
-export function roadShapes(): MappedShape[] {
+export function* roadPieces(): Pieces {
   const { road, colors, cols, x0, z0, cell, cellZ } = safariLand()
   const line = finer(road)
   const n = line.length
@@ -88,7 +96,7 @@ export function roadShapes(): MappedShape[] {
     }
     return out
   })
-  const shapes: MappedShape[] = []
+  yield
   const long = 60
   const place = (i: number, off: number) => {
     const a = line[(i + n - 1) % n]
@@ -133,9 +141,8 @@ export function roadShapes(): MappedShape[] {
       }
     }
     for (let s = 0; s < count; s++) dress(shape, from + s)
-    shapes.push({ ...shape, uvs: grainUvs(shape.positions) })
+    yield { ...shape, uvs: grainUvs(shape.positions) }
   }
-  return shapes
 
   function dress(shape: Shape, i: number) {
     const { id } = surfaces[under[i % n]] as { id: SurfaceId }
@@ -202,14 +209,15 @@ const sheet = 1.1
 
 // A sheet of water over a grid, drawn only where the land is under it. It turns clear
 // towards its shore and pale with foam along it.
-function water(shape: MappedShape, step: number, x0: number, z0: number, x1: number, z1: number,
-  at: (x: number, z: number) => { y: number; u: number; v: number; fade: number } | null, shore: Rgb, middle: Rgb, froth: number) {
+function* water(shape: MappedShape, step: number, x0: number, z0: number, x1: number, z1: number,
+  at: (x: number, z: number) => { y: number; u: number; v: number; fade: number } | null, shore: Rgb, middle: Rgb, froth: number): Pieces {
   const cols = Math.ceil((x1 - x0) / step)
   const rows = Math.ceil((z1 - z0) / step)
   const ids = new Int32Array((cols + 1) * (rows + 1)).fill(-1)
   const depths: number[] = []
   const first = shape.positions.length / 3
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+    if (i === 0 && j % 6 === 0) yield
     const x = x0 + i * step
     const z = z0 + j * step
     const spot = at(x, z)
@@ -240,15 +248,15 @@ function shoreOf(line: readonly Stream[]): number {
   return at < 0 ? line.length + 20 : at
 }
 // One sheet for each creek. `u` runs across it and `v` down it, for the ripples.
-export function creekShapes(): MappedShape[] {
-  return safariLand().brooks.map((line) => {
+export function* creekPieces(): Pieces {
+  for (const line of safariLand().brooks) {
     const shape: MappedShape = { ...empty(), uvs: [] }
     const xs = line.map(({ x }) => x)
     const zs = line.map(({ z }) => z)
     const reach = 8
     const last = line.length - 1
     const sea = shoreOf(line)
-    water(shape, sheet, Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach, (x, z) => {
+    yield* water(shape, sheet, Math.min(...xs) - reach, Math.min(...zs) - reach, Math.max(...xs) + reach, Math.max(...zs) + reach, (x, z) => {
       let near = Infinity
       let i = 0
       for (let k = 0; k <= last; k++) {
@@ -265,26 +273,27 @@ export function creekShapes(): MappedShape[] {
       const lost = inSafariLake(x, z, 1.02) ? 0 : clamp((sea * 2 + 9 - i * 2 - along) / 14) * clamp((groundY(x, z) + 3.7) / 0.7) * clamp((p.half + 3.4 - Math.abs(side)) / 1.6)
       return { y: y + 0.02, u: side / 5, v: (i * 2 + along) / 9, fade: spring * lost }
     }, shoal, deep, 1)
-    return shape
-  })
+    yield shape
+  }
 }
-export function swampShape(): MappedShape {
+export function* swampPieces(): Pieces {
   const shape: MappedShape = { ...empty(), uvs: [] }
   const { x, z, rx, rz, y } = safariSwamp
-  water(shape, 1.9, x - rx, z - rz, x + rx, z + rz, (px, pz) => {
+  yield* water(shape, 1.9, x - rx, z - rz, x + rx, z + rz, (px, pz) => {
     const out = ((px - x) / rx) ** 2 + ((pz - z) / rz) ** 2
     return out < 1 ? { y, u: px / 14, v: pz / 14, fade: clamp((1 - out) / 0.12) } : null
   }, bog, bogDeep, 0)
-  return shape
+  yield shape
 }
 
 // Boulders in and beside the creeks, clear of the fords.
-export function creekStones(): Shape {
+export function* stonePieces(): Pieces {
   const shape = empty()
   const { brooks, road } = safariLand()
   let seed = 23
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
-  for (const line of brooks) line.slice(0, shoreOf(line)).forEach((p, i) => {
+  for (const line of brooks) for (const [i, p] of line.slice(0, shoreOf(line)).entries()) {
+    if (i % 40 === 0) yield
     const next = line[Math.min(line.length - 1, i + 1)]
     const long = Math.hypot(next.x - p.x, next.z - p.z) || 1
     const clear = road.every((r) => Math.hypot(r.x - p.x, r.z - p.z) > 9)
@@ -297,6 +306,6 @@ export function creekStones(): Shape {
       if (groundY(x, z) < -2.6 || inSafariLake(x, z, 1.1)) continue
       lay(shape, tint < 0.5 ? paint.pebble : paint.pebble2, x, -0.08, z, big, big * 0.7 + 0.12, big * 0.85, turn, 0.62)
     }
-  })
-  return shape
+  }
+  yield { ...shape, uvs: grainUvs(shape.positions) }
 }

@@ -662,7 +662,7 @@ export const vi: Copy = {
         zebra: { name: 'Ngựa vằn bơm hơi', note: 'Thú mải vờn nó, quên bạn' },
         shoes: { name: 'Giày chạy', note: 'Đi và chạy nhanh hơn' },
       },
-      actions: 'Safari',
+      actions: 'Safari', bag: 'Túi đồ',
       swapCar: 'Đổi xe?', swapAsk: (name: string) => `Đổi sang xe này: ${name}`, stay: 'Giữ xe đang đi',
       getIn: 'Lên xe', getOut: 'Xuống xe', halt: 'Dừng xe', drive: 'Cho xe tự lái', horn: 'Bấm còi',
       fruit: 'Ném trái cây', fish: 'Ném cá', zebra: 'Đặt ngựa vằn bơm hơi', shock: 'Chích điện cù lét', pet: 'Vuốt ve con thú',
@@ -674,6 +674,7 @@ export const vi: Copy = {
       },
       condition: (left: number) => `Tình trạng xe ${left}/5`,
       repair: 'Dừng cạnh chòi, hoặc để voi phun nước rửa xe',
+      broken: 'Xe hỏng hẳn rồi. Xuống xe và đổi xe khác', spare: (metres: number) => `Xe khác, cách ${metres} m`,
     },
     ghostBook: {
       title: 'Ma đã gặp',
