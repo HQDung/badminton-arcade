@@ -652,8 +652,8 @@ export const vi: Copy = {
         foot: { name: 'Đi bộ', note: 'Trốn nhờ xe đậu ven đường' },
         jeep: { name: 'Jeep cũ', note: 'Thoáng, dễ ngắm thú' },
         buggy: { name: 'Xe địa hình', note: 'Chạy nhanh hơn mọi thú dữ' },
-        truck: { name: 'Xe bọc thép', note: 'Cào không xước, húc không lay' },
-        volt: { name: 'Xe điện Volt', note: 'Chích điện cù lét, thú xù lông bỏ chạy' },
+        truck: { name: 'Xe bọc thép', note: 'Thép dày, rất bền, húc không lay' },
+        volt: { name: 'Xe điện Volt', note: 'Bền nhất, lại chích điện cù lét thú' },
       },
       good: {
         fruit: { name: 'Trái cây, 5 quả', note: 'Làm quen thú ăn cỏ' },
@@ -674,7 +674,7 @@ export const vi: Copy = {
       },
       condition: (left: number) => `Tình trạng xe ${left}/5`,
       repair: 'Dừng cạnh chòi, hoặc để voi phun nước rửa xe',
-      broken: 'Xe hỏng hẳn rồi. Xuống xe và đổi xe khác', spare: (metres: number) => `Xe khác, cách ${metres} m`,
+      broken: 'Xe hỏng nặng. Đi theo mũi tên để đổi xe khác',
     },
     ghostBook: {
       title: 'Ma đã gặp',

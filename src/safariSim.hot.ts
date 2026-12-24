@@ -81,7 +81,7 @@ function attackCar(safari: Safari, a: Animal, car: CarState, dx: number, dz: num
     a.claw += dt
     if (a.claw < 0.55) return
     a.claw = 0
-    if (car.id !== 'truck') car.scars = Math.min(12, car.scars + 1)
+    car.scars = Math.min(cars[car.id === 'parked' ? 'jeep' : car.id].armour * 2, car.scars + 1)
     safari.sound('scratch')
     burst(safari, 'spark', 4, (a.x + car.x) / 2, a.y + 1.1, (a.z + car.z) / 2, 4, 3, 0.08, 0.5)
   }
@@ -123,7 +123,7 @@ function blow(safari: Safari, a: Animal, car: CarState | null, dx: number, dz: n
     if (car.scars >= cars[car.id === 'parked' ? 'jeep' : car.id].armour * 0.5 && chance(safari) < dt * 14) {
       safari.puff('steam', car.x + Math.sin(car.yaw) * 1.4, car.y + 1.5, car.z + Math.cos(car.yaw) * 1.4, 0, 1.8, 0, 0.45, 1.6)
     }
-    car.scars = Math.max(0, car.scars - dt * 11)
+    car.scars = Math.max(0, car.scars - dt * cars[car.id === 'parked' ? 'jeep' : car.id].armour * 1.85)
     if (!car.scars) safari.sound('mend')
   }
   if (a.spray > lifting + blowing) {
@@ -638,10 +638,8 @@ function roll(safari: Safari, car: CarState, dt: number) {
   }
   if (car.scars && Math.hypot(car.x - visitor.x, car.z - visitor.z) < thinks) fume(safari, car, dt)
   if (car === visitor.car) {
-    // Scratched too often it gives up: it rolls to a halt and stays there.
-    const broken = car.scars >= rules.armour
-    const top = broken ? 0 : rules.speed
-    if (broken) drive.goal = false
+    // Scratched too often it limps on, slowly, but never stands still.
+    const top = rules.speed * (car.scars >= rules.armour ? rules.limp : 1)
     const { huts, road } = safariLand()
     if (car.scars && Math.abs(car.speed) < 1) {
       for (let i = 0; i < huts.length; i++) {
@@ -660,7 +658,11 @@ function roll(safari: Safari, car: CarState, dt: number) {
     if (drive.goal || (drive.auto && drive.idle >= 1)) {
       let tx = drive.goalX
       let tz = drive.goalZ
-      if (!drive.goal) {
+      if (!drive.goal && drive.home) {
+        // On to the middle line first, clear of the gate's posts.
+        tx = car.x + (car.x < safariGateX && Math.abs(car.z - safariMiddleZ) > 3 ? 2 : 7)
+        tz = safariMiddleZ
+      } else if (!drive.goal) {
         // Over the bridge first, then round the road.
         const over = car.x > road[0].x + 3 && Math.abs(car.z - safariMiddleZ) < 14
         const bend = nearestRoad(car.x, car.z)
@@ -693,7 +695,7 @@ function roll(safari: Safari, car: CarState, dt: number) {
         }
       }
     } else if (push > 0.12) {
-      want = drive.gas >= 0 ? Math.max(drive.gas, push * 0.55) * top * 1.1 : broken ? 0 : drive.gas * 4.5
+      want = drive.gas >= 0 ? Math.max(drive.gas, push * 0.55) * top * 1.1 : Math.max(drive.gas * 4.5, -top)
       turn = -drive.steer * rules.turn * Math.min(1, Math.abs(car.speed) / 3) * (car.speed < 0 ? -1 : 1)
     }
     // Mud, snow, stones and water hold it back.

@@ -709,8 +709,8 @@ const en = {
         foot: { name: 'On foot', note: 'Hide in the parked jeeps' },
         jeep: { name: 'Old jeep', note: 'Open sides, good views' },
         buggy: { name: 'Dune buggy', note: 'Outruns every predator' },
-        truck: { name: 'Zebra truck', note: 'Claws slip off, rhinos bounce' },
-        volt: { name: 'Volt', note: 'Tickle shock: fur up, off they run' },
+        truck: { name: 'Zebra truck', note: 'Lasts for ages, rhinos bounce' },
+        volt: { name: 'Volt', note: 'Toughest of all, with a tickle shock' },
       },
       good: {
         fruit: { name: 'Fruit, 5', note: 'Tames plant eaters' },
@@ -731,7 +731,7 @@ const en = {
       } as Record<AnimalId, string>,
       condition: (left: number) => `Car condition ${left}/5`,
       repair: 'Stop by a hut, or let an elephant wash the car',
-      broken: 'The car has broken down. Get out and take another one', spare: (metres: number) => `Another car, ${metres} m away`,
+      broken: 'The car is badly damaged. Follow the arrow to swap it for another one',
     },
     ghostBook: {
       title: 'Ghosts met',

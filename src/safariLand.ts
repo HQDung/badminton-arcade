@@ -606,11 +606,13 @@ const carClimb = 0.95
 // The boom across the start of the bridge, up for visitors with a ticket.
 export const safariBoomX = -186
 // A trip counts once someone has seen more than half of the road, on it or beside it,
-// and is over when they are back at the island's gate. Turning round sooner costs nothing.
+// and is over when they are back at the island's gate, in a car once it has crossed the
+// bridge to the city as well. Turning round sooner costs nothing.
 const tripParts = 40
 export const roadPart = (x: number, z: number) => Math.floor(nearestRoad(x, z) / safariLand().road.length * tripParts)
 export const tripDone = (seen: ReadonlySet<number>) => seen.size > tripParts / 2
 export const backAtGate = (x: number, z: number) => x > safariGateX - 44 && Math.abs(z - safariMiddleZ) < 15
+export const offBridge = (x: number) => x > safariLanding.x0 + 2
 let boomUp = true
 export function setSafariOpen(open: boolean) { boomUp = open }
 export const safariOpen = () => boomUp
