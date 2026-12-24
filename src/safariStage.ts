@@ -19,13 +19,14 @@ import type { Scene } from '@babylonjs/core/scene'
 import { rgb } from './safariAir'
 import { animalIds, animalKinds, cars as carRules, wheelRadius, type AnimalId, type CarId } from './safariKinds'
 import {
-  groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLake, safariLava, safariPier, safariLand, safariLanding, safariMiddleZ, safariOpen, safariSwamp,
+  groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLake, safariLava, safariPier, safariLand, safariLanding, safariMiddleZ, safariOpen,
   type LandPoint,
 } from './safariLand'
 import {
   animalParts, boothParts, buildShape, carParts, carSoftness, floraBounds, floraParts, gateParts, goodParts, goodSoftness, heightOf, groupParts, groupsOf, hipOf, hutParts,
   lionRockParts, lowFlora, softnessOf, type Part, type Shape,
 } from './safariParts'
+import { creekShapes, creekStones, roadShapes, swampShape, type WaterShape } from './safariRoad'
 import { makeSafari, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
 import { adoptLayouts, adoptThings, layAround, layoutGhosts } from './seeThrough'
 import { addDrop, addSoft, dropColors, dropMatrices, softColors, softMatrices, stepDrops, stepSofts, trunkLinks } from './safariSpray.hot'
@@ -62,7 +63,7 @@ void main() {
 }`
 
 const puffLooks: Partial<Record<PuffLook, readonly [string, number]>> = {
-  dust: ['#d8b27a', 2], snow: ['#ffffff', 2], spark: ['#ffd76a', 9], heart: ['#ef4c5b', 0], shock: ['#a8f1ff', 0],
+  dust: ['#d8b27a', 2], sand: ['#f0d093', 3], mud: ['#5b4029', 9], ash: ['#5a5459', 2], leaf: ['#d98a35', 1.5], snow: ['#ffffff', 2], spark: ['#ffd76a', 9], heart: ['#ef4c5b', 0], shock: ['#a8f1ff', 0],
 }
 
 // Soft rounds: colour, how much they swell, how thick, how far they turn pale.
@@ -173,13 +174,10 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   }
   const roadPaint = paint('safari road', '#ffffff')
   roadPaint.zOffset = -2
-  const trackPaint = paint('safari wheel tracks', '#ffffff')
-  trackPaint.zOffset = -4
-  ribbon('safari road', land.road, true, -3.1, 3.1, 0.07, '#cfa467', false, roadPaint)
+  for (const shape of roadShapes()) still(solid('safari road', shape, roadPaint), 0, 0, 0)
   ribbon('safari lake road', land.lakeWay, false, -2.2, 2.2, 0.06, '#cfa467', false, roadPaint)
-  for (const side of [-1, 1]) ribbon('safari wheel tracks', land.road, true, side * 1.25 - 0.36, side * 1.25 + 0.36, 0.11, '#b58a52', false, trackPaint)
 
-  // --- water: the lake, the swamp, the creek, and more sea round the city's own ---
+  // --- water: the lake, the swamp, the creeks, and more sea round the city's own ---
   const waterPaint = paint('safari water', '#ffffff', 0.12)
   waterPaint.backFaceCulling = false
   waterPaint.alpha = 0.82
@@ -195,8 +193,22 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
     return still(solid(name, shape, waterPaint), 0, 0, 0)
   }
   disc('safari lake', safariLake.x, safariLake.y, safariLake.z, safariLake.rx * 1.12, safariLake.rz * 1.12, '#5fb6cc')
-  disc('safari swamp', safariSwamp.x, safariSwamp.y, safariSwamp.z, safariSwamp.rx, safariSwamp.rz, '#6f8f5e')
-  for (const brook of land.brooks) ribbon('safari creek', brook, false, -1.9, 1.9, 0, '#79c4d6', true, waterPaint)
+  const flowing = (name: string, shape: WaterShape, material: Material) => {
+    const mesh = solid(name, shape, material)
+    mesh.setVerticesData(VertexBuffer.UVKind, shape.uvs)
+    mesh.hasVertexAlpha = true
+    return still(mesh, 0, 0, 0)
+  }
+  const bogPaint = paint('safari bog', '#ffffff', 0.1)
+  flowing('safari swamp', swampShape(), bogPaint)
+  // The ripples run down the creeks.
+  const creekPaint = paint('safari creek', '#ffffff', 0.16)
+  // Over the road at the fords, however shallow.
+  creekPaint.zOffset = bogPaint.zOffset = -5
+  const ripples = rippled(scene)
+  creekPaint.diffuseTexture = ripples
+  for (const shape of creekShapes()) flowing('safari creek', shape, creekPaint)
+  still(solid('safari creek stones', creekStones(), groundPaint), 0, 0, 0)
   const lavaPaint = paint('safari lava', '#ffffff', 1)
   lavaPaint.disableLighting = true
   const lava = (y: number, r: number, color: string) => { const mesh = disc('safari lava', safariLava.x, y, safariLava.z, r, r, color); mesh.material = lavaPaint }
@@ -555,7 +567,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
   // on the way, so that nothing halts when a new kind of thing first comes in sight.
   async function warm() {
     const ready = new Set<string>()
-    for (const mesh of [...scene.meshes.filter(({ name }) => name.startsWith('safari ')), ...layoutGhosts(scene)]) {
+    for (const mesh of [...scene.meshes.filter(({ name }) => name.startsWith('safari ')), ...layoutGhosts(scene, 'safari ')]) {
       const { material } = mesh
       if (!(mesh instanceof Mesh) || !material || mesh.getTotalVertices() === 0) continue
       const kind = [material.uniqueId, mesh.hasThinInstances, mesh.receiveShadows, mesh.hasVertexAlpha, ...mesh.getVerticesDataKinds()].join()
@@ -563,6 +575,14 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
       ready.add(kind)
       if (scene.isDisposed || mesh.isDisposed()) return
       await material.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances })
+      if (!material.needDepthPrePass) continue
+      // See-through things are drawn once more, for depth alone, by a shader of its own.
+      const engine = scene.getEngine()
+      const colored = engine.getColorWrite()
+      engine.setColorWrite(false)
+      const depth = material.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances })
+      engine.setColorWrite(colored)
+      await depth
     }
   }
 
@@ -624,6 +644,7 @@ export function buildSafariStage(scene: Scene, paint: Paint, sea: Material | und
         return lifting
       }
       stepSafari(safari, dt)
+      if (!still0) ripples.vOffset = (ripples.vOffset - dt * 0.24) % 1
       drawAnimals(safari, herds, eye, x, y, z, lite ? 95 : 190)
       show(shadowMesh, drawn.shadows)
       show(markMesh, drawn.marks)
@@ -679,6 +700,27 @@ function bead(): Shape {
     }
   }
   return shape
+}
+
+// Light threads drawn out along the stream; it repeats both ways.
+function rippled(scene: Scene): RawTexture {
+  const [wide, long] = [64, 128]
+  const data = new Uint8Array(wide * long * 4).fill(255)
+  const turn = 2 * Math.PI
+  for (let j = 0; j < long; j++) {
+    for (let i = 0; i < wide; i++) {
+      const u = i / wide * turn
+      const v = j / long * turn
+      const bent = u * 3 + 1.1 * Math.sin(v * 2 + u) + 0.7 * Math.sin(v * 5 - u * 2)
+      const thread = Math.max(0, Math.sin(bent)) ** 7 * (0.5 + 0.5 * Math.sin(v * 3 + u * 2 + 1))
+      const swell = 0.5 + 0.5 * Math.sin(v * 4 + 1.3 * Math.sin(u * 2) + u)
+      const light = 0.7 + swell * 0.1 + thread * 0.5
+      for (let k = 0; k < 3; k++) data[(j * wide + i) * 4 + k] = Math.round(255 * Math.min(1, light + k * 0.02))
+    }
+  }
+  const texture = RawTexture.CreateRGBATexture(data, wide, long, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE)
+  texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE
+  return texture
 }
 
 // A billow with a ragged, soft edge.

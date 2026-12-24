@@ -4,7 +4,8 @@
 // Nobody is ever hurt. A predator that catches a walker tosses them in the air; at
 // a car it scratches the paint.
 import { cars, meetReach, type AnimalKind } from './safariKinds'
-import { creekY, groundY, inLava, inSafariLake, nearestRoad, onPier, safariGateX, safariLake, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand } from './safariLand'
+import { creekY, groundY, inLava, inSafariLake, nearestRoad, onPier, safariGateX, safariLake, safariLand, safariLava, safariMiddleZ, safariSwamp, stepOnLand, surfaceAt } from './safariLand'
+import { surfaces } from './safariSurface'
 import { bendTrunk, dropWeight, trunkTip } from './safariSpray.hot'
 import type { Animal, CarState, Safari } from './safariSim'
 
@@ -618,6 +619,9 @@ function roll(safari: Safari, car: CarState, dt: number) {
       want = drive.gas >= 0 ? Math.max(drive.gas, push * 0.55) * top * 1.1 : drive.gas * 4.5
       turn = -drive.steer * rules.turn * Math.min(1, Math.abs(car.speed) / 3) * (car.speed < 0 ? -1 : 1)
     }
+    // Mud, snow, stones and water hold it back.
+    const under = surfaces[surfaceAt(car.x, car.z)]
+    want *= under.pace
     car.spin += (turn - car.spin) * Math.min(1, dt * 9)
     car.yaw += car.spin * dt
     car.speed += (want - car.speed) * Math.min(1, dt * 1.8)
@@ -632,11 +636,11 @@ function roll(safari: Safari, car: CarState, dt: number) {
         const side = chance(safari) < 0.5 ? -1 : 1
         const ox = Math.cos(car.yaw) * side
         const oz = -Math.sin(car.yaw) * side
-        safari.puff('water', car.x + ox, car.y + 0.25, car.z + oz, ox * 2.6, 2 + chance(safari) * 1.6, oz * 2.6, 0.16, 0.8)
+        safari.puff(under.spray === 'mud' && chance(safari) < 0.6 ? 'mud' : 'water', car.x + ox, car.y + 0.25, car.z + oz, ox * 2.6, 2 + chance(safari) * 1.6, oz * 2.6, 0.16, 0.8)
       }
       if (!car.wet) safari.sound('splash')
-    } else if (Math.abs(car.speed) > 3 && chance(safari) < dt * 15) {
-      safari.puff('dust', car.x - Math.sin(car.yaw) * 2, car.y + 0.3, car.z - Math.cos(car.yaw) * 2, (chance(safari) - 0.5) * 2, 1 + chance(safari), (chance(safari) - 0.5) * 2, 0.22, 0.7)
+    } else if (Math.abs(car.speed) > 2 && chance(safari) < dt * 15) {
+      safari.puff(under.spray, car.x - Math.sin(car.yaw) * 2, car.y + 0.3, car.z - Math.cos(car.yaw) * 2, (chance(safari) - 0.5) * 2, 1 + chance(safari), (chance(safari) - 0.5) * 2, 0.22, 0.7)
     }
     car.wet = wet
   } else car.speed *= Math.exp(-6 * dt)

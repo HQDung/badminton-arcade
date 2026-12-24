@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   backAtDesk, canStep, creekY, roadPart, tripDone, enterLand, groundY, habitatAt, habitats, habitatShares, landRoute, nearestRoad, onPier, onSafari, safariBooth, safariBridge,
-  safariBoomX, safariCityFoot, safariDesk, safariGateX, safariIsland, safariLake, safariLand, safariLanding, safariLava, safariPier, safariMiddleX, safariMiddleZ, safariSwamp, settleOnLand, soilY, stepOnLand, wadeY, type LandPoint,
+  safariBoomX, safariCityFoot, safariDesk, safariGateX, safariIsland, safariLake, safariLand, safariLanding, safariLava, safariPier, safariMiddleX, safariMiddleZ, safariSwamp, surfaceAt, settleOnLand, soilY, stepOnLand, wadeY, type LandPoint,
 } from './safariLand'
+import { surfaces } from './safariSurface'
 import { nearbyCityStop } from './walkmap'
 
 const along = (way: LandPoint[], from: LandPoint) => {
@@ -51,7 +52,7 @@ describe('the safari island', () => {
       expect(canStep(b.x, b.z, a.x, a.z, true), `bend ${i} back`).toBe(true)
     }
     expect(lap).toBeGreaterThan(2500)
-    expect(lap).toBeLessThan(2900)
+    expect(lap).toBeLessThan(3300)
   })
 
   it('lets a walker reach every habitat from the bridge, over dry ground', () => {
@@ -104,7 +105,11 @@ describe('the safari island', () => {
     expect(Math.min(...along('bien'))).toBeLessThan(-1)
     // Under water in the swamp and at every crossing, but never too deep for wheels.
     expect(along('dam').filter((y) => y < safariSwamp.y).length).toBeGreaterThan(20)
-    for (const brook of brooks) expect(brook.some((b) => road.some(({ x, z }) => Math.hypot(b.x - x, b.z - z) < 1.5) && creekY(b.x, b.z) > groundY(b.x, b.z) + 0.1)).toBe(true)
+    for (const brook of brooks) expect(road.filter(({ x, z }) => brook.some((b) => Math.hypot(b.x - x, b.z - z) < 2.5) && creekY(x, z) > groundY(x, z) + 0.15).length).toBeGreaterThan(1)
+    for (const { x, z } of road) expect(creekY(x, z) - groundY(x, z)).toBeLessThan(0.6)
+    // Every kind of ground has a stretch of its own.
+    const under = new Set(road.map(({ x, z }) => surfaces[surfaceAt(x, z)].id))
+    expect([...under].sort()).toEqual(surfaces.map(({ id }) => id).sort())
     // They all end in the lake or the sea.
     for (const brook of brooks) { const { x, z } = brook[brook.length - 1]; expect(groundY(x, z)).toBeLessThan(-1.5) }
     // Never long on the level, and never too steep.

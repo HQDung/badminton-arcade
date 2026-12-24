@@ -6,6 +6,7 @@ import {
 } from './safariKinds'
 import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX } from './safariLand'
 import { canStand, chance, scare, stepSafari } from './safariSim.hot'
+import type { Spray } from './safariSurface'
 
 export type AnimalMode = 'idle' | 'flee' | 'hunt' | 'food' | 'play' | 'ride'
 export type Animal = {
@@ -34,7 +35,7 @@ export type CarState = {
 export type Morsel = { on: boolean; down: boolean; fish: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; life: number }
 export type Decoy = { on: boolean; x: number; z: number; yaw: number; life: number; hit: number }
 export type SafariSound = 'growl' | 'snap' | 'scratch' | 'bump' | 'bonk' | 'toss' | 'horn' | 'shock' | 'inflate' | 'love' | 'mend' | 'monkey' | 'spray' | 'cough' | 'splash' | 'boing' | 'found'
-export type PuffLook = 'dust' | 'snow' | 'spark' | 'water' | 'heart' | 'smoke' | 'steam' | 'mist' | 'shock'
+export type PuffLook = Spray | 'spark' | 'water' | 'heart' | 'smoke' | 'steam' | 'mist' | 'shock'
 export type Safari = {
   // Every kind of animal this visitor has come close to.
   met: Set<AnimalId>
