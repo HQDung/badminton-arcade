@@ -2545,8 +2545,9 @@ describe('implicit invariants — expanded walkmap and race terrain', () => {
   })
 
   it('counterexample: the expanded map still has teleport pockets whose projection ends inside an expanded obstacle (C6 class)', () => {
-    const point = constrain({ x: -27.6, z: 17.17 }, true)
-    expect(point.z).toBeCloseTo(25.45, 6)
+    // Off the side of the cemetery bridge, back onto its railing.
+    const point = constrain({ x: -144, z: -13 }, true)
+    expect(point.x).toBeCloseTo(-142.3, 6)
     expect(insideSolid(point)).toBe(true)
     const random = seeded(1881)
     let trapped = 0

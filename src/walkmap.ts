@@ -7,7 +7,11 @@ import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadi
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
 import { concertSolids } from './concertLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
+import {
+  craneFootprint, onWharf, outOnWharf, wharfArea, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
+} from './wharfLayout'
 
+export { fishingSpot, nearFishingSpot } from './wharfLayout'
 export type Rect = { x0: number; x1: number; z0: number; z1: number }
 export type Point = { x: number; z: number }
 
@@ -39,7 +43,7 @@ export const sideAisles: Rect[] = [
 ]
 // --- Khu phố Bình Minh: the city district across the footbridge on the landward (west) side. ---
 // The gate is a gap in the plaza's left rail: the player leaves the club under the "KHU PHỐ" arch.
-// The bridge, the fishing pier and the city's main avenue share this centre line.
+// The bridge and the city's main avenue share this centre line.
 export const festivalZ = 30.2
 // The opening in the plaza rail, as wide as the bridge.
 export const cityGate = { x: -(plaza.x1 - 0.18), z0: festivalZ - 1.3, z1: festivalZ + 1.3 }
@@ -615,15 +619,6 @@ const cornerLimit = (x: number) => Math.max(stadiumShoulderZ,
 export const balconyOffset = plaza.x1 - 17
 export const coastalBalcony: Rect = { x0: forecourt.x1 - 0.1, x1: 21.35 + balconyOffset, z0: 27.6, z1: 34.4 }
 export const coastalLookout: Point = { x: 19.6 + balconyOffset, z: 31.0 }
-export const festivalWalk: Rect = { x0: -25.2, x1: -18.1, z0: festivalZ - 1.3, z1: festivalZ + 1.3 }
-export const festivalPier: Rect = { x0: -30.75, x1: -25.1, z0: 25.45, z1: 34.95 }
-export const fishingSpot: Point = { x: -29.45, z: festivalZ }
-export const festivalProps = [
-  around(-27.1, 26, 0.99, 0.36),
-  around(-30.28, 26.8, 0.32, 0.30), around(-29.35, 27.61, 0.29, 0.38),
-  around(-27.1, 33.315, 1.05, 0.615),
-]
-const craneFootprint = around(-29.8, 33.4, 0.8, 0.54)
 export function setFestivalCrane(unlocked: boolean) {
   const index = solids.open.indexOf(craneFootprint)
   if (unlocked && index < 0) solids.open.push(craneFootprint)
@@ -631,7 +626,6 @@ export function setFestivalCrane(unlocked: boolean) {
   // The pathfinder caches its portal nodes against the solids list.
   portalNodeCache = undefined
 }
-export const nearFishingSpot = ({ x, z }: Point) => Math.hypot(x - fishingSpot.x, z - fishingSpot.z) < 1.25
 export const shipMooring = { x: 32.6, z: 31 }
 export const shipGangway: Rect = { x0: 22.9, x1: 27.9, z0: 29.8, z1: 32.2 }
 export const shipEntry: Point = { x: shipMooring.x, z: shipMooring.z + 3.4 }
@@ -653,13 +647,11 @@ export function walkSurfaceY(x: number, z: number) {
   }
   if (x >= coastalBalcony.x0 && x <= coastalBalcony.x1 && z >= coastalBalcony.z0 && z <= coastalBalcony.z1) return dockSurfaceY
   if ((x >= cemeteryBridge.x0 && x <= cemeteryBridge.x1 && z >= cemeteryBridge.z0 && z <= cemeteryBridge.z1) ||
-    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) ||
-    (x >= festivalWalk.x0 && x <= festivalWalk.x1 && z >= festivalWalk.z0 && z <= festivalWalk.z1) ||
-    (x >= festivalPier.x0 && x <= festivalPier.x1 && z >= festivalPier.z0 && z <= festivalPier.z1)) return dockSurfaceY
+    (x >= cityBridge.x0 && x <= cityBridge.x1 && z >= cityBridge.z0 && z <= cityBridge.z1) || onWharf({ x, z })) return dockSurfaceY
   return 0
 }
 
-export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, festivalWalk, festivalPier, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
+export const regions = { closed: [foyer], open: [foyer, passage, forecourt, ...sideAisles, ...corners, coastalBalcony, shipGangway, shipDeck, cityBridge, cityLanding, cityStreet, cityBackLane, citySeaYard, cityEastLane, cityPlayground, cityStadiumApproach, cityWestLand, cityNorthLand, cemeteryIsland, cemeteryBridge, safariLanding, safariBridge, safariIsland, pierDeck, wharfBridge, wharfDeck, wharfJetty, ...cityEnterables.map(({ interior }) => interior), ...cityEnterables.map(({ doorway }) => doorway)] }
 
 const [juiceX, , juiceZ] = juiceOrigin
 export const stalls = {
@@ -723,7 +715,7 @@ export const solids = {
     ...scenery.lamps, ...scenery.planters, ...scenery.flowerBeds, scenery.bike,
     ...terrace.hedges, ...terrace.lanterns, ...terrace.carts, terrace.sign, terrace.rackets,
     ...terrace.stools, terrace.juiceSign,
-    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks, ...festivalProps,
+    ...Object.values(courtyardStops).map(({ bounds }) => bounds), ...trunks, ...wharfSolids,
     ...citySolids, shipNet],
 }
 
@@ -739,8 +731,8 @@ const wallBlockers = stadiumWalls.map(({ x, z, yaw, length }) => ({
 export const blockers = {
   closed: [around(0, wallZ, doorHalf, stadiumWallHalfDepth)],
   open: [
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: Math.min(cityGate.z0, festivalWalk.z0) },
-    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: Math.max(cityGate.z1, festivalWalk.z1), z1: plaza.z1 },
+    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: aisleEndZ, z1: cityGate.z0 },
+    { x0: plaza.x0, x1: plaza.x0 + 0.36, z0: cityGate.z1, z1: plaza.z1 },
     { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: aisleEndZ, z1: 27.4 },
     { x0: plaza.x1 - 0.36, x1: plaza.x1, z0: 34.6, z1: plaza.z1 },
     { x0: 21.64 + balconyOffset, x1: 22 + balconyOffset, z0: 27.2, z1: 29.45 },
@@ -752,7 +744,7 @@ export const blockers = {
     { x0: -stadiumHalfWidth - 0.2, x1: -stadiumHalfWidth, z0: aisleEndZ, z1: stadiumSideStart },
     { x0: stadiumHalfWidth, x1: stadiumHalfWidth + 0.2, z0: aisleEndZ, z1: stadiumSideStart },
     around(0, plaza.z1 - 0.18, plaza.x1, 0.18),
-    ...structuralPosts, ...cameraTrees, ...festivalProps, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
+    ...structuralPosts, ...cameraTrees, ...wharfSolids, ...Object.values(courtyardStops).map(({ bounds }) => bounds),
     // The enterable shops and the nursing home block the camera with their
     // walls, not with the whole footprint: walking in through the door, the
     // camera follows the player into the lobby (cameraCeiling keeps it below
@@ -823,7 +815,7 @@ export function walkStep(from: Point, x: number, z: number, open: boolean): Poin
 const courtyardEntry = { x: 0, z: forecourt.z0 + 0.03 }
 const foyerEntry = { x: 0, z: 18.65 }
 // Two points either side of the bridge gate: club at x > -18, city at x < -18.
-// The bridge, the fishing pier and its gate all lie on one line; the walk keeps to it.
+// The bridge and its gate lie on one line; the walk keeps to it.
 const cityPortalOut: Point = { x: -16.3, z: festivalZ }
 const cityPortalIn: Point = { x: -18.6, z: festivalZ }
 const cityStreetMouth: Point = { x: -38.4, z: festivalZ }
@@ -837,6 +829,16 @@ function safariDeckRoute(from: Point, to: Point): Point[] {
 // Within the district the street, square and garden form one route, so the bridge gets a straight run
 // and the shops, fountain and hedges are avoided as ordinary solids.
 function cityRoute(from: Point, to: Point): Point[] {
+  // The wharf is over the sea: on and off it only by its bridge.
+  const startOut = outOnWharf(from)
+  const endOut = outOnWharf(to)
+  if (startOut && endOut) return avoidSolids(from, to, wharfArea)
+  if (startOut || endOut) {
+    const land = startOut ? cityRoute(wharfMouth, to) : cityRoute(from, wharfMouth)
+    const sea = startOut ? avoidSolids(from, wharfEntry, wharfArea) : avoidSolids(wharfEntry, to, wharfArea)
+    if (!land.length || !sea.length) return []
+    return startOut ? [...sea, wharfMouth, ...land] : [...land, wharfEntry, ...sea]
+  }
   // Trips to/from the race arena chain along the main street to the
   // turn north, then straight through the main gate (square-on to the
   // street) onto the bowl floor. A straight visibility line to the
@@ -870,7 +872,7 @@ function cityRoute(from: Point, to: Point): Point[] {
   if (inArenaZone(from) && inArenaZone(to)) return avoidSolids(from, to, cityPlayground)
   // Trips to/from the safari go by the end of the avenue, and over the island by
   // its own ground.
-  // The fishing pier next to its landing is the city's.
+  // The small pier next to its landing is the city's.
   const outWest = (point: Point) => point.x < safariGateX || (point.x < safariCityFoot.x && point.z < safariLanding.z1 + 0.8)
   if (outWest(from) || outWest(to)) {
     const head = outWest(from) ? [] : cityRoute(from, safariCityFoot)
@@ -1219,20 +1221,6 @@ function routeWalkable(from: Point, to: Point): Point[] {
     const through = routeWalkable(innerStart, innerEnd)
     if (!through.length) return []
     return [...(startBalcony ? [portal] : []), ...through, ...(endBalcony ? [to] : [])]
-  }
-  const startFestival = from.x < forecourt.x0 && from.z >= festivalPier.z0 && from.z <= festivalPier.z1
-  const endFestival = to.x < forecourt.x0 && to.z >= festivalPier.z0 && to.z <= festivalPier.z1
-  if (startFestival || endFestival) {
-    const shore = { x: forecourt.x0 + 0.4, z: festivalZ }
-    const approach = { x: -15.3, z: festivalZ }
-    const pier = { x: -25.4, z: festivalZ }
-    const pierRoute = (point: Point) => point.x < festivalPier.x1 ? avoidSolids(pier, point, festivalPier) : [point]
-    if (startFestival && endFestival) {
-      if (from.x < festivalPier.x1 && to.x < festivalPier.x1) return avoidSolids(from, to, festivalPier)
-      return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), ...pierRoute(to)]
-    }
-    if (startFestival) return [...(from.x < festivalPier.x1 ? avoidSolids(from, pier, festivalPier) : []), shore, approach, ...routeWalkable(approach, to)]
-    return [...routeWalkable(from, approach), shore, ...(to.x < festivalPier.x1 ? [pier] : []), ...pierRoute(to)]
   }
   const sideAisle = (point: Point) => point.z < forecourt.z0 && sideAisles.find((r) => point.x >= r.x0 && point.x <= r.x1)
   const startSide = sideAisle(from)

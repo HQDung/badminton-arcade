@@ -36,7 +36,7 @@ import { makeDuck } from './lobbyAvatar'
 import { gymSign } from './gym'
 import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
-import { deckColors, makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
+import { makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
@@ -53,7 +53,9 @@ import { fxBumps, fxClouds, fxUniforms, stepShaderFx } from './shaderFx.hot'
 import type { EntryModule } from './entryModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import { vector, type makeGeometry } from './geometry'
-import { aisleEndZ, cityEnterables, dockSurfaceY, festivalWalk, festivalZ, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
+import { buildFishingWharf } from './fishingWharf'
+import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
 export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
@@ -244,7 +246,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // that comes in from the bridge.
   for (const side of [-1, 1]) {
     const x = side * 1.64
-    const runs = side < 0 ? [[23.1, festivalWalk.z0], [festivalWalk.z1, 33.5]] : [[23.1, 33.5]]
+    const runs = side < 0 ? [[23.1, cityGate.z0], [cityGate.z1, 33.5]] : [[23.1, 33.5]]
     for (const [from, to] of runs) {
       block('#995e46', x, 0.011, (from + to) / 2, 0.19, 0.008, to - from, fillers, 'plain')
       block('#f3c58b', x, 0.016, (from + to) / 2, 0.09, 0.004, to - from, fillers, 'plain')
@@ -294,33 +296,23 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   const rightRailX = plaza.x1 - 0.18
   // The left railing opens for the bridge to the city.
-  sideRail(-rightRailX, aisleEndZ, Math.min(cityGate.z0, festivalWalk.z0))
-  sideRail(-rightRailX, Math.max(cityGate.z1, festivalWalk.z1), plaza.z1)
+  sideRail(-rightRailX, aisleEndZ, cityGate.z0)
+  sideRail(-rightRailX, cityGate.z1, plaza.z1)
   sideRail(rightRailX, aisleEndZ, 27.4)
   sideRail(rightRailX, 34.6, plaza.z1)
-  block(deckColors.frame, -21.65, -0.02, festivalZ, 7.3, 0.16, 2.6)
-  block(deckColors.frame, -28, -0.02, festivalZ, 6, 0.16, 10)
-  for (let x = -30.85; x < -18.15; x += 0.3) {
-    block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, festivalZ, 0.28, 0.01, x < -25 ? 9.98 : 2.58)
-  }
-  // Leave a gap where the footbridge crosses the pier, in addition to the
-  // festival-walk opening, so the path to the city is not fenced off.
-  sideRail(-31, 25.2, 28.9)
-  sideRail(-31, 31.5, 35.2)
-  sideRail(-25, 25.2, 28.9)
-  sideRail(-25, 31.5, 35.2)
-  for (const z of [25.2, 35.2]) block(railMetal, -28, 0.64, z, 6, 0.16, 0.16)
-  // Only the far edge keeps a rail: the near edge is the way in from the pier.
-  block(railMetal, -22, 0.66, festivalWalk.z1, 6, 0.14, 0.12)
+  // Everything on the dock is placed in its own old frame, turned to its new edge
+  // (see dockTurn in wharfLayout.ts).
   const dockDetails = new TransformNode('festival dock details', scene)
+  dockDetails.position.set(dockOrigin.x, 0, dockOrigin.z)
+  dockDetails.rotation.y = dockTurn
   const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
     const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
     mesh.parent = dockDetails
     mesh.isPickable = false
     return mesh
   }
-  dockBlock('festival flag pole', '#a47856', -21.5, 1.08, 31.29, 0.08, 2.15, 0.08)
-  const flag = dockBlock('festival flag', '#45958b', -21.5, 1.95, 31.29, 0.72, 0.32, 0.05)
+  dockBlock('festival flag pole', '#a47856', -19.85, 1.08, 33.4, 0.08, 2.15, 0.08)
+  const flag = dockBlock('festival flag', '#45958b', -19.85, 1.95, 33.4, 0.72, 0.32, 0.05)
   flag.setPivotPoint(vector(0.31, 0, 0))
   const stripe = dockBlock('festival flag stripe', '#ed906b', -0.12, -0.065, 0, 0.38, 0.08, 0.06)
   stripe.parent = flag
@@ -443,9 +435,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   const seaY = shipDeckY + shipWaterline * mooredShipHeightScale
   const foundationY = seaY - 0.18
-  for (const x of [-30.65, -25.45]) for (const z of [25.55, festivalZ, 34.85]) {
-    block(deckColors.post, x, foundationY / 2, z, 0.38, -foundationY, 0.38)
-  }
+  buildFishingWharf(
+    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
+    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
+    seaY,
+  )
 
   // Coastal lookout balcony extending out over the ocean on the right side.
   block('#c49368', 19.3 + balconyOffset, -0.025, 31.0, 5.2, 0.14, 7.4)
@@ -907,6 +901,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     { name: 'crane', x: -29.8, y: dockSurfaceY, z: 33.4, url: new URL('./assets/festival/crane.glb', import.meta.url).href, fallback: merge(crane, solid) },
   ].map(piece => {
     piece.fallback.name = `festival ${piece.name} fallback`
+    piece.fallback.unfreezeWorldMatrix()
+    piece.fallback.parent = dockDetails
+    piece.fallback.freezeWorldMatrix()
     return { ...piece, model: null as TransformNode | null }
   })
 
@@ -1174,7 +1171,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     ...lanternSpots.map(({ x, y, z }) => ({ x, z, y: 0.018, scale: [y, 1, y] })),
     ...scenery.flowerBeds.flatMap(bed => [bed.x0 + 0.16, bed.x1 - 0.16].map(x =>
       ({ x, z: bed.z1 - 0.16, y: 0.018, scale: [1.12, 1, 1.12] }))),
-    ...[-30.95, -25.08].flatMap(x => [25.2, 35.2].map(z => ({ x, z, y: 0.07, scale: [2, 1, 2] }))),
+    ...wharfLamps.map(({ x, z }) => ({ x, z, y: 0.07, scale: [2, 1, 2] })),
     { x: -1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
     { x: 1.4, z: 26.6, y: 0.018, scale: [1.85, 1, 1.85] },
   ]
@@ -1454,6 +1451,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
           return
         }
         const model = new TransformNode(`festival ${piece.name}`, scene)
+        model.parent = dockDetails
         model.position.set(piece.x, piece.y, piece.z)
         asset.addAllToScene()
         for (const root of asset.rootNodes) root.parent = model
@@ -1648,7 +1646,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       city.rebaseCemeteryFog()
     },
     animateFestival(now: number, x: number, z: number, still: boolean) {
-      const visible = x < -14 && z > 25 && z < 36
+      const visible = Math.abs(x + 71) < 32 && z < 4 && z > -40
       if (!visible && !dockActive) return false
       if (visible && dockActive && now - previousDockFrame < 33) return false
       if (dockReaction && now > reactAt + 2750) dockReaction = 0
@@ -1658,7 +1656,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       previousDockFrame = now
       previousDockReaction = reaction
       previousDockStill = still
-      animateFestivalDock(dockMotion, now, still, visible, x, z, reaction, now - reactAt, craneUnlocked)
+      animateFestivalDock(dockMotion, now, still, visible, toDockX(z), toDockZ(x), reaction, now - reactAt, craneUnlocked)
       dockDuck.walk(now * 0.0014, !still && visible, 0, now * 0.001, !still && visible)
       return visible
     },

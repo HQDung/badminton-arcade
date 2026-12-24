@@ -111,7 +111,7 @@ export const cityStopIds = Object.keys(cityStops) as CityStop[]
 
 /**
  * Spread-out places a player starts a walk from: the plaza, the club foyer, a
- * shop and the nursing-home lobby, the moored ship, the fishing pier, the main
+ * shop and the nursing-home lobby, the moored ship, the fishing wharf, the main
  * street, the arena floor, the far-west neighbourhood and the pier deck.
  */
 export const anchorOrigins: ReadonlyArray<{ label: string; point: Point }> = [
@@ -120,7 +120,7 @@ export const anchorOrigins: ReadonlyArray<{ label: string; point: Point }> = [
   { label: 'grocery', point: { x: (cityEnterables[0].interior.x0 + cityEnterables[0].interior.x1) / 2, z: (cityEnterables[0].interior.z0 + cityEnterables[0].interior.z1) / 2 } },
   { label: 'nursing', point: { x: (cityEnterables[2].interior.x0 + cityEnterables[2].interior.x1) / 2, z: (cityEnterables[2].interior.z0 + cityEnterables[2].interior.z1) / 2 } },
   { label: 'ship-deck', point: { x: 32.6, z: 31 } },
-  { label: 'fishing-pier', point: { x: -29.45, z: 30.2 } },
+  { label: 'fishing-wharf', point: { x: -71, z: -34.6 } },
   { label: 'main-street', point: { x: -45, z: 29 } },
   { label: 'arena-floor', point: { x: -55, z: 45 } },
   { label: 'west-neighbourhood', point: { x: -101, z: 29 } },

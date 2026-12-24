@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { stadiumBack, stadiumHalfWidth } from './stadiumLayout'
-import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { dockSurfaceY, gangwayStartX, gangwayEndX, shipDeckY, walkSurfaceY, advanceWalkRoute, binPatrol, blockers, cameraCeiling, inRoofedRoom, cemeteryIsland, cityBridge, cityBuildingFootprints, cityDoorwayAt, cityEnterables, cityProps, citySolids, cityStops, clipCamera, clubStops, coastalBalcony, coastalLookout, fishingSpot, nearFishingSpot, constrain, insideFoyer, houseSolids, nearbyCityStop, nearbyStall, nearbyStop, plaza, raceCameraBlockers, route, segmentOnWalkableGround, shelter, routeToStall, scenery, setFestivalCrane, shipDeck, shipEntry, shipGangway, onShipDeck, sideAisles, singlesGate, solids, stalls, startInside, startOutside, terrace, wallZ, type CityStop, type Point } from './walkmap'
+import { cityLots } from './cityPlan'
+import { craneFootprint, fromDock, toDockX, toDockZ, wharfBridge, wharfDeck, wharfJetty, wharfSolids } from './wharfLayout'
 
 const insideSolid = (p: Point, open: boolean) => solids[open ? 'open' : 'closed'].some((r) =>
   p.x > r.x0 - 0.299 && p.x < r.x1 + 0.299 && p.z > r.z0 - 0.299 && p.z < r.z1 + 0.299)
@@ -86,7 +88,7 @@ describe('walkmap', () => {
     expect(spot).toMatchObject({ x: expect.closeTo(fishingSpot.x, 1), z: expect.closeTo(fishingSpot.z, 1) })
     expect(nearFishingSpot(spot)).toBe(true)
     expect(nearFishingSpot(coastalLookout)).toBe(false)
-    expect(nearFishingSpot({ x: fishingSpot.x, z: 32 })).toBe(false)
+    expect(nearFishingSpot({ x: fishingSpot.x, z: fishingSpot.z + 1.8 })).toBe(false)
     expect(walk(spot, shipEntry, true)).toMatchObject({ x: expect.closeTo(shipEntry.x, 1), z: expect.closeTo(shipEntry.z, 1) })
   })
 
@@ -418,10 +420,10 @@ describe('khu phố Bình Minh', () => {
     expect(rail.x).toBeGreaterThan(-18.5)
   })
 
-  it('walks waypoint trips from the festival pier and the back lane over walkable ground', () => {
-    // Off the bridge onto the pier south edge, Map -> Waypoint to Bà Sáu.
+  it('walks waypoint trips from the fishing wharf and the back lane over walkable ground', () => {
+    // From a corner of the wharf, Map -> Waypoint to Bà Sáu.
     const baSau = constrain({ x: cityStops['ba-sau'].x, z: cityStops['ba-sau'].z }, true)
-    const fromPier = walkTrip({ x: -27, z: 26.66 }, baSau)
+    const fromPier = walkTrip({ x: -80, z: -26 }, baSau)
     expect(arrivedAt(fromPier, baSau), 'pier trip must arrive').toBe(true)
     expect(nearbyCityStop(fromPier)).toBe('ba-sau')
 
@@ -432,9 +434,9 @@ describe('khu phố Bình Minh', () => {
     expect(arrivedAt(fromLane, grocery), 'back-lane trip must arrive').toBe(true)
     expect(nearbyCityStop(fromLane)).toBe('grocery')
 
-    // Arena trips from the pier keep to the bridge and the main gate.
+    // Arena trips from the wharf keep to its bridge and the main gate.
     const race = constrain({ x: cityStops.race.x, z: cityStops.race.z }, true)
-    const toRace = walkTrip({ x: -27, z: 26.66 }, race)
+    const toRace = walkTrip({ x: -80, z: -26 }, race)
     expect(arrivedAt(toRace, race), 'pier-to-arena trip must arrive').toBe(true)
 
     // Due west of the gate but north of it: the rail gap is the only way out.
@@ -502,8 +504,8 @@ describe('seaside terrace court', () => {
   })
 })
 
-describe('west festival pier', () => {
-  it('routes to the pier from spawn and ship, then back, with the crane locked or unlocked', () => {
+describe('fishing wharf', () => {
+  it('routes to the wharf from spawn and ship, then back, with the crane locked or unlocked', () => {
     try {
       for (const unlocked of [false, true]) {
         setFestivalCrane(unlocked)
@@ -519,12 +521,43 @@ describe('west festival pier', () => {
     }
   })
 
-  it('keeps the mouth clear and only blocks the crane footprint when it is visible', () => {
-    expect(constrain({ x: -18, z: 30.2 }, true)).toEqual({ x: -18, z: 30.2 })
-    // No gate stands here any more: the bridge is clear from edge to edge.
-    for (const point of [{ x: -18, z: 28.95 }, { x: -18, z: 31.45 }]) expect(constrain({ ...point }, true)).toEqual(point)
-    expect(constrain({ x: -27, z: 33.35 }, true)).not.toEqual({ x: -27, z: 33.35 })
-    const crane = { x: -29.8, z: 33.4 }
+  it('is reached from every part of the city, over its own bridge and never through the sea', () => {
+    for (const from of [cityStops['nghia-trang'], cityStops.race, cityStops.safari, cityStops.garden, cityStops.square]) {
+      for (const [a, b] of [[from, fishingSpot], [fishingSpot, from]] as const) {
+        const legs = [a, ...route(a, b, true)]
+        expect(legs.length).toBeGreaterThan(1)
+        const over = legs.slice(1).some((to, i) => {
+          const at = legs[i]
+          const mid = -12.5
+          if ((at.z - mid) * (to.z - mid) > 0) return false
+          const x = at.x + (to.x - at.x) * (mid - at.z) / (to.z - at.z)
+          return x >= wharfBridge.x0 && x <= wharfBridge.x1
+        })
+        expect(over).toBe(true)
+        const end = walk(a, b, true)
+        expect(Math.hypot(end.x - b.x, end.z - b.z)).toBeLessThan(0.5)
+      }
+    }
+  })
+
+  it('stands clear of the city bridge, the cemetery and the city lots', () => {
+    for (const z of [28.95, 30.2, 31.45]) for (const x of [-18, -27, -29.8, -33]) expect(constrain({ x, z }, true)).toEqual({ x, z })
+    // The old deck beside the bridge is gone.
+    expect(constrain({ x: -28, z: 33.5 }, true).z).toBeLessThan(32)
+    for (const lot of cityLots) expect(wharfBridge.z0 < lot.rect.z1 && wharfBridge.z1 > lot.rect.z0 && wharfBridge.x0 < lot.rect.x1 && wharfBridge.x1 > lot.rect.x0).toBe(false)
+    expect(wharfDeck.x0).toBeGreaterThan(cemeteryIsland.x1 + 10)
+  })
+
+  it('keeps every solid on the deck and the way to the water free', () => {
+    for (const solid of wharfSolids) {
+      const on = [wharfDeck, wharfJetty].some((r) => solid.x0 >= r.x0 && solid.x1 <= r.x1 && solid.z0 >= r.z0 && solid.z1 <= r.z1)
+      expect(on, JSON.stringify(solid)).toBe(true)
+    }
+    for (let z = wharfBridge.z1; z >= fishingSpot.z; z -= 0.25) expect(constrain({ x: fishingSpot.x, z }, true)).toEqual({ x: fishingSpot.x, z })
+  })
+
+  it('only blocks the crane footprint when the crane is there', () => {
+    const crane = { x: (craneFootprint.x0 + craneFootprint.x1) / 2, z: (craneFootprint.z0 + craneFootprint.z1) / 2 }
     try {
       setFestivalCrane(false)
       expect(constrain({ ...crane }, true)).toEqual(crane)
@@ -534,12 +567,19 @@ describe('west festival pier', () => {
       setFestivalCrane(false)
     }
   })
+
+  it('turns the dock numbers and back without loss', () => {
+    const at = fromDock({ x: -32.1, z: 27.44 })
+    expect(at.z).toBeLessThan(wharfDeck.z0)
+    expect(toDockX(at.z)).toBeCloseTo(-32.1, 9)
+    expect(toDockZ(at.x)).toBeCloseTo(27.44, 9)
+  })
 })
 
-it.each([shipEntry, fishingSpot])('reaches the selected activity within four seconds at shortcut speed ($x)', target => {
+it.each([[shipEntry, 4], [fishingSpot, 13]] as const)('reaches the selected activity in good time at shortcut speed (%o, %i s)', (target, seconds) => {
   const at = { ...startOutside }
   const walk = { waypoints: route(at, target, true), blockedFor: 0 }
-  for (let frame = 0; frame < 120; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)
+  for (let frame = 0; frame < seconds * 30; frame++) advanceWalkRoute(at, walk, 1 / 30, true, 4)
   expect(at.x).toBeCloseTo(target.x)
   expect(at.z).toBeCloseTo(target.z)
 })
