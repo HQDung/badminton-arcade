@@ -18,12 +18,16 @@ const sheet = { w: east - safariIsland.x0 - 30, h: safariIsland.z1 - safariIslan
 export const onIslandSheet = ({ x, z }: LandPoint) => ({ x: east - x, y: safariIsland.z1 - 15 - z })
 const line = (points: readonly LandPoint[]) => points.map((point) => { const { x, y } = onIslandSheet(point); return `${x.toFixed(0)},${y.toFixed(0)}` }).join(' ')
 
-// Each rare animal beside the middle of its habitat, those that share one side by side.
+// Each rare animal round the middle of its habitat, two in a row.
+const apart = 48
 export const rareSpots = rareIds.map((id) => {
   const home = habitats.find((habitat) => habitat.id === animalKinds[id].home)!
   const mates = rareIds.filter((other) => animalKinds[other].home === animalKinds[id].home)
   const { x, y } = onIslandSheet(home)
-  return { id, x: x + (mates.indexOf(id) - (mates.length - 1) / 2) * 66, y }
+  const at = mates.indexOf(id)
+  const rows = Math.ceil(mates.length / 2)
+  const inRow = Math.min(2, mates.length - (at >> 1) * 2)
+  return { id, x: x + (at % 2 - (inRow - 1) / 2) * apart, y: y + ((at >> 1) - (rows - 1) / 2) * apart }
 })
 
 let still: { shore: string; lands: { id: string; color: string; points: string }[]; road: string; spur: string; creeks: string[] } | undefined
@@ -60,19 +64,19 @@ export function SafariMap({ safari, met, onClose, text }: { safari: Safari; met:
         {lands.map(({ id, color, points }) => <polygon key={id} points={points} fill={color} stroke={color} strokeWidth="5" strokeLinejoin="round" />)}
         {creeks.map((points) => <polyline key={points} points={points} fill="none" stroke="#5fb6cc" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />)}
         <ellipse cx={lake.x} cy={lake.y} rx={safariLake.rx} ry={safariLake.rz} fill="#5fb6cc" />
-        <circle cx={lava.x} cy={lava.y} r="26" fill="#2e2629" />
-        <circle cx={lava.x} cy={lava.y} r="13" fill="#ff7a2b" />
-        <polygon points={road} fill="none" stroke="#fff1cf" strokeWidth="9" strokeLinejoin="round" />
-        <polyline points={spur} fill="none" stroke="#fff1cf" strokeWidth="7" strokeLinecap="round" />
+        <circle cx={lava.x} cy={lava.y} r="20" fill="#2e2629" />
+        <circle cx={lava.x} cy={lava.y} r="10" fill="#ff7a2b" />
+        <polygon points={road} fill="none" stroke="#fff1cf" strokeWidth="6" strokeLinejoin="round" />
+        <polyline points={spur} fill="none" stroke="#fff1cf" strokeWidth="5" strokeLinecap="round" />
         <rect x={pier.x} y={pier.y} width={safariPier.x1 - safariPier.x0} height={safariPier.half * 2} fill="#9a6b42" />
         <rect x={desk.x} y={desk.y} width={safariLanding.x1 - safariLanding.x0} height={safariLanding.z1 - safariLanding.z0} rx="3" fill="#b98a5c" />
         <rect x={gate.x - (safariBridge.x1 - safariGateX)} y={gate.y - 4} width={safariBridge.x1 - safariGateX} height="8" fill="#b98a5c" />
         {safariLand().huts.map((hut) => {
           const { x, y } = onIslandSheet(hut)
-          return <path key={x} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)})`} d="M-13 2L0-12 13 2H9v10H-9V2z" fill="#7a4d2c" stroke="#fff1cf" strokeWidth="2.5" />
+          return <path key={x} transform={`translate(${x.toFixed(0)} ${y.toFixed(0)}) scale(0.8)`} d="M-13 2L0-12 13 2H9v10H-9V2z" fill="#7a4d2c" stroke="#fff1cf" strokeWidth="2.5" />
         })}
-        {rareSpots.map(({ id, x, y }) => <image key={id} data-met={met.includes(id)} href={animalPictures[id]} x={x - 42} y={y - 42} width="84" height="84" />)}
-        <g className="safari-map-me" role="img" aria-label={text.gta.playerMarkerAria} transform={`translate(${me.x.toFixed(0)} ${me.y.toFixed(0)})`}>
+        {rareSpots.map(({ id, x, y }) => <image key={id} data-met={met.includes(id)} href={animalPictures[id]} x={x - 28} y={y - 28} width="56" height="56" />)}
+        <g className="safari-map-me" role="img" aria-label={text.gta.playerMarkerAria} transform={`translate(${me.x.toFixed(0)} ${me.y.toFixed(0)}) scale(0.8)`}>
           <circle r="30" data-halo />
           <path transform={`rotate(${me.turn})`} d="M0-24L16 17 0 8-16 17z" />
         </g>

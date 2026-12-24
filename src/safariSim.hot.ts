@@ -30,7 +30,7 @@ export function canStand(kind: AnimalKind, x: number, z: number): boolean {
   const y = groundY(x, z)
   if (kind.bank && y > waterY(x, z) + 0.12) return false
   // Only those of the mountain go up to its very top.
-  return y > (kind.swims ? -3 : dry) && y < (kind.home === 'nui' ? high + 8 : high) && (kind.swims === true || !inSafariLake(x, z, 1.05))
+  return y > (kind.swims ? -3 : dry) && y < (kind.home === 'tuyet' ? high + 8 : high) && (kind.swims === true || !inSafariLake(x, z, 1.05))
 }
 function turnTo(from: number, to: number, most: number): number {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from))

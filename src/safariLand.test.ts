@@ -19,8 +19,8 @@ const along = (way: LandPoint[], from: LandPoint) => {
 
 describe('the safari island', () => {
   it('is far bigger than the city and is level with it at the bridge', () => {
-    expect(safariIsland.x1 - safariIsland.x0).toBeGreaterThan(800)
-    expect(safariIsland.z1 - safariIsland.z0).toBeGreaterThan(560)
+    expect(safariIsland.x1 - safariIsland.x0).toBeGreaterThan(380)
+    expect(safariIsland.z1 - safariIsland.z0).toBeGreaterThan(380)
     expect(groundY(safariBridge.x0 + 3, safariMiddleZ)).toBe(0)
     expect(groundY(safariGateX - 6, safariMiddleZ)).toBeCloseTo(0, 1)
     expect(onSafari(safariDesk.x, safariDesk.z)).toBe(true)
@@ -51,8 +51,8 @@ describe('the safari island', () => {
       expect(canStep(a.x, a.z, b.x, b.z, true), `bend ${i}`).toBe(true)
       expect(canStep(b.x, b.z, a.x, a.z, true), `bend ${i} back`).toBe(true)
     }
-    expect(lap).toBeGreaterThan(2500)
-    expect(lap).toBeLessThan(3300)
+    expect(lap).toBeGreaterThan(1300)
+    expect(lap).toBeLessThan(1700)
   })
 
   it('lets a walker reach every habitat from the bridge, over dry ground', () => {
@@ -99,9 +99,8 @@ describe('the safari island', () => {
     const { road, brooks } = safariLand()
     const along = (id: string) => road.filter(({ x, z }) => habitatAt(x, z) === id).map(({ x, z }) => groundY(x, z))
     const n = road.length
-    expect(Math.max(...along('nui'))).toBeGreaterThan(14)
+    expect(Math.max(...along('tuyet'))).toBeGreaterThan(14)
     expect(Math.max(...along('lua'))).toBeGreaterThan(9)
-    expect(Math.max(...along('ruong'))).toBeGreaterThan(14)
     expect(Math.min(...along('bien'))).toBeLessThan(-1)
     // Under water in the swamp and at every crossing, but never too deep for wheels.
     expect(along('dam').filter((y) => y < safariSwamp.y).length).toBeGreaterThan(20)
@@ -169,7 +168,7 @@ describe('the safari island', () => {
 
   it('keeps plants off the road, out of the huts and in their own habitat', () => {
     const { plants, huts, road } = safariLand()
-    expect(huts).toHaveLength(11)
+    expect(huts).toHaveLength(6)
     for (const { kind, count, data } of plants) {
       expect(count, kind).toBeGreaterThan(15)
       for (let i = 0; i < count; i++) {

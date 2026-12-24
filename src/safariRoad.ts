@@ -58,9 +58,9 @@ function finer(line: readonly Bend[]): LandPoint[] {
 const across = [-1.35, -1.12, -0.94, -0.76, -0.56, -0.34, -0.11, 0.11, 0.34, 0.56, 0.76, 0.94, 1.12, 1.35]
 const tints = surfaces.map(({ color, worn, loose }) => [color, worn, loose].map(rgb))
 const paint = Object.fromEntries(Object.entries({
-  log: '#8a6440', log2: '#75522f', clod: '#57402b', ripple: '#f6d9a2', shell: '#fff4e4', wet: '#b99a70', root: '#5f4228', litter: '#6f8a3a', slab: '#8f957f', moss: '#6e9a4c',
-  clay: '#d07a50', crack: '#8c4024', basalt: '#37333a', ember: '#ff7a2e', cap: '#79e0d2', night: '#46506a', red: '#d2512c', gold: '#efb23e', brown: '#8f5a2c', cane: '#d3cf86', green: '#8fb050',
-  drift: '#ffffff', ice: '#a9d3ea', cobble: '#aaa196', cobble2: '#82796f', grass: '#7fae3e', straw: '#d8c063', pebble: '#b5ac98', pebble2: '#7f7867', stone: '#b99868',
+  log: '#8a6440', log2: '#75522f', clod: '#57402b', ripple: '#f6d9a2', shell: '#fff4e4', wet: '#b99a70', root: '#5f4228', litter: '#6f8a3a',
+  basalt: '#37333a', ember: '#ff7a2e', cap: '#79e0d2', night: '#46506a',
+  drift: '#ffffff', ice: '#a9d3ea', pebble: '#b5ac98', pebble2: '#7f7867', stone: '#b99868',
 }).map(([name, hex]) => [name, rgb(hex)])) as Record<string, Rgb>
 
 // The grain of earth lies over everything alike, wherever it is.
@@ -174,30 +174,15 @@ export function* roadPieces(): Pieces {
     } else if (id === 'forest') {
       if (i % 9 === 0) drop('root', spread(2), 3 + random() * 2.4, 0.13, 0.22, (random() - 0.5) * 0.9, 0.6)
       if (some(0.5)) drop(either('litter', 'root'), spread(), 0.36, 0.05, 0.24, undefined, 0.7, 0.07)
-    } else if (id === 'moss') {
-      if (i % 3 === 0) drop(either('slab', 'moss'), spread(4.4), 0.9 + random() * 0.6, 0.11, 0.7 + random() * 0.4, (random() - 0.5) * 0.5, 0.86)
-      if (some(0.35)) drop('moss', edge(), 0.7, 0.2, 0.6, undefined, 0.6)
-    } else if (id === 'red') {
-      if (some(0.4)) drop(either('clay', 'crack'), spread(), 0.7 + random() * 0.8, 0.05, 0.5 + random() * 0.5, undefined, 0.85, 0.06)
     } else if (id === 'ash') {
       if (some(0.75)) drop('basalt', spread(6.6), 0.5 + random() * 0.8, 0.09 + random() * 0.09, 0.5 + random() * 0.6, undefined, 0.85)
       if (some(0.16)) drop('ember', spread(6), 0.12, 0.05, 0.8 + random() * 1.2, undefined, 0.5, 0.08)
     } else if (id === 'glow') {
       if (some(0.3)) drop('cap', edge(), 0.2, 0.18, 0.2, undefined, 0.6)
       if (some(0.3)) drop('night', spread(), 0.6, 0.07, 0.5)
-    } else if (id === 'leaves') {
-      for (let k = 0; k < 3; k++) drop(['red', 'gold', 'brown', 'gold'][Math.floor(random() * 4)], spread(7), 0.3, 0.04, 0.42, undefined, 0.5, 0.07)
-    } else if (id === 'bamboo') {
-      if (some(0.6)) drop(either('cane', 'green'), spread(), 0.09, 0.07, 0.7 + random() * 0.9, undefined, 0.8, 0.07)
     } else if (id === 'snow') {
       if (some(0.8)) drop('drift', edge(), 1 + random(), 0.22 + random() * 0.2, 0.9 + random() * 0.6, undefined, 0.6, 0)
       if (some(0.14)) drop('ice', spread(3.4), 1.3 + random() * 1.1, 0.03, 1 + random(), undefined, 0.85, 0.075)
-    } else if (id === 'stone') {
-      for (let k = 0; k < 2; k++) drop(either('cobble', 'cobble2'), spread(6.2), 0.5 + random() * 0.55, 0.08 + random() * 0.07, 0.45 + random() * 0.4, undefined, 0.84)
-      if (some(0.25)) drop('cobble2', edge(), 0.7 + random() * 0.5, 0.5, 0.7, undefined, 0.65, 0)
-    } else if (id === 'paddy') {
-      if (some(0.7)) drop(either('grass', 'straw'), spread(1), 0.14, 0.2, 0.5, undefined, 0.3)
-      if (some(0.6)) drop('grass', edge(), 0.3, 0.34, 0.4, undefined, 0.3, 0)
     }
     if (under[i % n] === ford) for (let k = 0; k < 3; k++) drop(either('pebble', 'pebble2'), spread(7), 0.35 + random() * 0.35, 0.14, 0.3 + random() * 0.3, undefined, 0.6, 0.02)
   }

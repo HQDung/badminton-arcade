@@ -38,7 +38,7 @@ export type AnimalKind = {
   // Sprays water, which washes a car clean.
   sprays?: boolean
 }
-const herd = (count: number) => Math.round(count * 1.5 * 1.45)
+const herd = (count: number) => Math.round(count * 1.35)
 const kind = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind> = {}): AnimalKind =>
   ({ count: herd(count), home, walk, run, shy: 0, size: 1, ...more })
 const rare = (count: number, home: HabitatId, walk: number, run: number, more: Partial<AnimalKind>): AnimalKind =>
@@ -57,29 +57,29 @@ export const animalKinds: Record<AnimalId, AnimalKind> = {
   khi: kind(14, 'rung', 1.8, 5.6, { shy: 3, rides: true }),
   ho: kind(4, 'rung', 1.1, 4.8, { size: 1.15, fierce: true, trick: 'roll' }),
   heovoi: kind(8, 'rung', 0.9, 4, { shy: 7, trick: 'sniff' }),
-  gautruc: kind(7, 'tre', 0.6, 2.6, { trick: 'roll' }),
-  nai: kind(14, 'tre', 1.2, 6.5, { shy: 9, trick: 'leap' }),
+  gautruc: kind(7, 'rung', 0.6, 2.6, { trick: 'roll' }),
+  nai: kind(14, 'dem', 1.2, 6.5, { shy: 9, trick: 'leap' }),
   canhcut: kind(20, 'tuyet', 0.8, 2.6, { follows: true, trick: 'leap' }),
   gautrang: kind(4, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, trick: 'snow' }),
-  denui: kind(16, 'nui', 1.3, 6, { shy: 9, trick: 'leap' }),
-  gaunau: kind(3, 'nui', 1, 4.6, { size: 1.2, fierce: true, trick: 'stand' }),
+  denui: kind(16, 'tuyet', 1.3, 6, { shy: 9, trick: 'leap' }),
+  gaunau: kind(3, 'tuyet', 1, 4.6, { size: 1.2, fierce: true, trick: 'stand' }),
   lacda: kind(8, 'samac', 1, 4.6, { shy: 3, trick: 'spit' }),
   cay: kind(14, 'samac', 1.2, 4.5, { shy: 6, trick: 'stand' }),
-  trau: kind(7, 'ruong', 0.8, 3.4, { trick: 'greet' }),
-  cuu: kind(12, 'ruong', 0.9, 4.4, { shy: 6, trick: 'leap' }),
-  saola: rare(3, 'may', 1, 6, { shy: 9, curious: true, trick: 'greet' }),
-  vooc: rare(9, 'may', 1.6, 5.4, { shy: 2, trick: 'gift' }),
-  tete: rare(6, 'may', 0.7, 2, { trick: 'curl' }),
-  gaudo: rare(8, 'thu', 0.9, 4, { trick: 'stand' }),
-  hotrang: rare(2, 'thu', 1.1, 4.8, { size: 1.2, fierce: true, trick: 'roll' }),
-  cong: rare(7, 'thu', 0.8, 3.6, { trick: 'fan' }),
-  chuottui: rare(16, 'uc', 1.8, 7, { hops: true, races: true, trick: 'box' }),
+  trau: kind(7, 'dam', 0.8, 3.4, { trick: 'greet' }),
+  cuu: kind(12, 'tuyet', 0.9, 4.4, { shy: 6, trick: 'leap' }),
+  saola: rare(3, 'rung', 1, 6, { shy: 9, curious: true, trick: 'greet' }),
+  vooc: rare(9, 'rung', 1.6, 5.4, { shy: 2, trick: 'gift' }),
+  tete: rare(6, 'dem', 0.7, 2, { trick: 'curl' }),
+  gaudo: rare(8, 'rung', 0.9, 4, { trick: 'stand' }),
+  hotrang: rare(2, 'tuyet', 1.1, 4.8, { size: 1.2, fierce: true, trick: 'roll' }),
+  cong: rare(7, 'rung', 0.8, 3.6, { trick: 'fan' }),
+  chuottui: rare(16, 'samac', 1.8, 7, { hops: true, races: true, trick: 'box' }),
   ruabien: rare(7, 'bien', 0.4, 1.2, { swims: true, trick: 'dig' }),
   haicau: rare(9, 'bien', 0.8, 2.6, { swims: true, trick: 'clap' }),
   rongdat: rare(4, 'lua', 0.8, 4.4, { size: 1.15, fierce: true, trick: 'roll' }),
   ruadat: rare(9, 'lua', 0.3, 0.6, { size: 1.2, trick: 'hide' }),
   okapi: rare(10, 'dem', 1.1, 5.6, { shy: 8, curious: true, trick: 'greet' }),
-  baotuyet: rare(2, 'nui', 1.2, 5, { fierce: true, trick: 'roll' }),
+  baotuyet: rare(2, 'tuyet', 1.2, 5, { fierce: true, trick: 'roll' }),
 }
 export const rareIds = ['saola', 'vooc', 'tete', 'gaudo', 'hotrang', 'cong', 'chuottui', 'ruabien', 'haicau', 'rongdat', 'ruadat', 'okapi', 'baotuyet'] as const satisfies readonly AnimalId[]
 // Everyone in the album, the rare ones first.

@@ -21,7 +21,7 @@ const of = (look: string) => puffs.filter((puff) => puff.look === look)
 const drive = (id: 'jeep' | 'truck') => {
   giveRide(safari, id)
   const car = safari.own!
-  const { x, z } = safariLand().road[60]
+  const { x, z } = safariLand().road[200]
   Object.assign(car, { x, z, y: groundY(x, z) })
   stepIn(safari, car)
   safari.drive.auto = false

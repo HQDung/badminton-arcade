@@ -125,7 +125,7 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
       }
       for (let tries = 0; !settled && tries < 200; tries++) {
         const angle = chance(safari) * 2 * Math.PI
-        const far = Math.sqrt(chance(safari)) * (tries < 60 ? 61 : 101)
+        const far = Math.sqrt(chance(safari)) * (tries < 60 ? 45 : 74)
         x = home.x + Math.cos(angle) * far
         z = home.z + Math.sin(angle) * far
         const bend = road[nearestRoad(x, z)]
@@ -145,7 +145,7 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
 
 // Where few or none of a habitat's own are gentle, others that like it there come over.
 const guests: Partial<Record<HabitatId, readonly AnimalId[]>> = {
-  dam: ['honghac', 'hama'], bien: ['honghac'], dem: ['heovoi', 'nai'], thu: ['nai', 'cuu'], uc: ['lacda', 'dadieu'], lua: ['cay', 'lacda'], nui: ['cuu'],
+  dam: ['honghac', 'hama'], bien: ['honghac'], dem: ['heovoi'], lua: ['cay', 'lacda'],
 }
 // Company all along the road and on both sides of it: wherever a stretch is empty, one
 // that lives far off in the wild moves there.

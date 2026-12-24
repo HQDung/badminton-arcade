@@ -1,21 +1,21 @@
-// The safari island's land: its shape and height, its fifteen habitats, the road
+// The safari island's land: its shape and height, its nine habitats, the road
 // round them, the way out over the lake, the creek, every plant and hut, and where a walker or a car can
 // go. Built once, the first time anything asks for the island. No DOM or Babylon.
 //
-// The plan below is written at size 1 round the middle of its eastern half and set down
+// The plan below is written at size 1 and set down
 // in the world by `size`, `middleX` and `middleZ`.
 import { earth, ford, mud, shore, surfaceOf } from './safariSurface'
 
 export type LandPoint = { x: number; z: number }
-export type HabitatId = 'savan' | 'ho' | 'samac' | 'dam' | 'rung' | 'tre' | 'tuyet' | 'nui' | 'ruong' | 'bien' | 'may' | 'uc' | 'lua' | 'dem' | 'thu'
-export type FloraId = 'acacia' | 'co' | 'ghe' | 'lau' | 'xrong' | 'da' | 'duoc' | 'rung' | 'duongxi' | 'tre' | 'thong' | 'bang' | 'tangda' | 'thongnui' | 'cau' | 'rom' | 'phong' | 'mo' | 'baobab' | 'bui' | 'nam' | 'vo' | 'bazan' | 'chay'
+export type HabitatId = 'savan' | 'ho' | 'samac' | 'dam' | 'rung' | 'dem' | 'tuyet' | 'bien' | 'lua'
+export type FloraId = 'acacia' | 'co' | 'ghe' | 'lau' | 'xrong' | 'da' | 'duoc' | 'rung' | 'duongxi' | 'tre' | 'thong' | 'bang' | 'tangda' | 'cau' | 'mo' | 'baobab' | 'bui' | 'nam' | 'vo' | 'bazan' | 'chay'
 
-const size = 1.45
+const size = 1.05
 // From the bridge back to the plan's own zero, then the outline's middle and halves.
 const bridgeX = 180
-const edgeX = -100
+const edgeX = 0
 const edgeZ = 25
-const halfX = 280
+const halfX = 180
 const halfZ = 185
 const bridgeLength = 60
 // The bridge leaves the end of the city's avenue, on its centre line.
@@ -64,9 +64,9 @@ const rough = (x: number, z: number) =>
 const ridge = (x: number, z: number) => (1 - Math.abs(2 * noise(x * 0.024 + 3, z * 0.024 + 11) - 1)) ** 1.7 * (0.55 + 0.45 * noise(x * 0.011 + 30, z * 0.011))
   + 0.12 * noise(x * 0.09, z * 0.09 + 20)
 // How high they stand in each habitat, in the plan's own measure.
-const hills: Partial<Record<HabitatId, number>> = { savan: 10, samac: 9, rung: 12, tre: 13, tuyet: 17, ruong: 5, may: 11, uc: 14, lua: 7, dem: 13, thu: 15, nui: 5 }
+const hills: Partial<Record<HabitatId, number>> = { savan: 10, samac: 9, rung: 12, dem: 13, tuyet: 12, lua: 7 }
 export type Habitat = { id: HabitatId; x: number; z: number; spread: number; color: string; height: (x: number, z: number) => number }
-const volcano = { x: -308, z: -90 }
+const volcano = { x: 102, z: -124 }
 // In plan coordinates.
 const plan: readonly Habitat[] = [
   { id: 'savan', x: 82, z: 28, spread: 1.25, color: '#d9b45a', height: (x, z) => mix(base, 1.4 + rough(x * 0.032, z * 0.032) * 7.5, smooth(152, 108, x)) },
@@ -74,40 +74,31 @@ const plan: readonly Habitat[] = [
   { id: 'samac', x: 78, z: 104, spread: 1, color: '#efc987', height: (x, z) => 2.6 + 6 * Math.abs(Math.sin(x * 0.05 + z * 0.028 + rough(x * 0.02, z * 0.02) * 4)) ** 1.6 },
   { id: 'dam', x: -28, z: 100, spread: 0.95, color: '#6e8449', height: (x, z) => 0.15 + rough(x * 0.07, z * 0.07) * 2 },
   { id: 'rung', x: -122, z: 78, spread: 1.05, color: '#3f7d3c', height: (x, z) => 3 + rough(x * 0.03, z * 0.03) * 7 },
-  { id: 'tre', x: -122, z: -14, spread: 0.95, color: '#7fae52', height: (x, z) => 3 + rough(x * 0.035 + 3, z * 0.035) * 11 },
-  { id: 'tuyet', x: -116, z: -100, spread: 1.05, color: '#dde8ee', height: (x, z) => 6 + rough(x * 0.03, z * 0.03 + 7) * 10 },
-  { id: 'nui', x: -10, z: -104, spread: 1.05, color: '#9a8f82', height: (x, z) => {
+  { id: 'dem', x: -122, z: -14, spread: 1, color: '#35586a', height: (x, z) => 3 + rough(x * 0.035, z * 0.035 + 2) * 6 },
+  // The snow lies round the mountain, which rises out of its eastern side.
+  { id: 'tuyet', x: -62, z: -106, spread: 1.45, color: '#dde8ee', height: (x, z) => {
     const d = Math.hypot(x + 8, (z + 112) * 1.15)
-    return 5 + 42 * Math.exp(-d * d / 1300) * (0.75 + rough(x * 0.06, z * 0.06) * 0.6) * Math.sqrt(size)
-      + 20 * Math.exp(-((x - 34) ** 2 + (z + 122) ** 2) / 420)
-  } },
-  { id: 'ruong', x: 100, z: -88, spread: 1.05, color: '#8fbf4a', height: (x, z) => {
-    const d = Math.hypot(x - 104, z + 104)
-    const q = 20 * Math.exp(-d * d / 1900) + rough(x * 0.02, z * 0.02) * 4
-    return 2.4 + Math.floor(q / 1.5) * 1.5 + 0.4 * smooth(0.75, 1, q / 1.5 % 1)
+    return 5 + rough(x * 0.03, z * 0.03 + 7) * 9 + 40 * Math.exp(-d * d / 1300) * (0.75 + rough(x * 0.06, z * 0.06) * 0.6) * Math.sqrt(size)
+      + 18 * Math.exp(-((x - 34) ** 2 + (z + 122) ** 2) / 420)
   } },
   { id: 'bien', x: 22, z: 172, spread: 1, color: '#f1dba6', height: (x, z) => 1.5 + rough(x * 0.05, z * 0.05) * 1.7 },
-  { id: 'may', x: -212, z: 98, spread: 1, color: '#5a8a62', height: (x, z) => 5 + rough(x * 0.032 + 5, z * 0.032) * 15 },
-  { id: 'uc', x: -300, z: 60, spread: 1, color: '#c8643a', height: (x, z) => 2 + rough(x * 0.026, z * 0.026) * 8
-    + 11 * smooth(20, 7, Math.hypot((x + 270) * 0.8, z - 40)) },
-  { id: 'lua', x: -300, z: -50, spread: 1, color: '#4c4246', height: (x, z) => {
+  { id: 'lua', x: 100, z: -88, spread: 1.05, color: '#4c4246', height: (x, z) => {
     const d = Math.hypot(x - volcano.x, z - volcano.z)
     return 4 + rough(x * 0.05, z * 0.05) * 3 + 40 * Math.exp(-d * d / 800) - 24 * Math.exp(-d * d / 70)
   } },
-  { id: 'dem', x: -212, z: -112, spread: 1, color: '#35586a', height: (x, z) => 3 + rough(x * 0.035, z * 0.035 + 2) * 6 },
-  { id: 'thu', x: -212, z: -14, spread: 1, color: '#c08a3e', height: (x, z) => 3.5 + rough(x * 0.03 + 8, z * 0.03) * 9 },
 ]
 export const habitatIds: readonly HabitatId[] = plan.map(({ id }) => id)
 const toWorld = (x: number, z: number): LandPoint => ({ x: x * size + safariMiddleX, z: z * size + safariMiddleZ })
 export const habitats = plan.map(({ id, x, z, color }) => ({ id, color, ...toWorld(x, z) }))
 
 // Round the island the long way, up and down: over the dunes, along the tide line,
-// winding through the swamp, down to the western beach, up the volcano's side, down to
-// two northern coves, over the mountain between them and the rice hill, and by a last cove.
+// winding through the swamp and the jungle, down to the western beach, up through the night
+// forest and the snow,
+// down to a northern cove, over the mountain, along the volcano's side and by a last cove.
 const loop: readonly (readonly [number, number])[] = [[156, 0], [122, 16], [92, 42], [106, 72], [78, 92], [94, 120], [70, 148], [46, 184], [14, 194], [-10, 172], [-6, 146], [8, 122], [2, 94], [-18, 82], [-34, 98], [-42, 122], [-62, 118], [-76, 98], [-104, 104],
-  [-146, 104], [-190, 112], [-236, 92], [-276, 104], [-318, 88], [-350, 52], [-350, 18], [-328, -18], [-304, -50], [-272, -68], [-250, -100], [-226, -134], [-194, -132], [-180, -96], [-204, -52], [-244, -22], [-222, 22], [-176, 16], [-134, 44], [-104, 18], [-146, -16], [-122, -52], [-146, -92], [-108, -116], [-76, -100], [-60, -122], [-34, -145], [-4, -143], [24, -134], [38, -112], [28, -90], [4, -78], [-14, -62], [-8, -44], [16, -44], [40, -58], [62, -76], [84, -100], [112, -104], [138, -84], [146, -40]]
+  [-142, 108], [-164, 84], [-160, 54], [-134, 44], [-104, 18], [-146, -16], [-122, -52], [-146, -92], [-108, -116], [-76, -100], [-60, -122], [-34, -145], [-4, -143], [24, -134], [38, -112], [28, -90], [4, -78], [-14, -62], [-8, -44], [16, -44], [40, -58], [60, -70], [82, -86], [110, -90], [138, -76], [146, -40]]
 // Where the shore comes down to the road, with a beach of its own.
-const coves: readonly (readonly [number, number, number])[] = [[-353, 35, 34], [-211, -137, 30], [-36, -147, 26], [139, -82, 24]]
+const coves: readonly (readonly [number, number, number])[] = [[-172, 68, 26], [-36, -147, 26], [141, -76, 24]]
 const inCove = (x: number, z: number) => {
   let most = 0
   for (const [cx, cz, r] of coves) most = Math.max(most, smooth(r, r * 0.45, Math.hypot(x - cx, z - cz)))
@@ -115,13 +106,12 @@ const inCove = (x: number, z: number) => {
 }
 // Off the road by the lion rock, down to the pier on the lake.
 const lakeWay: readonly (readonly [number, number])[] = [[93, 40], [80, 32], [60, 26], [46, 16], [36, 12]]
-// The creek from the mountain to the lake, the jungle's river and the cloud forest's to
-// the southern sea, the snow's to the northern one, and the rice hill's to the eastern.
+// The creek from the mountain to the lake, the jungle's river to the southern sea, the
+// snow's to the northern one, and the volcano's to the eastern.
 const creeks: readonly (readonly (readonly [number, number])[])[] = [
   [[11, -83], [10, -75], [5, -62], [3, -52], [8, -38], [2, -20], [0, 0]],
-  [[-150, 40], [-166, 64], [-160, 88], [-172, 112], [-164, 138], [-170, 164], [-162, 196], [-158, 236]],
+  [[-142, 26], [-148, 52], [-134, 78], [-140, 108], [-128, 136], [-136, 164], [-128, 196], [-124, 236]],
   [[-108, -80], [-132, -73], [-153, -82], [-165, -100], [-157, -126], [-161, -150], [-155, -190]],
-  [[-250, 34], [-262, 56], [-250, 80], [-260, 104], [-248, 132], [-256, 164], [-246, 232]],
   [[78, -58], [100, -66], [122, -56], [146, -62], [162, -60], [177, -66]],
 ]
 // Half the width of the water along a creek, wider towards its mouth and never even.
@@ -219,11 +209,10 @@ type Land = {
 const flora: readonly (readonly [FloraId, HabitatId, number, number])[] = [
   ['acacia', 'savan', 120, 0.35], ['co', 'savan', 900, 0], ['ghe', 'savan', 26, 0.6], ['lau', 'ho', 520, 0],
   ['xrong', 'samac', 80, 0.45], ['da', 'samac', 36, 1.15], ['duoc', 'dam', 210, 0.45], ['rung', 'rung', 560, 0.4],
-  ['duongxi', 'rung', 420, 0], ['tre', 'tre', 620, 0.3], ['thong', 'tuyet', 210, 0.35], ['bang', 'tuyet', 44, 0.9],
-  ['tangda', 'nui', 170, 1], ['thongnui', 'nui', 90, 0.35], ['cau', 'ruong', 70, 0.3], ['rom', 'ruong', 50, 0.9],
-  ['cau', 'bien', 90, 0.3], ['vo', 'bien', 130, 0], ['mo', 'may', 260, 0.5], ['duongxi', 'may', 300, 0],
-  ['baobab', 'uc', 45, 1.3], ['bui', 'uc', 420, 0], ['ghe', 'uc', 24, 0.6], ['bazan', 'lua', 150, 0.9], ['chay', 'lua', 90, 0.3],
-  ['nam', 'dem', 230, 0.4], ['duongxi', 'dem', 220, 0], ['phong', 'thu', 330, 0.4], ['co', 'thu', 260, 0],
+  ['duongxi', 'rung', 420, 0], ['tre', 'rung', 150, 0.3], ['thong', 'tuyet', 280, 0.35], ['bang', 'tuyet', 60, 0.9],
+  ['tangda', 'tuyet', 130, 1], ['cau', 'bien', 90, 0.3], ['vo', 'bien', 130, 0],
+  ['bazan', 'lua', 150, 0.9], ['chay', 'lua', 90, 0.3],
+  ['baobab', 'savan', 16, 1.3], ['bui', 'samac', 150, 0], ['mo', 'rung', 60, 0.5], ['nam', 'dem', 230, 0.4], ['duongxi', 'dem', 220, 0],
 ]
 const trunkCell = 8
 const trunkKey = (x: number, z: number) => Math.floor((x - safariIsland.x0) / trunkCell) * 1000 + Math.floor((z - safariIsland.z0) / trunkCell)
@@ -257,12 +246,12 @@ const fordDeep = 0.32
 
 // Stops for breath at every `yield`, so the work can be spread over many frames.
 function* build(): Generator<undefined, Land> {
-  const cols = 312
-  const rows = 206
+  const cols = 152
+  const rows = 150
   const width = cols + 1
   const { x0, z0 } = safariIsland
   // One line of the grid runs exactly along the head of the bridge.
-  const shoreCol = 298
+  const shoreCol = 139
   const cell = (safariGateX - x0) / shoreCol
   const cellZ = 2 * halfZ * reach * size / rows
   const shares = new Float32Array(plan.length)
@@ -381,8 +370,7 @@ function* build(): Generator<undefined, Land> {
   const heights = new Float32Array(width * (rows + 1))
   const colors = new Float32Array(width * (rows + 1) * 3)
   const soil = plan.map(({ color }) => rgb(color))
-  const [sand, rock, snow, dirt, pebble] = ['#f0d49c', '#8d8378', '#f5f8f8', '#c9a368', '#a39a82'].map(rgb)
-  const rice = ['#7fb544', '#d8c653', '#9ccb58'].map(rgb)
+  const [sand, rock, dirt, pebble] = ['#f0d49c', '#8d8378', '#c9a368', '#a39a82'].map(rgb)
   const c = [0, 0, 0]
   const blend = (to: readonly number[], k: number) => { for (let q = 0; q < 3; q++) c[q] = mix(c[q], to[q], k) }
   for (let j = 0; j <= rows; j++) {
@@ -403,9 +391,8 @@ function* build(): Generator<undefined, Land> {
         for (let k = 0; k < 3; k++) c[k] += soil[b][k] * w
       }
       for (let k = 0; k < 3; k++) c[k] /= sum
-      if (id === 'ruong' && h > 3.4) blend(rice[Math.round((h - 2.4) / 1.5) % 3], 0.75)
-      if (id === 'nui' && h > 17) blend(rock, 0.6)
-      if (id === 'nui' && h > 27 * Math.sqrt(size)) blend(snow, 1)
+      // Bare rock on the mountain's flanks, snow again on its top.
+      if (id === 'tuyet') blend(rock, 0.75 * smooth(15, 18, h) * smooth(28, 24, h))
       const cove = inCove(x, z)
       if (cove) blend(sand, cove * 0.9)
       if (h < 1.7 && id !== 'tuyet' && id !== 'dam') blend(sand, smooth(1.7, 1, h))
@@ -464,7 +451,7 @@ function* build(): Generator<undefined, Land> {
     if (list) list.push({ x, z, r })
     else land.trunks.set(key, [{ x, z, r }])
   }
-  for (const f of [0.05, 0.14, 0.235, 0.32, 0.41, 0.5, 0.585, 0.67, 0.75, 0.84, 0.94]) {
+  for (const f of [0.07, 0.23, 0.39, 0.56, 0.73, 0.9]) {
     const i = Math.round(f * road.length)
     const p = road[i]
     const b = road[(i + 1) % road.length]
@@ -481,7 +468,7 @@ function* build(): Generator<undefined, Land> {
 
   for (const [kind, home, amount, trunk] of flora) {
     const middle = habitats.find(({ id }) => id === home)!
-    const count = Math.round(amount * 2)
+    const count = Math.round(amount * 1.05)
     const data = new Float32Array(count * 6)
     let n = 0
     for (let t = 0; t < count * 12 && n < count; t++) {
@@ -841,7 +828,7 @@ function rays(x: number, z: number, count: number, far: number, inside: (x: numb
     return toWorld(x + Math.cos(angle) * low, z + Math.sin(angle) * low)
   })
 }
-export const safariOutline = (): LandPoint[] => rays(edgeX, edgeZ, 96, 340, (x, z) => edgeAt(x, z) < 0.97)
+export const safariOutline = (): LandPoint[] => rays(edgeX, edgeZ, 96, 260, (x, z) => edgeAt(x, z) < 0.97)
 export const habitatOutline = (id: HabitatId): LandPoint[] => {
   const { x, z } = plan.find((habitat) => habitat.id === id)!
   return rays(x, z, 28, 110, (px, pz) => {

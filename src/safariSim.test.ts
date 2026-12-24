@@ -90,7 +90,7 @@ describe('life on the safari', () => {
 
   it('fills every habitat with its own animals', () => {
     const { animals } = makeSafari()
-    expect(animals.length).toBeGreaterThan(400)
+    expect(animals.length).toBeGreaterThan(350)
     expect(new Set(animals.map(({ id }) => id)).size).toBe(animalIds.length)
     const home = animals.filter((a) => habitatAt(a.x, a.z) === animalKinds[a.id].home)
     // A few gentle ones visit a neighbour, where the road would be empty without them.

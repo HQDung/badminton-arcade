@@ -85,8 +85,8 @@ export const livingScenery = waves
 // --- The safari: its real trees and rocks where
 // they stand, the swamp, the crater, the huts, and who lives in each habitat. ---
 const crowns: Partial<Record<FloraId, readonly [color: string, size: number]>> = {
-  acacia: ['#7f9139', 11], baobab: ['#8a9a4c', 14], rung: ['#2f6f33', 12], duoc: ['#4c6e34', 9], tre: ['#7fae4a', 8], thong: ['#3f6b58', 10], thongnui: ['#3f6b45', 10], cau: ['#5f9a4a', 9],
-  phong: ['#cf6a2f', 11], xrong: ['#4f8a4c', 6], da: ['#c8804a', 8], tangda: ['#867b6f', 9], bang: ['#dff3f8', 8], nam: ['#6fd6d0', 7], ghe: ['#8d8b86', 6], rom: ['#e2bd58', 7], mo: ['#b5532f', 10],
+  acacia: ['#7f9139', 11], baobab: ['#8a9a4c', 14], rung: ['#2f6f33', 12], duoc: ['#4c6e34', 9], tre: ['#7fae4a', 8], thong: ['#3f6b58', 10], cau: ['#5f9a4a', 9],
+  xrong: ['#4f8a4c', 6], da: ['#c8804a', 8], tangda: ['#867b6f', 9], bang: ['#dff3f8', 8], nam: ['#6fd6d0', 7], ghe: ['#8d8b86', 6], mo: ['#b5532f', 10],
 }
 const perMetre = onSheet({ x: safariGateX - 1, z: 0 }).x - onSheet({ x: safariGateX, z: 0 }).x
 // The size of everything drawn on it, from the same scale.
