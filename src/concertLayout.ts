@@ -21,6 +21,17 @@ export const concertStageScale = {
   z: Math.min(targetScale.z, maxDepth / modelSize.depth),
 }
 export const concertStageDeck = { halfWidth: 5.3, backZ: 4.8, frontZ: 0.3, catwalkHalfWidth: 1.35, catwalkTip: 4.8 }
+export const concertDeckTopY = 0.85
+export const deckTopY = concertDeckTopY
+// The four real spotlights on the LightRigTop truss in stage model local
+// coordinates (lens plane z = -3.918): two inner high fixtures and two outer
+// low ones, keeping the arch shape. `side` mirrors left and right.
+export const concertBeamFixtures = [
+  { x: -4.06, y: 5.988, z: -3.918, side: -1, cool: false },
+  { x: 4.06, y: 5.988, z: -3.918, side: 1, cool: false },
+  { x: -0.79, y: 7.461, z: -3.918, side: -1, cool: true },
+  { x: 0.79, y: 7.461, z: -3.918, side: 1, cool: true },
+] as const
 export const concertStageSize = {
   width: modelSize.width * concertStageScale.x,
   height: modelSize.height * concertStageScale.y,

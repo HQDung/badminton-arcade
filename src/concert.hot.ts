@@ -11,11 +11,11 @@ import type { ConcertBeam, ConcertLed, ConcertSingerRig, ConcertAudiencePart, Co
 const singerPose: SingerPose = {
   pelvisY: 0, torsoX: 0, torsoY: 0, torsoZ: 0, headX: 0, headY: 0, headZ: 0,
   armLX: 0, armLZ: 0, forearmLX: 0, armRX: 0, armRZ: 0, forearmRX: 0,
-  legLX: 0, legRX: 0, ribbonX: 0, ribbonY: 0, ribbonZ: 0, micX: 0,
+  legLX: 0, legRX: 0, micX: 0,
 }
 const ledPose: LedPose = { center: 0, left: 0, right: 0, lower: 0, header: 0, trim: 0 }
 const ledColor: LedColor = { r: 0, g: 0, b: 0 }
-const beamPose: BeamPose = { yaw: 0, pitch: 0, alpha: 0, heat: 0 }
+const beamPose: BeamPose = { yaw: 0, pitch: 0, length: 1, alpha: 0, heat: 0 }
 const audiencePose: AudiencePose = { bob: 0, sway: 0, stick: 0, glow: 0 }
 const fireworkPose: FireworkSparkPose = { x: 0, y: 0, z: 0, scale: 0 }
 const jointRotation = new Quaternion()
@@ -44,7 +44,6 @@ export function applyConcertSinger(rig: ConcertSingerRig, now: number, mode: Con
   if (joints.Pelvis) joints.Pelvis.position.y = 0.868 + singerPose.pelvisY
   rotateJoint(joints.Torso, singerPose.torsoX, singerPose.torsoY, singerPose.torsoZ)
   rotateJoint(joints.Head, singerPose.headX, singerPose.headY, singerPose.headZ)
-  rotateJoint(joints.NeckRibbon, singerPose.ribbonX, singerPose.ribbonY, singerPose.ribbonZ)
   rotateJoint(joints.ArmL, singerPose.armLX, 0, singerPose.armLZ)
   rotateJoint(joints.ForearmL, singerPose.forearmLX, 0, 0)
   rotateJoint(joints.ArmR, singerPose.armRX, 0, singerPose.armRZ)
@@ -75,9 +74,10 @@ export function applyConcertBeams(beams: readonly ConcertBeam[], now: number, mo
     fillBeamPose(beamPose, now, beam.index, mode, reduced)
     beam.pivot.rotation.y = beamPose.yaw
     beam.pivot.rotation.x = beamPose.pitch
+    beam.cone.scaling.y = beamPose.length
+    beam.cone.position.y = -beamPose.length / 2
     beam.material.alpha = beamPose.alpha
-    if (beam.index === 1) beam.material.emissiveColor.set(0.55 + beamPose.heat * 0.35, 0.82 + beamPose.heat * 0.16, 1)
-    else if (beam.index === 2) beam.material.emissiveColor.set(0.88 + beamPose.heat * 0.12, 0.94, 1)
+    if (beam.cool) beam.material.emissiveColor.set(0.55 + beamPose.heat * 0.35, 0.82 + beamPose.heat * 0.16, 1)
     else beam.material.emissiveColor.set(1, 0.18 + beamPose.heat * 0.25, 0.22 + beamPose.heat * 0.2)
   }
 }

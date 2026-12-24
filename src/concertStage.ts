@@ -11,17 +11,17 @@ import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { applyConcertPose } from './concert.hot'
-import { concertFireworkSparks, type ConcertMode } from './concertMath'
+import { concertBeamFloorRadius, concertFireworkSparks, type ConcertMode } from './concertMath'
 import {
-  concertAudience as audienceLayout, concertSinger, concertStageAnchor, concertStageReach, concertStageScale,
-  concertStageShowRadius, concertThings, type ConcertAudienceMember,
+  concertAudience as audienceLayout, concertBeamFixtures, concertSinger, concertStageAnchor, concertStageReach,
+  concertStageScale, concertStageShowRadius, concertThings, type ConcertAudienceMember,
 } from './concertLayout'
 import type { makeGeometry } from './geometry'
 import { adoptThings, refreshThings, setGhostMaker } from './seeThrough'
 
 export type ConcertSingerRig = { root: TransformNode; joints: Record<string, TransformNode | undefined> }
 export type ConcertLed = { node: TransformNode; material: StandardMaterial; channel: number }
-export type ConcertBeam = { pivot: TransformNode; material: StandardMaterial; index: number }
+export type ConcertBeam = { pivot: TransformNode; cone: Mesh; material: StandardMaterial; index: number; cool: boolean }
 export type ConcertAudiencePart = {
   mesh: Mesh
   matrices: Float32Array
@@ -54,7 +54,7 @@ export type ConcertHandle = {
 
 const stageUrl = new URL('./assets/concert/stage.glb', import.meta.url).href
 const singerUrl = new URL('./assets/concert/singer.glb', import.meta.url).href
-const singerNodes = ['Pelvis', 'Torso', 'Head', 'NeckRibbon', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
+const singerNodes = ['Pelvis', 'Torso', 'Head', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
 const ledNames = ['LedCenter', 'LedLeft', 'LedRight', 'LedLower', 'LedHeader', 'DeckTrimLed']
 
 function pivot(name: string, parent: TransformNode, x: number, y: number, z: number, scene: Scene) {
@@ -72,23 +72,23 @@ function vertexMaterial(scene: Scene, name: string) {
   return material
 }
 
-function makeBeam(scene: Scene, root: TransformNode, index: number, x: number, y: number, z: number, height: number) {
+function makeBeam(scene: Scene, root: TransformNode, index: number, fixture: (typeof concertBeamFixtures)[number]) {
   const material = new StandardMaterial(`concert beam ${index}`, scene)
   material.disableLighting = true
-  material.emissiveColor = index === 1 ? new Color3(0.6, 0.9, 1) : index === 2 ? new Color3(0.9, 0.95, 1) : new Color3(1, 0.2, 0.25)
+  material.emissiveColor = fixture.cool ? new Color3(0.6, 0.9, 1) : new Color3(1, 0.2, 0.25)
   material.alpha = 0.2
   material.alphaMode = Constants.ALPHA_ADD
   material.backFaceCulling = false
   material.disableDepthWrite = true
-  const beamPivot = pivot(`concert beam pivot ${index}`, root, x, y, z, scene)
+  const beamPivot = pivot(`concert beam pivot ${index}`, root, fixture.x, fixture.y, fixture.z, scene)
   const cone = CreateCylinder(`concert beam ${index}`, {
-    height, diameterTop: 0.12, diameterBottom: 3.1, tessellation: 12, cap: 0,
+    height: 1, diameterTop: 0.12, diameterBottom: concertBeamFloorRadius * 2, tessellation: 12, cap: 0,
   }, scene)
   cone.parent = beamPivot
-  cone.position.y = -height / 2
+  cone.position.y = -0.5
   cone.material = material
   cone.isPickable = false
-  return { pivot: beamPivot, material, index } satisfies ConcertBeam
+  return { pivot: beamPivot, cone, material, index, cool: fixture.cool } satisfies ConcertBeam
 }
 
 function makeLedMaterial(scene: Scene, channel: number) {
@@ -144,6 +144,10 @@ function fallbackStage(scene: Scene, geometry: ReturnType<typeof makeGeometry>, 
   wall.parent = fallback
   const headerBar = geometry.box('concert header bar', 0, 7.22, -4.19, 3.81, 0.27, 0.6, iron)
   headerBar.parent = fallback
+  for (const [index, fixture] of concertBeamFixtures.entries()) {
+    const mount = geometry.box(`concert light fixture ${index}`, fixture.x, fixture.y, fixture.z, 0.24, 0.2, 0.18, ink)
+    mount.parent = fallback
+  }
   for (const side of [-1, 1]) {
     for (const [dx, height] of [[1.69, 6.45], [4.12, 4.81]]) {
       const post = geometry.box('concert truss', side * dx, 0.85 + height / 2, -4.18, 0.14, height, 0.14, trim)
@@ -177,7 +181,6 @@ function fallbackSinger(scene: Scene, geometry: ReturnType<typeof makeGeometry>,
   const pelvis = joints.Pelvis = pivot('Pelvis', fallback, 0, 0.868, 0, scene)
   const torso = joints.Torso = pivot('Torso', pelvis, 0, 0.085, 0, scene)
   const head = joints.Head = pivot('Head', torso, 0, 0.572, 0, scene)
-  const ribbon = joints.NeckRibbon = pivot('NeckRibbon', torso, 0, 0.505, 0.184, scene)
   const armL = joints.ArmL = pivot('ArmL', torso, 0.299, 0.467, 0, scene)
   const forearmL = joints.ForearmL = pivot('ForearmL', armL, 0, -0.31, 0, scene)
   const armR = joints.ArmR = pivot('ArmR', torso, -0.299, 0.467, 0, scene)
@@ -201,7 +204,7 @@ function fallbackSinger(scene: Scene, geometry: ReturnType<typeof makeGeometry>,
   part('concert singer left leg', legL, 0, -0.42, 0, 0.14, 0.86, 0.16, trousers)
   part('concert singer right leg', legR, 0, -0.42, 0, 0.14, 0.86, 0.16, trousers)
   part('concert singer mic', mic, 0, -0.04, 0, 0.045, 0.24, 0.045, chrome)
-  part('concert singer ribbon', ribbon, 0, -0.2, 0, 0.09, 0.38, 0.03, jacket)
+  part('concert singer ribbon', torso, 0, 0.305, 0.184, 0.09, 0.38, 0.03, jacket)
   return { root: fallback, joints }
 }
 
@@ -231,11 +234,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   stageVertex.emissiveColor = new Color3(0.2, 0.23, 0.28)
   stageVertex.diffuseColor = new Color3(0.95, 0.97, 1)
   const leds: ConcertLed[] = [...stageFallback.leds]
-  const beams = [
-    makeBeam(scene, root, 0, -4.1, 6.5, -3.5, 6.5),
-    makeBeam(scene, root, 1, 4.1, 6.5, -3.5, 6.5),
-    makeBeam(scene, root, 2, 0, 7.35, -4, 7.35),
-  ]
+  const beams = concertBeamFixtures.map((fixture, index) => makeBeam(scene, root, index, fixture))
   // The stage fades as a whole when it hides the walker; its beams just go.
   for (const beam of beams) setGhostMaker(beam.material, () => undefined)
   adoptThings(scene, [...stageFallback.root.getChildMeshes(), ...beams.flatMap((beam) => beam.pivot.getChildMeshes())],
@@ -435,8 +434,9 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
       fireworkRoot.setEnabled(on)
     },
     setLite(value: boolean) {
+      // Lite quality (slow-device governor) must keep the light system, stage
+      // fireworks and animation running; only reduced motion softens them.
       reduced = value
-      for (const beam of beams) beam.pivot.setEnabled(!value)
     },
     dispose() {
       disposed = true
