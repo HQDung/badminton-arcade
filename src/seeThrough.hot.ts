@@ -187,3 +187,11 @@ export function touchesHidden(x0: number, y0: number, z0: number, x1: number, y1
   }
   return false
 }
+
+// The same for a list of boxes.
+export function hidesAny(boxes: Float32Array) {
+  for (let i = 0; i < boxes.length; i += boxStride) {
+    if (touchesHidden(boxes[i], boxes[i + 1], boxes[i + 2], boxes[i + 3], boxes[i + 4], boxes[i + 5])) return true
+  }
+  return false
+}

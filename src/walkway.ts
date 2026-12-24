@@ -1533,7 +1533,30 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
   apply()
+  // Far in the west the sky would run into the safari island, so it goes along with
+  // the walker (`share` 1) instead of standing over the club (0).
+  let skyAt = 0
+  let skyX = 0
+  let skyZ = 0
+  function followSky(x: number, z: number, share: number, hidden: boolean) {
+    skyDome.mesh.setEnabled(enabled && !hidden)
+    sunMesh.setEnabled(enabled && !hidden)
+    if (!share && !skyAt) return
+    if (share === skyAt && Math.hypot(x - skyX, z - skyZ) < 0.01) return
+    skyAt = share
+    skyX = x
+    skyZ = z
+    for (const mesh of [skyDome.mesh, skyDome.stars]) {
+      mesh.unfreezeWorldMatrix()
+      mesh.position.set(x * share, 0, z * share)
+      if (mesh === skyDome.mesh) mesh.scaling.setAll(1 + 0.75 * share)
+      mesh.freezeWorldMatrix()
+    }
+  }
+
   return {
+    followSky,
+    oceanMat,
     get hasPlazaGate() { return hasGate },
     shipRotation: ship.rotation,
     stringAt: courtyard.stringAt,

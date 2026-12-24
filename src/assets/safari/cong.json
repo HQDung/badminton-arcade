@@ -1,0 +1,161 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.18000000715255737,
+      -0.14832636713981628,
+      -1.25
+    ],
+    "max": [
+      37.13273620605469,
+      1.4600000381469727,
+      0.6480000019073486
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 1456,
+  "materials": [
+    {
+      "name": "body #1f62b8",
+      "color": [
+        0.122,
+        0.384,
+        0.722
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #2476cf",
+      "color": [
+        0.141,
+        0.463,
+        0.812
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #1d1712",
+      "color": [
+        0.114,
+        0.09,
+        0.071
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #d9cdb4",
+      "color": [
+        0.851,
+        0.804,
+        0.706
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #7fe0d0",
+      "color": [
+        0.498,
+        0.878,
+        0.816
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "body #1f8f6a",
+      "color": [
+        0.122,
+        0.561,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "one #8d7a62",
+      "color": [
+        0.553,
+        0.478,
+        0.384
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "two #8d7a62",
+      "color": [
+        0.553,
+        0.478,
+        0.384
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fan #1f8f6a",
+      "color": [
+        0.122,
+        0.561,
+        0.416
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fan #2aa87a",
+      "color": [
+        0.165,
+        0.659,
+        0.478
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fan #f2c14a",
+      "color": [
+        0.949,
+        0.757,
+        0.29
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fan #2350c9",
+      "color": [
+        0.137,
+        0.314,
+        0.788
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

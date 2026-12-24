@@ -1,0 +1,30 @@
+# Safari "volt": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_3fa7a0_0 = box(1.86,3.9,0.62) | bevel(all, 0.22) | move(0,0,0.95)
+body_3fa7a0_1 = box(1.6,1.3,0.3) | bevel(all, 0.108) | rot(6.875,0,0) | move(0,-1.1,1.35)
+body_3fa7a0_2 = box(1.55,2,0.16) | bevel(all, 0.058) | move(0,0.45,2.2)
+body_3fa7a0 = body_3fa7a0_0 | add(body_3fa7a0_1) | add(body_3fa7a0_2)
+  | mat("body #3fa7a0", color=(0.247,0.655,0.627), metallic=0, roughness=0.9)
+body_dff3ef_0 = box(1.92,3.95,0.16) | bevel(all, 0.058) | move(0,0,0.72)
+body_dff3ef_1 = box(0.34,0.06,0.14) | bevel(all, 0.022) | move(-0.6,-1.96,1.12)
+body_dff3ef_2 = box(0.34,0.06,0.14) | bevel(all, 0.022) | move(0.6,-1.96,1.12)
+body_dff3ef = body_dff3ef_0 | add(body_dff3ef_1) | add(body_dff3ef_2)
+  | mat("body #dff3ef", color=(0.875,0.953,0.937), metallic=0, roughness=0.9)
+body_23323a_0 = box(1.5,2.1,0.75) | bevel(all, 0.22) | move(0,0.45,1.75)
+body_23323a = body_23323a_0
+  | mat("body #23323a", color=(0.137,0.196,0.227), metallic=0, roughness=0.9)
+body_f6d36b_0 = box(1.5,0.06,0.1) | bevel(all, 0.022) | move(0,-1.97,1.02)
+body_f6d36b_1 = box(0.03,2.6,0.12) | bevel(all, 0.011) | move(-0.945,0,0.98)
+body_f6d36b_2 = box(0.03,2.6,0.12) | bevel(all, 0.011) | move(0.945,0,0.98)
+body_f6d36b = body_f6d36b_0 | add(body_f6d36b_1) | add(body_f6d36b_2)
+  | mat("body #f6d36b", color=(0.965,0.827,0.42), metallic=0, roughness=0.9)
+body_c98a4a_0 = box(0.62,0.62,0.09) | bevel(all, 0.032) | move(0,0.45,2.38)
+body_c98a4a_1 = box(0.5,0.5,0.09) | bevel(all, 0.032) | move(0,0.45,2.51)
+body_c98a4a_2 = box(0.38,0.38,0.09) | bevel(all, 0.032) | move(0,0.45,2.64)
+body_c98a4a = body_c98a4a_0 | add(body_c98a4a_1) | add(body_c98a4a_2)
+  | mat("body #c98a4a", color=(0.788,0.541,0.29), metallic=0, roughness=0.9)
+body_ffe25e_0 = box(0.34,0.34,0.34) | bevel(all, 0.122) | move(0,0.45,2.86)
+body_ffe25e = body_ffe25e_0
+  | mat("body #ffe25e", color=(1,0.886,0.369), metallic=0, roughness=0.9)
+model = body_3fa7a0 | add(body_dff3ef) | add(body_23323a) | add(body_f6d36b) | add(body_c98a4a) | add(body_ffe25e)

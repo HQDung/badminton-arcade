@@ -1,0 +1,33 @@
+# Safari "nai": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_b9743f_0 = box(0.46,1.05,0.52) | bevel(all, 0.133) | move(0,0,1.06)
+body_b9743f_1 = box(0.161,0.182,0.554) | bevel(all, 0.058) | rot(21.801,0,0) | move(0,-0.565,1.389)
+body_b9743f_2 = box(0.26,0.46,0.28) | bevel(all, 0.094) | move(0,-0.885,1.64)
+body_b9743f_3 = box(0.073,0.07,0.098) | bevel(all, 0.025) | move(-0.109,-0.725,1.808)
+body_b9743f_4 = box(0.073,0.07,0.098) | bevel(all, 0.025) | move(0.109,-0.725,1.808)
+body_b9743f = body_b9743f_0 | add(body_b9743f_1) | add(body_b9743f_2) | add(body_b9743f_3) | add(body_b9743f_4)
+  | mat("body #b9743f", color=(0.725,0.455,0.247), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.064,0.05) | bevel(all, 0.018) | move(-0.13,-0.958,1.682)
+body_1d1712_1 = box(0.05,0.064,0.05) | bevel(all, 0.018) | move(0.13,-0.958,1.682)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_f1dcc0_0 = box(0.208,0.101,0.14) | bevel(all, 0.036) | move(0,-1.156,1.59)
+body_f1dcc0 = body_f1dcc0_0
+  | mat("body #f1dcc0", color=(0.945,0.863,0.753), metallic=0, roughness=0.9)
+body_ffffff_0 = box(0.09,0.09,0.2) | bevel(all, 0.032) | move(0,0.575,1.17)
+body_ffffff = body_ffffff_0
+  | mat("body #ffffff", color=(1,1,1), metallic=0, roughness=0.9)
+body_7b5534_0 = box(0.05,0.05,0.55) | bevel(all, 0.018) | rot(0,-20.054,0) | move(-0.18,-0.75,2.15)
+body_7b5534_1 = box(0.05,0.05,0.55) | bevel(all, 0.018) | rot(0,20.054,0) | move(0.18,-0.75,2.15)
+body_7b5534 = body_7b5534_0 | add(body_7b5534_1)
+  | mat("body #7b5534", color=(0.482,0.333,0.204), metallic=0, roughness=0.9)
+one_b9743f_0 = box(0.12,0.12,0.8) | bevel(all, 0.043) | move(11.83,0.465,0.4)
+one_b9743f_1 = box(0.12,0.12,0.8) | bevel(all, 0.043) | move(12.17,-0.465,0.4)
+one_b9743f = one_b9743f_0 | add(one_b9743f_1)
+  | mat("one #b9743f", color=(0.725,0.455,0.247), metallic=0, roughness=0.9)
+two_b9743f_0 = box(0.12,0.12,0.8) | bevel(all, 0.043) | move(23.83,-0.465,0.4)
+two_b9743f_1 = box(0.12,0.12,0.8) | bevel(all, 0.043) | move(24.17,0.465,0.4)
+two_b9743f = two_b9743f_0 | add(two_b9743f_1)
+  | mat("two #b9743f", color=(0.725,0.455,0.247), metallic=0, roughness=0.9)
+model = body_b9743f | add(body_1d1712) | add(body_f1dcc0) | add(body_ffffff) | add(body_7b5534) | add(one_b9743f) | add(two_b9743f)

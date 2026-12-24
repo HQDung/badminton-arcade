@@ -16,6 +16,11 @@ MODELS.append(("race", "kart-items"))
 MODELS.append(("race", "kart-racers"))
 for _name in ("phong", "dinh", "nhai", "luoi", "chui", "den", "do", "chuong", "giay", "non", "gieng", "domdom", "trang", "bong", "em", "nhang", "thay", "ruoc"):
     MODELS.append(("cemetery", _name))
+# Written by scripts/make-safari-forma.mjs.
+for _name in "buggy canhcut casau cay cuu dadieu denui gaunau gautrang gautruc goods hama heovoi ho honghac huou jeep khi lacda nai sutu tegiac trau truck vang voi volt".split():
+    MODELS.append(("safari", _name))
+
+
 def export(output: Path):
     with TemporaryDirectory() as work:
         work = Path(work)
