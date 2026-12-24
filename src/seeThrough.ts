@@ -159,12 +159,17 @@ export function layAround(scene: Scene, near?: { x: number; z: number }) {
   system.stale = true
   for (const { layout, ghost } of system.adopted) if (layout && ghost) copyLayout(layout, ghost)
 }
-// The twins of scenery laid out anew, made ahead of the first time one is needed.
-export function layoutGhosts(scene: Scene) {
+// The twins of scenery laid out anew, and one for each paint of the standing scenery
+// whose name starts so, made ahead of the first time one is needed.
+export function layoutGhosts(scene: Scene, start: string) {
   const system = systems.get(scene)
   if (!system) return []
+  const paints = new Set<unknown>()
   return system.adopted.flatMap((item) => {
-    if (!item.layout) return []
+    if (!item.layout) {
+      if (!item.mesh.name.startsWith(start) || paints.has(item.mesh.material)) return []
+      paints.add(item.mesh.material)
+    }
     if (!item.ghost) {
       item.ghost = makeGhost(system, item.mesh, item.layout)
       item.ghost?.setEnabled(false)

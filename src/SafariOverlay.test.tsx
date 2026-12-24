@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { CarOffer, opensAtDesk, SafariDesk, safariActs } from './SafariOverlay'
+import { CarOffer, deskAsks, SafariDesk, safariActs } from './SafariOverlay'
 import { localDay } from './cityGame'
 import { cityStopHasAction } from './cityStops'
 import { copyFor } from './i18n'
@@ -84,17 +84,12 @@ it('reads a broken album as empty', () => {
   expect(readMet('["okapi","tete","x","voi"]')).toEqual(['tete', 'okapi', 'voi'])
 })
 
-it('opens the desk again for ticket holders walking up from the city, not for those coming back', () => {
-  const safari = makeSafari()
-  expect(opensAtDesk(undefined)).toBe(true)
-  safari.visitor.x = safariLanding.x1 - 1
-  expect(opensAtDesk(safari.visitor)).toBe(true)
-  safari.visitor.x = safariLanding.x0
-  expect(opensAtDesk(safari.visitor)).toBe(false)
-  safari.visitor.x = safariLanding.x1 - 1
-  giveRide(safari, 'jeep')
-  stepIn(safari, safari.own!)
-  expect(opensAtDesk(safari.visitor)).toBe(false)
+it('opens the ticket desk by itself once on every arrival, ticket or not', () => {
+  expect(deskAsks(true, true, false)).toBe(true)
+  // Not over a trip, a sheet or a race, not twice in one stay, and not elsewhere.
+  expect(deskAsks(true, false, false)).toBe(false)
+  expect(deskAsks(true, true, true)).toBe(false)
+  expect(deskAsks(false, true, false)).toBe(false)
 })
 
 it('leaves the action button of the ticket desk to the safari', () => {

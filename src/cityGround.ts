@@ -55,7 +55,7 @@ const river = (line: readonly Point[]): Point[] => {
     const long = Math.hypot(b.x - a.x, b.z - a.z)
     return { x: p.x - (b.z - a.z) / long * off, z: p.z + (b.x - a.x) / long * off }
   })
-  return [...bank(2.2), ...bank(-2.2).reverse()]
+  return [...bank(3.2), ...bank(-3.2).reverse()]
 }
 
 const areaKind = { play: 'play', shop: 'shopping', care: 'care', home: 'living', sea: 'seaside' } as const

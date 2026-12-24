@@ -92,8 +92,9 @@ export function safariActs(safari: Safari): Act[] {
   return acts
 }
 
-// Whether someone at the desk came on foot from the city's side.
-export const opensAtDesk = (visitor: Safari['visitor'] | undefined) => !visitor || (!visitor.car && visitor.x > safariBooth.x)
+// The desk opens by itself once on every arrival, with a ticket or without, on foot or
+// in a car, from the city or from the island.
+export const deskAsks = (atDesk: boolean, active: boolean, asked: boolean) => atDesk && active && !asked
 
 function loadPass(): Pass {
   try { return readPass(localStorage.getItem(passStorageKey)) } catch { return readPass(null) }
@@ -198,12 +199,19 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     const id = window.setInterval(look, 200)
     return () => window.clearInterval(id)
   }, [controller, active, atDesk])
-  // The desk opens by itself each time someone walks up from the city, to choose a
-  // ride again even with a ticket. On the way back from the island only the unpaid see it.
+  // Never again while they stay there: it would come back each time it is closed.
+  const asked = useRef(false)
   useEffect(() => {
+    if (!atDesk) asked.current = false
     if (!atDesk || !active) { setDeskOpen(false); return }
+    if (!deskAsks(atDesk, active, asked.current)) return
+    asked.current = true
     const game = controller.current
-    if (hasTicket(passNow.current, localDay()) && !opensAtDesk(game?.safari?.()?.visitor)) return
+    const safari = game?.safari?.()
+    if (safari?.visitor.car) {
+      safari.visitor.car.speed = 0
+      safari.drive.auto = safari.drive.goal = false
+    }
     game?.stopLobbyWalk()
     game?.clearLobbyKeys()
     game?.setLobbyMove(0, 0)
@@ -281,6 +289,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
     setSafariOpen(true)
     if (safari) {
       Object.assign(safari.bag, next.bag)
+      stepOut(safari)
       giveRide(safari, next.ride)
       if (safari.own) stepIn(safari, safari.own)
     } else boards.current = true

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { animalIds, animalKinds, cars, emptyBag, emptyPass, entryCost, orderCost, readPass, takeOrder, type RideId } from './safariKinds'
-import { groundY, habitatAt, nearestRoad, safariGateX, safariLand, safariMiddleZ, setSafariOpen, stepOnLand, wadeY } from './safariLand'
+import { groundY, habitatAt, nearestRoad, safariGateX, safariLand, safariMiddleZ, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
+import { ford, surfaces } from './safariSurface'
 import { answerOffer, endTrip, giveRide, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, type Safari } from './safariSim'
 import { canStand, waterY } from './safariSim.hot'
 
@@ -172,7 +173,7 @@ describe('life on the safari', () => {
       stepIn(safari, safari.own)
       const seen = new Set<number>()
       let still = 0
-      run(safari, 330, () => {
+      run(safari, 540, () => {
         const { x, z, speed } = safari.own!
         still = speed < 0.8 ? still + 1 : 0
         expect(still, `${id} stuck at ${x.toFixed()} ${z.toFixed()}`).toBeLessThan(90)
@@ -180,6 +181,31 @@ describe('life on the safari', () => {
       }, 1 / 20)
       expect(seen.size, id).toBe(20)
     }
+  })
+
+  it('goes slower through mud, water, snow and sand than on dry earth, and fast again after', () => {
+    const { road } = safariLand()
+    const pace = (id: string) => {
+      const safari = makeSafari()
+      safari.animals = []
+      giveRide(safari, 'buggy')
+      // The longest stretch of it.
+      const kinds = road.map(({ x, z }) => surfaces[surfaceAt(x, z)].id)
+      let best = 0, at = 0
+      kinds.forEach((_, i) => { let k = 0; while (kinds[(i + k) % kinds.length] === id && k < 90) k++; if (k > best) { best = k; at = i } })
+      const [a, b] = [road[at], road[at + 1]]
+      Object.assign(safari.own!, { x: a.x, z: a.z, y: a.y, yaw: Math.atan2(b.x - a.x, b.z - a.z) })
+      stepIn(safari, safari.own)
+      let top = 0
+      run(safari, 5, () => { top = Math.max(top, safari.own!.speed) })
+      return top / cars.buggy.speed
+    }
+    expect(pace('earth')).toBeGreaterThan(0.95)
+    expect(pace('mud')).toBeLessThan(0.6)
+    expect(pace('snow')).toBeLessThan(0.75)
+    expect(pace('sand')).toBeLessThan(0.8)
+    expect(pace('stone')).toBeLessThan(0.8)
+    expect(surfaces[ford].pace).toBeLessThan(0.6)
   })
 
   it('limps when scratched too often and is mended at a hut', () => {
