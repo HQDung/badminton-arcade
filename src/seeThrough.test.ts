@@ -3,7 +3,7 @@ import { groupBlocks } from './sceneObjects'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from './geometry'
-import { adoptThings, makeSeeThrough, refreshThings, setThings } from './seeThrough'
+import { adoptThings, makeSeeThrough, refreshThings, setThings, warmGhosts } from './seeThrough'
 import { ghostAlpha, seeThrough, slots, stepSeeThrough, touchesHidden } from './seeThrough.hot'
 
 // Opacity of whatever thing holds the point.
@@ -184,6 +184,24 @@ describe('see-through scenery', () => {
     wall.setEnabled(false)
     refreshThings(scene)
     expect(effect.step(eye, feet, true, 1 / 60)).toBe(false)
+    engine.dispose()
+  })
+
+  it('makes the ghosts ready ahead of time, hidden until something is in the way', async () => {
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    const geometry = makeGeometry(scene)
+    const effect = makeSeeThrough(scene)
+    const wall = geometry.box('wall', 0, 2, 3, 4, 4, 0.2, geometry.paint('wall', '#aabbcc'))
+    adoptThings(scene, [wall])
+    await warmGhosts(scene)
+    const ghost = scene.getMeshByName('wall see-through')
+    expect(ghost?.isEnabled()).toBe(false)
+    expect(ghost?.material?.needDepthPrePass).toBe(true)
+    expect(engine.getColorWrite()).toBe(true)
+    effect.step({ x: 0, y: 4.4, z: 6 }, { x: 0, y: 0, z: 0 }, true, 1 / 60)
+    expect(ghost?.isEnabled()).toBe(true)
+    expect(scene.meshes.filter(({ name }) => name === 'wall see-through')).toHaveLength(1)
     engine.dispose()
   })
 })

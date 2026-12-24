@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest'
-import { carHealth } from './SafariOverlay'
+import { carNote } from './SafariOverlay'
 import { groundY, safariLand } from './safariLand'
 import { giveRide, makeSafari, stepIn, stepSafari, type Safari } from './safariSim'
 import { bendTrunk, trunkTip } from './safariSpray.hot'
@@ -102,14 +102,14 @@ it('washes a worn car clean', () => {
 it('tells how whole the car is and points to the nearest hut', () => {
   safari.animals = []
   const car = drive('jeep')
-  expect(carHealth(safari, 0)).toBeNull()
-  car.scars = 6
+  expect(carNote(safari, 0, null)).toMatchObject({ car: 'jeep', left: 5, state: 'ok' })
+  car.scars = 4
   const { stop } = safariLand().huts[0]
   // The camera south of the car looks north: a hut straight ahead, then one to the right.
   Object.assign(car, { x: stop.x, z: stop.z + 10 })
-  expect(carHealth(safari, 0)).toEqual({ left: 0, turn: expect.closeTo(0) })
+  expect(carNote(safari, 0, null)).toMatchObject({ left: 2, turn: expect.closeTo(0) })
   Object.assign(car, { x: stop.x - 10, z: stop.z })
-  expect(carHealth(safari, 0)!.turn).toBe(90)
+  expect(carNote(safari, 0, null).turn).toBe(90)
   car.scars = 3
-  expect(carHealth(safari, 0)!.left).toBe(3)
+  expect(carNote(safari, 0, null).left).toBe(3)
 })

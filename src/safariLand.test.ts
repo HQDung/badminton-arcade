@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  backAtDesk, canStep, creekY, roadPart, tripDone, enterLand, groundY, habitatAt, habitats, habitatShares, landRoute, nearestRoad, onPier, onSafari, safariBooth, safariBridge,
+  backAtGate, canStep, creekY, roadPart, tripDone, enterLand, groundY, habitatAt, habitats, habitatShares, landRoute, nearestRoad, onPier, onSafari, safariBooth, safariBridge,
   safariBoomX, safariCityFoot, safariDesk, safariGateX, safariIsland, safariLake, safariLand, safariLanding, safariLava, safariPier, safariMiddleX, safariMiddleZ, safariSwamp, surfaceAt, settleOnLand, soilY, stepOnLand, wadeY, type LandPoint,
 } from './safariLand'
 import { surfaces } from './safariSurface'
@@ -137,8 +137,13 @@ describe('the safari island', () => {
       expect(go(0.45)).toBe(false)
       expect(go(0.55)).toBe(true)
     }
-    expect(backAtDesk(safariGateX + 5)).toBe(false)
-    expect(backAtDesk(safariDesk.x)).toBe(true)
+    expect(backAtGate(safariGateX - 30, safariMiddleZ)).toBe(true)
+    expect(backAtGate(safariGateX - 30, safariMiddleZ + 60)).toBe(false)
+    expect(backAtGate(safariGateX - 90, safariMiddleZ)).toBe(false)
+    // The way round comes in at the gate, whichever way it is driven.
+    expect(road.filter(({ x, z }) => backAtGate(x, z)).length).toBeGreaterThan(5)
+    // Put at the desk, they are where it opens.
+    expect(nearbyCityStop(safariDesk)).toBe('safari')
   })
 
   it('keeps everyone out of the lava', () => {

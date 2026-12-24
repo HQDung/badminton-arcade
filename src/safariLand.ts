@@ -4,7 +4,7 @@
 //
 // The plan below is written at size 1 round the middle of its eastern half and set down
 // in the world by `size`, `middleX` and `middleZ`.
-import { earth, ford, mud, surfaceOf } from './safariSurface'
+import { earth, ford, mud, shore, surfaceOf } from './safariSurface'
 
 export type LandPoint = { x: number; z: number }
 export type HabitatId = 'savan' | 'ho' | 'samac' | 'dam' | 'rung' | 'tre' | 'tuyet' | 'nui' | 'ruong' | 'bien' | 'may' | 'uc' | 'lua' | 'dem' | 'thu'
@@ -60,6 +60,11 @@ export function noise(x: number, z: number) {
 const rough = (x: number, z: number) =>
   noise(x, z) * 0.6 + noise(x * 2.1 + 9, z * 2.1) * 0.28 + noise(x * 4.3, z * 4.3 + 5) * 0.12
 
+// Long ridges with valleys between them, 0 to 1.
+const ridge = (x: number, z: number) => (1 - Math.abs(2 * noise(x * 0.024 + 3, z * 0.024 + 11) - 1)) ** 1.7 * (0.55 + 0.45 * noise(x * 0.011 + 30, z * 0.011))
+  + 0.12 * noise(x * 0.09, z * 0.09 + 20)
+// How high they stand in each habitat, in the plan's own measure.
+const hills: Partial<Record<HabitatId, number>> = { savan: 10, samac: 9, rung: 12, tre: 13, tuyet: 17, ruong: 5, may: 11, uc: 14, lua: 7, dem: 13, thu: 15, nui: 5 }
 export type Habitat = { id: HabitatId; x: number; z: number; spread: number; color: string; height: (x: number, z: number) => number }
 const volcano = { x: -308, z: -90 }
 // In plan coordinates.
@@ -96,11 +101,18 @@ export const habitatIds: readonly HabitatId[] = plan.map(({ id }) => id)
 const toWorld = (x: number, z: number): LandPoint => ({ x: x * size + safariMiddleX, z: z * size + safariMiddleZ })
 export const habitats = plan.map(({ id, x, z, color }) => ({ id, color, ...toWorld(x, z) }))
 
-// Round the island the long way: over the dunes, along the tide line, winding through
-// the swamp, up the volcano's side, round the back of the mountain and down its east
-// face, twice through its creek, and over the rice hill.
+// Round the island the long way, up and down: over the dunes, along the tide line,
+// winding through the swamp, down to the western beach, up the volcano's side, down to
+// two northern coves, over the mountain between them and the rice hill, and by a last cove.
 const loop: readonly (readonly [number, number])[] = [[156, 0], [122, 16], [92, 42], [106, 72], [78, 92], [94, 120], [70, 148], [46, 184], [14, 194], [-10, 172], [-6, 146], [8, 122], [2, 94], [-18, 82], [-34, 98], [-42, 122], [-62, 118], [-76, 98], [-104, 104],
-  [-146, 104], [-190, 112], [-236, 92], [-276, 104], [-322, 78], [-340, 28], [-326, -20], [-304, -54], [-272, -72], [-254, -104], [-212, -128], [-180, -96], [-204, -52], [-244, -22], [-222, 22], [-176, 16], [-134, 44], [-104, 18], [-146, -16], [-122, -52], [-146, -92], [-108, -116], [-74, -98], [-46, -112], [-34, -136], [-4, -143], [24, -134], [38, -112], [28, -90], [4, -78], [-14, -62], [-8, -44], [16, -44], [40, -58], [62, -76], [84, -100], [112, -96], [138, -74], [146, -40]]
+  [-146, 104], [-190, 112], [-236, 92], [-276, 104], [-318, 88], [-350, 52], [-350, 18], [-328, -18], [-304, -50], [-272, -68], [-250, -100], [-226, -134], [-194, -132], [-180, -96], [-204, -52], [-244, -22], [-222, 22], [-176, 16], [-134, 44], [-104, 18], [-146, -16], [-122, -52], [-146, -92], [-108, -116], [-76, -100], [-60, -122], [-34, -145], [-4, -143], [24, -134], [38, -112], [28, -90], [4, -78], [-14, -62], [-8, -44], [16, -44], [40, -58], [62, -76], [84, -100], [112, -104], [138, -84], [146, -40]]
+// Where the shore comes down to the road, with a beach of its own.
+const coves: readonly (readonly [number, number, number])[] = [[-353, 35, 34], [-211, -137, 30], [-36, -147, 26], [139, -82, 24]]
+const inCove = (x: number, z: number) => {
+  let most = 0
+  for (const [cx, cz, r] of coves) most = Math.max(most, smooth(r, r * 0.45, Math.hypot(x - cx, z - cz)))
+  return most
+}
 // Off the road by the lion rock, down to the pier on the lake.
 const lakeWay: readonly (readonly [number, number])[] = [[93, 40], [80, 32], [60, 26], [46, 16], [36, 12]]
 // The creek from the mountain to the lake, the jungle's river and the cloud forest's to
@@ -237,11 +249,14 @@ function lookup(line: readonly LandPoint[]) {
 }
 
 // How steep the road gets at most.
-const roadClimb = 0.23
+const roadClimb = 0.3
+// And on the banks of a ford.
+const bankClimb = 0.23
 // How deep a car wades where the road crosses a creek.
 const fordDeep = 0.32
 
-function build(): Land {
+// Stops for breath at every `yield`, so the work can be spread over many frames.
+function* build(): Generator<undefined, Land> {
   const cols = 312
   const rows = 206
   const width = cols + 1
@@ -251,12 +266,16 @@ function build(): Land {
   const cell = (safariGateX - x0) / shoreCol
   const cellZ = 2 * halfZ * reach * size / rows
   const shares = new Float32Array(plan.length)
+  const rise = plan.map(({ id }) => hills[id] ?? 0)
   const share = (x: number, z: number) => habitatShares(x * size + safariMiddleX, z * size + safariMiddleZ, shares)
   // Height in the plan's own measure, before the road and the creek are laid.
   const raw = (x: number, z: number) => {
     share(x, z)
+    // The lake, the creeks' mouths and the bridge keep their low ground.
+    const lift = ridge(x, z) * smooth(150, 112, x) * smooth(36, 88, Math.hypot(x - lake.x, z - lake.z))
     let h = 0
-    for (let i = 0; i < plan.length; i++) if (shares[i] > 0.004) h += shares[i] * plan[i].height(x, z)
+    for (let i = 0; i < plan.length; i++) if (shares[i] > 0.004) h += shares[i] * (plan[i].height(x, z) + (rise[i] ? rise[i] * lift : 0))
+    h = mix(h, 0.95 + rough(x * 0.08, z * 0.08) * 0.5, inCove(x, z))
     const edge = edgeAt(x, z)
     const q = ((x - lake.x) / lake.rx) ** 2 + ((z - lake.z) / lake.rz) ** 2
     return mix(mix(h, -0.6, smooth(1.35, 0.55, q)), -4, smooth(0.93, 1.02, edge))
@@ -264,7 +283,7 @@ function build(): Land {
   const rawAt = (p: LandPoint) => raw((p.x - safariMiddleX) / size, (p.z - safariMiddleZ) / size)
 
   // Every creek runs down all the way, to the lake or the sea.
-  const brooks = creeks.map((creek, i) => {
+  const brookOf = (creek: typeof creeks[number], i: number) => {
     let water = 99
     const mouth = i ? 0.24 : lake.y
     const points = trace(creek, false, 2)
@@ -287,16 +306,19 @@ function build(): Land {
         ax: (points[b].x - points[a].x) / long, az: (points[b].z - points[a].z) / long, slope: (calm[b] - calm[a]) / long,
       }
     })
-  })
+  }
+  const brooks: Stream[][] = []
+  for (const [i, creek] of creeks.entries()) { brooks.push(brookOf(creek, i)); yield }
   const brook = brooks.flat()
   // The road follows the land, up and down, wades where it is wet, and is only evened
   // out as far as a car can climb it with ease.
   const line = trace(loop, true, 2)
+  yield
   const steep = line.map((p) => {
     const swampy = inSwamp(p.x, p.z)
     let y = Math.max(1.5, rawAt(p))
     if (swampy) y = Math.max(0.85, rawAt(p) - 0.4)
-    else if (habitatAt(p.x, p.z) === 'bien') y = Math.max(0.8, Math.min(1.05, rawAt(p)))
+    else if (habitatAt(p.x, p.z) === 'bien' || coveAt(p.x, p.z) > 0.5) y = Math.max(0.8, Math.min(1.05, rawAt(p)))
     return y
   })
   const even = (list: readonly number[], span: number) => list.map((_, i) => {
@@ -304,18 +326,22 @@ function build(): Land {
     for (let j = -span; j <= span; j++) sum += list[(i + j + list.length) % list.length]
     return sum / (2 * span + 1)
   })
-  const eased = even(steep, 4)
+  const eased = even(steep, 3)
   const n = eased.length
-  // Halfway between cutting through every rise and filling every dip.
-  const [cut, fill] = [-1, 1].map((sign) => {
-    const list = eased.map((y) => y * sign)
+  // Halfway between cutting through every rise and filling every dip, but always down to
+  // the beach at the coves.
+  const eases = (heights: readonly number[], sign: number) => {
+    const list = heights.map((y) => y * sign)
     for (let i = 1; i < n * 2; i++) list[i % n] = Math.max(list[i % n], list[(i - 1) % n] - 2 * roadClimb)
     for (let i = n * 2; i > 0; i--) list[i % n] = Math.max(list[i % n], list[(i + 1) % n] - 2 * roadClimb)
     return list.map((y) => y * sign)
-  })
-  const gentle = even(cut.map((y, i) => mix(y, fill[i], 0.5)), 4)
+  }
+  const cut = eases(eased, -1)
+  const fill = eases(eased, 1)
+  const gentle = even(eases(cut.map((y, i) => mix(y, fill[i], 0.5 * (1 - coveAt(line[i].x, line[i].z)))), -1), 4)
   // Where it meets a creek it goes down one bank, through the water and up the other.
   for (const stream of brooks) {
+    yield
     const far = line.map((p) => {
       const at = nearest(stream, p.x, p.z)
       return { at, d: Math.hypot(stream[at].x - p.x, stream[at].z - p.z) }
@@ -330,10 +356,11 @@ function build(): Land {
         const q = (i + k + n) % n
         const out = Math.max(0, Math.abs(k) * 2 - half * 0.8)
         const low = y - fordDeep
-        gentle[q] = Math.max(low + (Math.min(out, 4) - Math.max(0, out - 4)) * roadClimb, Math.min(low + out * roadClimb, gentle[q]))
+        gentle[q] = Math.max(low + (Math.min(out, 4) - Math.max(0, out - 4)) * bankClimb, Math.min(low + out * bankClimb, gentle[q]))
       }
     })
   }
+  yield
   const road = line.map((p, i) => ({ ...p, y: gentle[i] }))
   const around = Math.round(9 * Math.sqrt(size))
 
@@ -350,6 +377,7 @@ function build(): Land {
   const tracks = [...road, ...way]
   const roadNear = lookup(tracks)
   const brookNear = lookup(brook)
+  yield
   const heights = new Float32Array(width * (rows + 1))
   const colors = new Float32Array(width * (rows + 1) * 3)
   const soil = plan.map(({ color }) => rgb(color))
@@ -358,6 +386,7 @@ function build(): Land {
   const c = [0, 0, 0]
   const blend = (to: readonly number[], k: number) => { for (let q = 0; q < 3; q++) c[q] = mix(c[q], to[q], k) }
   for (let j = 0; j <= rows; j++) {
+    yield
     for (let i = 0; i <= cols; i++) {
       const q = j * width + i
       const wx = x0 + i * cell
@@ -377,6 +406,8 @@ function build(): Land {
       if (id === 'ruong' && h > 3.4) blend(rice[Math.round((h - 2.4) / 1.5) % 3], 0.75)
       if (id === 'nui' && h > 17) blend(rock, 0.6)
       if (id === 'nui' && h > 27 * Math.sqrt(size)) blend(snow, 1)
+      const cove = inCove(x, z)
+      if (cove) blend(sand, cove * 0.9)
       if (h < 1.7 && id !== 'tuyet' && id !== 'dam') blend(sand, smooth(1.7, 1, h))
       let near = Infinity
       let bend = 0
@@ -454,6 +485,7 @@ function build(): Land {
     const data = new Float32Array(count * 6)
     let n = 0
     for (let t = 0; t < count * 12 && n < count; t++) {
+      if (t % 100 === 0) yield
       const angle = random() * 2 * Math.PI
       const far = Math.sqrt(random()) * 78 * size
       const x = middle.x + Math.cos(angle) * far
@@ -475,7 +507,26 @@ function build(): Land {
 export const lionRock = toWorld(62, 8)
 
 let made: Land | undefined
-export const safariLand = (): Land => made ?? build()
+let ready = false
+let laying: Generator<undefined, Land> | undefined
+let busy = false
+// Does the next small piece of work on the land. Returns whether all of it is there.
+export function layLand(): boolean {
+  if (ready || busy) return ready
+  laying ??= build()
+  busy = true
+  try {
+    ready = laying.next().done === true
+  } finally {
+    busy = false
+  }
+  return ready
+}
+// Whoever needs the land before then gets the rest of it at once.
+export function safariLand(): Land {
+  if (!ready && !busy) while (!layLand());
+  return made!
+}
 
 export const nearestRoad = (x: number, z: number): number => nearest(safariLand().road, x, z)
 function nearest(road: readonly LandPoint[], x: number, z: number): number {
@@ -535,12 +586,14 @@ export function creekY(x: number, z: number): number {
   }
   return y
 }
+const coveAt = (x: number, z: number) => inCove((x - safariMiddleX) / size, (z - safariMiddleZ) / size)
 const inSwamp = (x: number, z: number) => ((x - safariSwamp.x) / safariSwamp.rx) ** 2 + ((z - safariSwamp.z) / safariSwamp.rz) ** 2 < 1
 const surfaceHere = plan.map(({ id }) => surfaceOf(id))
 // What a car's wheels stand on: a row of `surfaces` in safariSurface.ts.
 export function surfaceAt(x: number, z: number): number {
   if (x > safariGateX) return earth
   if (creekY(x, z) > soilY(x, z) + 0.05) return ford
+  if (coveAt(x, z) > 0.45) return shore
   return inSwamp(x, z) ? mud : surfaceHere[habitatShares(x, z, scratch)]
 }
 
@@ -553,11 +606,11 @@ const carClimb = 0.95
 // The boom across the start of the bridge, up for visitors with a ticket.
 export const safariBoomX = -186
 // A trip counts once someone has seen more than half of the road, on it or beside it,
-// and is over when they are back at the ticket desk. Turning round sooner costs nothing.
+// and is over when they are back at the island's gate. Turning round sooner costs nothing.
 const tripParts = 40
 export const roadPart = (x: number, z: number) => Math.floor(nearestRoad(x, z) / safariLand().road.length * tripParts)
 export const tripDone = (seen: ReadonlySet<number>) => seen.size > tripParts / 2
-export const backAtDesk = (x: number) => x > safariBoomX + 0.5
+export const backAtGate = (x: number, z: number) => x > safariGateX - 44 && Math.abs(z - safariMiddleZ) < 15
 let boomUp = true
 export function setSafariOpen(open: boolean) { boomUp = open }
 export const safariOpen = () => boomUp

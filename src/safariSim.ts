@@ -4,7 +4,7 @@
 import {
   animalIds, animalKinds, cars, emptyBag, type AnimalId, type AnimalKind, type Bag, type CarId, type RideId,
 } from './safariKinds'
-import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX } from './safariLand'
+import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX, type HabitatId } from './safariLand'
 import { canStand, chance, scare, stepSafari } from './safariSim.hot'
 import type { Spray } from './safariSurface'
 
@@ -21,6 +21,8 @@ export type Animal = {
   // Its own trick: seconds in, seconds until the next, how far it is turned over,
   // how tightly it is tucked in, how high it leaps, and where a kick sends it.
   act: number; wait: number; over: number; tuck: number; up: number; pushX: number; pushZ: number; race: number
+  // Knocked into the air by a car, and when that last happened.
+  inAir: boolean; rise: number; fallX: number; fallZ: number; hitAt: number
   host: CarState | null; seat: number; place: number
 }
 export type CarState = {
@@ -68,11 +70,19 @@ export { stepSafari }
 const nothing = () => {}
 const car = (id: CarState['id'], x: number, z: number, yaw: number): CarState =>
   ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0, cough: 0, spin: 0, wet: false })
-// How worn a car is: 0 as new, 1 and more limping and smoking.
+// How worn a car is: 0 as new, 1 and more broken down and smoking.
 export const wear = ({ id, scars }: CarState) => scars / carRules(id).armour
 export const carRules = (id: CarState['id']) => cars[id === 'parked' ? 'jeep' : id]
 
 export function makeSafari(seed = 11): Safari {
+  const pieces = safariPieces(seed)
+  for (;;) {
+    const { done, value } = pieces.next()
+    if (done) return value
+  }
+}
+// The same, with a pause after each kind of animal.
+export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
     animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
@@ -83,14 +93,36 @@ export function makeSafari(seed = 11): Safari {
     drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0 },
     time: 0, met: new Set(), seed, sound: nothing, puff: nothing,
   }
-  const { road } = safariLand()
+  const { road, lakeWay } = safariLand()
+  const ways = new Map<HabitatId, { x: number; z: number }[]>()
+  for (const p of [...road, ...lakeWay]) {
+    const id = habitatAt(p.x, p.z)
+    const way = ways.get(id)
+    if (way) way.push(p)
+    else ways.set(id, [p])
+  }
   for (const id of animalIds) {
+    yield
     const kind = animalKinds[id]
     const home = habitats.find((habitat) => habitat.id === kind.home)!
+    // Some of each kind live by the road, spread along it, so every stretch has company.
+    // Of the predators only the rare ones do.
+    const way = ways.get(kind.home) ?? []
+    const beside = kind.fierce && !kind.rare ? 0 : Math.min(14, Math.ceil(kind.count * 0.6))
     for (let index = 0; index < kind.count; index++) {
       let x = home.x
       let z = home.z
-      for (let tries = 0; tries < 200; tries++) {
+      let settled = false
+      for (let tries = 0; index < beside && way.length > 0 && !settled && tries < 40; tries++) {
+        const { x: px, z: pz } = way[Math.floor((index + chance(safari)) / beside * way.length)]
+        const angle = chance(safari) * 2 * Math.PI
+        const far = (kind.fierce ? 11 : 7) + chance(safari) * 6
+        x = px + Math.cos(angle) * far
+        z = pz + Math.sin(angle) * far
+        const bend = road[nearestRoad(x, z)]
+        settled = habitatAt(x, z) === kind.home && canStand(kind, x, z) && Math.hypot(bend.x - x, bend.z - z) > (kind.fierce ? 9 : 5)
+      }
+      for (let tries = 0; !settled && tries < 200; tries++) {
         const angle = chance(safari) * 2 * Math.PI
         const far = Math.sqrt(chance(safari)) * (tries < 60 ? 61 : 101)
         x = home.x + Math.cos(angle) * far
@@ -101,11 +133,60 @@ export function makeSafari(seed = 11): Safari {
       safari.animals.push({
         id, kind, index, x, y: groundY(x, z), z, yaw: chance(safari) * 6.3, homeX: x, homeZ: z, goalX: x, goalZ: z,
         mode: 'idle', timer: chance(safari) * 5, cool: 0, tame: 0, phase: chance(safari) * 6, stride: 0, jump: 0, rear: 0, puff: 0,
-        claw: 0, bite: 0, spray: 0, lift: 0, act: 0, wait: 1 + index % 5 * 1.5, over: 0, tuck: 0, up: 0, pushX: 0, pushZ: 0, race: 0, host: null, seat: 0, place: -1,
+        claw: 0, bite: 0, spray: 0, lift: 0, act: 0, wait: 1 + index % 5 * 1.5, over: 0, tuck: 0, up: 0, pushX: 0, pushZ: 0, race: 0, inAir: false, rise: 0, fallX: 0, fallZ: 0, hitAt: -9, host: null, seat: 0, place: -1,
       })
     }
   }
+  yield
+  lineRoad(safari)
   return safari
+}
+
+// Where few or none of a habitat's own are gentle, others that like it there come over.
+const guests: Partial<Record<HabitatId, readonly AnimalId[]>> = {
+  dam: ['honghac', 'hama'], bien: ['honghac'], dem: ['heovoi', 'nai'], thu: ['nai', 'cuu'], uc: ['lacda', 'dadieu'], lua: ['cay', 'lacda'], nui: ['cuu'],
+}
+// Company all along the road and on both sides of it: wherever a stretch is empty, one
+// that lives far off in the wild moves there.
+function lineRoad(safari: Safari) {
+  const { road, lakeWay } = safariLand()
+  const sight = 22
+  // Those who live out of sight of the road, by kind.
+  const spare = new Map<AnimalId, Animal[]>()
+  const close: Animal[] = []
+  for (const a of safari.animals) {
+    const bend = road[nearestRoad(a.x, a.z)]
+    const d = Math.hypot(bend.x - a.x, bend.z - a.z)
+    if (d < sight) close.push(a)
+    else if (!a.kind.fierce && d > 22 && lakeWay.every((p) => Math.hypot(p.x - a.x, p.z - a.z) > 14)) spare.set(a.id, [...spare.get(a.id) ?? [], a])
+  }
+  // Every few metres is close enough.
+  for (let i = 0; i < road.length; i += 4) {
+    const p = road[i]
+    if (p.x > safariGateX - 14) continue
+    const next = road[(i + 1) % road.length]
+    const long = Math.hypot(next.x - p.x, next.z - p.z) || 1
+    const ox = (next.z - p.z) / long
+    const oz = (p.x - next.x) / long
+    const home = habitatAt(p.x, p.z)
+    for (const side of [-1, 1]) {
+      if (close.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < sight && ((a.x - p.x) * ox + (a.z - p.z) * oz) * side > 0)) continue
+      const kinds = [...animalIds.filter((id) => animalKinds[id].home === home), ...guests[home] ?? []].filter((id) => spare.get(id)?.length)
+      settle: for (const id of kinds) {
+        for (const far of [9, 7, 11, 13]) {
+          const x = p.x + ox * side * far
+          const z = p.z + oz * side * far
+          if (!canStand(animalKinds[id], x, z)) continue
+          const bend = road[nearestRoad(x, z)]
+          if (Math.hypot(bend.x - x, bend.z - z) < 5.5) continue
+          const a = spare.get(id)!.pop()!
+          Object.assign(a, { x, z, y: groundY(x, z), homeX: x, homeZ: z, goalX: x, goalZ: z })
+          close.push(a)
+          break settle
+        }
+      }
+    }
+  }
 }
 
 // Who the animals look at: the car, or the person on foot.
@@ -131,6 +212,18 @@ export function nearCar(safari: Safari): CarState | null {
   for (const one of safari.cars) {
     const d = Math.hypot(one.x - x, one.z - z)
     if (d < near) { near = d; best = one }
+  }
+  return best
+}
+export const brokenDown = (one: CarState) => wear(one) >= 1
+// The nearest car that still runs, for a visitor whose own has broken down.
+export function spareCar(safari: Safari): CarState | null {
+  const { x, z } = self(safari)
+  let best: CarState | null = null
+  let near = Infinity
+  for (const one of safari.cars) {
+    const d = Math.hypot(one.x - x, one.z - z)
+    if (d < near && !brokenDown(one)) { near = d; best = one }
   }
   return best
 }
@@ -178,7 +271,8 @@ const swapSeconds = 8
 export function stepOffer(safari: Safari) {
   const { visitor, drive, hushed } = safari
   const from = visitor.car
-  if (!from || from.x > safariGateX) {
+  // Out of a car that has broken down one gets on foot.
+  if (!from || from.x > safariGateX || brokenDown(from)) {
     safari.offer = safari.swapTo = null
     return
   }
@@ -201,7 +295,7 @@ export function stepOffer(safari: Safari) {
   safari.offer = null
   let near = offerReach
   for (const one of safari.cars) {
-    if (one === from || hushed.has(one) || away(one) >= near) continue
+    if (one === from || brokenDown(one) || hushed.has(one) || away(one) >= near) continue
     near = away(one)
     safari.offer = one
     safari.offeredAt = safari.time

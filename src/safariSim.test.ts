@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { animalIds, animalKinds, cars, emptyBag, emptyPass, entryCost, orderCost, readPass, takeOrder, type RideId } from './safariKinds'
-import { groundY, habitatAt, nearestRoad, safariGateX, safariLand, safariMiddleZ, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
+import { groundY, habitatAt, habitats, nearestRoad, safariGateX, safariLand, safariMiddleZ, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
 import { ford, surfaces } from './safariSurface'
 import { answerOffer, endTrip, giveRide, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, type Safari } from './safariSim'
 import { canStand, waterY } from './safariSim.hot'
@@ -55,12 +55,47 @@ describe('the safari ticket desk', () => {
 })
 
 describe('life on the safari', () => {
+  it('has company by the road in every habitat', () => {
+    const { road, lakeWay } = safariLand()
+    const way = [...road, ...lakeWay]
+    const { animals } = makeSafari()
+    for (const { id } of habitats) {
+      const close = animals.filter((a) => habitatAt(a.x, a.z) === id && way.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < 14))
+      expect(close.length, id).toBeGreaterThan(5)
+    }
+    // And on both sides of it, all the way in and out again.
+    for (const side of [-1, 1]) {
+      let empty = 0
+      let longest = 0
+      road.forEach((p, i) => {
+        const next = road[(i + 1) % road.length]
+        const seen = p.x > safariGateX - 30 || animals.some((a) => Math.hypot(a.x - p.x, a.z - p.z) < 22 && ((a.x - p.x) * (next.z - p.z) - (a.z - p.z) * (next.x - p.x)) * side > 0)
+        empty = seen ? 0 : empty + 2
+        longest = Math.max(longest, empty)
+      })
+      expect(longest, `metres without an animal, side ${side}`).toBeLessThan(40)
+    }
+  })
+
+  it('plays its tricks for a car that drives by, not only for one that stands', () => {
+    for (const id of ['gautruc', 'trau', 'canhcut', 'cong', 'okapi'] as const) {
+      const { safari, animal } = meet(id, 'jeep', 11)
+      animal.wait = 0
+      safari.own!.speed = 9
+      let played = false
+      run(safari, 0.6, () => { played ||= animal.act > 0 })
+      expect(played, id).toBe(true)
+    }
+  })
+
   it('fills every habitat with its own animals', () => {
     const { animals } = makeSafari()
     expect(animals.length).toBeGreaterThan(400)
     expect(new Set(animals.map(({ id }) => id)).size).toBe(animalIds.length)
     const home = animals.filter((a) => habitatAt(a.x, a.z) === animalKinds[a.id].home)
-    expect(home.length).toBe(animals.length)
+    // A few gentle ones visit a neighbour, where the road would be empty without them.
+    expect(home.length).toBeGreaterThan(animals.length * 0.9)
+    expect(animals.filter((a) => a.kind.fierce && !home.includes(a))).toEqual([])
   })
 
   it('sends a predator after a walker, who is tossed, lands on dry ground and is let go', () => {
@@ -85,6 +120,35 @@ describe('life on the safari', () => {
       run(armoured, 9)
       expect(armoured.own!.scars, id).toBe(0)
     }
+  })
+
+  it('sends a gentle animal in the way of a moving car flying, and it lands on its feet and runs', () => {
+    for (const id of ['nai', 'voi', 'canhcut'] as const) {
+      const { safari, animal } = meet(id, 'jeep', 2)
+      const car = safari.own!
+      const ram = (speed: number) => {
+        Object.assign(animal, { x: car.x + Math.sin(car.yaw) * 2, z: car.z + Math.cos(car.yaw) * 2 })
+        car.speed = speed
+        run(safari, 1 / 60)
+      }
+      ram(0)
+      expect(animal.inAir, `${id} beside a parked car`).toBe(false)
+      ram(8)
+      expect(animal.inAir, id).toBe(true)
+      const from = { x: animal.x, z: animal.z }
+      let top = 0
+      run(safari, 0.6, () => { top = Math.max(top, animal.y - groundY(animal.x, animal.z)) })
+      expect(top, id).toBeGreaterThan(1.2)
+      run(safari, 1.2)
+      expect(animal.inAir, id).toBe(false)
+      expect(animal.over, id).toBe(0)
+      expect(Math.hypot(animal.x - from.x, animal.z - from.z), id).toBeGreaterThan(2)
+      expect(canStand(animal.kind, animal.x, animal.z), id).toBe(true)
+    }
+    const { safari, animal } = meet('sutu', 'jeep', 2)
+    safari.own!.speed = 8
+    run(safari, 0.5)
+    expect(animal.inAir).toBe(false)
   })
 
   it('has rhinos shove a jeep but bounce off the truck', () => {
@@ -208,7 +272,7 @@ describe('life on the safari', () => {
     expect(surfaces[ford].pace).toBeLessThan(0.6)
   })
 
-  it('limps when scratched too often and is mended at a hut', () => {
+  it('breaks down when scratched too often and is mended at a hut', () => {
     const top = (scars: number) => {
       const safari = makeSafari()
       safari.animals = []
@@ -221,7 +285,8 @@ describe('life on the safari', () => {
       return best
     }
     expect(top(0)).toBeGreaterThan(cars.jeep.speed * 0.9)
-    expect(top(6)).toBeLessThan(cars.jeep.speed * 0.5)
+    expect(top(5)).toBeGreaterThan(cars.jeep.speed * 0.9)
+    expect(top(6)).toBe(0)
     const safari = makeSafari()
     safari.animals = []
     giveRide(safari, 'jeep')
@@ -348,7 +413,8 @@ describe('what each animal does by itself', () => {
 
   it('ends every trick with the animal back on its feet', () => {
     for (const id of animalIds) {
-      if (!animalKinds[id].trick) continue
+      // Penguins hop only for a car.
+      if (!animalKinds[id].trick || animalKinds[id].follows) continue
       const { safari, animal } = alone(id, Math.max(3, animalKinds[id].shy + 1.5))
       if (animalKinds[id].fierce) Object.assign(animal, { tame: 40, cool: 60 })
       let began = false
@@ -362,7 +428,7 @@ describe('what each animal does by itself', () => {
 })
 
 it('drives itself round without jerking the wheel or the speed, worn or not', () => {
-  for (const scars of [0, 9]) {
+  for (const scars of [0, 5]) {
     const safari = makeSafari()
     safari.animals.length = 0
     giveRide(safari, 'jeep')

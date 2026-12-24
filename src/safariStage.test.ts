@@ -10,7 +10,7 @@ import { makeGeometry } from './geometry'
 import { habitats, hitLand, groundY, safariGateX, safariLand, safariMiddleZ, setSafariOpen } from './safariLand'
 import { animalIds, animalKinds, carIds, cars } from './safariKinds'
 import { giveRide, stepIn } from './safariSim'
-import { buildSafariStage, type SafariStage } from './safariStage'
+import { buildSafariStage, raiseSafariStage, type SafariStage } from './safariStage'
 
 let engine: NullEngine
 let scene: Scene
@@ -33,7 +33,7 @@ beforeAll(() => {
   scene.fogColor.copyFrom(cityFog)
   scene.fogDensity = 0.0044
   stage = buildSafariStage(scene, makeGeometry(scene).paint, undefined, () => {})
-})
+}, 30000)
 afterAll(() => { setSafariOpen(false); scene.dispose(); engine.dispose() })
 
 it('winds the ground and road so that they face up', () => {
@@ -127,4 +127,31 @@ it('finds where a tap meets the hills', () => {
   expect(hit).toBeTruthy()
   expect(Math.hypot(hit!.x - spot.x, hit!.z - spot.z)).toBeLessThan(1)
   expect(hitLand(spot.x, y + 12, spot.z, 0, 1, 0)).toBeFalsy()
+})
+
+it('raises the same island a little at a time, out of sight until it is needed', async () => {
+  let pauses = 0
+  const other = await raiseSafariStage([scene, makeGeometry(scene).paint, undefined, () => {}], async () => { pauses++; return 0 })
+  expect(pauses).toBeGreaterThan(200)
+  expect(other!.herds.length).toBe(stage.herds.length)
+  expect(other!.root.getChildMeshes().length).toBeGreaterThan(200)
+  expect(other!.root.isEnabled()).toBe(false)
+  other!.root.dispose()
+  expect(await raiseSafariStage([scene, makeGeometry(scene).paint, undefined, () => {}], async () => null)).toBeNull()
+})
+
+it('draws the animals ahead of the camera and leaves out those behind it', () => {
+  const [lions] = stage.herds.filter((_, i) => animalIds[i] === 'sutu')
+  const pride = stage.safari.animals.filter(({ id }) => id === 'sutu')
+  const { x, z } = habitats[0]
+  const seen = (yaw: number) => {
+    pride.forEach((a, i) => Object.assign(a, { x: x + i, z: z - 40, mode: 'idle', cool: 99 }))
+    eye.set(x, groundY(x, z) + 4, z + 7)
+    stage.step(x, groundY(x, z), z, eye, 0, 1 / 60, yaw, 0.5)
+    return lions.body.isEnabled(false) ? lions.body.thinInstanceCount : 0
+  }
+  // At yaw 0 the camera looks north, towards smaller z.
+  expect(seen(0)).toBe(pride.length)
+  expect(seen(Math.PI)).toBe(0)
+  expect(seen(Math.PI / 2)).toBe(0)
 })

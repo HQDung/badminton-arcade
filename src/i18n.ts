@@ -719,7 +719,7 @@ const en = {
         zebra: { name: 'Blow-up zebra', note: 'They play with it, not you' },
         shoes: { name: 'Running shoes', note: 'Faster on foot' },
       },
-      actions: 'Safari',
+      actions: 'Safari', bag: 'Bag',
       swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',
       getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
       fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal',
@@ -731,6 +731,7 @@ const en = {
       } as Record<AnimalId, string>,
       condition: (left: number) => `Car condition ${left}/5`,
       repair: 'Stop by a hut, or let an elephant wash the car',
+      broken: 'The car has broken down. Get out and take another one', spare: (metres: number) => `Another car, ${metres} m away`,
     },
     ghostBook: {
       title: 'Ghosts met',

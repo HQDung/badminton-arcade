@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
-import { expect, it } from 'vitest'
-import { CarOffer, deskAsks, SafariDesk, safariActs } from './SafariOverlay'
+import { describe, expect, it } from 'vitest'
+import { CarBar, carNote, deskAsks, layActs, SafariDesk, safariActs } from './SafariOverlay'
 import { localDay } from './cityGame'
 import { cityStopHasAction } from './cityStops'
 import { copyFor } from './i18n'
@@ -9,7 +9,7 @@ import { vi as viCopy } from './i18n.vi'
 import { albumIds, animalIds, animalKinds, emptyPass, goodIds, rareIds, readMet, rideIds } from './safariKinds'
 import { safariLand, safariLanding } from './safariLand'
 import { onIslandSheet, rareSpots, SafariMap } from './SafariMap'
-import { giveRide, makeSafari, stepIn } from './safariSim'
+import { giveRide, makeSafari, stepIn, stepOut } from './safariSim'
 
 const desk = (xu: number, pass = emptyPass(), text = copyFor.en) =>
   renderToString(<SafariDesk pass={pass} wallet={{ xu }} onBuy={() => {}} onClose={() => {}} text={text} />)
@@ -96,14 +96,59 @@ it('leaves the action button of the ticket desk to the safari', () => {
   expect(cityStopHasAction('safari')).toBe(true)
 })
 
-it('asks about another car in both languages, with a yes and a no a thumb can hit', () => {
-  for (const text of [copyFor.en, viCopy]) {
-    const html = renderToString(<CarOffer id="parked" left={3} desktop={false} onAnswer={() => {}} text={text} />)
-    expect(html).toContain(text.city.safari.swapCar)
-    expect(html).toContain(text.city.safari.stay)
-    expect(html.match(/<button/g)).toHaveLength(2)
-    expect(html.match(/data-on="true"/g)).toHaveLength(3)
-    expect(html).not.toContain('<kbd')
-  }
-  expect(renderToString(<CarOffer id="volt" left={5} desktop onAnswer={() => {}} text={copyFor.en} />).match(/<kbd/g)).toHaveLength(2)
+it('keeps at most two buttons and the bag by the thumb', () => {
+  const driving = ['getOut', 'halt', 'horn', 'shock', 'fruit', 'fish', 'map'] as const
+  expect(layActs(driving, false, false)).toEqual({ main: 'getOut', now: 'halt', bag: ['horn', 'shock', 'fruit', 'fish', 'map'] })
+  // With something after them, what drives it off comes out of the bag.
+  expect(layActs(driving, true, false).now).toBe('shock')
+  expect(layActs(driving, true, true).now).toBe('horn')
+  expect(layActs(['getIn', 'pet', 'fruit', 'map'], false, false)).toEqual({ main: 'getIn', now: 'pet', bag: ['fruit', 'map'] })
+  expect(layActs(['map'], true, false)).toEqual({ main: null, now: null, bag: ['map'] })
+})
+
+describe('the one bar about cars', () => {
+  const ok = { car: 'volt', left: 5, state: 'ok', turn: 0, metres: 0 } as const
+  const bar = (props: Partial<Parameters<typeof CarBar>[0]>) =>
+    renderToString(<CarBar note={ok} offer="" offerLeft={0} desktop={false} onAnswer={() => {}} text={copyFor.en} {...props} />)
+
+  it('shows how whole the car is, and next to it another one to swap for', () => {
+    expect(bar({ note: { ...ok, car: '' } })).toBe('')
+    expect(bar({}), 'nothing to tell').toBe('')
+    expect(bar({ note: { ...ok, left: 3 } })).not.toContain('<button')
+    expect(bar({ note: { ...ok, left: 3 } }).match(/data-on="true"/g)).toHaveLength(3)
+    for (const text of [copyFor.en, viCopy]) {
+      const html = bar({ offer: 'parked', offerLeft: 3, text })
+      expect(html).toContain(text.city.safari.swapCar)
+      expect(html).toContain(text.city.safari.stay)
+      expect(html.match(/<button/g)).toHaveLength(2)
+      expect(html.match(/<img/g)).toHaveLength(2)
+      expect(html.match(/data-on="true"/g)).toHaveLength(8)
+      expect(html).not.toContain('<kbd')
+    }
+    expect(bar({ offer: 'jeep', offerLeft: 5, desktop: true }).match(/<kbd/g)).toHaveLength(2)
+  })
+
+  it('tells the visitor to get out of a broken car, then where the next one is', () => {
+    const safari = makeSafari()
+    giveRide(safari, 'jeep')
+    const car = safari.own!
+    const { car: parked, stop } = safariLand().huts[3]
+    Object.assign(car, { x: stop.x + 40, z: stop.z, scars: 6 })
+    stepIn(safari, car)
+    expect(safariActs(safari)).not.toContain('halt')
+    const broken = carNote(safari, 0, car)
+    expect(broken).toMatchObject({ car: 'jeep', state: 'broken', left: 0 })
+    for (const text of [copyFor.en, viCopy]) {
+      const html = bar({ note: broken, text })
+      expect(html).toContain(text.city.safari.broken)
+      // The way out is the one button by the thumb.
+      expect(html).not.toContain('<button')
+    }
+    stepOut(safari)
+    const next = carNote(safari, 0, car)
+    expect(next).toMatchObject({ car: 'parked', state: 'spare', left: 5 })
+    expect(Math.abs(next.metres - Math.hypot(parked.x - safari.visitor.x, parked.z - safari.visitor.z))).toBeLessThan(3)
+    expect(bar({ note: next })).toContain(`${next.metres} m away`)
+    expect(carNote(safari, 0, null).car).toBe('')
+  })
 })
