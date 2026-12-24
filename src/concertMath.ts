@@ -1,6 +1,6 @@
 // Pure concert choreography and light maths. No Babylon or DOM imports, so the
 // same beats drive the renderer, tests and the future playlist mode.
-import { concertSinger, concertSolids } from './concertLayout'
+import { concertBeamFixtures, concertDeckTopY, concertSinger, concertSolids } from './concertLayout'
 
 export type ConcertMode = 'show' | 'idle'
 export const concertBpm = 112
@@ -11,12 +11,13 @@ export type SingerPose = {
   armLX: number; armLZ: number; forearmLX: number
   armRX: number; armRZ: number; forearmRX: number
   legLX: number; legRX: number
-  ribbonX: number; ribbonY: number; ribbonZ: number; micX: number
+  micX: number
 }
 
 export type LedPose = { center: number; left: number; right: number; lower: number; header: number; trim: number }
 export type LedColor = { r: number; g: number; b: number }
-export type BeamPose = { yaw: number; pitch: number; alpha: number; heat: number }
+export type BeamPose = { yaw: number; pitch: number; length: number; alpha: number; heat: number }
+export const concertBeamFloorRadius = 3.5
 export type AudiencePose = { bob: number; sway: number; stick: number; glow: number }
 
 const tau = Math.PI * 2
@@ -49,9 +50,6 @@ export function fillSingerPose(out: SingerPose, now: number, mode: ConcertMode =
   out.forearmRX = motion * (-1.05 + 0.08 * wave(beat, 2.6)) * groove
   out.legLX = motion * 0.08 * wave(beat, 0.3) * groove
   out.legRX = motion * -0.08 * wave(beat, 0.3) * groove
-  out.ribbonX = motion * (0.12 + 0.15 * wave(beat, 1.2)) * groove
-  out.ribbonY = motion * 0.22 * wave(phase * 0.8) * groove
-  out.ribbonZ = motion * 0.1 * wave(beat, 2.4) * groove
   out.micX = motion * (0.08 + 0.04 * wave(beat, 1.5)) * groove
 }
 
@@ -89,11 +87,16 @@ export function fillLedColor(out: LedColor, channel: number, now: number, mode: 
 
 export function fillBeamPose(out: BeamPose, now: number, index: number, mode: ConcertMode = 'show', reducedMotion = false) {
   const phase = now / 1000
+  const fixture = concertBeamFixtures[index] ?? concertBeamFixtures[0]!
   const groove = mode === 'show' ? 1 : 0.55
   const motion = reducedMotion ? 0.2 : 1
-  const direction = index === 1 ? -1 : 1
-  out.yaw = direction * (0.55 + 0.38 * Math.sin(phase * 0.9 + index * 2.1)) * motion
-  out.pitch = (-0.62 + 0.16 * Math.sin(phase * 0.7 + index)) * motion
+  // Mirrored yaw (left fixtures sweep left, right fixtures sweep right) and one
+  // shared sweep phase keep the arch: narrow and steep over the catwalk tip,
+  // wide and shallow over the deck corners.
+  const sweep = Math.sin(phase * 0.9 + (fixture.cool ? 1.9 : 0))
+  out.yaw = fixture.side * (0.55 + 0.38 * sweep) * motion
+  out.pitch = (-0.62 + 0.16 * sweep) * motion
+  out.length = (fixture.y - concertDeckTopY) / Math.cos(out.pitch)
   out.alpha = (0.17 + 0.07 * (0.5 + 0.5 * Math.sin(phase * 1.8 + index))) * groove
   out.heat = (0.55 + 0.45 * Math.sin(phase * 2.2 + index)) * groove
 }

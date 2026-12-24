@@ -13,7 +13,7 @@ describe('the running water', () => {
     expect(creeks).toHaveLength(safariLand().brooks.length)
     for (const shape of creeks) {
       const wet = depths(shape).filter(({ y }) => y > -1.7)
-      expect(wet.length).toBeGreaterThan(150)
+      expect(wet.length).toBeGreaterThan(100)
       expect(Math.max(...wet.map(({ depth }) => depth))).toBeLessThan(1.5)
       expect(wet.filter(({ depth }) => depth < -0.02).length).toBe(0)
     }

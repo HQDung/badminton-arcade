@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { concertLot, freeLots } from './cityPlan'
 import {
-  concertAudience, concertSolids, concertStageAnchor, concertStageBounds, concertStageLot, concertStageReach,
-  concertStageScale, concertStageSize, concertSinger,
+  concertAudience, concertBeamFixtures, concertDeckTopY, concertSolids, concertStageAnchor, concertStageBounds, concertStageLot,
+  concertStageReach, concertStageScale, concertStageSize, concertSinger,
 } from './concertLayout'
 import { citySolids, constrain, isWalkSegmentClear, parkLake, type Rect } from './walkmap'
 
@@ -62,6 +62,25 @@ it('keeps the animation reach well around the stage', () => {
   expect(concertStageReach.z1).toBeGreaterThan(concertStageBounds.z1)
   // A player on the lane at the front of the lot is inside the reach.
   expect(concertStageReach.z0).toBeLessThanOrEqual(concertStageLot.z0 - 1)
+})
+
+it('mounts the four light beams on the LightRigTop fixtures in an arch', () => {
+  expect(concertBeamFixtures).toHaveLength(4)
+  expect(concertDeckTopY).toBe(0.85)
+  for (const fixture of concertBeamFixtures) {
+    expect(fixture.z).toBeCloseTo(-3.918, 6)
+    expect(fixture.y).toBeGreaterThan(concertDeckTopY)
+    expect(fixture.x).toBeGreaterThan(-6.34)
+    expect(fixture.x).toBeLessThan(6.34)
+  }
+  const inner = concertBeamFixtures.filter(fixture => fixture.cool)
+  const outer = concertBeamFixtures.filter(fixture => !fixture.cool)
+  expect(inner).toHaveLength(2)
+  expect(outer).toHaveLength(2)
+  expect(Math.min(...inner.map(fixture => fixture.y))).toBeGreaterThan(Math.max(...outer.map(fixture => fixture.y)))
+  const xs = concertBeamFixtures.map(fixture => fixture.x).sort((a, b) => a - b)
+  expect(xs[0]).toBeCloseTo(-xs[3]!, 6)
+  expect(xs[1]).toBeCloseTo(-xs[2]!, 6)
 })
 
 it('keeps all surrounding streets around Lot 14 walkable', () => {

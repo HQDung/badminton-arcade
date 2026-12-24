@@ -86,7 +86,7 @@ function useSheetView() {
 }
 
 // From so many times the city's view on it is the whole world: places would pile up.
-const wideFrom = 1.3
+const wideFrom = 1.2
 
 export function CityAtlas({ player, quest, onGo, onCourt, onShip, onFish, text }: {
   player: Point

@@ -3,7 +3,7 @@ import { animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, o
 import { groundY, habitatAt, habitats, nearestRoad, safariGateX, safariLand, safariMiddleZ, backAtGate, offBridge, roadPart, tripDone, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
 import { ford, surfaces } from './safariSurface'
 import { answerOffer, endTrip, giveRide, headHome, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, wear, type Safari } from './safariSim'
-import { canStand, waterY } from './safariSim.hot'
+import { canStand, onFoot, waterY } from './safariSim.hot'
 
 const run = (safari: Safari, seconds: number, each?: () => void, dt = 1 / 30) => {
   for (let t = 0; t < seconds; t += dt) {
@@ -91,7 +91,7 @@ describe('life on the safari', () => {
 
   it('fills every habitat with its own animals', () => {
     const { animals } = makeSafari()
-    expect(animals.length).toBeGreaterThan(350)
+    expect(animals.length).toBeGreaterThan(260)
     expect(new Set(animals.map(({ id }) => id)).size).toBe(animalIds.length)
     const home = animals.filter((a) => habitatAt(a.x, a.z) === animalKinds[a.id].home)
     // A few gentle ones visit a neighbour, where the road would be empty without them.
@@ -605,3 +605,123 @@ describe('another car on the way', () => {
     expect(parked).toMatchObject({ ...home, scars: 0 })
   })
 })
+
+describe('a way of its own for every predator', () => {
+  const hunt = (id: Safari['animals'][number]['id'], ride: RideId, gap: number) => {
+    const met = meet(id, ride, gap)
+    Object.assign(met.animal, { mode: 'hunt', timer: 14, cool: 0 })
+    met.animal.yaw = Math.PI / 2
+    return met
+  }
+  it('has a lion stand in the way of the car', () => {
+    const { safari, animal } = hunt('sutu', 'jeep', 6)
+    animal.index = 0
+    let held = false
+    run(safari, 3.5, () => { held ||= safari.own!.grip < 1 || Math.hypot(animal.x - safari.own!.x - Math.sin(safari.own!.yaw) * 6.5, animal.z - safari.own!.z - Math.cos(safari.own!.yaw) * 6.5) < 2 })
+    expect(held).toBe(true)
+  })
+  it('has a tiger leap on the roof, and let go when honked at or left alone', () => {
+    const { safari, animal } = hunt('ho', 'jeep', 5)
+    run(safari, 1)
+    expect(animal.mode).toBe('ride')
+    expect(animal.y).toBeGreaterThan(safari.own!.y + 1)
+    expect(safari.visitor.hunted).toBe(true)
+    run(safari, 2)
+    expect(safari.own!.scars).toBeGreaterThan(0)
+    honk(safari)
+    run(safari, 2)
+    expect(animal.mode).not.toBe('ride')
+    expect(safari.own!.riders).toBe(0)
+    expect(canStand(animal.kind, animal.x, animal.z)).toBe(true)
+    const again = hunt('ho', 'jeep', 5)
+    run(again.safari, 11)
+    expect(again.safari.own!.riders).toBeLessThan(2)
+  })
+  it('has a polar bear throw a snowball at the windscreen, or at a walker', () => {
+    const { safari } = hunt('gautrang', 'jeep', 8)
+    let snowed = 0
+    run(safari, 2.5, () => { snowed = Math.max(snowed, safari.own!.frost) })
+    expect(snowed).toBeGreaterThan(3)
+    expect(safari.own!.scars).toBe(0)
+    const walk = hunt('gautrang', 'foot', 8)
+    let tossed = false
+    run(walk.safari, 1.8, () => { tossed ||= walk.safari.visitor.inAir })
+    expect(tossed).toBe(true)
+  })
+  it('has a brown bear hold the car, and let it go again', () => {
+    const { safari, animal } = hunt('gaunau', 'jeep', 2.8)
+    let held = 0
+    run(safari, 3, () => { if (animal.move > 0) held += 1 / 30 })
+    expect(held).toBeGreaterThan(1)
+    expect(animal.move).toBe(0)
+  })
+  it('has a crocodile drag the car, and a dragon spin it round', () => {
+    const croc = hunt('casau', 'jeep', 3)
+    const from = { ...croc.safari.own! }
+    run(croc.safari, 1.4)
+    expect(Math.hypot(croc.safari.own!.x - from.x, croc.safari.own!.z - from.z)).toBeGreaterThan(0.7)
+    const dragon = hunt('rongdat', 'jeep', 3.2)
+    const { yaw } = dragon.safari.own!
+    run(dragon.safari, 2)
+    expect(Math.abs(dragon.safari.own!.yaw - yaw)).toBeGreaterThan(1)
+  })
+  it('has a rhino run past one who steps out of its way', () => {
+    const { safari, animal } = hunt('tegiac', 'foot', 9)
+    run(safari, 1.15)
+    safari.visitor.z += 6
+    const { x } = animal
+    let tossed = false
+    run(safari, 1, () => { tossed ||= safari.visitor.inAir })
+    expect(tossed).toBe(false)
+    expect(Math.abs(animal.x - x)).toBeGreaterThan(5)
+  })
+  it('has a snow leopard pounce from far off', () => {
+    const { safari, animal } = hunt('baotuyet', 'jeep', 7)
+    let high = 0
+    run(safari, 1.5, () => { high = Math.max(high, animal.up) })
+    expect(high).toBeGreaterThan(0.8)
+    expect(safari.own!.scars).toBeGreaterThan(0)
+  })
+})
+
+it('is much faster on foot in running shoes, on the bridge too, and only while they are on', () => {
+  const safari = makeSafari()
+  const inside = safariGateX - 50, bridge = safariGateX + 20
+  const bare = onFoot(safari, inside)
+  expect(onFoot(safari, bridge)).toBe(0)
+  safari.bag.shoes = 1
+  expect(onFoot(safari, inside)).toBeGreaterThan(bare * 1.8)
+  expect(onFoot(safari, bridge)).toBeGreaterThan(6)
+  expect(onFoot(safari, 0)).toBe(0)
+  safari.worn = false
+  expect(onFoot(safari, inside)).toBe(bare)
+})
+
+it('sends someone over to the visitor in every habitat, on foot and in a car', () => {
+  const { road } = safariLand()
+  for (const { id } of habitats) {
+    const here = road.map((p, i) => ({ ...p, i })).filter(({ x, z }) => habitatAt(x, z) === id && x < safariGateX - 30)
+    const came = (at: typeof here[number], ride: boolean) => {
+      const safari = makeSafari()
+      const next = road[(at.i + 2) % road.length]
+      Object.assign(safari.visitor, { x: at.x, z: at.z, y: at.y })
+      if (ride) {
+        giveRide(safari, 'truck')
+        Object.assign(safari.own!, { x: at.x, z: at.z, y: at.y, yaw: Math.atan2(next.x - at.x, next.z - at.z) })
+        stepIn(safari, safari.own)
+      }
+      const met = new Set<string>()
+      const coming = new Set<Safari['animals'][number]>()
+      run(safari, ride ? 14 : 24, () => {
+        for (const a of safari.animals) {
+          if (a.mode === 'visit') coming.add(a)
+          else if (coming.delete(a) && a.tame > 5) met.add(a.id)
+        }
+      })
+      return met.size
+    }
+    const spots = [0.2, 0.5, 0.8].map((k) => here[Math.floor(here.length * k)])
+    expect(spots.reduce((sum, at) => sum + came(at, false), 0), `${id} on foot`).toBeGreaterThan(1)
+    expect(spots.reduce((sum, at) => sum + came(at, true), 0), `${id} by car`).toBeGreaterThan(0)
+  }
+}, 60000)

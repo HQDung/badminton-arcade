@@ -722,7 +722,7 @@ const en = {
       actions: 'Safari', bag: 'Bag',
       swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',
       getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
-      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal',
+      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal', shoes: 'Running shoes',
       map: 'Island map', album: 'Animals met', unknown: 'Not met yet',
       found: (met: number, all: number) => `${met} of ${all} kinds of animals met`,
       animal: {
