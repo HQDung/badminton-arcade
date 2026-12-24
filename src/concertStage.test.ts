@@ -6,13 +6,16 @@ import { AssetContainer } from '@babylonjs/core/assetContainer'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
 import { makeConcertStage } from './concertStage'
-import { concertFireworkSparks } from './concertMath'
-import { concertAudience, concertSinger, concertStageAnchor, concertStageScale, concertStageSize } from './concertLayout'
+import { concertBeamFloorRadius, concertFireworkSparks } from './concertMath'
+import {
+  concertAudience, concertBeamFixtures, concertDeckTopY, concertSinger, concertStageAnchor, concertStageScale, concertStageSize,
+} from './concertLayout'
 import { makeSeeThrough } from './seeThrough'
 
 type Spec = {
@@ -120,7 +123,16 @@ describe('concert asset pair', () => {
     expect(handle.update(1000, -88.6, 56.5, false)).toBe(true)
     expect(handle.update(1000, 0, 32, false)).toBe(false)
     handle.setLite(true)
-    expect(scene.getTransformNodeByName('concert beam pivot 0')!.isEnabled()).toBe(false)
+    for (let index = 0; index < 4; index++) {
+      expect(scene.getTransformNodeByName(`concert beam pivot ${index}`)!.isEnabled()).toBe(true)
+    }
+    const fireworkMaterial = scene.getMeshByName('concert fireworks')!.material as StandardMaterial
+    const beamPivot = scene.getTransformNodeByName('concert beam pivot 0')!
+    expect(handle.update(1000, -88.6, 56.5, false)).toBe(true)
+    const pitchAt1000 = beamPivot.rotation.x
+    expect(fireworkMaterial.alpha).toBeGreaterThan(0)
+    expect(handle.update(1500, -88.6, 56.5, false)).toBe(true)
+    expect(beamPivot.rotation.x).not.toBeCloseTo(pitchAt1000, 4)
     handle.setLite(false)
     expect(scene.getTransformNodeByName('concert beam pivot 0')!.isEnabled()).toBe(true)
     handle.dispose()
@@ -194,6 +206,116 @@ describe('concert asset pair', () => {
     warn.mockRestore()
   })
 
+  it('keeps the neck ribbon fixed to the torso in the loaded GLB', async () => {
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    const geometry = makeGeometry(scene)
+    const handle = makeConcertStage(scene, geometry, {
+      stageBytes: new Uint8Array(readFileSync('src/assets/concert/stage.glb')),
+      singerBytes: new Uint8Array(readFileSync('src/assets/concert/singer.glb')),
+      loader,
+    })
+    await handle.ready
+    expect(handle.singer.joints.NeckRibbon).toBeUndefined()
+    const ribbon = scene.getMeshByName('NeckRibbon')!
+    expect(ribbon.parent?.name).toBe('Torso')
+    const snapshot = () => [
+      ribbon.position.x, ribbon.position.y, ribbon.position.z,
+      ribbon.rotation.x, ribbon.rotation.y, ribbon.rotation.z,
+      ribbon.rotationQuaternion?.x ?? 0, ribbon.rotationQuaternion?.y ?? 0,
+      ribbon.rotationQuaternion?.z ?? 0, ribbon.rotationQuaternion?.w ?? 1,
+    ]
+    const initial = snapshot()
+    const { x } = concertStageAnchor
+    for (const now of [500, 1500, 3200]) {
+      expect(handle.update(now, x, 56.5, false)).toBe(true)
+      const current = snapshot()
+      for (let i = 0; i < initial.length; i++) expect(current[i], `component ${i}`).toBeCloseTo(initial[i]!, 6)
+    }
+    handle.dispose()
+    scene.dispose()
+    engine.dispose()
+  })
+
+  it('keeps the fallback ribbon fixed to the torso', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    const geometry = makeGeometry(scene)
+    const handle = makeConcertStage(scene, geometry, {
+      loader: async () => { throw new Error('simulated asset failure') },
+    })
+    await handle.ready
+    expect(handle.singer.joints.NeckRibbon).toBeUndefined()
+    const ribbon = scene.getMeshByName('concert singer ribbon')!
+    expect(ribbon.parent?.name).toBe('Torso')
+    const initial = [ribbon.position.x, ribbon.position.y, ribbon.position.z, ribbon.rotation.x, ribbon.rotation.y, ribbon.rotation.z]
+    const { x } = concertStageAnchor
+    for (const now of [500, 1500, 3200]) {
+      expect(handle.update(now, x, 56.5, false)).toBe(true)
+      const current = [ribbon.position.x, ribbon.position.y, ribbon.position.z, ribbon.rotation.x, ribbon.rotation.y, ribbon.rotation.z]
+      for (let i = 0; i < initial.length; i++) expect(current[i], `component ${i}`).toBeCloseTo(initial[i]!, 6)
+    }
+    handle.dispose()
+    scene.dispose()
+    engine.dispose()
+    warn.mockRestore()
+  })
+
+  it('hangs four beams from the LightRigTop fixtures and lands them on the deck', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    const geometry = makeGeometry(scene)
+    const handle = makeConcertStage(scene, geometry, {
+      loader: async () => { throw new Error('simulated asset failure') },
+    })
+    await handle.ready
+    expect(concertBeamFixtures).toHaveLength(4)
+    for (let index = 0; index < concertBeamFixtures.length; index++) {
+      const fixture = concertBeamFixtures[index]!
+      const pivot = scene.getTransformNodeByName(`concert beam pivot ${index}`)!
+      expect(pivot.parent).toBe(handle.root)
+      expect(pivot.position.x).toBeCloseTo(fixture.x, 5)
+      expect(pivot.position.y).toBeCloseTo(fixture.y, 5)
+      expect(pivot.position.z).toBeCloseTo(fixture.z, 5)
+      const cone = scene.getMeshByName(`concert beam ${index}`) as Mesh
+      expect(cone.parent).toBe(pivot)
+      expect(cone.position.y).toBeCloseTo(-cone.scaling.y / 2, 6)
+      const positions = cone.getVerticesData(VertexBuffer.PositionKind)!
+      let baseRadius = 0
+      for (let v = 0; v < positions.length; v += 3) {
+        if (positions[v + 1]! < -0.49) baseRadius = Math.max(baseRadius, Math.hypot(positions[v]!, positions[v + 2]!))
+      }
+      expect(baseRadius).toBeCloseTo(concertBeamFloorRadius, 3)
+    }
+    // The arch keeps the inner pair of fixtures higher than the outer pair.
+    expect(scene.getTransformNodeByName('concert beam pivot 2')!.position.y)
+      .toBeGreaterThan(scene.getTransformNodeByName('concert beam pivot 0')!.position.y)
+    const deckWorldY = concertDeckTopY * concertStageScale.y
+    for (const [mode, reduced] of [['show', false], ['idle', false], ['show', true]] as const) {
+      handle.setShowMode(mode)
+      const z = mode === 'idle' ? 25 : 56.5
+      for (const now of [0, 1250, 3125, 6200]) {
+        expect(handle.update(now, concertStageAnchor.x, z, reduced)).toBe(true)
+        handle.root.computeWorldMatrix(true)
+        for (let index = 0; index < concertBeamFixtures.length; index++) {
+          const pivot = scene.getTransformNodeByName(`concert beam pivot ${index}`)!
+          const cone = scene.getMeshByName(`concert beam ${index}`) as Mesh
+          expect(cone.position.y).toBeCloseTo(-cone.scaling.y / 2, 6)
+          const base = Vector3.TransformCoordinates(new Vector3(0, -cone.scaling.y, 0), pivot.computeWorldMatrix(true))
+          expect(base.y, `${mode} ${reduced} beam ${index} at ${now}`).toBeCloseTo(deckWorldY, 4)
+        }
+      }
+    }
+    handle.dispose()
+    scene.dispose()
+    engine.dispose()
+    warn.mockRestore()
+  })
+
   it('disposes containers rejected for missing required nodes', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const engine = new NullEngine()
@@ -211,7 +333,7 @@ describe('concert asset pair', () => {
       },
     })
     await expect(handle.ready).resolves.toEqual({ stage: false, singer: false })
-    expect(scene.meshes.length).toBe(baselineMeshes + 41)
+    expect(scene.meshes.length).toBe(baselineMeshes + 46)
     handle.dispose()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(scene.meshes.length).toBe(baselineMeshes)

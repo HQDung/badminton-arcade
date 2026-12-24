@@ -1228,7 +1228,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
-    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
+    // Lite quality keeps the concert stage show, its light beams and its
+    // fireworks; only the reduced-motion setting calms the show down.
+    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway) {
       const ghosts = walkway.cemetery
