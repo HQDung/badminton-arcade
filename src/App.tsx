@@ -32,6 +32,7 @@ import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
+import { loadSunsetCatch } from './games/sunset-catch'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
@@ -214,30 +215,7 @@ const loadArcadeRuntime = () => import('./ArcadeRuntime')
 const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
 const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
 const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
-const loadFishing = () => Promise.all([
-  import('./SunsetCatch'),
-  import('./FishingCloudPanel'),
-  import('./fishingSave'),
-]).then(([{ Fishing }, { FishingCloudPanel }, { cloudStorage, fishingStore }]) => ({
-  default: function FishingWithCloud(props: Parameters<typeof Fishing>[0] & { locale: Locale }) {
-    const [conflict, setConflict] = useState<import('./fishingSave').CloudConflict | null>(null)
-    const [restoreKey, setRestoreKey] = useState(0)
-    useEffect(() => {
-      void fishingStore.init(cloudStorage({ onConflict: setConflict })).catch(() => { /* keep local state */ })
-    }, [])
-    const { locale: fishingLocale, ...fishingProps } = props
-    return <>
-      <Fishing key={restoreKey} {...fishingProps} />
-      <FishingCloudPanel
-        locale={fishingLocale}
-        conflict={conflict}
-        onConflict={setConflict}
-        onClearConflict={() => setConflict(null)}
-        onRestored={() => setRestoreKey(k => k + 1)}
-      />
-    </>
-  },
-}))
+const loadFishing = loadSunsetCatch
 // The same rule covers the panels a tap opens: menu, stamps, studio, wheel,
 // race sheet and race HUD. None of them can appear on the first frame, so none
 // of them belongs in the startup download. They are fetched in one idle slot

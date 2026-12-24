@@ -1,8 +1,15 @@
 import type { CatchKind, FishingEvent, Rod, Spot } from './fishing.hot'
 import type { Power } from './fishingPowers.hot'
-import { defaultLocale, localeStorageKey, readLocale, type Locale } from './i18n'
+import { catchPopupEn, endlessEn } from './fishingSharedCopy.en'
+import { catchPopupVi, endlessVi } from './fishingSharedCopy.vi'
 
-export { defaultLocale, localeStorageKey, readLocale, type Locale }
+export type Locale = 'en' | 'vi'
+export const defaultLocale: Locale = 'en'
+export const localeStorageKey = 'badminton-arcade.locale'
+
+export function readLocale(raw: string | null | undefined): Locale {
+  return raw === 'vi' ? 'vi' : defaultLocale
+}
 
 export type MissReason = 'early' | 'late' | 'wide' | 'recalled'
 export type LossReasonKey =
@@ -804,6 +811,14 @@ export type FishingCopy = typeof en
 
 export function fishingCopy(locale: Locale): FishingCopy {
   return locale === 'vi' ? vi : en
+}
+
+export function catchPopupCopy(locale: Locale) {
+  return locale === 'vi' ? catchPopupVi : catchPopupEn
+}
+
+export function endlessCopy(locale: Locale) {
+  return locale === 'vi' ? endlessVi : endlessEn
 }
 
 export function landscapePanelCopy(lang: 'en' | 'vi') {

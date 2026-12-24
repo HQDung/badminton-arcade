@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { makeCourtAudio } from './audio'
+import { makeFishingAudio } from './fishingAudio'
 import { localeStorageKey, readLocale, type Locale } from './fishingI18n'
-import { loadCopy, localeLoaded } from './i18n'
 import { combineFishingLifecycle, playablesSession, type Playables } from './fishingPlatform'
 import { cloudStorage, fishingStore, webStorage, youtubeStorage, type CloudConflict } from './fishingSave'
 import { FishingCloudPanel } from './FishingCloudPanel'
@@ -10,7 +9,7 @@ import { pondStages } from './pond.hot'
 import { Fishing } from './SunsetCatch'
 
 const root = createRoot(document.getElementById('root')!)
-const audio = makeCourtAudio()
+const audio = makeFishingAudio()
 const youtube = import.meta.env.MODE === 'youtube'
 const sdk = youtube ? (window as Window & { ytgame?: Playables }).ytgame : undefined
 const params = !youtube ? new URLSearchParams(location.search) : null
@@ -71,17 +70,8 @@ async function start() {
       if (testConfig.lang) return testConfig.lang
       try { return readLocale(localStorage.getItem(localeStorageKey)) } catch { return 'en' }
     })
-    const [, setCopyReady] = useState(() => localeLoaded(locale))
     useEffect(() => {
       document.documentElement.lang = locale
-      if (localeLoaded(locale)) {
-        setCopyReady(true)
-        return
-      }
-      let active = true
-      setCopyReady(false)
-      void loadCopy(locale).then(() => { if (active) setCopyReady(true) })
-      return () => { active = false }
     }, [locale])
     useEffect(() => {
       function ready() {

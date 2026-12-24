@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { copyFor } from './i18n'
+import { endlessCopy } from './fishingI18n'
 import { currentFishingLang } from './fishingPrompt'
 import { rodCells, rodPassiveInfo, rodRequirements, rods, type Gear } from './fishingRods'
 import { GearIcon } from './RodSheet'
@@ -28,7 +28,7 @@ export function EndlessPrepSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const lang = currentFishingLang()
-  const t = copyFor[lang].endless
+  const t = endlessCopy(lang)
   const unlocked = isEndlessUnlocked(badges)
   const [rodId, setRodId] = useState(() =>
     equipped.count >= (rodRequirements[initialRodId] ?? 0) ? initialRodId : 0,
@@ -157,7 +157,7 @@ export function EndlessResultView({
   onRetrySave: () => void
 }) {
   const lang = currentFishingLang()
-  const t = copyFor[lang].endless
+  const t = endlessCopy(lang)
   const personal = endlessBest?.personal
   const weekly = endlessBest?.weekly?.find(r => r.weekCode === session.weekCode)
 

@@ -1,9 +1,7 @@
-import { loadFestival, loadRecords } from './fishingSave'
+import { giantBits, isGiant, loadFestival, loadRecords, recordsEvent, type FishRecords } from './games/sunset-catch'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { makeGeometry } from './geometry'
-import { recordsEvent, type FishRecords } from './fishing'
-import { giantBits, isGiant } from './fishing.hot'
 
 const colors = {
   minnow: '#9feade', puffer: '#ff7543', gold: '#ffd445', grouper: '#aa7051',

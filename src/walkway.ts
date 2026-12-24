@@ -1,7 +1,12 @@
-import { loadFestival, fishingStore } from './fishingSave'
+import {
+  festivalProgressEvent,
+  festivalReturnEvent,
+  fishingPhotosEvent,
+  fishingStore,
+  loadFestival,
+} from './games/sunset-catch'
 import { buildAquarium } from './aquarium'
 import { animateFestivalDock, bindFestivalJoint, type DockMotion } from './festivalDock.hot'
-import { festivalProgressEvent, festivalReturnEvent, fishingPhotosEvent } from './fishing'
 import { baseline, singlesSideline } from './rally'
 import { makeMooredShip, shipWaterline } from './mooredShip'
 import { OceanSunGlint, type ShoreBounds } from './oceanSunGlint'

@@ -9,8 +9,7 @@ import { createSplash } from './splash'
 import { createCatchPopupPool, addCatchPopup, choosePopupPosition } from './catchPopup'
 import { drawCatchPopups } from './catchPopup.hot'
 import { activeCoasts, areas, bonusStages, coastRarity, nextAdventure, route, stageNumber, totalBosses, visibleStars } from './adventure'
-import { fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
-import { copyFor } from './i18n'
+import { catchPopupCopy, endlessCopy, fishingCopy, landscapePanelCopy, localeStorageKey, readLocale, type FishingCopy, type Locale, type LossReasonKey } from './fishingI18n'
 import { isoWeekInfo, isEndlessUnlocked } from './endlessSchedule'
 import {
   ENDLESS_MAX_HEARTS,
@@ -44,7 +43,7 @@ import { createPondLight, reflectShore } from './pondLight'
 import { precisionStars, starTime, pondCount, pondStages, pondStars, recall, tugGoal, pullCount } from './pond.hot'
 import { fishLanded, finishTrip, localDay, objectives, readJournal, spots, waters, speciesList } from './fishingJournal'
 import { loadFestival, loadRecords, fishingStore, recordEndlessRunBest, weeklyBestForCode } from './fishingSave'
-import type { FishingSound } from './audio'
+import type { FishingSound } from './fishingAudio'
 import crabUrl from './assets/fishing/voxel/crab.svg'
 import shoreUrl from './assets/fishing/v4b/shore.png'
 import seaUrl from './assets/fishing/v4b/sea.png'
@@ -1106,7 +1105,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             popupStartedRef.current = run.motion
             addCatchPopup(popups, { kind, cm: run.lastSize, points: run.score - popupScore, previousRecordCm: recordsRef.current[kind] ?? 0,
               rarity: kind === 'gold' || isGiant(kind) ? 'rare' : 'common', locale: activeLocale,
-              labels: copyFor[activeLocale].catchPopup, now: run.motion,
+              labels: catchPopupCopy(activeLocale), now: run.motion,
               x: popupPosition.x, y: popupPosition.y })
             const finalSlot = popups.find(p => p.active && p.started === run.motion)
             if (run.phase === 'done' && finalSlot) finalPopupRef.current = { run, feedbackAt: run.feedbackAt,
@@ -1247,7 +1246,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         settled.current = run
         if (run.endless && endlessRef.current) {
           const curLang = currentFishingLang()
-          const te = copyFor[curLang].endless
+          const te = endlessCopy(curLang)
           const { next, pointsAdded, lostHeart } = settleEndlessPhase(
             endlessRef.current,
             run,
@@ -1465,7 +1464,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (!cur) return
     const nowWeek = isoWeekInfo(Date.now()).weekCode
     if (nowWeek !== cur.weekCode) {
-      const te = copyFor[currentFishingLang()].endless
+      const te = endlessCopy(currentFishingLang())
       setEndlessPrep({ notice: te.weekRolledOver })
       return
     }
@@ -1967,7 +1966,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   }
   const dailyHint = done && !isEndless && <small>{copy.result.dailyLine(daily.find(task => !task.done)?.text ?? copy.result.dailyComplete)}</small>
   const disabled = preparing || (done && !isEndless) || resting || !inGame || endlessBusy
-  const te = copyFor[uiLang].endless
+  const te = endlessCopy(uiLang)
   const currentWeek = isoWeekInfo(Date.now()).weekCode
   const currentWeeklyScore = weeklyBestForCode(endlessBest, currentWeek)?.score ?? null
   const endlessPhaseNum = !endlessState ? 1 : endlessState.phase === 'build' ? 1 : endlessState.phase === 'peak' ? 2 : endlessState.phase === 'ease' ? 3 : 4

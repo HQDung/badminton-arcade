@@ -2,11 +2,10 @@ import { sunsetText, sunsetPower } from './sunsetLocale'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { route, rewardStages, stages as pondStages, areas as regions, areaOf, bonusStages, canPlay, nextAdventure, stageNumber, stageRegionName, visibleStars } from './adventure'
 import { isEndlessSupported, isEndlessUnlocked } from './endlessSchedule'
-import { fishingCopy, type Locale } from './fishingI18n'
+import { endlessCopy, fishingCopy, type Locale } from './fishingI18n'
 import { currentFishingLang } from './fishingPrompt'
 import { tideStreakInfo } from './fishingRetention'
 import { rodUnlockStage, rodProgress, rodRequirements, rods } from './fishingRods'
-import { copyFor } from './i18n'
 
 const icons = {
   Map: 'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17',
@@ -60,7 +59,7 @@ export function FishingHome({ badges, legacyBadges, play, openMap, journal, dail
   const lang = locale ?? currentFishingLang()
   const vi = lang === 'vi'
   const copy = fishingCopy(lang)
-  const te = copyFor[lang].endless
+  const te = endlessCopy(lang)
   const endlessAvailable = isEndlessSupported() && Boolean(onOpenEndless)
   const endlessUnlocked = isEndlessUnlocked(badges)
   const next = nextAdventure(badges, legacyBadges)
@@ -132,7 +131,7 @@ export function FishingMap({ badges, legacyBadges, legacyRodCount = 0, play, sta
   const lang = locale ?? currentFishingLang()
   const vi = lang === 'vi'
   const copy = fishingCopy(lang)
-  const te = copyFor[lang].endless
+  const te = endlessCopy(lang)
   const endlessAvailable = isEndlessSupported() && Boolean(onOpenEndless)
   const endlessUnlocked = isEndlessUnlocked(badges)
   const tide = winStreak > 0 ? tideStreakInfo(winStreak, lang) : null
