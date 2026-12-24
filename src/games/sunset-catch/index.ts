@@ -5,16 +5,16 @@ export {
   loadFestival,
   loadRecords,
   type CloudConflict,
-} from '../../fishingSave'
+} from './save/fishingSave'
 export {
   festivalProgressEvent,
   festivalReturnEvent,
   fishingPhotosEvent,
   recordsEvent,
   type FishRecords,
-} from '../../fishing'
-export { giantBits, isGiant } from '../../fishing.hot'
-export { createFishingPlayer, type FishingSound } from '../../fishingAudio'
-export type { AudioTimbre } from '../../fishPersonality'
+} from './gameplay/fishing'
+export { giantBits, isGiant } from './gameplay/fishing.hot'
+export { createFishingPlayer, type FishingSound } from './audio/fishingAudio'
+export type { AudioTimbre } from './gameplay/fishPersonality'
 
-export const loadSunsetCatch = () => import('./FishingOverlay')
+export const loadSunsetCatch = () => import('./app/FishingOverlay')

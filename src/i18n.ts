@@ -9,7 +9,7 @@ import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
 import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
-import { catchPopupEn, endlessEn } from './fishingSharedCopy.en'
+import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en'
 
 export type Locale = 'en' | 'vi'
 export type Side = 'left' | 'right'

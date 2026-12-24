@@ -53,7 +53,7 @@ import {
 import type { NpcId } from './cityGame'
 import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop, walkPastStops } from './cityMap'
 import { activityStops, cityStopHasAction, npcStops, shopStops } from './cityStops'
-import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from './fishPersonality'
+import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from './games/sunset-catch/gameplay/fishPersonality'
 import {
   allowsHairAccessory, appearanceKey, availableStyles, changeGender, clearIncompatibleHairAccessory, colorPalettes,
   compatibleHair, defaults as appearanceDefaults, encodeAppearance, genders, normalizeAppearance, normalizePresenceLook,
@@ -97,16 +97,16 @@ import type { PvpSocket } from '../server/roomCore.ts'
 import {
   castFishing, catchTypes, fishingLandingPercent, fishingMultiplier, fishingRadius, fishingStars, frenzySeconds,
   hookEntry, hookRadius, isGiant, orderProgress, orderTarget, puffedAt, stepFishing,
-} from './fishing.hot'
-import { makeFishingRun, pondRun, readFestival } from './fishing'
-import { powerAvailable, powers, swimTime, takePower, usePower } from './fishingPowers.hot'
-import { pondCount, pondStages, pondStars, precisionStars, pullCount, starTime } from './pond.hot'
-import { fishLanded, finishTrip, objectives, readJournal, spots as journalSpots } from './fishingJournal'
-import { gear, rodCells, rodIndex, rodProgress, rodRequirements, rods } from './fishingRods'
+} from './games/sunset-catch/gameplay/fishing.hot'
+import { makeFishingRun, pondRun, readFestival } from './games/sunset-catch/gameplay/fishing'
+import { powerAvailable, powers, swimTime, takePower, usePower } from './games/sunset-catch/gameplay/fishingPowers.hot'
+import { pondCount, pondStages, pondStars, precisionStars, pullCount, starTime } from './games/sunset-catch/modes/pond/pond.hot'
+import { fishLanded, finishTrip, objectives, readJournal, spots as journalSpots } from './games/sunset-catch/gameplay/fishingJournal'
+import { gear, rodCells, rodIndex, rodProgress, rodRequirements, rods } from './games/sunset-catch/gameplay/fishingRods'
 import {
   areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
-} from './adventure'
-import { createFishingStore } from './fishingSave'
+} from './games/sunset-catch/modes/pond/adventure'
+import { createFishingStore } from './games/sunset-catch/save/fishingSave'
 import { cityArrival, cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
 import type { CityStop } from './walkmap'
 

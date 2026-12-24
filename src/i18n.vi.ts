@@ -2,7 +2,7 @@
 // chunk and this file loads only when the player picks Tiếng Việt. It keeps
 // the typed Copy shape of the English dictionary.
 import type { Copy, Side, Tier } from './i18n'
-import { catchPopupVi, endlessVi } from './fishingSharedCopy.vi'
+import { catchPopupVi, endlessVi } from './games/sunset-catch/i18n/fishingSharedCopy.vi'
 
 export const vi: Copy = {
   catchPopup: catchPopupVi,
