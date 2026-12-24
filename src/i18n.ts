@@ -694,7 +694,7 @@ const en = {
     safari: {
       desk: 'Ticket desk',
       close: 'Close',
-      rides: 'Your ride, for one trip',
+      rides: 'Your ride, bought once',
       goods: 'For the trip',
       speed: 'Speed',
       safety: 'Safety',

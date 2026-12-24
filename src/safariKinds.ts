@@ -120,11 +120,12 @@ export type Car = {
   track: number
   shock?: boolean
 }
+// A car is paid for once and kept, so it costs more than what is bought for every trip.
 export const cars: Record<CarId, Car> = {
-  jeep: { cost: 60, speed: 9, armour: 6, limp: 0.4, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
-  buggy: { cost: 130, speed: 13.5, armour: 10, limp: 0.4, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
-  truck: { cost: 240, speed: 10.5, armour: 45, limp: 0.85, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
-  volt: { cost: 320, speed: 12.5, armour: 70, limp: 0.9, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
+  jeep: { cost: 20, speed: 9, armour: 6, limp: 0.4, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
+  buggy: { cost: 40, speed: 13.5, armour: 10, limp: 0.4, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
+  truck: { cost: 65, speed: 10.5, armour: 45, limp: 0.85, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
+  volt: { cost: 90, speed: 12.5, armour: 70, limp: 0.9, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
 }
 export const wheelRadius = 0.46
 // Out of five, for the desk's picture bars: speed, and safety from predators.
@@ -133,19 +134,19 @@ export const rideBars: Record<RideId, readonly [number, number]> = { foot: [1, 0
 export const goodIds = ['fruit', 'fish', 'air', 'zebra', 'shoes'] as const
 export type GoodId = typeof goodIds[number]
 export const goods: Record<GoodId, { cost: number; gives: number; max: number }> = {
-  fruit: { cost: 15, gives: 5, max: 4 },
-  fish: { cost: 25, gives: 3, max: 4 },
-  air: { cost: 35, gives: 3, max: 2 },
-  zebra: { cost: 50, gives: 1, max: 3 },
-  shoes: { cost: 60, gives: 1, max: 1 },
+  fruit: { cost: 2, gives: 5, max: 4 },
+  fish: { cost: 3, gives: 3, max: 4 },
+  air: { cost: 4, gives: 3, max: 2 },
+  zebra: { cost: 5, gives: 1, max: 3 },
+  shoes: { cost: 8, gives: 1, max: 1 },
 }
-export const entryCost = 20
+export const entryCost = 5
 
 export type Bag = Record<GoodId, number>
 export const emptyBag = (): Bag => ({ fruit: 0, fish: 0, air: 0, zebra: 0, shoes: 0 })
-// What a visitor holds for one trip: a ticket, good for the day at most, the cars
-// they paid for and whatever is left of the goods. All of it is used up when they
-// come back over the bridge from a trip round the island.
+// What a visitor holds: a ticket, good for the day at most, the cars they paid for
+// and whatever is left of the goods. The ticket and the goods are used up when they
+// come back over the bridge from a trip round the island; the cars stay theirs.
 export type Pass = { day: string; ride: RideId; cars: readonly CarId[]; bag: Bag }
 export const emptyPass = (): Pass => ({ day: '', ride: 'foot', cars: [], bag: emptyBag() })
 export type Order = { ride: RideId; packs: Bag }
@@ -159,6 +160,7 @@ export function takeOrder({ ride, packs }: Order, pass: Pass, day: string): Pass
   for (const id of goodIds) bag[id] += packs[id] * goods[id].gives
   return { day, ride, cars: ride === 'foot' || pass.cars.includes(ride) ? pass.cars : [...pass.cars, ride], bag }
 }
+export const afterTrip = (pass: Pass): Pass => ({ ...pass, day: '', bag: emptyBag() })
 export const passStorageKey = 'badminton-arcade.safari-pass'
 // Anything missing or odd in the saved text counts as not owned.
 export function readPass(raw: string | null | undefined): Pass {
