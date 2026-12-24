@@ -161,6 +161,7 @@ interface FishingCloudPanelProps {
   apiBase?: string
   fetchImpl?: typeof fetch
   defaultOpen?: boolean
+  showTrigger?: boolean
 }
 
 export function FishingCloudPanel({
@@ -172,6 +173,7 @@ export function FishingCloudPanel({
   apiBase,
   fetchImpl,
   defaultOpen = false,
+  showTrigger = true,
 }: FishingCloudPanelProps) {
   const t = copy[locale]
   const [open, setOpen] = useState(defaultOpen)
@@ -321,40 +323,42 @@ export function FishingCloudPanel({
 
   return (
     <>
-      <button
-        type="button"
-        className="cloud-save-trigger"
-        onClick={() => { setOpen(v => !v); setMeta(readCloudMeta()); setError(null); setStatus(null) }}
-        style={{
-          position: 'fixed',
-          left: '10px',
-          bottom: '10px',
-          zIndex: 40,
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          minHeight: '34px',
-          padding: '6px 11px',
-          borderRadius: '999px',
-          border: '1px solid #6796a5',
-          background: '#0e2037e6',
-          color: '#fff0cb',
-          font: '700 12px/1 system-ui, sans-serif',
-          cursor: 'pointer',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
-        }}
-      >
-        <span
-          aria-hidden="true"
+      {showTrigger && (
+        <button
+          type="button"
+          className="cloud-save-trigger"
+          onClick={() => { setOpen(v => !v); setMeta(readCloudMeta()); setError(null); setStatus(null) }}
           style={{
-            width: '8px',
-            height: '8px',
+            position: 'fixed',
+            left: '10px',
+            bottom: '10px',
+            zIndex: 40,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            minHeight: '34px',
+            padding: '6px 11px',
             borderRadius: '999px',
-            background: conflict ? '#ff8c80' : meta?.dirty ? '#ffd27d' : meta ? '#73ffae' : '#9ac4d4',
+            border: '1px solid #6796a5',
+            background: '#0e2037e6',
+            color: '#fff0cb',
+            font: '700 12px/1 system-ui, sans-serif',
+            cursor: 'pointer',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.28)',
           }}
-        />
-        {t.openLabel}
-      </button>
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '999px',
+              background: conflict ? '#ff8c80' : meta?.dirty ? '#ffd27d' : meta ? '#73ffae' : '#9ac4d4',
+            }}
+          />
+          {t.openLabel}
+        </button>
+      )}
 
       {visible && (
         <div

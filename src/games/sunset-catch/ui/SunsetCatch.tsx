@@ -62,7 +62,7 @@ import {
 } from './fishingHudState'
 import './fishing.css'
 
-export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale }: {
+export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggleAudio, reduced, preview = false, initialStage, initialSeed, fallback2d = false, locale, onToggleLocale, onHomeChange }: {
   lifecycle?: FishingLifecycle
   muted: boolean
   onToggleAudio: () => void
@@ -75,6 +75,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   fallback2d?: boolean
   locale?: Locale
   onToggleLocale?: () => void
+  onHomeChange?: (onHome: boolean) => void
 }) {
   const [domLocale, setDomLocale] = useState<Locale>(() => {
     let stored: string | null = null
@@ -423,6 +424,9 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const collection = journalPage !== null
   const choosing = screen === 'map'
   const home = screen === 'home'
+  useEffect(() => {
+    onHomeChange?.(home && !collection)
+  }, [home, collection, onHomeChange])
   const inGame = !home && !choosing && !collection
   const menu = useRef<HTMLElement>(null)
 

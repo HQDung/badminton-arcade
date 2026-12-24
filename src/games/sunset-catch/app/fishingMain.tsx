@@ -95,6 +95,7 @@ async function start() {
     }
     const [conflict, setConflict] = useState<CloudConflict | null>(() => pendingCloudConflict)
     const [restoreKey, setRestoreKey] = useState(0)
+    const [onHome, setOnHome] = useState(() => testConfig.initialStage === undefined)
     useEffect(() => {
       const listener = (next: CloudConflict | null) => setConflict(next)
       cloudConflictListeners.add(listener)
@@ -113,6 +114,7 @@ async function start() {
         initialStage={testConfig.initialStage}
         initialSeed={testConfig.initialSeed}
         fallback2d={testConfig.fallback2d}
+        onHomeChange={setOnHome}
       />
       {!sdk && !testConfig.testMode && (
         <FishingCloudPanel
@@ -121,6 +123,7 @@ async function start() {
           onConflict={setPendingCloudConflict}
           onClearConflict={() => setPendingCloudConflict(null)}
           onRestored={() => setRestoreKey(k => k + 1)}
+          showTrigger={onHome}
         />
       )}
     </>
