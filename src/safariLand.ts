@@ -109,7 +109,7 @@ const lakeWay: readonly (readonly [number, number])[] = [[93, 40], [80, 32], [60
 // The creek from the mountain to the lake, the jungle's river to the southern sea, the
 // snow's to the northern one, and the volcano's to the eastern.
 const creeks: readonly (readonly (readonly [number, number])[])[] = [
-  [[11, -83], [10, -75], [5, -62], [3, -52], [8, -38], [2, -20], [0, 0]],
+  [[8, -65], [4, -58], [3, -52], [8, -38], [2, -20], [0, 0]],
   [[-142, 26], [-148, 52], [-134, 78], [-140, 108], [-128, 136], [-136, 164], [-128, 196], [-124, 236]],
   [[-108, -80], [-132, -73], [-153, -82], [-165, -100], [-157, -126], [-161, -150], [-155, -190]],
   [[78, -58], [100, -66], [122, -56], [146, -62], [162, -60], [177, -66]],
@@ -340,8 +340,10 @@ function* build(): Generator<undefined, Land> {
       const { y, half } = stream[at]
       // The creek runs level over the road and drops off its lower edge.
       for (let k = Math.max(0, at - 3); k <= Math.min(stream.length - 1, at + 3); k++) stream[k].y = y
-      for (let k = Math.max(1, at - 5); k <= Math.min(stream.length - 2, at + 5); k++) stream[k].slope = (stream[k + 1].y - stream[k - 1].y) / 4
-      for (let k = -40; k <= 40; k++) {
+      // Above it the creek comes down no steeper than the land does beside the road.
+      for (let k = at - 4; k >= 0; k--) stream[k].y = Math.min(stream[k].y, y + (at - 3 - k) * 0.5)
+      for (let k = Math.max(1, at - 12); k <= Math.min(stream.length - 2, at + 5); k++) stream[k].slope = (stream[k + 1].y - stream[k - 1].y) / 4
+      for (let k = -60; k <= 60; k++) {
         const q = (i + k + n) % n
         const out = Math.max(0, Math.abs(k) * 2 - half * 0.8)
         const low = y - fordDeep

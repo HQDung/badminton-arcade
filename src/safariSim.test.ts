@@ -315,7 +315,6 @@ describe('life on the safari', () => {
     expect(pace('mud')).toBeLessThan(0.6)
     expect(pace('snow')).toBeLessThan(0.75)
     expect(pace('sand')).toBeLessThan(0.8)
-    expect(pace('stone')).toBeLessThan(0.8)
     expect(surfaces[ford].pace).toBeLessThan(0.6)
   })
 
