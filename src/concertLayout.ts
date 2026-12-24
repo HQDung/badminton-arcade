@@ -4,12 +4,31 @@ import type { Rect } from './walkmap'
 // stage, facing south toward the lane. Local +Z is the catwalk; rotated 180°
 // so the catwalk points south toward the crowd.
 export const concertStageLot: Rect = { x0: -102.6, x1: -74.6, z0: 55.2, z1: 71.4 }
-export const concertStageScale = { x: 1.65, y: 1.95, z: 1.2 }
+// The stage wants ×1.5 on every axis. Its model is ~12.7 m wide and ~9.8 m deep
+// before scaling, so 1.5× would spill out of the 28 m × 16.2 m lot. Height keeps
+// the full ×1.5; width and depth grow as far as the lot allows while keeping a
+// 0.4 m edge margin and a 2.2 m apron in front of the catwalk for the crowd.
+const targetScale = { x: 1.65 * 1.5, y: 1.95 * 1.5, z: 1.2 * 1.5 }
+const modelSize = { width: 20.922 / 1.65, height: 15.0618 / 1.95, depth: 11.7311 / 1.2 }
+const sideMargin = 0.4
+const backMargin = 0.4
+const frontApron = 2.2
+const maxWidth = concertStageLot.x1 - concertStageLot.x0 - sideMargin * 2
+const maxDepth = concertStageLot.z1 - concertStageLot.z0 - frontApron - backMargin
+export const concertStageScale = {
+  x: Math.min(targetScale.x, maxWidth / modelSize.width),
+  y: targetScale.y,
+  z: Math.min(targetScale.z, maxDepth / modelSize.depth),
+}
 export const concertStageDeck = { halfWidth: 5.3, backZ: 4.8, frontZ: 0.3, catwalkHalfWidth: 1.35, catwalkTip: 4.8 }
-export const concertStageSize = { width: 20.922, height: 15.0618, depth: 11.7311 }
+export const concertStageSize = {
+  width: modelSize.width * concertStageScale.x,
+  height: modelSize.height * concertStageScale.y,
+  depth: modelSize.depth * concertStageScale.z,
+}
 export const concertStageAnchor = {
   x: (concertStageLot.x0 + concertStageLot.x1) / 2,
-  z: 64.9,
+  z: concertStageLot.z1 - backMargin - concertStageSize.depth / 2,
   yaw: Math.PI,
 }
 export const concertStageBounds: Rect = {
@@ -34,26 +53,44 @@ export const concertThings = [
   concertStageBounds.x0, 0, deckJoinZ, concertStageBounds.x1, concertStageSize.height, concertStageBounds.z1,
   concertSolids[1].x0, 0, concertSolids[1].z0, concertSolids[1].x1, 0.9 * concertStageScale.y, concertSolids[1].z1,
 ]
+// The show keeps animating for a walker anywhere within this reach (sound fades
+// out at 48 m), and always at full show energy inside the show radius.
+export const concertStageMargin = 50
+export const concertStageReach: Rect = {
+  x0: concertStageBounds.x0 - concertStageMargin, x1: concertStageBounds.x1 + concertStageMargin,
+  z0: concertStageBounds.z0 - concertStageMargin, z1: concertStageBounds.z1 + concertStageMargin,
+}
+export const concertStageShowRadius = 26
 export type ConcertAudienceMember = {
   x: number; z: number; phase: number; yaw: number; scale: number; body: 0 | 1 | 2; stick: 0 | 1 | 2
 }
-// Three sides of the catwalk inside Lot 14, clear of the stage solids and streets.
+function member(x: number, z: number, seed: number, row: number, spread: number): ConcertAudienceMember {
+  const step = seed * 0.37 + row * 0.61 + spread
+  return {
+    x, z,
+    phase: step % 6.2,
+    yaw: Math.atan2(concertStageAnchor.x - x, concertStageAnchor.z - z),
+    scale: 0.86 + ((seed + row * 2 + spread) % 5) * 0.03,
+    body: ((seed + row + spread) % 3) as 0 | 1 | 2,
+    stick: ((seed * 2 + row * 2 + spread) % 3) as 0 | 1 | 2,
+  }
+}
+const side = [-1, 1] as const
+// Crowd in front of the catwalk tip (leaving the centre aisle open), along both
+// wings beside the catwalk, and beside the main deck: all inside Lot 14, clear
+// of the stage solids and of the walkable lane.
+const frontRows = [concertStageLot.z0 + 0.75, concertStageLot.z0 + 1.6]
+const frontOffsets = [3.3, 4.5, 5.7, 6.9, 8.1, 9.3, 10.5, 11.7]
+const wingRows = [concertStageBounds.z0 + 1.1, concertStageBounds.z0 + 2.35, concertStageBounds.z0 + 3.6,
+  concertStageBounds.z0 + 4.85, concertStageBounds.z0 + 6.1]
+const wingOffsets = [4.0, 5.3, 6.6, 7.9, 9.2, 10.5, 11.8]
+const deckRows = [deckJoinZ + 0.95, deckJoinZ + 2.5, deckJoinZ + 4.05, deckJoinZ + 5.6]
+const deckOffset = 12.35
 export const concertAudience: readonly ConcertAudienceMember[] = [
-  ...[-6.6, -5.3, -4.0, 4.0, 5.3, 6.6].flatMap((dx, i) => [0, 1].map((row): ConcertAudienceMember => {
-    const x = concertStageAnchor.x + dx
-    const z = concertStageAnchor.z - 5.3 + row * 1.6
-    return {
-      x, z, phase: i * 0.9 + row * 0.6, yaw: Math.atan2(concertStageAnchor.x - x, concertStageAnchor.z - z),
-      scale: 0.9 + (i % 3) * 0.05, body: ((i + row) % 3) as 0 | 1 | 2, stick: ((i + row * 2) % 3) as 0 | 1 | 2,
-    }
-  })),
-  ...[-12.2, -10.9, 10.9, 12.2].flatMap((dx, i) => [0, 1, 2].map((row): ConcertAudienceMember => {
-    const x = concertStageAnchor.x + dx
-    const z = concertStageAnchor.z + 0.9 + row * 1.5
-    return {
-      x, z, phase: i * 1.1 + row * 0.8, yaw: Math.atan2(concertStageAnchor.x - x, concertStageAnchor.z - z),
-      scale: 0.88 + (i % 3) * 0.06, body: ((i + row + 1) % 3) as 0 | 1 | 2, stick: ((i + row + 2) % 3) as 0 | 1 | 2,
-    }
-  })),
+  ...frontRows.flatMap((z, row) => frontOffsets.flatMap((dx, i) =>
+    side.map(s => member(concertStageAnchor.x + dx * s, z, frontOffsets.length * row + i, row, s > 0 ? 1 : 0)))),
+  ...wingRows.flatMap((z, row) => wingOffsets.flatMap((dx, i) =>
+    side.map(s => member(concertStageAnchor.x + dx * s, z, wingOffsets.length * row + i, row, s > 0 ? 2 : 1)))),
+  ...deckRows.flatMap((z, row) => side.map(s => member(concertStageAnchor.x + deckOffset * s, z, row, row, s > 0 ? 2 : 0))),
 ] as const
 export const concertBpm = 112

@@ -593,7 +593,7 @@ export const vi: Copy = {
       whole: 'Toàn bản đồ', closer: 'Phóng to', further: 'Thu nhỏ',
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Sân cầu lông', ship: 'Boong tàu', fish: 'Câu cá' },
-      short: { race: 'Đua xe lăn', 'khu-dan-cu': 'Khu dân cư', pho: 'Phở', nursing: 'Dưỡng lão', court: 'Sân cầu', ship: 'Tàu', safari: 'Safari' },
+      short: { race: 'Đua xe lăn', 'khu-dan-cu': 'Khu dân cư', pho: 'Phở', nursing: 'Dưỡng lão', court: 'Sân cầu', ship: 'Tàu', safari: 'Safari', 'tuan-tour': 'Tuấn Tour' },
     },
     awake: 'Tỉnh táo',
     xuBalance: (xu: number) => `Số Xu ${xu}`,
@@ -737,6 +737,7 @@ export const vi: Copy = {
       'cu-an': { label: 'Bàn ăn', pill: 'Ngồi ăn cùng', tagline: 'Giờ cơm ở viện' },
       'cu-tap': { label: 'Góc tập dưỡng sinh', pill: 'Tập cùng các cụ', tagline: 'Thể dục buổi sáng' },
       'cu-che': { label: 'Góc trà', pill: 'Nghe chuyện phiếm', tagline: 'Trà và chuyện' },
+      'tuan-tour': { label: 'Tuấn Tour', pill: 'Xem ca nhạc', tagline: 'Sân khấu ca nhạc ở lô 14' },
     },
     items: {
       'nuoc-cam': 'Nước cam',

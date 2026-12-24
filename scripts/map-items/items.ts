@@ -180,4 +180,22 @@ export const items: Record<string, () => void> = {
     ball([.72, .82, .72], '#ff5a3c', [1.75, -.6, .5])
     for (const y of [-.2, -1]) turned([[0, -.06], [.22, -.06], [.22, .06], [0, .06]], gold, [1.75, y, .5])
   },
+  // A T-shaped concert stage with its LED wall, rigs and a little crowd.
+  'tuan-tour'() {
+    const deck = '#8b5cf6', iron = '#2f2a3c', cyan = '#4fd8f0', pink = '#ff5f9e'
+    block([2.6, .3, .9], iron, [0, -.55, -.1], undefined, .06)
+    block([1.9, .26, .95], deck, [0, -.38, -.1], undefined, .06)
+    block([.85, .26, 1.15], deck, [0, -.38, .95], undefined, .06)
+    block([1.7, 1.25, .16], '#1b1430', [0, .55, -.48], undefined, .05)
+    for (const [x, c] of [[-.48, pink], [.48, cyan]] as const) block([.62, .72, .07], c, [x, .5, -.38], undefined, .03)
+    block([1.72, .12, .2], pink, [0, 1.2, -.48], undefined, .04)
+    for (const x of [-1.0, 1.0]) {
+      rod([[x, -.45, -.2], [x, 1.25, -.2]], .05, '#7d8598')
+      ball([.28, .42, .2], iron, [x, -.15, .12])
+    }
+    for (const [x, z, c] of [[-.8, .75, pink], [-.45, .95, cyan], [.45, .95, pink], [.8, .75, cyan]] as const) {
+      ball([.12, .26, .12], iron, [x, -.15, z])
+      ball(.07, c, [x, .08, z])
+    }
+  },
 }

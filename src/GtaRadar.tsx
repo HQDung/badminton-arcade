@@ -38,7 +38,7 @@ const groundTint: Record<GroundKind, string> = {
   paving: '#e3dad4', street: '#6a6470', play: '#f6cdbf', shopping: '#f6dfa6', care: '#d9cdf0', living: '#c6d5f2', seaside: '#b4dba0', beach: '#f7e4b4', free: '#eee8e2',
   grass: '#a5d391', water: '#63c3d1', deck: '#c49a70',
   night: '#3d6153', nightWalk: '#86988c', thicket: '#27463c', arena: '#dd7a63', stands: '#fbf6f0', building: '#cbbfb8', home: '#d98a78',
-  house: '#c98c78', roof: '#c98c78', shop: '#cf9a5c', ship: '#c79a6c', stone: '#9fb0a6',
+  house: '#c98c78', roof: '#c98c78', shop: '#cf9a5c', ship: '#c79a6c', stone: '#9fb0a6', stage: '#e879b8',
   safari: '#e8cf94', habitat: '#8fae5a', creek: '#63c3d1', track: '#a9714a',
 }
 const radarPolygon = ({ kind, shape, color }: Ground, paint = `fill="${color ?? groundTint[kind]}"`) => `<polygon points="${shape.map(({ x, z }) => `${x.toFixed(1)},${z.toFixed(1)}`).join(' ')}" ${paint}/>`
@@ -133,6 +133,25 @@ export function GtaCityRadar({
   const worldDeg = radarWorldRotationDeg(pose.cameraYaw)
   const chevronDeg = radarPlayerChevronDeg(pose.yaw, pose.cameraYaw)
   const north = radarNorthMarker(pose.cameraYaw, w, h, 8)
+  // Name the place the visitor is standing at, so close landmarks read on the radar.
+  const nearPlace = (() => {
+    let best: { label: string; x: number; y: number; distance: number } | undefined
+    for (const place of places) {
+      const distance = Math.hypot(place.at.x - pose.x, place.at.z - pose.z)
+      if (distance > 16 || (best && distance >= best.distance)) continue
+      const label = place.id === 'court' || place.id === 'ship' || place.id === 'fish'
+        ? text.city.map.places[place.id]
+        : text.city.stops[place.id].label
+      const at = projectRadarPoint(place.at, pose, pose.cameraYaw, w, h, scale)
+      best = {
+        label,
+        x: Math.max(34, Math.min(w - 34, at.x)),
+        y: Math.max(12, Math.min(h - 8, at.y - 9)),
+        distance,
+      }
+    }
+    return best
+  })()
   const worldTransform = `translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${worldDeg.toFixed(1)}) scale(${scale}) translate(${(-pose.x).toFixed(2)} ${(-pose.z).toFixed(2)})`
 
   const goalBlip = routeGoal
@@ -201,6 +220,12 @@ export function GtaCityRadar({
               d={`M ${cx.toFixed(1)} ${cy.toFixed(1)} L ${(cx - coneHalfX).toFixed(1)} ${(cy - coneTopY).toFixed(1)} A ${coneRadius} ${coneRadius} 0 0 1 ${(cx + coneHalfX).toFixed(1)} ${(cy - coneTopY).toFixed(1)} Z`}
               fill={`url(#${fovGradId})`}
             />
+
+            {nearPlace && (
+              <text className="gta-radar-place-name" x={nearPlace.x.toFixed(1)} y={nearPlace.y.toFixed(1)}
+                textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#ffffff" stroke="#080b10"
+                strokeWidth="2" paintOrder="stroke" pointerEvents="none">{nearPlace.label}</text>
+            )}
 
             {goalBlip && (
               <g className="gta-radar-goal" data-clamped={goalBlip.clamped || undefined}>

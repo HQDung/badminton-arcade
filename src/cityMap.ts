@@ -11,14 +11,14 @@ export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'spo
 export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityStop[] }[] = [
   { id: 'food', stops: ['pho', 'chi-che', 'cu-an'] },
   { id: 'shop', stops: ['grocery'] },
-  { id: 'play', stops: ['square', 'bin', 'ong-tu'] },
+  { id: 'play', stops: ['square', 'bin', 'ong-tu', 'tuan-tour'] },
   { id: 'nature', stops: ['garden', 'park', 'nghia-trang', 'safari'] },
   { id: 'home', stops: ['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'] },
   { id: 'sport', stops: ['race', 'cu-tap'] },
 ]
 
 // A stop you stroll past: shown on the map, but it has no action to offer.
-export const walkPastStops: readonly CityStop[] = ['khu-dan-cu']
+export const walkPastStops: readonly CityStop[] = ['khu-dan-cu', 'tuan-tour']
 
 export type CityMapMark = 'done' | 'active'
 

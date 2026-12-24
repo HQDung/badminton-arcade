@@ -553,6 +553,37 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     }
   })
 
+  it('names the nearby place on the radar, including Tuấn Tour at the concert stage', async () => {
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(
+        <GtaCityRadar
+          getPose={() => ({ x: -88.6, z: 56.25, yaw: 0, cameraYaw: 0 })}
+          quest={newQuest('2026-12-20')}
+          stamps={newStampBook()}
+          onOpenMap={vi.fn()}
+          text={text}
+        />,
+      )
+    })
+    const label = container.querySelector('.gta-radar-place-name')
+    expect(label?.textContent).toBe('Tuấn Tour')
+    // Far from every place the radar stays unlabeled.
+    await act(async () => {
+      root!.render(
+        <GtaCityRadar
+          getPose={() => ({ x: 0, z: 32, yaw: 0, cameraYaw: 0 })}
+          quest={newQuest('2026-12-20')}
+          stamps={newStampBook()}
+          onOpenMap={vi.fn()}
+          text={text}
+        />,
+      )
+    })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 250)) })
+    expect(container.querySelector('.gta-radar-place-name')).toBeNull()
+  })
+
   it('reuses active lobby trip waypoints on the radar without recomputing pathfinding', async () => {
     root = createRoot(container)
     const tripWaypoints = [
@@ -589,6 +620,9 @@ describe('GtaFeed, CityUi bus timer, and the city atlas', () => {
     })
     expect(container.querySelectorAll('.city-atlas-name')).toHaveLength(1)
     for (const place of container.querySelectorAll('.city-atlas-place')) expect(place.getAttribute('aria-label')).toBeTruthy()
+    // The concert stage is a named place on the atlas.
+    const stage = container.querySelector('[data-place="tuan-tour"]')
+    expect(stage?.getAttribute('aria-label')).toBe('Tuấn Tour')
     const tap = (selector: string) => act(async () => {
       container.querySelector(selector)!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
