@@ -4108,6 +4108,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arcade .safari-acts button[data-main] { width: 60px; border-color: #ffdc79; }
 .arcade .safari-acts button[data-urgent] { background: #ffdc79; color: #2a1c08; }
 .arcade .safari-acts button[aria-expanded="true"] { background: #fff6df; color: #1a2a22; }
+.arcade .safari-acts button[data-act="shoes"][aria-pressed="true"] { background: #ffdc79; color: #2a1c08; border-color: #ffdc79; }
 .arcade .safari-acts button[data-act="pet"] { color: #ff9db0; }
 .arcade .safari-acts button[data-act="shock"] { color: #7fe3ff; }
 .arcade .safari-acts button:active { transform: scale(0.94); }
@@ -4118,6 +4119,11 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .safari-acts kbd { position: absolute; left: 5px; bottom: 3px; font: 700 10px/1 ui-monospace, monospace; opacity: 0.7; }
 .safari-chase { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 55%, #c8321e66 100%); animation: safari-chase 0.8s ease-in-out infinite alternate; }
+/* A snowball on the windscreen: thick at the edges, thin enough in the middle to drive. */
+.safari-frost { position: absolute; inset: 0; z-index: 0; pointer-events: none; animation: safari-frost 4s ease-in forwards;
+  background: radial-gradient(circle at 24% 30%, #f7fbffe6 0 9%, transparent 15%), radial-gradient(circle at 74% 22%, #f7fbffe6 0 7%, transparent 12%), radial-gradient(circle at 82% 58%, #f7fbffe6 0 8%, transparent 14%), radial-gradient(circle at 14% 64%, #f7fbffe6 0 7%, transparent 12%), radial-gradient(ellipse at 50% 50%, #eaf5ff40 30%, #f4faffe0 88%); }
+@keyframes safari-frost { 55% { opacity: 1; } to { opacity: 0; translate: 0 12%; } }
+.arcade[data-reduced="true"] .safari-frost { animation: none; opacity: 0.6; }
 @keyframes safari-chase { from { opacity: 0.55; } }
 .arcade[data-reduced="true"] .safari-chase { animation: none; }
 

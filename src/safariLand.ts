@@ -10,7 +10,7 @@ export type LandPoint = { x: number; z: number }
 export type HabitatId = 'savan' | 'hoa' | 'samac' | 'dam' | 'rung' | 'dem' | 'tuyet' | 'bien' | 'lua'
 export type FloraId = 'acacia' | 'co' | 'ghe' | 'lau' | 'xrong' | 'da' | 'duoc' | 'rung' | 'duongxi' | 'tre' | 'thong' | 'bang' | 'tangda' | 'cau' | 'mo' | 'baobab' | 'bui' | 'nam' | 'vo' | 'bazan' | 'chay' | 'hoa' | 'oaihuong' | 'anhdao'
 
-const size = 1.05
+const size = 0.86
 // From the bridge back to the plan's own zero, then the outline's middle and halves.
 const bridgeX = 180
 const edgeX = 0
@@ -235,12 +235,12 @@ const fordDeep = 0.32
 
 // Stops for breath at every `yield`, so the work can be spread over many frames.
 function* build(): Generator<undefined, Land> {
-  const cols = 152
-  const rows = 150
+  const cols = 127
+  const rows = 123
   const width = cols + 1
   const { x0, z0 } = safariIsland
   // One line of the grid runs exactly along the head of the bridge.
-  const shoreCol = 139
+  const shoreCol = 114
   const cell = (safariGateX - x0) / shoreCol
   const cellZ = 2 * halfZ * reach * size / rows
   const shares = new Float32Array(plan.length)
@@ -445,7 +445,7 @@ function* build(): Generator<undefined, Land> {
 
   for (const [kind, home, amount, trunk] of flora) {
     const middle = habitats.find(({ id }) => id === home)!
-    const count = Math.round(amount * 1.05)
+    const count = Math.round(amount * 0.75)
     const data = new Float32Array(count * 6)
     let n = 0
     for (let t = 0; t < count * 12 && n < count; t++) {

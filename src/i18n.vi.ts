@@ -665,7 +665,7 @@ export const vi: Copy = {
       actions: 'Safari', bag: 'Túi đồ',
       swapCar: 'Đổi xe?', swapAsk: (name: string) => `Đổi sang xe này: ${name}`, stay: 'Giữ xe đang đi',
       getIn: 'Lên xe', getOut: 'Xuống xe', halt: 'Dừng xe', drive: 'Cho xe tự lái', horn: 'Bấm còi',
-      fruit: 'Ném trái cây', fish: 'Ném cá', zebra: 'Đặt ngựa vằn bơm hơi', shock: 'Chích điện cù lét', pet: 'Vuốt ve con thú',
+      fruit: 'Ném trái cây', fish: 'Ném cá', zebra: 'Đặt ngựa vằn bơm hơi', shock: 'Chích điện cù lét', pet: 'Vuốt ve con thú', shoes: 'Giày chạy nhanh',
       map: 'Bản đồ đảo', album: 'Bộ sưu tập thú', unknown: 'Chưa gặp',
       found: (met: number, all: number) => `Đã gặp ${met}/${all} loài`,
       animal: {

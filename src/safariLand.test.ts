@@ -19,8 +19,8 @@ const along = (way: LandPoint[], from: LandPoint) => {
 
 describe('the safari island', () => {
   it('is far bigger than the city and is level with it at the bridge', () => {
-    expect(safariIsland.x1 - safariIsland.x0).toBeGreaterThan(380)
-    expect(safariIsland.z1 - safariIsland.z0).toBeGreaterThan(380)
+    expect(safariIsland.x1 - safariIsland.x0).toBeGreaterThan(310)
+    expect(safariIsland.z1 - safariIsland.z0).toBeGreaterThan(310)
     expect(groundY(safariBridge.x0 + 3, safariMiddleZ)).toBe(0)
     expect(groundY(safariGateX - 6, safariMiddleZ)).toBeCloseTo(0, 1)
     expect(onSafari(safariDesk.x, safariDesk.z)).toBe(true)
@@ -51,8 +51,8 @@ describe('the safari island', () => {
       expect(canStep(a.x, a.z, b.x, b.z, true), `bend ${i}`).toBe(true)
       expect(canStep(b.x, b.z, a.x, a.z, true), `bend ${i} back`).toBe(true)
     }
-    expect(lap).toBeGreaterThan(1300)
-    expect(lap).toBeLessThan(1800)
+    expect(lap).toBeGreaterThan(1200)
+    expect(lap).toBeLessThan(1500)
   })
 
   it('lets a walker reach every habitat from the bridge, over dry ground', () => {
@@ -152,7 +152,7 @@ describe('the safari island', () => {
     const { plants, huts, road } = safariLand()
     expect(huts).toHaveLength(6)
     for (const { kind, count, data } of plants) {
-      expect(count, kind).toBeGreaterThan(15)
+      expect(count, kind).toBeGreaterThan(9)
       for (let i = 0; i < count; i++) {
         const bend = road[nearestRoad(data[i * 6], data[i * 6 + 2])]
         expect(Math.hypot(bend.x - data[i * 6], bend.z - data[i * 6 + 2])).toBeGreaterThan(5)

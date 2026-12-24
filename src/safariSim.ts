@@ -8,7 +8,7 @@ import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safari
 import { canStand, chance, scare, stepSafari } from './safariSim.hot'
 import type { Spray } from './safariSurface'
 
-export type AnimalMode = 'idle' | 'flee' | 'hunt' | 'food' | 'play' | 'ride'
+export type AnimalMode = 'idle' | 'flee' | 'hunt' | 'food' | 'play' | 'ride' | 'visit'
 export type Animal = {
   id: AnimalId; kind: AnimalKind; index: number
   x: number; y: number; z: number; yaw: number
@@ -23,6 +23,8 @@ export type Animal = {
   act: number; wait: number; over: number; tuck: number; up: number; pushX: number; pushZ: number; race: number
   // Knocked into the air by a car, and when that last happened.
   inAir: boolean; rise: number; fallX: number; fallZ: number; hitAt: number
+  // Its attack: seconds in, seconds until the next, where it is aimed, and if it struck.
+  move: number; rest: number; aimX: number; aimZ: number; struck: boolean
   host: CarState | null; seat: number; place: number
 }
 export type CarState = {
@@ -31,6 +33,8 @@ export type CarState = {
   speed: number; scars: number; pushX: number; pushZ: number; riders: number; shockIn: number; cough: number
   // How fast it is turning, eased so that nothing on screen jerks.
   spin: number
+  // Sent round by a blow, how freely it rolls this moment, and snow on its windscreen.
+  whirl: number; grip: number; frost: number
   // Its wheels are in water.
   wet: boolean
 }
@@ -47,6 +51,8 @@ export type Safari = {
   food: Morsel[]
   decoys: Decoy[]
   bag: Bag
+  // The running shoes are on, for one who has them.
+  worn: boolean
   // The person. Their steps are taken by the lobby; being tossed or driven by the safari.
   visitor: { x: number; y: number; z: number; yaw: number; car: CarState | null; inAir: boolean; rise: number; fallX: number; fallZ: number; spin: number; hunted: boolean; calm: number; lastX: number; lastZ: number }
   // Where they last walked, for the penguins behind them.
@@ -60,6 +66,8 @@ export type Safari = {
   offeredAt: number
   hushed: Set<CarState>
   swapTo: CarState | null
+  // Until the next gentle animal comes over by itself.
+  callIn: number
   time: number
   seed: number
   // How far from the visitor animals think and are drawn.
@@ -70,7 +78,7 @@ export { stepSafari }
 
 const nothing = () => {}
 const car = (id: CarState['id'], x: number, z: number, yaw: number): CarState =>
-  ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0, cough: 0, spin: 0, wet: false })
+  ({ id, x, y: groundY(x, z), z, yaw, pitch: 0, speed: 0, scars: 0, pushX: 0, pushZ: 0, riders: 0, shockIn: 0, cough: 0, spin: 0, whirl: 0, grip: 1, frost: 0, wet: false })
 // How worn a car is: 0 as new, 1 and more broken down and smoking.
 export const wear = ({ id, scars }: CarState) => scars / carRules(id).armour
 export const carRules = (id: CarState['id']) => cars[id === 'parked' ? 'jeep' : id]
@@ -85,10 +93,10 @@ export function makeSafari(seed = 11): Safari {
 // The same, with a pause after each kind of animal.
 export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
-    bag: emptyBag(),
+    bag: emptyBag(), worn: true,
     visitor: { x: 0, y: 0, z: 0, yaw: 0, car: null, inAir: false, rise: 0, fallX: 0, fallZ: 0, spin: 0, hunted: false, calm: 0, lastX: 0, lastZ: 0 },
     trail: { x: new Float32Array(180), z: new Float32Array(180), head: 0, count: 0 }, line: [],
     drive: { steer: 0, gas: 0, auto: true, idle: 9, goal: false, goalX: 0, goalZ: 0, home: false },
@@ -134,7 +142,7 @@ export function* safariPieces(seed = 11): Generator<undefined, Safari> {
       safari.animals.push({
         id, kind, index, x, y: groundY(x, z), z, yaw: chance(safari) * 6.3, homeX: x, homeZ: z, goalX: x, goalZ: z,
         mode: 'idle', timer: chance(safari) * 5, cool: 0, tame: 0, phase: chance(safari) * 6, stride: 0, jump: 0, rear: 0, puff: 0,
-        claw: 0, bite: 0, spray: 0, lift: 0, act: 0, wait: 1 + index % 5 * 1.5, over: 0, tuck: 0, up: 0, pushX: 0, pushZ: 0, race: 0, inAir: false, rise: 0, fallX: 0, fallZ: 0, hitAt: -9, host: null, seat: 0, place: -1,
+        claw: 0, bite: 0, spray: 0, lift: 0, act: 0, wait: 1 + index % 5 * 1.5, over: 0, tuck: 0, up: 0, pushX: 0, pushZ: 0, race: 0, inAir: false, rise: 0, fallX: 0, fallZ: 0, hitAt: -9, move: 0, rest: 0, aimX: 0, aimZ: 0, struck: false, host: null, seat: 0, place: -1,
       })
     }
   }

@@ -289,7 +289,7 @@ export function drawAnimals(safari: Safari, herds: readonly Herd[], eye: Vector3
       if (d > reach) continue
       const ahead = (eye.x - a.x) * sin + (eye.z - a.z) * cos
       if (ahead < -spare || Math.abs((a.x - eye.x) * cos - (a.z - eye.z) * sin) > Math.max(0, ahead) * wide + spare) continue
-      if (glass && g < glassMost && d < 20 && a.mode !== 'hunt' && inTheWay(a, herd, eye, eyeX, y, eyeZ)) writeAnimal(a, glass, g++, time)
+      if (glass && g < glassMost && d < 20 && a.mode !== 'hunt' && a.mode !== 'ride' && inTheWay(a, herd, eye, eyeX, y, eyeZ)) writeAnimal(a, glass, g++, time)
       else writeAnimal(a, herd, n++, time)
       if (d < 60 && shadows < shadowMost && a.mode !== 'ride') writeShadow(shadows++, a.x, a.z, herd.wide * herd.size, herd.wide * herd.size * 1.7, a.yaw)
       if (a.mode === 'hunt' && marks < markMost) {
