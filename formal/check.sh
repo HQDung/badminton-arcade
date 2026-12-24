@@ -5,12 +5,13 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 jar="${TLA2TOOLS_JAR:-$here/.tla/tla2tools.jar}"
-url="https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
-sha="b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7"
+# A finished release: the file under v1.8.0 is rebuilt now and then, and its hash with it.
+url="https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar"
+sha="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
 
 if [[ ! -f "$jar" ]]; then
   mkdir -p "$(dirname "$jar")"
-  echo "Downloading TLA+ tools v1.8.0 to $jar"
+  echo "Downloading TLA+ tools v1.7.4 to $jar"
   curl -sSL --fail -o "$jar" "$url"
 fi
 
