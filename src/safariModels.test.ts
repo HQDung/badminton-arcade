@@ -5,7 +5,8 @@ import { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import { afterAll, describe, expect, it } from 'vitest'
 import { animalIds, carIds, goodIds, type CarId } from './safariKinds'
-import { groupShapes, safariModelNames, safariModelUrls } from './safariModels'
+import { groupShapes } from './groupShapes'
+import { safariModelNames, safariModelUrls } from './safariModels'
 import { animalParts, buildShape, carParts, floraParts, goodParts, groupParts, groupsOf, softnessOf, type Shape } from './safariParts'
 
 const file = (name: string) => `src/assets/safari/${name}`
