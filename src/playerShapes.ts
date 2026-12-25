@@ -1,6 +1,7 @@
 // The player's own body and wardrobe: square, joined, a little worn. Everything lies on the same
 // head, chest and hips, so a stripe, a pocket or a pair of glasses follows the plane under it.
 // The player faces -z; each part sits in the space of the joint that carries it. Pure numbers.
+import { across, cuts, solid, tuft } from './blockShapes'
 import type { Appearance } from './characterAppearance'
 import { shade, type Piece } from './peopleShapes'
 import { placed, type Ring } from './roundShapes'
@@ -79,11 +80,13 @@ const moved = (pieces: readonly Piece[], x: number, y: number, z: number, turn?:
 
 // --- The head ---
 export function playerHead(a: Appearance): Piece[] {
-  const skin = a.skin, soft = shade(skin, 0.9), lip = shade(skin, 0.54), hair = a.hairColor, light = shade(hair, 1.22), ink = '#251d28', ivory = '#fff1dd', face = headForm
+  const skin = a.skin, soft = shade(skin, 0.9), lip = shade(skin, 0.54), hair = a.hairColor, light = hair, ink = '#251d28', ivory = '#fff1dd', face = headForm
   const pieces: Piece[] = [shell(skin, face, -0.182, 0.18, 0, 0.2)]
   pieces.push(slab(shade(skin, 0.88), 0, -0.032, -0.193, 0.034, 0.03, 0.026))
+  // Long hair lies over the ears.
+  const ears = a.hair !== 'bob' && !a.hair.startsWith('long')
   pieces.push(...both((s) => [
-    slab(skin, s * 0.206, -0.022, 0.012, 0.042, 0.086, 0.068), slab(soft, s * 0.2265, -0.022, 0.008, 0.008, 0.05, 0.036),
+    ...(ears ? [slab(skin, s * 0.206, -0.022, 0.012, 0.042, 0.086, 0.068), slab(soft, s * 0.2265, -0.022, 0.008, 0.008, 0.05, 0.036)] : []),
     dab(blend(skin, '#e8604f', 0.4), face, s * 0.136, -0.06, 0.052, 0.028, 0.006, 0.001),
   ]))
   for (const s of [-1, 1] as const) pieces.push(...eye(a, s, ink, ivory))
@@ -107,10 +110,10 @@ function eye(a: Appearance, s: 1 | -1, ink: string, ivory: string): Piece[] {
   else {
     // An upright dark block with a light in its corner; the iris shows at its foot.
     const low = a.eyes === 'sleepy', w = 0.05 * big, h = (low ? 0.034 : 0.076) * big, ey = low ? y - 0.012 : y
-    pieces.push(dab(ink, face, x, ey, w, h, 0.012, 0), dab(a.eyeColor, face, x, ey - h * 0.27, w * 0.72, h * 0.3, 0.006, 0.0045), dab('#ffffff', face, x + w * 0.2, ey + h * 0.24, w * 0.34, h * 0.28, 0.005, 0.0058))
-    if (a.eyes === 'wide') pieces.push(dab(ivory, face, x - s * w * 0.62, ey, w * 0.2, h * 0.86, 0.008, 0.0005))
+    if (a.eyes === 'wide') pieces.push(dab(ivory, face, x, ey, 0.074, 0.074, 0.009, 0))
+    pieces.push(dab(ink, face, x, ey, w, h, 0.012, a.eyes === 'wide' ? 0.003 : 0), dab(a.eyeColor, face, x, ey - h * 0.27, w * 0.72, h * 0.3, 0.006, a.eyes === 'wide' ? 0.0075 : 0.0045), dab('#ffffff', face, x + w * 0.2, ey + h * 0.24, w * 0.34, h * 0.28, 0.005, a.eyes === 'wide' ? 0.0088 : 0.0058))
     if (low) pieces.push(dab(shade(a.skin, 0.88), face, x, y + 0.016, w * 1.16, 0.026, 0.014, 0.001))
-    if (a.gender === 'female') pieces.push(dab(ink, face, x + s * w * 0.62, ey + h * 0.36, w * 0.34, 0.013, 0.01, 0.001, 0, s * 0.35))
+    if (a.gender === 'female') pieces.push(dab(ink, face, x + s * (a.eyes === 'wide' ? 0.043 : w * 0.62), ey + h * 0.36, w * 0.34, 0.013, 0.01, 0.001, 0, s * 0.35))
   }
   const b = a.eyes === 'bright' ? 0.078 : 0.071, brow = shade(a.hairColor, 0.92), tilt = a.eyebrows === 'angled' ? 0.24 : a.eyebrows === 'soft' ? -0.12 : 0.05
   if (a.eyebrows === 'arched') pieces.push(cord(brow, face, [[x - s * 0.032, b - 0.004], [x + s * 0.008, b + 0.011], [x + s * 0.036, b - 0.002]], 0.0075, 0.002))
@@ -129,75 +132,71 @@ function mouth(a: Appearance, lift: number, lip: string, ivory: string): Piece[]
 /** One broad lock of hair: a flat bar that narrows to a blunt tip. */
 const lock = (hex: string, points: readonly Point[], w: number, tip = 0.6, thick = 0.4): Piece =>
   tube(hex, points.map(([x, y, z], i): Ring => { const t = i / (points.length - 1), k = 1 - (1 - tip) * Math.max(0, t - 0.45) / 0.55; return [x, y, z, w * k, w * thick * (0.6 + 0.4 * k)] }), { ends: 0.4 })
+const hairCut = { ...cuts.block, turns: 4 }
+type Side = readonly (readonly [z: number, y: number])[]
+/** The side view of the hair under the crown, for each length. */
+const sides: Record<'short' | 'tight' | 'bob' | 'long' | 'straight', Side> = {
+  short: [[-0.078, 0.15], [0.205, 0.15], [0.205, -0.13], [0.178, -0.174], [0.078, -0.174], [0.039, -0.052], [-0.052, -0.01]],
+  tight: [[-0.05, 0.15], [0.205, 0.15], [0.205, -0.09], [0.17, -0.134], [0.09, -0.134], [0.034, 0.0]],
+  bob: [[-0.078, 0.16], [0.205, 0.16], [0.214, -0.148], [0.174, -0.204], [0.017, -0.204], [-0.078, -0.183], [-0.104, -0.026]],
+  long: [[-0.078, 0.16], [0.205, 0.16], [0.23, -0.174], [0.236, -0.36], [0.1, -0.36], [0.044, -0.174], [-0.017, -0.104], [-0.104, -0.026]],
+  straight: [[-0.078, 0.16], [0.205, 0.16], [0.222, -0.174], [0.214, -0.45], [0.088, -0.45], [0.05, -0.18], [-0.03, -0.12], [-0.104, -0.026]],
+}
+/** Hair is one mass: the sides and the crown share one width and one round corner, so no step shows between them. */
 function hairdo(a: Appearance, hair: string, light: string): Piece[] {
-  const style = a.hair, cap = a.headwear === 'cap', deep = shade(hair, 0.86)
+  const style = a.hair, cap = a.headwear === 'cap', deep = shade(hair, 0.86), pieces: Piece[] = []
   if (style === 'bald') return []
-  // Under a cap the crown lies flat.
-  const top = cap ? 0.15 : 0.24, pieces: Piece[] = []
-  /** The crown: a flat block over the whole head, `up` higher than usual. */
-  const crown = (hex: string, up = 0, low = 0.105) => slab(hex, 0, (low + top + up) / 2, 0.006, 0.432, top + up - low, 0.408)
-  /** The hair behind the ears, from the crown down to `low`. */
-  const back = (hex: string, low = -0.165, wide = 0.43) => slab(hex, 0, (0.13 + low) / 2, 0.122, wide, 0.13 - low, 0.176)
-  const burns = (low = 0.0) => both((s) => [slab(hair, s * 0.203, (0.12 + low) / 2, -0.012, 0.026, 0.12 - low, 0.11)])
-  /** Fringe locks over the brow: [x, how low, width], leaning by `lean`. */
-  const fringe = (locks: readonly (readonly [number, number, number])[], lean = 0) => locks.forEach(([x, low, w], i) => pieces.push(lock(i % 3 === 1 ? light : hair, [[x - lean, top - 0.045, -0.176], [x - lean * 0.4, 0.13, -0.204], [x, low, -0.2]], w / 2, 0.72)))
-  /** Broad locks laid over the crown, swept to one side. */
-  const swept = (lift = 0) => { if (!cap) for (const [i, [z, w]] of ([[-0.15, 0.1], [-0.06, 0.12], [0.05, 0.12], [0.145, 0.1]] as const).entries()) pieces.push(lock([hair, light, hair, deep][i], [[0.17, top - 0.006, z], [0.04, top + 0.014 + lift, z - 0.012], [-0.15, top - 0.006 + lift * 0.4, z - 0.03]], w / 2, 0.8, 0.5)) }
-  const long = ['long', 'long-straight', 'long-curly'].includes(style)
+  const full = style === 'bob' || style.startsWith('long'), wide = !full ? 0.432 : cap ? 0.444 : 0.456, back = 0.205
+  const mass = (hex: string, side: Side, w = wide) => pieces.push(across(hex, hairCut, side.map(([z, y]) => [z, cap ? Math.min(y, 0.135) : y] as const), w, 0.035, 0.014, [0.11, 0.05]))
+  const crown = (hex = hair, w = wide, high = 0.247) => {
+    const reach = back + 0.204, z = back / 2 - 0.102
+    if (!cap) pieces.push(solid(hex, hairCut, [[0.088, w, reach, 0, z], [0.174, w, reach, 0, z], [high, w - 0.026, reach - 0.03, 0, z]], 0.026, [0.003, 0.04]))
+  }
+  /** Broad locks over the brow, all in the colour of the hair: [x, how low, width], leaning by `lean`. A cap or a headband covers them. */
+  const fringe = (locks: readonly (readonly [number, number, number])[], lean = 0) => pieces.push(...(cap || a.headwear === 'sports-headband' ? [] : locks).map(([x, low, w]) => tuft(hair, hairCut, [[x + lean * 0.8, 0.19, -0.174, w, 0.044], [x, 0.122, -0.205, w, 0.044], [x - lean, low, -0.202, w * (lean ? 0.7 : 0.86), 0.025]])))
   if (style === 'undercut') {
-    pieces.push(slab(shade(hair, 0.72), 0, 0.045, 0.05, 0.416, 0.23, 0.31))
-    if (cap) return pieces
-    pieces.push(slab(hair, 0, 0.205, 0.0, 0.36, 0.09, 0.4))
-    for (const [i, x] of [-0.135, -0.045, 0.045, 0.135].entries()) pieces.push(lock(i === 1 ? light : hair, [[x, 0.21, 0.17], [x, 0.262, 0.04], [x, 0.285 - Math.abs(x) * 0.12, -0.11], [x, 0.225, -0.205]], 0.05, 0.8, 0.6))
+    // Short sides, and a thick top combed back.
+    mass(shade(hair, 0.72), sides.short.map(([z, y]) => [Math.min(z, 0.196), y > 0.1 ? 0.175 : y] as const), 0.416)
+    if (!cap) pieces.push(solid(hair, hairCut, [[0.13, 0.42, 0.42, 0, -0.008], [0.2, 0.424, 0.426, 0, -0.012], [0.286, 0.38, 0.37, 0, -0.02]], 0.04, [0.012, 0.045]))
     return pieces
   }
   if (style === 'short-curly' || style === 'long-curly') {
-    // Curls are square tufts, set close like bricks, each a little out of line.
-    pieces.push(crown(hair), back(hair))
-    const curl = (i: number, x: number, y: number, z: number, size: number) => slab(i % 4 === 2 ? light : i % 5 === 3 ? deep : hair, x, y, z, size, size * 0.86, size, [0, (i * 7 % 5 - 2) * 0.09, 0])
-    if (!cap) for (let i = 0; i < 16; i++) { const [q, r] = [i % 4, Math.floor(i / 4)]; pieces.push(curl(i, -0.158 + q * 0.105, top + 0.004 + (i * 3 % 4) * 0.008, -0.15 + r * 0.103, 0.112)) }
-    for (let i = 0; i < 4; i++) pieces.push(curl(i + 1, -0.156 + i * 0.104, (cap ? 0.09 : 0.128) - (i % 2) * 0.014, -0.188, cap ? 0.07 : 0.098))
-    pieces.push(...both((s) => [0, 1, 2].map((i) => curl(i, s * 0.2, 0.12 - (i % 2) * 0.02, -0.09 + i * 0.105, 0.096))))
-    if (style === 'short-curly') return [...pieces, ...burns(0.02)]
-    pieces.push(slab(hair, 0, -0.17, 0.14, 0.4, 0.28, 0.14), ...both((s) => Array.from({ length: 10 }, (_, i) => { const row = Math.floor(i / 2), k = i % 2; return curl(i, s * (0.2 - k * 0.1 - (row % 2) * 0.012), 0.02 - row * 0.077, 0.07 + k * 0.13, 0.112 - row * 0.004) })))
+    // Full round curls that melt into one cloud, a row over the brow and a row down each side.
+    mass(hair, style === 'short-curly' ? sides.short : sides.long); crown()
+    const curl = (x: number, y: number, z: number, size: number) => pieces.push(solid(hair, hairCut, [[y - size / 2, size, size, x, z], [y + size / 2, size, size, x, z]], size * 0.24, [size * 0.24, size * 0.24]))
+    if (!cap) for (const x of [-0.14, 0, 0.14]) for (const z of [-0.13, 0.005, 0.14]) curl(x, 0.225 + (x === 0 ? 0.022 : 0), z, 0.17)
+    if (!cap) for (const x of [-0.156, -0.052, 0.052, 0.156]) curl(x, 0.142, -0.17, 0.118)
+    for (const side of [-1, 1]) {
+      for (const z of [-0.08, 0.035, 0.15]) if (!cap) curl(side * 0.184, 0.128, z, 0.126)
+      if (style === 'long-curly') for (const [i, y] of [0.0, -0.115, -0.23, -0.335].entries()) { curl(side * 0.176, y, 0.12 + i * 0.012, 0.14); curl(side * 0.066, y - 0.03, 0.18, 0.14) }
+    }
     return pieces
   }
   if (style === 'spiky') {
-    pieces.push(crown(hair), back(hair, -0.14), ...burns(0.01))
-    if (cap) fringe([[-0.1, 0.074, 0.1], [0, 0.08, 0.1], [0.1, 0.074, 0.1]])
-    // Blunt wedges that stand on the crown and lean out.
-    else for (const [i, [x, z, tx, ty, tz, w]] of ([[-0.13, -0.13, -0.2, 0.32, -0.22, 0.13], [0, -0.14, -0.03, 0.37, -0.23, 0.15], [0.13, -0.12, 0.17, 0.33, -0.21, 0.13], [-0.14, 0.03, -0.26, 0.31, 0.03, 0.14], [0.01, 0, 0.0, 0.4, 0.0, 0.17], [0.14, 0.04, 0.26, 0.32, 0.04, 0.14], [-0.09, 0.14, -0.15, 0.33, 0.24, 0.14], [0.09, 0.14, 0.14, 0.32, 0.25, 0.14]] as const).entries()) pieces.push(tube([hair, light, hair, deep][i % 4], [[x, 0.17, z, w * 0.62], [(x + tx) / 2, (0.21 + ty) / 2, (z + tz) / 2, w * 0.46], [tx, ty, tz, w * 0.1]], { ends: [0, 0.3] }))
+    mass(hair, sides.short); crown()
+    // Blunt wedges grow out of the crown and lean outward.
+    if (!cap) for (const [x, z, tx, ty, tz, w] of [[-0.13, -0.12, -0.19, 0.33, -0.2, 0.14], [0, -0.13, -0.02, 0.37, -0.21, 0.16], [0.13, -0.12, 0.17, 0.33, -0.2, 0.14], [-0.13, 0.03, -0.23, 0.32, 0.03, 0.16], [0, 0, 0, 0.39, 0, 0.18], [0.13, 0.03, 0.23, 0.32, 0.03, 0.16], [-0.09, 0.13, -0.14, 0.33, 0.21, 0.16], [0.09, 0.13, 0.14, 0.33, 0.21, 0.16]] as const)
+      pieces.push(tuft(hair, hairCut, [[x, 0.17, z, w, w], [(x + tx) / 2, (0.2 + ty) / 2, (z + tz) / 2, w * 0.86, w * 0.86], [tx, ty, tz, w * 0.4, w * 0.4]]))
+    fringe([[-0.12, 0.092, 0.12], [0, 0.088, 0.12], [0.12, 0.092, 0.12]])
     return pieces
   }
-  pieces.push(crown(hair))
-  if (style === 'short') { pieces.push(back(hair), ...burns()); swept(0.01); fringe([[-0.14, 0.076, 0.13], [-0.03, 0.09, 0.12], [0.08, 0.082, 0.11], [0.165, 0.09, 0.08]], 0.03) }
-  else if (style === 'side-part') { pieces.push(back(hair), ...burns()); swept(0.02); fringe([[-0.135, 0.066, 0.14], [-0.02, 0.086, 0.12], [0.075, 0.108, 0.1]], -0.05); if (!cap) pieces.push(slab(light, 0.12, top + 0.004, -0.02, 0.022, 0.016, 0.3)) }
-  else if (style === 'ponytail' || style === 'bun') {
-    // Combed back tight, with a loose strand by each cheek.
-    pieces.push(back(hair, -0.12)); fringe([[-0.13, 0.112, 0.15], [0.02, 0.118, 0.15], [0.15, 0.112, 0.11]])
-    pieces.push(...both((s) => [lock(hair, [[s * 0.196, 0.12, -0.16], [s * 0.202, 0.02, -0.168], [s * 0.196, -0.085, -0.164]], 0.02, 0.6, 0.9)]))
-  } else {
-    pieces.push(back(hair, style === 'bob' ? -0.2 : -0.17))
-    if (style === 'braids' || style === 'pigtails') { fringe([[-0.12, 0.088, 0.16], [0.12, 0.088, 0.16]]); pieces.push(...burns(0.03)); if (!cap) pieces.push(slab(deep, 0, top + 0.001, -0.02, 0.012, 0.01, 0.34)) }
-    else if (style === 'long-straight') fringe([[-0.153, 0.07, 0.106], [-0.051, 0.07, 0.106], [0.051, 0.07, 0.106], [0.153, 0.07, 0.106]])
-    else fringe([[-0.145, 0.066, 0.12], [-0.035, 0.08, 0.12], [0.075, 0.07, 0.12], [0.165, 0.082, 0.08]], -0.012)
-  }
-  if (style === 'bob' || long) {
-    // The sides come forward along the cheeks and are cut straight.
-    const low = style === 'bob' ? -0.2 : style === 'long' ? -0.36 : -0.45, flick = style === 'long' ? 0.03 : 0
-    pieces.push(...both((s) => [slab(hair, s * 0.212, (0.14 + Math.max(low, -0.3)) / 2, -0.025, 0.042, 0.14 - Math.max(low, -0.3), 0.21)]))
-    if (long) pieces.push(tube(hair, [[0, 0.0, 0.135, 0.215, 0.075], [0, low * 0.6, 0.142, 0.205, 0.07], [0, low, 0.142 + flick, 0.18, 0.055]], { ends: [0, 0.3] }), ...[-0.12, 0, 0.12].map((x, i) => lock(i === 1 ? light : deep, [[x, 0.02, 0.212], [x, low * 0.6, 0.214], [x * 0.9, low + 0.02, 0.2 + flick]], 0.042, 0.8, 0.3)))
-  }
+  const tied = style === 'ponytail' || style === 'bun'
+  mass(hair, style === 'bob' ? sides.bob : style === 'long' ? sides.long : style === 'long-straight' ? sides.straight : tied ? sides.tight : sides.short); crown()
+  if (style === 'short') fringe([[0.14, 0.104, 0.113], [0.044, 0.1, 0.113], [-0.061, 0.104, 0.113], [-0.15, 0.106, 0.088]], 0.034)
+  else if (style === 'side-part') fringe([[-0.145, 0.102, 0.11], [-0.045, 0.098, 0.13], [0.07, 0.102, 0.12], [0.155, 0.108, 0.08]], -0.05)
+  else if (tied) fringe([[-0.14, 0.108, 0.14], [0, 0.112, 0.15], [0.14, 0.108, 0.14]])
+  else if (style === 'braids' || style === 'pigtails') fringe([[-0.13, 0.092, 0.15], [-0.03, 0.108, 0.06], [0.03, 0.108, 0.06], [0.13, 0.092, 0.15]])
+  else fringe([[-0.15, 0.088, 0.1], [-0.05, 0.092, 0.104], [0.05, 0.088, 0.104], [0.15, 0.092, 0.1]])
   if (style === 'braids') pieces.push(...both((s) => [
     ...Array.from({ length: 5 }, (_, i) => slab(i % 2 ? light : hair, s * (0.214 + (i % 2) * 0.008), -0.03 - i * 0.062, 0.03, 0.084 - i * 0.005, 0.07, 0.084 - i * 0.005, [0, 0, (i % 2 ? 1 : -1) * 0.12])),
     slab(a.trimColor, s * 0.216, -0.338, 0.03, 0.066, 0.03, 0.066), lock(hair, [[s * 0.216, -0.35, 0.03], [s * 0.218, -0.39, 0.03], [s * 0.222, -0.43, 0.026]], 0.034, 0.5, 0.9),
   ]))
   if (style === 'pigtails') pieces.push(...both((s) => [
-    slab(a.trimColor, s * 0.232, 0.1, 0.03, 0.03, 0.084, 0.084), tube(hair, [[s * 0.236, 0.1, 0.03, 0.04], [s * 0.29, 0.085, 0.03, 0.062, 0.056], [s * 0.305, -0.04, 0.034, 0.066, 0.06], [s * 0.292, -0.16, 0.03, 0.04]], { ends: 0.4 }),
+    slab(a.trimColor, s * 0.232, 0.1, 0.03, 0.03, 0.084, 0.084), tube(hair, [[s * 0.236, 0.1, 0.03, 0.04], [s * 0.29, 0.085, 0.03, 0.062, 0.056], [s * 0.305, -0.04, 0.034, 0.066, 0.06], [s * 0.292, -0.16, 0.03, 0.04]], { ends: 0.6, smooth: 4 }),
     tube(light, [[s * 0.33, 0.06, 0.012, 0.03], [s * 0.35, -0.05, 0.014, 0.034], [s * 0.325, -0.14, 0.014, 0.02]], { ends: 0.4 }),
   ]))
-  if (style === 'ponytail') pieces.push(slab(a.trimColor, 0, 0.128, 0.224, 0.1, 0.085, 0.036), tube(hair, [[0, 0.13, 0.225, 0.045], [0, 0.125, 0.285, 0.07, 0.055], [0, 0.0, 0.32, 0.074, 0.058], [0, -0.13, 0.31, 0.064, 0.05], [0, -0.225, 0.318, 0.03]], { ends: 0.4 }), tube(light, [[0.03, 0.09, 0.348, 0.024, 0.012], [0.034, -0.01, 0.376, 0.026, 0.012], [0.026, -0.12, 0.358, 0.02, 0.01]], { ends: 0.4 }))
-  if (style === 'bun') { const y = cap ? 0.09 : 0.262, z = cap ? 0.255 : 0.1; pieces.push(slab(a.trimColor, 0, y - 0.018, z, 0.15, 0.03, 0.15), slab(hair, 0, y + 0.045, z, 0.172, 0.11, 0.166), slab(light, 0.02, y + 0.102, z - 0.01, 0.1, 0.022, 0.1, [0, 0.4, 0])) }
+  if (style === 'ponytail') pieces.push(slab(a.trimColor, 0, 0.128, 0.224, 0.1, 0.085, 0.036), tube(hair, [[0, 0.13, 0.225, 0.045], [0, 0.125, 0.285, 0.07, 0.055], [0, 0.0, 0.32, 0.074, 0.058], [0, -0.13, 0.31, 0.064, 0.05], [0, -0.225, 0.318, 0.03]], { ends: 0.6, smooth: 4 }), tube(light, [[0.03, 0.09, 0.348, 0.024, 0.012], [0.034, -0.01, 0.376, 0.026, 0.012], [0.026, -0.12, 0.358, 0.02, 0.01]], { ends: 0.4 }))
+  if (style === 'bun') { const y = cap ? 0.05 : 0.232, z = cap ? 0.255 : 0.09; pieces.push(slab(a.trimColor, 0, y + 0.018, z, 0.15, 0.03, 0.15), solid(hair, hairCut, [[y + 0.022, 0.176, 0.17, 0, z], [y + 0.15, 0.17, 0.164, 0, z]], 0.034, [0.03, 0.04])) }
   return pieces
 }
 function headwear(a: Appearance, ink: string, ivory: string): Piece[] {
@@ -211,12 +210,16 @@ function headwear(a: Appearance, ink: string, ivory: string): Piece[] {
     pieces.push(...moved([
       slab(seam, 0, 0.09, 0.006, 0.452, 0.034, 0.43), { hex: top, shape: loftData([[0, 0.1, 0.006, 0.222, 0.211], [0, 0.19, 0.008, 0.218, 0.206], [0, 0.25, 0.012, 0.176, 0.164]], { ends: [0, 0.2] }) }, slab(trim, 0, 0.262, 0.012, 0.05, 0.022, 0.05),
       slab(trim, 0, 0.082, -0.275, 0.37, 0.024, 0.17), slab(shade(trim, 0.8), 0, 0.068, -0.262, 0.34, 0.016, 0.14), slab(ivory, 0, 0.152, -0.205, 0.092, 0.062, 0.014),
-    ], 0, 0, 0, [-0.05, 0, 0]))
+    ], 0, 0.02, 0, [-0.05, 0, 0]))
   }
-  if (a.headwear === 'sports-headband') pieces.push(slab(trim, 0, 0.108, 0.004, 0.45, 0.058, 0.426), slab(a.topColor, 0, 0.108, 0.004, 0.4535, 0.014, 0.4295))
+  if (a.headwear === 'sports-headband') {
+    // Worn over the hair, so no lock breaks through it.
+    const [wide, deep] = a.hair === 'bald' ? [0.424, 0.396] : a.hair === 'undercut' ? [0.44, 0.424] : a.hair.endsWith('curly') ? [0.51, 0.49] : [0.456, 0.462]
+    pieces.push(slab(trim, 0, 0.13, -0.01, wide, 0.062, deep), slab(a.topColor, 0, 0.13, -0.01, wide + 0.008, 0.016, deep + 0.008))
+  }
   if (a.headwear === 'headphones') {
-    const top = a.hair === 'spiky' ? 0.37 : a.hair === 'undercut' || a.hair.endsWith('curly') ? 0.305 : a.hair === 'bald' ? 0.21 : 0.275
-    pieces.push(tube(ink, [[-0.238, 0.0, 0.012, 0.013, 0.02], [-0.238, top - 0.075, 0.012, 0.013, 0.024], [-0.175, top, 0.012, 0.014, 0.027], [0.175, top, 0.012, 0.014, 0.027], [0.238, top - 0.075, 0.012, 0.013, 0.024], [0.238, 0.0, 0.012, 0.013, 0.02]], { ends: 0.2 }),
+    const top = a.hair === 'spiky' ? 0.37 : a.hair === 'undercut' || a.hair.endsWith('curly') ? 0.305 : a.hair === 'bald' ? 0.2 : 0.257
+    pieces.push(tube(ink, [[-0.238, 0.0, 0.012, 0.013, 0.02], [-0.238, top - 0.075, 0.012, 0.013, 0.024], [-0.19, top - 0.01, 0.012, 0.014, 0.027], [0, top + 0.004, 0.012, 0.014, 0.027], [0.19, top - 0.01, 0.012, 0.014, 0.027], [0.238, top - 0.075, 0.012, 0.013, 0.024], [0.238, 0.0, 0.012, 0.013, 0.02]], { ends: 0.2, smooth: 4 }),
       ...both((s) => [slab('#3d3440', s * 0.226, -0.016, 0.012, 0.036, 0.122, 0.118), slab(ink, s * 0.25, -0.016, 0.012, 0.032, 0.108, 0.104), slab(trim, s * 0.268, -0.016, 0.012, 0.012, 0.06, 0.058)]))
   }
   return pieces
@@ -241,18 +244,27 @@ export const barePieces = (skin: string, y = 0.33): Piece[] => [shell(skin, ches
 export const showsNeck = (a: Appearance, dressOn: boolean) => dressOn ? a.dress !== 'casual-dress' : bareNeck.includes(a.top)
 
 const buttons = (hex: string, x: number, ys: readonly number[], lift = 0.012, size = 0.017) => ys.map((y) => dab(hex, chestForm, x, y, size, size, 0.009, lift, 9))
-const crew = (hex: string, r = 0.013): Piece => ({ hex, shape: loftData(neckLoop(0.5, 0.09, 0.082, 0.012).map(([x, y, z]): Ring => [x, y, z, r * 0.75, r]), { sides: 8, smooth: 1, ends: 0 }) })
-/** A ring of points round the neck that dips in front. */
-function neckLoop(y: number, w: number, d: number, dip: number): Ring[] {
-  const path = [[0, -1], [0.62, -1], [1, -0.6], [1, 0.6], [0.62, 1], [-0.62, 1], [-1, 0.6], [-1, -0.6], [-0.62, -1], [0, -1]] as const
-  return path.map(([x, z]): Ring => [x * w, y - (z < -0.9 ? dip : 0), z * d - 0.006, 0.012])
-}
-/** A folded collar: two wings that open at the throat. */
+/** The bound edge of a round neck: one even ring that stands a little above the shirt. */
+const crew = (hex: string, r = 0.013): Piece => ({ hex, shape: loftData([[0, 0.498, -0.003, 0.098, 0.09], [0, 0.514 + r * 0.9, -0.003, 0.09, 0.082]], { ends: [0, 0.3] }) })
+/** A folded collar: two wings that lie on the shoulders and open at the throat. */
 const collar = (hex: string, drop = 0.05, wide = 0.034): Piece[] => both((s) => [sheet(hex, (u, v) => {
-  const q = (s > 0 ? u : 1 - u) * 2.86, k = (q / 2.86) ** 3, r = 0.084 + v * (wide + 0.022 * k), y = 0.526 - 0.012 * k - v * (0.03 + drop * k)
-  return [s * Math.sin(q) * r * 1.05, y, Math.cos(q) * r * (0.94 + v * 0.1) - 0.008]
-}, 14, 3, 0.012)])
-const straps = (hex: string, x: number, r: number): Piece[] => both((s) => [tube(hex, [[...on(chestForm, s * x, 0.36, 0.002), r, 0.007], [...on(chestForm, s * (x - 0.004), 0.44, 0.003), r, 0.007], [s * (x - 0.012), 0.507, -0.004, r, 0.007], [...on(chestForm, s * (x - 0.004), 0.44, 0.003, true), r, 0.007], [...on(chestForm, s * x, 0.36, 0.002, true), r, 0.007]], { sides: 8, smooth: 3 })])
+  const q = (s > 0 ? u : 1 - u) * 2.84, k = (q / 2.84) ** 3, a = s * (Math.PI - q)
+  if (v === 0) return [Math.sin(a) * 0.084, 0.54 - 0.014 * k, -Math.cos(a) * 0.076 - 0.003]
+  return round(chestForm, a, 0.514 - v * (wide + drop * k), 0.013)
+}, 16, 4, 0.012)])
+/** The height at which the shoulder reaches out to an x. */
+function shoulderAt(x: number) {
+  let y = 0.512
+  while (y > 0.36 && section(chestForm, y)[1] < x) y -= 0.002
+  return y
+}
+/** Two straps that lie on the skin all the way over the shoulders: the middle and half the width of each, and where they leave the cloth. */
+const straps = (hex: string, x: number, r: number, from = 0.38, lift = 0.008): Piece[] => both((s) => [sheet(hex, (u, v) => {
+  const w = x + (s > 0 ? 1 : -1) * (0.5 - u) * 2 * r, high = shoulderAt(w), k = Math.abs(v - 0.5) * 2, back = v > 0.5
+  if (k > 0.3) return on(chestForm, s * w, from + (high - 0.004 - from) * (1 - (k - 0.3) / 0.7), lift, back)
+  const [, , z] = on(chestForm, s * w, high - 0.004, lift, back)
+  return [s * w, high + lift, z * k / 0.3]
+}, 4, 20, 0.009)])
 
 export function topPieces(a: Appearance): Piece[] {
   const { top: style, topColor: top, trimColor: trim, skin } = a, seam = shade(top, 0.72), ivory = '#fff1dd', line = '#251d28', c = chestForm
@@ -261,11 +273,11 @@ export function topPieces(a: Appearance): Piece[] {
   const band = (hex: string, y0: number, y1: number, lift = 0.01) => pieces.push(shell(hex, c, y0, y1, lift, 0.12))
   const cropped = style === 'cropped-cardigan' || style === 'crop-top'
   if (style === 'off-shoulder') { cloth(-0.03, 0.385); pieces.push(shell(top, c, 0.31, 0.392, 0.026, 0.3), shell(trim, c, 0.372, 0.392, 0.03, 0.2)); band(seam, -0.034, -0.008) }
-  else if (style === 'camisole') { cloth(-0.03, 0.385); pieces.push(...straps(trim, 0.108, 0.012)); band(trim, 0.374, 0.392, 0.007); band(seam, -0.034, -0.012); pieces.push(dab(trim, c, 0, 0.372, 0.03, 0.022, 0.014, 0.012)) }
-  else if (style === 'halter-top') { cloth(-0.03, 0.38); band(seam, -0.034, -0.008); pieces.push(...both((s) => [tube(top, [[...on(c, s * 0.1, 0.34, 0.004), 0.034, 0.008], [...on(c, s * 0.07, 0.42, 0.004), 0.022, 0.008], [s * 0.062, 0.5, -0.075, 0.014, 0.008], [s * 0.06, 0.528, 0.02, 0.012, 0.008], [0, 0.522, 0.078, 0.011, 0.008]], { sides: 9, smooth: 3 })])) }
-  else if (style === 'tank') { cloth(-0.03, 0.4); band(seam, -0.034, -0.01); pieces.push(...straps(top, 0.112, 0.03), cord(trim, c, [[-0.086, 0.4], [-0.05, 0.372], [0, 0.362], [0.05, 0.372], [0.086, 0.4]], 0.008, 0.008), cord(trim, c, [[-0.086, 0.4], [0, 0.385], [0.086, 0.4]], 0.008, 0.008, true)) }
-  else if (cropped) { pieces.push(shell(top, c, 0.16, 0.512, 0.006, [0.1, 0.2])); band(trim, 0.152, 0.18, 0.012); pieces.push(shell(skin, c, -0.04, 0.2, -0.008, 0)) }
-  else { cloth(-0.03, 0.512); band(seam, -0.036, -0.006, 0.009) }
+  else if (style === 'camisole') { cloth(-0.03, 0.385); pieces.push(...straps(trim, 0.108, 0.013)); band(trim, 0.374, 0.392, 0.007); band(seam, -0.034, -0.012); pieces.push(dab(trim, c, 0, 0.372, 0.03, 0.022, 0.014, 0.012)) }
+  else if (style === 'halter-top') { cloth(-0.03, 0.38); band(seam, -0.034, -0.008); pieces.push(...straps(top, 0.092, 0.024), crew(top, 0.012)) }
+  else if (style === 'tank') { cloth(-0.03, 0.4); band(seam, -0.034, -0.01); band(trim, 0.386, 0.402, 0.0085); pieces.push(...straps(top, 0.108, 0.026)) }
+  else if (cropped) { pieces.push(shell(top, c, 0.16, 0.5, 0.006, [0.1, 0.2])); band(trim, 0.152, 0.18, 0.012); pieces.push(shell(skin, c, -0.04, 0.2, -0.008, 0)) }
+  else { cloth(-0.03, 0.5); band(seam, -0.036, -0.006, 0.009) }
 
   if (style === 'hoodie') {
     const hood = shade(top, 0.86)
@@ -325,11 +337,11 @@ export const backpack = (hex: string, trim: string, pale: string, out = 0): Piec
 ]
 export function bodicePieces(a: Appearance): Piece[] {
   const dress = a.dressColor, trim = a.dressTrimColor, ivory = '#fff1dd', c = chestForm, style = a.dress
-  const high = style === 'casual-dress' ? 0.512 : style === 'elegant-dress' ? 0.4 : 0.41
+  const high = style === 'casual-dress' ? 0.5 : style === 'elegant-dress' ? 0.4 : 0.41
   const pieces: Piece[] = [shell(dress, c, -0.04, high, 0.005, [0, 0.15]), shell(trim, c, 0.0, 0.032, 0.012, 0.15)]
   if (style === 'summer-dress') pieces.push(...straps(trim, 0.108, 0.013), shell(trim, c, high - 0.02, high + 0.002, 0.009, 0.15), ...buttons(ivory, 0, [0.09, 0.17, 0.25, 0.33], 0.009, 0.02), ...moved(bow(trim, trim, 0.09, false), ...on(c, 0, high - 0.012, 0.018)))
-  else if (style === 'elegant-dress') pieces.push(...both((s) => [tube(dress, [[...on(c, s * 0.1, 0.36, 0.005), 0.05, 0.009], [...on(c, s * 0.13, 0.43, 0.005), 0.03, 0.009], [s * 0.122, 0.502, -0.004, 0.022, 0.009], [...on(c, s * 0.115, 0.43, 0.005, true), 0.032, 0.009], [...on(c, s * 0.1, 0.37, 0.005, true), 0.05, 0.009]], { sides: 9, smooth: 3 })]), cord(trim, c, [[-0.1, 0.4], [-0.045, 0.375], [0, 0.352], [0.045, 0.375], [0.1, 0.4]], 0.009, 0.01), cord(trim, c, [[0, 0.35], [0, 0.2], [0, 0.03]], 0.006, 0.008), ...Array.from({ length: 11 }, (_, i) => { const q = (i / 10 - 0.5) * 2.5; return egg('#fff1dd', Math.sin(q) * 0.092, 0.487 - 0.035 * Math.cos(q), -Math.cos(q) * 0.098 - 0.012, 0.018, 0.018, 0.018, undefined, 8) }))
-  else if (style === 'sports-dress') pieces.push(...straps(dress, 0.112, 0.032), ...both((s) => [wrap(trim, c, s > 0 ? 1.1 : -2.04, s > 0 ? 2.04 : -1.1, 0.03, 0.36, 0.0095)]), cord(trim, c, [[-0.084, high], [0, high - 0.032], [0.084, high]], 0.008, 0.009), cord(ivory, c, [[0.066, 0.33], [0.084, 0.31], [0.118, 0.36]], 0.008, 0.008))
+  else if (style === 'elegant-dress') pieces.push(...straps(dress, 0.106, 0.03), sheet(a.skin, (u, v) => on(c, (0.5 - u) * 0.15 * v, 0.352 + v * 0.062, 0.0095), 6, 4, 0.008), cord(trim, c, [[-0.078, 0.408], [0, 0.35], [0.078, 0.408]], 0.008, 0.0095), cord(trim, c, [[0, 0.35], [0, 0.2], [0, 0.03]], 0.006, 0.008), ...Array.from({ length: 11 }, (_, i) => { const q = (i / 10 - 0.5) * 2.5; return egg('#fff1dd', Math.sin(q) * 0.092, 0.487 - 0.035 * Math.cos(q), -Math.cos(q) * 0.098 - 0.012, 0.018, 0.018, 0.018, undefined, 8) }))
+  else if (style === 'sports-dress') pieces.push(...straps(dress, 0.108, 0.028), shell(trim, c, high - 0.016, high + 0.002, 0.0095, 0.12), ...both((s) => [wrap(trim, c, s > 0 ? 1.1 : -2.04, s > 0 ? 2.04 : -1.1, 0.03, 0.36, 0.0095)]), cord(ivory, c, [[0.066, 0.33], [0.084, 0.31], [0.118, 0.36]], 0.008, 0.008))
   else pieces.push(...collar(trim, 0.045), patch(trim, c, 0, 0.36, 0.03, 0.2, { lift: 0.0085 }), ...buttons(ivory, 0, [0.29, 0.35, 0.41], 0.014, 0.014))
   return pieces
 }
@@ -360,8 +372,12 @@ export const cuffPieces = (hex: string, cuff: string): Piece[] => [
   egg(hex, 0, -0.5, 0, 0.128, 0.56, 0.128, undefined, 14), tube(hex, [[0, -0.5, 0, 0.063], [0, -0.1, 0, 0.062], [0, 0.24, 0, 0.056], [0, 0.34, 0, 0.054]], { sides: 14, smooth: 2, ends: 0 }),
   tube(cuff, [[0, 0.28, 0, 0.051], [0, 0.31, 0, 0.058], [0, 0.41, 0, 0.056], [0, 0.44, 0, 0.049]], { sides: 14, smooth: 1, ends: 0 }),
 ]
-/** The round of an elbow, `long` as its space is stretched, and the neck. */
-export const elbowPieces = (skin: string, long: number): Piece[] => [egg(skin, 0, 0, 0, 0.106, 0.106 / long, 0.106, undefined, 14)]
+/** The arm under a sleeve, down to a round elbow; `long` is the length its space is stretched over, or 1 with its `half` length. */
+export const upperArmPieces = (skin: string, long: number, half: number): Piece[] => [
+  tube(skin, [[0, -half, 0, 0.05], [0, half, 0, 0.0495]], { sides: 14, ends: 0 }), egg(skin, 0, half, 0, 0.1, 0.09 / long, 0.1, undefined, 14),
+]
+/** The forearm from the elbow (-half) to the wrist (half); its top narrows inside the elbow. */
+export const forearmPieces = (skin: string, half: number): Piece[] => [tube(skin, [[0, -half * 1.2, 0, 0.032], [0, -half * 1.04, 0, 0.044], [0, -half * 0.8, 0, 0.0488], [0, half * 0.2, 0, 0.046], [0, half * 1.02, 0, 0.0395]], { sides: 14, smooth: 2, ends: 0 })]
 export const neckPieces = (skin: string): Piece[] => [tube(skin, [[0, 0.44, -0.004, 0.08, 0.074], [0, 0.62, -0.012, 0.076, 0.07]], { ends: 0 })]
 /** An open hand at the end of a forearm: +y runs to the fingers. */
 export const handPieces = (skin: string): Piece[] => [
@@ -374,14 +390,49 @@ export const fistPieces = (skin: string): Piece[] => [
   tube(skin, [[-0.02, 0.026, 0.026, 0.0145], [0.012, 0.046, 0.02, 0.0135], [0.031, 0.052, -0.004, 0.011]], { sides: 7, smooth: 2 }),
 ]
 
+// The limbs of the club player's own body, in its resting pose (scripts/build-tun.mjs): straight, short blocks.
+export const smallNeck = (skin: string): Piece[] => [tube(skin, [[0, 0.83, 0, 0.08, 0.072], [0, 1.05, 0, 0.08, 0.072]], { ends: 0 })]
+/** One arm along -y from its shoulder: the elbow lies at -0.165, the end of the mitten hand at -0.34. */
+export const smallArm = (skin: string, side: number, sleeve?: { hex: string; cuff: string }, bare = false): Piece[] => [
+  tube(skin, [...(bare ? [[0, 0.045, 0, 0.056] as const, [0, 0.01, 0, 0.064] as const] : []), [0, bare ? -0.07 : -0.1, 0, bare ? 0.06 : 0.05], [0, -0.26, 0, 0.051], [0, -0.285, 0, 0.058], [0, -0.345, 0, 0.056]], { sides: 16, smooth: 3, ends: [bare ? 0.7 : 0, 0.6] }),
+  tube(skin, [[side * -0.012, -0.275, -0.046, 0.017], [side * -0.012, -0.31, -0.062, 0.017]], { sides: 10, ends: 0.8 }),
+  ...(sleeve ? [tube(sleeve.hex, [[0, -0.1, 0, 0.07], [0, -0.17, 0, 0.068], [0, -0.262, 0, 0.064]], { sides: 16, smooth: 3, ends: 0 }), tube(sleeve.cuff, [[0, -0.244, 0, 0.0675], [0, -0.272, 0, 0.066]], { sides: 16, ends: 0.2 })] : []),
+]
+/** One straight leg from inside the hips to inside the shoe. */
+export function smallLeg(a: Appearance, bare: boolean, side: number): Piece[] {
+  const x = side * 0.084, skin = a.skin, hex = a.bottomColor, hem = shade(hex, 0.7), style = a.bottom
+  const leg = (tone: string, to: number, r: number, low = r): Piece => tube(tone, [[x, 0.43, 0, r * 0.8], [x, 0.4, 0, r], [x, 0.26, 0, r], [x, to, 0, low]], { sides: 16, smooth: 2, ends: 0 })
+  const ring = (tone: string, y0: number, y1: number, r: number, low = r): Piece => tube(tone, [[x, y0, 0, low], [x, y1, 0, r]], { sides: 16, ends: 0.12 })
+  const flesh = leg(skin, 0.06, 0.06, 0.056), seam = (dx: number, z: number, to: number): Piece => tube(hem, [[x + dx, 0.38, z, 0.0032], [x + dx, to, z, 0.0032]], { sides: 5 })
+  const covered = !bare && ['jeans', 'trousers', 'cargo-pants', 'flared-trousers'].includes(style)
+  const shaft: Piece[] = covered ? [] : a.shoes === 'boots' ? [tube(a.shoeColor, [[x, 0.06, 0, 0.066], [x, 0.2, 0, 0.07]], { sides: 18, ends: 0.05 }), ring(shade(a.shoeColor, 0.8), 0.19, 0.215, 0.074)]
+    : a.shoes === 'high-tops' ? [tube(a.shoeColor, [[x, 0.06, 0, 0.066], [x, 0.15, 0, 0.066]], { sides: 18, ends: 0.05 }), ring(a.trimColor, 0.14, 0.162, 0.069)] : []
+  if (bare) return [flesh, ...shaft]
+  if (style === 'sports-shorts') return [flesh, leg(hex, 0.262, 0.079, 0.081), ring(hem, 0.255, 0.28, 0.0835), tube(a.trimColor, [[x + side * 0.08, 0.38, 0, 0.004, 0.013], [x + side * 0.0815, 0.282, 0, 0.004, 0.013]], { sides: 8 }), ...shaft]
+  if (style === 'long-shorts') return [flesh, leg(hex, 0.192, 0.079, 0.081), ring(hem, 0.184, 0.21, 0.0835), ...shaft]
+  if (style === 'leggings') return [flesh, leg(hex, 0.13, 0.071, 0.063), ring(a.trimColor, 0.125, 0.142, 0.0655), ...shaft]
+  if (style === 'flared-trousers') return [tube(hex, [[x, 0.43, 0, 0.062], [x, 0.4, 0, 0.077], [x, 0.25, 0, 0.074], [x, 0.09, 0, 0.096]], { sides: 18, smooth: 4, ends: 0 }), ring(hem, 0.084, 0.108, 0.0955, 0.099)]
+  const pieces = [leg(hex, 0.13, 0.079, 0.077)]
+  if (style === 'jeans') pieces.push(ring(shade(hex, 1.35), 0.124, 0.166, 0.0815), seam(side * 0.079, 0, 0.146))
+  else pieces.push(ring(hem, 0.126, 0.144, 0.08))
+  if (style === 'trousers') pieces.push(seam(0, -0.0785, 0.116))
+  if (style === 'cargo-pants') pieces.push(slab(hem, x + side * 0.076, 0.262, 0, 0.034, 0.088, 0.092), slab(hex, x + side * 0.078, 0.3, 0, 0.038, 0.03, 0.098), slab('#ead9ae', x + side * 0.098, 0.292, 0, 0.006, 0.014, 0.014))
+  return pieces
+}
+
 // --- The hips and legs ---
-const skirtTop = [0.045, 0.208, 0.15] as const
-export function hipPieces(a: Appearance): Piece[] {
-  const hex = a.bottomColor, hem = shade(hex, 0.7), trim = a.trimColor, style = a.bottom, h = hipForm, pieces: Piece[] = [shell(hex, h, -0.11, 0.12, 0.003, [0.7, 0.1])]
-  if (style === 'skirt') { const low = [-0.185, 0.29, 0.262] as const; return [...pieces, flare(hex, skirtTop, low, 12, 0.035), flareHem(hem, skirtTop, low, 12, 0.035), shell(hem, h, 0.03, 0.066, 0.011, 0.15)] }
-  if (style === 'sports-shorts' || style === 'long-shorts') return [...pieces, shell(hem, h, 0.045, 0.084, 0.008, 0.15), ...both((s) => [cord('#fff1dd', h, [[s * 0.008, 0.06], [s * 0.022, 0.03], [s * 0.026, -0.012]], 0.0042, 0.013)])]
+const skirtTop = [0.045, 0.2, 0.14] as const
+/** The hips of the club player's own body: straight down to the legs. */
+export const smallHips: Body = [[-0.09, 0.196, 0.135, 0], [-0.06, 0.2, 0.139, 0], [0.05, 0.2, 0.139, 0], [0.12, 0.19, 0.132, 0]]
+export function hipPieces(a: Appearance, h: Body = hipForm): Piece[] {
+  // A long shirt hangs over the waist: the band, belt and strings then sit just under its hem, never through it.
+  const under = a.top === 'crop-top' || a.top === 'cropped-cardigan' ? 0 : -0.064
+  const hex = a.bottomColor, hem = shade(hex, 0.7), trim = a.trimColor, style = a.bottom, pieces: Piece[] = [shell(hex, h, h[0][0], under ? 0.05 : 0.12, 0.003, [0.7, 0.1])]
+  const belt = (hue: string, y0: number, y1: number, lift: number) => shell(hue, h, y0 + under, y1 + under, lift, 0.15)
+  if (style === 'skirt') { const low = [-0.185, 0.29, 0.262] as const, top = under ? [skirtTop[0] + under * 0.4, skirtTop[1], skirtTop[2]] as const : [0.05, 0.208, 0.15] as const; return [...pieces, flare(hex, top, low, 12, 0.035), flareHem(hem, top, low, 12, 0.035), belt(hem, 0.03, 0.066, under ? 0.016 : 0.011)] }
+  if (style === 'sports-shorts' || style === 'long-shorts') return [...pieces, belt(hem, 0.045, 0.084, 0.008), ...both((s) => [cord('#fff1dd', h, [[s * 0.008, 0.06 + under], [s * 0.022, 0.03 + under], [s * 0.026, -0.012 + under]], 0.0042, 0.013)])]
   const buckle = style === 'jeans' ? trim : '#ead9ae'
-  return [...pieces, shell(style === 'leggings' ? hem : shade(hem, 0.72), h, 0.046, 0.082, 0.009, 0.15), ...(style === 'leggings' ? [] : [sheet(buckle, (u, v) => on(h, (0.5 - u) * 0.05, 0.064 + (v - 0.5) * 0.036, 0.016), 3, 2, 0.008), ...[-0.13, -0.07, 0.07, 0.13].map((x) => patch(hex, h, x, 0.064, 0.014, 0.05, { lift: 0.014 })), cord(hem, h, [[0, 0.042], [0.003, -0.02], [0.012, -0.05]], 0.0035, 0.004), ...both((s) => [cord(hem, h, [[s * 0.1, 0.044], [s * 0.128, 0.01], [s * 0.17, -0.004]], 0.004, 0.004)])])]
+  return [...pieces, belt(style === 'leggings' ? hem : shade(hem, 0.72), 0.046, 0.082, 0.009), ...(style === 'leggings' ? [] : [sheet(buckle, (u, v) => on(h, (0.5 - u) * 0.05, 0.064 + under + (v - 0.5) * 0.036, 0.016), 3, 2, 0.008), ...[-0.13, -0.07, 0.07, 0.13].map((x) => patch(hex, h, x, 0.064 + under, 0.014, 0.05, { lift: 0.014 })), cord(hem, h, [[0, 0.042 + under], [0.003, -0.03 + under * 0.5], [0.012, -0.06 + under * 0.4]], 0.0035, 0.004), ...both((s) => [cord(hem, h, [[s * 0.1, 0.044 + under], [s * 0.128, 0.01 + under], [s * 0.17, -0.004 + under]], 0.004, 0.004)])])]
 }
 export function skirtPieces(a: Appearance): Piece[] {
   const dress = a.dressColor, trim = a.dressTrimColor, style = a.dress
@@ -391,30 +442,39 @@ export function skirtPieces(a: Appearance): Piece[] {
   if (style === 'elegant-dress') pieces.push(shell(trim, hipForm, 0.055, 0.088, 0.014, 0.2), ...moved(bow(trim, trim, 0.15), 0, 0.072, 0.17, [0, Math.PI, 0]))
   return pieces
 }
+/** The top of a thigh narrows inside the hips, so it never shows beside the shirt. */
+const thighTop = (r: number): Ring[] => [[0, -0.54, 0, r * 0.62], [0, -0.44, 0, r * 0.86], [0, -0.3, 0, r]]
 /** A thigh from the hip (-0.5) to the knee (0.5); its space is stretched over about 0.36 m. */
 export function thighPieces(a: Appearance, bare: boolean, side = 1): Piece[] {
   const skin = a.skin, hex = a.bottomColor, hem = shade(hex, 0.7), style = a.bottom
-  const leg = (r: number, knee: number, tone: string): Piece[] => [tube(tone, [[0, -0.6, 0, r * 0.86], [0, -0.4, 0, r], [0, 0, 0, r * 0.97], [0, 0.5, 0, knee]], { sides: 16, smooth: 2, ends: 0 }), egg(tone, 0, 0.5, 0, knee * 2.03, knee * 5.4, knee * 2.03, undefined, 14)]
+  const leg = (r: number, knee: number, tone: string): Piece[] => [tube(tone, [...thighTop(r), [0, 0, 0, r * 0.97], [0, 0.3, 0, knee * 1.05], [0, 0.5, 0, knee * 0.93]], { sides: 16, smooth: 2, ends: 0 }), egg(tone, 0, 0.5, 0, knee * 1.86, knee * 3.4, knee * 1.86, undefined, 14)]
   if (bare) return leg(0.0715, 0.0585, skin)
-  if (style === 'sports-shorts') return [tube(hex, [[0, -0.62, 0, 0.084], [0, -0.4, 0, 0.096], [0, 0.1, 0, 0.097], [0, 0.36, 0, 0.099]], { sides: 16, smooth: 2, ends: [0, 0] }), tube(hem, [[0, 0.28, 0, 0.1015], [0, 0.37, 0, 0.1025]], { sides: 16, ends: 0 }), ...both((s) => [tube(a.trimColor, [[s * 0.097, -0.35, 0, 0.004, 0.013], [s * 0.099, 0.27, 0, 0.004, 0.013]], { sides: 6, ends: 0 })]), ...leg(0.066, 0.0585, skin)]
+  if (style === 'sports-shorts') return [tube(hex, [...thighTop(0.096), [0, 0.1, 0, 0.097], [0, 0.36, 0, 0.099]], { sides: 16, smooth: 2, ends: [0, 0] }), tube(hem, [[0, 0.28, 0, 0.1015], [0, 0.37, 0, 0.1025]], { sides: 16, ends: 0 }), ...both((s) => [tube(a.trimColor, [[s * 0.097, -0.35, 0, 0.004, 0.013], [s * 0.099, 0.27, 0, 0.004, 0.013]], { sides: 6, ends: 0 })]), ...leg(0.066, 0.0585, skin)]
   const slim = style === 'leggings', pieces = leg(0.099, slim ? 0.064 : style === 'long-shorts' ? 0.083 : 0.079, hex)
   if (style === 'cargo-pants') pieces.push(...[side].flatMap((s) => [tube(hem, [[s * 0.088, -0.16, 0, 0.026, 0.062], [s * 0.086, 0.18, 0, 0.026, 0.062]], { sides: 14, square: 3.4, ends: 0.3 }), tube(hex, [[s * 0.092, -0.19, 0, 0.028, 0.066], [s * 0.092, -0.09, 0, 0.028, 0.066]], { sides: 14, square: 3.4, ends: 0.2 }), egg('#ead9ae', s * 0.121, -0.12, 0, 0.01, 0.045, 0.018, undefined, 8)]))
   if (style === 'jeans' || style === 'trousers') pieces.push(...both((s) => [tube(hem, [[s * 0.097, -0.4, 0, 0.0035], [s * 0.0945, 0, 0, 0.0035], [s * 0.08, 0.48, 0, 0.0035]], { sides: 5, smooth: 2 })]))
   if (style === 'trousers') pieces.push(tube(hem, [[0, -0.35, -0.097, 0.0032], [0, 0, -0.095, 0.0032], [0, 0.48, -0.079, 0.0032]], { sides: 5, smooth: 2 }))
   return pieces
 }
+/** The top of a lower leg: it narrows inside the knee, so no edge steps out when the leg bends. */
+const knee = (r: number): Ring[] => [[0, -0.62, 0, r * 0.6], [0, -0.55, 0, r * 0.88], [0, -0.45, 0, r]]
 /** A lower leg from the knee (-0.5) to the ankle (0.5), or a sock-high bare one. */
 export function calfPieces(a: Appearance, bare: boolean): Piece[] {
   const skin = a.skin, hex = a.bottomColor, hem = shade(hex, 0.7), style = a.bottom
-  const flesh = tube(skin, [[0, -0.55, 0, 0.0585], [0, -0.3, 0.004, 0.061], [0, -0.1, 0.007, 0.06], [0, 0.25, 0, 0.047], [0, 0.62, 0, 0.044]], { sides: 14, smooth: 2, ends: 0 })
-  if (bare || style === 'sports-shorts') return [flesh]
+  const covered = !bare && ['jeans', 'trousers', 'cargo-pants', 'flared-trousers'].includes(style)
+  // A high shaft belongs to the shin: it leans with the leg, which never comes out of it.
+  const high = (from: number, to: number, r: number, wide: number) => [tube(a.shoeColor, [[0, from, 0, wide], [0, (from + to) / 2, 0.003, (r + wide) / 2], [0, to, 0, r]], { sides: 18, smooth: 2, ends: 0.1 })]
+  const shaft: Piece[] = covered ? [] : a.shoes === 'boots' ? [...high(-0.16, 0.62, 0.06, 0.071), tube(shade(a.shoeColor, 0.8), [[0, -0.18, 0, 0.0745], [0, -0.1, 0, 0.0745]], { sides: 18, ends: 0.2 })]
+    : a.shoes === 'high-tops' ? [...high(0.2, 0.62, 0.058, 0.0605), tube(a.trimColor, [[0, 0.18, 0, 0.063], [0, 0.23, 0, 0.063]], { sides: 18, ends: 0.3 })] : []
+  const flesh = tube(skin, [...knee(0.0575), [0, -0.3, 0.004, 0.061], [0, -0.1, 0.007, 0.06], [0, 0.25, 0, 0.047], [0, 0.62, 0, 0.044]], { sides: 14, smooth: 2, ends: 0 })
+  if (bare || style === 'sports-shorts') return [flesh, ...shaft]
   const ankle = tube(skin, [[0, 0.1, 0, 0.044], [0, 0.62, 0, 0.044]], { sides: 12, ends: 0 })
   const ring = (y: number, r: number, tone: string, thick = 0.09): Piece => tube(tone, [[0, y - thick / 2, 0, r], [0, y + thick / 2, 0, r]], { sides: 16, ends: 0.05 })
-  if (style === 'long-shorts') return [tube(hex, [[0, -0.6, 0, 0.083], [0, -0.3, 0, 0.084], [0, -0.08, 0, 0.086]], { sides: 16, smooth: 2, ends: 0 }), ring(-0.1, 0.0885, hem), flesh]
-  if (style === 'leggings') return [tube(hex, [[0, -0.55, 0, 0.064], [0, -0.28, 0.004, 0.065], [0, 0.1, 0, 0.055], [0, 0.42, 0, 0.049]], { sides: 14, smooth: 2, ends: 0 }), ring(0.4, 0.052, a.trimColor, 0.05), ankle]
-  if (style === 'flared-trousers') return [tube(hex, [[0, -0.55, 0, 0.079], [0, -0.25, 0, 0.073], [0, 0.1, 0, 0.082], [0, 0.48, 0, 0.114]], { sides: 18, smooth: 2, ends: 0 }), ring(0.47, 0.1155, hem, 0.05), ankle]
+  if (style === 'long-shorts') return [tube(hex, [...knee(0.081), [0, -0.3, 0, 0.084], [0, -0.08, 0, 0.086]], { sides: 16, smooth: 2, ends: 0 }), ring(-0.1, 0.0885, hem), flesh, ...shaft]
+  if (style === 'leggings') return [tube(hex, [...knee(0.062), [0, -0.28, 0.004, 0.065], [0, 0.1, 0, 0.055], [0, 0.42, 0, 0.049]], { sides: 14, smooth: 2, ends: 0 }), ring(0.4, 0.052, a.trimColor, 0.05), ankle, ...shaft]
+  if (style === 'flared-trousers') return [tube(hex, [...knee(0.077), [0, -0.25, 0, 0.073], [0, 0.1, 0, 0.082], [0, 0.48, 0, 0.114]], { sides: 18, smooth: 2, ends: 0 }), ring(0.47, 0.1155, hem, 0.05), ankle]
   const cuffed = style === 'jeans', end = cuffed ? 0.074 : 0.068
-  return [tube(hex, [[0, -0.55, 0, 0.079], [0, -0.2, 0, 0.078], [0, 0.2, 0, 0.074], [0, 0.42, 0, end]], { sides: 16, smooth: 2, ends: 0 }),
+  return [tube(hex, [...knee(0.077), [0, -0.2, 0, 0.078], [0, 0.2, 0, 0.074], [0, 0.42, 0, end]], { sides: 16, smooth: 2, ends: 0 }),
     ...(cuffed ? [ring(0.38, 0.081, shade(hex, 1.35), 0.13), ...both((s) => [tube(hem, [[s * 0.079, -0.5, 0, 0.0035], [s * 0.0755, 0.3, 0, 0.0035]], { sides: 5 })])] : style === 'cargo-pants' ? [ring(0.38, end + 0.004, hem, 0.12)] : [ring(0.4, end + 0.002, hem, 0.05), tube(hem, [[0, -0.5, -0.079, 0.0032], [0, 0.4, -0.069, 0.0032]], { sides: 5 })]), ankle]
 }
 
@@ -426,17 +486,24 @@ export function shoePieces(a: Appearance, covered = false): Piece[] {
   const upper = (hex: string, y = 0.03, low = 0): Piece => tube(hex, ([[0.078, 0.082, 0.042, 0.05], [0.04, 0.09, 0.058, 0.064], [-0.03, 0.082, 0.062, 0.056], [-0.1, 0.064, 0.07, 0.042], [-0.16, 0.054, 0.066, 0.032], [-0.196, 0.046, 0.044, 0.024]] as const).map(([z, h, w, d]): Ring => [0, h + y - 0.03 - low * 0.4, z, w, d - low * 0.4]), { sides: 16, smooth: 2, ends: 0.7 })
   const shaft = (hex: string, to: number, r = 0.056, wide = r): Piece => tube(hex, [[0, 0.09, 0.026, r + 0.006, r + 0.01], [0, 0.13, 0.02, r, r + 0.004], [0, to, 0.013, wide]], { sides: 16, smooth: 3, ends: [0.2, 0.1] })
   const across = (hex: string, z: number, y: number, w: number, r: number, drop = 0.03): Piece => tube(hex, [[-w, y - drop, z, r], [-w * 0.55, y - drop * 0.2, z, r], [0, y, z, r], [w * 0.55, y - drop * 0.2, z, r], [w, y - drop, z, r]], { sides: 7, smooth: 2 })
-  const foot: Piece[] = [upper(skin, 0.036, 0.022), shaft(skin, 0.18, 0.043)]
+  // The bare foot, and a strap that lies on it all the way across.
+  const bareFoot: readonly (readonly [z: number, y: number, w: number, d: number])[] = [[0.078, 0.06, 0.036, 0.04], [0.04, 0.066, 0.048, 0.05], [-0.03, 0.062, 0.052, 0.046], [-0.1, 0.05, 0.058, 0.032], [-0.16, 0.044, 0.055, 0.024], [-0.196, 0.04, 0.036, 0.017]]
+  const foot: Piece[] = [tube(skin, bareFoot.map(([z, y, w, d]): Ring => [0, y, z, w, d]), { sides: 16, smooth: 2, ends: 0.7 }), shaft(skin, 0.142, 0.043)]
+  const strap = (hex: string, z0: number, z1: number, out = 0.007): Piece => tube(hex, [z0, z1].map((z): Ring => {
+    let i = 0; while (i < bareFoot.length - 2 && bareFoot[i + 1][0] > z) i++
+    const [p, q] = [bareFoot[i], bareFoot[i + 1]], t = (z - p[0]) / (q[0] - p[0]), at = (k: 1 | 2 | 3) => p[k] + (q[k] - p[k]) * t
+    return [0, at(1), z, at(2) + out, at(3) + out]
+  }), { sides: 16, ends: 0.15 })
   if (style === 'heels') {
     const pump = (hex: string, up: number, wide: number, deep: number) => tube(hex, ([[0.074, 0.1, 0.04], [0.03, 0.094, 0.05], [-0.04, 0.066, 0.052], [-0.12, 0.036, 0.064], [-0.18, 0.028, 0.048], [-0.212, 0.026, 0.02]] as const).map(([z, y, w]): Ring => [0, y + up, z, w + wide, deep]), { sides: 14, smooth: 2, ends: 0.6 })
-    return [pump(tread, -0.012, 0.003, 0.011), pump(shoe, 0.012, 0, 0.026), turned(shoe, [[0, 0], [0.012, 0], [0.01, 0.03], [0.02, 0.075], [0.034, 0.094], [0, 0.094]], 0, 0, 0.066, 12), tube(shoe, [[0, 0.1, 0.062, 0.04, 0.036], [0, 0.142, 0.068, 0.043, 0.02]], { sides: 12 }), tube(skin, [[0, 0.112, 0.034, 0.044, 0.046], [0, 0.1, -0.03, 0.046, 0.03], [0, 0.07, -0.095, 0.05, 0.022]], { sides: 12, smooth: 2 }), shaft(skin, 0.19, 0.042), across(trim, -0.055, 0.125, 0.05, 0.008, 0.045)]
+    return [pump(tread, -0.012, 0.003, 0.011), pump(shoe, 0.012, 0, 0.026), turned(shoe, [[0, 0], [0.012, 0], [0.01, 0.03], [0.02, 0.075], [0.034, 0.094], [0, 0.094]], 0, 0, 0.066, 12), tube(shoe, [[0, 0.1, 0.062, 0.04, 0.036], [0, 0.142, 0.068, 0.043, 0.02]], { sides: 12 }), tube(skin, [[0, 0.112, 0.034, 0.044, 0.046], [0, 0.1, -0.03, 0.046, 0.03], [0, 0.07, -0.095, 0.05, 0.022]], { sides: 12, smooth: 2 }), shaft(skin, 0.15, 0.042), across(trim, -0.055, 0.125, 0.05, 0.008, 0.045)]
   }
-  if (style === 'boots') return [sole(tread, 0.023), upper(shoe, 0.034), tube(shoe, [[0, 0.09, 0.024, 0.062, 0.068], [0, 0.15, 0.016, 0.06, 0.063], ...(covered ? [[0, 0.18, 0.012, 0.055] as Ring] : [[0, 0.26, 0.01, 0.066] as Ring, [0, 0.34, 0.006, 0.07] as Ring])], { sides: 18, smooth: 3, ends: [0.2, 0.05] }), ...(covered ? [] : [tube(dark, [[0, 0.325, 0.006, 0.0735], [0, 0.352, 0.006, 0.0735]], { sides: 18, ends: 0.2 })]), ...(covered ? [0.13] : [0.13, 0.17, 0.21, 0.25]).map((y, i) => tube(trim, [[-0.03, y, -0.047 + i * 0.002, 0.005], [0, y + 0.006, -0.055 + i * 0.002, 0.0055], [0.03, y, -0.047 + i * 0.002, 0.005]], { sides: 6, smooth: 2 })), tube(dark, [[0, 0.034, 0.08, 0.05, 0.026], [0, 0.034, 0.05, 0.06, 0.026]], { sides: 12, ends: 0.4 })]
-  if (style === 'strap-flats') return [sole(tread, 0.013), ...foot, tube(shoe, [[0, 0.046, 0.078, 0.044, 0.034], [0, 0.046, 0.03, 0.06, 0.036], [0, 0.04, -0.05, 0.064, 0.03], [0, 0.046, -0.12, 0.073, 0.036], [0, 0.044, -0.17, 0.066, 0.032], [0, 0.038, -0.2, 0.044, 0.024]], { sides: 16, smooth: 2, ends: 0.7 }), across(shoe, -0.035, 0.122, 0.062, 0.0125, 0.062), egg(ivory, 0.05, 0.088, -0.036, 0.022, 0.024, 0.022, undefined, 9), ...moved(bow(trim, trim, 0.055, false), 0, 0.084, -0.142, [0.9, 0, 0])]
-  if (style === 'sandals') return [sole(tread, 0.016, 0.003), sole(shade(shoe, 0.8), 0.022, -0.003), ...foot, across(shoe, -0.12, 0.094, 0.07, 0.019, 0.05), across(shoe, -0.05, 0.114, 0.06, 0.015, 0.07), tube(shoe, [[-0.056, 0.05, 0.0, 0.011], [-0.052, 0.1, 0.06, 0.011], [0, 0.112, 0.083, 0.011], [0.052, 0.1, 0.06, 0.011], [0.056, 0.05, 0.0, 0.011]], { sides: 7, smooth: 3 }), egg(ivory, 0.05, 0.088, -0.05, 0.02, 0.022, 0.022, undefined, 8)]
+  if (style === 'boots') return [sole(tread, 0.023), upper(shoe, 0.034), tube(shoe, [[0, 0.09, 0.024, 0.062, 0.068], [0, 0.15, 0.014, 0.06, 0.063], [0, 0.18, 0.01, 0.052]], { sides: 18, smooth: 3, ends: [0.2, 0.3] }), across(trim, -0.05, 0.128, 0.03, 0.0055, 0.004), across(trim, -0.075, 0.112, 0.03, 0.0055, 0.004), tube(dark, [[0, 0.034, 0.08, 0.05, 0.026], [0, 0.034, 0.05, 0.06, 0.026]], { sides: 12, ends: 0.4 })]
+  if (style === 'strap-flats') return [sole(tread, 0.013), ...foot, tube(shoe, [[0, 0.046, 0.082, 0.046, 0.036], [0, 0.046, 0.03, 0.062, 0.036], [0, 0.04, -0.05, 0.066, 0.03], [0, 0.046, -0.12, 0.073, 0.038], [0, 0.044, -0.17, 0.066, 0.034], [0, 0.038, -0.204, 0.044, 0.026]], { sides: 16, smooth: 2, ends: 0.7 }), strap(shoe, -0.024, -0.052), egg(ivory, 0.06, 0.092, -0.038, 0.014, 0.022, 0.022, undefined, 9), ...moved(bow(trim, trim, 0.055, false), 0, 0.09, -0.142, [0.9, 0, 0])]
+  if (style === 'sandals') return [sole(tread, 0.016, 0.003), sole(shade(shoe, 0.8), 0.022, -0.003), ...foot, strap(shoe, -0.102, -0.15, 0.008), strap(shoe, -0.03, -0.062, 0.008), strap(shoe, 0.076, 0.04, 0.008), egg(ivory, 0.062, 0.084, -0.046, 0.014, 0.022, 0.022, undefined, 8)]
   const sport = style === 'sports-shoes', casual = style === 'casual-shoes', high = style === 'high-tops'
-  const pieces = [sole(casual ? tread : ivory, 0.024), ...(casual ? [] : [sole(tread, 0.009, 0.002)]), upper(shoe, 0.036), shaft(casual ? dark : ivory, 0.182, 0.05)]
-  if (high) pieces.push(tube(shoe, [[0, 0.1, 0.024, 0.062, 0.068], [0, 0.16, 0.018, 0.06, 0.064], [0, covered ? 0.176 : 0.222, 0.01, covered ? 0.054 : 0.0605]], { sides: 18, smooth: 3, ends: [0.2, 0.15] }), ...(covered ? [] : [tube(trim, [[0, 0.214, 0.014, 0.0625], [0, 0.23, 0.014, 0.0625]], { sides: 18, ends: 0.3 })]), ...both((s) => [egg(ivory, s * 0.061, 0.152, 0.02, 0.014, 0.042, 0.042, undefined, 12)]))
+  const pieces = [sole(casual ? tread : ivory, 0.024), ...(casual ? [] : [sole(tread, 0.009, 0.002)]), upper(shoe, 0.036), shaft(casual ? dark : ivory, 0.146, 0.05)]
+  if (high) pieces.push(tube(shoe, [[0, 0.1, 0.024, 0.062, 0.068], [0, 0.16, 0.018, 0.06, 0.064], [0, 0.18, 0.01, 0.052]], { sides: 18, smooth: 3, ends: [0.2, 0.3] }), ...both((s) => [egg(ivory, s * 0.061, 0.152, 0.02, 0.014, 0.042, 0.042, undefined, 12)]))
   else pieces.push({ hex: dark, shape: placed(ringData(0.052, 0.012, 18), 0, 0.133, 0.018, [-0.16, 0, 0]) })
   if (casual) pieces.push(across(dark, -0.062, 0.118, 0.054, 0.014, 0.036), across(trim, -0.062, 0.128, 0.03, 0.006, 0.01), tube(dark, [[0, 0.085, -0.14, 0.05, 0.005], [0, 0.07, -0.175, 0.04, 0.005]], { sides: 8 }))
   else {

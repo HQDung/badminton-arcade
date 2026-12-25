@@ -5,6 +5,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { expect, it, vi } from 'vitest'
 import { makeAthlete } from './athlete'
+import { changeGender, defaults, type Appearance } from './characterAppearance'
 import { judge, makeFeeds } from './games/badminton/gameplay/game'
 import { makeGeometry, vector } from './geometry'
 import { rallyContact, receiveX } from './games/badminton/gameplay/rally'
@@ -112,4 +113,57 @@ it('gives each trouser leg to its own bones, so a long step cannot stretch it ou
     })
   }
   expect(onLegs).toBeGreaterThan(300)
+})
+
+it('hangs every outfit and both builds on the same joints: the racket still meets the shuttle and the shoes stay on the ground', async () => {
+  const engine = new NullEngine()
+  try {
+    const bytes = await readFile(new URL('./assets/court/people/tun.glb', import.meta.url))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(bytes))))
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    const receiver = new TransformNode('receiver', scene)
+    const athlete = makeAthlete(scene, makeGeometry(scene), receiver, true)
+    await loadTun(scene, athlete, () => {})
+    const headAt = () => { athlete.walk(0, false); return scene.getTransformNodeByName('head')!.computeWorldMatrix(true).getTranslation().y }
+    const base = headAt(), feed = makeFeeds(428)[0], face = Vector3.Zero(), normal = vector(0.24, 0.05, -1).normalize()
+    const dressed: Appearance = { ...defaults, original: false }
+    const looks: Appearance[] = [{ ...defaults, build: 'tall' }, dressed, { ...dressed, build: 'tall' }, { ...changeGender(dressed, 'female'), dress: 'sports-dress' }]
+    for (const look of looks) {
+      athlete.setAppearance(look)
+      const rise = headAt() - base
+      if (look.build === 'tall') expect(rise).toBeGreaterThan(0.2)
+      else expect(rise).toBeCloseTo(0)
+      expect(scene.getTransformNodeByName('bone_footL')!.computeWorldMatrix(true).getTranslation().y).toBeCloseTo(0.08, 1)
+      const outfit = scene.getMeshByName('cosmetic body')
+      expect(outfit !== null).toBe(!look.original)
+      if (outfit) {
+        expect(outfit.skeleton).toBe(scene.skeletons[0])
+        // Every triangle faces the way its normals point, or the piece shows its dark inside.
+        const at = outfit.getVerticesData('position')!, out = outfit.getVerticesData('normal')!, corners = outfit.getIndices()!
+        let inside = 0
+        for (let i = 0; i < corners.length; i += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => Vector3.FromArray(at, corners[i + k] * 3)), n = Vector3.FromArray(out, corners[i] * 3)
+          const plane = Vector3.Cross(c.subtract(a), b.subtract(a))
+          if (plane.length() > 1e-9 && Vector3.Dot(plane.normalize(), n) < -0.5) inside++
+        }
+        expect(inside / (corners.length / 3)).toBeLessThan(0.02)
+        const weights = outfit.getVerticesData('matricesWeights')!
+        for (let i = 0; i < weights.length; i += 4) expect(weights[i] + weights[i + 1]).toBeCloseTo(1)
+      }
+      for (const zone of [-1, 0, 1] as const) {
+        receiver.position.x = receiveX(zone)
+        const { x, y, z } = rallyContact(zone, 0)
+        athlete.pose(0, judge(feed, feed.contact, 'right'), 0, { cork: vector(x - receiver.position.x, y, z), normal, age: 0 })
+        athlete.racketHead(face)
+        expect(Vector3.Distance(face, vector(x, y, z))).toBeLessThan(0.05)
+      }
+    }
+    athlete.setAppearance(defaults)
+    expect(headAt()).toBeCloseTo(base)
+    expect(scene.getMeshByName('cosmetic body')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+    engine.dispose()
+  }
 })

@@ -5,7 +5,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import type { makeAthlete } from './athlete'
 import { flatTone } from './flatTone'
 import type { TunArm, TunLeg } from './tunPose.hot'
-import type { TunSkin } from './tunSkin.hot'
+import { drawnLeg, type TunSkin } from './tunSkin.hot'
 import tunUrl from './assets/court/people/tun.glb?url&no-inline'
 import { loadGlb } from './loadGlb'
 
@@ -64,7 +64,7 @@ function readRig(asset: AssetContainer): TunRig {
   const skin: TunSkin = {
     root: node('tun_skin'), mesh, bones: names.map(name => node(`bone_${name}`)),
     joints: [node('pelvis'), node('torso'), offArm, offLower, arm.upper, arm.lower, legL.leg, legR.leg],
-    chain: [], shoes: [],
+    chain: [], shoes: [], leg: drawnLeg,
   }
   return { body, head, eyes, offArm, offLower, skin, arm, legs: [legL, legR], setMood }
 }

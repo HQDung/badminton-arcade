@@ -29,17 +29,18 @@ export const eyeSpot = { x: 0.098, y: 0.004, z: 0.222 }
 
 /** A head round (0, 0, 0): its middle. A square block 0.46 wide, 0.5 tall with the hair. */
 export function headPieces({ skin = '#e8b98f', hair = '#3a2a22', style = 'short', far }: Partial<PersonLook>): Piece[] {
-  const cut = cutOf(far), light = shade(hair, 1.2), face = (y: number) => -rowAt(skull, y)[2] / 2
+  const cut = cutOf(far), light = hair, face = (y: number) => -rowAt(skull, y)[2] / 2
   const mark = (hex: string, x: number, y: number, w: number, h: number, lift = 0.003, roll = 0): Piece => tile(hex, [x, y, face(y) - lift], w, h, 0.5, { roll })
   const pieces: Piece[] = [solid(skin, cut, skull, cut.head, [0.045, 0.03])]
-  const crown = (w: number, low = 0.095) => solid(hair, cut, [[low, w, w - 0.032], [0.2, w + 0.004, w - 0.028], [0.284, w - 0.03, w - 0.06]], cut.head, [0.012, 0.045])
+  // It has the round corners of the hair under it, so the two run into each other at the back and the sides.
+  const crown = (w: number, back = 0.236, low = 0.095) => solid(hair, cut, [[low, w, back + 0.234, 0, back / 2 - 0.117], [0.2, w, back + 0.234, 0, back / 2 - 0.117], [0.284, w - 0.03, back + 0.2, 0, back / 2 - 0.117]], 0.03, [0.003, 0.045])
   /** The side view of the hair under the crown, drawn across the whole head. */
   const mass = (points: readonly (readonly [number, number])[], w: number) => across(hair, cut, points, w, 0.04, 0.016, [0.13, 0.05])
   if (style === 'thin') pieces.push(across(hair, cut, [[0.0, 0.1], [0.232, 0.1], [0.232, -0.14], [0.13, -0.14], [0.06, -0.02], [0.0, 0.0]], 0.494, 0.035, 0.016, [0.14, 0.02]))
   else if (style === 'bob' || style === 'long') {
     const low = style === 'bob' ? -0.235 : -0.42
-    pieces.push(mass(style === 'bob' ? [[-0.09, 0.2], [0.24, 0.2], [0.25, -0.17], [0.2, low], [0.02, low], [-0.09, -0.21], [-0.12, -0.03]] : [[-0.09, 0.2], [0.24, 0.2], [0.265, -0.2], [0.24, low], [0.1, low], [0.05, -0.2], [-0.02, -0.12], [-0.12, -0.03]], 0.524), crown(0.518))
-  } else pieces.push(mass([[-0.09, 0.125], [0.236, 0.125], [0.236, -0.15], [0.205, -0.2], [0.09, -0.2], [0.045, -0.06], [-0.06, -0.012]], 0.496), crown(0.5))
+    pieces.push(mass(style === 'bob' ? [[-0.09, 0.2], [0.24, 0.2], [0.25, -0.17], [0.2, low], [0.02, low], [-0.09, -0.21], [-0.12, -0.03]] : [[-0.09, 0.2], [0.24, 0.2], [0.265, -0.2], [0.24, low], [0.1, low], [0.05, -0.2], [-0.02, -0.12], [-0.12, -0.03]], 0.524), crown(0.524, 0.24))
+  } else pieces.push(mass([[-0.09, 0.125], [0.236, 0.125], [0.236, -0.15], [0.205, -0.2], [0.09, -0.2], [0.045, -0.06], [-0.06, -0.012]], 0.496), crown(0.496))
   if (style === 'bun') pieces.push(block(hair, cut, [0, 0.335, 0.075], [0.2, 0.15, 0.19], 0.032), ...(far ? [] : [block(shade(hair, 0.8), cut, [0, 0.283, 0.075], [0.15, 0.03, 0.14], 0.01)]))
   // The fringe: broad straight locks, or a few swept to one side.
   if (style !== 'thin' && !far) pieces.push(...(style === 'bob' || style === 'long'
@@ -64,13 +65,13 @@ type Spot = readonly [x: number, y: number, z: number]
 export function armPieces({ shirt, skin = '#e8b98f', far }: PersonLook, side: 1 | -1, out = 0.13, bend = 0.12, longSleeve = false): Piece[] {
   const cut = cutOf(far), elbow: Spot = [side * Math.sin(out) * 0.27, -Math.cos(out) * 0.27, 0]
   const hand: Spot = [elbow[0] + side * 0.02, elbow[1] - Math.cos(bend) * 0.24, Math.sin(bend) * 0.24]
-  /** 0 is the shoulder, 1 the elbow, 2 the wrist. */
-  const at = (t: number): Spot => t < 1 ? [elbow[0] * t, elbow[1] * t, 0] : [elbow[0] + (hand[0] - elbow[0]) * (t - 1), elbow[1] + (hand[1] - elbow[1]) * (t - 1), hand[2] * (t - 1)]
+  /** 0 is the shoulder, 1 the elbow, 2 the wrist; before 0 it runs into the shirt. */
+  const at = (t: number): Spot => t < 0 ? [side * t * 0.42, elbow[1] * t, 0] : t < 1 ? [elbow[0] * t, elbow[1] * t, 0] : [elbow[0] + (hand[0] - elbow[0]) * (t - 1), elbow[1] + (hand[1] - elbow[1]) * (t - 1), hand[2] * (t - 1)]
   const limb = (hex: string, rows: readonly (readonly [t: number, w: number, d: number])[]) => tuft(hex, cut, rows.map(([t, w, d]) => [...at(t), w, d] as const))
   const end = longSleeve ? 1.85 : 0.74
   return [
     limb(skin, [[0.4, 0.104, 0.108], [1, 0.11, 0.114], [1.8, 0.112, 0.116], [1.9, 0.124, 0.13], [2.3, 0.118, 0.124]]),
-    limb(shirt, longSleeve ? [[-0.1, 0.13, 0.15], [0.12, 0.15, 0.16], [1, 0.146, 0.152], [end, 0.14, 0.146]] : [[-0.1, 0.13, 0.15], [0.12, 0.15, 0.16], [end, 0.152, 0.16]]),
+    limb(shirt, longSleeve ? [[-0.2, 0.1, 0.12], [0.02, 0.134, 0.15], [0.24, 0.15, 0.16], [1, 0.146, 0.152], [end, 0.14, 0.146]] : [[-0.2, 0.1, 0.12], [0.02, 0.134, 0.15], [0.24, 0.15, 0.16], [end, 0.152, 0.16]]),
     ...(far ? [] : [limb(shade(shirt, 0.82), [[end - 0.1, 0.158, 0.166], [end + 0.03, 0.158, 0.166]]), block(skin, cut, [at(2.05)[0] - side * 0.052, at(2.05)[1], at(2.05)[2] + 0.045], [0.034, 0.066, 0.04], 0.008, [-0.4, 0, 0])]),
   ]
 }

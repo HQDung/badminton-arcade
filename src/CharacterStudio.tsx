@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import {
-  allowsHairAccessory, availableStyles, changeGender, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
+  allowsHairAccessory, availableStyles, builds, changeGender, customLook, selectClothingStyle, colorPalettes, defaults, genders, randomAppearance, styleId,
   type Appearance, type ColorField, type Gender, type StyleField, type ToggleField,
 } from './characterAppearance'
-import { thumbnails } from './characterThumbnails'
+import { thumbnails, thumbnailSheet } from './characterThumbnails'
+import stylesUrl from './assets/studio/styles.webp'
 import type { mountCharacterPreview } from './characterPreview'
 import type { Copy } from './i18n'
 import { CloseIcon } from './icons'
@@ -72,7 +73,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
   function edit<K extends keyof Appearance>(field: K, value: Appearance[K]) {
     setDraft(current => {
-      const next = { ...current, original: false, [field]: value }
+      const next = { ...customLook(current), [field]: value }
       return field === 'hair' || field === 'headwear' ? clearIncompatibleDraftAccessory(next) : next
     })
   }
@@ -99,7 +100,8 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
                 setDraft(current => selectClothingStyle(current, field, id))
               } else edit(field, id)
             }}>
-            <span className="studio-thumbnail" aria-hidden="true"><i style={{ boxShadow: thumbnails[field][id] }} /></span>
+            <span className="studio-thumbnail" aria-hidden="true"
+              style={{ backgroundImage: `url(${stylesUrl})`, backgroundPosition: thumbnails[field][id], backgroundSize: thumbnailSheet }} />
             {name}
           </button>
         })}
@@ -192,6 +194,10 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
               onClick={() => setDraft(current => changeGender(current, gender))}>{text.studio.genderNames[gender]}</button>
           })}
         </div></Group>
+        <Group label={text.studio.build}><div className="studio-choices">
+          {builds.map(build => <button type="button" key={build} aria-pressed={draft.build === build}
+            onClick={() => setDraft(current => ({ ...current, build }))}>{text.studio.buildNames[build]}</button>)}
+        </div></Group>
         <h3>{text.studio.categories[category]}</h3>
         {category === 'Face' && <>
           {style('eyes', text.studio.eyes)}
@@ -224,7 +230,7 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
 
     <footer className="studio-footer">
       <div>
-        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender))}>{text.studio.randomize}</button>
+        <button type="button" onClick={() => setDraft(randomAppearance(Math.random, draft.gender, draft.build))}>{text.studio.randomize}</button>
         <button type="button" onClick={() => setDraft(defaults)}>{text.studio.reset}</button>
       </div>
       <div>

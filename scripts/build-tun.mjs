@@ -10,7 +10,7 @@ import { blend, block, caps, cut, grow, lean, smin } from './square-solid.mjs'
 
 // Surfaces are meshed finely, then thinned while they stay within this many metres.
 const SLACK = .004
-const tone = { skin: [.871, .521, .292], teal: [.023, .366, .451], navy: [.03, .046, .1], white: [.95, .88, .77], lime: [.479, .745, .068], sole: [.69, .6, .51], nose: [.7, .37, .2], cuff: [.016, .25, .31], hair: [.085, .036, .02], hairLight: [.127, .054, .03], hairDeep: [.061, .026, .014],
+const tone = { skin: [.871, .521, .292], teal: [.023, .366, .451], navy: [.03, .046, .1], white: [.95, .88, .77], lime: [.479, .745, .068], sole: [.69, .6, .51], nose: [.7, .37, .2], cuff: [.016, .25, .31], hair: [.085, .036, .02], hairDeep: [.061, .026, .014],
   red: [.807, .087, .042], blush: [.88, .27, .2], ink: [.018, .014, .03], gleam: [1, 1, 1], lip: [.2, .045, .035], quill: [.9, .72, .5], plume: [.75, .4, .16], fire: [1, .42, .03] }
 
 // ---- Rig: the joint names the game looks for ----
@@ -59,17 +59,18 @@ const headF = block([0, 1.232, 0], [.462, .43, .43], { low: .93, high: .97, worn
 const ears = blend(.004, ...[-1, 1].map(s => block([s * .236, 1.185, .012], [.05, .092, .076], { worn: .3 })))
 const faceF = blend(.004, headF, ears)
 const sleeve = s => cut(.004, caps(along(s, -.03), along(s, .24), .074, .077), (x, y) => { const d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] - .165 })
-const shirtF = cut(.004, blend(.05, block([0, .685, 0], [.392, .43, .272], { high: .86, worn: .24 }), sleeve(1), sleeve(-1)), (_x, y) => .5 - y)
+// The chest is one stiff block and each sleeve a block of its own that turns inside it: a raised arm never dents the shirt.
+const shirtF = cut(.004, block([0, .685, 0], [.392, .43, .272], { high: .86, worn: .24 }), (_x, y) => .5 - y)
 const hipsF = cut(.004, block([0, .478, 0], [.352, .176, .238], { worn: .24 }), (_x, y) => y - .56)
 // Each leg is one block that turns whole about its hip, its round top always inside the hips: a long step never pulls it out of shape.
-const legF = s => cut(.004, caps([s * .087, .425, 0], [s * .087, .06, 0], .08, .076), (_x, y) => .12 - y)
+const legF = s => cut(.004, caps([s * .087, .41, 0], [s * .087, .06, 0], .08, .076), (_x, y) => .12 - y)
 const armF = s => blend(.016, caps(along(s, .1), along(s, .27), .05, .052), caps(along(s, .27), along(s, .335), .059, .057), caps(along(s, .285, -.05), along(s, .32, -.066), .02, .018))
 const shoeF = s => blend(.01, block([s * .084, .07, -.045], [.166, .1, .278], { high: .9, worn: .3 }), block([s * .084, .11, .02], [.14, .07, .14], { worn: .24 }))
 
 const armT = (x, y) => { const s = x < 0 ? -1 : 1, d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] }
 const upperWeights = (x, y) => {
-  const t = armT(x, y), o = x < 0 ? 2 : 4, side = (Math.abs(x) - SX) * Math.cos(A) + (y - SY) * Math.sin(A), arm = step(-.045, .05, t) * step(-.1, -.045, side), fore = step(UP - .045, UP + .045, t), tor = step(.46, .56, y)
-  return [[1, (1 - arm) * tor], [0, (1 - arm) * (1 - tor)], [o, arm * (1 - fore)], [o + 1, arm * fore]]
+  const t = armT(x, y), o = x < 0 ? 2 : 4, arm = step(-.045, .05, t), fore = step(UP - .045, UP + .045, t)
+  return [[1, 1 - arm], [o, arm * (1 - fore)], [o + 1, arm * fore]]
 }
 // Under the shirt the hips turn with the chest, so the waist never breaks through the hem.
 const hipWeights = (_x, y) => { const chest = step(.42, .485, y); return [[0, 1 - chest], [1, chest]] }
@@ -78,7 +79,9 @@ const legWeights = (x, y) => {
   return [[o, 1 - knee], [o + 1, knee]]
 }
 const fit = (f, lo, hi, cell, color, weigh, slack = SLACK) => add('body', lean(f, lo, hi, cell, slack), color, weigh)
-fit(shirtF, [-.38, .49, -.15], [.38, .93, .15], .0115, 'teal', upperWeights)
+const trunk = () => [[1, 1]]
+fit(shirtF, [-.22, .49, -.15], [.22, .93, .15], .0115, 'teal', trunk)
+for (const s of [-1, 1]) fit(sleeve(s), s < 0 ? [-.38, .6, -.1] : [.05, .6, -.1], s < 0 ? [-.05, .95, .1] : [.38, .95, .1], .0105, 'teal', upperWeights, .003)
 fit(hipsF, [-.19, .37, -.14], [.19, .58, .14], .0115, 'navy', hipWeights, .003)
 for (const s of [-1, 1]) fit(legF(s), [s * .087 - .1, .1, -.1], [s * .087 + .1, .5, .1], .0105, 'navy', legWeights, .003)
 for (const s of [-1, 1]) {
@@ -89,15 +92,14 @@ for (const s of [-1, 1]) {
   for (const z of [-.055, -.09]) fit(block([s * .084, .121 + (z + .055) * .1, z], [.082, .01, .016], { worn: .3 }), [s * .084 - .05, .11, z - .012], [s * .084 + .05, .13, z + .012], .004, 'quill', foot, .002)
   fit(block([s * .084, .024, -.045], [.18, .034, .292], { worn: .3 }), [s * .084 - .1, 0, -.2], [s * .084 + .1, .05, .11], .0085, 'sole', foot)
 }
-const trunk = () => [[1, 1]]
 fit(block([0, .95, 0], [.165, .2, .15], { worn: .2 }), [-.1, .83, -.09], [.1, 1.07, .09], .012, 'skin', trunk)
 fit(block([0, .902, 0], [.222, .036, .196], { high: .92, worn: .3 }), [-.13, .87, -.12], [.13, .93, .12], .008, 'white', trunk)
-fit(cut(.003, grow(shirtF, .0095), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', upperWeights)
+fit(cut(.003, grow(shirtF, .0095), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', trunk)
 for (const s of [-1, 1]) fit(cut(.003, grow(sleeve(s), .005), (x, y) => { const d = dirOf(s); return Math.abs((x - s * SX) * d[0] + (y - SY) * d[1] - .152) - .013 }), s < 0 ? [-.37, .6, -.1] : [.17, .6, -.1], s < 0 ? [-.17, .83, .1] : [.37, .83, .1], .0075, 'cuff', upperWeights)
 // The number seven on the back and the club's two bars, small, on the heart.
 const seven = blend(.002, caps([-.062, .785, 0], [.066, .785, 0], .02), caps([.052, .78, 0], [.012, .655, 0], .02))
-fit(cut(.003, grow(shirtF, .005), (x, y) => seven(x, y, 0), (_x, _y, z) => .03 - z), [-.1, .62, .03], [.1, .83, .16], .0055, 'white', upperWeights, .003)
-const bar = (x, y, w, h) => fit(cut(.002, grow(shirtF, .005), (px, py) => Math.max(Math.abs(px - x) - w / 2, Math.abs(py - y) - h / 2), (_x, _y, z) => z + .03), [x - w / 2 - .02, y - h / 2 - .02, -.16], [x + w / 2 + .02, y + h / 2 + .02, -.02], .006, 'white', upperWeights, .003)
+fit(cut(.003, grow(shirtF, .005), (x, y) => seven(x, y, 0), (_x, _y, z) => .03 - z), [-.1, .62, .03], [.1, .83, .16], .0055, 'white', trunk, .003)
+const bar = (x, y, w, h) => fit(cut(.002, grow(shirtF, .005), (px, py) => Math.max(Math.abs(px - x) - w / 2, Math.abs(py - y) - h / 2), (_x, _y, z) => z + .03), [x - w / 2 - .02, y - h / 2 - .02, -.16], [x + w / 2 + .02, y + h / 2 + .02, -.02], .006, 'white', trunk, .003)
 bar(.085, .785, .078, .024); bar(.066, .75, .042, .024)
 
 const HY = 1.03
@@ -114,7 +116,7 @@ for (const s of [-1, 1]) onHead(block([s * .206, 1.272, -.212], [.056, .13, .03]
 const worn = ({ shape: { positions, normals, indices } }, color) => add(head, { positions: positions.map((v, i) => v + (i % 3 === 1 ? 1.203 - HY : 0)), normals, indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, color)
 const swept = (x, z, lift, reach, w, color) => worn(tuft('', cuts.block, [[x + .12, .2, z + .02, w * .75, .05], [x + .075, .258 + lift * .6, z, w * .95, .07], [x, .272 + lift, z - .02, w, .075], [x - reach * .6, .256 + lift * .8, z - .05, w * .9, .07], [x - reach, .2 + lift * .4, z - .065, w * .55, .045]]), color)
 worn(solid('', cuts.block, [[.095, .5, .468], [.2, .504, .472], [.284, .47, .44]], cuts.block.head, [.012, .045]), 'hair')
-swept(.1, -.13, .014, .17, .13, 'hair'); swept(0, -.165, .004, .2, .11, 'hairLight'); swept(.13, .03, .026, .2, .17, 'hair'); swept(.02, .12, .012, .2, .15, 'hairDeep')
+swept(.1, -.13, .014, .17, .13, 'hair'); swept(0, -.165, .004, .2, .11, 'hair'); swept(.13, .03, .026, .2, .17, 'hair'); swept(.02, .12, .012, .2, .15, 'hairDeep')
 const band = node('headband', [0, 0, 0], head)
 const bandF = block([0, 1.338, .003], [.522, .064, .49], { worn: .4 })
 // Tied a little askew.
