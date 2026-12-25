@@ -110,6 +110,9 @@ export const pacing = {
   fresh: 35,
   // Scratches after which a predator has had its fun.
   enough: 2,
+  // Once in each quiet while, that long into it, one predator goes for the car all for show:
+  // it bites and claws so many times, but the car takes no harm and drives on as before.
+  show: 7, bites: 5, breath: 5,
   // As many run along beside a car at once, and the pause until the next do.
   racers: 2, raceRest: 14,
 } as const

@@ -71,7 +71,8 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 ### Safari Pace (`pacing` in `src/safariKinds.ts`)
 - **One hunt at a time:** one predator, or one pride of lions. It leaves after about two scratches, and the next hunt waits 26 to 38 seconds.
 - **Calm at the gate:** no hunt for 25 seconds after coming in and nobody races the car for 15. At most two animals run beside a car at once; the others graze and only step out of its way.
-- **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one gets 35 seconds of peace.
+- **One hunt for show in each quiet while:** about 7 seconds in, a single predator goes for the car with every sound and gesture. The car takes no scratch, no push, no spin, no snow and no slowing down (`mock`; `stepSafari` puts the car back as it was). Never on foot.
+- **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one takes no harm for 35 seconds.
 - **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
 - The two round buttons for changing cars carry no key letters; the Y and X keys still work.
 

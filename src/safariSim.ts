@@ -75,6 +75,9 @@ export type Safari = {
   pride: boolean
   racers: number
   toll: number
+  // The hunt that is on is only for show, and how long until the one of this quiet while.
+  mock: boolean
+  showIn: number
   // Until the next gentle animal comes over by itself.
   callIn: number
   time: number
@@ -102,7 +105,7 @@ export function makeSafari(seed = 11): Safari {
 // The same, with a pause after each kind of animal.
 export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, callIn: 3,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, mock: false, showIn: Infinity, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
     bag: emptyBag(), worn: true,
@@ -348,6 +351,7 @@ function changeCar(safari: Safari, into: CarState) {
   Object.assign(visitor, { x: into.x, y: into.y, z: into.z, yaw: into.yaw })
   // A real way out: the predators stay and sniff at the car left behind, and the new one gets a head start.
   safari.truce = pacing.fresh
+  safari.showIn = pacing.show
   for (const a of safari.animals) {
     if (a.mode !== 'hunt') continue
     const d = Math.hypot(a.x - from.x, a.z - from.z) || 1

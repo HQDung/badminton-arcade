@@ -596,7 +596,7 @@ describe('another car on the way', () => {
     expect(asked).toBe(false)
   })
 
-  it('leaves the predators behind with the old car, and gives the new one a head start', () => {
+  it('leaves the predators behind with the old car, and nothing harms the new one for a while', () => {
     const { safari, animal } = meet('sutu', 'jeep', 5)
     const old = safari.own!
     old.scars = 5
@@ -612,8 +612,8 @@ describe('another car on the way', () => {
     expect(animal.mode).not.toBe('hunt')
     // Even standing still right there.
     safari.drive.auto = false
-    run(safari, pacing.fresh - 2, () => expect(safari.visitor.hunted).toBe(false))
-    expect(other.scars).toBe(0)
+    run(safari, pacing.show - 1, () => expect(safari.visitor.hunted).toBe(false))
+    run(safari, pacing.fresh - pacing.show - 1, () => expect(other.scars).toBe(0))
   })
 
   it('stays in the car on no, and when the visitor steers away after a yes', () => {
@@ -663,7 +663,7 @@ describe('the pace of a trip', () => {
     run(safari, 170, () => {
       if (inside < 0 && safari.visitor.x < safariGateX) inside = safari.time
       if (inside < 0) return
-      const { hunted } = safari.visitor
+      const hunted = safari.visitor.hunted && !safari.mock
       const hunters = safari.animals.filter((a) => a.kind.fierce && (a.mode === 'hunt' || a.mode === 'ride'))
       expect(hunters.length).toBeLessThanOrEqual(hunters.every(({ id }) => id === 'sutu') ? 3 : 1)
       if (hunted && !before) {
@@ -682,6 +682,51 @@ describe('the pace of a trip', () => {
     expect(meetings, 'still an adventure').toBeGreaterThan(1)
     expect(rest).toBeGreaterThan(pacing.peace - 1)
   }, 30000)
+})
+describe('a hunt for show in a quiet while', () => {
+  it('has every predator go for the car, which takes no harm and drives on as if alone', () => {
+    for (const id of animalIds.filter((name) => animalKinds[name].fierce)) {
+      const trip = (alone: boolean) => {
+        const { safari, animal } = meet(id, 'jeep', 6)
+        Object.assign(safari, { truce: 60, showIn: 0 })
+        if (alone) safari.animals = []
+        const car = safari.own!
+        car.scars = 3
+        let shows = 0, before = false
+        run(safari, 25, () => {
+          if (safari.visitor.hunted && !before) shows++
+          before = safari.visitor.hunted
+          if (before) expect(safari.mock, id).toBe(true)
+          expect([car.scars, car.grip, car.whirl, car.frost, car.pushX, car.pushZ], id).toEqual([3, 1, 0, 0, 0, 0])
+        })
+        return { shows, animal, x: car.x, z: car.z }
+      }
+      const [show, alone] = [trip(false), trip(true)]
+      expect(show.shows, id).toBe(1)
+      expect(show.animal.mode, id).not.toBe('hunt')
+      expect([show.x, show.z], id).toEqual([alone.x, alone.z])
+    }
+  })
+
+  it('bites and claws beside a car at full speed', () => {
+    const { safari, animal } = meet('sutu', 'jeep', 5)
+    Object.assign(safari, { truce: 60, showIn: 0 })
+    let scratches = 0
+    safari.sound = (name) => { if (name === 'scratch') scratches++ }
+    let fastest = 0
+    safari.own!.speed = 9
+    safari.drive.auto = true
+    run(safari, 12, () => { if (animal.claw > 0 && Math.hypot(animal.x - safari.own!.x, animal.z - safari.own!.z) < 3.2) fastest = Math.max(fastest, safari.own!.speed) })
+    expect(scratches).toBeGreaterThan(2)
+    expect(fastest).toBeGreaterThan(5)
+    expect(safari.own!.scars).toBe(0)
+  })
+
+  it('leaves someone on foot in peace', () => {
+    const { safari } = meet('sutu', 'foot', 5)
+    Object.assign(safari, { truce: 60, showIn: 0 })
+    run(safari, 10, () => expect(safari.visitor.hunted || safari.visitor.inAir).toBe(false))
+  })
 })
 describe('a way of its own for every predator', () => {
   const hunt = (id: Safari['animals'][number]['id'], ride: RideId, gap: number) => {
