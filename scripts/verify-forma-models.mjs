@@ -1,3 +1,4 @@
+import { verifyGoku } from './verify-goku.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -162,6 +163,7 @@ async function inspectConcert(path, spec, name) {
 }
 
 try {
+  await verifyGoku(assets)
   for (const name of models) {
     const spec = JSON.parse(await readFile(join(repoAssets, name + '.json'), 'utf8'))
     if (name.startsWith('concert/')) {

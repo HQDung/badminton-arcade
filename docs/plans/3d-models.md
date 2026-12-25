@@ -9,11 +9,11 @@ If evidence is incomplete or the owner requests changes, keep review pending. Pr
 
 ## Proposed models
 
-- [Goku](#goku) — Base and Super Saiyan, one shared rig. First proposal; other subjects remain open.
+Other subjects remain open.
 
 ## Approved models
 
-None. Move a proposal here only after visual approval, with a link to its approved revision and decision. Keep earlier reviews for comparison.
+- [Goku R1](#goku) — Base and Super Saiyan, one shared rig. Static model approved by the owner in chat: “duyệt R1”. Animation may use this exact model revision; any visible model change reopens review.
 
 ## Proposal template
 
@@ -30,9 +30,9 @@ Copy this block for each subject. Add one review record per revision, not one ap
 
 ## Goku
 
-**Concept decision:** Pending separate confirmation for static modeling. The approved workflow does not record a visual decision.
+**Concept decision:** Owner approved static modeling of Base and Super Saiyan in chat: “Tôi duyệt concept Goku Base và Super Saiyan để bắt đầu dựng model tĩnh”. This is not approval of a model revision.
 
-**Reference:** Owner-supplied sprite sheet and portrait described in the proposal. The sheet is unavailable in this checkout. Sheet title, artist, sprite and portrait credits, and any usage notice are unverified. Transcribe the original credit lines here from the supplied sheet; do not commit the image. Confirm adaptation and distribution rights separately before sharing any adapted files. Credit alone is not permission.
+**Reference:** Owner supplied the Goku / Ultimate LSW sheet and portrait in chat for private visual reference. The image is not in Git. The sheet does not establish redistribution rights for the adaptation; keep the preview private.
 
 ### Static design and viewer
 
@@ -44,23 +44,30 @@ Lazy-load the studio only for `?preview=goku`. Provide 360° drag, zoom, reset v
 
 ### Goku review record
 
-- **Revision / GLB identifier:** Not built.
-- **Rotatable preview / load evidence:** Not available. Verify the exported GLB loads and its mapped meshes are visible, not just that a request succeeded. Fallback captures are invalid.
-- **Owner decision / date:** Pending; no revision approved for animation.
-- **Findings / requested changes:** Not assessed. Compare proportions, face, hair silhouettes, costume colors, joint gaps and clipping against the sheet in both forms.
+- **Revision / GLB identifier:** R1, SHA-256 `5264190c48ca169409fbb514a7e2822dc1f4768b78cd1a821290ade5e559cf95`. See [asset notes](../ASSETS.md#goku-r1).
+- **Rotatable preview / load evidence:** Open `goku.html` on the private preview. The browser fetched the matching GLB and drew both forms with `data-source="glb"` after joint validation. Blocking the request separately produced the fallback badge and procedural geometry. Normal startup requested no viewer JS, CSS or Goku GLB.
+- **Owner decision / date:** Owner approved R1 in chat on 2026-12-25 (“duyệt R1”). Animation uses this exact revision; any visible model change reopens review.
+- **Findings / requested changes:** Approved with the observed details: compact chibi proportions with a large head; teal eyes appear only in Super Saiyan; the orange shoulder caps overlap the blue sleeves in front and back views; a collar flap projects slightly in the side view; the Base fringe covers the upper eyelids from the front. No open joint gaps or clipping seen.
 
 Capture at **390 × 844** with the full silhouette visible. Use the same camera distance, target, elevation, lighting and stance for every pair. Record links to all eight captures below and show them to the owner with the rotatable preview.
 
 | Form | Front (0°) | Three-quarter (45°) | Side (90°) | Back (180°) |
 | --- | --- | --- | --- | --- |
-| Base | Pending | Pending | Pending | Pending |
-| Super Saiyan | Pending | Pending | Pending | Pending |
+| Base | `r1-final-base-front-2.jpg` | `r1-final-base-quarter-2.jpg` | `r1-final-base-side.jpg` | `r1-final-base-back.jpg` |
+| Super Saiyan | `r1-final-gold-front.jpg` | `r1-final-gold-quarter.jpg` | `r1-final-gold-side.jpg` | `r1-final-gold-back.jpg` |
 
-**Stop here until the owner explicitly approves this revision in chat.**
+The captures are in the chat's private scratchpad, `/scratchpad/screenshots/`, and are not in Git.
 
-### Motion specification — only after model approval
+**Stop here until the owner explicitly approves this revision in chat.** R1 was approved by the owner in chat; the animation above is implemented only in the private preview. Any later visible model change requires repeating the static review.
 
-Begin in a looping bent-knee idle. On Transform, crouch and pull both fists toward the hips for 1.2 s, rise into a gold aura for 0.4 s, switch hair and eyes together at the peak (1.6 s), then settle for 0.6 s into golden idle (2.2 s). Keep both feet planted. Provide play/pause, replay, reset and reduced motion. Drive the pose from deterministic elapsed time with allocation-free per-frame work in `*.hot.ts`.
+### Motion implementation record — after R1 approval
+
+The approved GLB stays unchanged: R1, 851,744 bytes, 7,336 triangles, 19 rigid joints, SHA-256 `5264190c48ca169409fbb514a7e2822dc1f4768b78cd1a821290ade5e559cf95`. Animation only rotates the existing joint pivots and translates the pelvis; arm scaling is never changed. A two-bone leg solve keeps both boot pivots at `(±0.26, 0.18, 0)` and boot world rotation at zero, so the soles stay planted. The gold aura is a separate procedural studio effect, not part of the GLB and not gameplay.
+
+- **Deterministic timeline** (`src/gokuPose.ts`, `src/gokuPlayback.ts`): looping bent-knee idle; **Transform** = 0–1.2 s crouch with fists drawn toward the hips, 1.2–1.6 s rise with gold aura, hair and eyes switch at exactly 1.6 s, 1.6–2.2 s settle into golden idle; the 2.4 s idle loop continues after 2.2 s. Reset returns to Base idle; Replay restarts Transform from Base. Per-frame pose and aura work is allocation-free in `src/goku.hot.ts` (`src/hot.test.ts` passes).
+- **Controls and localization:** Transform, Play/Pause, Replay, Reset, Base / Super Saiyan idle selection, view angles, zoom, Reset view and Reduce motion. English and Vietnamese copy live in `src/i18n.ts` and `src/i18n.vi.ts`. Reduce motion freezes idle bob/sway and aura flicker while keeping the user-triggered transform.
+- **Automated checks:** After the final code edit, preview build lifecycle ran `npm test` and `node scripts/verify-forma-models.mjs` successfully, followed by `tsc --noEmit && vite build`; output reported build success with no failing test or Forma verification lines. `git diff --check` could not be run without a shell; changed Goku files were checked for conflict markers and trailing whitespace.
+- **Rendered evidence (manual rAF stepping in a same-origin harness because the app browser was in background):** actual WebGL frames were rendered and saved in `/scratchpad/screenshots/`: `r1-animation-base-idle-paused.jpg` (Base idle paused), `r1-animation-crouch-at-0-6s.jpg` (crouch, hash `4193319864`), `r1-animation-rise-with-gold-aura-at-1-4s.jpg` (rise), `r1-animation-peak-1-6s-first-super-saiyan-frame-full-aura.jpg` (first Super Saiyan frame + full aura), `r1-animation-settle-at-1-9s-aura-fading.jpg`, `r1-animation-golden-idle-at-3-1s-aura-gone.jpg`, `r1-animation-after-reset-back-to-base-idle.jpg` (Reset returns to Base). Pause held the canvas hash `3182948412` across 20 frames; Play changed it to `3271920741`; Reduce motion held `114828301` across 20 frames. No console errors, `gl.getError() === 0`, status `data-source="glb"`, GLB chunk name `goku-CvyspTgG.glb`. Layout DOM check at 390×844, 360×640 and 844×390 reported no overflow and no clipped buttons. Real-device `requestAnimationFrame` p95 could not be sampled because the browser remained in static background mode; frames were advanced manually, so no real-device frame-time claim is made.
 
 ## Verification and handoff
 

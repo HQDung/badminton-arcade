@@ -278,6 +278,14 @@ export const vi: Copy = {
     frightsSoft: 'Nhẹ',
   },
 
+  goku: {
+    title: 'Goku', label: 'Duyệt mô hình', base: 'Thường', gold: 'Super Saiyan',
+    turn: 'Kéo để xoay', quarter: 'Góc ¾', side: 'Ngang', reset: 'Đặt lại góc',
+    glb: 'GLB', fallback: 'Bản dự phòng · lỗi GLB', approved: 'Đã duyệt R1',
+    controlsAria: 'Điều khiển hoạt cảnh', transform: 'Biến hình', play: 'Phát', pause: 'Tạm dừng',
+    replay: 'Phát lại', resetPose: 'Đặt lại', reduced: 'Giảm chuyển động',
+  },
+
   studio: {
     title: 'Studio nhân vật', close: 'Đóng Studio nhân vật',
     categoriesAria: 'Danh mục nhân vật',

@@ -331,6 +331,14 @@ const en = {
     frightsSoft: 'Gentle',
   },
 
+  goku: {
+    title: 'Goku', label: 'Model review', base: 'Base', gold: 'Super Saiyan',
+    turn: 'Drag to rotate', quarter: '¾ view', side: 'Side', reset: 'Reset view',
+    glb: 'GLB', fallback: 'Fallback · GLB unavailable', approved: 'R1 approved',
+    controlsAria: 'Animation controls', transform: 'Transform', play: 'Play', pause: 'Pause',
+    replay: 'Replay', resetPose: 'Reset', reduced: 'Reduce motion',
+  },
+
   studio: {
     title: 'Character Studio', close: 'Close Character Studio',
     categoriesAria: 'Character categories',

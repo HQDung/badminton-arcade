@@ -47,6 +47,7 @@ def export(output: Path):
             run([sys.executable, str(REPO / "scripts" / "pack-forma-stall.py"), str(raw), str(packed), str(spec)],
                 check=True)
 
+        run(['node', str(REPO / 'scripts/export-goku.mjs'), str(output.resolve())], check=True)
         for area, name in MODELS:
             destination = output / area / f"{name}.glb"
             destination.parent.mkdir(parents=True, exist_ok=True)
