@@ -41,10 +41,9 @@ const boxes: Record<string, number> = {
   'cityPlan.ts': 5,
   'cityScenery.ts': 20,
   'concertStage.ts': 7,
-  'courtArchitecture.ts': 21,
+  'courtArchitecture.ts': 8,
   'fishingWharf.ts': 5,
   'officials.ts': 10,
-  'stadiumBowl.ts': 31,
   'venue.ts': 27,
   'walkway.ts': 49,
 }

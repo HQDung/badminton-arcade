@@ -186,4 +186,8 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 - No wall that can be seen stays blank: every side of a house gets windows, a band and a rain pipe, not only the front.
 - What runs in a curve (stands, kerbs, a pond's rim) is one `bar` along the curve, never a row of straight pieces.
 - A floor's top is level with the feet (y about 0.02). A thicker floor swallows shoes, mats and table legs.
+- `src/stadiumShapes.ts` has the arena's parts: `runData` (a moulding, step or sill from its profile), `archBay`, `standStep`, `aisleStep`, `stonePier`, `pilaster`, `balconyFront`, `courtWall`, `lampBank`. An opening in a wall ends in a round arch with a ring and a keystone, never in stepped blocks.
+- Two walls that meet share one round pier at their corner. A rail that turns gets a post at each turn.
+- A sign's backing lies behind its picture: check the offset, or the board hides the words.
+- Hair must cover the skull all round: look from the front and above for skin that shows through.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.

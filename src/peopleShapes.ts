@@ -112,7 +112,7 @@ export function personPieces(look: PersonLook, { sit = false, bend = 0.16 } = {}
 export function fanPieces({ shirt, pants = '#4a5260', skin = '#dfb28c', hair = '#3a2a22' }: Partial<PersonLook> & { shirt: string }) {
   return {
     head: [
-      egg(skin, 0, 0, 0, 0.3, 0.36, 0.31, 8), egg(hair, 0, 0.055, -0.03, 0.345, 0.3, 0.33, 8, [-0.2, 0, 0]),
+      egg(skin, 0, -0.012, 0, 0.3, 0.336, 0.31, 9), egg(hair, 0, 0.066, -0.02, 0.35, 0.3, 0.352, 10, [-0.2, 0, 0]),
       ...both((side) => [egg(ink, side * 0.06, -0.005, 0.145, 0.034, 0.05, 0.02, 5)]),
     ],
     body: [
