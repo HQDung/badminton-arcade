@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckIcon, CoinIcon, CloseIcon, GoIcon, MenuIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
+import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
+import { placeItem } from './cityPlaceArt'
+import { ActionIcon, RaceModeIcon, questAction, type ActionKind } from './actionIcons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
@@ -285,6 +287,8 @@ function warmDeferredScreens() {
   if (typeof idle === 'function') idle(load, { timeout: 3000 })
   else window.setTimeout(load, 600)
 }
+
+const onboardArt = { play: 'court', city: 'garden', arcade: 'square' } as const
 
 export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // One stored choice drives every dictionary lookup below, so a screen never
@@ -2401,43 +2405,43 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
-  const pillButton = (label: React.ReactNode, extra: string | undefined, onClick: () => void, hint?: string, dataId?: string) => (
-    <button id="city-action-pill" className="action-pill gta-prompt" data-zone={controlZone} data-pill={dataId} type="button" title={hint} onClick={onClick}>
+  const pillButton = (kind: ActionKind, label: string, extra: string | undefined, onClick: () => void, hint?: string, dataId?: string) => (
+    <button id="city-action-pill" className="action-pill gta-prompt" data-zone={controlZone} data-pill={dataId} type="button" title={hint ?? label} onClick={onClick}>
       <span className="gta-prompt-main">
         <span className="city-action-verb">{label}</span>
         {extra && <span className="city-action-place">{extra}</span>}
       </span>
-      <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
+      <span className="gta-keycap" aria-hidden="true"><ActionIcon kind={kind} />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
     </button>
   )
   let pill: React.ReactNode = null
   if (chrome.pill && !stopHasOwnPill) {
     if (trip) {
-      pill = pillButton(<><CloseIcon /> {text.lobby.goingTo(trip.label)}</>, undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
+      pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
     } else if (atFishingSpot) {
-      pill = pillButton(text.lobby.fish, text.lobby.fishingSpot, () => openFishing())
+      pill = pillButton('rod', text.lobby.fish, text.lobby.fishingSpot, () => openFishing())
     } else if (atStringCounter) {
-      pill = pillButton(grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac, undefined, switchGrip)
+      pill = pillButton('grip', grip === 'lilac' ? text.lobby.gripOriginal : text.lobby.gripLilac, undefined, switchGrip)
     } else if (atJuiceCounter) {
-      pill = pillButton(text.lobby.juice, undefined, () => {
+      pill = pillButton('juice', text.lobby.juice, undefined, () => {
         controller.current?.unlockAudio()
         controller.current?.sipJuice()
       })
     } else if (atNursingHome) {
-      pill = pillButton(text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
+      pill = pillButton('heart', text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
         setNursingOpen(true)
         awardStamp('visit')
         advanceCity('deliver')
       }, undefined, 'nursing')
     } else if (atWheelchairRace) {
-      pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
+      pill = pillButton('race', text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
     } else if (inHall || onDeck) {
-      pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
+      pill = pillButton('shuttle', onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
       const distance = controller.current ? cityMapDistance(controller.current.getPlayerPosition(), questStop) : 0
-      pill = pillButton(<><TargetIcon /> {text.city.shortQuests[questStepId]}</>, text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle, 'quest')
+      pill = pillButton(questAction[questStepId], text.city.shortQuests[questStepId], text.city.map.metres(distance), () => goToPlace(questStop), text.city.chipTitle, 'quest')
     } else {
-      pill = pillButton(text.lobby.quickPlay, undefined, goQuickPlay, undefined, 'quick')
+      pill = pillButton('shuttle', text.lobby.quickPlay, undefined, goQuickPlay, undefined, 'quick')
     }
   }
 
@@ -2479,7 +2483,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <div className="gta-court-tl">
             {phase !== 'finished' && phase !== 'failed' && (
               <button type="button" className="gta-sq-btn" onClick={openGameMenu} aria-label={text.settings.open}>
-                {text.gta.pauseShort}
+                <PauseIcon />
               </button>
             )}
           </div>
@@ -2492,6 +2496,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               shownTier={shownTier}
               shownStreak={shownStreak}
               shownLives={shownLives}
+              justMissed={rally?.phase === 'drop'}
             />
           )}
         </header>}
@@ -2710,8 +2715,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           </Sheet>
         )}
         {chrome.overlay === 'raceResult' && raceResult && !finishStingerActive && (
-          <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet">
+          <Sheet open onClose={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }} title={text.race.kicker} closeLabel={text.race.thanks} placement="center" className="race-result-sheet"
+            footer={<>
+              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix() }}>
+                {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
+              </button>
+              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
+                {text.race.thanks}
+              </button>
+            </>}>
             <div className="race-result-place">
+              {racePlace <= 3 && <RaceModeIcon mode="cup" />}
+              <b aria-hidden="true">{racePlace}</b>
               <span className="race-result-rank">{text.race.rank(racePlace)}</span>
             </div>
             {raceRecord?.cupChampion && (
@@ -2755,14 +2770,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               </p>
             )}
             <p className="race-result-desc">{text.race.desc(racePlace)}</p>
-            <div className="race-result-actions">
-              <button type="button" className="primary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); startGrandPrix() }}>
-                {raceMode === 'cup' && cupStandings && cupStandings.raceIndex < 3 ? text.race.nextCupRace : text.race.playAgain}
-              </button>
-              <button type="button" className="mode-secondary" onClick={() => { setStingerQueue(clearResultStingers); setRaceCard(false); controller.current?.clearRaceFx?.() }}>
-                {text.race.thanks}
-              </button>
-            </div>
           </Sheet>
         )}
         <BadmintonPlayOverlay
@@ -2837,9 +2844,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           <Sheet open onClose={finishOnboard} title={text.onboard.title} closeLabel={text.onboard.start} placement="center" className="onboard-sheet">
             <p className="onboard-intro">{text.onboard.intro}</p>
             <div className="onboard-cards">
-              {(['play', 'city', 'arcade'] as const).map((card, index) => (
+              {(['play', 'city', 'arcade'] as const).map((card) => (
                 <div key={card} className="onboard-card" data-card={card}>
-                  <span className="onboard-num" aria-hidden="true">{index + 1}</span>
+                  <img src={placeItem(onboardArt[card])} alt="" width="88" height="88" />
                   <div>
                     <h3>{text.onboard.cards[card].title}</h3>
                     <p>{text.onboard.cards[card].body}</p>
@@ -2864,7 +2871,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               onBack={closeTopSheet}
               onResume={resumeMenu}
               xu={wallet.xu}
-              stampsCount={{ earned: stampBook.collected.length, total: stampIds.length }}
               text={text}
               court={{
                 step: courtMenu.step === 'pvp' ? 'pvp' : 'mode',
@@ -2955,7 +2961,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
       {chrome.overlay === 'wallet' && (
         <Sheet open onClose={() => setWalletOpen(false)} title={text.wallet.title} closeLabel={text.wallet.close}>
-          <p className="wallet-balance"><CoinIcon /> <b>{wallet.xu}</b> Xu</p>
+          <p className="wallet-balance" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon /><b>{wallet.xu}</b></p>
           <p className="wallet-earn">{text.wallet.earn}</p>
         </Sheet>
       )}

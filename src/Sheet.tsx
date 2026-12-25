@@ -3,8 +3,8 @@ import { BackIcon, CloseIcon } from './icons'
 
 // One modal frame for every sheet in the game: a native <dialog> so the top
 // layer, the inert background, the focus trap, Esc and focus return to the
-// opener all come from the browser. A bottom sheet on phones, a centred card
-// on wide or landscape screens (see the dialog.sheet rules in style.css).
+// opener all come from the browser. It has no box: it fills the screen, the
+// scene behind goes soft, and the content lies on it (hud.css, section 7).
 export type SheetProps = {
   open?: boolean
   /** Called for a backdrop click and the close (✕) button. */
@@ -26,12 +26,14 @@ export type SheetProps = {
   dismissible?: boolean
   /** Element focused right after the dialog opens (e.g. a room's name field). */
   initialFocus?: RefObject<HTMLElement | null>
+  /** Stays put under the scrolling part: the tabs, or the one main button. */
+  footer?: ReactNode
   children: ReactNode
 }
 
 export function Sheet({
   open = true, onClose, onCancel, onBack, title, badge, closeLabel, backLabel,
-  placement = 'bottom', className = '', closable = true, dismissible = true, initialFocus, children,
+  placement = 'bottom', className = '', closable = true, dismissible = true, initialFocus, footer, children,
 }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const opener = useRef<HTMLElement | null>(null)
@@ -138,6 +140,7 @@ export function Sheet({
           ) : null}
         </header>
         <div className="sheet-scroll">{children}</div>
+        {footer && <div className="sheet-foot">{footer}</div>}
       </div>
     </dialog>
   )

@@ -4,6 +4,8 @@ import { CheckIcon } from '../../../icons'
 import type { Copy } from '../../../i18n'
 import { normalizeRoomCode4, type RoomPhase } from '../../../multiplayer/protocol'
 import { allowed as keyAllowed, defaults as keyDefaults, type Keys } from '../../../controls'
+import { placeItem } from '../../../cityPlaceArt'
+import { MenuIcon } from '../../../menuIcons'
 import { RoomCodeBox, RoomCodeField } from '../../../RoomSheet'
 
 // The court's Play content: the mode list and the 1v1 room screen. It is one
@@ -35,6 +37,8 @@ export type CourtPaneProps = {
   onEnterCourt: () => void
   /** On the ship deck only: walk off to the ship court start. */
   onShipCourt: () => void
+  /** Far away only: walk to the race. */
+  onRace?: () => void
   onPvp: () => void
   onBackMode: () => void
   onLeaveRoom: () => void
@@ -60,6 +64,7 @@ export function CourtPane(p: CourtPaneProps) {
       <div className="court-mode">
         {/* One big action, then small tiles: a friend, where to go, then Bruno. */}
         <div className="mode-actions">
+          <img className="mode-hero" src={placeItem('court')} alt="" width="240" height="176" />
           <button className="primary" type="button" data-action="quick" onClick={p.onQuickPlay}>{text.menu.playKiki}</button>
           {p.place === 'deck' && (
             <button className="mode-secondary" type="button" data-action="challenge" onClick={p.onChallenge}>
@@ -69,22 +74,27 @@ export function CourtPane(p: CourtPaneProps) {
           <div className="mode-tiles">
             {p.showPvp !== false && (
               <button className="mode-secondary mode-tile" type="button" data-action="pvp" onClick={p.onPvp}>
-                <span>{text.menu.playPvp}</span>
+                <MenuIcon kind="friends" /><span>{text.menu.playPvp}</span>
               </button>
             )}
             {p.place === 'far' && (
               <button className="mode-secondary mode-tile" type="button" data-action="court" onClick={p.onEnterCourt}>
-                <span>{text.menu.enterCourt}</span>
+                <img src={placeItem('court')} alt="" width="88" height="88" /><span>{text.menu.enterCourt}</span>
               </button>
             )}
             {p.place === 'far' && (
               <button className="mode-secondary mode-tile" type="button" data-action="ship" onClick={p.onShipCourt}>
-                <span>{text.lobby.shipCourt}</span>
+                <img src={placeItem('ship')} alt="" width="88" height="88" /><span>{text.lobby.shipCourt}</span>
+              </button>
+            )}
+            {p.place === 'far' && p.onRace && (
+              <button className="mode-secondary mode-tile" type="button" data-action="race" onClick={p.onRace}>
+                <img src={placeItem('race')} alt="" width="88" height="88" /><span>{text.race.tabRace}</span>
               </button>
             )}
             <button className="mode-secondary mode-tile" type="button" data-action="bruno" disabled={!p.brunoOpen} onClick={p.onBruno}
               title={p.brunoOpen ? undefined : text.menu.unlockBest(p.bestStreak, p.bestScore)}>
-              <span>{text.menu.playBruno}</span>
+              <MenuIcon kind={p.brunoOpen ? 'play' : 'lock'} /><span>{text.menu.playBruno}</span>
               {!p.brunoOpen && <small>{text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}</small>}
             </button>
           </div>

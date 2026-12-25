@@ -1,8 +1,9 @@
+import { CoinIcon, MirrorIcon, PauseIcon, WindIcon } from '../../../icons'
+import { RaceItemIcon } from '../../../actionIcons'
 import { GtaRaceRadar } from '../../../GtaRadar'
 import type { Copy } from '../../../i18n'
 import type { CityRaceHudState } from '../../../city'
 import { formatRaceClock } from '../track/grandPrix'
-import type { RaceItemId } from '../gameplay/raceRules'
 
 export type RaceHudState = CityRaceHudState
 
@@ -20,15 +21,8 @@ type RaceHudProps = {
   onRearView: (down: boolean) => void
 }
 
-const ITEM_EMOJI: Record<RaceItemId, string> = {
-  thermos: '🧋',
-  thermos3: '🧋',
-  shuttlecock: '🏸',
-  mangoPeel: '🥭',
-  kiteTow: '🪁',
-  bicycleBell: '🔔',
-  xuPouch: '💰',
-}
+// Three quarters of a circle, filled as the boost charges.
+const boostArc = 2 * Math.PI * 46 * 0.75
 
 export function RaceHud({
   text,
@@ -43,10 +37,8 @@ export function RaceHud({
   onRearView,
 }: RaceHudProps) {
   const boost = hud?.boost === true
-  const boostStatus = boost ? text.gta.boostActive : text.gta.boostReady
   const boostLabel = boost ? text.race.boost : text.race.boostReady
   const xuPips = Math.min(10, Math.max(0, hud?.xuCount ?? 0))
-  const litSegments = boost ? 6 : Math.round((xuPips / 10) * 6)
   const total = hud?.total ?? 6
   const item = hud?.item ?? null
   const itemTitle = item ? text.race.items[item] ?? item : text.race.useItem
@@ -94,7 +86,7 @@ export function RaceHud({
               aria-label={text.race.quitAria}
               title={text.race.pauseTitle}
             >
-              {text.gta.pauseShort}
+              <PauseIcon />
             </button>
           </div>
         )}
@@ -102,8 +94,8 @@ export function RaceHud({
         <div className="gta-race-telem">
           {hud && !hud.countdown && !hud.flyover && total > 1 && (
             <div key={hud.place} className="gta-race-pos" aria-hidden="true">
-              <strong style={{ color: playerColor }}>{text.gta.rankOrdinal(hud.place)}</strong>
-              <span>/ {total}</span>
+              <strong style={{ color: playerColor }}>{hud.place}</strong>
+              <span>/{total}</span>
             </div>
           )}
           {(lapText || liveClock) && (
@@ -114,8 +106,8 @@ export function RaceHud({
           )}
           <div className="gta-race-wallet" aria-label={text.wallet.aria(xu)}>
             <span className="gta-race-cash">
+              <CoinIcon />
               <b>{xu.toLocaleString()}</b>
-              <small>{'Xu'}</small>
             </span>
             {delta && (
               <span key={delta.id} className="wallet-floater gta-delta" data-sign={delta.value > 0 ? 'up' : 'down'} aria-live="polite">
@@ -130,7 +122,7 @@ export function RaceHud({
             {hud?.podium && <span className="race-pill" data-kind="podium">{text.race.podiumTitle}</span>}
             {hud?.finalStretch && !hud?.podium && <span className="race-pill" data-kind="final">{text.race.finalStretch}</span>}
             {hud?.trickOpen && <span className="race-pill" data-kind="trick">{text.race.trickPrompt}</span>}
-            {hud?.drafting && <span className="race-pill" data-kind="draft">{text.race.drafting}</span>}
+            {hud?.drafting && <span className="race-pill" data-kind="draft"><WindIcon /><span className="visually-hidden">{text.race.drafting}</span></span>}
             {calloutLabel && <span className="race-pill" data-kind="callout">{calloutLabel}</span>}
             {hud?.underwater && <span className="race-pill" data-kind="underwater">{text.race.underwater}</span>}
             {hud?.guide && <strong className="race-guide">{hud.guide}</strong>}
@@ -162,7 +154,7 @@ export function RaceHud({
               aria-label={text.race.rearView}
               title={text.race.rearView}
             >
-              {text.gta.rearShort}
+              <MirrorIcon />
             </button>
 
             <button
@@ -176,7 +168,7 @@ export function RaceHud({
               title={itemTitle}
             >
               <span className="race-item-icon" aria-hidden="true">
-                {item ? ITEM_EMOJI[item] : '🏮'}
+                <RaceItemIcon item={item} />
               </span>
               {item && (hud?.itemCharges ?? 1) > 1 && (
                 <span className="race-item-count">×{hud?.itemCharges}</span>
@@ -185,18 +177,12 @@ export function RaceHud({
           </div>
 
           <div className="gta-race-boost" data-on={boost} role="img" aria-label={boostLabel} title={boostLabel}>
-            <div className="gta-race-boost-top">
-              <span>{text.gta.boostLabel}</span>
-              <span className="gta-race-boost-state">{boostStatus}</span>
-            </div>
-            <div className="gta-boost-segs" aria-hidden="true">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <span
-                  key={i}
-                  data-state={boost ? 'hi' : i < litSegments ? (i >= 4 ? 'hi' : 'on') : undefined}
-                />
-              ))}
-            </div>
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <g fill="none" strokeWidth="6" strokeLinecap="round" transform="rotate(135 50 50)">
+                <circle cx="50" cy="50" r="46" stroke="#ffffff40" strokeDasharray={`${boostArc} 999`} />
+                {(boost || xuPips > 0) && <circle className="gta-race-boost-fill" cx="50" cy="50" r="46" strokeDasharray={`${boostArc * (boost ? 1 : xuPips / 10)} 999`} />}
+              </g>
+            </svg>
           </div>
         </div>
       )}

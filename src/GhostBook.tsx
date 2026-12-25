@@ -1,6 +1,7 @@
 // The ghosts met so far, in the corner of the cemetery: the ones not yet met
 // are black shapes. Any of them opens to where it is met;
 // its name and its trick stay hidden until it has been met.
+import { CloseIcon } from './icons'
 import { useState } from 'react'
 import { ghostIds, type GhostId } from './cemeteryGhosts'
 import { spiritIds, type SpiritId } from './cemeterySpirits'
@@ -56,7 +57,7 @@ export function GhostBook({ met, open, onOpen, text }: {
     <div className="ghost-book" role="dialog" aria-label={book.title}>
       <header>
         <strong>{book.title} {count}</strong>
-        <button type="button" className="ghost-book-close" aria-label={book.close} onClick={() => onOpen(false)}>×</button>
+        <button type="button" className="ghost-book-close" aria-label={book.close} onClick={() => onOpen(false)}><CloseIcon /></button>
       </header>
       {picked && (
         <div className="ghost-book-detail" aria-live="polite">
