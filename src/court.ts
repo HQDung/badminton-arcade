@@ -1,3 +1,4 @@
+import { flatWorld } from './flatTone'
 import { flagWind } from './games/badminton/rendering/court/courtMotion.hot'
 import { OceanSunGlint } from './oceanSunGlint'
 import { stepSea } from './games/badminton/rendering/shuttle/flight.hot'
@@ -140,6 +141,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const engine = new Engine(canvas, true, {
     powerPreference: 'high-performance', adaptToDeviceRatio: false, canvasTabIndex: -1,
   })
+  flatWorld()
   const scene = new Scene(engine)
   scene.detachControl()
   scene.useRightHandedSystem = true

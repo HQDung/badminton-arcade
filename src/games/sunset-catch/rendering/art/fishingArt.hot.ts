@@ -1,3 +1,4 @@
+import { mark } from './softPen.hot'
 import { startSplash, type Splash } from '../fx/splash'
 import { splashCrossed, updateSplash, drawSplash } from '../fx/splash.hot'
 import { craneShiftX, craneShiftY, catchLift, rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
@@ -227,7 +228,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
   }
   if (!has5aWater) {
-    paintTide(ctx, art.light, surface, waterScale, ambientTime, art.voxel, dashX, dashStrength, reduced || kelpPinStage, lowQuality)
+    paintTide(ctx, art.light, surface, waterScale, ambientTime, dashX, dashStrength, reduced || kelpPinStage, lowQuality)
     paintUnderwaterWorld(ctx, run, surface, waterScale, ambientTime, reduced || kelpPinStage, dashX, dashY, dashStrength)
   }
   const radius = run.caught ? Math.max(22, fishingRadius(run.caught, run.elapsed)) : 0
@@ -258,7 +259,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
     ctx.restore()
   }
-  ctx.imageSmoothingEnabled = false
+  ctx.imageSmoothingEnabled = true
   if (!has5aWater) paintSpot(ctx, run, surface, depth * waterScale, ambientTime)
   const pinStopped30 = kelpPinStage && isPinActive(run, run.motion)
   lightWater(ctx, light, surface, depth * waterScale, ambientTime, kelpPinStage ? 0 : run.spot === 'river' ? 1 : 0, reduced, lowQuality)
@@ -302,7 +303,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     paintCatchSparkles(ctx, x, y, unit, reduced ? 0 : Math.min(1, jokeAge / celebrationMs))
   }
   if (run.caught?.kind === 'shark' && cue) {
-    danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt), art.voxel)
+    danceFloor(ctx, surface, depth * waterScale, reduced ? 0 : Math.max(0, run.motion - run.beatAt))
   }
   if (run.voyage) drawCoast(ctx, actors, run, surface, depth * waterScale, reduced, phase5a)
   if (kelpPinStage) drawKelpCurrent(ctx, surface, depth * waterScale, kelpCurrent.shift, kelpCurrent.velocity, kelpCurrent.visibility, projectY(pinFishLayerY, skyScale, waterScale) - surface, pinStopped30, run.stage === 86, run.stage === 86 && isPinPeak(run.stage, run.motion), pinStopped30 && (run.voyage?.until ?? 0) - run.motion <= pinWarnMs, run.motion, reduced)
@@ -410,7 +411,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       const dx = (i % 2 ? -1 : 1) * (8 + i * 5) * progress
       const dy = progress * (progress * 104 - 89 - i % 3 * 15)
       ctx.fillStyle = i % 3 || !run.perfect ? '#b4fff1' : '#ffdc6e'
-      ctx.fillRect(rodX + dx * unit, surface + dy * unit, 3 * unit, 3 * unit)
+      mark(ctx, rodX + dx * unit, surface + dy * unit, 3 * unit, 3 * unit)
     }
     ctx.restore()
     if (run.perfect) paintCatchSparkles(ctx, rodX, surface, unit, progress)
@@ -421,7 +422,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.scale(1.6, 1.6)
       paintVisitor(ctx, run, unit, true)
     } else {
-      rodThief(ctx, run, surface, depth * waterScale, reduced, art.voxel, actors, atlas)
+      rodThief(ctx, run, surface, depth * waterScale, reduced, actors, atlas)
     }
     ctx.restore()
     return
@@ -507,12 +508,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
           const tx = hookX + Math.sin(i * 2.1 + time * 14) * 9 * unit
           const ty = hookY + (surface - hookY) * frac + Math.sin(lp * Math.PI + i) * 6 * unit
           const sz = (3.5 - frac * 1.5 + caughtProfile.weight * 2) * unit
-          ctx.fillRect(tx - sz * 0.5, ty - sz * 0.5, sz, sz)
+          mark(ctx, tx - sz * 0.5, ty - sz * 0.5, sz, sz)
         }
       }
     }
     if (fishArt && run.caught.kind === 'whale' && visibleY <= waterline) {
-      paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit, art.voxel)
+      paintSpout(ctx, hookX + run.caught.direction * 4 * unit, hookY - 12 * unit, (reduced ? 13 : 16) * unit, unit)
     }
     if (cue === 'release' || cue === 'bite' || run.phase === 'land') {
       const spray = reduced ? 0 : (run.motion % 270) / 270
@@ -520,13 +521,12 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       for (let i = -2; i <= 2; i++) {
         const x = hookX + i * (12 + spray * 10) - sway * spray * 2
         const y = hookY - Math.abs(i) * (5 + spray * 12 + load * 4)
-        if (hookY <= surface + 14 * unit) ctx.fillRect(x, y, 5, 4)
+        if (hookY <= surface + 14 * unit) mark(ctx, x, y, 5, 4)
         else {
           ctx.strokeStyle = '#b2f5eb'
           ctx.lineWidth = 1.5
           ctx.beginPath()
-          if (art.voxel) ctx.rect(x - 3, y - 11, 6, 6)
-          else ctx.arc(x, y - 8, 2 + Math.abs(i), 0, Math.PI * 2)
+          ctx.arc(x, y - 8, 2 + Math.abs(i), 0, Math.PI * 2)
           ctx.stroke()
         }
       }
@@ -543,7 +543,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       ctx.fillStyle = '#c8fff5'
       for (let i = 0; i < 4; i++) {
         const a = i * Math.PI / 2 + 0.5
-        ctx.fillRect(hookX + Math.cos(a) * (10 + biteProgress * 16) * unit, hookY + Math.sin(a) * (10 + biteProgress * 16) * unit, 3 * unit, 3 * unit)
+        mark(ctx, hookX + Math.cos(a) * (10 + biteProgress * 16) * unit, hookY + Math.sin(a) * (10 + biteProgress * 16) * unit, 3 * unit, 3 * unit)
       }
       ctx.restore()
     }
@@ -582,9 +582,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
     if (run.rod === 'motor' && !shore) {
       ctx.fillStyle = '#485a65'
-      ctx.fillRect(279 + run.slips * (cue ? 6 : 0), 105 * skyScale, 17, 13 * skyScale)
+      mark(ctx, 279 + run.slips * (cue ? 6 : 0), 105 * skyScale, 17, 13 * skyScale)
       ctx.fillStyle = '#ffc36c'
-      ctx.fillRect(283 + run.slips * (cue ? 6 : 0), 108 * skyScale, 9, 7 * skyScale)
+      mark(ctx, 283 + run.slips * (cue ? 6 : 0), 108 * skyScale, 9, 7 * skyScale)
     }
     ctx.restore()
   }
@@ -628,9 +628,9 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
       const x = rodX + distance * sin
       const y = projectY(rodY + distance * cos, skyScale, waterScale)
       ctx.fillStyle = '#493349'
-      ctx.fillRect(x - 1.5 * pixelUnit, y - 1.5 * pixelUnit, 3 * pixelUnit, 3 * pixelUnit)
+      mark(ctx, x - 1.5 * pixelUnit, y - 1.5 * pixelUnit, 3 * pixelUnit, 3 * pixelUnit)
       ctx.fillStyle = lineColor
-      ctx.fillRect(x - pixelUnit, y - pixelUnit, 2 * pixelUnit, 2 * pixelUnit)
+      mark(ctx, x - pixelUnit, y - pixelUnit, 2 * pixelUnit, 2 * pixelUnit)
     }
   } else if (run.phase !== 'done') {
     const wpCaught = run.caught ? bossWeakpointKind(run, run.caught) : null
@@ -668,7 +668,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     }
     if (submerged) {
       const wakeX = crosses ? entryX : rodX + (pinX - rodX) * (surface - tipY) / (pinY - tipY)
-      paintWake(ctx, wakeX, surface, time, art.voxel)
+      paintWake(ctx, wakeX, surface, time)
       const hitAge = run.motion - run.waterHitAt
       if (!reduced && hitAge >= 0 && hitAge < 420) {
         const k = hitAge / 420
@@ -698,7 +698,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     if (run.caught) {
       if (!reduced && Math.abs(visibleY - waterline) < 17) {
         ctx.fillStyle = '#d9ffec'
-        for (let i = -2; i <= 2; i++) ctx.fillRect(run.hookX + i * 9, surface - Math.abs(i) * 5, 4, 4)
+        for (let i = -2; i <= 2; i++) mark(ctx, run.hookX + i * 9, surface - Math.abs(i) * 5, 4, 4)
       }
       if (run.stage && pondStages[run.stage - 1]?.boss && run.phase === 'fight' && cue) {
         const cueX = has5aPin ? pinX : hookX

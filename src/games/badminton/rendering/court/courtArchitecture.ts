@@ -4,13 +4,15 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import type { Scene } from '@babylonjs/core/scene'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { color, vector, type makeGeometry } from '../../../../geometry'
+import { cutData, loftData, placed, roundedRect, turnedData, type Ring } from '../../../../roundShapes'
+import { archBay, lampBank, standSeat } from '../../../../stadiumShapes'
 import { baseline, singlesSideline } from '../../gameplay/rally'
 import type { StaticPlacement } from '../../../../staticPlacement'
 
-const courtModuleNames = ['court-platform', 'hall-floor', 'hall-wall', 'hall-frame', 'hall-stripe', 'gear-trim', 'gear-cap', 'spectator-seat', 'terrace', 'perimeter-rail', 'light-housing', 'truss', 'sign-frame', 'stadium-facade', 'stadium-floodlight'] as const
+const courtModuleNames = ['court-platform', 'gear-cap', 'spectator-seat', 'stadium-floodlight'] as const
 export type CourtModuleName = typeof courtModuleNames[number]
 
-export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeometry>) {
+export function makeCourtArchitecture({ box, shaped, surface, paint }: ReturnType<typeof makeGeometry>) {
   const placementLists = new Map<CourtModuleName, StaticPlacement[]>()
   const registeredFallback = new Set<Mesh>()
   const fallbackLists = new Map<CourtModuleName, Mesh[]>()
@@ -40,48 +42,33 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
   }
 
   function spectatorSeat(x: number, y: number, z: number, rotation = 0) {
-    const backOffset = -0.157
-    const back = box('spectator seat back',
-      x + Math.sin(rotation) * backOffset, y + 0.145, z + Math.cos(rotation) * backOffset,
-      0.32, 0.25, 0.055, seat)
-    const pan = box('spectator seat pan', x, y + 0.0325, z, 0.33, 0.065, 0.39, seat)
-    back.rotation.y = pan.rotation.y = rotation
-    add('spectator-seat', { position: [x, y, z], rotation },
-      [pan, back, box('spectator seat foot', x, y - 0.026, z, 0.19, 0.09, 0.19, seat)])
+    const chair = shaped('spectator seat', x, y, z, standSeat(), seat)
+    chair.rotation.y = rotation
+    add('spectator-seat', { position: [x, y, z], rotation }, [chair])
   }
 
   function signFrame(x: number, y: number, z: number, width: number, height: number) {
-    add('sign-frame', { position: [x, y, z] }, [box('court sign backing', x, y, z, width, height, 0.12, steel)])
+    // The picture hangs 4 cm in front of the plate, inside a round frame.
+    const rim = roundedRect(width + 0.1, height + 0.1, 0.12, 6), edge = [...rim, rim[0]].map(([u, v]): Ring => [u, v, 0.03, 0.055, 0.07])
+    surface('court sign backing', [placed(cutData(roundedRect(width, height, 0.1, 6), 0.08, 0.02), 0, 0, -0.03), loftData(edge, { sides: 10, smooth: 0, ends: 0 })], steel).position.set(x, y, z)
   }
 
+  // The arcade's stone is drawn from numbers for good; no model file stands in for it.
   function stadiumFacade(x: number, y: number, z: number, rotation: number, width: number, heightScale = 1) {
-    const scale = width / 2.57
-    const parts: Mesh[] = []
-    function voxel(name: string, offset: number, bottom: number, span: number, height: number, depth: number, material: typeof stone) {
-      const along = offset * scale
-      const mesh = box(name, x + Math.cos(rotation) * along, y + (bottom + height / 2) * heightScale,
-        z - Math.sin(rotation) * along, span * scale, height * heightScale, depth, material)
+    const bay = archBay(width, heightScale)
+    for (const mesh of [surface('stadium arch wall', bay.stone, stone), surface('stadium arch trim', bay.trim, steel)]) {
+      mesh.position.set(x, y, z)
       mesh.rotation.y = rotation
-      parts.push(mesh)
     }
-    for (const side of [-1, 1]) {
-      voxel('stadium arch pier', side * 0.955, -1.90, 0.66, 2.10, 0.60, steel)
-      voxel('stadium arch shoulder', side * 0.755, 0.20, 1.06, 0.36, 0.60, steel)
-      voxel('stadium arch step', side * 0.8425, 0.56, 0.885, 0.36, 0.55, stone)
-    }
-    voxel('stadium arch lintel', 0, 0.92, 2.57, 0.72, 0.55, stone)
-    voxel('stadium facade parapet', 0, 1.64, 2.57, 0.28, 0.61, steel)
-    add('stadium-facade', { position: [x, y, z], rotation, scale: [scale, heightScale, 1] }, parts)
   }
 
   function stadiumFloodlight(x: number, y: number, z: number, rotation = 0) {
-    const head = box('stadium floodlight head', x, y + 2.26, z, 2.6, 0.48, 0.3, steel)
-    const panel = box('stadium floodlight panel',
-      x + Math.sin(rotation) * 0.17, y + 2.26, z + Math.cos(rotation) * 0.17,
-      2.34, 0.28, 0.04, warmLight)
-    const mast = box('stadium floodlight mast', x, y + 1.03, z, 0.23, 2.06, 0.23, steel)
-    head.rotation.y = panel.rotation.y = rotation
-    add('stadium-floodlight', { position: [x, y, z], rotation }, [mast, head, panel])
+    const lamps = lampBank(), parts = [surface('stadium floodlight frame', lamps.steel, steel), surface('stadium floodlight glass', lamps.glass, warmLight)]
+    for (const mesh of parts) {
+      mesh.position.set(x, y, z)
+      mesh.rotation.y = rotation
+    }
+    add('stadium-floodlight', { position: [x, y, z], rotation }, parts)
   }
 
   function containsFallback(mesh: Mesh) {
@@ -123,7 +110,7 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
 export type CourtArchitecture = ReturnType<typeof makeCourtArchitecture>
 export type CourtModule = ReturnType<CourtArchitecture['finish']>[number]
 
-export function makeCourtSurface(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
+export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
   const line = paint('chalk', '#f7fff9', 0.2)
   const metal = paint('metal', '#172c36')
   const lime = paint('net post cap', '#c9fa56', 0.27)
@@ -148,10 +135,9 @@ export function makeCourtSurface(scene: Scene, { box, paint }: ReturnType<typeof
 
   return [-3.07, 3.07].map((x) => {
     architecture.add('gear-cap', { position: [x, 1.57, 0] },
-      [box('post cap', x, 1.57, 0, 0.09, 0.055, 0.09, lime)])
+      [shaped('post cap', x, 1.545, 0, turnedData([[0, 0], [0.047, 0], [0.047, 0.03], [0.03, 0.05], [0, 0.056]], 16), lime)])
     return [
-      box('net post', x, 0.78, 0, 0.075, 1.56, 0.075, metal),
-      box('net post foot', x, 0.032, 0, 0.28, 0.064, 0.28, metal),
+      shaped('net post', x, 0, 0, turnedData([[0, 0], [0.145, 0], [0.142, 0.035], [0.1, 0.06], [0.048, 0.08], [0.036, 0.13], [0.034, 1.55], [0, 1.555]], 20), metal),
     ]
   })
 }

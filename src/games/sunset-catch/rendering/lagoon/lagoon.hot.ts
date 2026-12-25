@@ -1,3 +1,4 @@
+import { glint } from '../art/softPen.hot'
 import { fishMotionProfile, resetFishMotion, stepFishMotion } from './fishMotion.hot'
 import { retainCaughtFish, type FishRigRuntime } from './fishRig'
 import { fishDepthTint } from '../fx/tide.hot'
@@ -121,9 +122,7 @@ export function drawActor(ctx: CanvasRenderingContext2D, pass: Lagoon | null, ru
   }
   if (slot === 9) {
     const shine = (3 + Math.sin(time * 6) * 2) * unit
-    ctx.fillStyle = '#fff6b2'
-    ctx.fillRect(11 * unit - shine, -19 * unit, shine * 2, 2 * unit)
-    ctx.fillRect(10 * unit, -18 * unit - shine, 2 * unit, shine * 2)
+    glint(ctx, '#fff6b2', 11 * unit, -18 * unit, shine * 1.3)
   }
   ctx.restore()
   return true

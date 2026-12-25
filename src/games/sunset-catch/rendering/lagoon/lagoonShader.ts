@@ -203,14 +203,12 @@ export const lagoonShader = {
     uniform float night;
     void main() {
       vec3 n = normalize(face);
+      // The game's flat light: one ink, one shade, a soft line between them (src/flatTone.ts).
       vec3 key = normalize(vec3(-0.46,0.74,0.62));
-      float diffuse = max(dot(n,key),0.);
-      float rim = pow(1.-clamp(n.z,0.,1.),3.);
-      float gloss = pow(max(dot(n,normalize(key+vec3(0.,0.,1.))),0.),24.);
-      vec3 tint = mix(vec3(1.,0.94,0.88),vec3(0.68,0.92,1.15),night);
-      vec3 c = albedo*(vec3(0.22,0.26,0.36)+tint*diffuse+glow);
-      c += vec3(0.32,0.86,1.)*rim*max(n.y,0.)*0.62 + gloss*0.14;
-      c *= 0.64+0.36*smoothstep(0.0,0.55,n.z);
+      float away = smoothstep(0.55,-0.45,dot(n,key));
+      vec3 lit = albedo*mix(vec3(1.12,0.97,0.92),vec3(0.86,0.98,1.16),night);
+      vec3 dim = albedo*vec3(0.4,0.36,0.56)+vec3(0.004,0.003,0.012);
+      vec3 c = max(mix(lit,dim,away),albedo*glow*2.);
       gl_FragColor = vec4(pow(max(c,vec3(0.)),vec3(0.4545)),1.);
     }`,
 }
