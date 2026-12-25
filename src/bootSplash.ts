@@ -6,11 +6,11 @@
 /** The stage of the boot the splash reports. Both are real milestones. */
 export type SplashStage = 'chunk' | 'warm'
 
-export const splashSlides = ['plaza', 'pier', 'court'] as const
+export const splashSlides = ['plaza', 'pier', 'court', 'skyline'] as const
 export type SplashSlide = (typeof splashSlides)[number]
 
 // Long enough to read a poster. Measured on a 390x844 phone: a 2.1 s boot shows
-// one poster, a 9.7 s boot two, and all three only past 10.4 s.
+// one poster, a 9.7 s boot two, and all four only past 15.6 s.
 export const splashSlideMs = 5200
 export const splashTipMs = 5600
 
