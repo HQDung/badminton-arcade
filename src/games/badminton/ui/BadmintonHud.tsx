@@ -1,5 +1,6 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { Copy } from '../../../i18n'
+import { TargetIcon } from '../../../icons'
 import type { Side } from '../gameplay/game'
 import { livesMax, type MissAttempt, type RallyState } from '../gameplay/rally'
 import type { ReceiverGuide, TimingCue } from '../app/badmintonRuntime'
@@ -84,14 +85,18 @@ export function BadmintonArenaHeader(props: {
     <div className="arena-header">
       {!pvpActive ? (
         <div className="arena-status">
-          <span className="tier-badge" data-tier={shownTier} aria-label={text.hud.tierAria(shownTierLabel)}
-            title={text.hud.tierTip(shownTier)}>
+          {/* One chip: the tier, then the run's goal as a target and a count
+              (the full wording stays in the label for screen readers). */}
+          <span className="tier-badge" data-tier={shownTier} title={text.hud.tierTip(shownTier)}
+            aria-label={[
+              text.hud.tierAria(shownTierLabel),
+              quickTarget !== null ? text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget) : '',
+              challenge ? text.hud.challenge(challenge.progress, challenge.target) : '',
+            ].filter(Boolean).join(' · ')}>
             {shownTierLabel}
+            {quickTarget !== null && <span className="tier-goal"><TargetIcon />{Math.min(quickProgress, quickTarget)}/{quickTarget}</span>}
+            {challenge && <span className="tier-goal"><TargetIcon />{challenge.progress}/{challenge.target}</span>}
           </span>
-          {quickTarget !== null && <span className="tier-badge">
-            {text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget)}
-          </span>}
-          {challenge && <span className="tier-badge">{text.hud.challenge(challenge.progress, challenge.target)}</span>}
         </div>
       ) : <span />}
       <div className="arena-badges">

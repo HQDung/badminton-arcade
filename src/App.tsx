@@ -2482,9 +2482,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 {text.gta.pauseShort}
               </button>
             )}
-            <button type="button" className="gta-sq-btn" data-accent={muted ? undefined : 'gold'} onClick={toggleAudio} aria-pressed={!muted} aria-label={text.settings.sound}>
-              {muted ? text.gta.mutedShort : text.gta.sfxShort}
-            </button>
           </div>
           {(phase === 'playing' || phase === 'finished') && (
             <BadmintonScoreBar
@@ -2916,7 +2913,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
               }}
-              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage, onClub: clubMounted && walking ? openClubFromMenu : undefined } : undefined}
+              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage, onClub: clubMounted && walking ? openClubFromMenu : undefined,
+                onCourtPvp: () => {
+                  pickMenuTab('play')
+                  setCourtMenu((prev) => ({ ...prev, step: 'pvp', pvpStatus: 'idle', pvpMessage: '' }))
+                } } : undefined}
               settings={{
                 onlineNote: pvp.active && phase === 'playing',
                 movement,

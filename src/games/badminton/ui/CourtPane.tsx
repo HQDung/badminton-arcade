@@ -45,6 +45,8 @@ export type CourtPaneProps = {
   brunoOpen: boolean
   bestStreak: number
   bestScore: number
+  /** False hides the 1v1 tile (the Menu lists it with the other friend rooms). */
+  showPvp?: boolean
   text: Copy
 }
 
@@ -55,6 +57,7 @@ export function CourtPane(p: CourtPaneProps) {
   if (p.step === 'mode') {
     return (
       <div className="court-mode">
+        {/* One big action, then small tiles: a friend, where to go, then Bruno. */}
         <div className="mode-actions">
           <button className="primary" type="button" data-action="quick" onClick={p.onQuickPlay}>{text.menu.playKiki}</button>
           {p.place === 'deck' && (
@@ -62,22 +65,28 @@ export function CourtPane(p: CourtPaneProps) {
               {text.menu.challenge(chainGoal(0, text).target)}
             </button>
           )}
-          {p.place === 'far' && (
-            <button className="mode-secondary" type="button" data-action="court" onClick={p.onEnterCourt}>{text.menu.enterCourt}</button>
-          )}
-          {p.place === 'far' && (
-            <button className="mode-secondary" type="button" data-action="ship" onClick={p.onShipCourt}>{text.lobby.shipCourt}</button>
-          )}
-          <button className="mode-secondary" type="button" data-action="bruno" disabled={!p.brunoOpen} onClick={p.onBruno}>
-            {p.brunoOpen ? text.menu.playBruno : text.menu.playBrunoLocked}
-          </button>
-          {!p.brunoOpen && (
-            <p className="unlock-hint">
-              {text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}
-              <span> {text.menu.unlockBest(p.bestStreak, p.bestScore)}</span>
-            </p>
-          )}
-          <button className="mode-secondary" type="button" data-action="pvp" onClick={p.onPvp}>{text.menu.playPvp}</button>
+          <div className="mode-tiles">
+            {p.showPvp !== false && (
+              <button className="mode-secondary mode-tile" type="button" data-action="pvp" onClick={p.onPvp}>
+                <span>{text.menu.playPvp}</span>
+              </button>
+            )}
+            {p.place === 'far' && (
+              <button className="mode-secondary mode-tile" type="button" data-action="court" onClick={p.onEnterCourt}>
+                <span>{text.menu.enterCourt}</span>
+              </button>
+            )}
+            {p.place === 'far' && (
+              <button className="mode-secondary mode-tile" type="button" data-action="ship" onClick={p.onShipCourt}>
+                <span>{text.lobby.shipCourt}</span>
+              </button>
+            )}
+            <button className="mode-secondary mode-tile" type="button" data-action="bruno" disabled={!p.brunoOpen} onClick={p.onBruno}
+              title={p.brunoOpen ? undefined : text.menu.unlockBest(p.bestStreak, p.bestScore)}>
+              <span>{text.menu.playBruno}</span>
+              {!p.brunoOpen && <small>{text.menu.unlock(brunoUnlockStreak, brunoUnlockScore)}</small>}
+            </button>
+          </div>
         </div>
         {pvp.active && pvp.roomCode && <RoomBox p={p} me={me} opponent={opponent} />}
       </div>

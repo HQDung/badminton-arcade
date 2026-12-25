@@ -46,7 +46,7 @@ export type MenuSheetProps = {
     stamps: StampBook
     onStamps: () => void
   }
-  arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void; onClub?: () => void }
+  arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void; onClub?: () => void; onCourtPvp?: () => void }
   settings?: {
     onlineNote: boolean
     movement: 'swipe' | 'drag'
@@ -133,7 +133,7 @@ export function MenuSheet(p: MenuSheetProps) {
         </div>
       )}
       <div className="menu-panel" role={p.tabs ? 'tabpanel' : undefined} aria-labelledby={p.tabs ? `menu-tab-${p.tab}` : undefined}>
-        {(!p.tabs || p.tab === 'play') && p.court && <CourtPane {...p.court} text={text} />}
+        {(!p.tabs || p.tab === 'play') && p.court && <CourtPane {...p.court} showPvp={!p.tabs || !p.arcade} text={text} />}
         {p.tabs && p.tab === 'city' && p.city && (
           <CityMapPane text={text} quest={p.city.quest} player={p.city.player} onGo={p.city.onGo}
             onCourt={p.city.onCourt} onShip={p.city.onShip} onFish={p.city.onFish} onArcade={p.city.onArcade} onBoard={p.city.onBoard}
@@ -141,7 +141,7 @@ export function MenuSheet(p: MenuSheetProps) {
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
           <LazyChunk load={loadArcadeHome} fallback={<p>{text.arcade.loading}</p>} text={text}>
-            {(ArcadeHome) => <ArcadeHome arcade={arcade.view} keys={arcade.keys} text={text} onOpen={arcade.onOpen} onClub={arcade.onClub} />}
+            {(ArcadeHome) => <ArcadeHome arcade={arcade.view} keys={arcade.keys} text={text} onOpen={arcade.onOpen} onClub={arcade.onClub} onCourtPvp={arcade.onCourtPvp} />}
           </LazyChunk>
         )}
         {p.tabs && p.tab === 'settings' && p.settings && <SettingsPane s={p.settings} text={text} />}

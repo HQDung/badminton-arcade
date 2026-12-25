@@ -530,6 +530,17 @@
   border-radius: 999px;
   font: 900 11px/1.2 var(--w-font);
 }
+.arcade .tier-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1.5px solid var(--w-line);
+  color: var(--w-coral-2);
+  font-variant-numeric: tabular-nums;
+}
+.arcade .tier-goal .ui-icon { width: 13px; height: 13px; }
 .arcade .tier-badge[data-tier] { color: var(--w-ink); background: var(--w-card); border-color: #fff; }
 .arcade .charge-badge[data-ready="true"] { background: var(--w-gold); color: #5a3a00; border-color: #fff3cf; }
 .arcade .streak-badge { background: var(--w-coral); color: #fff; border-color: #ffd9cf; }
@@ -802,6 +813,37 @@
 .arcade .sheet .music-row input:not([type="range"]),
 .arcade .sheet .music-song { border: 1.5px solid var(--w-tile-line); border-radius: var(--w-r-s); background: #fff; color: var(--w-ink); }
 .arcade .sheet .music-row button:not(.primary) { border: 1.5px solid var(--w-tile-line); background: #fff; color: var(--w-ink); }
+
+/* Play tab: one big action, then two-column tiles. */
+.arcade .sheet .mode-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.arcade .sheet .mode-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 8px 10px;
+  text-align: center;
+  line-height: 1.15;
+}
+.arcade .sheet .mode-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 48px; }
+.arcade .sheet .mode-tile small { color: var(--w-mute); font: 700 11px/1.25 var(--w-font); letter-spacing: 0; }
+.arcade .sheet .mode-tile:disabled { cursor: default; }
+.arcade .sheet .mode-tile:disabled > span { color: #9097a8; }
+
+/* Arcade tab: friend rooms carry a one-line hint. */
+.arcade .sheet .arcade-home h3 { margin: 4px 0 -2px; color: var(--w-mute); font: 900 11px/1 var(--w-font); letter-spacing: 0.08em; text-transform: uppercase; }
+.arcade .sheet .arcade-friends button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  line-height: 1.15;
+}
+.arcade .sheet .arcade-friends button small { color: var(--w-mute); font: 700 11px/1.2 var(--w-font); }
 
 /* ---------------------------------------------------------------------------
    7. Desktop — same map, larger; action as a centred "press E" card
