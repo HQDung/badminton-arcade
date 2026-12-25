@@ -18,7 +18,7 @@ import { swingRecoveryMs } from './games/badminton/gameplay/rally'
 import type { Smash } from './games/badminton/gameplay/highlight'
 import { buildOf } from './tunBuild'
 import type { TunRig } from './tunModel'
-import { poseTunArm, poseTunLeg } from './tunPose.hot'
+import { clearChest, poseTunArm, poseTunLeg } from './tunPose.hot'
 import { poseTunSkin, strollTunArms } from './tunSkin.hot'
 import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './games/badminton/gameplay/stroke'
 
@@ -268,6 +268,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       poseTunArm(tun.arm, shoulder, solvedElbow, wrist.position, tunTorso, poseRotation)
       if (tun.offArm.rotationQuaternion) {
         Quaternion.FromEulerAnglesToRef(offArm.rotation.x, offArm.rotation.y, offArm.rotation.z, tun.offArm.rotationQuaternion)
+        clearChest(tun.offArm, -1)
       } else tun.offArm.rotation.copyFrom(offArm.rotation)
     }
   }

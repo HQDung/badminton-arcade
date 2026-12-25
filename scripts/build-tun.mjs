@@ -58,7 +58,7 @@ const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))
 const headF = block([0, 1.232, 0], [.462, .43, .43], { low: .93, high: .97, worn: .2 })
 const ears = blend(.004, ...[-1, 1].map(s => block([s * .236, 1.185, .012], [.05, .092, .076], { worn: .3 })))
 const faceF = blend(.004, headF, ears)
-const sleeve = s => cut(.004, caps(along(s, -.03), along(s, .24), .074, .077), (x, y) => { const d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] - .165 })
+const sleeve = s => cut(.004, caps(along(s, 0), along(s, .24), .074, .077), (x, y) => { const d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] - .165 })
 // The chest is one stiff block and each sleeve a block of its own that turns inside it: a raised arm never dents the shirt.
 const shirtF = cut(.004, block([0, .685, 0], [.392, .43, .272], { high: .86, worn: .24 }), (_x, y) => .5 - y)
 const hipsF = cut(.004, block([0, .478, 0], [.352, .176, .238], { worn: .24 }), (_x, y) => y - .56)
@@ -68,9 +68,10 @@ const armF = s => blend(.016, caps(along(s, .1), along(s, .27), .05, .052), caps
 const shoeF = s => blend(.01, block([s * .084, .07, -.045], [.166, .1, .278], { high: .9, worn: .3 }), block([s * .084, .11, .02], [.14, .07, .14], { worn: .24 }))
 
 const armT = (x, y) => { const s = x < 0 ? -1 : 1, d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] }
-const upperWeights = (x, y) => {
-  const t = armT(x, y), o = x < 0 ? 2 : 4, arm = step(-.045, .05, t), fore = step(UP - .045, UP + .045, t)
-  return [[1, 1 - arm], [o, arm * (1 - fore)], [o + 1, arm * fore]]
+// An arm and its sleeve turn whole about the shoulder, their round top always inside the shirt; only the elbow bends.
+const armWeights = (x, y) => {
+  const o = x < 0 ? 2 : 4, fore = step(UP - .045, UP + .045, armT(x, y))
+  return [[o, 1 - fore], [o + 1, fore]]
 }
 // Under the shirt the hips turn with the chest, so the waist never breaks through the hem.
 const hipWeights = (_x, y) => { const chest = step(.42, .485, y); return [[0, 1 - chest], [1, chest]] }
@@ -81,11 +82,11 @@ const legWeights = (x, y) => {
 const fit = (f, lo, hi, cell, color, weigh, slack = SLACK) => add('body', lean(f, lo, hi, cell, slack), color, weigh)
 const trunk = () => [[1, 1]]
 fit(shirtF, [-.22, .49, -.15], [.22, .93, .15], .0115, 'teal', trunk)
-for (const s of [-1, 1]) fit(sleeve(s), s < 0 ? [-.38, .6, -.1] : [.05, .6, -.1], s < 0 ? [-.05, .95, .1] : [.38, .95, .1], .0105, 'teal', upperWeights, .003)
+for (const s of [-1, 1]) fit(sleeve(s), s < 0 ? [-.38, .6, -.1] : [.05, .6, -.1], s < 0 ? [-.05, .95, .1] : [.38, .95, .1], .0105, 'teal', armWeights, .003)
 fit(hipsF, [-.19, .37, -.14], [.19, .58, .14], .0115, 'navy', hipWeights, .003)
 for (const s of [-1, 1]) fit(legF(s), [s * .087 - .1, .1, -.1], [s * .087 + .1, .5, .1], .0105, 'navy', legWeights, .003)
 for (const s of [-1, 1]) {
-  fit(armF(s), s < 0 ? [-.46, .46, -.1] : [.15, .46, -.1], s < 0 ? [-.15, .83, .08] : [.46, .83, .08], .0085, 'skin', upperWeights)
+  fit(armF(s), s < 0 ? [-.46, .46, -.1] : [.15, .46, -.1], s < 0 ? [-.15, .83, .08] : [.46, .83, .08], .0085, 'skin', armWeights)
   const foot = () => [[s < 0 ? 8 : 11, 1]], a = s * .084 - .095, b = s * .084 + .095
   fit(shoeF(s), [a, .01, -.2], [b, .17, .11], .009, 'white', foot, .003)
   for (const q of [-1, 1]) fit(block([s * .084 + q * .083, .083, -.02], [.014, .028, .1], { worn: .2 }), [s * .084 + q * .083 - .01, .06, -.08], [s * .084 + q * .083 + .01, .11, .04], .004, 'lime', foot, .002)
@@ -95,7 +96,7 @@ for (const s of [-1, 1]) {
 fit(block([0, .95, 0], [.165, .2, .15], { worn: .2 }), [-.1, .83, -.09], [.1, 1.07, .09], .012, 'skin', trunk)
 fit(block([0, .902, 0], [.222, .036, .196], { high: .92, worn: .3 }), [-.13, .87, -.12], [.13, .93, .12], .008, 'white', trunk)
 fit(cut(.003, grow(shirtF, .0095), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', trunk)
-for (const s of [-1, 1]) fit(cut(.003, grow(sleeve(s), .005), (x, y) => { const d = dirOf(s); return Math.abs((x - s * SX) * d[0] + (y - SY) * d[1] - .152) - .013 }), s < 0 ? [-.37, .6, -.1] : [.17, .6, -.1], s < 0 ? [-.17, .83, .1] : [.37, .83, .1], .0075, 'cuff', upperWeights)
+for (const s of [-1, 1]) fit(cut(.003, grow(sleeve(s), .005), (x, y) => { const d = dirOf(s); return Math.abs((x - s * SX) * d[0] + (y - SY) * d[1] - .152) - .013 }), s < 0 ? [-.37, .6, -.1] : [.17, .6, -.1], s < 0 ? [-.17, .83, .1] : [.37, .83, .1], .0075, 'cuff', armWeights)
 // The number seven on the back and the club's two bars, small, on the heart.
 const seven = blend(.002, caps([-.062, .785, 0], [.066, .785, 0], .02), caps([.052, .78, 0], [.012, .655, 0], .02))
 fit(cut(.003, grow(shirtF, .005), (x, y) => seven(x, y, 0), (_x, _y, z) => .03 - z), [-.1, .62, .03], [.1, .83, .16], .0055, 'white', trunk, .003)
