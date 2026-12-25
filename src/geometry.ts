@@ -102,6 +102,23 @@ export function makeGeometry(scene: Scene) {
     return mesh
   }
 
+  /** Several shapes of one colour in one mesh, on a person's own material. */
+  function surface(name: string, shapes: readonly Shape[], material: StandardMaterial) {
+    const positions: number[] = [], normals: number[] = [], indices: number[] = []
+    for (const shape of shapes) {
+      const base = positions.length / 3
+      for (const v of shape.positions) positions.push(v)
+      for (const v of shape.normals) normals.push(v)
+      for (const index of shape.indices) indices.push(base + index)
+    }
+    const data = new VertexData()
+    Object.assign(data, { positions, normals, indices, uvs: new Array<number>(positions.length / 3 * 2).fill(0) })
+    const mesh = new Mesh(name, scene)
+    data.applyToMesh(mesh)
+    mesh.material = attachFlatTone(material, { figure: true })
+    return mesh
+  }
+
   /** A whole figure in one mesh, so one person costs one draw call. Colours sit in the corners. */
   function figure(name: string, parts: readonly (FigurePart | Piece)[], material: StandardMaterial, step?: number) {
     const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = []
@@ -172,5 +189,5 @@ export function makeGeometry(scene: Scene) {
     return mesh
   }
 
-  return { paint, box, prop, shaped, item, soft, figure, leaves, ball, beam, blockBeam }
+  return { paint, box, prop, shaped, item, soft, surface, figure, leaves, ball, beam, blockBeam }
 }

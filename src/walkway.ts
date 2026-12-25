@@ -596,7 +596,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const city = makeCity(scene, geometry,
     (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
     (alpha) => { oceanMat.alpha = alpha },
-    fillers)
+    fillers,
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw))
   const concert = makeConcertStage(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
 

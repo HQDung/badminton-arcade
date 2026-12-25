@@ -14,14 +14,14 @@ const batchControl = vi.hoisted(() => ({ enabled: true, forwarded: [] as unknown
 
 vi.mock('./city', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./city')>()
-  const makeCity: typeof actual.makeCity = (scene, geometry, block, onSeaSurfaceAlpha, blockBatch) => {
+  const makeCity: typeof actual.makeCity = (scene, geometry, block, onSeaSurfaceAlpha, blockBatch, createItem) => {
     const forwarded = batchControl.enabled ? blockBatch : undefined
     batchControl.forwarded.push(forwarded)
     const counted: typeof block = (...args) => {
       if (!args[7]) batchControl.boxes++
       return block(...args)
     }
-    return actual.makeCity(scene, geometry, counted, onSeaSurfaceAlpha, forwarded)
+    return actual.makeCity(scene, geometry, counted, onSeaSurfaceAlpha, forwarded, createItem)
   }
   return { ...actual, makeCity }
 })

@@ -469,6 +469,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
   const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial && mesh.material !== footShadowMaterial)
   const exposed = [neck, offElbow, offForearm, upper, lower, ...wrist.getChildMeshes(true), ...legs.map(({ calf }) => calf)]
+  const ownLimbs = [neck, ...wrist.getChildMeshes(true), ...legs.map(({ calf }) => calf)]
   if (raisedFinger) exposed.push(raisedFinger)
   let cosmetics: ReturnType<typeof buildVoxelAppearance> | undefined
   let appearance: Appearance | undefined
@@ -496,6 +497,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       mesh.material = cosmetics?.skin ?? skin
       if (cosmetics) mesh.isVisible = true
     }
+    // The outfit brings its own neck, hands and lower legs.
+    if (cosmetics) for (const mesh of ownLimbs) mesh.isVisible = false
     if (cosmetics?.coveredElbow) upper.material = offElbow.material = cosmetics.coveredElbow
   }
 
@@ -505,7 +508,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
     cosmetics?.dispose()
     cosmetics = next && !next.original
-      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, legs })
+      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, wrist, legs })
       : undefined
     const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
     if (headRotation) head?.rotation.copyFrom(headRotation)

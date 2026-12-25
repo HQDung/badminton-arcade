@@ -105,7 +105,7 @@ export function makeSunsetSkyDome(scene: Scene, radius = skyDomeRadius, centerY 
 }
 
 // The same star field surrounds both cameras, including the zenith.
-export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>) {
+export function makeStadiumSky(scene: Scene, { ball, paint }: ReturnType<typeof makeGeometry>) {
   const dome = makeSunsetSkyDome(scene)
   const material = paint('stadium night stars', '#ffffff')
   material.disableLighting = true
@@ -117,7 +117,7 @@ export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof m
     const y = 0.14 + i * 0.84 / 179
     const reach = 100 * Math.sqrt(1 - y * y)
     const size = i % 7 === 0 ? 0.45 : i % 3 === 0 ? 0.31 : 0.20
-    parts.push(box('voxel star', Math.cos(azimuth) * reach, y * 100, Math.sin(azimuth) * reach, size, size, size, material))
+    parts.push(ball('star', Math.cos(azimuth) * reach, y * 100, Math.sin(azimuth) * reach, size * 1.2, size * 1.2, size * 1.2, material, 3))
   }
   const stars = Mesh.MergeMeshes(parts, true, true)!
   stars.name = 'stadium night stars'

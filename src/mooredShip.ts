@@ -1,6 +1,8 @@
 import { Matrix } from '@babylonjs/core/Maths/math.vector'
-import { tintMesh } from './stadiumBowl'
-import { vector } from './geometry'
+import { bar } from './itemShapes'
+import type { Piece } from './peopleShapes'
+import type { Ring } from './roundShapes'
+import { sheetData } from './sceneryShapes'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -25,7 +27,7 @@ function afterFirstPaint(scene: Scene, task: () => void) {
   })
 }
 
-export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnType<typeof makeGeometry>, changed: () => void) {
+export function makeMooredShip(scene: Scene, { box, item, paint }: ReturnType<typeof makeGeometry>, changed: () => void) {
   const root = new TransformNode('moored ship', scene)
   const hull = paint('ship hull', '#885337')
   const ribs = paint('ship trim', '#5d3829')
@@ -34,28 +36,20 @@ export function makeMooredShip(scene: Scene, { box, paint, blockBeam }: ReturnTy
   const endOak = paint('ship end oak', '#d3a166')
   const amber = paint('ship lanterns', '#ffc77c', 0.8)
 
-  // A single vertex-tinted batch stays attached to both versions of the hull.
+  // One batch of cord and cloth stays attached to both versions of the hull.
   const cloth = paint('regatta flags', '#ffffff', 0.29)
   const flags = ['#ff6354', '#ffce55', '#37ccc1', '#fff2bf']
-  const bunting = [tintMesh(box('signal yard', 0, 9.8, -9.9, 8.6, 0.15, 0.16, cloth), '#874e37')]
+  const bunting: Piece[] = [bar('#874e37', [[-4.3, 9.8, -9.9, 0.06], [0, 9.8, -9.9, 0.085], [4.3, 9.8, -9.9, 0.06]], { sides: 9 })]
   for (const side of [-1, 1]) {
-    let previous = vector(0, 8.2, -9.8)
-    for (let i = 1; i <= 8; i++) {
-      const t = i / 8
-      const next = vector(side * 4.22 * t, 8.2 + 1.6 * t - 3.2 * t * (1 - t), -9.8)
-      bunting.push(tintMesh(blockBeam('signal halyard', previous, next, 0.045, cloth), '#643e36'))
-      const x = (previous.x + next.x) / 2
-      const y = (previous.y + next.y) / 2
-      for (let row = 0; row < 3; row++) {
-        const flag = box('pennant', x, y - 0.09 - row * 0.18, -9.8, 0.41 - row * 0.12, 0.19, 0.055, cloth)
-        flag.rotation.z = side * (0.8 * t - 0.2)
-        bunting.push(tintMesh(flag, flags[(i + side) % flags.length]))
-      }
-      previous = next
+    const at = (t: number) => [side * 4.22 * t, 8.2 + 1.6 * t - 3.2 * t * (1 - t), -9.8] as const
+    bunting.push(bar('#643e36', Array.from({ length: 9 }, (_, i): Ring => [...at(i / 8), 0.022]), { sides: 6, smooth: 1 }))
+    for (let i = 0; i < 8; i++) {
+      const [x0, y0] = at((i + 0.12) / 8), [x1, y1] = at((i + 0.88) / 8)
+      // A three-cornered pennant, a little full of wind.
+      bunting.push({ hex: flags[(i + side + 1) % flags.length], shape: sheetData((u, v) => { const k = 0.5 + (u - 0.5) * (1 - v * 0.96); return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k - v * 0.56, -9.8 + Math.sin(v * 2.6) * 0.07 * side] }, 4, 5, 0.022) })
     }
   }
-  const rigging = Mesh.MergeMeshes(bunting, true)!
-  rigging.name = 'wind pennants'
+  const rigging = item('wind pennants', bunting, 0, 0, 0, cloth)
   rigging.bakeTransformIntoVertices(Matrix.Translation(0, -8.2, 9.8))
   rigging.position.set(0, 8.2, -9.8)
   rigging.isPickable = false

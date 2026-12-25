@@ -40,7 +40,7 @@ export function build(name, only) {
   const surfaces = [], materials = {}
   for (const [c, list] of [...cells].sort((a, b) => a[0] - b[0])) {
     if (only && !only.includes(c)) continue
-    for (const { mat, ...mesh } of item(list, { budget: budgets[name], look: c === 15 && name === 'lagoon' ? { ...look, join: 0.14 } : name === 'gear' ? { flat: true, join: 0.02 } : look })) { materials[mat.name] = { pbrMetallicRoughness: { baseColorFactor: [...mat.color, 1], metallicFactor: 0, roughnessFactor: 0.8 } }; 
+    for (const { mat, ...mesh } of item(list, { budget: budgets[name], look: c === 15 && name === 'lagoon' ? { ...look, join: 0.14 } : name === 'gear' ? { flat: true, join: 0.02 } : look })) { materials[mat.name] = { pbrMetallicRoughness: { baseColorFactor: [...mat.color, 1], metallicFactor: 0, roughnessFactor: 0.8 } };
       if (name !== 'lagoon' || !rigged.includes(c)) surfaces.push({ material: mat.name, ...mesh })
       else if (mat.name.startsWith('tail')) surfaces.push({ material: mat.name, cell: c, group: 'tail', ...mesh })
       else halves(mesh, (c % 4) * 4 + neck).forEach((half, i) => half.indices.length && surfaces.push({ material: mat.name, cell: c, group: i ? 'body' : 'head', ...half }))
