@@ -30,6 +30,16 @@ export function MenuIcon() {
   )
 }
 
+export function WheelIcon() {
+  return (
+    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="6.3" />
+      <path d="M8 8V1.7A6.3 6.3 0 0 1 14.3 8z" fill="currentColor" stroke="none" />
+      <path d="M8 8v6.3M8 8H1.7" />
+    </svg>
+  )
+}
+
 export function CloseIcon() {
   return (
     <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
+import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon, WheelIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
@@ -2505,6 +2505,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           {walking && chrome.wallet && !raceRunning && (
             <div className="gta-wallet-stack">
               <button className="wallet-pill gta-cash" type="button" onClick={openWallet} aria-label={text.wallet.aria(wallet.xu)}>
+                <CoinIcon />
                 <b>{wallet.xu.toLocaleString()}</b>
                 <small>{'Xu'}</small>
                 {coinDelta && <span key={coinDelta.id} className="wallet-pulse" aria-hidden="true" />}
@@ -2537,6 +2538,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             <div className="gta-tr-btns">
               <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
                 aria-haspopup="dialog" aria-expanded={chrome.overlay === 'wheel'} title={text.gta.wheelAria} onClick={openWheel}>
+                <WheelIcon />
                 <span>{text.gta.wheelButton}</span>
               </button>
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
