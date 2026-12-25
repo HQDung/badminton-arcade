@@ -198,4 +198,21 @@ export const items: Record<string, () => void> = {
       ball(.07, c, [x, .08, z])
     }
   },
+  // A wine-red and gold games house with a lit marquee and a diamond sign.
+  casilo() {
+    const gold = '#e8b23c', bright = '#ffe08a', wine = '#7a2238', deep = '#4a1324', glass = '#ffd768'
+    block([2.5, 1.35, 1.45], wine, [0, -.18, -.15], undefined, .12)
+    block([2.72, .2, 1.62], gold, [0, .52, -.15], undefined, .07)
+    block([1.5, .34, 1.05], deep, [0, .78, -.2], undefined, .08)
+    // Glowing marquee over the doorway, held by two gold columns.
+    block([1.5, .34, .32], bright, [0, .16, .58], undefined, .08)
+    for (const x of [-.86, .86]) block([.16, 1.0, .22], gold, [x, .03, .58], undefined, .05)
+    block([.78, .92, .12], glass, [0, -.17, .56], undefined, .06)
+    block([.34, .8, .12], deep, [0, -.21, .62], undefined, .04)
+    // The sign tower: a diamond crown on a gold mast.
+    block([.2, .42, .2], gold, [0, 1.05, -.2], undefined, .05)
+    ball([.66, .66, .34], bright, [0, 1.42, -.2], [0, 0, PI / 4])
+    ball([.28, .28, .36], wine, [0, 1.42, -.12], [0, 0, PI / 4])
+    for (const x of [-1.18, 1.18]) ball(.13, glass, [x, .66, .52])
+  },
 }

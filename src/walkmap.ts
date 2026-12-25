@@ -6,6 +6,7 @@ import {
 import { stadiumBack, stadiumShoulderZ, stadiumSideStart, stadiumDoorHalf, stadiumFoyerLimit, stadiumFront, stadiumHalfWidth, stadiumWallHalfDepth, stadiumWalls } from './stadiumLayout'
 import { sceneOrigin as juiceOrigin, walking as juiceWalking } from './assets/club/juice-stand.json'
 import { concertSolids } from './concertLayout'
+import { casiloSite, casiloStop } from './casiloLayout'
 import { ARENA, BEACH_RAMP, BEACH_RAMP_EMERGE_X, SEABED_RECT, SEABED_TOP, SEA_Y, arenaDistanceAt, arenaSurfaceAt, beachRampY, pointAt, startBeaconOffset, type TrackTerrain } from './grandPrix'
 import {
   craneFootprint, onWharf, outOnWharf, wharfArea, wharfBridge, wharfDeck, wharfEntry, wharfJetty, wharfMouth, wharfSolids,
@@ -528,6 +529,8 @@ export const cityStops = {
   safari: { ...safariDesk, bounds: { x0: safariLanding.x0 - 1, x1: safariLanding.x1 - 0.8, z0: safariBooth.z + safariBooth.halfZ, z1: safariLanding.z1 } },
   // The apron in front of the concert stage (Tuấn Tour), clear of the catwalk solid.
   'tuan-tour': { x: -88.6, z: 56.25, bounds: around(-88.6, 56.25, 2.4, 0.75) },
+  // The pavement in front of Casilô's south door, on its approved parcel.
+  casilo: casiloStop,
 }
 export type CityStop = keyof typeof cityStops
 
@@ -552,12 +555,14 @@ export const cityZones: Record<CityStop, CityZone> = {
   'co-lan': 'home', 'chu-bay': 'home', 'nghia-trang': 'nature',
   'cu-an': 'food', 'cu-tap': 'sport', 'cu-che': 'home', safari: 'nature',
   'tuan-tour': 'play',
+  casilo: 'play',
 }
 
 // Building footprints and street furniture the player can bump into in the city.
 export const cityBuildingFootprints: Rect[] = [
   { x0: nursingHome.x0, x1: nursingHome.x1, z0: nursingHome.z0, z1: nursingHome.z1 },
   ...cityBuildings.map(({ x0, x1, z0, z1 }) => ({ x0, x1, z0, z1 })),
+  casiloSite,
 ]
 // --- Grand Prix gantry solids ----------------------------------------------
 // The ribbon floats with no ground supports at all (deep girders under the
@@ -576,6 +581,7 @@ export const citySolids: Rect[] = [
   cityProps.busStop, cityProps.scooter, cityProps.hydrant, cityProps.flag,
   cityProps.fountain, cityProps.noticeBoard,
   cityProps.scoreboard, cityProps.prizeBoard, ...cityProps.playgroundGate, ...cityProps.stadiumColumns, ...cityProps.arenaTiers, ...gpSolids, ...concertSolids,
+  casiloSite,
   parkLake, cityLighthouseSolid, around(safariBooth.x, safariBooth.z, safariBooth.halfX, safariBooth.halfZ), ...pierRails, ...houseSolids, ...cemeteryFences, ...cemeteryBridgeRails,
   ...cemeteryGatePosts, ...cemeteryGraveSolids, ...cemeteryPondSolids, cemeteryHallSolid, cemeteryUrn, ...cemeteryDeepSolids,
   around(cemeteryBanyan.x, cemeteryBanyan.z, 1.7, 1.7), around(cemeteryShrine.x, cemeteryShrine.z, 0.7, 0.6), cemeteryBamboo,

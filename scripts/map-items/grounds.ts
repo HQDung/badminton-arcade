@@ -59,10 +59,17 @@ export const grounds: Record<string, () => void> = {
     for (const [x, z] of [[-1.15, 1], [1.05, 1.15]]) { ball([.34, .1, .3], '#6fb08d', [x, .05, z]); ball([.2, .16, .2], '#ffb7c8', [x, .13, z]) }
   },
   'tuan-tour'() { base('#4a3a56'); strip(0, .85, 2.8, 1.3, '#2f2a3c'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
+  casilo() {
+    base('#c99a4c', '#f7edd8')
+    strip(0, .9, 1.05, 1.9, '#a41f3a')
+    for (const x of [-.62, .62]) strip(x, .9, .08, 1.9, '#ffd66b')
+    for (const x of [-1.5, 1.5]) { strip(x, .5, .16, 1.1, '#e8b23c'); flower(x, 1.12, '#ffd24a') }
+  },
 }
 // How large the thing itself is, [widest, tallest], and how high it floats.
 export const stands: Record<string, readonly [number, number, number?]> = {
   court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
   race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
   'tuan-tour': [2.9, 3, .1],
+  casilo: [2.95, 3.25, .05],
 }

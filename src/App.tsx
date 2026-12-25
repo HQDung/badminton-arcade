@@ -2406,6 +2406,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }, undefined, 'nursing')
     } else if (atWheelchairRace) {
       pill = pillButton(text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
+    } else if (cityStop === 'casilo') {
+      pill = pillButton(text.city.stops.casilo.pill, text.city.stops.casilo.label, openCasilo, undefined, 'casilo')
     } else if (inHall || onDeck) {
       pill = pillButton(onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {

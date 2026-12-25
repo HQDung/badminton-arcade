@@ -34,9 +34,9 @@ export const casiloShell = {
   door: { x: 0, width: 3.2, height: 2.8 },
 } as const
 
-// Plan rev19 proposed this clear parcel on the mainland opposite the
-// cemetery (28 x 14 m). City registration waits for the owner's parcel
-// decision; no street or numbered free lot is changed here.
+// Owner-approved mainland parcel (option A): a clear 28 x 14 m lot
+// opposite the cemetery, between four streets. The two column-C south
+// free lots that it spans leave the free list; no street changes here.
 export const casiloSite: CasiloRect = { x0: -136.5, x1: -108.5, z0: 12, z1: 26 }
 export const casiloCentre: CasiloPoint = {
   x: (casiloSite.x0 + casiloSite.x1) / 2,

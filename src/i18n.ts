@@ -683,7 +683,7 @@ const en = {
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing' },
       // Shorter names for under the pictures, where neighbours are close.
-      short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour' } as Partial<Record<string, string>>,
+      short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour', casilo: 'Casilô' } as Partial<Record<string, string>>,
     },
     awake: 'Awake',
     xuBalance: (xu: number) => `Xu balance ${xu}`,
@@ -829,6 +829,7 @@ const en = {
       'cu-tap': { label: 'Tai chi corner', pill: 'Join the stretches', tagline: 'Morning exercise' },
       'cu-che': { label: 'Tea corner', pill: 'Hear the gossip', tagline: 'Tea and news' },
       'tuan-tour': { label: 'Tuấn Tour', pill: 'Watch the show', tagline: 'Concert stage on Lot 14' },
+      casilo: { label: 'Casilô', pill: 'Step inside', tagline: 'Games house on the mainland' },
     } as Record<CityStop, StopCopy>,
     items: {
       'nuoc-cam': 'Orange juice',
