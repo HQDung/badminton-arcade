@@ -189,8 +189,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const mesh = meshes.length > 1 ? Mesh.MergeMeshes(meshes, true) : meshes[0]
     mesh?.freezeWorldMatrix()
   }
+  // Light is no wall: the lamps' beams stay out, or they would be drawn solid.
   // The hall goes piece by piece, so it stays a hall around the walker.
-  const hall = scene.meshes.filter((mesh) => mesh.isWorldMatrixFrozen && mesh.material && mesh.name !== 'net')
+  const hall = scene.meshes.filter((mesh) => mesh.isWorldMatrixFrozen && mesh.material && mesh.name !== 'net' && mesh.name !== 'stadium floodlight beams')
   adoptThings(scene, hall, groupBlocks(blockBounds(hall), 4))
 
   const player = new TransformNode('lobby player', scene)

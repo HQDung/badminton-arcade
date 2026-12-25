@@ -192,7 +192,7 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batched.meshes).toHaveLength(930)
     expect(batched.vertices).toBe(1942372)
     expect(batched.indices).toBe(7707253)
-    expect(batched.materialCount).toBe(178)
+    expect(batched.materialCount).toBe(179)
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

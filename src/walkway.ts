@@ -558,7 +558,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // spiral, so the ribbon circles the mountain without it ever blocking
   // the chase view. The nearer ranges that crowded the district and
   // the race corridors were removed.
-  const backdropMesh = makeMountainBackdrop(scene, solid, 'sea side mountain backdrop', [
+  // The far hills have a paint of their own, so that night can darken them with the sky.
+  const backdropMaterial = paint('sea side mountains', '#ffffff')
+  const backdropMesh = makeMountainBackdrop(scene, backdropMaterial, 'sea side mountain backdrop', [
     { x: -53, z: -98, width: 85, depth: 53, height: 46, turn: -0.12, haze: 0.58 },
     { x: -6, z: 121, width: 103, depth: 62, height: 48, turn: -0.35, haze: 0.62 },
     { x: -120, z: 96, width: 56, depth: 44, height: 15, turn: 0.3, haze: 0.25 },
@@ -783,12 +785,17 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     skyDome.setSkyTexture(tex)
     skyDome.setNight(0, enabled)
   }
+  const [dayTint, nightHills, nightClouds] = ['#ffffff', '#4a5a8c', '#46548a'].map((hex) => Color3.FromHexString(hex))
+  const cloudMaterial = courtyard.sunsetClouds[0].material as ReturnType<typeof paint>
   function setLanternGlow(nightFactor: number) {
     currentNight = nightFactor
     const glowAmount = lanternGlowLevel(nightFactor)
     Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
     lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
     skyDome.setNight(neonSkyVariant ? 0 : nightFactor, enabled)
+    // Clouds and far hills lose the sunset with the sky behind them.
+    Color3.LerpToRef(dayTint, nightHills, nightFactor, backdropMaterial.diffuseColor)
+    Color3.LerpToRef(dayTint, nightClouds, nightFactor, cloudMaterial.emissiveColor)
     sunGlowMat.alpha = oceanSunGlint.strength = Math.max(0, 1 - nightFactor * 1.45)
     if (glbLanternMeshes.length) boostLanternMaterials(glbLanternMeshes, nightFactor)
   }

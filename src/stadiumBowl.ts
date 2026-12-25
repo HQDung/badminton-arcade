@@ -300,7 +300,6 @@ export function makeFloodlightBeams(scene: Scene, { paint }: ReturnType<typeof m
   const beamMaterial = paint('stadium floodlight beams', '#fff4cf')
   beamMaterial.disableLighting = true
   beamMaterial.emissiveColor = color('#fff4cf')
-  beamMaterial.backFaceCulling = false
   beamMaterial.disableDepthWrite = true
   beamMaterial.alpha = 0
   const beamParts: Mesh[] = []
@@ -316,7 +315,7 @@ export function makeFloodlightBeams(scene: Scene, { paint }: ReturnType<typeof m
       height: beamLen,
       diameterTop: 1.5,
       diameterBottom: 4.8,
-      tessellation: 6,
+      tessellation: 24,
       enclose: false,
     }, scene)
     cone.material = beamMaterial
@@ -329,6 +328,7 @@ export function makeFloodlightBeams(scene: Scene, { paint }: ReturnType<typeof m
       vCols.set([1, 0.96, 0.82, t * t], i * 4)
     }
     cone.setVerticesData(VertexBuffer.ColorKind, vCols)
+    cone.hasVertexAlpha = true
     cone.position.copyFrom(start.add(dir.scale(beamLen / 2)))
     cone.rotationQuaternion = Quaternion.FromUnitVectorsToRef(beamUp, dir.scale(-1), new Quaternion())
     beamParts.push(cone)
@@ -337,6 +337,8 @@ export function makeFloodlightBeams(scene: Scene, { paint }: ReturnType<typeof m
   if (beamsMesh) {
     beamsMesh.name = 'stadium floodlight beams'
     beamsMesh.isPickable = false
+    // Without this the fade in its corners is ignored and the light looks like plastic.
+    beamsMesh.hasVertexAlpha = true
     beamsMesh.setEnabled(false)
     beamsMesh.freezeWorldMatrix()
   }

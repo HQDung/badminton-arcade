@@ -28,7 +28,7 @@ import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, 
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, beachRampY,
   grandPrixPath, pitchAt, pointAt, rockObstacles, rollAt, SEA_Y,
-  sectorAt, startBeaconOffset, streetHalfWidth, trackLength, turnDelta, validateTrackPath,
+  sectorAt, startBeaconOffset, streetHalfWidth, trackCuts, trackLength, turnDelta, validateTrackPath,
   type TrackSample,
 } from './games/wheelchair-race/track/grandPrix'
 import { attachFlatTone } from './flatTone'
@@ -935,11 +935,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       Quaternion.RotationAxis(Vector3.Up(), yaw)
         .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
         .multiply(Quaternion.RotationAxis(alongDeck, roll))
+    const cuts = trackCuts(length)
     let index = 0
-    for (let s = 0; s < length; index++) {
-      // Shorter slabs where the deck twists or turns, so both read as a curve.
-      const turning = Math.abs(turnDelta(pointAt(s).yaw, pointAt(Math.min(length, s + 2)).yaw))
-      const step = Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollAt(s) || rollAt(s + 2) ? 1 : 2)
+    for (let s = 0; index < cuts.length - 1; index++) {
+      const step = cuts[index + 1] - s
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
