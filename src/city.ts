@@ -1355,10 +1355,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const stoneDark = '#6f8a90'
       // Broken two-layer platform, a few slabs missing.
       for (const [ox, oz, skip] of [[-3, -2, false], [-1, -2, true], [1, -2, false], [3, -2, false], [-3, 0, false], [-1, 0, false], [1, 0, true], [3, 0, false], [-3, 2, false], [-1, 2, false], [1, 2, false], [3, 2, true]] as const) {
-        if (!skip) put([build.layer(ox % 2 ? stoneDark : stone, flagstone(3.0, 2.9, ox * 1.7 + oz), 0, 0.2, 0, 0.42)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
+        if (!skip) put([build.layer(ox % 2 ? stoneDark : stone, flagstone(3.0, 2.9, ox * 1.7 + oz, 26), 0, 0.2, 0, 0.42)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
       }
       for (const [ox, oz, skip] of [[-2, -1, false], [0, -1, false], [2, -1, true], [-2, 1, false], [0, 1, false], [2, 1, false]] as const) {
-        if (!skip) put([build.layer(stone, flagstone(2.3, 2.2, ox + oz * 2.3), 0, 0.55, 0, 0.32)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
+        if (!skip) put([build.layer(stone, flagstone(2.3, 2.2, ox + oz * 2.3, 24), 0, 0.55, 0, 0.32)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
       }
       const column = (cx: number, cz: number, blocksHigh: number) => {
         for (let b = 0; b < blocksHigh; b++) {
@@ -1373,7 +1373,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // Lintel stones stepping between the two tall columns.
       for (let i = 0; i <= 6; i++) {
         const t = i / 6
-        put([items.bar(i % 2 ? stoneDark : stone, [[-0.5, 0, 0, 0.44, 0.25], [0, 0.03, 0, 0.47, 0.28], [0.5, 0, 0, 0.44, 0.25]], { sides: 12, square: 3.5, ends: 0.25 })], ruinX - 3 + t * 6.5, sandTop + 4.35, ruinZ - 2 + t * 0.5, -0.08)
+        put([items.bar(i % 2 ? stoneDark : stone, [[-0.5, 0, 0, 0.44, 0.25], [0, 0.03, 0, 0.47, 0.28], [0.5, 0, 0, 0.44, 0.25]], { sides: 12, square: 3.5, ends: 0.25 })], ruinX - 3 + t * 6.5, sandTop + 3.92, ruinZ - 2 + t * 0.5, -0.08)
       }
       // Fallen column drums on the sand beside the platform.
       for (let i = 0; i < 3; i++) {
