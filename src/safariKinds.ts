@@ -99,6 +99,21 @@ export function readMet(raw: string | null | undefined): AnimalId[] {
   } catch { return [] }
 }
 
+// How the island paces itself, in seconds: one meeting with predators at a time, then a
+// good while of nothing but animals to look at.
+export const pacing = {
+  // After the gate: no hunt, and nobody runs along with the car.
+  arrival: 25, settle: 15,
+  // Between two hunts, and up to so much longer.
+  peace: 26, more: 12,
+  // After changing cars: whoever was hunting stays with the old one.
+  fresh: 35,
+  // Scratches after which a predator has had its fun.
+  enough: 2,
+  // As many run along beside a car at once, and the pause until the next do.
+  racers: 2, raceRest: 14,
+} as const
+
 export const carIds = ['jeep', 'buggy', 'truck', 'volt'] as const
 export type CarId = typeof carIds[number]
 export type RideId = 'foot' | CarId
@@ -121,11 +136,13 @@ export type Car = {
   shock?: boolean
 }
 // A car is paid for once and kept, so it costs more than what is bought for every trip.
+// A predator leaves after about two scratches (`enough`), so these are three meetings for a
+// jeep and nine for the volt.
 export const cars: Record<CarId, Car> = {
   jeep: { cost: 20, speed: 9, armour: 6, limp: 0.4, roof: 2.86, turn: 1.7, open: true, wheels: [1, 1.25, 1, -1.3], track: 0.95 },
   buggy: { cost: 40, speed: 13.5, armour: 10, limp: 0.4, roof: 2.35, turn: 2.2, open: true, wheels: [0.9, 1.15, 1.25, -1.2], track: 0.95 },
-  truck: { cost: 65, speed: 10.5, armour: 45, limp: 0.85, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
-  volt: { cost: 90, speed: 12.5, armour: 70, limp: 0.9, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
+  truck: { cost: 65, speed: 10.5, armour: 14, limp: 0.85, roof: 3.3, turn: 1.7, open: false, wheels: [1.15, 1.4, 1.15, -1.4], track: 1.08 },
+  volt: { cost: 90, speed: 12.5, armour: 18, limp: 0.9, roof: 2.75, turn: 1.7, open: false, wheels: [0.9, 1.25, 0.9, -1.25], track: 0.95, shock: true },
 }
 export const wheelRadius = 0.46
 // Out of five, for the desk's picture bars: speed, and safety from predators.

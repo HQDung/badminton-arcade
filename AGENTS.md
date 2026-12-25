@@ -68,6 +68,13 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - `src/look.test.ts` must pass. Lower its counts when you replace boxes; never raise them to get a change through.
 - **Write new rules down:** when the owner gives a new rule or a fix teaches one, add it to `docs/LOOK.md` or this file in the same change.
 
+### Safari Pace (`pacing` in `src/safariKinds.ts`)
+- **One hunt at a time:** one predator, or one pride of lions. It leaves after about two scratches, and the next hunt waits 26 to 38 seconds.
+- **Calm at the gate:** no hunt for 25 seconds after coming in and nobody races the car for 15. At most two animals run beside a car at once; the others graze and only step out of its way.
+- **Changing cars is a way out:** it is offered only when the other car can take clearly more than what is left of the current one. The hunters stay with the old car and the new one gets 35 seconds of peace.
+- **New predators and tricks go through these numbers.** Car armour (6 to 18) is tuned to them, so change them together.
+- The two round buttons for changing cars carry no key letters; the Y and X keys still work.
+
 ### D. City Lots: Where New Places Go
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.

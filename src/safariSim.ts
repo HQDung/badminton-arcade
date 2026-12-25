@@ -2,7 +2,7 @@
 // zebra. `stepSafari` (safariSim.hot.ts) moves it all on by one frame; this file
 // sets it up and carries out what the visitor asks for. No DOM or Babylon.
 import {
-  animalIds, animalKinds, cars, emptyBag, type AnimalId, type AnimalKind, type Bag, type CarId, type RideId,
+  animalIds, animalKinds, cars, emptyBag, pacing, type AnimalId, type AnimalKind, type Bag, type CarId, type RideId,
 } from './safariKinds'
 import { groundY, habitatAt, habitats, nearestRoad, onSafari, safariLand, safariMiddleZ, safariGateX, type HabitatId } from './safariLand'
 import { canStand, chance, scare, stepSafari } from './safariSim.hot'
@@ -66,6 +66,15 @@ export type Safari = {
   offeredAt: number
   hushed: Set<CarState>
   swapTo: CarState | null
+  // The pace of it all (`pacing`): seconds until a predator may hunt and until animals may run
+  // along again, how many do each now, and the scratches of the hunt that is on.
+  truce: number
+  raceIn: number
+  hunters: number
+  // It is a pride of lions, who come together.
+  pride: boolean
+  racers: number
+  toll: number
   // Until the next gentle animal comes over by itself.
   callIn: number
   time: number
@@ -93,7 +102,7 @@ export function makeSafari(seed = 11): Safari {
 // The same, with a pause after each kind of animal.
 export function* safariPieces(seed = 11): Generator<undefined, Safari> {
   const safari: Safari = {
-    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, callIn: 3,
+    animals: [], cars: safariLand().huts.map((hut) => car('parked', hut.car.x, hut.car.z, hut.yaw)), own: null, offer: null, offeredAt: 0, hushed: new Set(), swapTo: null, truce: 0, raceIn: 0, hunters: 0, pride: false, racers: 0, toll: 0, callIn: 3,
     food: Array.from({ length: 12 }, () => ({ on: false, down: false, fish: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, left: 0, life: 0 })),
     decoys: Array.from({ length: 3 }, () => ({ on: false, x: 0, z: 0, yaw: 0, life: 0, hit: 0 })),
     bag: emptyBag(), worn: true,
@@ -269,6 +278,9 @@ export function stepOut(safari: Safari): boolean {
 
 // --- another car on the way ---
 // Asked about from afar, as a car drives past in a moment, and once each time one comes by.
+// Only when it is worth it: the other one can take a good deal more than what is left of theirs.
+const worthIt = 2
+const canTake = (one: CarState) => carRules(one.id).armour - one.scars
 const offerReach = 22
 const offerEnds = 30
 const askAgain = 55
@@ -303,7 +315,7 @@ export function stepOffer(safari: Safari) {
   safari.offer = null
   let near = offerReach
   for (const one of safari.cars) {
-    if (one === from || brokenDown(one) || hushed.has(one) || away(one) >= near) continue
+    if (one === from || brokenDown(one) || hushed.has(one) || canTake(one) - canTake(from) < worthIt || away(one) >= near) continue
     near = away(one)
     safari.offer = one
     safari.offeredAt = safari.time
@@ -317,6 +329,8 @@ export function answerOffer(safari: Safari, yes: boolean) {
   if (!yes) return
   safari.swapTo = offer
   safari.offeredAt = safari.time
+  // Nobody new comes after them on the way there.
+  safari.truce = Math.max(safari.truce, swapSeconds)
   // As after a tap on the ground: the car pulls up there by itself.
   Object.assign(drive, { goal: true, goalX: offer.x, goalZ: offer.z, idle: 9 })
 }
@@ -332,6 +346,13 @@ function changeCar(safari: Safari, into: CarState) {
   stepIn(safari, into)
   drive.auto = auto
   Object.assign(visitor, { x: into.x, y: into.y, z: into.z, yaw: into.yaw })
+  // A real way out: the predators stay and sniff at the car left behind, and the new one gets a head start.
+  safari.truce = pacing.fresh
+  for (const a of safari.animals) {
+    if (a.mode !== 'hunt') continue
+    const d = Math.hypot(a.x - from.x, a.z - from.z) || 1
+    Object.assign(a, { mode: 'idle', move: 0, timer: 8, cool: pacing.fresh, goalX: from.x + (a.x - from.x) / d * 2.8, goalZ: from.z + (a.z - from.z) / d * 2.8 })
+  }
   for (let i = 0; i < 6; i++) safari.puff('dust', into.x, into.y + 0.4, into.z, Math.cos(i) * 2, 1.4, Math.sin(i) * 2, 0.26, 0.8)
   safari.sound('boing')
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { afterTrip, animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, goodIds, goods, orderCost, readPass, takeOrder, type RideId } from './safariKinds'
+import { afterTrip, animalIds, animalKinds, carIds, cars, emptyBag, emptyPass, entryCost, goodIds, goods, orderCost, pacing, readPass, takeOrder, type RideId } from './safariKinds'
 import { groundY, habitatAt, habitats, nearestRoad, safariGateX, safariLand, safariMiddleZ, backAtGate, offBridge, roadPart, tripDone, setSafariOpen, stepOnLand, wadeY, surfaceAt } from './safariLand'
 import { ford, surfaces } from './safariSurface'
 import { answerOffer, endTrip, giveRide, headHome, honk, makeSafari, pet, setDecoy, shock, stepIn, stepOffer, stepOut, stepSafari, throwFood, wear, type Safari } from './safariSim'
@@ -131,7 +131,9 @@ describe('life on the safari', () => {
     for (const id of animalIds.filter((name) => animalKinds[name].fierce && !animalKinds[name].rams)) {
       const { safari } = meet(id, 'jeep', 4)
       run(safari, 9, () => expect(safari.visitor.inAir).toBe(false))
-      expect(safari.own!.scars, id).toBeGreaterThan(2)
+      expect(safari.own!.scars, id).toBeGreaterThanOrEqual(pacing.enough)
+      // Then it has had its fun, and is gone for a good while.
+      expect(safari.own!.scars, id).toBeLessThan(pacing.enough + 2)
     }
     // The price is what a car can take.
     const dearer = [...carIds].sort((a, b) => cars[a].cost - cars[b].cost)
@@ -531,6 +533,8 @@ describe('another car on the way', () => {
     safari.animals.length = 0
     giveRide(safari, 'truck')
     const own = safari.own!
+    // Badly scratched, so that a whole jeep is the better car.
+    own.scars = cars.truck.armour - 2
     const parked = safari.cars[0]
     const { road } = safariLand()
     const at = nearestRoad(parked.x, parked.z) + road.length - 14
@@ -576,12 +580,40 @@ describe('another car on the way', () => {
 
   it('asks in a limping car too, and swaps it', () => {
     const { safari, own, parked, go } = driving()
-    own.scars = cars.jeep.armour
+    own.scars = cars.truck.armour
     go(40, () => safari.offer !== null)
     expect(safari.offer).toBe(parked)
     answerOffer(safari, true)
     go(12, () => safari.visitor.car === parked)
     expect(safari.visitor.car).toBe(parked)
+  })
+
+  it('asks only when the other car is worth it', () => {
+    const { safari, own, go } = driving()
+    own.scars = 0
+    let asked = false
+    go(12, () => (asked ||= safari.offer !== null))
+    expect(asked).toBe(false)
+  })
+
+  it('leaves the predators behind with the old car, and gives the new one a head start', () => {
+    const { safari, animal } = meet('sutu', 'jeep', 5)
+    const old = safari.own!
+    old.scars = 5
+    const other = safari.cars[0]
+    Object.assign(other, { x: old.x + 3, z: old.z, y: old.y })
+    run(safari, 1)
+    expect(animal.mode).toBe('hunt')
+    stepOffer(safari)
+    expect(safari.offer).toBe(other)
+    answerOffer(safari, true)
+    stepOffer(safari)
+    expect(safari.visitor.car).toBe(other)
+    expect(animal.mode).not.toBe('hunt')
+    // Even standing still right there.
+    safari.drive.auto = false
+    run(safari, pacing.fresh - 2, () => expect(safari.visitor.hunted).toBe(false))
+    expect(other.scars).toBe(0)
   })
 
   it('stays in the car on no, and when the visitor steers away after a yes', () => {
@@ -621,6 +653,36 @@ describe('another car on the way', () => {
   })
 })
 
+describe('the pace of a trip', () => {
+  it('lets a visitor look round after the gate, then sends one predator at a time with a rest between', () => {
+    const safari = makeSafari()
+    giveRide(safari, 'truck')
+    stepIn(safari, safari.own!)
+    let inside = -1, first = -1, ended = -1, rest = Infinity, meetings = 0, before = false
+    let running = 0
+    run(safari, 170, () => {
+      if (inside < 0 && safari.visitor.x < safariGateX) inside = safari.time
+      if (inside < 0) return
+      const { hunted } = safari.visitor
+      const hunters = safari.animals.filter((a) => a.kind.fierce && (a.mode === 'hunt' || a.mode === 'ride'))
+      expect(hunters.length).toBeLessThanOrEqual(hunters.every(({ id }) => id === 'sutu') ? 3 : 1)
+      if (hunted && !before) {
+        meetings++
+        if (first < 0) first = safari.time - inside
+        if (ended >= 0) rest = Math.min(rest, safari.time - ended)
+      }
+      if (before && !hunted) ended = safari.time
+      before = hunted
+      const beside = safari.animals.filter((a) => a.race > 0).length
+      expect(beside).toBeLessThanOrEqual(pacing.racers)
+      if (safari.time - inside < pacing.settle - 1) running = Math.max(running, beside)
+    })
+    expect(running, 'running along at the gate').toBe(0)
+    expect(first).toBeGreaterThan(pacing.arrival - 1)
+    expect(meetings, 'still an adventure').toBeGreaterThan(1)
+    expect(rest).toBeGreaterThan(pacing.peace - 1)
+  }, 30000)
+})
 describe('a way of its own for every predator', () => {
   const hunt = (id: Safari['animals'][number]['id'], ride: RideId, gap: number) => {
     const met = meet(id, ride, gap)

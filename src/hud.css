@@ -657,10 +657,9 @@
 .arcade .safari-car-left { flex-direction: row; gap: 4px; }
 .arcade .safari-car-left i { width: 12px; height: 12px; border-radius: 50%; background: #1d2b4a99; }
 .arcade .safari-car-left i[data-on="true"] { background: #ffc53d; }
-.arcade .safari-car :is(b, kbd), .arcade .safari-found b { font: 800 19px/1 var(--w-font); }
+.arcade .safari-car b, .arcade .safari-found b { font: 800 19px/1 var(--w-font); }
 .arcade .safari-car button { width: 40px; height: 40px; border-radius: 50%; background: var(--w-disc); color: #fff; }
 .arcade .safari-car button[data-yes] { background: var(--w-coral); color: #fff; }
-.arcade .safari-car kbd { font-size: 11px; opacity: 1; }
 .arcade .safari-found img { width: 48px; height: 48px; }
 .arcade .safari-found[data-rare="true"] { color: var(--w-gold); }
 
