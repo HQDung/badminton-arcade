@@ -65,40 +65,35 @@ it('scales bend and reel pitch with tension and disables bending for reduced mot
   expect(tensionPitch(0)).toBeLessThan(tensionPitch(1))
 })
 
-it('keeps one outlined temple sweat drop in the v7 struggle body, including reduced motion', async () => {
-  const { readFile } = await import('node:fs/promises')
-  const svg = await readFile(new URL('../../../../assets/fishing/voxel/angler-v7-3-0.svg', import.meta.url), 'utf8')
-  expect(svg.match(/fill="#91f6e6"/g)).toHaveLength(1)
-  expect(svg).toContain('stroke="#30243f" stroke-width="1" d="M259 75h2v4h-2z"')
-  expect(svg).toContain('rotate(-12 238 109)')
-  const renderer = await readFile(new URL('./fishingArt.hot.ts', import.meta.url), 'utf8')
-  expect(renderer).not.toContain('const sweatY')
-  expect(renderer).not.toContain('ctx.fillRect(270, sweatY')
+const picture = async (name: string) => (await import('node:fs/promises')).readFile(new URL(`../../../../assets/fishing/flat/angler-${name}.svg`, import.meta.url), 'utf8')
+it('draws the angler with curves alone, in the pose of each moment', async () => {
+  const faces = { '1-0': 'calm', '2-0': 'heavy', '3-0': 'pull', '4-0': 'sad', '5-0': 'squint', '6-0': 'happy', blink: 'blink', bite: 'bite', 'catch-empty': 'happy' }
+  for (const [name, face] of Object.entries(faces)) {
+    const svg = await picture(name)
+    expect(svg).toContain(`id="face-${face}"`)
+    expect(svg).not.toMatch(/crispEdges|NaN|undefined/)
+  }
 })
-it('replaces only the illustrated catch, retaining the raised hand and fallback fish', async()=>{
- const {readFile}=await import('node:fs/promises')
- const empty=await readFile(new URL('../../../../assets/fishing/voxel/angler-v7-catch-empty.svg',import.meta.url),'utf8')
- const fallback=await readFile(new URL('../../../../assets/fishing/voxel/angler-v7-6-0.svg',import.meta.url),'utf8')
- expect(empty).not.toContain('fill="#82e5cf"')
- expect(fallback).toContain('fill="#82e5cf"')
- expect(empty).toContain('id="arm-lift"')
- expect(empty).toContain('M224 90H219L209 80H203V86H209L218 98H224Z')
- expect(fallback).not.toContain('M196 72h3v4h-3z')
+it('leans back with bent knees, sweat and clenched teeth in a pull', async () => {
+  for (const [name, lean] of [['2-0', 'rotate(-14 238 110)'], ['3-0', 'rotate(-12 238 109)']]) {
+    const svg = await picture(name)
+    expect(svg).toContain(lean)
+    expect(svg).toMatch(/scale\(1 0?\.(85|9)\)/)
+    expect(svg.match(/fill="#91f6e6"/g)).toHaveLength(1)
+    expect(svg).toContain('fill="#ffffff"')
+  }
 })
-
-it('shows furrowed brow, clenched teeth, bent knees lean, and two-handed rod grip in heavy pull', async () => {
- const { readFile } = await import('node:fs/promises')
- const body2 = await readFile(new URL('../../../../assets/fishing/voxel/angler-v7-2-0.svg', import.meta.url), 'utf8')
- const arm2 = await readFile(new URL('../../../../assets/fishing/voxel/angler-v7-2-1.svg', import.meta.url), 'utf8')
- const arm3 = await readFile(new URL('../../../../assets/fishing/voxel/angler-v7-3-1.svg', import.meta.url), 'utf8')
- expect(body2).toContain('scale(0.96 0.85)')
- expect(body2).toContain('rotate(-14 238 110)')
- expect(body2).toContain('fill="#ffffff"')
- expect(body2).toContain('M244 72l5 2M252 72l-2 2')
- expect(arm2).toContain('M227 92 L242 92 L258 92')
- expect(arm2).not.toContain('M225 90')
- expect(arm2).toContain('x="255" y="89"')
- expect(arm2).toContain('x="261" y="90"')
- expect(arm3).toContain('x="254" y="89"')
- expect(arm3).toContain('x="261" y="90"')
+it('holds the rod with both hands in a pull, and always at the grip', async () => {
+  for (const pose of [1, 2, 3, 4, 5, 6]) {
+    const arm = await picture(`${pose}-1`)
+    expect(arm).toMatch(/<ellipse cx="264" cy="93(\.4)?"/)
+    expect(arm.includes('<ellipse cx="257"')).toBe(pose === 2 || pose === 3)
+    expect(await picture(`${pose}-2`)).toContain('cx="264" cy="99"')
+  }
+})
+it('replaces only the illustrated catch, retaining the raised hand', async () => {
+  const empty = await picture('catch-empty'), full = await picture('6-0')
+  for (const svg of [empty, full]) expect(svg).toContain('id="arm-lift"')
+  expect(empty).not.toContain('id="held-fish"')
+  expect(full).toContain('id="held-fish"')
 })

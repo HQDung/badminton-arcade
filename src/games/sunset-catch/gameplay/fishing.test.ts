@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { pen } from '../testing/pen'
 import { drawFestivalPhoto } from '../rendering/art/fishingArt.hot'
 import { readRecords, fishingShoreScale, fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
 import { fishAvailable, wipeInk, fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
@@ -39,10 +40,9 @@ describe('Sunset Catch', () => {
     expect(fishingSpriteScale(880, 520)).toBeCloseTo(640 / 440)
   })
 
-  it.each(['grouper', 'balloon', 'tuna', 'whale', 'shark'] as const)('uses the voxel %s row in the photo album', kind => {
+  it.each(['grouper', 'balloon', 'tuna', 'whale', 'shark'] as const)('uses the %s row in the photo album', kind => {
     const drawImage = vi.fn()
-    const ctx = { drawImage, fillRect: vi.fn(), setTransform: vi.fn(), save: vi.fn(), restore: vi.fn(),
-      translate: vi.fn(), scale: vi.fn() } as unknown as CanvasRenderingContext2D
+    const ctx = pen({ drawImage })
     const fish = { width: 256 } as HTMLCanvasElement
     const shore = { width: 1280 } as HTMLCanvasElement
     const sea = { width: 1280 } as HTMLCanvasElement

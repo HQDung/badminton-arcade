@@ -138,7 +138,11 @@ node scripts/soft/animals.mjs
 8. Report what was not checked and what is still in the old style.
 
 Pictures made from models (album, shop, map) are part of the model: change the model, take its picture again.
-The safari's are taken by `scripts/model-pictures/index.html`.
+The safari's are taken by `scripts/model-pictures/index.html`. The fishing game's by `scripts/model-pictures/fish.html`.
+
+Drawings on a flat canvas follow the same look: curves only (`oval`, `pill`, `glint` in `fishingShoreArt.hot.ts`, or an SVG made by a script
+such as `scripts/soft/shore-art.mjs`), two tones with the lit side towards the sun, no dark outline, no steps, no `crispEdges`, no `image-rendering: pixelated`.
+Define each part once and pose it, so that a face or a hand looks the same in every picture.
 A new tail, trunk, wheel or other loose part is checked where the game puts it, not only in its own file.
 
 ## 8. Mistakes already made here

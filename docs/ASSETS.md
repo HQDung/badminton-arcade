@@ -129,7 +129,10 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 
 ### Sunset Catch 2D
 
-- Hình gốc Badminton Arcade do Arcade 3D Artist thực hiện, Arcade Design duyệt v4b ngày 2026-12-12. Ba PNG trong `src/assets/fishing/v4b/`: `shore.png` 63.383 B, `sea.png` 9.378 B, `fish.png` 34.739 B. SVG cùng tên là nguồn. Game giữ cảnh và sprite dự phòng nếu ảnh chưa tải được.
+Hình gốc của dự án trong `src/assets/fishing/flat/`, thay bộ ảnh ô vuông `v4b/` và `voxel/` cũ:
+
+- `shore.svg`, `sea.svg`, `angler-*.svg` (21 lớp tư thế), `corgi.svg`, `crab.svg`: vẽ bằng `node scripts/soft/shore-art.mjs`. Sửa script rồi chạy lại, không sửa tay từng SVG. `shore.svg` có chín lớp 1280 × 272; lòng bàn tay luôn ở (264, 93), máy cuốn ở (264, 99), mặt cầu ở y 120.
+- `fish.webp` (512 × 1728, chín hàng, mỗi hàng hai tư thế): chụp từ chính mẫu 3D dưới nước bằng `scripts/model-pictures/fish.html`; cá voi và cá nóc khổng lồ chưa có mẫu 3D nên vẽ trong cùng script với bến câu. Đổi mẫu cá thì chụp lại.
 
 ### Sunset Catch Voxel
 
@@ -141,7 +144,7 @@ Các màn 17–120 dùng 62 model gốc do dự án tự dựng trong [voyage.fo
 
 Sunset Catch dùng 16 model gốc của dự án trong `src/assets/fishing/forma/lagoon.forma`. Bản đóng gói `lagoon.glb` có 348.608 byte và 6.340 tam giác, kiểm tra ngày 2026-12-13. Camera trực giao đọc 4 hàng × 4 cột, các tâm cách nhau 4 đơn vị. Tên vật liệu xác định khớp chuyển động trong `src/lagoon.ts`.
 
-Bộ SVG gốc của Badminton Arcade trong `src/assets/fishing/voxel/`, kiểm tra ngày 2026-12-13. `fish.svg` (5.950 B) có chín hàng, mỗi hàng hai khung 128 × 96. `shore.svg` (6.721 B) dùng các lớp 1280 × 272 cho bến, người câu, đai, máy cuốn và cần cẩu. `crab.svg` (494 B) là biểu tượng Captain Crab. Game vẽ sẵn các lớp vào canvas khi mở Sunset Catch. Bộ v4b được giữ để dự phòng và so sánh tại `?catch=voxel`. Ảnh đã lưu trong album được giữ nguyên.
+Game vẽ sẵn các lớp ảnh bến câu vào canvas khi mở Sunset Catch. Trong `src/assets/fishing/voxel/` chỉ còn mặt nạ buồng lái và ảnh corgi đã duyệt trước đây. Ảnh đã lưu trong album được giữ nguyên.
 
 ### Cozy Voxel HUD
 

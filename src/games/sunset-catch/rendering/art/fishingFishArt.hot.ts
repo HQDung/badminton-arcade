@@ -33,13 +33,14 @@ export function paintAtlasFish(ctx: CanvasRenderingContext2D, art: FishingArt, k
     ctx.restore()
     return
   }
+  const cell = loaded(art.fish) / 2
   const width = (kind === 'shark' ? 82 : kind === 'whale' ? 64 : isGiant(kind) ? 56 : 40) * unit
   const height = width * 0.75
   ctx.save()
   ctx.imageSmoothingEnabled = true
   ctx.translate(x, y)
   ctx.scale(direction, 1)
-  ctx.drawImage(art.fish, kind === 'boot' ? 0 : frame * 128, atlasRows[kind] * 96, 128, 96,
+  ctx.drawImage(art.fish, kind === 'boot' ? 0 : frame * cell, atlasRows[kind] * cell * 0.75, cell, cell * 0.75,
     -width / 2, -height / 2, width, height)
   if (tint > 0) {
     ctx.beginPath()
@@ -47,7 +48,7 @@ export function paintAtlasFish(ctx: CanvasRenderingContext2D, art: FishingArt, k
     ctx.clip()
     ctx.globalAlpha *= Math.min(.14, tint)
     ctx.filter = 'sepia(1) saturate(2) hue-rotate(155deg)'
-    ctx.drawImage(art.fish, kind === 'boot' ? 0 : frame * 128, atlasRows[kind] * 96, 128, 96,
+    ctx.drawImage(art.fish, kind === 'boot' ? 0 : frame * cell, atlasRows[kind] * cell * 0.75, cell, cell * 0.75,
       -width / 2, -height / 2, width, height)
   }
   ctx.restore()
@@ -90,8 +91,9 @@ export function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, 
     return
   }
   if (sprites) {
-    ctx.drawImage(sprites, fish.kind === 'boot' ? 0 : frame * 32, spriteRows[fish.kind] * 24,
-      32, 24, -16 * unit, -12 * unit, 32 * unit, 24 * unit)
+    const cell = sprites.naturalWidth / 2
+    ctx.drawImage(sprites, fish.kind === 'boot' ? 0 : frame * cell, spriteRows[fish.kind] * cell * 0.75,
+      cell, cell * 0.75, -16 * unit, -12 * unit, 32 * unit, 24 * unit)
     ctx.restore()
     return
   }
