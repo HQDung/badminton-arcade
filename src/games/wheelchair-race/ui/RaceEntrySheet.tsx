@@ -1,6 +1,9 @@
+import { RaceModeIcon } from '../../../actionIcons'
+import { placeItem } from '../../../cityPlaceArt'
+import { MenuIcon } from '../../../menuIcons'
 import { useState } from 'react'
 import { Sheet } from '../../../Sheet'
-import { CoinIcon } from '../../../icons'
+import { CheckIcon, CoinIcon } from '../../../icons'
 import type { Copy } from '../../../i18n'
 import { formatRaceClock, type GrandPrixBest } from '../track/grandPrix'
 import {
@@ -36,12 +39,6 @@ type RaceEntrySheetProps = {
   onBuyOrEquipPart: (id: ChairPartId, price: number) => void
   onStart: () => void
   onClose: () => void
-}
-
-const MODE_ICON: Record<RaceMode, string> = {
-  quick: '🏁',
-  cup: '🏆',
-  timeTrial: '⏱',
 }
 
 function PartArt({ id }: { id: ChairPartId }) {
@@ -110,56 +107,47 @@ export function RaceEntrySheet({
     Number(prefs.classicEdge) +
     Number(mode === 'timeTrial' && ghostSeconds !== null && prefs.showGhost)
 
+  const go = (
+    <>
+      {best && <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>}
+      <button type="button" className="primary race-entry-go" onClick={onStart}>
+        {mode === 'cup' && cupStandings && cupStandings.raceIndex > 0 && cupStandings.raceIndex < 3
+          ? text.race.nextCupRace
+          : text.race.startRace}
+      </button>
+    </>
+  )
+
   return (
     <Sheet
       open={open}
       onClose={onClose}
-      title={text.race.entryTitle}
+      onBack={tab === 'shop' ? () => setTab('race') : undefined}
+      backLabel={text.menu.back}
+      title={tab === 'shop' ? text.race.tabShop : text.race.entryTitle}
+      badge={<span className="sheet-coins" aria-label={text.city.xuBalance(xu)}><CoinIcon />{xu}</span>}
       closeLabel={text.race.entryClose}
       className="race-entry-sheet"
+      footer={tab === 'race' ? go : undefined}
     >
-      <div className="race-entry-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'race'}
-          className="race-tab-btn"
-          data-active={tab === 'race'}
-          onClick={() => setTab('race')}
-        >
-          {text.race.tabRace}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'shop'}
-          className="race-tab-btn"
-          data-active={tab === 'shop'}
-          onClick={() => setTab('shop')}
-        >
-          {text.race.tabShop} · {xu}
-        </button>
-      </div>
-
       {tab === 'race' ? (
         <div className="race-entry-body">
-          <div className="race-entry-group">
-            <span className="race-entry-label">{text.race.modeLabel}</span>
-            <div className="race-mode-grid">
-              {modes.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className="race-choice-card"
-                  data-selected={mode === m}
-                  onClick={() => onModeChange(m)}
-                >
-                  <span className="race-choice-icon" aria-hidden="true">{MODE_ICON[m]}</span>
-                  <strong>{text.race.modes[m]}</strong>
-                  <small>{text.race.modeHints[m]}</small>
-                </button>
-              ))}
-            </div>
+          <img className="race-entry-art" src={placeItem('race')} alt="" width="240" height="240" />
+          <div className="race-mode-grid" role="group" aria-label={text.race.modeLabel}>
+            {modes.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className="race-choice-card"
+                data-selected={mode === m}
+                aria-pressed={mode === m}
+                title={text.race.modeHints[m]}
+                onClick={() => onModeChange(m)}
+              >
+                <span className="race-choice-icon" aria-hidden="true"><RaceModeIcon mode={m} /></span>
+                <strong>{text.race.modes[m]}</strong>
+              </button>
+            ))}
           </div>
 
           {mode === 'cup' && (
@@ -172,8 +160,7 @@ export function RaceEntrySheet({
           )}
 
           <div className="race-entry-group">
-            <span className="race-entry-label">{text.race.paceLabel}</span>
-            <div className="race-pace-grid">
+            <div className="race-pace-grid" role="group" aria-label={text.race.paceLabel}>
               {paceClasses.map((p) => {
                 const unlocked = isPaceUnlocked(progress, p)
                 return (
@@ -183,38 +170,32 @@ export function RaceEntrySheet({
                     disabled={!unlocked}
                     className="race-pace-pill"
                     data-selected={prefs.paceClass === p}
+                    aria-pressed={prefs.paceClass === p}
                     title={!unlocked ? text.race.paceLocked : undefined}
                     onClick={() => unlocked && onPrefsChange({ ...prefs, paceClass: p })}
                   >
-                    {text.race.paces[p]}{!unlocked ? ' 🔒' : ''}
+                    {!unlocked && <MenuIcon kind="lock" />}{text.race.paces[p]}
                   </button>
                 )
               })}
             </div>
             {!isPaceUnlocked(progress, 'express') && (
-              <small className="race-entry-note">{text.race.paceLocked}</small>
+              <small className="race-entry-note visually-hidden">{text.race.paceLocked}</small>
             )}
           </div>
 
-          <div className="race-daily-box">
-            <div className="race-daily-copy">
-              <strong>{text.race.dailyTitle}:</strong>{' '}
+          <div className="sheet-rows">
+            <div className="sheet-row">
+              <MenuIcon kind="target" />
               <span>{text.race.dailyGoals[daily.id]}</span>
+              <b data-done={dailyState.completed}>{dailyState.completed ? text.race.dailyDone : <><CoinIcon />{daily.rewardXu}</>}</b>
             </div>
-            <span className="race-daily-badge" data-done={dailyState.completed}>
-              {dailyState.completed ? text.race.dailyDone : text.race.dailyReward(daily.rewardXu)}
-            </span>
-          </div>
-
-          <div className="race-options-wrap">
-            <button
-              type="button"
-              className="race-options-toggle"
-              aria-expanded={optionsOpen}
-              onClick={() => setOptionsOpen((v) => !v)}
-            >
-              <span>⚙ {text.race.optionsLabel}{activeOptionCount > 0 ? ` (${activeOptionCount})` : ''}</span>
-              <span aria-hidden="true">{optionsOpen ? '▴' : '▾'}</span>
+            <button type="button" className="sheet-row" onClick={() => setTab('shop')}>
+              <MenuIcon kind="wheel" /><span>{text.race.tabShop}</span>
+            </button>
+            <button type="button" className="sheet-row" aria-expanded={optionsOpen} onClick={() => setOptionsOpen((v) => !v)}>
+              <MenuIcon kind="settings" /><span>{text.race.optionsLabel}</span>
+              {activeOptionCount > 0 && <b>{activeOptionCount}</b>}<MenuIcon kind="more" />
             </button>
             {optionsOpen && (
               <div className="race-entry-toggles">
@@ -247,24 +228,9 @@ export function RaceEntrySheet({
               </div>
             )}
           </div>
-
-          <div className="race-entry-footer">
-            {best && (
-              <p className="race-entry-best">{text.race.personalBest(formatRaceClock(best.total))}</p>
-            )}
-            <button type="button" className="primary race-entry-go" onClick={onStart}>
-              {mode === 'cup' && cupStandings && cupStandings.raceIndex > 0 && cupStandings.raceIndex < 3
-                ? text.race.nextCupRace
-                : text.race.startRace}
-            </button>
-          </div>
         </div>
       ) : (
         <div className="race-shop-wrap">
-          <div className="race-shop-head">
-            <span className="race-shop-note">{text.race.shopNote}</span>
-            <span className="race-shop-wallet"><CoinIcon />{xu}</span>
-          </div>
           <div className="race-shop-grid">
             {CHAIR_PARTS.map((part) => {
               const owned = parts.owned.includes(part.id)
@@ -279,12 +245,13 @@ export function RaceEntrySheet({
                     type="button"
                     className={equipped ? 'race-shop-btn race-shop-btn-on' : 'race-shop-btn'}
                     disabled={!owned && xu < part.price}
+                    aria-label={!owned ? `${text.race.parts[part.id]}: ${text.race.buyPart(part.price)}` : undefined}
                     onClick={() => onBuyOrEquipPart(part.id, part.price)}
                   >
                     {!owned
-                      ? text.race.buyPart(part.price)
+                      ? <><CoinIcon />{part.price}</>
                       : equipped
-                        ? `✓ ${text.race.equippedPart}`
+                        ? <><CheckIcon />{text.race.equippedPart}</>
                         : text.race.equipPart}
                   </button>
                 </div>

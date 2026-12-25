@@ -1,6 +1,6 @@
 # Nguồn asset ngoài
 
-Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn ghi lại để truy vết). Ngày xác minh là ngày đối chiếu giấy phép đi kèm bản tải về hoặc trang nguồn.
+Trừ khi mục riêng ghi khác (như font giao diện ở cuối trang), asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn ghi lại để truy vết). Ngày xác minh là ngày đối chiếu giấy phép đi kèm bản tải về hoặc trang nguồn.
 
 | Tên | URL | Giấy phép | Xác minh | Dùng ở đâu |
 |---|---|---|---|---|
@@ -294,3 +294,11 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
 - Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) và ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) chụp từ chính model trong `src/assets/safari/soft/`. Đổi model thì chụp lại bằng trang `scripts/model-pictures/index.html`. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
+
+### Font giao diện: Baloo 2
+
+- Nguồn: gói npm [`@fontsource-variable/baloo-2`](https://www.npmjs.com/package/@fontsource-variable/baloo-2) 5.3.1, tác giả gốc Ek Type.
+- Giấy phép: SIL Open Font License 1.1, không phải CC0. Được nhúng vào sản phẩm, phải kèm giấy phép: `src/assets/fonts/OFL.txt`. Xác minh 2026-12-24.
+- Dùng cho toàn bộ HUD và popup (`--w-font` trong `src/hud.css`), hai tệp không chỉnh sửa trong `src/assets/fonts/`:
+  - `baloo-2-latin-wght-normal.woff2`: 33.188 byte.
+  - `baloo-2-vietnamese-wght-normal.woff2`: 9.888 byte.

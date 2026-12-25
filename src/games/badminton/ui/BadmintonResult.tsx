@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import { Sheet } from '../../../Sheet'
 import type { Copy } from '../../../i18n'
-import { CheckIcon, DotIcon } from '../../../icons'
+import { StarIcon } from '../../../icons'
 import type { MatchEndReason, PlayerRole, RoomPlayerInfo, ServerMessage } from '../../../multiplayer/protocol'
 import { canTapRetry } from '../gameplay/feel'
 import { missReason, quickPlayGoal, runGoals, type MatchReview, type MissReplay, type RallyState } from '../gameplay/rally'
@@ -19,6 +19,12 @@ type ChallengeSummary = {
   done: boolean
   progress: number
   target: number
+}
+
+// Quick Play and the challenge bring their own chain goal: its star replaces the usual one.
+function goalStars(goals: ReturnType<typeof runGoals>, quickTarget: number | null, quickProgress: number, challenge?: ChallengeSummary) {
+  const own = challenge ?? (quickTarget !== null ? { done: quickProgress >= quickTarget, progress: quickProgress, target: quickTarget } : undefined)
+  return goals.map((goal) => goal.id === 'chain' && own ? { ...goal, ...own } : goal)
 }
 
 export function BadmintonResultSheet(props: {
@@ -52,8 +58,23 @@ export function BadmintonResultSheet(props: {
     onReturnToHall, onRematch, onRetrySolo,
   } = props
 
+  const actions = phase === 'finished' && pvp.active && pvp.matchEnd ? (
+    <>
+              <button className="primary" ref={resultButton} onClick={onRematch}>
+                {pvp.players.find((p) => p.role === pvp.role)?.rematch ? text.result.waitingOpponent : text.result.rematch}
+              </button>
+              <button className="mode-back" onClick={onReturnToHall}>{text.result.backToLobby}</button>
+    </>
+  ) : phase === 'finished' && rally ? (
+    <>
+                <button className="primary" ref={resultButton}
+                  onClick={onRetrySolo}>{challenge ? text.result.retryChallenge : text.result.playAgain}</button>
+                <button className="mode-back" onClick={onReturnToHall}>{soloShipCourt ? text.result.backToDeck : text.result.backToClub}</button>
+    </>
+  ) : undefined
+
   return (
-    <Sheet open onClose={phase === 'finished' && pvp.active ? onReturnToHall : () => {}}
+    <Sheet open footer={actions} onClose={phase === 'finished' && pvp.active ? onReturnToHall : () => {}}
       onCancel={phase === 'finished' && pvp.active ? onReturnToHall : undefined}
       title={pvp.active && pvp.matchEnd ? text.result.matchTitle
         : rally ? text.result.runTitle : text.result.courtTitle}
@@ -76,27 +97,29 @@ export function BadmintonResultSheet(props: {
                   : text.result.missQuality(pvp.matchEnd.winner === pvp.role, pvp.lastResult?.quality ?? '')}
               </p>
             </div>
-            <div className="result-actions">
-              <button className="primary" ref={resultButton} onClick={onRematch}>
-                {pvp.players.find((p) => p.role === pvp.role)?.rematch ? text.result.waitingOpponent : text.result.rematch}
-              </button>
-              <button className="mode-back" onClick={onReturnToHall}>{text.result.backToLobby}</button>
-            </div>
           </>
         ) : phase === 'finished' && rally ? (
           <>
             <div className="result-summary solo-result-summary">
-              <h2>{newScoreRecord ? text.result.newHighScore : text.result.runOver}</h2>
-              <p className="total result-total">{review?.points ?? rally.points} <span>{text.result.points}</span></p>
-              <p className="record result-record">{text.result.highScore(bestScore)} {newScoreRecord && <span className="solo-record-badge">{text.result.newBadge}</span>}</p>
+              {/* One star for each goal of the run. */}
+              {review && <ul className="run-goals" aria-label={text.result.runGoals}>
+                {goalStars(runGoals(review, text), quickTarget, quickProgress, challenge).map((goal) => (
+                  <li key={goal.id} data-done={goal.done} title={text.result.goalTitle(goal.label, goal.progress, goal.target)}
+                    aria-label={text.result.goalAria(goal.label, goal.done, goal.progress, goal.target)}>
+                    <StarIcon />
+                  </li>
+                ))}
+              </ul>}
+              <p className="total result-total">{review?.points ?? rally.points} <span className="visually-hidden">{text.result.points}</span></p>
+              <h2>{newScoreRecord ? text.result.newHighScore : text.result.highScore(bestScore)}</h2>
               {runHighlight && <p className="solo-run-highlight">{text.result.runHighlight(runHighlight)}</p>}
               {newStreakRecord && <p className="solo-streak-record">{text.result.newStreakRecord}</p>}
             </div>
             <div className="solo-result-details">
               {review && <div className="round-stats solo-result-stats">
-                <span>{text.result.bestStreak} <b>×{review.bestStreak}</b></span>
-                <span>{text.result.returns} <b>{review.returns}</b></span>
-                <span>{text.result.perfect} <b>{review.perfectCount}</b></span>
+                <span><b>×{review.bestStreak}</b> {text.result.bestStreak}</span>
+                <span><b>{review.returns}</b> {text.result.returns}</span>
+                <span><b>{review.perfectCount}</b> {text.result.perfect}</span>
               </div>}
               {quickTarget !== null && <p className="solo-run-highlight">
                 {quickProgress >= quickTarget
@@ -106,25 +129,12 @@ export function BadmintonResultSheet(props: {
               {challenge && <p className="solo-run-highlight">
                 {text.result.challengeLine(challenge.done, challenge.progress, challenge.target)}
               </p>}
-              {review && <ul className="run-goals" aria-label={text.result.runGoals}>
-                {runGoals(review, text).filter((goal) => goal.id !== 'chain' || (!challenge && quickTarget === null)).map((goal) => (
-                  <li key={goal.id} data-done={goal.done} title={text.result.goalTitle(goal.label, goal.progress, goal.target)}
-                    aria-label={text.result.goalAria(goal.label, goal.done, goal.progress, goal.target)}>
-                    {goal.done ? <CheckIcon /> : <DotIcon />} {goal.label}
-                  </li>
-                ))}
-              </ul>}
               {newBruno && <p className="bruno-unlock">{text.result.brunoUnlocked}</p>}
               {breakReason && <p className="miss-reason">
                 {text.result.miss}{missed && missReason(missed.drop) === breakReason
                   ? <MissFeedback replay={missed} text={text} />
                   : <><strong>{reasonLabel(breakReason, text)}</strong> · {missTip(breakReason, text)}</>}
               </p>}
-              <div className="result-actions">
-                <button className="primary" ref={resultButton}
-                  onClick={onRetrySolo}>{challenge ? text.result.retryChallenge : text.result.playAgain}</button>
-                <button className="mode-back" onClick={onReturnToHall}>{soloShipCourt ? text.result.backToDeck : text.result.backToClub}</button>
-              </div>
             </div>
           </>
         ) : (
