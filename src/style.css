@@ -3797,7 +3797,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   background: linear-gradient(155deg, #163557, #412944 55%, #100f1d);
   color: var(--gta-white);
   font-family: var(--font-display);
-  animation: splash-fade-in 480ms ease-out both;
 }
 /* Focused once on mount so a screen reader enters the boot the way it entered
    the dialog this replaced. It is a whole-screen surface, never a control. */
@@ -3911,10 +3910,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .arcade[data-reduced="true"] .splash-poster,
 .arcade[data-reduced="true"] .splash-bar-fill,
 .arcade[data-reduced="true"] .splash-caption { animation: none; transition: none; }
-@keyframes splash-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
 @keyframes splash-drift {
   from { transform: scale(1.03); }
   to { transform: scale(1.12); }

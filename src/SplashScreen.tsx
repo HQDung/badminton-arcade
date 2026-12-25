@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Copy } from './i18n'
-import { splashSlides, splashSlideIndex, splashTipIndex, type SplashSlide, type SplashStage } from './bootSplash'
+import { splashSlideMs, splashSlides, splashSlideIndex, splashTipIndex, type SplashSlide, type SplashStage } from './bootSplash'
 
 export function SplashScreen({ text, stage, reduced }: {
   text: Copy
@@ -9,6 +9,7 @@ export function SplashScreen({ text, stage, reduced }: {
 }) {
   const tips = text.splash.hints
   const [shown, setShown] = useState({ slide: 0, tip: 0 })
+  const [loadGallery, setLoadGallery] = useState(false)
   const self = useRef<HTMLDivElement>(null)
 
   // The screen this replaced was a <dialog>, so a screen reader entered the
@@ -21,6 +22,7 @@ export function SplashScreen({ text, stage, reduced }: {
     const started = performance.now()
     const tick = () => {
       const at = performance.now() - started
+      if (at >= splashSlideMs / 2) setLoadGallery(true)
       const slide = splashSlideIndex(at)
       const tip = splashTipIndex(at, tips.length)
       // Same object back for an unchanged frame, so React skips the repaint
@@ -45,7 +47,7 @@ export function SplashScreen({ text, stage, reduced }: {
       <div className="splash-posters" aria-hidden="true">
         {splashSlides.map((id, index) => (
           <div key={id} className="splash-art" data-active={id === slide}>
-            {(!reduced || index === 0) && posters[id] !== 'failed' && (
+            {(index === 0 || (!reduced && loadGallery)) && posters[id] !== 'failed' && (
               <img className="splash-poster" alt="" src={`${import.meta.env.BASE_URL}splash/${id}.webp`}
                 style={{ visibility: posters[id] === 'ready' ? 'visible' : 'hidden' }}
                 onLoad={() => setPosters(prev => ({ ...prev, [id]: 'ready' }))}
