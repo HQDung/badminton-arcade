@@ -899,6 +899,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   // Selective sunset bloom: only lanterns, the voxel sun, village windows and lamps glow.
   const glowLayer = new GlowLayer('lobby sunset glow', scene, { mainTextureRatio: 0.35, blurKernelSize: 40 })
+  // The halo keeps its width on the screen however sharply the scene is drawn.
+  const haloWidth = () => { glowLayer.blurKernelSize = 40 / Math.min(1, scene.getEngine().getHardwareScalingLevel()) }
+  haloWidth()
+  const halo = scene.getEngine().onResizeObservable.add(haloWidth)
+  scene.onDisposeObservable.addOnce(() => { scene.getEngine().onResizeObservable.remove(halo) })
   glowLayer.intensity = 0.38
   for (const mesh of [lanternMesh, sunMesh, villageWindowsMerged, lampsMerged, cityWindowsMerged]) {
     glowLayer.addIncludedOnlyMesh(mesh)

@@ -33,8 +33,8 @@ This file gives any contributor's AI coding agent the exact shared context, arch
 2. **3D Babylon Layer (`court.ts`, `lobby.ts`, `gym.ts`, `venue.ts`, `courtyard.ts`, `walkway.ts`, `sunsetSky.ts`, `courtArchitecture.ts`, `athlete.ts`, `shuttle.ts`, `shuttleFire.ts`, etc.):**
    - Always use **tree-shaken ES imports** (`@babylonjs/core/Maths/math.vector`, etc.), never import from the `@babylonjs/core` root barrel.
    - Scene uses right-handed coordinates (`scene.useRightHandedSystem = true`).
-   - `Engine` intentionally uses `adaptToDeviceRatio: false` (1 render pixel per CSS pixel; DOM UI uses native DPR).
-   - Automatic performance governor (`src/perf.ts`) steps quality down (levels `1..3`) when smoothed frame time stays above `33 ms` for `60` frames, and never steps back up in-session.
+   - `Engine` intentionally uses `adaptToDeviceRatio: false` and sets its own sharpness: up to 2 render pixels per CSS pixel (`sharpSteps` in `src/perf.ts`; DOM UI uses native DPR).
+   - Automatic performance governor (`src/perf.ts`) first gives up sharpness, down to 1 render pixel per CSS pixel, when smoothed frame time stays above `22 ms` for `60` frames; then it steps quality down (levels `1..3`) above `33 ms`. It never steps back up in-session.
 3. **React UI Layer (`App.tsx`, `ShotReview.tsx`):**
    - Keeps per-frame state inside Babylon (`court.ts`) and updates React via callbacks/events (`onRally`, `onTimingWindow`, `onGuide`, `onFinish`, etc.).
 
