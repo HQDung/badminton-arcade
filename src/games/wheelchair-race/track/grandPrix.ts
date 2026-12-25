@@ -798,17 +798,6 @@ function nearestS(x: number, z: number): number {
 // down half way), level again before the splash.
 export const bankRoll = 0.75
 let stunt: { banks: number; flip: number; end: number } | undefined
-/** Where the deck is cut into slabs from the start line to the lap's end: finer where it turns or twists, so both skins read as one curve. */
-export function trackCuts(length = trackLength()): number[] {
-  const cuts = [0]
-  for (let s = 0; s < length;) {
-    const turning = Math.abs(turnDelta(pointAt(s).yaw, pointAt(Math.min(length, s + 2)).yaw))
-    s += Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollAt(s) || rollAt(s + 2) ? 1 : 2)
-    cuts.push(s)
-  }
-  return cuts
-}
-
 export function rollAt(s: number): number {
   stunt ??= { banks: nearestS(-109, 85), flip: nearestS(-93, 143), end: nearestS(-60, 108) }
   const length = trackLength()

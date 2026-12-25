@@ -3,10 +3,9 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
-import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 import { afterAll, describe, expect, it } from 'vitest'
 import { animalIds, carIds, goodIds, type CarId } from './safariKinds'
-import { dressSafari, groupShapes, safariModelNames, safariModelUrls } from './safariModels'
+import { groupShapes, safariModelNames, safariModelUrls } from './safariModels'
 import { animalParts, buildShape, carParts, floraParts, goodParts, groupParts, groupsOf, softnessOf, type Shape } from './safariParts'
 
 const file = (name: string) => `src/assets/safari/${name}`
@@ -53,17 +52,6 @@ describe('safari Forma models', () => {
     }
   })
 
-  it('keeps every part of the smooth models beside its own origin', async () => {
-    for (const id of animalIds) {
-      const asset = await load(`soft/${id}`)
-      groupShapes(asset, groupsOf(id)).forEach((shape, i) => {
-        const [low, high] = box(shape)
-        expect(Math.max(-low, high), `${id} ${groupsOf(id)[i]}`).toBeLessThan(4)
-      })
-      asset.dispose()
-    }
-  })
-
   it('gives every model the size, colours and outward faces of its blocks', async () => {
     const same = (model: Shape, blocks: Shape, name: string) => {
       box(model).forEach((edge, i) => expect(edge, `${name} ${i}`).toBeCloseTo(box(blocks)[i], 1))
@@ -85,16 +73,5 @@ describe('safari Forma models', () => {
     const asset = await load('goods')
     groupShapes(asset, goodIds).forEach((shape, i) => same(shape, buildShape(goodParts[goodIds[i]]), goodIds[i]))
     asset.dispose()
-  }, 60000)
-
-  it('shows the block stand-in of an animal only after its model failed to arrive', async () => {
-    const log: string[] = []
-    // No file can be fetched here, so every model fails.
-    await dressSafari(scene, {
-      awaitModels: () => { log.push('wait') }, showAnimal: (id) => { log.push(id) },
-      dressAnimal: () => { log.push('dressed') }, dressCar: () => { log.push('dressed') }, dressGood: () => { log.push('dressed') },
-    })
-    expect(log[0]).toBe('wait')
-    expect(log.slice(1).sort()).toEqual([...animalIds].sort())
   }, 60000)
 })

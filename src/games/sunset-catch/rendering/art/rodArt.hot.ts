@@ -1,4 +1,3 @@
-import { mark } from './softPen.hot'
 import { rodCells } from '../../gameplay/fishingRods'
 
 // Ordered like rods. tipX/Z locate the working end in the four-unit Forma
@@ -95,7 +94,7 @@ export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
     ctx.arc(0, 0, 6, 0, 6.29)
     ctx.fill()
     ctx.fillStyle = '#ffd47e'
-    mark(ctx, -5, -1, 10, 2)
+    ctx.fillRect(-5, -1, 10, 2)
     ctx.restore()
   }
   if (id === 1 || id === 5) {
@@ -110,7 +109,7 @@ export function rodBody(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement,
       for (let i = 0; i < 7; i++) {
         if (i === 3) continue
         if (time && (i + Math.floor(time * 8)) % 3) continue
-        mark(ctx, x + (i * .29 - 1.69) * u, y - 1.22 * u, .12 * u, .12 * u)
+        ctx.fillRect(x + (i * .29 - 1.69) * u, y - 1.22 * u, .12 * u, .12 * u)
       }
     }
   }
@@ -168,7 +167,7 @@ function tractorLight(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, l
   for (let i = 0; i < 9; i++) {
     const f = 1 - (time * .92 + i * .37) % 1
     const x = width * (.1 + .21 * f) * Math.cos(i * 4.2 + time * 1.8)
-    mark(ctx, x, f * foot, 1.8 * u, u * (2 + f * 2))
+    ctx.fillRect(x, f * foot, 1.8 * u, u * (2 + f * 2))
   }
 }
 
@@ -276,7 +275,7 @@ export function rodEnd(ctx: CanvasRenderingContext2D, atlas: HTMLCanvasElement, 
     ctx.arc(0, 0, .32 * u, 0, 6.29)
     ctx.fill()
     ctx.fillStyle = '#d3e0ed'
-    mark(ctx, -.26 * u, -.075 * u, .52 * u, .15 * u)
+    ctx.fillRect(-.26 * u, -.075 * u, .52 * u, .15 * u)
     ctx.restore()
   }
   if (caught && id === 3) {

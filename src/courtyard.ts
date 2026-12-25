@@ -7,12 +7,6 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { gymSign } from './games/badminton/rendering/court/gym'
 import { vector, type makeGeometry } from './geometry'
-import { placed, roundedRect } from './roundShapes'
-import * as build from './buildingShapes'
-import * as items from './itemShapes'
-import type { Piece } from './peopleShapes'
-import { awning, headland, villageHouse } from './clubShapes'
-import { bicycle, hipRoof, orangeHalf, spool } from './sceneryShapes'
 import { scenery, stalls } from './walkmap'
 import { anchors as juiceAnchors } from './assets/club/juice-stand.json'
 
@@ -20,8 +14,7 @@ export type StallFallback = 'juice' | 'strings' | 'stringMachine'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
 
-export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void, selectFallback: (stall?: StallFallback) => void,
-  put: (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void) {
+export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeometry>, block: Block, decorate: (mesh: Mesh, hex: string) => void, selectFallback: (stall?: StallFallback) => void) {
   const { paint, box, ball, blockBeam } = geometry
   const neutral = paint('courtyard props', '#ffffff')
   const cream = '#fff0d3'
@@ -30,13 +23,14 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const charcoal = '#334d54'
   const clay = '#cb604b'
   const signs: Mesh[] = []
-  // A hoop, for the racket on the machine.
+  // Chamfered 8-sided voxel ring (wheels, racket frame).
   const ring = (name: string, x: number, y: number, z: number, w: number, h: number, thickness: number,
     hex: string, horizontal = false, tilt = 0) => {
-    const mesh = CreateTorus(name, { diameter: 1, thickness, tessellation: 36 }, scene)
+    const mesh = CreateTorus(name, { diameter: 1, thickness, tessellation: 8 }, scene)
     mesh.scaling.set(w, 1, h)
     if (!horizontal) mesh.rotationQuaternion = Quaternion.RotationAxis(vector(0, 0, 1), tilt)
       .multiply(Quaternion.RotationAxis(vector(1, 0, 0), Math.PI / 2))
+    else mesh.rotation.y = Math.PI / 8
     mesh.position.set(x, y, z)
     decorate(mesh, hex)
   }
@@ -49,63 +43,136 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const juice = stalls.juice
   const jz = juice.counterZ
   selectFallback('juice')
+  block(wood, juice.x, 0.48, jz, 2.26, 0.96, 0.98)
   const [topX, topY, topZ] = juiceAnchors.fallbackCounterTop
-  put(build.counter(2.3, topY, 0.98, wood, cream), juice.x + topX, 0, jz + topZ)
+  const counterThickness = 0.095
+  block(cream, juice.x + topX, topY - counterThickness / 2, jz + topZ, 2.44, counterThickness, 1.07)
+  for (let i = -5; i <= 5; i++) block(i % 2 ? '#bf8b5e' : '#d39565', juice.x + i * 0.198,
+    0.54, jz + 0.501, 0.185, 0.73, 0.04)
   for (const offset of [-1.12, 1.12]) {
-    put([items.spun(trim, [[0, 0], [0.09, 0], [0.085, 0.05], [0.05, 0.1], [0.042, 3.0], [0, 3.02]], 0, 0, 0, 12)], juice.x + offset, 0, jz - 0.45)
-    put([items.spun(trim, [[0, 0], [0.08, 0], [0.075, 0.05], [0.045, 0.1], [0.038, 2.68], [0, 2.7]], 0, 0, 0, 12)], juice.x + offset, 0, jz + 0.48)
+    block(trim, juice.x + offset, 1.7, jz - 0.45, 0.09, 3.3, 0.09)
+    block(trim, juice.x + offset, 1.41, jz + 0.48, 0.074, 2.83, 0.08)
   }
-  put(awning(2.6, 3.16, -0.72, 1.45, 0.42, [clay, cream], 9, 0.2), juice.x, 0, jz)
+  for (let i = 0; i < 8; i++) {
+    const x = juice.x + (i - 3.5) * 0.32
+    const hex = i % 2 ? cream : clay
+    block(hex, x, 2.94, jz, 0.319, 0.06, 1.45).rotation.x = 0.28
+    block(hex, x, 2.68, jz + 0.71, 0.319, 0.19, 0.05)
+    block(hex, x, 2.575, jz + 0.71, 0.26, 0.09, 0.055)
+  }
   const [headerX, headerY, headerZ] = juiceAnchors.header
   sign('JUICE', '#ffedb3', juice.x + headerX, headerY, jz + headerZ, 1.36, 0.38)
   selectFallback()
-  // Half an orange over the counter.
+  // Stepped voxel half-orange slice sign (Minecraft pixel arch).
   const [sliceX, sliceY, sliceZ] = juiceAnchors.orangeSlice
-  put(orangeHalf(), juice.x + sliceX, sliceY, jz + sliceZ)
+  const citrus = { x: juice.x + sliceX, y: sliceY, z: jz + sliceZ }
+  const orangeRows: readonly [number, number, number, number][] = [
+    [0.06, 0.94, 0.82, 0.72],
+    [0.18, 0.88, 0.76, 0.64],
+    [0.30, 0.74, 0.62, 0.50],
+    [0.41, 0.50, 0.36, 0.24],
+  ]
+  for (const [dy, rindW, pithW, pulpW] of orangeRows) {
+    block('#dc6f27', citrus.x, citrus.y + dy, citrus.z, rindW, 0.12, 0.065)
+    block(cream, citrus.x, citrus.y + dy, citrus.z + 0.036, pithW, 0.11, 0.04)
+    block('#f9973e', citrus.x, citrus.y + dy, citrus.z + 0.06, pulpW, 0.10, 0.032)
+  }
+  for (let i = 1; i < 5; i++) {
+    const angle = i * Math.PI / 5
+    const z = citrus.z + 0.088
+    rod('orange segment', [citrus.x, citrus.y + 0.02, z],
+      [citrus.x + 0.34 * Math.cos(angle), citrus.y + 0.34 * Math.sin(angle), z], 0.024, cream)
+  }
   selectFallback('juice')
-  // The ice chest: a round-cornered tub, a lid that overlaps it and a pull.
-  put([items.bar('#5eb0ad', [[0, 0, 0, 0.33, 0.23], [0, 0.3, 0, 0.36, 0.26]], { sides: 24, square: 6, ends: 0.06 }), items.bar('#d1e6de', [[0, 0.29, 0, 0.385, 0.28], [0, 0.34, 0, 0.385, 0.28], [0, 0.37, 0, 0.35, 0.25]], { sides: 24, square: 6, ends: 0.1 }), items.bar(cream, [[-0.12, 0.24, 0.25, 0.018], [-0.09, 0.24, 0.29, 0.018], [0.09, 0.24, 0.29, 0.018], [0.12, 0.24, 0.25, 0.018]], { sides: 8, smooth: 2 })], juice.x - 0.63, 1.03, jz - 0.06)
+  block('#5eb0ad', juice.x - 0.63, 1.16, jz - 0.06, 0.71, 0.31, 0.51)
+  block('#d1e6de', juice.x - 0.63, 1.329, jz - 0.06, 0.77, 0.055, 0.55)
+  block(cream, juice.x - 0.63, 1.24, jz + 0.214, 0.25, 0.036, 0.035)
   for (const [i, hex] of ['#edaa42', '#d3714e', '#96b764', '#f5bb54'].entries()) {
     const x = juice.x + 0.05 + i * 0.225
     const z = jz + (i % 2 ? 0.22 : 0.15)
-    put(items.bottle(0.068, 0.38, hex, '#fff0cb', trim), x, 1.05, z)
+    block(hex, x, 1.207, z, 0.135, 0.28, 0.135)
+    block('#fff0cb', x, 1.195, z, 0.145, 0.095, 0.145)
+    block(hex, x, 1.37, z, 0.078, 0.068, 0.078)
+    block(trim, x, 1.415, z, 0.084, 0.028, 0.084)
   }
-  put([items.bar(wood, [[0, 0, 0, 0.22, 0.14], [0, 0.09, 0, 0.25, 0.17]], { sides: 20, square: 5, ends: 0.05 })], juice.x + 0.87, 1.03, jz + 0.31)
-  for (let i = 0; i < 6; i++) put([items.pebble(i % 2 ? '#f6a74a' : '#eb8533', 0, 0, 0, 0.142, 0.134, 0.142)], juice.x + 0.73 + i % 3 * 0.145,
-    1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151)
+  block(wood, juice.x + 0.87, 1.074, jz + 0.31, 0.48, 0.09, 0.32)
+  for (let i = 0; i < 6; i++) block(i % 2 ? '#f6a74a' : '#eb8533', juice.x + 0.73 + i % 3 * 0.145,
+    1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151, 0.14, 0.14, 0.14)
   selectFallback()
   const [menuX, menuY, menuZ] = juiceAnchors.menu
   sign('ORANGE · GUAVA · LIME', '#f3d099', juice.x + menuX, menuY, jz + menuZ, 1.08, 0.21)
 
   const bikeRack = { x: (scenery.bike.x0 + scenery.bike.x1) / 2, z: (scenery.bike.z0 + scenery.bike.z1) / 2 }
-  for (const [dx, dz, frame] of [[-0.13, -0.29, '#dd8f55'], [0.13, 0.28, '#57a895']] as const) put(bicycle(frame), bikeRack.x + dx, 0, bikeRack.z + dz)
+  const framePoints: [number, number][] = [[-0.52, 0.306], [0, 0.34], [-0.19, 0.75], [-0.52, 0.306], [0.33, 0.72], [0, 0.34], [0.33, 0.72], [0.52, 0.306]]
+  for (const [dx, dz, frame] of [[-0.13, -0.29, '#dd8f55'], [0.13, 0.28, '#57a895']] as const) {
+    const bike = { x: bikeRack.x + dx, z: bikeRack.z + dz }
+    const wheel = 0.56
+    for (const side of [-1, 1]) {
+      const x = bike.x + side * 0.52
+      ring('bicycle tire', x, 0.306, bike.z, wheel, wheel, 0.095, charcoal)
+      ring('bicycle rim', x, 0.306, bike.z, wheel * 0.91, wheel * 0.91, 0.02, cream)
+      for (let i = 0; i < 6; i++) {
+        const angle = i * Math.PI / 3
+        rod('bicycle spoke', [x, 0.306, bike.z], [x + Math.cos(angle) * 0.25, 0.306 + Math.sin(angle) * 0.25, bike.z], 0.009, '#d8d4bf')
+      }
+    }
+    for (let i = 1; i < framePoints.length; i++) {
+      const [x0, y0] = framePoints[i - 1]
+      const [x1, y1] = framePoints[i]
+      rod('bicycle frame', [bike.x + x0, y0, bike.z], [bike.x + x1, y1, bike.z], 0.046, frame)
+    }
+    rod('seat tube', [bike.x - 0.19, 0.74, bike.z], [bike.x - 0.23, 0.857, bike.z], 0.025, charcoal)
+    block(charcoal, bike.x - 0.25, 0.88, bike.z, 0.22, 0.055, 0.14)
+    rod('steerer', [bike.x + 0.33, 0.72, bike.z], [bike.x + 0.28, 0.98, bike.z], 0.029, charcoal)
+    rod('handlebar', [bike.x + 0.28, 0.98, bike.z - 0.145], [bike.x + 0.28, 0.98, bike.z + 0.145], 0.04, charcoal)
+  }
 
   // The stringing counter is under the permanent right-hand canopy.
   const strings = stalls.strings
   const sz = strings.counterZ
   const sx = strings.x
   selectFallback('strings')
-  put(build.counter(2.2, 1.03, 0.92, '#634f7f', '#b6815a'), sx, 0, sz)
-  put([build.panel('#634f7f', roundedRect(2.24, 1.84, 0.12, 5), 0, 0, 0, 0.1), build.panel('#f7deb6', roundedRect(2.04, 1.62, 0.08, 4), 0, 0.02, 0.06, 0.04), ...[-0.9, 0.9].map((x) => items.bar('#634f7f', [[x, -1.05, -0.02, 0.05], [x, -0.8, -0.02, 0.045]], { sides: 10 }))], sx, 2.0, sz - 0.37)
+  block('#634f7f', sx, 0.48, sz, 2.19, 0.96, 0.91)
+  block('#b6815a', sx, 0.99, sz, 2.28, 0.08, 1)
+  for (const x of [-0.73, 0, 0.73]) block('#8977a3', sx + x, 0.57, sz + 0.462, 0.642, 0.56, 0.024)
+  block('#634f7f', sx, 2.00, sz - 0.37, 2.22, 1.80, 0.10)
+  block('#f7deb6', sx, 2.02, sz - 0.308, 2.04, 1.62, 0.032)
   selectFallback()
   sign('RACKET STRINGING', '#e3cff4', sx - 0.38, 2.53, sz - 0.27, 1.14, 0.42)
   sign('20–28 LBS', '#f7deb6', sx - 0.37, 2.15, sz - 0.274, 1.04, 0.25)
-  // A big reel of string on the wall, and three small ones on the counter.
-  const facing = (pieces: readonly Piece[]) => pieces.map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 0, 0, [Math.PI / 2, 0, 0]) }))
-  put(facing([
-    items.spun('#634f7f', [[0, 0], [0.31, 0], [0.33, 0.02], [0.33, 0.05], [0.31, 0.07], [0, 0.07]], 0, 0, 0, 32),
-    items.spun('#e5bd61', [[0, 0.06], [0.27, 0.06], [0.28, 0.085], [0.255, 0.1], [0.262, 0.125], [0.237, 0.14], [0.244, 0.165], [0.2, 0.18], [0, 0.18]], 0, 0, 0, 32),
-    items.spun(charcoal, [[0, 0.17], [0.1, 0.17], [0.105, 0.19], [0.09, 0.205], [0, 0.205]], 0, 0, 0, 24), items.spun(cream, [[0, 0.2], [0.045, 0.2], [0.04, 0.215], [0, 0.22]], 0, 0, 0, 16),
-  ]), sx + 0.57, 2.4, sz - 0.29)
-  put([items.bar('#a9854c', [[0.2, -0.16, 0, 0.012], [0.27, -0.3, 0.02, 0.012], [0.22, -0.42, 0.02, 0.012], [0.3, -0.52, 0, 0.01]], { sides: 6 })], sx + 0.57, 2.4, sz - 0.18)
-  for (const [i, hex] of ['#bbd07e', '#dd8a72', '#d7e5d8'].entries()) put(spool(0.095, 0.16, hex, charcoal), sx - 0.83, 1.05, sz - 0.24 + i * 0.22)
+  // Stepped voxel string spool badge & counter spools.
+  const badgeX = sx + 0.57
+  const badgeY = 2.40
+  const badgeZ = sz - 0.123
+  for (const [w, depth, z, hex] of [
+    [0.64, 0.06, badgeZ - 0.117, '#634f7f'],
+    [0.50, 0.15, badgeZ - 0.041, '#e5bd61'],
+    [0.64, 0.05, badgeZ + 0.059, '#634f7f'],
+    [0.42, 0.024, badgeZ + 0.09, '#f1d28e'],
+    [0.17, 0.024, badgeZ + 0.11, charcoal],
+    [0.085, 0.024, badgeZ + 0.124, cream],
+  ] as const) {
+    block(hex, badgeX, badgeY, z, w, w * 0.76, depth)
+    block(hex, badgeX, badgeY, z, w * 0.76, w, depth)
+  }
+  for (const z of [badgeZ - 0.085, badgeZ - 0.041, badgeZ + 0.003]) {
+    block('#a9854c', badgeX, badgeY, z, 0.52, 0.40, 0.02)
+  }
+  rod('loose string on badge', [badgeX + 0.17, badgeY - 0.21, badgeZ + 0.039],
+    [badgeX + 0.28, badgeY - 0.40, badgeZ + 0.041], 0.035, '#a9854c')
+  for (const [i, hex] of ['#bbd07e', '#dd8a72', '#d7e5d8'].entries()) {
+    const z = sz - 0.24 + i * 0.22
+    block(charcoal, sx - 0.83, 1.075, z, 0.19, 0.055, 0.19)
+    block(hex, sx - 0.83, 1.131, z, 0.14, 0.098, 0.14)
+    block(charcoal, sx - 0.83, 1.19, z, 0.18, 0.038, 0.18)
+  }
   const racketX = sx - 0.08
   const racketZ = sz + 0.12
   selectFallback('stringMachine')
-  // The stringing machine: a cast base, a turntable, two clamps and the tension head.
-  put([items.bar(charcoal, [[0, 0, 0, 0.6, 0.29], [0, 0.07, 0, 0.6, 0.29], [0, 0.13, 0, 0.5, 0.2]], { sides: 28, square: 5, ends: 0.06 }), items.spun('#629888', [[0, 0.12], [0.2, 0.12], [0.18, 0.15], [0.3, 0.17], [0.31, 0.2], [0.29, 0.22], [0, 0.22]], -0.22, 0, 0.04, 28), items.bar('#629888', [[-0.5, 0.2, 0.04, 0.05, 0.018], [0.44, 0.2, 0.04, 0.05, 0.018]], { sides: 12, square: 3, ends: 0.4 }),
-    items.bar(charcoal, [[0.51, 0.08, 0, 0.14, 0.14], [0.51, 0.3, 0, 0.13, 0.13], [0.51, 0.36, 0, 0.1, 0.1]], { sides: 18, square: 4, ends: 0.1 })], sx + 0.14, 1.02, sz + 0.08)
-  for (const side of [-1, 1]) put([items.bar(charcoal, [[0, 0, 0, 0.045, 0.06], [0, 0.1, 0, 0.032, 0.045], [-side * 0.03, 0.16, 0, 0.04, 0.075]], { sides: 12, square: 3, smooth: 3 })], racketX + side * 0.29, 1.18, racketZ)
+  block(charcoal, sx + 0.14, 1.09, sz + 0.08, 1.18, 0.15, 0.55)
+  block('#629888', sx + 0.14, 1.185, sz + 0.08, 0.98, 0.07, 0.42)
+  block(charcoal, sx + 0.65, 1.27, sz + 0.08, 0.29, 0.18, 0.3)
+  for (const x of [-0.29, 0.29]) block(charcoal, racketX + x, 1.26, racketZ, 0.08, 0.17, 0.16)
   selectFallback()
   ring('racket on machine', racketX, 1.325, racketZ, 0.51, 0.37, 0.07, clay, true)
   rod('machine racket handle', [racketX + 0.25, 1.325, racketZ], [racketX + 0.57, 1.325, racketZ], 0.043, '#e1a148')
@@ -126,9 +193,8 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   crank.position.set(sx + 0.75, 1.28, sz + 0.25)
   const metal = paint('tensioner lever', '#43555a')
   blockBeam('crank lever', vector(0, 0, 0), vector(0.135, 0, 0), 0.026, metal).parent = crank
-  geometry.surface('crank handle', [items.bar('#43555a', [[0.135, 0, -0.02, 0.017], [0.135, 0, 0.02, 0.026], [0.135, 0, 0.066, 0.022]], { sides: 10, smooth: 2 }).shape], metal).parent = crank
-  const jaw = geometry.surface('sliding tensioner jaw', [items.bar('#43555a', [[0, -0.05, 0, 0.055, 0.042], [0, 0.02, 0, 0.05, 0.04], [0, 0.05, 0.01, 0.03, 0.03]], { sides: 12, square: 3.5 }).shape], metal)
-  jaw.position.set(racketX, 1.385, racketZ - 0.19)
+  box('crank handle', 0.135, 0, 0.022, 0.048, 0.048, 0.082, metal).parent = crank
+  const jaw = box('sliding tensioner jaw', racketX, 1.385, racketZ - 0.19, 0.105, 0.096, 0.082, metal)
   jaw.parent = demo
   function stringAt(progress: number) {
     const pulled = Math.floor(progress * threads.length + 1e-6)
@@ -146,9 +212,12 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   winMat.emissiveColor.copyFromFloats(1.0, 0.82, 0.40)
 
   // Terraced headland across the water on the +x side: stone sides, grass-green terrace tops.
-  put(headland(18, 2.44, 14, '#8f7566', '#4f7842', 1), 21, -2.28, 53)
-  put(headland(13, 1.24, 11, '#8f7566', '#5c7840', 4), 23.5, 0.12, 54.5)
-  put(headland(8, 1.24, 8, '#8f7566', '#4f7842', 9), 26, 1.3, 56)
+  block('#8f7566', 21, -1.04, 53, 18, 2.48, 14)
+  block('#4f7842', 21, 0.14, 53, 18, 0.12, 14, undefined, 'grass')
+  block('#8f7566', 23.5, 0.8, 54.5, 13, 1.2, 11)
+  block('#5c7840', 23.5, 1.34, 54.5, 13, 0.12, 11, undefined, 'grass')
+  block('#8f7566', 26, 2.0, 56, 8, 1.2, 8)
+  block('#4f7842', 26, 2.54, 56, 8, 0.12, 8, undefined, 'grass')
 
   const houses: readonly [number, number, number, number, number, number][] = [
     [14.8, 0.2, 52.5, 5.2, 3.2, 4.6],
@@ -160,12 +229,35 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   ]
   for (const [i, [hx, hy, hz, hw, hh, hd]] of houses.entries()) {
     // Terraced stone foundation for hillside houses
-    if (hy > 0) put([items.bar('#8f7566', [[0, 0, 0, hw / 2 + 0.42, hd / 2 + 0.42], [0, hy, 0, hw / 2 + 0.28, hd / 2 + 0.28]], { sides: 28, square: 7, ends: 0.04 })], hx, 0, hz)
-    put(villageHouse(hw, hh, hd, i % 2 ? '#e6c8a2' : '#efd8b6', i % 2 ? '#357573' : '#55758a'), hx, hy, hz)
-    put(hipRoof(hw + 0.7, hd + 0.7, 1.35, i % 2 ? '#b85c48' : '#9c4e43', '#c96b52'), hx, hy + hh + 0.04, hz)
-    // Glowing golden panes, facing the plaza and the sea.
-    for (const side of [-1, 1]) villageWindows.push(box('bay window', hx - hw / 2 - 0.09, hy + 1.55, hz + side * 0.87, 0.05, 1, 0.76, winMat))
-    for (const wx of [-1.45, 1.38]) villageWindows.push(box('village window glow', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.03, 0.68, 0.7, 0.05, winMat))
+    if (hy > 0) block('#8f7566', hx, hy / 2, hz, hw + 0.6, hy, hd + 0.6)
+    block(i % 2 ? '#e6c8a2' : '#efd8b6', hx, hy + hh / 2, hz, hw, hh, hd)
+    // Stepped voxel terracotta tile roof (3 tiers)
+    const roofHex = i % 2 ? '#b85c48' : '#9c4e43'
+    block(roofHex, hx, hy + hh + 0.22, hz, hw + 0.48, 0.44, hd + 0.48)
+    block(roofHex, hx, hy + hh + 0.64, hz, hw - 0.55, 0.40, hd - 0.65)
+    block('#c96b52', hx, hy + hh + 0.98, hz, hw - 1.65, 0.28, hd - 1.75)
+    const front = hz - hd / 2
+    const west = hx - hw / 2
+    const accent = i % 2 ? '#357573' : '#55758a'
+    block('#764638', hx, hy + hh, hz, hw + 0.54, 0.12, hd + 0.54)
+    block('#e89260', hx, hy + hh + 1.16, hz, hw - 1.72, 0.12, 0.35)
+    block('#9d5540', hx + 1.14, hy + hh + 1.02, hz + 0.53, 0.47, 1.32, 0.51)
+    block('#6b4740', hx + 1.14, hy + hh + 1.7, hz + 0.53, 0.61, 0.16, 0.65)
+    block(accent, hx, hy + 0.75, front - 0.05, 0.92, 1.5, 0.13)
+    block('#ffcf75', hx + 0.3, hy + 0.75, front - 0.14, 0.11, 0.11, 0.07)
+    for (const side of [-1, 1]) {
+      const wz = hz + side * 0.87
+      block(accent, west - 0.04, hy + 1.55, wz, 0.1, 1.24, 1.32)
+      villageWindows.push(box('bay window', west - 0.11, hy + 1.55, wz, 0.08, 1, 0.76, winMat))
+      block('#614438', west - 0.18, hy + 1.55, wz, 0.09, 1, 0.09)
+      block('#af6141', west - 0.22, hy + 0.94, wz, 0.45, 0.25, 1.33)
+      block('#719343', west - 0.25, hy + 1.13, wz, 0.43, 0.18, 1.23)
+    }
+    // Glowing golden windows facing the plaza
+    for (const wx of [-1.45, 1.38]) {
+      block('#5c3d32', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.02, 0.86, 0.82, 0.06)
+      villageWindows.push(box('village window glow', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.055, 0.68, 0.64, 0.03, winMat))
+    }
   }
 
   const cloudMaterial = paint('courtyard clouds', '#ffffff', 1)

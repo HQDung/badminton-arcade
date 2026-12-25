@@ -213,15 +213,14 @@ export function FishingMap({ badges, legacyBadges, legacyRodCount = 0, play, sta
         return <section key={name} aria-label={sunsetText(name, lang)} data-water={spot}>
           <div className="pond-route" style={{ height: height + 'px' }}>
             <svg viewBox={`0 0 320 ${height}`} preserveAspectRatio="none" aria-hidden="true">
-              {/* A round islet with a palm at either side of the route. */}
-              {[[4, 78], [312, 236]].map(([x, y]) => <g key={x} transform={`translate(${x} ${y})`} opacity=".42">
-                <ellipse cy="3" rx="54" ry="13" fill="#8de9cf" opacity=".7"/>
-                <path fill="#72d69c" d="M-44 1Q-42-16-22-19-12-33 6-31 24-30 28-17 42-14 44 1 22 8 0 8-22 8-44 1Z"/>
-                <path fill="#a6efbd" d="M-24-17Q-12-31 6-29 20-28 25-18 8-24-6-20-16-18-24-17Z" opacity=".7"/>
-                <path fill="none" stroke="#ffcd70" strokeWidth="6" strokeLinecap="round" d="M4-24Q3-40 9-54"/>
-                <g fill="#9aff90"><path d="M9-55Q-6-70-20-56-6-62 9-53ZM9-55Q-2-52-9-36-14-50 8-58ZM9-55Q22-72 37-59 23-63 9-53ZM9-55Q23-54 28-38 34-52 11-58ZM9-54Q4-72 16-79 13-68 12-54Z"/></g>
-                <circle cx="8" cy="-51" r="3.4" fill="#ffcd70"/>
-              </g>)}
+              <g fill="#8de9cf" opacity=".36">
+                <path d="M0 50h48v8h16v28H49v9H0zM320 216h-44v8h-12v24h56z"/>
+                <g fill="#72d69c">
+                  <path d="M0 40h38v9h14v27H35v8H0zM320 204h-30v9h-16v20h46z"/>
+                </g>
+                <path fill="#ffcd70" d="M22 23h9v29h-9zM294 182h9v35h-9z"/>
+                <path fill="#9aff90" d="M14 9h22v8h9v14H6V17h8zM289 163h20v8h8v17h-37v-17h9z"/>
+              </g>
               <path d={routePath(count)} stroke="#ffe5a2" strokeWidth="4"
                 fill="none" strokeDasharray="3 10" strokeLinecap="round"/>
             </svg>

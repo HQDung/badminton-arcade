@@ -14,14 +14,14 @@ const batchControl = vi.hoisted(() => ({ enabled: true, forwarded: [] as unknown
 
 vi.mock('./city', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./city')>()
-  const makeCity: typeof actual.makeCity = (scene, geometry, block, onSeaSurfaceAlpha, blockBatch, createItem) => {
+  const makeCity: typeof actual.makeCity = (scene, geometry, block, onSeaSurfaceAlpha, blockBatch) => {
     const forwarded = batchControl.enabled ? blockBatch : undefined
     batchControl.forwarded.push(forwarded)
     const counted: typeof block = (...args) => {
       if (!args[7]) batchControl.boxes++
       return block(...args)
     }
-    return actual.makeCity(scene, geometry, counted, onSeaSurfaceAlpha, forwarded, createItem)
+    return actual.makeCity(scene, geometry, counted, onSeaSurfaceAlpha, forwarded)
   }
   return { ...actual, makeCity }
 })
@@ -80,8 +80,7 @@ function arrayDifference(actual: number[] | null, expected: number[] | null) {
   if (actual === null || expected === null) return actual === expected ? undefined : 'null mismatch'
   if (actual.length !== expected.length) return `length ${actual.length} !== ${expected.length}`
   for (let i = 0; i < actual.length; i++) {
-    // The two ways round sums in a different order: a tenth of a millimetre is the same place.
-    if (!Object.is(actual[i], expected[i]) && !(Math.abs(actual[i] - expected[i]) < 1e-4)) return `index ${i}: ${actual[i]} !== ${expected[i]}`
+    if (!Object.is(actual[i], expected[i])) return `index ${i}: ${actual[i]} !== ${expected[i]}`
   }
   return undefined
 }
@@ -189,10 +188,14 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
-    expect(batched.meshes).toHaveLength(930)
-    expect(batched.vertices).toBe(1943172)
-    expect(batched.indices).toBe(7710253)
-    expect(batched.materialCount).toBe(179)
+    // +53 Neon Circuit racer meshes: per-racer neon/energy frame and wheel
+    // layers (12 + 24), luminous number badges (6), the ghost's neon/energy
+    // layers plus "G" identifier (7) and the fallback templates' accent layers (4).
+    // Net -12 from the rebuilt TRON entrance gate, merged into batched meshes.
+    expect(batched.meshes).toHaveLength(1630)
+    expect(batched.vertices).toBe(805346)
+    expect(batched.indices).toBe(1507477)
+    expect(batched.materialCount).toBe(252)
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

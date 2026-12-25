@@ -150,19 +150,6 @@ export function stepSeeThrough(ex: number, ey: number, ez: number, x: number, fe
   return changed
 }
 
-// Takes along only the copies standing where something fades; returns how many.
-export function pickFading(from: Float32Array, count: number, to: Float32Array) {
-  const { low, high } = seeThrough
-  let n = 0
-  for (let at = 0; at < count * 16; at += 16) {
-    const x = from[at + 12], z = from[at + 14]
-    if (x < low[0] || x > high[0] || z < low[2] || z > high[2]) continue
-    for (let k = 0; k < 16; k++) to[n + k] = from[at + k]
-    n += 16
-  }
-  return n / 16
-}
-
 // Swaps in a new list of things. Those already fading keep their slot.
 export function placeThings(next: Clusters, hit: Uint8Array<ArrayBuffer>) {
   const { things } = next

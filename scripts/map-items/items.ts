@@ -180,29 +180,22 @@ export const items: Record<string, () => void> = {
     ball([.72, .82, .72], '#ff5a3c', [1.75, -.6, .5])
     for (const y of [-.2, -1]) turned([[0, -.06], [.22, -.06], [.22, .06], [0, .06]], gold, [1.75, y, .5])
   },
-  // A concert stage: a round-nosed deck, a bright wall between two towers, a singer and the first row.
+  // A T-shaped concert stage with its LED wall, rigs and a little crowd.
   'tuan-tour'() {
-    const deck = '#8b5cf6', iron = '#3a3350', cyan = '#4fd8f0', pink = '#ff5f9e', steel = '#9aa2b8'
-    block([2.9, .3, 1.1], iron, [0, -.6, -.25], undefined, .12)
-    block([2.7, .16, 1], deck, [0, -.4, -.25], undefined, .08)
-    // The walkway ends in a round nose.
-    turned([[0, -.75], [.5, -.75], [.52, -.68], [.52, -.4], [.46, -.34], [0, -.34]], deck, [0, 0, .95])
-    block([.8, .42, .9], deck, [0, -.55, .5], undefined, .06)
-    block([2, 1.4, .16], '#241a3d', [0, .5, -.62], undefined, .08)
-    for (const [x, c] of [[-.47, pink], [.47, cyan]] as const) block([.8, 1.05, .08], c, [x, .5, -.53], undefined, .06)
-    for (const x of [-.47, .47]) turned([[0, 0], [.2, 0], [.22, .02], [.2, .05], [0, .05]], white, [x, .5, -.5], [PI / 2, 0, 0])
-    for (const x of [-1.25, 1.25]) {
-      rod([[x, -.45, -.55], [x, 1.45, -.55]], .075, steel)
-      block([.4, .75, .36], iron, [x, .02, -.1], undefined, .1)
-      for (const y of [-.14, .2]) ball([.24, .24, .08], steel, [x, y, .08])
+    const deck = '#8b5cf6', iron = '#2f2a3c', cyan = '#4fd8f0', pink = '#ff5f9e'
+    block([2.6, .3, .9], iron, [0, -.55, -.1], undefined, .06)
+    block([1.9, .26, .95], deck, [0, -.38, -.1], undefined, .06)
+    block([.85, .26, 1.15], deck, [0, -.38, .95], undefined, .06)
+    block([1.7, 1.25, .16], '#1b1430', [0, .55, -.48], undefined, .05)
+    for (const [x, c] of [[-.48, pink], [.48, cyan]] as const) block([.62, .72, .07], c, [x, .5, -.38], undefined, .03)
+    block([1.72, .12, .2], pink, [0, 1.2, -.48], undefined, .04)
+    for (const x of [-1.0, 1.0]) {
+      rod([[x, -.45, -.2], [x, 1.25, -.2]], .05, '#7d8598')
+      ball([.28, .42, .2], iron, [x, -.15, .12])
     }
-    rod([[-1.25, 1.45, -.55], [1.25, 1.45, -.55]], .075, steel)
-    for (const [x, c] of [[-.8, pink], [0, gold], [.8, cyan]] as const) { ball([.26, .3, .26], iron, [x, 1.26, -.45]); ball([.2, .14, .2], c, [x, 1.12, -.4]) }
-    // The singer, one arm up.
-    turned([[0, -.34], [.2, -.34], [.22, -.2], [.13, .12], [0, .16]], red, [0, 0, .85]); ball(.27, '#f0c795', [0, .28, .85]); ball([.3, .2, .3], dark, [0, .36, .83])
-    rod([[.1, .06, .88], [.3, .3, .9]], .05, '#f0c795')
-    for (const [x, z, c] of [[-1.15, .75, pink], [-.75, 1.1, cyan], [.75, 1.1, gold], [1.15, .75, pink]] as const) {
-      ball([.3, .34, .28], iron, [x, -.62, z]); ball(.22, '#e8b98c', [x, -.38, z]); rod([[x + .1, -.5, z], [x + .2, -.12, z]], .035, c)
+    for (const [x, z, c] of [[-.8, .75, pink], [-.45, .95, cyan], [.45, .95, pink], [.8, .75, cyan]] as const) {
+      ball([.12, .26, .12], iron, [x, -.15, z])
+      ball(.07, c, [x, .08, z])
     }
   },
 }

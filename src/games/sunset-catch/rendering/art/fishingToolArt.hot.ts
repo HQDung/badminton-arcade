@@ -1,4 +1,3 @@
-import { mark, markFrame } from './softPen.hot'
 import { bellPulseMs, current, floatDepthY, isBellStage, isFlagStage, isFloatLit, isFloatStage, isKeyOrbStage, isKnotStage, isLensStage, isPearlLit, isPearlStage, isPinStage, isSinkerStage, pearlWarnMs, pinFishLayerY, pinWarnMs, toolBarWarnMs, unlockGuideMs } from '../../modes/voyage/voyage.hot'
 import { fishingWidth, phase5aBossAnchorX, phase5aBossAnchorY, rodX, type FishingRun } from '../../gameplay/fishing.hot'
 import { chestMouthX, chestMouthY } from './voyageArt.hot'
@@ -289,9 +288,9 @@ export function drawBellTimer(ctx: CanvasRenderingContext2D, run: FishingRun, su
   ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 32 * unit, barH + 6 * unit, 6 * unit)
   ctx.fill()
   ctx.fillStyle = '#1e354d'
-  mark(ctx, x, y, barW, barH)
+  ctx.fillRect(x, y, barW, barH)
   ctx.fillStyle = urgent ? '#ff9a3c' : '#fff2a6'
-  mark(ctx, x, y, barW * ratio, barH)
+  ctx.fillRect(x, y, barW * ratio, barH)
   const sec = Math.min(4, Math.max(0, Math.ceil(left / 1000)))
   const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
   ctx.font = pearlTimerFonts[fi]
@@ -325,9 +324,9 @@ export function drawLensOverlay(ctx: CanvasRenderingContext2D, run: FishingRun, 
   ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 32 * unit, barH + 6 * unit, 6 * unit)
   ctx.fill()
   ctx.fillStyle = '#1e354d'
-  mark(ctx, x, y, barW, barH)
+  ctx.fillRect(x, y, barW, barH)
   ctx.fillStyle = urgent ? '#ff9a3c' : '#9cf2ff'
-  mark(ctx, x, y, barW * ratio, barH)
+  ctx.fillRect(x, y, barW * ratio, barH)
   const sec = Math.min(5, Math.max(0, Math.ceil(left / 1000)))
   const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
   ctx.font = pearlTimerFonts[fi]
@@ -455,9 +454,9 @@ export function drawFlashTimer(ctx: CanvasRenderingContext2D, run: FishingRun, s
   ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 18 * unit, barH + 6 * unit, 6 * unit)
   ctx.fill()
   ctx.fillStyle = '#1e354d'
-  mark(ctx, x, y, barW, barH)
+  ctx.fillRect(x, y, barW, barH)
   ctx.fillStyle = open ? (ratio < 0.3 ? '#ff9a3c' : '#fff2a6') : '#5d7388'
-  mark(ctx, x, y, open ? barW * ratio : barW * 0.16, barH)
+  ctx.fillRect(x, y, open ? barW * ratio : barW * 0.16, barH)
   // Small lightning bolt icon to the right of the bar.
   const bx = x + barW + 7 * unit
   const by = y + barH * 0.5
@@ -490,9 +489,9 @@ export function drawMoonTimer(ctx: CanvasRenderingContext2D, run: FishingRun, su
   ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 22 * unit, barH + 6 * unit, 6 * unit)
   ctx.fill()
   ctx.fillStyle = '#1e354d'
-  mark(ctx, x, y, barW, barH)
+  ctx.fillRect(x, y, barW, barH)
   ctx.fillStyle = urgent ? '#ff9a3c' : '#fff2a6'
-  mark(ctx, x, y, barW * ratio, barH)
+  ctx.fillRect(x, y, barW * ratio, barH)
   const mx = x + barW + 10 * unit
   const my = y + barH * 0.5
   ctx.fillStyle = urgent ? '#ffb347' : '#fff2a6'
@@ -738,9 +737,9 @@ export function drawGateTimer(ctx: CanvasRenderingContext2D, run: FishingRun, su
   ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 38 * unit, barH + 6 * unit, 6 * unit)
   ctx.fill()
   ctx.fillStyle = '#1e354d'
-  mark(ctx, x, y, barW, barH)
+  ctx.fillRect(x, y, barW, barH)
   ctx.fillStyle = left <= 2000 ? '#ff9a3c' : '#8ef0ff'
-  mark(ctx, x, y, barW * ratio, barH)
+  ctx.fillRect(x, y, barW * ratio, barH)
   const sec = Math.min(12, Math.max(0, Math.ceil(left / 1000)))
   const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
   ctx.font = pearlTimerFonts[fi]
@@ -866,10 +865,10 @@ export function drawPearlTimer(ctx: CanvasRenderingContext2D, run: FishingRun, s
   ctx.roundRect(x - 3 * unit, y - 3 * unit, barW + 38 * unit, barH + 6 * unit, 6 * unit)
   ctx.fill()
   ctx.fillStyle = '#1e354d'
-  mark(ctx, x, y, barW, barH)
+  ctx.fillRect(x, y, barW, barH)
   ctx.globalAlpha = pulse
   ctx.fillStyle = urgent ? '#ff9a3c' : '#fff09c'
-  mark(ctx, x, y, barW * ratio, barH)
+  ctx.fillRect(x, y, barW * ratio, barH)
   ctx.globalAlpha = 1
   const sec = Math.min(10, Math.max(0, Math.ceil(left / 1000)))
   const fi = unit >= 1.8 ? 2 : unit >= 1.45 ? 1 : 0
@@ -1165,8 +1164,8 @@ export function drawPinPlant(ctx: CanvasRenderingContext2D, run: FishingRun, sur
   ctx.fillStyle = '#e8f4f8'
   ctx.strokeStyle = '#13243b'
   ctx.lineWidth = 1.6
-  mark(ctx, x - 3, y + r - 3, 6, layout.shaftBelow + 3)
-  markFrame(ctx, x - 3, y + r - 3, 6, layout.shaftBelow + 3)
+  ctx.fillRect(x - 3, y + r - 3, 6, layout.shaftBelow + 3)
+  ctx.strokeRect(x - 3, y + r - 3, 6, layout.shaftBelow + 3)
   // Glowing pin cap on top of the dial
   ctx.fillStyle = urgent ? '#ff7d3b' : '#ffe36e'
   ctx.beginPath()

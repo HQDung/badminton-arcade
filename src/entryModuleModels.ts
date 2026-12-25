@@ -5,14 +5,14 @@ import type { Scene } from '@babylonjs/core/scene'
 import { loadStaticModules } from './staticModuleModels'
 import type { StaticPlacement } from './staticPlacement'
 import profile from './assets/club/entry-mullion.glb?url&no-inline'
-import planter from './assets/club/soft/club-planter.glb?url&no-inline'
-import bench from './assets/club/flat/club-bench.glb?url&no-inline'
-import gate from './assets/club/soft/singles-gate.glb?url&no-inline'
+import planter from './assets/club/club-planter.glb?url&no-inline'
+import bench from './assets/club/club-bench.glb?url&no-inline'
+import gate from './assets/club/singles-gate.glb?url&no-inline'
 import sign from './assets/court/architecture/sign-frame.glb?url&no-inline'
 
-import stringCounter from './assets/club/soft/string-counter.glb?url&no-inline'
-import stringMachine from './assets/club/soft/string-machine.glb?url&no-inline'
-import juiceStand from './assets/club/soft/juice-stand.glb?url&no-inline'
+import stringCounter from './assets/club/string-counter.glb?url&no-inline'
+import stringMachine from './assets/club/string-machine.glb?url&no-inline'
+import juiceStand from './assets/club/juice-stand.glb?url&no-inline'
 
 const urls = { profile, planter, bench, gate, sign, juiceStand, stringCounter, stringMachine }
 export type EntryModule = {

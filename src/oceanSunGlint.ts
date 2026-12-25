@@ -55,18 +55,17 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
 }`,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `
   vec2 oceanXZ = vPositionW.xz;
-  // The water bends its own lines, so that crests are drawn-out curves.
-  vec2 oceanFlow = oceanXZ + 0.55 * vec2(sin(oceanXZ.y * 0.83 + oceanConditions.y * 0.35), sin(oceanXZ.x * 0.61 - oceanConditions.y * 0.27));
+  vec2 oceanPixel = floor(oceanXZ * 5.0) * 0.2;
   float oceanFootprint = max(length(dFdx(oceanXZ)), length(dFdy(oceanXZ)));
   float oceanNear = 1.0 - smoothstep(20.0, 105.0, distance(vEyePosition.xyz, vPositionW));
   float oceanDetail = oceanNear * (1.0 - smoothstep(0.14, 0.60, oceanFootprint));
   float oceanTime = oceanConditions.y;
-  float oceanCross = sin(dot(oceanFlow, vec2(-1.9, 2.8)) - oceanTime * 1.6);
-  float oceanRoll = sin(dot(oceanFlow, vec2(1.1, 4.3)) + oceanTime * 2.1 + 0.65 * oceanCross);
-  float oceanCrest = smoothstep(0.90, 0.955, oceanRoll + 0.05 * oceanCross) * smoothstep(-0.1, 0.35, oceanCross);
-  float oceanChop = smoothstep(0.93, 0.975, oceanCross) * (0.55 - 0.45 * oceanRoll);
+  float oceanCross = sin(dot(oceanPixel, vec2(-1.9, 2.8)) - oceanTime * 1.6);
+  float oceanRoll = sin(dot(oceanPixel, vec2(1.1, 4.3)) + oceanTime * 2.1 + 0.65 * oceanCross);
+  float oceanCrest = smoothstep(0.68, 0.96, oceanRoll) * (0.5 + 0.5 * oceanCross);
+  float oceanChop = smoothstep(0.65, 0.98, oceanCross) * (0.55 - 0.45 * oceanRoll);
   baseColor.rgb = mix(vec3(0.09, 0.24, 0.36), baseColor.rgb, 0.62 * oceanDetail);
-  // Keep broad color bands after the crests are too small to resolve.
+  // Keep broad color bands after the stepped crests are too small to resolve.
   float oceanSwell = sin(dot(oceanXZ, vec2(0.31, 0.52)) + oceanTime * 0.7);
   float oceanSwellDetail = oceanNear * (1.0 - smoothstep(0.60, 1.80, oceanFootprint));
   baseColor.rgb += vec3(0.012, 0.028, 0.042) * oceanSwell * oceanSwellDetail * (1.0 - oceanDetail);
@@ -85,7 +84,7 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
   color.rgb += vec3(1.0, 0.59, 0.25) * glint * (0.30 + oceanDetail * (0.83 * oceanCrest + 0.35 * oceanChop)) * oceanConditions.x;
 
   ${this.shore ? `
-  // Broad reflected sky under the crests, also visible with mirrors disabled.
+  // Broad reflected sky under the pixel crests, also visible with mirrors disabled.
   float haze = smoothstep(28.0, 96.0, distance(vEyePosition.xyz, vPositionW));
   vec3 skyWash = mix(vec3(0.13, 0.19, 0.34), vec3(1.0, 0.60, 0.42), oceanConditions.x);
   color.rgb = mix(color.rgb, skyWash, haze * 0.48);
@@ -110,7 +109,7 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
   // Broken rings around the pier pilings.
   vec2 pile = vec2(oceanXZ.x < -28.0 ? -30.65 : -25.45,
     30.2 + 4.65 * clamp(floor((oceanXZ.y - 30.2) / 4.65 + 0.5), -1.0, 1.0));
-  float pierEdge = length(oceanFlow - pile) - 0.24;
+  float pierEdge = length(oceanPixel - pile) - 0.24;
   float edge = pierEdge;
   if (edge > 0.0 && edge < 1.8) {
     float ripple = sin(8.0 * edge - 2.4 * oceanTime + oceanCross);
@@ -118,8 +117,8 @@ float oceanEdgeDistance(vec2 point, vec4 bounds) {
     color.rgb = mix(color.rgb, foamColor, bubbles * oceanNear * (0.45 + 0.33 * oceanChop));
   }
 
-  float postZ = 31.0 + 3.4 * clamp(floor((oceanFlow.y - 31.0) / 3.4 + 0.5), -1.0, 1.0);
-  float postEdge = max(abs(oceanFlow.x - oceanConditions.z), abs(oceanFlow.y - postZ)) - 0.18;
+  float postZ = 31.0 + 3.4 * clamp(floor((oceanPixel.y - 31.0) / 3.4 + 0.5), -1.0, 1.0);
+  float postEdge = max(abs(oceanPixel.x - oceanConditions.z), abs(oceanPixel.y - postZ)) - 0.18;
   if (postEdge >= 0.0 && postEdge < 1.0) {
     float wash = 0.20 * oceanRoll + 0.13 * oceanCross;
     float foam = (1.0 - smoothstep(0.31, 0.61, postEdge - wash)) * (0.54 + 0.38 * oceanChop);

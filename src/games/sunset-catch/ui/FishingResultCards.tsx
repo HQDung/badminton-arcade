@@ -10,7 +10,7 @@ import { weeklyBestForCode, type EndlessBestSave } from '../save/fishingSave'
 import type { JournalPage } from './FishingMenu'
 import { ResultPoints, SpeciesDiscovery, StarRow } from './FishingViews'
 import { haulKinds, type DiscoveredFish, type HudState } from './fishingHudState'
-import crabUrl from '../../../assets/fishing/flat/crab.svg'
+import crabUrl from '../../../assets/fishing/voxel/crab.svg'
 
 export function EndlessPauseCard({
   endlessState,

@@ -100,8 +100,7 @@ varying vec3 vBlockWorldPos;`,
   float blockDist = length(vEyePosition.xyz - vBlockWorldPos);
   float blockFade = smoothstep(30.0, 60.0, blockDist);
   blockTex = mix(blockTex, 1.0, blockFade);
-  // One flat colour per block, a touch lighter or darker where the pattern was.
-  baseColor.rgb *= 0.985 + 0.03 * blockTex;
+  baseColor.rgb *= 0.72 + 0.56 * blockTex;
   if (vBlockPattern < 0.0) baseColor.rgb *= 1.0 - 0.58 * smoothstep(16.0, 50.0, blockDist);
 }`,
     }

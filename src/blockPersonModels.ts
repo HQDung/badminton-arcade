@@ -1,16 +1,15 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import type { BlockAsset, BlockMount, RivalPartMount } from './blockPeople'
-import { attachFlatTone } from './flatTone'
 import { loadGlb } from './loadGlb'
-import zinnia from './assets/court/people/soft/block-zinnia.glb?url&no-inline'
-import kiki from './assets/court/people/soft/block-kiki.glb?url&no-inline'
-import bruno from './assets/court/people/soft/block-bruno.glb?url&no-inline'
-import orson from './assets/court/people/soft/block-orson.glb?url&no-inline'
+import zinnia from './assets/court/people/block-zinnia.glb?url&no-inline'
+import kiki from './assets/court/people/block-kiki.glb?url&no-inline'
+import bruno from './assets/court/people/block-bruno.glb?url&no-inline'
+import orson from './assets/court/people/block-orson.glb?url&no-inline'
 
 const urls: Record<BlockAsset, string> = { zinnia, kiki, bruno, orson }
 
-const rivalUrls = import.meta.glob<string>('./assets/court/people/soft/*.glb', {
+const rivalUrls = import.meta.glob<string>('./assets/court/people/rivals/*.glb', {
   eager: true, import: 'default', query: '?url&no-inline',
 })
 
@@ -19,7 +18,7 @@ export function loadBlockPerson(scene: Scene, { name, socket, fallback }: BlockM
 }
 
 export function loadRivalPart(scene: Scene, { name, socket, fallback }: RivalPartMount, onLoaded: () => void) {
-  return mountBlockModel(scene, name, rivalUrls[`./assets/court/people/soft/${name}.glb`], socket, fallback, onLoaded)
+  return mountBlockModel(scene, name, rivalUrls[`./assets/court/people/rivals/${name}.glb`], socket, fallback, onLoaded)
 }
 
 async function mountBlockModel(scene: Scene, name: string, url: string, socket: TransformNode,
@@ -40,10 +39,7 @@ async function mountBlockModel(scene: Scene, name: string, url: string, socket: 
       for (const root of asset.rootNodes) root.parent = model
       const meshes = asset.meshes.filter(mesh => mesh.getTotalVertices() > 0)
       if (!meshes.length) throw new Error('Missing block geometry')
-      for (const mesh of meshes) {
-        mesh.isPickable = false
-        if (mesh.material && !name.endsWith('racket')) attachFlatTone(mesh.material, { figure: true })
-      }
+      for (const mesh of meshes) mesh.isPickable = false
       await Promise.all(meshes.map(mesh => mesh.material?.forceCompilationAsync(mesh)))
       if (lifetime.signal.aborted) return
       for (const node of fallback) node.setEnabled(false)

@@ -5,11 +5,11 @@ import type { makeGeometry } from './geometry'
 import { capacity, stepParticles } from './voxelParticles.hot'
 import type { HotParticle } from './voxelParticles.hot'
 
-export function makeVoxelParticles(_scene: Scene, { ball, paint }: ReturnType<typeof makeGeometry>) {
+export function makeVoxelParticles(_scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>) {
   const material = paint('voxel particles', '#ffffff')
   material.disableLighting = true
   material.emissiveColor.copyFromFloats(1, 1, 1)
-  const mesh = ball('voxel particle pool', 0, -10, 0, 1.15, 1.15, 1.15, material, 6)
+  const mesh = box('voxel particle pool', 0, -10, 0, 1, 1, 1, material)
   mesh.isPickable = false
   mesh.alwaysSelectAsActiveMesh = true
   mesh.setEnabled(false)

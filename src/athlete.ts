@@ -16,7 +16,6 @@ import { swingRecoveryMs } from './games/badminton/gameplay/rally'
 import type { Smash } from './games/badminton/gameplay/highlight'
 import type { TunRig } from './tunModel'
 import { poseTunArm, poseTunLeg } from './tunPose.hot'
-import { poseTunSkin, strollTunArms } from './tunSkin.hot'
 import { baseZ, faceFromGrip, gripFromWrist, megaRacketFace, jumpLandAt, phaseBetween, readyHipHeight, strokePhases, travelWeight } from './games/badminton/gameplay/stroke'
 
 export type ContactPose = { cork: Vector3; normal: Vector3; age: number }
@@ -37,9 +36,9 @@ export type RigSource = {
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
 export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root?: TransformNode, blockFox = false) {
-  const { ball, beam, box, soft, paint } = geometry
-  const form = blockFox ? soft : ball
-  const limb = beam
+  const { ball, beam, blockBeam, box, paint } = geometry
+  const form = blockFox ? box : ball
+  const limb = blockFox ? blockBeam : beam
   const meshesBefore = scene.meshes.length
   const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132', blockFox ? 0.08 : 0)
   const trim = paint('jersey piping', '#ffca80', 0.14)
@@ -78,8 +77,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   form('waist of jersey', 0, 0.14, 0, 0.43, 0.36, 0.29, uniform).parent = shoulders
   form('jersey chest', 0, 0.34, 0, 0.55, 0.39, 0.32, uniform).parent = shoulders
   form('collar', 0, 0.5, -0.01, 0.23, 0.075, 0.21, panel).parent = shoulders
-  form('jersey back stripe', 0, 0.358, 0.152, 0.23, 0.028, 0.026, trim).parent = shoulders
-  form('jersey back stripe', 0, 0.321, 0.152, 0.15, 0.016, 0.026, trim).parent = shoulders
+  box('jersey back stripe', 0, 0.358, 0.158, 0.23, 0.025, 0.014, trim).parent = shoulders
+  box('jersey back stripe', 0, 0.321, 0.157, 0.15, 0.013, 0.016, trim).parent = shoulders
   for (const side of [-1, 1]) {
     form('jersey side panel', side * 0.167, 0.18, 0.038, 0.1, 0.27, 0.25, panel).parent = shoulders
   }
@@ -109,7 +108,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const upper = limb('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
   const lower = limb('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
   const wrist = new TransformNode('racket wrist', scene)
-  const raisedFinger = blockFox ? form('raised finger', 0, 0, 0, .05, .2, .05, skin) : null
+  const raisedFinger = blockFox ? box('raised finger', 0, 0, 0, .055, .19, .055, skin) : null
   if (raisedFinger) {
     raisedFinger.parent = root ?? null
     raisedFinger.setEnabled(false)
@@ -161,8 +160,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     form('shoe sole', 0, 0.031, -0.062, 0.176, 0.062, 0.327, sole).parent = foot
     form('shoe upper', 0, 0.074, -0.067, 0.168, 0.107, 0.294, shoe).parent = foot
     form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
-    form('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
-    form('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
+    box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
+    box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
     const contactShadow = softShadow(footShadowMaterial, 0.32, 0.46)
     contactShadow.position.y = 0.017
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }
@@ -242,9 +241,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     if (tun) {
       Quaternion.FromEulerAnglesToRef(shoulders.rotation.x, shoulders.rotation.y, shoulders.rotation.z, tunTorso)
       poseTunArm(tun.arm, shoulder, solvedElbow, wrist.position, tunTorso, poseRotation)
-      if (tun.offArm.rotationQuaternion) {
-        Quaternion.FromEulerAnglesToRef(offArm.rotation.x, offArm.rotation.y, offArm.rotation.z, tun.offArm.rotationQuaternion)
-      } else tun.offArm.rotation.copyFrom(offArm.rotation)
+      tun.offArm.rotation.copyFrom(offArm.rotation)
     }
   }
 
@@ -435,17 +432,14 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     }
     orient(poseRotation, 0.38, 0.56, 0.72, -0.35)
     placeArm()
-    if (tun?.offLower && !cosmetics && !action && !racket.isEnabled(false)) strollTunArms(tun.arm, tun.offArm, tun.offLower, offArm.rotation.x)
     if (raisedFinger) {
       raisedFinger.setEnabled(action === 'Middle finger')
       raisedFinger.position.copyFrom(wrist.position).addInPlaceFromFloats(0,.11,0)
     }
-    // The authored body is slim: its feet belong under its hips.
-    const stance = tun && !cosmetics ? 0.088 : 0.15
     for (const { side, thigh, calf, foot, contactShadow, joints } of legs) {
       const footLift = moving ? Math.max(0, side * Math.sin(stride)) * 0.16 : 0
       const strideOffset = side * swing * 0.26
-      foot.position.set(side * stance + lateral * strideOffset * 0.55, footLift,
+      foot.position.set(side * 0.15 + lateral * strideOffset * 0.55, footLift,
         baseZ + strideOffset * (lateral ? 0.4 : 1))
       contactShadow.position.set(foot.position.x, 0.017, foot.position.z - 0.055)
       const spread = 1 - footLift * 2
@@ -469,7 +463,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   // Hand the visible body to a skinned model; the procedural rig keeps solving the pose.
   const hidden = procedural.filter((mesh) => mesh.material !== shadowMaterial && mesh.material !== footShadowMaterial)
   const exposed = [neck, offElbow, offForearm, upper, lower, ...wrist.getChildMeshes(true), ...legs.map(({ calf }) => calf)]
-  const ownLimbs = [neck, ...wrist.getChildMeshes(true), ...legs.map(({ calf }) => calf)]
   if (raisedFinger) exposed.push(raisedFinger)
   let cosmetics: ReturnType<typeof buildVoxelAppearance> | undefined
   let appearance: Appearance | undefined
@@ -477,7 +470,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   function refreshAppearance() {
     if (tun) {
       tun.body.setEnabled(!cosmetics)
-      tun.skin?.root.setEnabled(!cosmetics)
       for (const { leg } of tun.legs) leg.setEnabled(!cosmetics)
     }
     // The authored shoulder and bone lengths only fit the authored body.
@@ -497,8 +489,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
       mesh.material = cosmetics?.skin ?? skin
       if (cosmetics) mesh.isVisible = true
     }
-    // The outfit brings its own neck, hands and lower legs.
-    if (cosmetics) for (const mesh of ownLimbs) mesh.isVisible = false
     if (cosmetics?.coveredElbow) upper.material = offElbow.material = cosmetics.coveredElbow
   }
 
@@ -508,7 +498,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     const headRotation = (cosmetics?.head ?? tun?.head ?? foxHead?.socket)?.rotation.clone()
     cosmetics?.dispose()
     cosmetics = next && !next.original
-      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, wrist, legs })
+      ? buildVoxelAppearance(scene, geometry, next, { pelvis, shoulders, sleeve, lower, offSleeve, offForearm, legs })
       : undefined
     const head = cosmetics?.head ?? tun?.head ?? foxHead?.socket
     if (headRotation) head?.rotation.copyFrom(headRotation)
@@ -593,21 +583,6 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     for (const { leg } of rig.legs) {
       leg.parent = pelvis
       leg.position.y -= restPelvis
-    }
-    const skin = rig.skin
-    if (skin) {
-      skin.root.parent = root ?? null
-      skin.shoes = legs.map(({ foot }) => foot)
-      const chain = new Set<TransformNode>()
-      const climb = (node: TransformNode | null) => {
-        if (!node || chain.has(node)) return
-        climb(node.parent as TransformNode | null)
-        chain.add(node)
-      }
-      for (const node of [...skin.joints, ...skin.shoes]) climb(node)
-      skin.chain = [...chain]
-      const follow = scene.onBeforeRenderObservable.add(() => poseTunSkin(skin))
-      skin.root.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(follow))
     }
     refreshAppearance()
     rig.setMood(lastMood)

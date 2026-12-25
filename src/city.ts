@@ -18,7 +18,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
-import { blockPattern, isLeafClump, patternIndex, type BlockPattern } from './blockStyle'
+import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
 import { gymSign } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
@@ -28,21 +28,10 @@ import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, 
 import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, beachRampY,
   grandPrixPath, pitchAt, pointAt, rockObstacles, rollAt, SEA_Y,
-  sectorAt, startBeaconOffset, streetHalfWidth, trackCuts, trackLength, turnDelta, validateTrackPath,
+  sectorAt, startBeaconOffset, streetHalfWidth, trackLength, turnDelta, validateTrackPath,
   type TrackSample,
 } from './games/wheelchair-race/track/grandPrix'
-import { attachFlatTone } from './flatTone'
-import { easedBoxData, squareBlock, type FigurePart, type makeGeometry } from './geometry'
-import { leafClumpData } from './softShapes'
-import { armPieces, hairStyleAt, headHeight, headPieces, legPieces, movedPieces, personPieces, shoulder, shade, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
-import * as items from './itemShapes'
-import * as build from './buildingShapes'
-import * as street from './cityShapes'
-import { awning, pile, railing } from './clubShapes'
-import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
-import { move } from './itemShapes'
-import { flagstone, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
-import { sheetData } from './sceneryShapes'
+import type { makeGeometry } from './geometry'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
@@ -51,8 +40,6 @@ import {
 } from './walkmap'
 
 type Block = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[], pat?: BlockPattern) => Mesh
-
-type Put = (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => void
 
 type RibbonBatch = {
   // Plain number arrays, exactly the arrays CreateBox hands the box path:
@@ -79,7 +66,7 @@ type RibbonPart = (hex: string, side: number, lift: number, w: number, h: number
   step: number, start: Quaternion, end: Quaternion, a: TrackSample, b: TrackSample) => void
 
 function makeRibbonDirect(scene: Scene, block: Block, deckInto: Mesh[], trimInto: Mesh[]) {
-  const template = squareBlock(block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain'), 1, 1, 1)
+  const template = block('#ffffff', 0, 0, 0, 1, 1, 1, [], 'plain')
   const boxPositions = template.getVerticesData('position')!.slice()
   const boxUvs = template.getVerticesData('uv')!.slice()
   const boxIndices = template.getIndices()!.slice()
@@ -176,7 +163,8 @@ const water = '#79c1cd'
 // Local heading axis of a deck segment: what the stunt roll turns about.
 const alongDeck = new Vector3(0, 0, 1)
 
-function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[], place?: Put) {
+function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[]) {
+  const unit = CreateBoxVertexData({ size: 1 })
   let data = ribbonBatch()
   let normals: number[] = []
   function flush() {
@@ -204,11 +192,12 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[], place?: Pu
     const color = Color3.FromHexString(hex)
     const pattern = patternIndex(pat ?? blockPattern(hex))
     const base = data.positions.length / 3
-    const kind = roundKind(w, h, d)
-    const { positions: p, normals: n, uvs: uv, indices } = !pat && isLeafClump(hex, w, h, d)
-      ? leafClumpData(w, h, d) : kind ? roundBlockData(kind, w, h, d) : easedBoxData(w, h, d)
+    const p = unit.positions!
+    const n = unit.normals!
+    const uv = unit.uvs!
+    const indices = unit.indices!
     for (let i = 0; i < p.length; i += 3) {
-      data.positions.push(p[i] + Math.fround(x), p[i + 1] + Math.fround(y), p[i + 2] + Math.fround(z))
+      data.positions.push(p[i] * (w || 1) + Math.fround(x), p[i + 1] * (h || 1) + Math.fround(y), p[i + 2] * (d || 1) + Math.fround(z))
       normals.push(n[i], n[i + 1], n[i + 2])
       data.colors.push(color.r, color.g, color.b, 1)
       data.uv2.push(pattern, 0)
@@ -217,26 +206,7 @@ function staticCityBlocks(scene: Scene, create: Block, into?: Mesh[], place?: Pu
     for (let i = 0; i < indices.length; i++) data.indices.push(base + indices[i])
     data.parts++
   }
-  // Things with a shape of their own join the same batch as the blocks.
-  function put(pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0, size = 1): void {
-    if (!into) {
-      place?.(size === 1 ? pieces : move(pieces, 0, 0, 0, 0, size), x, y, z, yaw)
-      return
-    }
-    for (const { hex, shape } of yaw || size !== 1 ? move(pieces, 0, 0, 0, yaw, size) : pieces) {
-      const { r, g, b } = Color3.FromHexString(hex), base = data.positions.length / 3, { positions: p, normals: n } = shape
-      for (let i = 0; i < p.length; i += 3) {
-        data.positions.push(p[i] + x, p[i + 1] + y, p[i + 2] + z)
-        normals.push(n[i], n[i + 1], n[i + 2])
-        data.colors.push(r, g, b, 1)
-        data.uv2.push(0, 0)
-        data.uvs.push(0, 0)
-      }
-      for (const index of shape.indices) data.indices.push(base + index)
-      data.parts++
-    }
-  }
-  return { block, meshBlock, put, flush }
+  return { block, meshBlock, flush }
 }
 
 type Rest<F extends (...args: never[]) => unknown> = Parameters<F> extends [unknown, unknown, ...infer R] ? R : never
@@ -248,25 +218,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // The batch `block` appends to when no destination is given: the ribbon
   // pushes its prebuilt vertex batches there instead of thousands of boxes.
   blockBatch?: Mesh[],
-  // Puts a thing of pieces in the same batch when there is no prebuilt one.
-  createItem?: Put,
   // Neon Circuit skin: the neon track layer draws the deck markings, edge
   // lines, kerbs and rail lights itself, so the legacy blocky ones are left
   // out (they sat at almost the same height and bled through the dark deck).
   neonTrack = false) {
-  const { block, meshBlock, put, flush } = staticCityBlocks(scene, createBlock, blockBatch, createItem)
+  const { block, meshBlock, flush } = staticCityBlocks(scene, createBlock, blockBatch)
   const { paint } = geometry
   // Declared before the first person() call below: the interiors block that defines it
   // runs later, and a const there hit the temporal dead zone.
   const residentMat = (hex: string) => paint(`resident ${hex}`, hex)
-  // Whole people carry their colours in their corners and share this one.
-  const residents = residentMat('#ffffff')
   const signs: Mesh[] = []
   const windows: Mesh[] = []
   const extra: Mesh[] = []
   const lit = '#ffe3a8'
-  // Glass and water that glow are drawn apart from the solid things.
-  const shine = (pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0) => windows.push(geometry.item('city glow', yaw ? move(pieces, 0, 0, 0, yaw) : pieces, x, y, z, residents))
 
   // Pavement plate for the district, with a stone quay edge dropping into the sea.
   const landWidth = cityLand.x1 - cityLand.x0
@@ -275,7 +239,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const landZ = (cityLand.z0 + cityLand.z1) / 2
   // One paving for the whole city, the club plaza's own: same tint, same slab
   // size, laid out in world space so it runs unbroken from plate to plate.
-  const groundMat = attachFlatTone(paint('city pavement', '#ffffff'))
+  const groundMat = paint('city pavement', '#dcd5cc')
   groundMat.diffuseTexture = makePlazaPaverTexture(scene)
   groundMat.specularColor = Color3.Black()
   const pave = (mesh: Mesh, cx: number, cz: number) => {
@@ -311,7 +275,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Streets: dark charcoal slabs with a pale kerb, so the ways through the city
   // stand out from the light stone round them. One mesh for all of them.
   {
-    const streetMat = attachFlatTone(paint('city street', '#d5dade'))
+    const streetMat = paint('city street', '#d5dade')
     streetMat.diffuseTexture = makeStreetTexture(scene)
     streetMat.specularColor = Color3.Black()
     const plates: Mesh[] = []
@@ -366,8 +330,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // The beach: sand down to the little pier, with two parasols.
     block('#ecd6a2', (cityBeach.x0 - 1.2 + cityBeach.x1) / 2, 0.006, (cityBeach.z0 + cityBeach.z1) / 2, cityBeach.x1 - cityBeach.x0 + 1.2, 0.012, cityBeach.z1 - cityBeach.z0, undefined, 'plain')
     for (const [x, z, hex] of [[-150, 45.5, '#e8513a'], [-156, 37, '#3f8fc0']] as const) {
-      put(items.parasol(1.25, 2.4, hex), x, 0, z)
-      put(items.sunBed(), x + 1.1, 0, z)
+      block('#f4efe3', x, 1.1, z, 0.1, 2.2, 0.1)
+      block(hex, x, 2.2, z, 2.4, 0.14, 2.4)
+      block('#fff8e8', x, 2.32, z, 1.3, 0.12, 1.3)
+      block('#fff8e8', x + 1.1, 0.03, z, 0.9, 0.04, 2)
     }
   }
 
@@ -377,29 +343,36 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const lakeZ = (parkLake.z0 + parkLake.z1) / 2
     const lakeW = parkLake.x1 - parkLake.x0
     const lakeD = parkLake.z1 - parkLake.z0
-    // Round corners, and a worn stone rim that runs all the way round.
-    put([build.layer('#3f7f8a', roundedRect(lakeW, lakeD, 2.4, 10), 0, 0.02, 0, 0.03)], lakeX, 0, lakeZ)
-    const rim = roundedRect(lakeW, lakeD, 2.4, 10)
-    put([items.bar('#b9b0a0', [...rim, rim[0]].map(([x, z]) => [x, 0.05, z, 0.17, 0.08]), { sides: 10, square: 3, ends: 0 })], lakeX, 0, lakeZ)
+    block('#3f7f8a', lakeX, 0.02, lakeZ, lakeW, 0.03, lakeD)
+    for (const [dx, dz, w, d] of [[0, -1, lakeW + 0.6, 0.3], [0, 1, lakeW + 0.6, 0.3], [-1, 0, 0.3, lakeD + 0.6], [1, 0, 0.3, lakeD + 0.6]] as const) {
+      block('#b9b0a0', lakeX + dx * (lakeW / 2), 0.06, lakeZ + dz * (lakeD / 2), w, 0.12, d)
+    }
     for (const [dx, dz] of [[-4, 2], [5, -3]] as const) {
-      put(items.lakeDuck(), lakeX + dx, 0.035, lakeZ + dz, dx > 0 ? 2.4 : 0.6)
+      block('#f4efe3', lakeX + dx, 0.12, lakeZ + dz, 0.4, 0.22, 0.5)
+      block('#e8b23f', lakeX + dx, 0.18, lakeZ + dz - 0.28, 0.16, 0.16, 0.16)
+      block('#f4efe3', lakeX + dx, 0.28, lakeZ + dz - 0.2, 0.14, 0.18, 0.14)
     }
     for (const [bx, bz] of [[-110.8, 60], [-110.8, 66]] as const) {
-      put(street.parkBench(1.6, '#8a5a3b'), bx, 0, bz + 0.05, Math.PI)
+      block('#8a5a3b', bx, 0.28, bz, 1.6, 0.12, 0.4)
+      block('#8a5a3b', bx, 0.5, bz - 0.16, 1.6, 0.3, 0.1)
+      for (const seat of [-0.6, 0.6]) block('#5d4029', bx + seat, 0.14, bz, 0.12, 0.28, 0.36)
     }
-    put(street.picnic(), -134, 0, 63)
+    block('#d34b3f', -134, 0.02, 63, 2.0, 0.02, 1.6)
+    block('#a9704a', -133.4, 0.18, 63.5, 0.5, 0.28, 0.4)
     const px = (pierDeck.x0 + pierDeck.x1) / 2
     const pz = (pierDeck.z0 + pierDeck.z1) / 2
     block('#b78351', px, 0.04, pz, pierDeck.x1 - pierDeck.x0, 0.08, pierDeck.z1 - pierDeck.z0)
     for (let x = pierDeck.x0; x <= pierDeck.x1; x += 1.6) {
-      for (const z of [pierDeck.z0 + 0.3, pierDeck.z1 - 0.3]) put([items.spun('#5d4029', [[0, 0], [0.11, 0], [0.1, 1.2], [0.07, 1.26], [0, 1.27]])], x, -0.85, z)
+      for (const z of [pierDeck.z0 + 0.3, pierDeck.z1 - 0.3]) block('#5d4029', x, -0.4, z, 0.2, 0.9, 0.2)
     }
     for (const rail of pierRails) {
-      put([items.bar('#8a5a3b', [[(rail.x0 - rail.x1) / 2, 0.5, 0, 0.055, 0.042], [0, 0.49, 0, 0.055, 0.042], [(rail.x1 - rail.x0) / 2, 0.5, 0, 0.055, 0.042]], { sides: 10 })], (rail.x0 + rail.x1) / 2, 0, (rail.z0 + rail.z1) / 2)
+      block('#8a5a3b', (rail.x0 + rail.x1) / 2, 0.5, (rail.z0 + rail.z1) / 2, rail.x1 - rail.x0, 0.08, 0.12)
     }
-    put(items.rowBoat(1.8, 4.2, 0.62, '#d3a166', '#8a5a3b', '#b78351'), -175, -0.12, 45.5, Math.PI / 2)
-    put([items.bar('#6d6a63', [[0, 0, 0, 0.07], [0, 1.9, 0, 0.05]]), items.bar('#fff8e8', [[0.06, 0.55, 0, 0.02, 0.02], [0.42, 0.62, 0.05, 0.42, 0.03], [0.3, 1.2, 0.07, 0.27, 0.03], [0.08, 1.8, 0, 0.03, 0.02]], { sides: 12, ends: 0.1 })], -175, 0.1, 45.5)
-    put(street.parkBench(1.4, '#8a5a3b'), -176, 0, 39)
+    block('#8a5a3b', -175, 0.05, 45.5, 4.0, 0.4, 1.6)
+    block('#d3a166', -175, 0.3, 45.5, 4.2, 0.16, 1.8)
+    block('#6d6a63', -175, 1.0, 45.5, 0.14, 1.6, 0.14)
+    block('#fff8e8', -174.4, 1.1, 45.5, 1.0, 1.0, 0.06)
+    block('#8a5a3b', -176, 0.3, 39.0, 1.4, 0.12, 0.4)
     signs.push(gymSign(scene, geometry, 'BẾN TÀU NHỎ', '#7ee08a', -172, 2.2, 41, 2.4, 0.6, Math.PI / 2))
   }
 
@@ -409,8 +382,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const [index, rect] of houseSolids.entries()) {
       const cx = (rect.x0 + rect.x1) / 2
       const cz = (rect.z0 + rect.z1) / 2
-      put(street.cottage(5, 4.5, plaster[index % plaster.length]), cx, 0, cz)
-      put(street.mailbox(), cx - 2.6, 0, cz - 2.6)
+      block(plaster[index % plaster.length], cx, 1.5, cz, 5, 3.0, 4.5)
+      block('#b05a45', cx, 3.15, cz, 5.4, 0.3, 4.9)
+      block('#5d3829', cx + 1.8, 3.6, cz + 1.2, 0.5, 1.2, 0.5)
+      block('#6b4b32', cx, 0.8, cz - 2.30, 1.0, 1.6, 0.1)
+      block('#9ec6e0', cx - 1.5, 1.9, cz - 2.30, 0.9, 0.9, 0.08)
+      block('#8d9aa8', cx + 2.6, 0.3, cz - 2.6, 0.18, 0.6, 0.18)
+      block('#d34b3f', cx + 2.6, 0.7, cz - 2.6, 0.22, 0.22, 0.22)
     }
     person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
     person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
@@ -580,18 +558,22 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
     for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-      put(railing(spanW, railMetal), spanX, 0.05, z)
+      block(railMetal, spanX, 1.02, z, spanW, 0.1, 0.11)
+      block(railMetal, spanX, 0.5, z, spanW, 0.09, 0.09)
+      for (let x = spanX0 + 0.5; x <= spanX1 - 0.3; x += 1.35) {
+        block(railMetal, x, 0.55, z, 0.1, 1.0, 0.1)
+      }
     }
     for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
       for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
-        put(pile(deckColors.post, 1.15, 0.15), x, 0.05, z)
+        block(deckColors.post, x, -0.52, z, 0.3, 1.25, 0.3)
       }
     }
   }
   // Warm bridge lamps on alternating sides, outside the walking width.
   for (const [x, z] of [[-33.2, cityBridge.z0 - 0.12], [-17.2, cityBridge.z1 + 0.12]] as const) {
-    put([items.spun(teal, [[0, 0.98], [0.075, 0.98], [0.05, 1.1], [0.045, 1.95], [0.1, 2.02], [0.13, 2.05], [0, 2.05]]), items.spun(teal, [[0.17, 2.3], [0.15, 2.36], [0.05, 2.44], [0.02, 2.5], [0, 2.5], [0, 2.3]])], x, 0, z)
-    shine([items.spun(lit, [[0, 2.04], [0.1, 2.05], [0.135, 2.16], [0.13, 2.27], [0, 2.31]])], x, 0, z)
+    block(teal, x, 1.55, z, 0.12, 1.15, 0.12)
+    block(lit, x, 2.18, z, 0.26, 0.26, 0.26, windows)
   }
 
   // --- Shops along the street ---
@@ -611,7 +593,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const shell = cityEnterables.find((entry) => entry.id === building.id)
     if (shell) {
       // Hollow shop: floor, walls around a door gap, and a ceiling under the roof.
-      block('#d8c8a8', cx, -0.03, cz, width - 0.2, 0.1, depth - 0.2)
+      block('#d8c8a8', cx, 0.04, cz, width - 0.2, 0.08, depth - 0.2)
       block(style.body, cx, building.height - 0.14, cz, width, 0.28, depth)
       for (const wall of shell.walls) {
         block(style.body, (wall.x0 + wall.x1) / 2, building.height / 2, (wall.z0 + wall.z1) / 2,
@@ -621,44 +603,37 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       // Lintel above the open door and a welcome mat inside it.
       const door = shell.door
-      const doorX = door.at
-      const doorZ = faceZ - front * (0.02 + wallThickness / 2)
-      block(style.trim, doorX, 2.72, doorZ, door.width + 0.02, 0.36, wallThickness)
-      // One wall goes on above it from corner to corner, up to the ceiling.
-      block(style.body, cx, (2.88 + building.height) / 2, doorZ, width + 0.02, building.height - 2.88, wallThickness + 0.02)
-      put([build.layer('#8a6b4f', roundedRect(door.width - 0.3, 0.9, 0.12, 4), 0, 0.03, 0, 0.03), build.layer('#b98f66', roundedRect(door.width - 0.5, 0.7, 0.08, 4), 0, 0.04, 0, 0.02)], doorX, 0, doorZ - front * 0.75)
+      const doorX = door.side === 'east' || door.side === 'west' ? cx : door.at
+      const doorZ = door.side === 'east' || door.side === 'west' ? door.at : cz
+      block(style.trim, doorX, 2.72, doorZ, door.side === 'east' || door.side === 'west' ? wallThickness : door.width, 0.36,
+        door.side === 'east' || door.side === 'west' ? door.width : wallThickness)
+      block('#8a6b4f', doorX, 0.06, doorZ, door.side === 'east' || door.side === 'west' ? 0.8 : door.width - 0.3, 0.02,
+        door.side === 'east' || door.side === 'west' ? door.width - 0.3 : 0.8)
     } else {
       block(style.body, cx, building.height / 2, cz, width, building.height, depth)
       block(style.trim, cx, 0.32, cz, width + 0.08, 0.64, depth + 0.08)
     }
-    // A parapet with a rounded coping round a flat roof, over a moulded band.
-    block('#6d675e', cx, building.height + 0.03, cz, width + 0.2, 0.1, depth + 0.2)
-    for (const side of [-1, 1]) {
-      put([build.cornice(width + 0.44, '#6d675e', 0.17, 0.26)], cx, building.height + 0.12, cz + side * (depth / 2 + 0.04))
-      put([build.cornice(depth + 0.44, '#6d675e', 0.17, 0.26)], cx + side * (width / 2 + 0.04), building.height + 0.12, cz, Math.PI / 2)
-      put([build.cornice(width + 0.12, style.trim, 0.07, 0.16)], cx, building.height - 0.5, cz + side * depth / 2)
-      put([build.cornice(depth + 0.12, style.trim, 0.07, 0.16)], cx + side * width / 2, building.height - 0.5, cz, Math.PI / 2)
-      // Shuttered windows down both sides, and a rain pipe at the back corner.
-      for (const along of [-0.3, 0.02, 0.34]) put(build.shutters('#f2e6cf', style.trim, shade(style.trim, 0.75), 1.1, 1.3), cx + side * (width / 2 + 0.03), 2.05, cz + along * depth, side * Math.PI / 2)
-      put(build.downpipe(building.height - 0.6, '#6d675e'), cx + side * (width / 2), 0, cz - front * (depth / 2 - 0.35), side * Math.PI / 2)
+    block('#6d675e', cx, building.height + 0.09, cz, width + 0.42, 0.18, depth + 0.42)
+    block(style.trim, cx, building.height - 0.5, cz, width + 0.06, 0.14, depth + 0.06)
+    // Shopfront: an open doorway for enterable shops, canopy and hanging sign.
+    if (shell) {
+      const half = shell.door.width / 2
+      for (const side of [-1, 1]) {
+        block('#33403f', cx + side * (half + 0.12), 1.22, faceZ + front * 0.05, 0.24, 2.44, 0.1)
+      }
+      block('#33403f', cx, 2.5, faceZ + front * 0.05, shell.door.width + 0.48, 0.2, 0.1)
+    } else {
+      block('#33403f', cx, 1.22, faceZ + front * 0.05, 1.5, 2.44, 0.08)
+      block('#8a6b4f', cx, 1.22, faceZ + front * 0.09, 1.24, 2.2, 0.05)
     }
-    for (const x of [-0.27, 0.27]) put(build.shutters('#f2e6cf', style.trim, shade(style.trim, 0.75), 1.1, 1.3), cx + x * width, 2.05, cz - front * (depth / 2 + 0.03), front > 0 ? Math.PI : 0)
-    // Shopfront: a moulded doorway, a glazed window on either side, a cloth awning and a sign.
-    const doorHalf = shell ? shell.door.width / 2 : 0.75, facing = front > 0 ? 0 : Math.PI
-    for (const side of [-1, 1]) put([items.bar('#33403f', [[0, 0, 0, 0.11, 0.09], [0, 0.18, 0, 0.11, 0.09], [0, 0.24, 0, 0.085, 0.07], [0, 2.5, 0, 0.085, 0.07]], { sides: 10, square: 4, smooth: 1, ends: 0 })], cx + side * (doorHalf + 0.1), 0, faceZ + front * 0.05)
-    put([items.bar('#33403f', [[-doorHalf - 0.24, 2.5, 0, 0.1, 0.11], [doorHalf + 0.24, 2.5, 0, 0.1, 0.11]], { sides: 10, square: 4, ends: 0.2 })], cx, 0, faceZ + front * 0.05)
-    if (!shell) for (const side of [-1, 1] as const) put(build.doorLeaf(0.72, 2.4, '#8a6b4f', '#caa06a', side === 1 ? -1 : 1), cx + side * 0.37, 0, faceZ + front * 0.03, facing)
-    const glazed = (width - doorHalf * 2) / 2 - 0.9
-    if (glazed > 0.5) for (const side of [-1, 1]) {
-      const x = cx + side * (doorHalf + (width / 2 - doorHalf) / 2 + 0.05)
-      put([...build.sash(glazed, 1.15, '#33403f', '#f2e6cf', 3), build.pane('#cfe2f3', glazed, 1.15)], x, 1.5, faceZ, facing)
+    block(style.trim, cx, 2.62, faceZ + front * 0.42, width * 0.86, 0.1, 0.95)
+    for (let stripe = 0; stripe < Math.floor(width * 0.86 / 0.62); stripe++) {
+      if (stripe % 2) block('#f2e6cf', building.x0 + width * 0.07 + stripe * 0.62 + 0.3, 2.7, faceZ + front * 0.42, 0.6, 0.05, 0.92)
     }
-    put(awning(width * 0.9, 2.86, 0, 1.0, 0.36, [style.trim, '#f2e6cf'], Math.floor(width * 0.9 / 0.52) | 1, 0.17), cx, 0, faceZ, facing)
-    for (const side of [-1, 1]) put([items.bar('#33403f', [[side * width * 0.43, 2.0, 0.02, 0.02], [side * width * 0.43, 2.48, 0.86, 0.018]], { sides: 7 })], cx, 0, faceZ, facing)
     signs.push(gymSign(scene, geometry, style.sign, style.accent, cx, 3.34, faceZ + front * 0.33, width * 0.72, 0.66, north ? 0 : Math.PI))
     // Rooftop water tank / plant for a lived-in skyline.
-    put([items.spun('#9a8b76', [[0, 0.3], [0.44, 0.3], [0.45, 0.5], [0.43, 0.54], [0.45, 0.58], [0.45, 0.8], [0.43, 0.84], [0.45, 0.88], [0.45, 1.14], [0, 1.14]], 0, 0, 0, 24), items.spun('#b05a45', [[0, 1.12], [0.5, 1.12], [0.48, 1.18], [0.12, 1.38], [0.05, 1.46], [0, 1.46]], 0, 0, 0, 24),
-      ...[0.785, 2.356, 3.927, 5.498].map((a) => items.bar('#6d675e', [[Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36, 0.035], [Math.cos(a) * 0.36, 0.34, Math.sin(a) * 0.36, 0.035]], { sides: 7 }))], cx - width * 0.3, building.height + 0.1, cz)
+    block('#9a8b76', cx - width * 0.3, building.height + 0.55, cz, 0.85, 0.9, 0.85)
+    block('#b05a45', cx - width * 0.3, building.height + 1.06, cz, 0.95, 0.12, 0.95)
   }
 
   // --- Interiors: the shops and the nursing-home lobby, with people living in them ---
@@ -666,9 +641,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const walkers: { root: TransformNode; x0: number; x1: number; z0: number; z1: number; speed: number; phase: number }[] = []
   function person(x: number, z: number, shirt: string, pants: string, yaw = 0, skinTone = '#e8b98f', hairTone = '#3a2a22') {
     const root = new TransformNode('city resident', scene)
-    geometry.figure('resident part', personPieces({
-      shirt, pants, skin: skinTone, hair: hairTone, style: hairStyleAt(x, z),
-    }), residents).parent = root
+    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
+      const mesh = geometry.box('resident part', px, py, pz, w, h, d, residentMat(hex))
+      mesh.parent = root
+      return mesh
+    }
+    part(pants, -0.14, 0.38, 0, 0.22, 0.76, 0.28)
+    part(pants, 0.14, 0.38, 0, 0.22, 0.76, 0.28)
+    part('#3c4148', -0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
+    part('#3c4148', 0.14, 0.07, 0.06, 0.24, 0.14, 0.36)
+    part(shirt, 0, 1.02, 0, 0.56, 0.56, 0.32)
+    part(skinTone, -0.35, 0.96, 0, 0.16, 0.5, 0.18)
+    part(skinTone, 0.35, 0.96, 0, 0.16, 0.5, 0.18)
+    part(skinTone, 0, 1.48, 0, 0.4, 0.4, 0.36)
+    part(hairTone, 0, 1.68, -0.02, 0.42, 0.12, 0.38)
     root.position.set(x, 0, z)
     root.rotation.y = yaw
     extra.push(...root.getChildMeshes() as Mesh[])
@@ -695,31 +681,32 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   function elder(x: number, z: number, yaw: number, shirt: string, pants: string, hairTone: string, skinTone: string,
     kind: ElderPose, phase = 0, speed = 1) {
     const root = new TransformNode('city elder', scene)
-    const part = (into: TransformNode, parts: readonly (FigurePart | Piece)[]) => {
-      const mesh = geometry.figure('elder part', parts, residents)
+    const part = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number, into: TransformNode = root) => {
+      const mesh = geometry.box('elder part', px, py, pz, w, h, d, residentMat(hex))
       mesh.parent = into
       extra.push(mesh)
+      return mesh
     }
-    const look: PersonLook = { shirt, pants, skin: skinTone, hair: hairTone, style: hairStyleAt(x, z) === 'short' ? 'thin' : 'bun' }
-    part(root, [...legPieces(look), ...torsoPieces(look, 0.035)])
+    part(pants, -0.13, 0.34, 0, 0.2, 0.68, 0.26)
+    part(pants, 0.13, 0.34, 0, 0.2, 0.68, 0.26)
+    part('#3c4148', -0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
+    part('#3c4148', 0.13, 0.07, 0.05, 0.22, 0.14, 0.32)
+    part(shirt, 0, 0.92, -0.02, 0.5, 0.52, 0.3)
     const head = new TransformNode('elder head', scene)
     head.parent = root
-    head.position.set(0, headHeight - 0.02, 0.05)
-    // Round glasses, and a hairpin for whoever wears a bun.
-    part(head, [
-      ...headPieces(look),
-      ...[-1, 1].flatMap((side): Piece[] => [
-        { hex: '#5a4a3a', shape: placed(ringData(0.043, 0.0055), side * 0.062, 0.006, 0.18, [Math.PI / 2, 0, 0]) },
-        { hex: '#5a4a3a', shape: loftData([[side * 0.104, 0.012, 0.172, 0.0055], [side * 0.17, 0.012, 0.02, 0.0055]], { sides: 6 }) },
-      ]),
-      { hex: '#5a4a3a', shape: loftData([[-0.02, 0.012, 0.184, 0.005], [0.02, 0.012, 0.184, 0.005]], { sides: 6 }) },
-      ...(look.style === 'bun' ? [{ hex: '#c98a55', shape: loftData([[-0.11, 0.21, -0.1, 0.01], [0.13, 0.25, -0.1, 0.014]], { sides: 6 }) }] : []),
-    ])
+    head.position.set(0, 1.35, -0.04)
+    part(skinTone, 0, 0.12, 0, 0.36, 0.36, 0.33, head)
+    part(hairTone, 0, 0.3, 0.02, 0.39, 0.14, 0.37, head)
+    part(hairTone, 0, 0.42, -0.1, 0.16, 0.14, 0.16, head)
+    part('#c98a55', 0.11, 0.44, -0.1, 0.22, 0.03, 0.03, head)
+    part('#2b2e33', -0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
+    part('#2b2e33', 0.09, 0.14, 0.171, 0.11, 0.06, 0.02, head)
     const arm = (side: 1 | -1) => {
       const node = new TransformNode('elder arm', scene)
       node.parent = root
-      node.position.set(side * shoulder.x, shoulder.y, 0.02)
-      part(node, armPieces(look, side, 0.14, 0.3))
+      node.position.set(side * 0.32, 1.12, -0.02)
+      part(shirt, 0, -0.13, 0, 0.14, 0.3, 0.17, node)
+      part(skinTone, 0, -0.4, 0.03, 0.13, 0.26, 0.14, node)
       return node
     }
     const armL = arm(-1)
@@ -729,10 +716,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     elders.push({ root, armL, armR, head, kind, yaw, phase, speed })
     return root
   }
-  const lamp = (x: number, z: number, y = 3.4) => {
-    put([items.spun('#f2e6cf', [[0, 0.3], [0.03, 0.3], [0.03, 0.14], [0.08, 0.12], [0.24, 0], [0.22, -0.01], [0, 0.05]], 0, 0, 0, 18)], x, y, z)
-    shine([items.pebble(lit, 0, -0.01, 0, 0.2, 0.17, 0.2)], x, y, z)
-  }
+  const lamp = (x: number, z: number, y = 3.4) => meshBlock(lit, x, y, z, 0.34, 0.16, 0.34, windows)
 
   // Tạp hoá: shelves of goods, crates and a shopkeeper behind the counter.
   {
@@ -741,24 +725,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const y = 0.62 + shelf * 0.66
       for (const side of [0, 1]) {
         const z = room.z0 + 1.1 + side * 1.6
-        put([items.bar(timber, [[-1.5, 0, 0, 0.21, 0.045], [1.5, 0, 0, 0.21, 0.045]], { sides: 10, square: 5, ends: 0.1 })], room.x0 + 1.8, y, z)
-        if (!shelf) for (const post of [-1.42, 0, 1.42]) put([items.bar('#5d4029', [[0, 0, 0, 0.04], [0, 2.3, 0, 0.035]], { sides: 8, ends: 0.4 })], room.x0 + 1.8 + post, 0, z - 0.19)
+        block(timber, room.x0 + 1.8, y, z, 3.0, 0.1, 0.4)
         for (let item = 0; item < 8; item++) {
-          put(items.goods(item * 3 + shelf, ['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4]), room.x0 + 0.5 + item * 0.38, y + 0.05, z, side ? 0 : Math.PI)
+          block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4],
+            room.x0 + 0.5 + item * 0.38, y + 0.22, z, 0.26, 0.32, 0.24)
         }
       }
     }
     for (let crate = 0; crate < 4; crate++) {
-      const [y, z] = [(crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7]
-      put(street.crate(0.6, 0.4), room.x0 + 0.45, y, z)
-      for (let k = 0; k < 9; k++) put([items.pebble(crate % 2 ? '#e8913f' : '#7fae4a', 0, 0, 0, 0.17, 0.16, 0.17, undefined, 8)], room.x0 + 0.27 + (k % 3) * 0.18, y + 0.36 + (k === 4 ? 0.06 : 0), z - 0.18 + Math.floor(k / 3) * 0.18)
+      block('#a9704a', room.x0 + 0.45, 0.22 + (crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7,
+        0.62, 0.4, 0.62)
+      block('#cfe2f3', room.x0 + 0.45, 0.44 + (crate % 2) * 0.42, room.z1 - 1.4 - Math.floor(crate / 2) * 0.7,
+        0.5, 0.1, 0.5)
     }
     person(-50.6, 19.9, '#a8c9a0', '#3c4148', Math.PI)
-    put(build.counter(2.5, 1.12, 0.68, '#8a5a3b', timber), -50.6, 0, 20.8)
-    // A till, a pad to write on and a jar of sweets.
-    put(build.till('#3c4148', '#cfe2f3'), -51.0, 1.12, 20.8, Math.PI)
-    put([build.layer('#f2e6cf', roundedRect(0.34, 0.24, 0.02, 2), 0, 0.02, 0, 0.03), items.bar('#b8503f', [[-0.1, 0.045, 0.05, 0.008], [0.08, 0.045, -0.02, 0.005]], { sides: 5 })], -50.35, 1.12, 20.78, 0.2)
-    put([items.spun('#cfe2f3', [[0, 0], [0.09, 0], [0.11, 0.04], [0.11, 0.17], [0.075, 0.21], [0, 0.21]], 0, 0, 0, 16), items.spun('#b8503f', [[0, 0.2], [0.085, 0.2], [0.085, 0.24], [0.02, 0.27], [0, 0.28]], 0, 0, 0, 16)], -49.85, 1.12, 20.8)
+    block('#8a5a3b', -50.6, 0.52, 20.8, 2.4, 1.04, 0.6)
+    block(timber, -50.6, 1.06, 20.8, 2.5, 0.1, 0.7)
+    block('#f2e6cf', -50.2, 1.14, 20.8, 0.5, 0.08, 0.4)
+    block('#3c4148', -51.0, 1.2, 20.8, 0.3, 0.22, 0.3)
     lamp(-48.8, 20.2)
     lamp(-50.6, 23.2)
     walker(-47.2, 18.2, 23.2, '#e8d27a', '#4b5f7d', 0.5, 1.2)
@@ -768,26 +752,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const room = interiorOf('pho')
     for (const [x, z] of [[-43.6, 19.5], [-39.7, 19.5], [-43.6, 23.0]] as const) {
-      put(build.tableTop(1.0, 0.8, 0.63, '#a9704a', 0.2), x, 0, z)
-      put([items.spun('#8a5a3b', [[0, 0], [0.26, 0], [0.24, 0.05], [0.08, 0.1], [0.07, 0.5], [0.16, 0.6], [0, 0.62]])], x, 0, z)
+      block('#a9704a', x, 0.62, z, 1.0, 0.1, 0.8)
+      block('#8a5a3b', x, 0.31, z, 0.18, 0.62, 0.18)
       for (const side of [-1, 1]) {
-        put(items.stool(0.17, 0.5), x + side * 0.72, 0, z)
-        put(items.stool(0.17, 0.5), x, 0, z + side * 0.62)
-        put(items.phoBowl(0.14), x + side * 0.26, 0.67, z, side)
-        for (const gap of [0, 0.03]) put([items.bar('#5d4029', [[-0.12, 0.006, 0, 0.006], [0.12, 0.006, 0, 0.004]], { sides: 5 })], x + side * 0.26, 0.67, z + 0.2 + gap)
+        block('#5d4029', x + side * 0.72, 0.28, z, 0.3, 0.56, 0.3)
+        block('#5d4029', x, 0.28, z + side * 0.58, 0.3, 0.56, 0.3)
       }
-      put(items.bottle(0.035, 0.2, '#b8503f'), x, 0.67, z - 0.24)
-      put(items.cup(0.04), x + 0.07, 0.67, z - 0.2)
+      block('#f2e6cf', x, 0.72, z, 0.7, 0.04, 0.52)
+      block('#e8e2d2', x - 0.2, 0.78, z, 0.16, 0.12, 0.16)
     }
-    put(build.counter(2.72, 1.07, 0.6, '#6d675e', '#8a5a3b'), -43.5, 0, 20.8)
-    put(items.pot(0.37, 0.5, '#9aa3a0', true), -42.6, 1.07, 20.8)
-    put(items.pot(0.22, 0.26), -44.4, 1.07, 20.8)
-    const steamMat = paint('pot steam', '#ffffff', 0.55)
-    steamMat.alpha = 0.6
-    const vapour = geometry.figure('pot steam', items.steam('#f4efe3', 0.75), steamMat)
-    vapour.position.set(-42.6, 1.55, 20.8)
-    extra.push(vapour)
-    for (const i of [0, 1, 2]) put(items.bowl(0.12), -43.75, 1.07 + i * 0.045, 20.8)
+    block('#8a5a3b', -43.5, 1.02, 20.8, 2.8, 0.1, 0.6)
+    block('#6d675e', -43.5, 0.5, 20.8, 2.6, 1.0, 0.5)
+    block('#9aa3a0', -42.6, 1.3, 20.8, 0.7, 0.46, 0.7)
+    block('#e8e2d2', -42.6, 1.58, 20.8, 0.72, 0.1, 0.72)
+    block('#f4efe3', -42.6, 1.85, 20.8, 0.2, 0.5, 0.2, windows)
     person(-43.5, 19.9, '#d9a27c', '#f2e6cf', Math.PI)
     lamp(-41.5, 20.4)
     lamp(-43.4, 22.6)
@@ -804,64 +782,94 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const dz = nursingHome.z0 - 21
     const room = {
       block: (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, into?: Mesh[]) => block(hex, x + dx, y, z + dz, w, h, d, into),
-      put: (pieces: readonly Piece[], x: number, y: number, z: number, yaw?: number) => put(pieces, x + dx, y, z + dz, yaw),
       lamp: (x: number, z: number, y?: number) => lamp(x + dx, z + dz, y),
       person: (x: number, z: number, ...look: Rest<typeof person>) => person(x + dx, z + dz, ...look),
       elder: (x: number, z: number, ...look: Rest<typeof elder>) => elder(x + dx, z + dz, ...look),
       walker: (x: number, z0: number, z1: number, ...look: Rest3<typeof walker>) => walker(x + dx, z0 + dz, z1 + dz, ...look),
     }
     // Reception desk by the door: clipboard, phone and a reading poster.
-    room.put(build.counter(4, 1.1, 0.62, '#8a5a3b', timber), -69.7, 0, 28.9, Math.PI / 2)
-    room.put([build.layer('#c98a55', roundedRect(0.3, 0.42, 0.04), 0, 0.02, 0, 0.03), build.layer('#f2e6cf', roundedRect(0.25, 0.35, 0.02, 2), 0, 0.04, 0.02, 0.015), items.bar('#8d9aa8', [[-0.05, 0.055, -0.17, 0.018], [0.05, 0.055, -0.17, 0.018]], { sides: 7 })], -69.62, 1.1, 28.7, 1.3)
-    // The desk telephone: a sloped body, a dial and a handset across the top.
-    room.put([items.bar('#cfe2f3', [[0, 0, 0, 0.13, 0.12], [0, 0.07, -0.02, 0.1, 0.08], [0, 0.11, -0.04, 0.08, 0.05]], { sides: 14, square: 3, ends: 0.1 }), items.bar('#cfe2f3', [[-0.16, 0.13, -0.04, 0.045], [-0.1, 0.17, -0.04, 0.025], [0.1, 0.17, -0.04, 0.025], [0.16, 0.13, -0.04, 0.045]], { sides: 9, smooth: 3 }), items.pebble('#3c4148', 0, 0.075, 0.075, 0.12, 0.1, 0.05, [-0.6, 0, 0], 12)], -69.62, 1.1, 27.6, Math.PI / 2)
-    room.put(build.noticeBoard(1.6, 1.2, '#c98a55', '#f2e6cf', ['#d9efb0', '#ffe3a8', '#cfe2f3'], 0.36, 0.5), -63.38, 1.6, 25.4, -Math.PI / 2)
+    room.block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
+    room.block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
+    room.block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
+    room.block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
+    room.block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
+    for (let paper = 0; paper < 3; paper++) {
+      room.block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
+    }
     room.lamp(-68.2, 26.4, 3.1)
     room.lamp(-68.2, 30.8, 3.1)
     room.lamp(-75.6, 28.6, 3.1)
 
     // Dining hall (south-west): one long table, two benches, bowls, chopsticks
     // and a steaming pot of soup.
-    room.put(build.tableTop(4.6, 1.3, 1.02, timber, 0.3), -76.6, 0, 23.2)
-    for (const side of [-1, 1]) for (const across of [-0.42, 0.42]) room.put([build.turnedLeg('#5d4029', 0.96)], -76.6 + side * 1.95, 0, 23.2 + across)
-    for (const z of [22.68, 23.72]) room.put(build.plankBench(4.4, 0.48, 0.36, '#8a5a3b', '#5d4029'), -76.6, 0, z)
+    room.block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
+    for (const z of [22.68, 23.72]) room.block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
+    for (const x of [-78.5, -74.7]) {
+      for (const z of [22.85, 23.55]) room.block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
+    }
     for (const [x, z, hex] of [[-78.0, 23.15, '#f4efe3'], [-77.3, 23.3, '#f2e6cf'], [-76.5, 23.1, '#f4efe3'],
       [-75.7, 23.3, '#f2e6cf'], [-75.0, 23.15, '#f4efe3']] as const) {
-      room.put([...items.phoBowl(0.14), ...items.move([items.bar('#3c4148', [[0, 0.01, -0.13, 0.006], [0, 0.01, 0.13, 0.004]], { sides: 5 })], 0.22, 0, 0)], x, 1.06, z, hex === '#f4efe3' ? 0.4 : 2)
+      room.block(hex, x, 1.1, z, 0.3, 0.1, 0.3)
+      room.block('#d9a27c', x, 1.17, z, 0.24, 0.06, 0.24)
+      room.block('#3c4148', x + 0.22, 1.13, z, 0.04, 0.03, 0.26)
     }
-    room.put(items.platter(0.3), -76.4, 1.06, 22.92, Math.PI / 2)
-    room.put(items.pot(0.25, 0.32), -78.45, 1.06, 23.2)
-    room.put(items.cup(0.05), -77.65, 1.06, 23.45)
-    room.put(items.cup(0.05), -75.35, 1.06, 22.95)
+    room.block('#f2e6cf', -76.4, 1.11, 22.95, 0.9, 0.08, 0.62)
+    room.block('#d9a27c', -76.4, 1.18, 22.95, 0.74, 0.08, 0.5)
+    room.block('#9aa3a0', -78.9, 1.3, 23.2, 0.5, 0.34, 0.5)
+    room.block('#f4efe3', -78.9, 1.48, 23.2, 0.26, 0.12, 0.26)
+    room.block('#cfe2f3', -78.9, 1.7, 23.2, 0.18, 0.3, 0.18, windows)
 
     // Tai chi mat (north-west): painted mat, a chalkboard of poses, little
     // dumbbells and a boombox on a stool playing the tai-chi tape.
-    room.put([build.layer('#7fb8a8', roundedRect(5.2, 3.6, 0.5, 5), 0, 0.025, 0, 0.03), build.layer('#e2d4b8', roundedRect(4.8, 3.2, 0.4, 5), 0, 0.032, 0, 0.02), build.layer('#7fb8a8', build.coin(0.95, 36), 0, 0.044, 0, 0.012), build.layer('#e2d4b8', build.coin(0.8, 36), 0, 0.052, 0, 0.012)], -77.5, 0, 30.3)
-    // The board of poses on its easel.
-    room.put([...items.move(build.noticeBoard(0.66, 0.52, '#c98a55', '#3c4148', ['#f2e6cf'], 0.4, 0.3), 0, 1.24, 0), ...[-1, 1].map((s) => items.bar('#c98a55', [[s * 0.1, 1.45, -0.05, 0.022], [s * 0.3, 0, 0.12, 0.024]], { sides: 7 })), items.bar('#c98a55', [[0, 1.4, -0.06, 0.02], [0, 0, -0.35, 0.022]], { sides: 7 })], -80.4, 0, 28.6)
-    for (const z of [29.4, 31.2]) room.put(items.dumbbell(), -74.9, 0, z, z)
-    room.put(items.stool(0.24, 0.45), -80.6, 0, 31.8)
-    room.put(street.stereo('#2f3a44', '#d3f65a'), -80.6, 0.45, 31.8)
+    room.block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
+    room.block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
+    room.block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
+    room.block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
+    room.block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
+    for (const z of [29.4, 31.2]) {
+      room.block('#3c4148', -74.9, 0.14, z, 0.14, 0.14, 0.14)
+      room.block('#6d675e', -75.04, 0.16, z, 0.1, 0.1, 0.1)
+      room.block('#6d675e', -74.76, 0.16, z, 0.1, 0.1, 0.1)
+    }
+    room.block('#5d4029', -80.6, 0.28, 31.8, 0.36, 0.56, 0.36)
+    room.block('#2f3a44', -80.6, 0.66, 31.8, 0.78, 0.42, 0.3)
+    room.block('#d3f65a', -80.6, 0.66, 31.64, 0.56, 0.26, 0.02)
+    for (const side of [-1, 1]) room.block('#cfe2f3', -80.6 + side * 0.28, 0.66, 31.62, 0.2, 0.2, 0.02)
 
     // Tea and gossip corner (north-east): low table, four stools, a teapot, tiny
     // cups and a little radio.
-    room.put(build.tableTop(1.7, 1.2, 0.63, '#a9704a', 0.55), -66.3, 0, 31.6)
-    room.put([items.spun('#8a5a3b', [[0, 0], [0.3, 0], [0.28, 0.05], [0.09, 0.1], [0.08, 0.46], [0.2, 0.58], [0, 0.6]])], -66.3, 0, 31.6)
+    room.block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
+    room.block('#8a5a3b', -66.3, 0.3, 31.6, 0.2, 0.6, 0.2)
     for (const [x, z] of [[-66.3, 30.72], [-66.3, 32.48], [-67.32, 31.6], [-65.28, 31.6]] as const) {
-      room.put(items.stool(0.18, 0.5), x, 0, z)
+      room.block('#5d4029', x, 0.26, z, 0.34, 0.52, 0.34)
     }
-    room.put(items.teapot(0.13), -66.9, 0.67, 31.6, 0.5)
-    for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) room.put(items.cup(0.055), x, 0.67, z)
-    room.put(move(street.stereo('#6d675e', '#2f3a44'), 0, 0, 0, 0, 0.66), -66.3, 0.5, 32.5)
+    room.block('#f2e6cf', -66.9, 0.73, 31.6, 0.34, 0.12, 0.34)
+    room.block('#d9a27c', -66.9, 0.84, 31.6, 0.2, 0.1, 0.2)
+    for (const [x, z] of [[-66.1, 31.4], [-66.1, 31.84], [-65.72, 31.58]] as const) {
+      room.block('#f4efe3', x, 0.73, z, 0.16, 0.1, 0.16)
+    }
+    room.block('#6d675e', -66.3, 0.86, 32.5, 0.52, 0.42, 0.24)
+    room.block('#2f3a44', -66.3, 0.88, 32.37, 0.36, 0.26, 0.04)
 
     // Bà Sáu's bench in the south-east corner: where the bánh mì arrives.
-    room.put(street.parkBench(2.2), -66.4, 0, 24.2)
+    room.block('#a9704a', -66.4, 0.46, 24.2, 2.2, 0.12, 0.6)
+    room.block('#a9704a', -66.4, 0.78, 24.47, 2.2, 0.44, 0.1)
+    for (const side of [-1, 1]) room.block('#5d4029', -66.4 + side * 0.85, 0.22, 24.2, 0.14, 0.44, 0.5)
 
     // Potted plants and the bookshelf along the walls.
     for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.6]] as const) {
-      room.put(items.pottedPlant(0.27, 0.46), x, 0, z, x)
+      room.block('#b06a4a', x, 0.24, z, 0.5, 0.48, 0.5)
+      room.block(leafDark, x, 0.62, z, 0.7, 0.3, 0.7)
+      room.block(leafLight, x, 0.82, z, 0.44, 0.18, 0.44)
     }
-    room.put(build.bookcase(4, 2.2, 0.4, '#8a5a3b', '#a9704a', ['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3']), -81.55, 0, 28.0, Math.PI / 2)
+    room.block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
+    for (let shelf = 0; shelf < 4; shelf++) {
+      room.block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
+      for (let book = 0; book < 8; book++) {
+        room.block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][book % 4],
+          -81.44, 0.55 + shelf * 0.5, 26.5 + book * 0.4, 0.14, 0.3, 0.18)
+      }
+    }
 
     // The elders: a noisy dining table, a tai chi class, a gossip ring, a tea
     // pourer, a fan-waver, a cheer leader and Bà Sáu waiting for her bánh mì.
@@ -883,9 +891,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // One resident shoves a zimmer frame around the room, two more stroll and
     // one keeps looping between the desk and the bookshelves.
     const zimmer = room.walker(-72.6, 25.2, 31.0, '#e8d27a', '#3c4148', 0.3, 0.0)
-    const frame = geometry.figure('zimmer frame', street.walkingFrame(), residents)
-    frame.parent = zimmer
-    extra.push(frame)
+    for (const side of [-1, 1]) {
+      const post = geometry.box('zimmer frame', side * 0.32, 0.5, 0.42, 0.05, 1.0, 0.05, residentMat('#cfe2f3'))
+      post.parent = zimmer
+      extra.push(post)
+      const bar = geometry.box('zimmer frame', side * 0.32, 0.98, 0.24, 0.05, 0.05, 0.42, residentMat('#cfe2f3'))
+      bar.parent = zimmer
+      extra.push(bar)
+    }
+    const zimmerBar = geometry.box('zimmer frame', 0, 0.98, 0.42, 0.69, 0.05, 0.05, residentMat('#cfe2f3'))
+    zimmerBar.parent = zimmer
+    extra.push(zimmerBar)
     room.walker(-68.0, 22.6, 31.8, '#cbe86b', '#3c4148', 0.34, 0.9)
     room.walker(-64.3, 23.0, 31.4, '#cfe2f3', '#5a4a63', 0.28, 2.7)
     room.walker(-70.6, 23.2, 28.2, '#f2c6a0', '#3c4148', 0.32, 1.4)
@@ -894,9 +910,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   // Chị bán chè pushes her cart along the street; Bin runs about on the kite field.
   {
     const che = pathWalker(-38, 29, -52, 29, '#e8a7b8', '#5d4029', 0.35, 0.8)
-    const cart = geometry.figure('che cart', street.cheCart(), residents)
-    cart.parent = che
-    extra.push(cart)
+    const cartWood = residentMat('#c98a4b')
+    const canopy = residentMat('#e46f6f')
+    for (const mesh of [
+      geometry.box('che cart', 0, 0.5, 0.7, 0.9, 0.7, 1.3, cartWood),
+      geometry.box('che canopy', 0, 1.2, 0.7, 1.05, 0.1, 1.45, canopy),
+      geometry.box('che pot', 0, 0.95, 0.55, 0.5, 0.35, 0.5, residentMat('#d9d2c2')),
+    ]) {
+      mesh.parent = che
+      extra.push(mesh)
+    }
   }
   pathWalker(binPatrol.x0, binPatrol.z0, binPatrol.x1, binPatrol.z1, '#8fd0c0', '#3c4148', 0.8, 1.7)
 
@@ -935,10 +958,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       Quaternion.RotationAxis(Vector3.Up(), yaw)
         .multiply(Quaternion.RotationAxis(Vector3.Right(), -pitch))
         .multiply(Quaternion.RotationAxis(alongDeck, roll))
-    const cuts = trackCuts(length)
     let index = 0
-    for (let s = 0; index < cuts.length - 1; index++) {
-      const step = cuts[index + 1] - s
+    for (let s = 0; s < length; index++) {
+      // Shorter slabs where the deck twists, so the roll reads as a curve.
+      const step = Math.min(length - s, rollAt(s) || rollAt(s + 2) ? 1 : 2)
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
@@ -950,7 +973,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
           directRibbon.part(hex, side, lift, w, h, d, along, step, start, end, a, b)
           return
         }
-        const mesh = squareBlock(meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain'), w, h, d)
+        const mesh = meshBlock(hex, 0, 0, 0, w, h, d, hex === '#d3f65a' ? raceTrim : undefined, 'plain')
         const positions = mesh.getVerticesData('position')!
         for (let i = 0; i < positions.length; i += 3) {
           const t = 0.5 + (positions[i + 2] + along) / step
@@ -967,9 +990,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       part('#070c15', 0, 0, streetHalfWidth * 2, 0.18, step)
       if (!neonTrack) {
-        // A hair longer than its slab, so no dark line shows between two of them.
-        part('#526070', 0, 0.095, streetHalfWidth * 2 - 0.4, 0.012, step + 0.04)
-        for (const side of [-(streetHalfWidth - 0.18), streetHalfWidth - 0.18]) part('#fff4da', side, 0.1, 0.14, 0.012, step + 0.04)
+        part('#526070', 0, 0.095, streetHalfWidth * 2 - 0.4, 0.012, step)
+        for (const side of [-(streetHalfWidth - 0.18), streetHalfWidth - 0.18]) part('#fff4da', side, 0.1, 0.14, 0.012, step)
       }
       const dash = Math.min(step, 1.45 - s % 4)
       if (!neonTrack && dash > 0) part('#ffd478', 0, 0.11, 0.11, 0.012, dash, (dash - step) / 2)
@@ -977,12 +999,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // blocks at both edges, so a corner reads before the chair reaches it
       // instead of every slab carrying the detail.
       const bend = Math.abs(turnDelta(a.yaw, b.yaw))
-      if (!neonTrack && bend / step > 0.08 && !rollAt(s) && !rollAt(s + step)) {
-        const kerbCount = Math.max(1, Math.round(step / 0.5))
+      if (!neonTrack && bend > 0.16 && !rollAt(s) && !rollAt(s + step)) {
+        const kerbCount = Math.max(1, Math.round(step / 0.45))
         const kerbStep = step / kerbCount
         for (let k = 0; k < kerbCount; k++) {
           const along = -step / 2 + (k + 0.5) * kerbStep
-          const hex = Math.floor((s + (k + 0.5) * kerbStep) * 2) % 2 === 0 ? '#d3f65a' : '#f4efe3'
+          const hex = (k + index) % 2 === 0 ? '#d3f65a' : '#f4efe3'
           for (const side of [-(streetHalfWidth - 0.15), streetHalfWidth - 0.15]) part(hex, side, 0.1, 0.24, 0.07, kerbStep * 0.96, along)
         }
       }
@@ -1037,8 +1059,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (const side of [-startBeaconOffset, startBeaconOffset]) {
         const x = at.x + perp.x * side
         const z = at.z + perp.z * side
-        geometry.shaped(`gp ${name} post`, x, at.y, z, turnedData([[0, 0], [0.24, 0], [0.24, 0.12], [0.2, 0.2], [0.1, 0.26], [0.085, 0.84], [0.13, 0.9], [0, 0.92]], 18), dark)
-        lit.push(geometry.shaped(`gp ${name} band`, x, at.y, z, turnedData([[0.09, 0.47], [0.118, 0.49], [0.118, 0.61], [0.09, 0.63]], 18), glow))
+        geometry.box(`gp ${name} base`, x, at.y + 0.11, z, 0.46, 0.22, 0.46, dark)
+        geometry.box(`gp ${name} post`, x, at.y + 0.55, z, 0.18, 0.7, 0.18, dark)
+        lit.push(geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow))
         lit.push(geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8))
       }
       raceLights.push(...lit)
@@ -1079,37 +1102,39 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     // Finish gantry over the arrival line: two posts on the deck edges, a
-    // crossbeam well above the chase camera, cloth flags and a chequered board.
-    // It all joins `fillers` (no extra draw calls).
+    // crossbeam well above the chase camera, and a voxel chequered board.
+    // Everything is a block in `fillers` (no extra draw calls).
     {
       const at = pointAt(0)
+      const quat = deckQuat(at.yaw, 0)
       const gantryHalf = streetHalfWidth + 0.85
-      const gantry = (pieces: Piece[]) => put(pieces, at.x, at.y, at.z, at.yaw)
-      const beam = (hex: string, y: number, r: number, deep: number) => items.bar(hex, [[-gantryHalf - 0.16, y, 0, deep, r], [gantryHalf + 0.16, y, 0, deep, r]], { sides: 16, square: 4, ends: 0.4 })
-      gantry([
-        ...[-gantryHalf, gantryHalf].flatMap((side) => [items.spun('#26343a', [[0, 0], [0.24, 0], [0.24, 0.08], [0.17, 0.14], [0.12, 0.3], [0.105, 4.6], [0.15, 4.78], [0, 4.8]], side, 0, 0, 18),
-          items.spun('#26343a', [[0, 5], [0.05, 5], [0.036, 6.2], [0.07, 6.24], [0.05, 6.32], [0, 6.35]], side, 0, 0, 12)]),
-        beam('#26343a', 4.9, 0.12, 0.13),
-      ])
-      raceTrim.push(geometry.item('race gantry trim', move([
-        ...[-gantryHalf, gantryHalf].flatMap((side) => [0.36, 2.45].map((y) => items.spun('#ff6f8f', [[0.1, y - 0.09], [0.145, y - 0.07], [0.155, y], [0.145, y + 0.07], [0.1, y + 0.09]], side, 0, 0, 18))),
-        beam('#ff6f8f', 5.06, 0.035, 0.14),
-      ], 0, 0, 0, at.yaw), at.x, at.y, at.z, residents))
-      // Two cloth flags fly outward, so the view through the gate stays clear.
-      const cells: Piece[] = []
-      for (const side of [-1, 1]) for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
-        cells.push({ hex: (row + col) % 2 ? '#13252a' : '#fff4da', shape: sheetData((u, v) => {
-          const out = (col + u) / 5, down = (row + v) / 3
-          return [side * (gantryHalf + 0.04 + out * 1.3), 6.2 - down * 0.78 - out * out * 0.12, Math.sin(out * 6.5 + down * 0.7) * 0.11 * out]
-        }, 4, 2, 0.02) })
+      const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
+        const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
+        meshBlock(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
       }
-      // The chequered board hangs from the beam on two hooks, 6 x 2 cells, kept well above the
-      // chase camera (which rides ~3.4 m over the deck) so driving under it never fills the view.
-      cells.push(build.panel('#13252a', roundedRect(2.34, 0.88, 0.12, 5), 0, 4.4, -0.035, 0.05), build.panel('#13252a', roundedRect(2.34, 0.88, 0.12, 5), 0, 4.4, 0.035, 0.05, [0, Math.PI, 0]))
-      for (const face of [0, Math.PI]) for (let row = 0; row < 2; row++) for (let col = 0; col < 6; col++) {
-        if ((row + col) % 2) cells.push(build.panel('#f4efe3', roundedRect(0.35, 0.35, 0.03, 2), (col - 2.5) * 0.36, 4.58 - row * 0.36, face ? -0.065 : 0.065, 0.03, [0, face, 0]))
+      for (const side of [-gantryHalf, gantryHalf]) {
+        gantry('#26343a', side, 2.45, 0.22, 4.9, 0.22)
+        gantry('#ff6f8f', side, 0.36, 0.3, 0.12, 0.3)
+        gantry('#ff6f8f', side, 2.45, 0.26, 0.18, 0.26)
       }
-      gantry(cells)
+      gantry('#26343a', 0, 4.9, gantryHalf * 2 + 0.22, 0.24, 0.26)
+      gantry('#ff6f8f', 0, 5.08, gantryHalf * 2 + 0.22, 0.06, 0.28)
+      // Outward flags keep the view through the gate clear.
+      for (const side of [-1, 1]) {
+        gantry('#26343a', side * gantryHalf, 5.62, 0.08, 1.24, 0.08)
+        for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
+          gantry((row + col) % 2 ? '#13252a' : '#fff4da', side * (gantryHalf + 0.17 + col * 0.26),
+            6.08 - row * 0.26, 0.26, 0.26, 0.06)
+        }
+      }
+      // Chequered board hanging from the beam, 6 x 2 cells, kept well above
+      // the chase camera (which rides ~3.4 m over the deck) so driving under
+      // it never fills the view.
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 6; col++) {
+          gantry((row + col) % 2 ? '#f4efe3' : '#13252a', (col - 2.5) * 0.36, 4.66 - row * 0.36, 0.36, 0.36, 0.1)
+        }
+      }
     }
     // Single-section race: no sector gantries are drawn.
     // Paint the obstructed side in advance for each Forma 3D obstacle (the
@@ -1137,9 +1162,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       coinMat.diffuseColor = Color3.White()
       coinMat.emissiveColor = Color3.FromHexString('#FFD54A').scale(0.42)
       coinMat.specularColor = Color3.Black()
-      const ring = CreateTorus('xu ring', { diameter: 0.62, thickness: 0.11, tessellation: 28 }, scene)
+      const ring = CreateTorus('xu ring', { diameter: 0.62, thickness: 0.11, tessellation: 18 }, scene)
       ring.rotation.x = -0.38
-      const core = CreateSphere('xu core', { diameter: 0.34, segments: 12 }, scene)
+      const core = CreateSphere('xu core', { diameter: 0.34, segments: 10 }, scene)
       core.scaling.y = 0.72
       for (const piece of [ring, core]) {
         const colors = new Float32Array(piece.getTotalVertices() * 4)
@@ -1151,9 +1176,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     } else {
       // Legacy embossed disc, matching the concentric wallet icon when ?neon=off.
       coinMat = paint('gp coin', '#ffcf48', 0.18)
-      const disc = CreateCylinder('xu face', { diameter: 0.42, height: 0.075, tessellation: 32 }, scene)
-      const rim = CreateTorus('xu rim', { diameter: 0.39, thickness: 0.048, tessellation: 32 }, scene)
-      const stamp = CreateTorus('xu stamp', { diameter: 0.2, thickness: 0.038, tessellation: 32 }, scene)
+      const disc = CreateCylinder('xu face', { diameter: 0.42, height: 0.075, tessellation: 12 }, scene)
+      const rim = CreateTorus('xu rim', { diameter: 0.39, thickness: 0.048, tessellation: 12 }, scene)
+      const stamp = CreateTorus('xu stamp', { diameter: 0.2, thickness: 0.038, tessellation: 12 }, scene)
       rim.position.y = stamp.position.y = -0.041
       for (const piece of [disc, rim, stamp]) {
         const colors = new Float32Array(piece.getTotalVertices() * 4)
@@ -1195,10 +1220,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const z = bedCz + Math.sin(x * 2.3) * (bedD - span - 2) / 2
       meshBlock('#c6ae80', x, sandTop + 0.008, z, 0.27, 0.02, span, undefined, 'plain').rotation.y = Math.sin(x) * 0.06
     }
-    // The beach runs from the seabed's toe up to the quay (y = 0 at the land edge), the corridor
-    // the climb-out deck follows. Soft ripples across it make the slope read at speed.
-    put([{ hex: '#c9b183', shape: sheetData((u, v) => { const x = BEACH_RAMP.x0 + u * (BEACH_RAMP.x1 - BEACH_RAMP.x0); return [x, beachRampY(x) - 0.15 + Math.sin(x * 3.1 + Math.sin(v * 9) * 0.8) * 0.02, BEACH_RAMP.z1 - v * (BEACH_RAMP.z1 - BEACH_RAMP.z0)] }, Math.round((BEACH_RAMP.x1 - BEACH_RAMP.x0) * 3), 10, 0.3) },
-      ...Array.from({ length: Math.floor((BEACH_RAMP.x1 - BEACH_RAMP.x0) / 2) }, (_, i) => ({ hex: '#bfa677', shape: sheetData((u, v) => { const x = BEACH_RAMP.x0 + 0.6 + i * 2 + u * 0.7 * Math.sin(Math.PI * (0.08 + v * 0.84)) + Math.sin(v * 9 + i) * 0.18; return [x, beachRampY(x) + 0.012, BEACH_RAMP.z1 - 0.4 - v * (BEACH_RAMP.z1 - BEACH_RAMP.z0 - 0.8)] }, 3, 14, 0.02) }))], 0, 0, 0)
+    // Stepped beach ramp: 1 m voxel steps from the seabed toe up to the
+    // quay top (y=0 at the land edge), the corridor the climb-out deck
+    // follows. Alternating tints make the steps read at speed.
+    {
+      let stepIndex = 0
+      for (let x = BEACH_RAMP.x0 + 0.5; x < BEACH_RAMP.x1; x += 1) {
+        const top = beachRampY(x)
+        const bottom = sandTop - 0.3
+        block(stepIndex++ % 2 ? '#c9b183' : '#bfa677', x, (top + bottom) / 2, (BEACH_RAMP.z0 + BEACH_RAMP.z1) / 2, 1.02, top - bottom, BEACH_RAMP.z1 - BEACH_RAMP.z0)
+      }
+    }
     // Track-relative scatter (rocks, shells, starfish) kept clear of the
     // ribbon: positions at least 3.2 m from every underwater sample.
     const uwTrackPts: { x: number; z: number }[] = []
@@ -1212,19 +1244,25 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const x = SEABED_RECT.x0 + 2 + scatterRnd(i, 1) * (bedW - 4)
       const z = SEABED_RECT.z0 + 2 + scatterRnd(i, 2) * (bedD - 4)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.9)) continue
-      put(items.boulder(0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.7, i % 3 ? '#8a8378' : '#6f6a61', i), x, sandTop, z, scatterRnd(i, 6) * Math.PI)
+      const rock = meshBlock(i % 3 ? '#8a8378' : '#6f6a61', x, sandTop + 0.22, z, 0.5 + scatterRnd(i, 3) * 0.7, 0.35 + scatterRnd(i, 4) * 0.4, 0.5 + scatterRnd(i, 5) * 0.6)
+      rock.rotation.y = scatterRnd(i, 6) * Math.PI
     }
     for (let i = 0; i < 14; i++) {
       const x = SEABED_RECT.x0 + 3 + scatterRnd(i + 40, 1) * (bedW - 6)
       const z = SEABED_RECT.z0 + 3 + scatterRnd(i + 40, 2) * (bedD - 6)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.6)) continue
-      put(items.shell(0.15, i % 2 ? '#f4efe3' : '#f2c4ce'), x, sandTop, z, scatterRnd(i + 40, 3) * Math.PI)
+      const shell = meshBlock(i % 2 ? '#f4efe3' : '#f2c4ce', x, sandTop + 0.05, z, 0.24, 0.09, 0.2)
+      shell.rotation.y = scatterRnd(i + 40, 3) * Math.PI
     }
     for (let i = 0; i < 6; i++) {
       const x = SEABED_RECT.x0 + 6 + scatterRnd(i + 80, 1) * (bedW - 12)
       const z = SEABED_RECT.z0 + 5 + scatterRnd(i + 80, 2) * (bedD - 10)
       if (!clearOfTrack(x, z, streetHalfWidth + 1.8)) continue
-      put(items.starfish(0.42), x, sandTop, z, scatterRnd(i + 80, 3) * 6)
+      block('#ff8c42', x, sandTop + 0.06, z, 0.3, 0.1, 0.3)
+      for (const a of [0.4, 2.5, 4.6]) {
+        const arm = meshBlock('#ffa53c', x + Math.cos(a) * 0.34, sandTop + 0.05, z + Math.sin(a) * 0.34, 0.42, 0.08, 0.16)
+        arm.rotation.y = -a
+      }
     }
     // Animated plant/anemone builders: pivot nodes at the sand so the
     // sway/pulse rotations bend from the base instead of spinning.
@@ -1234,23 +1272,29 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       if (!m) { m = paint(`uw ${hex}`, hex); plantMats.set(hex, m) }
       return m
     }
-    // One mesh for each creature or moving part of one.
-    const seaMat = plantMat('#ffffff')
-    const sea = (pieces: readonly Piece[], parent: TransformNode, name: string) => {
-      const mesh = geometry.figure(name, pieces, seaMat)
-      mesh.parent = parent
-      return mesh
-    }
     const makePlant = (x: number, z: number, height: number, hex: string, phase: number) => {
       const node = new TransformNode('uw plant', scene)
       node.position.set(x, sandTop, z)
-      sea(items.kelp(height, hex, phase % 6), node, 'uw plant part')
+      const blades = 1 + Math.floor(scatterRnd(Math.round(x * 10 + z), 7) * 2)
+      for (let b = 0; b < blades; b++) {
+        const bx = (b - (blades - 1) / 2) * 0.22
+        for (let seg = 0; seg < 3; seg++) {
+          const h = height / 3
+          const part = geometry.box('uw plant part', bx + seg * seg * 0.05, h * (seg + 0.5), (seg % 2 ? 0.06 : -0.04) * seg, 0.15, h, 0.15, plantMat(seg % 2 ? hex : '#5c9a62'))
+          part.parent = node
+        }
+      }
       uwPlants.push({ node, phase, amp: 0.05 + scatterRnd(Math.round(x), 8) * 0.05 })
     }
     const makeAnemone = (x: number, z: number, hex: string, phase: number) => {
       const node = new TransformNode('uw anemone', scene)
       node.position.set(x, sandTop, z)
-      sea(items.anemone(hex), node, 'uw anemone')
+      const base = geometry.box('uw anemone base', 0, 0.18, 0, 0.52, 0.36, 0.52, plantMat(hex))
+      base.parent = node
+      for (const [tx, tz] of [[0, 0], [0.24, 0], [-0.24, 0], [0, 0.24], [0, -0.24]] as const) {
+        const tip = geometry.box('uw anemone tip', tx, 0.48, tz, 0.16, 0.28, 0.16, plantMat('#f4efe3'))
+        tip.parent = node
+      }
       uwAnemones.push({ node, phase })
     }
     const ruinX = 20
@@ -1266,11 +1310,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cz = p.z + perp.z * side * (streetHalfWidth + 2.0 + jitter)
       if (!clearOfTrack(cx, cz, streetHalfWidth + 2.0)) continue
       const floorY = sandTop
-      // Branching coral, brain coral and tube sponges take turns on the sand.
+      // Coral stack: three shrinking coloured blocks on the sand. In the
+      // shallows near the shore the stacks come denser (a twin head).
       const tint = coralTints[Math.floor(s / 6) % coralTints.length]
-      const kind = Math.floor(s / 6) % 3, paler = coralTints[(Math.floor(s / 6) + 2) % coralTints.length]
-      put(kind === 0 ? items.branchCoral(tint, s) : kind === 1 ? items.domeCoral(0.5, tint) : items.tubeSponge(1.05, tint), cx, floorY, cz, s, 1.2)
-      put(kind === 1 ? items.branchCoral(paler, s + 2) : items.domeCoral(0.3, paler), cx + 0.62, floorY, cz - 0.3, s * 2, 0.8)
+      block(tint, cx, floorY + 0.3, cz, 0.9, 0.6, 0.9)
+      block(tint, cx + 0.15, floorY + 0.85, cz - 0.1, 0.62, 0.55, 0.62)
+      block('#f4efe3', cx - 0.08, floorY + 1.3, cz + 0.06, 0.36, 0.4, 0.36)
       // Swaying kelp and grass beside the coral; pulsing anemones on some.
       makePlant(cx + perp.x * 1.2, cz + perp.z * 1.2, 2.1, '#3f7f4f', s * 12.9898)
       makePlant(cx - perp.x * 0.9, cz - perp.z * 0.9, 1.1, '#5c9a62', s * 7.3 + 2)
@@ -1281,10 +1326,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // from the player's chair when it passes (updateUnderwaterFx).
     const makeFish = (hex: string) => {
       const node = new TransformNode('uw fish', scene)
-      node.setEnabled(false)
-      sea(move(items.fishBody(hex), 0, 0, 0, 0, 1.15), node, 'uw fish body')
-      const tail = sea(move(items.fishTail(shade(hex, 0.8)), 0, 0, 0, 0, 1.15), node, 'uw fish tail')
-      tail.position.z = -0.4
+      const body = geometry.box('uw fish body', 0, 0, 0, 0.34, 0.3, 0.95, plantMat(hex))
+      body.parent = node
+      const tail = geometry.box('uw fish tail', 0, 0, -0.62, 0.14, 0.5, 0.4, plantMat(hex))
+      tail.parent = node
       return { node, tail }
     }
     const schoolDefs = [
@@ -1308,30 +1353,54 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // A ray gliding a wide circle inside the exploration loop, wings flapping.
     {
       const node = new TransformNode('uw ray', scene)
-      sea(items.rayBody(), node, 'uw ray body')
-      const wingL = sea(items.mirrored(items.rayWing()), node, 'uw ray wing')
-      wingL.position.x = -0.4
-      const wingR = sea(items.rayWing(), node, 'uw ray wing')
-      wingR.position.x = 0.4
+      const body = geometry.box('uw ray body', 0, 0, 0, 1.3, 0.14, 1.7, plantMat('#7d8fa3'))
+      body.parent = node
+      const wingL = geometry.box('uw ray wing', -1.05, 0, -0.1, 1.5, 0.08, 0.85, plantMat('#8fa5ba'))
+      wingL.parent = node
+      const wingR = geometry.box('uw ray wing', 1.05, 0, -0.1, 1.5, 0.08, 0.85, plantMat('#8fa5ba'))
+      wingR.parent = node
+      const tail = geometry.box('uw ray tail', 0, 0, -1.7, 0.09, 0.09, 1.9, plantMat('#7d8fa3'))
+      tail.parent = node
       uwRay = { node, wingL, wingR }
     }
     // A slow turtle circling south of the exit run.
     {
       const node = new TransformNode('uw turtle', scene)
-      sea(items.turtle(), node, 'uw turtle')
+      const shell = geometry.box('uw turtle shell', 0, 0.2, 0, 0.95, 0.4, 1.2, plantMat('#5c7a45'))
+      shell.parent = node
+      const top = geometry.box('uw turtle top', 0, 0.45, 0, 0.6, 0.18, 0.8, plantMat('#7a9a5c'))
+      top.parent = node
+      const head = geometry.box('uw turtle head', 0, 0.22, 0.85, 0.34, 0.3, 0.4, plantMat('#7a9a5c'))
+      head.parent = node
+      for (const [fx, fz] of [[-0.62, 0.4], [0.62, 0.4], [-0.62, -0.45], [0.62, -0.45]] as const) {
+        const flip = geometry.box('uw turtle flipper', fx, 0.08, fz, 0.3, 0.1, 0.42, plantMat('#5c7a45'))
+        flip.parent = node
+      }
       uwTurtle = node
     }
     // Pulsing jellyfish drifting off the ribbon.
     for (const [jx, jy, jz, phase] of [[12, -3.6, 58, 0], [-26, -3.8, 60, 2.1], [-30, -3.8, 47, 4.2]] as const) {
       const node = new TransformNode('uw jellyfish', scene)
-      sea(items.jellyfish(), node, 'uw jellyfish')
+      const dome = geometry.ball('uw jelly dome', 0, 0.18, 0, 0.72, 0.55, 0.72, plantMat('#f2a7d8'), 8)
+      dome.parent = node
+      for (const [tx, tz] of [[0.2, 0.1], [-0.18, 0.12], [0.05, -0.2], [-0.1, -0.08]] as const) {
+        const tent = geometry.box('uw jelly tentacle', tx, -0.35, tz, 0.09, 0.7, 0.09, plantMat('#e88bc4'))
+        tent.parent = node
+      }
       node.position.set(jx, jy, jz)
       uwJellies.push({ node, cx: jx, cy: jy, cz: jz, r: 1.5, phase })
     }
     // Crabs on the sand: they sidestep away from the chair (update loop).
     for (const [hx, hz] of [[-28, 52], [20, 58], [-30, 45], [26, 68]] as const) {
       const node = new TransformNode('uw crab', scene)
-      sea(items.crab(), node, 'uw crab')
+      const body = geometry.box('uw crab body', 0, 0.14, 0, 0.52, 0.2, 0.4, plantMat('#e07a4a'))
+      body.parent = node
+      for (const sideSign of [-1, 1]) {
+        const claw = geometry.box('uw crab claw', sideSign * 0.34, 0.16, 0.3, 0.2, 0.18, 0.3, plantMat('#c65f33'))
+        claw.parent = node
+        const leg = geometry.box('uw crab leg', sideSign * 0.36, 0.07, -0.05, 0.3, 0.08, 0.12, plantMat('#c65f33'))
+        leg.parent = node
+      }
       node.position.set(hx, sandTop + 0.02, hz)
       uwCrabs.push({ node, hx, hz, x: hx, z: hz })
     }
@@ -1340,10 +1409,22 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const anchor = new TransformNode('uw anchor', scene)
       anchor.position.set(8, sandTop + 0.05, 56)
       anchor.rotation.set(0, 0.7, 0.1)
-      sea(items.anchor(), anchor, 'uw anchor')
+      const iron = plantMat('#4a4f57')
+      const addPart = (x: number, y: number, z: number, w: number, h: number, d: number, rz = 0) => {
+        const part = geometry.box('uw anchor part', x, y, z, w, h, d, iron)
+        part.rotation.z = rz
+        part.parent = anchor
+        return part
+      }
+      addPart(0, 1.15, 0, 0.27, 2.3, 0.27)
+      addPart(0, 2.05, 0, 1.5, 0.22, 0.22)
+      addPart(-0.8, 0.5, 0, 1.6, 0.22, 0.22, -0.72)
+      addPart(0.8, 0.5, 0, 1.6, 0.22, 0.22, 0.72)
+      addPart(-1.5, 0.85, 0, 0.7, 0.65, 0.14, -0.45)
+      addPart(1.5, 0.85, 0, 0.7, 0.65, 0.14, 0.45)
       for (let i = 0; i < 7; i++) {
-        // Chain links lie flat and stand up by turns.
-        put([{ hex: '#565c64', shape: placed(ringData(0.15, 0.04, 14), 0, 0, 0, [i % 2 ? Math.PI / 2 : 0, 0, 0]) }], 8.6 + i * 0.27, sandTop + (i % 2 ? 0.14 : 0.05), 56.5 - i * 0.1, 0.35)
+        const link = meshBlock('#565c64', 9.2 + i * 0.42, sandTop + 0.09, 56.6 - i * 0.16, 0.24, 0.12, 0.24)
+        link.rotation.y = i * 0.8
       }
     }
     // Landmark: a broken underwater temple ruin inside the far loop -
@@ -1355,16 +1436,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const stoneDark = '#6f8a90'
       // Broken two-layer platform, a few slabs missing.
       for (const [ox, oz, skip] of [[-3, -2, false], [-1, -2, true], [1, -2, false], [3, -2, false], [-3, 0, false], [-1, 0, false], [1, 0, true], [3, 0, false], [-3, 2, false], [-1, 2, false], [1, 2, false], [3, 2, true]] as const) {
-        if (!skip) put([build.layer(ox % 2 ? stoneDark : stone, flagstone(3.0, 2.9, ox * 1.7 + oz, 26), 0, 0.2, 0, 0.42)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
+        if (!skip) block(ox % 2 ? stoneDark : stone, ruinX + ox * 1.6, sandTop + 0.2, ruinZ + oz * 1.6, 1.55, 0.4, 1.55)
       }
       for (const [ox, oz, skip] of [[-2, -1, false], [0, -1, false], [2, -1, true], [-2, 1, false], [0, 1, false], [2, 1, false]] as const) {
-        if (!skip) put([build.layer(stone, flagstone(2.3, 2.2, ox + oz * 2.3, 24), 0, 0.55, 0, 0.32)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
+        if (!skip) block(stone, ruinX + ox * 1.6, sandTop + 0.55, ruinZ + oz * 1.6, 1.5, 0.3, 1.5)
       }
       const column = (cx: number, cz: number, blocksHigh: number) => {
         for (let b = 0; b < blocksHigh; b++) {
-          put(items.columnDrum(0.46, 0.85, b % 2 ? stoneDark : stone), cx, sandTop + 0.275 + b * 0.85, cz)
+          block(b % 2 ? stoneDark : stone, cx, sandTop + 0.7 + b * 0.85, cz, 0.9, 0.85, 0.9)
         }
-        put([build.columnFoot(stoneDark, 0.72, 0.42)], cx, sandTop + 0.25, cz)
+        block(stoneDark, cx, sandTop + 0.45, cz, 1.3, 0.3, 1.3)
       }
       column(ruinX - 3, ruinZ - 2, 4)
       column(ruinX + 3.5, ruinZ - 1.5, 4)
@@ -1373,23 +1454,26 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // Lintel stones stepping between the two tall columns.
       for (let i = 0; i <= 6; i++) {
         const t = i / 6
-        put([items.bar(i % 2 ? stoneDark : stone, [[-0.5, 0, 0, 0.44, 0.25], [0, 0.03, 0, 0.47, 0.28], [0.5, 0, 0, 0.44, 0.25]], { sides: 12, square: 3.5, ends: 0.25 })], ruinX - 3 + t * 6.5, sandTop + 3.92, ruinZ - 2 + t * 0.5, -0.08)
+        block(stone, ruinX - 3 + t * 6.5, sandTop + 4.35, ruinZ - 2 + t * 0.5, 1.05, 0.55, 0.95)
       }
       // Fallen column drums on the sand beside the platform.
       for (let i = 0; i < 3; i++) {
-        put(items.columnDrum(0.43, 0.85, stoneDark).map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 0.43, 0, [Math.PI / 2, 0, 0]) })), ruinX - 1 + i * 1.1, sandTop, ruinZ + 4.6 - i * 0.5, i * 0.7)
+        const drum = meshBlock(stoneDark, ruinX - 1 + i * 1.1, sandTop + 0.45, ruinZ + 4.6 - i * 0.5, 0.85, 0.85, 0.85)
+        drum.rotation.y = i * 0.7
       }
       // Glowing lantern blocks on the platform corners.
       for (const [ox, oz] of [[-3.6, -2.6], [3.9, -2.2], [-3.6, 2.6], [2.2, 2.8]] as const) {
-        shine([items.pebble('#bdf3ff', 0, 0, 0, 0.4, 0.44, 0.4)], ruinX + ox, sandTop + 0.97, ruinZ + oz)
-        put(items.lanternCage(0.24, 0.5), ruinX + ox, sandTop + 0.72, ruinZ + oz)
+        block('#bdf3ff', ruinX + ox, sandTop + 0.95, ruinZ + oz, 0.42, 0.42, 0.42, windows)
       }
       // Paired fans frame the arch and broken platform.
       for (const [dx, dz] of [[-5, -4.6], [4, -4.6], [6, 1], [-2, 5.2]]) {
         const x = ruinX + dx, z = ruinZ + dz
         if (!clearOfTrack(x, z, streetHalfWidth + 2.2)) continue
-        put(items.tubeSponge(1.2, '#ff7f9c'), x + 0.3, sandTop, z, dx)
-        put(items.branchCoral('#ff9a5c', dz), x - 0.45, sandTop, z)
+        for (const side of [-1, 1]) {
+          const height = side === 1 ? 1.1 : 0.65
+          block(side === 1 ? '#ff7f9c' : '#ff9a5c', x + side * 0.32, sandTop + height / 2, z, 0.5, height, 0.55)
+          block('#ffd6b4', x + side * 0.32, sandTop + height, z, 0.62, 0.16, 0.65)
+        }
       }
       // Kelp forest taller than the ribbon-side plants, off the track.
       for (const [kx, kz, kh] of [[ruinX - 5.5, ruinZ - 4, 3.6], [ruinX + 5, ruinZ + 4, 4.0], [ruinX - 4, ruinZ + 5.5, 3.2], [ruinX + 5.5, ruinZ - 3.5, 3.4], [ruinX - 6, ruinZ + 1, 2.8]] as const) {
@@ -1477,7 +1561,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         console.warn(`Grand Prix track validation: ${errors.length} error(s)`)
         for (const e of errors.slice(0, 40)) {
           console.warn(`  ${e.message}`)
-          put([items.pebble('#ff2a2a', 0, 0, 0, 0.7, 0.7, 0.7)], e.x, e.y + 0.5, e.z, 0)
+          const marker = meshBlock('#ff2a2a', e.x, e.y + 0.5, e.z, 0.7, 0.7, 0.7)
+          marker.isPickable = false
         }
       }
     }
@@ -1491,7 +1576,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const hairpin = pointAt(hairpinS)
     const hairpinPerp = { x: Math.cos(hairpin.yaw), z: -Math.sin(hairpin.yaw) }
     for (const side of [-1.6, 1.6]) {
-      put([items.spun('#ff6f8f', [[0, 0], [0.09, 0], [0.06, 0.15], [0.045, 2.35], [0, 2.35]]), items.pebble('#ffdc79', 0, 2.42, 0, 0.2, 0.2, 0.2), ...move(street.wavingFlag('#ffdc79', 0.62, 0.42, 0.9, side), 0.03, 2.3, 0)], hairpin.x + hairpinPerp.x * side, hairpin.y, hairpin.z + hairpinPerp.z * side)
+      block('#ff6f8f', hairpin.x + hairpinPerp.x * side, hairpin.y + 1.2, hairpin.z + hairpinPerp.z * side, 0.12, 2.4, 0.12)
+      block('#ffdc79', hairpin.x + hairpinPerp.x * side, hairpin.y + 2.4, hairpin.z + hairpinPerp.z * side, 0.3, 0.2, 0.3)
     }
     // Expose the primitive count for the phase report.
     Object.assign(gpStats, { slabs, railParts })
@@ -1572,9 +1658,21 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const fx = cityRoundabout.x
     const fz = cityRoundabout.z
-    const { stone: body, water: jets } = street.fountain('#c6b79f', '#a99a80', '#d5c8b0', water)
-    put(body, fx, 0, fz)
-    shine(jets, fx, 0, fz)
+    const basin = '#c6b79f'
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      block(basin, fx + Math.cos(a) * 1.34, 0.26, fz + Math.sin(a) * 1.34, 0.52, 0.52, 0.52)
+    }
+    block('#aeb39f', fx, 0.3, fz, 2.25, 0.05, 2.25)
+    block(water, fx, 0.34, fz, 2.1, 0.03, 2.1)
+    block('#a99a80', fx, 0.66, fz, 0.72, 1.0, 0.72)
+    block('#d5c8b0', fx, 1.2, fz, 1.35, 0.16, 1.35)
+    block(water, fx, 1.3, fz, 1.15, 0.03, 1.15)
+    block('#bfe9ef', fx, 1.62, fz, 0.16, 0.55, 0.16, windows)
+    block('#a9dfe8', fx, 1.98, fz, 0.26, 0.16, 0.26, windows)
+    for (const [dx, dz] of [[-0.55, 0.4], [0.6, 0.35], [0.15, -0.62]] as const) {
+      block('#a9dfe8', fx + dx, 1.52, fz + dz, 0.12, 0.3, 0.12, windows)
+    }
   }
 
   // Notice board with the weekly programme and a small roof.
@@ -1582,16 +1680,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const b = cityProps.noticeBoard
     const x = (b.x0 + b.x1) / 2
     const z = (b.z0 + b.z1) / 2
-    for (const side of [-1, 1]) put(street.post('#6b4b32', 1.8, 0.055), x + side * (b.x1 - b.x0) * 0.42, 0, z + 0.05)
-    put(build.noticeBoard(b.x1 - b.x0, 0.96, '#8a5a3b', '#f2e6cf', ['#d9efb0', '#ffe3a8', '#cfe2f3'], 0.5, 0.42), x, 1.3, z - 0.03, Math.PI)
-    put(street.boardRoof(b.x1 - b.x0 + 0.2, 0.46, teal), x, 1.82, z)
-    for (let pin = 0; pin < 3; pin++) put([items.pebble('#d34b3f', 0, 0, 0, 0.045, 0.045, 0.035, undefined, 7)], x - 0.66 + pin * 0.66, 1.59, z - 0.1)
+    block('#6b4b32', x, 0.55, z, 0.14, 1.1, 0.14)
+    block('#6b4b32', x, 0.55, z, 0.14, 1.1, 0.14)
+    block('#8a5a3b', x, 1.3, z, b.x1 - b.x0, 0.96, 0.08)
+    block('#f2e6cf', x, 1.3, z - 0.06, b.x1 - b.x0 - 0.12, 0.8, 0.03)
+    for (let paper = 0; paper < 3; paper++) {
+      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], x - 0.66 + paper * 0.66, 1.44, z - 0.085, 0.5, 0.36, 0.02)
+    }
+    block(teal, x, 1.86, z, b.x1 - b.x0 + 0.14, 0.1, 0.24)
   }
 
   // Flagpole with a small pennant.
-  put(street.flagPole(4.1), cityProps.flag.x0 + 0.16, 0, cityProps.flag.z0 + 0.16)
-  put(street.wavingFlag('#d34b3f', 0.86, 0.46, 0.25), cityProps.flag.x0 + 0.18, 3.98, cityProps.flag.z0 + 0.16)
-  put(street.wavingFlag('#e8b23f', 0.6, 0.4, 0.25, 1), cityProps.flag.x0 + 0.18, 3.46, cityProps.flag.z0 + 0.16)
+  block('#ded6c6', cityProps.flag.x0 + 0.16, 2.05, cityProps.flag.z0 + 0.16, 0.09, 4.1, 0.09)
+  block('#d34b3f', cityProps.flag.x0 + 0.5, 3.72, cityProps.flag.z0 + 0.16, 0.72, 0.42, 0.05)
+  block('#e8b23f', cityProps.flag.x0 + 0.5, 3.3, cityProps.flag.z0 + 0.16, 0.48, 0.4, 0.05)
 
   // --- Viện dưỡng lão Bình Minh: the landmark at the end of the street ---
   const home = nursingHome
@@ -1604,7 +1706,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const roofY = lobbyH + (home.floors - 1) * floorH + 1.1
   const nursingShell = cityEnterables.find((entry) => entry.id === 'nursing')!
   // Ground-floor lobby is hollow and enterable; the upper floors stay a solid mass.
-  block('#d8c8a8', homeX, -0.03, homeZ, homeW - 0.2, 0.1, homeD - 0.2)
+  block('#d8c8a8', homeX, 0.04, homeZ, homeW - 0.2, 0.08, homeD - 0.2)
   for (const wall of nursingShell.walls) {
     block(plaster, (wall.x0 + wall.x1) / 2, lobbyH / 2, (wall.z0 + wall.z1) / 2,
       wall.x1 - wall.x0, lobbyH, wall.z1 - wall.z0)
@@ -1620,13 +1722,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#e2cba4', homeX, lobbyH + floor * floorH, homeZ, homeW + 0.12, 0.16, homeD + 0.12)
   }
   block(teal, homeX, roofY + 0.08, homeZ, homeW + 0.38, 0.2, homeD + 0.38)
-  // A tiled terracotta roof with two vents.
-  put(hipRoof(homeW + 0.4, homeD + 0.4, 1.9, terracotta), homeX, roofY + 0.2, homeZ)
-  put([items.spun('#8d9aa8', [[0, 0], [0.36, 0], [0.34, 1.2], [0, 1.2]], 0, 0, 0, 18), items.spun('#5f6c79', [[0, 1.3], [0.5, 1.3], [0.46, 1.36], [0.1, 1.52], [0, 1.53]], 0, 0, 0, 18), ...[0, 2.1, 4.2].map((a) => items.bar('#5f6c79', [[Math.cos(a) * 0.3, 1.15, Math.sin(a) * 0.3, 0.025], [Math.cos(a) * 0.3, 1.34, Math.sin(a) * 0.3, 0.025]], { sides: 6 }))], homeX + 1.3, roofY + 1.2, homeZ - 2.1)
+  // Stepped terracotta roof with a ridge and two vents.
+  for (let step = 0; step < 4; step++) {
+    const shrink = step * 0.9
+    block(step % 2 ? '#a8463a' : terracotta, homeX, roofY + 0.32 + step * 0.42,
+      homeZ, homeW + 0.3 - shrink, 0.44, homeD + 0.3 - shrink)
+  }
+  block('#8f3b31', homeX, roofY + 1.98, homeZ, 0.5, 0.34, 0.5)
+  block('#8d9aa8', homeX + 1.3, roofY + 2.45, homeZ - 2.1, 0.8, 1.0, 0.8)
+  block('#5f6c79', homeX + 1.3, roofY + 2.98, homeZ - 2.1, 0.9, 0.12, 0.9)
   // Rooftop terrace rail and planters on the east edge.
-  put(railing(homeD - 0.8, '#7f8f89', 0.98), home.x1 - 0.32, roofY + 0.1, homeZ, Math.PI / 2)
+  block('#7f8f89', home.x1 - 0.32, roofY + 0.62, homeZ, 0.1, 0.72, homeD - 0.8)
   for (const z of [home.z0 + 1.5, homeZ - 1.4, homeZ + 1.8, home.z1 - 1.5]) {
-    put(street.planter(0.8, 0.7), home.x1 - 0.85, roofY + 0.3, z)
+    block('#b06a4a', home.x1 - 0.85, roofY + 0.62, z, 0.7, 0.34, 0.7)
+    block(leafMid, home.x1 - 0.85, roofY + 0.88, z, 0.5, 0.24, 0.5)
   }
 
   const doorZ = home.doorZ
@@ -1638,51 +1747,58 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let column = 0; column < columns; column++) {
       const z = home.z0 + 1.55 + column * ((homeD - 3.1) / (columns - 1))
       if (floor === 0 && Math.abs(z - doorZ) < home.doorHalf + 1.25) continue
-      put(build.sash(0.86, 1.24, '#2f3a44', ochre), faceX, y, z, Math.PI / 2)
-      shine([build.pane(lit, 0.86, 1.24)], faceX, y, z, Math.PI / 2)
+      block('#2f3a44', faceX + 0.02, y, z, 0.06, 1.42, 1.02)
+      block(lit, faceX + 0.07, y, z, 0.05, 1.2, 0.82, windows)
+      block(ochre, faceX + 0.1, y + 0.79, z, 0.11, 0.12, 1.12)
+      block(ochre, faceX + 0.11, y - 0.79, z, 0.14, 0.12, 1.12)
     }
     if (floor > 0) {
-      put(build.balcony(homeD - 1.4, 0.95, '#cdbfa8', teal), faceX, y - 1.09, homeZ, Math.PI / 2)
+      block('#cdbfa8', faceX + 0.46, y - 1.16, homeZ, 0.92, 0.14, homeD - 1.4)
+      block(teal, faceX + 0.9, y - 0.68, homeZ, 0.08, 0.1, homeD - 1.4)
+      for (let z = home.z0 + 1.0; z <= home.z1 - 1.0; z += 1.1) {
+        block(teal, faceX + 0.9, y - 0.9, z, 0.06, 0.3, 0.06)
+      }
     }
-  }
-  // Windows on the long street sides too, dark or lit by turns, and rain pipes at the corners.
-  for (const side of [-1, 1]) {
-    for (let floor = 0; floor < home.floors; floor++) for (let i = 0; i < 7; i++) {
-      const [x, y, z] = [home.x0 + 1.7 + i * (homeW - 3.4) / 6, floor === 0 ? 2.2 : lobbyH + (floor - 1) * floorH + 1.7, homeZ + side * homeD / 2]
-      put(build.sash(0.95, 1.24, '#2f3a44', ochre), x, y, z, side > 0 ? 0 : Math.PI)
-      if ((i * 3 + floor + (side > 0 ? 1 : 0)) % 4) shine([build.pane(lit, 0.95, 1.24)], x, y, z, side > 0 ? 0 : Math.PI)
-      else put([build.pane('#5f7f8c', 0.95, 1.24)], x, y, z, side > 0 ? 0 : Math.PI)
-    }
-    for (const x of [home.x0 + 0.5, home.x1 - 0.5]) put(build.downpipe(roofY - 0.1, '#cdbfa8'), x, 0, homeZ + side * homeD / 2, side > 0 ? 0 : Math.PI)
   }
   // Entrance: porch, steps, an open doorway, canopy and the name board.
-  for (const side of [-1, 1]) put([items.bar('#3a4744', [[0, 0, 0, 0.08, 0.07], [0, 2.8, 0, 0.08, 0.07]], { sides: 10, square: 4, ends: 0 })], faceX + 0.04, 0, doorZ + side * (home.doorHalf + 0.06))
-  put([items.bar('#3a4744', [[0, 0, -home.doorHalf - 0.12, 0.08, 0.12], [0, 0, home.doorHalf + 0.12, 0.08, 0.12]], { sides: 10, square: 4, ends: 0.1 })], faceX + 0.04, 2.76, doorZ)
+  for (const side of [-1, 1]) {
+    block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
+  }
+  block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
   // Transom above the door: fills the wall gap from the lintel to the ceiling.
   block(plaster, home.x1 - 0.15, (lobbyH + 2.88) / 2, doorZ, 0.3, lobbyH - 2.88, home.doorHalf * 2 - 0.2)
   // Door leaf swung open against the inner wall, so the lobby entrance reads as open.
-  put(build.doorLeaf(0.9, 2.4, '#8a6b4f', '#caa06a', -1), faceX - 0.45, 0, doorZ - home.doorHalf - 0.03)
-  // The porch: four round columns carry a slab with a moulded edge, over two worn steps.
-  for (const side of [-1, 1]) for (const out of [0.24, 1.26]) put(build.column(0.15, 3.12, plasterWarm, teal), faceX + out, 0, doorZ + side * (home.doorHalf + 0.55))
-  put([build.layer(plasterWarm, roundedRect(1.5, home.doorHalf * 2 + 1.7, 0.18, 4), 0, 0, 0, 0.24), build.layer(teal, roundedRect(1.66, home.doorHalf * 2 + 1.86, 0.24, 4), 0, 0.17, 0, 0.12)], faceX + 0.75, 3.22, doorZ)
-  put([build.layer(stone, roundedRect(0.98, home.doorHalf * 2 + 1.3, 0.2, 4), 0, 0.09, 0, 0.18)], faceX + 0.3, 0, doorZ)
-  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 1.05, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
+  block('#8a6b4f', faceX - 0.45, 1.3, doorZ - home.doorHalf - 0.03, 0.9, 2.2, 0.06)
+  block('#caa06a', faceX - 0.82, 1.35, doorZ - home.doorHalf - 0.07, 0.18, 0.18, 0.04)
+  for (const side of [-1, 1]) {
+    block(plasterWarm, faceX + 0.72, 1.5, doorZ + side * (home.doorHalf + 0.55), 1.44, 3.0, 0.34)
+    block(teal, faceX + 1.5, 3.12, doorZ + side * (home.doorHalf + 0.55), 0.16, 0.22, 0.42)
+  }
+  block(plasterWarm, faceX + 0.72, 3.22, doorZ, 1.5, 0.24, home.doorHalf * 2 + 1.7)
+  block(teal, faceX + 1.44, 3.34, doorZ, 0.16, 0.2, home.doorHalf * 2 + 1.8)
+  block(stone, faceX + 0.34, 0.09, doorZ, 0.7, 0.18, home.doorHalf * 2 + 1.3)
+  block(stone, faceX + 0.62, 0.19, doorZ, 0.5, 0.16, home.doorHalf * 2 + 0.9)
+  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 0.2, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
   signs.push(gymSign(scene, geometry, 'BÌNH MINH', '#cfe9c7', faceX + 0.2, 2.9, doorZ, 1.7, 0.34, Math.PI / 2))
 
   // Wheelchair ramp on the north side of the entrance, with a teal handrail.
-  {
-    const [from, to] = [doorZ + home.doorHalf + 0.95, doorZ + home.doorHalf + 3.35]
-    const high = (z: number) => 0.52 - 0.4 * (z - from) / (to - from)
-    put([{ hex: '#cfc3b0', shape: sheetData((u, v) => [(u - 0.5) * 1.02, high(from + v * (to - from)) - 0.05, from + v * (to - from)], 4, 6, 0.12) }], faceX + 0.6, 0, 0)
-    for (const side of [0.25, 0.95]) {
-      put([items.bar(teal, [[0, high(from) + 0.3, from - 0.06, 0.028], [0, high(from) + 0.42, from + 0.05, 0.03], [0, high(to) + 0.72, to - 0.05, 0.03], [0, high(to) + 0.6, to + 0.06, 0.028]], { sides: 8, smooth: 2, ends: 0.4 }),
-        ...[0, 1, 2, 3].map((post) => { const z = from + 0.15 + post * 0.7; return items.bar(teal, [[0, high(z) - 0.05, z, 0.024], [0, high(z) + 0.44 + post * 0.08, z, 0.022]], { sides: 7 }) })], faceX + 0.6 + side, 0, 0)
+  for (let step = 0; step < 7; step++) {
+    const z = doorZ + home.doorHalf + 1.1 + step * 0.34
+    const y = Math.max(0.06, 0.48 - step * 0.06)
+    block('#cfc3b0', faceX + 0.6, y, z, 1.0, 0.12, 0.36)
+  }
+  for (const side of [0.25, 0.95]) {
+    block(teal, faceX + 0.6 + side, 0.9, doorZ + home.doorHalf + 2.1, 0.05, 0.06, 2.5)
+    for (let post = 0; post < 4; post++) {
+      block(teal, faceX + 0.6 + side, 0.6, doorZ + home.doorHalf + 1.2 + post * 0.7, 0.05, 0.6, 0.05)
     }
   }
   // Potted plants flanking the door.
   for (const side of [-1, 1]) {
     const z = doorZ + side * (home.doorHalf + 1.35)
-    put(items.pottedPlant(0.28, 0.58), faceX + 0.95, 0, z, side)
+    block('#b06a4a', faceX + 0.95, 0.3, z, 0.46, 0.6, 0.46)
+    block(leafDark, faceX + 0.95, 0.74, z, 0.7, 0.5, 0.7)
+    block(leafLight, faceX + 0.95, 1.0, z, 0.44, 0.34, 0.44)
   }
 
   // Finish-line scoreboard, read on the way to the gate.
@@ -1690,35 +1806,32 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const board = cityProps.scoreboard
     const x = (board.x0 + board.x1) / 2
     const z = (board.z0 + board.z1) / 2
-    put(build.noticeBoard(board.x1 - board.x0 - 0.04, 1.08, '#6b4b32', '#f2e6cf'), x, 0.9, z - 0.03, Math.PI)
-    for (const side of [-1, 1]) put(street.post('#6b4b32', 1.86, 0.07), x + side * (board.x1 - board.x0) * 0.47, 0, z + 0.03)
-    put(street.boardRoof(board.x1 - board.x0 + 0.3, 0.44, teal), x, 1.88, z)
+    block('#6b4b32', x, 0.7, z, board.x1 - board.x0, 1.4, 0.12)
+    block('#f2e6cf', x, 0.92, z - 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
     signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z - 0.09, 2.3, 0.34, Math.PI))
   }
 
   // --- Two residents already waiting for the race ---
   function staticWheelchair(x: number, z: number, jersey: string, yaw: number) {
     const root = new TransformNode('resident wheelchair', scene)
-    const look: PersonLook = { shirt: jersey, pants: '#4b5f7d', skin: '#f0c8a0', hair: '#eceae2', style: hairStyleAt(x, z) === 'short' ? 'thin' : 'bun' }
-    // Two spoked wheels with push rims, a cushioned seat and small casters.
-    geometry.figure('resident part', [
-      ...[-1, 1].flatMap((side): Piece[] => [
-        { hex: charcoal, shape: placed(ringData(0.31, 0.028), side * 0.33, 0.34, -0.04, [0, 0, Math.PI / 2]) },
-        { hex: '#c9cdd0', shape: placed(ringData(0.27, 0.01), side * 0.385, 0.34, -0.04, [0, 0, Math.PI / 2]) },
-        ...[0, 1, 2, 3].map((i): Piece => {
-          const a = i * Math.PI / 4, c = Math.cos(a) * 0.3, d = Math.sin(a) * 0.3
-          return { hex: '#a7acb0', shape: loftData([[side * 0.33, 0.34 - c, -0.04 - d, 0.007], [side * 0.33, 0.34 + c, -0.04 + d, 0.007]], { sides: 6 }) }
-        }),
-        { hex: charcoal, shape: placed(ringData(0.075, 0.022), side * 0.2, 0.097, 0.36, [0, 0, Math.PI / 2]) },
-        { hex: '#6d6a63', shape: loftData([[side * 0.24, 0.92, -0.32, 0.016], [side * 0.24, 0.84, -0.22, 0.016], [side * 0.24, 0.46, -0.2, 0.016], [side * 0.24, 0.44, 0.24, 0.016], [side * 0.2, 0.1, 0.36, 0.016]], { sides: 8 }) },
-        { hex: '#6d6a63', shape: loftData([[side * 0.33, 0.34, -0.04, 0.022], [side * 0.22, 0.34, -0.04, 0.022]], { sides: 8 }) },
-      ]),
-      { hex: '#4b5f7d', shape: loftData([[0, 0.48, -0.2, 0.22, 0.045], [0, 0.48, 0.24, 0.22, 0.045]], { sides: 16, square: 5, ends: 0.8 }) },
-      { hex: '#4b5f7d', shape: loftData([[0, 0.52, -0.22, 0.22, 0.03], [0, 0.88, -0.25, 0.21, 0.03]], { sides: 16, square: 5, ends: 0.8 }) },
-      ...movedPieces([...legPieces(look, true, 0.1), ...torsoPieces(look),
-        ...[-1, 1].flatMap((side) => movedPieces(armPieces(look, side as 1 | -1, 0.3, 1.1), side * shoulder.x, shoulder.y, 0)),
-        ...movedPieces(headPieces(look), 0, headHeight, 0)], 0, -0.215, -0.06),
-    ], residents).parent = root
+    const mat = (hex: string) => paint(`resident ${hex}`, hex)
+    const at = (hex: string, px: number, py: number, pz: number, w: number, h: number, d: number) => {
+      const mesh = geometry.box('resident part', px, py, pz, w, h, d, mat(hex))
+      mesh.parent = root
+      return mesh
+    }
+    at(charcoal, -0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
+    at(charcoal, 0.36, 0.33, -0.02, 0.1, 0.66, 0.66)
+    at('#3c4148', -0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    at('#3c4148', 0.16, 0.12, 0.34, 0.08, 0.22, 0.22)
+    at('#6d6a63', 0, 0.46, -0.1, 0.44, 0.08, 0.44)
+    at('#4b5f7d', 0, 0.54, -0.02, 0.44, 0.10, 0.42)
+    at('#4b5f7d', 0, 0.78, -0.24, 0.44, 0.46, 0.10)
+    at(jersey, 0, 0.76, 0.06, 0.42, 0.36, 0.26)
+    at('#f0c8a0', 0, 1.04, 0.1, 0.28, 0.28, 0.26)
+    at('#eceae2', 0, 1.16, 0.1, 0.3, 0.12, 0.28)
+    at('#f0c8a0', -0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
+    at('#f0c8a0', 0.32, 0.68, 0.0, 0.12, 0.38, 0.12)
     root.position.set(x, 0, z)
     root.rotation.y = yaw
     extra.push(...root.getChildMeshes() as Mesh[])
@@ -1730,16 +1843,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
   // A resident out for some sun in the square, waving.
   {
-    const look: PersonLook = { shirt: '#b76f8a', pants: '#5a4a63', skin: '#f0c8a0', hair: '#dcdcdc', style: 'bun' }
-    const waving = geometry.figure('resident part', [
-      ...legPieces(look), ...torsoPieces(look), ...movedPieces(headPieces(look), 0, headHeight, 0),
-      ...movedPieces(armPieces(look, 1, 2.35, -0.15), shoulder.x, shoulder.y, 0),
-      ...movedPieces(armPieces(look, -1, 0.3, 0.5), -shoulder.x, shoulder.y, 0),
-      // A walking stick with a curved handle.
-      { hex: '#7c5a3c', shape: loftData([[-0.33, 0.01, 0.16, 0.016], [-0.33, 0.76, 0.14, 0.016], [-0.33, 0.84, 0.11, 0.017], [-0.33, 0.83, 0.03, 0.018]], { sides: 8 }) },
-    ], residents)
-    waving.position.set(-66.6, 0, 27)
-    extra.push(waving)
+    const x = -66.6
+    const z = 27
+    block('#5a4a63', x, 0.34, z, 0.5, 0.68, 0.34)
+    block('#b76f8a', x, 0.92, z, 0.58, 0.62, 0.4)
+    block('#f0c8a0', x, 1.12, z, 0.16, 0.5, 0.16)
+    block('#f0c8a0', x, 1.44, z, 0.4, 0.42, 0.38)
+    block('#dcdcdc', x, 1.66, z, 0.44, 0.2, 0.42)
+    block('#dcdcdc', x - 0.05, 1.55, z - 0.24, 0.3, 0.3, 0.24)
+    meshBlock('#f0c8a0', x + 0.42, 1.12, z - 0.06, 0.16, 0.62, 0.16).rotation.z = -0.85
+    block('#f0c8a0', x - 0.4, 0.95, z, 0.16, 0.5, 0.16)
+    block('#7c5a3c', x - 0.46, 0.5, z + 0.06, 0.06, 1.0, 0.06)
+    block('#5a4a63', x, 0.08, z + 0.4, 0.34, 0.12, 0.3)
   }
 
   // --- The kite field ---
@@ -1750,8 +1865,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     block('#7fa862', x, 0.006, z, x1 - x0, 0.012, z1 - z0)
     block('#8fb872', x, 0.01, z, x1 - x0 - 0.4, 0.008, z1 - z0 - 0.4)
     for (let i = 0; i < 40; i++) {
-      put(flower(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], 0.2 + (i % 4) * 0.03, '#e5a341', 0, 0, 1.25), x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), i)
-      put(tuft(), x0 + 0.8 + ((i * 3.71 + 1.3) % (x1 - x0 - 1.6)), 0.01, z0 + 0.8 + ((i * i * 0.83 + i) % (z1 - z0 - 1.6)), i, 1.5)
+      block(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], x0 + 0.8 + ((i * i * 1.37 + i * 2.1) % (x1 - x0 - 1.6)), 0.1, z0 + 0.8 + ((i * 5.17) % (z1 - z0 - 1.6)), 0.16, 0.12, 0.16)
     }
   }
 
@@ -1774,12 +1888,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const pw = cityPlayground.x1 - cityPlayground.x0
     const pd = cityPlayground.z1 - cityPlayground.z0
 
-    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 96 }, scene)
+    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
     foundation.scaling.z = arenaRZ / arenaRX
     foundation.position.set(arenaX, -1.35, arenaZ)
     foundation.material = paint('arena foundation', '#8f8375')
     foundation.isPickable = false
-    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 96 }, scene)
+    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 48 }, scene)
     bowlFloor.scaling.z = floorRZ / floorRX
     bowlFloor.position.set(arenaX, -0.07, arenaZ)
     bowlFloor.material = paint('arena floor', '#05090f')
@@ -1795,27 +1909,18 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
 
-    // The stands run in unbroken curves, open where the race lines and the main gate pass
-    // through: east arrival gap, north departure gap and the south gate.
-    const stands: [number, number][] = []
-    for (let deg = 0; deg < 360; deg += 10) if (!arenaGap(deg)) {
-      const last = stands[stands.length - 1]
-      if (last && last[1] === deg) last[1] = deg + 10
-      else stands.push([deg, deg + 10])
-    }
-    const curve = (hex: string, rx: number, rz: number, y: number, deep: number, high: number, from: number, to: number, square = 9) => {
-      const n = Math.max(3, Math.round((to - from) / 2.5))
-      put([items.bar(hex, Array.from({ length: n + 1 }, (_, i) => { const th = (from + (to - from) * i / n) * Math.PI / 180; return [ellipseX(th, rx) - arenaX, y, ellipseZ(th, rz) - arenaZ, deep / 2, high / 2] }), { sides: 20, square, ends: 0.12 })], arenaX, 0, arenaZ)
-    }
-    // A low rim wall under a rounded coping, with a lamp every ten degrees.
-    for (const [from, to] of stands) {
-      curve('#6d675e', floorRX + 0.4, floorRZ + 0.4, 0.27, 0.26, 0.54, from - 4, to - 4)
-      curve(shade('#6d675e', 1.14), floorRX + 0.4, floorRZ + 0.4, 0.56, 0.36, 0.1, from - 4.4, to - 3.6, 3)
-      for (let deg = from; deg < to; deg += 10) {
-        const th = deg * Math.PI / 180, wx = ellipseX(th, floorRX + 0.4), wz = ellipseZ(th, floorRZ + 0.4)
-        put([items.spun('#3c4148', [[0, 0], [0.13, 0], [0.12, 0.05], [0.08, 0.08], [0, 0.08]], 0, 0, 0, 16)], wx, 0.6, wz)
-        shine([items.pebble('#ffe3a8', 0, 0.16, 0, 0.23, 0.22, 0.23, undefined, 12)], wx, 0.6, wz)
-      }
+    // Low rim wall with a glowing light on every segment (skipped where
+    // the race lines and the main gate pass through): east arrival gap,
+    // north departure gap and the south gate.
+    for (let seg = 0; seg < 36; seg++) {
+      const deg = seg * 10
+      if (arenaGap(deg)) continue
+      const th = (deg * Math.PI) / 180
+      const wx = ellipseX(th, floorRX + 0.4)
+      const wz = ellipseZ(th, floorRZ + 0.4)
+      const wall = meshBlock('#6d675e', wx, 0.3, wz, 1.4, 0.6, 0.3)
+      wall.rotation.y = ellipseYaw(th, floorRX + 0.4, floorRZ + 0.4)
+      block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
     }
 
     // Three concentric oval tier rings with gaps for the race lines and gate.
@@ -1824,10 +1929,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       { rx: floorRX + 1.6, rz: floorRZ + 1.6, h: 1.1 },
       { rx: floorRX + 2.4, rz: floorRZ + 2.4, h: 1.65 },
     ]
-    for (const { rx, rz, h } of tierRings) for (const [from, to] of stands) {
-      curve('#b8a888', rx, rz, h / 2 - 0.03, 0.8, h - 0.06, from + 0.4, to - 0.4)
-      // The seat overhangs its riser a little.
-      curve(shade('#b8a888', 1.08), rx, rz, h - 0.05, 0.92, 0.1, from, to, 4)
+    for (const { rx, rz, h } of tierRings) {
+      for (let seg = 0; seg < 36; seg++) {
+        const deg = seg * 10
+        if (arenaGap(deg)) continue
+        const th0 = (deg * Math.PI) / 180
+        const th1 = ((deg + 10) * Math.PI) / 180
+        const segLen = Math.hypot(
+          ellipseX(th1, rx) - ellipseX(th0, rx),
+          ellipseZ(th1, rz) - ellipseZ(th0, rz),
+        ) * 0.94
+        const thm = ((deg + 5) * Math.PI) / 180
+        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 0.86)
+        tier.rotation.y = ellipseYaw(thm, rx, rz)
+      }
     }
 
     // Crowd on the tiers, facing the bowl centre.
@@ -1848,33 +1963,44 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
       const top = roofY(i * 4)
-      put(build.column(0.15, top, '#8d9aa8', teal), cx, 0, cz)
+      block('#8d9aa8', cx, top / 2, cz, 0.3, top, 0.3)
+      block(teal, cx, top - 0.22, cz, 0.56, 0.32, 0.56)
     })
-    // The canopy, its front beam and its lamps each follow the curve in one piece.
-    const canopy = (hex: string, rx: number, rz: number, drop: number, high: number, deep: number, from = 0, to = 16) =>
-      items.bar(hex, Array.from({ length: Math.round((to - from) * 2) + 1 }, (_, k) => {
-        const i = from + k / 2, a = (120 + i * 7.5) * Math.PI / 180
-        return [ellipseX(a, rx), roofY(i) - drop, ellipseZ(a, rz), deep / 2, high / 2] as const
-      }), { sides: 20, square: 5, smooth: 1, ends: 0.25 })
-    put([canopy('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7), canopy(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)], 0, 0, 0, 0)
-    shine(Array.from({ length: 8 }, (_, n) => canopy('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, n * 2 + 0.1, n * 2 + 1.1)), 0, 0, 0)
+    for (let i = 0; i < 16; i++) {
+      const a = (120 + i * 7.5) * Math.PI / 180
+      const b = a + Math.PI / 24
+      const panel = (color: string, rx: number, rz: number, drop: number, h: number, depth: number, lamp = false) => {
+        const x = ellipseX(a, rx), z = ellipseZ(a, rz)
+        const dx = ellipseX(b, rx) - x, dz = ellipseZ(b, rz) - z
+        const dy = roofY(i + 1) - roofY(i)
+        const mesh = meshBlock(color, x + dx / 2, roofY(i) + dy / 2 - drop, z + dz / 2,
+          Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
+        mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
+      }
+      panel('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7)
+      panel(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)
+      if (i % 2 === 0) panel('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, true)
+    }
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
     for (const deg of [150, 210, 315]) {
       const th = (deg * Math.PI) / 180
       const lx = ellipseX(th, arenaRX + 2)
       const lz = ellipseZ(th, arenaRZ + 2)
-      put([items.spun('#6d675e', [[0, 0], [0.34, 0], [0.33, 0.1], [0.17, 0.26], [0.15, 0.6], [0.09, 7.9], [0, 8]], 0, 0, 0, 14)], lx, 0, lz)
+      block('#6d675e', lx, 4, lz, 0.24, 8, 0.24)
       const nx = -Math.cos(th) * (arenaRX + 2)
       const nz = -Math.sin(th) * (arenaRZ + 2)
       const nl = Math.hypot(nx, nz)
       const ux = nx / nl
       const uz = nz / nl
       const aim = Math.atan2(nx, nz)
-      const spots = [-0.58, -0.19, 0.2, 0.59]
-      put([build.panel('#3c4148', roundedRect(1.72, 0.78, 0.16, 4), 0, 0, 0, 0.2), items.bar('#6d675e', [[0, -0.5, -0.1, 0.07], [0, 0, -0.12, 0.05]], { sides: 8 }),
-        ...spots.map((x) => ({ hex: '#8d9aa8', shape: placed(ringData(0.17, 0.028, 20), x, 0, 0.11, [Math.PI / 2, 0, 0]) }))], lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
-      shine(spots.map((x) => items.pebble(lit, x, 0, 0.09, 0.32, 0.32, 0.12, undefined, 14)), lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
+      const head = meshBlock('#3c4148', lx + ux * 0.16, 8.1, lz + uz * 0.16, 1.7, 0.75, 0.24)
+      head.rotation.y = aim
+      for (let lamp = 0; lamp < 4; lamp++) {
+        const off = -0.58 + lamp * 0.39
+        const bulb = meshBlock(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
+        bulb.rotation.y = aim
+      }
     }
 
     // Main gate on the south side, square-on to the main street: a TRON
@@ -1909,13 +2035,6 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     const tronBox = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) =>
       tronPush(material, geometry.box(name, x, y, z, w, h, d, material))
-    // Beams and blocks of the frame have eased, continuous edges along their longest side.
-    const tronBar = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) => {
-      const up = h >= w, half = (up ? h : w) / 2
-      const mesh = tronPush(material, geometry.surface(name, [loftData(up ? [[0, -half, 0, w / 2, d / 2], [0, half, 0, w / 2, d / 2]] : [[-half, 0, 0, d / 2, h / 2], [half, 0, 0, d / 2, h / 2]], { sides: 24, square: 6, ends: Math.min(0.3, 0.05 / Math.min(w, h, d)) })], material))
-      mesh.position.set(x, y, z)
-      return mesh
-    }
     const gateHalf = 2.6
 
     // Dark glossy forecourt pad running from the planter corridor under the gate.
@@ -1937,22 +2056,24 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Angular white portal frame on each post, with cyan edge lights.
     for (const side of [-1, 1]) {
       const px = gateX + side * gateHalf
-      tronPush(tronDark, geometry.shaped('tron base', px, 0, gateZ, loftData([[0, 0, 0, 0.5, 0.5], [0, 0.2, 0, 0.49, 0.49], [0, 0.36, 0, 0.38, 0.38]], { sides: 28, square: 6, smooth: 1, ends: 0.12 }), tronDark))
-      tronBar('tron pillar', px, 2.15, gateZ, 0.56, 3.7, 0.56, tronWhite)
+      tronBox('tron base', px, 0.18, gateZ, 0.96, 0.36, 0.96, tronDark)
+      tronBox('tron pillar', px, 2.15, gateZ, 0.56, 3.7, 0.56, tronWhite)
       for (const face of [-1, 1]) {
-        tronBar('tron pillar light', px - side * 0.2, 2.1, gateZ + face * 0.295, 0.075, 3.5, 0.035, tronCyan)
+        tronBox('tron pillar light', px - side * 0.2, 2.1, gateZ + face * 0.295, 0.075, 3.5, 0.035, tronCyan)
       }
       // Inward-leaning white blade sweeping up to the apex.
-      const sweep = (r: number, deep: number, z = 0) => loftData([[side * gateHalf, 3.86, z, r * 1.15, deep], [side * gateHalf * 0.97, 4.35, z, r * 1.1, deep], [side * gateHalf * 0.8, 5.05, z, r, deep], [side * gateHalf * 0.45, 5.72, z, r * 0.9, deep], [side * 0.5, 6.02, z, r * 0.85, deep]], { sides: 14, square: 4, smooth: 4, ends: 0.1 })
-      tronPush(tronWhite, geometry.surface('tron arch blade', [sweep(0.15, 0.23)], tronWhite)).position.set(gateX, 0, gateZ)
-      // Its light runs along both faces of the sweep.
-      tronPush(tronCyan, geometry.surface('tron arch blade light', [sweep(0.03, 0.02, 0.24), sweep(0.03, 0.02, -0.24)], tronCyan)).position.set(gateX, 0, gateZ)
+      const blade = tronPush(tronWhite, geometry.box('tron arch blade', 0, 0, 0, 0.26, 2.95, 0.46, tronWhite))
+      blade.position.set(gateX + side * 1.575, 4.85, gateZ)
+      blade.rotation.z = side * 0.773
+      const bladeLight = tronPush(tronCyan, geometry.box('tron arch blade light', 0, 0, 0, 0.04, 2.6, 0.48, tronCyan))
+      bladeLight.position.set(gateX + side * 1.575 - side * 0.08, 4.85 - 0.078, gateZ)
+      bladeLight.rotation.z = side * 0.773
     }
-    tronBar('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
-    tronBar('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
+    tronBox('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
+    tronBox('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
     // White lintel with a cyan under-light, carrying the race banner on both faces.
-    tronBar('tron lintel', gateX, 4.44, gateZ, 6.0, 0.7, 0.46, tronWhite)
-    tronBar('tron lintel light', gateX, 4.02, gateZ, 4.9, 0.08, 0.48, tronCyan)
+    tronBox('tron lintel', gateX, 4.44, gateZ, 6.0, 0.7, 0.46, tronWhite)
+    tronBox('tron lintel light', gateX, 4.02, gateZ, 4.9, 0.08, 0.48, tronCyan)
     signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#8ef7ff', gateX, 4.44, gateZ - 0.245, 4.6, 0.6, Math.PI))
     signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#8ef7ff', gateX, 4.44, gateZ + 0.245, 4.6, 0.6, 0))
 
@@ -1960,10 +2081,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const side of [-1, 1]) {
       const kx = gateX + side * 3.15
       const kz = gateZ - 0.25
-      tronBar('tron kiosk post', kx - 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
-      tronBar('tron kiosk post', kx + 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
-      tronBar('tron kiosk bar', kx, 2.245, kz, 0.78, 0.11, 0.2, tronWhite)
-      tronBar('tron kiosk bar', kx, 0.055, kz, 0.78, 0.11, 0.2, tronWhite)
+      tronBox('tron kiosk post', kx - 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
+      tronBox('tron kiosk post', kx + 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
+      tronBox('tron kiosk bar', kx, 2.245, kz, 0.78, 0.11, 0.2, tronWhite)
+      tronBox('tron kiosk bar', kx, 0.055, kz, 0.78, 0.11, 0.2, tronWhite)
       tronBox('tron kiosk screen', kx, 1.15, kz - 0.06, 0.56, 2.02, 0.05, tronPortal)
     }
 
@@ -1984,9 +2105,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         wheel.rotation.x = Math.PI / 2
         tronPush(tronCyan, wheel)
       }
-      const shell = (material: StandardMaterial, rings: Parameters<typeof loftData>[0]) => tronPush(material, geometry.surface('tron cycle shell', [loftData(rings, { sides: 14, smooth: 4, ends: 0.8 })], material)).position.set(cx, 0, cz)
-      shell(tronCyan, [[-0.42, 0.6, 0, 0.07, 0.05], [0, 0.55, 0, 0.09, 0.06], [0.42, 0.6, 0, 0.07, 0.05]])
-      shell(tronWhite, [[-0.52, 0.84, 0, 0.05, 0.03], [-0.25, 0.9, 0, 0.09, 0.09], [0.08, 0.94, 0, 0.12, 0.15], [0.34, 0.86, 0, 0.09, 0.12], [0.52, 0.7, 0, 0.04, 0.05]])
+      tronBox('tron cycle body', cx, 0.62, cz, 0.66, 0.1, 0.16, tronCyan)
+      tronBox('tron cycle cowl', cx + 0.08, 0.86, cz, 0.46, 0.3, 0.2, tronWhite)
+      tronBox('tron cycle tail', cx - 0.34, 0.78, cz, 0.14, 0.2, 0.14, tronWhite)
     }
     for (const [material, parts] of tronBatches) {
       const merged = parts.length === 1 ? parts[0] : Mesh.MergeMeshes(parts, true, true)!
@@ -2001,49 +2122,71 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     {
       const bx = (cityProps.prizeBoard.x0 + cityProps.prizeBoard.x1) / 2
       const bz = (cityProps.prizeBoard.z0 + cityProps.prizeBoard.z1) / 2
-      for (const side of [-1, 1]) put(street.post('#6b4b32', 2.06, 0.075), bx + side * 1.1, 0, bz + 0.09)
-      put(build.noticeBoard(2.6, 1.3, '#8a5a3b', '#a97a52'), bx, 1.35, bz - 0.01, Math.PI)
+      for (const side of [-1, 1]) block('#6b4b32', bx + side * 1.1, 0.95, bz, 0.16, 1.9, 0.16)
+      block('#8a5a3b', bx, 1.35, bz, 2.6, 1.3, 0.1)
       signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz - 0.08, 2.4, 0.6, Math.PI))
-      put(street.boardRoof(2.9, 0.6, teal), bx, 2.1, bz)
+      block(teal, bx, 2.12, bz, 2.9, 0.12, 0.5)
     }
 
   }
 
   // --- Street furniture ---
   for (const { x, z } of cityProps.lamps) {
-    put(street.streetLamp(teal), x, 0, z)
-    shine(street.lampGlobe(lit), x, 0, z)
+    block(teal, x, 1.55, z, 0.14, 3.1, 0.14)
+    block(teal, x, 3.06, z, 0.14, 0.14, 0.9)
+    block(lit, x, 2.98, z + 0.44, 0.3, 0.3, 0.3, windows)
+    block('#8c6b51', x, 0.05, z, 0.36, 0.1, 0.36)
   }
   for (const bench of cityProps.benches) {
     const x = (bench.x0 + bench.x1) / 2
     const z = (bench.z0 + bench.z1) / 2
     const hx = (bench.x1 - bench.x0) / 2
-    put(street.parkBench(hx * 2), x, 0, z)
+    block('#a9704a', x, 0.42, z, hx * 2, 0.13, 0.62)
+    block('#a9704a', x, 0.78, z + 0.26, hx * 2, 0.44, 0.1)
+    for (const side of [-1, 1]) block('#5d4029', x + side * (hx - 0.16), 0.2, z, 0.14, 0.4, 0.5)
   }
   for (const planter of cityProps.planters) {
     const x = (planter.x0 + planter.x1) / 2
     const z = (planter.z0 + planter.z1) / 2
-    put(street.planter(planter.x1 - planter.x0, planter.z1 - planter.z0), x, 0, z)
+    block('#b06a4a', x, 0.24, z, planter.x1 - planter.x0, 0.48, planter.z1 - planter.z0)
+    block(leafDark, x, 0.56, z, (planter.x1 - planter.x0) * 0.8, 0.28, (planter.z1 - planter.z0) * 0.8)
+    block(leafLight, x, 0.74, z, (planter.x1 - planter.x0) * 0.55, 0.2, (planter.z1 - planter.z0) * 0.55)
   }
   // Bus shelter with a bench and a route board.
   {
     const b = cityProps.busStop
     const x = (b.x0 + b.x1) / 2
     const z = (b.z0 + b.z1) / 2
-    put(street.busShelter(teal), x + 0.25, 0, (b.z0 + b.z1) / 2 + 0.12)
+    block(teal, x, 1.32, b.z1, 2.5, 0.14, 0.16)
+    for (const side of [-1, 1]) block(teal, x + side * 1.2, 0.75, b.z1, 0.12, 1.5, 0.12)
+    block('#dfe8e4', x, 1.02, b.z0 + 0.1, 2.3, 1.1, 0.05)
+    block('#a9704a', x, 0.46, b.z0 + 0.5, 1.9, 0.1, 0.42)
   }
   // Parked scooter by the shops.
   {
     const s = cityProps.scooter
     const x = (s.x0 + s.x1) / 2
     const z = (s.z0 + s.z1) / 2
-    put(items.scooter(), x, 0, z)
+    for (const side of [-1, 1]) {
+      block('#2b2f33', x + side * 0.66, 0.28, z, 0.2, 0.56, 0.56)
+      block('#8e9499', x + side * 0.66, 0.28, z, 0.1, 0.34, 0.34)
+    }
+    block('#5c9a92', x, 0.5, z, 1.3, 0.34, 0.42)
+    block('#40484c', x, 0.72, z, 0.7, 0.12, 0.44)
+    block('#40484c', x - 0.62, 0.95, z, 0.1, 0.8, 0.1)
+    block('#40484c', x - 0.62, 1.36, z - 0.26, 0.1, 0.1, 0.52)
   }
-  put(items.hydrant(), cityProps.hydrant.x0 + 0.18, 0, cityProps.hydrant.z0 + 0.18)
+  block('#c6533f', cityProps.hydrant.x0 + 0.18, 0.28, cityProps.hydrant.z0 + 0.18, 0.26, 0.56, 0.26)
+  block('#e07a5f', cityProps.hydrant.x0 + 0.18, 0.6, cityProps.hydrant.z0 + 0.18, 0.34, 0.14, 0.34)
 
-  // Trees along the kerb and in the square, of three kinds.
-  const kinds = [roundTree(), slenderTree(), conifer()]
-  cityProps.trees.forEach((tree, i) => put(kinds[i % 5 === 4 ? 2 : i % 3 === 1 ? 1 : 0], tree.x, 0, tree.z, i * 1.7, tree.size))
+  // Voxel trees along the kerb and in the square, each a trunk plus three leaf tiers.
+  for (const tree of cityProps.trees) {
+    const s = tree.size
+    block('#6b4531', tree.x, 1.1 * s, tree.z, 0.3 * s, 2.2 * s, 0.3 * s, undefined, 'log')
+    block(leafDark, tree.x, 2.35 * s, tree.z, 2.0 * s, 0.6 * s, 2.0 * s)
+    block(leafMid, tree.x, 2.92 * s, tree.z, 1.65 * s, 0.66 * s, 1.65 * s)
+    block(leafLight, tree.x, 3.45 * s, tree.z, 1.0 * s, 0.5 * s, 1.0 * s)
+  }
 
   flush()
 

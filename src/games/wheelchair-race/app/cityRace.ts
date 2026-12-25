@@ -23,7 +23,6 @@ import {
 import type { TrackSample } from '../track/grandPrix'
 import type { makeGeometry } from '../../../geometry'
 import type { RaceSound } from '../../../audio'
-import { loftData } from '../../../roundShapes'
 import type { Appearance } from '../../../characterAppearance'
 import {
   createProceduralRaceModels,
@@ -447,19 +446,19 @@ export function createCityRace(host: CityRaceHost) {
       shoulder.parent = torso
       shoulder.position.set(side * 0.285, 0.32, 0)
       shoulders.push(shoulder)
-      const cap = geometry.ball('racer shoulder cap', -side * 0.02, 0, 0, 0.145, 0.135, 0.145, racerMat(look.jersey, 0.2), 12)
+      const cap = geometry.box('racer shoulder cap', -side * 0.03, 0.01, 0, 0.11, 0.11, 0.12, racerMat(look.jersey, 0.2))
       cap.parent = shoulder
-      const upper = geometry.shaped('racer upper arm', 0, 0, 0, loftData([[0, 0.01, 0, 0.066], [0, -0.1, 0, 0.056], [0, -0.21, 0, 0.056], [0, -0.225, 0, 0.05]], { sides: 12 }), racerMat(look.jersey, 0.2))
+      const upper = geometry.box('racer upper arm', 0, -0.115, 0, 0.095, 0.23, 0.105, racerMat(look.jersey, 0.2))
       upper.parent = shoulder
       sleeveMeshes.push(cap, upper)
       const elbow = new TransformNode('elbow', scene)
       elbow.parent = shoulder
       elbow.position.y = -0.23
       elbows.push(elbow)
-      const fore = geometry.shaped('racer forearm', 0, 0, 0, loftData([[0, 0.02, 0, 0.044], [0, -0.06, 0, 0.045], [0, -0.19, 0, 0.034]], { sides: 11 }), racerMat(look.skin))
+      const fore = geometry.box('racer forearm', 0, -0.11, 0, 0.08, 0.22, 0.085, racerMat(look.skin))
       fore.parent = elbow
       skinMeshes.push(fore)
-      const glove = geometry.shaped('racer glove', 0, 0, 0, loftData([[0, -0.165, 0, 0.047], [0, -0.195, 0, 0.041], [0, -0.23, 0.004, 0.05, 0.046], [0, -0.275, 0.012, 0.036, 0.03]], { sides: 12, smooth: 3 }), gloveMat)
+      const glove = geometry.box('racer glove', 0, -0.22, 0, 0.095, 0.085, 0.095, gloveMat)
       glove.parent = elbow
     }
 
@@ -576,10 +575,10 @@ export function createCityRace(host: CityRaceHost) {
       wBase.setEnabled(true)
       mountGhostLayer(racerTemplates.chairWheel, wBase)
     }
-    const gBody = geometry.shaped('ghost body', 0, 0.78, 0.04, loftData([[0, -0.21, 0, 0.15, 0.11], [0, 0, 0, 0.16, 0.115], [0, 0.14, 0, 0.19, 0.115], [0, 0.21, 0, 0.09, 0.08]], { sides: 16, smooth: 3 }), ghostMat)
+    const gBody = geometry.box('ghost body', 0, 0.78, 0.04, 0.38, 0.4, 0.24, ghostMat)
     gBody.parent = ghostRoot
     gBody.isPickable = false
-    const gHead = geometry.ball('ghost head', 0, 1.15, 0.06, 0.29, 0.31, 0.29, ghostMat, 14)
+    const gHead = geometry.box('ghost head', 0, 1.15, 0.06, 0.28, 0.28, 0.26, ghostMat)
     gHead.parent = ghostRoot
     gHead.isPickable = false
     const gId = buildGhostIdentifierMesh(scene, 'ghost', ghostNeonMat)
@@ -938,7 +937,7 @@ export function createCityRace(host: CityRaceHost) {
   {
     const splashMat = paint('uw splash', '#dff4ff', 0.35)
     for (let i = 0; i < 26; i++) {
-      const mesh = geometry.ball('uw splash drop', 0, -50, 0, 0.14, 0.14, 0.14, splashMat, 6)
+      const mesh = geometry.box('uw splash drop', 0, -50, 0, 0.13, 0.13, 0.13, splashMat)
       mesh.isPickable = false
       mesh.setEnabled(false)
       splashes.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1 })
@@ -998,7 +997,7 @@ export function createCityRace(host: CityRaceHost) {
   const raceFxMat = paint('race fx', '#ffffff', 0)
   raceFxMat.disableLighting = true
   raceFxMat.emissiveColor.copyFromFloats(1, 1, 1)
-  const raceFxPool = geometry.ball('race fx pool', 0, 0, 0, 1.15, 1.15, 1.15, raceFxMat, 6)
+  const raceFxPool = geometry.box('race fx pool', 0, 0, 0, 1, 1, 1, raceFxMat)
   raceFxPool.isPickable = false
   raceFxPool.alwaysSelectAsActiveMesh = true
   raceFxPool.thinInstanceSetBuffer('matrix', raceFxMatrices, 16, false)
@@ -2221,7 +2220,7 @@ export function createCityRace(host: CityRaceHost) {
     }
     const fishBudget = uwQuality === 0 ? uwFish.length : uwQuality === 1 ? 16 : uwQuality === 2 ? 8 : 0
     uwFish.forEach((fish, i) => {
-      const enabled = i < fishBudget && Math.hypot(fish.cx - playerPose.x, fish.cz - playerPose.z) < 45
+      const enabled = i < fishBudget
       fish.node.setEnabled(enabled)
       if (!enabled) return
       const angle = t * fish.speed + fish.phase

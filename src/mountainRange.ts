@@ -31,20 +31,24 @@ const shadedMoss = Color3.FromHexString('#426c50')
 const moss = Color3.FromHexString('#79a671')
 const crown = Color3.FromHexString('#ffd1a8')
 const mist = Color3.FromHexString('#bd8ca8')
-const plain = patternIndex('plain')
+const stonePattern = patternIndex('stone')
+const grassPattern = patternIndex('grass')
 const floor = -1.4
 const submergedCoast = -2.35
+
+// Match Babylon's box winding. Each entry describes one outside edge of a terrace.
+const edges = [[0, 1, 0, -1], [1, 2, 1, 0], [2, 3, 0, 1], [3, 0, -1, 0]] as const
 
 export function makeMountainBackdrop(scene: Scene, material: Material, name: string, landforms: readonly Landform[]) {
   const data = new VertexData()
   const positions: number[] = [], normals: number[] = [], indices: number[] = []
   const colors: number[] = [], uvs: number[] = [], uv2s: number[] = []
-  const tint = new Color3(), rockTint = new Color3()
+  const tint = new Color3()
 
   for (const [seed, { x, z, width, depth, height, turn, haze = 0 }] of landforms.entries()) {
-    const cell = haze > 0.45 ? 3.2 : 2.1
-    // Heights sit on the corners; the normals run on across them, so that slopes are rounded.
-    const columns = Math.ceil(width / cell) + 1, rows = Math.ceil(depth / cell) + 1
+    const cell = haze > 0.45 ? 2.7 : 1.65
+    const rise = haze > 0.45 ? 1.6 : 1.05
+    const columns = Math.ceil(width / cell), rows = Math.ceil(depth / cell)
     const elevations = new Float32Array(columns * rows)
     const treeline = new Float32Array(elevations.length)
     const cos = Math.cos(turn), sin = Math.sin(turn)
@@ -54,60 +58,78 @@ export function makeMountainBackdrop(scene: Scene, material: Material, name: str
 
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < columns; col++) {
-        const u = col / (columns - 1) * 2 - 1
-        const v = row / (rows - 1) * 2 - 1
+        const u = (col + 0.5) / columns * 2 - 1
+        const v = (row + 0.5) / rows * 2 - 1
         const a = u * cos - v * sin
         const b = u * sin + v * cos
-        const fold = Math.sin(a * 7 + b * 4 + phase) * 0.08
+        const fold = Math.sin(a * 9 + b * 5 + phase) * 0.09 + Math.sin(b * 15 - a * 4) * 0.035
         const coast = Math.hypot(a * 0.82, b * 1.06) + Math.sin(a * 11 - b * 8 + phase) * 0.045
         const skirt = Math.max(0, 1 - coast * 1.18)
         let rock = 0
         for (const [cx, cz, spread, run, peak] of crests) {
           const dx = a - cx, dz = b - cz + dx * 0.42 + fold
-          // A summit is a dome that runs out into long flanks; neighbours grow together.
-          const slope = Math.sqrt((dx / spread) ** 2 + (dz / run) ** 2 + 0.02) - 0.1414
-          const rise = peak * Math.max(0, 1 - slope) ** 1.18, near = Math.max(0, 0.12 - Math.abs(rock - rise)) / 0.12
-          rock = Math.max(rock, rise) + near * near * 0.03
+          const slope = Math.hypot(dx / spread, dz / run)
+          rock = Math.max(rock, peak * Math.pow(Math.max(0, 1 - slope), 0.92))
         }
-        const detail = Math.sin(a * 13 + b * 9) * Math.cos(b * 8 + phase) * 0.04
+        const detail = Math.sin(a * 24 + b * 18) * Math.cos(b * 13 + phase) * 0.035
         const taper = Math.max(0, Math.min(1, (1 - Math.max(Math.abs(u), Math.abs(v))) * 9))
         const elevation = height * Math.max(0, 0.25 * skirt + rock * 0.84 + detail * skirt) * taper
         const i = row * columns + col
-        elevations[i] = elevation
+        elevations[i] = Math.round(elevation / rise) * rise
         treeline[i] = height * (0.22 + fold * 0.72)
       }
     }
 
-    const at = (col: number, row: number) => elevations[Math.max(0, Math.min(rows - 1, row)) * columns + Math.max(0, Math.min(columns - 1, col))]
-    const start = positions.length / 3
-    for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
-      const i = row * columns + col, altitude = elevations[i]
-      const dry = altitude > -baseY * 0.5
-      let nx = (at(col - 1, row) - at(col + 1, row)) / (2 * cell), nz = (at(col, row - 1) - at(col, row + 1)) / (2 * cell)
-      const long = Math.hypot(nx, 1, nz)
-      nx /= long; nz /= long
-      const ny = 1 / long
-      // Grass gives way to rock over a band, not at a line.
-      const bare = Math.max(0, Math.min(1, (altitude - treeline[i]) / (height * 0.07) + 0.5))
-      const light = Math.max(0, Math.min(1, 0.12 + ny * 0.62 + nx * 0.24 - nz * 0.22))
-      Color3.LerpToRef(shadedMoss, moss, light, tint)
-      Color3.LerpToRef(stone, warmStone, light, rockTint)
-      if (altitude > height * 0.58) Color3.LerpToRef(rockTint, crown, Math.min(0.76, (altitude / height - 0.58) * 2.6), rockTint)
-      Color3.LerpToRef(tint, rockTint, bare, tint)
-      // A shallow marine layer softens the foot of each ridge, leaving summits crisp.
-      Color3.LerpToRef(tint, mist, haze + (1 - haze) * 0.28 * Math.max(0, 1 - altitude / 12), tint)
-      positions.push(x + (col - (columns - 1) / 2) * cell, dry ? baseY + altitude : submergedCoast, z + (row - (rows - 1) / 2) * cell)
-      normals.push(nx, ny, nz)
-      colors.push(tint.r, tint.g, tint.b, 1)
-      uvs.push(0, 0)
-      uv2s.push(plain, 0)
-    }
-    for (let row = 0; row < rows - 1; row++) for (let col = 0; col < columns - 1; col++) {
-      const a = start + row * columns + col, b = a + 1, c = b + columns, d = a + columns
-      if (Math.max(...[a, b, c, d].map((i) => positions[i * 3 + 1])) <= submergedCoast + 0.01) continue
-      // Babylon winds clockwise as seen from outside.
-      if (Math.abs(positions[a * 3 + 1] - positions[c * 3 + 1]) < Math.abs(positions[b * 3 + 1] - positions[d * 3 + 1])) indices.push(a, b, c, a, c, d)
-      else indices.push(a, b, d, b, c, d)
+    const sample = (col: number, row: number) =>
+      col < 0 || col >= columns || row < 0 || row >= rows ? 0 : elevations[row * columns + col]
+
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        const top = sample(col, row)
+        if (top <= -baseY) continue
+        const green = treeline[row * columns + col]
+        const x0 = x + (col - columns / 2) * cell
+        const z0 = z + (row - rows / 2) * cell
+        const corners = [[x0, z0], [x0 + cell, z0], [x0 + cell, z0 + cell], [x0, z0 + cell]]
+        const variation = Math.sin(col * 1.91 + row * 2.83 + phase) * 0.036
+        const recess = Math.max(sample(col - 1, row), sample(col, row - 1)) - top
+
+        function face(cornersAtHeight: readonly [number, number][], nx: number, ny: number, nz: number, altitude: number) {
+          const grassy = altitude < green
+          const light = ny ? 0.78 : 0.23 + nx * 0.24 - nz * 0.22
+          Color3.LerpToRef(grassy ? shadedMoss : stone, grassy ? moss : warmStone, light, tint)
+          if (!grassy && altitude > height * 0.69) {
+            Color3.LerpToRef(tint, crown, Math.min(0.76, (altitude / height - 0.68) * (ny ? 3.6 : 1.9)), tint)
+          }
+          const band = Math.sin(altitude * 0.8 + col * 0.13 - row * 0.22) * (grassy ? 0.025 : 0.075)
+          tint.scaleInPlace(1 + band + variation - (ny ? Math.max(0, Math.min(0.18, recess * 0.035)) : 0))
+          // A shallow marine layer softens the foot of each ridge, leaving summits crisp.
+          const lowMist = Math.max(0, 1 - altitude / 12)
+          Color3.LerpToRef(tint, mist, haze + (1 - haze) * 0.28 * lowMist, tint)
+          const start = positions.length / 3
+          for (const [corner, elevation] of cornersAtHeight) {
+            positions.push(corners[corner][0], baseY + elevation, corners[corner][1])
+            normals.push(nx, ny, nz)
+            colors.push(tint.r, tint.g, tint.b, 1)
+            uvs.push(0, 0)
+            uv2s.push(grassy ? grassPattern : stonePattern, 0)
+          }
+          indices.push(start, start + 1, start + 2, start, start + 2, start + 3)
+        }
+
+        face([[0, top], [1, top], [2, top], [3, top]], 0, 1, 0, top)
+        for (const [a, b, dx, dz] of edges) {
+          const neighbor = sample(col + dx, row + dz)
+          let base = neighbor <= -baseY ? submergedCoast - baseY : neighbor
+          while (base < top) {
+            // Split only exposed walls into bands. Buried faces never enter the mesh.
+            const nextBand = (Math.floor(base / (rise * 2) + 1e-6) + 1) * rise * 2
+            const end = Math.min(top, nextBand, base < green ? green : Infinity)
+            face([[a, base], [b, base], [b, end], [a, end]], dx, 0, dz, (base + end) / 2)
+            base = end
+          }
+        }
+      }
     }
   }
 

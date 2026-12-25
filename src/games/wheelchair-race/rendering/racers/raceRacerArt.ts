@@ -4,9 +4,9 @@ import type { StandardMaterial } from '@babylonjs/core/Materials/standardMateria
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import type { Scene } from '@babylonjs/core/scene'
 import type { Appearance } from '../../../../characterAppearance'
-import { bendRound, softBoxData, type Bend } from '../../../../softShapes'
 import type { RacerModelKey } from './raceModels'
 
 export type HeadgearKey = Extract<
@@ -206,9 +206,7 @@ function shadeHex(hex: string, factor: number): string {
   return Color3.FromHexString(hex).scale(factor).toHexString()
 }
 
-const shapesOf = (boxes: readonly BoxSpec[]) => boxes.map(([x, y, z, w, h, d]) => [x, y, z, w, h, d] as const)
-
-function buildBakedMesh(scene: Scene, name: string, boxes: readonly BoxSpec[], material: StandardMaterial, bend?: Bend): Mesh {
+function buildBakedMesh(scene: Scene, name: string, boxes: readonly BoxSpec[], material: StandardMaterial): Mesh {
   const positions: number[] = []
   const normals: number[] = []
   const colors: number[] = []
@@ -216,15 +214,24 @@ function buildBakedMesh(scene: Scene, name: string, boxes: readonly BoxSpec[], m
 
   for (let b = 0; b < boxes.length; b++) {
     const [x, y, z, w, h, d, hex] = boxes[b]
+    const tmp = CreateBox(`${name}_p${b}`, { width: w, height: h, depth: d }, scene)
+    tmp.position.set(x, y, z)
+    tmp.computeWorldMatrix(true)
+    tmp.bakeCurrentTransformIntoVertices()
+    const pos = tmp.getVerticesData('position')
+    const norm = tmp.getVerticesData('normal')
+    const idx = tmp.getIndices()
     const c = Color3.FromHexString(hex)
-    const shape = softBoxData([x, y, z, w, h, d], bend)
-    const base = positions.length / 3
-    for (let i = 0; i < shape.positions.length; i += 3) {
-      positions.push(shape.positions[i], shape.positions[i + 1], shape.positions[i + 2])
-      normals.push(shape.normals[i], shape.normals[i + 1], shape.normals[i + 2])
-      colors.push(c.r, c.g, c.b, 1)
+    if (pos && norm && idx) {
+      const base = positions.length / 3
+      for (let i = 0; i < pos.length; i += 3) {
+        positions.push(pos[i], pos[i + 1], pos[i + 2])
+        normals.push(norm[i], norm[i + 1], norm[i + 2])
+        colors.push(c.r, c.g, c.b, 1)
+      }
+      for (let i = 0; i < idx.length; i++) indices.push(base + idx[i])
     }
-    for (const index of shape.indices) indices.push(base + index)
+    tmp.dispose()
   }
 
   const out = new Mesh(name, scene)
@@ -281,7 +288,7 @@ export function buildRacerCharacterMeshes(
       }
     }
   }
-  const torsoMesh = buildBakedMesh(scene, `racer_${id}_torso`, torsoBoxes, sharedMat, bendRound(shapesOf(torsoBoxes), 'column', 3))
+  const torsoMesh = buildBakedMesh(scene, `racer_${id}_torso`, torsoBoxes, sharedMat)
 
   // 2) Expressive head + face + styled hair (faces +Z forward)
   const headBoxes: BoxSpec[] = [
@@ -355,7 +362,7 @@ export function buildRacerCharacterMeshes(
     )
   }
 
-  const headMesh = buildBakedMesh(scene, `racer_${id}_head`, headBoxes, sharedMat, bendRound(shapesOf(headBoxes), 'ball', 2.6))
+  const headMesh = buildBakedMesh(scene, `racer_${id}_head`, headBoxes, sharedMat)
 
   // 3) Seated legs + sneakers resting cleanly on the racing footrest
   const legBoxes: BoxSpec[] = []

@@ -1,4 +1,3 @@
-import { flatWorld } from './flatTone'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight'
@@ -16,7 +15,6 @@ export function mountCharacterPreview(canvas: HTMLCanvasElement) {
   if (!Engine.isSupported) throw new Error('WebGL unavailable')
   const engine = new Engine(canvas, true, { alpha: true, premultipliedAlpha: false, stencil: true }, false)
   try {
-    flatWorld()
     const scene = new Scene(engine)
     scene.useRightHandedSystem = true
     scene.clearColor = new Color4(0, 0, 0, 0)

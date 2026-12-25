@@ -11,9 +11,9 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import type { Scene } from '@babylonjs/core/scene'
 import { cells as specCells } from '../../../../assets/race/kart-items.json'
-import kartItemsUrl from '../../../../assets/race/soft/kart-items.glb?url'
+import kartItemsUrl from '../../../../assets/race/kart-items.glb?url'
 import { cells as racerSpecCells } from '../../../../assets/race/kart-racers.json'
-import kartRacersUrl from '../../../../assets/race/soft/kart-racers.glb?url'
+import kartRacersUrl from '../../../../assets/race/kart-racers.glb?url'
 import { loadGlb } from '../../../../loadGlb'
 
 export const KART_MODEL_CELLS = [
@@ -342,8 +342,7 @@ export async function loadRaceModels(
           bucket.normals.push(norm[vi * 3], norm[vi * 3 + 1], norm[vi * 3 + 2])
           bucket.colors.push(colRgb.r, colRgb.g, colRgb.b, 1)
         }
-        // A file winds its faces the other way round from meshes made here.
-        bucket.indices.push(base, base + 2, base + 1)
+        bucket.indices.push(base, base + 1, base + 2)
       }
     }
 
@@ -423,8 +422,7 @@ export async function loadRacerModels(
           bucket.normals.push(norm[vi * 3], norm[vi * 3 + 1], norm[vi * 3 + 2])
           if (!isTeam) bucket.colors.push(colRgb.r, colRgb.g, colRgb.b, 1)
         }
-        // A file winds its faces the other way round from meshes made here.
-        bucket.indices.push(base, base + 2, base + 1)
+        bucket.indices.push(base, base + 1, base + 2)
       }
     }
 

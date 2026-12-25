@@ -131,6 +131,26 @@ describe('Angler v7 catch pose (pose 5 v2)', () => {
     }
   })
 
+  it('uses crispEdges L-arm behind body, front arm at x=242, no loose finger rect, and happy ^ eye', async () => {
+    const empty = await readFile(new URL('../../../assets/fishing/voxel/angler-v7-catch-empty.svg', import.meta.url), 'utf8')
+    const fallback = await readFile(new URL('../../../assets/fishing/voxel/angler-v7-6-0.svg', import.meta.url), 'utf8')
+    const front = await readFile(new URL('../../../assets/fishing/voxel/angler-v7-6-1.svg', import.meta.url), 'utf8')
+    for (const svg of [empty, fallback]) {
+      expect(svg).toContain('id="arm-lift"')
+      expect(svg).toContain('M224 90H219L209 80H203V86H209L218 98H224Z')
+      expect(svg).not.toContain('linejoin="bevel"')
+      expect(svg).not.toContain('M196 72h3v4h-3z')
+      expect(svg).toContain('fill="#167078"')
+      expect(svg).toContain('M244 79')
+      expect(svg).toContain('#f57968')
+    }
+    expect(empty).not.toContain('fill="#82e5cf"')
+    expect(fallback).toContain('fill="#82e5cf"')
+    expect(front).toContain('x="242" y="94" width="14" height="9"')
+    expect(front).toContain('x="260" y="89" width="9" height="9"')
+    expect(front).not.toContain('M222 91')
+  })
+
   it('keeps rod summary outside .catch-rod-locked and restores 640:520 left-aligned landscape grid', async () => {
     const tsx = await readFile(new URL('../ui/SunsetCatch.tsx', import.meta.url), 'utf8')
     const css = await readFile(new URL('../ui/fishing.css', import.meta.url), 'utf8')

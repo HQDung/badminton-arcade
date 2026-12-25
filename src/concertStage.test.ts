@@ -333,7 +333,7 @@ describe('concert asset pair', () => {
       },
     })
     await expect(handle.ready).resolves.toEqual({ stage: false, singer: false })
-    expect(scene.meshes.length).toBe(baselineMeshes + 36)
+    expect(scene.meshes.length).toBe(baselineMeshes + 46)
     handle.dispose()
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(scene.meshes.length).toBe(baselineMeshes)

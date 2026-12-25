@@ -1,7 +1,6 @@
 import { paintHarbour } from '../rendering/fx/voxelCatch.hot'
 import { pondRun } from '../gameplay/fishing'
 import { expect, it } from 'vitest'
-import { pen } from './pen'
 import { paintShoreSky, shoreArtScale, shoreProjectedX, shoreProjectedY, zoomShore } from '../rendering/art/fishingArt.hot'
 it('preserves existing landscape/short portrait projection and caps tall shore art at the waterline', () => {
   for (const scale of [.65, 1, 1.95, 3.2]) {
@@ -56,7 +55,7 @@ it('fills the exposed tall shore sky through the atlas top with twilight shades'
 it('keeps the pier cat visible and its feet anchored to the capped shore scale', () => {
   for (const scale of [.65, 1.95, 3.2]) {
     const translations: number[][] = [], scales: number[][] = []
-    const ctx = pen({ translate(...args: number[]) { translations.push(args) }, scale(...args: number[]) { scales.push(args) } })
+    const ctx = { fillStyle: '', fillRect() {}, save() {}, restore() {}, translate(...args: number[]) { translations.push(args) }, scale(...args: number[]) { scales.push(args) } } as unknown as CanvasRenderingContext2D
     paintHarbour(ctx, pondRun(42, { motor: false, album: 0 }, 30), 0, scale, 110, 136 * scale, -100, true)
     expect(scales[0][0]).toBeGreaterThan(0)
     expect(translations[0][1]).toBeCloseTo(136 * scale - 16 * shoreArtScale(scale))

@@ -3,8 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from '../../../geometry'
 import { makeCity } from '../../../city'
-import type { Piece } from '../../../peopleShapes'
-import { ARENA, pointAt, rollAt, trackLength } from '../track/grandPrix'
+import { pointAt, rollAt, trackLength } from '../track/grandPrix'
 import { trackSigns } from '../track/raceNeonTrack'
 import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
 import { pushPose, samplePush } from '../rendering/racers/raceView.hot'
@@ -58,12 +57,11 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
   try {
     const geometry = makeGeometry(scene)
     const material = geometry.paint('test', '#ffffff')
-    const pieces: Piece[] = [], placed: { hexes: string[]; x: number; y: number; z: number }[] = []
     const city = makeCity(scene, geometry, (color, x, y, z, w, h, d, into) => {
       const mesh = geometry.box(color, x, y, z, w, h, d, material)
       into?.push(mesh)
       return mesh
-    }, undefined, undefined, (parts, x, y, z) => { pieces.push(...parts); placed.push({ hexes: parts.map(({ hex }) => hex), x, y, z }) })
+    })
     expect(city.coinMeshes).toHaveLength(50)
     expect(new Set(city.coinMeshes.map(m => m.geometry)).size).toBe(1)
     expect(city.coinMeshes[0].getTotalVertices()).toBeGreaterThan(24)
@@ -73,23 +71,21 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     const vertices = lane.getVerticesData('position')!
     const highest = Math.max(...vertices.filter((_, i) => i % 3 === 1))
     expect(normals.some((n, i) => i % 3 === 1 && n > 0.9 && vertices[i] === highest)).toBe(true)
-    // The canopy is one piece that follows the curve: its colour is found at every step of its arc.
-    const roofAt = new Set<number>()
-    for (const { shape: { positions } } of pieces.filter(({ hex }) => hex === '#9fc6bd')) for (let i = 0; i < positions.length; i += 3) {
-      if (positions[i + 1] < 5) continue
-      const angle = Math.atan2((positions[i + 2] - ARENA.z) / ARENA.foundationRz, (positions[i] - ARENA.x) / ARENA.foundationRx) * 180 / Math.PI
-      roofAt.add(Math.round(((angle + 360) % 360 - 120) / 7.5))
+    const roof = scene.meshes.filter(m => m.name === '#9fc6bd' && m.position.y > 5)
+    expect(roof).toHaveLength(16)
+    for (const [i, panel] of roof.entries()) {
+      panel.computeWorldMatrix(true)
+      if (i) expect(panel.intersectsMesh(roof[i - 1], true)).toBe(true)
     }
-    for (let i = 0; i <= 16; i++) expect(roofAt.has(i), `canopy at bay ${i}`).toBe(true)
-    const ruins = placed.filter((thing) => thing.hexes.includes('#8fa3a8') && thing.y < -2)
+    const ruins = scene.meshes.filter(m => m.name === '#8fa3a8' && m.position.y < -2)
     expect(ruins.length).toBeGreaterThan(10)
     for (let s = 550; s < 722; s += 0.5) {
       const p = pointAt(s)
-      expect(ruins.every(({ x, z }) => Math.hypot(x - p.x, z - p.z) > 4)).toBe(true)
+      expect(ruins.every(m => Math.hypot(m.position.x - p.x, m.position.z - p.z) > 4)).toBe(true)
     }
-    const gate = placed.filter(({ hexes }) => hexes.includes('#26343a'))
+    const gate = scene.meshes.filter(m => m.name === '#26343a' && m.position.y > 4.8)
     const seam = pointAt(0)
-    expect(gate.some(({ x, z }) => Math.hypot(x - seam.x, z - seam.z) < 0.01)).toBe(true)
+    expect(gate.some(m => Math.hypot(m.position.x - seam.x, m.position.z - seam.z) < 0.01)).toBe(true)
     for (const racer of city.racers) {
       expect(racer.getChildTransformNodes().filter(n => n.name === 'elbow')).toHaveLength(2)
       expect(racer.getChildMeshes().filter(n => n.name === 'push rim')).toHaveLength(2)
@@ -148,7 +144,7 @@ it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon C
       const mesh = geometry.box(color, x, y, z, w, h, d, material)
       into?.push(mesh)
       return mesh
-    }, undefined, undefined, undefined, true)
+    }, undefined, undefined, true)
     expect(city.coinMeshes).toHaveLength(50)
     expect(new Set(city.coinMeshes.map((m) => m.geometry)).size).toBe(1)
     expect(city.coinMeshes[0].getTotalVertices()).toBeGreaterThan(24)
