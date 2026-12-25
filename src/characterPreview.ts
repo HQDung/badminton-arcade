@@ -15,6 +15,8 @@ import { loadTun } from './tunModel'
 export function mountCharacterPreview(canvas: HTMLCanvasElement) {
   if (!Engine.isSupported) throw new Error('WebGL unavailable')
   const engine = new Engine(canvas, true, { alpha: true, premultipliedAlpha: false, stencil: true }, false)
+  // One figure on an empty stage: drawn at the screen's own sharpness, so its edges show no pixels.
+  engine.setHardwareScalingLevel(1 / Math.min(2, Math.max(1, window.devicePixelRatio || 1)))
   try {
     flatWorld()
     const scene = new Scene(engine)

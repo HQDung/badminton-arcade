@@ -18,7 +18,7 @@ function outward(shape: Shape, a: number, b: number, c: number) {
 const empty = (): Shape => ({ positions: [], normals: [], uvs: [], indices: [] })
 
 /** How much of a corner is worn off a square of this half width. */
-export const wornBy = (half: number) => Math.min(half * 0.3, 0.02 + half * 0.1)
+export const wornBy = (half: number) => Math.min(half * 0.42, 0.032 + half * 0.16)
 /** How far a square of these half widths reaches at an angle from its middle: 0 is +z, a quarter turn is +x. */
 export function reachOf(wide: number, deep: number, angle: number) {
   const s = Math.abs(Math.sin(angle)), c = Math.abs(Math.cos(angle)), k = wornBy(Math.min(wide, deep)), flat = Math.min(wide / Math.max(s, 1e-9), deep / Math.max(c, 1e-9))
@@ -44,12 +44,12 @@ function squared(wide: number, deep: number, turns: number, cut = wornBy(Math.mi
 }
 /** Whether the shape is made for the wide world, where the eye counts no corners. */
 const far = () => worldSides(0.01, 99) < 99
-/** A corner seen from near is worn in three small steps, elsewhere it is one cut. */
-const turnsFor = (half: number) => far() || half < 0.05 ? 1 : 3
+/** A corner seen from near is a round of two or three steps, elsewhere it is one cut. */
+const turnsFor = (half: number) => far() ? 1 : half < 0.05 ? 2 : 3
 
-/** Gives each plane one tone: faces share a corner's normal only while they turn by less than 33 degrees. */
-export function crisp({ positions: p, indices }: { positions: readonly number[]; indices: readonly number[] }, wind: 1 | -1 = -1): Shape {
-  const least = 0.84, faces: number[][] = [], around = new Map<string, number[]>(), keys: string[] = []
+/** Gives each plane one tone: faces share a corner's normal only while they turn by less than 53 degrees, so a round edge shows no steps. */
+export function crisp({ positions: p, indices, normals: own }: { positions: readonly number[]; indices: readonly number[]; /** The true normals, where they are known. */ normals?: readonly number[] }, wind: 1 | -1 = -1): Shape {
+  const least = 0.6, faces: number[][] = [], around = new Map<string, number[]>(), keys: string[] = []
   const key = (i: number) => keys[i] ??= `${Math.round(p[i * 3] * 2e4)},${Math.round(p[i * 3 + 1] * 2e4)},${Math.round(p[i * 3 + 2] * 2e4)}`
   for (let f = 0; f < indices.length; f += 3) {
     const [a, b, c] = [indices[f] * 3, indices[f + 1] * 3, indices[f + 2] * 3]
@@ -65,7 +65,7 @@ export function crisp({ positions: p, indices }: { positions: readonly number[];
     for (let q = 0; q < 3; q++) {
       const i = indices[f + q], s = [0, 0, 0]
       for (const o of around.get(key(i))!) { const r = faces[o]; if (r[3] > 1e-12 && (r[0] * m[0] + r[1] * m[1] + r[2] * m[2]) / r[3] / m[3] > least) for (let k = 0; k < 3; k++) s[k] += r[k] }
-      const long = Math.hypot(s[0], s[1], s[2]) || 1, n = s.map((v) => v / long), id = `${key(i)}|${n.map((v) => Math.round(v * 250)).join()}`
+      const long = Math.hypot(s[0], s[1], s[2]) || 1, even = s.map((v) => v / long), n = own && own[i * 3] * even[0] + own[i * 3 + 1] * even[1] + own[i * 3 + 2] * even[2] > 0.8 ? [own[i * 3], own[i * 3 + 1], own[i * 3 + 2]] : even, id = `${key(i)}|${n.map((v) => Math.round(v * 250)).join()}`
       let at = made.get(id)
       if (at === undefined) {
         made.set(id, at = out.positions.length / 3)
@@ -110,7 +110,8 @@ export function turnedData(profile: readonly (readonly [number, number])[], _sid
 export function eggData(width: number, height: number, depth: number, _sides?: number): Shape {
   const [w, h, d] = [width / 2, height / 2, depth / 2], least = Math.min(w, h, d), turns = turnsFor(Math.min(w, d))
   const cut = least * 0.36, drop = Math.min(h * 0.6, least * 0.42)
-  const rows = [[-h, cut], [drop - h, 0], [h - drop * 0.9, 0], [h, cut * 1.1]] as const
+  const round = far() ? [0, 1] : least < 0.05 ? [0, 0.5, 1] : [0, 0.33, 0.67, 1], turn = (t: number) => [1 - Math.sin(t * Math.PI / 2), 1 - Math.cos(t * Math.PI / 2)]
+  const rows = [...round.map((t) => [drop * turn(t)[1] - h, cut * turn(t)[0]]), ...round.map((t) => [h - drop * 0.9 * turn(1 - t)[1], cut * 1.1 * turn(1 - t)[0]])]
   const rings = rows.map(([y, k]) => squared(w - k, d - k, turns).map(([x, z]) => [x, y, z] as const))
   const shape = skinned(rings, (j, i) => [rings[j][i][0], 0, rings[j][i][2]])
   lids(shape, rings[0].length, rings.length)
@@ -127,7 +128,7 @@ function lids(shape: Shape, n: number, count: number, low: readonly number[] = [
 
 /** A hoop lying flat round the y axis: a square bar bent round four cut corners. */
 export function ringData(radius: number, thick: number, _sides?: number, _around?: number): Shape {
-  const loop = squared(radius, radius, far() || radius < 0.1 ? 1 : 2, radius * 0.42)
+  const loop = squared(radius, radius, far() ? 1 : radius < 0.1 ? 3 : 4, radius * 0.5)
   const rings = loop.map(([x, z], i) => {
     const long = Math.hypot(x, z), a = loop[(i + loop.length - 1) % loop.length], b = loop[(i + 1) % loop.length]
     // The bar keeps its width in the bends.
@@ -167,13 +168,16 @@ export function loftData(rings: readonly Ring[], { smooth = 2, ends = 0.8 }: Lof
   const [low, high] = typeof ends === 'number' ? [ends, ends] : ends
   const start = way(0), stop = way(line.length - 1)
   const cap = (q: number[], dir: number[], swell: number) => {
-    const least = Math.min(q[3], q[4]), out = least * swell * 0.6, back = least * 0.3 * Math.min(1, swell)
-    return { at: q.slice(0, 3).map((v, k) => v + dir[k] * out), wide: q[3] - back, deep: q[4] - back }
+    const least = Math.min(q[3], q[4]), out = least * swell * 0.6, back = least * 0.45 * Math.min(1, swell)
+    return (far() ? [1] : [0.4, 0.75, 1]).map((t) => {
+      const drop = back * (1 - Math.sqrt(1 - t * t * 0.96)) / 0.8, on = out * t
+      return { at: q.slice(0, 3).map((v, k) => v + dir[k] * on), wide: q[3] - drop, deep: q[4] - drop }
+    })
   }
   const steps = [
-    ...(low > 0 ? [{ ...cap(line[0], start.map((v) => -v), low), dir: start }] : []),
+    ...(low > 0 ? cap(line[0], start.map((v) => -v), low).reverse().map((q) => ({ ...q, dir: start })) : []),
     ...line.map((q, i) => ({ at: q.slice(0, 3), wide: q[3], deep: q[4], dir: way(i) })),
-    ...(high > 0 ? [{ ...cap(line[line.length - 1], stop, high), dir: stop }] : []),
+    ...(high > 0 ? cap(line[line.length - 1], stop, high).map((q) => ({ ...q, dir: stop })) : []),
   ]
   let side = Math.abs(start[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0]
   const middles: number[][] = []
@@ -191,13 +195,13 @@ export function loftData(rings: readonly Ring[], { smooth = 2, ends = 0.8 }: Lof
 
 /** A block that fills a box w by h by d with its rims worn: a body, a head or a bag in a figure made of few parts. */
 export const lumpData = (w: number, h: number, d: number): Shape => {
-  const k = Math.min(w, h, d) * 0.12
-  return loftData([[0, -h / 2, 0, w / 2 - k, d / 2 - k], [0, k - h / 2, 0, w / 2, d / 2], [0, h / 2 - k, 0, w / 2, d / 2], [0, h / 2, 0, w / 2 - k, d / 2 - k]], { ends: 0 })
+  const k = Math.min(w, h, d) * 0.18, arc = [0, 0.33, 0.67, 1].map((t) => [k * (1 - Math.sin(t * Math.PI / 2)), k * (1 - Math.cos(t * Math.PI / 2))])
+  return loftData([...arc.map(([inset, up]): Ring => [0, up - h / 2, 0, w / 2 - inset, d / 2 - inset]), ...[...arc].reverse().map(([inset, up]): Ring => [0, h / 2 - up, 0, w / 2 - inset, d / 2 - inset])], { ends: 0, smooth: 0 })
 }
 type Spot = readonly [number, number]
 // Outlines for `cutData`, all counter-clockwise round the middle.
 export const roundedRect = (w: number, h: number, r: number, _turns?: number): Spot[] => {
-  const turns = 1, k = Math.min(r, Math.min(w, h) * 0.2)
+  const turns = far() ? 1 : 4, k = Math.min(r * 1.6, Math.min(w, h) * 0.36)
   return [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([x, y], q) => Array.from({ length: turns + 1 }, (_, i): Spot => {
     const a = (q + i / turns) * Math.PI / 2
     return [x * (w / 2 - k) + Math.cos(a) * k, y * (h / 2 - k) + Math.sin(a) * k]

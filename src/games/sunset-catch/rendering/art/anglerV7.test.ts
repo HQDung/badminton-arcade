@@ -87,8 +87,8 @@ it('holds the rod with both hands in a pull, and always at the grip', async () =
   for (const pose of [1, 2, 3, 4, 5, 6]) {
     const arm = await picture(`${pose}-1`)
     // The square fist is 8.4 wide about x 264, its upper edge 4 above the palm.
-    expect(arm).toMatch(/d="M259\.8 (?:90\.7|91\.1)\d* Q259\.8 (?:89|89\.4) /)
-    expect(arm.includes('d="M252.8 90.1 ')).toBe(pose === 2 || pose === 3)
+    expect(arm).toMatch(/d="M259\.8 (?:91\.8|92\.2)\d* Q259\.8 (?:89|89\.4) /)
+    expect(arm.includes('d="M252.8 91.29 ')).toBe(pose === 2 || pose === 3)
     expect(await picture(`${pose}-2`)).toContain('cx="264" cy="99"')
   }
 })

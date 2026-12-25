@@ -5,7 +5,7 @@ import type { Appearance } from './characterAppearance'
 import { shade, type Piece } from './peopleShapes'
 import { placed, type Ring } from './roundShapes'
 import { sheetData } from './sceneryShapes'
-import { bar as tube, crisp, depthAt, eggData, loftData, lumpData, pebble as egg, reachOf, ringData, spun as turned } from './squareShapes'
+import { bar as tube, crisp, cutData, depthAt, eggData, loftData, lumpData, pebble as egg, reachOf, ringData, roundedRect, spun as turned } from './squareShapes'
 
 type Section = readonly [y: number, wide: number, deep: number, z: number]
 type Body = readonly Section[]
@@ -50,11 +50,11 @@ const wrap = (hex: string, body: Body, a0: number, a1: number, y0: number, y1: n
   sheet(hex, (u, v) => round(body, a1 + (a0 - a1) * u, y0 + (y1 - y0) * v, lift), Math.max(2, Math.ceil(Math.abs(a1 - a0) / 0.22)), Math.max(1, Math.ceil((y1 - y0) / 0.035)), thick)
 /** A cord, a zip or a lip that follows a body. */
 const cord = (hex: string, body: Body, points: readonly (readonly [x: number, y: number])[], r: number, lift = 0.003, back = false, ends = 0.8): Piece =>
-  tube(hex, points.map(([x, y]): Ring => [...on(body, x, y, lift, back), r]), { ends })
-/** A button, an eye or a cheek: a small flat block that faces outward. */
+  tube(hex, points.map(([x, y]): Ring => [...on(body, x, y, lift, back), r]), { ends, ...(body === headForm && { smooth: 6 }) })
+/** A button, an eye or a cheek: a small flat plate with round corners that faces outward. */
 const dab = (hex: string, body: Body, x: number, y: number, w: number, h: number, d: number, lift = 0, _sides = 12, roll = 0): Piece => {
   const [px, py, pz] = on(body, x, y, lift), [, wide, deep] = section(body, y), turn = Math.atan2(depthAt(wide, deep, x - Math.sign(x) * 0.005) - depthAt(wide, deep, x + Math.sign(x) * 0.005), 0.01) * Math.sign(x)
-  return { hex, shape: placed(placed(lumpData(w, h, d), 0, 0, 0, [0, 0, roll]), px, py, pz, [0, -turn, 0]) }
+  return { hex, shape: placed(placed(placed(cutData(roundedRect(w, h, Math.min(w, h)), d, d * 0.3), 0, 0, 0, [0, Math.PI, 0]), 0, 0, 0, [0, 0, roll]), px, py, pz, [0, -turn, 0]) }
 }
 /** Cloth that hangs and flares in folds, closed all round. */
 const flare = (hex: string, top: readonly [y: number, wide: number, deep: number], low: readonly [y: number, wide: number, deep: number], folds: number, deepFold: number, lift = 0): Piece =>

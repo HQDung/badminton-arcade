@@ -3,15 +3,15 @@
 // +z, except Zinnia's head, which faces -z like the player's own rig.
 import { pack } from './pack.mjs'
 import { meshesWith, mirror, patch, slab, turnedBy } from './shapes.mjs'
-import { blend, block, caps, cut, grow, planes, solid } from '../square-solid.mjs'
+import { blend, block, caps, cut, grow, planes, plate, solid } from '../square-solid.mjs'
 
 const box = (r) => [[-r, -r, -r], [r, r, r]]
 const part = (material, f, r = 0.32, cell = 0.0125, slack = 0.0016, at = [0, 0, 0]) => ({ material, f, lo: box(r)[0].map((v, i) => v + at[i]), hi: box(r)[1].map((v, i) => v + at[i]), cell, slack })
 /** Upright square eyes with a light in the corner, flat on a face whose front is at z. */
 const eyes = (x, y, z, r = 0.025, front = 1) => [
-  part('ink', mirror(block([x, y, z * front], [r * 2.2, r * 3.4, 0.016], { worn: 0.16 })), r * 2.6, r / 3, r * 0.05, [0, y, z * front]),
-  part('gleam', mirror(block([x + r * 0.34, y + r * 0.8, (z + 0.0085) * front], [r * 0.7, r * 0.95, 0.006], { worn: 0.1 })), r * 1.2, r / 6, r * 0.04, [0, y + r * 0.8, (z + 0.0085) * front]),
-  part('gleam', mirror(block([x - r * 0.4, y - r * 0.85, (z + 0.0085) * front], [r * 0.42, r * 0.5, 0.006], { worn: 0.1 })), r * 1.2, r / 7, r * 0.04, [0, y - r * 0.85, (z + 0.0085) * front]),
+  part('ink', mirror(plate([x, y, z * front], [r * 2.2, r * 3.4, 0.016])), r * 2.6, r / 3, r * 0.05, [0, y, z * front]),
+  part('gleam', mirror(plate([x + r * 0.34, y + r * 0.8, (z + 0.0085) * front], [r * 0.7, r * 0.95, 0.006])), r * 1.2, r / 6, r * 0.04, [0, y + r * 0.8, (z + 0.0085) * front]),
+  part('gleam', mirror(plate([x - r * 0.4, y - r * 0.85, (z + 0.0085) * front], [r * 0.42, r * 0.5, 0.006])), r * 1.2, r / 7, r * 0.04, [0, y - r * 0.85, (z + 0.0085) * front]),
 ].map((p) => ({ ...p, lo: [-x - r * 1.6, p.lo[1], p.lo[2]], hi: [x + r * 1.6, p.hi[1], p.hi[2]] }))
 const any = (...f) => (x, y, z) => Math.min(...f.map((g) => g(x, y, z)))
 
@@ -24,7 +24,7 @@ function kiki() {
   const stand = (r) => blend(0.006, caps([-0.085, 0.13, -0.02], [-0.108, 0.3, -0.026], 0.042 * r, 0.05 * r), caps([-0.108, 0.3, -0.026], [-0.124, 0.45, -0.03], 0.05 * r, 0.034 * r))
   const fold = (r) => blend(0.006, caps([0.085, 0.13, -0.02], [0.112, 0.29, -0.022], 0.042 * r, 0.048 * r), caps([0.112, 0.29, -0.022], [0.2, 0.33, -0.01], 0.048 * r), caps([0.2, 0.33, -0.01], [0.27, 0.235, 0.01], 0.048 * r, 0.032 * r))
   const flat = (f, z0 = 0) => (x, y, z) => f(x, y, (z - z0) * 1.5) * 0.8
-  return [part('coat', skull), part('ear', flat(any(stand(1), fold(1))), 0.52, 0.0125), part('light', cut(0.001, flat(any(stand(0.56), fold(0.56)), 0.0165), (_x, y) => 0.19 - y), 0.52, 0.0095, 0.001),
+  return [part('coat', skull), part('ear', flat(any(stand(1), fold(1))), 0.52, 0.0125), part('light', cut(0.001, flat(any(stand(0.56), fold(0.56)), 0.024), (_x, y) => 0.19 - y), 0.52, 0.0095, 0.001),
     part('light', snout, 0.2, 0.0115, 0.0014, [0, -0.085, 0.17]), part('light', block([0, 0.1, 0.166], [0.062, 0.15, 0.03], { low: 0.6, high: 0.86, worn: 0.3 }), 0.12, 0.0085, 0.001, [0, 0.1, 0.17]),
     part('face', block([0, -0.05, 0.207], [0.056, 0.034, 0.022], { low: 0.7, worn: 0.3 }), 0.06, 0.0065, 0.0008, [0, -0.05, 0.2]), part('face', any(block([0, -0.082, 0.2055], [0.009, 0.034, 0.006]), mirror(block([0.017, -0.103, 0.2055], [0.034, 0.009, 0.006]))), 0.06, 0.004, 0.0005, [0, -0.09, 0.2]), ...eyes(0.108, 0.034, 0.173, 0.023)]
 }

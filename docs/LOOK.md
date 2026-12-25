@@ -71,9 +71,10 @@ cook, singer, rider and crowds, and for every character inside a game: the wheel
 the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scenery and things a character holds keep their smooth shapes.
 
 - **Pictures follow the models.** When a character changes, take its menu pictures again (`scripts/model-pictures`).
-- **Flat planes, narrow worn edges.** A head is a block about 0.46 wide and 0.5 tall with its hair; edges are worn 0.02 to 0.04, never rounded into a ball.
+- **Flat planes, smooth round edges.** A head is a block about 0.46 wide and 0.5 tall with its hair; its edges are round by about 0.065, a body's by 0.05, a limb's by 0.035. Clearly square, but never a sharp crease, a flat bevel, a facet or a step, and never rounded into a ball.
+- **No pixel shapes on a face.** Eyes, lights, cheeks and teeth are plates with round corners (`tile`, `dab`, `plate`), a smile is one curve, a lock of hair ends in a round tip. A normal is shared across every turn below 53 degrees (`crisp`).
 - **One mass, not stacked cubes.** A shirt runs from hem to neck in one skin, a limb bends through its joint, hair is one mass with a few broad locks laid on it. No gaps, steps or loose cubes.
-- **The face:** upright eyes 0.056 by 0.086 with two lights, a small nose, square cheeks, a smile in three strokes. From afar only the eyes stay.
+- **The face:** upright eyes 0.056 by 0.086 with two lights, a small nose, square cheeks, a smile in one curve. From afar only the eyes stay.
 - **Worn things are square too:** hats, glasses, collars, cuffs and hems follow the block under them. Take the place of the eyes from `eyeSpot`.
 - **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
 - **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.

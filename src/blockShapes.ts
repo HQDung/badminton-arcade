@@ -1,4 +1,4 @@
-// The square, joined solids of every figure: one mass with flat planes and a narrow worn edge.
+// The square, joined solids of every figure: one mass with flat planes and smooth round edges.
 // Heads, hair, shirts and shoes are cut from these (docs/LOOK.md). Pure numbers; -z is the front.
 import { placed, type Shape } from './roundShapes.ts'
 import { cutData, roundedRect } from './squareShapes.ts'
@@ -10,13 +10,18 @@ export type Row = readonly [y: number, w: number, d: number, x?: number, z?: num
 export type CutId = 'block' | 'soft' | 'facet'
 export type Cut = { id: CutId; /** How much darker a side plane is than the front. */ plane: number; head: number; body: number; limb: number; small: number; turns: number; facet: boolean }
 export const cuts: Record<CutId, Cut> = {
-  // Clear planes, a narrow worn edge.
+  // Clear planes, an even round edge between them.
   block: { id: 'block', plane: 0.24, head: 0.04, body: 0.032, limb: 0.021, small: 0.012, turns: 3, facet: false },
   // The same block, its edges worn much wider.
   soft: { id: 'soft', plane: 0.12, head: 0.115, body: 0.075, limb: 0.045, small: 0.022, turns: 5, facet: false },
   // Cut with a knife: flat facets and slanted corners.
   facet: { id: 'facet', plane: 0.14, head: 0.085, body: 0.06, limb: 0.036, small: 0.014, turns: 1, facet: true },
 }
+
+/** Every radius of the square build is widened by this, so planes run into each other without a visible crease. */
+const ease = 1.6
+/** Points between two rows or two bends, for figures seen from near. */
+const fine = (cut: Cut) => !cut.facet && cut.turns > 1
 
 // --- Shapes ---
 /** The outline of a block seen from above: straight sides, corners worn to `r`. */
@@ -76,7 +81,10 @@ export function weigh(p: ArrayLike<number>, indices: ArrayLike<number>, n: numbe
 }
 export type Ends = readonly [number, number]
 /** A block through its rows, bottom to top, with worn rims. */
-export function solid(hex: string, cut: Cut, rows: readonly Row[], r: number, ends: Ends = [r, r]): Piece {
+export function solid(hex: string, cut: Cut, sharp: readonly Row[], r0: number, ends0: Ends = [r0, r0]): Piece {
+  const rows = fine(cut) ? eased(sharp) : sharp, tall = rows[rows.length - 1][0] - rows[0][0]
+  const least = Math.min(...rows.map((q) => Math.min(q[1], q[2]))), r = Math.min(r0 * ease, least * 0.42)
+  const ends = ends0.map((e) => Math.min(e * ease, tall * 0.42, least * 0.42)) as unknown as Ends
   const frame = (y: number, w: number, d: number, x: number, z: number, k: number): Frame => ({ at: [x, y, z], right: [1, 0, 0], ahead: [0, 0, 1], axis: [0, 1, 0], w, d, r: k })
   const at = (y: number) => { const [, w, d, x, z] = rowAt(rows, y); return [w, d, x, z] as const }
   const [y0, y1] = [rows[0][0], rows[rows.length - 1][0]], frames: Frame[] = []
@@ -88,6 +96,16 @@ export function solid(hex: string, cut: Cut, rows: readonly Row[], r: number, en
   const { positions, indices } = skin(frames, cut.turns)
   return { hex, shape: dress(positions, indices, cut.facet) }
 }
+/** Rows whose changes of slope are drawn as short curves. */
+function eased(rows: readonly Row[]): Row[] {
+  const full = (q: Row) => [q[0], q[1], q[2], q[3] ?? 0, q[4] ?? 0] as const, out: Row[] = [full(rows[0])]
+  for (let i = 1; i < rows.length - 1; i++) {
+    const [a, p, b] = [full(rows[i - 1]), full(rows[i]), full(rows[i + 1])], k = Math.min(0.05, (p[0] - a[0]) * 0.45, (b[0] - p[0]) * 0.45)
+    const [u, v] = [k / (p[0] - a[0]), k / (b[0] - p[0])]
+    for (const t of [0, 0.33, 0.67, 1]) out.push(p.map((c, j) => (1 - t) ** 2 * (c + (a[j] - c) * u) + 2 * t * (1 - t) * c + t * t * (c + (b[j] - c) * v)) as unknown as Row)
+  }
+  return [...out, full(rows[rows.length - 1])]
+}
 export function rowAt(rows: readonly Row[], y: number): readonly [number, number, number, number, number] {
   let i = 0
   while (i < rows.length - 2 && rows[i + 1][0] < y) i++
@@ -96,6 +114,8 @@ export function rowAt(rows: readonly Row[], y: number): readonly [number, number
   return [y, mix(1), mix(2), mix(3), mix(4)]
 }
 export const block = (hex: string, cut: Cut, [x, y, z]: V, [w, h, d]: V, r = cut.small, turn?: V, top = 1): Piece => {
+  // A thin plate facing the front, such as an eye or a patch, is round at its own four corners.
+  if (fine(cut) && top === 1 && d < Math.min(w, h) * 0.6) return { hex, shape: placed(cutData(roundedRect(w, h, Math.max(r, Math.min(w, h) * 0.2)), d, d * 0.3, true), x, y, z, turn) }
   const e = Math.min(r, h * 0.45), { shape } = solid(hex, cut, [[-h / 2, w, d], [h / 2, w * top, d * top]], Math.min(r, w * 0.48, d * 0.48), [e, e])
   return { hex, shape: placed(shape, x, y, z, turn) }
 }
@@ -109,7 +129,8 @@ export const band = (hex: string, cut: Cut, rows: readonly Row[], y0: number, y1
   return solid(hex, cut, [g(rowAt(rows, y0)), ...rows.filter((q) => q[0] > y0 && q[0] < y1).map(g), g(rowAt(rows, y1))], r + grow, [0.004, 0.004])
 }
 /** A side view cut out and drawn across the whole width: hair as one mass. Points are [z, y]. */
-export const across = (hex: string, cut: Cut, points: readonly (readonly [number, number])[], w: number, rim: number, wear: number, middle?: readonly [number, number]): Piece => {
+export const across = (hex: string, cut: Cut, points: readonly (readonly [number, number])[], w: number, rim0: number, wear0: number, middle?: readonly [number, number]): Piece => {
+  const rim = rim0 * 1.2, wear = wear0 * ease * 1.4
   const soft: [number, number][] = [], n = points.length, steps = cut.facet ? 1 : cut.turns + 1
   points.forEach((p, i) => {
     const a = points[(i + n - 1) % n], b = points[(i + 1) % n], la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), k = Math.min(wear, la * 0.45, lb * 0.45)
@@ -135,8 +156,20 @@ export const across = (hex: string, cut: Cut, points: readonly (readonly [number
   }
   return { hex, shape: dress(positions, indices, cut.facet) }
 }
+type Bend = readonly [x: number, y: number, z: number, w: number, d: number]
+/** The same path with every bend drawn as a short curve. */
+function flowing(points: readonly Bend[]): Bend[] {
+  const out: Bend[] = [points[0]]
+  for (let i = 1; i < points.length - 1; i++) {
+    const [a, p, b] = [points[i - 1], points[i], points[i + 1]], la = Math.hypot(a[0] - p[0], a[1] - p[1], a[2] - p[2]) || 1, lb = Math.hypot(b[0] - p[0], b[1] - p[1], b[2] - p[2]) || 1
+    const u = Math.min(0.06 / la, 0.46), v = Math.min(0.06 / lb, 0.46)
+    for (const t of [0, 0.33, 0.67, 1]) out.push(p.map((c, j) => (1 - t) ** 2 * (c + (a[j] - c) * u) + 2 * t * (1 - t) * c + t * t * (c + (b[j] - c) * v)) as unknown as Bend)
+  }
+  return [...out, points[points.length - 1]]
+}
 /** A tuft: a wedge that bends and narrows through its points. */
 export const tuft = (hex: string, cut: Cut, points: readonly (readonly [x: number, y: number, z: number, w: number, d: number])[]): Piece => {
+  if (fine(cut)) points = flowing(points)
   const path = points.map((p) => [p[0], p[1], p[2]] as V), frames: Frame[] = []
   let side: V = [1, 0, 0]
   const first = unit([path[1][0] - path[0][0], path[1][1] - path[0][1], path[1][2] - path[0][2]])
@@ -144,8 +177,19 @@ export const tuft = (hex: string, cut: Cut, points: readonly (readonly [x: numbe
   points.forEach(([, , , w, d], i) => {
     const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], axis = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]])
     const k = dot(side, axis); side = unit([side[0] - axis[0] * k, side[1] - axis[1] * k, side[2] - axis[2] * k])
-    frames.push({ at: path[i], right: side, ahead: cross(axis, side), axis, w, d, r: Math.min(w, d) * (cut.id === 'block' ? 0.2 : cut.id === 'soft' ? 0.42 : 0.3) })
+    frames.push({ at: path[i], right: side, ahead: cross(axis, side), axis, w, d, r: Math.min(w, d) * (cut.id === 'block' ? 0.34 : cut.id === 'soft' ? 0.42 : 0.3) })
   })
+  // Both ends turn over a round rim.
+  if (fine(cut)) for (const way of [1, -1]) {
+    const end = way < 0 ? 0 : frames.length - 1
+    const f = frames[end], next = frames[end - way], room = Math.hypot(...[0, 1, 2].map((k) => next.at[k] - f.at[k])) * (points.length < 3 ? 0.42 : 0.85)
+    const e = Math.min(Math.min(f.w, f.d) * 0.3, room), rim = [1, 2, 3].map((i): Frame => {
+      const a = i / 3 * Math.PI / 2, inset = e * (1 - Math.cos(a)), out = way * e * (Math.sin(a) - 1)
+      return { ...f, at: [0, 1, 2].map((k) => f.at[k] + f.axis[k] * out) as unknown as V, w: f.w - inset * 2, d: f.d - inset * 2, r: Math.max(0.0005, f.r - inset) }
+    })
+    f.at = [0, 1, 2].map((k) => f.at[k] - f.axis[k] * way * e) as unknown as V
+    if (way < 0) frames.unshift(...rim.reverse()); else frames.push(...rim)
+  }
   const { positions, indices } = skin(frames, cut.facet ? 1 : 3)
   return { hex, shape: dress(positions, indices, cut.facet) }
 }

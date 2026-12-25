@@ -5,14 +5,16 @@ import { simplify } from './smooth-solid.mjs'
 
 const len = (a, b, c = 0) => Math.sqrt(a * a + b * b + c * c);
 const half = Math.SQRT1_2;
-/** The nearer of two solids, with the step between them filled by a flat slope. */
-const smin = (a, b, k) => Math.min(a, b, (a + b) * half - k * 0.26);
+/** The nearer of two solids, with the step between them filled by a round slope. */
+const smin = (a, b, k) => { const h = Math.max(k * 1.5 - Math.abs(a - b), 0) / (k * 1.5); return Math.min(a, b) - h * h * h * k * 0.25 };
+/** Where three planes meet: a round edge of radius `r` between each two of them, a ball in the corner. */
+const meet = (p, q, s, r) => { const a = p + r, b = q + r, c = s + r; return len(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(Math.max(a, b, c), 0) - r };
 const smax = (a, b, k) => -smin(-a, -b, k);
 const rbox = (c, h, r) => {
-  const w = Math.min(r, ...h) * 0.75;
+  const w = Math.min(r, ...h);
   return (x, y, z) => {
     const a = Math.abs(x - c[0]) - h[0], b = Math.abs(y - c[1]) - h[1], d = Math.abs(z - c[2]) - h[2];
-    return Math.max(a, b, d, (a + b + w) * half, (b + d + w) * half, (a + d + w) * half);
+    return meet(a, b, d, w);
   };
 };
 /** A block reaching as far as an egg would, its edges cut well back. */
@@ -27,7 +29,7 @@ const ell = (c, r, worn = 0.4) => {
 /** A block of a full size whose sides may lean: `low`, `high`, `fore` and `back` scale its width at the foot, the top, the front (+z)
  * and the rear, and the foot and the top scale its length as well by half as much. `worn` is how far its edges are cut, as a part of the least half size. */
 const block = (c, [w, h, d], { low = 1, high = 1, fore = 1, back = 1, worn = 0.2 } = {}) => {
-  const [a, b, e] = [w / 2, h / 2, d / 2], k = Math.min(a, b, e) * worn;
+  const [a, b, e] = [w / 2, h / 2, d / 2], k = Math.min(a, b, e) * Math.min(0.9, worn * 1.7);
   const lean = Math.max(Math.abs(1 - low) * a / b, Math.abs(1 - high) * a / b, Math.abs(1 - fore) * a / e, Math.abs(1 - back) * a / e), steep = 1 / Math.sqrt(1 + lean * lean);
   return (x, y, z) => {
     x = Math.abs(x - c[0]); y -= c[1]; z -= c[2];
@@ -36,10 +38,18 @@ const block = (c, [w, h, d], { low = 1, high = 1, fore = 1, back = 1, worn = 0.2
     const rise = v < 0 ? 1 + (low - 1) * Math.max(0, -v - 0.25) / 0.75 : 1 + (high - 1) * Math.max(0, v - 0.3) / 0.7;
     const run = u > 0 ? 1 + (fore - 1) * u : 1 + (back - 1) * -u;
     const p = (x - a * rise * run) * steep, q = Math.abs(y) - b, r = (Math.abs(z) - e * (1 + (rise - 1) * 0.5)) * steep;
-    return Math.max(p, q, r, (p + q + k) * half, (q + r + k) * half, (p + r + k) * half);
+    return meet(p, q, r, k);
   };
 };
-/** A square bar from one point to another, its long edges and both ends cut back. */
+/** A thin plate w by h, d deep, that faces z: an eye, a cheek, a tooth. Its four corners are round. */
+const plate = (c, [w, h, d], round = 0.34) => {
+  const r = Math.min(w, h) * round, rim = d * 0.3;
+  return (x, y, z) => {
+    const a = Math.abs(x - c[0]) - w / 2 + r, b = Math.abs(y - c[1]) - h / 2 + r;
+    return meet(len(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r, Math.abs(z - c[2]) - d / 2, -1, rim);
+  };
+};
+/** A square bar from one point to another, its long edges and both ends rounded. */
 const caps = (a, b, ra, rb = ra) => {
   let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const l = len(...u) || 1e-6;
@@ -53,9 +63,8 @@ const caps = (a, b, ra, rb = ra) => {
   return (x, y, z) => {
     x -= a[0]; y -= a[1]; z -= a[2];
     const h = x * u[0] + y * u[1] + z * u[2], p = Math.abs(x * s[0] + y * s[1] + z * s[2]), q = Math.abs(x * t[0] + y * t[1] + z * t[2]);
-    const r = ra + (rb - ra) * Math.max(0, Math.min(1, h / l)), wide = Math.max(p, q) - r;
-    const low = -h - ra * 0.72, high = h - l - rb * 0.72;
-    return Math.max(wide * slant, (p + q - r * 1.72) * half * slant, low, high, (wide + low + ra * 0.34) * half, (wide + high + rb * 0.34) * half);
+    const r = ra + (rb - ra) * Math.max(0, Math.min(1, h / l)), out = Math.max(-h - ra * 0.72, h - l - rb * 0.72);
+    return meet((p - r) * slant, (q - r) * slant, out, r * 0.45);
   };
 };
 const blend = (k, ...f) => (x, y, z) => {
@@ -141,7 +150,7 @@ function solid(f, lo, hi, cell) {
   }
   return { positions, normals, indices };
 }
-export { blend, block, caps, cut, ell, grow, rbox, smin, solid }
-/** Every plane one tone, for a mesh wound as in a model file. */
+export { blend, block, caps, cut, ell, grow, plate, rbox, smin, solid }
+/** Flat planes and round edges without steps, for a mesh wound as in a model file. */
 export const planes = (mesh) => mesh && crisp(mesh, 1)
 export const lean = (f, lo, hi, cell, slack) => planes(simplify(solid(f, lo, hi, cell), f, slack))

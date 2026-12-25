@@ -5,11 +5,11 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { cuts, solid, tuft } from '../src/blockShapes.ts'
-import { eggData } from '../src/squareShapes.ts'
+import { cutData, eggData, roundedRect } from '../src/squareShapes.ts'
 import { blend, block, caps, cut, grow, lean, smin } from './square-solid.mjs'
 
 // Surfaces are meshed finely, then thinned while they stay within this many metres.
-const SLACK = .008
+const SLACK = .004
 const tone = { skin: [.871, .521, .292], teal: [.023, .366, .451], navy: [.03, .046, .1], white: [.95, .88, .77], lime: [.479, .745, .068], sole: [.69, .6, .51], nose: [.7, .37, .2], cuff: [.016, .25, .31], hair: [.085, .036, .02], hairLight: [.127, .054, .03], hairDeep: [.061, .026, .014],
   red: [.807, .087, .042], blush: [.88, .27, .2], ink: [.018, .014, .03], gleam: [1, 1, 1], lip: [.2, .045, .035], quill: [.9, .72, .5], plume: [.75, .4, .16], fire: [1, .42, .03] }
 
@@ -129,8 +129,8 @@ const faceZ = (x, y) => { let z = -.45; for (let i = 0; i < 80; i++) { const d =
 const slope = (x, y) => Math.atan2(faceZ(x + .01, y) - faceZ(x - .01, y), .02)
 /** A small flat block on the face: an eye, a cheek, a nose. `r` is half its size. */
 function bead(key, color, r, at, yaw = 0) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), spin = ([x, y, z]) => [x * c + z * s, y, z * c - x * s], { positions: p, normals: n, indices } = eggData(r[0] * 2, r[1] * 2, r[2] * 2), positions = [], normals = []
-  for (let i = 0; i < p.length; i += 3) { const [x, y, z] = spin(p.slice(i, i + 3)); positions.push(x + at[0], y + at[1], z + at[2]); normals.push(...spin(n.slice(i, i + 3))) }
+  const c = Math.cos(yaw), s = Math.sin(yaw), spin = ([x, y, z]) => [x * c + z * s, y, z * c - x * s], flat = r[2] < Math.min(r[0], r[1]) * .8, [w, h, d] = r.map(v => v * 2), { positions: p, normals: n, indices } = flat ? cutData(roundedRect(w, h, Math.min(w, h)), d, d * .3) : eggData(w, h, d), way = flat ? -1 : 1, positions = [], normals = []
+  for (let i = 0; i < p.length; i += 3) { const [x, y, z] = spin([p[i] * way, p[i + 1], p[i + 2] * way]); positions.push(x + at[0], y + at[1], z + at[2]); normals.push(...spin([n[i] * way, n[i + 1], n[i + 2] * way])) }
   // Model files wind the other way round.
   add(key, { positions, normals, indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, color)
 }
@@ -153,7 +153,7 @@ for (const [side, s] of [['L', -1], ['R', 1]]) {
   }
   line(faces.miss, 'ink', [[s * .11, 1.214], [s * .062, 1.19], [s * .11, 1.166]], .0075)
 }
-const curve = (w, y, bend) => [-1, -.5, .5, 1].map(t => [w * t, y + bend * (Math.abs(t) > .9 ? 1 : 0)])
+const curve = (w, y, bend) => [-1, -.7, -.35, 0, .35, .7, 1].map(t => [w * t, y + bend * t * t])
 // A small open mouth with its one tooth.
 bead(faces.normal, 'lip', [.032, .017, .006], [0, 1.09 - HY, faceZ(0, 1.09)]); bead(faces.normal, 'gleam', [.0085, .0075, .004], [0, 1.099 - HY, faceZ(0, 1.099) - .005])
 line(faces.miss, 'lip', curve(.03, 1.1, -.014), .0055)

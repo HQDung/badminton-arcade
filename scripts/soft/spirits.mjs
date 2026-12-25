@@ -42,7 +42,7 @@ const cloth = (name, rings, { folds = 9, deep = 0.09, hem = 0.03, across = folds
   const a = -u * PI * 2 + turn, [x, y, z, w, d] = along(rings, v), t = even ? 1 : max(0, v), wave = 1 + deep * t ** 1.4 * cos(a * folds) + deep * 0.4 * t * sin(a * 2 + 1)
   const k = corner(a); return [x + sin(a) * w * wave * k, y + hem * t ** 3 * cos(a * folds + 1.2), z + cos(a) * d * wave * k]
 }, across, rows)
-// --- The figures themselves: flat planes, a narrow worn edge, one body ---
+// --- The figures themselves: flat planes, smooth round edges, one body ---
 const edge = cuts.block
 const named = (name, piece) => ({ name, shape: piece.shape })
 /** A square bar through its rings, given as for `limb`. */
@@ -259,7 +259,7 @@ const sheeted = () => {
     mass('top skin', [[0.853, 0.98, 0.945], [0.98, 1.0, 0.965], [1.22, 0.985, 0.95], [1.42, 0.86, 0.83], [1.5, 0.72, 0.7]], 0.06, [0.008, 0.05]), mass('mouthtop mouth', [[0.841, 0.84, 0.8, 0, 0.01], [0.858, 0.84, 0.8, 0, 0.01]], 0.05, [0.004, 0.004]),
     ...[-0.2, 0, 0.2].map((x) => tooth('mouthtop tooth', x, 0.81, 0.09)),
     ...both((s) => [cube('top blush', s * 0.36, 0.955, front - 0.012, 0.13, 0.065, 0.02), cube('eyes ink', s * 0.215, 1.08, front - 0.004, 0.135, 0.215, 0.03, undefined, 1, 0.028), cube('eyes shine', s * 0.215 - 0.026, 1.135, front + 0.011, 0.054, 0.072, 0.014), cube('eyes shine', s * 0.215 + 0.03, 1.02, front + 0.011, 0.026, 0.032, 0.014)]),
-    bar('smile ink', [[-0.07, 0.978, front, 0.012], [-0.035, 0.95, front, 0.014], [0.035, 0.95, front, 0.014], [0.07, 0.978, front, 0.012]], { smooth: 0 }),
+    bar('smile ink', [[-0.07, 0.978, front, 0.012], [-0.035, 0.95, front, 0.014], [0.035, 0.95, front, 0.014], [0.07, 0.978, front, 0.012]], { smooth: 6 }),
   ]
 }
 const loop = (name, cx, cy, z, w, h, r, sides = 8) => limb(name, [...Array(27)].map((_, i) => { const a = i / 26 * PI * 2; return [cx + sin(a) * w, cy - cos(a) * h, z, r] }), { sides, smooth: 1, ends: 0 })
@@ -299,7 +299,7 @@ const ghosts = {
       cube('top brass', 0, 2.685, 0, 0.12, 0.04, 0.12), cube('top brass', 0, 2.75, 0, 0.09, 0.09, 0.09, undefined, 0.8), cube('top brass', 0, 2.815, 0, 0.035, 0.05, 0.035),
       cube('top brass', 0, 1.65, 0.14, 0.05, 0.07, 0.05), ...many(5, (i) => bar('top shade', [[(i - 2) * 0.011, 1.62, 0.14, 0.007], [(i - 2) * 0.015, 1.44 - 0.01 * (i % 2), 0.145, 0.006]])),
       ...both((s) => [cube('top shade', s * 0.3, 2.035, front, 0.13, 0.065, 0.02), cube('eyes ink', s * 0.165, 2.145, front + 0.006, 0.105, 0.17, 0.028, undefined, 1, 0.022), cube('eyes shine', s * 0.165 - 0.02, 2.19, front + 0.02, 0.042, 0.056, 0.014), cube('eyes shine', s * 0.165 + 0.024, 2.1, front + 0.02, 0.02, 0.025, 0.014)]),
-      bar('smile ink', [[-0.075, 2.03, front + 0.004, 0.01], [-0.04, 2.005, front + 0.004, 0.012], [0.04, 2.005, front + 0.004, 0.012], [0.075, 2.03, front + 0.004, 0.01]], { smooth: 0 }), cube('mouthtop mouth', 0, 1.95, front - 0.012, 0.26, 0.14, 0.05),
+      bar('smile ink', [[-0.075, 2.03, front + 0.004, 0.01], [-0.04, 2.005, front + 0.004, 0.012], [0.04, 2.005, front + 0.004, 0.012], [0.075, 2.03, front + 0.004, 0.01]], { smooth: 6 }), cube('mouthtop mouth', 0, 1.95, front - 0.012, 0.26, 0.14, 0.05),
     ]
   },
 }

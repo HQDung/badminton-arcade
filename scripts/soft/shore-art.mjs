@@ -14,9 +14,9 @@ const group = (inside, more) => `<g ${more}>${inside}</g>`
 const clip = (id, shape, inside) => `<clipPath id="${id}">${shape}</clipPath><g clip-path="url(#${id})">${inside}</g>`
 const save = (name, w, h, box, body) => writeFileSync(new URL(name, out), `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${box}">${body}</svg>\n`)
 
-/** A flat plane through its corners, each worn to `r`. */
+/** A flat plane through its corners, each rounded a good deal more than `r`, so that no corner is sharp. */
 const plane = (fill, points, r = 1.3, more = '') => {
-  const n = points.length, at = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(r, l * 0.45) / l; return `${+(a[0] + (b[0] - a[0]) * k).toFixed(2)} ${+(a[1] + (b[1] - a[1]) * k).toFixed(2)}` }
+  const n = points.length, at = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = Math.min(r * 1.7, l * 0.45) / l; return `${+(a[0] + (b[0] - a[0]) * k).toFixed(2)} ${+(a[1] + (b[1] - a[1]) * k).toFixed(2)}` }
   return p(fill, points.map((q, i) => `${i ? 'L' : 'M'}${at(q, points[(i + n - 1) % n])} Q${q[0]} ${q[1]} ${at(q, points[(i + 1) % n])}`).join('') + 'Z', more)
 }
 const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
