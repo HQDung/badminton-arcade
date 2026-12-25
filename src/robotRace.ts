@@ -452,7 +452,7 @@ type DriveSetup = {
 // The line each policy wants, ignoring boulders.
 function policyLine(policy: RacePolicy, s: number): number {
   if (policy === 'hugger') return streetHalfWidth - 0.3
-  if (policy === 'sloppy') return 2.1 * Math.sin(s / 26)
+  if (policy === 'sloppy') return (streetHalfWidth - 0.3) * Math.sin(s / 26)
   return 0
 }
 

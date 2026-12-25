@@ -199,6 +199,7 @@ const DIGITS: Record<string, readonly string[]> = {
   '4': ['101', '101', '111', '001', '001'],
   '5': ['111', '100', '111', '001', '111'],
   '6': ['111', '100', '111', '101', '111'],
+  G: ['111', '100', '101', '101', '111'],
 }
 
 function shadeHex(hex: string, factor: number): string {
@@ -377,4 +378,36 @@ export function buildRacerCharacterMeshes(
   const legsMesh = buildBakedMesh(scene, `racer_${id}_legs`, legBoxes, sharedMat)
 
   return { torsoMesh, headMesh, legsMesh }
+}
+
+// Luminous racer number for the Neon Circuit chair: the same 5 x 3 glyph as the
+// back badge, one layer further back so it covers the painted digits and can
+// use a per-racer emissive accent material. Parent it to the torso slot; the
+// scene rebuilds it whenever a race starts (player accent) or the Forma model
+// finishes loading.
+export function buildRacerNumberMesh(
+  scene: Scene,
+  id: string,
+  number: RacerLook['number'],
+  material: StandardMaterial,
+): Mesh {
+  return buildGlyphMesh(scene, `racer_${id}_number`, DIGITS[number], material)
+}
+
+// Time Trial ghost identifier: a luminous "G" badge on the ghost's back, so
+// the translucent replay reads apart from every racer number at a glance.
+export function buildGhostIdentifierMesh(scene: Scene, id: string, material: StandardMaterial): Mesh {
+  return buildGlyphMesh(scene, `racer_${id}_ghost_id`, DIGITS.G, material)
+}
+
+function buildGlyphMesh(scene: Scene, name: string, glyph: readonly string[], material: StandardMaterial): Mesh {
+  const boxes: BoxSpec[] = []
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 3; col++) {
+      if (glyph[row][col] === '1') {
+        boxes.push([(1 - col) * 0.044, 0.24 + (2 - row) * 0.041, -0.121, 0.042, 0.04, 0.016, '#ffffff'])
+      }
+    }
+  }
+  return buildBakedMesh(scene, name, boxes, material)
 }

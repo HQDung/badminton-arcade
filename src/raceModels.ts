@@ -48,7 +48,10 @@ export const RACER_MODEL_CELLS = [
 ] as const
 
 export type RacerModelKey = (typeof RACER_MODEL_CELLS)[number]
-export type RacerModelPart = { base: Mesh; team: Mesh | null }
+// `team` follows the jersey colour, `neon` is the opaque emissive accent (wheel
+// rim ring, axle core, energy trim, tail light) and `energy` the translucent
+// additive accent (inner wheel energy disc, rear pod core).
+export type RacerModelPart = { base: Mesh; team: Mesh | null; neon: Mesh | null; energy: Mesh | null }
 export type RacerModelTemplates = Record<RacerModelKey, RacerModelPart>
 
 function createVertexColorMat(scene: Scene, name: string, glow = 0.22): StandardMaterial {
@@ -196,6 +199,8 @@ export function createProceduralRaceModels(scene: Scene): KartModelTemplates {
 function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPart {
   const baseParts: BakedPart[] = []
   const teamParts: BakedPart[] = []
+  const neonParts: BakedPart[] = []
+  const energyParts: BakedPart[] = []
   const addBox = (target: BakedPart[], w: number, h: number, d: number, x: number, y: number, z: number, hex: string) => {
     const m = CreateBox(`rfb_${key}_${target.length}`, { width: w, height: h, depth: d }, scene)
     m.position.set(x, y, z)
@@ -222,6 +227,13 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
       addBox(teamParts, 0.04, 0.04, 0.58, -0.23, 0.44, 0.08, '#ffffff')
       addBox(teamParts, 0.04, 0.04, 0.58, 0.23, 0.44, 0.08, '#ffffff')
       addBox(teamParts, 0.44, 0.05, 0.07, 0, 0.77, -0.21, '#ffffff')
+      // Neon Circuit fallback trim: energy line axle->seat, guard edges, rear pod and tail light.
+      for (const side of [-1, 1]) {
+        addBox(neonParts, 0.036, 0.065, 0.19, side * 0.266, 0.335, 0.02, '#ffffff')
+        addBox(neonParts, 0.036, 0.32, 0.024, side * 0.282, 0.68, -0.02, '#ffffff')
+      }
+      addBox(neonParts, 0.26, 0.032, 0.045, 0, 0.60, 0.356, '#ffffff')
+      addBox(energyParts, 0.18, 0.035, 0.02, 0, 0.67, 0.35, '#ffffff')
       break
     case 'chairWheel':
       addTorus(baseParts, 0.62, 0.07, 0, 0, 0, '#22262e', 16)
@@ -230,6 +242,15 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
       addBox(baseParts, 0.02, 0.02, 0.50, 0, 0, 0, '#a4acb8')
       addTorus(teamParts, 0.56, 0.032, 0.055, 0, 0, '#ffffff', 16)
       teamParts[teamParts.length - 1].mesh.rotation.z = Math.PI / 2
+      // Neon Circuit fallback wheel: outer neon ring, inner energy ring, axle core.
+      addTorus(neonParts, 0.72, 0.036, 0, 0, 0, '#ffffff', 16)
+      neonParts[neonParts.length - 1].mesh.rotation.z = Math.PI / 2
+      addTorus(neonParts, 0.47, 0.024, -0.056, 0, 0, '#ffffff', 16)
+      neonParts[neonParts.length - 1].mesh.rotation.z = Math.PI / 2
+      addCyl(neonParts, 0.072, 0.20, 0.04, 0, 0, '#ffffff', 12)
+      neonParts[neonParts.length - 1].mesh.rotation.z = Math.PI / 2
+      addCyl(energyParts, 0.44, 0.012, -0.056, 0, 0, '#ffffff', 16)
+      energyParts[energyParts.length - 1].mesh.rotation.z = Math.PI / 2
       break
     case 'elderCap':
       addCyl(baseParts, 0.36, 0.04, 0, 0.02, 0, '#f4e6c4', 12)
@@ -262,7 +283,14 @@ function buildFallbackRacerPart(scene: Scene, key: RacerModelKey): RacerModelPar
   const team = teamParts.length > 0
     ? bakePartsToMesh(scene, `racer_fb_${key}_team`, teamParts, baseMat)
     : null
-  return { base, team }
+  const glowMat = createVertexColorMat(scene, `racer_fb_glow_mat_${key}`, 0.9)
+  const neon = neonParts.length > 0
+    ? bakePartsToMesh(scene, `racer_fb_${key}_neon`, neonParts, glowMat)
+    : null
+  const energy = energyParts.length > 0
+    ? bakePartsToMesh(scene, `racer_fb_${key}_energy`, energyParts, glowMat)
+    : null
+  return { base, team, neon, energy }
 }
 
 export function createProceduralRacerModels(scene: Scene): RacerModelTemplates {
@@ -357,9 +385,9 @@ export async function loadRacerModels(
     const asset = await loadGlb(scene, url, signal)
     type Bucket = { positions: number[]; normals: number[]; colors: number[]; indices: number[] }
     const makeBucket = (): Bucket => ({ positions: [], normals: [], colors: [], indices: [] })
-    const buckets = new Map<number, { base: Bucket; team: Bucket }>()
+    const buckets = new Map<number, { base: Bucket; team: Bucket; neon: Bucket; energy: Bucket }>()
     for (let i = 0; i < racerSpecCells.length; i++) {
-      buckets.set(i, { base: makeBucket(), team: makeBucket() })
+      buckets.set(i, { base: makeBucket(), team: makeBucket(), neon: makeBucket(), energy: makeBucket() })
     }
 
     for (const mesh of asset.meshes) {
@@ -369,7 +397,8 @@ export async function loadRacerModels(
       const idx = mesh.getIndices()
       const mat = mesh.material as PBRMaterial | null
       if (!pos || !norm || !idx || !mat?.albedoColor) continue
-      const isTeam = mat.name === 'team'
+      const slot = mat.name === 'team' ? 'team' : mat.name === 'neon' ? 'neon' : mat.name === 'energy' ? 'energy' : 'base'
+      const isTeam = slot === 'team'
       const colRgb = mat.albedoColor.toGammaSpace()
 
       for (let t = 0; t < idx.length; t += 3) {
@@ -383,7 +412,7 @@ export async function loadRacerModels(
         const cellIndex = gridRow * 4 + gridCol
         const pair = buckets.get(cellIndex)
         if (!pair) continue
-        const bucket = isTeam ? pair.team : pair.base
+        const bucket = slot === 'team' ? pair.team : slot === 'neon' ? pair.neon : slot === 'energy' ? pair.energy : pair.base
 
         const offX = gridCol * 4
         const offY = -gridRow * 4
@@ -424,7 +453,9 @@ export async function loadRacerModels(
       }
       const baseMesh = toMesh(`racer_forma_${key}_base`, pair.base, true)
       const teamMesh = pair.team.indices.length > 0 ? toMesh(`racer_forma_${key}_team`, pair.team, false) : null
-      templates[key] = { base: baseMesh, team: teamMesh }
+      const neonMesh = pair.neon.indices.length > 0 ? toMesh(`racer_forma_${key}_neon`, pair.neon, false) : null
+      const energyMesh = pair.energy.indices.length > 0 ? toMesh(`racer_forma_${key}_energy`, pair.energy, false) : null
+      templates[key] = { base: baseMesh, team: teamMesh, neon: neonMesh, energy: energyMesh }
     }
     return { templates, source: 'forma' }
   } catch {

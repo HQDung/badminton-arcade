@@ -11,7 +11,7 @@ function stubOffscreenCanvas() {
       return {
         fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
         moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {},
-        measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }),
+        measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }), strokeRect() {},
         createLinearGradient: () => ({ addColorStop() {} }),
       }
     }

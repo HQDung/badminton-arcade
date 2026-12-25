@@ -188,10 +188,14 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     expect(batchControl.forwarded).toHaveLength(2)
     expect(batchControl.forwarded[0]).toBeUndefined()
     expect(Array.isArray(batchControl.forwarded[1])).toBe(true)
-    expect(batched.meshes).toHaveLength(1543)
-    expect(batched.vertices).toBe(782679)
-    expect(batched.indices).toBe(1429231)
-    expect(batched.materialCount).toBe(197)
+    // +53 Neon Circuit racer meshes: per-racer neon/energy frame and wheel
+    // layers (12 + 24), luminous number badges (6), the ghost's neon/energy
+    // layers plus "G" identifier (7) and the fallback templates' accent layers (4).
+    // Net -12 from the rebuilt TRON entrance gate, merged into batched meshes.
+    expect(batched.meshes).toHaveLength(1584)
+    expect(batched.vertices).toBe(797082)
+    expect(batched.indices).toBe(1494949)
+    expect(batched.materialCount).toBe(225)
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

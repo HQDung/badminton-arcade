@@ -3,7 +3,8 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
 import { makeGeometry } from './geometry'
 import { makeCity } from './city'
-import { pointAt, rollAt } from './grandPrix'
+import { pointAt, rollAt, trackLength } from './grandPrix'
+import { trackSigns } from './raceNeonTrack'
 import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
 import { pushPose, samplePush } from './raceView.hot'
 
@@ -45,7 +46,7 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
       return {
         fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
         moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {},
-        measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }),
+        measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }), strokeRect() {},
         createLinearGradient: () => ({ addColorStop() {} }),
       }
     }
@@ -121,3 +122,56 @@ it('builds a single timed gate, shared Xu geometry and three articulated chairs'
     vi.unstubAllGlobals()
   }
 }, 15000)
+
+it('swaps road markings, coins, boost pads, rock warnings and lanterns in Neon Circuit while keeping ?neon=off legacy', async () => {
+  vi.stubGlobal('OffscreenCanvas', class {
+    getContext() {
+      return {
+        fillRect() {}, clearRect() {}, beginPath() {}, arc() {}, stroke() {}, fill() {}, fillText() {},
+        moveTo() {}, lineTo() {}, bezierCurveTo() {}, ellipse() {}, closePath() {},
+        measureText: () => ({ width: 100 }), createRadialGradient: () => ({ addColorStop() {} }), strokeRect() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
+      }
+    }
+  })
+  const engine = new NullEngine()
+  const scene = new Scene(engine)
+  scene.useRightHandedSystem = true
+  try {
+    const geometry = makeGeometry(scene)
+    const material = geometry.paint('test', '#ffffff')
+    const city = makeCity(scene, geometry, (color, x, y, z, w, h, d, into) => {
+      const mesh = geometry.box(color, x, y, z, w, h, d, material)
+      into?.push(mesh)
+      return mesh
+    }, undefined, undefined, true)
+    expect(city.coinMeshes).toHaveLength(50)
+    expect(new Set(city.coinMeshes.map((m) => m.geometry)).size).toBe(1)
+    expect(city.coinMeshes[0].getTotalVertices()).toBeGreaterThan(24)
+    expect(city.coinMeshes[0].material?.name).toBe('gp coin neon')
+    expect(scene.meshes.filter((m) => m.name === '#ff7435')).toHaveLength(0)
+    const legacyStrips = scene.meshes.filter((m) => m.name.startsWith('tailwind strip '))
+    expect(legacyStrips.length).toBeGreaterThan(0)
+    expect(legacyStrips.every((m) => !m.isEnabled())).toBe(true)
+    const lanterns = scene.meshes.filter((m) => m.name === 'gift lantern')
+    expect(lanterns.length).toBeGreaterThan(0)
+    expect(lanterns.every((m) => m.material?.name === 'gp gift lantern neon')).toBe(true)
+
+    city.setCityNeon(true)
+    expect(scene.getMeshByName('neon track boost pads')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track rock warnings')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track chevrons')?.getTotalVertices()).toBeGreaterThan(0)
+    expect(scene.getMeshByName('neon track sharp chevrons')?.getTotalVertices()).toBeGreaterThan(0)
+    const signs = trackSigns(trackLength())
+    expect(signs.length).toBeGreaterThan(0)
+    for (const sign of signs) {
+      const signMesh = scene.getMeshByName(`neon track sign ${sign.id}`)
+      expect(signMesh?.rotation.y).toBeCloseTo(pointAt(sign.s).yaw + Math.PI, 5)
+    }
+    const countdownMesh = scene.getMeshByName('neon track countdown')
+    expect(countdownMesh?.rotation.y).toBeCloseTo(pointAt(0).yaw + Math.PI, 5)
+  } finally {
+    engine.dispose()
+    vi.unstubAllGlobals()
+  }
+})

@@ -57,7 +57,7 @@ export const BEACH_RAMP_EMERGE_X = BEACH_RAMP.x1 - ((SEA_Y - SEABED_TOP) / (0 - 
 // Oval arena (city.ts): bowl floor ellipse inside a wider foundation
 // ellipse; tops are the cylinder top heights in city.ts.
 // The bowl hugs the start/finish loop below, so most of the plot stays open ground.
-export const ARENA = { x: -53.2, z: 54, floorRx: 9, floorRz: 11.2, foundationRx: 11.7, foundationRz: 14, floorTop: 0.02, foundationTop: -0.05 }
+export const ARENA = { x: -53.2, z: 54, floorRx: 10, floorRz: 12.4, foundationRx: 12.7, foundationRz: 15.2, floorTop: 0.02, foundationTop: -0.05 }
 
 // Arena surface height at a point (floor top inside the bowl ellipse,
 // foundation top inside the foundation ellipse), or -Infinity outside.
@@ -479,7 +479,7 @@ export function pitchAt(s: number, points: readonly TrackPoint[] = grandPrixPath
 const camPeakSample: TrackSample = { x: 0, y: 0, z: 0, yaw: 0 }
 
 // Race camera chases the chair from behind and above, far enough that the
-// chair and the wider 4.8 m road around it read on a phone screen.
+// chair and the wider 6.8 m road around it read on a phone screen.
 export const raceCamBack = 6.8
 export const raceCamHeight = 3.4
 export const raceCamClearance = 1.6
@@ -608,9 +608,9 @@ export function finishEta(total: number, speed: number, raceDistance: number, ba
   return t
 }
 
-// The racing ribbon is 4.8 m wide, so a racer's centre line leaves the
-// street once its lateral offset passes 2.4 m from the track centre.
-export const streetHalfWidth = 2.4
+// The racing ribbon is 6.8 m wide, so a racer's centre line leaves the
+// street once its lateral offset passes 3.4 m from the track centre.
+export const streetHalfWidth = 3.4
 export const startBeaconOffset = streetHalfWidth + 0.6
 
 export function offStreet(lat: number, halfWidth = streetHalfWidth): boolean {

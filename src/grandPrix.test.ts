@@ -168,7 +168,7 @@ describe('grand prix track', () => {
   })
 
   it('flags a lateral offset past the street edge as off the street', () => {
-    expect(streetHalfWidth).toBe(2.4)
+    expect(streetHalfWidth).toBe(3.4)
     expect(offStreet(0)).toBe(false)
     expect(offStreet(streetHalfWidth - 0.01)).toBe(false)
     expect(offStreet(-(streetHalfWidth - 0.01))).toBe(false)
@@ -306,7 +306,7 @@ describe('grand prix track', () => {
     let s = 0
     let crashed = false
     const dt = 1 / 60
-    for (let frame = 0; frame < 60 * 120 && !crashed; frame++) {
+    for (let frame = 0; frame < 60 * 300 && !crashed; frame++) {
       const before = pointAt(s).yaw
       s += 12 * dt
       lat = driftLat(lat, turnDelta(before, pointAt(s).yaw), 0, dt)

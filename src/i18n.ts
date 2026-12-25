@@ -345,6 +345,54 @@ const en = {
     randomize: 'Randomize', reset: 'Reset', cancel: 'Cancel', save: 'Save look',
   },
 
+  // --- Wheelchair Race: Neon Circuit Phase 0 concept review ----------------
+  neon: {
+    aria: 'Wheelchair Race Neon Circuit concept review',
+    kicker: 'Phase 0 · Concept review',
+    title: 'Neon Circuit',
+    shotsLabel: 'Concept shot',
+    shots: {
+      chair: 'Chair · rear 3/4',
+      night: 'Night circuit',
+      boost: 'Boost into the corner',
+      abyss: 'Abyss run',
+    },
+    notes: {
+      chair: 'Carbon frame, glowing wheels, race number and guards. Drag to orbit the chair.',
+      night: 'Gameplay chase camera on the straight, with rails, turn arrows and coins.',
+      boost: 'Boost through the corner beside two rivals and a rock obstacle.',
+      abyss: 'Underwater run with light shafts, coral, fish and bubbles.',
+    },
+    variantLabel: 'Festival Cup variant',
+    variants: {
+      dawn: 'Dawn',
+      lanternNight: 'Lantern night',
+      seaBreeze: 'Sea breeze',
+    },
+    qualityLabel: 'Neon tier',
+    qualities: { low: 'Low', medium: 'Medium', high: 'High' },
+    tierNote: 'Low keeps wheel neon, boost trails and road bounce; bloom, rail motion, holograms and motes switch off.',
+    accentLabel: 'Player accent',
+    accentCyan: 'Default cyan',
+    accentHint: 'Follows your chosen outfit colour',
+    paletteLabel: 'Palette',
+    swatches: {
+      cyan: { name: 'Electric Cyan', role: 'Player chair' },
+      orange: { name: 'Plasma Orange', role: 'Rivals · sharp turn arrows' },
+      violet: { name: 'Cyber Violet', role: 'Special energy' },
+      gold: { name: 'Solar Gold', role: 'Coins · rewards' },
+      red: { name: 'Danger Red', role: 'Hazards · warnings' },
+      carbon: { name: 'Carbon Black', role: 'Frame · road surface' },
+    },
+    motion: 'Reduce motion',
+    orbitHint: 'Drag to orbit',
+    loading: 'Building the concept stage…',
+    unavailable: '3D preview unavailable',
+    back: 'Back to the city',
+    hideControls: 'Hide controls',
+    showControls: 'Show controls',
+  },
+
   // --- Lobby ---------------------------------------------------------------
   lobby: {
     hint: (look: boolean) => look ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks',

@@ -42,6 +42,7 @@ import {
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
 import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
+import { neonModeFromQuery, trialCupIndexFromQuery } from './raceNeonTrack'
 import type { RaceHudState } from './RaceHud'
 import type { RaceResult } from './city'
 import {
@@ -205,6 +206,18 @@ function rallyMessage(state: RallyState, text: Copy) {
 }
 
 const catchPreview = new URLSearchParams(location.search).get('catch') === 'voxel'
+// Neon Circuit: the whole-track neon skin is on for every race; `?neon=off`
+// is the escape hatch. `?neon=trial` keeps the keep-centre autopilot and boots
+// straight into the Festival Cup's Lantern Night race (index 1) so the lap can
+// be captured hands-free.
+const neonQuery = new URLSearchParams(location.search)
+const neonMode = neonModeFromQuery(neonQuery.get('neon'))
+const neonTrial = neonMode === 'trial'
+// `&cup=0|1|2` picks the Festival Cup race the trial autopilot boots into.
+const neonTrialCup = trialCupIndexFromQuery(neonQuery.get('cup'))
+// Comparison switches: `&bloom=0` / `&bounce=0` turn one neon layer off.
+const neonTrialBloom = neonQuery.get('bloom') !== '0'
+const neonTrialBounce = neonQuery.get('bounce') !== '0'
 
 // Screens the first frame never shows load on demand: the Arcade session,
 // the city UI, the club sheet and Sunset Catch stay out of the entry chunk.
@@ -1154,11 +1167,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setRaceEntryOpen(true)
   }
 
-  function startGrandPrix(overrideMode?: RaceMode) {
+  function startGrandPrix(overrideMode?: RaceMode, overrideCup?: CupStandings) {
     if (raceRunning) return
     const activeMode = overrideMode ?? raceMode
     const activeCup = activeMode === 'cup'
-      ? (cupStandings && cupStandings.raceIndex < 3 ? cupStandings : createCupStandings(6))
+      ? (overrideCup ?? (cupStandings && cupStandings.raceIndex < 3 ? cupStandings : createCupStandings(6)))
       : null
     if (activeMode === 'cup' && activeCup) setCupStandings(activeCup)
     const cupConfig = activeCup ? FESTIVAL_CUP_RACES[activeCup.raceIndex] : null
@@ -1195,6 +1208,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       playerColors,
       playerAppearance: appearance,
       seed: 73129 + (cupConfig?.index ?? 0) * 977,
+      neon: neonMode !== 'off',
+      neonVariant: cupConfig?.variant ?? 'lanternNight',
+      trialNeon: neonTrial,
+      trialBloom: neonTrialBloom,
+      trialBounce: neonTrialBounce,
     }).then((result) => {
       setRaceRunning(false)
       setGameMenuOpen(false)
@@ -1304,6 +1322,16 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.setRaceBoost(false)
     controller.current?.quitWheelchairRace()
   }
+
+  // `?neon=trial` starts the Lantern Night race as soon as the city is walkable.
+  const neonTrialStarted = useRef(false)
+  useEffect(() => {
+    if (!neonTrial || phase !== 'walking' || neonTrialStarted.current || !controller.current) return
+    neonTrialStarted.current = true
+    controller.current.skipLobbyIntro()
+    setRaceMode('cup')
+    startGrandPrix('cup', { ...createCupStandings(6), raceIndex: neonTrialCup })
+  }, [phase])
 
   useEffect(() => {
     if (!raceRunning) return
