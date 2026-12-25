@@ -192,10 +192,10 @@ it('matches every merged vertex buffer and index with and without blockBatch', (
     // layers (12 + 24), luminous number badges (6), the ghost's neon/energy
     // layers plus "G" identifier (7) and the fallback templates' accent layers (4).
     // Net -12 from the rebuilt TRON entrance gate, merged into batched meshes.
-    expect(batched.meshes).toHaveLength(1584)
-    expect(batched.vertices).toBe(797082)
-    expect(batched.indices).toBe(1494949)
-    expect(batched.materialCount).toBe(225)
+    expect(batched.meshes).toHaveLength(1630)
+    expect(batched.vertices).toBe(805346)
+    expect(batched.indices).toBe(1507477)
+    expect(batched.materialCount).toBe(252)
     expect(batchControl.boxes).toBeLessThan(1000)
     expect(geometryDifferences(batched, legacy)).toEqual([])
   } finally {

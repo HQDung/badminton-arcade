@@ -29,10 +29,11 @@ import { makeBlockRival, type BlockMount, type RivalPartMount } from './blockPeo
 import { makeAthlete } from './athlete'
 import type { GhostSound } from './cemeteryGhosts'
 import type { CemeteryStage } from './cemeteryStage'
+import type { Safari, SafariSound } from './safariSim'
 import type { Appearance } from './characterAppearance'
 import type { ContactPose } from './athlete'
-import type { AudioTimbre } from './fishPersonality'
-import { makeCourtAudio, type FishingSound, type StingerSound } from './audio'
+import type { AudioTimbre, FishingSound } from './games/sunset-catch'
+import { makeCourtAudio, type StingerSound } from './audio'
 import type { CityRaceHudState, RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import { makeCourtClock } from './courtClock'
@@ -42,6 +43,8 @@ import { drawGiantShuttle } from './giantShuttle.hot'
 import { makeStadiumLighting } from './gym'
 import { makeVenue } from './venue'
 import { makeLobby } from './lobby'
+import { createConcertAudio } from './concertAudio'
+import { concertStageAnchor } from './concertLayout'
 import { shipEntry, startInside, startOutside } from './walkmap'
 import { timingWindowFor } from './game'
 import type { Shot, Side } from './game'
@@ -114,6 +117,9 @@ export type GameController = {
   nightAmbience?: (level: number) => void
   /** The cemetery's touchable stage, once the city has been built. */
   cemetery?: () => CemeteryStage | undefined
+  /** The safari's animals, cars and visitor, once someone has walked near it. */
+  safari?: () => Safari | undefined
+  safariSound?: (name: SafariSound) => void
   stingerSound: (kind: StingerSound) => void
   selectShipCourt: (selected: boolean) => void
   tapLobby: (x: number, y: number) => void
@@ -140,6 +146,8 @@ export type GameController = {
   setLobbyMove: (x: number, y: number, skipIntro?: boolean) => void
   clearLobbyKeys: () => void
   stopLobbyWalk: () => void
+  /** Ends a safari trip: the visitor is put at the ticket desk. */
+  leaveSafari?: () => void
   skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
@@ -456,6 +464,13 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
     callbacks.onFishingSpot)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
+  const concertAudio = createConcertAudio({
+    getDistanceMeters: () => {
+      const point = lobby.getPlayerPosition()
+      return Math.hypot(point.x - concertStageAnchor.x, point.z - concertStageAnchor.z)
+    },
+    onShowMode: mode => lobby.setConcertShowMode(mode),
+  })
   let lobbyReady = false
   type Rival = { root: TransformNode; pose: RacketPose & { readyOffset: Vector3 }; head: BlockMount; parts: RivalPartMount[] }
   const rivals: Partial<Record<Opponent, Rival>> = {}
@@ -1484,6 +1499,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       resetMotion()
       lobby.warm()
       inLobby = true
+      concertAudio.setActive(true)
       origin = undefined
       pvpView = undefined
       hitStop = undefined
@@ -1502,6 +1518,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
+      concertAudio.setActive(false)
       pvpView = undefined
       void requestCourtProps()
       entrance = undefined
@@ -1524,6 +1541,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       lobby.stopWalking()
       lobby.liftCemetery()
       inLobby = false
+      concertAudio.setActive(false)
       entrance = undefined
       origin = undefined
       hitStop = undefined
@@ -1641,11 +1659,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     clearLobbyKeys: lobby.clearKeys,
     stopLobbyWalk: lobby.stopWalking,
+    leaveSafari: lobby.leaveSafari,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
     nightSound: audio.night,
     nightAmbience: audio.nightAmbience,
     cemetery: lobby.cemetery,
+    safari: lobby.safari,
+    safariSound: audio.safari,
     getCameraHeading: lobby.getCameraHeading,
     getWalkWaypoints: lobby.getWalkWaypoints,
     social: lobby.social,
@@ -1701,12 +1722,14 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     },
     setMuted(value) {
       audio.setMuted(value)
+      concertAudio.setMuted(value)
       if (!value && origin !== undefined) audio.unlock()
     },
     dispose() {
       document.removeEventListener('visibilitychange', syncVisibility)
       resize.disconnect()
       lobby.dispose()
+      concertAudio.dispose()
       audio.dispose()
       engine.dispose()
     },

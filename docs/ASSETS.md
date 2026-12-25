@@ -173,3 +173,83 @@ Hai nhân vật gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng 
 - Chó Vàng: `Body`, `Neck`, `Head`, `Jaw`, `EarL`, `EarR`, `Tail`, `LegFL`, `LegFR`, `LegBL`, `LegBR`, `ShinFL`, `PawFL`, `ShinFR`, `PawFR`, `ShinBL`, `PawBL`, `ShinBR`, `PawBR`.
 - Loader dùng chung: `src/clubCharacterLibrary.ts`, có fallback hình học Babylon khi GLB lỗi hoặc chưa tải xong. Helper chuyển động thuần nằm ở `src/ninjaLeadMotion.ts` và `src/villageDogMotion.ts`; phần cập nhật transform mỗi frame nằm trong `src/clubCharacterRig.hot.ts`.
 - `node scripts/verify-forma-models.mjs` chỉ kiểm tra các model tĩnh đã có trong danh sách. Hai model khớp động này được kiểm tra riêng bằng `src/clubCharacterLibrary.test.ts` (SHA-256, byte, hierarchy, NullEngine load và fallback), nên không thêm vào danh sách kiểm tra tĩnh.
+
+### Sân khấu concert chữ T và ca sĩ
+
+Bộ đôi gốc của Badminton Arcade, do Arcade 3D Artist dựng bằng Forma và bàn giao ngày 21/12/2026. Asset thuộc dự án, không dùng nguồn hoặc giấy phép bên ngoài.
+
+| Asset | Forma | GLB | Byte GLB | Tam giác | Khớp |
+| --- | --- | --- | ---: | ---: | ---: |
+| Ca sĩ | `src/assets/concert/forma/singer.forma` | `src/assets/concert/singer.glb` | 96.728 | 6.012 | 11 |
+| Sân khấu chữ T | `src/assets/concert/forma/stage.forma` | `src/assets/concert/stage.glb` | 122.504 | 6.948 | 12 |
+
+- Spec đi kèm: `src/assets/concert/singer.json`, `src/assets/concert/stage.json`, ghi SHA-256, kích thước, bounds, node và hierarchy.
+- Cả hai dùng vertex color `COLOR_0`, không texture, không material rời. Hướng mặt `+Z`, trục lên `+Y`.
+- Ca sĩ: `Pelvis`, `Torso`, `Head`, `NeckRibbon`, `ArmL`, `ForearmL`, `ArmR`, `ForearmR`, `Mic`, `LegL`, `LegR`.
+- `NeckRibbon` gắn cố định vào `Torso` (không còn điều khiển xoay riêng mỗi khung hình), nên dải tóc/khăn đỏ đứng yên cùng thân.
+- Bốn chùm đèn của sân khấu bắt đúng từ 4 đèn thật trên giàn `LightRigTop` theo toạ độ local của model sân khấu (cặp trong `x=±0.79, y=7.461`, cặp ngoài `x=±4.06, y=5.988`, mặt kính `z=-3.918`), giữ dáng vòm trong cao ngoài thấp; đầu dưới chùm đèn dừng đúng mặt sàn `y=0.85` và bán kính chùm tại sàn phủ tới các góc main deck và mũi catwalk.
+- Sân khấu: `Stage`, `LedCenter`, `LedLeft`, `LedRight`, `LedLower`, `LedHeader`, `DeckTrimLed`, `SpeakerL`, `SpeakerR`, `LightRigL`, `LightRigR`, `LightRigTop`.
+- Sân khấu đặt trên lô 14 (`B/N2`, `x=-102.6..-74.6, z=55.2..71.4`) tại `(-88.6, 0, 64.2)`, scale `2.145 × 2.925 × 1.391` (yêu cầu ×1.5 mọi trục; chiều cao đủ ×1.5 lên `22.59 m`, còn chiều ngang/sâu bị giới hạn bởi lô 14: rộng `27.20 m`, sâu `13.60 m`, chừa `0.4 m` sát mép lô và `2.2 m` sân trước catwalk cho khán giả), quay mặt về phía nam. Ca sĩ giữ scale `1×`, đứng trên mặt sàn ở `y=2.4863`, catwalk `z=60.305`.
+- Loader và fallback nằm trong `src/concertStage.ts`; chuyển động mỗi frame nằm trong `src/concert.hot.ts`; toán nhịp, đèn và đám đông thuần nằm trong `src/concertMath.ts`.
+- `node scripts/verify-forma-models.mjs` kiểm tra riêng hai GLB khớp động này bằng SHA-256, kích thước, danh sách node, tam giác và bounds.
+
+### Nhạc sân khấu concert
+
+- [thien-ly-oi-j97.mp3](../src/assets/concert/audio/thien-ly-oi-j97.mp3): 729.645 byte, MP3 64 kbps / 48 kHz stereo, clip 30 giây của "Thiên Lý Ơi" (J97). Nguồn: file âm thanh do chủ dự án trực tiếp cung cấp để nhúng vào bản dựng sân khấu concert; quyền nhúng/giấy phép thuộc phạm vi sử dụng nội bộ/chủ dự án cung cấp (không phải CC0 công khai — cần thay bằng nhạc có giấy phép phân phối công khai nếu phát hành thương mại); ngày xác minh: `2026-12-23`.
+- [song-gio.mp3](../src/assets/concert/audio/song-gio.mp3): ~673 KB, "Sóng Gió" (J97). Nguồn: file do chủ dự án thêm vào thư mục nhạc sân khấu; giấy phép theo phạm vi chủ dự án cung cấp; ngày xác minh: `2026-12-24`.
+- [bac-phan.mp3](../src/assets/concert/audio/bac-phan.mp3): ~266 KB, "Bạc Phận" (J97). Nguồn: file do chủ dự án thêm vào thư mục nhạc sân khấu; giấy phép theo phạm vi chủ dự án cung cấp; ngày xác minh: `2026-12-24`.
+- [hong-nhan.mp3](../src/assets/concert/audio/hong-nhan.mp3): ~360 KB, "Hồng Nhan" (J97). Nguồn: file do chủ dự án thêm vào thư mục nhạc sân khấu; giấy phép theo phạm vi chủ dự án cung cấp; ngày xác minh: `2026-12-24`.
+- Danh sách phát và công thức giảm âm theo khoảng cách nằm ở `src/concertPlaylist.ts`; thứ tự phát hiện tại: "Hồng Nhan" → "Bạc Phận" → "Sóng Gió" → "Thiên Lý Ơi", hết bài tự chuyển bài và quay vòng; bài lỗi/thiếu file được bỏ qua. Đổi thứ tự chỉ cần đổi thứ tự các mục trong `concertPlaylist`.
+- Trình phát không gian nằm ở `src/concertAudio.ts`: tự phát trong sân ngoài trời, mở khoá bằng thao tác đầu tiên nếu trình duyệt chặn autoplay, giảm dần từ `14 m` (100%) tới `48 m` (im lặng), và tạm dừng khi vào trận hoặc chuyển tab.
+
+### Đảo safari
+
+Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không dùng nguồn hay giấy phép bên ngoài. Nguồn ở `src/assets/safari/forma/<tên>.forma`, spec ở `src/assets/safari/<tên>.json`, model ở `src/assets/safari/<tên>.glb`.
+
+| Asset | Tên | Byte GLB | Tam giác |
+| --- | --- | ---: | ---: |
+| Voi | `voi` | 44.152 | 702 |
+| Hươu cao cổ | `huou` | 69.220 | 1160 |
+| Ngựa vằn | `vang` | 109.124 | 1810 |
+| Đà điểu | `dadieu` | 33.428 | 532 |
+| Sư tử | `sutu` | 39.816 | 652 |
+| Tê giác | `tegiac` | 40.272 | 656 |
+| Hà mã | `hama` | 40.128 | 646 |
+| Hồng hạc | `honghac` | 27.708 | 442 |
+| Cá sấu | `casau` | 41.328 | 646 |
+| Khỉ | `khi` | 37.916 | 606 |
+| Hổ | `ho` | 101.144 | 1704 |
+| Heo vòi | `heovoi` | 39.836 | 648 |
+| Gấu trúc | `gautruc` | 46.348 | 762 |
+| Nai | `nai` | 47.324 | 766 |
+| Chim cánh cụt | `canhcut` | 38.040 | 630 |
+| Gấu trắng | `gautrang` | 36.144 | 582 |
+| Dê núi | `denui` | 43.656 | 700 |
+| Gấu nâu | `gaunau` | 36.600 | 604 |
+| Lạc đà | `lacda` | 50.224 | 820 |
+| Cầy meerkat | `cay` | 31.640 | 504 |
+| Trâu | `trau` | 48.836 | 798 |
+| Cừu | `cuu` | 32.216 | 520 |
+| Sao la | `saola` | 57.792 | 970 |
+| Voọc chà vá | `vooc` | 43.408 | 700 |
+| Tê tê | `tete` | 51.964 | 842 |
+| Gấu trúc đỏ | `gaudo` | 59.064 | 950 |
+| Hổ trắng | `hotrang` | 94.600 | 1556 |
+| Công | `cong` | 86.740 | 1456 |
+| Chuột túi | `chuottui` | 58.992 | 962 |
+| Rùa biển | `ruabien` | 45.956 | 782 |
+| Hải cẩu | `haicau` | 49.528 | 816 |
+| Rồng Komodo | `rongdat` | 38.512 | 612 |
+| Rùa khổng lồ | `ruadat` | 45.784 | 754 |
+| Okapi | `okapi` | 153.628 | 2434 |
+| Báo tuyết | `baotuyet` | 68.500 | 1132 |
+| Xe jeep | `jeep` | 123.284 | 2052 |
+| Xe địa hình | `buggy` | 76.504 | 1252 |
+| Xe tải vằn | `truck` | 169.168 | 2864 |
+| Xe Volt | `volt` | 53.192 | 860 |
+| Đạo cụ: trái cây, cá, còi hơi, ngựa vằn bơm hơi, giày | `goods` | 176.076 | 2970 |
+
+- `node scripts/make-safari-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ các khối trong `src/safariParts.ts`; muốn đổi hình thì sửa file đó. Xuất và kiểm tra chung vẫn dùng `scripts/export-forma-models.py` và `scripts/verify-forma-models.mjs`.
+- Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
+- Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
+- Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) chụp từ chính các khối này. Ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) cũng vậy. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.

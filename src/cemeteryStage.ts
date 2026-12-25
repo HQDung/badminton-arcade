@@ -11,7 +11,9 @@ import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Scene } from '@babylonjs/core/scene'
 import { cemeteryGloom } from './cemetery'
-import { cemeteryDeep, cemeteryGate } from './walkmap'
+import { cemeteryDeep } from './walkmap'
+import { groupBlocks } from './sceneObjects'
+import { adoptThings } from './seeThrough'
 import { ghostCast, ghostIds, makeGhosts, blankPose, blankVisitor, paradeSeconds, type GhostEvent, type GhostId } from './cemeteryGhosts'
 import { ghostGroups, ghostModels, ghostSpread, type GhostGroup } from './cemeteryGhostParts'
 import { loadCemeteryModel } from './cemeteryModels'
@@ -55,12 +57,15 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     return mesh
   }
   const built = buildCemeteryScenery()
-  const stone = scenery('island', built.lit, false).material as StandardMaterial
-  scenery('lamps', built.glow, true)
-  scenery('deep yard', built.deep, false).material = stone
-  scenery('deep yard lamps', built.deepGlow, true)
-  const gateMeshes = [scenery('gate', built.gate, false), scenery('gate lamps', built.gateGlow, true)]
-  gateMeshes[0].material = stone
+  const island = [scenery('island', built.lit, false), scenery('lamps', built.glow, true)]
+  const yard = [scenery('deep yard', built.deep, false), scenery('deep yard lamps', built.deepGlow, true)]
+  const gate = [scenery('gate', built.gate, false), scenery('gate lamps', built.gateGlow, true)]
+  const stone = island[0].material as StandardMaterial
+  yard[0].material = gate[0].material = stone
+  adoptThings(scene, island, groupBlocks([...built.lit.blocks, ...built.glow.blocks]))
+  adoptThings(scene, yard, groupBlocks([...built.deep.blocks, ...built.deepGlow.blocks]))
+  // The gate is one thing, however wide.
+  adoptThings(scene, gate, groupBlocks([...built.gate.blocks, ...built.gateGlow.blocks], 40))
   lightIsland(stone.diffuseColor, stone.emissiveColor, 0)
 
   const node = (name: string, parent: TransformNode | null, x = 0, y = 0, z = 0) => {
@@ -217,10 +222,6 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       const dim = near && state.inside ? spiritStage.animate(spirits.visits, now / 1000, x, z, soft) : 0
       if (!state.inside) spiritStage.hide()
       lightIsland(stone.diffuseColor, stone.emissiveColor, cemeteryGloom(x, z) + dim * 0.9)
-      // Just inside the gate the camera hangs outside it: let the visitor show through.
-      const eye = scene.activeCamera?.position.z
-      const veiled = z < cemeteryGate.z + 1 && eye !== undefined && eye > cemeteryGate.z - 1.5
-      for (const mesh of gateMeshes) mesh.visibility = veiled ? 0.16 : 1
       state.blip = false
       if (!near || !state.inside) {
         if (shown >= 0 || parading) hide()

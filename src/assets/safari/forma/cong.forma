@@ -1,0 +1,51 @@
+# Safari "cong": soft-edged blocks, front is -Y in Forma, Z up, feet at z=0.
+# Written by scripts/make-safari-forma.mjs from src/safariParts.ts. Material names are
+# "<group> <colour>"; the groups stand 12 m apart along x so no surface is lost.
+body_1f62b8_0 = box(0.36,0.62,0.36) | bevel(all, 0.104) | move(0,0,0.6)
+body_1f62b8 = body_1f62b8_0
+  | mat("body #1f62b8", color=(0.122,0.384,0.722), metallic=0, roughness=0.9)
+body_2476cf_0 = box(0.105,0.119,0.572) | bevel(all, 0.038) | rot(13.496,0,0) | move(0,-0.32,0.922)
+body_2476cf_1 = box(0.17,0.2,0.18) | bevel(all, 0.061) | move(0,-0.48,1.19)
+body_2476cf = body_2476cf_0 | add(body_2476cf_1)
+  | mat("body #2476cf", color=(0.141,0.463,0.812), metallic=0, roughness=0.9)
+body_1d1712_0 = box(0.05,0.028,0.032) | bevel(all, 0.01) | move(-0.085,-0.54,1.217)
+body_1d1712_1 = box(0.05,0.028,0.032) | bevel(all, 0.01) | move(0.085,-0.54,1.217)
+body_1d1712 = body_1d1712_0 | add(body_1d1712_1)
+  | mat("body #1d1712", color=(0.114,0.09,0.071), metallic=0, roughness=0.9)
+body_d9cdb4_0 = box(0.136,0.044,0.09) | bevel(all, 0.016) | move(0,-0.626,1.158)
+body_d9cdb4 = body_d9cdb4_0
+  | mat("body #d9cdb4", color=(0.851,0.804,0.706), metallic=0, roughness=0.9)
+body_7fe0d0_0 = box(0.04,0.14,0.2) | bevel(all, 0.014) | move(0,-0.42,1.36)
+body_7fe0d0 = body_7fe0d0_0
+  | mat("body #7fe0d0", color=(0.498,0.878,0.816), metallic=0, roughness=0.9)
+body_1f8f6a_0 = box(0.26,1,0.12) | bevel(all, 0.043) | move(0,0.75,0.55)
+body_1f8f6a = body_1f8f6a_0
+  | mat("body #1f8f6a", color=(0.122,0.561,0.416), metallic=0, roughness=0.9)
+one_8d7a62_0 = box(0.07,0.07,0.42) | bevel(all, 0.025) | move(12.145,0,0.21)
+one_8d7a62 = one_8d7a62_0
+  | mat("one #8d7a62", color=(0.553,0.478,0.384), metallic=0, roughness=0.9)
+two_8d7a62_0 = box(0.07,0.07,0.42) | bevel(all, 0.025) | move(23.855,0,0.21)
+two_8d7a62 = two_8d7a62_0
+  | mat("two #8d7a62", color=(0.553,0.478,0.384), metallic=0, roughness=0.9)
+fan_1f8f6a_0 = box(0.5,0.06,1.2) | bevel(all, 0.022) | move(36,0,0.62)
+fan_1f8f6a_1 = box(0.4,0.06,1.15) | bevel(all, 0.022) | rot(0,31.513,0) | move(36.42,-0.01,0.5)
+fan_1f8f6a_2 = box(0.4,0.06,1.15) | bevel(all, 0.022) | rot(0,-31.513,0) | move(35.58,-0.01,0.5)
+fan_1f8f6a = fan_1f8f6a_0 | add(fan_1f8f6a_1) | add(fan_1f8f6a_2)
+  | mat("fan #1f8f6a", color=(0.122,0.561,0.416), metallic=0, roughness=0.9)
+fan_2aa87a_0 = box(0.34,0.06,1) | bevel(all, 0.022) | rot(0,63.025,0) | move(36.62,-0.02,0.22)
+fan_2aa87a_1 = box(0.34,0.06,1) | bevel(all, 0.022) | rot(0,-63.025,0) | move(35.38,-0.02,0.22)
+fan_2aa87a = fan_2aa87a_0 | add(fan_2aa87a_1)
+  | mat("fan #2aa87a", color=(0.165,0.659,0.478), metallic=0, roughness=0.9)
+fan_f2c14a_0 = box(0.2,0.05,0.2) | bevel(all, 0.018) | move(36,-0.05,1.02)
+fan_f2c14a_1 = box(0.18,0.05,0.18) | bevel(all, 0.018) | move(36.64,-0.05,0.82)
+fan_f2c14a_2 = box(0.18,0.05,0.18) | bevel(all, 0.018) | move(35.36,-0.05,0.82)
+fan_f2c14a_3 = box(0.17,0.05,0.17) | bevel(all, 0.018) | move(36.94,-0.05,0.36)
+fan_f2c14a_4 = box(0.17,0.05,0.17) | bevel(all, 0.018) | move(35.06,-0.05,0.36)
+fan_f2c14a = fan_f2c14a_0 | add(fan_f2c14a_1) | add(fan_f2c14a_2) | add(fan_f2c14a_3) | add(fan_f2c14a_4)
+  | mat("fan #f2c14a", color=(0.949,0.757,0.29), metallic=0, roughness=0.9)
+fan_2350c9_0 = box(0.1,0.04,0.1) | bevel(all, 0.014) | move(36,-0.08,1.02)
+fan_2350c9_1 = box(0.09,0.04,0.09) | bevel(all, 0.014) | move(36.64,-0.08,0.82)
+fan_2350c9_2 = box(0.09,0.04,0.09) | bevel(all, 0.014) | move(35.36,-0.08,0.82)
+fan_2350c9 = fan_2350c9_0 | add(fan_2350c9_1) | add(fan_2350c9_2)
+  | mat("fan #2350c9", color=(0.137,0.314,0.788), metallic=0, roughness=0.9)
+model = body_1f62b8 | add(body_2476cf) | add(body_1d1712) | add(body_d9cdb4) | add(body_7fe0d0) | add(body_1f8f6a) | add(one_8d7a62) | add(two_8d7a62) | add(fan_1f8f6a) | add(fan_2aa87a) | add(fan_f2c14a) | add(fan_2350c9)

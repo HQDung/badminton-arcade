@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-import { fishingStore, webStorage } from './fishingSave'
+import { fishingStore, webStorage } from './games/sunset-catch'
 import './style.css'
 
 const root = createRoot(document.getElementById('root')!)

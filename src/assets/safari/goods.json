@@ -1,0 +1,211 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.20000000298023224,
+      0,
+      -0.800000011920929
+    ],
+    "max": [
+      48.369998931884766,
+      2.4100000858306885,
+      1.409999966621399
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2970,
+  "materials": [
+    {
+      "name": "fruit #e0453a",
+      "color": [
+        0.878,
+        0.271,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fruit #5b8a3a",
+      "color": [
+        0.357,
+        0.541,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fish #7fb6c9",
+      "color": [
+        0.498,
+        0.714,
+        0.788
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fish #a9d3de",
+      "color": [
+        0.663,
+        0.827,
+        0.871
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fish #5f97ab",
+      "color": [
+        0.373,
+        0.592,
+        0.671
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "fish #1d1712",
+      "color": [
+        0.114,
+        0.09,
+        0.071
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "air #d8492f",
+      "color": [
+        0.847,
+        0.286,
+        0.184
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "air #2b2624",
+      "color": [
+        0.169,
+        0.149,
+        0.141
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "air #f6d36b",
+      "color": [
+        0.965,
+        0.827,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "zebra #d8492f",
+      "color": [
+        0.847,
+        0.286,
+        0.184
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "zebra #f4f1e8",
+      "color": [
+        0.957,
+        0.945,
+        0.91
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "zebra #2a2523",
+      "color": [
+        0.165,
+        0.145,
+        0.137
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "zebra #ff8fa0",
+      "color": [
+        1,
+        0.561,
+        0.627
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "zebra #1d1712",
+      "color": [
+        0.114,
+        0.09,
+        0.071
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "shoes #ffffff",
+      "color": [
+        1,
+        1,
+        1
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "shoes #3f7bb8",
+      "color": [
+        0.247,
+        0.482,
+        0.722
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "shoes #f6d36b",
+      "color": [
+        0.965,
+        0.827,
+        0.42
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "feet": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

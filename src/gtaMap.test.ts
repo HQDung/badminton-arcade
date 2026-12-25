@@ -91,9 +91,9 @@ describe('gtaMap projection', () => {
     }
   })
 
-  it('keeps all 19 city stops strictly inside the full map frame', () => {
+  it('keeps all 21 city stops strictly inside the full map frame', () => {
     const entries = Object.entries(cityStops)
-    expect(entries).toHaveLength(19)
+    expect(entries).toHaveLength(21)
     for (const [id, stop] of entries) {
       const p = projectCityPoint(stop, 300, 186)
       expect(p.x, `${id}.x`).toBeGreaterThan(0)
@@ -360,8 +360,8 @@ describe('rotating radar projection and GPS route', () => {
     expect(second[second.length - 1].z).toBeCloseTo(to.z, 3)
   })
 
-  it('keeps every GPS segment on walkable ground from the plaza, street, pier and back lane', () => {
-    const origins = [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -27, z: 26.66 }, { x: -51, z: 11 }]
+  it('keeps every GPS segment on walkable ground from the plaza, street, wharf and back lane', () => {
+    const origins = [{ x: 0, z: 32 }, { x: -45, z: 29 }, { x: -80, z: -26 }, { x: -51, z: 11 }]
     for (const from of origins) {
       for (const stop of CITY_STOP_LIST) {
         const path = computeCityGpsRoute(from, cityStopPoint(stop))
@@ -431,4 +431,11 @@ describe('rotating radar projection and GPS route', () => {
       expect(resolveCityGpsRoute(arrival, pin).length, `${stop} blocked final hop`).toBe(1)
     }
   })
+})
+
+it('searches for the way to a city stop only once during a whole drive on the safari', () => {
+  clearCityGpsRouteCache()
+  const before = gpsRouteStats.solves
+  for (let x = -260; x > -760; x -= 5) expect(resolveCityGpsRoute({ x, z: 60 }, cityStops.bus).length).toBeGreaterThan(1)
+  expect(gpsRouteStats.solves - before).toBe(1)
 })

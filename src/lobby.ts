@@ -25,9 +25,9 @@ import { color, makeGeometry, vector } from './geometry'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
-import { advanceWalkRoute, cameraCeiling, cityDoorwayAt, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
+import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
-  gangwaySlope, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
+  cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
 import { gymSign, makeStadiumLighting } from './gym'
 import { cemeteryGloom } from './cemetery'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
@@ -37,11 +37,16 @@ import type { RaceResult, RaceStartOptions } from './city'
 import type { ChairPartId } from './raceModes'
 import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './raceNeonTrack'
 import type { RaceSound } from './audio'
-import { cityGateCameraHeight, clipShipRig, plazaGateCameraHeight, walkElevation } from './walkCamera.hot'
+import { clipShipRig, walkElevation } from './walkCamera.hot'
+import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
+import { blockBounds, groupBlocks } from './sceneObjects'
 import type { EntryModule } from './entryModuleModels'
+import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLand'
+import type { SafariStage } from './safariStage'
+import { cars as safariCars } from './safariKinds'
+import { stepOut } from './safariSim'
+import { onFoot } from './safariSim.hot'
 
-// Reused each frame for the city doorway pane (no fresh array per frame).
-const doorwayPanes: Rect[] = []
 
 const orbitPitch = 0.48
 const defaultZoom = 6.8
@@ -66,6 +71,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   camera.updateUpVectorFromRotation = true
   const geometry = makeGeometry(scene)
   const { box, paint } = geometry
+  const seeThrough = makeSeeThrough(scene)
   const architecture = makeCourtArchitecture(geometry)
   const netPostFallbacks = makeCourtSurface(scene, geometry, architecture)
   makeStadiumBowl(scene, geometry, architecture, false)
@@ -177,6 +183,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const mesh = meshes.length > 1 ? Mesh.MergeMeshes(meshes, true) : meshes[0]
     mesh?.freezeWorldMatrix()
   }
+  // The hall goes piece by piece, so it stays a hall around the walker.
+  const hall = scene.meshes.filter((mesh) => mesh.isWorldMatrixFrozen && mesh.material && mesh.name !== 'net')
+  adoptThings(scene, hall, groupBlocks(blockBounds(hall), 4))
 
   const player = new TransformNode('lobby player', scene)
   const model = new TransformNode('lobby player model', scene)
@@ -297,6 +306,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let raceAudioFn: ((event: RaceSound, param?: number) => void) | undefined
   let raceRollFn: ((speed: number, active: boolean, finalStretch: boolean) => void) | undefined
   let atSinglesGate = false
+  // The safari island, built in the background once the city stands.
+  let island: SafariStage | undefined
+  let islandAsked = false
+  let reachWide = 1
+  let turnedAt = -Infinity
   const keys = new Set<string>()
   let moveX = 0
   let moveY = 0
@@ -409,6 +423,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let effects: ShaderFx = { bloom: false, reflections: false, shadows: false, waving: false }
   let raceQuality = 0
   let nightLevel = 0
+  let concertShowMode: 'show' | 'idle' = 'show'
   // Atmosphere values as set for the current night level; the cemetery gloom
   // scales them down and restores them exactly when the visitor walks out.
   let sunBase = lighting.sun.intensity
@@ -422,9 +437,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let applyFloodlightNight: ((scene: Scene, night: number) => void) | undefined
   let introStartedAt: number | undefined
   let introSkipped = false
+  let introActive = false
   const walk = { waypoints: [] as Point[], blockedFor: 0 }
   let frameDt = 0
   let snap = true
+  // How much of its usual distance the camera keeps in a room with a roof.
+  const roofedReach = 0.72
   let camReach = 1
   let camHeight = 0
   let settled = true
@@ -439,6 +457,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     built.setUnderwaterQuality(raceQuality)
     built.addShadowCaster(player)
     built.setLanternGlow(nightLevel)
+    built.setConcertShowMode(concertShowMode)
     built.setEnabled(true)
     walkway = built
     if (raceAudioFn) built.setRaceAudioListener(raceAudioFn, raceRollFn)
@@ -459,12 +478,18 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     }
     // Decoration models stay off the loading critical path: load them in an
     // idle slot after the first drawn frame and swap them in as they land.
+    // The shaders for see-through scenery are built then too, before anyone walks
+    // behind a building, and again for whatever the decorations bring.
     const loadDecorations = () => {
       // Exterior Neon Circuit skin: light the whole track once the city is
       // walkable (the first race can also start from this same layer).
       if (!disposed) built.setCityNeon(neonModeFromQuery(query.get('neon')) !== 'off')
+      askIsland()
+      void warmGhosts(scene).catch(reportArchitectureError)
       void built.loadDecorations().then(() => {
-        if (!disposed) dirty = true
+        if (disposed) return
+        dirty = true
+        return warmGhosts(scene)
       }).catch((error) => {
         if (!disposed) console.warn('Club decorations unavailable.', error)
       })
@@ -487,12 +512,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const aspect = engine.getAspectRatio(camera)
     const { x, z } = player.position
     const intro = lobbyIntroState(introStartedAt, now, introSkipped, lite)
+    introActive = intro.active
     const outside = !insideFoyer(x, z)
     const dx = Math.sin(cameraHeading)
     const dz = Math.cos(cameraHeading)
     const plazaFraming = clamp((z - wallZ) / 10, 0, 1)
-    const dockFraming = fishingRoute && !lite ? clamp((-x - 22) / 6.5, 0, 1) : 0
-    const cameraZoom = zoom + dockFraming * Math.max(0, 8.15 - zoom)
+    const dockFraming = fishingRoute && !lite ? clamp((-z - 20) / 8, 0, 1) : 0
+    // A little further back from a car, eased in and out.
+    reachWide += ((island?.safari.visitor.car ? 1.42 : 1) - reachWide) * (1 - Math.exp(-frameDt * 4))
+    const cameraZoom = (zoom + dockFraming * Math.max(0, 8.15 - zoom)) * reachWide
     const walkFov = Math.max(0.89, 2 * Math.atan((0.57 + 0.16 * plazaFraming + dockFraming * 0.19) / aspect))
     // The race camera has its own field of view (capped in portrait, the same
     // as walking in landscape) and hands the walking value back once it ends.
@@ -502,27 +530,19 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       camera.fov = walkFov
     }
     const reach = cameraZoom * Math.cos(orbitPitch)
-    // Inside a shop or the nursing-home lobby its doorway is sealed, the same
-    // way the club foyer seals its door: the camera stays in the room instead
-    // of drifting out through the door and staring at the wall.
-    doorwayPanes.length = 0
-    const doorway = open ? cityDoorwayAt(x, z) : undefined
-    if (doorway) doorwayPanes.push(doorway)
-    // Walls pull the camera in at once; it eases back out when the way clears.
-    const wall = clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, false, doorwayPanes)
-    const clip = open && insideFoyer(x, z) ? clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, open, true) : wall
-    const rate = clip < camReach ? 10 : 5
-    camReach = snap ? clip : Math.min(wall, camReach + (clip - camReach) * (1 - Math.exp(-frameDt * rate)))
-    const ceilingAtCamera = cameraCeiling(x + dx * reach * camReach, z + dz * reach * camReach, open)
-    const desiredHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
-    const plazaGateHeight = walkway?.hasPlazaGate
-      ? plazaGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, desiredHeight)
-      : desiredHeight
-    // Hold the camera under the door header of the nursing home or a shop: the
-    // same rule the plaza arch applies to its gate.
-    const gateHeight = open ? cityGateCameraHeight(x, z, dx * reach * camReach, dz * reach * camReach, plazaGateHeight) : plazaGateHeight
-    const height = Math.min(gateHeight, ceilingAtCamera)
-    camHeight = snap ? height : Math.min(gateHeight < desiredHeight ? gateHeight : Infinity, ceilingAtCamera, camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8)))
+    // Walls and gates turn see-through (seeThrough.ts), so they do not move the
+    // camera. In a room with a roof it comes closer and stays under the ceiling,
+    // which keeps the roof in the picture. The closed hall, before the outside
+    // is built, still holds the camera indoors.
+    const roofed = open && inRoofedRoom(x, z)
+    const clip = open ? (roofed ? roofedReach : 1) : clipCamera({ x, z }, { x: dx * reach, z: dz * reach }, false)
+    const eased = camReach + (clip - camReach) * (1 - Math.exp(-frameDt * 5))
+    camReach = snap ? clip : open ? eased : Math.min(clip, eased)
+    let freeHeight = player.position.y + 1.25 + cameraZoom * Math.sin(orbitPitch)
+    // Over the hills of the safari, never inside one.
+    if (x < safariGateX) freeHeight = Math.max(freeHeight, groundY(x + dx * reach, z + dz * reach) + 0.9)
+    const height = roofed ? Math.min(freeHeight, cameraCeiling(x, z, true)) : freeHeight
+    camHeight = snap ? height : camHeight + (height - camHeight) * (1 - Math.exp(-frameDt * 8))
     settled = !intro.active && Math.abs(clip - camReach) < 0.002 && Math.abs(height - camHeight) < 0.01
     snap = false
     const offsetX = dx * reach * camReach
@@ -659,6 +679,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   }
 
   function reset(spot = startOutside) {
+    if (island) leaveRide()
     showWalker()
     stopWalking()
     look = 0
@@ -671,9 +692,42 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   }
 
-  function move(x: number, z: number, waypoints = route(player.position, { x, z }, open)) {
+  // The safari trip is over: from the island's gate straight to the ticket desk.
+  function leaveSafari() {
+    leaveRide()
+    stopWalking()
+    placePlayer(safariDesk)
+    walkPose(0, false)
+    detectLocation()
+    dirty = true
+  }
+
+  // Out of the car, or down from a tumble, wherever that was.
+  function leaveRide() {
+    if (!island) return
+    const { visitor } = island.safari
+    stepOut(island.safari)
+    visitor.inAir = false
+    visitor.spin = 0
+    haunted.setEnabled(true)
+    haunted.rotation.x = 0
+    playerShadow.setEnabled(true)
+  }
+
+  function move(x: number, z: number, waypoints?: Point[]) {
+    const riding = island?.safari.visitor.car
     fishingRoute = false
     endTrip()
+    if (island && riding) {
+      if (onSafari(x, z)) {
+        Object.assign(island.safari.drive, { goal: true, goalX: x, goalZ: z })
+        dirty = true
+        return
+      }
+      leaveRide()
+      player.position.set(island.safari.visitor.x, island.safari.visitor.y, island.safari.visitor.z)
+    }
+    waypoints ??= route(player.position, { x, z }, open)
     walk.waypoints = waypoints
     walk.blockedFor = 0
     walkUpdatedAt = performance.now()
@@ -731,6 +785,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       if (rampHit >= 0 && rampHit < hit && rampX >= gangwayStartX && rampX <= gangwayEndX &&
         rampZ >= shipGangway.z0 && rampZ <= shipGangway.z1) hit = rampHit
     }
+    if (open && player.position.x < -150) {
+      const spot = hitLand(near.x, near.y, near.z, ray.x, ray.y, ray.z)
+      if (spot) return move(spot.x, spot.z)
+    }
     const point = near.addInPlace(ray.scaleInPlace(hit))
     const target = constrain({ x: point.x, z: point.z }, open)
     move(target.x, target.z)
@@ -740,6 +798,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     skipIntro()
     followTrip = false
     turnRate = 0
+    turnedAt = performance.now()
     cameraHeading = (cameraHeading - dx * 0.008) % (2 * Math.PI)
     look = clamp(look - dy * 0.004, -1, 1)
     frame()
@@ -981,6 +1040,126 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       remote=p
     }
   }
+  // Runs before the walking: true while a car or a tumble carries the visitor.
+  function rideAlong() {
+    if (!island || raceActive) return false
+    const { visitor, drive } = island.safari
+    if (!visitor.car && !visitor.inAir) return false
+    const across = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'))
+    const ahead = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'))
+    drive.steer = across || moveX
+    drive.gas = ahead || moveY
+    walk.waypoints.length = 0
+    marker.setEnabled(false)
+    return true
+  }
+
+  // Gets the island ready long before anyone can run there: as soon as the city
+  // stands, a few milliseconds in each frame, then its shaders and its models.
+  function askIsland() {
+    if (islandAsked || !walkway || disposed || scene.isDisposed) return
+    islandAsked = true
+    const { oceanMat } = walkway
+    // A share of what a frame takes on this device, so slow ones get there in time too,
+    // and more of it once the visitor is on the way.
+    const pause = async () => {
+      const asked = performance.now()
+      await new Promise((resolve) => { window.setTimeout(resolve, 12) })
+      if (disposed || scene.isDisposed) return null
+      return clamp((performance.now() - asked) * (player.position.x < -40 ? 1.5 : 0.5), 6, 60)
+    }
+    void import('./safariStage').then(async ({ raiseSafariStage }) => {
+      const stage = await raiseSafariStage([scene, paint, oceanMat, architectureChanged], pause)
+      if (!stage) return
+      island = stage
+      island.setLite(lite)
+      island.setStill(reduceShipMotion)
+      dirty = true
+      await stage.warm()
+      const { dressSafari } = await import('./safariModels')
+      if (await pause() !== null) await dressSafari(scene, stage)
+    }).catch((error) => {
+      // Whatever is there by then stays; without an island it is tried again.
+      if (!island) window.setTimeout(() => { islandAsked = false }, 5000)
+      reportArchitectureError(error)
+    })
+  }
+
+  // Runs after it: the island takes its own step, then puts the visitor where a
+  // car or a tumble has taken them.
+  function stepIsland(riding: boolean, now: number) {
+    const { x } = player.position
+    if (!open || !walkway) return
+    if (x < -70) askIsland()
+    if (!island) return
+    const { safari } = island
+    const { visitor } = safari
+    if (!visitor.car && !visitor.inAir) {
+      visitor.x = player.position.x
+      visitor.y = player.position.y
+      visitor.z = player.position.z
+      visitor.yaw = player.rotation.y + Math.PI
+    }
+    if (island.step(player.position.x, player.position.y, player.position.z, camera.position, nightLevel, raceActive ? 0 : frameDt,
+      camera.rotation.y, Math.tan(camera.fov / 2) * engine.getAspectRatio(camera))) dirty = true
+    const carried = visitor.car !== null || visitor.inAir
+    if (carried || riding) {
+      const seat = visitor.car ? 0.72 : 0
+      player.position.x = visitor.x + (visitor.car ? Math.sin(visitor.yaw) * 0.35 : 0)
+      player.position.y = visitor.y + seat
+      player.position.z = visitor.z + (visitor.car ? Math.cos(visitor.yaw) * 0.35 : 0)
+      player.rotation.y = heading = visitor.yaw + Math.PI
+      if (visitor.car && now - turnedAt > 1400) {
+        const turn = Math.atan2(Math.sin(player.rotation.y - cameraHeading), Math.cos(player.rotation.y - cameraHeading))
+        // Swings round after the car, softly.
+        cameraHeading += clamp(turn * (1 - Math.exp(-frameDt * 2.2)), -frameDt * 1.6, frameDt * 1.6)
+      }
+      walkPose(distance, false)
+      detectLocation()
+      walkUpdatedAt = now
+      frame(now)
+      dirty = true
+    }
+    haunted.setEnabled(!visitor.car || safariCars[visitor.car.id === 'parked' ? 'jeep' : visitor.car.id].open)
+    haunted.rotation.x = -visitor.spin
+    if (visitor.inAir) haunted.position.y = 0.6
+    playerShadow.setEnabled(!visitor.car && !visitor.inAir)
+    const share = clamp((-70 - player.position.x) / 60, 0, 1)
+    walkway.followSky(camera.position.x, camera.position.z, share * share * (3 - 2 * share), island.on > 0.995)
+  }
+  let islandLit = false
+  const islandSky = new Color3(0.85, 0.93, 1)
+  const islandGround = new Color3(0.86, 0.76, 0.6)
+  const islandSun = new Color3()
+  // The light of the habitat instead of the city's evening, by as much as the
+  // bridge has been crossed; at night only a shade of it.
+  function applyIslandLight() {
+    const on = island?.on ?? 0
+    if (!on) {
+      if (islandLit) {
+        islandLit = false
+        gloomApplied = -1
+      }
+      return
+    }
+    islandLit = true
+    gloomApplied = 0
+    const air = island!.airNow
+    const day = on * (1 - nightLevel * 0.8)
+    lighting.sun.intensity = sunBase * (1 + (air[9] * 0.8 - 1) * on)
+    lighting.ambient.intensity = ambientBase * (1 + (air[10] * 1.32 - 1) * day)
+    lighting.rim.intensity = rimBase * (1 - 0.55 * day)
+    Color3.LerpToRef(sunBaseColor, islandSun.set(air[6], air[7], air[8]), day, lighting.sun.diffuse)
+    Color3.LerpToRef(ambientBaseColor, islandSky, day, lighting.ambient.diffuse)
+    Color3.LerpToRef(groundBaseColor, islandGround, day, lighting.ambient.groundColor)
+    Color3.LerpToRef(rimBaseColor, islandSun, day, lighting.rim.diffuse)
+  }
+  // Longer strides on the island, and a run when something is after the visitor.
+  function pace() {
+    if (!island) return 1
+    return (onFoot(island.safari, player.position.x) || walkSpeed) / walkSpeed
+  }
+
   let lastExpression = -Infinity
   function render(elapsed: number, now: number) {
     let walking = false
@@ -992,19 +1171,20 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const keyboard = horizontal !== 0 || forward !== 0
     const stick = !keyboard && (moveX !== 0 || moveY !== 0)
     const direct = keyboard || stick
-    if (!raceActive && (direct || walk.waypoints.length > 0)) {
+    const riding = rideAlong()
+    if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {
       let traveled: number
       if (direct) {
         endTrip()
         fishingRoute = false
         walk.waypoints.length = 0
         const move = joystickWorldMove(keyboard ? horizontal : moveX, keyboard ? forward : moveY, cameraHeading)
-        const step = frameDt * walkSpeed * move.speed
+        const step = frameDt * walkSpeed * pace() * move.speed
         const { x, z } = player.position
-        let next = constrain({ x: x + move.dx * step, z: z + move.dz * step }, open)
+        let next = walkStep(player.position, x + move.dx * step, z + move.dz * step, open)
         if (step > 0.0001 && Math.hypot(next.x - x, next.z - z) < step * 0.15) {
-          const slideX = constrain({ x: x + move.dx * step, z }, open)
-          const slideZ = constrain({ x, z: z + move.dz * step }, open)
+          const slideX = walkStep(player.position, x + move.dx * step, z, open)
+          const slideZ = walkStep(player.position, x, z + move.dz * step, open)
           const dxDist = Math.hypot(slideX.x - x, slideX.z - z)
           const dzDist = Math.hypot(slideZ.x - x, slideZ.z - z)
           if (Math.max(dxDist, dzDist) > Math.hypot(next.x - x, next.z - z)) {
@@ -1016,7 +1196,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         heading = move.heading
         traveled = Math.hypot(next.x - x, next.z - z)
       } else {
-        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, finishTrip ? 4 : 1)
+        const advance = advanceWalkRoute(player.position, walk, Math.max(0, (now - walkUpdatedAt) / 1000), open, Math.max(finishTrip ? 4 : 1, pace()))
         traveled = advance.distance
         heading = advance.heading ?? heading
       }
@@ -1036,7 +1216,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       detectLocation()
       frame()
       if (!moving && finishTrip) endTrip(fishingRoute ? nearFishingSpot(player.position) : raceRoute ? atWheelchairRace : finishPoint ? Math.hypot(player.position.x - finishPoint.x, player.position.z - finishPoint.z) <= 1.2 : onDeckNow)
-    } else if (!settled || raceActive) {
+    } else if (!riding && (!settled || raceActive)) {
       if (raceActive) {
         syncRaceKeys()
         // Advance the race before frame() places the cockpit camera, so
@@ -1055,6 +1235,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     }
     if (open && !lite && player.position.z > wallZ) dirty = walkway?.animateVisitors(now) || dirty
+    // Lite quality keeps the concert stage show, its light beams and its
+    // fireworks; only the reduced-motion setting calms the show down.
+    if (open && walkway) dirty = walkway.animateConcert(now, player.position.x, player.position.z, reduceShipMotion) || dirty
     if (open && walkway) dirty = walkway.animateFestival(now, player.position.x, player.position.z, lite || reduceShipMotion) || dirty
     if (open && walkway) {
       const ghosts = walkway.cemetery
@@ -1067,8 +1250,12 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       haunted.rotation.y = spin
       haunted.rotation.z = roll
     }
+    stepIsland(riding, now)
     // The walker stands still while the close view eases in, so nothing else asks for a frame.
-    applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
+    applyIslandLight()
+    if (!islandLit) applyCemeteryGloom(open ? cemeteryGloom(player.position.x, player.position.z) : 0)
+    // Whatever stands between the camera and the walker turns see-through.
+    if (seeThrough.step(camera.position, player.position, open && !raceActive && !introActive, frameDt)) dirty = true
     // Animate blinking runway lights toward the Singles Court gate when inside the hall.
     if (inHall) {
       const pulseA = lite ? 0.9 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.006))
@@ -1184,6 +1371,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setLite(on: boolean) {
     lite = on
     walkway?.setLite(on)
+    island?.setLite(on)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     frame()
     dirty = true
@@ -1245,6 +1433,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     gloomApplied = -1
     // If the plot is under its dusk right now, tint the new fog, not the old.
     walkway?.rebaseCemeteryFog()
+    island?.rebase()
     architecture.setFloodlightGlow(nightLevel)
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
@@ -1356,9 +1545,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     },
     setShipMotion(value: boolean) {
     reduceShipMotion = value
+    island?.setStill(value)
     dirty = true
   }, ready, warm, reset, frame, tap, render, rotate,
-    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    zoomCamera, resetCamera, setKey, setMove, clearKeys, stopWalking, leaveSafari, skipIntro, setLite, setEffects, setRaceQuality, setGripColor, setAppearance, setAtmosphere, liftCemetery, setBestStreak, sipJuice,
+    setConcertShowMode(mode: 'show' | 'idle') {
+      concertShowMode = mode
+      walkway?.setConcertShowMode(mode)
+      dirty = true
+    },
     async startWheelchairRace(opts?: RaceStartOptions): Promise<RaceResult> {
       await walkwayReady
       // The walkway failed to build: report the race as aborted so the HUD
@@ -1439,6 +1634,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       walkway?.setCoinListener(fn)
     },
     cemetery: () => walkway?.cemetery,
+    safari: () => island?.safari,
     setRaceAudioListener(fn: ((event: RaceSound, param?: number) => void) | undefined, rollFn?: (speed: number, active: boolean, finalStretch: boolean) => void) {
       raceAudioFn = fn
       raceRollFn = rollFn

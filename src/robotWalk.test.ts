@@ -14,13 +14,13 @@ import {
 } from './robotWalk'
 import { cityEnterables, cityStops, nearbyCityStop, startOutside } from './walkmap'
 
-// The robot pathfinds 775 trips (ten anchors to every stop, both directions of
-// every stop-to-stop GPS line, every interior round trip, out of every doorway),
+// The robot pathfinds every anchor to every stop, both directions of every
+// stop-to-stop GPS line, every interior round trip, out of every doorway,
 // walks ~24k standable grid cells and roams 26 anchors. It takes ~15 s on an
 // idle machine, and vitest runs it beside the rest of the suite, so this bar is
 // deliberately generous: it catches a route() that has gone an order of
 // magnitude slower, not a busy laptop. The test timeout below is the hang guard.
-const robotBudgetMs = 180_000
+const robotBudgetMs = 240_000
 
 describe('robot walker', () => {
   it(
@@ -41,9 +41,9 @@ describe('robot walker', () => {
   it('covers the whole slice, not one happy path', () => {
     // The coverage contract: these counts are what "the whole surface" means
     // for this slice, so narrowing a sweep has to change this test on purpose.
-    expect(cityStopIds.length).toBeGreaterThanOrEqual(19)
+    expect(cityStopIds.length).toBeGreaterThanOrEqual(21)
     expect(anchorOrigins.length).toBeGreaterThanOrEqual(10)
-    expect(cityStopIds.length * (cityStopIds.length - 1)).toBe(342)
+    expect(cityStopIds.length * (cityStopIds.length - 1)).toBe(420)
     expect(cityEnterables.length).toBe(3)
   })
 

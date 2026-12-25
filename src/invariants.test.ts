@@ -53,7 +53,7 @@ import {
 import type { NpcId } from './cityGame'
 import { cityMapDistance, cityMapGroups, cityMapRows, questMarks, questTargetStop, walkPastStops } from './cityMap'
 import { activityStops, cityStopHasAction, npcStops, shopStops } from './cityStops'
-import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from './fishPersonality'
+import { bossCelebrationText, fishAudio, fishPersonality, fishWeight, grantsArcadeProgress } from './games/sunset-catch/gameplay/fishPersonality'
 import {
   allowsHairAccessory, appearanceKey, availableStyles, changeGender, clearIncompatibleHairAccessory, colorPalettes,
   compatibleHair, defaults as appearanceDefaults, encodeAppearance, genders, normalizeAppearance, normalizePresenceLook,
@@ -97,16 +97,16 @@ import type { PvpSocket } from '../server/roomCore.ts'
 import {
   castFishing, catchTypes, fishingLandingPercent, fishingMultiplier, fishingRadius, fishingStars, frenzySeconds,
   hookEntry, hookRadius, isGiant, orderProgress, orderTarget, puffedAt, stepFishing,
-} from './fishing.hot'
-import { makeFishingRun, pondRun, readFestival } from './fishing'
-import { powerAvailable, powers, swimTime, takePower, usePower } from './fishingPowers.hot'
-import { pondCount, pondStages, pondStars, precisionStars, pullCount, starTime } from './pond.hot'
-import { fishLanded, finishTrip, objectives, readJournal, spots as journalSpots } from './fishingJournal'
-import { gear, rodCells, rodIndex, rodProgress, rodRequirements, rods } from './fishingRods'
+} from './games/sunset-catch/gameplay/fishing.hot'
+import { makeFishingRun, pondRun, readFestival } from './games/sunset-catch/gameplay/fishing'
+import { powerAvailable, powers, swimTime, takePower, usePower } from './games/sunset-catch/gameplay/fishingPowers.hot'
+import { pondCount, pondStages, pondStars, precisionStars, pullCount, starTime } from './games/sunset-catch/modes/pond/pond.hot'
+import { fishLanded, finishTrip, objectives, readJournal, spots as journalSpots } from './games/sunset-catch/gameplay/fishingJournal'
+import { gear, rodCells, rodIndex, rodProgress, rodRequirements, rods } from './games/sunset-catch/gameplay/fishingRods'
 import {
   areaOf, areas, canPlay, nextAdventure, rewardStages, route as adventureRoute, stageNumber, visibleStars,
-} from './adventure'
-import { createFishingStore } from './fishingSave'
+} from './games/sunset-catch/modes/pond/adventure'
+import { createFishingStore } from './games/sunset-catch/save/fishingSave'
 import { cityArrival, cityDoorwayAt, cityStops, cityZones, trackGroundHeight, trackTerrain } from './walkmap'
 import type { CityStop } from './walkmap'
 
@@ -2545,8 +2545,9 @@ describe('implicit invariants — expanded walkmap and race terrain', () => {
   })
 
   it('counterexample: the expanded map still has teleport pockets whose projection ends inside an expanded obstacle (C6 class)', () => {
-    const point = constrain({ x: -27.6, z: 17.17 }, true)
-    expect(point.z).toBeCloseTo(25.45, 6)
+    // Off the side of the cemetery bridge, back onto its railing.
+    const point = constrain({ x: -144, z: -13 }, true)
+    expect(point.x).toBeCloseTo(-142.3, 6)
     expect(insideSolid(point)).toBe(true)
     const random = seeded(1881)
     let trapped = 0
@@ -3369,7 +3370,7 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(new Set(listed).size).toBe(listed.length)
     expect([...listed].sort()).toEqual([...everyStop].sort())
     for (const group of groups) for (const stop of group.stops) expect(cityZones[stop]).toBe(group.id)
-    expect(walkPastStops).toEqual(['khu-dan-cu'])
+    expect(walkPastStops).toEqual(['khu-dan-cu', 'tuan-tour'])
     const quest = newQuest('2026-12-19')
     const marks = questMarks(quest)
     const rows = cityMapRows({ x: -144, z: 28 }, quest)
@@ -3435,17 +3436,17 @@ describe('implicit invariants — post-pin city map and stop actions (src/cityMa
     expect(questTargetStop(negative)).toBeUndefined()
   })
 
-  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery, and leaves exactly three stops to the App (CS1)', () => {
+  it('gives the 15 shop, activity and NPC stops their own pill, plus the cemetery and the safari desk, and leaves exactly four stops to the App (CS1)', () => {
     const everyStop = Object.keys(cityStops) as CityStop[]
     // In the cemetery the things themselves are touched, so no pill goes there.
     const cemeteryStop: CityStop = 'nghia-trang'
-    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop]
+    const listed = [...shopStops, ...activityStops, ...npcStops, cemeteryStop, 'safari' as CityStop]
     expect(new Set(listed).size).toBe(listed.length)
-    expect(listed).toHaveLength(16)
+    expect(listed).toHaveLength(17)
     for (const stop of listed) expect(cityStops[stop]).toBeDefined()
     for (const stop of everyStop) expect(cityStopHasAction(stop)).toBe(listed.includes(stop))
     expect(listed.filter((stop) => !cityStopHasAction(stop))).toEqual([])
-    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['khu-dan-cu', 'nursing', 'race'])
+    expect(everyStop.filter((stop) => !cityStopHasAction(stop)).sort()).toEqual(['khu-dan-cu', 'nursing', 'race', 'tuan-tour'])
     expect(cityStopHasAction(null)).toBe(false)
     for (const stop of shopStops) expect(['food', 'shop']).toContain(cityZones[stop])
     for (const stop of activityStops) expect(['food', 'shop', 'play', 'nature', 'home', 'sport']).toContain(cityZones[stop])

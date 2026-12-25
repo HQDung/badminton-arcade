@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PvpRoomEngine, type PvpSocket } from '../server/roomCore.ts'
-import { pondRun } from './fishing'
-import { pondStages, regionSize } from './pond.hot'
+import { pondRun } from './games/sunset-catch/gameplay/fishing'
+import { pondStages, regionSize } from './games/sunset-catch/modes/pond/pond.hot'
 import { boostHeld, chaseCamY, grandPrixPath, pointAt, raceCamBack, raceCamClearance, raceCamHeight, raceStickControls, rockFreeAfterSplash, rockObstacles, SEA_Y, trackLength, type TrackPoint } from './grandPrix'
-import { bossWarning, castFishing, fishingFightCue, releasePercent, rodX, rodY, stepFishing, weakpointX } from './fishing.hot'
+import { bossWarning, castFishing, fishingFightCue, releasePercent, rodX, rodY, stepFishing, weakpointX } from './games/sunset-catch/gameplay/fishing.hot'
 import { lookTakesClick, shouldRequestLook } from './inputMode'
 import { makeCourtClock } from './courtClock'
 import { opponentTelegraph, scoreMultiplier, streakLightTier1, streakLightTier2, streakSignTier, streakTierLabel } from './feel'
@@ -17,9 +17,10 @@ import { cityAvenue, clubLink } from './cityPlan'
 import { plazaGateCameraHeight } from './walkCamera.hot'
 import {
   advanceWalkRoute, blockers, cityBridge, cityGate, cityLanding, cityStreet, cityStops, coastalBalcony, constrain,
-  dockSurfaceY, festivalPier, festivalWalk, festivalZ, gangwayEndX, gangwayStartX, gangwaySlope, plaza, route, shipDeck,
+  dockSurfaceY, festivalZ, gangwayEndX, gangwayStartX, gangwaySlope, plaza, route, shipDeck,
   shipDeckY, shipGangway, solids, walkSurfaceY, type Point, type Rect,
 } from './walkmap'
+import { wharfBridge, wharfDeck, wharfJetty } from './wharfLayout'
 import {
   advanceQuest, currentQuestStep, newQuest, questChipText, questProgress, questSteps, resetQuestIfNewDay,
   type QuestStepId,
@@ -883,10 +884,9 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
         return Math.min(shipDeckY, dockSurfaceY + Math.max(0, x - gangwayStartX) * gangwaySlope)
       }
       if (inside(coastalBalcony, x, z) || inside(cityBridge, x, z)
-        || inside(festivalWalk, x, z) || inside(festivalPier, x, z)) return dockSurfaceY
+        || inside(wharfBridge, x, z) || inside(wharfDeck, x, z) || inside(wharfJetty, x, z)) return dockSurfaceY
       return 0
     }
-    // Deterministic anchor well clear of the festival walk and pier.
     expect(walkSurfaceY(cityBridge.x0 + 1, cityBridge.z1 - 0.1)).toBe(dockSurfaceY)
 
     for (let trial = 0; trial < 200; trial++) {
@@ -910,11 +910,11 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
         x = coastalBalcony.x0 + next() * (coastalBalcony.x1 - coastalBalcony.x0)
         z = coastalBalcony.z0 + next() * (coastalBalcony.z1 - coastalBalcony.z0)
       } else if (kind === 1) {
-        x = festivalWalk.x0 + next() * (festivalWalk.x1 - festivalWalk.x0)
-        z = festivalWalk.z0 + next() * (festivalWalk.z1 - festivalWalk.z0)
+        x = wharfJetty.x0 + next() * (wharfJetty.x1 - wharfJetty.x0)
+        z = wharfJetty.z0 + next() * (wharfJetty.z1 - wharfJetty.z0)
       } else if (kind === 2) {
-        x = festivalPier.x0 + next() * (festivalPier.x1 - festivalPier.x0)
-        z = festivalPier.z0 + next() * (festivalPier.z1 - festivalPier.z0)
+        x = wharfDeck.x0 + next() * (wharfDeck.x1 - wharfDeck.x0)
+        z = wharfDeck.z0 + next() * (wharfDeck.z1 - wharfDeck.z0)
       } else if (kind === 3) {
         x = shipDeck.x0 + next() * (shipDeck.x1 - shipDeck.x0)
         z = shipDeck.z0 + next() * (shipDeck.z1 - shipDeck.z0)
@@ -933,21 +933,16 @@ describe('fixed bug property — city bridge deck height (5d87c38)', () => {
   })
 })
 
-describe('fixed bug property — city bridge aligned with festival walk and avenue (85acb76)', () => {
-  it('centres the bridge on the festival walk, keeps its full width walkable, and leaves the rail opening clear (seed 0x85ac, 120 trials)', () => {
+describe('fixed bug property — city bridge aligned with the avenue (85acb76)', () => {
+  it('centres the bridge on the avenue, keeps its full width walkable, and leaves the rail opening clear (seed 0x85ac, 120 trials)', () => {
     const next = seeded(0x85ac)
-    expect(cityBridge.z0).toBeCloseTo(festivalWalk.z0, 9)
-    expect(cityBridge.z1).toBeCloseTo(festivalWalk.z1, 9)
     expect((cityBridge.z0 + cityBridge.z1) / 2).toBeCloseTo(festivalZ, 9)
-    expect((festivalPier.z0 + festivalPier.z1) / 2).toBeCloseTo(festivalZ, 9)
     expect((cityAvenue.z0 + cityAvenue.z1) / 2).toBeCloseTo(festivalZ, 9)
     // On the club side the street carries straight on, with nothing standing on it.
     expect([clubLink.z0, clubLink.z1]).toEqual([cityBridge.z0, cityBridge.z1])
     expect(solids.open.filter((solid) => solid.x0 < clubLink.x1 && solid.x1 > clubLink.x0 && solid.z0 < clubLink.z1 && solid.z1 > clubLink.z0)).toEqual([])
     expect([cityGate.z0, cityGate.z1]).toEqual([cityBridge.z0, cityBridge.z1])
     expect(cityBridge.x0).toBeLessThanOrEqual(cityLanding.x1)
-    expect(cityBridge.x0).toBeLessThanOrEqual(festivalPier.x0)
-    expect(cityBridge.x1).toBeGreaterThanOrEqual(festivalWalk.x0)
     expect(Math.min(cityBridge.z1, cityGate.z1)).toBeGreaterThan(Math.max(cityBridge.z0, cityGate.z0))
     const railX0 = plaza.x0
     const railX1 = plaza.x0 + 0.36

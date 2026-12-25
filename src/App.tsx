@@ -30,8 +30,10 @@ import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMe
 import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
+import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
+import { loadSunsetCatch } from './games/sunset-catch'
 import { appearanceKey, readAppearance, type Appearance } from './characterAppearance'
 import { copyFor, loadCopy, localeLoaded, localeNames, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
 import { fullscreenLabel, fullscreenMessage, fullscreenState, type FullscreenDocument, type FullscreenState } from './fullscreen'
@@ -227,30 +229,7 @@ const loadArcadeRuntime = () => import('./ArcadeRuntime')
 const loadArcadeNotice = () => import('./ArcadeHub').then((module) => ({ default: module.ArcadeNotice }))
 const loadCityUi = () => import('./cityUi').then((module) => ({ default: module.CityUi }))
 const loadClubSession = () => import('./ClubSession').then((module) => ({ default: module.ClubSession }))
-const loadFishing = () => Promise.all([
-  import('./SunsetCatch'),
-  import('./FishingCloudPanel'),
-  import('./fishingSave'),
-]).then(([{ Fishing }, { FishingCloudPanel }, { cloudStorage, fishingStore }]) => ({
-  default: function FishingWithCloud(props: Parameters<typeof Fishing>[0] & { locale: Locale }) {
-    const [conflict, setConflict] = useState<import('./fishingSave').CloudConflict | null>(null)
-    const [restoreKey, setRestoreKey] = useState(0)
-    useEffect(() => {
-      void fishingStore.init(cloudStorage({ onConflict: setConflict })).catch(() => { /* keep local state */ })
-    }, [])
-    const { locale: fishingLocale, ...fishingProps } = props
-    return <>
-      <Fishing key={restoreKey} {...fishingProps} />
-      <FishingCloudPanel
-        locale={fishingLocale}
-        conflict={conflict}
-        onConflict={setConflict}
-        onClearConflict={() => setConflict(null)}
-        onRestored={() => setRestoreKey(k => k + 1)}
-      />
-    </>
-  },
-}))
+const loadFishing = loadSunsetCatch
 // The same rule covers the panels a tap opens: menu, stamps, studio, wheel,
 // race sheet and race HUD. None of them can appear on the first frame, so none
 // of them belongs in the startup download. They are fetched in one idle slot
@@ -2350,6 +2329,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     const ghost = controller.current?.cemetery?.()?.state
     return ghost?.blip ? { x: ghost.blipX, z: ghost.blipZ } : null
   }, [])
+  const [safariPill, setSafariPill] = useState(false)
+  const cityKeyTaken = useCallback((code: string) => mapped(keys, 'City', code) !== '', [keys])
   const getTripWaypoints = useCallback(() => controller.current?.getWalkWaypoints() ?? [], [])
   // The club session loads on the first walk and then stays mounted, so a
   // live club room keeps connected through a court match while the loading
@@ -2398,7 +2379,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // The one context pill: the stop's own action is rendered by CityUi; every
   // other moment gets the right action here, so there is never more than one
   // #city-action-pill in the DOM.
-  const stopHasOwnPill = cityStopHasAction(cityStop) && !trip
+  const stopHasOwnPill = (cityStopHasAction(cityStop) || safariPill) && !trip
   const questStop = questTargetStop(cityQuest)
   const questStepId = questSteps[cityQuest.step]?.id
   const controlZone = cityStop ? cityZonesOf[cityStop] : undefined
@@ -2663,6 +2644,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
+        {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
+          desktop={desktop} wallet={wallet} onSpend={handleSpend} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
         <GtaStingerHost
           stinger={activeStinger}
           reduced={reduced}

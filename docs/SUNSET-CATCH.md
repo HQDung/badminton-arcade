@@ -2,6 +2,8 @@
 
 Cập nhật ngày 14/12/2026. Chọn **Fish** ở quảng trường hoặc mở `/?catch=voxel` trên máy phát triển. UI trong game dùng tiếng Anh.
 
+Trong thành phố, game mở từ một chỗ duy nhất: đầu cầu nhỏ của bến câu ở bờ nam, cuối đại lộ (`src/wharfLayout.ts`, `src/fishingWharf.ts`). Bể cá, bảng ảnh, bếp nướng và cần cẩu theo tiến độ câu cá cũng đứng trên bến này.
+
 ## Mục tiêu
 
 - Người mới có thể quăng cần bằng một tay và hiểu điều kiện qua màn ngay trên mặt nước. Chỉ hiển thị một mục tiêu chính và thời gian còn lại. Lần chạm đầu tiên bắt đầu tính giờ.

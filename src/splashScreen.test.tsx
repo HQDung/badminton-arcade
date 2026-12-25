@@ -131,6 +131,14 @@ describe('boot splash screen', () => {
     expect(splash.getAttribute('tabindex')).toBe('-1')
   })
 
+  it('clears its poll when the screen unmounts, so a finished boot leaves no timer', async () => {
+    await mount()
+    expect(vi.getTimerCount()).toBe(1)
+    await act(async () => { root!.unmount() })
+    root = null
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('holds one poster and one tip, and starts no timer, when motion is reduced', async () => {
     await mount('warm', 'en', true)
     expect(vi.getTimerCount()).toBe(0)

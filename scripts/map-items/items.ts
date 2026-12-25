@@ -151,6 +151,22 @@ export const items: Record<string, () => void> = {
     rod(tail, .06, dark)
     for (const [i, c] of [[8, '#3f9fd8'], [16, '#58b35a'], [24, '#3f9fd8']] as const) for (const s of [-1, 1]) ball([.36, .26, .16], c, [tail[i][0] + .1 * s, tail[i][1] + .15 * s, .06], [0, 0, 1])
   },
+  // A young giraffe looking round.
+  safari() {
+    const coat = '#f6b73c', patch = '#b9652a', cream = '#fff0cc'
+    ball([1.5, 1, .95], coat, [-.35, 0, 0])
+    for (const [x, z] of [[-.85, .28], [-.85, -.28], [.12, .28], [.12, -.28]]) { rod([[x, -.1, z], [x, -1.05, z]], .13, coat); rod([[x, -1.02, z], [x, -1.2, z]], .15, dark) }
+    rod([[.1, .1, 0], [.42, .9, 0], [.6, 1.7, 0]], .24, coat)
+    ball([.95, .62, .62], coat, [.82, 1.92, 0], [0, 0, -.18])
+    ball([.5, .42, .5], cream, [1.18, 1.82, 0])
+    for (const s of [1, -1]) {
+      ball([.17, .2, .12], dark, [.86, 2.02, .29 * s])
+      ball([.34, .18, .14], coat, [.48, 2.12, .36 * s], [.5 * s, 0, .4])
+      rod([[.62, 2.12, .14 * s], [.56, 2.5, .16 * s]], .05, coat); ball(.17, patch, [.56, 2.54, .16 * s])
+    }
+    for (const [x, y, z, s] of [[-.75, .2, .38, 1], [-.3, .02, .46, 1.1], [.1, .2, .4, .9], [-.5, -.22, .4, .8], [.36, .78, .2, .7], [.5, 1.25, .2, .65]]) ball([.3 * s, .28 * s, .14], patch, [x, y, z])
+    rod([[-1.05, .15, 0], [-1.3, -.35, 0]], .05, coat); ball(.17, patch, [-1.32, -.42, 0])
+  },
   // A friendly ghost with a red lantern.
   'nghia-trang'() {
     const body = turned([[0, 1.45], ...arc(16, (t) => [1.02 * sin(t * PI / 2), .45 + cos(t * PI / 2), 0]).map(([r, y]) => [r, y] as const), ...arc(16, (t) => [1.02 + .16 * t, .45 - 1.75 * t, 0]).map(([r, y]) => [r, y] as const)], '#f3f6ff')
@@ -163,5 +179,23 @@ export const items: Record<string, () => void> = {
     rod([[1.75, .1, .5], [1.75, -.2, .5]], .03, dark)
     ball([.72, .82, .72], '#ff5a3c', [1.75, -.6, .5])
     for (const y of [-.2, -1]) turned([[0, -.06], [.22, -.06], [.22, .06], [0, .06]], gold, [1.75, y, .5])
+  },
+  // A T-shaped concert stage with its LED wall, rigs and a little crowd.
+  'tuan-tour'() {
+    const deck = '#8b5cf6', iron = '#2f2a3c', cyan = '#4fd8f0', pink = '#ff5f9e'
+    block([2.6, .3, .9], iron, [0, -.55, -.1], undefined, .06)
+    block([1.9, .26, .95], deck, [0, -.38, -.1], undefined, .06)
+    block([.85, .26, 1.15], deck, [0, -.38, .95], undefined, .06)
+    block([1.7, 1.25, .16], '#1b1430', [0, .55, -.48], undefined, .05)
+    for (const [x, c] of [[-.48, pink], [.48, cyan]] as const) block([.62, .72, .07], c, [x, .5, -.38], undefined, .03)
+    block([1.72, .12, .2], pink, [0, 1.2, -.48], undefined, .04)
+    for (const x of [-1.0, 1.0]) {
+      rod([[x, -.45, -.2], [x, 1.25, -.2]], .05, '#7d8598')
+      ball([.28, .42, .2], iron, [x, -.15, .12])
+    }
+    for (const [x, z, c] of [[-.8, .75, pink], [-.45, .95, cyan], [.45, .95, pink], [.8, .75, cyan]] as const) {
+      ball([.12, .26, .12], iron, [x, -.15, z])
+      ball(.07, c, [x, .08, z])
+    }
   },
 }

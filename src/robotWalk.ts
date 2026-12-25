@@ -8,6 +8,7 @@
 //   - a round trip from the plaza into the middle of every enterable interior
 //     and back out through its doorway;
 //   - every stop-to-stop GPS line, leg by leg, then walked end to end;
+//   - a coarser sweep of the safari island (sweepSafari);
 //   - a connectivity sweep of the standable grid seeded from startOutside;
 //   - a seeded random roam looking for places where a player wedges.
 //
@@ -15,6 +16,7 @@
 // further than 0.1 s of travel per collision step, so driving it with seconds =
 // 0.1 reproduces the 1/60 s frame loop exactly (the fixed-horizon cap is what
 // makes the two identical) with six times less work.
+import { habitats, safariGateX, safariIsland, safariLand, safariMiddleZ, settleOnLand } from './safariLand'
 import { addFinding, createReport, pointLabel, type RobotReport } from './robot'
 import {
   advanceWalkRoute,
@@ -27,6 +29,7 @@ import {
   route,
   startOutside,
   walkSpeed,
+  walkStep as stepFrom,
   type CityStop,
   type Point,
   type Rect,
@@ -108,7 +111,7 @@ export const cityStopIds = Object.keys(cityStops) as CityStop[]
 
 /**
  * Spread-out places a player starts a walk from: the plaza, the club foyer, a
- * shop and the nursing-home lobby, the moored ship, the fishing pier, the main
+ * shop and the nursing-home lobby, the moored ship, the fishing wharf, the main
  * street, the arena floor, the far-west neighbourhood and the pier deck.
  */
 export const anchorOrigins: ReadonlyArray<{ label: string; point: Point }> = [
@@ -117,7 +120,7 @@ export const anchorOrigins: ReadonlyArray<{ label: string; point: Point }> = [
   { label: 'grocery', point: { x: (cityEnterables[0].interior.x0 + cityEnterables[0].interior.x1) / 2, z: (cityEnterables[0].interior.z0 + cityEnterables[0].interior.z1) / 2 } },
   { label: 'nursing', point: { x: (cityEnterables[2].interior.x0 + cityEnterables[2].interior.x1) / 2, z: (cityEnterables[2].interior.z0 + cityEnterables[2].interior.z1) / 2 } },
   { label: 'ship-deck', point: { x: 32.6, z: 31 } },
-  { label: 'fishing-pier', point: { x: -29.45, z: 30.2 } },
+  { label: 'fishing-wharf', point: { x: -71, z: -34.6 } },
   { label: 'main-street', point: { x: -45, z: 29 } },
   { label: 'arena-floor', point: { x: -55, z: 45 } },
   { label: 'west-neighbourhood', point: { x: -101, z: 29 } },
@@ -439,6 +442,82 @@ export function sweepGpsRoutes(report: RobotReport): void {
   clearCityGpsRouteCache()
 }
 
+/**
+ * The safari island is open country without doorways and many times the city, so
+ * it is swept on a 4 m grid: from the end of its bridge, one walking step at a
+ * time. Its road, habitats and huts must be reached, and no patch larger than a
+ * clearing may be cut off (a ledge or a rock in the lake may be).
+ */
+export function sweepSafari(report: RobotReport) {
+  const grid = 4
+  const step = 0.25
+  const cells = new Map<number, Point>()
+  const key = (ix: number, iz: number) => ix * 1000 + iz
+  const { x0, x1, z0, z1 } = safariIsland
+  const wide = Math.floor((x1 - 2 - x0) / grid)
+  const deep = Math.floor((z1 - z0) / grid)
+  for (let ix = 0; ix <= wide; ix++) {
+    for (let iz = 0; iz <= deep; iz++) {
+      const at = { x: x0 + ix * grid, z: z0 + iz * grid }
+      const settled = { ...at }
+      settleOnLand(settled)
+      if (Math.hypot(settled.x - at.x, settled.z - at.z) < 0.01) cells.set(key(ix, iz), at)
+    }
+  }
+  const walk = (from: Point, to: Point) => {
+    let at = { ...from }
+    for (let i = 0; i < 40; i++) {
+      const left = Math.hypot(to.x - at.x, to.z - at.z)
+      if (left < 0.4) return true
+      const k = Math.min(1, step / left)
+      at = stepFrom(at, at.x + (to.x - at.x) * k, at.z + (to.z - at.z) * k, true)
+    }
+    return false
+  }
+  const mouth = { x: safariGateX - 5, z: safariMiddleZ }
+  const reached = new Set<number>()
+  const queue: number[] = []
+  for (const [id, cell] of cells) if (Math.hypot(cell.x - mouth.x, cell.z - mouth.z) < 5 && walk(mouth, cell)) { reached.add(id); queue.push(id) }
+  for (let head = 0; head < queue.length; head++) {
+    const here = cells.get(queue[head])!
+    for (const [dx, dz] of gridDirs) {
+      const next = queue[head] + key(dx, dz)
+      const cell = cells.get(next)
+      if (!cell || reached.has(next) || !walk(here, cell)) continue
+      reached.add(next)
+      queue.push(next)
+    }
+  }
+  report.trials += cells.size
+  const near = (at: Point) => {
+    const ix = Math.round((at.x - x0) / grid)
+    const iz = Math.round((at.z - z0) / grid)
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (reached.has(key(ix + a, iz + b))) return true
+    return false
+  }
+  const places = [...habitats.map(({ id, x, z }) => ({ name: id as string, x, z })), ...safariLand().road.filter((_, i) => i % 6 === 0).map(({ x, z }) => ({ name: 'road', x, z }))]
+  for (const place of places) {
+    if (near(place)) continue
+    addFinding(report, { robot: report.robot, kind: 'unreachable-ground', detail: `safari ${place.name} ${pointLabel(place)} cannot be walked to from the bridge`, at: place, meta: { place: place.name } })
+  }
+  const seen = new Set<number>(reached)
+  let largest = 0
+  for (const [id, cell] of cells) {
+    if (seen.has(id)) continue
+    seen.add(id)
+    const patch = [id]
+    for (let head = 0; head < patch.length; head++) {
+      for (const [dx, dz] of gridDirs) {
+        const next = patch[head] + key(dx, dz)
+        if (cells.has(next) && !seen.has(next)) { seen.add(next); patch.push(next) }
+      }
+    }
+    largest = Math.max(largest, patch.length)
+    if (patch.length > 20) addFinding(report, { robot: report.robot, kind: 'unreachable-ground', detail: `safari: ${patch.length * grid * grid} m2 at ${pointLabel(cell)} is cut off`, at: cell, meta: { cells: patch.length } })
+  }
+  return { cells: cells.size, reached: reached.size, largest }
+}
+
 const gridDirs = [
   [1, 0], [-1, 0], [0, 1], [0, -1],
   [1, 1], [1, -1], [-1, 1], [-1, -1],
@@ -482,7 +561,8 @@ export function sweepConnectivity(report: RobotReport, gridStep = 1, offsetX = 0
   let minZ = Infinity
   let maxZ = -Infinity
   for (const rect of regions.open) {
-    if (rect.x0 < minX) minX = rect.x0
+    // The safari island has a sweep of its own.
+    if (rect.x0 < minX) minX = Math.max(rect.x0, safariGateX)
     if (rect.x1 > maxX) maxX = rect.x1
     if (rect.z0 < minZ) minZ = rect.z0
     if (rect.z1 > maxZ) maxZ = rect.z1
@@ -668,6 +748,7 @@ export function runWalkRobot(): WalkReport {
     sweepConnectivity(report, 1, 0, 0)
     sweepConnectivity(report, 1, 0.5, 0.5)
   })
+  phase('safari', () => { sweepSafari(report) })
   phase('roam', () => sweepRoam(report))
   report.elapsedMs = Date.now() - started
   return report

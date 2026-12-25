@@ -48,14 +48,21 @@ export const grounds: Record<string, () => void> = {
   'khu-dan-cu'() { base('#8fd070'); strip(0, 1.3, 3, .5, '#f3e3c4'); tree(1.5, -.1, .95); bush(-1.5, .35, .95); flower(1.35, .8, '#ff8fa3') },
   garden() { base('#3fb6dc'); foam(3.4); turned([[0, .02], [1.35, .02], [1.3, .18], [1.05, .32], [0, .36]], '#8fd070'); stone(-1.2, .75, 1.1); stone(1.15, .8, .9, '#cfc6bd'); stone(.4, 1.3, .75); bush(.85, .35, .75) },
   park() { base('#8fd070'); tree(1.25, -.5, 1.2); bush(-1.45, -.2); flower(.35, 1.3, '#ff7a8a'); flower(.75, 1.15, '#ffd24a'); flower(-1.25, .95, '#ffffff') },
+  safari() {
+    base('#eec56a'); strip(0, 1.15, 3, .5, '#a9714a')
+    rod([[-1.3, 0, -.6], [-1.2, 1.1, -.6]], .09, wood); ball([1.5, .34, 1.2], leaf, [-1.15, 1.2, -.6]); ball([.95, .26, .8], light, [-1.05, 1.38, -.55])
+    stone(1.35, .3, 1, '#c98a55'); bush(1.45, -.35, .7)
+  },
   'nghia-trang'() {
     base('#3f7a63', '#d9d5cc')
     for (const [x, z, s] of [[-1.3, -.35, 1], [1.3, -.75, .8]]) { block([.72 * s, 1.05 * s, .24], '#a9b5b0', [x, .5 * s, z], [0, 0, x > 0 ? -.06 : .06], .16); block([.4 * s, .1, .05], '#7f8d88', [x, .68 * s, z + .13], undefined, .02) }
     for (const [x, z] of [[-1.15, 1], [1.05, 1.15]]) { ball([.34, .1, .3], '#6fb08d', [x, .05, z]); ball([.2, .16, .2], '#ffb7c8', [x, .13, z]) }
   },
+  'tuan-tour'() { base('#4a3a56'); strip(0, .85, 2.8, 1.3, '#2f2a3c'); strip(.55, -.2, 1.3, .12, '#ff8fbe'); strip(-.55, -.2, 1.3, .12, '#7fe4f4'); strip(0, .45, .28, 1.5, '#8b5cf6') },
 }
 // How large the thing itself is, [widest, tallest], and how high it floats.
 export const stands: Record<string, readonly [number, number, number?]> = {
   court: [2.7, 3, .05], ship: [3.3, 2.7, -.22], fish: [2.9, 2.4, .5], pho: [2.75, 2.7, .08], grocery: [2.75, 2.3], bus: [3.1, 2.3], square: [2.8, 2.6],
-  race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], 'nghia-trang': [2.7, 2.7, .1],
+  race: [2.7, 3.3], nursing: [2.7, 2.7], 'khu-dan-cu': [2.5, 3.2], garden: [2, 3.5, .3], park: [3, 2.9, .6], safari: [2.6, 3.1], 'nghia-trang': [2.7, 2.7, .1],
+  'tuan-tour': [2.9, 3, .1],
 }

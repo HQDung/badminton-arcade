@@ -1,0 +1,450 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Constants } from '@babylonjs/core/Engines/constants'
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
+import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
+import type { AssetContainer } from '@babylonjs/core/assetContainer'
+import type { Scene } from '@babylonjs/core/scene'
+import '@babylonjs/core/Meshes/thinInstanceMesh'
+import { applyConcertPose } from './concert.hot'
+import { concertBeamFloorRadius, concertFireworkSparks, type ConcertMode } from './concertMath'
+import {
+  concertAudience as audienceLayout, concertBeamFixtures, concertSinger, concertStageAnchor, concertStageReach,
+  concertStageScale, concertStageShowRadius, concertThings, type ConcertAudienceMember,
+} from './concertLayout'
+import type { makeGeometry } from './geometry'
+import { adoptThings, refreshThings, setGhostMaker } from './seeThrough'
+
+export type ConcertSingerRig = { root: TransformNode; joints: Record<string, TransformNode | undefined> }
+export type ConcertLed = { node: TransformNode; material: StandardMaterial; channel: number }
+export type ConcertBeam = { pivot: TransformNode; cone: Mesh; material: StandardMaterial; index: number; cool: boolean }
+export type ConcertAudiencePart = {
+  mesh: Mesh
+  matrices: Float32Array
+  members: readonly ConcertAudienceMember[]
+  kind: 'body' | 'head' | 'stick'
+}
+export type ConcertFirework = {
+  mesh: Mesh
+  material: StandardMaterial
+  matrices: Float32Array
+}
+export type ConcertAssetLoader = (scene: Scene, url: string, bytes?: Uint8Array) => Promise<AssetContainer>
+
+export type ConcertOptions = {
+  stageBytes?: Uint8Array
+  singerBytes?: Uint8Array
+  loader?: ConcertAssetLoader
+}
+
+export type ConcertHandle = {
+  root: TransformNode
+  singer: ConcertSingerRig
+  ready: Promise<{ stage: boolean; singer: boolean }>
+  update: (now: number, x: number, z: number, reduced: boolean) => boolean
+  setShowMode: (mode: ConcertMode) => void
+  setEnabled: (enabled: boolean) => void
+  setLite: (reduced: boolean) => void
+  dispose: () => void
+}
+
+const stageUrl = new URL('./assets/concert/stage.glb', import.meta.url).href
+const singerUrl = new URL('./assets/concert/singer.glb', import.meta.url).href
+const singerNodes = ['Pelvis', 'Torso', 'Head', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
+const ledNames = ['LedCenter', 'LedLeft', 'LedRight', 'LedLower', 'LedHeader', 'DeckTrimLed']
+
+function pivot(name: string, parent: TransformNode, x: number, y: number, z: number, scene: Scene) {
+  const node = new TransformNode(name, scene)
+  node.parent = parent
+  node.position.set(x, y, z)
+  return node
+}
+
+function vertexMaterial(scene: Scene, name: string) {
+  const material = new StandardMaterial(name, scene)
+  material.diffuseColor = Color3.White()
+  material.specularColor = Color3.Black()
+  material.ambientColor = Color3.White()
+  return material
+}
+
+function makeBeam(scene: Scene, root: TransformNode, index: number, fixture: (typeof concertBeamFixtures)[number]) {
+  const material = new StandardMaterial(`concert beam ${index}`, scene)
+  material.disableLighting = true
+  material.emissiveColor = fixture.cool ? new Color3(0.6, 0.9, 1) : new Color3(1, 0.2, 0.25)
+  material.alpha = 0.2
+  material.alphaMode = Constants.ALPHA_ADD
+  material.backFaceCulling = false
+  material.disableDepthWrite = true
+  const beamPivot = pivot(`concert beam pivot ${index}`, root, fixture.x, fixture.y, fixture.z, scene)
+  const cone = CreateCylinder(`concert beam ${index}`, {
+    height: 1, diameterTop: 0.12, diameterBottom: concertBeamFloorRadius * 2, tessellation: 12, cap: 0,
+  }, scene)
+  cone.parent = beamPivot
+  cone.position.y = -0.5
+  cone.material = material
+  cone.isPickable = false
+  return { pivot: beamPivot, cone, material, index, cool: fixture.cool } satisfies ConcertBeam
+}
+
+function makeLedMaterial(scene: Scene, channel: number) {
+  const material = new StandardMaterial(`concert led ${channel}`, scene)
+  material.disableLighting = true
+  material.backFaceCulling = false
+  material.forceDepthWrite = true
+  material.emissiveColor = channel === 5 ? new Color3(1, 0.08, 0.18) : channel % 2 ? new Color3(1, 0.78, 0.2) : new Color3(0.95, 0.2, 0.28)
+  material.diffuseColor = material.emissiveColor.scale(0.42)
+  material.specularColor = Color3.Black()
+  return material
+}
+
+function liftStageColors(mesh: AbstractMesh) {
+  const colors = mesh.getVerticesData(VertexBuffer.ColorKind)
+  if (!colors) return
+  for (let i = 0; i < colors.length; i += 4) {
+    if ((colors[i] + colors[i + 1] + colors[i + 2]) / 3 >= 0.16) continue
+    colors[i] = Math.max(colors[i], 0.16)
+    colors[i + 1] = Math.max(colors[i + 1], 0.18)
+    colors[i + 2] = Math.max(colors[i + 2], 0.22)
+  }
+  mesh.setVerticesData(VertexBuffer.ColorKind, colors, false, 4)
+}
+
+function fallbackStage(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root: TransformNode) {
+  const fallback = new TransformNode('concert stage fallback', scene)
+  fallback.parent = root
+  const iron = geometry.paint('concert fallback iron', '#202337')
+  const deck = geometry.paint('concert fallback deck', '#36374b')
+  const trim = geometry.paint('concert fallback trim', '#525976')
+  const ink = geometry.paint('concert fallback ink', '#101222')
+  const ledMaterial = [0, 1, 2, 3, 4, 5].map(channel => makeLedMaterial(scene, channel))
+  const leds: ConcertLed[] = []
+  function led(name: string, channel: number, x: number, y: number, z: number, width: number, height: number, depth = 0.08) {
+    const node = pivot(name, fallback, x, y, z, scene)
+    const mesh = geometry.box(`${name} panel`, 0, 0, 0, width, height, depth, ledMaterial[channel])
+    mesh.parent = node
+    mesh.isPickable = false
+    leds.push({ node, material: ledMaterial[channel], channel })
+    return node
+  }
+
+  const main = geometry.box('concert main deck', 0, 0.425, -2.55, 10.6, 0.85, 4.5, iron)
+  main.parent = fallback
+  const catwalk = geometry.box('concert catwalk', 0, 0.425, 2.25, 2.7, 0.85, 5.1, iron)
+  catwalk.parent = fallback
+  const mainTop = geometry.box('concert main top', 0, 0.85, -2.55, 10.6, 0.05, 4.5, deck)
+  mainTop.parent = fallback
+  const catwalkTop = geometry.box('concert catwalk top', 0, 0.85, 2.25, 2.7, 0.05, 5.1, deck)
+  catwalkTop.parent = fallback
+  const wall = geometry.box('concert led wall', 0, 3.9, -4.64, 10.6, 6.9, 0.32, iron)
+  wall.parent = fallback
+  const headerBar = geometry.box('concert header bar', 0, 7.22, -4.19, 3.81, 0.27, 0.6, iron)
+  headerBar.parent = fallback
+  for (const [index, fixture] of concertBeamFixtures.entries()) {
+    const mount = geometry.box(`concert light fixture ${index}`, fixture.x, fixture.y, fixture.z, 0.24, 0.2, 0.18, ink)
+    mount.parent = fallback
+  }
+  for (const side of [-1, 1]) {
+    for (const [dx, height] of [[1.69, 6.45], [4.12, 4.81]]) {
+      const post = geometry.box('concert truss', side * dx, 0.85 + height / 2, -4.18, 0.14, height, 0.14, trim)
+      post.parent = fallback
+    }
+    const speaker = geometry.box('concert speaker', side * 4.83, 4.2, -4.1, 0.7, 2.2, 0.7, ink)
+    speaker.parent = fallback
+  }
+  led('LedCenter', 0, 0, 4.69, -3.93, 2.75, 3.31)
+  led('LedLeft', 1, -2.9, 3.338, -3.93, 1.8, 4.32)
+  led('LedRight', 2, 2.9, 3.338, -3.93, 1.8, 4.32)
+  led('LedLower', 3, 0, 1.907, -3.93, 2.75, 1.66)
+  led('LedHeader', 4, 0, 6.79, -3.93, 2.81, 0.56)
+  const trimNode = pivot('DeckTrimLed', fallback, 0, 0.08, 0, scene)
+  const trimMesh = geometry.box('DeckTrimLed panel', 0, 0, 0, 10.66, 0.08, 9.66, ledMaterial[5])
+  trimMesh.parent = trimNode
+  trimMesh.isPickable = false
+  leds.push({ node: trimNode, material: ledMaterial[5], channel: 5 })
+  return { root: fallback, leds }
+}
+
+function fallbackSinger(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root: TransformNode) {
+  const fallback = new TransformNode('concert singer fallback', scene)
+  fallback.parent = root
+  const jacket = geometry.paint('concert singer jacket', '#b21e39')
+  const trousers = geometry.paint('concert singer trousers', '#222938')
+  const skin = geometry.paint('concert singer skin', '#d8a27c')
+  const hair = geometry.paint('concert singer hair', '#221b24')
+  const chrome = geometry.paint('concert singer mic', '#c9d2da', 0.3)
+  const joints: Record<string, TransformNode | undefined> = {}
+  const pelvis = joints.Pelvis = pivot('Pelvis', fallback, 0, 0.868, 0, scene)
+  const torso = joints.Torso = pivot('Torso', pelvis, 0, 0.085, 0, scene)
+  const head = joints.Head = pivot('Head', torso, 0, 0.572, 0, scene)
+  const armL = joints.ArmL = pivot('ArmL', torso, 0.299, 0.467, 0, scene)
+  const forearmL = joints.ForearmL = pivot('ForearmL', armL, 0, -0.31, 0, scene)
+  const armR = joints.ArmR = pivot('ArmR', torso, -0.299, 0.467, 0, scene)
+  const forearmR = joints.ForearmR = pivot('ForearmR', armR, 0, -0.31, 0, scene)
+  const mic = joints.Mic = pivot('Mic', forearmR, 0, -0.302, 0, scene)
+  const legL = joints.LegL = pivot('LegL', pelvis, 0.119, -0.022, 0, scene)
+  const legR = joints.LegR = pivot('LegR', pelvis, -0.119, -0.022, 0, scene)
+  function part(name: string, parent: TransformNode, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) {
+    const mesh = geometry.box(name, x, y, z, w, h, d, material)
+    mesh.parent = parent
+    return mesh
+  }
+  part('concert singer hips', pelvis, 0, 0, 0, 0.3, 0.18, 0.24, trousers)
+  part('concert singer torso', torso, 0, 0.29, 0, 0.4, 0.55, 0.25, jacket)
+  part('concert singer head', head, 0, 0.12, 0, 0.3, 0.3, 0.28, skin)
+  part('concert singer hair', head, 0, 0.27, -0.02, 0.32, 0.14, 0.3, hair)
+  part('concert singer left arm', armL, 0, -0.15, 0, 0.12, 0.34, 0.13, jacket)
+  part('concert singer left hand', forearmL, 0, -0.12, 0, 0.1, 0.26, 0.1, skin)
+  part('concert singer right arm', armR, 0, -0.15, 0, 0.12, 0.34, 0.13, jacket)
+  part('concert singer right hand', forearmR, 0, -0.12, 0, 0.1, 0.26, 0.1, skin)
+  part('concert singer left leg', legL, 0, -0.42, 0, 0.14, 0.86, 0.16, trousers)
+  part('concert singer right leg', legR, 0, -0.42, 0, 0.14, 0.86, 0.16, trousers)
+  part('concert singer mic', mic, 0, -0.04, 0, 0.045, 0.24, 0.045, chrome)
+  part('concert singer ribbon', torso, 0, 0.305, 0.184, 0.09, 0.38, 0.03, jacket)
+  return { root: fallback, joints }
+}
+
+export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeGeometry>, options: ConcertOptions = {}): ConcertHandle {
+  const root = new TransformNode('concert stage', scene)
+  root.position.set(concertStageAnchor.x, 0, concertStageAnchor.z)
+  root.rotation.y = concertStageAnchor.yaw
+  root.scaling.set(concertStageScale.x, concertStageScale.y, concertStageScale.z)
+  const audienceRoot = new TransformNode('concert audience', scene)
+  const fireworkRoot = new TransformNode('concert fireworks', scene)
+  const stageFallback = fallbackStage(scene, geometry, root)
+  const singerRoot = new TransformNode('concert singer', scene)
+  singerRoot.parent = root
+  singerRoot.position.set(0, concertSinger.y / concertStageScale.y, (concertStageAnchor.z - concertSinger.z) / concertStageScale.z)
+  singerRoot.scaling.set(1 / concertStageScale.x, 1 / concertStageScale.y, 1 / concertStageScale.z)
+  const singerFallback = fallbackSinger(scene, geometry, singerRoot)
+  const singerModelRoot = new TransformNode('concert singer glb', scene)
+  singerModelRoot.parent = singerRoot
+  singerModelRoot.setEnabled(false)
+  const singer: ConcertSingerRig = { root: singerRoot, joints: singerFallback.joints }
+
+  const stageModelRoot = new TransformNode('concert stage glb', scene)
+  stageModelRoot.parent = root
+  stageModelRoot.setEnabled(false)
+  const vertex = vertexMaterial(scene, 'concert vertex colours')
+  const stageVertex = vertexMaterial(scene, 'concert stage slate')
+  stageVertex.emissiveColor = new Color3(0.2, 0.23, 0.28)
+  stageVertex.diffuseColor = new Color3(0.95, 0.97, 1)
+  const leds: ConcertLed[] = [...stageFallback.leds]
+  const beams = concertBeamFixtures.map((fixture, index) => makeBeam(scene, root, index, fixture))
+  // The stage fades as a whole when it hides the walker; its beams just go.
+  for (const beam of beams) setGhostMaker(beam.material, () => undefined)
+  adoptThings(scene, [...stageFallback.root.getChildMeshes(), ...beams.flatMap((beam) => beam.pivot.getChildMeshes())],
+    Float32Array.from(concertThings))
+  const materials: StandardMaterial[] = [vertex, stageVertex]
+  for (const led of leds) materials.push(led.material)
+  for (const beam of beams) materials.push(beam.material)
+
+  const bodyFilters: readonly ConcertAudienceMember[][] = [
+    audienceLayout.filter(member => member.body === 0), audienceLayout.filter(member => member.body === 1),
+    audienceLayout.filter(member => member.body === 2),
+  ]
+  const stickFilters: readonly ConcertAudienceMember[][] = [
+    audienceLayout.filter(member => member.stick === 0), audienceLayout.filter(member => member.stick === 1),
+    audienceLayout.filter(member => member.stick === 2),
+  ]
+  const bodyColors = ['#c92f4c', '#2f7d88', '#d29b3c']
+  const stickColors = ['#ff5f88', '#ff3045', '#ffd35a']
+  const bodyMaterials = bodyColors.map((hex, i) => {
+    const material = new StandardMaterial(`concert crowd ${i}`, scene)
+    material.diffuseColor = Color3.FromHexString(hex)
+    material.specularColor = Color3.Black()
+    materials.push(material)
+    return material
+  })
+  const headMaterial = new StandardMaterial('concert crowd skin', scene)
+  headMaterial.diffuseColor = Color3.FromHexString('#d8a27c')
+  headMaterial.specularColor = Color3.Black()
+  materials.push(headMaterial)
+  const stickMaterials = stickColors.map((hex, i) => {
+    const material = new StandardMaterial(`concert lightstick ${i}`, scene)
+    material.disableLighting = true
+    material.emissiveColor = Color3.FromHexString(hex)
+    materials.push(material)
+    return material
+  })
+
+  const audienceParts: ConcertAudiencePart[] = []
+  function crowdPart(name: string, width: number, height: number, depth: number, material: StandardMaterial,
+    members: readonly ConcertAudienceMember[], kind: ConcertAudiencePart['kind']) {
+    const mesh = CreateBox(name, { width, height, depth }, scene)
+    mesh.material = material
+    mesh.isPickable = false
+    mesh.alwaysSelectAsActiveMesh = true
+    mesh.parent = audienceRoot
+    const matrices = new Float32Array(members.length * 16)
+    mesh.thinInstanceSetBuffer('matrix', matrices, 16, false)
+    audienceParts.push({ mesh, matrices, members, kind })
+  }
+  for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, 0.46, 0.9, 0.3, bodyMaterials[i], bodyFilters[i]!, 'body')
+  crowdPart('concert crowd heads', 0.24, 0.26, 0.24, headMaterial, audienceLayout, 'head')
+  for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, 0.035, 0.38, 0.035, stickMaterials[i], stickFilters[i]!, 'stick')
+
+  // Cold spark fountains at the corners of the stage, drawn as one thin-instance mesh.
+  const fireworkMaterial = new StandardMaterial('concert fireworks glow', scene)
+  fireworkMaterial.disableLighting = true
+  fireworkMaterial.emissiveColor = Color3.FromHexString('#fff1c9')
+  fireworkMaterial.diffuseColor = Color3.Black()
+  fireworkMaterial.alpha = 0
+  fireworkMaterial.alphaMode = Constants.ALPHA_ADD
+  fireworkMaterial.backFaceCulling = false
+  fireworkMaterial.disableDepthWrite = true
+  materials.push(fireworkMaterial)
+  const fireworkMesh = CreateBox('concert fireworks', { size: 0.5 }, scene)
+  fireworkMesh.material = fireworkMaterial
+  fireworkMesh.isPickable = false
+  fireworkMesh.alwaysSelectAsActiveMesh = true
+  fireworkMesh.parent = fireworkRoot
+  const fireworkMatrices = new Float32Array(concertFireworkSparks * 16)
+  fireworkMesh.thinInstanceSetBuffer('matrix', fireworkMatrices, 16, false)
+  const fireworks: ConcertFirework[] = [{ mesh: fireworkMesh, material: fireworkMaterial, matrices: fireworkMatrices }]
+
+  applyConcertPose(singer, leds, beams, audienceParts, fireworks, 0, 'idle', false)
+  let enabled = true
+  let reduced = false
+  let mode: ConcertMode = 'show'
+  let disposed = false
+  const assets: AssetContainer[] = []
+  const loadAsset: ConcertAssetLoader = options.loader ?? (async (target, url, bytes) => {
+    const { loadGlb } = await import('./loadGlb')
+    return loadGlb(target, url, undefined, bytes)
+  })
+
+  async function loadStage() {
+    let asset: AssetContainer | undefined
+    try {
+      asset = await loadAsset(scene, stageUrl, options.stageBytes)
+      if (disposed || scene.isDisposed) { asset.dispose(); return false }
+      const found: ConcertLed[] = []
+      const ledMeshes = new Set<AbstractMesh>()
+      for (const name of ledNames) {
+        const node = asset.meshes.find(mesh => mesh.name === name)
+        if (!node) throw new Error(`Concert stage is missing ${name}`)
+        const material = makeLedMaterial(scene, ledNames.indexOf(name))
+        materials.push(material)
+        for (const target of [node, ...node.getChildMeshes(false)]) {
+          const targetMesh = target as Mesh
+          targetMesh.material = material
+          targetMesh.useVertexColors = false
+          targetMesh.hasVertexAlpha = false
+          targetMesh.removeVerticesData(VertexBuffer.ColorKind)
+          ledMeshes.add(target)
+        }
+        found.push({ node, material, channel: ledNames.indexOf(name) })
+      }
+      asset.addAllToScene()
+      for (const child of asset.rootNodes) child.parent = stageModelRoot
+      // Flip the model's north-facing LED wall toward the street.
+      const ledWall = new TransformNode('concert led wall', scene)
+      ledWall.parent = stageModelRoot
+      ledWall.position.set(0, 0, -3.9)
+      for (const name of ledNames) {
+        if (name === 'DeckTrimLed') continue
+        const node = asset.meshes.find(mesh => mesh.name === name)
+        if (!node) continue
+        for (const target of [node, ...node.getChildMeshes(false)]) (target as Mesh).setParent(ledWall)
+      }
+      ledWall.position.z = -3.55
+      ledWall.rotation.y = Math.PI
+      const trim = asset.meshes.find(mesh => mesh.name === 'DeckTrimLed')
+      trim?.scaling.set(1.012, 1, 1.012)
+      for (const mesh of asset.meshes) {
+        if (!mesh.getTotalVertices() || ledMeshes.has(mesh)) continue
+        mesh.isPickable = false
+        mesh.receiveShadows = true
+        mesh.useVertexColors = true
+        mesh.material = stageVertex
+        liftStageColors(mesh)
+      }
+      leds.push(...found)
+      assets.push(asset)
+      stageFallback.root.setEnabled(false)
+      stageModelRoot.setEnabled(true)
+      adoptThings(scene, asset.meshes.filter((mesh) => mesh.getTotalVertices() > 0), Float32Array.from(concertThings))
+      refreshThings(scene)
+      return true
+    } catch (error) {
+      asset?.dispose()
+      if (!disposed && !scene.isDisposed) console.warn('Concert stage asset unavailable; keeping the fallback.', error)
+      return false
+    }
+  }
+
+  async function loadSinger() {
+    let asset: AssetContainer | undefined
+    try {
+      asset = await loadAsset(scene, singerUrl, options.singerBytes)
+      if (disposed || scene.isDisposed) { asset.dispose(); return false }
+      const loaded: Record<string, TransformNode | undefined> = {}
+      for (const name of singerNodes) {
+        const node = asset.meshes.find(mesh => mesh.name === name)
+        if (!node) throw new Error(`Concert singer is missing ${name}`)
+        loaded[name] = node
+      }
+      asset.addAllToScene()
+      for (const child of asset.rootNodes) child.parent = singerModelRoot
+      for (const mesh of asset.meshes) {
+        if (!mesh.getTotalVertices()) continue
+        mesh.material = vertex
+        mesh.useVertexColors = true
+        mesh.isPickable = false
+        mesh.receiveShadows = true
+      }
+      singer.joints = loaded
+      assets.push(asset)
+      singerFallback.root.setEnabled(false)
+      singerModelRoot.setEnabled(true)
+      return true
+    } catch (error) {
+      asset?.dispose()
+      if (!disposed && !scene.isDisposed) console.warn('Concert singer asset unavailable; keeping the fallback.', error)
+      return false
+    }
+  }
+
+  const ready = Promise.all([loadStage(), loadSinger()]).then(([stage, voice]) => ({ stage, singer: voice }))
+  function update(now: number, x: number, z: number, isReduced: boolean) {
+    if (!enabled || disposed) return false
+    if (x < concertStageReach.x0 || x > concertStageReach.x1 || z < concertStageReach.z0 || z > concertStageReach.z1) return false
+    reduced = isReduced
+    // Up at the stage the show keeps full energy even when the audio is idle or
+    // muted; 'idle' only calms a distant stage down.
+    const near = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) <= concertStageShowRadius
+    applyConcertPose(singer, leds, beams, audienceParts, fireworks, now, mode === 'idle' && near ? 'show' : mode, reduced)
+    return true
+  }
+  return {
+    root,
+    singer,
+    ready,
+    update,
+    setShowMode(next: ConcertMode) { mode = next },
+    setEnabled(on: boolean) {
+      enabled = on
+      root.setEnabled(on)
+      audienceRoot.setEnabled(on)
+      fireworkRoot.setEnabled(on)
+    },
+    setLite(value: boolean) {
+      // Lite quality (slow-device governor) must keep the light system, stage
+      // fireworks and animation running; only reduced motion softens them.
+      reduced = value
+    },
+    dispose() {
+      disposed = true
+      for (const asset of assets) asset.dispose()
+      for (const material of materials) material.dispose()
+      audienceRoot.dispose(false, true)
+      fireworkRoot.dispose(false, true)
+      root.dispose(false, true)
+    },
+  }
+}

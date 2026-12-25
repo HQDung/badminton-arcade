@@ -87,7 +87,7 @@ describe('English locale', () => {
     // People, dishes, currency and the district keep their Vietnamese names in
     // both locales; every other English word is plain English.
     const people = Object.values(copyFor.en.city.npc).flatMap((npc) => npc.name.toLowerCase().split(/\s+/))
-    const borrowed = new Set([...people, 'bình', 'minh', 'xu', 'sành', 'bánh', 'mì', 'phở', 'chè', 'sóng'])
+    const borrowed = new Set([...people, 'bình', 'minh', 'xu', 'sành', 'bánh', 'mì', 'phở', 'chè', 'sóng', 'tuấn', 'tour'])
     for (const entry of strings(copyFor.en)) {
       const value = entry.slice(entry.indexOf('=') + 1)
       for (const word of value.split(/[^A-Za-z\u00C0-\u1EF9Đđ]+/)) {

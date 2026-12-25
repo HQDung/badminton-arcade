@@ -12,6 +12,7 @@ import { ghostIds } from './cemeteryGhosts'
 import { makeCemeteryStage } from './cemeteryStage'
 import { spiritIds } from './cemeterySpirits'
 import { makeGeometry } from './geometry'
+import { makeSeeThrough } from './seeThrough'
 import { cemeteryGateX, cemeterySpots, cemeteryUrn } from './walkmap'
 
 function walk() {
@@ -20,13 +21,14 @@ function walk() {
   scene.useRightHandedSystem = true
   const camera = new FreeCamera('eye', new Vector3(cemeteryGateX, 5, -16), scene)
   scene.activeCamera = camera
+  const effect = makeSeeThrough(scene)
   const stage = makeCemeteryStage(scene, makeGeometry(scene))
   let now = 1000
   const run = (seconds: number, x = cemeteryGateX, z = -21) => {
     for (let i = 0; i < seconds * 20; i++) stage.animate(now += 50, x, z, true)
   }
   const ghost = (id: string) => scene.getTransformNodeByName(`ghost ${id}`)!
-  return { engine, scene, camera, stage, run, ghost }
+  return { engine, scene, effect, stage, run, ghost }
 }
 
 describe('cemetery stage', () => {
@@ -54,13 +56,17 @@ describe('cemetery stage', () => {
   })
 
   it('turns the gate see-through only when it hangs between the camera and the visitor', () => {
-    const { engine, scene, camera, run } = walk()
-    const gate = scene.getMeshByName('cemetery gate')!
-    run(0.1)
-    expect(gate.visibility).toBeLessThan(0.5)
-    camera.position.z = -26
-    run(0.1, cemeteryGateX, -34)
-    expect(gate.visibility).toBe(1)
+    const { engine, scene, effect } = walk()
+    const ghosts = () => ['cemetery gate', 'cemetery gate lamps'].map((name) => scene.getMeshByName(`${name} see-through`)?.isEnabled() ?? false)
+    const stand = (eyeZ: number, z: number) => {
+      for (let i = 0; i < 60; i++) effect.step(new Vector3(cemeteryGateX, 4.4, eyeZ), new Vector3(cemeteryGateX, 0, z), true, 1 / 20)
+    }
+    stand(-28, -34)
+    expect(ghosts()).toEqual([false, false])
+    stand(-15, -21)
+    expect(ghosts()).toEqual([true, true])
+    stand(-28, -34)
+    expect(ghosts()).toEqual([false, false])
     engine.dispose()
   })
 })

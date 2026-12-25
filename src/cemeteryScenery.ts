@@ -9,16 +9,16 @@ import {
   cemeteryPalms, cemeteryPond, cemeteryShrine, cemeteryUrn,
 } from './walkmap'
 
-export type Soup = { positions: number[]; normals: number[]; colors: number[]; indices: number[] }
+// `blocks` holds the world box of every shape drawn, six numbers each (sceneObjects.ts).
+export type Soup = { positions: number[]; normals: number[]; colors: number[]; indices: number[]; blocks: number[]; about?: Vec }
 type Vec = readonly [number, number, number]
 
 
 const rgb = (hex: string): Vec => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as unknown as Vec
 
-// The gate has soups of its own so it can turn see-through when it would hide
-// the visitor from the camera.
+// The gate has soups of its own so it can turn see-through as one thing.
 export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gateGlow: Soup; deep: Soup; deepGlow: Soup } {
-  const soup = (): Soup => ({ positions: [], normals: [], colors: [], indices: [] })
+  const soup = (): Soup => ({ positions: [], normals: [], colors: [], indices: [], blocks: [] })
   let lit = soup()
   let glow = soup()
   let seed = 11
@@ -41,7 +41,16 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       const outward = n[0] * (a[0] - inside[0]) + n[1] * (a[1] - inside[1]) + n[2] * (a[2] - inside[2]) >= 0
       n = n.map((k) => (k / length) * (outward ? 1 : -1))
       const start = soup.positions.length / 3
+      // The faces of one shape all look away from the same point.
+      const { blocks } = soup
+      if (soup.about !== inside) blocks.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity)
+      soup.about = inside
+      const box = blocks.length - 6
       for (const p of points) {
+        for (let k = 0; k < 3; k++) {
+          blocks[box + k] = Math.min(blocks[box + k], p[k])
+          blocks[box + 3 + k] = Math.max(blocks[box + 3 + k], p[k])
+        }
         soup.positions.push(p[0], p[1], p[2])
         soup.normals.push(n[0], n[1], n[2])
         soup.colors.push(color[0] * shade, color[1] * shade, color[2] * shade, 1)

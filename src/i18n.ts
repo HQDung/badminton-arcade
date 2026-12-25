@@ -5,10 +5,12 @@
 // A screen renders one locale only: the player picks it in the game menu and
 // the choice persists under localeStorageKey, like the other
 // badminton-arcade.* settings. English is the default (AGENTS.md).
+import type { AnimalId } from './safariKinds'
 import type { Mode } from './controls'
 import type { NpcId, PhoChoice, QuestStepId } from './cityGame'
 import type { SplashStage } from './bootSplash'
 import type { CityStop } from './walkmap'
+import { catchPopupEn, endlessEn } from './games/sunset-catch/i18n/fishingSharedCopy.en'
 
 export type Locale = 'en' | 'vi'
 export type Side = 'left' | 'right'
@@ -44,7 +46,7 @@ export type NpcCopy = { name: string; lines: readonly [string, string]; action?:
 export type PhoCopy = { name: string; gossip: string }
 
 const en = {
-  catchPopup: { record: 'New record', cm: 'cm', kg: 'kg' },
+  catchPopup: catchPopupEn,
   brand: { name: 'BADMINTON', subtitle: 'ARCADE' },
 
   // --- Deferred screens (lazy chunks) --------------------------------------
@@ -72,7 +74,7 @@ const en = {
       'Three perfect hits in a row load the Fire Smash.',
       'Swipe left or right to change lanes.',
       'Tap when the ring lights up.',
-      'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.',
+      'Walk the streets, meet the neighbours and fill the Stamp Book.',
     ],
   },
 
@@ -291,7 +293,7 @@ const en = {
     earn: [
       'Racing a wheelchair, fishing and flying kites earn Xu.',
       'Finishing “A day in Bình Minh” pays 50 Xu.',
-      'Filling all 8 stamps in the Bình Minh Stamp Book pays 50 Xu.',
+      'Filling all 7 stamps in the Bình Minh Stamp Book pays 50 Xu.',
       'Spend Xu at the grocery, the pho shop and the cafe.',
     ],
   },
@@ -556,7 +558,7 @@ const en = {
     intro: 'Three quick ways to begin. You can change your mind any time.',
     cards: {
       play: { title: 'Play', body: 'Tap Quick Play to head to the court and start a rally.' },
-      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and collect 8 stamps in the Stamp Book.' },
+      city: { title: 'Town', body: 'Walk the streets, meet the neighbours and collect 7 stamps in the Stamp Book.' },
       arcade: { title: 'Arcade', body: 'Open the Menu for Skyline, Five in a Row, gestures and 1v1 rooms.' },
     },
     start: 'Start exploring',
@@ -692,10 +694,11 @@ const en = {
       pinCourt: 'Badminton court',
       pinArcade: 'Bình Minh Arcade',
       pinBoard: 'Notice board',
+      whole: 'Whole map', closer: 'Zoom in', further: 'Zoom out',
       metres: (distance: number) => `${distance} m`,
       places: { court: 'Badminton court', ship: 'Ship deck', fish: 'Fishing' },
       // Shorter names for under the pictures, where neighbours are close.
-      short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship' } as Partial<Record<string, string>>,
+      short: { race: 'Race track', 'khu-dan-cu': 'Homes', pho: 'Pho', nursing: 'Nursing', court: 'Court', ship: 'Ship', safari: 'Safari', 'tuan-tour': 'Tuấn Tour' } as Partial<Record<string, string>>,
     },
     awake: 'Awake',
     xuBalance: (xu: number) => `Xu balance ${xu}`,
@@ -724,7 +727,7 @@ const en = {
       title: 'Bình Minh Stamp Book',
       count: (have: number, total: number) => `${have}/${total} stamps`,
       hint: 'Try every corner of town to fill the book.',
-      reward: (xu: number) => `Fill all 8 stamps for ${xu} Xu.`,
+      reward: (xu: number) => `Fill all 7 stamps for ${xu} Xu.`,
       rewarded: (xu: number) => `Reward received: ${xu} Xu`,
       names: { shop: 'Shop', eat: 'Eat', visit: 'Visit', race: 'Race', kite: 'Kite', fish: 'Fish', wish: 'Wish' } as Record<string, string>,
       found: (name: string) => `New stamp: ${name}`,
@@ -736,6 +739,48 @@ const en = {
     questIdle: 'A day in Bình Minh',
     // Spoken names only: nothing in the cemetery is written on screen.
     pokeGhost: 'Poke the ghost',
+    safari: {
+      desk: 'Ticket desk',
+      close: 'Close',
+      rides: 'Your ride, bought once',
+      goods: 'For the trip',
+      speed: 'Speed',
+      safety: 'Safety',
+      owned: 'Yours',
+      free: 'Free',
+      more: (name: string) => `One more: ${name}`,
+      less: (name: string) => `One less: ${name}`,
+      enter: (xu: number) => xu ? `Go in, ${xu} Xu` : 'Go in',
+      using: 'In use', keepOn: 'Keep it and go in', swap: (name: string) => `Switch to ${name}, free`, pay: (xu: number) => `Pay ${xu} Xu and go in`,
+      short: (xu: number) => `${xu} Xu more needed`,
+      ride: {
+        foot: { name: 'On foot', note: 'Hide in the parked jeeps' },
+        jeep: { name: 'Old jeep', note: 'Open sides, good views' },
+        buggy: { name: 'Dune buggy', note: 'Outruns every predator' },
+        truck: { name: 'Zebra truck', note: 'Lasts for ages, rhinos bounce' },
+        volt: { name: 'Volt', note: 'Toughest of all, with a tickle shock' },
+      },
+      good: {
+        fruit: { name: 'Fruit, 5', note: 'Tames plant eaters' },
+        fish: { name: 'Fish, 3', note: 'Leads predators away' },
+        air: { name: 'Air horn, 3', note: 'Startles them when you walk' },
+        zebra: { name: 'Blow-up zebra', note: 'They play with it, not you' },
+        shoes: { name: 'Running shoes', note: 'Faster on foot' },
+      },
+      actions: 'Safari', bag: 'Bag',
+      swapCar: 'Swap car?', swapAsk: (name: string) => `Swap to this car: ${name}`, stay: 'Stay in this car',
+      getIn: 'Get in the car', getOut: 'Get out of the car', halt: 'Stop the car', drive: 'Let the car drive', horn: 'Honk',
+      fruit: 'Throw fruit', fish: 'Throw fish', zebra: 'Set down the blow-up zebra', shock: 'Tickle shock', pet: 'Pet the animal', shoes: 'Running shoes',
+      map: 'Island map', album: 'Animals met', unknown: 'Not met yet',
+      found: (met: number, all: number) => `${met} of ${all} kinds of animals met`,
+      animal: {
+        voi: 'Elephant', huou: 'Giraffe', vang: 'Zebra', dadieu: 'Ostrich', sutu: 'Lion', tegiac: 'Rhino', hama: 'Hippo', honghac: 'Flamingo', casau: 'Crocodile', khi: 'Monkey', ho: 'Tiger', heovoi: 'Tapir', gautruc: 'Panda', nai: 'Deer', canhcut: 'Penguin', gautrang: 'Polar bear', denui: 'Mountain goat', gaunau: 'Brown bear', lacda: 'Camel', cay: 'Meerkat', trau: 'Buffalo', cuu: 'Sheep',
+        saola: 'Saola', vooc: 'Red-shanked douc', tete: 'Pangolin', gaudo: 'Red panda', hotrang: 'White tiger', cong: 'Peacock', chuottui: 'Kangaroo', ruabien: 'Sea turtle', haicau: 'Seal', rongdat: 'Komodo dragon', ruadat: 'Giant tortoise', okapi: 'Okapi', baotuyet: 'Snow leopard',
+      } as Record<AnimalId, string>,
+      condition: (left: number) => `Car condition ${left}/5`,
+      repair: 'Stop by a hut, or let an elephant wash the car',
+      broken: 'The car is badly damaged. Follow the arrow to swap it for another one',
+    },
     ghostBook: {
       title: 'Ghosts met',
       close: 'Close',
@@ -791,12 +836,14 @@ const en = {
       'chi-che': { label: 'Chị bán chè', pill: 'Talk', tagline: '' },
       bus: { label: 'Bus stop', pill: 'Wait for the bus', tagline: 'Bình Minh bus' },
       'nghia-trang': { label: 'Cemetery', pill: 'Cemetery', tagline: 'A burial island lost in fog across the bridge' },
+      safari: { label: 'Safari Island', pill: 'Ticket desk', tagline: 'Fifteen wild habitats across the bridge' },
       'khu-dan-cu': { label: 'Neighbourhood', pill: 'Walk the street', tagline: 'Bình Minh houses' },
       'co-lan': { label: 'Cô Lan', pill: 'Talk', tagline: '' },
       'chu-bay': { label: 'Chú Bảy', pill: 'Talk', tagline: '' },
       'cu-an': { label: 'Dining table', pill: 'Pull up a chair', tagline: 'Lunch at the home' },
       'cu-tap': { label: 'Tai chi corner', pill: 'Join the stretches', tagline: 'Morning exercise' },
       'cu-che': { label: 'Tea corner', pill: 'Hear the gossip', tagline: 'Tea and news' },
+      'tuan-tour': { label: 'Tuấn Tour', pill: 'Watch the show', tagline: 'Concert stage on Lot 14' },
     } as Record<CityStop, StopCopy>,
     items: {
       'nuoc-cam': 'Orange juice',
@@ -915,69 +962,7 @@ const en = {
   },
 
   // --- Endless Abyss -------------------------------------------------------
-  endless: {
-    title: 'Endless Abyss',
-    lockedCta: 'Clear 120 to unlock',
-    lockedHint: 'Clear Stage 120 with at least 1★ to unlock Endless Abyss.',
-    thisWeek: 'This week',
-    weekLabel: (week: string) => `Week ${week}`,
-    resetAt: (localTime: string) => `Resets ${localTime} (local)`,
-    rulesNote: 'Assist off · No stars',
-    personalBest: 'Personal best',
-    weeklyBest: 'Weekly best',
-    noRecord: '—',
-    bestLine: (score: number, wave: number) => `${score} · W${wave}`,
-    rodHeading: 'Select unlocked rod (locked for run)',
-    lockedRod: 'Locked rod',
-    start: 'Start',
-    close: 'Close',
-    wave: (n: number) => `Wave ${n}`,
-    waveCompact: (n: number) => `W${n}`,
-    score: (n: number | string) => `Score ${n}`,
-    scoreAria: (n: number) => `Score ${n}`,
-    heartsAria: (left: number, max: number) => `${left} of ${max} hearts`,
-    newRecordBadge: 'NEW BEST!',
-    phaseNames: {
-      build: 'Build',
-      peak: 'Peak',
-      ease: 'Ease',
-      rest: 'Rest',
-    },
-    phaseShort: (idx: number, total: number) => `${idx}/${total}`,
-    restCountdown: (sec: string) => `Rest · ${sec}s`,
-    restNext: (region: string, boss: string) => `Next: ${region} · ${boss}`,
-    recoverChoice: 'Recover +1',
-    refillChoice: 'Refill',
-    fullChoice: 'Full',
-    transitioning: 'Next phase…',
-    resumingIn: (sec: number) => `Resuming in ${sec}s…`,
-    liftFinger: 'Release touch to cast',
-    phaseCleared: (pts: number) => `Phase clear +${pts}`,
-    phaseFailedHeart: 'Missed goal · −1 ♥',
-    pause: 'Paused',
-    weekCodeLabel: 'Week code',
-    endRun: 'End run',
-    endRunConfirm: 'Confirm end run?',
-    endRunCancel: 'Keep playing',
-    continueBtn: 'Continue',
-    runOver: 'Run over',
-    waveReached: 'Wave reached',
-    wavesCompleted: 'Full 3-phase waves',
-    bossesDefeated: 'Bosses defeated',
-    stopReasonLabel: 'Reason',
-    stopReasons: {
-      hearts: 'Out of hearts',
-      ended: 'Ended run',
-    },
-    rodUsed: 'Rod',
-    newBadge: 'New!',
-    notSaved: 'Not saved',
-    retrySave: 'Retry save',
-    retry: 'Retry',
-    changeRod: 'Change rod',
-    home: 'Home',
-    weekRolledOver: 'A new week started. Confirm setup for the new week.',
-  },
+  endless: endlessEn,
 
   // --- GTA V shell HUD, map, wheel, and stingers ---------------------------
   gta: {
@@ -1007,7 +992,7 @@ const en = {
       quickPlay: { label: 'Quick Play', kicker: 'COURT', ready: 'Ship Court · Instant' },
       race: { label: 'Race', kicker: 'GRAND PRIX', ready: 'Start line' },
       fishing: { label: 'Fishing', kicker: 'SUNSET CATCH', ready: 'Harbor Pier' },
-      map: { label: 'City Map', kicker: 'GPS', ready: '23 stops' },
+      map: { label: 'City Map', kicker: 'GPS', ready: '24 stops' },
       studio: { label: 'Studio', kicker: 'AVATAR', ready: 'Outfit & gear' },
       stamps: { label: 'Stamps', kicker: 'CITY RANK', ready: 'View stamp book' },
     },

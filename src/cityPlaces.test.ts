@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cityGround } from './cityGround'
 import { placeInk, placeItem } from './cityPlaceArt'
-import { nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, streetWay, wayEnd } from './cityPlaces'
+import { cityView, fitView, nearestPlace, onSheet, placeOfStop, placePoint, places, sheetSize, sheetWorld, streetWay, viewHeight, wayEnd, worldView, zoomView } from './cityPlaces'
+import { habitats, safariIsland, safariOutline } from './safariLand'
 import { cityStops, cityWestLand, regions, route, type CityStop, type Point } from './walkmap'
 
 // Even-odd test: is a point on this piece of ground?
@@ -50,6 +51,58 @@ describe('city map places', () => {
       expect(onSheet({ x: v, z: 0 }).x).toBeGreaterThan(onSheet({ x: v + 0.5, z: 0 }).x)
       expect(onSheet({ x: 0, z: v }).y).toBeGreaterThan(onSheet({ x: 0, z: v + 0.5 }).y)
     }
+  })
+
+  it('draws the safari at a quarter of its true area next to the city', () => {
+    const metre = (sheetSize.w - 184) / 227 / 2
+    const west = onSheet({ x: safariIsland.x0, z: 0 }), gate = onSheet({ x: safariIsland.x1, z: 0 })
+    expect((west.x - gate.x) / (safariIsland.x1 - safariIsland.x0)).toBeCloseTo(metre, 1)
+    const north = onSheet({ x: -500, z: safariIsland.z1 }), south = onSheet({ x: -500, z: safariIsland.z0 })
+    expect((south.y - north.y) / (safariIsland.z1 - safariIsland.z0)).toBeCloseTo(metre, 1)
+    for (const at of safariOutline().map(onSheet)) {
+      expect(at.x).toBeLessThanOrEqual(sheetWorld.w)
+      expect(at.y).toBeGreaterThanOrEqual(sheetWorld.y)
+      expect(at.y).toBeLessThanOrEqual(sheetWorld.y + sheetWorld.h)
+    }
+  })
+
+  it('never slides off the sheet, and holds what lies under the fingers', () => {
+    expect(fitView(cityView)).toEqual(cityView)
+    // It opens with the whole city in the window, and a corner of the safari.
+    expect(viewHeight(cityView) + cityView.y).toBeGreaterThan(sheetSize.h)
+    const shore = safariOutline().map(onSheet).filter(({ x, y }) => x < cityView.x + cityView.w - 60 && y > cityView.y && y < cityView.y + viewHeight(cityView))
+    expect(shore.length).toBeGreaterThan(2)
+    const me = onSheet(habitats[1]), view = fitView({ x: me.x - 700, y: me.y - 500, w: 1400 })
+    const all = worldView()
+    expect(all.w).toBeGreaterThanOrEqual(sheetWorld.w)
+    expect(viewHeight(all)).toBeGreaterThanOrEqual(sheetWorld.h)
+    for (const far of [-9e4, 9e4]) {
+      const { x, y, w } = fitView({ x: far, y: far, w: 900 })
+      expect(x).toBeGreaterThanOrEqual(sheetWorld.x)
+      expect(x + w).toBeLessThanOrEqual(sheetWorld.x + sheetWorld.w + 0.01)
+      expect(y).toBeGreaterThanOrEqual(sheetWorld.y - 0.01)
+    }
+    const near = zoomView(view, 0.6, 0.3, 0.7)
+    expect(near.x + near.w * 0.3).toBeCloseTo(view.x + view.w * 0.3, 3)
+    expect(near.y + viewHeight(near) * 0.7).toBeCloseTo(view.y + viewHeight(view) * 0.7, 3)
+  })
+
+  it('marks the Tuấn Tour concert stage on Lot 14 with its own item, colour and footprint', () => {
+    const place = places.find((entry) => entry.id === 'tuan-tour')!
+    expect(place, 'tuan-tour place').toBeDefined()
+    expect(placeOfStop('tuan-tour')).toBe(place)
+    expect(place.at.x).toBeCloseTo(-88.6, 6)
+    expect(place.at.z).toBeCloseTo(63.3, 6)
+    // The stop pin sits on the walkable apron in front of the catwalk, inside Lot 14.
+    const pin = cityStops['tuan-tour']
+    expect(pin.x).toBeCloseTo(-88.6, 6)
+    expect(pin.z).toBeGreaterThan(55.2)
+    expect(pin.z).toBeLessThan(59)
+    expect(placeItem('tuan-tour')).toContain('tuan-tour')
+    expect(placeInk['tuan-tour']).toMatch(/^#/)
+    // Its footprint is drawn on both maps (city atlas and radar).
+    const footprint = cityGround.filter(({ kind, shape }) => kind === 'stage' && covers(shape, place.at))
+    expect(footprint.length).toBeGreaterThan(0)
   })
 
   it('has ground drawn under everywhere one can walk', () => {

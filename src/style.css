@@ -2839,8 +2839,12 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 /* Interactive 2D Binh Minh City Pause Map */
 .arcade .city-atlas { display: flex; flex-direction: column; background: #2b7d9c; }
-.city-atlas-sheet { display: grid; }
-.arcade .city-atlas-sheet > svg { grid-area: 1 / 1; display: block; width: 100%; height: auto; touch-action: manipulation; }
+.city-atlas-sheet { display: grid; position: relative; overflow: hidden; touch-action: none; cursor: grab; user-select: none; }
+.city-atlas-zoom { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
+.arcade .city-atlas-zoom button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 12px; background: #1d2b36d9; color: #fff; touch-action: manipulation; }
+.arcade .city-atlas-zoom button[aria-pressed="true"] { background: #8b3ff0; }
+.city-atlas-animal[data-met="false"] { filter: brightness(0) opacity(.45); }
+.arcade .city-atlas-sheet > svg { grid-area: 1 / 1; display: block; width: 100%; height: auto; touch-action: none; }
 @media (orientation: landscape) and (max-height: 600px) {
   .arcade .city-atlas { flex-direction: row; align-items: flex-start; }
   .arcade .city-atlas-sheet { width: 60%; flex: none; }
@@ -3954,16 +3958,33 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-/* A phone turns the poster into the room. A wide screen cannot: the same art
-   blown up to fill 1400px reads as a mistake, so it becomes a poster card on
-   the right and the words move into the dark column on the left. */
-@media (min-width: 900px) {
+/* Portrait screens wider than a phone have the same problem in the other
+   direction: covering 768x1024 draws the art at 2.06x. Cap the art column at
+   the width it was drawn for and let the dark background letterbox it, instead
+   of zooming until the shapes stop reading. Phones stay full-bleed. The card
+   layout below overrides every property here, so the two never combine. */
+@media (min-width: 488px) and (max-width: 899px) {
+  .arcade .splash-posters {
+    left: 50%;
+    right: auto;
+    width: min(100%, 488px);
+    transform: translateX(-50%);
+  }
+}
+/* A phone turns the poster into the room. Anything wider cannot: the art is
+   drawn for 390x844, so covering a landscape phone blows it up 2.2x and turns
+   the palm trunk into a column behind the caption (measured at 844x390 and
+   899x400). Those screens get the poster card on the right and the words in
+   the dark column on the left, same as a desktop. */
+@media (min-width: 900px), (min-aspect-ratio: 3/2) {
   .arcade .gta-splash { background: radial-gradient(120% 92% at 76% 48%, #1a2230 0%, #070a10 72%); }
   .arcade .splash-posters {
     left: 58%;
     right: 0;
     top: 0;
     bottom: 0;
+    width: auto;
+    transform: none;
     box-shadow: inset 24px 0 48px rgba(3, 6, 10, 0.75);
   }
   .arcade .splash-brand { left: 56px; right: auto; top: 60px; }
@@ -3987,8 +4008,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   .arcade .splash-brand { top: calc(env(safe-area-inset-top, 0px) + 18px); }
   .arcade .splash-title { font-size: clamp(22px, 5vw, 30px); }
   .arcade .splash-foot { gap: 7px; padding-top: 14px; }
-}
-.arcade[data-reduced="true"] .gta-splash,
+}.arcade[data-reduced="true"] .gta-splash,
 .arcade[data-reduced="true"] .splash-art,
 .arcade[data-reduced="true"] .splash-poster,
 .arcade[data-reduced="true"] .splash-bar-fill,
@@ -4009,3 +4029,129 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   from { transform: translateX(-26px); }
   to { transform: translateX(0); }
 }
+
+/* Safari: the island's map, and the album of rare animals under it. */
+.safari-map svg[role="img"] { display: block; flex: none; width: 100%; aspect-ratio: 3 / 2; min-height: 220px; border-radius: 16px; background: #3d8fb4; }
+.safari-map image, .safari-album img { filter: drop-shadow(0 2px 2px #0007); }
+.safari-map image[data-met="false"], .safari-album li[data-met="false"] img { filter: brightness(0) opacity(0.55); }
+.safari-map-me path { fill: #ef3f36; stroke: #fff; stroke-width: 4; stroke-linejoin: round; }
+.safari-map-me [data-halo] { fill: #ffffff66; animation: safari-chase 0.9s ease-in-out infinite alternate; }
+.arcade[data-reduced="true"] .safari-map-me [data-halo] { animation: none; }
+.safari-album { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.safari-album li { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 96px; padding: 6px 2px; border-radius: 12px; background: #ffffff14; font-size: 11px; line-height: 1.2; text-align: center; }
+.safari-album li[data-met="true"] { background: #ffffff2b; }
+.safari-album li[data-met="false"] img { filter: brightness(0) invert(1) opacity(0.22); }
+
+.safari-album li[data-rare="true"] { box-shadow: inset 0 0 0 1.5px #ffd35a99; }
+/* Slim bars in the top corner, under the map and the club's button. */
+.safari-notes {
+  position: absolute; z-index: 9; left: max(12px, var(--safe-left, 0px)); top: calc(max(12px, var(--safe-top)) + 136px);
+  display: grid; justify-items: start; gap: 8px; pointer-events: none;
+}
+/* The visitor's car, and another one on the way: swap, or not. */
+.safari-car {
+  position: relative; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 3px 0 6px; border-radius: 12px; border: 1px solid #ffffff38; background: #1a2a22e0; color: #fff6df;
+  pointer-events: auto; animation: safari-car-in 0.22s ease-out;
+}
+.safari-car img { width: 38px; height: 24px; object-fit: contain; }
+/* The parked jeeps are green. */
+.safari-car img[data-parked] { filter: hue-rotate(48deg) saturate(0.45); }
+/* How whole it is, as a small gauge on end. */
+.safari-car-left { display: flex; flex-direction: column-reverse; gap: 1.5px; }
+.safari-car-left i { width: 8px; height: 3px; border-radius: 1px; background: #ffffff2b; }
+.safari-car-left i[data-on="true"] { background: #8fdc6a; }
+.arcade .safari-car button {
+  position: relative; width: 34px; height: 28px; min-width: 0; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 9px; background: #ffffff1f; color: #fff6df; touch-action: manipulation;
+}
+/* Small to look at, still 40 by 44 for a thumb. */
+.arcade .safari-car button::before { content: ''; position: absolute; inset: -8px -3px; }
+.arcade .safari-car button[data-yes] { background: #ffdc79; color: #2a1c08; }
+.arcade .safari-car button:active { transform: scale(0.94); }
+.safari-car kbd { position: absolute; left: 3px; bottom: 2px; font: 700 8px/1 ui-monospace, monospace; opacity: 0.7; }
+@keyframes safari-car-in { from { opacity: 0; translate: -14px 0; } }
+.arcade[data-reduced="true"] .safari-car { animation: none; }
+.safari-car b { display: flex; align-items: center; gap: 4px; padding-right: 5px; font: 800 12px/1 ui-monospace, monospace; color: #ffdc79; }
+.safari-car b svg { width: 16px; height: 16px; transition: rotate 0.2s linear; }
+.safari-car button svg { max-width: 20px; max-height: 20px; }
+.safari-car[data-left="1"] > img + .safari-car-left i[data-on="true"], .safari-car[data-left="2"] > img + .safari-car-left i[data-on="true"] { background: #ffb338; }
+.safari-car button ~ .safari-car-left i[data-on="true"] { background: #8fdc6a !important; }
+.safari-car[data-state="broken"] { border-color: #ff6b57; }
+.safari-car[data-state="broken"] > img:first-of-type + .safari-car-left i { background: #ff6b57; }
+.safari-car[data-state="broken"] > img:first-of-type { filter: grayscale(0.7) brightness(0.8); }
+/* The animal just met. */
+.safari-found {
+  display: flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 12px 0 6px; border-radius: 12px; border: 1px solid #ffffff38; background: #1a2a22e0; color: #fff6df; pointer-events: none; animation: safari-found 2.6s ease both;
+}
+.safari-found img { width: 34px; height: 34px; }
+.safari-found[data-rare="true"] { border-color: #ffd35a; color: #ffd35a; }
+.safari-found b { font: 800 13px/1 ui-monospace, monospace; }
+@keyframes safari-found { 0%, 100% { opacity: 0; translate: -14px 0; } 10%, 88% { opacity: 1; translate: 0 0; } }
+.arcade[data-reduced="true"] .safari-found { animation: none; }
+
+/* Safari: one short row by the thumb, clear of the joystick. The bag opens over it. */
+.safari-acts {
+  position: absolute; z-index: 9; pointer-events: none;
+  right: max(12px, var(--safe-right, 0px)); bottom: max(50px, calc(var(--safe-bottom) + 46px));
+  display: flex; flex-direction: row-reverse; gap: 8px;
+}
+.safari-bag { position: absolute; right: 0; bottom: 60px; display: flex; flex-flow: row-reverse wrap-reverse; gap: 8px; width: 172px; animation: safari-bag 0.14s ease-out; }
+/* On a low screen in one line, or it would reach the buttons above. */
+@media (max-height: 480px) { .safari-bag { flex-flow: row-reverse; width: auto; } }
+@keyframes safari-bag { from { opacity: 0; translate: 0 8px; } }
+.arcade[data-reduced="true"] .safari-bag { animation: none; }
+.arcade .safari-acts button {
+  position: relative; width: 52px; height: 52px; padding: 0; pointer-events: auto; display: grid; place-items: center;
+  border: 1px solid #ffffff38; border-radius: 14px; background: #1a2a22e0; color: #fff6df; touch-action: manipulation;
+}
+.safari-pill { pointer-events: auto; }
+.arcade .safari-acts button[data-main] { width: 60px; border-color: #ffdc79; }
+.arcade .safari-acts button[data-urgent] { background: #ffdc79; color: #2a1c08; }
+.arcade .safari-acts button[aria-expanded="true"] { background: #fff6df; color: #1a2a22; }
+.arcade .safari-acts button[data-act="shoes"][aria-pressed="true"] { background: #ffdc79; color: #2a1c08; border-color: #ffdc79; }
+.arcade .safari-acts button[data-act="pet"] { color: #ff9db0; }
+.arcade .safari-acts button[data-act="shock"] { color: #7fe3ff; }
+.arcade .safari-acts button:active { transform: scale(0.94); }
+.arcade .safari-acts button:disabled { opacity: 0.45; }
+.safari-acts b {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; padding: 3px 5px; border-radius: 999px;
+  background: #ffdc79; color: #2a1c08; font: 800 12px/1.1 var(--font-display); text-align: center;
+}
+.safari-acts kbd { position: absolute; left: 5px; bottom: 3px; font: 700 10px/1 ui-monospace, monospace; opacity: 0.7; }
+.safari-chase { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 55%, #c8321e66 100%); animation: safari-chase 0.8s ease-in-out infinite alternate; }
+/* A snowball on the windscreen: thick at the edges, thin enough in the middle to drive. */
+.safari-frost { position: absolute; inset: 0; z-index: 0; pointer-events: none; animation: safari-frost 4s ease-in forwards;
+  background: radial-gradient(circle at 24% 30%, #f7fbffe6 0 9%, transparent 15%), radial-gradient(circle at 74% 22%, #f7fbffe6 0 7%, transparent 12%), radial-gradient(circle at 82% 58%, #f7fbffe6 0 8%, transparent 14%), radial-gradient(circle at 14% 64%, #f7fbffe6 0 7%, transparent 12%), radial-gradient(ellipse at 50% 50%, #eaf5ff40 30%, #f4faffe0 88%); }
+@keyframes safari-frost { 55% { opacity: 1; } to { opacity: 0; translate: 0 12%; } }
+.arcade[data-reduced="true"] .safari-frost { animation: none; opacity: 0.6; }
+@keyframes safari-chase { from { opacity: 0.55; } }
+.arcade[data-reduced="true"] .safari-chase { animation: none; }
+
+.safari-desk h3 { margin: 4px 0 8px; font-size: 14px; }
+.safari-rides { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 3px 3px 10px; margin-bottom: 8px; }
+.safari-rides label {
+  position: relative; scroll-snap-align: start; display: grid; align-content: start; gap: 5px; padding: 8px 10px 10px; cursor: pointer;
+  border: 1px solid #ffffff1f; border-radius: 14px; background: #0e1f20; color: #eef7ee; font-size: 13px;
+}
+.safari-rides label:has(:checked) { outline: 2px solid var(--lime); background: #17302a; }
+.safari-rides label[data-using] em { justify-self: start; padding: 4px 7px; border-radius: 8px; background: var(--lime); color: #10201c; }
+.safari-rides label[data-using] em svg { width: 13px; height: 13px; }
+.safari-rides label:has(:focus-visible) { outline: 3px solid #fff; }
+.safari-rides input { position: absolute; opacity: 0; pointer-events: none; }
+.safari-rides img { width: 100%; height: auto; }
+.safari-desk em { display: inline-flex; align-items: center; gap: 4px; font: 800 13px/1 ui-monospace, monospace; color: var(--lime); }
+.safari-desk small { font-size: 12px; line-height: 1.35; color: #cfe0d6; }
+.safari-bar { display: flex; align-items: center; gap: 3px; }
+.safari-bar svg { width: 16px; height: 16px; margin-right: 3px; }
+.safari-bar i { flex: 1; height: 5px; border-radius: 3px; background: #ffffff24; }
+.safari-bar i[data-on="true"] { background: var(--lime); }
+.safari-goods { flex: none; display: grid; gap: 6px; margin-bottom: 12px; }
+.safari-goods article { display: grid; grid-template-columns: 60px 1fr auto auto; align-items: center; gap: 10px; min-height: 56px; padding: 4px 8px; border: 1px solid #ffffff1f; border-radius: 12px; background: #0e1f20; color: #eef7ee; font-size: 13px; }
+.safari-goods img { width: 60px; height: auto; }
+.safari-goods div { display: grid; gap: 2px; min-width: 0; }
+.safari-count { display: flex; align-items: center; }
+.safari-count output { min-width: 18px; text-align: center; font-weight: 800; }
+.arcade .safari-count button { width: 40px; height: 44px; padding: 0; border: 0; background: transparent; color: #fff; font-size: 20px; }
+.arcade .safari-count button:disabled { opacity: 0.3; }
+.arcade .safari-enter { position: sticky; bottom: 0; width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--lime); color: #182512; font-size: 16px; font-weight: 850; }
+.arcade .safari-enter:disabled { background: #3a4a44; color: #ffb8ae; }
