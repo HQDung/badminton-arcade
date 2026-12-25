@@ -1,0 +1,167 @@
+/* Casilô's Xì dách table: a seated card layout that stays readable at
+   390 × 844 portrait. Every control is at least 44 px tall. */
+.xi-dach-dialog {
+  --xd-ink: #0d1924;
+  --xd-panel: #172b3b;
+  --xd-panel-hi: #1e3648;
+  --xd-line: #365064;
+  --xd-text: #f6ebd1;
+  --xd-dim: #b6c7d4;
+  --xd-gold: #f4c869;
+  --xd-felt: #14453a;
+  --xd-felt-deep: #0f352d;
+  box-sizing: border-box;
+  width: min(100% - 24px, 560px);
+  max-width: none;
+  max-height: min(100% - 24px, 860px);
+  padding: 0;
+  overflow: auto;
+  color: var(--xd-text);
+  background: var(--xd-ink);
+  border: 1px solid #60768a;
+  border-radius: 18px;
+  box-shadow: 0 24px 90px #030911d9;
+}
+.xi-dach-dialog[open] { display: flex; flex-direction: column; }
+.xi-dach-dialog::backdrop { background: #050c16e6; }
+.xi-dach-dialog *, .xi-dach-dialog *::before { box-sizing: border-box; }
+.xi-dach-dialog button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: .55rem .9rem;
+  border-radius: 10px;
+  border: 1px solid var(--xd-line);
+  background: var(--xd-panel);
+  color: var(--xd-text);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.xi-dach-dialog button:hover:not(:disabled) { border-color: var(--xd-dim); background: var(--xd-panel-hi); }
+.xi-dach-dialog button:focus-visible, .xi-dach-dialog summary:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+.xi-dach-dialog button:disabled { opacity: .55; cursor: default; }
+.xi-dach-dialog .xd-primary { background: var(--xd-gold); border-color: var(--xd-gold); color: #22190a; }
+.xi-dach-dialog .xd-primary:hover:not(:disabled) { background: #ffd987; border-color: #ffd987; }
+.xi-dach-dialog .xd-secondary { background: var(--xd-panel); }
+
+.xd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--xd-line);
+}
+.xd-header p { margin: 0 0 2px; color: var(--xd-gold); text-transform: uppercase; letter-spacing: .13em; font-size: .67rem; }
+.xd-header h2 { margin: 0; font-size: 1.3rem; }
+.xd-close { font-size: 1.2rem !important; min-width: 44px; }
+
+.xd-body { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; }
+.xd-menu { display: flex; flex-direction: column; gap: 14px; padding: 6px 0 8px; }
+.xd-intro { margin: 0; color: var(--xd-dim); line-height: 1.45; }
+.xd-modes { display: grid; gap: 10px; }
+.xd-hint { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; color: var(--xd-dim); font-size: .82rem; }
+.xd-room-code { color: var(--xd-gold); letter-spacing: .1em; }
+.xd-notice { color: #ffb48a; }
+.xd-problem { margin: 0; padding: 8px 10px; border: 1px solid #b05a4a; border-radius: 9px; background: #3a1c18; color: #ffd7c9; }
+.xd-online-form { display: flex; flex-direction: column; gap: 12px; }
+.xd-room-form { display: grid; gap: 10px; }
+.xd-back { align-self: flex-start; }
+
+/* Seated table: opponent above, own hand at the bottom. */
+.xd-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #2a5a4d;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at top, var(--xd-felt), var(--xd-felt-deep));
+}
+.xd-seat { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 11px; background: #0c2420cc; }
+.xd-seat-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .86rem; }
+.xd-seat-head em { font-style: normal; color: var(--xd-gold); }
+.xd-chips { color: var(--xd-dim); font-variant-numeric: tabular-nums; }
+.xd-hand { display: flex; flex-wrap: wrap; gap: 6px; min-height: 68px; align-items: center; }
+.xd-card {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 64px;
+  border-radius: 7px;
+  background: #f8f3e6;
+  color: #17222b;
+  border: 1px solid #c9bfa8;
+  box-shadow: 0 2px 0 #b8ad96;
+  font-weight: 800;
+  line-height: 1;
+}
+.xd-card[data-red] { color: #bb2331; }
+.xd-rank { font-size: 1.05rem; }
+.xd-suit { font-size: 1.25rem; margin-top: 2px; }
+.xd-card.xd-back {
+  background: repeating-linear-gradient(135deg, #7a2238 0 6px, #4a1324 6px 12px);
+  border-color: var(--xd-gold);
+  box-shadow: none;
+}
+.xd-total { margin: 0; font-size: .8rem; color: var(--xd-dim); }
+.xd-middle { display: flex; flex-direction: column; gap: 4px; padding: 2px 4px; }
+.xd-info { display: flex; gap: 12px; margin: 0; font-size: .8rem; color: var(--xd-dim); font-variant-numeric: tabular-nums; }
+.xd-status { margin: 0; font-size: .95rem; font-weight: 700; color: var(--xd-text); }
+.xd-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #08201c;
+  border: 1px solid #2a5a4d;
+}
+.xd-result strong { color: var(--xd-gold); }
+.xd-result span { font-size: .82rem; color: var(--xd-dim); }
+
+.xd-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.xd-action-hint { flex-basis: 100%; margin: 0; font-size: .82rem; color: var(--xd-dim); }
+.xd-stake { flex: 1 1 120px; }
+
+.xd-footer { display: flex; flex-wrap: wrap; gap: 8px; }
+.xd-footer button { flex: 1 1 auto; }
+
+.xd-help { margin-top: 4px; font-size: .82rem; color: var(--xd-dim); }
+.xd-help summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--xd-text); font-weight: 700; }
+.xd-help ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; line-height: 1.4; }
+
+/* Room widgets reused from RoomSheet keep their own look; only spacing here. */
+.xd-online-form .room-field { display: grid; gap: 4px; font-size: .82rem; color: var(--xd-dim); }
+.xd-online-form .room-code-input {
+  min-height: 44px;
+  padding: .55rem .7rem;
+  border-radius: 10px;
+  border: 1px solid var(--xd-line);
+  background: var(--xd-panel);
+  color: var(--xd-text);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  width: 100%;
+}
+.xd-online-form .room-code-input:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.xd-online-form .room-code-box { display: grid; gap: 6px; justify-items: start; }
+.xd-online-form .room-code-label { margin: 0; color: var(--xd-dim); font-size: .82rem; }
+.xd-online-form .room-code-value {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--xd-gold);
+  color: var(--xd-gold);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: .28em;
+}

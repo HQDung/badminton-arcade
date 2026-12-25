@@ -224,6 +224,27 @@
   letter-spacing: .02em;
   white-space: nowrap;
 }
+.casilo-ready {
+  flex: none;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: #3f3620;
+  color: var(--casilo-gold);
+  font-size: .62rem;
+  font-weight: 850;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.casilo-games li[data-playable] { display: grid; gap: 4px; }
+.casilo-games li[data-playable] .casilo-play {
+  justify-content: center;
+  min-height: 44px;
+  background: var(--casilo-gold);
+  border-color: var(--casilo-gold);
+  color: #22190a;
+  font-weight: 850;
+}
+.casilo-games li[data-playable] .casilo-play:hover { background: #ffd987; border-color: #ffd987; }
 .casilo-lobby-note { margin: 0 4px 5px; color: var(--casilo-dim); font-size: .74rem; line-height: 1.4; }
 
 @media (max-width: 760px) {

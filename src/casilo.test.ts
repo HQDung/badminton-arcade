@@ -11,7 +11,7 @@ import {
   casiloBuildingTopY, casiloCameraCeiling, casiloCentre, casiloDirectory, casiloFloor, casiloFloorFocusY,
   casiloFloors, casiloGame, casiloGameIds, casiloGames, casiloGamesOnFloor, casiloLedHex, casiloLedMode, casiloLedNames,
   casiloModelIds, casiloRectContains,
-  casiloRoofY, casiloRoom, casiloRoomAt, casiloRooms, casiloShell, casiloSite, casiloSize, casiloStationWorld,
+  casiloPlayableGames, casiloRoofY, casiloRoom, casiloRoomAt, casiloRooms, casiloShell, casiloSite, casiloSize, casiloStationWorld,
   casiloStop, casiloWorldPoint, type CasiloGameId, type CasiloModelId, type CasiloRect,
 } from './casiloLayout'
 import { casiloModelGlb, casiloModelUrls } from './casiloModels'
@@ -80,8 +80,10 @@ describe('Casilô floor plan', () => {
     expect(casiloGamesOnFloor(1).map((game) => game.id)).toEqual(['tien-len', 'holdem', 'xi-dach'])
     expect(casiloGamesOnFloor(2).map((game) => game.id)).toEqual(['chess', 'xiangqi', 'bowling'])
     expect(casiloGamesOnFloor(3).map((game) => game.id)).toEqual(['pool', 'darts', 'dominoes', 'carrom', 'air-hockey'])
+    expect(casiloPlayableGames).toEqual(['xi-dach'])
+    expect(casiloGames.filter((game) => game.playable).map((game) => game.id)).toEqual(['xi-dach'])
     for (const game of casiloGames) {
-      expect(game.playable).toBe(false)
+      expect(game.playable).toBe(game.id === 'xi-dach')
       expect(game.model).toBe(game.id)
       expect(game.floor).toBeGreaterThan(0)
       expect([0, Math.PI]).toContain(game.yaw)
@@ -208,7 +210,7 @@ describe('Casilô Forma models', () => {
       expect(spec.yaw).toBe(game.yaw)
       expect(spec.viewSpot).toEqual(game.viewSpot)
       expect(spec.half).toEqual(game.half)
-      expect(spec.playable).toBe(false)
+      expect(spec.playable).toBe(game.playable)
       expect(spec.role).toBe('casilo-game-prop')
       expect(spec.bounds.min[0], `${game.id} x min`).toBeGreaterThanOrEqual(-game.half.x - 0.05)
       expect(spec.bounds.max[0], `${game.id} x max`).toBeLessThanOrEqual(game.half.x + 0.05)

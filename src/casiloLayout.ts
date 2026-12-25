@@ -22,6 +22,8 @@ export const casiloGameIds: readonly CasiloGameId[] = [
 export const casiloModelIds: readonly CasiloModelId[] = [
   'exterior', 'lobby', 'floor-1', 'floor-2', 'floor-3', ...casiloGameIds,
 ]
+// Stations that have a playable bot and 1v1 session; the rest stay Coming soon.
+export const casiloPlayableGames: readonly CasiloGameId[] = ['xi-dach']
 
 // Shell dimensions in metres, shared by the Forma source and runtime.
 // Local coordinates: x -14..14 east-west, z -7..7 south-north, +Y up;
@@ -151,8 +153,8 @@ export type CasiloGame = {
   viewSpot: CasiloPoint
   /** Collision half extents local x/z holding the whole prop incl. chairs. */
   half: { x: number; z: number }
-  /** No session, bots, chips or betting in the model-only phase. */
-  playable: false
+  /** True once the station has a playable bot and 1v1 session (Xì dách first). */
+  playable: boolean
   model: CasiloGameId
 }
 
@@ -161,7 +163,7 @@ const game = (
   x: number, z: number, hx: number, hz: number, viewZ: number, yaw: number,
 ): CasiloGame => ({
   id, floor, room: roomId, station: { x, z }, yaw, viewSpot: { x, z: viewZ },
-  half: { x: hx, z: hz }, playable: false, model: id,
+  half: { x: hx, z: hz }, playable: casiloPlayableGames.includes(id), model: id,
 })
 
 // Props are modelled with their front on +Z. Floors 1 and 2 open off a south

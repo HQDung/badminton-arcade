@@ -9,9 +9,11 @@ const render = (text = copyFor.en, initialView?: 'exterior' | 'lobby' | 'floor-1
   renderToString(<CasiloOverlay text={text} initialView={initialView} onClose={() => {}} />)
     .replace(/&#x27;/g, "'").replace(/&amp;/g, '&')
 
+const soonGames = casiloGameIds.filter((id) => id !== 'xi-dach')
+
 describe('Casilô floor-directory UI', () => {
   for (const [locale, text] of [['en', copyFor.en], ['vi', viCopy]] as const) {
-    it(`lists every floor and all eleven game rooms as coming soon (${locale})`, () => {
+    it(`lists every floor, Xì dách playable and the other ten game rooms as coming soon (${locale})`, () => {
       const html = render(text)
       const copy = text.casilo
       expect(html).toContain('class="casilo-viewer"')
@@ -20,11 +22,13 @@ describe('Casilô floor-directory UI', () => {
         expect(html).toContain(copy.floorNames[floor.model])
         expect(html).toContain(copy.floorTabs[floor.model])
       }
-      for (const id of casiloGameIds) {
+      for (const id of soonGames) {
         expect(html).toContain(copy.games[id])
         expect(html).toContain(copy.gameRow(copy.games[id], copy.comingSoon))
       }
-      expect(html.match(/class="casilo-soon"/g)).toHaveLength(casiloGameIds.length)
+      expect(html).toContain(copy.gameRow(copy.games['xi-dach'], copy.playable))
+      expect(html.match(/class="casilo-soon"/g)).toHaveLength(soonGames.length)
+      expect(html.match(/class="casilo-ready"/g)).toHaveLength(1)
       expect(html.match(/aria-label="[^"]*— ([^"]*)"/g)?.length ?? 0).toBeGreaterThanOrEqual(casiloGameIds.length)
       // The lobby carries no game rows, only its note.
       expect(html).toContain(copy.lobbyNote)
@@ -41,11 +45,15 @@ describe('Casilô floor-directory UI', () => {
     expect(html).toContain(copyFor.en.casilo.floorNames['floor-3'])
   })
 
-  it('gives every game row its own view-only button, never an in-game start action', () => {
+  it('opens only Xì dách from its row and keeps the other ten game rows view-only', () => {
     const html = render(copyFor.en, 'floor-1')
     const copy = copyFor.en.casilo
-    for (const id of casiloGameIds) {
-      expect(html).not.toContain(`start ${copy.games[id]}`)
+    // Exactly one play action exists, inside the Xì dách row, and it names the playable game.
+    expect(html.match(/class="casilo-play"/g)).toHaveLength(1)
+    expect(html).toContain(`class="casilo-play">${copy.playGame}</button>`)
+    const xiDachRow = html.slice(html.indexOf('data-playable'))
+    expect(xiDachRow.indexOf(copy.playGame)).toBeGreaterThanOrEqual(0)
+    for (const id of soonGames) {
       expect(html).not.toContain(`Play ${copy.games[id]}`)
     }
     expect(html).toContain(copy.exterior)

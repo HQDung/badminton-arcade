@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { CasiloPreview, CasiloPreviewState } from './casiloPreview'
 import {
-  casiloFloors, casiloGamesOnFloor, type CasiloFloorId,
+  casiloFloors, casiloGamesOnFloor, type CasiloFloorId, type CasiloGameId,
 } from './casiloLayout'
 import { casiloViewIds, type CasiloViewId } from './casiloView'
 import type { Copy } from './i18n'
@@ -25,10 +25,12 @@ export type CasiloOverlayProps = {
   initialView?: CasiloViewId
   /** Reduced motion keeps the exterior LED signs at a steady glow. */
   reduced?: boolean
+  /** Opens a playable game from the floor directory (Xì dách for now). */
+  onPlay?: (game: CasiloGameId) => void
   onClose: () => void
 }
 
-export function CasiloOverlay({ text, initialView = 'exterior', reduced = false, onClose }: CasiloOverlayProps) {
+export function CasiloOverlay({ text, initialView = 'exterior', reduced = false, onPlay, onClose }: CasiloOverlayProps) {
   const copy = text.casilo
   const [view, setView] = useState<CasiloViewId>(initialView)
   const [state, setState] = useState<PreviewState>('loading')
@@ -153,7 +155,22 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
                 </button>
                 {games.length > 0 ? (
                   <ul className="casilo-games" aria-label={copy.floorGamesAria(copy.floorNames[floor.model])}>
-                    {games.map((game) => (
+                    {games.map((game) => game.id === 'xi-dach' ? (
+                      <li key={game.id} data-playable>
+                        <button type="button" onClick={() => setView(floor.model)}
+                          aria-label={copy.gameRow(copy.games[game.id], copy.playable)}>
+                          <span className="casilo-game-icon" aria-hidden="true">{copy.gameIcons[game.id]}</span>
+                          <span className="casilo-game-copy">
+                            <strong>{copy.games[game.id]}</strong>
+                            <small>{copy.roomOnFloor(floor.id)}</small>
+                          </span>
+                          <span className="casilo-ready">{copy.playable}</span>
+                        </button>
+                        <button type="button" className="casilo-play" onClick={() => onPlay?.(game.id)}>
+                          {copy.playGame}
+                        </button>
+                      </li>
+                    ) : (
                       <li key={game.id}>
                         <button type="button" onClick={() => setView(floor.model)}
                           aria-label={copy.gameRow(copy.games[game.id], copy.comingSoon)}>

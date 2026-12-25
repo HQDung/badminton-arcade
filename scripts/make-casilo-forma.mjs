@@ -808,7 +808,7 @@ for (const name of casiloGameIds) {
   const layoutGame = casiloGame(name)
   b.build({
     floor: layoutGame.floor, room: layoutGame.room, station: layoutGame.station,
-    yaw: layoutGame.yaw, viewSpot: layoutGame.viewSpot, half: layoutGame.half, playable: false,
+    yaw: layoutGame.yaw, viewSpot: layoutGame.viewSpot, half: layoutGame.half, playable: layoutGame.playable,
     role: 'casilo-game-prop',
   })
 }

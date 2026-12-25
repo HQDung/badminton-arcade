@@ -1,0 +1,268 @@
+// Casilô session protocol — versioned, per-seat redacted card tables.
+// One socket carries one seat of one room. Commands name the game and the
+// match, carry a per-seat sequence number against replay, and never carry a
+// deck or a card. The server answers with the seat's own redacted view.
+import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from './protocol.ts'
+import type { XiDachActionKind, XiDachCard, XiDachCommand, XiDachHandKind, XiDachOutcome, XiDachPhase, XiDachRole, XiDachScore, XiDachView } from '../casiloXiDach.ts'
+
+export const CASILO_PROTOCOL_VERSION = 1 as const
+export const CASILO_GAME = 'xi-dach' as const
+export const CASILO_MAX_MESSAGE_BYTES = 2048
+export const CASILO_MAX_MATCH_ID = 64
+export const CASILO_MAX_TOKEN = 64
+
+export type CasiloErrorCode =
+  | 'invalid_message' | 'wrong_version' | 'unsupported_game' | 'invalid_code'
+  | 'room_not_found' | 'room_full' | 'not_in_room' | 'match_mismatch' | 'stale_sequence'
+  | 'wrong_turn' | 'wrong_phase' | 'illegal_action' | 'bad_stake' | 'bad_deck'
+  | 'rate_limited' | 'server_busy' | 'room_expired'
+
+export const casiloErrorText: Record<CasiloErrorCode, string> = {
+  invalid_message: 'That message is not a valid Casilô command.',
+  wrong_version: 'This Casilô room speaks another protocol version.',
+  unsupported_game: 'Only Xì dách tables exist at Casilô right now.',
+  invalid_code: 'Enter a 4-character room code (no I, O, 0 or 1).',
+  room_not_found: 'Room not found. Check the code or create a room.',
+  room_full: 'This table is full (2/2).',
+  not_in_room: 'You are not seated at a Casilô table.',
+  match_mismatch: 'That command is for a hand that has already ended.',
+  stale_sequence: 'That command arrived twice or out of order.',
+  wrong_turn: 'It is not your turn.',
+  wrong_phase: 'That action is not available right now.',
+  illegal_action: 'That action is not legal here.',
+  bad_stake: 'That play-chip stake is not allowed.',
+  bad_deck: 'The deal was not a full deck.',
+  rate_limited: 'Too many requests. Try again in a moment.',
+  server_busy: 'Casilô has no free tables right now. Try again shortly.',
+  room_expired: 'This Casilô room has closed.',
+}
+
+export type CasiloSeatInfo = {
+  seat: 0 | 1
+  role: XiDachRole
+  connected: boolean
+  rematch: boolean
+}
+
+export type CasiloClientMessage =
+  | { v: 1; type: 'casilo_create'; game: 'xi-dach' }
+  | { v: 1; type: 'casilo_join'; game: 'xi-dach'; code: string; reconnectToken?: string }
+  | { v: 1; type: 'casilo_action'; matchId: string; seq: number; action: XiDachCommand }
+  | { v: 1; type: 'casilo_rematch'; matchId: string; seq: number }
+  | { v: 1; type: 'casilo_leave' }
+
+export type CasiloServerMessage =
+  | {
+    v: 1
+    type: 'casilo_joined'
+    code: string
+    seat: 0 | 1
+    role: XiDachRole
+    reconnectToken: string
+    matchId: string | null
+    serverSeq: number
+    players: CasiloSeatInfo[]
+    view: XiDachView | null
+  }
+  | {
+    v: 1
+    type: 'casilo_view'
+    matchId: string
+    serverSeq: number
+    view: XiDachView
+    players: CasiloSeatInfo[]
+  }
+  | { v: 1; type: 'casilo_error'; code: CasiloErrorCode; message: string; reason?: 'retry' | 'closed' }
+
+export type CasiloParseResult<T> = { ok: true; value: T } | { ok: false; code: CasiloErrorCode; message: string }
+
+const fail = <T>(code: CasiloErrorCode): CasiloParseResult<T> => ({ ok: false, code, message: casiloErrorText[code] })
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isIntIn = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+
+export const normalizeCasiloCode = (raw: string): string => raw.trim().toUpperCase()
+
+export function isValidCasiloCode(code: string): boolean {
+  return code.length === ROOM_CODE_LENGTH && [...code].every((char) => ROOM_CODE_ALPHABET.includes(char))
+}
+
+const isRole = (value: unknown): value is XiDachRole => value === 'player' || value === 'dealer'
+const isPhase = (value: unknown): value is XiDachPhase =>
+  value === 'betting' || value === 'playerTurn' || value === 'dealerTurn' || value === 'handOver' || value === 'matchOver'
+const isKind = (value: unknown): value is XiDachHandKind =>
+  value === 'xiBang' || value === 'xiDach' || value === 'nguLinh' || value === 'normal' || value === 'bust'
+const isOutcome = (value: unknown): value is XiDachOutcome => value === 'player' || value === 'dealer' || value === 'push'
+const isReason = (value: unknown): value is NonNullable<XiDachView['result']>['reason'] =>
+  value === 'playerBust' || value === 'dealerBust' || value === 'hand' || value === 'total' || value === 'tie'
+const isActionKind = (value: unknown): value is XiDachActionKind =>
+  value === 'bet' || value === 'hit' || value === 'stand' || value === 'nextHand'
+
+export function isCasiloCard(value: unknown): value is XiDachCard {
+  if (!isRecord(value)) return false
+  return isIntIn(value.rank, 1, 13) && isIntIn(value.suit, 0, 3)
+}
+
+const isCardList = (value: unknown, max: number): value is XiDachCard[] =>
+  Array.isArray(value) && value.length <= max && value.every(isCasiloCard)
+
+const isScore = (value: unknown): value is XiDachScore => {
+  if (!isRecord(value)) return false
+  return isIntIn(value.total, 0, 60) && typeof value.soft === 'boolean' && typeof value.bust === 'boolean'
+}
+
+const isRevealedHand = (value: unknown): value is NonNullable<XiDachView['reveal']>['player'] => {
+  if (!isRecord(value)) return false
+  return isCardList(value.cards, 12) && isScore(value.score) && isKind(value.kind)
+}
+
+export function isXiDachView(value: unknown): value is XiDachView {
+  if (!isRecord(value)) return false
+  if (!isRole(value.you) || !isPhase(value.phase) || !(value.turn === null || isRole(value.turn))) return false
+  if (!isIntIn(value.handNumber, 1, 1_000_000)) return false
+  if (!isRecord(value.chips) || !isIntIn(value.chips.player, 0, 1_000_000) || !isIntIn(value.chips.dealer, 0, 1_000_000)) return false
+  if (!isIntIn(value.stake, 0, 1_000_000)) return false
+  if (!Array.isArray(value.legal) || !value.legal.every(isActionKind)) return false
+  if (!Array.isArray(value.allowedStakes) || !value.allowedStakes.every((stake) => isIntIn(stake, 1, 1_000_000))) return false
+  if (!isCardList(value.yourHand, 12) || !isScore(value.yourScore) || !isKind(value.yourKind)) return false
+  if (!isIntIn(value.opponentCards, 0, 12)) return false
+  if (value.reveal !== null) {
+    if (!isRecord(value.reveal) || !isRevealedHand(value.reveal.player) || !isRevealedHand(value.reveal.dealer)) return false
+  }
+  if (value.result !== null) {
+    if (!isRecord(value.result) || !isOutcome(value.result.outcome) || !isReason(value.result.reason) || !isIntIn(value.result.stake, 0, 1_000_000)) return false
+  }
+  if (!(value.winner === null || isRole(value.winner))) return false
+  if (!(value.matchEndReason === null || value.matchEndReason === 'chips' || value.matchEndReason === 'forfeit')) return false
+  return true
+}
+
+export function isCasiloSeatInfo(value: unknown): value is CasiloSeatInfo {
+  if (!isRecord(value)) return false
+  return (value.seat === 0 || value.seat === 1) && isRole(value.role)
+    && typeof value.connected === 'boolean' && typeof value.rematch === 'boolean'
+}
+
+function isToken(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 4 && value.length <= CASILO_MAX_TOKEN
+}
+
+function isMatchId(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= CASILO_MAX_MATCH_ID
+}
+
+function isSeq(value: unknown): value is number {
+  return isIntIn(value, 1, 2_147_483_647)
+}
+
+function isCounter(value: unknown): value is number {
+  return isIntIn(value, 0, 2_147_483_647)
+}
+
+function parseCommand(value: unknown): XiDachCommand | null {
+  if (!isRecord(value)) return null
+  switch (value.type) {
+    case 'hit': return { type: 'hit' }
+    case 'stand': return { type: 'stand' }
+    case 'nextHand': return { type: 'nextHand' }
+    case 'bet': return isIntIn(value.stake, 1, 1_000_000) ? { type: 'bet', stake: value.stake } : null
+    default: return null
+  }
+}
+
+export function parseCasiloClientMessage(raw: string): CasiloParseResult<CasiloClientMessage> {
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > CASILO_MAX_MESSAGE_BYTES) return fail('invalid_message')
+  let data: unknown
+  try { data = JSON.parse(raw) } catch { return fail('invalid_message') }
+  if (!isRecord(data)) return fail('invalid_message')
+  if (data.v !== CASILO_PROTOCOL_VERSION) return fail('wrong_version')
+  switch (data.type) {
+    case 'casilo_create':
+      if (data.game !== CASILO_GAME) return fail('unsupported_game')
+      return { ok: true, value: { v: 1, type: 'casilo_create', game: CASILO_GAME } }
+    case 'casilo_join': {
+      if (data.game !== CASILO_GAME) return fail('unsupported_game')
+      if (typeof data.code !== 'string') return fail('invalid_code')
+      const code = normalizeCasiloCode(data.code)
+      if (!isValidCasiloCode(code)) return fail('invalid_code')
+      if (data.reconnectToken !== undefined && !isToken(data.reconnectToken)) return fail('invalid_message')
+      return {
+        ok: true,
+        value: {
+          v: 1, type: 'casilo_join', game: CASILO_GAME, code,
+          ...(data.reconnectToken === undefined ? {} : { reconnectToken: data.reconnectToken }),
+        },
+      }
+    }
+    case 'casilo_action': {
+      if (!isMatchId(data.matchId) || !isSeq(data.seq)) return fail('invalid_message')
+      const action = parseCommand(data.action)
+      if (!action) return fail('invalid_message')
+      return { ok: true, value: { v: 1, type: 'casilo_action', matchId: data.matchId, seq: data.seq, action } }
+    }
+    case 'casilo_rematch':
+      if (!isMatchId(data.matchId) || !isSeq(data.seq)) return fail('invalid_message')
+      return { ok: true, value: { v: 1, type: 'casilo_rematch', matchId: data.matchId, seq: data.seq } }
+    case 'casilo_leave':
+      return { ok: true, value: { v: 1, type: 'casilo_leave' } }
+    default:
+      return fail('invalid_message')
+  }
+}
+
+function parseSeats(value: unknown): CasiloSeatInfo[] | null {
+  if (!Array.isArray(value) || value.length > 2 || !value.every(isCasiloSeatInfo)) return null
+  const seats = new Set(value.map((entry) => (entry as CasiloSeatInfo).seat))
+  return seats.size === value.length ? (value as CasiloSeatInfo[]) : null
+}
+
+export function parseCasiloServerMessage(raw: unknown): CasiloParseResult<CasiloServerMessage> {
+  let data: unknown = raw
+  if (typeof raw === 'string') {
+    if (raw.length > 16384) return fail('invalid_message')
+    try { data = JSON.parse(raw) } catch { return fail('invalid_message') }
+  }
+  if (!isRecord(data)) return fail('invalid_message')
+  if (data.v !== CASILO_PROTOCOL_VERSION) return fail('wrong_version')
+  switch (data.type) {
+    case 'casilo_joined': {
+      const players = parseSeats(data.players)
+      if (typeof data.code !== 'string' || !isValidCasiloCode(data.code)) return fail('invalid_message')
+      if (data.seat !== 0 && data.seat !== 1) return fail('invalid_message')
+      if (!isRole(data.role) || !isToken(data.reconnectToken) || !isCounter(data.serverSeq)) return fail('invalid_message')
+      if (!(data.matchId === null || isMatchId(data.matchId))) return fail('invalid_message')
+      if (!(data.view === null || isXiDachView(data.view))) return fail('invalid_message')
+      if (!players) return fail('invalid_message')
+      return {
+        ok: true,
+        value: {
+          v: 1, type: 'casilo_joined', code: data.code, seat: data.seat, role: data.role,
+          reconnectToken: data.reconnectToken, matchId: data.matchId as string | null,
+          serverSeq: data.serverSeq, players, view: data.view as XiDachView | null,
+        },
+      }
+    }
+    case 'casilo_view': {
+      const players = parseSeats(data.players)
+      if (!isMatchId(data.matchId) || !isCounter(data.serverSeq) || !isXiDachView(data.view) || !players) return fail('invalid_message')
+      return { ok: true, value: { v: 1, type: 'casilo_view', matchId: data.matchId, serverSeq: data.serverSeq, view: data.view, players } }
+    }
+    case 'casilo_error': {
+      if (typeof data.code !== 'string' || !(data.code in casiloErrorText)) return fail('invalid_message')
+      if (typeof data.message !== 'string') return fail('invalid_message')
+      if (!(data.reason === undefined || data.reason === 'retry' || data.reason === 'closed')) return fail('invalid_message')
+      return {
+        ok: true,
+        value: {
+          v: 1, type: 'casilo_error', code: data.code as CasiloErrorCode, message: data.message,
+          ...(data.reason === undefined ? {} : { reason: data.reason }),
+        },
+      }
+    }
+    default:
+      return fail('invalid_message')
+  }
+}
