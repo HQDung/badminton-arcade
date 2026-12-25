@@ -48,9 +48,7 @@ export function SplashScreen({ text, stage, reduced }: {
           </div>
         ))}
       </div>
-      <div className="splash-grain" aria-hidden="true" />
       <div className="splash-vignette" aria-hidden="true" />
-      <div className="splash-frame" aria-hidden="true" />
       <div className="splash-brand" id="splash-brand">
         <p className="splash-brand-name">{text.brand.name}</p>
         <p className="splash-brand-sub">{text.brand.subtitle}</p>
