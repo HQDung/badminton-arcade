@@ -1,0 +1,691 @@
+/* =============================================================================
+   HUD refresh — "Sunset Glass"
+   One visual layer above style.css (imported after it in main.tsx). It keeps
+   every class, position contract and size from the earlier passes, and only
+   restyles the shell: soft rounded glass panels, one accent per job, steady
+   44px touch targets, and a roomier, larger layout on desktop.
+
+   Rules of this layer
+   - Scoped under .arcade, so Sunset Catch and Character Studio are untouched.
+   - Phones: no backdrop-filter on the in-game HUD (it blurs the WebGL canvas
+     every frame). Panels use a near-opaque gradient instead. Desktop with a
+     fine pointer gets the real blur.
+   - Sheets (menus, onboarding, results) are glass everywhere: they pause the
+     view behind them, so the blur costs nothing while playing.
+   ========================================================================== */
+
+.arcade {
+  /* Shape */
+  --ui-r-xs: 8px;
+  --ui-r-s: 10px;
+  --ui-r-m: 14px;
+  --ui-r-l: 20px;
+  --ui-r-pill: 999px;
+  /* Surfaces */
+  --ui-glass: linear-gradient(180deg, rgba(30, 38, 54, 0.86), rgba(14, 19, 29, 0.9));
+  --ui-glass-strong: linear-gradient(180deg, rgba(28, 36, 52, 0.96), rgba(12, 16, 25, 0.97));
+  --ui-glass-flat: rgba(15, 20, 30, 0.84);
+  --ui-stroke: rgba(255, 255, 255, 0.13);
+  --ui-stroke-hi: rgba(255, 255, 255, 0.28);
+  --ui-shine: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --ui-shadow: 0 6px 20px rgba(0, 0, 0, 0.38);
+  --ui-shadow-l: 0 24px 60px rgba(0, 0, 0, 0.55);
+  /* Accents: gold = act / Xu-stars, green = money & success, blue = info. */
+  --ui-gold: #ffc94a;
+  --ui-gold-2: #ffa62b;
+  --ui-gold-ink: #241703;
+  --ui-green: #5fe08f;
+  --ui-blue: #63b8ff;
+  --ui-violet: #b483ff;
+  --ui-red: #ff6b5e;
+  --ui-text: #f5f7fb;
+  --ui-muted: #a3b0c2;
+  --ui-font: "Inter", "SF Pro Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-btn-h: 40px;
+  --ui-gap: 6px;
+  --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ui-focus: 0 0 0 3px rgba(99, 184, 255, 0.55);
+}
+
+/* ---------------------------------------------------------------------------
+   1. Shared HUD surface
+   ------------------------------------------------------------------------- */
+.arcade :is(
+  .gta-sq-btn,
+  .gta-wallet-stack,
+  .room-chip,
+  .action-pill.gta-prompt,
+  .lobby-hint,
+  .music-hud button,
+  .music-unlock,
+  .gta-feed .gta-feed-card.city-toast,
+  .city-place-banner,
+  .city-toast,
+  .score.solo-score,
+  .score.pvp-hud,
+  .tier-badge,
+  .charge-badge,
+  .streak-badge
+) {
+  border: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-m);
+  background: var(--ui-glass);
+  box-shadow: var(--ui-shine), var(--ui-shadow);
+  color: var(--ui-text);
+}
+
+.arcade :is(.gta-sq-btn, .room-chip, .action-pill.gta-prompt, .music-hud button, .music-unlock) {
+  transition: transform 140ms var(--ui-ease), background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.arcade :is(.gta-sq-btn, .room-chip, .action-pill.gta-prompt, .music-hud button, .wallet-pill.gta-cash, .gta-stars):focus-visible {
+  outline: none;
+  box-shadow: var(--ui-focus), var(--ui-shadow);
+}
+.arcade[data-reduced="true"] :is(.gta-sq-btn, .room-chip, .action-pill.gta-prompt, .music-hud button) { transition: none; }
+
+/* ---------------------------------------------------------------------------
+   2. Top-right cluster: one wallet card, then the action row
+   ------------------------------------------------------------------------- */
+.arcade .gta-hud-tr { gap: var(--ui-gap); }
+
+.arcade .gta-wallet-stack {
+  gap: 2px;
+  padding: 4px 4px 5px;
+  align-items: stretch;
+  min-width: 96px;
+}
+.arcade .wallet-pill.gta-cash {
+  justify-content: flex-end;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px 0;
+  border: 0;
+  border-radius: var(--ui-r-s);
+  background: transparent;
+  color: var(--ui-green);
+  font: 900 24px/1 var(--ui-font);
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 10px rgba(95, 224, 143, 0.35);
+}
+.arcade .wallet-pill.gta-cash small {
+  color: #c4f5d4;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.arcade .wallet-pill.gta-cash:active { background: rgba(255, 255, 255, 0.06); border: 0; }
+.arcade .gta-stars {
+  justify-content: flex-end;
+  gap: 1px;
+  min-height: 20px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: var(--ui-r-xs);
+  background: transparent;
+  font-size: 12px;
+}
+.arcade .gta-stars .on { color: var(--ui-gold); text-shadow: 0 0 8px rgba(255, 201, 74, 0.55); }
+.arcade .gta-stars .off { color: rgba(255, 255, 255, 0.22); }
+.arcade .wallet-floater.gta-delta {
+  align-self: flex-end;
+  border: 0;
+  border-radius: var(--ui-r-pill);
+  padding: 2px 8px;
+  background: rgba(95, 224, 143, 0.16);
+  color: #a9f5c3;
+  font: 800 12px/1.2 var(--ui-font);
+}
+.arcade .wallet-floater.gta-delta[data-sign="down"] { background: rgba(255, 107, 94, 0.16); color: #ffb1a9; }
+
+.arcade .gta-tr-btns { gap: var(--ui-gap); margin-top: 0; }
+.arcade .gta-sq-btn,
+.arcade .game-menu-button.gta-sq-btn {
+  height: var(--ui-btn-h);
+  min-width: var(--ui-btn-h);
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: var(--ui-r-m);
+  font: 800 12px/1 var(--ui-font);
+  letter-spacing: 0.06em;
+}
+.arcade .gta-sq-btn .ui-icon { width: 16px; height: 16px; }
+.arcade .gta-sq-btn[data-accent="gold"] {
+  border-color: rgba(255, 201, 74, 0.45);
+  color: #ffe2a0;
+}
+.arcade .gta-sq-btn[data-accent="gold"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ui-gold);
+  box-shadow: 0 0 8px var(--ui-gold);
+}
+.arcade .gta-sq-btn:active,
+.arcade .music-hud button:enabled:active,
+.arcade .room-chip:enabled:active {
+  transform: scale(0.95);
+  background: var(--ui-glass-strong);
+  border-color: var(--ui-stroke-hi);
+}
+
+/* Music sits under the action row, aligned to it. */
+.arcade .music-hud { top: calc(var(--hud-top) + 104px); gap: var(--ui-gap); }
+.arcade[data-radar-expanded="true"] .music-hud { top: calc(var(--hud-top) + 104px); }
+.arcade .music-hud button {
+  min-height: var(--ui-btn-h);
+  min-width: var(--ui-btn-h);
+  padding: 0 11px;
+  font: 800 16px/1 var(--ui-font);
+}
+.arcade .music-hud button span { font-size: 11px; letter-spacing: 0.06em; }
+.arcade .music-hud button[data-active="true"] { border-color: rgba(95, 224, 143, 0.6); color: var(--ui-green); }
+.arcade .music-hud button[aria-pressed="true"] { border-color: rgba(255, 201, 74, 0.6); color: var(--ui-gold); }
+.arcade .music-unlock { top: calc(var(--hud-top) + 152px); font: 700 12px/1.25 var(--ui-font); letter-spacing: 0; border-color: rgba(255, 201, 74, 0.5); }
+.arcade .music-screen:not(:empty) { top: calc(var(--hud-top) + 152px); border-radius: var(--ui-r-m); overflow: hidden; }
+.arcade .arena:has(.music-unlock) .music-screen:not(:empty) { top: calc(var(--hud-top) + 204px); }
+
+/* ---------------------------------------------------------------------------
+   3. Corner radar, room chip, feed
+   ------------------------------------------------------------------------- */
+.arcade .gta-radar {
+  border: 1px solid var(--ui-stroke-hi);
+  border-radius: var(--ui-r-l);
+  background: #0d1420;
+  box-shadow: 0 0 0 3px rgba(10, 14, 22, 0.55), var(--ui-shadow);
+}
+.arcade .gta-radar-city[data-expanded="true"] { border-color: rgba(180, 131, 255, 0.85); }
+.arcade .gta-radar-map { border-radius: 0; }
+.arcade .gta-radar-zoom {
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--ui-stroke-hi);
+  border-radius: var(--ui-r-xs);
+  background: rgba(10, 14, 22, 0.82);
+  font: 900 14px/1 var(--ui-font);
+}
+.arcade .gta-radar-tag {
+  right: 5px;
+  bottom: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--ui-r-pill);
+  background: rgba(10, 14, 22, 0.82);
+  font: 800 9px/1.1 var(--ui-font);
+}
+.arcade .gta-radar-bars { gap: 3px; padding: 4px 6px 5px; background: #0a0f18; }
+.arcade .gta-bar-track { height: 4px; border-radius: var(--ui-r-pill); overflow: hidden; }
+.arcade .gta-bar-fill { border-radius: var(--ui-r-pill); }
+
+.arcade .room-chip {
+  gap: 8px;
+  min-height: var(--ui-btn-h);
+  padding: 0 14px 0 12px;
+  border-radius: var(--ui-r-pill);
+  font: 800 12px/1 var(--ui-font);
+  letter-spacing: 0.06em;
+}
+.arcade .room-chip-dot { background: var(--ui-green); box-shadow: 0 0 0 3px rgba(95, 224, 143, 0.22); }
+
+.arcade .gta-feed { gap: 6px; }
+.arcade .gta-feed .gta-feed-card.city-toast {
+  padding: 8px 11px;
+  border-radius: var(--ui-r-m);
+  border-left: 1px solid var(--ui-stroke);
+  background: var(--ui-glass-strong);
+  font: 600 12px/1.3 var(--ui-font);
+  position: relative;
+  padding-left: 18px;
+}
+.arcade .gta-feed .gta-feed-card.city-toast::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: var(--ui-r-pill);
+  background: #c9d7e6;
+}
+.arcade .gta-feed .gta-feed-card[data-tone="reward"]::before { background: var(--ui-green); }
+
+.arcade .city-place-banner {
+  border-radius: var(--ui-r-l);
+  border-top: 1px solid var(--ui-stroke);
+  background: var(--ui-glass-strong);
+  font-family: var(--ui-font);
+  letter-spacing: 0;
+}
+.arcade .city-place-banner strong { color: #ffe2a0; }
+.arcade .city-toast {
+  border-left: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-pill);
+  font: 700 12px/1.25 var(--ui-font);
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+/* ---------------------------------------------------------------------------
+   4. Joystick, action prompt, hints
+   ------------------------------------------------------------------------- */
+.arcade .virtual-joystick {
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  background:
+    radial-gradient(circle, transparent 54%, rgba(255, 255, 255, 0.05) 55%, transparent 57%),
+    radial-gradient(circle, rgba(20, 27, 40, 0.35) 0%, rgba(12, 16, 25, 0.72) 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), inset 0 0 18px rgba(255, 255, 255, 0.05);
+}
+.arcade .virtual-joystick[data-active="true"] { border-color: rgba(255, 201, 74, 0.8); }
+.arcade .virtual-joystick-knob {
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 35% 30%, #ffe7a6, var(--ui-gold) 55%, var(--ui-gold-2));
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 201, 74, 0.35);
+}
+.arcade .virtual-joystick[data-race="true"] { border-color: rgba(95, 224, 143, 0.75); }
+.arcade .virtual-joystick[data-race="true"] .virtual-joystick-knob {
+  background: radial-gradient(circle at 35% 30%, #d6ffe3, var(--ui-green) 60%, #2fb569);
+}
+
+.arcade .action-pill.gta-prompt {
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  border-left: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-l);
+  background: var(--ui-glass-strong);
+  --zone: var(--ui-gold);
+}
+.arcade .action-pill.gta-prompt::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: var(--ui-r-pill);
+  background: var(--zone);
+  box-shadow: 0 0 10px var(--zone);
+}
+.arcade .action-pill.gta-prompt[data-zone="sport"] { --zone: var(--ui-green); border-left-color: var(--ui-stroke); }
+.arcade .action-pill.gta-prompt[data-zone="food"] { --zone: #ff9d5c; border-left-color: var(--ui-stroke); }
+.arcade .action-pill.gta-prompt[data-zone="shop"] { --zone: var(--ui-blue); border-left-color: var(--ui-stroke); }
+.arcade .action-pill.gta-prompt[data-zone="play"],
+.arcade .action-pill.gta-prompt[data-pill="trip"] { --zone: var(--ui-violet); border-left-color: var(--ui-stroke); }
+.arcade .action-pill.gta-prompt[data-zone="nature"] { --zone: #7fe0a0; border-left-color: var(--ui-stroke); }
+.arcade .action-pill.gta-prompt[data-zone="home"] { --zone: #dfe8f2; border-left-color: var(--ui-stroke); }
+.arcade .action-pill.gta-prompt:active {
+  transform: scale(0.97);
+  background: var(--ui-glass-strong);
+  border-color: var(--ui-stroke-hi);
+}
+.arcade .action-pill.gta-prompt .city-action-verb { font: 800 13px/1.15 var(--ui-font); letter-spacing: 0.03em; }
+.arcade .action-pill.gta-prompt .city-action-place { color: var(--zone); font: 700 11px/1.2 var(--ui-font); letter-spacing: 0.04em; }
+.arcade .gta-keycap {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ui-r-s);
+  background: linear-gradient(180deg, #ffe08a, var(--ui-gold));
+  color: var(--ui-gold-ink);
+  font: 900 15px/1 var(--ui-font);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 2px 8px rgba(255, 201, 74, 0.3);
+}
+
+.arcade .lobby-hint {
+  padding: 8px 14px;
+  border-left: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-pill);
+  color: #dbe4ef;
+  font: 700 11px/1.2 var(--ui-font);
+  letter-spacing: 0.06em;
+}
+.arcade .lobby-hint[data-locked="true"] { color: var(--ui-gold); border-color: rgba(255, 201, 74, 0.45); }
+
+.arcade .coach-tip { border-radius: var(--ui-r-m); font-family: var(--ui-font); }
+
+/* ---------------------------------------------------------------------------
+   5. Court HUD: rounded scoreboard + pill badges
+   ------------------------------------------------------------------------- */
+.arcade .gta-court-tl { gap: var(--ui-gap); }
+.arcade .score.solo-score,
+.arcade .score.pvp-hud {
+  border-top: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-l);
+  overflow: hidden;
+}
+.arcade .score.solo-score .score-col,
+.arcade .score.pvp-hud .score-col {
+  padding: 6px 12px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+.arcade .score .score-col > span { font: 800 9.5px/1 var(--ui-font); letter-spacing: 0.1em; color: var(--ui-muted); }
+.arcade .score .solo-points,
+.arcade .score .solo-streak,
+.arcade .score .score-streak,
+.arcade .score.pvp-hud b { font-family: var(--ui-font); }
+.arcade .score .solo-points { color: var(--ui-gold); text-shadow: 0 0 14px rgba(255, 201, 74, 0.4); }
+.arcade .score .multiplier-chip { border-radius: var(--ui-r-pill); padding: 2px 5px; background: var(--ui-gold); }
+.arcade .tier-badge,
+.arcade .charge-badge,
+.arcade .streak-badge {
+  border-left: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-pill);
+  padding-inline: 10px;
+  font-family: var(--ui-font);
+  letter-spacing: 0.05em;
+}
+.arcade .tier-badge::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--ui-blue);
+  vertical-align: 1px;
+}
+.arcade .charge-badge[data-ready="true"] { border-color: rgba(255, 201, 74, 0.6); color: var(--ui-gold); box-shadow: var(--ui-shine), 0 0 16px rgba(255, 201, 74, 0.35); }
+.arcade .streak-badge { border-color: rgba(255, 201, 74, 0.45); }
+.arcade .lesson-timing { border-radius: var(--ui-r-m); font-family: var(--ui-font); letter-spacing: 0.05em; box-shadow: var(--ui-shadow); }
+.arcade .tap-label { border-radius: var(--ui-r-pill); font-family: var(--ui-font); }
+
+/* ---------------------------------------------------------------------------
+   6. Sheets: rounded glass card, segmented tabs, soft buttons
+   ------------------------------------------------------------------------- */
+.arcade .sheet {
+  border: 1px solid var(--ui-stroke-hi);
+  border-top: 1px solid var(--ui-stroke-hi);
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(255, 201, 74, 0.09), transparent 60%),
+    linear-gradient(180deg, rgba(24, 31, 46, 0.97), rgba(11, 15, 23, 0.98));
+  box-shadow: var(--ui-shine), var(--ui-shadow-l);
+  font-family: var(--ui-font);
+}
+.arcade .sheet[data-placement="center"] { border-radius: 24px; }
+.arcade .sheet[data-placement="bottom"] { border-radius: 24px 24px 0 0; }
+.arcade .sheet::backdrop {
+  background: radial-gradient(circle at 50% 40%, rgba(6, 9, 14, 0.45), rgba(4, 6, 10, 0.78));
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+}
+.arcade .sheet[data-placement="bottom"] .sheet-grip {
+  display: block !important;
+  width: 40px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: var(--ui-r-pill);
+  background: rgba(255, 255, 255, 0.25);
+}
+.arcade .sheet-top {
+  padding: 14px 14px 10px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+}
+.arcade .sheet-name {
+  font: 900 19px/1.15 var(--ui-font);
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+.arcade .sheet-x,
+.arcade .sheet-back {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--ui-stroke);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ui-text);
+  transition: background-color 140ms ease, transform 140ms var(--ui-ease);
+}
+.arcade .sheet-x:active,
+.arcade .sheet-back:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.14); }
+.arcade .sheet-scroll > p { color: var(--ui-muted); }
+
+.arcade .sheet .primary {
+  min-height: 50px;
+  border: 0;
+  border-radius: var(--ui-r-m);
+  background: linear-gradient(180deg, #ffd66e, var(--ui-gold) 55%, var(--ui-gold-2));
+  color: var(--ui-gold-ink);
+  font: 900 14px/1 var(--ui-font);
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(120, 70, 0, 0.25), 0 8px 20px rgba(255, 166, 43, 0.22);
+  transition: transform 140ms var(--ui-ease), filter 140ms ease, box-shadow 140ms ease;
+}
+.arcade .sheet .primary:not(:disabled):active { transform: translateY(1px) scale(0.985); filter: brightness(0.95); }
+.arcade .sheet .mode-secondary,
+.arcade .sheet .mode-back {
+  min-height: 48px;
+  border: 1px solid var(--ui-stroke);
+  border-radius: var(--ui-r-m);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ui-text);
+  font: 800 13px/1 var(--ui-font);
+  letter-spacing: 0.05em;
+  transition: transform 140ms var(--ui-ease), background-color 140ms ease, border-color 140ms ease;
+}
+.arcade .sheet .mode-secondary:not(:disabled):active { transform: scale(0.985); background: rgba(255, 255, 255, 0.1); }
+.arcade .sheet :is(.primary, .mode-secondary, .mode-back):focus-visible { outline: none; box-shadow: var(--ui-focus); }
+
+/* Pause menu */
+.arcade .gta-pause-stats { gap: 6px; font: 800 12px/1 var(--ui-font); }
+.arcade .gta-pause-xu,
+.arcade .gta-pause-stamps {
+  padding: 5px 9px;
+  border-radius: var(--ui-r-pill);
+  background: rgba(95, 224, 143, 0.12);
+  color: var(--ui-green);
+}
+.arcade .gta-pause-stamps { background: rgba(255, 201, 74, 0.12); color: var(--ui-gold); }
+.arcade .menu-tabs {
+  gap: 4px;
+  margin: 10px 14px 4px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--ui-r-m);
+  background: rgba(0, 0, 0, 0.3);
+}
+.arcade .menu-tabs button {
+  min-height: 38px;
+  border: 0;
+  border-radius: var(--ui-r-s);
+  background: transparent;
+  color: var(--ui-muted);
+  font: 800 12px/1 var(--ui-font);
+  letter-spacing: 0.06em;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.arcade .menu-tabs button[aria-selected="true"] {
+  border: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.08));
+  color: var(--ui-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.arcade .menu-tabs button:active { background: rgba(255, 255, 255, 0.06); }
+.arcade .menu-tabs button[aria-selected="true"]:active { background: rgba(255, 255, 255, 0.18); }
+.arcade .gta-pause-foot {
+  padding: 8px 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.22);
+  font: 700 10px/1.1 var(--ui-font);
+  color: #8796aa;
+}
+
+/* One gold call to action per screen: Resume is the calm way back. */
+.arcade .sheet .primary.menu-resume {
+  margin-top: 4px;
+  background: linear-gradient(180deg, #ffffff, #e3e9f2);
+  color: #121826;
+  box-shadow: inset 0 -3px 0 rgba(20, 30, 50, 0.16), 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+.arcade .gta-pause-foot { border-radius: var(--ui-r-s); }
+
+/* Lists and cards inside sheets */
+.arcade :is(.city-map-row, .city-map-pin, .city-day-card, .city-stamps-entry, .setting-list button, .hub-notice, .hub-notice button) {
+  border-radius: var(--ui-r-m);
+}
+.arcade .city-map-pin { font-family: var(--ui-font); letter-spacing: 0.03em; }
+.arcade .city-map-row[data-current="true"] { border-left: 0; box-shadow: inset 3px 0 0 var(--ui-gold); }
+.arcade :is(.court-mode .unlock-hint, .court-mode .pvp-room-box) { border-radius: var(--ui-r-m); }
+.arcade .onboard-card {
+  border-radius: var(--ui-r-l);
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+}
+.arcade .onboard-num {
+  background: linear-gradient(180deg, #ffd66e, var(--ui-gold-2));
+  color: var(--ui-gold-ink);
+  box-shadow: 0 0 12px rgba(255, 201, 74, 0.35);
+}
+
+/* Result card keeps the stinger feel, now rounded. */
+.arcade .sheet.result-sheet[data-placement="center"] {
+  width: min(calc(100% - 24px), 560px);
+  border: 1px solid rgba(255, 201, 74, 0.45);
+  border-radius: 24px;
+}
+
+/* ---------------------------------------------------------------------------
+   7. Desktop: hover, roomier panels, bigger HUD, real glass
+   ------------------------------------------------------------------------- */
+@media (hover: hover) and (pointer: fine) {
+  .arcade :is(.gta-sq-btn, .room-chip, .music-hud button, .action-pill.gta-prompt):hover {
+    border-color: var(--ui-stroke-hi);
+    transform: translateY(-1px);
+    box-shadow: var(--ui-shine), 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+  .arcade .wallet-pill.gta-cash:hover,
+  .arcade .gta-stars:hover { background: rgba(255, 255, 255, 0.06); }
+  .arcade .sheet .primary:not(:disabled):hover { filter: brightness(1.06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -3px 0 rgba(120, 70, 0, 0.25), 0 12px 28px rgba(255, 166, 43, 0.32); }
+  .arcade .sheet .mode-secondary:not(:disabled):hover { background: rgba(255, 255, 255, 0.09); border-color: var(--ui-stroke-hi); }
+  .arcade .menu-tabs button:not([aria-selected="true"]):hover { background: rgba(255, 255, 255, 0.06); color: var(--ui-text); }
+  .arcade .sheet-x:hover, .arcade .sheet-back:hover { background: rgba(255, 255, 255, 0.12); }
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .arcade :is(.gta-sq-btn, .gta-wallet-stack, .room-chip, .action-pill.gta-prompt, .lobby-hint, .music-hud button, .score.solo-score, .score.pvp-hud) {
+      background: linear-gradient(180deg, rgba(30, 38, 54, 0.62), rgba(14, 19, 29, 0.7));
+      -webkit-backdrop-filter: blur(14px) saturate(1.3);
+      backdrop-filter: blur(14px) saturate(1.3);
+    }
+  }
+}
+
+@media (min-width: 741px) and (hover: hover) and (pointer: fine) {
+  .arcade {
+    --ui-btn-h: 44px;
+    --ui-gap: 8px;
+    --hud-top: max(18px, var(--safe-top));
+  }
+  .arcade .gta-hud-tr { right: max(20px, var(--safe-right)); }
+  .arcade .gta-wallet-stack { min-width: 124px; padding: 6px 6px 7px; }
+  .arcade .wallet-pill.gta-cash { font-size: 30px; }
+  .arcade .wallet-pill.gta-cash small { font-size: 12px; }
+  .arcade .gta-stars { font-size: 14px; }
+  .arcade .gta-sq-btn,
+  .arcade .game-menu-button.gta-sq-btn { padding: 0 16px; font-size: 13px; }
+  .arcade .music-hud { top: calc(var(--hud-top) + 122px); right: max(20px, var(--safe-right)); }
+  .arcade[data-radar-expanded="true"] .music-hud { top: calc(var(--hud-top) + 122px); }
+  .arcade .music-unlock { top: calc(var(--hud-top) + 176px); }
+  .arcade .music-screen:not(:empty) { top: calc(var(--hud-top) + 176px); right: max(20px, var(--safe-right)); }
+
+  /* Bigger radar, bottom-left, like a dashboard gauge. */
+  .arcade[data-lobby="true"] .gta-radar-city {
+    bottom: max(20px, var(--safe-bottom));
+    left: max(20px, var(--safe-left));
+    width: 208px;
+  }
+  .arcade[data-lobby="true"] .gta-radar-city .gta-radar-map { height: 128px; }
+  .arcade[data-lobby="true"] .gta-radar-city[data-expanded="true"] { width: 300px; }
+  .arcade[data-lobby="true"] .gta-radar-city[data-expanded="true"] .gta-radar-map { height: 188px; }
+  .arcade[data-lobby="true"] .gta-feed,
+  .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .gta-feed {
+    bottom: calc(max(20px, var(--safe-bottom)) + 156px);
+    left: max(20px, var(--safe-left));
+    width: 260px;
+  }
+  .arcade[data-lobby="true"][data-radar-expanded="true"] .gta-feed,
+  .arcade[data-lobby="true"][data-radar-expanded="true"] .arena:has(.room-chip-wrap) .gta-feed {
+    bottom: calc(max(20px, var(--safe-bottom)) + 216px);
+  }
+  .arcade[data-lobby="true"] .room-chip-wrap,
+  .arcade[data-lobby="true"][data-radar-expanded="true"] .room-chip-wrap { left: max(20px, var(--safe-left)); }
+
+  /* Prompt: top-left help card, larger and easier to read. */
+  .arcade[data-lobby="true"] .action-pill.gta-prompt {
+    left: max(20px, var(--safe-left));
+    top: calc(var(--hud-top) + 2px);
+    width: min(320px, calc(100% - 300px));
+    min-height: 58px;
+  }
+  .arcade[data-lobby="true"] .arena:has(.room-chip-wrap) .action-pill.gta-prompt { top: calc(var(--hud-top) + 54px); }
+  .arcade .action-pill.gta-prompt .city-action-verb { font-size: 15px; }
+  .arcade .action-pill.gta-prompt .city-action-place { font-size: 12px; }
+  .arcade .lobby-hint { bottom: max(20px, var(--safe-bottom)); padding: 10px 18px; font-size: 12px; }
+
+  /* Court: scoreboard centred at the top, controls on the left. */
+  .arcade .masthead { left: max(20px, var(--safe-left)); right: max(20px, var(--safe-right)); }
+  .arcade .score.solo-score,
+  .arcade .score.pvp-hud {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    translate: -50% 0;
+  }
+  .arcade .score.solo-score .score-col,
+  .arcade .score.pvp-hud .score-col { padding: 8px 20px; }
+  .arcade .score .score-col > span { font-size: 10.5px; }
+  .arcade .score .solo-points { font-size: 30px; }
+  .arcade .score .solo-streak,
+  .arcade .score .score-streak { font-size: 24px; }
+  .arcade .score .life-badge span { font-size: 19px; }
+  .arcade .arena-header { inset: calc(var(--hud-top) + 64px) max(20px, var(--safe-right)) auto max(20px, var(--safe-left)); }
+  .arcade .tier-badge,
+  .arcade .charge-badge,
+  .arcade .streak-badge { font-size: 12px; padding: 6px 12px; }
+  .arcade .tap-label { font-size: 14px; padding: 8px 16px; }
+
+  /* Sheets: wider menu with room for its content. */
+  .arcade .sheet[data-placement="center"],
+  .arcade .sheet[data-placement="bottom"] { width: min(calc(100% - 48px), 520px); max-width: 520px; }
+  .arcade .sheet.menu-sheet,
+  .arcade .sheet.gta-pause-sheet { width: min(calc(100% - 48px), 600px); max-width: 600px; }
+  .arcade .sheet-top { padding: 18px 18px 12px 24px; }
+  .arcade .sheet-name { font-size: 22px; }
+  .arcade .menu-tabs { margin: 12px 20px 4px; }
+  .arcade .menu-tabs button { min-height: 42px; font-size: 13px; }
+  .arcade .sheet .sheet-scroll { padding-inline: 20px; }
+}
+
+@media (min-width: 1440px) and (hover: hover) and (pointer: fine) {
+  .arcade { --ui-btn-h: 48px; }
+  .arcade .wallet-pill.gta-cash { font-size: 34px; }
+  .arcade .music-hud,
+  .arcade[data-radar-expanded="true"] .music-hud { top: calc(var(--hud-top) + 134px); }
+}
+
+/* ---------------------------------------------------------------------------
+   8. Small phones and short landscape: tighter, never cramped
+   ------------------------------------------------------------------------- */
+@media (max-width: 380px) {
+  .arcade { --ui-btn-h: 38px; --ui-gap: 5px; }
+  .arcade .gta-wallet-stack { min-width: 84px; }
+  .arcade .wallet-pill.gta-cash { font-size: 21px; }
+  .arcade .gta-sq-btn,
+  .arcade .game-menu-button.gta-sq-btn { padding: 0 10px; font-size: 11px; }
+  .arcade .music-hud { top: calc(var(--hud-top) + 96px); }
+  .arcade[data-radar-expanded="true"] .music-hud { top: calc(var(--hud-top) + 96px); }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .arcade { --ui-btn-h: 38px; }
+  /* Short screens put wallet, actions and music on one row. */
+  .arcade .gta-hud-tr { flex-direction: row; align-items: flex-start; }
+  .arcade .music-hud,
+  .arcade[data-radar-expanded="true"] .music-hud { top: calc(var(--hud-top) + 48px); }
+  .arcade .music-unlock,
+  .arcade .music-screen:not(:empty) { top: calc(var(--hud-top) + 96px); }
+  .arcade .sheet[data-placement="center"],
+  .arcade .sheet[data-placement="bottom"] { border-radius: 20px; }
+}
