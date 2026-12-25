@@ -7,6 +7,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 import { animalIds, animalKinds, carIds, type AnimalId, type CarId } from './safariKinds'
 import { habitatIds } from './safariLand'
 import { groupsOf, jeepPaint, modelSpread, parkedJeepPaint, type Shape } from './safariParts'
@@ -18,7 +19,7 @@ export type SafariModel = typeof safariModelNames[number]
 // Written out per file so the bundler can see every asset.
 export const safariModelUrls: Record<SafariModel, string> = {
   baotuyet: new URL('./assets/safari/soft/baotuyet.glb', import.meta.url).href,
-  buggy: new URL('./assets/safari/buggy.glb', import.meta.url).href,
+  buggy: new URL('./assets/safari/soft/buggy.glb', import.meta.url).href,
   canhcut: new URL('./assets/safari/soft/canhcut.glb', import.meta.url).href,
   casau: new URL('./assets/safari/soft/casau.glb', import.meta.url).href,
   cay: new URL('./assets/safari/soft/cay.glb', import.meta.url).href,
@@ -39,7 +40,7 @@ export const safariModelUrls: Record<SafariModel, string> = {
   honghac: new URL('./assets/safari/soft/honghac.glb', import.meta.url).href,
   hotrang: new URL('./assets/safari/soft/hotrang.glb', import.meta.url).href,
   huou: new URL('./assets/safari/soft/huou.glb', import.meta.url).href,
-  jeep: new URL('./assets/safari/jeep.glb', import.meta.url).href,
+  jeep: new URL('./assets/safari/soft/jeep.glb', import.meta.url).href,
   khi: new URL('./assets/safari/soft/khi.glb', import.meta.url).href,
   lacda: new URL('./assets/safari/soft/lacda.glb', import.meta.url).href,
   nai: new URL('./assets/safari/soft/nai.glb', import.meta.url).href,
@@ -52,7 +53,7 @@ export const safariModelUrls: Record<SafariModel, string> = {
   tegiac: new URL('./assets/safari/soft/tegiac.glb', import.meta.url).href,
   tete: new URL('./assets/safari/soft/tete.glb', import.meta.url).href,
   trau: new URL('./assets/safari/soft/trau.glb', import.meta.url).href,
-  truck: new URL('./assets/safari/truck.glb', import.meta.url).href,
+  truck: new URL('./assets/safari/soft/truck.glb', import.meta.url).href,
   vang: new URL('./assets/safari/soft/vang.glb', import.meta.url).href,
   voi: new URL('./assets/safari/soft/voi.glb', import.meta.url).href,
   volt: new URL('./assets/safari/soft/volt.glb', import.meta.url).href,

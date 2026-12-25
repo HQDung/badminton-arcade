@@ -23,6 +23,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
+import * as items from './itemShapes'
+import { juiceCup as juiceCupPieces, racketOnEnd, waitingRod } from './clubShapes'
+import { loftData, ringData } from './roundShapes'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
@@ -203,71 +206,44 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   backMount.parent = athlete.shoulders
   backMount.position.set(0.23, -0.20, 0.32)
   backMount.rotation.z = 0.78
-  const storedGripMat = paint('lobby stored racket grip', '#475050')
-  const storedFrameMat = paint('lobby stored racket frame', '#28424b')
-  const storedFallback = [
-    box('lobby stored grip', 0, 0, 0, 0.060, 0.27, 0.060, storedGripMat),
-    box('lobby stored shaft', 0, 0.24, 0, 0.03, 0.26, 0.03, storedFrameMat),
-    box('lobby racket rim top', 0, 0.81, 0, 0.38, 0.045, 0.035, storedFrameMat),
-    box('lobby racket rim bottom', 0, 0.45, 0, 0.38, 0.045, 0.035, storedFrameMat),
-    box('lobby racket rim left', -0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
-    box('lobby racket rim right', 0.19, 0.63, 0, 0.045, 0.36, 0.035, storedFrameMat),
-  ]
+  const storedPaint = paint('lobby stored racket', '#ffffff')
+  const storedFallback = [geometry.item('lobby stored racket', racketOnEnd('#28424b', '#dfe8e4', '#475050'), 0, -0.135, 0, storedPaint)]
   for (const mesh of storedFallback) {
     mesh.parent = backMount
     mesh.isPickable = false
   }
   let recolorStoredRacket: ((hex?: string) => void) | undefined
 
-  const fishingWood = paint('fishing rod wood', '#aa6b44', 0.2)
-  const fishingRed = paint('fishing float red', '#ee513f', 0.3)
-  const fishingIvory = paint('fishing float ivory', '#ffe6af', 0.3)
-  const fishingTin = paint('fishing bucket tin', '#58888c', 0.2)
   const markerX = fishingSpot.x - 0.73
   const markerZ = fishingSpot.z - 0.72
-  const fishingRod = box('fishing rod', markerX, dockSurfaceY + 0.93, markerZ, 0.072, 1.87, 0.072, fishingWood)
-  fishingRod.rotation.z = -0.13
-  fishingRod.isPickable = false
-  box('fishing line', markerX + 0.13, dockSurfaceY + 1.42, markerZ, 0.022, 0.76, 0.022, fishingIvory).isPickable = false
-  geometry.ball('fishing float top', markerX + 0.13, dockSurfaceY + 1.08, markerZ, 0.18, 0.14, 0.18, fishingRed).isPickable = false
-  geometry.ball('fishing float bottom', markerX + 0.13, dockSurfaceY + 1.02, markerZ, 0.19, 0.12, 0.19, fishingIvory).isPickable = false
-  box('fishing bucket', markerX - 0.45, dockSurfaceY + 0.17, markerZ, 0.45, 0.34, 0.45, fishingTin).isPickable = false
-  box('fishing bucket rim', markerX - 0.45, dockSurfaceY + 0.33, markerZ, 0.49, 0.07, 0.49, fishingIvory).isPickable = false
-  box('fishing bucket opening', markerX - 0.45, dockSurfaceY + 0.372, markerZ, 0.34, 0.022, 0.34, fishingTin).isPickable = false
+  // A rod leaning by the spot, its float hanging from the tip, and a bucket for the catch.
+  const fishingKit = geometry.item('fishing kit', [...waitingRod(), ...items.move(items.bucket(0.22, 0.34, '#58888c', '#ffe6af'), -0.45, 0, 0)], markerX, dockSurfaceY, markerZ, paint('fishing kit', '#ffffff', 0.2))
+  fishingKit.isPickable = false
 
   const walkingShadow = paint('soft lobby contact shadow', '#23373b')
   walkingShadow.alpha = 0.32
   walkingShadow.disableDepthWrite = true
   const playerShadow = contactShadow(walkingShadow, 1.34, 0.96)
   playerShadow.parent = player
-  // Voxel square walk-destination ring (4 merged edges, 1 draw call).
+  // The ring that marks where the walk ends: a hoop with four pointers.
   const markerMat = paint('walk destination', '#d3f65a', 0.55)
-  const marker = Mesh.MergeMeshes([
-    box('marker n', 0, 0, -0.26, 0.58, 0.036, 0.06, markerMat),
-    box('marker s', 0, 0, 0.26, 0.58, 0.036, 0.06, markerMat),
-    box('marker w', -0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
-    box('marker e', 0.26, 0, 0, 0.06, 0.036, 0.46, markerMat),
-  ], true, true)!
-  marker.name = 'walk destination'
-  marker.material = markerMat
+  const marker = geometry.surface('walk destination', [ringData(0.27, 0.026, 36, 8), ...[0, 1, 2, 3].map((i) => {
+    const a = i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a)
+    return loftData([[c * 0.19, 0, s * 0.19, 0.045, 0.014], [c * 0.09, 0, s * 0.09, 0.004]], { sides: 8 })
+  })], markerMat)
   marker.isPickable = false
 
-  // Voxel orange juice cup + 12 thinInstance orange bubbles for the Juice Stand sip interaction.
-  const juiceCup = new TransformNode('voxel orange juice cup', scene)
+  // A cup of orange juice, and twelve bubbles for the sip at the juice stand.
+  const juiceCup = new TransformNode('orange juice cup', scene)
   juiceCup.parent = player
-  const cupGlass = paint('voxel juice cup body', '#ff9b2e', 0.35)
-  const cupRim = paint('voxel juice cup rim', '#fff5dc', 0.2)
-  const cupStraw = paint('voxel juice straw', '#c9fa56', 0.3)
-  box('cup liquid', 0, 0, 0, 0.16, 0.20, 0.16, cupGlass).parent = juiceCup
-  box('cup lid', 0, 0.11, 0, 0.18, 0.035, 0.18, cupRim).parent = juiceCup
-  box('cup straw', 0.03, 0.18, 0, 0.03, 0.14, 0.03, cupStraw).parent = juiceCup
+  geometry.item('juice cup', juiceCupPieces(), 0, 0, 0, paint('juice cup', '#ffffff', 0.3)).parent = juiceCup
   juiceCup.setEnabled(false)
 
-  const bubbleMat = paint('voxel juice bubbles', '#ffae38', 1)
+  const bubbleMat = paint('juice bubbles', '#ffae38', 1)
   bubbleMat.disableLighting = true
   bubbleMat.emissiveColor = color('#ffb84d')
   const bubbleCount = 12
-  const juiceBubbles = box('voxel juice bubbles', 0, -10, 0, 1, 1, 1, bubbleMat)
+  const juiceBubbles = geometry.ball('juice bubbles', 0, -10, 0, 1.15, 1.15, 1.15, bubbleMat, 6)
   juiceBubbles.isPickable = false
   juiceBubbles.alwaysSelectAsActiveMesh = true
   juiceBubbles.setEnabled(false)
@@ -1385,8 +1361,6 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   function setGripColor(hex?: string) {
     gripColor = hex
     athlete.setGripColor(hex)
-    storedGripMat.diffuseColor.copyFrom(color(hex ?? '#475050'))
-    storedGripMat.diffuseColor.scaleToRef(0.18, storedGripMat.emissiveColor)
     recolorStoredRacket?.(hex)
     walker?.setGripColor?.(hex)
     dirty = true

@@ -10,6 +10,7 @@ import { vector, type makeGeometry } from './geometry'
 import { placed } from './roundShapes'
 import * as items from './itemShapes'
 import type { Piece } from './peopleShapes'
+import { headland, villageHouse } from './clubShapes'
 import { bicycle, hipRoof, orangeHalf, spool } from './sceneryShapes'
 import { scenery, stalls } from './walkmap'
 import { anchors as juiceAnchors } from './assets/club/juice-stand.json'
@@ -157,12 +158,9 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   winMat.emissiveColor.copyFromFloats(1.0, 0.82, 0.40)
 
   // Terraced headland across the water on the +x side: stone sides, grass-green terrace tops.
-  block('#8f7566', 21, -1.04, 53, 18, 2.48, 14)
-  block('#4f7842', 21, 0.14, 53, 18, 0.12, 14, undefined, 'grass')
-  block('#8f7566', 23.5, 0.8, 54.5, 13, 1.2, 11)
-  block('#5c7840', 23.5, 1.34, 54.5, 13, 0.12, 11, undefined, 'grass')
-  block('#8f7566', 26, 2.0, 56, 8, 1.2, 8)
-  block('#4f7842', 26, 2.54, 56, 8, 0.12, 8, undefined, 'grass')
+  put(headland(18, 2.44, 14, '#8f7566', '#4f7842', 1), 21, -2.28, 53)
+  put(headland(13, 1.24, 11, '#8f7566', '#5c7840', 4), 23.5, 0.12, 54.5)
+  put(headland(8, 1.24, 8, '#8f7566', '#4f7842', 9), 26, 1.3, 56)
 
   const houses: readonly [number, number, number, number, number, number][] = [
     [14.8, 0.2, 52.5, 5.2, 3.2, 4.6],
@@ -174,31 +172,12 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   ]
   for (const [i, [hx, hy, hz, hw, hh, hd]] of houses.entries()) {
     // Terraced stone foundation for hillside houses
-    if (hy > 0) block('#8f7566', hx, hy / 2, hz, hw + 0.6, hy, hd + 0.6)
-    block(i % 2 ? '#e6c8a2' : '#efd8b6', hx, hy + hh / 2, hz, hw, hh, hd)
-    const roofHex = i % 2 ? '#b85c48' : '#9c4e43'
-    put(hipRoof(hw + 0.7, hd + 0.7, 1.35, roofHex, '#c96b52'), hx, hy + hh + 0.04, hz)
-    const front = hz - hd / 2
-    const west = hx - hw / 2
-    const accent = i % 2 ? '#357573' : '#55758a'
-    block('#764638', hx, hy + hh, hz, hw + 0.54, 0.12, hd + 0.54)
-    block('#9d5540', hx + 1.14, hy + hh + 1.02, hz + 0.53, 0.47, 1.32, 0.51)
-    block('#6b4740', hx + 1.14, hy + hh + 1.7, hz + 0.53, 0.61, 0.16, 0.65)
-    block(accent, hx, hy + 0.75, front - 0.05, 0.92, 1.5, 0.13)
-    block('#ffcf75', hx + 0.3, hy + 0.75, front - 0.14, 0.11, 0.11, 0.07)
-    for (const side of [-1, 1]) {
-      const wz = hz + side * 0.87
-      block(accent, west - 0.04, hy + 1.55, wz, 0.1, 1.24, 1.32)
-      villageWindows.push(box('bay window', west - 0.11, hy + 1.55, wz, 0.08, 1, 0.76, winMat))
-      block('#614438', west - 0.18, hy + 1.55, wz, 0.09, 1, 0.09)
-      block('#af6141', west - 0.22, hy + 0.94, wz, 0.45, 0.25, 1.33)
-      block('#719343', west - 0.25, hy + 1.13, wz, 0.43, 0.18, 1.23)
-    }
-    // Glowing golden windows facing the plaza
-    for (const wx of [-1.45, 1.38]) {
-      block('#5c3d32', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.02, 0.86, 0.82, 0.06)
-      villageWindows.push(box('village window glow', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.055, 0.68, 0.64, 0.03, winMat))
-    }
+    if (hy > 0) put([items.bar('#8f7566', [[0, 0, 0, hw / 2 + 0.42, hd / 2 + 0.42], [0, hy, 0, hw / 2 + 0.28, hd / 2 + 0.28]], { sides: 28, square: 7, ends: 0.04 })], hx, 0, hz)
+    put(villageHouse(hw, hh, hd, i % 2 ? '#e6c8a2' : '#efd8b6', i % 2 ? '#357573' : '#55758a'), hx, hy, hz)
+    put(hipRoof(hw + 0.7, hd + 0.7, 1.35, i % 2 ? '#b85c48' : '#9c4e43', '#c96b52'), hx, hy + hh + 0.04, hz)
+    // Glowing golden panes, facing the plaza and the sea.
+    for (const side of [-1, 1]) villageWindows.push(box('bay window', hx - hw / 2 - 0.09, hy + 1.55, hz + side * 0.87, 0.05, 1, 0.76, winMat))
+    for (const wx of [-1.45, 1.38]) villageWindows.push(box('village window glow', hx + wx, hy + hh - 0.85, hz - hd / 2 - 0.03, 0.68, 0.7, 0.05, winMat))
   }
 
   const cloudMaterial = paint('courtyard clouds', '#ffffff', 1)

@@ -207,7 +207,7 @@ export const shell = (r: number, hex: string): Piece[] => Array.from({ length: 7
 })
 /** A smooth, uneven boulder standing on the sand. */
 export const boulder = (w: number, h: number, d: number, hex: string, seed = 1): Piece[] => {
-  const shape = eggData(w * 1.12, h * 1.35, d * 1.12, 12), p = shape.positions, n = shape.normals
+  const shape = eggData(w * 1.12, h * 1.35, d * 1.12, w > 1.4 ? 20 : 12), p = shape.positions, n = shape.normals
   for (let i = 0; i < p.length; i += 3) {
     const swell = 1 + 0.09 * Math.sin(n[i] * 3.1 + seed) + 0.08 * Math.sin(n[i + 2] * 3.7 + n[i + 1] * 2 + seed * 2.3)
     p[i] *= swell; p[i + 1] = Math.max(-h * 0.4, p[i + 1] * swell); p[i + 2] *= swell

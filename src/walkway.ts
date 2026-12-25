@@ -58,6 +58,8 @@ import { vector, type makeGeometry } from './geometry'
 import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffset, clubStops, cityGate, plaza, roof, roofHeight, scenery, shelter, sideAisles, stalls, terrace, shipGangway, shipMooring, shipDeckY, mooredShipHeightScale, gangwayStartX, gangwayEndX, gangwaySlope, walkSurfaceY, wallZ, doorHalf, type Rect, type Stall } from './walkmap'
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
+import * as club from './clubShapes'
+import { placed } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
 import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
@@ -279,9 +281,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // 3-tone stepped voxel hedges framing the flower beds & coastal rail edges.
   for (const bed of scenery.flowerBeds) {
     const { x, z, hx, hz } = centre(bed)
-    block('#2d522a', x, 0.24, z - hz + 0.14, hx * 1.9, 0.16, 0.26)
-    block('#4c7a38', x, 0.35, z - hz + 0.14, hx * 1.8, 0.12, 0.22)
-    block('#78a349', x, 0.43, z - hz + 0.14, hx * 1.65, 0.07, 0.16)
+    put(club.hedge(hx * 1.9, 0.32, 0.27), x, 0.16, z - hz + 0.14)
   }
   for (const planter of scenery.planters) {
     const { x, z, hx, hz } = centre(planter)
@@ -299,13 +299,14 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     block('#65754c', x, 0.213, z, hx * 2 - 0.19, 0.012, hz * 2 - 0.19)
   }
   // Keep rail and camera boundaries at the same site edge, with a gap for the balcony.
+  const railPost = [items.spun(railMetal, [[0, 0], [0.07, 0], [0.065, 0.025], [0.04, 0.05], [0.034, 0.12], [0.032, 0.42], [0.05, 0.47], [0.05, 0.53], [0, 0.53]])]
   const sideRail = (x: number, from: number, to: number) => {
     const z = (from + to) / 2
     const depth = to - from
     block(railStone, x, 0.30, z, 0.35, 0.6, depth)
     profile(x, 1.16, z, 0.115, 0.11, depth, 'z')
     for (let postZ = from + 0.45; postZ < to; postZ += 1.19) {
-      block(railMetal, x, 0.87, postZ, 0.12, 0.56, 0.10)
+      put(railPost, x, 0.6, postZ)
     }
   }
   const rightRailX = plaza.x1 - 0.18
@@ -433,7 +434,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const foundationY = seaY - 0.18
   buildFishingWharf(
     (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d),
-    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw, lamps),
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw),
     seaY,
   )
@@ -444,7 +445,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     block(i % 2 ? '#b6835a' : '#cfa074', 17.15 + balconyOffset + i * 0.84, 0.05, 31.0, 0.78, 0.024, 7.2)
   }
   for (const pz of [27.6, 31.0, 34.4]) {
-    block('#8c6b51', 21.65 + balconyOffset, foundationY / 2, pz, 0.36, -foundationY, 0.36)
+    put(club.pile('#8c6b51', -foundationY, 0.2), 21.65 + balconyOffset, -0.05, pz)
   }
   // Leave a boarding gap in the outer dock rail.
   sideRail(21.82 + balconyOffset, 27.3, 29.42)
@@ -462,21 +463,15 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     plank.rotation.z = pitch
   }
   for (const z of [shipMooring.z - 1.4, shipMooring.z + 1.4]) {
-    const rail = block('#6f462e', gangwayX, gangwayY + 0.77, z, slopedLength, 0.12, 0.12)
-    rail.rotation.z = pitch
-    for (const x of [23.6, 25.2, 26.85, 27.75]) {
-      block('#68422d', x, walkSurfaceY(x, shipMooring.z) + 0.4, z, 0.15, 0.9, 0.15)
-    }
+    put(club.ropeRail([23.6, 25.2, 26.85, 27.75].map((x) => [x, walkSurfaceY(x, shipMooring.z) - 0.04] as const)), 0, 0, z)
   }
   for (const bz of [27.3, 34.7]) {
     block(railStone, 19.3 + balconyOffset, 0.32, bz, 5.2, 0.64, 0.30)
     profile(19.3 + balconyOffset, 1.16, bz, 5.2, 0.11, 0.11, 'x')
-    for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) block(railMetal, x, 0.87, bz, 0.10, 0.56, 0.11)
+    for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) put(railPost, x, 0.6, bz)
   }
-  // Cute voxel lookout telescope mounted on the balcony edge facing the ocean & mountains.
-  block('#284c53', 21.25 + balconyOffset, 0.62, 33.5, 0.14, 1.24, 0.14)
-  block('#e5ddcb', 21.32 + balconyOffset, 1.26, 33.5, 0.52, 0.16, 0.18)
-  block('#5eb0ad', 21.58 + balconyOffset, 1.26, 33.5, 0.06, 0.14, 0.14)
+  // A lookout telescope mounted on the balcony edge facing the ocean & mountains.
+  put(club.telescope(), 21.25 + balconyOffset, 0, 33.5)
 
   // Sunset Resort coastal peninsula seawall, animated pixel-ripple ocean with white foam,
   // a glowing voxel sun, and layered coastal mountains.
@@ -511,7 +506,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const offset of [-4.34, 4.34]) {
     block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 0.04, 0.008, 4.7, fillers, 'plain')
   }
-  for (const offset of [-3.07, 3.07]) block('#334644', shipX + offset, shipDeckY + 0.79, shipZ, 0.12, 1.56, 0.12)
+  for (const offset of [-3.07, 3.07]) put([items.spun('#334644', [[0, 0], [0.17, 0], [0.16, 0.04], [0.06, 0.08], [0.05, 0.14], [0.045, 1.52], [0.06, 1.55], [0, 1.58]])], shipX + offset, shipDeckY + 0.02, shipZ)
   block('#fff6dc', shipX, shipDeckY + 1.55, shipZ, 6.14, 0.055, 0.045)
   const shipNetLines: Vector3[][] = []
   for (let i = 0; i <= 28; i++) {
@@ -573,7 +568,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     block(railStone, x, 0.3, aisleEndZ, endRailWidth, 0.6, 0.2)
     profile(x, 1.16, aisleEndZ, endRailWidth, 0.11, 0.115, 'x')
     for (let postX = stadiumHalfWidth; postX < rightRailX; postX += 1.19) {
-      block(railMetal, side * postX, 0.87, aisleEndZ, 0.10, 0.56, 0.12)
+      put(railPost, side * postX, 0.6, aisleEndZ)
     }
   }
   const railZ = plaza.z1 - 0.18
@@ -620,8 +615,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   for (const chair of scenery.chairs) {
     const { x, z } = centre(chair)
-    block('#192c3a', x, 0.2, z, 0.12, 0.4, 0.12)
-    block('#6aa6b0', x, 0.43, z, 0.5, 0.07, 0.5)
+    put(club.cafeChair(), x, 0, z, Math.PI)
   }
 
   // Outdoor mini voxel badminton practice wall (flush at rear fence x=12.4, z=38.92; zero walkmap obstruction).
@@ -641,94 +635,36 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // 3-tone stepped hedges framing the court's plaza side (gap over the stone spine).
   for (const hedge of terrace.hedges) {
     const { x, z, hx, hz } = centre(hedge)
-    block('#2d522a', x, 0.20, z, hx * 2, 0.28, hz * 2)
-    block('#4c7a38', x, 0.38, z, hx * 1.9, 0.14, hz * 1.8)
-    block('#78a349', x, 0.50, z, hx * 1.7, 0.10, hz * 1.5)
+    put(club.hedge(hx * 2, 0.55, hz * 2), x, 0, z)
   }
 
-  const beamBlock = (hex: string, from: Vector3, to: Vector3, width: number) => {
-    const mesh = tint(geometry.blockBeam('terrace beam', from, to, width, solid), hex)
-    fillers.push(mesh)
-    return mesh
-  }
-
-  // Cube stone lanterns flanking the hedges (cores + glow pools come from lanternSpots).
+  // Stone lanterns flanking the hedges (cores + glow pools come from lanternSpots).
   const terraceLanternSpots: { x: number; z: number; y: number; post: boolean }[] = []
   for (const rect of terrace.lanterns) {
     const { x, z } = centre(rect)
-    block('#cdbb9c', x, 0.35, z, 0.5, 0.7, 0.5)
+    put(club.plinth(0.76, 0.27, '#cdbb9c'), x, 0, z)
     terraceLanternSpots.push({ x, z, y: 0.98, post: false })
   }
 
-  // Three voxel rackets leaning back ~15° against the hedge.
-  const racketFrames = ['#d9483b', '#2f9c95', '#2b3f6b']
-  racketFrames.forEach((hex, i) => {
-    const rx = 2.4 + (i - 1) * 0.45
-    const lean = Math.tan(Math.PI / 12)
-    beamBlock('#f4e7c8', vector(rx, 0.02, 32.98), vector(rx, 0.52, 32.98 + lean * 0.5), 0.05)
-    beamBlock(hex, vector(rx, 0.52, 32.98 + lean * 0.5), vector(rx, 0.78, 32.98 + lean * 0.76), 0.035)
-    const headZ = 32.98 + lean * 0.9
-    const frame = block(hex, rx, 0.94, headZ, 0.28, 0.38, 0.045)
-    frame.rotation.x = -Math.PI / 12
-    const strings = block('#f4e7c8', rx, 0.94, headZ, 0.18, 0.28, 0.052)
-    strings.rotation.x = -Math.PI / 12
-  })
-
-  // Chalkboard A-frame with a white voxel shuttlecock icon, facing the plaza (-z).
-  beamBlock('#6b4a32', vector(6.03, 0, 32.72), vector(6.03, 0.62, 32.94), 0.05)
-  beamBlock('#6b4a32', vector(6.47, 0, 32.72), vector(6.47, 0.62, 32.94), 0.05)
-  const board = block('#24453a', 6.25, 0.44, 32.87, 0.56, 0.52, 0.04, fillers, 'plain')
-  board.rotation.x = -0.18
-  const cork = block('#f6efe2', 6.25, 0.33, 32.82, 0.07, 0.07, 0.03)
-  cork.rotation.x = -0.18
-  const skirtA = block('#f6efe2', 6.25, 0.42, 32.83, 0.13, 0.05, 0.02)
-  skirtA.rotation.x = -0.18
-  const skirtB = block('#f6efe2', 6.25, 0.50, 32.84, 0.19, 0.05, 0.02)
-  skirtB.rotation.x = -0.18
-
-  // Striped-awning carts: wooden counter, 4 posts, 6-stripe sloped awning + scalloped valance, produce boxes.
-  for (const [cx, cz, canopy] of [[8.4, 35.2, '#d9483b'], [-9.0, 35.6, '#2f9c95']] as const) {
-    block('#9a6440', cx, 0.5, cz, 2.0, 1.0, 1.0)
-    block('#b77a4c', cx, 1.04, cz, 2.4, 0.08, 1.2)
-    for (const px of [-1.05, 1.05]) {
-      for (const pz of [-0.5, 0.5]) block('#6b4a32', cx + px, 1.15, cz + pz, 0.08, 2.3, 0.08)
-    }
-    const slope = Math.atan2(0.3, 1.5)
-    for (let i = 0; i < 6; i++) {
-      const stripe = block(i % 2 ? '#f6efe2' : canopy, cx - 1.3 + 0.2167 + i * 0.4333, 2.25, cz - 0.1, 0.44, 0.04, 1.55, fillers, 'plain')
-      stripe.rotation.x = slope
-      block(i % 2 ? canopy : '#f6efe2', cx - 1.3 + 0.2167 + i * 0.4333, 2.02, cz - 0.85, 0.36, 0.18, 0.04)
-    }
-    const produce = ['#f28c38', '#d9483b', '#8bc34a', '#ffd166']
-    produce.forEach((hex, i) => {
-      block(hex, cx - 0.72 + i * 0.42, 1.16, cz - 0.22 + (i % 2) * 0.34, 0.16, 0.16, 0.16)
-    })
-    block('#f6efe2', cx + 0.62, 1.18, cz + 0.2, 0.12, 0.2, 0.12)
-    // Hanging lantern + chain on the plaza-side front post of each cart.
-    const lx = cx - 1.05
-    const lz = cz - 0.5
-    block('#3d322c', lx, 2.30, lz, 0.035, 0.30, 0.035)
+  // Three rackets leaning back against the hedge.
+  for (const [i, hex] of ['#d9483b', '#2f9c95', '#2b3f6b'].entries()) {
+    put(club.racketOnEnd(hex).map(({ hex: tone, shape }) => ({ hex: tone, shape: placed(shape, 0, 0, 0, [Math.PI / 12, 0, 0]) })), 2.4 + (i - 1) * 0.45, 0.02, 32.98)
   }
+  put(club.chalkBoard(), 6.25, 0, 32.85)
 
-  // Wooden voxel stools in front of each cart on the plaza side.
+  // Two market carts with fruit, and stools for their guests.
+  for (const [cx, cz, canopy] of [[8.4, 35.2, '#d9483b'], [-9.0, 35.6, '#2f9c95']] as const) {
+    put(club.marketCart(canopy), cx, 0, cz)
+    // The lantern on the front post hangs by a chain.
+    put(club.chain(0.24), cx - 1.05, 2.18, cz - 0.62)
+  }
   for (const rect of terrace.stools) {
     const { x, z } = centre(rect)
-    block('#b77a4c', x, 0.51, z, 0.42, 0.08, 0.42)
-    for (const lx2 of [-0.15, 0.15]) {
-      for (const lz2 of [-0.15, 0.15]) block('#6b4a32', x + lx2, 0.235, z + lz2, 0.07, 0.47, 0.07)
-    }
+    put(items.stool(0.22, 0.55, '#6b4a32', '#b77a4c'), x, 0, z)
   }
-
-  // Juice-cup signboard on a post by the teal cart: glass, orange juice, red straw.
-  block('#6b4a32', -7.4, 0.55, 34.3, 0.07, 1.1, 0.07)
-  block('#f6efe2', -7.4, 1.28, 34.3, 0.5, 0.42, 0.05)
-  block('#e8f4f2', -7.4, 1.27, 34.265, 0.2, 0.26, 0.02)
-  block('#ff9a3c', -7.4, 1.22, 34.252, 0.16, 0.15, 0.015)
-  const juiceStraw = block('#d9483b', -7.34, 1.42, 34.26, 0.03, 0.16, 0.015)
-  juiceStraw.rotation.z = -0.3
-
+  put(club.juiceSign(), -7.4, 0, 34.3)
   // Hanging chain under the remaining coastal hero tree.
-  block('#3d322c', -12.35, 3.30, 29.77, 0.035, 0.5, 0.035)
+  put(club.chain(0.4), -12.35, 3.45, 29.77)
 
   // Dark-wood signboard on both faces of the badminton gate top crossbeam:
   // two voxel racket heads with string grids flanking a white voxel shuttlecock.
@@ -830,11 +766,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   ]
   for (const spot of lanternSpots) {
     if (spot.post) {
-      block('#3d322c', spot.x, 1.32, spot.z, 0.18, 2.64, 0.18)
-      block('#56453c', spot.x, 2.66, spot.z, 0.42, 0.12, 0.42)
+      put(club.lanternPost(), spot.x, 0, spot.z)
     }
-    block('#27373d', spot.x, spot.y + 0.18, spot.z, 0.34, 0.08, 0.34)
-    block('#27373d', spot.x, spot.y - 0.18, spot.z, 0.34, 0.08, 0.34)
+    put(club.lanternFrame(), spot.x, spot.y, spot.z)
     lanternCores.push(box('walkway lantern core', spot.x, spot.y, spot.z, 0.24, 0.28, 0.24, lanternMaterial))
   }
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
