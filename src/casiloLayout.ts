@@ -80,6 +80,24 @@ export const casiloFloors: readonly CasiloFloor[] = [
 export const casiloRoofY = 16.06
 export const casiloBuildingTopY = 18.7
 
+// Blinking LED finishes on the exterior: the same names colour the Forma
+// material, the Babylon fallback and the per-frame blink animation.
+export type CasiloLedName = 'ledGold' | 'ledAmber' | 'ledWhite' | 'ledPink' | 'ledCyan' | 'ledRed' | 'ledGreen'
+export const casiloLedNames: readonly CasiloLedName[] = [
+  'ledGold', 'ledAmber', 'ledWhite', 'ledPink', 'ledCyan', 'ledRed', 'ledGreen',
+]
+export const casiloLedHex: Record<CasiloLedName, string> = {
+  ledGold: '#ffd66b', ledAmber: '#ff9f2e', ledWhite: '#fff3d1', ledPink: '#ff4fa3',
+  ledCyan: '#38e4ff', ledRed: '#ff334f', ledGreen: '#55ff9a',
+}
+// 0 slow glow, 1/2 opposite marquee pair, 3/4 opposite chaser pair, 5 double
+// blink, 6 green breathing.
+export const casiloLedModes: Record<CasiloLedName, number> = {
+  ledGold: 0, ledAmber: 1, ledWhite: 2, ledPink: 3, ledCyan: 4, ledRed: 5, ledGreen: 6,
+}
+export const casiloLedMode = (name: string): number =>
+  (casiloLedNames as readonly string[]).includes(name) ? casiloLedModes[name as CasiloLedName] : -1
+
 export type CasiloRoomId =
   | 'lobby' | 'bar' | 'atrium' | 'lounge' | 'gallery' | 'landing'
   | CasiloGameId

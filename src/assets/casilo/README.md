@@ -23,7 +23,7 @@ Generator ghi lại 16 tệp `.forma` (trong `forma/`), spec `<tên>.json` và G
 - Đơn vị mét; trục lên `+Y`; mặt tiền quay `−Z` (nam). Hệ toạ độ Forma: `+X` phải, `+Y` tới trước (thành `+Z` thế giới), `+Z` lên (thành `+Y` thế giới).
 - Toà nhà 28 × 14 m (392 m²), bốn tầng: sảnh `y=0`, tầng 1 `y=4.5`, tầng 2 `y=8.4`, tầng 3 `y=12.3`; trần tương ứng `4.2 / 3.6 / 3.6 / 3.6 m`; mái `y=16.06`, đỉnh tháp biển hiệu `y=18.7`.
 - Mười một trạm trò chơi nằm trọn trong phòng của mình, không chồng nhau, tất cả `playable: false`. Trưng bày ở tầng 1: Tiến lên, Hold’em đầu người, Xì dách; tầng 2: cờ vua, Cờ tướng, bowling mười pin thu gọn; tầng 3: bi-a 8 bi, phi tiêu 501, domino, bi-a ô bàn, khúc côn cầu hơi.
-- Không có texture; mỗi vật liệu có tên duy nhất và màu ghi trong spec. Spec ghi `cells`, `bounds`, `triangles`, `materials`, `floor`, `rooms`/`roomBounds`, `station`, `yaw`, `half`, `viewSpot` và `collision`.
+- Không có texture; mỗi vật liệu có tên duy nhất và màu ghi trong spec. Mặt ngoài ốp tường kính bốn mặt (`glass`, `glassLit`, `glassDeep`) với khung vàng và đèn LED nhấp nháy (`ledGold`, `ledAmber`, `ledWhite`, `ledPink`, `ledCyan`, `ledRed`, `ledGreen`); biển hiệu cờ bạc dùng chữ LED điểm ảnh (CASILÔ, ♠ ♥ ♦ ♣, 777, LUCKY, CASINO) và xúc xắc. `src/casiloLeds.ts` + `src/casiloLeds.hot.ts` điều khiển nhịp nhấp nháy, giữ sáng đều khi giảm chuyển động. Spec ghi `cells`, `bounds`, `triangles`, `materials`, `floor`, `rooms`/`roomBounds`, `station`, `yaw`, `half`, `viewSpot` và `collision`.
 - Sơ đồ lối vào và chuyển tầng: `floor-transition.svg` — cửa nam vào Sảnh Mơ, thang máy/bảng tầng nối tới ba tầng trên (mỗi tầng là một cảnh riêng, xem bằng thẻ tầng trong trình xem).
 
 ## Nạp và dự phòng
@@ -39,4 +39,4 @@ Generator ghi lại 16 tệp `.forma` (trong `forma/`), spec `<tên>.json` và G
 
 ## Phạm vi giai đoạn này
 
-Chỉ mô hình, trình xem 3D và bảng tầng. Không có phiên chơi, bot, chip, cược hay thay đổi số Xu. Vị trí trong thành phố (bản đồ, lối vào, vật rắn, bảng màu, điểm dừng) chưa được đăng ký vì lô đất còn chờ chủ dự án chốt.
+Chỉ mô hình, trình xem 3D và bảng tầng. Không có phiên chơi, bot, chip, cược hay thay đổi số Xu. Công trình đã được đăng ký trong thành phố tại khu đất 28 × 14 m đối diện nghĩa trang (xem `docs/ASSETS.md`); mặt ngoài và trình xem có đèn LED nhấp nháy theo nhịp riêng, tắt nhấp nháy khi bật giảm chuyển động.

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import {
-  casiloBuildingTopY, casiloFloors, casiloGame, casiloGameIds, casiloGamesOnFloor,
+  casiloBuildingTopY, casiloFloors, casiloGame, casiloGameIds, casiloGamesOnFloor, casiloLedHex,
   casiloModelIds, casiloRoofY, casiloRoom, casiloRooms, casiloShell,
 } from '../src/casiloLayout.ts'
 
@@ -25,13 +25,16 @@ const palette = {
   stone: '#b7ad9e', carpet: '#603345', carpetGold: '#9a7046', lane: '#d49a54', laneMark: '#c48545', pin: '#f9f4e7', pinRed: '#dc3c39',
   poolGreen: '#1e7654', rail: '#3c2015', ballYellow: '#f4cc33', ballBlue: '#2c67c9', ballRed: '#db3e3e', ballOrange: '#ef8128', ballPurple: '#6d3f99', ballBlack: '#16161b',
   blue: '#3676c4', lightBlue: '#72c7e6', steel: '#8c98a4', emerald: '#218168', skin: '#e2b38e', purple: '#68275a', ivory: '#e8dbb8', dominoBlack: '#23242c',
+  glassLit: '#ffcf7a', glassDeep: '#2c6280',
+  ...casiloLedHex,
 }
 const rgb = (hex) => [1, 3, 5].map((i) => {
   const v = parseInt(hex.slice(i, i + 2), 16) / 255
   return Number((v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).toFixed(5))
 }).map((v, i) => Math.min(1, Math.max(0, v)))
 const linear = Object.fromEntries(Object.entries(palette).map(([name, hex]) => [name, rgb(hex)]))
-const roughness = { gold: 0.32, brightGold: 0.3, glass: 0.2, steel: 0.38, felt: 0.9, feltBlue: 0.86, poolGreen: 0.8, carpet: 0.95, carpetGold: 0.92 }
+const roughness = { gold: 0.32, brightGold: 0.3, glass: 0.2, glassLit: 0.28, glassDeep: 0.24, steel: 0.38, felt: 0.9, feltBlue: 0.86, poolGreen: 0.8, carpet: 0.95, carpetGold: 0.92 }
+for (const name of Object.keys(casiloLedHex)) roughness[name] = 0.35
 
 class Builder {
   constructor(name, docs) { this.name = name; this.docs = docs; this.parts = [] }
@@ -139,31 +142,81 @@ const shell = (b, { floorMat = 'stone', ceilingY = 4.2, baseY = 0, wallHeight = 
   for (const x of [-hw + WALL + 0.05, hw - WALL - 0.05]) b.box('gold', x, baseY + 0.09, 0, 0.08, 0.18, SHELL_D - 0.9)
 }
 
-// ── Exterior: four-storey casino-inspired frontage, sign, lights and crown ──
+// ── Exterior: glazed four-storey casino house with glass curtain walls,
+// blinking LED trim and poker signage on the sign pylon and roof ──
 {
   const b = new Builder('exterior', docs)
-  // Main masonry body (four storeys) with brick articulation.
-  b.box('navy', 0, 8.25, 0, 27.2, 16.1, 13.2)
-  b.box('teal', 0, 8.25, -6.72, 26, 0.55, 0.18)
-  for (const y of [0.35, 4.2, 8.1, 12.0, 16.2]) b.box('cream', 0, y, -6.74, 26.4, 0.32, 0.2)
-  for (const x of [-13.2, -6.6, 6.6, 13.2]) b.box('cream', x, 8.25, -6.75, 0.38, 15.7, 0.22)
-  // Tall windows on every storey, warm gold at ground level, cool blue above.
-  for (const x of [-10.8, -8.4, 8.4, 10.8]) for (const y of [1.8, 6.1, 9.9, 13.5]) {
-    b.box('gold', x, y, -6.755, 1.45, 2.25, 0.12)
-    b.box(y < 3 ? 'cream' : 'glass', x, y, -6.83, 1.12, 1.92, 0.06)
-    b.box('navy', x, y, -6.87, 0.08, 2.02, 0.04)
-    b.box('gold', x, y + 0.65, -6.85, 1.2, 0.08, 0.04)
+  // Base plinth, storey bands and cornice, aligned with the real floors.
+  b.box('stone', 0, 0.16, 0, 27.6, 0.32, 13.6)
+  for (const y of [4.35, 8.25, 12.15]) b.box('cream', 0, y, 0, 27.4, 0.32, 13.4)
+  b.box('cream', 0, 16.05, 0, 27.8, 0.3, 13.8)
+  // Corner piers carry the glazing and the floor bands.
+  for (const x of [-13.17, 13.17]) for (const z of [-6.37, 6.37]) b.box('cream', x, 8.1, z, 0.66, 15.6, 0.66)
+
+  // Glass curtain walls replace the closed masonry box: every storey lets
+  // light through on all four sides, held by gold mullions and a transom.
+  const glassMat = (seed, warm) => {
+    const pick = seed % 10
+    if (pick < warm) return 'glassLit'
+    return pick < warm + 4 ? 'glass' : 'glassDeep'
   }
-  // Central stepped tower and tower windows.
-  b.box('teal', 0, 9.7, -6.85, 8.1, 17.8, 0.45)
+  const curtain = (alongX, side, from, to, y0, y1, panes, seed, warm) => {
+    const pitch = (to - from) / panes
+    const cy = (y0 + y1) / 2
+    const h = y1 - y0
+    for (let i = 0; i < panes; i++) {
+      const at = from + (i + 0.5) * pitch
+      const mat = glassMat(seed + i * 7 + Math.round(y0 * 3), warm)
+      if (alongX) b.box(mat, at, cy, side * 6.45, pitch - 0.16, h, 0.18)
+      else b.box(mat, side * 13.12, cy, at, 0.18, h, pitch - 0.16)
+    }
+    for (let i = 0; i <= panes; i++) {
+      const at = from + i * pitch
+      if (alongX) b.box('gold', at, cy, side * 6.48, 0.14, h, 0.26)
+      else b.box('gold', side * 13.15, cy, at, 0.26, h, 0.14)
+    }
+    const mid = (from + to) / 2
+    const ty = y1 - 0.9
+    if (alongX) b.box('brightGold', mid, ty, side * 6.66, to - from, 0.1, 0.1)
+    else b.box('brightGold', side * 13.33, ty, mid, 0.1, 0.1, to - from)
+  }
+  const storeys = [[0.45, 4.18], [4.52, 8.08], [8.42, 11.98], [12.32, 15.88]]
+  for (let f = 0; f < storeys.length; f++) {
+    const [y0, y1] = storeys[f]
+    const warm = f === 0 ? 4 : 3
+    // South: two glazed bays either side of the pylon and entrance.
+    const inner = f === 0 ? 4.2 : 4.15
+    for (const side of [-1, 1]) {
+      const a = side < 0 ? -12.84 : inner
+      const c = side < 0 ? -inner : 12.84
+      curtain(true, -1, a, c, y0, y1, 4, 11 + f * 5 + side, warm)
+    }
+    // East and west curtain walls.
+    for (const side of [-1, 1]) curtain(false, side, -6.04, 6.04, y0, y1, 4, 31 + f * 7 + side * 3, warm)
+    // North elevation, mostly cool glass with a few lit rooms.
+    curtain(true, 1, -12.84, 12.84, y0, y1, 8, 53 + f * 9, 2)
+  }
+
+  // Ground portal: gold pilasters support the pylon, warm lobby lights
+  // beside the double glass doors.
+  for (const x of [-3.95, 3.95]) {
+    b.box('gold', x, 1.785, -6.62, 0.45, 2.93, 0.46)
+    b.box('ledGold', x, 2.55, -6.87, 0.1, 0.55, 0.06)
+  }
+  for (const x of [-3.05, 3.05]) b.box('glassLit', x, 1.72, -6.45, 1.1, 2.55, 0.18)
+
+  // Central sign pylon from the entrance canopy to the crown.
+  b.box('teal', 0, 10.91, -6.85, 8.1, 15.38, 0.45)
   b.box('gold', 0, 18.58, -6.88, 8.4, 0.22, 0.22)
-  for (const y of [3.4, 5.3, 7.2, 10.6, 12.5, 14.4, 16.4]) b.box('brightGold', 0, y, -7.1, 5.2, 0.07, 0.05)
-  for (const x of [-4.0, 4.0]) b.box('brightGold', x, 9.8, -7.1, 0.08, 13.6, 0.05)
-  // Marquee lettering: C A S I L Ô as block-built gold capitals on the tower.
+  for (const x of [-4.0, 4.0]) b.box('brightGold', x, 11.0, -7.1, 0.08, 14.7, 0.05)
+  // Opposing LED tubes down the two outer edges of the pylon.
+  b.box('ledAmber', 3.88, 10.95, -7.11, 0.09, 14.85, 0.07)
+  b.box('ledWhite', -3.88, 10.95, -7.11, 0.09, 14.85, 0.07)
+
+  // Marquee lettering: block-built capitals on the pylon (existing glyphs).
   // Seen from -Z in the right-handed scene, screen-left is +X: glyphs are
   // drawn mirrored in X so each capital reads normally from the plaza.
-  // Block capitals on a 2.4 × 3.2 unit grid with 0.6-unit strokes.
-  const letter = (glyph, cx, cy, size = 0.22) => {
+  const letter = (glyph, cx, cy, size = 0.22, mat = 'ledGold') => {
     const strokes = {
       C: [[0, 1.3, 2.4, 0.6], [0, -1.3, 2.4, 0.6], [-0.9, 0, 0.6, 3.2]],
       A: [[0, 1.3, 2.4, 0.6], [-0.9, 0, 0.6, 3.2], [0.9, 0, 0.6, 3.2], [0, -0.2, 1.8, 0.5]],
@@ -173,14 +226,69 @@ const shell = (b, { floorMat = 'stone', ceilingY = 4.2, baseY = 0, wallHeight = 
       O: [[0, 1.3, 2.4, 0.6], [0, -1.3, 2.4, 0.6], [-0.9, 0, 0.6, 3.2], [0.9, 0, 0.6, 3.2]],
       Ô: [[0, 1.3, 2.4, 0.6], [0, -1.3, 2.4, 0.6], [-0.9, 0, 0.6, 3.2], [0.9, 0, 0.6, 3.2]],
     }
-    for (const [sx, sy, w, h] of strokes[glyph] ?? []) b.box('brightGold', cx - sx * size, cy + sy * size, -7.13, w * size, h * size, 0.16)
+    for (const [sx, sy, w, h] of strokes[glyph] ?? []) b.box(mat, cx - sx * size, cy + sy * size, -7.13, w * size, h * size, 0.16)
     // Circumflex: a wide flat bar above the O, matching the block lettering.
-    if (glyph === 'Ô') b.box('brightGold', cx, cy + 2.15 * size, -7.13, 1.8 * size, 0.5 * size, 0.16)
+    if (glyph === 'Ô') b.box(mat, cx, cy + 2.15 * size, -7.13, 1.8 * size, 0.5 * size, 0.16)
   }
-  // The camera faces the south wall from -Z: in the right-handed scene +X is
-  // screen-left, so the word starts at +X and steps down to read C-A-S-I-L-Ô.
+  // Dot-matrix LED lettering for the gambling signs (5 x 7 cells).
+  const font = {
+    C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
+    A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
+    S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'],
+    I: ['111', '010', '010', '010', '010', '010', '111'],
+    N: ['10001', '11001', '10101', '10101', '10011', '10001', '10001'],
+    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'],
+    L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+    U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'],
+    K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
+    Y: ['10001', '10001', '01010', '00100', '00100', '00100', '00100'],
+    7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  }
+  const pixel = (mat, rows, cx, cy, z, cell, depth = 0.075) => {
+    const cols = rows[0].length
+    for (let r = 0; r < rows.length; r++) for (let c = 0; c < cols; c++) {
+      if (rows[r][c] !== '1') continue
+      b.box(mat, cx - (c - (cols - 1) / 2) * cell, cy + ((rows.length - 1) / 2 - r) * cell, z, cell * 0.88, cell * 0.88, depth)
+    }
+  }
+  const pixelText = (mat, word, cx, cy, z, cell, depth = 0.075) => {
+    const glyphs = [...word].map((ch) => font[ch])
+    const widths = glyphs.map((g) => g[0].length * cell)
+    const gap = cell
+    const total = widths.reduce((sum, w) => sum + w, 0) + gap * (glyphs.length - 1)
+    let x = cx + total / 2 // screen-left is +X: the word starts at its +X edge
+    for (let i = 0; i < glyphs.length; i++) {
+      pixel(mat, glyphs[i], x - widths[i] / 2, cy, z, cell, depth)
+      x -= widths[i] + gap
+    }
+  }
+  const suit = {
+    spade: ['0001000', '0011100', '0111110', '1111111', '1111111', '0011100', '0001000'],
+    heart: ['0110110', '1111111', '1111111', '1111111', '0111110', '0011100', '0001000'],
+    diamond: ['0001000', '0011100', '0111110', '1111111', '0111110', '0011100', '0001000'],
+    club: ['0011100', '0011100', '1111111', '1111111', '0111110', '0011100', '0001000'],
+  }
+  const die = ['10001', '00000', '00100', '00000', '10001']
+
   const title = 'CASILÔ'
   for (let i = 0; i < title.length; i++) letter(title[i], (2.5 - i) * 0.82, 15.35, 0.22)
+  // Sign rows on the pylon: card suits, jackpot 777 with dice, LUCKY, CASINO.
+  for (const [glyph, x, mat] of [['spade', 2.4, 'ledCyan'], ['heart', 0.8, 'ledPink'], ['diamond', -0.8, 'ledAmber'], ['club', -2.4, 'ledGreen']]) {
+    pixel(mat, suit[glyph], x, 13.45, -7.16, 0.105, 0.07)
+  }
+  b.box('navy', 0, 11.15, -7.1, 5.6, 2.24, 0.08)
+  pixelText('ledRed', '777', 0, 11.15, -7.17, 0.22, 0.07)
+  for (const x of [2.95, -2.95]) {
+    b.box('navy', x, 11.15, -7.15, 0.72, 0.72, 0.06)
+    pixel('ledWhite', die, x, 11.15, -7.19, 0.115, 0.06)
+  }
+  pixelText('ledCyan', 'LUCKY', 0, 8.5, -7.16, 0.15, 0.07)
+  b.box('navy', 0, 6.0, -7.1, 6.4, 1.6, 0.08)
+  pixelText('ledPink', 'CASINO', 0, 6.0, -7.17, 0.17, 0.07)
+  for (const y of [12.62, 9.9, 7.42, 4.9]) b.box('brightGold', 0, y, -7.11, 5.2, 0.07, 0.06)
+  // Marquee bulbs over the canopy (amber and white light in turn).
+  for (let i = 0; i < 9; i++) b.box(i % 2 ? 'ledAmber' : 'ledWhite', -3.2 + i * 0.8, 4.2, -7.14, 0.16, 0.16, 0.08)
+
   // Entrance: gold canopy, double glass doors, brass handles, marble steps.
   b.box('gold', 0, 3.13, -6.98, 5.5, 0.24, 0.4)
   b.box('brightGold', 0, 3.28, -7.14, 4.9, 0.06, 0.12)
@@ -191,15 +299,44 @@ const shell = (b, { floorMat = 'stone', ceilingY = 4.2, baseY = 0, wallHeight = 
   for (const x of [-1.9, 1.9]) b.box('stone', x, 0.5, -6.75, 0.42, 0.95, 0.42)
   for (const x of [-2.7, 2.7]) { b.standing('gold', x, 0.22, -7.2, 0.1, 0.85, 0.1); b.box('gold', x, 1.09, -7.2, 0.18, 0.1, 0.18) }
   b.box('red', 0, 0.96, -7.2, 5.2, 0.035, 0.035)
-  // Wall lanterns, planted urns and neon corner pylons.
-  for (const x of [-5.7, 5.7]) { b.box('gold', x, 2.35, -7.05, 0.28, 0.5, 0.22); b.box('brightGold', x, 2.35, -7.18, 0.19, 0.36, 0.16) }
+  // Wall lanterns on the glazing, planted urns and pavement step lights.
+  for (const x of [-5.7, 5.7]) { b.box('gold', x, 2.35, -6.62, 0.28, 0.5, 0.22); b.box('ledGold', x, 2.35, -6.74, 0.19, 0.36, 0.12) }
   for (const x of [-12.6, 12.6]) { b.standing('stone', x, 0.35, -7.05, 0.58, 0.7, 0.58) }
   for (const x of [-12.6, 12.6]) { b.box('emerald', x, 1.36, -7.06, 0.72, 0.78, 0.72); b.box('navy', x, 1.68, -7.08, 0.95, 0.15, 0.95) }
+  for (const x of [-11, -8, 8, 11]) { b.box('gold', x, 0.08, -6.86, 0.5, 0.16, 0.28); b.box('brightGold', x, 0.22, -6.86, 0.38, 0.035, 0.22) }
+
+  // Roof slab, gold parapet rails and the two lit marquee boards.
   b.box('teal', 0, 16.35, 0, 27.8, 0.34, 13.8)
   for (const x of [-13.1, 13.1]) b.box('gold', x, 17.15, 0, 0.2, 1.4, 13.1)
   for (const z of [-6.5, 6.5]) b.box('gold', 0, 17.15, z, 27.4, 1.4, 0.2)
-  for (const x of [-8.2, 8.2]) for (const y of [5.2, 9.0, 12.8, 15.7]) b.box('brightGold', x, y, 6.95, 0.55, 1.35, 0.16)
-  for (const x of [-11, -8, 8, 11]) { b.box('gold', x, 0.08, -6.52, 0.5, 0.16, 0.28); b.box('brightGold', x, 0.22, -6.52, 0.38, 0.035, 0.22) }
+  const board = (cx) => {
+    b.box('navy', cx, 17.61, -6.82, 8.3, 1.88, 0.14)
+    b.box('gold', cx, 18.53, -6.83, 8.36, 0.08, 0.18)
+    b.box('gold', cx, 16.69, -6.83, 8.36, 0.08, 0.18)
+    for (const dx of [-4.14, 4.14]) b.box('gold', cx + dx, 17.61, -6.83, 0.08, 1.8, 0.18)
+    for (let i = 0; i < 9; i++) {
+      const x = cx - 3.52 + i * 0.88
+      b.box(i % 2 ? 'ledAmber' : 'ledWhite', x, 18.4, -6.92, 0.14, 0.14, 0.07)
+      b.box(i % 2 ? 'ledWhite' : 'ledAmber', x, 16.82, -6.92, 0.14, 0.14, 0.07)
+    }
+  }
+  board(8.55)
+  board(-8.55)
+  pixelText('ledPink', 'CASINO', 8.55, 17.6, -6.93, 0.19, 0.07)
+  pixelText('ledRed', '777', -8.55, 17.6, -6.93, 0.2, 0.07)
+  pixel('ledCyan', suit.spade, -6.2, 17.6, -6.93, 0.115, 0.07)
+  pixel('ledPink', suit.heart, -10.9, 17.6, -6.93, 0.115, 0.07)
+
+  // Blinking LED lines under every storey band and along the roofline.
+  for (const y of [4.17, 8.07, 11.97, 15.88]) {
+    for (const z of [-6.71, 6.71]) b.box('ledCyan', 0, y, z, 26.6, 0.07, 0.07)
+    for (const x of [-13.43, 13.43]) b.box('ledCyan', x, y, 0, 0.07, 0.07, 12.6)
+  }
+  for (const z of [-6.61, 6.61]) b.box('ledCyan', 0, 17.72, z, 26.4, 0.07, 0.06)
+  for (const x of [-13.22, 13.22]) b.box('ledCyan', x, 17.72, 0, 0.06, 0.07, 12.9)
+  // Tall warm LED boxes on the north wall, facing the back street.
+  for (const x of [-8.2, 8.2]) for (const y of [5.2, 9.0, 12.8, 15.3]) b.box('ledGold', x, y, 6.58, 0.55, 1.35, 0.14)
+
   b.build({ floor: 'exterior', rooms: [], roomBounds: [], games: [], front: '-Z', collision: `solid site footprint ${SHELL_W}x${SHELL_D}, entrance south center ${DOOR_W}m` })
 }
 

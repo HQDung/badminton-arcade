@@ -1,12 +1,16 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Scene } from '@babylonjs/core/scene'
 import { describe, expect, it } from 'vitest'
 import { buildCasiloFallback } from './casiloFallback'
+import { CasiloLeds } from './casiloLeds'
+import { casiloLedLevel, stepCasiloLeds } from './casiloLeds.hot'
 import {
   casiloBuildingTopY, casiloCameraCeiling, casiloCentre, casiloDirectory, casiloFloor, casiloFloorFocusY,
-  casiloFloors, casiloGame, casiloGameIds, casiloGames, casiloGamesOnFloor, casiloModelIds, casiloRectContains,
+  casiloFloors, casiloGame, casiloGameIds, casiloGames, casiloGamesOnFloor, casiloLedHex, casiloLedMode, casiloLedNames,
+  casiloModelIds, casiloRectContains,
   casiloRoofY, casiloRoom, casiloRoomAt, casiloRooms, casiloShell, casiloSite, casiloSize, casiloStationWorld,
   casiloStop, casiloWorldPoint, type CasiloGameId, type CasiloModelId, type CasiloRect,
 } from './casiloLayout'
@@ -303,6 +307,110 @@ describe('Casilô procedural fallbacks', () => {
         }
         root.dispose(false, false)
       }
+    } finally {
+      scene.dispose()
+      engine.dispose()
+    }
+  })
+})
+
+type ExteriorCell = { min: number[]; max: number[]; material: string }
+
+describe('Casilô glazed exterior and LED signage', () => {
+  const exterior = () => readSpec('exterior') as {
+    cells: ExteriorCell[]
+    materials: { name: string }[]
+  }
+
+  it('wraps every storey in glass on all four sides instead of a closed box', () => {
+    const cells = exterior().cells
+    const glass = cells.filter((c) => c.material === 'glass' || c.material === 'glassLit' || c.material === 'glassDeep')
+    expect(glass.length).toBeGreaterThan(60)
+    const bands: [number, number][] = [[0.45, 4.19], [4.51, 8.09], [8.41, 11.99], [12.31, 15.89]]
+    for (const [y0, y1] of bands) {
+      const inBand = (c: ExteriorCell) => c.min[1] >= y0 - 1e-6 && c.max[1] <= y1 + 1e-6
+      const sides = {
+        south: glass.filter((c) => inBand(c) && c.max[2] < -6.3),
+        north: glass.filter((c) => inBand(c) && c.min[2] > 6.3),
+        west: glass.filter((c) => inBand(c) && c.max[0] < -13.0),
+        east: glass.filter((c) => inBand(c) && c.min[0] > 13.0),
+      }
+      const widths = { south: 17.3, north: 25.7, west: 12.1, east: 12.1 }
+      for (const side of ['south', 'north', 'west', 'east'] as const) {
+        const panes = sides[side]
+        expect(panes.length, `${side} storey ${y0}`).toBeGreaterThanOrEqual(4)
+        const area = panes.reduce((sum, c) => sum + ((side === 'south' || side === 'north'
+          ? c.max[0] - c.min[0] : c.max[2] - c.min[2]) * (c.max[1] - c.min[1])), 0)
+        // Most of each facade is glass curtain wall, not masonry.
+        expect(area / (widths[side] * (y1 - y0)), `${side} ${y0}`).toBeGreaterThan(0.65)
+      }
+    }
+    // The old closed masonry block (a single navy/teal box filling the shell) is gone.
+    const closed = cells.filter((c) => (c.material === 'navy' || c.material === 'teal')
+      && c.max[0] - c.min[0] > 12 && c.max[2] - c.min[2] > 9 && c.max[1] - c.min[1] > 8)
+    expect(closed).toEqual([])
+  })
+
+  it('adds blinking LED trim, marquee bulbs and poker signage in LED finishes', () => {
+    const spec = exterior()
+    const names = spec.materials.map((m) => m.name)
+    for (const led of casiloLedNames) {
+      expect(names, led).toContain(led)
+      expect(spec.cells.some((c) => c.material === led), led).toBe(true)
+    }
+    const leds = spec.cells.filter((c) => (casiloLedNames as readonly string[]).includes(c.material))
+    for (const side of ['south', 'north', 'east', 'west'] as const) {
+      expect(leds.some((c) => side === 'south' ? c.max[2] < -6.5
+        : side === 'north' ? c.min[2] > 6.5
+          : side === 'west' ? c.max[0] < -13.0 : c.min[0] > 13.0), side).toBe(true)
+    }
+    // Poker signage sits proud of the south pylon and roof boards: card suits,
+    // jackpot 7s, LUCKY, CASINO and dice in several LED colours.
+    const front = leds.filter((c) => c.max[2] < -6.85 && c.max[1] > 4 && c.max[1] < 18.7)
+    expect(front.length).toBeGreaterThan(80)
+    for (const led of ['ledPink', 'ledRed', 'ledCyan', 'ledGreen', 'ledAmber'] as const) {
+      expect(front.some((c) => c.material === led), `front ${led}`).toBe(true)
+    }
+  })
+})
+
+describe('Casilô LED animation', () => {
+  it('gives every LED finish its own rhythm and keeps levels within 0..1', () => {
+    expect(casiloLedNames).toHaveLength(7)
+    for (const name of casiloLedNames) {
+      expect(casiloLedHex[name]).toMatch(/^#[0-9a-f]{6}$/)
+      const mode = casiloLedMode(name)
+      expect(mode).toBeGreaterThanOrEqual(0)
+      const samples = [0, 0.11, 0.37, 0.83, 1.51, 3.2].map((s) => casiloLedLevel(mode, s))
+      for (const level of samples) {
+        expect(level).toBeGreaterThanOrEqual(0)
+        expect(level).toBeLessThanOrEqual(1)
+      }
+      expect(Math.max(...samples) - Math.min(...samples), name).toBeGreaterThan(0.2)
+    }
+    expect(casiloLedMode('gold')).toBe(-1)
+  })
+
+  it('collects LED finishes from the fallback and pulses their emissive colour', () => {
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    try {
+      const root = buildCasiloFallback(scene, 'exterior')
+      const leds = new CasiloLeds()
+      leds.collect(root.getChildMeshes())
+      expect(leds.materials.map((m) => m.name).sort()).toEqual(casiloLedNames.map((n) => `casilo-fallback-${n}`).sort())
+      expect(leds.add({ name: 'gold', emissiveColor: new Color3() })).toBe(false)
+      const materials = new Set(root.getChildMeshes().map((m) => m.material?.name))
+      expect(materials.has('casilo-fallback-glassLit')).toBe(true)
+      expect(materials.has('casilo-fallback-glass')).toBe(true)
+      const red = leds.materials.find((m) => m.name === 'casilo-fallback-ledRed')!
+      stepCasiloLeds(leds, 0)
+      expect(red.emissiveColor.r).toBeGreaterThan(0.9)
+      stepCasiloLeds(leds, 0.4)
+      expect(red.emissiveColor.r).toBeLessThan(0.3)
+      leds.motion = false
+      stepCasiloLeds(leds, 0.4)
+      expect(red.emissiveColor.r).toBeCloseTo(1, 3)
     } finally {
       scene.dispose()
       engine.dispose()

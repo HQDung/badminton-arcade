@@ -23,10 +23,12 @@ const floorOfView = (view: CasiloViewId): CasiloFloorId | null =>
 export type CasiloOverlayProps = {
   text: Copy
   initialView?: CasiloViewId
+  /** Reduced motion keeps the exterior LED signs at a steady glow. */
+  reduced?: boolean
   onClose: () => void
 }
 
-export function CasiloOverlay({ text, initialView = 'exterior', onClose }: CasiloOverlayProps) {
+export function CasiloOverlay({ text, initialView = 'exterior', reduced = false, onClose }: CasiloOverlayProps) {
   const copy = text.casilo
   const [view, setView] = useState<CasiloViewId>(initialView)
   const [state, setState] = useState<PreviewState>('loading')
@@ -48,7 +50,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', onClose }: Casil
       if (!active || !canvas.current) return
       preview.current = mountCasiloPreview(canvas.current, (next) => {
         if (active) setState(next)
-      })
+      }, { motion: !reduced })
       setState('loading')
       preview.current.show(viewRef.current)
     }).catch(() => { if (active) setState('unavailable') })

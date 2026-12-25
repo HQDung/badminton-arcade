@@ -3044,7 +3044,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     )}
     {casiloOpen && (
       <LazyChunk load={loadCasiloOverlay} text={text} onDismiss={closeCasilo}>
-        {(Casilo) => <Casilo text={text} onClose={closeCasilo} />}
+        {(Casilo) => <Casilo text={text} reduced={reduced} onClose={closeCasilo} />}
       </LazyChunk>
     )}
     {arcade && (

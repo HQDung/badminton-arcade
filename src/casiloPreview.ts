@@ -17,6 +17,7 @@ import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder'
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { buildCasiloFallback } from './casiloFallback'
+import { CasiloLeds } from './casiloLeds'
 import {
   casiloFloor, casiloGame, casiloGameIds,
   type CasiloFloorId, type CasiloGameId, type CasiloModelId,
@@ -68,8 +69,11 @@ function placeContainer(container: AssetContainer, id: CasiloModelId) {
   }
 }
 
-export function mountCasiloPreview(canvas: HTMLCanvasElement, onState: (state: CasiloPreviewState) => void): CasiloPreview {
+export type CasiloPreviewOptions = { motion?: boolean }
+
+export function mountCasiloPreview(canvas: HTMLCanvasElement, onState: (state: CasiloPreviewState) => void, options: CasiloPreviewOptions = {}): CasiloPreview {
   if (!Engine.isSupported) throw new Error('WebGL unavailable')
+  const motion = options.motion !== false
   const engine = new Engine(canvas, true, { alpha: false, stencil: false, preserveDrawingBuffer: false }, false)
   try {
     const scene = new Scene(engine)
@@ -107,6 +111,8 @@ export function mountCasiloPreview(canvas: HTMLCanvasElement, onState: (state: C
     const pending = new Map<CasiloModelId, Promise<AssetContainer | null>>()
     const failed = new Set<CasiloModelId>()
     let fallbacks = new Map<CasiloModelId, TransformNode>()
+    let leds = new CasiloLeds()
+    leds.motion = motion
     let activeView: CasiloViewId = 'exterior'
     let token = 0
     let disposed = false
@@ -169,11 +175,14 @@ export function mountCasiloPreview(canvas: HTMLCanvasElement, onState: (state: C
       applyCamera(view)
       for (const container of containers.values()) setEnabled(container, false)
       clearFallbacks()
+      leds = new CasiloLeds()
+      leds.motion = motion
       const models = casiloViewModels(view)
       for (const id of models) {
         const fallback = buildCasiloFallback(scene, id)
         placeFallback(fallback, id)
         fallbacks.set(id, fallback)
+        leds.collect(fallback.getChildMeshes())
       }
       onState('loading')
       void Promise.all(models.map((id) => ensureContainer(id))).then(() => {
@@ -185,6 +194,7 @@ export function mountCasiloPreview(canvas: HTMLCanvasElement, onState: (state: C
           if (container) {
             placeContainer(container, id)
             setEnabled(container, true)
+            leds.collect(container.meshes)
             fallback?.setEnabled(false)
           } else {
             missing = true
@@ -197,7 +207,7 @@ export function mountCasiloPreview(canvas: HTMLCanvasElement, onState: (state: C
 
     const resize = new ResizeObserver(() => engine.resize())
     resize.observe(canvas)
-    engine.runRenderLoop(() => renderCasiloPreview(scene))
+    engine.runRenderLoop(() => renderCasiloPreview(scene, leds, performance.now() * 0.001))
     applyCamera(activeView)
 
     return {

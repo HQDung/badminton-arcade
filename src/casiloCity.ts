@@ -9,6 +9,8 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { buildCasiloFallback } from './casiloFallback'
 import { casiloBuildingTopY, casiloCentre, casiloSite } from './casiloLayout'
+import { CasiloLeds } from './casiloLeds'
+import { stepCasiloLeds } from './casiloLeds.hot'
 import { casiloModelUrls } from './casiloModels'
 import { loadGlb } from './loadGlb'
 import { adoptThings, refreshThings } from './seeThrough'
@@ -36,6 +38,11 @@ export function makeCasiloCity(scene: Scene, url = casiloModelUrls.exterior): Ca
     mesh.receiveShadows = true
   }
   adoptThings(scene, meshes, casiloThings)
+  const leds = new CasiloLeds()
+  leds.collect(meshes)
+
+  // Blinking LED trim and signage on the exterior, refreshed each frame.
+  const ledObserver = scene.onBeforeRenderObservable.add(() => stepCasiloLeds(leds, performance.now() * 0.001))
 
   // A warm marquee light over the south entrance so the door reads at dusk.
   const light = new PointLight('casilo entrance light', new Vector3(casiloCentre.x, 4.4, casiloSite.z0 - 1.3), scene)
@@ -59,6 +66,8 @@ export function makeCasiloCity(scene: Scene, url = casiloModelUrls.exterior): Ca
       mesh.receiveShadows = true
     }
     adoptThings(scene, loaded, casiloThings)
+    leds.collect(loaded)
+    stepCasiloLeds(leds, performance.now() * 0.001)
     refreshThings(scene)
     fallback.setEnabled(false)
   }).catch((error) => {
@@ -68,9 +77,14 @@ export function makeCasiloCity(scene: Scene, url = casiloModelUrls.exterior): Ca
   return {
     root,
     setEnabled(enabled) { root.setEnabled(enabled) },
-    setLite(lite) { light.setEnabled(!lite) },
+    setLite(lite) {
+      light.setEnabled(!lite)
+      leds.motion = !lite
+      if (lite) stepCasiloLeds(leds, 0)
+    },
     dispose() {
       disposed = true
+      scene.onBeforeRenderObservable.remove(ledObserver)
       light.dispose()
       glbRoot?.dispose(false, true)
       fallback.dispose(false, true)

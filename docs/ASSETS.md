@@ -256,15 +256,15 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 
 ### Casilô — mô hình Forma 3D và bảng tầng
 
-Casilô là công trình gốc của Badminton Arcade, dựng bằng Forma 3D ngày 25/12/2026; không dùng nguồn hay giấy phép bên ngoài. Mô hình đang chờ chủ dự án duyệt. Mô hình gồm 16 tệp: mặt ngoài, sảnh, ba tầng trên và 11 khu vực trò chơi được bày đầy đủ (Xì dách, Hold’em đầu người, Tiến lên, cờ vua, Cờ tướng, bowling mười pin thu gọn, bi-a 8 bi, phi tiêu 501, domino, bi-a ô bàn, khúc côn cầu hơi). Mọi khu vực chỉ hiển thị **Coming soon / Sắp ra mắt**, không có nút mở phiên chơi.
+Casilô là công trình gốc của Badminton Arcade, dựng bằng Forma 3D ngày 25/12/2026; không dùng nguồn hay giấy phép bên ngoài. Mô hình mặt ngoài đã được chủ dự án góp ý và chỉnh lại theo phong cách khu trò chơi cờ bạc mở: toà nhà bốn tầng ốp tường kính trên cả bốn mặt (khung vàng, mullion, cột trụ góc), đèn LED nhấp nháy chạy dọc các tầng, dọc tháp biển hiệu và mái, cùng biển hiệu cờ bạc bằng chữ LED điểm ảnh và ký hiệu: `CASILÔ`, bốn chất bài ♠ ♥ ♦ ♣, `777` kèm xúc xắc, `LUCKY`, `CASINO`. Mô hình vẫn đang chờ chủ dự án duyệt lần cuối. Mô hình gồm 16 tệp: mặt ngoài, sảnh, ba tầng trên và 11 khu vực trò chơi được bày đầy đủ (Xì dách, Hold’em đầu người, Tiến lên, cờ vua, Cờ tướng, bowling mười pin thu gọn, bi-a 8 bi, phi tiêu 501, domino, bi-a ô bàn, khúc côn cầu hơi). Mọi khu vực chỉ hiển thị **Coming soon / Sắp ra mắt**, không có nút mở phiên chơi.
 
 - Nguồn hình học dùng chung: `src/casiloLayout.ts` (mặt bằng 28 × 14 m = 392 m², bốn tầng cao lần lượt `0`, `4.5`, `8.4`, `12.3 m`, trần `4.2 / 3.6 / 3.6 / 3.6 m`, 11 trạm trò chơi, toạ độ đặt prop, yaw, vùng va chạm và điểm đứng xem).
-- `.forma` gốc trong `src/assets/casilo/forma/`, spec JSON `src/assets/casilo/<tên>.json`, GLB `src/assets/casilo/<tên>.glb`. Hệ mét, trục +Y lên, mặt tiền quay −Z (phía nam); thân nhà cục bộ trong `x −14..14`, `z −7..7`, mái kết thúc ở cao độ `16.06 m`, đỉnh tháp biển hiệu `18.7 m`. Cửa vào rộng 3.2 m, cao 2.8 m. Các tệp không có texture; vật liệu có tên riêng và màu trong spec.
+- `.forma` gốc trong `src/assets/casilo/forma/`, spec JSON `src/assets/casilo/<tên>.json`, GLB `src/assets/casilo/<tên>.glb`. Hệ mét, trục +Y lên, mặt tiền quay −Z (phía nam); thân nhà cục bộ trong `x −14..14`, `z −7..7`, mái kết thúc ở cao độ `16.06 m`, đỉnh tháp biển hiệu `18.7 m`. Cửa vào rộng 3.2 m, cao 2.8 m. Các tệp không có texture; vật liệu có tên riêng và màu trong spec. Bảy vật liệu LED (`ledGold`, `ledAmber`, `ledWhite`, `ledPink`, `ledCyan`, `ledRed`, `ledGreen`) được khai báo cùng màu trong `src/casiloLayout.ts`; `src/casiloLeds.ts` gom các vật liệu LED từ GLB hoặc bản dự phòng và `src/casiloLeds.hot.ts` nhấp nháy màu emissive từng khung hình (không cấp phát; chế độ giảm chuyển động giữ đèn sáng đều).
 - `node scripts/make-casilo-forma.mjs` sinh lại cả 16 `.forma`, spec và GLB bằng `npx --yes forma-3d@0.4.2 eval --strict --out` rồi đóng gói bằng `python3 scripts/pack-forma-stall.py`. `node scripts/verify-forma-models.mjs` kiểm tra vật liệu, số tam giác, biên, pháp tuyến và nạp NullEngine từng GLB.
 
 | Tên | GLB (byte) | Tam giác | Khối |
 | --- | ---: | ---: | ---: |
-| `exterior` | 340.048 | 6.406 | 157 |
+| `exterior` | 999.152 | 17.560 | 904 |
 | `lobby` | 323.204 | 5.826 | 232 |
 | `floor-1` | 131.956 | 2.318 | 92 |
 | `floor-2` | 126.496 | 2.152 | 92 |
@@ -281,7 +281,7 @@ Casilô là công trình gốc của Badminton Arcade, dựng bằng Forma 3D ng
 | `carrom` | 45.656 | 722 | 40 |
 | `air-hockey` | 55.072 | 936 | 31 |
 
-Tổng GLB: 2.388.860 byte, 43.268 tam giác; đo và kiểm tra ngày 25/12/2026.
+Tổng GLB: 3.047.964 byte, 54.422 tam giác; đo và kiểm tra ngày 26/12/2026.
 
 - Trình xem trong game: `src/casiloPreview.ts` (cảnh Babylon, camera orbit, cắt riêng trần của tầng đang xem) + `src/casiloPreview.hot.ts` (chỉ gọi `scene.render()`, không cấp phát), `src/casiloView.ts` (góc camera và danh sách model), `src/casiloModels.ts` (URL GLB), `src/CasiloOverlay.tsx` + `src/casiloViewer.css` (hộp thoại bảng tầng, điều khiển xoay/zoom, nhãn EN/VI), mở từ tab Phố của Menu.
 - Sơ đồ lối vào và chuyển tầng nằm cùng gói model: `src/assets/casilo/floor-transition.svg` (cửa nam → Sảnh Mơ → bảng tầng/thang máy → ba tầng trên, 11 phòng).
