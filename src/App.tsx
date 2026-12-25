@@ -43,18 +43,51 @@ import {
   stampIds, stampsComplete, stampsStorageKey, walletDelta,
   type OnboardStep, type Owned, type PhoChoice, type QuestState, type QuestStepId, type ShopItem, type StampBook, type StampId, type Wallet, xuStorageKey,
 } from './cityGame'
-import { formatRaceClock, grandPrixBestKey, parseBestTime, racePlacementPayout, raceRecorded, raceStickControls, serializeBestTime, type GrandPrixBest } from './grandPrix'
-import { neonModeFromQuery, trialCupIndexFromQuery } from './raceNeonTrack'
-import type { RaceHudState } from './RaceHud'
-import type { RaceResult } from './city'
 import {
-  buyChairPart, checkDailyChallenge, createCupStandings, cupOverallPlace, dailyChallengeFor,
-  FESTIVAL_CUP_RACES, GP_DAILY_KEY, GP_GHOST_KEY, GP_PARTS_KEY, GP_PREFS_KEY, GP_PROGRESS_KEY,
-  isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun, parseRacePrefs, parseRaceProgress,
-  recordCupRace, recordCupWin, serializeChairParts, serializeDailyState, serializeGhostRun,
-  serializeRacePrefs, serializeRaceProgress, toggleChairPart,
-  type ChairPartId, type CupStandings, type RaceMode, type RacePrefs,
-} from './raceModes'
+  FESTIVAL_CUP_RACES,
+  GP_DAILY_KEY,
+  GP_GHOST_KEY,
+  GP_PARTS_KEY,
+  GP_PREFS_KEY,
+  GP_PROGRESS_KEY,
+  buyChairPart,
+  checkDailyChallenge,
+  createCupStandings,
+  cupOverallPlace,
+  dailyChallengeFor,
+  formatRaceClock,
+  grandPrixBestKey,
+  isRaceExtraKey,
+  loadRaceEntrySheet,
+  loadRaceHud,
+  neonModeFromQuery,
+  parseBestTime,
+  parseChairParts,
+  parseDailyState,
+  parseGhostRun,
+  parseRacePrefs,
+  parseRaceProgress,
+  racePlacementPayout,
+  raceRecorded,
+  raceStickControls,
+  recordCupRace,
+  recordCupWin,
+  serializeBestTime,
+  serializeChairParts,
+  serializeDailyState,
+  serializeGhostRun,
+  serializeRacePrefs,
+  serializeRaceProgress,
+  toggleChairPart,
+  trialCupIndexFromQuery,
+  type ChairPartId,
+  type CupStandings,
+  type GrandPrixBest,
+  type RaceHudState,
+  type RaceMode,
+  type RacePrefs,
+} from './games/wheelchair-race'
+import type { RaceResult } from './city'
 import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
 import { pvpCountdownLabel } from './multiplayer/pvpScene'
@@ -238,8 +271,6 @@ const loadMenuSheet = () => import('./MenuSheet').then((module) => ({ default: m
 const loadStampsSheet = () => import('./StampsSheet').then((module) => ({ default: module.StampsSheet }))
 const loadCharacterStudio = () => import('./CharacterStudio').then((module) => ({ default: module.CharacterStudio }))
 const loadGtaWheel = () => import('./GtaWheelOverlay').then((module) => ({ default: module.GtaWheel }))
-const loadRaceHud = () => import('./RaceHud').then((module) => ({ default: module.RaceHud }))
-const loadRaceEntrySheet = () => import('./RaceEntrySheet').then((module) => ({ default: module.RaceEntrySheet }))
 
 let screensWarmed = false
 // Called once the player can move: warm the tapped panels during the first idle

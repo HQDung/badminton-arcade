@@ -1,4 +1,4 @@
-import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './raceView.hot'
+import { bubbleInterval, racerRigPose, rockGuide, sampleRacerRig } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -20,7 +20,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { blockPattern, patternIndex, type BlockPattern } from './blockStyle'
-import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
+import { clearRaceFx, emitFinishConfetti, emitPickup, raceFxColors, raceFxMatrices, raceFxOrigin, stepRaceFx } from './games/wheelchair-race/rendering/fx/raceFx.hot'
 import { gymSign } from './gym'
 import { cemeteryGloom, cemeteryMistAlpha, cemeteryShroudAlpha } from './cemetery'
 import { makeCemeteryVeil } from './cemeteryVeil'
@@ -31,8 +31,8 @@ import {
   ARENA, BEACH_RAMP, SEABED_RECT, SEABED_TOP, approachYaw, beachRampY, countdownSeconds, createRaceClock,
   driftLat, grandPrixPath, shiftRaceClock, pitchAt, pointAt, rockBlocks, rockObstacles, rollAt, SEA_Y,
   seaSurfaceAlpha, sectorAt, slopeFactor, startBeaconOffset, streetHalfWidth, trackLength, turnDelta, validateTrackPath,
-} from './grandPrix'
-import type { TrackSample } from './grandPrix'
+} from './games/wheelchair-race/track/grandPrix'
+import type { TrackSample } from './games/wheelchair-race/track/grandPrix'
 import type { makeGeometry } from './geometry'
 import type { RaceSound } from './audio'
 import type { Appearance } from './characterAppearance'
@@ -45,8 +45,8 @@ import {
   type KartModelTemplates,
   type RacerModelKey,
   type RacerModelTemplates,
-} from './raceModels'
-import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, type RacerLook } from './raceRacerArt'
+} from './games/wheelchair-race/rendering/racers/raceModels'
+import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, type RacerLook } from './games/wheelchair-race/rendering/racers/raceRacerArt'
 import {
   applySteadyHands, BELL_RANGE_M, botDesiredLat, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
   decideBotItemUse, DRAFT_BOOST_MS, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
@@ -56,12 +56,12 @@ import {
   SHUTTLE_WOBBLE_MS, stepCarve, stepDraft, stepEdgeRule, TAILWIND_BOOST_MS, tailwindStrips,
   THERMOS_BOOST_MS, TRICK_BOOST_MS, trickZones, wrappedDist,
   type CarveLevel, type PaceClass, type RaceItemId,
-} from './raceRules'
-import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type CupRaceVariant, type RaceMode } from './raceModes'
-import { inNeonTrial, NEON_TRIAL_BOOST_MS, trialSteer } from './raceNeonTrial'
-import { NEON, neonAccent, neonFx as neonFxForQuality, neonQualityForGovernor, rivalNeon, type NeonQuality } from './raceNeon'
-import { createNeonTrackLayer, type NeonTrackLayer } from './raceNeonTrackLayer'
-import { pushTrailSample } from './raceTrails.hot'
+} from './games/wheelchair-race/gameplay/raceRules'
+import { GHOST_INTERVAL_SEC, sampleGhostAt, type ChairPartId, type CupRaceVariant, type RaceMode } from './games/wheelchair-race/modes/raceModes'
+import { inNeonTrial, NEON_TRIAL_BOOST_MS, trialSteer } from './games/wheelchair-race/gameplay/raceNeonTrial'
+import { NEON, neonAccent, neonFx as neonFxForQuality, neonQualityForGovernor, rivalNeon, type NeonQuality } from './games/wheelchair-race/rendering/neon/raceNeon'
+import { createNeonTrackLayer, type NeonTrackLayer } from './games/wheelchair-race/rendering/neon/raceNeonTrackLayer'
+import { pushTrailSample } from './games/wheelchair-race/rendering/fx/raceTrails.hot'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,

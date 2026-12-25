@@ -1,7 +1,7 @@
 // Wheelchair Race — Neon Circuit: palette, glow strengths and the
 // low/medium/high neon feature table. Pure data and math, no Babylon or DOM
 // imports, so the concept viewer, the race and the tests all read one source.
-import type { CupRaceVariant } from './raceModes'
+import type { CupRaceVariant } from '../../modes/raceModes'
 
 export type NeonColor = { id: string; name: string; hex: string; role: string }
 

@@ -6,7 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import type { Scene } from '@babylonjs/core/scene'
-import type { Appearance } from './characterAppearance'
+import type { Appearance } from '../../../../characterAppearance'
 import type { RacerModelKey } from './raceModels'
 
 export type HeadgearKey = Extract<

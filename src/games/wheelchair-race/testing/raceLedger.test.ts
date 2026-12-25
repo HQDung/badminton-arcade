@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
-import { createWallet, earn } from './cityGame'
-import { makeCity } from './city'
-import { makeGeometry } from './geometry'
-import { pointAt, racePlacementPayout, racePrize, rollAt } from './grandPrix'
+import { createWallet, earn } from '../../../cityGame'
+import { makeCity } from '../../../city'
+import { makeGeometry } from '../../../geometry'
+import { pointAt, racePlacementPayout, racePrize, rollAt } from '../track/grandPrix'
 
 describe('Grand Prix wallet ledger (K0)', () => {
   it('pays placement prize only once on finish and zero when aborted or 0s', () => {

@@ -1,8 +1,8 @@
-import { GtaRaceRadar } from './GtaRadar'
-import type { Copy } from './i18n'
-import type { CityRaceHudState } from './city'
-import { formatRaceClock } from './grandPrix'
-import type { RaceItemId } from './raceRules'
+import { GtaRaceRadar } from '../../../GtaRadar'
+import type { Copy } from '../../../i18n'
+import type { CityRaceHudState } from '../../../city'
+import { formatRaceClock } from '../track/grandPrix'
+import type { RaceItemId } from '../gameplay/raceRules'
 
 export type RaceHudState = CityRaceHudState
 

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { appearanceKey, colorPalettes, readAppearance } from './characterAppearance'
-import { copyFor, loadCopy, localeLoaded, localeStorageKey, readLocale, type Copy, type Locale } from './i18n'
+import { appearanceKey, colorPalettes, readAppearance } from '../../../../characterAppearance'
+import { copyFor, loadCopy, localeLoaded, localeStorageKey, readLocale, type Copy, type Locale } from '../../../../i18n'
 import { NEON_PALETTE, NEON_VARIANTS, neonAccent, playerNeonColor, type NeonColor, type NeonQuality } from './raceNeon'
-import type { CupRaceVariant } from './raceModes'
+import type { CupRaceVariant } from '../../modes/raceModes'
 import type { ConceptShot, ConceptView } from './neonConceptScene'
 import './neonConcept.css'
 

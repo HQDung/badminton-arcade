@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
-import spec from './assets/race/kart-items.json'
-import racerSpec from './assets/race/kart-racers.json'
+import spec from '../../../../assets/race/kart-items.json'
+import racerSpec from '../../../../assets/race/kart-racers.json'
 import {
   createProceduralRaceModels,
   createProceduralRacerModels,

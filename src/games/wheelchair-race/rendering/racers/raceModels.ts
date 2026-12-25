@@ -10,11 +10,11 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import type { Scene } from '@babylonjs/core/scene'
-import { cells as specCells } from './assets/race/kart-items.json'
-import kartItemsUrl from './assets/race/kart-items.glb?url'
-import { cells as racerSpecCells } from './assets/race/kart-racers.json'
-import kartRacersUrl from './assets/race/kart-racers.glb?url'
-import { loadGlb } from './loadGlb'
+import { cells as specCells } from '../../../../assets/race/kart-items.json'
+import kartItemsUrl from '../../../../assets/race/kart-items.glb?url'
+import { cells as racerSpecCells } from '../../../../assets/race/kart-racers.json'
+import kartRacersUrl from '../../../../assets/race/kart-racers.glb?url'
+import { loadGlb } from '../../../../loadGlb'
 
 export const KART_MODEL_CELLS = [
   'thermos',

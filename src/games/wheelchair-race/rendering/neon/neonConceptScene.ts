@@ -28,7 +28,7 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { ABYSS, DRIFT_TIERS, NEON, NEON_ATMOSPHERES, neonFx, type NeonQuality } from './raceNeon'
-import type { CupRaceVariant } from './raceModes'
+import type { CupRaceVariant } from '../../modes/raceModes'
 
 export type ConceptShot = 'chair' | 'night' | 'boost' | 'abyss'
 

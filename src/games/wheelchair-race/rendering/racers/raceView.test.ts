@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { pointAt, rockBlocks, rockObstacles, trackLength } from './grandPrix'
+import { pointAt, rockBlocks, rockObstacles, trackLength } from '../../track/grandPrix'
 import { aimRaceView, bubbleInterval, raceView, rockGuide } from './raceView.hot'
 
 it('indicates a clear side before and during every rock collision', () => {

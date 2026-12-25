@@ -22,10 +22,10 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import { pointAt, rockObstacles, rollAt, SEA_Y, streetHalfWidth, trackLength } from './grandPrix'
-import type { CupRaceVariant } from './raceModes'
+import { pointAt, rockObstacles, rollAt, SEA_Y, streetHalfWidth, trackLength } from '../../track/grandPrix'
+import type { CupRaceVariant } from '../../modes/raceModes'
 import { DRIFT_TIERS, NEON, type NeonFx, type NeonQuality, neonFx as neonFxFor } from './raceNeon'
-import { tailwindStrips } from './raceRules'
+import { tailwindStrips } from '../../gameplay/raceRules'
 import {
   COLLISION_WAVE_LIFE_MS,
   collisionWaveFade,
@@ -41,7 +41,7 @@ import {
   trailLifeMs,
   trailStateFor,
   type TrailInput,
-} from './raceNeonTrack'
+} from '../../track/raceNeonTrack'
 import {
   pushTrailSample,
   resetTrailSamples,
@@ -50,7 +50,7 @@ import {
   TRAIL_STRIP_VERTS,
   TRAIL_STRIPS,
   writeTrailStrip,
-} from './raceTrails.hot'
+} from '../fx/raceTrails.hot'
 
 // Heights are metres above the track centre plane (the deck top sits at
 // +0.09, the old dashes reach +0.116 and the corner kerbs +0.135, so the neon

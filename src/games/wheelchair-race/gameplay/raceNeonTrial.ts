@@ -1,7 +1,7 @@
 // Wheelchair Race — Neon Circuit, Phase 1 trial: one Lantern Night stretch of
 // the Bình Minh Grand Prix. Pure data and math with no Babylon or DOM imports,
 // so the city build, the trial autopilot and the tests read one definition.
-import { pointAt, rockObstacles, trackLength, turnDelta } from './grandPrix'
+import { pointAt, rockObstacles, trackLength, turnDelta } from '../track/grandPrix'
 
 // The stretch: begins on the climb just past the start gantry and ends on the
 // straight before the jog. It covers the first straight, the two sharp bends

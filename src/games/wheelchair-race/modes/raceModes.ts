@@ -1,7 +1,7 @@
 // Pure Wheelchair Race modes, Festival Cup standings, pace-class unlocks,
 // Time Trial local ghost, Daily Challenge, and Chair Parts Shop.
 // No Babylon or DOM imports.
-import type { PaceClass } from './raceRules'
+import type { PaceClass } from '../gameplay/raceRules'
 
 export type RaceMode = 'quick' | 'cup' | 'timeTrial'
 export type CupRaceVariant = 'dawn' | 'lanternNight' | 'seaBreeze'

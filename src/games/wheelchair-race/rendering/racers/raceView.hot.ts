@@ -1,4 +1,4 @@
-import { grandPrixPath, pointAt, turnDelta } from './grandPrix'
+import { grandPrixPath, pointAt, turnDelta } from '../../track/grandPrix'
 
 const ahead = { x: 0, y: 0, z: 0, yaw: 0 }
 const here = { x: 0, y: 0, z: 0, yaw: 0 }

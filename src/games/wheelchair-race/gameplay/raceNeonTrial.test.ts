@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { trackLength } from './grandPrix'
+import { trackLength } from '../track/grandPrix'
 import {
   NEON_TRIAL_BOOST_MS, NEON_TRIAL_CHEVRON, NEON_TRIAL_END, NEON_TRIAL_START,
   inNeonTrial, neonTrialEdgeDistance, trialCorners, trialRocks, trialSteer, wrapS,

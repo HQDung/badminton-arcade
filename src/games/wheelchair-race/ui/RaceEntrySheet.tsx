@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Sheet } from './Sheet'
-import { CoinIcon } from './icons'
-import type { Copy } from './i18n'
-import { formatRaceClock, type GrandPrixBest } from './grandPrix'
+import { Sheet } from '../../../Sheet'
+import { CoinIcon } from '../../../icons'
+import type { Copy } from '../../../i18n'
+import { formatRaceClock, type GrandPrixBest } from '../track/grandPrix'
 import {
   CHAIR_PARTS,
   FESTIVAL_CUP_RACES,
@@ -15,8 +15,8 @@ import {
   type RaceMode,
   type RacePrefs,
   type RaceProgress,
-} from './raceModes'
-import type { PaceClass } from './raceRules'
+} from '../modes/raceModes'
+import type { PaceClass } from '../gameplay/raceRules'
 
 type RaceEntrySheetProps = {
   open: boolean

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
-import { makeCity } from './city'
-import { makeGeometry } from './geometry'
-import { pointAt, rollAt } from './grandPrix'
+import { makeCity } from '../../../city'
+import { makeGeometry } from '../../../geometry'
+import { pointAt, rollAt } from '../track/grandPrix'
 
 function stubOffscreenCanvas() {
   vi.stubGlobal('OffscreenCanvas', class {

@@ -8,7 +8,7 @@ const root = createRoot(document.getElementById('root')!)
 // Wheelchair Race — Neon Circuit, Phase 0 concept review stage. It is a
 // separate screen so approving or rejecting the concept never touches the game.
 if (new URLSearchParams(location.search).get('neon') === 'concept') {
-  void import('./NeonConcept').then(({ NeonConcept }) => root.render(<NeonConcept />)).catch(() => {
+  void import('./games/wheelchair-race').then(({ loadNeonConcept }) => loadNeonConcept()).then(({ NeonConcept }) => root.render(<NeonConcept />)).catch(() => {
     root.render(<p>3D preview unavailable</p>)
   })
 } else {

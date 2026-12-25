@@ -9,7 +9,7 @@ import {
   trackLength,
   type RockObstacle,
   type TrackPoint,
-} from './grandPrix'
+} from '../track/grandPrix'
 
 export type PaceClass = 'stroll' | 'brisk' | 'express'
 

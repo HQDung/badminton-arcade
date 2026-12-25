@@ -30,7 +30,7 @@ import {
   zoneAt,
   type TrailState,
 } from './raceNeonTrack'
-import { DRIFT_TIERS, NEON_ATMOSPHERES } from './raceNeon'
+import { DRIFT_TIERS, NEON_ATMOSPHERES } from '../rendering/neon/raceNeon'
 
 describe('Neon Circuit whole-track landmarks', () => {
   const lap = trackLength()

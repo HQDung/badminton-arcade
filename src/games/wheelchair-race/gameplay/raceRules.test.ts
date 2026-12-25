@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { grandPrixPath, rockObstacles, streetHalfWidth, trackLength } from './grandPrix'
+import { grandPrixPath, rockObstacles, streetHalfWidth, trackLength } from '../track/grandPrix'
 import {
   applySteadyHands,
   BASE_RACE_SPEED,

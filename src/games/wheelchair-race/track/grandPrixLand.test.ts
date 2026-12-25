@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cityBuildingFootprints, cityBuildings, cityGardenHedges, cityLand, cityNorthLand, cityPlayground, cityProps, citySolids, cityStreet, cityWestLand, houseSolids, type Rect } from './walkmap'
+import { cityBuildingFootprints, cityBuildings, cityGardenHedges, cityLand, cityNorthLand, cityPlayground, cityProps, citySolids, cityStreet, cityWestLand, houseSolids, type Rect } from '../../../walkmap'
 import { grandPrixPath, pointAt, startBeaconOffset, trackLength } from './grandPrix'
 
 // The ribbon must never lie over void. Every ground-level sample of the

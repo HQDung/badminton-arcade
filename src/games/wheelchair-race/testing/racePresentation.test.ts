@@ -1,12 +1,12 @@
 import { expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { Scene } from '@babylonjs/core/scene'
-import { makeGeometry } from './geometry'
-import { makeCity } from './city'
-import { pointAt, rollAt, trackLength } from './grandPrix'
-import { trackSigns } from './raceNeonTrack'
-import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from './raceFx.hot'
-import { pushPose, samplePush } from './raceView.hot'
+import { makeGeometry } from '../../../geometry'
+import { makeCity } from '../../../city'
+import { pointAt, rollAt, trackLength } from '../track/grandPrix'
+import { trackSigns } from '../track/raceNeonTrack'
+import { clearRaceFx, emitPickup, raceFxMatrices, raceFxOrigin, stepRaceFx } from '../rendering/fx/raceFx.hot'
+import { pushPose, samplePush } from '../rendering/racers/raceView.hot'
 
 it('pushes and recovers with fixed arm lengths, resting when stopped or reduced', () => {
   samplePush(0, 0, false, false)

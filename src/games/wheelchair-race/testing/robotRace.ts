@@ -30,8 +30,8 @@ import {
   type RockObstacle,
   type TrackPoint,
   type TrackSample,
-} from './grandPrix'
-import { addFinding, createReport, type RobotReport } from './robot'
+} from '../track/grandPrix'
+import { addFinding, createReport, type RobotReport } from '../../../robot'
 
 // --- Constants the sweep is built on -------------------------------------
 //

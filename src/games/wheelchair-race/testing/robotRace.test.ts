@@ -4,8 +4,8 @@
 // projection. Findings go through the shared harness.
 import { describe, expect, it } from 'vitest'
 import { edgeMeasurements, policyRuns, runRaceRobot } from './robotRace'
-import { expectCleanRobot, reportSummary } from './robot'
-import { grandPrixPath, pointAt, rockBlocks, rockObstacles, sectorAt, sectorCheckpoints, streetHalfWidth, trackLength } from './grandPrix'
+import { expectCleanRobot, reportSummary } from '../../../robot'
+import { grandPrixPath, pointAt, rockBlocks, rockObstacles, sectorAt, sectorCheckpoints, streetHalfWidth, trackLength } from '../track/grandPrix'
 
 // One sweep for the whole file: the run is the expensive part and it is the
 // same robot either way.
