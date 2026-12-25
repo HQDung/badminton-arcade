@@ -1166,7 +1166,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 .city-product-price[data-short="true"] { color: #ff9a8f; }
 .city-npc-line { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: #cfe0d6; }
 .city-bowl { display: grid; justify-items: center; gap: 8px; padding: 10px 0; text-align: center; }
-.city-bowl-art { font-size: 44px; line-height: 1; }
+.city-bowl-art .ui-icon { display: block; width: 64px; height: 64px; }
 .city-bowl strong { font-size: 16px; }
 .city-bowl .city-action-pill { position: static; transform: none; box-shadow: none; }
 .city-toast {
@@ -1198,7 +1198,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   z-index: 5;
   left: 50%;
   bottom: 40%;
-  font-size: 42px;
   animation: city-kite-rise 3.2s ease-out forwards;
   pointer-events: none;
 }
@@ -1207,6 +1206,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   20% { opacity: 1; }
   100% { transform: translate(-50%, -140px) rotate(6deg); opacity: 1; }
 }
+.city-kite .ui-icon { display: block; width: 52px; height: 52px; }
 .arcade[data-reduced="true"] .city-kite { animation: none; }
 .city-talk {
   margin-top: 10px;

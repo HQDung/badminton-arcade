@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import * as build from './buildingShapes'
 import * as graves from './cemeteryShapes'
 import * as club from './clubShapes'
+import { copyFor } from './i18n'
 import * as items from './itemShapes'
 import { fanPieces, personPieces, type Piece } from './peopleShapes'
 import * as wild from './safariShapes'
@@ -79,6 +80,15 @@ describe('the look (docs/LOOK.md)', () => {
     const hard = drawn.filter((file) => /crispEdges|image-rendering:\s*(?:pixelated|crisp-edges)/.test(readFileSync(new URL(file, import.meta.url), 'utf8')))
     expect(hard).toEqual([])
     expect(using(/imageSmoothingEnabled = false/)).toEqual([])
+  })
+
+  it('draws the icons of the city, court and menu HUD, never as font characters', () => {
+    const hud = ['App.tsx', 'cityUi.tsx', 'SafariOverlay.tsx', 'MenuSheet.tsx', 'MusicControls.tsx', 'ClubSession.tsx', 'games/badminton/ui/BadmintonHud.tsx', 'games/badminton/ui/BadmintonResult.tsx', 'games/badminton/ui/CourtPane.tsx']
+    const typed = hud.flatMap((file) => readFileSync(join(root, file), 'utf8').split('\n').filter((line) => !/^\s*(?:\/\/|\*|\{?\/\*)/.test(line))
+      .flatMap((line) => [...line.matchAll(/[\u2039\u203a\u2190-\u21ff\u25a0-\u27bf\u2b00-\u2bff\u{1f300}-\u{1faff}]/gu)].map(([glyph]) => `${file} ${glyph}`)))
+    expect(typed, 'draw it in icons.tsx').toEqual([])
+    const words = Object.values(copyFor).flatMap(({ cue, pvp }) => [...Object.values(cue), ...Object.values(pvp)]).map((text) => typeof text === 'function' ? String((text as (word: string) => string)('left')) : text)
+    expect(words.filter((text) => typeof text === 'string' && /[\u2190-\u21ff\u25a0-\u27bf\u2b00-\u2bff]/.test(text)), 'the HUD draws the arrow or tick beside the words').toEqual([])
   })
 
   it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {

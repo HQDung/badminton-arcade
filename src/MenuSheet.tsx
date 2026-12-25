@@ -5,7 +5,7 @@ import { roomHeading, type RoomKind } from './RoomSheet'
 import { CourtPane, KeySettings, type CourtPaneProps } from './games/badminton/ui/CourtPane'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import { CityAtlas } from './CityAtlas'
-import { StampIcon } from './icons'
+import { StampIcon, StarIcon } from './icons'
 import { questRewardXu, questSteps, stampIds, stampRewardXu, stampsComplete, type QuestState, type StampBook } from './cityGame'
 import type { CityStop, Point } from './walkmap'
 import type { Keys } from './controls'
@@ -115,7 +115,7 @@ export function MenuSheet(p: MenuSheetProps) {
           <span className="gta-pause-xu">{p.xu.toLocaleString()} {'Xu'}</span>
           {p.stampsCount && (
             <span className="gta-pause-stamps" aria-label={text.gta.starsAria(p.stampsCount.earned, p.stampsCount.total)}>
-              ★ {p.stampsCount.earned}/{p.stampsCount.total}
+              <StarIcon /> {p.stampsCount.earned}/{p.stampsCount.total}
             </span>
           )}
         </span>

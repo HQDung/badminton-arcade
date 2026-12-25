@@ -173,6 +173,7 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 ### Icons, maps and canvas pictures
 
 - Draw icons as curves on a small grid (`src/assets/activities.svg`): 3 to 5 flat colours, round line ends, no `crispEdges`, no `image-rendering: pixelated`, `imageSmoothingEnabled` left on.
+- HUD icons are drawn in `src/icons.tsx`, never typed as an emoji or a font character (`★`, `♥`, `›`): those change with each phone's font.
 - City map items come from `scripts/map-items`: matt materials, true shapes, everything inside the round base. Retake all of them together so the light matches.
 - Small art inside a component (islets, palms) is one `<g>` drawn once and moved with `transform`.
 

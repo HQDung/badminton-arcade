@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
+import { CheckIcon, CoinIcon, CloseIcon, GoIcon, MenuIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
@@ -2407,7 +2407,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         <span className="city-action-verb">{label}</span>
         {extra && <span className="city-action-place">{extra}</span>}
       </span>
-      <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
+      <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
     </button>
   )
   let pill: React.ReactNode = null
@@ -2716,7 +2716,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </div>
             {raceRecord?.cupChampion && (
               <p className="race-result-best" role="status">
-                <strong>🏆 {text.race.cupChampion(raceRecord.cupChampion)}</strong>
+                <strong><TrophyIcon /> {text.race.cupChampion(raceRecord.cupChampion)}</strong>
                 {raceRecord.unlockedPace ? ` · ${text.race.unlockedBanner(raceRecord.unlockedPace)}` : ''}
               </p>
             )}

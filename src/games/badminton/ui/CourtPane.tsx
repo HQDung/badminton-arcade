@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { chainGoal, brunoUnlockScore, brunoUnlockStreak } from '../gameplay/rally'
+import { CheckIcon } from '../../../icons'
 import type { Copy } from '../../../i18n'
 import { normalizeRoomCode4, type RoomPhase } from '../../../multiplayer/protocol'
 import { allowed as keyAllowed, defaults as keyDefaults, type Keys } from '../../../controls'
@@ -146,8 +147,8 @@ function RoomBox({ p, me, opponent }: {
             : text.pvp.bothHere}
       </p>
       {pvp.roomState === 'ready' && (
-        <button className="primary" type="button" onClick={p.onToggleReady}>
-          {me?.ready ? text.pvp.readyDone : text.pvp.ready}
+        <button className="primary" type="button" aria-pressed={!!me?.ready} onClick={p.onToggleReady}>
+          {me?.ready ? <>{text.pvp.readyDone} <CheckIcon /></> : text.pvp.ready}
         </button>
       )}
       <div className="mode-actions">
