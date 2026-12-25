@@ -6,6 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { poseDuck } from './character.hot'
 import { color, makeGeometry, vector } from './geometry'
+import { lumpData } from './roundShapes'
 
 type Geometry = ReturnType<typeof makeGeometry>
 
@@ -60,7 +61,7 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
     vector(bagX + 0.12, bagY - 0.07, bagZ * 0.32),
     vector(bagX, bagY - 0.044, bagZ),
   ]
-  const strap = CreateTube('continuous sling strap', { path: Curve3.CreateCatmullRomSpline(path, 3).getPoints(), radius: duck ? 0.025 : 0.022, tessellation: 4 }, scene)
+  const strap = CreateTube('continuous sling strap', { path: Curve3.CreateCatmullRomSpline(path, 3).getPoints(), radius: duck ? 0.025 : 0.022, tessellation: 8 }, scene)
   strap.material = band
   strap.parent = anchor
   const start = vector(bagX - 0.08, bagY + 0.09, bagZ + 0.006)
@@ -73,7 +74,7 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
 
 export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode,
   visitorColors?: readonly [string, string], seed = 0) {
-  const { box, paint } = geometry
+  const { paint, shaped } = geometry
   const root = new TransformNode('duck avatar', scene)
   root.parent = player
   const pivot = (name: string, parent: TransformNode, y: number, z: number) => {
@@ -90,7 +91,7 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
   const parts: Mesh[] = []
   // Bake colour per vertex and merge in joint space before parenting.
   function part(hex: string, x: number, y: number, z: number, w: number, h: number, d: number) {
-    const mesh = box('duck block', x, y, z, w, h, d, material)
+    const mesh = shaped('duck part', x, y, z, lumpData(w, h, d), material)
     const colors = new Float32Array(mesh.getTotalVertices() * 4)
     const tint = color(hex)
     for (let i = 0; i < colors.length; i += 4) {
@@ -165,7 +166,7 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
     poseDuck(rig, distance, moving, bounce, seconds, detail)
   }
   walk(0, false)
-  // The blocks stand in until the sculpted duck arrives, and stay if it never does.
+  // These soft lumps stand in until the sculpted duck arrives, and stay if it never does.
   if (typeof document !== 'undefined') {
     void import('./softDuck').then(({ mountSoftDuck }) => mountSoftDuck(scene, { shell, neck, eyes, feet }, {
       colors: { feathers, cream, orange, ivory, accent, bill: orange, shade: '#ae4d2c', dark: '#2d252e', straw: '#ffd078' },

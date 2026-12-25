@@ -239,6 +239,11 @@ export function roundKind(width: number, height: number, depth: number): 'rod' |
 export const roundBlockData = (kind: 'rod' | 'drum', width: number, height: number, depth: number) =>
   kind === 'rod' ? rodData(width, height, depth) : drumData(width, height, depth)
 
+/** A soft lump that fills a box w by h by d: a body, a head or a bag in a figure made of few parts. */
+export const lumpData = (w: number, h: number, d: number): Shape => {
+  const at = [-0.98, -0.9, -0.7, -0.35, 0, 0.35, 0.7, 0.9, 0.98]
+  return loftData(at.map((t): Ring => { const k = (1 - Math.abs(t) ** 2.8) ** (1 / 2.8); return [0, t * h / 2, 0, k * w / 2, k * d / 2] }), { sides: 18, square: 2.5, smooth: 2, ends: 0.3 })
+}
 type Spot = readonly [number, number]
 // Outlines for `cutData`, all counter-clockwise round the middle.
 export const roundedRect = (w: number, h: number, r: number, turns = 3): Spot[] => {

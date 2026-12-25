@@ -62,8 +62,9 @@ import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffse
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
 import * as club from './clubShapes'
+import * as build from './buildingShapes'
 import { cutIntoCells } from './meshCells'
-import { forTheWorld, placed, ringData } from './roundShapes'
+import { forTheWorld, placed, ringData, roundedRect } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
 import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
@@ -160,7 +161,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
 
   function signFrame(x: number, y: number, z: number, width: number, height: number, depth: number) {
-    block(edge, x, y, z, width, height, depth, addModule('sign', {
+    put([build.panel(edge, roundedRect(width, height, Math.min(width, height) * 0.16, 5), 0, 0, 0, depth)], x, y, z, 0, addModule('sign', {
       position: [x, y, z], scale: [width / 4.52, height / 1.075, depth / 0.12],
     }))
   }
@@ -173,39 +174,36 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     glass.push(box('open glazed door leaf', side * 1.28, 1.30, 18.5, 0.06, 2.6, 1.3, glazing))
     for (const z of [17.88, 19.12]) profile(side * 1.28, 1.30, z, 0.06, 2.6, 0.06, 'y')
     for (const y of [0.035, 2.565]) profile(side * 1.28, y, 18.5, 0.06, 0.07, 1.3, 'z')
-    block('#eac786', side * (doorHalf + 0.06), 1.33, wallZ + 0.30, 0.13, 2.66, 0.09)
+    put([items.bar('#eac786', [[0, 0, 0, 0.075, 0.055], [0, 2.66, 0, 0.075, 0.055]], { sides: 10, square: 4, ends: 0.1 })], side * (doorHalf + 0.06), 0, wallZ + 0.30)
   }
   profile(0, 2.71, wallZ + 0.33, 2.92, 0.14, 0.16, 'x')
   block('#f0d27a', 0, 2.65, wallZ + 0.32, 2.44, 0.035, 0.12, lamps)
   // The canopy has its own posts and front-facing sign.
   const entry = centre(roof)
-  block(edge, entry.x, roofHeight, entry.z, entry.hx * 2, 0.18, entry.hz * 2)
-  block('#eac786', entry.x, roofHeight + 0.12, entry.z, entry.hx * 2 + 0.08, 0.08, entry.hz * 2)
-  block(edge, 0, roofHeight + 0.04, roof.z1, entry.hx * 2 + 0.13, 0.36, 0.22)
+  const [wide, deep] = [entry.hx * 2, entry.hz * 2]
+  put([build.layer(edge, roundedRect(wide, deep, 0.24, 4), 0, 0, 0, 0.18), build.layer('#eac786', roundedRect(wide + 0.1, deep + 0.02, 0.26, 4), 0, 0.12, 0, 0.09)], entry.x, roofHeight, entry.z)
+  put([items.bar(edge, [[-wide / 2 - 0.06, 0, 0, 0.13, 0.19], [wide / 2 + 0.06, 0, 0, 0.13, 0.19]], { sides: 14, square: 3.4, ends: 0.3 })], 0, roofHeight + 0.04, roof.z1)
   signFrame(0, roofHeight + 0.28, roof.z1 + 0.12, 4.18, 0.70, 0.24)
   const sign = gymSign(scene, geometry, 'Neighborhood Badminton Club', '#ffe3a0', 0, roofHeight + 0.28, roof.z1 + 0.25, 3.98, 0.54)
   for (const post of scenery.posts) {
     const { x, z, hx } = centre(post)
-    block(edge, x, roofHeight / 2, z, 0.28, roofHeight, 0.28)
-    block('#d4a47c', x, 0.22, z, 2 * hx, 0.44, 2 * hx)
+    put(build.column(hx * 0.62, roofHeight - 0.08, edge, '#d4a47c'), x, 0, z)
   }
-  for (const z of [20.5, 22.15]) block('#ffe5af', 0, roofHeight - 0.25, z, 2.4, 0.065, 0.08, lamps)
+  for (const z of [20.5, 22.15]) put([items.bar('#ffe5af', [[-1.2, 0, 0, 0.04], [1.2, 0, 0, 0.04]], { sides: 10, ends: 0.8 })], 0, roofHeight - 0.25, z, 0, lamps)
 
   const pavilion = centre(shelter)
-  block(edge, pavilion.x, 3.00, pavilion.z, pavilion.hx * 2, 0.18, pavilion.hz * 2)
-  block(copper, pavilion.x, 3.12, pavilion.z, pavilion.hx * 2 + 0.12, 0.08, pavilion.hz * 2 + 0.12)
+  put([build.layer(edge, roundedRect(pavilion.hx * 2, pavilion.hz * 2, 0.2, 4), 0, 3, 0, 0.18), build.layer(copper, roundedRect(pavilion.hx * 2 + 0.14, pavilion.hz * 2 + 0.14, 0.24, 4), 0, 3.12, 0, 0.09)], pavilion.x, 0, pavilion.z)
   for (const post of scenery.shelterPosts) {
     const { x, z, hx } = centre(post)
-    block(timber, x, 1.5, z, hx * 2, 3, hx * 2)
+    put(build.column(hx * 0.6, 2.94, timber, copper), x, 0, z)
   }
   const records = clubStops.records
   const replay = clubStops.replay
   const recordsBoard = centre(records.bounds)
   const replayBoard = centre(replay.bounds)
-  block(edge, records.x, 1.04, recordsBoard.z, recordsBoard.hx * 2, 1.20, 0.20)
-  block(copper, records.x, 0.27, recordsBoard.z, 1.63, 0.55, 0.38)
-  block(edge, replay.x, 1.67, replayBoard.z, 2.36, 1.31, 0.19)
-  block(timber, replay.x, 0.49, replayBoard.z, 1.95, 0.98, 0.24)
+  // Each board stands on a moulded foot: round corners, a raised rim, worn edges.
+  put([build.panel(edge, roundedRect(recordsBoard.hx * 2, 1.2, 0.14, 5), 0, 1.04, 0, 0.2), items.bar(copper, [[0, 0, 0, 0.86, 0.2], [0, 0.08, 0, 0.86, 0.2], [0, 0.13, 0, 0.8, 0.16], [0, 0.46, 0, 0.78, 0.15], [0, 0.53, 0, 0.83, 0.18]], { sides: 24, square: 8, smooth: 1, ends: 0.05 })], records.x, 0, recordsBoard.z)
+  put([build.panel(edge, roundedRect(2.36, 1.31, 0.14, 5), 0, 1.67, 0, 0.19), items.bar(timber, [[0, 0, 0, 1.02, 0.17], [0, 0.1, 0, 1.02, 0.17], [0, 0.16, 0, 0.94, 0.12], [0, 0.9, 0, 0.92, 0.11], [0, 1.0, 0, 1.0, 0.13]], { sides: 24, square: 8, smooth: 1, ends: 0.05 })], replay.x, 0, replayBoard.z)
   const recordsFace = records.bounds.z1 - 0.15
   signFrame(records.x, 1.21, recordsFace - 0.040, 1.73, 0.65, 0.074)
   const recordsSign = gymSign(scene, geometry, 'Records', '#f5d69c', records.x, 1.21, recordsFace, 1.62, 0.54)
@@ -292,21 +290,24 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const width = hx * 2 + 0.11
     const depth = hz * 2 + 0.11
     const backup = addModule('planter', { position: [x, 0, z], scale: [width, 1, depth] })
-    put([items.bar('#bc7b5b', [[0, 0, 0, hx * 0.94, hz * 0.9], [0, 0.42, 0, hx, hz]], { sides: 28, square: 7, ends: 0.08 }), items.bar('#efbb8c', [[0, 0.38, 0, width / 2, depth / 2], [0, 0.48, 0, width / 2, depth / 2]], { sides: 28, square: 7, ends: 0.3 })], x, 0, z, 0, backup)
-    block('#746349', x, 0.488, z, hx * 1.69, 0.018, hz * 1.72)
+    put([items.bar('#bc7b5b', [[0, 0, 0, hx * 0.94, hz * 0.9], [0, 0.42, 0, hx, hz]], { sides: 28, square: 7, ends: 0.08 }), items.bar('#efbb8c', [[0, 0.38, 0, width / 2, depth / 2], [0, 0.48, 0, width / 2, depth / 2]], { sides: 28, square: 7, ends: 0.05 })], x, 0, z, 0, backup)
+    put([build.layer('#746349', roundedRect(hx * 1.76, hz * 1.76, 0.12), 0, 0.5, 0, 0.05)], x, 0, z)
   }
   for (const bed of scenery.flowerBeds) {
     const { x, z, hx, hz } = centre(bed)
-    block('#b97c60', x, 0.084, z, hx * 2, 0.17, hz * 2)
-    block('#e2ad83', x, 0.17, z, hx * 2, 0.08, hz * 2)
-    block('#65754c', x, 0.213, z, hx * 2 - 0.19, 0.012, hz * 2 - 0.19)
+    put([items.bar('#b97c60', [[0, 0, 0, hx, hz], [0, 0.17, 0, hx * 0.98, hz * 0.98]], { sides: 32, square: 9, ends: 0.03 }), build.layer('#e2ad83', roundedRect(hx * 2 + 0.06, hz * 2 + 0.06, 0.16, 5), 0, 0.17, 0, 0.09)], x, 0, z)
+    // The soil is heaped a little in the middle.
+    put([{ hex: '#65754c', shape: scenes.sheetData((u, v) => [(u - 0.5) * (hx * 2 - 0.2), 0.21 + 0.05 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), (0.5 - v) * (hz * 2 - 0.2)], 10, 4, 0.02) }], x, 0, z)
   }
   // Keep rail and camera boundaries at the same site edge, with a gap for the balcony.
   const railPost = [items.spun(railMetal, [[0, 0], [0.07, 0], [0.065, 0.025], [0.04, 0.05], [0.034, 0.12], [0.032, 0.42], [0.05, 0.47], [0.05, 0.53], [0, 0.53]])]
+  // A low wall of stone: an eased body under a rounded coping, `long` metres along x.
+  const lowWall = (long: number, high: number, deep: number) => [items.bar(railStone, [[-long / 2, high / 2 - 0.03, 0, deep / 2 - 0.03, high / 2 - 0.03], [long / 2, high / 2 - 0.03, 0, deep / 2 - 0.03, high / 2 - 0.03]], { sides: 16, square: 7, ends: 0.04 }),
+    items.bar('#b3a9aa', [[-long / 2 - 0.02, high - 0.04, 0, deep / 2 + 0.015, 0.055], [long / 2 + 0.02, high - 0.04, 0, deep / 2 + 0.015, 0.055]], { sides: 14, square: 3, ends: 0.2 })]
   const sideRail = (x: number, from: number, to: number) => {
     const z = (from + to) / 2
     const depth = to - from
-    block(railStone, x, 0.30, z, 0.35, 0.6, depth)
+    put(lowWall(depth, 0.6, 0.35), x, 0, z, Math.PI / 2)
     profile(x, 1.16, z, 0.115, 0.11, depth, 'z')
     for (let postZ = from + 0.45; postZ < to; postZ += 1.19) {
       put(railPost, x, 0.6, postZ)
@@ -468,7 +469,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     put(club.ropeRail([23.6, 25.2, 26.85, 27.75].map((x) => [x, walkSurfaceY(x, shipMooring.z) - 0.04] as const)), 0, 0, z)
   }
   for (const bz of [27.3, 34.7]) {
-    block(railStone, 19.3 + balconyOffset, 0.32, bz, 5.2, 0.64, 0.30)
+    put(lowWall(5.2, 0.64, 0.3), 19.3 + balconyOffset, 0, bz)
     profile(19.3 + balconyOffset, 1.16, bz, 5.2, 0.11, 0.11, 'x')
     for (let x = 17.4 + balconyOffset; x <= 21.3 + balconyOffset; x += 1.2) put(railPost, x, 0.6, bz)
   }
@@ -509,7 +510,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     block('#fff6dc', shipX, shipDeckY + 0.07, shipZ + offset, 0.04, 0.008, 4.7, fillers, 'plain')
   }
   for (const offset of [-3.07, 3.07]) put([items.spun('#334644', [[0, 0], [0.17, 0], [0.16, 0.04], [0.06, 0.08], [0.05, 0.14], [0.045, 1.52], [0.06, 1.55], [0, 1.58]])], shipX + offset, shipDeckY + 0.02, shipZ)
-  block('#fff6dc', shipX, shipDeckY + 1.55, shipZ, 6.14, 0.055, 0.045)
+  put([items.bar('#fff6dc', [[-3.07, 0, 0, 0.026, 0.032], [0, -0.012, 0, 0.026, 0.032], [3.07, 0, 0, 0.026, 0.032]], { sides: 8, square: 3, smooth: 4 })], shipX, shipDeckY + 1.55, shipZ)
   const shipNetLines: Vector3[][] = []
   for (let i = 0; i <= 28; i++) {
     const x = shipX + (i / 28 - 0.5) * 6.12
@@ -567,19 +568,21 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const side of [-1, 1]) {
     sideRail(side * (stadiumHalfWidth - 0.075), aisleEndZ, stadiumSideStart)
     const x = side * (stadiumHalfWidth + endRailWidth / 2)
-    block(railStone, x, 0.3, aisleEndZ, endRailWidth, 0.6, 0.2)
+    put(lowWall(endRailWidth, 0.6, 0.2), x, 0, aisleEndZ)
     profile(x, 1.16, aisleEndZ, endRailWidth, 0.11, 0.115, 'x')
     for (let postX = stadiumHalfWidth; postX < rightRailX; postX += 1.19) {
       put(railPost, side * postX, 0.6, aisleEndZ)
     }
   }
   const railZ = plaza.z1 - 0.18
-  block(railStone, 0, 0.31, railZ, plot.hx * 2, 0.62, 0.35)
+  put(lowWall(plot.hx * 2, 0.62, 0.35), 0, 0, railZ)
   profile(0, 1.20, railZ, plot.hx * 2, 0.11, 0.11, 'x')
   for (let i = -20; i <= 20; i++) {
     const pier = i % 5 === 0
-    block(pier ? '#b8aeae' : railMetal, i * (plot.hx - 0.35) / 20, pier ? 0.69 : 0.91, railZ,
-      pier ? 0.34 : 0.1, pier ? 1.38 : 0.58, pier ? 0.35 : 0.09)
+    const x = i * (plot.hx - 0.35) / 20
+    // Every fifth post is a stone pier with a ball on its cap.
+    if (pier) put([items.bar('#b8aeae', [[0, 0, 0, 0.2, 0.235], [0, 0.12, 0, 0.2, 0.235], [0, 0.18, 0, 0.17, 0.205], [0, 1.22, 0, 0.16, 0.195], [0, 1.26, 0, 0.205, 0.235], [0, 1.35, 0, 0.205, 0.235]], { sides: 20, square: 6, smooth: 1, ends: 0.05 }), items.spun('#b8aeae', [[0, 1.34], [0.09, 1.34], [0.06, 1.39], [0.1, 1.45], [0.105, 1.51], [0.07, 1.58], [0, 1.6]], 0, 0, 0, 16)], x, 0, railZ)
+    else put(railPost, x, 0.62, railZ)
   }
   const stallParts: Record<StallFallback, Mesh[]> = { juice: [], strings: [], stringMachine: [] }
   let courtyardParts = fillers
@@ -601,8 +604,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Foyer furniture.
   for (const column of scenery.columns) {
     const { x, z } = centre(column)
-    block('#dadad4', x, 0.51, z, 0.52, 1.02, 0.52)
-    block('#eac786', x, 1.04, z, 0.56, 0.14, 0.56)
+    put([items.bar('#dadad4', [[0, 0, 0, 0.27], [0, 0.1, 0, 0.27], [0, 0.17, 0, 0.225], [0, 0.88, 0, 0.21], [0, 0.96, 0, 0.25]], { sides: 24, square: 6, smooth: 1, ends: 0.04 }), build.layer('#eac786', roundedRect(0.56, 0.56, 0.1, 4), 0, 1.03, 0, 0.14)], x, 0, z)
   }
   for (const bench of scenery.benches) {
     const { x, z, hx, hz } = centre(bench)
@@ -621,9 +623,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Outdoor mini voxel badminton practice wall (flush at rear fence x=12.4, z=38.92; zero walkmap obstruction).
   const wallX = 12.4
   const wallBackZ = 38.92
-  block('#2d7d63', wallX, 1.45, wallBackZ, 3.2, 2.9, 0.24)
-  block('#1f4d43', wallX, 2.96, wallBackZ, 3.36, 0.16, 0.30)
-  for (const side of [-1, 1]) block('#1f4d43', wallX + side * 1.64, 1.45, wallBackZ, 0.16, 2.9, 0.30)
+  put([build.panel('#2d7d63', roundedRect(3.24, 2.94, 0.1, 4), 0, 1.47, 0, 0.24)], wallX, 0, wallBackZ)
+  put([items.bar('#1f4d43', [[-1.76, 0, 0, 0.17, 0.1], [1.76, 0, 0, 0.17, 0.1]], { sides: 14, square: 3, ends: 0.4 })], wallX, 2.98, wallBackZ)
+  for (const side of [-1, 1]) put([items.bar('#1f4d43', [[0, 0, 0, 0.13, 0.18], [0, 0.12, 0, 0.13, 0.18], [0, 0.18, 0, 0.09, 0.15], [0, 2.92, 0, 0.09, 0.15]], { sides: 14, square: 4, smooth: 1, ends: 0.05 })], wallX + side * 1.64, 0, wallBackZ)
   // Net-height white service stripe + target square on the practice wall + mini painted court pad.
   block('#f4f9ef', wallX, 1.55, wallBackZ - 0.13, 3.06, 0.055, 0.025)
   block('#ffe27a', wallX, 2.08, wallBackZ - 0.13, 0.72, 0.05, 0.025)
@@ -670,38 +672,13 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // two voxel racket heads with string grids flanking a white voxel shuttlecock.
   // Own batch: the gate has no procedural fallback, so the sign only appears once the GLB is placed.
   const gateSignParts: Mesh[] = []
-  const signBlock = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number, flutter = 0) => {
-    const mesh = tint(box('gate sign block', x, y, z, w, h, d, solid), hex, flutter ? 'plain' : undefined, flutter)
-    gateSignParts.push(mesh)
-    return mesh
-  }
-  const signBeam = (hex: string, from: Vector3, to: Vector3, width: number) => {
-    const mesh = tint(geometry.blockBeam('gate sign beam', from, to, width, solid), hex)
-    gateSignParts.push(mesh)
-    return mesh
-  }
-  for (const zFace of [26.22, 26.98]) {
-    const facing = zFace < 26.6 ? -1 : 1
-    signBlock('#4a3526', 0, 2.95, zFace, 2.4, 0.75, 0.08)
-    const zOut = zFace + facing * 0.055
-    for (const [rx, hex] of [[-0.72, '#d9483b'], [0.72, '#2f9c95']] as const) {
-      // stepped-box oval racket head tilted outward, with a short handle toward the board bottom
-      const head = signBlock(hex, rx, 3.02, zOut, 0.30, 0.36, 0.02)
-      head.rotation.z = -rx * 0.22
-      const headWide = signBlock(hex, rx, 3.02, zOut, 0.38, 0.24, 0.018)
-      headWide.rotation.z = -rx * 0.22
-      for (let gx = -1; gx <= 1; gx++) {
-        const v = signBlock('#f4e7c8', rx + gx * 0.07, 3.02, zOut + facing * 0.006, 0.015, 0.22, 0.02)
-        v.rotation.z = -rx * 0.22
-        const h = signBlock('#f4e7c8', rx, 3.02 + gx * 0.07, zOut + facing * 0.006, 0.22, 0.015, 0.02)
-        h.rotation.z = -rx * 0.22
-      }
-      signBeam('#f4e7c8', vector(rx + rx * 0.1, 2.78, zOut), vector(rx + rx * 0.16, 2.66, zOut), 0.035)
-    }
-    // white voxel shuttlecock in the middle: cork + stepped skirt
-    signBlock('#f6efe2', 0, 2.86, zOut, 0.09, 0.09, 0.02)
-    signBlock('#f6efe2', 0, 2.97, zOut, 0.16, 0.07, 0.02)
-    signBlock('#f6efe2', 0, 3.07, zOut, 0.24, 0.07, 0.02)
+  const signPut = (pieces: readonly Piece[], x: number, y: number, z: number, yaw = 0) => put(pieces, x, y, z, yaw, gateSignParts)
+  for (const side of [-1, 1]) {
+    // A dark board in a round frame: two rackets that lean outward and a shuttle between them.
+    const leaning = (hex: string, x: number) => items.move(club.racketOnEnd(hex), 0, 0, 0, 0, 0.56).map((piece) => ({ hex: piece.hex, shape: placed(piece.shape, x, -0.33, 0.075, [0, 0, -x * 0.42]) }))
+    signPut([build.panel('#4a3526', roundedRect(2.4, 0.75, 0.16, 6), 0, 0, 0, 0.08),
+      items.bar('#6b4a32', [...roundedRect(2.4, 0.75, 0.16, 6), roundedRect(2.4, 0.75, 0.16, 6)[0]].map(([x, y]) => [x, y, 0.03, 0.028]), { sides: 8, ends: 0 }),
+      ...leaning('#d9483b', -0.6), ...leaning('#2f9c95', 0.6), ...items.move(club.shuttleBadge('#f6efe2', '#d9483b'), 0, 0.01, 0.07, 0, 0.66)], 0, 2.95, 26.6 + side * 0.38, side > 0 ? 0 : Math.PI)
   }
 
   // The two strings share the gate batch, so missing gate art never leaves floating flags.
@@ -710,24 +687,19 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const { x, z } = centre(lamp)
     const side = Math.sign(x)
     const gateX = side * 1.25
-    signBlock('#67473b', gateX, 3.38, 26.6, 0.085, 0.85, 0.085)
-    signBlock('#67473b', x, 3.12, z, 0.085, 0.84, 0.085)
-    signBlock('#ffc04c', x, 3.56, z, 0.15, 0.13, 0.15)
-    let anchor = vector(gateX, 3.77, 26.6)
-    for (let i = 1; i <= 9; i++) {
-      const t = i / 9
-      const next = vector(gateX + (x - gateX) * t, 3.77 - 0.27 * t - 1.26 * t * (1 - t), 26.6 + (z - 26.6) * t)
-      signBeam('#67473b', anchor, next, 0.035)
-      // Leave the sightlines to the juice and stringing signs clear.
-      if (i >= 4 && i < 9) {
-        const mid = anchor.add(next).scaleInPlace(0.5)
-        for (let row = 0; row < 3; row++) {
-          const flag = signBlock(pennants[(i + side) % pennants.length], mid.x, mid.y - 0.045 - row * 0.1, mid.z,
-            0.32 - row * 0.1, 0.11, 0.045, (row + 0.5) / 2.5)
-          flag.rotation.y = -Math.atan2(next.z - anchor.z, next.x - anchor.x)
-        }
-      }
-      anchor = next
+    const mast = (h: number) => items.spun('#67473b', [[0, -h / 2], [0.055, -h / 2], [0.05, -h / 2 + 0.05], [0.036, h / 2 - 0.04], [0.05, h / 2], [0, h / 2 + 0.03]], 0, 0, 0, 12)
+    signPut([mast(0.85)], gateX, 3.38, 26.6)
+    signPut([mast(0.84), items.pebble('#ffc04c', 0, 0.46, 0, 0.15, 0.15, 0.15)], x, 3.12, z)
+    const at = (t: number) => vector(gateX + (x - gateX) * t, 3.77 - 0.27 * t - 1.26 * t * (1 - t), 26.6 + (z - 26.6) * t)
+    signPut([items.bar('#67473b', Array.from({ length: 19 }, (_, i) => { const p = at(i / 18); return [p.x, p.y, p.z, 0.018] }), { sides: 7, ends: 0 })], 0, 0, 0)
+    // Leave the sightlines to the juice and stringing signs clear.
+    for (let i = 3; i < 8; i++) {
+      const a = at((i + 0.1) / 9), b = at((i + 0.9) / 9)
+      signPut([{ hex: pennants[(i + 1 + side) % pennants.length], shape: scenes.sheetData((u, v) => { const k = 0.5 + (u - 0.5) * (1 - v * 0.94); return [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - v * 0.34, a.z + (b.z - a.z) * k] }, 6, 6, 0.014) }], 0, 0, 0)
+      // The further below the string, the more it flutters.
+      const flag = gateSignParts[gateSignParts.length - 1], uv2 = flag.getVerticesData(VertexBuffer.UV2Kind)!, points = flag.getVerticesData(VertexBuffer.PositionKind)!, high = Math.max(a.y, b.y)
+      for (let k = 0; k < uv2.length / 2; k++) uv2[k * 2 + 1] = Math.max(0, high - points[k * 3 + 1]) / 0.36
+      flag.setVerticesData(VertexBuffer.UV2Kind, uv2)
     }
   }
 
@@ -769,7 +741,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       put(club.lanternPost(), spot.x, 0, spot.z)
     }
     put(club.lanternFrame(), spot.x, spot.y, spot.z)
-    lanternCores.push(box('walkway lantern core', spot.x, spot.y, spot.z, 0.24, 0.28, 0.24, lanternMaterial))
+    lanternCores.push(geometry.shaped('walkway lantern core', spot.x, spot.y, spot.z, club.lampGlass('#ffd884', 0.135, 0.29)[0].shape, lanternMaterial))
   }
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
   lanternMesh.name = 'walkway lantern cores'
@@ -867,9 +839,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   })
 
   dressCoast(
-    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, fillers, 'plain'),
-    (hex, x, y, z, w, h, d) => block(hex, x, y, z, w, h, d, lamps, 'plain'),
     (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw),
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw, lamps),
   )
   const gateSignMesh = merge(gateSignParts, solid)
   gateSignMesh.name = 'gate sign'
@@ -974,8 +945,6 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     mesh.isPickable = false
     return mesh
   }
-  const vBox = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-    box('voxel foliage', x, y, z, w, h, d, solid)
   // One mesh of real shapes; `flutter` marks the parts the wind or a wing beat moves.
   const pieced = (name: string, still: readonly Piece[], moving: readonly Piece[] = [], flutter = 0) => {
     const parts = [geometry.item(name, still, 0, 0, 0, solid)]
@@ -1013,17 +982,12 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
       x: tree.x, z: tree.z, scale: [tree.size, tree.size * (0.92 + (i % 3) * 0.06), tree.size], turn: i * 1.7 }))
     rendered.push(place(shapes[kind], trees))
   }
-  const flowerPart = (x: number, y: number, z: number, w: number, h: number, d: number) =>
-    box('garden plant', x, y, z, w, h, d, solid)
   const blooms = ['#fff1bd', '#f6a089', '#c6a4e6']
   const flowerMeshes: Mesh[] = []
   for (const [color, hex] of blooms.entries()) {
-    const flowers = shape('flower clump', [
-      [flowerPart(0, 0.035, 0, 0.51, 0.13, 0.36), '#657f45'],
-      [flowerPart(0.10, 0.08, 0, 0.29, 0.15, 0.26), '#91a94f'],
-      [flowerPart(-0.06, 0.185, 0, 0.29, 0.1, 0.101), hex],
-      [flowerPart(-0.06, 0.185, 0, 0.101, 0.1, 0.28), hex],
-      [flowerPart(-0.06, 0.235, 0, 0.091, 0.057, 0.091), '#e5a341'],
+    const flowers = pieced('flower clump', [
+      ...[[0, 0.05, 0, 0.5, 0.17, 0.38], [0.12, 0.09, 0.05, 0.3, 0.18, 0.27], [-0.14, 0.08, -0.05, 0.26, 0.17, 0.25]].map(([x, y, z, w, h, d], i) => items.pebble(i ? '#91a94f' : '#657f45', x, y, z, w, h, d, [0, i, 0], 9)),
+      ...scenes.flower(hex, 0.2, '#e5a341', -0.06, 0.02, 2), ...scenes.flower(hex, 0.16, '#e5a341', 0.13, -0.07, 1.6), ...scenes.flower(hex, 0.15, '#e5a341', 0.05, 0.13, 1.5),
     ])
     const clumps = scenery.flowerBeds.flatMap((bed, index) => {
       const { x, z, hx, hz } = centre(bed)

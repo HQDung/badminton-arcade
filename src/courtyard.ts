@@ -7,10 +7,11 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { gymSign } from './gym'
 import { vector, type makeGeometry } from './geometry'
-import { placed } from './roundShapes'
+import { placed, roundedRect } from './roundShapes'
+import * as build from './buildingShapes'
 import * as items from './itemShapes'
 import type { Piece } from './peopleShapes'
-import { headland, villageHouse } from './clubShapes'
+import { awning, headland, villageHouse } from './clubShapes'
 import { bicycle, hipRoof, orangeHalf, spool } from './sceneryShapes'
 import { scenery, stalls } from './walkmap'
 import { anchors as juiceAnchors } from './assets/club/juice-stand.json'
@@ -48,23 +49,13 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const juice = stalls.juice
   const jz = juice.counterZ
   selectFallback('juice')
-  block(wood, juice.x, 0.48, jz, 2.26, 0.96, 0.98)
   const [topX, topY, topZ] = juiceAnchors.fallbackCounterTop
-  const counterThickness = 0.095
-  block(cream, juice.x + topX, topY - counterThickness / 2, jz + topZ, 2.44, counterThickness, 1.07)
-  for (let i = -5; i <= 5; i++) block(i % 2 ? '#bf8b5e' : '#d39565', juice.x + i * 0.198,
-    0.54, jz + 0.501, 0.185, 0.73, 0.04)
+  put(build.counter(2.3, topY, 0.98, wood, cream), juice.x + topX, 0, jz + topZ)
   for (const offset of [-1.12, 1.12]) {
-    block(trim, juice.x + offset, 1.7, jz - 0.45, 0.09, 3.3, 0.09)
-    block(trim, juice.x + offset, 1.41, jz + 0.48, 0.074, 2.83, 0.08)
+    put([items.spun(trim, [[0, 0], [0.09, 0], [0.085, 0.05], [0.05, 0.1], [0.042, 3.0], [0, 3.02]], 0, 0, 0, 12)], juice.x + offset, 0, jz - 0.45)
+    put([items.spun(trim, [[0, 0], [0.08, 0], [0.075, 0.05], [0.045, 0.1], [0.038, 2.68], [0, 2.7]], 0, 0, 0, 12)], juice.x + offset, 0, jz + 0.48)
   }
-  for (let i = 0; i < 8; i++) {
-    const x = juice.x + (i - 3.5) * 0.32
-    const hex = i % 2 ? cream : clay
-    block(hex, x, 2.94, jz, 0.319, 0.06, 1.45).rotation.x = 0.28
-    block(hex, x, 2.68, jz + 0.71, 0.319, 0.19, 0.05)
-    block(hex, x, 2.575, jz + 0.71, 0.26, 0.09, 0.055)
-  }
+  put(awning(2.6, 3.16, -0.72, 1.45, 0.42, [clay, cream], 9, 0.2), juice.x, 0, jz)
   const [headerX, headerY, headerZ] = juiceAnchors.header
   sign('JUICE', '#ffedb3', juice.x + headerX, headerY, jz + headerZ, 1.36, 0.38)
   selectFallback()
@@ -72,15 +63,14 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const [sliceX, sliceY, sliceZ] = juiceAnchors.orangeSlice
   put(orangeHalf(), juice.x + sliceX, sliceY, jz + sliceZ)
   selectFallback('juice')
-  block('#5eb0ad', juice.x - 0.63, 1.16, jz - 0.06, 0.71, 0.31, 0.51)
-  block('#d1e6de', juice.x - 0.63, 1.329, jz - 0.06, 0.77, 0.055, 0.55)
-  block(cream, juice.x - 0.63, 1.24, jz + 0.214, 0.25, 0.036, 0.035)
+  // The ice chest: a round-cornered tub, a lid that overlaps it and a pull.
+  put([items.bar('#5eb0ad', [[0, 0, 0, 0.33, 0.23], [0, 0.3, 0, 0.36, 0.26]], { sides: 24, square: 6, ends: 0.06 }), items.bar('#d1e6de', [[0, 0.29, 0, 0.385, 0.28], [0, 0.34, 0, 0.385, 0.28], [0, 0.37, 0, 0.35, 0.25]], { sides: 24, square: 6, ends: 0.1 }), items.bar(cream, [[-0.12, 0.24, 0.25, 0.018], [-0.09, 0.24, 0.29, 0.018], [0.09, 0.24, 0.29, 0.018], [0.12, 0.24, 0.25, 0.018]], { sides: 8, smooth: 2 })], juice.x - 0.63, 1.03, jz - 0.06)
   for (const [i, hex] of ['#edaa42', '#d3714e', '#96b764', '#f5bb54'].entries()) {
     const x = juice.x + 0.05 + i * 0.225
     const z = jz + (i % 2 ? 0.22 : 0.15)
     put(items.bottle(0.068, 0.38, hex, '#fff0cb', trim), x, 1.05, z)
   }
-  block(wood, juice.x + 0.87, 1.074, jz + 0.31, 0.48, 0.09, 0.32)
+  put([items.bar(wood, [[0, 0, 0, 0.22, 0.14], [0, 0.09, 0, 0.25, 0.17]], { sides: 20, square: 5, ends: 0.05 })], juice.x + 0.87, 1.03, jz + 0.31)
   for (let i = 0; i < 6; i++) put([items.pebble(i % 2 ? '#f6a74a' : '#eb8533', 0, 0, 0, 0.142, 0.134, 0.142)], juice.x + 0.73 + i % 3 * 0.145,
     1.184 + Math.floor(i / 3) * 0.043, jz + 0.25 + Math.floor(i / 3) * 0.151)
   selectFallback()
@@ -95,11 +85,8 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const sz = strings.counterZ
   const sx = strings.x
   selectFallback('strings')
-  block('#634f7f', sx, 0.48, sz, 2.19, 0.96, 0.91)
-  block('#b6815a', sx, 0.99, sz, 2.28, 0.08, 1)
-  for (const x of [-0.73, 0, 0.73]) block('#8977a3', sx + x, 0.57, sz + 0.462, 0.642, 0.56, 0.024)
-  block('#634f7f', sx, 2.00, sz - 0.37, 2.22, 1.80, 0.10)
-  block('#f7deb6', sx, 2.02, sz - 0.308, 2.04, 1.62, 0.032)
+  put(build.counter(2.2, 1.03, 0.92, '#634f7f', '#b6815a'), sx, 0, sz)
+  put([build.panel('#634f7f', roundedRect(2.24, 1.84, 0.12, 5), 0, 0, 0, 0.1), build.panel('#f7deb6', roundedRect(2.04, 1.62, 0.08, 4), 0, 0.02, 0.06, 0.04), ...[-0.9, 0.9].map((x) => items.bar('#634f7f', [[x, -1.05, -0.02, 0.05], [x, -0.8, -0.02, 0.045]], { sides: 10 }))], sx, 2.0, sz - 0.37)
   selectFallback()
   sign('RACKET STRINGING', '#e3cff4', sx - 0.38, 2.53, sz - 0.27, 1.14, 0.42)
   sign('20–28 LBS', '#f7deb6', sx - 0.37, 2.15, sz - 0.274, 1.04, 0.25)
@@ -115,10 +102,10 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   const racketX = sx - 0.08
   const racketZ = sz + 0.12
   selectFallback('stringMachine')
-  block(charcoal, sx + 0.14, 1.09, sz + 0.08, 1.18, 0.15, 0.55)
-  block('#629888', sx + 0.14, 1.185, sz + 0.08, 0.98, 0.07, 0.42)
-  block(charcoal, sx + 0.65, 1.27, sz + 0.08, 0.29, 0.18, 0.3)
-  for (const x of [-0.29, 0.29]) block(charcoal, racketX + x, 1.26, racketZ, 0.08, 0.17, 0.16)
+  // The stringing machine: a cast base, a turntable, two clamps and the tension head.
+  put([items.bar(charcoal, [[0, 0, 0, 0.6, 0.29], [0, 0.07, 0, 0.6, 0.29], [0, 0.13, 0, 0.5, 0.2]], { sides: 28, square: 5, ends: 0.06 }), items.spun('#629888', [[0, 0.12], [0.2, 0.12], [0.18, 0.15], [0.3, 0.17], [0.31, 0.2], [0.29, 0.22], [0, 0.22]], -0.22, 0, 0.04, 28), items.bar('#629888', [[-0.5, 0.2, 0.04, 0.05, 0.018], [0.44, 0.2, 0.04, 0.05, 0.018]], { sides: 12, square: 3, ends: 0.4 }),
+    items.bar(charcoal, [[0.51, 0.08, 0, 0.14, 0.14], [0.51, 0.3, 0, 0.13, 0.13], [0.51, 0.36, 0, 0.1, 0.1]], { sides: 18, square: 4, ends: 0.1 })], sx + 0.14, 1.02, sz + 0.08)
+  for (const side of [-1, 1]) put([items.bar(charcoal, [[0, 0, 0, 0.045, 0.06], [0, 0.1, 0, 0.032, 0.045], [-side * 0.03, 0.16, 0, 0.04, 0.075]], { sides: 12, square: 3, smooth: 3 })], racketX + side * 0.29, 1.18, racketZ)
   selectFallback()
   ring('racket on machine', racketX, 1.325, racketZ, 0.51, 0.37, 0.07, clay, true)
   rod('machine racket handle', [racketX + 0.25, 1.325, racketZ], [racketX + 0.57, 1.325, racketZ], 0.043, '#e1a148')
@@ -139,8 +126,9 @@ export function makeCourtyard(scene: Scene, geometry: ReturnType<typeof makeGeom
   crank.position.set(sx + 0.75, 1.28, sz + 0.25)
   const metal = paint('tensioner lever', '#43555a')
   blockBeam('crank lever', vector(0, 0, 0), vector(0.135, 0, 0), 0.026, metal).parent = crank
-  box('crank handle', 0.135, 0, 0.022, 0.048, 0.048, 0.082, metal).parent = crank
-  const jaw = box('sliding tensioner jaw', racketX, 1.385, racketZ - 0.19, 0.105, 0.096, 0.082, metal)
+  geometry.surface('crank handle', [items.bar('#43555a', [[0.135, 0, -0.02, 0.017], [0.135, 0, 0.02, 0.026], [0.135, 0, 0.066, 0.022]], { sides: 10, smooth: 2 }).shape], metal).parent = crank
+  const jaw = geometry.surface('sliding tensioner jaw', [items.bar('#43555a', [[0, -0.05, 0, 0.055, 0.042], [0, 0.02, 0, 0.05, 0.04], [0, 0.05, 0.01, 0.03, 0.03]], { sides: 12, square: 3.5 }).shape], metal)
+  jaw.position.set(racketX, 1.385, racketZ - 0.19)
   jaw.parent = demo
   function stringAt(progress: number) {
     const pulled = Math.floor(progress * threads.length + 1e-6)

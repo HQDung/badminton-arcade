@@ -21,6 +21,7 @@ import type { makeGeometry } from './geometry'
 import { move } from './itemShapes'
 import { fanPieces } from './peopleShapes'
 import { sailboat } from './sceneryShapes'
+import { loftData } from './roundShapes'
 
 export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
   const { paint, box, soft, ball, blockBeam, beam } = geometry
@@ -170,8 +171,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   const streakColumnMaterial = paint('streak light columns', '#d3f65a', 1)
   streakColumnMaterial.disableLighting = true
   const streakColumns = Mesh.MergeMeshes([
-    box('streak column left', -2.56, 4.35, -13.80, 0.24, 1.08, 0.16, streakColumnMaterial),
-    box('streak column right', 2.56, 4.35, -13.80, 0.24, 1.08, 0.16, streakColumnMaterial),
+    ...[-2.56, 2.56].map((x) => geometry.shaped('streak column', x, 4.35, -13.80, loftData([[0, -0.47, 0, 0.1, 0.08], [0, 0.47, 0, 0.1, 0.08]], { sides: 16, ends: 1 }), streakColumnMaterial)),
   ], true, true)
   if (streakColumns) {
     streakColumns.name = 'streak light columns'

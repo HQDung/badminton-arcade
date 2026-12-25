@@ -231,6 +231,23 @@ export const smallFlag = (hex: string, band: string): Piece[] => {
   const wave = (u: number, v: number): [number, number, number] => { const x = 0.31 - u * 0.68; return [x, 0.16 - v * 0.32 * (1 - u * 0.12) - u * 0.03, Math.sin(u * 7 - v) * 0.045 * u] }
   return [sheet(hex, (u, v) => wave(u, v * 0.72), 14, 4, 0.012), sheet(band, (u, v) => wave(u, 0.72 + v * 0.28), 14, 2, 0.012)]
 }
+/** A shuttle seen from the front, 0.8 high round y = 0, its cork down: for crests and signs. */
+export const shuttleBadge = (feather = '#fff1cc', band = '#f48154', cork = feather): Piece[] => [
+  ...[-2, -1, 0, 1, 2].map((i) => tube(feather, [[i * 0.05, -0.2, 0, 0.05, 0.03], [i * 0.13, 0.2, 0, 0.085, 0.03], [i * 0.17, 0.44 - Math.abs(i) * 0.03, 0, 0.06, 0.02]], { sides: 8 })),
+  tube(band, [[-0.19, -0.2, 0, 0.05], [0.19, -0.2, 0, 0.05]], { sides: 8 }), egg(cork, 0, -0.33, 0, 0.4, 0.32, 0.22),
+]
+/** A trough of flowers `long` metres along x and `deep` metres deep, its foot at y = 0, spilling over the +z side. */
+export const flowerTrough = (long: number, deep: number, wood = '#65433a', leaves: readonly string[] = ['#4d7749', '#8eaf54'], blooms: readonly string[] = ['#ff9672', '#ffcf75']): Piece[] => {
+  const n = Math.max(3, Math.round(long / 0.3))
+  return [
+    tube(wood, [[0, 0, 0, long / 2 - 0.05, deep / 2 - 0.05], [0, 0.18, 0, long / 2, deep / 2]], { sides: 24, square: 7, ends: 0.06 }), tube(shade(wood, 1.2), [[0, 0.17, 0, long / 2 + 0.03, deep / 2 + 0.03], [0, 0.23, 0, long / 2 + 0.03, deep / 2 + 0.03]], { sides: 24, square: 7, ends: 0.1 }),
+    ...count(n, (i) => {
+      const x = ((i + 0.5) / n - 0.5) * (long - 0.1), k = i * 7 % 3
+      return [egg(leaves[0], x, 0.3, -0.05, 0.4, 0.3 + k * 0.04, deep * 0.8, [0, i, 0], 9), egg(leaves[1], x + 0.07, 0.35 + k * 0.03, deep * 0.2, 0.28, 0.22, deep * 0.55, [0.3, i * 2, 0], 9), tube(leaves[i % 2], [[x, 0.27, deep * 0.42, 0.05], [x + 0.02, 0.16, deep * 0.6, 0.045], [x - 0.02, -0.02 - k * 0.06, deep * 0.6, 0.015]], { sides: 7, smooth: 2 }),
+        ...count(2, (j) => { const a = i * 2.4 + j * 3, fx = x + Math.cos(a) * 0.1, fy = 0.46 + (i + j) % 3 * 0.035, fz = deep * (0.12 + j * 0.28), hex = blooms[(i + j) % blooms.length]; return [...count(5, (q) => { const b = q * Math.PI * 0.4 + a; return [egg(hex, fx + Math.cos(b) * 0.042, fy + Math.sin(b) * 0.034, fz + 0.03, 0.065, 0.055, 0.03, undefined, 7)] }), egg('#fff1cc', fx, fy, fz + 0.045, 0.045, 0.045, 0.03, undefined, 7)] })]
+    }),
+  ]
+}
 /** A clog: a foot-shaped sole, a rounded vamp and a strap round the heel; its toe points to -z. */
 export const clog = (hex: string): Piece[] => [
   tube(shade(hex, 0.8), [[0, -0.03, 0.17, 0.05, 0.018], [0, -0.03, 0.1, 0.075, 0.02], [0, -0.03, -0.02, 0.078, 0.02], [0, -0.03, -0.12, 0.09, 0.02], [0, -0.03, -0.19, 0.055, 0.018]], { sides: 14, square: 3, smooth: 3 }),

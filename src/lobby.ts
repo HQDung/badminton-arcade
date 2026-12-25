@@ -25,7 +25,7 @@ import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
 import * as items from './itemShapes'
 import { juiceCup as juiceCupPieces, racketOnEnd, waitingRod } from './clubShapes'
-import { loftData, ringData, turnedData } from './roundShapes'
+import { cutData, loftData, placed, ringData, roundedRect, slabData, turnedData } from './roundShapes'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
@@ -93,9 +93,11 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const gate = paint('singles gate', accent, 0.36)
     for (const side of [-1, 1]) {
       gateFallback.push(geometry.shaped('gate post', x + side * 1.29, 0, gateZ, turnedData([[0, 0], [0.17, 0], [0.165, 0.06], [0.1, 0.12], [0.085, 2.14], [0.12, 2.2], [0, 2.26]], 18), gate))
-      box('gate side rail', x + side * 2.48, 0.29, gateZ, 2.25, 0.58, 0.15, trim)
+      const from = Math.min(side * 1.355, side * 3.605)
+      geometry.shaped('gate side rail', x, 0, gateZ, loftData([[from, 0.28, 0, 0.07, 0.28], [from + 2.25, 0.28, 0, 0.07, 0.28]], { sides: 14, square: 6, ends: 0.1 }), trim)
+      geometry.shaped('gate side rail', x, 0, gateZ, loftData([[from - 0.02, 0.56, 0, 0.1, 0.045], [from + 2.27, 0.56, 0, 0.1, 0.045]], { sides: 12, ends: 0.5 }), trim)
     }
-    gateFallback.push(box('gate lintel', x, 2.22, gateZ, 2.75, 0.44, 0.22, gate))
+    gateFallback.push(geometry.shaped('gate lintel', x, 2.22, gateZ, cutData(roundedRect(2.86, 0.5, 0.2, 6), 0.22), gate))
     box('gate threshold', x, 0.005, gateZ + 0.43, 2.45, 0.019, 0.65, gate)
 
     box('entry lane', x, -0.018, gateZ + 1.15, 2.35, 0.012, 2.3, trim)
@@ -117,7 +119,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const mat = i % 2 === 0 ? runwayMatA : runwayMatB
     const target = i % 2 === 0 ? runwayPartsA : runwayPartsB
     for (const side of [-1, 1]) {
-      target.push(box('gate runway block', singlesGate.x + side * 1.11, 0.028, lz, 0.12, 0.044, 0.16, mat))
+      target.push(geometry.shaped('gate runway light', singlesGate.x + side * 1.11, 0, lz, turnedData([[0, 0], [0.075, 0], [0.07, 0.02], [0.045, 0.045], [0, 0.054]], 16), mat))
     }
   }
   const runwayA = Mesh.MergeMeshes(runwayPartsA, true, true)!
@@ -158,7 +160,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   recordMat.disableLighting = true
   recordMat.emissiveTexture = recordTexture
   recordMat.backFaceCulling = false
-  const recordBacking = box('gate best streak frame', singlesGate.x, 2.74, gateZ + 0.08, 2.48, 0.44, 0.12, trim)
+  const recordBacking = geometry.shaped('gate best streak frame', singlesGate.x, 2.74, gateZ + 0.08, cutData(roundedRect(2.52, 0.5, 0.12, 5), 0.12), trim)
   recordBacking.freezeWorldMatrix()
   const recordBoard = CreatePlane('gate best streak board', { width: 2.34, height: 0.36 }, scene)
   recordBoard.position.set(singlesGate.x, 2.74, gateZ + 0.145)
