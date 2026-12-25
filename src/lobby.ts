@@ -1,4 +1,4 @@
-import { aimRaceView, raceView } from './raceView.hot'
+import { aimRaceView, raceView } from './games/wheelchair-race/rendering/racers/raceView.hot'
 import { waitForScene } from './lobbyReady'
 import { encodeAppearance, readAppearance, type Appearance } from './characterAppearance'
 import { tripTurnRate } from './lobbyCamera.hot'
@@ -13,7 +13,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import type { ShaderFx } from './perf'
 import type { Engine } from '@babylonjs/core/Engines/engine'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
-import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { Color3, Color4 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import '@babylonjs/core/Meshes/thinInstanceMesh'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -32,9 +32,10 @@ import { gymSign, makeStadiumLighting } from './gym'
 import { cemeteryGloom } from './cemetery'
 import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
-import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './grandPrix'
+import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
 import type { RaceResult, RaceStartOptions } from './city'
-import type { ChairPartId } from './raceModes'
+import type { ChairPartId } from './games/wheelchair-race/modes/raceModes'
+import { neonAtmosphereFor, neonModeFromQuery, neonNightLevelFor } from './games/wheelchair-race/track/raceNeonTrack'
 import type { RaceSound } from './audio'
 import { clipShipRig, walkElevation } from './walkCamera.hot'
 import { adoptThings, makeSeeThrough, warmGhosts } from './seeThrough'
@@ -288,6 +289,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   let atCityStop: CityStop | undefined
   let atWheelchairRace = false
   let raceActive = false
+  // While a Neon Circuit race runs, its variant owns sky, fog and ambient;
+  // late architecture modules and quality steps call setAtmosphere() too.
+  let neonRaceAtmosphere: NonNullable<RaceStartOptions['neonVariant']> | null = null
   let padSteer = 0
   let padBoost = false
   let raceCamDist = raceCamBack
@@ -447,7 +451,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
   const warmed = new Promise<void>((resolve) => { warm = resolve })
   const walkwayReady = warmed.then(() => import('./walkway')).then(async ({ buildWalkway }) => {
     if (disposed) return
-    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged)
+    const built = buildWalkway(scene, geometry, lighting.sun, architectureChanged, neonModeFromQuery(query.get('neon')) !== 'off')
     built.setLite(lite)
     built.setEffects(effects)
     built.setUnderwaterQuality(raceQuality)
@@ -477,6 +481,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     // The shaders for see-through scenery are built then too, before anyone walks
     // behind a building, and again for whatever the decorations bring.
     const loadDecorations = () => {
+      // Exterior Neon Circuit skin: light the whole track once the city is
+      // walkable (the first race can also start from this same layer).
+      if (!disposed) built.setCityNeon(neonModeFromQuery(query.get('neon')) !== 'off')
       askIsland()
       void warmGhosts(scene).catch(reportArchitectureError)
       void built.loadDecorations().then(() => {
@@ -1292,6 +1299,9 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       }
     }
     if (effects.waving && !lite && player.position.z > wallZ) dirty = true
+    // Exterior neon: the track's rails keep flowing while the circuit is in
+    // view from the city, so walking frames redraw around it.
+    if (open && !lite && !raceActive && player.position.z > wallZ && walkway?.stepCityNeon(now)) dirty = true
     if (walkway && (dirty || (onDeckNow && !reduceShipMotion))) {
       rockMooredShip(walkway.shipRotation, now, reduceShipMotion)
       if (onDeckNow && !reduceShipMotion) dirty = true
@@ -1390,9 +1400,29 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
   }
 
+  // Neon Circuit (phase 3): each Festival Cup variant keeps the shared neon
+  // material set but its own sky, fog and ambient tint from NEON_ATMOSPHERES.
+  // setAtmosphere() restores the plaza palette when the race ends.
+  function applyNeonAtmosphere(variant: RaceStartOptions['neonVariant']) {
+    const key = variant ?? 'lanternNight'
+    const atm = neonAtmosphereFor(key)
+    scene.clearColor = new Color4().fromHexString(atm.skyMid + 'FF')
+    scene.fogColor = Color3.FromHexString(atm.fog)
+    lighting.ambient.diffuse = Color3.FromHexString(atm.ambient)
+    lighting.ambient.groundColor = Color3.FromHexString(atm.fog)
+    lighting.ambient.intensity = atm.ambientIntensity
+    walkway?.setNeonSky(key)
+    dirty = true
+  }
   function setAtmosphere(night: number) {
-    nightLevel = Math.max(0, Math.min(1, night))
+    // A Neon Circuit race swaps the sky dome for its variant's painted sky and
+    // keeps it until the race ends; anything that nudges the atmosphere mid-race
+    // (a quality step, a late architecture module) re-applies the race palette.
+    const race = neonRaceAtmosphere
+    nightLevel = race ? neonNightLevelFor(race) : Math.max(0, Math.min(1, night))
     lighting.setAtmosphere(nightLevel)
+    // Outside a race the sunset dome is always the sky.
+    if (!race) walkway?.setNeonSky(null)
     sunBase = lighting.sun.intensity
     ambientBase = lighting.ambient.intensity
     rimBase = lighting.rim.intensity
@@ -1408,6 +1438,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     applyFloodlightNight?.(scene, nightLevel)
     setFloodlightBeams(nightLevel, effects.bloom && !lite)
     walkway?.setLanternGlow(nightLevel)
+    if (race) applyNeonAtmosphere(race)
     dirty = true
   }
 
@@ -1479,6 +1510,26 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     frame()
   })
 
+  // TEMP-CAM-HOOK (remove before commit): jump the walking camera for captures.
+  if (import.meta.env.DEV) {
+    (globalThis as unknown as { __lobbyCam?: unknown }).__lobbyCam = {
+      scene,
+      go(x: number, z: number, yaw: number, zoomTo = zoom, pitch = look) {
+        introSkipped = true
+        followTrip = false
+        placePlayer({ x, z })
+        heading = cameraHeading = yaw
+        player.rotation.y = yaw
+        zoom = zoomTo
+        look = pitch
+        snap = true
+        walkPose(0, false)
+        dirty = true
+        frame()
+      },
+    }
+  }
+
   return { social, arrive, syncRemotePlayers, getLocalPlayerPose, setLocalAction, getPlayerPositions, setLocalMusic,
     // Position on the walk map; the Menu's city map measures distances from it.
     getPlayerPosition: (): Point => ({ x: player.position.x, z: player.position.z }),
@@ -1509,7 +1560,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       // never pays a placement prize or records a 0-second best time.
       if (!walkway) return { seconds: 0, place: 1, total: 6, aborted: true }
       const prevNight = nightLevel
-      if (opts?.nightLighting) setAtmosphere(1)
+      // Neon Circuit (phase 3): every race runs the shared neon material set
+      // under its variant atmosphere; `?neon=off` races keep the old night rule.
+      const neonOn = opts?.neon !== false
+      const neonVariant = opts?.neonVariant ?? 'lanternNight'
+      if (neonOn) {
+        neonRaceAtmosphere = neonVariant
+        setAtmosphere(neonNightLevelFor(neonVariant))
+      } else if (opts?.nightLighting) setAtmosphere(1)
       raceStartClock = performance.now()
       raceActive = true
       try {
@@ -1522,7 +1580,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
         raceCamInit = false
         raceFovKick = 0
         raceCamLean = 0
-        if (opts?.nightLighting) setAtmosphere(prevNight)
+        neonRaceAtmosphere = null
+        if (neonOn || opts?.nightLighting) setAtmosphere(prevNight)
         if (!disposed) frame()
         dirty = true
       }

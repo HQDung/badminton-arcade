@@ -2,7 +2,7 @@
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import { concertSolids, concertStageBounds } from './concertLayout'
-import { ARENA } from './grandPrix'
+import { ARENA } from './games/wheelchair-race'
 import { creekLines, habitatOutline, habitats, roadLine, safariBridge, safariLanding, safariOutline } from './safariLand'
 import { stadiumBack, stadiumFrontRim, stadiumHalfWidth, stadiumSideStart } from './stadiumLayout'
 import {

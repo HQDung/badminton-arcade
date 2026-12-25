@@ -4,7 +4,7 @@
 import { cityGround, type Ground, type GroundKind } from './cityGround'
 import { cityRoundabout } from './cityPlan'
 import { lanes, onSheet } from './cityPlaces'
-import { ARENA } from './grandPrix'
+import { ARENA } from './games/wheelchair-race'
 import { animalIds, animalKinds, type AnimalId } from './safariKinds'
 import { habitats, safariBooth, safariGateX, safariLand, safariLava, safariMiddleZ, safariSwamp, type FloraId } from './safariLand'
 import { animalPictures } from './safariPictures'

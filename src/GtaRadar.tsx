@@ -18,7 +18,7 @@ import {
   type RadarPose,
 } from './gtaMap'
 import type { Copy } from './i18n'
-import { RACER_PROFILES } from './raceRules'
+import { RACER_PROFILES } from './games/wheelchair-race'
 import type { Point } from './walkmap'
 
 const RADAR_W = 118

@@ -2,7 +2,7 @@
 // full interactive Binh Minh City pause map, and Grand Prix track radar.
 // Zero DOM, React, or Babylon imports.
 import { safariGateX, safariMiddleZ } from './safariLand'
-import { grandPrixPath, pointAt, trackLength } from './grandPrix'
+import { grandPrixPath, pointAt, trackLength } from './games/wheelchair-race'
 import {
   cityPlayground,
   cityStops,

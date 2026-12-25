@@ -1,0 +1,242 @@
+import type { PaceClass } from '../gameplay/raceRules'
+import {
+  grandPrixBestKey,
+  parseBestTime,
+  racePlacementPayout,
+  raceRecorded,
+  serializeBestTime,
+  type GrandPrixBest,
+} from '../track/grandPrix'
+import {
+  GP_DAILY_KEY,
+  GP_GHOST_KEY,
+  GP_PARTS_KEY,
+  GP_PREFS_KEY,
+  GP_PROGRESS_KEY,
+  checkDailyChallenge,
+  cupOverallPlace,
+  dailyChallengeFor,
+  parseChairParts,
+  parseDailyState,
+  parseGhostRun,
+  parseRacePrefs,
+  parseRaceProgress,
+  recordCupRace,
+  recordCupWin,
+  serializeChairParts,
+  serializeDailyState,
+  serializeGhostRun,
+  serializeRacePrefs,
+  serializeRaceProgress,
+  type ChairPartsState,
+  type CupStandings,
+  type DailyChallengeState,
+  type GhostRun,
+  type RaceMode,
+  type RacePrefs,
+  type RaceProgress,
+} from '../modes/raceModes'
+
+export const RACE_HINT_KEY = 'badminton-arcade.raceHint'
+
+export type RaceRecordSummary = {
+  prize: number
+  coins: number
+  best: GrandPrixBest | null
+  newBest: boolean
+  dailyReward?: number
+  cupChampion?: string | null
+  unlockedPace?: string | null
+}
+
+export type RaceFinishPayload = {
+  place: number
+  seconds: number
+  aborted?: boolean
+  coins?: number
+  xuCount?: number
+  pinkCarves?: number
+  tricksLanded?: number
+  bestLap?: number
+  order?: readonly number[]
+  ghostSamples?: readonly [number, number][] | null
+}
+
+export type RaceStorageReader = (key: string) => string | null
+export type RaceStorageWriter = (key: string, value: string) => void
+
+export function parseRaceHintSeen(raw: string | null): number {
+  return Math.min(2, Math.max(0, Number.parseInt(raw ?? '0', 10) || 0))
+}
+
+export function nextRaceHintSeen(current: number): number {
+  return Math.min(2, current + 1)
+}
+
+export function loadRacePrefs(read: RaceStorageReader): RacePrefs {
+  return parseRacePrefs(read(GP_PREFS_KEY))
+}
+
+export function saveRacePrefs(write: RaceStorageWriter, next: RacePrefs) {
+  write(GP_PREFS_KEY, serializeRacePrefs(next))
+}
+
+export function loadRaceProgress(read: RaceStorageReader): RaceProgress {
+  return parseRaceProgress(read(GP_PROGRESS_KEY))
+}
+
+export function saveRaceProgress(write: RaceStorageWriter, next: RaceProgress) {
+  write(GP_PROGRESS_KEY, serializeRaceProgress(next))
+}
+
+export function loadRaceGhost(read: RaceStorageReader): GhostRun | null {
+  return parseGhostRun(read(GP_GHOST_KEY))
+}
+
+export function saveRaceGhost(write: RaceStorageWriter, next: GhostRun) {
+  write(GP_GHOST_KEY, serializeGhostRun(next))
+}
+
+export function loadRaceDailyState(read: RaceStorageReader, today: string): DailyChallengeState {
+  return parseDailyState(read(GP_DAILY_KEY), today)
+}
+
+export function saveRaceDailyState(write: RaceStorageWriter, next: DailyChallengeState) {
+  write(GP_DAILY_KEY, serializeDailyState(next))
+}
+
+export function loadRaceParts(read: RaceStorageReader): ChairPartsState {
+  return parseChairParts(read(GP_PARTS_KEY))
+}
+
+export function saveRaceParts(write: RaceStorageWriter, next: ChairPartsState) {
+  write(GP_PARTS_KEY, serializeChairParts(next))
+}
+
+export function loadRaceBestTime(read: RaceStorageReader): GrandPrixBest | null {
+  return parseBestTime(read(grandPrixBestKey))
+}
+
+export function saveRaceBestTime(write: RaceStorageWriter, next: GrandPrixBest) {
+  write(grandPrixBestKey, serializeBestTime(next))
+}
+
+export type RaceSettlement = {
+  recorded: boolean
+  prize: number
+  dailyReward: number
+  nextDaily: DailyChallengeState | null
+  nextGhost: GhostRun | null
+  updatedCup: CupStandings | null
+  nextProgress: RaceProgress | null
+  cupChampionClass: PaceClass | null
+  unlockedClass: PaceClass | null
+  nextBest: GrandPrixBest | null
+  newBest: boolean
+  record: RaceRecordSummary | null
+}
+
+/**
+ * Pure settlement step for a finished (non-aborted) race.
+ * Keeps persistence writes and React/wallet side-effects in the caller while
+ * guaranteeing the exact `gp-*` formats and reward rules stay inside the feature.
+ */
+export function settleRaceOutcome(params: {
+  result: RaceFinishPayload
+  activeMode: RaceMode
+  activeCup: CupStandings | null
+  paceClass: PaceClass
+  progress: RaceProgress
+  ghost: GhostRun | null
+  today: string
+  currentDailyState: DailyChallengeState
+  currentBest: GrandPrixBest | null
+}): RaceSettlement {
+  const { result, activeMode, activeCup, paceClass, progress, ghost, today, currentDailyState, currentBest } = params
+  const prize = racePlacementPayout(result)
+
+  if (!raceRecorded(result)) {
+    return {
+      recorded: false,
+      prize,
+      dailyReward: 0,
+      nextDaily: null,
+      nextGhost: null,
+      updatedCup: null,
+      nextProgress: null,
+      cupChampionClass: null,
+      unlockedClass: null,
+      nextBest: null,
+      newBest: false,
+      record: null,
+    }
+  }
+
+  let dailyReward = 0
+  let nextDaily: DailyChallengeState | null = null
+  const currentDaily = dailyChallengeFor(today)
+  if (!currentDailyState.completed && checkDailyChallenge(currentDaily, {
+    place: result.place,
+    xuCount: result.xuCount ?? 0,
+    pinkCarves: result.pinkCarves ?? 0,
+    tricksLanded: result.tricksLanded ?? 0,
+    paceClass,
+  })) {
+    dailyReward = currentDaily.rewardXu
+    nextDaily = { day: today, completed: true }
+  }
+
+  let nextGhost: GhostRun | null = null
+  if (activeMode === 'timeTrial' && result.ghostSamples && result.ghostSamples.length > 0) {
+    if (!ghost || result.seconds < ghost.seconds) {
+      nextGhost = { seconds: result.seconds, samples: [...result.ghostSamples] }
+    }
+  }
+
+  let updatedCup: CupStandings | null = null
+  let nextProgress: RaceProgress | null = null
+  let cupChampionClass: PaceClass | null = null
+  let unlockedClass: PaceClass | null = null
+  if (activeMode === 'cup' && activeCup) {
+    const order = result.order ? [...result.order] : [0, 1, 2, 3, 4, 5]
+    updatedCup = recordCupRace(activeCup, order)
+    if (updatedCup.raceIndex >= 3) {
+      const overall = cupOverallPlace(updatedCup.scores, 0)
+      if (overall === 1) {
+        const win = recordCupWin(progress, paceClass)
+        nextProgress = win.progress
+        cupChampionClass = paceClass
+        if (win.unlockedClass) unlockedClass = win.unlockedClass
+      }
+    }
+  }
+
+  const candLap = result.bestLap ?? result.seconds
+  const nextBest: GrandPrixBest = currentBest
+    ? { lap: Math.min(currentBest.lap, candLap), total: Math.min(currentBest.total, result.seconds) }
+    : { lap: candLap, total: result.seconds }
+  const newBest = !currentBest || nextBest.lap !== currentBest.lap || nextBest.total !== currentBest.total
+
+  return {
+    recorded: true,
+    prize,
+    dailyReward,
+    nextDaily,
+    nextGhost,
+    updatedCup,
+    nextProgress,
+    cupChampionClass,
+    unlockedClass,
+    nextBest,
+    newBest,
+    record: {
+      prize,
+      coins: result.coins ?? 0,
+      best: nextBest,
+      newBest,
+      dailyReward,
+      cupChampion: null,
+      unlockedPace: null,
+    },
+  }
+}
