@@ -40,6 +40,7 @@ async function mount(stage: SplashStage = 'chunk', locale: 'en' | 'vi' = 'en', r
   await act(async () => {
     root!.render(<SplashScreen text={copyFor[locale]} stage={stage} reduced={reduced} />)
   })
+  if (load && !reduced) await poll(splashSlideMs / 2)
   if (load) await act(async () => {
     container.querySelectorAll('img').forEach(img => img.dispatchEvent(new Event('load')))
   })
@@ -85,6 +86,9 @@ describe('boot splash screen', () => {
 
   it('keeps the last ready artwork and caption while a poster stalls or fails', async () => {
     await mount('warm', 'en', false, false)
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('/splash/plaza.webp')
+    await poll(splashSlideMs / 2)
     const [plaza, pier, court] = container.querySelectorAll('img')
     await act(async () => {
       plaza.dispatchEvent(new Event('load'))
@@ -102,6 +106,7 @@ describe('boot splash screen', () => {
 
   it.each([true, false])('keeps loading status when all posters fail (reduced %s)', async reduced => {
     await mount('warm', 'en', reduced, false)
+    if (!reduced) await poll(splashSlideMs / 2)
     await act(async () => {
       container.querySelectorAll('img').forEach(img => img.dispatchEvent(new Event('error')))
     })
