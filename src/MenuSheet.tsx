@@ -46,7 +46,7 @@ export type MenuSheetProps = {
     stamps: StampBook
     onStamps: () => void
   }
-  arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void }
+  arcade?: { view: ArcadeHubView; keys: Keys; onOpen: (page: ArcadePage) => void; onClub?: () => void }
   settings?: {
     onlineNote: boolean
     movement: 'swipe' | 'drag'
@@ -67,6 +67,8 @@ export type MenuSheetProps = {
     localeName: string
     onLocale: () => void
     onStudio: () => void
+    /** The club music sheet, only while walking in town. */
+    onMusic?: () => void
     onResetCamera: () => void
     keys: Keys
     onKeys: (value: Keys) => void
@@ -99,8 +101,8 @@ export function MenuSheet(p: MenuSheetProps) {
   // the shell, the chip at the top-left reopens this page, and Back still
   // leaves the room. Plain game pages and forms only close.
   const canResume = !subPage || !!p.arcade?.view.room
-  // Inside a live room the room's own action (Ready) is the lime primary;
-  // Resume only puts the sheet down, so it reads as a quiet secondary there.
+  // Resume only shows inside a live room, where it puts the sheet down and
+  // keeps the room (✕ and Back leave it). Elsewhere ✕ already resumes.
   const roomLive = roomKind === 'court' ? !!p.court?.pvp.active : !!roomKind && !!p.arcade?.view.room
   // Held in a local so the retryable lazy section below can read it from its
   // render callback.
@@ -139,13 +141,13 @@ export function MenuSheet(p: MenuSheetProps) {
         )}
         {p.tabs && p.tab === 'arcade' && arcade && (
           <LazyChunk load={loadArcadeHome} fallback={<p>{text.arcade.loading}</p>} text={text}>
-            {(ArcadeHome) => <ArcadeHome arcade={arcade.view} keys={arcade.keys} text={text} onOpen={arcade.onOpen} />}
+            {(ArcadeHome) => <ArcadeHome arcade={arcade.view} keys={arcade.keys} text={text} onOpen={arcade.onOpen} onClub={arcade.onClub} />}
           </LazyChunk>
         )}
         {p.tabs && p.tab === 'settings' && p.settings && <SettingsPane s={p.settings} text={text} />}
       </div>
-      {p.tabs && canResume && (
-        <button type="button" className={`${roomLive ? 'mode-secondary' : 'primary'} menu-resume`} onClick={p.onResume}>
+      {p.tabs && canResume && roomLive && (
+        <button type="button" className="mode-secondary menu-resume" onClick={p.onResume}>
           {text.settings.resume}
         </button>
       )}
@@ -223,6 +225,7 @@ function SettingsPane({ s, text }: { s: NonNullable<MenuSheetProps['settings']>;
   const rows: { key: string; label: string; value: string; onClick: () => void; pressed?: boolean; disabled?: boolean; aria?: string; note?: string }[] = [
     { key: 'studio', label: text.settings.characterStudio, value: text.settings.customize, onClick: s.onStudio },
     { key: 'movement', label: text.settings.movement, value: s.movement === 'swipe' ? text.settings.swipe : text.settings.drag, onClick: s.onMovement, aria: text.settings.movementAria(s.movement === 'swipe') },
+    ...(s.onMusic ? [{ key: 'music', label: text.music.action, value: '', onClick: s.onMusic }] : []),
     { key: 'sound', label: text.settings.sound, value: s.muted ? text.settings.off : text.settings.on, onClick: s.onAudio, pressed: !s.muted },
     { key: 'effects', label: text.settings.effects, value: s.reduced ? text.settings.off : text.settings.on, onClick: s.onMotion, pressed: !s.reduced, disabled: s.systemReduced, note: s.systemReduced ? text.settings.reduced : undefined },
     { key: 'frights', label: text.settings.frights, value: s.softFrights ? text.settings.frightsSoft : text.settings.frightsFull, onClick: s.onFrights },

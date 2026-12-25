@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon, WheelIcon } from './icons'
+import { CheckIcon, CoinIcon, CloseIcon, MenuIcon, StampIcon, TargetIcon } from './icons'
 import type { ArcadeHubView, ArcadePage } from './ArcadeHub'
 import type { MenuTab } from './MenuSheet'
 import { GtaCityRadar } from './GtaRadar'
@@ -2342,6 +2342,18 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // live club room keeps connected through a court match while the loading
   // screen never fetches its chunk.
   const [clubMounted, setClubMounted] = useState(false)
+  // The Club Room and the music sheet open from the Menu (Arcade tab and
+  // Settings) instead of their own HUD buttons; each bump opens one.
+  const [clubRequest, setClubRequest] = useState(0)
+  const [musicRequest, setMusicRequest] = useState(0)
+  function openClubFromMenu() {
+    closeMenuSheet()
+    setClubRequest((n) => n + 1)
+  }
+  function openMusicFromMenu() {
+    closeMenuSheet()
+    setMusicRequest((n) => n + 1)
+  }
   useEffect(() => {
     if (walking && !clubMounted) setClubMounted(true)
   }, [walking, clubMounted])
@@ -2457,7 +2469,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {clubMounted && (
           <LazyChunk load={loadClubSession} text={text}>
             {(ClubSession) => <ClubSession controller={controller} visible={chrome.lobby} sheet={chrome.overlay === 'club'} text={text}
-              onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} />}
+              onSheet={handleClubSheet} chip={!roomChipPeer} muted={muted} openRequest={clubRequest} musicRequest={musicRequest} />}
           </LazyChunk>
         )}
         <canvas ref={canvas} aria-hidden="true" onPointerDown={beginLobbyGesture} onPointerMove={moveLobbyGesture}
@@ -2515,32 +2527,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                   {coinDelta.value > 0 ? '+' : ''}{coinDelta.value} {'Xu'}
                 </span>
               )}
-              {chrome.lobby && (() => {
-                const earned = stampBook.collected.length
-                const total = stampIds.length
-                const lit = earned === total ? 5 : earned === 0 ? 0 : Math.max(1, Math.round((earned / total) * 5))
-                return (
-                  <button
-                    type="button"
-                    className="gta-stars"
-                    onClick={openStamps}
-                    aria-label={text.gta.starsAria(earned, total)}
-                  >
-                    {[0, 1, 2, 3, 4].map((idx) => (
-                      <span key={idx} className={idx < lit ? 'on' : 'off'} aria-hidden="true">★</span>
-                    ))}
-                  </button>
-                )
-              })()}
             </div>
           )}
           {chrome.menuButton && (
             <div className="gta-tr-btns">
-              <button className="gta-sq-btn" data-accent="gold" type="button" aria-label={text.gta.wheelAria}
-                aria-haspopup="dialog" aria-expanded={chrome.overlay === 'wheel'} title={text.gta.wheelAria} onClick={openWheel}>
-                <WheelIcon />
-                <span>{text.gta.wheelButton}</span>
-              </button>
               <button ref={gameMenuButton} className="game-menu-button gta-sq-btn" type="button" aria-label={text.settings.open}
                 aria-haspopup="dialog" aria-expanded={menuVisible} title={text.settings.open} onClick={openMenuFromButton}>
                 <MenuIcon />
@@ -2926,7 +2916,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 stamps: stampBook,
                 onStamps: () => { closeMenuSheet(); setStampsOpen(true) },
               }}
-              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage } : undefined}
+              arcade={arcade ? { view: arcade, keys, onOpen: openArcadePage, onClub: clubMounted && walking ? openClubFromMenu : undefined } : undefined}
               settings={{
                 onlineNote: pvp.active && phase === 'playing',
                 movement,
@@ -2950,6 +2940,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 localeName: localeNames[locale],
                 onLocale: toggleLocale,
                 onStudio: openStudio,
+                onMusic: clubMounted && walking ? openMusicFromMenu : undefined,
                 onResetCamera: () => { controller.current?.resetLobbyCamera(); closeMenuSheet() },
                 keys,
                 onKeys: (value) => { setKeys(value); save('controls.v1', value) },
@@ -2962,12 +2953,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       </section>
 
       {chrome.overlay === 'wallet' && (
-        <Sheet open onClose={() => setWalletOpen(false)} title={text.wallet.title} closeLabel={text.wallet.close}
-          badge={<span className="city-xu"><CoinIcon /> {wallet.xu} Xu</span>}>
+        <Sheet open onClose={() => setWalletOpen(false)} title={text.wallet.title} closeLabel={text.wallet.close}>
           <p className="wallet-balance"><CoinIcon /> <b>{wallet.xu}</b> Xu</p>
-          <ul className="wallet-earn">
-            {text.wallet.earn.map((line) => <li key={line}>{line}</li>)}
-          </ul>
+          <p className="wallet-earn">{text.wallet.earn}</p>
         </Sheet>
       )}
 

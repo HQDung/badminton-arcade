@@ -55,7 +55,6 @@ export function CourtPane(p: CourtPaneProps) {
   if (p.step === 'mode') {
     return (
       <div className="court-mode">
-        <p className="mode-intro">{text.menu.intro}</p>
         <div className="mode-actions">
           <button className="primary" type="button" data-action="quick" onClick={p.onQuickPlay}>{text.menu.playKiki}</button>
           {p.place === 'deck' && (

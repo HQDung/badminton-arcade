@@ -15,10 +15,14 @@ function savedName() {
 }
 
 export function ClubSession({ controller, visible, muted = false, sheet = false, chip = true, onSheet,
-  text = copyFor[defaultLocale] }: {
+  openRequest = 0, musicRequest = 0, text = copyFor[defaultLocale] }: {
   controller: RefObject<GameController | null>; visible: boolean; muted?: boolean
   /** The walking HUD may show the room chip (set false while another room owns the chip slot). */
   chip?: boolean
+  /** Bumped by the Menu's Club Room entry to open the room sheet. */
+  openRequest?: number
+  /** Bumped by the Menu's Music row to open the music sheet. */
+  musicRequest?: number
   /** True while the shell lets the club dialog own the screen. */
   sheet?: boolean
   /** True while the club sheet is the one overlay allowed to show. */
@@ -41,6 +45,7 @@ export function ClubSession({ controller, visible, muted = false, sheet = false,
 
   useEffect(() => () => { disconnect.current?.(); music.current?.stop() }, [])
   useEffect(() => { onSheet?.(open) }, [open])
+  useEffect(() => { if (openRequest > 0) setOpen(true) }, [openRequest])
   useEffect(() => () => onSheet?.(false), [])
   // Only the club sheet (not a higher sheet) may show the dialog. An invite
   // link waits for the walk view so an early ?club= never blocks loading or
@@ -128,11 +133,12 @@ export function ClubSession({ controller, visible, muted = false, sheet = false,
   // While the sheet is open the chip stays in the DOM but yields (quiet), so
   // the Sheet keeps the same button as its opener and returns focus to it when
   // the sheet closes; while another sheet or the Menu owns the screen it hides.
-  const showChip = chip && (visible || open || sheet)
+  // Outside a room the chip is gone: the Menu's Arcade tab opens the sheet.
+  const showChip = chip && (!!status || open) && (visible || open || sheet)
 
   return <>
     <MusicControls ref={music} controller={controller} visible={visible && !open} muted={muted}
-      send={track => disconnect.current?.music(track)} text={text} />
+      send={track => disconnect.current?.music(track)} openRequest={musicRequest} text={text} />
     {showChip && <div className={`room-chip-wrap${open && sheet ? ' room-chip-quiet' : ''}`}>
       {status ? (
         <button type="button" className="room-chip" data-in-room="true"

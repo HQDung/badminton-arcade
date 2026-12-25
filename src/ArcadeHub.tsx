@@ -375,7 +375,7 @@ export function useArcadeHub({
 
 // The Arcade tab of the Menu when no game page is open: the game list, the
 // live Shared City room (if any) and the gesture shortcuts.
-export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void }) {
+export function ArcadeHome({ arcade, keys, text, onOpen, onClub }: { arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void; onClub?: () => void }) {
   if (arcade.page) {
     return (
       <>
@@ -397,6 +397,7 @@ export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubVi
           <button key={mode} type="button" onClick={() => onOpen(mode)}>{text.arcade.games[mode]}</button>
         ))}
         <button type="button" onClick={() => onOpen('city')}>{text.arcade.sharedCity}</button>
+        {onClub && <button type="button" onClick={onClub}>{text.club.open}</button>}
       </div>
       <h3>{text.arcade.actions}</h3>
       <div className="arcade-gestures">

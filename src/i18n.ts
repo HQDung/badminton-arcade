@@ -232,7 +232,6 @@ const en = {
   menu: {
     aria: 'Choose a game mode',
     title: 'Enter the Court',
-    intro: 'Choose how you want to play.',
     playKiki: 'Quick Play · Kiki',
     challenge: (target: number) => `Kiki Challenge · ×${target} streak`,
     playBruno: 'Play Bruno',
@@ -290,12 +289,7 @@ const en = {
     aria: (xu: number) => `Wallet ${xu} Xu`,
     title: 'Bình Minh Wallet',
     close: 'Close',
-    earn: [
-      'Racing a wheelchair, fishing and flying kites earn Xu.',
-      'Finishing “A day in Bình Minh” pays 50 Xu.',
-      'Filling all 7 stamps in the Bình Minh Stamp Book pays 50 Xu.',
-      'Spend Xu at the grocery, the pho shop and the cafe.',
-    ],
+    earn: 'Earn Xu from races, fishing, kites, the daily quest and stamps. Spend it at the shops.',
   },
 
   // --- Game menu settings --------------------------------------------------

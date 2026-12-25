@@ -181,7 +181,6 @@ export const vi: Copy = {
   menu: {
     aria: 'Chọn chế độ chơi',
     title: 'Vào sân',
-    intro: 'Chọn cách bạn muốn chơi.',
     playKiki: 'Chơi nhanh · Kiki',
     challenge: (target: number) => `Thử thách Kiki · chuỗi ×${target}`,
     playBruno: 'Đấu với Bruno',
@@ -238,12 +237,7 @@ export const vi: Copy = {
     aria: (xu: number) => `Ví ${xu} Xu`,
     title: 'Ví Bình Minh',
     close: 'Đóng',
-    earn: [
-      'Đua xe lăn, câu cá và thả diều có thưởng Xu.',
-      'Hoàn thành “Một ngày ở Bình Minh” được 50 Xu.',
-      'Đủ 7 tem Sổ Bình Minh được 50 Xu.',
-      'Tiêu Xu ở tạp hoá, quán phở và cà phê.',
-    ],
+    earn: 'Kiếm Xu khi đua xe, câu cá, thả diều, làm nhiệm vụ ngày và gom tem. Tiêu ở các cửa hàng.',
   },
 
   settings: {

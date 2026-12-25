@@ -22,10 +22,12 @@ type Props = {
   visible: boolean
   muted: boolean
   send: (track: MusicClip | null) => void
+  /** Bumped by the Menu's Music row to open the music sheet. */
+  openRequest?: number
   text: Copy
 }
 
-export function MusicControls({ ref, controller, visible, muted, send, text }: Props) {
+export function MusicControls({ ref, controller, visible, muted, send, openRequest = 0, text }: Props) {
   const screen = useRef<HTMLDivElement>(null)
   const urlInput = useRef<HTMLInputElement>(null)
   const current = useRef<ClubMusicState | null>(null)
@@ -98,6 +100,7 @@ export function MusicControls({ ref, controller, visible, muted, send, text }: P
     stop,
   }))
 
+  useEffect(() => { if (openRequest > 0) setOpen(true) }, [openRequest])
   useEffect(() => () => {
     clearTimeout(pendingVolume.current)
     audio.dispose()
@@ -166,7 +169,9 @@ export function MusicControls({ ref, controller, visible, muted, send, text }: P
   const copy = text.music
   return <>
     <div ref={screen} className="music-screen" hidden={!visible} />
-    {visible && <div className="music-hud">
+    {/* The HUD button only shows while music plays here or nearby; the
+        Menu's Settings tab is the way in otherwise. */}
+    {visible && (playing || hasDjs) && <div className="music-hud">
       <button type="button" aria-label={copy.action} title={copy.action} data-active={playing}
         onClick={() => setOpen(true)}>♫<span>{copy.action}</span></button>
       {hasDjs && <button type="button" aria-label={muteOthers ? copy.unmuteOthers : copy.muteOthers}
