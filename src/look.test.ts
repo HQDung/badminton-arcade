@@ -61,6 +61,13 @@ describe('the look (docs/LOOK.md)', () => {
     expect(squares, 'use oval, pill, mark or glint of softPen.hot.ts').toEqual([])
   })
 
+  it('draws icons and pictures with curves, never as pixels', () => {
+    const drawn = readdirSync(new URL('.', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((file) => /\.(?:svg|css|tsx)$/.test(file))
+    const hard = drawn.filter((file) => /crispEdges|image-rendering:\s*(?:pixelated|crisp-edges)/.test(readFileSync(new URL(file, import.meta.url), 'utf8')))
+    expect(hard).toEqual([])
+    expect(using(/imageSmoothingEnabled = false/)).toEqual([])
+  })
+
   it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {
     expect(using(/new ShaderMaterial\(/)).toEqual(['court.ts', 'games/sunset-catch/rendering/lagoon/lagoon.ts', 'safariStage.ts', 'seeThrough.ts', 'shuttleFire.ts'])
     expect(using(/\bCreateBox\(/)).toEqual(['games/wheelchair-race/rendering/racers/raceModels.ts'])

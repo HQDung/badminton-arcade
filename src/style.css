@@ -116,7 +116,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   width: 42px;
   height: 42px;
   background: url('./assets/activities.svg') 0 50% / 400% 100% no-repeat;
-  image-rendering: pixelated;
 }
 .score { background: var(--panel); gap: 10px; border: 1px solid var(--line); padding: 4px 10px; border-radius: 6px; position: relative; }
 .score-col { display: grid; justify-items: center; line-height: 1.05; }
@@ -1027,7 +1026,6 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 .charge-icon, .receive-gesture {
   background: url('./assets/court-cues.svg') 0 50% / 200% 100% no-repeat;
-  image-rendering: pixelated;
 }
 .charge-icon {
   display: inline-block;

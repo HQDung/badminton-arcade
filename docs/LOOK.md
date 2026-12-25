@@ -169,3 +169,9 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 | Models were smooth, their pictures in the menus still blocks | Retake the pictures in the same change |
 | Merging parts failed because only some had colours or `uv2` | Merge like with like: `geometry.item` with tinted blocks, `geometry.surface` or `shaped` with plain boxes |
 | Reported "all done" from a few captures | Count the items and look at each one |
+
+### Icons, maps and canvas pictures
+
+- Draw icons as curves on a small grid (`src/assets/activities.svg`): 3 to 5 flat colours, round line ends, no `crispEdges`, no `image-rendering: pixelated`, `imageSmoothingEnabled` left on.
+- City map items come from `scripts/map-items`: matt materials, true shapes, everything inside the round base. Retake all of them together so the light matches.
+- Small art inside a component (islets, palms) is one `<g>` drawn once and moved with `transform`.

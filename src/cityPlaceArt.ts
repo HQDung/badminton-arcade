@@ -10,7 +10,4 @@ export const placeInk: Record<PlaceId, string> = {
 }
 
 const pictures = import.meta.glob<string>('./assets/map/*.webp', { eager: true, query: '?url', import: 'default' })
-// A place that has no rendered WebP yet falls back to its own drawing.
-const drawings = import.meta.glob<string>('./assets/map/*.svg', { eager: true, query: '?url', import: 'default' })
-export const placeItem = (id: PlaceId): string =>
-  pictures[`./assets/map/${id}.webp`] ?? drawings[`./assets/map/${id}.svg`]
+export const placeItem = (id: PlaceId): string => pictures[`./assets/map/${id}.webp`]
