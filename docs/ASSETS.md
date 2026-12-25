@@ -1,6 +1,6 @@
 # Nguồn asset ngoài
 
-Tất cả asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn ghi lại để truy vết). Ngày xác minh là ngày đối chiếu giấy phép đi kèm bản tải về hoặc trang nguồn.
+Trừ khi mục riêng ghi khác (như font giao diện ở cuối trang), asset dưới đây là CC0 1.0 (không bắt buộc ghi công, vẫn ghi lại để truy vết). Ngày xác minh là ngày đối chiếu giấy phép đi kèm bản tải về hoặc trang nguồn.
 
 | Tên | URL | Giấy phép | Xác minh | Dùng ở đâu |
 |---|---|---|---|---|
@@ -295,7 +295,6 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
 - Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) và ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) chụp từ chính model trong `src/assets/safari/soft/`. Đổi model thì chụp lại bằng trang `scripts/model-pictures/index.html`. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
 
-
 ## Goku R1
 
 Bản xem riêng, không thuộc danh sách CC0. Dựng hình mới theo ảnh Goku / Ultimate LSW do chủ dự án gửi trong chat, không dùng ảnh làm texture hoặc lưu trong Git. Chưa xác minh giấy phép phân phối bản chuyển thể. Cần xác nhận trước khi đẩy GLB lên repo công khai. Mô hình tĩnh R1 đã được chủ dự án duyệt ngày 2026-12-25; hoạt cảnh biến hình chỉ chỉnh khớp trong bản xem riêng, không đổi GLB và không thuộc gameplay. Vòng sáng vàng là hiệu ứng thủ tục riêng của studio, không nằm trong GLB.
@@ -303,3 +302,11 @@ Bản xem riêng, không thuộc danh sách CC0. Dựng hình mới theo ảnh G
 - [Forma](../src/assets/goku/forma/goku.forma) và [bảng màu, pivot và hai dạng](../src/assets/goku/goku.json). Trục Forma +Z lên, −Y trước; GLB +Y lên, +Z trước.
 - `node scripts/export-goku.mjs` dùng Forma 0.4.2, ghép hình theo từng khớp, xuất `src/assets/goku/goku.glb` và kiểm tra bằng Babylon NullEngine. Các bước `predev`, `pretest`, `prebuild` tái tạo tệp này trước khi dùng. Không cần Forma phía trình duyệt.
 - R1 trong bản xem riêng: 851.744 byte, 7.336 tam giác, 19 khớp cứng, màu đỉnh, không texture hay clip. SHA-256 và ảnh đối chiếu trong [biên bản duyệt](plans/3d-models.md#goku-review-record).
+
+### Font giao diện: Baloo 2
+
+- Nguồn: gói npm [`@fontsource-variable/baloo-2`](https://www.npmjs.com/package/@fontsource-variable/baloo-2) 5.3.1, tác giả gốc Ek Type.
+- Giấy phép: SIL Open Font License 1.1, không phải CC0. Được nhúng vào sản phẩm, phải kèm giấy phép: `src/assets/fonts/OFL.txt`. Xác minh 2026-12-24.
+- Dùng cho toàn bộ HUD và popup (`--w-font` trong `src/hud.css`), hai tệp không chỉnh sửa trong `src/assets/fonts/`:
+  - `baloo-2-latin-wght-normal.woff2`: 33.188 byte.
+  - `baloo-2-vietnamese-wght-normal.woff2`: 9.888 byte.

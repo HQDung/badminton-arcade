@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckIcon, CloseIcon, CoinIcon, DotIcon, GoIcon, KiteIcon, NoodleBowlIcon, PlayIcon, StampIcon } from './icons'
+import { CheckIcon, CloseIcon, CoinIcon, DotIcon, KiteIcon, NoodleBowlIcon, PlayIcon, StampIcon } from './icons'
+import { ActionIcon, stopAction, type ActionKind } from './actionIcons'
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
@@ -39,6 +40,8 @@ type CityUiProps = {
   stamps?: StampBook
   desktop?: boolean
 }
+
+const goodsArt: Record<string, ActionKind> = { 'nuoc-cam': 'juice', 'banh-mi': 'bread', grip: 'grip', 'keo-ba': 'candy' }
 
 export function CityUi({
   stop, wallet, owned, quest, onBuy, onPho, onAdvance, onWish,
@@ -131,7 +134,7 @@ export function CityUi({
   const stampBook = stamps
   const boardSheet = (
     <Sheet open={overlay === 'board'} onClose={() => onOverlay(null)} title={text.city.board} closeLabel={text.city.close}
-      badge={<span className="city-xu"><CoinIcon /> {wallet.xu} Xu</span>}>
+      badge={<span className="city-xu"><CoinIcon />{wallet.xu}</span>}>
       <h3 className="city-sheet-heading">{text.city.questIdle}</h3>
       <ol className="city-quest-list">
         {questSteps.map((step, index) => (
@@ -178,9 +181,9 @@ export function CityUi({
         return (
           <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
             onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
-            <span className="city-product-name">{itemName(item, text)}</span>
+            <ActionIcon kind={goodsArt[item.id] ?? 'basket'} /><span className="city-product-name">{itemName(item, text)}</span>
             <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
-            <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
+            <span className="city-product-price" data-short={!afford}><CoinIcon />{item.price}</span>
           </button>
         )
       })}
@@ -218,28 +221,28 @@ export function CityUi({
       {chrome && kite && <div className="city-kite" aria-hidden="true"><KiteIcon /></div>}
 
       {pillOpen && (isShop || isActivity) && (
-        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" title={info.pill} onClick={openStop}>
           <span className="gta-prompt-main">
             <span className="city-action-verb">{info.pill}</span>
             <span className="city-action-place">{info.label}</span>
           </span>
-          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
+          <span className="gta-keycap" aria-hidden="true"><ActionIcon kind={stopAction[stop] ?? 'talk'} />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
         </button>
       )}
 
       {pillOpen && npcId && !talkTo && (
-        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button"
+        <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" title={text.city.talk}
           onClick={() => { setTalkTo(npcId); setTalkTurn((turn) => turn + 1) }}>
           <span className="gta-prompt-main">
             <span className="city-action-verb">{text.city.talk}</span>
             <span className="city-action-place">{info.label}</span>
           </span>
-          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
+          <span className="gta-keycap" aria-hidden="true"><ActionIcon kind={stopAction[stop] ?? 'talk'} />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
         </button>
       )}
 
       <Sheet open={isShop && openSheet} onClose={close} title={info.label} closeLabel={text.city.close}
-        badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon /> {wallet.xu} Xu</span>}>
+        badge={<span className="city-xu" aria-label={text.city.xuBalance(wallet.xu)}><CoinIcon />{wallet.xu}</span>}>
         {stop === 'grocery' && (
           <>
             <div className="city-product-list">
@@ -248,9 +251,9 @@ export function CityUi({
                 return (
                   <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
                     onClick={() => { if (!afford) return; onBuy(item); setGreet((value) => value + 1) }}>
-                    <span className="city-product-name">{itemName(item, text)}</span>
+                    <ActionIcon kind={goodsArt[item.id] ?? 'basket'} /><span className="city-product-name">{itemName(item, text)}</span>
                     <span className="city-product-owned">×{owned[item.id] ?? 0}</span>
-                    <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
+                    <span className="city-product-price" data-short={!afford}><CoinIcon />{item.price}</span>
                   </button>
                 )
               })}
@@ -269,8 +272,8 @@ export function CityUi({
               return (
                 <button key={item.id} className="city-product" type="button" disabled={!afford} aria-disabled={!afford}
                   onClick={() => { if (!afford) return; onPho(item.id, item.price); setPhoChosen(item.id) }}>
-                  <span className="city-product-name">{text.city.pho[item.id].name}</span>
-                  <span className="city-product-price" data-short={!afford}>{afford ? text.city.price(item.price) : text.city.notEnough}</span>
+                  <ActionIcon kind="noodles" /><span className="city-product-name">{text.city.pho[item.id].name}</span>
+                  <span className="city-product-price" data-short={!afford}><CoinIcon />{item.price}</span>
                 </button>
               )
             })}

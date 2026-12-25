@@ -91,15 +91,6 @@ export function StampIcon() {
   )
 }
 
-/** The arrow on the round action button. */
-export function GoIcon() {
-  return (
-    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 3l5 5-5 5" />
-    </svg>
-  )
-}
-
 export function MusicIcon() {
   return (
     <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -191,6 +182,70 @@ export function NoodleBowlIcon() {
       <path d="M1.2 7.8Q8 11.4 14.8 7.8 14.6 12 11 13.8H5Q1.4 12 1.2 7.8Z" fill="#fff8ec" />
       <path d="M1.7 9.8Q8 13 14.3 9.8" fill="none" stroke="#3d8bfd" strokeWidth="0.8" strokeLinecap="round" />
       <path d="M5 13.8h6Q10.8 15 9.8 15H6.2Q5.2 15 5 13.8Z" fill="#e6d5b2" />
+    </svg>
+  )
+}
+
+export function PauseIcon() {
+  return (
+    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+      <path d="M5.2 3.700v8.600M10.800 3.700v8.600" />
+    </svg>
+  )
+}
+
+/** Three arrows that run the way to step or swipe. */
+export function SwipeIcon({ side }: { side: 'left' | 'right' }) {
+  return (
+    <svg className="swipe-icon" viewBox="0 0 60 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="5.500" strokeLinecap="round" strokeLinejoin="round">
+      <g transform={side === 'left' ? 'matrix(-1 0 0 1 60 0)' : undefined}>
+        <path d="M8 6l10 10L8 26" /><path d="M24 6l10 10-10 10" /><path d="M40 6l10 10-10 10" />
+      </g>
+    </svg>
+  )
+}
+
+/** A shuttle of the run's goal: solid once earned. */
+export function ShuttleIcon({ won }: { won: boolean }) {
+  return (
+    <svg {...chrome} data-won={won} opacity={won ? 1 : 0.45}>
+      <path d="M5 10L2.700 3Q8 1 13.300 3L11 10Z" fill="#fff" />
+      <path d="M6.300 9.500L5.400 2.700M8 9.500V2.300M9.700 9.500l.9-6.800" fill="none" stroke="#a9bfd6" strokeWidth="0.750" />
+      <path d="M4.900 9.700h6.200Q11.300 14.300 8 14.300T4.900 9.700Z" fill="#ffb43d" />
+    </svg>
+  )
+}
+
+export function BrokenHeartIcon() {
+  return (
+    <svg {...chrome} fill="currentColor">
+      <path d="M7.300 13.900C3.100 10.900 0.900 8.500 0.900 5.800 0.900 3.700 2.400 2.300 4.200 2.300 5.600 2.300 6.700 3 7.300 4.200L6.300 7l2.200 1.700z" />
+      <path d="M8.900 13.700L10.200 8.500 7.900 6.700 8.800 4.100C9.400 3 10.500 2.300 11.800 2.300 13.600 2.300 15.100 3.700 15.100 5.800 15.100 8.500 12.900 10.900 8.900 13.700z" />
+    </svg>
+  )
+}
+
+export function SignalIcon() {
+  return (
+    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round">
+      <path d="M2 6.300q6-5 12 0M4.200 8.900q3.800-3.200 7.600 0M6.300 11.300q1.700-1.400 3.400 0" /><circle cx="8" cy="13.300" r="0.600" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+/** Look behind: a rear mirror. */
+export function MirrorIcon() {
+  return (
+    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="1.500" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.600 5.200Q8 3.200 13.400 5.200 14.400 8 12.700 11 8 12.200 3.300 11 1.600 8 2.600 5.200z" /><path d="M8.800 9.600Q8.900 7.400 5.600 7.400M7 6L5.500 7.400 7 8.900" />
+    </svg>
+  )
+}
+
+export function WindIcon() {
+  return (
+    <svg {...chrome} fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round">
+      <path d="M1.800 6h7.400a1.800 1.800 0 1 0-1.700-2.400M1.800 8.700h10.400a1.800 1.800 0 1 1-1.700 2.400M1.800 11.400h4.800" />
     </svg>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { MenuIcon } from './menuIcons'
 import type { GameController } from './court'
 import { resolveWsUrl } from './multiplayer/client'
 import { arcadeStatusText, copyFor, defaultLocale, type ArcadeStatus, type Copy } from './i18n'
@@ -402,22 +403,22 @@ export function ArcadeHome({ arcade, keys, text, onOpen, onClub, onCourtPvp }: {
       <h3>{text.arcade.soloHeading}</h3>
       <div className="arcade-list">
         {arcadeGames.filter(({ mode }) => mode !== 'duel').map(({ mode }) => (
-          <button key={mode} type="button" onClick={() => onOpen(mode)}>{text.arcade.games[mode]}</button>
+          <button key={mode} type="button" onClick={() => onOpen(mode)}><MenuIcon kind={mode === 'board' ? 'blocks' : 'towers'} />{text.arcade.games[mode]}</button>
         ))}
       </div>
       <h3>{text.arcade.friendsHeading}</h3>
       <div className="arcade-list arcade-friends">
         {onCourtPvp && <button type="button" onClick={onCourtPvp}>
-          {text.menu.playPvp}<small>{text.arcade.friendHints.court}</small>
+          <MenuIcon kind="friends" /><span>{text.menu.playPvp}<small>{text.arcade.friendHints.court}</small></span>
         </button>}
         <button type="button" onClick={() => onOpen('duel')}>
-          {text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small>
+          <MenuIcon kind="towers" /><span>{text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small></span>
         </button>
         <button type="button" onClick={() => onOpen('city')}>
-          {text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small>
+          <MenuIcon kind="city" /><span>{text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small></span>
         </button>
         {onClub && <button type="button" onClick={onClub}>
-          {text.club.open}<small>{text.arcade.friendHints.club}</small>
+          <MenuIcon kind="music" /><span>{text.club.open}<small>{text.arcade.friendHints.club}</small></span>
         </button>}
       </div>
       <h3>{text.arcade.actions}</h3>
