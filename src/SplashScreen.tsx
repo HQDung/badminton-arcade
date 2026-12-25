@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Copy } from './i18n'
-import { splashSlides, splashSlideIndex, splashTipIndex, type SplashStage } from './bootSplash'
+import { splashSlides, splashSlideIndex, splashTipIndex, type SplashSlide, type SplashStage } from './bootSplash'
 
 export function SplashScreen({ text, stage, reduced }: {
   text: Copy
@@ -31,7 +31,11 @@ export function SplashScreen({ text, stage, reduced }: {
     return () => window.clearInterval(timer)
   }, [reduced, tips.length])
 
-  const slide = splashSlides[reduced ? 0 : shown.slide]
+  const [posters, setPosters] = useState<Partial<Record<SplashSlide, 'ready' | 'failed'>>>({})
+  const candidates = reduced ? [splashSlides[0]] : splashSlides
+  const slide = candidates.map((_, offset) =>
+    candidates[(shown.slide - offset + candidates.length) % candidates.length]
+  ).find(id => posters[id] === 'ready') ?? splashSlides[0]
   const caption = text.splash.slides[slide]
   const tip = tips[shown.tip] ?? ''
 
@@ -41,8 +45,11 @@ export function SplashScreen({ text, stage, reduced }: {
       <div className="splash-posters" aria-hidden="true">
         {splashSlides.map((id, index) => (
           <div key={id} className="splash-art" data-active={id === slide}>
-            {(!reduced || index === 0) && (
-              <img className="splash-poster" alt="" src={`/splash/${id}.webp`}
+            {(!reduced || index === 0) && posters[id] !== 'failed' && (
+              <img className="splash-poster" alt="" src={`${import.meta.env.BASE_URL}splash/${id}.webp`}
+                style={{ visibility: posters[id] === 'ready' ? 'visible' : 'hidden' }}
+                onLoad={() => setPosters(prev => ({ ...prev, [id]: 'ready' }))}
+                onError={() => setPosters(prev => ({ ...prev, [id]: 'failed' }))}
                 fetchPriority={index === 0 ? 'high' : 'low'} />
             )}
           </div>

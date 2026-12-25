@@ -31,7 +31,7 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-async function mount(stage: SplashStage = 'chunk', locale: 'en' | 'vi' = 'en', reduced = false) {
+async function mount(stage: SplashStage = 'chunk', locale: 'en' | 'vi' = 'en', reduced = false, load = true) {
   if (root) await act(async () => { root!.unmount() })
   container.remove()
   container = document.createElement('div')
@@ -39,6 +39,9 @@ async function mount(stage: SplashStage = 'chunk', locale: 'en' | 'vi' = 'en', r
   root = createRoot(container)
   await act(async () => {
     root!.render(<SplashScreen text={copyFor[locale]} stage={stage} reduced={reduced} />)
+  })
+  if (load) await act(async () => {
+    container.querySelectorAll('img').forEach(img => img.dispatchEvent(new Event('load')))
   })
 }
 
@@ -78,6 +81,32 @@ describe('boot splash screen', () => {
         expect(container.querySelector('[role="status"]')?.textContent).toContain(copy.splash.stage[stage])
       }
     }
+  })
+
+  it('keeps the last ready artwork and caption while a poster stalls or fails', async () => {
+    await mount('warm', 'en', false, false)
+    const [plaza, pier, court] = container.querySelectorAll('img')
+    await act(async () => {
+      plaza.dispatchEvent(new Event('load'))
+      court.dispatchEvent(new Event('load'))
+    })
+    await poll(splashSlideMs)
+    expect(shownPoster()).toBe('plaza')
+    await act(async () => { pier.dispatchEvent(new Event('error')) })
+    expect(container.contains(pier)).toBe(false)
+    expect(shownPoster()).toBe('plaza')
+    expect(container.querySelector('.splash-title')?.textContent).toBe(copyFor.en.splash.slides.plaza.title)
+    await poll(splashSlideMs)
+    expect(shownPoster()).toBe('court')
+  })
+
+  it.each([true, false])('keeps loading status when all posters fail (reduced %s)', async reduced => {
+    await mount('warm', 'en', reduced, false)
+    await act(async () => {
+      container.querySelectorAll('img').forEach(img => img.dispatchEvent(new Event('error')))
+    })
+    expect(container.querySelector('img')).toBeNull()
+    expect(shownStage()).toBe(copyFor.en.splash.stage.warm)
   })
 
   it('moves the poster on its own clock, so a late frame cannot skip one', async () => {
