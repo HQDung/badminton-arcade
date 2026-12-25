@@ -2,7 +2,6 @@
 // vehicles. Every item stands on y = 0 round x = z = 0 and faces +z unless it says otherwise.
 import { armPieces, headHeight, headPieces, legPieces, shade, shoulder, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
 import { drumData, eggData, loftData, placed, ringData, turnedData, type Ring, type Shape } from './roundShapes'
-import { block as square, cuts, solid } from './blockShapes'
 import { bar as strap, spun as worn } from './squareShapes'
 import { easedBoxData } from './boxShapes'
 
@@ -169,16 +168,12 @@ export const gull = (): Piece[] => [
   ]),
   tube('#fda52f', [[0, 0.305, 0.2, 0.022, 0.022], [0, 0.298, 0.28, 0.009, 0.01]], { sides: 7 }),
 ]
-/** A white swan-like lake duck, sat on the water at y = 0: square and in one piece, like every animal. */
+/** A white swan-like lake duck, sat on the water at y = 0. */
 export const lakeDuck = (hex = '#f4efe3', bill = '#e8b23f'): Piece[] => [
-  solid(hex, cuts.block, [[-0.03, 0.25, 0.42], [0.05, 0.33, 0.54, 0, -0.03], [0.15, 0.32, 0.52, 0, -0.03], [0.2, 0.25, 0.4, 0, -0.03]], 0.035, [0.02, 0.03]),
-  square(hex, cuts.block, [0, 0.19, -0.29], [0.15, 0.09, 0.13], 0.02, [0.45, 0, 0]),
-  solid(hex, cuts.block, [[0.1, 0.15, 0.15, 0, 0.15], [0.26, 0.105, 0.105, 0, 0.19], [0.285, 0.15, 0.17, 0, 0.215], [0.4, 0.145, 0.16, 0, 0.215]], 0.022, [0.01, 0.025]),
-  square(bill, cuts.block, [0, 0.325, 0.335], [0.082, 0.04, 0.11], 0.011),
-  ...both((s) => [
-    square('#2b2e33', cuts.block, [s * 0.0745, 0.363, 0.25], [0.008, 0.045, 0.03], 0.003), square('#ffffff', cuts.block, [s * 0.0785, 0.373, 0.256], [0.004, 0.015, 0.011], 0.0015),
-    square(shade(hex, 0.93), cuts.block, [s * 0.16, 0.13, -0.05], [0.035, 0.11, 0.33], 0.014, [0.1, 0, 0]),
-  ]),
+  tube(hex, [[0, 0.16, -0.3, 0.03, 0.03], [0, 0.09, -0.16, 0.13, 0.1], [0, 0.07, 0.04, 0.165, 0.125], [0, 0.1, 0.18, 0.1, 0.1]], { sides: 14 }),
+  tube(hex, [[0, 0.12, 0.17, 0.06], [0, 0.27, 0.2, 0.045], [0, 0.34, 0.22, 0.075], [0, 0.345, 0.25, 0.068]], { sides: 12 }),
+  tube(bill, [[0, 0.325, 0.3, 0.036, 0.02], [0, 0.31, 0.385, 0.034, 0.01]], { sides: 8 }),
+  ...both((s) => [egg('#2b2e33', s * 0.06, 0.365, 0.275, 0.018, 0.026, 0.022, undefined, 6), tube(shade(hex, 0.93), [[s * 0.135, 0.13, 0.1, 0.03, 0.05], [s * 0.15, 0.13, -0.06, 0.032, 0.066], [s * 0.08, 0.17, -0.24, 0.014, 0.022]], { sides: 8 })]),
 ]
 
 // --- In the sea ---
