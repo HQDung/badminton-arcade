@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { bindCanvasRecovery, createRecoveryController, ensureSurfaceTransform } from './fishingRecovery'
+import { pen } from '../testing/pen'
 import { paintCoastAtlas } from '../rendering/art/voyageArt'
 import { pondStages } from '../modes/pond/pond.hot'
 
@@ -137,25 +138,7 @@ describe('Sunset Catch canvas and lifecycle recovery', () => {
   })
 
   it('repaints coast fallback atlas cleanly after a silent dimension reset', () => {
-    const calls: string[] = []
-    const mockCtx = {
-      fillStyle: '',
-      setTransform: () => calls.push('setTransform'),
-      clearRect: () => calls.push('clearRect'),
-      scale: () => calls.push('scale'),
-      fillRect: () => calls.push('fillRect'),
-      beginPath: () => {},
-      moveTo: () => {},
-      lineTo: () => {},
-      closePath: () => {},
-      fill: () => {},
-      stroke: () => {},
-      arc: () => {},
-      ellipse: () => {},
-      save: () => {},
-      restore: () => {},
-      translate: () => {},
-    }
+    const mockCtx = pen()
     const canvas = document.createElement('canvas')
     canvas.getContext = (() => mockCtx) as unknown as typeof canvas.getContext
 
@@ -163,9 +146,10 @@ describe('Sunset Catch canvas and lifecycle recovery', () => {
     expect(paintCoastAtlas(canvas, { coast })).toBe(true)
     expect(canvas.width).toBe(256)
     expect(canvas.height).toBe(384)
-    expect(calls[0]).toBe('setTransform')
-    expect(calls[1]).toBe('clearRect')
-    expect(calls[2]).toBe('scale')
-    expect(calls.filter(c => c === 'fillRect').length).toBeGreaterThan(20)
+    const order = (call: unknown) => vi.mocked(call as typeof mockCtx.save).mock.invocationCallOrder[0]
+    expect(order(mockCtx.setTransform)).toBeLessThan(order(mockCtx.clearRect))
+    expect(order(mockCtx.clearRect)).toBeLessThan(order(mockCtx.scale))
+    expect(vi.mocked(mockCtx.fill).mock.calls.length).toBeGreaterThan(20)
+    expect(mockCtx.fillRect).not.toHaveBeenCalled()
   })
 })

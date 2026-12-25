@@ -1,9 +1,10 @@
+import { kelp, mark } from '../art/softPen.hot'
 import { fishingHeight, fishingWidth, waterline, type FishingRun } from '../../gameplay/fishing.hot'
 
 const tau = Math.PI * 2
 
 export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElement, surface: number,
-  scale: number, time: number, voxel = false, dashX = -999, dashStrength = 0, reduced = false, lowQuality = false) {
+  scale: number, time: number, dashX = -999, dashStrength = 0, reduced = false, lowQuality = false) {
   if (reduced) { time = 0; dashStrength = 0 }
   const depth = fishingHeight - waterline
   ctx.drawImage(light, 0, waterline, fishingWidth, depth, 0, surface, fishingWidth, depth * scale)
@@ -25,15 +26,19 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
     const wave = Math.sin(i * 13 + time * 1.9)
     const x = 492 + (27 + i * 1.5) * Math.sin(i * 7.4 + time * 0.49)
     ctx.fillStyle = i % 3 ? '#ffefa478' : '#fffbdaba'
-    ctx.fillRect(x, (3 + i * 2.7 + wave) * scale, 14 + 11 * wave, 1.7)
+    mark(ctx, x, (3 + i * 2.7 + wave) * scale, 14 + 11 * wave, 1.7)
   }
   // Double crest follows the surface across x; time is in seconds.
-  for (let x = 0; x < fishingWidth; x += lowQuality ? 16 : 8) {
-    const wave = Math.sin(x * tau / 160 + time * 1.1) * 2
-    ctx.fillStyle = '#FFE2A1'
-    ctx.fillRect(x, wave, lowQuality ? 16 : 8, 1)
-    ctx.fillStyle = '#B9FFEC'
-    ctx.fillRect(x, wave + 2, lowQuality ? 16 : 8, 1)
+  for (let line = 0; line < 2; line++) {
+    ctx.strokeStyle = line ? '#B9FFEC' : '#FFE2A1'
+    ctx.lineWidth = 1.1
+    ctx.beginPath()
+    for (let x = 0; x <= fishingWidth; x += lowQuality ? 20 : 10) {
+      const y = Math.sin(x * tau / 160 + time * 1.1) * 2 + 0.5 + line * 2
+      if (x) ctx.lineTo(x, y)
+      else ctx.moveTo(x, y)
+    }
+    ctx.stroke()
   }
   for (let i = 0; i < (reduced ? 0 : lowQuality ? 8 : 28); i++) {
     const phase = (i * 0.618 + time * (0.036 + i % 4 * 0.012)) % 1
@@ -43,10 +48,9 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
     ctx.strokeStyle = '#bcfff673'
     ctx.lineWidth = 1.2
     ctx.beginPath()
-    if (voxel) ctx.rect(x - r, y - r, 2 * r, 2 * r)
-    else ctx.arc(x, y, r, 0, tau)
+    ctx.arc(x, y, r, 0, tau)
     ctx.stroke()
-    ctx.fillRect(x - r * 0.65, y - r * 0.72, 1.6, 1.6)
+    mark(ctx, x - r * 0.65, y - r * 0.72, 1.6, 1.6)
   }
   // Two foreground reefs leave the casting lanes clear and sway when a fish dashes past.
   ctx.translate(0, depth * scale)
@@ -56,19 +60,7 @@ export function paintTide(ctx: CanvasRenderingContext2D, light: HTMLCanvasElemen
     const h = (42 + i * 37 % 72) * Math.min(1.3, scale)
     const push = dashStrength > 0 ? Math.max(0, 1 - Math.abs(x - dashX) / 190) * dashStrength * (x < dashX ? -18 : 18) : 0
     const bend = Math.sin(time * 1.25 + i * 0.47) * 12 + push
-    ctx.fillStyle = i % 3 === 0 ? '#228d91' : i % 3 === 1 ? '#12516a' : '#113651'
-    if (voxel) {
-      for (let j = 0; j < 5; j++) {
-        const offset = Math.round(bend * j / 16) * 4
-        ctx.fillRect(x + offset - 8 + j, -h * (j + 1) / 5, 16 - j * 2, h / 5 + 1)
-      }
-      continue
-    }
-    ctx.beginPath()
-    ctx.moveTo(x - 9, 0)
-    ctx.quadraticCurveTo(x - 17 + bend, -h * 0.65, x + bend, -h)
-    ctx.quadraticCurveTo(x + 11 + bend, -h * 0.48, x + 9, 0)
-    ctx.fill()
+    kelp(ctx, i % 3 === 0 ? '#228d91' : i % 3 === 1 ? '#12516a' : '#113651', i % 3 === 0 ? '#4fc4b8' : '#1f6d84', x, 4, h, 13, bend * 0.75)
   }
   ctx.restore()
 }
@@ -130,7 +122,7 @@ export function paintUnderwaterWorld(ctx: CanvasRenderingContext2D, run: Fishing
       for (let i = 0; i < 10; i++) {
         const y = depth * (0.14 + i * 0.08)
         const x = ((i * 157 + (reduced ? 0 : time * 145 * flowDir)) % 720 + 720) % 720 - 80
-        ctx.fillRect(x, y, 42 + (i % 3) * 14, 2)
+        mark(ctx, x, y, 42 + (i % 3) * 14, 2)
       }
     }
     ctx.strokeStyle = '#11444e94'
@@ -159,7 +151,7 @@ export function paintUnderwaterWorld(ctx: CanvasRenderingContext2D, run: Fishing
     for (let i = 0; i < 12; i++) {
       const x = (i * 127 + (reduced ? 0 : Math.sin(time * 0.6 + i) * 18)) % fishingWidth
       const y = depth * (0.18 + ((i * 53) % 72) / 100)
-      ctx.fillRect(x, y, 2.5, 2.5)
+      mark(ctx, x, y, 2.5, 2.5)
     }
     ctx.strokeStyle = habitat === 'moon' ? '#4a357090' : '#19545890'
     ctx.fillStyle = habitat === 'moon' ? '#b08ee86c' : '#52cbbd6c'
@@ -260,26 +252,20 @@ export function paintUnderwaterWorld(ctx: CanvasRenderingContext2D, run: Fishing
       const rx = dashX + Math.sin(i * 2.3 + time * 8) * (10 + spread * 26)
       const ry = localY - spread * 22 + (i % 2 ? 4 : -4)
       const sz = 2 + (1 - spread) * 2.5
-      ctx.fillRect(rx, ry, sz, sz)
+      mark(ctx, rx, ry, sz, sz)
     }
   }
   ctx.restore()
 }
 
-export function paintWake(ctx: CanvasRenderingContext2D, x: number, surface: number, time: number, voxel = false) {
+export function paintWake(ctx: CanvasRenderingContext2D, x: number, surface: number, time: number) {
   ctx.lineWidth = 2
   for (let i = 0; i < 2; i++) {
     const phase = (time * 1.4 + i / 2) % 1
     ctx.globalAlpha = 0.8 * (1 - phase)
     ctx.strokeStyle = '#edffdf'
     ctx.beginPath()
-    if (voxel) {
-      const reach = 6 + 38 * phase
-      for (let side = -1; side <= 1; side += 2) {
-        ctx.rect(x + side * reach - 5, surface + phase * 7, 10, 2)
-        ctx.rect(x + side * reach * 0.55 - 4, surface - phase * 4, 8, 2)
-      }
-    } else ctx.ellipse(x, surface + 2, 6 + 38 * phase, 2 + 6 * phase, 0, 0, tau)
+    ctx.ellipse(x, surface + 2, 6 + 38 * phase, 2 + 6 * phase, 0, 0, tau)
     ctx.stroke()
   }
   ctx.globalAlpha = 1

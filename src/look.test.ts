@@ -28,7 +28,6 @@ const boxes: Record<string, number> = {
   'concertStage.ts': 12,
   'courtArchitecture.ts': 15,
   'courtyard.ts': 25,
-  'games/sunset-catch/rendering/art/voyageArt.ts': 103,
   'games/sunset-catch/rendering/lagoon/lagoon.ts': 7,
   'lobby.ts': 7,
   'mooredShip.ts': 17,
@@ -55,6 +54,11 @@ describe('the look (docs/LOOK.md)', () => {
       const count = text.match(/\b(?:block|box|vBox|soft|cube|slab)\(/g)?.length ?? 0
       if (count > 4) expect(count, `${file}: use itemShapes, sceneryShapes or peopleShapes instead of more boxes`).toBeLessThanOrEqual(boxes[file] ?? 4)
     }
+  })
+
+  it('draws no squares on the flat canvases: a rectangle is only ever a wash from edge to edge', () => {
+    const squares = sources.filter(({ file }) => /sunset-catch\/rendering\/.*\.hot\.ts$/.test(file)).flatMap(({ file, text }) => [...text.matchAll(/\.(?:fillRect|strokeRect)\(([^,]+),/g)].filter(([, x]) => !/^(?:0|2|2 \* unit|lockedLeft \? 0 : 320)$/.test(x)).map(([call]) => `${file} ${call}`))
+    expect(squares, 'use oval, pill, mark or glint of softPen.hot.ts').toEqual([])
   })
 
   it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {

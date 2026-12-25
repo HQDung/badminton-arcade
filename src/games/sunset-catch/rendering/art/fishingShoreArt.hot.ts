@@ -1,5 +1,6 @@
 import type { Lagoon } from '../lagoon/lagoon'
 import { drawActor } from '../lagoon/lagoon.hot'
+import { glint, oval, pill } from './softPen.hot'
 import { catchTypes, fishingWidth, isGiant, lineLoad, rodX, waterline, type FishingRun } from '../../gameplay/fishing.hot'
 
 export type Atlas = HTMLImageElement | HTMLCanvasElement
@@ -50,30 +51,6 @@ export function paintLayeredShoreDepth(ctx: CanvasRenderingContext2D, scale: num
   oval(ctx, '#ffd588', 564 - shimmer * 0.7, 134 * scale, 33, 1.1 * scale)
   oval(ctx, '#fff1b8', 422 + shimmer * 0.5, 134.4 * scale, 15, 0.9 * scale)
   ctx.restore()
-}
-
-export function oval(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, rx: number, ry = rx) {
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2)
-  ctx.fill()
-}
-export function pill(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number, r = Math.min(w, h) / 2) {
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
-  ctx.fill()
-}
-// A star of four soft points, for every glint and sparkle.
-export function glint(ctx: CanvasRenderingContext2D, color: string, x: number, y: number, rx: number, ry = rx) {
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.moveTo(x, y - ry)
-  ctx.quadraticCurveTo(x, y, x + rx, y)
-  ctx.quadraticCurveTo(x, y, x, y + ry)
-  ctx.quadraticCurveTo(x, y, x - rx, y)
-  ctx.quadraticCurveTo(x, y, x, y - ry)
-  ctx.fill()
 }
 
 export const catchPoseDurationMs = 1050

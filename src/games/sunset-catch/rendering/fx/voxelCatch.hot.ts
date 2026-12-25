@@ -1,5 +1,5 @@
 import { fishingWidth, rodX, type FishingRun } from '../../gameplay/fishing.hot'
-import { glint, oval } from '../art/fishingShoreArt.hot'
+import { glint, oval } from '../art/softPen.hot'
 
 export function paintHarbour(ctx: CanvasRenderingContext2D, run: FishingRun, time: number, skyScale: number,
   shoreLift: number, surface: number, jokeAge: number, reduced: boolean, gripX = 264, corgi?: HTMLCanvasElement) {

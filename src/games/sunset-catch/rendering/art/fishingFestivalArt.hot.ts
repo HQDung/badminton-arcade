@@ -1,3 +1,4 @@
+import { glint, oval, pill, mark } from './softPen.hot'
 import { rodBody, rodLine, rodEnd, rodLayout } from './rodArt.hot'
 import type { Lagoon } from '../lagoon/lagoon'
 import { paintHarbour } from '../fx/voxelCatch.hot'
@@ -19,10 +20,19 @@ export function drawFestivalPhoto(ctx: CanvasRenderingContext2D, backdrop: HTMLC
   if (art?.voxel) {
     paintHarbour(ctx, run, 0, 1, 0, waterline, 430, true)
     if (kind !== 'whale') {
-      ctx.fillStyle = '#ffd87a'
-      for (let i = 0; i < 10; i++) ctx.fillRect(264 + i * 7, 91 - i * 4, 8, 5)
-      ctx.fillStyle = '#fff0b6'
-      ctx.fillRect(319, 63, 3, 94)
+      ctx.lineCap = 'round'
+      ctx.strokeStyle = '#ffd87a'
+      ctx.lineWidth = 4.5
+      ctx.beginPath()
+      ctx.moveTo(266, 94)
+      ctx.quadraticCurveTo(300, 78, 320, 62)
+      ctx.stroke()
+      ctx.strokeStyle = '#fff0b6'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(320, 62)
+      ctx.quadraticCurveTo(317, 112, 322, 158)
+      ctx.stroke()
     }
   }
   drawFestivalReaction(ctx, run, 1, waterline, 430, false, kind, true, shore, fish)
@@ -44,37 +54,37 @@ function paintCrane(ctx: CanvasRenderingContext2D, x: number, y: number, scale: 
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(1, scale)
-  ctx.fillStyle = '#49384b'
-  ctx.fillRect(-105, 23, 69, 10)
-  ctx.fillRect(-100, 29, 16, 10)
-  ctx.fillRect(-57, 29, 16, 10)
-  ctx.fillStyle = '#89726d'
-  ctx.fillRect(-96, 32, 7, 5)
-  ctx.fillRect(-53, 32, 7, 5)
-  ctx.fillStyle = '#ffc453'
-  ctx.fillRect(-108, 15, 74, 11)
-  ctx.fillRect(-102, -8, 36, 26)
-  ctx.fillRect(-105, -11, 42, 5)
-  ctx.fillStyle = '#335765'
-  ctx.fillRect(-98, -4, 27, 19)
-  ctx.fillStyle = '#6bc9af'
-  ctx.fillRect(-92, 7, 15, 8)
-  ctx.fillStyle = '#ffc49b'
-  ctx.fillRect(-90, 0, 12, 9)
+  // Tracks with their wheels, the cab around the driver, then the boom in one curve.
+  pill(ctx, '#49384b', -108, 22, 76, 17)
+  for (let i = 0; i < 4; i++) {
+    oval(ctx, '#89726d', -99.5 + i * 19.5, 30.5, 6)
+    oval(ctx, '#49384b', -99.5 + i * 19.5, 30.5, 2.4)
+  }
+  pill(ctx, '#ffc453', -108, 13, 74, 13, 5)
+  pill(ctx, '#d18b39', -68, 4, 24, 15, 5)
+  pill(ctx, '#ffc453', -103, -10, 38, 28, 7)
+  pill(ctx, '#e39c3f', -106, -13, 44, 6)
+  pill(ctx, '#335765', -98, -5, 27, 20, 5)
+  pill(ctx, '#6bc9af', -92, 7, 15, 9, 4)
+  oval(ctx, '#ffc49b', -84.5, 3, 6)
   ctx.fillStyle = '#544059'
-  ctx.fillRect(-91, -2, 14, 4)
-  ctx.fillRect(-81, 3, 2, 2)
-  ctx.fillStyle = '#d18b39'
-  ctx.fillRect(-66, 6, 20, 14)
-  ctx.fillRect(-54, -20, 12, 31)
-  ctx.fillStyle = '#ffda75'
-  ctx.fillRect(-52, -22, 15, 10)
-  ctx.fillRect(-40, -29, 17, 9)
-  ctx.fillRect(-26, -24, 16, 8)
-  ctx.fillRect(-13, -17, 12, 9)
-  ctx.fillRect(-5, -10, 8, 7)
-  ctx.fillStyle = '#7a533e'
-  ctx.fillRect(-4, -5, 8, 6)
+  ctx.beginPath()
+  ctx.arc(-84.5, 2, 6.4, Math.PI, 0)
+  ctx.quadraticCurveTo(-82, -2, -90.9, 2)
+  ctx.fill()
+  oval(ctx, '#544059', -81, 4, 0.9)
+  ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.strokeStyle = '#d18b39'
+  ctx.lineWidth = 13
+  ctx.beginPath()
+  ctx.moveTo(-49, 9)
+  ctx.quadraticCurveTo(-51, -26, -31, -25)
+  ctx.quadraticCurveTo(-10, -22, 0, -5)
+  ctx.stroke()
+  ctx.strokeStyle = '#ffda75'
+  ctx.lineWidth = 7
+  ctx.stroke()
+  oval(ctx, '#7a533e', 0, -3, 4.4)
   ctx.restore()
 }
 
@@ -87,10 +97,13 @@ function anglerHead(ctx: CanvasRenderingContext2D, shore: Atlas | null, voxel = 
     if (voxel) ctx.drawImage(shore, 414, 1192, 118, 74, -30, -46, 59, 37)
     else ctx.drawImage(shore, 398, 1156, 92, 88, -23, -53, 46, 44)
   } else {
-    ctx.fillStyle = '#ffc49b'
-    ctx.fillRect(-14, -36, 28, 27)
-    ctx.fillStyle = '#412e4f'
-    ctx.fillRect(6, -30, 5, 7)
+    oval(ctx, '#ffc49b', 0, -22, 14)
+    oval(ctx, '#412e4f', 8, -23, 2, 2.8)
+    ctx.fillStyle = '#533f60'
+    ctx.beginPath()
+    ctx.arc(0, -24, 14.6, Math.PI, 0)
+    ctx.quadraticCurveTo(2, -31, -14.6, -24)
+    ctx.fill()
   }
 }
 
@@ -100,26 +113,20 @@ function tumblingAngler(ctx: CanvasRenderingContext2D, shore: Atlas | null, voxe
     ctx.save()
     ctx.translate(side * 8, 12)
     ctx.rotate(side * (0.45 + wave * 0.93))
-    ctx.fillStyle = '#412e4f'
-    ctx.fillRect(-5, 0, 11, 21)
-    ctx.fillStyle = '#fff2cf'
-    ctx.fillRect(-5, 17, 16, 7)
+    pill(ctx, '#412e4f', -5, -2, 11, 23)
+    pill(ctx, '#fff2cf', -5, 16, 17, 8)
     ctx.restore()
   }
-  ctx.fillStyle = '#167078'
-  ctx.fillRect(-17, -10, 34, 26)
-  ctx.fillStyle = '#40d1b1'
-  ctx.fillRect(-12, -9, 27, 21)
+  pill(ctx, '#167078', -17, -12, 34, 29, 12)
+  pill(ctx, '#40d1b1', -11, -11, 27, 23, 10)
   anglerHead(ctx, shore, voxel)
   ctx.save()
   ctx.translate(-13, -4)
   ctx.rotate(0.45 + 1.22 * wave)
-  ctx.fillStyle = '#ffbd86'
-  ctx.fillRect(-33, -5, 33, 10)
-  ctx.fillRect(-39, -8, 13, 15)
+  pill(ctx, '#ffbd86', -34, -5, 36, 10)
+  oval(ctx, '#ffbd86', -34, 0, 7)
   ctx.restore()
-  ctx.fillStyle = '#ffbd86'
-  ctx.fillRect(6, -10, 27, 10)
+  pill(ctx, '#ffbd86', 4, -10, 29, 10)
 }
 
 // Rotate the outlet around the hand or cab. Keep the cable in world space so
@@ -180,50 +187,48 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
     const cheerHop = !reduced && landed ? Math.abs(Math.sin(Math.max(0, age) / 180)) * 8 * scale : 0
     ctx.save()
     ctx.translate(slip + (atlas && run.gear ? rodLayout[run.gear.rodId].gripX - 264 : 0), -cheerHop)
-    ctx.fillStyle = '#473750'
-    ctx.fillRect(224, 121 * scale, 14, 15 * scale)
-    ctx.fillRect(247, 122 * scale, 14, 14 * scale)
-    ctx.fillStyle = '#77c4ab'
-    ctx.fillRect(222, 103 * scale, 36, 21 * scale)
+    ctx.scale(1, scale)
+    pill(ctx, '#473750', 224, 118, 14, 19, 6)
+    pill(ctx, '#473750', 246, 118, 14, 19, 6)
+    pill(ctx, '#77c4ab', 222, 101, 36, 25, 11)
     if (run.festival.album) {
-      ctx.fillStyle = run.anchor ? '#f9ca73' : '#806977'
-      ctx.fillRect(222, 118 * scale, 36, 5 * scale)
-      ctx.fillStyle = '#77584e'
-      ctx.fillRect(239, 117 * scale, 6, 7 * scale)
+      pill(ctx, run.anchor ? '#f9ca73' : '#806977', 222, 118, 36, 5)
+      pill(ctx, '#77584e', 239, 117, 6, 7, 2)
     }
-    ctx.fillStyle = '#ffc49b'
-    ctx.fillRect(227, 81 * scale, 26, 23 * scale)
-    ctx.fillRect(250, 107 * scale, 24, 8 * scale)
+    pill(ctx, '#ffc49b', 248, 106, 27, 9)
+    oval(ctx, '#ffc49b', 240, 92, 13)
+    oval(ctx, '#533f60', 248.6, 93, 1.8, 2.4)
     ctx.fillStyle = '#533f60'
-    ctx.fillRect(225, 77 * scale, 28, 11 * scale)
-    ctx.fillRect(247, 92 * scale, 4, 4 * scale)
-    ctx.fillStyle = '#ffe2a0'
-    ctx.fillRect(220, 82 * scale, 42, 5 * scale)
+    ctx.beginPath()
+    ctx.arc(240, 87, 13, Math.PI, 0)
+    ctx.closePath()
+    ctx.fill()
+    pill(ctx, '#ffe2a0', 220, 84, 42, 5)
     ctx.restore()
   }
   if (!shore) {
     // The reader lowers the newspaper during a tug; the cook brings a tiny plate.
-    ctx.fillStyle = '#69535c'
-    ctx.fillRect(149, y, 53, 8)
-    ctx.fillStyle = '#798ca4'
-    ctx.fillRect(164, y - 26, 21, 27)
-    ctx.fillStyle = '#d1aba1'
-    ctx.fillRect(163, y - 43, 24, 19)
-    ctx.fillStyle = '#fff0d2'
-    ctx.fillRect(174, fighting || splashing || landed ? y - 9 : y - 29, 19, 13)
+    pill(ctx, '#69535c', 149, y, 53, 8)
+    pill(ctx, '#798ca4', 163, y - 28, 23, 31, 9)
+    oval(ctx, '#d1aba1', 175, y - 34, 11)
+    pill(ctx, '#fff0d2', 174, fighting || splashing || landed ? y - 9 : y - 29, 19, 13, 2)
   }
   if (fighting && run.slips && !craneUnlocked(run)) {
     ctx.fillStyle = '#fc9f64'
-    ctx.fillRect(292, y + 7, 16, 6)
-    ctx.fillRect(312, y + 10, 16, 6)
+    mark(ctx, 292, y + 7, 16, 6)
+    mark(ctx, 312, y + 10, 16, 6)
   }
   if (age < 1000 && feedback === 'pearl') {
-    ctx.fillStyle = '#bd6990'
-    ctx.fillRect(310, surface + 15, 34, 12)
-    ctx.fillStyle = '#ffe2d5'
-    ctx.fillRect(321, surface + 7, 12, 12)
-    ctx.fillStyle = '#fff1bd'
-    ctx.fillRect(325, surface + 4, 4, 18)
+    // An open shell with its pearl.
+    for (let side = -1; side <= 1; side += 2) {
+      ctx.fillStyle = side < 0 ? '#d988ab' : '#bd6990'
+      ctx.beginPath()
+      ctx.moveTo(310, surface + 18)
+      ctx.quadraticCurveTo(327, surface + 18 + side * 17, 344, surface + 18)
+      ctx.fill()
+    }
+    oval(ctx, '#ffe2d5', 327, surface + 15, 6)
+    glint(ctx, '#fff8dc', 329, surface + 12, 7)
   }
   if (splashing) {
     const impact = age - impactMs
@@ -265,8 +270,8 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
       }
       if (age < 900) {
         ctx.fillStyle = '#ff524b'
-        ctx.fillRect(x + 38, bodyY - 68 * scale, 9, 21 * scale)
-        ctx.fillRect(x + 38, bodyY - 43 * scale, 9, 8 * scale)
+        mark(ctx, x + 38, bodyY - 68 * scale, 9, 21 * scale)
+        mark(ctx, x + 38, bodyY - 43 * scale, 9, 8 * scale)
       }
     }
     if (!reduced && run.runaway && impact < 840) {
@@ -288,15 +293,20 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
       }
     }
     const duckX = reduced ? 116 : 218 - Math.min(115, age * 0.14)
+    // The duck runs off with a slipper.
     ctx.fillStyle = '#f3c657'
-    ctx.fillRect(duckX, y - 13, 30, 12)
-    ctx.fillRect(duckX - 5, y - 20, 15, 14)
-    ctx.fillStyle = '#e58753'
-    ctx.fillRect(duckX - 12, y - 13, 10, 4)
-    ctx.fillStyle = '#f98974'
-    ctx.fillRect(duckX - 19, y - 9, 16, 5)
-    ctx.fillStyle = '#fcdfae'
-    ctx.fillRect(duckX - 20, y - 4, 17, 2)
+    ctx.beginPath()
+    ctx.moveTo(duckX - 5, y - 6)
+    ctx.bezierCurveTo(duckX, y - 13, duckX + 20, y - 14, duckX + 31, y - 15)
+    ctx.bezierCurveTo(duckX + 28, y - 2, duckX + 14, y + 1, duckX + 6, y)
+    ctx.quadraticCurveTo(duckX - 4, y, duckX - 5, y - 6)
+    ctx.fill()
+    oval(ctx, '#f3c657', duckX + 1, y - 14, 7.4)
+    oval(ctx, '#e0a83f', duckX + 14, y - 7, 8, 3.8)
+    oval(ctx, '#4a3244', duckX - 1, y - 15.4, 1.2)
+    pill(ctx, '#e58753', duckX - 12, y - 14, 9, 4)
+    pill(ctx, '#f98974', duckX - 20, y - 10, 17, 6)
+    pill(ctx, '#fcdfae', duckX - 20, y - 5, 17, 3)
     if (impact >= 430 || reduced) {
       const rise = reduced ? 1 : Math.min(1, (impact - 430) / 360)
       ctx.save()
@@ -310,26 +320,27 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
       } else anglerHead(ctx, shore, fish?.voxel)
       ctx.restore()
       ctx.fillStyle = '#b9f4e6'
-      ctx.fillRect(345, surface + 8, 70, 4)
+      mark(ctx, 345, surface + 8, 70, 4)
     }
     if (!reduced) spray(ctx, 380, surface, impact / 890)
   }
   const served = run.motion - run.orderAt < 1200 && !photo
   if ((!shore && (landed || served)) || (age < 1000 && feedback === 'lid')) {
-    ctx.fillStyle = '#efe6ca'
-    ctx.fillRect(388, y - 47, 28, 21)
-    ctx.fillStyle = '#c48162'
-    ctx.fillRect(392, y - 25, 22, 17)
-    ctx.fillStyle = '#efe6ca'
-    ctx.fillRect(389, y - 9, 27, 13)
-    ctx.fillRect(367, y - 29, 19, 5)
+    // The cook: a tall hat, a round face, an apron.
+    pill(ctx, '#efe6ca', 391, y - 13, 24, 18, 7)
+    oval(ctx, '#c48162', 403, y - 18, 10)
+    pill(ctx, '#efe6ca', 393, y - 34, 20, 13, 4)
+    oval(ctx, '#efe6ca', 396, y - 38, 7)
+    oval(ctx, '#fbf5e2', 404, y - 41, 8)
+    oval(ctx, '#efe6ca', 411, y - 37, 6)
+    pill(ctx, '#efe6ca', 367, y - 29, 19, 5)
     if (feedback === 'lid') {
       ctx.fillStyle = '#ffcb68'
-      ctx.fillRect(366, y - 41 - (reduced ? 0 : Math.sin(age * Math.PI / 1000) * 14), 22, 5)
+      mark(ctx, 366, y - 41 - (reduced ? 0 : Math.sin(age * Math.PI / 1000) * 14), 22, 5)
     } else {
       ctx.fillStyle = '#c0e5c4'
-      ctx.fillRect(198, y - 36, 25, 6)
-      ctx.fillRect(426, y - 38, 25, 6)
+      mark(ctx, 198, y - 36, 25, 6)
+      mark(ctx, 426, y - 38, 25, 6)
     }
   }
   if (!shore && landed && feedback === 'grouper') {
@@ -337,9 +348,9 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
     ctx.translate(156, y)
     ctx.rotate(reduced ? -0.4 : -0.55 * Math.sin(age * Math.PI / 1050))
     ctx.fillStyle = '#8f694e'
-    ctx.fillRect(-17, -5, 35, 8)
-    ctx.fillRect(-15, 1, 6, 14)
-    ctx.fillRect(11, 1, 6, 14)
+    mark(ctx, -17, -5, 35, 8)
+    mark(ctx, -15, 1, 6, 14)
+    mark(ctx, 11, 1, 6, 14)
     ctx.restore()
   }
   if (!shore && landed && feedback === 'tuna') {
@@ -348,17 +359,17 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
     ctx.translate(374, y - 45)
     ctx.rotate(spin)
     ctx.fillStyle = '#ffcb68'
-    ctx.fillRect(-12, -3, 24, 6)
-    ctx.fillRect(-3, -8, 6, 6)
+    mark(ctx, -12, -3, 24, 6)
+    mark(ctx, -3, -8, 6, 6)
     ctx.restore()
   }
   if (!shore && landed && feedback === 'balloon') {
     ctx.fillStyle = '#f5a476'
-    ctx.fillRect(80, surface + 7, 55, 34)
+    mark(ctx, 80, surface + 7, 55, 34)
     ctx.fillStyle = '#a16648'
-    ctx.fillRect(60, surface + 4, 96, 6)
-    ctx.fillRect(74, surface + 10, 5, 10)
-    ctx.fillRect(140, surface + 10, 5, 10)
+    mark(ctx, 60, surface + 4, 96, 6)
+    mark(ctx, 74, surface + 10, 5, 10)
+    mark(ctx, 140, surface + 10, 5, 10)
   }
   if (whale) {
     const time = Math.min(1, age / celebrationMs)
@@ -366,17 +377,18 @@ export function drawFestivalReaction(ctx: CanvasRenderingContext2D, run: Fishing
     const lift = arc * 62 * scale
     if (fish) {
       paintAtlasFish(ctx, fish, 'whale', 500, surface + 8 * unit, unit, -1, 0)
-      paintSpout(ctx, 500 - 4 * unit, surface - 4 * unit, lift, unit, fish.voxel)
+      paintSpout(ctx, 500 - 4 * unit, surface - 4 * unit, lift, unit)
     } else {
       ctx.fillStyle = '#849ec4'
-      ctx.fillRect(450, surface - 16, 96, 53)
-      ctx.fillRect(535, surface - 20, 30, 22)
-      ctx.fillStyle = '#284754'
-      ctx.fillRect(465, surface - 3, 6, 6)
-      ctx.fillStyle = '#a7ebeb'
-      ctx.fillRect(490, surface - lift, 8, lift)
-      ctx.fillRect(479, surface - lift + 10, 6, 9)
-      ctx.fillRect(505, surface - lift + 10, 6, 9)
+      ctx.beginPath()
+      ctx.moveTo(450, surface + 12)
+      ctx.bezierCurveTo(452, surface - 24, 512, surface - 24, 540, surface - 2)
+      ctx.quadraticCurveTo(549, surface - 12, 566, surface - 20)
+      ctx.bezierCurveTo(564, surface - 6, 556, surface + 6, 545, surface + 12)
+      ctx.bezierCurveTo(520, surface + 40, 458, surface + 42, 450, surface + 12)
+      ctx.fill()
+      oval(ctx, '#284754', 468, surface, 3.2)
+      paintSpout(ctx, 494, surface - 14, lift, unit)
     }
     if (airborneCrane && shore) {
       ctx.imageSmoothingEnabled = true

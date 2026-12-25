@@ -1,3 +1,4 @@
+import { glint, kelp, oval, pill, mark, markFrame } from './softPen.hot'
 import { rodLine, rodEnd } from './rodArt.hot'
 import { powers } from '../../gameplay/fishingPowers.hot'
 import { isPinPeak, lanternOpen, toolWarnMs } from '../../modes/voyage/voyage.hot'
@@ -62,19 +63,31 @@ export function paintGiant(ctx: CanvasRenderingContext2D, kind: Giant, frame: nu
   const size = catchTypes[kind].radius
   const round = kind === 'balloon'
   const belly = round ? 0.72 : 0.45
+  const tall = size * (belly + 0.15)
+  const swing = frame ? -4 : 4
   ctx.fillStyle = '#163d50'
-  ctx.fillRect(-size * 1.8, -5, size * 1.9, 10)
-  ctx.fillRect(-size * 1.8, (frame ? -9 : -16), 8, 25)
+  ctx.beginPath()
+  ctx.moveTo(-size * 0.7, 0)
+  ctx.quadraticCurveTo(-size * 1.3, -4, -size * 1.8, -15 + swing)
+  ctx.quadraticCurveTo(-size * 1.5, swing, -size * 1.8, 15 + swing)
+  ctx.quadraticCurveTo(-size * 1.3, 4, -size * 0.7, 0)
+  ctx.moveTo(-size * 0.4, -tall * 0.8)
+  ctx.quadraticCurveTo(-size * 0.3, -tall * 1.5, size * 0.1, -tall * 1.42)
+  ctx.quadraticCurveTo(size * 0.1, -tall, size * 0.4, -tall * 0.7)
+  ctx.fill()
   ctx.fillStyle = giantColors[kind]
-  ctx.fillRect(-size, -size * belly, size * 2, size * belly * 2)
-  ctx.fillRect(-size * 0.7, -size * (belly + 0.15), size * 1.4, size * (belly + 0.15) * 2)
-  ctx.fillStyle = '#fff1bd'
-  ctx.fillRect(size * 0.58, -8, 7, 7)
-  ctx.fillStyle = '#153642'
-  ctx.fillRect(size * 0.66, -6, 3, 4)
-  ctx.fillStyle = '#95e9df'
-  ctx.fillRect(-size, size * 0.65 + 8, size * 0.75, 2)
-  ctx.fillRect(-size * 1.7, size * 0.65 + 14, size * 0.92, 2)
+  ctx.beginPath()
+  ctx.moveTo(-size * 1.05, 0)
+  ctx.bezierCurveTo(-size * 0.6, -tall * 1.1, size * 0.5, -tall * 1.35, size * 1.02, -tall * 0.1)
+  ctx.bezierCurveTo(size * 0.7, tall * 1.2, -size * 0.5, tall * 1.2, -size * 1.05, 0)
+  ctx.fill()
+  ctx.save()
+  ctx.clip()
+  oval(ctx, '#ffffff33', size * 0.1, tall * 0.95, size * 0.95, tall * 0.55)
+  ctx.restore()
+  oval(ctx, '#fff8e2', size * 0.62, -tall * 0.24, 4.4)
+  oval(ctx, '#153642', size * 0.62 + 1.2, -tall * 0.24, 2.4)
+  oval(ctx, '#163d5066', 0, tall * 0.28, size * 0.24, tall * 0.2)
 }
 
 export function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, y: number, sprites: HTMLImageElement | null, unit: number, frame: number) {
@@ -99,10 +112,15 @@ export function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, 
   }
   ctx.fillStyle = fishColors[fish.kind]
   if (fish.kind === 'boot') {
-    ctx.fillRect(-10, -15, 18, 25)
-    ctx.fillRect(-10, 1, 30, 12)
-    ctx.fillStyle = '#574a54'
-    ctx.fillRect(-12, 10, 34, 5)
+    ctx.beginPath()
+    ctx.moveTo(-10, -13)
+    ctx.quadraticCurveTo(-1, -18, 8, -13)
+    ctx.quadraticCurveTo(7, -4, 10, 0)
+    ctx.bezierCurveTo(20, 1, 22, 6, 20, 12)
+    ctx.lineTo(-10, 12)
+    ctx.bezierCurveTo(-12, 4, -8, -4, -10, -13)
+    ctx.fill()
+    pill(ctx, '#574a54', -12, 10, 34, 5)
   } else {
     const round = fish.kind === 'puffer'
     const gold = fish.kind === 'gold'
@@ -117,18 +135,21 @@ export function paintFish(ctx: CanvasRenderingContext2D, fish: Fish, x: number, 
     ctx.ellipse(0, 0, radius, round ? radius : 9, 0, 0, Math.PI * 2)
     ctx.fill()
     ctx.fillStyle = round ? '#ffe0a2' : gold ? '#f98b50' : '#247f8e'
-    for (let i = 0; i < 3; i++) ctx.fillRect(-10 + i * 5, -6 + i * 2, 3, round ? 6 : 10)
+    for (let i = 0; i < 3; i++) mark(ctx, -10 + i * 5, -6 + i * 2, 3, round ? 6 : 10)
     ctx.fillStyle = '#183340'
-    ctx.fillRect(round ? 11 : 9, -4, 4, 4)
+    mark(ctx, round ? 11 : 9, -4, 4, 4)
   }
   ctx.restore()
 }
 
+const petals = [-1, 1, -0.5, 0.5, 0]
 export function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surface: number, height: number, time: number) {
-  ctx.fillStyle = '#071c3330'
-  ctx.fillRect(0, surface + height * 0.22, fishingWidth, height * 0.48)
-  ctx.fillStyle = '#04122446'
-  ctx.fillRect(0, surface + height * 0.7, fishingWidth, height * 0.3)
+  // The water darkens with depth, too little at each step for an edge to show.
+  ctx.fillStyle = '#05162a0b'
+  for (let i = 0; i < 24; i++) {
+    const y = height * (0.12 + i * 0.03)
+    ctx.fillRect(0, surface + y, fishingWidth, height - y)
+  }
   if (run.spot === 'night') {
     ctx.fillStyle = '#09133c99'
     ctx.fillRect(0, 0, fishingWidth, height + surface)
@@ -140,8 +161,7 @@ export function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surfac
     for (let i = 0; i < 34; i++) {
       const x = (i * 137) % fishingWidth
       const y = surface + ((i * 97) % 100) * height / 100
-      ctx.fillStyle = i % 2 ? '#57f8ec99' : '#90edfe77'
-      ctx.fillRect(x, y + 7 * Math.sin(i + time), 4, 4)
+      oval(ctx, i % 2 ? '#57f8ec99' : '#90edfe77', x + 2, y + 2 + 7 * Math.sin(i + time), 2)
     }
   } else if (run.spot === 'pond') {
     ctx.fillStyle = '#28784958'
@@ -151,13 +171,21 @@ export function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surfac
       const y = surface + 6 + (i % 3) * 6 + 2 * Math.sin(i + time)
       ctx.fillStyle = i % 2 ? '#3b8752' : '#83be59'
       ctx.beginPath()
-      ctx.ellipse(x, y, 30, 8, 0, 0, 6)
+      ctx.moveTo(x, y)
+      ctx.ellipse(x, y, 30, 8, 0, -0.25, Math.PI * 2 - 0.62)
+      ctx.closePath()
       ctx.fill()
       if (i % 3 === 0) {
-        ctx.fillStyle = '#f585ab'
-        ctx.fillRect(x - 14, y - 12, 28, 9)
-        ctx.fillStyle = '#ffced0'
-        ctx.fillRect(x - 7, y - 20, 14, 14)
+        // A lotus: five petals, the outer ones first.
+        for (let k = 0; k < 5; k++) {
+          const lean = petals[k]
+          ctx.fillStyle = k < 2 ? '#e86f9b' : k < 4 ? '#f585ab' : '#ffced0'
+          ctx.beginPath()
+          ctx.moveTo(x, y - 3)
+          ctx.bezierCurveTo(x + lean * 15 - 6, y - 7, x + lean * 14 - 4, y - 16, x + lean * 15, y - 21 + Math.abs(lean) * 8)
+          ctx.bezierCurveTo(x + lean * 14 + 4, y - 16, x + lean * 15 + 6, y - 7, x, y - 3)
+          ctx.fill()
+        }
       }
     }
     for (let side = 0; side < 2; side++) {
@@ -174,18 +202,13 @@ export function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surfac
   if (run.spot === 'river' || run.event === 'current') {
     if (run.spot === 'river') {
       for (let side = -1; side <= 1; side += 2) {
-        for (let i = 0; i < 14; i++) {
-          const x = side < 0 ? 0 : fishingWidth - 26
-          const y = surface + height * i / 14
-          ctx.fillStyle = i % 2 ? '#285766' : '#366975'
-          ctx.fillRect(x, y, 26, height / 14 + 1)
-          ctx.fillStyle = '#97ccb7'
-          ctx.fillRect(x, y, 26, 4)
-          if (i % 3 === 0) {
-            ctx.fillStyle = '#618e5c'
-            ctx.fillRect(x + 5, y - 17, 5, 19)
-            ctx.fillRect(x + 13, y - 25, 6, 26)
-          }
+        const edge = side < 0 ? 0 : fishingWidth
+        // The bank: round stones lying one on another, reeds between them.
+        for (let i = 0; i < 9; i++) {
+          const y = surface + height * (i + 0.5) / 9
+          if (i % 2 === 0) kelp(ctx, '#4d7a50', '#84b872', edge - side * 24, y, 34 + i % 3 * 7, 7, side * -5)
+          oval(ctx, i % 2 ? '#285766' : '#366975', edge - side * 4, y, 25 + i % 3 * 4, height / 15)
+          oval(ctx, i % 2 ? '#3f7a83' : '#4f8c90', edge - side * 6, y - height / 42, 17 + i % 3 * 3, height / 38)
         }
       }
     }
@@ -194,7 +217,7 @@ export function paintSpot(ctx: CanvasRenderingContext2D, run: FishingRun, surfac
     if (run.stage !== 30) {
       ctx.fillStyle = '#dbffff80'
       for (let i = 0; i < 23; i++) {
-        ctx.fillRect((i * 71 + time * 190) % 710 - 70, surface + height * i / 23, 28 + i % 5 * 8, 2)
+        mark(ctx, (i * 71 + time * 190) % 710 - 70, surface + height * i / 23, 28 + i % 5 * 8, 2)
       }
     }
   }
@@ -204,47 +227,57 @@ export function paintVisitor(ctx: CanvasRenderingContext2D, run: FishingRun, uni
   ctx.save()
   ctx.scale(unit, unit)
   if (run.event === 'chest') {
-    ctx.fillStyle = '#fff1a5'
-    ctx.fillRect(-18, -14, 36, 4)
-    ctx.fillRect(-16, -17, 32, 4)
-    ctx.fillStyle = '#ffac2c'
-    ctx.fillRect(-13, -15, 26, 5)
-    ctx.fillStyle = '#fff4ab'
-    ctx.fillRect(-11, -21 - 5 * Math.sin(time * 5), 4, 4)
-    ctx.fillStyle = '#ffcc4a42'
+    oval(ctx, '#ffcc4a42', 0, 0, 26)
+    // A round-lidded chest with gold straps; coins heap under the lid.
+    ctx.fillStyle = '#b9552a'
     ctx.beginPath()
-    ctx.arc(0, 0, 26, 0, Math.PI * 2)
+    ctx.moveTo(-17, -9)
+    ctx.bezierCurveTo(-16, -23, 16, -23, 17, -9)
+    ctx.closePath()
     ctx.fill()
-    ctx.fillStyle = '#fff19a'
-    ctx.fillRect(11, -23, 3, 12)
-    ctx.fillRect(7, -19, 11, 3)
-    ctx.fillStyle = '#482540'
-    ctx.fillRect(-18, -13, 36, 26)
-    ctx.fillStyle = '#dc6e28'
-    ctx.fillRect(-15, -10, 30, 20)
-    ctx.fillStyle = '#ffe07d'
-    ctx.fillRect(-16, -3, 32, 3)
-    ctx.fillRect(-6, -5, 12, 11)
-    ctx.fillStyle = '#62302c'
-    ctx.fillRect(-2, -2, 4, 6)
-    ctx.fillStyle = '#ffe07d'
-    ctx.fillRect(-14, -10, 3, 20)
-    ctx.fillRect(11, -10, 3, 20)
+    oval(ctx, '#ffd45c', -7, -8, 6, 3.4)
+    oval(ctx, '#ffe48d', 1, -9, 6, 3.6)
+    oval(ctx, '#ffc23a', 9, -8, 5.4, 3.2)
+    pill(ctx, '#dc6e28', -17, -6, 34, 19, 5)
+    pill(ctx, '#a94a26', -17, 7, 34, 6, 3)
+    pill(ctx, '#ffe07d', -13, -6, 4, 19, 1.6)
+    pill(ctx, '#ffe07d', 9, -6, 4, 19, 1.6)
+    pill(ctx, '#ffe07d', -17, -7, 34, 4, 2)
+    pill(ctx, '#ffe07d', -5, -5, 10, 11, 3.4)
+    oval(ctx, '#62302c', 0, -0.6, 1.8)
+    pill(ctx, '#62302c', -0.9, 0, 1.8, 4)
+    glint(ctx, '#fff4ab', -9, -20 - 5 * Math.sin(time * 5), 4)
+    glint(ctx, '#fff19a', 12, -18, 6)
   } else if (crab || run.event === 'crab') {
-    ctx.fillStyle = '#ff6856'
-    ctx.fillRect(-11, -6, 22, 13)
+    ctx.lineCap = 'round'
+    ctx.strokeStyle = '#d94a42'
+    ctx.lineWidth = 2.6
+    ctx.beginPath()
     for (let side = -1; side <= 1; side += 2) {
-      ctx.fillRect(side * 14 - 5, -12, 10, 10)
-      ctx.fillRect(side * 11 - 3, 5, 6, 5)
-      ctx.fillStyle = '#fff7d4'
-      ctx.fillRect(side * 5 - 3, -9, 6, 7)
-      ctx.fillStyle = '#302044'
-      ctx.fillRect(side * 5 - 1, -7, 3, 4)
+      for (let k = 0; k < 3; k++) {
+        ctx.moveTo(side * 9, 1 + k * 2)
+        ctx.quadraticCurveTo(side * (16 + k), 1 + k * 3, side * (17 - k * 3), 9 + k)
+      }
+      ctx.moveTo(side * 9, -2)
+      ctx.quadraticCurveTo(side * 16, -2, side * 16, -9)
+    }
+    ctx.stroke()
+    oval(ctx, '#ff6856', 0, 1, 13, 8.6)
+    oval(ctx, '#ff9478', 3, -2.6, 7, 3)
+    for (let side = -1; side <= 1; side += 2) {
+      // A claw is a circle with a notch.
       ctx.fillStyle = '#ff6856'
+      ctx.beginPath()
+      ctx.moveTo(side * 16, -11)
+      ctx.arc(side * 16, -12, 5.6, -Math.PI / 2 + 0.42, Math.PI * 1.5 - 0.42)
+      ctx.closePath()
+      ctx.fill()
+      oval(ctx, '#fff7d4', side * 4.6, -7, 3)
+      oval(ctx, '#302044', side * 4.6 + 0.6, -7, 1.6)
     }
   } else {
     ctx.fillStyle = '#201c44'
-    ctx.fillRect(-6, -23, 12, 9)
+    mark(ctx, -6, -23, 12, 9)
     ctx.beginPath()
     ctx.arc(0, 0, 20, 0, Math.PI * 2)
     ctx.fill()
@@ -256,11 +289,11 @@ export function paintVisitor(ctx: CanvasRenderingContext2D, run: FishingRun, uni
     ctx.fill()
     ctx.stroke()
     ctx.fillStyle = '#173654'
-    ctx.fillRect(-2, -11, 4, 13)
-    ctx.fillRect(0, -2, 9, 4)
+    mark(ctx, -2, -11, 4, 13)
+    mark(ctx, -1, -2, 10, 4)
     ctx.rotate(time * 3)
     ctx.fillStyle = '#ff4263'
-    ctx.fillRect(-1, -13, 2, 16)
+    mark(ctx, -1, -13, 2, 16)
   }
   ctx.restore()
 }
@@ -285,18 +318,7 @@ export function hookBlend(run: FishingRun) {
 }
 
 
-export function paintSpout(ctx: CanvasRenderingContext2D, x: number, y: number, lift: number, unit: number, voxel = false) {
-  if (voxel) {
-    ctx.fillStyle = '#a2ffef'
-    ctx.fillRect(x - 2 * unit, y - lift, 4 * unit, lift)
-    for (let side = -1; side <= 1; side += 2) {
-      for (let i = 1; i < 5; i++) {
-        ctx.fillStyle = i % 2 ? '#f9ffdb' : '#87e5ff'
-        ctx.fillRect(x + (side * i * 3 - 1.5) * unit, y - lift * (1 - i * i / 42), 3 * unit, 3 * unit)
-      }
-    }
-    return
-  }
+export function paintSpout(ctx: CanvasRenderingContext2D, x: number, y: number, lift: number, unit: number) {
   ctx.beginPath()
   ctx.moveTo(x, y)
   ctx.quadraticCurveTo(x - 2 * unit, y - lift, x - 8 * unit, y - lift * 0.8)
@@ -313,12 +335,9 @@ export function paintSpout(ctx: CanvasRenderingContext2D, x: number, y: number, 
 export function paintCatchSparkles(ctx: CanvasRenderingContext2D, x: number, y: number, unit: number, progress: number) {
   ctx.save()
   ctx.globalAlpha = 1 - progress * 0.75
-  ctx.fillStyle = '#ffe0a0'
   for (let i = 0; i < 4; i++) {
     const px = x + (i % 2 ? 1 : -1) * (19 + (i % 3) * 5 + progress * 9) * unit
-    const py = y - (13 + i * 5 + progress * 10) * unit
-    ctx.fillRect(px - 2 * unit, py - 0.5 * unit, 4 * unit, unit)
-    ctx.fillRect(px - 0.5 * unit, py - 2 * unit, unit, 4 * unit)
+    glint(ctx, '#ffe0a0', px, y - (13 + i * 5 + progress * 10) * unit, 3 * unit)
   }
   ctx.restore()
 }
@@ -346,11 +365,11 @@ function drawHandIcon(ctx: CanvasRenderingContext2D, x: number, y: number, unit:
     for (let f = 0; f < 4; f++) {
       const fx = -5.5 + f * 3.2
       const fh = f === 1 || f === 2 ? 8 : 6.5
-      ctx.fillRect(fx, -2 - fh, 2.4, fh)
-      ctx.strokeRect(fx, -2 - fh, 2.4, fh)
+      mark(ctx, fx, -2 - fh, 2.4, fh)
+      markFrame(ctx, fx, -2 - fh, 2.4, fh)
     }
-    ctx.fillRect(-8.5, 0, 3, 5)
-    ctx.strokeRect(-8.5, 0, 3, 5)
+    mark(ctx, -8.5, 0, 3, 5)
+    markFrame(ctx, -8.5, 0, 3, 5)
   } else {
     ctx.fillStyle = '#e7fff3'
     ctx.strokeStyle = '#0c1b2f'
@@ -360,10 +379,10 @@ function drawHandIcon(ctx: CanvasRenderingContext2D, x: number, y: number, unit:
     ctx.fill()
     ctx.stroke()
     ctx.fillStyle = '#b4e8d2'
-    for (let k = 0; k < 3; k++) ctx.fillRect(-4.5 + k * 3.5, -2.5, 2, 3)
+    for (let k = 0; k < 3; k++) mark(ctx, -4.5 + k * 3.5, -2.5, 2, 3)
     ctx.fillStyle = '#e7fff3'
-    ctx.fillRect(-7.5, -1, 4, 4)
-    ctx.strokeRect(-7.5, -1, 4, 4)
+    mark(ctx, -7.5, -1, 4, 4)
+    markFrame(ctx, -7.5, -1, 4, 4)
   }
   ctx.restore()
 }
@@ -421,13 +440,13 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
       for (let s = 1; s <= 4; s++) {
         const a = -Math.PI / 2 + (s / 4) * Math.PI * 2
         ctx.fillStyle = fill >= s / 4 ? (warn ? '#ffda65' : '#73ffae') : '#52657d'
-        ctx.fillRect(x + Math.cos(a) * r - 2 * unit, y + Math.sin(a) * r - 2 * unit, 4 * unit, 4 * unit)
+        mark(ctx, x + Math.cos(a) * r - 2 * unit, y + Math.sin(a) * r - 2 * unit, 4 * unit, 4 * unit)
       }
     }
     if (warn) {
       ctx.fillStyle = '#ffda65'
-      ctx.fillRect(x - 5 * unit, y - r - 8 * unit, 3 * unit, 10 * unit)
-      ctx.fillRect(x + 2 * unit, y - r - 8 * unit, 3 * unit, 10 * unit)
+      mark(ctx, x - 5 * unit, y - r - 8 * unit, 3 * unit, 10 * unit)
+      mark(ctx, x + 2 * unit, y - r - 8 * unit, 3 * unit, 10 * unit)
     }
     if (!bossFeint(run)) drawHandIcon(ctx, x, y - r - 18 * unit, unit, false)
   } else if (cue === 'release') {
@@ -470,16 +489,16 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
     const gh = 42 * unit
     const gw = 8 * unit
     ctx.fillStyle = '#0a1c30e0'
-    ctx.fillRect(gx - 2 * unit, gy - 2 * unit, gw + 4 * unit, gh + 4 * unit)
+    mark(ctx, gx - 2 * unit, gy - 2 * unit, gw + 4 * unit, gh + 4 * unit)
     ctx.fillStyle = '#293e58'
-    ctx.fillRect(gx, gy, gw, gh)
+    mark(ctx, gx, gy, gw, gh)
     const hFill = gh * heat / 100
     ctx.fillStyle = heat >= 99.5 ? '#ff543c' : heat >= 60 ? '#ff9d42' : '#73e8ff'
-    ctx.fillRect(gx, gy + gh - hFill, gw, hFill)
+    mark(ctx, gx, gy + gh - hFill, gw, hFill)
     // 60% warning notch
     const notchY = gy + gh * 0.4
     ctx.fillStyle = '#fff5bd'
-    ctx.fillRect(gx - 3 * unit, notchY - unit, gw + 6 * unit, 2 * unit)
+    mark(ctx, gx - 3 * unit, notchY - unit, gw + 6 * unit, 2 * unit)
     // Thermometer bulb
     ctx.beginPath()
     ctx.arc(gx + gw * 0.5, gy + gh + 4 * unit, 5.5 * unit, 0, Math.PI * 2)
@@ -506,13 +525,13 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
     ctx.translate(x, y + r + 13 * unit)
     ctx.scale(unit, unit)
     ctx.fillStyle = '#0c1c30e6'
-    ctx.fillRect(-20, -6, 40, 12)
+    mark(ctx, -20, -6, 40, 12)
     ctx.fillStyle = shortBeat ? '#ffda65' : '#73ffae'
     if (shortBeat) {
-      ctx.fillRect(-7, -2.5, 14, 5)
+      mark(ctx, -7, -2.5, 14, 5)
     } else {
-      ctx.fillRect(-15, -2.5, 13, 5)
-      ctx.fillRect(2, -2.5, 13, 5)
+      mark(ctx, -15, -2.5, 13, 5)
+      mark(ctx, 2, -2.5, 13, 5)
     }
     ctx.restore()
   }
@@ -522,10 +541,10 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
     ctx.translate(x, y + r + 13 * unit)
     ctx.scale(unit, unit)
     ctx.fillStyle = '#0c1c30e6'
-    ctx.fillRect(-18, -6, 36, 12)
+    mark(ctx, -18, -6, 36, 12)
     for (let p = 0; p < 3; p++) {
       ctx.fillStyle = p < left ? '#fff6d6' : '#594478'
-      ctx.fillRect(-13 + p * 10, -3, 6, 6)
+      mark(ctx, -13 + p * 10, -3, 6, 6)
     }
     ctx.restore()
   }
@@ -534,7 +553,7 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
     ctx.translate(x, y + r + 13 * unit)
     ctx.scale(unit, unit)
     ctx.fillStyle = '#0c1c30e6'
-    ctx.fillRect(-16, -9, 32, 18)
+    mark(ctx, -16, -9, 32, 18)
     ctx.fillStyle = '#ff8f70'
     ctx.font = '900 13px system-ui'
     ctx.textAlign = 'center'
@@ -547,10 +566,10 @@ export function drawFightCueOverlay(ctx: CanvasRenderingContext2D, run: FishingR
     ctx.translate(x, y - r - 39 * unit)
     ctx.scale(unit, unit)
     ctx.fillStyle = '#0c1c30e6'
-    ctx.fillRect(-42, -9, 84, 18)
+    mark(ctx, -42, -9, 84, 18)
     ctx.strokeStyle = '#ffe582'
     ctx.lineWidth = 1.4
-    ctx.strokeRect(-42, -9, 84, 18)
+    markFrame(ctx, -42, -9, 84, 18)
     ctx.fillStyle = '#ffe582'
     ctx.font = '900 11px system-ui'
     ctx.textAlign = 'center'
@@ -641,7 +660,7 @@ export function drawDive(ctx: CanvasRenderingContext2D, run: FishingRun, unit: n
     for (let i = 0; i < 6; i++) {
       const rise = (warn * 1.4 + i * 0.17) % 1
       ctx.fillStyle = mud ? (i % 2 ? '#c98e4e' : '#ffe099') : '#b8ffff'
-      ctx.fillRect((i - 2.5) * 9 * unit, (14 - rise * 36) * unit, 4 * unit, 4 * unit)
+      mark(ctx, (i - 2.5) * 9 * unit, (14 - rise * 36) * unit, 4 * unit, 4 * unit)
     }
     ctx.restore()
   }
@@ -718,7 +737,7 @@ export function drawDive(ctx: CanvasRenderingContext2D, run: FishingRun, unit: n
         for (let step = 0; step < 3; step++) {
           const activeStep = (step === 0 && zone === 'early') || (step === 1 && valid) || (step === 2 && zone === 'late')
           ctx.fillStyle = activeStep ? (step === 1 ? '#73ffae' : step === 0 ? '#ffe388' : '#ff7c66') : '#1c354f'
-          ctx.fillRect((-24 + step * 17) * unit, -radius - 26 * unit, 14 * unit, 6 * unit)
+          mark(ctx, (-24 + step * 17) * unit, -radius - 26 * unit, 14 * unit, 6 * unit)
         }
       }
       ctx.scale(unit, unit)
@@ -809,7 +828,7 @@ export function drawDive(ctx: CanvasRenderingContext2D, run: FishingRun, unit: n
       const side = i % 2 ? 1 : -1
       ctx.fillStyle = i % 3 ? '#b9fff5' : '#fff3be'
       ctx.globalAlpha = 1 - f
-      ctx.fillRect((side * (16 + f * 38) - fish.direction * out * f * 45) * unit,
+      mark(ctx, (side * (16 + f * 38) - fish.direction * out * f * 45) * unit,
         (f * (f * 110 - 130 - i * 2)) * unit, 4 * unit, 4 * unit)
     }
     ctx.globalAlpha = 1
@@ -917,8 +936,8 @@ export function drawSchoolFishPass(
       ctx.fill()
       const shine = (1 + pulse * 0.5) * unit
       ctx.fillStyle = '#fff2a7'
-      ctx.fillRect(9 * unit - shine * 3, -10 * unit, 6 * shine, unit)
-      ctx.fillRect(8.5 * unit, -9.5 * unit - 3 * shine, unit, 6 * shine)
+      mark(ctx, 9 * unit - shine * 3, -10 * unit, 6 * shine, unit)
+      mark(ctx, 8.5 * unit, -9.5 * unit - 3 * shine, unit, 6 * shine)
     }
     const fishRot = fish.direction * pulse * (kick ? 0.21 : swimming ? 0.075 : 0.16)
     ctx.rotate(fishRot)
@@ -960,10 +979,10 @@ export function drawSchoolFishPass(
       if (actors?.loaded) drawThief(ctx, actors, 42)
       else {
         ctx.fillStyle = '#361934'
-        ctx.fillRect(-10, -9, 20, 18)
+        mark(ctx, -10, -9, 20, 18)
         ctx.fillStyle = '#ff6689'
         for (let arm = -1; arm <= 1; arm++) {
-          ctx.fillRect(arm * 7 - 2, 5, 5, 9 + 4 * Math.sin(beat + arm * 2))
+          mark(ctx, arm * 7 - 2, 5, 5, 9 + 4 * Math.sin(beat + arm * 2))
         }
         ctx.fillStyle = '#ff83ac'
         ctx.beginPath()
@@ -971,10 +990,10 @@ export function drawSchoolFishPass(
         else ctx.arc(0, 0, 7, 0, Math.PI * 2)
         ctx.fill()
         ctx.fillStyle = '#241b46'
-        ctx.fillRect(-6, -3, 12, 5)
+        mark(ctx, -6, -3, 12, 5)
         ctx.fillStyle = '#fff'
-        ctx.fillRect(-5, -2, 3, 3)
-        ctx.fillRect(2, -2, 3, 3)
+        mark(ctx, -5, -2, 3, 3)
+        mark(ctx, 2, -2, 3, 3)
       }
       ctx.restore()
     }
@@ -989,9 +1008,9 @@ export function drawSchoolFishPass(
         const sx = fish.x + Math.cos(orbit) * rx
         const sy = y + Math.sin(orbit) * ry
         ctx.fillStyle = j % 2 ? '#ffc6fc' : '#74ffff'
-        ctx.fillRect(sx - core * 0.5, sy - core * 0.5, core, core)
-        ctx.fillRect(sx - arm, sy - unit * 0.7, arm * 2, unit * 1.4)
-        ctx.fillRect(sx - unit * 0.7, sy - arm, unit * 1.4, arm * 2)
+        mark(ctx, sx - core * 0.5, sy - core * 0.5, core, core)
+        mark(ctx, sx - arm, sy - unit * 0.7, arm * 2, unit * 1.4)
+        mark(ctx, sx - unit * 0.7, sy - arm, unit * 1.4, arm * 2)
       }
     }
     if (swimming && !hidden && run.iceUntil > run.motion) {
@@ -1070,8 +1089,8 @@ export function drawSchoolFishPass(
     }
     if (!hidden && isGiant(fish.kind)) {
       ctx.fillStyle = '#afe7df'
-      ctx.fillRect(fish.x - 8, y - 25, 4, 4)
-      ctx.fillRect(fish.x + 5, y - 35, 5, 5)
+      mark(ctx, fish.x - 8, y - 25, 4, 4)
+      mark(ctx, fish.x + 5, y - 35, 5, 5)
     }
     const wpKind = bossWeakpointKind(run, fish)
     const has5aAnchor = isGiant(fish.kind) && phase5aBossAnchorX(run.stage) !== 0
