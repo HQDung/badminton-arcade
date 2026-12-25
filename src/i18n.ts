@@ -65,9 +65,10 @@ const en = {
     loadingLabel: 'LOADING',
     stage: { chunk: 'Downloading the city', warm: 'Setting the court' } as Record<SplashStage, string>,
     slides: {
-      plaza: { kicker: 'PLAZA', title: 'Bình Minh at dusk' },
+      plaza: { kicker: 'PLAZA', title: 'Bình Minh at night' },
       pier: { kicker: 'SUNSET CATCH', title: 'Harbor Pier' },
-      court: { kicker: 'SHIP COURT', title: 'First serve' },
+      skyline: { kicker: 'SKYLINE DUEL', title: 'Tower race' },
+      court: { kicker: 'SHIP COURT', title: 'Fire Smash' },
     },
     tipLabel: 'TIP',
     hints: [
