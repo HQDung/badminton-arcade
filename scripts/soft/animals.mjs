@@ -1,10 +1,17 @@
-// The safari's animals as smooth bodies: node scripts/soft/animals.mjs [name ...]
+// The safari's animals, square and in one piece: node scripts/soft/animals.mjs [name ...]
 // Sizes and joints are the ones in src/safariParts.ts, so an animal walks, stands and is
 // seen just as its blocks did. Animals face +z with their feet on y = 0. Surfaces are named
 // "<group> <colour>" and the groups stand 12 m apart along x, as in the Forma models.
 import { pack, rgb } from './pack.mjs'
-import { blend, caps, cut, ell, meshes, mirror, patch, tube, turnedBy } from './shapes.mjs'
+import { blend, block, caps, cut, ell, meshes, mirror, patch, squareOf, tube, turnedBy } from './square.mjs'
 
+/** Upright square eyes with a light, set into the skin of `f` at [x, y, z]: on its front, or on its sides. */
+function eyes(add, f, [x, y, z], r, front = false) {
+  const e = skin(f, front ? [x, y, z + 1] : [x + 1, y, z], front ? [0, 0, -1] : [-1, 0, 0])
+  const put = (hex, [a, b, c], [w, h, d], cell, slack) => add('body', hex, mirror(block([a, b, c], front ? [w, h, d] : [d, h, w])), [-a - r * 1.4, b - h, c - r * 1.4], [a + r * 1.4, b + h, c + r * 1.4], cell, slack)
+  put(dark, e, [r * 1.7, r * 2.3, r * 0.5], r / 3.3, r * 0.05)
+  put(gleam, front ? [e[0] + r * 0.3, e[1] + r * 0.5, e[2] + r * 0.26] : [e[0] + r * 0.26, e[1] + r * 0.52, e[2] + r * 0.32], [r * 0.6, r * 0.72, r * 0.24], r / 7, r * 0.05)
+}
 const spread = 12, groups = ['body', 'one', 'two', 'trunk', 'fan'], dark = '#1d1712', gleam = '#ffffff'
 const any = (...f) => (x, y, z) => Math.min(...f.map((g) => g(x, y, z)))
 const both = (...f) => (x, y, z) => Math.max(...f.map((g) => g(x, y, z)))
@@ -17,18 +24,17 @@ function skin(f, at, way) {
 
 function make({ body: [w, h, l], leg: [lh, lw], skull: [sw, sh, sl], rise = 0, lean: ahead = 0, biped, coat, limbs = coat,
   chest = 1, hips = 1, belly = 1, hump = 0, neck = 0.34, muzzle = [0.7, 0.32, 0.16], ears, ear = coat, tail, feet = 'paw', hoof = '#3a2f2a', nose = '#2b2220',
-  paint = [], legPaint = [], extra = () => [], eyeAt = [0.12, 0.2], eyeSize = 0.085, bend = 1, noLegs, headTilt = 0 }) {
+  paint = [], legPaint = [], extra = () => [], eyeAt = [0.12, 0.2], eyeFront, eyeSize = 0.085, bend = 1, noLegs, headTilt = 0 }) {
   const size = Math.max(l, (lh + h) * 0.8), top = lh + h, mid = lh + h / 2, out = []
   const add = (group, hex, f, lo, hi, cell = size / 42, slack = size * 0.0042) => out.push({ group, hex, f, lo, hi, cell, slack })
   const H = [0, top - h * 0.25 + rise, l / 2 + ahead + sl * 0.28]
   // ---- Trunk, neck and head as one skin ----
-  const torso = blend(h * 0.35,
-    ell([0, mid + h * 0.02, l * 0.2], [w * 0.5 * chest, h * 0.54 * chest, l * 0.31]), ell([0, mid, -l * 0.21], [w * 0.5 * hips, h * 0.52 * hips, l * 0.3]),
-    ell([0, mid - h * 0.04, 0], [w * 0.5 * belly, h * 0.48 * belly, l * 0.42]), ...(hump ? [ell([0, top - h * 0.12, l * 0.2], [w * 0.3, hump, l * 0.2])] : []))
+  const body = block([0, mid, 0], [w * Math.max(chest, hips, belly), h, l], { fore: chest / Math.max(chest, hips, belly), back: hips / Math.max(chest, hips, belly), low: 0.9, high: 0.88, worn: 0.26 })
+  const torso = hump ? blend(h * 0.2, body, block([0, top + hump * 0.2, l * 0.2], [w * 0.66, hump * 1.6, l * 0.42], { high: 0.7 })) : body
   const [mLong, mWide, mDrop] = muzzle
-  const cranium = ell([0, H[1], H[2]], [sw * 0.5, sh * 0.5, sl * 0.42])
+  const cranium = block([0, H[1], H[2]], [sw, sh, sl * 0.84], { low: 0.92, high: 0.92, worn: 0.2 })
   const snout = tube(0.02, [0, H[1] - sh * mDrop * 0.6, H[2] + sl * 0.12, sw * mWide * 1.12], [0, H[1] - sh * mDrop, H[2] + sl * mLong - sw * mWide * 0.8, sw * mWide])
-  const headRaw = blend(sh * 0.22, cranium, snout), head = headTilt ? turnedBy(headRaw, [headTilt, 0, 0], H) : headRaw
+  const headRaw = blend(sh * 0.1, cranium, snout), head = headTilt ? turnedBy(headRaw, [headTilt, 0, 0], H) : headRaw
   const neckF = tube(h * 0.2, [0, top - h * 0.42, l * 0.27, h * neck], [0, H[1] - rise * 0.45 - h * 0.02, l * 0.5 + ahead * 0.42 - l * 0.04, (h * neck + sw * 0.36) / 2], [0, H[1] - sh * 0.1, H[2] - sl * 0.12, sw * 0.38])
   const whole = blend(Math.min(sh * 0.3, 0.16), blend(h * 0.22, torso, neckF), head)
   const lo = [-w * 0.62 - 0.04, Math.min(lh * 0.7, lh - 0.05), -l * 0.62], hi = [w * 0.62 + 0.04, Math.max(H[1] + sh * 0.6, top + (hump || 0) + 0.1), H[2] + sl * 1.05]
@@ -36,18 +42,17 @@ function make({ body: [w, h, l], leg: [lh, lw], skull: [sw, sh, sl], rise = 0, l
   add('body', coat, whole, lo, hi)
   for (const [hex, where] of paint.map((p) => p(ctx))) add('body', hex, patch(whole, where), lo, hi, size / 26)
   // ---- Face ----
-  const r = sw * eyeSize, e = skin(whole, [sw, H[1] + sh * eyeAt[0], H[2] + sl * eyeAt[1]], [-1, 0, 0])
-  add('body', dark, mirror(ell([e[0] - r * 0.25, e[1], e[2]], [r * 0.62, r * 1.05, r])), [-e[0] - r, e[1] - r * 1.2, e[2] - r * 1.2], [e[0] + r, e[1] + r * 1.2, e[2] + r * 1.2], r / 2.6, r * 0.08)
-  add('body', gleam, mirror(ell([e[0] + r * 0.28, e[1] + r * 0.42, e[2] + r * 0.32], [r * 0.2, r * 0.3, r * 0.3])), [-e[0] - r, e[1], e[2] - r], [e[0] + r, e[1] + r, e[2] + r], r / 5, r * 0.06)
+  const r = Math.max(sw * eyeSize, Math.min(sh * 0.072, 0.05))
+  eyes(add, whole, eyeFront ? [sw * eyeFront[0], H[1] + sh * eyeFront[1], H[2]] : [0, H[1] + sh * eyeAt[0], H[2] + sl * eyeAt[1]], r, !!eyeFront)
   if (nose) {
     const n = skin(whole, [0, H[1] - sh * mDrop + sw * mWide * 0.5, H[2] + sl * 2], [0, 0, -1]), q = sw * mWide * 0.42
     add('body', nose, ell([0, n[1], n[2] - q * 0.2], [q, q * 0.66, q * 0.6]), [-q, n[1] - q, n[2] - q], [q, n[1] + q, n[2] + q], q / 3, q * 0.06)
   }
   if (ears) {
     const [kind, tall, wide = tall * 0.6, dx = 0.34, dz = -0.05] = ears, at = [sw * dx, H[1] + sh * 0.36, H[2] + sl * dz]
-    const shape = kind === 'round' ? ell([at[0] + wide * 0.2, at[1] + tall * 0.42, at[2]], [wide * 0.5, tall * 0.5, tall * 0.22])
-      : kind === 'side' ? turnedBy(ell([at[0] + tall * 0.42, at[1], at[2]], [tall * 0.55, wide * 0.5, tall * 0.16]), [0, 0.25, -0.15], at)
-        : turnedBy(blend(0.01, ell([at[0], at[1] + tall * 0.35, at[2]], [wide * 0.5, tall * 0.42, tall * 0.18]), caps([at[0], at[1] + tall * 0.5, at[2]], [at[0], at[1] + tall * 0.95, at[2]], wide * 0.28, 0.008)), [0, 0, kind === 'point' ? -0.22 : -0.5], at)
+    const shape = kind === 'round' ? block([at[0] + wide * 0.2, at[1] + tall * 0.4, at[2]], [wide, tall, tall * 0.42], { high: 0.86 })
+      : kind === 'side' ? turnedBy(block([at[0] + tall * 0.42, at[1], at[2]], [tall * 1.1, wide, tall * 0.3], { fore: 1 }), [0, 0.25, -0.15], at)
+        : turnedBy(block([at[0], at[1] + tall * 0.42, at[2]], [wide, tall, tall * 0.34], { high: 0.42 }), [0, 0, kind === 'point' ? -0.22 : -0.5], at)
     const f = mirror(shape), box = [[-at[0] - tall * 1.1, at[1] - tall * 0.6, at[2] - tall * 0.5], [at[0] + tall * 1.1, at[1] + tall * 1.2, at[2] + tall * 0.6]]
     add('body', ear, f, ...box, tall / 9, tall * 0.014)
   }
@@ -62,14 +67,13 @@ function make({ body: [w, h, l], leg: [lh, lw], skull: [sw, sh, sl], rise = 0, l
   const x = w / 2 - lw / 2
   if (!noLegs) for (const sx of [-1, 1]) for (const sz of biped ? [0] : [-1, 1]) {
     const group = sx * (sz || 1) === 1 ? 'one' : 'two', z = sz * (l / 2 - lw * 0.75), back = sz <= 0, X = sx * x * 0.94, k = bend * lh * (back ? 0.12 : 0.03), r0 = lw * 0.5
-    const upper = Math.min(h * 0.36, lh * 0.5 + r0), hip = [X * 0.9, lh + upper * 0.3, z - sz * l * 0.03]
+    const upper = Math.min(h * 0.36, lh * 0.5 + r0)
     const shin = feet === 'hoof' ? 0.52 : feet === 'pad' ? 0.86 : 0.7
     const leg = biped
       ? tube(lw, [X, lh + 0.02, 0, r0 * 1.6], [X, lh * 0.52, -k * 0.5, r0 * 0.85], [X, 0.06, 0, r0 * 0.8])
-      : blend(lw * 0.5, ell(hip, [r0 * (back ? 1.35 : 1.2), upper, r0 * (back ? 1.9 : 1.5)]),
-        tube(lw * 0.4, [X, lh * 0.95, z + (back ? k : 0), r0 * 1.12], [X, lh * 0.48, z - k, r0 * shin * 1.12], [X, Math.min(0.07, lw * 0.4), z, r0 * shin]))
-    const pad = feet === 'hoof' ? caps([X, 0.035, z + r0 * 0.12], [X, lw * 0.34, z], r0 * 0.78, r0 * 0.6)
-      : feet === 'pad' ? caps([X, 0.03, z], [X, lw * 0.25, z], r0 * 1.02, r0 * 0.9) : ell([X, lw * 0.22, z + r0 * 0.4], [r0 * 0.98, lw * 0.3, r0 * 1.35])
+      : tube(lw * 0.16, [X * 0.97, lh + upper * 0.45, z - sz * l * 0.02, r0 * (back ? 1.3 : 1.18)], [X, lh * 0.5, z - k, r0 * (shin + 0.12)], [X, Math.min(0.07, lw * 0.4), z, r0 * shin])
+    const pad = feet === 'hoof' ? block([X, lw * 0.21, z + r0 * 0.12], [lw * 0.8, lw * 0.42, lw * 0.92], { high: 0.86 })
+      : feet === 'pad' ? block([X, lw * 0.18, z + r0 * 0.08], [lw * 1.04, lw * 0.36, lw * 1.12]) : block([X, lw * 0.22, z + r0 * 0.4], [lw * 1.02, lw * 0.44, lw * 1.4])
     const flat = (f) => cut(lw * 0.06, f, (_x, y) => -y)
     const lo2 = [X - lw * 1.1, 0, z - lw * 1.2 - k], hi2 = [X + lw * 1.1, lh + upper * 1.4, z + lw * 1.3 + k], cell = Math.max(lw / 7.5, size / 75)
     const joined = feet === 'hoof' ? flat(leg) : flat(blend(lw * 0.2, leg, pad))
@@ -88,19 +92,19 @@ function make({ body: [w, h, l], leg: [lh, lw], skull: [sw, sh, sl], rise = 0, l
 // Bands round the body that taper towards the belly and lean with it.
 const stripes = (hex, count, width, from, to, y0) => (c) => {
   const step = (to - from) / count
-  return [hex, (x, y, z) => { const u = z - from + 0.35 * Math.abs(x) * step * 3 * Math.sin(y * 9), k = Math.round(u / step - 0.5), d = Math.abs(u - (k + 0.5) * step), taper = Math.max(0, Math.min(1, (y - y0) / (c.top - y0))); return k < 0 || k >= count ? 0.1 : Math.max((d - step * width * (0.3 + 0.7 * taper)) * 0.8, (0.16 + 0.12 * (k & 1) - taper) * 0.4) }]
+  return [hex, (x, y, z) => { const u = z - from , k = Math.round(u / step - 0.5), d = Math.abs(u - (k + 0.5) * step), taper = Math.max(0, Math.min(1, (y - y0) / (c.top - y0))); return k < 0 || k >= count ? 0.1 : Math.max((d - step * width * (0.3 + 0.7 * taper)) * 0.8, (0.16 + 0.12 * (k & 1) - taper) * 0.4) }]
 }
 // Spots at a jittered grid over the flanks and back.
 const spots = (hex, step, r, ring = 0) => (c) => [hex, (x, y, z) => {
   let best = 1
   const v = Math.atan2(x, y - c.mid) * c.w * 0.55, i = Math.round(v / step), j = Math.round(z / step)
   for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
-    const s = Math.sin(a * 12.9 + b * 78.2) * 43758.5, t = s - Math.floor(s), d = Math.hypot(v - (a + (t - 0.5) * 0.5 + (b & 1) * 0.5) * step, z - (b + (t * 7 % 1 - 0.5) * 0.5) * step) - r * (0.75 + 0.5 * t)
+    const s = Math.sin(a * 12.9 + b * 78.2) * 43758.5, t = s - Math.floor(s), d = squareOf(v - (a + (t - 0.5) * 0.5 + (b & 1) * 0.5) * step, z - (b + (t * 7 % 1 - 0.5) * 0.5) * step) - r * (0.75 + 0.5 * t)
     if (d < best) best = d
   }
   return Math.max(ring ? Math.abs(best + ring) - ring : best, c.lh + c.h * 0.2 - y, z - c.l * 0.44)
 }]
-const belly = (hex, up = 0.3) => (c) => [hex, (x, y, z) => Math.max(y - c.lh - c.h * up + Math.abs(z) * 0.1, Math.abs(z) - c.l * 0.4)]
+const belly = (hex, up = 0.3) => (c) => [hex, (x, y, z) => Math.max(y - c.lh - c.h * up, Math.abs(z) - c.l * 0.42)]
 const face = (hex, at = 0.42) => (c) => [hex, ell([0, c.tipY - c.sh * 0.06, c.tipZ], [c.sw * 0.5, c.sh * 0.42, c.sl * at])]
 const wholeHead = (hex, back = 0.15) => (c) => [hex, (_x, y, z) => (c.H[2] - c.sl * back - z) * 0.9 - (y - c.H[1]) * 0.3]
 const horn = (c, hex, ...points) => { const xs = points.map((p) => p[0]), m = Math.max(...points.map((p) => p[3])); c.add('body', hex, mirror(tube(0.01, ...points)), [-Math.max(...xs) - m, Math.min(...points.map((p) => p[1])) - m, Math.min(...points.map((p) => p[2])) - m], [Math.max(...xs) + m, Math.max(...points.map((p) => p[1])) + m, Math.max(...points.map((p) => p[2])) + m], Math.max(m / 2.4, 0.014), 0.0022) }
@@ -118,7 +122,7 @@ export const animals = {
   voi: { coat: '#8d9399', body: [1.7, 1.7, 2.7], leg: [1.35, 0.55], skull: [1.15, 1.15, 0.95], neck: 0.34, muzzle: [0.6, 0.24, 0.32], feet: 'pad', nose: null, eyeSize: 0.045, eyeAt: [0.02, 0.24], tail: [cord(1, 0.05), '#8d9399', 0.12, '#4c4f54'], bend: 0.4,
     legPaint: [(c) => ['#e6dcc6', c.both((_x, y) => Math.abs(y - 0.05) - 0.045, (x, _y, z) => Math.abs(Math.sin(Math.atan2(x - c.X, z - c.z) * 4)) * 0.12 - 0.075, (_x, _y, z) => c.z + 0.1 - z)]],
     extra: (c) => {
-      const flap = turnedBy((x, y, z) => { const u = x - 0.98, v = y - 2.62, r = Math.hypot(u / 0.52, (v < 0 ? v / 0.72 : v / 0.56)); return Math.max((r - 1) * 0.5, Math.abs(z - 1.42 + u * u * 0.35 - 0.05 * Math.sin(v * 5)) - 0.035 - 0.03 * Math.max(0, 1 - r)) }, [0, -0.42, 0], [0.55, 2.6, 1.42])
+      const flap = turnedBy(block([0.97, 2.52, 1.42], [0.92, 1.24, 0.13], { low: 0.62, worn: 0.24 }), [0, -0.42, 0], [0.55, 2.6, 1.42])
       shapeOf(c, '#7d838a', mirror(flap), [-1.7, 1.75, 0.9], [1.7, 3.3, 2.2], 0.055, 0.009)
       horn(c, '#f6efdc', [0.34, 2.12, 2.0, 0.085], [0.42, 1.88, 2.4, 0.075], [0.4, 1.86, 2.75, 0.05], [0.34, 1.98, 2.98, 0.018])
       c.add('trunk', '#8d9399', blend(0.05, caps([0, 0.02, 0], [0, -0.6, 0], 0.185, 0.17), caps([0, -0.2, 0], [0, -0.22, 0], 0.19), caps([0, -0.44, 0], [0, -0.46, 0], 0.185)), [-0.22, -0.8, -0.22], [0.22, 0.24, 0.22], 0.05, 0.007)
@@ -133,7 +137,8 @@ export const animals = {
     paint: [(c) => ['#d9a58c', (_x, y, z) => Math.max(1.62 - y, 0.2 - z)], (c) => ['#e58a3c', (_x, _y, z) => c.H[2] + 0.1 - z]],
     extra: (c) => { shapeOf(c, '#f4f1e8', blend(0.05, ell([0, 1.5, -0.52], [0.22, 0.2, 0.2]), ell([0, 1.62, -0.66], [0.16, 0.16, 0.16]), ell([0, 1.45, -0.7], [0.14, 0.13, 0.14])), [-0.25, 1.25, -0.9], [0.25, 1.85, -0.3], 0.04, 0.006); shapeOf(c, '#3a3432', mirror(blend(0.03, ell([0.33, 1.44, -0.02], [0.07, 0.2, 0.34]), ell([0.3, 1.38, -0.3], [0.06, 0.13, 0.2]))), [-0.42, 1.2, -0.52], [0.42, 1.66, 0.34], 0.036, 0.005) } },
   sutu: { ...cat, coat: '#d99a45', body: [0.72, 0.68, 1.5], leg: [0.68, 0.24], skull: [0.55, 0.52, 0.55], tail: [catTail(0.9, 0.045), '#d99a45', 0.11, '#7a4420'], paint: [belly('#efc98a', 0.22), face('#f2d9a6', 0.42)], ears: ['round', 0.17, 0.17, 0.36, 0.1],
-    extra: (c) => { const locks = [ell([0, c.H[1] - 0.03, c.H[2] - 0.2], [0.46, 0.46, 0.2])]; for (let i = 0; i < 15; i++) { const a = i / 15 * Math.PI * 2; locks.push(ell([Math.sin(a) * 0.4, c.H[1] - 0.04 + Math.cos(a) * 0.4, c.H[2] - 0.16], [0.125, 0.125, 0.15])); if (i % 2) locks.push(ell([Math.sin(a) * 0.36, c.H[1] - 0.12 + Math.cos(a) * 0.38, c.H[2] - 0.38], [0.14, 0.15, 0.18])) } locks.push(ell([0, c.H[1] - 0.46, c.H[2] - 0.28], [0.22, 0.24, 0.2])); shapeOf(c, '#8a4f26', blend(0.045, ...locks), [-0.6, c.H[1] - 0.76, c.H[2] - 0.62], [0.6, c.H[1] + 0.56, c.H[2] + 0.05], 0.045, 0.007) } },
+    extra: (c) => { const locks = [block([0, c.H[1] - 0.03, c.H[2] - 0.2], [0.94, 0.94, 0.36]), block([0, c.H[1] - 0.08, c.H[2] - 0.38], [0.8, 0.84, 0.34]), block([0, c.H[1] - 0.52, c.H[2] - 0.24], [0.44, 0.32, 0.34], { low: 0.7 })]
+      for (let i = -1; i <= 1; i++) for (const q of [-1, 1]) locks.push(block([i * 0.31, c.H[1] - 0.03 + q * 0.46, c.H[2] - 0.16], [0.25, 0.17, 0.3]), block([q * 0.46, c.H[1] - 0.03 + i * 0.31, c.H[2] - 0.16], [0.17, 0.25, 0.3])); shapeOf(c, '#8a4f26', blend(0.03, ...locks), [-0.6, c.H[1] - 0.76, c.H[2] - 0.62], [0.6, c.H[1] + 0.56, c.H[2] + 0.05], 0.045, 0.007) } },
   tegiac: { coat: '#8a8580', body: [1.15, 1.05, 2.1], leg: [0.75, 0.36], skull: [0.66, 0.66, 0.95], muzzle: [0.92, 0.3, 0.2], neck: 0.4, hump: 0.2, feet: 'pad', ears: ['leaf', 0.26, 0.15, 0.32, -0.2], nose: null, eyeSize: 0.05, tail: [cord(0.55, 0.045), '#8a8580', 0.07, '#5c5853'], bend: 0.5,
     extra: (c) => { shapeOf(c, '#efe6d2', any(tube(0.03, [0, c.tipY + 0.12, c.tipZ - 0.12, 0.12], [0, c.tipY + 0.42, c.tipZ + 0.02, 0.075], [0, c.tipY + 0.72, c.tipZ - 0.05, 0.02]), tube(0.03, [0, c.tipY + 0.24, c.tipZ - 0.42, 0.085], [0, c.tipY + 0.5, c.tipZ - 0.4, 0.018])), [-0.13, c.tipY, c.tipZ - 0.55], [0.13, c.tipY + 0.78, c.tipZ + 0.12], 0.032, 0.004) } },
   hama: { coat: '#8b6f78', limbs: '#77606a', body: [1.25, 1.05, 2.05], leg: [0.45, 0.36], skull: [0.82, 0.72, 0.7], muzzle: [0.95, 0.42, 0.18], neck: 0.44, belly: 1.08, feet: 'pad', ears: ['round', 0.14, 0.13, 0.32, -0.12], ear: '#a98790', nose: null, eyeSize: 0.05, eyeAt: [0.3, 0.12], tail: [cord(0.25, 0.05)], paint: [belly('#b18f98', 0.3), face('#a98790', 0.42)],
@@ -144,11 +149,11 @@ export const animals = {
     extra: (c) => { const f = []; for (let i = 0; i < 15; i++) { const z = 0.85 - i * 0.21, y = z > -0.9 ? c.top - 0.015 : c.top - 0.12 - (-0.9 - z) * 0.19, r = z > -0.9 ? 0.07 : 0.06; f.push(caps([0.09 - (z < -1 ? 0.06 : 0), y - 0.03, z], [0.09 - (z < -1 ? 0.07 : 0), y + 0.075, z - 0.05], r, 0.008)); if (z > -0.8) f.push(caps([0.23, y - 0.05, z - 0.08], [0.24, y + 0.03, z - 0.12], 0.06, 0.008)) } shapeOf(c, '#46592f', mirror(any(...f)), [-0.32, 0.2, -2.25], [0.32, 0.75, 0.95], 0.032, 0.005)
       const teeth = []; for (let i = 0; i < 8; i++) { const z = c.H[2] + 0.2 + i * 0.1, p = skin(c.whole, [0.5, c.tipY - 0.01, z], [-1, 0, 0]); teeth.push(caps([p[0] - 0.005, p[1] + 0.015, z], [p[0] + 0.008, p[1] - 0.05, z], 0.02, 0.004)) } shapeOf(c, '#f6efdc', mirror(any(...teeth)), [-0.3, c.tipY - 0.1, c.H[2] + 0.12], [0.3, c.tipY + 0.06, c.tipZ + 0.1], 0.0125, 0.002)
       shapeOf(c, '#5b7342', mirror(ell([0.12, c.H[1] + 0.12, c.H[2]], [0.075, 0.06, 0.09])), [-0.22, c.H[1] + 0.04, c.H[2] - 0.12], [0.22, c.H[1] + 0.2, c.H[2] + 0.12], 0.025, 0.003) } },
-  khi: { coat: '#8a5a35', limbs: '#7a4d2c', body: [0.36, 0.42, 0.5], leg: [0.36, 0.13], skull: [0.4, 0.38, 0.32], muzzle: [0.62, 0.27, 0.2], neck: 0.36, ears: ['round', 0.15, 0.13, 0.44, -0.02], ear: '#e8bd94', nose: '#8d5a44', eyeAt: [0.08, 0.42], tail: [[[0, 0, 0.04], [0.05, -0.2, 0.038], [0.35, -0.3, 0.035], [0.55, -0.18, 0.032], [0.5, -0.06, 0.03]], '#7a4d2c'], paint: [(c) => ['#e8bd94', any(mirror(ell([0.075, c.H[1] + 0.045, c.H[2] + 0.12], [0.1, 0.1, 0.09])), ell([0, c.tipY, c.tipZ], [0.14, 0.1, 0.13]))], belly('#c99a6c', 0.3)] },
+  khi: { coat: '#8a5a35', limbs: '#7a4d2c', body: [0.36, 0.42, 0.5], leg: [0.36, 0.13], skull: [0.4, 0.38, 0.32], muzzle: [0.62, 0.27, 0.2], neck: 0.36, ears: ['round', 0.15, 0.13, 0.44, -0.02], ear: '#e8bd94', nose: '#8d5a44', eyeFront: [0.25, 0.14], tail: [[[0, 0, 0.04], [0.05, -0.2, 0.038], [0.35, -0.3, 0.035], [0.55, -0.18, 0.032], [0.5, -0.06, 0.03]], '#7a4d2c'], paint: [(c) => ['#e8bd94', any(mirror(ell([0.075, c.H[1] + 0.045, c.H[2] + 0.12], [0.1, 0.1, 0.09])), ell([0, c.tipY, c.tipZ], [0.14, 0.1, 0.13]))], belly('#c99a6c', 0.3)] },
   ho: tiger('#e8873a', '#2a2523', '#c96a5c'),
   heovoi: { coat: '#33302f', body: [0.7, 0.7, 1.35], leg: [0.5, 0.2], skull: [0.4, 0.42, 0.55], muzzle: [1.02, 0.24, 0.22], neck: 0.4, belly: 1.04, hips: 1.05, feet: 'pad', ears: ['round', 0.13, 0.12, 0.32, -0.12], ear: '#33302f', nose: '#55504e', tail: [cord(0.08, 0.04)], paint: [(c) => ['#f1ece0', (_x, y, z) => Math.max(z - 0.12 - 0.05 * Math.sin(y * 6), -0.72 - z, 0.4 - y)]],
     extra: (c) => shapeOf(c, '#33302f', tube(0.03, [0, c.tipY + 0.05, c.tipZ - 0.16, 0.095], [0, c.tipY - 0.03, c.tipZ + 0.03, 0.075], [0, c.tipY - 0.13, c.tipZ + 0.08, 0.058]), [-0.1, c.tipY - 0.2, c.tipZ - 0.27], [0.1, c.tipY + 0.16, c.tipZ + 0.16], 0.025, 0.004) },
-  gautruc: { ...bear, coat: '#f7f3ea', limbs: '#25211f', body: [0.95, 0.85, 1.15], leg: [0.4, 0.34], skull: [0.74, 0.64, 0.55], ear: '#25211f', muzzle: [0.72, 0.22, 0.16], belly: 1.06, eyeSize: 0.045, tail: [cord(0.06, 0.07)], paint: [(c) => ['#25211f', (_x, y, z) => Math.abs(z - 0.3 + (y - c.mid) * 0.1) - 0.15], (c) => ['#25211f', mirror(turnedBy(ell([0.17, c.H[1] + 0.055, c.H[2] + 0.16], [0.08, 0.105, 0.2]), [0, 0, 0.5], [0.17, c.H[1] + 0.055, c.H[2]]))]], eyeAt: [0.1, 0.24] },
+  gautruc: { ...bear, coat: '#f7f3ea', limbs: '#25211f', body: [0.95, 0.85, 1.15], leg: [0.4, 0.34], skull: [0.74, 0.64, 0.55], ear: '#25211f', muzzle: [0.72, 0.22, 0.16], belly: 1.06, eyeSize: 0.045, tail: [cord(0.06, 0.07)], paint: [(c) => ['#25211f', (_x, y, z) => Math.abs(z - 0.3 + (y - c.mid) * 0.1) - 0.15], (c) => ['#25211f', (x, y, z) => Math.max(Math.abs(Math.abs(x) - 0.215) - 0.085, Math.abs(y - c.H[1] - 0.055) - 0.1, c.H[2] + 0.12 - z)]], eyeFront: [0.27, 0.1] },
   nai: { coat: '#b9743f', body: [0.46, 0.52, 1.05], leg: [0.8, 0.12], rise: 0.45, lean: 0.18, skull: [0.26, 0.28, 0.46], muzzle: [0.74, 0.25, 0.16], neck: 0.32, belly: 0.92, feet: 'hoof', ears: ['side', 0.19, 0.1, 0.32, -0.12], tail: [cord(0.12, 0.05), '#ffffff'], paint: [face('#f1dcc0', 0.24), belly('#f1dcc0', 0.24), spots('#f1dcc0', 0.17, 0.026)],
     extra: (c) => { const y = c.H[1] + 0.1, z = c.H[2] - 0.06; horn(c, '#7b5534', [0.06, y, z, 0.026], [0.13, y + 0.2, z - 0.1, 0.022], [0.27, y + 0.4, z - 0.08, 0.018], [0.25, y + 0.6, z + 0.02, 0.008]); horn(c, '#7b5534', [0.13, y + 0.2, z - 0.1, 0.019], [0.12, y + 0.34, z + 0.06, 0.008]); horn(c, '#7b5534', [0.27, y + 0.4, z - 0.08, 0.017], [0.38, y + 0.52, z - 0.1, 0.008]) } },
   canhcut: { coat: '#262b33', limbs: '#f0a03a', biped: true, body: [0.42, 0.62, 0.36], leg: [0.12, 0.14], skull: [0.32, 0.28, 0.3], custom: true },
@@ -162,13 +167,15 @@ export const animals = {
   trau: { coat: '#4b4a4d', body: [0.95, 0.92, 1.7], leg: [0.62, 0.27], skull: [0.5, 0.5, 0.66], muzzle: [0.84, 0.32, 0.2], neck: 0.42, hump: 0.12, feet: 'hoof', hoof: '#2b2a2c', ears: ['side', 0.27, 0.13, 0.4, -0.02], nose: '#2c2b2d', eyeSize: 0.06, tail: [cord(0.7, 0.035), '#4b4a4d', 0.09, '#2b2a2c'], paint: [face('#6b686b', 0.34)],
     extra: (c) => horn(c, '#cfc6b4', [0.18, c.H[1] + 0.17, c.H[2] - 0.08, 0.085], [0.5, c.H[1] + 0.2, c.H[2] - 0.18, 0.075], [0.82, c.H[1] + 0.32, c.H[2] - 0.34, 0.05], [0.9, c.H[1] + 0.56, c.H[2] - 0.44, 0.012]) },
   cuu: { coat: '#3a332f', limbs: '#3a332f', body: [0.6, 0.55, 0.85], leg: [0.42, 0.14], skull: [0.3, 0.34, 0.42], rise: 0.1, lean: 0.14, muzzle: [0.78, 0.27, 0.2], feet: 'hoof', ears: ['side', 0.2, 0.1, 0.32, 0.02], ear: '#3a332f', nose: '#1f1a18', eyeSize: 0.09,
-    extra: (c) => { const puffs = [ell([0, 0.75, 0], [0.4, 0.36, 0.5])]; for (let i = 0; i < 46; i++) { const u = 1 - 2 * (i + 0.5) / 46, a = i * 2.39996, r = Math.sqrt(1 - u * u); puffs.push(ell([Math.sin(a) * r * 0.36, 0.76 + u * 0.32, Math.cos(a) * r * 0.46], [0.115, 0.115, 0.115])) } puffs.push(ell([0, c.H[1] + 0.17, c.H[2] - 0.04], [0.13, 0.09, 0.12]), ell([0, 0.86, -0.56], [0.09, 0.11, 0.1])); shapeOf(c, '#fbf5e6', blend(0.022, ...puffs), [-0.52, 0.3, -0.7], [0.52, c.H[1] + 0.3, 0.66], 0.042, 0.0065) } },
+    extra: (c) => { const puffs = [block([0, 0.76, -0.01], [0.78, 0.72, 1.02], { worn: 0.3 })]
+      for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) if ((i + j) % 2 === 0) { puffs.push(block([0.375, 0.76 + j * 0.2, -0.01 + i * 0.19], [0.1, 0.17, 0.17]), block([-0.375, 0.76 + j * 0.2, -0.01 + i * 0.19], [0.1, 0.17, 0.17]), block([j * 0.21, 1.11, -0.01 + i * 0.19], [0.17, 0.08, 0.17])); if (Math.abs(i) < 2) puffs.push(block([j * 0.21, 0.76 + i * 0.2, -0.52], [0.17, 0.17, 0.08])) }
+      puffs.push(block([0, c.H[1] + 0.17, c.H[2] - 0.05], [0.28, 0.15, 0.24]), block([0, 0.88, -0.58], [0.17, 0.2, 0.14])); shapeOf(c, '#fbf5e6', blend(0.012, ...puffs), [-0.52, 0.3, -0.7], [0.52, c.H[1] + 0.3, 0.66], 0.042, 0.0065) } },
   saola: { coat: '#7d5233', limbs: '#4c3325', body: [0.5, 0.56, 1.1], leg: [0.72, 0.14], rise: 0.35, lean: 0.2, skull: [0.27, 0.3, 0.46], muzzle: [0.78, 0.27, 0.16], neck: 0.33, feet: 'hoof', hoof: '#2b211c', ears: ['side', 0.17, 0.09, 0.34, -0.1], tail: [cord(0.25, 0.04), '#f4ead8'], paint: [face('#f4ead8', 0.2), (c) => ['#f4ead8', c.any((x, y, z) => Math.max(Math.abs(y - c.H[1] - 0.075) - 0.013, c.H[2] - 0.02 - z, z - c.H[2] - 0.2), (x, y, z) => Math.max(Math.abs(y - c.H[1] + 0.05 + (z - c.H[2]) * 0.2) - 0.014, c.H[2] - 0.06 - z, z - c.H[2] - 0.16))]], legPaint: [(c) => ['#f4ead8', (_x, y) => Math.abs(y - 0.1) - 0.028]],
     extra: (c) => horn(c, '#2b211c', [0.06, c.H[1] + 0.1, c.H[2] - 0.05, 0.03], [0.09, c.H[1] + 0.42, c.H[2] - 0.25, 0.024], [0.12, c.H[1] + 0.7, c.H[2] - 0.5, 0.008]) },
-  vooc: { coat: '#8d9095', limbs: '#a8432c', body: [0.36, 0.44, 0.48], leg: [0.4, 0.13], skull: [0.36, 0.36, 0.28], muzzle: [0.6, 0.25, 0.18], neck: 0.36, ears: ['round', 0.1, 0.09, 0.44, 0], ear: '#3a3738', nose: '#7b4a35', eyeAt: [0.08, 0.42], eyeSize: 0.09, tail: [[[0, 0, 0.035], [0.12, -0.2, 0.034], [-0.1, -0.42, 0.036], [-0.55, -0.48, 0.045]], '#f7f4ea'], paint: [(c) => ['#e9b27a', ell([0, c.H[1] - 0.01, c.H[2] + 0.16], [0.145, 0.14, 0.14])], (c) => ['#3a3738', c.both((_x, y, z) => c.H[1] + 0.1 - y + (z - c.H[2]) * 0.3, (_x, _y, z) => c.H[2] - 0.2 - z)], (c) => ['#b5562f', (x, y, z) => Math.abs(y - c.H[1] + 0.21 + (z - c.H[2]) * 0.4) - 0.03]],
-    extra: (c) => { const f = []; for (let i = -4; i <= 4; i++) f.push(caps([i * 0.034, c.tipY - 0.05, c.tipZ - 0.09 - Math.abs(i) * 0.014], [i * 0.047, c.tipY - 0.15 + Math.abs(i) * 0.016, c.tipZ - 0.06 - Math.abs(i) * 0.02], 0.028, 0.008)); shapeOf(c, '#f7f4ea', blend(0.012, ...f), [-0.24, c.tipY - 0.2, c.tipZ - 0.2], [0.24, c.tipY + 0.01, c.tipZ + 0.02], 0.017, 0.0025) } },
+  vooc: { coat: '#8d9095', limbs: '#a8432c', body: [0.36, 0.44, 0.48], leg: [0.4, 0.13], skull: [0.36, 0.36, 0.28], muzzle: [0.6, 0.25, 0.18], neck: 0.36, ears: ['round', 0.1, 0.09, 0.44, 0], ear: '#3a3738', nose: '#7b4a35', eyeFront: [0.25, 0.14], eyeSize: 0.09, tail: [[[0, 0, 0.035], [0.12, -0.2, 0.034], [-0.1, -0.42, 0.036], [-0.55, -0.48, 0.045]], '#f7f4ea'], paint: [(c) => ['#e9b27a', ell([0, c.H[1] - 0.01, c.H[2] + 0.16], [0.145, 0.14, 0.14])], (c) => ['#3a3738', c.both((_x, y, z) => c.H[1] + 0.1 - y + (z - c.H[2]) * 0.3, (_x, _y, z) => c.H[2] - 0.2 - z)], (c) => ['#b5562f', (x, y, z) => Math.abs(y - c.H[1] + 0.21 + (z - c.H[2]) * 0.4) - 0.03]],
+    extra: (c) => { const f = [-1, 0, 1].map((i) => block([i * 0.095, c.tipY - 0.09 + Math.abs(i) * 0.02, c.tipZ - 0.09 - Math.abs(i) * 0.03], [0.1, 0.16, 0.09], { low: 0.8 })); shapeOf(c, '#f7f4ea', blend(0.012, ...f), [-0.24, c.tipY - 0.2, c.tipZ - 0.2], [0.24, c.tipY + 0.01, c.tipZ + 0.02], 0.017, 0.0025) } },
   tete: { coat: '#9b7449', limbs: '#7b5a39', body: [0.5, 0.42, 0.8], leg: [0.2, 0.16], skull: [0.24, 0.22, 0.42], muzzle: [1, 0.18, 0.16], neck: 0.4, ears: ['round', 0.09, 0.08, 0.34, -0.12], ear: '#7b5a39', eyeSize: 0.1, tail: [[[-0.02, 0.1, 0.17], [-0.12, -0.3, 0.13], [-0.22, -0.7, 0.07], [-0.24, -0.98, 0.02]], '#8a6640'], paint: [face('#b99468', 0.5), (c) => ['#c39a66', (x, y, z) => { const v = Math.atan2(x, y - c.mid) * 0.24 / 0.105, row = z / 0.1 + 0.8 * Math.abs(v - Math.round(v)); return Math.max((Math.abs(row - Math.round(row)) - 0.17) * 0.09, z - 0.34, c.lh + 0.1 - y) }], belly('#d8b98c', 0.28)] },
-  gaudo: { ...cat, coat: '#c4552a', limbs: '#33231f', body: [0.46, 0.42, 0.74], leg: [0.26, 0.17], skull: [0.44, 0.36, 0.32], neck: 0.42, ears: ['point', 0.17, 0.16, 0.34, -0.05], ear: '#fff3e2', nose: '#33231f', eyeAt: [0.06, 0.4], eyeSize: 0.065, tail: [[[-0.02, 0.05, 0.08], [0, -0.18, 0.115], [0.06, -0.42, 0.12], [0.14, -0.6, 0.08]]], paint: [(c) => ['#fff3e2', any(ell([0, c.tipY - 0.01, c.tipZ], [0.11, 0.075, 0.12]), mirror(ell([0.15, c.H[1] + 0.005, c.H[2] + 0.09], [0.05, 0.06, 0.09])), mirror(ell([0.085, c.H[1] + 0.11, c.H[2] + 0.12], [0.035, 0.022, 0.05])))], (c) => ['#33231f', (_x, y, z) => Math.max(y - c.lh - 0.1, Math.abs(z) - 0.34)]],
+  gaudo: { ...cat, coat: '#c4552a', limbs: '#33231f', body: [0.46, 0.42, 0.74], leg: [0.26, 0.17], skull: [0.44, 0.36, 0.32], neck: 0.42, ears: ['point', 0.17, 0.16, 0.34, -0.05], ear: '#fff3e2', nose: '#33231f', eyeFront: [0.25, 0.17], eyeSize: 0.065, tail: [[[-0.02, 0.05, 0.08], [0, -0.18, 0.115], [0.06, -0.42, 0.12], [0.14, -0.6, 0.08]]], paint: [(c) => ['#fff3e2', any(ell([0, c.tipY - 0.01, c.tipZ], [0.11, 0.075, 0.12]), mirror(ell([0.15, c.H[1] + 0.005, c.H[2] + 0.09], [0.05, 0.06, 0.09])), mirror(ell([0.085, c.H[1] + 0.11, c.H[2] + 0.12], [0.035, 0.022, 0.05])))], (c) => ['#33231f', (_x, y, z) => Math.max(y - c.lh - 0.1, Math.abs(z) - 0.34)]],
     extra: (c) => { const y = c.top - c.h * 0.2, z0 = -c.l * 0.46; shapeOf(c, '#f0a566', both((x, yy, z) => tube(0.03, [0, y - 0.02, z0 + 0.05, 0.085], [0, y, z0 - 0.18, 0.12], [0, y + 0.06, z0 - 0.42, 0.125], [0, y + 0.14, z0 - 0.6, 0.085])(x, yy, z), (_x, _y, z) => Math.abs(((z0 - z) / 0.17 % 1 + 1) % 1 - 0.5) * 0.17 - 0.032, (_x, _y, z) => z - z0 + 0.1), [-0.15, y - 0.16, z0 - 0.72], [0.15, y + 0.25, z0], 0.021, 0.003) } },
   hotrang: tiger('#fbf8f1', '#8b7568', '#f3b7b0'),
   cong: { coat: '#1f62b8', limbs: '#8d7a62', biped: true, body: [0.36, 0.36, 0.62], leg: [0.42, 0.07], rise: 0.5, lean: 0.12, skull: [0.17, 0.18, 0.2], custom: true },
@@ -185,13 +192,14 @@ export const animals = {
 
 // A domed shell of raised plates over a darker one.
 function shell(c, { y, tall, wide, long, base, plate, rim, group = 'body', sea = 0 }) {
-  const taper = (z) => 1 - sea * Math.max(0, -z / long) ** 2
-  const dome = (grow = 0) => (x, yy, z) => { const t = taper(z), v = yy - y, r = Math.hypot(x / (wide * t + grow), v / (v > 0 ? tall + grow : 0.09 + grow), z / (long + grow)); return (r - 1) * Math.min(wide, tall) * 0.7 }
-  const lo = [-wide - 0.1, y - 0.15, -long - 0.1], hi = [wide + 0.1, y + tall + 0.08, long + 0.1]
-  c.add(group, base, dome(), lo, hi, long / 18, long * 0.008)
-  const seeds = [[0, 0], [0, 0.48], [0, -0.48], [0, 0.9], [0, -0.9]]; for (const sx of [-1, 1]) for (const z of [0.25, -0.25, 0.72, -0.72]) seeds.push([sx * 0.5, z]); for (let i = 0; i < 14; i++) seeds.push([Math.sin((i + 0.5) / 14 * Math.PI * 2) * 0.97, Math.cos((i + 0.5) / 14 * Math.PI * 2) * 1.0])
-  c.add(group, plate, cut(0.012, dome(0.022), (x, yy, z) => { let p = 9, q = 9; for (const s of seeds) { const d = Math.hypot(x / wide - s[0], z / long - s[1]); if (d < p) { q = p; p = d } else if (d < q) q = d } return (0.055 - (q - p)) * wide * 0.7 }, (_x, yy) => y + 0.05 - yy), lo, hi, long / 26, long * 0.0055)
-  c.add(group, rim, (x, yy, z) => { const t = taper(z), r = Math.hypot(x / (wide * t), z / long); return Math.hypot((r - 1) * Math.min(wide, long) * 0.8, (yy - y) * 0.8) - 0.045 }, lo, hi, long / 20, long * 0.006)
+  const lo = [-wide - 0.1, y - 0.15, -long - 0.1], hi = [wide + 0.1, y + tall + 0.08, long + 0.1], tail = 1 - sea
+  const dome = (grow = 0) => blend(tall * 0.05, block([0, y + tall * 0.18, 0], [wide * 2 + grow, tall * 0.5 + grow, long * 2 + grow], { high: 0.92, back: tail, worn: 0.5 }), block([0, y + tall * 0.42, 0], [wide * 1.66 + grow, tall * 0.62 + grow, long * 1.66 + grow], { high: 0.84, back: tail, worn: 0.5 }), block([0, y + tall * 0.7, 0], [wide * 1.02 + grow, tall * 0.56 + grow, long * 1.12 + grow], { high: 0.8, back: tail, worn: 0.5 }))
+  c.add(group, base, dome(), lo, hi, long / 24, long * 0.006)
+  // Square plates a step above it, a groove left between them.
+  const gap = 0.024 + long * 0.012, groove = (v, step) => gap / 2 - Math.abs(v / step - Math.round(v / step)) * step
+  const rows = long * 0.46, cols = wide * 0.56
+  c.add(group, plate, cut(0.006, dome(0.045), (_x, _y, z) => groove(z - rows / 2, rows), (x) => groove(Math.abs(x) - cols / 2, cols), (_x, yy) => y + 0.06 - yy), lo, hi, long / 34, long * 0.004)
+  c.add(group, rim, block([0, y, 0], [wide * 2 + 0.08, 0.1, long * 2 + 0.08], { back: tail, worn: 0.4 }), lo, hi, long / 24, long * 0.004)
 }
 
 // ---- Bodies that are not four legs and a neck ----
@@ -211,10 +219,9 @@ const custom = {
     const lo = [-0.24, 0.03, -0.28], hi = [0.24, 1.02, 0.24]
     add('body', '#262b33', body, lo, hi, 0.029, 0.004)
     add('body', '#fbfaf4', patch(body, any(ell([0, 0.4, 0.2], [0.165, 0.31, 0.16]), mirror(ell([0.07, 0.845, 0.16], [0.07, 0.085, 0.09])))), lo, hi, 0.021, 0.003)
-    add('body', '#f6c14a', patch(body, mirror(ell([0.14, 0.72, 0.07], [0.05, 0.055, 0.05]))), lo, hi, 0.018, 0.0024)
+    add('body', '#f6c14a', patch(body, mirror(block([0.17, 0.72, 0.075], [0.12, 0.1, 0.08]))), lo, hi, 0.018, 0.0024)
     add('body', '#f0a03a', tube(0.01, [0, 0.82, 0.16, 0.036], [0, 0.805, 0.25, 0.013]), [-0.04, 0.77, 0.12], [0.04, 0.87, 0.27], 0.011, 0.0015)
-    add('body', dark, mirror(ell([0.068, 0.872, 0.158], [0.019, 0.025, 0.018])), [-0.1, 0.84, 0.12], [0.1, 0.9, 0.18], 0.008, 0.001)
-    add('body', gleam, mirror(ell([0.073, 0.882, 0.173], [0.006, 0.008, 0.006])), [-0.09, 0.87, 0.16], [0.09, 0.895, 0.185], 0.0045, 0.0008)
+    eyes(add, body, [0.075, 0.872, 0], 0.02, true)
     add('body', '#262b33', mirror(turnedBy(ell([0.235, 0.47, 0], [0.032, 0.22, 0.085]), [0.1, 0, 0.24], [0.235, 0.66, 0])), [-0.38, 0.2, -0.14], [0.38, 0.75, 0.14], 0.023, 0.0033)
     for (const s of [-1, 1]) { const toe = (a) => caps([s * 0.09, 0.03, 0.02], [s * 0.09 + Math.sin(a) * 0.09, 0.02, 0.02 + Math.cos(a) * 0.14], 0.036, 0.022); add(s > 0 ? 'one' : 'two', '#f0a03a', cut(0.006, blend(0.02, toe(0), toe(0.5), toe(-0.5), caps([s * 0.09, 0.03, 0], [s * 0.09, 0.16, 0], 0.038)), (_x, y) => -y), [s * 0.09 - 0.12, 0, -0.05], [s * 0.09 + 0.12, 0.2, 0.2], 0.0165, 0.0025) }
   },
@@ -240,7 +247,7 @@ const custom = {
     add('body', '#7fe0d0', any(...crest), [-0.02, 1.3, 0.22], [0.02, 1.48, 0.5], 0.0085, 0.0014)
     const train = blend(0.05, tube(0.05, [0, 0.66, -0.24, 0.13], [0, 0.56, -0.6, 0.15], [0, 0.44, -1.15, 0.12], [0, 0.4, -1.3, 0.04])); add('body', '#1f8f6a', (x, y, z) => train(x, y * 1.5 - 0.28, z), [-0.2, 0.36, -1.38], [0.2, 0.75, -0.08], 0.03, 0.005)
     const eyesOf = []; for (let i = 0; i < 11; i++) { const z = -0.5 - (i % 6) * 0.14, x = i < 6 ? -0.07 : 0.07; eyesOf.push([x + 0.03 * ((i % 3) - 1), z]) }
-    add('body', '#f2c14a', cut(0.004, (x, y, z) => train(x, y * 1.5 - 0.28, z) - 0.01, any(...eyesOf.map(([x, z]) => (a, b, d) => Math.max(Math.hypot(a - x, d - z) - 0.032, 0.42 - b)))), [-0.2, 0.36, -1.38], [0.2, 0.75, -0.3], 0.017, 0.0024)
+    add('body', '#f2c14a', cut(0.004, (x, y, z) => train(x, y * 1.5 - 0.28, z) - 0.01, any(...eyesOf.map(([x, z]) => (a, b, d) => Math.max(squareOf(a - x, d - z) - 0.032, 0.42 - b)))), [-0.2, 0.36, -1.38], [0.2, 0.75, -0.3], 0.017, 0.0024)
     // The open fan stands on its root: long feathers, each with an eye.
     const plumes = [], gold = [], blue = [], green = []
     for (let i = 0; i < 15; i++) { const a = (i - 7) * 0.215, n = [Math.sin(a), Math.cos(a)], long = 1.2, z = i % 2 ? 0.012 : -0.012; plumes.push(turnedBy(ell([0, long * 0.5 + 0.04, z], [0.115, long * 0.52, 0.018]), [0, 0, -a])); gold.push(turnedBy(ell([0, long * 0.88, z + 0.012], [0.07, 0.085, 0.016]), [0, 0, -a])); blue.push(turnedBy(ell([0, long * 0.87, z + 0.02], [0.036, 0.046, 0.016]), [0, 0, -a])); if (i % 2) green.push(turnedBy(ell([0, long * 0.56, 0.02], [0.05, 0.07, 0.016]), [0, 0, -a])); void n }
@@ -254,11 +261,12 @@ const custom = {
     const lo = [-0.3, 0.3, -0.4], hi = [0.3, 1.7, 0.58]
     add('body', '#b97845', body, lo, hi, 0.036, 0.0055)
     add('body', '#e8c49b', patch(body, any(ell([0, 0.86, 0.26], [0.17, 0.42, 0.18]), ell([0, 1.44, 0.46], [0.085, 0.045, 0.14]))), lo, hi, 0.027, 0.004)
+    eyes(add, body, [0, 1.565, 0.31], 0.023)
     add('body', '#a4663a', tube(0.1, [0, 0.56, -0.26, 0.19], [0, 0.34, -0.56, 0.12], [0, 0.17, -0.95, 0.075], [0, 0.12, -1.3, 0.03]), [-0.2, 0.05, -1.36], [0.2, 0.78, -0.05], 0.035, 0.0055)
     add('body', '#a4663a', mirror(blend(0.02, tube(0.03, [0.16, 1.12, 0.12, 0.06], [0.21, 0.97, 0.2, 0.046], [0.17, 0.93, 0.36, 0.036]), ell([0.165, 0.915, 0.4], [0.036, 0.034, 0.05]))), [-0.27, 0.86, 0.04], [0.27, 1.2, 0.47], 0.021, 0.0032)
     add('body', '#a4663a', mirror(turnedBy(ell([0.085, 1.78, 0.2], [0.055, 0.18, 0.032]), [0.12, 0, -0.22], [0.075, 1.6, 0.2])), [-0.24, 1.56, 0.1], [0.24, 1.98, 0.3], 0.02, 0.003)
     add('body', '#e8b9a0', mirror(turnedBy(ell([0.087, 1.79, 0.222], [0.032, 0.13, 0.02]), [0.12, 0, -0.22], [0.075, 1.6, 0.2])), [-0.22, 1.6, 0.16], [0.22, 1.96, 0.3], 0.013, 0.002)
-    add('body', dark, any(mirror(ell([0.105, 1.56, 0.34], [0.018, 0.027, 0.025])), ell([0, 1.49, 0.545], [0.032, 0.022, 0.02])), [-0.14, 1.46, 0.3], [0.14, 1.6, 0.58], 0.0095, 0.0012)
+    add('body', dark, ell([0, 1.49, 0.545], [0.032, 0.022, 0.02]), [-0.14, 1.46, 0.3], [0.14, 1.6, 0.58], 0.0095, 0.0012)
     for (const s of [-1, 1]) add(s > 0 ? 'one' : 'two', '#a4663a', cut(0.01, blend(0.05, ell([s * 0.19, 0.5, 0.0], [0.12, 0.24, 0.22]), tube(0.04, [s * 0.2, 0.36, 0.12, 0.09], [s * 0.2, 0.16, -0.1, 0.05], [s * 0.2, 0.05, -0.08, 0.045]), tube(0.03, [s * 0.2, 0.045, -0.1, 0.048], [s * 0.21, 0.04, 0.26, 0.052])), (_x, y) => -y), [s * 0.2 - 0.14, 0, -0.26], [s * 0.2 + 0.14, 0.78, 0.36], 0.027, 0.0042)
   },
   ruabien({ add }) {
@@ -269,7 +277,7 @@ const custom = {
     add('body', '#a9cfa0', patch(head, (_x, y) => y - 0.29), [-0.15, 0.12, 0.4], [0.15, 0.36, 1.04], 0.022, 0.0035)
     add('body', dark, mirror(ell([0.112, 0.38, 0.88], [0.022, 0.03, 0.03])), [-0.15, 0.34, 0.84], [0.15, 0.42, 0.92], 0.01, 0.0013)
     // Long front flippers and short back ones, which paddle as the two pairs of legs.
-    const front = turnedBy((x, y, z) => { const u = (x - 0.42) / 0.62; return Math.max((Math.hypot((x - 0.76) / 0.4, (z - 0.38 + u * u * 0.34) / (0.15 - 0.05 * u)) - 1) * 0.12, Math.abs(y - 0.19 + u * 0.05) - 0.032) }, [0, 0, 0]), rear = (x, y, z) => Math.max((Math.hypot((x - 0.42) / 0.15, (z + 0.56 + (x - 0.42) * 0.7) / 0.21) - 1) * 0.13, Math.abs(y - 0.17) - 0.028)
+    const front = turnedBy((x, y, z) => { const u = (x - 0.42) / 0.62; return Math.max((squareOf((x - 0.76) / 0.4, (z - 0.38 + u * 0.3) / (0.16 - 0.05 * u)) - 1) * 0.12, Math.abs(y - 0.19 + u * 0.05) - 0.032) }, [0, 0, 0]), rear = (x, y, z) => Math.max((squareOf((x - 0.42) / 0.15, (z + 0.56 + (x - 0.42) * 0.7) / 0.2) - 1) * 0.13, Math.abs(y - 0.17) - 0.028)
     for (const s of [-1, 1]) { const f = (g) => (x, y, z) => g(x * s, y, z), lo = s > 0 ? [0.3, 0.1, -0.1] : [-1.2, 0.1, -0.1], hi = s > 0 ? [1.2, 0.27, 0.58] : [-0.3, 0.27, 0.58]
       add(s > 0 ? 'one' : 'two', '#6fa27a', f(front), lo, hi, 0.027, 0.004); add(s > 0 ? 'two' : 'one', '#6fa27a', (x, y, z) => rear(-x * s, y, z), s > 0 ? [-0.62, 0.1, -0.84] : [0.22, 0.1, -0.84], s > 0 ? [-0.22, 0.24, -0.3] : [0.62, 0.24, -0.3], 0.024, 0.004) }
   },
@@ -279,8 +287,8 @@ const custom = {
     add('body', '#76808c', body, lo, hi, 0.04, 0.0062)
     add('body', '#c9cfd6', patch(body, any(ell([0, 0.24, 0.1], [0.24, 0.26, 0.62]), ell([0, 0.86, 0.9], [0.1, 0.07, 0.1]))), lo, hi, 0.03, 0.0045)
     add('body', '#5d6672', patch(body, spots('#5d6672', 0.17, 0.028)({ w: 0.62, mid: 0.4, lh: 0.14, h: 0.8, l: 1.1 })[1]), lo, hi, 0.026, 0.004)
-    add('body', dark, any(mirror(ell([0.115, 0.965, 0.79], [0.032, 0.038, 0.03])), ell([0, 0.915, 0.92], [0.034, 0.024, 0.02])), [-0.16, 0.88, 0.74], [0.16, 1.01, 0.96], 0.0125, 0.0016)
-    add('body', gleam, mirror(ell([0.125, 0.98, 0.818], [0.008, 0.011, 0.008])), [-0.14, 0.96, 0.8], [0.14, 1, 0.83], 0.006, 0.0008)
+    add('body', dark, ell([0, 0.915, 0.925], [0.034, 0.024, 0.02]), [-0.16, 0.88, 0.74], [0.16, 1.01, 0.96], 0.0125, 0.0016)
+    eyes(add, body, [0.115, 0.975, 0], 0.03, true)
     add('body', '#5d6672', mirror(turnedBy(ell([0.13, 0.15, -1.2], [0.1, 0.035, 0.2]), [0, 0.45, 0], [0.05, 0.15, -1.05])), [-0.36, 0.08, -1.44], [0.36, 0.22, -0.96], 0.026, 0.004)
     for (const s of [-1, 1]) add(s > 0 ? 'one' : 'two', '#5d6672', turnedBy(ell([s * 0.4, 0.14, 0.3], [0.24, 0.045, 0.13]), [0, s * 0.3, -s * 0.38], [s * 0.26, 0.2, 0.32]), [s > 0 ? 0.12 : -0.72, -0.02, 0.05], [s > 0 ? 0.72 : -0.12, 0.42, 0.55], 0.028, 0.0045)
   },

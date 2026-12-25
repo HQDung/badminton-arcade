@@ -10,10 +10,10 @@ colours. It is inspired by bruno-simon.com, but never uses that site's pink and 
 
 | Rule | What it means |
 | --- | --- |
-| Smooth means the real shape | A box with rounded edges is still a box. A duck has a breast, a neck and a bill; a bottle is turned; cloth hangs. |
+| Smooth means the real shape | A box with rounded edges is still a box. A chair has turned legs, a bottle is turned; cloth hangs. |
 | Every item counts | Bottles, bolts, petals and birds far away get the same care as characters. |
 | Natural proportions | No thin necks, pinched limbs or swollen joints. |
-| People are joined blocks | Every person is square and in one piece (section 3, "People"). Scenery, animals and things keep their smooth shapes. |
+| People and animals are joined blocks | Every person, safari animal, lake duck and the village dog is square and in one piece (section 3, "People" and "Animals"). Scenery, fish and things keep their smooth shapes. |
 | Original colours | Take each colour from the item's existing palette. Do not re-theme. |
 | Nothing else changes | Keep the HUD, menus, controls, camera, layout, sizes and collision. A remodelled item stands where the old one stood. |
 | Match the approved sample | When a picture was approved, port its shapes, proportions and light exactly, and compare side by side. |
@@ -57,7 +57,9 @@ out  = pow(tone, 1 / 2.2)
 | Vehicles | body, cabin, glass and lamps from distance fields; wheel arches cut out of the body | `scripts/soft/things.mjs` |
 | The primitives | `turnedData`, `loftData`, `eggData`, `ringData`, `rodData`, `drumData`, `placed` | `src/roundShapes.ts` |
 | Building parts, kerbs, slabs | `geometry.box`, which eases its edges; `geometry.prop` picks a rod or a drum when it fits | `src/geometry.ts` |
-| Animals, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `dock.mjs` |
+| Safari animals, village dog | one square body from square fields (`scripts/soft/square.mjs`) | `scripts/soft/animals.mjs`, `dog.mjs` |
+| Lake duck | `solid` and `block` | `lakeDuck` in `src/itemShapes.ts` |
+| Dock things (barbecue, stools, crane) | sculpted from distance fields | `scripts/soft/dock.mjs` |
 | People as model files | the player, the rivals and the umpire from square fields (`scripts/square-solid.mjs`); the singer, the ninja rider, the pier's cooks and anglers from the same pieces as the city's people | `scripts/build-tun.mjs`, `scripts/soft/people.mjs`, `stars.mjs`, `pier.mjs` |
 | Built things as model files | rackets, ship, stage, stalls | `scripts/soft/kit.mjs` |
 | Fish and fishing gear | the Forma source says which parts, where and what colour; `sea.mjs` (creatures) and `gear.mjs` (tools) give each part its real shape | `scripts/soft/fishing.mjs` |
@@ -68,7 +70,7 @@ out  = pow(tone, 1 / 2.2)
 
 The owner chose this build ("khối liền") for every person in the game: players, rivals, umpire, residents, anglers,
 cook, singer, rider and crowds, and for every character inside a game: the wheelchair racers, the fishing game's angler and corgi,
-the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scenery and things a character holds keep their smooth shapes.
+the cemetery's spirits and ghosts, the duck visitors. The safari's animals, the lake ducks and the village dog follow the same build ("Animals" below). Fish, scenery and things a character holds keep their smooth shapes.
 
 - **Pictures follow the models.** When a character changes, take its menu pictures again (`scripts/model-pictures`).
 - **Flat planes, narrow worn edges.** A head is a block about 0.46 wide and 0.5 tall with its hair; edges are worn 0.02 to 0.04, never rounded into a ball.
@@ -78,6 +80,13 @@ the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scener
 - **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
 - **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.
 - A stand-in shown until a model file arrives is square as well.
+
+### Animals: square, but one body
+
+- **One mass from nose to tail.** Body, neck and head are blocks that run into each other; a leg is a square bar that bends at the knee and starts inside the body. No gaps between parts, as the first block models had.
+- **Every mark stays:** stripes, spots, manes, tusks, horns, humps, plates, fans and pouches, in the first model's colours. Marks lie in the skin; plates, locks and wool stand one step proud of it.
+- **Eyes sit on the skin, not at a guessed depth.** A square head reaches further out than a round one, so an eye placed by hand sinks into it. `eyes()` in `animals.mjs` finds the skin. Animals with a flat face (monkeys, pandas, penguin, seal) look forward; the others have an eye on each side.
+- An animal's size, joints, groups and place stay as they were.
 
 Choose everything else by the shape of the real thing:
 

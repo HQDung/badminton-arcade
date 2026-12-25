@@ -1,7 +1,7 @@
-// The village dog as one soft body on the same nineteen joints: node scripts/soft/dog.mjs
+// The village dog, square and in one piece, on the same nineteen joints: node scripts/soft/dog.mjs
 // Shapes are drawn in the standing dog's own space and moved to their joint when packed.
 import { pack } from './pack.mjs'
-import { blend, caps, cut, ell, meshes, patch, tube, turnedBy } from './shapes.mjs'
+import { blend, block, caps, cut, ell, meshes, patch, tube, turnedBy } from './square.mjs'
 
 // Corner colours of the first model, as stored there.
 const coat = '#b15b17', pale = '#c7853a', cream = '#e1b36e', saddle = '#793008', dark = '#0f0603', ink = '#030202', gleam = '#fffbee', tongue = '#dd2c36'
@@ -11,11 +11,11 @@ const flip = (f, side) => side > 0 ? f : (x, y, z) => f(-x, y, z)
 const at = (p, side) => side > 0 ? p : [-p[0], p[1], p[2]]
 const around = ([x, y, z], rx, ry = rx, rz = rx) => [[x - rx, y - ry, z - rz], [x + rx, y + ry, z + rz]]
 
-const body = blend(0.09, ell([0, 0.462, 0.19], [0.128, 0.152, 0.165]), ell([0, 0.478, -0.18], [0.122, 0.128, 0.16]), ell([0, 0.468, 0], [0.112, 0.118, 0.27]))
+const body = blend(0.03, block([0, 0.468, 0], [0.24, 0.235, 0.68], { low: 0.88, high: 0.9, worn: 0.24 }), block([0, 0.462, 0.2], [0.256, 0.29, 0.28], { low: 0.84, high: 0.88, worn: 0.24 }))
 const neck = tube(0.03, [0, 0.5, 0.235, 0.098], [0, 0.6, 0.31, 0.086], [0, 0.71, 0.36, 0.078])
-const skull = blend(0.045, ell([0, 0.738, 0.362], [0.114, 0.1, 0.104]), ell([0, 0.694, 0.392], [0.106, 0.076, 0.092]), caps([0, 0.697, 0.44], [0, 0.688, 0.536], 0.063, 0.05))
+const skull = blend(0.012, block([0, 0.727, 0.362], [0.226, 0.2, 0.2], { high: 0.92, worn: 0.2 }), block([0, 0.694, 0.49], [0.124, 0.098, 0.2], { fore: 0.9, worn: 0.2 }))
 const tail = tube(0.02, [0, 0.52, -0.3, 0.04], [0, 0.63, -0.385, 0.042], [0, 0.755, -0.4, 0.041], [0, 0.84, -0.33, 0.039], [0, 0.835, -0.235, 0.034], [0, 0.785, -0.19, 0.02])
-const jaw = ell([0, 0.639, 0.492], [0.041, 0.018, 0.068])
+const jaw = block([0, 0.638, 0.495], [0.092, 0.034, 0.15], { fore: 0.88, worn: 0.24 })
 
 const nodes = [
   { name: 'Body', at: [0, 0.45, 0], children: [1, 6, 7, 8, 9, 10], parts: [
@@ -29,19 +29,19 @@ const nodes = [
     part(coat, skull, [-0.12, 0.61, 0.25], [0.12, 0.84, 0.61], 0.0155),
     part(cream, patch(skull, any(ell([0, 0.648, 0.49], [0.14, 0.056, 0.15]), ell([0, 0.678, 0.55], [0.08, 0.048, 0.085]))), [0, 0, 0], [0, 0, 0], 0.009),
     ...[1, -1].flatMap((s) => [
-      part(ink, ell(at([0.074, 0.748, 0.44], s), [0.021, 0.027, 0.018]), ...around(at([0.074, 0.748, 0.44], s), 0.034), 0.007),
-      part(gleam, ell(at([0.083, 0.758, 0.453], s), [0.0068, 0.008, 0.0068]), ...around(at([0.083, 0.758, 0.453], s), 0.012), 0.004),
-      part(dark, flip(caps([0.05, 0.789, 0.447], [0.082, 0.795, 0.425], 0.0085, 0.0075), s), ...around(at([0.066, 0.792, 0.436], s), 0.035, 0.022, 0.035), 0.0055)]),
-    part(ink, blend(0.012, ell([0, 0.715, 0.582], [0.031, 0.021, 0.019]), ell([0, 0.698, 0.588], [0.014, 0.015, 0.012])), ...around([0, 0.708, 0.584], 0.045), 0.008)] },
+      part(ink, block(at([0.082, 0.752, 0.462], s), [0.038, 0.054, 0.014], { worn: 0.3 }), ...around(at([0.082, 0.752, 0.462], s), 0.034), 0.006),
+      part(gleam, block(at([0.089, 0.765, 0.469], s), [0.013, 0.018, 0.006], { worn: 0.2 }), ...around(at([0.089, 0.765, 0.469], s), 0.014), 0.0035),
+      part(dark, flip(caps([0.056, 0.792, 0.461], [0.1, 0.806, 0.459], 0.0085, 0.0075), s), ...around(at([0.08, 0.8, 0.46], s), 0.035, 0.022, 0.02), 0.0055)]),
+    part(ink, block([0, 0.722, 0.588], [0.058, 0.04, 0.032], { low: 0.74, worn: 0.3 }), ...around([0, 0.708, 0.584], 0.045), 0.008)] },
   { name: 'Jaw', at: [0, 0.655, 0.44], parts: [
     part(cream, jaw, ...around([0, 0.639, 0.492], 0.05, 0.03, 0.085), 0.0095),
     part(tongue, ell([0, 0.652, 0.5], [0.024, 0.009, 0.052]), ...around([0, 0.652, 0.5], 0.03, 0.02, 0.07), 0.008)] },
   ...[1, -1].map((s) => {
     // A pointed shell: full at the back, hollow and dark in front.
-    const turn = (f) => flip(turnedBy(f, [0, 0.3, -0.14], [0.07, 0.78, 0.35]), s), bowl = ell([0.073, 0.838, 0.392], [0.032, 0.074, 0.03])
-    const ear = turn(cut(0.008, blend(0.012, ell([0.07, 0.8, 0.348], [0.047, 0.055, 0.03]), caps([0.072, 0.81, 0.348], [0.08, 0.924, 0.35], 0.036, 0.009)), (x, y, z) => -bowl(x, y, z))), box = [[s > 0 ? -0.01 : -0.18, 0.73, 0.28], [s > 0 ? 0.18 : 0.01, 0.97, 0.42]]
+    const turn = (f) => flip(turnedBy(f, [0, 0.3, -0.14], [0.07, 0.78, 0.35]), s), bowl = block([0.076, 0.846, 0.384], [0.048, 0.145, 0.05], { high: 0.16, worn: 0.1 })
+    const ear = turn(cut(0.008, block([0.076, 0.85, 0.349], [0.078, 0.2, 0.048], { high: 0.16, worn: 0.14 }), (x, y, z) => -bowl(x, y, z))), box = [[s > 0 ? -0.01 : -0.18, 0.73, 0.28], [s > 0 ? 0.18 : 0.01, 0.97, 0.42]]
     return { name: s > 0 ? 'EarL' : 'EarR', at: [s * 0.085, 0.78, 0.35], parts: [
-      part(coat, ear, ...box, 0.0085), part(dark, patch(ear, turn(ell([0.073, 0.838, 0.392], [0.0335, 0.0755, 0.0315]))), ...box, 0.006), part(dark, patch(ear, (_x, y) => 0.912 - y), ...box, 0.006)] }
+      part(coat, ear, ...box, 0.0085), part(dark, patch(ear, turn(block([0.076, 0.846, 0.384], [0.052, 0.149, 0.054], { high: 0.16, worn: 0.1 }))), ...box, 0.006), part(dark, patch(ear, (_x, y) => 0.912 - y), ...box, 0.006)] }
   }),
   { name: 'Tail', at: [0, 0.54, -0.31], parts: [
     part(coat, tail, [-0.06, 0.46, -0.46], [0.06, 0.9, -0.15], 0.0145),
