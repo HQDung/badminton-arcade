@@ -1,13 +1,16 @@
 // Builds the player, src/assets/court/people/tun.glb: `node scripts/build-tun.mjs`.
-// Clothes and skin are one supple surface over twelve bones; the head parts ride the head joint.
+// Clothes and skin are one supple surface over twelve bones, cut in flat planes with worn edges;
+// the head parts ride the head joint.
 // Y up, the face looks to -Z, metres. Colours are linear and sit in the vertices.
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { blend, caps, cut, ell, grow, lean, smin, turned } from './smooth-solid.mjs'
+import { cuts, solid, tuft } from '../src/blockShapes.ts'
+import { eggData } from '../src/squareShapes.ts'
+import { blend, block, caps, cut, grow, lean, smin } from './square-solid.mjs'
 
 // Surfaces are meshed finely, then thinned while they stay within this many metres.
 const SLACK = .008
-const tone = { skin: [.871, .521, .292], teal: [.023, .366, .451], navy: [.03, .046, .1], white: [.95, .88, .77], lime: [.479, .745, .068], hair: [.085, .036, .02],
+const tone = { skin: [.871, .521, .292], teal: [.023, .366, .451], navy: [.03, .046, .1], white: [.95, .88, .77], lime: [.479, .745, .068], sole: [.69, .6, .51], nose: [.7, .37, .2], cuff: [.016, .25, .31], hair: [.085, .036, .02], hairLight: [.127, .054, .03], hairDeep: [.061, .026, .014],
   red: [.807, .087, .042], blush: [.88, .27, .2], ink: [.018, .014, .03], gleam: [1, 1, 1], lip: [.2, .045, .035], quill: [.9, .72, .5], plume: [.75, .4, .16], fire: [1, .42, .03] }
 
 // ---- Rig: the joint names the game looks for ----
@@ -52,13 +55,14 @@ function add(key, data, color, weigh) {
 const len2 = (a, b) => Math.sqrt(a * a + b * b)
 const step = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
-const headF = blend(.12, ell([0, 1.235, .005], [.236, .232, .228]), ell([0, 1.115, -.03], [.192, .15, .18]))
-const faceF = blend(.018, headF, ell([.232, 1.165, .012], [.03, .05, .036]), ell([-.232, 1.165, .012], [.03, .05, .036]))
-const sleeve = s => cut(.012, caps(along(s, -.01), along(s, .2), .06, .068), (x, y) => { const d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] - .165 })
-const shirtF = cut(.012, blend(.06, ell([0, .72, 0], [.158, .2, .112]), ell([0, .58, 0], [.168, .15, .124]), caps([-.09, .832, 0], [.09, .832, 0], .062), sleeve(1), sleeve(-1)), (_x, y) => .5 - y)
-const pantsF = cut(.012, blend(.035, ell([0, .475, 0], [.156, .1, .115]), caps([.076, .41, 0], [.08, .1, 0], .072, .064), caps([-.076, .41, 0], [-.08, .1, 0], .072, .064)), (_x, y) => .12 - y, (_x, y) => y - .56)
-const armF = s => blend(.022, caps(along(s, .1), along(s, .3), .043, .036), ell(along(s, .335), [.043, .048, .044]), caps(along(s, .315, -.026), along(s, .345, -.047), .017, .015))
-const shoeF = s => cut(.012, blend(.04, ell([s * .082, .055, -.062], [.071, .06, .1]), ell([s * .082, .06, .022], [.064, .062, .076]), caps([s * .08, .07, .008], [s * .08, .11, .008], .054)), (_x, y) => .02 - y)
+const headF = block([0, 1.232, 0], [.462, .43, .43], { low: .93, high: .97, worn: .2 })
+const ears = blend(.004, ...[-1, 1].map(s => block([s * .236, 1.185, .012], [.05, .092, .076], { worn: .3 })))
+const faceF = blend(.004, headF, ears)
+const sleeve = s => cut(.004, caps(along(s, -.03), along(s, .24), .074, .077), (x, y) => { const d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] - .165 })
+const shirtF = cut(.004, blend(.05, block([0, .685, 0], [.392, .43, .272], { high: .86, worn: .24 }), sleeve(1), sleeve(-1)), (_x, y) => .5 - y)
+const pantsF = cut(.004, blend(.012, block([0, .48, 0], [.352, .17, .238], { worn: .24 }), caps([.087, .45, 0], [.087, .06, 0], .08, .076), caps([-.087, .45, 0], [-.087, .06, 0], .08, .076)), (_x, y) => .12 - y, (_x, y) => y - .56)
+const armF = s => blend(.016, caps(along(s, .1), along(s, .27), .05, .052), caps(along(s, .27), along(s, .335), .059, .057), caps(along(s, .285, -.05), along(s, .32, -.066), .02, .018))
+const shoeF = s => blend(.01, block([s * .084, .07, -.045], [.166, .1, .278], { high: .9, worn: .3 }), block([s * .084, .11, .02], [.14, .07, .14], { worn: .24 }))
 
 const armT = (x, y) => { const s = x < 0 ? -1 : 1, d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] }
 const upperWeights = (x, y) => {
@@ -70,78 +74,88 @@ const legWeights = (x, y) => {
   return [[0, 1 - hip], [o, hip * (1 - knee)], [o + 1, hip * knee]]
 }
 const fit = (f, lo, hi, cell, color, weigh, slack = SLACK) => add('body', lean(f, lo, hi, cell, slack), color, weigh)
-fit(shirtF, [-.36, .5, -.13], [.36, .9, .13], .0115, 'teal', upperWeights)
-fit(pantsF, [-.17, .08, -.13], [.17, .56, .13], .0115, 'navy', legWeights, .003)
+fit(shirtF, [-.38, .49, -.15], [.38, .93, .15], .0115, 'teal', upperWeights)
+fit(pantsF, [-.19, .1, -.14], [.19, .58, .14], .0115, 'navy', legWeights, .003)
 for (const s of [-1, 1]) {
-  fit(armF(s), s < 0 ? [-.41, .5, -.07] : [.17, .5, -.07], s < 0 ? [-.17, .8, .05] : [.41, .8, .05], .0085, 'skin', upperWeights)
-  const foot = () => [[s < 0 ? 8 : 11, 1]], a = s * .082 - .08, b = s * .082 + .08
-  fit(shoeF(s), [a, .02, -.165], [b, .165, .1], .009, 'white', foot, .003)
-  fit(cut(.006, grow(shoeF(s), .005), (_x, _y, z) => Math.abs(z + .07) - .017, (_x, y) => .07 - y), [a, .07, -.09], [b, .13, -.05], .006, 'lime', foot, .004)
-  fit(cut(.009, grow(shoeF(s), .006), (_x, y) => Math.abs(y - .025) - .013), [a, .01, -.17], [b, .04, .1], .0085, 'white', foot)
+  fit(armF(s), s < 0 ? [-.46, .46, -.1] : [.15, .46, -.1], s < 0 ? [-.15, .83, .08] : [.46, .83, .08], .0085, 'skin', upperWeights)
+  const foot = () => [[s < 0 ? 8 : 11, 1]], a = s * .084 - .095, b = s * .084 + .095
+  fit(shoeF(s), [a, .01, -.2], [b, .17, .11], .009, 'white', foot, .003)
+  for (const q of [-1, 1]) fit(block([s * .084 + q * .083, .083, -.02], [.014, .028, .1], { worn: .2 }), [s * .084 + q * .083 - .01, .06, -.08], [s * .084 + q * .083 + .01, .11, .04], .004, 'lime', foot, .002)
+  for (const z of [-.055, -.09]) fit(block([s * .084, .121 + (z + .055) * .1, z], [.082, .01, .016], { worn: .3 }), [s * .084 - .05, .11, z - .012], [s * .084 + .05, .13, z + .012], .004, 'quill', foot, .002)
+  fit(block([s * .084, .024, -.045], [.18, .034, .292], { worn: .3 }), [s * .084 - .1, 0, -.2], [s * .084 + .1, .05, .11], .0085, 'sole', foot)
 }
 const trunk = () => [[1, 1]]
-fit(caps([0, .86, 0], [0, 1.02, 0], .06), [-.06, .8, -.06], [.06, 1.08, .06], .012, 'skin', trunk)
-fit((x, y, z) => len2(len2(x, z * 1.08) - .073, y - .893 - z * .12) - .0165, [-.09, .86, -.09], [.09, .93, .09], .007, 'white', trunk)
-fit(cut(.005, grow(shirtF, .0045), (_x, y) => Math.abs(y - .545) - .011), [-.18, .53, -.135], [.18, .56, .135], .007, 'lime', upperWeights)
-const seven = blend(.008, caps([-.062, .785, 0], [.062, .785, 0], .0145), caps([.059, .78, 0], [.03, .665, 0], .0145))
-fit(cut(.004, grow(shirtF, .005), (x, y) => seven(x, y, 0), (_x, _y, z) => .03 - z), [-.08, .65, .03], [.08, .8, .13], .0055, 'white', upperWeights)
+fit(block([0, .95, 0], [.165, .2, .15], { worn: .2 }), [-.1, .83, -.09], [.1, 1.07, .09], .012, 'skin', trunk)
+fit(block([0, .902, 0], [.222, .036, .196], { high: .92, worn: .3 }), [-.13, .87, -.12], [.13, .93, .12], .008, 'white', trunk)
+fit(cut(.003, grow(shirtF, .0055), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', upperWeights)
+for (const s of [-1, 1]) fit(cut(.003, grow(sleeve(s), .005), (x, y) => { const d = dirOf(s); return Math.abs((x - s * SX) * d[0] + (y - SY) * d[1] - .152) - .013 }), s < 0 ? [-.37, .6, -.1] : [.17, .6, -.1], s < 0 ? [-.17, .83, .1] : [.37, .83, .1], .0075, 'cuff', upperWeights)
+// The number seven on the back and the club's two bars, small, on the heart.
+const seven = blend(.002, caps([-.062, .785, 0], [.066, .785, 0], .02), caps([.052, .78, 0], [.012, .655, 0], .02))
+fit(cut(.003, grow(shirtF, .005), (x, y) => seven(x, y, 0), (_x, _y, z) => .03 - z), [-.1, .62, .03], [.1, .83, .16], .0055, 'white', upperWeights, .003)
+const bar = (x, y, w, h) => fit(cut(.002, grow(shirtF, .005), (px, py) => Math.max(Math.abs(px - x) - w / 2, Math.abs(py - y) - h / 2), (_x, _y, z) => z + .03), [x - w / 2 - .02, y - h / 2 - .02, -.16], [x + w / 2 + .02, y + h / 2 + .02, -.02], .006, 'white', upperWeights, .003)
+bar(.085, .785, .078, .024); bar(.066, .75, .042, .024)
 
 const HY = 1.03
 const shift = (d, by) => ({ ...d, positions: d.positions.map((v, i) => v + by[i % 3]) })
 const onHead = (f, lo, hi, cell, color, key = head) => add(key, shift(lean(f, lo, hi, cell, SLACK), [0, -HY, 0]), color)
-const lock = (a, b, c, r) => blend(.03, caps(a, b, r, r * .82), caps(b, c, r * .82, r * .2))
-const hairline = z => 1.335 - .105 * step(-.15, -.06, z) - .17 * step(.03, .13, z)
-const close = cut(.03, grow(headF, .021), (_x, y, z) => hairline(z) - y)
-const locks = blend(.035, cut(.03, grow(headF, .036), (_x, y) => 1.343 - y),
-  lock([.1, 1.45, -.04], [.02, 1.44, -.185], [-.075, 1.345, -.243], .062), lock([.06, 1.45, -.06], [.105, 1.43, -.18], [.06, 1.338, -.246], .056), lock([.09, 1.44, -.03], [.18, 1.41, -.13], [.165, 1.33, -.19], .055),
-  lock([-.06, 1.45, -.03], [-.145, 1.42, -.14], [-.185, 1.335, -.165], .058), lock([.08, 1.44, .06], [.2, 1.4, .06], [.262, 1.325, .035], .055), lock([-.08, 1.44, .06], [-.2, 1.4, .06], [-.262, 1.325, .035], .055),
-  lock([.05, 1.44, .1], [.12, 1.4, .19], [.15, 1.32, .245], .058), lock([-.05, 1.44, .1], [-.11, 1.4, .195], [-.13, 1.32, .25], .058), lock([.0, 1.46, .02], [.02, 1.505, .05], [.085, 1.555, .075], .05), lock([-.03, 1.46, 0], [-.055, 1.5, .03], [-.04, 1.55, .075], .042))
-const hairF = (x, y, z) => smin(close(x, y, z), locks(x, y, z), .02)
-onHead(faceF, [-.27, .96, -.25], [.27, 1.47, .24], .0145, 'skin')
-onHead(hairF, [-.29, 1.05, -.27], [.29, 1.6, .28], .0125, 'hair')
+// Hair: one mass from temple to nape under the band; above it a flat crown with broad locks swept over the brow.
+const under = cut(.004, block([0, 1.235, .1], [.496, .43, .272], { low: .96, worn: .2 }), (_x, y, z) => 1.345 - .02 - y - .24 * step(.0, .1, z) - (z < -.02 ? .0 : .1) - .12 * step(-.02, .02, z))
+const hairF = under
+onHead(faceF, [-.29, .99, -.25], [.29, 1.47, .25], .0145, 'skin')
+onHead(hairF, [-.3, .99, -.29], [.3, 1.6, .28], .0125, 'hair')
+// A lock at each temple, out from under the band.
+for (const s of [-1, 1]) onHead(block([s * .206, 1.272, -.212], [.056, .13, .03], { low: .7, worn: .24 }), [s * .206 - .04, 1.2, -.235], [s * .206 + .04, 1.35, -.19], .007, 'hair')
+/** A piece of the approved figure (src/blockShapes.ts), moved up to this rig's band. Model files wind the other way round. */
+const worn = ({ shape: { positions, normals, indices } }, color) => add(head, { positions: positions.map((v, i) => v + (i % 3 === 1 ? 1.203 - HY : 0)), normals, indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, color)
+const swept = (x, z, lift, reach, w, color) => worn(tuft('', cuts.block, [[x + .12, .2, z + .02, w * .75, .05], [x + .075, .258 + lift * .6, z, w * .95, .07], [x, .272 + lift, z - .02, w, .075], [x - reach * .6, .256 + lift * .8, z - .05, w * .9, .07], [x - reach, .2 + lift * .4, z - .065, w * .55, .045]]), color)
+worn(solid('', cuts.block, [[.095, .5, .468], [.2, .504, .472], [.284, .47, .44]], cuts.block.head, [.012, .045]), 'hair')
+swept(.1, -.13, .014, .17, .13, 'hair'); swept(0, -.165, .004, .2, .11, 'hairLight'); swept(.13, .03, .026, .2, .17, 'hair'); swept(.02, .12, .012, .2, .15, 'hairDeep')
 const band = node('headband', [0, 0, 0], head)
-onHead(cut(.012, grow(headF, .031), (_x, y, z) => Math.abs(y - 1.328 - z * .1) - .021), [-.28, 1.27, -.27], [.28, 1.39, .27], .0095, 'red', band)
+const bandF = block([0, 1.338, .003], [.522, .064, .49], { worn: .4 })
+// Tied a little askew.
+onHead((x, y, z) => bandF(x, y + x * .07, z), [-.29, 1.27, -.27], [.29, 1.41, .28], .0095, 'red', band)
 const tails = node('tails', [.09, .322, .248], head)
-add(tails, lean(blend(.012, ell([0, 0, 0], [.028, .024, .02]), caps([.008, -.01, .006], [.012, -.14, .03], .01, .017), caps([.014, -.005, .006], [.07, -.115, .028], .01, .016)), [-.04, -.17, -.02], [.1, .03, .06], .0075, SLACK), 'red')
-const vane = (x, y, z) => { const t = Math.max(0, Math.min(1, (y - .05) / .27)), w = .05 * Math.pow(Math.sin(Math.PI * Math.pow(t, .62)), .7) * (1 - .1 * Math.max(0, Math.sin(y * 75 + Math.abs(x) * 40))) + .002, c = -.075 * t * t; return (len2((x - c) / w, z / .009) - 1) * .009 * .9 + Math.max(0, y - .32, .05 - y) }
-const feather = node('feather', [-.1, .3, .218], head, about(0, 0, 1, .3)), plume = node('plume', [0, 0, 0], feather, about(1, 0, 0, .35))
-add(plume, lean(cut(.003, vane, (_x, y) => .085 - y), [-.14, .06, -.012], [.05, .33, .012], .0055, SLACK), 'white')
-add(plume, lean(cut(.003, vane, (_x, y) => y - .085), [-.08, .04, -.012], [.06, .09, .012], .0055, SLACK), 'plume')
+add(tails, lean(blend(.012, block([0, 0, 0], [.07, .055, .036], { worn: .3 }), caps([.004, -.01, .006], [.006, -.14, .03], .014, .02), caps([.016, -.005, .006], [.066, -.115, .028], .013, .019)), [-.04, -.17, -.02], [.1, .03, .06], .0075, SLACK), 'red')
+const vane = blend(.004, caps([0, .06, 0], [-.006, .19, 0], .02, .048), caps([-.006, .19, 0], [-.03, .37, 0], .048, .036))
+const blade = (x, y, z) => Math.max(vane(x, y, 0), Math.abs(z) - .009)
+const feather = node('feather', [-.1, .3, .218], head, about(0, 0, 1, .3)), plume = node('plume', [0, 0, 0], feather, about(1, 0, 0, .12))
+add(plume, lean(cut(.003, blade, (_x, y) => .085 - y, (_x, y) => y - .325), [-.14, .06, -.012], [.06, .34, .012], .0055, SLACK), 'white')
+add(plume, lean(cut(.003, blade, (_x, y) => .325 - y), [-.14, .3, -.012], [.06, .42, .012], .0055, SLACK), 'skin')
+add(plume, lean(cut(.003, blade, (_x, y) => y - .085), [-.08, .04, -.012], [.06, .09, .012], .0055, SLACK), 'plume')
 add(plume, lean(blend(.004, caps([0, 0, 0], [-.006, .13, 0], .0085, .0075), caps([-.006, .13, 0], [-.045, .25, 0], .0075, .0045)), [-.05, 0, -.01], [.01, .26, .01], .006, SLACK), 'quill')
 
 // ---- Three faces ----
 const faceZ = (x, y) => { let z = -.45; for (let i = 0; i < 80; i++) { const d = headF(x, y, z); if (d < .0002) break; z += d * .7 } return z }
 const slope = (x, y) => Math.atan2(faceZ(x + .01, y) - faceZ(x - .01, y), .02)
-const ball = turned([0, 0, 0], Array.from({ length: 7 }, (_, i) => [Math.sin(i / 6 * Math.PI), -Math.cos(i / 6 * Math.PI)]), 14, 1)
+/** A small flat block on the face: an eye, a cheek, a nose. `r` is half its size. */
 function bead(key, color, r, at, yaw = 0) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), spin = ([x, y, z]) => [x * c + z * s, y, z * c - x * s], positions = [], normals = []
-  for (let i = 0; i < ball.positions.length; i += 3) {
-    const p = spin([0, 1, 2].map(k => ball.positions[i + k] * r[k])), n = [0, 1, 2].map(k => ball.positions[i + k] / r[k]), l = Math.hypot(...n) || 1
-    positions.push(p[0] + at[0], p[1] + at[1], p[2] + at[2]); normals.push(...spin(n.map(v => v / l)))
-  }
-  add(key, { positions, normals, indices: ball.indices }, color)
+  const c = Math.cos(yaw), s = Math.sin(yaw), spin = ([x, y, z]) => [x * c + z * s, y, z * c - x * s], { positions: p, normals: n, indices } = eggData(r[0] * 2, r[1] * 2, r[2] * 2), positions = [], normals = []
+  for (let i = 0; i < p.length; i += 3) { const [x, y, z] = spin(p.slice(i, i + 3)); positions.push(x + at[0], y + at[1], z + at[2]); normals.push(...spin(n.slice(i, i + 3))) }
+  // Model files wind the other way round.
+  add(key, { positions, normals, indices: indices.map((_, i) => indices[i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i]) }, color)
 }
 const line = (key, color, points, r, end = r) => {
   const p = points.map(([u, v]) => [u, v, faceZ(u, v) - .001]), box = [Math.min, Math.max].map((m, i) => [0, 1, 2].map(k => m(...p.map(q => q[k])) + (i ? .012 : -.012)))
   onHead(blend(.005, ...p.slice(1).map((q, i) => caps(p[i], q, r + (end - r) * i / p.length, r + (end - r) * (i + 1) / p.length))), ...box, .004, color, key)
 }
 const faces = { normal: node('face_normal', [0, 0, 0], head), fire: node('face_fire', [0, 0, 0], head, null, 0), miss: node('face_miss', [0, 0, 0], head, null, 0) }
-bead(head, 'skin', [.014, .0105, .011], [0, 1.143 - HY, faceZ(0, 1.143) - .003])
+bead(head, 'nose', [.018, .016, .014], [0, 1.15 - HY, faceZ(0, 1.15) - .004])
 for (const [mood, key] of Object.entries(faces)) for (const s of [-1, 1]) {
-  const x = s * .137; bead(key, 'blush', [.03, .017, .005], [x, 1.125 - HY, faceZ(x, 1.125) + .001], -slope(x, 1.125))
+  const x = s * .152; bead(key, 'blush', [.029, .016, .004], [x, 1.128 - HY, faceZ(x, 1.128) + .001], -slope(x, 1.128))
   const tilt = { normal: -.009, fire: .034, miss: -.03 }[mood], low = mood === 'fire' ? -.018 : mood === 'miss' ? .012 : 0
-  line(key, 'hair', [0, .25, .5, .75, 1].map(t => [s * (.055 + .055 * t), 1.262 + low + .012 * Math.sin(t * Math.PI) + tilt * t]), .008, .006)
+  line(key, 'hair', [0, 1].map(t => [s * (.064 + .072 * t), 1.268 + low + tilt * t]), .0095)
 }
 for (const [side, s] of [['L', -1], ['R', 1]]) {
-  const x = s * .083, at = [x, 1.19 - HY, faceZ(x, 1.19) - .001], yaw = about(0, 1, 0, -slope(x, 1.19))
+  const x = s * .098, at = [x, 1.19 - HY, faceZ(x, 1.19) - .001], yaw = about(0, 1, 0, -slope(x, 1.19))
   for (const [name, key, color] of [['eye_', faces.normal, 'ink'], ['spark_', faces.fire, 'fire']]) {
     const eye = node(name + side, at, key, yaw)
     bead(eye, color, [.0275, .04, .009], [0, 0, 0]); bead(eye, 'gleam', [.0095, .012, .004], [.009, .015, -.0078]); bead(eye, 'gleam', [.005, .006, .003], [-.009, -.016, -.0078])
   }
   line(faces.miss, 'ink', [[s * .11, 1.214], [s * .062, 1.19], [s * .11, 1.166]], .0075)
 }
-const curve = (w, y, bend) => [-1, -.6, -.2, .2, .6, 1].map(t => [w * t, y + bend * t * t])
-line(faces.normal, 'lip', curve(.042, 1.088, .017), .0055)
+const curve = (w, y, bend) => [-1, -.5, .5, 1].map(t => [w * t, y + bend * (Math.abs(t) > .9 ? 1 : 0)])
+// A small open mouth with its one tooth.
+bead(faces.normal, 'lip', [.032, .017, .006], [0, 1.09 - HY, faceZ(0, 1.09)]); bead(faces.normal, 'gleam', [.0085, .0075, .004], [0, 1.099 - HY, faceZ(0, 1.099) - .005])
 line(faces.miss, 'lip', curve(.03, 1.1, -.014), .0055)
 bead(faces.fire, 'lip', [.046, .024, .009], [0, 1.095 - HY, faceZ(0, 1.095)]); bead(faces.fire, 'gleam', [.032, .008, .005], [0, 1.107 - HY, faceZ(0, 1.107) - .007])
 

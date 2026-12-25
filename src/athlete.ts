@@ -8,6 +8,7 @@ import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { makeBlockHead, makeFoxTail } from './blockPeople'
+import { lumpData } from './squareShapes'
 import { color, vector } from './geometry'
 import type { makeGeometry } from './geometry'
 import { hitWindow, incoming, timingWindowFor } from './games/badminton/gameplay/game'
@@ -37,9 +38,10 @@ export type RigSource = {
 const makeArm = (): ArmJoints => ({ shoulder: Vector3.Zero(), elbow: Vector3.Zero(), hand: Vector3.Zero() })
 
 export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeometry>, root?: TransformNode, blockFox = false) {
-  const { ball, beam, box, soft, paint } = geometry
-  const form = blockFox ? soft : ball
-  const limb = beam
+  const { ball, beam, blockBeam, box, shaped, soft, paint } = geometry
+  // The stand-in is square too, so nothing changes shape when the player's own model arrives.
+  const form: typeof ball = blockFox ? (name, x, y, z, w, h, d, material) => shaped(name, x, y, z, lumpData(w, h, d), material) : ball
+  const limb = blockFox ? blockBeam : beam
   const meshesBefore = scene.meshes.length
   const uniform = paint('matte orange jersey', blockFox ? '#507d75' : '#d95132', blockFox ? 0.08 : 0)
   const trim = paint('jersey piping', '#ffca80', 0.14)

@@ -12,7 +12,8 @@ colours. It is inspired by bruno-simon.com, but never uses that site's pink and 
 | --- | --- |
 | Smooth means the real shape | A box with rounded edges is still a box. A duck has a breast, a neck and a bill; a bottle is turned; cloth hangs. |
 | Every item counts | Bottles, bolts, petals and birds far away get the same care as characters. |
-| Natural proportions | No square heads, thin necks, pinched limbs or swollen joints. |
+| Natural proportions | No thin necks, pinched limbs or swollen joints. |
+| People are joined blocks | Every person is square and in one piece (section 3, "People"). Scenery, animals and things keep their smooth shapes. |
 | Original colours | Take each colour from the item's existing palette. Do not re-theme. |
 | Nothing else changes | Keep the HUD, menus, controls, camera, layout, sizes and collision. A remodelled item stands where the old one stood. |
 | Match the approved sample | When a picture was approved, port its shapes, proportions and light exactly, and compare side by side. |
@@ -45,6 +46,7 @@ out  = pow(tone, 1 / 2.2)
 
 | Thing | How to make it | Where |
 | --- | --- | --- |
+| Any person's head, hair, shirt or shoe | `solid`, `block`, `band`, `across`, `tuft`, `tile`; bars and turned forms with a square section from `src/squareShapes.ts` | `src/blockShapes.ts` |
 | People in the city | `personPieces`, `headPieces`, `armPieces`, `legPieces`, `torsoPieces`; seated crowd: `fanPieces` | `src/peopleShapes.ts` |
 | Everyday items | an existing item first, else a new function made of `spun`, `bar`, `pebble`, `plate` | `src/itemShapes.ts` |
 | Trees, boats, birds, roofs, bikes | the same, plus `sheetData` for sails, leaves, wings and tiles | `src/sceneryShapes.ts` |
@@ -55,12 +57,26 @@ out  = pow(tone, 1 / 2.2)
 | Vehicles | body, cabin, glass and lamps from distance fields; wheel arches cut out of the body | `scripts/soft/things.mjs` |
 | The primitives | `turnedData`, `loftData`, `eggData`, `ringData`, `rodData`, `drumData`, `placed` | `src/roundShapes.ts` |
 | Building parts, kerbs, slabs | `geometry.box`, which eases its edges; `geometry.prop` picks a rod or a drum when it fits | `src/geometry.ts` |
-| Animals, characters, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `people.mjs`, `dock.mjs` |
+| Animals, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `dock.mjs` |
+| People as model files | the player, the rivals and the umpire from square fields (`scripts/square-solid.mjs`); the singer, the ninja rider, the pier's cooks and anglers from the same pieces as the city's people | `scripts/build-tun.mjs`, `scripts/soft/people.mjs`, `stars.mjs`, `pier.mjs` |
 | Built things as model files | rackets, ship, stage, stalls | `scripts/soft/kit.mjs` |
 | Fish and fishing gear | the Forma source says which parts, where and what colour; `sea.mjs` (creatures) and `gear.mjs` (tools) give each part its real shape | `scripts/soft/fishing.mjs` |
 | Race items, chairs and hats; spirits and ghosts | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
 
-Choose by the shape of the real thing:
+### People: square, but one body
+
+The owner chose this build ("khối liền") for every person in the game: players, rivals, umpire, residents, anglers,
+cook, singer, rider and crowds. Nothing else is made this way.
+
+- **Flat planes, narrow worn edges.** A head is a block about 0.46 wide and 0.5 tall with its hair; edges are worn 0.02 to 0.04, never rounded into a ball.
+- **One mass, not stacked cubes.** A shirt runs from hem to neck in one skin, a limb bends through its joint, hair is one mass with a few broad locks laid on it. No gaps, steps or loose cubes.
+- **The face:** upright eyes 0.056 by 0.086 with two lights, a small nose, square cheeks, a smile in three strokes. From afar only the eyes stay.
+- **Worn things are square too:** hats, glasses, collars, cuffs and hems follow the block under them. Take the place of the eyes from `eyeSpot`.
+- **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
+- **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.
+- A stand-in shown until a model file arrives is square as well.
+
+Choose everything else by the shape of the real thing:
 
 - **Turned** (bottle, pot, lamp, tower, wheel hub): one profile with `spun` / `turnedData`. Never stacked cylinders.
 - **Sculpt, do not melt.** Rounding the boxes of a block model gives lumps, not a fish. Read what each part is (belly, tail, claw) and make that thing: one body with a forked tail, a claw with two fingers, a hook with a barb.
@@ -68,7 +84,7 @@ Choose by the shape of the real thing:
 - **Drawn out** (arm, trunk, handle, rope, frame): a tube through points with changing radius, `bar` / `loftData`. Join tubes inside each other.
 - **Full** (fruit, head, stone, leaf mass): `pebble` / `eggData`; overlap several for a crown.
 - **Thin** (sail, wing, awning, petal, roof tile): `sheetData` with a real curve and a little thickness.
-- **Alive** (animal, person): one continuous skin. Do not leave seams between head, neck and body.
+- **Alive** (animal): one continuous skin. Do not leave seams between head, neck and body.
 - **Worn or printed** (stripe, badge, pocket, zip, window of a car): laid on the body's own surface, never a flat plate beside it.
   In code take the body's rings and lift the detail `0.004` off them; in `scripts/soft` cut it from the body's field with `patch`.
 - **Built** (counter, step, wall): a box with eased edges is right, and its posts, rails and handles are round.

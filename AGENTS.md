@@ -59,10 +59,11 @@ Read `docs/HOT-PATH.md` and `src/hot.test.ts` before touching the render loop:
 
 ### The Look (one style for every object, read `docs/LOOK.md` first)
 Every feature that adds or changes anything visible in 3D must follow [docs/LOOK.md](docs/LOOK.md). In short:
+- **People are joined blocks, everything else is smooth.** Every person is square with flat planes and narrow worn edges, in one piece, made with `src/blockShapes.ts` and `src/squareShapes.ts` (`docs/LOOK.md`, section 3, "People").
 - **Real, smooth shapes.** Shape each thing as what it is, however small. No voxels, stacked boxes, stepped roofs or box-shaped plants, animals, fruit or tools. A box with eased edges is only for things that are boxes in life.
 - **One light.** Call `flatWorld()` before a scene makes materials, and make materials with `geometry.paint`. No new lit shader, gloss, rim light or pixel texture.
 - **The game's own colours**, natural proportions, and the same HUD, controls, layout, sizes and collision as before.
-- **Reuse first:** `src/itemShapes.ts`, `src/sceneryShapes.ts`, `src/peopleShapes.ts`, `src/cityShapes.ts`, `src/clubShapes.ts`, `src/safariShapes.ts`, `src/playerShapes.ts`, `src/roundShapes.ts`; model files come from `scripts/soft/` and load from a `soft/` folder.
+- **Reuse first:** `src/itemShapes.ts`, `src/sceneryShapes.ts`, `src/peopleShapes.ts`, `src/cityShapes.ts`, `src/clubShapes.ts`, `src/safariShapes.ts`, `src/playerShapes.ts`, `src/roundShapes.ts`, and for people `src/blockShapes.ts`; model files come from `scripts/soft/` and load from a `soft/` folder.
 - **Look at it close up** in the running game, day and night, beside the old version or the approved sample, before reporting it done. Say what is still in the old style.
 - **Keep the world light:** build scenery inside `forTheWorld`, cut big merged meshes with `cutIntoCells`, and switch far groups off (`docs/LOOK.md`, section 6).
 - `src/look.test.ts` must pass. Lower its counts when you replace boxes; never raise them to get a change through.

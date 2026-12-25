@@ -60,7 +60,9 @@ export function buildVoxelAppearance(scene: Scene, geometry: Geometry, a: Appear
   const dressOn = a.gender === 'female' && a.dress !== 'none'
   const ivory = '#fff1dd'
   const head = group('cosmetic head', rig.shoulders, playerHead(a))
-  head.position.set(0, .751, -.031)
+  // The head is large for the body, as in the approved drawing.
+  head.position.set(0, .775, -.012)
+  head.scaling.setAll(1.12)
 
   group('cosmetic neck', rig.shoulders, neckPieces(a.skin))
   group('cosmetic top', rig.shoulders, dressOn ? [] : topPieces(a))

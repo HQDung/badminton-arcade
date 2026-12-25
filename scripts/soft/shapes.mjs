@@ -76,7 +76,9 @@ function only(mesh, label) {
 }
 
 /** Meshes every part with the patches on its skin, then loosens all alike until the model fits `budget` triangles. */
-export function meshes(parts, budget) {
+export const meshes = (parts, budget) => meshesWith(solid, (mesh) => mesh, parts, budget)
+/** The same with another way to mesh a field, and a last touch for each part. */
+export function meshesWith(solid, finish, parts, budget) {
   const owner = parts.map(({ f }, i) => f.base ? parts.findIndex((p) => p.f === f.base) : i)
   const raw = parts.map(({ f, lo, hi, cell, slack }, i) => {
     if (owner[i] !== i) return null
@@ -93,5 +95,5 @@ export function meshes(parts, budget) {
     if (made.reduce((sum, mesh) => sum + (mesh ? mesh.indices.length / 3 : 0), 0) <= budget || loose > 12) break
     loose *= 1.5
   }
-  return parts.map((_, i) => made[owner[i]].labels ? only(made[owner[i]], i) : made[i])
+  return parts.map((_, i) => finish(made[owner[i]].labels ? only(made[owner[i]], i) : made[i]))
 }
