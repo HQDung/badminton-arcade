@@ -75,15 +75,28 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 
 | Thư mục | Nội dung | GLB | Byte | Tạo lại |
 | --- | --- | --- | --- | --- |
+| `src/assets/safari/soft/` | 35 loài safari | 35 | 2.077.216 | `node scripts/soft/animals.mjs [tên ...]` |
+| `src/assets/safari/soft/` | bốn xe và năm món ở quầy vé | 5 | 653.628 | `node scripts/soft/things.mjs safari/<tên>` |
 | `src/assets/club/soft/` | vịt ở quảng trường | 1 | 90.184 | `node scripts/soft/ducks.mjs` |
-| `src/assets/safari/soft/` | 35 loài safari | 35 | 2.075.484 | `node scripts/soft/animals.mjs [tên ...]` |
+| `src/assets/club/soft/` | chó | 1 | 266.472 | `node scripts/soft/dog.mjs` |
+| `src/assets/club/soft/` | ninja | 1 | 561.800 | `node scripts/soft/melt.mjs` |
+| `src/assets/club/soft/` | quầy, tàu gỗ, kệ xe, chậu cây, cổng nhỏ, túi vợt | 8 | 766.508 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/club/soft/` | thuyền buồm | 1 | 92.164 | `node scripts/soft/things.mjs club/sunset-sailboat` |
+| `src/assets/court/soft/` | ghế khán giả, đèn sân, cột treo đồ, vợt | 4 | 150.272 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/court/soft/` | hai quả cầu | 2 | 131.328 | `node scripts/soft/things.mjs court/<tên>` |
 | `src/assets/court/people/soft/` | đầu Zinnia, Kiki, Bruno, Orson; thân Kiki và Bruno | 13 | 339.616 | `node scripts/soft/people.mjs` |
-| `src/assets/cemetery/soft/` | hồn ma và linh vật nghĩa trang | 18 | 883.244 | `node scripts/soft/cemetery.mjs` |
-| `src/assets/festival/soft/` | hai cần thủ | 1 | 81.920 | `node scripts/soft/cemetery.mjs` |
+| `src/assets/court/people/soft/` | vợt của Kiki và Bruno | 2 | 106.040 | `node scripts/soft/kit.mjs [tên ...]` |
+| `src/assets/cemetery/soft/` | hồn ma và linh vật nghĩa trang | 18 | 2.808.788 | `node scripts/soft/spirits.mjs [tên ...]` |
+| `src/assets/festival/soft/` | cần thủ, cần cẩu, bếp nướng | 3 | 487.884 | `node scripts/soft/dock.mjs` |
+| `src/assets/fishing/soft/` | đồ câu, đầm, chuyến đi biển | 3 | 2.662.424 | `node scripts/soft/fishing.mjs` |
+| `src/assets/race/soft/` | tay đua và vật phẩm đua | 2 | 389.548 | `node scripts/soft/from-forma.mjs` |
+| `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
+| `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
 
-- Nghĩa trang và cần thủ đọc bố cục từ chính bản Forma, nên muốn đổi hình thì sửa `.forma` rồi chạy lại.
+- Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
+- Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/cemeterySpiritParts.ts` và `src/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
 - Tên vật liệu, nhóm chuyển động và vị trí khớp giữ như bản Forma. Thiếu GLB thì khối Babylon ở lại thay chỗ.
-- Cư dân, khán giả, tay đua, quần áo và tóc tự chọn được bo tròn lúc chạy bằng `src/softShapes.ts`.
+- Cư dân, khán giả, cây, nhà và đồ vật nhỏ được dựng lúc chạy từ các hàm số trong `src/*Shapes.ts`; cách dùng ở `docs/LOOK.md`.
 
 ### Solo AI rivals
 
@@ -277,4 +290,4 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - `node scripts/make-safari-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ các khối trong `src/safariParts.ts`; muốn đổi hình thì sửa file đó. Xuất và kiểm tra chung vẫn dùng `scripts/export-forma-models.py` và `scripts/verify-forma-models.mjs`.
 - Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
-- Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) chụp từ chính các khối này. Ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) cũng vậy. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
+- Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) và ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) chụp từ chính model trong `src/assets/safari/soft/`. Đổi model thì chụp lại bằng trang `scripts/model-pictures/index.html`. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.

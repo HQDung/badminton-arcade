@@ -12,10 +12,11 @@ const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
 const golden = 2.39996
 const lift = (pieces: readonly Piece[], x: number, y: number, z: number, turn?: readonly [number, number, number]): Piece[] => pieces.map(({ hex, shape }) => ({ hex, shape: placed(shape, x, y, z, turn) }))
 
-/** Pieces as one coloured shape of the stage. */
-export function toShape(pieces: readonly Piece[]): Shape {
+/** Pieces as one coloured shape of the stage. Pieces shorter than `least` metres are left out. */
+export function toShape(pieces: readonly Piece[], least = 0): Shape {
   const out: Shape = { positions: [], normals: [], colors: [], indices: [] }
-  for (const { hex, shape } of pieces) {
+  const long = ({ shape: { positions: p } }: Piece) => Math.max(...[0, 1, 2].map((axis) => { let low = Infinity, high = -Infinity; for (let i = axis; i < p.length; i += 3) { low = Math.min(low, p[i]); high = Math.max(high, p[i]) } return high - low }))
+  for (const { hex, shape } of least ? pieces.filter((piece) => long(piece) >= least) : pieces) {
     const base = out.positions.length / 3, [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     for (const v of shape.positions) out.positions.push(v)
     for (const v of shape.normals) out.normals.push(v)
@@ -53,7 +54,7 @@ const roots = (hex: string, r: number, n = 4): Piece[] => many(n, (i) => { const
 const layers = (bands: readonly (readonly [string, number, number, number, number, number])[], seed = 0): Piece[] => bands.map(([hex, y0, y1, w, d, x], i) => tube(hex, [[x, y0, 0, w * 0.46, d * 0.46], [x, y0 + (y1 - y0) * 0.25, 0, w * 0.5, d * 0.5], [x, y1 - (y1 - y0) * 0.2, 0, w * 0.5, d * 0.49], [x, y1, 0, w * 0.45, d * 0.45]].map(([a, b, c, e, f]) => [a + Math.sin(i * 2 + seed) * 0.03, b, c, e, f] as Ring), { sides: 16, square: 2.6 + i % 2 * 0.5, smooth: 1, ends: 0.12 }))
 const spikes = (hex: string, x: number, z: number, y0: number, y1: number, r: number, n: number): Piece[] => many(n, (i) => { const a = i * golden, y = y0 + (y1 - y0) * (i + 0.5) / n; return [egg(hex, x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0.05, 0.05, 0.05, undefined, 5)] })
 const ribbed = (hex: string, points: readonly Ring[]): Piece[] => [tube(hex, points, { sides: 14, smooth: 2, ends: 0.9 }), ...many(5, (i) => { const a = i / 5 * Math.PI * 2; return [tube(shade(hex, 1.16), points.map(([x, y, z, r]): Ring => [x + Math.cos(a) * r * 0.97, y, z + Math.sin(a) * r * 0.97, 0.018]), { sides: 4, smooth: 2, ends: 0 })] })]
-const blossom = (hex: string, x: number, y: number, z: number, r: number, heart = '#ffe9a0', stem = '#5fa83f'): Piece[] => [tube(stem, [[x * 0.6, 0, z * 0.6, 0.02], [x, y, z, 0.016]], { sides: 4, smooth: 1, ends: 0 }), ...many(5, (i) => { const a = i / 5 * Math.PI * 2; return [egg(hex, x + Math.cos(a) * r * 0.62, y + 0.02, z + Math.sin(a) * r * 0.62, r * 0.95, 0.05, r * 0.62, [0, -a, 0.3], 6)] }), egg(heart, x, y + 0.045, z, r * 0.62, 0.07, r * 0.62, undefined, 6)]
+const blossom = (hex: string, x: number, y: number, z: number, r: number, heart = '#ffe9a0', stem = '#5fa83f'): Piece[] => [...(y ? [tube(stem, [[x * 0.6, 0, z * 0.6, 0.02], [x, y, z, 0.016]], { sides: 4, smooth: 1, ends: 0 })] : []), ...many(5, (i) => { const a = i / 5 * Math.PI * 2; return [egg(hex, x + Math.cos(a) * r * 0.62, y + 0.02, z + Math.sin(a) * r * 0.62, r * 0.95, 0.05, r * 0.62, [0, -a, 0.3], 6)] }), egg(heart, x, y + 0.045, z, r * 0.62, 0.07, r * 0.62, undefined, 6)]
 
 export const floraPieces: Record<FloraId, () => Piece[]> = {
   acacia: () => [
@@ -86,7 +87,7 @@ export const floraPieces: Record<FloraId, () => Piece[]> = {
   thong: () => [
     trunk('#5a4331', [[0, -0.05, 0, 0.26], [0, 0.4, 0, 0.18], [0, 1.6, 0, 0.13]]),
     ...([[1.05, 1.35, 1.5], [1.95, 1.02, 1.35], [2.85, 0.68, 1.3], [3.7, 0.38, 1.0]] as const).flatMap(([y, r, h], tier) => {
-      const n = 12, cone = (hex: string, size: number, up: number, thick: number, reach: number): Piece => ({ hex, shape: sheetData((u, v) => { const a = -u * Math.PI * 2, wave = 1 + Math.cos(a * 6 + tier) * 0.09 * v, out = (0.03 + size * (v * reach) ** 0.9) * wave; return [Math.cos(a) * out, y + up + h * (1 - v * reach) ** 1.1 - Math.cos(a * 6 + tier) * 0.05 * v, Math.sin(a) * out] }, 20, 2, thick) })
+      const n = 12, cone = (hex: string, size: number, up: number, thick: number, reach: number): Piece => ({ hex, shape: sheetData((u, v) => { const a = -u * Math.PI * 2, wave = 1 + Math.cos(a * 6 + tier) * 0.09 * v, out = (0.075 + size * (v * reach) ** 0.9) * wave; return [Math.cos(a) * out, y + up + h * (1 - v * reach) ** 1.1 - Math.cos(a * 6 + tier) * 0.05 * v, Math.sin(a) * out] }, 20, 2, thick) })
       return [cone(shade('#3f6b58', 0.94 + tier * 0.05), r, 0, 0.06, 1), cone('#f7fafb', r * 1.02, 0.06, 0.08, 0.68)]
     }),
   ],

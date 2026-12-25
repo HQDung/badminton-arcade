@@ -217,3 +217,24 @@ export const juiceCup = (juice = '#ff9b2e', lid = '#fff5dc', straw = '#c9fa56'):
   turned(juice, [[0, -0.1], [0.06, -0.1], [0.064, -0.09], [0.083, 0.09], [0, 0.09]], 0, 0, 0, 20), turned(lid, [[0.08, 0.075], [0.093, 0.08], [0.093, 0.1], [0.08, 0.108], [0.062, 0.135], [0, 0.145]], 0, 0, 0, 20), ...[-0.02, 0.01].map((y) => turned(lid, [[0.07, y - 0.016], [0.0775, y - 0.016], [0.081, y + 0.014], [0.07, y + 0.014]], 0, 0, 0, 20)),
   tube(straw, [[0.01, 0.1, 0, 0.011], [0.02, 0.21, 0, 0.011], [0.05, 0.245, 0, 0.011], [0.085, 0.255, 0, 0.011]], { sides: 8, smooth: 3 }),
 ]
+/** A slatted bench `w` long and `d` deep whose back stands at +z. */
+export const slatBench = (w: number, d: number, seat: string, iron = '#192c3a'): Piece[] => [
+  ...count(4, (i) => [board(i % 2 ? shade(seat, 1.05) : seat, w, 0.05, d / 4 - 0.02, 0, 0.45 + (i === 3 ? -0.008 : 0), -d / 2 + (i + 0.5) * d / 4)]), ...[0.64, 0.79].map((y) => tube(seat, [[-w / 2, y, d / 2 - 0.05 + (y - 0.45) * 0.12, 0.024, 0.058], [w / 2, y, d / 2 - 0.05 + (y - 0.45) * 0.12, 0.024, 0.058]], { sides: 12, square: 4, ends: 0.12 })),
+  ...both((s) => { const x = s * (w / 2 - 0.15); return [
+    tube(iron, [[x, 0, -d / 2 + 0.03, 0.03, 0.03], [x, 0.22, -d / 2 + 0.1, 0.026, 0.026], [x, 0.4, -d / 2 + 0.05, 0.026, 0.026], [x, 0.415, 0, 0.026, 0.02], [x, 0.43, d / 2 - 0.1, 0.026, 0.026], [x, 0.62, d / 2 - 0.0, 0.026, 0.02], [x, 0.87, d / 2 + 0.03, 0.022, 0.018]], { sides: 9, smooth: 3 }),
+    tube(iron, [[x, 0, d / 2 + 0.02, 0.03, 0.03], [x, 0.2, d / 2 - 0.06, 0.026, 0.026], [x, 0.43, d / 2 - 0.09, 0.026, 0.026]], { sides: 9, smooth: 3 }),
+    tube(iron, [[x, 0.43, -d / 2 + 0.06, 0.02, 0.02], [x, 0.6, -d / 2 + 0.04, 0.02, 0.02], [x, 0.65, -d / 2 + 0.12, 0.028, 0.018], [x, 0.65, d / 2 - 0.04, 0.028, 0.018]], { sides: 9, smooth: 3 }),
+  ] }),
+]
+/** A small flag flying toward -x from its pole at x = 0.31, a band along its foot. */
+export const smallFlag = (hex: string, band: string): Piece[] => {
+  const wave = (u: number, v: number): [number, number, number] => { const x = 0.31 - u * 0.68; return [x, 0.16 - v * 0.32 * (1 - u * 0.12) - u * 0.03, Math.sin(u * 7 - v) * 0.045 * u] }
+  return [sheet(hex, (u, v) => wave(u, v * 0.72), 14, 4, 0.012), sheet(band, (u, v) => wave(u, 0.72 + v * 0.28), 14, 2, 0.012)]
+}
+/** A clog: a foot-shaped sole, a rounded vamp and a strap round the heel; its toe points to -z. */
+export const clog = (hex: string): Piece[] => [
+  tube(shade(hex, 0.8), [[0, -0.03, 0.17, 0.05, 0.018], [0, -0.03, 0.1, 0.075, 0.02], [0, -0.03, -0.02, 0.078, 0.02], [0, -0.03, -0.12, 0.09, 0.02], [0, -0.03, -0.19, 0.055, 0.018]], { sides: 14, square: 3, smooth: 3 }),
+  tube(hex, [[0, 0.0, 0.0, 0.082, 0.045], [0, 0.0, -0.09, 0.092, 0.042], [0, -0.006, -0.17, 0.066, 0.03], [0, -0.012, -0.2, 0.03, 0.016]], { sides: 14, smooth: 3, ends: 0.2 }),
+  tube(hex, [[-0.08, 0.0, 0.0, 0.012, 0.016], [-0.072, 0.03, 0.11, 0.01, 0.015], [0, 0.04, 0.175, 0.01, 0.015], [0.072, 0.03, 0.11, 0.01, 0.015], [0.08, 0.0, 0.0, 0.012, 0.016]], { sides: 8, smooth: 3 }),
+  ...[[-0.035, -0.09], [0.035, -0.09], [0, -0.13], [0, -0.06]].map(([x, z]) => egg(shade(hex, 0.7), x, 0.036 - Math.abs(x) * 0.15, z, 0.018, 0.012, 0.018, undefined, 6)),
+]

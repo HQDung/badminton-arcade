@@ -2,7 +2,7 @@
 // Everything stands on y = 0 round x = z = 0 unless it says otherwise. Pure numbers.
 import { pebble as egg, bar as tube, spun as turned } from './itemShapes'
 import { shade, type Piece } from './peopleShapes'
-import { ringData, placed, type Ring, type Shape } from './roundShapes'
+import { seenAfar, ringData, placed, type Ring, type Shape } from './roundShapes'
 
 const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
 const spin = (n: number, make: (angle: number, i: number) => Piece[]) => Array.from({ length: n }, (_, i) => make(i / n * Math.PI * 2, i)).flat()
@@ -10,6 +10,7 @@ const spin = (n: number, make: (angle: number, i: number) => Piece[]) => Array.f
 /** A sheet with two faces: `at(u, v)` gives its points, u and v from 0 to 1. */
 export function sheetData(at: (u: number, v: number) => readonly [number, number, number], across: number, along: number, thick = 0.02): Shape {
   const shape: Shape = { positions: [], normals: [], uvs: [], indices: [] }
+  if (seenAfar()) { across = Math.max(2, Math.ceil(across * 0.45)); along = Math.max(1, Math.ceil(along * 0.5)) }
   const row = across + 1, step = 1e-3
   for (const side of [1, -1]) for (let j = 0; j <= along; j++) for (let i = 0; i <= across; i++) {
     const u = i / across, v = j / along, p = at(u, v)
@@ -150,7 +151,7 @@ export const lighthouseLamp = { y: 0.46 + 5 * 1.65 + 1.42, radius: 0.96, height:
 
 /** A tiled hip roof, its eaves at y = 0, with a slight upward sweep and round ridge tiles. */
 export function hipRoof(w: number, d: number, h: number, hex: string, ridge = shade(hex, 1.14)): Piece[] {
-  const hw = w / 2, hd = d / 2, rx = Math.max(0, hw - hd), rz = Math.max(0, hd - hw), up = (v: number) => h * (v * 0.86 + 0.14 * v * v), rows = Math.max(5, Math.round(Math.min(hw, hd) / 0.36))
+  const hw = w / 2, hd = d / 2, rx = Math.max(0, hw - hd), rz = Math.max(0, hd - hw), up = (v: number) => h * (v * 0.86 + 0.14 * v * v), rows = Math.max(5, Math.round(Math.min(hw, hd) / 0.44))
   const corner = (sx: number, sz: number, v: number) => [sx * (hw + (rx - hw) * v), up(v), sz * (hd + (rz - hd) * v)] as const
   const pieces: Piece[] = []
   for (const [a, b] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]] as const) {
@@ -158,7 +159,7 @@ export function hipRoof(w: number, d: number, h: number, hex: string, ridge = sh
       // Every course of tiles overlaps the one below it.
       const v0 = r / rows, v1 = (r + 1) / rows, p = [corner(a[0], a[1], v0), corner(b[0], b[1], v0), corner(b[0], b[1], v1), corner(a[0], a[1], v1)]
       const long = Math.hypot(p[1][0] - p[0][0], p[1][2] - p[0][2]), waves = Math.max(2, Math.round(long / 0.42))
-      pieces.push(sheet(r % 2 ? hex : shade(hex, 0.95), (u, v) => { const lift = (1 - v) * 0.075 + Math.abs(Math.sin(u * waves * Math.PI)) * 0.035; return [0, 1, 2].map((k) => (p[0][k] * (1 - u) + p[1][k] * u) * (1 - v) + (p[3][k] * (1 - u) + p[2][k] * u) * v + (k === 1 ? lift : 0)) as [number, number, number] }, waves * 4, 1, 0.05))
+      pieces.push(sheet(r % 2 ? hex : shade(hex, 0.95), (u, v) => { const lift = (1 - v) * 0.075 + Math.abs(Math.sin(u * waves * Math.PI)) * 0.035; return [0, 1, 2].map((k) => (p[0][k] * (1 - u) + p[1][k] * u) * (1 - v) + (p[3][k] * (1 - u) + p[2][k] * u) * v + (k === 1 ? lift : 0)) as [number, number, number] }, waves * 2, 1, 0.05))
     }
     pieces.push(tube(ridge, [[...corner(a[0], a[1], 0), 0.1], [...corner(a[0], a[1], 0.5), 0.09], [...corner(a[0], a[1], 1), 0.09]].map(([x, y, z, q]) => [x, y + 0.08, z, q] as Ring), { sides: 8 }))
   }
@@ -176,7 +177,7 @@ export function bicycle(paint: string, dark = '#334d54', pale = '#d8d4bf'): Piec
     ...wheels.flatMap((x) => [
       { hex: dark, shape: placed(ringData(0.28, 0.026, 28), x, y, 0, [Math.PI / 2, 0, 0]) }, { hex: pale, shape: placed(ringData(0.257, 0.011, 28), x, y, 0, [Math.PI / 2, 0, 0]) }, tube(dark, [[x, y, -0.05, 0.022], [x, y, 0.05, 0.022]], { sides: 8 }),
       ...spin(12, (a) => [bar([x, y], [x + Math.cos(a) * 0.255, y + Math.sin(a) * 0.255], 0.0032, pale)]),
-      tube(paint, Array.from({ length: 7 }, (_, i): Ring => { const a = (x < 0 ? 0.5 : 0.25) * Math.PI + i / 6 * (x < 0 ? 0.62 : 0.5) * Math.PI; return [x + Math.cos(a) * 0.325, y + Math.sin(a) * 0.325, 0, 0.008, 0.032] }), { sides: 8, smooth: 1 }),
+      tube(paint, Array.from({ length: 7 }, (_, i): Ring => { const a = (x < 0 ? 0.5 : 0.25) * Math.PI + i / 6 * (x < 0 ? 0.62 : 0.5) * Math.PI; return [x + Math.cos(a) * 0.325, y + Math.sin(a) * 0.325, 0, 0.032, 0.008] }), { sides: 8, smooth: 1 }),
     ]),
     bar(crank, seat, 0.018), bar(crank, head, 0.021), bar(seat, [0.32, 0.79], 0.018), ...both((s) => [bar([-0.52, y, s * 0.04], [-0.03, 0.32, s * 0.03], 0.011), bar([-0.52, y, s * 0.04], [-0.195, 0.73, s * 0.015], 0.01), tube(paint, [[0.345, 0.7, s * 0.02, 0.014], [0.42, 0.5, s * 0.04, 0.013], [0.52, y, s * 0.045, 0.01]], { sides: 7 })]),
     bar([0.325, 0.68], [0.29, 0.97], 0.02), bar(seat, [-0.225, 0.87], 0.013, pale),

@@ -293,8 +293,10 @@ for (const [name, spec] of Object.entries(animals)) {
   if (custom[name]) { parts = []; custom[name]({ add: (group, hex, f, lo, hi, cell, slack) => parts.push({ group, hex, f, lo, hi, cell, slack }) }) } else parts = make(spec)
   const materials = {}
   const all = meshes(parts, parts.length > 14 ? 5200 : 3400)
+  // The groups an animal has stand side by side, as groupsOf in safariParts.ts counts them.
+  const own = groups.filter((group) => parts.some((part) => part.group === group))
   const surfaces = parts.map(({ group, hex }, i) => {
-    const made = all[i], material = `${group} ${hex}`, by = groups.indexOf(group) * spread
+    const made = all[i], material = `${group} ${hex}`, by = own.indexOf(group) * spread
     if (!made.indices.length) console.warn(name, 'empty', material)
     if (process.env.COUNT) console.log(' ', material, made.indices.length / 3)
     materials[material] ??= { pbrMetallicRoughness: { baseColorFactor: [...rgb(hex), 1], metallicFactor: 0, roughnessFactor: 0.9 } }

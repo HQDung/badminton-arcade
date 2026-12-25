@@ -3,6 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 import { afterAll, describe, expect, it } from 'vitest'
 import { animalIds, carIds, goodIds, type CarId } from './safariKinds'
 import { groupShapes, safariModelNames, safariModelUrls } from './safariModels'
@@ -49,6 +50,17 @@ describe('safari Forma models', () => {
     for (const name of safariModelNames) {
       for (const path of [`forma/${name}.forma`, `${name}.json`, `${name}.glb`]) expect(existsSync(file(path)), path).toBe(true)
       expect(safariModelUrls[name]).toContain(`${name}.glb`)
+    }
+  })
+
+  it('keeps every part of the smooth models beside its own origin', async () => {
+    for (const id of animalIds) {
+      const asset = await load(`soft/${id}`)
+      groupShapes(asset, groupsOf(id)).forEach((shape, i) => {
+        const [low, high] = box(shape)
+        expect(Math.max(-low, high), `${id} ${groupsOf(id)[i]}`).toBeLessThan(4)
+      })
+      asset.dispose()
     }
   })
 

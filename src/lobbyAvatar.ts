@@ -12,14 +12,14 @@ type Geometry = ReturnType<typeof makeGeometry>
 // The back face is +Z in both avatars. This closed strap lies over the shoulder
 // and meets the bag at both ends. Coordinates belong to the moving upper body.
 export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNode, duck: boolean) {
-  const { blockBeam, box, soft, paint } = geometry
+  const { blockBeam, beam, soft, paint } = geometry
   const fabric = paint('sling canvas', '#263b46')
   const band = paint('sling webbing', '#45636b')
   const trim = paint('sling zipper', '#f3ba67')
   const grip = paint('wrapped racket grip', '#503d37')
   if (!duck) {
     const badge = paint('jersey club badge', '#ffe2a1')
-    box('jersey badge', 0.095, 1.307, -0.146, 0.079, 0.057, 0.016, badge).parent = anchor
+    geometry.ball('jersey badge', 0.095, 1.307, -0.146, 0.079, 0.062, 0.018, badge, 14).parent = anchor
     blockBeam('jersey badge mark', vector(0.075, 1.294, -0.156), vector(0.106, 1.324, -0.156), 0.012, fabric).parent = anchor
   }
   const bagX = duck ? 0.27 : 0.13
@@ -66,9 +66,9 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
   const start = vector(bagX - 0.08, bagY + 0.09, bagZ + 0.006)
   const collar = vector(bagX + 0.1, shoulderY + 0.034, bagZ)
   const tip = vector(bagX + 0.15, shoulderY + 0.153, bagZ + 0.015)
-  blockBeam('stored racket shaft', start, collar, 0.024, fabric).parent = anchor
-  blockBeam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
-  box('racket butt cap', tip.x, tip.y, tip.z, 0.066, 0.036, 0.062, trim).parent = anchor
+  beam('stored racket shaft', start, collar, 0.024, fabric).parent = anchor
+  beam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
+  geometry.ball('racket butt cap', tip.x, tip.y, tip.z, 0.07, 0.045, 0.07, trim, 12).parent = anchor
 }
 
 export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode,

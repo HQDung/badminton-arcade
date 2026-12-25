@@ -59,7 +59,8 @@ import { aisleEndZ, cityEnterables, dockSurfaceY, setFestivalCrane, balconyOffse
 import { buildFishingWharf } from './fishingWharf'
 import * as items from './itemShapes'
 import * as club from './clubShapes'
-import { placed } from './roundShapes'
+import { cutIntoCells } from './meshCells'
+import { forTheWorld, placed, ringData } from './roundShapes'
 import * as scenes from './sceneryShapes'
 import type { Piece } from './peopleShapes'
 import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
@@ -71,7 +72,7 @@ export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeome
   const previousBlockMaterialDirtyMechanism = scene.blockMaterialDirtyMechanism
   scene.blockMaterialDirtyMechanism = true
   try {
-    return buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded)
+    return forTheWorld(() => buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded))
   } finally {
     scene.blockMaterialDirtyMechanism = previousBlockMaterialDirtyMechanism
   }
@@ -288,8 +289,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const width = hx * 2 + 0.11
     const depth = hz * 2 + 0.11
     const backup = addModule('planter', { position: [x, 0, z], scale: [width, 1, depth] })
-    block('#bc7b5b', x, 0.21, z, hx * 2, 0.42, hz * 2, backup)
-    block('#efbb8c', x, 0.43, z, width, 0.10, depth, backup)
+    put([items.bar('#bc7b5b', [[0, 0, 0, hx * 0.94, hz * 0.9], [0, 0.42, 0, hx, hz]], { sides: 28, square: 7, ends: 0.08 }), items.bar('#efbb8c', [[0, 0.38, 0, width / 2, depth / 2], [0, 0.48, 0, width / 2, depth / 2]], { sides: 28, square: 7, ends: 0.3 })], x, 0, z, 0, backup)
     block('#746349', x, 0.488, z, hx * 1.69, 0.018, hz * 1.72)
   }
   for (const bed of scenery.flowerBeds) {
@@ -320,52 +320,51 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   const dockDetails = new TransformNode('festival dock details', scene)
   dockDetails.position.set(dockOrigin.x, 0, dockOrigin.z)
   dockDetails.rotation.y = dockTurn
-  const dockBlock = (name: string, color: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
-    const mesh = box(name, x, y, z, w, h, d, paint(name, color, 0.15))
+  const dockPaint = paint('festival dock items', '#ffffff', 0.15)
+  const dockItem = (name: string, pieces: readonly Piece[], x: number, y: number, z: number) => {
+    const mesh = geometry.item(name, pieces, x, y, z, dockPaint)
     mesh.parent = dockDetails
     mesh.isPickable = false
     return mesh
   }
-  dockBlock('festival flag pole', '#a47856', -19.85, 1.08, 33.4, 0.08, 2.15, 0.08)
-  const flag = dockBlock('festival flag', '#45958b', -19.85, 1.95, 33.4, 0.72, 0.32, 0.05)
+  const puff = (hex: string, w: number, h: number, d: number, sides = 8) => [items.pebble(hex, 0, 0, 0, w * 1.15, h * 1.15, d * 1.15, undefined, sides)]
+  dockItem('festival flag pole', [items.bar('#a47856', [[0, 0, 0, 0.042], [0, 2.14, 0, 0.032]], { sides: 10 }), items.pebble('#ffdc99', 0, 2.18, 0, 0.1, 0.1, 0.1)], -19.54, 0, 33.4)
+  const flag = dockItem('festival flag', club.smallFlag('#45958b', '#ed906b'), -19.85, 1.95, 33.4)
   flag.setPivotPoint(vector(0.31, 0, 0))
-  const stripe = dockBlock('festival flag stripe', '#ed906b', -0.12, -0.065, 0, 0.38, 0.08, 0.06)
-  stripe.parent = flag
   const festivalDuck = new TransformNode('festival slipper duck', scene)
   festivalDuck.parent = dockDetails
   festivalDuck.scaling.setAll(0.38)
   const dockDuck = makeDuck(scene, geometry, festivalDuck, ['#f3c657', '#ffdf9c'])
-  const slipper = dockBlock('festival coral slipper', '#f98974', 0, 1.08, -0.69, 0.26, 0.09, 0.36)
+  const slipper = dockItem('festival coral slipper', club.clog('#f98974'), 0, 1.08, -0.69)
   slipper.parent = festivalDuck
   const fallbackRod = new TransformNode('festival backup rod pivot', scene)
   fallbackRod.parent = dockDetails
   fallbackRod.position.set(-30.42, 0.9, 26.68)
-  const rodStaff = dockBlock('festival backup fishing rod', '#c58b51', -0.24, 0.08, 0, 0.51, 0.045, 0.047)
-  rodStaff.rotation.z = -0.322
+  const rodStaff = dockItem('festival backup fishing rod', [items.bar('#c58b51', [[0.02, 0, 0, 0.024], [-0.24, 0.08, 0, 0.018], [-0.5, 0.17, 0, 0.01]], { sides: 9 })], 0, 0, 0)
   rodStaff.parent = fallbackRod
-  const rodHand = dockBlock('festival backup hand', '#d9a778', 0.12, -0.025, 0, 0.32, 0.11, 0.12)
+  const rodHand = dockItem('festival backup hand', [items.bar('#d9a778', [[0.28, -0.03, 0, 0.055], [0.06, -0.02, 0, 0.042], [0, -0.01, 0, 0.05], [-0.05, 0, 0, 0.035]], { sides: 11, smooth: 3 })], 0, 0, 0)
   rodHand.parent = fallbackRod
   const bobberZ = 27.44
-  const lineFish = dockBlock('angler catch', '#ffd269', -32.1, 0.15, bobberZ, 0.43, 0.23, 0.12)
+  const lineFish = dockItem('angler catch', items.fish('#ffd269', '#ff945a').map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 0, 0, [0, Math.PI / 2, 0]) })), -32.1, 0.15, bobberZ)
   lineFish.rotation.y = Math.PI / 2
-  const tail = dockBlock('angler catch tail', '#ff945a', -0.25, 0, 0, 0.13, 0.28, 0.08)
-  tail.parent = lineFish
   const dockMotion: DockMotion = {
     swimmers: buildAquarium(dockDetails, geometry, tint),
     lineFish, gateNear: false, lastGateX: NaN, lastGateZ: NaN, blinkUntil: 0,
     rodArm: fallbackRod,
-    droppedSlipper: dockBlock('returned coral slipper', '#f98974', -28.97, 0.113, 29.43, 0.18, 0.06, 0.27),
+    droppedSlipper: dockItem('returned coral slipper', club.clog('#f98974'), -28.97, 0.133, 29.43),
     pupilZ: 0, paperY: 0, paperZ: 0, fishY: 0, flag, duck: festivalDuck, slipper,
-    float: dockBlock('angler bobber', '#f47767', -32.1, 0.04, bobberZ, 0.1, 0.15, 0.1),
-    line: dockBlock('angler line', '#e7d6a5', -32.1, 0.48, 26.68, 0.013, 1, 0.013),
-    ripple: dockBlock('angler ripple', '#8eaead', -32.1, 0.002, bobberZ, 0.43, 0.014, 0.04),
-    jump: dockBlock('jumping coastal fish', '#679c9a', -33, 0, 27.85, 0.29, 0.16, 0.07),
-    flame: dockBlock('festival grill ember', '#ffac62', -27.25, 1.12, 33.02, 0.48, 0.15, 0.22),
-    smoke: Array.from({ length: 3 }, (_, i) => dockBlock('grill smoke', '#9f9485', -27, 1.4 + i * 0.18, 33, 0.1, 0.1, 0.1)),
-    sparks: Array.from({ length: 3 }, (_, i) => dockBlock('festival reaction', '#ffdd92', -28.8 - i * 0.2, 1.6, 27.6 + i * 0.22, 0.09, 0.09, 0.09)),
+    float: dockItem('angler bobber', [items.spun('#f47767', [[0, 0], [0.06, 0], [0.05, 0.05], [0.015, 0.08], [0.008, 0.13], [0, 0.13]]), items.spun('#fff5dc', [[0, -0.07], [0.04, -0.055], [0.061, -0.02], [0.061, 0], [0, 0]])], -32.1, 0.04, bobberZ),
+    line: dockItem('angler line', [items.bar('#e7d6a5', [[0, -0.5, 0, 0.005], [0, 0.5, 0, 0.005]], { sides: 5 })], -32.1, 0.48, 26.68),
+    ripple: dockItem('angler ripple', [{ hex: '#8eaead', shape: ringData(0.2, 0.009, 24, 5) }, { hex: '#8eaead', shape: ringData(0.12, 0.006, 20, 5) }], -32.1, 0.002, bobberZ),
+    jump: dockItem('jumping coastal fish', items.fish('#679c9a').map(({ hex, shape }) => ({ hex, shape: { ...placed(shape, 0, 0, 0, [0, Math.PI / 2, 0]), positions: placed(shape, 0, 0, 0, [0, Math.PI / 2, 0]).positions.map((v) => v * 0.6) } })), -33, 0, 27.85),
+    flame: dockItem('festival grill ember', [[-0.16, 0.13, -0.03], [-0.05, 0.19, 0.04], [0.06, 0.15, -0.05], [0.16, 0.12, 0.03]].map(([x, h, z]) => items.bar('#ffac62', [[x, -0.05, z, 0.045], [x + 0.012, h * 0.35, z, 0.036], [x - 0.008, h, z, 0.004]], { sides: 7, smooth: 3 })), -27.25, 1.12, 33.02),
+    smoke: Array.from({ length: 3 }, (_, i) => dockItem('grill smoke', puff('#9f9485', 0.1, 0.1, 0.1), -27, 1.4 + i * 0.18, 33)),
+    sparks: Array.from({ length: 3 }, (_, i) => dockItem('festival reaction', puff('#ffdd92', 0.09, 0.09, 0.09), -28.8 - i * 0.2, 1.6, 27.6 + i * 0.22)),
   }
   const boardInk = new DynamicTexture('festival photo board', { width: 512, height: 256 }, scene, false)
-  const photoBoard = dockBlock('festival photo board', '#ffffff', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12)
+  const photoBoard = box('festival photo board', -27.1, 1.38, 25.62, 1.62, 0.81, 0.12, dockPaint)
+  photoBoard.parent = dockDetails
+  photoBoard.isPickable = false
   const boardMaterial = paint('festival photo display', '#ffffff', 0.45)
   boardInk.vScale = -1
   boardInk.vOffset = 1
@@ -421,7 +420,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   scene.onDisposeObservable.addOnce(() => window.removeEventListener(festivalReturnEvent, onFestivalReturn))
   const festivalAnglers: Mesh[] = []
   // Fishing bench, grill and dockside crane.
-  block('#765038', -29.8, 0.47, 27.15, 0.65, 0.18, 2.2, festivalAnglers)
+  put([items.bar('#765038', [[0, 0.47, -1.1, 0.325, 0.09], [0, 0.47, 1.1, 0.325, 0.09]], { sides: 18, square: 5, ends: 0.2 })], -29.8, 0, 27.15, 0, festivalAnglers)
   for (const z of [26.45, 27.85]) {
     put(items.angler(z < 27 ? '#35696b' : '#b85842', z), -29.8, 0.08, z, -Math.PI / 2, festivalAnglers)
   }
@@ -609,9 +608,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     const batch = outside ? addModule('bench', {
       position: [x, 0, z], scale: [hx * 2 / 2.2, 1, hz * 2 / 0.57], rotation: Math.PI,
     }) : fillers
-    block(seat, x, 0.42, z, hx * 2, 0.1, hz * 2, batch)
-    for (const y of [0.64, 0.79]) block(seat, x, y, z + hz - 0.04, hx * 2, 0.123, 0.08, batch)
-    for (const end of [-1, 1]) block('#192c3a', x + end * (hx - 0.15), 0.18, z, 0.1, 0.36, hz * 2 - 0.08, batch)
+    put(club.slatBench(hx * 2, hz * 2, seat), x, 0, z, 0, batch)
   }
   for (const chair of scenery.chairs) {
     const { x, z } = centre(chair)
@@ -857,7 +854,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   // Lamp heads, lit windows and signs belong to the posts and houses they sit on.
   const things = groupBlocks(blockBounds([...fillers, ...lamps, ...city.windows, ...city.signs, ...courtyard.villageWindows]),
     undefined, cityEnterables.map(({ outer }) => outer))
-  const fillersMerged = merge(fillers, solid)
+  const fillersMerged = cutIntoCells(merge(fillers, solid))
   const reef: Mesh[] = []
   const beacon = buildCoastalLight(
     (hex, x, y, z, w, h, d, pat) => block(hex, x, y, z, w, h, d, reef, pat),

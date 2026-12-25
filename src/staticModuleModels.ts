@@ -124,7 +124,8 @@ export async function loadStaticModules(scene: Scene, modules: StaticModule[], o
     blocks.push(...result.value.blocks)
     for (const { material, data, sideOrientation } of result.value.baked.values()) {
       // Forma uses matching PBR settings for each shared material name across these files.
-      const key = batchKey(material.name, sideOrientation)
+      // Models of different makes carry different corners (colours or none), and only like merges with like.
+      const key = `${batchKey(material.name, sideOrientation)} ${[data.normals, data.uvs, data.uvs2, data.colors, data.tangents].map((kind) => kind ? 1 : 0).join('')}`
       const batch = byMaterial.get(key) ?? { material, sideOrientation, parts: [] }
       batch.parts.push(data)
       byMaterial.set(key, batch)

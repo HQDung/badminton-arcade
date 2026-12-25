@@ -19,8 +19,24 @@ const empty = (): Shape => ({ positions: [], normals: [], uvs: [], indices: [] }
 /** How many sides a round thing of this radius needs to look round from a walker's distance. */
 export const sidesFor = (radius: number) => radius < 0.045 ? 6 : radius < 0.1 ? 8 : radius < 0.22 ? 12 : radius < 0.6 ? 16 : 24
 
+let thrifty = 0
+/** Whether the shape being made is a stand-in seen from afar. */
+export const seenAfar = () => thrifty > 1
+/** Shapes made inside are for the wide world: no thing gets more sides than the eye can count from the path.
+ * `afar` is for the stand-in of a thing drawn by the hundred beyond some 35 metres. */
+export function forTheWorld<T>(make: () => T, afar = false): T {
+  const before = thrifty
+  thrifty = afar ? 2 : 1
+  try { return make() } finally { thrifty = before }
+}
+/** The most sides a round thing of this radius may have out in the world. */
+export const worldSides = (radius: number, wanted: number) => !thrifty ? wanted
+  : thrifty > 1 ? Math.min(wanted, radius < 0.12 ? 3 : radius < 0.4 ? 5 : 7)
+  : Math.min(wanted, radius < 0.02 ? 4 : radius < 0.045 ? 6 : radius < 0.09 ? 8 : radius < 0.2 ? 10 : radius < 0.45 ? 14 : radius < 1 ? 18 : wanted)
+
 /** A profile [radius, height][] spun round the y axis. A sharp corner in the profile stays sharp. */
 export function turnedData(profile: readonly (readonly [number, number])[], sides = sidesFor(Math.max(...profile.map((p) => p[0]))), depth = 1): Shape {
+  sides = worldSides(Math.max(...profile.map((p) => p[0])), sides)
   const shape = empty()
   const slope = profile.slice(1).map(([r, y], i) => {
     const [dr, dy] = [r - profile[i][0], y - profile[i][1]]
@@ -75,6 +91,7 @@ export function rodData(width: number, height: number, depth: number): Shape {
 
 /** An egg filling the box. */
 export function eggData(width: number, height: number, depth: number, sides = sidesFor(Math.max(width, depth) / 2)): Shape {
+  sides = Math.max(thrifty > 1 ? 4 : 5, worldSides(Math.max(width, height, depth) / 2, sides))
   const shape = empty(), rows = Math.max(4, Math.round(sides * 0.55))
   for (let j = 0; j <= rows; j++) {
     const v = j / rows * Math.PI
@@ -96,6 +113,7 @@ export function eggData(width: number, height: number, depth: number, sides = si
 
 /** A tyre or a hoop lying flat round the y axis. */
 export function ringData(radius: number, thick: number, sides = radius < 0.1 ? 12 : 20, around = thick < 0.012 ? 5 : 7): Shape {
+  if (thrifty) { sides = worldSides(radius * 2, sides) + 2; around = Math.min(around, thrifty > 1 ? 3 : 5) }
   const shape = empty()
   for (let i = 0; i < sides; i++) for (let j = 0; j < around; j++) {
     const a = i / sides * Math.PI * 2, b = j / around * Math.PI * 2, out = Math.cos(b)
@@ -111,13 +129,15 @@ export function ringData(radius: number, thick: number, sides = radius < 0.1 ? 1
   return shape
 }
 
-/** A point of a tube: where it is, how wide and how deep it is there. */
+/** A point of a tube: where it is, how wide and how deep it is there. For a tube that starts out upward or forward
+ * `wide` is along x; for one that starts out sideways, along x, `wide` is along z and `deep` along y. */
 export type Ring = readonly [x: number, y: number, z: number, wide: number, deep?: number]
 type LoftLook = { sides?: number; /** Extra rings between two points, on a smooth curve. */ smooth?: number
   /** 2 is an ellipse; more is squarer. */ square?: number; /** How far the ends swell out: 1 is a half ball, 0 is flat. */ ends?: number | readonly [number, number] }
 
 /** A tube through `rings` with rounded ends: a limb, a body, a hull, a tail. */
 export function loftData(rings: readonly Ring[], { sides, smooth = 2, square = 2, ends = 0.8 }: LoftLook = {}): Shape {
+  if (thrifty > 1) { smooth = 1; ends = 0 }
   const full = rings.map(([x, y, z, wide, deep = wide]) => [x, y, z, wide, deep])
   const line = full.length < 3 || smooth < 1 ? full : full.flatMap((q, i) => i === full.length - 1 ? [q] : Array.from({ length: smooth }, (_, s) => {
     const u = s / smooth, a = full[Math.max(0, i - 1)], b = full[i + 1], c = full[Math.min(full.length - 1, i + 2)]
@@ -126,7 +146,9 @@ export function loftData(rings: readonly Ring[], { sides, smooth = 2, square = 2
       return k > 2 ? Math.max(w, Math.min(v, b[k])) : w
     })
   }))
-  const count = sides ?? sidesFor(Math.max(...line.map((q) => Math.max(q[3], q[4]))))
+  const widest = Math.max(...line.map((q) => Math.max(q[3], q[4]))), asked = sides ?? sidesFor(widest)
+  // A square bar needs its four corners: eight sides out in the world, with the corners between them.
+  const count = thrifty === 1 && square > 2.5 ? Math.min(asked, widest < 0.12 ? 8 : widest < 0.5 ? 12 : asked) : worldSides(widest, asked)
   const unit = (v: number[]) => { const n = Math.hypot(...v) || 1; return v.map((w) => w / n) }
   const way = (i: number) => unit([0, 1, 2].map((k) => line[Math.min(line.length - 1, i + 1)][k] - line[Math.max(0, i - 1)][k]))
   const [first, last] = [line[0], line[line.length - 1]]
@@ -137,9 +159,9 @@ export function loftData(rings: readonly Ring[], { sides, smooth = 2, square = 2
   })
   const start = way(0), stop = way(line.length - 1)
   const steps = [
-    ...cap(first, start.map((v) => -v), low, [1.5, 0.75]).map((c) => ({ ...c, dir: start })),
+    ...cap(first, start.map((v) => -v), low, thrifty && widest < 0.12 ? [1.1] : [1.5, 0.75]).map((c) => ({ ...c, dir: start })),
     ...line.map((q, i) => ({ at: q.slice(0, 3), wide: q[3], deep: q[4], dir: way(i) })),
-    ...cap(last, stop, high, [0.75, 1.5]),
+    ...cap(last, stop, high, thrifty && widest < 0.12 ? [1.1] : [0.75, 1.5]),
   ]
   const shape = empty()
   let side = Math.abs(start[0]) > 0.8 ? [0, 0, 1] : [1, 0, 0]

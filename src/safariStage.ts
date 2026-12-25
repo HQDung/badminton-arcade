@@ -19,6 +19,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { rgb } from './safariAir'
 import * as items from './itemShapes'
 import * as wild from './safariShapes'
+import { forTheWorld } from './roundShapes'
 import { animalIds, animalKinds, cars as carRules, wheelRadius, type AnimalId, type CarId } from './safariKinds'
 import {
   groundY, lionRock, safariBooth, safariBridge, safariBoomX, safariGateX, safariLava, safariLand, safariLanding, safariMiddleZ, safariOpen,
@@ -344,27 +345,32 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
   const grassPaint = paint('safari grass', '#ffffff')
   const layBed = (plant: Plant) => {
     const low = lowFlora.includes(plant.kind)
-    const mesh = solid(`safari ${plant.kind}`, wild.toShape(wild.floraPieces[plant.kind]()), low ? grassPaint : floraPaint, null)
-    const copies = new Float32Array(plant.count * 16)
-    mesh.alwaysSelectAsActiveMesh = true
-    mesh.thinInstanceSetBuffer('matrix', copies, 16, false)
+    // The whole plant close by, and a plain stand-in from `simple` metres on: a wood is hundreds of trees.
+    const [close, afar] = [false, true].map((far) => {
+      const mesh = solid(`safari ${plant.kind}${far ? ' afar' : ''}`, forTheWorld(() => wild.toShape(wild.floraPieces[plant.kind](), far ? 0.3 : 0), far), low ? grassPaint : floraPaint, null)
+      const copies = new Float32Array(plant.count * 16)
+      mesh.alwaysSelectAsActiveMesh = true
+      mesh.thinInstanceSetBuffer('matrix', copies, 16, false)
+      mesh.setEnabled(false)
+      return { mesh, copies }
+    })
     // Thick woods end in their own haze sooner than lone trees on open ground.
-    return { plant, low, mesh, copies, reach: low ? 55 : plant.count > 400 ? 115 : 230, bounds: floraBounds(plant.kind), things: new Float32Array(0) }
+    return { plant, low, mesh: close.mesh, copies: close.copies, afar, reach: low ? 55 : plant.count > 400 ? 115 : 230, bounds: floraBounds(plant.kind), things: new Float32Array(0) }
   }
   const beds: ReturnType<typeof layBed>[] = []
   for (const plant of land.plants) { beds.push(layBed(plant)); yield }
   adoptLayouts(scene, beds.filter(({ low }) => !low))
   const middle = { x: Infinity, z: 0, thin: false }
-  const step = 12
+  const step = 12, simple = 32
   let laid = false
   function layPlants(x: number, z: number, thin: boolean, visiting: boolean) {
     if (Math.hypot(x - middle.x, z - middle.z) < step && thin === middle.thin && laid === visiting) return
     Object.assign(middle, { x, z, thin })
     for (const bed of beds) {
-      const { plant: { count, data }, mesh, copies, low, bounds: [wideness, height] } = bed
+      const { plant: { count, data }, mesh, copies: near, afar, low, bounds: [wideness, height] } = bed
       const reach = bed.reach * (thin ? 0.65 : 1)
       const things: number[] = []
-      let n = 0
+      let n = 0, m = 0
       for (let i = 0; i < count * 6; i += 6) {
         const px = data[i]
         const pz = data[i + 2]
@@ -375,7 +381,8 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
         const tall = data[i + 4] * size / data[i + 3]
         const c = Math.cos(data[i + 5]) * size
         const s = Math.sin(data[i + 5]) * size
-        const at = n++ * 16
+        const whole = d < (low ? simple * 0.7 : simple), copies = whole ? near : afar.copies
+        const at = (whole ? n++ : m++) * 16
         copies.fill(0, at, at + 16)
         copies[at] = c
         copies[at + 2] = -s
@@ -393,6 +400,7 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
         }
       }
       show(mesh, n)
+      show(afar.mesh, m)
       bed.things = Float32Array.from(things)
     }
     const here = visiting ? { x, z } : undefined
@@ -595,7 +603,7 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     // What is out of sight never hides the visitor, so it is counted anew.
     refreshThings(scene)
     if (near) return
-    for (const { mesh } of beds) show(mesh, 0)
+    for (const { mesh, afar } of beds) { show(mesh, 0); show(afar.mesh, 0) }
     for (const herd of herds) for (const one of [herd, herd.glass!]) for (const mesh of [one.body, ...one.legs, ...one.trunk ? [one.trunk] : []]) show(mesh, 0)
     for (const mesh of [shadowMesh, markMesh, puffMesh, flakeMesh, dropMesh, softMesh]) show(mesh, 0)
     middle.x = Infinity

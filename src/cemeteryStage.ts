@@ -20,6 +20,8 @@ import { loadCemeteryModel } from './cemeteryModels'
 import { makeSpirits, type SpiritEvent } from './cemeterySpirits'
 import { makeSpiritStage } from './cemeterySpiritStage'
 import { buildCemeteryScenery, type Soup } from './cemeteryScenery'
+import { cutIntoCells } from './meshCells'
+import { forTheWorld } from './roundShapes'
 import { lightIsland, moveParade, moveVisit, recordTrail, type GhostRig, type Trail } from './cemeteryStage.hot'
 import type { makeGeometry } from './geometry'
 
@@ -48,6 +50,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     data.colors = soup.colors
     data.indices = soup.indices
     data.applyToMesh(mesh)
+    if (!glow) cutIntoCells(mesh, 24)
     const material = geometry.paint(`cemetery ${name}`, '#ffffff', glow ? 1 : 0)
     material.specularColor.set(0, 0, 0)
     material.disableLighting = glow
@@ -56,7 +59,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     mesh.freezeWorldMatrix()
     return mesh
   }
-  const built = buildCemeteryScenery()
+  const built = forTheWorld(buildCemeteryScenery)
   const island = [scenery('island', built.lit, false), scenery('lamps', built.glow, true)]
   const yard = [scenery('deep yard', built.deep, false), scenery('deep yard lamps', built.deepGlow, true)]
   const gate = [scenery('gate', built.gate, false), scenery('gate lamps', built.gateGlow, true)]

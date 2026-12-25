@@ -78,8 +78,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   form('waist of jersey', 0, 0.14, 0, 0.43, 0.36, 0.29, uniform).parent = shoulders
   form('jersey chest', 0, 0.34, 0, 0.55, 0.39, 0.32, uniform).parent = shoulders
   form('collar', 0, 0.5, -0.01, 0.23, 0.075, 0.21, panel).parent = shoulders
-  box('jersey back stripe', 0, 0.358, 0.158, 0.23, 0.025, 0.014, trim).parent = shoulders
-  box('jersey back stripe', 0, 0.321, 0.157, 0.15, 0.013, 0.016, trim).parent = shoulders
+  form('jersey back stripe', 0, 0.358, 0.152, 0.23, 0.028, 0.026, trim).parent = shoulders
+  form('jersey back stripe', 0, 0.321, 0.152, 0.15, 0.016, 0.026, trim).parent = shoulders
   for (const side of [-1, 1]) {
     form('jersey side panel', side * 0.167, 0.18, 0.038, 0.1, 0.27, 0.25, panel).parent = shoulders
   }
@@ -109,7 +109,7 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
   const upper = limb('upper arm', Vector3.Zero(), Vector3.Up(), 0.102, skin)
   const lower = limb('forearm', Vector3.Zero(), Vector3.Up(), 0.084, skin)
   const wrist = new TransformNode('racket wrist', scene)
-  const raisedFinger = blockFox ? box('raised finger', 0, 0, 0, .055, .19, .055, skin) : null
+  const raisedFinger = blockFox ? form('raised finger', 0, 0, 0, .05, .2, .05, skin) : null
   if (raisedFinger) {
     raisedFinger.parent = root ?? null
     raisedFinger.setEnabled(false)
@@ -161,8 +161,8 @@ export function makeAthlete(scene: Scene, geometry: ReturnType<typeof makeGeomet
     form('shoe sole', 0, 0.031, -0.062, 0.176, 0.062, 0.327, sole).parent = foot
     form('shoe upper', 0, 0.074, -0.067, 0.168, 0.107, 0.294, shoe).parent = foot
     form('sock', 0, 0.118, 0.019, 0.115, 0.15, 0.128, shoe).parent = foot
-    box('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
-    box('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
+    form('shoe heel', 0, 0.069, 0.058, 0.112, 0.031, 0.039, trim).parent = foot
+    form('shoe accent', 0, 0.099, -0.129, 0.151, 0.02, 0.032, panel).parent = foot
     const contactShadow = softShadow(footShadowMaterial, 0.32, 0.46)
     contactShadow.position.y = 0.017
     const joints: LegJoints = { hip: Vector3.Zero(), knee: Vector3.Zero(), ankle: Vector3.Zero(), foot: Vector3.Zero(), yaw: 0 }

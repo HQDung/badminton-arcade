@@ -25,7 +25,7 @@ import { makeAthlete } from './athlete'
 import { color, makeGeometry, vector } from './geometry'
 import * as items from './itemShapes'
 import { juiceCup as juiceCupPieces, racketOnEnd, waitingRod } from './clubShapes'
-import { loftData, ringData } from './roundShapes'
+import { loftData, ringData, turnedData } from './roundShapes'
 import { joystickWorldMove } from './joystick'
 import { nearSinglesGate } from './courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
@@ -91,8 +91,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const accent = '#d3f65a'
     const gate = paint('singles gate', accent, 0.36)
     for (const side of [-1, 1]) {
-      gateFallback.push(box('gate post', x + side * 1.29, 1.12, gateZ, 0.16, 2.24, 0.2, gate))
-      box('gate guide stripe', x + side * 1.29, 1.11, gateZ + 0.103, 0.071, 1.86, 0.012, gate)
+      gateFallback.push(geometry.shaped('gate post', x + side * 1.29, 0, gateZ, turnedData([[0, 0], [0.17, 0], [0.165, 0.06], [0.1, 0.12], [0.085, 2.14], [0.12, 2.2], [0, 2.26]], 18), gate))
       box('gate side rail', x + side * 2.48, 0.29, gateZ, 2.25, 0.58, 0.15, trim)
     }
     gateFallback.push(box('gate lintel', x, 2.22, gateZ, 2.75, 0.44, 0.22, gate))

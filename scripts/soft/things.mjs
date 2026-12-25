@@ -160,7 +160,58 @@ function volt() {
     part(glass, caps([0, 2.15, -0.45], [0, 2.62, -0.45], 0.14, 0.09), [-0.18, 2.05, -0.65], [0.18, 2.74, -0.25], 0.035), ...[[2.26, 0.3], [2.35, 0.265], [2.44, 0.23], [2.53, 0.19], [2.61, 0.15]].map(([y, r]) => part(copper, (x, y1, z) => Math.hypot(Math.hypot(x, z + 0.45) - r, y1 - y) - 0.042, [-r - 0.06, y - 0.06, -0.51 - r], [r + 0.06, y + 0.06, -0.39 + r], 0.028)), part(bulb, ell([0, 2.86, -0.45], [0.18, 0.19, 0.18]), [-0.22, 2.64, -0.68], [0.22, 3.08, -0.22], 0.036),
   ]
 }
-const colours = (...hexes) => Object.fromEntries(hexes.map((hex) => ['body ' + hex, paint(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255))]))
+/** What the booth sells: an apple, a fish, a gas horn, the zebra decoy and running shoes, each group 12 m further along x. */
+function goods() {
+  const out = [], names = ['fruit', 'fish', 'air', 'zebra', 'shoes'], bases = new Map()
+  // A patch lies on the very surface it colours, so that surface is moved only once.
+  const along = (f, by) => { if (f.base) return patch(along(f.base, by), moved(f.where, by, 0, 0)); if (!bases.has(f)) bases.set(f, moved(f, by, 0, 0)); return bases.get(f) }
+  const add = (group, hex, f, lo, hi, cell, slack) => { const by = names.indexOf(group) * 12; out.push(part(`${group} ${hex}`, along(f, by), [lo[0] + by, lo[1], lo[2]], [hi[0] + by, hi[1], hi[2]], cell, slack)) }
+  // An apple: broad shoulders, a hollow at the stalk and another below, a leaf.
+  const apple = (x, y, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x), t = Math.max(-1, Math.min(1, (y - 0.18) / 0.19)), wide = (0.2 + 0.02 * t) * (1 + 0.025 * Math.cos(a * 5)); return blend(0.05, () => (Math.hypot(r / wide, (y - 0.18 + 0.1 * Math.exp(-r * r / 0.009) * Math.sign(y - 0.18)) / 0.18) - 1) * 0.16)(x, y, z) }
+  add('fruit', '#e0453a', apple, [-0.25, -0.03, -0.25], [0.25, 0.42, 0.25], 0.018, 0.001)
+  add('fruit', '#6b4a2e', caps([0, 0.27, 0], [0.025, 0.43, 0.01], 0.013, 0.018), [-0.05, 0.22, -0.05], [0.07, 0.48, 0.06], 0.012)
+  add('fruit', '#5b8a3a', turnedBy(ell([0.11, 0.41, 0.01], [0.095, 0.014, 0.05]), [0, 0.4, 0.32], [0.02, 0.4, 0]), [-0.03, 0.34, -0.1], [0.24, 0.52, 0.12], 0.012)
+  // A fish: a slim body, a forked tail, fins, a pale belly and gills.
+  const slim = (x, y, z) => Math.max(z - 0.296, whole(x, y, z)), whole = (x, y, z) => { const t = (z + 0.3) / 0.62, k = t <= 0 || t >= 1 ? 0.02 : Math.sin(Math.PI * t ** 0.72) ** (t > 0.4 ? 0.55 : 0.85); return t < -0.1 || t > 1.1 ? Math.hypot(x, y - 0.17, z - (t < 0 ? -0.3 : 0.32)) : (Math.hypot(x / (0.085 * k + 0.005), (y - 0.17) / (0.125 * k + 0.007)) - 1) * (0.06 * k + 0.014) }
+  const tail = cut(0.015, (x, y, z) => { const d = -0.27 - z, h = 0.03 + d * 0.72; return Math.max(Math.abs(x) - 0.013, Math.abs(y - 0.17) - h, -d, d - 0.2) }, (_x, y, z) => -0.4 - z - Math.abs(y - 0.17) * 0.7)
+  add('fish', '#7fb6c9', slim, [-0.13, 0, -0.36], [0.13, 0.34, 0.37], 0.016, 0.0009)
+  add('fish', '#a9d3de', patch(slim, (x, y, z) => y - 0.135 - 0.012 * Math.sin(z * 9)), [-0.13, 0, -0.36], [0.13, 0.34, 0.37], 0.016)
+  add('fish', '#5f97ab', blend(0.012, tail, (x, y, z) => Math.max(Math.abs(x) - 0.011, Math.hypot((z + 0.0) / 0.15, (y - 0.27) / 0.09) - 1 > 0 ? 0.05 : -0.05, 0.25 - y), mirror(turnedBy(ell([0.1, 0.11, 0.07], [0.012, 0.035, 0.075]), [0.4, -0.45, 0], [0.09, 0.12, 0.11]))), [-0.17, -0.03, -0.5], [0.17, 0.4, 0.2], 0.013)
+  add('fish', '#ffffff', mirror(ell([0.052, 0.195, 0.2], [0.018, 0.028, 0.028])), [-0.09, 0.15, 0.15], [0.09, 0.24, 0.25], 0.009)
+  add('fish', '#1d1712', mirror(ell([0.064, 0.196, 0.205], [0.012, 0.016, 0.016])), [-0.09, 0.16, 0.17], [0.09, 0.23, 0.24], 0.007)
+  // A gas horn: a can with rolled rims, a valve, and a trumpet with a wide open mouth.
+  const can = blend(0.03, (x, y, z) => Math.max(Math.hypot(x, z) - 0.19, Math.abs(y - 0.32) - 0.27), ell([0, 0.58, 0], [0.18, 0.09, 0.18]))
+  add('air', '#d8492f', can, [-0.23, 0, -0.23], [0.23, 0.72, 0.23], 0.024, 0.0012)
+  add('air', '#f7f3e8', patch(can, (x, y) => Math.abs(y - 0.33 - 0.03 * Math.sin(Math.atan2(x, 1) * 5)) - 0.075), [-0.23, 0.2, -0.23], [0.23, 0.48, 0.23], 0.024)
+  add('air', '#d9d4c8', (x, y, z) => Math.min(hoop(0.05, 0.188, 0.018)(x, y, z), hoop(0.585, 0.183, 0.016)(x, y, z)), [-0.23, 0.01, -0.23], [0.23, 0.63, 0.23], 0.017)
+  add('air', '#2b2624', blend(0.02, caps([0, 0.62, 0], [0, 0.8, 0], 0.075, 0.06), rbox([0, 0.8, -0.06], [0.05, 0.028, 0.1], 0.02)), [-0.1, 0.52, -0.2], [0.1, 0.9, 0.1], 0.018)
+  const flare = (z) => 0.05 + 0.19 * Math.max(0, Math.min(1, (z - 0.02) / 0.52)) ** 2.1
+  add('air', '#f6d36b', (x, y, z) => { const r = Math.hypot(x, y - 0.88), w = flare(z); return Math.max((r - w) * 0.75, -0.05 - z, z - 0.54, Math.min((w - 0.036 - r) * 0.75, z - 0.2)) }, [-0.29, 0.6, -0.08], [0.29, 1.17, 0.58], 0.016, 0.0009)
+  // The decoy: a blow-up zebra on a red foot.
+  const horse = blend(0.13, ell([0, 1.22, -0.02], [0.41, 0.42, 0.72]), caps([0, 1.35, 0.48], [0, 2.12, 0.82], 0.28, 0.19), caps([0, 2.16, 0.86], [0, 2.03, 1.24], 0.2, 0.145), mirror(caps([0.24, 1.0, 0.42], [0.25, 0.32, 0.44], 0.17, 0.135)), mirror(caps([0.24, 1.0, -0.46], [0.25, 0.32, -0.48], 0.18, 0.135))), body = [[-0.55, 0.15, -0.9], [0.55, 2.5, 1.5]]
+  const bands = (x, y, z) => { const up = Math.max(0, Math.min(1, (y - 1.4) / 0.25)) * Math.max(0, Math.min(1, (z - 0.3) / 0.2)), low = y < 0.85, v = low ? y * 1.0 : (z + 0.05 * Math.sin(y * 5)) * (1 - up) + y * up; return z > 1.06 && y > 1.7 ? 1 : Math.abs(((v + 9) / 0.24) % 1 - 0.5) * 0.24 - 0.052 }
+  add('zebra', '#d8492f', rbox([0, 0.12, 0], [0.5, 0.12, 0.72], 0.11), [-0.55, -0.03, -0.78], [0.55, 0.28, 0.78], 0.06, 0.003)
+  add('zebra', '#f4f1e8', horse, ...body, 0.05, 0.003)
+  add('zebra', '#2a2523', patch(horse, (x, y, z) => Math.min(bands(x, y, z), 1.2 - z)), ...body, 0.05)
+  add('zebra', '#1d1712', (x, y, z) => Math.min(mirror(ell([0.165, 2.22, 1.0], [0.035, 0.05, 0.05]))(x, y, z), caps([0, 1.75, 0.42], [0, 2.38, 0.74], 0.05, 0.065)(x, y, z), caps([0, 1.42, -0.7], [0, 0.95, -0.9], 0.035, 0.07)(x, y, z)), [-0.24, 0.84, -1.0], [0.24, 2.5, 1.1], 0.034)
+  add('zebra', '#fffaf0', mirror(turnedBy(ell([0.12, 2.42, 0.8], [0.055, 0.13, 0.05]), [0, 0, -0.25], [0.12, 2.32, 0.8])), [-0.26, 2.24, 0.7], [0.26, 2.6, 0.92], 0.03)
+  // Running shoes: a sole that lifts at the toe, a low upper with an open collar, a side stripe, laces.
+  const pair = (f) => (x, y, z) => f(Math.abs(x) - 0.22, y, z)
+  const foot = (z) => 0.1 + 0.032 * Math.sin((z + 0.2) * 3.6), lift = (z) => Math.max(0, z - 0.2) ** 2 * 0.5
+  const plan = (x, z, w) => { const d = Math.hypot(Math.max(0, Math.abs(z) - 0.31), 0); return Math.hypot(Math.max(0, Math.abs(x) - foot(z) * w + 0.09), d) - 0.09 }
+  const sole = (x, y, z) => { const h = Math.abs(y - 0.06 - lift(z)) - 0.05; return Math.hypot(Math.max(plan(x, z, 1.12) + 0.03, 0), Math.max(h + 0.03, 0)) - 0.03 }
+  const hollow = (f) => (x, y, z) => -f(x, y, z)
+  const mouth = ell([0, 0.5, -0.17], [0.078, 0.2, 0.15])
+  const upper = cut(0.03, blend(0.09, (x, y, z) => { const top = 0.33 - Math.max(0, z + 0.08) * 0.44, q = y - lift(z); return Math.hypot(Math.max(plan(x, z, 1) + 0.09, 0), Math.max(Math.abs(q - top / 2 - 0.03) - top / 2 + 0.06, 0)) - 0.09 }, caps([0, 0.24, -0.24], [0, 0.37, -0.27], 0.115, 0.1)), hollow(mouth))
+  const shoe = pair(upper), both = [[-0.4, -0.02, -0.46], [0.4, 0.56, 0.5]]
+  add('shoes', '#ffffff', pair(sole), ...both, 0.022, 0.0012)
+  add('shoes', '#3f7bb8', shoe, ...both, 0.02, 0.001)
+  add('shoes', '#f6d36b', patch(shoe, (_x, h, q) => Math.max(Math.min(Math.abs(q + 0.03 - (h - 0.2) * 0.7), Math.abs(q + 0.13 - (h - 0.2) * 0.7)) - 0.024, 0.13 - h, h - 0.29)), ...both, 0.02)
+  add('shoes', '#23436b', patch(shoe, pair(grow(mouth, 0.012))), ...both, 0.02)
+  add('shoes', '#fffaf0', pair((x, y, z) => Math.min(...[0, 1, 2, 3].map((i) => { const q = 0.0 + i * 0.062, h = 0.39 - i * 0.026; return caps([-0.055, h - 0.008, q], [0.055, h - 0.008, q], 0.012, 0.012)(x, y, z) }))), ...both, 0.014)
+  return out
+}
+const colours = (...hexes) => Object.fromEntries(hexes.map((hex) => [hex.includes(' ') ? hex : 'body ' + hex, paint(...[1, 3, 5].map((i) => parseInt(hex.slice(-7).slice(i, i + 2), 16) / 255))]))
 
 const models = {
   'court/amber-shuttle': [() => shuttle(1, 'amber', 'amber shade', 'dark collar', 'ivory', 'inner feathers'), 5200, { amber: paint(0.88, 0.376, 0.07), 'amber shade': paint(0.485, 0.119, 0.03), 'dark collar': paint(0.044, 0.024, 0.04), ivory: paint(1, 0.904, 0.73), 'inner feathers': paint(0.337, 0.376, 0.474) }],
@@ -169,6 +220,7 @@ const models = {
   'safari/jeep': [jeep, 9000, colours('#e0a23c', '#f6efdc', '#2b2624', '#6b4a33', '#ffe9bf', '#2f5d3a', '#3a332d')],
   'safari/buggy': [buggy, 9000, colours('#d8492f', '#2b2624', '#f6d36b', '#5a534d', '#ffe9bf', '#3a332d', '#b9b2a6', '#fff3c4')],
   'safari/truck': [truck, 9000, colours('#f4f1e8', '#2b2624', '#23323a', '#2a2523', '#5a534d', '#fff3c4')],
+  'safari/goods': [goods, 9000, colours(...new Set(goods().map(({ material }) => material)))],
   'safari/volt': [volt, 9000, colours('#3fa7a0', '#dff3ef', '#23323a', '#f6d36b', '#c98a4a', '#ffe25e')],
 }
 for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(models)) {

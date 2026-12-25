@@ -169,8 +169,8 @@ function stall() {
 const seat = () => [[{ name: 'forma_mesh', surfaces: [
   cloth('seat coral', (u, v) => { const x = (u - 0.5) * 0.33 * (1 - 0.1 * (v * 2 - 1) ** 4), t = v * 2; const bowl = -0.018 * Math.cos((u - 0.5) * Math.PI)
     if (t < 1) return [x, 0.05 + bowl - Math.max(0, 0.18 - t) ** 2 * 0.9, 0.195 - t * 0.29]
-    const a = Math.min(1, (t - 1) / 0.4) * Math.PI / 2, up = Math.max(0, t - 1.4) / 0.6; return [x, 0.05 + bowl * Math.cos(a) + 0.05 * (1 - Math.cos(a)) + up * 0.17, -0.095 - Math.sin(a) * 0.05 - up * 0.045 - bowl * Math.sin(a) * -1] }, 8, 18, 0.028),
-  on('seat coral', loftData([[0, -0.07, 0.02, 0.095, 0.075], [0, 0.02, 0.02, 0.06, 0.06]], { sides: 12, square: 3, ends: 0.1 }))] }], { 'seat coral': paint([0.72, 0.2, 0.13], 0.84) }]
+    const a = Math.min(1, (t - 1) / 0.4) * Math.PI / 2, up = Math.max(0, t - 1.4) / 0.6; return [x, 0.05 + bowl * Math.cos(a) + 0.05 * (1 - Math.cos(a)) + up * 0.17, -0.095 - Math.sin(a) * 0.05 - up * 0.045 - bowl * Math.sin(a) * -1] }, 5, 9, 0.028),
+  on('seat coral', loftData([[0, -0.07, 0.02, 0.095, 0.075], [0, 0.02, 0.02, 0.06, 0.06]], { sides: 8, square: 3, ends: 0 }))] }], { 'seat coral': paint([0.72, 0.2, 0.13], 0.84) }]
 const planter = () => [[{ name: 'forma_mesh', surfaces: [on('terracotta', loftData([[0, 0.03, 0, 0.4], [0, 0.2, 0, 0.44], [0, 0.41, 0, 0.47]], { sides: 32, square: 5, ends: [0.08, 0], smooth: 2 })), pipe('terracotta', circle(32, (a) => { const c = Math.cos(a), s = Math.sin(a), k = (Math.abs(c) ** 5 + Math.abs(s) ** 5) ** (-1 / 5); return [c * k * 0.44, s * k * 0.44, 0] }), 0.06, { closed: true, deep: 0.06 })]
   .map((s, i) => i ? { ...s, positions: s.positions.map((_, j, l) => j % 3 === 0 ? l[j] : j % 3 === 1 ? l[j + 1] + 0.405 : -l[j - 1]), normals: s.normals.map((_, j, l) => j % 3 === 0 ? l[j] : j % 3 === 1 ? l[j + 1] : -l[j - 1]) } : s) }], { terracotta: paint([0.35, 0.17, 0.1], 0.88) }]
 const post = () => [[{ name: 'forma_mesh', surfaces: [on('square powder coat', turnedData([[0, 0], [0.13, 0], [0.14, 0.012], [0.137, 0.034], [0.1, 0.05], [0.066, 0.062], [0.06, 0.1], [0.0415, 0.115], [0.0395, 0.13], [0.0385, 1.5], [0.034, 1.545], [0.018, 1.56], [0, 1.56]], 24))] }], { 'square powder coat': paint([0.052, 0.146, 0.148], 0.87) }]
@@ -203,7 +203,7 @@ const counter = (name) => () => { const list = solids(name); return [[{ name: 'f
 const models = {
   ...Object.fromEntries(Object.entries(rackets).map(([file, [face, look, materials]]) => [file, () => [[{ name: 'forma_mesh', surfaces: racket(look) }, { name: 'face', at: face, surfaces: [] }], materials]])),
   'club/soft/wooden-court-ship': ship, 'club/soft/juice-stand': stall, 'court/soft/spectator-seat': seat, 'club/soft/club-planter': planter, 'court/soft/gear-post': post, 'club/soft/bike-rack': bikes, 'court/soft/stadium-floodlight': flood, 'club/soft/zinnia-sling': sling, 'concert/soft/stage': stage,
-  'club/soft/string-counter': counter('club/forma/string-counter.forma'), 'club/soft/string-machine': counter('club/forma/string-machine.forma'), 'court/soft/umpire-chair': counter('court/forma/umpire-chair.forma'), 'court/soft/line-judge-chair': counter('court/forma/line-judge-chair.forma'), 'court/soft/net-post': counter('court/forma/net-post.forma'), 'club/soft/singles-gate': counter('club/forma/singles-gate.forma'),
+  'club/soft/string-counter': counter('club/forma/string-counter.forma'), 'club/soft/string-machine': counter('club/forma/string-machine.forma'), 'club/soft/singles-gate': counter('club/forma/singles-gate.forma'),
 }
 const wanted = process.argv.slice(2)
 for (const [file, make] of Object.entries(models)) if (!wanted.length || wanted.some((w) => file.endsWith(w))) pack(`${file}.glb`, ...make(), 'scripts/soft/kit.mjs')

@@ -427,11 +427,14 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   const ready = Promise.all([loadStage(), loadSinger()]).then(([stage, voice]) => ({ stage, singer: voice }))
   function update(now: number, x: number, z: number, isReduced: boolean) {
     if (!enabled || disposed) return false
+    // From across the city a listener is a dozen pixels tall behind the houses.
+    const far = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z)
+    audienceRoot.setEnabled(far < 80)
     if (x < concertStageReach.x0 || x > concertStageReach.x1 || z < concertStageReach.z0 || z > concertStageReach.z1) return false
     reduced = isReduced
     // Up at the stage the show keeps full energy even when the audio is idle or
     // muted; 'idle' only calms a distant stage down.
-    const near = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) <= concertStageShowRadius
+    const near = far <= concertStageShowRadius
     applyConcertPose(singer, leds, beams, audienceParts, fireworks, now, mode === 'idle' && near ? 'show' : mode, reduced)
     return true
   }

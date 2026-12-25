@@ -36,9 +36,10 @@ import { leafClumpData } from './softShapes'
 import { armPieces, hairStyleAt, headHeight, headPieces, legPieces, movedPieces, personPieces, shoulder, shade, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
 import * as items from './itemShapes'
 import * as street from './cityShapes'
+import { pile, railing } from './clubShapes'
 import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
 import { move } from './itemShapes'
-import { loftData, placed, ringData, roundBlockData, roundKind } from './roundShapes'
+import { loftData, placed, ringData, roundBlockData, roundKind, turnedData } from './roundShapes'
 import type { RaceSound } from './audio'
 import type { Appearance } from './characterAppearance'
 import {
@@ -478,7 +479,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (const z of [pierDeck.z0 + 0.3, pierDeck.z1 - 0.3]) put([items.spun('#5d4029', [[0, 0], [0.11, 0], [0.1, 1.2], [0.07, 1.26], [0, 1.27]])], x, -0.85, z)
     }
     for (const rail of pierRails) {
-      block('#8a5a3b', (rail.x0 + rail.x1) / 2, 0.5, (rail.z0 + rail.z1) / 2, rail.x1 - rail.x0, 0.08, 0.12)
+      put([items.bar('#8a5a3b', [[(rail.x0 - rail.x1) / 2, 0.5, 0, 0.055, 0.042], [0, 0.49, 0, 0.055, 0.042], [(rail.x1 - rail.x0) / 2, 0.5, 0, 0.055, 0.042]], { sides: 10 })], (rail.x0 + rail.x1) / 2, 0, (rail.z0 + rail.z1) / 2)
     }
     put(items.rowBoat(1.8, 4.2, 0.62, '#d3a166', '#8a5a3b', '#b78351'), -175, -0.12, 45.5, Math.PI / 2)
     put([items.bar('#6d6a63', [[0, 0, 0, 0.07], [0, 1.9, 0, 0.05]]), items.bar('#fff8e8', [[0.06, 0.55, 0, 0.02, 0.02], [0.42, 0.62, 0.05, 0.42, 0.03], [0.3, 1.2, 0.07, 0.27, 0.03], [0.08, 1.8, 0, 0.03, 0.02]], { sides: 12, ends: 0.1 })], -175, 0.1, 45.5)
@@ -493,7 +494,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cx = (rect.x0 + rect.x1) / 2
       const cz = (rect.z0 + rect.z1) / 2
       put(street.cottage(5, 4.5, plaster[index % plaster.length]), cx, 0, cz)
-      put(street.mailbox(), cx + 2.6, 0, cz - 2.6)
+      put(street.mailbox(), cx - 2.6, 0, cz - 2.6)
     }
     person(-116.2, 39.4, '#d9a27c', '#4b5f7d', Math.PI)
     person(-123.4, 39.4, '#e6c08b', '#3c4148', Math.PI)
@@ -663,15 +664,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       block(Math.round(x * 10) % 2 ? deckColors.light : deckColors.dark, x, 0.057, bridgeZ, 0.28, 0.01, bridgeWidth - 0.2)
     }
     for (const z of [cityBridge.z0 + 0.1, cityBridge.z1 - 0.1]) {
-      block(railMetal, spanX, 1.02, z, spanW, 0.1, 0.11)
-      block(railMetal, spanX, 0.5, z, spanW, 0.09, 0.09)
-      for (let x = spanX0 + 0.5; x <= spanX1 - 0.3; x += 1.35) {
-        block(railMetal, x, 0.55, z, 0.1, 1.0, 0.1)
-      }
+      put(railing(spanW, railMetal), spanX, 0.05, z)
     }
     for (let x = spanX0 + 1.6; x < spanX1; x += 4.2) {
       for (const z of [cityBridge.z0 + 0.35, cityBridge.z1 - 0.35]) {
-        block(deckColors.post, x, -0.52, z, 0.3, 1.25, 0.3)
+        put(pile(deckColors.post, 1.15, 0.15), x, 0.05, z)
       }
     }
   }
@@ -1129,9 +1126,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (const side of [-startBeaconOffset, startBeaconOffset]) {
         const x = at.x + perp.x * side
         const z = at.z + perp.z * side
-        geometry.box(`gp ${name} base`, x, at.y + 0.11, z, 0.46, 0.22, 0.46, dark)
-        geometry.box(`gp ${name} post`, x, at.y + 0.55, z, 0.18, 0.7, 0.18, dark)
-        lit.push(geometry.box(`gp ${name} band`, x, at.y + 0.55, z, 0.24, 0.16, 0.24, glow))
+        geometry.shaped(`gp ${name} post`, x, at.y, z, turnedData([[0, 0], [0.24, 0], [0.24, 0.12], [0.2, 0.2], [0.1, 0.26], [0.085, 0.84], [0.13, 0.9], [0, 0.92]], 18), dark)
+        lit.push(geometry.shaped(`gp ${name} band`, x, at.y, z, turnedData([[0.09, 0.47], [0.118, 0.49], [0.118, 0.61], [0.09, 0.63]], 18), glow))
         lit.push(geometry.ball(`gp ${name} lamp`, x, at.y + 1.06, z, 0.36, 0.36, 0.36, glow, 8))
       }
       raceLights.push(...lit)
@@ -1359,6 +1355,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // from the player's chair when it passes (updateUnderwaterFx).
     const makeFish = (hex: string) => {
       const node = new TransformNode('uw fish', scene)
+      node.setEnabled(false)
       sea(move(items.fishBody(hex), 0, 0, 0, 0, 1.15), node, 'uw fish body')
       const tail = sea(move(items.fishTail(shade(hex, 0.8)), 0, 0, 0, 0, 1.15), node, 'uw fish tail')
       tail.position.z = -0.4
@@ -2025,7 +2022,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const b = cityProps.busStop
     const x = (b.x0 + b.x1) / 2
     const z = (b.z0 + b.z1) / 2
-    put(street.busShelter(teal), x, 0, (b.z0 + b.z1) / 2 + 0.12)
+    put(street.busShelter(teal), x + 0.25, 0, (b.z0 + b.z1) / 2 + 0.12)
   }
   // Parked scooter by the shops.
   {
@@ -2230,19 +2227,19 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       shoulder.parent = torso
       shoulder.position.set(side * 0.285, 0.32, 0)
       shoulders.push(shoulder)
-      const cap = geometry.box('racer shoulder cap', -side * 0.03, 0.01, 0, 0.11, 0.11, 0.12, racerMat(look.jersey, 0.2))
+      const cap = geometry.ball('racer shoulder cap', -side * 0.02, 0, 0, 0.145, 0.135, 0.145, racerMat(look.jersey, 0.2), 12)
       cap.parent = shoulder
-      const upper = geometry.box('racer upper arm', 0, -0.115, 0, 0.095, 0.23, 0.105, racerMat(look.jersey, 0.2))
+      const upper = geometry.shaped('racer upper arm', 0, 0, 0, loftData([[0, 0.01, 0, 0.066], [0, -0.1, 0, 0.056], [0, -0.21, 0, 0.056], [0, -0.225, 0, 0.05]], { sides: 12 }), racerMat(look.jersey, 0.2))
       upper.parent = shoulder
       sleeveMeshes.push(cap, upper)
       const elbow = new TransformNode('elbow', scene)
       elbow.parent = shoulder
       elbow.position.y = -0.23
       elbows.push(elbow)
-      const fore = geometry.box('racer forearm', 0, -0.11, 0, 0.08, 0.22, 0.085, racerMat(look.skin))
+      const fore = geometry.shaped('racer forearm', 0, 0, 0, loftData([[0, 0.02, 0, 0.044], [0, -0.06, 0, 0.045], [0, -0.19, 0, 0.034]], { sides: 11 }), racerMat(look.skin))
       fore.parent = elbow
       skinMeshes.push(fore)
-      const glove = geometry.box('racer glove', 0, -0.22, 0, 0.095, 0.085, 0.095, gloveMat)
+      const glove = geometry.shaped('racer glove', 0, 0, 0, loftData([[0, -0.165, 0, 0.047], [0, -0.195, 0, 0.041], [0, -0.23, 0.004, 0.05, 0.046], [0, -0.275, 0.012, 0.036, 0.03]], { sides: 12, smooth: 3 }), gloveMat)
       glove.parent = elbow
     }
 
@@ -2319,10 +2316,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       wBase.material = ghostMat
       wBase.setEnabled(true)
     }
-    const gBody = geometry.box('ghost body', 0, 0.78, 0.04, 0.38, 0.4, 0.24, ghostMat)
+    const gBody = geometry.shaped('ghost body', 0, 0.78, 0.04, loftData([[0, -0.21, 0, 0.15, 0.11], [0, 0, 0, 0.16, 0.115], [0, 0.14, 0, 0.19, 0.115], [0, 0.21, 0, 0.09, 0.08]], { sides: 16, smooth: 3 }), ghostMat)
     gBody.parent = ghostRoot
     gBody.isPickable = false
-    const gHead = geometry.soft('ghost head', 0, 1.15, 0.06, 0.28, 0.28, 0.26, ghostMat)
+    const gHead = geometry.ball('ghost head', 0, 1.15, 0.06, 0.29, 0.31, 0.29, ghostMat, 14)
     gHead.parent = ghostRoot
     gHead.isPickable = false
   }
@@ -2644,7 +2641,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const splashMat = paint('uw splash', '#dff4ff', 0.35)
     for (let i = 0; i < 26; i++) {
-      const mesh = geometry.box('uw splash drop', 0, -50, 0, 0.13, 0.13, 0.13, splashMat)
+      const mesh = geometry.ball('uw splash drop', 0, -50, 0, 0.14, 0.14, 0.14, splashMat, 6)
       mesh.isPickable = false
       mesh.setEnabled(false)
       splashes.push({ mesh, vel: new Vector3(), life: 0, maxLife: 1 })
@@ -2704,7 +2701,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const raceFxMat = paint('race fx', '#ffffff', 0)
   raceFxMat.disableLighting = true
   raceFxMat.emissiveColor.copyFromFloats(1, 1, 1)
-  const raceFxPool = geometry.box('race fx pool', 0, 0, 0, 1, 1, 1, raceFxMat)
+  const raceFxPool = geometry.ball('race fx pool', 0, 0, 0, 1.15, 1.15, 1.15, raceFxMat, 6)
   raceFxPool.isPickable = false
   raceFxPool.alwaysSelectAsActiveMesh = true
   raceFxPool.thinInstanceSetBuffer('matrix', raceFxMatrices, 16, false)
@@ -3753,7 +3750,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     const fishBudget = uwQuality === 0 ? uwFish.length : uwQuality === 1 ? 16 : uwQuality === 2 ? 8 : 0
     uwFish.forEach((fish, i) => {
-      const enabled = i < fishBudget
+      const enabled = i < fishBudget && Math.hypot(fish.cx - playerPose.x, fish.cz - playerPose.z) < 45
       fish.node.setEnabled(enabled)
       if (!enabled) return
       const angle = t * fish.speed + fish.phase

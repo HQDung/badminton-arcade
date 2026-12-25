@@ -48,6 +48,11 @@ out  = pow(tone, 1 / 2.2)
 | People in the city | `personPieces`, `headPieces`, `armPieces`, `legPieces`, `torsoPieces`; seated crowd: `fanPieces` | `src/peopleShapes.ts` |
 | Everyday items | an existing item first, else a new function made of `spun`, `bar`, `pebble`, `plate` | `src/itemShapes.ts` |
 | Trees, boats, birds, roofs, bikes | the same, plus `sheetData` for sails, leaves, wings and tiles | `src/sceneryShapes.ts` |
+| The player's clothes and hair | body parts, and details laid on the body's own surface | `src/playerShapes.ts` |
+| Streets, shops, parks | fences, benches, planters, cottages, bicycles | `src/cityShapes.ts` |
+| Plaza, wharf, village | carts, railings, lanterns, piles, village houses | `src/clubShapes.ts` |
+| Safari | 23 plants and rocks, gate, booth, lookout, rails, wheels | `src/safariShapes.ts` |
+| Vehicles | body, cabin, glass and lamps from distance fields; wheel arches cut out of the body | `scripts/soft/things.mjs` |
 | The primitives | `turnedData`, `loftData`, `eggData`, `ringData`, `rodData`, `drumData`, `placed` | `src/roundShapes.ts` |
 | Building parts, kerbs, slabs | `geometry.box`, which eases its edges; `geometry.prop` picks a rod or a drum when it fits | `src/geometry.ts` |
 | Animals, characters, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `people.mjs`, `dock.mjs` |
@@ -62,6 +67,8 @@ Choose by the shape of the real thing:
 - **Full** (fruit, head, stone, leaf mass): `pebble` / `eggData`; overlap several for a crown.
 - **Thin** (sail, wing, awning, petal, roof tile): `sheetData` with a real curve and a little thickness.
 - **Alive** (animal, person): one continuous skin. Do not leave seams between head, neck and body.
+- **Worn or printed** (stripe, badge, pocket, zip, window of a car): laid on the body's own surface, never a flat plate beside it.
+  In code take the body's rings and lift the detail `0.004` off them; in `scripts/soft` cut it from the body's field with `patch`.
 - **Built** (counter, step, wall): a box with eased edges is right, and its posts, rails and handles are round.
 
 Example, a new item in its real shape:
@@ -103,6 +110,16 @@ node scripts/soft/animals.mjs
 - One item is one mesh; the same item many times is thin instances; still scenery is merged into its batch.
 - Moving parts are marked inside the mesh (the `uv2.y` flutter value of wings and flowers) instead of being separate meshes.
 - Sides follow size: `sidesFor(radius)` gives 6 to 24. Do not raise them for things seen from far away.
+- Scenery is built inside `forTheWorld(() => ...)` (`src/roundShapes.ts`): it limits the sides of every shape by its radius
+  (4 below 2 cm, 6 below 4.5 cm, 8 below 9 cm, 10 below 20 cm, 14 below 45 cm). Characters and things held in the hand are built outside it.
+- A big merged scene goes through `cutIntoCells(mesh)` (`src/meshCells.ts`): the camera then skips the cells behind it, and pieces
+  under 12 cm past 18 m, under 35 cm past 38 m and under 1 m past 95 m. Lay the pieces one after another, as `geometry.item` and the batches do.
+- Crowds, sea life and other far groups are switched off when the walker is too far to make them out.
+- A wood of hundreds of plants has two forms: the whole plant within 32 m, and `forTheWorld(make, true)` beyond it, a stand-in with
+  the same outline and colours and about a third of the triangles (`src/safariStage.ts`).
+- A mesh made without a parent is not hidden with its group. Switch it off where it is made, and look at the list of drawn meshes
+  from a place far away: nothing of a far area may be in it.
+- A thing repeated by the hundred (seat, flower, tuft, tile) stays under about 250 triangles.
 - Starting points, not measured limits: a hand-sized item up to 1,500 triangles, a character up to 20,000, a landmark up to 35,000.
 - A claim about speed needs a frame time from a real device, before and after.
 
@@ -117,6 +134,10 @@ node scripts/soft/animals.mjs
 7. Run `npm test`, `npm run build` and `git diff --check`.
 8. Report what was not checked and what is still in the old style.
 
+Pictures made from models (album, shop, map) are part of the model: change the model, take its picture again.
+The safari's are taken by `scripts/model-pictures/index.html`.
+A new tail, trunk, wheel or other loose part is checked where the game puts it, not only in its own file.
+
 ## 8. Mistakes already made here
 
 | Mistake | Do this instead |
@@ -127,4 +148,10 @@ node scripts/soft/animals.mjs
 | Replaced a prop that was already good | Compare first and keep the better one |
 | A flat disc lay exactly on a wall and flickered | Lift it at least `0.03` off the surface |
 | Fell back on a box because the item was small | Small things are seen close up too |
+| A detail hung in the air or cut through a sleeve | Lay it on the body's own surface (section 3) |
+| The whole world was drawn in every frame, 2.4 million triangles | `forTheWorld`, `cutIntoCells`, and count again after adding scenery |
+| The safari's plants were drawn while the player stood in town, 5 million triangles | Switch far things off where they are made, and count from every area |
+| The peacock's tail stood 12 m beside the bird | Test that every loose part lies at its own origin |
+| Models were smooth, their pictures in the menus still blocks | Retake the pictures in the same change |
+| Merging parts failed because only some had colours or `uv2` | Merge like with like: `geometry.item` with tinted blocks, `geometry.surface` or `shaped` with plain boxes |
 | Reported "all done" from a few captures | Count the items and look at each one |

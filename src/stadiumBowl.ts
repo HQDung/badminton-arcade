@@ -1,6 +1,4 @@
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
-import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
@@ -10,6 +8,7 @@ import type { CourtArchitecture } from './courtArchitecture'
 import { color, vector, type makeGeometry } from './geometry'
 import { move } from './itemShapes'
 import { fanPieces } from './peopleShapes'
+import { loftData } from './roundShapes'
 import { floodlightAnchors, stadiumArchBase, stadiumArchScale, stadiumDoorHalf, stadiumFront, stadiumWalls } from './stadiumLayout'
 
 export function tintMesh(mesh: Mesh, hex: string) {
@@ -20,7 +19,7 @@ export function tintMesh(mesh: Mesh, hex: string) {
   return mesh
 }
 
-export function makeStadiumBowl(scene: Scene, { paint, box, figure }: ReturnType<typeof makeGeometry>,
+export function makeStadiumBowl(scene: Scene, { paint, box, figure, surface }: ReturnType<typeof makeGeometry>,
   architecture: CourtArchitecture, withCrowd: boolean) {
   const existing = new Set(scene.meshes)
   const tread = paint('terrace risers', '#dadad4')
@@ -30,17 +29,7 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure }: ReturnType
   const aisleEdge = paint('arena stair nosing', '#efe9d8', 0.08)
   const upperSeats = [paint('arena coral seating', '#b98173', 0.08), paint('arena terracotta seating', '#a37165', 0.08)]
   const portalStone = paint('stadium portal recess', '#b7b6ae')
-  const outerShell = paint('stadium lower wall', '#dadad4')
-  const pixels = new DynamicTexture('stadium limestone pixels', 16, scene, true, Texture.NEAREST_NEAREST_MIPLINEAR)
-  const ctx = pixels.getContext()
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(0, 0, 16, 16)
-  for (let i = 0; i < 17; i++) {
-    ctx.fillStyle = i % 5 ? '#f0efe9' : '#e3e1da'
-    ctx.fillRect((i * 7) % 16, (i * 11) % 16, 2 + i % 3, i % 2 + 1)
-  }
-  pixels.update()
-  outerShell.diffuseTexture = pixels
+  const outerShell = paint('stadium lower wall', '#d3d2ca')
   const crowdPalette = ['#63869c', '#bb995e', '#69957c', '#b77b86', '#c7c0b3', '#8b80a7']
   const crowdMaterial = paint('crowd', '#ffffff', 0.05)
   const crowdHair = ['#3a2a22', '#241d1f', '#6b4630', '#8a6a48', '#59504c']
@@ -56,12 +45,15 @@ export function makeStadiumBowl(scene: Scene, { paint, box, figure }: ReturnType
 
   function galleryRow(x: number, z: number, top: number, width: number, rotation: number, material: typeof tread) {
     terrace('upper terrace', x, z, width, top, 0.76, rotation)
-    const back = box('upper gallery seat backs', x - Math.sin(rotation) * 0.25, top + 0.14,
-      z - Math.cos(rotation) * 0.25, width - 0.12, 0.23, 0.075, material)
-    const pan = box('upper gallery seat pans', x, top + 0.04, z, width - 0.12, 0.08, 0.47, material)
-    back.rotation.y = pan.rotation.y = rotation
-    if (!withCrowd) return
+    // One moulded chair for every place in the row: a dished pan and a round-shouldered back.
     const seats = Math.floor(width / 0.41)
+    const row = surface('upper gallery seats', Array.from({ length: seats }, (_, i) => {
+      const along = (i - (seats - 1) / 2) * 0.41
+      return loftData([[along, 0.05, 0.21, 0.17, 0.03], [along, 0.045, -0.15, 0.18, 0.034], [along, 0.13, -0.24, 0.18, 0.034], [along, 0.27, -0.28, 0.13, 0.024]], { sides: 8, square: 3, smooth: 1, ends: 0 })
+    }), material)
+    row.position.set(x, top, z)
+    row.rotation.y = rotation
+    if (!withCrowd) return
     for (let seat = 0; seat < seats; seat++) {
       const variant = ((Math.round(Math.abs(x * 73 + z * 37)) + seat * 17) * 29) % 19
       if (variant < 7) continue

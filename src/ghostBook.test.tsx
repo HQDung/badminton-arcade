@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
+import { existsSync } from 'node:fs'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ghostArt } from './cemeteryGhostArt'
 import { ghostIds } from './cemeteryGhosts'
-import { GhostBook } from './GhostBook'
+import { spiritIds } from './cemeterySpirits'
+import { GhostBook, ghostPictures } from './GhostBook'
 import { copyFor } from './i18n'
 
 ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -15,7 +16,10 @@ describe('ghost book', () => {
   afterEach(() => act(() => root.unmount()))
 
   it('draws every ghost and tells how to meet the ones not yet met', async () => {
-    for (const id of ghostIds) expect(ghostArt(id)).toContain('<rect')
+    for (const id of [...ghostIds, ...spiritIds]) {
+      expect(existsSync(`src/assets/cemetery/book/${id}.webp`), id).toBe(true)
+      expect(ghostPictures[id]).toContain(`${id}.webp`)
+    }
     const text = copyFor.en
     await act(async () => { root.render(<GhostBook met={['dinh']} open onOpen={vi.fn()} text={text} />) })
     const cell = (id: string) => container.querySelector<HTMLButtonElement>(`[data-ghost="${id}"]`)!

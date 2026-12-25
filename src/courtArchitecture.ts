@@ -4,6 +4,7 @@ import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder'
 import type { Scene } from '@babylonjs/core/scene'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { color, vector, type makeGeometry } from './geometry'
+import { turnedData } from './roundShapes'
 import { baseline, singlesSideline } from './rally'
 import type { StaticPlacement } from './staticPlacement'
 
@@ -123,7 +124,7 @@ export function makeCourtArchitecture({ box, paint }: ReturnType<typeof makeGeom
 export type CourtArchitecture = ReturnType<typeof makeCourtArchitecture>
 export type CourtModule = ReturnType<CourtArchitecture['finish']>[number]
 
-export function makeCourtSurface(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
+export function makeCourtSurface(scene: Scene, { box, shaped, paint }: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
   const line = paint('chalk', '#f7fff9', 0.2)
   const metal = paint('metal', '#172c36')
   const lime = paint('net post cap', '#c9fa56', 0.27)
@@ -148,10 +149,9 @@ export function makeCourtSurface(scene: Scene, { box, paint }: ReturnType<typeof
 
   return [-3.07, 3.07].map((x) => {
     architecture.add('gear-cap', { position: [x, 1.57, 0] },
-      [box('post cap', x, 1.57, 0, 0.09, 0.055, 0.09, lime)])
+      [shaped('post cap', x, 1.545, 0, turnedData([[0, 0], [0.047, 0], [0.047, 0.03], [0.03, 0.05], [0, 0.056]], 16), lime)])
     return [
-      box('net post', x, 0.78, 0, 0.075, 1.56, 0.075, metal),
-      box('net post foot', x, 0.032, 0, 0.28, 0.064, 0.28, metal),
+      shaped('net post', x, 0, 0, turnedData([[0, 0], [0.145, 0], [0.142, 0.035], [0.1, 0.06], [0.048, 0.08], [0.036, 0.13], [0.034, 1.55], [0, 1.555]], 20), metal),
     ]
   })
 }

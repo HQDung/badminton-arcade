@@ -1,8 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import * as club from './clubShapes'
 import * as items from './itemShapes'
 import { fanPieces, personPieces, type Piece } from './peopleShapes'
+import * as wild from './safariShapes'
 import * as scenes from './sceneryShapes'
 
 // The rules of docs/LOOK.md that a machine can check.
@@ -13,32 +15,25 @@ const using = (pattern: RegExp) => sources.filter(({ text }) => pattern.test(tex
 
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
 const boxes: Record<string, number> = {
-  'athlete.ts': 5,
-  'blockPeople.ts': 27,
   'cemeteryDeepScenery.ts': 46,
   'cemeteryGhostParts.ts': 52,
   'cemeteryScenery.ts': 82,
   'cemeterySpiritParts.ts': 151,
-  'city.ts': 208,
+  'city.ts': 112,
   'cityGround.ts': 28,
   'cityPlan.ts': 5,
   'cityScenery.ts': 20,
-  'coastalDetails.ts': 10,
   'concertStage.ts': 12,
-  'courtArchitecture.ts': 18,
-  'courtyard.ts': 43,
-  'fishingWharf.ts': 32,
+  'courtArchitecture.ts': 15,
+  'courtyard.ts': 25,
   'games/sunset-catch/rendering/art/voyageArt.ts': 103,
   'games/sunset-catch/rendering/lagoon/lagoon.ts': 7,
-  'lobby.ts': 28,
-  'lobbyAvatar.ts': 5,
-  'mooredShip.ts': 19,
+  'lobby.ts': 7,
+  'mooredShip.ts': 17,
   'officials.ts': 10,
-  'safariStage.ts': 16,
-  'stadiumBowl.ts': 26,
+  'stadiumBowl.ts': 24,
   'venue.ts': 7,
-  'voxelAppearance.ts': 267,
-  'walkway.ts': 123,
+  'walkway.ts': 71,
 }
 
 const flat = (made: readonly Piece[] | Record<string, unknown>): Piece[] => Array.isArray(made) ? made : Object.values(made).flatMap((part) => typeof part === 'function' ? [...part(1), ...part(-1)] : part as Piece[])
@@ -48,6 +43,8 @@ const shapes: [string, readonly Piece[]][] = [
   ['round tree', scenes.roundTree()], ['conifer', scenes.conifer()], ['slender tree', scenes.slenderTree()], ['tuft', scenes.tuft()], ['flower', scenes.flower('#e88bc4')], ['sailboat', scenes.sailboat()],
   ['buoy', scenes.buoy()], ['gull', [...scenes.flyingGull(), ...scenes.gullWings()]], ['butterfly', [...scenes.butterflyBody(), ...scenes.butterflyWings()]], ['lighthouse', scenes.lighthouseTower()],
   ['roof', scenes.hipRoof(5, 4, 1.3, '#b85c48')], ['bicycle', scenes.bicycle('#57a895')], ['orange', scenes.orangeHalf()], ['spool', scenes.spool(0.3, 0.2, '#e5bd61')],
+  ['bench', club.slatBench(1.6, 0.5, '#e7b277')], ['railing', club.railing(5, '#403b42')], ['racket', club.racketOnEnd('#28424b')], ['table', club.longTable(3)], ['rod', club.waitingRod()], ['juice cup', club.juiceCup()], ['clog', club.clog('#f98974')],
+  ...Object.entries(wild.floraPieces).map(([name, make]): [string, readonly Piece[]] => [`safari ${name}`, make()]), ['lookout', wild.lookout()], ['safari gate', wild.safariGate()], ['ticket booth', wild.ticketBooth()], ['wheel', wild.wheelPieces(0.46)],
 ]
 
 describe('the look (docs/LOOK.md)', () => {
@@ -66,8 +63,7 @@ describe('the look (docs/LOOK.md)', () => {
 
   it('loads smooth models: new ones come from a soft folder', () => {
     const old = sources.flatMap(({ file, text }) => [...text.matchAll(/new URL\('([^']+\.glb(?:\.gz)?)'/g)].filter(([, url]) => !/\/(?:soft|flat)\//.test(url)).map(([, url]) => `${file} ${url.split('/assets/')[1]}`)).sort()
-    // Still to be remade; take a name away once its smooth model is in.
-    expect(old).toEqual(['buggy', 'jeep', 'truck'].map((name) => `safariModels.ts safari/${name}.glb`))
+    expect(old).toEqual([])
   })
 
   it.each(shapes)('%s is a clean solid', (_, pieces) => {
@@ -82,7 +78,7 @@ describe('the look (docs/LOOK.md)', () => {
       for (let i = 0; i < indices.length; i += 3) {
         const [a, b, c] = [0, 1, 2].map((k) => indices[i + k] * 3), u = [0, 1, 2].map((k) => positions[b + k] - positions[a + k]), v = [0, 1, 2].map((k) => positions[c + k] - positions[a + k])
         const face = [u[2] * v[1] - u[1] * v[2], u[0] * v[2] - u[2] * v[0], u[1] * v[0] - u[0] * v[1]]
-        if (Math.hypot(...face) < 1e-9) continue
+        if (Math.hypot(...face) < 1e-12) continue
         const along = face.reduce((sum, x, k) => sum + x * (normals[a + k] + normals[b + k] + normals[c + k]), 0) / Math.hypot(...face)
         // The narrow rim of a sheet borrows the normals of its faces.
         if (Math.abs(along) < 1.2) continue
