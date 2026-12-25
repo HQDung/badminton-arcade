@@ -203,7 +203,7 @@ html:has(.fishing) { overflow: hidden; }
     content: '';
     width: 24px;
     height: 18px;
-    background: url('../../../assets/fishing/flat/fish.webp?no-inline') 0 0 / 48px 162px no-repeat;
+    background: url('../../../assets/fishing/v4b/fish.png') 0 0 / 48px 144px no-repeat;
     image-rendering: auto;
   }
   .fishing-values [data-kind='puffer']::before { background-position-y: -18px; }
@@ -306,7 +306,7 @@ html:has(.fishing) { overflow: hidden; }
 .catch-style button[aria-pressed="true"] { background: var(--foam); color: var(--night); }
 .fishing[data-voxel="true"] .fishing-values li::before,
 .catch-icon {
-  background-image: url('../../../assets/fishing/flat/fish.webp?no-inline');
+  background-image: url('../../../assets/fishing/voxel/fish.svg?no-inline');
   background-size: 200% 900%;
 }
 .catch-icon { display: inline-block; width: 48px; height: 36px; }
@@ -1752,6 +1752,7 @@ html:has(.fishing) { overflow: hidden; }
   height: 42px;
   object-fit: contain;
   flex: 0 0 auto;
+  image-rendering: pixelated;
 }
 .species-sprite-icon {
   width: 56px;

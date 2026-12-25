@@ -1,6 +1,5 @@
 // Library-only loader for Ninja Lead and Vietnamese Village Dog.
 // The live club scene does not import this module yet.
-import { drumData, lumpData, placed } from './roundShapes'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
@@ -34,12 +33,12 @@ export type ClubCharacterHandle = {
 
 export const clubCharacterAssets = {
   ninjaLead: {
-    url: new URL('./assets/club/soft/ninja-lead.glb', import.meta.url).href,
+    url: new URL('./assets/club/ninja-lead.glb', import.meta.url).href,
     nodes: ['Chassis', 'Steering', 'WheelFront', 'WheelRear', 'SignalLeft', 'SignalRight',
       'Skirt', 'Torso', 'Head', 'HoodTail', 'SleeveL', 'SleeveR'],
   },
   villageDog: {
-    url: new URL('./assets/club/soft/vietnamese-dog.glb', import.meta.url).href,
+    url: new URL('./assets/club/vietnamese-dog.glb', import.meta.url).href,
     nodes: ['Body', 'Neck', 'Head', 'Jaw', 'EarL', 'EarR', 'Tail', 'LegFL', 'LegFR', 'LegBL', 'LegBR',
       'ShinFL', 'PawFL', 'ShinFR', 'PawFR', 'ShinBL', 'PawBL', 'ShinBR', 'PawBR'],
   },
@@ -54,9 +53,7 @@ function pivot(name: string, parent: TransformNode, x: number, y: number, z: num
 
 function part(geometry: ReturnType<typeof makeGeometry>, name: string, parent: TransformNode,
   x: number, y: number, z: number, width: number, height: number, depth: number, material: StandardMaterial) {
-  // A stand-in until the sculpted model is here: wheels are round, everything else a soft lump.
-  const shape = /wheel/.test(name) ? placed(drumData(height, width, depth, 24), 0, 0, 0, [0, 0, Math.PI / 2]) : lumpData(width, height, depth)
-  const mesh = geometry.shaped(name, x, y, z, shape, material)
+  const mesh = geometry.box(name, x, y, z, width, height, depth, material)
   mesh.parent = parent
   mesh.isPickable = false
   return mesh

@@ -4,7 +4,7 @@ import { fishingHeight, waterline } from '../../gameplay/fishing.hot'
 function render(time: number, reduced = false, low = false) {
   const commands: unknown[] = []
   const ctx = new Proxy({}, { get(_target, key) { return (...args: unknown[]) => commands.push([key, ...args]) }, set(_target, key, value) { commands.push([key, value]); return true } }) as CanvasRenderingContext2D
-  paintTide(ctx, {} as HTMLCanvasElement, 322, 1, time, 90, .8, reduced, low)
+  paintTide(ctx, {} as HTMLCanvasElement, 322, 1, time, true, 90, .8, reduced, low)
   return commands
 }
 it('freezes the entire tide under reduced motion, including dash-driven reef sway', () => {

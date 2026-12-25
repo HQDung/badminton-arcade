@@ -7,14 +7,38 @@ import type { Scene } from '@babylonjs/core/scene'
 import { loadStaticModules } from '../../../../staticModuleModels'
 import type { CourtModule, CourtModuleName } from './courtArchitecture'
 import platform from '../../../../assets/court/architecture/court-platform.glb?url&no-inline'
-import spectatorSeat from '../../../../assets/court/soft/spectator-seat.glb?url&no-inline'
-import stadiumFloodlight from '../../../../assets/court/soft/stadium-floodlight.glb?url&no-inline'
+import spectatorSeat from '../../../../assets/court/architecture/spectator-seat.glb?url&no-inline'
+import terrace from '../../../../assets/court/architecture/terrace.glb?url&no-inline'
+import perimeterRail from '../../../../assets/court/architecture/perimeter-rail.glb?url&no-inline'
+import lightHousing from '../../../../assets/court/architecture/light-housing.glb?url&no-inline'
+import truss from '../../../../assets/court/architecture/truss.glb?url&no-inline'
+import signFrame from '../../../../assets/court/architecture/sign-frame.glb?url&no-inline'
+import stadiumFacade from '../../../../assets/court/architecture/stadium-facade.glb?url&no-inline'
+import stadiumFloodlight from '../../../../assets/court/architecture/stadium-floodlight.glb?url&no-inline'
+
+import hallFloor from '../../../../assets/court/architecture/hall-floor.glb?url&no-inline'
+import hallWall from '../../../../assets/court/architecture/hall-wall.glb?url&no-inline'
+import hallFrame from '../../../../assets/court/architecture/hall-frame.glb?url&no-inline'
+import hallStripe from '../../../../assets/court/architecture/hall-stripe.glb?url&no-inline'
+
+import gearTrim from '../../../../assets/court/architecture/gear-trim.glb?url&no-inline'
 import gearCap from '../../../../assets/court/architecture/gear-cap.glb?url&no-inline'
 
 const urls: Record<CourtModuleName, string> = {
   'court-platform': platform,
+  'hall-floor': hallFloor,
+  'hall-wall': hallWall,
+  'hall-frame': hallFrame,
+  'hall-stripe': hallStripe,
+  'gear-trim': gearTrim,
   'gear-cap': gearCap,
   'spectator-seat': spectatorSeat,
+  terrace,
+  'perimeter-rail': perimeterRail,
+  'light-housing': lightHousing,
+  truss,
+  'sign-frame': signFrame,
+  'stadium-facade': stadiumFacade,
   'stadium-floodlight': stadiumFloodlight,
 }
 

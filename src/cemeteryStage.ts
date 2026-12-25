@@ -1,6 +1,7 @@
 // The cemetery island in 3D: the Đông Dương scenery, the six ghosts that
 // wander out to follow and tease the visitor, and the quiet spirits of the
 // deep yard. ./cemeteryGhosts and ./cemeterySpirits decide who comes when; this module only gives them bodies. Nothing here loads React.
+import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
@@ -9,7 +10,6 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
 import type { Scene } from '@babylonjs/core/scene'
-import { softBoxData } from './softShapes'
 import { cemeteryGloom } from './cemetery'
 import { cemeteryDeep } from './walkmap'
 import { groupBlocks } from './sceneObjects'
@@ -20,8 +20,6 @@ import { loadCemeteryModel } from './cemeteryModels'
 import { makeSpirits, type SpiritEvent } from './cemeterySpirits'
 import { makeSpiritStage } from './cemeterySpiritStage'
 import { buildCemeteryScenery, type Soup } from './cemeteryScenery'
-import { cutIntoCells } from './meshCells'
-import { forTheWorld } from './roundShapes'
 import { lightIsland, moveParade, moveVisit, recordTrail, type GhostRig, type Trail } from './cemeteryStage.hot'
 import type { makeGeometry } from './geometry'
 
@@ -50,7 +48,6 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     data.colors = soup.colors
     data.indices = soup.indices
     data.applyToMesh(mesh)
-    if (!glow) cutIntoCells(mesh, 24)
     const material = geometry.paint(`cemetery ${name}`, '#ffffff', glow ? 1 : 0)
     material.specularColor.set(0, 0, 0)
     material.disableLighting = glow
@@ -59,7 +56,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     mesh.freezeWorldMatrix()
     return mesh
   }
-  const built = forTheWorld(buildCemeteryScenery)
+  const built = buildCemeteryScenery()
   const island = [scenery('island', built.lit, false), scenery('lamps', built.glow, true)]
   const yard = [scenery('deep yard', built.deep, false), scenery('deep yard lamps', built.deepGlow, true)]
   const gate = [scenery('gate', built.gate, false), scenery('gate lamps', built.gateGlow, true)]
@@ -120,7 +117,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     const tongue = hang('tongue', head, headAt)
     const disguise = hang('disguise', root, origin)
 
-    // Rounded stand-in, one mesh per group and colour, shown only if the model does not arrive.
+    // Block stand-in, one mesh per group and colour, until the model arrives.
     const stand: Mesh[] = []
     const labels = new Set(model.parts.map((part) => `${part[0]} ${part[1]}`))
     for (const label of labels) {
@@ -129,11 +126,12 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       const indices: number[] = []
       for (const [group, colour, x, y, z, w, h, d] of model.parts) {
         if (`${group} ${colour}` !== label) continue
-        const data = softBoxData([x, y, z, w, h, d], undefined, 0.034, 2.5)
+        const data = CreateBoxVertexData({ width: w, height: h, depth: d })
+        data.transform(Matrix.Translation(x, y, z))
         const base = positions.length / 3
-        for (const value of data.positions) positions.push(value)
-        for (const value of data.normals) normals.push(value)
-        for (const value of data.indices) indices.push(base + value)
+        for (const value of data.positions!) positions.push(value)
+        for (const value of data.normals!) normals.push(value)
+        for (const value of data.indices!) indices.push(base + value)
       }
       const mesh = new Mesh(`ghost ${id} stand ${label}`, scene)
       const data = new VertexData()
@@ -144,7 +142,6 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       mesh.material = paint(id, label)
       mesh.parent = holders[label.split(' ')[0] as GhostGroup]
       mesh.isPickable = false
-      mesh.setEnabled(false)
       stand.push(mesh)
     }
 
@@ -157,8 +154,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     root.setEnabled(false)
 
     void loadCemeteryModel(scene, id).then((asset: AssetContainer | null) => {
-      if (scene.isDisposed) return
-      if (!asset) { for (const mesh of stand) mesh.setEnabled(true); return }
+      if (!asset || scene.isDisposed) return
       asset.addAllToScene()
       for (const mesh of asset.meshes) {
         const material = mesh.material

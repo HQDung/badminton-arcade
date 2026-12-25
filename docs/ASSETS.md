@@ -57,46 +57,8 @@ Tải ZIP từ tác giả, rồi chạy `python3 scripts/prepare-zinnia.py /path
 ### Tũn
 
 - Nhân vật gốc của Badminton Arcade. Arcade Design thiết kế, Arcade 3D Artist dựng và bàn giao ngày 2026-12-10. Asset thuộc dự án, không sử dụng nguồn hoặc giấy phép Plumberry.
-- Dáng mịn thay bản hộp từ 2026-12-24, giữ màu và trang phục. Hình lấy từ mẫu chủ dự án đã duyệt.
-- `src/assets/court/people/tun.glb` nạp khi vào sảnh hoặc trận. Tái tạo bằng `node scripts/build-tun.mjs`, không cần gói ngoài.
-- Thân là một bề mặt liền theo 12 xương (`bone_*`, có đầu gối), game đặt xương trong `src/tunSkin.hot.ts`. GLB vẫn chứa khớp tay chân, `socket_hand_r` cho vợt, `eye_L`/`eye_R` để chớp mắt và ba nét mặt dưới node `head`.
-- Forma không hòa được các khối thành một bề mặt, nên hình được tính bằng `scripts/smooth-solid.mjs`. `src/assets/court/people/forma/tun.forma` chỉ còn là hình tĩnh của bản hộp cũ.
-
-### Cảnh quảng trường màu phẳng
-
-- `src/assets/club/flat/` có cây, cổng gỗ, đèn đá, bồn hoa, quầy nước và ghế, dựng ngày 2026-12-24 từ mẫu chủ dự án đã chọn. Cách chiếu sáng lấy cảm hứng từ bruno-simon.com, không dùng hình hay mã của trang đó. Asset thuộc dự án, giữ màu gốc của game.
-- Vật liệu `flat` và `flat_leaves` được thay bằng ánh sáng hai tông trong `src/flatTone.ts`. `lantern_core` là phần đèn phát sáng.
-- `node scripts/pack-flat-props.mjs props.json` rút gọn và đóng gói từ dữ liệu xuất ra ở trang mẫu.
-- Các bản Forma cùng tên trong `src/assets/club/` vẫn giữ nguyên để đối chiếu và quay lại khi cần.
-
-### Người và con vật bo tròn
-
-Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay giấy phép bên ngoài. Hình được tính bằng mã vì Forma không hòa được các khối thành một bề mặt. Bản Forma cùng tên vẫn giữ nguyên để đối chiếu.
-
-| Thư mục | Nội dung | GLB | Byte | Tạo lại |
-| --- | --- | --- | --- | --- |
-| `src/assets/safari/soft/` | 35 loài safari | 35 | 2.077.216 | `node scripts/soft/animals.mjs [tên ...]` |
-| `src/assets/safari/soft/` | bốn xe và năm món ở quầy vé | 5 | 653.628 | `node scripts/soft/things.mjs safari/<tên>` |
-| `src/assets/club/soft/` | vịt ở quảng trường | 1 | 90.184 | `node scripts/soft/ducks.mjs` |
-| `src/assets/club/soft/` | chó | 1 | 266.472 | `node scripts/soft/dog.mjs` |
-| `src/assets/club/soft/` | ninja | 1 | 561.800 | `node scripts/soft/melt.mjs` |
-| `src/assets/club/soft/` | quầy, tàu gỗ, kệ xe, chậu cây, cổng nhỏ, túi vợt | 8 | 766.508 | `node scripts/soft/kit.mjs [tên ...]` |
-| `src/assets/club/soft/` | thuyền buồm | 1 | 92.164 | `node scripts/soft/things.mjs club/sunset-sailboat` |
-| `src/assets/court/soft/` | ghế khán giả, đèn sân, cột treo đồ, vợt | 4 | 150.272 | `node scripts/soft/kit.mjs [tên ...]` |
-| `src/assets/court/soft/` | hai quả cầu | 2 | 131.328 | `node scripts/soft/things.mjs court/<tên>` |
-| `src/assets/court/people/soft/` | đầu Zinnia, Kiki, Bruno, Orson; thân Kiki và Bruno | 13 | 339.616 | `node scripts/soft/people.mjs` |
-| `src/assets/court/people/soft/` | vợt của Kiki và Bruno | 2 | 106.040 | `node scripts/soft/kit.mjs [tên ...]` |
-| `src/assets/cemetery/soft/` | hồn ma và linh vật nghĩa trang | 18 | 2.808.788 | `node scripts/soft/spirits.mjs [tên ...]` |
-| `src/assets/festival/soft/` | cần thủ, cần cẩu, bếp nướng | 3 | 487.884 | `node scripts/soft/dock.mjs` |
-| `src/assets/fishing/soft/` | đồ câu, đầm, chuyến đi biển | 3 | 2.458.793 | `node scripts/soft/fishing.mjs [lagoon\|voyage\|gear]` |
-| `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
-| `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
-| `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
-
-- Mỗi GLB ghi tên script đã tạo ra nó trong `asset.generator`.
-- Nghĩa trang giữ nhóm chuyển động, khớp và màu của `src/cemeterySpiritParts.ts` và `src/cemeteryGhostParts.ts`. Ảnh trong sổ hồn ma `src/assets/cemetery/book/*.webp` (160 × 160) chụp từ chính các model này bằng `scripts/model-pictures/index.html`.
-- Tên vật liệu, nhóm chuyển động và vị trí khớp giữ như bản Forma. Thiếu GLB thì khối Babylon ở lại thay chỗ.
-- Cư dân, khán giả, cây, nhà và đồ vật nhỏ được dựng lúc chạy từ các hàm số trong `src/*Shapes.ts`; cách dùng ở `docs/LOOK.md`.
+- `src/assets/court/people/tun.glb` (8.724 B, 588 tam giác tính cả ba nét mặt, 9 vật liệu) nạp khi vào sảnh hoặc trận. Tái tạo bằng `python3 scripts/build-tun.py`.
+- `src/assets/court/people/forma/tun.forma` là hình tĩnh của nét mặt thường. GLB chứa khớp tay chân, `socket_hand_r` cho vợt và ba nét mặt dưới node `head`.
 
 ### Solo AI rivals
 
@@ -129,22 +91,19 @@ Từng cụm giữ hình Babylon dự phòng đến khi GLB tương ứng nạp 
 
 ### Sunset Catch 2D
 
-Hình gốc của dự án trong `src/assets/fishing/flat/`, thay bộ ảnh ô vuông `v4b/` và `voxel/` cũ:
-
-- `shore.svg`, `sea.svg`, `angler-*.svg` (21 lớp tư thế), `corgi.svg`, `crab.svg`: vẽ bằng `node scripts/soft/shore-art.mjs`. Sửa script rồi chạy lại, không sửa tay từng SVG. `shore.svg` có chín lớp 1280 × 272; lòng bàn tay luôn ở (264, 93), máy cuốn ở (264, 99), mặt cầu ở y 120.
-- `fish.webp` (512 × 1728, chín hàng, mỗi hàng hai tư thế): chụp từ chính mẫu 3D dưới nước bằng `scripts/model-pictures/fish.html`; cá voi và cá nóc khổng lồ chưa có mẫu 3D nên vẽ trong cùng script với bến câu. Đổi mẫu cá thì chụp lại.
+- Hình gốc Badminton Arcade do Arcade 3D Artist thực hiện, Arcade Design duyệt v4b ngày 2026-12-12. Ba PNG trong `src/assets/fishing/v4b/`: `shore.png` 63.383 B, `sea.png` 9.378 B, `fish.png` 34.739 B. SVG cùng tên là nguồn. Game giữ cảnh và sprite dự phòng nếu ảnh chưa tải được.
 
 ### Sunset Catch Voxel
 
 Các màn 17–120 dùng 62 model gốc do dự án tự dựng trong [voyage.forma](../src/assets/fishing/forma/voyage.forma), gồm 26 loài, 26 boss và 10 vật phẩm (ô `0..51` từ tuyến 100 màn và ô `52..61` của Pha 5A cho 5 vùng cuối `101–120`). `voyage.glb` có `1.695.400` byte và `32.412` tam giác (`+3.698` tam giác cho ô `52..61`), kiểm tra và duyệt bản `v27` ngày `2026-12-18` (nguồn gốc nội bộ Badminton Arcade do Arcade 3D Artist dựng và Arcade Design duyệt, không dùng tài sản ngoài). Nguồn gồm `16` hàng × `4` cột. Babylon chỉ bật các model của màn hiện tại trong hàng thứ năm của atlas hiển thị. Xem [quy trình bắt buộc](../src/assets/fishing/README.md).
 
 - **5 vùng cuối (`src/assets/fishing/phase5a/`, duyệt `v27` ngày `2026-12-18`):**
-  - 5 bộ cảnh tách lớp `volcanic`, `clockwork`, `mirage`, `maelstrom`, `starlight` (`sky.png`, `water.png`: dải màu gốc `v13`; `far.svg`, `underwater.svg`, `bottom.svg`, `effect-0.svg`, `effect-1.svg`: nét cong, vẽ bằng `node scripts/soft/region-art.mjs`).
-  - Atlas 2D dự phòng khi lỗi/mất WebGL `fallback.webp` (`256×960` cho 10 ô `52..61` × 2 tư thế, chụp từ mẫu 3D bằng `scripts/model-pictures/regions.html`) và bảng tọa độ mốc `anchors.json` (`1.268` B, nguồn `v16`).
+  - 5 bộ cảnh tách lớp `volcanic`, `clockwork`, `mirage`, `maelstrom`, `starlight` (`sky.png`, `far.png`, `water.png`, `bottom.png`, `underwater.png`, `effect-0.png`, `effect-1.png`, nguồn `v13`).
+  - Atlas 2D dự phòng khi lỗi/mất WebGL `fallback.png` (`7.406` B, `64×240` cho 10 ô `52..61` × 2 tư thế) và bảng tọa độ mốc `anchors.json` (`1.268` B, nguồn `v16`).
 
 Sunset Catch dùng 16 model gốc của dự án trong `src/assets/fishing/forma/lagoon.forma`. Bản đóng gói `lagoon.glb` có 348.608 byte và 6.340 tam giác, kiểm tra ngày 2026-12-13. Camera trực giao đọc 4 hàng × 4 cột, các tâm cách nhau 4 đơn vị. Tên vật liệu xác định khớp chuyển động trong `src/lagoon.ts`.
 
-Game vẽ sẵn các lớp ảnh bến câu vào canvas khi mở Sunset Catch. Trong `src/assets/fishing/voxel/` chỉ còn mặt nạ buồng lái và ảnh corgi đã duyệt trước đây. Ảnh đã lưu trong album được giữ nguyên.
+Bộ SVG gốc của Badminton Arcade trong `src/assets/fishing/voxel/`, kiểm tra ngày 2026-12-13. `fish.svg` (5.950 B) có chín hàng, mỗi hàng hai khung 128 × 96. `shore.svg` (6.721 B) dùng các lớp 1280 × 272 cho bến, người câu, đai, máy cuốn và cần cẩu. `crab.svg` (494 B) là biểu tượng Captain Crab. Game vẽ sẵn các lớp vào canvas khi mở Sunset Catch. Bộ v4b được giữ để dự phòng và so sánh tại `?catch=voxel`. Ảnh đã lưu trong album được giữ nguyên.
 
 ### Cozy Voxel HUD
 
@@ -165,7 +124,7 @@ Babylon kết xuất hai lượt trên cùng WebGL context thành ảnh 512×102
 Ngày 16/12/2026, dựng nội bộ bằng Forma 3D 0.4.2, không dùng tài sản ngoài.
 - [kart-items.forma](../src/assets/race/forma/kart-items.forma) → [spec](../src/assets/race/kart-items.json) → [kart-items.glb](../src/assets/race/kart-items.glb): 177.432 byte, 3.154 tam giác, 13 vật liệu, 14 ô trên lưới 4×4 (`thermos`, `shuttlecock`, `mangoPeel`, `kiteTow`, `bicycleBell`, `xuPouch`, `giftLantern`, `tailwindStrip`, `podium`, `rimGold`, `cushionLotus`, `flagBinhMinh`, `bellBrass`, `obstacle`).
 - [kart-racers.forma](../src/assets/race/forma/kart-racers.forma) → [spec](../src/assets/race/kart-racers.json) → [kart-racers.glb](../src/assets/race/kart-racers.glb): 297.816 byte, 5.332 tam giác, 13 vật liệu, 8 ô trên lưới 4×4 (`chairFrame`, `chairWheel`, `elderCap`, `elderNonLa`, `elderBun`, `elderBeret`, `elderBandana`, `elderScarf`). Bản Neon Circuit (23/12/2026) thêm vật liệu `neon` và `energy` vào khung và bánh (ốp bảo vệ hông, cụm năng lượng sau ghế, đèn hậu, vòng neon và đĩa năng lượng bánh, nan turbine, lõi trục) và đặt `surfaceProbes.seatTop` tại [0, 0.54, 0].
-- `src/games/wheelchair-race/rendering/racers/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.
+- `src/raceModels.ts` nạp cả hai GLB theo ô, tách vật liệu `"team"` để nhuộm màu đội/Character Studio theo từng tay đua, và giữ lưới dự phòng Babylon cho mọi vật phẩm/xe/phụ kiện khi tải lỗi.
 
 ### Bản đồ thành phố · Vật thể 3D
 
@@ -293,4 +252,4 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 - `node scripts/make-safari-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ các khối trong `src/safariParts.ts`; muốn đổi hình thì sửa file đó. Xuất và kiểm tra chung vẫn dùng `scripts/export-forma-models.py` và `scripts/verify-forma-models.mjs`.
 - Tên vật liệu là `<nhóm> <màu>`. Mỗi con vật có ba nhóm (`body`, `one`, `two`: thân và hai cặp chân); voi có thêm `trunk` (một đốt vòi, ghép ba đốt thành vòi) và công có thêm `fan` (đuôi xòe). Các nhóm đặt cách nhau 12 m theo trục x để không mất mặt nào; `src/safariModels.ts` đưa chúng về gốc.
 - Thiếu hoặc lỗi model nào thì khối Babylon cùng hình ở lại thay chỗ. Kiểm tra bằng `src/safariModels.test.ts`.
-- Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) và ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) chụp từ chính model trong `src/assets/safari/soft/`. Đổi model thì chụp lại bằng trang `scripts/model-pictures/index.html`. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.
+- Ảnh trong quầy vé `src/assets/safari/shop/*.webp` (288 × 180) chụp từ chính các khối này. Ảnh 35 loài trong bộ sưu tập `src/assets/safari/album/*.webp` (160 × 160) cũng vậy. Ảnh trên bản đồ thành phố là `src/assets/map/safari.webp`.

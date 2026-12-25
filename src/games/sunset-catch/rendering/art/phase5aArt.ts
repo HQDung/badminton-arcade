@@ -1,4 +1,4 @@
-import fallbackUrl from '../../../../assets/fishing/phase5a/fallback.webp'
+import fallbackUrl from '../../../../assets/fishing/phase5a/fallback.png'
 
 export type Phase5aRegionKey = 'volcanic' | 'clockwork' | 'mirage' | 'maelstrom' | 'starlight'
 
@@ -17,7 +17,7 @@ export type Phase5aArt = {
   regions: Record<Phase5aRegionKey, Phase5aRegionLayers>
 }
 
-const regionAssets = import.meta.glob('../../../../assets/fishing/phase5a/*/*.{png,svg}', { eager: true, import: 'default' }) as Record<string, string>
+const regionAssets = import.meta.glob('../../../../assets/fishing/phase5a/*/*.png', { eager: true, import: 'default' }) as Record<string, string>
 
 function loadImg(src: string, onLoad?: () => void) {
   const img = new Image()
@@ -33,12 +33,12 @@ function assetUrl(region: Phase5aRegionKey, file: string) {
 export function createPhase5aArt(onLoad?: () => void): Phase5aArt {
   const loadRegion = (region: Phase5aRegionKey): Phase5aRegionLayers => ({
     sky: loadImg(assetUrl(region, 'sky.png'), onLoad),
-    far: loadImg(assetUrl(region, 'far.svg'), onLoad),
+    far: loadImg(assetUrl(region, 'far.png'), onLoad),
     water: loadImg(assetUrl(region, 'water.png'), onLoad),
-    bottom: loadImg(assetUrl(region, 'bottom.svg'), onLoad),
-    underwater: loadImg(assetUrl(region, 'underwater.svg'), onLoad),
-    effect0: loadImg(assetUrl(region, 'effect-0.svg'), onLoad),
-    effect1: loadImg(assetUrl(region, 'effect-1.svg'), onLoad),
+    bottom: loadImg(assetUrl(region, 'bottom.png'), onLoad),
+    underwater: loadImg(assetUrl(region, 'underwater.png'), onLoad),
+    effect0: loadImg(assetUrl(region, 'effect-0.png'), onLoad),
+    effect1: loadImg(assetUrl(region, 'effect-1.png'), onLoad),
   })
   return {
     fallback: loadImg(fallbackUrl, onLoad),

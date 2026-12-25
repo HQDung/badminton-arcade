@@ -55,8 +55,8 @@ it('keeps the fallback on a 404, then mounts Tũn with a rigid arm and working e
     }
 
     athlete.walk(0, false)
-    const eyes = [joint('eye_L'), joint('eye_R')]
-    expect(eyes.every(eye => eye.parent === joint('face_normal'))).toBe(true)
+    const eyes = joint('face_normal').getChildMeshes().filter(mesh => mesh.position.y > 0.24)
+    expect(eyes).toHaveLength(4)
     const heights = eyes.map(mesh => mesh.scaling.y)
     const foot = joint('foot_L').computeWorldMatrix(true).getTranslation()
     athlete.lobbyExpression(2.6, false, false)
