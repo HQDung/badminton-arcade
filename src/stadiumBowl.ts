@@ -6,7 +6,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import type { CourtArchitecture } from './courtArchitecture'
+import type { CourtArchitecture } from './games/badminton/rendering/court/courtArchitecture'
 import { color, vector, type makeGeometry } from './geometry'
 import { floodlightAnchors, stadiumArchBase, stadiumArchScale, stadiumDoorHalf, stadiumFront, stadiumWalls } from './stadiumLayout'
 

@@ -5,9 +5,9 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import { Scene } from '@babylonjs/core/scene'
 import { expect, it, vi } from 'vitest'
 import { makeAthlete } from './athlete'
-import { judge, makeFeeds } from './game'
+import { judge, makeFeeds } from './games/badminton/gameplay/game'
 import { makeGeometry, vector } from './geometry'
-import { rallyContact, receiveX } from './rally'
+import { rallyContact, receiveX } from './games/badminton/gameplay/rally'
 import { loadTun } from './tunModel'
 
 it('keeps the fallback on a 404, then mounts Tũn with a rigid arm and working expressions', async () => {
