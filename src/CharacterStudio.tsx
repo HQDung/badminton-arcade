@@ -6,14 +6,15 @@ import {
 import { thumbnails } from './characterThumbnails'
 import type { mountCharacterPreview } from './characterPreview'
 import type { Copy } from './i18n'
+import { CloseIcon } from './icons'
 import './characterStudio.css'
 
 const categories = [
-  ['Face', '◉'], ['Skin', '◐'], ['Hair', '▟'], ['Top', '▥'],
-  ['Bottom', '◫'], ['Shoes', '▰'], ['Dresses', '▱'], ['Accessories', '◇'],
+  'Face', 'Skin', 'Hair', 'Top',
+  'Bottom', 'Shoes', 'Dresses', 'Accessories',
 ] as const
 
-type Category = typeof categories[number][0]
+type Category = typeof categories[number]
 type View = ReturnType<typeof mountCharacterPreview>
 const previewZoom = { min: 3.15, max: 5.1, step: .32, initial: 4 }
 
@@ -147,17 +148,16 @@ export function CharacterStudio({ saved, reduced, onSave, onCancel, text }: {
     onCancel={event => { event.preventDefault(); onCancel() }}>
     <header className="studio-header">
       <div>
-        <p>{text.brand.name} {text.brand.subtitle}</p>
         <h2 id="studio-title">{text.studio.title}</h2>
       </div>
-      <button type="button" aria-label={text.studio.close} onClick={onCancel}>×</button>
+      <button type="button" aria-label={text.studio.close} onClick={onCancel}><CloseIcon /></button>
     </header>
 
     <div className="studio-body">
       <nav className="studio-categories" aria-label={text.studio.categoriesAria}>
-        {categories.map(([name, symbol]) => <button type="button" key={name} aria-pressed={category === name}
+        {categories.map((name) => <button type="button" key={name} aria-pressed={category === name}
           onClick={() => { setCategory(name); if (options.current) options.current.scrollTop = 0 }}>
-          <span aria-hidden="true">{symbol}</span>{text.studio.categories[name]}
+          {text.studio.categories[name]}
         </button>)}
       </nav>
 

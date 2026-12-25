@@ -177,6 +177,18 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 - City map items come from `scripts/map-items`: matt materials, true shapes, everything inside the round base. Retake all of them together so the light matches.
 - Small art inside a component (islets, palms) is one `<g>` drawn once and moved with `transform`.
 
+### HUD and popups: no frames
+
+The owner chose this on 2026-12-24 and 2026-12-25, after turning down a version that only recoloured the old boxes. The rules live in `src/hud.css`.
+
+- **Nothing has a box.** No panels, tiles, borders, rims or shadows around things. White marks lie straight on the scene; only the round map and the round buttons have an edge.
+- **A popup fills the screen.** The scene behind is blurred and tinted plum. This blur is for popups only, never for the HUD in play.
+- **One coral button per screen** (`--m-go`), 64 px high. Every other action is plain words.
+- **What is picked is full strength; the rest is faint.** For a row of words, the picked one is a white pill.
+- **Space** goes in steps of 8, 16, 24 and 32, with 24 at the sides. A row is 64 high, and every target is at least 44.
+- **Pictures first:** `placeItem`, `ActionIcon` and `MenuIcon`, with one or two words below. Tabs lie at the bottom, near the thumb, and the main button goes in the `footer` of `Sheet` so it never scrolls away.
+- **A new colour on the old layout is not a redesign.** Change the arrangement and the spacing too, and show a picture of it first.
+
 ### Buildings, walls and paving
 
 - `cutData(outline, thick)` in `src/roundShapes.ts` cuts a sheet to any outline with a worn rim; `roundedRect`, `tablet` and `flagstone` are its outlines, `slabData` lays it on the ground. Use them for boards, headstones, doors, windows, steps and paving.

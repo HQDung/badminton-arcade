@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { canAfford, localDay, type Wallet } from './cityGame'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
-import { CheckIcon, CoinIcon, GoIcon } from './icons'
+import { CheckIcon, CoinIcon } from './icons'
+import { ActionIcon } from './actionIcons'
 import { afterTrip, albumIds, animalKinds, cars, emptyBag, goodIds, goods, hasTicket, orderCost, metStorageKey, passStorageKey, readMet, readPass, rideBars, rideIds, takeOrder, type AnimalId, type Bag, type GoodId, type Order, type Pass, type RideId } from './safariKinds'
 import { backAtGate, offBridge, roadPart, safariBooth, safariBoomX, safariGateX, tripDone, safariLand, setSafariOpen } from './safariLand'
 import { answerOffer, endTrip, giveRide, headHome, honk, nearCar, pet, petTarget, setDecoy, shock, stepIn, stepOffer, stepOut, throwFood, wear, brokenDown, spareCar, type CarState, type Safari } from './safariSim'
@@ -371,7 +372,7 @@ export function SafariOverlay({ controller, atDesk, active, desktop, wallet, onS
       {atDesk && active && !main && (
         <button id="city-action-pill" className="action-pill gta-prompt safari-pill" type="button" aria-haspopup="dialog" onClick={() => setDeskOpen(true)}>
           <span className="gta-prompt-main"><span className="city-action-verb">{text.city.stops.safari.pill}</span></span>
-          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
+          <span className="gta-keycap" aria-hidden="true"><ActionIcon kind="ticket" />{desktop && <kbd>{text.gta.interactKey}</kbd>}</span>
         </button>
       )}
       {acts.length > 0 && (
@@ -473,7 +474,12 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
   )
   return (
     <Sheet className="safari-desk" title={copy.desk} closeLabel={copy.close} onClose={onClose}
-      badge={<span className="city-xu"><CoinIcon /> {wallet.xu}</span>}>
+      badge={<span className="city-xu"><CoinIcon /> {wallet.xu}</span>}
+      footer={(
+        <button className="safari-enter" type="button" disabled={!enough} onClick={() => onBuy({ ride, packs })}>
+          {enough ? enter : copy.short(cost - wallet.xu)}
+        </button>
+      )}>
       <h3>{copy.rides}</h3>
       <div className="safari-rides" role="radiogroup" aria-label={copy.rides}>
         {rides.map((id) => (
@@ -503,9 +509,6 @@ export function SafariDesk({ pass, wallet, onBuy, onClose, text }: {
           </article>
         ))}
       </div>
-      <button className="safari-enter" type="button" disabled={!enough} onClick={() => onBuy({ ride, packs })}>
-        {enough ? enter : copy.short(cost - wallet.xu)}
-      </button>
     </Sheet>
   )
 }

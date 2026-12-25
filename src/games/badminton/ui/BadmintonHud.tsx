@@ -1,6 +1,6 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { Copy } from '../../../i18n'
-import { CheckIcon, HeartIcon, MoveIcon, SwingIcon, TargetIcon } from '../../../icons'
+import { BrokenHeartIcon, CheckIcon, HeartIcon, ShuttleIcon, SignalIcon, SwingIcon, SwipeIcon, TargetIcon } from '../../../icons'
 import type { Side } from '../gameplay/game'
 import { livesMax, type MissAttempt, type RallyState } from '../gameplay/rally'
 import type { ReceiverGuide, TimingCue } from '../app/badmintonRuntime'
@@ -29,15 +29,17 @@ export function BadmintonScoreBar(props: {
   shownTier: ReturnType<typeof streakSignTier>
   shownStreak: number
   shownLives: number
+  /** The shuttle just dropped: the heart that went is drawn broken. */
+  justMissed: boolean
 }) {
-  const { text, pvp, shownPoints, shownMultiplier, shownTier, shownStreak, shownLives } = props
+  const { text, pvp, shownPoints, shownMultiplier, shownTier, shownStreak, shownLives, justMissed } = props
   if (pvp.active) {
+    const rivalOn = pvp.players.find((p) => p.role !== pvp.role)?.connected === true
     return (
       <div className="score pvp-hud" aria-label={text.hud.matchAria}>
-        <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
-        <div className="score-col"><span>{text.hud.ping}</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
-        <div className="score-col"><span>{text.hud.opponent}</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? text.hud.online : text.hud.disconnected}</b></div>
-        <div className="score-col"><span>{text.hud.streak}</span><b className="score-streak">×{pvp.streak}</b></div>
+        <div className="score-col pvp-streak"><span>{text.hud.streak}</span><b className="score-streak">×{pvp.streak}</b></div>
+        <div className="score-col pvp-room"><i data-on={rivalOn} aria-hidden="true" /><span>{text.hud.opponent}: {rivalOn ? text.hud.online : text.hud.disconnected}</span><b>{pvp.roomCode}</b></div>
+        <div className="score-col pvp-ping"><span>{text.hud.ping}</span><SignalIcon /><b>{pvp.rttMs !== null ? pvp.rttMs : '…'}</b></div>
       </div>
     )
   }
@@ -47,9 +49,10 @@ export function BadmintonScoreBar(props: {
         <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={text.hud.pointsAria(shownPoints)}>{shownPoints}</b>
         {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
       </div></div>
-      <div className="score-col"><span>{text.hud.streak}</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={text.hud.streakAria(shownStreak)}>×{shownStreak}</b></div>
-      <div className="score-col"><span>{text.hud.lives}</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={text.hud.livesAria(shownLives, livesMax)}>
-        <span aria-hidden="true">{Array.from({ length: livesMax }, (_, life) => <HeartIcon key={life} lost={life >= shownLives} />)}</span>
+      <div className="score-col solo-streak-col" data-none={shownStreak === 0}><span>{text.hud.streak}</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={text.hud.streakAria(shownStreak)}>×{shownStreak}</b></div>
+      <div className="score-col solo-lives-col"><span>{text.hud.lives}</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={text.hud.livesAria(shownLives, livesMax)}>
+        <span aria-hidden="true">{Array.from({ length: livesMax }, (_, life) => justMissed && life === shownLives
+          ? <BrokenHeartIcon key={life} /> : <HeartIcon key={life} lost={life >= shownLives} />)}</span>
       </b></div>
     </div>
   )
@@ -60,6 +63,15 @@ export function BadmintonPvpCountdown(props: { label: string }) {
     <div className="pvp-countdown" role="status" aria-live="assertive">
       <span key={props.label} className="pvp-countdown-value">{props.label}</span>
     </div>
+  )
+}
+
+// A short goal is a row of shuttles; a long one a count.
+function GoalCount({ done, target }: { done: number; target: number }) {
+  return (
+    <span className="tier-goal">
+      {target <= 6 ? Array.from({ length: target }, (_, i) => <ShuttleIcon key={i} won={i < done} />) : <><TargetIcon />{done}/{target}</>}
+    </span>
   )
 }
 
@@ -93,9 +105,9 @@ export function BadmintonArenaHeader(props: {
               quickTarget !== null ? text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget) : '',
               challenge ? text.hud.challenge(challenge.progress, challenge.target) : '',
             ].filter(Boolean).join(' · ')}>
-            {shownTierLabel}
-            {quickTarget !== null && <span className="tier-goal"><TargetIcon />{Math.min(quickProgress, quickTarget)}/{quickTarget}</span>}
-            {challenge && <span className="tier-goal"><TargetIcon />{challenge.progress}/{challenge.target}</span>}
+            <span className="tier-name">{shownTierLabel}</span>
+            {quickTarget !== null && <GoalCount done={Math.min(quickProgress, quickTarget)} target={quickTarget} />}
+            {challenge && <GoalCount done={challenge.progress} target={challenge.target} />}
           </span>
         </div>
       ) : <span />}
@@ -141,6 +153,8 @@ export function BadmintonPlayOverlay(props: {
     showGesture, guide, leftButton, onPointerDown, onPointerMove, onPointerUp,
     onPointerCancel, onKeyboardSwing,
   } = props
+  // These cues are drawn: arrows, a tick, or the two buttons lighting up.
+  const drawnCue = timingWindow || cueDir === 'left' || cueDir === 'right' || playCue === text.cue.inPosition
   return (
     <>
       {playing && <div className={`lesson-cue${pvpActive ? ' pvp-cue' : ''}`} role="status">
@@ -148,10 +162,8 @@ export function BadmintonPlayOverlay(props: {
           key={rally?.phase === 'return' ? rally.shot.at : playCue}
           data-dir={cueDir} data-hit={hitAccent} data-fly={!reduced && !!soloAccent}
           data-compact={!pvpActive && shownStreak >= 3 && !showGesture}>
-          {cueDir === 'left' && <MoveIcon side="left" />}
-          {playCue}
-          {cueDir === 'right' && <MoveIcon side="right" />}
-          {playCue === text.cue.inPosition && <CheckIcon />}
+          {cueDir === 'left' || cueDir === 'right' ? <SwipeIcon side={cueDir} /> : playCue === text.cue.inPosition && <CheckIcon />}
+          <span className="cue-words" data-shown={!drawnCue}>{playCue}</span>
         </span>}
         {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}
       </div>}
@@ -166,7 +178,7 @@ export function BadmintonPlayOverlay(props: {
             onClick={(event) => {
               if (event.detail === 0) onKeyboardSwing(side)
             }}>
-            <span className="tap-label" data-timing={pvpActive || swingMiss ? undefined : timingCue}>{text.hud.hit} <SwingIcon side={side} /></span>
+            <span className="tap-label" data-timing={swingMiss ? undefined : timingCue} data-miss={!pvpActive && !!swingMiss && rally && 'attempt' in rally && rally.attempt?.side === side || undefined}><span>{text.hud.hit}</span><SwingIcon side={side} /></span>
           </button>
         ))}
       </div>}
