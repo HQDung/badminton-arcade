@@ -937,8 +937,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         .multiply(Quaternion.RotationAxis(alongDeck, roll))
     let index = 0
     for (let s = 0; s < length; index++) {
-      // Shorter slabs where the deck twists, so the roll reads as a curve.
-      const step = Math.min(length - s, rollAt(s) || rollAt(s + 2) ? 1 : 2)
+      // Shorter slabs where the deck twists or turns, so both read as a curve.
+      const turning = Math.abs(turnDelta(pointAt(s).yaw, pointAt(Math.min(length, s + 2)).yaw))
+      const step = Math.min(length - s, turning > 0.3 ? 0.5 : turning > 0.1 || rollAt(s) || rollAt(s + 2) ? 1 : 2)
       const a = pointAt(s)
       const b = pointAt(s + step)
       const elevated = a.y > 1
@@ -967,8 +968,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       part('#070c15', 0, 0, streetHalfWidth * 2, 0.18, step)
       if (!neonTrack) {
-        part('#526070', 0, 0.095, streetHalfWidth * 2 - 0.4, 0.012, step)
-        for (const side of [-(streetHalfWidth - 0.18), streetHalfWidth - 0.18]) part('#fff4da', side, 0.1, 0.14, 0.012, step)
+        // A hair longer than its slab, so no dark line shows between two of them.
+        part('#526070', 0, 0.095, streetHalfWidth * 2 - 0.4, 0.012, step + 0.04)
+        for (const side of [-(streetHalfWidth - 0.18), streetHalfWidth - 0.18]) part('#fff4da', side, 0.1, 0.14, 0.012, step + 0.04)
       }
       const dash = Math.min(step, 1.45 - s % 4)
       if (!neonTrack && dash > 0) part('#ffd478', 0, 0.11, 0.11, 0.012, dash, (dash - step) / 2)
@@ -976,12 +978,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // blocks at both edges, so a corner reads before the chair reaches it
       // instead of every slab carrying the detail.
       const bend = Math.abs(turnDelta(a.yaw, b.yaw))
-      if (!neonTrack && bend > 0.16 && !rollAt(s) && !rollAt(s + step)) {
-        const kerbCount = Math.max(1, Math.round(step / 0.45))
+      if (!neonTrack && bend / step > 0.08 && !rollAt(s) && !rollAt(s + step)) {
+        const kerbCount = Math.max(1, Math.round(step / 0.5))
         const kerbStep = step / kerbCount
         for (let k = 0; k < kerbCount; k++) {
           const along = -step / 2 + (k + 0.5) * kerbStep
-          const hex = (k + index) % 2 === 0 ? '#d3f65a' : '#f4efe3'
+          const hex = Math.floor((s + (k + 0.5) * kerbStep) * 2) % 2 === 0 ? '#d3f65a' : '#f4efe3'
           for (const side of [-(streetHalfWidth - 0.15), streetHalfWidth - 0.15]) part(hex, side, 0.1, 0.24, 0.07, kerbStep * 0.96, along)
         }
       }
@@ -1078,39 +1080,37 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
     // Finish gantry over the arrival line: two posts on the deck edges, a
-    // crossbeam well above the chase camera, and a voxel chequered board.
-    // Everything is a block in `fillers` (no extra draw calls).
+    // crossbeam well above the chase camera, cloth flags and a chequered board.
+    // It all joins `fillers` (no extra draw calls).
     {
       const at = pointAt(0)
-      const quat = deckQuat(at.yaw, 0)
       const gantryHalf = streetHalfWidth + 0.85
-      const gantry = (hex: string, side: number, lift: number, w: number, h: number, d: number, along = 0) => {
-        const off = new Vector3(side, lift, along).applyRotationQuaternion(quat)
-        meshBlock(hex, at.x + off.x, at.y + off.y, at.z + off.z, w, h, d, hex === '#ff6f8f' ? raceTrim : undefined).rotationQuaternion = quat
+      const gantry = (pieces: Piece[]) => put(pieces, at.x, at.y, at.z, at.yaw)
+      const beam = (hex: string, y: number, r: number, deep: number) => items.bar(hex, [[-gantryHalf - 0.16, y, 0, deep, r], [gantryHalf + 0.16, y, 0, deep, r]], { sides: 16, square: 4, ends: 0.4 })
+      gantry([
+        ...[-gantryHalf, gantryHalf].flatMap((side) => [items.spun('#26343a', [[0, 0], [0.24, 0], [0.24, 0.08], [0.17, 0.14], [0.12, 0.3], [0.105, 4.6], [0.15, 4.78], [0, 4.8]], side, 0, 0, 18),
+          items.spun('#26343a', [[0, 5], [0.05, 5], [0.036, 6.2], [0.07, 6.24], [0.05, 6.32], [0, 6.35]], side, 0, 0, 12)]),
+        beam('#26343a', 4.9, 0.12, 0.13),
+      ])
+      raceTrim.push(geometry.item('race gantry trim', move([
+        ...[-gantryHalf, gantryHalf].flatMap((side) => [0.36, 2.45].map((y) => items.spun('#ff6f8f', [[0.1, y - 0.09], [0.145, y - 0.07], [0.155, y], [0.145, y + 0.07], [0.1, y + 0.09]], side, 0, 0, 18))),
+        beam('#ff6f8f', 5.06, 0.035, 0.14),
+      ], 0, 0, 0, at.yaw), at.x, at.y, at.z, residents))
+      // Two cloth flags fly outward, so the view through the gate stays clear.
+      const cells: Piece[] = []
+      for (const side of [-1, 1]) for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
+        cells.push({ hex: (row + col) % 2 ? '#13252a' : '#fff4da', shape: sheetData((u, v) => {
+          const out = (col + u) / 5, down = (row + v) / 3
+          return [side * (gantryHalf + 0.04 + out * 1.3), 6.2 - down * 0.78 - out * out * 0.12, Math.sin(out * 6.5 + down * 0.7) * 0.11 * out]
+        }, 4, 2, 0.02) })
       }
-      for (const side of [-gantryHalf, gantryHalf]) {
-        gantry('#26343a', side, 2.45, 0.22, 4.9, 0.22)
-        gantry('#ff6f8f', side, 0.36, 0.3, 0.12, 0.3)
-        gantry('#ff6f8f', side, 2.45, 0.26, 0.18, 0.26)
+      // The chequered board hangs from the beam on two hooks, 6 x 2 cells, kept well above the
+      // chase camera (which rides ~3.4 m over the deck) so driving under it never fills the view.
+      cells.push(build.panel('#13252a', roundedRect(2.34, 0.88, 0.12, 5), 0, 4.4, -0.035, 0.05), build.panel('#13252a', roundedRect(2.34, 0.88, 0.12, 5), 0, 4.4, 0.035, 0.05, [0, Math.PI, 0]))
+      for (const face of [0, Math.PI]) for (let row = 0; row < 2; row++) for (let col = 0; col < 6; col++) {
+        if ((row + col) % 2) cells.push(build.panel('#f4efe3', roundedRect(0.35, 0.35, 0.03, 2), (col - 2.5) * 0.36, 4.58 - row * 0.36, face ? -0.065 : 0.065, 0.03, [0, face, 0]))
       }
-      gantry('#26343a', 0, 4.9, gantryHalf * 2 + 0.22, 0.24, 0.26)
-      gantry('#ff6f8f', 0, 5.08, gantryHalf * 2 + 0.22, 0.06, 0.28)
-      // Outward flags keep the view through the gate clear.
-      for (const side of [-1, 1]) {
-        gantry('#26343a', side * gantryHalf, 5.62, 0.08, 1.24, 0.08)
-        for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) {
-          gantry((row + col) % 2 ? '#13252a' : '#fff4da', side * (gantryHalf + 0.17 + col * 0.26),
-            6.08 - row * 0.26, 0.26, 0.26, 0.06)
-        }
-      }
-      // Chequered board hanging from the beam, 6 x 2 cells, kept well above
-      // the chase camera (which rides ~3.4 m over the deck) so driving under
-      // it never fills the view.
-      for (let row = 0; row < 2; row++) {
-        for (let col = 0; col < 6; col++) {
-          gantry((row + col) % 2 ? '#f4efe3' : '#13252a', (col - 2.5) * 0.36, 4.66 - row * 0.36, 0.36, 0.36, 0.1)
-        }
-      }
+      gantry(cells)
     }
     // Single-section race: no sector gantries are drawn.
     // Paint the obstructed side in advance for each Forma 3D obstacle (the
@@ -1478,8 +1478,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         console.warn(`Grand Prix track validation: ${errors.length} error(s)`)
         for (const e of errors.slice(0, 40)) {
           console.warn(`  ${e.message}`)
-          const marker = meshBlock('#ff2a2a', e.x, e.y + 0.5, e.z, 0.7, 0.7, 0.7)
-          marker.isPickable = false
+          put([items.pebble('#ff2a2a', 0, 0, 0, 0.7, 0.7, 0.7)], e.x, e.y + 0.5, e.z, 0)
         }
       }
     }
@@ -1852,21 +1851,14 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const top = roofY(i * 4)
       put(build.column(0.15, top, '#8d9aa8', teal), cx, 0, cz)
     })
-    for (let i = 0; i < 16; i++) {
-      const a = (120 + i * 7.5) * Math.PI / 180
-      const b = a + Math.PI / 24
-      const panel = (color: string, rx: number, rz: number, drop: number, h: number, depth: number, lamp = false) => {
-        const x = ellipseX(a, rx), z = ellipseZ(a, rz)
-        const dx = ellipseX(b, rx) - x, dz = ellipseZ(b, rz) - z
-        const dy = roofY(i + 1) - roofY(i)
-        const mesh = meshBlock(color, x + dx / 2, roofY(i) + dy / 2 - drop, z + dz / 2,
-          Math.hypot(dx, dy, dz) + depth * 0.17, h, depth, lamp ? windows : undefined, 'plain')
-        mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(dy, Math.hypot(dx, dz)))
-      }
-      panel('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7)
-      panel(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)
-      if (i % 2 === 0) panel('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, true)
-    }
+    // The canopy, its front beam and its lamps each follow the curve in one piece.
+    const canopy = (hex: string, rx: number, rz: number, drop: number, high: number, deep: number, from = 0, to = 16) =>
+      items.bar(hex, Array.from({ length: Math.round((to - from) * 2) + 1 }, (_, k) => {
+        const i = from + k / 2, a = (120 + i * 7.5) * Math.PI / 180
+        return [ellipseX(a, rx), roofY(i) - drop, ellipseZ(a, rz), deep / 2, high / 2] as const
+      }), { sides: 20, square: 5, smooth: 1, ends: 0.25 })
+    put([canopy('#9fc6bd', arenaRX + 0.3, arenaRZ + 0.3, 0, 0.24, 2.7), canopy(teal, arenaRX - 0.95, arenaRZ - 0.95, 0.18, 0.32, 0.3)], 0, 0, 0, 0)
+    shine(Array.from({ length: 8 }, (_, n) => canopy('#ffe3aa', arenaRX - 0.98, arenaRZ - 0.98, 0.39, 0.11, 0.2, n * 2 + 0.1, n * 2 + 1.1)), 0, 0, 0)
     // Floodlight masts clear of the west canopy roof, on the west and
     // south-east aprons; the sea-facing north and the race exit stay open.
     for (const deg of [150, 210, 315]) {
@@ -1918,6 +1910,13 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     }
     const tronBox = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) =>
       tronPush(material, geometry.box(name, x, y, z, w, h, d, material))
+    // Beams and blocks of the frame have eased, continuous edges along their longest side.
+    const tronBar = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) => {
+      const up = h >= w, half = (up ? h : w) / 2
+      const mesh = tronPush(material, geometry.surface(name, [loftData(up ? [[0, -half, 0, w / 2, d / 2], [0, half, 0, w / 2, d / 2]] : [[-half, 0, 0, d / 2, h / 2], [half, 0, 0, d / 2, h / 2]], { sides: 24, square: 6, ends: Math.min(0.3, 0.05 / Math.min(w, h, d)) })], material))
+      mesh.position.set(x, y, z)
+      return mesh
+    }
     const gateHalf = 2.6
 
     // Dark glossy forecourt pad running from the planter corridor under the gate.
@@ -1939,10 +1938,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     // Angular white portal frame on each post, with cyan edge lights.
     for (const side of [-1, 1]) {
       const px = gateX + side * gateHalf
-      tronBox('tron base', px, 0.18, gateZ, 0.96, 0.36, 0.96, tronDark)
-      tronBox('tron pillar', px, 2.15, gateZ, 0.56, 3.7, 0.56, tronWhite)
+      tronPush(tronDark, geometry.shaped('tron base', px, 0, gateZ, loftData([[0, 0, 0, 0.5, 0.5], [0, 0.2, 0, 0.49, 0.49], [0, 0.36, 0, 0.38, 0.38]], { sides: 28, square: 6, smooth: 1, ends: 0.12 }), tronDark))
+      tronBar('tron pillar', px, 2.15, gateZ, 0.56, 3.7, 0.56, tronWhite)
       for (const face of [-1, 1]) {
-        tronBox('tron pillar light', px - side * 0.2, 2.1, gateZ + face * 0.295, 0.075, 3.5, 0.035, tronCyan)
+        tronBar('tron pillar light', px - side * 0.2, 2.1, gateZ + face * 0.295, 0.075, 3.5, 0.035, tronCyan)
       }
       // Inward-leaning white blade sweeping up to the apex.
       const sweep = (r: number, deep: number, z = 0) => loftData([[side * gateHalf, 3.86, z, r * 1.15, deep], [side * gateHalf * 0.97, 4.35, z, r * 1.1, deep], [side * gateHalf * 0.8, 5.05, z, r, deep], [side * gateHalf * 0.45, 5.72, z, r * 0.9, deep], [side * 0.5, 6.02, z, r * 0.85, deep]], { sides: 14, square: 4, smooth: 4, ends: 0.1 })
@@ -1950,11 +1949,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // Its light runs along both faces of the sweep.
       tronPush(tronCyan, geometry.surface('tron arch blade light', [sweep(0.03, 0.02, 0.24), sweep(0.03, 0.02, -0.24)], tronCyan)).position.set(gateX, 0, gateZ)
     }
-    tronBox('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
-    tronBox('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
+    tronBar('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
+    tronBar('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
     // White lintel with a cyan under-light, carrying the race banner on both faces.
-    tronBox('tron lintel', gateX, 4.44, gateZ, 6.0, 0.7, 0.46, tronWhite)
-    tronBox('tron lintel light', gateX, 4.02, gateZ, 4.9, 0.08, 0.48, tronCyan)
+    tronBar('tron lintel', gateX, 4.44, gateZ, 6.0, 0.7, 0.46, tronWhite)
+    tronBar('tron lintel light', gateX, 4.02, gateZ, 4.9, 0.08, 0.48, tronCyan)
     signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#8ef7ff', gateX, 4.44, gateZ - 0.245, 4.6, 0.6, Math.PI))
     signs.push(gymSign(scene, geometry, 'ĐƯỜNG ĐUA XE LĂN', '#8ef7ff', gateX, 4.44, gateZ + 0.245, 4.6, 0.6, 0))
 
@@ -1962,10 +1961,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const side of [-1, 1]) {
       const kx = gateX + side * 3.15
       const kz = gateZ - 0.25
-      tronBox('tron kiosk post', kx - 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
-      tronBox('tron kiosk post', kx + 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
-      tronBox('tron kiosk bar', kx, 2.245, kz, 0.78, 0.11, 0.2, tronWhite)
-      tronBox('tron kiosk bar', kx, 0.055, kz, 0.78, 0.11, 0.2, tronWhite)
+      tronBar('tron kiosk post', kx - 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
+      tronBar('tron kiosk post', kx + 0.335, 1.15, kz, 0.11, 2.3, 0.2, tronWhite)
+      tronBar('tron kiosk bar', kx, 2.245, kz, 0.78, 0.11, 0.2, tronWhite)
+      tronBar('tron kiosk bar', kx, 0.055, kz, 0.78, 0.11, 0.2, tronWhite)
       tronBox('tron kiosk screen', kx, 1.15, kz - 0.06, 0.56, 2.02, 0.05, tronPortal)
     }
 

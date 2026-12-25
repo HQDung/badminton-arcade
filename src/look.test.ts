@@ -36,7 +36,7 @@ const boxes: Record<string, number> = {
   'cemeteryGhostParts.ts': 53,
   'cemeteryScenery.ts': 40,
   'cemeterySpiritParts.ts': 151,
-  'city.ts': 82,
+  'city.ts': 56,
   'cityGround.ts': 36,
   'cityPlan.ts': 5,
   'cityScenery.ts': 20,
