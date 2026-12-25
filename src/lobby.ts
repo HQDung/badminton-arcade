@@ -7,7 +7,7 @@ import { animate,reactNpc,type Actor } from './social.hot'
 import { stepClubAvatars, type ClubAvatar } from './clubAvatars.hot'
 import type { ClubPlayerSnapshot, ClubPose } from './multiplayer/clubProtocol'
 import type { Gesture,Pose } from './skyline'
-import { contactShadow } from './courtFinish'
+import { contactShadow } from './games/badminton/rendering/court/courtFinish'
 import { skyDomeRadius } from './sunsetSky'
 import { rockMooredShip } from './mooredShip.hot'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
@@ -27,14 +27,14 @@ import * as items from './itemShapes'
 import { juiceCup as juiceCupPieces, racketOnEnd, waitingRod } from './clubShapes'
 import { cutData, loftData, placed, ringData, roundedRect, slabData, turnedData } from './roundShapes'
 import { joystickWorldMove } from './joystick'
-import { nearSinglesGate } from './courtMenu'
+import { nearSinglesGate } from './games/badminton/app/courtMenu'
 import { formatGateRecord, juiceSipProgress, lobbyIntroState } from './outdoor'
 import { advanceWalkRoute, cityStops, clipCamera, constrain, doorHalf, fishingSpot, gateZ, insideFoyer, mooredShipHeightScale, nearFishingSpot,
   nearbyCityStop, nearbyStall, raceCameraBlockers, route, onShipDeck, shipEntry, shipDeckY, shipGangway, gangwayStartX, gangwayEndX,
   cameraCeiling, gangwaySlope, inRoofedRoom, dockSurfaceY, walkSurfaceY, singlesGate, startInside, startOutside, stalls, type Stall, type CityStop, walkStep, walkSpeed, wallZ, type Point, type Rect } from './walkmap'
-import { gymSign, makeStadiumLighting } from './gym'
+import { gymSign, makeStadiumLighting } from './games/badminton/rendering/court/gym'
 import { cemeteryGloom } from './cemetery'
-import { makeCourtArchitecture, makeCourtSurface } from './courtArchitecture'
+import { makeCourtArchitecture, makeCourtSurface } from './games/badminton/rendering/court/courtArchitecture'
 import { makeFloodlightBeams, makeStadiumBowl } from './stadiumBowl'
 import { ARENA, approachYaw, boostHeld, chaseCamY, pitchAt, raceCamBack, raceCamHeight, raceFov, raceFovKickMax } from './games/wheelchair-race/track/grandPrix'
 import type { RaceResult, RaceStartOptions } from './city'
@@ -374,7 +374,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
 
   async function makeWalker(body = athlete, anchor = pivot): Promise<Walker | undefined> {
     if (!compareDuck) {
-      if (body === athlete) void import('./racketModel').then(({ loadRacket }) => {
+      if (body === athlete) void import('./games/badminton/rendering/racket/racketModel').then(({ loadRacket }) => {
         if (!scene.isDisposed) return loadRacket(scene, backMount, (recolor) => {
           recolorStoredRacket = recolor
           recolorStoredRacket?.(gripColor)
@@ -447,10 +447,10 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     dirty = true
     // Draw the first lobby frame before requesting any decoration model.
     frame()
-    void import('./courtProps').then(({ loadCourtProps }) =>
+    void import('./games/badminton/rendering/court/courtProps').then(({ loadCourtProps }) =>
       loadCourtProps(scene, { posts: netPostFallbacks }, architectureChanged)).catch(reportArchitectureError)
     if (query.get('courtArchitecture') !== 'original') {
-      void import('./courtModuleModels').then((models) => {
+      void import('./games/badminton/rendering/court/courtModuleModels').then((models) => {
         if (disposed) return
         applyFloodlightNight = models.applyFloodlightNight
         return models.loadCourtModules(scene, modules, () => setAtmosphere(nightLevel))

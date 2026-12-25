@@ -41,10 +41,9 @@ const boxes: Record<string, number> = {
   'cityPlan.ts': 5,
   'cityScenery.ts': 20,
   'concertStage.ts': 7,
-  'courtArchitecture.ts': 8,
   'fishingWharf.ts': 5,
-  'officials.ts': 10,
-  'venue.ts': 27,
+  'games/badminton/rendering/court/courtArchitecture.ts': 8,
+  'games/badminton/rendering/court/venue.ts': 27,
   'walkway.ts': 49,
 }
 
@@ -83,7 +82,7 @@ describe('the look (docs/LOOK.md)', () => {
   })
 
   it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {
-    expect(using(/new ShaderMaterial\(/)).toEqual(['court.ts', 'games/sunset-catch/rendering/lagoon/lagoon.ts', 'safariStage.ts', 'seeThrough.ts', 'shuttleFire.ts'])
+    expect(using(/new ShaderMaterial\(/)).toEqual(['games/badminton/app/badmintonRuntime.ts', 'games/badminton/rendering/shuttle/shuttleFire.ts', 'games/sunset-catch/rendering/lagoon/lagoon.ts', 'safariStage.ts', 'seeThrough.ts'])
     expect(using(/\bCreateBox\(/)).toEqual(['games/wheelchair-race/rendering/racers/raceModels.ts'])
     for (const file of ['court.ts', 'lobby.ts', 'characterPreview.ts']) expect(sources.find((source) => source.file === file)!.text).toContain('flatWorld()')
   })

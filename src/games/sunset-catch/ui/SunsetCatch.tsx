@@ -171,13 +171,25 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
     return window.matchMedia('(orientation: landscape) and (min-width: 620px)').matches
   })
+  const [largeLayout, setLargeLayout] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+    return window.matchMedia('(orientation: landscape) and (min-width: 1024px)').matches
+  })
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
-    const mq = window.matchMedia('(orientation: landscape) and (min-width: 620px)')
-    const onChange = () => setWideLandscape(mq.matches)
+    const wide = window.matchMedia('(orientation: landscape) and (min-width: 620px)')
+    const large = window.matchMedia('(orientation: landscape) and (min-width: 1024px)')
+    const onChange = () => {
+      setWideLandscape(wide.matches)
+      setLargeLayout(large.matches)
+    }
     onChange()
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
+    wide.addEventListener?.('change', onChange)
+    large.addEventListener?.('change', onChange)
+    return () => {
+      wide.removeEventListener?.('change', onChange)
+      large.removeEventListener?.('change', onChange)
+    }
   }, [])
   const [voxel, setVoxel] = useState(true)
   const selected = useRef(voxel)
@@ -531,7 +543,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     if (!inGame || resting) menu.current?.querySelector<HTMLButtonElement>('.catch-home .primary, .pond-regions button:enabled, .journal-nav [aria-pressed=true], .fishing-controls .primary')?.focus({ preventScroll: true })
     else if (view.phase === 'done') retryButton.current?.focus({ preventScroll: true })
     else castButton.current?.focus({ preventScroll: true })
-  }, [view.phase, resting, screen, collection])
+  }, [view.phase, view.practice, resting, screen, collection])
 
   function cast() {
     if (readyRunRef.current !== run || frozen.current || !inGame || lifecycle.hidden || awaitFingerLiftRef.current) return
@@ -760,6 +772,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     run.elapsed = 0
     run.feedback = null
     setView(hud(run))
+    castButton.current?.focus({ preventScroll: true })
   }
 
   function startPractice() {
@@ -964,11 +977,14 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
   const endlessRefillOpen = Boolean(endlessState && canRefillSlot(endlessState, progressRef.current, equipped.count))
   const panelCopy = landscapePanelCopy(uiLang)
   const rodMeta = rodPassiveInfo(activeGear.rodId, uiLang)
-  const useSidePanel = Boolean(adventurePlay && wideLandscape)
+  const useSidePanel = Boolean(adventurePlay && wideLandscape && !largeLayout)
+  const screenName = collection ? 'journal' : screen
+  const widePlay = Boolean(largeLayout && screenName === 'play')
+  const wideModalOpen = Boolean(widePlay && !collection && (resting || endlessEnded || (done && !isEndless)))
   useEffect(() => {
-    if (!useSidePanel) return
+    if (!useSidePanel && !widePlay) return
     syncHudDom()
-  }, [useSidePanel])
+  }, [useSidePanel, widePlay])
 
   const cmdRefs = {
     cmdBoxRef, cmdSubRef, cmdHotRef, cmdSubTextRef, cmdMainRef,
@@ -1032,11 +1048,12 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     onSkipPractice={skipPractice} onOpenMap={() => setScreen('map')}
     endlessEnded={endlessEnded} started={view.started}
     onTogglePause={togglePause} adventurePlay={adventurePlay} onGoHome={goHome}
+    hideHome={Boolean(wideModalOpen && resting && !isEndless)}
   />
 
   const hudNode = (((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting))) && (
     <FishingHud
-      useSidePanel={useSidePanel} isEndless={isEndless} endlessState={endlessState}
+      useSidePanel={useSidePanel || widePlay} isEndless={isEndless} endlessState={endlessState}
       endlessInRest={endlessInRest} endlessPhaseNum={endlessPhaseNum} endlessBanner={endlessBanner}
       te={te} view={view} adv={adv} panelCopy={panelCopy} stage={stage} run={run}
       copy={copy} stageGoalText={stageGoalText} starRow={starRow} stars={stars}
@@ -1080,6 +1097,28 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
     />
   )
 
+  const controlsActionsNode = (
+    <FishingControlsActions
+      stage={Boolean(stage)} beforeCast={beforeCast} run={run} activeLocale={activeLocale}
+      goal={goal} prismReady={prismReady} weatherHint={weatherHint}
+      dailyDoneCount={daily.filter(task => task.done).length} copy={copy} progress={progress}
+      onConfigure={configure} onRetry={retry} onOpenDaily={() => setJournalPage('Daily')}
+      resting={resting} isEndless={isEndless} endlessState={endlessState} endlessEnded={endlessEnded}
+      done={done} te={te} endlessPauseConfirm={endlessPauseConfirm} setEndlessPauseConfirm={setEndlessPauseConfirm}
+      onTogglePause={togglePause} onRetryEndless={retryEndless} onEndEndlessConfirm={handleEndEndlessConfirm}
+      onSelectStage={selectStage} onOpenEndlessPrep={() => setEndlessPrep({})} onGoHome={goHome}
+      showHomeInPause={wideModalOpen}
+      stars={stars} nextStage={Boolean(nextStage)} nextIndex={nextIndex} mastery={mastery}
+      routeLength={route.length} unplayedBonus={unplayedBonus} retryButton={retryButton}
+      viewPhase={view.phase} onOpenJournal={setJournalPage} preview={preview} artStatus={artStatus} voxel={voxel}
+      onSelectStyle={isVoxel => {
+        selected.current = isVoxel
+        setVoxel(selected.current)
+        castButton.current?.focus({ preventScroll: true })
+      }}
+    />
+  )
+
   const sceneNode = (
     <div className="fishing-scene">
       {preparing && <div role="status" className="catch-preparing" style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', background: '#30283f', color: '#fff4d0', pointerEvents: 'none' }}>
@@ -1110,7 +1149,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       {choosing && <FishingMap legacyRodCount={equipped.count} badges={badges} legacyBadges={legacyBadges} play={selectStage} stage={run.stage}
         winStreak={retention.winStreak} assistEnabled={retention.assistEnabled} onToggleAssist={toggleAssist}
         endlessWeeklyScore={currentWeeklyScore} onOpenEndless={() => setEndlessPrep({})} locale={activeLocale} />}
-      {!useSidePanel && hudNode}
+      {!useSidePanel && !widePlay && hudNode}
       {((!done && inGame && !resting) || (isEndless && !endlessEnded && inGame && !resting)) && <>
         {inGame && !done && !resting && stage && !isEndless && (view.practice
           ? <span className="water-hint" data-practice="true">{view.phase === 'cast' ? copy.practice.waterCast : view.feedback === 'miss' ? copy.practice.waterMiss : copy.practice.waterAim}</span>
@@ -1152,6 +1191,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       )}
 
       {resting && <div className="fishing-result">
+        <div className={wideModalOpen ? 'catch-modal-box' : undefined}>
         {isEndless && endlessState ? (
           <EndlessPauseCard endlessState={endlessState} endlessBest={endlessBest} te={te} time={view.time} />
         ) : (
@@ -1186,9 +1226,15 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
           </button>}
         </div>
         )}
+        {wideModalOpen && <div className="fishing-controls catch-modal-controls">
+          {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
+          {controlsActionsNode}
+        </div>}
+        </div>
       </div>}
       {!resting && view.impact && <strong className="fishing-splash" aria-hidden="true">{stage?.boss ? copy.boss.bossEscapedOverlay : copy.boss.fishCaughtYouOverlay}</strong>}
       {(((done && !isEndless) || endlessEnded) || collection) && <div key={collection ? "book" : "result"} className="fishing-result">
+        <div className={wideModalOpen ? 'catch-modal-box' : undefined}>
         {collection ? (
           <FishingJournal
             journalPage={journalPage} setJournalPage={setJournalPage} copy={copy} activeLocale={activeLocale}
@@ -1256,12 +1302,28 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
             target={target} goal={goal} dailyHint={dailyHint}
           />
         )}
+        {wideModalOpen && <div className="fishing-controls catch-modal-controls">
+          {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
+          {controlsActionsNode}
+        </div>}
+        </div>
       </div>}
     </div>
   )
-  return <section inert={suspended} ref={menu} className="fishing" data-screen={collection ? 'journal' : screen} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
+  return <section inert={suspended} ref={menu} className="fishing" data-screen={screenName} data-adventure={Boolean(stage && inGame)} data-adventure-play={adventurePlay} data-side-panel={useSidePanel || undefined} data-layout={largeLayout ? 'wide' : undefined} data-endless={isEndless || undefined} data-assist-banner={showPreCastAssist || undefined} data-resting={resting} data-voxel={showVoxel} data-reduced={reduced} role="dialog" aria-modal="true" aria-labelledby="fishing-title">
     {sceneNode}
-    {useSidePanel ? (
+    {widePlay ? <>
+      {headerNode}
+      {(hudNode || assistNode || rodSlotNode) && <aside className="catch-side-panel catch-left-rail" aria-label={panelCopy.goalLabel}>
+        {hudNode}
+        {assistNode}
+        {rodSlotNode}
+      </aside>}
+      {(endlessInRest || sideItemsNode || sideCommandNode) && <aside className="catch-side-panel catch-right-rail" aria-label={uiLang === 'vi' ? 'Vật phẩm & lệnh' : 'Items & commands'}>
+        {endlessInRest ? endlessRestNode : sideItemsNode}
+        {sideCommandNode}
+      </aside>}
+    </> : useSidePanel ? (
       <aside className="catch-side-panel" aria-label={panelCopy.goalLabel}>
         {headerNode}
         <div className="catch-side-scroll">
@@ -1281,7 +1343,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
       {endlessRestNode}
       {portraitDockNode}
     </>}
-    {((inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast))) || (!inGame && home && !collection && !editing && !endlessPrep)) && <div className="fishing-controls" data-home-panel={!inGame || undefined}>
+    {!wideModalOpen && ((inGame && (endlessEnded || (done && !isEndless) || resting || (!stage && beforeCast))) || (!inGame && home && !collection && !editing && !endlessPrep)) && <div className="fishing-controls" data-home-panel={!inGame || undefined}>
       {!inGame && <div className="catch-home-side-panel">
         <p className="catch-home-side-lead">{uiLang === 'vi' ? 'Tiến độ & Phím tắt' : 'Progress & Shortcuts'}</p>
         <div className="catch-home-side-stats">
@@ -1294,24 +1356,7 @@ export function Fishing({ lifecycle = document, onClose, onSound, muted, onToggl
         </div>
       </div>}
       {finalPopup && <p className="catch-final-popup" role="status">{finalPopup.text} · +{finalPopup.points}{finalPopup.recordLabel && ' · ' + finalPopup.recordLabel}</p>}
-      <FishingControlsActions
-        stage={Boolean(stage)} beforeCast={beforeCast} run={run} activeLocale={activeLocale}
-        goal={goal} prismReady={prismReady} weatherHint={weatherHint}
-        dailyDoneCount={daily.filter(task => task.done).length} copy={copy} progress={progress}
-        onConfigure={configure} onRetry={retry} onOpenDaily={() => setJournalPage('Daily')}
-        resting={resting} isEndless={isEndless} endlessState={endlessState} endlessEnded={endlessEnded}
-        done={done} te={te} endlessPauseConfirm={endlessPauseConfirm} setEndlessPauseConfirm={setEndlessPauseConfirm}
-        onTogglePause={togglePause} onRetryEndless={retryEndless} onEndEndlessConfirm={handleEndEndlessConfirm}
-        onSelectStage={selectStage} onOpenEndlessPrep={() => setEndlessPrep({})} onGoHome={goHome}
-        stars={stars} nextStage={Boolean(nextStage)} nextIndex={nextIndex} mastery={mastery}
-        routeLength={route.length} unplayedBonus={unplayedBonus} retryButton={retryButton}
-        viewPhase={view.phase} onOpenJournal={setJournalPage} preview={preview} artStatus={artStatus} voxel={voxel}
-        onSelectStyle={isVoxel => {
-          selected.current = isVoxel
-          setVoxel(selected.current)
-          castButton.current?.focus({ preventScroll: true })
-        }}
-      />
+      {controlsActionsNode}
     </div>}
     {pending && !endlessEnded && <button className="view-button save-pending" onClick={() => void fishingStore.flush()}>{copy.buttons.saveRetry}</button>}
     {endlessPrep && <EndlessPrepSheet

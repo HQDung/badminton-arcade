@@ -1,9 +1,9 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { vector, type makeGeometry } from './geometry'
-import { mountOpponentRacket, type RacketPose } from './racketOpponent'
+import { mountOpponentRacket, type RacketPose } from './games/badminton/rendering/racket/racketOpponent'
 import { anchors } from './assets/court/umpire-chair.json'
-import type { Opponent, RallyResult } from './rally'
+import type { Opponent, RallyResult } from './games/badminton/gameplay/rally'
 
 type Geometry = ReturnType<typeof makeGeometry>
 type Species = 'zinnia' | Opponent | 'orson'

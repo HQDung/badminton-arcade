@@ -190,4 +190,7 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 - Two walls that meet share one round pier at their corner. A rail that turns gets a post at each turn.
 - A sign's backing lies behind its picture: check the offset, or the board hides the words.
 - Hair must cover the skull all round: look from the front and above for skin that shows through.
+- Night belongs to the check too: clouds, far hills and lamp beams must darken or fade with the sky. A fade kept in vertex colours needs `mesh.hasVertexAlpha = true`.
+- Light is no wall: keep beams and glows out of `adoptThings`, or they are drawn solid.
+- A road that bends is cut finer in the bend (`trackCuts`), and every skin laid on it uses the same cuts.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.

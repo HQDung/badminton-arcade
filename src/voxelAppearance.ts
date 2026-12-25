@@ -10,7 +10,7 @@ import {
   skirtPieces, sleevePieces, thighPieces, topPieces, type SleeveLook,
 } from './playerShapes'
 import { shade } from './peopleShapes'
-import { gripFromWrist } from './stroke'
+import { gripFromWrist } from './games/badminton/gameplay/stroke'
 
 type Geometry = ReturnType<typeof makeGeometry>
 
