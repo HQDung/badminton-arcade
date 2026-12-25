@@ -9,8 +9,10 @@ import * as scenes from './sceneryShapes'
 
 // The rules of docs/LOOK.md that a machine can check.
 const root = import.meta.dirname
+// A design sample on its own page, not a part of the game: main.tsx opens it only when the address asks for it.
+const samples = ['games/wheelchair-race/rendering/neon/neonConceptScene.ts']
 const sources = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts') && !file.includes('.test.') && !file.includes('.tmp.'))
-  .map((file) => ({ file: file.replaceAll('\\', '/'), text: readFileSync(join(root, file), 'utf8') }))
+  .map((file) => ({ file: file.replaceAll('\\', '/'), text: readFileSync(join(root, file), 'utf8') })).filter(({ file }) => !samples.includes(file))
 const using = (pattern: RegExp) => sources.filter(({ text }) => pattern.test(text)).map(({ file }) => file).sort()
 
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
@@ -57,7 +59,7 @@ describe('the look (docs/LOOK.md)', () => {
 
   it('takes the one light: no other lit shaders, no raw Babylon boxes', () => {
     expect(using(/new ShaderMaterial\(/)).toEqual(['court.ts', 'games/sunset-catch/rendering/lagoon/lagoon.ts', 'safariStage.ts', 'seeThrough.ts', 'shuttleFire.ts'])
-    expect(using(/\bCreateBox\(/)).toEqual(['raceModels.ts'])
+    expect(using(/\bCreateBox\(/)).toEqual(['games/wheelchair-race/rendering/racers/raceModels.ts'])
     for (const file of ['court.ts', 'lobby.ts', 'characterPreview.ts']) expect(sources.find((source) => source.file === file)!.text).toContain('flatWorld()')
   })
 

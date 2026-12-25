@@ -4,6 +4,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
+import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder'
@@ -20,9 +21,24 @@ export function sunDisc(scene: Scene, name: string, diameter: number, height: nu
 }
 
 class SunsetHaze extends MaterialPluginBase {
+  // 0 while a Neon Circuit sky texture is painted on the dome: its sunset halo
+  // and cloud wisps would tint the variant's own sky.
+  amount = 1
+
   constructor(material: StandardMaterial) {
     super(material, 'SunsetHaze', 200)
     this._enable(true)
+  }
+
+  getUniforms() {
+    return {
+      ubo: [{ name: 'sunsetHazeAmount', size: 1, type: 'float' }],
+      fragment: 'uniform float sunsetHazeAmount;',
+    }
+  }
+
+  bindForSubMesh(uniforms: UniformBuffer) {
+    uniforms.updateFloat('sunsetHazeAmount', this.amount)
   }
 
   getCustomCode(stage: string) {
@@ -32,7 +48,7 @@ class SunsetHaze extends MaterialPluginBase {
         vec3 skyRay = normalize(vPositionW - vEyePosition.xyz);
         vec3 solarRay = normalize(vec3(${sunsetPosition.x.toFixed(2)}, ${sunsetPosition.y.toFixed(2)}, ${sunsetPosition.z.toFixed(2)}) - vEyePosition.xyz);
         float alignment = max(0.0, dot(skyRay, solarRay));
-        float halo = pow(alignment, 24.0);
+        float halo = pow(alignment, 24.0) * sunsetHazeAmount;
         color.rgb = mix(color.rgb, vec3(1.0, 0.70, 0.36), halo * 0.52);
         color.rgb += vec3(0.19, 0.20, 0.11) * halo * halo * halo;
         // Broken ribbons of high cloud catch the last light above the mountains.
@@ -41,7 +57,7 @@ class SunsetHaze extends MaterialPluginBase {
         float variation = sin(wind.x * 2.7 + sin(wind.y * 1.9)) + sin(wind.y * 6.0 - wind.x);
         float wisps = smoothstep(1.1, 1.95, variation + 0.18 * sin(wind.y * 31.0));
         wisps *= smoothstep(0.10, 0.25, skyRay.y) * (1.0 - smoothstep(0.39, 0.66, skyRay.y));
-        color.rgb = mix(color.rgb, vec3(1.0, 0.81, 0.66), wisps * 0.28);`,
+        color.rgb = mix(color.rgb, vec3(1.0, 0.81, 0.66), wisps * 0.28 * sunsetHazeAmount);`,
     }
   }
 }
@@ -78,7 +94,8 @@ export function makeSunsetSkyDome(scene: Scene, radius = skyDomeRadius, centerY 
   const mat = new StandardMaterial('sunset spherical sky mat', scene)
   mat.disableLighting = true
   mat.emissiveTexture = tex
-  new SunsetHaze(mat)
+  const sunsetTex = tex
+  const haze = new SunsetHaze(mat)
   mat.specularColor = Color3.Black()
   mat.backFaceCulling = false
   mat.fogEnabled = false
@@ -101,7 +118,14 @@ export function makeSunsetSkyDome(scene: Scene, radius = skyDomeRadius, centerY 
     mat.alpha = Math.max(0.08, 1 - t * 0.92)
   }
 
-  return { mesh, material: mat, setNight }
+  // Swap the painted dome texture (a Neon Circuit variant's sky) and silence
+  // the sunset haze while it is shown; `null` puts the sunset gradient back.
+  function setSkyTexture(next: typeof tex | null) {
+    mat.emissiveTexture = next ?? sunsetTex
+    haze.amount = next ? 0 : 1
+  }
+
+  return { mesh, material: mat, setNight, setSkyTexture }
 }
 
 // The same star field surrounds both cameras, including the zenith.
@@ -129,7 +153,7 @@ export function makeStadiumSky(scene: Scene, { ball, paint }: ReturnType<typeof 
     stars.setEnabled(enabled && material.alpha > 0.01)
   }
   setNight(0)
-  return { mesh: dome.mesh, stars, setNight }
+  return { mesh: dome.mesh, stars, setNight, setSkyTexture: dome.setSkyTexture }
 }
 
 // Crisp 128x128 pixel-art sunset cobblestone/brick paving texture (NEAREST_SAMPLINGMODE).

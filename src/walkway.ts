@@ -15,6 +15,7 @@ import { dressCoast } from './coastalDetails'
 import { buildCoastalLight } from './coastalLight'
 import { makeMountainBackdrop } from './mountainRange'
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture'
+import { Texture } from '@babylonjs/core/Materials/Textures/texture'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { Color3 } from '@babylonjs/core/Maths/math.color'
 import { GlowLayer } from '@babylonjs/core/Layers/glowLayer'
@@ -38,6 +39,8 @@ import { writeVisitorPose, writeButterflyPose } from './outdoor.hot'
 import { butterflyOffset, lanternGlowLevel, sailboatX, visitorStateAt, type VisitorPath } from './outdoor'
 import { makeOceanRippleTexture, makePlazaPaverTexture, makeStadiumSky, plazaPaverUv, sunDisc } from './sunsetSky'
 import { boostLanternMaterials } from './lanternGlow'
+import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
+import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -66,19 +69,19 @@ import type { Piece } from './peopleShapes'
 import { dockOrigin, dockTurn, toDockX, toDockZ, wharfLamps } from './wharfLayout'
 
 // Everything outside the foyer plus the foyer furniture. Built only when the player first picks "Đi dạo".
-export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
+export function buildWalkway(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false) {
   // Block repeated scene-wide material invalidation during construction. Restoring
   // the caller's setting keeps Babylon's normal dirty-update behavior.
   const previousBlockMaterialDirtyMechanism = scene.blockMaterialDirtyMechanism
   scene.blockMaterialDirtyMechanism = true
   try {
-    return forTheWorld(() => buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded))
+    return forTheWorld(() => buildWalkwayContents(scene, geometry, sunsetKey, onShipLoaded, neonTrack))
   } finally {
     scene.blockMaterialDirtyMechanism = previousBlockMaterialDirtyMechanism
   }
 }
 
-function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void) {
+function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeometry>, sunsetKey: DirectionalLight, onShipLoaded: () => void, neonTrack = false) {
   RegisterThinInstanceMesh()
   const { box, prop, leaves: leafClump, paint } = geometry
   const solid = paint('walkway solid', '#ffffff')
@@ -591,7 +594,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     (hex, x, y, z, w, h, d, into, pat) => block(hex, x, y, z, w, h, d, into, pat),
     (alpha) => { oceanMat.alpha = alpha },
     fillers,
-    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw))
+    (pieces, x, y, z, yaw) => put(pieces, x, y, z, yaw), neonTrack)
   const concert = makeConcertStage(scene, geometry)
   scene.onDisposeObservable.addOnce(() => concert.dispose())
 
@@ -782,12 +785,38 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
 
   let enabled = false
   let currentNight = 0
+  // Neon Circuit (phase 3): the race swaps the sunset dome for the variant's
+  // own painted sky; the dome stays opaque while it is shown.
+  let neonSkyVariant: CupRaceVariant | null = null
+  let neonSkyTexture: DynamicTexture | null = null
+  function setNeonSky(variant: CupRaceVariant | null) {
+    if (!variant) {
+      if (!neonSkyVariant) return
+      neonSkyVariant = null
+      neonSkyTexture?.dispose()
+      neonSkyTexture = null
+      skyDome.setSkyTexture(null)
+      skyDome.setNight(currentNight, enabled)
+      return
+    }
+    if (neonSkyVariant === variant) return
+    const tex = new DynamicTexture(`neon sky ${variant}`, { width: 32, height: 512 }, scene, false, Texture.BILINEAR_SAMPLINGMODE)
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE
+    paintNeonSkyDome(tex.getContext() as unknown as SkyCanvas, 32, 512, variant)
+    tex.update()
+    neonSkyTexture?.dispose()
+    neonSkyTexture = tex
+    neonSkyVariant = variant
+    skyDome.setSkyTexture(tex)
+    skyDome.setNight(0, enabled)
+  }
   function setLanternGlow(nightFactor: number) {
     currentNight = nightFactor
     const glowAmount = lanternGlowLevel(nightFactor)
     Color3.LerpToRef(sunsetLanternColor, nightLanternColor, glowAmount, lanternMaterial.emissiveColor)
     lanternMaterial.emissiveColor.scaleInPlace(0.95 + glowAmount * 0.55)
-    skyDome.setNight(nightFactor, enabled)
+    skyDome.setNight(neonSkyVariant ? 0 : nightFactor, enabled)
     sunGlowMat.alpha = oceanSunGlint.strength = Math.max(0, 1 - nightFactor * 1.45)
     if (glbLanternMeshes.length) boostLanternMaterials(glbLanternMeshes, nightFactor)
   }
@@ -910,7 +939,13 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   }
   addGlow(raceTrim, 0.11)
   for (const light of city.raceLights) addGlow(light, 0.65)
-  for (const coin of city.coinMeshes) addGlow(coin, 0.55)
+  for (const coin of city.coinMeshes) addGlow(coin, neonTrack ? 0.42 : 0.55)
+  // The lazily built Neon Circuit trial layer registers its emissive skin,
+  // chevrons and wheel rings with the same selective glow layer.
+  city.setGlowHook(addGlow, (mesh) => {
+    glowLayer.removeIncludedOnlyMesh(mesh)
+    glowFactors.delete(mesh)
+  })
   const glowWhite = Color3.White()
   glowLayer.customEmissiveColorSelector = (mesh, _subMesh, material, result) => {
     const factor = glowFactors.get(mesh) ?? 1
@@ -1428,7 +1463,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     oceanMat.reflectionTexture = fxState.reflections && enabled ? oceanMirror : null
     for (const mesh of rendered) mesh.setEnabled(enabled)
     city.raceRoot.setEnabled(enabled)
-    skyDome.setNight(currentNight, enabled)
+    skyDome.setNight(neonSkyVariant ? 0 : currentNight, enabled)
     gateSignMesh.setEnabled(enabled && hasGate)
     showFestival()
     entryFallback.setEnabled(enabled)
@@ -1490,6 +1525,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     stringAt: courtyard.stringAt,
     animateVisitors,
     setLanternGlow,
+    setNeonSky,
     startRace: city.startRace,
     quitRace: city.quitRace,
     setRacePaused: city.setRacePaused,
@@ -1508,6 +1544,8 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     setRaceFxEnabled: city.setRaceFxEnabled,
     clearRaceFx: city.clearRaceFx,
     stepRaceFxIdle: city.stepRaceFxIdle,
+    setCityNeon: city.setCityNeon,
+    stepCityNeon: city.stepCityNeon,
     setUnderwaterQuality: city.setUnderwaterQuality,
     cemetery: city.cemetery,
     async loadDecorations() {

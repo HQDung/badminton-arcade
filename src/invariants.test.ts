@@ -41,8 +41,8 @@ import {
   racePrizeFor, raceRecorded, raceReward, raceStickControls, rockBlocks, rockFreeAfterSplash, rockObstacles, rollAt,
   seaSurfaceAlpha, sectorAt, sectorCheckpoints, serializeBestTime, slopeFactor, startBeaconOffset, streetHalfWidth,
   trackLength, turnDelta,
-} from './grandPrix'
-import type { TrackPoint } from './grandPrix'
+} from './games/wheelchair-race/track/grandPrix'
+import type { TrackPoint } from './games/wheelchair-race/track/grandPrix'
 import {
   advanceQuest, buyItem, canAfford, claimStampReward, collectStamp, createWallet,
   currentQuestStep, earn, groceryItems, hasStamp,
@@ -66,14 +66,14 @@ import { applySteadyHands, BASE_RACE_SPEED, BELL_RANGE_M, BOOST_MULTIPLIER, CARV
   isCatchUpItem, isDraftingBehind, isInRumbleZone, isPushOffWindowOpen, lanternRows, nextRaceSeed, PACE_CLASS_MULTIPLIERS,
   PUSH_OFF_WINDOW, RACER_PROFILES, resolveChairContact, ROCK_SPEED_FACTOR, rollRaceItem, rubberBandFactor, RUMBLE_SPEED_FACTOR,
   seabedShortcutRange, stepCarve, stepDraft, stepEdgeRule, tailwindStrips, trickZones, wrappedDist, XU_SPEED_CAP,
-} from './raceRules'
+} from './games/wheelchair-race/gameplay/raceRules'
 import {
   buyChairPart, CHAIR_PARTS, checkDailyChallenge, CUP_POINTS, createCupStandings, cupOverallPlace,
   cupPointsForPlace, dailyChallengeFor, defaultChairParts, defaultRacePrefs, defaultRaceProgress, FESTIVAL_CUP_RACES,
   GHOST_INTERVAL_SEC, isPaceUnlocked, isRaceExtraKey, parseChairParts, parseDailyState, parseGhostRun,
   parseRacePrefs, parseRaceProgress, recordCupRace, recordCupWin, sampleGhostAt, serializeChairParts,
   serializeDailyState, serializeGhostRun, serializeRacePrefs, serializeRaceProgress, toggleChairPart,
-} from './raceModes'
+} from './games/wheelchair-race/modes/raceModes'
 import { fullscreenLabel, fullscreenMessage, fullscreenState } from './fullscreen'
 import { requestedOverlays, shellChrome } from './shellUi'
 import type { ShellState } from './shellUi'
@@ -2824,9 +2824,10 @@ describe('implicit invariants — post-pin wheelchair race rules (src/raceRules.
     }
     expect(applySteadyHands(0.7, 0, [], length, 0)).toBe(0.7)
     expect(applySteadyHands(0.7, 0, rocks, length, 0)).toBe(0.7)
-    expect(applySteadyHands(3, 0, [], length, 0)).toBe(streetHalfWidth)
-    expect(applySteadyHands(2.2, 0, [], length, 0.1)).toBeLessThan(2.2)
-    expect(applySteadyHands(-2.2, 0, [], length, 0.1)).toBeGreaterThan(-2.2)
+    expect(applySteadyHands(streetHalfWidth + 0.5, 0, [], length, 0)).toBe(streetHalfWidth)
+    const nearEdge = streetHalfWidth - 0.2
+    expect(applySteadyHands(nearEdge, 0, [], length, 0.1)).toBeLessThan(nearEdge)
+    expect(applySteadyHands(-nearEdge, 0, [], length, 0.1)).toBeGreaterThan(-nearEdge)
     const rock = rocks[0]
     const cleared = applySteadyHands(rock.lat, rock.s - 3, rocks, length, 1)
     expect(Math.abs(cleared - rock.lat)).toBeGreaterThan(0.9)
