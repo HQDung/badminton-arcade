@@ -634,7 +634,7 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     // Day turned to night under the island's sky.
     rebase() { if (held) cityFog.copyFrom(scene.fogColor) },
     // Animals stay unseen from here until each has its model, or `showAnimal` gives up on it.
-    awaitModels() { for (const herd of herds) herd.waiting = true },
+    awaitModels(waiting = true) { for (const herd of herds) herd.waiting = waiting; changed() },
     showAnimal(id: AnimalId) { herds[animalIds.indexOf(id)].waiting = false; changed() },
     // Swaps the block shapes of an animal, car or good for its Forma model.
     dressAnimal(id: AnimalId, shapes: readonly Shape[]) {
@@ -810,4 +810,3 @@ function softRound(scene: Scene): RawTexture {
   texture.hasAlpha = true
   return texture
 }
-

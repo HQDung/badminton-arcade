@@ -1051,12 +1051,15 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       island = stage
       island.setLite(lite)
       island.setStill(reduceShipMotion)
+      // No animal is drawn as blocks on the way to its model.
+      island.awaitModels()
       dirty = true
       await stage.warm()
       const { dressSafari } = await import('./safariModels')
       if (await pause() !== null) await dressSafari(scene, stage)
     }).catch((error) => {
       // Whatever is there by then stays; without an island it is tried again.
+      island?.awaitModels(false)
       if (!island) window.setTimeout(() => { islandAsked = false }, 5000)
       reportArchitectureError(error)
     })

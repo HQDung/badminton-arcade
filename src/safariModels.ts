@@ -107,18 +107,19 @@ async function load(scene: Scene, name: SafariModel): Promise<AssetContainer | n
   return null
 }
 
-// How long an animal may stay unseen for want of its model.
+// How long one file may take before the animals still waiting show as blocks.
 const patienceMs = 15_000
 
 // One after another, the first habitat's animals first, so the walk stays smooth.
 export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'awaitModels' | 'showAnimal' | 'dressAnimal' | 'dressCar' | 'dressGood'>) {
   stage.awaitModels()
   const dressed = new Set<AnimalId>()
-  const giveUp = setTimeout(() => { if (!scene.isDisposed) for (const id of animalIds) if (!dressed.has(id)) stage.showAnimal(id) }, patienceMs)
-  scene.onDisposeObservable.addOnce(() => clearTimeout(giveUp))
+  const giveUp = () => { if (!scene.isDisposed) for (const id of animalIds) if (!dressed.has(id)) stage.showAnimal(id) }
   const order = [...animalIds].sort((a, b) => habitatIds.indexOf(animalKinds[a].home) - habitatIds.indexOf(animalKinds[b].home))
   for (const name of [...carIds, ...order, 'goods'] as SafariModel[]) {
+    const slow = setTimeout(giveUp, patienceMs)
     const asset = await load(scene, name)
+    clearTimeout(slow)
     if (scene.isDisposed) return
     const animal = (animalIds as readonly string[]).includes(name) ? name as AnimalId : undefined
     if (!asset) { if (animal) stage.showAnimal(animal); continue }
@@ -138,5 +139,4 @@ export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'awaitM
       asset.dispose()
     }
   }
-  clearTimeout(giveUp)
 }

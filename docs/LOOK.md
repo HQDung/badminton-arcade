@@ -157,6 +157,7 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 | Seats and a ray's wings stood on edge | `loftData` rings are `[x, y, z, wide, deep]`: `wide` is along x for a tube that starts up or forward, along z for one that starts sideways (then `deep` is along y) |
 | A single NaN in a fin threw a whole surface out of place | `Math.max(0, ...)` under every fractional power; model scripts refuse numbers that are not finite |
 | All race items were inside out: far walls showed through near ones | Swap the winding when copying from a file, and test that faces agree with their normals (`src/games/wheelchair-race/rendering/racers/raceModels.test.ts`) |
+| Trees near the walker vanished | Copies (`thinInstanceSetBuffer`) live in the geometry: two meshes with different copies must not share one |
 | Ghosts in the book were still drawn from rectangles | Look for 2D drawings made from the old blocks too |
 | The peacock's tail stood 12 m beside the bird | Test that every loose part lies at its own origin |
 | Models were smooth, their pictures in the menus still blocks | Retake the pictures in the same change |
