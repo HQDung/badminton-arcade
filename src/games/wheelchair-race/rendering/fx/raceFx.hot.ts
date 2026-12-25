@@ -3,9 +3,9 @@
 // in a function allocates (enforced by hot.test.ts).
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector'
 
-export const raceFxCapacity = 64
-export const raceFxRaceSlots = 40
-export const raceFxConfettiSlots = 24
+const raceFxCapacity = 64
+const raceFxRaceSlots = 40
+const raceFxConfettiSlots = 24
 
 // Where the chair currently is, written by city.ts each race frame.
 export const raceFxOrigin = { x: 0, y: 0, z: 0, yaw: 0, roll: 0, pitch: 0 }

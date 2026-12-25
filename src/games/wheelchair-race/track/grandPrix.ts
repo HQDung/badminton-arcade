@@ -309,7 +309,7 @@ export const grandPrixPath: readonly TrackPoint[] = [
   { x: -54.5, z: 60.4, y: 0.01 },
 ]
 
-export function segmentLength(a: TrackPoint, b: TrackPoint): number {
+function segmentLength(a: TrackPoint, b: TrackPoint): number {
   return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)
 }
 

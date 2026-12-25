@@ -80,7 +80,7 @@ export function neonAccent(hex: string): string {
   return hslToHex(h, sat, lum)
 }
 
-export function hslToHex(hDeg: number, s: number, l: number): string {
+function hslToHex(hDeg: number, s: number, l: number): string {
   const c = (1 - Math.abs(2 * l - 1)) * s
   const hp = (((hDeg % 360) + 360) % 360) / 60
   const x = c * (1 - Math.abs((hp % 2) - 1))

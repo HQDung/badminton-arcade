@@ -350,7 +350,7 @@ export function buyChairPart(state: ChairPartsState, id: ChairPartId): ChairPart
 
 // Extra desktop keyboard codes forwarded during an active wheelchair race
 // (in addition to WASD / Arrow movement keys).
-export const RACE_EXTRA_KEYS: ReadonlySet<string> = new Set([
+const RACE_EXTRA_KEYS: ReadonlySet<string> = new Set([
   'Space',
   'KeyE',
   'ShiftLeft',

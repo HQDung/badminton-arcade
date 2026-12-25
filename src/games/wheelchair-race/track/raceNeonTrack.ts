@@ -32,7 +32,7 @@ export function trialCupIndexFromQuery(value: string | null | undefined): number
 // Lantern Night is the deep-night master, Dawn and Sea Breeze keep more day so
 // the shared neon materials read through their brighter atmosphere. The lobby
 // restores the plaza's own atmosphere when the race ends.
-export const NEON_NIGHT_LEVEL: Record<CupRaceVariant, number> = {
+const NEON_NIGHT_LEVEL: Record<CupRaceVariant, number> = {
   lanternNight: 1,
   dawn: 0.42,
   seaBreeze: 0.3,
@@ -70,8 +70,8 @@ export type TrackLandmarks = {
   seabedMinY: number
 }
 
-export const HELIX_MIN_Y = 22
-export const SCAN_STEP = 2
+const HELIX_MIN_Y = 22
+const SCAN_STEP = 2
 
 const landmarkCache = new Map<number, TrackLandmarks>()
 
@@ -172,7 +172,7 @@ export function trackZones(lap = trackLength()): TrackZone[] {
   return zones
 }
 
-export function wrapTrackS(s: number, lap = trackLength()): number {
+function wrapTrackS(s: number, lap = trackLength()): number {
   if (!(lap > 0)) return 0
   return ((s % lap) + lap) % lap
 }
@@ -210,8 +210,8 @@ export type TrackCorner = {
   sharp: boolean
 }
 
-export const CORNER_STEP = 2
-export const CORNER_THRESHOLD = 0.14
+const CORNER_STEP = 2
+const CORNER_THRESHOLD = 0.14
 export const SHARP_CORNER_BEND = 0.28
 
 const cornerCache = new Map<number, TrackCorner[]>()
@@ -266,8 +266,8 @@ export type TrailSpec = { lifeMs: number; halfWidth: number }
 
 export const BASE_CRUISE_SPEED = 9
 export const BOOST_CRUISE_SPEED = BASE_CRUISE_SPEED * 1.35
-export const FAST_TRAIL_SPEED = 10.2
-export const STILL_SPEED = 0.6
+const FAST_TRAIL_SPEED = 10.2
+const STILL_SPEED = 0.6
 
 export const TRAIL_LENGTH_RANGE: Record<TrailState, readonly [number, number]> = {
   still: [0, 0],
@@ -301,7 +301,7 @@ export const TRAIL_SPECS: Record<TrailState, TrailSpec> = {
 
 // Rival ribbons are a little thinner and shorter so six chairs boosting at
 // once never wall off the road.
-export const RIVAL_TRAIL_SCALE = { life: 0.82, halfWidth: 0.85 } as const
+const RIVAL_TRAIL_SCALE = { life: 0.82, halfWidth: 0.85 } as const
 
 export type TrailInput = {
   speed: number
@@ -355,10 +355,10 @@ export function isPerfectDrift(drifting: boolean, level: number): boolean {
 // --- Motion, flashes and waves -------------------------------------------
 // Reduced motion drops strong flashes, halves the pulse rate and removes the
 // speed streaks (brief, section 4).
-export const MOTION_PULSE_BASE = 1.35
-export const MOTION_PULSE_LAST_LAP = 2.1
-export const MOTION_PULSE_REDUCED = 0.55
-export const MOTION_PULSE_REDUCED_LAST_LAP = 0.8
+const MOTION_PULSE_BASE = 1.35
+const MOTION_PULSE_LAST_LAP = 2.1
+const MOTION_PULSE_REDUCED = 0.55
+const MOTION_PULSE_REDUCED_LAST_LAP = 0.8
 export const FLASH_REDUCED_SCALE = 0.3
 
 export function railPulseSpeed(lastLap: boolean, reduced: boolean): number {
@@ -377,7 +377,7 @@ export function flashScale(reduced: boolean): number {
 }
 
 export const COLLISION_WAVE_LIFE_MS = 560
-export const COLLISION_WAVE_SPEED = 24
+const COLLISION_WAVE_SPEED = 24
 
 export function collisionWaveRadius(ageMs: number): number {
   if (ageMs < 0 || ageMs > COLLISION_WAVE_LIFE_MS) return 0
@@ -400,7 +400,7 @@ export function neonGainFor(variant: CupRaceVariant): number {
   return NEON_ATMOSPHERES[variant].neonGain
 }
 
-export function neonVariantForZone(variant: CupRaceVariant, underwater: boolean): {
+function neonVariantForZone(variant: CupRaceVariant, underwater: boolean): {
   atmosphere: NeonAtmosphere
   gain: number
   underwater: boolean

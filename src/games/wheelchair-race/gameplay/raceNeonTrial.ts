@@ -39,7 +39,7 @@ export function neonTrialEdgeDistance(s: number, lap: number): number {
 // repeatable without touching the keyboard. Positive steer pushes toward
 // positive lateral (+lat, the racer's left on the chase camera) in driftLat;
 // the cap stays under CARVE_STEER_THRESHOLD (0.7) so the autopilot never carves.
-export const NEON_TRIAL_STEER_MAX = 0.6
+const NEON_TRIAL_STEER_MAX = 0.6
 export function trialSteer(lat: number): number {
   if (lat === 0) return 0
   const steer = -2.2 * lat

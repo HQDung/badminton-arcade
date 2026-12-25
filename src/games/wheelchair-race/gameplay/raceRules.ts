@@ -21,7 +21,7 @@ export const PACE_CLASS_MULTIPLIERS: Record<PaceClass, number> = {
 
 export const BASE_RACE_SPEED = 9
 export const BOOST_MULTIPLIER = 1.35
-export const KITE_MULTIPLIER = 1.35
+const KITE_MULTIPLIER = 1.35
 export const DRAFT_MULTIPLIER = 1.1
 export const RUMBLE_ZONE_WIDTH = 0.45
 export const RUMBLE_SPEED_FACTOR = 0.7
@@ -29,7 +29,7 @@ export const ROCK_WOBBLE_MS = 600
 export const ROCK_SPEED_FACTOR = 0.35
 export const ROCK_XU_DROP = 2
 export const XU_SPEED_CAP = 10
-export const XU_SPEED_PER_COIN = 0.01
+const XU_SPEED_PER_COIN = 0.01
 
 // Push-off start: pressing up / Space during the 0.25 s window inside "2"
 // grants a 1.0 s surge at GO; pressing earlier causes a 0.5 s wobble.
@@ -83,7 +83,7 @@ export function computeTopSpeed(p: SpeedParams): number {
 
 // --- Carve (drift) -------------------------------------------------------
 export const CARVE_STEER_THRESHOLD = 0.7
-export const CARVE_RELEASE_THRESHOLD = 0.45
+const CARVE_RELEASE_THRESHOLD = 0.45
 export const CARVE_ENGAGE_SEC = 0.35
 export const CARVE_MIN_SPEED = 6
 export const CARVE_LEVEL_SEC = [0.6, 1.2, 2.0] as const
@@ -336,9 +336,9 @@ export function rubberBandFactor(botTotal: number, playerTotal: number): number 
 
 export const DRAFT_REQUIRED_SEC = 1.2
 export const DRAFT_BOOST_MS = 1000
-export const DRAFT_MIN_GAP_M = 1.5
-export const DRAFT_MAX_GAP_M = 8.0
-export const DRAFT_LAT_TOLERANCE = 0.75
+const DRAFT_MIN_GAP_M = 1.5
+const DRAFT_MAX_GAP_M = 8.0
+const DRAFT_LAT_TOLERANCE = 0.75
 
 export function isDraftingBehind(
   selfTotal: number,
