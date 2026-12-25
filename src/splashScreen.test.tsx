@@ -83,7 +83,7 @@ describe('boot splash screen', () => {
   it('moves the poster on its own clock, so a late frame cannot skip one', async () => {
     await mount()
     expect(shownPoster()).toBe('plaza')
-    for (let index = 1; index <= 3; index += 1) {
+    for (let index = 1; index <= splashSlides.length; index += 1) {
       await poll(splashSlideMs)
       expect(shownPoster(), `after ${index} posters`).toBe(splashSlides[index % splashSlides.length])
     }
@@ -93,6 +93,8 @@ describe('boot splash screen', () => {
     await mount()
     for (let step = 0; step < splashSlides.length * 2; step += 1) {
       const slide = shownPoster()
+      expect(container.querySelector('.splash-art[data-active="true"] img')?.getAttribute('src'))
+        .toBe(`/splash/${slide}.webp`)
       expect(container.querySelector('.splash-kicker')?.textContent, slide).toBe(copyFor.en.splash.slides[slide as 'plaza'].kicker)
       expect(container.querySelector('.splash-title')?.textContent, slide).toBe(copyFor.en.splash.slides[slide as 'plaza'].title)
       await poll(splashSlideMs)

@@ -3789,8 +3789,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 /* === GTA V boot splash ==================================================== */
 /* The screen that covers the canvas while the 3D world builds: a poster
-   slideshow, a sliding load strip, the step that is running and one tip. It
-   exists as shapes and CSS only, so it paints on the first frame. */
+   slideshow, a sliding load strip, the step that is running and one tip. */
 .arcade .gta-splash {
   position: absolute;
   inset: 0;
@@ -3815,6 +3814,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 }
 .arcade .splash-art[data-active="true"] { opacity: 1; }
 .arcade .splash-poster {
+  object-fit: contain;
   display: block;
   width: 100%;
   height: 100%;
@@ -3958,24 +3958,7 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
-/* Portrait screens wider than a phone have the same problem in the other
-   direction: covering 768x1024 draws the art at 2.06x. Cap the art column at
-   the width it was drawn for and let the dark background letterbox it, instead
-   of zooming until the shapes stop reading. Phones stay full-bleed. The card
-   layout below overrides every property here, so the two never combine. */
-@media (min-width: 488px) and (max-width: 899px) {
-  .arcade .splash-posters {
-    left: 50%;
-    right: auto;
-    width: min(100%, 488px);
-    transform: translateX(-50%);
-  }
-}
-/* A phone turns the poster into the room. Anything wider cannot: the art is
-   drawn for 390x844, so covering a landscape phone blows it up 2.2x and turns
-   the palm trunk into a column behind the caption (measured at 844x390 and
-   899x400). Those screens get the poster card on the right and the words in
-   the dark column on the left, same as a desktop. */
+/* Keep the square art alongside the copy on wide screens. */
 @media (min-width: 900px), (min-aspect-ratio: 3/2) {
   .arcade .gta-splash { background: radial-gradient(120% 92% at 76% 48%, #1a2230 0%, #070a10 72%); }
   .arcade .splash-posters {

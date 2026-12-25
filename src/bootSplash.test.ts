@@ -15,8 +15,8 @@ describe('boot splash schedule', () => {
     expect(splashSlideIndex(splashSlideMs - 1)).toBe(0)
     expect(splashSlideIndex(splashSlideMs)).toBe(1)
     expect(splashSlideIndex(splashSlideMs * 2)).toBe(2)
-    expect(splashSlideIndex(splashSlideMs * 3)).toBe(0)
-    expect(splashSlideIndex(splashSlideMs * 7 + 12)).toBe(1)
+    expect(splashSlideIndex(splashSlideMs * 4)).toBe(0)
+    expect(splashSlideIndex(splashSlideMs * 9 + 12)).toBe(1)
     expect(splashSlides.map((_, index) => splashSlideFor(index * splashSlideMs))).toEqual([...splashSlides])
   })
 

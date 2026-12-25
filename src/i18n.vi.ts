@@ -18,9 +18,10 @@ export const vi: Copy = {
     loadingLabel: 'ĐANG TẢI',
     stage: { chunk: 'Đang tải thành phố', warm: 'Đang dựng sân' },
     slides: {
-      plaza: { kicker: 'QUẢNG TRƯỜNG', title: 'Bình Minh lúc hoàng hôn' },
+      plaza: { kicker: 'QUẢNG TRƯỜNG', title: 'Bình Minh về đêm' },
       pier: { kicker: 'SUNSET CATCH', title: 'Bến cảng' },
-      court: { kicker: 'SÂN TÀU', title: 'Giao cầu đầu tiên' },
+      skyline: { kicker: 'SKYLINE DUEL', title: 'Đua xây tháp' },
+      court: { kicker: 'SÂN TÀU', title: 'Đập cầu lửa' },
     },
     tipLabel: 'MẸO',
     hints: [
