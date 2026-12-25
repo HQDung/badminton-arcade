@@ -356,7 +356,7 @@ export function useFishingCanvas(params: {
       lastScale = scale
       pixelUnit = fishingWidth / clientWidth
       spriteUnit = pixelUnit * fishingSpriteScale(clientWidth, clientHeight)
-      ctx.imageSmoothingEnabled = false
+      ctx.imageSmoothingEnabled = true
       const viewHeight = surface!.height / scale
       shoreLift = 68 * pixelUnit
       lightReflected = undefined

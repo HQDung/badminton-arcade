@@ -461,8 +461,10 @@ function drawModel(c: Context, source: HTMLCanvasElement, column: number, row: n
   } else if (row5a >= 0 && phase5aFallback && phase5aFallback.naturalWidth) {
     const w = 32 * comp5a
     const h = 24 * comp5a
-    c.imageSmoothingEnabled = false
-    c.drawImage(phase5aFallback, frame * 32, row5a * 24, 32, 24, offset - w * 0.5, y - h * 0.5, w, h)
+    const wide = phase5aFallback.naturalWidth / 2
+    const high = wide * 0.75
+    c.imageSmoothingEnabled = true
+    c.drawImage(phase5aFallback, frame * wide, row5a * high, wide, high, offset - w * 0.5, y - h * 0.5, w, h)
   } else {
     c.drawImage(source, frame * 128, row * 96, 128, 96, offset - 16, y - 12, 32, 24)
   }

@@ -45,7 +45,7 @@ describe('Sunset Catch canvas and lifecycle recovery', () => {
     let e = 0
     let f = 0
     const ctx = {
-      imageSmoothingEnabled: true,
+      imageSmoothingEnabled: false,
       getTransform: () => ({ a, b: 0, c: 0, d, e, f }),
       setTransform: vi.fn((na: number, _nb: number, _nc: number, nd: number, ne: number, nf: number) => {
         a = na; d = nd; e = ne; f = nf
@@ -54,7 +54,7 @@ describe('Sunset Catch canvas and lifecycle recovery', () => {
 
     expect(ensureSurfaceTransform(ctx, 4.97)).toBe(true)
     expect(ctx.setTransform).toHaveBeenCalledWith(4.97, 0, 0, 4.97, 0, 0)
-    expect(ctx.imageSmoothingEnabled).toBe(false)
+    expect(ctx.imageSmoothingEnabled).toBe(true)
     expect(ensureSurfaceTransform(ctx, 4.97)).toBe(false)
   })
 

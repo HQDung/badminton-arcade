@@ -259,7 +259,7 @@ export function drawFishing(ctx: CanvasRenderingContext2D, backdrop: HTMLCanvasE
     ctx.drawImage(art.light, 0, 0, fishingWidth, waterline, 0, 0, fishingWidth, surface)
     ctx.restore()
   }
-  ctx.imageSmoothingEnabled = false
+  ctx.imageSmoothingEnabled = true
   if (!has5aWater) paintSpot(ctx, run, surface, depth * waterScale, ambientTime)
   const pinStopped30 = kelpPinStage && isPinActive(run, run.motion)
   lightWater(ctx, light, surface, depth * waterScale, ambientTime, kelpPinStage ? 0 : run.spot === 'river' ? 1 : 0, reduced, lowQuality)
