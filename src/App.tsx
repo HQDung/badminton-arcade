@@ -16,18 +16,20 @@ import { SplashScreen } from './SplashScreen'
 import type { SplashStage } from './bootSplash'
 import { bindings,mapped,save } from './controls'
 import type { PointerEvent } from 'react'
-import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked, runGoals } from './rally'
-import type { MatchReview, MissAttempt, Opponent, RallyState } from './rally'
-import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './grip'
-import type { Grip } from './grip'
-import { MissFeedback, missTip, reasonLabel } from './ShotReview'
-import type { Side } from './game'
-import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './courtGesture'
+import { brunoUnlockScore, brunoUnlockStreak, chainGoal, guidedReceive, hasFireSmashCue, livesMax, missReason, openingServe, opponentNames, oppositeSide, quickPlayGoal, rivalUnlocked } from './games/badminton/gameplay/rally'
+import { BadmintonArenaHeader, BadmintonPlayOverlay, BadmintonPvpCountdown, BadmintonScoreBar } from './games/badminton/ui/BadmintonHud'
+import { BadmintonResultSheet } from './games/badminton/ui/BadmintonResult'
+import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
+import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './games/badminton/app/grip'
+import type { Grip } from './games/badminton/app/grip'
+import { reasonLabel } from './games/badminton/ui/ShotReview'
+import type { Side } from './games/badminton/gameplay/game'
+import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
 import type { InputMode } from './inputMode'
-import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './courtMenu'
-import { returnAccent, canTapRetry, scoreMultiplier, streakSignTier, streakTierLabel } from './feel'
+import { initialCourtMenu, pvpMessageText, type CourtMenuState } from './games/badminton/app/courtMenu'
+import { returnAccent, scoreMultiplier, streakSignTier, streakTierLabel } from './games/badminton/gameplay/feel'
 import type { GameController, ReceiverGuide, TimingCue } from './court'
 import { cityStopHasAction } from './cityStops'
 import { SafariOverlay } from './SafariOverlay'
@@ -82,7 +84,7 @@ import {
 import type { RaceResult } from './city'
 import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
 import { PvpClient } from './multiplayer/client'
-import { pvpCountdownLabel } from './multiplayer/pvpScene'
+import { pvpCountdownLabel } from './games/badminton/multiplayer/pvpScene'
 import {
   isValidRoomCode4,
   normalizeRoomCode4,
@@ -2472,25 +2474,17 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               {muted ? text.gta.mutedShort : text.gta.sfxShort}
             </button>
           </div>
-          {(phase === 'playing' || phase === 'finished') && (pvp.active ? (
-            <div className="score pvp-hud" aria-label={text.hud.matchAria}>
-              <div className="score-col"><span>1v1</span><b>{pvp.roomCode}</b></div>
-              <div className="score-col"><span>{text.hud.ping}</span><b>{pvp.rttMs !== null ? `${pvp.rttMs}ms` : '…'}</b></div>
-              <div className="score-col"><span>{text.hud.opponent}</span><b>{pvp.players.find((p) => p.role !== pvp.role)?.connected ? text.hud.online : text.hud.disconnected}</b></div>
-              <div className="score-col"><span>{text.hud.streak}</span><b className="score-streak">×{pvp.streak}</b></div>
-            </div>
-          ) : (
-            <div className="score solo-score">
-              <div className="score-col solo-points-col"><span>{text.hud.points}</span><div className="solo-points-row">
-                <b key={shownPoints} data-scored={shownPoints > 0} className="solo-points" role="img" aria-label={text.hud.pointsAria(shownPoints)}>{shownPoints}</b>
-                {shownMultiplier > 1 && <b className="multiplier-chip">×{shownMultiplier}</b>}
-              </div></div>
-              <div className="score-col"><span>{text.hud.streak}</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={text.hud.streakAria(shownStreak)}>×{shownStreak}</b></div>
-              <div className="score-col"><span>{text.hud.lives}</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={text.hud.livesAria(shownLives, livesMax)}>
-                <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
-              </b></div>
-            </div>
-          ))}
+          {(phase === 'playing' || phase === 'finished') && (
+            <BadmintonScoreBar
+              text={text}
+              pvp={pvp}
+              shownPoints={shownPoints}
+              shownMultiplier={shownMultiplier}
+              shownTier={shownTier}
+              shownStreak={shownStreak}
+              shownLives={shownLives}
+            />
+          )}
         </header>}
         {walking && chrome.lobby && !raceRunning && (
           <GtaCityRadar
@@ -2554,32 +2548,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           )}
         </div>
         {phase === 'playing' && pvp.active && pvpCountdown && (
-          <div className="pvp-countdown" role="status" aria-live="assertive">
-            <span key={pvpCountdown} className="pvp-countdown-value">{pvpCountdown}</span>
-          </div>
+          <BadmintonPvpCountdown label={pvpCountdown} />
         )}
-        {phase === 'playing' && <div className="arena-header">
-          {!pvp.active ? (
-            <div className="arena-status">
-              <span className="tier-badge" data-tier={shownTier} aria-label={text.hud.tierAria(shownTierLabel)}
-                title={text.hud.tierTip(shownTier)}>
-                {shownTierLabel}
-              </span>
-              {quickTarget !== null && <span className="tier-badge">
-                {text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget)}
-              </span>}
-              {challenge && <span className="tier-badge">{text.hud.challenge(challenge.progress, challenge.target)}</span>}
-            </div>
-          ) : <span />}
-          <div className="arena-badges">
-            {showCharge && <span className="charge-badge" data-ready={fireReady} aria-label={text.hud.chargeAria(perfectCharge)}>
-              <span className="charge-icon" aria-hidden="true" /> {perfectCharge}/3
-            </span>}
-            {showArenaStreak && <span key={shownStreak} className="streak-badge" aria-live="polite">
-              {text.hud.arenaStreak} <b>×{shownStreak}</b>
-            </span>}
-          </div>
-        </div>}
+        {phase === 'playing' && (
+          <BadmintonArenaHeader
+            text={text}
+            pvpActive={pvp.active}
+            shownTier={shownTier}
+            shownTierLabel={shownTierLabel}
+            quickTarget={quickTarget}
+            quickProgress={quickProgress}
+            challenge={challenge}
+            showCharge={showCharge}
+            fireReady={fireReady}
+            perfectCharge={perfectCharge}
+            showArenaStreak={showArenaStreak}
+            shownStreak={shownStreak}
+          />
+        )}
         {walking && (chrome.city || chrome.joystick) && (
           <div className="lobby" onClickCapture={(event) => {
             if (onboard === 'pill' && (event.target as HTMLElement).closest?.('#city-action-pill')) finishOnboard()
@@ -2790,114 +2776,59 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
             </div>
           </Sheet>
         )}
-        {phase === 'playing' && <div className={`lesson-cue${pvp.active ? ' pvp-cue' : ''}`} role="status">
-          {playCue && <span className={`lesson-timing${timingWindow ? ' timing-open' : ''}${timingCue === 'precise' ? ' precision-open' : ''}${!pvp.active && swingMiss ? ' timing-miss' : ''}`}
-            key={rally?.phase === 'return' ? rally.shot.at : playCue}
-            data-dir={cueDir} data-hit={hitAccent} data-fly={!reduced && !!soloAccent}
-            data-compact={!pvp.active && shownStreak >= 3 && !showGesture}>
-            {playCue}
-          </span>}
-          {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}
-        </div>}
-        {canSwing && <p id="receive-controls" className="visually-hidden">
-          {pvp.active ? text.hud.receivePvp : text.hud.receive}
-        </p>}
-        {canSwing && <div className="tap-zones" onPointerDown={beginCourtGesture} onPointerMove={moveCourtGesture}
-          onPointerUp={endCourtGesture} onPointerCancel={cancelCourtGesture} onLostPointerCapture={cancelCourtGesture}>
-          {(['left', 'right'] as const).map((side) => (
-            <button key={side} ref={side === 'left' ? leftButton : undefined} className="tap-zone" type="button"
-              aria-label={side === 'left' ? text.hud.hitLeft : text.hud.hitRight} aria-describedby="receive-controls"
-              onClick={(event) => {
-                if (event.detail === 0) {
-                  controller.current?.unlockAudio()
-                  sendPvpOrAiSwing(side)
-                }
-              }}>
-              <span className="tap-label" data-timing={pvp.active || swingMiss ? undefined : timingCue}>{text.hud.hit} <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
-            </button>
-          ))}
-        </div>}
+        <BadmintonPlayOverlay
+          text={text}
+          playing={phase === 'playing'}
+          canSwing={canSwing}
+          pvpActive={pvp.active}
+          playCue={playCue}
+          timingWindow={timingWindow}
+          timingCue={timingCue}
+          swingMiss={swingMiss}
+          rally={rally}
+          cueDir={cueDir}
+          hitAccent={hitAccent}
+          reduced={reduced}
+          soloAccent={soloAccent}
+          shownStreak={shownStreak}
+          showGesture={showGesture}
+          guide={guide}
+          leftButton={leftButton}
+          onPointerDown={beginCourtGesture}
+          onPointerMove={moveCourtGesture}
+          onPointerUp={endCourtGesture}
+          onPointerCancel={cancelCourtGesture}
+          onKeyboardSwing={(side) => {
+            controller.current?.unlockAudio()
+            sendPvpOrAiSwing(side)
+          }}
+        />
         {phase === 'loading' && <SplashScreen text={text} stage={bootStage} reduced={reduced} />}
         {(phase === 'failed' || (phase === 'finished' && !finishStingerActive)) && (
-          <Sheet open onClose={phase === 'finished' && pvp.active ? returnToHall : () => {}}
-            onCancel={phase === 'finished' && pvp.active ? returnToHall : undefined}
-            title={pvp.active && pvp.matchEnd ? text.result.matchTitle
-              : rally ? text.result.runTitle : text.result.courtTitle}
-            closeLabel={text.result.close}
-            closable={false} placement="center"
-            className={`result-sheet${phase === 'finished' && !pvp.active ? ' solo-result-sheet' : ''}`}>
-            <div className="result-body" onPointerUp={(event) => {
-              if (phase !== 'finished' || pvp.active) return
-              if ((event.target as HTMLElement).closest('button')) return
-              if (canTapRetry(finishedAtRef.current, performance.now())) retrySolo()
-            }}>
-              {phase === 'finished' && pvp.active && pvp.matchEnd ? (
-                <>
-                  <div className="result-summary">
-                    <h2>{pvp.matchEnd.winner === pvp.role ? text.result.win : text.result.lose}</h2>
-                    <p className="total result-total">{text.result.streakLine(pvp.matchEnd.streak)}</p>
-                    <p className="miss-reason">
-                      {pvp.matchEnd.reason === 'disconnect'
-                        ? text.result.disconnect(pvp.matchEnd.winner === pvp.role)
-                        : text.result.missQuality(pvp.matchEnd.winner === pvp.role, pvp.lastResult?.quality ?? '')}
-                    </p>
-                  </div>
-                  <div className="result-actions">
-                    <button className="primary" ref={resultButton} onClick={requestPvpRematch}>
-                      {pvp.players.find((p) => p.role === pvp.role)?.rematch ? text.result.waitingOpponent : text.result.rematch}
-                    </button>
-                    <button className="mode-back" onClick={returnToHall}>{text.result.backToLobby}</button>
-                  </div>
-                </>
-              ) : phase === 'finished' && rally ? (
-                <>
-                  <div className="result-summary solo-result-summary">
-                    <h2>{newScoreRecord ? text.result.newHighScore : text.result.runOver}</h2>
-                    <p className="total result-total">{review?.points ?? rally.points} <span>{text.result.points}</span></p>
-                    <p className="record result-record">{text.result.highScore(bestScore)} {newScoreRecord && <span className="solo-record-badge">{text.result.newBadge}</span>}</p>
-                    {runHighlight && <p className="solo-run-highlight">{text.result.runHighlight(runHighlight)}</p>}
-                    {newStreakRecord && <p className="solo-streak-record">{text.result.newStreakRecord}</p>}
-                  </div>
-                  <div className="solo-result-details">
-                    {review && <div className="round-stats solo-result-stats">
-                      <span>{text.result.bestStreak} <b>×{review.bestStreak}</b></span>
-                      <span>{text.result.returns} <b>{review.returns}</b></span>
-                      <span>{text.result.perfect} <b>{review.perfectCount}</b></span>
-                    </div>}
-                    {quickTarget !== null && <p className="solo-run-highlight">
-                      {quickProgress >= quickTarget
-                        ? text.result.goalReached(quickPlayGoal(quickPlayBest.current ?? 0))
-                        : text.result.goalShort(quickTarget, quickTarget - quickProgress)}
-                    </p>}
-                    {challenge && <p className="solo-run-highlight">
-                      {text.result.challengeLine(challenge.done, challenge.progress, challenge.target)}
-                    </p>}
-                    {review && <ul className="run-goals" aria-label={text.result.runGoals}>
-                      {runGoals(review, text).filter((goal) => goal.id !== 'chain' || (!challenge && quickTarget === null)).map((goal) => (
-                        <li key={goal.id} data-done={goal.done} title={text.result.goalTitle(goal.label, goal.progress, goal.target)}
-                          aria-label={text.result.goalAria(goal.label, goal.done, goal.progress, goal.target)}>
-                          {goal.done ? '✓' : '○'} {goal.label}
-                        </li>
-                      ))}
-                    </ul>}
-                    {newBruno && <p className="bruno-unlock">{text.result.brunoUnlocked}</p>}
-                    {breakReason && <p className="miss-reason">
-                      {text.result.miss}{missed && missReason(missed.drop) === breakReason
-                        ? <MissFeedback replay={missed} text={text} />
-                        : <><strong>{reasonLabel(breakReason, text)}</strong> · {missTip(breakReason, text)}</>}
-                    </p>}
-                    <div className="result-actions">
-                      <button className="primary" ref={resultButton}
-                        onClick={retrySolo}>{challenge ? text.result.retryChallenge : text.result.playAgain}</button>
-                      <button className="mode-back" onClick={returnToHall}>{soloShipCourt.current ? text.result.backToDeck : text.result.backToClub}</button>
-                    </div>
-                  </div>
-                </>
-              ) : phase === 'failed' ? (
-                <p role="alert" className="result-note">{text.result.loadFailed}</p>
-              ) : null}
-            </div>
-          </Sheet>
+          <BadmintonResultSheet
+            text={text}
+            phase={phase}
+            pvp={pvp}
+            rally={rally}
+            review={review}
+            bestScore={bestScore}
+            newScoreRecord={newScoreRecord}
+            runHighlight={runHighlight}
+            newStreakRecord={newStreakRecord}
+            quickTarget={quickTarget}
+            quickProgress={quickProgress}
+            quickPlayBest={quickPlayBest.current}
+            challenge={challenge}
+            newBruno={newBruno}
+            breakReason={breakReason}
+            missed={missed}
+            soloShipCourt={soloShipCourt.current}
+            finishedAt={finishedAtRef.current}
+            resultButton={resultButton}
+            onReturnToHall={returnToHall}
+            onRematch={requestPvpRematch}
+            onRetrySolo={retrySolo}
+          />
         )}
         {chrome.overlay === 'racePause' && (
           <Sheet open onClose={closeGameMenu} title={text.race.pauseTitle} closeLabel={text.race.close} placement="center">

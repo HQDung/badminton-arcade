@@ -5,7 +5,7 @@ import {
   arcadeEndText, arcadeStatusText, clubErrorText, copyFor, pvpServerErrorText,
   type ArcadeStatus, type PvpServerError,
 } from './i18n'
-import { pvpMessageText, type PvpMessage } from './courtMenu'
+import { pvpMessageText, type PvpMessage } from './games/badminton/app/courtMenu'
 import { parseServerMessage, type ServerMessage } from './multiplayer/protocol'
 import { clubErrors, parseClubServerMessage } from './multiplayer/clubProtocol'
 

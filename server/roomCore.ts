@@ -1,5 +1,5 @@
 import { Pairs } from './pairs.ts'
-import { pvpShuttlePoint, viewSide } from '../src/multiplayer/pvpScene.ts'
+import { pvpShuttlePoint, viewSide } from '../src/games/badminton/multiplayer/pvpScene.ts'
 import {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -14,7 +14,7 @@ import {
   type ServerMessage,
   type ShotQuality,
 } from '../src/multiplayer/protocol.ts'
-import { shooterPerfectWindowMs, streakTimingWindows } from '../src/timingWindows.ts'
+import { shooterPerfectWindowMs, streakTimingWindows } from '../src/games/badminton/gameplay/timingWindows.ts'
 
 export type PvpSocket = {
   isOpen(): boolean

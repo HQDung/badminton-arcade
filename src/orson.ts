@@ -4,7 +4,7 @@ import type { Scene } from '@babylonjs/core/scene'
 import { vector } from './geometry'
 import type { makeGeometry } from './geometry'
 import { characterMeshes, embeddedCharacter } from './plumberry'
-import type { RallyResult } from './rally'
+import type { RallyResult } from './games/badminton/gameplay/rally'
 import { anchors } from './assets/court/umpire-chair.json'
 
 const modules = import.meta.glob<string>('./orson.generated.ts', { eager: true, import: 'default' })

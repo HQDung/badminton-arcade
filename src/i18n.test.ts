@@ -6,8 +6,8 @@ import { groceryItems, phoMenu, questSteps, type NpcId } from './cityGame'
 import { cityStops, type CityStop } from './walkmap'
 import { gestures } from './skyline'
 
-const screenSources = import.meta.glob(['./*.tsx', './games/wheelchair-race/**/*.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './ShotReview.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './CourtPane.tsx', './RoomSheet.tsx', './FiveBoard.tsx', './SkylineRound.tsx', './games/wheelchair-race/ui/RaceHud.tsx', './LazyChunk.tsx', './SplashScreen.tsx', './GtaRadar.tsx', './CityAtlas.tsx', './GhostBook.tsx', './CemeteryOverlay.tsx', './GtaWheelOverlay.tsx', './GtaStingerHud.tsx', './GtaFeedHud.tsx', './games/wheelchair-race/rendering/neon/NeonConcept.tsx']
+const screenSources = import.meta.glob(['./*.tsx', './games/wheelchair-race/**/*.tsx', './games/badminton/**/*.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+const localizedScreens = ['./App.tsx', './ArcadeHub.tsx', './ClubSession.tsx', './games/badminton/ui/ShotReview.tsx', './games/badminton/ui/BadmintonHud.tsx', './games/badminton/ui/BadmintonResult.tsx', './cityUi.tsx', './Sheet.tsx', './MenuSheet.tsx', './games/badminton/ui/CourtPane.tsx', './RoomSheet.tsx', './FiveBoard.tsx', './SkylineRound.tsx', './games/wheelchair-race/ui/RaceHud.tsx', './LazyChunk.tsx', './SplashScreen.tsx', './GtaRadar.tsx', './CityAtlas.tsx', './GhostBook.tsx', './CemeteryOverlay.tsx', './GtaWheelOverlay.tsx', './GtaStingerHud.tsx', './GtaFeedHud.tsx', './games/wheelchair-race/rendering/neon/NeonConcept.tsx']
 
 // Paths plus the kind of each value, so a key added to one dictionary cannot
 // be forgotten in the other.

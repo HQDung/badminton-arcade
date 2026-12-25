@@ -3,7 +3,7 @@ import { WebSocket as NodeWebSocket } from 'ws'
 import { createPvpServer, type PvpServerHandle } from '../../server/roomManager.ts'
 import { PvpClient, type WebSocketConstructor } from './client.ts'
 import { isValidRoomCode4, type ServerMessage } from './protocol.ts'
-import { pvpShuttlePoint, pvpTimingCue } from './pvpScene.ts'
+import { pvpShuttlePoint, pvpTimingCue } from '../games/badminton/multiplayer/pvpScene.ts'
 
 const WsImpl = NodeWebSocket as unknown as WebSocketConstructor
 
