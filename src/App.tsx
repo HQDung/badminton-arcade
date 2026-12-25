@@ -45,47 +45,39 @@ import {
 } from './cityGame'
 import {
   FESTIVAL_CUP_RACES,
-  GP_DAILY_KEY,
-  GP_GHOST_KEY,
-  GP_PARTS_KEY,
-  GP_PREFS_KEY,
-  GP_PROGRESS_KEY,
+  RACE_HINT_KEY,
   buyChairPart,
-  checkDailyChallenge,
   createCupStandings,
-  cupOverallPlace,
   dailyChallengeFor,
   formatRaceClock,
-  grandPrixBestKey,
   isRaceExtraKey,
+  loadRaceBestTime,
+  loadRaceDailyState,
+  loadRaceGhost,
+  loadRaceParts,
+  loadRacePrefs,
+  loadRaceProgress,
   loadRaceEntrySheet,
   loadRaceHud,
   neonModeFromQuery,
-  parseBestTime,
-  parseChairParts,
-  parseDailyState,
-  parseGhostRun,
-  parseRacePrefs,
-  parseRaceProgress,
-  racePlacementPayout,
-  raceRecorded,
+  nextRaceHintSeen,
+  parseRaceHintSeen,
   raceStickControls,
-  recordCupRace,
-  recordCupWin,
-  serializeBestTime,
-  serializeChairParts,
-  serializeDailyState,
-  serializeGhostRun,
-  serializeRacePrefs,
-  serializeRaceProgress,
+  saveRaceBestTime,
+  saveRaceDailyState,
+  saveRaceGhost,
+  saveRaceParts,
+  saveRacePrefs,
+  saveRaceProgress,
+  settleRaceOutcome,
   toggleChairPart,
   trialCupIndexFromQuery,
   type ChairPartId,
   type CupStandings,
-  type GrandPrixBest,
   type RaceHudState,
   type RaceMode,
   type RacePrefs,
+  type RaceRecordSummary,
 } from './games/wheelchair-race'
 import type { RaceResult } from './city'
 import { cityArrival, cityStops, cityZones as cityZonesOf, fishingSpot, shipEntry, singlesGate, type CityStop, type Point } from './walkmap'
@@ -144,7 +136,7 @@ const quickPlayBestKey = 'badminton-arcade.quick-play-best-streak'
 const walkKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'])
 const motionQuery = '(prefers-reduced-motion: reduce)'
 const desktopHintKey = 'badminton-arcade.desktopHint'
-const raceHintKey = 'badminton-arcade.raceHint'
+// (RACE_HINT_KEY is imported from ./games/wheelchair-race)
 type Travel = { id: 'quick' | 'goto' | 'fish'; label: string; target: Point }
 
 function readSetting(key: string) {
@@ -424,19 +416,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [raceCard, setRaceCard] = useState(false)
   const [raceEntryOpen, setRaceEntryOpen] = useState(false)
   const [raceMode, setRaceMode] = useState<RaceMode>('quick')
-  const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => parseRacePrefs(readSetting(GP_PREFS_KEY)))
-  const [raceProgress, setRaceProgress] = useState(() => parseRaceProgress(readSetting(GP_PROGRESS_KEY)))
-  const [raceGhost, setRaceGhost] = useState(() => parseGhostRun(readSetting(GP_GHOST_KEY)))
-  const [raceDailyState, setRaceDailyState] = useState(() => parseDailyState(readSetting(GP_DAILY_KEY), localDay()))
-  const [raceParts, setRaceParts] = useState(() => parseChairParts(readSetting(GP_PARTS_KEY)))
+  const [racePrefs, setRacePrefs] = useState<RacePrefs>(() => loadRacePrefs(readSetting))
+  const [raceProgress, setRaceProgress] = useState(() => loadRaceProgress(readSetting))
+  const [raceGhost, setRaceGhost] = useState(() => loadRaceGhost(readSetting))
+  const [raceDailyState, setRaceDailyState] = useState(() => loadRaceDailyState(readSetting, localDay()))
+  const [raceParts, setRaceParts] = useState(() => loadRaceParts(readSetting))
   const [cupStandings, setCupStandings] = useState<CupStandings | null>(null)
   const [raceRunning, setRaceRunning] = useState(false)
   const [raceResult, setRaceResult] = useState<RaceResult | null>(null)
   const [raceHud, setRaceHud] = useState<RaceHudState | null>(null)
-  const [raceRecord, setRaceRecord] = useState<{ prize: number; coins: number; best: GrandPrixBest | null; newBest: boolean; dailyReward?: number; cupChampion?: string | null; unlockedPace?: string | null } | null>(null)
+  const [raceRecord, setRaceRecord] = useState<RaceRecordSummary | null>(null)
   // Touch driving hint: shown for the first races, hidden for good once the
   // second race is done or the player has touched the thumbstick.
-  const [raceHintSeen, setRaceHintSeen] = useState(() => Math.min(2, Math.max(0, Number.parseInt(readSetting(raceHintKey) ?? '0', 10) || 0)))
+  const [raceHintSeen, setRaceHintSeen] = useState(() => parseRaceHintSeen(readSetting(RACE_HINT_KEY)))
   const [raceHintTouched, setRaceHintTouched] = useState(false)
   const [courtMenu, setCourtMenu] = useState<CourtMenuState>(() => initialCourtMenu(location.search))
   const pvpClientRef = useRef<PvpClient | null>(null)
@@ -1147,14 +1139,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
   function updateRacePrefs(next: RacePrefs) {
     setRacePrefs(next)
-    saveSetting(GP_PREFS_KEY, serializeRacePrefs(next))
+    saveRacePrefs(saveSetting, next)
   }
 
   function handleBuyOrEquipPart(id: ChairPartId, price: number) {
     if (raceParts.owned.includes(id)) {
       const next = toggleChairPart(raceParts, id)
       setRaceParts(next)
-      saveSetting(GP_PARTS_KEY, serializeChairParts(next))
+      saveRaceParts(saveSetting, next)
       controller.current?.setRaceEquippedParts?.(next.equipped)
       return
     }
@@ -1167,7 +1159,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     if (!purchased) return
     const next = buyChairPart(raceParts, id)
     setRaceParts(next)
-    saveSetting(GP_PARTS_KEY, serializeChairParts(next))
+    saveRaceParts(saveSetting, next)
     controller.current?.setRaceEquippedParts?.(next.equipped)
   }
 
@@ -1228,9 +1220,9 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       setGameMenuOpen(false)
       setRacePill(false)
       controller.current?.setRaceUnderwaterAudio(false)
-      const seen = Math.min(2, raceHintSeen + 1)
+      const seen = nextRaceHintSeen(raceHintSeen)
       setRaceHintSeen(seen)
-      saveSetting(raceHintKey, String(seen))
+      saveSetting(RACE_HINT_KEY, String(seen))
       if (result.aborted || result.seconds <= 0) {
         setRaceCard(false)
         setRaceResult(null)
@@ -1238,8 +1230,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         return
       }
       setRaceResult(result)
-      const prize = racePlacementPayout(result)
-      if (prize > 0) earnXu(prize)
+      const today = localDay()
+      const settlement = settleRaceOutcome({
+        result,
+        activeMode,
+        activeCup,
+        paceClass: racePrefs.paceClass,
+        progress: raceProgress,
+        ghost: raceGhost,
+        today,
+        currentDailyState: loadRaceDailyState(readSetting, today),
+        currentBest: loadRaceBestTime(readSetting),
+      })
+      if (settlement.prize > 0) earnXu(settlement.prize)
       const pushRaceFinish = (rewardXu: number) => {
         const copyNow = textNow.current
         const totalRacers = activeMode === 'timeTrial' ? 1 : 6
@@ -1255,69 +1258,39 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         const stampStinger = awardStamp('race', { silent: true })
         if (stampStinger) pushStinger({ ...stampStinger, blocksResult: true })
       }
-      if (!raceRecorded(result)) {
-        pushRaceFinish(prize)
+      if (!settlement.recorded || !settlement.record) {
+        pushRaceFinish(settlement.prize)
         return
       }
 
-      // Daily challenge completion.
-      let dailyReward = 0
-      const today = localDay()
-      const currentDaily = dailyChallengeFor(today)
-      const curDailyState = parseDailyState(readSetting(GP_DAILY_KEY), today)
-      if (!curDailyState.completed && checkDailyChallenge(currentDaily, {
-        place: result.place,
-        xuCount: result.xuCount ?? 0,
-        pinkCarves: result.pinkCarves ?? 0,
-        tricksLanded: result.tricksLanded ?? 0,
-        paceClass: racePrefs.paceClass,
-      })) {
-        dailyReward = currentDaily.rewardXu
-        earnXu(dailyReward)
-        const nextDaily = { day: today, completed: true }
-        setRaceDailyState(nextDaily)
-        saveSetting(GP_DAILY_KEY, serializeDailyState(nextDaily))
+      if (settlement.dailyReward > 0 && settlement.nextDaily) {
+        earnXu(settlement.dailyReward)
+        setRaceDailyState(settlement.nextDaily)
+        saveRaceDailyState(saveSetting, settlement.nextDaily)
       }
 
-      // Time Trial local ghost.
-      if (activeMode === 'timeTrial' && result.ghostSamples && result.ghostSamples.length > 0) {
-        if (!raceGhost || result.seconds < raceGhost.seconds) {
-          const nextGhost = { seconds: result.seconds, samples: result.ghostSamples }
-          setRaceGhost(nextGhost)
-          saveSetting(GP_GHOST_KEY, serializeGhostRun(nextGhost))
-        }
+      if (settlement.nextGhost) {
+        setRaceGhost(settlement.nextGhost)
+        saveRaceGhost(saveSetting, settlement.nextGhost)
       }
 
-      // Festival Cup progression & pace unlock.
       let cupChampion: string | null = null
       let unlockedPace: string | null = null
-      if (activeMode === 'cup' && activeCup) {
-        const order = result.order ?? [0, 1, 2, 3, 4, 5]
-        const updatedCup = recordCupRace(activeCup, order)
-        setCupStandings(updatedCup)
-        if (updatedCup.raceIndex >= 3) {
-          const overall = cupOverallPlace(updatedCup.scores, 0)
-          if (overall === 1) {
-            const win = recordCupWin(raceProgress, racePrefs.paceClass)
-            setRaceProgress(win.progress)
-            saveSetting(GP_PROGRESS_KEY, serializeRaceProgress(win.progress))
-            cupChampion = text.race.paces[racePrefs.paceClass]
-            if (win.unlockedClass) unlockedPace = text.race.paces[win.unlockedClass]
-          }
+      if (settlement.updatedCup) {
+        setCupStandings(settlement.updatedCup)
+        if (settlement.nextProgress && settlement.cupChampionClass) {
+          setRaceProgress(settlement.nextProgress)
+          saveRaceProgress(saveSetting, settlement.nextProgress)
+          cupChampion = text.race.paces[settlement.cupChampionClass]
+          if (settlement.unlockedClass) unlockedPace = text.race.paces[settlement.unlockedClass]
         }
       }
 
-      const candLap = result.bestLap ?? result.seconds
-      const cur = parseBestTime(readSetting(grandPrixBestKey))
-      const nextBest = cur
-        ? { lap: Math.min(cur.lap, candLap), total: Math.min(cur.total, result.seconds) }
-        : { lap: candLap, total: result.seconds }
-      const newBest = !cur || nextBest.lap !== cur.lap || nextBest.total !== cur.total
-      if (newBest) {
-        saveSetting(grandPrixBestKey, serializeBestTime(nextBest))
+      if (settlement.newBest && settlement.nextBest) {
+        saveRaceBestTime(saveSetting, settlement.nextBest)
       }
-      setRaceRecord({ prize, coins: result.coins ?? 0, best: nextBest, newBest, dailyReward, cupChampion, unlockedPace })
-      pushRaceFinish(prize + dailyReward)
+      setRaceRecord({ ...settlement.record, cupChampion, unlockedPace })
+      pushRaceFinish(settlement.prize + settlement.dailyReward)
     }).catch(() => {
       setRaceRunning(false)
       setRacePill(false)
@@ -1748,7 +1721,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       tapHaptic(8, settings.current.reduce)
       if (!raceHintTouched) {
         setRaceHintTouched(true)
-        saveSetting(raceHintKey, '2')
+        saveSetting(RACE_HINT_KEY, '2')
       }
     } else if (onboard === 'joystick') setOnboard('pill')
     setJoystickKnob({ x: sample.knobX, y: sample.knobY, active: true })
@@ -2737,7 +2710,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
               mode={raceMode}
               prefs={racePrefs}
               progress={raceProgress}
-              best={parseBestTime(readSetting(grandPrixBestKey))}
+              best={loadRaceBestTime(readSetting)}
               ghostSeconds={raceGhost?.seconds ?? null}
               cupStandings={cupStandings}
               daily={dailyChallenge}

@@ -70,6 +70,28 @@ export {
 
 export { RACER_PROFILES } from './gameplay/raceRules'
 
+export {
+  RACE_HINT_KEY,
+  loadRaceBestTime,
+  loadRaceDailyState,
+  loadRaceGhost,
+  loadRaceParts,
+  loadRacePrefs,
+  loadRaceProgress,
+  nextRaceHintSeen,
+  parseRaceHintSeen,
+  saveRaceBestTime,
+  saveRaceDailyState,
+  saveRaceGhost,
+  saveRaceParts,
+  saveRacePrefs,
+  saveRaceProgress,
+  settleRaceOutcome,
+  type RaceFinishPayload,
+  type RaceRecordSummary,
+  type RaceSettlement,
+} from './app/raceSession'
+
 export type { RaceHudState } from './ui/RaceHud'
 
 export const loadRaceHud = () => import('./ui/RaceHud').then((module) => ({ default: module.RaceHud }))
