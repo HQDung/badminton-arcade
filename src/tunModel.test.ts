@@ -83,3 +83,33 @@ it('keeps the fallback on a 404, then mounts Tũn with a rigid arm and working e
     engine.dispose()
   }
 })
+
+it('gives each trouser leg to its own bones, so a long step cannot stretch it out of the hips', async () => {
+  const bytes = await readFile(new URL('./assets/court/people/tun.glb', import.meta.url))
+  const size = bytes.readUInt32LE(12)
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + size))
+  const skinned = gltf.nodes.find((node: { skin?: number }) => node.skin !== undefined)
+  const names: string[] = gltf.skins[skinned.skin].joints.map((joint: number) => gltf.nodes[joint].name)
+  let onLegs = 0
+  for (const { attributes } of gltf.meshes[skinned.mesh].primitives) {
+    const read = (index: number) => {
+      const accessor = gltf.accessors[index], view = gltf.bufferViews[accessor.bufferView]
+      const width = ({ 5121: 1, 5123: 2, 5126: 4 } as Record<number, number>)[accessor.componentType]
+      const start = 28 + size + (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0), stride = view.byteStride ?? width * 4
+      return Array.from({ length: accessor.count }, (_, row) => [0, 1, 2, 3].map((column) => {
+        const at = start + row * stride + column * width
+        return width === 1 ? bytes[at] : width === 2 ? bytes.readUInt16LE(at) : bytes.readFloatLE(at)
+      }))
+    }
+    const joints = read(attributes.JOINTS_0), weights = read(attributes.WEIGHTS_0)
+    joints.forEach((row, vertex) => {
+      const held = row.filter((_, i) => weights[vertex][i] > 0).map((joint) => names[joint])
+      const leg = held.filter((name) => /thigh|shin|foot/.test(name))
+      if (!leg.length) return
+      onLegs++
+      expect(leg).toHaveLength(held.length)
+      expect(new Set(leg.map((name) => name.slice(-1))).size).toBe(1)
+    })
+  }
+  expect(onLegs).toBeGreaterThan(300)
+})

@@ -60,7 +60,9 @@ const ears = blend(.004, ...[-1, 1].map(s => block([s * .236, 1.185, .012], [.05
 const faceF = blend(.004, headF, ears)
 const sleeve = s => cut(.004, caps(along(s, -.03), along(s, .24), .074, .077), (x, y) => { const d = dirOf(s); return (x - s * SX) * d[0] + (y - SY) * d[1] - .165 })
 const shirtF = cut(.004, blend(.05, block([0, .685, 0], [.392, .43, .272], { high: .86, worn: .24 }), sleeve(1), sleeve(-1)), (_x, y) => .5 - y)
-const pantsF = cut(.004, blend(.012, block([0, .48, 0], [.352, .17, .238], { worn: .24 }), caps([.087, .45, 0], [.087, .06, 0], .08, .076), caps([-.087, .45, 0], [-.087, .06, 0], .08, .076)), (_x, y) => .12 - y, (_x, y) => y - .56)
+const hipsF = cut(.004, block([0, .478, 0], [.352, .176, .238], { worn: .24 }), (_x, y) => y - .56)
+// Each leg is one block that turns whole about its hip, its round top always inside the hips: a long step never pulls it out of shape.
+const legF = s => cut(.004, caps([s * .087, .425, 0], [s * .087, .06, 0], .08, .076), (_x, y) => .12 - y)
 const armF = s => blend(.016, caps(along(s, .1), along(s, .27), .05, .052), caps(along(s, .27), along(s, .335), .059, .057), caps(along(s, .285, -.05), along(s, .32, -.066), .02, .018))
 const shoeF = s => blend(.01, block([s * .084, .07, -.045], [.166, .1, .278], { high: .9, worn: .3 }), block([s * .084, .11, .02], [.14, .07, .14], { worn: .24 }))
 
@@ -69,13 +71,16 @@ const upperWeights = (x, y) => {
   const t = armT(x, y), o = x < 0 ? 2 : 4, side = (Math.abs(x) - SX) * Math.cos(A) + (y - SY) * Math.sin(A), arm = step(-.045, .05, t) * step(-.1, -.045, side), fore = step(UP - .045, UP + .045, t), tor = step(.46, .56, y)
   return [[1, (1 - arm) * tor], [0, (1 - arm) * (1 - tor)], [o, arm * (1 - fore)], [o + 1, arm * fore]]
 }
+// Under the shirt the hips turn with the chest, so the waist never breaks through the hem.
+const hipWeights = (_x, y) => { const chest = step(.42, .485, y); return [[0, 1 - chest], [1, chest]] }
 const legWeights = (x, y) => {
-  const o = x < 0 ? 6 : 9, hip = (1 - step(.36, .47, y)) * step(-.004, .03, Math.abs(x)), knee = 1 - step(.185, .285, y)
-  return [[0, 1 - hip], [o, hip * (1 - knee)], [o + 1, hip * knee]]
+  const o = x < 0 ? 6 : 9, knee = 1 - step(.185, .285, y)
+  return [[o, 1 - knee], [o + 1, knee]]
 }
 const fit = (f, lo, hi, cell, color, weigh, slack = SLACK) => add('body', lean(f, lo, hi, cell, slack), color, weigh)
 fit(shirtF, [-.38, .49, -.15], [.38, .93, .15], .0115, 'teal', upperWeights)
-fit(pantsF, [-.19, .1, -.14], [.19, .58, .14], .0115, 'navy', legWeights, .003)
+fit(hipsF, [-.19, .37, -.14], [.19, .58, .14], .0115, 'navy', hipWeights, .003)
+for (const s of [-1, 1]) fit(legF(s), [s * .087 - .1, .1, -.1], [s * .087 + .1, .5, .1], .0105, 'navy', legWeights, .003)
 for (const s of [-1, 1]) {
   fit(armF(s), s < 0 ? [-.46, .46, -.1] : [.15, .46, -.1], s < 0 ? [-.15, .83, .08] : [.46, .83, .08], .0085, 'skin', upperWeights)
   const foot = () => [[s < 0 ? 8 : 11, 1]], a = s * .084 - .095, b = s * .084 + .095
@@ -87,7 +92,7 @@ for (const s of [-1, 1]) {
 const trunk = () => [[1, 1]]
 fit(block([0, .95, 0], [.165, .2, .15], { worn: .2 }), [-.1, .83, -.09], [.1, 1.07, .09], .012, 'skin', trunk)
 fit(block([0, .902, 0], [.222, .036, .196], { high: .92, worn: .3 }), [-.13, .87, -.12], [.13, .93, .12], .008, 'white', trunk)
-fit(cut(.003, grow(shirtF, .0055), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', upperWeights)
+fit(cut(.003, grow(shirtF, .0095), (_x, y) => Math.abs(y - .522) - .02), [-.21, .49, -.15], [.21, .56, .15], .008, 'lime', upperWeights)
 for (const s of [-1, 1]) fit(cut(.003, grow(sleeve(s), .005), (x, y) => { const d = dirOf(s); return Math.abs((x - s * SX) * d[0] + (y - SY) * d[1] - .152) - .013 }), s < 0 ? [-.37, .6, -.1] : [.17, .6, -.1], s < 0 ? [-.17, .83, .1] : [.37, .83, .1], .0075, 'cuff', upperWeights)
 // The number seven on the back and the club's two bars, small, on the heart.
 const seven = blend(.002, caps([-.062, .785, 0], [.066, .785, 0], .02), caps([.052, .78, 0], [.012, .655, 0], .02))

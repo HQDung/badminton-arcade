@@ -76,6 +76,7 @@ the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scener
 - **One mass, not stacked cubes.** A shirt runs from hem to neck in one skin, a limb bends through its joint, hair is one mass with a few broad locks laid on it. No gaps, steps or loose cubes.
 - **The face:** upright eyes 0.056 by 0.086 with two lights, a small nose, square cheeks, a smile in one curve. From afar only the eyes stay.
 - **Worn things are square too:** hats, glasses, collars, cuffs and hems follow the block under them. Take the place of the eyes from `eyeSpot`.
+- **Legs move whole.** Each leg is its own block that turns at the hip, with its round top hidden inside the hips. Never blend trouser skin between hips and leg: a long step pulls it into a wedge. Check every figure in its widest stroke and step, not only standing.
 - **Bodies keep their size, pivots, joints and node names,** so walking, sitting and collision do not change.
 - **Square, with every old detail kept.** When a figure takes this build, list the details of its original first: the Forma model in `src/assets` (not the `soft/` copy), or the code before PR 99 (hair locks, stripes, numbers, laces, buttons, fringes, chains, glasses, a bent ear). Carry over each one with its colour. A new shape is no reason to drop a detail or to redraw a character.
 - A stand-in shown until a model file arrives is square as well.
