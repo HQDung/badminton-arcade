@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lilacGrip, trailPaletteForGrip } from './grip'
+import { lilacGrip, trailPaletteForGrip } from './games/badminton/app/grip'
 import { gullPose } from './atmosphere.hot'
 import { butterflyOffset, formatGateRecord, juiceSipDurationMs, juiceSipProgress, lanternGlowLevel, lobbyIntroDurationMs, lobbyIntroState, sailboatX, visitorStateAt } from './outdoor'
 import { route, stalls, startOutside } from './walkmap'

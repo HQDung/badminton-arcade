@@ -1,8 +1,7 @@
 import { useEffect, type Dispatch, type MutableRefObject, type RefObject, type SetStateAction } from 'react'
-import shoreUrl from '../../../assets/fishing/v4b/shore.png'
-import seaUrl from '../../../assets/fishing/v4b/sea.png'
-import fishUrl from '../../../assets/fishing/v4b/fish.png'
-import spritesUrl from '../../../assets/fishing/sunset-catch.png'
+import shoreUrl from '../../../assets/fishing/flat/shore.svg?no-inline'
+import seaUrl from '../../../assets/fishing/flat/sea.svg?no-inline'
+import fishUrl from '../../../assets/fishing/flat/fish.webp?no-inline'
 import type { FishingLifecycle } from '../app/fishingPlatform'
 import type { FishingSound } from '../audio/fishingAudio'
 import type { FishRecords } from '../gameplay/fishing'
@@ -156,7 +155,7 @@ export function useFishingCanvas(params: {
     }
     const background = backdrop.current
     const sprites = new Image()
-    sprites.src = spritesUrl
+    sprites.src = fishUrl
     const coastAtlas = run.voyage ? document.createElement('canvas') : null
     if (coastAtlas && run.voyage) paintCoastAtlas(coastAtlas, run.voyage)
     const art = { light: makeFishingLight(), shore: new Image(), sea: new Image(), fish: new Image() }
@@ -298,7 +297,7 @@ export function useFishingCanvas(params: {
         rebuild2dCaches()
       }
       if (rebuildCaches) {
-        reloadBrokenImage(sprites, spritesUrl)
+        reloadBrokenImage(sprites, fishUrl)
         reloadBrokenImage(art.shore, shoreUrl)
         reloadBrokenImage(art.sea, seaUrl)
         reloadBrokenImage(art.fish, fishUrl)
@@ -357,7 +356,7 @@ export function useFishingCanvas(params: {
       lastScale = scale
       pixelUnit = fishingWidth / clientWidth
       spriteUnit = pixelUnit * fishingSpriteScale(clientWidth, clientHeight)
-      ctx.imageSmoothingEnabled = false
+      ctx.imageSmoothingEnabled = true
       const viewHeight = surface!.height / scale
       shoreLift = 68 * pixelUnit
       lightReflected = undefined

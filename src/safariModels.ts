@@ -1,12 +1,12 @@
-// Forma 3D models of the safari's animals, cars and goods. Each replaces its block
-// stand-in on the stage once its GLB arrives; if one is missing, slow or broken the
-// stand-in simply stays.
+// The models of the safari's animals, cars and goods. An animal is not drawn until its GLB
+// arrives; if one is missing, slow or broken its block stand-in shows instead.
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import type { Scene } from '@babylonjs/core/scene'
 import '@babylonjs/loaders/glTF/2.0/glTFLoader'
+import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 import { animalIds, animalKinds, carIds, type AnimalId, type CarId } from './safariKinds'
 import { habitatIds } from './safariLand'
 import { groupsOf, jeepPaint, modelSpread, parkedJeepPaint, type Shape } from './safariParts'
@@ -17,46 +17,46 @@ export type SafariModel = typeof safariModelNames[number]
 
 // Written out per file so the bundler can see every asset.
 export const safariModelUrls: Record<SafariModel, string> = {
-  baotuyet: new URL('./assets/safari/baotuyet.glb', import.meta.url).href,
-  buggy: new URL('./assets/safari/buggy.glb', import.meta.url).href,
-  canhcut: new URL('./assets/safari/canhcut.glb', import.meta.url).href,
-  casau: new URL('./assets/safari/casau.glb', import.meta.url).href,
-  cay: new URL('./assets/safari/cay.glb', import.meta.url).href,
-  chuottui: new URL('./assets/safari/chuottui.glb', import.meta.url).href,
-  cong: new URL('./assets/safari/cong.glb', import.meta.url).href,
-  cuu: new URL('./assets/safari/cuu.glb', import.meta.url).href,
-  dadieu: new URL('./assets/safari/dadieu.glb', import.meta.url).href,
-  denui: new URL('./assets/safari/denui.glb', import.meta.url).href,
-  gaudo: new URL('./assets/safari/gaudo.glb', import.meta.url).href,
-  gaunau: new URL('./assets/safari/gaunau.glb', import.meta.url).href,
-  gautrang: new URL('./assets/safari/gautrang.glb', import.meta.url).href,
-  gautruc: new URL('./assets/safari/gautruc.glb', import.meta.url).href,
-  goods: new URL('./assets/safari/goods.glb', import.meta.url).href,
-  haicau: new URL('./assets/safari/haicau.glb', import.meta.url).href,
-  hama: new URL('./assets/safari/hama.glb', import.meta.url).href,
-  heovoi: new URL('./assets/safari/heovoi.glb', import.meta.url).href,
-  ho: new URL('./assets/safari/ho.glb', import.meta.url).href,
-  honghac: new URL('./assets/safari/honghac.glb', import.meta.url).href,
-  hotrang: new URL('./assets/safari/hotrang.glb', import.meta.url).href,
-  huou: new URL('./assets/safari/huou.glb', import.meta.url).href,
-  jeep: new URL('./assets/safari/jeep.glb', import.meta.url).href,
-  khi: new URL('./assets/safari/khi.glb', import.meta.url).href,
-  lacda: new URL('./assets/safari/lacda.glb', import.meta.url).href,
-  nai: new URL('./assets/safari/nai.glb', import.meta.url).href,
-  okapi: new URL('./assets/safari/okapi.glb', import.meta.url).href,
-  rongdat: new URL('./assets/safari/rongdat.glb', import.meta.url).href,
-  ruabien: new URL('./assets/safari/ruabien.glb', import.meta.url).href,
-  ruadat: new URL('./assets/safari/ruadat.glb', import.meta.url).href,
-  saola: new URL('./assets/safari/saola.glb', import.meta.url).href,
-  sutu: new URL('./assets/safari/sutu.glb', import.meta.url).href,
-  tegiac: new URL('./assets/safari/tegiac.glb', import.meta.url).href,
-  tete: new URL('./assets/safari/tete.glb', import.meta.url).href,
-  trau: new URL('./assets/safari/trau.glb', import.meta.url).href,
-  truck: new URL('./assets/safari/truck.glb', import.meta.url).href,
-  vang: new URL('./assets/safari/vang.glb', import.meta.url).href,
-  voi: new URL('./assets/safari/voi.glb', import.meta.url).href,
-  volt: new URL('./assets/safari/volt.glb', import.meta.url).href,
-  vooc: new URL('./assets/safari/vooc.glb', import.meta.url).href,
+  baotuyet: new URL('./assets/safari/soft/baotuyet.glb', import.meta.url).href,
+  buggy: new URL('./assets/safari/soft/buggy.glb', import.meta.url).href,
+  canhcut: new URL('./assets/safari/soft/canhcut.glb', import.meta.url).href,
+  casau: new URL('./assets/safari/soft/casau.glb', import.meta.url).href,
+  cay: new URL('./assets/safari/soft/cay.glb', import.meta.url).href,
+  chuottui: new URL('./assets/safari/soft/chuottui.glb', import.meta.url).href,
+  cong: new URL('./assets/safari/soft/cong.glb', import.meta.url).href,
+  cuu: new URL('./assets/safari/soft/cuu.glb', import.meta.url).href,
+  dadieu: new URL('./assets/safari/soft/dadieu.glb', import.meta.url).href,
+  denui: new URL('./assets/safari/soft/denui.glb', import.meta.url).href,
+  gaudo: new URL('./assets/safari/soft/gaudo.glb', import.meta.url).href,
+  gaunau: new URL('./assets/safari/soft/gaunau.glb', import.meta.url).href,
+  gautrang: new URL('./assets/safari/soft/gautrang.glb', import.meta.url).href,
+  gautruc: new URL('./assets/safari/soft/gautruc.glb', import.meta.url).href,
+  goods: new URL('./assets/safari/soft/goods.glb', import.meta.url).href,
+  haicau: new URL('./assets/safari/soft/haicau.glb', import.meta.url).href,
+  hama: new URL('./assets/safari/soft/hama.glb', import.meta.url).href,
+  heovoi: new URL('./assets/safari/soft/heovoi.glb', import.meta.url).href,
+  ho: new URL('./assets/safari/soft/ho.glb', import.meta.url).href,
+  honghac: new URL('./assets/safari/soft/honghac.glb', import.meta.url).href,
+  hotrang: new URL('./assets/safari/soft/hotrang.glb', import.meta.url).href,
+  huou: new URL('./assets/safari/soft/huou.glb', import.meta.url).href,
+  jeep: new URL('./assets/safari/soft/jeep.glb', import.meta.url).href,
+  khi: new URL('./assets/safari/soft/khi.glb', import.meta.url).href,
+  lacda: new URL('./assets/safari/soft/lacda.glb', import.meta.url).href,
+  nai: new URL('./assets/safari/soft/nai.glb', import.meta.url).href,
+  okapi: new URL('./assets/safari/soft/okapi.glb', import.meta.url).href,
+  rongdat: new URL('./assets/safari/soft/rongdat.glb', import.meta.url).href,
+  ruabien: new URL('./assets/safari/soft/ruabien.glb', import.meta.url).href,
+  ruadat: new URL('./assets/safari/soft/ruadat.glb', import.meta.url).href,
+  saola: new URL('./assets/safari/soft/saola.glb', import.meta.url).href,
+  sutu: new URL('./assets/safari/soft/sutu.glb', import.meta.url).href,
+  tegiac: new URL('./assets/safari/soft/tegiac.glb', import.meta.url).href,
+  tete: new URL('./assets/safari/soft/tete.glb', import.meta.url).href,
+  trau: new URL('./assets/safari/soft/trau.glb', import.meta.url).href,
+  truck: new URL('./assets/safari/soft/truck.glb', import.meta.url).href,
+  vang: new URL('./assets/safari/soft/vang.glb', import.meta.url).href,
+  voi: new URL('./assets/safari/soft/voi.glb', import.meta.url).href,
+  volt: new URL('./assets/safari/soft/volt.glb', import.meta.url).href,
+  vooc: new URL('./assets/safari/soft/vooc.glb', import.meta.url).href,
 }
 
 // The model's surfaces by group, each moved back to its own origin. Colours go into
@@ -107,13 +107,22 @@ async function load(scene: Scene, name: SafariModel): Promise<AssetContainer | n
   return null
 }
 
+// How long one file may take before the animals still waiting show as blocks.
+const patienceMs = 15_000
+
 // One after another, the first habitat's animals first, so the walk stays smooth.
-export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressAnimal' | 'dressCar' | 'dressGood'>) {
+export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'awaitModels' | 'showAnimal' | 'dressAnimal' | 'dressCar' | 'dressGood'>) {
+  stage.awaitModels()
+  const dressed = new Set<AnimalId>()
+  const giveUp = () => { if (!scene.isDisposed) for (const id of animalIds) if (!dressed.has(id)) stage.showAnimal(id) }
   const order = [...animalIds].sort((a, b) => habitatIds.indexOf(animalKinds[a].home) - habitatIds.indexOf(animalKinds[b].home))
   for (const name of [...carIds, ...order, 'goods'] as SafariModel[]) {
+    const slow = setTimeout(giveUp, patienceMs)
     const asset = await load(scene, name)
+    clearTimeout(slow)
     if (scene.isDisposed) return
-    if (!asset) continue
+    const animal = (animalIds as readonly string[]).includes(name) ? name as AnimalId : undefined
+    if (!asset) { if (animal) stage.showAnimal(animal); continue }
     try {
       if (name === 'goods') {
         const goods = ['fruit', 'fish', 'air', 'zebra', 'shoes']
@@ -122,8 +131,9 @@ export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressA
       } else if ((carIds as readonly string[]).includes(name)) {
         stage.dressCar(name as CarId, groupShapes(asset, ['body'])[0])
         if (name === 'jeep') stage.dressCar('parked', groupShapes(asset, ['body'], (hex) => hex === jeepPaint ? parkedJeepPaint : hex)[0])
-      } else stage.dressAnimal(name as AnimalId, groupShapes(asset, groupsOf(name as AnimalId)))
+      } else if (animal) { stage.dressAnimal(animal, groupShapes(asset, groupsOf(animal))); dressed.add(animal) }
     } catch (error) {
+      if (animal) stage.showAnimal(animal)
       console.warn(`Safari model ${name} unusable.`, error)
     } finally {
       asset.dispose()

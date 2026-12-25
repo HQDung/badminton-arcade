@@ -139,14 +139,19 @@ export function GtaDistrictBanner({
   text: Copy
 }) {
   const [shown, setShown] = useState(false)
+  // Announce a district once when the player walks into it, not again every
+  // time a sheet closes and the HUD comes back.
+  const announced = useRef<DistrictId | null>(null)
 
   useEffect(() => {
     if (!visible) {
       setShown(false)
       return
     }
+    if (announced.current === district) return
+    announced.current = district
     setShown(true)
-    const id = window.setTimeout(() => setShown(false), 2600)
+    const id = window.setTimeout(() => setShown(false), 2000)
     return () => window.clearTimeout(id)
   }, [district, visible])
 
@@ -155,7 +160,6 @@ export function GtaDistrictBanner({
   return (
     <div key={district} className="gta-district" aria-hidden="true">
       <div className="gta-district-name">{info.name}</div>
-      <div className="gta-district-sub">{info.sub}</div>
     </div>
   )
 }

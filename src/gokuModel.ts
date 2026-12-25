@@ -8,6 +8,7 @@ import spec from './assets/goku/goku.json'
 import url from './assets/goku/goku.glb?url&no-inline'
 import { makeGeometry } from './geometry'
 import { loadGlb } from './loadGlb'
+import { drumData, eggData } from './roundShapes'
 
 export type GokuForm = keyof typeof spec.forms
 export const revision = spec.revision
@@ -63,13 +64,15 @@ function makeFallback(scene: Scene) {
     }
     nodes.set(name, node)
   }
-  const { ball, box, paint } = makeGeometry(scene)
+  const { ball, paint, shaped } = makeGeometry(scene)
   const skin = paint('skin', spec.palette.skin)
   const gi = paint('gi', spec.palette.gi)
   const blue = paint('blue', spec.palette.blue)
   const hair = paint('hair', spec.palette.black)
   const eyes = paint('eyes', spec.palette.ink)
   const red = paint('boot red', spec.palette.red)
+  const part = (name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) =>
+    shaped(name, x, y, z, drumData(w, h, d), material)
   function attach(joint: string, mesh: Mesh, x: number, y: number, z: number) {
     const pivot = jointSpec[joint].pivot
     mesh.parent = nodes.get(joint)!
@@ -77,15 +80,15 @@ function makeFallback(scene: Scene) {
     return mesh
   }
   attach('Pelvis', ball('hip', 0, .90, 0, .40, .22, .32, gi), 0, .90, 0)
-  attach('Torso', box('gi', 0, 1.188, 0, .49, .548, .329, gi), 0, 1.188, 0)
-  attach('Torso', box('collar', 0, 1.34, .166, .20, .22, .03, blue), 0, 1.34, .166)
-  attach('Torso', box('sash', 0, .966, 0, .51, .121, .354, blue), 0, .966, 0)
+  attach('Torso', part('gi', 0, 1.188, 0, .49, .548, .329, gi), 0, 1.188, 0)
+  attach('Torso', part('collar', 0, 1.34, .166, .20, .22, .03, blue), 0, 1.34, .166)
+  attach('Torso', part('sash', 0, .966, 0, .51, .121, .354, blue), 0, .966, 0)
   attach('Head', ball('head', 0, 1.74, 0, .63, .57, .59, skin), 0, 1.74, 0)
   attach('Head', ball('hair', 0, 1.951, -.04, .77, .44, .7, hair), 0, 1.951, -.04)
   const spikes: TransformNode[] = []
   for (const side of [-1, 1]) {
     attach('Head', ball('eye', side * .106, 1.68, .273, .052, .09, .038, eyes), side * .106, 1.68, .273)
-    const spike = attach('Head', box('lock', side * .215, 2.062, 0, .169, .574, .273, hair), side * .215, 2.062, 0)
+    const spike = attach('Head', shaped('lock', side * .215, 2.062, 0, eggData(.169, .574, .273), hair), side * .215, 2.062, 0)
     spikes.push(spike)
   }
   for (const side of [-1, 1] as const) {
@@ -96,15 +99,15 @@ function makeFallback(scene: Scene) {
     const thigh = `Thigh${suffix}`
     const shin = `Shin${suffix}`
     const boot = `Boot${suffix}`
-    attach(arm, box('sleeve', side * .332, 1.29, .005, .20, .12, .20, blue), side * .332, 1.29, .005)
-    attach(arm, box('arm', side * .36, 1.23, .01, .16, .26, .17, skin), side * .36, 1.23, .01)
-    attach(fore, box('forearm', side * .418, 1.008, .077, .15, .24, .15, skin), side * .418, 1.008, .077)
-    attach(fore, box('wrist', side * .428, .945, .108, .17, .065, .17, blue), side * .428, .945, .108)
+    attach(arm, part('sleeve', side * .332, 1.29, .005, .20, .12, .20, blue), side * .332, 1.29, .005)
+    attach(arm, part('arm', side * .36, 1.23, .01, .16, .26, .17, skin), side * .36, 1.23, .01)
+    attach(fore, part('forearm', side * .418, 1.008, .077, .15, .24, .15, skin), side * .418, 1.008, .077)
+    attach(fore, part('wrist', side * .428, .945, .108, .17, .065, .17, blue), side * .428, .945, .108)
     attach(hand, ball('fist', side * .432, .91, .139, .18, .185, .19, skin), side * .432, .91, .139)
-    attach(thigh, box('leg', side * .1835, .6985, .0225, .23, .37, .27, gi), side * .1835, .6985, .0225)
-    attach(shin, box('shin', side * .2425, .3575, .0225, .20, .37, .24, gi), side * .2425, .3575, .0225)
-    attach(boot, box('boot', side * .26, .095, .05, .21, .19, .32, blue), side * .26, .095, .05)
-    attach(boot, box('sole', side * .26, .025, .055, .22, .05, .33, red), side * .26, .025, .055)
+    attach(thigh, part('leg', side * .1835, .6985, .0225, .23, .37, .27, gi), side * .1835, .6985, .0225)
+    attach(shin, part('shin', side * .2425, .3575, .0225, .20, .37, .24, gi), side * .2425, .3575, .0225)
+    attach(boot, part('boot', side * .26, .095, .05, .21, .19, .32, blue), side * .26, .095, .05)
+    attach(boot, part('sole', side * .26, .025, .055, .22, .05, .33, red), side * .26, .025, .055)
   }
   const j = (name: string) => nodes.get(name)!
   const joints: GokuJoints = {

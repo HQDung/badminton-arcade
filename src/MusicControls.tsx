@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref, type RefObject } from 'react'
 import type { GameController } from './court'
 import type { Copy } from './i18n'
+import { MusicIcon, SpeakerIcon } from './icons'
 import { Sheet } from './Sheet'
 import { reconcileMusicAck, sameMusicTrack, type MusicAckIntent } from './musicAck'
 import { extractYouTubeVideoId, formatTimestampSec, maxMusicDuration, parseTimestampSec, validateTrimRange } from './musicMath'
@@ -22,10 +23,12 @@ type Props = {
   visible: boolean
   muted: boolean
   send: (track: MusicClip | null) => void
+  /** Bumped by the Menu's Music row to open the music sheet. */
+  openRequest?: number
   text: Copy
 }
 
-export function MusicControls({ ref, controller, visible, muted, send, text }: Props) {
+export function MusicControls({ ref, controller, visible, muted, send, openRequest = 0, text }: Props) {
   const screen = useRef<HTMLDivElement>(null)
   const urlInput = useRef<HTMLInputElement>(null)
   const current = useRef<ClubMusicState | null>(null)
@@ -98,6 +101,7 @@ export function MusicControls({ ref, controller, visible, muted, send, text }: P
     stop,
   }))
 
+  useEffect(() => { if (openRequest > 0) setOpen(true) }, [openRequest])
   useEffect(() => () => {
     clearTimeout(pendingVolume.current)
     audio.dispose()
@@ -166,17 +170,15 @@ export function MusicControls({ ref, controller, visible, muted, send, text }: P
   const copy = text.music
   return <>
     <div ref={screen} className="music-screen" hidden={!visible} />
-    {visible && <div className="music-hud">
+    {/* The HUD button only shows while music plays here or nearby; the
+        Menu's Settings tab is the way in otherwise. */}
+    {visible && (playing || hasDjs) && <div className="music-hud">
       <button type="button" aria-label={copy.action} title={copy.action} data-active={playing}
-        onClick={() => setOpen(true)}>♫<span>{copy.action}</span></button>
+        onClick={() => setOpen(true)}><MusicIcon /><span>{copy.action}</span></button>
       {hasDjs && <button type="button" aria-label={muteOthers ? copy.unmuteOthers : copy.muteOthers}
         aria-pressed={muteOthers} title={muteOthers ? copy.unmuteOthers : copy.muteOthers}
         onClick={() => setMuteOthers(!muteOthers)}>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-          <path d="M2 9h4l6-5v16l-6-5H2z" />
-          <path d={muteOthers ? 'M15 9l6 6m0-6l-6 6' : 'M15 8q4 4 0 8M18 5q7 7 0 14'}
-            stroke="currentColor" strokeWidth="2" fill="none" />
-        </svg>
+        <SpeakerIcon off={muteOthers} />
       </button>}
     </div>}
     {visible && blocked && !muted && <button type="button" className="music-unlock"

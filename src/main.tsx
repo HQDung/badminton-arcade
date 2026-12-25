@@ -3,6 +3,7 @@ import { App } from './App'
 import { fishingStore, webStorage } from './games/sunset-catch'
 import { copyFor, loadCopy, localeStorageKey, readLocale } from './i18n'
 import './style.css'
+import './hud.css'
 
 const root = createRoot(document.getElementById('root')!)
 

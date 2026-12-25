@@ -1,7 +1,9 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color'
+import { armPieces, headPieces, legPieces, movedPieces, shoulder, torsoPieces, type Piece } from './peopleShapes'
+import { cutData, drumData, eggData, loftData, placed, roundedRect, slabData, type Shape } from './roundShapes'
 import { Constants } from '@babylonjs/core/Engines/constants'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial'
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder'
+import { CreatePolyhedron } from '@babylonjs/core/Meshes/Builders/polyhedronBuilder'
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
@@ -52,8 +54,8 @@ export type ConcertHandle = {
   dispose: () => void
 }
 
-const stageUrl = new URL('./assets/concert/stage.glb', import.meta.url).href
-const singerUrl = new URL('./assets/concert/singer.glb', import.meta.url).href
+const stageUrl = new URL('./assets/concert/soft/stage.glb', import.meta.url).href
+const singerUrl = new URL('./assets/concert/soft/singer.glb', import.meta.url).href
 const singerNodes = ['Pelvis', 'Torso', 'Head', 'ArmL', 'ForearmL', 'ArmR', 'ForearmR', 'Mic', 'LegL', 'LegR']
 const ledNames = ['LedCenter', 'LedLeft', 'LedRight', 'LedLower', 'LedHeader', 'DeckTrimLed']
 
@@ -132,30 +134,21 @@ function fallbackStage(scene: Scene, geometry: ReturnType<typeof makeGeometry>, 
     return node
   }
 
-  const main = geometry.box('concert main deck', 0, 0.425, -2.55, 10.6, 0.85, 4.5, iron)
-  main.parent = fallback
-  const catwalk = geometry.box('concert catwalk', 0, 0.425, 2.25, 2.7, 0.85, 5.1, iron)
-  catwalk.parent = fallback
-  const mainTop = geometry.box('concert main top', 0, 0.85, -2.55, 10.6, 0.05, 4.5, deck)
-  mainTop.parent = fallback
-  const catwalkTop = geometry.box('concert catwalk top', 0, 0.85, 2.25, 2.7, 0.05, 5.1, deck)
-  catwalkTop.parent = fallback
-  const wall = geometry.box('concert led wall', 0, 3.9, -4.64, 10.6, 6.9, 0.32, iron)
-  wall.parent = fallback
-  const headerBar = geometry.box('concert header bar', 0, 7.22, -4.19, 3.81, 0.27, 0.6, iron)
-  headerBar.parent = fallback
-  for (const [index, fixture] of concertBeamFixtures.entries()) {
-    const mount = geometry.box(`concert light fixture ${index}`, fixture.x, fixture.y, fixture.z, 0.24, 0.2, 0.18, ink)
-    mount.parent = fallback
-  }
-  for (const side of [-1, 1]) {
-    for (const [dx, height] of [[1.69, 6.45], [4.12, 4.81]]) {
-      const post = geometry.box('concert truss', side * dx, 0.85 + height / 2, -4.18, 0.14, height, 0.14, trim)
-      post.parent = fallback
-    }
-    const speaker = geometry.box('concert speaker', side * 4.83, 4.2, -4.1, 0.7, 2.2, 0.7, ink)
-    speaker.parent = fallback
-  }
+  const solid = (name: string, shapes: readonly Shape[], material: StandardMaterial) => { geometry.surface(name, shapes, material).parent = fallback }
+  const rod = (a: readonly [number, number, number], b: readonly [number, number, number], r: number) => loftData([[...a, r], [...b, r]], { sides: 7 })
+  solid('concert decks', [placed(slabData(roundedRect(10.6, 4.5, 0.3, 5), 0.82), 0, 0.41, -2.55), placed(slabData(roundedRect(2.7, 5.1, 0.5, 6), 0.82), 0, 0.41, 2.25)], iron)
+  solid('concert deck tops', [placed(slabData(roundedRect(10.66, 4.56, 0.33, 5), 0.06), 0, 0.85, -2.55), placed(slabData(roundedRect(2.76, 5.16, 0.53, 6), 0.06), 0, 0.852, 2.25)], deck)
+  solid('concert led wall', [placed(cutData(roundedRect(10.6, 6.9, 0.2, 4), 0.32), 0, 3.9, -4.64), loftData([[-1.9, 7.22, -4.19, 0.3, 0.14], [1.9, 7.22, -4.19, 0.3, 0.14]], { sides: 14, square: 4, ends: 0.2 })], iron)
+  // Can lights: a barrel with a wider mouth, on a yoke.
+  solid('concert light fixtures', concertBeamFixtures.flatMap(({ x, y, z }) => [placed(drumData(0.17, 0.2, 0.17, 14), x, y, z, [Math.PI / 2, 0, 0]), placed(drumData(0.21, 0.05, 0.21, 16), x, y, z + 0.11, [Math.PI / 2, 0, 0])]), ink)
+  // Truss towers: four tubes laced with braces.
+  solid('concert truss', [-1, 1].flatMap((side) => [[1.69, 6.45], [4.12, 4.81]].flatMap(([dx, height]) => {
+    const x = side * dx, n = Math.round(height / 0.4)
+    return [...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => rod([x + a * 0.09, 0.85, -4.18 + b * 0.09], [x + a * 0.09, 0.85 + height, -4.18 + b * 0.09], 0.018)),
+      ...Array.from({ length: n }, (_, i) => { const s = i % 2 ? 1 : -1, y = 0.85 + i * height / n; return [rod([x - s * 0.09, y, -4.09], [x + s * 0.09, y + height / n, -4.09], 0.01), rod([x + 0.09, y, -4.18 - s * 0.09], [x + 0.09, y + height / n, -4.18 + s * 0.09], 0.01)] }).flat()]
+  })), trim)
+  // A hung line of speakers that curls forward at its foot.
+  solid('concert speakers', [-1, 1].flatMap((side) => Array.from({ length: 6 }, (_, i) => placed(cutData(roundedRect(0.7, 0.35, 0.07, 3), 0.6), side * 4.83, 5.1 - i * 0.37, -4.1 - (i / 5) ** 2 * 0.2, [(i / 5) ** 2 * 0.35, 0, 0]))), ink)
   led('LedCenter', 0, 0, 4.69, -3.93, 2.75, 3.31)
   led('LedLeft', 1, -2.9, 3.338, -3.93, 1.8, 4.32)
   led('LedRight', 2, 2.9, 3.338, -3.93, 1.8, 4.32)
@@ -188,23 +181,21 @@ function fallbackSinger(scene: Scene, geometry: ReturnType<typeof makeGeometry>,
   const mic = joints.Mic = pivot('Mic', forearmR, 0, -0.302, 0, scene)
   const legL = joints.LegL = pivot('LegL', pelvis, 0.119, -0.022, 0, scene)
   const legR = joints.LegR = pivot('LegR', pelvis, -0.119, -0.022, 0, scene)
-  function part(name: string, parent: TransformNode, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial) {
-    const mesh = geometry.box(name, x, y, z, w, h, d, material)
-    mesh.parent = parent
-    return mesh
+  function part(name: string, parent: TransformNode, shapes: readonly Shape[], material: StandardMaterial) {
+    geometry.surface(name, shapes, material).parent = parent
   }
-  part('concert singer hips', pelvis, 0, 0, 0, 0.3, 0.18, 0.24, trousers)
-  part('concert singer torso', torso, 0, 0.29, 0, 0.4, 0.55, 0.25, jacket)
-  part('concert singer head', head, 0, 0.12, 0, 0.3, 0.3, 0.28, skin)
-  part('concert singer hair', head, 0, 0.27, -0.02, 0.32, 0.14, 0.3, hair)
-  part('concert singer left arm', armL, 0, -0.15, 0, 0.12, 0.34, 0.13, jacket)
-  part('concert singer left hand', forearmL, 0, -0.12, 0, 0.1, 0.26, 0.1, skin)
-  part('concert singer right arm', armR, 0, -0.15, 0, 0.12, 0.34, 0.13, jacket)
-  part('concert singer right hand', forearmR, 0, -0.12, 0, 0.1, 0.26, 0.1, skin)
-  part('concert singer left leg', legL, 0, -0.42, 0, 0.14, 0.86, 0.16, trousers)
-  part('concert singer right leg', legR, 0, -0.42, 0, 0.14, 0.86, 0.16, trousers)
-  part('concert singer mic', mic, 0, -0.04, 0, 0.045, 0.24, 0.045, chrome)
-  part('concert singer ribbon', torso, 0, 0.305, 0.184, 0.09, 0.38, 0.03, jacket)
+  const limb = (rings: Parameters<typeof loftData>[0]) => loftData(rings, { sides: 12, smooth: 3, ends: 0.7 })
+  part('concert singer hips', pelvis, [limb([[0, -0.1, 0, 0.15, 0.12], [0, 0, 0, 0.17, 0.13], [0, 0.1, 0, 0.15, 0.115]])], trousers)
+  part('concert singer torso', torso, [limb([[0, 0, 0, 0.15, 0.115], [0, 0.18, 0, 0.17, 0.125], [0, 0.38, 0, 0.205, 0.13], [0, 0.49, 0, 0.2, 0.11], [0, 0.55, 0, 0.09, 0.075]])], jacket)
+  part('concert singer head', head, [limb([[0, -0.06, 0, 0.055, 0.055], [0, 0, 0, 0.06, 0.06]]), limb([[0, 0, 0.02, 0.07, 0.07], [0, 0.08, 0.005, 0.135, 0.135], [0, 0.17, 0, 0.15, 0.15], [0, 0.27, -0.005, 0.11, 0.115]])], skin)
+  part('concert singer hair', head, [placed(eggData(0.34, 0.24, 0.34), 0, 0.24, -0.03), placed(eggData(0.3, 0.3, 0.16), 0, 0.13, -0.1)], hair)
+  for (const [side, arm, forearm] of [['left', armL, forearmL], ['right', armR, forearmR]] as const) {
+    part(`concert singer ${side} arm`, arm, [limb([[0, 0.02, 0, 0.066], [0, -0.16, 0, 0.058], [0, -0.32, 0, 0.05]])], jacket)
+    part(`concert singer ${side} hand`, forearm, [limb([[0, 0, 0, 0.046], [0, -0.2, 0, 0.036]]), placed(eggData(0.085, 0.11, 0.08), 0, -0.26, 0)], skin)
+  }
+  for (const [side, leg] of [['left', legL], ['right', legR]] as const) part(`concert singer ${side} leg`, leg, [limb([[0, 0, 0, 0.09], [0, -0.4, 0.01, 0.07], [0, -0.78, 0, 0.056]]), limb([[0, -0.82, -0.05, 0.055, 0.04], [0, -0.82, 0.12, 0.05, 0.034]])], trousers)
+  part('concert singer mic', mic, [limb([[0, -0.16, 0, 0.016], [0, 0.04, 0, 0.02]]), placed(eggData(0.065, 0.075, 0.065), 0, 0.075, 0)], chrome)
+  part('concert singer ribbon', torso, [limb([[0, 0.49, 0.12, 0.03, 0.012], [0, 0.3, 0.14, 0.045, 0.012], [0, 0.12, 0.135, 0.03, 0.01]])], jacket)
   return { root: fallback, joints }
 }
 
@@ -273,10 +264,9 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   })
 
   const audienceParts: ConcertAudiencePart[] = []
-  function crowdPart(name: string, width: number, height: number, depth: number, material: StandardMaterial,
+  function crowdPart(name: string, shape: (name: string, material: StandardMaterial) => Mesh, material: StandardMaterial,
     members: readonly ConcertAudienceMember[], kind: ConcertAudiencePart['kind']) {
-    const mesh = CreateBox(name, { width, height, depth }, scene)
-    mesh.material = material
+    const mesh = shape(name, material)
     mesh.isPickable = false
     mesh.alwaysSelectAsActiveMesh = true
     mesh.parent = audienceRoot
@@ -284,9 +274,22 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
     mesh.thinInstanceSetBuffer('matrix', matrices, 16, false)
     audienceParts.push({ mesh, matrices, members, kind })
   }
-  for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, 0.46, 0.9, 0.3, bodyMaterials[i], bodyFilters[i]!, 'body')
-  crowdPart('concert crowd heads', 0.24, 0.26, 0.24, headMaterial, audienceLayout, 'head')
-  for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, 0.035, 0.38, 0.035, stickMaterials[i], stickFilters[i]!, 'stick')
+  // One small mesh for all bodies of a colour: white takes the shirt's colour, grey a dark shade of it.
+  // The crowd stands on y = -0.45 with its shoulders at 0.35; heads sit on their own, to nod and turn.
+  const fan = { shirt: '#ffffff', pants: '#4a4a5c', skin: '#ffffff', hair: '#4a3230', shoes: '#33333f', far: true }
+  const sized = (pieces: Piece[], size: number, y: number): Piece[] => pieces.map(({ hex, shape }) => (
+    { hex, shape: { ...shape, positions: shape.positions.map((v, i) => v * size + (i % 3 === 1 ? y : 0)) } }))
+  const body = (name: string, material: StandardMaterial) => geometry.figure(name, sized([
+    ...legPieces(fan), ...torsoPieces(fan),
+    ...[-1, 1].flatMap((side) => movedPieces(armPieces(fan, side as 1 | -1, 0.2, 0.9), side * shoulder.x, shoulder.y, 0)),
+  ], 0.72, -0.47), material)
+  const head = (name: string, material: StandardMaterial) => geometry.figure(name, sized(headPieces(fan), 0.78, 0), material)
+  const stick = (name: string, material: StandardMaterial) => {
+    return geometry.shaped(name, 0, 0, 0, loftData([[0, -0.19, 0, 0.017], [0, 0.19, 0, 0.024]], { sides: 6 }), material)
+  }
+  for (let i = 0; i < 3; i++) crowdPart(`concert crowd body ${i}`, body, bodyMaterials[i], bodyFilters[i]!, 'body')
+  crowdPart('concert crowd heads', head, headMaterial, audienceLayout, 'head')
+  for (let i = 0; i < 3; i++) crowdPart(`concert lightstick ${i}`, stick, stickMaterials[i], stickFilters[i]!, 'stick')
 
   // Cold spark fountains at the corners of the stage, drawn as one thin-instance mesh.
   const fireworkMaterial = new StandardMaterial('concert fireworks glow', scene)
@@ -298,7 +301,7 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   fireworkMaterial.backFaceCulling = false
   fireworkMaterial.disableDepthWrite = true
   materials.push(fireworkMaterial)
-  const fireworkMesh = CreateBox('concert fireworks', { size: 0.5 }, scene)
+  const fireworkMesh = CreatePolyhedron('concert fireworks', { type: 1, size: 0.07 }, scene)
   fireworkMesh.material = fireworkMaterial
   fireworkMesh.isPickable = false
   fireworkMesh.alwaysSelectAsActiveMesh = true
@@ -413,11 +416,14 @@ export function makeConcertStage(scene: Scene, geometry: ReturnType<typeof makeG
   const ready = Promise.all([loadStage(), loadSinger()]).then(([stage, voice]) => ({ stage, singer: voice }))
   function update(now: number, x: number, z: number, isReduced: boolean) {
     if (!enabled || disposed) return false
+    // From across the city a listener is a dozen pixels tall behind the houses.
+    const far = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z)
+    audienceRoot.setEnabled(far < 80)
     if (x < concertStageReach.x0 || x > concertStageReach.x1 || z < concertStageReach.z0 || z > concertStageReach.z1) return false
     reduced = isReduced
     // Up at the stage the show keeps full energy even when the audio is idle or
     // muted; 'idle' only calms a distant stage down.
-    const near = Math.hypot(x - concertStageAnchor.x, z - concertStageAnchor.z) <= concertStageShowRadius
+    const near = far <= concertStageShowRadius
     applyConcertPose(singer, leds, beams, audienceParts, fireworks, now, mode === 'idle' && near ? 'show' : mode, reduced)
     return true
   }
