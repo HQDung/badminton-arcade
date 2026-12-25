@@ -58,7 +58,7 @@ out  = pow(tone, 1 / 2.2)
 | Animals, characters, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `people.mjs`, `dock.mjs` |
 | Built things as model files | rackets, ship, stage, stalls | `scripts/soft/kit.mjs` |
 | Fish and fishing gear | from their Forma sources | `scripts/soft/fishing.mjs` |
-| Simple Forma models | eased from their Forma sources | `scripts/soft/from-forma.mjs` |
+| Race items, chairs and hats; spirits and ghosts | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
 
 Choose by the shape of the real thing:
 
@@ -103,7 +103,10 @@ node scripts/soft/kit.mjs zinnia-racket
 node scripts/soft/animals.mjs
 ```
 
-- Keep a fallback in code for a model that fails to load, also in real shapes.
+- Keep a fallback in code for a model that fails to load, also in real shapes. A block stand-in is never shown while a model is
+  on its way: draw nothing until the model is there, and the stand-in only when loading failed or took too long.
+- A file winds its faces the other way round from meshes made in code. A loader that copies triangles into a new mesh swaps two
+  corners of each (`[a, c, b]`); one that keeps the loaded mesh changes nothing. Check with the game's own loader, not a plain viewer.
 
 ## 6. Keeping it fast
 
@@ -151,6 +154,10 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 | A detail hung in the air or cut through a sleeve | Lay it on the body's own surface (section 3) |
 | The whole world was drawn in every frame, 2.4 million triangles | `forTheWorld`, `cutIntoCells`, and count again after adding scenery |
 | The safari's plants were drawn while the player stood in town, 5 million triangles | Switch far things off where they are made, and count from every area |
+| Seats and a ray's wings stood on edge | `loftData` rings are `[x, y, z, wide, deep]`: `wide` is along x for a tube that starts up or forward, along z for one that starts sideways (then `deep` is along y) |
+| A single NaN in a fin threw a whole surface out of place | `Math.max(0, ...)` under every fractional power; model scripts refuse numbers that are not finite |
+| All race items were inside out: far walls showed through near ones | Swap the winding when copying from a file, and test that faces agree with their normals (`src/raceModels.test.ts`) |
+| Ghosts in the book were still drawn from rectangles | Look for 2D drawings made from the old blocks too |
 | The peacock's tail stood 12 m beside the bird | Test that every loose part lies at its own origin |
 | Models were smooth, their pictures in the menus still blocks | Retake the pictures in the same change |
 | Merging parts failed because only some had colours or `uv2` | Merge like with like: `geometry.item` with tinted blocks, `geometry.surface` or `shaped` with plain boxes |

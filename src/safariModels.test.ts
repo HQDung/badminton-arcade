@@ -6,7 +6,7 @@ import '@babylonjs/loaders/glTF/2.0/glTFLoader'
 import '@babylonjs/loaders/glTF/2.0/Extensions/KHR_mesh_quantization'
 import { afterAll, describe, expect, it } from 'vitest'
 import { animalIds, carIds, goodIds, type CarId } from './safariKinds'
-import { groupShapes, safariModelNames, safariModelUrls } from './safariModels'
+import { dressSafari, groupShapes, safariModelNames, safariModelUrls } from './safariModels'
 import { animalParts, buildShape, carParts, floraParts, goodParts, groupParts, groupsOf, softnessOf, type Shape } from './safariParts'
 
 const file = (name: string) => `src/assets/safari/${name}`
@@ -85,5 +85,16 @@ describe('safari Forma models', () => {
     const asset = await load('goods')
     groupShapes(asset, goodIds).forEach((shape, i) => same(shape, buildShape(goodParts[goodIds[i]]), goodIds[i]))
     asset.dispose()
+  }, 60000)
+
+  it('shows the block stand-in of an animal only after its model failed to arrive', async () => {
+    const log: string[] = []
+    // No file can be fetched here, so every model fails.
+    await dressSafari(scene, {
+      awaitModels: () => { log.push('wait') }, showAnimal: (id) => { log.push(id) },
+      dressAnimal: () => { log.push('dressed') }, dressCar: () => { log.push('dressed') }, dressGood: () => { log.push('dressed') },
+    })
+    expect(log[0]).toBe('wait')
+    expect(log.slice(1).sort()).toEqual([...animalIds].sort())
   }, 60000)
 })

@@ -1,6 +1,5 @@
-// Forma 3D models of the safari's animals, cars and goods. Each replaces its block
-// stand-in on the stage once its GLB arrives; if one is missing, slow or broken the
-// stand-in simply stays.
+// The models of the safari's animals, cars and goods. An animal is not drawn until its GLB
+// arrives; if one is missing, slow or broken its block stand-in shows instead.
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader'
 import type { AssetContainer } from '@babylonjs/core/assetContainer'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector'
@@ -108,13 +107,21 @@ async function load(scene: Scene, name: SafariModel): Promise<AssetContainer | n
   return null
 }
 
+// How long an animal may stay unseen for want of its model.
+const patienceMs = 15_000
+
 // One after another, the first habitat's animals first, so the walk stays smooth.
-export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressAnimal' | 'dressCar' | 'dressGood'>) {
+export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'awaitModels' | 'showAnimal' | 'dressAnimal' | 'dressCar' | 'dressGood'>) {
+  stage.awaitModels()
+  const dressed = new Set<AnimalId>()
+  const giveUp = setTimeout(() => { if (!scene.isDisposed) for (const id of animalIds) if (!dressed.has(id)) stage.showAnimal(id) }, patienceMs)
+  scene.onDisposeObservable.addOnce(() => clearTimeout(giveUp))
   const order = [...animalIds].sort((a, b) => habitatIds.indexOf(animalKinds[a].home) - habitatIds.indexOf(animalKinds[b].home))
   for (const name of [...carIds, ...order, 'goods'] as SafariModel[]) {
     const asset = await load(scene, name)
     if (scene.isDisposed) return
-    if (!asset) continue
+    const animal = (animalIds as readonly string[]).includes(name) ? name as AnimalId : undefined
+    if (!asset) { if (animal) stage.showAnimal(animal); continue }
     try {
       if (name === 'goods') {
         const goods = ['fruit', 'fish', 'air', 'zebra', 'shoes']
@@ -123,11 +130,13 @@ export async function dressSafari(scene: Scene, stage: Pick<SafariStage, 'dressA
       } else if ((carIds as readonly string[]).includes(name)) {
         stage.dressCar(name as CarId, groupShapes(asset, ['body'])[0])
         if (name === 'jeep') stage.dressCar('parked', groupShapes(asset, ['body'], (hex) => hex === jeepPaint ? parkedJeepPaint : hex)[0])
-      } else stage.dressAnimal(name as AnimalId, groupShapes(asset, groupsOf(name as AnimalId)))
+      } else if (animal) { stage.dressAnimal(animal, groupShapes(asset, groupsOf(animal))); dressed.add(animal) }
     } catch (error) {
+      if (animal) stage.showAnimal(animal)
       console.warn(`Safari model ${name} unusable.`, error)
     } finally {
       asset.dispose()
     }
   }
+  clearTimeout(giveUp)
 }

@@ -120,7 +120,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     const tongue = hang('tongue', head, headAt)
     const disguise = hang('disguise', root, origin)
 
-    // Block stand-in, one mesh per group and colour, until the model arrives.
+    // Block stand-in, one mesh per group and colour, shown only if the model does not arrive.
     const stand: Mesh[] = []
     const labels = new Set(model.parts.map((part) => `${part[0]} ${part[1]}`))
     for (const label of labels) {
@@ -144,6 +144,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       mesh.material = paint(id, label)
       mesh.parent = holders[label.split(' ')[0] as GhostGroup]
       mesh.isPickable = false
+      mesh.setEnabled(false)
       stand.push(mesh)
     }
 
@@ -156,7 +157,8 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     root.setEnabled(false)
 
     void loadCemeteryModel(scene, id).then((asset: AssetContainer | null) => {
-      if (!asset || scene.isDisposed) return
+      if (scene.isDisposed) return
+      if (!asset) { for (const mesh of stand) mesh.setEnabled(true); return }
       asset.addAllToScene()
       for (const mesh of asset.meshes) {
         const material = mesh.material

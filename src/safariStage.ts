@@ -26,7 +26,7 @@ import {
   layLand, type LandPoint, type Plant,
 } from './safariLand'
 import {
-  animalParts, buildShape, carParts, carSoftness, floraBounds, goodParts, goodSoftness, heightOf, groupParts, groupsOf, hipOf,   lowFlora, softnessOf, type Part, type Shape,
+  animalParts, buildShape, carParts, carSoftness, floraBounds, goodParts, goodSoftness, heightOf, groupParts, groupsOf, hipOf, lowFlora, softnessOf, type Part, type Shape,
 } from './safariParts'
 import { creekPieces, grainUvs, roadPieces, stonePieces, swampPieces, type MappedShape } from './safariRoad'
 import { safariPieces, stepSafari, type CarState, type PuffLook, type Safari } from './safariSim'
@@ -633,9 +633,13 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     setStill(value: boolean) { still0 = value },
     // Day turned to night under the island's sky.
     rebase() { if (held) cityFog.copyFrom(scene.fogColor) },
+    // Animals stay unseen from here until each has its model, or `showAnimal` gives up on it.
+    awaitModels() { for (const herd of herds) herd.waiting = true },
+    showAnimal(id: AnimalId) { herds[animalIds.indexOf(id)].waiting = false; changed() },
     // Swaps the block shapes of an animal, car or good for its Forma model.
     dressAnimal(id: AnimalId, shapes: readonly Shape[]) {
       const herd = herds[animalIds.indexOf(id)]
+      herd.waiting = false
       for (const one of [herd, herd.glass!]) [one.body, ...one.legs, ...one.trunk ? [one.trunk] : []].forEach((mesh, i) => fill(mesh, shapes[i]))
       changed()
     },

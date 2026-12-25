@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Scene } from '@babylonjs/core/scene'
 import spec from './assets/race/kart-items.json'
 import racerSpec from './assets/race/kart-racers.json'
@@ -110,6 +111,42 @@ describe('Wheelchair Race Forma 3D models (K3 & racers)', () => {
       for (const key of RACER_MODEL_CELLS) {
         expect(racers.templates[key].base.getTotalVertices()).toBeGreaterThan(0)
         expect(procRacers[key].base.getTotalVertices()).toBeGreaterThan(0)
+      }
+    } finally {
+      engine.dispose()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('shows the outside of every model, as the stand-ins do', async () => {
+    const engine = new NullEngine()
+    const scene = new Scene(engine)
+    scene.useRightHandedSystem = true
+    // Above 0 when faces are wound with their normals.
+    const facing = (mesh: Mesh) => {
+      const p = mesh.getVerticesData('position')!, n = mesh.getVerticesData('normal')!, list = mesh.getIndices()!
+      let sum = 0
+      for (let i = 0; i < list.length; i += 3) {
+        const [a, b, c] = [list[i] * 3, list[i + 1] * 3, list[i + 2] * 3]
+        const u = [0, 1, 2].map((k) => p[b + k] - p[a + k]), v = [0, 1, 2].map((k) => p[c + k] - p[a + k])
+        sum += (u[1] * v[2] - u[2] * v[1]) * n[a] + (u[2] * v[0] - u[0] * v[2]) * n[a + 1] + (u[0] * v[1] - u[1] * v[0]) * n[a + 2]
+      }
+      return Math.sign(sum)
+    }
+    const files = ['kart-items', 'kart-racers'].flatMap((name) => [`src/assets/race/${name}.glb`, `src/assets/race/soft/${name}.glb`])
+    try {
+      const outside = facing(createProceduralRaceModels(scene).thermos)
+      for (const file of files) {
+        const bytes = await readFile(file)
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(bytes, { status: 200 })))
+        const signal = new AbortController().signal, items = file.includes('items')
+        const loaded = items ? await loadRaceModels(scene, signal, '/mock/a.glb') : await loadRacerModels(scene, signal, '/mock/a.glb')
+        expect(loaded.source).toBe('forma')
+        for (const [key, model] of Object.entries(loaded.templates)) {
+          for (const mesh of items ? [model as Mesh] : [(model as { base: Mesh }).base, (model as { team: Mesh | null }).team]) {
+            if (mesh?.getTotalVertices()) expect(facing(mesh), `${file} ${key}`).toBe(outside)
+          }
+        }
       }
     } finally {
       engine.dispose()

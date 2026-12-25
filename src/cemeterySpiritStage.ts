@@ -100,11 +100,14 @@ export function makeSpiritStage(scene: Scene, geometry: ReturnType<typeof makeGe
       const list = model.parts.filter((part) => `${part[0]} ${part[1]}` === label).map((p): Box => [p[2], p[3], p[4], p[5], p[6], p[7]])
       const mesh = boxes(`spirit ${id} stand ${label}`, list, '#ffffff', 0, holders[label.split(' ')[0] as SpiritGroup])
       mesh.material = paint(label)
+      // Shown only if the model does not arrive.
+      mesh.setEnabled(false)
       return mesh
     })
     root.setEnabled(false)
     void loadCemeteryModel(scene, id).then((asset) => {
-      if (!asset || scene.isDisposed) return
+      if (scene.isDisposed) return
+      if (!asset) { for (const mesh of stand) mesh.setEnabled(true); return }
       asset.addAllToScene()
       for (const mesh of asset.meshes) {
         const label = mesh.material?.name

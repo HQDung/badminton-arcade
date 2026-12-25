@@ -314,7 +314,8 @@ export async function loadRaceModels(
           bucket.normals.push(norm[vi * 3], norm[vi * 3 + 1], norm[vi * 3 + 2])
           bucket.colors.push(colRgb.r, colRgb.g, colRgb.b, 1)
         }
-        bucket.indices.push(base, base + 1, base + 2)
+        // A file winds its faces the other way round from meshes made here.
+        bucket.indices.push(base, base + 2, base + 1)
       }
     }
 
@@ -393,7 +394,8 @@ export async function loadRacerModels(
           bucket.normals.push(norm[vi * 3], norm[vi * 3 + 1], norm[vi * 3 + 2])
           if (!isTeam) bucket.colors.push(colRgb.r, colRgb.g, colRgb.b, 1)
         }
-        bucket.indices.push(base, base + 1, base + 2)
+        // A file winds its faces the other way round from meshes made here.
+        bucket.indices.push(base, base + 2, base + 1)
       }
     }
 
