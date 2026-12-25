@@ -42,6 +42,7 @@ export function FishingHeader({
   onTogglePause,
   adventurePlay,
   onGoHome,
+  hideHome,
 }: {
   collection: boolean
   choosing: boolean
@@ -76,6 +77,7 @@ export function FishingHeader({
   onTogglePause: () => void
   adventurePlay: boolean
   onGoHome: () => void
+  hideHome?: boolean
 }) {
   return (
     <header className="fishing-header">
@@ -103,7 +105,7 @@ export function FishingHeader({
         : inGame && !done && !resting && practice ? <button className="view-button" onClick={onSkipPractice}>{copy.buttons.skip}</button>
         : beforeCast && stage && !isEndless ? <button className="view-button catch-map-btn" onClick={onOpenMap}>{copy.buttons.map}</button>
         : inGame && !resting && ((isEndless && !endlessEnded) || (started && !done)) ? <button className="view-button catch-pause-btn" aria-label={copy.buttons.pause} onClick={onTogglePause}>{adventurePlay ? 'Ⅱ' : copy.buttons.pause}</button>
-        : <button className="view-button" onClick={onGoHome}>{copy.buttons.home}</button>}
+        : !hideHome && <button className="view-button" onClick={onGoHome}>{copy.buttons.home}</button>}
     </header>
   )
 }
