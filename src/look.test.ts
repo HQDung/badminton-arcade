@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import * as build from './buildingShapes'
 import * as graves from './cemeteryShapes'
 import * as club from './clubShapes'
 import * as items from './itemShapes'
@@ -18,11 +19,11 @@ const using = (pattern: RegExp) => sources.filter(({ text }) => pattern.test(tex
 
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
 const boxes: Record<string, number> = {
-  'cemeteryDeepScenery.ts': 21,
+  'cemeteryDeepScenery.ts': 15,
   'cemeteryGhostParts.ts': 52,
-  'cemeteryScenery.ts': 40,
+  'cemeteryScenery.ts': 31,
   'cemeterySpiritParts.ts': 151,
-  'city.ts': 112,
+  'city.ts': 38,
   'cityGround.ts': 28,
   'cityPlan.ts': 5,
   'cityScenery.ts': 20,
@@ -43,6 +44,8 @@ const shapes: [string, readonly Piece[]][] = [
   ['person', personPieces({ shirt: '#5c9a92', pants: '#3c4148' })], ['fan', flat(fanPieces({ shirt: '#5c9a92' }))],
   ['bottle', items.bottle(0.07, 0.3, '#eb8533')], ['teapot', items.teapot(0.1)], ['scooter', items.scooter()], ['duck', items.lakeDuck()], ['fish', items.fish('#eb8533')], ['boulder', items.boulder(1, 1, 1, '#6d675e')],
   ['round tree', scenes.roundTree()], ['conifer', scenes.conifer()], ['slender tree', scenes.slenderTree()], ['tuft', scenes.tuft()], ['flower', scenes.flower('#e88bc4')], ['sailboat', scenes.sailboat()],
+  ['window', build.sash(1, 1.2, '#2f3a44', '#a96b3f')], ['shutters', build.shutters('#f2e6cf', '#326d69', '#234d4a', 1, 1.2)], ['door', build.doorLeaf(0.9, 2.2, '#8a6b4f', '#caa06a')], ['counter', build.counter(2.4, 1.1, 0.6, '#8a5a3b', '#a9704a')],
+  ['bookcase', build.bookcase(2, 2, 0.4, '#8a5a3b', '#a9704a', ['#d9efb0', '#f2a7c3'])], ['balcony', build.balcony(4, 0.9, '#cdbfa8', '#326d69')], ['column', build.column(0.15, 3, '#e6d5b2', '#326d69')], ['till', build.till('#3c4148', '#cfe2f3')], ['notice board', build.noticeBoard(1.6, 1, '#8a5a3b', '#f2e6cf', ['#d9efb0'])],
   ['grave', graves.grave('#a98246', '#b4bbb0', '#52694a', '#669892', '#cf432d', '#d3a54d', '#a9533a', '#66322a')], ['stupa', graves.stupa(3, '#a9704c', '#52694a', '#949e98', '#e0cda2', '#a9533a', '#d3a54d', '#171c22')], ['altar', graves.altar(1.4, 1, 0.9, '#86663f', '#9d784c', '#d3a54d')], ['shutters', graves.shutters('#e0cda2', '#32726a', '#26534c', 0.8, 1)], ['bronze bell', graves.bronzeBell('#a8894a', '#c9a85e')], ['peeping child', graves.peepingChild('#1a1c24', '#b7c4bf', '#b8433c', '#17222b')],
   ['buoy', scenes.buoy()], ['gull', [...scenes.flyingGull(), ...scenes.gullWings()]], ['butterfly', [...scenes.butterflyBody(), ...scenes.butterflyWings()]], ['lighthouse', scenes.lighthouseTower()],
   ['roof', scenes.hipRoof(5, 4, 1.3, '#b85c48')], ['bicycle', scenes.bicycle('#57a895')], ['orange', scenes.orangeHalf()], ['spool', scenes.spool(0.3, 0.2, '#e5bd61')],

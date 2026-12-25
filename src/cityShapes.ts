@@ -1,5 +1,6 @@
 // The city's street furniture and small buildings in their real shapes. Everything stands on
 // y = 0 round x = z = 0 and faces +z unless it says otherwise. Pure numbers.
+import { downpipe, shutters } from './buildingShapes'
 import { bar as tube, pebble as egg, plate, spun as turned } from './itemShapes'
 import { shade, type Piece } from './peopleShapes'
 import { placed, ringData, type Ring } from './roundShapes'
@@ -76,7 +77,10 @@ export const cottage = (w: number, d: number, wall: string, roof = '#b05a45', da
     plate(wall, 0, 1.5, 0, w, 3, d), plate(shade(wall, 0.82), 0, 0.16, 0, w + 0.1, 0.32, d + 0.1), plate(trim, 0, 2.96, 0, w + 0.24, 0.12, d + 0.24), ...hipRoof(w + 0.6, d + 0.6, 1.15, roof).map(({ hex, shape }) => ({ hex, shape: placed(shape, 0, 3.05, 0) })),
     plate(dark, 1.4, 3.85, 0.9, 0.42, 1.0, 0.42), plate(shade(dark, 1.3), 1.4, 4.36, 0.9, 0.54, 0.1, 0.54), turned(dark, [[0, 0], [0.1, 0], [0.12, 0.16], [0, 0.16]], 1.4, 4.4, 0.9, 12),
     plate(trim, 0, 0.98, f - 0.03, 1.2, 1.94, 0.1), plate(door, 0, 0.94, f - 0.08, 1.0, 1.84, 0.08), ...[1.32, 0.52].flatMap((y) => both((s) => [plate(shade(door, 1.18), s * 0.22, y, f - 0.12, 0.32, 0.6, 0.05)])), egg('#e8b23f', 0.4, 0.92, f - 0.15, 0.08, 0.08, 0.08, undefined, 8), plate('#b9ad9d', 0, 0.06, f - 0.35, 1.4, 0.12, 0.6),
-    ...window(-1.55, 1.75), ...window(1.55, 1.75), ...both((s) => Array.from({ length: 5 }, (_, i) => [egg('#4b7f45', s * 1.55 + (i - 2) * 0.17, 1.4, f - 0.17, 0.22, 0.18, 0.2, undefined, 7), egg(['#f2a7c3', '#ffe08a', '#e8513a'][i % 3], s * 1.55 + (i - 2) * 0.17, 1.5, f - 0.22, 0.09, 0.08, 0.09, undefined, 6)]).flat()),
+    ...window(-1.55, 1.75), ...window(1.55, 1.75),
+    // Shuttered windows on the other three sides, and a rain pipe at a back corner.
+    ...([[-w / 2, -0.95, -1], [-w / 2, 0.95, -1], [w / 2, -0.95, 1], [w / 2, 0.95, 1]] as const).flatMap(([x, z, s]) => shutters(trim, shade(door, 1.25), dark, 0.95, 1.1).map(({ hex, shape }) => ({ hex, shape: placed(shape, x + s * 0.02, 1.7, z, [0, s * Math.PI / 2, 0]) }))),
+    ...[-1.3, 1.3].flatMap((x) => shutters(trim, shade(door, 1.25), dark, 0.95, 1.1).map(({ hex, shape }) => ({ hex, shape: placed(shape, x, 1.7, d / 2 + 0.02) }))), ...downpipe(2.9, '#cdbfa8').map(({ hex, shape }) => ({ hex, shape: placed(shape, w / 2 - 0.3, 0, d / 2) })), ...both((s) => Array.from({ length: 5 }, (_, i) => [egg('#4b7f45', s * 1.55 + (i - 2) * 0.17, 1.4, f - 0.17, 0.22, 0.18, 0.2, undefined, 7), egg(['#f2a7c3', '#ffe08a', '#e8513a'][i % 3], s * 1.55 + (i - 2) * 0.17, 1.5, f - 0.22, 0.09, 0.08, 0.09, undefined, 6)]).flat()),
   ]
 }
 /** A letter box on its post. */

@@ -182,4 +182,8 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 - A path is made of worn stones laid along its line, never of squares set side by side. A lawn is one surface whose colours run into each other, never tiles.
 - A column has a turned foot and head; a wall has a cap; a window has a frame, a sill and shutters or bars; a door has raised panels and a ring.
 - Straight walls, planks and stacks of paper may stay straight: that is their true shape. Their edges are still rounded.
+- `src/buildingShapes.ts` has the parts: `sash` and `pane` (window), `shutters`, `doorLeaf`, `balcony`, `column`, `cornice`, `downpipe`, `counter`, `tableTop`, `plankBench`, `bookcase`, `noticeBoard`, `till`. Look there before drawing a new one.
+- No wall that can be seen stays blank: every side of a house gets windows, a band and a rain pipe, not only the front.
+- What runs in a curve (stands, kerbs, a pond's rim) is one `bar` along the curve, never a row of straight pieces.
+- A floor's top is level with the feet (y about 0.02). A thicker floor swallows shoes, mats and table legs.
 - To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.

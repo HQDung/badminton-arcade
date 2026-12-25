@@ -36,11 +36,13 @@ import { easedBoxData, squareBlock, type FigurePart, type makeGeometry } from '.
 import { leafClumpData } from './softShapes'
 import { armPieces, hairStyleAt, headHeight, headPieces, legPieces, movedPieces, personPieces, shoulder, shade, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
 import * as items from './itemShapes'
+import * as build from './buildingShapes'
 import * as street from './cityShapes'
-import { pile, railing } from './clubShapes'
+import { awning, pile, railing } from './clubShapes'
 import { conifer, flower, hipRoof, roundTree, slenderTree, tuft } from './sceneryShapes'
 import { move } from './itemShapes'
-import { loftData, placed, ringData, roundBlockData, roundKind, turnedData } from './roundShapes'
+import { flagstone, loftData, placed, ringData, roundBlockData, roundedRect, roundKind, turnedData } from './roundShapes'
+import { sheetData } from './sceneryShapes'
 import {
   cityBridge, cityBuildings, cityEnterables, cityGate,
   cityLand, cityLanding, cityNorthLand, cityPlayground, cityProps, cityStreet, cityWestLand,
@@ -375,10 +377,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const lakeZ = (parkLake.z0 + parkLake.z1) / 2
     const lakeW = parkLake.x1 - parkLake.x0
     const lakeD = parkLake.z1 - parkLake.z0
-    block('#3f7f8a', lakeX, 0.02, lakeZ, lakeW, 0.03, lakeD)
-    for (const [dx, dz, w, d] of [[0, -1, lakeW + 0.6, 0.3], [0, 1, lakeW + 0.6, 0.3], [-1, 0, 0.3, lakeD + 0.6], [1, 0, 0.3, lakeD + 0.6]] as const) {
-      block('#b9b0a0', lakeX + dx * (lakeW / 2), 0.06, lakeZ + dz * (lakeD / 2), w, 0.12, d)
-    }
+    // Round corners, and a worn stone rim that runs all the way round.
+    put([build.layer('#3f7f8a', roundedRect(lakeW, lakeD, 2.4, 10), 0, 0.02, 0, 0.03)], lakeX, 0, lakeZ)
+    const rim = roundedRect(lakeW, lakeD, 2.4, 10)
+    put([items.bar('#b9b0a0', [...rim, rim[0]].map(([x, z]) => [x, 0.05, z, 0.17, 0.08]), { sides: 10, square: 3, ends: 0 })], lakeX, 0, lakeZ)
     for (const [dx, dz] of [[-4, 2], [5, -3]] as const) {
       put(items.lakeDuck(), lakeX + dx, 0.035, lakeZ + dz, dx > 0 ? 2.4 : 0.6)
     }
@@ -609,7 +611,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const shell = cityEnterables.find((entry) => entry.id === building.id)
     if (shell) {
       // Hollow shop: floor, walls around a door gap, and a ceiling under the roof.
-      block('#d8c8a8', cx, 0.04, cz, width - 0.2, 0.08, depth - 0.2)
+      block('#d8c8a8', cx, -0.03, cz, width - 0.2, 0.1, depth - 0.2)
       block(style.body, cx, building.height - 0.14, cz, width, 0.28, depth)
       for (const wall of shell.walls) {
         block(style.body, (wall.x0 + wall.x1) / 2, building.height / 2, (wall.z0 + wall.z1) / 2,
@@ -619,33 +621,40 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
       // Lintel above the open door and a welcome mat inside it.
       const door = shell.door
-      const doorX = door.side === 'east' || door.side === 'west' ? cx : door.at
-      const doorZ = door.side === 'east' || door.side === 'west' ? door.at : cz
-      block(style.trim, doorX, 2.72, doorZ, door.side === 'east' || door.side === 'west' ? wallThickness : door.width, 0.36,
-        door.side === 'east' || door.side === 'west' ? door.width : wallThickness)
-      block('#8a6b4f', doorX, 0.06, doorZ, door.side === 'east' || door.side === 'west' ? 0.8 : door.width - 0.3, 0.02,
-        door.side === 'east' || door.side === 'west' ? door.width - 0.3 : 0.8)
+      const doorX = door.at
+      const doorZ = faceZ - front * (0.02 + wallThickness / 2)
+      block(style.trim, doorX, 2.72, doorZ, door.width + 0.02, 0.36, wallThickness)
+      // One wall goes on above it from corner to corner, up to the ceiling.
+      block(style.body, cx, (2.88 + building.height) / 2, doorZ, width + 0.02, building.height - 2.88, wallThickness + 0.02)
+      put([build.layer('#8a6b4f', roundedRect(door.width - 0.3, 0.9, 0.12, 4), 0, 0.03, 0, 0.03), build.layer('#b98f66', roundedRect(door.width - 0.5, 0.7, 0.08, 4), 0, 0.04, 0, 0.02)], doorX, 0, doorZ - front * 0.75)
     } else {
       block(style.body, cx, building.height / 2, cz, width, building.height, depth)
       block(style.trim, cx, 0.32, cz, width + 0.08, 0.64, depth + 0.08)
     }
-    block('#6d675e', cx, building.height + 0.09, cz, width + 0.42, 0.18, depth + 0.42)
-    block(style.trim, cx, building.height - 0.5, cz, width + 0.06, 0.14, depth + 0.06)
-    // Shopfront: an open doorway for enterable shops, canopy and hanging sign.
-    if (shell) {
-      const half = shell.door.width / 2
-      for (const side of [-1, 1]) {
-        block('#33403f', cx + side * (half + 0.12), 1.22, faceZ + front * 0.05, 0.24, 2.44, 0.1)
-      }
-      block('#33403f', cx, 2.5, faceZ + front * 0.05, shell.door.width + 0.48, 0.2, 0.1)
-    } else {
-      block('#33403f', cx, 1.22, faceZ + front * 0.05, 1.5, 2.44, 0.08)
-      block('#8a6b4f', cx, 1.22, faceZ + front * 0.09, 1.24, 2.2, 0.05)
+    // A parapet with a rounded coping round a flat roof, over a moulded band.
+    block('#6d675e', cx, building.height + 0.03, cz, width + 0.2, 0.1, depth + 0.2)
+    for (const side of [-1, 1]) {
+      put([build.cornice(width + 0.44, '#6d675e', 0.17, 0.26)], cx, building.height + 0.12, cz + side * (depth / 2 + 0.04))
+      put([build.cornice(depth + 0.44, '#6d675e', 0.17, 0.26)], cx + side * (width / 2 + 0.04), building.height + 0.12, cz, Math.PI / 2)
+      put([build.cornice(width + 0.12, style.trim, 0.07, 0.16)], cx, building.height - 0.5, cz + side * depth / 2)
+      put([build.cornice(depth + 0.12, style.trim, 0.07, 0.16)], cx + side * width / 2, building.height - 0.5, cz, Math.PI / 2)
+      // Shuttered windows down both sides, and a rain pipe at the back corner.
+      for (const along of [-0.3, 0.02, 0.34]) put(build.shutters('#f2e6cf', style.trim, shade(style.trim, 0.75), 1.1, 1.3), cx + side * (width / 2 + 0.03), 2.05, cz + along * depth, side * Math.PI / 2)
+      put(build.downpipe(building.height - 0.6, '#6d675e'), cx + side * (width / 2), 0, cz - front * (depth / 2 - 0.35), side * Math.PI / 2)
     }
-    block(style.trim, cx, 2.62, faceZ + front * 0.42, width * 0.86, 0.1, 0.95)
-    for (let stripe = 0; stripe < Math.floor(width * 0.86 / 0.62); stripe++) {
-      if (stripe % 2) block('#f2e6cf', building.x0 + width * 0.07 + stripe * 0.62 + 0.3, 2.7, faceZ + front * 0.42, 0.6, 0.05, 0.92)
+    for (const x of [-0.27, 0.27]) put(build.shutters('#f2e6cf', style.trim, shade(style.trim, 0.75), 1.1, 1.3), cx + x * width, 2.05, cz - front * (depth / 2 + 0.03), front > 0 ? Math.PI : 0)
+    // Shopfront: a moulded doorway, a glazed window on either side, a cloth awning and a sign.
+    const doorHalf = shell ? shell.door.width / 2 : 0.75, facing = front > 0 ? 0 : Math.PI
+    for (const side of [-1, 1]) put([items.bar('#33403f', [[0, 0, 0, 0.11, 0.09], [0, 0.18, 0, 0.11, 0.09], [0, 0.24, 0, 0.085, 0.07], [0, 2.5, 0, 0.085, 0.07]], { sides: 10, square: 4, smooth: 1, ends: 0 })], cx + side * (doorHalf + 0.1), 0, faceZ + front * 0.05)
+    put([items.bar('#33403f', [[-doorHalf - 0.24, 2.5, 0, 0.1, 0.11], [doorHalf + 0.24, 2.5, 0, 0.1, 0.11]], { sides: 10, square: 4, ends: 0.2 })], cx, 0, faceZ + front * 0.05)
+    if (!shell) for (const side of [-1, 1] as const) put(build.doorLeaf(0.72, 2.4, '#8a6b4f', '#caa06a', side === 1 ? -1 : 1), cx + side * 0.37, 0, faceZ + front * 0.03, facing)
+    const glazed = (width - doorHalf * 2) / 2 - 0.9
+    if (glazed > 0.5) for (const side of [-1, 1]) {
+      const x = cx + side * (doorHalf + (width / 2 - doorHalf) / 2 + 0.05)
+      put([...build.sash(glazed, 1.15, '#33403f', '#f2e6cf', 3), build.pane('#cfe2f3', glazed, 1.15)], x, 1.5, faceZ, facing)
     }
+    put(awning(width * 0.9, 2.86, 0, 1.0, 0.36, [style.trim, '#f2e6cf'], Math.floor(width * 0.9 / 0.52) | 1, 0.17), cx, 0, faceZ, facing)
+    for (const side of [-1, 1]) put([items.bar('#33403f', [[side * width * 0.43, 2.0, 0.02, 0.02], [side * width * 0.43, 2.48, 0.86, 0.018]], { sides: 7 })], cx, 0, faceZ, facing)
     signs.push(gymSign(scene, geometry, style.sign, style.accent, cx, 3.34, faceZ + front * 0.33, width * 0.72, 0.66, north ? 0 : Math.PI))
     // Rooftop water tank / plant for a lived-in skyline.
     put([items.spun('#9a8b76', [[0, 0.3], [0.44, 0.3], [0.45, 0.5], [0.43, 0.54], [0.45, 0.58], [0.45, 0.8], [0.43, 0.84], [0.45, 0.88], [0.45, 1.14], [0, 1.14]], 0, 0, 0, 24), items.spun('#b05a45', [[0, 1.12], [0.5, 1.12], [0.48, 1.18], [0.12, 1.38], [0.05, 1.46], [0, 1.46]], 0, 0, 0, 24),
@@ -732,7 +741,8 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const y = 0.62 + shelf * 0.66
       for (const side of [0, 1]) {
         const z = room.z0 + 1.1 + side * 1.6
-        block(timber, room.x0 + 1.8, y, z, 3.0, 0.1, 0.4)
+        put([items.bar(timber, [[-1.5, 0, 0, 0.21, 0.045], [1.5, 0, 0, 0.21, 0.045]], { sides: 10, square: 5, ends: 0.1 })], room.x0 + 1.8, y, z)
+        if (!shelf) for (const post of [-1.42, 0, 1.42]) put([items.bar('#5d4029', [[0, 0, 0, 0.04], [0, 2.3, 0, 0.035]], { sides: 8, ends: 0.4 })], room.x0 + 1.8 + post, 0, z - 0.19)
         for (let item = 0; item < 8; item++) {
           put(items.goods(item * 3 + shelf, ['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][(item + shelf) % 4]), room.x0 + 0.5 + item * 0.38, y + 0.05, z, side ? 0 : Math.PI)
         }
@@ -744,12 +754,11 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       for (let k = 0; k < 9; k++) put([items.pebble(crate % 2 ? '#e8913f' : '#7fae4a', 0, 0, 0, 0.17, 0.16, 0.17, undefined, 8)], room.x0 + 0.27 + (k % 3) * 0.18, y + 0.36 + (k === 4 ? 0.06 : 0), z - 0.18 + Math.floor(k / 3) * 0.18)
     }
     person(-50.6, 19.9, '#a8c9a0', '#3c4148', Math.PI)
-    block('#8a5a3b', -50.6, 0.52, 20.8, 2.4, 1.04, 0.6)
-    block(timber, -50.6, 1.06, 20.8, 2.5, 0.1, 0.7)
-    block('#f2e6cf', -50.2, 1.14, 20.8, 0.5, 0.08, 0.4)
-    // A till with its drawer and a small screen.
-    block('#3c4148', -51.0, 1.16, 20.8, 0.4, 0.11, 0.34)
-    block('#cfe2f3', -51.0, 1.33, 20.72, 0.26, 0.17, 0.05)
+    put(build.counter(2.5, 1.12, 0.68, '#8a5a3b', timber), -50.6, 0, 20.8)
+    // A till, a pad to write on and a jar of sweets.
+    put(build.till('#3c4148', '#cfe2f3'), -51.0, 1.12, 20.8, Math.PI)
+    put([build.layer('#f2e6cf', roundedRect(0.34, 0.24, 0.02, 2), 0, 0.02, 0, 0.03), items.bar('#b8503f', [[-0.1, 0.045, 0.05, 0.008], [0.08, 0.045, -0.02, 0.005]], { sides: 5 })], -50.35, 1.12, 20.78, 0.2)
+    put([items.spun('#cfe2f3', [[0, 0], [0.09, 0], [0.11, 0.04], [0.11, 0.17], [0.075, 0.21], [0, 0.21]], 0, 0, 0, 16), items.spun('#b8503f', [[0, 0.2], [0.085, 0.2], [0.085, 0.24], [0.02, 0.27], [0, 0.28]], 0, 0, 0, 16)], -49.85, 1.12, 20.8)
     lamp(-48.8, 20.2)
     lamp(-50.6, 23.2)
     walker(-47.2, 18.2, 23.2, '#e8d27a', '#4b5f7d', 0.5, 1.2)
@@ -759,7 +768,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   {
     const room = interiorOf('pho')
     for (const [x, z] of [[-43.6, 19.5], [-39.7, 19.5], [-43.6, 23.0]] as const) {
-      block('#a9704a', x, 0.62, z, 1.0, 0.1, 0.8)
+      put(build.tableTop(1.0, 0.8, 0.63, '#a9704a', 0.2), x, 0, z)
       put([items.spun('#8a5a3b', [[0, 0], [0.26, 0], [0.24, 0.05], [0.08, 0.1], [0.07, 0.5], [0.16, 0.6], [0, 0.62]])], x, 0, z)
       for (const side of [-1, 1]) {
         put(items.stool(0.17, 0.5), x + side * 0.72, 0, z)
@@ -770,8 +779,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       put(items.bottle(0.035, 0.2, '#b8503f'), x, 0.67, z - 0.24)
       put(items.cup(0.04), x + 0.07, 0.67, z - 0.2)
     }
-    block('#8a5a3b', -43.5, 1.02, 20.8, 2.8, 0.1, 0.6)
-    block('#6d675e', -43.5, 0.5, 20.8, 2.6, 1.0, 0.5)
+    put(build.counter(2.72, 1.07, 0.6, '#6d675e', '#8a5a3b'), -43.5, 0, 20.8)
     put(items.pot(0.37, 0.5, '#9aa3a0', true), -42.6, 1.07, 20.8)
     put(items.pot(0.22, 0.26), -44.4, 1.07, 20.8)
     const steamMat = paint('pot steam', '#ffffff', 0.55)
@@ -803,25 +811,20 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       walker: (x: number, z0: number, z1: number, ...look: Rest3<typeof walker>) => walker(x + dx, z0 + dz, z1 + dz, ...look),
     }
     // Reception desk by the door: clipboard, phone and a reading poster.
-    room.block(timber, -69.7, 1.05, 28.9, 0.6, 0.1, 4.0)
-    room.block('#8a5a3b', -69.7, 0.52, 28.9, 0.55, 1.04, 3.9)
-    room.block('#f2e6cf', -69.4, 1.12, 28.9, 0.06, 0.32, 1.2)
-    room.block('#cfe2f3', -69.4, 1.12, 27.6, 0.06, 0.5, 0.7)
-    room.block('#f2e6cf', -63.35, 1.6, 25.4, 0.06, 1.2, 1.6)
-    for (let paper = 0; paper < 3; paper++) {
-      room.block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], -63.31, 1.78 - paper * 0.32, 25.4, 0.03, 0.24, 0.9)
-    }
+    room.put(build.counter(4, 1.1, 0.62, '#8a5a3b', timber), -69.7, 0, 28.9, Math.PI / 2)
+    room.put([build.layer('#c98a55', roundedRect(0.3, 0.42, 0.04), 0, 0.02, 0, 0.03), build.layer('#f2e6cf', roundedRect(0.25, 0.35, 0.02, 2), 0, 0.04, 0.02, 0.015), items.bar('#8d9aa8', [[-0.05, 0.055, -0.17, 0.018], [0.05, 0.055, -0.17, 0.018]], { sides: 7 })], -69.62, 1.1, 28.7, 1.3)
+    // The desk telephone: a sloped body, a dial and a handset across the top.
+    room.put([items.bar('#cfe2f3', [[0, 0, 0, 0.13, 0.12], [0, 0.07, -0.02, 0.1, 0.08], [0, 0.11, -0.04, 0.08, 0.05]], { sides: 14, square: 3, ends: 0.1 }), items.bar('#cfe2f3', [[-0.16, 0.13, -0.04, 0.045], [-0.1, 0.17, -0.04, 0.025], [0.1, 0.17, -0.04, 0.025], [0.16, 0.13, -0.04, 0.045]], { sides: 9, smooth: 3 }), items.pebble('#3c4148', 0, 0.075, 0.075, 0.12, 0.1, 0.05, [-0.6, 0, 0], 12)], -69.62, 1.1, 27.6, Math.PI / 2)
+    room.put(build.noticeBoard(1.6, 1.2, '#c98a55', '#f2e6cf', ['#d9efb0', '#ffe3a8', '#cfe2f3'], 0.36, 0.5), -63.38, 1.6, 25.4, -Math.PI / 2)
     room.lamp(-68.2, 26.4, 3.1)
     room.lamp(-68.2, 30.8, 3.1)
     room.lamp(-75.6, 28.6, 3.1)
 
     // Dining hall (south-west): one long table, two benches, bowls, chopsticks
     // and a steaming pot of soup.
-    room.block(timber, -76.6, 1.0, 23.2, 4.6, 0.12, 1.3)
-    for (const z of [22.68, 23.72]) room.block('#8a5a3b', -76.6, 0.46, z, 4.4, 0.12, 0.36)
-    for (const x of [-78.5, -74.7]) {
-      for (const z of [22.85, 23.55]) room.block('#5d4029', x, 0.24, z, 0.16, 0.48, 0.16)
-    }
+    room.put(build.tableTop(4.6, 1.3, 1.02, timber, 0.3), -76.6, 0, 23.2)
+    for (const side of [-1, 1]) for (const across of [-0.42, 0.42]) room.put([build.turnedLeg('#5d4029', 0.96)], -76.6 + side * 1.95, 0, 23.2 + across)
+    for (const z of [22.68, 23.72]) room.put(build.plankBench(4.4, 0.48, 0.36, '#8a5a3b', '#5d4029'), -76.6, 0, z)
     for (const [x, z, hex] of [[-78.0, 23.15, '#f4efe3'], [-77.3, 23.3, '#f2e6cf'], [-76.5, 23.1, '#f4efe3'],
       [-75.7, 23.3, '#f2e6cf'], [-75.0, 23.15, '#f4efe3']] as const) {
       room.put([...items.phoBowl(0.14), ...items.move([items.bar('#3c4148', [[0, 0.01, -0.13, 0.006], [0, 0.01, 0.13, 0.004]], { sides: 5 })], 0.22, 0, 0)], x, 1.06, z, hex === '#f4efe3' ? 0.4 : 2)
@@ -833,18 +836,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
 
     // Tai chi mat (north-west): painted mat, a chalkboard of poses, little
     // dumbbells and a boombox on a stool playing the tai-chi tape.
-    room.block('#7fb8a8', -77.5, 0.02, 30.3, 5.2, 0.03, 3.6)
-    room.block('#e2d4b8', -77.5, 0.026, 30.3, 4.8, 0.02, 3.2)
-    room.block('#c98a55', -80.4, 0.6, 28.6, 0.5, 1.2, 0.4)
-    room.block('#3c4148', -80.4, 1.28, 28.55, 0.62, 0.5, 0.05)
-    room.block('#f2e6cf', -80.4, 1.28, 28.52, 0.5, 0.36, 0.02)
+    room.put([build.layer('#7fb8a8', roundedRect(5.2, 3.6, 0.5, 5), 0, 0.025, 0, 0.03), build.layer('#e2d4b8', roundedRect(4.8, 3.2, 0.4, 5), 0, 0.032, 0, 0.02), build.layer('#7fb8a8', build.coin(0.95, 36), 0, 0.044, 0, 0.012), build.layer('#e2d4b8', build.coin(0.8, 36), 0, 0.052, 0, 0.012)], -77.5, 0, 30.3)
+    // The board of poses on its easel.
+    room.put([...items.move(build.noticeBoard(0.66, 0.52, '#c98a55', '#3c4148', ['#f2e6cf'], 0.4, 0.3), 0, 1.24, 0), ...[-1, 1].map((s) => items.bar('#c98a55', [[s * 0.1, 1.45, -0.05, 0.022], [s * 0.3, 0, 0.12, 0.024]], { sides: 7 })), items.bar('#c98a55', [[0, 1.4, -0.06, 0.02], [0, 0, -0.35, 0.022]], { sides: 7 })], -80.4, 0, 28.6)
     for (const z of [29.4, 31.2]) room.put(items.dumbbell(), -74.9, 0, z, z)
     room.put(items.stool(0.24, 0.45), -80.6, 0, 31.8)
     room.put(street.stereo('#2f3a44', '#d3f65a'), -80.6, 0.45, 31.8)
 
     // Tea and gossip corner (north-east): low table, four stools, a teapot, tiny
     // cups and a little radio.
-    room.block('#a9704a', -66.3, 0.62, 31.6, 1.7, 0.1, 1.2)
+    room.put(build.tableTop(1.7, 1.2, 0.63, '#a9704a', 0.55), -66.3, 0, 31.6)
     room.put([items.spun('#8a5a3b', [[0, 0], [0.3, 0], [0.28, 0.05], [0.09, 0.1], [0.08, 0.46], [0.2, 0.58], [0, 0.6]])], -66.3, 0, 31.6)
     for (const [x, z] of [[-66.3, 30.72], [-66.3, 32.48], [-67.32, 31.6], [-65.28, 31.6]] as const) {
       room.put(items.stool(0.18, 0.5), x, 0, z)
@@ -860,14 +861,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (const [x, z] of [[-70.4, 22.0], [-64.0, 32.2], [-68.8, 32.6]] as const) {
       room.put(items.pottedPlant(0.27, 0.46), x, 0, z, x)
     }
-    room.block('#8a5a3b', -81.55, 1.1, 28.0, 0.4, 2.2, 4.0)
-    for (let shelf = 0; shelf < 4; shelf++) {
-      room.block('#a9704a', -81.5, 0.4 + shelf * 0.5, 28.0, 0.3, 0.08, 3.7)
-      for (let book = 0; book < 8; book++) {
-        room.block(['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3'][book % 4],
-          -81.44, 0.57 + shelf * 0.5 - (book % 3) * 0.02, 26.5 + book * 0.4, 0.2, 0.3 - (book % 3) * 0.04, 0.1 + (book % 2) * 0.07)
-      }
-    }
+    room.put(build.bookcase(4, 2.2, 0.4, '#8a5a3b', '#a9704a', ['#d9efb0', '#f2a7c3', '#ffe08a', '#cfe2f3']), -81.55, 0, 28.0, Math.PI / 2)
 
     // The elders: a noisy dining table, a tai chi class, a gossip ring, a tea
     // pourer, a fan-waver, a cheer leader and Bà Sáu waiting for her bánh mì.
@@ -1202,17 +1196,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const z = bedCz + Math.sin(x * 2.3) * (bedD - span - 2) / 2
       meshBlock('#c6ae80', x, sandTop + 0.008, z, 0.27, 0.02, span, undefined, 'plain').rotation.y = Math.sin(x) * 0.06
     }
-    // Stepped beach ramp: 1 m voxel steps from the seabed toe up to the
-    // quay top (y=0 at the land edge), the corridor the climb-out deck
-    // follows. Alternating tints make the steps read at speed.
-    {
-      let stepIndex = 0
-      for (let x = BEACH_RAMP.x0 + 0.5; x < BEACH_RAMP.x1; x += 1) {
-        const top = beachRampY(x)
-        const bottom = sandTop - 0.3
-        block(stepIndex++ % 2 ? '#c9b183' : '#bfa677', x, (top + bottom) / 2, (BEACH_RAMP.z0 + BEACH_RAMP.z1) / 2, 1.02, top - bottom, BEACH_RAMP.z1 - BEACH_RAMP.z0)
-      }
-    }
+    // The beach runs from the seabed's toe up to the quay (y = 0 at the land edge), the corridor
+    // the climb-out deck follows. Soft ripples across it make the slope read at speed.
+    put([{ hex: '#c9b183', shape: sheetData((u, v) => { const x = BEACH_RAMP.x0 + u * (BEACH_RAMP.x1 - BEACH_RAMP.x0); return [x, beachRampY(x) - 0.15 + Math.sin(x * 3.1 + Math.sin(v * 9) * 0.8) * 0.02, BEACH_RAMP.z1 - v * (BEACH_RAMP.z1 - BEACH_RAMP.z0)] }, Math.round((BEACH_RAMP.x1 - BEACH_RAMP.x0) * 3), 10, 0.3) },
+      ...Array.from({ length: Math.floor((BEACH_RAMP.x1 - BEACH_RAMP.x0) / 2) }, (_, i) => ({ hex: '#bfa677', shape: sheetData((u, v) => { const x = BEACH_RAMP.x0 + 0.6 + i * 2 + u * 0.7 * Math.sin(Math.PI * (0.08 + v * 0.84)) + Math.sin(v * 9 + i) * 0.18; return [x, beachRampY(x) + 0.012, BEACH_RAMP.z1 - 0.4 - v * (BEACH_RAMP.z1 - BEACH_RAMP.z0 - 0.8)] }, 3, 14, 0.02) }))], 0, 0, 0)
     // Track-relative scatter (rocks, shells, starfish) kept clear of the
     // ribbon: positions at least 3.2 m from every underwater sample.
     const uwTrackPts: { x: number; z: number }[] = []
@@ -1369,16 +1356,16 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const stoneDark = '#6f8a90'
       // Broken two-layer platform, a few slabs missing.
       for (const [ox, oz, skip] of [[-3, -2, false], [-1, -2, true], [1, -2, false], [3, -2, false], [-3, 0, false], [-1, 0, false], [1, 0, true], [3, 0, false], [-3, 2, false], [-1, 2, false], [1, 2, false], [3, 2, true]] as const) {
-        if (!skip) block(ox % 2 ? stoneDark : stone, ruinX + ox * 1.6, sandTop + 0.2, ruinZ + oz * 1.6, 1.55, 0.4, 1.55)
+        if (!skip) put([build.layer(ox % 2 ? stoneDark : stone, flagstone(3.0, 2.9, ox * 1.7 + oz), 0, 0.2, 0, 0.42)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
       }
       for (const [ox, oz, skip] of [[-2, -1, false], [0, -1, false], [2, -1, true], [-2, 1, false], [0, 1, false], [2, 1, false]] as const) {
-        if (!skip) block(stone, ruinX + ox * 1.6, sandTop + 0.55, ruinZ + oz * 1.6, 1.5, 0.3, 1.5)
+        if (!skip) put([build.layer(stone, flagstone(2.3, 2.2, ox + oz * 2.3), 0, 0.55, 0, 0.32)], ruinX + ox * 1.6, sandTop, ruinZ + oz * 1.6)
       }
       const column = (cx: number, cz: number, blocksHigh: number) => {
         for (let b = 0; b < blocksHigh; b++) {
           put(items.columnDrum(0.46, 0.85, b % 2 ? stoneDark : stone), cx, sandTop + 0.275 + b * 0.85, cz)
         }
-        block(stoneDark, cx, sandTop + 0.45, cz, 1.3, 0.3, 1.3)
+        put([build.columnFoot(stoneDark, 0.72, 0.42)], cx, sandTop + 0.25, cz)
       }
       column(ruinX - 3, ruinZ - 2, 4)
       column(ruinX + 3.5, ruinZ - 1.5, 4)
@@ -1387,7 +1374,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       // Lintel stones stepping between the two tall columns.
       for (let i = 0; i <= 6; i++) {
         const t = i / 6
-        block(stone, ruinX - 3 + t * 6.5, sandTop + 4.35, ruinZ - 2 + t * 0.5, 1.05, 0.55, 0.95)
+        put([items.bar(i % 2 ? stoneDark : stone, [[-0.5, 0, 0, 0.44, 0.25], [0, 0.03, 0, 0.47, 0.28], [0.5, 0, 0, 0.44, 0.25]], { sides: 12, square: 3.5, ends: 0.25 })], ruinX - 3 + t * 6.5, sandTop + 4.35, ruinZ - 2 + t * 0.5, -0.08)
       }
       // Fallen column drums on the sand beside the platform.
       for (let i = 0; i < 3; i++) {
@@ -1598,11 +1585,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const x = (b.x0 + b.x1) / 2
     const z = (b.z0 + b.z1) / 2
     for (const side of [-1, 1]) put(street.post('#6b4b32', 1.8, 0.055), x + side * (b.x1 - b.x0) * 0.42, 0, z + 0.05)
-    block('#8a5a3b', x, 1.3, z, b.x1 - b.x0, 0.96, 0.08)
-    block('#f2e6cf', x, 1.3, z - 0.06, b.x1 - b.x0 - 0.12, 0.8, 0.03)
-    for (let paper = 0; paper < 3; paper++) {
-      block(['#d9efb0', '#ffe3a8', '#cfe2f3'][paper], x - 0.66 + paper * 0.66, 1.44, z - 0.085, 0.5, 0.36, 0.02)
-    }
+    put(build.noticeBoard(b.x1 - b.x0, 0.96, '#8a5a3b', '#f2e6cf', ['#d9efb0', '#ffe3a8', '#cfe2f3'], 0.5, 0.42), x, 1.3, z - 0.03, Math.PI)
     put(street.boardRoof(b.x1 - b.x0 + 0.2, 0.46, teal), x, 1.82, z)
     for (let pin = 0; pin < 3; pin++) put([items.pebble('#d34b3f', 0, 0, 0, 0.045, 0.045, 0.035, undefined, 7)], x - 0.66 + pin * 0.66, 1.59, z - 0.1)
   }
@@ -1623,7 +1606,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   const roofY = lobbyH + (home.floors - 1) * floorH + 1.1
   const nursingShell = cityEnterables.find((entry) => entry.id === 'nursing')!
   // Ground-floor lobby is hollow and enterable; the upper floors stay a solid mass.
-  block('#d8c8a8', homeX, 0.04, homeZ, homeW - 0.2, 0.08, homeD - 0.2)
+  block('#d8c8a8', homeX, -0.03, homeZ, homeW - 0.2, 0.1, homeD - 0.2)
   for (const wall of nursingShell.walls) {
     block(plaster, (wall.x0 + wall.x1) / 2, lobbyH / 2, (wall.z0 + wall.z1) / 2,
       wall.x1 - wall.x0, lobbyH, wall.z1 - wall.z0)
@@ -1643,7 +1626,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
   put(hipRoof(homeW + 0.4, homeD + 0.4, 1.9, terracotta), homeX, roofY + 0.2, homeZ)
   put([items.spun('#8d9aa8', [[0, 0], [0.36, 0], [0.34, 1.2], [0, 1.2]], 0, 0, 0, 18), items.spun('#5f6c79', [[0, 1.3], [0.5, 1.3], [0.46, 1.36], [0.1, 1.52], [0, 1.53]], 0, 0, 0, 18), ...[0, 2.1, 4.2].map((a) => items.bar('#5f6c79', [[Math.cos(a) * 0.3, 1.15, Math.sin(a) * 0.3, 0.025], [Math.cos(a) * 0.3, 1.34, Math.sin(a) * 0.3, 0.025]], { sides: 6 }))], homeX + 1.3, roofY + 1.2, homeZ - 2.1)
   // Rooftop terrace rail and planters on the east edge.
-  block('#7f8f89', home.x1 - 0.32, roofY + 0.62, homeZ, 0.1, 0.72, homeD - 0.8)
+  put(railing(homeD - 0.8, '#7f8f89', 0.98), home.x1 - 0.32, roofY + 0.1, homeZ, Math.PI / 2)
   for (const z of [home.z0 + 1.5, homeZ - 1.4, homeZ + 1.8, home.z1 - 1.5]) {
     put(street.planter(0.8, 0.7), home.x1 - 0.85, roofY + 0.3, z)
   }
@@ -1657,50 +1640,45 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     for (let column = 0; column < columns; column++) {
       const z = home.z0 + 1.55 + column * ((homeD - 3.1) / (columns - 1))
       if (floor === 0 && Math.abs(z - doorZ) < home.doorHalf + 1.25) continue
-      block('#2f3a44', faceX + 0.02, y, z, 0.06, 1.42, 1.02)
-      block(lit, faceX + 0.07, y, z, 0.05, 1.2, 0.82, windows)
-      block(ochre, faceX + 0.1, y + 0.79, z, 0.11, 0.12, 1.12)
-      block(ochre, faceX + 0.11, y - 0.79, z, 0.14, 0.12, 1.12)
+      put(build.sash(0.86, 1.24, '#2f3a44', ochre), faceX, y, z, Math.PI / 2)
+      shine([build.pane(lit, 0.86, 1.24)], faceX, y, z, Math.PI / 2)
     }
     if (floor > 0) {
-      block('#cdbfa8', faceX + 0.46, y - 1.16, homeZ, 0.92, 0.14, homeD - 1.4)
-      block(teal, faceX + 0.9, y - 0.68, homeZ, 0.08, 0.1, homeD - 1.4)
-      for (let z = home.z0 + 1.0; z <= home.z1 - 1.0; z += 1.1) {
-        block(teal, faceX + 0.9, y - 0.9, z, 0.06, 0.3, 0.06)
-      }
+      put(build.balcony(homeD - 1.4, 0.95, '#cdbfa8', teal), faceX, y - 1.09, homeZ, Math.PI / 2)
     }
   }
-  // Entrance: porch, steps, an open doorway, canopy and the name board.
+  // Windows on the long street sides too, dark or lit by turns, and rain pipes at the corners.
   for (const side of [-1, 1]) {
-    block('#3a4744', faceX + 0.04, 1.35, doorZ + side * (home.doorHalf + 0.06), 0.1, 2.7, 0.12)
+    for (let floor = 0; floor < home.floors; floor++) for (let i = 0; i < 7; i++) {
+      const [x, y, z] = [home.x0 + 1.7 + i * (homeW - 3.4) / 6, floor === 0 ? 2.2 : lobbyH + (floor - 1) * floorH + 1.7, homeZ + side * homeD / 2]
+      put(build.sash(0.95, 1.24, '#2f3a44', ochre), x, y, z, side > 0 ? 0 : Math.PI)
+      if ((i * 3 + floor + (side > 0 ? 1 : 0)) % 4) shine([build.pane(lit, 0.95, 1.24)], x, y, z, side > 0 ? 0 : Math.PI)
+      else put([build.pane('#5f7f8c', 0.95, 1.24)], x, y, z, side > 0 ? 0 : Math.PI)
+    }
+    for (const x of [home.x0 + 0.5, home.x1 - 0.5]) put(build.downpipe(roofY - 0.1, '#cdbfa8'), x, 0, homeZ + side * homeD / 2, side > 0 ? 0 : Math.PI)
   }
-  block('#3a4744', faceX + 0.04, 2.76, doorZ, 0.1, 0.24, home.doorHalf * 2)
+  // Entrance: porch, steps, an open doorway, canopy and the name board.
+  for (const side of [-1, 1]) put([items.bar('#3a4744', [[0, 0, 0, 0.08, 0.07], [0, 2.8, 0, 0.08, 0.07]], { sides: 10, square: 4, ends: 0 })], faceX + 0.04, 0, doorZ + side * (home.doorHalf + 0.06))
+  put([items.bar('#3a4744', [[0, 0, -home.doorHalf - 0.12, 0.08, 0.12], [0, 0, home.doorHalf + 0.12, 0.08, 0.12]], { sides: 10, square: 4, ends: 0.1 })], faceX + 0.04, 2.76, doorZ)
   // Transom above the door: fills the wall gap from the lintel to the ceiling.
   block(plaster, home.x1 - 0.15, (lobbyH + 2.88) / 2, doorZ, 0.3, lobbyH - 2.88, home.doorHalf * 2 - 0.2)
   // Door leaf swung open against the inner wall, so the lobby entrance reads as open.
-  block('#8a6b4f', faceX - 0.45, 1.3, doorZ - home.doorHalf - 0.03, 0.9, 2.2, 0.06)
-  block('#caa06a', faceX - 0.82, 1.35, doorZ - home.doorHalf - 0.07, 0.18, 0.18, 0.04)
-  for (const side of [-1, 1]) {
-    block(plasterWarm, faceX + 0.72, 1.5, doorZ + side * (home.doorHalf + 0.55), 1.44, 3.0, 0.34)
-    block(teal, faceX + 1.5, 3.12, doorZ + side * (home.doorHalf + 0.55), 0.16, 0.22, 0.42)
-  }
-  block(plasterWarm, faceX + 0.72, 3.22, doorZ, 1.5, 0.24, home.doorHalf * 2 + 1.7)
-  block(teal, faceX + 1.44, 3.34, doorZ, 0.16, 0.2, home.doorHalf * 2 + 1.8)
-  block(stone, faceX + 0.34, 0.09, doorZ, 0.7, 0.18, home.doorHalf * 2 + 1.3)
-  block(stone, faceX + 0.62, 0.19, doorZ, 0.5, 0.16, home.doorHalf * 2 + 0.9)
-  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 0.2, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
+  put(build.doorLeaf(0.9, 2.4, '#8a6b4f', '#caa06a', -1), faceX - 0.45, 0, doorZ - home.doorHalf - 0.03)
+  // The porch: four round columns carry a slab with a moulded edge, over two worn steps.
+  for (const side of [-1, 1]) for (const out of [0.24, 1.26]) put(build.column(0.15, 3.12, plasterWarm, teal), faceX + out, 0, doorZ + side * (home.doorHalf + 0.55))
+  put([build.layer(plasterWarm, roundedRect(1.5, home.doorHalf * 2 + 1.7, 0.18, 4), 0, 0, 0, 0.24), build.layer(teal, roundedRect(1.66, home.doorHalf * 2 + 1.86, 0.24, 4), 0, 0.17, 0, 0.12)], faceX + 0.75, 3.22, doorZ)
+  put([build.layer(stone, roundedRect(0.98, home.doorHalf * 2 + 1.3, 0.2, 4), 0, 0.09, 0, 0.18)], faceX + 0.3, 0, doorZ)
+  signs.push(gymSign(scene, geometry, 'VIỆN DƯỠNG LÃO', '#ffe6b8', faceX + 1.05, 3.92, doorZ, 6.2, 0.82, Math.PI / 2))
   signs.push(gymSign(scene, geometry, 'BÌNH MINH', '#cfe9c7', faceX + 0.2, 2.9, doorZ, 1.7, 0.34, Math.PI / 2))
 
   // Wheelchair ramp on the north side of the entrance, with a teal handrail.
-  for (let step = 0; step < 7; step++) {
-    const z = doorZ + home.doorHalf + 1.1 + step * 0.34
-    const y = Math.max(0.06, 0.48 - step * 0.06)
-    block('#cfc3b0', faceX + 0.6, y, z, 1.0, 0.12, 0.36)
-  }
-  for (const side of [0.25, 0.95]) {
-    block(teal, faceX + 0.6 + side, 0.9, doorZ + home.doorHalf + 2.1, 0.05, 0.06, 2.5)
-    for (let post = 0; post < 4; post++) {
-      block(teal, faceX + 0.6 + side, 0.6, doorZ + home.doorHalf + 1.2 + post * 0.7, 0.05, 0.6, 0.05)
+  {
+    const [from, to] = [doorZ + home.doorHalf + 0.95, doorZ + home.doorHalf + 3.35]
+    const high = (z: number) => 0.52 - 0.4 * (z - from) / (to - from)
+    put([{ hex: '#cfc3b0', shape: sheetData((u, v) => [(u - 0.5) * 1.02, high(from + v * (to - from)) - 0.05, from + v * (to - from)], 4, 6, 0.12) }], faceX + 0.6, 0, 0)
+    for (const side of [0.25, 0.95]) {
+      put([items.bar(teal, [[0, high(from) + 0.3, from - 0.06, 0.028], [0, high(from) + 0.42, from + 0.05, 0.03], [0, high(to) + 0.72, to - 0.05, 0.03], [0, high(to) + 0.6, to + 0.06, 0.028]], { sides: 8, smooth: 2, ends: 0.4 }),
+        ...[0, 1, 2, 3].map((post) => { const z = from + 0.15 + post * 0.7; return items.bar(teal, [[0, high(z) - 0.05, z, 0.024], [0, high(z) + 0.44 + post * 0.08, z, 0.022]], { sides: 7 }) })], faceX + 0.6 + side, 0, 0)
     }
   }
   // Potted plants flanking the door.
@@ -1714,10 +1692,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const board = cityProps.scoreboard
     const x = (board.x0 + board.x1) / 2
     const z = (board.z0 + board.z1) / 2
-    block('#6b4b32', x, 0.88, z, board.x1 - board.x0, 1.08, 0.1)
+    put(build.noticeBoard(board.x1 - board.x0 - 0.04, 1.08, '#6b4b32', '#f2e6cf'), x, 0.9, z - 0.03, Math.PI)
     for (const side of [-1, 1]) put(street.post('#6b4b32', 1.86, 0.07), x + side * (board.x1 - board.x0) * 0.47, 0, z + 0.03)
     put(street.boardRoof(board.x1 - board.x0 + 0.3, 0.44, teal), x, 1.88, z)
-    block('#f2e6cf', x, 0.92, z - 0.08, board.x1 - board.x0 - 0.14, 0.9, 0.02)
     signs.push(gymSign(scene, geometry, 'BẢNG ĐIỂM', '#d9efb0', x, 1.62, z - 0.09, 2.3, 0.34, Math.PI))
   }
 
@@ -1799,12 +1776,12 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
     const pw = cityPlayground.x1 - cityPlayground.x0
     const pd = cityPlayground.z1 - cityPlayground.z0
 
-    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 48 }, scene)
+    const foundation = CreateCylinder('arena foundation', { diameter: arenaRX * 2, height: 2.6, tessellation: 96 }, scene)
     foundation.scaling.z = arenaRZ / arenaRX
     foundation.position.set(arenaX, -1.35, arenaZ)
     foundation.material = paint('arena foundation', '#8f8375')
     foundation.isPickable = false
-    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 48 }, scene)
+    const bowlFloor = CreateCylinder('arena floor', { diameter: floorRX * 2, height: 0.18, tessellation: 96 }, scene)
     bowlFloor.scaling.z = floorRZ / floorRX
     bowlFloor.position.set(arenaX, -0.07, arenaZ)
     bowlFloor.material = paint('arena floor', '#05090f')
@@ -1820,18 +1797,27 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       }
     }
 
-    // Low rim wall with a glowing light on every segment (skipped where
-    // the race lines and the main gate pass through): east arrival gap,
-    // north departure gap and the south gate.
-    for (let seg = 0; seg < 36; seg++) {
-      const deg = seg * 10
-      if (arenaGap(deg)) continue
-      const th = (deg * Math.PI) / 180
-      const wx = ellipseX(th, floorRX + 0.4)
-      const wz = ellipseZ(th, floorRZ + 0.4)
-      const wall = meshBlock('#6d675e', wx, 0.3, wz, 1.4, 0.6, 0.3)
-      wall.rotation.y = ellipseYaw(th, floorRX + 0.4, floorRZ + 0.4)
-      block('#ffe3a8', wx, 0.7, wz, 0.3, 0.22, 0.3, windows)
+    // The stands run in unbroken curves, open where the race lines and the main gate pass
+    // through: east arrival gap, north departure gap and the south gate.
+    const stands: [number, number][] = []
+    for (let deg = 0; deg < 360; deg += 10) if (!arenaGap(deg)) {
+      const last = stands[stands.length - 1]
+      if (last && last[1] === deg) last[1] = deg + 10
+      else stands.push([deg, deg + 10])
+    }
+    const curve = (hex: string, rx: number, rz: number, y: number, deep: number, high: number, from: number, to: number, square = 9) => {
+      const n = Math.max(3, Math.round((to - from) / 2.5))
+      put([items.bar(hex, Array.from({ length: n + 1 }, (_, i) => { const th = (from + (to - from) * i / n) * Math.PI / 180; return [ellipseX(th, rx) - arenaX, y, ellipseZ(th, rz) - arenaZ, deep / 2, high / 2] }), { sides: 20, square, ends: 0.12 })], arenaX, 0, arenaZ)
+    }
+    // A low rim wall under a rounded coping, with a lamp every ten degrees.
+    for (const [from, to] of stands) {
+      curve('#6d675e', floorRX + 0.4, floorRZ + 0.4, 0.27, 0.26, 0.54, from - 4, to - 4)
+      curve(shade('#6d675e', 1.14), floorRX + 0.4, floorRZ + 0.4, 0.56, 0.36, 0.1, from - 4.4, to - 3.6, 3)
+      for (let deg = from; deg < to; deg += 10) {
+        const th = deg * Math.PI / 180, wx = ellipseX(th, floorRX + 0.4), wz = ellipseZ(th, floorRZ + 0.4)
+        put([items.spun('#3c4148', [[0, 0], [0.13, 0], [0.12, 0.05], [0.08, 0.08], [0, 0.08]], 0, 0, 0, 16)], wx, 0.6, wz)
+        shine([items.pebble('#ffe3a8', 0, 0.16, 0, 0.23, 0.22, 0.23, undefined, 12)], wx, 0.6, wz)
+      }
     }
 
     // Three concentric oval tier rings with gaps for the race lines and gate.
@@ -1840,20 +1826,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       { rx: floorRX + 1.6, rz: floorRZ + 1.6, h: 1.1 },
       { rx: floorRX + 2.4, rz: floorRZ + 2.4, h: 1.65 },
     ]
-    for (const { rx, rz, h } of tierRings) {
-      for (let seg = 0; seg < 36; seg++) {
-        const deg = seg * 10
-        if (arenaGap(deg)) continue
-        const th0 = (deg * Math.PI) / 180
-        const th1 = ((deg + 10) * Math.PI) / 180
-        const segLen = Math.hypot(
-          ellipseX(th1, rx) - ellipseX(th0, rx),
-          ellipseZ(th1, rz) - ellipseZ(th0, rz),
-        ) * 0.94
-        const thm = ((deg + 5) * Math.PI) / 180
-        const tier = meshBlock('#b8a888', ellipseX(thm, rx), h / 2, ellipseZ(thm, rz), segLen, h, 0.86)
-        tier.rotation.y = ellipseYaw(thm, rx, rz)
-      }
+    for (const { rx, rz, h } of tierRings) for (const [from, to] of stands) {
+      curve('#b8a888', rx, rz, h / 2 - 0.03, 0.8, h - 0.06, from + 0.4, to - 0.4)
+      // The seat overhangs its riser a little.
+      curve(shade('#b8a888', 1.08), rx, rz, h - 0.05, 0.92, 0.1, from, to, 4)
     }
 
     // Crowd on the tiers, facing the bowl centre.
@@ -1874,8 +1850,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const cx = (col.x0 + col.x1) / 2
       const cz = (col.z0 + col.z1) / 2
       const top = roofY(i * 4)
-      block('#8d9aa8', cx, top / 2, cz, 0.3, top, 0.3)
-      block(teal, cx, top - 0.22, cz, 0.56, 0.32, 0.56)
+      put(build.column(0.15, top, '#8d9aa8', teal), cx, 0, cz)
     })
     for (let i = 0; i < 16; i++) {
       const a = (120 + i * 7.5) * Math.PI / 180
@@ -1898,20 +1873,17 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const th = (deg * Math.PI) / 180
       const lx = ellipseX(th, arenaRX + 2)
       const lz = ellipseZ(th, arenaRZ + 2)
-      block('#6d675e', lx, 4, lz, 0.24, 8, 0.24)
+      put([items.spun('#6d675e', [[0, 0], [0.34, 0], [0.33, 0.1], [0.17, 0.26], [0.15, 0.6], [0.09, 7.9], [0, 8]], 0, 0, 0, 14)], lx, 0, lz)
       const nx = -Math.cos(th) * (arenaRX + 2)
       const nz = -Math.sin(th) * (arenaRZ + 2)
       const nl = Math.hypot(nx, nz)
       const ux = nx / nl
       const uz = nz / nl
       const aim = Math.atan2(nx, nz)
-      const head = meshBlock('#3c4148', lx + ux * 0.16, 8.1, lz + uz * 0.16, 1.7, 0.75, 0.24)
-      head.rotation.y = aim
-      for (let lamp = 0; lamp < 4; lamp++) {
-        const off = -0.58 + lamp * 0.39
-        const bulb = meshBlock(lit, lx + ux * 0.16 - uz * off, 8.1, lz + uz * 0.16 + ux * off, 0.28, 0.45, 0.1, windows)
-        bulb.rotation.y = aim
-      }
+      const spots = [-0.58, -0.19, 0.2, 0.59]
+      put([build.panel('#3c4148', roundedRect(1.72, 0.78, 0.16, 4), 0, 0, 0, 0.2), items.bar('#6d675e', [[0, -0.5, -0.1, 0.07], [0, 0, -0.12, 0.05]], { sides: 8 }),
+        ...spots.map((x) => ({ hex: '#8d9aa8', shape: placed(ringData(0.17, 0.028, 20), x, 0, 0.11, [Math.PI / 2, 0, 0]) }))], lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
+      shine(spots.map((x) => items.pebble(lit, x, 0, 0.09, 0.32, 0.32, 0.12, undefined, 14)), lx + ux * 0.16, 8.1, lz + uz * 0.16, aim)
     }
 
     // Main gate on the south side, square-on to the main street: a TRON
@@ -1973,12 +1945,10 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         tronBox('tron pillar light', px - side * 0.2, 2.1, gateZ + face * 0.295, 0.075, 3.5, 0.035, tronCyan)
       }
       // Inward-leaning white blade sweeping up to the apex.
-      const blade = tronPush(tronWhite, geometry.box('tron arch blade', 0, 0, 0, 0.26, 2.95, 0.46, tronWhite))
-      blade.position.set(gateX + side * 1.575, 4.85, gateZ)
-      blade.rotation.z = side * 0.773
-      const bladeLight = tronPush(tronCyan, geometry.box('tron arch blade light', 0, 0, 0, 0.04, 2.6, 0.48, tronCyan))
-      bladeLight.position.set(gateX + side * 1.575 - side * 0.08, 4.85 - 0.078, gateZ)
-      bladeLight.rotation.z = side * 0.773
+      const sweep = (r: number, deep: number, z = 0) => loftData([[side * gateHalf, 3.86, z, r * 1.15, deep], [side * gateHalf * 0.97, 4.35, z, r * 1.1, deep], [side * gateHalf * 0.8, 5.05, z, r, deep], [side * gateHalf * 0.45, 5.72, z, r * 0.9, deep], [side * 0.5, 6.02, z, r * 0.85, deep]], { sides: 14, square: 4, smooth: 4, ends: 0.1 })
+      tronPush(tronWhite, geometry.surface('tron arch blade', [sweep(0.15, 0.23)], tronWhite)).position.set(gateX, 0, gateZ)
+      // Its light runs along both faces of the sweep.
+      tronPush(tronCyan, geometry.surface('tron arch blade light', [sweep(0.03, 0.02, 0.24), sweep(0.03, 0.02, -0.24)], tronCyan)).position.set(gateX, 0, gateZ)
     }
     tronBox('tron keystone', gateX, 6.02, gateZ, 1.36, 0.34, 0.5, tronWhite)
     tronBox('tron keystone light', gateX, 5.82, gateZ, 0.72, 0.07, 0.46, tronCyan)
@@ -2016,9 +1986,9 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
         wheel.rotation.x = Math.PI / 2
         tronPush(tronCyan, wheel)
       }
-      tronBox('tron cycle body', cx, 0.62, cz, 0.66, 0.1, 0.16, tronCyan)
-      tronBox('tron cycle cowl', cx + 0.08, 0.86, cz, 0.46, 0.3, 0.2, tronWhite)
-      tronBox('tron cycle tail', cx - 0.34, 0.78, cz, 0.14, 0.2, 0.14, tronWhite)
+      const shell = (material: StandardMaterial, rings: Parameters<typeof loftData>[0]) => tronPush(material, geometry.surface('tron cycle shell', [loftData(rings, { sides: 14, smooth: 4, ends: 0.8 })], material)).position.set(cx, 0, cz)
+      shell(tronCyan, [[-0.42, 0.6, 0, 0.07, 0.05], [0, 0.55, 0, 0.09, 0.06], [0.42, 0.6, 0, 0.07, 0.05]])
+      shell(tronWhite, [[-0.52, 0.84, 0, 0.05, 0.03], [-0.25, 0.9, 0, 0.09, 0.09], [0.08, 0.94, 0, 0.12, 0.15], [0.34, 0.86, 0, 0.09, 0.12], [0.52, 0.7, 0, 0.04, 0.05]])
     }
     for (const [material, parts] of tronBatches) {
       const merged = parts.length === 1 ? parts[0] : Mesh.MergeMeshes(parts, true, true)!
@@ -2034,7 +2004,7 @@ export function makeCity(scene: Scene, geometry: ReturnType<typeof makeGeometry>
       const bx = (cityProps.prizeBoard.x0 + cityProps.prizeBoard.x1) / 2
       const bz = (cityProps.prizeBoard.z0 + cityProps.prizeBoard.z1) / 2
       for (const side of [-1, 1]) put(street.post('#6b4b32', 2.06, 0.075), bx + side * 1.1, 0, bz + 0.09)
-      block('#8a5a3b', bx, 1.35, bz, 2.6, 1.3, 0.1)
+      put(build.noticeBoard(2.6, 1.3, '#8a5a3b', '#a97a52'), bx, 1.35, bz - 0.01, Math.PI)
       signs.push(gymSign(scene, geometry, 'BẢNG GIẢI THƯỞNG GP', '#d3f65a', bx, 1.62, bz - 0.08, 2.4, 0.6, Math.PI))
       put(street.boardRoof(2.9, 0.6, teal), bx, 2.1, bz)
     }

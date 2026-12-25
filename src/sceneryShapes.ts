@@ -155,6 +155,8 @@ export function hipRoof(w: number, d: number, h: number, hex: string, ridge = sh
   const corner = (sx: number, sz: number, v: number) => [sx * (hw + (rx - hw) * v), up(v), sz * (hd + (rz - hd) * v)] as const
   const pieces: Piece[] = []
   for (const [a, b] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]] as const) {
+    // Dark boards under the tiles, so no sky shows between two courses.
+    pieces.push(sheet(shade(hex, 0.7), (u, v) => { const [p, q] = [corner(a[0], a[1], v), corner(b[0], b[1], v)]; return [p[0] + (q[0] - p[0]) * u, up(v) - 0.01, p[2] + (q[2] - p[2]) * u] }, 1, 4, 0.04))
     for (let r = 0; r < rows; r++) {
       // Every course of tiles overlaps the one below it.
       const v0 = r / rows, v1 = (r + 1) / rows, p = [corner(a[0], a[1], v0), corner(b[0], b[1], v0), corner(b[0], b[1], v1), corner(a[0], a[1], v1)]

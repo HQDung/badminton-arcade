@@ -2,7 +2,7 @@
 // graves, a banyan and the ancestral house, poured into two triangle soups (lit
 // and glowing) with a colour per vertex. Pure geometry: no Babylon or DOM.
 import { cemeteryColors as C, silks } from './cemeteryColors'
-import { altar, blossom, censer, coin, columnFoot, columnHead, flagstone, grave, guardian, lotus, lotusBud, pad, panel, rootedTrunk, roundedRect, shutters, silkLantern, slab } from './cemeteryShapes'
+import { altar, blossom, censer, coin, columnFoot, columnHead, flagstone, grave, guardian, lotus, lotusBud, pad, panel, rootedTrunk, roundedRect, shutters, silkLantern, layer } from './cemeteryShapes'
 import { bar as limb, boulder, pebble, spun } from './itemShapes'
 import type { Piece } from './peopleShapes'
 import { loftData, sidesFor, turnedData, type Ring, type Shape } from './roundShapes'
@@ -227,7 +227,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       slope(d, (u, t) => p.world(e * hw(t), height(u, t), u * hd(t)), way(e, 0))
     }
     // The boarding under the eaves stays clear of the swept corners.
-    p.put([slab(C.ridge, roundedRect(w - 0.7, d - 0.7, 0.5), 0, y - 0.04, 0, 0.16)])
+    p.put([layer(C.ridge, roundedRect(w - 0.7, d - 0.7, 0.5), 0, y - 0.04, 0, 0.16)])
     for (const q of [-1, 1]) {
       for (const e of [-1, 1]) {
         const line: Ring[] = [1, 0.75, 0.5, 0.25, 0].map((t): Ring => [q * hw(t), height(1, t) + 0.09, e * hd(t), 0.1])
@@ -295,18 +295,18 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       const p = pen(from.x + dx * i / steps, from.z + dz * i / steps, Math.atan2(dx, dz) + (rnd() - 0.5) * 0.12, 1, 0.03)
       const widths = i % 3 === 1 ? [1.12] : i % 3 ? [0.44, 0.72] : [0.72, 0.44]
       let x = -0.6
-      for (const w of widths) { p.put([slab((i + widths.length) % 3 ? C.paver : C.paver2, flagstone(w, 0.56, i * 1.9 + w), x + w / 2, 0.02, (rnd() - 0.5) * 0.06, 0.08)]); x += w + 0.06 }
+      for (const w of widths) { p.put([layer((i + widths.length) % 3 ? C.paver : C.paver2, flagstone(w, 0.56, i * 1.9 + w), x + w / 2, 0.02, (rnd() - 0.5) * 0.06, 0.08)]); x += w + 0.06 }
     }
   }
 
-  // Ground: a lawn slab, paved walks and the tiled court before the house.
+  // Ground: a lawn layer, paved walks and the tiled court before the house.
   {
     const g = pen(0, 0, 0, 1, 0.03)
     const w = cemeteryLand.x1 - cemeteryLand.x0
     const d = cemeteryLand.z1 - cemeteryLand.z0
     lawn(cemeteryLand.x0, cemeteryLand.x1, cemeteryLand.z0, cemeteryLand.z1)
     const paver = (x: number, z: number, long: number, wide: number, yaw: number, i: number) =>
-      pen(x, z, yaw, 1, 0.03).put([slab(i % 3 ? C.paver : C.paver2, roundedRect(long, wide, 0.12, 2), 0, 0.02, 0, 0.08)])
+      pen(x, z, yaw, 1, 0.03).put([layer(i % 3 ? C.paver : C.paver2, roundedRect(long, wide, 0.12, 2), 0, 0.02, 0, 0.08)])
     const inCourt = (x: number, z: number) => Math.abs(x - cemeteryGateX) < 7.7 && z < -39.2 && z > -44.6
     for (let ring = 0; ring < 5; ring++) {
       const e = 1.1 + ring * 0.135
@@ -327,8 +327,8 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
       for (let k = 0; k < 5; k++) {
         const [tx, tz, even] = [cemeteryGateX + x, -44.1 + k, (x + k) & 1]
         // A square tile with a ring and a four-leaved flower fired into it.
-        g.put([slab(even ? '#c6b793' : '#8b9d95', roundedRect(0.98, 0.98, 0.05, 1), 0, 0.03, 0, 0.08), slab(even ? '#a46b56' : '#c6b793', coin(0.37, 18), 0, 0.071, 0, 0.012),
-          slab(even ? '#c6ad7c' : '#64857e', Array.from({ length: 32 }, (_, i) => { const a = i / 32 * Math.PI * 2, r = 0.2 + 0.09 * Math.cos(a * 4); return [Math.cos(a) * r, Math.sin(a) * r] as const }), 0, 0.08, 0, 0.012)], tx, 0, tz)
+        g.put([layer(even ? '#c6b793' : '#8b9d95', roundedRect(0.98, 0.98, 0.05, 1), 0, 0.03, 0, 0.08), layer(even ? '#a46b56' : '#c6b793', coin(0.37, 18), 0, 0.071, 0, 0.012),
+          layer(even ? '#c6ad7c' : '#64857e', Array.from({ length: 32 }, (_, i) => { const a = i / 32 * Math.PI * 2, r = 0.2 + 0.09 * Math.cos(a * 4); return [Math.cos(a) * r, Math.sin(a) * r] as const }), 0, 0.08, 0, 0.012)], tx, 0, tz)
       }
     }
     // Grass tufts and fallen flowers on the lawns.
@@ -504,7 +504,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     for (const [x, z, c] of [[-2.2, 1.6, 0], [1.8, 2.2, 1], [2.9, -0.2, 2], [-2.9, -0.6, 1]] as const) lantern(b, silks[c], x, 3.2, z, 1.05)
     const s = pen(cemeteryShrine.x, cemeteryShrine.z, 0.5, 0.9)
     s.post(C.stone, 0, 0, 0, 0.18, 0.22, 1, 8)
-    s.put([slab(C.stone2, roundedRect(1.3, 1.1, 0.18), 0, 1.04, 0, 0.12)])
+    s.put([layer(C.stone2, roundedRect(1.3, 1.1, 0.18), 0, 1.04, 0, 0.12)])
     s.block(C.wall, 0, 1.45, 0, 1, 0.72, 0.8)
     arch(s, 0, 1.12, 0.42, 0.48, 0.58, C.trim, C.glow, true)
     roof(s, 1.86, 1.7, 1.5, 2, 0.3)
@@ -577,7 +577,7 @@ export function buildCemeteryScenery(): { lit: Soup; glow: Soup; gate: Soup; gat
     for (let i = 0; i <= piers; i++) {
       const x = -long / 2 + (long * i) / piers
       p.block(C.wall2, x, 0.78, 0, 0.62, 1.55, 0.62)
-      p.put([slab(C.trim, roundedRect(0.76, 0.76, 0.1), 0, 1.57, 0, 0.09), slab(C.trim, roundedRect(0.86, 0.86, 0.12), 0, 1.65, 0, 0.09)], x)
+      p.put([layer(C.trim, roundedRect(0.76, 0.76, 0.1), 0, 1.57, 0, 0.09), layer(C.trim, roundedRect(0.86, 0.86, 0.12), 0, 1.65, 0, 0.09)], x)
       p.put(lotusBud(C.stone2, 0.2, 0.46, 0), x, 1.68, 0)
     }
   }

@@ -2,7 +2,8 @@
 // faces +z unless it says otherwise. Pure numbers.
 import { bar as tube, mirrored, pebble as egg, spun as turned } from './itemShapes'
 import { shade, type Piece } from './peopleShapes'
-import { cutData, flagstone, placed, ringData, roundedRect, slabData, tablet, type Ring } from './roundShapes'
+import { coin, panel, layer } from './buildingShapes'
+import { flagstone, placed, ringData, roundedRect, tablet, type Ring } from './roundShapes'
 import { sheetData } from './sceneryShapes'
 
 const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
@@ -118,41 +119,21 @@ export const upturnedHull = (wood: string, dark: string): Piece[] => [
 export const rootedTrunk = (hex: string, rings: readonly Ring[], roots: number, reach: number, thick: number): Piece[] => [
   tube(hex, rings, { sides: 14, ends: [0, 0.4] }), ...spin(roots, (b, i) => { const a = b + (i % 3) * 0.16, r = reach * (0.82 + (i % 2) * 0.24); return [tube(hex, [[Math.cos(a) * reach * 0.2, reach * 0.62, Math.sin(a) * reach * 0.2, thick * 0.8], [Math.cos(a) * reach * 0.48, reach * 0.22, Math.sin(a) * reach * 0.48, thick * 0.72, thick * 0.9], [Math.cos(a + 0.12) * r, 0.02, Math.sin(a + 0.12) * r, thick * 0.3]], { sides: 8 })] }),
 ]
-// --- Masonry and joinery ---
-type Outline = Parameters<typeof cutData>[0]
-/** A panel facing +z, its middle or foot at (x, y), and the same lying on the ground. */
-export const panel = (hex: string, outline: Outline, x: number, y: number, z: number, thick: number, turn: readonly [number, number, number] = [0, 0, 0], rim?: number): Piece => ({ hex, shape: placed(cutData(outline, thick, rim), x, y, z, turn) })
-export const slab = (hex: string, outline: Outline, x: number, y: number, z: number, thick: number, yaw = 0): Piece => ({ hex, shape: placed(slabData(outline, thick), x, y, z, [0, yaw, 0]) })
-export const coin = (r: number, sides = 14): Outline => Array.from({ length: sides }, (_, i) => [Math.cos(i / sides * Math.PI * 2) * r, Math.sin(i / sides * Math.PI * 2) * r] as const)
-export { flagstone, roundedRect, tablet }
-
-/** A moulded foot for a column: a square plinth would be a box, this one is turned. */
-export const columnFoot = (hex: string, r: number, h: number): Piece => turned(hex, [[0, 0], [r, 0], [r, h * 0.3], [r * 0.9, h * 0.38], [r * 0.98, h * 0.55], [r * 0.9, h * 0.72], [r * 0.72, h * 0.8], [r * 0.68, h], [0, h]], 0, 0, 0, 16)
-export const columnHead = (hex: string, r: number, h: number): Piece => turned(hex, [[0, 0], [r * 0.62, 0], [r * 0.66, h * 0.2], [r * 0.6, h * 0.3], [r * 0.8, h * 0.6], [r, h * 0.72], [r, h], [0, h]], 0, 0, 0, 16)
 /** A lotus bud in stone, for the top of a pier. */
 export const lotusBud = (hex: string, r: number, h: number, petals = 6): Piece[] => [
   turned(hex, [[0, 0], [r, 0], [r * 0.6, h * 0.12], [r * 1.05, h * 0.36], [r * 0.86, h * 0.64], [r * 0.3, h * 0.88], [0, h]], 0, 0, 0, 14),
   ...spin(petals, (a) => [egg(hex, Math.cos(a) * r * 0.78, h * 0.32, Math.sin(a) * r * 0.78, r * 0.75, h * 0.42, r * 0.4, [0, Math.PI / 2 - a, 0], 6)]),
 ]
-/** Two louvred shutters in a frame, facing +z round (0, 0, 0). */
-export const shutters = (frame: string, leaf: string, slat: string, w: number, h: number): Piece[] => [
-  panel(frame, roundedRect(w + 0.18, h + 0.18, 0.05, 2), 0, 0, 0, 0.09), panel(frame, roundedRect(w + 0.32, 0.1, 0.04, 2), 0, -h / 2 - 0.12, 0.05, 0.16),
-  ...both((s) => [
-    panel(leaf, roundedRect(w / 2 - 0.02, h, 0.03, 2), s * w / 4, 0, 0.055, 0.07),
-    ...Array.from({ length: Math.max(3, Math.round(h / 0.2)) }, (_, i, all = Math.max(3, Math.round(h / 0.2))) => panel(slat, roundedRect(w / 2 - 0.14, h / all * 0.52, 0.03, 1), s * w / 4, h * ((i + 0.5) / all - 0.5) * 0.9, 0.1, 0.035, [0.35, 0, 0], 0.01)),
-  ]),
-]
-
 /** The family grave: a wall that runs round it like a horseshoe, a rounded stone, a small swept roof. 2.4 by 3. */
 export const grave = (wall: string, stone: string, moss: string, mosaic: string, red: string, gold: string, tile: string, ridge: string): Piece[] => {
   const bend = (u: number): readonly [number, number, number] => { const a = u * Math.PI, [c, s] = [Math.cos(a), Math.sin(a)]; return [Math.sign(c) * Math.abs(c) ** 0.5 * 1.08, 0.5 + 0.42 * s ** 3, 1.36 - 2.68 * s ** 0.55] }
   const roof = (u: number, v: number): readonly [number, number, number] => { const x = u * 2 - 1, k = Math.abs(v * 2 - 1); return [x * (0.76 + k * 0.05), 2.0 - 0.3 * k ** 1.25 + 0.13 * Math.abs(x) ** 4, -1.1 + (v * 2 - 1) * 0.42] }
   return [
-    slab(moss, roundedRect(2.6, 3.2, 0.7, 4), 0, 0.05, 0.1, 0.12),
+    layer(moss, roundedRect(2.6, 3.2, 0.7, 4), 0, 0.05, 0.1, 0.12),
     sheet(wall, (u, v) => { const [x, h, z] = bend(u); return [x, 0.04 + (h - 0.04) * v, z] }, 18, 1, 0.2),
     tube(stone, Array.from({ length: 11 }, (_, i): Ring => { const [x, h, z] = bend(i / 10); return [x, h + 0.03, z, 0.15, 0.07] }), { sides: 7, ends: 0.6 }),
     ...both((s) => [turned(stone, [[0, 0], [0.21, 0], [0.21, 0.09], [0.15, 0.16], [0.14, 0.54], [0.2, 0.62], [0.2, 0.69], [0, 0.69]], s * 1.08, 0.04, 1.36, 14), ...lotusBud(stone, 0.13, 0.32, 0).map(({ hex, shape }) => ({ hex, shape: placed(shape, s * 1.08, 0.72, 1.36) }))]),
-    slab(stone, roundedRect(1.32, 1.98, 0.34, 4), 0, 0.2, 0.15, 0.24),
+    layer(stone, roundedRect(1.32, 1.98, 0.34, 4), 0, 0.2, 0.15, 0.24),
     tube(mosaic, [[0, 0.34, -0.66, 0.4, 0.2], [0, 0.36, -0.3, 0.53, 0.3], [0, 0.36, 0.5, 0.52, 0.28], [0, 0.34, 0.96, 0.4, 0.18]], { sides: 18, square: 2.5, ends: 0.7 }),
     panel(stone, roundedRect(1.24, 0.24, 0.09), 0, 0.44, -1.06, 0.36), panel(stone, tablet(1, 1.34, 0.3), 0, 0.5, -1.1, 0.26, undefined, 0.06),
     panel(red, tablet(0.54, 1.02, 0.2), 0, 0.62, -0.95, 0.05), ...[0.84, 1.08, 1.32].map((y) => panel(gold, coin(0.095, 10), 0, y, -0.92, 0.03)),
@@ -205,4 +186,5 @@ export const peepingChild = (hair: string, skin: string, dress: string, ink: str
     tube(dress, [[s * 0.11, 0.5, 0.02, 0.06], [s * 0.15, 0.56, 0.14, 0.055]], { sides: 12 }), tube(skin, [[s * 0.15, 0.56, 0.14, 0.04], [s * 0.13, 0.66, 0.24, 0.04]], { sides: 10 }), egg(skin, s * 0.13, 0.7, 0.25, 0.09, 0.1, 0.07, undefined, 12),
     egg(ink, s * 0.085, 0.77, 0.187, 0.05, 0.075, 0.03, undefined, 12), tube(skin, [[s * 0.07, 0, 0.02, 0.045], [s * 0.07, 0.16, 0, 0.045]], { sides: 7 })]),
 ]
-export { mirrored }
+export { coin, columnFoot, columnHead, panel, shutters, layer } from './buildingShapes'
+export { flagstone, mirrored, roundedRect, tablet }
