@@ -1,0 +1,42 @@
+# Casilô — quy trình Forma 3D
+
+Casilô là toà nhà gốc của Badminton Arcade, dựng hoàn toàn bằng Forma 3D và không dùng asset ngoài.
+
+## Nguồn và xuất model
+
+1. Sửa mặt bằng, phòng, trạm và kích thước trong `src/casiloLayout.ts`. Đây là nguồn số duy nhất cho generator, trình xem, fallback và test.
+2. Sửa hình khối trong `scripts/make-casilo-forma.mjs` (hoặc `src/casiloFallback.ts` nếu thay đổi hình dự phòng).
+3. Chạy từ thư mục gốc repo:
+
+```sh
+node scripts/make-casilo-forma.mjs
+node scripts/verify-forma-models.mjs
+npm test
+npm run build
+git diff --check
+```
+
+Generator ghi lại 16 tệp `.forma` (trong `forma/`), spec `<tên>.json` và GLB `<tên>.glb`, dùng đúng quy trình chính thức `npx --yes forma-3d@0.4.2 eval --strict --out` rồi `python3 scripts/pack-forma-stall.py`. Không sửa tay GLB.
+
+## Quy ước
+
+- Đơn vị mét; trục lên `+Y`; mặt tiền quay `−Z` (nam). Hệ toạ độ Forma: `+X` phải, `+Y` tới trước (thành `+Z` thế giới), `+Z` lên (thành `+Y` thế giới).
+- Toà nhà 28 × 14 m (392 m²), bốn tầng: sảnh `y=0`, tầng 1 `y=4.5`, tầng 2 `y=8.4`, tầng 3 `y=12.3`; trần tương ứng `4.2 / 3.6 / 3.6 / 3.6 m`; mái `y=16.06`, đỉnh tháp biển hiệu `y=18.7`.
+- Mười một trạm trò chơi nằm trọn trong phòng của mình, không chồng nhau, tất cả `playable: false`. Trưng bày ở tầng 1: Tiến lên, Hold’em đầu người, Xì dách; tầng 2: cờ vua, Cờ tướng, bowling mười pin thu gọn; tầng 3: bi-a 8 bi, phi tiêu 501, domino, bi-a ô bàn, khúc côn cầu hơi.
+- Không có texture; mỗi vật liệu có tên duy nhất và màu ghi trong spec. Spec ghi `cells`, `bounds`, `triangles`, `materials`, `floor`, `rooms`/`roomBounds`, `station`, `yaw`, `half`, `viewSpot` và `collision`.
+- Sơ đồ lối vào và chuyển tầng: `floor-transition.svg` — cửa nam vào Sảnh Mơ, thang máy/bảng tầng nối tới ba tầng trên (mỗi tầng là một cảnh riêng, xem bằng thẻ tầng trong trình xem).
+
+## Nạp và dự phòng
+
+`src/casiloModels.ts` ánh xạ từng id sang URL GLB; `src/casiloPreview.ts` nạp lười theo mặt ngoài/tầng, đặt prop tại `station` theo `yaw`, cắt riêng trần của tầng đang xem (`src/casiloView.ts`). Vòng render nằm ở `src/casiloPreview.hot.ts` (không cấp phát). Khi GLB thiếu, lỗi hoặc đang tải, `src/casiloFallback.ts` giữ nguyên toà nhà, phòng, cửa, biển, mái và trạm bằng khối Babylon.
+
+## Kiểm tra
+
+- `node scripts/verify-forma-models.mjs` — kiểm vật liệu, tam giác, biên, pháp tuyến và nạp NullEngine mọi GLB Casilô.
+- `src/casilo.test.ts` — đối chiếu 16 spec với `casiloLayout.ts`, 4 tầng/11 khu vực, góc nhìn, dự phòng NullEngine.
+- `src/CasiloOverlay.test.tsx` — bảng tầng EN/VI, mọi phòng đều ghi Coming soon / Sắp ra mắt, không có hành động chơi.
+- `src/i18n.test.ts` — không có chuỗi tiếng Anh cứng trong `CasiloOverlay.tsx`.
+
+## Phạm vi giai đoạn này
+
+Chỉ mô hình, trình xem 3D và bảng tầng. Không có phiên chơi, bot, chip, cược hay thay đổi số Xu. Vị trí trong thành phố (bản đồ, lối vào, vật rắn, bảng màu, điểm dừng) chưa được đăng ký vì lô đất còn chờ chủ dự án chốt.

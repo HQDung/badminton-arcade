@@ -294,6 +294,38 @@ export const vi: Copy = {
     randomize: 'Ngẫu nhiên', reset: 'Đặt lại', cancel: 'Hủy', save: 'Lưu ngoại hình',
   },
 
+  casilo: {
+    title: 'Casilô', kicker: 'Khu phố Bình Minh · Mô hình 3D & bảng tầng',
+    menuTitle: 'Casilô · mô hình 3D', openHint: 'Bốn tầng · Mười một trò chơi',
+    open: 'Mở mô hình 3D và bảng tầng Casilô', close: 'Đóng Casilô',
+    previewAria: 'Xem trước mô hình 3D Casilô', directoryAria: 'Bảng tầng Casilô',
+    viewsAria: 'Chọn mặt ngoài hoặc một tầng', cameraAria: 'Điều khiển camera mô hình',
+    previewInstructions: 'Mô hình 3D Casilô. Kéo để xoay, cuộn hoặc chụm để thu phóng, hoặc dùng phím mũi tên, cộng và trừ.',
+    loading: 'Đang tải mô hình 3D…', ready: 'Mô hình Forma 3D',
+    fallback: 'Bản dựng dự phòng — chưa tải được mô hình 3D',
+    unavailable: 'Thiết bị này không xem trước được 3D',
+    rotateLeft: 'Xoay trái', rotateRight: 'Xoay phải', tiltUp: 'Nghiêng lên', tiltDown: 'Nghiêng xuống',
+    zoomOut: 'Thu nhỏ', zoomIn: 'Phóng to', resetView: 'Về góc nhìn mặc định',
+    exterior: 'Mặt ngoài',
+    floorTabs: { lobby: 'Sảnh', 'floor-1': 'Tầng 1', 'floor-2': 'Tầng 2', 'floor-3': 'Tầng 3' },
+    floorNames: { lobby: 'Sảnh Mơ', 'floor-1': 'Tầng Bạn', 'floor-2': 'Tầng Thẩm', 'floor-3': 'Tầng Động' },
+    clearHeight: (metres: number) => `Trần cao ${metres.toFixed(1)} m`,
+    floorGamesAria: (floor: string) => `Các phòng trò chơi ${floor}`,
+    gameRow: (game: string, soon: string) => `${game} — ${soon}`,
+    comingSoon: 'Sắp ra mắt',
+    games: {
+      'xi-dach': 'Xì dách', holdem: 'Hold’em đầu người', 'tien-len': 'Tiến lên', chess: 'Cờ vua', xiangqi: 'Cờ tướng',
+      bowling: 'Bowling mười pin thu gọn', pool: 'Bi-a 8 bi', darts: 'Phi tiêu 501', dominoes: 'Domino', carrom: 'Bi-a ô bàn', 'air-hockey': 'Khúc côn cầu hơi',
+    },
+    gameIcons: {
+      'xi-dach': '♠', holdem: '♣', 'tien-len': '♦', chess: '♚', xiangqi: '帥',
+      bowling: '🎳', pool: '8', darts: '◎', dominoes: '▦', carrom: '●', 'air-hockey': '◉',
+    },
+    bowlingNote: 'Sân arcade thu gọn · không theo chuẩn thi đấu',
+    roomOnFloor: (floor: number) => `Tầng ${floor}`, lobbyNote: 'Lễ tân, quầy bar, giếng trời và hành lang phía đông. Chưa có trò chơi ở tầng này.',
+    modelOnlyNote: 'Chỉ xem mô hình — chưa có trò chơi, chip hay phiên chơi.',
+  },
+
   lobby: {
     hint: (look: boolean) => look ? 'Chuột để xoay · WASD để đi · Esc để thả' : 'Bấm để nhìn quanh · WASD để đi',
     gripOriginal: 'Dùng cán cầu gốc',

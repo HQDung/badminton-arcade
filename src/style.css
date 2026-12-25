@@ -1568,6 +1568,19 @@ button:focus-visible { outline: 3px solid white; outline-offset: -5px; }
 
 /* --- Phố tab: the city map --- */
 .city-map { display: flex; flex-direction: column; gap: 12px; }
+.casilo-map-entry {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 56px; padding: 8px 12px;
+  border-radius: 13px; border: 1px solid #f4c86988;
+  background: linear-gradient(135deg, #2a341f, #16303d);
+  color: #f6ebd1; text-align: left;
+}
+.casilo-map-entry:active { background: #1d3c49; }
+.casilo-map-mark { color: #f4c869; font-size: 1.25rem; }
+.casilo-map-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.casilo-map-copy strong { font-size: .92rem; }
+.casilo-map-copy small { color: #c4d3dc; font-size: .72rem; }
+.casilo-map-action { color: #f4c869; font: 800 .75rem/1 ui-monospace, monospace; white-space: nowrap; }
 .city-map-pins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .city-map-pin {
   display: flex; align-items: center; justify-content: center; gap: 6px;

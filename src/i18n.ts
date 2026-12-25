@@ -348,6 +348,39 @@ const en = {
   },
 
   // --- Lobby ---------------------------------------------------------------
+  // --- Casilô: model viewer & floor directory (model-only phase) -----------
+  casilo: {
+    title: 'Casilô', kicker: 'Bình Minh City · 3D venue & floor directory',
+    menuTitle: 'Casilô · 3D model', openHint: 'Four floors · Eleven games',
+    open: 'Open Casilô 3D model and floor directory', close: 'Close Casilô',
+    previewAria: 'Casilô 3D model preview', directoryAria: 'Casilô floor directory',
+    viewsAria: 'Choose the exterior or a floor', cameraAria: 'Model camera controls',
+    previewInstructions: '3D model of Casilô. Drag to rotate, scroll or pinch to zoom, or use the arrow keys, plus and minus.',
+    loading: 'Loading 3D model…', ready: 'Forma 3D model',
+    fallback: 'Simplified fallback — 3D model file unavailable',
+    unavailable: '3D preview unavailable on this device',
+    rotateLeft: 'Rotate left', rotateRight: 'Rotate right', tiltUp: 'Tilt up', tiltDown: 'Tilt down',
+    zoomOut: 'Zoom out', zoomIn: 'Zoom in', resetView: 'Reset view',
+    exterior: 'Exterior',
+    floorTabs: { lobby: 'Lobby', 'floor-1': 'Floor 1', 'floor-2': 'Floor 2', 'floor-3': 'Floor 3' },
+    floorNames: { lobby: 'Lobby — Sảnh Mơ', 'floor-1': 'Floor 1 — Tầng Bạn', 'floor-2': 'Floor 2 — Tầng Thẩm', 'floor-3': 'Floor 3 — Tầng Động' },
+    clearHeight: (metres: number) => `${metres.toFixed(1)} m ceiling`,
+    floorGamesAria: (floor: string) => `${floor} game rooms`,
+    gameRow: (game: string, soon: string) => `${game} — ${soon}`,
+    comingSoon: 'Coming soon',
+    games: {
+      'xi-dach': 'Xì dách', holdem: "Heads-up Hold'em", 'tien-len': 'Tiến lên', chess: 'Chess', xiangqi: 'Cờ tướng',
+      bowling: 'Compact ten-pin bowling', pool: '8-ball pool', darts: 'Darts 501', dominoes: 'Dominoes', carrom: 'Carrom', 'air-hockey': 'Air hockey',
+    },
+    gameIcons: {
+      'xi-dach': '♠', holdem: '♣', 'tien-len': '♦', chess: '♚', xiangqi: '帥',
+      bowling: '🎳', pool: '8', darts: '◎', dominoes: '▦', carrom: '●', 'air-hockey': '◉',
+    },
+    bowlingNote: 'Compact arcade lane · non-regulation',
+    roomOnFloor: (floor: number) => `Floor ${floor}`, lobbyNote: 'Reception, bar lounge, atrium and east gallery. No games on this floor.',
+    modelOnlyNote: 'Model preview only — no games, chips or sessions yet.',
+  },
+
   lobby: {
     hint: (look: boolean) => look ? 'Mouse steers · WASD walks · Esc releases' : 'Click to look around · WASD walks',
     gripOriginal: 'Use Original Grip',
