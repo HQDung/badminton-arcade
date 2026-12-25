@@ -375,7 +375,13 @@ export function useArcadeHub({
 
 // The Arcade tab of the Menu when no game page is open: the game list, the
 // live Shared City room (if any) and the gesture shortcuts.
-export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void }) {
+export function ArcadeHome({ arcade, keys, text, onOpen, onClub, onCourtPvp }: {
+  arcade: ArcadeHubView; keys: Keys; text: Copy; onOpen: (page: ArcadePage) => void
+  /** The walking Club Room sheet. */
+  onClub?: () => void
+  /** The badminton 1v1 room form in the Play tab. */
+  onCourtPvp?: () => void
+}) {
   if (arcade.page) {
     return (
       <>
@@ -392,11 +398,27 @@ export function ArcadeHome({ arcade, keys, text, onOpen }: { arcade: ArcadeHubVi
   return (
     <div className="arcade-page arcade-home">
       {arcade.sessionCard}
+      {/* Solo games, then every way to play with a friend in one place. */}
+      <h3>{text.arcade.soloHeading}</h3>
       <div className="arcade-list">
-        {arcadeGames.map(({ mode }) => (
+        {arcadeGames.filter(({ mode }) => mode !== 'duel').map(({ mode }) => (
           <button key={mode} type="button" onClick={() => onOpen(mode)}>{text.arcade.games[mode]}</button>
         ))}
-        <button type="button" onClick={() => onOpen('city')}>{text.arcade.sharedCity}</button>
+      </div>
+      <h3>{text.arcade.friendsHeading}</h3>
+      <div className="arcade-list arcade-friends">
+        {onCourtPvp && <button type="button" onClick={onCourtPvp}>
+          {text.menu.playPvp}<small>{text.arcade.friendHints.court}</small>
+        </button>}
+        <button type="button" onClick={() => onOpen('duel')}>
+          {text.arcade.games.duel}<small>{text.arcade.friendHints.duel}</small>
+        </button>
+        <button type="button" onClick={() => onOpen('city')}>
+          {text.arcade.sharedCity}<small>{text.arcade.friendHints.city}</small>
+        </button>
+        {onClub && <button type="button" onClick={onClub}>
+          {text.club.open}<small>{text.arcade.friendHints.club}</small>
+        </button>}
       </div>
       <h3>{text.arcade.actions}</h3>
       <div className="arcade-gestures">

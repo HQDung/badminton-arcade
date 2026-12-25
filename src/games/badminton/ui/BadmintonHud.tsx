@@ -1,5 +1,6 @@
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import type { Copy } from '../../../i18n'
+import { CheckIcon, HeartIcon, MoveIcon, SwingIcon, TargetIcon } from '../../../icons'
 import type { Side } from '../gameplay/game'
 import { livesMax, type MissAttempt, type RallyState } from '../gameplay/rally'
 import type { ReceiverGuide, TimingCue } from '../app/badmintonRuntime'
@@ -48,7 +49,7 @@ export function BadmintonScoreBar(props: {
       </div></div>
       <div className="score-col"><span>{text.hud.streak}</span><b className="solo-streak" data-tier={shownTier} role="img" aria-label={text.hud.streakAria(shownStreak)}>×{shownStreak}</b></div>
       <div className="score-col"><span>{text.hud.lives}</span><b className="life-badge" data-low={shownLives <= 1} role="img" aria-label={text.hud.livesAria(shownLives, livesMax)}>
-        <span aria-hidden="true">{'♥'.repeat(shownLives)}{'♡'.repeat(livesMax - shownLives)}</span>
+        <span aria-hidden="true">{Array.from({ length: livesMax }, (_, life) => <HeartIcon key={life} lost={life >= shownLives} />)}</span>
       </b></div>
     </div>
   )
@@ -84,14 +85,18 @@ export function BadmintonArenaHeader(props: {
     <div className="arena-header">
       {!pvpActive ? (
         <div className="arena-status">
-          <span className="tier-badge" data-tier={shownTier} aria-label={text.hud.tierAria(shownTierLabel)}
-            title={text.hud.tierTip(shownTier)}>
+          {/* One chip: the tier, then the run's goal as a target and a count
+              (the full wording stays in the label for screen readers). */}
+          <span className="tier-badge" data-tier={shownTier} title={text.hud.tierTip(shownTier)}
+            aria-label={[
+              text.hud.tierAria(shownTierLabel),
+              quickTarget !== null ? text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget) : '',
+              challenge ? text.hud.challenge(challenge.progress, challenge.target) : '',
+            ].filter(Boolean).join(' · ')}>
             {shownTierLabel}
+            {quickTarget !== null && <span className="tier-goal"><TargetIcon />{Math.min(quickProgress, quickTarget)}/{quickTarget}</span>}
+            {challenge && <span className="tier-goal"><TargetIcon />{challenge.progress}/{challenge.target}</span>}
           </span>
-          {quickTarget !== null && <span className="tier-badge">
-            {text.hud.streakGoal(Math.min(quickProgress, quickTarget), quickTarget)}
-          </span>}
-          {challenge && <span className="tier-badge">{text.hud.challenge(challenge.progress, challenge.target)}</span>}
         </div>
       ) : <span />}
       <div className="arena-badges">
@@ -143,7 +148,10 @@ export function BadmintonPlayOverlay(props: {
           key={rally?.phase === 'return' ? rally.shot.at : playCue}
           data-dir={cueDir} data-hit={hitAccent} data-fly={!reduced && !!soloAccent}
           data-compact={!pvpActive && shownStreak >= 3 && !showGesture}>
+          {cueDir === 'left' && <MoveIcon side="left" />}
           {playCue}
+          {cueDir === 'right' && <MoveIcon side="right" />}
+          {playCue === text.cue.inPosition && <CheckIcon />}
         </span>}
         {showGesture && <span className="receive-gesture" data-visible={guide.positionLesson === 'move'} aria-hidden="true" />}
       </div>}
@@ -158,7 +166,7 @@ export function BadmintonPlayOverlay(props: {
             onClick={(event) => {
               if (event.detail === 0) onKeyboardSwing(side)
             }}>
-            <span className="tap-label" data-timing={pvpActive || swingMiss ? undefined : timingCue}>{text.hud.hit} <span aria-hidden="true">{side === 'left' ? '↖' : '↗'}</span></span>
+            <span className="tap-label" data-timing={pvpActive || swingMiss ? undefined : timingCue}>{text.hud.hit} <SwingIcon side={side} /></span>
           </button>
         ))}
       </div>}

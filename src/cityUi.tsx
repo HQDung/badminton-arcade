@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckIcon, CloseIcon, CoinIcon, DotIcon, PlayIcon, StampIcon } from './icons'
+import { CheckIcon, CloseIcon, CoinIcon, DotIcon, GoIcon, KiteIcon, NoodleBowlIcon, PlayIcon, StampIcon } from './icons'
 import { Sheet } from './Sheet'
 import { copyFor, defaultLocale, type Copy } from './i18n'
 import { cityStops, cityZones, type CityStop } from './walkmap'
@@ -215,7 +215,7 @@ export function CityUi({
         <span>{info.tagline}</span>
       </div>
 
-      {chrome && kite && <div className="city-kite" aria-hidden="true">🪁</div>}
+      {chrome && kite && <div className="city-kite" aria-hidden="true"><KiteIcon /></div>}
 
       {pillOpen && (isShop || isActivity) && (
         <button id="city-action-pill" className="action-pill gta-prompt" data-zone={zone} type="button" onClick={openStop}>
@@ -223,7 +223,7 @@ export function CityUi({
             <span className="city-action-verb">{info.pill}</span>
             <span className="city-action-place">{info.label}</span>
           </span>
-          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
         </button>
       )}
 
@@ -234,7 +234,7 @@ export function CityUi({
             <span className="city-action-verb">{text.city.talk}</span>
             <span className="city-action-place">{info.label}</span>
           </span>
-          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : '›'}</span>
+          <span className="gta-keycap" aria-hidden="true">{desktop ? text.gta.interactKey : <GoIcon />}</span>
         </button>
       )}
 
@@ -277,7 +277,7 @@ export function CityUi({
           </div>
         ) : (
           <div className="city-bowl" aria-live="polite">
-            <span className="city-bowl-art" aria-hidden="true">🍜</span>
+            <span className="city-bowl-art" aria-hidden="true"><NoodleBowlIcon /></span>
             <strong>{pho?.name}</strong>
             {phoAte ? (
               <p className="city-npc-line">{pho?.gossip}</p>

@@ -1,6 +1,7 @@
 import type { RefObject } from 'react'
 import { Sheet } from '../../../Sheet'
 import type { Copy } from '../../../i18n'
+import { CheckIcon, DotIcon } from '../../../icons'
 import type { MatchEndReason, PlayerRole, RoomPlayerInfo, ServerMessage } from '../../../multiplayer/protocol'
 import { canTapRetry } from '../gameplay/feel'
 import { missReason, quickPlayGoal, runGoals, type MatchReview, type MissReplay, type RallyState } from '../gameplay/rally'
@@ -109,7 +110,7 @@ export function BadmintonResultSheet(props: {
                 {runGoals(review, text).filter((goal) => goal.id !== 'chain' || (!challenge && quickTarget === null)).map((goal) => (
                   <li key={goal.id} data-done={goal.done} title={text.result.goalTitle(goal.label, goal.progress, goal.target)}
                     aria-label={text.result.goalAria(goal.label, goal.done, goal.progress, goal.target)}>
-                    {goal.done ? '✓' : '○'} {goal.label}
+                    {goal.done ? <CheckIcon /> : <DotIcon />} {goal.label}
                   </li>
                 ))}
               </ul>}
