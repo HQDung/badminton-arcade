@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { pen } from '../testing/pen'
 import { route } from '../modes/pond/adventure'
 import { festivalProgress, makeFishingRun, nextWeatherSeed, pondRun, prismConditionMet, prismWeatherBySpot, spotWeather } from './fishing'
 import { castFishing, celebrationMs, fightCycle, fishingFightCue, landingMs, rodX, rodY, stepFishing, weakpointX, weathers, type Spot } from './fishing.hot'
@@ -109,19 +110,12 @@ describe('fishPersonality', () => {
     run.phase = 'celebrate'
     run.bossLanded = true
     run.feedback = 'grouper'
-    const rects: Array<[number, number, number, number]> = []
-    const ctx = {
-      fillStyle: '',
-      save() {},
-      restore() {},
-      translate() {},
-      scale() {},
-      fillRect(x: number, y: number, w: number, h: number) { rects.push([x, y, w, h]) },
-    } as unknown as CanvasRenderingContext2D
+    const ctx = pen()
     paintHarbour(ctx, run, 1.5, 1, 0, 140, 970, false)
-    for (const [, , w, h] of rects) {
-      expect(w).toBeGreaterThanOrEqual(0)
-      expect(h).toBeGreaterThanOrEqual(0)
+    expect(ctx.ellipse.mock.calls.length).toBeGreaterThan(0)
+    for (const [, , wide, deep] of ctx.ellipse.mock.calls) {
+      expect(wide).toBeGreaterThanOrEqual(0)
+      expect(deep).toBeGreaterThanOrEqual(0)
     }
   })
 })

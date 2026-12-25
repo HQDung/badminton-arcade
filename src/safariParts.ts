@@ -260,24 +260,6 @@ export const floraBounds = (id: FloraId): readonly [number, number] => floraPart
 // Too low to hide anyone.
 export const lowFlora: readonly FloraId[] = ['co', 'lau', 'duongxi', 'bui', 'vo', 'hoa', 'oaihuong']
 
-// --- buildings, each round its own origin -------------------------------------
-const wood = '#7a5233'
-const thatch = '#d9b25c'
-export const hutParts: Part[] = [
-  ...[-1, 1].flatMap((x) => [-1, 1].map((z) => part(wood, x * 1.7, 2.2, z * 1.7, 0.26, 6.6, 0.26, { shape: 'post' }))),
-  ...rows(['#a87447', 0, 2.6, 0, 4.2, 0.22, 4.2], [thatch, 0, 6.2, 0, 6, 1.7, 6, { shape: 'roof' }], ['#c79358', 0, 3.5, 2, 4, 0.14, 0.14], ['#c79358', 2, 3.5, 0, 0.14, 0.14, 4], ['#c79358', -2, 3.5, 0, 0.14, 0.14, 4], ['#a87447', 0, 1.2, -3, 1, 0.16, 4, { turn: [-0.75, 0, 0] }]),
-]
-export const gateParts: Part[] = [
-  ...[-1, 1].flatMap((s) => rows(['#8d8378', 0, 0.6, s * 5.4, 1.8, 1.2, 1.8], [wood, 0, 3.6, s * 5.4, 0.9, 6, 0.9, { shape: 'post' }], ['#f6efdc', 0.2, 5.4, s * 3.9, 0.3, 0.36, 2.4, { turn: [s * 0.5, 0, 0] }], [thatch, 0, 7.1, s * 5.4, 2.6, 1.1, 2.6, { shape: 'roof' }])),
-  ...rows([wood, 0, 6.2, 0, 0.7, 0.8, 12.6], ['#c4512d', 0.42, 6.2, 0, 0.12, 1.5, 7.6], ['#ffe9bf', 0.5, 6.2, 0, 0.08, 1.1, 7]),
-  ...([[0, 6, 0.5], [-0.42, 6.45, 0.22], [-0.14, 6.6, 0.22], [0.14, 6.6, 0.22], [0.42, 6.45, 0.22]] as const).map(([z, y, s]) => part('#c4512d', 0.58, y, z, 0.1, s, s)),
-]
-// The counter faces +z.
-export const boothParts: Part[] = rows(['#c4512d', 0, 1.1, 0, 4, 2.2, 3], ['#ffe9bf', 0, 2.7, 0, 3.8, 1, 2.8], ['#2b2117', -0.3, 2.7, 1.36, 2.4, 0.9, 0.12], ['#ffe9bf', 0, 2, 1.7, 3.4, 0.14, 0.7], [thatch, 0, 4, 0, 5.8, 1.5, 5, { shape: 'roof' }],
-  ['#ffe9bf', 0, 5.2, 0.2, 2.6, 0.9, 0.16], ['#c4512d', 0, 5.05, 0.3, 0.34, 0.3, 0.08], ['#c4512d', -0.28, 5.32, 0.3, 0.15, 0.15, 0.08], ['#c4512d', -0.1, 5.42, 0.3, 0.15, 0.15, 0.08], ['#c4512d', 0.1, 5.42, 0.3, 0.15, 0.15, 0.08], ['#c4512d', 0.28, 5.32, 0.3, 0.15, 0.15, 0.08],
-  ['#e0a552', 0.4, 2.55, 1.1, 0.5, 0.5, 0.4])
-export const lionRockParts: Part[] = rows(['#a08a70', 0, 1.4, 0, 8, 2.8, 6], ['#b39c80', -1, 3.4, 0.4, 5, 1.6, 4], ['#c4ad90', 2, 4.6, 0, 6, 0.7, 3])
-
 // --- turning parts into triangles ----------------------------------------------
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
 type Raw = { p: number[]; n: number[]; i: number[] }

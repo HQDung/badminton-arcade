@@ -8,15 +8,15 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial'
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial'
 import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
-import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder'
 import { Scene } from '@babylonjs/core/scene'
 import { createFishRigRuntime, resolveFishRig, type FishRigRuntime, type FishRigTable, type RigPrimitive } from './fishRig'
 import { fetchGlb, loadGlb } from '../../../../loadGlb'
+import { eggData, loftData, rodData, type Shape } from '../../../../roundShapes'
 import { voyageColumn } from './lagoon.hot'
-import voyageUrl from '../../../../assets/fishing/voyage.glb?url'
+import voyageUrl from '../../../../assets/fishing/soft/voyage.glb.gz?url'
 import { cells } from '../../../../assets/fishing/voyage.json'
 import type { FishingRun } from '../../gameplay/fishing.hot'
-import lagoonUrl from '../../../../assets/fishing/lagoon.glb?url'
+import lagoonUrl from '../../../../assets/fishing/soft/lagoon.glb.gz?url'
 import { lagoonShader } from './lagoonShader'
 
 // A right-handed 16 x 20 orthographic stage. The source GLB shares
@@ -65,23 +65,19 @@ function lagoonGeometry() {
   return { append, build }
 }
 
+/** Three simple fish for the moment before the models arrive. */
 export function blockSchool(scene: Scene, material: ShaderMaterial) {
   const batch = lagoonGeometry()
-  function box(x: number, y: number, z: number, width: number, height: number, depth: number,
-    r: number, g: number, b: number, joint = 0) {
-    const data = CreateBoxVertexData({ width, height, depth })
-    batch.append(data.positions!, data.normals!, data.indices!, r, g, b, joint, x, y, z)
-  }
+  const add = (shape: Shape, x: number, y: number, z: number, r: number, g: number, b: number, joint = 0) =>
+    batch.append(shape.positions, shape.normals, shape.indices, r, g, b, joint, x, y, z)
   for (let slot = 0; slot < 3; slot++) {
-    const x = slot * 4
-    const y = 0
-    const warm = slot !== 0
-    box(x, y, 0, 1.6, slot === 1 ? 1.4 : 1, 0.9, warm ? 1 : 0.04, slot === 1 ? 0.23 : 0.7, warm ? 0.06 : 0.9)
-    box(x - 1, y, 0, 0.63, 0.42, 0.2, 1, 0.34, 0.04, 1)
-    box(x - 1.2, y, 0, 0.3, 1, 0.25, 1, 0.34, 0.04, 1)
-    box(x + 0.39, y + 0.09, 0.47, 0.35, 0.39, 0.12, 0.01, 0.02, 0.06)
-    box(x + 0.45, y + 0.16, 0.55, 0.14, 0.14, 0.08, 1, 1, 1)
-    if (slot === 0) for (const stripe of [-0.46, -0.12]) box(x + stripe, y, 0, 0.15, 1.03, 0.93, 0.01, 0.12, 0.44)
+    const x = slot * 4, warm = slot !== 0, tall = slot === 1 ? 0.72 : 0.5
+    const body = loftData([[-0.84, 0, 0, 0.1, 0.12], [-0.5, 0, 0, 0.28, tall * 0.62], [0, 0, 0, 0.44, tall], [0.44, 0, 0, 0.4, tall * 0.88], [0.78, 0, 0, 0.18, tall * 0.4]], { sides: 18, smooth: 4 })
+    add(body, x, 0, 0, warm ? 1 : 0.04, slot === 1 ? 0.23 : 0.7, warm ? 0.06 : 0.9)
+    for (const side of [-1, 1]) add(loftData([[-0.72, 0, 0, 0.08, 0.1], [-1.02, side * 0.24, 0, 0.09, 0.16], [-1.3, side * 0.52, 0, 0.05, 0.08]], { sides: 10, smooth: 3 }), x, 0, 0, 1, 0.34, 0.04, 1)
+    add(eggData(0.35, 0.4, 0.14), x + 0.39, 0.09, 0.41, 0.01, 0.02, 0.06)
+    add(eggData(0.13, 0.14, 0.06), x + 0.45, 0.17, 0.48, 1, 1, 1)
+    if (slot === 0) for (const stripe of [-0.42, -0.1]) add(eggData(0.13, stripe < -0.2 ? 0.82 : 1.02, stripe < -0.2 ? 0.74 : 0.9), x + stripe, 0, 0, 0.01, 0.12, 0.44)
   }
   return batch.build(scene, material)
 }
@@ -339,7 +335,7 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
   const scene = new Scene(pass.scene.getEngine())
   try {
     const material = configureLagoon(scene, true)
-    const { default: url } = await import('../../../../assets/fishing/gear.glb?url')
+    const { default: url } = await import('../../../../assets/fishing/soft/gear.glb.gz?url')
     if (signal.aborted) return
     let mesh = await loadSchool(scene, material, signal, url).catch(() => null)
     if (signal.aborted) return
@@ -348,8 +344,9 @@ export async function gearAtlas(pass: Lagoon, signal: AbortSignal) {
       const batch = lagoonGeometry()
       for (let i = 0; i < 25; i++) {
         const part = (x: number, y: number, width: number, height: number, r = 1, g = .6, b = .1, z = 0) => {
-          const box = CreateBoxVertexData({ width, height, depth: 0.5 })
-          batch.append(box.positions!, box.normals!, box.indices!, r, g, b, 0, i % 4 * 4 + x, -Math.floor(i / 4) * 4 + y, z)
+          // Bars with round ends and eggs: still soft shapes when the model does not arrive.
+          const long = Math.max(width, height) > 1.6 * Math.min(width, height), soft = long ? rodData(width, height, Math.min(width, height, 0.5)) : eggData(width * 1.12, height * 1.12, 0.6)
+          batch.append(soft.positions, soft.normals, soft.indices, r, g, b, 0, i % 4 * 4 + x, -Math.floor(i / 4) * 4 + y, z)
         }
         if (i < 6) {
           if (i === 0 || i === 3) {
@@ -521,8 +518,8 @@ export function createLagoon(onRestore?: () => void) {
       if (current) pass.select(current)
       pass.onRestore?.()
     })
-    const rigModules=import.meta.glob('../../../../assets/fishing/lagoon.rig.json', {import:'default'})
-    const rigModule=rigModules['../../../../assets/fishing/lagoon.rig.json']
+    const rigModules=import.meta.glob('../../../../assets/fishing/soft/lagoon.rig.json', {import:'default'})
+    const rigModule=rigModules['../../../../assets/fishing/soft/lagoon.rig.json']
     void (async () => {
       if (!rigModule) return loadSchool(scene,material,abort.signal)
       try {

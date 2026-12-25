@@ -22,7 +22,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
-import { pointAt, rockObstacles, rollAt, SEA_Y, streetHalfWidth, trackLength } from '../../track/grandPrix'
+import { pointAt, rockObstacles, rollAt, SEA_Y, streetHalfWidth, trackCuts, trackLength } from '../../track/grandPrix'
 import type { CupRaceVariant } from '../../modes/raceModes'
 import { DRIFT_TIERS, NEON, type NeonFx, type NeonQuality, neonFx as neonFxFor } from './raceNeon'
 import { tailwindStrips } from '../../gameplay/raceRules'
@@ -75,7 +75,6 @@ const RAIL_GLOW_H0 = ROAD_H + 0.20
 const SKIRT_LAT = ROAD_HALF + 0.07
 const UNDER_H0 = ROAD_H - 0.66
 const UNDER_H1 = ROAD_H - 0.56
-const SLAB_STEP = 2
 const RACER_COUNT = 6
 const WHEEL_OFFSET = 0.38
 const CHEVRON_WIDTH = 1.18
@@ -756,11 +755,10 @@ export function createNeonTrackLayer(
 
   // The road is cut into slabs; the last slab ends exactly at the seam so the
   // texture and edge lines join without a gap.
-  const slabCount = Math.ceil(lap / SLAB_STEP)
-  const slab = lap / slabCount
-  for (let i = 0; i < slabCount; i++) {
-    const s0 = i * slab
-    const s1 = i === slabCount - 1 ? lap : (i + 1) * slab
+  const cuts = trackCuts(lap)
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const s0 = cuts[i]
+    const s1 = cuts[i + 1]
     const v0 = s0 / roadTile
     const v1 = s1 / roadTile
     addStrip(roadBatch, s0, s1, -ROAD_HALF, ROAD_HALF, ROAD_H, 0, (ROAD_HALF * 2) / roadTile, v0, v1)
@@ -999,9 +997,9 @@ export function createNeonTrackLayer(
   // Energy film is built after its texture exists; keep it as a separate batch
   // so the wall helper above can stay simple.
   const filmBatch = newBatch()
-  for (let i = 0; i < slabCount; i++) {
-    const s0 = i * slab
-    const s1 = i === slabCount - 1 ? lap : (i + 1) * slab
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const s0 = cuts[i]
+    const s1 = cuts[i + 1]
     addWall(filmBatch, s0, s1, FILM_LAT, 0.2, RAIL_TOP_H - 0.06, s0 / 3.1, s1 / 3.1)
     addWall(filmBatch, s0, s1, -FILM_LAT, 0.2, RAIL_TOP_H - 0.06, s0 / 3.1, s1 / 3.1)
   }

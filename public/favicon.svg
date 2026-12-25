@@ -1,9 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <rect width="16" height="16" rx="2" fill="#151f33"/>
-  <!-- Shuttle -->
-  <path fill="#99ccdf" d="M1 2h4v1h1V1h4v2h1V2h4v4h-1v2h-1v2h-2v4h-1v1H6v-1H5v-4H3V8H2V6H1z"/>
-  <path fill="#fff9df" d="M1 2h3v2h1v3h1v2H4V7H3V5H1zm5-1h4v4H9v4H7V5H6zm6 1h3v3h-2v2h-1v2h-2V7h1V4h1z"/>
-  <path fill="#f78777" d="M4 9h8v2H4z"/>
-  <path fill="#ffdf91" d="M5 11h6v2h-1v1H6v-1H5z"/>
-  <path fill="#fff9df" d="M6 11h2v2H6z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <rect width="16" height="16" rx="3.6" fill="#151f33"/>
+  <!-- Shuttle, the same as in src/assets/activities.svg -->
+  <g transform="translate(1.3 1.3) scale(.84) rotate(20 8 8)">
+    <path fill="#99ccdf" d="M5.6 10.2 2.3 3.2C2.4 1.8 4 1.4 4.8 2.4 5.5 1 7.2.8 8 2c.8-1.2 2.5-1 3.2.4.8-1 2.4-.6 2.5.8l-3.3 7Z"/>
+    <path fill="#fff9df" d="M5.7 10 3.2 3.5c.1-.9 1-1 1.5-.3L6.7 10ZM7.1 10 6 2.7c.5-.9 1.6-.9 2 0L8 10ZM9 10 9.4 2.9c.5-.7 1.5-.5 1.7.3L9.9 10Z"/>
+    <path fill="none" stroke="#fff9df" stroke-width=".7" stroke-linecap="round" d="M4.3 6.3Q8 7.7 11.7 6.3"/>
+    <path fill="#f78777" d="M5.3 9.2Q8 10.2 10.7 9.2L10.3 11.2Q8 12 5.7 11.2Z"/>
+    <path fill="#ffdf91" d="M5.7 11Q8 11.9 10.3 11 10.4 14.8 8 14.9 5.6 14.8 5.7 11Z"/>
+    <path fill="#fff9df" d="M6.5 11.6Q6.5 13.6 7.5 14.1 6.7 14 6.3 12.9Z"/>
+  </g>
 </svg>

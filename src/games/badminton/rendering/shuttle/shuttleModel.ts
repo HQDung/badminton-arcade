@@ -4,7 +4,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh'
 import type { Scene } from '@babylonjs/core/scene'
 import { loadGlb } from '../../../../loadGlb'
-import url from '../../../../assets/court/shuttle.glb?url&no-inline'
+import url from '../../../../assets/court/soft/shuttle.glb?url&no-inline'
 import { materials } from '../../../../assets/court/shuttle.json'
 
 export async function loadShuttleModel(scene: Scene, spin: TransformNode, fallback: AbstractMesh[], onLoaded: () => void) {
