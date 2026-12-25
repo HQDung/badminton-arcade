@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import * as graves from './cemeteryShapes'
 import * as club from './clubShapes'
 import * as items from './itemShapes'
 import { fanPieces, personPieces, type Piece } from './peopleShapes'
@@ -17,9 +18,9 @@ const using = (pattern: RegExp) => sources.filter(({ text }) => pattern.test(tex
 
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
 const boxes: Record<string, number> = {
-  'cemeteryDeepScenery.ts': 46,
+  'cemeteryDeepScenery.ts': 21,
   'cemeteryGhostParts.ts': 52,
-  'cemeteryScenery.ts': 82,
+  'cemeteryScenery.ts': 40,
   'cemeterySpiritParts.ts': 151,
   'city.ts': 112,
   'cityGround.ts': 28,
@@ -42,6 +43,7 @@ const shapes: [string, readonly Piece[]][] = [
   ['person', personPieces({ shirt: '#5c9a92', pants: '#3c4148' })], ['fan', flat(fanPieces({ shirt: '#5c9a92' }))],
   ['bottle', items.bottle(0.07, 0.3, '#eb8533')], ['teapot', items.teapot(0.1)], ['scooter', items.scooter()], ['duck', items.lakeDuck()], ['fish', items.fish('#eb8533')], ['boulder', items.boulder(1, 1, 1, '#6d675e')],
   ['round tree', scenes.roundTree()], ['conifer', scenes.conifer()], ['slender tree', scenes.slenderTree()], ['tuft', scenes.tuft()], ['flower', scenes.flower('#e88bc4')], ['sailboat', scenes.sailboat()],
+  ['grave', graves.grave('#a98246', '#b4bbb0', '#52694a', '#669892', '#cf432d', '#d3a54d', '#a9533a', '#66322a')], ['stupa', graves.stupa(3, '#a9704c', '#52694a', '#949e98', '#e0cda2', '#a9533a', '#d3a54d', '#171c22')], ['altar', graves.altar(1.4, 1, 0.9, '#86663f', '#9d784c', '#d3a54d')], ['shutters', graves.shutters('#e0cda2', '#32726a', '#26534c', 0.8, 1)], ['bronze bell', graves.bronzeBell('#a8894a', '#c9a85e')], ['peeping child', graves.peepingChild('#1a1c24', '#b7c4bf', '#b8433c', '#17222b')],
   ['buoy', scenes.buoy()], ['gull', [...scenes.flyingGull(), ...scenes.gullWings()]], ['butterfly', [...scenes.butterflyBody(), ...scenes.butterflyWings()]], ['lighthouse', scenes.lighthouseTower()],
   ['roof', scenes.hipRoof(5, 4, 1.3, '#b85c48')], ['bicycle', scenes.bicycle('#57a895')], ['orange', scenes.orangeHalf()], ['spool', scenes.spool(0.3, 0.2, '#e5bd61')],
   ['bench', club.slatBench(1.6, 0.5, '#e7b277')], ['railing', club.railing(5, '#403b42')], ['racket', club.racketOnEnd('#28424b')], ['table', club.longTable(3)], ['rod', club.waitingRod()], ['juice cup', club.juiceCup()], ['clog', club.clog('#f98974')],

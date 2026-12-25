@@ -238,3 +238,55 @@ export function roundKind(width: number, height: number, depth: number): 'rod' |
 }
 export const roundBlockData = (kind: 'rod' | 'drum', width: number, height: number, depth: number) =>
   kind === 'rod' ? rodData(width, height, depth) : drumData(width, height, depth)
+
+type Spot = readonly [number, number]
+// Outlines for `cutData`, all counter-clockwise round the middle.
+export const roundedRect = (w: number, h: number, r: number, turns = 3): Spot[] => {
+  const k = Math.min(r, w / 2, h / 2)
+  return [[1, 1], [-1, 1], [-1, -1], [1, -1]].flatMap(([x, y], q) => Array.from({ length: turns + 1 }, (_, i): Spot => {
+    const a = (q + i / turns) * Math.PI / 2
+    return [x * (w / 2 - k) + Math.cos(a) * k, y * (h / 2 - k) + Math.sin(a) * k]
+  }))
+}
+// A tablet standing on its lower edge, its head a half round `rise` high.
+export const tablet = (w: number, h: number, rise = w / 2, turns = 10): Spot[] => [
+  [-w / 2, 0], [w / 2, 0], ...Array.from({ length: turns + 1 }, (_, i): Spot => { const a = i / turns * Math.PI; return [Math.cos(a) * w / 2, h - rise + Math.sin(a) * rise] }),
+]
+// A stone worn round, no two alike.
+export const flagstone = (w: number, d: number, seed: number, turns = 11): Spot[] => Array.from({ length: turns }, (_, i): Spot => {
+  const a = i / turns * Math.PI * 2, [c, s] = [Math.cos(a), Math.sin(a)], k = 1 + 0.07 * Math.sin(a * 2 + seed) + 0.05 * Math.sin(a * 3 + seed * 1.7)
+  return [Math.sign(c) * Math.abs(c) ** 0.62 * w / 2 * k, Math.sign(s) * Math.abs(s) ** 0.62 * d / 2 * k]
+})
+// A sheet cut to an outline in x and y, its front rim worn round. The middle of the outline must see all of it.
+export function cutData(outline: readonly Spot[], thick: number, rim = Math.min(0.03, thick * 0.4), back = false): Shape {
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [], n = outline.length
+  const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]), [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
+  const out = outline.map((_, i): Spot => {
+    // Skip points that lie on top of each other.
+    let a = 1, b = 1
+    while (a < n && Math.hypot(outline[i][0] - outline[(i - a + n) % n][0], outline[i][1] - outline[(i - a + n) % n][1]) < 1e-6) a++
+    while (b < n && Math.hypot(outline[i][0] - outline[(i + b) % n][0], outline[i][1] - outline[(i + b) % n][1]) < 1e-6) b++
+    const [p, q, r] = [outline[(i - a + n) % n], outline[i], outline[(i + b) % n]], u = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, v = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1
+    const [x, y] = [(q[1] - p[1]) / u + (r[1] - q[1]) / v, -(q[0] - p[0]) / u - (r[0] - q[0]) / v], long = Math.hypot(x, y) || 1
+    return [x / long, y / long]
+  })
+  const row = (inset: number, z: number, lean: number) => {
+    const start = positions.length / 3, flat = Math.sqrt(1 - lean * lean)
+    outline.forEach(([x, y], i) => { positions.push(x - out[i][0] * inset, y - out[i][1] * inset, z); normals.push(out[i][0] * flat, out[i][1] * flat, lean); uvs.push(0, 0) })
+    return start
+  }
+  const join = (low: number, high: number) => { for (let i = 0; i < n; i++) { const j = (i + 1) % n; indices.push(low + i, high + j, low + j, low + i, high + i, high + j) } }
+  const lid = (z: number, inset: number, way: 1 | -1) => {
+    const start = row(inset, z, way), middle = positions.length / 3
+    positions.push(cx, cy, z); normals.push(0, 0, way); uvs.push(0, 0)
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; indices.push(middle, start + (way > 0 ? j : i), start + (way > 0 ? i : j)) }
+  }
+  const h = thick / 2, side = row(0, h - rim, 0.35)
+  if (back) join(row(rim, -h, -0.8), row(0, rim - h, -0.35)), join(positions.length / 3 - n, side)
+  else join(row(0, -h, 0), side)
+  join(side, row(rim, h, 0.8)); lid(h, rim, 1)
+  if (back) lid(-h, rim, -1)
+  return { positions, normals, uvs, indices }
+}
+// The same sheet lying down: its middle at y = 0, its rounded rim on top.
+export const slabData = (outline: readonly Spot[], thick: number, rim?: number): Shape => placed(cutData(outline, thick, rim), 0, 0, 0, [-Math.PI / 2, 0, 0])

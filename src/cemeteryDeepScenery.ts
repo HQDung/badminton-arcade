@@ -2,7 +2,7 @@
 // kapok, the stupa garden, the moon gate, the things left in and round each
 // place, and the litter on the grass. Drawn with the island's own pens.
 import { cemeteryColors as C, silks } from './cemeteryColors'
-import { blossom, censer, crow, drum as drumPieces, guardian, jar as jarPieces, lotus, mushroom, pad, paperHorse, rootedTrunk, stoneLamp, tortoise, upturnedHull } from './cemeteryShapes'
+import { altar, blossom, censer, coin, columnFoot, crow, drum as drumPieces, guardian, flagstone, jar as jarPieces, lotus, lotusBud, mushroom, pad, panel, paperHorse, rootedTrunk, roundedRect, slab, stoneLamp, stupa, tablet, tortoise, upturnedHull } from './cemeteryShapes'
 import { bar as limb, boulder, bucket, pebble, spun } from './itemShapes'
 import type { Piece } from './peopleShapes'
 import type { Ring } from './roundShapes'
@@ -80,12 +80,11 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     const p = pen(cemeteryGateX + q * 4, cemeteryDeep.z1)
     p.block(C.stone, 0, 0.22, 0, 1.2, 0.44, 1.2)
     p.block(C.wall, 0, 1.9, 0, 0.8, 3, 0.8)
-    for (const z of [-0.41, 0.41]) p.block(C.red, 0, 1.9, z, 0.42, 2.2, 0.03, flat)
-    p.block(C.trim, 0, 3.46, 0, 1.12, 0.18, 1.12, { soft: 0.03 })
+    p.put([0, Math.PI].map((yaw) => panel(C.red, roundedRect(0.44, 2.2, 0.1), 0, 1.9, yaw ? -0.41 : 0.41, 0.05, [0, yaw, 0])))
+    p.put([slab(C.trim, roundedRect(0.96, 0.96, 0.1), 0, 3.4, 0, 0.1), slab(C.trim, roundedRect(1.14, 1.14, 0.14), 0, 3.5, 0, 0.11)])
     p.block(C.wall2, 0, 3.78, 0, 0.6, 0.46, 0.6)
-    p.block(C.trim, 0, 4.06, 0, 0.86, 0.14, 0.86, { soft: 0.03 })
-    p.post(C.stone2, 0, 4.12, 0, 0.3, 0.16, 0.3, 8)
-    p.post(C.stone2, 0, 4.42, 0, 0, 0.3, 0.62, 8)
+    p.put([slab(C.trim, roundedRect(0.86, 0.86, 0.12), 0, 4.06, 0, 0.14)])
+    p.put(lotusBud(C.stone2, 0.3, 0.9), 0, 4.12, 0)
     lantern(p, silks[0], -q * 0.75, 2.7, 0.3, 0.9)
   }
 
@@ -97,7 +96,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
       for (let i = 0; i < n; i++) {
         const a = ((i + ring * 0.4) / n) * Math.PI * 2
         pen(at.burner.x + Math.cos(a) * ring * 1.02, at.burner.z + Math.sin(a) * ring * 1.02, -a + Math.PI / 2, 1, 0.03)
-          .block((i + ring) % 3 ? '#8b9d95' : C.stone2, 0, 0.03, 0, 0.86, 0.1, 0.94, { soft: 0.02 })
+          .put([slab((i + ring) % 3 ? '#8b9d95' : C.stone2, roundedRect(0.86, 0.94, 0.14), 0, 0.03, 0, 0.1)])
       }
     }
     p.post(C.stone, 0, 0, 0, 0.8, 0.95, 0.3, 8)
@@ -118,24 +117,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
   at.stupas.forEach(({ x, z }, k) => {
     const p = pen(x, z, k * 0.35, 1 - (k % 3) * 0.1)
     const brick = ['#a9704c', '#98806a', '#8d6650'][k % 3]
-    p.block(C.moss, 0, 0.08, 0, 2.2, 0.16, 2.2, { soft: 0.05 })
-    p.block(C.stone, 0, 0.28, 0, 1.8, 0.26, 1.8)
-    const tiers = 3 + (k & 1)
-    let y = 0.4
-    for (let i = 0; i < tiers; i++) {
-      const w = 1.3 - i * 0.24
-      const high = 0.8 - i * 0.08
-      p.block(brick, 0, y + high / 2, 0, w, high, w, { soft: 0.04 })
-      for (const q of [-1, 1]) {
-        p.block('#171c22', 0, y + high / 2, q * (w / 2 + 0.005), w * 0.36, high * 0.62, 0.03, flat)
-        p.block('#171c22', q * (w / 2 + 0.005), y + high / 2, 0, 0.03, high * 0.62, w * 0.36, flat)
-      }
-      p.block(C.trim, 0, y + high + 0.03, 0, w + 0.3, 0.1, w + 0.3, { soft: 0.02 })
-      p.post(C.tile, 0, y + high + 0.08, 0, w * 0.5, (w + 0.34) * 0.7, 0.18, 4)
-      for (const e of [-1, 1]) for (const q of [-1, 1]) p.bar(C.ridge, [e * (w + 0.34) * 0.49, y + high + 0.1, q * (w + 0.34) * 0.49], [e * w * 0.35, y + high + 0.27, q * w * 0.35], 0.06)
-      y += high + 0.24
-    }
-    p.put([spun(C.stone2, [[0, 0], [0.24, 0], [0.2, 0.08], [0.12, 0.13], [0.15, 0.2], [0, 0.2]], 0, y - 0.02, 0, 14), spun(C.gold, [[0, 0], [0.11, 0], [0.16, 0.09], [0.12, 0.2], [0.05, 0.27], [0.06, 0.33], [0.02, 0.44], [0, 0.56]], 0, y + 0.17, 0, 14)])
+    p.put(stupa(3 + (k & 1), brick, C.moss, C.stone, C.trim, C.tile, C.gold, '#171c22'))
     p.put(censer('#7a9a93'), 0, 0.15, 1.15, 0, 0.8)
     if (k % 2 === 0) incense(p, 0, 0.4, 1.15)
     candle(p, 0.42, 0.18, 1.1)
@@ -144,26 +126,24 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
   // Inside the pavilion: an altar, hangings, and the paper things for burning.
   {
     const p = pen(pavilion.x, pavilion.z)
-    p.block(C.red, 0, 0.66, -2.5, 2.5, 0.14, 0.85, { soft: 0.03 })
-    for (const x of [-1.1, 1.1]) for (const z of [-2.8, -2.2]) p.block(pillar, x, 0.36, z, 0.13, 0.58, 0.13, flat)
-    p.block(C.gold, 0, 0.5, -2.07, 2.3, 0.18, 0.04, flat)
+    p.put(altar(2.4, 0.76, 0.85, pillar, C.gold, C.red), 0, 0, -2.5)
     p.put(censer('#7a9a93'), 0, 0.73, -2.4, 0, 0.85)
     incense(p, 0, 0.98, -2.4)
     for (const q of [-1, 1]) {
       candle(p, q * 0.95, 0.73, -2.4, 0.34)
       for (const [dx, y] of [[0, 0.82], [0.17, 0.82], [0.08, 0.96]] as const) p.put([pebble('#d98a2b', 0, 0, 0, 0.165, 0.155, 0.165, undefined, 9), limb('#5d7a3c', [[0, 0.07, 0, 0.008], [0.01, 0.1, 0, 0.006]], { sides: 4 })], q * 0.5 + dx - 0.08, y, -2.4)
       // Long red scrolls either side of the dark doorway.
-      p.block(C.red, q * 1.15, 1.6, -3.04, 0.36, 2, 0.04, flat)
-      for (let i = 0; i < 5; i++) p.block(C.gold, q * 1.15, 0.85 + i * 0.37, -3.01, 0.17, 0.2, 0.02, flat)
+      p.put([panel(C.red, roundedRect(0.36, 2, 0.04, 2), 0, 1.6, 0, 0.04), ...[0, 1, 2, 3, 4].map((i) => panel(C.gold, coin(0.095, 10), 0, 0.86 + i * 0.37, 0.025, 0.02)), ...[0.58, 2.62].map((y) => limb(C.wood, [[-0.24, y, 0.02, 0.035], [0.24, y, 0.02, 0.035]], { sides: 8 }))], q * 1.24, 0, -3.04)
       lantern(p, silks[1], q * 2.3, 2.35, 0.1, 1)
       // Balusters between the outer pillars.
       p.bar(pillar, [q * 1.35, 0.72, -0.2], [q * 3.25, 0.72, -0.2], 0.1)
       for (let i = 0; i < 5; i++) p.put([spun(pillar, [[0, 0], [0.045, 0], [0.03, 0.08], [0.05, 0.22], [0.028, 0.38], [0.045, 0.56], [0, 0.56]], 0, 0, 0, 9)], q * (1.6 + i * 0.35), 0.13, -0.2)
-      // Steps and corner stones.
-      p.block(C.stone2, q * 3.55, 0.2, 0.95, 0.4, 0.4, 0.4)
+      // Corner stones.
+      p.put([columnFoot(C.stone2, 0.26, 0.3)], q * 3.5, 0.08, 0.92)
+      p.put(lotusBud(C.stone2, 0.17, 0.36), q * 3.5, 0.36, 0.92)
     }
     p.block(C.wood, 0, 2.62, 0, 2.3, 0.5, 0.08, { soft: 0.02 })
-    for (const x of [-0.62, 0, 0.62]) p.block(C.gold, x, 2.62, 0.05, 0.34, 0.32, 0.03, flat)
+    p.put([-0.62, 0, 0.62].map((x) => panel(C.gold, coin(0.16), x, 2.62, 0.05, 0.04)))
     // Stacks of joss paper left against the wall.
     for (let i = 0; i < 9; i++) p.block(i % 3 ? '#d9b04a' : C.red, 2.9 + (i % 3) * 0.02, 0.16 + (i % 5) * 0.1, -1.4 - Math.floor(i / 5) * 0.5, 0.42, 0.09, 0.32, flat)
 
@@ -190,9 +170,8 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     const s = pen(at.stele.x, at.stele.z, 0.3)
     s.put(tortoise(C.stone, C.stone2, C.iron))
     s.block(C.moss, 0, 0.7, 0, 1.12, 0.1, 0.4, { soft: 0.04 })
-    s.block(C.stone2, 0, 1.75, 0, 1.05, 2.1, 0.28, { soft: 0.08 })
-    s.put([limb(C.stone, [[-0.56, 2.84, 0, 0.13, 0.2], [0, 2.92, 0, 0.2, 0.21], [0.56, 2.84, 0, 0.13, 0.2]], { sides: 12 })])
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 6; r++) s.block('#66726c', -0.33 + c * 0.22, 2.45 - r * 0.25, 0.15, 0.1, 0.13, 0.02, flat)
+    s.put([panel(C.stone, tablet(1.2, 2.5, 0.5), 0, 0.72, -0.02, 0.24, undefined, 0.07), panel(C.stone2, tablet(0.94, 2.2, 0.38), 0, 0.84, 0.1, 0.1), panel(C.gold, coin(0.15), 0, 2.72, 0.16, 0.04)])
+    s.put(Array.from({ length: 20 }, (_, i) => panel('#66726c', roundedRect(0.1, 0.09 + (i * 7 % 3) * 0.025, 0.035, 2), -0.3 + i % 4 * 0.2, 2.35 - Math.floor(i / 4) * 0.28, 0.155, 0.02)))
     banner(bell.x - 2.5, bell.z + 1.9, C.red, -1)
     banner(bell.x + 2.5, bell.z + 1.9, '#c9762f', 1)
     stoneLantern(bell.x - 1.9, bell.z + 2.9)
@@ -215,18 +194,14 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
       p.block(C.wall2, q * reach, 1.75, 0, 0.6, 3.5, 0.62)
       p.put([spun(C.stone2, [[0, 0], [0.2, 0], [0.13, 0.05], [0.22, 0.18], [0.17, 0.34], [0.04, 0.44], [0, 0.46]])], q * reach, 3.5, 0)
       // A lattice window in each wing.
-      p.block('#171c22', q * 3.4, 1.7, 0, 1.1, 1.1, 0.4, flat)
-      for (let i = 0; i < 4; i++) {
-        p.block(C.door, q * 3.4 - 0.42 + i * 0.28, 1.7, 0, 0.07, 1.1, 0.46, flat)
-        p.block(C.door, q * 3.4, 1.28 + i * 0.28, 0, 1.1, 0.07, 0.44, flat)
-      }
+      p.put([0, Math.PI].flatMap((yaw) => { const z = yaw ? -1 : 1; return [panel(C.trim, coin(0.72, 28), 0, 0, z * 0.17, 0.07, [0, yaw, 0]), panel('#171c22', coin(0.6, 28), 0, 0, z * 0.2, 0.03, [0, yaw, 0]),
+        ...[-0.4, -0.2, 0, 0.2, 0.4].flatMap((k) => { const r = Math.sqrt(0.36 - k * k); return [limb(C.door, [[k, -r, z * 0.23, 0.028], [k, r, z * 0.23, 0.028]], { sides: 6, ends: 0 }), limb(C.door, [[-r, k, z * 0.23, 0.028], [r, k, z * 0.23, 0.028]], { sides: 6, ends: 0 })] })] }), q * 3.4, 1.7, 0)
       lantern(p, silks[2], q * 2.1, 2.45, 0.42, 0.8)
     }
     const arc = (r: number, from: number, to: number, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const a = from + (i / n) * (to - from); return [Math.cos(a) * r, mid + Math.sin(a) * r] as const })
     p.put([{ hex: C.wall, shape: sheetData((u, v) => { const a = Math.PI * (1 - u), [x, y] = [Math.cos(a) * half, mid + Math.sin(a) * half]; return [x, y + (high - y) * v, 0] }, 32, 1, 0.36) }])
     p.band(C.trim, arc(half, -0.9, Math.PI + 0.9), 0, 0.2, 0.5)
-    for (const e of [-1, 1]) p.block(C.tile, 0, high + 0.12, e * 0.2, reach * 2, 0.12, 0.5, { rx: e * 0.45, soft: 0.02 })
-    p.block(C.ridge, 0, high + 0.27, 0, reach * 2, 0.14, 0.16, { soft: 0.03 })
+    p.put([{ hex: C.tile, shape: sheetData((u, v) => { const a = (v - 0.5) * 2.5; return [(u - 0.5) * reach * 2, high - 0.04 + Math.cos(a) * 0.26, Math.sin(a) * 0.4] }, 2, 12, 0.06) }, limb(C.ridge, [[-reach, high + 0.27, 0, 0.09], [reach, high + 0.27, 0, 0.09]], { sides: 9 })])
   }
 
   // The kapok: bare grey limbs, red blossom, and petals all round its foot.
@@ -271,9 +246,9 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     const [mx, mz] = [ferry.x, ferry.z - 3.8]
     for (let i = 0; i < 13; i++) {
       const x = mx - 6 + i
-      if (Math.abs(x - ferry.x) > 1.4) pen(x, mz + 2.35, rnd() * 0.2).block(i & 1 ? C.stone : C.stone2, 0, 0.12, 0, 0.95, 0.26, 0.42)
+      if (Math.abs(x - ferry.x) > 1.4) pen(x, mz + 2.35, rnd() * 0.2).put([limb(i & 1 ? C.stone : C.stone2, [[-0.45, 0.1, 0, 0.18, 0.12], [0, 0.12, 0, 0.22, 0.15], [0.45, 0.1, 0, 0.18, 0.12]], { sides: 9, square: 3, ends: 0.5 })])
     }
-    for (const q of [-1, 1]) for (let i = 0; i < 5; i++) pen(mx + q * 6.05, mz - 2 + i, rnd() * 0.2).block(i & 1 ? C.stone : C.stone2, 0, 0.12, 0, 0.42, 0.26, 0.95)
+    for (const q of [-1, 1]) for (let i = 0; i < 5; i++) pen(mx + q * 6.05, mz - 2 + i, rnd() * 0.2).put([limb(i & 1 ? C.stone : C.stone2, [[0, 0.1, -0.45, 0.18, 0.12], [0, 0.12, 0, 0.22, 0.15], [0, 0.1, 0.45, 0.18, 0.12]], { sides: 9, square: 3, ends: 0.5 })])
     for (let i = 0; i < 26; i++) {
       const x = mx - 5.5 + rnd() * 11
       const z = mz - 1.9 + rnd() * 3.6
@@ -329,7 +304,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + 0.2
       const q = 1.9 + rnd() * 0.5
-      pen(well.x + Math.cos(a) * q, well.z + Math.sin(a) * q, rnd() * 6, 1, 0.02).block(i % 3 ? C.stone : C.moss, 0, 0.03, 0, 0.7, 0.1, 0.55, { soft: 0.03 })
+      pen(well.x + Math.cos(a) * q, well.z + Math.sin(a) * q, rnd() * 6, 1, 0.02).put([slab(i % 3 ? C.stone : C.moss, flagstone(0.72, 0.56, i * 2.3), 0, 0.03, 0, 0.1)])
     }
     stoneLantern(well.x + 2.7, well.z + 2.2, 0.95)
     const t = pen(at.deadTree.x, at.deadTree.z)
@@ -367,11 +342,11 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     incense(p, 0, 0.44, 0.95)
     for (const q of [-1, 1]) {
       candle(p, q * 0.36, 0.44, 0.92)
-      p.block(C.red, q * 0.72, 1.3, 0.57, 0.24, 1.1, 0.03, flat)
+      p.put([panel(C.red, roundedRect(0.24, 1.1, 0.07), q * 0.72, 1.3, 0.57, 0.04)])
       lantern(p, silks[2], q * 1.15, 1.6, 0.95, 0.75)
       stoneLantern(at.shrine.x + q * 1.9, at.shrine.z + 2, 0.85)
     }
-    for (let i = 0; i < 7; i++) pen(ferry.x + 3 + i * 1.25, ferry.z + 1.6 + i * 0.75, rnd(), 1, 0.03).block(C.stone, 0, 0.02, 0, 0.75, 0.08, 0.6, { soft: 0.03 })
+    for (let i = 0; i < 7; i++) pen(ferry.x + 3 + i * 1.25, ferry.z + 1.6 + i * 0.75, rnd(), 1, 0.03).put([slab(C.stone, flagstone(0.78, 0.6, i * 1.3), 0, 0.02, 0, 0.08)])
   }
 
   // Old earth mounds nobody tends, each with a leaning board and a bowl.
@@ -379,8 +354,7 @@ export function dressDeepYard<P extends Pen>({ pen, roof, arch, lantern, rnd }: 
     const p = pen(x, z, k * 0.9 - 1, 0.9 + (k % 3) * 0.12)
     p.put([spun('#5c5140', [[1.2, 0], [1.05, 0.16], [0.75, 0.32], [0, 0.34]], 0, 0, 0, 22), spun(C.moss, [[0.84, 0.24], [0.72, 0.38], [0.46, 0.54], [0.2, 0.62], [0, 0.64]], 0, 0, 0, 20)])
     for (let i = 0; i < 6; i++) p.leaf(i & 1 ? C.leaf2 : C.leaf3, Math.cos(i * 2.4) * 0.5, 0.42, Math.sin(i * 2.4) * 0.5, i * 1.3, 0.4, 0.1, 0.55, 0.3)
-    p.block('#6d5540', 0, 0.62, 1.12, 0.36, 1.25, 0.08, { rz: k & 1 ? 0.14 : -0.1, soft: 0.02 })
-    for (let i = 0; i < 3; i++) p.block('#2b2620', (k & 1 ? -0.03 : 0.02) * i, 0.5 + i * 0.22, 1.17, 0.13, 0.13, 0.02, flat)
+    p.put([panel('#6d5540', tablet(0.38, 1.28), 0, 0, 1.12, 0.08, [0, 0, k & 1 ? 0.14 : -0.1]), ...[0, 1, 2].map((i) => panel('#2b2620', roundedRect(0.13, 0.11, 0.04, 2), (k & 1 ? -0.03 : 0.02) * i - (k & 1 ? 0.06 : -0.04), 0.5 + i * 0.22, 1.17, 0.02))])
     p.put([spun(C.stone2, [[0, 0], [0.07, 0], [0.08, 0.03], [0.14, 0.12], [0.13, 0.13], [0.07, 0.06], [0, 0.05]], 0, 0, 0, 14)], 0.4, 0.03, 1.3)
     if (k % 2 === 0) incense(p, 0.05, 0.02, 1.45, 2)
   })

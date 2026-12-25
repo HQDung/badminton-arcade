@@ -120,7 +120,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
     const tongue = hang('tongue', head, headAt)
     const disguise = hang('disguise', root, origin)
 
-    // Block stand-in, one mesh per group and colour, shown only if the model does not arrive.
+    // Rounded stand-in, one mesh per group and colour, shown only if the model does not arrive.
     const stand: Mesh[] = []
     const labels = new Set(model.parts.map((part) => `${part[0]} ${part[1]}`))
     for (const label of labels) {
@@ -129,7 +129,7 @@ export function makeCemeteryStage(scene: Scene, geometry: ReturnType<typeof make
       const indices: number[] = []
       for (const [group, colour, x, y, z, w, h, d] of model.parts) {
         if (`${group} ${colour}` !== label) continue
-        const data = softBoxData([x, y, z, w, h, d])
+        const data = softBoxData([x, y, z, w, h, d], undefined, 0.034, 2.5)
         const base = positions.length / 3
         for (const value of data.positions) positions.push(value)
         for (const value of data.normals) normals.push(value)

@@ -175,3 +175,11 @@ A new tail, trunk, wheel or other loose part is checked where the game puts it, 
 - Draw icons as curves on a small grid (`src/assets/activities.svg`): 3 to 5 flat colours, round line ends, no `crispEdges`, no `image-rendering: pixelated`, `imageSmoothingEnabled` left on.
 - City map items come from `scripts/map-items`: matt materials, true shapes, everything inside the round base. Retake all of them together so the light matches.
 - Small art inside a component (islets, palms) is one `<g>` drawn once and moved with `transform`.
+
+### Buildings, walls and paving
+
+- `cutData(outline, thick)` in `src/roundShapes.ts` cuts a sheet to any outline with a worn rim; `roundedRect`, `tablet` and `flagstone` are its outlines, `slabData` lays it on the ground. Use them for boards, headstones, doors, windows, steps and paving.
+- A path is made of worn stones laid along its line, never of squares set side by side. A lawn is one surface whose colours run into each other, never tiles.
+- A column has a turned foot and head; a wall has a cap; a window has a frame, a sill and shutters or bars; a door has raised panels and a ring.
+- Straight walls, planks and stacks of paper may stay straight: that is their true shape. Their edges are still rounded.
+- To check a place quickly, draw it alone on a page of its own and look from six near angles; it takes seconds and shows what the game's camera hides.

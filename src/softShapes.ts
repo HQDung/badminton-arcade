@@ -14,9 +14,8 @@ export function bendRound(shapes: readonly SoftBox[], kind: Bend['kind'], round 
   return { centre: [x, y, z], half: [w / 2, h / 2, d / 2], kind, round }
 }
 
-/** One box with rounded edges, its corners already in place. Neighbouring faces share corners. */
-export function softBoxData([x, y, z, width, height, depth]: SoftBox, bend?: Bend, step = 0.034) {
-  const edge = 4.5
+/** One box with rounded edges, its corners already in place. Neighbouring faces share corners. `edge` 2 makes it a ball, 4.5 leaves it a box. */
+export function softBoxData([x, y, z, width, height, depth]: SoftBox, bend?: Bend, step = 0.034, edge = 4.5) {
   const half = [width / 2, height / 2, depth / 2]
   // A speck keeps its plain shape; it only follows the bend.
   const plain = Math.max(...half) < 0.03

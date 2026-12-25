@@ -7,6 +7,9 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData'
 import type { Scene } from '@babylonjs/core/scene'
 import { softBoxData } from './softShapes'
 import { loadCemeteryModel } from './cemeteryModels'
+import { bronzeBell, groveLamp, lotus, peepingChild, stoneLamp } from './cemeteryShapes'
+import { bar as tube, pebble as egg, spun as turned } from './itemShapes'
+import type { Piece } from './peopleShapes'
 import { spiritGroups, spiritModels, type SpiritGroup } from './cemeterySpiritParts'
 import { spiritCast, spiritIds, type SpiritId, type SpiritVisit } from './cemeterySpirits'
 import { moveSpirit, type SpiritRig } from './cemeterySpiritStage.hot'
@@ -27,12 +30,13 @@ export function makeSpiritStage(scene: Scene, geometry: ReturnType<typeof makeGe
     made.position.set(x, y, z)
     return made
   }
-  const boxes = (name: string, list: readonly Box[], hex: string, glow: number, parent: TransformNode) => {
+  // Rounded parts for the stand-ins.
+  const lumps = (name: string, list: readonly Box[], hex: string, glow: number, parent: TransformNode) => {
     const positions: number[] = []
     const normals: number[] = []
     const indices: number[] = []
     for (const [x, y, z, w, h, d] of list) {
-      const data = softBoxData([x, y, z, w, h, d])
+      const data = softBoxData([x, y, z, w, h, d], undefined, 0.034, 2.5)
       const base = positions.length / 3
       for (const value of data.positions) positions.push(value)
       for (const value of data.normals) normals.push(value)
@@ -50,30 +54,47 @@ export function makeSpiritStage(scene: Scene, geometry: ReturnType<typeof makeGe
     return mesh
   }
 
+  // Real shapes, one mesh for each colour.
+  const put = (name: string, pieces: readonly Piece[], glow: number, parent: TransformNode, x = 0, y = 0, z = 0, size = 1) => [...new Set(pieces.map(({ hex }) => hex))].map((hex) => {
+    const data = new VertexData(), positions: number[] = [], normals: number[] = [], indices: number[] = []
+    for (const { shape } of pieces.filter((piece) => piece.hex === hex)) {
+      const base = positions.length / 3
+      for (const value of shape.positions) positions.push(value * size)
+      for (const value of shape.normals) normals.push(value)
+      for (const value of shape.indices) indices.push(base + value)
+    }
+    data.positions = positions; data.normals = normals; data.indices = indices
+    const mesh = new Mesh(`${name} ${hex}`, scene)
+    data.applyToMesh(mesh)
+    mesh.material = geometry.paint(`spirit ${hex} ${glow}`, hex, glow)
+    mesh.parent = parent
+    mesh.position.set(x, y, z)
+    mesh.isPickable = false
+    return mesh
+  })
+
   // What stands or drifts at their places while they are away.
   const thing = (name: string, at: Point, y = 0) => node(`spirit ${name}`, null, at.x, y, at.z)
   const float = thing('ferry lamp', cemeteryFerryLamp)
-  boxes('float lotus', [[0, 0.1, 0, 0.55, 0.08, 0.55]], '#d4604c', 0.4, float)
-  boxes('float flame', [[0, 0.26, 0, 0.3, 0.24, 0.3]], '#ffd9a0', 1, float)
+  put('float lotus', lotus('#d4604c', '#e98a6c', '#d3a54d'), 0.4, float, 0, 0.06, 0, 1.1)
+  put('float flame', [turned('#ffd9a0', [[0, 0.16], [0.07, 0.19], [0.1, 0.26], [0.06, 0.36], [0.02, 0.44], [0, 0.47]])], 1, float)
   const bell = thing('bell', cemeterySpots.bell, 3.05)
-  boxes('bell body', [[0, -0.75, 0, 0.9, 0.95, 0.9], [0, -0.22, 0, 0.6, 0.14, 0.6], [0, -1.26, 0, 1.08, 0.12, 1.08]], '#a8894a', 0.25, bell)
-  boxes('bell hanger', [[0, -0.08, 0, 0.14, 0.2, 0.14]], '#4a3426', 0.1, bell)
+  put('bell body', bronzeBell('#a8894a', '#c9a85e'), 0.25, bell)
+  put('bell hanger', [tube('#4a3426', [[0, 0.02, 0, 0.05], [0, -0.16, 0, 0.05]], { sides: 8 })], 0.1, bell)
   const flames = cemeteryGroveLamps.map((at, i) => {
     const lamp = thing(`grove lamp ${i}`, at)
-    boxes(`grove post ${i}`, [[0, 0.6, 0, 0.1, 1.2, 0.1], [0, 1.66, 0, 0.44, 0.08, 0.44]], '#2a3138', 0.1, lamp)
-    boxes(`grove glass ${i}`, [[0, 1.4, 0, 0.3, 0.42, 0.3]], '#31383d', 0.2, lamp)
-    return boxes(`grove flame ${i}`, [[0, 1.4, 0, 0.34, 0.44, 0.34]], '#ffa04a', 1, lamp)
+    put(`grove post ${i}`, groveLamp('#2a3138'), 0.1, lamp)
+    return put(`grove flame ${i}`, [egg('#ffa04a', 0, 1.4, 0, 0.27, 0.42, 0.27)], 1, lamp)[0]
   })
   const graveLamp = thing('grave lamp', cemeteryGraveLamp)
-  boxes('grave lamp stone', [[0, 0.12, 0, 0.6, 0.24, 0.6], [0, 0.5, 0, 0.24, 0.56, 0.24], [0, 0.82, 0, 0.5, 0.1, 0.5], [0, 1.3, 0, 0.62, 0.12, 0.62], [0, 1.42, 0, 0.3, 0.14, 0.3], ...[-1, 1].flatMap((a) => [-1, 1].map((b): Box => [a * 0.18, 1.05, b * 0.18, 0.07, 0.38, 0.07]))], '#8d9791', 0.12, graveLamp)
-  const graveFlame = boxes('grave lamp flame', [[0, 1.02, 0, 0.24, 0.3, 0.24]], '#ffb558', 1, graveLamp)
+  const lampStone = stoneLamp('#7f8a83', '#949e98', '#ffb558')
+  put('grave lamp stone', lampStone.stone, 0.12, graveLamp, 0, 0, 0, 0.92)
+  const graveFlame = put('grave lamp flame', lampStone.glow, 1, graveLamp, 0, 0, 0, 0.92)[0]
   // The child peeping out from behind its headstone.
   const peep = thing('peep', cemeteryChild)
-  boxes('peep hair', [[0, 0.96, -0.03, 0.5, 0.14, 0.44], [0, 0.8, -0.19, 0.48, 0.34, 0.08], [-0.24, 1.08, 0, 0.18, 0.18, 0.18], [0.24, 1.08, 0, 0.18, 0.18, 0.18]], '#1a1c24', 0.2, peep)
-  boxes('peep skin', [[0, 0.76, 0, 0.46, 0.4, 0.4], [-0.12, 0.76, 0.24, 0.12, 0.2, 0.1], [0.12, 0.76, 0.24, 0.12, 0.2, 0.1]], '#b7c4bf', 0.3, peep)
-  boxes('peep dress', [[0, 0.32, 0, 0.42, 0.44, 0.32]], '#b8433c', 0.35, peep)
+  put('peep', peepingChild('#1a1c24', '#b7c4bf', '#b8433c', '#17222b'), 0.32, peep)
   const swarm = thing('swarm', cemeterySpots.fireflies)
-  boxes('swarm motes', Array.from({ length: 22 }, (_, i): Box => [
+  lumps('swarm motes', Array.from({ length: 22 }, (_, i): Box => [
     Math.sin(i * 2.4) * (0.2 + (i % 5) * 0.13), 0.7 + (i % 7) * 0.17, Math.cos(i * 3.1) * (0.2 + (i % 4) * 0.15), 0.07, 0.07, 0.07,
   ]), '#e6ff8c', 1, swarm)
   const show = (what: TransformNode, on: boolean) => { if (what.isEnabled() !== on) what.setEnabled(on) }
@@ -98,7 +119,7 @@ export function makeSpiritStage(scene: Scene, geometry: ReturnType<typeof makeGe
     }
     const stand = [...new Set(model.parts.map((part) => `${part[0]} ${part[1]}`))].map((label) => {
       const list = model.parts.filter((part) => `${part[0]} ${part[1]}` === label).map((p): Box => [p[2], p[3], p[4], p[5], p[6], p[7]])
-      const mesh = boxes(`spirit ${id} stand ${label}`, list, '#ffffff', 0, holders[label.split(' ')[0] as SpiritGroup])
+      const mesh = lumps(`spirit ${id} stand ${label}`, list, '#ffffff', 0, holders[label.split(' ')[0] as SpiritGroup])
       mesh.material = paint(label)
       // Shown only if the model does not arrive.
       mesh.setEnabled(false)
