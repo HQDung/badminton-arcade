@@ -163,6 +163,7 @@ export function FishingControlsActions({
   onSelectStage,
   onOpenEndlessPrep,
   onGoHome,
+  showHomeInPause,
   stars,
   nextStage,
   nextIndex,
@@ -204,6 +205,7 @@ export function FishingControlsActions({
   onSelectStage: (stage: number, showMenu?: boolean) => void
   onOpenEndlessPrep: () => void
   onGoHome: () => void
+  showHomeInPause?: boolean
   stars: number
   nextStage: boolean
   nextIndex: number
@@ -259,7 +261,14 @@ export function FishingControlsActions({
         </>
       ) : resting ? <>
         <button className="primary" onClick={onTogglePause}>{copy.buttons.continue}</button>
-        <button className="view-button" onClick={() => onSelectStage(run.stage)}>{copy.buttons.restart}</button>
+        {showHomeInPause ? (
+          <div className="result-actions">
+            <button className="view-button" onClick={() => onSelectStage(run.stage)}>{copy.buttons.restart}</button>
+            <button className="view-button" onClick={onGoHome}>{copy.buttons.home}</button>
+          </div>
+        ) : (
+          <button className="view-button" onClick={() => onSelectStage(run.stage)}>{copy.buttons.restart}</button>
+        )}
       </> : endlessEnded && endlessState ? (
         <>
           <button ref={retryButton} className="primary" onClick={onRetryEndless}>{te.retry}</button>
