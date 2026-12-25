@@ -57,12 +57,14 @@ out  = pow(tone, 1 / 2.2)
 | Building parts, kerbs, slabs | `geometry.box`, which eases its edges; `geometry.prop` picks a rod or a drum when it fits | `src/geometry.ts` |
 | Animals, characters, creatures | sculpted as one body from distance fields | `scripts/soft/animals.mjs`, `people.mjs`, `dock.mjs` |
 | Built things as model files | rackets, ship, stage, stalls | `scripts/soft/kit.mjs` |
-| Fish and fishing gear | from their Forma sources | `scripts/soft/fishing.mjs` |
+| Fish and fishing gear | the Forma source says which parts, where and what colour; `sea.mjs` (creatures) and `gear.mjs` (tools) give each part its real shape | `scripts/soft/fishing.mjs` |
 | Race items, chairs and hats; spirits and ghosts | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
 
 Choose by the shape of the real thing:
 
 - **Turned** (bottle, pot, lamp, tower, wheel hub): one profile with `spun` / `turnedData`. Never stacked cylinders.
+- **Sculpt, do not melt.** Rounding the boxes of a block model gives lumps, not a fish. Read what each part is (belly, tail, claw) and make that thing: one body with a forked tail, a claw with two fingers, a hook with a barb.
+- **Something lying on a body** (spot, stripe, mouth, eye) takes its depth from the body's surface at that point and is lifted 0.012 to 0.016; less than that, or a lift that falls off towards the rim, and its edge turns into saw teeth.
 - **Drawn out** (arm, trunk, handle, rope, frame): a tube through points with changing radius, `bar` / `loftData`. Join tubes inside each other.
 - **Full** (fruit, head, stone, leaf mass): `pebble` / `eggData`; overlap several for a crown.
 - **Thin** (sail, wing, awning, petal, roof tile): `sheetData` with a real curve and a little thickness.

@@ -1,8 +1,11 @@
 // The fishing game's models, soft, from their Forma sources: node scripts/soft/fishing.mjs [lagoon|voyage|gear]
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
 import { inverse, item, solids } from './forma.mjs'
 import { pack } from './pack.mjs'
+import { fineness, sculpt } from './sea.mjs'
+import { tool } from './gear.mjs'
 
 // A fish's body: full at the head, slim before the tail, never flat.
 const fish = (s) => {
@@ -32,21 +35,26 @@ function halves(mesh, x0) {
   }
   return sides
 }
-const assets = new URL('../../src/assets/', import.meta.url), hash = (file) => createHash('sha256').update(readFileSync(new URL(file, assets))).digest('hex')
+const assets = new URL('../../src/assets/', import.meta.url), hash = (file) => createHash('sha256').update(gunzipSync(readFileSync(new URL(file, assets)))).digest('hex')
 
 export function build(name, only) {
   const cells = new Map(), all = solids(`fishing/forma/${name}.forma`)
   for (const s of all) { const c = Math.round(s.m[3] / 4) - 4 * Math.round(s.m[11] / 4); cells.set(c, [...(cells.get(c) ?? []), s]) }
   const surfaces = [], materials = {}
+  fineness(name === 'voyage' ? 0.62 : name === 'gear' ? 0.8 : 0.85)
   for (const [c, list] of [...cells].sort((a, b) => a[0] - b[0])) {
     if (only && !only.includes(c)) continue
-    for (const { mat, ...mesh } of item(list, { budget: budgets[name], look: c === 15 && name === 'lagoon' ? { ...look, join: 0.14 } : name === 'gear' ? { flat: true, join: 0.02 } : look })) { materials[mat.name] = { pbrMetallicRoughness: { baseColorFactor: [...mat.color, 1], metallicFactor: 0, roughnessFactor: 0.8 } };
+    // Known parts get their true shape; what is left is melted from the source.
+    const known = name === 'gear' ? { out: tool(list, c, (c % 4) * 4, -Math.floor(c / 4) * 4), left: [] } : sculpt(list, (c % 4) * 4, -Math.floor(c / 4) * 4), melted = known.left.length ? item(known.left, { budget: budgets[name], look: c === 15 && name === 'lagoon' ? { ...look, join: 0.14 } : look }) : []
+    if (known.out.length && known.left.length) console.log('  melted in', c, known.left.map((s) => s.name).join())
+    for (const part of known.out) for (let i = 0; i < part.positions.length; i += 3) { part.positions[i] += (c % 4) * 4; part.positions[i + 1] -= Math.floor(c / 4) * 4 }
+    for (const { mat, ...mesh } of [...known.out, ...melted]) { materials[mat.name] = { pbrMetallicRoughness: { baseColorFactor: [...mat.color, 1], metallicFactor: 0, roughnessFactor: 0.8 } };
       if (name !== 'lagoon' || !rigged.includes(c)) surfaces.push({ material: mat.name, ...mesh })
       else if (mat.name.startsWith('tail')) surfaces.push({ material: mat.name, cell: c, group: 'tail', ...mesh })
       else halves(mesh, (c % 4) * 4 + neck).forEach((half, i) => half.indices.length && surfaces.push({ material: mat.name, cell: c, group: i ? 'body' : 'head', ...half }))
     }
   }
-  pack(`fishing/soft/${name}.glb`, [{ name, surfaces }], materials, 'scripts/soft/fishing.mjs')
+  pack(`fishing/soft/${name}.glb.gz`, [{ name, surfaces }], materials, 'scripts/soft/fishing.mjs')
   if (name !== 'lagoon' || only) return
   // The joints name triangles by number, so the table is written again for this model.
   const table = JSON.parse(readFileSync(new URL('fishing/lagoon.rig.json', assets), 'utf8')), order = [...new Set(surfaces.map((s) => s.material))], count = new Map()
@@ -55,7 +63,7 @@ export function build(name, only) {
     const start = count.get(s.material) ?? 0, end = start + s.indices.length / 3; count.set(s.material, end)
     if (s.group) table.cells[s.cell].groups[s.group].triangles.push({ mesh: 0, primitive: order.indexOf(s.material), material: s.material, ranges: [[start, end]] })
   }
-  table.glbSha256 = hash('fishing/soft/lagoon.glb')
+  table.glbSha256 = hash('fishing/soft/lagoon.glb.gz')
   writeFileSync(new URL('fishing/soft/lagoon.rig.json', assets), JSON.stringify(table) + '\n')
 }
 if (process.argv[1]?.endsWith('fishing.mjs')) for (const name of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(budgets)) { const t = Date.now(); build(name); console.log(name, Date.now() - t, 'ms') }

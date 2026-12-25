@@ -88,7 +88,7 @@ Asset gốc của dự án, dựng ngày 2026-12-24, không dùng nguồn hay gi
 | `src/assets/court/people/soft/` | vợt của Kiki và Bruno | 2 | 106.040 | `node scripts/soft/kit.mjs [tên ...]` |
 | `src/assets/cemetery/soft/` | hồn ma và linh vật nghĩa trang | 18 | 2.808.788 | `node scripts/soft/spirits.mjs [tên ...]` |
 | `src/assets/festival/soft/` | cần thủ, cần cẩu, bếp nướng | 3 | 487.884 | `node scripts/soft/dock.mjs` |
-| `src/assets/fishing/soft/` | đồ câu, đầm, chuyến đi biển | 3 | 2.662.424 | `node scripts/soft/fishing.mjs` |
+| `src/assets/fishing/soft/` | đồ câu, đầm, chuyến đi biển | 3 | 2.458.793 | `node scripts/soft/fishing.mjs [lagoon\|voyage\|gear]` |
 | `src/assets/race/soft/` | xe lăn, mũ và vật phẩm đua | 2 | 1.000.964 | `node scripts/soft/race.mjs [items\|racers]` |
 | `src/assets/concert/soft/` | sân khấu | 1 | 812.432 | `node scripts/soft/kit.mjs stage` |
 | `src/assets/concert/soft/` | ca sĩ | 1 | 305.520 | `node scripts/soft/melt.mjs` |
