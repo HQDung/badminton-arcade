@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { pen } from '../testing/pen'
 import { drawFestivalPhoto } from '../rendering/art/fishingArt.hot'
 import { readRecords, fishingShoreScale, fishingSpriteScale, festivalProgress, makeFishingRun, readFestival, takeFestivalReturn } from './fishing'
-import { fishAvailable, wipeInk, fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
+import { waterline as fishingWaterline, fishAvailable, wipeInk, fishingStars, frenzySeconds, splashMs, stealMs, retreatMs, biteMs, celebrationMs, landingMs, tugRod, castFishing, fishingAimTarget, fishingFightCue, fishingLandingPercent, fishingTime, hookEntry, rodX, stepFishing, type Fish } from './fishing.hot'
 
 const target = (kind: Fish['kind'], y: number): Fish =>
   ({ kind, y, readyAt: 0, x: rodX, span: 0, offset: 0, speed: 0, direction: 1 })
@@ -39,10 +40,9 @@ describe('Sunset Catch', () => {
     expect(fishingSpriteScale(880, 520)).toBeCloseTo(640 / 440)
   })
 
-  it.each(['grouper', 'balloon', 'tuna', 'whale', 'shark'] as const)('uses the voxel %s row in the photo album', kind => {
+  it.each(['grouper', 'balloon', 'tuna', 'whale', 'shark'] as const)('uses the %s row in the photo album', kind => {
     const drawImage = vi.fn()
-    const ctx = { drawImage, fillRect: vi.fn(), setTransform: vi.fn(), save: vi.fn(), restore: vi.fn(),
-      translate: vi.fn(), scale: vi.fn() } as unknown as CanvasRenderingContext2D
+    const ctx = pen({ drawImage })
     const fish = { width: 256 } as HTMLCanvasElement
     const shore = { width: 1280 } as HTMLCanvasElement
     const sea = { width: 1280 } as HTMLCanvasElement
@@ -510,12 +510,13 @@ describe('festival giants', () => {
     expect(run.elapsed).toBe(elapsed)
     expect(castFishing(run)).toBe(true)
     expect(run.feedback).toBe('whale')
-    const fillRect = vi.fn()
-    const ctx = { setTransform: vi.fn(), drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(), translate: vi.fn(), scale: vi.fn(), fillRect } as unknown as CanvasRenderingContext2D
+    const ctx = pen()
     drawFestivalPhoto(ctx, {} as HTMLCanvasElement, run, 'whale')
-    expect(fillRect).toHaveBeenCalledWith(450, 120, 96, 53)
-    expect(fillRect.mock.calls.filter(([x, y]) => x === -108 && y === 15)).toHaveLength(1)
-    expect(fillRect).toHaveBeenCalledWith(-90, 0, 12, 9)
+    // One whale from its head at 450 to its raised tail, one crane with the driver in its cab.
+    expect(vi.mocked(ctx.moveTo).mock.calls.filter(([x, y]) => x === 450 && y === fishingWaterline + 12)).toHaveLength(1)
+    expect(vi.mocked(ctx.roundRect).mock.calls.filter(([x, y]) => x === -108 && y === 13)).toHaveLength(1)
+    expect(ctx.ellipse).toHaveBeenCalledWith(-84.5, 3, 6, 6, 0, 0, Math.PI * 2)
+    expect(ctx.fillRect).not.toHaveBeenCalled()
     expect(ctx.translate).toHaveBeenCalledWith(expect.any(Number), expect.any(Number))
     expect(vi.mocked(ctx.translate).mock.calls[0][0]).toBeGreaterThan(500)
   })

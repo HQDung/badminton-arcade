@@ -18,9 +18,13 @@ import { makeFloodlightBeams, makeStadiumBowl, tintMesh } from '../../../../stad
 import { color, vector } from '../../../../geometry'
 import type { Point } from '../../gameplay/game'
 import type { makeGeometry } from '../../../../geometry'
+import { move } from '../../../../itemShapes'
+import { fanPieces } from '../../../../peopleShapes'
+import { sailboat } from '../../../../sceneryShapes'
+import { loftData } from '../../../../roundShapes'
 
 export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry>, architecture: CourtArchitecture) {
-  const { paint, box, ball, blockBeam, beam } = geometry
+  const { paint, box, soft, ball, blockBeam, beam } = geometry
   const originalRoots = new Set(scene.rootNodes)
   const stadium = new TransformNode('stadium scenery', scene)
   const { fans, groups, galleryAudience } = makeStadiumBowl(scene, geometry, architecture, true)
@@ -148,7 +152,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   }
 
   architecture.signFrame(0, 4.35, -13.862, 4.52, 1.075)
-  gymSign(scene, { paint, box, ball, beam, blockBeam }, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
+  gymSign(scene, geometry, 'Shuttle emblem', '#e9f6ef', 0, 4.35, -13.82, 4.35, 0.92, true)
 
   // Camera-facing Minecraft Streak LED sign + 2 flanking blocky light columns (STREAK 5+ / 10+).
   const streakTexture = new DynamicTexture('streak led texture', { width: 512, height: 96 }, scene, true)
@@ -167,8 +171,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   const streakColumnMaterial = paint('streak light columns', '#d3f65a', 1)
   streakColumnMaterial.disableLighting = true
   const streakColumns = Mesh.MergeMeshes([
-    box('streak column left', -2.56, 4.35, -13.80, 0.24, 1.08, 0.16, streakColumnMaterial),
-    box('streak column right', 2.56, 4.35, -13.80, 0.24, 1.08, 0.16, streakColumnMaterial),
+    ...[-2.56, 2.56].map((x) => geometry.shaped('streak column', x, 4.35, -13.80, loftData([[0, -0.47, 0, 0.1, 0.08], [0, 0.47, 0, 0.1, 0.08]], { sides: 16, ends: 1 }), streakColumnMaterial)),
   ], true, true)
   if (streakColumns) {
     streakColumns.name = 'streak light columns'
@@ -235,15 +238,8 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
     streakSignMaterial.alpha = reducedMotion ? 1 : 0.85 + 0.15 * pulse
   }
 
-  // 2 blocky Minecraft sailboats drifting slowly on the horizon ocean — 1 draw call via thinInstances.
-  const boatParts = [
-    tintMesh(box('boat hull', 0, 0.35, 0, 3.6, 0.72, 1.35, worldMaterial), '#b56e45'),
-    tintMesh(box('boat deck', 0, 0.76, 0, 3.2, 0.14, 1.15, worldMaterial), '#e5c89e'),
-    tintMesh(box('boat mast', -0.1, 2.35, 0, 0.22, 3.2, 0.22, worldMaterial), '#5c4130'),
-    tintMesh(box('boat sail', 0.45, 2.55, 0, 1.85, 2.25, 0.14, worldMaterial), '#fff9eb'),
-    tintMesh(box('boat pennant', -0.45, 3.82, 0, 0.75, 0.32, 0.12, worldMaterial), '#e3645b'),
-  ]
-  const sailboatsMesh = Mesh.MergeMeshes(boatParts, true, true)
+  // Two sailboats drifting slowly on the horizon ocean — 1 draw call via thinInstances.
+  const sailboatsMesh = geometry.figure('stadium sailboats', sailboat(), worldMaterial)
   const boatConfigs = [
     { baseX: -18, z: -59, speed: 0.42, scale: 1.05 },
     { baseX: 24, z: -74, speed: -0.32, scale: 1.25 },
@@ -264,7 +260,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
         if (scene.isDisposed || boats.length !== boatConfigs.length) return
         glbHorizonBoats = boats
         for (const boat of boats) boat.parent = stadium
-        sailboatsMesh?.setEnabled(false)
+        sailboatsMesh.setEnabled(false)
         updateSailboats(performance.now())
       })
     }).catch(() => {})
@@ -282,7 +278,6 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
       }
       return
     }
-    if (!sailboatsMesh) return
     for (let i = 0; i < boatConfigs.length; i++) {
       const cfg = boatConfigs[i]
       const x = sailboatX(cfg.baseX, cfg.speed, at, 44)
@@ -292,13 +287,10 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
     }
     sailboatsMesh.thinInstanceBufferUpdated('matrix')
   }
-  if (sailboatsMesh) {
-    sailboatsMesh.name = 'stadium voxel sailboats'
-    sailboatsMesh.isPickable = false
-    sailboatsMesh.alwaysSelectAsActiveMesh = true
-    sailboatsMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
-    updateSailboats(0)
-  }
+  sailboatsMesh.isPickable = false
+  sailboatsMesh.alwaysSelectAsActiveMesh = true
+  sailboatsMesh.thinInstanceSetBuffer('matrix', boatMatrices, 16, false)
+  updateSailboats(0)
 
   const replaceable = new Set([
     ...phones,
@@ -308,7 +300,7 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
     ...(courtSunMesh ? [courtSunMesh] : []),
     ...(streakColumns ? [streakColumns] : []),
     ...(courtPressureRim ? [courtPressureRim] : []),
-    ...(sailboatsMesh ? [sailboatsMesh] : []),
+    sailboatsMesh,
     ...(worldMesh ? [worldMesh] : []),
     ...(cloudsMesh ? [cloudsMesh] : []),
     skyDome.stars,
@@ -328,11 +320,13 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
 
   // The upper galleries stay populated when the governor turns off animated spectators.
   const visitorMaterial = paint('upper gallery crowd', '#ffffff', 0.05)
-  const jacket = box('gallery jacket source', 0, 0.217, -0.045, 0.245, 0.33, 0.20, visitorMaterial)
-  const head = box('gallery head source', 0, 0.445, -0.04, 0.145, 0.155, 0.14, visitorMaterial)
-  const galleryCrowd = Mesh.MergeMeshes([jacket, head], true)!
-  galleryCrowd.name = 'upper gallery audience'
-  galleryCrowd.isPickable = false
+  // Clothes take each visitor's colour; faces and hair keep their own.
+  const visitor = fanPieces({ shirt: '#ffffff', pants: '#b9bec6' })
+  const galleryCrowd = geometry.figure('upper gallery audience', move([
+    visitor.body[0], ...move(visitor.arm(-1).slice(0, 1), -0.2, 0.42, 0), ...move(visitor.arm(1).slice(0, 1), 0.2, 0.42, 0),
+  ], 0, 0.075, -0.05, 0, 0.6), visitorMaterial)
+  const galleryHeads = geometry.figure('upper gallery faces', move(visitor.head.slice(0, 2), 0, 0.075 + 0.68 * 0.6, -0.045, 0, 0.6), visitorMaterial)
+  galleryCrowd.isPickable = galleryHeads.isPickable = false
   const poses = new Float32Array(galleryAudience.length * 16)
   const tints = new Float32Array(galleryAudience.length * 4)
   const palette = ['#63869c', '#bb995e', '#69957c', '#c7c0b3', '#b77b86', '#8b80a7'].map(color)
@@ -351,7 +345,9 @@ export function makeVenue(scene: Scene, geometry: ReturnType<typeof makeGeometry
   }
   galleryCrowd.thinInstanceSetBuffer('matrix', poses, 16)
   galleryCrowd.thinInstanceSetBuffer('color', tints, 4)
+  galleryHeads.thinInstanceSetBuffer('matrix', poses, 16)
   galleryCrowd.freezeWorldMatrix()
+  galleryHeads.freezeWorldMatrix()
 
   let floodlightEffects = true
   let litPhone = -1

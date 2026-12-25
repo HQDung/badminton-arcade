@@ -46,7 +46,7 @@ export function ensureSurfaceTransform(ctx: CanvasRenderingContext2D, expectedSc
   const m = ctx.getTransform()
   if (Math.abs(m.a - expectedScale) > 0.001 || Math.abs(m.d - expectedScale) > 0.001 || m.e !== 0 || m.f !== 0) {
     ctx.setTransform(expectedScale, 0, 0, expectedScale, 0, 0)
-    ctx.imageSmoothingEnabled = false
+    ctx.imageSmoothingEnabled = true
     return true
   }
   return false

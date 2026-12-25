@@ -6,20 +6,21 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer'
 import { poseDuck } from './character.hot'
 import { color, makeGeometry, vector } from './geometry'
+import { lumpData } from './roundShapes'
 
 type Geometry = ReturnType<typeof makeGeometry>
 
 // The back face is +Z in both avatars. This closed strap lies over the shoulder
 // and meets the bag at both ends. Coordinates belong to the moving upper body.
 export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNode, duck: boolean) {
-  const { blockBeam, box, paint } = geometry
+  const { blockBeam, beam, soft, paint } = geometry
   const fabric = paint('sling canvas', '#263b46')
   const band = paint('sling webbing', '#45636b')
   const trim = paint('sling zipper', '#f3ba67')
   const grip = paint('wrapped racket grip', '#503d37')
   if (!duck) {
     const badge = paint('jersey club badge', '#ffe2a1')
-    box('jersey badge', 0.095, 1.307, -0.146, 0.079, 0.057, 0.016, badge).parent = anchor
+    geometry.ball('jersey badge', 0.095, 1.307, -0.146, 0.079, 0.062, 0.018, badge, 14).parent = anchor
     blockBeam('jersey badge mark', vector(0.075, 1.294, -0.156), vector(0.106, 1.324, -0.156), 0.012, fabric).parent = anchor
   }
   const bagX = duck ? 0.27 : 0.13
@@ -29,8 +30,8 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
   const shoulderX = -0.14
   const front = -0.15
   const back = 0.08
-  box('sling bag', bagX, bagY, bagZ, duck ? 0.40 : 0.31, 0.38, 0.19, fabric).parent = anchor
-  box('sling front pocket', bagX + 0.014, bagY - 0.046, bagZ + 0.075, duck ? 0.32 : 0.25, 0.24, 0.09, band).parent = anchor
+  soft('sling bag', bagX, bagY, bagZ, duck ? 0.40 : 0.31, 0.38, 0.19, fabric).parent = anchor
+  soft('sling front pocket', bagX + 0.014, bagY - 0.046, bagZ + 0.075, duck ? 0.32 : 0.25, 0.24, 0.09, band).parent = anchor
   blockBeam('zipper pull', vector(bagX + 0.09, bagY + 0.086, bagZ + 0.098),
     vector(bagX + 0.045, bagY + 0.021, bagZ + 0.125), 0.026, trim).parent = anchor
   const path = duck ? [
@@ -60,20 +61,20 @@ export function makeSling(scene: Scene, geometry: Geometry, anchor: TransformNod
     vector(bagX + 0.12, bagY - 0.07, bagZ * 0.32),
     vector(bagX, bagY - 0.044, bagZ),
   ]
-  const strap = CreateTube('continuous sling strap', { path: Curve3.CreateCatmullRomSpline(path, 3).getPoints(), radius: duck ? 0.025 : 0.022, tessellation: 4 }, scene)
+  const strap = CreateTube('continuous sling strap', { path: Curve3.CreateCatmullRomSpline(path, 3).getPoints(), radius: duck ? 0.025 : 0.022, tessellation: 8 }, scene)
   strap.material = band
   strap.parent = anchor
   const start = vector(bagX - 0.08, bagY + 0.09, bagZ + 0.006)
   const collar = vector(bagX + 0.1, shoulderY + 0.034, bagZ)
   const tip = vector(bagX + 0.15, shoulderY + 0.153, bagZ + 0.015)
-  blockBeam('stored racket shaft', start, collar, 0.024, fabric).parent = anchor
-  blockBeam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
-  box('racket butt cap', tip.x, tip.y, tip.z, 0.066, 0.036, 0.062, trim).parent = anchor
+  beam('stored racket shaft', start, collar, 0.024, fabric).parent = anchor
+  beam('stored racket handle', collar, tip, 0.052, grip).parent = anchor
+  geometry.ball('racket butt cap', tip.x, tip.y, tip.z, 0.07, 0.045, 0.07, trim, 12).parent = anchor
 }
 
 export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode,
   visitorColors?: readonly [string, string], seed = 0) {
-  const { box, paint } = geometry
+  const { paint, shaped } = geometry
   const root = new TransformNode('duck avatar', scene)
   root.parent = player
   const pivot = (name: string, parent: TransformNode, y: number, z: number) => {
@@ -90,7 +91,7 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
   const parts: Mesh[] = []
   // Bake colour per vertex and merge in joint space before parenting.
   function part(hex: string, x: number, y: number, z: number, w: number, h: number, d: number) {
-    const mesh = box('duck block', x, y, z, w, h, d, material)
+    const mesh = shaped('duck part', x, y, z, lumpData(w, h, d), material)
     const colors = new Float32Array(mesh.getTotalVertices() * 4)
     const tint = color(hex)
     for (let i = 0; i < colors.length; i += 4) {
@@ -165,5 +166,14 @@ export function makeDuck(scene: Scene, geometry: Geometry, player: TransformNode
     poseDuck(rig, distance, moving, bounce, seconds, detail)
   }
   walk(0, false)
+  // These soft lumps stand in until the sculpted duck arrives, and stay if it never does.
+  if (typeof document !== 'undefined') {
+    void import('./softDuck').then(({ mountSoftDuck }) => mountSoftDuck(scene, { shell, neck, eyes, feet }, {
+      colors: { feathers, cream, orange, ivory, accent, bill: orange, shade: '#ae4d2c', dark: '#2d252e', straw: '#ffd078' },
+      hat: visitorColors && (seed === 1 ? 'hat-cap' : seed === 3 ? 'hat-straw' : 'hat-beanie'),
+    })).catch((error) => {
+      if (!scene.isDisposed) console.warn('Sculpted duck unavailable.', error)
+    })
+  }
   return { root, walk }
 }

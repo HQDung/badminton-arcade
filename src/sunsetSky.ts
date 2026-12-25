@@ -13,7 +13,7 @@ import type { Scene } from '@babylonjs/core/scene'
 export const sunsetPosition = { x: -5, y: 19.5, z: -112 } as const
 
 export function sunDisc(scene: Scene, name: string, diameter: number, height: number, depth: number, material: StandardMaterial) {
-  const disc = CreateCylinder(name, { diameter, height, tessellation: 8 }, scene)
+  const disc = CreateCylinder(name, { diameter, height, tessellation: 64 }, scene)
   disc.rotation.set(Math.PI / 2, 0, Math.PI / 8)
   disc.position.set(sunsetPosition.x, sunsetPosition.y, sunsetPosition.z - depth)
   disc.material = material
@@ -53,7 +53,7 @@ class SunsetHaze extends MaterialPluginBase {
         color.rgb += vec3(0.19, 0.20, 0.11) * halo * halo * halo;
         // Broken ribbons of high cloud catch the last light above the mountains.
         // Snap cloud bands in world space to match the stepped shoreline silhouettes.
-        vec2 wind = floor(skyRay.xz / max(0.08, skyRay.y) * 24.0) / 24.0;
+        vec2 wind = skyRay.xz / max(0.08, skyRay.y);
         float variation = sin(wind.x * 2.7 + sin(wind.y * 1.9)) + sin(wind.y * 6.0 - wind.x);
         float wisps = smoothstep(1.1, 1.95, variation + 0.18 * sin(wind.y * 31.0));
         wisps *= smoothstep(0.10, 0.25, skyRay.y) * (1.0 - smoothstep(0.39, 0.66, skyRay.y));
@@ -129,7 +129,7 @@ export function makeSunsetSkyDome(scene: Scene, radius = skyDomeRadius, centerY 
 }
 
 // The same star field surrounds both cameras, including the zenith.
-export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof makeGeometry>) {
+export function makeStadiumSky(scene: Scene, { ball, paint }: ReturnType<typeof makeGeometry>) {
   const dome = makeSunsetSkyDome(scene)
   const material = paint('stadium night stars', '#ffffff')
   material.disableLighting = true
@@ -141,7 +141,7 @@ export function makeStadiumSky(scene: Scene, { box, paint }: ReturnType<typeof m
     const y = 0.14 + i * 0.84 / 179
     const reach = 100 * Math.sqrt(1 - y * y)
     const size = i % 7 === 0 ? 0.45 : i % 3 === 0 ? 0.31 : 0.20
-    parts.push(box('voxel star', Math.cos(azimuth) * reach, y * 100, Math.sin(azimuth) * reach, size, size, size, material))
+    parts.push(ball('star', Math.cos(azimuth) * reach, y * 100, Math.sin(azimuth) * reach, size * 1.2, size * 1.2, size * 1.2, material, 3))
   }
   const stars = Mesh.MergeMeshes(parts, true, true)!
   stars.name = 'stadium night stars'
@@ -164,11 +164,11 @@ export const plazaPaverUv = (x: number, z: number): [number, number] => [(x + 16
 // the light stone and the charcoal of the streets.
 export const deckColors = { light: '#94847c', dark: '#857670', frame: '#655954', post: '#574c48' }
 
-// Square slabs, a shade apart from each other, with a thin joint between them.
+// Slabs with worn round corners, a shade apart from each other, with a thin joint between them.
 function slabTexture(scene: Scene, name: string, joint: string, shades: readonly string[], cols: number, rows: number, stagger: boolean) {
-  const size = 256
+  const size = 512
   const tex = new DynamicTexture(name, { width: size, height: size }, scene, true)
-  const ctx = tex.getContext()
+  const ctx = tex.getContext() as unknown as CanvasRenderingContext2D
   ctx.fillStyle = joint
   ctx.fillRect(0, 0, size, size)
   const w = size / cols
@@ -178,7 +178,15 @@ function slabTexture(scene: Scene, name: string, joint: string, shades: readonly
     // The slab that runs off the right edge comes back in on the left, so the tile repeats.
     for (let col = shift ? -1 : 0; col < cols; col++) {
       ctx.fillStyle = shades[(((col + cols) % cols) * 3 + row * 5) % shades.length]
-      ctx.fillRect(col * w + shift + 1, row * h + 1, w - 2, h - 2)
+      const x = col * w + shift + 3
+      const y = row * h + 3
+      if (!ctx.roundRect) {
+        ctx.fillRect(x, y, w - 6, h - 6)
+        continue
+      }
+      ctx.beginPath()
+      ctx.roundRect(x, y, w - 6, h - 6, 13)
+      ctx.fill()
     }
   }
   tex.wrapU = Texture.WRAP_ADDRESSMODE
@@ -192,33 +200,31 @@ function slabTexture(scene: Scene, name: string, joint: string, shades: readonly
 // on the streets. The sunset light is strongly orange, so both are painted
 // bluer here than they look on the ground. The streets tile every four metres.
 export const makePlazaPaverTexture = (scene: Scene) =>
-  slabTexture(scene, 'plaza stone slabs', '#aab1cf', ['#ccd3f1', '#c4cbe9', '#d3daf8', '#c8cfed'], 4, 4, false)
+  slabTexture(scene, 'plaza stone slabs', '#8b8a89', ['#b4b5b2', '#adafac', '#bcbdb9', '#b1b2af'], 4, 4, false)
 export const makeStreetTexture = (scene: Scene) =>
   slabTexture(scene, 'city street slabs', '#403e4e', ['#5a5868', '#535161', '#615f6f', '#575565'], 2, 4, true)
 
-// Animated 64x64 pixel-art deep sunset ocean ripple texture (NEAREST_SAMPLINGMODE).
+// Soft drawn-out strokes of light and shade on the deep sunset sea; the texture repeats without a seam.
 export function makeOceanRippleTexture(scene: Scene, uScale = 26, vScale = 24) {
-  const size = 64
-  const tex = new DynamicTexture('sunset ocean ripples', { width: size, height: size }, scene, false, Texture.NEAREST_SAMPLINGMODE)
+  const size = 256
+  const tex = new DynamicTexture('sunset ocean ripples', { width: size, height: size }, scene, true, Texture.TRILINEAR_SAMPLINGMODE)
   const ctx = tex.getContext()
   ctx.fillStyle = '#19446e'
   ctx.fillRect(0, 0, size, size)
-  // Subtle horizontal voxel wave bands
-  for (let i = 0; i < 42; i++) {
-    const x = (i * 19 + 5) % size
-    const y = (i * 11 + 3) % size
-    const w = 6 + (i % 4) * 3
-    ctx.fillStyle = i % 3 === 0 ? '#21688a' : i % 3 === 1 ? '#20345b' : '#137f99'
-    ctx.fillRect(x, y, w, 2)
-    if (x + w > size) ctx.fillRect(0, y, x + w - size, 2)
+  // A stroke is a lens: broad in the middle, drawn to a point at both ends, a little bent.
+  const stroke = (x: number, y: number, long: number, wide: number, bend: number, hex: string) => {
+    ctx.fillStyle = hex
+    for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+      ctx.beginPath()
+      ctx.moveTo(x + dx, y + dy)
+      ctx.quadraticCurveTo(x + dx + long / 2, y + dy + bend - wide, x + dx + long, y + dy)
+      ctx.quadraticCurveTo(x + dx + long / 2, y + dy + bend + wide, x + dx, y + dy)
+      ctx.fill()
+    }
   }
+  for (let i = 0; i < 46; i++) stroke((i * 76 + 20) % size, (i * 44 + 12) % size, 50 + (i % 5) * 18, 6 + (i % 3) * 2, Math.sin(i * 2.3) * 9, i % 3 === 0 ? '#1f5f84' : i % 3 === 1 ? '#1c3a63' : '#17698a')
   // Bright crests that catch the sun glint in the water material
-  for (let i = 0; i < 22; i++) {
-    const x = (i * 23 + 9) % (size - 4)
-    const y = (i * 17 + 7) % (size - 2)
-    ctx.fillStyle = i % 2 === 0 ? '#39969e' : '#58b7b6'
-    ctx.fillRect(x, y, 3, 1)
-  }
+  for (let i = 0; i < 15; i++) stroke((i * 92 + 36) % size, (i * 68 + 28) % size, 24 + (i % 4) * 8, 2.6, Math.sin(i * 1.7) * 6, i % 2 === 0 ? '#39969e' : '#4aa7ac')
   tex.wrapU = Texture.WRAP_ADDRESSMODE
   tex.wrapV = Texture.WRAP_ADDRESSMODE
   tex.uScale = uScale
