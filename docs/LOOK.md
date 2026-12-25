@@ -61,13 +61,16 @@ out  = pow(tone, 1 / 2.2)
 | People as model files | the player, the rivals and the umpire from square fields (`scripts/square-solid.mjs`); the singer, the ninja rider, the pier's cooks and anglers from the same pieces as the city's people | `scripts/build-tun.mjs`, `scripts/soft/people.mjs`, `stars.mjs`, `pier.mjs` |
 | Built things as model files | rackets, ship, stage, stalls | `scripts/soft/kit.mjs` |
 | Fish and fishing gear | the Forma source says which parts, where and what colour; `sea.mjs` (creatures) and `gear.mjs` (tools) give each part its real shape | `scripts/soft/fishing.mjs` |
-| Race items, chairs and hats; spirits and ghosts | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
+| Race items and chairs; what a spirit carries (boat, baskets, desk, lanterns) | tubes, turned forms and bent sheets, one real shape per part | `scripts/soft/race.mjs`, `spirits.mjs` |
+| Characters inside the games | the six racers (`raceRacerArt.ts`) and their hats (`race.mjs`), the fishing game's angler and corgi (`shore-art.mjs`), the cemetery's spirits and little ghosts (`spirits.mjs`), the duck visitors (`ducks.mjs`): square and joined, as below | `src/games/wheelchair-race/rendering/racers/`, `scripts/soft/` |
 
 ### People: square, but one body
 
 The owner chose this build ("khối liền") for every person in the game: players, rivals, umpire, residents, anglers,
-cook, singer, rider and crowds. Nothing else is made this way.
+cook, singer, rider and crowds, and for every character inside a game: the wheelchair racers, the fishing game's angler and corgi,
+the cemetery's spirits and ghosts, the duck visitors. Wild animals, fish, scenery and things a character holds keep their smooth shapes.
 
+- **Pictures follow the models.** When a character changes, take its menu pictures again (`scripts/model-pictures`).
 - **Flat planes, narrow worn edges.** A head is a block about 0.46 wide and 0.5 tall with its hair; edges are worn 0.02 to 0.04, never rounded into a ball.
 - **One mass, not stacked cubes.** A shirt runs from hem to neck in one skin, a limb bends through its joint, hair is one mass with a few broad locks laid on it. No gaps, steps or loose cubes.
 - **The face:** upright eyes 0.056 by 0.086 with two lights, a small nose, square cheeks, a smile in three strokes. From afar only the eyes stay.

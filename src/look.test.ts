@@ -32,7 +32,7 @@ const boxCalls = (text: string) => {
 }
 
 // People are joined blocks by the owner's choice (docs/LOOK.md, "People"): their worn blocks are the real shape, not boxes left over.
-const people = ['blockShapes.ts', 'squareShapes.ts', 'peopleShapes.ts', 'playerShapes.ts']
+const people = ['blockShapes.ts', 'squareShapes.ts', 'peopleShapes.ts', 'playerShapes.ts', 'games/wheelchair-race/rendering/racers/raceRacerArt.ts']
 // Boxes left in each file. Lower a number when boxes become real shapes; never raise one or add a file.
 const boxes: Record<string, number> = {
   'cemeteryDeepScenery.ts': 15,

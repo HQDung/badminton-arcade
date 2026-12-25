@@ -23,7 +23,7 @@ import {
 import type { TrackSample } from '../track/grandPrix'
 import type { makeGeometry } from '../../../geometry'
 import type { RaceSound } from '../../../audio'
-import { loftData } from '../../../roundShapes'
+import { cuts, solid } from '../../../blockShapes'
 import type { Appearance } from '../../../characterAppearance'
 import {
   createProceduralRaceModels,
@@ -35,7 +35,7 @@ import {
   type RacerModelKey,
   type RacerModelTemplates,
 } from '../rendering/racers/raceModels'
-import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, type RacerLook } from '../rendering/racers/raceRacerArt'
+import { buildGhostIdentifierMesh, buildRacerCharacterMeshes, buildRacerNumberMesh, ELDER_LOOKS, lookFromAppearance, racerArm, type RacerLook } from '../rendering/racers/raceRacerArt'
 import {
   applySteadyHands, BELL_RANGE_M, botDesiredLat, CARVE_BOOST_MS, computeTopSpeed, createCarveState,
   decideBotItemUse, DRAFT_BOOST_MS, evaluatePushOff, extendBoostUntil, hitsTailwindStrip, inSeabedShortcut,
@@ -441,25 +441,24 @@ export function createCityRace(host: CityRaceHost) {
 
     const sleeveMeshes: Mesh[] = []
     const skinMeshes: Mesh[] = []
-    const gloveMat = racerMat('#253447')
+    const gloveMat = racerMat('#ffffff')
     for (const side of [-1, 1]) {
       const shoulder = new TransformNode('shoulder', scene)
       shoulder.parent = torso
       shoulder.position.set(side * 0.285, 0.32, 0)
       shoulders.push(shoulder)
-      const cap = geometry.ball('racer shoulder cap', -side * 0.02, 0, 0, 0.145, 0.135, 0.145, racerMat(look.jersey, 0.2), 12)
-      cap.parent = shoulder
-      const upper = geometry.shaped('racer upper arm', 0, 0, 0, loftData([[0, 0.01, 0, 0.066], [0, -0.1, 0, 0.056], [0, -0.21, 0, 0.056], [0, -0.225, 0, 0.05]], { sides: 12 }), racerMat(look.jersey, 0.2))
-      upper.parent = shoulder
-      sleeveMeshes.push(cap, upper)
+      // Trims are a shade in the corners, so the jersey and the skin keep following their materials.
+      const sleeve = geometry.figure('racer upper arm', racerArm.sleeve(side, '#ffffff'), racerMat(look.jersey, 0.2))
+      sleeve.parent = shoulder
+      sleeveMeshes.push(sleeve)
       const elbow = new TransformNode('elbow', scene)
       elbow.parent = shoulder
       elbow.position.y = -0.23
       elbows.push(elbow)
-      const fore = geometry.shaped('racer forearm', 0, 0, 0, loftData([[0, 0.02, 0, 0.044], [0, -0.06, 0, 0.045], [0, -0.19, 0, 0.034]], { sides: 11 }), racerMat(look.skin))
+      const fore = geometry.figure('racer forearm', racerArm.forearm('#ffffff'), racerMat(look.skin))
       fore.parent = elbow
       skinMeshes.push(fore)
-      const glove = geometry.shaped('racer glove', 0, 0, 0, loftData([[0, -0.165, 0, 0.047], [0, -0.195, 0, 0.041], [0, -0.23, 0.004, 0.05, 0.046], [0, -0.275, 0.012, 0.036, 0.03]], { sides: 12, smooth: 3 }), gloveMat)
+      const glove = geometry.figure('racer glove', racerArm.glove(side), gloveMat)
       glove.parent = elbow
     }
 
@@ -576,10 +575,10 @@ export function createCityRace(host: CityRaceHost) {
       wBase.setEnabled(true)
       mountGhostLayer(racerTemplates.chairWheel, wBase)
     }
-    const gBody = geometry.shaped('ghost body', 0, 0.78, 0.04, loftData([[0, -0.21, 0, 0.15, 0.11], [0, 0, 0, 0.16, 0.115], [0, 0.14, 0, 0.19, 0.115], [0, 0.21, 0, 0.09, 0.08]], { sides: 16, smooth: 3 }), ghostMat)
+    const gBody = geometry.shaped('ghost body', 0, 0.78, 0.04, solid('#ffffff', cuts.block, [[-0.21, 0.36, 0.22], [0.13, 0.4, 0.232], [0.21, 0.24, 0.18]], 0.026).shape, ghostMat)
     gBody.parent = ghostRoot
     gBody.isPickable = false
-    const gHead = geometry.ball('ghost head', 0, 1.15, 0.06, 0.29, 0.31, 0.29, ghostMat, 14)
+    const gHead = geometry.shaped('ghost head', 0, 1.15, 0.06, solid('#ffffff', cuts.block, [[-0.155, 0.28, 0.26], [-0.08, 0.3, 0.28], [0.17, 0.33, 0.31]], 0.028).shape, ghostMat)
     gHead.parent = ghostRoot
     gHead.isPickable = false
     const gId = buildGhostIdentifierMesh(scene, 'ghost', ghostNeonMat)
