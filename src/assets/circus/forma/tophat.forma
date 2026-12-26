@@ -1,7 +1,7 @@
 # "tophat" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
 # Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
 # "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
-tophat_46356b_0 = box(0.46,0.46,0.488) | bevel(all, 0.092) | move(0,0,0.256) | move(0,0,0)
+tophat_46356b_0 = sphere(1, segs=12) | scale(0.23,0.23,0.245) | move(0,0,0.255) | move(0,0,0)
 tophat_46356b = tophat_46356b_0
   | mat("tophat #46356b", color=(0.275,0.208,0.42), metallic=0, roughness=0.9)
 tophat_4e3b78_0 = box(0.729,0.677,0.065) | bevel(all, 0.013) | move(0,0,0.038) | move(0.002,0.005,0.007)
@@ -11,7 +11,7 @@ tophat_e7b04e_0 = sphere(1, segs=14) | scale(0.371,0.349,0.036) | move(0,0,0.039
 tophat_e7b04e_1 = box(0.036,0.06,0.042) | move(0,-0.23,0.088) | move(0.002,0.004,0.006)
 tophat_e7b04e = tophat_e7b04e_0 | add(tophat_e7b04e_1)
   | mat("tophat #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
-tophat_c8503f_0 = box(0.443,0.443,0.105) | bevel(all, 0.021) | move(0,0,0.088) | move(0.007,0.006,0.005)
+tophat_c8503f_0 = sphere(1, segs=11) | scale(0.223,0.223,0.055) | move(0,0,0.085) | move(0.007,0.006,0.005)
 tophat_c8503f_1 = box(0.084,0.031,0.069) | move(-0.05,-0.221,0.088) | move(0.004,0,0.005)
 tophat_c8503f_2 = box(0.084,0.031,0.069) | move(0.05,-0.221,0.088) | move(0.001,0.003,0.004)
 tophat_c8503f = tophat_c8503f_0 | add(tophat_c8503f_1) | add(tophat_c8503f_2)

@@ -318,7 +318,7 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 26/12/2026, không
 | Đĩa quay cầu vồng (bảy màu) | `spinner` | 517.964 | 320.040 |
 | Hoa hồng | `rose` | 180.844 | 49.616 |
 | Khăn lụa (năm màu) | `scarf` | 186.472 | 117.116 |
-| Mũ chóp cao | `tophat` | 45.252 | 43.640 |
+| Mũ chóp cao | `tophat` | 47.720 | 51.424 |
 | Que quay đĩa | `stick` | 66.816 | 15.052 |
 | Sào giữ thăng bằng | `pole` | 222.872 | 63.516 |
 
