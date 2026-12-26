@@ -11,7 +11,7 @@ import type { FolkArea } from './bitten'
 import { cityFolk, type CityFolk } from './cityFolk'
 import { doorShapes, heart } from './doorShapes'
 import { beastParts, biteMark, hips, personParts, zombieFolk, type Parts } from './folkShapes'
-import { stepBurst, stepFlight, stepRunner, stepWalker, type Body, type Flight, type Runner, type Walker } from './folkStage.hot'
+import { inReach, stepBurst, stepFlight, stepRunner, stepWalker, type Body, type Flight, type Runner, type Walker } from './folkStage.hot'
 import type { makeGeometry } from './geometry'
 import { bar, move, pebble } from './itemShapes'
 import type { Piece } from './peopleShapes'
@@ -29,7 +29,7 @@ export type FolkStage = {
   show(ids: readonly string[]): void
   zombies(): string[]
   /** The flood. `done` runs once, at the end or when it is skipped. */
-  play(ids: readonly string[], done: () => void): void
+  play(ids: readonly string[], done: () => void, still?: readonly string[]): void
   skip(): void
   movie: { on: boolean; eye: [number, number, number]; look: [number, number, number] }
   /** Throws at the nearest zombie, or the given one; false when there is none to reach. */
@@ -242,10 +242,10 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
   return {
     show, movie, skip: finish,
     zombies: () => folk.filter((one) => one.bitten).map((one) => one.id),
-    play(ids, done) {
-      show([])
+    play(ids, done, still = []) {
+      show(still)
       callRunners()
-      bitten = ids
+      bitten = [...still, ...ids]
       views = plan(ids)
       end = done
       flight.on = false
@@ -283,6 +283,14 @@ export function makeFolkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       meX = x
       meZ = z
       if (movie.on) stepMovie(dt)
+      // The film looks at places the player is far from.
+      const eye = scene.activeCamera?.position, eyeX = movie.on ? movie.eye[0] : eye ? eye.x : x, eyeZ = movie.on ? movie.eye[2] : eye ? eye.z : z
+      for (const one of folk) {
+        const close = inReach(eyeX, eyeZ, one.root.position.x, one.root.position.z, one.beast ? 45 : 75)
+        // Those built elsewhere are kept near by whoever built them; only what was added here is.
+        const node = one.live ? one.root : one.sick?.root, shown = close && (!!one.live || one.bitten)
+        if (node && node.isEnabled(false) !== shown) node.setEnabled(shown)
+      }
       let lively = false
       for (const one of folk) {
         // Those far off stand still until somebody can see them.

@@ -86,7 +86,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Hearts:** one heart is enough to take a friend through the door; the second and third only make its one skill stronger. No two friends share a skill. Hearts, the book and the plants' buttons stay hidden until level 1 has been won.
 - **Friends stand anywhere** in the field, never in rows or cells.
 - **Every finished game in the city counts** (`tellPlayed()` in `src/plays.ts`): call it once when a new game ends, not when it is left. Holding the door does not count.
-- **Losing is watched, not played:** zombies come into the city and bite a few people and animals, random areas, victims and number each time, always at least one person (`src/bitten.ts`), never the whole map. A thrown fruit cures one; that never helps to pass the level. Whoever is left stays bitten until that level or a later one is won.
+- **Losing is watched, not played:** zombies come into the city and bite a few people and animals, random areas, victims and number each time, always at least one person (`src/bitten.ts`), never the whole map. A thrown fruit cures one; that never helps to pass the level. Whoever is left stays bitten until that same level is won; another level lost or won changes nothing for them.
 - **New people or animals of the city** go into `src/cityFolk.ts` so they can be bitten too. Whoever gives a quest or sells something is never bitten.
 
 ### D. City Lots: Where New Places Go

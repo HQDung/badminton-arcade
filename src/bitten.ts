@@ -35,23 +35,41 @@ export function rollBite(level: number, folk: readonly Mortal[], random: () => n
   return { level, who }
 }
 
-export function cureOne(bite: Bite | null, id: string): Bite | null {
-  if (!bite?.who.includes(id)) return bite
-  const who = bite.who.filter((one) => one !== id)
-  return who.length ? { ...bite, who } : null
+/** Another lost level. Whoever was bitten for a different one stays so; together they never cover the map. */
+export function flood(bites: readonly Bite[], level: number, folk: readonly Mortal[], random: () => number): readonly Bite[] {
+  const others = bites.filter((bite) => bite.level !== level), ill = new Set(others.flatMap((bite) => bite.who))
+  const hit = new Set(folk.filter((one) => ill.has(one.id)).map((one) => one.area))
+  const free = [...new Set(folk.map((one) => one.area))].filter((area) => !hit.has(area))
+  while (hit.size < areaMost && free.length) hit.add(free.splice(Math.floor(random() * free.length), 1)[0])
+  const here = folk.filter((one) => hit.has(one.area)), well = here.filter((one) => !ill.has(one.id))
+  // With everybody there bitten already, some of them wait for this level instead.
+  const bite = rollBite(level, well.length ? well : here, random)
+  return [...others.map((one) => ({ ...one, who: one.who.filter((id) => !bite.who.includes(id)) })), bite]
 }
 
-export const biteAfterWin = (bite: Bite | null, level: number): Bite | null => bite && level >= bite.level ? null : bite
+export function cureOne(bites: readonly Bite[], id: string): readonly Bite[] {
+  if (!bites.some((bite) => bite.who.includes(id))) return bites
+  return bites.map((bite) => ({ ...bite, who: bite.who.filter((one) => one !== id) })).filter((bite) => bite.who.length)
+}
 
-export function readBite(raw: string | null | undefined, folk: readonly Mortal[]): Bite | null {
+export const biteAfterWin = (bites: readonly Bite[], level: number): readonly Bite[] =>
+  bites.some((bite) => bite.level === level) ? bites.filter((bite) => bite.level !== level) : bites
+
+export function readBites(raw: string | null | undefined, folk: readonly Mortal[]): readonly Bite[] {
+  let list: unknown
   try {
-    const { level, who } = JSON.parse(raw || 'null') as { level?: unknown; who?: unknown }
-    if (!Number.isInteger(level) || (level as number) < 1 || !Array.isArray(who)) return null
-    const known = folk.filter((one) => who.includes(one.id)).map((one) => one.id)
-    return known.length ? { level: level as number, who: who.filter((id) => known.includes(id)) } : null
+    list = JSON.parse(raw || '[]')
   } catch {
-    return null
+    return []
   }
+  const left = new Set(folk.map((one) => one.id)), bites: Bite[] = []
+  for (const one of Array.isArray(list) ? list : []) {
+    const { level, who } = (one ?? {}) as { level?: unknown; who?: unknown }
+    if (!Number.isInteger(level) || (level as number) < 1 || !Array.isArray(who) || bites.some((bite) => bite.level === level)) continue
+    const known = who.filter((id) => left.delete(id))
+    if (known.length) bites.push({ level: level as number, who: known })
+  }
+  return bites
 }
 
-export const writeBite = (bite: Bite | null): string => JSON.stringify(bite)
+export const writeBites = (bites: readonly Bite[]): string => JSON.stringify(bites)

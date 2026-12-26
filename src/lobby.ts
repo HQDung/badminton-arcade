@@ -1687,14 +1687,14 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       dirty = true
     },
     /** The flood: `done` runs when the film is over. */
-    playFlood(ids: readonly string[], done: () => void) {
-      bittenIds = ids
+    playFlood(ids: readonly string[], done: () => void, still: readonly string[] = []) {
+      bittenIds = [...still, ...ids]
       if (!walkway) return done()
       const back = () => {
         dirty = snap = true
         done()
       }
-      walkway.folk.play(ids, back)
+      walkway.folk.play(ids, back, still)
       dirty = true
     },
     skipFlood() {

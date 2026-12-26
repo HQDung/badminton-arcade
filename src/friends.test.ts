@@ -65,6 +65,18 @@ describe('friends', () => {
     expect(readFriends(writeFriends(s))).toEqual(s)
   })
 
+  it('does not strand a watered plant when the count of games was lost', () => {
+    const s = readFriends('{"open":true,"hearts":{"plant:ot":2},"plays":"x","watered":{"plant:ot":12}}')
+    expect(plantStep(s, 'ot')).toBe('wait')
+    expect(plantStep(countPlay(s), 'ot')).toBe('please')
+  })
+
+  it('opens the garden again for whoever holds stars but lost the friends', () => {
+    expect(readFriends('{', true).open).toBe(true)
+    expect(readFriends(null, true).open).toBe(true)
+    expect(readFriends(null, false).open).toBe(false)
+  })
+
   it('does not strand a plant whose watering mark was lost', () => {
     const s = readFriends('{"open":true,"hearts":{"plant:ot":2},"plays":0}')
     expect(plantStep(s, 'ot')).toBe('wait')

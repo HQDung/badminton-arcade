@@ -7,7 +7,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
 import type { Scene } from '@babylonjs/core/scene'
 import { doorShapes, headAt, heart, plantPieces } from './doorShapes'
-import { stepBurst } from './folkStage.hot'
+import { inReach, stepBurst } from './folkStage.hot'
 import { emptyFriends, heartsOf, parkPlantIds, plantFriend, plantStep, type FriendsSave, type ParkPlantId, type PlantStep } from './friends'
 import type { makeGeometry } from './geometry'
 import { bar, move, pebble, spun } from './itemShapes'
@@ -149,6 +149,7 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
   })) as Record<SignId, Mesh>
   sign.setEnabled(false)
 
+  let wanted = true
   let save = emptyFriends(), time = 0, meX = 1e6, meZ = 1e6
   let near: PlantRig | null = null, atPump = false, carried = false, taps = 0, stayed = 0, burst = 9, burstRig: PlantRig = rigs[0], loved = false
   let now: ParkSpot | null = null
@@ -244,8 +245,13 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       save = next
       refresh()
     },
-    setEnabled(shown) { all.setEnabled(shown) },
+    setEnabled(shown) {
+      wanted = shown
+      all.setEnabled(shown)
+    },
     step(dt, x, z, heading = 0) {
+      const eye = scene.activeCamera?.position, seen = wanted && (!eye || inReach(eye.x, eye.z, middle.x, middle.z, 95))
+      if (all.isEnabled(false) !== seen) all.setEnabled(seen)
       const wide = Math.hypot(x - middle.x, z - middle.z)
       if (wide > 60 && meX === 1e6) return false
       time += dt

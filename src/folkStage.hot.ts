@@ -17,6 +17,12 @@ export type Flight = { on: boolean; time: number; x: number; y: number; z: numbe
 
 const flying = 0.55
 
+/** Whether something at x, z is near enough to the eye to be drawn. */
+export function inReach(eyeX: number, eyeZ: number, x: number, z: number, reach: number): boolean {
+  const dx = x - eyeX, dz = z - eyeZ
+  return dx * dx + dz * dz < reach * reach
+}
+
 export function stepWalker(w: Walker, dt: number, time: number): void {
   const pace = w.bitten ? 0.5 : 1, moves = w.speed > 0
   if (moves) w.phase += dt * w.speed * pace

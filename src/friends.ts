@@ -47,21 +47,23 @@ const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const count = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
 
-export function readFriends(raw: string | null | undefined): FriendsSave {
-  const save = emptyFriends()
+/** `held`: the door has been held before, as its own save tells, so the garden is open whatever this one says. */
+export function readFriends(raw: string | null | undefined, held = false): FriendsSave {
+  const save = { ...emptyFriends(), open: held }
   let from: Record<string, unknown>
   try {
     from = record(JSON.parse(raw || '{}'))
   } catch {
     return save
   }
-  save.open = from.open === true
+  save.open = held || from.open === true
   if (count(from.plays)) save.plays = from.plays
   const hearts = record(from.hearts), watered = record(from.watered)
   for (const { id } of friends) {
     const have = hearts[id], at = watered[id]
     if (have === 1 || have === 2 || have === 3) save.hearts[id] = have
-    if (count(at)) save.watered[id] = at
+    // A count that was lost must not leave the plant waiting for all those games again.
+    if (count(at)) save.watered[id] = Math.min(at, save.plays)
   }
   return save
 }

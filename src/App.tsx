@@ -1,4 +1,4 @@
-import { biteAfterWin, biteStorageKey, cureOne, readBite, rollBite, writeBite, type Bite } from './bitten'
+import { biteAfterWin, biteStorageKey, cureOne, flood, readBites, writeBites, type Bite } from './bitten'
 import { cityFolk } from './cityFolk'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { CheckIcon, CoinIcon, MenuIcon, PauseIcon, StampIcon, TargetIcon, TrophyIcon } from './icons'
@@ -402,14 +402,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   doorOpenRef.current = doorOpen
   // The level to go back into, when it was just lost.
   const [doorAgain, setDoorAgain] = useState<number>()
-  const [bite, setBite] = useState(() => readBite(readSetting(biteStorageKey), cityFolk))
-  const biteRef = useRef(bite)
+  const [bites, setBites] = useState(() => readBites(readSetting(biteStorageKey), cityFolk))
+  const bitesRef = useRef(bites)
   const [raid, setRaid] = useState<'film' | 'guide' | null>(null)
   raidRef.current = raid
   const [nearBitten, setNearBitten] = useState(false)
   const [parkSpot, setParkSpot] = useState<ParkSpot | null>(null)
   const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
-  const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey)))
+  const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0)))
   const friendsRef = useRef(friends)
   const [fishingOpen, setFishingOpen] = useState(false)
   const fishingOpenRef = useRef(fishingOpen)
@@ -639,7 +639,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           sound: (kind) => { if (kind === 'heart') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'water' || kind === 'fill' ? 'splash' : 'ratchet') },
         },
         onFolk: {
-          cured: (id) => keepBite(cureOne(biteRef.current, id)),
+          cured: (id) => keepBites(cureOne(bitesRef.current, id)),
           near: setNearBitten,
           sound: (kind) => { if (kind === 'cure') controller.current?.stingerSound('stamp'); else controller.current?.fishingSound(kind === 'throw' ? 'cast' : 'splash') },
         },
@@ -2356,20 +2356,20 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  function keepBite(next: Bite | null) {
-    if (next === biteRef.current) return
-    biteRef.current = next
-    setBite(next)
-    saveSetting(biteStorageKey, writeBite(next))
+  function keepBites(next: readonly Bite[]) {
+    if (next === bitesRef.current) return
+    bitesRef.current = next
+    setBites(next)
+    saveSetting(biteStorageKey, writeBites(next))
   }
 
   // A lost level: the zombies come through, and the player only watches.
   function loseDoor(level: number) {
-    const next = rollBite(level, cityFolk, Math.random)
+    const next = flood(bitesRef.current, level, cityFolk, Math.random)
     closeDoor()
-    keepBite(next)
+    keepBites(next)
     setRaid('film')
-    controller.current?.playFlood(next.who, () => setRaid((now) => now && 'guide'))
+    controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
   }
 
   function openDoor() {
@@ -2407,7 +2407,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setDoorSave(next)
     saveSetting(doorStorageKey, writeDoor(next))
     earnXu(xu)
-    keepBite(biteAfterWin(biteRef.current, level))
+    keepBites(biteAfterWin(bitesRef.current, level))
     if (level === 1) updateFriends(openHearts)
   }
 
@@ -2566,8 +2566,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       pill = pillButton('friends', text.friends.title, undefined, () => setFriendsOpen(true), undefined, 'friends')
     } else if (parkSpot) {
       pill = pillButton(parkIcon(parkSpot), 'plant' in parkSpot && parkSpot.act === 'please' ? text.park.please[parkSpot.plant] : text.park[parkSpot.act as 'shake' | 'water' | 'pump'], undefined, () => controller.current?.actPark(), undefined, 'park')
-    } else if (nearBitten) {
-      pill = pillButton('throw', text.door.throwAt, undefined, () => controller.current?.throwFruit(), text.door.help, 'cure')
     } else if (atFishingSpot) {
       pill = pillButton('rod', text.lobby.fish, text.lobby.fishingSpot, () => openFishing())
     } else if (atStringCounter) {
@@ -2585,6 +2583,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       }, undefined, 'nursing')
     } else if (atWheelchairRace) {
       pill = pillButton('race', text.city.stops.race.pill, text.city.stops.race.label, openRaceEntry, undefined, 'race')
+    } else if (nearBitten) {
+      pill = pillButton('throw', text.door.throwAt, undefined, () => controller.current?.throwFruit(), text.door.help, 'cure')
     } else if (inHall || onDeck) {
       pill = pillButton('shuttle', onDeck ? text.menu.enterShipCourt : text.menu.enterCourt, undefined, openCourtMenu, undefined, 'court')
     } else if (questStop) {
@@ -2611,8 +2611,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
   }, [phase, friends, doorSave])
   useEffect(() => {
-    if (phase !== 'loading' && phase !== 'failed') controller.current?.setBitten(bite?.who ?? [])
-  }, [phase, bite])
+    if (phase !== 'loading' && phase !== 'failed') controller.current?.setBitten(bites.flatMap((bite) => bite.who))
+  }, [phase, bites])
 
   // The desktop hint shows until the first time the Menu opens.
   useEffect(() => {
@@ -3142,7 +3142,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
           {(Raid) => <Raid text={text} film={raid === 'film'} onSkip={() => controller.current?.skipFlood()} onGo={() => setRaid(null)}
-            onAgain={() => { setRaid(null); setDoorAgain(bite?.level); enterDoor() }} />}
+            onAgain={() => { setRaid(null); setDoorAgain(bites.at(-1)?.level); enterDoor() }} />}
         </LazyChunk>
       )}
       {chrome.overlay === 'friends' && (

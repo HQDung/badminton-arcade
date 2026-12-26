@@ -1,5 +1,7 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode'
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import { expect, it, vi } from 'vitest'
 import { cityFolk } from './cityFolk'
@@ -92,4 +94,32 @@ it('cures whoever the fruit hits, one throw at a time and only from close by', (
   expect(stage.zombies()).toEqual(['meo-xam'])
   run(0.2, 100, 100)
   expect(on.near).toHaveBeenLastCalledWith(false)
+})
+
+it('draws nobody the camera is far from, and looks from the film while it runs', () => {
+  const { scene, stage } = city()
+  stage.show(['di-cho', 'che'])
+  const camera = new FreeCamera('eye', new Vector3(400, 3, 400), scene)
+  scene.activeCamera = camera
+  const seen = () => scene.meshes.filter((mesh) => /^(folk|bitten|help)/.test(mesh.name) && mesh.isEnabled()).length
+  stage.step(0.05, 400, 400)
+  expect(seen()).toBe(0)
+  const near = cityFolk.find((one) => one.id === 'di-cho')!
+  camera.position.set(near.x, 3, near.z + 6)
+  stage.step(0.05, near.x, near.z)
+  expect(seen()).toBeGreaterThan(0)
+  camera.position.set(400, 3, 400)
+  stage.play(['di-cho'], () => {})
+  for (let t = 0; t < 5; t += 0.05) stage.step(0.05, 400, 400)
+  expect(stage.movie.on).toBe(true)
+  expect(seen()).toBeGreaterThan(0)
+})
+
+it('keeps the bitten of another level through the film', () => {
+  const { stage, run } = city()
+  stage.show(['hoc-tro'])
+  stage.play(['di-cho'], () => {}, ['hoc-tro'])
+  expect(stage.zombies()).toEqual(['hoc-tro'])
+  run(12)
+  expect(stage.zombies().sort()).toEqual(['di-cho', 'hoc-tro'])
 })

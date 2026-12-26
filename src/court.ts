@@ -95,7 +95,7 @@ export type GameController = {
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
   setBitten: (ids: readonly string[]) => void
-  playFlood: (ids: readonly string[], done: () => void) => void
+  playFlood: (ids: readonly string[], done: () => void, still?: readonly string[]) => void
   skipFlood: () => void
   throwFruit: () => boolean
   throwAt: (x: number, y: number) => boolean

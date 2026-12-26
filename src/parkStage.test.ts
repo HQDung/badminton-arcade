@@ -1,4 +1,6 @@
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine'
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'
 import { Scene } from '@babylonjs/core/scene'
 import { expect, it, vi } from 'vitest'
 import { countPlay, emptyFriends, openHearts, parkPlantIds, pleasePlant, shakePlant, waterPlant, type FriendsSave, type ParkPlantId } from './friends'
@@ -153,4 +155,19 @@ it('makes nothing new while it runs', () => {
   }
   expect(scene.meshes.length).toBe(meshes)
   expect(scene.materials.length).toBe(materials)
+})
+
+it('is not drawn for a camera far away', () => {
+  const { scene, stage, stay } = park(opened)
+  const camera = new FreeCamera('eye', new Vector3(0, 3, 0), scene)
+  scene.activeCamera = camera
+  const seen = () => scene.meshes.filter((mesh) => mesh.isEnabled()).length
+  stay(far)
+  expect(seen()).toBe(0)
+  camera.position.set(beside('ot').x, 4, beside('ot').z + 8)
+  stay(beside('ot'))
+  expect(seen()).toBeGreaterThan(5)
+  stage.setEnabled(false)
+  stay(beside('ot'))
+  expect(seen()).toBe(0)
 })
