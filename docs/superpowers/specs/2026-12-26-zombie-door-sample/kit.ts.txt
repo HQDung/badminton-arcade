@@ -1,0 +1,100 @@
+import { bar, move, pebble, plate, spun } from '/home/tntn/badminton-arcade/src/itemShapes'
+import { armPieces, headHeight, headPieces, legPieces, movedPieces, personPieces, shade, shoulder, torsoPieces, type Piece, type PersonLook } from '/home/tntn/badminton-arcade/src/peopleShapes'
+import { solid, tile, cuts } from '/home/tntn/badminton-arcade/src/blockShapes'
+import { ringData, placed } from '/home/tntn/badminton-arcade/src/roundShapes'
+export { bar, move, pebble, plate, spun, shade, personPieces, movedPieces }
+export type P = Piece
+const both = (f: (s: number) => P[]) => [...f(-1), ...f(1)]
+const ga = 2.39996
+/** An angry face on a body of radius r at height y, facing +z. */
+export const face = (r: number, y: number, z = r * 0.93, k = 1): P[] => both((s) => [
+  pebble('#fffdf4', s * 0.3 * r * k, y + 0.12 * r, z, 0.42 * r * k, 0.5 * r * k, 0.2 * r),
+  pebble('#1f2030', s * 0.25 * r * k, y + 0.1 * r, z + 0.09 * r, 0.19 * r * k, 0.27 * r * k, 0.1 * r),
+  pebble('#ffffff', s * 0.25 * r * k + 0.04 * r, y + 0.17 * r, z + 0.14 * r, 0.07 * r, 0.08 * r, 0.04 * r),
+  bar('#3a2430', [[s * 0.52 * r * k, y + 0.52 * r, z + 0.02 * r, 0.06 * r], [s * 0.1 * r * k, y + 0.32 * r, z + 0.12 * r, 0.075 * r]]),
+]).concat([bar('#5a2430', [[-0.17 * r, y - 0.3 * r, z + 0.0 * r, 0.035 * r], [0, y - 0.23 * r, z + 0.05 * r, 0.045 * r], [0.17 * r, y - 0.3 * r, z, 0.035 * r]])])
+const leaf = (hex: string, a: number, y: number, long: number, wide: number, up = 0.3): P => bar(hex, [[0, y, 0, 0.02, 0.02], [Math.sin(a) * long * 0.5, y + long * up, Math.cos(a) * long * 0.5, wide, 0.025], [Math.sin(a) * long, y + long * up * 0.5, Math.cos(a) * long, 0.02, 0.02]], { sides: 10, smooth: 4 })
+export type Fruit = 'dua' | 'ot' | 'sauRieng' | 'chuoi' | 'chomChom' | 'duaHau'
+/** A fruit with its middle at y = 0, about 0.9 wide. */
+export const fruit: Record<Fruit, () => P[]> = {
+  duaHau: () => [pebble('#3f8f46', 0, 0, 0, 0.98, 0.9, 0.94, undefined, 28), ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.283 + 0.35
+    return bar('#1f5a34', Array.from({ length: 9 }, (_, k) => { const t = (k + 0.6) / 9.2 * Math.PI, w = 0.02 + 0.025 * Math.sin(t) * (k % 2 ? 1.3 : 0.7); return [Math.sin(t) * Math.sin(a) * 0.485, Math.cos(t) * 0.445, Math.sin(t) * Math.cos(a) * 0.465, w, 0.02] as const }), { sides: 6 }) }),
+    bar('#6b7a3a', [[0, 0.42, 0, 0.035], [0.03, 0.55, 0, 0.03], [0.12, 0.6, 0.02, 0.02]]), ...face(0.46, 0, 0.44)],
+  dua: () => [pebble('#8a5a38', 0, 0, 0, 0.92, 0.9, 0.9, undefined, 24), ...Array.from({ length: 40 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 40, q = Math.sqrt(1 - y * y), a = i * ga
+    return bar(i % 2 ? '#a5744a' : '#74492c', [[q * Math.sin(a) * 0.44, y * 0.43 + 0.06, q * Math.cos(a) * 0.43, 0.012], [q * Math.sin(a) * 0.475, y * 0.45 - 0.02, q * Math.cos(a) * 0.465, 0.012]]) }).filter((_, i) => { const y = 1 - 2 * (i + 0.5) / 40; return !(Math.cos(i * ga) > 0.3 && Math.abs(y) < 0.6) }),
+    pebble('#d8b27a', 0, 0.43, 0, 0.3, 0.08, 0.3), ...face(0.45, 0, 0.42)],
+  sauRieng: () => [pebble('#a3a63c', 0, 0, 0, 0.86, 0.92, 0.84, undefined, 24), ...Array.from({ length: 120 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 120, q = Math.sqrt(1 - y * y), a = i * ga, [x, z] = [q * Math.sin(a), q * Math.cos(a)]
+    return z > 0.62 && y > -0.45 && y < 0.6 ? null : bar(i % 3 ? '#b9b84a' : '#8c9434', [[x * 0.4, y * 0.43, z * 0.39, 0.055], [x * 0.52, y * 0.56, z * 0.51, 0.006]], { sides: 6 }) }).filter((p): p is P => !!p),
+    bar('#7a6a34', [[0, 0.42, 0, 0.05], [0.02, 0.62, 0, 0.045]]), ...face(0.45, 0, 0.4)],
+  ot: () => [bar('#e23b2e', [[0, 0.42, 0, 0.2], [0, 0.2, 0, 0.29], [0.01, -0.12, 0, 0.25], [0.08, -0.42, 0, 0.13], [0.24, -0.62, 0, 0.02]], { sides: 20, smooth: 5 }), pebble('#4f8f3a', 0, 0.45, 0, 0.44, 0.16, 0.44), bar('#4f8f3a', [[0, 0.46, 0, 0.05], [0.05, 0.62, 0, 0.04], [0.16, 0.7, 0, 0.03]]), ...face(0.38, 0.12, 0.26)],
+  chuoi: () => [bar('#f3c93a', [[-0.1, 0.52, 0, 0.09], [0.06, 0.28, 0, 0.2], [0.12, -0.04, 0, 0.23], [0.02, -0.36, 0, 0.18], [-0.2, -0.56, 0, 0.05]], { sides: 18, smooth: 5 }), pebble('#6b4a2c', -0.12, 0.56, 0, 0.13, 0.12, 0.13), pebble('#6b4a2c', -0.22, -0.57, 0, 0.09, 0.08, 0.09), ...move(face(0.34, 0.06, 0.21), 0.1, 0, 0)],
+  chomChom: () => [pebble('#d8363f', 0, 0, 0, 0.8, 0.8, 0.8, undefined, 24), ...Array.from({ length: 150 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 150, q = Math.sqrt(1 - y * y), a = i * ga, [x, z] = [q * Math.sin(a), q * Math.cos(a)]
+    return z > 0.6 && y > -0.5 && y < 0.62 ? null : bar(i % 3 ? '#ef5a4a' : '#e9a04a', [[x * 0.37, y * 0.37, z * 0.37, 0.024], [x * 0.49, y * 0.49 + 0.02, z * 0.49, 0.016], [x * 0.56 + 0.03, y * 0.54 + 0.05, z * 0.56, 0.007]], { sides: 5 }) }).filter((p): p is P => !!p), ...face(0.42, 0, 0.38)],
+}
+const soil = (): P[] => [pebble('#5b3d2c', 0, 0.02, 0, 1.25, 0.3, 1.1), pebble('#6e4b34', 0.12, 0.09, 0.1, 0.8, 0.2, 0.7)]
+const greens = ['#3f8a3c', '#57a548', '#6fba52']
+/** A guarding plant: its fruit is its head. */
+export const plant = (id: Fruit, bed = true): P[] => {
+  const base = bed ? soil() : [], leaves = Array.from({ length: 7 }, (_, i) => leaf(greens[i % 3], i * ga, 0.12, 0.72, 0.17, 0.35))
+  if (id === 'dua') return [...base, bar('#8a6a48', [[0, 0, 0, 0.2], [0.06, 0.6, 0, 0.15], [0, 1.15, 0, 0.13]]), ...Array.from({ length: 9 }, (_, i) => leaf(greens[i % 3], i * ga, 1.72, 1.05, 0.17, 0.12)), ...move(fruit.dua(), 0, 1.4, 0.05, 0, 0.92)]
+  if (id === 'ot') return [...base, ...leaves, bar(greens[0], [[0, 0, 0, 0.07], [0.03, 0.5, -0.05, 0.05]]), ...move(fruit.ot(), 0, 1.0, 0, 0, 0.95), ...Array.from({ length: 4 }, (_, i) => leaf(greens[i % 3], i * 1.57 + 0.6, 1.48, 0.45, 0.11, 0.2))]
+  if (id === 'chuoi') return [...base, bar('#8fae4a', [[0, 0, 0, 0.19], [0, 0.8, 0, 0.14]]), ...Array.from({ length: 6 }, (_, i) => leaf(greens[i % 3], i * 1.05 + 0.5, 0.75, 1.05, 0.24, 0.75)), ...move(fruit.chuoi(), 0, 0.98, 0.24, 0, 0.92)]
+  if (id === 'duaHau') return [...base, ...leaves, bar(greens[0], [[-0.6, 0.12, 0.2, 0.035], [-0.75, 0.3, 0.3, 0.03], [-0.62, 0.42, 0.34, 0.02]]), ...move(fruit.duaHau(), 0, 0.55, 0)]
+  return [...base, bar('#7a5a3c', [[0, 0, 0, 0.12], [0, 0.55, 0, 0.09]]), ...leaves, ...move(fruit[id](), 0, 0.98, 0.02), ...Array.from({ length: 5 }, (_, i) => leaf(greens[i % 3], i * 1.26 + 0.4, 1.4, 0.5, 0.14, 0.15))]
+}
+export const bamboo = (): P[] => [...soil(), ...[-0.42, -0.14, 0.14, 0.42].flatMap((x, i) => { const h = 1.35 + (i % 2) * 0.25; return [spun(i % 2 ? '#8fae4a' : '#a4bd58', Array.from({ length: 9 }, (_, k) => [k % 2 ? 0.115 : 0.13, k * h / 8] as const).concat([[0.02, h + 0.02]]), x, 0, (i % 2) * 0.12), leaf('#6d9c3d', i * 2.2, h * 0.8, 0.5, 0.08, 0.3), leaf('#8fbf55', i * 2.2 + 2.4, h, 0.5, 0.08, 0.3)] })]
+export const lotus = (): P[] => [pebble('#3b6f74', 0, 0.02, 0, 1.3, 0.16, 1.15), ...[0, 2, 4].map((a) => pebble('#4f9a58', Math.sin(a) * 0.4, 0.12, Math.cos(a) * 0.34, 0.6, 0.05, 0.54)), bar('#5c9a4a', [[0, 0, 0, 0.05], [0, 0.6, 0, 0.045]]), ...[0, 1].flatMap((ring) => Array.from({ length: 8 }, (_, i) => { const a = i / 8 * 6.283 + ring * 0.39, r = ring ? 0.18 : 0.33; return bar(ring ? '#ffd0dd' : '#f59ab8', [[0, 0.58, 0, 0.03], [Math.sin(a) * r, 0.72 + ring * 0.08, Math.cos(a) * r, 0.13, 0.03], [Math.sin(a) * r * 1.25, 0.98 + ring * 0.08, Math.cos(a) * r * 1.25, 0.015, 0.015]], { sides: 8, smooth: 4 }) })), pebble('#ffd45c', 0, 0.76, 0, 0.26, 0.2, 0.26)]
+
+const cut = cuts.block
+type Z = { shirt: string; pants: string; skin?: string; hat?: 'non' | 'pot' | 'none'; step?: number; tilt?: number; hair?: string; style?: PersonLook['style'] }
+/** Somebody from the other side: a square person with a weed on the head. */
+export const zombie = ({ shirt, pants, skin = '#93b487', hat = 'none', step = 0.35, tilt = 0.16, hair = '#4a4a3e', style = 'thin' }: Z): P[] => {
+  const look: PersonLook = { shirt, pants, skin, hair, style, shoes: '#4a4148' }, legs = legPieces(look)
+  const head = [...headPieces(look),
+    ...both((s) => [pebble('#fff2a0', s * 0.098, 0.004, 0.226, s > 0 ? 0.135 : 0.105, s > 0 ? 0.15 : 0.12, 0.03), pebble('#2a2a30', s * 0.098, 0.0, 0.243, 0.045, 0.05, 0.016)]),
+    pebble('#4c3a40', 0.0, -0.118, 0.215, 0.16, 0.07, 0.03), tile('#fffbe8', [0.035, -0.1, 0.234], 0.03, 0.03, 0.3, { back: true }),
+    ...(hat === 'non' ? [spun('#e2c684', [[0.47, 0.13], [0.45, 0.16], [0.02, 0.5], [0, 0.5]], 0, 0, 0, 28)] : hat === 'pot' ? [spun('#8d98a5', [[0.31, 0.06], [0.34, 0.08], [0.3, 0.11], [0.29, 0.42], [0.25, 0.46], [0, 0.46]], 0, 0, 0, 24), pebble('#5d6773', 0, 0.49, 0, 0.12, 0.09, 0.12)] : [bar('#6c8f3e', [[0, 0.22, 0, 0.03], [0.03, 0.4, 0, 0.022]]), move([leaf('#8fae4a', 1.2, 0, 0.26, 0.08, 0.5)], 0.03, 0.38, 0)[0], move([leaf('#6c8f3e', 4.4, 0, 0.24, 0.08, 0.5)], 0.03, 0.38, 0)[0]])]
+  const half = legs.length / 2
+  return [...movedPieces(movedPieces(legs.slice(0, half), 0, -0.8, 0), 0, 0.8, 0, [-step, 0, 0]), ...movedPieces(movedPieces(legs.slice(half), 0, -0.8, 0), 0, 0.8, 0, [step * 0.7, 0, 0]),
+    ...torsoPieces(look, 0.05), ...[-1, 1].flatMap((s) => movedPieces(armPieces(look, s as 1, 0.05, 0.1), s * shoulder.x, shoulder.y, 0.04, [s > 0 ? -1.45 : -1.15, 0, 0])),
+    // Torn hem and a patch.
+    ...[-0.13, 0.02, 0.14].map((x, i) => solid(shade(shirt, 0.8), cut, [[0.66 - i % 2 * 0.04, 0.05, 0.02, x, 0.14], [0.76, 0.1, 0.03, x, 0.142]], 0.008)), solid(shade(shirt, 1.3), cut, [[0.92, 0.1, 0.02, 0.08, 0.137], [1.02, 0.1, 0.02, 0.08, 0.137]], 0.008),
+    ...movedPieces(head, 0.02, headHeight - 0.02, 0.09, [0.1, 0.1, -tilt])]
+}
+export const hero = (pull = false, walk = 0): P[] => {
+  const look: PersonLook = { shirt: '#f4efe3', pants: '#2f4a7a', skin: '#eab896', shoes: '#e0584d', hair: '#2e2430' }, legs = legPieces(look), half = legs.length / 2
+  return [...movedPieces(movedPieces(legs.slice(0, half), 0, -0.8, 0), 0, 0.8, 0, [-walk, 0, 0]), ...movedPieces(movedPieces(legs.slice(half), 0, -0.8, 0), 0, 0.8, 0, [walk, 0, 0]), ...torsoPieces(look),
+    ...movedPieces(armPieces(look, -1), -shoulder.x, shoulder.y, 0, [pull ? -1.4 : walk * 0.7, 0, 0]), ...movedPieces(armPieces(look, 1), shoulder.x, shoulder.y, 0, [pull ? -1.0 : -walk * 0.7, 0, 0]),
+    ...movedPieces([...headPieces(look), solid('#e0483e', cut, [[0.075, 0.512, 0.488, 0, 0], [0.14, 0.512, 0.488, 0, 0]], 0.09, [0.012, 0.012]), bar('#e0483e', [[0.1, 0.1, -0.24, 0.035, 0.03], [0.17, 0.0, -0.34, 0.05, 0.015], [0.14, -0.12, -0.37, 0.05, 0.012]])], 0, headHeight, 0)]
+}
+/** The slingshot: a forked trunk with a leather pouch. `back` is how far it is drawn. */
+export const sling = (back = 1.1, low = 0.35): P[] => [
+  bar('#7a5233', [[0, -0.05, 0, 0.2], [0, 0.55, 0, 0.15]], { sides: 14 }), ...both((s) => [bar('#7a5233', [[0, 0.45, 0, 0.13], [s * 0.32, 0.85, 0, 0.12], [s * 0.5, 1.45, 0, 0.1]], { sides: 14 }), pebble('#8d6240', s * 0.505, 1.47, 0, 0.23, 0.13, 0.23), spun('#e0584d', [[0.115, 0], [0.135, 0.03], [0.135, 0.13], [0.115, 0.16]], s * 0.485, 1.24, 0),
+    bar('#3a2430', [[s * 0.49, 1.34, 0.08, 0.04, 0.03], [s * 0.3, 1.34 - low, back, 0.045, 0.03]])]), bar('#6b3a2c', [[-0.32, 1.34 - low, back - 0.04, 0.1, 0.03], [0, 1.31 - low, back + 0.28, 0.16, 0.04], [0.32, 1.34 - low, back - 0.04, 0.1, 0.03]])]
+/** The door between the two worlds: free standing, arched, coral, half open. */
+export const doorFrame = (hex = '#ff6b4a'): P[] => {
+  const w = 1.02, h = 2.25, arc = Array.from({ length: 13 }, (_, i) => { const a = Math.PI - i / 12 * Math.PI; return [Math.cos(a) * w, h + Math.sin(a) * w * 0.8, 0, 0.13, 0.16] as const })
+  return [bar(hex, [[-w, 0, 0, 0.13, 0.16], [-w, h * 0.5, 0, 0.13, 0.16], ...arc, [w, h * 0.5, 0, 0.13, 0.16], [w, 0, 0, 0.13, 0.16]], { sides: 12, square: 3, smooth: 2, ends: 0 }), ...both((s) => [plate(shade(hex, 0.78), s * w, 0.12, 0, 0.42, 0.26, 0.46)]), plate('#d5c8b0', 0, 0.03, 0.1, 2.9, 0.1, 1.2), plate('#c6b79f', 0, 0.02, 0.35, 3.3, 0.06, 1.5),
+    pebble('#ffd45c', 0, h + w * 0.8 + 0.02, 0.17, 0.3, 0.3, 0.12), ...[0, 1, 2, 3, 4].map((i) => { const a = Math.PI * (0.18 + i * 0.16); return pebble('#ffe9a8', Math.cos(a) * w, h + Math.sin(a) * w * 0.8, 0.17, i === 2 ? 0 : 0.09, i === 2 ? 0 : 0.09, 0.05) }).filter((_, i) => i !== 2)]
+}
+export const doorOutline = (w = 0.93, h = 2.25): [number, number][] => [[-w, 0.06], [w, 0.06], [w, h], ...Array.from({ length: 11 }, (_, i): [number, number] => { const a = (i + 1) / 12 * Math.PI; return [Math.cos(a) * w, h + Math.sin(a) * w * 0.8] }), [-w, h]]
+/** The nest zombies come out of: a mound of roots round a pale green glow. */
+export const nestRoots = (): P[] => [pebble('#4a3a3a', 0, 0.1, 0, 3.4, 1.0, 3.0), pebble('#584547', 0.3, 0.35, -0.3, 2.3, 1.0, 1.9), ...Array.from({ length: 11 }, (_, i) => { const a = i / 11 * 6.283; return bar(i % 2 ? '#5d4a48' : '#443536', [[Math.sin(a) * 2.3, 0, Math.cos(a) * 2.0, 0.09], [Math.sin(a) * 1.6, 0.7 + i % 3 * 0.2, Math.cos(a) * 1.4, 0.17], [Math.sin(a) * 0.95, 1.5 + i % 2 * 0.3, Math.cos(a) * 0.85, 0.15], [Math.sin(a + 0.5) * 0.7, 2.1 + i % 3 * 0.35, Math.cos(a + 0.5) * 0.6, 0.03]], { sides: 9, smooth: 4 }) })]
+export const nestGlow = (): P[] => [pebble('#c8f27a', 0, 1.0, 0.25, 1.35, 1.5, 1.2)]
+export const pot = (): P[] => [spun('#b06a4a', [[0, 0], [0.32, 0], [0.42, 0.42], [0.47, 0.44], [0.47, 0.54], [0.4, 0.55], [0.38, 0.47], [0, 0.47]], 0, 0, 0, 24), pebble('#5b3d2c', 0, 0.45, 0, 0.74, 0.12, 0.74)]
+export const sprout = (n: number): P[] => [bar('#57a548', [[0, 0, 0, 0.04], [0.02, 0.25 * n, 0, 0.03]]), ...Array.from({ length: 2 + n * 2 }, (_, i) => leaf(greens[i % 3], i * ga, 0.1 + i * 0.09, 0.3 + n * 0.07, 0.1, 0.5))]
+export const heart = (hex: string): P[] => [bar(hex, [[-0.02, -0.3, 0, 0.03, 0.05], [0.12, -0.12, 0, 0.17, 0.13], [0.19, 0.1, 0, 0.17, 0.14], [0.17, 0.22, 0, 0.06, 0.07]], { smooth: 4 }), bar(hex, [[0.02, -0.3, 0, 0.03, 0.05], [-0.12, -0.12, 0, 0.17, 0.13], [-0.19, 0.1, 0, 0.17, 0.14], [-0.17, 0.22, 0, 0.06, 0.07]], { smooth: 4 })]
+export { ringData, placed }
+/** Watering can. */
+export const can = (): P[] => [spun('#5c9a92', [[0, 0], [0.24, 0], [0.26, 0.04], [0.22, 0.36], [0.2, 0.4], [0.17, 0.4], [0.17, 0.34], [0, 0.34]], 0, 0, 0, 24), bar('#5c9a92', [[0.18, 0.1, 0, 0.06], [0.36, 0.26, 0, 0.045], [0.5, 0.48, 0, 0.035]]), spun('#ffd45c', [[0, 0], [0.04, 0], [0.11, 0.07], [0.11, 0.09], [0, 0.1]], 0.51, 0.46, 0), bar('#e0584d', [[-0.2, 0.08, 0, 0.03], [-0.42, 0.16, 0, 0.03], [-0.42, 0.42, 0, 0.03], [-0.16, 0.5, 0, 0.03], [0.1, 0.42, 0, 0.03]], { smooth: 4 })]
+/** The park's hand pump over a stone trough. */
+export const pump = (): P[] => [spun('#3f7f8a', [[0, 0], [0.2, 0], [0.2, 0.06], [0.12, 0.1], [0.11, 0.95], [0.15, 1.0], [0.15, 1.1], [0, 1.2]], 0, 0, 0, 20), bar('#3f7f8a', [[0, 0.85, 0.05, 0.055], [0, 0.9, 0.3, 0.05], [0, 0.72, 0.4, 0.045]]), bar('#e0584d', [[0, 1.1, 0, 0.035], [0, 1.28, -0.25, 0.035], [0, 0.95, -0.62, 0.03]]), pebble('#e0584d', 0, 0.94, -0.64, 0.1, 0.1, 0.1), spun('#b9b0a0', [[0, 0.02], [0.46, 0.02], [0.52, 0.3], [0.44, 0.31], [0.4, 0.14], [0, 0.14]], 0, 0, 0.62, 26), pebble('#79c1cd', 0, 0.22, 0.62, 0.84, 0.05, 0.84)]
+/** The way in: two posts and an arch grown over with leaves and flowers. */
+export const leafArch = (): P[] => { const w = 1.75, pts = Array.from({ length: 17 }, (_, i) => { const a = Math.PI - i / 16 * Math.PI; return [Math.cos(a) * w, 2.0 + Math.sin(a) * 1.15] as const })
+  return [...both((s) => [bar('#8a5a3b', [[s * w, 0, 0, 0.12], [s * w, 2.0, 0, 0.1]])]), bar('#8a5a3b', pts.map(([x, y]) => [x, y, 0, 0.09] as const)), ...pts.flatMap(([x, y], i) => [pebble(greens[i % 3], x, y + 0.03, (i % 2) * 0.12 - 0.06, 0.62, 0.42, 0.5), ...(i % 2 ? [pebble(['#f2a7c3', '#ffe08a', '#f4efe3'][i % 3], x * 1.04, y + 0.12, 0.27, 0.17, 0.17, 0.09)] : [])]), ...both((s) => [0.4, 0.95, 1.5].map((y, i) => pebble(greens[i], s * w, y, 0.05, 0.4, 0.42, 0.36)))] }
+/** A flower bed with a rim of round stones. */
+export const bed = (rx: number, rz: number): P[] => [pebble('#5b3d2c', 0, 0.0, 0, rx * 2, 0.26, rz * 2), pebble('#6e4b34', 0.1, 0.05, 0, rx * 1.6, 0.22, rz * 1.5), ...Array.from({ length: Math.round((rx + rz) * 6) }, (_, i) => { const a = i / Math.round((rx + rz) * 6) * 6.283; return pebble(['#b9b0a0', '#a99f90', '#c8bfae'][i % 3], Math.sin(a) * rx, 0.05, Math.cos(a) * rz, 0.34 + (i % 3) * 0.04, 0.24, 0.3) })]
+export const chess = (): P[] => [spun('#b9b0a0', [[0, 0], [0.26, 0], [0.1, 0.08], [0.09, 0.66], [0.5, 0.7], [0.52, 0.76], [0, 0.77]], 0, 0, 0, 26), plate('#f4efe3', 0, 0.785, 0, 0.6, 0.02, 0.6), ...Array.from({ length: 18 }, (_, i) => plate('#5d4029', -0.225 + (i % 6) * 0.09, 0.798, -0.225 + Math.floor(i / 6) * 0.18 + (i % 2) * 0.09, 0.085, 0.006, 0.085))]
+export const kite = (): P[] => [{ hex: '#ff6b4a', shape: placed(eggLike(), 0, 0, 0) }, bar('#ffd45c', [[0, -0.7, 0, 0.03], [0.15, -1.2, 0, 0.05], [-0.1, -1.7, 0, 0.03], [0.1, -2.2, 0, 0.01]], { smooth: 4 })]
+import { cutData } from '/home/tntn/badminton-arcade/src/roundShapes'
+const eggLike = () => cutData([[0, -0.75], [0.62, 0.15], [0, 0.75], [-0.62, 0.15]], 0.05, 0.02, true)
