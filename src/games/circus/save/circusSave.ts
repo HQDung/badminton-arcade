@@ -1,6 +1,8 @@
 // Which acts were passed, how well, and what that pays.
-export const actIds = ['juggling', 'plates', 'chairs'] as const
-export type ActId = typeof actIds[number]
+/** The nights in their order, each with its acts from left to right on the rack. */
+export const nights = [['juggling', 'plates', 'chairs'], ['rope', 'spinning', 'hats']] as const
+export type ActId = typeof nights[number][number]
+export const actIds: readonly ActId[] = nights.flat()
 export type Stars = 1 | 2 | 3
 export type CircusSave = { stars: Partial<Record<ActId, Stars>> }
 
@@ -26,3 +28,13 @@ export function finishAct(save: CircusSave, id: ActId, stars: Stars): { save: Ci
   const before = save.stars[id]
   return { save: { stars: { ...save.stars, [id]: Math.max(before ?? 0, stars) as Stars } }, xu: before ? again : firstPass[stars] }
 }
+
+const passed = (save: CircusSave, night: number) => nights[night].every((id) => save.stars[id])
+/** A night opens once every act of the night before it was passed. */
+export function nightsOpen(save: CircusSave): number {
+  let open = 1
+  while (open < nights.length && passed(save, open - 1)) open++
+  return open
+}
+/** The rack to stand before: the first that still has something to do. */
+export const nextNight = (save: CircusSave): number => Math.max(0, nights.findIndex((_, night) => night < nightsOpen(save) && !passed(save, night)))
