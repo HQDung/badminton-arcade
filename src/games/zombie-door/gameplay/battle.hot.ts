@@ -8,9 +8,23 @@ const dropStays = 6
 const rest = 12
 const emptyFor = 4
 
-function hurt(b: Battle, foe: Foe, amount: number) {
+const lotusEvery = 10
+
+function ache(foe: Foe, amount: number) {
   foe.hp -= amount
   foe.hurt = 0
+}
+
+// Hurting one of a stuck bunch hurts the whole bunch, once.
+function hurt(b: Battle, foe: Foe, amount: number) {
+  if (foe.linked <= 0) {
+    ache(foe, amount)
+    return
+  }
+  for (let i = 0; i < b.foes.length; i++) {
+    const other = b.foes[i]
+    if (other.on && other.linked > 0) ache(other, amount)
+  }
 }
 
 function addFruit(b: Battle, bed: Planted) {
@@ -72,19 +86,108 @@ function nearest(b: Battle, lane: number, z: number, within: number) {
   return found
 }
 
+const farFrom = (foe: Foe, shot: Shot) => {
+  const x = lanes[foe.lane] - shot.x, z = foe.z - shot.z
+  return Math.sqrt(x * x + z * z)
+}
+
+function burst(b: Battle, shot: Shot) {
+  const pieces = 1 + shot.hearts * 2
+  for (let i = 0; i < pieces; i++) {
+    const hit = nearest(b, (shot.lane + i) % lanes.length, shot.z, 3)
+    if (hit >= 0) hurt(b, b.foes[hit], 1)
+  }
+}
+
+function stun(b: Battle, shot: Shot) {
+  const wide = shot.hearts === 1 ? 2.5 : 5
+  for (let i = 0; i < b.foes.length; i++) {
+    const foe = b.foes[i]
+    if (!foe.on || (farFrom(foe, shot) > wide && !(shot.hearts === 3 && foe.lane === shot.lane))) continue
+    if (foe.still < 4) foe.still = 4
+  }
+}
+
+function stick(b: Battle, shot: Shot) {
+  for (let n = 0; n < 2 + shot.hearts; n++) {
+    let found = -1, best = Infinity
+    for (let i = 0; i < b.foes.length; i++) {
+      const foe = b.foes[i], away = farFrom(foe, shot)
+      if (!foe.on || foe.hp <= 0 || foe.linked >= 5 || away >= best) continue
+      best = away
+      found = i
+    }
+    if (found < 0) return
+    b.foes[found].linked = 5
+  }
+}
+
+// Down the lane past the first few, nearest the door first, and home again.
+function sweep(b: Battle, shot: Shot) {
+  let limit = Infinity
+  for (let n = 0; n < shot.hearts; n++) {
+    let found = -1
+    for (let i = 0; i < b.foes.length; i++) {
+      const foe = b.foes[i]
+      if (!foe.on || foe.lane !== shot.lane || foe.z >= limit) continue
+      if (found < 0 || foe.z > b.foes[found].z) found = i
+    }
+    if (found < 0) return
+    limit = b.foes[found].z
+    hurt(b, b.foes[found], 2)
+  }
+}
+
 function land(b: Battle, shot: Shot) {
+  if (shot.id === 'chuoi') {
+    sweep(b, shot)
+    if (shot.back) shot.on = false
+    else {
+      shot.back = true
+      shot.left += flightTime
+    }
+    return
+  }
   shot.on = false
   const hit = nearest(b, shot.lane, shot.z, 1.3)
   if (hit >= 0) hurt(b, b.foes[hit], 2)
+  if (shot.id === 'duaHau') burst(b, shot)
+  else if (shot.id === 'ot') b.fire[shot.lane] = 2 + shot.hearts
+  else if (shot.id === 'sauRieng') stun(b, shot)
+  else if (shot.id === 'chomChom') stick(b, shot)
+}
+
+function burn(b: Battle, dt: number) {
+  let bunch = 0
+  for (let lane = 0; lane < b.fire.length; lane++) {
+    const heat = Math.min(dt, b.fire[lane])
+    if (heat <= 0) continue
+    b.fire[lane] -= heat
+    for (let i = 0; i < b.foes.length; i++) {
+      const foe = b.foes[i]
+      if (!foe.on || foe.lane !== lane) continue
+      if (foe.linked > 0) bunch = Math.max(bunch, heat)
+      else ache(foe, heat)
+    }
+  }
+  if (!bunch) return
+  for (let i = 0; i < b.foes.length; i++) if (b.foes[i].on && b.foes[i].linked > 0) ache(b.foes[i], bunch)
 }
 
 function grow(b: Battle, dt: number) {
   let fruiting = false, waiting = false
   for (let i = 0; i < b.beds.length; i++) {
     const bed = b.beds[i]
-    if (!bed.on || bed.id === 'sen') continue
-    fruiting = true
+    if (!bed.on) continue
     bed.grow += dt
+    if (bed.id === 'sen') {
+      if (bed.grow < lotusEvery) continue
+      bed.grow -= lotusEvery
+      const lane = Math.floor(i / cells.length)
+      for (let n = 0; n < bed.hearts; n++) dropAt(b, lanes[lane] + (n - (bed.hearts - 1) / 2) * 0.7, cells[i % cells.length] + 0.6)
+      continue
+    }
+    fruiting = true
     if (bed.grow < fruitEvery) continue
     bed.grow = addFruit(b, bed) ? bed.grow - fruitEvery : fruitEvery
   }
@@ -166,6 +269,7 @@ export function stepBattle(b: Battle, dt: number): void {
     shot.left -= dt
     if (shot.left <= 0) land(b, shot)
   }
+  burn(b, dt)
   grow(b, dt)
   shine(b, dt)
   walk(b, dt)
