@@ -66,7 +66,10 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 - **Reuse first:** `src/itemShapes.ts`, `src/sceneryShapes.ts`, `src/peopleShapes.ts`, `src/cityShapes.ts`, `src/clubShapes.ts`, `src/safariShapes.ts`, `src/playerShapes.ts`, `src/roundShapes.ts`, and for people `src/blockShapes.ts`; model files come from `scripts/soft/` and load from a `soft/` folder.
 - **Look at it close up** in the running game, day and night, beside the old version or the approved sample, before reporting it done. Say what is still in the old style.
 - **Keep the world light:** build scenery inside `forTheWorld`, cut big merged meshes with `cutIntoCells`, and switch far groups off (`docs/LOOK.md`, section 6).
-- `src/look.test.ts` must pass. Lower its counts when you replace boxes; never raise them to get a change through.
+- **Characters are joined square blocks** with smooth round edges, one colour of hair and every detail of the original. Scenery, things and animals keep their real smooth shape.
+- **Screens have no frames** (`docs/LOOK.md`, section 8): popups open through `Sheet`, icons are drawn, words come from `src/i18n.ts` and `src/i18n.vi.ts`, and no existing control is removed or moved.
+- **Start with the table in section 0 of `docs/LOOK.md`:** it says for each kind of thing which rules apply and which test stops you.
+- `src/look.test.ts` and `src/lookRules.test.ts` must pass. A new model goes on one of the lists in `lookRules.test.ts`. Lower the counts when you replace something old; never raise them to get a change through.
 - **Write new rules down:** when the owner gives a new rule or a fix teaches one, add it to `docs/LOOK.md` or this file in the same change.
 
 ### Safari Pace (`pacing` in `src/safariKinds.ts`)
