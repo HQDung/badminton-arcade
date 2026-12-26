@@ -13,7 +13,7 @@ import { connectCasilo, type CasiloConnection, type CasiloFailure, type CasiloSe
 import { isValidCasiloCode, normalizeCasiloCode, type CasiloErrorCode } from './multiplayer/casiloProtocol'
 import { RoomCodeBox, RoomCodeField } from './RoomSheet'
 import type { Copy } from './i18n'
-import './xiDachTable.css'
+import './casiloTable.css'
 
 type XiDachCopy = Copy['casilo']['xiDach']
 
@@ -212,7 +212,7 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
   const connection = useRef<CasiloConnection | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [status, setStatus] = useState<CasiloStatus | null>(null)
-  const [seat, setSeat] = useState<CasiloSeatView | null>(null)
+  const [seat, setSeat] = useState<(Omit<CasiloSeatView, 'view'> & { view: XiDachView }) | null>(null)
   const [problem, setProblem] = useState('')
   const [notice, setNotice] = useState('')
   const [code, setCode] = useState('')
@@ -238,7 +238,8 @@ function OnlineTable({ copy, onBack, endpoint }: { copy: XiDachCopy; onBack: () 
     setStatus({ state: 'connecting' })
     connection.current = connectCasilo(request, {
       view: (next) => {
-        setSeat(next)
+        // This table only ever runs Xì dách rooms; the protocol also carries Hold'em views.
+        if ('yourHand' in next.view) setSeat({ ...next, view: next.view })
         setNotice('')
       },
       status: (next) => { setStatus(next) },
@@ -391,7 +392,7 @@ export function XiDachTable({ text, onClose, endpoint }: XiDachTableProps) {
   }, [])
 
   return (
-    <dialog ref={dialog} className="xi-dach-dialog" aria-labelledby="xi-dach-title"
+    <dialog ref={dialog} className="casilo-table-dialog xi-dach-dialog" aria-labelledby="xi-dach-title"
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="xd-header">
         <div>

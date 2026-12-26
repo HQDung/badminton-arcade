@@ -3,27 +3,28 @@
 // reconnects reuse the seat token inside the server's grace window.
 import { resolveWsUrl } from './client'
 import {
-  CASILO_GAME, CASILO_PROTOCOL_VERSION, parseCasiloServerMessage,
-  type CasiloErrorCode, type CasiloSeatInfo, type CasiloServerMessage,
+  CASILO_PROTOCOL_VERSION, parseCasiloServerMessage,
+  type CasiloErrorCode, type CasiloGame, type CasiloSeatInfo, type CasiloServerMessage, type CasiloView,
 } from './casiloProtocol'
-import type { XiDachCommand, XiDachRole, XiDachView } from '../casiloXiDach'
+import type { XiDachCommand, XiDachRole } from '../casiloXiDach'
+import type { HoldemCommand } from '../casiloHoldem'
 
 export type CasiloRequest =
-  | { type: 'create' }
-  | { type: 'join'; code: string; reconnectToken?: string }
+  | { type: 'create'; /** Defaults to Xì dách when omitted. */ game?: CasiloGame }
+  | { type: 'join'; code: string; reconnectToken?: string; game?: CasiloGame }
 
 export type CasiloStatus =
   | { state: 'connecting' }
   | { state: 'waiting'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[] }
   | { state: 'reconnecting'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[] }
-  | { state: 'seated'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[]; matchId: string; view: XiDachView }
+  | { state: 'seated'; code: string; seat: 0 | 1; role: XiDachRole; players: CasiloSeatInfo[]; matchId: string; view: CasiloView }
 
 export type CasiloFailure = { code?: CasiloErrorCode; message?: string }
 
 export type CasiloSeatView = {
   code: string
   matchId: string
-  view: XiDachView
+  view: CasiloView
   players: CasiloSeatInfo[]
   serverSeq: number
 }
@@ -39,7 +40,7 @@ export type CasiloEvents = {
 
 export type CasiloConnection = {
   /** Send a game command; false when the socket is not ready (it is dropped). */
-  act: (action: XiDachCommand) => boolean
+  act: (action: XiDachCommand | HoldemCommand) => boolean
   rematch: () => boolean
   leave: () => void
 }
@@ -60,7 +61,7 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
   let players: CasiloSeatInfo[] = []
   let lastServerSeq = -1
   let seq = 0
-  let view: XiDachView | null = null
+  let view: CasiloView | null = null
 
   const statusOf = (state: 'waiting' | 'reconnecting' | 'seated'): CasiloStatus => (
     state === 'seated' && view
@@ -146,12 +147,13 @@ export function connectCasilo(request: CasiloRequest, events: CasiloEvents, endp
     socket = ws
     ws.onopen = () => {
       if (socket !== ws) return
+      const game = request.game ?? 'xi-dach'
       if (token && code) {
-        send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_join', game: CASILO_GAME, code, reconnectToken: token })
+        send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_join', game, code, reconnectToken: token })
       } else if (request.type === 'create') {
-        send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_create', game: CASILO_GAME })
+        send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_create', game })
       } else {
-        send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_join', game: CASILO_GAME, code })
+        send({ v: CASILO_PROTOCOL_VERSION, type: 'casilo_join', game, code })
       }
     }
     ws.onmessage = (event) => {

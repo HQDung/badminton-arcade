@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { CasiloPreview, CasiloPreviewState } from './casiloPreview'
 import {
-  casiloFloors, casiloGamesOnFloor, type CasiloFloorId, type CasiloGameId,
+  casiloFloors, casiloGamesOnFloor, casiloPlayableGames, type CasiloFloorId, type CasiloGameId,
 } from './casiloLayout'
 import { casiloViewIds, type CasiloViewId } from './casiloView'
 import type { Copy } from './i18n'
@@ -155,7 +155,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
                 </button>
                 {games.length > 0 ? (
                   <ul className="casilo-games" aria-label={copy.floorGamesAria(copy.floorNames[floor.model])}>
-                    {games.map((game) => game.id === 'xi-dach' ? (
+                    {games.map((game) => casiloPlayableGames.includes(game.id) ? (
                       <li key={game.id} data-playable>
                         <button type="button" onClick={() => setView(floor.model)}
                           aria-label={copy.gameRow(copy.games[game.id], copy.playable)}>
@@ -167,7 +167,7 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
                           <span className="casilo-ready">{copy.playable}</span>
                         </button>
                         <button type="button" className="casilo-play" onClick={() => onPlay?.(game.id)}>
-                          {copy.playGame}
+                          {copy.playGames[game.id]}
                         </button>
                       </li>
                     ) : (

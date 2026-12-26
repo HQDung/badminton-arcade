@@ -9,11 +9,12 @@ const render = (text = copyFor.en, initialView?: 'exterior' | 'lobby' | 'floor-1
   renderToString(<CasiloOverlay text={text} initialView={initialView} onClose={() => {}} />)
     .replace(/&#x27;/g, "'").replace(/&amp;/g, '&')
 
-const soonGames = casiloGameIds.filter((id) => id !== 'xi-dach')
+const playableGames = ['xi-dach', 'holdem'] as const
+const soonGames = casiloGameIds.filter((id) => !(playableGames as readonly string[]).includes(id))
 
 describe('Casilô floor-directory UI', () => {
   for (const [locale, text] of [['en', copyFor.en], ['vi', viCopy]] as const) {
-    it(`lists every floor, Xì dách playable and the other ten game rooms as coming soon (${locale})`, () => {
+    it(`lists every floor, Xì dách and Hold’em playable and the other nine game rooms as coming soon (${locale})`, () => {
       const html = render(text)
       const copy = text.casilo
       expect(html).toContain('class="casilo-viewer"')
@@ -26,9 +27,12 @@ describe('Casilô floor-directory UI', () => {
         expect(html).toContain(copy.games[id])
         expect(html).toContain(copy.gameRow(copy.games[id], copy.comingSoon))
       }
-      expect(html).toContain(copy.gameRow(copy.games['xi-dach'], copy.playable))
+      for (const id of playableGames) {
+        expect(html).toContain(copy.gameRow(copy.games[id], copy.playable))
+        expect(html).toContain(copy.playGames[id])
+      }
       expect(html.match(/class="casilo-soon"/g)).toHaveLength(soonGames.length)
-      expect(html.match(/class="casilo-ready"/g)).toHaveLength(1)
+      expect(html.match(/class="casilo-ready"/g)).toHaveLength(playableGames.length)
       expect(html.match(/aria-label="[^"]*— ([^"]*)"/g)?.length ?? 0).toBeGreaterThanOrEqual(casiloGameIds.length)
       // The lobby carries no game rows, only its note.
       expect(html).toContain(copy.lobbyNote)
@@ -45,14 +49,15 @@ describe('Casilô floor-directory UI', () => {
     expect(html).toContain(copyFor.en.casilo.floorNames['floor-3'])
   })
 
-  it('opens only Xì dách from its row and keeps the other ten game rows view-only', () => {
+  it('opens only Xì dách and Hold’em from their rows and keeps the other nine game rows view-only', () => {
     const html = render(copyFor.en, 'floor-1')
     const copy = copyFor.en.casilo
-    // Exactly one play action exists, inside the Xì dách row, and it names the playable game.
-    expect(html.match(/class="casilo-play"/g)).toHaveLength(1)
-    expect(html).toContain(`class="casilo-play">${copy.playGame}</button>`)
-    const xiDachRow = html.slice(html.indexOf('data-playable'))
-    expect(xiDachRow.indexOf(copy.playGame)).toBeGreaterThanOrEqual(0)
+    // One play action per playable row, each naming its own game.
+    expect(html.match(/class="casilo-play"/g)).toHaveLength(playableGames.length)
+    for (const id of playableGames) {
+      expect(html).toContain(`class="casilo-play">${copy.playGames[id]}</button>`)
+    }
+    expect(html.match(/data-playable/g)).toHaveLength(playableGames.length)
     for (const id of soonGames) {
       expect(html).not.toContain(`Play ${copy.games[id]}`)
     }

@@ -80,10 +80,10 @@ describe('Casilô floor plan', () => {
     expect(casiloGamesOnFloor(1).map((game) => game.id)).toEqual(['tien-len', 'holdem', 'xi-dach'])
     expect(casiloGamesOnFloor(2).map((game) => game.id)).toEqual(['chess', 'xiangqi', 'bowling'])
     expect(casiloGamesOnFloor(3).map((game) => game.id)).toEqual(['pool', 'darts', 'dominoes', 'carrom', 'air-hockey'])
-    expect(casiloPlayableGames).toEqual(['xi-dach'])
-    expect(casiloGames.filter((game) => game.playable).map((game) => game.id)).toEqual(['xi-dach'])
+    expect(casiloPlayableGames).toEqual(['xi-dach', 'holdem'])
+    expect(casiloGames.filter((game) => game.playable).map((game) => game.id).sort()).toEqual(['holdem', 'xi-dach'])
     for (const game of casiloGames) {
-      expect(game.playable).toBe(game.id === 'xi-dach')
+      expect(game.playable).toBe(casiloPlayableGames.includes(game.id))
       expect(game.model).toBe(game.id)
       expect(game.floor).toBeGreaterThan(0)
       expect([0, Math.PI]).toContain(game.yaw)

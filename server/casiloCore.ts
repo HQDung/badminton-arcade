@@ -1,24 +1,29 @@
-// Authoritative Casilô room engine. Runs the shared Xì dách reducer on the
-// server: it owns shuffling, the full deck, both hands and the legal
-// transitions. Sockets only ever receive their own seat's redacted view, and
-// every command is checked for sender, room, game, phase, turn, legal action,
-// stake amount and per-seat sequence before it can change anything.
+// Authoritative Casilô room engine. Runs the shared Xì dách and Hold'em
+// reducers on the server: it owns shuffling, the full deck, both hands and
+// the legal transitions. Sockets only ever receive their own seat's redacted
+// view, and every command is checked for sender, room, game, phase, turn,
+// legal action, amount and per-seat sequence before it can change anything.
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from '../src/multiplayer/protocol.ts'
 import {
   CASILO_PROTOCOL_VERSION, casiloErrorText, parseCasiloClientMessage,
-  type CasiloErrorCode, type CasiloSeatInfo, type CasiloServerMessage,
+  type CasiloErrorCode, type CasiloGame, type CasiloSeatInfo, type CasiloServerMessage, type CasiloView,
 } from '../src/multiplayer/casiloProtocol.ts'
 import {
   applyXiDach, newXiDachState, randomXiDachSeed, shuffledXiDachDeck,
   xiDachAllowedStakes, xiDachLegal, xiDachTurn, xiDachView, type XiDachAction, type XiDachCard,
   type XiDachCommand, type XiDachRole, type XiDachState,
 } from '../src/casiloXiDach.ts'
+import {
+  applyHoldem, holdemLegalInfo, holdemTurn, holdemView, newHoldemMatch, randomHoldemSeed,
+  shuffledHoldemDeck, type HoldemAction, type HoldemCard, type HoldemCommand, type HoldemRole,
+  type HoldemState,
+} from '../src/casiloHoldem.ts'
 import type { PvpSocket } from './roomCore.ts'
 
 export type CasiloRoomEngineOptions = {
   /** How long a disconnected seat keeps its place before forfeiting. */
   reconnectGraceMs?: number
-  /** Automatic legal action (stand, or the dealer's forced draw / next bet) after this long. */
+  /** Automatic legal action (stand, forced draw, next bet; or Hold'em check/fold, next hand) after this long. */
   turnTimeoutMs?: number
   /** A finished match with no rematch closes after this long. */
   roomIdleMs?: number
@@ -28,15 +33,22 @@ export type CasiloRoomEngineOptions = {
   maxRooms?: number
   maxMessageBytes?: number
   now?: () => number
-  /** Server-owned shuffle; injectable so tests can replay exact deals. */
+  /** Server-owned Xì dách shuffle; injectable so tests can replay exact deals. */
   createDeck?: () => XiDachCard[]
+  /** Server-owned Hold'em shuffle; injectable so tests can replay exact deals. */
+  createHoldemDeck?: () => HoldemCard[]
   newMatchId?: () => string
   newToken?: () => string
 }
 
+type CasiloRole = XiDachRole
+type Table =
+  | { game: 'xi-dach'; state: XiDachState }
+  | { game: 'holdem'; state: HoldemState }
+
 type Seat = {
   seat: 0 | 1
-  role: XiDachRole
+  role: CasiloRole
   token: string
   socket: PvpSocket | null
   connected: boolean
@@ -48,9 +60,10 @@ type Seat = {
 
 type Room = {
   code: string
+  game: CasiloGame
   seats: [Seat | null, Seat | null]
   matchId: string | null
-  state: XiDachState | null
+  table: Table | null
   serverSeq: number
   turnTimer: ReturnType<typeof setTimeout> | null
   /** Seat whose turn the timer covers; null while paused or between hands. */
@@ -78,6 +91,22 @@ function defaultGenerateCode(existing: Set<string>): string {
   throw new Error('Could not generate a new Casilô room code')
 }
 
+const tableOver = (table: Table | null): boolean => table !== null && table.state.phase === 'matchOver'
+const tableTurn = (table: Table): CasiloRole | null =>
+  table.game === 'xi-dach' ? xiDachTurn(table.state) : holdemTurn(table.state)
+const tableView = (table: Table, role: CasiloRole): CasiloView =>
+  table.game === 'xi-dach' ? xiDachView(table.state, role) : holdemView(table.state, role)
+
+/** Which game a wire command belongs to; nextHand exists in both vocabularies. */
+function commandGame(command: XiDachCommand | HoldemCommand): CasiloGame | 'both' {
+  switch (command.type) {
+    case 'hit': case 'stand': return 'xi-dach'
+    case 'fold': case 'check': case 'call': case 'allIn': case 'raise': return 'holdem'
+    case 'bet': return 'stake' in command ? 'xi-dach' : 'holdem'
+    case 'nextHand': return 'both'
+  }
+}
+
 export class CasiloRoomEngine {
   private readonly rooms = new Map<string, Room>()
   private readonly memberships = new Map<PvpSocket, Membership>()
@@ -91,6 +120,7 @@ export class CasiloRoomEngine {
   private readonly maxMessageBytes: number
   private readonly now: () => number
   private readonly createDeck: () => XiDachCard[]
+  private readonly createHoldemDeck: () => HoldemCard[]
   private readonly newMatchId: () => string
   private readonly newToken: () => string
   private readonly startedAt: number
@@ -105,6 +135,7 @@ export class CasiloRoomEngine {
     this.maxMessageBytes = options.maxMessageBytes ?? 2048
     this.now = options.now ?? (() => Date.now())
     this.createDeck = options.createDeck ?? (() => shuffledXiDachDeck(randomXiDachSeed()))
+    this.createHoldemDeck = options.createHoldemDeck ?? (() => shuffledHoldemDeck(randomHoldemSeed()))
     this.newMatchId = options.newMatchId ?? defaultToken
     this.newToken = options.newToken ?? defaultToken
     this.startedAt = this.now()
@@ -137,13 +168,13 @@ export class CasiloRoomEngine {
     return list
   }
 
-  private viewFor(room: Room, seat: Seat) {
-    return room.state ? xiDachView(room.state, seat.role) : null
+  private viewFor(room: Room, seat: Seat): CasiloView | null {
+    return room.table ? tableView(room.table, seat.role) : null
   }
 
   private sendJoined(room: Room, seat: Seat): void {
     this.send(seat.socket, {
-      v: CASILO_PROTOCOL_VERSION, type: 'casilo_joined',
+      v: CASILO_PROTOCOL_VERSION, type: 'casilo_joined', game: room.game,
       code: room.code, seat: seat.seat, role: seat.role, reconnectToken: seat.token,
       matchId: room.matchId, serverSeq: room.serverSeq, players: this.seatsInfo(room),
       view: this.viewFor(room, seat),
@@ -152,13 +183,13 @@ export class CasiloRoomEngine {
 
   /** Push each connected seat its own redacted view of the current match. */
   private broadcastViews(room: Room): void {
-    if (!room.state || !room.matchId) return
+    if (!room.table || !room.matchId) return
     room.serverSeq += 1
     for (const seat of room.seats) {
       if (!seat || !seat.connected) continue
-      const view = xiDachView(room.state, seat.role)
+      const view = tableView(room.table, seat.role)
       this.send(seat.socket, {
-        v: CASILO_PROTOCOL_VERSION, type: 'casilo_view',
+        v: CASILO_PROTOCOL_VERSION, type: 'casilo_view', game: room.table.game,
         matchId: room.matchId, serverSeq: room.serverSeq, view, players: this.seatsInfo(room),
       })
     }
@@ -203,15 +234,15 @@ export class CasiloRoomEngine {
     this.destroyRoom(room)
   }
 
-  private seatIndexOfRole(room: Room, role: XiDachRole): 0 | 1 | null {
+  private seatIndexOfRole(room: Room, role: CasiloRole): 0 | 1 | null {
     const seat = room.seats.find((entry) => entry?.role === role)
     return seat ? seat.seat : null
   }
 
   private scheduleTurn(room: Room): void {
     this.clearTurnTimer(room)
-    if (room.closed || !room.state || !room.matchId) return
-    const role = xiDachTurn(room.state)
+    if (room.closed || !room.table || !room.matchId) return
+    const role = tableTurn(room.table)
     if (!role) {
       this.scheduleIdle(room)
       return
@@ -222,7 +253,7 @@ export class CasiloRoomEngine {
     if (!seat || !seat.connected) return // paused until the seat reconnects
     room.turnSeat = index
     const matchId = room.matchId
-    const handNumber = room.state.handNumber
+    const handNumber = room.table.state.handNumber
     room.turnTimer = setTimeout(() => this.expireTurn(room, matchId, index, handNumber), this.turnTimeoutMs)
   }
 
@@ -233,41 +264,67 @@ export class CasiloRoomEngine {
   }
 
   /** Default legal action when a seat lets its turn time run out. */
-  private autoAction(state: XiDachState): XiDachAction | null {
-    if (state.phase === 'betting') {
-      const stakes = xiDachAllowedStakes(state)
-      return stakes.length ? { type: 'bet', stake: stakes[0]!, deck: this.createDeck() } : null
+  private autoAction(table: Table): XiDachAction | HoldemAction | null {
+    if (table.game === 'xi-dach') {
+      const state = table.state
+      if (state.phase === 'betting') {
+        const stakes = xiDachAllowedStakes(state)
+        return stakes.length ? { type: 'bet', stake: stakes[0]!, deck: this.createDeck() } : null
+      }
+      if (state.phase === 'playerTurn') {
+        return xiDachLegal(state, 'player').includes('stand') ? { type: 'stand' } : { type: 'hit' }
+      }
+      if (state.phase === 'dealerTurn') {
+        return xiDachLegal(state, 'dealer').includes('stand') ? { type: 'stand' } : { type: 'hit' }
+      }
+      if (state.phase === 'handOver') return { type: 'nextHand' }
+      return null
     }
-    if (state.phase === 'playerTurn') {
-      return xiDachLegal(state, 'player').includes('stand') ? { type: 'stand' } : { type: 'hit' }
-    }
-    if (state.phase === 'dealerTurn') {
-      return xiDachLegal(state, 'dealer').includes('stand') ? { type: 'stand' } : { type: 'hit' }
-    }
-    if (state.phase === 'handOver') return { type: 'nextHand' }
+    const state = table.state
+    if (state.phase === 'handOver') return { type: 'nextHand', deck: this.createHoldemDeck() }
+    if (state.phase === 'matchOver' || !holdemTurn(state)) return null
+    // A timed-out seat checks when it is free, and folds to any bet.
+    const legal = holdemLegalInfo(state)
+    if (legal.canCheck) return { type: 'check' }
+    if (legal.canFold) return { type: 'fold' }
     return null
+  }
+
+  /** Apply one action in the room's game vocabulary and swap in the new state. */
+  private applyAndStore(room: Room, role: CasiloRole, action: XiDachAction | HoldemAction): { ok: true } | { ok: false; code: CasiloErrorCode } {
+    const table = room.table
+    if (!table) return { ok: false, code: 'wrong_phase' }
+    if (table.game === 'xi-dach') {
+      const result = applyXiDach(table.state, role, action as XiDachAction)
+      if (!result.ok) return { ok: false, code: result.code }
+      room.table = { game: 'xi-dach', state: result.state }
+      return { ok: true }
+    }
+    const result = applyHoldem(table.state, role, action as HoldemAction)
+    if (!result.ok) return { ok: false, code: result.code }
+    room.table = { game: 'holdem', state: result.state }
+    return { ok: true }
   }
 
   private expireTurn(room: Room, matchId: string, seatIndex: 0 | 1, handNumber: number): void {
     room.turnTimer = null
     room.turnSeat = null
-    if (room.closed || room.matchId !== matchId || !room.state || room.state.handNumber !== handNumber) return
-    if (room.state.phase === 'matchOver') return
-    const role = xiDachTurn(room.state)
+    if (room.closed || room.matchId !== matchId || !room.table || room.table.state.handNumber !== handNumber) return
+    if (tableOver(room.table)) return
+    const role = tableTurn(room.table)
     if (!role) return
     const seat = room.seats[seatIndex]
     if (!seat || !seat.connected || seat.role !== role) return
-    const action = this.autoAction(room.state)
+    const action = this.autoAction(room.table)
     if (!action) return
-    const applied = applyXiDach(room.state, role, action)
+    const applied = this.applyAndStore(room, role, action)
     if (!applied.ok) return
-    room.state = applied.state
     this.afterStateChange(room)
   }
 
   private afterStateChange(room: Room): void {
-    if (!room.state) return
-    if (room.state.phase === 'matchOver') {
+    if (!room.table) return
+    if (tableOver(room.table)) {
       this.clearTurnTimer(room)
       this.scheduleIdle(room)
     } else {
@@ -283,19 +340,26 @@ export class CasiloRoomEngine {
     if (!first || !second) return
     this.clearIdleTimer(room)
     this.clearTurnTimer(room)
-    if (swapRoles) {
-      const previous = first.role
-      first.role = second.role
-      second.role = previous
-    } else {
-      first.role = 'player'
-      second.role = 'dealer'
-    }
     first.rematch = false
     second.rematch = false
     room.matchId = this.newMatchId()
-    room.state = newXiDachState()
     room.turnSeat = null
+    if (room.game === 'xi-dach') {
+      if (swapRoles) {
+        const previous = first.role
+        first.role = second.role
+        second.role = previous
+      } else {
+        first.role = 'player'
+        second.role = 'dealer'
+      }
+      room.table = { game: 'xi-dach', state: newXiDachState() }
+    } else {
+      // Hold'em seats are symmetric; the button rotates hand by hand inside the state.
+      first.role = 'player'
+      second.role = 'dealer'
+      room.table = { game: 'holdem', state: newHoldemMatch(this.createHoldemDeck(), 'player') }
+    }
     this.scheduleTurn(room)
     this.broadcastViews(room)
   }
@@ -304,20 +368,21 @@ export class CasiloRoomEngine {
     const first = room.seats[0]
     const second = room.seats[1]
     if (!first?.connected || !second?.connected) return
-    if (room.state?.phase !== 'matchOver') return
+    if (!tableOver(room.table)) return
     if (!first.rematch || !second.rematch) return
-    // Rematch swaps the seats' roles so both get to be the bettor.
-    this.startMatch(room, true)
+    // A Xì dách rematch swaps the seats' roles so both get to be the bettor;
+    // Hold'em keeps the seats and starts a new match with fresh stacks.
+    this.startMatch(room, room.game === 'xi-dach')
   }
 
   private concludeForfeit(room: Room, loserIndex: 0 | 1): void {
     const other = room.seats[1 - loserIndex]
-    if (!room.state || room.state.phase === 'matchOver') return
-    room.state = {
-      ...room.state,
-      phase: 'matchOver',
-      winner: other?.role ?? null,
-      matchEndReason: 'forfeit',
+    if (!room.table || tableOver(room.table)) return
+    const winner = other?.role ?? null
+    if (room.table.game === 'xi-dach') {
+      room.table = { game: 'xi-dach', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
+    } else {
+      room.table = { game: 'holdem', state: { ...room.table.state, phase: 'matchOver', winner, matchEndReason: 'forfeit' } }
     }
     this.clearTurnTimer(room)
     this.scheduleIdle(room)
@@ -336,12 +401,12 @@ export class CasiloRoomEngine {
       return
     }
     if (room.turnSeat === index) this.clearTurnTimer(room)
-    if (room.state && room.state.phase !== 'matchOver') {
+    if (room.table && !tableOver(room.table)) {
       this.concludeForfeit(room, index)
       this.broadcastViews(room)
       return
     }
-    if (room.state) this.broadcastViews(room)
+    if (room.table) this.broadcastViews(room)
   }
 
   /** Explicit leave or a replace-in-place detach: no reconnect grace. */
@@ -365,7 +430,7 @@ export class CasiloRoomEngine {
     this.dropSeat(room, index)
   }
 
-  private handleCreate(socket: PvpSocket): void {
+  private handleCreate(socket: PvpSocket, game: CasiloGame): void {
     this.leaveSocket(socket)
     if (this.rooms.size >= this.maxRooms) {
       this.sendError(socket, 'server_busy')
@@ -377,7 +442,7 @@ export class CasiloRoomEngine {
       rematch: false, graceTimer: null, lastSeq: 0,
     }
     const room: Room = {
-      code, seats: [seat, null], matchId: null, state: null, serverSeq: 0,
+      code, game, seats: [seat, null], matchId: null, table: null, serverSeq: 0,
       turnTimer: null, turnSeat: null, idleTimer: null, ttlTimer: null, closed: false,
     }
     room.ttlTimer = setTimeout(() => this.closeRoom(room, 'room_expired'), this.roomTtlMs)
@@ -386,10 +451,14 @@ export class CasiloRoomEngine {
     this.sendJoined(room, seat)
   }
 
-  private handleJoin(socket: PvpSocket, code: string, reconnectToken?: string): void {
+  private handleJoin(socket: PvpSocket, code: string, game: CasiloGame, reconnectToken?: string): void {
     const room = this.rooms.get(code)
     if (!room) {
       this.sendError(socket, 'room_not_found')
+      return
+    }
+    if (room.game !== game) {
+      this.sendError(socket, 'wrong_game')
       return
     }
     if (reconnectToken) {
@@ -411,10 +480,10 @@ export class CasiloRoomEngine {
       seat.lastSeq = 0 // a fresh connection counts its own commands from 1
       this.memberships.set(socket, { code, seat: seat.seat })
       this.sendJoined(room, seat)
-      if (room.state) {
+      if (room.table) {
         this.broadcastViews(room)
         this.maybeRematch(room)
-        if (room.state.phase !== 'matchOver') this.scheduleTurn(room)
+        if (!tableOver(room.table)) this.scheduleTurn(room)
       }
       return
     }
@@ -437,33 +506,51 @@ export class CasiloRoomEngine {
     }
   }
 
-  private handleAction(socket: PvpSocket, matchId: string, seq: number, command: XiDachCommand): void {
+  private handleXiDachAction(room: Room, seat: Seat, command: XiDachCommand): { ok: true } | { ok: false; code: CasiloErrorCode } {
+    const table = room.table
+    if (!table || table.game !== 'xi-dach') return { ok: false, code: 'wrong_phase' }
+    const state = table.state
+    if (command.type === 'bet') {
+      // Validate before shuffling, so a refused stake never consumes a deck.
+      const turn = xiDachTurn(state)
+      if (turn === null) return { ok: false, code: 'wrong_phase' }
+      if (turn !== seat.role) return { ok: false, code: 'wrong_turn' }
+      if (!xiDachLegal(state, seat.role).includes('bet')) return { ok: false, code: 'illegal_action' }
+      if (!Number.isInteger(command.stake) || !xiDachAllowedStakes(state).includes(command.stake)) {
+        return { ok: false, code: 'bad_stake' }
+      }
+      return this.applyAndStore(room, seat.role, { type: 'bet', stake: command.stake, deck: this.createDeck() })
+    }
+    return this.applyAndStore(room, seat.role, command)
+  }
+
+  private handleHoldemAction(room: Room, seat: Seat, command: HoldemCommand): { ok: true } | { ok: false; code: CasiloErrorCode } {
+    const table = room.table
+    if (!table || table.game !== 'holdem') return { ok: false, code: 'wrong_phase' }
+    if (command.type === 'nextHand') {
+      if (table.state.phase !== 'handOver') return { ok: false, code: 'illegal_action' }
+      return this.applyAndStore(room, seat.role, { type: 'nextHand', deck: this.createHoldemDeck() })
+    }
+    return this.applyAndStore(room, seat.role, command)
+  }
+
+  private handleAction(socket: PvpSocket, matchId: string, seq: number, command: XiDachCommand | HoldemCommand): void {
     const membership = this.memberships.get(socket)
     if (!membership) return this.sendError(socket, 'not_in_room')
     const room = this.rooms.get(membership.code)
     const seat = room?.seats[membership.seat] ?? null
     if (!room || !seat || seat.socket !== socket) return this.sendError(socket, 'not_in_room')
-    if (!room.state || !room.matchId) return this.sendError(socket, 'wrong_phase')
+    if (!room.table || !room.matchId) return this.sendError(socket, 'wrong_phase')
     if (matchId !== room.matchId) return this.sendError(socket, 'match_mismatch')
     if (seq <= seat.lastSeq) return this.sendError(socket, 'stale_sequence')
-    let action: XiDachAction
-    if (command.type === 'bet') {
-      // Validate before shuffling, so a refused stake never consumes a deck.
-      const turn = xiDachTurn(room.state)
-      if (turn === null) return this.sendError(socket, 'wrong_phase')
-      if (turn !== seat.role) return this.sendError(socket, 'wrong_turn')
-      if (!xiDachLegal(room.state, seat.role).includes('bet')) return this.sendError(socket, 'illegal_action')
-      if (!Number.isInteger(command.stake) || !xiDachAllowedStakes(room.state).includes(command.stake)) {
-        return this.sendError(socket, 'bad_stake')
-      }
-      action = { type: 'bet', stake: command.stake, deck: this.createDeck() }
-    } else {
-      action = command
-    }
-    const applied = applyXiDach(room.state, seat.role, action)
-    if (!applied.ok) return this.sendError(socket, applied.code)
+    // A command from the other game's vocabulary is not legal at this table.
+    const target = commandGame(command)
+    if (target !== 'both' && target !== room.game) return this.sendError(socket, 'illegal_action')
+    const result = room.game === 'xi-dach'
+      ? this.handleXiDachAction(room, seat, command as XiDachCommand)
+      : this.handleHoldemAction(room, seat, command as HoldemCommand)
+    if (!result.ok) return this.sendError(socket, result.code)
     seat.lastSeq = seq
-    room.state = applied.state
     this.afterStateChange(room)
   }
 
@@ -473,10 +560,10 @@ export class CasiloRoomEngine {
     const room = this.rooms.get(membership.code)
     const seat = room?.seats[membership.seat] ?? null
     if (!room || !seat || seat.socket !== socket) return this.sendError(socket, 'not_in_room')
-    if (!room.state || !room.matchId) return this.sendError(socket, 'wrong_phase')
+    if (!room.table || !room.matchId) return this.sendError(socket, 'wrong_phase')
     if (matchId !== room.matchId) return this.sendError(socket, 'match_mismatch')
     if (seq <= seat.lastSeq) return this.sendError(socket, 'stale_sequence')
-    if (room.state.phase !== 'matchOver') return this.sendError(socket, 'wrong_phase')
+    if (!tableOver(room.table)) return this.sendError(socket, 'wrong_phase')
     seat.lastSeq = seq
     seat.rematch = true
     if (room.seats[0]?.connected && room.seats[1]?.connected && room.seats[0]?.rematch && room.seats[1]?.rematch) {
@@ -525,10 +612,10 @@ export class CasiloRoomEngine {
     const message = parsed.value
     switch (message.type) {
       case 'casilo_create':
-        this.handleCreate(socket)
+        this.handleCreate(socket, message.game)
         return
       case 'casilo_join':
-        this.handleJoin(socket, message.code, message.reconnectToken)
+        this.handleJoin(socket, message.code, message.game, message.reconnectToken)
         return
       case 'casilo_action':
         this.handleAction(socket, message.matchId, message.seq, message.action)
@@ -554,7 +641,7 @@ export class CasiloRoomEngine {
     seat.connected = false
     if (room.turnSeat === seat.seat) this.clearTurnTimer(room)
     seat.graceTimer = setTimeout(() => this.expireSeat(room, seat.seat), this.reconnectGraceMs)
-    if (room.state) this.broadcastViews(room)
+    if (room.table) this.broadcastViews(room)
   }
 
   dispose(): void {
@@ -567,4 +654,3 @@ export class CasiloRoomEngine {
     this.rateLimits.clear()
   }
 }
-
