@@ -4,7 +4,7 @@ import { coral, count, cream, gold, lathe, sheet, tau } from '../../../circusSha
 import { bar, pebble, spun } from '../../../itemShapes'
 import { shade, type Piece } from '../../../peopleShapes'
 import { eggData, placed, ringData, type Ring } from '../../../roundShapes'
-import { armchairSeat, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, crankLength, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
+import { armchairSeat, barrelLong, bikeWheel, boardHalf, boardHeight, cabinetDeep, cabinetFloor, cabinetHalf, cabinetTop, cannonAxis, crankLength, dartWheelRadius, hatBrim, hatHeight, poleHalf, saddleHeight, scarfLength, seatHeight, spinnerRadius, stickHeight, trapezeRope, wheelRadius } from './propSizes'
 
 export const teal = '#2f9c95', pink = '#d9577e', blue = '#5f7fb8'
 const steel = '#c9ced6', rubber = '#3a3142'
@@ -324,6 +324,52 @@ const pillow = (): Piece[] => [
   ...count(4, (i) => { const a = (i + 0.5) / 4 * tau; return [pebble(gold, Math.cos(a) * 0.76, 0.22, Math.sin(a) * 0.51, 0.11, 0.11, 0.11)] }),
 ]
 
+// --- The sixth night ---
+/** The wheel balloons hang on, seen from the front, its middle at 0: coloured fields, a rim with studs and a star. */
+function dartWheel(): Piece[] {
+  const r = dartWheelRadius, hexes = ['#4f7fd0', cream, coral, cream, '#5fa85a', cream]
+  return [
+    ...count(12, (i) => [sheet(hexes[i % 6], (u, v) => { const a = (i + u) / 12 * tau, k = 0.2 + v * (r - 0.24); return [Math.sin(a) * k, -Math.cos(a) * k, 0] }, 5, 1, 0.07)]),
+    ring('#8f2f3a', r, 0.085, [0, 0, 0], [Math.PI / 2, 0, 0], 48), ring(gold, r - 0.09, 0.025, [0, 0, 0.05], [Math.PI / 2, 0, 0], 48),
+    ...count(12, (i) => { const a = i / 12 * tau; return [pebble('#ffe2a0', Math.sin(a) * r, -Math.cos(a) * r, 0.08, 0.075, 0.075, 0.05)] }),
+    pebble(gold, 0, 0, 0.05, 0.46, 0.46, 0.14), pebble(coral, 0, 0, 0.1, 0.24, 0.24, 0.12),
+  ]
+}
+/** A plunger, its cup up: thrown at the wheel it stays there. The middle of the cup's rim is 0. */
+const plunger = (): Piece[] => [
+  lathe('#d8503f', [[0, -0.05], [0.05, -0.045], [0.09, -0.022], [0.108, -0.006], [0.12, 0], [0.131, -0.004], [0.136, -0.014], [0.133, -0.035], [0.12, -0.072], [0.098, -0.105], [0.07, -0.13], [0.05, -0.146], [0.041, -0.16], [0.034, -0.172], [0.02, -0.178], [0, -0.18]], 0, 0, 0, 20),
+  lathe('#dba765', [[0, -0.16], [0.02, -0.165], [0.022, -0.3], [0.022, -0.5], [0.027, -0.525], [0.026, -0.545], [0.017, -0.558], [0, -0.563]], 0, 0, 0, 12),
+]
+/** The barrel of the cannon lies along +x and turns about 0; the carriage stands under it. */
+const barrel = (): Piece[] => {
+  const along = (hex: string, profile: readonly [number, number][]): Piece => { const { shape } = lathe(hex, profile, 0, 0, 0, 36); return { hex, shape: placed(shape, 0, 0, 0, [0, 0, -Math.PI / 2]) } }
+  return [
+    along('#4f7fd0', [[0, 0.5], [0.4, 0.5], [0.42, barrelLong - 0.02], [0.52, barrelLong], [0.54, barrelLong - 0.05], [0.5, 0.95], [0.5, 0.3], [0.55, -0.2], [0.5, -0.45], [0.3, -0.62], [0, -0.68]]),
+    ...[0.86, 0.18, -0.24].map((x) => ring(gold, 0.525, 0.032, [x, 0, 0], [0, 0, Math.PI / 2], 28)), ring(gold, 0.5, 0.055, [barrelLong, 0, 0], [0, 0, Math.PI / 2], 30),
+    pebble(gold, -0.76, 0, 0, 0.2, 0.2, 0.2),
+    ...count(5, (i) => { const a = i / 5 * tau + 0.3, x = 0.5; return [pebble('#ffe2a0', x, Math.sin(a) * 0.5, Math.cos(a) * 0.5, 0.17, 0.17, 0.17)] }),
+  ]
+}
+function carriage(): Piece[] {
+  const wheelAt = (z: number): Piece[] => [ring(coral, 0.55, 0.06, [0, 0.61, z], [Math.PI / 2, 0, 0], 28), ring(gold, 0.47, 0.018, [0, 0.61, z], [Math.PI / 2, 0, 0], 20), pebble(gold, 0, 0.61, z, 0.2, 0.2, 0.16), ...count(6, (i) => { const a = i / 6 * tau; return [bar(cream, [[Math.cos(a) * 0.06, 0.61 + Math.sin(a) * 0.06, z, 0.05], [Math.cos(a) * 0.51, 0.61 + Math.sin(a) * 0.51, z, 0.04]], { sides: 8 })] })]
+  return [
+    ...wheelAt(0.66), ...wheelAt(-0.66), bar(gold, [[0, 0.61, -0.7, 0.045], [0, 0.61, 0.7, 0.045]], { sides: 12 }),
+    ...([-1, 1] as const).map((s) => bar('#8f2f3a', [[0.18, 0.72, s * 0.52, 0.13, 0.05], [-0.3, 0.6, s * 0.52, 0.12, 0.05], [-0.95, 0.16, s * 0.46, 0.09, 0.05]], { sides: 14, square: 4, ends: 0.05 })),
+    ...([-1, 1] as const).map((s) => pebble(gold, 0, cannonAxis, s * 0.56, 0.22, 0.22, 0.1)),
+  ]
+}
+/** The round cloth one catches with, held overhead: a padded rim, springs and the cloth, its top at 0. */
+const jumpCloth = (): Piece[] => [
+  ring(coral, 0.62, 0.062, [0, 0, 0], [0, 0, 0], 40), ...count(8, (i) => { const a = i / 8 * tau; return [ring(cream, 0.075, 0.03, [Math.sin(a) * 0.62, 0, Math.cos(a) * 0.62], [0, a, Math.PI / 2], 14)] }),
+  { hex: '#f6ead2', shape: placed(eggData(1.14, 0.05, 1.14, 28), 0, -0.02, 0) }, ring('#4f7fd0', 0.3, 0.026, [0, 0.03, 0], [0, 0, 0], 32), pebble('#4f7fd0', 0, 0.02, 0, 0.22, 0.1, 0.22),
+]
+/** The pool at the end: a round tub with water in it. */
+const pool = (): Piece[] => [
+  lathe('#4f7fd0', [[0, 0.5], [0.62, 0.5], [0.66, 0.58], [0.72, 0.58], [0.74, 0.54], [0.66, 0.04], [0.68, 0], [0, 0]], 0, 0, 0, 36),
+  lathe('#8fdcff', [[0, 0.61], [0.4, 0.6], [0.6, 0.575], [0.635, 0.55], [0.635, 0.5], [0, 0.5]], 0, 0, 0, 32), ring(gold, 0.72, 0.035, [0, 0.56, 0], [0, 0, 0], 36),
+  ...count(9, (i) => { const a = i / 9 * tau; return [pebble(cream, Math.sin(a) * 0.7, 0.3, Math.cos(a) * 0.7, 0.16, 0.16, 0.08 + 0.04)] }),
+]
+
 const shapes = {
   ball: { coral: ball(coral), teal: ball(teal), pink: ball(pink) },
   shoe: { shoe: shoe() },
@@ -348,6 +394,10 @@ const shapes = {
   torch: { stand: torchStand(), flame: flame() },
   finery: { fez: fez(), ruff: ruff(), rug: rug(), crest: crest() },
   pillow: { pillow: pillow() },
+  dartwheel: { wheel: dartWheel() },
+  plunger: { plunger: plunger() },
+  cannon: { barrel: barrel(), carriage: carriage() },
+  jumpcloth: { cloth: jumpCloth(), pool: pool() },
 } satisfies Record<string, Record<string, Piece[]>>
 
 export type PropName = keyof typeof shapes

@@ -1,0 +1,111 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.8471813797950745,
+      -0.5509999990463257,
+      -0.739206075668335
+    ],
+    "max": [
+      3.617000102996826,
+      1.225000023841858,
+      0.7324312925338745
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 2912,
+  "materials": [
+    {
+      "name": "barrel #4f7fd0",
+      "color": [
+        0.31,
+        0.498,
+        0.816
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "barrel #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "barrel #ffe2a0",
+      "color": [
+        1,
+        0.886,
+        0.627
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "carriage #c8503f",
+      "color": [
+        0.784,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "carriage #e7b04e",
+      "color": [
+        0.906,
+        0.69,
+        0.306
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "carriage #f6ead2",
+      "color": [
+        0.965,
+        0.918,
+        0.824
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "carriage #8f2f3a",
+      "color": [
+        0.561,
+        0.184,
+        0.227
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}

@@ -1,0 +1,42 @@
+# "jumpcloth" of the circus. Front is -Y in Forma, Z up, each group at its own joint.
+# Written by scripts/make-circus-forma.mjs from src/games/circus/rendering/props.ts. Material names are
+# "<group> <colour>"; the groups stand 3 m apart along x so no surface is lost.
+cloth_c8503f_0 = sphere(1, segs=12) | scale(0.682,0.682,0.06) | move(0,0,0) | move(0,0,0)
+cloth_c8503f = cloth_c8503f_0
+  | mat("cloth #c8503f", color=(0.784,0.314,0.247), metallic=0, roughness=0.9)
+cloth_f6ead2_0 = sphere(1, segs=13) | scale(0.029,0.102,0.105) | move(0,-0.62,0) | move(0.002,0.005,0.007)
+cloth_f6ead2_1 = sphere(1, segs=14) | scale(0.029,0.104,0.104) | move(0.438,-0.438,0) | move(0.008,0.007,0.007)
+cloth_f6ead2_2 = sphere(1, segs=11) | scale(0.029,0.105,0.102) | move(0.62,0,0) | move(0.005,0.002,0.006)
+cloth_f6ead2_3 = sphere(1, segs=12) | scale(0.029,0.104,0.104) | move(0.438,0.438,0) | move(0.002,0.004,0.006)
+cloth_f6ead2_4 = sphere(1, segs=13) | scale(0.029,0.102,0.105) | move(0,0.62,0) | move(0.007,0.007,0.006)
+cloth_f6ead2_5 = sphere(1, segs=14) | scale(0.029,0.104,0.104) | move(-0.438,0.438,0) | move(0.005,0.001,0.006)
+cloth_f6ead2_6 = sphere(1, segs=11) | scale(0.029,0.105,0.102) | move(-0.62,0,0) | move(0.002,0.004,0.006)
+cloth_f6ead2_7 = sphere(1, segs=12) | scale(0.029,0.104,0.104) | move(-0.438,-0.438,0) | move(0.007,0.006,0.005)
+cloth_f6ead2_8 = box(1.134,1.134,0.05) | move(0,0,-0.02) | move(0.004,0.001,0.005)
+cloth_f6ead2 = cloth_f6ead2_0 | add(cloth_f6ead2_1) | add(cloth_f6ead2_2) | add(cloth_f6ead2_3) | add(cloth_f6ead2_4) | add(cloth_f6ead2_5) | add(cloth_f6ead2_6) | add(cloth_f6ead2_7) | add(cloth_f6ead2_8)
+  | mat("cloth #f6ead2", color=(0.965,0.918,0.824), metallic=0, roughness=0.9)
+cloth_4f7fd0_0 = sphere(1, segs=14) | scale(0.326,0.326,0.025) | move(0,0,0.03) | move(0.005,0.001,0.006)
+cloth_4f7fd0_1 = box(0.214,0.214,0.1) | bevel(all, 0.02) | move(0,0,0.02) | move(0.002,0.004,0.006)
+cloth_4f7fd0 = cloth_4f7fd0_0 | add(cloth_4f7fd0_1)
+  | mat("cloth #4f7fd0", color=(0.31,0.498,0.816), metallic=0, roughness=0.9)
+pool_4f7fd0_0 = box(1.48,1.48,0.58) | bevel(all, 0.116) | move(3,0,0.29) | move(0.007,0.006,0.005)
+pool_4f7fd0 = pool_4f7fd0_0
+  | mat("pool #4f7fd0", color=(0.31,0.498,0.816), metallic=0, roughness=0.9)
+pool_8fdcff_0 = box(1.27,1.27,0.11) | bevel(all, 0.022) | move(3,0,0.555) | move(0.001,0.002,0.004)
+pool_8fdcff = pool_8fdcff_0
+  | mat("pool #8fdcff", color=(0.561,0.863,1), metallic=0, roughness=0.9)
+pool_e7b04e_0 = sphere(1, segs=13) | scale(0.755,0.755,0.034) | move(3,0,0.56) | move(0.004,0.007,0.003)
+pool_e7b04e = pool_e7b04e_0
+  | mat("pool #e7b04e", color=(0.906,0.69,0.306), metallic=0, roughness=0.9)
+pool_f6ead2_0 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(3,-0.7,0.3) | move(0.006,0.004,0.001)
+pool_f6ead2_1 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(3.45,-0.536,0.3) | move(0.003,0.006,0.001)
+pool_f6ead2_2 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(3.689,-0.122,0.3) | move(0,0.001,0.001)
+pool_f6ead2_3 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(3.606,0.35,0.3) | move(0.006,0.003,0.001)
+pool_f6ead2_4 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(3.239,0.658,0.3) | move(0.003,0.006,0.001)
+pool_f6ead2_5 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(2.761,0.658,0.3) | move(0,0,0)
+pool_f6ead2_6 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(2.394,0.35,0.3) | move(0.005,0.003,0)
+pool_f6ead2_7 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(2.311,-0.122,0.3) | move(0.003,0.005,0.008)
+pool_f6ead2_8 = box(0.16,0.12,0.16) | bevel(all, 0.024) | move(2.55,-0.536,0.3) | move(0.008,0.008,0.008)
+pool_f6ead2 = pool_f6ead2_0 | add(pool_f6ead2_1) | add(pool_f6ead2_2) | add(pool_f6ead2_3) | add(pool_f6ead2_4) | add(pool_f6ead2_5) | add(pool_f6ead2_6) | add(pool_f6ead2_7) | add(pool_f6ead2_8)
+  | mat("pool #f6ead2", color=(0.965,0.918,0.824), metallic=0, roughness=0.9)
+model = cloth_c8503f | add(cloth_f6ead2) | add(cloth_4f7fd0) | add(pool_4f7fd0) | add(pool_8fdcff) | add(pool_e7b04e) | add(pool_f6ead2)

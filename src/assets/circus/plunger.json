@@ -1,0 +1,61 @@
+{
+  "units": "m",
+  "formaToGlb": [
+    "+X",
+    "+Z",
+    "-Y"
+  ],
+  "localOrigin": [
+    0,
+    0,
+    0
+  ],
+  "bounds": {
+    "min": [
+      -0.13600000739097595,
+      -0.531000018119812,
+      -0.13600000739097595
+    ],
+    "max": [
+      0.13600000739097595,
+      0,
+      0.13600000739097595
+    ]
+  },
+  "sceneOrigin": [
+    0,
+    0,
+    0
+  ],
+  "triangles": 348,
+  "materials": [
+    {
+      "name": "plunger #d8503f",
+      "color": [
+        0.847,
+        0.314,
+        0.247
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    },
+    {
+      "name": "plunger #dba765",
+      "color": [
+        0.859,
+        0.655,
+        0.396
+      ],
+      "metallic": 0,
+      "roughness": 0.9
+    }
+  ],
+  "anchors": {
+    "joint": [
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaceProbes": []
+}
