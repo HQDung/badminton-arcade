@@ -1,4 +1,4 @@
-// The shapes of everything at and beyond the door, ported from the approved sample
+// The shapes of everything at and beyond the gate, ported from the approved sample
 // (docs/superpowers/specs/2026-12-26-zombie-door-sample/kit.ts.txt). The models in
 // assets/door are made from these, and these stand in when a file is missing.
 // Every group sits at its own joint: a fruit at its middle, a limb at its shoulder.
@@ -7,7 +7,6 @@ import { bell, gateIron, gateStones, gateVines } from './gateShapes'
 import { bar, move, pebble, plate, spun } from './itemShapes'
 import { cuts, solid, tile } from './blockShapes'
 import { armPieces, headHeight, headPieces, legPieces, movedPieces, shade, shoulder, torsoPieces, type PersonLook, type Piece } from './peopleShapes'
-import { cutData, type Spot } from './roundShapes'
 
 const both = (make: (side: 1 | -1) => Piece[]) => [...make(-1), ...make(1)]
 const golden = 2.39996
@@ -114,49 +113,15 @@ export function zombieOf(shirt: string, pants: string): Record<string, Piece[]> 
   }
 }
 
-const wood = '#7a5233'
-/** Where the two ends of the sling's band are tied. */
-export const slingTips = { x: 0.49, y: 1.34 }
-const sling = (): Piece[] => [bar(wood, [[0, -0.05, 0, 0.2], [0, 0.55, 0, 0.15]], { sides: 14 }), ...both((s) => [
-  bar(wood, [[0, 0.45, 0, 0.13], [s * 0.32, 0.85, 0, 0.12], [s * 0.5, 1.45, 0, 0.1]], { sides: 14 }), pebble('#8d6240', s * 0.505, 1.47, 0, 0.23, 0.13, 0.23),
-  spun('#e0584d', [[0.115, 0], [0.135, 0.03], [0.135, 0.13], [0.115, 0.16]], s * 0.485, 1.24, 0),
-])]
-/** The leather that holds the fruit, at its own middle. */
-export const pouch = (): Piece[] => [bar('#6b3a2c', [[-0.32, 0.03, -0.32, 0.1, 0.03], [0, 0, 0, 0.16, 0.04], [0.32, 0.03, -0.32, 0.1, 0.03]])]
-
-export const doorCoral = '#ff6b4a'
-const wide = 1.02, tall = 2.25
-const doorFrame = (): Piece[] => {
-  const arc = Array.from({ length: 13 }, (_, i) => {
-    const a = Math.PI - i / 12 * Math.PI
-    return [Math.cos(a) * wide, tall + Math.sin(a) * wide * 0.8, 0, 0.13, 0.16] as const
-  })
-  return [bar(doorCoral, [[-wide, 0, 0, 0.13, 0.16], [-wide, tall * 0.5, 0, 0.13, 0.16], ...arc, [wide, tall * 0.5, 0, 0.13, 0.16], [wide, 0, 0, 0.13, 0.16]], { sides: 12, square: 3, smooth: 2, ends: 0 }),
-    ...both((s) => [plate(shade(doorCoral, 0.78), s * wide, 0.12, 0, 0.42, 0.26, 0.46)]), plate('#d5c8b0', 0, 0.03, 0.1, 2.9, 0.1, 1.2), plate('#c6b79f', 0, 0.02, 0.35, 3.3, 0.06, 1.5)]
-}
-/** The lamps along the arch, lit when somebody is coming. */
-export const doorLamps = (hex: string): Piece[] => [pebble(hex, 0, tall + wide * 0.8 + 0.02, 0.17, 0.3, 0.3, 0.12), ...[0, 1, 3, 4].map((i) => {
-  const a = Math.PI * (0.18 + i * 0.16)
-  return pebble(hex, Math.cos(a) * wide, tall + Math.sin(a) * wide * 0.8, 0.17, 0.09, 0.09, 0.05)
-})]
-export const doorOutline = (w = 0.93, h = tall): Spot[] => [[-w, 0.06], [w, 0.06], [w, h], ...Array.from({ length: 11 }, (_, i): Spot => {
-  const a = (i + 1) / 12 * Math.PI
-  return [Math.cos(a) * w, h + Math.sin(a) * w * 0.8]
-}), [-w, h]]
-/** The leaf at its hinge, the left edge. */
-export const leafHinge = { x: -0.95, z: 0.1, open: -2.62 }
-const doorLeaf = (): Piece[] => [{ hex: '#ff8a66', shape: cutData(doorOutline(0.9).map(([x, y]): Spot => [x + 0.9, y]), 0.1, 0.03, true) }, pebble('#ffd45c', 1.62, 1.12, 0.12, 0.13, 0.13, 0.12)]
-
 const plantModel = (id: Fruit) => ({ plant: stems[id](), fruit: fruits[id].body(), eyes: fruits[id].eyes() })
 export const doorShapes = {
   duaHau: plantModel('duaHau'), ot: plantModel('ot'), sauRieng: plantModel('sauRieng'), chuoi: plantModel('chuoi'), chomChom: plantModel('chomChom'),
   sen: { plant: stems.sen(), eyes: face(0.27, 0, 0) },
   zombie: zombieOf('#7a6a8f', '#4a4a58'), 'zombie-toc': zombieOf('#8f4f56', '#3f4a42'),
-  sling: { frame: sling() }, door: { frame: doorFrame(), leaf: doorLeaf() },
   gate: { stone: gateStones(), iron: gateIron(), vines: gateVines() }, bell: { bell: bell() },
 } satisfies Record<string, Record<string, Piece[]>> as Record<DoorModelName, Record<string, readonly Piece[]>>
 
-export const doorModelNames = ['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen', 'zombie', 'zombie-toc', 'sling', 'door', 'gate', 'bell'] as const
+export const doorModelNames = ['duaHau', 'ot', 'sauRieng', 'chuoi', 'chomChom', 'sen', 'zombie', 'zombie-toc', 'gate', 'bell'] as const
 export type DoorModelName = typeof doorModelNames[number]
 export const doorGroups = Object.fromEntries(doorModelNames.map((name) => [name, Object.keys(doorShapes[name])])) as unknown as Record<DoorModelName, readonly string[]>
 

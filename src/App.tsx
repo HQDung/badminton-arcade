@@ -40,7 +40,7 @@ import { SafariOverlay } from './SafariOverlay'
 import { cityMapDistance, questTargetStop } from './cityMap'
 import { canCompleteLobbyWalk, canOpenFishing, shellChrome } from './shellUi'
 import { loadSunsetCatch } from './games/sunset-catch'
-import { doorStorageKey, levels as doorLevels, loadRaidScreen, loadZombieDoor, readDoor, unlocked, writeDoor, type DoorSave } from './games/zombie-door'
+import { currentLevel, doorStorageKey, finishLevel, levels as doorLevels, loadGuardHud, loadRaidScreen, makeHouseStore, readDoor, unlocked, writeDoor, type DoorSave, type GuardView, type HousePanel, type HouseWon } from './games/zombie-door'
 import { friendsStorageKey, countPlay, openHearts, readFriends, writeFriends, type FriendsSave, shakePlant, waterPlant, pleasePlant, type ParkPlantId } from './friends'
 import type { ParkSpot } from './parkStage'
 import { playedEvent, tellPlayed } from './plays'
@@ -397,12 +397,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [onDeck, setOnDeck] = useState(false)
   const [atFishingSpot, setAtFishingSpot] = useState(false)
   const [doorSpot, setDoorSpot] = useState<GateSpot | null>(null)
-  const [doorOpen, setDoorOpen] = useState(false)
+  // The house in the other world: what the rules last said, whether the player is there, and which of its sheets is open.
+  const [houseStore] = useState(makeHouseStore)
+  const [overThere, setOverThere] = useState(false)
+  const [housePanel, setHousePanel] = useState<HousePanel>(null)
+  const [houseWon, setHouseWon] = useState<HouseWon | null>(null)
   const raidRef = useRef<'film' | 'guide' | null>(null)
-  const doorOpenRef = useRef(doorOpen)
-  doorOpenRef.current = doorOpen
-  // The level to go back into, when it was just lost.
-  const [doorAgain, setDoorAgain] = useState<number>()
   const [bites, setBites] = useState(() => readBites(readSetting(biteStorageKey), cityFolk))
   const bitesRef = useRef(bites)
   const [raid, setRaid] = useState<'film' | 'guide' | null>(null)
@@ -410,6 +410,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   const [nearBitten, setNearBitten] = useState(false)
   const [parkSpot, setParkSpot] = useState<ParkSpot | null>(null)
   const [doorSave, setDoorSave] = useState(() => readDoor(readSetting(doorStorageKey)))
+  const doorRef = useRef(doorSave)
   const [friends, setFriends] = useState(() => readFriends(readSetting(friendsStorageKey), doorSave.stars.some((stars) => stars > 0)))
   const friendsRef = useRef(friends)
   const [fishingOpen, setFishingOpen] = useState(false)
@@ -533,7 +534,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // court, race, trip, minigame or sheet. The stamp sheet can still sit
     // above it by priority.
     onboard: walking && onboard === 'welcome' && courtMenu.step === 'closed' && !gameMenuOpen && !hubOpen
-      && !wheelOpen && !walletOpen && !stampsOpen && !friendsOpen && !clubOpen && !nursingOpen && !fishingOpen && !doorOpen && !raid && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
+      && !wheelOpen && !walletOpen && !stampsOpen && !friendsOpen && !clubOpen && !nursingOpen && !fishingOpen && !overThere && !raid && cityOverlay === null && !raceRunning && !raceCard && !raceEntryOpen && trip === null,
     // The court gate sheet and the Menu share one Sheet; the gate wins while
     // its step is open, and a self-opened pvp step is the same layer.
     courtMenu: courtOpen && !(gameMenuOpen && !inRace),
@@ -545,7 +546,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     friends: friendsOpen,
     club: clubOpen,
     nursing: nursingOpen,
-    door: doorOpen,
+    house: housePanel !== null,
     raid: raid !== null,
     fishing: fishingOpen,
     shop: cityOverlay === 'shop',
@@ -605,6 +606,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
 
 
   // A game finished anywhere in the city: the watered plants have waited long enough.
+  const onHouseView = useEffectEvent(followHouse)
   const onPlayed = useEffectEvent(() => updateFriends(countPlay))
   useEffect(() => {
     const heard = () => onPlayed()
@@ -630,6 +632,11 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         onWheelchairRace: setAtWheelchairRace,
         onCityStop: setCityStop,
         onDoorSpot: setDoorSpot,
+        onHouse: {
+          view: (view) => onHouseView(view),
+          kept: (posts) => keepDoor({ ...doorRef.current, posts }),
+          happened: () => {},
+        },
         onPark: {
           spot: setParkSpot,
           done: (plant, act) => {
@@ -861,7 +868,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       if (!lobbyMode && event.code === 'KeyE') return
       const code = mapped(keys, 'City', event.code)
       if (code === 'KeyE') {
-        if (!event.repeat) document.getElementById('city-action-pill')?.click()
+        if (!event.repeat) (document.getElementById('house-act') ?? document.getElementById('city-action-pill'))?.click()
       } else if (event.code === 'Tab' && lobbyMode && !event.repeat) {
         event.preventDefault()
         openWheel()
@@ -953,10 +960,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       controller.current?.skipFlood()
       setRaid(null)
     }
-    if (doorOpenRef.current) {
-      controller.current?.setDoorOpen(false)
-      setDoorOpen(false)
-    }
+    setHousePanel(null)
     if (studioOpenRef.current) {
       controller.current?.setStudioOpen(false)
       setStudioOpen(false)
@@ -2367,25 +2371,44 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   // A lost level: the zombies come through, and the player only watches.
   function loseDoor(level: number) {
     const next = flood(bitesRef.current, level, cityFolk, Math.random)
-    closeDoor()
+    controller.current?.leaveHouse()
     keepBites(next)
     setRaid('film')
     controller.current?.playFlood(next.at(-1)!.who, () => setRaid((now) => now && 'guide'), next.slice(0, -1).flatMap((bite) => bite.who))
   }
 
-  function enterDoor() {
-    controller.current?.unlockAudio()
-    controller.current?.setDoorOpen(true)
-    joystickPointer.current = null
-    orbitPointer.current = null
-    setJoystickKnob({ x: 0, y: 0, active: false })
-    setDoorOpen(true)
+  /** The rules spoke: the HUD hears of it at once, the app only when the player comes, goes, wins or loses. */
+  function followHouse(view: GuardView | null) {
+    const before = houseStore.get()
+    houseStore.set(view)
+    setOverThere(view !== null)
+    if (!view) return setHousePanel(null)
+    if (view.phase === before?.phase || view.phase === 'calm' || view.phase === 'wave') return
+    // A breath first, to see the last of it.
+    window.setTimeout(() => {
+      controller.current?.stingerSound(view.stars ? 'pass' : 'fail')
+      if (!view.stars) return loseDoor(view.level)
+      const first = !doorRef.current.stars.length, { save, xu } = finishLevel(doorRef.current, view.level, view.stars)
+      keepDoor(save)
+      earnXu(xu)
+      keepBites(biteAfterWin(bitesRef.current, view.level))
+      if (view.level === 1) updateFriends(openHearts)
+      setHouseWon({ stars: view.stars, xu, first })
+      setHousePanel('won')
+    }, 900)
   }
 
-  function closeDoor() {
-    controller.current?.setDoorOpen(false)
-    setDoorOpen(false)
-    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  function doInHouse() {
+    controller.current?.unlockAudio()
+    const did = controller.current?.guardDo()
+    if (did === 'table') showHousePanel('levels')
+    else if (did === 'book') setFriendsOpen(true)
+  }
+
+  function showHousePanel(panel: HousePanel) {
+    // Past the stars the next open level waits, and everybody stands where they stood.
+    if (housePanel === 'won' && panel !== 'won') controller.current?.startLevel(currentLevel(doorRef.current))
+    setHousePanel(panel)
   }
 
   function updateFriends(change: (save: FriendsSave) => FriendsSave) {
@@ -2396,12 +2419,10 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     saveSetting(friendsStorageKey, writeFriends(next))
   }
 
-  function keepDoor(next: DoorSave, xu: number, level: number) {
+  function keepDoor(next: DoorSave) {
+    doorRef.current = next
     setDoorSave(next)
     saveSetting(doorStorageKey, writeDoor(next))
-    earnXu(xu)
-    keepBites(biteAfterWin(bitesRef.current, level))
-    if (level === 1) updateFriends(openHearts)
   }
 
   function openFishingNow() {
@@ -2549,7 +2570,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     </button>
   )
   let pill: React.ReactNode = null
-  if (chrome.pill && !stopHasOwnPill) {
+  if (chrome.pill && !stopHasOwnPill && !overThere) {
     if (trip) {
       pill = pillButton('cancel', text.lobby.goingTo(trip.label), undefined, cancelTravel, text.lobby.cancelTravel, 'trip')
     } else if (shelfPill) {
@@ -2598,11 +2619,19 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
   useEffect(() => {
     if (phase === 'loading' || phase === 'failed') return
     controller.current?.setFriends(friends)
+    controller.current?.setHouse(currentLevel(doorSave), doorSave.posts, doorSave.stars.filter(Boolean).length)
     controller.current?.setDoorLit(doorLevels.some((_, i) => unlocked(doorSave, i + 1) && !doorSave.stars[i]))
   }, [phase, friends, doorSave])
   useEffect(() => {
     if (phase !== 'loading' && phase !== 'failed') controller.current?.setBitten(bites.flatMap((bite) => bite.who))
   }, [phase, bites])
+
+  // Whatever covers the house makes the fight wait, and nobody is carried under a sheet.
+  const houseCovered = overThere && chrome.overlay !== null
+  useEffect(() => {
+    if (houseCovered) controller.current?.guardDrop()
+    controller.current?.setHousePaused(houseCovered)
+  }, [houseCovered])
 
   // The desktop hint shows until the first time the Menu opens.
   useEffect(() => {
@@ -2748,7 +2777,7 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
                 {(CityUi) => <CityUi stop={trip ? null : cityStop} wallet={wallet} owned={owned} quest={cityQuest} text={text}
                   visible={chrome.city}
                   chrome={chrome.lobby}
-                  suppressPill={trip !== null || doorSpot === 'gate' || shelfPill || parkSpot !== null}
+                  suppressPill={trip !== null || overThere || doorSpot === 'gate' || shelfPill || parkSpot !== null}
                   overlay={chrome.overlay === 'shop' || chrome.overlay === 'board' ? chrome.overlay : null}
                   onOverlay={setCityOverlay}
                   onBuy={handleBuyItem}
@@ -2788,6 +2817,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         )}
         {walking && !raceRunning && <CemeteryOverlay controller={controller} inside={haunted} active={chrome.lobby && !trip}
           paused={chrome.overlay !== null} soft={softFrights} desktop={desktop} text={text} />}
+        {walking && overThere && (
+          <LazyChunk load={loadGuardHud} text={text} onDismiss={() => showHousePanel(null)}>
+            {(GuardHud) => <GuardHud text={text} locale={locale} desktop={desktop} store={houseStore} hud={chrome.lobby && !trip} panel={chrome.overlay === 'house' ? housePanel : null} door={doorSave} won={houseWon}
+              onDo={doInHouse} onPick={(id) => controller.current?.guardPick(id)} onDrop={() => controller.current?.guardDrop()} onPanel={showHousePanel}
+              onLevel={(level) => controller.current?.startLevel(level)} onPark={() => { showHousePanel(null); goToPlace('park') }} />}
+          </LazyChunk>
+        )}
         {walking && !raceRunning && <SafariOverlay controller={controller} atDesk={cityStop === 'safari'} active={chrome.lobby && !trip}
           desktop={desktop} wallet={wallet} onSpend={handleSpend} onRefund={earnXu} onPill={setSafariPill} keyTaken={cityKeyTaken} text={text} />}
         <GtaStingerHost
@@ -3132,21 +3168,13 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
       {chrome.overlay === 'raid' && (
         <LazyChunk load={loadRaidScreen} text={text} onDismiss={() => setRaid(null)}>
           {(Raid) => <Raid text={text} film={raid === 'film'} onSkip={() => controller.current?.skipFlood()} onGo={() => setRaid(null)}
-            onAgain={() => { setRaid(null); setDoorAgain(bites.at(-1)?.level); enterDoor() }} />}
+            onAgain={() => { setRaid(null); if (!controller.current?.enterHouse(bites.at(-1)?.level ?? 1)) goToPlace('gate') }} />}
         </LazyChunk>
       )}
       {chrome.overlay === 'friends' && (
         <LazyChunk load={loadFriendBook} text={text} onDismiss={() => setFriendsOpen(false)}>
           {(Book) => <Book save={friends} locale={locale} text={text} onClose={() => setFriendsOpen(false)}
-            onGo={(place) => { setFriendsOpen(false); closeDoor(); goToPlace(place) }} />}
-        </LazyChunk>
-      )}
-      {/* The book lies over the team being picked, which stays as it is. */}
-      {(chrome.overlay === 'door' || (chrome.overlay === 'friends' && doorOpen)) && (
-        <LazyChunk load={loadZombieDoor} text={text} onDismiss={closeDoor}>
-          {(Door) => <Door text={text} locale={locale} reduced={reduced} friends={friends} door={doorSave} onDoor={keepDoor} onLost={loseDoor} again={doorAgain}
-            onBook={() => setFriendsOpen(true)} onPark={() => { closeDoor(); goToPlace('park') }} onClose={closeDoor}
-            onSound={(kind) => controller.current?.stingerSound(kind)} />}
+            onGo={(place) => { setFriendsOpen(false); goToPlace(place) }} />}
         </LazyChunk>
       )}
     </main>

@@ -10,7 +10,7 @@ export const plantPictures: Record<ParkPlantId, string> = {
   chomChom: at(new URL('../../../assets/door/book/chomChom.webp', import.meta.url)),
   sen: at(new URL('../../../assets/door/book/sen.webp', import.meta.url)),
 }
-/** What flies from the sling. The lotus throws nothing. */
+/** What is thrown at the bitten. The lotus throws nothing. */
 export const fruitPictures: Record<ParkPlantId, string> = {
   duaHau: at(new URL('../../../assets/door/ui/duaHau.webp', import.meta.url)),
   ot: at(new URL('../../../assets/door/ui/ot.webp', import.meta.url)),
@@ -20,13 +20,6 @@ export const fruitPictures: Record<ParkPlantId, string> = {
   sen: plantPictures.sen,
 }
 export const doorPictures = {
-  map: at(new URL('../../../assets/door/map.webp', import.meta.url)),
-  held: at(new URL('../../../assets/door/ui/held.webp', import.meta.url)),
-  next: at(new URL('../../../assets/door/ui/next.webp', import.meta.url)),
-  hero: at(new URL('../../../assets/door/ui/hero.webp', import.meta.url)),
-  zombie: at(new URL('../../../assets/door/ui/zombie.webp', import.meta.url)),
-  tough: at(new URL('../../../assets/door/ui/zombie-toc.webp', import.meta.url)),
   bitten: at(new URL('../../../assets/door/ui/bitten.webp', import.meta.url)),
   cured: at(new URL('../../../assets/door/ui/cured.webp', import.meta.url)),
-  door: at(new URL('../../../assets/door/ui/door.webp', import.meta.url)),
 }

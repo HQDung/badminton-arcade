@@ -1,4 +1,4 @@
-// The plants, fruit, zombies, sling and door of the zombie city, from the shapes in src/doorShapes.ts: node scripts/soft/door.mjs [name ...]
+// The plants, fruit, zombies, gate and bell of the other world, from the shapes in src/doorShapes.ts: node scripts/soft/door.mjs [name ...]
 // Every surface is named "<group> <colour>", and the groups stand modelSpread apart along x, as the safari's do.
 import '../game-modules.mjs'
 import { pack, rgb } from './pack.mjs'

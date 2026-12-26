@@ -18,7 +18,7 @@ export type ShellOverlay =
   | 'nursing'
   | 'friends'
   | 'raid'
-  | 'door'
+  | 'house'
   | 'fishing'
   | 'shop'
   | 'board'
@@ -41,7 +41,7 @@ export type ShellState = {
   nursing?: boolean
   friends?: boolean
   raid?: boolean
-  door?: boolean
+  house?: boolean
   fishing?: boolean
   shop?: boolean
   board?: boolean
@@ -91,7 +91,7 @@ const priority: readonly ShellOverlay[] = [
   'nursing',
   'friends',
   'raid',
-  'door',
+  'house',
   'fishing',
   'shop',
   'board',
@@ -116,7 +116,7 @@ export function requestedOverlays(state: ShellState): ShellOverlay[] {
   if (state.walking && state.friends) open.push('friends')
   // The flood after a lost level, and how to undo it.
   if (state.walking && state.raid) open.push('raid')
-  if (state.walking && state.door) open.push('door')
+  if (state.walking && state.house) open.push('house')
   if (state.walking && state.fishing) open.push('fishing')
   if (state.walking && state.shop) open.push('shop')
   if (state.walking && state.board) open.push('board')

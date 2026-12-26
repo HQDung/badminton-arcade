@@ -1,0 +1,145 @@
+// @vitest-environment happy-dom
+import { readFileSync } from 'node:fs'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { copyFor, loadCopy } from '../../../i18n'
+import { makeHouseStore } from '../app/houseStore'
+import { acts, type GuardView } from '../app/houseGuard'
+import { prices } from '../gameplay/levels'
+import GuardHud, { type GuardHudProps } from './GuardHud'
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+let host: HTMLDivElement, root: Root, store: ReturnType<typeof makeHouseStore>
+const on = { onDo: vi.fn(), onPick: vi.fn(), onDrop: vi.fn(), onPanel: vi.fn(), onLevel: vi.fn(), onPark: vi.fn() }
+const calm: GuardView = {
+  act: 'swing', level: 1, wave: 0, waves: 3, phase: 'calm', lamps: 3, light: 100, power: 3, down: false, carrying: null, room: false, placed: ['ot'], stars: 0,
+  mates: [{ id: 'duaHau', hearts: 2, lent: false }, { id: 'ot', hearts: 1, lent: false }, { id: 'sen', hearts: 1, lent: true }],
+}
+beforeEach(async () => {
+  await loadCopy('vi')
+  vi.clearAllMocks()
+  store = makeHouseStore()
+  store.set(calm)
+  host = document.body.appendChild(document.createElement('div'))
+  root = createRoot(host)
+})
+afterEach(async () => { await act(async () => root.unmount()); host.remove() })
+const show = (more: Partial<GuardHudProps> = {}) => act(async () => root.render(
+  <GuardHud text={copyFor.vi} locale="vi" desktop={false} store={store} hud panel={null} door={{ stars: [2], posts: [] }} won={null} {...on} {...more} />,
+))
+const set = (more: Partial<GuardView>) => act(async () => store.set({ ...calm, ...more }))
+const one = (selector: string) => host.querySelector<HTMLButtonElement>(selector)!
+const press = (button: HTMLElement) => act(async () => {
+  button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2 }))
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+})
+
+it('one coral button, and it says what it does', async () => {
+  await show()
+  const said = new Set<string>()
+  for (const what of acts) {
+    await set({ act: what })
+    expect(host.querySelectorAll('[data-main]')).toHaveLength(1)
+    said.add(one('[data-main]').getAttribute('aria-label')!)
+  }
+  expect(said.size).toBe(acts.length)
+  expect(said).toContain(copyFor.vi.house.acts.ring)
+})
+
+it('answers the finger as it lands, once, and the keyboard too', async () => {
+  await show()
+  await press(one('[data-main]'))
+  expect(on.onDo).toHaveBeenCalledTimes(1)
+  await act(async () => one('[data-main]').click())
+  expect(on.onDo).toHaveBeenCalledTimes(2)
+})
+
+it('tells the lamps, the waves, the light and what strength is left', async () => {
+  await show()
+  await set({ lamps: 2, wave: 1, phase: 'wave', light: 75, power: 1 })
+  expect(host.querySelectorAll('.house-lamps [data-on]')).toHaveLength(2)
+  expect(one('.house-lamps').getAttribute('aria-label')).toBe(copyFor.vi.door.lamps(2))
+  expect(host.querySelectorAll('.house-waves i')).toHaveLength(3)
+  expect(host.querySelectorAll('.house-waves [data-on="done"]')).toHaveLength(1)
+  expect(host.querySelectorAll('.house-waves [data-on="now"]')).toHaveLength(1)
+  expect(one('.house-light').textContent).toBe('75')
+  expect(host.querySelectorAll('.house-power [data-on]')).toHaveLength(1)
+})
+
+it('shows the levels only when their button is pressed, and not in a wave', async () => {
+  await show()
+  expect(host.querySelector('[data-level]')).toBeNull()
+  await act(async () => one('[data-open="levels"]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith('levels')
+  await set({ phase: 'wave' })
+  expect(one('[data-open="levels"]')).toBeNull()
+  expect(one('[data-open="friends"]')).toBeTruthy()
+})
+
+it('the tray shows every friend one has, with its price', async () => {
+  await show({ panel: 'friends' })
+  const [melon, chilli, lotus] = ['duaHau', 'ot', 'sen'].map((id) => one(`[data-pick="${id}"]`))
+  expect(melon.textContent).toContain('Dưa hấu')
+  expect(melon.textContent).toContain(String(prices.duaHau))
+  // One's own friends show their hearts; a lent one has none yet.
+  expect(melon.querySelectorAll('[data-heart][data-on]')).toHaveLength(2)
+  expect(lotus.querySelectorAll('[data-heart]')).toHaveLength(0)
+  // Already out there.
+  expect(chilli.disabled).toBe(true)
+  await set({ light: prices.duaHau - 1 })
+  expect(one('[data-pick="duaHau"]').disabled).toBe(true)
+  await set({ light: 100 })
+  await act(async () => one('[data-pick="duaHau"]').click())
+  expect(on.onPick).toHaveBeenCalledWith('duaHau')
+  expect(on.onPanel).toHaveBeenLastCalledWith(null)
+})
+
+it('the cross puts the friend back', async () => {
+  await show()
+  await set({ carrying: 'duaHau', act: 'put', room: false })
+  expect(one('[data-main]').getAttribute('aria-disabled')).toBe('true')
+  expect(one('[data-open="friends"]')).toBeNull()
+  await act(async () => one('[data-drop]').click())
+  expect(on.onDrop).toHaveBeenCalledTimes(1)
+})
+
+it('the table lists levels and their stars', async () => {
+  await show({ panel: 'levels' })
+  const [first, second, third] = [1, 2, 3].map((n) => one(`[data-level="${n}"]`))
+  expect(first.querySelectorAll('.house-star[data-on]')).toHaveLength(2)
+  expect(first.getAttribute('aria-label')).toContain(copyFor.vi.door.stars(2))
+  expect([first.disabled, second.disabled, third.disabled]).toEqual([false, false, true])
+  await act(async () => second.click())
+  expect(on.onLevel).toHaveBeenCalledWith(2)
+  expect(on.onPanel).toHaveBeenLastCalledWith(null)
+})
+
+it('a held level ends in stars and one way on; the first of all leads to the park', async () => {
+  await show({ panel: 'won', won: { stars: 2, xu: 15, first: false } })
+  expect(host.querySelectorAll('.house-star[data-on]')).toHaveLength(2)
+  expect(host.textContent).toContain('15')
+  await act(async () => one('[data-go]').click())
+  expect(on.onPanel).toHaveBeenLastCalledWith(null)
+  expect(on.onPark).not.toHaveBeenCalled()
+  await show({ panel: 'won', won: { stars: 3, xu: 20, first: true } })
+  await act(async () => one('[data-go]').click())
+  expect(on.onPark).toHaveBeenCalledTimes(1)
+})
+
+it('shows nothing in the city, and no buttons under a sheet or while one lies down', async () => {
+  await show()
+  await act(async () => store.set(null))
+  expect(host.querySelector('button')).toBeNull()
+  await set({ down: true })
+  expect(host.querySelector('button')).toBeNull()
+  await set({})
+  await show({ hud: false })
+  expect(host.querySelector('button')).toBeNull()
+})
+
+it('has no frames, and nothing too small for a thumb', () => {
+  const css = readFileSync('src/games/zombie-door/ui/guardHud.css', 'utf8')
+  expect(css.match(/border(-\w+)?:\s*(?!0|50%)[^;]*(solid|dashed)/g)).toBeNull()
+  for (const [, size] of css.matchAll(/button(?:\[[^\]]*\])*\s*\{[^}]*?[ ;](?:min-)?height:\s*([1-9]\d*)px/g)) expect(Number(size)).toBeGreaterThanOrEqual(44)
+})

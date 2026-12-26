@@ -90,8 +90,16 @@ it('is nowhere to be seen before the first win', async () => {
   expect(readFileSync('src/App.tsx', 'utf8')).toMatch(/friends: friends\.open \?/)
 })
 
-it('lies over the team screen, which stays where it was', () => {
-  const chrome = shellChrome({ walking: true, door: true, friends: true })
+it('lies over the sheets of the house, which stays where it was', () => {
+  const chrome = shellChrome({ walking: true, house: true, friends: true })
   expect(chrome.overlay).toBe('friends')
-  expect(chrome.requested).toContain('door')
+  expect(chrome.requested).toContain('house')
+})
+
+it('speaks of the house and its ways in, never of lanes or teams, and no two skills are alike', () => {
+  const word = /(^|[^\p{L}])(lanes?|làn|row of|hàng zombie|cả đội|whole team|chuyến)($|[^\p{L}])/iu
+  for (const copy of [friendCopyVi, friendCopyEn]) {
+    for (const [id, { skill, effect, levels }] of Object.entries(copy)) expect([skill, effect, ...levels].join(' | '), id).not.toMatch(word)
+    for (const key of ['skill', 'effect'] as const) expect(new Set(Object.values(copy).map((said) => said[key])).size).toBe(77)
+  }
 })

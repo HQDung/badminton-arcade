@@ -1,5 +1,4 @@
-// Takes the pictures behind the door: the tall map of its levels, and every plant, fruit and zombie its
-// screens show. Not part of the game: see README.md in this folder.
+// Takes the pictures of the other world's screens: every plant, fruit and zombie they show. Not part of the game: see README.md in this folder.
 import { Camera } from '@babylonjs/core/Cameras/camera'
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'
 import { Engine } from '@babylonjs/core/Engines/engine'
@@ -13,7 +12,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh'
 import { Scene } from '@babylonjs/core/scene'
 import { cuts, solid } from '../../src/blockShapes'
 import { busShelter, cheCart, cottage, fountain, parkBench } from '../../src/cityShapes'
-import { doorLamps, doorOutline, doorShapes, face, headAt, leafHinge, plantPieces, zombieJoints } from '../../src/doorShapes'
+import { doorShapes, face, headAt, plantPieces, zombieJoints } from '../../src/doorShapes'
 import { flatWorld } from '../../src/flatTone'
 import { parkPlantIds } from '../../src/friends'
 import { hips, zombieFolk } from '../../src/folkShapes'
@@ -63,74 +62,6 @@ const zombie = (name: 'zombie' | 'zombie-toc'): Piece[] => {
   const parts = doorShapes[name], pose: Record<string, [number, number, number]> = { armL: [-1.15, 0, 0], armR: [-1.45, 0, 0], legL: [-0.35, 0, 0], legR: [0.25, 0, 0], head: [0.1, 0.1, -0.16], weed: [0.1, 0.1, -0.16] }
   return Object.entries(parts).flatMap(([part, pieces]) => movedPieces([...pieces], ...zombieJoints[part as keyof typeof zombieJoints] as [number, number, number], pose[part]))
 }
-const hero = (): Piece[] => [...personPieces({ shirt: '#f4efe3', pants: '#2f4a7a', skin: '#eab896', shoes: '#e0584d', hair: '#2e2430' }),
-  ...movedPieces([solid('#e0483e', cuts.block, [[0.075, 0.512, 0.488, 0, 0], [0.14, 0.512, 0.488, 0, 0]], 0.09, [0.012, 0.012]),
-    bar('#e0483e', [[0.1, 0.1, -0.24, 0.035, 0.03], [0.17, 0, -0.34, 0.05, 0.015], [0.14, -0.12, -0.37, 0.05, 0.012]])], 0, headHeight, 0)]
-const nestRoots = (): Piece[] => [pebble('#4a3a3a', 0, 0.1, 0, 3.4, 1, 3), pebble('#584547', 0.3, 0.35, -0.3, 2.3, 1, 1.9), ...Array.from({ length: 11 }, (_, i) => {
-  const a = i / 11 * Math.PI * 2
-  return bar(i % 2 ? '#5d4a48' : '#443536', [[Math.sin(a) * 2.3, 0, Math.cos(a) * 2, 0.09], [Math.sin(a) * 1.6, 0.7 + i % 3 * 0.2, Math.cos(a) * 1.4, 0.17], [Math.sin(a) * 0.95, 1.5 + i % 2 * 0.3, Math.cos(a) * 0.85, 0.15], [Math.sin(a + 0.5) * 0.7, 2.1 + i % 3 * 0.35, Math.cos(a + 0.5) * 0.6, 0.03]], { sides: 9, smooth: 4 })
-}), pebble('#c8f27a', 0, 1, 0.25, 1.35, 1.5, 1.2)]
-
-function door(s: Stage, x: number, y: number, z: number, yaw: number, size: number, leaf = false) {
-  const set = (mesh: Mesh) => { mesh.rotation.y = yaw; mesh.scaling.setAll(size) }
-  s.item([...doorShapes.door.frame, ...doorLamps('#ffe9a8')], x, y, z, yaw, size)
-  set(s.cutOut('#ffe2a0', doorOutline(), x, y, z, 0.03, 1))
-  if (leaf) s.item(doorShapes.door.leaf, x + leafHinge.x, y, z + leafHinge.z, leafHinge.open)
-}
-
-// --- The map: the other city from above, from the door (below) to its far end ---
-const step = 13, way = (n: number) => Math.sin(n * 1.62 + 0.4) * 2.55
-const zAt = (n: number) => { const q = Math.min(4, Math.floor(n / 4)), f = n - q * 4; return 18.2 - q * step - (f <= 3 ? f * 2.9 : 8.7 + (f - 3) * 4.3) }
-const wide = 780, high = 3180
-function mapStage(build: (s: Stage) => void, sky?: string) {
-  const s = stage([0.7, 0.86, 0.92], sky, !!sky)
-  build(s)
-  const camera = new FreeCamera('above', new Vector3(0, 60, 34.4), s.scene)
-  camera.setTarget(new Vector3(0, 0, -12.2))
-  camera.minZ = 0.2
-  camera.maxZ = 400
-  camera.mode = Camera.ORTHOGRAPHIC_CAMERA
-  camera.orthoLeft = -6.4; camera.orthoRight = 6.4; camera.orthoTop = 6.4 * high / wide; camera.orthoBottom = -6.4 * high / wide
-  return { ...s, camera }
-}
-function island(s: Stage) {
-  const blob = (q: number, rx: number, rz: number): Spot[] => Array.from({ length: 90 }, (_, i) => {
-    const a = i / 90 * Math.PI * 2, r = 1 + 0.03 * Math.sin(a * 5 + q)
-    return [Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.7 * rx * r, Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * rz * r]
-  })
-  const tint = [['#5f8f64', '#8fa39a'], ['#7f8a6a', '#b0a08a'], ['#4f8f5e', '#8fa39a'], ['#46665f', '#7f8f92'], ['#9a8a56', '#b8a272']]
-  tint.forEach(([grass], q) => {
-    const z = 20 - q * step - step / 2 + 0.4
-    s.flat('#4f8a94', blob(q, 6.2, 6), 0, -0.5, z, 0.12)
-    s.flat('#6b5a4e', blob(q * 2, 5.95, 5.55), 0, -0.38, z, 0.4)
-    s.flat(grass, blob(q * 2, 5.8, 5.4), 0, 0, z, 0.2)
-  })
-  for (let i = 0; i <= 95; i++) for (const o of [-0.34, 0.34]) {
-    const t = i / 5
-    s.flat(shade(tint[Math.min(4, Math.floor(t / 4))][1], 0.95 + rand(i + o) * 0.15), flagstone(0.66, 0.6, i + o * 9), way(t) + o, 0.2, zAt(t), 0.07)
-  }
-  for (let n = 0; n < 20; n++) s.item(n % 4 === 3 ? nestRoots() : pad('#a9b8b2'), way(n), n % 4 === 3 ? 0.15 : 0.18, zAt(n), n % 4 === 3 ? n : 0, n % 4 === 3 ? 0.42 : 1)
-  const at = (q: number, x: number, down: number, pieces: Piece[], yaw = 0, size = 1) => s.item(pieces, x, 0.18, 20 - q * step - down, yaw, size)
-  const grey = (wall: string, roof: string) => cottage(3, 2.4, wall, roof, '#4a4450', '#4a4450', '#5f7a7a')
-  door(s, -3.9, 0.18, 18.2, 0.45, 0.85)
-  for (const part of Object.values(fountain('#93a59c', '#7a8c86', '#a5b5ac', '#5f9aa0'))) if (Array.isArray(part)) at(0, -3.2, 7.4, part as Piece[], 0, 0.6)
-  at(0, 4.4, 8.6, grey('#8fa39a', '#5d6f7a'), -0.4, 0.62); at(0, 4.7, 4.4, floraPieces.chay(), 1, 0.7); at(0, -4.6, 10.6, roundTree(), 0, 0.55)
-  for (const [x, down, yaw] of [[-4.1, 3.4, 0.4], [4.5, 7.4, -0.4], [-4.5, 8.4, 0.5]]) at(1, x, down, grey(x < 0 ? '#a09a86' : '#94a094', x < 0 ? '#7a5a56' : '#5d6f7a'), yaw, 0.64)
-  at(1, 3.4, 10.6, cheCart(), -0.4, 0.95); at(1, 4.6, 2.6, busShelter('#4a5a66'), -0.3, 0.5)
-  s.flat('#4f8f98', Array.from({ length: 22 }, (_, i): Spot => { const a = i / 22 * Math.PI * 2; return [Math.cos(a) * 1.75, Math.sin(a) * 1.3 * (1 + 0.1 * Math.sin(i))] }), -3.4, 0.24, 20 - 2 * step - 4.6, 0.05)
-  for (const [x, down, size] of [[4.2, 1.8, 0.62], [4.6, 5.6, 0.7], [-4.6, 9, 0.7], [3.7, 10.6, 0.6], [-4.7, 1.8, 0.6]]) at(2, x, down, size > 0.65 ? slenderTree() : roundTree(), x, size * 0.95)
-  at(2, 3.3, 7.8, parkBench(1.6), -0.6, 0.9); at(2, -3.4, 4.6, plantPieces('sen'), 0, 0.6)
-  for (let i = 0; i < 13; i++) {
-    const mesh = s.cutOut(['#8d9a9e', '#a0aaa8', '#7c8a90'][i % 3], tablet(0.6, 0.95), (i % 2 ? 1 : -1) * (3.1 + rand(i) * 1.8), 0.18, 20 - 3 * step - 1.6 - i * 0.75, 0.16)
-    mesh.rotation.y = rand(i) * 0.5 - 0.25
-    s.cast(mesh)
-  }
-  at(3, 4.7, 3.2, floraPieces.chay(), 2, 0.75); at(3, -4.8, 7.6, floraPieces.chay(), 0, 0.8)
-  at(4, -4, 3.4, floraPieces.baobab(), 0, 0.42); at(4, 4.2, 4.4, floraPieces.acacia(), 0, 0.6); at(4, 4.2, 9.4, floraPieces.ghe(), 0, 0.9); at(4, -4.2, 9.2, floraPieces.xrong(), 0, 0.8); at(4, -2.6, 6.4, floraPieces.co(), 0, 0.9)
-  for (const [n, o, name] of [[1.5, -1.5, 'zombie'], [5.5, -1.3, 'zombie'], [6.4, -1.4, 'zombie-toc'], [9.5, -1.5, 'zombie-toc'], [13.5, -1.3, 'zombie']] as const) s.item(zombie(name), way(n) + o, 0.18, zAt(n), 0, 0.8)
-}
-const pad = (hex: string): Piece[] => [spun(hex, [[0, 0], [0.86, 0], [0.86, 0.16], [0.78, 0.22], [0, 0.22]], 0, 0, 0, 30)]
-
 const loaded = (src: string) => new Promise<HTMLImageElement>((done) => { const image = new Image(); image.onload = () => done(image); image.src = src })
 async function taken(width: number, height: number, from: CanvasImageSource, cut = [0, 0, width, height], quality = 0.86) {
   const out = document.createElement('canvas'), pen = out.getContext('2d')!
@@ -139,20 +70,6 @@ async function taken(width: number, height: number, from: CanvasImageSource, cut
   pen.drawImage(from, cut[0], cut[1], cut[2], cut[3], 0, 0, width, height)
   return out.toDataURL('image/webp', quality)
 }
-async function map() {
-  engine.setSize(wide, high)
-  const s = mapStage(island, '#3f7480')
-  await s.scene.whenReadyAsync()
-  s.scene.render(); s.scene.render()
-  const spots = Array.from({ length: 20 }, (_, n) => {
-    const p = Vector3.Project(new Vector3(way(n), 0.3, zAt(n)), Matrix.Identity(), s.scene.getTransformMatrix(), s.camera.viewport.toGlobal(wide, high))
-    return [p.x / wide, p.y / high].map((v) => Math.round(v * 1e4) / 1e4)
-  })
-  const url = await taken(wide, high, await loaded(canvas.toDataURL('image/png')))
-  s.scene.dispose()
-  return { url, spots }
-}
-
 /** One thing on a clear ground, filling a square. */
 async function icon(make: (s: Stage) => void, size: number, turn = 0.35, tilt = 0.25) {
   const s = stage(), big = size * 3
@@ -198,12 +115,8 @@ const pictures: [string, () => Promise<string>][] = [
   ['book/tre', () => icon((s) => s.item(bamboo()), 160)], ['book/dua', () => icon((s) => s.item(coconut()), 160)],
   ...parkPlantIds.filter((id) => id !== 'sen').map((id): [string, () => Promise<string>] => [`ui/${id}`, () => icon((s) => s.item(move([...doorShapes[id].fruit, ...doorShapes[id].eyes], 0, 0, 0, 0, headAt[id].size)), 96, 0.3, 0.15)]),
   ...(['zombie', 'zombie-toc'] as const).map((name): [string, () => Promise<string>] => [`ui/${name}`, () => icon((s) => s.item(zombie(name)), 160, 0.45, 0.12)]),
-  ['ui/door', () => icon((s) => door(s, 0, 0, 0, 0, 1, true), 384, 0.35, 0.12)],
-  ['ui/held', () => icon((s) => s.item(pad('#ffd98a')), 160, 0, 0.91)],
-  ['ui/next', () => icon((s) => s.item(pad('#ff8a66')), 160, 0, 0.91)],
   ['ui/bitten', () => icon((s) => { const { body, one, two } = zombieFolk('#5f8fc4', '#4a4a58'); s.item([...body, ...movedPieces(one, 0, hips.person, 0, [-0.35, 0, 0]), ...movedPieces(two, 0, hips.person, 0, [0.25, 0, 0])]) }, 256, 0.45, 0.12)],
   ['ui/cured', () => icon((s) => s.item(personPieces({ shirt: '#5f8fc4', pants: '#4a4a58', style: 'bun' })), 256, 0.45, 0.12)],
-  ['ui/hero', () => icon((s) => s.item(hero()), 128, 0.1, 0.91)],
 ]
 const show = (src: string, name: string) => {
   const link = document.createElement('a'), image = document.createElement('img')
@@ -214,13 +127,5 @@ const show = (src: string, name: string) => {
   document.body.append(link)
 }
 const only = new URLSearchParams(location.search).get('only')?.split(',')
-if (!only || only.includes('map')) {
-  const { url, spots } = await map()
-  show(url, 'map')
-  const note = document.createElement('pre')
-  note.id = 'spots'
-  note.textContent = `${JSON.stringify(spots)}\n`
-  document.body.append(note)
-}
 for (const [name, take] of pictures) if (!only || only.includes(name.split('/')[1])) show(await take(), name)
 document.body.dataset.done = '1'

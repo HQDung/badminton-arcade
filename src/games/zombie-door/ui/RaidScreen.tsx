@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { Copy } from '../../../i18n'
 import { doorPictures, fruitPictures } from './doorPictures'
-import './doorOverlay.css'
+import './raidScreen.css'
 
 type RaidScreenProps = { text: Copy; film: boolean; onSkip: () => void; onGo: () => void; onAgain: () => void }
 const Arrow = () => <svg viewBox="0 0 40 24" aria-hidden="true"><path d="M3 12h30M23 3l11 9-11 9" fill="none" stroke="#ffd45c" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>

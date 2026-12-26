@@ -55,7 +55,7 @@ import { groundY, hitLand, onSafari, safariDesk, safariGateX } from './safariLan
 import type { SafariStage } from './safariStage'
 import { otherAir } from './games/zombie-door/rendering/otherAir'
 import type { OtherStage } from './games/zombie-door/rendering/otherStage'
-import { crossing, onOtherSide } from './otherSide'
+import { bedSide, crossing, onOtherSide } from './otherSide'
 import { cars as safariCars } from './safariKinds'
 import { stepOut } from './safariSim'
 import { makeHouseGuard, type GuardAct, type HouseEvents } from './games/zombie-door/app/houseGuard'
@@ -1896,6 +1896,28 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       houseHeld = held
       over?.setHeld(held)
       dirty = true
+    },
+    /** Lost: back in the city, in front of the gate. */
+    leaveHouse() {
+      if (!onOtherSide(player.position.x)) return
+      placePlayer(gateArrival)
+      keepSide()
+      walkPose(0, false)
+      detectLocation()
+      frame()
+      dirty = true
+    },
+    /** To try a level again: straight to the bed. */
+    enterHouse(level: number) {
+      askOver()
+      if (!over) return false
+      placePlayer(bedSide)
+      houseLevel = level
+      keepSide()
+      walkPose(0, false)
+      detectLocation()
+      frame()
+      return dirty = true
     },
     /** Lays this level out now, for the visitor who is over there. */
     startLevel(level: number) {

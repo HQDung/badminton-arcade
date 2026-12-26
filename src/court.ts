@@ -34,6 +34,7 @@ import { createConcertAudio } from './concertAudio'
 import { concertStageAnchor } from './concertLayout'
 import { shipEntry, startInside, startOutside } from './walkmap'
 import { makeGovernor, shaderFx, sharpSteps } from './perf'
+import { news } from './games/zombie-door/gameplay/guard'
 import type { Side } from './games/badminton/gameplay/game'
 import type { MatchReview, MissAttempt, Opponent, RallyState } from './games/badminton/gameplay/rally'
 import {
@@ -92,12 +93,13 @@ export type GameController = {
   walkToFishing: (finish: (arrived: boolean) => void) => void
   walkToRace: (finish: (arrived: boolean) => void) => void
   setFishingOpen: (open: boolean) => void
-  /** Beyond the door nothing here is drawn or walks. */
-  setDoorOpen: (open: boolean) => void
   setFriends: (save: import('./friends').FriendsSave) => void
   setDoorLit: (on: boolean) => void
   setHouse: (level: number, kept: readonly import('./games/zombie-door/gameplay/guard').Kept[], held: number) => void
   startLevel: (level: number) => void
+  leaveHouse: () => void
+  /** False while the other world is not ready yet. */
+  enterHouse: (level: number) => boolean
   guardDo: () => import('./games/zombie-door/app/houseGuard').GuardAct | null
   guardPick: (id: import('./friends').ParkPlantId) => boolean
   guardDrop: () => void
@@ -272,7 +274,19 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
-    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark, callbacks.onHouse)
+    callbacks.onFishingSpot, callbacks.onDoorSpot, callbacks.onFolk, callbacks.onPark, callbacks.onHouse && {
+      ...callbacks.onHouse,
+      happened(flags) {
+        if (flags & news.rung) audio.race('bell')
+        if (flags & news.hit) audio.race('shuttle')
+        if (flags & (news.bite | news.knocked)) audio.race('rock')
+        if (flags & news.drop) audio.race('coin')
+        if (flags & news.lamp) audio.stinger('fail')
+        if (flags & news.waveDone) audio.stinger('stamp')
+        if (flags & news.placed) audio.fishing('ratchet')
+        callbacks.onHouse!.happened(flags)
+      },
+    })
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
@@ -361,7 +375,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   document.addEventListener('visibilitychange', syncVisibility)
   syncVisibility()
 
-  let fishingOpen = false, doorOpen = false
+  let fishingOpen = false
   let studioOpen = false
   let gokuActive = false
   let reportedGokuForm: 'base' | 'gold' | 'transforming' = 'base'
@@ -383,7 +397,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     callbacks.onGokuForm?.(form)
   }
   engine.runRenderLoop(() => {
-    if (document.hidden || fishingOpen || doorOpen || studioOpen) return
+    if (document.hidden || fishingOpen || studioOpen) return
     // The game menu freezes the clock and simulation, but keeps drawing the
     // last frame so a fullscreen resize never leaves a blank canvas behind it.
     if (menuPaused) {
@@ -442,14 +456,12 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
       fishingOpen = open
       lobby.stopWalking()
     },
-    setDoorOpen(open) {
-      doorOpen = open
-      lobby.stopWalking()
-    },
     setFriends: lobby.setFriends,
     setDoorLit: lobby.setDoorLit,
     setHouse: lobby.setHouse,
     startLevel: lobby.startLevel,
+    leaveHouse: lobby.leaveHouse,
+    enterHouse: lobby.enterHouse,
     guardDo: lobby.guardDo,
     guardPick: lobby.guardPick,
     guardDrop: lobby.guardDrop,
