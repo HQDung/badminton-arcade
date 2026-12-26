@@ -32,7 +32,6 @@ export function makePortal(scene: Scene, geometry: ReturnType<typeof makeGeometr
   const picture = new RenderTargetTexture('beyond the gate', size(), scene, false, true)
   picture.activeCamera = eye
   picture.renderParticles = false
-  picture.refreshRate = 0
   picture.wrapU = picture.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE
   // Laid over the screen as it was taken, so that each point shows the very pixel behind it.
   picture.coordinatesMode = Constants.TEXTURE_PROJECTION_MODE
@@ -61,7 +60,7 @@ export function makePortal(scene: Scene, geometry: ReturnType<typeof makeGeometr
   }
   const list: AbstractMesh[] = []
   const portal: Portal = {
-    state: makePortalState(), scene, camera, eye, picture, projection, arch, screen, walker, parts: [], list, layers, far: [camera.maxZ, seen], within: false,
+    state: makePortalState(), scene, camera, eye, picture, projection, arch, screen, walker, parts: [], list, layers, far: [camera.maxZ, seen], within: false, taking: false,
   }
   picture.getCustomRenderList = () => listBeyond(portal)
   picture.onBeforeRenderObservable.add(() => {
@@ -72,7 +71,6 @@ export function makePortal(scene: Scene, geometry: ReturnType<typeof makeGeometr
     walkerBack(portal)
     mood(portal.state.shown)
   })
-  scene.customRenderTargets.push(picture)
   const fit = () => {
     const { width, height } = size()
     if (picture.getRenderWidth() !== width || picture.getRenderHeight() !== height) picture.resize({ width, height })

@@ -88,7 +88,8 @@ describe('the open gate', () => {
     expect(b(0, 1, -4).z).toBeLessThan(b(0, 1, -30).z)
   })
 
-  it('draws all of the other world that is in sight, however one looks at the gate', () => {
+  /** A gate, somebody before it and an eye behind them, ready to be drawn. */
+  function setUp() {
     const engine = new NullEngine({ renderWidth: 390, renderHeight: 844, textureSize: 512, deterministicLockstep: false, lockstepMaxSteps: 1 }), scene = new Scene(engine)
     scene.useRightHandedSystem = true
     const camera = new FreeCamera('eye', Vector3.Zero(), scene), walker = new TransformNode('walker', scene)
@@ -97,6 +98,39 @@ describe('the open gate', () => {
     camera.fov = 1.779
     scene.activeCamera = camera
     const portal = makePortal(scene, makeGeometry(scene), camera, walker, () => {})
+    portal.ready(false)
+    return { camera, walker, portal, end: () => { scene.dispose(); engine.dispose() } }
+  }
+
+  it('leaves the walker alone and draws one world only once the way is closed', () => {
+    const { camera, walker, portal, end } = setUp()
+    let drawn = 0
+    portal.picture.onBeforeRenderObservable.add(() => { drawn++ })
+    camera.position.set(farGate.x, 4, farGate.z + 6)
+    walker.position.set(farGate.x, 0, farGate.z + 0.4)
+    drawPortal(portal)
+    expect(drawn).toBe(0)
+    portal.state.open = 1
+    drawPortal(portal)
+    drawPortal(portal)
+    expect(drawn).toBe(2)
+    expect(walker.position.z).toBeCloseTo(farGate.z + 0.4, 5)
+    portal.state.open = 0
+    for (const z of [4, 8, 12]) {
+      walker.position.z = farGate.z + z
+      drawPortal(portal)
+      expect(walker.position.asArray()).toEqual([farGate.x, 0, farGate.z + z])
+    }
+    expect(drawn).toBe(2)
+    // And it opens again.
+    portal.state.open = 1
+    drawPortal(portal)
+    expect(drawn).toBe(3)
+    end()
+  })
+
+  it('draws all of the other world that is in sight, however one looks at the gate', () => {
+    const { camera, walker, portal, end } = setUp()
     portal.state.open = 1
     for (const [away, high, down, turn] of [[6.13, 4.45, 0.44, 0], [3.4, 3.2, 0.3, 0.5], [6, 5.4, 0.7, -0.6], [4, 1.4, -0.2, 0.2]] as const) {
       camera.position.set(farGate.x + Math.sin(turn) * away, high, farGate.z + Math.cos(turn) * away)
@@ -109,7 +143,6 @@ describe('the open gate', () => {
         expect(Math.abs(deep), `${z} from ${away}`).toBeLessThan(1)
       }
     }
-    scene.dispose()
-    engine.dispose()
+    end()
   })
 })

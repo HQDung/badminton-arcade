@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { farGate, gateArea, gateArrival, gateBridge, gateFloor, gatePots, gateShelf, gateSolids, nearbyGate, onGatePier } from './gateLayout'
+import { openness } from './gatePortal.hot'
 import { walkPolyline } from './robotWalk'
 import { cityBridge, citySolids, cityStops, constrain, dockSurfaceY, festivalZ, fishingSpot, route, solids, startOutside, walkSurfaceY, type Point, type Rect } from './walkmap'
 import { wharfArea, wharfBridge } from './wharfLayout'
@@ -36,6 +37,12 @@ describe('the gate on its own bridge', () => {
   })
   it('can be walked to and from everywhere, dry shod', () => {
     for (const other of [startOutside, cityStops.square, cityStops.grocery, fishingSpot]) { walk(other, gateArrival); walk(gateArrival, other) }
+  })
+  it('ends a trip on the stones before the arch, where the other world already shows faintly', () => {
+    const shows = openness(gateArrival.z - farGate.z, 0)
+    expect(shows).toBeGreaterThan(0.6)
+    expect(shows).toBeLessThan(0.95)
+    expect(constrain({ ...gateArrival }, true)).toEqual(gateArrival)
   })
   it('lets one stand before the gate, the shelf and each pot', () => {
     expect(nearbyGate(gateArrival)).toBe('gate')

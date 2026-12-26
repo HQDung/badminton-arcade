@@ -29,6 +29,14 @@ describe('the way through the gate', () => {
     for (const at of [over, back]) expect(crossing(at, at)).toBeNull()
   })
 
+  it('lets whoever stands right under the arch go on', () => {
+    expect(crossing({ x: otherGate.x, z: 0 }, { x: otherGate.x, z: 0.05 })?.side).toBe('city')
+    expect(crossing({ x: farGate.x, z: farGate.z }, { x: farGate.x, z: farGate.z - 0.05 })?.side).toBe('other')
+    // Turning back there changes nothing, and neither does the sea far behind the gate.
+    expect(crossing({ x: otherGate.x, z: 0 }, { x: otherGate.x, z: -0.05 })).toBeNull()
+    expect(crossing({ x: farGate.x, z: farGate.z - 20 }, { x: farGate.x, z: farGate.z - 20.1 })).toBeNull()
+  })
+
   it('only the arch leads through', () => {
     expect(crossing({ x: farGate.x + 4, z: farGate.z + 0.1 }, { x: farGate.x + 4, z: farGate.z - 0.1 })).toBeNull()
     expect(crossing({ x: farGate.x, z: farGate.z + 1 }, { x: farGate.x + 0.3, z: farGate.z + 0.5 })).toBeNull()

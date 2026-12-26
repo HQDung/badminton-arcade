@@ -170,7 +170,8 @@ export const toTheGate = (from: Point): Point[] => [...otherRoute(from, { x: oth
 /** Where one comes out after stepping through the arch, or null when the step stays on its side. */
 export function crossing(from: Point, to: Point): { side: 'other' | 'city'; x: number; z: number } | null {
   const over = onOtherSide(from.x), gate = over ? otherGate : farGate, out = over ? farGate : otherGate
-  const passed = over ? from.z < gate.z && to.z >= gate.z : from.z > gate.z && to.z <= gate.z
-  if (!passed || Math.abs(to.x - gate.x) > 1.6) return null
+  // How far past the arch the step ends, and starts: on its line one is not through yet.
+  const ahead = over ? 1 : -1, past = (to.z - gate.z) * ahead, before = (from.z - gate.z) * ahead
+  if (past < 0 || past <= before || before > 0.5 || Math.abs(to.x - gate.x) > 1.6) return null
   return { side: over ? 'city' : 'other', x: out.x + to.x - gate.x, z: out.z + to.z - gate.z }
 }

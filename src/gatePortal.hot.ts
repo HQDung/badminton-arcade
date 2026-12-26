@@ -100,6 +100,21 @@ export type Portal = {
   far: [number, number]
   /** Whether the walker stands in the arch, so that each world has to show their part of it. */
   within: boolean
+  /** Whether the picture is among those the scene draws: only while the way is open. */
+  taking: boolean
+}
+
+function take(p: Portal, on: boolean) {
+  if (p.taking === on) return
+  p.taking = on
+  const list = p.scene.customRenderTargets
+  if (on) {
+    list.push(p.picture)
+    return
+  }
+  let kept = 0
+  for (let i = 0; i < list.length; i++) if (list[i] !== p.picture) list[kept++] = list[i]
+  list.length = kept
 }
 
 const across = new Matrix()
@@ -136,7 +151,8 @@ export function drawPortal(p: Portal): void {
   if (!open && !wash) {
     if (p.arch.isEnabled(false)) p.arch.setEnabled(false)
     if (p.screen.isEnabled(false)) p.screen.setEnabled(false)
-    p.picture.refreshRate = 0
+    p.within = false
+    take(p, false)
     scene.render()
     return
   }
@@ -159,7 +175,7 @@ export function drawPortal(p: Portal): void {
   Frustum.GetPlanesToRef(across, planes)
   if (!wash) nearPlaneAt(p.projection, eye.getViewMatrix(), eye.position, to.z, fronts[beyond])
   p.projection.markAsUpdated()
-  p.picture.refreshRate = 1
+  take(p, true)
 
   p.arch.setEnabled(!wash)
   p.screen.setEnabled(wash > 0)

@@ -15,8 +15,9 @@ export const gateThrough: Rect = { x0: x - 1.45, x1: x + 1.45, z0: farGate.z - 0
 export const gateArea: Rect = { x0: gateDeck.x0, x1: gateDeck.x1, z0: gateThrough.z0, z1: gateBridge.z1 }
 export const gateMouth: Point = { x, z: -8.2 }
 export const gateEntry: Point = { x, z: -27.5 }
-/** Where a trip to the gate ends, and where one stands after coming back through it. */
-export const gateArrival: Point = { x, z: -28.8 }
+/** Where a trip to the gate ends, and where one stands after coming back through it: on the
+ *  stones right before the arch, so that the other world already shows in it, still a little faint. */
+export const gateArrival: Point = { x, z: -29.8 }
 const within = (r: Rect, at: Point) => at.x >= r.x0 && at.x <= r.x1 && at.z >= r.z0 && at.z <= r.z1
 export const onGatePier = (at: Point) => within(gateBridge, at) || within(gateFloor, at) || within(gateThrough, at)
 /** On the bridge or the deck, and off the city's own ground. */

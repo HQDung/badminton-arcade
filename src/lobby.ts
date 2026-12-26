@@ -1580,7 +1580,8 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
       player.rotation.y = heading = facing
       keepSide()
     }
-    if (target === gateArrival) askOver()
+    // Loaded on the way, so that it shows in the arch as soon as one gets there.
+    if (target.x === gateArrival.x && target.z === gateArrival.z) askOver()
     // On foot along the streets, just as the map shows it.
     move(target.x, target.z, island?.safari.visitor.car ? undefined : tripRoute(player.position, target, open))
     if (!walk.waypoints.length) return finish(false)
