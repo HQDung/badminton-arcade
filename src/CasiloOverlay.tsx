@@ -181,4 +181,3 @@ export function CasiloOverlay({ text, initialView = 'exterior', reduced = false,
     </Sheet>
   )
 }
-

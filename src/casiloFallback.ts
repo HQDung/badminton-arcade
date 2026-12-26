@@ -313,4 +313,3 @@ export function buildCasiloFallback(scene: Scene, id: CasiloModelId): TransformN
   }
   return b.root
 }
-
