@@ -1190,7 +1190,7 @@ export function makeLobby(engine: Engine, onHall: (inside: boolean) => void, onS
     const riding = rideAlong()
     const filming = walkway?.folk.movie.on === true
     if (open && walkway && walkway.folk.step(frameDt, player.position.x, player.position.z)) dirty = true
-    if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z)) dirty = true
+    if (open && walkway && !raceActive && walkway.park.step(frameDt, player.position.x, player.position.z, player.rotation.y)) dirty = true
     if (player.isEnabled(false) === filming) player.setEnabled(!filming)
     if (filming) frame(now)
     else if (!riding && !raceActive && (direct || walk.waypoints.length > 0)) {

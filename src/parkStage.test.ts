@@ -83,6 +83,18 @@ it('leaves the can behind on the way out of the park', () => {
   expect(stage.spot()).toEqual({ act: 'pump' })
 })
 
+it('carries the can at the right hand, whichever way the visitor faces', () => {
+  const { scene, stage, stay } = park(shakePlant(opened, 'ot'))
+  stay(pump)
+  stage.act()
+  const can = scene.getMeshByName('watering can')!
+  for (const heading of [0, Math.PI / 2, -2]) {
+    for (let i = 0; i < 80; i++) stage.step(0.05, pump.x, pump.z, heading)
+    expect(can.position.x - pump.x).toBeCloseTo(Math.cos(heading) * 0.5, 1)
+    expect(can.position.z - pump.z).toBeCloseTo(-Math.sin(heading) * 0.5, 1)
+  }
+})
+
 it('waits for a game to be played before it can be pleased', () => {
   const { stage, stay } = park(waterPlant(shakePlant(opened, 'ot'), 'ot'))
   stay(beside('ot'))

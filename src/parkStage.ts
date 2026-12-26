@@ -29,7 +29,7 @@ export type ParkStage = {
   touch(eye: Vec, ray: Vec): boolean
   setFriends(save: FriendsSave): void
   setEnabled(on: boolean): void
-  step(dt: number, x: number, z: number): boolean
+  step(dt: number, x: number, z: number, heading?: number): boolean
 }
 type Vec = { x: number; y: number; z: number }
 
@@ -245,7 +245,7 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       refresh()
     },
     setEnabled(shown) { all.setEnabled(shown) },
-    step(dt, x, z) {
+    step(dt, x, z, heading = 0) {
       const wide = Math.hypot(x - middle.x, z - middle.z)
       if (wide > 60 && meX === 1e6) return false
       time += dt
@@ -286,7 +286,7 @@ export function makeParkStage(scene: Scene, geometry: ReturnType<typeof makeGeom
       }
       fillRing(dots, near ?? rigs[0], stayed / 5, company && stayed > 0)
       for (let i = 0; i < rigs.length; i++) stepPlant(rigs[i], dt, time, rigs[i] === near, x, z, play)
-      if (carried) carryCan(can, dt, x, z, play)
+      if (carried) carryCan(can, dt, x, z, heading, play)
       rain(drops, can, play)
       if (burst < 2) stepBurst(seeds, love, burst += dt, burstRig.x, 1.9, burstRig.z, loved)
       if (near) {

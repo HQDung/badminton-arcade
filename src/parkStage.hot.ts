@@ -54,8 +54,8 @@ export function stepPlant(rig: PlantRig, dt: number, time: number, near: boolean
   rig.head.position.y = rig.head.metadata + up
 }
 
-/** The can by the visitor's side, or tipped over a plant. */
-export function carryCan(can: TransformNode, dt: number, x: number, z: number, play: ParkPlay): void {
+/** The can at the visitor's right hand, or tipped over a plant. */
+export function carryCan(can: TransformNode, dt: number, x: number, z: number, heading: number, play: ParkPlay): void {
   const at = can.position, k = 1 - Math.exp(-dt * 9)
   if (play.rig && play.act === 'water') {
     const t = Math.min(1, play.time / play.long), tip = ease(Math.min(1, t * 4)) * (1 - ease(Math.max(0, t * 4 - 3)))
@@ -67,10 +67,11 @@ export function carryCan(can: TransformNode, dt: number, x: number, z: number, p
     can.rotation.x = tip * 0.75
     return
   }
-  at.x += (x + 0.55 - at.x) * k
-  at.z += (z + 0.1 - at.z) * k
+  at.x += (x + Math.cos(heading) * 0.5 - at.x) * k
+  at.z += (z - Math.sin(heading) * 0.5 - at.z) * k
   at.y += (0.62 - at.y) * k
   can.rotation.x = 0
+  can.rotation.y = heading + Math.PI
 }
 
 /** Drops fall from the spout, round and round. */
