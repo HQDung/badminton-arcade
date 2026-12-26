@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyFriends, openHearts, parkPlantIds, shakePlant, waterPlant, type ParkPlantId } from '../../../friends'
 import { canPlant, createBattle, lanes, plantAt, plantCost, shoot, takeDrop, type Battle, type Foe, type LevelRules } from './battle'
 import { stepBattle } from './battle.hot'
-import { levels, teamFor } from './levels'
+import { laneLevels, teamFor } from './levels'
 
 const run = (b: Battle, seconds: number) => { for (let i = Math.round(seconds * 60); i > 0; i--) stepBattle(b, 1 / 60) }
 
@@ -124,7 +124,7 @@ describe('who comes along', () => {
   })
 })
 
-// Players for trying the levels out. Each acts every `every` seconds.
+// Players for trying the laneLevels out. Each acts every `every` seconds.
 type Player = { every: number; miss: number; plants: boolean }
 const ordinary: Player = { every: 2.5, miss: 0.35, plants: true }
 const shooter: Player = { every: 2.5, miss: 0.35, plants: false }
@@ -165,20 +165,20 @@ const wins = (level: LevelRules, player: Player, games: number) =>
 
 describe('the first three levels', () => {
   it('are three, and the tough ones only come in the third', () => {
-    expect(levels.map((l) => l.id)).toEqual([1, 2, 3])
-    expect(levels.map((l) => l.waves.some((w) => w.tough > 0))).toEqual([false, false, true])
-    expect(levels.every((l) => l.waves.length === 3)).toBe(true)
+    expect(laneLevels.map((l) => l.id)).toEqual([1, 2, 3])
+    expect(laneLevels.map((l) => l.waves.some((w) => w.tough > 0))).toEqual([false, false, true])
+    expect(laneLevels.every((l) => l.waves.length === 3)).toBe(true)
   })
-  it.each(levels)('level $id can be won with the lent melon alone', (level) => {
+  it.each(laneLevels)('level $id can be won with the lent melon alone', (level) => {
     expect(wins(level, ordinary, 30)).toBeGreaterThanOrEqual(27)
   })
-  it.each(levels)('level $id is lost by doing nothing', (level) => {
+  it.each(laneLevels)('level $id is lost by doing nothing', (level) => {
     expect(wins(level, idle, 10)).toBe(0)
   })
   it('needs plants by level 3', () => {
-    expect(wins(levels[2], shooter, 20)).toBeLessThanOrEqual(6)
+    expect(wins(laneLevels[2], shooter, 20)).toBeLessThanOrEqual(6)
   })
-  it.each(levels)('level $id lasts two to four minutes', (level) => {
+  it.each(laneLevels)('level $id lasts two to four minutes', (level) => {
     const times = Array.from({ length: 9 }, (_, i) => play(level, ordinary, i + 1).time).sort((a, c) => a - c)
     expect(times[4]).toBeGreaterThan(120)
     expect(times[4]).toBeLessThan(240)

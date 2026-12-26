@@ -1,4 +1,4 @@
-// Everything seen beyond the door: the map of levels, the team, the fight and its end.
+// Everything seen beyond the door: the map of laneLevels, the team, the fight and its end.
 // The fight itself lives in a ref and runs outside React; only what the screen
 // shows of it is copied into state, and only when it changes.
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
@@ -10,7 +10,7 @@ import { BackIcon, CloseIcon, CoinIcon, PauseIcon } from '../../../icons'
 import spots from '../../../assets/door/mapSpots.json'
 import { aimFrom, createBattle, lampCount, plantAt, plantCost, shoot, stars as starsOf, takeDrop, type Battle, type TeamPlant } from '../gameplay/battle'
 import { stepBattle } from '../gameplay/battle.hot'
-import { levels, teamFor, teamSize } from '../gameplay/levels'
+import { laneLevels, teamFor, teamSize } from '../gameplay/levels'
 import { mountBattle, type BattleView } from '../rendering/battleScene'
 import { finishLevel, unlocked, type DoorSave } from '../save/doorSave'
 import { doorPictures, fruitPictures, plantPictures } from './doorPictures'
@@ -116,7 +116,7 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
   // A new fight for every round.
   useEffect(() => {
     if (!round) return
-    const b = createBattle(levels[level - 1], team, (Date.now() ^ round) >>> 0)
+    const b = createBattle(laneLevels[level - 1], team, (Date.now() ^ round) >>> 0)
     battle.current = b
     setHud(seen(b))
     view.current?.show(b)
@@ -267,12 +267,12 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
   }
 
   const book = friends.open && <button type="button" className="door-disc door-book" data-book aria-label={copy.book} onClick={onBook}><BookIcon /></button>
-  const next = levels.find(({ id }) => unlocked(door, id) && !door.stars[id - 1])?.id ?? 0
+  const next = laneLevels.find(({ id }) => unlocked(door, id) && !door.stars[id - 1])?.id ?? 0
   const sheet = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const box = sheet.current
     if (screen !== 'map' || !box) return
-    const spot = spots[(next || levels.length) - 1]
+    const spot = spots[(next || laneLevels.length) - 1]
     box.scrollTop = box.scrollHeight * spot[1] - box.clientHeight * 0.55
   }, [screen, next])
 
@@ -298,14 +298,14 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
               <img className="door-land-picture" src={doorPictures.map} alt="" draggable={false} />
               <div className="door-mist" />
               {spots.map(([x, y], i) => {
-                const n = i + 1, free = n <= levels.length && unlocked(door, n), got = door.stars[i] ?? 0
+                const n = i + 1, free = n <= laneLevels.length && unlocked(door, n), got = door.stars[i] ?? 0
                 return (
                   <button key={n} type="button" className="door-level" data-level={n} data-state={n === next ? 'next' : got ? 'held' : 'shut'} disabled={!free}
                     aria-label={free ? got ? `${copy.level(n)}, ${copy.stars(got)}` : copy.level(n) : `${copy.level(n)}, ${copy.locked}`}
                     style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                     onClick={() => { setLevel(n); setTold(null); setScreen('team') }}>
                     {free && <Picture src={n === next ? doorPictures.next : doorPictures.held} />}
-                    {n <= levels.length && <b>{n}</b>}
+                    {n <= laneLevels.length && <b>{n}</b>}
                     {got > 0 && <span className="door-stars">{[1, 2, 3].map((s) => <Star key={s} on={s <= got} />)}</span>}
                     {n === next && <span className="door-hero"><Picture src={doorPictures.hero} /></span>}
                   </button>
@@ -326,7 +326,7 @@ export default function DoorOverlay({ text, locale, reduced, friends, door, onDo
             <h2>{level}</h2>
             <span className="door-foes">
               <Picture src={doorPictures.zombie} /><Picture src={doorPictures.zombie} />
-              {levels[level - 1].waves.some(({ tough }) => tough > 0) && <Picture src={doorPictures.tough} />}
+              {laneLevels[level - 1].waves.some(({ tough }) => tough > 0) && <Picture src={doorPictures.tough} />}
             </span>
           </div>
           <div className="door-slots">
