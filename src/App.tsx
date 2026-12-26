@@ -26,6 +26,7 @@ import { gripSettingKey, legacyGripQuestKey, lilacGrip, readGrip } from './games
 import type { Grip } from './games/badminton/app/grip'
 import { reasonLabel } from './games/badminton/ui/ShotReview'
 import type { Side } from './games/badminton/gameplay/game'
+import { circusStorageKey, loadCircus, readCircus, writeCircus, type CircusSave } from './games/circus'
 import { canDragCourtX, courtReleaseSwings, resolveCourtGesture } from './games/badminton/app/courtGesture'
 import { computeJoystick } from './joystick'
 import { finePointerQuery, hoverQuery, lookDelta, lookTakesClick, resolveInputMode, shouldRequestLook } from './inputMode'
@@ -369,6 +370,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     reduce: readSetting('badminton-arcade.reduce-motion') === 'true' || matchMedia(motionQuery).matches,
   })
   const [muted, setMuted] = useState(settings.current.mute)
+  const [circusOpen, setCircusOpen] = useState(false)
+  const [circus, setCircus] = useState(() => readCircus(readSetting(circusStorageKey)))
   const [reduced, setReduced] = useState(settings.current.reduce)
   const [softFrights, setSoftFrights] = useState(() => readSetting('badminton-arcade.soft-frights') === 'true')
   const [systemReduced, setSystemReduced] = useState(() => matchMedia(motionQuery).matches)
@@ -2291,7 +2294,26 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
+  // The circus has the screen to itself like the fishing game: the city stands still behind it in the same way.
+  function openCircus() {
+    openFishingNow()
+    setCircusOpen(true)
+  }
+
+  function closeCircus() {
+    controller.current?.setFishingOpen(false)
+    setFishingOpen(false)
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  function passCircusAct(next: CircusSave, xu: number) {
+    setCircus(next)
+    saveSetting(circusStorageKey, writeCircus(next))
+    earnXu(xu)
+  }
+
   function openFishingNow() {
+    setCircusOpen(false)
     controller.current?.setFishingOpen(true)
     joystickPointer.current = null
     orbitPointer.current = null
@@ -2447,6 +2469,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         controller.current?.unlockAudio()
         controller.current?.sipJuice()
       })
+    } else if (cityStop === 'rap-xiec') {
+      pill = pillButton('ticket', text.city.stops['rap-xiec'].pill, text.city.stops['rap-xiec'].label, openCircus, undefined, 'circus')
     } else if (atNursingHome) {
       pill = pillButton('heart', text.city.stops.nursing.pill, text.city.stops.nursing.label, () => {
         setNursingOpen(true)
@@ -3014,7 +3038,12 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
         {(ArcadeNotice) => <ArcadeNotice arcade={arcade} chrome={chrome} text={text} />}
       </LazyChunk>
     )}
-    {chrome.overlay === 'fishing' && controller.current && fishingSaved && (
+    {chrome.overlay === 'fishing' && circusOpen && (
+      <LazyChunk load={loadCircus} text={text} onDismiss={closeCircus}>
+        {(Circus) => <Circus text={text} look={appearance} reduced={reduced} muted={muted} save={circus} onToggleAudio={toggleAudio} onPassed={passCircusAct} onClose={closeCircus} />}
+      </LazyChunk>
+    )}
+    {chrome.overlay === 'fishing' && !circusOpen && controller.current && fishingSaved && (
       <LazyChunk load={loadFishing} text={text}>
         {(Fishing) => <Fishing muted={muted} onToggleAudio={toggleAudio} preview={catchPreview} onClose={closeFishing}
           onSound={controller.current!.fishingSound} reduced={reduced} locale={locale} />}

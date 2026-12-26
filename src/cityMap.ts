@@ -11,7 +11,7 @@ export type CityMapGroupId = 'food' | 'shop' | 'play' | 'nature' | 'home' | 'spo
 export const cityMapGroups: readonly { id: CityMapGroupId; stops: readonly CityStop[] }[] = [
   { id: 'food', stops: ['pho', 'chi-che', 'cu-an'] },
   { id: 'shop', stops: ['grocery'] },
-  { id: 'play', stops: ['square', 'bin', 'ong-tu', 'tuan-tour'] },
+  { id: 'play', stops: ['square', 'bin', 'ong-tu', 'tuan-tour', 'rap-xiec'] },
   { id: 'nature', stops: ['garden', 'park', 'nghia-trang', 'safari'] },
   { id: 'home', stops: ['nursing', 'ba-sau', 'bus', 'khu-dan-cu', 'co-lan', 'chu-bay', 'cu-che'] },
   { id: 'sport', stops: ['race', 'cu-tap'] },

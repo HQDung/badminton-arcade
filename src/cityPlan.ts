@@ -46,6 +46,9 @@ const free = [
   ...lots('B', 'N1', 'play', 2), ...lots('B', 'S2', 'care', 2),
   ...lots('C', 'S1', 'home', 2), ...lots('C', 'S2', 'home', 2),
 ].map((lot, i): CityLot => ({ ...lot, free: i + 1 }))
+// Lot 6 holds the circus tent (circusLayout.ts); the others keep their numbers.
+const circusNumber = 6
+export const circusLot: Rect = free[circusNumber - 1].rect
 
 const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
@@ -59,6 +62,7 @@ export const cityLots: readonly CityLot[] = [
   { rect: concertLot, area: 'play' },
   { rect: block('C', 'N2'), area: 'home' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
-  ...free,
+  { rect: circusLot, area: 'play' },
+  ...free.filter((lot) => lot.free !== circusNumber),
 ]
 export const freeLots = cityLots.filter((lot) => lot.free !== undefined)

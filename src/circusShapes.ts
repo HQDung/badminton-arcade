@@ -1,10 +1,13 @@
 // The circus tent of the city, and the cloth and colours it shares with the hall inside. Pure numbers.
+import { circusTent, tent } from './circusLayout'
 import { bar, pebble, spun } from './itemShapes'
-import { shade, type Piece } from './peopleShapes'
-import type { Ring } from './roundShapes'
+import { movedPieces, shade, type Piece } from './peopleShapes'
+import type { Ring, Shape } from './roundShapes'
 import { sheetData } from './sceneryShapes'
 
 export const coral = '#c8503f', cream = '#f6ead2', velvet = '#8f2f3a', gold = '#e7b04e', sand = '#dba765', plum = '#4b2a44'
+/** What one sees between the curtains of the door: the dark of the hall. */
+export const tentDark = '#33182a'
 export const tau = Math.PI * 2
 export const count = (n: number, make: (i: number) => Piece[]): Piece[] => Array.from({ length: n }, (_, i) => make(i)).flat()
 export const sheet = (hex: string, at: Parameters<typeof sheetData>[0], across: number, along: number, thick = 0.03): Piece => ({ hex, shape: sheetData(at, across, along, thick) })
@@ -27,7 +30,6 @@ export function curtain(width: number, high: number, side: 1 | -1, open = 0, fol
 }
 
 // --- The tent from outside ---
-export const tent = { radius: 6, wall: 3.2, top: 8, gores: 16 } as const
 
 export function tentPieces(): Piece[] {
   const { radius, wall, top, gores } = tent, share = tau / gores
@@ -67,7 +69,22 @@ export function tentPieces(): Piece[] {
       sheet(hex, (u, v) => [x(u), 2.79 - v * (0.12 + 0.13 * Math.sin(u * Math.PI)), front + 0.71], 6, 2, 0.02),
     ]
   })
-  return [...pieces, ...pole, flag, ...posts, ...awning]
+  // Parted in the middle on the dark of the hall.
+  const velvets = ([-1, 1] as const).flatMap((s) => movedPieces(curtain(1.3, 3.12, s === 1 ? -1 : 1, 0.3, 7), s * 1.24, 0, radius - 0.12))
+  const dark = sheet(tentDark, (u, v) => [(u - 0.5) * 2.7, wall * v, radius - 0.32 - Math.sin(u * Math.PI) * 0.5], 10, 2)
+  return [...pieces, ...pole, flag, ...posts, ...awning, ...velvets, dark]
+}
+/** The carpet that leads in, apart from the tent: it lies on the ground and stays when the tent turns see-through. */
+export function tentCarpet(): Piece[] {
+  const from = tent.radius - 0.75, long = 3.75
+  return [sheet(gold, (u, v) => [(u - 0.5) * 1.72, 0.035, from + v * long], 1, 1, 0.03), sheet(velvet, (u, v) => [(u - 0.5) * 1.5, 0.055, from + v * (long - 0.11)], 1, 1, 0.03)]
+}
+/** The tent as it stands in the city, round its own middle: turned to the avenue and at the size it has there. */
+export function standingTent(): { pieces: Piece[]; carpet: Piece[]; bulbs: Shape[] } {
+  const { yaw, scale } = circusTent
+  const small = (shape: Shape): Shape => ({ ...shape, positions: shape.positions.map((v) => v * scale) })
+  const placedAll = (pieces: readonly Piece[]) => movedPieces(pieces.map(({ hex, shape }) => ({ hex, shape: small(shape) })), 0, 0, 0, [0, yaw, 0])
+  return { pieces: placedAll(tentPieces()), carpet: placedAll(tentCarpet()), bulbs: placedAll(tentBulbs().map(([x, y, z]) => pebble('#ffd884', x, y, z, 0.15, 0.17, 0.15, undefined, 8))).map(({ shape }) => shape) }
 }
 /** Where the bulbs of the tent hang: along the eaves and round the door. */
 export function tentBulbs(): [number, number, number][] {

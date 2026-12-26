@@ -42,6 +42,8 @@ import { boostLanternMaterials } from './lanternGlow'
 import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
+import { circusTent } from './circusLayout'
+import { standingTent } from './circusShapes'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
 import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters'
@@ -746,6 +748,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     put(club.lanternFrame(), spot.x, spot.y, spot.z)
     lanternCores.push(geometry.shaped('walkway lantern core', spot.x, spot.y, spot.z, club.lampGlass('#ffd884', 0.135, 0.29)[0].shape, lanternMaterial))
   }
+  // The circus tent on lot 6: its cloth with the other things of the city, its bulbs with the lanterns that glow at night.
+  const circus = standingTent()
+  put(circus.pieces, circusTent.x, 0, circusTent.z)
+  put(circus.carpet, circusTent.x, 0, circusTent.z)
+  for (const bulb of circus.bulbs) lanternCores.push(geometry.shaped('circus bulb', circusTent.x, 0, circusTent.z, bulb, lanternMaterial))
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
   lanternMesh.name = 'walkway lantern cores'
   lanternMesh.material = lanternMaterial
