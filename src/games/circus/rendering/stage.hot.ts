@@ -234,8 +234,10 @@ function frameCamera(s: StageState) {
     const far = distanceFor(s.aspect, fov, s.width) * (1 + back)
     // An upright phone sees much more above and below than the act needs; what is left over goes to the lights.
     const over = Math.max(0, 2 * far * Math.tan(fov / 2) - actHeight) * 0.1
-    camera.position.set(0, 3.9 + over * 0.5 - s.lower, far)
-    target.set(0, 4.05 + over * (1 + back * 7.5) - s.lower, 0)
+    // A wide screen has nothing to spare below, so an act on the sand is seen lower still.
+    const lower = s.lower > 0 && s.aspect > 1 ? Math.max(0.65, s.lower) : s.lower
+    camera.position.set(0, 3.9 + over * 0.5 - lower, far)
+    target.set(0, 4.05 + over * (1 + back * 7.5) - lower, 0)
   }
   camera.setTarget(target)
 }

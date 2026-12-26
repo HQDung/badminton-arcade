@@ -114,6 +114,12 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 
 **Người bay.** Ảo thuật gia đưa tay, bạn diễn nằm lơ lửng. Giữ thì bay lên, buông thì hạ xuống; đưa bạn diễn lọt qua từng vòng sáng trôi tới. Vòng nhỏ và lệch dần. *Cú nín thở:* một chuỗi vòng nối thành đường ống. *Trượt:* bạn diễn rơi nhẹ xuống đống gối. *Đèn:* tím.
 
+### Đêm 6: Đại náo
+
+- **Vòng quay bóng bay**: bánh xe tự quay, chạm để ném nút hút lên điểm thấp nhất. Điểm đó hóa vàng khi ném là trúng. 1 rồi 2 bóng, màn cuối 5 bóng. Trượt thì nút hút rơi dính vào trán.
+- **Người đạn đại bác**: nòng súng tự đưa lên xuống, đường sáng cho thấy sẽ bay tới đâu. Chạm khi đường sáng đi qua vòng. Màn cuối bay ba lần. Trượt thì rơi vào đống gối.
+- **Chim cánh cụt nhảy bạt**: kéo tấm bạt tới chỗ chim sắp rơi, mỗi chú nảy ba lần rồi xuống hồ. 1 rồi 2 chú, màn cuối 4 chú. Trượt thì chim trượt bụng trên cát.
+
 ### Đêm diễn lớn
 
 12 cú nín thở nối liền, mỗi cú khoảng 8 giây, đổi đồ chỉ bằng một vòng xoay. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.

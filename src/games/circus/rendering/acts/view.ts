@@ -102,6 +102,12 @@ export const fireHelmet = (): Piece[] => [
   solid(gold, block, [[0.16, 0.09, 0.57], [0.3, 0.08, 0.55], [0.425, 0.07, 0.4]], 0.02, [0.01, 0.02]),
   solid(gold, block, [[0.17, 0.2, 0.03, 0, -0.285], [0.33, 0.16, 0.03, 0, -0.27]], 0.012, [0.01, 0.01]), pebble('#ffffff', 0, 0.25, -0.297, 0.08, 0.08, 0.03),
 ]
+/** A smooth helmet with goggles pushed up. */
+export const crashHelmet = (): Piece[] => [
+  solid('#4f7fd0', block, [[0.02, 0.6, 0.4, 0, 0.1], [0.12, 0.62, 0.6, 0, 0.005], [0.29, 0.6, 0.58, 0, 0.005], [0.41, 0.44, 0.42, 0, 0.005]], 0.14, [0.012, 0.07]),
+  solid(gold, block, [[0.13, 0.635, 0.615, 0, 0.005], [0.17, 0.634, 0.614, 0, 0.005]], 0.14, [0.01, 0.01]),
+  ...([-1, 1] as const).flatMap((s) => [pebble('#33303d', s * 0.13, 0.235, -0.3, 0.22, 0.17, 0.08), pebble('#bfe6f2', s * 0.13, 0.235, -0.328, 0.16, 0.115, 0.05)]),
+]
 /** A turban wound in three folds, with a jewel and a feather. */
 export const turban = (): Piece[] => [
   solid('#f6ead2', block, [[0.08, 0.6, 0.57], [0.17, 0.62, 0.59]], 0.16, [0.03, 0.03]),
@@ -309,6 +315,42 @@ export const costumes: Record<ActId, Costume> = {
       ],
       head: turban(),
       cuffs: [cuff(gold, 1)],
+    },
+  },
+  wheel: {
+    look: { top: 'plain-tee', topColor: cream, trimColor: coral, bottom: 'trousers', bottomColor: '#4a5f9c', shoes: 'sneakers', shoeColor: coral },
+    trimmings: {
+      torso: [
+        belt('#5b3a2a'),
+        // A waistcoat with a target on it, three rounds one on the other.
+        solid('#5fa85a', block, [[0.03, 0.416, 0.31], [0.3, 0.442, 0.316], [0.41, 0.4, 0.29]], block.body, [0.01, 0.02]),
+        ...([[0.2, cream, 0.03], [0.14, coral, 0.036], [0.07, cream, 0.042]] as const).map(([wide, hex, deep]) => pebble(hex, 0, 0.22, -0.152, wide, wide, deep)),
+      ],
+      cuffs: [cuff(coral, 1)],
+    },
+  },
+  cannon: {
+    look: { top: 'long-sleeve', topColor: '#eef0f4', trimColor: '#4f7fd0', bottom: 'trousers', bottomColor: '#eef0f4', shoes: 'sneakers', shoeColor: '#4f7fd0' },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt('#4f7fd0'),
+        ...([-1, 1] as const).map((s) => sheet('#4f7fd0', (u, v) => [s * (0.04 + v * 0.14) + (u - 0.5) * 0.05, 0.02 + v * 0.38, -0.147], 2, 6, 0.012)),
+        ...front({ hex: gold, shape: cutData(star(0.075), 0.024, 0.006) }, 0, 0.27, -0.156),
+      ],
+      head: crashHelmet(),
+      cuffs: [cuff('#4f7fd0', 1.02)],
+    },
+  },
+  penguins: {
+    look: { top: 'striped-tee', topColor: '#f6f2ea', trimColor: '#3f6fb0', bottom: 'sports-shorts', bottomColor: '#3f6fb0', shoes: 'sneakers', shoeColor: '#f6f2ea' },
+    trimmings: {
+      torso: [
+        belt(gold),
+        // A sailor's collar and its knot.
+        solid('#3f6fb0', block, [[0.4, 0.42, 0.33], [0.45, 0.36, 0.31]], 0.11, [0.01, 0.014]), ...bow(coral, 0.37, -0.156, 1),
+      ],
+      cuffs: [cuff('#3f6fb0', 1)],
     },
   },
 }
