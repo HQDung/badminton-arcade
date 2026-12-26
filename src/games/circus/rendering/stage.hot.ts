@@ -41,6 +41,7 @@ export type StageState = {
   behind: (() => void) | null
   /** Where the eye stands in the room behind the ring, and where it goes. */ aside: number
   asideWanted: number
+  /** How many metres lower than usual the act is seen. */ lower: number
   camera: FreeCamera
   target: Vector3
   aspect: number
@@ -233,8 +234,8 @@ function frameCamera(s: StageState) {
     const far = distanceFor(s.aspect, fov, s.width) * (1 + back)
     // An upright phone sees much more above and below than the act needs; what is left over goes to the lights.
     const over = Math.max(0, 2 * far * Math.tan(fov / 2) - actHeight) * 0.1
-    camera.position.set(0, 3.9 + over * 0.5, far)
-    target.set(0, 4.05 + over * (1 + back * 7.5), 0)
+    camera.position.set(0, 3.9 + over * 0.5 - s.lower, far)
+    target.set(0, 4.05 + over * (1 + back * 7.5) - s.lower, 0)
   }
   camera.setTarget(target)
 }

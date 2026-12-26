@@ -23,7 +23,9 @@ export type ActView = {
   hues: readonly string[]
   /** The colour of the house, as red, green and blue; without it the house is warm. */ tint?: readonly [number, number, number]
   /** Metres it needs from side to side: a narrow act is seen from nearer by. */ width: number
+  /** Metres it is seen lower than usual, for an act that stands on the very sand. */ lower?: number
   /** Metres from the middle to where the rules count 1, for an act whose things are touched where they are seen. */ half?: number
+  /** The height that counts as 0 up and down, in metres, for an act that is led in all ways. */ middle?: number
   /** The thing to touch now, in metres, for the hand that shows it. */ points?(show: Show): readonly [number, number, number] | null
   /** Places everything from the rules' own numbers. */ draw(show: Show, seconds: number): void
   dispose(): void
@@ -173,6 +175,41 @@ export const costumes: Record<ActId, Costume> = {
       cuffs: [cuff(cream, 1)],
     },
   },
+  trapeze: {
+    look: { top: 'tank', topColor: teal, trimColor: gold, bottom: 'leggings', bottomColor: '#26857f', shoes: 'sneakers', shoeColor: cream },
+    trimmings: {
+      torso: [
+        belt(gold),
+        ...front({ hex: gold, shape: cutData(star(0.085), 0.022, 0.007) }, 0, 0.27, -0.146),
+        ...([-1, 1] as const).flatMap((s) => front({ hex: cream, shape: cutData(star(0.032), 0.02, 0.006) }, s * 0.12, 0.17, -0.146)),
+      ],
+      cuffs: [cuff(gold, 0.94)],
+    },
+  },
+  silks: {
+    look: { top: 'long-sleeve', topColor: '#e4688c', trimColor: gold, bottom: 'leggings', bottomColor: '#b8446a', shoes: 'sneakers', shoeColor: '#ffe3b0' },
+    trimmings: {
+      torso: [
+        // A sash from the shoulder to the hip, and drops of gold along it.
+        sheet('#ffe3b0', (u, v) => [0.15 - v * 0.3 + (u - 0.5) * 0.05, 0.42 - v * 0.38 + (u - 0.5) * 0.05, -0.148 - 0.004 * Math.sin(v * Math.PI)], 2, 12, 0.012),
+        ...[0.2, 0.5, 0.8].map((v) => pebble(gold, 0.15 - v * 0.3, 0.42 - v * 0.38, -0.158, 0.034, 0.034, 0.02)),
+        solid('#ffe3b0', block, [[-0.03, 0.414, 0.306], [0.03, 0.41, 0.302]], block.body, [0.012, 0.012]),
+        solid(gold, block, [[0.43, 0.27, 0.25], [0.456, 0.262, 0.242]], 0.08, [0.008, 0.01]),
+      ],
+      cuffs: [cuff('#ffe3b0', 1.02), cuff(gold, 1.05, 0.012)],
+    },
+  },
+  seesaw: {
+    look: { top: 'plain-tee', topColor: '#f0bd3c', trimColor: coral, bottom: 'sports-shorts', bottomColor: '#b83f3a', shoes: 'sneakers', shoeColor: '#b83f3a' },
+    trimmings: {
+      torso: [
+        belt(cream),
+        // Two chevrons that point up, the way they fly.
+        ...[0.12, 0.24].flatMap((y, i) => ([-1, 1] as const).map((s) => sheet(i ? coral : '#b83f3a', (u, v) => [s * v * 0.13, y + 0.1 - v * 0.09 + (u - 0.5) * 0.045, -0.147], 2, 6, 0.012))),
+      ],
+      cuffs: [cuff(coral, 1)],
+    },
+  },
 }
 
 /** Hair that would stand out through a hat is worn flat under it. */
@@ -182,4 +219,12 @@ const underHat: Record<string, string> = { spiky: 'short', 'short-curly': 'short
 export function dressed({ stage, look }: Pick<Backstage, 'stage' | 'look'>, id: ActId): Promise<Performer> {
   const own = customLook(look), { look: clothes, trimmings } = costumes[id], hair = costumes[id].hat ? underHat[own.hair] ?? own.hair : own.hair
   return makePerformer(stage.scene, stage.geometry, { ...own, ...clothes, hair, original: false, dress: 'none', headwear: 'none', hairAccessory: 'none', backpack: false } as Appearance, trimmings)
+}
+
+/** Whoever works with the player: the same person in every act, in colours of the act's own. */
+export function partner({ stage }: Pick<Backstage, 'stage'>, top: string, bottom: string): Promise<Performer> {
+  return makePerformer(stage.scene, stage.geometry, {
+    version: 1, original: false, gender: 'female', build: 'classic', eyes: 'happy', mouth: 'smile', eyebrows: 'soft', hair: 'bun', top: 'camisole', bottom: 'leggings', shoes: 'strap-flats', eyewear: 'none', headwear: 'none', dress: 'none', hairAccessory: 'none',
+    skin: '#e4a67c', hairColor: '#403033', eyeColor: '#36252d', topColor: top, trimColor: '#ffe3b0', dressColor: top, dressTrimColor: '#ffe3b0', bottomColor: bottom, shoeColor: '#ffe3b0', freckles: false, moustache: false, beard: false, backpack: false,
+  } as unknown as Appearance, { torso: [belt('#ffe3b0')], cuffs: [cuff('#ffe3b0', 0.94)] })
 }

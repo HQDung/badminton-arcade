@@ -39,15 +39,16 @@ export type Stage = {
   setBulbs(lit: number): void
   /** The colours the lamps sweep with. */ setHues(hues: readonly string[]): void
   /** The colour of the whole house for an act that wants one, 1 for each of red, green and blue as it is. */ setTint(tint: readonly number[]): void
-  /** How many metres the act needs from side to side. */ setWidth(metres: number): void
+  /** How many metres the act needs from side to side. */ setWidth(metres: number, lower?: number): void
   follow(x: number, y: number): void
   keepLit(meshes: readonly AbstractMesh[]): void
   /** Two round glows that face us and two that lie on the sand, dark until their strength is above 0. */ sparks: readonly Halo[]
   marks: readonly Halo[]
   /** One more round glow, in the room behind the ring. */ wingsGlow(hex: string): Halo
   /** Small round lamps that always shine, with their glow. */ lamps(spots: readonly (readonly [number, number, number])[], parent: TransformNode): void
-  /** A flat shape of light that faces us: points with the strength of each, joined by triangles. */ light(hex: string, points: readonly (readonly [x: number, y: number, strength: number])[], triangles: readonly number[], parent?: TransformNode): Light
+  /** A flat shape of light that faces us: points with the strength of each, joined by triangles. */ light(hex: string, points: readonly (readonly [x: number, y: number, strength: number])[], triangles: readonly number[], parent?: TransformNode, /** Its points and their strength change while it shines. */ living?: boolean): Light
   /** Metres from the middle of the act to what is seen at `x` on the screen, -1 at its left edge and 1 at its right. */ metresAt(x: number): number
+  /** The place at z = 0, in metres, that is seen at a point of the screen: -1 to 1 from the left and from the bottom. */ placeAt(x: number, y: number): readonly [number, number]
   /** Where a place in the hall is on the screen: 0 to 1 from the left and from the top. */ screenAt(x: number, y: number, z: number): readonly [number, number]
   /** The eye goes along the room behind the ring to this place, or is there at once. */ goTo(x: number, atOnce?: boolean): void
   /** The camera steps back by this share, 0 for the usual place. */ stepBack(share: number): void
@@ -227,7 +228,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
 
   const s: StageState = {
     time: 0, calm, mood: 'watch', view: 'wings', mind, crowds, beams, bulbs, stars, paper, scraps, house: new Float32Array([1, 1, 1]), tint: new Float32Array([1, 1, 1]), level: 0.62, gaspLeft: 0,
-    width: actWidth, back: 0, backWanted: 0, spot, spotCone, spotLight, spotPool, spotDisc, wanted: new Vector3(0, 3.6, 0), aimed: new Vector3(0, 3.6, 0),
+    width: actWidth, lower: 0, back: 0, backWanted: 0, spot, spotCone, spotLight, spotPool, spotDisc, wanted: new Vector3(0, 3.6, 0), aimed: new Vector3(0, 3.6, 0),
     veil, drapes, passage: 0, passed: null, behind: null, aside: 0, asideWanted: 0, camera, target: new Vector3(), aspect: 1,
   }
   // Whoever acts stays in full light while the hall goes dark: they are drawn after it.
@@ -241,10 +242,10 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     return { place(x, y, z, size, strength) { disc.setEnabled(strength > 0.01); disc.position.set(x, y, z); disc.scaling.setAll(size); glow.alpha = strength } }
   }
   const sparks = [halo('#ffd98a', false), halo('#ffd98a', false)], marks = [halo('#ffe9b8', true), halo('#ffe9b8', true)]
-  const lightShape = (hex: string, points: readonly (readonly [number, number, number])[], triangles: readonly number[], parent = inside): Light => {
+  const lightShape = (hex: string, points: readonly (readonly [number, number, number])[], triangles: readonly number[], parent = inside, living = false): Light => {
     const material = shine('light ' + hex, hex, 0), mesh = new Mesh('light', scene), data = new VertexData()
     Object.assign(data, { positions: points.flatMap(([x, y]) => [x, y, 0]), normals: points.flatMap(() => [0, 0, 1]), colors: points.flatMap(([, , a]) => [1, 1, 1, a]), indices: [...triangles] })
-    data.applyToMesh(mesh)
+    data.applyToMesh(mesh, living)
     mesh.hasVertexAlpha = true
     mesh.isPickable = false
     mesh.material = material
@@ -253,7 +254,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     mesh.setEnabled(false)
     return { mesh, glow(strength) { mesh.setEnabled(strength > 0.01); material.alpha = strength } }
   }
-  const seenAt = new Vector3(), onScreen: [number, number] = [0, 0]
+  const seenAt = new Vector3(), onScreen: [number, number] = [0, 0], inHall: [number, number] = [0, 0]
   let opened = false
   function showOnly(view: View) {
     s.view = view
@@ -278,6 +279,13 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     },
     light: lightShape,
     metresAt: (x) => x * engine.getAspectRatio(camera) * Math.tan(fov / 2) * camera.position.z,
+    placeAt(x, y) {
+      const tall = Math.tan(fov / 2), { position } = camera, pitch = Math.atan2(s.target.y - position.y, position.z - s.target.z), up = y * tall
+      const deep = position.z / (Math.cos(pitch) - up * Math.sin(pitch))
+      inHall[0] = position.x + x * tall * engine.getAspectRatio(camera) * deep
+      inHall[1] = position.y + (Math.sin(pitch) + up * Math.cos(pitch)) * deep
+      return inHall
+    },
     screenAt(x, y, z) {
       const view = camera.getViewMatrix(true), deep = camera.position.z - z, tall = Math.tan(fov / 2)
       Vector3.TransformCoordinatesToRef(seenAt.set(x, y, z), view, seenAt)
@@ -304,7 +312,7 @@ export function makeStage(engine: Engine, calm: boolean): Stage {
     gasp() { s.gaspLeft = 0.3 },
     setBulbs(lit) { bulbs.forEach((bulb, i) => { bulb.want = i < lit ? 1 : 0 }) },
     setTint(tint) { s.tint.set(tint) },
-    setWidth(metres) { s.width = metres },
+    setWidth(metres, lower = 0) { s.width = metres; s.lower = lower },
     setHues(hues) { beams.forEach((beam, i) => { for (const material of [beam.material, beam.pool]) material.emissiveColor = Color3.FromHexString(hues[i % hues.length]) }) },
     follow(x, y) { s.wanted.set(x, y, 0) },
     keepLit(meshes) { for (const mesh of meshes) mesh.renderingGroupId = 1 },
