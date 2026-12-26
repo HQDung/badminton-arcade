@@ -81,7 +81,7 @@ function attackCar(safari: Safari, a: Animal, car: CarState, dx: number, dz: num
       a.z = z
     }
   }
-  if (a.kind.rams && car.id === 'truck') {
+  if (a.kind.rams && car.id === 'buggy') {
     a.rear = 1
     a.jump = 0.8
     a.mode = 'flee'
@@ -767,7 +767,8 @@ function roll(safari: Safari, car: CarState, dt: number) {
   if (car.scars && Math.hypot(car.x - visitor.x, car.z - visitor.z) < thinks) fume(safari, car, dt)
   if (car === visitor.car) {
     // Scratched too often it limps on, slowly, but never stands still.
-    const top = rules.speed * (car.scars >= rules.armour ? rules.limp : 1)
+    const whole = car.scars >= rules.armour ? rules.limp : 1
+    const top = rules.speed * whole
     const { huts, road } = safariLand()
     if (car.scars && Math.abs(car.speed) < 1) {
       for (let i = 0; i < huts.length; i++) {
@@ -823,7 +824,7 @@ function roll(safari: Safari, car: CarState, dt: number) {
         }
       }
     } else if (push > 0.12) {
-      want = drive.gas >= 0 ? Math.max(drive.gas, push * 0.55) * top * 1.1 : Math.max(drive.gas * 4.5, -top)
+      want = drive.gas >= 0 ? Math.max(drive.gas, push * 0.55) * rules.rush * whole : Math.max(drive.gas * 4.5, -top)
       turn = -drive.steer * rules.turn * Math.min(1, Math.abs(car.speed) / 3) * (car.speed < 0 ? -1 : 1)
     }
     // Mud, snow, stones and water hold it back.

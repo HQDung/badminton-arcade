@@ -753,8 +753,7 @@ const en = {
       ride: {
         foot: { name: 'On foot', note: 'Hide in the parked jeeps' },
         jeep: { name: 'Old jeep', note: 'Open sides, good views' },
-        buggy: { name: 'Dune buggy', note: 'Outruns every predator' },
-        truck: { name: 'Zebra truck', note: 'Lasts for ages, rhinos bounce' },
+        buggy: { name: 'Dune buggy', note: 'Lasts well, rhinos bounce off it' },
         volt: { name: 'Volt', note: 'Toughest of all, with a tickle shock' },
       },
       good: {

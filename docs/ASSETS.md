@@ -286,8 +286,7 @@ Asset gốc của Badminton Arcade, dựng bằng Forma ngày 23/12/2026, không
 | Báo tuyết | `baotuyet` | 68.500 | 1132 |
 | Xe jeep | `jeep` | 123.284 | 2052 |
 | Xe địa hình | `buggy` | 76.504 | 1252 |
-| Xe tải vằn | `truck` | 169.168 | 2864 |
-| Xe Volt | `volt` | 53.192 | 860 |
+| Xe Volt | `volt` | 227.096 | 3904 |
 | Đạo cụ: trái cây, cá, còi hơi, ngựa vằn bơm hơi, giày | `goods` | 176.076 | 2970 |
 
 - `node scripts/make-safari-forma.mjs [tên ...]` viết lại Forma, spec và GLB từ các khối trong `src/safariParts.ts`; muốn đổi hình thì sửa file đó. Xuất và kiểm tra chung vẫn dùng `scripts/export-forma-models.py` và `scripts/verify-forma-models.mjs`.

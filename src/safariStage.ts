@@ -496,7 +496,7 @@ function* stagePieces(...[scene, paint, sea, changed]: StageNeeds) {
     const holder = new TransformNode(`safari ${state.id}`, scene)
     holder.parent = root
     const rule = carRules[state.id === 'parked' ? 'jeep' : state.id]
-    const body = solid(`safari ${state.id} body`, carShapes.get(state.id) ?? buildShape(carParts[state.id], carSoftness(state.id)), furPaint, holder)
+    const body = solid(`safari ${state.id} body`, carShapes.get(state.id) ?? buildShape(carParts[state.id], carSoftness), furPaint, holder)
     bodies.set(state.id, [...bodies.get(state.id) ?? [], body])
     const [front, frontZ, back, backZ] = rule.wheels
     const wheels = [[front, frontZ], [back, backZ]].flatMap(([size, z]) => [-1, 1].map((side) => {
