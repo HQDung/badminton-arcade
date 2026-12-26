@@ -20,7 +20,7 @@ Thành phố có một rạp xiếc. Người chơi bước vào, hóa thân th�
 
 **Không làm**
 - Không chơi online, không bán lượt, không ép chơi mỗi ngày.
-- Không có thú biểu diễn.
+- Từ đêm 5 có thú diễn cùng (chủ dự án đổi ý ngày 26/12/2026): khỉ và voi. Thú luôn vui, tự làm trò của mình, không ai đánh, xích hay bắt nhốt.
 - Không đổi HUD, điều khiển hay camera của thành phố.
 
 **Làm sai nếu**
@@ -101,6 +101,18 @@ Mỗi trò có ba đoạn:
 **Mô tô lồng cầu.** Xe chạy vòng quanh trong quả cầu lưới. Chạm để đổi chiều, tránh các xe đi cắt qua. Từ 1 đến 3 xe khác. *Cú nín thở:* cả ba xe cùng lao tới, chạm đúng lúc để lướt qua khe. *Trượt:* xe chạm nhẹ, túi khí phồng lên như bóng bay. *Đèn:* vệt neon kéo sau mỗi xe.
 
 **Múa vòng sáng.** Bốn vòng ở bốn hướng quanh người diễn. Bạn diễn chạm sáng một chuỗi, người chơi chạm lại đúng thứ tự. Từ 3 đến 6 nhịp, mỗi vòng một nốt nhạc. *Cú nín thở:* đèn tắt hẳn, chuỗi 7 nhịp ghép từ các chuỗi vừa làm. *Trượt:* vòng rơi quanh người thành chiếc váy. *Đèn:* chỉ có các vòng phát sáng trong tối.
+
+*Chốt khi dựng (26/12/2026), để mỗi màn chỉ có một luật từ đầu tới cuối:* rương chỉ có luật "đưa ngón tay quanh ổ khóa, dừng ở chỗ sáng nhất"; mô tô chỉ có "chạm để quay đầu khi phía trước đỏ đèn"; vòng sáng chỉ có "chạm lại đúng thứ tự". Bóng thứ mười chỉ dài hoặc đông hơn.
+
+### Đêm 5: Thú và phép lạ
+
+Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có khỉ, voi và ảo thuật.
+
+**Khỉ nhảy vòng lửa sáng.** Khỉ đạp chạy tại chỗ trên quả bóng lớn, các vòng sáng lăn tới. Chạm để khỉ nhảy; vệt sáng dưới chân lóe vàng khi chạm là lọt vòng. Từ một vòng tới hai, ba vòng liền, mỗi vòng một nhịp nhanh hơn. *Cú nín thở:* ba vòng nối đuôi. *Trượt:* khỉ đội vòng quanh cổ như phao, gãi đầu. *Đèn:* cam.
+
+**Voi phun nước.** Voi đứng trên bục, vòi phun theo ngón tay. Kéo để tia nước rơi trúng ngọn đuốc đang cháy; giữ tới khi tắt. Từ một tới ba ngọn cháy cùng lúc, ngọn nào cũng lớn dần. *Cú nín thở:* cả bốn đuốc cùng cháy. *Trượt:* một ngọn cháy quá to, bật thành chùm pháo giấy làm voi giật mình. *Đèn:* xanh nước.
+
+**Người bay.** Ảo thuật gia đưa tay, bạn diễn nằm lơ lửng. Giữ thì bay lên, buông thì hạ xuống; đưa bạn diễn lọt qua từng vòng sáng trôi tới. Vòng nhỏ và lệch dần. *Cú nín thở:* một chuỗi vòng nối thành đường ống. *Trượt:* bạn diễn rơi nhẹ xuống đống gối. *Đèn:* tím.
 
 ### Đêm diễn lớn
 
