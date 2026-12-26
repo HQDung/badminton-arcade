@@ -85,6 +85,7 @@ Every feature that adds or changes anything visible in 3D must follow [docs/LOOK
 `src/cityPlan.ts` is the single plan of Bình Minh City (streets, lots, numbered free lots). Read it before adding or moving anything in the city, and before resolving a merge conflict that touches city positions.
 - **Build inside one free lot** (`freeLots`). Never build on a street, across two lots, or on a lot that is already taken. If no free lot fits, or it is unclear which lot to use, ask the owner.
 - **Lot 14 is reserved for the concert stage** (PR 73): column B, row N2, `x -102.6..-74.6`, `z 55.2..71.4`, centre `(-88.6, 63.3)`, front facing south. No other feature may use it.
+- **The circus tent stands on column C, row N2** (`circusLot`, beside lot 14) and the lake on lot 6 (`lakeLot`). They changed places on 2026-12-26.
 - **Taking a lot:** remove it from `free`, add it to `cityLots` without a `free` number, and keep the numbers of the other free lots unchanged.
 - **Move the whole feature together:** model, solids, people, lights, stops and tests. Derive positions from the lot instead of hard-coding world coordinates.
 - **Show it on both maps:** add the place and its lane to `src/cityPlaces.ts`, its colour to `src/cityPlaceArt.ts`, and a 3D item from `scripts/map-items` (city map), and its footprint to `src/cityGround.ts` (city map and corner radar).

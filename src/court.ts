@@ -59,6 +59,8 @@ type Callbacks = {
   onNursingHome: (near: boolean) => void
   onWheelchairRace: (near: boolean) => void
   onGateApproach: (near: boolean) => void
+  /** The walker has gone in between the curtains of the circus tent. */
+  onCircus?: () => void
   onCityStop?: (stop: import('./walkmap').CityStop | null) => void
   onEntered: () => void
   onPaused: (paused: boolean) => void
@@ -123,6 +125,8 @@ export type GameController = {
   stopLobbyWalk: () => void
   /** Ends a safari trip: the visitor is put at the ticket desk. */
   leaveSafari?: () => void
+  /** Ends a visit to the circus: the visitor is put before its door. */
+  leaveCircus?: () => void
   skipLobbyIntro: () => void
   social: ReturnType<typeof makeLobby>['social']
   club: Pick<ReturnType<typeof makeLobby>, 'arrive' | 'syncRemotePlayers' | 'getLocalPlayerPose' |
@@ -251,7 +255,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
   const audio = makeCourtAudio()
   const lobby = makeLobby(engine, callbacks.onHall, callbacks.onStringCounter, callbacks.onJuiceCounter,
     callbacks.onNursingHome, callbacks.onWheelchairRace, callbacks.onGateApproach, callbacks.onDeck, callbacks.onCityStop,
-    callbacks.onFishingSpot)
+    callbacks.onFishingSpot, callbacks.onCircus)
   lobby.setRaceAudioListener(audio.race, audio.setRaceRoll)
   const concertAudio = createConcertAudio({
     getDistanceMeters: () => {
@@ -529,6 +533,7 @@ export function mountCourt(canvas: HTMLCanvasElement, callbacks: Callbacks): Gam
     clearLobbyKeys: lobby.clearKeys,
     stopLobbyWalk: lobby.stopWalking,
     leaveSafari: lobby.leaveSafari,
+    leaveCircus: lobby.leaveCircus,
     skipLobbyIntro: lobby.skipIntro,
     getPlayerPosition: lobby.getPlayerPosition,
     nightSound: audio.night,

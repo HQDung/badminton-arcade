@@ -611,6 +611,8 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
           controller.current?.setLobbyMove(0, 0)
           setCourtMenu((prev) => prev.step === 'closed' ? { ...prev, step: 'mode', pvpStatus: 'idle', pvpMessage: '' } : prev)
         },
+        // Going in is all it takes. Whatever has the screen just then goes first, and the button is still there.
+        onCircus: () => { if (canOpenFishing(chromeRef.current) && !studioOpenRef.current) openCircusRef.current() },
         onEntered: () => setPhase('playing'),
         onGokuForm: setGokuForm,
         onPaused: () => {
@@ -2356,8 +2358,14 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     setCircusOpen(true)
   }
 
+  const openCircusRef = useRef(openCircus)
+  openCircusRef.current = openCircus
+  // Fetched on the way up the carpet, so that the hall is there when they step in.
+  useEffect(() => { if (cityStop === 'rap-xiec') void loadCircus().catch(() => {}) }, [cityStop])
+
   function closeCircus() {
     controller.current?.setFishingOpen(false)
+    controller.current?.leaveCircus?.()
     setFishingOpen(false)
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
   }

@@ -46,23 +46,25 @@ const free = [
   ...lots('B', 'N1', 'play', 2), ...lots('B', 'S2', 'care', 2),
   ...lots('C', 'S1', 'home', 2), ...lots('C', 'S2', 'home', 2),
 ].map((lot, i): CityLot => ({ ...lot, free: i + 1 }))
-// Lot 6 holds the circus tent (circusLayout.ts); the others keep their numbers.
-const circusNumber = 6
-export const circusLot: Rect = free[circusNumber - 1].rect
+// Lot 6 holds the lake (`parkLake`); the others keep their numbers.
+const lakeNumber = 6
+export const lakeLot: Rect = free[lakeNumber - 1].rect
 
 const block = (column: keyof typeof columns, row: keyof typeof rows): Rect => (
   strip(columns[column][0], columns[column][1], rows[row][0], rows[row][1])
 )
 export const cityBeach: Rect = block('D', 'N1')
 export const concertLot: Rect = block('B', 'N2')
+// The circus tent (circusLayout.ts), beside the concert stage.
+export const circusLot: Rect = block('C', 'N2')
 export const cityLots: readonly CityLot[] = [
   { rect: strip(-67.6, -37.5, 33.2, 76.8), area: 'play' },
   { rect: strip(-52.9, -37.5, 12.6, 25.6), area: 'shop' },
   { rect: block('B', 'S1'), area: 'care' },
   { rect: concertLot, area: 'play' },
-  { rect: block('C', 'N2'), area: 'home' }, { rect: cityHomesLot, area: 'home' },
+  { rect: circusLot, area: 'play' }, { rect: cityHomesLot, area: 'home' },
   { rect: block('D', 'N2'), area: 'sea' }, { rect: cityBeach, area: 'sea' }, { rect: cityKitePark, area: 'sea' },
-  { rect: circusLot, area: 'play' },
-  ...free.filter((lot) => lot.free !== circusNumber),
+  { rect: lakeLot, area: 'play' },
+  ...free.filter((lot) => lot.free !== lakeNumber),
 ]
 export const freeLots = cityLots.filter((lot) => lot.free !== undefined)

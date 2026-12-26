@@ -87,7 +87,7 @@ count per phase, keep it in the low hundreds total.
 | Zone | Where | What's there / doable |
 |---|---|---|
 | Phố chợ (market street) | West end of main street | 4–5 stalls (fruit, flowers, hats, kẹo): buy sheets reuse grocery pattern; chị bán chè route extends through |
-| Hồ công viên (park lake) | Centre-west | Pond (visual water, not walkable), benches, picnic spots, second fishing point, ducks from existing club models if cheap |
+| Hồ công viên (park lake) | Lot 6, by the square (changed places with the circus tent on 2026-12-26) | Pond (visual water, not walkable), benches, picnic spots, second fishing point, ducks from existing club models if cheap |
 | Phố ẩm thực (food street) | North avenue | Bánh mì cart, chè stall, nước mía stand — order/eat sheets reuse phở/café pattern, string lights, stools |
 | Khu thể thao (sports corner) | North-west | Painted outdoor badminton half-court with DOM timing-ring smash practice, ping-pong table tap game, keeper NPC dialogue |
 | Bến tàu nhỏ (small pier) | Far-west edge | Wooden pier (reuse bridge builder), boat prop, third fishing point, sunset bench |

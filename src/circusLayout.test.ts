@@ -1,69 +1,113 @@
 import { expect, it } from 'vitest'
-import { circusDoor, circusRadius, circusSolids, circusTent } from './circusLayout'
-import { standingTent, tentBulbs, tentDark, tentPieces, velvet } from './circusShapes'
-import { circusLot, cityAvenue, cityLots, freeLots } from './cityPlan'
+import { circusDoor, circusFront, circusSolids, circusTent, insideCircus, tentOutline, tentThings } from './circusLayout'
+import { standingTent, tentBulbs, tentCarpet, tentDark, tentPieces, velvet } from './circusShapes'
+import { circusLot, cityLots, concertLot, freeLots, lakeLot } from './cityPlan'
 import { placeOfStop, places } from './cityPlaces'
-import { cityProps, cityStops, constrain, nearbyCityStop } from './walkmap'
+import { cityBuildings, cityProps, cityStops, constrain, nearbyCityStop, parkLake, playerRadius, route, type Point } from './walkmap'
 
-it('takes lot 6 and leaves the numbers of the other free lots as they were', () => {
+const points = (pieces: readonly { shape: { positions: ArrayLike<number> } }[]) => pieces.flatMap(({ shape: { positions } }) => (
+  Array.from({ length: positions.length / 3 }, (_, i) => ({ x: circusTent.x + positions[i * 3], y: positions[i * 3 + 1], z: circusTent.z + positions[i * 3 + 2] }))
+))
+const cuts = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0
+
+it('has changed places with the lake: the tent on the wide lot, the lake on lot 6, and no other number moved', () => {
   expect(freeLots.map(({ free }) => free)).toEqual([1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13])
-  expect(freeLots.find(({ free }) => free === 7)!.rect.x0).toBeCloseTo(-102.6)
-  expect(cityLots.filter(({ rect }) => rect === circusLot)).toHaveLength(1)
-  expect(circusLot.x1).toBeCloseTo(-74.6)
-  expect(circusLot.x0).toBeCloseTo(-88.1)
+  expect(circusLot).toEqual({ x0: -136.4, x1: -108.4, z0: 55.2, z1: 71.4 })
+  expect(lakeLot.x1).toBeCloseTo(-74.6); expect(lakeLot.x0).toBeCloseTo(-88.1)
+  for (const lot of [circusLot, lakeLot]) expect(cityLots.filter(({ rect }) => rect === lot)).toHaveLength(1)
+  expect(parkLake.x0).toBeGreaterThan(lakeLot.x0); expect(parkLake.x1).toBeLessThan(lakeLot.x1)
+  expect(parkLake.z0).toBeGreaterThan(lakeLot.z0); expect(parkLake.z1).toBeLessThan(lakeLot.z1)
 })
 
-it('stands inside its lot with every rope and flag, clear of the bench and the street', () => {
-  const { x, z, scale } = circusTent
-  for (const { shape } of tentPieces()) for (let i = 0; i < shape.positions.length; i += 3) {
-    // Turned half round, so both axes change sides.
-    const px = x - shape.positions[i] * scale, pz = z - shape.positions[i + 2] * scale
-    expect(px).toBeGreaterThan(circusLot.x0); expect(px).toBeLessThan(circusLot.x1)
-    expect(pz).toBeGreaterThan(circusLot.z0); expect(pz).toBeLessThan(circusLot.z1)
-  }
-  for (const wall of circusSolids) for (const bench of cityProps.benches) expect(wall.x0 < bench.x1 && wall.x1 > bench.x0 && wall.z0 < bench.z1 && wall.z1 > bench.z0).toBe(false)
-  expect(circusDoor.z).toBeGreaterThan(cityAvenue.z1)
-  expect(tentBulbs().length).toBeGreaterThan(40)
+it('is a big top: twice as wide as before, higher than any shop, and inside its lot with every rope and flag', () => {
+  const all = points(standingTent().pieces), xs = all.map(({ x }) => x), zs = all.map(({ z }) => z), top = Math.max(...all.map(({ y }) => y))
+  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(25)
+  expect(top).toBeGreaterThan(13)
+  expect(top).toBeGreaterThan(2 * Math.max(...cityBuildings.map(({ height }) => height)))
+  // The race track passes 19 m up beyond the lot.
+  expect(top).toBeLessThan(16)
+  expect(Math.min(...xs)).toBeGreaterThan(circusLot.x0); expect(Math.max(...xs)).toBeLessThan(circusLot.x1)
+  expect(Math.min(...zs)).toBeGreaterThan(circusLot.z0); expect(Math.max(...zs)).toBeLessThan(circusLot.z1)
+  for (const wall of circusSolids) for (const bench of cityProps.benches) expect(cuts(wall, bench)).toBe(false)
+  expect(cuts(circusLot, concertLot)).toBe(false)
+  expect(tentBulbs().length).toBeGreaterThan(80)
 })
 
-it('can be walked up to but not through, and offers its door there', () => {
+it('can be walked into: up the carpet, through the velvet, and there the game begins', () => {
   expect(nearbyCityStop(circusDoor)).toBe('rap-xiec')
   expect(cityStops['rap-xiec']).toMatchObject(circusDoor)
-  const at: { x: number; z: number } = { ...circusDoor }
-  for (let i = 0; i < 200; i++) { at.z += 0.1; constrain(at, true) }
-  expect(at.z).toBeGreaterThan(circusDoor.z)
-  // Up against the door the button is still there, and the tent stays whole: the walker keeps out of its outline.
-  expect(nearbyCityStop(at)).toBe('rap-xiec')
-  let front = Infinity
-  for (const { shape } of standingTent().pieces) for (let i = 2; i < shape.positions.length; i += 3) front = Math.min(front, circusTent.z + shape.positions[i])
-  expect(at.z).toBeLessThan(front - 0.2)
+  const at: Point = { ...circusDoor }
+  expect(insideCircus(at)).toBe(false)
+  let entered = 0
+  for (let i = 0; i < 200; i++) {
+    at.z += 0.1
+    constrain(at, true)
+    if (!entered && insideCircus(at)) entered = at.z
+    // The button stays there all the way, for whoever would rather press it.
+    expect(nearbyCityStop(at)).toBe('rap-xiec')
+  }
+  // Between the curtains, not before the porch.
+  expect(entered).toBeGreaterThan(circusFront - 0.4)
+  // Not through the dark behind the door.
+  expect(at.z).toBeLessThan(circusFront + 1.2)
+  expect(Math.abs(at.x - circusDoor.x)).toBeLessThan(0.01)
+  // Coming out, they stand outside again.
+  expect(insideCircus(constrain({ ...circusDoor }, true) ?? circusDoor)).toBe(false)
 })
 
-it('lays the carpet from the door to where one stands, inside the lot and flat on the ground', () => {
-  const zs: number[] = [], ys: number[] = []
-  for (const { shape } of standingTent().carpet) for (let i = 0; i < shape.positions.length; i += 3) { ys.push(shape.positions[i + 1]); zs.push(circusTent.z + shape.positions[i + 2]) }
+it('is entered by its door alone', () => {
+  for (let i = 0; i < 72; i++) {
+    const a = i / 72 * Math.PI * 2, at: Point = { x: circusTent.x + Math.sin(a) * 20, z: circusTent.z + Math.cos(a) * 20 }
+    for (let k = 0; k < 260; k++) {
+      const dx = circusTent.x - at.x, dz = circusTent.z - at.z, long = Math.hypot(dx, dz)
+      if (long < 0.2) break
+      at.x += dx / long * 0.1; at.z += dz / long * 0.1
+      constrain(at, true)
+      if (insideCircus(at)) { expect(Math.abs(at.x - circusDoor.x)).toBeLessThan(1.4); break }
+    }
+    expect(Math.hypot(at.x - circusTent.x, at.z - circusTent.z)).toBeGreaterThan(4)
+  }
+  // Walking past it along the lane or behind it opens nothing.
+  for (const z of [52.5, 75]) for (let x = -138; x < -106; x += 0.5) expect(insideCircus({ x, z })).toBe(false)
+  const past = route({ x: -138, z: 52.5 }, { x: -106, z: 52.5 }, true)
+  expect(past.some(insideCircus)).toBe(false)
+})
+
+it('turns see-through as one thing, and its porch as another, so that the tent stays whole for whoever walks in', () => {
+  const boxes = tentThings(), [body, porch] = [boxes.slice(0, 6), boxes.slice(6)]
+  const within = (b: number[], p: { x: number; y: number; z: number }) => p.x >= b[0] && p.x <= b[3] && p.y >= b[1] - 0.06 && p.y <= b[4] && p.z >= b[2] && p.z <= b[5]
+  expect(points(standingTent().pieces).filter((p) => !within(body, p) && !within(porch, p))).toEqual([])
+  // They are in the game before the tent in front of them could fade: see `hides` in seeThrough.hot.ts.
+  const at: Point = { ...circusDoor }
+  while (!insideCircus(at)) at.z += 0.05
+  expect(at.z).toBeLessThan(body[2] + 0.5 - 0.2 + 0.06)
+})
+
+it('lays the carpet from inside the door to where one stands, inside the lot and flat on the ground', () => {
+  const all = points(standingTent().carpet), zs = all.map(({ z }) => z)
   expect(Math.min(...zs)).toBeLessThan(circusDoor.z); expect(Math.min(...zs)).toBeGreaterThan(circusLot.z0)
-  expect(Math.max(...zs)).toBeGreaterThan(circusTent.z - circusRadius)
-  expect(Math.max(...ys)).toBeLessThan(0.1)
+  expect(Math.max(...zs)).toBeGreaterThan(circusFront)
+  expect(Math.max(...all.map(({ y }) => y))).toBeLessThan(0.1)
 })
 
-it('is on both maps, over its own lot', () => {
+it('is on both maps, over its own lot and in its own shape', () => {
   const place = placeOfStop('rap-xiec')
   expect(places.filter(({ id }) => id === 'rap-xiec')).toEqual([place])
   expect(Math.abs(place.mark.x - place.x)).toBeLessThan(12)
+  const xs = tentOutline().map(({ x }) => x), zs = tentOutline().map(({ z }) => z)
+  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(1.9 * (Math.max(...zs) - Math.min(...zs)))
 })
 
-it('hangs velvet in the door, parted in the middle, and never shows an empty tent behind it', () => {
+it('hangs velvet in the door, parted wide enough for a person, and never shows an empty tent behind it', () => {
   const across = (hex: string) => {
-    const xs = tentPieces().filter((piece) => piece.hex === hex).flatMap(({ shape }) => {
-      const at: number[] = []
-      for (let i = 0; i < shape.positions.length; i += 3) if (shape.positions[i + 2] > 4 && shape.positions[i + 1] > 0.5) at.push(shape.positions[i])
-      return at
-    })
+    const xs = points(tentPieces().filter((piece) => piece.hex === hex)).filter(({ y, z }) => z - circusTent.z > circusTent.z - circusFront - 1.6 && y > 0.6).map(({ x }) => x - circusTent.x)
     return { low: Math.min(...xs), high: Math.max(...xs), gap: Math.min(...xs.map(Math.abs)) }
   }
   const drapes = across(velvet), dark = across(tentDark)
-  expect(drapes.low).toBeLessThan(-1.15); expect(drapes.high).toBeGreaterThan(1.15)
-  expect(drapes.gap).toBeGreaterThan(0.15)
-  expect(dark.low).toBeLessThan(-1.2); expect(dark.high).toBeGreaterThan(1.2)
+  expect(drapes.low).toBeLessThan(-1.4); expect(drapes.high).toBeGreaterThan(1.4)
+  expect(drapes.gap).toBeGreaterThan(playerRadius)
+  expect(dark.low).toBeLessThan(-1.4); expect(dark.high).toBeGreaterThan(1.4)
+  // The carpet runs on into it: no paving in between.
+  const floor = points(tentPieces().filter((piece) => piece.hex === tentDark)).filter(({ y }) => y < 0.1).map(({ z }) => z - circusTent.z)
+  expect(Math.max(...floor)).toBeGreaterThan(Math.min(...points(tentCarpet()).map(({ z }) => z - circusTent.z)))
 })

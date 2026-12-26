@@ -1,6 +1,6 @@
 // What lies on the ground of the whole world, seen from above and drawn from
 // the walk map's own numbers, for the city map and the corner radar. No DOM.
-import { circusRadius, circusTent } from './circusLayout'
+import { tentOutline } from './circusLayout'
 import { cityAvenues, cityBeach, cityLanes, cityLots, cityRoundabout, clubLink, clubSpine } from './cityPlan'
 import { concertSolids, concertStageBounds } from './concertLayout'
 import { ARENA } from './games/wheelchair-race'
@@ -69,7 +69,7 @@ export const cityGround: readonly Ground[] = [
   // The lots, each in the colour of its area; the free ones stay blank.
   ...cityLots.map(({ rect, area, free }): Ground => ({ kind: free ? 'free' : areaKind[area], shape: box(rect) })),
   ...of('beach', box({ ...cityBeach, x0: -170 })),
-  ...of('building', oval(circusTent.x, circusTent.z, circusRadius, circusRadius)),
+  ...of('building', tentOutline()),
   ...of('street', ...cityLanes.map(box), ...cityAvenues.map(box), oval(cityRoundabout.x, cityRoundabout.z, cityRoundabout.r, cityRoundabout.r)),
   // Lawns before the club.
   ...of('grass', around(-9.3, 28.5, 6.4, 3.8), around(9.3, 28.5, 6.4, 3.8)),

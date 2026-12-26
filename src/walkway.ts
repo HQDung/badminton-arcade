@@ -42,7 +42,7 @@ import { boostLanternMaterials } from './lanternGlow'
 import { paintNeonSkyDome, type SkyCanvas } from './games/wheelchair-race/rendering/neon/raceNeon'
 import type { CupRaceVariant } from './games/wheelchair-race/modes/raceModes'
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator'
-import { circusTent } from './circusLayout'
+import { circusTent, tentThings } from './circusLayout'
 import { standingTent } from './circusShapes'
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { Plane } from '@babylonjs/core/Maths/math.plane'
@@ -748,9 +748,11 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     put(club.lanternFrame(), spot.x, spot.y, spot.z)
     lanternCores.push(geometry.shaped('walkway lantern core', spot.x, spot.y, spot.z, club.lampGlass('#ffd884', 0.135, 0.29)[0].shape, lanternMaterial))
   }
-  // The circus tent on lot 6: its cloth with the other things of the city, its bulbs with the lanterns that glow at night.
+  // The circus tent beside the concert stage. It is wider than one thing may be when things are told apart by touch,
+  // so it is a mesh of its own that brings its outline. Its bulbs go with the lanterns that glow at night.
   const circus = standingTent()
-  put(circus.pieces, circusTent.x, 0, circusTent.z)
+  const circusParts: Mesh[] = []
+  put(circus.pieces, circusTent.x, 0, circusTent.z, 0, circusParts)
   put(circus.carpet, circusTent.x, 0, circusTent.z)
   for (const bulb of circus.bulbs) lanternCores.push(geometry.shaped('circus bulb', circusTent.x, 0, circusTent.z, bulb, lanternMaterial))
   const lanternMesh = Mesh.MergeMeshes(lanternCores, true, true)!
@@ -883,13 +885,15 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   lighthouse.name = 'festival headland lighthouse'
   const villageWindowsMerged = merge(courtyard.villageWindows, courtyard.winMat)
   const cityWindowsMerged = merge(city.windows, glow)
+  const circusMesh = merge(circusParts, solid)
+  circusMesh.name = 'circus tent'
   const cloudMeshes = [
     merge(courtyard.sunsetClouds, courtyard.sunsetClouds[0].material),
     merge(courtyard.horizonClouds, courtyard.horizonClouds[0].material),
   ]
   const rendered: Mesh[] = [
     skyDome.mesh, plazaFloor, oceanMesh, sunMesh, backdropMesh, deckNet,
-    raceTrim, fillersMerged, lampsMerged, gateSignMesh,
+    raceTrim, fillersMerged, circusMesh, lampsMerged, gateSignMesh,
     villageWindowsMerged, city.ground, cityWindowsMerged, ...city.signs, ...city.extra, lighthouse,
     lanternMesh, sign, recordsSign, replaySign, ...glass, ...courtyard.signs,
     ...cloudMeshes,
@@ -1322,6 +1326,7 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
     }
   }
   shadowGen.addShadowCaster(fillersMerged, false)
+  shadowGen.addShadowCaster(circusMesh, false)
   shadowGen.addShadowCaster(shapes.round, false)
   shadowGen.addShadowCaster(shapes.conifer, false)
   shadowGen.addShadowCaster(shapes.slender, false)
@@ -1329,7 +1334,9 @@ function buildWalkwayContents(scene: Scene, geometry: ReturnType<typeof makeGeom
   for (const { root } of visitorNodes) for (const mesh of root.getChildMeshes()) addMover(mesh)
   plazaFloor.receiveShadows = true
   fillersMerged.receiveShadows = true
+  circusMesh.receiveShadows = true
   adoptThings(scene, [fillersMerged, raceTrim, lampsMerged, cityWindowsMerged, villageWindowsMerged, lanternMesh, ...city.signs], things)
+  adoptThings(scene, [circusMesh], new Float32Array(tentThings()))
   for (const mesh of [gateSignMesh, sign, recordsSign, replaySign, ...courtyard.signs]) adoptThings(scene, [mesh])
   for (const mesh of [shapes.round, shapes.conifer, shapes.slender]) adoptThings(scene, [mesh])
   shadowGen.getShadowMap()?.renderList?.push(lanternMesh)
