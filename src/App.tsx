@@ -2294,24 +2294,6 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     })
   }
 
-  // The circus has the screen to itself like the fishing game: the city stands still behind it in the same way.
-  function openCircus() {
-    openFishingNow()
-    setCircusOpen(true)
-  }
-
-  function closeCircus() {
-    controller.current?.setFishingOpen(false)
-    setFishingOpen(false)
-    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
-  }
-
-  function passCircusAct(next: CircusSave, xu: number) {
-    setCircus(next)
-    saveSetting(circusStorageKey, writeCircus(next))
-    earnXu(xu)
-  }
-
   function openFishingNow() {
     setCircusOpen(false)
     controller.current?.setFishingOpen(true)
@@ -2332,6 +2314,24 @@ export function App({ fishingReady }: { fishingReady?: Promise<void> }) {
     // Reaching the fishing spot and giving it a try earns the fish stamp.
     awardStamp('fish')
     requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  // The circus has the screen to itself like the fishing game: the city stands still behind it in the same way.
+  function openCircus() {
+    openFishingNow()
+    setCircusOpen(true)
+  }
+
+  function closeCircus() {
+    controller.current?.setFishingOpen(false)
+    setFishingOpen(false)
+    requestAnimationFrame(() => document.getElementById('city-action-pill')?.focus({ preventScroll: true }))
+  }
+
+  function passCircusAct(next: CircusSave, xu: number) {
+    setCircus(next)
+    saveSetting(circusStorageKey, writeCircus(next))
+    earnXu(xu)
   }
 
   function openStudio() {
