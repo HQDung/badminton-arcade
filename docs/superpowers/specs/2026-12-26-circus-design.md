@@ -128,9 +128,9 @@ Chủ dự án yêu cầu ngày 26/12/2026: thêm nhiều màn, khó dần, có 
 
 ### Đêm diễn lớn
 
-12 cú nín thở nối liền, mỗi cú khoảng 8 giây, đổi đồ chỉ bằng một vòng xoay. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.
+Mở khi đã qua mọi trò, trên giá đồ cuối cùng với bộ đồ trắng vàng. 10 cú nín thở lấy từ cả bảy đêm nối liền, mỗi cú một bóng đèn (bản đầu ghi 12, đổi thành 10 cho khớp số bóng đèn). Giữa hai cú, cả rạp vỡ òa rồi màn nhung khép lại để đổi đồ. Trượt thì làm lại đúng cú đó. Trượt tối đa 2 lần được 3 sao, tối đa 6 lần được 2 sao, nhiều hơn được 1 sao. Cuối đêm cả rạp đứng dậy, hoa bay xuống sân khấu, người chơi cúi chào.
 
-Dùng lại nguyên cú nín thở của 12 trò, không thêm luật mới.
+Dùng lại nguyên cú nín thở của các trò, không thêm luật mới. Voi và lực sĩ luôn ở cuối.
 
 ## 7. Ánh đèn và khán giả
 

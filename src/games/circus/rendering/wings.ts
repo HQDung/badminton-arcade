@@ -10,7 +10,7 @@ import { movedPieces, shade, type Piece } from '../../../peopleShapes'
 import { forTheWorld, ringData, type Ring } from '../../../roundShapes'
 import { cutData } from '../../../squareShapes'
 import { isOpen, nextNight, nights, nightsOpen, type ActId, type CircusSave } from '../save/circusSave'
-import { bowlerHat, boxCap, costumes, crashHelmet, fireHelmet, helmet, turban, type ActView, type Backstage } from './acts/view'
+import { bowlerHat, boxCap, costumes, crashHelmet, fireHelmet, helmet, tallHat, turban, type ActView, type Backstage } from './acts/view'
 import { makePerformer } from './performer'
 import { drawWings, type WingsState } from './wings.hot'
 
@@ -29,6 +29,8 @@ export type Wings = {
 export const step = 0.95, railY = 3.3, apart = 1.16
 /** The racks stand in one row, this far from each other, and the room is as long as they need. */
 const rackGap = 5.6, span = (nights.length - 1) * rackGap
+/** Where a costume hangs on its rack, from the middle. */
+const placeOf = (night: number, i: number) => (i - (nights[night].length - 1) / 2) * apart
 const starOutline = Array.from({ length: 10 }, (_, i): [number, number] => { const a = Math.PI / 2 + i / 10 * tau, k = i % 2 ? 0.07 : 0.135; return [Math.cos(a) * k, Math.sin(a) * k] })
 
 /** The clothes of an act on a hanger, seen from the front. The hook is at y = 0. */
@@ -79,6 +81,7 @@ const hats: Record<ActId, () => Piece[]> = {
   seals: () => [],
   lion: () => [],
   strong: () => [],
+  gala: () => tallHat(),
 }
 
 function room(): Piece[] {
@@ -150,7 +153,7 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
     const hung = acts.map((id: ActId, i) => {
       const hook = new TransformNode('costume ' + id, scene)
       hook.parent = stand
-      hook.position.set((i - 1) * apart, railY - 0.01, -0.5)
+      hook.position.set(placeOf(night, i), railY - 0.01, -0.5)
       const cloth = [lay('hung ' + id, hungClothes(id), hook)], hat = hats[id]()
       if (hat.length) {
         const mesh = lay('hung hat', hat, hook)
@@ -158,12 +161,12 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
         cloth.push(mesh)
       }
       const stars = [-1, 0, 1].map((k) => {
-        const mesh = geometry.item('costume star', [{ hex: '#ffffff', shape: cutData(starOutline, 0.06, 0.02) }], (i - 1) * apart + k * 0.28, railY + 0.62 + (k ? 0 : 0.08), -0.3, goldStar)
+        const mesh = geometry.item('costume star', [{ hex: '#ffffff', shape: cutData(starOutline, 0.06, 0.02) }], placeOf(night, i) + k * 0.28, railY + 0.62 + (k ? 0 : 0.08), -0.3, goldStar)
         mesh.parent = stand
         mesh.setEnabled(false)
         return mesh
       })
-      return { id, hook, cloth, stars, x: night * rackGap + (i - 1) * apart }
+      return { id, hook, cloth, stars, x: night * rackGap + placeOf(night, i) }
     })
     return { stand, hung }
   }), costumesHung = racks.flatMap(({ hung }) => hung), idOf = costumesHung.map(({ id }) => id)
@@ -187,7 +190,7 @@ export async function makeWings({ stage, look, white }: Backstage): Promise<Wing
       // As it will be once the eye stands before the rack.
       const at = (x: number, y: number) => { Vector3.ProjectToRef(world.set(stage.camera.position.x + x, y, -0.4), Matrix.IdentityReadOnly, view, port, screen); return [screen.x, screen.y] as const }
       return nights[night].map((id, i) => {
-        const [x0, y0] = at((i - 1.5) * apart, railY + 0.45), [x1] = at((i - 0.5) * apart, railY + 0.45), [, y1] = at(0, step + 0.3)
+        const [x0, y0] = at(placeOf(night, i) - apart / 2, railY + 0.45), [x1] = at(placeOf(night, i) + apart / 2, railY + 0.45), [, y1] = at(0, step + 0.3)
         return { id, x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
       })
     },

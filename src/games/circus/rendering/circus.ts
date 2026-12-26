@@ -8,6 +8,7 @@ import { createChairs, overTower, type Chairs } from '../gameplay/chairs'
 import { createCannon, fireNow, type Cannon } from '../gameplay/cannon'
 import { createChest } from '../gameplay/chest'
 import { createElephant } from '../gameplay/elephant'
+import { createGala, galaStars, programme, type Gala } from '../gameplay/gala'
 import { createGlobe, turnNow, type Globe } from '../gameplay/globe'
 import { createHats, type Hats } from '../gameplay/hats'
 import { createHoops, type Hoops } from '../gameplay/hoops'
@@ -31,6 +32,7 @@ import { makeChairs } from './acts/chairs'
 import { makeCannon } from './acts/cannon'
 import { makeChest } from './acts/chest'
 import { makeElephant } from './acts/elephant'
+import { makeGala } from './acts/gala'
 import { makeGlobe } from './acts/globe'
 import { makeHats } from './acts/hats'
 import { makeHoops } from './acts/hoops'
@@ -98,8 +100,8 @@ export type CircusView = {
 }
 
 const chance = () => 1 + Math.floor(Math.random() * 1e6)
-const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong }
-const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins, seals: makeSeals, lion: makeLion, strong: makeStrong }
+const rules: Record<ActId, () => Act> = { juggling: createJuggling, plates: () => createPlates(chance()), chairs: createChairs, rope: () => createRope(chance()), spinning: () => createSpinning(chance()), hats: () => createHats(chance()), trapeze: createTrapeze, silks: () => createSilks(chance()), seesaw: () => createSeesaw(chance()), chest: () => createChest(chance()), globe: createGlobe, hoops: () => createHoops(chance()), monkey: () => createMonkey(chance()), elephant: () => createElephant(chance()), lady: () => createLady(chance()), wheel: () => createWheel(chance()), cannon: () => createCannon(chance()), penguins: () => createPenguins(chance()), seals: () => createSeals(chance()), lion: () => createLion(chance()), strong: createStrong, gala: () => createGala(programme.map((id) => ({ id, make: () => rules[id]() }))) }
+const views: Record<ActId, (back: Backstage) => Promise<ActView>> = { juggling: makeJuggling, plates: makePlates, chairs: makeChairs, rope: makeRope, spinning: makeSpinning, hats: makeHats, trapeze: makeTrapeze, silks: makeSilks, seesaw: makeSeesaw, chest: makeChest, globe: makeGlobe, hoops: makeHoops, monkey: makeMonkey, elephant: makeElephant, lady: makeLady, wheel: makeWheel, cannon: makeCannon, penguins: makePenguins, seals: makeSeals, lion: makeLion, strong: makeStrong, gala: (back) => makeGala(back, (id, on) => views[id](on)) }
 /** Shown through the whole first part: the right moment, or the thing that calls, takes more than one to learn. */
 const longLesson: ReadonlySet<ActId> = new Set(['chairs', 'spinning', 'trapeze', 'seesaw', 'chest', 'globe', 'hoops', 'monkey', 'elephant', 'lady', 'wheel', 'cannon', 'penguins', 'seals', 'lion', 'strong'])
 const beatOfCount = 0.5
@@ -113,7 +115,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   let wings: Awaited<ReturnType<typeof makeWings>> | null = null, back: Backstage | null = null
   let act: { id: ActId; view: ActView; show: Show } | null = null
   let place: Seen['place'] = 'between', told = 0, applause = 0, still = 0, belled = 0, over = false, count = 0, sinceBeat = 0, knocks = 0, stuck = -1, overAt = 0, noted = -9
-  let seen: Seen | null = null
+  let seen: Seen | null = null, leaving = false
 
   const ready = (async () => {
     const white = stage.geometry.paint('circus things', '#ffffff'), props = await loadProps(stage.scene)
@@ -126,34 +128,38 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     stage.through('wings', () => {}, () => { place = 'wings'; tell() })
   })()
 
+  /** The act that is on: in the grand show the one of the moment. */
+  const on = () => act!.view.inside?.(act!.show) ?? act!
+  const score = (falls: number) => act!.id === 'gala' ? galaStars(falls) : starsOf(falls)
   function lessonOf(): Seen['lesson'] {
     if (place !== 'ring' || !act || act.show.phase !== 'play' || count) return null
     const { part, bulbs } = act.show
     if (stuck !== bulbs && !(part === 'learn' && (bulbs === 0 || longLesson.has(act.id)))) return null
-    if (act.id === 'chairs') return overTower(act.show.act as Chairs) ? 'tap' : 'wait'
-    if (act.id === 'plates' || act.id === 'rope') return 'drag'
-    if (act.id === 'spinning') return act.view.points?.(act.show) ? 'here' : null
-    if (act.id === 'hats') return (act.show.act as Hats).stage === 'choose' ? 'pick' : null
-    if (act.id === 'trapeze') { const fly = act.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
-    if (act.id === 'globe') return turnNow(act.show.act as Globe) ? 'tap' : 'wait'
-    if (act.id === 'hoops') return act.view.points?.(act.show) ? 'here' : null
-    if (act.id === 'wheel') return throwNow(act.show.act as Wheel) ? 'tap' : 'wait'
-    if (act.id === 'cannon') return fireNow(act.show.act as Cannon) ? 'tap' : 'wait'
-    if (act.id === 'seals') return act.view.points?.(act.show) ? 'here' : null
-    if (act.id === 'lion') { const lion = act.show.act as Lion; return lion.stage !== 'walk' ? null : walkNow(lion) ? 'hold' : 'release' }
+    const now = on()
+    if (now.id === 'chairs') return overTower(now.show.act as Chairs) ? 'tap' : 'wait'
+    if (now.id === 'plates' || now.id === 'rope') return 'drag'
+    if (now.id === 'spinning') return now.view.points?.(now.show) ? 'here' : null
+    if (now.id === 'hats') return (now.show.act as Hats).stage === 'choose' ? 'pick' : null
+    if (now.id === 'trapeze') { const fly = now.show.act as Trapeze; return fly.phase !== 'swing' ? null : inTheLight(fly) ? 'release' : 'hold' }
+    if (now.id === 'globe') return turnNow(now.show.act as Globe) ? 'tap' : 'wait'
+    if (now.id === 'hoops') return now.view.points?.(now.show) ? 'here' : null
+    if (now.id === 'wheel') return throwNow(now.show.act as Wheel) ? 'tap' : 'wait'
+    if (now.id === 'cannon') return fireNow(now.show.act as Cannon) ? 'tap' : 'wait'
+    if (now.id === 'seals') return now.view.points?.(now.show) ? 'here' : null
+    if (now.id === 'lion') { const lion = now.show.act as Lion; return lion.stage !== 'walk' ? null : walkNow(lion) ? 'hold' : 'release' }
     // The hand hammers: again and again, quickly.
-    if (act.id === 'strong') { const { upAt, clock } = act.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
-    if (act.id === 'monkey') return jumpNow(act.show.act as Monkey) ? 'tap' : 'wait'
-    if (act.id === 'lady') { const lady = act.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
-    if (act.id === 'silks' || act.id === 'chest' || act.id === 'elephant' || act.id === 'penguins') return act.view.points?.(act.show) ? 'follow' : null
-    if (act.id === 'seesaw') return swipes[calling(act.show.act as Seesaw)] ?? null
-    const next = nextBall(act.show.act as Juggling)
+    if (now.id === 'strong') { const { upAt, clock } = now.show.act as Strong; return upAt >= 0 ? null : clock * 4 % 1 < 0.5 ? 'tap' : 'wait' }
+    if (now.id === 'monkey') return jumpNow(now.show.act as Monkey) ? 'tap' : 'wait'
+    if (now.id === 'lady') { const lady = now.show.act as Lady, ring = nextRing(lady); return !ring ? null : lady.y + lady.speed * 0.2 < ring.y ? 'hold' : 'release' }
+    if (now.id === 'silks' || now.id === 'chest' || now.id === 'elephant' || now.id === 'penguins') return now.view.points?.(now.show) ? 'follow' : null
+    if (now.id === 'seesaw') return swipes[calling(now.show.act as Seesaw)] ?? null
+    const next = nextBall(now.show.act as Juggling)
     return next && next.hand < 0 ? 'left' : 'right'
   }
   /** Tells the page only what is new. */
   function tell() {
-    const lesson = lessonOf(), there = lesson === 'here' || lesson === 'follow' ? act!.view.points!(act!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
-    const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = act?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1
+    const lesson = lessonOf(), now = act && on(), there = lesson === 'here' || lesson === 'follow' ? now!.view.points!(now!.show)! : null, at = there && stage.screenAt(there[0], there[1], there[2])
+    const x = at ? Math.round(at[0] * 200) / 200 : -1, y = at ? Math.round(at[1] * 200) / 200 : -1, id = now?.id ?? null, night = wings?.night ?? 0, open = wings?.open ?? 1
     if (seen && seen.place === place && seen.act === id && seen.over === over && seen.lesson === lesson && (seen.spot?.x ?? -1) === x && (seen.spot?.y ?? -1) === y && seen.count === count && seen.night === night && seen.open === open) return
     seen = { place, act: id, over, lesson, spot: at && { x, y }, count, night, open }
     options.onSeen(seen)
@@ -169,11 +175,11 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   }
 
   function listen(seconds: number) {
-    const { show, id } = act!
+    const { show } = act!, now = on(), { id } = now
     applause = Math.max(0, applause - seconds)
     // Every ring has a note of its own, in the song and under the finger.
-    if (id === 'hoops') { const { lit, litAt } = show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
-    if (id === 'seals') { const { lit, litAt } = show.act as Seals; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
+    if (id === 'hoops') { const { lit, litAt } = now.show.act as Hoops; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
+    if (id === 'seals') { const { lit, litAt } = now.show.act as Seals; if (lit >= 0 && litAt !== noted) sound.knock(lit * 2 + 1); noted = litAt }
     if (told !== show.beats) {
       const beat = show.beat
       told = show.beats
@@ -184,24 +190,24 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       if (beat === 'fall') { stage.gasp(); sound.gasp(); sound.tumble(id); applause = knocks = 0; stuck = show.bulbs }
       if (beat === 'won') {
         still = 0.12
-        options.onPassed(id, starsOf(show.falls))
+        options.onPassed(act!.id, score(show.falls))
         return
       }
     }
     // After a fall they clap to cheer the artist on.
     if (show.phase === 'fall' && show.at > 1.4) applause = 1.2
-    const mood: Mood = show.phase === 'won' ? 'burst' : show.phase === 'fall' ? applause > 0 ? 'clap' : 'watch' : show.part === 'breath' ? 'hush' : applause > 0 || show.part === 'rush' ? 'clap' : 'watch'
+    const mood: Mood = show.phase === 'won' ? 'burst' : show.phase === 'fall' ? applause > 0 ? 'clap' : 'watch' : act!.id === 'gala' ? (show.act as Gala).stage === 'cheer' ? 'burst' : (show.act as Gala).stage === 'change' ? 'watch' : 'hush' : show.part === 'breath' ? 'hush' : applause > 0 || show.part === 'rush' ? 'clap' : 'watch'
     stage.setMood(mood); sound.mood(mood)
     if (show.phase !== 'won') return
     stage.stepBack(0.12)
-    const earned = starsOf(show.falls)
+    const earned = score(show.falls)
     if (belled === 0 && show.at >= 2.5) stage.showStars(earned)
     if (belled < 3 && show.at >= 2.5 + belled * 0.32) { if (belled < earned) sound.star(belled); belled++ }
     if (show.at >= 4) finish()
   }
   function finish() {
     if (over || !act) return
-    const earned = starsOf(act.show.falls)
+    const earned = score(act.show.falls)
     if (belled === 0) { stage.showStars(earned); sound.star(earned - 1) }
     belled = 3
     over = true
@@ -215,6 +221,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
 
   function step(seconds: number) {
     if (paused || gone) return
+    if (leaving && !stage.passing) home()
     if (count > 0) {
       sinceBeat += seconds
       if (sinceBeat >= beatOfCount) { sinceBeat = 0; count--; if (count) sound.count() }
@@ -233,6 +240,9 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
   const between = () => { place = 'between'; tell() }
   function home() {
     if (place !== 'ring') return
+    // Between two acts of the grand show the velvet has to open first.
+    if (stage.passing) { leaving = true; return }
+    leaving = false
     count = 0
     between()
     sound.mood('watch')
@@ -294,7 +304,10 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
     again() {
       if (place !== 'ring' || !over) return
       between()
-      stage.through('ring', begin, () => { place = 'ring'; tell() })
+      const go = () => { if (!gone) stage.through('ring', () => { begin(); act!.view.draw(act!.show, 0) }, () => { place = 'ring'; tell() }) }
+      const early = act?.view.rewind?.()
+      if (early) void early.then(go)
+      else go()
     },
     home,
     input(i) {
@@ -302,7 +315,7 @@ export function mountCircus(canvas: HTMLCanvasElement, options: CircusOptions): 
       if (place !== 'ring' || !act || paused || count) return
       if (act.show.phase === 'won') { if (i.kind === 'down') goOn(); return }
       // Things that are touched where they are seen take the finger in the act's own measure.
-      const { half, middle } = act.view
+      const { half, middle } = on().view
       if (half && middle !== undefined && i.kind !== 'key') {
         const [x, y] = stage.placeAt(i.x, i.y ?? 0)
         inputShow(act.show, { kind: i.kind, x: x / half, y: (y - middle) / half })

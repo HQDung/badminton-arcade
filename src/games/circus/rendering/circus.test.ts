@@ -14,7 +14,8 @@ import { calling, ways, type Seesaw } from '../gameplay/seesaw'
 import { onWay, type Silks } from '../gameplay/silks'
 import type { Spinning } from '../gameplay/spinning'
 import { ready as inTheLight, type Trapeze } from '../gameplay/trapeze'
-import type { ActId, CircusSave } from '../save/circusSave'
+import { programme, type Gala } from '../gameplay/gala'
+import { actIds, nights, type ActId, type CircusSave } from '../save/circusSave'
 import { mountCircus, type CircusOptions, type CircusView, type Seen } from './circus'
 import type { Sound } from './sound'
 import { makeStage } from './stage'
@@ -141,6 +142,20 @@ it('keeps the hall dark round the act, and never as bright as the performer', as
   // The burst still lifts the whole house, though not into daylight.
   expect(burst).toBeGreaterThan(watch * 2); expect(burst).toBeLessThan(0.35)
   s.scene.dispose()
+}, 60_000)
+
+it('shows no star before one is earned, however long an act takes, and sweeps the paper up behind the velvet', () => {
+  const stage = makeStage(noEngine() as never, false), seen = (name: string) => stage.scene.meshes.filter((mesh) => mesh.name === name && mesh.isEnabled(false)).length
+  stage.through('ring', () => {}, () => {})
+  for (let i = 0; i < 130 * 20; i++) stage.update(1 / 20)
+  expect(seen('star over the arch')).toBe(0)
+  stage.setMood('burst')
+  for (let i = 0; i < 20; i++) stage.update(1 / 20)
+  expect(seen('paper')).toBe(1)
+  stage.setMood('watch'); stage.through('ring', () => {}, () => {})
+  while (stage.passing) stage.update(1 / 20)
+  expect(seen('paper')).toBe(0)
+  stage.scene.dispose()
 }, 60_000)
 
 it('stands still in a break and counts three beats before it goes on', async () => {
@@ -338,6 +353,40 @@ it('hangs a seventh rack, puts on each of its acts, and shows each one its move'
   }
   view.dispose()
 }, 60_000)
+
+it('plays the grand show: ten acts one after the other, one bulb each, and again from the start', async () => {
+  const { view, last } = await open({ stars: Object.fromEntries(actIds.filter((id) => id !== 'gala').map((id) => [id, 1])) })
+  expect(last()).toMatchObject({ night: nights.length - 1, open: nights.length })
+  expect(view.spots()).toHaveLength(1)
+  view.choose('gala')
+  for (let i = 0; i < 2000 && last().place !== 'ring'; i++) { view.step(1 / 30); await new Promise((done) => setTimeout(done)) }
+  const on: string[] = [], pass = async (upTo: number) => {
+    for (let i = 0; i < 6000 && view.show!.phase !== 'won' && on.length < upTo; i++) {
+      const gala = view.show!.act as Gala
+      if (last().act !== on.at(-1)) on.push(last().act!)
+      if (gala.stage === 'play') gala.inner.step = (_, tell) => tell('won')
+      view.step(1 / 30)
+      if (gala.stage !== 'play') await new Promise((done) => setTimeout(done))
+    }
+  }
+  await pass(99)
+  expect(on).toEqual([...programme])
+  expect(view.show!.bulbs).toBe(10)
+  run(view, 5)
+  expect(last().over).toBe(true)
+  // Once more, from the first act on.
+  view.again()
+  for (let i = 0; i < 2000 && last().place !== 'ring'; i++) { view.step(1 / 30); await new Promise((done) => setTimeout(done)) }
+  expect(last()).toMatchObject({ place: 'ring', act: programme[0], over: false })
+  // Leaving while the clothes are changed waits for the velvet, and then leads out.
+  on.length = 0
+  await pass(1)
+  for (let i = 0; i < 2000 && (view.show!.act as Gala).stage !== 'change'; i++) { const gala = view.show!.act as Gala; if (gala.stage === 'play') gala.inner.step = (_, tell) => tell('won'); view.step(1 / 30); await new Promise((done) => setTimeout(done)) }
+  view.home()
+  for (let i = 0; i < 2000 && last().place !== 'wings'; i++) { view.step(1 / 30); await new Promise((done) => setTimeout(done)) }
+  expect(last().place).toBe('wings')
+  view.dispose()
+}, 120_000)
 
 it('puts the rider back on the bike after the dressing room, as small as the ball needs', async () => {
   const { view, last } = await open({ stars: { ...thirdNight.stars, seesaw: 1, chest: 1 } })

@@ -28,6 +28,8 @@ export type ActView = {
   /** The height that counts as 0 up and down, in metres, for an act that is led in all ways. */ middle?: number
   /** The thing to touch now, in metres, for the hand that shows it. */ points?(show: Show): readonly [number, number, number] | null
   /** Places everything from the rules' own numbers. */ draw(show: Show, seconds: number): void
+  /** The act that is on right now, for a view that shows several. */ inside?(show: Show): { id: ActId; view: ActView; show: Show }
+  /** Makes ready to begin from the start. */ rewind?(): Promise<void>
   dispose(): void
 }
 export type Backstage = { stage: Stage; props: Props; look: Appearance; /** Whatever carries its colours in its corners. */ white: StandardMaterial }
@@ -107,6 +109,13 @@ export const crashHelmet = (): Piece[] => [
   solid('#4f7fd0', block, [[0.02, 0.6, 0.4, 0, 0.1], [0.12, 0.62, 0.6, 0, 0.005], [0.29, 0.6, 0.58, 0, 0.005], [0.41, 0.44, 0.42, 0, 0.005]], 0.14, [0.012, 0.07]),
   solid(gold, block, [[0.13, 0.635, 0.615, 0, 0.005], [0.17, 0.634, 0.614, 0, 0.005]], 0.14, [0.01, 0.01]),
   ...([-1, 1] as const).flatMap((s) => [pebble('#33303d', s * 0.13, 0.235, -0.3, 0.22, 0.17, 0.08), pebble('#bfe6f2', s * 0.13, 0.235, -0.328, 0.16, 0.115, 0.05)]),
+]
+/** A tall hat for the grand show, gold with a band. */
+export const tallHat = (): Piece[] => [
+  solid(gold, block, [[0.15, 0.66, 0.64], [0.178, 0.66, 0.64]], 0.24, [0.012, 0.012]),
+  solid(gold, block, [[0.165, 0.46, 0.44], [0.4, 0.45, 0.43], [0.56, 0.49, 0.47]], 0.13, [0.01, 0.03]),
+  solid(coral, block, [[0.178, 0.472, 0.452], [0.25, 0.47, 0.45]], 0.135, [0.006, 0.006]),
+  ...front({ hex: '#ffffff', shape: cutData(star(0.07), 0.02, 0.006) }, 0.1, 0.27, -0.235),
 ]
 /** A turban wound in three folds, with a jewel and a feather. */
 export const turban = (): Piece[] => [
@@ -385,6 +394,18 @@ export const costumes: Record<ActId, Costume> = {
         ...([[-0.12, 0.16], [0.08, 0.2], [-0.03, 0.29], [0.13, 0.33], [-0.14, 0.36], [0.02, 0.13]] as const).map(([x, y]) => pebble('#5b3a2a', x, y, -0.146, 0.05, 0.04, 0.02)),
       ],
       cuffs: [cuff('#5b3a2a', 1.06, 0.034)],
+    },
+  },
+  gala: {
+    look: { top: 'long-sleeve', topColor: '#fbf6ea', trimColor: gold, bottom: 'trousers', bottomColor: '#fbf6ea', shoes: 'sneakers', shoeColor: gold },
+    hat: true,
+    trimmings: {
+      torso: [
+        belt(gold), ...bow(coral, 0.38, -0.156, 1.1),
+        ...([-1, 1] as const).flatMap((s) => [...[0.09, 0.19, 0.29].map((y) => pebble(gold, s * 0.075, y, -0.146, 0.046, 0.046, 0.03)), pebble(gold, s * 0.2, 0.45, 0, 0.18, 0.08, 0.26)]),
+      ],
+      head: tallHat(),
+      cuffs: [cuff(gold, 1.06)],
     },
   },
 }

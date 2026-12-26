@@ -18,6 +18,11 @@ describe('the circus save', () => {
     expect(readCircus(writeCircus(worse.save))).toEqual(worse.save)
   })
 
+  it('pays 50 for the first grand show, however it went', () => {
+    expect([1, 3].map((n) => finishAct({ stars: {} }, 'gala', n as 1 | 3).xu)).toEqual([50, 50])
+    expect(finishAct({ stars: { gala: 1 } }, 'gala', 3)).toEqual({ save: { stars: { gala: 3 } }, xu: 5 })
+  })
+
   it('opens one act after the other, and keeps open what was passed before', () => {
     const open = (stars: CircusSave['stars']) => actIds.filter((id) => isOpen({ stars }, id))
     expect(open({})).toEqual(['juggling'])

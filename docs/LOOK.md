@@ -311,6 +311,7 @@ The owner approved the playable sample on 2026-12-26 (`docs/superpowers/specs/20
 - What the hands do must not hide the face. Whoever works behind a table or a row of sticks stands on a step or beside them.
 - A turned body goes through `lathe` in `src/circusShapes.ts`. `spun` with its outline written from the bottom turns its skin inwards, and what lies under it shows through.
 - **Nothing stands before a face.** A door, a bar or a rim never crosses the face of whoever performs: the cabinet has one wide door for that reason.
+- **The grand show reuses, it adds no rule** (`src/games/circus/gameplay/gala.ts`): ten held breaths from all the nights, never the same move twice running, one bulb each. The next act is made while the tent cheers, and the velvet hides the change.
 - **A load never hides the face.** What is lifted comes up behind the performer and goes over the head at the very end; what is thrown up in front passes beside or above the face.
 - **Gold never lies.** What turns to gold means "now": a tap in that very moment works, and so does one that comes a tenth of a second later. The rule that lights it is tested both ways (`throwNow`, `fireNow`, `jumpNow`).
 - What is dangerous glows red before it comes, right where it will be; what one should touch or follow glows gold. No act mixes the two up.
